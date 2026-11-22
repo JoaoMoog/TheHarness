@@ -1,0 +1,89 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import type { ReactNode } from 'react';
+import type { HarnessApi, Snapshot } from '@shared/api';
+import type { EnvironmentId } from '@shared/domain';
+
+/** The one overlay that can be open at a time, and what it is about. */
+export type Overlay =
+  | { kind: 'capture' }
+  | { kind: 'search' }
+  | { kind: 'convert'; inboxId: string }
+  | { kind: 'promote'; taskId: string; environment: EnvironmentId }
+  | { kind: 'run'; pipelineId: string; taskId?: string; environment?: EnvironmentId };
+
+export interface Toast {
+  id: number;
+  text: string;
+}
+
+interface AppState {
+  api: HarnessApi;
+  snapshot: Snapshot;
+  /** Refreshed every minute, so "há 5 min" does not go stale. */
+  now: Date;
+  /** `null` shows every system. */
+  systemId: string | null;
+  setSystemId: (systemId: string | null) => void;
+  overlay: Overlay | null;
+  open: (overlay: Overlay) => void;
+  close: () => void;
+  toasts: Toast[];
+  notify: (text: string) => void;
+}
+
+const AppContext = createContext<AppState | null>(null);
+
+const TOAST_MS = 4500;
+let toastSequence = 0;
+
+export function AppProvider({ api, children }: { api: HarnessApi; children: ReactNode }): ReactNode {
+  const snapshot = useSyncExternalStore(api.subscribe, api.getSnapshot);
+  const [now, setNow] = useState(() => new Date());
+  const [systemId, setSystemId] = useState<string | null>(null);
+  const [overlay, setOverlay] = useState<Overlay | null>(null);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const notify = useCallback((text: string) => {
+    const id = ++toastSequence;
+    setToasts((current) => [...current, { id, text }]);
+    setTimeout(() => setToasts((current) => current.filter((toast) => toast.id !== id)), TOAST_MS);
+  }, []);
+
+  const close = useCallback(() => setOverlay(null), []);
+
+  const value = useMemo<AppState>(
+    () => ({ api, snapshot, now, systemId, setSystemId, overlay, open: setOverlay, close, toasts, notify }),
+    [api, snapshot, now, systemId, overlay, close, toasts, notify],
+  );
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}
+
+export function useApp(): AppState {
+  const state = useContext(AppContext);
+  if (!state) throw new Error('useApp must be used inside <AppProvider>.');
+  return state;
+}
+
+/** True when a task, pipeline or request belongs to the system being shown. */
+export function useSystemFilter(): (systemId: string | undefined) => boolean {
+  const { systemId } = useApp();
+  return useCallback((candidate) => systemId === null || candidate === systemId, [systemId]);
+}
+
+export function useMediaQuery(query: string): boolean {
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      const list = window.matchMedia(query);
+      list.addEventListener('change', onChange);
+      return () => list.removeEventListener('change', onChange);
+    },
+    [query],
+  );
+  return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches);
+}

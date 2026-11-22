@@ -1,0 +1,47 @@
+import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { hashFor, parseHash } from '@shared/routes';
+import type { Route } from '@shared/routes';
+
+export function navigate(route: Route): void {
+  const hash = hashFor(route);
+  if (window.location.hash !== hash) window.location.hash = hash;
+}
+
+export function hrefFor(route: Route): string {
+  return hashFor(route);
+}
+
+const prefersReducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * After the screen changes, focus moves to its title. Without this, keyboard
+ * and screen-reader users are left on a control that no longer exists.
+ */
+function focusScreenTitle(): void {
+  document.querySelector<HTMLElement>('[data-screen-title]')?.focus({ preventScroll: true });
+}
+
+export function useRoute(): Route {
+  const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash));
+
+  useEffect(() => {
+    const onHashChange = (): void => {
+      const next = parseHash(window.location.hash);
+      const apply = (): void => flushSync(() => setRoute(next));
+
+      if (typeof document.startViewTransition !== 'function' || prefersReducedMotion()) {
+        apply();
+        focusScreenTitle();
+        return;
+      }
+      const transition = document.startViewTransition(apply);
+      void transition.finished.finally(focusScreenTitle);
+    };
+
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  return route;
+}

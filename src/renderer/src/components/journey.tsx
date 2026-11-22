@@ -1,0 +1,98 @@
+import { Check } from 'lucide-react';
+import type { ReactNode } from 'react';
+import type { Task } from '@shared/domain';
+import { dayAndTime } from '@shared/format/dates';
+import { buildRoute, currentStop } from '@shared/rules/route';
+import type { RouteDetail, RouteStep } from '@shared/rules/route';
+import { t } from '@/textos';
+
+/** The sentence that goes with a stop: why the task is still there. */
+export function routeDetailText(detail: RouteDetail, now: Date): string {
+  switch (detail.kind) {
+    case 'unsent-changes':
+      return t.route.unsentChanges(detail.count);
+    case 'review-outdated':
+      return t.route.reviewOutdated;
+    case 'review-changes-requested':
+      return t.route.reviewChangesRequested;
+    case 'scheduled':
+      return t.route.scheduled(dayAndTime(detail.at, now).toLowerCase());
+    case 'pr-open':
+      return t.route.prOpen;
+    case 'waiting-pipeline':
+      return t.route.waitingPipeline;
+    case 'pipeline-running':
+      return t.route.pipelineRunning;
+    case 'pipeline-failed':
+      return t.route.pipelineFailed;
+    case 'test-script-not-sent':
+      return t.route.testScriptNotSent;
+    case 'client-testing':
+      return t.route.clientTesting;
+    case 'client-approved':
+      return t.route.clientApproved;
+    case 'client-rejected':
+      return t.route.clientRejected;
+  }
+}
+
+/** One line saying where the task is on its way: "Homologação · cliente testando". */
+export function whereItIs(task: Task, now: Date): string {
+  const route = buildRoute(task);
+  const stop = currentStop(route);
+  if (!stop) return t.route.allDone;
+  if (task.stage === 'todo') return t.route.notStarted;
+  const place = t.route.step[stop.id];
+  return stop.detail ? `${place} · ${routeDetailText(stop.detail, now)}` : place;
+}
+
+function StopMark({ step }: { step: RouteStep }): ReactNode {
+  if (step.state === 'done') return <Check aria-hidden className="size-[60%]" strokeWidth={3} />;
+  if (step.state === 'problem') return <span aria-hidden className="text-[0.8em] leading-none font-bold">!</span>;
+  if (step.state === 'current') return <span aria-hidden className="size-[36%] rounded-full bg-current" />;
+  return null;
+}
+
+/**
+ * The route to production drawn as a line with five stops. Green is done,
+ * amber is waiting on something, red needs the person.
+ */
+export function RouteLine({ task, now }: { task: Task; now: Date }): ReactNode {
+  const route = buildRoute(task);
+  return (
+    <div className="route-frame">
+      <ol className="route" aria-label={t.route.title}>
+        {route.map((step, index) => (
+          <li key={step.id} data-state={step.state} data-reached={index > 0 && route[index - 1]?.state === 'done'}>
+            <span className="route-stop" data-state={step.state}>
+              <StopMark step={step} />
+            </span>
+            <span className="route-text flex min-w-0 flex-col gap-0.5">
+              <span className={step.state === 'pending' ? 'text-sm font-medium text-muted' : 'text-sm font-medium'}>
+                {t.route.step[step.id]}
+                <span className="sr-only">: {t.route.state[step.state]}</span>
+              </span>
+              {step.detail ? (
+                <span className="text-[0.8125rem] leading-snug text-muted">{routeDetailText(step.detail, now)}</span>
+              ) : null}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/** The same route as five small dots, for cards and tables. */
+export function RouteDots({ task, now }: { task: Task; now: Date }): ReactNode {
+  const route = buildRoute(task);
+  return (
+    <ol className="route" data-size="small" aria-label={`${t.route.title}: ${whereItIs(task, now)}`}>
+      {route.map((step, index) => (
+        <li key={step.id} data-reached={index > 0 && route[index - 1]?.state === 'done'} title={t.route.step[step.id]}>
+          <span className="route-stop" data-state={step.state} />
+        </li>
+      ))}
+    </ol>
+  );
+}

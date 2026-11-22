@@ -1,0 +1,47 @@
+import { fileURLToPath } from 'node:url';
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+
+const at = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
+
+/**
+ * Builds the interface as one script and one stylesheet for the shareable
+ * prototype page. React comes from a CDN there, so it stays out of the bundle;
+ * scripts/assemble-prototype.mjs turns the two files into the final page.
+ */
+export default defineConfig({
+  root: at('./src/renderer'),
+  publicDir: false,
+  resolve: {
+    alias: {
+      '@shared': at('./src/shared'),
+      '@': at('./src/renderer/src'),
+      'react/jsx-runtime': at('./src/renderer/src/prototype/jsx-runtime.ts'),
+    },
+  },
+  define: { 'process.env.NODE_ENV': JSON.stringify('production') },
+  plugins: [react(), tailwindcss()],
+  build: {
+    outDir: at('./dist-prototype'),
+    emptyOutDir: true,
+    cssCodeSplit: false,
+    lib: {
+      entry: at('./src/renderer/src/prototype/entry.tsx'),
+      formats: ['iife'],
+      name: 'HarnessPrototype',
+      fileName: () => 'prototype.js',
+      cssFileName: 'prototype',
+    },
+    rolldownOptions: {
+      external: ['react', 'react-dom', 'react-dom/client'],
+      output: {
+        globals: {
+          react: 'React',
+          'react-dom': 'ReactDOM',
+          'react-dom/client': 'ReactDOM',
+        },
+      },
+    },
+  },
+});

@@ -1,0 +1,142 @@
+import { ENVIRONMENT_ORDER } from '../domain';
+import type { EnvironmentId, Task } from '../domain';
+
+/**
+ * The route to production: the fixed stops every task passes through, and
+ * where this task is on it. Screens draw it; they never decide it.
+ */
+
+export type RouteStepId = 'code' | 'review' | EnvironmentId;
+export type RouteStepState = 'done' | 'current' | 'pending' | 'problem';
+
+export type RouteDetail =
+  | { kind: 'unsent-changes'; count: number }
+  | { kind: 'review-outdated' }
+  | { kind: 'review-changes-requested' }
+  | { kind: 'scheduled'; at: string }
+  | { kind: 'pr-open' }
+  | { kind: 'waiting-pipeline' }
+  | { kind: 'pipeline-running' }
+  | { kind: 'pipeline-failed' }
+  | { kind: 'test-script-not-sent' }
+  | { kind: 'client-testing' }
+  | { kind: 'client-approved' }
+  | { kind: 'client-rejected' };
+
+export interface RouteStep {
+  id: RouteStepId;
+  state: RouteStepState;
+  detail?: RouteDetail;
+}
+
+export function unsentChanges(task: Task): number {
+  return task.repositories.reduce((total, repository) => total + repository.unsentChanges, 0);
+}
+
+function codeStep(task: Task): RouteStep {
+  if (task.stage === 'todo') return { id: 'code', state: 'pending' };
+  const count = unsentChanges(task);
+  if (count > 0) return { id: 'code', state: 'current', detail: { kind: 'unsent-changes', count } };
+  return { id: 'code', state: 'done' };
+}
+
+function reviewStep(task: Task): RouteStep {
+  switch (task.review.status) {
+    case 'approved':
+      return { id: 'review', state: 'done' };
+    case 'outdated':
+      return { id: 'review', state: 'problem', detail: { kind: 'review-outdated' } };
+    case 'changes-requested':
+      return { id: 'review', state: 'problem', detail: { kind: 'review-changes-requested' } };
+    case 'none':
+      return { id: 'review', state: 'pending' };
+  }
+}
+
+function environmentStep(task: Task, environment: EnvironmentId): RouteStep {
+  const promotion = task.promotions[environment];
+  switch (promotion.status) {
+    case 'not-started':
+      return { id: environment, state: 'pending' };
+    case 'scheduled':
+      return promotion.scheduledFor
+        ? { id: environment, state: 'pending', detail: { kind: 'scheduled', at: promotion.scheduledFor } }
+        : { id: environment, state: 'pending' };
+    case 'pr-open':
+      return { id: environment, state: 'current', detail: { kind: 'pr-open' } };
+    case 'waiting-pipeline':
+      return { id: environment, state: 'current', detail: { kind: 'waiting-pipeline' } };
+    case 'pipeline-running':
+      return { id: environment, state: 'current', detail: { kind: 'pipeline-running' } };
+    case 'pipeline-failed':
+      return { id: environment, state: 'problem', detail: { kind: 'pipeline-failed' } };
+    case 'live':
+      // Homologation is only finished when the client says so.
+      if (environment !== 'hml') return { id: environment, state: 'done' };
+      switch (task.clientValidation) {
+        case 'approved':
+          return { id: environment, state: 'done', detail: { kind: 'client-approved' } };
+        case 'rejected':
+          return { id: environment, state: 'problem', detail: { kind: 'client-rejected' } };
+        case 'waiting':
+          return { id: environment, state: 'current', detail: { kind: 'client-testing' } };
+        case 'not-sent':
+          return { id: environment, state: 'current', detail: { kind: 'test-script-not-sent' } };
+      }
+  }
+}
+
+export function buildRoute(task: Task): RouteStep[] {
+  return [
+    codeStep(task),
+    reviewStep(task),
+    ...ENVIRONMENT_ORDER.map((environment) => environmentStep(task, environment)),
+  ];
+}
+
+/** The stop that best says where the task is: the first one not finished. */
+export function currentStop(route: readonly RouteStep[]): RouteStep | undefined {
+  return route.find((step) => step.state !== 'done');
+}
+
+/** The furthest environment where the change is already running. */
+export function furthestLiveEnvironment(task: Task): EnvironmentId | undefined {
+  return [...ENVIRONMENT_ORDER].reverse().find((environment) => task.promotions[environment].status === 'live');
+}
+
+/**
+ * The one thing worth doing next on a task. It drives the main button of the
+ * task screen, so the person never has to work out the next move.
+ */
+export type NextAction =
+  | { kind: 'start' }
+  | { kind: 'send-changes'; count: number }
+  | { kind: 'request-review' }
+  | { kind: 'promote'; environment: EnvironmentId }
+  | { kind: 'run-pipeline'; environment: EnvironmentId }
+  | { kind: 'write-test-script' }
+  | { kind: 'wait-client' }
+  | { kind: 'wait'; environment: EnvironmentId }
+  | { kind: 'none' };
+
+export function nextAction(task: Task): NextAction {
+  if (task.stage === 'done') return { kind: 'none' };
+  if (task.stage === 'todo') return { kind: 'start' };
+
+  const count = unsentChanges(task);
+  if (count > 0) return { kind: 'send-changes', count };
+  if (task.review.status !== 'approved') return { kind: 'request-review' };
+
+  for (const environment of ENVIRONMENT_ORDER) {
+    const { status } = task.promotions[environment];
+    if (status === 'live') {
+      if (environment === 'hml' && task.clientValidation === 'not-sent') return { kind: 'write-test-script' };
+      if (environment === 'hml' && task.clientValidation !== 'approved') return { kind: 'wait-client' };
+      continue;
+    }
+    if (status === 'not-started' || status === 'scheduled') return { kind: 'promote', environment };
+    if (status === 'waiting-pipeline' || status === 'pipeline-failed') return { kind: 'run-pipeline', environment };
+    return { kind: 'wait', environment };
+  }
+  return { kind: 'none' };
+}

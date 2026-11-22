@@ -1,0 +1,305 @@
+import { ArrowRight, CircleCheck, TriangleAlert } from 'lucide-react';
+import { useState } from 'react';
+import type { FormEvent, ReactNode } from 'react';
+import type { EnvironmentId, Pipeline, Task } from '@shared/domain';
+import { dayAndTime, toDateTimeInputValue } from '@shared/format/dates';
+import { allChecksPassed, promotionChecks } from '@shared/rules/checks';
+import type { Check } from '@shared/rules/checks';
+import { environmentReached, stageForEnvironment, stagesSkipped } from '@shared/rules/pipeline';
+import { Button, CancelButton, Code, Field, Pill, Segmented, Select, Sheet, TextInput, cx, useDismiss } from '@/components/ui';
+import { useApp } from '@/lib/app';
+import { t } from '@/textos';
+
+/* ------------------------------------------------------------- going up */
+
+function checkText(check: Check): string {
+  const c = t.promote.check;
+  switch (check.id) {
+    case 'all-sent':
+      return check.passed ? c.allSentOk : c.allSentFail(check.unsent);
+    case 'review-current':
+      return check.passed ? c.reviewOk : c.reviewFail[check.review];
+    case 'no-mixed-changes':
+      return check.passed ? c.mixedOk : c.mixedFail(check.count, check.author);
+    case 'client-approved':
+      return check.passed ? c.clientOk : c.clientFail;
+  }
+}
+
+function tomorrowMorning(now: Date): Date {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 10, 0);
+}
+
+type When = 'now' | 'later';
+
+function PromoteForm({
+  task,
+  environment,
+  when,
+  onWhen,
+}: {
+  task: Task;
+  environment: EnvironmentId;
+  when: When;
+  onWhen: (when: When) => void;
+}): ReactNode {
+  const { api, snapshot, now, notify } = useApp();
+  const dismiss = useDismiss();
+  const checks = promotionChecks(task, environment);
+  const allowed = allChecksPassed(checks);
+  const environmentName = t.environment[environment];
+
+  const [dateTime, setDateTime] = useState(() => toDateTimeInputValue(tomorrowMorning(now)));
+
+  const pullRequests = task.repositories.flatMap((entry) => {
+    const repository = snapshot.repositories.find((candidate) => candidate.id === entry.repositoryId);
+    return repository ? [{ name: repository.name, from: entry.branch, to: repository.environmentBranches[environment] }] : [];
+  });
+
+  async function submit(event: FormEvent): Promise<void> {
+    event.preventDefault();
+    if (!allowed) return;
+    if (when === 'later') {
+      const scheduledFor = new Date(dateTime).toISOString();
+      await api.promote({ taskId: task.id, environment, scheduledFor });
+      notify(t.promote.scheduled(dayAndTime(scheduledFor, now).toLowerCase()));
+    } else {
+      await api.promote({ taskId: task.id, environment });
+      notify(t.promote.opened(environmentName));
+    }
+    dismiss();
+  }
+
+  return (
+    <form id="promote-form" onSubmit={submit} className="flex flex-col gap-6">
+      <p>
+        <span className="font-semibold">{task.title}</span>{' '}
+        <span className="text-sm text-muted">{t.common.card(task.cardId)}</span>
+      </p>
+
+      <section className="flex flex-col gap-2.5">
+        <h3 className="text-sm font-semibold">{t.promote.checksTitle}</h3>
+        <ul className="flex flex-col gap-2">
+          {checks.map((check) => (
+            <li
+              key={check.id}
+              className={cx('flex items-start gap-2.5 rounded-xl px-3.5 py-2.5', check.passed ? 'bg-surface-2' : 'bg-danger-soft')}
+            >
+              {check.passed ? (
+                <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-ok" />
+              ) : (
+                <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
+              )}
+              <span>{checkText(check)}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="flex flex-col gap-2.5">
+        <h3 className="text-sm font-semibold">{t.promote.whatHappens}</h3>
+        <p className="text-muted">{t.promote.pullRequests(pullRequests.length)}</p>
+        <ul className="flex flex-col gap-1.5">
+          {pullRequests.map((pullRequest) => (
+            <li key={pullRequest.name} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="font-medium">{pullRequest.name}</span>
+              <Code className="text-muted">{pullRequest.from}</Code>
+              <ArrowRight aria-hidden className="size-3.5 text-subtle" />
+              <Code>{pullRequest.to}</Code>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-1 text-muted">{t.promote.cardUpdate}</p>
+        <blockquote className="rounded-xl border-l-[3px] border-line-strong bg-surface-2 px-4 py-3">
+          {t.promote.cardComment(environmentName)}
+        </blockquote>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h3 className="text-sm font-semibold">{t.promote.when}</h3>
+        <Segmented<When>
+          label={t.promote.when}
+          value={when}
+          onChange={onWhen}
+          options={[
+            { value: 'now', label: t.promote.now },
+            { value: 'later', label: t.promote.later },
+          ]}
+        />
+        {when === 'later' ? (
+          <Field label={t.promote.dateTime} htmlFor="promote-when">
+            <TextInput
+              id="promote-when"
+              type="datetime-local"
+              required
+              className="max-w-64"
+              value={dateTime}
+              onChange={(event) => setDateTime(event.target.value)}
+            />
+          </Field>
+        ) : null}
+      </section>
+
+      {/* Stays in the page flow so the buttons below never move under the pointer. */}
+      <p className={cx('text-sm text-danger', allowed && 'invisible')} aria-hidden={allowed}>
+        {t.promote.blocked}
+      </p>
+    </form>
+  );
+}
+
+export function PromoteDialog({ taskId, environment }: { taskId: string; environment: EnvironmentId }): ReactNode {
+  const { snapshot, close } = useApp();
+  const [when, setWhen] = useState<When>('now');
+  const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
+  if (!task) return null;
+  const allowed = allChecksPassed(promotionChecks(task, environment));
+
+  return (
+    <Sheet
+      title={t.promote.title(t.environment[environment])}
+      onClose={close}
+      width="lg"
+      footer={
+        <>
+          <CancelButton />
+          <Button variant="primary" type="submit" form="promote-form" disabled={!allowed} data-autofocus>
+            {when === 'later' ? t.promote.confirmLater : t.promote.confirmNow}
+          </Button>
+        </>
+      }
+    >
+      <PromoteForm task={task} environment={environment} when={when} onWhen={setWhen} />
+    </Sheet>
+  );
+}
+
+/* ------------------------------------------------------- running a pipeline */
+
+function branchChoices(pipeline: Pipeline, tasks: readonly Task[], environments: Record<EnvironmentId, string>): string[] {
+  const taskBranches = tasks
+    .filter((task) => task.stage !== 'done')
+    .flatMap((task) => task.repositories.filter((entry) => entry.repositoryId === pipeline.repositoryId).map((entry) => entry.branch));
+  return [...new Set([environments.dev, environments.hml, environments.prod, ...taskBranches])];
+}
+
+function RunForm({
+  pipeline,
+  taskId,
+  environment,
+}: {
+  pipeline: Pipeline;
+  taskId?: string;
+  environment?: EnvironmentId;
+}): ReactNode {
+  const { api, snapshot, notify } = useApp();
+  const dismiss = useDismiss();
+  const repository = snapshot.repositories.find((candidate) => candidate.id === pipeline.repositoryId);
+  const environments = repository?.environmentBranches ?? { dev: 'develop', hml: 'homologation', prod: 'main' };
+  const branches = branchChoices(pipeline, snapshot.tasks, environments);
+
+  const startingEnvironment = environment ?? 'dev';
+  const [branch, setBranch] = useState(environments[startingEnvironment]);
+  const [upTo, setUpTo] = useState(
+    stageForEnvironment(pipeline, startingEnvironment)?.id ?? pipeline.stages.at(-1)?.id ?? '',
+  );
+
+  const reached = environmentReached(pipeline, upTo);
+  const skipped = stagesSkipped(pipeline, upTo);
+  const lastStage = pipeline.stages.find((stage) => stage.id === upTo);
+
+  async function submit(event: FormEvent): Promise<void> {
+    event.preventDefault();
+    await api.runPipeline({ pipelineId: pipeline.id, branch, upToStageId: upTo, taskId });
+    notify(t.run.started(pipeline.name));
+    dismiss();
+  }
+
+  return (
+    <form id="run-form" onSubmit={submit} className="flex flex-col gap-5">
+      <p className="font-semibold">{pipeline.name}</p>
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <Field label={t.run.branch} htmlFor="run-branch">
+          <Select id="run-branch" data-autofocus value={branch} onChange={(event) => setBranch(event.target.value)} className="font-mono text-[0.8125rem]">
+            {branches.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label={t.run.upTo} htmlFor="run-up-to">
+          <Select id="run-up-to" value={upTo} onChange={(event) => setUpTo(event.target.value)}>
+            {pipeline.stages.map((stage) => (
+              <option key={stage.id} value={stage.id}>
+                {stage.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+
+      <ol className="flex flex-wrap gap-1.5" aria-hidden>
+        {pipeline.stages.map((stage) => {
+          const out = skipped.some((candidate) => candidate.id === stage.id);
+          return (
+            <li
+              key={stage.id}
+              className={cx(
+                'rounded-lg px-2.5 py-1 text-[0.8125rem] font-medium',
+                out ? 'border border-dashed border-line-strong text-subtle' : 'bg-accent-soft text-accent-ink',
+              )}
+            >
+              {stage.label}
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="flex flex-col gap-2 rounded-xl bg-surface-2 px-4 py-3.5" aria-live="polite">
+        <p className="text-[1.0625rem] leading-snug">
+          {reached
+            ? t.run.publishes(pipeline.name, t.environment[reached], branch)
+            : t.run.onlyRuns(pipeline.name, lastStage?.label ?? '', branch)}
+        </p>
+        {skipped.length > 0 ? <p className="text-sm text-muted">{t.run.skipped(skipped.length)}</p> : null}
+        {reached === 'prod' ? (
+          <span>
+            <Pill tone="danger">{t.run.production}</Pill>
+          </span>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
+export function RunDialog({
+  pipelineId,
+  taskId,
+  environment,
+}: {
+  pipelineId: string;
+  taskId?: string;
+  environment?: EnvironmentId;
+}): ReactNode {
+  const { snapshot, close } = useApp();
+  const pipeline = snapshot.pipelines.find((candidate) => candidate.id === pipelineId);
+  if (!pipeline) return null;
+
+  return (
+    <Sheet
+      title={t.run.title}
+      onClose={close}
+      footer={
+        <>
+          <CancelButton />
+          <Button variant="primary" type="submit" form="run-form">
+            {t.run.confirm}
+          </Button>
+        </>
+      }
+    >
+      <RunForm pipeline={pipeline} taskId={taskId} environment={environment} />
+    </Sheet>
+  );
+}
