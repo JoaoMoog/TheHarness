@@ -82,6 +82,17 @@ Três ideias sustentam o resto:
 - **Os textos ficam juntos.** Para mudar uma palavra do app, o lugar é
   `src/renderer/src/textos.ts`.
 
+## Notas técnicas
+
+- **Electron + React + TypeScript + Vite + Tailwind.** As cores dos dois temas
+  ficam em `src/renderer/src/styles/app.css`, e só elas viram classes: uma tela
+  não consegue usar uma cor que só funciona num tema.
+- **React 18.3.1.** A página do protótipo carrega o React de uma CDN, que só
+  oferece o formato pronto para uso até essa versão. Subir para a 19 é simples
+  quando o protótipo em página única deixar de ser necessário.
+- **A janela não tem acesso ao computador.** Ela roda isolada (`sandbox`,
+  `contextIsolation`) e fala com o resto do app só pela ponte em `src/preload/`.
+
 ## Regras que o app segue
 
 1. Uma tarefa é um card, com uma pasta no computador e os repositórios daquela
