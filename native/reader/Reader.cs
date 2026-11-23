@@ -132,7 +132,12 @@ namespace Harness
         private static readonly Stopwatch SinceWoken = new Stopwatch();
 
         /// <summary>How far up from the clicked element the way to its window is followed.</summary>
-        private const int MaxChain = 40;
+        private const int MaxChain = 100;
+
+        /// <summary>Describing what was found may take this long; past it, what is missing is left out.</summary>
+        private const int TreeBudgetMs = 1200;
+
+        private static readonly Stopwatch TreeClock = new Stopwatch();
 
         /// <summary>A message is never taller than this share of its window; a list of messages is.</summary>
         private const double MessageShare = 0.6;
@@ -634,7 +639,7 @@ namespace Harness
                 AutomationElement child = TreeWalker.RawViewWalker.GetFirstChild(element);
                 while (child != null)
                 {
-                    if (nodesLeft <= 0)
+                    if (nodesLeft <= 0 || TreeClock.ElapsedMilliseconds > TreeBudgetMs)
                     {
                         truncated = true;
                         break;
@@ -692,16 +697,24 @@ namespace Harness
         /// <summary>
         /// How far inside a browser page the answer came from: -1 when it came
         /// from outside (the frame around the page answered), 0 when the page's
-        /// own window answered, 1 or more when something in the page did.
+        /// own window answered, 1 when only the page as a whole did, and 2 when
+        /// something in the page did.
         /// </summary>
         private static int DepthInWebContent(List<AutomationElement> chain)
         {
             for (int index = 0; index < chain.Count; index++)
             {
                 AutomationElement element = chain[index];
+
+                // A page is a document: anything found below one is inside the page.
+                if (TypeOf(element) == "Document")
+                {
+                    return index == 0 ? 1 : 2;
+                }
+
                 if (Try(delegate { return element.Current.ClassName; }) == WebContentClass)
                 {
-                    return index;
+                    return index == 0 ? 0 : 2;
                 }
             }
 
@@ -773,7 +786,7 @@ namespace Harness
                                 // The frame answered: the program has not described the page yet.
                                 retry = true;
                             }
-                            else if (webDepth == 1 && TypeOf(chain[0]) == "Document")
+                            else if (webDepth == 1)
                             {
                                 // Only the page as a whole: it may still be filling in. Worth a shorter wait.
                                 retry = clock.ElapsedMilliseconds < budget / 2;
@@ -816,7 +829,7 @@ namespace Harness
             // beside the text, not inside it). In a browser page with no message in sight, the
             // same few steps up are taken, so an unknown kind of message can be studied later.
             // Anywhere else, just what was clicked.
-            bool inPage = anchorIndex < 0 && webDepth >= 1;
+            bool inPage = anchorIndex < 0 && webDepth >= 2;
             int start = Math.Max(anchorIndex, 0);
             AutomationElement top = chain[start];
             if (anchorIndex >= 0 || inPage)
@@ -842,6 +855,7 @@ namespace Harness
             bool truncated = false;
             int nodesLeft = anchorIndex >= 0 ? maxNodes : Math.Min(maxNodes, inPage ? 200 : 60);
             int depth = anchorIndex >= 0 ? maxDepth : inPage ? Math.Min(maxDepth, 8) : 3;
+            TreeClock.Restart();
             Dictionary<string, object> subtree = TreeOf(top, nameMax, depth, ref nodesLeft, ref truncated);
 
             List<object> path = new List<object>();

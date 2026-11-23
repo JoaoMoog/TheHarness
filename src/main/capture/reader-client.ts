@@ -23,7 +23,7 @@ export interface ReaderTimings {
  * it has not seen yet). A read may use the whole of `READ_DEFAULTS.budgetMs` and still needs
  * time to report back.
  */
-const TIMINGS: ReaderTimings = { helloMs: 8000, wakeMs: 3000, readMs: READ_DEFAULTS.budgetMs + 1500 };
+const TIMINGS: ReaderTimings = { helloMs: 8000, wakeMs: 3000, readMs: READ_DEFAULTS.budgetMs + 2500 };
 /** A reader that did not start is not tried again for this long, so a blocked one does not slow every capture. */
 const RETRY_START_MS = 30_000;
 /** A reader that sends nonsense is not trusted with more. */

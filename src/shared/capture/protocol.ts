@@ -95,7 +95,7 @@ export interface ReadReply {
   truncated?: boolean;
   /**
    * With no message found over a browser page: how far inside the page the answer came from
-   * (-1 the frame around it, 0 the page's own window, 1 or more something in the page).
+   * (-1 the frame around it, 0 the page's own window, 1 the page as a whole, 2 something in it).
    * -2 when that was not looked at.
    */
   webDepth?: number;
