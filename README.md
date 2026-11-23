@@ -41,7 +41,8 @@ Se a sua empresa bloquear o instalador, dá para abrir pelo código (veja abaixo
 1. Abra o Harness e vá em **Ajustes → Teste de captura**.
 2. Aperte **Testar agora** (ou `Ctrl + Alt + P` de qualquer janela). A tela
    fica levemente escura.
-3. Clique em uma mensagem, no Teams ou em qualquer programa. `Esc` desiste.
+3. Clique em uma mensagem, no Teams ou em qualquer programa. `Esc`, ou o
+   atalho de novo, desiste.
 4. O app mostra o print do que pegou e, se conseguiu ler, quem escreveu e o
    texto.
 
@@ -54,6 +55,9 @@ Cada teste fica guardado numa pasta (botão **Abrir pasta do diagnóstico**):
 | `LEIA-ME.txt` | Esta explicação. |
 
 Se o texto veio errado ou vazio, o `leitura.json` é o que permite acertar.
+
+A primeira captura depois de abrir o Teams pode levar até uns 3 segundos: é o
+tempo de o Teams descrever o que está na tela. As seguintes são imediatas.
 
 **Onde ficam os dados:** em `%LOCALAPPDATA%\Harness`, só no seu computador.
 Nada é enviado para fora. O app guarda os 20 testes mais recentes.
