@@ -39,6 +39,40 @@ async function clickCover(overlay: Page, x: number, y: number): Promise<void> {
   await overlay.mouse.click(x, y).catch(() => undefined);
 }
 
+/** One element of a reading, as kept on disk. */
+interface Seen {
+  id: string;
+  rect: [number, number, number, number] | null;
+  children?: Seen[];
+}
+
+function find(node: Seen, id: string): Seen | undefined {
+  if (node.id === id) return node;
+  for (const child of node.children ?? []) {
+    const found = find(child, id);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/** The red, green and blue of some points of a picture. The app's own window does the looking. */
+async function coloursOf(window: Page, png: Buffer, points: Array<{ x: number; y: number }>): Promise<number[][]> {
+  return window.evaluate(
+    async ({ source, at }) => {
+      const image = new Image();
+      image.src = source;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      return at.map(({ x, y }) => Array.from(context.getImageData(x, y, 1, 1).data.slice(0, 3)));
+    },
+    { source: `data:image/png;base64,${png.toString('base64')}`, at: points },
+  );
+}
+
 async function captureFolders(dataDir: string): Promise<string[]> {
   return readdir(join(dataDir, 'dados', 'diagnostico')).catch(() => []);
 }
@@ -182,11 +216,9 @@ test('on Windows, a message in another program is read for real, from the click 
     const [folder] = await captureFolders(dataDir);
     const at = (name: string): string => join(dataDir, 'dados', 'diagnostico', folder!, name);
     const written = await readFile(at('leitura.json'), 'utf8');
-    // Shown in the workflow's log: how a real window answered, with what was written in it taken out,
-    // and the print itself (of the fake conversation), so it can be looked at from anywhere.
+    // Shown in the workflow's log: how a real window answered, with what was written in it taken out.
     console.log(`leitura.json: ${JSON.stringify(JSON.parse(written)).slice(0, 12_000)}`);
-    console.log(`captura.png (base64): ${(await readFile(at('captura.png')).catch(() => Buffer.alloc(0))).toString('base64')}`);
-    // And kept by the workflow next to the reader's own samples.
+    // And kept by the workflow, with the print, next to the reader's own samples.
     await cp(join(dataDir, 'dados', 'diagnostico', folder!), join(process.cwd(), 'test-results', 'windows-capture'), { recursive: true });
 
     await expect(result(window)).toContainText('Reconheci uma mensagem de conversa.');
@@ -195,9 +227,26 @@ test('on Windows, a message in another program is read for real, from the click 
     await expect(result(window)).toContainText('Conversa de teste');
 
     // The print is the message itself, not the default box around the click.
-    const report = JSON.parse(written) as { cut: { x: number; y: number; width: number; height: number }; understoodAs: string };
+    const report = JSON.parse(written) as {
+      cut: { x: number; y: number; width: number; height: number };
+      understoodAs: string;
+      reading: { subtree: Seen };
+    };
     expect(report.understoodAs).toBe('message');
-    expect(pngSize(await readFile(at('captura.png')))).toEqual({ width: report.cut.width, height: report.cut.height });
+    const png = await readFile(at('captura.png'));
+    expect(pngSize(png)).toEqual({ width: report.cut.width, height: report.cut.height });
+
+    // And it shows the other window as it is: the app's own cover was gone before the picture was taken.
+    // The fake conversation is light grey with white messages; under the cover both would come out darker.
+    const [bodyX, bodyY] = find(report.reading.subtree, 'message-body-1001')!.rect!;
+    const colors = await coloursOf(window, png, [
+      { x: 3, y: 3 },
+      { x: bodyX + 8 - report.cut.x, y: bodyY + 7 - report.cut.y },
+    ]);
+    console.log(`colours in the print: ${JSON.stringify(colors)}`);
+    for (const [index, expected] of [245, 255].entries()) {
+      for (const channel of colors[index]!) expect(Math.abs(channel - expected)).toBeLessThanOrEqual(4);
+    }
     expect(report.cut.height).toBeLessThan(200 * chat.scale);
     expect(chat.point.x).toBeGreaterThanOrEqual(report.cut.x);
     expect(chat.point.x).toBeLessThan(report.cut.x + report.cut.width);
