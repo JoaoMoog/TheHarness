@@ -18,7 +18,7 @@ export interface ReaderTimings {
   readMs: number;
 }
 
-const TIMINGS: ReaderTimings = { helloMs: 3000, wakeMs: 600, readMs: 2500 };
+const TIMINGS: ReaderTimings = { helloMs: 3000, wakeMs: 1500, readMs: 2500 };
 /** A reader that sends nonsense is not trusted with more. */
 const MAX_LINE = 1_000_000;
 

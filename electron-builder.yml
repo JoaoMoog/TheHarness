@@ -18,6 +18,9 @@ files:
 extraResources:
   - from: resources/icons
     to: icons
+  # The Windows screen reader, built by native/reader/build.ps1 (it is not kept in the repository).
+  - from: resources/bin
+    to: bin
 
 npmRebuild: false
 publish: null

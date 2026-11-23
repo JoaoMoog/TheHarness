@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Conversa de teste | Microsoft Teams</title>
+    <style>
+      body { margin: 0; font: 15px/1.4 'Segoe UI', system-ui, sans-serif; background: #f5f5f5; color: #242424; }
+      [role='list'] { display: flex; flex-direction: column; gap: 12px; padding: 24px; }
+      .message { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; row-gap: 4px; align-items: baseline; }
+      .message [role='group'] { grid-column: 1 / -1; padding: 10px 14px; border-radius: 6px; background: #fff; }
+      .message span { font-weight: 600; font-size: 13px; }
+      .message time { font-size: 12px; color: #616161; }
+      p { margin: 0; }
+    </style>
+  </head>
+  <body>
+    <!--
+      A conversation built the way Microsoft Teams builds its own, as far as
+      public tools that read Teams show: each message is a group with the id
+      "message-body-<n>", and its author, text and time carry the same number.
+      The Windows test clicks the first message and checks what the reader says.
+    -->
+    <div id="chat-pane-list" role="list" aria-label="Mensagens da conversa">
+      <div role="listitem" class="message">
+        <span id="author-1001">Marina Duarte</span>
+        <time id="timestamp-1001" datetime="2026-11-25T14:10:00.000Z" aria-label="14:10.">14:10</time>
+        <div id="message-body-1001" role="group" tabindex="0" aria-labelledby="author-1001 content-1001 timestamp-1001">
+          <div id="content-1001"><p id="target">No extrato em PDF, o total precisa vir em negrito.</p></div>
+        </div>
+      </div>
+      <div role="listitem" class="message">
+        <span id="author-1002">Carlos Lima</span>
+        <time id="timestamp-1002" datetime="2026-11-25T14:12:00.000Z" aria-label="14:12.">14:12</time>
+        <div id="message-body-1002" role="group" tabindex="0" aria-labelledby="author-1002 content-1002 timestamp-1002">
+          <div id="content-1002"><p>Na aprovação em lote, mostra também quantos pedidos falharam.</p></div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

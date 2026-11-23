@@ -2,6 +2,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { cropAroundPoint, cropForElement } from '../../src/shared/capture/crop';
 import { launchApp, pngSize } from './app';
 import type { Launched } from './app';
 
@@ -30,6 +31,15 @@ async function captureFolders(dataDir: string): Promise<string[]> {
 
 const result = (window: Page) => window.getByRole('region', { name: 'O que eu peguei' });
 
+/** The size of the screen the app is on, and of the picture the app takes of it. */
+async function screenOf({ app }: Launched): Promise<{ display: { width: number; height: number }; bitmap: { width: number; height: number } }> {
+  const { width, height, scale } = await app.evaluate(({ screen }) => {
+    const display = screen.getPrimaryDisplay();
+    return { ...display.size, scale: display.scaleFactor };
+  });
+  return { display: { width, height }, bitmap: { width: Math.round(width * scale), height: Math.round(height * scale) } };
+}
+
 test('the app opens on its first screen, away from any real data', async () => {
   launched = await launchApp();
   await expect(launched.window.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
@@ -55,8 +65,12 @@ test('a click on the screen is kept as a print and as text, and shown back', asy
   expect(others).toEqual([]);
   const at = (name: string): string => join(dataDir, 'dados', 'diagnostico', folder!, name);
 
-  // The print is cut around the message the reader measured (author line and text, plus a margin).
-  expect(pngSize(await readFile(at('captura.png')))).toEqual({ width: 420, height: 80 });
+  // The print is cut around the message the reader measured: the author's line and the text,
+  // which the stand-in reader places at 100,100 with 400x60 on a 1280x800 monitor, plus a margin.
+  const { bitmap } = await screenOf(launched);
+  const cut = cropForElement([100, 100, 400, 60], { x: 0, y: 0, w: 1280, h: 800 }, bitmap);
+  expect(cut).not.toBeNull();
+  expect(pngSize(await readFile(at('captura.png')))).toEqual({ width: cut!.width, height: cut!.height });
 
   // The reading on disk says how the other program is built, but not what was written in it.
   const report = await readFile(at('leitura.json'), 'utf8');
@@ -94,7 +108,9 @@ test('without a reader the print is still kept, cut around the click', async () 
   await expect(result(window)).toContainText('A leitura do texto não está disponível neste computador.');
   const [folder] = await captureFolders(dataDir);
   const png = await readFile(join(dataDir, 'dados', 'diagnostico', folder!, 'captura.png'));
-  expect(pngSize(png)).toEqual({ width: 760, height: 260 });
+  const { display, bitmap } = await screenOf(launched);
+  const cut = cropAroundPoint({ x: 640, y: 400 }, display, bitmap);
+  expect(pngSize(png)).toEqual({ width: cut!.width, height: cut!.height });
 });
 
 test('a reader that hangs is cut short and the print is still kept', async () => {

@@ -13,6 +13,6 @@
     "tests/desktop/**/*",
     "playwright.desktop.config.ts",
     "src/renderer/src/desktop.d.ts",
-    "src/shared/desktop.ts"
+    "src/shared/**/*"
   ]
 }

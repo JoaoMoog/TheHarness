@@ -25,7 +25,9 @@
     "check": "npm run typecheck && npm test && npm run build:web && npm run test:ui && npm run build:prototype",
     "icons": "node scripts/make-icons.mjs",
     "dist:win": "electron-vite build && electron-builder --win nsis --x64 --publish never",
-    "test:desktop": "node scripts/run-desktop-tests.mjs"
+    "test:desktop": "node scripts/run-desktop-tests.mjs",
+    "build:reader": "powershell -NoProfile -ExecutionPolicy Bypass -File native/reader/build.ps1",
+    "test:reader": "vitest run --config vitest.win.config.ts"
   },
   "devDependencies": {
     "@fontsource-variable/inter": "5.3.0",

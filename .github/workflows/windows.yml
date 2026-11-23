@@ -1,6 +1,7 @@
 name: windows
 
-# Builds the Windows installer and checks that the installed program opens.
+# Builds the Windows installer and checks, on a real Windows desktop, the parts
+# that only exist there: the screen reader, the print and the installed program.
 # Windows machines cost more to run, so this only starts when something that
 # ends up inside the installer has changed.
 on:
@@ -13,6 +14,8 @@ on:
       - 'build/**'
       - 'scripts/**'
       - 'tests/win/**'
+      - 'tests/desktop/**'
+      - 'tests/fixtures/**'
       - 'package.json'
       - 'package-lock.json'
       - 'electron-builder.yml'
@@ -38,6 +41,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - name: Build the screen reader
+        run: npm run build:reader
       - run: npm run build
       - name: Build the installer
         run: npx electron-builder --win nsis --x64 --publish never
@@ -50,4 +55,22 @@ jobs:
           name: Harness-Windows
           path: release/Harness-Setup-*.exe
           if-no-files-found: error
+          retention-days: 5
+
+      # From here on: tests. The installer above is kept even when one of them fails.
+      - name: The reader reads a real window
+        if: always()
+        run: npm run test:reader
+      - name: The app picks from the screen
+        if: always()
+        run: npm run test:desktop
+      - name: Rules on Windows
+        if: always()
+        run: npm test
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-test-results
+          path: test-results/
+          if-no-files-found: ignore
           retention-days: 5

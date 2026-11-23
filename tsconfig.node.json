@@ -33,6 +33,7 @@
     "src/shared/**/*",
     "tests/unit/**/*",
     "tests/fixtures/**/*",
+    "tests/win/**/*.ts",
     "scripts/**/*",
     "*.config.ts"
   ]
