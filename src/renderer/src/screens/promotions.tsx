@@ -5,6 +5,7 @@ import type { EnvironmentId, PromotionStatus, Task } from '@shared/domain';
 import { dayAndTime } from '@shared/format/dates';
 import { buildOverview } from '@shared/rules/overview';
 import { nextAction } from '@shared/rules/route';
+import { taskRoute } from '@shared/routes';
 import { Button, Code, EmptyNote, Panel, PanelHeader, Pill, ScreenHeader } from '@/components/ui';
 import type { Tone } from '@/components/ui';
 import { useApp, useSystemFilter } from '@/lib/app';
@@ -72,7 +73,7 @@ function Agenda(): ReactNode {
             return (
               <li key={`${item.taskId}-${item.environment}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
                 <span className="w-[6.5rem] shrink-0 text-sm font-semibold">{dayAndTime(item.at, now)}</span>
-                <a href={hrefFor({ screen: 'task', cardId: task.cardId })} className="group flex min-w-0 flex-1 basis-56 flex-col">
+                <a href={hrefFor(taskRoute(task))} className="group flex min-w-0 flex-1 basis-56 flex-col">
                   <span className="truncate font-medium group-hover:underline">{task.title}</span>
                   <span className="text-sm text-muted">→ {t.environment[item.environment]}</span>
                 </a>
@@ -122,9 +123,9 @@ function Board(): ReactNode {
                 return (
                   <tr key={task.id} className="border-t border-line align-top">
                     <th scope="row" className="px-5 py-3.5 font-normal">
-                      <a href={hrefFor({ screen: 'task', cardId: task.cardId })} className="group flex flex-col gap-0.5">
+                      <a href={hrefFor(taskRoute(task))} className="group flex flex-col gap-0.5">
                         <span className="font-medium group-hover:underline">{task.title}</span>
-                        <Code className="text-subtle">{task.cardId}</Code>
+                        {task.cardId === undefined ? null : <Code className="text-subtle">{task.cardId}</Code>}
                       </a>
                     </th>
                     {ENVIRONMENT_ORDER.map((environment) => (

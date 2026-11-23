@@ -94,10 +94,11 @@ export interface HistoryEntry {
 
 export interface Task {
   id: string;
-  /** The card number in Azure Boards. */
-  cardId: number;
+  /** The card number in Azure Boards. Absent while the task only exists on this computer. */
+  cardId?: number;
   title: string;
-  systemId: string;
+  /** Absent when the person has not said which system it belongs to. */
+  systemId?: string;
   /** Who asked for it, when that was written down. */
   requestedBy?: string;
   /** Plain-language description, as written on the card. */
@@ -129,7 +130,7 @@ export interface TaskDraft {
   title: string;
   summary: string;
   acceptance: string[];
-  systemId: string;
+  systemId?: string;
   dueOn?: string;
   /** 1 is the most urgent. Left out, the task is created as normal priority. */
   priority?: 1 | 2 | 3;

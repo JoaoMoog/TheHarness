@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 import type { DocumentKind, Task } from '@shared/domain';
 import { dayAndTime, timeAgo } from '@shared/format/dates';
+import { findTask } from '@shared/rules/naming';
 import { stageForEnvironment } from '@shared/rules/pipeline';
 import { nextAction } from '@shared/rules/route';
 import type { NextAction } from '@shared/rules/route';
@@ -426,9 +427,9 @@ function Review({ task }: { task: Task }): ReactNode {
   );
 }
 
-export function TaskScreen({ cardId }: { cardId: number }): ReactNode {
+export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
   const { snapshot, now } = useApp();
-  const task = snapshot.tasks.find((candidate) => candidate.cardId === cardId);
+  const task = findTask(snapshot.tasks, taskRef);
 
   const back = (
     <a href={hrefFor({ screen: 'tasks' })} className="text-sm font-medium text-accent hover:underline">
@@ -448,7 +449,9 @@ export function TaskScreen({ cardId }: { cardId: number }): ReactNode {
         eyebrow={
           <p className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
             {back}
-            <span className="text-sm text-muted">{t.common.card(task.cardId)}</span>
+            <span className="text-sm text-muted">
+              {task.cardId === undefined ? t.common.noCard : t.common.card(task.cardId)}
+            </span>
           </p>
         }
         title={task.title}

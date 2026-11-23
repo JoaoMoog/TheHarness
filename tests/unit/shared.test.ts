@@ -13,7 +13,8 @@ describe('places and their addresses', () => {
   const routes: Route[] = [
     { screen: 'overview' },
     { screen: 'tasks' },
-    { screen: 'task', cardId: 4521 },
+    { screen: 'task', ref: '4521' },
+    { screen: 'task', ref: 't-k3x9' },
     { screen: 'inbox' },
     { screen: 'promotions' },
     { screen: 'pipelines' },
@@ -39,12 +40,13 @@ describe('places and their addresses', () => {
   it('falls back to a sensible place for an address it does not know', () => {
     expect(parseHash('')).toEqual(HOME);
     expect(parseHash('#nao-existe')).toEqual(HOME);
-    expect(parseHash('#tarefa-abc')).toEqual({ screen: 'tasks' });
+    expect(parseHash('#tarefa-')).toEqual({ screen: 'tasks' });
+    expect(parseHash('#tarefa-Não!')).toEqual({ screen: 'tasks' });
     expect(parseHash('#pipeline-')).toEqual({ screen: 'pipelines' });
   });
 
   it('files a task under the tasks section', () => {
-    expect(sectionOf({ screen: 'task', cardId: 1 })).toBe('tasks');
+    expect(sectionOf({ screen: 'task', ref: '1' })).toBe('tasks');
     expect(sectionOf({ screen: 'agents' })).toBe('agents');
   });
 });

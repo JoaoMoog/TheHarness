@@ -1,6 +1,7 @@
 import { Search } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
+import { taskRoute } from '@shared/routes';
 import type { Route } from '@shared/routes';
 import { Code, Sheet, cx, useDismiss } from '@/components/ui';
 import { useApp } from '@/lib/app';
@@ -51,8 +52,8 @@ function SearchBox(): ReactNode {
           id: task.id,
           group: t.search.tasks,
           label: task.title,
-          detail: String(task.cardId),
-          to: { screen: 'task', cardId: task.cardId },
+          detail: task.cardId === undefined ? '' : String(task.cardId),
+          to: taskRoute(task),
         }),
       ),
       ...snapshot.pipelines.map(

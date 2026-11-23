@@ -5,6 +5,7 @@ import type { Task, TaskStage } from '@shared/domain';
 import { dueInfo } from '@shared/format/dates';
 import type { DueInfo } from '@shared/format/dates';
 import { byUrgency } from '@shared/rules/order';
+import { taskRoute } from '@shared/routes';
 import { RouteDots, whereItIs } from '@/components/journey';
 import { Avatar, Button, Code, Pill, ScreenHeader, Tag, ToneIcon, cx } from '@/components/ui';
 import type { Tone } from '@/components/ui';
@@ -66,13 +67,13 @@ function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem
       )}
     >
       <header className="flex min-h-6 items-center gap-2">
-        <Code className="shrink-0 whitespace-nowrap text-subtle">{task.cardId}</Code>
+        {task.cardId === undefined ? null : <Code className="shrink-0 whitespace-nowrap text-subtle">{task.cardId}</Code>}
         <span className="min-w-0 flex-1 truncate text-[0.8125rem] text-muted">{showSystem ? system?.name : null}</span>
         {task.requestedBy ? <Requester name={task.requestedBy} /> : null}
       </header>
 
       <h3 className="font-sans leading-snug font-medium">
-        <a href={hrefFor({ screen: 'task', cardId: task.cardId })} className="card-link">
+        <a href={hrefFor(taskRoute(task))} className="card-link">
           {task.title}
         </a>
       </h3>
@@ -215,10 +216,10 @@ export function TasksScreen(): ReactNode {
             {done.map((task) => (
               <li key={task.id}>
                 <a
-                  href={hrefFor({ screen: 'task', cardId: task.cardId })}
+                  href={hrefFor(taskRoute(task))}
                   className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-surface-2"
                 >
-                  <Code className="text-subtle">{task.cardId}</Code>
+                  {task.cardId === undefined ? null : <Code className="text-subtle">{task.cardId}</Code>}
                   <span className="min-w-0 flex-1 basis-48 font-medium">{task.title}</span>
                   {systemId === null ? (
                     <Tag>{snapshot.systems.find((system) => system.id === task.systemId)?.name}</Tag>

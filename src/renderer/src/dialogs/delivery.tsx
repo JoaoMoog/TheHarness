@@ -74,7 +74,7 @@ function PromoteForm({
     <form id="promote-form" onSubmit={submit} className="flex flex-col gap-6">
       <p>
         <span className="font-semibold">{task.title}</span>{' '}
-        <span className="text-sm text-muted">{t.common.card(task.cardId)}</span>
+        {task.cardId === undefined ? null : <span className="text-sm text-muted">{t.common.card(task.cardId)}</span>}
       </p>
 
       <section className="flex flex-col gap-2.5">

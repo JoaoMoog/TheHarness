@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { AgentId } from '@shared/domain';
 import { timeAgo } from '@shared/format/dates';
+import { taskRoute } from '@shared/routes';
 import { Panel, PanelHeader, Pill, ScreenHeader } from '@/components/ui';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
@@ -82,7 +83,7 @@ function Activity(): ReactNode {
                   {task ? (
                     <>
                       {' · '}
-                      <a href={hrefFor({ screen: 'task', cardId: task.cardId })} className="text-accent hover:underline">
+                      <a href={hrefFor(taskRoute(task))} className="text-accent hover:underline">
                         {task.title}
                       </a>
                     </>

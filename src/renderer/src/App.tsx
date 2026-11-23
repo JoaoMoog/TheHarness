@@ -22,7 +22,7 @@ function Screen({ route }: { route: Route }): ReactNode {
     case 'tasks':
       return <TasksScreen />;
     case 'task':
-      return <TaskScreen cardId={route.cardId} />;
+      return <TaskScreen taskRef={route.ref} />;
     case 'inbox':
       return <InboxScreen />;
     case 'promotions':

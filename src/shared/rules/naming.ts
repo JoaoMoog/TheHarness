@@ -1,3 +1,5 @@
+import type { Task } from '../domain';
+
 /** Names the app gives to things it creates, always the same way. */
 
 const MAX_SLUG = 40;
@@ -36,19 +38,36 @@ export function slugify(text: string): string {
   return slug || (kept[0]?.slice(0, MAX_SLUG) ?? '');
 }
 
-/** "5133-filtro-centro-custo": the card number makes it unique, the words make it readable. */
-export function taskSlug(cardId: number, title: string): string {
+/**
+ * How a task is written in an address: its card number when it has one, its
+ * own id while it only exists on this computer.
+ */
+export function taskRef(task: Pick<Task, 'id' | 'cardId'>): string {
+  return task.cardId !== undefined ? String(task.cardId) : task.id;
+}
+
+/** The task an address points to. Both forms are accepted, so a link survives the task gaining a card. */
+export function findTask<T extends Pick<Task, 'id' | 'cardId'>>(tasks: readonly T[], ref: string): T | undefined {
+  return tasks.find((task) => task.id === ref || (task.cardId !== undefined && String(task.cardId) === ref));
+}
+
+/**
+ * "5133-filtro-centro-custo": the card number makes it unique, the words make
+ * it readable. Without a card yet, the words stand alone.
+ */
+export function taskSlug(cardId: number | undefined, title: string): string {
   const slug = slugify(title);
+  if (cardId === undefined) return slug || 'tarefa';
   return slug ? `${cardId}-${slug}` : String(cardId);
 }
 
 /** The branch the app suggests for a task, e.g. `feature/4521-limite-pix-horario`. */
-export function taskBranchName(cardId: number, title: string): string {
+export function taskBranchName(cardId: number | undefined, title: string): string {
   return `feature/${taskSlug(cardId, title)}`;
 }
 
 /** Where a task's folder goes, written the way the person's own folder is written. */
-export function taskFolderPath(tasksFolder: string, cardId: number, title: string): string {
+export function taskFolderPath(tasksFolder: string, cardId: number | undefined, title: string): string {
   const separator = tasksFolder.includes('\\') ? '\\' : '/';
   const base = tasksFolder.replace(/[\\/]+$/, '');
   return `${base}${separator}${taskSlug(cardId, title)}`;

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { initials, isValidBranchName, slugify, taskBranchName, taskFolderPath, taskSlug } from '@shared/rules/naming';
+import {
+  findTask,
+  initials,
+  isValidBranchName,
+  slugify,
+  taskBranchName,
+  taskFolderPath,
+  taskRef,
+  taskSlug,
+} from '@shared/rules/naming';
 import { byUrgency } from '@shared/rules/order';
 import { matchesShortcut } from '@shared/rules/shortcut';
 import type { KeyPress } from '@shared/rules/shortcut';
@@ -29,6 +38,26 @@ describe('names the app gives', () => {
     expect(taskBranchName(77, '???')).toBe('feature/77');
     expect(taskFolderPath('D:\\tarefas', 5133, 'Filtro por centro de custo')).toBe('D:\\tarefas\\5133-filtro-centro-custo');
     expect(taskFolderPath('/home/dev/tarefas/', 5133, 'Filtro')).toBe('/home/dev/tarefas/5133-filtro');
+  });
+
+  it('names a task that has no card yet by its words alone', () => {
+    expect(taskSlug(undefined, 'Filtro por centro de custo')).toBe('filtro-centro-custo');
+    expect(taskBranchName(undefined, 'Filtro por centro de custo')).toBe('feature/filtro-centro-custo');
+    expect(taskBranchName(undefined, '???')).toBe('feature/tarefa');
+  });
+
+  it('addresses a task by its card number, or by its own id until it has one', () => {
+    const withCard = { id: 't-4521', cardId: 4521 };
+    const local = { id: 't-k3x9' };
+    expect(taskRef(withCard)).toBe('4521');
+    expect(taskRef(local)).toBe('t-k3x9');
+
+    const tasks = [withCard, local];
+    expect(findTask(tasks, '4521')).toBe(withCard);
+    expect(findTask(tasks, 't-k3x9')).toBe(local);
+    // A link written before the task had a card keeps working afterwards.
+    expect(findTask(tasks, 't-4521')).toBe(withCard);
+    expect(findTask(tasks, '9999')).toBeUndefined();
   });
 
   it('names every sample branch by the same rule', () => {
@@ -61,13 +90,20 @@ describe('names the app gives', () => {
 
 describe('what to pick up first', () => {
   const snapshot = buildSampleSnapshot(new Date(2026, 10, 25, 9, 30));
-  const cards = (stage: string): number[] =>
+  const cards = (stage: string): Array<number | undefined> =>
     snapshot.tasks.filter((task) => task.stage === stage).sort(byUrgency).map((task) => task.cardId);
 
   it('puts urgent ahead of normal, then the nearest due date, then the oldest card', () => {
     // 4521 and 4498 are urgent (4521 has a date); then 4540 (due in 5 days) and 5120 (due in 8).
     expect(cards('doing')).toEqual([4521, 4498, 4540, 5120]);
     expect(cards('todo')).toEqual([5133, 4533]);
+  });
+
+  it('keeps tasks without a card in a stable order, after the ones that have it', () => {
+    const [first] = snapshot.tasks;
+    const local = (id: string) => ({ ...first!, id, cardId: undefined, priority: 2 as const, dueOn: undefined });
+    const sorted = [local('t-b'), { ...first!, priority: 2 as const, dueOn: undefined }, local('t-a')].sort(byUrgency);
+    expect(sorted.map((task) => task.id)).toEqual([first!.id, 't-a', 't-b']);
   });
 });
 

@@ -6,6 +6,7 @@ import type { Snapshot } from '@shared/api';
 import { dayAndTime, dueInfo, longDate, timeAgo } from '@shared/format/dates';
 import { buildOverview } from '@shared/rules/overview';
 import type { AttentionItem, Overview } from '@shared/rules/overview';
+import { taskRoute } from '@shared/routes';
 import type { Route } from '@shared/routes';
 import { QuickCapture } from '@/components/capture';
 import { RunRow } from '@/components/pipeline';
@@ -101,7 +102,7 @@ function attentionLine(item: AttentionItem, snapshot: Snapshot): { title: string
   }
   const task = snapshot.tasks.find((candidate) => candidate.id === item.taskId);
   if (!task) return null;
-  const to: Route = { screen: 'task', cardId: task.cardId };
+  const to: Route = taskRoute(task);
   const a = t.overview.attention;
   switch (item.kind) {
     case 'overdue':
@@ -173,7 +174,7 @@ function Upcoming({ overview, snapshot, now }: { overview: Overview; snapshot: S
             if (!task) return null;
             return (
               <li key={`${item.taskId}-${item.environment}`}>
-                <a href={hrefFor({ screen: 'task', cardId: task.cardId })} className={ROW}>
+                <a href={hrefFor(taskRoute(task))} className={ROW}>
                   <span className="w-[6.5rem] shrink-0 text-sm font-semibold">{dayAndTime(item.at, now)}</span>
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate font-medium">{task.title}</span>
@@ -204,7 +205,7 @@ function Resume({ overview, snapshot, now }: { overview: Overview; snapshot: Sna
             if (!task) return null;
             return (
               <li key={item.taskId} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
-                <a href={hrefFor({ screen: 'task', cardId: task.cardId })} className="group flex min-w-0 flex-1 basis-64 flex-col">
+                <a href={hrefFor(taskRoute(task))} className="group flex min-w-0 flex-1 basis-64 flex-col">
                   <span className="truncate font-medium group-hover:underline">{task.title}</span>
                   <span className="text-sm text-muted">“{item.note}”</span>
                 </a>
@@ -255,7 +256,7 @@ function ToStart({ overview, snapshot, now }: { overview: Overview; snapshot: Sn
                 <article className="card flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 has-[.card-link:hover]:bg-surface-2">
                   <div className="flex min-w-0 flex-1 basis-56 flex-col">
                     <h3 className="truncate font-sans font-medium">
-                      <a href={hrefFor({ screen: 'task', cardId: task.cardId })} className="card-link">
+                      <a href={hrefFor(taskRoute(task))} className="card-link">
                         {task.title}
                       </a>
                     </h3>

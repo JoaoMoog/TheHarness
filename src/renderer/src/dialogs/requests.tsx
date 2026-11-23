@@ -125,7 +125,7 @@ function ConvertForm({ item, formId }: { item: InboxItem; formId: string }): Rea
       priority,
       dueOn: dueOn || undefined,
     });
-    notify(t.convert.created(task.cardId));
+    notify(task.cardId === undefined ? t.convert.createdLocal : t.convert.created(task.cardId));
     closeDialogThen(form, () => {
       if (thenStart) open({ kind: 'start', taskId: task.id });
     });

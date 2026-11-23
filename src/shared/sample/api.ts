@@ -142,7 +142,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     async convertInboxItem(id, draft) {
       const item = snapshot.inbox.find((candidate) => candidate.id === id);
       if (!item) throw new Error(`Unknown request "${id}".`);
-      const cardId = Math.max(...snapshot.tasks.map((task) => task.cardId)) + 1;
+      const cardId = Math.max(0, ...snapshot.tasks.map((task) => task.cardId ?? 0)) + 1;
       const task: Task = {
         id: `t-${cardId}`,
         cardId,

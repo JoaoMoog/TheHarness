@@ -1,3 +1,6 @@
+import type { Task } from './domain';
+import { taskRef } from './rules/naming';
+
 /**
  * The app's places and how each one is written in the address. Names are plain
  * words with hyphens only, so they survive every host the interface runs in.
@@ -6,7 +9,8 @@
 export type Route =
   | { screen: 'overview' }
   | { screen: 'tasks' }
-  | { screen: 'task'; cardId: number }
+  /** `ref` is the card number when the task has one, else the task's own id. */
+  | { screen: 'task'; ref: string }
   | { screen: 'inbox' }
   | { screen: 'promotions' }
   | { screen: 'pipelines'; pipelineId?: string }
@@ -33,7 +37,7 @@ const PIPELINE_PREFIX = 'pipeline-';
 export const HOME: Route = { screen: 'overview' };
 
 export function hashFor(route: Route): string {
-  if (route.screen === 'task') return `#${TASK_PREFIX}${route.cardId}`;
+  if (route.screen === 'task') return `#${TASK_PREFIX}${route.ref}`;
   if (route.screen === 'pipelines' && route.pipelineId) return `#${PIPELINE_PREFIX}${route.pipelineId}`;
   return `#${NAMES[route.screen]}`;
 }
@@ -42,8 +46,8 @@ export function parseHash(hash: string): Route {
   const name = hash.replace(/^#/, '');
 
   if (name.startsWith(TASK_PREFIX)) {
-    const cardId = Number(name.slice(TASK_PREFIX.length));
-    return Number.isInteger(cardId) && cardId > 0 ? { screen: 'task', cardId } : { screen: 'tasks' };
+    const ref = name.slice(TASK_PREFIX.length);
+    return /^[a-z0-9][a-z0-9-]*$/.test(ref) ? { screen: 'task', ref } : { screen: 'tasks' };
   }
   if (name.startsWith(PIPELINE_PREFIX)) {
     const pipelineId = name.slice(PIPELINE_PREFIX.length);
@@ -52,6 +56,11 @@ export function parseHash(hash: string): Route {
 
   const match = (Object.keys(NAMES) as Array<keyof typeof NAMES>).find((screen) => NAMES[screen] === name);
   return match ? { screen: match } : HOME;
+}
+
+/** Where a task's own screen is. */
+export function taskRoute(task: Pick<Task, 'id' | 'cardId'>): Route {
+  return { screen: 'task', ref: taskRef(task) };
 }
 
 /** The menu entry a route belongs to: a task lives under "tasks". */

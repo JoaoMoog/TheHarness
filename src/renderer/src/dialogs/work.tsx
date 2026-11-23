@@ -3,6 +3,7 @@ import { useEffect, useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { RepositoryDef, Task } from '@shared/domain';
 import { isValidBranchName, taskBranchName, taskFolderPath } from '@shared/rules/naming';
+import { taskRoute } from '@shared/routes';
 import { Button, CancelButton, Code, Field, Sheet, TextInput, ToneIcon, closeDialogThen, cx } from '@/components/ui';
 import { useApp } from '@/lib/app';
 import { navigate } from '@/lib/router';
@@ -42,14 +43,14 @@ function StartForm({
     const form = event.currentTarget;
     await api.startTask({ taskId: task.id, repositoryIds: chosen.map((repository) => repository.id), branch: branch.trim() });
     notify(t.start.started);
-    closeDialogThen(form, () => navigate({ screen: 'task', cardId: task.cardId }));
+    closeDialogThen(form, () => navigate(taskRoute(task)));
   }
 
   return (
     <form id={formId} onSubmit={submit} className="flex flex-col gap-6">
       <p>
         <span className="font-semibold">{task.title}</span>{' '}
-        <span className="text-sm text-muted">{t.common.card(task.cardId)}</span>
+        {task.cardId === undefined ? null : <span className="text-sm text-muted">{t.common.card(task.cardId)}</span>}
       </p>
 
       {doing >= limit ? (
