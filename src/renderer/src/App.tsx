@@ -1,10 +1,12 @@
+import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import type { HarnessApi } from '@shared/api';
 import type { Route } from '@shared/routes';
 import { Shell } from '@/components/shell';
 import { Overlays } from '@/dialogs';
 import { AppProvider } from '@/lib/app';
-import { useRoute } from '@/lib/router';
+import { wireCaptureTest } from '@/lib/capture-test';
+import { navigate, useRoute } from '@/lib/router';
 import { AgentsScreen } from '@/screens/agents';
 import { ConnectionsScreen } from '@/screens/connections';
 import { InboxScreen } from '@/screens/inbox';
@@ -40,6 +42,9 @@ function Screen({ route }: { route: Route }): ReactNode {
 
 function Root(): ReactNode {
   const route = useRoute();
+
+  // In the desktop app, what was just picked from the screen is shown where it can be checked.
+  useEffect(() => wireCaptureTest(() => navigate({ screen: 'settings' })), []);
   return (
     <>
       <Shell route={route}>

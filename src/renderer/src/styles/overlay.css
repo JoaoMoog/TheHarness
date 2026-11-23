@@ -1,0 +1,43 @@
+/*
+ * The click-catching layer: a see-through window over the whole display.
+ * It has its own few rules on purpose. The app's stylesheet paints the page
+ * background, which here would hide the very thing the person wants to click.
+ */
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  /* A light veil says "the next click is mine" without hiding what is underneath. */
+  background: rgb(26 32 48 / 0.16);
+  cursor: crosshair;
+  user-select: none;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
+
+.hint {
+  position: fixed;
+  inset-block-start: 28px;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: 14px;
+  margin: 0;
+  padding: 11px 18px;
+  border-radius: 12px;
+  background: #1a2030;
+  color: #fff;
+  font-size: 15px;
+  line-height: 1.3;
+  white-space: nowrap;
+  box-shadow: 0 16px 40px -12px rgb(0 0 0 / 0.5);
+}
+
+.hint strong {
+  font-weight: 600;
+}
+
+.hint span {
+  color: #b9c0cf;
+}

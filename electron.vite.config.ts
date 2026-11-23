@@ -31,5 +31,11 @@ export default defineConfig({
     resolve: { alias },
     define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
     plugins: [react(), tailwindcss(), contentSecurityPolicy()],
+    build: {
+      rolldownOptions: {
+        // The app itself, and the see-through page that catches one click on the screen.
+        input: { index: at('./src/renderer/index.html'), overlay: at('./src/renderer/overlay.html') },
+      },
+    },
   },
 });

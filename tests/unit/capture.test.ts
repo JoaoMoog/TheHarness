@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_BOX, cropAroundPoint, cropForElement } from '@shared/capture/crop';
+import { parseReading } from '@shared/capture/parse';
+import type { ReadReply, UiNode } from '@shared/capture/protocol';
+import { redactReading, redactText } from '@shared/capture/redact';
+import { teamsListReading, teamsReading } from '../fixtures/teams-reading';
+
+describe('understanding what was clicked', () => {
+  it('reads a chat message: who wrote it, what it says and where it is', () => {
+    expect(parseReading(teamsReading())).toEqual({
+      text: 'No extrato em PDF, o total precisa vir em negrito.',
+      from: 'Marina Duarte',
+      // Author line and text together, so the print shows who said it.
+      rect: [470, 304, 900, 66],
+      how: 'message',
+    });
+  });
+
+  it('picks the message under the mouse when several came back', () => {
+    expect(parseReading(teamsListReading({ x: 600, y: 430 })).text).toBe('E consegue colocar a data de emissão no rodapé?');
+    expect(parseReading(teamsListReading({ x: 600, y: 340 })).text).toBe('No extrato em PDF, o total precisa vir em negrito.');
+  });
+
+  it('knows the message when the click landed on the name of who wrote it', () => {
+    const reading = teamsReading();
+    const author = reading.subtree!.children![0]!;
+    const clicked = parseReading({ ...reading, point: { x: 500, y: 310 }, path: [author, ...reading.path.slice(3)], anchorIndex: 0 });
+    expect(clicked).toMatchObject({ from: 'Marina Duarte', text: 'No extrato em PDF, o total precisa vir em negrito.' });
+  });
+
+  it('falls back to the whole name of the message when its text part is missing', () => {
+    const reading = teamsReading();
+    const strip = (node: UiNode): UiNode => ({
+      ...node,
+      children: node.children?.filter((child) => !child.id.startsWith('content-')).map(strip),
+    });
+    const parsed = parseReading({ ...reading, subtree: strip(reading.subtree!), path: reading.path.slice(2) });
+    expect(parsed.how).toBe('message');
+    expect(parsed.text).toContain('o total precisa vir em negrito');
+  });
+
+  it('takes the name of whatever else was clicked, as long as it is not half the screen', () => {
+    const paragraph: UiNode = { type: 'Text', id: '', cls: '', name: '  Trocar o texto do botão.\r\n', rect: [100, 200, 400, 20] };
+    const page: UiNode = { type: 'Document', id: '', cls: '', name: 'Uma página inteira', rect: [0, 0, 1920, 1000] };
+    const base: ReadReply = { ...teamsReading(), anchorIndex: -1, subtree: null };
+
+    expect(parseReading({ ...base, path: [paragraph, page] })).toEqual({
+      text: 'Trocar o texto do botão.',
+      rect: [100, 200, 400, 20],
+      how: 'named',
+    });
+    // Nothing small has a name: the page's own name is not what the person meant.
+    const unnamed: UiNode = { ...paragraph, name: '' };
+    expect(parseReading({ ...base, path: [unnamed, page] })).toEqual({ text: '', how: 'nothing' });
+    expect(parseReading({ ...base, path: [] })).toEqual({ text: '', how: 'nothing' });
+  });
+});
+
+describe('where to cut the print', () => {
+  const fullHd = { width: 1920, height: 1080 };
+
+  it('cuts the measured element with a little room around it', () => {
+    expect(cropForElement([470, 304, 900, 66], { x: 0, y: 0, w: 1920, h: 1080 }, fullHd)).toEqual({ x: 460, y: 294, width: 920, height: 86 });
+  });
+
+  it('lands on the same spot on a second monitor and under zoom', () => {
+    // A monitor to the right of the first: its own origin is taken off.
+    expect(cropForElement([2390, 304, 900, 66], { x: 1920, y: 0, w: 1920, h: 1080 }, fullHd)).toEqual({ x: 460, y: 294, width: 920, height: 86 });
+    // The picture came out at half the monitor's resolution.
+    expect(cropForElement([470, 304, 900, 66], { x: 0, y: 0, w: 1920, h: 1080 }, { width: 960, height: 540 })).toEqual({ x: 230, y: 147, width: 460, height: 43 });
+  });
+
+  it('never cuts outside the picture, and refuses what is not there', () => {
+    expect(cropForElement([-50, 1040, 400, 200], { x: 0, y: 0, w: 1920, h: 1080 }, fullHd)).toEqual({ x: 0, y: 1030, width: 360, height: 50 });
+    expect(cropForElement([3000, 304, 900, 66], { x: 0, y: 0, w: 1920, h: 1080 }, fullHd)).toBeNull();
+    expect(cropForElement([0, 0, 10, 10], { x: 0, y: 0, w: 0, h: 0 }, fullHd)).toBeNull();
+  });
+
+  it('cuts a box around the click when nothing could be measured', () => {
+    expect(cropAroundPoint({ x: 960, y: 540 }, fullHd, fullHd)).toEqual({ x: 580, y: 410, ...DEFAULT_BOX });
+    // Near a corner the box slides to stay whole.
+    expect(cropAroundPoint({ x: 5, y: 5 }, fullHd, fullHd)).toEqual({ x: 0, y: 0, ...DEFAULT_BOX });
+    expect(cropAroundPoint({ x: 1915, y: 1075 }, fullHd, fullHd)).toEqual({ x: 1160, y: 820, ...DEFAULT_BOX });
+    // At 150% zoom the picture has more pixels than the display has units.
+    expect(cropAroundPoint({ x: 640, y: 360 }, { width: 1280, height: 720 }, fullHd)).toEqual({ x: 390, y: 345, width: 1140, height: 390 });
+  });
+});
+
+describe('a reading that is safe to send', () => {
+  it('keeps the shape of the words and nothing of what they say', () => {
+    expect(redactText('Marina Duarte: o total é R$ 1.250,00 — às 14:10!')).toBe('Xxxxxx Xxxxxx: x xxxxx x X$ 9.999,99 — xx 99:99!');
+  });
+
+  it('hides names and titles but keeps ids, classes and positions', () => {
+    const original = teamsReading();
+    const redacted = redactReading(original);
+    const json = JSON.stringify(redacted);
+
+    expect(json).not.toContain('Marina');
+    expect(json).not.toContain('negrito');
+    expect(json).toContain('message-body-1763993400002');
+    expect(json).toContain('fui-ChatMessage');
+    expect(redacted.window).toMatchObject({ cls: 'TeamsWebView', process: 'ms-teams', title: 'Xxxxxx Xxxxxx | Xxxxxxxxx Xxxxx' });
+    expect(redacted.subtree?.children?.[0]).toMatchObject({ id: 'author-1763993400002', name: 'Xxxxxx Xxxxxx', rect: [470, 304, 110, 18] });
+    // What was read is still understood the same way, so a problem can be reproduced from it.
+    expect(parseReading(redacted)).toMatchObject({ how: 'message', from: 'Xxxxxx Xxxxxx', rect: parseReading(original).rect });
+    // The original is left alone.
+    expect(original.window?.title).toBe('Marina Duarte | Microsoft Teams');
+  });
+});

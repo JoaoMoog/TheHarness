@@ -2,6 +2,7 @@ import { Minus, Monitor, Moon, Plus, Sun } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Settings } from '@shared/domain';
+import { CaptureTestCard } from '@/components/capture-test';
 import { Panel, ScreenHeader, Segmented, Switch, TextInput } from '@/components/ui';
 import { useApp } from '@/lib/app';
 import { useThemeChoice } from '@/lib/theme';
@@ -57,6 +58,7 @@ export function SettingsScreen(): ReactNode {
   return (
     <>
       <ScreenHeader title={t.settings.title} />
+      <CaptureTestCard />
       <Panel className="max-w-3xl divide-y divide-line">
         <Row title={t.settings.appearance} hint={t.settings.themeHint}>
           <Segmented label={t.settings.appearance} value={theme} options={THEMES} onChange={setTheme} />
@@ -65,6 +67,12 @@ export function SettingsScreen(): ReactNode {
         <Row title={t.settings.capture} hint={t.settings.captureHint}>
           <kbd className="rounded-lg border border-line-strong bg-surface-2 px-3 py-1.5 font-sans text-sm font-medium">
             {settings.captureShortcut}
+          </kbd>
+        </Row>
+
+        <Row title={t.settings.pick} hint={t.settings.pickHint}>
+          <kbd className="rounded-lg border border-line-strong bg-surface-2 px-3 py-1.5 font-sans text-sm font-medium">
+            {settings.pickShortcut}
           </kbd>
         </Row>
 

@@ -1,11 +1,23 @@
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { app, BrowserWindow, nativeTheme, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, nativeTheme, shell } from 'electron';
+import { CHANNELS } from '@shared/desktop';
+import type { CaptureStatus, CaptureTestResult } from '@shared/desktop';
+import { pickOnce, readerInstalled, stopReader } from './capture/pick';
+import { configureDataLocation, diagnosticsDir } from './paths';
+import { keepShortcutsAlive, registerShortcut, releaseShortcuts } from './shortcuts';
 
 /** `--smoke` opens the window hidden, checks that the interface rendered, and exits. */
 const isSmokeRun = process.argv.includes('--smoke');
 
+/** Under test the app keeps to itself: no system-wide shortcuts, nothing registered with the system. */
+const isTestRun = process.env['HARNESS_TEST'] === '1';
+
 /** The app's identity on Windows; the same value as `appId` in electron-builder.yml. */
 const APP_ID = 'dev.harness.desktop';
+
+/** Until settings are kept on disk, the shortcut for picking a message is this one. */
+const PICK_SHORTCUT = 'Ctrl + Alt + P';
 const SMOKE_TIMEOUT_MS = 20_000;
 
 const rendererDevUrl = process.env['ELECTRON_RENDERER_URL'];
@@ -92,6 +104,61 @@ async function runSmokeCheck(window: BrowserWindow): Promise<void> {
   app.exit(result.ok && result.desktop ? 0 : 1);
 }
 
+/* ------------------------------------------------- picking from the screen */
+
+let pickShortcutRegistered = false;
+let lastCaptureFolder: string | null = null;
+
+/**
+ * Runs one pick and tells the main window what came out of it. The window
+ * steps aside first, so what the person wants to click is not behind it.
+ */
+async function runPick(window: BrowserWindow): Promise<void> {
+  const wasInFront = window.isVisible() && !window.isMinimized();
+  if (wasInFront) window.hide();
+  let result: CaptureTestResult | null = null;
+  try {
+    result = await pickOnce();
+  } catch (error) {
+    console.error('capture failed', error);
+  }
+  if (window.isDestroyed()) return;
+  if (result) lastCaptureFolder = result.folder;
+  // A pick the person gave up on leaves things as they were.
+  if (result || wasInFront) {
+    if (window.isMinimized()) window.restore();
+    window.show();
+    if (result) window.focus();
+  }
+  window.webContents.send(CHANNELS.captureResult, result);
+}
+
+function wireCapture(window: BrowserWindow): void {
+  // Only the main window may ask; the click-catching layers have their own, narrower channel.
+  const fromMainWindow = (event: Electron.IpcMainInvokeEvent): boolean => event.sender.id === window.webContents.id;
+
+  ipcMain.handle(CHANNELS.captureStatus, (event): CaptureStatus | null =>
+    fromMainWindow(event)
+      ? { reader: readerInstalled() ? 'ready' : 'unavailable', shortcut: { keys: PICK_SHORTCUT, registered: pickShortcutRegistered } }
+      : null,
+  );
+  ipcMain.handle(CHANNELS.captureStart, (event) => {
+    if (fromMainWindow(event)) void runPick(window);
+  });
+  ipcMain.handle(CHANNELS.captureOpenFolder, async (event) => {
+    if (!fromMainWindow(event)) return;
+    const folder = lastCaptureFolder ?? diagnosticsDir();
+    await mkdir(folder, { recursive: true });
+    await shell.openPath(folder);
+  });
+
+  if (!isSmokeRun && !isTestRun) {
+    pickShortcutRegistered = registerShortcut(PICK_SHORTCUT, () => void runPick(window));
+    keepShortcutsAlive();
+  }
+}
+
+configureDataLocation();
 app.setAppUserModelId(APP_ID);
 
 if (!app.requestSingleInstanceLock()) {
@@ -106,6 +173,7 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(() => {
     const window = createMainWindow();
+    wireCapture(window);
     if (isSmokeRun) void runSmokeCheck(window);
 
     app.on('activate', () => {
@@ -115,5 +183,10 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
+  });
+
+  app.on('will-quit', () => {
+    releaseShortcuts();
+    stopReader();
   });
 }
