@@ -126,6 +126,16 @@ export interface Task {
 
 export type InboxSource = 'teams' | 'meeting' | 'other';
 
+/**
+ * The piece of the screen a request was picked from. `src` is something an
+ * image element can show: a file served by the app, or a data URL in the sample.
+ */
+export interface CapturedImage {
+  src: string;
+  width: number;
+  height: number;
+}
+
 export interface TaskDraft {
   title: string;
   summary: string;
@@ -146,6 +156,27 @@ export interface InboxItem {
   systemId?: string;
   /** Filled in when the organizer agent has already read the request. */
   suggestion?: TaskDraft;
+  /** Present when the request was picked from the screen. */
+  images?: CapturedImage[];
+}
+
+/* ---------------------------------------------------------------- follow-ups */
+
+/**
+ * Something still to do on a task ("pendência"): usually an adjustment
+ * somebody asked for while the task was already under way. It starts life as
+ * a request and keeps the same id, so moving it back is an exact undo.
+ */
+export interface PendingItem {
+  id: string;
+  taskId: string;
+  text: string;
+  from?: string;
+  source: InboxSource;
+  createdAt: string;
+  images?: CapturedImage[];
+  /** Present once the person ticked it off. */
+  doneAt?: string;
 }
 
 /* --------------------------------------------------------------- pipelines */
@@ -216,7 +247,8 @@ export interface AiUsage {
 /* ------------------------------------------------------------- connections */
 
 export type ConnectionId = 'copilot' | 'azure' | 'folders' | 'teams';
-export type ConnectionStatus = 'connected' | 'attention' | 'disconnected' | 'manual';
+/** `unavailable` is a connection this version of the app does not offer yet. */
+export type ConnectionStatus = 'connected' | 'attention' | 'disconnected' | 'manual' | 'unavailable';
 
 export interface Connection {
   id: ConnectionId;
@@ -235,8 +267,18 @@ export interface AzureProject {
 
 /* ---------------------------------------------------------------- settings */
 
+/** Something wrong with the app itself that the person should know about. */
+export type AppProblem =
+  | { kind: 'shortcut-taken'; shortcut: 'capture' | 'pick' }
+  | { kind: 'data-restored' }
+  | { kind: 'data-unreadable' }
+  | { kind: 'reader-blocked' };
+
 export interface Settings {
+  /** Opens "Anotar pedido" from any window. */
   captureShortcut: string;
+  /** Starts picking a message from the screen. */
+  pickShortcut: string;
   startWithSystem: boolean;
   maxTasksInProgress: number;
   tasksFolder: string;

@@ -1,11 +1,14 @@
 import type {
   AgentActivity,
   AiUsage,
+  AppProblem,
   AzureProject,
+  CapturedImage,
   Connection,
   EnvironmentId,
   InboxItem,
   InboxSource,
+  PendingItem,
   Pipeline,
   PipelineRun,
   PipelineStage,
@@ -14,6 +17,7 @@ import type {
   SystemDef,
   Task,
   TaskDraft,
+  TaskStage,
 } from './domain';
 
 /** Everything the screens read, as one consistent picture. */
@@ -24,6 +28,8 @@ export interface Snapshot {
   repositories: RepositoryDef[];
   tasks: Task[];
   inbox: InboxItem[];
+  /** Follow-ups of every task, open and done. */
+  pending: PendingItem[];
   pipelines: Pipeline[];
   runs: PipelineRun[];
   agentActivity: AgentActivity[];
@@ -31,6 +37,8 @@ export interface Snapshot {
   connections: Connection[];
   azureProjects: AzureProject[];
   settings: Settings;
+  /** Usually empty. What is here is shown until it is fixed. */
+  problems: AppProblem[];
 }
 
 export interface NewInboxItem {
@@ -38,6 +46,13 @@ export interface NewInboxItem {
   from?: string;
   source: InboxSource;
   systemId?: string;
+  images?: CapturedImage[];
+}
+
+export interface NewPendingItem {
+  text: string;
+  from?: string;
+  source: InboxSource;
 }
 
 export interface RunPipelineInput {
@@ -78,6 +93,16 @@ export interface HarnessApi {
   organizeInboxItem(id: string): Promise<void>;
   convertInboxItem(id: string, draft: TaskDraft): Promise<Task>;
 
+  /** Files a request under a task as something still to do there. */
+  attachRequestToTask(inboxId: string, taskId: string): Promise<PendingItem>;
+  /** The exact undo of `attachRequestToTask`: the follow-up goes back to the inbox. */
+  detachPending(pendingId: string): Promise<InboxItem>;
+  addPending(taskId: string, input: NewPendingItem): Promise<PendingItem>;
+  setPendingDone(pendingId: string, done: boolean): Promise<void>;
+  removePending(pendingId: string): Promise<void>;
+
+  /** Moves a task by hand, for when nothing is connected to tell where it is. */
+  moveTask(taskId: string, stage: TaskStage): Promise<void>;
   /** Creates the task's branch in each repository and its folder on the computer. */
   startTask(input: StartTaskInput): Promise<void>;
   /** Records where the person stopped, so the task can be picked up again later. */
@@ -95,4 +120,11 @@ export interface HarnessApi {
   saveSystem(system: SystemDef): Promise<void>;
   saveRepository(repository: RepositoryDef): Promise<void>;
   saveSettings(patch: Partial<Settings>): Promise<void>;
+
+  /**
+   * Lets the person click something on the screen and files it as a request.
+   * Only exists where the app can see the screen; without it the interface
+   * shows a simulation instead.
+   */
+  pickFromScreen?(): Promise<void>;
 }

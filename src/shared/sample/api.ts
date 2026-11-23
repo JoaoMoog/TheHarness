@@ -1,19 +1,9 @@
-import type { HarnessApi, NewInboxItem, PromoteInput, RunPipelineInput, Snapshot, StartTaskInput } from '../api';
-import type {
-  AgentActivity,
-  AgentId,
-  InboxItem,
-  PipelineRun,
-  PipelineStage,
-  Promotion,
-  RepositoryDef,
-  Settings,
-  SystemDef,
-  Task,
-  TaskDraft,
-} from '../domain';
+import type { HarnessApi, PromoteInput, RunPipelineInput, Snapshot } from '../api';
+import type { AgentActivity, AgentId, InboxItem, PipelineRun, Promotion, Task, TaskDraft } from '../domain';
 import { advanceRun, environmentReached, initialStageStates } from '../rules/pipeline';
 import { suggestTitle } from '../rules/request';
+import * as change from '../state/transitions';
+import type { ChangeContext, Changed } from '../state/transitions';
 import { buildSampleSnapshot } from './snapshot';
 
 export interface SampleApiOptions {
@@ -26,6 +16,10 @@ export interface SampleApiOptions {
 /**
  * Answers the app's contract from memory, so the prototype reacts to clicks
  * the way the real app will: nothing here reaches Azure, git or the AI.
+ *
+ * What a person does to their own data goes through `state/transitions`, the
+ * same functions the real app uses. What would need the outside world (a card
+ * number, a review, a pipeline) is pretended here.
  */
 export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
   const now = options.now ?? (() => new Date());
@@ -43,6 +37,14 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
   function update(patch: Partial<Snapshot>): void {
     snapshot = { ...snapshot, ...patch };
     for (const listener of listeners) listener();
+  }
+
+  const context = (): ChangeContext => ({ now: stamp(), newId: nextId });
+
+  /** Takes the next picture of the app from a transition and hands back what it made. */
+  function apply<T>(changed: Changed<T>): T {
+    update(changed.snapshot);
+    return changed.result;
   }
 
   function updateTask(taskId: string, change: (task: Task) => Task): void {
@@ -119,14 +121,12 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
       return () => listeners.delete(listener);
     },
 
-    async addInboxItem(input: NewInboxItem) {
-      const item: InboxItem = { id: nextId('in'), receivedAt: stamp(), ...input };
-      update({ inbox: [item, ...snapshot.inbox] });
-      return item;
+    async addInboxItem(input) {
+      return apply(change.addInboxItem(snapshot, input, context()));
     },
 
     async discardInboxItem(id) {
-      update({ inbox: snapshot.inbox.filter((item) => item.id !== id) });
+      update(change.discardInboxItem(snapshot, id));
     },
 
     async organizeInboxItem(id) {
@@ -140,50 +140,41 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     },
 
     async convertInboxItem(id, draft) {
-      const item = snapshot.inbox.find((candidate) => candidate.id === id);
-      if (!item) throw new Error(`Unknown request "${id}".`);
+      // The sample pretends Azure answered with the next card number.
       const cardId = Math.max(0, ...snapshot.tasks.map((task) => task.cardId ?? 0)) + 1;
-      const task: Task = {
-        id: `t-${cardId}`,
-        cardId,
-        title: draft.title,
-        systemId: draft.systemId,
-        requestedBy: item.from,
-        summary: draft.summary,
-        acceptance: draft.acceptance,
-        priority: draft.priority ?? 2,
-        dueOn: draft.dueOn,
-        stage: 'todo',
-        lastActivityAt: stamp(),
-        repositories: [],
-        review: { status: 'none' },
-        promotions: { dev: { status: 'not-started' }, hml: { status: 'not-started' }, prod: { status: 'not-started' } },
-        clientValidation: 'not-sent',
-        documents: [],
-        history: [{ at: stamp(), text: item.from ? `Card criado a partir de um pedido de ${item.from}.` : 'Card criado.' }],
-      };
-      update({ tasks: [task, ...snapshot.tasks], inbox: snapshot.inbox.filter((candidate) => candidate.id !== id) });
-      return task;
+      return apply(change.convertInboxItem(snapshot, id, draft, context(), { cardId }));
     },
 
-    async startTask({ taskId, repositoryIds, branch }: StartTaskInput) {
-      findTask(taskId);
-      const names = new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(repositoryIds);
-      updateTask(taskId, (task) =>
-        withHistory(
-          {
-            ...task,
-            stage: 'doing',
-            repositories: repositoryIds.map((repositoryId) => ({ repositoryId, branch, unsentChanges: 0, changedFiles: 0 })),
-          },
-          `Tarefa iniciada. Pasta criada com ${names}.`,
-        ),
-      );
+    async attachRequestToTask(inboxId, taskId) {
+      return apply(change.attachRequestToTask(snapshot, inboxId, taskId, context()));
+    },
+
+    async detachPending(pendingId) {
+      return apply(change.detachPending(snapshot, pendingId));
+    },
+
+    async addPending(taskId, input) {
+      return apply(change.addPending(snapshot, taskId, input, context()));
+    },
+
+    async setPendingDone(pendingId, done) {
+      update(change.setPendingDone(snapshot, pendingId, done, context()));
+    },
+
+    async removePending(pendingId) {
+      update(change.removePending(snapshot, pendingId));
+    },
+
+    async moveTask(taskId, stage) {
+      update(change.moveTask(snapshot, taskId, stage, context()));
+    },
+
+    async startTask(input) {
+      update(change.startTask(snapshot, input, context()));
     },
 
     async saveStoppedNote(taskId, note) {
-      findTask(taskId);
-      updateTask(taskId, (task) => withHistory({ ...task, stoppedAt: { note, at: stamp() } }, 'Você anotou onde parou.'));
+      update(change.saveStoppedNote(snapshot, taskId, note, context()));
     },
 
     async requestReview(taskId) {
@@ -270,29 +261,20 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
       return run;
     },
 
-    async savePipelineStages(pipelineId: string, stages: PipelineStage[]) {
-      update({
-        pipelines: snapshot.pipelines.map((pipeline) => (pipeline.id === pipelineId ? { ...pipeline, stages } : pipeline)),
-      });
+    async savePipelineStages(pipelineId, stages) {
+      update(change.savePipelineStages(snapshot, pipelineId, stages));
     },
 
-    async saveRepository(repository: RepositoryDef) {
-      update({
-        repositories: snapshot.repositories.map((candidate) => (candidate.id === repository.id ? repository : candidate)),
-      });
+    async saveRepository(repository) {
+      update(change.saveRepository(snapshot, repository));
     },
 
-    async saveSystem(system: SystemDef) {
-      const known = snapshot.systems.some((candidate) => candidate.id === system.id);
-      update({
-        systems: known
-          ? snapshot.systems.map((candidate) => (candidate.id === system.id ? system : candidate))
-          : [...snapshot.systems, system],
-      });
+    async saveSystem(system) {
+      update(change.saveSystem(snapshot, system));
     },
 
-    async saveSettings(patch: Partial<Settings>) {
-      update({ settings: { ...snapshot.settings, ...patch } });
+    async saveSettings(patch) {
+      update(change.saveSettings(snapshot, patch));
     },
   };
 }

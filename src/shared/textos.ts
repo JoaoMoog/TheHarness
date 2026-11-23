@@ -254,6 +254,19 @@ export const t = {
     },
   },
 
+  /** Lines the app writes in a task's history. */
+  history: {
+    cardCreated: (from: string | undefined) =>
+      from ? `Card criado a partir de um pedido de ${from}.` : 'Card criado.',
+    taskCreated: (from: string | undefined) =>
+      from ? `Tarefa criada a partir de um pedido de ${from}.` : 'Tarefa criada.',
+    started: (repositories: string) => `Tarefa iniciada. Pasta criada com ${repositories}.`,
+    startedPlain: 'Tarefa iniciada.',
+    moved: (stage: string) => `Movida para “${stage}”.`,
+    stoppedNote: 'Você anotou onde parou.',
+    pendingAdded: 'Nova pendência anotada.',
+  },
+
   documentKind: {
     'test-script': 'Roteiro de teste',
     'client-message': 'Mensagem ao cliente',
@@ -491,6 +504,7 @@ export const t = {
       attention: 'Precisa de atenção',
       disconnected: 'Desconectado',
       manual: 'Copiar e colar',
+      unavailable: 'Ainda não disponível',
     } satisfies Record<ConnectionStatus, string>,
     connectedAs: (account: string) => `Conectado como ${account}`,
     projectsFound: (count: number) => plural(count, '1 projeto encontrado', `${count} projetos encontrados`),

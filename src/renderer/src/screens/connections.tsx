@@ -21,6 +21,7 @@ const STATUS_TONE: Record<ConnectionStatus, Tone> = {
   attention: 'warn',
   disconnected: 'danger',
   manual: 'neutral',
+  unavailable: 'neutral',
 };
 
 function ConnectionCard({ connection }: { connection: Connection }): ReactNode {
