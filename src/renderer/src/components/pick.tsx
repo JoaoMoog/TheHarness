@@ -7,6 +7,7 @@ import { messagePicture } from '@shared/sample/picture';
 import { CaptureToast } from '@/components/capture-toast';
 import { Button, Sheet, closeDialogThen, cx } from '@/components/ui';
 import { useApp } from '@/lib/app';
+import { navigate } from '@/lib/router';
 import { t } from '@/textos';
 
 /**
@@ -142,7 +143,17 @@ export function PickDemoDialog(): ReactNode {
   return (
     <Sheet title={t.pick.demoTitle} onClose={close}>
       <div className="flex flex-col gap-4">
-        <p className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-muted">{t.pick.demoIntro}</p>
+        {window.desktop ? (
+          // Inside the installed app the real thing is one screen away, still as a test.
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl bg-surface-2 px-4 py-3">
+            <p className="min-w-0 flex-1 basis-64 text-sm text-muted">{t.pick.demoIntroDesktop}</p>
+            <Button size="sm" onClick={(event) => closeDialogThen(event.currentTarget, () => navigate({ screen: 'settings' }))}>
+              {t.pick.demoOpenTest}
+            </Button>
+          </div>
+        ) : (
+          <p className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-muted">{t.pick.demoIntro}</p>
+        )}
         <p className="text-sm font-medium">{t.pick.demoHint}</p>
         <ul aria-label={t.pick.demoChat} className="flex flex-col gap-1 rounded-xl border border-line bg-bg p-2">
           {DEMO_MESSAGES.map((message, index) => (

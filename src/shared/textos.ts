@@ -194,6 +194,9 @@ export const t = {
     demoTitle: 'Pegar mensagem',
     demoIntro:
       'Isto é uma simulação. No app instalado, você aperta o atalho e clica direto na mensagem, no Teams ou em qualquer janela.',
+    demoIntroDesktop:
+      'Isto ainda é uma simulação, com uma conversa de exemplo. Pegar de verdade, em qualquer janela, está em teste neste computador.',
+    demoOpenTest: 'Abrir o teste de captura',
     demoHint: 'Clique na mensagem que você quer guardar.',
     demoChat: 'Conversa de exemplo',
     demoPick: (from: string) => `Pegar a mensagem de ${from}`,
