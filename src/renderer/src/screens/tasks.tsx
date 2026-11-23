@@ -1,10 +1,11 @@
-import { CalendarClock, ChevronRight, Flag, Inbox } from 'lucide-react';
+import { CalendarClock, ChevronRight, Flag, Inbox, ListChecks } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { TASK_STAGE_ORDER } from '@shared/domain';
 import type { Task, TaskStage } from '@shared/domain';
 import { dueInfo } from '@shared/format/dates';
 import type { DueInfo } from '@shared/format/dates';
 import { byUrgency } from '@shared/rules/order';
+import { openPendingCount } from '@shared/rules/pending';
 import { taskRoute } from '@shared/routes';
 import { RouteDots, whereItIs } from '@/components/journey';
 import { Avatar, Button, Code, Pill, ScreenHeader, Tag, ToneIcon, cx } from '@/components/ui';
@@ -58,6 +59,7 @@ function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem
   const { snapshot, open } = useApp();
   const system = snapshot.systems.find((candidate) => candidate.id === task.systemId);
   const waiting = task.stage === 'todo';
+  const pending = openPendingCount(snapshot, task.id);
 
   return (
     <article
@@ -85,10 +87,15 @@ function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem
         </div>
       )}
 
-      {task.priority === 1 || task.dueOn ? (
+      {task.priority === 1 || task.dueOn || pending > 0 ? (
         <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
           {task.priority === 1 ? <UrgentMark /> : null}
           {task.dueOn ? <DuePill dueOn={task.dueOn} now={now} /> : null}
+          {pending > 0 ? (
+            <Pill tone="neutral" icon={<ListChecks aria-hidden className="size-3.5 text-subtle" />}>
+              {t.pending.count(pending)}
+            </Pill>
+          ) : null}
         </p>
       ) : null}
 

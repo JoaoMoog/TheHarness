@@ -1,0 +1,95 @@
+import { ChevronRight } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
+import type { CapturedImage, InboxItem, Task } from '@shared/domain';
+import { tasksToOffer } from '@shared/rules/pending';
+import { suggestTitle } from '@shared/rules/request';
+import { Sheet, useDismiss } from '@/components/ui';
+import { useApp } from '@/lib/app';
+import { t } from '@/textos';
+
+/* ------------------------------------------- filing a request under a task */
+
+function TaskChoices({ item }: { item: InboxItem }): ReactNode {
+  const { api, snapshot, notify } = useApp();
+  const dismiss = useDismiss();
+  const inHand = tasksToOffer(snapshot, item.from, Number.MAX_SAFE_INTEGER);
+  const other = snapshot.tasks.filter((task) => task.stage === 'todo');
+
+  async function choose(task: Task): Promise<void> {
+    await api.attachRequestToTask(item.id, task.id);
+    notify(t.pending.attached(task.title));
+    dismiss();
+  }
+
+  const list = (title: string, tasks: Task[], autofocus: boolean): ReactNode =>
+    tasks.length === 0 ? null : (
+      <section className="flex flex-col gap-2">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        <ul className="flex flex-col gap-1.5">
+          {tasks.map((task, index) => (
+            <li key={task.id}>
+              <button
+                type="button"
+                data-autofocus={autofocus && index === 0 ? true : undefined}
+                onClick={() => void choose(task)}
+                className="flex w-full items-center gap-3 rounded-xl border border-line px-3.5 py-2.5 text-left hover:border-accent hover:bg-accent-soft"
+              >
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate font-medium">{task.title}</span>
+                  <span className="text-[0.8125rem] text-muted">
+                    {[t.stage[task.stage], snapshot.systems.find((system) => system.id === task.systemId)?.name]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </span>
+                <ChevronRight aria-hidden className="size-4 shrink-0 text-subtle" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+
+  return (
+    <div className="flex flex-col gap-5">
+      <p className="rounded-xl bg-surface-2 px-4 py-3">{suggestTitle(item.text)}</p>
+      {inHand.length + other.length === 0 ? <p className="text-muted">{t.pending.attachNone}</p> : null}
+      {list(t.pending.attachInHand, inHand, true)}
+      {list(t.pending.attachOther, other, inHand.length === 0)}
+    </div>
+  );
+}
+
+export function AttachDialog({ inboxId }: { inboxId: string }): ReactNode {
+  const { snapshot, close } = useApp();
+  // Once filed, the request leaves the inbox; keep showing it while the window closes.
+  const [item] = useState(() => snapshot.inbox.find((candidate) => candidate.id === inboxId));
+  useEffect(() => {
+    if (!item) close();
+  }, [item, close]);
+  if (!item) return null;
+
+  return (
+    <Sheet title={t.pending.attachTitle} onClose={close}>
+      <TaskChoices item={item} />
+    </Sheet>
+  );
+}
+
+/* ------------------------------------------------- the print, full size */
+
+export function ImageDialog({ image, caption }: { image: CapturedImage; caption: string }): ReactNode {
+  const { close } = useApp();
+  return (
+    <Sheet title={t.pending.seePrint} onClose={close} width="lg">
+      <img
+        src={image.src}
+        width={image.width}
+        height={image.height}
+        alt={t.pending.printOf(caption)}
+        className="h-auto max-w-full rounded-lg border border-line"
+      />
+    </Sheet>
+  );
+}

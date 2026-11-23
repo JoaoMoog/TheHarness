@@ -26,7 +26,7 @@ test.describe('requests', () => {
     // The box is empty and still in focus, ready for the next request.
     await expect(box).toHaveValue('');
     await expect(box).toBeFocused();
-    await expect(page.getByRole('link', { name: /Pedidos novos/ })).toContainText('4');
+    await expect(page.getByRole('link', { name: /esperando virar tarefa/ })).toContainText('4 pedidos');
   });
 
   test('Enter on an empty box saves nothing', async ({ page }) => {
@@ -74,7 +74,7 @@ test.describe('requests', () => {
   test('the shortcut opens the window, and a recent name is one click', async ({ page }) => {
     await page.goto('/#tarefas');
     await expect(page.getByRole('heading', { level: 1, name: 'Tarefas' })).toBeVisible();
-    await page.keyboard.press('Control+Alt+n');
+    await page.keyboard.press('Control+Alt+a');
 
     const dialog = page.getByRole('dialog', { name: 'Anotar pedido' });
     await dialog.getByLabel('O que pediram').fill('Liberar o perfil de consulta para a auditoria.');
@@ -238,16 +238,13 @@ test.describe('picking up a task', () => {
     await expect(page.getByRole('region', { name: 'Fazendo' }).getByRole('link', { name: 'Filtro por centro de custo' })).toBeVisible();
   });
 
-  test('the first screen offers what is waiting, most urgent first', async ({ page }) => {
-    await page.goto('/');
-    const waiting = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Para começar' }) });
-    await expect(waiting.getByRole('link')).toHaveText(['Ver tarefas', 'Filtro por centro de custo', 'Aviso de pagamento recusado']);
-
-    await waiting.getByRole('button', { name: 'Começar: Aviso de pagamento recusado' }).click();
+  test('closing the start window gives focus back to the card that opened it', async ({ page }) => {
+    await page.goto('/#tarefas');
+    const start = page.getByRole('button', { name: 'Começar: Aviso de pagamento recusado' });
+    await start.click();
     await expect(page.getByRole('dialog', { name: 'Começar tarefa' })).toContainText('Aviso de pagamento recusado');
     await page.keyboard.press('Escape');
-    // Closing gives focus back to the button that opened the window.
-    await expect(waiting.getByRole('button', { name: 'Começar: Aviso de pagamento recusado' })).toBeFocused();
+    await expect(start).toBeFocused();
   });
 
   test('a card on the board opens the task wherever it is clicked', async ({ page }) => {
@@ -422,7 +419,7 @@ test.describe('setup', () => {
     await expect(page.locator('output')).toHaveText('4');
 
     await page.getByRole('navigation').getByRole('link', { name: 'Visão geral' }).click();
-    await expect(page.getByText('Limite: 4')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Fazendo' })).toBeVisible();
     await expect(page.getByText('Acima do seu limite')).toHaveCount(0);
   });
 });

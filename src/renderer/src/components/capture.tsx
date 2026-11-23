@@ -17,6 +17,7 @@ import {
   intentOf,
   submitWith,
 } from '@/components/ui';
+import { PickButton } from '@/components/pick';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
@@ -203,7 +204,10 @@ export function QuickCapture(): ReactNode {
           <NotebookPen aria-hidden className="size-4 text-accent" />
           {t.capture.title}
         </label>
-        <span className="text-[0.8125rem] text-subtle max-sm:hidden">{t.capture.keys}</span>
+        <span className="flex items-center gap-3">
+          <span className="text-[0.8125rem] text-subtle max-lg:hidden">{t.capture.keys}</span>
+          <PickButton compact className="lg:hidden" />
+        </span>
       </div>
 
       <textarea

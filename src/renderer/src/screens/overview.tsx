@@ -1,110 +1,62 @@
-import { ArrowUpFromLine, ChevronRight, FlaskConical, FolderOpen, Hammer, Inbox } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
-import { useMemo } from 'react';
+import { ChevronRight, FolderOpen, Inbox } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Snapshot } from '@shared/api';
-import { dayAndTime, dueInfo, longDate, timeAgo } from '@shared/format/dates';
+import { dayAndTime, longDate, timeAgo } from '@shared/format/dates';
 import { buildOverview } from '@shared/rules/overview';
 import type { AttentionItem, Overview } from '@shared/rules/overview';
+import { openPendingCount } from '@shared/rules/pending';
 import { taskRoute } from '@shared/routes';
 import type { Route } from '@shared/routes';
 import { QuickCapture } from '@/components/capture';
-import { RunRow } from '@/components/pipeline';
-import { Button, EmptyNote, Panel, PanelHeader, ScreenHeader, ToneIcon, cx } from '@/components/ui';
+import { OpenPendingList } from '@/components/pending';
+import { Button, EmptyNote, Panel, ScreenHeader, ToneIcon } from '@/components/ui';
 import type { Tone } from '@/components/ui';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
-import { UrgentMark, dueText } from '@/screens/tasks';
 import { t } from '@/textos';
 
-interface Figure {
-  label: string;
-  value: number;
-  icon: LucideIcon;
-  to: Route;
-  note?: { text: string; tone?: Tone };
-}
+/**
+ * The first screen, kept to what a glance can take in: jot something down,
+ * what needs me now, what is still pending, what I am in the middle of.
+ * Everything else has its own screen.
+ */
 
-/** The four numbers that open the screen, each a door to its own list. */
-function Figures({ overview, snapshot, now }: { overview: Overview; snapshot: Snapshot; now: Date }): ReactNode {
-  const limit = snapshot.settings.maxTasksInProgress;
-  const overLimit = overview.counts.doing > limit;
-  const waitingClient = snapshot.tasks.filter(
-    (task) => task.stage === 'homologation' && task.clientValidation === 'waiting',
-  ).length;
-  const [next] = overview.upcoming;
+/** How many lines "needs you now" shows before asking to see the rest. */
+const ATTENTION_AT_A_GLANCE = 5;
 
-  const figures: Figure[] = [
-    {
-      label: t.overview.kpi.doing,
-      value: overview.counts.doing,
-      icon: Hammer,
-      to: { screen: 'tasks' },
-      note: overLimit
-        ? { text: t.overview.overLimit(limit), tone: 'warn' }
-        : { text: t.overview.withinLimit(limit) },
-    },
-    {
-      label: t.overview.kpi.homologation,
-      value: overview.counts.homologation,
-      icon: FlaskConical,
-      to: { screen: 'tasks' },
-      note: waitingClient > 0 ? { text: t.overview.waitingClient(waitingClient) } : undefined,
-    },
-    {
-      label: t.overview.kpi.promotionsToday,
-      value: overview.counts.promotionsToday,
-      icon: ArrowUpFromLine,
-      to: { screen: 'promotions' },
-      note: next ? { text: t.overview.nextPromotion(dayAndTime(next.at, now).toLowerCase()) } : undefined,
-    },
-    {
-      label: t.overview.kpi.newRequests,
-      value: overview.counts.newRequests,
-      icon: Inbox,
-      to: { screen: 'inbox' },
-      note: overview.counts.newRequests > 0 ? { text: t.overview.inInbox } : undefined,
-    },
-  ];
-
+function SectionHeader({ id, title, count, note }: { id: string; title: string; count?: number; note?: ReactNode }): ReactNode {
   return (
-    <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-panel lg:grid-cols-4">
-      {figures.map((figure) => (
-        <li key={figure.label} className="bg-surface">
-          <a href={hrefFor(figure.to)} className="group flex h-full flex-col gap-1 px-5 py-4 hover:bg-surface-2">
-            <span className="flex items-center justify-between gap-2 text-sm text-muted">
-              {figure.label}
-              <span className="grid size-7 place-items-center rounded-lg bg-surface-2 text-subtle group-hover:bg-surface">
-                <figure.icon aria-hidden className="size-4" />
-              </span>
-            </span>
-            <span className="text-[2rem] leading-none font-semibold">{figure.value}</span>
-            <span className="flex min-h-5 items-center gap-1.5 text-[0.8125rem] text-muted">
-              {figure.note?.tone ? <ToneIcon tone={figure.note.tone} className="size-3.5" /> : null}
-              {figure.note?.text}
-            </span>
-          </a>
-        </li>
-      ))}
-    </ul>
+    <header className="flex min-h-14 flex-wrap items-center gap-x-2.5 gap-y-1 px-5 pt-1">
+      <h2 id={id} className="text-base font-semibold">
+        {title}
+      </h2>
+      {count === undefined ? null : <span className="text-sm text-muted">{count}</span>}
+      {note}
+    </header>
   );
 }
 
-function attentionLine(item: AttentionItem, snapshot: Snapshot): { title: string; reason: string; to: Route } | null {
+function attentionLine(
+  item: AttentionItem,
+  snapshot: Snapshot,
+  now: Date,
+): { title: string; reason: string; to: Route } | null {
+  const a = t.overview.attention;
   if (item.kind === 'pipeline-failed') {
     const pipeline = snapshot.pipelines.find((candidate) => candidate.id === item.pipelineId);
-    if (!pipeline) return null;
-    return {
-      title: pipeline.name,
-      reason: t.overview.attention.pipelineFailed,
-      to: { screen: 'pipelines', pipelineId: pipeline.id },
-    };
+    return pipeline
+      ? { title: pipeline.name, reason: a.pipelineFailed, to: { screen: 'pipelines', pipelineId: pipeline.id } }
+      : null;
   }
   const task = snapshot.tasks.find((candidate) => candidate.id === item.taskId);
   if (!task) return null;
-  const to: Route = taskRoute(task);
-  const a = t.overview.attention;
+  const to = taskRoute(task);
   switch (item.kind) {
+    case 'promotion-today': {
+      const time = dayAndTime(item.at, now).split(' ').at(-1) ?? '';
+      return { title: task.title, reason: a.promotionToday(t.environment[item.environment], time), to };
+    }
     case 'overdue':
       return { title: task.title, reason: a.overdue(item.days), to };
     case 'due-soon':
@@ -122,155 +74,108 @@ function attentionLine(item: AttentionItem, snapshot: Snapshot): { title: string
   }
 }
 
-const ROW = 'flex items-center gap-3 px-5 py-3 hover:bg-surface-2';
+const SEVERITY_TONE: Record<AttentionItem['severity'], Tone> = { danger: 'danger', today: 'info', warning: 'warn' };
 
-function Attention({ overview, snapshot }: { overview: Overview; snapshot: Snapshot }): ReactNode {
+function Attention({ overview, snapshot, now }: { overview: Overview; snapshot: Snapshot; now: Date }): ReactNode {
+  const [showAll, setShowAll] = useState(false);
   const lines = overview.attention.flatMap((item) => {
-    const line = attentionLine(item, snapshot);
-    return line ? [{ ...line, severity: item.severity }] : [];
+    const line = attentionLine(item, snapshot, now);
+    return line ? [{ ...line, tone: SEVERITY_TONE[item.severity] }] : [];
   });
+  const shown = showAll ? lines : lines.slice(0, ATTENTION_AT_A_GLANCE);
+  const hidden = lines.length - shown.length;
+
   return (
-    <Panel>
-      <PanelHeader title={t.overview.attention.title} />
+    <Panel aria-labelledby="attention-title">
+      <SectionHeader id="attention-title" title={t.overview.attention.title} count={lines.length} />
       {lines.length === 0 ? (
         <EmptyNote>{t.overview.attention.empty}</EmptyNote>
       ) : (
-        <ul className="divide-y divide-line pb-2">
-          {lines.map((line) => (
-            <li key={`${line.title}-${line.reason}`}>
-              <a href={hrefFor(line.to)} className={ROW}>
-                <ToneIcon tone={line.severity === 'danger' ? 'danger' : 'warn'} />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-medium">{line.title}</span>
-                  <span className="text-sm text-muted">{line.reason}</span>
-                </span>
-                <ChevronRight aria-hidden className="size-4 shrink-0 text-subtle" />
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Panel>
-  );
-}
-
-function Upcoming({ overview, snapshot, now }: { overview: Overview; snapshot: Snapshot; now: Date }): ReactNode {
-  return (
-    <Panel>
-      <PanelHeader
-        title={t.overview.upcoming.title}
-        action={
-          <a href={hrefFor({ screen: 'promotions' })} className="text-sm font-medium text-accent hover:underline">
-            {t.overview.upcoming.seeAll}
-          </a>
-        }
-      />
-      {overview.upcoming.length === 0 ? (
-        <EmptyNote>{t.overview.upcoming.empty}</EmptyNote>
-      ) : (
-        <ul className="divide-y divide-line pb-2">
-          {overview.upcoming.map((item) => {
-            const task = snapshot.tasks.find((candidate) => candidate.id === item.taskId);
-            if (!task) return null;
-            return (
-              <li key={`${item.taskId}-${item.environment}`}>
-                <a href={hrefFor(taskRoute(task))} className={ROW}>
-                  <span className="w-[6.5rem] shrink-0 text-sm font-semibold">{dayAndTime(item.at, now)}</span>
+        <>
+          <ul className="divide-y divide-line">
+            {shown.map((line) => (
+              <li key={`${line.title}-${line.reason}`}>
+                <a href={hrefFor(line.to)} className="flex items-center gap-3 px-5 py-3 hover:bg-surface-2">
+                  <ToneIcon tone={line.tone} />
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate font-medium">{task.title}</span>
-                    <span className="text-sm text-muted">→ {t.environment[item.environment]}</span>
+                    <span className="truncate font-medium">{line.title}</span>
+                    <span className="text-sm text-muted">{line.reason}</span>
                   </span>
                   <ChevronRight aria-hidden className="size-4 shrink-0 text-subtle" />
                 </a>
               </li>
-            );
-          })}
-        </ul>
+            ))}
+          </ul>
+          {lines.length > ATTENTION_AT_A_GLANCE ? (
+            <p className="border-t border-line px-3 py-2">
+              <Button variant="ghost" size="sm" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+                {showAll ? t.overview.attention.less : t.overview.attention.more(hidden)}
+              </Button>
+            </p>
+          ) : (
+            <div className="pb-2" />
+          )}
+        </>
       )}
     </Panel>
   );
 }
 
-function Resume({ overview, snapshot, now }: { overview: Overview; snapshot: Snapshot; now: Date }): ReactNode {
+function Pending({ overview, systemId }: { overview: Overview; systemId: string | null }): ReactNode {
+  return (
+    <Panel aria-labelledby="pending-title">
+      <SectionHeader id="pending-title" title={t.pending.title} count={overview.pending.length} />
+      <OpenPendingList systemId={systemId} />
+    </Panel>
+  );
+}
+
+function Doing({ overview, snapshot, now }: { overview: Overview; snapshot: Snapshot; now: Date }): ReactNode {
   const { notify } = useApp();
+  const limit = snapshot.settings.maxTasksInProgress;
   return (
-    <Panel>
-      <PanelHeader title={t.overview.resume.title} />
-      {overview.resume.length === 0 ? (
-        <EmptyNote>{t.overview.resume.empty}</EmptyNote>
-      ) : (
-        <ul className="divide-y divide-line pb-2">
-          {overview.resume.map((item) => {
-            const task = snapshot.tasks.find((candidate) => candidate.id === item.taskId);
-            if (!task) return null;
-            return (
-              <li key={item.taskId} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
-                <a href={hrefFor(taskRoute(task))} className="group flex min-w-0 flex-1 basis-64 flex-col">
-                  <span className="truncate font-medium group-hover:underline">{task.title}</span>
-                  <span className="text-sm text-muted">“{item.note}”</span>
-                </a>
-                <span className="text-[0.8125rem] text-muted">{timeAgo(item.at, now)}</span>
-                <Button
-                  size="sm"
-                  icon={<FolderOpen aria-hidden className="size-4" />}
-                  onClick={() => notify(t.common.openInEditorHint)}
-                >
-                  {t.common.openInEditor}
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </Panel>
-  );
-}
-
-/** What is waiting to be picked up, most urgent first, one click away from starting. */
-function ToStart({ overview, snapshot, now }: { overview: Overview; snapshot: Snapshot; now: Date }): ReactNode {
-  const { open, systemId } = useApp();
-  return (
-    <Panel>
-      <PanelHeader
-        title={t.overview.toStart.title}
-        action={
-          <a href={hrefFor({ screen: 'tasks' })} className="text-sm font-medium text-accent hover:underline">
-            {t.overview.toStart.seeAll}
-          </a>
+    <Panel aria-labelledby="doing-title">
+      <SectionHeader
+        id="doing-title"
+        title={t.overview.doing.title}
+        count={overview.doing.length}
+        note={
+          overview.overLimit ? (
+            <span className="inline-flex items-center gap-1 text-[0.8125rem] text-muted">
+              <ToneIcon tone="warn" className="size-3.5" />
+              {t.overview.overLimit(limit)}
+            </span>
+          ) : undefined
         }
       />
-      {overview.toStart.length === 0 ? (
-        <EmptyNote>{t.overview.toStart.empty}</EmptyNote>
+      {overview.doing.length === 0 ? (
+        <EmptyNote>{t.overview.doing.empty}</EmptyNote>
       ) : (
-        <ul className="divide-y divide-line pb-2">
-          {overview.toStart.map((taskId) => {
-            const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
+        <ul className="divide-y divide-line">
+          {overview.doing.map((item) => {
+            const task = snapshot.tasks.find((candidate) => candidate.id === item.taskId);
             if (!task) return null;
-            const system = snapshot.systems.find((candidate) => candidate.id === task.systemId);
-            const details = [
-              systemId === null ? system?.name : undefined,
-              task.dueOn ? dueText(dueInfo(task.dueOn, now)) : t.tasks.detail.noDue,
-            ].filter(Boolean);
+            const pending = openPendingCount(snapshot, task.id);
             return (
-              <li key={task.id}>
+              <li key={item.taskId}>
                 <article className="card flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 has-[.card-link:hover]:bg-surface-2">
-                  <div className="flex min-w-0 flex-1 basis-56 flex-col">
+                  <div className="flex min-w-0 flex-1 basis-60 flex-col">
                     <h3 className="truncate font-sans font-medium">
                       <a href={hrefFor(taskRoute(task))} className="card-link">
                         {task.title}
                       </a>
                     </h3>
-                    <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
-                      {task.priority === 1 ? <UrgentMark /> : null}
-                      <span>{details.join(' · ')}</span>
+                    <p className="text-sm text-muted">{item.note ? `“${item.note}”` : t.overview.doing.noNote}</p>
+                    <p className="text-[0.8125rem] text-subtle">
+                      {[timeAgo(item.at, now), pending > 0 ? t.pending.count(pending) : null].filter(Boolean).join(' · ')}
                     </p>
                   </div>
                   <Button
                     size="sm"
-                    aria-label={t.tasks.startNamed(task.title)}
-                    onClick={() => open({ kind: 'start', taskId: task.id })}
+                    icon={<FolderOpen aria-hidden className="size-4" />}
+                    onClick={() => notify(t.common.openInEditorHint)}
                   >
-                    {t.tasks.start}
+                    {t.common.openInEditor}
                   </Button>
                 </article>
               </li>
@@ -278,32 +183,19 @@ function ToStart({ overview, snapshot, now }: { overview: Overview; snapshot: Sn
           })}
         </ul>
       )}
-    </Panel>
-  );
-}
-
-function RecentRuns({ overview, snapshot, now }: { overview: Overview; snapshot: Snapshot; now: Date }): ReactNode {
-  if (overview.recentRuns.length === 0) return null;
-  return (
-    <Panel>
-      <PanelHeader
-        title={t.overview.runs.title}
-        action={
-          <a href={hrefFor({ screen: 'pipelines' })} className="text-sm font-medium text-accent hover:underline">
-            {t.overview.runs.seeAll}
+      {overview.toStart > 0 ? (
+        <p className="border-t border-line">
+          <a
+            href={hrefFor({ screen: 'tasks' })}
+            className="flex items-center gap-2 rounded-b-2xl px-5 py-3 text-sm text-muted hover:bg-surface-2 hover:text-fg"
+          >
+            <span className="min-w-0 flex-1">{t.overview.doing.toStart(overview.toStart)}</span>
+            <ChevronRight aria-hidden className="size-4 shrink-0" />
           </a>
-        }
-      />
-      <ul className={cx('grid divide-line pb-2 md:grid-cols-2', 'max-md:divide-y')}>
-        {overview.recentRuns.map((run) => {
-          const pipeline = snapshot.pipelines.find((candidate) => candidate.id === run.pipelineId);
-          return pipeline ? (
-            <li key={run.id}>
-              <RunRow run={run} pipeline={pipeline} now={now} showName />
-            </li>
-          ) : null;
-        })}
-      </ul>
+        </p>
+      ) : (
+        <div className="pb-2" />
+      )}
     </Panel>
   );
 }
@@ -315,17 +207,26 @@ export function OverviewScreen(): ReactNode {
   return (
     <>
       <ScreenHeader title={t.overview.title} intro={longDate(now)} />
-      <QuickCapture />
-      <Figures overview={overview} snapshot={snapshot} now={now} />
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <Attention overview={overview} snapshot={snapshot} />
-        <div className="flex min-w-0 flex-col gap-6">
-          <ToStart overview={overview} snapshot={snapshot} now={now} />
-          <Upcoming overview={overview} snapshot={snapshot} now={now} />
-        </div>
+      <div className="flex flex-col gap-2.5">
+        <QuickCapture />
+        {overview.newRequests > 0 ? (
+          <a
+            href={hrefFor({ screen: 'inbox' })}
+            className="inline-flex items-center gap-2 self-start rounded-lg px-1 text-sm text-muted hover:text-fg hover:underline"
+          >
+            <Inbox aria-hidden className="size-4 shrink-0" />
+            {t.tasks.inboxWaiting(overview.newRequests)}
+            <ChevronRight aria-hidden className="size-4 shrink-0" />
+          </a>
+        ) : null}
       </div>
-      <Resume overview={overview} snapshot={snapshot} now={now} />
-      <RecentRuns overview={overview} snapshot={snapshot} now={now} />
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-6">
+          <Attention overview={overview} snapshot={snapshot} now={now} />
+          <Pending overview={overview} systemId={systemId} />
+        </div>
+        <Doing overview={overview} snapshot={snapshot} now={now} />
+      </div>
     </>
   );
 }

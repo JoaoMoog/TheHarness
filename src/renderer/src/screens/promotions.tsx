@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { ENVIRONMENT_ORDER } from '@shared/domain';
 import type { EnvironmentId, PromotionStatus, Task } from '@shared/domain';
 import { dayAndTime } from '@shared/format/dates';
-import { buildOverview } from '@shared/rules/overview';
+import { upcomingPromotions } from '@shared/rules/overview';
 import { nextAction } from '@shared/rules/route';
 import { taskRoute } from '@shared/routes';
 import { Button, Code, EmptyNote, Panel, PanelHeader, Pill, ScreenHeader } from '@/components/ui';
@@ -59,7 +59,7 @@ function Cell({ task, environment, now }: { task: Task; environment: Environment
 
 function Agenda(): ReactNode {
   const { snapshot, now, systemId, open } = useApp();
-  const upcoming = buildOverview(snapshot, now, systemId).upcoming;
+  const upcoming = upcomingPromotions(snapshot, systemId);
   return (
     <Panel>
       <PanelHeader title={t.promotions.agenda} />

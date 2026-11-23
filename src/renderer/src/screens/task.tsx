@@ -4,10 +4,12 @@ import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 import type { DocumentKind, Task } from '@shared/domain';
 import { dayAndTime, timeAgo } from '@shared/format/dates';
 import { findTask } from '@shared/rules/naming';
+import { pendingOf } from '@shared/rules/pending';
 import { stageForEnvironment } from '@shared/rules/pipeline';
 import { nextAction } from '@shared/rules/route';
 import type { NextAction } from '@shared/rules/route';
 import { RouteLine } from '@/components/journey';
+import { TaskPendingList } from '@/components/pending';
 import { Avatar, Button, Code, EmptyNote, Panel, PanelHeader, Pill, ScreenHeader, Tag, TextArea, ToneIcon } from '@/components/ui';
 import type { Tone } from '@/components/ui';
 import { useApp } from '@/lib/app';
@@ -310,6 +312,23 @@ function WhereIStopped({ task }: { task: Task }): ReactNode {
   );
 }
 
+function Pending({ task }: { task: Task }): ReactNode {
+  const { snapshot } = useApp();
+  const items = pendingOf(snapshot, task.id);
+  const open = items.filter((item) => item.doneAt === undefined).length;
+  return (
+    <Panel aria-labelledby="task-pending-title">
+      <header className="flex min-h-14 items-center gap-2.5 px-5 pt-1">
+        <h2 id="task-pending-title" className="text-base font-semibold">
+          {t.pending.title}
+        </h2>
+        {open > 0 ? <span className="text-sm text-muted">{open}</span> : null}
+      </header>
+      <TaskPendingList taskId={task.id} items={items} />
+    </Panel>
+  );
+}
+
 function Request({ task }: { task: Task }): ReactNode {
   return (
     <Panel>
@@ -474,6 +493,7 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
       <Journey task={task} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-6">
+          <Pending task={task} />
           <Request task={task} />
           <Repositories task={task} />
           <Documents task={task} />

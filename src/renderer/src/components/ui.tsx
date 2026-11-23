@@ -133,8 +133,20 @@ export function Code({ children, className }: { children: ReactNode; className?:
 
 /* ------------------------------------------------------------------ panel */
 
-export function Panel({ children, className }: { children: ReactNode; className?: string }): ReactNode {
-  return <section className={cx('rounded-2xl border border-line bg-surface shadow-panel', className)}>{children}</section>;
+export function Panel({
+  children,
+  className,
+  ...rest
+}: {
+  children: ReactNode;
+  className?: string;
+  'aria-labelledby'?: string;
+}): ReactNode {
+  return (
+    <section className={cx('rounded-2xl border border-line bg-surface shadow-panel', className)} {...rest}>
+      {children}
+    </section>
+  );
 }
 
 export function PanelHeader({

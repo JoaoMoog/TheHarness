@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildOverview } from '@shared/rules/overview';
+import { buildOverview, upcomingPromotions } from '@shared/rules/overview';
+import { openPending, openPendingCount, pendingOf, tasksToOffer } from '@shared/rules/pending';
 import { nextAction } from '@shared/rules/route';
 import { createSampleApi } from '@shared/sample/api';
 import { buildSampleSnapshot } from '@shared/sample/snapshot';
@@ -11,45 +12,58 @@ describe('overview of the sample day', () => {
   const snapshot = buildSampleSnapshot(NOW);
   const overview = buildOverview(snapshot, NOW, null);
 
-  it('counts what is in flight', () => {
-    expect(overview.counts).toEqual({ doing: 4, homologation: 1, promotionsToday: 1, newRequests: 3 });
-  });
-
-  it('puts what blocks a delivery ahead of what is merely late', () => {
+  it('puts what blocks a delivery first, then what is booked for today, then what is merely late', () => {
     const kinds = overview.attention.map((item) => item.kind);
     expect(kinds.slice(0, 2).sort()).toEqual(['mixed-changes', 'pipeline-failed']);
+    expect(kinds[2]).toBe('promotion-today');
     expect(kinds).toContain('stalled');
     expect(kinds).toContain('client-waiting');
     expect(kinds).toContain('review-outdated');
-    const dangerEnds = overview.attention.findLastIndex((item) => item.severity === 'danger');
-    const warningStarts = overview.attention.findIndex((item) => item.severity === 'warning');
-    expect(dangerEnds).toBeLessThan(warningStarts);
+    const severities = overview.attention.map((item) => item.severity);
+    expect(severities.lastIndexOf('danger')).toBeLessThan(severities.indexOf('today'));
+    expect(severities.lastIndexOf('today')).toBeLessThan(severities.indexOf('warning'));
+  });
+
+  it('brings a promotion booked for today to the top of the day', () => {
+    expect(overview.attention.find((item) => item.kind === 'promotion-today')).toMatchObject({
+      taskId: 't-4521',
+      environment: 'hml',
+    });
+    // One booked for another day waits its turn on the promotions screen.
+    expect(overview.attention.filter((item) => item.kind === 'promotion-today')).toHaveLength(1);
   });
 
   it('lists booked promotions soonest first', () => {
-    expect(overview.upcoming.map((item) => [item.taskId, item.environment])).toEqual([
+    expect(upcomingPromotions(snapshot, null).map((item) => [item.taskId, item.environment])).toEqual([
       ['t-4521', 'hml'],
       ['t-4467', 'prod'],
     ]);
+    expect(upcomingPromotions(snapshot, 'approver')).toEqual([]);
   });
 
-  it('offers the most recently touched tasks to resume', () => {
-    expect(overview.resume[0]?.taskId).toBe('t-4521');
-    expect(overview.resume).toHaveLength(3);
+  it('shows the follow-ups still open, newest first', () => {
+    expect(overview.pending.map((item) => item.id)).toEqual(['pe-1', 'pe-3', 'pe-2', 'pe-4']);
   });
 
-  it('offers what is waiting to be started, most urgent first', () => {
-    expect(overview.toStart).toEqual(['t-5133', 't-4533']);
-    expect(buildOverview(snapshot, NOW, 'portal').toStart).toEqual(['t-4533']);
+  it('shows the tasks in hand, most recently touched first, with where each one stopped', () => {
+    expect(overview.doing.map((item) => item.taskId)).toEqual(['t-4521', 't-4540', 't-5120', 't-4498']);
+    expect(overview.doing[0]?.note).toContain('Falta subir para homologação');
+    expect(overview.overLimit).toBe(true);
+  });
+
+  it('counts what is waiting to become a task and to be started', () => {
+    expect(overview).toMatchObject({ newRequests: 3, toStart: 2 });
   });
 
   it('narrows everything to one system when asked', () => {
     const approver = buildOverview(snapshot, NOW, 'approver');
-    expect(approver.counts.doing).toBe(1);
-    expect(approver.upcoming).toEqual([]);
-    expect(approver.recentRuns.every((run) => run.pipelineId.startsWith('approver'))).toBe(true);
+    expect(approver.doing.map((item) => item.taskId)).toEqual(['t-5120']);
+    expect(approver.overLimit).toBe(false);
+    expect(approver.pending.map((item) => item.id)).toEqual(['pe-2']);
+    expect(approver.attention.every((item) => item.kind !== 'promotion-today')).toBe(true);
     // A request not yet filed under a system shows in every view.
-    expect(approver.counts.newRequests).toBe(2);
+    expect(approver.newRequests).toBe(2);
+    expect(approver.toStart).toBe(1);
   });
 
   it('ignores a failure that a newer run already fixed', () => {
@@ -61,6 +75,31 @@ describe('overview of the sample day', () => {
       ],
     };
     expect(buildOverview(fixed, NOW, null).attention.some((item) => item.kind === 'pipeline-failed')).toBe(false);
+  });
+});
+
+describe('follow-ups', () => {
+  const snapshot = buildSampleSnapshot(NOW);
+
+  it('lists a task\'s own follow-ups, open before done', () => {
+    expect(pendingOf(snapshot, 't-4467').map((item) => item.id)).toEqual(['pe-4', 'pe-5']);
+    expect(openPendingCount(snapshot, 't-4467')).toBe(1);
+    expect(openPendingCount(snapshot, 't-4521')).toBe(2);
+    expect(openPendingCount(snapshot, 't-5133')).toBe(0);
+  });
+
+  it('stops asking for the follow-ups of a finished task', () => {
+    const finished = { ...snapshot, tasks: snapshot.tasks.map((task) => (task.id === 't-4521' ? { ...task, stage: 'done' as const } : task)) };
+    expect(openPending(finished, null).map((item) => item.id)).toEqual(['pe-2', 'pe-4']);
+  });
+
+  it('offers the tasks in hand, the requester\'s own first, then the most recently touched', () => {
+    expect(tasksToOffer(snapshot, 'Carlos Lima').map((task) => task.id)).toEqual(['t-5120', 't-4498', 't-4521', 't-4540']);
+    expect(tasksToOffer(snapshot, 'carlos lima ', 2).map((task) => task.id)).toEqual(['t-5120', 't-4498']);
+    // Nobody named: just the most recently touched. Tasks not started are not offered.
+    const offered = tasksToOffer(snapshot, undefined, 10).map((task) => task.id);
+    expect(offered).toEqual(['t-4521', 't-4540', 't-5120', 't-5098', 't-4467', 't-4498']);
+    expect(offered).not.toContain('t-5133');
   });
 });
 
@@ -142,7 +181,7 @@ describe('sample app behaviour', () => {
     const task = after.tasks.find((candidate) => candidate.id === 't-5120')!;
     expect(task.stoppedAt).toEqual({ note: 'Falta só o teste do lote grande.', at: NOW.toISOString() });
     expect(task.history[0]?.text).toBe('Você anotou onde parou.');
-    expect(buildOverview(after, NOW, null).resume[0]).toMatchObject({ taskId: 't-5120', note: 'Falta só o teste do lote grande.' });
+    expect(buildOverview(after, NOW, null).doing[0]).toMatchObject({ taskId: 't-5120', note: 'Falta só o teste do lote grande.' });
   });
 
   it('asks the organizer for a draft and counts the AI use', async () => {

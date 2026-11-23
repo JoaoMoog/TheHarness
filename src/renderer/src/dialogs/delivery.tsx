@@ -4,9 +4,23 @@ import type { FormEvent, ReactNode } from 'react';
 import type { EnvironmentId, Pipeline, Task } from '@shared/domain';
 import { dayAndTime, toDateTimeInputValue } from '@shared/format/dates';
 import { allChecksPassed, promotionChecks } from '@shared/rules/checks';
+import { openPendingCount } from '@shared/rules/pending';
 import type { Check } from '@shared/rules/checks';
 import { environmentReached, stageForEnvironment, stagesSkipped } from '@shared/rules/pipeline';
-import { Button, CancelButton, Code, Field, Pill, Segmented, Select, Sheet, TextInput, cx, useDismiss } from '@/components/ui';
+import {
+  Button,
+  CancelButton,
+  Code,
+  Field,
+  Pill,
+  Segmented,
+  Select,
+  Sheet,
+  TextInput,
+  ToneIcon,
+  cx,
+  useDismiss,
+} from '@/components/ui';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
@@ -48,6 +62,7 @@ function PromoteForm({
   const checks = promotionChecks(task, environment);
   const allowed = allChecksPassed(checks);
   const environmentName = t.environment[environment];
+  const openPending = openPendingCount(snapshot, task.id);
 
   const [dateTime, setDateTime] = useState(() => toDateTimeInputValue(tomorrowMorning(now)));
 
@@ -76,6 +91,14 @@ function PromoteForm({
         <span className="font-semibold">{task.title}</span>{' '}
         {task.cardId === undefined ? null : <span className="text-sm text-muted">{t.common.card(task.cardId)}</span>}
       </p>
+
+      {/* Said, not enforced: the person decides whether what is pending can wait. */}
+      {openPending > 0 ? (
+        <p className="flex items-start gap-2.5 rounded-xl bg-warn-soft px-4 py-3">
+          <ToneIcon tone="warn" className="mt-0.5" />
+          <span>{t.pending.openOnTask(openPending)}</span>
+        </p>
+      ) : null}
 
       <section className="flex flex-col gap-2.5">
         <h3 className="text-sm font-semibold">{t.promote.checksTitle}</h3>

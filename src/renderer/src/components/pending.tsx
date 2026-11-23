@@ -1,0 +1,158 @@
+import { X } from 'lucide-react';
+import { useState } from 'react';
+import type { FormEvent, ReactNode } from 'react';
+import type { PendingItem } from '@shared/domain';
+import { timeAgo } from '@shared/format/dates';
+import { openPending } from '@shared/rules/pending';
+import { suggestTitle } from '@shared/rules/request';
+import { taskRoute } from '@shared/routes';
+import { Button, TextInput, cx } from '@/components/ui';
+import { useApp } from '@/lib/app';
+import { hrefFor } from '@/lib/router';
+import { t } from '@/textos';
+
+/**
+ * Follow-ups ("pendências"): the adjustments somebody asked for along the way.
+ * Each one is a tick box, so getting rid of it takes one click.
+ */
+
+function PendingRow({
+  item,
+  showTask,
+  removable,
+  onTick,
+}: {
+  item: PendingItem;
+  showTask: boolean;
+  removable: boolean;
+  onTick?: (id: string) => void;
+}): ReactNode {
+  const { api, snapshot, now, open } = useApp();
+  const done = item.doneAt !== undefined;
+  const task = snapshot.tasks.find((candidate) => candidate.id === item.taskId);
+  const short = suggestTitle(item.text);
+  const [image] = item.images ?? [];
+
+  return (
+    <li className="flex items-start gap-3 px-5 py-3">
+      <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
+        <input
+          type="checkbox"
+          checked={done}
+          onChange={(event) => {
+            onTick?.(item.id);
+            void api.setPendingDone(item.id, event.target.checked);
+          }}
+          className="mt-1 size-4 shrink-0 accent-accent"
+        />
+        <span className={cx('min-w-0 whitespace-pre-line', done && 'text-muted line-through')}>{item.text}</span>
+      </label>
+      <div className="flex shrink-0 items-center gap-2">
+        {image ? (
+          <button
+            type="button"
+            aria-label={t.pending.printOf(short)}
+            title={t.pending.seePrint}
+            onClick={() => open({ kind: 'image', image, caption: short })}
+            className="overflow-hidden rounded-md border border-line hover:border-line-strong"
+          >
+            <img src={image.src} alt="" className="h-9 w-14 object-cover object-left-top" />
+          </button>
+        ) : null}
+        {removable ? (
+          <button
+            type="button"
+            aria-label={t.pending.remove(short)}
+            onClick={() => void api.removePending(item.id)}
+            className="grid size-7 place-items-center rounded-lg text-subtle hover:bg-surface-2 hover:text-fg"
+          >
+            <X aria-hidden className="size-4" />
+          </button>
+        ) : null}
+      </div>
+      <p className="order-last basis-full pl-7 text-[0.8125rem] text-muted">
+        {[item.from, timeAgo(item.createdAt, now)].filter(Boolean).join(' · ')}
+        {showTask && task ? (
+          <>
+            {' · '}
+            <a href={hrefFor(taskRoute(task))} className="font-medium text-accent hover:underline">
+              {task.title}
+            </a>
+          </>
+        ) : null}
+      </p>
+    </li>
+  );
+}
+
+const LIST = 'divide-y divide-line [&>li]:flex-wrap';
+
+/**
+ * Every open follow-up of the tasks being shown. One that was just ticked
+ * stays in place, struck through, until the person leaves the screen: a
+ * slip of the finger is undone by clicking again.
+ */
+export function OpenPendingList({ systemId }: { systemId: string | null }): ReactNode {
+  const { snapshot } = useApp();
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+
+  const open = openPending(snapshot, systemId);
+  const justDone = snapshot.pending.filter((item) => item.doneAt !== undefined && ticked.has(item.id));
+  const shown = [...open, ...justDone].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  if (shown.length === 0) return <p className="px-5 pb-5 text-muted">{t.pending.empty}</p>;
+  return (
+    <ul className={cx(LIST, 'pb-2')}>
+      {shown.map((item) => (
+        <PendingRow
+          key={item.id}
+          item={item}
+          showTask
+          removable={false}
+          onTick={(id) => setTicked((current) => new Set(current).add(id))}
+        />
+      ))}
+    </ul>
+  );
+}
+
+/** One task's follow-ups, with a field to write a new one. */
+export function TaskPendingList({ taskId, items }: { taskId: string; items: PendingItem[] }): ReactNode {
+  const { api } = useApp();
+  const [text, setText] = useState('');
+
+  async function add(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    const pending = text.trim();
+    if (!pending) return;
+    await api.addPending(taskId, { text: pending, source: 'other' });
+    setText('');
+  }
+
+  return (
+    <>
+      {items.length === 0 ? (
+        <p className="px-5 pb-3 text-muted">{t.pending.emptyTask}</p>
+      ) : (
+        <ul className={LIST}>
+          {items.map((item) => (
+            <PendingRow key={item.id} item={item} showTask={false} removable />
+          ))}
+        </ul>
+      )}
+      <form onSubmit={add} className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-3">
+        <label htmlFor={`pending-new-${taskId}`} className="sr-only">
+          {t.pending.addLabel}
+        </label>
+        <TextInput
+          id={`pending-new-${taskId}`}
+          className="min-w-0 flex-1 basis-56"
+          placeholder={t.pending.addPlaceholder}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+        <Button type="submit">{t.pending.add}</Button>
+      </form>
+    </>
+  );
+}

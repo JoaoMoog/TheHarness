@@ -1,8 +1,9 @@
-import { Check, Inbox, Sparkles } from 'lucide-react';
+import { Check, Inbox, ListChecks, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { InboxItem } from '@shared/domain';
 import { timeAgo } from '@shared/format/dates';
+import { suggestTitle } from '@shared/rules/request';
 import { QuickCapture, SOURCE_ICON } from '@/components/capture';
 import { Avatar, Button, Panel, ScreenHeader, Tag } from '@/components/ui';
 import { useApp, useSystemFilter } from '@/lib/app';
@@ -13,6 +14,7 @@ function Request({ item }: { item: InboxItem }): ReactNode {
   const [organizing, setOrganizing] = useState(false);
   const SourceIcon = SOURCE_ICON[item.source];
   const system = snapshot.systems.find((candidate) => candidate.id === item.systemId);
+  const [image] = item.images ?? [];
 
   async function organize(): Promise<void> {
     setOrganizing(true);
@@ -55,6 +57,18 @@ function Request({ item }: { item: InboxItem }): ReactNode {
 
       <p className="text-[1.0625rem] leading-relaxed whitespace-pre-line">{item.text}</p>
 
+      {image ? (
+        <button
+          type="button"
+          aria-label={t.pending.printOf(suggestTitle(item.text))}
+          title={t.pending.seePrint}
+          onClick={() => open({ kind: 'image', image, caption: suggestTitle(item.text) })}
+          className="self-start overflow-hidden rounded-lg border border-line hover:border-line-strong"
+        >
+          <img src={image.src} alt="" className="max-h-28 max-w-full object-cover object-left-top" />
+        </button>
+      ) : null}
+
       {item.suggestion ? (
         <div className="flex flex-col gap-2 rounded-xl bg-accent-soft p-4">
           <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-accent-ink">
@@ -77,6 +91,9 @@ function Request({ item }: { item: InboxItem }): ReactNode {
       <footer className="flex flex-wrap items-center gap-2">
         <Button variant="primary" onClick={() => open({ kind: 'convert', inboxId: item.id })}>
           {t.inbox.convert}
+        </Button>
+        <Button icon={<ListChecks aria-hidden className="size-4" />} onClick={() => open({ kind: 'attach', inboxId: item.id })}>
+          {t.pending.attach}
         </Button>
         {item.suggestion ? null : (
           <Button busy={organizing} icon={<Sparkles aria-hidden className="size-4" />} onClick={organize}>

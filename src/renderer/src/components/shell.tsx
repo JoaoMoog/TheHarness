@@ -17,6 +17,7 @@ import type { ReactNode } from 'react';
 import { matchesShortcut } from '@shared/rules/shortcut';
 import { sectionOf } from '@shared/routes';
 import type { Route, ScreenId } from '@shared/routes';
+import { PickButton, PickedNotice } from '@/components/pick';
 import { Button, Select, cx } from '@/components/ui';
 import { useApp, useMediaQuery, useSystemFilter } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
@@ -219,7 +220,8 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
         ) : null}
       </button>
 
-      <div className="ml-auto">
+      <div className="ml-auto flex items-center gap-2">
+        {isWide ? <PickButton /> : null}
         <Button
           variant="primary"
           icon={<NotebookPen aria-hidden className="size-4" />}
@@ -234,22 +236,22 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
   );
 }
 
-function Toasts(): ReactNode {
+/** The screen's corner: the notice for a message just picked, and short confirmations below it. */
+function Corner(): ReactNode {
   const { toasts } = useApp();
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="pointer-events-none fixed right-0 bottom-0 z-50 flex max-w-[26rem] flex-col gap-2 p-4 pr-[var(--gutter-end)] pb-[calc(1rem+env(safe-area-inset-bottom,0px))]"
-    >
-      {toasts.map((toast) => (
-        <p
-          key={toast.id}
-          className="pointer-events-auto rounded-xl border border-line bg-fg px-4 py-3 text-sm font-medium text-bg shadow-overlay"
-        >
-          {toast.text}
-        </p>
-      ))}
+    <div className="pointer-events-none fixed right-0 bottom-0 z-50 flex max-w-full flex-col items-end gap-2 p-4 pr-[var(--gutter-end)] pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
+      <PickedNotice />
+      <div role="status" aria-live="polite" className="flex max-w-[26rem] flex-col gap-2">
+        {toasts.map((toast) => (
+          <p
+            key={toast.id}
+            className="pointer-events-auto rounded-xl border border-line bg-fg px-4 py-3 text-sm font-medium text-bg shadow-overlay"
+          >
+            {toast.text}
+          </p>
+        ))}
+      </div>
     </div>
   );
 }
@@ -315,7 +317,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         </main>
       </div>
 
-      <Toasts />
+      <Corner />
     </div>
   );
 }

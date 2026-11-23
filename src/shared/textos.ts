@@ -141,21 +141,14 @@ export const t = {
 
   overview: {
     title: 'Visão geral',
-    kpi: {
-      doing: 'Fazendo',
-      homologation: 'Em homologação',
-      promotionsToday: 'Subidas hoje',
-      newRequests: 'Pedidos novos',
-    },
     overLimit: (limit: number) => `Acima do seu limite de ${limit}`,
-    withinLimit: (limit: number) => `Limite: ${limit}`,
-    waitingClient: (count: number) => (count === 1 ? '1 esperando o cliente' : `${count} esperando o cliente`),
-    nextPromotion: (when: string) => `Próxima: ${when}`,
-    inInbox: 'Na caixa de entrada',
     attention: {
-      title: 'Precisa de atenção',
-      empty: 'Nada pedindo sua atenção agora.',
+      title: 'Precisa de você agora',
+      empty: 'Nada precisando de você agora.',
+      more: (count: number) => plural(count, 'Ver mais 1', `Ver mais ${count}`),
+      less: 'Ver menos',
       pipelineFailed: 'A última execução falhou',
+      promotionToday: (environment: string, time: string) => `Subida para ${environment} marcada para hoje às ${time}`,
       overdue: (days: number) => `Prazo vencido ${plural(days, 'ontem', `há ${days} dias`)}`,
       dueSoon: (days: number) => (days === 0 ? 'Vence hoje' : 'Vence amanhã'),
       stalled: (days: number) => `Parada há ${days} dias`,
@@ -165,24 +158,51 @@ export const t = {
       mixedChanges: (count: number) =>
         plural(count, '1 alteração de outra tarefa na branch', `${count} alterações de outra tarefa na branch`),
     },
-    upcoming: {
-      title: 'Próximas subidas',
-      empty: 'Nenhuma subida marcada.',
-      seeAll: 'Ver todas as subidas',
+    doing: {
+      title: 'Fazendo',
+      empty: 'Nenhuma tarefa em andamento. Comece uma em Tarefas.',
+      noNote: 'Sem anotação de onde parou.',
+      toStart: (count: number) =>
+        plural(count, '1 tarefa esperando para começar', `${count} tarefas esperando para começar`),
     },
-    resume: {
-      title: 'Continuar de onde parei',
-      empty: 'Quando você parar uma tarefa, o ponto onde parou aparece aqui.',
-    },
-    toStart: {
-      title: 'Para começar',
-      empty: 'Nenhuma tarefa esperando para começar.',
-      seeAll: 'Ver tarefas',
-    },
-    runs: {
-      title: 'Pipelines recentes',
-      seeAll: 'Ver pipelines',
-    },
+  },
+
+  pending: {
+    title: 'Pendências',
+    count: (count: number) => plural(count, '1 pendência', `${count} pendências`),
+    empty: 'Nenhuma pendência aberta. Quando pedirem um ajuste, pegue a mensagem e ela aparece aqui.',
+    emptyTask: 'Nenhuma pendência nesta tarefa.',
+    done: (name: string) => `Concluir: ${name}`,
+    add: 'Adicionar',
+    addLabel: 'Nova pendência',
+    addPlaceholder: 'Escreva o que falta fazer e aperte Enter',
+    remove: (name: string) => `Remover: ${name}`,
+    seePrint: 'Ver o print',
+    printOf: (name: string) => `Print da mensagem: ${name}`,
+    attach: 'É pendência de…',
+    attachTitle: 'É pendência de qual tarefa?',
+    attachInHand: 'Em andamento',
+    attachOther: 'Outras tarefas',
+    attachNone: 'Você ainda não tem tarefas. Use “Virar tarefa”.',
+    attached: (task: string) => `Virou pendência de “${task}”.`,
+    openOnTask: (count: number) =>
+      plural(count, 'Esta tarefa tem 1 pendência aberta.', `Esta tarefa tem ${count} pendências abertas.`),
+  },
+
+  pick: {
+    button: 'Pegar mensagem',
+    demoTitle: 'Pegar mensagem',
+    demoIntro:
+      'Isto é uma simulação. No app instalado, você aperta o atalho e clica direto na mensagem, no Teams ou em qualquer janela.',
+    demoHint: 'Clique na mensagem que você quer guardar.',
+    demoChat: 'Conversa de exemplo',
+    demoPick: (from: string) => `Pegar a mensagem de ${from}`,
+    saved: 'Guardado na Caixa de entrada',
+    offer: 'É pendência de:',
+    keep: 'Só guardar',
+    discard: 'Descartar',
+    undo: 'Desfazer',
+    region: 'Mensagem que você acabou de pegar',
   },
 
   tasks: {

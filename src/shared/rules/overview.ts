@@ -1,26 +1,24 @@
 import type { Snapshot } from '../api';
 import { ENVIRONMENT_ORDER } from '../domain';
-import type { EnvironmentId, PipelineRun, Task } from '../domain';
-import { byUrgency } from './order';
+import type { EnvironmentId, PendingItem, PipelineRun, Task } from '../domain';
+import { openPending } from './pending';
 import { calendarDaysBetween, isSameDay, parseLocalDate } from './time';
 
 /**
- * The first screen answers three questions: how much is in flight, what needs
- * the person now, and what is coming. This file decides the answers.
+ * The first screen answers, at a glance: what needs me now, what is still
+ * pending, and what I am in the middle of. This file decides the answers.
  */
 
 export const STALLED_AFTER_DAYS = 3;
 export const CLIENT_WAITING_AFTER_DAYS = 2;
 export const DUE_SOON_DAYS = 1;
-const RESUME_LIMIT = 3;
-const TO_START_LIMIT = 3;
-const RECENT_RUNS_LIMIT = 4;
 
 export type AttentionItem =
   | { kind: 'pipeline-failed'; severity: 'danger'; pipelineId: string; runId: string }
   | { kind: 'overdue'; severity: 'danger'; taskId: string; days: number }
   | { kind: 'client-rejected'; severity: 'danger'; taskId: string }
   | { kind: 'mixed-changes'; severity: 'danger'; taskId: string; count: number }
+  | { kind: 'promotion-today'; severity: 'today'; taskId: string; environment: EnvironmentId; at: string }
   | { kind: 'due-soon'; severity: 'warning'; taskId: string; days: number }
   | { kind: 'stalled'; severity: 'warning'; taskId: string; days: number }
   | { kind: 'client-waiting'; severity: 'warning'; taskId: string; days: number }
@@ -32,20 +30,26 @@ export interface UpcomingPromotion {
   at: string;
 }
 
-export interface ResumeItem {
+/** A task in hand, with the note left for picking it up again. */
+export interface DoingItem {
   taskId: string;
-  note: string;
+  note?: string;
+  /** When the note was written, or when the task was last touched. */
   at: string;
 }
 
 export interface Overview {
-  counts: { doing: number; homologation: number; promotionsToday: number; newRequests: number };
   attention: AttentionItem[];
-  upcoming: UpcomingPromotion[];
-  resume: ResumeItem[];
-  /** Tasks not started yet, most urgent first. */
-  toStart: string[];
-  recentRuns: PipelineRun[];
+  /** Follow-ups still open, newest first. */
+  pending: PendingItem[];
+  /** Tasks being worked on, most recently touched first. */
+  doing: DoingItem[];
+  /** True when more tasks are in hand than the person set as their limit. */
+  overLimit: boolean;
+  /** Requests still in the inbox. */
+  newRequests: number;
+  /** Tasks not started yet. */
+  toStart: number;
 }
 
 function taskAttention(task: Task, now: Date): AttentionItem[] {
@@ -86,20 +90,18 @@ function failedPipelines(runs: readonly PipelineRun[]): AttentionItem[] {
     .map((run) => ({ kind: 'pipeline-failed', severity: 'danger', pipelineId: run.pipelineId, runId: run.id }));
 }
 
+/** What blocks a delivery comes first, then what is booked for today, then what is merely late. */
 function attentionWeight(item: AttentionItem): number {
   const days = 'days' in item ? item.days : 0;
-  return (item.severity === 'danger' ? 1000 : 0) + days;
+  if (item.severity === 'danger') return 2000 + days;
+  if (item.severity === 'today') return 1000;
+  return days;
 }
 
-export function buildOverview(snapshot: Snapshot, now: Date, systemId: string | null): Overview {
-  const inSystem = (id: string | undefined): boolean => systemId === null || id === systemId;
-  const tasks = snapshot.tasks.filter((task) => inSystem(task.systemId));
-  const pipelineIds = new Set(snapshot.pipelines.filter((p) => inSystem(p.systemId)).map((p) => p.id));
-  const runs = snapshot.runs.filter((run) => pipelineIds.has(run.pipelineId));
-  // A request nobody has filed under a system yet belongs to every view.
-  const inbox = snapshot.inbox.filter((item) => item.systemId === undefined || inSystem(item.systemId));
-
-  const upcoming = tasks
+/** Promotions the person booked, soonest first. */
+export function upcomingPromotions(snapshot: Pick<Snapshot, 'tasks'>, systemId: string | null): UpcomingPromotion[] {
+  return snapshot.tasks
+    .filter((task) => systemId === null || task.systemId === systemId)
     .flatMap((task) =>
       ENVIRONMENT_ORDER.flatMap((environment): UpcomingPromotion[] => {
         const promotion = task.promotions[environment];
@@ -109,34 +111,34 @@ export function buildOverview(snapshot: Snapshot, now: Date, systemId: string | 
       }),
     )
     .sort((a, b) => a.at.localeCompare(b.at));
+}
 
-  const attention = [...failedPipelines(runs), ...tasks.flatMap((task) => taskAttention(task, now))].sort(
+export function buildOverview(snapshot: Snapshot, now: Date, systemId: string | null): Overview {
+  const inSystem = (id: string | undefined): boolean => systemId === null || id === systemId;
+  const tasks = snapshot.tasks.filter((task) => inSystem(task.systemId));
+  const pipelineIds = new Set(snapshot.pipelines.filter((p) => inSystem(p.systemId)).map((p) => p.id));
+  const runs = snapshot.runs.filter((run) => pipelineIds.has(run.pipelineId));
+
+  const today = upcomingPromotions(snapshot, systemId)
+    .filter((promotion) => isSameDay(new Date(promotion.at), now))
+    .map((promotion): AttentionItem => ({ kind: 'promotion-today', severity: 'today', ...promotion }));
+
+  const attention = [...failedPipelines(runs), ...today, ...tasks.flatMap((task) => taskAttention(task, now))].sort(
     (a, b) => attentionWeight(b) - attentionWeight(a),
   );
 
-  const resume = tasks
-    .filter((task) => task.stage !== 'done' && task.stage !== 'todo')
-    .flatMap((task): ResumeItem[] =>
-      task.stoppedAt ? [{ taskId: task.id, note: task.stoppedAt.note, at: task.stoppedAt.at }] : [],
-    )
-    .sort((a, b) => b.at.localeCompare(a.at))
-    .slice(0, RESUME_LIMIT);
+  const doing = tasks
+    .filter((task) => task.stage === 'doing')
+    .map((task): DoingItem => ({ taskId: task.id, note: task.stoppedAt?.note, at: task.stoppedAt?.at ?? task.lastActivityAt }))
+    .sort((a, b) => b.at.localeCompare(a.at));
 
   return {
-    counts: {
-      doing: tasks.filter((task) => task.stage === 'doing').length,
-      homologation: tasks.filter((task) => task.stage === 'homologation').length,
-      promotionsToday: upcoming.filter((item) => isSameDay(new Date(item.at), now)).length,
-      newRequests: inbox.length,
-    },
     attention,
-    upcoming,
-    resume,
-    toStart: tasks
-      .filter((task) => task.stage === 'todo')
-      .sort(byUrgency)
-      .slice(0, TO_START_LIMIT)
-      .map((task) => task.id),
-    recentRuns: [...runs].sort((a, b) => b.startedAt.localeCompare(a.startedAt)).slice(0, RECENT_RUNS_LIMIT),
+    pending: openPending(snapshot, systemId),
+    doing,
+    overLimit: doing.length > snapshot.settings.maxTasksInProgress,
+    // A request nobody has filed under a system yet belongs to every view.
+    newRequests: snapshot.inbox.filter((item) => item.systemId === undefined || inSystem(item.systemId)).length,
+    toStart: tasks.filter((task) => task.stage === 'todo').length,
   };
 }

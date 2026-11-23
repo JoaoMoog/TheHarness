@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import type { HarnessApi, Snapshot } from '@shared/api';
-import type { EnvironmentId } from '@shared/domain';
+import type { CapturedImage, EnvironmentId } from '@shared/domain';
 
 /** The one overlay that can be open at a time, and what it is about. */
 export type Overlay =
@@ -9,6 +9,10 @@ export type Overlay =
   | { kind: 'capture'; pasted?: string }
   | { kind: 'search' }
   | { kind: 'convert'; inboxId: string }
+  | { kind: 'attach'; inboxId: string }
+  | { kind: 'image'; image: CapturedImage; caption: string }
+  /** The stand-in for picking from the screen, where the app cannot see it. */
+  | { kind: 'pick-demo' }
   | { kind: 'start'; taskId: string }
   | { kind: 'promote'; taskId: string; environment: EnvironmentId }
   | { kind: 'run'; pipelineId: string; taskId?: string; environment?: EnvironmentId };
@@ -31,6 +35,9 @@ interface AppState {
   close: () => void;
   toasts: Toast[];
   notify: (text: string) => void;
+  /** The request just picked from the screen, while its corner notice is up. */
+  picked: string | null;
+  setPicked: (inboxId: string | null) => void;
 }
 
 const AppContext = createContext<AppState | null>(null);
@@ -44,6 +51,7 @@ export function AppProvider({ api, children }: { api: HarnessApi; children: Reac
   const [systemId, setSystemId] = useState<string | null>(null);
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [picked, setPicked] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60_000);
@@ -59,8 +67,8 @@ export function AppProvider({ api, children }: { api: HarnessApi; children: Reac
   const close = useCallback(() => setOverlay(null), []);
 
   const value = useMemo<AppState>(
-    () => ({ api, snapshot, now, systemId, setSystemId, overlay, open: setOverlay, close, toasts, notify }),
-    [api, snapshot, now, systemId, overlay, close, toasts, notify],
+    () => ({ api, snapshot, now, systemId, setSystemId, overlay, open: setOverlay, close, toasts, notify, picked, setPicked }),
+    [api, snapshot, now, systemId, overlay, close, toasts, notify, picked],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
