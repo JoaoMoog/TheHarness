@@ -207,7 +207,7 @@ export const t = {
     undo: 'Desfazer',
     region: 'Mensagem que você acabou de pegar',
     overlayHint: 'Clique na mensagem que você quer guardar',
-    overlayCancel: 'Esc cancela',
+    overlayCancel: 'Esc ou o atalho de novo cancela',
     diagnosticsReadme: [
       'Arquivos de uma captura do Harness.',
       '',

@@ -3,7 +3,7 @@ import { parseReading } from '@shared/capture/parse';
 import type { Reading } from '@shared/capture/protocol';
 import type { CaptureTestResult } from '@shared/desktop';
 import { writeDiagnostics } from './diagnostics';
-import { pickPoint } from './overlay';
+import { cancelPick, pickPoint } from './overlay';
 import { createScreenReader } from './reader';
 import { captureDisplay } from './screenshot';
 
@@ -53,6 +53,9 @@ export async function readerState(): Promise<'ready' | 'unavailable' | 'blocked'
 export function stopReader(): void {
   reader.stop();
 }
+
+/** Asking to pick while the screen is already covered means "never mind": the cover goes away. */
+export const cancelPicking = (): boolean => cancelPick();
 
 /** Runs one pick. `null` when the person gave up, or when one is already under way. */
 export async function pickOnce(): Promise<CaptureTestResult | null> {

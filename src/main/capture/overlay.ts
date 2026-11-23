@@ -56,6 +56,16 @@ function createLayer(display: Display): BrowserWindow {
   return layer;
 }
 
+/** Takes the cover away, as if the person had pressed Esc. */
+let giveUp: (() => void) | null = null;
+
+/** Gives up on the pick under way, if there is one. Says whether there was. */
+export function cancelPick(): boolean {
+  if (!giveUp) return false;
+  giveUp();
+  return true;
+}
+
 /** Covers the screen and waits for one click. `null` when the person gave up. */
 export function pickPoint(): Promise<PickedPoint | null> {
   return new Promise((resolve) => {
@@ -63,6 +73,7 @@ export function pickPoint(): Promise<PickedPoint | null> {
     for (const display of screen.getAllDisplays()) layers.set(createLayer(display).webContents.id, display);
 
     const finish = (picked: PickedPoint | null): void => {
+      giveUp = null;
       clearTimeout(timer);
       ipcMain.removeListener(CHANNELS.overlayPick, onPick);
       ipcMain.removeListener(CHANNELS.overlayCancel, onCancel);
@@ -85,5 +96,6 @@ export function pickPoint(): Promise<PickedPoint | null> {
     ipcMain.on(CHANNELS.overlayPick, onPick);
     ipcMain.on(CHANNELS.overlayCancel, onCancel);
     const timer = setTimeout(() => finish(null), GIVE_UP_MS);
+    giveUp = () => finish(null);
   });
 }

@@ -118,6 +118,17 @@ test('Esc gives up without keeping anything', async () => {
   expect(await captureFolders(launched.dataDir)).toEqual([]);
 });
 
+test('asking again while the screen is covered takes the cover away', async () => {
+  launched = await launchApp('ok');
+  await startPicking(launched);
+  // What the shortcut does when pressed a second time.
+  await launched.window.evaluate(() => window.desktop?.capture.start());
+
+  await expect(launched.window.getByText('Captura cancelada.')).toBeVisible();
+  expect(launched.app.windows()).toHaveLength(1);
+  expect(await captureFolders(launched.dataDir)).toEqual([]);
+});
+
 test('without a reader the print is still kept, cut around the click', async () => {
   launched = await launchApp(null);
   const { window, dataDir } = launched;

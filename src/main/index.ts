@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { app, BrowserWindow, ipcMain, nativeTheme, shell } from 'electron';
 import { CHANNELS } from '@shared/desktop';
 import type { CaptureStatus, CaptureTestResult } from '@shared/desktop';
-import { pickOnce, readerState, stopReader, warmUpReader } from './capture/pick';
+import { cancelPicking, pickOnce, readerState, stopReader, warmUpReader } from './capture/pick';
 import { configureDataLocation, diagnosticsDir } from './paths';
 import { keepShortcutsAlive, registerShortcut, releaseShortcuts } from './shortcuts';
 
@@ -114,6 +114,8 @@ let lastCaptureFolder: string | null = null;
  * steps aside first, so what the person wants to click is not behind it.
  */
 async function runPick(window: BrowserWindow): Promise<void> {
+  // The shortcut pressed a second time, with the screen already covered, takes the cover away.
+  if (cancelPicking()) return;
   const wasInFront = window.isVisible() && !window.isMinimized();
   if (wasInFront) window.hide();
   let result: CaptureTestResult | null = null;
