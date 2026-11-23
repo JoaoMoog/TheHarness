@@ -160,8 +160,10 @@ test('on Windows, a message in another program is read for real, from the click 
     const [folder] = await captureFolders(dataDir);
     const at = (name: string): string => join(dataDir, 'dados', 'diagnostico', folder!, name);
     const written = await readFile(at('leitura.json'), 'utf8');
-    // Shown in the workflow's log: how a real window answered, with what was written in it taken out.
+    // Shown in the workflow's log: how a real window answered, with what was written in it taken out,
+    // and the print itself (of the fake conversation), so it can be looked at from anywhere.
     console.log(`leitura.json: ${JSON.stringify(JSON.parse(written)).slice(0, 12_000)}`);
+    console.log(`captura.png (base64): ${(await readFile(at('captura.png')).catch(() => Buffer.alloc(0))).toString('base64')}`);
 
     await expect(result(window)).toContainText('Reconheci uma mensagem de conversa.');
     await expect(result(window)).toContainText('Marina Duarte');
