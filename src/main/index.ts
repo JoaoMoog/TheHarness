@@ -135,7 +135,8 @@ async function runPick(window: BrowserWindow): Promise<void> {
 
 function wireCapture(window: BrowserWindow): void {
   // Only the main window may ask; the click-catching layers have their own, narrower channel.
-  const fromMainWindow = (event: Electron.IpcMainInvokeEvent): boolean => event.sender.id === window.webContents.id;
+  const fromMainWindow = (event: Electron.IpcMainInvokeEvent): boolean =>
+    !window.isDestroyed() && event.sender.id === window.webContents.id;
 
   ipcMain.handle(CHANNELS.captureStatus, (event): CaptureStatus | null =>
     fromMainWindow(event)

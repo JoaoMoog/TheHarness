@@ -115,6 +115,8 @@ export const READ_DEFAULTS: Omit<ReadRequest, 'cmd' | 'at' | 'skipPids'> = {
   maxNodes: 400,
   maxDepth: 10,
   nameMax: 4000,
-  budgetMs: 1200,
+  // Only spent on a browser-based program that has not described its contents yet
+  // (the first pick after it opened); everything else answers at once.
+  budgetMs: 3000,
   everyMs: 150,
 };

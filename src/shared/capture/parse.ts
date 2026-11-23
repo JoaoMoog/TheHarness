@@ -48,6 +48,37 @@ function spoken(node: UiNode): string {
   return clean(pieces.join('\n'));
 }
 
+/** The pieces of text inside an element, in order, leaving out the parts given (and what is inside them). */
+function textInside(node: UiNode, except: Array<UiNode | undefined>): string {
+  const pieces: string[] = [];
+  const visit = (inner: UiNode): void => {
+    if (except.includes(inner)) return;
+    const name = inner.name.trim();
+    if (inner !== node && name && !(inner.children ?? []).length && pieces.at(-1) !== name) pieces.push(name);
+    for (const child of inner.children ?? []) visit(child);
+  };
+  visit(node);
+  return clean(pieces.join('\n'));
+}
+
+/**
+ * Who wrote it, when the author is not an element of its own: what a screen
+ * reader says for the whole message starts with the name, then the text.
+ */
+function authorSpokenBefore(body: UiNode | undefined, text: string): string | undefined {
+  const firstLine = text.split('\n')[0] ?? '';
+  if (!body || !firstLine) return undefined;
+  const name = clean(body.name);
+  const index = name.indexOf(firstLine);
+  if (index <= 0) return undefined;
+  const before = name
+    .slice(0, index)
+    .trim()
+    .replace(/[,:;]+$/, '')
+    .trim();
+  return before && before.length <= 80 && !before.includes('\n') ? before : undefined;
+}
+
 function union(rects: Array<UiNode['rect']>): [number, number, number, number] | undefined {
   const real = rects.filter((rect): rect is [number, number, number, number] => rect !== null && rect[2] > 0 && rect[3] > 0);
   if (real.length === 0) return undefined;
@@ -81,10 +112,14 @@ function chatMessage(reading: ReadReply): PickedMessage | undefined {
   const author = part(TEAMS_IDS.author);
   const content = part(TEAMS_IDS.content);
 
-  const text = content ? spoken(content) : body ? spoken(body) : '';
+  const timestamp = part(TEAMS_IDS.timestamp);
+
+  // The text is its own part. Where it is not, it is what is written inside the message,
+  // which says more than the message's spoken name (that one mixes in who and when).
+  const text = content ? spoken(content) : body ? textInside(body, [author, timestamp]) || spoken(body) : '';
   if (!text) return undefined;
 
-  const from = author ? spoken(author).split('\n')[0] : undefined;
+  const from = author ? spoken(author).split('\n')[0] : authorSpokenBefore(body, text);
   return {
     text,
     from: from || undefined,

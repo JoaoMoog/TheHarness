@@ -1,7 +1,6 @@
 import { spawn } from 'node:child_process';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -9,6 +8,8 @@ import { parseReading } from '@shared/capture/parse';
 import { READ_DEFAULTS } from '@shared/capture/protocol';
 import type { ReadReply } from '@shared/capture/protocol';
 import { ScreenReader } from '../../src/main/capture/reader-client';
+import { openFakeChat } from '../fixtures/fake-chat';
+import type { FakeChat } from '../fixtures/fake-chat';
 
 /**
  * The real Windows reader against a real window. It only runs where there is
@@ -25,28 +26,14 @@ const READER = at('../../resources/bin/harness-reader.exe');
 const canRun = process.platform === 'win32' && existsSync(READER);
 
 const children: ChildProcessWithoutNullStreams[] = [];
+let chat: FakeChat | null = null;
 afterAll(() => {
+  chat?.close();
   for (const child of children) {
     child.stdin.end();
     child.kill();
   }
 });
-
-/** Opens the fake conversation and says where its first message is on the screen. */
-function openFakeChat(): Promise<{ point: { x: number; y: number }; scale: number }> {
-  const electron = createRequire(import.meta.url)('electron') as unknown as string;
-  const child = spawn(electron, [at('./fake-chat-main.cjs')], { stdio: ['pipe', 'pipe', 'pipe'] });
-  children.push(child);
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('the fake conversation did not open')), 60_000);
-    createInterface({ input: child.stdout }).on('line', (line) => {
-      if (!line.startsWith('{')) return;
-      clearTimeout(timer);
-      resolve(JSON.parse(line) as { point: { x: number; y: number }; scale: number });
-    });
-    child.on('error', reject);
-  });
-}
 
 /** One command to the reader program itself, without the app's client in between. */
 function askReader(command: Record<string, unknown>): Promise<Record<string, unknown>[]> {
@@ -76,17 +63,20 @@ describe.skipIf(!canRun)('the Windows screen reader', () => {
   });
 
   it('reads the message under a point in a browser-based window, and the app understands it', async () => {
-    const chat = await openFakeChat();
+    chat = await openFakeChat();
     const [, woke] = await askReader({ cmd: 'wake', at: chat.point });
+    console.log(`fake chat: ${JSON.stringify({ point: chat.point, scale: chat.scale, display: chat.display })} wake: ${JSON.stringify(woke)}`);
     expect(woke).toMatchObject({ ok: true });
 
     const [, reply] = await askReader({ cmd: 'read', at: chat.point, skipPids: [], ...READ_DEFAULTS, budgetMs: 6000 });
 
-    // Kept by the workflow, so a real reading can be looked at when this fails, and used as a sample.
+    // Kept by the workflow and shown in its log: a real reading to look at when this fails, and to use as a sample.
+    const written = JSON.stringify(reply, null, 1);
     mkdirSync(at('../../test-results'), { recursive: true });
-    writeFileSync(at('../../test-results/reader-fake-chat.json'), `${JSON.stringify(reply, null, 2)}\n`);
+    writeFileSync(at('../../test-results/reader-fake-chat.json'), `${written}\n`);
+    console.log(`reading: ${JSON.stringify(reply).slice(0, 12_000)}`);
 
-    expect(reply, JSON.stringify(reply).slice(0, 2000)).toMatchObject({ ok: true });
+    expect(reply).toMatchObject({ ok: true });
     const reading = reply as unknown as ReadReply;
     expect(JSON.stringify(reading)).toContain('message-body-1001');
     expect(reading.anchorIndex).toBeGreaterThanOrEqual(0);

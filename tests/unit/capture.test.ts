@@ -39,6 +39,31 @@ describe('understanding what was clicked', () => {
     expect(parsed.text).toContain('o total precisa vir em negrito');
   });
 
+  it('finds who wrote it and the text when the message is one element with loose text inside', () => {
+    // Some pages give only the message an id: its spoken name runs who, what and when together.
+    const said = 'No extrato em PDF, o total precisa vir em negrito.';
+    const text: UiNode = { type: 'Text', id: '', cls: '', name: said, rect: [482, 332, 700, 20] };
+    const body: UiNode = {
+      type: 'Group',
+      id: 'message-body-1001',
+      cls: '',
+      name: `Marina Duarte ${said} 14:10.`,
+      rect: [470, 326, 900, 44],
+      children: [text],
+    };
+    const { children: _inside, ...bodyAlone } = body;
+    const reading: ReadReply = { ...teamsReading(), path: [text, bodyAlone], anchorIndex: 1, subtree: body };
+    expect(parseReading(reading)).toEqual({ text: said, from: 'Marina Duarte', rect: [470, 326, 900, 44], how: 'message' });
+
+    // A spoken name that does not start with somebody leaves the author open instead of guessing.
+    const nameless: UiNode = { ...body, name: said };
+    expect(parseReading({ ...reading, subtree: nameless, path: [text, { ...bodyAlone, name: said }] })).toEqual({
+      text: said,
+      rect: [470, 326, 900, 44],
+      how: 'message',
+    });
+  });
+
   it('takes the name of whatever else was clicked, as long as it is not half the screen', () => {
     const paragraph: UiNode = { type: 'Text', id: '', cls: '', name: '  Trocar o texto do botão.\r\n', rect: [100, 200, 400, 20] };
     const page: UiNode = { type: 'Document', id: '', cls: '', name: 'Uma página inteira', rect: [0, 0, 1920, 1000] };

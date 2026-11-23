@@ -15,7 +15,8 @@ export interface Launched {
 /**
  * Opens the built desktop app. `reader` picks how the stand-in screen reader
  * behaves (see tests/fixtures/fake-reader.mjs); `null` runs with no reader at
- * all, as on a computer where it is missing.
+ * all, as on a computer where it is missing; `'real'` leaves the app to find
+ * the reader built for Windows, as an installed app does.
  */
 export async function launchApp(reader: string | null = 'ok'): Promise<Launched> {
   const dataDir = await mkdtemp(join(tmpdir(), 'harness-test-'));
@@ -26,7 +27,10 @@ export async function launchApp(reader: string | null = 'ok'): Promise<Launched>
     FAKE_READER_MONITOR: '1280x800',
   };
   delete env['HARNESS_READER'];
-  if (reader !== null) {
+  if (reader === null) {
+    // An empty list: no reader, even where one has been built.
+    env['HARNESS_READER'] = '[]';
+  } else if (reader !== 'real') {
     env['HARNESS_READER'] = JSON.stringify([process.execPath, 'tests/fixtures/fake-reader.mjs']);
     env['FAKE_READER'] = reader;
   }

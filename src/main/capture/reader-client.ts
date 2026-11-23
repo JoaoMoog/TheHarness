@@ -18,7 +18,8 @@ export interface ReaderTimings {
   readMs: number;
 }
 
-const TIMINGS: ReaderTimings = { helloMs: 3000, wakeMs: 1500, readMs: 2500 };
+/** A read may use the whole of `READ_DEFAULTS.budgetMs` and still needs time to report back. */
+const TIMINGS: ReaderTimings = { helloMs: 3000, wakeMs: 3000, readMs: READ_DEFAULTS.budgetMs + 1500 };
 /** A reader that sends nonsense is not trusted with more. */
 const MAX_LINE = 1_000_000;
 

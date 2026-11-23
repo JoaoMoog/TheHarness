@@ -1,10 +1,16 @@
+import { existsSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { cropAroundPoint, cropForElement } from '../../src/shared/capture/crop';
+import { moveMouseTo, openFakeChat } from '../fixtures/fake-chat';
 import { launchApp, pngSize } from './app';
 import type { Launched } from './app';
+
+/** The reader built for Windows (npm run build:reader); only there can a real window be read. */
+const REAL_READER = join(process.cwd(), 'resources', 'bin', 'harness-reader.exe');
+const canReadForReal = process.platform === 'win32' && existsSync(REAL_READER);
 
 let launched: Launched;
 
@@ -120,4 +126,53 @@ test('a reader that hangs is cut short and the print is still kept', async () =>
 
   await expect(result(launched.window)).toContainText('A leitura demorou demais e foi interrompida.', { timeout: 15_000 });
   await expect(result(launched.window).getByRole('img', { name: 'Print do que foi pego' })).toBeVisible();
+});
+
+test('on Windows, a message in another program is read for real, from the click to the print', async () => {
+  test.skip(!canReadForReal, 'needs Windows and the reader built with "npm run build:reader"');
+  test.setTimeout(120_000);
+
+  // Another program showing a conversation the way Teams does, in the same browser engine.
+  const chat = await openFakeChat();
+  try {
+    launched = await launchApp('real');
+    const { window, dataDir } = launched;
+    await window.evaluate(() => {
+      location.hash = '#ajustes';
+    });
+    await expect(window.getByRole('heading', { name: 'Teste de captura' })).toBeVisible();
+    await expect(window.getByText('Neste computador o Harness guarda só o print.')).toHaveCount(0);
+
+    // The person's mouse is on the message, and the click lands on that same spot of the cover.
+    moveMouseTo(chat.point);
+    const overlay = await startPicking(launched);
+    await overlay.mouse.click(chat.dip.x - chat.display.x, chat.dip.y - chat.display.y);
+
+    await expect(result(window)).toBeVisible({ timeout: 20_000 });
+    const [folder] = await captureFolders(dataDir);
+    const at = (name: string): string => join(dataDir, 'dados', 'diagnostico', folder!, name);
+    const written = await readFile(at('leitura.json'), 'utf8');
+    // Shown in the workflow's log: how a real window answered, with what was written in it taken out.
+    console.log(`leitura.json: ${JSON.stringify(JSON.parse(written)).slice(0, 12_000)}`);
+
+    await expect(result(window)).toContainText('Reconheci uma mensagem de conversa.');
+    await expect(result(window)).toContainText('Marina Duarte');
+    await expect(result(window)).toContainText('No extrato em PDF, o total precisa vir em negrito.');
+    await expect(result(window)).toContainText('Conversa de teste');
+
+    // The print is the message itself, not the default box around the click.
+    const report = JSON.parse(written) as { cut: { x: number; y: number; width: number; height: number }; understoodAs: string };
+    expect(report.understoodAs).toBe('message');
+    expect(pngSize(await readFile(at('captura.png')))).toEqual({ width: report.cut.width, height: report.cut.height });
+    expect(report.cut.height).toBeLessThan(200 * chat.scale);
+    expect(chat.point.x).toBeGreaterThanOrEqual(report.cut.x);
+    expect(chat.point.x).toBeLessThan(report.cut.x + report.cut.width);
+    expect(chat.point.y).toBeGreaterThanOrEqual(report.cut.y);
+    expect(chat.point.y).toBeLessThan(report.cut.y + report.cut.height);
+    // What is kept on disk says how the window is built, not what was written in it.
+    expect(written).not.toContain('Marina');
+    expect(written).toContain('message-body-1001');
+  } finally {
+    chat.close();
+  }
 });

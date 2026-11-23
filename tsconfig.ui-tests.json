@@ -11,6 +11,7 @@
   "include": [
     "tests/ui/**/*",
     "tests/desktop/**/*",
+    "tests/fixtures/fake-chat.ts",
     "playwright.desktop.config.ts",
     "src/renderer/src/desktop.d.ts",
     "src/shared/**/*"
