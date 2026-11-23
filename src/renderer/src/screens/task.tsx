@@ -1,17 +1,17 @@
-import { Check, Database, FileText, FolderOpen, GitBranch, MessageSquareText, Sparkles } from 'lucide-react';
-import { useState } from 'react';
-import type { ReactNode } from 'react';
+import { Check, Database, FileText, FolderOpen, GitBranch, MessageSquareText, PencilLine, Sparkles } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 import type { DocumentKind, Task } from '@shared/domain';
 import { dayAndTime, timeAgo } from '@shared/format/dates';
 import { stageForEnvironment } from '@shared/rules/pipeline';
 import { nextAction } from '@shared/rules/route';
 import type { NextAction } from '@shared/rules/route';
 import { RouteLine } from '@/components/journey';
-import { Button, Code, EmptyNote, Panel, PanelHeader, Pill, ScreenHeader, Tag, ToneIcon } from '@/components/ui';
+import { Avatar, Button, Code, EmptyNote, Panel, PanelHeader, Pill, ScreenHeader, Tag, TextArea, ToneIcon } from '@/components/ui';
 import type { Tone } from '@/components/ui';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
-import { DuePill } from '@/screens/tasks';
+import { DuePill, UrgentMark } from '@/screens/tasks';
 import { t } from '@/textos';
 
 const REVIEW_TONE: Record<Task['review']['status'], Tone> = {
@@ -57,8 +57,21 @@ function NextStep({ task, action }: { task: Task; action: NextAction }): ReactNo
       return (
         <>
           <p className="text-muted">{a.startHint}</p>
-          <Button variant="primary" onClick={() => notify(t.tasks.toast.started)}>
+          <Button variant="primary" onClick={() => open({ kind: 'start', taskId: task.id })}>
             {a.start}
+          </Button>
+        </>
+      );
+    case 'code':
+      return (
+        <>
+          <p className="text-muted">{a.code}</p>
+          <Button
+            variant="primary"
+            icon={<FolderOpen aria-hidden className="size-4" />}
+            onClick={() => notify(t.common.openInEditorHint)}
+          >
+            {t.common.openInEditor}
           </Button>
         </>
       );
@@ -179,19 +192,119 @@ function Journey({ task }: { task: Task }): ReactNode {
   );
 }
 
+/**
+ * The note the person leaves for their future self. It is what makes an
+ * interrupted task quick to pick up again, so writing it takes one click.
+ */
 function WhereIStopped({ task }: { task: Task }): ReactNode {
-  const { now, notify } = useApp();
-  if (!task.stoppedAt) return null;
+  const { api, now, notify } = useApp();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const field = useRef<HTMLTextAreaElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
+  const fieldId = useId();
+  const s = t.tasks.detail.stopped;
+
+  // Focus follows the person: into the field when it opens, back to the button when it closes.
+  useEffect(() => {
+    if (editing) {
+      const element = field.current;
+      element?.focus();
+      element?.setSelectionRange(element.value.length, element.value.length);
+    } else if (returnFocus.current) {
+      returnFocus.current = false;
+      opener.current?.focus();
+    }
+  }, [editing]);
+
+  if (task.stage === 'todo' || task.stage === 'done') return null;
+
+  function edit(): void {
+    setDraft(task.stoppedAt?.note ?? '');
+    setEditing(true);
+  }
+
+  function stop(): void {
+    returnFocus.current = true;
+    setEditing(false);
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    const note = draft.trim();
+    if (!note) return;
+    await api.saveStoppedNote(task.id, note);
+    notify(s.saved);
+    stop();
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      stop();
+      return;
+    }
+    if (event.key !== 'Enter' || event.shiftKey) return;
+    event.preventDefault();
+    // While an input method is still composing a word, Enter belongs to it.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    event.currentTarget.form?.requestSubmit();
+  }
+
+  if (editing) {
+    return (
+      <form onSubmit={save} className="flex flex-col gap-3 rounded-2xl bg-accent-soft px-5 py-4">
+        <label htmlFor={fieldId} className="font-display text-sm font-semibold text-accent-ink">
+          {t.tasks.detail.whereIStopped}
+        </label>
+        <TextArea
+          id={fieldId}
+          ref={field}
+          required
+          grow
+          className="min-h-[calc(2lh+1rem+2px)] text-[1.0625rem]"
+          placeholder={s.placeholder}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={onKeyDown}
+        />
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <span className="mr-auto text-[0.8125rem] text-muted">{s.keys}</span>
+          <Button variant="ghost" onClick={stop}>
+            {t.common.cancel}
+          </Button>
+          <Button variant="primary" type="submit">
+            {s.save}
+          </Button>
+        </div>
+      </form>
+    );
+  }
+
   return (
     <section className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl bg-accent-soft px-5 py-4">
       <div className="min-w-0 flex-1 basis-72">
         <h2 className="text-sm font-semibold text-accent-ink">{t.tasks.detail.whereIStopped}</h2>
-        <p className="mt-1 text-[1.0625rem] leading-snug">“{task.stoppedAt.note}”</p>
-        <p className="mt-1 text-[0.8125rem] text-muted">{timeAgo(task.stoppedAt.at, now)}</p>
+        {task.stoppedAt ? (
+          <>
+            <p className="mt-1 text-[1.0625rem] leading-snug whitespace-pre-line">“{task.stoppedAt.note}”</p>
+            <p className="mt-1 text-[0.8125rem] text-muted">{timeAgo(task.stoppedAt.at, now)}</p>
+          </>
+        ) : (
+          <p className="mt-1 text-muted">{s.prompt}</p>
+        )}
       </div>
-      <Button icon={<FolderOpen aria-hidden className="size-4" />} onClick={() => notify(t.common.openInEditorHint)}>
-        {t.common.openInEditor}
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button ref={opener} icon={<PencilLine aria-hidden className="size-4" />} onClick={edit}>
+          {task.stoppedAt ? t.common.edit : s.add}
+        </Button>
+        {task.stoppedAt ? (
+          <Button icon={<FolderOpen aria-hidden className="size-4" />} onClick={() => notify(t.common.openInEditorHint)}>
+            {t.common.openInEditor}
+          </Button>
+        ) : null}
+      </div>
     </section>
   );
 }
@@ -343,8 +456,14 @@ export function TaskScreen({ cardId }: { cardId: number }): ReactNode {
           <span className="flex flex-wrap items-center gap-2">
             <Pill tone="neutral">{t.stage[task.stage]}</Pill>
             {system ? <Tag>{system.name}</Tag> : null}
+            {task.priority === 1 && task.stage !== 'done' ? <UrgentMark /> : null}
             {task.dueOn && task.stage !== 'done' ? <DuePill dueOn={task.dueOn} now={now} /> : null}
-            <span className="text-sm">{t.common.requestedBy(task.requestedBy)}</span>
+            {task.requestedBy ? (
+              <span className="inline-flex items-center gap-1.5 text-sm">
+                <Avatar name={task.requestedBy} size="sm" />
+                {t.common.requestedBy(task.requestedBy)}
+              </span>
+            ) : null}
           </span>
         }
       />

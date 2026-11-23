@@ -10,6 +10,7 @@ export type RouteStepId = 'code' | 'review' | EnvironmentId;
 export type RouteStepState = 'done' | 'current' | 'pending' | 'problem';
 
 export type RouteDetail =
+  | { kind: 'nothing-yet' }
   | { kind: 'unsent-changes'; count: number }
   | { kind: 'review-outdated' }
   | { kind: 'review-changes-requested' }
@@ -33,10 +34,16 @@ export function unsentChanges(task: Task): number {
   return task.repositories.reduce((total, repository) => total + repository.unsentChanges, 0);
 }
 
+export function changedFiles(task: Task): number {
+  return task.repositories.reduce((total, repository) => total + repository.changedFiles, 0);
+}
+
 function codeStep(task: Task): RouteStep {
   if (task.stage === 'todo') return { id: 'code', state: 'pending' };
   const count = unsentChanges(task);
   if (count > 0) return { id: 'code', state: 'current', detail: { kind: 'unsent-changes', count } };
+  // Started, but nothing written yet: the code is not "ready", it is being written.
+  if (changedFiles(task) === 0) return { id: 'code', state: 'current', detail: { kind: 'nothing-yet' } };
   return { id: 'code', state: 'done' };
 }
 
@@ -110,6 +117,7 @@ export function furthestLiveEnvironment(task: Task): EnvironmentId | undefined {
  */
 export type NextAction =
   | { kind: 'start' }
+  | { kind: 'code' }
   | { kind: 'send-changes'; count: number }
   | { kind: 'request-review' }
   | { kind: 'promote'; environment: EnvironmentId }
@@ -125,6 +133,7 @@ export function nextAction(task: Task): NextAction {
 
   const count = unsentChanges(task);
   if (count > 0) return { kind: 'send-changes', count };
+  if (changedFiles(task) === 0) return { kind: 'code' };
   if (task.review.status !== 'approved') return { kind: 'request-review' };
 
   for (const environment of ENVIRONMENT_ORDER) {

@@ -9,6 +9,8 @@ import { t } from '@/textos';
 /** The sentence that goes with a stop: why the task is still there. */
 export function routeDetailText(detail: RouteDetail, now: Date): string {
   switch (detail.kind) {
+    case 'nothing-yet':
+      return t.route.nothingYet;
     case 'unsent-changes':
       return t.route.unsentChanges(detail.count);
     case 'review-outdated':

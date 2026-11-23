@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildOverview } from '@shared/rules/overview';
+import { nextAction } from '@shared/rules/route';
 import { createSampleApi } from '@shared/sample/api';
 import { buildSampleSnapshot } from '@shared/sample/snapshot';
 
@@ -35,6 +36,11 @@ describe('overview of the sample day', () => {
   it('offers the most recently touched tasks to resume', () => {
     expect(overview.resume[0]?.taskId).toBe('t-4521');
     expect(overview.resume).toHaveLength(3);
+  });
+
+  it('offers what is waiting to be started, most urgent first', () => {
+    expect(overview.toStart).toEqual(['t-5133', 't-4533']);
+    expect(buildOverview(snapshot, NOW, 'portal').toStart).toEqual(['t-4533']);
   });
 
   it('narrows everything to one system when asked', () => {
@@ -90,6 +96,53 @@ describe('sample app behaviour', () => {
     expect(after.inbox.some((candidate) => candidate.id === item.id)).toBe(false);
     expect(after.tasks[0]).toMatchObject({ id: created.id, stage: 'todo', title: item.suggestion!.title });
     expect(created.cardId).toBeGreaterThan(5133);
+  });
+
+  it('takes a request with only its text, and a card with its priority', async () => {
+    const sample = api();
+    const item = await sample.addInboxItem({ text: 'Bom dia! Trocar o texto do botão de pagar.', source: 'meeting' });
+    expect(item.from).toBeUndefined();
+
+    const created = await sample.convertInboxItem(item.id, {
+      title: 'Trocar o texto do botão de pagar',
+      summary: item.text,
+      acceptance: [],
+      systemId: 'portal',
+      priority: 1,
+    });
+    expect(created).toMatchObject({ priority: 1, stage: 'todo' });
+    expect(created.requestedBy).toBeUndefined();
+    expect(created.history[0]?.text).toBe('Card criado.');
+  });
+
+  it('starts a task: the chosen repositories get the branch and the task moves to "doing"', async () => {
+    const sample = api();
+    await sample.startTask({
+      taskId: 't-5133',
+      repositoryIds: ['approver-api', 'approver-web'],
+      branch: 'feature/5133-filtro-centro-custo',
+    });
+
+    const task = sample.getSnapshot().tasks.find((candidate) => candidate.id === 't-5133')!;
+    expect(task.stage).toBe('doing');
+    expect(task.repositories).toEqual([
+      { repositoryId: 'approver-api', branch: 'feature/5133-filtro-centro-custo', unsentChanges: 0, changedFiles: 0 },
+      { repositoryId: 'approver-web', branch: 'feature/5133-filtro-centro-custo', unsentChanges: 0, changedFiles: 0 },
+    ]);
+    expect(task.history[0]?.text).toBe('Tarefa iniciada. Pasta criada com approver-api e approver-web.');
+    expect(nextAction(task)).toEqual({ kind: 'code' });
+    await expect(sample.startTask({ taskId: 'nope', repositoryIds: [], branch: 'x' })).rejects.toThrow(/Unknown task/);
+  });
+
+  it('keeps the note of where the person stopped, and offers the task to resume', async () => {
+    const sample = api();
+    await sample.saveStoppedNote('t-5120', 'Falta só o teste do lote grande.');
+
+    const after = sample.getSnapshot();
+    const task = after.tasks.find((candidate) => candidate.id === 't-5120')!;
+    expect(task.stoppedAt).toEqual({ note: 'Falta só o teste do lote grande.', at: NOW.toISOString() });
+    expect(task.history[0]?.text).toBe('Você anotou onde parou.');
+    expect(buildOverview(after, NOW, null).resume[0]).toMatchObject({ taskId: 't-5120', note: 'Falta só o teste do lote grande.' });
   });
 
   it('asks the organizer for a draft and counts the AI use', async () => {

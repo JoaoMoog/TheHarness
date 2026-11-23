@@ -1,11 +1,12 @@
-import { CalendarClock } from 'lucide-react';
+import { CalendarClock, ChevronRight, Flag, Inbox } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { TASK_STAGE_ORDER } from '@shared/domain';
 import type { Task, TaskStage } from '@shared/domain';
 import { dueInfo } from '@shared/format/dates';
 import type { DueInfo } from '@shared/format/dates';
+import { byUrgency } from '@shared/rules/order';
 import { RouteDots, whereItIs } from '@/components/journey';
-import { Code, Pill, ScreenHeader, Tag, ToneIcon, cx } from '@/components/ui';
+import { Avatar, Button, Code, Pill, ScreenHeader, Tag, ToneIcon, cx } from '@/components/ui';
 import type { Tone } from '@/components/ui';
 import { useApp, useSystemFilter } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
@@ -32,37 +33,85 @@ export function DuePill({ dueOn, now }: { dueOn: string; now: Date }): ReactNode
   );
 }
 
-function byUrgency(a: Task, b: Task): number {
-  return a.priority - b.priority || (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999');
+/** Marks a task that should jump the queue. */
+export function UrgentMark(): ReactNode {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 text-[0.8125rem] font-medium text-fg">
+      <Flag aria-hidden className="size-3.5 text-danger" fill="currentColor" />
+      {t.tasks.urgent}
+    </span>
+  );
+}
+
+/** Who asked, as initials; the full name is read out, and shown on the task's own screen. */
+function Requester({ name }: { name: string }): ReactNode {
+  return (
+    <span className="inline-flex shrink-0">
+      <Avatar name={name} size="sm" />
+      <span className="sr-only">{t.common.requestedBy(name)}</span>
+    </span>
+  );
 }
 
 function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem: boolean }): ReactNode {
-  const { snapshot } = useApp();
+  const { snapshot, open } = useApp();
   const system = snapshot.systems.find((candidate) => candidate.id === task.systemId);
+  const waiting = task.stage === 'todo';
+
   return (
-    <a
-      href={hrefFor({ screen: 'task', cardId: task.cardId })}
-      className="flex flex-col gap-2.5 rounded-xl border border-line bg-surface p-3.5 hover:border-line-strong hover:shadow-card"
-    >
-      <span className="flex items-center justify-between gap-2">
-        <Code className="text-subtle">{task.cardId}</Code>
-        {showSystem && system ? <span className="truncate text-[0.8125rem] text-muted">{system.name}</span> : null}
-      </span>
-      <span className="leading-snug font-medium">{task.title}</span>
-      {task.stage === 'todo' ? null : (
-        <span className="flex flex-col gap-1.5">
-          <RouteDots task={task} now={now} />
-          <span className="text-[0.8125rem] leading-snug text-muted">{whereItIs(task, now)}</span>
-        </span>
+    <article
+      className={cx(
+        'card flex flex-col gap-2.5 rounded-xl border border-line bg-surface p-3.5',
+        'has-[.card-link:hover]:border-line-strong has-[.card-link:hover]:shadow-card',
       )}
-      {task.dueOn && task.stage !== 'done' ? (
-        <span>
-          <DuePill dueOn={task.dueOn} now={now} />
-        </span>
+    >
+      <header className="flex min-h-6 items-center gap-2">
+        <Code className="shrink-0 whitespace-nowrap text-subtle">{task.cardId}</Code>
+        <span className="min-w-0 flex-1 truncate text-[0.8125rem] text-muted">{showSystem ? system?.name : null}</span>
+        {task.requestedBy ? <Requester name={task.requestedBy} /> : null}
+      </header>
+
+      <h3 className="font-sans leading-snug font-medium">
+        <a href={hrefFor({ screen: 'task', cardId: task.cardId })} className="card-link">
+          {task.title}
+        </a>
+      </h3>
+
+      {waiting ? null : (
+        <div className="flex flex-col gap-1.5">
+          <RouteDots task={task} now={now} />
+          <p className="text-[0.8125rem] leading-snug text-muted">{whereItIs(task, now)}</p>
+        </div>
+      )}
+
+      {task.priority === 1 || task.dueOn ? (
+        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+          {task.priority === 1 ? <UrgentMark /> : null}
+          {task.dueOn ? <DuePill dueOn={task.dueOn} now={now} /> : null}
+        </p>
       ) : null}
-    </a>
+
+      {waiting ? (
+        <Button
+          size="sm"
+          className="w-full"
+          aria-label={t.tasks.startNamed(task.title)}
+          onClick={() => open({ kind: 'start', taskId: task.id })}
+        >
+          {t.tasks.start}
+        </Button>
+      ) : null}
+    </article>
   );
 }
+
+/** A dot that tells the columns apart at a glance; the name still says which is which. */
+const STAGE_DOT: Record<Exclude<TaskStage, 'done'>, string> = {
+  todo: 'border-[1.5px] border-field',
+  doing: 'bg-accent',
+  homologation: 'bg-warn',
+  ready: 'bg-ok',
+};
 
 function Column({
   stage,
@@ -70,17 +119,20 @@ function Column({
   now,
   showSystem,
   note,
+  footer,
 }: {
-  stage: TaskStage;
+  stage: Exclude<TaskStage, 'done'>;
   tasks: Task[];
   now: Date;
   showSystem: boolean;
   note?: ReactNode;
+  footer?: ReactNode;
 }): ReactNode {
   const headingId = `column-${stage}`;
   return (
     <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3 rounded-2xl bg-surface-2 p-3">
       <header className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 px-1">
+        <span aria-hidden className={cx('size-2.5 shrink-0 rounded-full', STAGE_DOT[stage])} />
         <h2 id={headingId} className="text-[0.9375rem] font-semibold">
           {t.stage[stage]}
         </h2>
@@ -98,6 +150,7 @@ function Column({
           ))}
         </ul>
       )}
+      {footer}
     </section>
   );
 }
@@ -110,37 +163,56 @@ export function TasksScreen(): ReactNode {
   const limit = snapshot.settings.maxTasksInProgress;
   const inStage = (stage: TaskStage): Task[] => tasks.filter((task) => task.stage === stage).sort(byUrgency);
   const doing = inStage('doing');
+  const done = inStage('done');
+  const requests = snapshot.inbox.filter((item) => item.systemId === undefined || inSystem(item.systemId)).length;
 
   return (
     <>
       <ScreenHeader title={t.tasks.title} intro={t.tasks.count(open.length)} />
       <div className={cx('grid items-start gap-4', 'md:grid-cols-2 xl:grid-cols-4')}>
-        {TASK_STAGE_ORDER.filter((stage) => stage !== 'done').map((stage) => (
-          <Column
-            key={stage}
-            stage={stage}
-            tasks={stage === 'doing' ? doing : inStage(stage)}
-            now={now}
-            showSystem={systemId === null}
-            note={
-              stage === 'doing' && doing.length > limit ? (
-                <span className="inline-flex items-center gap-1 text-[0.8125rem] text-muted">
-                  <ToneIcon tone="warn" className="size-3.5" />
-                  {t.overview.overLimit(limit)}
-                </span>
-              ) : undefined
-            }
-          />
-        ))}
+        {TASK_STAGE_ORDER.flatMap((stage) =>
+          stage === 'done' ? (
+            []
+          ) : (
+            <Column
+              key={stage}
+              stage={stage}
+              tasks={stage === 'doing' ? doing : inStage(stage)}
+              now={now}
+              showSystem={systemId === null}
+              note={
+                stage === 'doing' && doing.length > limit ? (
+                  <span className="inline-flex items-center gap-1 text-[0.8125rem] text-muted">
+                    <ToneIcon tone="warn" className="size-3.5" />
+                    {t.overview.overLimit(limit)}
+                  </span>
+                ) : undefined
+              }
+              footer={
+                // What is still a loose request is the next thing to land in this column.
+                stage === 'todo' && requests > 0 ? (
+                  <a
+                    href={hrefFor({ screen: 'inbox' })}
+                    className="flex items-center gap-2 rounded-xl border border-dashed border-line-strong px-3.5 py-2.5 text-sm text-muted hover:border-field hover:text-fg"
+                  >
+                    <Inbox aria-hidden className="size-4 shrink-0" />
+                    <span className="min-w-0 flex-1">{t.tasks.inboxWaiting(requests)}</span>
+                    <ChevronRight aria-hidden className="size-4 shrink-0" />
+                  </a>
+                ) : undefined
+              }
+            />
+          ),
+        )}
       </div>
 
-      {inStage('done').length > 0 ? (
+      {done.length > 0 ? (
         <section aria-labelledby="column-done" className="flex flex-col gap-3">
           <h2 id="column-done" className="text-[0.9375rem] font-semibold">
-            {t.stage.done} <span className="font-normal text-muted">{inStage('done').length}</span>
+            {t.stage.done} <span className="font-normal text-muted">{done.length}</span>
           </h2>
           <ul className="flex flex-col divide-y divide-line rounded-2xl border border-line bg-surface">
-            {inStage('done').map((task) => (
+            {done.map((task) => (
               <li key={task.id}>
                 <a
                   href={hrefFor({ screen: 'task', cardId: task.cardId })}

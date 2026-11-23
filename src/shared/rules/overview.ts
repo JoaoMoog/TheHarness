@@ -1,6 +1,7 @@
 import type { Snapshot } from '../api';
 import { ENVIRONMENT_ORDER } from '../domain';
 import type { EnvironmentId, PipelineRun, Task } from '../domain';
+import { byUrgency } from './order';
 import { calendarDaysBetween, isSameDay, parseLocalDate } from './time';
 
 /**
@@ -12,6 +13,7 @@ export const STALLED_AFTER_DAYS = 3;
 export const CLIENT_WAITING_AFTER_DAYS = 2;
 export const DUE_SOON_DAYS = 1;
 const RESUME_LIMIT = 3;
+const TO_START_LIMIT = 3;
 const RECENT_RUNS_LIMIT = 4;
 
 export type AttentionItem =
@@ -41,6 +43,8 @@ export interface Overview {
   attention: AttentionItem[];
   upcoming: UpcomingPromotion[];
   resume: ResumeItem[];
+  /** Tasks not started yet, most urgent first. */
+  toStart: string[];
   recentRuns: PipelineRun[];
 }
 
@@ -128,6 +132,11 @@ export function buildOverview(snapshot: Snapshot, now: Date, systemId: string | 
     attention,
     upcoming,
     resume,
+    toStart: tasks
+      .filter((task) => task.stage === 'todo')
+      .sort(byUrgency)
+      .slice(0, TO_START_LIMIT)
+      .map((task) => task.id),
     recentRuns: [...runs].sort((a, b) => b.startedAt.localeCompare(a.startedAt)).slice(0, RECENT_RUNS_LIMIT),
   };
 }

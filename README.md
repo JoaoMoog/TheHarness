@@ -58,14 +58,16 @@ download, `npm run dev:web` funciona do mesmo jeito.
 src/shared/     O que telas e motor têm em comum
   domain.ts       as palavras do app: sistema, tarefa, pedido, pipeline…
   api.ts          o contrato entre as telas e quem fornece os dados
-  rules/          regras puras: caminho até produção, checagens, visão geral
+  rules/          regras puras: caminho até produção, checagens, visão geral,
+                  mensagem colada do chat, nomes de branch e de pasta
   format/         datas do jeito que se fala ("hoje 14:00", "há 4 dias")
   sample/         dados de exemplo e um fornecedor em memória
 src/renderer/   As telas (React)
   src/textos.ts   todos os textos, num arquivo só
   src/styles/     cores e tipografia dos temas claro e escuro
+  src/components/ peças usadas em mais de uma tela (o campo de anotar pedido, o caminho da tarefa…)
   src/screens/    uma tela por arquivo
-  src/dialogs/    anotar pedido, virar tarefa, subir, rodar pipeline, buscar
+  src/dialogs/    anotar pedido, virar tarefa, começar tarefa, subir, rodar pipeline, buscar
 src/main/       A janela do Electron
 src/preload/    A única ponte entre a interface e o computador
 tests/unit/     Testes das regras
@@ -95,16 +97,19 @@ Três ideias sustentam o resto:
 
 ## Regras que o app segue
 
-1. Uma tarefa é um card, com uma pasta no computador e os repositórios daquela
-   tarefa já na branch certa.
-2. O app guarda onde você parou em cada tarefa.
-3. Para chegar a um ambiente: Pull Request, depois a pipeline, que você roda
+1. Anotar um pedido só exige o texto. Colar uma mensagem copiada do chat já
+   preenche quem pediu.
+2. Uma tarefa é um card, com uma pasta no computador e os repositórios daquela
+   tarefa já na branch certa. Ao começar, você escolhe os repositórios e pode
+   trocar o nome da branch que o app sugere.
+3. O app guarda onde você parou em cada tarefa.
+4. Para chegar a um ambiente: Pull Request, depois a pipeline, que você roda
    escolhendo a branch e até qual etapa vai.
-4. Antes de subir, o app confere: tudo enviado, revisão em dia, nenhuma mudança
+5. Antes de subir, o app confere: tudo enviado, revisão em dia, nenhuma mudança
    de outra tarefa misturada e, para Produção, cliente já aprovou.
-5. Abrir Pull Request, rodar pipeline, mexer em card e avisar o cliente sempre
+6. Abrir Pull Request, rodar pipeline, mexer em card e avisar o cliente sempre
    pedem a sua confirmação, com prévia.
-6. A inteligência artificial só trabalha quando você pede.
+7. A inteligência artificial só trabalha quando você pede.
 
 ## O que havia aqui antes
 

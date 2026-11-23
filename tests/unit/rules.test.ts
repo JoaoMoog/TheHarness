@@ -76,6 +76,18 @@ describe('route to production', () => {
     expect(route[0]).toEqual({ id: 'code', state: 'current', detail: { kind: 'unsent-changes', count: 3 } });
   });
 
+  it('keeps the code stop open while a started task has nothing written yet', () => {
+    const justStarted = task({
+      review: { status: 'none' },
+      repositories: [{ repositoryId: 'api', branch: 'f', unsentChanges: 0, changedFiles: 0 }],
+    });
+    const route = buildRoute(justStarted);
+    expect(route[0]).toEqual({ id: 'code', state: 'current', detail: { kind: 'nothing-yet' } });
+    expect(currentStop(route)?.id).toBe('code');
+    // A task not started at all has not reached the first stop.
+    expect(buildRoute(task({ stage: 'todo', repositories: [] }))[0]).toEqual({ id: 'code', state: 'pending' });
+  });
+
   it('flags a review made before the latest changes as a problem', () => {
     const route = buildRoute(task({ review: { status: 'outdated' } }));
     expect(route[1]).toEqual({ id: 'review', state: 'problem', detail: { kind: 'review-outdated' } });
@@ -103,6 +115,15 @@ describe('route to production', () => {
 describe('next action', () => {
   it('walks a task from start to production one move at a time', () => {
     expect(nextAction(task({ stage: 'todo' }))).toEqual({ kind: 'start' });
+    // Just started: there is nothing to review yet, so the move is to write the code.
+    expect(
+      nextAction(
+        task({
+          review: { status: 'none' },
+          repositories: [{ repositoryId: 'api', branch: 'f', unsentChanges: 0, changedFiles: 0 }],
+        }),
+      ),
+    ).toEqual({ kind: 'code' });
     expect(
       nextAction(task({ repositories: [{ repositoryId: 'api', branch: 'f', unsentChanges: 2, changedFiles: 2 }] })),
     ).toEqual({ kind: 'send-changes', count: 2 });

@@ -8,6 +8,7 @@ import type {
   StageRunState,
   Task,
 } from '../domain';
+import { taskBranchName } from '../rules/naming';
 import { toLocalDateString } from '../rules/time';
 
 /**
@@ -91,14 +92,17 @@ function promotions(overrides: Partial<Record<EnvironmentId, Promotion>>): Recor
   return { dev: NOT_STARTED, hml: NOT_STARTED, prod: NOT_STARTED, ...overrides };
 }
 
+/** A task as written below: its branches are named by the app's rule, not by hand. */
+type TaskSeed = Omit<Task, 'repositories'> & { repositories: Array<Omit<Task['repositories'][number], 'branch'>> };
+
 function buildTasks(now: Date): Task[] {
-  return [
+  const seeds: TaskSeed[] = [
     {
       id: 't-4521',
       cardId: 4521,
       title: 'Limite do PIX por horário',
       systemId: PORTAL,
-      requestedBy: 'Marina Duarte (cliente)',
+      requestedBy: 'Marina Duarte',
       summary:
         'O cliente quer definir um valor máximo de PIX diferente para o período da noite, sem mudar o limite do dia.',
       acceptance: [
@@ -115,8 +119,8 @@ function buildTasks(now: Date): Task[] {
       },
       lastActivityAt: minutesAgo(now, 95),
       repositories: [
-        { repositoryId: 'portal-api', branch: 'feature/4521-limite-pix-horario', unsentChanges: 0, changedFiles: 6 },
-        { repositoryId: 'portal-web', branch: 'feature/4521-limite-pix-horario', unsentChanges: 0, changedFiles: 4 },
+        { repositoryId: 'portal-api', unsentChanges: 0, changedFiles: 6 },
+        { repositoryId: 'portal-web', unsentChanges: 0, changedFiles: 4 },
       ],
       review: {
         status: 'approved',
@@ -140,7 +144,7 @@ function buildTasks(now: Date): Task[] {
       cardId: 4498,
       title: 'Erro ao gerar segunda via de boleto',
       systemId: PORTAL,
-      requestedBy: 'Carlos Lima (gestor)',
+      requestedBy: 'Carlos Lima',
       summary: 'A segunda via de alguns boletos vencidos sai com o valor dos juros errado.',
       acceptance: [
         'A segunda via mostra o mesmo valor que o banco cobra.',
@@ -154,7 +158,7 @@ function buildTasks(now: Date): Task[] {
       },
       lastActivityAt: moment(now, -4, 17, 40),
       repositories: [
-        { repositoryId: 'portal-api', branch: 'feature/4498-segunda-via-boleto', unsentChanges: 3, changedFiles: 5 },
+        { repositoryId: 'portal-api', unsentChanges: 3, changedFiles: 5 },
       ],
       review: { status: 'none' },
       promotions: promotions({}),
@@ -183,7 +187,7 @@ function buildTasks(now: Date): Task[] {
       stoppedAt: { note: 'PR aprovado na develop. Falta rodar a pipeline.', at: moment(now, -1, 18, 5) },
       lastActivityAt: moment(now, -1, 18, 5),
       repositories: [
-        { repositoryId: 'portal-conciliacao', branch: 'feature/4540-retorno-duplicado', unsentChanges: 0, changedFiles: 3 },
+        { repositoryId: 'portal-conciliacao', unsentChanges: 0, changedFiles: 3 },
       ],
       review: {
         status: 'approved',
@@ -204,7 +208,7 @@ function buildTasks(now: Date): Task[] {
       cardId: 5120,
       title: 'Aprovação em lote',
       systemId: APPROVER,
-      requestedBy: 'Carlos Lima (gestor)',
+      requestedBy: 'Carlos Lima',
       summary: 'Quem aprova quer selecionar vários pedidos e aprovar todos de uma vez.',
       acceptance: [
         'É possível marcar vários pedidos e aprovar com um clique.',
@@ -219,8 +223,8 @@ function buildTasks(now: Date): Task[] {
       },
       lastActivityAt: moment(now, -1, 11, 45),
       repositories: [
-        { repositoryId: 'approver-api', branch: 'feature/5120-aprovacao-em-lote', unsentChanges: 0, changedFiles: 7 },
-        { repositoryId: 'approver-web', branch: 'feature/5120-aprovacao-em-lote', unsentChanges: 0, changedFiles: 9 },
+        { repositoryId: 'approver-api', unsentChanges: 0, changedFiles: 7 },
+        { repositoryId: 'approver-web', unsentChanges: 0, changedFiles: 9 },
       ],
       review: { status: 'outdated', at: moment(now, -2, 14, 0), summary: 'Revisão feita antes das últimas alterações.' },
       promotions: promotions({}),
@@ -237,7 +241,7 @@ function buildTasks(now: Date): Task[] {
       cardId: 4467,
       title: 'Extrato em PDF',
       systemId: PORTAL,
-      requestedBy: 'Marina Duarte (cliente)',
+      requestedBy: 'Marina Duarte',
       summary: 'O cliente quer baixar o extrato de pagamentos do mês em PDF, com o logotipo da empresa.',
       acceptance: [
         'O botão “Baixar PDF” aparece na tela de extrato.',
@@ -250,8 +254,8 @@ function buildTasks(now: Date): Task[] {
       stoppedAt: { note: 'No ar em homologação. Esperando o retorno da Marina.', at: moment(now, -3, 15, 0) },
       lastActivityAt: moment(now, -3, 15, 0),
       repositories: [
-        { repositoryId: 'portal-web', branch: 'feature/4467-extrato-pdf', unsentChanges: 0, changedFiles: 8 },
-        { repositoryId: 'portal-api', branch: 'feature/4467-extrato-pdf', unsentChanges: 0, changedFiles: 2 },
+        { repositoryId: 'portal-web', unsentChanges: 0, changedFiles: 8 },
+        { repositoryId: 'portal-api', unsentChanges: 0, changedFiles: 2 },
       ],
       review: { status: 'approved', at: moment(now, -5, 10, 0), summary: 'Revisados 10 arquivos. Sem pendências.' },
       promotions: promotions({
@@ -276,7 +280,7 @@ function buildTasks(now: Date): Task[] {
       cardId: 5098,
       title: 'Novo layout da tela de login',
       systemId: APPROVER,
-      requestedBy: 'Marina Duarte (cliente)',
+      requestedBy: 'Marina Duarte',
       summary: 'A tela de login passa a seguir o novo padrão visual da empresa.',
       acceptance: ['A tela segue o novo padrão visual.', 'O login continua funcionando como hoje.'],
       priority: 3,
@@ -284,7 +288,7 @@ function buildTasks(now: Date): Task[] {
       stoppedAt: { note: 'Cliente aprovou. Pull Request para produção aberto.', at: moment(now, -1, 9, 20) },
       lastActivityAt: moment(now, -1, 9, 20),
       repositories: [
-        { repositoryId: 'approver-web', branch: 'feature/5098-layout-login', unsentChanges: 0, changedFiles: 5 },
+        { repositoryId: 'approver-web', unsentChanges: 0, changedFiles: 5 },
       ],
       review: { status: 'approved', at: moment(now, -8, 10, 0), summary: 'Revisados 5 arquivos. Sem pendências.' },
       promotions: promotions({
@@ -308,7 +312,7 @@ function buildTasks(now: Date): Task[] {
       cardId: 5133,
       title: 'Filtro por centro de custo',
       systemId: APPROVER,
-      requestedBy: 'Carlos Lima (gestor)',
+      requestedBy: 'Carlos Lima',
       summary: 'Na lista de pedidos, permitir filtrar pelo centro de custo.',
       acceptance: ['O filtro aparece junto dos outros.', 'A lista mostra só os pedidos do centro de custo escolhido.'],
       priority: 2,
@@ -327,7 +331,7 @@ function buildTasks(now: Date): Task[] {
       cardId: 4533,
       title: 'Aviso de pagamento recusado',
       systemId: PORTAL,
-      requestedBy: 'Marina Duarte (cliente)',
+      requestedBy: 'Marina Duarte',
       summary: 'Avisar o usuário por e-mail quando um pagamento agendado for recusado pelo banco.',
       acceptance: ['O e-mail explica o motivo da recusa.', 'O aviso sai no mesmo dia da recusa.'],
       priority: 3,
@@ -345,14 +349,14 @@ function buildTasks(now: Date): Task[] {
       cardId: 4412,
       title: 'Ajuste no cálculo de juros',
       systemId: PORTAL,
-      requestedBy: 'Carlos Lima (gestor)',
+      requestedBy: 'Carlos Lima',
       summary: 'Os juros de pagamentos em atraso passam a ser calculados por dia corrido.',
       acceptance: ['O valor bate com a planilha do financeiro.'],
       priority: 2,
       stage: 'done',
       lastActivityAt: moment(now, -5, 16, 0),
       repositories: [
-        { repositoryId: 'portal-api', branch: 'feature/4412-calculo-juros', unsentChanges: 0, changedFiles: 4 },
+        { repositoryId: 'portal-api', unsentChanges: 0, changedFiles: 4 },
       ],
       review: { status: 'approved', at: moment(now, -12, 10, 0), summary: 'Revisados 4 arquivos. Sem pendências.' },
       promotions: promotions({
@@ -372,6 +376,11 @@ function buildTasks(now: Date): Task[] {
       ],
     },
   ];
+
+  return seeds.map((seed) => {
+    const branch = taskBranchName(seed.cardId, seed.title);
+    return { ...seed, repositories: seed.repositories.map((entry) => ({ ...entry, branch })) };
+  });
 }
 
 export function buildSampleSnapshot(now: Date): Snapshot {

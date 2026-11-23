@@ -1,12 +1,14 @@
 import { CircleAlert, CircleCheck, Clock, Info, LoaderCircle, TriangleAlert, X } from 'lucide-react';
-import { createContext, useCallback, useContext, useEffect, useId, useRef } from 'react';
+import { createContext, forwardRef, useCallback, useContext, useEffect, useId, useRef } from 'react';
 import type {
   ButtonHTMLAttributes,
+  FormEvent,
   InputHTMLAttributes,
   ReactNode,
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from 'react';
+import { initials } from '@shared/rules/naming';
 import { t } from '@/textos';
 
 /** Joins class names, skipping the empty ones. */
@@ -32,19 +34,13 @@ const BUTTON_VARIANT: Record<ButtonVariant, string> = {
   ghost: 'text-muted hover:bg-surface-2 hover:text-fg',
 };
 
-export function Button({
-  variant = 'secondary',
-  size = 'md',
-  icon,
-  busy = false,
-  className,
-  children,
-  disabled,
-  type = 'button',
-  ...rest
-}: ButtonProps): ReactNode {
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  { variant = 'secondary', size = 'md', icon, busy = false, className, children, disabled, type = 'button', ...rest },
+  ref,
+) {
   return (
     <button
+      ref={ref}
       type={type}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
@@ -61,7 +57,7 @@ export function Button({
       {children}
     </button>
   );
-}
+});
 
 /* ------------------------------------------------------------------- pill */
 
@@ -112,6 +108,24 @@ export function Tag({ children }: { children: ReactNode }): ReactNode {
   );
 }
 
+/**
+ * The initials of a person, as a small round mark. It is decoration: say the
+ * name in text next to it, or in a visually hidden label.
+ */
+export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' }): ReactNode {
+  return (
+    <span
+      aria-hidden
+      className={cx(
+        'inline-grid shrink-0 place-items-center rounded-full bg-accent-soft font-semibold text-accent-ink',
+        size === 'sm' ? 'size-6 text-[0.6875rem]' : 'size-8 text-xs',
+      )}
+    >
+      {initials(name)}
+    </span>
+  );
+}
+
 /** Branch names, card numbers and other things read letter by letter. */
 export function Code({ children, className }: { children: ReactNode; className?: string }): ReactNode {
   return <span className={cx('font-mono text-[0.8125rem] [overflow-wrap:anywhere]', className)}>{children}</span>;
@@ -120,7 +134,7 @@ export function Code({ children, className }: { children: ReactNode; className?:
 /* ------------------------------------------------------------------ panel */
 
 export function Panel({ children, className }: { children: ReactNode; className?: string }): ReactNode {
-  return <section className={cx('rounded-2xl border border-line bg-surface', className)}>{children}</section>;
+  return <section className={cx('rounded-2xl border border-line bg-surface shadow-panel', className)}>{children}</section>;
 }
 
 export function PanelHeader({
@@ -184,16 +198,20 @@ export function Field({
   hint,
   children,
   htmlFor,
+  optional = false,
 }: {
   label: string;
   hint?: string;
   htmlFor: string;
   children: ReactNode;
+  /** Says so next to the label, so nobody stops to fill it in. */
+  optional?: boolean;
 }): ReactNode {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <label htmlFor={htmlFor} className="text-sm font-medium">
         {label}
+        {optional ? <span className="font-normal text-muted"> ({t.common.optional})</span> : null}
       </label>
       {children}
       {hint ? <p className="text-[0.8125rem] text-muted">{hint}</p> : null}
@@ -205,9 +223,26 @@ export function TextInput({ className, ...rest }: InputHTMLAttributes<HTMLInputE
   return <input className={cx(CONTROL, 'h-10', className)} {...rest} />;
 }
 
-export function TextArea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>): ReactNode {
-  return <textarea className={cx(CONTROL, 'min-h-24 resize-y py-2 leading-normal', className)} {...rest} />;
+interface TextAreaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  /** Grows with what is typed, up to a limit, instead of scrolling from the first line. */
+  grow?: boolean;
 }
+
+/* `lh` is one line of text; the extra accounts for the padding and the border. */
+const GROWING = 'field-sizing-content resize-none max-h-[calc(12lh+1rem+2px)]';
+
+export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function TextArea(
+  { className, grow = false, ...rest },
+  ref,
+) {
+  return (
+    <textarea
+      ref={ref}
+      className={cx(CONTROL, 'min-h-24 py-2 leading-normal', grow ? GROWING : 'resize-y', className)}
+      {...rest}
+    />
+  );
+});
 
 export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>): ReactNode {
   return (
@@ -255,21 +290,30 @@ export function Segmented<T extends string>({
   value,
   options,
   onChange,
+  size = 'md',
 }: {
   label: string;
   value: T;
   options: ReadonlyArray<{ value: T; label: string; icon?: ReactNode }>;
   onChange: (value: T) => void;
+  /** `sm` sits in a toolbar, next to small buttons. */
+  size?: 'md' | 'sm';
 }): ReactNode {
   const name = useId();
   return (
-    <fieldset className="inline-flex max-w-full flex-wrap gap-1 rounded-xl border border-line bg-surface-2 p-1">
+    <fieldset
+      className={cx(
+        'inline-flex max-w-full flex-wrap border border-line bg-surface-2',
+        size === 'md' ? 'gap-1 rounded-xl p-1' : 'gap-0.5 rounded-[10px] p-0.5',
+      )}
+    >
       <legend className="sr-only">{label}</legend>
       {options.map((option) => (
         <label
           key={option.value}
           className={cx(
-            'inline-flex h-8 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-medium',
+            'inline-flex cursor-pointer items-center font-medium',
+            size === 'md' ? 'h-8 gap-2 rounded-lg px-3 text-sm' : 'h-[1.625rem] gap-1.5 rounded-lg px-2.5 text-[0.8125rem]',
             'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent',
             option.value === value ? 'bg-surface text-fg shadow-card' : 'text-muted hover:text-fg',
           )}
@@ -356,6 +400,42 @@ export function Sheet({ title, onClose, children, footer, width = 'md' }: SheetP
       </SheetContext.Provider>
     </dialog>
   );
+}
+
+/**
+ * Closes the dialog around `element`, then runs `next` once it is really
+ * closed. Opening the following dialog only then lets the browser hand focus
+ * back to the button that started it all, instead of losing it.
+ */
+export function closeDialogThen(element: Element | null, next: () => void): void {
+  const dialog = element?.closest('dialog');
+  if (!dialog?.open) {
+    next();
+    return;
+  }
+  dialog.addEventListener('close', next, { once: true });
+  dialog.close();
+}
+
+/**
+ * Submits a form on behalf of a second button, saying what that button meant
+ * ("save and then…"). The form's own submit button stays the only one, so
+ * Enter in a field always does the plain thing.
+ */
+export function submitWith(formId: string, intent: string): void {
+  const form = document.getElementById(formId);
+  if (!(form instanceof HTMLFormElement)) return;
+  form.dataset.intent = intent;
+  try {
+    form.requestSubmit();
+  } finally {
+    delete form.dataset.intent;
+  }
+}
+
+/** What the button that submitted the form meant, if it said so with `submitWith`. */
+export function intentOf(event: FormEvent<HTMLFormElement>): string | undefined {
+  return event.currentTarget.dataset.intent;
 }
 
 /** The "never mind" button of a sheet. */

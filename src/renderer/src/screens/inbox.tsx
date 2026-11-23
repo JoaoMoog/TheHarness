@@ -1,17 +1,12 @@
-import { Check, Inbox, MessagesSquare, Sparkles, StickyNote, Users } from 'lucide-react';
+import { Check, Inbox, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import type { InboxItem, InboxSource } from '@shared/domain';
+import type { InboxItem } from '@shared/domain';
 import { timeAgo } from '@shared/format/dates';
-import { Button, Panel, ScreenHeader, Tag } from '@/components/ui';
+import { QuickCapture, SOURCE_ICON } from '@/components/capture';
+import { Avatar, Button, Panel, ScreenHeader, Tag } from '@/components/ui';
 import { useApp, useSystemFilter } from '@/lib/app';
 import { t } from '@/textos';
-
-const SOURCE_ICON: Record<InboxSource, typeof Users> = {
-  teams: MessagesSquare,
-  meeting: Users,
-  other: StickyNote,
-};
 
 function Request({ item }: { item: InboxItem }): ReactNode {
   const { api, snapshot, now, open, notify } = useApp();
@@ -35,18 +30,30 @@ function Request({ item }: { item: InboxItem }): ReactNode {
 
   return (
     <Panel className="flex flex-col gap-4 p-5">
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="inline-flex items-center gap-2 font-semibold">
-          <SourceIcon aria-hidden className="size-4 text-subtle" />
-          {item.from}
-        </span>
-        <span className="text-[0.8125rem] text-muted">
-          {t.inbox.source[item.source]} · {timeAgo(item.receivedAt, now)}
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {item.from ? (
+          <Avatar name={item.from} />
+        ) : (
+          <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-surface-2 text-subtle">
+            <SourceIcon className="size-4" />
+          </span>
+        )}
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="font-semibold">{item.from ?? t.inbox.unnamed[item.source]}</span>
+          <span className="inline-flex items-center gap-1.5 text-[0.8125rem] text-muted">
+            {item.from ? (
+              <>
+                <SourceIcon aria-hidden className="size-3.5 text-subtle" />
+                {t.inbox.source[item.source]} ·{' '}
+              </>
+            ) : null}
+            {timeAgo(item.receivedAt, now)}
+          </span>
         </span>
         {system ? <Tag>{system.name}</Tag> : null}
       </header>
 
-      <p className="text-[1.0625rem] leading-relaxed">{item.text}</p>
+      <p className="text-[1.0625rem] leading-relaxed whitespace-pre-line">{item.text}</p>
 
       {item.suggestion ? (
         <div className="flex flex-col gap-2 rounded-xl bg-accent-soft p-4">
@@ -93,21 +100,26 @@ export function InboxScreen(): ReactNode {
   return (
     <>
       <ScreenHeader title={t.inbox.title} intro={t.inbox.intro} />
-      {items.length === 0 ? (
-        <Panel className="flex flex-col items-center gap-2 px-6 py-14 text-center">
-          <Inbox aria-hidden className="size-8 text-subtle" />
-          <h2 className="text-lg font-semibold">{t.inbox.emptyTitle}</h2>
-          <p className="max-w-sm text-muted">{t.inbox.emptyText}</p>
-        </Panel>
-      ) : (
-        <ul className="flex max-w-3xl flex-col gap-4">
-          {items.map((item) => (
-            <li key={item.id}>
-              <Request item={item} />
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="flex max-w-3xl flex-col gap-4">
+        <QuickCapture />
+        {items.length === 0 ? (
+          <Panel className="flex flex-col items-center gap-2 px-6 py-12 text-center">
+            <span aria-hidden className="grid size-12 place-items-center rounded-full bg-surface-2 text-subtle">
+              <Inbox className="size-6" />
+            </span>
+            <h2 className="text-lg font-semibold">{t.inbox.emptyTitle}</h2>
+            <p className="max-w-sm text-muted">{t.inbox.emptyText}</p>
+          </Panel>
+        ) : (
+          <ul className="flex flex-col gap-4">
+            {items.map((item) => (
+              <li key={item.id}>
+                <Request item={item} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </>
   );
 }

@@ -35,7 +35,7 @@ export interface Snapshot {
 
 export interface NewInboxItem {
   text: string;
-  from: string;
+  from?: string;
   source: InboxSource;
   systemId?: string;
 }
@@ -45,6 +45,14 @@ export interface RunPipelineInput {
   branch: string;
   upToStageId: string;
   taskId?: string;
+}
+
+export interface StartTaskInput {
+  taskId: string;
+  /** The repositories this task changes; each one gets the task's branch. */
+  repositoryIds: string[];
+  /** The branch to create, the same name in every repository. */
+  branch: string;
 }
 
 export interface PromoteInput {
@@ -70,6 +78,10 @@ export interface HarnessApi {
   organizeInboxItem(id: string): Promise<void>;
   convertInboxItem(id: string, draft: TaskDraft): Promise<Task>;
 
+  /** Creates the task's branch in each repository and its folder on the computer. */
+  startTask(input: StartTaskInput): Promise<void>;
+  /** Records where the person stopped, so the task can be picked up again later. */
+  saveStoppedNote(taskId: string, note: string): Promise<void>;
   requestReview(taskId: string): Promise<void>;
   promote(input: PromoteInput): Promise<void>;
   /** Asks the writer agent for the client's test script and marks it as sent. */

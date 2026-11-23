@@ -1,4 +1,4 @@
-import type { HarnessApi, NewInboxItem, PromoteInput, RunPipelineInput, Snapshot } from '../api';
+import type { HarnessApi, NewInboxItem, PromoteInput, RunPipelineInput, Snapshot, StartTaskInput } from '../api';
 import type {
   AgentActivity,
   AgentId,
@@ -13,6 +13,7 @@ import type {
   TaskDraft,
 } from '../domain';
 import { advanceRun, environmentReached, initialStageStates } from '../rules/pipeline';
+import { suggestTitle } from '../rules/request';
 import { buildSampleSnapshot } from './snapshot';
 
 export interface SampleApiOptions {
@@ -70,10 +71,8 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
 
   /** A stand-in for what the organizer agent would write from a raw request. */
   function draftFrom(item: InboxItem): TaskDraft {
-    const firstSentence = item.text.split(/(?<=[.!?])\s/)[0] ?? item.text;
-    const title = firstSentence.replace(/^(oi|olá|bom dia|boa tarde)[!,.]?\s*/i, '').replace(/[.!?]+$/, '');
     return {
-      title: title.charAt(0).toUpperCase() + title.slice(1),
+      title: suggestTitle(item.text),
       summary: item.text,
       acceptance: ['O pedido funciona como descrito.', 'O que já existia continua funcionando.'],
       systemId: item.systemId ?? snapshot.systems[0]?.id ?? '',
@@ -136,7 +135,8 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
       if (!item || item.suggestion) return;
       const suggestion = draftFrom(item);
       update({ inbox: snapshot.inbox.map((candidate) => (candidate.id === id ? { ...candidate, suggestion } : candidate)) });
-      recordAgentWork('organizer', `Leu o pedido de ${item.from} e sugeriu o card “${suggestion.title}”.`);
+      const whose = item.from ? `o pedido de ${item.from}` : 'um pedido';
+      recordAgentWork('organizer', `Leu ${whose} e sugeriu o card “${suggestion.title}”.`);
     },
 
     async convertInboxItem(id, draft) {
@@ -151,7 +151,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
         requestedBy: item.from,
         summary: draft.summary,
         acceptance: draft.acceptance,
-        priority: 2,
+        priority: draft.priority ?? 2,
         dueOn: draft.dueOn,
         stage: 'todo',
         lastActivityAt: stamp(),
@@ -160,10 +160,30 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
         promotions: { dev: { status: 'not-started' }, hml: { status: 'not-started' }, prod: { status: 'not-started' } },
         clientValidation: 'not-sent',
         documents: [],
-        history: [{ at: stamp(), text: `Card criado a partir de um pedido de ${item.from}.` }],
+        history: [{ at: stamp(), text: item.from ? `Card criado a partir de um pedido de ${item.from}.` : 'Card criado.' }],
       };
       update({ tasks: [task, ...snapshot.tasks], inbox: snapshot.inbox.filter((candidate) => candidate.id !== id) });
       return task;
+    },
+
+    async startTask({ taskId, repositoryIds, branch }: StartTaskInput) {
+      findTask(taskId);
+      const names = new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(repositoryIds);
+      updateTask(taskId, (task) =>
+        withHistory(
+          {
+            ...task,
+            stage: 'doing',
+            repositories: repositoryIds.map((repositoryId) => ({ repositoryId, branch, unsentChanges: 0, changedFiles: 0 })),
+          },
+          `Tarefa iniciada. Pasta criada com ${names}.`,
+        ),
+      );
+    },
+
+    async saveStoppedNote(taskId, note) {
+      findTask(taskId);
+      updateTask(taskId, (task) => withHistory({ ...task, stoppedAt: { note, at: stamp() } }, 'Você anotou onde parou.'));
     },
 
     async requestReview(taskId) {

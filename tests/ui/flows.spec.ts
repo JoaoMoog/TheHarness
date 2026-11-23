@@ -1,6 +1,94 @@
 import { expect, test } from '@playwright/test';
+import type { Locator } from '@playwright/test';
+
+/** Pastes text the way Ctrl+V would, onto whatever `target` is. */
+async function paste(target: Locator, text: string): Promise<void> {
+  await target.evaluate((element, value) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', value);
+    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  }, text);
+}
+
+const FROM_TEAMS = '[10:32] Paula Reis\nBom dia!\n[10:33] Paula Reis\nO botão de pagar precisa dizer “Pagar agora”.';
 
 test.describe('requests', () => {
+  test('typing in the box on the first screen and pressing Enter saves the request', async ({ page }) => {
+    await page.goto('/');
+    const box = page.getByRole('textbox', { name: 'Anotar pedido' });
+    await box.fill('Incluir o CNPJ no cabeçalho do extrato.');
+    await box.press('Shift+Enter');
+    await box.pressSequentially('Pedido do financeiro.');
+    await expect(box).toHaveValue('Incluir o CNPJ no cabeçalho do extrato.\nPedido do financeiro.');
+
+    await box.press('Enter');
+    await expect(page.getByRole('status')).toContainText('Pedido guardado na caixa de entrada.');
+    // The box is empty and still in focus, ready for the next request.
+    await expect(box).toHaveValue('');
+    await expect(box).toBeFocused();
+    await expect(page.getByRole('link', { name: /Pedidos novos/ })).toContainText('4');
+  });
+
+  test('Enter on an empty box saves nothing', async ({ page }) => {
+    await page.goto('/#caixa-de-entrada');
+    const box = page.getByRole('textbox', { name: 'Anotar pedido' });
+    await box.press('Enter');
+    await page.getByRole('main').getByRole('button', { name: 'Guardar pedido' }).click();
+    await expect(page.getByRole('navigation').getByText('3 pedidos novos')).toBeAttached();
+    expect(await box.evaluate((element: HTMLTextAreaElement) => element.validity.valueMissing)).toBe(true);
+  });
+
+  test('a message pasted from Teams fills in who asked', async ({ page }) => {
+    await page.goto('/#caixa-de-entrada');
+    const box = page.getByRole('textbox', { name: 'Anotar pedido' });
+    await box.focus();
+    await paste(box, FROM_TEAMS);
+
+    await expect(box).toHaveValue('Bom dia!\nO botão de pagar precisa dizer “Pagar agora”.');
+    await expect(page.getByRole('main').getByLabel('Quem pediu')).toHaveValue('Paula Reis');
+    await expect(page.getByText('Reconheci a mensagem: quem pediu foi Paula Reis.')).toBeVisible();
+
+    await box.press('Enter');
+    const saved = page.getByRole('listitem').filter({ hasText: 'Paula Reis' });
+    await expect(saved).toContainText('O botão de pagar precisa dizer “Pagar agora”.');
+    await expect(saved).toContainText('Teams');
+    await expect(page.getByText('[10:32]')).toHaveCount(0);
+  });
+
+  test('pasting with no field in focus opens the window already filled in', async ({ page }) => {
+    await page.goto('/#tarefas');
+    await expect(page.getByRole('heading', { level: 1, name: 'Tarefas' })).toBeVisible();
+    await paste(page.locator('body'), FROM_TEAMS);
+
+    const dialog = page.getByRole('dialog', { name: 'Anotar pedido' });
+    await expect(dialog.getByLabel('O que pediram')).toBeFocused();
+    await expect(dialog.getByLabel('O que pediram')).toHaveValue('Bom dia!\nO botão de pagar precisa dizer “Pagar agora”.');
+    await expect(dialog.getByLabel('Quem pediu')).toHaveValue('Paula Reis');
+    await expect(dialog.getByRole('radio', { name: 'Teams' })).toBeChecked();
+
+    // Pasting again while the window is open goes to the field, not to a second window.
+    await paste(page.locator('body'), 'outra coisa');
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+  });
+
+  test('the shortcut opens the window, and a recent name is one click', async ({ page }) => {
+    await page.goto('/#tarefas');
+    await expect(page.getByRole('heading', { level: 1, name: 'Tarefas' })).toBeVisible();
+    await page.keyboard.press('Control+Alt+n');
+
+    const dialog = page.getByRole('dialog', { name: 'Anotar pedido' });
+    await dialog.getByLabel('O que pediram').fill('Liberar o perfil de consulta para a auditoria.');
+    await dialog.getByRole('group', { name: 'Pediram há pouco' }).getByRole('button', { name: 'Carlos Lima' }).click();
+    await expect(dialog.getByLabel('Quem pediu')).toHaveValue('Carlos Lima');
+    await dialog.getByText('Reunião', { exact: true }).click();
+    await dialog.getByRole('button', { name: 'Guardar pedido' }).click();
+
+    await page.getByRole('navigation').getByRole('link', { name: /Caixa de entrada/ }).click();
+    const saved = page.getByRole('listitem').filter({ hasText: 'Liberar o perfil de consulta' });
+    await expect(saved).toContainText('Carlos Lima');
+    await expect(saved).toContainText('Reunião');
+  });
+
   test('a request jotted down lands in the inbox', async ({ page }) => {
     await page.goto('/');
     const opener = page.getByRole('button', { name: 'Anotar pedido' });
@@ -19,6 +107,19 @@ test.describe('requests', () => {
     await page.getByRole('navigation').getByRole('link', { name: /Caixa de entrada/ }).click();
     await expect(page.getByText('Trocar o texto do botão de pagar')).toBeVisible();
     await expect(page.getByRole('navigation').getByText('4 pedidos novos')).toBeAttached();
+  });
+
+  test('a request needs nothing but its text', async ({ page }) => {
+    await page.goto('/#caixa-de-entrada');
+    await page.getByRole('button', { name: 'Anotar pedido' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Anotar pedido' });
+    await dialog.getByLabel('O que pediram').fill('Ver por que o extrato demora para abrir.');
+    await dialog.getByText('Outro', { exact: true }).click();
+    await dialog.getByLabel('O que pediram').press('Enter');
+
+    await expect(dialog).toHaveCount(0);
+    const saved = page.getByRole('listitem').filter({ hasText: 'Ver por que o extrato demora' });
+    await expect(saved).toContainText('Anotação');
   });
 
   test('Esc closes the dialog without saving and returns focus', async ({ page }) => {
@@ -43,6 +144,23 @@ test.describe('requests', () => {
     await expect(request.getByRole('button', { name: 'Pedir ajuda para organizar' })).toHaveCount(0);
   });
 
+  test('the organizer can also fill the card while it is being written', async ({ page }) => {
+    await page.goto('/#caixa-de-entrada');
+    const request = page.getByRole('listitem').filter({ hasText: 'Reunião de alinhamento' });
+    await request.getByRole('button', { name: 'Virar tarefa' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Virar tarefa' });
+    await expect(dialog.getByRole('region', { name: 'Pedido original' })).toContainText('exportar a lista de pagamentos pendentes');
+    // Without AI the title already comes from the request itself.
+    await expect(dialog.getByLabel('Título do card')).toHaveValue('Cliente pediu para exportar a lista de pagamentos pendentes em Excel');
+    await expect(dialog.getByLabel('Como saber que está pronto')).toHaveValue('');
+
+    await dialog.getByRole('button', { name: 'Preencher com o Organizador' }).click();
+    await expect(dialog.getByText('O Organizador preencheu o card. Confira antes de criar.')).toBeVisible();
+    await expect(dialog.getByLabel('Como saber que está pronto')).toHaveValue(/O pedido funciona como descrito\./);
+    await expect(dialog.getByRole('button', { name: 'Preencher com o Organizador' })).toHaveCount(0);
+  });
+
   test('a request becomes a card in the right column', async ({ page }) => {
     await page.goto('/#caixa-de-entrada');
     const request = page.getByRole('listitem').filter({ hasText: 'Marina Duarte' });
@@ -59,6 +177,108 @@ test.describe('requests', () => {
     await page.getByRole('navigation').getByRole('link', { name: 'Tarefas' }).click();
     const todo = page.getByRole('region', { name: 'A fazer' });
     await expect(todo.getByRole('link', { name: /Relatório mensal de pagamentos/ })).toBeVisible();
+  });
+});
+
+test.describe('picking up a task', () => {
+  test('from a note to a card to work, without leaving the first screen', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('textbox', { name: 'Anotar pedido' }).fill('Oi! Incluir o CNPJ no cabeçalho do extrato. É para a auditoria.');
+    await page.getByRole('main').getByRole('button', { name: 'Virar tarefa' }).click();
+
+    const convert = page.getByRole('dialog', { name: 'Virar tarefa' });
+    await expect(convert.getByLabel('Título do card')).toHaveValue('Incluir o CNPJ no cabeçalho do extrato');
+    await convert.getByText('Urgente', { exact: true }).click();
+    await convert.getByRole('button', { name: 'Amanhã' }).click();
+    await expect(convert.getByRole('button', { name: 'Amanhã' })).toHaveAttribute('aria-pressed', 'true');
+    await convert.getByLabel('Sistema').selectOption({ label: 'Approver' });
+    await convert.getByRole('button', { name: 'Criar e começar' }).click();
+
+    const start = page.getByRole('dialog', { name: 'Começar tarefa' });
+    await expect(start.getByLabel('Nome da branch')).toHaveValue('feature/5134-incluir-cnpj-cabecalho-extrato');
+    await expect(start.getByRole('button', { name: 'Começar' })).toBeDisabled();
+    await start.getByRole('checkbox', { name: /approver-api/ }).check();
+    await start.getByRole('button', { name: 'Começar' }).click();
+
+    await expect(page).toHaveURL(/#tarefa-5134$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Incluir o CNPJ no cabeçalho do extrato' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Caminho até produção' })).toContainText('Nenhuma alteração ainda');
+    await expect(page.getByText('feature/5134-incluir-cnpj-cabecalho-extrato')).toBeVisible();
+    await expect(page.getByText('Vence amanhã')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('a task is started from the board, with the branch the person wants', async ({ page }) => {
+    await page.goto('/#tarefas');
+    await page.getByRole('region', { name: 'A fazer' }).getByRole('button', { name: 'Começar: Filtro por centro de custo' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Começar tarefa' });
+    await expect(dialog.getByText('Você já tem 4 tarefas em andamento. Seu limite é 3.')).toBeVisible();
+    await expect(dialog.getByText('Marque pelo menos um repositório.')).toBeVisible();
+    await dialog.getByRole('checkbox', { name: /approver-web/ }).check();
+    await expect(dialog.getByText('Crio a branch em approver-web.')).toBeVisible();
+
+    // A name git would refuse does not get past the form.
+    const branch = dialog.getByLabel('Nome da branch');
+    await expect(branch).toHaveValue('feature/5133-filtro-centro-custo');
+    await branch.fill('minha branch');
+    await dialog.getByRole('button', { name: 'Começar' }).click();
+    await expect(branch).toHaveJSProperty('validationMessage', 'Use letras, números, hífen, ponto e barra. Sem espaços.');
+    await expect(dialog).toBeVisible();
+
+    await branch.fill('bugfix/5133-filtro');
+    await dialog.getByRole('button', { name: 'Começar' }).click();
+
+    await expect(page).toHaveURL(/#tarefa-5133$/);
+    await expect(page.getByRole('status')).toContainText('Tarefa iniciada.');
+    await expect(page.getByText('bugfix/5133-filtro')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Abrir no VS Code' })).toBeVisible();
+
+    await page.getByRole('navigation').getByRole('link', { name: 'Tarefas' }).click();
+    await expect(page.getByRole('region', { name: 'Fazendo' }).getByRole('link', { name: 'Filtro por centro de custo' })).toBeVisible();
+  });
+
+  test('the first screen offers what is waiting, most urgent first', async ({ page }) => {
+    await page.goto('/');
+    const waiting = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Para começar' }) });
+    await expect(waiting.getByRole('link')).toHaveText(['Ver tarefas', 'Filtro por centro de custo', 'Aviso de pagamento recusado']);
+
+    await waiting.getByRole('button', { name: 'Começar: Aviso de pagamento recusado' }).click();
+    await expect(page.getByRole('dialog', { name: 'Começar tarefa' })).toContainText('Aviso de pagamento recusado');
+    await page.keyboard.press('Escape');
+    // Closing gives focus back to the button that opened the window.
+    await expect(waiting.getByRole('button', { name: 'Começar: Aviso de pagamento recusado' })).toBeFocused();
+  });
+
+  test('a card on the board opens the task wherever it is clicked', async ({ page }) => {
+    await page.goto('/#tarefas');
+    const card = page.getByRole('article').filter({ hasText: 'Aprovação em lote' });
+    await card.click({ position: { x: 12, y: 12 } });
+    await expect(page.getByRole('heading', { level: 1, name: 'Aprovação em lote' })).toBeVisible();
+  });
+
+  test('where I stopped can be written, changed and found on the first screen', async ({ page }) => {
+    await page.goto('/#tarefa-4521');
+    await page.getByRole('button', { name: 'Editar' }).click();
+    const note = page.getByLabel('Onde parei');
+    await expect(note).toBeFocused();
+    await expect(note).toHaveValue('Validação do valor pronta. Falta subir para homologação e avisar a Marina.');
+
+    await note.fill('Subi para homologação. Falta avisar a Marina.');
+    await note.press('Enter');
+    await expect(page.getByRole('status')).toContainText('Anotado.');
+    await expect(page.getByText('“Subi para homologação. Falta avisar a Marina.”')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Editar' })).toBeFocused();
+
+    // Esc gives up the change.
+    await page.getByRole('button', { name: 'Editar' }).click();
+    await page.getByLabel('Onde parei').fill('rascunho');
+    await page.keyboard.press('Escape');
+    await expect(page.getByText('“Subi para homologação. Falta avisar a Marina.”')).toBeVisible();
+    await expect(page.getByText('rascunho')).toHaveCount(0);
+
+    await page.getByRole('navigation').getByRole('link', { name: 'Visão geral' }).click();
+    await expect(page.getByText('“Subi para homologação. Falta avisar a Marina.”')).toBeVisible();
   });
 });
 

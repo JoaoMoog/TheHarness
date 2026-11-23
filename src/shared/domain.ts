@@ -98,7 +98,8 @@ export interface Task {
   cardId: number;
   title: string;
   systemId: string;
-  requestedBy: string;
+  /** Who asked for it, when that was written down. */
+  requestedBy?: string;
   /** Plain-language description, as written on the card. */
   summary: string;
   acceptance: string[];
@@ -130,12 +131,15 @@ export interface TaskDraft {
   acceptance: string[];
   systemId: string;
   dueOn?: string;
+  /** 1 is the most urgent. Left out, the task is created as normal priority. */
+  priority?: 1 | 2 | 3;
 }
 
 export interface InboxItem {
   id: string;
   text: string;
-  from: string;
+  /** Who asked. Optional, so a request can be jotted down in a hurry. */
+  from?: string;
   source: InboxSource;
   receivedAt: string;
   systemId?: string;

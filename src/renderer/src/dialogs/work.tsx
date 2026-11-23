@@ -1,0 +1,180 @@
+import { FolderOpen, GitBranch, SquareKanban } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
+import type { FormEvent, ReactNode } from 'react';
+import type { RepositoryDef, Task } from '@shared/domain';
+import { isValidBranchName, taskBranchName, taskFolderPath } from '@shared/rules/naming';
+import { Button, CancelButton, Code, Field, Sheet, TextInput, ToneIcon, closeDialogThen, cx } from '@/components/ui';
+import { useApp } from '@/lib/app';
+import { navigate } from '@/lib/router';
+import { t } from '@/textos';
+
+/* ------------------------------------------------------- starting a task */
+
+function StartForm({
+  task,
+  repositories,
+  selected,
+  onSelected,
+  formId,
+}: {
+  task: Task;
+  repositories: RepositoryDef[];
+  selected: string[];
+  onSelected: (selected: string[]) => void;
+  formId: string;
+}): ReactNode {
+  const { api, snapshot, notify } = useApp();
+  const [branch, setBranch] = useState(() => taskBranchName(task.cardId, task.title));
+
+  const doing = snapshot.tasks.filter((candidate) => candidate.stage === 'doing').length;
+  const limit = snapshot.settings.maxTasksInProgress;
+  const folder = taskFolderPath(snapshot.settings.tasksFolder, task.cardId, task.title);
+  const chosen = repositories.filter((repository) => selected.includes(repository.id));
+  const names = new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(chosen.map((repository) => repository.name));
+
+  function toggle(repositoryId: string, checked: boolean): void {
+    onSelected(checked ? [...selected, repositoryId] : selected.filter((id) => id !== repositoryId));
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (chosen.length === 0) return;
+    const form = event.currentTarget;
+    await api.startTask({ taskId: task.id, repositoryIds: chosen.map((repository) => repository.id), branch: branch.trim() });
+    notify(t.start.started);
+    closeDialogThen(form, () => navigate({ screen: 'task', cardId: task.cardId }));
+  }
+
+  return (
+    <form id={formId} onSubmit={submit} className="flex flex-col gap-6">
+      <p>
+        <span className="font-semibold">{task.title}</span>{' '}
+        <span className="text-sm text-muted">{t.common.card(task.cardId)}</span>
+      </p>
+
+      {doing >= limit ? (
+        <p className="flex items-start gap-2.5 rounded-xl bg-warn-soft px-4 py-3">
+          <ToneIcon tone="warn" className="mt-0.5" />
+          <span>{t.start.overLimit(doing, limit)}</span>
+        </p>
+      ) : null}
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm font-semibold">{t.start.repositories}</legend>
+        {repositories.length === 0 ? (
+          <p className="text-muted">{t.start.noRepositories}</p>
+        ) : (
+          <>
+            {repositories.map((repository) => (
+              <label
+                key={repository.id}
+                className={cx(
+                  'flex cursor-pointer items-start gap-3 rounded-xl border border-line px-3.5 py-3 hover:border-line-strong',
+                  'has-[:checked]:border-accent has-[:checked]:bg-accent-soft',
+                  'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent',
+                )}
+              >
+                <input
+                  type="checkbox"
+                  checked={selected.includes(repository.id)}
+                  onChange={(event) => toggle(repository.id, event.target.checked)}
+                  className="mt-1 size-4 shrink-0 accent-accent focus-visible:outline-none"
+                />
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="font-medium">{repository.name}</span>
+                  <span className="text-[0.8125rem] text-muted">
+                    {t.start.basedOn(repository.baseBranch)} · <Code>{repository.localPath}</Code>
+                  </span>
+                </span>
+              </label>
+            ))}
+            <p className="text-[0.8125rem] text-muted">{t.start.repositoriesHint}</p>
+          </>
+        )}
+      </fieldset>
+
+      <Field label={t.start.branch} hint={t.start.branchHint} htmlFor="start-branch">
+        <TextInput
+          id="start-branch"
+          required
+          spellCheck={false}
+          autoComplete="off"
+          className="font-mono text-[0.8125rem]"
+          value={branch}
+          onChange={(event) => {
+            setBranch(event.target.value);
+            // The browser shows this message if the name is one git would refuse.
+            event.target.setCustomValidity(isValidBranchName(event.target.value.trim()) ? '' : t.start.branchInvalid);
+          }}
+        />
+      </Field>
+
+      <section className="flex flex-col gap-2.5">
+        <h3 className="text-sm font-semibold">{t.start.whatHappens}</h3>
+        <ul className="flex flex-col gap-2 rounded-xl bg-surface-2 px-4 py-3.5">
+          <li className="flex items-start gap-2.5">
+            <GitBranch aria-hidden className="mt-1 size-4 shrink-0 text-subtle" />
+            <span>
+              {chosen.length === 0 ? (
+                t.start.createsBranch
+              ) : (
+                <>
+                  {t.start.createsBranchIn} <span className="font-medium">{names}</span>.
+                </>
+              )}
+            </span>
+          </li>
+          <li className="flex items-start gap-2.5">
+            <FolderOpen aria-hidden className="mt-1 size-4 shrink-0 text-subtle" />
+            <span>
+              {t.start.createsFolder} <Code>{folder}</Code> {t.start.opensEditor}
+            </span>
+          </li>
+          <li className="flex items-start gap-2.5">
+            <SquareKanban aria-hidden className="mt-1 size-4 shrink-0 text-subtle" />
+            <span>{t.start.movesCard(t.stage.doing)}</span>
+          </li>
+        </ul>
+      </section>
+    </form>
+  );
+}
+
+export function StartDialog({ taskId }: { taskId: string }): ReactNode {
+  const { snapshot, close } = useApp();
+  const formId = useId();
+  const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
+  const system = snapshot.systems.find((candidate) => candidate.id === task?.systemId);
+  const repositories = snapshot.repositories.filter((repository) => system?.repositoryIds.includes(repository.id));
+  // With a single repository there is nothing to choose.
+  const [selected, setSelected] = useState<string[]>(() => (repositories.length === 1 ? repositories.map((r) => r.id) : []));
+  // A window for a task that is not there would linger unseen; let it go.
+  useEffect(() => {
+    if (!task) close();
+  }, [task, close]);
+  if (!task) return null;
+
+  const nothingChosen = selected.length === 0;
+
+  return (
+    <Sheet
+      title={t.start.title}
+      onClose={close}
+      width="lg"
+      footer={
+        <>
+          {/* Stays in the page flow so the buttons never move under the pointer. */}
+          <p className={cx('mr-auto text-sm text-muted', !nothingChosen && 'invisible')} aria-hidden={!nothingChosen}>
+            {t.start.pickOne}
+          </p>
+          <CancelButton />
+          <Button variant="primary" type="submit" form={formId} disabled={nothingChosen}>
+            {t.start.confirm}
+          </Button>
+        </>
+      }
+    >
+      <StartForm task={task} repositories={repositories} selected={selected} onSelected={setSelected} formId={formId} />
+    </Sheet>
+  );
+}

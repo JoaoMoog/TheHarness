@@ -1,77 +1,33 @@
-import { useState } from 'react';
+import { Sparkles } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import type { InboxSource } from '@shared/domain';
-import { Button, CancelButton, Field, Select, Sheet, TextArea, TextInput, useDismiss } from '@/components/ui';
+import type { InboxItem } from '@shared/domain';
+import { timeAgo } from '@shared/format/dates';
+import { suggestTitle } from '@shared/rules/request';
+import { toLocalDateString } from '@shared/rules/time';
+import { CaptureFields, SOURCE_ICON } from '@/components/capture';
+import {
+  Avatar,
+  Button,
+  CancelButton,
+  Field,
+  Segmented,
+  Select,
+  Sheet,
+  TextArea,
+  TextInput,
+  closeDialogThen,
+  intentOf,
+  submitWith,
+} from '@/components/ui';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
-const SOURCES: readonly InboxSource[] = ['teams', 'meeting', 'other'];
+/* ------------------------------------------------------ jotting it down */
 
-function CaptureForm(): ReactNode {
-  const { api, snapshot, systemId, notify } = useApp();
-  const dismiss = useDismiss();
-  const [text, setText] = useState('');
-  const [from, setFrom] = useState('');
-  const [source, setSource] = useState<InboxSource>('teams');
-  const [system, setSystem] = useState(systemId ?? '');
-
-  async function submit(event: FormEvent): Promise<void> {
-    event.preventDefault();
-    await api.addInboxItem({ text: text.trim(), from: from.trim(), source, systemId: system || undefined });
-    notify(t.capture.saved);
-    dismiss();
-  }
-
-  return (
-    <form id="capture-form" onSubmit={submit} className="flex flex-col gap-4">
-      <Field label={t.capture.text} htmlFor="capture-text">
-        <TextArea
-          id="capture-text"
-          data-autofocus
-          required
-          rows={5}
-          placeholder={t.capture.textPlaceholder}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-        />
-      </Field>
-      <Field label={t.capture.from} htmlFor="capture-from">
-        <TextInput
-          id="capture-from"
-          required
-          placeholder={t.capture.fromPlaceholder}
-          value={from}
-          onChange={(event) => setFrom(event.target.value)}
-        />
-      </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t.capture.source} htmlFor="capture-source">
-          <Select id="capture-source" value={source} onChange={(event) => setSource(event.target.value as InboxSource)}>
-            {SOURCES.map((option) => (
-              <option key={option} value={option}>
-                {t.inbox.source[option]}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label={t.capture.system} htmlFor="capture-system">
-          <Select id="capture-system" value={system} onChange={(event) => setSystem(event.target.value)}>
-            <option value="">{t.capture.systemUnknown}</option>
-            {snapshot.systems.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </div>
-      <p className="text-[0.8125rem] text-muted">{t.capture.hint(snapshot.settings.captureShortcut)}</p>
-    </form>
-  );
-}
-
-export function CaptureDialog(): ReactNode {
+export function CaptureDialog({ pasted }: { pasted?: string }): ReactNode {
   const { close } = useApp();
+  const formId = useId();
   return (
     <Sheet
       title={t.capture.title}
@@ -79,34 +35,86 @@ export function CaptureDialog(): ReactNode {
       footer={
         <>
           <CancelButton />
-          <Button variant="primary" type="submit" form="capture-form">
+          <Button onClick={() => submitWith(formId, 'convert')}>{t.capture.saveAndConvert}</Button>
+          <Button variant="primary" type="submit" form={formId}>
             {t.capture.save}
           </Button>
         </>
       }
     >
-      <CaptureForm />
+      <CaptureFields formId={formId} pasted={pasted} />
     </Sheet>
   );
 }
 
-function ConvertForm({ inboxId }: { inboxId: string }): ReactNode {
-  const { api, snapshot, notify } = useApp();
-  const dismiss = useDismiss();
-  const item = snapshot.inbox.find((candidate) => candidate.id === inboxId);
-  const suggestion = item?.suggestion;
+/* -------------------------------------------------- turning into a card */
 
-  const [title, setTitle] = useState(suggestion?.title ?? '');
-  const [summary, setSummary] = useState(suggestion?.summary ?? item?.text ?? '');
+type Priority = 1 | 2 | 3;
+
+const PRIORITY_OPTIONS = ([1, 2, 3] as const).map((value) => ({ value: String(value), label: t.tasks.priority[value] }));
+
+/** What was asked, in the person's own words, kept in view while the card is written. */
+function OriginalRequest({ item }: { item: InboxItem }): ReactNode {
+  const { now } = useApp();
+  const SourceIcon = SOURCE_ICON[item.source];
+  return (
+    <section aria-label={t.convert.original} className="flex flex-col gap-2 rounded-xl bg-surface-2 px-4 py-3">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem] text-muted">
+        {item.from ? <Avatar name={item.from} size="sm" /> : <SourceIcon aria-hidden className="size-4 text-subtle" />}
+        <span className="font-semibold text-fg">{item.from ?? t.inbox.unnamed[item.source]}</span>
+        <span>
+          {item.from ? `${t.inbox.source[item.source]} · ` : null}
+          {timeAgo(item.receivedAt, now)}
+        </span>
+      </p>
+      <p className="max-h-32 overflow-y-auto whitespace-pre-line">{item.text}</p>
+    </section>
+  );
+}
+
+function ConvertForm({ item, formId }: { item: InboxItem; formId: string }): ReactNode {
+  const { api, snapshot, now, open, notify } = useApp();
+  const suggestion = item.suggestion;
+
+  const [title, setTitle] = useState(suggestion?.title ?? suggestTitle(item.text));
+  const [summary, setSummary] = useState(suggestion?.summary ?? item.text);
   const [acceptance, setAcceptance] = useState(suggestion?.acceptance.join('\n') ?? '');
-  const [system, setSystem] = useState(suggestion?.systemId ?? item?.systemId ?? snapshot.systems[0]?.id ?? '');
+  const [system, setSystem] = useState(suggestion?.systemId ?? item.systemId ?? snapshot.systems[0]?.id ?? '');
+  const [priority, setPriority] = useState<Priority>(suggestion?.priority ?? 2);
   const [dueOn, setDueOn] = useState(suggestion?.dueOn ?? '');
+  const [organizing, setOrganizing] = useState(false);
+  const [organized, setOrganized] = useState(Boolean(suggestion));
 
   const target = snapshot.systems.find((candidate) => candidate.id === system);
+  const inDays = (days: number): string =>
+    toLocalDateString(new Date(now.getFullYear(), now.getMonth(), now.getDate() + days));
+  const dueShortcuts = [
+    { label: t.convert.dueToday, value: inDays(0) },
+    { label: t.convert.dueTomorrow, value: inDays(1) },
+    { label: t.convert.dueWeek, value: inDays(7) },
+    { label: t.convert.dueNone, value: '' },
+  ];
 
-  async function submit(event: FormEvent): Promise<void> {
+  async function organize(): Promise<void> {
+    setOrganizing(true);
+    try {
+      await api.organizeInboxItem(item.id);
+      const draft = api.getSnapshot().inbox.find((candidate) => candidate.id === item.id)?.suggestion;
+      if (!draft) return;
+      setTitle(draft.title);
+      setSummary(draft.summary);
+      setAcceptance(draft.acceptance.join('\n'));
+      setOrganized(true);
+    } finally {
+      setOrganizing(false);
+    }
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    const task = await api.convertInboxItem(inboxId, {
+    const form = event.currentTarget;
+    const thenStart = intentOf(event) === 'start';
+    const task = await api.convertInboxItem(item.id, {
       title: title.trim(),
       summary: summary.trim(),
       acceptance: acceptance
@@ -114,23 +122,53 @@ function ConvertForm({ inboxId }: { inboxId: string }): ReactNode {
         .map((line) => line.trim())
         .filter(Boolean),
       systemId: system,
+      priority,
       dueOn: dueOn || undefined,
     });
     notify(t.convert.created(task.cardId));
-    dismiss();
+    closeDialogThen(form, () => {
+      if (thenStart) open({ kind: 'start', taskId: task.id });
+    });
   }
 
   return (
-    <form id="convert-form" onSubmit={submit} className="flex flex-col gap-4">
+    <form id={formId} onSubmit={submit} className="flex flex-col gap-4">
+      <OriginalRequest item={item} />
+
+      {organized ? null : (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <Button size="sm" busy={organizing} icon={<Sparkles aria-hidden className="size-4" />} onClick={organize}>
+            {organizing ? t.convert.organizing : t.convert.organize}
+          </Button>
+          <span className="text-[0.8125rem] text-muted">{t.common.aiCost}</span>
+        </p>
+      )}
+      {/* Said here, inside the window, where it is seen and read out; always on the page so it is announced. */}
+      <p aria-live="polite" className={organized ? 'flex items-center gap-1.5 text-sm text-muted' : 'sr-only'}>
+        {organized ? (
+          <>
+            <Sparkles aria-hidden className="size-4 shrink-0 text-accent" />
+            {t.convert.organized}
+          </>
+        ) : null}
+      </p>
+
       <Field label={t.convert.cardTitle} htmlFor="convert-title">
         <TextInput id="convert-title" data-autofocus required value={title} onChange={(event) => setTitle(event.target.value)} />
       </Field>
       <Field label={t.convert.summary} htmlFor="convert-summary">
-        <TextArea id="convert-summary" required rows={4} value={summary} onChange={(event) => setSummary(event.target.value)} />
+        <TextArea id="convert-summary" required grow value={summary} onChange={(event) => setSummary(event.target.value)} />
       </Field>
-      <Field label={t.convert.acceptance} hint={t.convert.acceptanceHint} htmlFor="convert-acceptance">
-        <TextArea id="convert-acceptance" rows={3} value={acceptance} onChange={(event) => setAcceptance(event.target.value)} />
+      <Field label={t.convert.acceptance} hint={t.convert.acceptanceHint} htmlFor="convert-acceptance" optional>
+        <TextArea
+          id="convert-acceptance"
+          grow
+          className="min-h-[calc(2lh+1rem+2px)]"
+          value={acceptance}
+          onChange={(event) => setAcceptance(event.target.value)}
+        />
       </Field>
+
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t.convert.system} htmlFor="convert-system">
           <Select id="convert-system" required value={system} onChange={(event) => setSystem(event.target.value)}>
@@ -141,10 +179,41 @@ function ConvertForm({ inboxId }: { inboxId: string }): ReactNode {
             ))}
           </Select>
         </Field>
-        <Field label={t.convert.due} htmlFor="convert-due">
-          <TextInput id="convert-due" type="date" value={dueOn} onChange={(event) => setDueOn(event.target.value)} />
-        </Field>
+        <div className="flex min-w-0 flex-col items-start gap-1.5">
+          {/* The group names itself to assistive technology; this is the label people see. */}
+          <span aria-hidden className="text-sm font-medium">
+            {t.convert.priority}
+          </span>
+          <Segmented
+            label={t.convert.priority}
+            value={String(priority)}
+            onChange={(value) => setPriority(Number(value) as Priority)}
+            options={PRIORITY_OPTIONS}
+          />
+        </div>
       </div>
+
+      <Field label={t.convert.due} htmlFor="convert-due" optional>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="w-44 shrink-0">
+            <TextInput id="convert-due" type="date" value={dueOn} onChange={(event) => setDueOn(event.target.value)} />
+          </span>
+          <span role="group" aria-label={t.convert.dueShortcuts} className="flex flex-wrap gap-1.5">
+            {dueShortcuts.map((shortcut) => (
+              <button
+                key={shortcut.label}
+                type="button"
+                aria-pressed={dueOn === shortcut.value}
+                onClick={() => setDueOn(shortcut.value)}
+                className="h-8 rounded-full border border-line px-3 text-[0.8125rem] font-medium text-muted hover:border-line-strong hover:text-fg aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-fg"
+              >
+                {shortcut.label}
+              </button>
+            ))}
+          </span>
+        </div>
+      </Field>
+
       {target ? (
         <p className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-muted">
           {t.convert.where(target.cards.board, target.cards.azureProject)}
@@ -155,21 +224,32 @@ function ConvertForm({ inboxId }: { inboxId: string }): ReactNode {
 }
 
 export function ConvertDialog({ inboxId }: { inboxId: string }): ReactNode {
-  const { close } = useApp();
+  const { snapshot, close } = useApp();
+  const formId = useId();
+  // Once the card exists the request leaves the inbox; keep showing it while the window closes.
+  const [item] = useState(() => snapshot.inbox.find((candidate) => candidate.id === inboxId));
+  // A window for a request that is not there would linger unseen; let it go.
+  useEffect(() => {
+    if (!item) close();
+  }, [item, close]);
+  if (!item) return null;
+
   return (
     <Sheet
       title={t.convert.title}
       onClose={close}
+      width="lg"
       footer={
         <>
           <CancelButton />
-          <Button variant="primary" type="submit" form="convert-form">
+          <Button onClick={() => submitWith(formId, 'start')}>{t.convert.createAndStart}</Button>
+          <Button variant="primary" type="submit" form={formId}>
             {t.convert.create}
           </Button>
         </>
       }
     >
-      <ConvertForm inboxId={inboxId} />
+      <ConvertForm item={item} formId={formId} />
     </Sheet>
   );
 }

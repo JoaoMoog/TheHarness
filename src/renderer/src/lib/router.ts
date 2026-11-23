@@ -6,6 +6,8 @@ import type { Route } from '@shared/routes';
 export function navigate(route: Route): void {
   const hash = hashFor(route);
   if (window.location.hash !== hash) window.location.hash = hash;
+  // Already there: nothing will change, so put focus somewhere sensible now.
+  else focusScreenTitle();
 }
 
 export function hrefFor(route: Route): string {

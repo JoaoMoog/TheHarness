@@ -5,9 +5,11 @@ import type { EnvironmentId } from '@shared/domain';
 
 /** The one overlay that can be open at a time, and what it is about. */
 export type Overlay =
-  | { kind: 'capture' }
+  /** `pasted` is text that came from the clipboard, to start the request from. */
+  | { kind: 'capture'; pasted?: string }
   | { kind: 'search' }
   | { kind: 'convert'; inboxId: string }
+  | { kind: 'start'; taskId: string }
   | { kind: 'promote'; taskId: string; environment: EnvironmentId }
   | { kind: 'run'; pipelineId: string; taskId?: string; environment?: EnvironmentId };
 

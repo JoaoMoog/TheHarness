@@ -14,6 +14,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { matchesShortcut } from '@shared/rules/shortcut';
 import { sectionOf } from '@shared/routes';
 import type { Route, ScreenId } from '@shared/routes';
 import { Button, Select, cx } from '@/components/ui';
@@ -254,19 +255,40 @@ function Toasts(): ReactNode {
 }
 
 export function Shell({ route, children }: { route: Route; children: ReactNode }): ReactNode {
-  const { open } = useApp();
+  const { open, overlay, snapshot } = useApp();
   const isWide = useMediaQuery('(min-width: 64rem)');
+  const captureShortcut = snapshot.settings.captureShortcut;
+
+  // Pasting while no field is in focus means "note this down": the text goes
+  // straight into a new request, wherever in the app the person is.
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent): void => {
+      if (overlay) return;
+      const target = event.target;
+      if (target instanceof Element && target.closest('input, textarea, select, [contenteditable]')) return;
+      const text = event.clipboardData?.getData('text/plain').trim();
+      if (!text) return;
+      event.preventDefault();
+      open({ kind: 'capture', pasted: text });
+    };
+    document.addEventListener('paste', onPaste);
+    return () => document.removeEventListener('paste', onPaste);
+  }, [open, overlay]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         open({ kind: 'search' });
+      } else if (matchesShortcut(event, captureShortcut)) {
+        // Inside the app the shortcut already works; installed, it works from any window.
+        event.preventDefault();
+        open({ kind: 'capture' });
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open]);
+  }, [open, captureShortcut]);
 
   return (
     <div className={cx('grid h-full', isWide && 'grid-cols-[15.5rem_minmax(0,1fr)]')}>
