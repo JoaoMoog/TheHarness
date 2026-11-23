@@ -8,7 +8,8 @@ const POLICY = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
+  // Prints kept by the desktop app are served under a scheme of their own.
+  "img-src 'self' data: harness-img:",
   "font-src 'self' data:",
   "connect-src 'self'",
   "object-src 'none'",

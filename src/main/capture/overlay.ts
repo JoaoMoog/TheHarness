@@ -46,6 +46,9 @@ function createLayer(display: Display): BrowserWindow {
     },
   });
   layer.setAlwaysOnTop(true, 'screen-saver');
+  // The cover is never part of a print, even if it is still leaving the screen when one is taken,
+  // and whoever is watching a shared screen does not see it either.
+  layer.setContentProtection(true);
   layer.once('ready-to-show', () => {
     layer.show();
     // Said twice on purpose: a window created on a display with another zoom can come out the wrong size.

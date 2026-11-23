@@ -2,9 +2,13 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { app, BrowserWindow, ipcMain, nativeTheme, shell } from 'electron';
 import { CHANNELS } from '@shared/desktop';
-import type { CaptureStatus, CaptureTestResult } from '@shared/desktop';
+import type { CaptureStatus } from '@shared/desktop';
+import { t } from '@shared/textos';
+import { closeNotice, showNotice } from './capture/notice';
 import { cancelPicking, pickOnce, readerState, stopReader, warmUpReader } from './capture/pick';
-import { dataKept, openData, wireData } from './data';
+import type { Picked } from './capture/pick';
+import { data, dataKept, openData, wireData } from './data';
+import { keepImage, registerImageScheme, serveImages, sweepImages } from './images';
 import { configureDataLocation, diagnosticsDir } from './paths';
 import { keepShortcutsAlive, registerShortcut, releaseShortcuts } from './shortcuts';
 
@@ -43,6 +47,11 @@ function createMainWindow(): BrowserWindow {
 
   window.once('ready-to-show', () => {
     if (!isSmokeRun) window.show();
+  });
+  // The cover and the corner notice are windows too; they go when the app's own window goes.
+  window.on('closed', () => {
+    cancelPicking();
+    closeNotice();
   });
 
   // The window shows this app and nothing else: links to the outside open in
@@ -110,30 +119,61 @@ async function runSmokeCheck(window: BrowserWindow): Promise<void> {
 let pickShortcutRegistered = false;
 let lastCaptureFolder: string | null = null;
 
-/**
- * Runs one pick and tells the main window what came out of it. The window
- * steps aside first, so what the person wants to click is not behind it.
- */
-async function runPick(window: BrowserWindow): Promise<void> {
-  // The shortcut pressed a second time, with the screen already covered, takes the cover away.
-  if (cancelPicking()) return;
-  const wasInFront = window.isVisible() && !window.isMinimized();
-  if (wasInFront) window.hide();
-  let result: CaptureTestResult | null = null;
+/** What a pick is for: `file` keeps it as a request; `test` only shows what was read. */
+type PickPurpose = 'file' | 'test';
+
+/** What was picked becomes a request, with its print, and the corner notice offers the next step. */
+async function file(picked: Picked): Promise<void> {
+  const { text, from } = picked.test;
+  // Neither a word nor a picture: there is nothing to keep.
+  if (!text && !picked.png) return;
+  const kept = picked.png && picked.size ? await keepImage(picked.png, picked.size) : null;
   try {
-    result = await pickOnce();
+    const request = await data().addInboxItem({
+      text: text || t.pick.noText,
+      from,
+      source: picked.fromTeams ? 'teams' : 'other',
+      images: kept ? [kept.image] : undefined,
+    });
+    showNotice(request.id, picked.display);
+  } finally {
+    kept?.settle();
+  }
+}
+
+/**
+ * Runs one pick. When the app's own window is what the person is looking at,
+ * it steps aside first (what they want to click is behind it) and comes back
+ * after. A window that is merely open somewhere is left alone.
+ */
+async function runPick(window: BrowserWindow, purpose: PickPurpose): Promise<void> {
+  // Asked a second time, with the screen already covered, it takes the cover away.
+  if (cancelPicking()) return;
+  const inTheWay = window.isVisible() && !window.isMinimized() && window.isFocused();
+  if (inTheWay) window.minimize();
+
+  let picked: Picked | null = null;
+  try {
+    picked = await pickOnce({ keepPrintForDiagnosis: purpose === 'test' });
+    if (picked && purpose === 'file') await file(picked);
   } catch (error) {
     console.error('capture failed', error);
   }
   if (window.isDestroyed()) return;
-  if (result) lastCaptureFolder = result.folder;
-  // A pick the person gave up on leaves things as they were.
-  if (result || wasInFront) {
-    if (window.isMinimized()) window.restore();
-    window.show();
-    if (result) window.focus();
+  if (picked) lastCaptureFolder = picked.test.folder;
+
+  if (purpose === 'test') {
+    // The result is shown in the app, so the app comes to the front. A pick given up on leaves things as they were.
+    if (picked || inTheWay) {
+      if (window.isMinimized()) window.restore();
+      window.show();
+      if (picked) window.focus();
+    }
+    window.webContents.send(CHANNELS.captureResult, picked?.test ?? null);
+    return;
   }
-  window.webContents.send(CHANNELS.captureResult, result);
+  // Back to where the person was: in the app if they started from it, otherwise wherever they are.
+  if (inTheWay && window.isMinimized()) window.restore();
 }
 
 function wireCapture(window: BrowserWindow): void {
@@ -147,7 +187,7 @@ function wireCapture(window: BrowserWindow): void {
       : null,
   );
   ipcMain.handle(CHANNELS.captureStart, (event) => {
-    if (fromMainWindow(event)) void runPick(window);
+    if (fromMainWindow(event)) void runPick(window, 'test');
   });
   ipcMain.handle(CHANNELS.captureOpenFolder, async (event) => {
     if (!fromMainWindow(event)) return;
@@ -157,13 +197,26 @@ function wireCapture(window: BrowserWindow): void {
   });
 
   if (!isSmokeRun && !isTestRun) {
-    pickShortcutRegistered = registerShortcut(PICK_SHORTCUT, () => void runPick(window));
+    pickShortcutRegistered = registerShortcut(PICK_SHORTCUT, () => void runPick(window, 'file'));
     keepShortcutsAlive();
+    data().setProblem({ kind: 'shortcut-taken', shortcut: 'pick' }, !pickShortcutRegistered);
   }
   if (!isSmokeRun) warmUpReader();
 }
 
+/** A print nobody refers to any more is deleted, a moment after the change that orphaned it. */
+function keepImagesTidy(): void {
+  let timer: NodeJS.Timeout | null = null;
+  const sweep = (): void => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => void sweepImages(data().getSnapshot()).catch(() => undefined), 1500);
+  };
+  data().subscribe(sweep);
+  sweep();
+}
+
 configureDataLocation();
+registerImageScheme();
 app.setAppUserModelId(APP_ID);
 
 if (!app.requestSingleInstanceLock()) {
@@ -179,8 +232,10 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(async () => {
     // The data is read before anything is shown, so the first screen is already the person's own.
     await openData();
+    serveImages();
+    keepImagesTidy();
     const window = createMainWindow();
-    wireData(window);
+    wireData(window, { pickFromScreen: () => void runPick(window, 'file') });
     wireCapture(window);
     if (isSmokeRun) void runSmokeCheck(window);
 
@@ -207,5 +262,6 @@ if (!app.requestSingleInstanceLock()) {
   app.on('will-quit', () => {
     releaseShortcuts();
     stopReader();
+    closeNotice();
   });
 }

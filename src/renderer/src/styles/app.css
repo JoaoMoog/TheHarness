@@ -179,6 +179,29 @@ body {
 }
 
 /*
+ * The corner notice is a window with nothing in it but one card: the page is
+ * see-through and only as tall as the card, with room around it for the
+ * card's shadow (kept short, so it fits in the window).
+ */
+.notice-page,
+.notice-page body,
+.notice-page #root {
+  height: auto;
+  background: transparent;
+  overflow: hidden;
+}
+
+.notice-box {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 16px 28px;
+}
+
+.notice-box > section {
+  box-shadow: 0 8px 24px -8px rgb(10 14 24 / 0.45);
+}
+
+/*
  * Everything below lives in a cascade layer. Styles outside a layer would
  * silently beat every utility class, whatever the selector.
  */

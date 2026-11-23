@@ -124,6 +124,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     async addInboxItem(input) {
       return apply(change.addInboxItem(snapshot, input, context()));
     },
+    async editInboxItem(id, patch) {
+      update(change.editInboxItem(snapshot, id, patch));
+    },
     async discardInboxItem(id) {
       update(change.discardInboxItem(snapshot, id));
     },

@@ -95,17 +95,6 @@ test('the app opens on its first screen, away from any real data', async () => {
   expect(await captureFolders(launched.dataDir)).toEqual([]);
 });
 
-test('inside the app, the made-up conversation says it is one and points to the real test', async () => {
-  launched = await launchApp('ok');
-  const { window } = launched;
-  await window.getByRole('button', { name: 'Pegar mensagem' }).click();
-  const dialog = window.getByRole('dialog', { name: 'Pegar mensagem' });
-  await expect(dialog).toContainText('Isto ainda é uma simulação');
-  await dialog.getByRole('button', { name: 'Abrir o teste de captura' }).click();
-  await expect(dialog).toBeHidden();
-  await expect(window.getByRole('heading', { name: 'Teste de captura' })).toBeVisible();
-});
-
 test('a click on the screen is kept as a print and as text, and shown back', async () => {
   launched = await launchApp('ok');
   const { window, dataDir } = launched;

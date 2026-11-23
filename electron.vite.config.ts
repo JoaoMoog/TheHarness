@@ -33,8 +33,13 @@ export default defineConfig({
     plugins: [react(), tailwindcss(), contentSecurityPolicy()],
     build: {
       rolldownOptions: {
-        // The app itself, and the see-through page that catches one click on the screen.
-        input: { index: at('./src/renderer/index.html'), overlay: at('./src/renderer/overlay.html') },
+        // The app itself, the see-through page that catches one click on the screen,
+        // and the little notice shown in a corner right after.
+        input: {
+          index: at('./src/renderer/index.html'),
+          overlay: at('./src/renderer/overlay.html'),
+          notice: at('./src/renderer/notice.html'),
+        },
       },
     },
   },

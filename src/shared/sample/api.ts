@@ -125,6 +125,10 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
       return apply(change.addInboxItem(snapshot, input, context()));
     },
 
+    async editInboxItem(id, patch) {
+      update(change.editInboxItem(snapshot, id, patch));
+    },
+
     async discardInboxItem(id) {
       update(change.discardInboxItem(snapshot, id));
     },

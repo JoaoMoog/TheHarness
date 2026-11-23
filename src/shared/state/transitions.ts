@@ -1,4 +1,4 @@
-import type { NewInboxItem, NewPendingItem, Snapshot, StartTaskInput } from '../api';
+import type { InboxItemPatch, NewInboxItem, NewPendingItem, Snapshot, StartTaskInput } from '../api';
 import type {
   InboxItem,
   PendingItem,
@@ -68,6 +68,21 @@ const worked = (task: Task, text: string, now: string): Task => ({ ...noted(task
 export function addInboxItem(snapshot: Snapshot, input: NewInboxItem, context: ChangeContext): Changed<InboxItem> {
   const item: InboxItem = { id: context.newId('in'), receivedAt: context.now, ...input };
   return { snapshot: { ...snapshot, inbox: [item, ...snapshot.inbox] }, result: item };
+}
+
+/** Corrects a request. An empty text is not a correction, and an empty name means nobody was named. */
+export function editInboxItem(snapshot: Snapshot, inboxId: string, patch: InboxItemPatch): Snapshot {
+  requireRequest(snapshot, inboxId);
+  return {
+    ...snapshot,
+    inbox: snapshot.inbox.map((item) => {
+      if (item.id !== inboxId) return item;
+      const text = patch.text?.trim();
+      const { from: _was, ...unnamed } = item;
+      const named = patch.from === undefined ? item : patch.from.trim() ? { ...item, from: patch.from.trim() } : unnamed;
+      return text ? { ...named, text } : named;
+    }),
+  };
 }
 
 export function discardInboxItem(snapshot: Snapshot, inboxId: string): Snapshot {

@@ -49,6 +49,11 @@ export interface NewInboxItem {
   images?: CapturedImage[];
 }
 
+export interface InboxItemPatch {
+  text?: string;
+  from?: string;
+}
+
 export interface NewPendingItem {
   text: string;
   from?: string;
@@ -88,6 +93,8 @@ export interface HarnessApi {
   subscribe(listener: () => void): () => void;
 
   addInboxItem(input: NewInboxItem): Promise<InboxItem>;
+  /** Corrects what a request says or who asked, for when it was picked from the screen without its text. */
+  editInboxItem(id: string, patch: InboxItemPatch): Promise<void>;
   discardInboxItem(id: string): Promise<void>;
   /** Asks the organizer agent to turn a raw request into a card draft. */
   organizeInboxItem(id: string): Promise<void>;

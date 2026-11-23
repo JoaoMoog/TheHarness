@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import type { CapturedImage } from '@shared/domain';
 import { tasksToOffer } from '@shared/rules/pending';
 import { messagePicture } from '@shared/sample/picture';
-import { CaptureToast } from '@/components/capture-toast';
+import { CaptureToast, NOTICE_MS, UNDO_MS } from '@/components/capture-toast';
 import { Button, Sheet, closeDialogThen, cx } from '@/components/ui';
 import { useApp } from '@/lib/app';
 import { navigate } from '@/lib/router';
@@ -15,11 +15,6 @@ import { t } from '@/textos';
  * any window. Where the app cannot see the screen (the browser), the same
  * steps are shown with a made-up conversation, so the flow can be judged.
  */
-
-/** How long the corner notice waits before leaving on its own. */
-const NOTICE_MS = 8000;
-/** How long "undo" stays on offer after the message was filed. */
-const UNDO_MS = 4000;
 
 export function PickButton({ compact = false, className }: { compact?: boolean; className?: string }): ReactNode {
   const { api, snapshot, open } = useApp();

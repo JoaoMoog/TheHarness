@@ -201,6 +201,10 @@ export const t = {
     demoChat: 'Conversa de exemplo',
     demoPick: (from: string) => `Pegar a mensagem de ${from}`,
     saved: 'Guardado na Caixa de entrada',
+    savedPrintOnly: 'Guardei o print. Não consegui ler o texto.',
+    noText: 'Mensagem pega da tela',
+    writeIt: 'O que foi pedido?',
+    writeItPlaceholder: 'Escreva em uma linha e aperte Enter',
     offer: 'É pendência de:',
     keep: 'Só guardar',
     discard: 'Descartar',
@@ -223,9 +227,9 @@ export const t = {
   captureTest: {
     title: 'Teste de captura',
     intro:
-      'Confira se o Harness consegue pegar uma mensagem neste computador. Aperte o botão (ou o atalho) e clique em uma mensagem do Teams.',
+      'Confira o que o Harness consegue ler neste computador. Aperte o botão e clique em uma mensagem do Teams. O teste só mostra o resultado; não guarda nada na Caixa de entrada.',
     start: 'Testar agora',
-    shortcut: (keys: string) => `Atalho: ${keys}`,
+    shortcut: (keys: string) => `Para pegar de verdade, de qualquer janela: ${keys}`,
     shortcutTaken: (keys: string) => `O atalho ${keys} já está em uso por outro programa. Use o botão.`,
     readerMissing: 'Neste computador o Harness guarda só o print. A leitura do texto funciona no Windows.',
     readerNotFound: 'Neste computador o Harness guarda só o print. O leitor de texto não foi encontrado.',

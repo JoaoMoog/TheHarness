@@ -43,7 +43,11 @@ export function data(): Engine {
 
 const picture = (): Pictured => ({ revision, snapshot: data().getSnapshot() });
 
-export function wireData(window: BrowserWindow): void {
+/**
+ * `extras` are requests the app answers itself instead of the engine: things
+ * that touch the computer, like picking from the screen.
+ */
+export function wireData(window: BrowserWindow, extras: Partial<Record<DataMethod, () => void>> = {}): void {
   const fromMainWindow = (event: Electron.IpcMainInvokeEvent): boolean =>
     !window.isDestroyed() && event.sender.id === window.webContents.id;
 
@@ -51,8 +55,15 @@ export function wireData(window: BrowserWindow): void {
 
   ipcMain.handle(CHANNELS.dataCall, async (event, method: DataMethod, args: unknown[]): Promise<DataReply> => {
     if (!fromMainWindow(event)) throw new Error('Not allowed from this window.');
-    const run = DATA_METHODS.includes(method) ? (data()[method] as ((...given: unknown[]) => Promise<unknown>) | undefined) : undefined;
-    if (!run || !Array.isArray(args)) throw new Error(`Unknown request "${String(method)}".`);
+    if (!DATA_METHODS.includes(method) || !Array.isArray(args)) throw new Error(`Unknown request "${String(method)}".`);
+    const extra = extras[method];
+    if (extra) {
+      // Started, not waited for: a pick ends when the person clicks, which may be a while.
+      extra();
+      return { result: undefined, ...picture() };
+    }
+    const run = data()[method] as ((...given: unknown[]) => Promise<unknown>) | undefined;
+    if (!run) throw new Error(`Unknown request "${String(method)}".`);
     const result = await run(...args);
     return { result, ...picture() };
   });

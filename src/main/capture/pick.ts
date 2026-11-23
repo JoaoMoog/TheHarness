@@ -1,3 +1,4 @@
+import type { Display } from 'electron';
 import { cropAroundPoint, cropForElement } from '@shared/capture/crop';
 import { parseReading } from '@shared/capture/parse';
 import type { Reading } from '@shared/capture/protocol';
@@ -57,8 +58,27 @@ export function stopReader(): void {
 /** Asking to pick while the screen is already covered means "never mind": the cover goes away. */
 export const cancelPicking = (): boolean => cancelPick();
 
-/** Runs one pick. `null` when the person gave up, or when one is already under way. */
-export async function pickOnce(): Promise<CaptureTestResult | null> {
+/** Everything one pick produced. */
+export interface Picked {
+  /** What was understood, in the shape the capture test shows back. */
+  test: CaptureTestResult;
+  /** The print, cut around what was picked. `null` when no picture could be taken. */
+  png: Buffer | null;
+  /** The print's size in the units windows use (on a screen with zoom it has more pixels than that). */
+  size: { width: number; height: number } | null;
+  /** The screen the click was on. */
+  display: Display;
+  /** True when what was picked is in Microsoft Teams. */
+  fromTeams: boolean;
+}
+
+/**
+ * Runs one pick. `null` when the person gave up, or when one is already under way.
+ * `keepPrintForDiagnosis` also leaves the print in the diagnostics folder, which a
+ * test of the capture wants and a real capture does not (its print is kept elsewhere,
+ * and goes away when the request does).
+ */
+export async function pickOnce({ keepPrintForDiagnosis }: { keepPrintForDiagnosis: boolean }): Promise<Picked | null> {
   if (picking) return null;
   picking = true;
   try {
@@ -91,9 +111,10 @@ export async function pickOnce(): Promise<CaptureTestResult | null> {
 
     const now = new Date();
     const ms = Date.now() - started;
+    const png = cropped?.toPNG() ?? null;
     const folder = await writeDiagnostics({
       now,
-      png: cropped?.toPNG() ?? null,
+      png: keepPrintForDiagnosis ? png : null,
       reading,
       facts: {
         ms,
@@ -112,19 +133,27 @@ export async function pickOnce(): Promise<CaptureTestResult | null> {
     const widest = Math.round(PREVIEW_WIDTH * zoom);
     const preview = cropped && cropped.getSize().width > widest ? cropped.resize({ width: widest, quality: 'best' }) : cropped;
     const shown = preview?.getSize();
+    const whole = cropped?.getSize();
+    const from = reading.ok ? reading.window : null;
     return {
-      at: now.toISOString(),
-      how: message.how,
-      text: message.text,
-      from: message.from,
-      image:
-        preview && shown
-          ? { src: preview.toDataURL(), width: Math.round(shown.width / zoom), height: Math.round(shown.height / zoom) }
-          : undefined,
-      window: reading.ok && reading.window ? { title: reading.window.title, process: reading.window.process } : undefined,
-      reader: reading.ok ? 'ok' : reading.error === 'unavailable' ? 'unavailable' : reading.error === 'timeout' ? 'timeout' : 'failed',
-      ms,
-      folder,
+      test: {
+        at: now.toISOString(),
+        how: message.how,
+        text: message.text,
+        from: message.from,
+        image:
+          preview && shown
+            ? { src: preview.toDataURL(), width: Math.round(shown.width / zoom), height: Math.round(shown.height / zoom) }
+            : undefined,
+        window: from ? { title: from.title, process: from.process } : undefined,
+        reader: reading.ok ? 'ok' : reading.error === 'unavailable' ? 'unavailable' : reading.error === 'timeout' ? 'timeout' : 'failed',
+        ms,
+        folder,
+      },
+      png,
+      size: whole ? { width: Math.round(whole.width / zoom), height: Math.round(whole.height / zoom) } : null,
+      display: picked.display,
+      fromTeams: from ? /teams/i.test(`${from.process} ${from.cls}`) : false,
     };
   } finally {
     picking = false;

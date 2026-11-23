@@ -1,11 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { CHANNELS, ROLE_ARGUMENT } from '@shared/desktop';
-import type { CaptureTestResult, DesktopBridge, OverlayBridge, Pictured } from '@shared/desktop';
+import type { CaptureTestResult, DesktopBridge, NoticeBridge, NoticeState, OverlayBridge, Pictured } from '@shared/desktop';
 
 /**
  * The only door between a window and the computer. It stays small on purpose,
- * and each kind of window gets only what it needs: the main window can ask for
- * a capture; the click-catching layer can only report a click.
+ * and each kind of window gets only what it needs: the main window works with
+ * the person's data and can ask for a capture; the click-catching layer can
+ * only report a click; the corner notice can only act on the one message it shows.
  */
 
 const role = process.argv.find((argument) => argument.startsWith(ROLE_ARGUMENT))?.slice(ROLE_ARGUMENT.length) ?? 'main';
@@ -16,6 +17,22 @@ if (role === 'overlay') {
     cancel: () => ipcRenderer.send(CHANNELS.overlayCancel),
   };
   contextBridge.exposeInMainWorld('overlay', overlay);
+} else if (role === 'notice') {
+  const notice: NoticeBridge = {
+    onShow(listener) {
+      const handler = (_event: unknown, state: NoticeState | null): void => listener(state);
+      ipcRenderer.on(CHANNELS.noticeShow, handler);
+      return () => ipcRenderer.removeListener(CHANNELS.noticeShow, handler);
+    },
+    ready: () => ipcRenderer.send(CHANNELS.noticeReady),
+    attach: (taskId) => ipcRenderer.send(CHANNELS.noticeAttach, String(taskId)),
+    undo: () => ipcRenderer.send(CHANNELS.noticeUndo),
+    keep: () => ipcRenderer.send(CHANNELS.noticeKeep),
+    discard: () => ipcRenderer.send(CHANNELS.noticeDiscard),
+    setText: (text) => ipcRenderer.send(CHANNELS.noticeText, String(text)),
+    resize: (height) => ipcRenderer.send(CHANNELS.noticeSize, Number(height)),
+  };
+  contextBridge.exposeInMainWorld('notice', notice);
 } else {
   const desktop: DesktopBridge = {
     isDesktop: true,

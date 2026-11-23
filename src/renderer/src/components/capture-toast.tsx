@@ -1,5 +1,6 @@
 import { CircleCheck, X } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import type { CapturedImage } from '@shared/domain';
 import { t } from '@/textos';
 
@@ -19,13 +20,46 @@ export interface CaptureToastProps {
   tasks: ReadonlyArray<{ id: string; title: string }>;
   /** Set once the message was filed under a task: its title. */
   attachedTo?: string;
+  /** True when the text could not be read: the notice asks for one line instead of showing it. */
+  needsText?: boolean;
+  onText?: (text: string) => void;
   onAttach: (taskId: string) => void;
   onKeep: () => void;
   onDiscard: () => void;
   onUndo: () => void;
 }
 
+/** How long the notice waits before leaving on its own. */
+export const NOTICE_MS = 8000;
+/** How long "undo" stays on offer after the message was filed. */
+export const UNDO_MS = 4000;
+
 const QUIET_BUTTON = 'h-8 rounded-lg px-2.5 text-sm font-medium text-muted hover:bg-surface-2 hover:text-fg';
+
+/** One line for what was asked, when the print is all there is. */
+function WriteIt({ onText }: { onText: (text: string) => void }): ReactNode {
+  const [draft, setDraft] = useState('');
+  function submit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    if (draft.trim()) onText(draft.trim());
+  }
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-1.5">
+      <label htmlFor="notice-text" className="text-[0.8125rem] font-medium text-muted">
+        {t.pick.writeIt}
+      </label>
+      <input
+        id="notice-text"
+        autoComplete="off"
+        placeholder={t.pick.writeItPlaceholder}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={() => draft.trim() && onText(draft.trim())}
+        className="h-9 rounded-lg border border-field bg-surface px-3 text-sm placeholder:text-subtle"
+      />
+    </form>
+  );
+}
 
 export function CaptureToast({
   text,
@@ -33,6 +67,8 @@ export function CaptureToast({
   image,
   tasks,
   attachedTo,
+  needsText = false,
+  onText,
   onAttach,
   onKeep,
   onDiscard,
@@ -46,7 +82,7 @@ export function CaptureToast({
       <header className="flex items-center gap-2">
         <CircleCheck aria-hidden className="size-4 shrink-0 text-ok" />
         <h2 className="min-w-0 flex-1 font-sans text-sm font-semibold">
-          {attachedTo ? t.pending.attached(attachedTo) : t.pick.saved}
+          {attachedTo ? t.pending.attached(attachedTo) : needsText ? t.pick.savedPrintOnly : t.pick.saved}
         </h2>
         <button
           type="button"
@@ -61,10 +97,14 @@ export function CaptureToast({
       {image ? (
         <img src={image.src} alt="" className="max-h-24 w-full rounded-lg border border-line object-cover object-left-top" />
       ) : null}
-      <p className="line-clamp-2 text-sm">
-        {from ? <span className="font-semibold">{from}: </span> : null}
-        {text}
-      </p>
+      {needsText && onText && !attachedTo ? (
+        <WriteIt onText={onText} />
+      ) : (
+        <p className="line-clamp-2 text-sm">
+          {from ? <span className="font-semibold">{from}: </span> : null}
+          {text}
+        </p>
+      )}
 
       {attachedTo ? (
         <div className="flex justify-end">

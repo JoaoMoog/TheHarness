@@ -32,10 +32,10 @@ export async function createDesktopApi(bridge: DataBridge): Promise<HarnessApi> 
       return reply.result;
     };
 
-  const methods = Object.fromEntries(
-    // Picking from the screen is only offered once the app can file what it picks.
-    DATA_METHODS.filter((method) => method !== 'pickFromScreen').map((method) => [method, ask(method)]),
-  ) as unknown as Omit<HarnessApi, 'getSnapshot' | 'subscribe' | 'pickFromScreen'>;
+  const methods = Object.fromEntries(DATA_METHODS.map((method) => [method, ask(method)])) as unknown as Omit<
+    HarnessApi,
+    'getSnapshot' | 'subscribe'
+  >;
 
   return {
     ...methods,

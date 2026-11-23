@@ -13,6 +13,7 @@ export type DataMethod = Exclude<keyof HarnessApi, 'getSnapshot' | 'subscribe'>;
 /** Written out, so the app can refuse anything that is not on the list. */
 export const DATA_METHODS: readonly DataMethod[] = [
   'addInboxItem',
+  'editInboxItem',
   'discardInboxItem',
   'organizeInboxItem',
   'convertInboxItem',
@@ -96,6 +97,39 @@ export interface DesktopBridge {
   readonly data: DataBridge;
 }
 
+/* --------------------------------------------------------- the corner notice */
+
+/** What the little window in the corner shows about the message just picked. */
+export interface NoticeState {
+  /** The request the notice is about. It keeps this id when it becomes a follow-up. */
+  id: string;
+  text: string;
+  from?: string;
+  image?: { src: string; width: number; height: number };
+  /** Tasks to offer, most likely first. Empty once the message was filed. */
+  tasks: Array<{ id: string; title: string }>;
+  /** Set once the message was filed under a task: the task's title. */
+  attachedTo?: string;
+  /** True when no text could be read, so the notice asks for a line. */
+  needsText: boolean;
+}
+
+/** What the corner notice can say to the app. Each one is about the message it is showing. */
+export interface NoticeBridge {
+  /** `null` means there is nothing to show any more. Returns the function that stops listening. */
+  onShow(listener: (state: NoticeState | null) => void): () => void;
+  /** The page is up and listening. */
+  ready(): void;
+  attach(taskId: string): void;
+  undo(): void;
+  /** Leaves the message in the inbox and closes the notice. */
+  keep(): void;
+  discard(): void;
+  setText(text: string): void;
+  /** How tall the notice is now, so the window fits it. */
+  resize(height: number): void;
+}
+
 /** What the click-catching layer can say to the app. */
 export interface OverlayBridge {
   /** A click, in the layer's own coordinates. */
@@ -113,7 +147,15 @@ export const CHANNELS = {
   captureOpenFolder: 'capture:open-folder',
   overlayPick: 'overlay:pick',
   overlayCancel: 'overlay:cancel',
+  noticeShow: 'notice:show',
+  noticeReady: 'notice:ready',
+  noticeAttach: 'notice:attach',
+  noticeUndo: 'notice:undo',
+  noticeKeep: 'notice:keep',
+  noticeDiscard: 'notice:discard',
+  noticeText: 'notice:text',
+  noticeSize: 'notice:size',
 } as const;
 
-/** Passed to a window so its bridge knows which of the two it is. */
+/** Passed to a window so its bridge knows which one it is: the app, the cover or the notice. */
 export const ROLE_ARGUMENT = '--harness-role=';
