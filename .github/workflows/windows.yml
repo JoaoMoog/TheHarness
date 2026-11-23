@@ -20,6 +20,8 @@ on:
       - 'package-lock.json'
       - 'electron-builder.yml'
       - 'electron.vite.config.ts'
+      - 'playwright.desktop.config.ts'
+      - 'vitest.win.config.ts'
       - '.github/workflows/windows.yml'
   workflow_dispatch:
 

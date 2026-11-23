@@ -7,6 +7,9 @@ import { defineConfig } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './tests/desktop',
+  // A folder of its own: Playwright empties its output folder when it starts, and
+  // test-results/ also holds what the Windows reader tests leave for the workflow to keep.
+  outputDir: './test-results/desktop',
   workers: 1,
   fullyParallel: false,
   timeout: 45_000,

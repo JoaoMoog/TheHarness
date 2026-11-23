@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readFile, readdir } from 'node:fs/promises';
+import { cp, readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
@@ -164,6 +164,8 @@ test('on Windows, a message in another program is read for real, from the click 
     // and the print itself (of the fake conversation), so it can be looked at from anywhere.
     console.log(`leitura.json: ${JSON.stringify(JSON.parse(written)).slice(0, 12_000)}`);
     console.log(`captura.png (base64): ${(await readFile(at('captura.png')).catch(() => Buffer.alloc(0))).toString('base64')}`);
+    // And kept by the workflow next to the reader's own samples.
+    await cp(join(dataDir, 'dados', 'diagnostico', folder!), join(process.cwd(), 'test-results', 'windows-capture'), { recursive: true });
 
     await expect(result(window)).toContainText('Reconheci uma mensagem de conversa.');
     await expect(result(window)).toContainText('Marina Duarte');
