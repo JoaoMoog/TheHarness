@@ -32,6 +32,14 @@ export function registerShortcut(keys: string, action: () => void): boolean {
   return tryRegister(entry);
 }
 
+/** Gives a shortcut back to the system. */
+export function unregisterShortcut(keys: string): void {
+  const accelerator = toAccelerator(keys);
+  if (!accelerator) return;
+  wanted.delete(accelerator);
+  if (globalShortcut.isRegistered(accelerator)) globalShortcut.unregister(accelerator);
+}
+
 /** Some systems drop shortcuts while asleep or locked; ask again on the way back. */
 export function keepShortcutsAlive(): void {
   const again = (): void => {

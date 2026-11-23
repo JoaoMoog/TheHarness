@@ -413,6 +413,30 @@ test.describe('setup', () => {
     await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.+/);
   });
 
+  test('a shortcut is changed by pressing the new keys, and a plain key is refused', async ({ page }) => {
+    await page.goto('/#ajustes');
+    const change = page.getByRole('button', { name: 'Trocar: Atalho para pegar mensagem' });
+    await expect(page.getByText('Ctrl + Alt + P', { exact: true })).toBeVisible();
+
+    await change.click();
+    await expect(page.getByText('Aperte a nova combinação… (Esc cancela)')).toBeVisible();
+    // A letter alone would be taken away from everything else typed on this computer.
+    await page.keyboard.press('m');
+    await expect(page.getByText('Use Ctrl ou Alt junto com uma letra, um número ou F1 a F12.')).toBeVisible();
+    await page.keyboard.press('Control+Alt+m');
+    await expect(page.getByText('Ctrl + Alt + M', { exact: true })).toBeVisible();
+    await expect(page.getByText('Ctrl + Alt + P', { exact: true })).toHaveCount(0);
+
+    // Esc leaves it as it was.
+    await change.click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByText('Aperte a nova combinação')).toHaveCount(0);
+    await expect(page.getByText('Ctrl + Alt + M', { exact: true })).toBeVisible();
+
+    // The button that picks a message now says the new keys.
+    await expect(page.getByRole('button', { name: 'Pegar mensagem', exact: true })).toHaveAttribute('title', 'Ctrl + Alt + M');
+  });
+
   test('the limit of tasks at once changes what the first screen warns about', async ({ page }) => {
     await page.goto('/#ajustes');
     await page.getByRole('button', { name: 'Aumentar' }).click();

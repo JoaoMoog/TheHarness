@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { cropAroundPoint, cropForElement } from '../../src/shared/capture/crop';
 import { moveMouseTo, openFakeChat } from '../fixtures/fake-chat';
-import { launchApp, pngSize } from './app';
+import { coloursOf, launchApp, pngSize } from './app';
 import type { Launched } from './app';
 
 /** The reader built for Windows (npm run build:reader); only there can a real window be read. */
@@ -53,24 +53,6 @@ function find(node: Seen, id: string): Seen | undefined {
     if (found) return found;
   }
   return undefined;
-}
-
-/** The red, green and blue of some points of a picture. The app's own window does the looking. */
-async function coloursOf(window: Page, png: Buffer, points: Array<{ x: number; y: number }>): Promise<number[][]> {
-  return window.evaluate(
-    async ({ source, at }) => {
-      const image = new Image();
-      image.src = source;
-      await image.decode();
-      const canvas = document.createElement('canvas');
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
-      const context = canvas.getContext('2d')!;
-      context.drawImage(image, 0, 0);
-      return at.map(({ x, y }) => Array.from(context.getImageData(x, y, 1, 1).data.slice(0, 3)));
-    },
-    { source: `data:image/png;base64,${png.toString('base64')}`, at: points },
-  );
 }
 
 async function captureFolders(dataDir: string): Promise<string[]> {

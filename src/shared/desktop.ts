@@ -90,11 +90,18 @@ export interface CaptureBridge {
   openFolder(): Promise<void>;
 }
 
+/** Something asked of the app from outside its window: a system-wide shortcut, or the tray. */
+export type AppCommand = 'capture';
+
 export interface DesktopBridge {
   readonly isDesktop: true;
   readonly platform: string;
   readonly capture: CaptureBridge;
   readonly data: DataBridge;
+  /** Returns the function that stops listening. */
+  onCommand(listener: (command: AppCommand) => void): () => void;
+  /** What a command opened was closed again, so the app can go back to where it was. */
+  commandDone(command: AppCommand): void;
 }
 
 /* --------------------------------------------------------- the corner notice */
@@ -141,6 +148,8 @@ export const CHANNELS = {
   dataLoad: 'data:load',
   dataCall: 'data:call',
   dataChanged: 'data:changed',
+  appCommand: 'app:command',
+  appCommandDone: 'app:command-done',
   captureStatus: 'capture:status',
   captureStart: 'capture:start',
   captureResult: 'capture:result',

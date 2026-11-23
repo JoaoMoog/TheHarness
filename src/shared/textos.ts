@@ -611,6 +611,17 @@ export const t = {
     saved: (name: string) => `${name} salvo.`,
   },
 
+  /** The app's menu next to the clock. */
+  tray: {
+    open: 'Abrir o Harness',
+    capture: 'Anotar pedido',
+    pick: 'Pegar mensagem',
+    quit: 'Sair',
+    stillHereTitle: 'O Harness continua aberto',
+    stillHere: (pickShortcut: string) =>
+      `Ele fica aqui, ao lado do relógio. ${pickShortcut} continua pegando mensagens. Para fechar de vez, clique no ícone com o botão direito e escolha Sair.`,
+  },
+
   /** Something wrong with the app itself, said plainly, with what was done about it. */
   problems: {
     label: 'Avisos do app',
@@ -662,7 +673,11 @@ export const t = {
     pick: 'Atalho para pegar mensagem',
     pickHint: 'Aperte e clique na mensagem, no Teams ou em qualquer janela.',
     startup: 'Iniciar com o Windows',
-    startupHint: 'O app abre na bandeja quando você liga o computador.',
+    startupHint: 'O app abre ao lado do relógio quando você liga o computador, pronto para o atalho.',
+    change: 'Trocar',
+    changeNamed: (name: string) => `Trocar: ${name}`,
+    recording: 'Aperte a nova combinação… (Esc cancela)',
+    needsModifier: 'Use Ctrl ou Alt junto com uma letra, um número ou F1 a F12.',
     limit: 'Tarefas ao mesmo tempo',
     limitHint: 'O app avisa quando você passa desse número.',
     decrease: 'Diminuir',

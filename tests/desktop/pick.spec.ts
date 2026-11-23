@@ -1,11 +1,16 @@
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import type { PersistedState } from '../../src/shared/engine/persisted';
-import { launchApp } from './app';
+import { moveMouseTo, openFakeChat } from '../fixtures/fake-chat';
+import { coloursOf, launchApp } from './app';
 import type { Launched } from './app';
+
+/** The reader built for Windows (npm run build:reader); only there can a real window be read. */
+const canReadForReal = process.platform === 'win32' && existsSync(join(process.cwd(), 'resources', 'bin', 'harness-reader.exe'));
 
 /**
  * Picking a message for real: one click on the screen becomes a request with
@@ -36,8 +41,11 @@ async function withATaskInHand(): Promise<string> {
   return dataDir;
 }
 
-/** Asks to pick from the app's own button, clicks on the cover, and hands back the notice that shows up in the corner. */
-async function pick({ app, window }: Launched): Promise<Page> {
+/**
+ * Asks to pick from the app's own button, clicks on the cover (at `point`, in the cover's own
+ * coordinates), and hands back the notice that shows up in the corner.
+ */
+async function pick({ app, window }: Launched, point = { x: 300, y: 140 }): Promise<Page> {
   const cover = app.waitForEvent('window');
   await window.getByRole('button', { name: 'Pegar mensagem' }).click();
   const overlay = await cover;
@@ -45,7 +53,8 @@ async function pick({ app, window }: Launched): Promise<Page> {
   // The notice is a window of its own the first time, and the same one after that.
   const known = app.windows().filter((page) => page !== overlay && page !== window);
   const appearing = known.length > 0 ? Promise.resolve(known[0]!) : app.waitForEvent('window');
-  await overlay.mouse.click(300, 140).catch(() => undefined);
+  // The click closes the page it lands on, so its answer may never come back.
+  await overlay.mouse.click(point.x, point.y).catch(() => undefined);
   return appearing;
 }
 
@@ -129,4 +138,39 @@ test('where the text cannot be read, the print is kept and the notice asks for o
   await expect(request).toBeVisible();
   await expect(request.getByRole('button', { name: /^Print/ })).toBeVisible();
   await expect.poll(async () => (await kept(dataDir)).inbox[0]?.text).toBe('Trocar o texto do botão de pagar.');
+});
+
+test('on Windows, a message in another program becomes a request, with who wrote it and a clean print', async () => {
+  test.skip(!canReadForReal, 'needs Windows and the reader built with "npm run build:reader"');
+  test.setTimeout(120_000);
+
+  // Another program showing a conversation the way Teams does, in the same browser engine.
+  const chat = await openFakeChat();
+  try {
+    launched = await launchApp('real');
+    const { app, window, dataDir } = launched;
+    await expect(window.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
+
+    // The person's mouse is on the message, and the click lands on that same spot of the cover.
+    moveMouseTo(chat.point);
+    const corner = await pick(launched, { x: chat.dip.x - chat.display.x, y: chat.dip.y - chat.display.y });
+    const notice = noticeOf(corner);
+    await expect(notice).toContainText('Marina Duarte: No extrato em PDF, o total precisa vir em negrito.', { timeout: 20_000 });
+
+    await expect.poll(async () => (await kept(dataDir)).inbox).toHaveLength(1);
+    const [request] = (await kept(dataDir)).inbox;
+    expect(request).toMatchObject({ from: 'Marina Duarte', text: 'No extrato em PDF, o total precisa vir em negrito.' });
+
+    // The print is the conversation as it is: neither the cover nor the notice is in the picture.
+    const [name] = await readdir(join(dataDir, 'dados', 'anexos'));
+    const png = await readFile(join(dataDir, 'dados', 'anexos', name!));
+    const [page] = await coloursOf(window, png, [{ x: 3, y: 3 }]);
+    console.log(`colour at the corner of the print: ${JSON.stringify(page)}; notice at ${JSON.stringify(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((each) => each.getBounds())))}`);
+    for (const channel of page!) expect(Math.abs(channel - 245)).toBeLessThanOrEqual(4);
+
+    // The app stepped aside for the click and is back where the person left it.
+    await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((each) => each.isVisible() && !each.isMinimized() && each.getTitle() === 'Harness' && each.getBounds().width > 500))).toBe(true);
+  } finally {
+    chat.close();
+  }
 });

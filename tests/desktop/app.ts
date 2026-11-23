@@ -18,14 +18,18 @@ export interface Launched {
  * all, as on a computer where it is missing; `'real'` leaves the app to find
  * the reader built for Windows, as an installed app does.
  */
-export async function launchApp(reader: string | null = 'ok', kept?: { dataDir: string }): Promise<Launched> {
+export async function launchApp(
+  reader: string | null = 'ok',
+  options: { dataDir?: string; env?: Record<string, string> } = {},
+): Promise<Launched> {
   // A fresh folder each time, unless the test is about what stays from one start to the next.
-  const dataDir = kept?.dataDir ?? (await mkdtemp(join(tmpdir(), 'harness-test-')));
+  const dataDir = options.dataDir ?? (await mkdtemp(join(tmpdir(), 'harness-test-')));
   const env: Record<string, string> = {
     ...(process.env as Record<string, string>),
     HARNESS_TEST: '1',
     HARNESS_DATA_DIR: dataDir,
     FAKE_READER_MONITOR: '1280x800',
+    ...options.env,
   };
   delete env['HARNESS_READER'];
   if (reader === null) {
@@ -50,4 +54,22 @@ export async function launchApp(reader: string | null = 'ok', kept?: { dataDir: 
 export function pngSize(png: Buffer): { width: number; height: number } {
   if (png.subarray(1, 4).toString('latin1') !== 'PNG') throw new Error('not a PNG file');
   return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
+}
+
+/** The red, green and blue of some points of a picture. The app's own window does the looking. */
+export async function coloursOf(window: Page, png: Buffer, points: Array<{ x: number; y: number }>): Promise<number[][]> {
+  return window.evaluate(
+    async ({ source, at }) => {
+      const image = new Image();
+      image.src = source;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      return at.map(({ x, y }) => Array.from(context.getImageData(x, y, 1, 1).data.slice(0, 3)));
+    },
+    { source: `data:image/png;base64,${png.toString('base64')}`, at: points },
+  );
 }

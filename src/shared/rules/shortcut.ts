@@ -56,6 +56,19 @@ export function toAccelerator(shortcut: string): string | null {
   return modifiers.length > 0 ? [...modifiers, named].join('+') : null;
 }
 
+/**
+ * The shortcut a key press spells, the way people read it ("Ctrl + Alt + P").
+ * `null` while it is not one yet: only modifiers held, or a key with no Ctrl
+ * or Alt (which would take a plain letter away from every other program).
+ */
+export function shortcutFromPress(press: KeyPress): string | null {
+  const key = press.key.length === 1 ? press.key.toUpperCase() : /^F([1-9]|1\d|2[0-4])$/.test(press.key) ? press.key : null;
+  if (!key || !/^[A-Z0-9]$|^F\d+$/.test(key)) return null;
+  if (!press.ctrlKey && !press.altKey) return null;
+  const parts = [press.ctrlKey ? 'Ctrl' : null, press.altKey ? 'Alt' : null, press.shiftKey ? 'Shift' : null, key];
+  return parts.filter(Boolean).join(' + ');
+}
+
 export function matchesShortcut(press: KeyPress, shortcut: string): boolean {
   const parts = shortcut
     .split('+')

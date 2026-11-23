@@ -300,6 +300,24 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
     return () => document.removeEventListener('paste', onPaste);
   }, [open, overlay]);
 
+  // "Anotar pedido" asked for from outside the window (the system-wide shortcut, the tray):
+  // open it, and say when it is closed again, so the app can go back to where it was.
+  const summoned = useRef(false);
+  useEffect(
+    () =>
+      window.desktop?.onCommand((command) => {
+        if (command !== 'capture') return;
+        summoned.current = true;
+        open({ kind: 'capture' });
+      }),
+    [open],
+  );
+  useEffect(() => {
+    if (overlay !== null || !summoned.current) return;
+    summoned.current = false;
+    window.desktop?.commandDone('capture');
+  }, [overlay]);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {

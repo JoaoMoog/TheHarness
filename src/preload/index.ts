@@ -1,6 +1,14 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { CHANNELS, ROLE_ARGUMENT } from '@shared/desktop';
-import type { CaptureTestResult, DesktopBridge, NoticeBridge, NoticeState, OverlayBridge, Pictured } from '@shared/desktop';
+import type {
+  AppCommand,
+  CaptureTestResult,
+  DesktopBridge,
+  NoticeBridge,
+  NoticeState,
+  OverlayBridge,
+  Pictured,
+} from '@shared/desktop';
 
 /**
  * The only door between a window and the computer. It stays small on purpose,
@@ -46,6 +54,12 @@ if (role === 'overlay') {
         return () => ipcRenderer.removeListener(CHANNELS.dataChanged, handler);
       },
     },
+    onCommand(listener) {
+      const handler = (_event: unknown, command: AppCommand): void => listener(command);
+      ipcRenderer.on(CHANNELS.appCommand, handler);
+      return () => ipcRenderer.removeListener(CHANNELS.appCommand, handler);
+    },
+    commandDone: (command) => ipcRenderer.send(CHANNELS.appCommandDone, command),
     capture: {
       status: () => ipcRenderer.invoke(CHANNELS.captureStatus),
       start: () => ipcRenderer.invoke(CHANNELS.captureStart),

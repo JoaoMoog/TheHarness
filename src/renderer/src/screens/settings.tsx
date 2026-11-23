@@ -1,9 +1,10 @@
 import { Minus, Monitor, Moon, Plus, Sun } from 'lucide-react';
 import { useId, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import type { Settings } from '@shared/domain';
+import { shortcutFromPress } from '@shared/rules/shortcut';
 import { CaptureTestCard } from '@/components/capture-test';
-import { Panel, ScreenHeader, Segmented, Switch, TextInput } from '@/components/ui';
+import { Button, Panel, ScreenHeader, Segmented, Switch, TextInput } from '@/components/ui';
 import { useApp } from '@/lib/app';
 import { useThemeChoice } from '@/lib/theme';
 import type { ThemeChoice } from '@/lib/theme';
@@ -31,6 +32,54 @@ function Row({
         <p className="text-sm text-muted">{hint}</p>
       </div>
       {children}
+    </div>
+  );
+}
+
+/**
+ * A shortcut and the way to change it: press "Trocar", then the new keys.
+ * It is recorded from the button itself, so no field has to be typed into.
+ */
+function Shortcut({ name, keys, onChange }: { name: string; keys: string; onChange: (keys: string) => void }): ReactNode {
+  const [recording, setRecording] = useState(false);
+  const [refused, setRefused] = useState(false);
+
+  function stop(): void {
+    setRecording(false);
+    setRefused(false);
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLButtonElement>): void {
+    if (!recording || event.key === 'Tab') return;
+    event.preventDefault();
+    if (event.key === 'Escape') return stop();
+    // Still only Ctrl, Alt or Shift held down: the key itself comes next.
+    if (['Control', 'Alt', 'Shift', 'Meta', 'AltGraph'].includes(event.key)) return;
+    const pressed = shortcutFromPress(event);
+    if (!pressed) return setRefused(true);
+    stop();
+    if (pressed !== keys) onChange(pressed);
+  }
+
+  return (
+    <div className="flex flex-col items-end gap-1.5">
+      <div className="flex items-center gap-2">
+        <kbd className="rounded-lg border border-line-strong bg-surface-2 px-3 py-1.5 font-sans text-sm font-medium">{keys}</kbd>
+        <Button
+          size="sm"
+          aria-label={t.settings.changeNamed(name)}
+          aria-pressed={recording}
+          onClick={() => (recording ? stop() : setRecording(true))}
+          onKeyDown={onKeyDown}
+          onBlur={stop}
+        >
+          {t.settings.change}
+        </Button>
+      </div>
+      {/* Always on the page, so what it says is read out when it changes. */}
+      <p aria-live="polite" className="text-[0.8125rem] text-muted empty:hidden">
+        {recording ? (refused ? t.settings.needsModifier : t.settings.recording) : null}
+      </p>
     </div>
   );
 }
@@ -65,15 +114,11 @@ export function SettingsScreen(): ReactNode {
         </Row>
 
         <Row title={t.settings.capture} hint={t.settings.captureHint}>
-          <kbd className="rounded-lg border border-line-strong bg-surface-2 px-3 py-1.5 font-sans text-sm font-medium">
-            {settings.captureShortcut}
-          </kbd>
+          <Shortcut name={t.settings.capture} keys={settings.captureShortcut} onChange={(captureShortcut) => save({ captureShortcut })} />
         </Row>
 
         <Row title={t.settings.pick} hint={t.settings.pickHint}>
-          <kbd className="rounded-lg border border-line-strong bg-surface-2 px-3 py-1.5 font-sans text-sm font-medium">
-            {settings.pickShortcut}
-          </kbd>
+          <Shortcut name={t.settings.pick} keys={settings.pickShortcut} onChange={(pickShortcut) => save({ pickShortcut })} />
         </Row>
 
         <Row title={t.settings.startup} hint={t.settings.startupHint} titleId={startupId}>

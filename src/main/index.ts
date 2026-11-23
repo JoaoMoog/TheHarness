@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { app, BrowserWindow, ipcMain, nativeTheme, shell } from 'electron';
 import { CHANNELS } from '@shared/desktop';
-import type { CaptureStatus } from '@shared/desktop';
+import type { AppCommand, CaptureStatus } from '@shared/desktop';
 import { t } from '@shared/textos';
 import { closeNotice, showNotice } from './capture/notice';
 import { cancelPicking, pickOnce, readerState, stopReader, warmUpReader } from './capture/pick';
@@ -10,7 +10,8 @@ import type { Picked } from './capture/pick';
 import { data, dataKept, openData, wireData } from './data';
 import { keepImage, registerImageScheme, serveImages, sweepImages } from './images';
 import { configureDataLocation, diagnosticsDir } from './paths';
-import { keepShortcutsAlive, registerShortcut, releaseShortcuts } from './shortcuts';
+import { keepShortcutsAlive, registerShortcut, releaseShortcuts, unregisterShortcut } from './shortcuts';
+import { createTray, removeTray, sayStillHere } from './tray';
 
 /** `--smoke` opens the window hidden, checks that the interface rendered, and exits. */
 const isSmokeRun = process.argv.includes('--smoke');
@@ -21,9 +22,15 @@ const isTestRun = process.env['HARNESS_TEST'] === '1';
 /** The app's identity on Windows; the same value as `appId` in electron-builder.yml. */
 const APP_ID = 'dev.harness.desktop';
 
-/** Until settings are kept on disk, the shortcut for picking a message is this one. */
-const PICK_SHORTCUT = 'Ctrl + Alt + P';
+/** `--hidden` starts the app next to the clock without showing its window: how it starts with the computer. */
+const startsHidden = process.argv.includes('--hidden');
 const SMOKE_TIMEOUT_MS = 20_000;
+
+/** True when closing the window leaves the app running next to the clock. */
+let staysInBackground = process.env['HARNESS_TEST_BACKGROUND'] === '1';
+/** True once the person asked to leave for real. */
+let leaving = false;
+let saidStillHere = false;
 
 const rendererDevUrl = process.env['ELECTRON_RENDERER_URL'];
 
@@ -46,7 +53,18 @@ function createMainWindow(): BrowserWindow {
   });
 
   window.once('ready-to-show', () => {
-    if (!isSmokeRun) window.show();
+    // Started with the computer, it waits next to the clock; if there is no such place, it shows itself.
+    if (!isSmokeRun && !(startsHidden && staysInBackground)) window.show();
+  });
+  // Closing the window is not leaving: the shortcuts keep working, and the window is one click away.
+  window.on('close', (event) => {
+    if (leaving || !staysInBackground) return;
+    event.preventDefault();
+    window.hide();
+    if (!saidStillHere) {
+      saidStillHere = true;
+      sayStillHere(data().getSnapshot().settings.pickShortcut);
+    }
   });
   // The cover and the corner notice are windows too; they go when the app's own window goes.
   window.on('closed', () => {
@@ -114,9 +132,29 @@ async function runSmokeCheck(window: BrowserWindow): Promise<void> {
   app.exit(result.ok && result.desktop ? 0 : 1);
 }
 
+/* ----------------------------------------------- the window, when called for */
+
+function bringUp(window: BrowserWindow): void {
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+}
+
+/** Where the window was when a shortcut called it, so it can go back there afterwards. */
+let calledFrom: 'hidden' | 'minimized' | null = null;
+
+/** Brings the app up to do one thing asked from outside its window: a shortcut, or the tray. */
+function summon(window: BrowserWindow, command: AppCommand): void {
+  if (window.isDestroyed()) return;
+  calledFrom = !window.isVisible() ? 'hidden' : window.isMinimized() ? 'minimized' : null;
+  bringUp(window);
+  window.webContents.send(CHANNELS.appCommand, command);
+}
+
 /* ------------------------------------------------- picking from the screen */
 
-let pickShortcutRegistered = false;
+/** The system-wide shortcuts as registered now, and whether the system gave them to the app. */
+const shortcuts = { capture: { keys: '', registered: false }, pick: { keys: '', registered: false } };
 let lastCaptureFolder: string | null = null;
 
 /** What a pick is for: `file` keeps it as a request; `test` only shows what was read. */
@@ -183,7 +221,10 @@ function wireCapture(window: BrowserWindow): void {
 
   ipcMain.handle(CHANNELS.captureStatus, async (event): Promise<CaptureStatus | null> =>
     fromMainWindow(event)
-      ? { reader: await readerState(), shortcut: { keys: PICK_SHORTCUT, registered: pickShortcutRegistered } }
+      ? {
+          reader: await readerState(),
+          shortcut: { keys: data().getSnapshot().settings.pickShortcut, registered: shortcuts.pick.registered },
+        }
       : null,
   );
   ipcMain.handle(CHANNELS.captureStart, (event) => {
@@ -196,12 +237,46 @@ function wireCapture(window: BrowserWindow): void {
     await shell.openPath(folder);
   });
 
-  if (!isSmokeRun && !isTestRun) {
-    pickShortcutRegistered = registerShortcut(PICK_SHORTCUT, () => void runPick(window, 'file'));
-    keepShortcutsAlive();
-    data().setProblem({ kind: 'shortcut-taken', shortcut: 'pick' }, !pickShortcutRegistered);
-  }
   if (!isSmokeRun) warmUpReader();
+}
+
+/**
+ * Keeps the two system-wide shortcuts in step with what the settings say.
+ * When the system refuses one (another program has it), the person is told.
+ */
+function keepShortcutsInStep(window: BrowserWindow): void {
+  const actions = {
+    capture: (): void => summon(window, 'capture'),
+    pick: (): void => void runPick(window, 'file'),
+  };
+  const sync = (): void => {
+    const { captureShortcut, pickShortcut } = data().getSnapshot().settings;
+    const wanted = { capture: captureShortcut, pick: pickShortcut };
+    for (const name of ['capture', 'pick'] as const) {
+      const held = shortcuts[name];
+      if (held.keys === wanted[name]) continue;
+      if (held.keys) unregisterShortcut(held.keys);
+      shortcuts[name] = { keys: wanted[name], registered: registerShortcut(wanted[name], actions[name]) };
+      data().setProblem({ kind: 'shortcut-taken', shortcut: name }, !shortcuts[name].registered);
+    }
+  };
+  sync();
+  data().subscribe(sync);
+  keepShortcutsAlive();
+}
+
+/** Starting with the computer is the person's choice, kept in the settings. Only an installed app can do it. */
+function keepLoginItemInStep(): void {
+  if (!app.isPackaged || process.platform !== 'win32') return;
+  let applied: boolean | null = null;
+  const sync = (): void => {
+    const wanted = data().getSnapshot().settings.startWithSystem;
+    if (wanted === applied) return;
+    applied = wanted;
+    app.setLoginItemSettings({ openAtLogin: wanted, args: ['--hidden'] });
+  };
+  sync();
+  data().subscribe(sync);
 }
 
 /** A print nobody refers to any more is deleted, a moment after the change that orphaned it. */
@@ -222,11 +297,15 @@ app.setAppUserModelId(APP_ID);
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    const [window] = BrowserWindow.getAllWindows();
-    if (!window) return;
-    if (window.isMinimized()) window.restore();
-    window.focus();
+  // Opening the app again while it is running (from the Start menu, say) brings its window up.
+  // Opened with "--anotar" or "--pegar", it goes straight to that: the taskbar menu uses these,
+  // and so can anything else that is able to start a program.
+  let mainWindow: BrowserWindow | null = null;
+  app.on('second-instance', (_event, argv) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (argv.includes('--anotar')) summon(mainWindow, 'capture');
+    else if (argv.includes('--pegar')) void runPick(mainWindow, 'file');
+    else bringUp(mainWindow);
   });
 
   void app.whenReady().then(async () => {
@@ -234,9 +313,47 @@ if (!app.requestSingleInstanceLock()) {
     await openData();
     serveImages();
     keepImagesTidy();
+    if (!isSmokeRun && !isTestRun) {
+      const tray = createTray({
+        open: () => mainWindow && bringUp(mainWindow),
+        capture: () => mainWindow && summon(mainWindow, 'capture'),
+        pick: () => mainWindow && void runPick(mainWindow, 'file'),
+        quit: () => app.quit(),
+        shortcuts: () => {
+          const { captureShortcut, pickShortcut } = data().getSnapshot().settings;
+          return { capture: captureShortcut, pick: pickShortcut };
+        },
+      });
+      staysInBackground = tray !== null;
+    }
+
     const window = createMainWindow();
+    mainWindow = window;
     wireData(window, { pickFromScreen: () => void runPick(window, 'file') });
     wireCapture(window);
+    ipcMain.on(CHANNELS.appCommandDone, (event) => {
+      if (window.isDestroyed() || event.sender.id !== window.webContents.id) return;
+      // What the shortcut opened is closed: the app goes back to where it was, and so does the person.
+      if (calledFrom === 'hidden') window.hide();
+      else if (calledFrom === 'minimized') window.minimize();
+      calledFrom = null;
+    });
+    if (!isSmokeRun && !isTestRun) {
+      keepShortcutsInStep(window);
+      keepLoginItemInStep();
+      // The two things done most often, one right-click away on the taskbar.
+      if (app.isPackaged && process.platform === 'win32') {
+        const task = (argument: string, title: string): Electron.Task => ({
+          program: process.execPath,
+          arguments: argument,
+          title,
+          description: title,
+          iconPath: process.execPath,
+          iconIndex: 0,
+        });
+        app.setUserTasks([task('--anotar', t.tray.capture), task('--pegar', t.tray.pick)]);
+      }
+    }
     if (isSmokeRun) void runSmokeCheck(window);
 
     app.on('activate', () => {
@@ -251,6 +368,7 @@ if (!app.requestSingleInstanceLock()) {
   // Nothing typed in the last instant is lost: the app leaves only when it is on the disk.
   let kept = false;
   app.on('before-quit', (event) => {
+    leaving = true;
     if (kept) return;
     event.preventDefault();
     void dataKept().finally(() => {
@@ -263,5 +381,6 @@ if (!app.requestSingleInstanceLock()) {
     releaseShortcuts();
     stopReader();
     closeNotice();
+    removeTray();
   });
 }

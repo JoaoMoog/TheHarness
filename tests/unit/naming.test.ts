@@ -10,7 +10,7 @@ import {
   taskSlug,
 } from '@shared/rules/naming';
 import { byUrgency } from '@shared/rules/order';
-import { matchesShortcut } from '@shared/rules/shortcut';
+import { matchesShortcut, shortcutFromPress, toAccelerator } from '@shared/rules/shortcut';
 import type { KeyPress } from '@shared/rules/shortcut';
 import { buildSampleSnapshot } from '@shared/sample/snapshot';
 
@@ -132,5 +132,23 @@ describe('keyboard shortcuts as people read them', () => {
   it('never matches a shortcut with no key', () => {
     expect(matchesShortcut(press('Control', { ctrlKey: true }), 'Ctrl')).toBe(false);
     expect(matchesShortcut(press('n'), '')).toBe(false);
+  });
+
+  it('writes down the shortcut a key press spells, ready to be registered', () => {
+    expect(shortcutFromPress(press('m', { ctrlKey: true, altKey: true }))).toBe('Ctrl + Alt + M');
+    expect(shortcutFromPress(press('7', { altKey: true, shiftKey: true }))).toBe('Alt + Shift + 7');
+    expect(shortcutFromPress(press('F9', { ctrlKey: true }))).toBe('Ctrl + F9');
+    // What it writes is what matches the same press later, and what the system accepts.
+    const written = shortcutFromPress(press('m', { ctrlKey: true, altKey: true }))!;
+    expect(matchesShortcut(press('m', { ctrlKey: true, altKey: true }), written)).toBe(true);
+    expect(toAccelerator(written)).toBe('Control+Alt+M');
+  });
+
+  it('does not take a plain key, or keys that are only held', () => {
+    expect(shortcutFromPress(press('m'))).toBeNull();
+    expect(shortcutFromPress(press('M', { shiftKey: true }))).toBeNull();
+    expect(shortcutFromPress(press('Control', { ctrlKey: true }))).toBeNull();
+    expect(shortcutFromPress(press('ç', { ctrlKey: true, altKey: true }))).toBeNull();
+    expect(shortcutFromPress(press('Enter', { ctrlKey: true }))).toBeNull();
   });
 });
