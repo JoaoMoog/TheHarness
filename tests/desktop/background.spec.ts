@@ -29,10 +29,18 @@ const openAgain = (app: ElectronApplication, ...argv: string[]): Promise<void> =
     electron.emit('second-instance', {}, given);
   }, argv);
 
+/** The app, running as it does when it has a place next to the clock, with its window on the screen. */
+async function launchInBackgroundMode(): Promise<Launched> {
+  const started = await launchApp('ok', { env: { HARNESS_TEST_BACKGROUND: '1' } });
+  await expect(started.window.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
+  // A person closes a window they can see: wait until it is really on the screen.
+  await expect.poll(() => visible(started.app)).toBe(true);
+  return started;
+}
+
 test('closing the window leaves the app running, and opening it again brings the window back', async () => {
-  launched = await launchApp('ok', { env: { HARNESS_TEST_BACKGROUND: '1' } });
+  launched = await launchInBackgroundMode();
   const { app, window } = launched;
-  await expect(window.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
 
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
   await expect.poll(() => visible(app)).toBe(false);
@@ -44,9 +52,8 @@ test('closing the window leaves the app running, and opening it again brings the
 });
 
 test('called to note a request while tucked away, the app takes the note and goes back to where it was', async () => {
-  launched = await launchApp('ok', { env: { HARNESS_TEST_BACKGROUND: '1' } });
+  launched = await launchInBackgroundMode();
   const { app, window, dataDir } = launched;
-  await expect(window.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
   await expect.poll(() => visible(app)).toBe(false);
 
@@ -75,9 +82,8 @@ test('called to note a request while tucked away, the app takes the note and goe
 });
 
 test('asked to pick from outside, it covers the screen for one click', async () => {
-  launched = await launchApp('ok', { env: { HARNESS_TEST_BACKGROUND: '1' } });
-  const { app, window } = launched;
-  await expect(window.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
+  launched = await launchInBackgroundMode();
+  const { app } = launched;
 
   const cover = app.waitForEvent('window');
   await openAgain(app, '--pegar');
@@ -86,4 +92,15 @@ test('asked to pick from outside, it covers the screen for one click', async () 
   // Asking again takes the cover away, as pressing the shortcut twice does.
   await openAgain(app, '--pegar');
   await expect.poll(() => app.windows().length).toBe(1);
+});
+
+test('a window put away before it was first drawn stays away', async () => {
+  // No waiting for the window to show: it is closed as early as the page can be reached.
+  launched = await launchApp('ok', { env: { HARNESS_TEST_BACKGROUND: '1' } });
+  const { app, window } = launched;
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
+  await expect(window.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
+  // Long enough for a late first drawing to have brought it back, if it were going to.
+  await window.waitForTimeout(1500);
+  expect(await visible(app)).toBe(false);
 });

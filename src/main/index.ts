@@ -31,6 +31,12 @@ let staysInBackground = process.env['HARNESS_TEST_BACKGROUND'] === '1';
 /** True once the person asked to leave for real. */
 let leaving = false;
 let saidStillHere = false;
+/**
+ * True until the window was shown, or put away, for the first time. The first
+ * showing waits for the page to be drawn, which can come after the person (or
+ * a shortcut) already decided where the window should be; that decision wins.
+ */
+let firstShowPending = true;
 
 const rendererDevUrl = process.env['ELECTRON_RENDERER_URL'];
 
@@ -53,6 +59,8 @@ function createMainWindow(): BrowserWindow {
   });
 
   window.once('ready-to-show', () => {
+    if (!firstShowPending) return;
+    firstShowPending = false;
     // Started with the computer, it waits next to the clock; if there is no such place, it shows itself.
     if (!isSmokeRun && !(startsHidden && staysInBackground)) window.show();
   });
@@ -60,6 +68,7 @@ function createMainWindow(): BrowserWindow {
   window.on('close', (event) => {
     if (leaving || !staysInBackground) return;
     event.preventDefault();
+    firstShowPending = false;
     window.hide();
     if (!saidStillHere) {
       saidStillHere = true;
@@ -135,6 +144,7 @@ async function runSmokeCheck(window: BrowserWindow): Promise<void> {
 /* ----------------------------------------------- the window, when called for */
 
 function bringUp(window: BrowserWindow): void {
+  firstShowPending = false;
   if (window.isMinimized()) window.restore();
   window.show();
   window.focus();
