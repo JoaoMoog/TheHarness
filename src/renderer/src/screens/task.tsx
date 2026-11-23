@@ -1,7 +1,7 @@
 import { Check, Database, FileText, FolderOpen, GitBranch, MessageSquareText, PencilLine, Sparkles } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
-import type { DocumentKind, Task } from '@shared/domain';
+import type { DocumentKind, Task, TaskStage } from '@shared/domain';
 import { dayAndTime, timeAgo } from '@shared/format/dates';
 import { findTask } from '@shared/rules/naming';
 import { pendingOf } from '@shared/rules/pending';
@@ -10,9 +10,22 @@ import { nextAction } from '@shared/rules/route';
 import type { NextAction } from '@shared/rules/route';
 import { RouteLine } from '@/components/journey';
 import { TaskPendingList } from '@/components/pending';
-import { Avatar, Button, Code, EmptyNote, Panel, PanelHeader, Pill, ScreenHeader, Tag, TextArea, ToneIcon } from '@/components/ui';
+import {
+  Avatar,
+  Button,
+  Code,
+  EmptyNote,
+  Panel,
+  PanelHeader,
+  Pill,
+  ScreenHeader,
+  Segmented,
+  Tag,
+  TextArea,
+  ToneIcon,
+} from '@/components/ui';
 import type { Tone } from '@/components/ui';
-import { useApp } from '@/lib/app';
+import { useApp, useStartTask } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { DuePill, UrgentMark } from '@/screens/tasks';
 import { t } from '@/textos';
@@ -171,6 +184,48 @@ function NextStep({ task, action }: { task: Task; action: NextAction }): ReactNo
   }
 }
 
+/** The three places a task can be when nothing is connected to say more. */
+const PLAIN_STAGES: ReadonlyArray<{ value: TaskStage; label: string }> = [
+  { value: 'todo', label: t.stage.todo },
+  { value: 'doing', label: t.stage.doing },
+  { value: 'done', label: t.stage.done },
+];
+
+/**
+ * Where the task is, said by the person. It stands in for the way up to
+ * production while there is no Azure to tell where the task really is.
+ */
+function Progress({ task }: { task: Task }): ReactNode {
+  const { api, snapshot, notify } = useApp();
+  const start = useStartTask();
+  // A task that came from a connected time may be somewhere on the way up; here that is still "being done".
+  const stage: TaskStage = task.stage === 'todo' || task.stage === 'done' ? task.stage : 'doing';
+
+  function move(next: TaskStage): void {
+    if (next === stage) return;
+    if (next === 'doing' && stage === 'todo') {
+      start(task);
+      return;
+    }
+    const open = pendingOf(snapshot, task.id).filter((item) => item.doneAt === undefined).length;
+    void api
+      .moveTask(task.id, next)
+      .then(() => (next === 'done' ? notify(open > 0 ? t.local.finishedWithPending(open) : t.local.finished) : undefined));
+  }
+
+  return (
+    <Panel aria-labelledby="task-progress-title" className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 px-5 py-4">
+      <div className="min-w-0 flex-1 basis-64">
+        <h2 id="task-progress-title" className="text-base font-semibold">
+          {t.local.progress}
+        </h2>
+        <p className="text-sm text-muted">{t.local.progressHint}</p>
+      </div>
+      <Segmented label={t.local.progress} value={stage} options={PLAIN_STAGES} onChange={move} />
+    </Panel>
+  );
+}
+
 function Journey({ task }: { task: Task }): ReactNode {
   const { now } = useApp();
   return (
@@ -200,7 +255,7 @@ function Journey({ task }: { task: Task }): ReactNode {
  * interrupted task quick to pick up again, so writing it takes one click.
  */
 function WhereIStopped({ task }: { task: Task }): ReactNode {
-  const { api, now, notify } = useApp();
+  const { api, capabilities, now, notify } = useApp();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const field = useRef<HTMLTextAreaElement>(null);
@@ -302,7 +357,7 @@ function WhereIStopped({ task }: { task: Task }): ReactNode {
         <Button ref={opener} icon={<PencilLine aria-hidden className="size-4" />} onClick={edit}>
           {task.stoppedAt ? t.common.edit : s.add}
         </Button>
-        {task.stoppedAt ? (
+        {task.stoppedAt && capabilities.code ? (
           <Button icon={<FolderOpen aria-hidden className="size-4" />} onClick={() => notify(t.common.openInEditorHint)}>
             {t.common.openInEditor}
           </Button>
@@ -447,7 +502,7 @@ function Review({ task }: { task: Task }): ReactNode {
 }
 
 export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
-  const { snapshot, now } = useApp();
+  const { snapshot, capabilities, now } = useApp();
   const task = findTask(snapshot.tasks, taskRef);
 
   const back = (
@@ -468,9 +523,12 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
         eyebrow={
           <p className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
             {back}
-            <span className="text-sm text-muted">
-              {task.cardId === undefined ? t.common.noCard : t.common.card(task.cardId)}
-            </span>
+            {/* "No card yet" only means something where cards exist. */}
+            {capabilities.cards || task.cardId !== undefined ? (
+              <span className="text-sm text-muted">
+                {task.cardId === undefined ? t.common.noCard : t.common.card(task.cardId)}
+              </span>
+            ) : null}
           </p>
         }
         title={task.title}
@@ -490,16 +548,16 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
         }
       />
       <WhereIStopped task={task} />
-      <Journey task={task} />
+      {capabilities.pipelines ? <Journey task={task} /> : <Progress task={task} />}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-6">
           <Pending task={task} />
           <Request task={task} />
-          <Repositories task={task} />
-          <Documents task={task} />
+          {capabilities.code ? <Repositories task={task} /> : null}
+          {capabilities.ai ? <Documents task={task} /> : null}
         </div>
         <div className="flex min-w-0 flex-col gap-6">
-          <Review task={task} />
+          {capabilities.ai && capabilities.code ? <Review task={task} /> : null}
           <History task={task} />
         </div>
       </div>

@@ -20,7 +20,7 @@ import {
   intentOf,
   submitWith,
 } from '@/components/ui';
-import { useApp } from '@/lib/app';
+import { useApp, useStartTask } from '@/lib/app';
 import { t } from '@/textos';
 
 /* ------------------------------------------------------ jotting it down */
@@ -73,13 +73,17 @@ function OriginalRequest({ item }: { item: InboxItem }): ReactNode {
 }
 
 function ConvertForm({ item, formId }: { item: InboxItem; formId: string }): ReactNode {
-  const { api, snapshot, now, open, notify } = useApp();
+  const { api, snapshot, capabilities, now, notify } = useApp();
+  const start = useStartTask();
   const suggestion = item.suggestion;
 
   const [title, setTitle] = useState(suggestion?.title ?? suggestTitle(item.text));
   const [summary, setSummary] = useState(suggestion?.summary ?? item.text);
   const [acceptance, setAcceptance] = useState(suggestion?.acceptance.join('\n') ?? '');
-  const [system, setSystem] = useState(suggestion?.systemId ?? item.systemId ?? snapshot.systems[0]?.id ?? '');
+  // A card has to go to some board, so with cards the system is asked for; without them it can stay open.
+  const [system, setSystem] = useState(
+    suggestion?.systemId ?? item.systemId ?? (capabilities.cards ? (snapshot.systems[0]?.id ?? '') : ''),
+  );
   const [priority, setPriority] = useState<Priority>(suggestion?.priority ?? 2);
   const [dueOn, setDueOn] = useState(suggestion?.dueOn ?? '');
   const [organizing, setOrganizing] = useState(false);
@@ -121,13 +125,13 @@ function ConvertForm({ item, formId }: { item: InboxItem; formId: string }): Rea
         .split('\n')
         .map((line) => line.trim())
         .filter(Boolean),
-      systemId: system,
+      systemId: system || undefined,
       priority,
       dueOn: dueOn || undefined,
     });
     notify(task.cardId === undefined ? t.convert.createdLocal : t.convert.created(task.cardId));
     closeDialogThen(form, () => {
-      if (thenStart) open({ kind: 'start', taskId: task.id });
+      if (thenStart) start(task);
     });
   }
 
@@ -135,7 +139,7 @@ function ConvertForm({ item, formId }: { item: InboxItem; formId: string }): Rea
     <form id={formId} onSubmit={submit} className="flex flex-col gap-4">
       <OriginalRequest item={item} />
 
-      {organized ? null : (
+      {organized || !capabilities.ai ? null : (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <Button size="sm" busy={organizing} icon={<Sparkles aria-hidden className="size-4" />} onClick={organize}>
             {organizing ? t.convert.organizing : t.convert.organize}
@@ -153,7 +157,7 @@ function ConvertForm({ item, formId }: { item: InboxItem; formId: string }): Rea
         ) : null}
       </p>
 
-      <Field label={t.convert.cardTitle} htmlFor="convert-title">
+      <Field label={capabilities.cards ? t.convert.cardTitle : t.convert.taskTitle} htmlFor="convert-title">
         <TextInput id="convert-title" data-autofocus required value={title} onChange={(event) => setTitle(event.target.value)} />
       </Field>
       <Field label={t.convert.summary} htmlFor="convert-summary">
@@ -170,15 +174,23 @@ function ConvertForm({ item, formId }: { item: InboxItem; formId: string }): Rea
       </Field>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t.convert.system} htmlFor="convert-system">
-          <Select id="convert-system" required value={system} onChange={(event) => setSystem(event.target.value)}>
-            {snapshot.systems.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        {snapshot.systems.length === 0 ? null : (
+          <Field label={t.convert.system} htmlFor="convert-system">
+            <Select
+              id="convert-system"
+              required={capabilities.cards}
+              value={system}
+              onChange={(event) => setSystem(event.target.value)}
+            >
+              {capabilities.cards ? null : <option value="">{t.convert.systemUnknown}</option>}
+              {snapshot.systems.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
         <div className="flex min-w-0 flex-col items-start gap-1.5">
           {/* The group names itself to assistive technology; this is the label people see. */}
           <span aria-hidden className="text-sm font-medium">
@@ -214,7 +226,7 @@ function ConvertForm({ item, formId }: { item: InboxItem; formId: string }): Rea
         </div>
       </Field>
 
-      {target ? (
+      {target && capabilities.cards ? (
         <p className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-muted">
           {t.convert.where(target.cards.board, target.cards.azureProject)}
         </p>
@@ -224,7 +236,7 @@ function ConvertForm({ item, formId }: { item: InboxItem; formId: string }): Rea
 }
 
 export function ConvertDialog({ inboxId }: { inboxId: string }): ReactNode {
-  const { snapshot, close } = useApp();
+  const { snapshot, capabilities, close } = useApp();
   const formId = useId();
   // Once the card exists the request leaves the inbox; keep showing it while the window closes.
   const [item] = useState(() => snapshot.inbox.find((candidate) => candidate.id === inboxId));
@@ -244,7 +256,7 @@ export function ConvertDialog({ inboxId }: { inboxId: string }): ReactNode {
           <CancelButton />
           <Button onClick={() => submitWith(formId, 'start')}>{t.convert.createAndStart}</Button>
           <Button variant="primary" type="submit" form={formId}>
-            {t.convert.create}
+            {capabilities.cards ? t.convert.create : t.convert.createLocal}
           </Button>
         </>
       }

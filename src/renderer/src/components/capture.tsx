@@ -256,21 +256,23 @@ export function QuickCapture(): ReactNode {
           options={SOURCE_OPTIONS}
         />
 
-        <label className={cx(TOOL, 'pl-2.5')}>
-          <span className="text-muted">{t.capture.system}</span>
-          <select
-            value={capture.system}
-            onChange={(event) => capture.setSystem(event.target.value)}
-            className="field-sizing-content max-w-[24ch] bg-transparent py-1 pr-1 font-medium focus-visible:outline-none"
-          >
-            <option value="">{t.capture.systemUnknown}</option>
-            {snapshot.systems.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        {snapshot.systems.length === 0 ? null : (
+          <label className={cx(TOOL, 'pl-2.5')}>
+            <span className="text-muted">{t.capture.system}</span>
+            <select
+              value={capture.system}
+              onChange={(event) => capture.setSystem(event.target.value)}
+              className="field-sizing-content max-w-[24ch] bg-transparent py-1 pr-1 font-medium focus-visible:outline-none"
+            >
+              <option value="">{t.capture.systemUnknown}</option>
+              {snapshot.systems.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
 
         <span className="ml-auto flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={() => submitWith(formId, THEN_CONVERT)}>
@@ -353,16 +355,18 @@ export function CaptureFields({ formId, pasted }: { formId: string; pasted?: str
           </span>
           <Segmented label={t.capture.source} value={capture.source} onChange={capture.setSource} options={SOURCE_OPTIONS} />
         </div>
-        <Field label={t.capture.system} htmlFor={systemId}>
-          <Select id={systemId} value={capture.system} onChange={(event) => capture.setSystem(event.target.value)}>
-            <option value="">{t.capture.systemUnknown}</option>
-            {snapshot.systems.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        {snapshot.systems.length === 0 ? null : (
+          <Field label={t.capture.system} htmlFor={systemId}>
+            <Select id={systemId} value={capture.system} onChange={(event) => capture.setSystem(event.target.value)}>
+              <option value="">{t.capture.systemUnknown}</option>
+              {snapshot.systems.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
       </div>
 
       <p className="text-[0.8125rem] text-muted">

@@ -10,7 +10,7 @@ import { useApp, useSystemFilter } from '@/lib/app';
 import { t } from '@/textos';
 
 function Request({ item }: { item: InboxItem }): ReactNode {
-  const { api, snapshot, now, open, notify } = useApp();
+  const { api, snapshot, capabilities, now, open, notify } = useApp();
   const [organizing, setOrganizing] = useState(false);
   const SourceIcon = SOURCE_ICON[item.source];
   const system = snapshot.systems.find((candidate) => candidate.id === item.systemId);
@@ -95,7 +95,7 @@ function Request({ item }: { item: InboxItem }): ReactNode {
         <Button icon={<ListChecks aria-hidden className="size-4" />} onClick={() => open({ kind: 'attach', inboxId: item.id })}>
           {t.pending.attach}
         </Button>
-        {item.suggestion ? null : (
+        {item.suggestion || !capabilities.ai ? null : (
           <Button busy={organizing} icon={<Sparkles aria-hidden className="size-4" />} onClick={organize}>
             {organizing ? t.inbox.organizing : t.inbox.organize}
           </Button>
@@ -103,7 +103,7 @@ function Request({ item }: { item: InboxItem }): ReactNode {
         <Button variant="ghost" onClick={discard}>
           {t.inbox.discard}
         </Button>
-        {item.suggestion ? null : <span className="text-[0.8125rem] text-muted">{t.common.aiCost}</span>}
+        {item.suggestion || !capabilities.ai ? null : <span className="text-[0.8125rem] text-muted">{t.common.aiCost}</span>}
       </footer>
     </Panel>
   );

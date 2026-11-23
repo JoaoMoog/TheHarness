@@ -1,5 +1,6 @@
 import {
   ArrowUpFromLine,
+  HardDrive,
   Inbox,
   LayoutDashboard,
   Menu,
@@ -14,6 +15,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { isScreenAvailable } from '@shared/rules/capabilities';
 import { matchesShortcut } from '@shared/rules/shortcut';
 import { sectionOf } from '@shared/routes';
 import type { Route, ScreenId } from '@shared/routes';
@@ -99,7 +101,7 @@ function PlaceLink({
 }
 
 function Places({ route, onNavigate }: { route: Route; onNavigate?: () => void }): ReactNode {
-  const { snapshot } = useApp();
+  const { snapshot, capabilities } = useApp();
   const inSystem = useSystemFilter();
   const current = sectionOf(route);
   const inboxCount = snapshot.inbox.filter((item) => item.systemId === undefined || inSystem(item.systemId)).length;
@@ -116,7 +118,8 @@ function Places({ route, onNavigate }: { route: Route; onNavigate?: () => void }
 
   return (
     <>
-      <ul className="flex flex-col gap-0.5">{WORK.map(link)}</ul>
+      {/* A place that cannot work yet is not on the menu. */}
+      <ul className="flex flex-col gap-0.5">{WORK.filter((place) => isScreenAvailable(place.section, capabilities)).map(link)}</ul>
       <hr className="my-3 border-line" />
       <ul className="flex flex-col gap-0.5">{SETUP.map(link)}</ul>
     </>
@@ -126,6 +129,20 @@ function Places({ route, onNavigate }: { route: Route; onNavigate?: () => void }
 function ConnectionLights(): ReactNode {
   const { snapshot } = useApp();
   const lights = snapshot.connections.filter((connection) => connection.id === 'azure' || connection.id === 'copilot');
+
+  // With nothing to connect to yet, two "not available" lines would only worry; say what is true instead.
+  if (lights.every((connection) => connection.status === 'unavailable')) {
+    return (
+      <a
+        href={hrefFor({ screen: 'connections' })}
+        className="flex items-center gap-2 rounded-[10px] px-3 py-2 text-[0.8125rem] text-muted hover:bg-surface-hover hover:text-fg"
+      >
+        <HardDrive aria-hidden className="size-4 shrink-0" />
+        <span>{t.local.keptHere}</span>
+      </a>
+    );
+  }
+
   return (
     <a
       href={hrefFor({ screen: 'connections' })}
@@ -184,22 +201,27 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
         </nav>
       )}
 
-      <label htmlFor="system-filter" className="sr-only">
-        {t.topbar.system}
-      </label>
-      <Select
-        id="system-filter"
-        value={systemId ?? ''}
-        onChange={(event) => setSystemId(event.target.value || null)}
-        className="max-w-[15rem] min-w-0 shrink border-line-strong! font-medium"
-      >
-        <option value="">{t.topbar.allSystems}</option>
-        {snapshot.systems.map((system) => (
-          <option key={system.id} value={system.id}>
-            {system.name}
-          </option>
-        ))}
-      </Select>
+      {/* With no systems registered there is nothing to choose between. */}
+      {snapshot.systems.length === 0 ? null : (
+        <>
+          <label htmlFor="system-filter" className="sr-only">
+            {t.topbar.system}
+          </label>
+          <Select
+            id="system-filter"
+            value={systemId ?? ''}
+            onChange={(event) => setSystemId(event.target.value || null)}
+            className="max-w-[15rem] min-w-0 shrink border-line-strong! font-medium"
+          >
+            <option value="">{t.topbar.allSystems}</option>
+            {snapshot.systems.map((system) => (
+              <option key={system.id} value={system.id}>
+                {system.name}
+              </option>
+            ))}
+          </Select>
+        </>
+      )}
 
       <button
         type="button"

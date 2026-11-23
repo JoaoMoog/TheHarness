@@ -1,16 +1,16 @@
 import { CalendarClock, ChevronRight, Flag, Inbox, ListChecks } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { TASK_STAGE_ORDER } from '@shared/domain';
 import type { Task, TaskStage } from '@shared/domain';
 import { dueInfo } from '@shared/format/dates';
 import type { DueInfo } from '@shared/format/dates';
+import { boardStages } from '@shared/rules/capabilities';
 import { byUrgency } from '@shared/rules/order';
 import { openPendingCount } from '@shared/rules/pending';
 import { taskRoute } from '@shared/routes';
 import { RouteDots, whereItIs } from '@/components/journey';
 import { Avatar, Button, Code, Pill, ScreenHeader, Tag, ToneIcon, cx } from '@/components/ui';
 import type { Tone } from '@/components/ui';
-import { useApp, useSystemFilter } from '@/lib/app';
+import { useApp, useStartTask, useSystemFilter } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
 
@@ -56,10 +56,17 @@ function Requester({ name }: { name: string }): ReactNode {
 }
 
 function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem: boolean }): ReactNode {
-  const { snapshot, open } = useApp();
+  const { api, snapshot, capabilities, notify } = useApp();
+  const start = useStartTask();
   const system = snapshot.systems.find((candidate) => candidate.id === task.systemId);
   const waiting = task.stage === 'todo';
   const pending = openPendingCount(snapshot, task.id);
+  const labelled = task.cardId !== undefined || (showSystem && system !== undefined);
+
+  async function finish(): Promise<void> {
+    await api.moveTask(task.id, 'done');
+    notify(pending > 0 ? t.local.finishedWithPending(pending) : t.local.finished);
+  }
 
   return (
     <article
@@ -68,24 +75,31 @@ function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem
         'has-[.card-link:hover]:border-line-strong has-[.card-link:hover]:shadow-card',
       )}
     >
-      <header className="flex min-h-6 items-center gap-2">
-        {task.cardId === undefined ? null : <Code className="shrink-0 whitespace-nowrap text-subtle">{task.cardId}</Code>}
-        <span className="min-w-0 flex-1 truncate text-[0.8125rem] text-muted">{showSystem ? system?.name : null}</span>
-        {task.requestedBy ? <Requester name={task.requestedBy} /> : null}
-      </header>
+      {/* The line above the title is for the card number and the system. With neither, who asked sits beside the title. */}
+      {labelled ? (
+        <header className="flex min-h-6 items-center gap-2">
+          {task.cardId === undefined ? null : <Code className="shrink-0 whitespace-nowrap text-subtle">{task.cardId}</Code>}
+          <span className="min-w-0 flex-1 truncate text-[0.8125rem] text-muted">{showSystem ? system?.name : null}</span>
+          {task.requestedBy ? <Requester name={task.requestedBy} /> : null}
+        </header>
+      ) : null}
 
-      <h3 className="font-sans leading-snug font-medium">
-        <a href={hrefFor(taskRoute(task))} className="card-link">
+      <h3 className="flex items-start gap-2 font-sans leading-snug font-medium">
+        <a href={hrefFor(taskRoute(task))} className="card-link min-w-0 flex-1">
           {task.title}
         </a>
+        {!labelled && task.requestedBy ? <Requester name={task.requestedBy} /> : null}
       </h3>
 
-      {waiting ? null : (
+      {waiting ? null : capabilities.pipelines ? (
         <div className="flex flex-col gap-1.5">
           <RouteDots task={task} now={now} />
           <p className="text-[0.8125rem] leading-snug text-muted">{whereItIs(task, now)}</p>
         </div>
-      )}
+      ) : task.stoppedAt ? (
+        // With no way up to show, the card says the most useful thing it knows: where the person stopped.
+        <p className="line-clamp-3 text-[0.8125rem] leading-snug text-muted">“{task.stoppedAt.note}”</p>
+      ) : null}
 
       {task.priority === 1 || task.dueOn || pending > 0 ? (
         <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
@@ -100,15 +114,15 @@ function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem
       ) : null}
 
       {waiting ? (
-        <Button
-          size="sm"
-          className="w-full"
-          aria-label={t.tasks.startNamed(task.title)}
-          onClick={() => open({ kind: 'start', taskId: task.id })}
-        >
+        <Button size="sm" className="w-full" aria-label={t.tasks.startNamed(task.title)} onClick={() => start(task)}>
           {t.tasks.start}
         </Button>
-      ) : null}
+      ) : capabilities.pipelines ? null : (
+        // Without pipelines nothing else can tell that the task is over.
+        <Button size="sm" className="w-full" aria-label={t.local.finishNamed(task.title)} onClick={finish}>
+          {t.local.finish}
+        </Button>
+      )}
     </article>
   );
 }
@@ -164,12 +178,16 @@ function Column({
 }
 
 export function TasksScreen(): ReactNode {
-  const { snapshot, now, systemId } = useApp();
+  const { snapshot, capabilities, now, systemId } = useApp();
   const inSystem = useSystemFilter();
   const tasks = snapshot.tasks.filter((task) => inSystem(task.systemId));
   const open = tasks.filter((task) => task.stage !== 'done');
   const limit = snapshot.settings.maxTasksInProgress;
-  const inStage = (stage: TaskStage): Task[] => tasks.filter((task) => task.stage === stage).sort(byUrgency);
+  const stages = boardStages(capabilities);
+  // A task somewhere on the way up, seen while that way cannot be shown, is still being done.
+  const columnOf = (task: Task): TaskStage =>
+    task.stage === 'done' || stages.includes(task.stage) ? task.stage : 'doing';
+  const inStage = (stage: TaskStage): Task[] => tasks.filter((task) => columnOf(task) === stage).sort(byUrgency);
   const doing = inStage('doing');
   const done = inStage('done');
   const requests = snapshot.inbox.filter((item) => item.systemId === undefined || inSystem(item.systemId)).length;
@@ -177,41 +195,37 @@ export function TasksScreen(): ReactNode {
   return (
     <>
       <ScreenHeader title={t.tasks.title} intro={t.tasks.count(open.length)} />
-      <div className={cx('grid items-start gap-4', 'md:grid-cols-2 xl:grid-cols-4')}>
-        {TASK_STAGE_ORDER.flatMap((stage) =>
-          stage === 'done' ? (
-            []
-          ) : (
-            <Column
-              key={stage}
-              stage={stage}
-              tasks={stage === 'doing' ? doing : inStage(stage)}
-              now={now}
-              showSystem={systemId === null}
-              note={
-                stage === 'doing' && doing.length > limit ? (
-                  <span className="inline-flex items-center gap-1 text-[0.8125rem] text-muted">
-                    <ToneIcon tone="warn" className="size-3.5" />
-                    {t.overview.overLimit(limit)}
-                  </span>
-                ) : undefined
-              }
-              footer={
-                // What is still a loose request is the next thing to land in this column.
-                stage === 'todo' && requests > 0 ? (
-                  <a
-                    href={hrefFor({ screen: 'inbox' })}
-                    className="flex items-center gap-2 rounded-xl border border-dashed border-line-strong px-3.5 py-2.5 text-sm text-muted hover:border-field hover:text-fg"
-                  >
-                    <Inbox aria-hidden className="size-4 shrink-0" />
-                    <span className="min-w-0 flex-1">{t.tasks.inboxWaiting(requests)}</span>
-                    <ChevronRight aria-hidden className="size-4 shrink-0" />
-                  </a>
-                ) : undefined
-              }
-            />
-          ),
-        )}
+      <div className={cx('grid items-start gap-4 md:grid-cols-2', stages.length > 2 && 'xl:grid-cols-4')}>
+        {stages.map((stage) => (
+          <Column
+            key={stage}
+            stage={stage}
+            tasks={stage === 'doing' ? doing : inStage(stage)}
+            now={now}
+            showSystem={systemId === null}
+            note={
+              stage === 'doing' && doing.length > limit ? (
+                <span className="inline-flex items-center gap-1 text-[0.8125rem] text-muted">
+                  <ToneIcon tone="warn" className="size-3.5" />
+                  {t.overview.overLimit(limit)}
+                </span>
+              ) : undefined
+            }
+            footer={
+              // What is still a loose request is the next thing to land in this column.
+              stage === 'todo' && requests > 0 ? (
+                <a
+                  href={hrefFor({ screen: 'inbox' })}
+                  className="flex items-center gap-2 rounded-xl border border-dashed border-line-strong px-3.5 py-2.5 text-sm text-muted hover:border-field hover:text-fg"
+                >
+                  <Inbox aria-hidden className="size-4 shrink-0" />
+                  <span className="min-w-0 flex-1">{t.tasks.inboxWaiting(requests)}</span>
+                  <ChevronRight aria-hidden className="size-4 shrink-0" />
+                </a>
+              ) : undefined
+            }
+          />
+        ))}
       </div>
 
       {done.length > 0 ? (

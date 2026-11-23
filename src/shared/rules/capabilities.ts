@@ -1,5 +1,6 @@
 import type { Snapshot } from '../api';
-import type { ConnectionId } from '../domain';
+import type { ConnectionId, TaskStage } from '../domain';
+import type { ScreenId } from '../routes';
 
 /**
  * What the app can do right now, given what is connected. The screens ask
@@ -23,4 +24,26 @@ export function capabilitiesOf(snapshot: Pick<Snapshot, 'connections'>): Capabil
     snapshot.connections.some((connection) => connection.id === id && connection.status === 'connected');
   const azure = connected('azure');
   return { cards: azure, code: connected('folders'), pipelines: azure, ai: connected('copilot') };
+}
+
+/** Screens that only make sense with something connected. Every other screen is always there. */
+const NEEDS: Partial<Record<ScreenId, keyof Capabilities>> = {
+  promotions: 'pipelines',
+  pipelines: 'pipelines',
+  agents: 'ai',
+};
+
+/** Whether a screen has anything to show right now. */
+export function isScreenAvailable(screen: ScreenId, capabilities: Capabilities): boolean {
+  const need = NEEDS[screen];
+  return need === undefined || capabilities[need];
+}
+
+/**
+ * The columns a task goes through. Homologation and "ready for production"
+ * are places on the way up, which only exists with pipelines; without them a
+ * task is to do, being done, or done.
+ */
+export function boardStages(capabilities: Capabilities): Array<Exclude<TaskStage, 'done'>> {
+  return capabilities.pipelines ? ['todo', 'doing', 'homologation', 'ready'] : ['todo', 'doing'];
 }

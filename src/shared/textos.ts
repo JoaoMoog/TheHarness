@@ -402,6 +402,9 @@ export const t = {
     organized: 'O Organizador preencheu o card. Confira antes de criar.',
     where: (board: string, project: string) => `O card será criado no quadro ${board}, no projeto ${project}.`,
     create: 'Criar card',
+    createLocal: 'Criar tarefa',
+    taskTitle: 'Título',
+    systemUnknown: 'Ainda não sei',
     createAndStart: 'Criar e começar',
     created: (cardId: number) => `Card ${cardId} criado.`,
     createdLocal: 'Tarefa criada.',
@@ -427,6 +430,9 @@ export const t = {
     pickOne: 'Marque pelo menos um repositório.',
     confirm: 'Começar',
     started: 'Tarefa iniciada. No app instalado, o VS Code abre na pasta da tarefa.',
+    startedPlain: 'Tarefa iniciada.',
+    startedOverLimit: (doing: number, limit: number) =>
+      `Tarefa iniciada. Agora são ${doing} em andamento; seu limite é ${limit}.`,
   },
 
   promote: {
@@ -599,6 +605,28 @@ export const t = {
     environmentBranch: (environment: string) => `Branch de ${environment}`,
     baseBranchHint: 'A branch de cada tarefa nasce daqui.',
     saved: (name: string) => `${name} salvo.`,
+  },
+
+  /** Words for the app while nothing is connected: everything stays on this computer. */
+  local: {
+    keptHere: 'Tudo guardado neste computador',
+    progress: 'Andamento',
+    progressHint: 'Sem conexão com o Azure, é você quem diz em que pé a tarefa está.',
+    finish: 'Concluir',
+    finishNamed: (title: string) => `Concluir: ${title}`,
+    finished: 'Tarefa concluída.',
+    finishedWithPending: (count: number) =>
+      `Tarefa concluída. Ainda ${plural(count, 'há 1 pendência aberta', `há ${count} pendências abertas`)} nela.`,
+    about: 'Seus pedidos, pendências e tarefas ficam só neste computador. Nada é enviado para fora.',
+    connectionsIntro: 'Por enquanto o app funciona sozinho, sem conectar em nada. As conexões chegam nas próximas versões.',
+    teamsDetail:
+      'Dois jeitos de trazer um pedido: copiar a mensagem e colar no app, ou apertar “Pegar mensagem” e clicar nela.',
+    comingSoon: {
+      copilot: 'Vai organizar pedidos, revisar código e escrever para o cliente.',
+      azure: 'Vai criar e mover cards, abrir Pull Requests e rodar pipelines.',
+      folders: 'Vai montar a pasta de cada tarefa, com os repositórios na branch certa.',
+      teams: '',
+    } satisfies Record<ConnectionId, string>,
   },
 
   settings: {

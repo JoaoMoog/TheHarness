@@ -1,10 +1,12 @@
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import type { HarnessApi } from '@shared/api';
+import { isScreenAvailable } from '@shared/rules/capabilities';
+import { HOME } from '@shared/routes';
 import type { Route } from '@shared/routes';
 import { Shell } from '@/components/shell';
 import { Overlays } from '@/dialogs';
-import { AppProvider } from '@/lib/app';
+import { AppProvider, useApp } from '@/lib/app';
 import { wireCaptureTest } from '@/lib/capture-test';
 import { navigate, useRoute } from '@/lib/router';
 import { AgentsScreen } from '@/screens/agents';
@@ -41,7 +43,14 @@ function Screen({ route }: { route: Route }): ReactNode {
 }
 
 function Root(): ReactNode {
-  const route = useRoute();
+  const asked = useRoute();
+  const { capabilities } = useApp();
+  // An address for a place that needs a connection (an old link, a typed address) leads home instead.
+  const available = isScreenAvailable(asked.screen, capabilities);
+  const route = available ? asked : HOME;
+  useEffect(() => {
+    if (!available) navigate(HOME);
+  }, [available]);
 
   // In the desktop app, what was just picked from the screen is shown where it can be checked.
   useEffect(() => wireCaptureTest(() => navigate({ screen: 'settings' })), []);

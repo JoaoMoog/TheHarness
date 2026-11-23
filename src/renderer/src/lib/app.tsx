@@ -1,7 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import type { HarnessApi, Snapshot } from '@shared/api';
-import type { CapturedImage, EnvironmentId } from '@shared/domain';
+import type { CapturedImage, EnvironmentId, Task } from '@shared/domain';
+import { capabilitiesOf } from '@shared/rules/capabilities';
+import type { Capabilities } from '@shared/rules/capabilities';
+import { t } from '@shared/textos';
 
 /** The one overlay that can be open at a time, and what it is about. */
 export type Overlay =
@@ -25,6 +28,8 @@ export interface Toast {
 interface AppState {
   api: HarnessApi;
   snapshot: Snapshot;
+  /** What the app can do with what is connected right now. */
+  capabilities: Capabilities;
   /** Refreshed every minute, so "há 5 min" does not go stale. */
   now: Date;
   /** `null` shows every system. */
@@ -65,10 +70,25 @@ export function AppProvider({ api, children }: { api: HarnessApi; children: Reac
   }, []);
 
   const close = useCallback(() => setOverlay(null), []);
+  const capabilities = useMemo(() => capabilitiesOf(snapshot), [snapshot.connections]);
 
   const value = useMemo<AppState>(
-    () => ({ api, snapshot, now, systemId, setSystemId, overlay, open: setOverlay, close, toasts, notify, picked, setPicked }),
-    [api, snapshot, now, systemId, overlay, close, toasts, notify, picked],
+    () => ({
+      api,
+      snapshot,
+      capabilities,
+      now,
+      systemId,
+      setSystemId,
+      overlay,
+      open: setOverlay,
+      close,
+      toasts,
+      notify,
+      picked,
+      setPicked,
+    }),
+    [api, snapshot, capabilities, now, systemId, overlay, close, toasts, notify, picked],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
@@ -78,6 +98,29 @@ export function useApp(): AppState {
   const state = useContext(AppContext);
   if (!state) throw new Error('useApp must be used inside <AppProvider>.');
   return state;
+}
+
+/**
+ * Starts a task. With the folders connected there is something to choose
+ * (repositories, the branch), so a window asks; without them, starting is
+ * just saying "I am on it now".
+ */
+export function useStartTask(): (task: Pick<Task, 'id'>) => void {
+  const { api, snapshot, capabilities, open, notify } = useApp();
+  return useCallback(
+    (task) => {
+      if (capabilities.code) {
+        open({ kind: 'start', taskId: task.id });
+        return;
+      }
+      const doing = snapshot.tasks.filter((candidate) => candidate.stage === 'doing').length + 1;
+      const limit = snapshot.settings.maxTasksInProgress;
+      void api
+        .startTask({ taskId: task.id, repositoryIds: [], branch: '' })
+        .then(() => notify(doing > limit ? t.start.startedOverLimit(doing, limit) : t.start.startedPlain));
+    },
+    [api, snapshot.tasks, snapshot.settings.maxTasksInProgress, capabilities.code, open, notify],
+  );
 }
 
 /** True when a task, pipeline or request belongs to the system being shown. */

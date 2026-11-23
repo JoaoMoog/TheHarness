@@ -32,12 +32,15 @@ function ConnectionCard({ connection }: { connection: Connection }): ReactNode {
 
   const lines: string[] = [];
   if (connection.account) lines.push(t.connections.connectedAs(connection.account));
-  if (connection.id === 'azure') {
+  if (connection.status === 'unavailable') {
+    // Not something to fix: say what it will do when it arrives.
+    lines.push(t.local.comingSoon[connection.id]);
+  } else if (connection.id === 'azure') {
     lines.push(`${connection.detail} · ${t.connections.projectsFound(snapshot.azureProjects.length)}`);
   } else if (connection.id === 'folders') {
     lines.push(`${connection.detail} · ${t.connections.repositoriesFound(snapshot.repositories.length)}`);
   } else if (connection.id === 'teams') {
-    lines.push(t.connections.teamsDetail);
+    lines.push(snapshot.isSampleData ? t.connections.teamsDetail : t.local.teamsDetail);
   } else if (connection.detail) {
     lines.push(connection.detail);
   }
@@ -72,7 +75,7 @@ function ConnectionCard({ connection }: { connection: Connection }): ReactNode {
           </p>
         ))}
       </div>
-      {connection.status === 'manual' ? null : (
+      {connection.status === 'manual' || connection.status === 'unavailable' ? null : (
         <div>
           <Button size="sm" busy={testing} onClick={test}>
             {testing ? t.connections.testing : t.connections.test}
@@ -272,25 +275,29 @@ function SystemCard({ system }: { system: SystemDef }): ReactNode {
 }
 
 export function ConnectionsScreen(): ReactNode {
-  const { snapshot } = useApp();
+  const { snapshot, capabilities } = useApp();
+  const nothingYet = snapshot.connections.every((connection) => connection.status !== 'connected');
   return (
     <>
-      <ScreenHeader title={t.connections.title} intro={t.connections.intro} />
+      <ScreenHeader title={t.connections.title} intro={nothingYet ? t.local.connectionsIntro : t.connections.intro} />
       <ul className="grid gap-4 md:grid-cols-2">
         {snapshot.connections.map((connection) => (
           <ConnectionCard key={connection.id} connection={connection} />
         ))}
       </ul>
 
-      <section className="flex flex-col gap-4 pt-2">
-        <div>
-          <h2 className="text-xl font-semibold">{t.connections.systems}</h2>
-          <p className="mt-1 text-muted">{t.connections.systemsIntro}</p>
-        </div>
-        {snapshot.systems.map((system) => (
-          <SystemCard key={system.id} system={system} />
-        ))}
-      </section>
+      {/* Saying where each system lives only makes sense once there is an Azure to look into. */}
+      {capabilities.cards ? (
+        <section className="flex flex-col gap-4 pt-2">
+          <div>
+            <h2 className="text-xl font-semibold">{t.connections.systems}</h2>
+            <p className="mt-1 text-muted">{t.connections.systemsIntro}</p>
+          </div>
+          {snapshot.systems.map((system) => (
+            <SystemCard key={system.id} system={system} />
+          ))}
+        </section>
+      ) : null}
     </>
   );
 }

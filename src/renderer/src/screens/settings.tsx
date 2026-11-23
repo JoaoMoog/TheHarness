@@ -45,7 +45,7 @@ const STEPPER =
   'grid size-9 place-items-center rounded-[10px] border border-line-strong bg-surface hover:bg-surface-2 disabled:opacity-50';
 
 export function SettingsScreen(): ReactNode {
-  const { api, snapshot } = useApp();
+  const { api, snapshot, capabilities } = useApp();
   const [theme, setTheme] = useThemeChoice();
   const settings = snapshot.settings;
   const [folder, setFolder] = useState(settings.tasksFolder);
@@ -108,16 +108,18 @@ export function SettingsScreen(): ReactNode {
           </div>
         </Row>
 
-        <Row title={t.settings.folder} hint={t.settings.folderHint} titleId={folderId}>
-          <TextInput
-            id="tasks-folder"
-            aria-labelledby={folderId}
-            className="w-64 font-mono text-[0.8125rem]"
-            value={folder}
-            onChange={(event) => setFolder(event.target.value)}
-            onBlur={() => folder !== settings.tasksFolder && save({ tasksFolder: folder })}
-          />
-        </Row>
+        {capabilities.code ? (
+          <Row title={t.settings.folder} hint={t.settings.folderHint} titleId={folderId}>
+            <TextInput
+              id="tasks-folder"
+              aria-labelledby={folderId}
+              className="w-64 font-mono text-[0.8125rem]"
+              value={folder}
+              onChange={(event) => setFolder(event.target.value)}
+              onBlur={() => folder !== settings.tasksFolder && save({ tasksFolder: folder })}
+            />
+          </Row>
+        ) : null}
       </Panel>
 
       <Panel className="flex max-w-3xl flex-col gap-1 p-5">
@@ -125,7 +127,7 @@ export function SettingsScreen(): ReactNode {
         <p className="text-muted">
           {t.appName} · {t.settings.version(__APP_VERSION__)}
         </p>
-        {snapshot.isSampleData ? <p className="text-muted">{t.settings.prototype}</p> : null}
+        <p className="text-muted">{snapshot.isSampleData ? t.settings.prototype : t.local.about}</p>
       </Panel>
     </>
   );
