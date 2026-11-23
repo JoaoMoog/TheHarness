@@ -20,6 +20,7 @@ import { matchesShortcut } from '@shared/rules/shortcut';
 import { sectionOf } from '@shared/routes';
 import type { Route, ScreenId } from '@shared/routes';
 import { PickButton, PickedNotice } from '@/components/pick';
+import { Problems } from '@/components/problems';
 import { Button, Select, cx } from '@/components/ui';
 import { useApp, useMediaQuery, useSystemFilter } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
@@ -334,6 +335,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         <main className="gutter relative min-h-0 flex-1 overflow-y-auto pt-7 pb-16">
           <div className="mx-auto flex max-w-[70rem] flex-col gap-6">
             {isWide ? null : <SampleNotice />}
+            <Problems />
             {children}
           </div>
         </main>

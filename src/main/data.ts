@@ -1,0 +1,68 @@
+import { ipcMain } from 'electron';
+import type { BrowserWindow } from 'electron';
+import { CHANNELS, DATA_METHODS } from '@shared/desktop';
+import type { DataMethod, DataReply, Pictured } from '@shared/desktop';
+import { createEngine } from '@shared/engine/engine';
+import type { Engine } from '@shared/engine/engine';
+import { createMemoryStore } from '@shared/engine/memory';
+import { dataDir } from './paths';
+import { createJsonStore } from './store/jsonStore';
+
+/**
+ * The person's data, on this side of the bridge: the engine that keeps it in
+ * a file, and the two questions a window may ask about it ("what is there?"
+ * and "do this"). Every answer carries the picture as it was right after, so
+ * a window never shows something older than what it was just told.
+ */
+
+let engine: Engine | null = null;
+let revision = 0;
+
+/** Opens the data file. Call once, before any window exists. */
+export async function openData(): Promise<Engine> {
+  const onSaveFailed = (error: unknown): void => {
+    console.error('could not keep the data', error);
+    engine?.setProblem({ kind: 'data-not-kept' }, true);
+  };
+  try {
+    engine = await createEngine({ store: createJsonStore({ dir: dataDir() }), onSaveFailed });
+  } catch (error) {
+    // The folder cannot even be opened. The app still works, and says that nothing will be kept.
+    console.error('could not open the data', error);
+    engine = await createEngine({ store: createMemoryStore() });
+    engine.setProblem({ kind: 'data-not-kept' }, true);
+  }
+  return engine;
+}
+
+/** The engine, for the parts of the app that change the data themselves (a capture, for one). */
+export function data(): Engine {
+  if (!engine) throw new Error('The data was asked for before it was opened.');
+  return engine;
+}
+
+const picture = (): Pictured => ({ revision, snapshot: data().getSnapshot() });
+
+export function wireData(window: BrowserWindow): void {
+  const fromMainWindow = (event: Electron.IpcMainInvokeEvent): boolean =>
+    !window.isDestroyed() && event.sender.id === window.webContents.id;
+
+  ipcMain.handle(CHANNELS.dataLoad, (event): Pictured | null => (fromMainWindow(event) ? picture() : null));
+
+  ipcMain.handle(CHANNELS.dataCall, async (event, method: DataMethod, args: unknown[]): Promise<DataReply> => {
+    if (!fromMainWindow(event)) throw new Error('Not allowed from this window.');
+    const run = DATA_METHODS.includes(method) ? (data()[method] as ((...given: unknown[]) => Promise<unknown>) | undefined) : undefined;
+    if (!run || !Array.isArray(args)) throw new Error(`Unknown request "${String(method)}".`);
+    const result = await run(...args);
+    return { result, ...picture() };
+  });
+
+  // Whatever changes the data, a window that is open hears about it.
+  data().subscribe(() => {
+    revision += 1;
+    if (!window.isDestroyed()) window.webContents.send(CHANNELS.dataChanged, picture());
+  });
+}
+
+/** Resolves when everything changed so far is on the disk. */
+export const dataKept = (): Promise<void> => engine?.flush() ?? Promise.resolve();

@@ -18,8 +18,9 @@ export interface Launched {
  * all, as on a computer where it is missing; `'real'` leaves the app to find
  * the reader built for Windows, as an installed app does.
  */
-export async function launchApp(reader: string | null = 'ok'): Promise<Launched> {
-  const dataDir = await mkdtemp(join(tmpdir(), 'harness-test-'));
+export async function launchApp(reader: string | null = 'ok', kept?: { dataDir: string }): Promise<Launched> {
+  // A fresh folder each time, unless the test is about what stays from one start to the next.
+  const dataDir = kept?.dataDir ?? (await mkdtemp(join(tmpdir(), 'harness-test-')));
   const env: Record<string, string> = {
     ...(process.env as Record<string, string>),
     HARNESS_TEST: '1',

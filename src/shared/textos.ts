@@ -607,6 +607,25 @@ export const t = {
     saved: (name: string) => `${name} salvo.`,
   },
 
+  /** Something wrong with the app itself, said plainly, with what was done about it. */
+  problems: {
+    label: 'Avisos do app',
+    dismiss: 'Entendi',
+    text: {
+      'data-restored':
+        'Não consegui ler seus dados e abri a cópia mais recente que estava boa. Mudanças feitas depois dela podem ter se perdido. O arquivo com problema foi guardado, sem alteração, na pasta de dados.',
+      'data-unreadable':
+        'Não consegui ler seus dados e não achei nenhuma cópia. O app começou vazio. O arquivo antigo foi guardado, sem alteração, na pasta de dados.',
+      'data-not-kept':
+        'Não estou conseguindo guardar no disco. O que você anotar agora pode não estar aqui amanhã. Confira o espaço livre e se a pasta de dados pode ser escrita.',
+      'reader-blocked':
+        'O leitor de texto não abriu neste computador; pode ser um bloqueio do antivírus ou da empresa. Ao pegar uma mensagem, o Harness guarda só o print.',
+    },
+    shortcutTaken: (name: string, keys: string) =>
+      `O atalho ${keys} (${name}) já está em uso por outro programa. Use o botão do app.`,
+    shortcutName: { capture: 'Anotar pedido', pick: 'Pegar mensagem' },
+  },
+
   /** Words for the app while nothing is connected: everything stays on this computer. */
   local: {
     keptHere: 'Tudo guardado neste computador',

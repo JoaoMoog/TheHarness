@@ -4,6 +4,7 @@ import { app, BrowserWindow, ipcMain, nativeTheme, shell } from 'electron';
 import { CHANNELS } from '@shared/desktop';
 import type { CaptureStatus, CaptureTestResult } from '@shared/desktop';
 import { cancelPicking, pickOnce, readerState, stopReader, warmUpReader } from './capture/pick';
+import { dataKept, openData, wireData } from './data';
 import { configureDataLocation, diagnosticsDir } from './paths';
 import { keepShortcutsAlive, registerShortcut, releaseShortcuts } from './shortcuts';
 
@@ -175,8 +176,11 @@ if (!app.requestSingleInstanceLock()) {
     window.focus();
   });
 
-  void app.whenReady().then(() => {
+  void app.whenReady().then(async () => {
+    // The data is read before anything is shown, so the first screen is already the person's own.
+    await openData();
     const window = createMainWindow();
+    wireData(window);
     wireCapture(window);
     if (isSmokeRun) void runSmokeCheck(window);
 
@@ -187,6 +191,17 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
+  });
+
+  // Nothing typed in the last instant is lost: the app leaves only when it is on the disk.
+  let kept = false;
+  app.on('before-quit', (event) => {
+    if (kept) return;
+    event.preventDefault();
+    void dataKept().finally(() => {
+      kept = true;
+      app.quit();
+    });
   });
 
   app.on('will-quit', () => {

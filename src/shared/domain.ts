@@ -270,8 +270,12 @@ export interface AzureProject {
 /** Something wrong with the app itself that the person should know about. */
 export type AppProblem =
   | { kind: 'shortcut-taken'; shortcut: 'capture' | 'pick' }
+  /** The data file could not be read; an earlier copy was used, so the latest changes may be missing. */
   | { kind: 'data-restored' }
+  /** The data file could not be read and there was no copy; the app started empty. The file was set aside. */
   | { kind: 'data-unreadable' }
+  /** Writing the data file is failing: what is on the screen may not be there tomorrow. */
+  | { kind: 'data-not-kept' }
   | { kind: 'reader-blocked' };
 
 export interface Settings {
