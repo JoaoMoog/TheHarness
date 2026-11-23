@@ -1,10 +1,16 @@
 name: ci
 
+# The working branches are listed so the checks run before anything reaches main.
 on:
   push:
-    branches: [main]
+    branches: [main, 'ccr-**']
   pull_request:
   workflow_dispatch:
+
+# A newer push makes the older run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -14,8 +20,8 @@ jobs:
     name: Types, rules and screens
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
@@ -24,7 +30,8 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:ui
-      - uses: actions/upload-artifact@v4
+      - run: npm run build:prototype
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: interface-test-results
@@ -32,15 +39,11 @@ jobs:
           retention-days: 7
 
   desktop:
-    name: Desktop app opens (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
+    name: Desktop app opens
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm

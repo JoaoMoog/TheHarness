@@ -3,6 +3,7 @@ out/
 dist/
 dist-web/
 dist-prototype/
+release/
 test-results/
 playwright-report/
 *.log

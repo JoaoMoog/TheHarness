@@ -1,0 +1,53 @@
+name: windows
+
+# Builds the Windows installer and checks that the installed program opens.
+# Windows machines cost more to run, so this only starts when something that
+# ends up inside the installer has changed.
+on:
+  push:
+    branches: [main, 'ccr-**']
+    paths:
+      - 'src/**'
+      - 'native/**'
+      - 'resources/**'
+      - 'build/**'
+      - 'scripts/**'
+      - 'tests/win/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'electron-builder.yml'
+      - 'electron.vite.config.ts'
+      - '.github/workflows/windows.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    name: Installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Build the installer
+        run: npx electron-builder --win nsis --x64 --publish never
+      - name: The packaged program opens
+        run: node scripts/smoke-electron.mjs
+        env:
+          HARNESS_EXE: release/win-unpacked/Harness.exe
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Harness-Windows
+          path: release/Harness-Setup-*.exe
+          if-no-files-found: error
+          retention-days: 5

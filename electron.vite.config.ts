@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'electron-vite';
+import { APP_VERSION } from './scripts/app-version';
 import { contentSecurityPolicy } from './scripts/vite-csp';
 
 const at = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
@@ -28,6 +29,7 @@ export default defineConfig({
   },
   renderer: {
     resolve: { alias },
+    define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
     plugins: [react(), tailwindcss(), contentSecurityPolicy()],
   },
 });

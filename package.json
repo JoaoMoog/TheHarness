@@ -1,9 +1,10 @@
 {
   "name": "harness",
   "productName": "Harness",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Mesa de controle para organizar tarefas, subidas e pipelines.",
+  "author": "Harness",
   "license": "MIT",
   "type": "module",
   "main": "./out/main/index.js",
@@ -21,17 +22,14 @@
     "test": "vitest run",
     "test:ui": "playwright test",
     "smoke:electron": "node scripts/smoke-electron.mjs",
-    "check": "npm run typecheck && npm test && npm run build:web && npm run test:ui"
+    "check": "npm run typecheck && npm test && npm run build:web && npm run test:ui && npm run build:prototype",
+    "icons": "node scripts/make-icons.mjs",
+    "dist:win": "electron-vite build && electron-builder --win nsis --x64 --publish never"
   },
-  "dependencies": {
+  "devDependencies": {
     "@fontsource-variable/inter": "5.3.0",
     "@fontsource-variable/overpass": "5.3.0",
     "@fontsource-variable/overpass-mono": "5.3.0",
-    "lucide-react": "1.77.0",
-    "react": "18.3.1",
-    "react-dom": "18.3.1"
-  },
-  "devDependencies": {
     "@playwright/test": "1.63.0",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "^22.0.0",
@@ -39,7 +37,11 @@
     "@types/react-dom": "18.3.7",
     "@vitejs/plugin-react": "6.3.0",
     "electron": "45.4.1",
+    "electron-builder": "26.18.0",
     "electron-vite": "6.0.0",
+    "lucide-react": "1.77.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "vite": "8.3.8",

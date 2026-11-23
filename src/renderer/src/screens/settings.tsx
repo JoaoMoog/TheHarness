@@ -8,7 +8,6 @@ import { useThemeChoice } from '@/lib/theme';
 import type { ThemeChoice } from '@/lib/theme';
 import { t } from '@/textos';
 
-const APP_VERSION = '0.1.0';
 
 /** One adjustable thing: what it is on the left, the control on the right. */
 function Row({
@@ -116,7 +115,7 @@ export function SettingsScreen(): ReactNode {
       <Panel className="flex max-w-3xl flex-col gap-1 p-5">
         <h2 className="text-base font-semibold">{t.settings.about}</h2>
         <p className="text-muted">
-          {t.appName} · {t.settings.version(APP_VERSION)}
+          {t.appName} · {t.settings.version(__APP_VERSION__)}
         </p>
         {snapshot.isSampleData ? <p className="text-muted">{t.settings.prototype}</p> : null}
       </Panel>

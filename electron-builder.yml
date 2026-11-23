@@ -1,0 +1,40 @@
+# How the Windows installer is put together. Built on Windows by
+# .github/workflows/windows.yml; run locally with `npm run dist:win`.
+
+# The app's identity on Windows. Changing it later would install a second copy.
+appId: dev.harness.desktop
+productName: Harness
+
+directories:
+  output: release
+  buildResources: build
+
+# The interface and the main process are already bundled into out/.
+files:
+  - out/**/*
+  - package.json
+
+# Read by other programs (the tray, helper tools), so they stay outside the app archive.
+extraResources:
+  - from: resources/icons
+    to: icons
+
+npmRebuild: false
+publish: null
+
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+
+# Installs for the current person only, so it needs no administrator.
+nsis:
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  runAfterFinish: true
+  deleteAppDataOnUninstall: false
+  artifactName: Harness-Setup-${version}.${ext}

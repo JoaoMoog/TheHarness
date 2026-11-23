@@ -3,6 +3,9 @@ import { app, BrowserWindow, nativeTheme, shell } from 'electron';
 
 /** `--smoke` opens the window hidden, checks that the interface rendered, and exits. */
 const isSmokeRun = process.argv.includes('--smoke');
+
+/** The app's identity on Windows; the same value as `appId` in electron-builder.yml. */
+const APP_ID = 'dev.harness.desktop';
 const SMOKE_TIMEOUT_MS = 20_000;
 
 const rendererDevUrl = process.env['ELECTRON_RENDERER_URL'];
@@ -88,6 +91,8 @@ async function runSmokeCheck(window: BrowserWindow): Promise<void> {
   console.log(`smoke: ${JSON.stringify(result)}`);
   app.exit(result.ok && result.desktop ? 0 : 1);
 }
+
+app.setAppUserModelId(APP_ID);
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
