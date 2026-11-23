@@ -16,7 +16,7 @@ export interface PickedMessage {
   how: 'message' | 'named' | 'nothing';
 }
 
-/** Above this share of the screen, a named element is a whole panel, not something somebody wrote. */
+/** Above this share of its window (or of the screen), a named element is a whole panel, not something somebody wrote. */
 const TOO_BIG = 0.5;
 
 function flatten(node: UiNode, into: UiNode[] = []): UiNode[] {
@@ -131,11 +131,14 @@ function chatMessage(reading: ReadReply): PickedMessage | undefined {
 /** Anything else with a name: a line in a document, a cell, a paragraph on a page. */
 function namedElement(reading: ReadReply): PickedMessage | undefined {
   const screen = reading.monitor ? reading.monitor.w * reading.monitor.h : Number.POSITIVE_INFINITY;
+  const frame = reading.window?.rect ? reading.window.rect[2] * reading.window.rect[3] : Number.POSITIVE_INFINITY;
+  // On a big screen a small window is still a whole window: its title is not what the person meant.
+  const limit = Math.min(screen, frame) * TOO_BIG;
   for (const node of reading.path) {
     const text = clean(node.name);
     if (!text) continue;
     const area = node.rect ? node.rect[2] * node.rect[3] : 0;
-    if (area > screen * TOO_BIG) break;
+    if (area > limit) break;
     return { text, rect: node.rect ?? undefined, how: 'named' };
   }
   return undefined;

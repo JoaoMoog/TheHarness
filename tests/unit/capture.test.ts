@@ -74,6 +74,13 @@ describe('understanding what was clicked', () => {
       rect: [100, 200, 400, 20],
       how: 'named',
     });
+    // On a big screen, a small window's own title is still not something somebody wrote.
+    const title: UiNode = { type: 'Pane', id: '', cls: 'RootView', name: 'Conversa | Programa', rect: [48, 71, 884, 521] };
+    const small = { cls: 'Chrome_WidgetWin_1', title: 'Conversa | Programa', process: 'programa', rect: [40, 40, 900, 560] as [number, number, number, number] };
+    const big = { x: 0, y: 0, w: 3840, h: 2160, scale: 1 };
+    expect(parseReading({ ...base, monitor: big, window: small, path: [{ ...paragraph, name: '' }, title] })).toEqual({ text: '', how: 'nothing' });
+    expect(parseReading({ ...base, monitor: big, window: small, path: [paragraph, title] }).how).toBe('named');
+
     // Nothing small has a name: the page's own name is not what the person meant.
     const unnamed: UiNode = { ...paragraph, name: '' };
     expect(parseReading({ ...base, path: [unnamed, page] })).toEqual({ text: '', how: 'nothing' });

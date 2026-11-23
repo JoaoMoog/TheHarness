@@ -55,6 +55,32 @@ function askReader(command: Record<string, unknown>): Promise<Record<string, unk
   });
 }
 
+/** Kept by the workflow and shown in its log: a real reading to look at when a test fails, and to use as a sample. */
+function keep(name: string, reply: Record<string, unknown> | undefined): void {
+  mkdirSync(at('../../test-results'), { recursive: true });
+  writeFileSync(at(`../../test-results/${name}`), `${JSON.stringify(reply, null, 1)}\n`);
+  console.log(`${name}: ${JSON.stringify(reply).slice(0, 12_000)}`);
+}
+
+/** The reply is a reading of the fake conversation's first message, and the app understands it. */
+function expectTheMessage(reply: Record<string, unknown> | undefined, where: FakeChat): void {
+  expect(reply).toMatchObject({ ok: true });
+  const reading = reply as unknown as ReadReply;
+  expect(JSON.stringify(reading)).toContain('message-body-1001');
+  expect(reading.anchorIndex).toBeGreaterThanOrEqual(0);
+  expect(reading.window?.title).toContain('Conversa de teste');
+  expect(reading.monitor?.w).toBeGreaterThan(0);
+
+  const message = parseReading(reading);
+  expect(message).toMatchObject({ how: 'message', from: 'Marina Duarte', text: 'No extrato em PDF, o total precisa vir em negrito.' });
+  // The rectangle is on the screen, around the point that was asked about.
+  const [x, y, width, height] = message.rect!;
+  expect(where.point.x).toBeGreaterThanOrEqual(x);
+  expect(where.point.x).toBeLessThan(x + width);
+  expect(where.point.y).toBeGreaterThanOrEqual(y);
+  expect(where.point.y).toBeLessThan(y + height);
+}
+
 describe.skipIf(!canRun)('the Windows screen reader', () => {
   it('says hello, and that it can see other windows', async () => {
     const [hello, reply] = await askReader({ cmd: 'nonsense' });
@@ -62,35 +88,32 @@ describe.skipIf(!canRun)('the Windows screen reader', () => {
     expect(reply).toMatchObject({ id: 1, ok: false, error: 'exception' });
   });
 
-  it('reads the message under a point in a browser-based window, and the app understands it', async () => {
+  it('reads a window that was never asked to describe itself: it asks, waits and reads', async () => {
     chat = await openFakeChat();
-    const [, woke] = await askReader({ cmd: 'wake', at: chat.point });
-    console.log(`fake chat: ${JSON.stringify({ point: chat.point, scale: chat.scale, display: chat.display })} wake: ${JSON.stringify(woke)}`);
-    expect(woke).toMatchObject({ ok: true });
+    const [, reply] = await askReader({ cmd: 'read', at: chat.point, skipPids: [], ...READ_DEFAULTS, budgetMs: 6000 });
+    keep('reader-cold.json', reply);
+    expectTheMessage(reply, chat);
+  }, 120_000);
+
+  it('gets a window ready ahead of time, and then reads it', async () => {
+    // A new window, which has described nothing yet.
+    chat?.close();
+    chat = await openFakeChat();
+
+    // Told to look through that window, it finds whatever is behind it, and leaves the window alone.
+    const [, behind] = await askReader({ cmd: 'wake', at: chat.point, skipPids: [chat.pid] });
+    console.log(`wake behind: ${JSON.stringify(behind)}`);
+    expect(behind).toMatchObject({ ok: true });
+    expect(behind!['cls']).not.toBe('Chrome_WidgetWin_1');
+
+    const [, woke] = await askReader({ cmd: 'wake', at: chat.point, skipPids: [] });
+    console.log(`wake: ${JSON.stringify(woke)}`);
+    expect(woke).toMatchObject({ ok: true, cls: 'Chrome_WidgetWin_1' });
+    expect(woke!['windows']).toBeGreaterThan(0);
 
     const [, reply] = await askReader({ cmd: 'read', at: chat.point, skipPids: [], ...READ_DEFAULTS, budgetMs: 6000 });
-
-    // Kept by the workflow and shown in its log: a real reading to look at when this fails, and to use as a sample.
-    const written = JSON.stringify(reply, null, 1);
-    mkdirSync(at('../../test-results'), { recursive: true });
-    writeFileSync(at('../../test-results/reader-fake-chat.json'), `${written}\n`);
-    console.log(`reading: ${JSON.stringify(reply).slice(0, 12_000)}`);
-
-    expect(reply).toMatchObject({ ok: true });
-    const reading = reply as unknown as ReadReply;
-    expect(JSON.stringify(reading)).toContain('message-body-1001');
-    expect(reading.anchorIndex).toBeGreaterThanOrEqual(0);
-    expect(reading.window?.title).toContain('Conversa de teste');
-    expect(reading.monitor?.w).toBeGreaterThan(0);
-
-    const message = parseReading(reading);
-    expect(message).toMatchObject({ how: 'message', from: 'Marina Duarte', text: 'No extrato em PDF, o total precisa vir em negrito.' });
-    // The rectangle is on the screen, around the point that was asked about.
-    const [x, y, width, height] = message.rect!;
-    expect(chat.point.x).toBeGreaterThanOrEqual(x);
-    expect(chat.point.x).toBeLessThan(x + width);
-    expect(chat.point.y).toBeGreaterThanOrEqual(y);
-    expect(chat.point.y).toBeLessThan(y + height);
+    keep('reader-fake-chat.json', reply);
+    expectTheMessage(reply, chat);
   }, 120_000);
 
   it('answers through the app\'s own client the same way', async () => {

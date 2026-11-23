@@ -54,6 +54,14 @@ export interface ReaderHello {
   error?: string;
 }
 
+/** Gets the window under the mouse ready to be read. Sent again and again while the person aims. */
+export interface WakeRequest {
+  cmd: 'wake';
+  at: 'cursor' | ScreenPoint;
+  /** The app's own windows (its cover is on top of everything by then), to be looked through. */
+  skipPids: number[];
+}
+
 export interface ReadRequest {
   cmd: 'read';
   /** "cursor" lets the reader ask Windows where the mouse is, in its own units. */
@@ -83,6 +91,16 @@ export interface ReadReply {
   anchorIndex: number;
   /** The message and what is around it when one was found; otherwise what was under the mouse. */
   subtree: UiNode | null;
+  /** True when `subtree` was cut short by the limits asked for. */
+  truncated?: boolean;
+  /**
+   * With no message found over a browser page: how far inside the page the answer came from
+   * (-1 the frame around it, 0 the page's own window, 1 or more something in the page).
+   * -2 when that was not looked at.
+   */
+  webDepth?: number;
+  /** True when the reader had to ask the window to describe itself during this read. */
+  woke?: boolean;
   attempts: number;
   ms: number;
 }

@@ -18,8 +18,14 @@ export interface ReaderTimings {
   readMs: number;
 }
 
-/** A read may use the whole of `READ_DEFAULTS.budgetMs` and still needs time to report back. */
-const TIMINGS: ReaderTimings = { helloMs: 3000, wakeMs: 3000, readMs: READ_DEFAULTS.budgetMs + 1500 };
+/**
+ * The first start after the computer is turned on can take seconds (the system checks a program
+ * it has not seen yet). A read may use the whole of `READ_DEFAULTS.budgetMs` and still needs
+ * time to report back.
+ */
+const TIMINGS: ReaderTimings = { helloMs: 8000, wakeMs: 3000, readMs: READ_DEFAULTS.budgetMs + 1500 };
+/** A reader that did not start is not tried again for this long, so a blocked one does not slow every capture. */
+const RETRY_START_MS = 30_000;
 /** A reader that sends nonsense is not trusted with more. */
 const MAX_LINE = 1_000_000;
 
@@ -36,6 +42,9 @@ export class ScreenReader {
   private readonly pending = new Map<number, Pending>();
   private sequence = 0;
   private lastError = '';
+  private waking = false;
+  /** When a failed start may be tried again. */
+  private notBefore = 0;
 
   private readonly timings: ReaderTimings;
 
@@ -61,6 +70,7 @@ export class ScreenReader {
   start(): Promise<ReaderHello | null> {
     if (!this.launch) return Promise.resolve(null);
     if (this.child && this.starting) return this.starting;
+    if (Date.now() < this.notBefore) return Promise.resolve(null);
 
     const launch = this.launch;
     this.starting = new Promise((resolve) => {
@@ -69,7 +79,10 @@ export class ScreenReader {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
-        if (!hello) this.stop();
+        if (!hello) {
+          this.notBefore = Date.now() + RETRY_START_MS;
+          this.stop();
+        }
         resolve(hello);
       };
       const timer = setTimeout(() => {
@@ -156,10 +169,17 @@ export class ScreenReader {
   /**
    * Asks the window under the mouse to get its contents ready to be read.
    * Chat apps built on a browser only do that when asked, and it takes a
-   * moment, so this is called as soon as the person says they want to pick.
+   * moment, so this is called while the person aims. `skipPids` are the
+   * app's own windows, which by then cover the screen and are looked through.
    */
-  async wake(): Promise<void> {
-    await this.ask({ cmd: 'wake' }, this.timings.wakeMs);
+  async wake(skipPids: number[] = []): Promise<void> {
+    if (this.waking) return;
+    this.waking = true;
+    try {
+      await this.ask({ cmd: 'wake', at: 'cursor', skipPids }, this.timings.wakeMs);
+    } finally {
+      this.waking = false;
+    }
   }
 
   /** What is under the mouse right now. */

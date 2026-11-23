@@ -32,10 +32,15 @@ export function wireCaptureTest(onResult: () => void): void {
   const capture = window.desktop?.capture;
   if (!capture || wired) return;
   wired = true;
-  void capture.status().then((status) => set({ status }));
+  const refresh = (): void => void capture.status().then((status) => set({ status }));
+  refresh();
   capture.onResult((result) => {
     set(result ? { running: false, result, cancelled: false } : { running: false, cancelled: true });
-    if (result) onResult();
+    if (result) {
+      // The reader may have failed, or recovered, during this capture.
+      refresh();
+      onResult();
+    }
   });
 }
 

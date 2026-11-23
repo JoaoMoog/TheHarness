@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { app, BrowserWindow, ipcMain, nativeTheme, shell } from 'electron';
 import { CHANNELS } from '@shared/desktop';
 import type { CaptureStatus, CaptureTestResult } from '@shared/desktop';
-import { pickOnce, readerInstalled, stopReader } from './capture/pick';
+import { pickOnce, readerState, stopReader, warmUpReader } from './capture/pick';
 import { configureDataLocation, diagnosticsDir } from './paths';
 import { keepShortcutsAlive, registerShortcut, releaseShortcuts } from './shortcuts';
 
@@ -138,9 +138,9 @@ function wireCapture(window: BrowserWindow): void {
   const fromMainWindow = (event: Electron.IpcMainInvokeEvent): boolean =>
     !window.isDestroyed() && event.sender.id === window.webContents.id;
 
-  ipcMain.handle(CHANNELS.captureStatus, (event): CaptureStatus | null =>
+  ipcMain.handle(CHANNELS.captureStatus, async (event): Promise<CaptureStatus | null> =>
     fromMainWindow(event)
-      ? { reader: readerInstalled() ? 'ready' : 'unavailable', shortcut: { keys: PICK_SHORTCUT, registered: pickShortcutRegistered } }
+      ? { reader: await readerState(), shortcut: { keys: PICK_SHORTCUT, registered: pickShortcutRegistered } }
       : null,
   );
   ipcMain.handle(CHANNELS.captureStart, (event) => {
@@ -157,6 +157,7 @@ function wireCapture(window: BrowserWindow): void {
     pickShortcutRegistered = registerShortcut(PICK_SHORTCUT, () => void runPick(window));
     keepShortcutsAlive();
   }
+  if (!isSmokeRun) warmUpReader();
 }
 
 configureDataLocation();

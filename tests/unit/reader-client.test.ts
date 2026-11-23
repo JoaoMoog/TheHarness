@@ -60,6 +60,29 @@ describe('talking to the screen reader', () => {
     expect(await screen.read([])).toMatchObject({ ok: false, error: 'unavailable' });
   });
 
+  it('does not keep trying a reader that failed to start: the next captures answer at once', async () => {
+    const screen = new ScreenReader({ command: process.execPath, args: [FAKE] }, { ...QUICK, helloMs: 300 });
+    readers.push(screen);
+    process.env['FAKE_READER'] = 'mute';
+    expect(await screen.start()).toBeNull();
+
+    // Even a reader that would work now is left alone for a while.
+    process.env['FAKE_READER'] = 'ok';
+    const started = Date.now();
+    expect(await screen.read([])).toMatchObject({ ok: false, error: 'unavailable' });
+    await screen.wake([1234]);
+    expect(Date.now() - started).toBeLessThan(200);
+  });
+
+  it('asks to wake one window at a time, looking through the app\'s own windows', async () => {
+    const screen = reader('ok');
+    await screen.start();
+    // Three requests in a row while the first is still out: only one is sent.
+    await Promise.all([screen.wake([1234]), screen.wake([1234]), screen.wake([1234])]);
+    const reading = await screen.read([1234]);
+    expect(reading.ok && reading.attempts).toBe(1);
+  });
+
   it('stops a reader that takes too long, and starts a fresh one for the next request', async () => {
     const screen = reader('slow');
     expect(await screen.read([])).toEqual({ ok: false, error: 'timeout' });

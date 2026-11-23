@@ -22,13 +22,33 @@ import { captureDisplay } from './screenshot';
 const SETTLE_MS = 60;
 /** The print shown back to the person is small; the full one is on disk. */
 const PREVIEW_WIDTH = 720;
+/** While the person aims, whatever is under the mouse is asked to get ready, this often. */
+const WAKE_EVERY_MS = 350;
+/** How long a question about the reader waits for it to finish starting. */
+const STATE_WAIT_MS = 1500;
 
 const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 const reader = createScreenReader();
 let picking = false;
+let warmUp: Promise<unknown> | null = null;
 
-export const readerInstalled = (): boolean => reader.installed;
+/**
+ * Starts the reader ahead of time. Its first start after the computer is
+ * turned on can take seconds, which is better spent before the first pick.
+ */
+export function warmUpReader(): void {
+  if (reader.installed) warmUp = reader.start();
+}
+
+/** Whether text can be read here: there may be no reader, or it may have failed to start. */
+export async function readerState(): Promise<'ready' | 'unavailable' | 'blocked'> {
+  if (!reader.installed) return 'unavailable';
+  if (!warmUp) return 'ready';
+  // Still starting counts as ready: the capture itself says so if it turns out otherwise.
+  const hello = await Promise.race([warmUp, delay(STATE_WAIT_MS).then(() => 'starting' as const)]);
+  return hello === null ? 'blocked' : 'ready';
+}
 
 export function stopReader(): void {
   reader.stop();
@@ -39,10 +59,12 @@ export async function pickOnce(): Promise<CaptureTestResult | null> {
   if (picking) return null;
   picking = true;
   try {
-    // While the person aims, the window under the mouse gets its contents ready.
-    void reader.wake();
-
-    const picked = await pickPoint();
+    // While the person aims, whatever is under the mouse gets its contents ready to be read.
+    // The app's own windows are looked through: by now its cover is on top of everything.
+    const own = [process.pid];
+    void reader.wake(own);
+    const waking = setInterval(() => void reader.wake(own), WAKE_EVERY_MS);
+    const picked = await pickPoint().finally(() => clearInterval(waking));
     if (!picked) return null;
 
     const started = Date.now();
@@ -53,6 +75,8 @@ export async function pickOnce(): Promise<CaptureTestResult | null> {
         ? reader.read([process.pid])
         : Promise.resolve<Reading>({ ok: false, error: 'unavailable', detail: 'no reader on this computer' }),
     ]);
+    // A reader that failed now is tried again from scratch the next time anyone asks about it.
+    if (!reading.ok && reading.error === 'unavailable' && reader.installed) warmUp = reader.start();
 
     const message = reading.ok ? parseReading(reading) : { text: '', how: 'nothing' as const };
     const bitmap = screenshot?.getSize();

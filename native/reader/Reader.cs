@@ -80,6 +80,21 @@ namespace Harness
         public static extern bool EnumChildWindows(IntPtr parent, EnumProc callback, IntPtr parameter);
 
         [DllImport("user32.dll")]
+        public static extern bool EnumWindows(EnumProc callback, IntPtr parameter);
+
+        [DllImport("user32.dll")]
+        public static extern bool IsWindowVisible(IntPtr window);
+
+        [DllImport("user32.dll")]
+        public static extern bool IsIconic(IntPtr window);
+
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+        public static extern int GetWindowLong(IntPtr window, int index);
+
+        [DllImport("dwmapi.dll")]
+        public static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
+
+        [DllImport("user32.dll")]
         public static extern IntPtr SendMessageTimeout(
             IntPtr window, uint message, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result);
 
@@ -96,12 +111,25 @@ namespace Harness
     internal static class Program
     {
         private const int Protocol = 1;
-        private const string Version = "0.1.0";
+        private const string Version = "0.2.0";
 
         private const uint GaRoot = 2;
         private const uint WmGetObject = 0x003D;
         private const uint SmtoAbortIfHung = 0x0002;
         private static readonly IntPtr ObjIdClient = new IntPtr(-4);
+        private const int GwlExStyle = -20;
+        private const int WsExTransparent = 0x20;
+        private const int WsExLayered = 0x80000;
+        private const int DwmwaCloaked = 14;
+
+        /// <summary>The window every browser-based program shows its page in.</summary>
+        private const string WebContentClass = "Chrome_RenderWidgetHostHWND";
+
+        /// <summary>A window that was just asked to describe itself is not asked again this soon.</summary>
+        private const int WakeAgainMs = 4000;
+
+        private static IntPtr lastWoken = IntPtr.Zero;
+        private static readonly Stopwatch SinceWoken = new Stopwatch();
 
         /// <summary>How far up from the clicked element the way to its window is followed.</summary>
         private const int MaxChain = 40;
@@ -339,12 +367,104 @@ namespace Harness
             return window == IntPtr.Zero ? IntPtr.Zero : Native.GetAncestor(window, GaRoot);
         }
 
+        private static bool Contains(Native.RECT rect, Native.POINT point)
+        {
+            return point.X >= rect.Left && point.X < rect.Right && point.Y >= rect.Top && point.Y < rect.Bottom;
+        }
+
+        private static bool IsCloaked(IntPtr window)
+        {
+            try
+            {
+                int cloaked;
+                return Native.DwmGetWindowAttribute(window, DwmwaCloaked, out cloaked, sizeof(int)) == 0 && cloaked != 0;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// The window a click at this point would land on, looking through the
+        /// windows of the processes given (the app's own cover is one) and
+        /// through windows that are not really there: hidden, minimized,
+        /// cloaked, or made to let clicks pass.
+        /// </summary>
+        private static IntPtr TopWindowAt(Native.POINT point, HashSet<uint> skip)
+        {
+            IntPtr found = IntPtr.Zero;
+
+            // Windows are listed from the one in front to the one at the back.
+            Native.EnumWindows(
+                delegate(IntPtr window, IntPtr parameter)
+                {
+                    if (!Native.IsWindowVisible(window) || Native.IsIconic(window))
+                    {
+                        return true;
+                    }
+
+                    Native.RECT rect;
+                    if (!Native.GetWindowRect(window, out rect) || !Contains(rect, point))
+                    {
+                        return true;
+                    }
+
+                    int style = Native.GetWindowLong(window, GwlExStyle);
+                    bool clickThrough = (style & WsExTransparent) != 0 && (style & WsExLayered) != 0;
+                    if (clickThrough || skip.Contains(ProcessOf(window)) || IsCloaked(window))
+                    {
+                        return true;
+                    }
+
+                    found = window;
+                    return false;
+                },
+                IntPtr.Zero);
+            return found;
+        }
+
+        private static bool IsBrowserWindow(IntPtr window)
+        {
+            return ClassOf(window).StartsWith("Chrome_", StringComparison.Ordinal);
+        }
+
+        /// <summary>The browser page under the point in this window, if the window shows one there.</summary>
+        private static IntPtr WebContentAt(IntPtr root, Native.POINT point)
+        {
+            IntPtr found = IntPtr.Zero;
+            if (root == IntPtr.Zero)
+            {
+                return found;
+            }
+
+            int seen = 0;
+            Native.EnumChildWindows(
+                root,
+                delegate(IntPtr child, IntPtr parameter)
+                {
+                    seen++;
+                    Native.RECT rect;
+                    if (Native.IsWindowVisible(child) && ClassOf(child) == WebContentClass
+                        && Native.GetWindowRect(child, out rect) && Contains(rect, point))
+                    {
+                        found = child;
+                        return false;
+                    }
+
+                    return seen < 3000;
+                },
+                IntPtr.Zero);
+            return found;
+        }
+
         /// <summary>
         /// Programs built on a browser (Teams among them) only describe their
         /// contents when something asks. This asks: the old way, with a message
         /// every such program answers, and the new way, by looking at the
         /// content through UI Automation. Building the description takes the
         /// program a moment, so this is called before the person clicks.
+        /// Other programs already describe themselves and are left alone.
         /// </summary>
         private static int WakeWindow(IntPtr root)
         {
@@ -354,13 +474,24 @@ namespace Harness
             }
 
             List<IntPtr> windows = new List<IntPtr>();
-            windows.Add(root);
+            if (IsBrowserWindow(root))
+            {
+                windows.Add(root);
+            }
+
+            int seen = 0;
             Native.EnumChildWindows(
                 root,
                 delegate(IntPtr child, IntPtr parameter)
                 {
-                    windows.Add(child);
-                    return windows.Count < 300;
+                    seen++;
+                    // A page that is not showing (another tab, another chat) is not asked.
+                    if (Native.IsWindowVisible(child) && IsBrowserWindow(child))
+                    {
+                        windows.Add(child);
+                    }
+
+                    return seen < 3000 && windows.Count < 60;
                 },
                 IntPtr.Zero);
 
@@ -372,11 +503,6 @@ namespace Harness
 
             foreach (IntPtr window in windows)
             {
-                if (window != root && !ClassOf(window).StartsWith("Chrome_", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
                 try
                 {
                     // Asking for a name is what makes the program start describing its contents.
@@ -397,13 +523,28 @@ namespace Harness
             return windows.Count;
         }
 
+        /// <summary>
+        /// Gets the window under the point ready to be read. The app calls this
+        /// again and again while the person aims, with its own cover on top, so
+        /// the cover is looked through and a window is only asked once in a while.
+        /// </summary>
         private static Dictionary<string, object> Wake(Dictionary<string, object> command)
         {
             Stopwatch clock = Stopwatch.StartNew();
-            int windows = WakeWindow(RootWindowAt(PointOf(command)));
+            IntPtr root = TopWindowAt(PointOf(command), PidsOf(command, "skipPids"));
+            bool justAsked = root == lastWoken && SinceWoken.IsRunning && SinceWoken.ElapsedMilliseconds < WakeAgainMs;
+            int windows = 0;
+            if (root != IntPtr.Zero && !justAsked)
+            {
+                windows = WakeWindow(root);
+                lastWoken = root;
+                SinceWoken.Restart();
+            }
+
             Dictionary<string, object> reply = new Dictionary<string, object>();
             reply["ok"] = true;
             reply["windows"] = windows;
+            reply["cls"] = root == IntPtr.Zero ? "" : ClassOf(root);
             reply["ms"] = (int)clock.ElapsedMilliseconds;
             return reply;
         }
@@ -549,26 +690,22 @@ namespace Harness
         }
 
         /// <summary>
-        /// True when what answered was the window that hosts a browser's
-        /// content, not the content: the program has not described it yet.
+        /// How far inside a browser page the answer came from: -1 when it came
+        /// from outside (the frame around the page answered), 0 when the page's
+        /// own window answered, 1 or more when something in the page did.
         /// </summary>
-        private static bool IsUnreadyBrowser(AutomationElement element)
+        private static int DepthInWebContent(List<AutomationElement> chain)
         {
-            try
+            for (int index = 0; index < chain.Count; index++)
             {
-                int handle = element.Current.NativeWindowHandle;
-                if (handle == 0)
+                AutomationElement element = chain[index];
+                if (Try(delegate { return element.Current.ClassName; }) == WebContentClass)
                 {
-                    return false;
+                    return index;
                 }
+            }
 
-                string cls = ClassOf(new IntPtr(handle));
-                return cls.StartsWith("Chrome_", StringComparison.Ordinal) || cls == "TeamsWebView";
-            }
-            catch (Exception)
-            {
-                return false;
-            }
+            return -1;
         }
 
         /* --------------------------------------------------------------- read */
@@ -593,6 +730,8 @@ namespace Harness
             string detail = "";
             int attempts = 0;
             bool woke = false;
+            // -2: the point is not over a browser page. Otherwise, see DepthInWebContent.
+            int webDepth = -2;
 
             while (true)
             {
@@ -624,7 +763,22 @@ namespace Harness
                         }
 
                         failure = chain.Count == 0 ? "no-element" : null;
-                        retry = anchorIndex < 0 && chain.Count > 0 && IsUnreadyBrowser(chain[0]);
+                        webDepth = -2;
+                        if (anchorIndex < 0 && chain.Count > 0 && WebContentAt(root, point) != IntPtr.Zero)
+                        {
+                            // Over a browser page, the answer has to come from inside the page.
+                            webDepth = DepthInWebContent(chain);
+                            if (webDepth <= 0)
+                            {
+                                // The frame answered: the program has not described the page yet.
+                                retry = true;
+                            }
+                            else if (webDepth == 1 && TypeOf(chain[0]) == "Document")
+                            {
+                                // Only the page as a whole: it may still be filling in. Worth a shorter wait.
+                                retry = clock.ElapsedMilliseconds < budget / 2;
+                            }
+                        }
                     }
                     catch (Exception error)
                     {
@@ -659,13 +813,17 @@ namespace Harness
             double windowHeight = hasWindowRect ? windowRect.Bottom - windowRect.Top : 0;
 
             // What is returned in full: the message and what is around it (who wrote it sits
-            // beside the text, not inside it), or, with no message in sight, what was clicked.
-            AutomationElement top = chain[Math.Max(anchorIndex, 0)];
-            if (anchorIndex >= 0)
+            // beside the text, not inside it). In a browser page with no message in sight, the
+            // same few steps up are taken, so an unknown kind of message can be studied later.
+            // Anywhere else, just what was clicked.
+            bool inPage = anchorIndex < 0 && webDepth >= 1;
+            int start = Math.Max(anchorIndex, 0);
+            AutomationElement top = chain[start];
+            if (anchorIndex >= 0 || inPage)
             {
-                for (int step = 1; step <= climbMax && anchorIndex + step < chain.Count; step++)
+                for (int step = 1; step <= climbMax && start + step < chain.Count; step++)
                 {
-                    AutomationElement candidate = chain[anchorIndex + step];
+                    AutomationElement candidate = chain[start + step];
                     string type = TypeOf(candidate);
                     if (type == "List" || type == "Window" || type == "Document")
                     {
@@ -682,8 +840,9 @@ namespace Harness
             }
 
             bool truncated = false;
-            int nodesLeft = anchorIndex >= 0 ? maxNodes : Math.Min(maxNodes, 60);
-            Dictionary<string, object> subtree = TreeOf(top, nameMax, anchorIndex >= 0 ? maxDepth : 3, ref nodesLeft, ref truncated);
+            int nodesLeft = anchorIndex >= 0 ? maxNodes : Math.Min(maxNodes, inPage ? 200 : 60);
+            int depth = anchorIndex >= 0 ? maxDepth : inPage ? Math.Min(maxDepth, 8) : 3;
+            Dictionary<string, object> subtree = TreeOf(top, nameMax, depth, ref nodesLeft, ref truncated);
 
             List<object> path = new List<object>();
             foreach (AutomationElement element in chain)
@@ -705,6 +864,8 @@ namespace Harness
             reply["anchorIndex"] = anchorIndex;
             reply["subtree"] = subtree;
             reply["truncated"] = truncated;
+            reply["webDepth"] = webDepth;
+            reply["woke"] = woke;
             reply["attempts"] = attempts;
             reply["ms"] = (int)clock.ElapsedMilliseconds;
             return reply;

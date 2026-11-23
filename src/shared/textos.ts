@@ -225,6 +225,9 @@ export const t = {
     shortcut: (keys: string) => `Atalho: ${keys}`,
     shortcutTaken: (keys: string) => `O atalho ${keys} já está em uso por outro programa. Use o botão.`,
     readerMissing: 'Neste computador o Harness guarda só o print. A leitura do texto funciona no Windows.',
+    readerNotFound: 'Neste computador o Harness guarda só o print. O leitor de texto não foi encontrado.',
+    readerBlocked:
+      'Neste computador o Harness guarda só o print. O leitor de texto não abriu; pode ser um bloqueio do antivírus ou da empresa.',
     cancelled: 'Captura cancelada.',
     result: 'O que eu peguei',
     how: {

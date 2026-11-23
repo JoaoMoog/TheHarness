@@ -20,6 +20,8 @@ export interface FakeChat {
   scale: number;
   /** The display the window is on, in the units windows use. */
   display: { x: number; y: number; width: number; height: number };
+  /** The process the window belongs to. */
+  pid: number;
   close(): void;
 }
 
@@ -52,7 +54,7 @@ export function openFakeChat(): Promise<FakeChat> {
       const message = JSON.parse(line) as Partial<FakeChat> & { error?: string };
       if (message.error || !message.point || !message.dip || !message.display) return giveUp(message.error ?? 'no point');
       clearTimeout(timer);
-      resolve({ point: message.point, dip: message.dip, scale: message.scale ?? 1, display: message.display, close });
+      resolve({ point: message.point, dip: message.dip, scale: message.scale ?? 1, display: message.display, pid: message.pid ?? 0, close });
     });
     child.on('error', (error) => giveUp(error.message));
     child.on('exit', (code, signal) => giveUp(`it closed (code ${code}, signal ${signal})`));

@@ -44,7 +44,11 @@ export function CaptureTestCard(): ReactNode {
         ) : null}
       </div>
 
-      {status?.reader === 'unavailable' ? <p className="text-sm text-muted">{c.readerMissing}</p> : null}
+      {status && status.reader !== 'ready' ? (
+        <p className="text-sm text-muted">
+          {status.reader === 'blocked' ? c.readerBlocked : window.desktop.platform === 'win32' ? c.readerNotFound : c.readerMissing}
+        </p>
+      ) : null}
 
       {/* Always on the page, so what arrives is announced. */}
       <div aria-live="polite" className="flex flex-col gap-4 empty:hidden">

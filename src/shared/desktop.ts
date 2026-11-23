@@ -22,8 +22,8 @@ export interface CaptureTestResult {
 }
 
 export interface CaptureStatus {
-  /** Whether this computer can read text from other windows. */
-  reader: 'ready' | 'unavailable';
+  /** Whether this computer can read text from other windows: yes, there is no reader, or it did not start. */
+  reader: 'ready' | 'unavailable' | 'blocked';
   shortcut: { keys: string; registered: boolean };
 }
 
