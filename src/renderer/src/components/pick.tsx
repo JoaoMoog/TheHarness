@@ -1,6 +1,7 @@
 import { MousePointerClick } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import type { CapturedImage } from '@shared/domain';
 import { tasksToOffer } from '@shared/rules/pending';
 import { messagePicture } from '@shared/sample/picture';
 import { CaptureToast } from '@/components/capture-toast';
@@ -39,32 +40,39 @@ export function PickButton({ compact = false, className }: { compact?: boolean; 
 
 /** Shows the notice for the message just picked, and takes it away in time. */
 export function PickedNotice(): ReactNode {
-  const { api, snapshot, picked, setPicked } = useApp();
+  const { picked } = useApp();
+  // Keyed by the message: a second pick while the first notice is still up starts from scratch.
+  return picked ? <NoticeFor key={picked} inboxId={picked} /> : null;
+}
+
+interface Shown {
+  id: string;
+  text: string;
+  from?: string;
+  image?: CapturedImage;
+}
+
+function NoticeFor({ inboxId }: { inboxId: string }): ReactNode {
+  const { api, snapshot, setPicked } = useApp();
   const [attachedTo, setAttachedTo] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
   // What was picked, kept while the notice is up even after it left the inbox.
-  const shown = useRef<{ id: string; text: string; from?: string; image?: { src: string; width: number; height: number } } | null>(
-    null,
-  );
+  const shown = useRef<Shown | null>(null);
 
-  const item = snapshot.inbox.find((candidate) => candidate.id === picked);
-  if (item && shown.current?.id !== item.id) {
+  const item = snapshot.inbox.find((candidate) => candidate.id === inboxId);
+  if (item && !shown.current) {
     shown.current = { id: item.id, text: item.text, from: item.from, image: item.images?.[0] };
   }
 
-  const dismiss = useCallback(() => {
-    shown.current = null;
-    setAttachedTo(null);
-    setPicked(null);
-  }, [setPicked]);
+  const dismiss = useCallback(() => setPicked(null), [setPicked]);
 
   useEffect(() => {
-    if (!picked || paused) return;
-    const timer = setTimeout(dismiss, attachedTo ? UNDO_MS : NOTICE_MS);
+    if (paused) return;
+    const timer = setTimeout(dismiss, attachedTo === null ? NOTICE_MS : UNDO_MS);
     return () => clearTimeout(timer);
-  }, [picked, paused, attachedTo, dismiss]);
+  }, [paused, attachedTo, dismiss]);
 
-  const current = picked ? shown.current : null;
+  const current = shown.current;
   if (!current) return null;
 
   return (

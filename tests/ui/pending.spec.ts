@@ -160,6 +160,25 @@ test.describe('picking a message (simulated where the app cannot see the screen)
     await expect(saved.getByRole('button', { name: /^Print da mensagem/ })).toBeVisible();
   });
 
+  test('a second message picked while the first notice is still up gets a notice of its own', async ({ page }) => {
+    await pickTheTotalMessage(page);
+    await notice(page).getByRole('group', { name: 'É pendência de:' }).getByRole('button', { name: 'Extrato em PDF' }).click();
+    await expect(notice(page)).toContainText('Virou pendência de “Extrato em PDF”.');
+    // The mouse rests on the notice, so it stays up.
+    await notice(page).hover();
+
+    await page.getByRole('button', { name: 'Pegar mensagem' }).click();
+    await page.getByRole('button', { name: /^Pegar a mensagem de Carlos Lima/ }).click();
+
+    await expect(notice(page)).toContainText('Guardado na Caixa de entrada');
+    await expect(notice(page)).toContainText('Carlos Lima: Na aprovação em lote');
+    await expect(notice(page).getByRole('button', { name: 'Desfazer' })).toHaveCount(0);
+    await notice(page).getByRole('button', { name: 'Só guardar' }).click();
+    await expect(notice(page)).toHaveCount(0);
+    // The first one stayed filed where it was put.
+    await expect(section(page, 'Pendências').getByRole('checkbox', { name: 'No extrato em PDF, o total precisa vir em negrito.' })).toBeVisible();
+  });
+
   test('"Descartar" throws it away', async ({ page }) => {
     await pickTheTotalMessage(page);
     await notice(page).getByRole('button', { name: 'Descartar' }).click();
