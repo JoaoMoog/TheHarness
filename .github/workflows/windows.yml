@@ -60,17 +60,18 @@ jobs:
           retention-days: 5
 
       # From here on: tests. The installer above is kept even when one of them fails.
+      # They run after a failure, but not after this run was cancelled by a newer one.
       - name: The reader reads a real window
-        if: always()
+        if: ${{ !cancelled() }}
         run: npm run test:reader
       - name: The app picks from the screen
-        if: always()
+        if: ${{ !cancelled() }}
         run: npm run test:desktop
       - name: Rules on Windows
-        if: always()
+        if: ${{ !cancelled() }}
         run: npm test
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: windows-test-results
           path: test-results/
