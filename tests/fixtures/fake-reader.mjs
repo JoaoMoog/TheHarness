@@ -7,25 +7,30 @@
 //   crash         dies at the first command
 //   blind         starts, but says it cannot see other windows
 //   mute          never says hello
+// FAKE_READER_MONITOR is the size of the screen it pretends to look at, and
+// FAKE_READER_SCALE multiplies every position, as on a screen with zoom.
 import { createInterface } from 'node:readline';
 
 const mode = process.env.FAKE_READER ?? 'ok';
 const [width, height] = (process.env.FAKE_READER_MONITOR ?? '1280x800').split('x').map(Number);
 const say = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
 
+const scale = Number(process.env.FAKE_READER_SCALE ?? 1);
+const at = (...rect) => rect.map((value) => value * scale);
+
 const N = 1763993400002;
-const text = { type: 'Text', id: '', cls: '', name: 'No extrato em PDF, o total precisa vir em negrito.', rect: [112, 132, 360, 20] };
-const content = { type: 'Group', id: `content-${N}`, cls: 'fui-ChatMessage__content', name: '', rect: [112, 132, 380, 24] };
-const body = { type: 'Group', id: `message-body-${N}`, cls: 'fui-ChatMessage__body', name: '', rect: [100, 124, 400, 36] };
-const author = { type: 'Text', id: `author-${N}`, cls: '', name: 'Marina Duarte', rect: [100, 100, 110, 18] };
-const time = { type: 'Text', id: `timestamp-${N}`, cls: '', name: '14:10', rect: [218, 100, 40, 18] };
-const wrapper = { type: 'Group', id: '', cls: '', name: '', rect: [60, 96, 460, 68] };
+const text = { type: 'Text', id: '', cls: '', name: 'No extrato em PDF, o total precisa vir em negrito.', rect: at(112, 132, 360, 20) };
+const content = { type: 'Group', id: `content-${N}`, cls: 'fui-ChatMessage__content', name: '', rect: at(112, 132, 380, 24) };
+const body = { type: 'Group', id: `message-body-${N}`, cls: 'fui-ChatMessage__body', name: '', rect: at(100, 124, 400, 36) };
+const author = { type: 'Text', id: `author-${N}`, cls: '', name: 'Marina Duarte', rect: at(100, 100, 110, 18) };
+const time = { type: 'Text', id: `timestamp-${N}`, cls: '', name: '14:10', rect: at(218, 100, 40, 18) };
+const wrapper = { type: 'Group', id: '', cls: '', name: '', rect: at(60, 96, 460, 68) };
 
 const reading = {
   ok: true,
   v: 1,
-  point: { x: 300, y: 140 },
-  monitor: { x: 0, y: 0, w: width, h: height, scale: 1 },
+  point: { x: 300 * scale, y: 140 * scale },
+  monitor: { x: 0, y: 0, w: width, h: height, scale },
   window: { cls: 'TeamsWebView', title: 'Marina Duarte | Microsoft Teams', process: 'ms-teams', rect: [0, 0, width, height] },
   path: [text, content, body, wrapper],
   anchorIndex: 1,

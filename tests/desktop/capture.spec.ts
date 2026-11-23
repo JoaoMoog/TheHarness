@@ -31,6 +31,14 @@ async function startPicking({ app, window }: Launched): Promise<Page> {
   return overlay;
 }
 
+/**
+ * Clicks on the cover. The click closes the very page it lands on, so the
+ * answer to "did the click go through?" may never come back; that is fine.
+ */
+async function clickCover(overlay: Page, x: number, y: number): Promise<void> {
+  await overlay.mouse.click(x, y).catch(() => undefined);
+}
+
 async function captureFolders(dataDir: string): Promise<string[]> {
   return readdir(join(dataDir, 'dados', 'diagnostico')).catch(() => []);
 }
@@ -57,7 +65,7 @@ test('a click on the screen is kept as a print and as text, and shown back', asy
   launched = await launchApp('ok');
   const { window, dataDir } = launched;
   const overlay = await startPicking(launched);
-  await overlay.mouse.click(300, 140);
+  await clickCover(overlay, 300, 140);
 
   await expect(result(window)).toContainText('Reconheci uma mensagem de conversa.');
   await expect(result(window)).toContainText('Marina Duarte');
@@ -108,7 +116,7 @@ test('without a reader the print is still kept, cut around the click', async () 
   await expect(window.getByText('Neste computador o Harness guarda só o print.')).toBeVisible();
 
   const overlay = await startPicking(launched);
-  await overlay.mouse.click(640, 400);
+  await clickCover(overlay, 640, 400);
 
   await expect(result(window)).toContainText('Não consegui ler o texto. O print foi guardado.');
   await expect(result(window)).toContainText('A leitura do texto não está disponível neste computador.');
@@ -122,7 +130,7 @@ test('without a reader the print is still kept, cut around the click', async () 
 test('a reader that hangs is cut short and the print is still kept', async () => {
   launched = await launchApp('slow');
   const overlay = await startPicking(launched);
-  await overlay.mouse.click(640, 400);
+  await clickCover(overlay, 640, 400);
 
   await expect(result(launched.window)).toContainText('A leitura demorou demais e foi interrompida.', { timeout: 15_000 });
   await expect(result(launched.window).getByRole('img', { name: 'Print do que foi pego' })).toBeVisible();
@@ -146,7 +154,7 @@ test('on Windows, a message in another program is read for real, from the click 
     // The person's mouse is on the message, and the click lands on that same spot of the cover.
     moveMouseTo(chat.point);
     const overlay = await startPicking(launched);
-    await overlay.mouse.click(chat.dip.x - chat.display.x, chat.dip.y - chat.display.y);
+    await clickCover(overlay, chat.dip.x - chat.display.x, chat.dip.y - chat.display.y);
 
     await expect(result(window)).toBeVisible({ timeout: 20_000 });
     const [folder] = await captureFolders(dataDir);

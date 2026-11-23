@@ -20,7 +20,7 @@ import { captureDisplay } from './screenshot';
 
 /** Time for the cover to really leave the screen before the picture is taken. */
 const SETTLE_MS = 60;
-/** The print shown back to the person is small; the full one is on disk. */
+/** The print shown back to the person is small, at most this wide in the units windows use; the full one is on disk. */
 const PREVIEW_WIDTH = 720;
 /** While the person aims, whatever is under the mouse is asked to get ready, this often. */
 const WAKE_EVERY_MS = 350;
@@ -103,13 +103,21 @@ export async function pickOnce(): Promise<CaptureTestResult | null> {
       },
     });
 
-    const preview = cropped && cropped.getSize().width > PREVIEW_WIDTH ? cropped.resize({ width: PREVIEW_WIDTH }) : cropped;
+    // The print is made of the screen's own pixels; on a screen with zoom there are more of
+    // them than the units a window is measured in, and it is shown at its real size.
+    const zoom = picked.display.scaleFactor || 1;
+    const widest = Math.round(PREVIEW_WIDTH * zoom);
+    const preview = cropped && cropped.getSize().width > widest ? cropped.resize({ width: widest, quality: 'best' }) : cropped;
+    const shown = preview?.getSize();
     return {
       at: now.toISOString(),
       how: message.how,
       text: message.text,
       from: message.from,
-      image: preview ? { src: preview.toDataURL(), ...preview.getSize() } : undefined,
+      image:
+        preview && shown
+          ? { src: preview.toDataURL(), width: Math.round(shown.width / zoom), height: Math.round(shown.height / zoom) }
+          : undefined,
       window: reading.ok && reading.window ? { title: reading.window.title, process: reading.window.process } : undefined,
       reader: reading.ok ? 'ok' : reading.error === 'unavailable' ? 'unavailable' : reading.error === 'timeout' ? 'timeout' : 'failed',
       ms,
