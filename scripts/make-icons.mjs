@@ -10,11 +10,11 @@ import { chromium } from '@playwright/test';
 const at = (path) => fileURLToPath(new URL(path, import.meta.url));
 
 const MARK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28">
-  <rect width="28" height="28" rx="7" fill="#2f5bd3"/>
+  <rect width="28" height="28" rx="7" fill="#195ab4"/>
   <path d="M7 19.5 L14 14 L21 8.5" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"/>
   <circle cx="7" cy="19.5" r="2.6" fill="#fff"/>
   <circle cx="14" cy="14" r="2.6" fill="#fff"/>
-  <circle cx="21" cy="8.5" r="2.6" fill="#2f5bd3" stroke="#fff" stroke-width="2"/>
+  <circle cx="21" cy="8.5" r="2.6" fill="#195ab4" stroke="#fff" stroke-width="2"/>
 </svg>`;
 
 /** A bitmap entry: 32-bit pixels bottom-up, followed by an (empty) transparency mask. */

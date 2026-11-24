@@ -32,6 +32,8 @@ export default defineConfig({
     define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
     plugins: [react(), tailwindcss(), contentSecurityPolicy()],
     build: {
+      // The libraries and fonts inside the interface, with their licences; the installer carries it.
+      license: { fileName: 'licencas-de-terceiros.md' },
       rolldownOptions: {
         // The app itself, the see-through page that catches one click on the screen,
         // and the little notice shown in a corner right after.

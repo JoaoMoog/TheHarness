@@ -25,6 +25,12 @@ extraResources:
   # The Windows screen reader, built by native/reader/build.ps1 (it is not kept in the repository).
   - from: resources/bin
     to: bin
+  # What the interface is built with, and under which licences: the list made by
+  # the build, and the one for the shadcn/ui components copied into the code.
+  - from: out/renderer/licencas-de-terceiros.md
+    to: licencas/licencas-de-terceiros.md
+  - from: src/renderer/src/components/ui/LICENSE-shadcn.txt
+    to: licencas/shadcn-ui.txt
 
 npmRebuild: false
 publish: null

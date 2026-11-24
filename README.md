@@ -19,6 +19,7 @@ O app está sendo feito em rodadas pequenas, cada uma para você testar.
 | 2 · App de verdade | Pedidos, pendências, tarefas e "onde parei" guardados no computador | entregue |
 | 2 · Captura ligada | Atalho → clique → pedido guardado com print → aviso no canto → pendência | entregue |
 | 3 · Conectar (0.4.0) | Azure DevOps pelo Azure CLI ou token, repositórios do computador, GitHub Copilot com "Testar IA", aba Administração, diagnóstico | para testar |
+| 3 · Visual novo (0.4.1) | Azul no estilo do BTG Pactual, letras Manrope e Inter, componentes do shadcn/ui. Tudo funciona igual à 0.4.0 | para testar |
 | 4 · Pré-validação (0.5.0) | A IA lê o código da tarefa; correções viram notas no segundo cérebro; seus cards do Azure viram tarefas | a fazer |
 | 5 · Criar card (0.6.0) | "Virar tarefa" cria o card no Azure, com prévia e confirmação | a fazer |
 | Depois | Branches, pipelines, subidas, homologação, VS Code | a fazer |
@@ -123,6 +124,34 @@ Não volte para a 0.3.0 depois de instalar a 0.4.0: a versão antiga não entend
 arquivo novo. Da 0.4.0 em diante, uma versão mais velha abre os dados só para
 leitura e avisa.
 
+## Visual novo (0.4.1)
+
+Só o visual mudou: as telas, os textos e o que cada botão faz continuam iguais
+à 0.4.0, no app e no protótipo.
+
+- **Cores.** Os azuis do guia de marca do BTG Pactual: `#195AB4` nos botões
+  principais, links e item ativo do menu; `#10408D` ao passar o mouse; textos
+  em azul-marinho. Verde, âmbar e vermelho só para estado, sempre com ícone e
+  texto. O tema escuro é azul-marinho, não preto.
+- **Letras.** Manrope nos títulos, Inter no texto e JetBrains Mono em branches,
+  caminhos e números de card. A letra do BTG é exclusiva do banco.
+- **Menu lateral** branco, com o item ativo em azul-claro e uma barra azul.
+- **Componentes** do [shadcn/ui](https://ui.shadcn.com), sobre o Radix UI:
+  janelas, abas, caixas de marcar, busca (Ctrl K), dicas nos botões de ícone.
+- **Contraste.** Todas as combinações de cor passam no padrão de leitura WCAG
+  AA, nos dois temas. Um teste confere isso a cada mudança.
+
+O app continua sendo o **Harness**: não usa o nome, o logo nem a letra do BTG
+Pactual, só a paleta e o estilo.
+
+### Roteiro de teste da 0.4.1
+
+1. Instale por cima da 0.4.0. Seus dados continuam lá.
+2. Passe pelas telas nos temas claro e escuro (Ajustes → Aparência).
+3. Abra e feche janelas com o mouse e com Esc: Anotar pedido, Virar tarefa,
+   Começar, a busca (Ctrl K).
+4. Me conte o que ficou estranho, difícil de ler ou fora do lugar.
+
 ## Teste de captura
 
 Em **Ajustes → Teste de captura**, o botão **Testar agora** faz uma captura que
@@ -198,6 +227,7 @@ No Windows, para o app conseguir ler o texto das mensagens, gere antes o leitor:
 | `npm run test:desktop` | Abre o app de verdade e testa captura, tokens e conexões (Playwright + Electron) |
 | `npm run smoke:electron` | Abre o app gerado, confere que a tela apareceu e fecha |
 | `npm run build:prototype` | Gera a página única do protótipo em `dist-prototype/` |
+| `npm run test:prototype` | Abre a página pronta do protótipo, com o React servido daqui no lugar da CDN |
 | `npm run build:reader` | Só no Windows: compila o leitor de tela em `resources/bin/` |
 | `npm run test:reader` | Só no Windows: o leitor de verdade contra uma janela de verdade |
 | `npm run dist:win` | Só no Windows: gera o instalador em `release/` |
@@ -271,9 +301,18 @@ Três ideias sustentam o resto:
 - **Electron + React + TypeScript + Vite + Tailwind.** As cores dos dois temas
   ficam em `src/renderer/src/styles/app.css`, e só elas viram classes: uma tela
   não consegue usar uma cor que só funciona num tema.
+- **Componentes do shadcn/ui** (MIT), copiados para
+  `src/renderer/src/components/ui/` e adaptados ao React 18, sobre o Radix UI
+  (teclado, foco e leitores de tela) e o cmdk (busca). As telas usam o kit em
+  `src/renderer/src/components/kit.tsx`, feito sobre eles.
 - **React 18.3.1.** A página do protótipo carrega o React de uma CDN, que só
   oferece o formato pronto para uso até essa versão. Subir para a 19 é simples
-  quando o protótipo em página única deixar de ser necessário.
+  quando o protótipo em página única deixar de ser necessário. O
+  `scripts/assemble-prototype.mjs` recusa um pacote que ainda peça módulos com
+  `require` ou globais além do React.
+- **Licenças.** O build lista as bibliotecas e letras de dentro da interface em
+  `out/renderer/licencas-de-terceiros.md`; o instalador leva essa lista e a
+  licença do shadcn/ui para a pasta `resources\licencas` do app instalado.
 - **A janela não tem acesso ao computador.** Ela roda isolada (`sandbox`,
   `contextIsolation`) e fala com o resto do app só pela ponte em `src/preload/`.
 - **Pegar uma mensagem não instala nada no Teams.** O app cobre a tela com uma

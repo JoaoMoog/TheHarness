@@ -61,6 +61,9 @@ jobs:
           if ($outside -or $inside) { $outside; $inside; throw 'the AI engine is inside the installer' }
           $library = node node_modules/@electron/asar/bin/asar.js list release/win-unpacked/resources/app.asar | Select-String '@microsoft[\\/]copilot-sdk[\\/]dist[\\/]index.js'
           if (-not $library) { throw 'the AI library is missing from the installer' }
+          foreach ($notice in 'licencas-de-terceiros.md', 'shadcn-ui.txt') {
+            if (-not (Test-Path "release/win-unpacked/resources/licencas/$notice")) { throw "the licence file $notice is missing from the installer" }
+          }
           Get-ChildItem release/Harness-Setup-*.exe | ForEach-Object { '{0}: {1:N1} MB' -f $_.Name, ($_.Length / 1MB) }
       - uses: actions/upload-artifact@v7
         with:
