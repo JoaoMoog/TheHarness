@@ -132,7 +132,10 @@ test.describe('on a narrow screen', () => {
     await page.goto('/');
     const places = page.locator('#places');
     await expect(places).toBeHidden();
-    await page.getByRole('button', { name: 'Menu' }).click();
+    // The navigation landmark is still there, holding the Menu button.
+    const menu = page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('button', { name: 'Menu' });
+    await expect(menu).toBeVisible();
+    await menu.click();
     await expect(places).toBeVisible();
 
     await places.getByRole('link', { name: 'Subidas' }).click();

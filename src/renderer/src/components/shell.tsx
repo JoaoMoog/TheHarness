@@ -234,38 +234,42 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
 
   return (
     <header className="gutter flex h-16 shrink-0 items-center gap-3 border-b border-border bg-card">
+      {/* The navigation landmark stays on the page, holding the Menu button, so a
+          screen reader can jump to it; the places themselves open in a drawer. */}
       {isWide ? null : (
-        <Sheet
-          open={menuOpen}
-          onOpenChange={(value) => {
-            setMenuOpen(value);
-            if (value) chose.current = false;
-          }}
-        >
-          <SheetTrigger asChild>
-            <Button icon={<Menu aria-hidden className="size-4" />}>{t.nav.menu}</Button>
-          </SheetTrigger>
-          <SheetContent
-            aria-describedby={undefined}
-            onCloseAutoFocus={(event) => {
-              if (chose.current) event.preventDefault();
+        <nav aria-label={t.nav.label} className="flex shrink-0 items-center">
+          <Sheet
+            open={menuOpen}
+            onOpenChange={(value) => {
+              setMenuOpen(value);
+              if (value) chose.current = false;
             }}
           >
-            <SheetTitle className="sr-only">{t.nav.label}</SheetTitle>
-            <div className="flex h-16 shrink-0 items-center border-b border-sidebar-border px-5">
-              <Brand />
-            </div>
-            <nav id="places" aria-label={t.nav.label} className="flex-1 overflow-y-auto px-3 py-2">
-              <Places
-                route={route}
-                onNavigate={() => {
-                  chose.current = true;
-                  setMenuOpen(false);
-                }}
-              />
-            </nav>
-          </SheetContent>
-        </Sheet>
+            <SheetTrigger asChild>
+              <Button icon={<Menu aria-hidden className="size-4" />}>{t.nav.menu}</Button>
+            </SheetTrigger>
+            <SheetContent
+              aria-describedby={undefined}
+              onCloseAutoFocus={(event) => {
+                if (chose.current) event.preventDefault();
+              }}
+            >
+              <SheetTitle className="sr-only">{t.nav.label}</SheetTitle>
+              <div className="flex h-16 shrink-0 items-center border-b border-sidebar-border px-5">
+                <Brand />
+              </div>
+              <nav id="places" aria-label={t.nav.label} className="flex-1 overflow-y-auto px-3 py-2">
+                <Places
+                  route={route}
+                  onNavigate={() => {
+                    chose.current = true;
+                    setMenuOpen(false);
+                  }}
+                />
+              </nav>
+            </SheetContent>
+          </Sheet>
+        </nav>
       )}
 
       {/* With no systems registered there is nothing to choose between. */}

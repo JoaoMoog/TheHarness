@@ -121,9 +121,10 @@ async function runSmokeCheck(window: BrowserWindow): Promise<void> {
       const heading = document.querySelector('h1');
       const nav = document.querySelector('nav');
       if (heading && nav) {
-        resolve({ ok: true, heading: heading.textContent, desktop: Boolean(window.desktop?.isDesktop) });
+        resolve({ ok: true, heading: heading.textContent, nav: true, desktop: Boolean(window.desktop?.isDesktop) });
       } else if (Date.now() - started > 10000) {
-        resolve({ ok: false, heading: null, desktop: Boolean(window.desktop?.isDesktop) });
+        // Says which part is missing: the screen's title, or the navigation (on a narrow window, the one holding the Menu button).
+        resolve({ ok: false, heading: heading ? heading.textContent : null, nav: Boolean(nav), desktop: Boolean(window.desktop?.isDesktop) });
       } else {
         setTimeout(check, 100);
       }
@@ -133,6 +134,7 @@ async function runSmokeCheck(window: BrowserWindow): Promise<void> {
   const result = (await window.webContents.executeJavaScript(probe)) as {
     ok: boolean;
     heading: string | null;
+    nav: boolean;
     desktop: boolean;
   };
 
