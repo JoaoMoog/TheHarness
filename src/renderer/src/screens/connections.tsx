@@ -275,7 +275,7 @@ function SystemCard({ system }: { system: SystemDef }): ReactNode {
 }
 
 export function ConnectionsScreen(): ReactNode {
-  const { snapshot, capabilities } = useApp();
+  const { snapshot, features } = useApp();
   const nothingYet = snapshot.connections.every((connection) => connection.status !== 'connected');
   return (
     <>
@@ -287,7 +287,7 @@ export function ConnectionsScreen(): ReactNode {
       </ul>
 
       {/* Saying where each system lives only makes sense once there is an Azure to look into. */}
-      {capabilities.cards ? (
+      {features.azure ? (
         <section className="flex flex-col gap-4 pt-2">
           <div>
             <h2 className="text-xl font-semibold">{t.connections.systems}</h2>

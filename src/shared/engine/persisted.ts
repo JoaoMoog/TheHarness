@@ -12,6 +12,7 @@ import type {
   TaskDraft,
   TaskStage,
 } from '../domain';
+import { featuresOf } from '../rules/features';
 import { TASK_STAGE_ORDER } from '../domain';
 
 /**
@@ -249,6 +250,7 @@ export function toSnapshot(state: PersistedState, problems: AppProblem[] = []): 
     agentActivity: [],
     aiUsage: { used: 0, allowance: 0 },
     connections: LOCAL_CONNECTIONS,
+    features: featuresOf(LOCAL_CONNECTIONS),
     azureProjects: [],
     settings: state.settings,
     problems,

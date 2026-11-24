@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import type { HarnessApi } from '@shared/api';
-import { isScreenAvailable } from '@shared/rules/capabilities';
+import { isScreenAvailable } from '@shared/rules/features';
 import { HOME } from '@shared/routes';
 import type { Route } from '@shared/routes';
 import { Shell } from '@/components/shell';
@@ -44,9 +44,9 @@ function Screen({ route }: { route: Route }): ReactNode {
 
 function Root(): ReactNode {
   const asked = useRoute();
-  const { capabilities } = useApp();
+  const { features } = useApp();
   // An address for a place that needs a connection (an old link, a typed address) leads home instead.
-  const available = isScreenAvailable(asked.screen, capabilities);
+  const available = isScreenAvailable(asked.screen, features);
   const route = available ? asked : HOME;
   useEffect(() => {
     if (!available) navigate(HOME);

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { Task, TaskStage } from '@shared/domain';
 import { dueInfo } from '@shared/format/dates';
 import type { DueInfo } from '@shared/format/dates';
-import { boardStages } from '@shared/rules/capabilities';
+import { boardStages } from '@shared/rules/features';
 import { byUrgency } from '@shared/rules/order';
 import { openPendingCount } from '@shared/rules/pending';
 import { taskRoute } from '@shared/routes';
@@ -56,7 +56,7 @@ function Requester({ name }: { name: string }): ReactNode {
 }
 
 function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem: boolean }): ReactNode {
-  const { api, snapshot, capabilities, notify } = useApp();
+  const { api, snapshot, features, notify } = useApp();
   const start = useStartTask();
   const system = snapshot.systems.find((candidate) => candidate.id === task.systemId);
   const waiting = task.stage === 'todo';
@@ -91,7 +91,7 @@ function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem
         {!labelled && task.requestedBy ? <Requester name={task.requestedBy} /> : null}
       </h3>
 
-      {waiting ? null : capabilities.pipelines ? (
+      {waiting ? null : features.pipelines ? (
         <div className="flex flex-col gap-1.5">
           <RouteDots task={task} now={now} />
           <p className="text-[0.8125rem] leading-snug text-muted">{whereItIs(task, now)}</p>
@@ -117,7 +117,7 @@ function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem
         <Button size="sm" className="w-full" aria-label={t.tasks.startNamed(task.title)} onClick={() => start(task)}>
           {t.tasks.start}
         </Button>
-      ) : capabilities.pipelines ? null : (
+      ) : features.pipelines ? null : (
         // Without pipelines nothing else can tell that the task is over.
         <Button size="sm" className="w-full" aria-label={t.local.finishNamed(task.title)} onClick={finish}>
           {t.local.finish}
@@ -178,12 +178,12 @@ function Column({
 }
 
 export function TasksScreen(): ReactNode {
-  const { snapshot, capabilities, now, systemId } = useApp();
+  const { snapshot, features, now, systemId } = useApp();
   const inSystem = useSystemFilter();
   const tasks = snapshot.tasks.filter((task) => inSystem(task.systemId));
   const open = tasks.filter((task) => task.stage !== 'done');
   const limit = snapshot.settings.maxTasksInProgress;
-  const stages = boardStages(capabilities);
+  const stages = boardStages(features);
   // A task somewhere on the way up, seen while that way cannot be shown, is still being done.
   const columnOf = (task: Task): TaskStage =>
     task.stage === 'done' || stages.includes(task.stage) ? task.stage : 'doing';

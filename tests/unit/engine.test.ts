@@ -4,7 +4,7 @@ import type { Engine, Store } from '@shared/engine/engine';
 import { createMemoryStore } from '@shared/engine/memory';
 import type { MemoryStore } from '@shared/engine/memory';
 import { DEFAULT_SETTINGS, STATE_VERSION, emptyState, migrate, toPersisted, toSnapshot } from '@shared/engine/persisted';
-import { capabilitiesOf } from '@shared/rules/capabilities';
+import { NO_FEATURES } from '@shared/rules/features';
 import { buildSampleSnapshot } from '@shared/sample/snapshot';
 
 const NOW = new Date(2026, 10, 25, 9, 30);
@@ -183,6 +183,6 @@ describe('what is kept on disk', () => {
     const snapshot = toSnapshot(emptyState());
     expect(snapshot.pipelines).toEqual([]);
     expect(snapshot.connections.find((connection) => connection.id === 'teams')?.status).toBe('manual');
-    expect(capabilitiesOf(snapshot)).toEqual({ cards: false, code: false, pipelines: false, ai: false });
+    expect(snapshot.features).toEqual(NO_FEATURES);
   });
 });

@@ -131,7 +131,7 @@ function Pending({ overview, systemId }: { overview: Overview; systemId: string 
 }
 
 function Doing({ overview, snapshot, now }: { overview: Overview; snapshot: Snapshot; now: Date }): ReactNode {
-  const { capabilities, notify } = useApp();
+  const { features, notify } = useApp();
   const limit = snapshot.settings.maxTasksInProgress;
   return (
     <Panel aria-labelledby="doing-title">
@@ -170,7 +170,7 @@ function Doing({ overview, snapshot, now }: { overview: Overview; snapshot: Snap
                       {[timeAgo(item.at, now), pending > 0 ? t.pending.count(pending) : null].filter(Boolean).join(' · ')}
                     </p>
                   </div>
-                  {capabilities.code ? (
+                  {features.branches ? (
                     <Button
                       size="sm"
                       icon={<FolderOpen aria-hidden className="size-4" />}

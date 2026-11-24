@@ -1,7 +1,7 @@
 import { Search } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
-import { isScreenAvailable } from '@shared/rules/capabilities';
+import { isScreenAvailable } from '@shared/rules/features';
 import { taskRoute } from '@shared/routes';
 import type { Route } from '@shared/routes';
 import { Code, Sheet, cx, useDismiss } from '@/components/ui';
@@ -28,7 +28,7 @@ function plain(text: string): string {
 const MAX_RESULTS = 8;
 
 function SearchBox(): ReactNode {
-  const { snapshot, capabilities } = useApp();
+  const { snapshot, features } = useApp();
   const dismiss = useDismiss();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -48,7 +48,7 @@ function SearchBox(): ReactNode {
           ['settings', t.nav.settings],
         ] as const
       )
-        .filter(([screen]) => isScreenAvailable(screen, capabilities))
+        .filter(([screen]) => isScreenAvailable(screen, features))
         .map(([screen, label]): Result => ({ id: `screen-${screen}`, group: t.search.screens, label, to: { screen } })),
       ...snapshot.tasks.map(
         (task): Result => ({
@@ -68,7 +68,7 @@ function SearchBox(): ReactNode {
         }),
       ),
     ],
-    [snapshot.tasks, snapshot.pipelines, capabilities],
+    [snapshot.tasks, snapshot.pipelines, features],
   );
 
   const wanted = plain(query.trim());

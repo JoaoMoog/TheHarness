@@ -1,3 +1,4 @@
+import { ALL_FEATURES } from '../rules/features';
 import type { Snapshot } from '../api';
 import type {
   EnvironmentId,
@@ -636,6 +637,7 @@ export function buildSampleSnapshot(now: Date): Snapshot {
       { name: 'Testes Internos', boards: ['Testes'], repositories: ['experimentos'], pipelines: ['experimentos'] },
     ],
     problems: [],
+    features: ALL_FEATURES,
     settings: {
       captureShortcut: 'Ctrl + Alt + A',
       pickShortcut: 'Ctrl + Alt + P',

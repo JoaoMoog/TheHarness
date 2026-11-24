@@ -15,7 +15,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { isScreenAvailable } from '@shared/rules/capabilities';
+import { isScreenAvailable } from '@shared/rules/features';
 import { matchesShortcut } from '@shared/rules/shortcut';
 import { sectionOf } from '@shared/routes';
 import type { Route, ScreenId } from '@shared/routes';
@@ -102,7 +102,7 @@ function PlaceLink({
 }
 
 function Places({ route, onNavigate }: { route: Route; onNavigate?: () => void }): ReactNode {
-  const { snapshot, capabilities } = useApp();
+  const { snapshot, features } = useApp();
   const inSystem = useSystemFilter();
   const current = sectionOf(route);
   const inboxCount = snapshot.inbox.filter((item) => item.systemId === undefined || inSystem(item.systemId)).length;
@@ -120,7 +120,7 @@ function Places({ route, onNavigate }: { route: Route; onNavigate?: () => void }
   return (
     <>
       {/* A place that cannot work yet is not on the menu. */}
-      <ul className="flex flex-col gap-0.5">{WORK.filter((place) => isScreenAvailable(place.section, capabilities)).map(link)}</ul>
+      <ul className="flex flex-col gap-0.5">{WORK.filter((place) => isScreenAvailable(place.section, features)).map(link)}</ul>
       <hr className="my-3 border-line" />
       <ul className="flex flex-col gap-0.5">{SETUP.map(link)}</ul>
     </>

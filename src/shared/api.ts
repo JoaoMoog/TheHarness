@@ -19,6 +19,7 @@ import type {
   TaskDraft,
   TaskStage,
 } from './domain';
+import type { Features } from './rules/features';
 
 /** Everything the screens read, as one consistent picture. */
 export interface Snapshot {
@@ -39,6 +40,8 @@ export interface Snapshot {
   settings: Settings;
   /** Usually empty. What is here is shown until it is fixed. */
   problems: AppProblem[];
+  /** What the app can do right now; see `rules/features`. */
+  features: Features;
 }
 
 export interface NewInboxItem {

@@ -255,7 +255,7 @@ function Journey({ task }: { task: Task }): ReactNode {
  * interrupted task quick to pick up again, so writing it takes one click.
  */
 function WhereIStopped({ task }: { task: Task }): ReactNode {
-  const { api, capabilities, now, notify } = useApp();
+  const { api, features, now, notify } = useApp();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const field = useRef<HTMLTextAreaElement>(null);
@@ -357,7 +357,7 @@ function WhereIStopped({ task }: { task: Task }): ReactNode {
         <Button ref={opener} icon={<PencilLine aria-hidden className="size-4" />} onClick={edit}>
           {task.stoppedAt ? t.common.edit : s.add}
         </Button>
-        {task.stoppedAt && capabilities.code ? (
+        {task.stoppedAt && features.branches ? (
           <Button icon={<FolderOpen aria-hidden className="size-4" />} onClick={() => notify(t.common.openInEditorHint)}>
             {t.common.openInEditor}
           </Button>
@@ -502,7 +502,7 @@ function Review({ task }: { task: Task }): ReactNode {
 }
 
 export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
-  const { snapshot, capabilities, now } = useApp();
+  const { snapshot, features, now } = useApp();
   const task = findTask(snapshot.tasks, taskRef);
 
   const back = (
@@ -524,7 +524,7 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
           <p className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
             {back}
             {/* "No card yet" only means something where cards exist. */}
-            {capabilities.cards || task.cardId !== undefined ? (
+            {features.cards || task.cardId !== undefined ? (
               <span className="text-sm text-muted">
                 {task.cardId === undefined ? t.common.noCard : t.common.card(task.cardId)}
               </span>
@@ -548,16 +548,16 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
         }
       />
       <WhereIStopped task={task} />
-      {capabilities.pipelines ? <Journey task={task} /> : <Progress task={task} />}
+      {features.pipelines ? <Journey task={task} /> : <Progress task={task} />}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-6">
           <Pending task={task} />
           <Request task={task} />
-          {capabilities.code ? <Repositories task={task} /> : null}
-          {capabilities.ai ? <Documents task={task} /> : null}
+          {features.branches ? <Repositories task={task} /> : null}
+          {features.writer ? <Documents task={task} /> : null}
         </div>
         <div className="flex min-w-0 flex-col gap-6">
-          {capabilities.ai && capabilities.code ? <Review task={task} /> : null}
+          {features.review ? <Review task={task} /> : null}
           <History task={task} />
         </div>
       </div>

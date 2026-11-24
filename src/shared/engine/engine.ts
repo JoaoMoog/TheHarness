@@ -15,7 +15,7 @@ import type { PersistedState } from './persisted';
  *
  * What needs a connection that does not exist yet (cards in Azure, branches,
  * pipelines, the AI) is refused here. The screens do not offer those things
- * while they are unavailable; see `rules/capabilities`.
+ * while they are unavailable; see `rules/features`.
  */
 
 /** Where the engine keeps what must survive until tomorrow. */

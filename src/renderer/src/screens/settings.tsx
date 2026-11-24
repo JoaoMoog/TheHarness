@@ -94,7 +94,7 @@ const STEPPER =
   'grid size-9 place-items-center rounded-[10px] border border-line-strong bg-surface hover:bg-surface-2 disabled:opacity-50';
 
 export function SettingsScreen(): ReactNode {
-  const { api, snapshot, capabilities } = useApp();
+  const { api, snapshot, features } = useApp();
   const [theme, setTheme] = useThemeChoice();
   const settings = snapshot.settings;
   const [folder, setFolder] = useState(settings.tasksFolder);
@@ -153,7 +153,7 @@ export function SettingsScreen(): ReactNode {
           </div>
         </Row>
 
-        {capabilities.code ? (
+        {features.branches ? (
           <Row title={t.settings.folder} hint={t.settings.folderHint} titleId={folderId}>
             <TextInput
               id="tasks-folder"
