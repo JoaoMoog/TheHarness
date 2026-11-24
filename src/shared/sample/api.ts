@@ -67,13 +67,13 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     const priority = draft.priority ?? 2;
     const account = snapshot.connections.find((connection) => connection.id === 'azure')?.account ?? '';
     const fields = [
-      { label: 'Title', value: draft.title },
-      { label: 'Description', value: draft.summary },
-      ...(draft.acceptance.length > 0 ? [{ label: 'Acceptance Criteria', value: draft.acceptance.map((line) => `• ${line}`).join('\n') }] : []),
-      { label: 'Priority', value: String(priority) },
-      { label: 'Assigned To', value: account },
-      { label: 'Area Path', value: `${project}\\${board}` },
-      ...(draft.dueOn ? [{ label: 'Target Date', value: draft.dueOn }] : []),
+      { label: 'Título', value: draft.title },
+      { label: 'Descrição', value: draft.summary },
+      ...(draft.acceptance.length > 0 ? [{ label: 'Critérios de aceite', value: draft.acceptance.map((line) => `• ${line}`).join('\n') }] : []),
+      { label: 'Prioridade', value: { 1: '1 (urgente)', 2: '2 (normal)', 3: '3 (pode esperar)' }[priority] },
+      { label: 'Atribuído a', value: account },
+      { label: 'Área', value: `${project}\\${board}` },
+      ...(draft.dueOn ? [{ label: 'Data alvo', value: draft.dueOn.split('-').reverse().join('/') }] : []),
     ];
     const technical = JSON.stringify(
       [

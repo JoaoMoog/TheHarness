@@ -4,7 +4,6 @@ import type { FormEvent, ReactNode } from 'react';
 import type { Variable } from '@shared/domain';
 import { VARIABLES, VARIABLE_GROUPS, checkVariable, variableDef } from '@shared/rules/variables';
 import { Button, CancelButton, Field, Panel, Pill, Sheet, TextArea, TextInput, closeDialogThen } from '@/components/ui';
-import type { Tone } from '@/components/ui';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
@@ -14,7 +13,6 @@ import { t } from '@/textos';
  * change any of them. Secrets go one way and never show again.
  */
 
-const SOURCE_TONE: Record<Variable['source'], Tone> = { you: 'info', connect: 'ok', default: 'neutral' };
 
 /** The name as written in a `.env` file, under the plain one. */
 function Name({ id, variable }: { id: string; variable: Variable }): ReactNode {
@@ -22,7 +20,8 @@ function Name({ id, variable }: { id: string; variable: Variable }): ReactNode {
     <div className="min-w-0 flex-1 basis-72">
       <h3 id={id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.9375rem] font-semibold">
         {t.variables.label[variable.name] ?? variable.name}
-        <Pill tone={SOURCE_TONE[variable.source]}>{t.variables.source[variable.source]}</Pill>
+        {/* A secret says whether it is kept, further on; where it came from does not matter. */}
+        {variableDef(variable.name)?.secret ? null : <Pill tone="neutral">{t.variables.source[variable.source]}</Pill>}
       </h3>
       <p className="font-mono text-[0.75rem] text-subtle">{variable.name}</p>
       <p className="mt-1 text-sm text-muted">{t.variables.hint[variable.name]}</p>
@@ -71,7 +70,7 @@ function PlainRow({ variable }: { variable: Variable }): ReactNode {
   return (
     <form onSubmit={save} className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3 px-5 py-4">
       <Name id={labelId} variable={variable} />
-      <div className="flex w-full max-w-sm flex-col gap-1.5 sm:w-auto sm:min-w-80">
+      <div className="flex w-full max-w-md flex-col gap-1.5 sm:w-auto sm:min-w-[26rem]">
         <div className="flex items-center gap-2">
           <TextInput
             aria-labelledby={labelId}
@@ -130,7 +129,7 @@ function SecretRow({ variable }: { variable: Variable }): ReactNode {
   return (
     <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3 px-5 py-4">
       <Name id={labelId} variable={variable} />
-      <div className="flex w-full max-w-sm flex-col gap-2 sm:w-auto sm:min-w-80">
+      <div className="flex w-full max-w-md flex-col gap-2 sm:w-auto sm:min-w-[26rem]">
         {editing ? (
           <form onSubmit={keep} className="flex items-center gap-2">
             <TextInput
@@ -186,7 +185,7 @@ export function VariablesPanel(): ReactNode {
   }
 
   return (
-    <div className="flex max-w-4xl flex-col gap-5">
+    <div className="flex max-w-5xl flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0 flex-1 basis-80">
           <h2 className="text-xl font-semibold">{t.variables.title}</h2>
