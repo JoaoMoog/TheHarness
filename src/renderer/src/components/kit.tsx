@@ -1,26 +1,36 @@
-import { CircleAlert, CircleCheck, Clock, Info, LoaderCircle, TriangleAlert, X } from 'lucide-react';
-import { createContext, forwardRef, useCallback, useContext, useEffect, useId, useRef } from 'react';
-import type {
-  ButtonHTMLAttributes,
-  FormEvent,
-  InputHTMLAttributes,
-  ReactNode,
-  SelectHTMLAttributes,
-  TextareaHTMLAttributes,
-} from 'react';
+import { CircleAlert, CircleCheck, Clock, Info, TriangleAlert } from 'lucide-react';
+import { createContext, forwardRef, useCallback, useContext, useId, useRef, useState } from 'react';
+import type { FormEvent, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
 import { initials } from '@shared/rules/naming';
+import { cn } from '@/lib/utils';
 import { t } from '@/textos';
+import { Badge } from './ui/badge';
+import { Button as UiButton } from './ui/button';
+import type { ButtonProps as UiButtonProps } from './ui/button';
+import { Card } from './ui/card';
+import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
+import { Input } from './ui/input';
+import { Label } from './ui/label';
+import { NativeSelect } from './ui/native-select';
+import { Spinner } from './ui/spinner';
+import { Switch as UiSwitch } from './ui/switch';
+import { Textarea } from './ui/textarea';
 
-/** Joins class names, skipping the empty ones. */
-export function cx(...parts: Array<string | false | null | undefined>): string {
-  return parts.filter(Boolean).join(' ');
-}
+/**
+ * The app's own building blocks, made of shadcn/ui parts (components/ui).
+ * Screens use these: they keep the app's words for things ("Pill", "Panel",
+ * "Modal") and its rules (state never told by colour alone, one focus
+ * outline, dialogs that hand focus back before the next step starts).
+ */
+
+/** Joins class names; a later class wins over an earlier one of the same kind. */
+export const cx = cn;
 
 /* ----------------------------------------------------------------- button */
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost';
 
-interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+interface ButtonProps extends Omit<UiButtonProps, 'variant' | 'size'> {
   variant?: ButtonVariant;
   size?: 'md' | 'sm';
   icon?: ReactNode;
@@ -28,34 +38,25 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   busy?: boolean;
 }
 
-const BUTTON_VARIANT: Record<ButtonVariant, string> = {
-  primary: 'bg-primary text-primary-foreground hover:bg-primary-hover',
-  secondary: 'border border-border-strong bg-card text-foreground hover:bg-muted',
-  ghost: 'text-muted-foreground hover:bg-muted hover:text-foreground',
-};
+const BUTTON_VARIANT = { primary: 'default', secondary: 'outline', ghost: 'ghost' } as const;
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'secondary', size = 'md', icon, busy = false, className, children, disabled, type = 'button', ...rest },
+  { variant = 'secondary', size = 'md', icon, busy = false, children, disabled, type = 'button', ...rest },
   ref,
 ) {
   return (
-    <button
+    <UiButton
       ref={ref}
       type={type}
+      variant={BUTTON_VARIANT[variant]}
+      size={size === 'md' ? 'default' : 'sm'}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
-      className={cx(
-        'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium',
-        'disabled:cursor-not-allowed disabled:opacity-55',
-        size === 'md' ? 'h-10 px-4 text-[0.9375rem]' : 'h-8 px-3 text-sm',
-        BUTTON_VARIANT[variant],
-        className,
-      )}
       {...rest}
     >
-      {busy ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : icon}
+      {busy ? <Spinner /> : icon}
       {children}
-    </button>
+    </UiButton>
   );
 });
 
@@ -63,13 +64,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 
 export type Tone = 'ok' | 'warn' | 'danger' | 'info' | 'neutral';
 
-const TONE_FILL: Record<Tone, string> = {
-  ok: 'bg-success-soft',
-  warn: 'bg-warning-soft',
-  danger: 'bg-destructive-soft',
-  info: 'bg-accent',
-  neutral: 'bg-muted',
-};
+const TONE_BADGE = { ok: 'success', warn: 'warning', danger: 'danger', info: 'info', neutral: 'neutral' } as const;
 
 const TONE_MARK: Record<Tone, string> = {
   ok: 'text-success',
@@ -87,24 +82,19 @@ export function ToneIcon({ tone, className }: { tone: Tone; className?: string }
 
 export function Pill({ tone, children, icon }: { tone: Tone; children: ReactNode; icon?: ReactNode }): ReactNode {
   return (
-    <span
-      className={cx(
-        'inline-flex h-6 max-w-full items-center gap-1.5 rounded-full px-2.5 text-caption font-medium text-foreground',
-        TONE_FILL[tone],
-      )}
-    >
+    <Badge variant={TONE_BADGE[tone]} className="h-6">
       {icon ?? (tone === 'neutral' ? null : <ToneIcon tone={tone} className="size-3.5" />)}
       <span className="truncate">{children}</span>
-    </span>
+    </Badge>
   );
 }
 
 /** A small label that names something (a system, a source), carrying no state. */
 export function Tag({ children }: { children: ReactNode }): ReactNode {
   return (
-    <span className="inline-flex h-6 items-center rounded-md border border-border px-2 text-caption text-muted-foreground">
+    <Badge variant="outline" className="h-6 font-normal">
       {children}
-    </span>
+    </Badge>
   );
 }
 
@@ -133,6 +123,7 @@ export function Code({ children, className }: { children: ReactNode; className?:
 
 /* ------------------------------------------------------------------ panel */
 
+/** A card that is a section of the screen, named by its heading. */
 export function Panel({
   children,
   className,
@@ -143,9 +134,9 @@ export function Panel({
   'aria-labelledby'?: string;
 }): ReactNode {
   return (
-    <section className={cx('rounded-lg border border-border bg-card shadow-xs', className)} {...rest}>
-      {children}
-    </section>
+    <Card asChild className={className}>
+      <section {...rest}>{children}</section>
+    </Card>
   );
 }
 
@@ -160,7 +151,7 @@ export function PanelHeader({
 }): ReactNode {
   return (
     <header className="flex min-h-14 items-center justify-between gap-3 px-5 pt-1">
-      <h2 id={id} className="text-base font-semibold">
+      <h2 id={id} className="font-heading text-base font-semibold">
         {title}
       </h2>
       {action}
@@ -190,7 +181,7 @@ export function ScreenHeader({
       <div className="min-w-0">
         {eyebrow}
         {/* Focus lands here after a screen change; see lib/router.ts. */}
-        <h1 data-screen-title tabIndex={-1} className="text-title font-heading outline-none">
+        <h1 data-screen-title tabIndex={-1} className="font-heading text-title outline-none">
           {title}
         </h1>
         {intro ? <p className="mt-1 text-muted-foreground">{intro}</p> : null}
@@ -201,9 +192,6 @@ export function ScreenHeader({
 }
 
 /* ------------------------------------------------------------------ forms */
-
-const CONTROL =
-  'w-full rounded-md border border-input bg-card px-3 text-foreground placeholder:text-muted-foreground disabled:opacity-60';
 
 export function Field({
   label,
@@ -220,11 +208,11 @@ export function Field({
   optional?: boolean;
 }): ReactNode {
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={htmlFor} className="text-sm font-medium">
+    <div data-slot="field" className="flex min-w-0 flex-col gap-1.5">
+      <Label htmlFor={htmlFor}>
         {label}
         {optional ? <span className="font-normal text-muted-foreground"> ({t.common.optional})</span> : null}
-      </label>
+      </Label>
       {children}
       {hint ? <p className="text-caption text-muted-foreground">{hint}</p> : null}
     </div>
@@ -232,7 +220,7 @@ export function Field({
 }
 
 export function TextInput({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>): ReactNode {
-  return <input className={cx(CONTROL, 'h-10', className)} {...rest} />;
+  return <Input className={className} {...rest} />;
 }
 
 interface TextAreaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
@@ -247,20 +235,19 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function 
   { className, grow = false, ...rest },
   ref,
 ) {
-  return (
-    <textarea
-      ref={ref}
-      className={cx(CONTROL, 'min-h-24 py-2 leading-normal', grow ? GROWING : 'resize-y', className)}
-      {...rest}
-    />
-  );
+  return <Textarea ref={ref} className={cx('min-h-24', grow ? GROWING : 'resize-y', className)} {...rest} />;
 });
 
-export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>): ReactNode {
+interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
+  /** Width and placement, for the box around the list (the list fills it). */
+  wrapperClassName?: string;
+}
+
+export function Select({ className, wrapperClassName, children, ...rest }: SelectProps): ReactNode {
   return (
-    <select className={cx(CONTROL, 'h-10 pr-8', className)} {...rest}>
+    <NativeSelect className={className} wrapperClassName={wrapperClassName} {...rest}>
       {children}
-    </select>
+    </NativeSelect>
   );
 }
 
@@ -273,30 +260,13 @@ export function Switch({
   onChange: (checked: boolean) => void;
   labelledBy: string;
 }): ReactNode {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-labelledby={labelledBy}
-      onClick={() => onChange(!checked)}
-      className={cx(
-        'relative h-6 w-11 shrink-0 rounded-full border',
-        checked ? 'border-primary bg-primary' : 'border-input bg-muted',
-      )}
-    >
-      <span
-        aria-hidden
-        className={cx(
-          'absolute top-1/2 size-4 -translate-y-1/2 rounded-full transition-[left] duration-150',
-          checked ? 'left-[1.375rem] bg-primary-foreground' : 'left-1 bg-muted-foreground',
-        )}
-      />
-    </button>
-  );
+  return <UiSwitch checked={checked} onCheckedChange={onChange} aria-labelledby={labelledBy} />;
 }
 
-/** A choice among a few options, all visible at once. */
+/**
+ * A choice among a few options, all visible at once. Real radio buttons
+ * underneath: arrow keys move the choice, and a click never empties it.
+ */
 export function Segmented<T extends string>({
   label,
   value,
@@ -315,8 +285,8 @@ export function Segmented<T extends string>({
   return (
     <fieldset
       className={cx(
-        'inline-flex max-w-full flex-wrap border border-border bg-muted',
-        size === 'md' ? 'gap-1 rounded-md p-1' : 'gap-0.5 rounded-md p-0.5',
+        'inline-flex max-w-full flex-wrap rounded-md border border-border bg-muted',
+        size === 'md' ? 'gap-1 p-1' : 'gap-0.5 p-0.5',
       )}
     >
       <legend className="sr-only">{label}</legend>
@@ -324,10 +294,10 @@ export function Segmented<T extends string>({
         <label
           key={option.value}
           className={cx(
-            'inline-flex cursor-pointer items-center font-medium',
-            size === 'md' ? 'h-8 gap-2 rounded-md px-3 text-sm' : 'h-[1.625rem] gap-1.5 rounded-md px-2.5 text-caption',
-            'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary',
-            option.value === value ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+            'inline-flex cursor-pointer items-center rounded-sm font-medium [&_svg]:size-4',
+            size === 'md' ? 'h-8 gap-2 px-3 text-sm' : 'h-[1.625rem] gap-1.5 px-2.5 text-caption',
+            'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
+            option.value === value ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
           )}
         >
           <input
@@ -348,85 +318,137 @@ export function Segmented<T extends string>({
 
 /* ----------------------------------------------------------------- dialog */
 
-interface SheetProps {
+interface ModalProps {
   title: string;
   onClose: () => void;
   children: ReactNode;
   /** Buttons at the bottom; the primary one goes last. */
   footer?: ReactNode;
   width?: 'md' | 'lg';
+  /**
+   * `command` is the quick search: high on the screen, the title only for
+   * screen readers, and the content edge to edge.
+   */
+  variant?: 'default' | 'command';
 }
 
-const SheetContext = createContext<() => void>(() => undefined);
+type Dismiss = (then?: () => void) => void;
 
-/** Closes the sheet the caller is inside, the same way Esc would. */
+const DismissContext = createContext<Dismiss>(() => undefined);
+
+/** Each open dialog's way to close, found from any element inside it. */
+const dismissers = new WeakMap<Element, Dismiss>();
+
+/** Closes the dialog the caller is inside, the same way Esc would. */
 export function useDismiss(): () => void {
-  return useContext(SheetContext);
+  const dismiss = useContext(DismissContext);
+  return useCallback(() => dismiss(), [dismiss]);
 }
+
+/** How long a closing dialog may take to hand focus back before the app moves on anyway. */
+const CLOSE_FALLBACK_MS = 300;
 
 /**
- * A modal built on the native dialog: the browser keeps focus inside, closes
- * on Esc, and returns focus to the button that opened it. Mark the control
- * that should receive focus first with `data-autofocus`.
+ * A modal dialog (shadcn/ui on Radix): focus stays inside while it is open,
+ * Esc and a click outside close it, and focus goes back to the button that
+ * opened it. Only then does the app forget it and run the next step, so a
+ * second dialog opened right after also knows where to send focus back.
+ * Mark the control that should receive focus first with `data-autofocus`.
  */
-export function Sheet({ title, onClose, children, footer, width = 'md' }: SheetProps): ReactNode {
-  const ref = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  const dismiss = useCallback(() => ref.current?.close(), []);
+export function Modal({ title, onClose, children, footer, width = 'md', variant = 'default' }: ModalProps): ReactNode {
+  const [open, setOpen] = useState(true);
+  // Whatever had focus when the dialog was asked for: the button that opened it, usually.
+  const [opener] = useState(() => (typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null)));
+  const content = useRef<HTMLDivElement | null>(null);
+  const closing = useRef(false);
+  const finished = useRef(false);
+  const next = useRef<(() => void) | undefined>(undefined);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog || dialog.open) return;
-    dialog.showModal();
-    dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+  const finish = useCallback(() => {
+    if (finished.current) return;
+    finished.current = true;
+    queueMicrotask(() => {
+      onCloseRef.current();
+      next.current?.();
+    });
   }, []);
 
+  const dismiss = useCallback<Dismiss>(
+    (then) => {
+      if (closing.current) return;
+      closing.current = true;
+      next.current = then;
+      setOpen(false);
+      window.setTimeout(finish, CLOSE_FALLBACK_MS);
+    },
+    [finish],
+  );
+
+  const keep = useCallback(
+    (element: HTMLDivElement | null) => {
+      if (content.current) dismissers.delete(content.current);
+      content.current = element;
+      if (element) dismissers.set(element, dismiss);
+    },
+    [dismiss],
+  );
+
   return (
-    <dialog
-      ref={ref}
-      className="sheet"
-      aria-labelledby={titleId}
-      onClose={onClose}
-      style={{ ['--sheet-width' as string]: width === 'lg' ? '44rem' : '34rem' }}
-      // Clicking outside closes it where the browser supports it; Esc always does.
-      {...{ closedby: 'any' }}
-    >
-      <SheetContext.Provider value={dismiss}>
-        <header className="flex items-center justify-between gap-4 border-b border-border px-6 py-4">
-          <h2 id={titleId} className="text-lg font-semibold">
-            {title}
-          </h2>
-          <button
-            type="button"
-            onClick={dismiss}
-            aria-label={t.common.close}
-            className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <X aria-hidden className="size-4" />
-          </button>
-        </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
-        {footer ? (
-          <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-6 py-4">{footer}</footer>
-        ) : null}
-      </SheetContext.Provider>
-    </dialog>
+    <Dialog open={open} onOpenChange={(value) => (value ? undefined : dismiss())}>
+      <DialogContent
+        ref={keep}
+        aria-describedby={undefined}
+        showCloseButton={variant === 'default'}
+        className={variant === 'command' ? 'top-[max(1rem,14vh)] translate-y-0' : undefined}
+        style={{ width: `min(100% - 2rem, ${width === 'lg' ? '44rem' : '34rem'})` }}
+        onOpenAutoFocus={(event) => {
+          const first = content.current?.querySelector<HTMLElement>('[data-autofocus]');
+          if (!first) return;
+          event.preventDefault();
+          first.focus();
+        }}
+        // Closed by the person (or the app): focus goes back to the opener, and only then does the app move on.
+        // A dialog replaced by another one leaves focus alone: the new one has it.
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          if (!closing.current) return;
+          if (opener?.isConnected) opener.focus({ preventScroll: true });
+          finish();
+        }}
+      >
+        <DismissContext.Provider value={dismiss}>
+          {variant === 'command' ? (
+            <DialogTitle className="sr-only">{title}</DialogTitle>
+          ) : (
+            <header className="flex items-center gap-4 border-b border-border py-4 pr-14 pl-6">
+              <DialogTitle asChild>
+                <h2 className="font-heading text-lg font-semibold">{title}</h2>
+              </DialogTitle>
+            </header>
+          )}
+          <div className={cx('min-h-0 flex-1 overflow-y-auto', variant === 'default' && 'px-6 py-5')}>{children}</div>
+          {footer ? (
+            <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-muted/50 px-6 py-3.5">
+              {footer}
+            </footer>
+          ) : null}
+        </DismissContext.Provider>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 /**
  * Closes the dialog around `element`, then runs `next` once it is really
- * closed. Opening the following dialog only then lets the browser hand focus
- * back to the button that started it all, instead of losing it.
+ * closed and focus is back where it was. Outside a dialog, runs `next` now.
  */
 export function closeDialogThen(element: Element | null, next: () => void): void {
-  const dialog = element?.closest('dialog');
-  if (!dialog?.open) {
-    next();
-    return;
-  }
-  dialog.addEventListener('close', next, { once: true });
-  dialog.close();
+  const box = element?.closest('[data-slot="dialog-content"]');
+  const dismiss = box ? dismissers.get(box) : undefined;
+  if (dismiss) dismiss(next);
+  else next();
 }
 
 /**
@@ -450,7 +472,7 @@ export function intentOf(event: FormEvent<HTMLFormElement>): string | undefined 
   return event.currentTarget.dataset.intent;
 }
 
-/** The "never mind" button of a sheet. */
+/** The "never mind" button of a dialog. */
 export function CancelButton(): ReactNode {
   const dismiss = useDismiss();
   return (

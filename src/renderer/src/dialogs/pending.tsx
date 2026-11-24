@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import type { CapturedImage, InboxItem, Task } from '@shared/domain';
 import { tasksToOffer } from '@shared/rules/pending';
 import { suggestTitle } from '@shared/rules/request';
-import { Sheet, useDismiss } from '@/components/kit';
+import { Modal, useDismiss } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
@@ -71,9 +71,9 @@ export function AttachDialog({ inboxId }: { inboxId: string }): ReactNode {
   if (!item) return null;
 
   return (
-    <Sheet title={t.pending.attachTitle} onClose={close}>
+    <Modal title={t.pending.attachTitle} onClose={close}>
       <TaskChoices item={item} />
-    </Sheet>
+    </Modal>
   );
 }
 
@@ -82,7 +82,7 @@ export function AttachDialog({ inboxId }: { inboxId: string }): ReactNode {
 export function ImageDialog({ image, caption }: { image: CapturedImage; caption: string }): ReactNode {
   const { close } = useApp();
   return (
-    <Sheet title={t.pending.seePrint} onClose={close} width="lg">
+    <Modal title={t.pending.seePrint} onClose={close} width="lg">
       <img
         src={image.src}
         width={image.width}
@@ -90,6 +90,6 @@ export function ImageDialog({ image, caption }: { image: CapturedImage; caption:
         alt={t.pending.printOf(caption)}
         className="h-auto max-w-full rounded-md border border-border"
       />
-    </Sheet>
+    </Modal>
   );
 }

@@ -16,7 +16,7 @@ import {
   Field,
   Segmented,
   Select,
-  Sheet,
+  Modal,
   TextArea,
   TextInput,
   closeDialogThen,
@@ -32,7 +32,7 @@ export function CaptureDialog({ pasted }: { pasted?: string }): ReactNode {
   const { close } = useApp();
   const formId = useId();
   return (
-    <Sheet
+    <Modal
       title={t.capture.title}
       onClose={close}
       footer={
@@ -46,7 +46,7 @@ export function CaptureDialog({ pasted }: { pasted?: string }): ReactNode {
       }
     >
       <CaptureFields formId={formId} pasted={pasted} />
-    </Sheet>
+    </Modal>
   );
 }
 
@@ -328,7 +328,7 @@ export function ConvertDialog({ inboxId }: { inboxId: string }): ReactNode {
   if (!item) return null;
 
   return (
-    <Sheet
+    <Modal
       title={t.convert.title}
       onClose={close}
       width="lg"
@@ -355,6 +355,6 @@ export function ConvertDialog({ inboxId }: { inboxId: string }): ReactNode {
       }
     >
       <ConvertForm item={item} formId={formId} preview={preview} onPreview={setPreview} />
-    </Sheet>
+    </Modal>
   );
 }

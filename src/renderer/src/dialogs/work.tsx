@@ -4,7 +4,7 @@ import type { FormEvent, ReactNode } from 'react';
 import type { RepositoryDef, Task } from '@shared/domain';
 import { isValidBranchName, taskBranchName, taskFolderPath } from '@shared/rules/naming';
 import { taskRoute } from '@shared/routes';
-import { Button, CancelButton, Code, Field, Sheet, TextInput, ToneIcon, closeDialogThen, cx } from '@/components/kit';
+import { Button, CancelButton, Code, Field, Modal, TextInput, ToneIcon, closeDialogThen, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
@@ -158,7 +158,7 @@ export function StartDialog({ taskId }: { taskId: string }): ReactNode {
   const nothingChosen = selected.length === 0;
 
   return (
-    <Sheet
+    <Modal
       title={t.start.title}
       onClose={close}
       width="lg"
@@ -176,6 +176,6 @@ export function StartDialog({ taskId }: { taskId: string }): ReactNode {
       }
     >
       <StartForm task={task} repositories={repositories} selected={selected} onSelected={setSelected} formId={formId} />
-    </Sheet>
+    </Modal>
   );
 }

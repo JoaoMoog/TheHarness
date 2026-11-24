@@ -5,7 +5,7 @@ import type { BrainNote } from '@shared/domain';
 import { timeAgo } from '@shared/format/dates';
 import { meaningfulWords } from '@shared/rules/brain';
 import { taskRoute } from '@shared/routes';
-import { Button, CancelButton, EmptyNote, Field, Panel, ScreenHeader, Select, Sheet, Tag, TextArea, TextInput, closeDialogThen } from '@/components/kit';
+import { Button, CancelButton, EmptyNote, Field, Panel, ScreenHeader, Select, Modal, Tag, TextArea, TextInput, closeDialogThen } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
@@ -181,7 +181,7 @@ export function TeachDialog({ noteId, systemId }: { noteId?: string; systemId?: 
   }
 
   return (
-    <Sheet
+    <Modal
       title={existing ? t.brain.editTitle : t.brain.teach}
       onClose={close}
       footer={
@@ -247,6 +247,6 @@ export function TeachDialog({ noteId, systemId }: { noteId?: string; systemId?: 
           />
         </Field>
       </form>
-    </Sheet>
+    </Modal>
   );
 }

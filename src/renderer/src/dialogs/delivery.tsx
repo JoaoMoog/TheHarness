@@ -15,7 +15,7 @@ import {
   Pill,
   Segmented,
   Select,
-  Sheet,
+  Modal,
   TextInput,
   ToneIcon,
   cx,
@@ -179,7 +179,7 @@ export function PromoteDialog({ taskId, environment }: { taskId: string; environ
   const allowed = allChecksPassed(promotionChecks(task, environment));
 
   return (
-    <Sheet
+    <Modal
       title={t.promote.title(t.environment[environment])}
       onClose={close}
       width="lg"
@@ -193,7 +193,7 @@ export function PromoteDialog({ taskId, environment }: { taskId: string; environ
       }
     >
       <PromoteForm task={task} environment={environment} when={when} onWhen={setWhen} />
-    </Sheet>
+    </Modal>
   );
 }
 
@@ -310,7 +310,7 @@ export function RunDialog({
   if (!pipeline) return null;
 
   return (
-    <Sheet
+    <Modal
       title={t.run.title}
       onClose={close}
       footer={
@@ -323,6 +323,6 @@ export function RunDialog({
       }
     >
       <RunForm pipeline={pipeline} taskId={taskId} environment={environment} />
-    </Sheet>
+    </Modal>
   );
 }

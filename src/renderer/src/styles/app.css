@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import 'tw-animate-css';
 
 /*
  * Layout: a calm control desk. A quiet rail on the left names the places, a
@@ -321,11 +322,15 @@ body {
     color: var(--foreground);
   }
 
-  /* One focus ring everywhere, visible in both themes and never on mouse clicks. */
-  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline: 2px solid var(--primary);
+  /* One focus outline everywhere, visible in both themes and never on mouse clicks. */
+  :where(a, button, input, select, textarea, summary, [tabindex], [role='tab'], [role='switch'], [role='checkbox']):focus-visible {
+    outline: 2px solid var(--ring);
     outline-offset: 2px;
-    border-radius: 6px;
+  }
+
+  /* Links and disclosure lines have no corners of their own; the outline gets some. */
+  :where(a, summary):focus-visible {
+    border-radius: 4px;
   }
 
   /* A screen title receives focus only so assistive technology announces the
@@ -679,6 +684,11 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Dialogs, menus and tooltips appear at once. */
+  [data-state] {
+    animation: none !important;
+  }
+
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) {

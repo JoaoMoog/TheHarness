@@ -83,8 +83,9 @@ test.describe('follow-ups of a task', () => {
     await request.getByRole('button', { name: 'É pendência de…' }).click();
 
     const dialog = page.getByRole('dialog', { name: 'É pendência de qual tarefa?' });
-    // The tasks this person asked for come first.
-    await expect(dialog.getByRole('button').nth(1)).toContainText('Aprovação em lote');
+    // The tasks this person asked for come first (the dialog's close button is the last thing in it).
+    await expect(dialog.getByRole('button').first()).toContainText('Aprovação em lote');
+    await expect(dialog.getByRole('button').last()).toHaveAccessibleName('Fechar');
     await dialog.getByRole('button', { name: /Aprovação em lote/ }).click();
 
     await expect(page.getByRole('status')).toContainText('Virou pendência de “Aprovação em lote”.');

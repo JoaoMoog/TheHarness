@@ -3,7 +3,7 @@ import { useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { Variable } from '@shared/domain';
 import { VARIABLES, VARIABLE_GROUPS, checkVariable, variableDef } from '@shared/rules/variables';
-import { Button, CancelButton, Field, Panel, Pill, Sheet, TextArea, TextInput, closeDialogThen } from '@/components/kit';
+import { Button, CancelButton, Field, Panel, Pill, Modal, TextArea, TextInput, closeDialogThen } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
@@ -244,7 +244,7 @@ export function PasteVariablesDialog(): ReactNode {
   }
 
   return (
-    <Sheet
+    <Modal
       title={t.variables.pasteTitle}
       onClose={close}
       footer={
@@ -268,6 +268,6 @@ export function PasteVariablesDialog(): ReactNode {
           />
         </Field>
       </form>
-    </Sheet>
+    </Modal>
   );
 }

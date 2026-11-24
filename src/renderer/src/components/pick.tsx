@@ -5,7 +5,7 @@ import type { CapturedImage } from '@shared/domain';
 import { tasksToOffer } from '@shared/rules/pending';
 import { messagePicture } from '@shared/sample/picture';
 import { CaptureToast, NOTICE_MS, UNDO_MS } from '@/components/capture-toast';
-import { Button, Sheet, closeDialogThen, cx } from '@/components/kit';
+import { Button, Modal, closeDialogThen, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
@@ -136,7 +136,7 @@ export function PickDemoDialog(): ReactNode {
   }
 
   return (
-    <Sheet title={t.pick.demoTitle} onClose={close}>
+    <Modal title={t.pick.demoTitle} onClose={close}>
       <div className="flex flex-col gap-4">
         {window.desktop ? (
           // Inside the installed app the real thing is one screen away, still as a test.
@@ -178,6 +178,6 @@ export function PickDemoDialog(): ReactNode {
           ))}
         </ul>
       </div>
-    </Sheet>
+    </Modal>
   );
 }

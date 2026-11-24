@@ -1,10 +1,10 @@
-import { Search } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
-import type { KeyboardEvent, ReactNode } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { isScreenAvailable } from '@shared/rules/features';
 import { taskRoute } from '@shared/routes';
 import type { Route } from '@shared/routes';
-import { Code, Sheet, cx, useDismiss } from '@/components/kit';
+import { Code, Modal, closeDialogThen } from '@/components/kit';
+import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { useApp } from '@/lib/app';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
@@ -29,10 +29,8 @@ const MAX_RESULTS = 8;
 
 function SearchBox(): ReactNode {
   const { snapshot, features } = useApp();
-  const dismiss = useDismiss();
   const [query, setQuery] = useState('');
-  const [active, setActive] = useState(0);
-  const listId = useId();
+  const box = useRef<HTMLDivElement>(null);
 
   const everything = useMemo<Result[]>(
     () => [
@@ -76,85 +74,47 @@ function SearchBox(): ReactNode {
   const results = (
     wanted ? everything.filter((result) => plain(`${result.label} ${result.detail ?? ''}`).includes(wanted)) : everything
   ).slice(0, MAX_RESULTS);
-  const current = Math.min(active, Math.max(results.length - 1, 0));
 
+  // The first result is the one Enter opens, whatever was chosen before the list changed.
+  const [chosen, setChosen] = useState('');
+  const selected = results.some((result) => result.id === chosen) ? chosen : (results[0]?.id ?? '');
+
+  /** Closes the search first, so the new screen can take focus for its title. */
   function go(result: Result): void {
-    navigate(result.to);
-    dismiss();
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      setActive(Math.min(current + 1, results.length - 1));
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      setActive(Math.max(current - 1, 0));
-    } else if (event.key === 'Enter') {
-      event.preventDefault();
-      const chosen = results[current];
-      if (chosen) go(chosen);
-    }
+    closeDialogThen(box.current, () => navigate(result.to));
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <label className="flex h-11 items-center gap-2.5 rounded-md border border-input bg-card px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary">
-        <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        <span className="sr-only">{t.search.title}</span>
-        <input
-          data-autofocus
-          type="search"
-          role="combobox"
-          aria-expanded
-          aria-controls={listId}
-          aria-activedescendant={results[current] ? `${listId}-${results[current].id}` : undefined}
-          autoComplete="off"
-          placeholder={t.search.placeholder}
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setActive(0);
-          }}
-          onKeyDown={onKeyDown}
-          className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
-        />
-      </label>
-
-      {results.length === 0 ? (
-        <p className="px-1 py-6 text-center text-muted-foreground">{t.search.empty}</p>
-      ) : (
-        <ul id={listId} role="listbox" aria-label={t.search.title} className="flex flex-col gap-0.5">
-          {results.map((result, index) => (
-            <li
-              key={result.id}
-              id={`${listId}-${result.id}`}
-              role="option"
-              aria-selected={index === current}
-              onClick={() => go(result)}
-              onMouseEnter={() => setActive(index)}
-              className={cx(
-                'flex cursor-pointer items-center gap-3 rounded-md px-3 py-2',
-                index === current && 'bg-muted',
-              )}
-            >
-              <span className="min-w-0 flex-1 truncate font-medium">{result.label}</span>
-              {result.detail ? <Code className="text-muted-foreground">{result.detail}</Code> : null}
-              <span className="shrink-0 text-caption text-muted-foreground">{result.group}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="text-caption text-muted-foreground">{t.search.hint}</p>
-    </div>
+    <Command ref={box} label={t.search.title} shouldFilter={false} loop vimBindings={false} value={selected} onValueChange={setChosen}>
+      <CommandInput
+        data-autofocus
+        placeholder={t.search.placeholder}
+        value={query}
+        onValueChange={(value) => {
+          setQuery(value);
+          setChosen('');
+        }}
+      />
+      <CommandList aria-label={t.search.title}>
+        <CommandEmpty>{t.search.empty}</CommandEmpty>
+        {results.map((result) => (
+          <CommandItem key={result.id} value={result.id} onSelect={() => go(result)}>
+            <span className="min-w-0 flex-1 truncate font-medium">{result.label}</span>
+            {result.detail ? <Code className="text-muted-foreground">{result.detail}</Code> : null}
+            <span className="shrink-0 text-caption text-muted-foreground">{result.group}</span>
+          </CommandItem>
+        ))}
+      </CommandList>
+      <p className="border-t border-border bg-muted/50 px-4 py-2.5 text-caption text-muted-foreground">{t.search.hint}</p>
+    </Command>
   );
 }
 
 export function SearchDialog(): ReactNode {
   const { close } = useApp();
   return (
-    <Sheet title={t.search.title} onClose={close}>
+    <Modal title={t.search.title} onClose={close} variant="command">
       <SearchBox />
-    </Sheet>
+    </Modal>
   );
 }

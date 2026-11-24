@@ -224,7 +224,8 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
             id="system-filter"
             value={systemId ?? ''}
             onChange={(event) => setSystemId(event.target.value || null)}
-            className="max-w-[15rem] min-w-0 shrink border-border-strong! font-medium"
+            wrapperClassName="max-w-[15rem] min-w-0 shrink"
+            className="border-border-strong font-medium"
           >
             <option value="">{t.topbar.allSystems}</option>
             {snapshot.systems.map((system) => (
