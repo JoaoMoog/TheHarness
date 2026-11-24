@@ -1,4 +1,4 @@
-import { Check, Database, FileText, FolderOpen, GitBranch, MessageSquareText, PencilLine, Sparkles } from 'lucide-react';
+import { Check, Database, ExternalLink, FileText, FolderOpen, GitBranch, MessageSquareText, PencilLine, Sparkles } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 import type { DocumentKind, Task, TaskStage } from '@shared/domain';
@@ -10,6 +10,7 @@ import { nextAction } from '@shared/rules/route';
 import type { NextAction } from '@shared/rules/route';
 import { RouteLine } from '@/components/journey';
 import { TaskPendingList } from '@/components/pending';
+import { PrevalidationPanel } from '@/components/prevalidation';
 import {
   Avatar,
   Button,
@@ -222,6 +223,21 @@ function Progress({ task }: { task: Task }): ReactNode {
         <p className="text-sm text-muted">{t.local.progressHint}</p>
       </div>
       <Segmented label={t.local.progress} value={stage} options={PLAIN_STAGES} onChange={move} />
+    </Panel>
+  );
+}
+
+/** Where a task that follows a card is: the card's own state, changed in Azure. */
+function CardProgress({ task }: { task: Task }): ReactNode {
+  return (
+    <Panel aria-labelledby="task-progress-title" className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 px-5 py-4">
+      <div className="min-w-0 flex-1 basis-64">
+        <h2 id="task-progress-title" className="text-base font-semibold">
+          {t.local.progress}
+        </h2>
+        <p className="text-sm text-muted">{t.cards.followsAzure}</p>
+      </div>
+      <Pill tone={task.card?.category === 'completed' ? 'ok' : 'neutral'}>{task.card?.state}</Pill>
     </Panel>
   );
 }
@@ -502,8 +518,12 @@ function Review({ task }: { task: Task }): ReactNode {
 }
 
 export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
-  const { snapshot, features, now } = useApp();
+  const { api, snapshot, features, now } = useApp();
   const task = findTask(snapshot.tasks, taskRef);
+  const arrived = task?.card?.arrivedAt !== undefined;
+  useEffect(() => {
+    if (task && arrived) void api.seenCard(task.id);
+  }, [api, task?.id, arrived]);
 
   const back = (
     <a href={hrefFor({ screen: 'tasks' })} className="text-sm font-medium text-accent hover:underline">
@@ -529,6 +549,18 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
                 {task.cardId === undefined ? t.common.noCard : t.common.card(task.cardId)}
               </span>
             ) : null}
+            {task.card ? (
+              <a
+                href={task.card.url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline"
+              >
+                {t.cards.open}
+                <ExternalLink aria-hidden className="size-3.5" />
+              </a>
+            ) : null}
+            {task.card?.arrivedAt ? <Pill tone="info">{t.cards.arrived}</Pill> : null}
           </p>
         }
         title={task.title}
@@ -548,7 +580,8 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
         }
       />
       <WhereIStopped task={task} />
-      {features.pipelines ? <Journey task={task} /> : <Progress task={task} />}
+      {features.pipelines ? <Journey task={task} /> : task.card && !features.cardsMove ? <CardProgress task={task} /> : <Progress task={task} />}
+      {features.prevalidate ? <PrevalidationPanel task={task} /> : null}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-6">
           <Pending task={task} />

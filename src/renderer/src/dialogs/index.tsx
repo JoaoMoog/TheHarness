@@ -6,6 +6,8 @@ import { AttachDialog, ImageDialog } from './pending';
 import { CaptureDialog, ConvertDialog } from './requests';
 import { SearchDialog } from './search';
 import { StartDialog } from './work';
+import { PasteVariablesDialog } from '@/screens/variables';
+import { TeachDialog } from '@/screens/brain';
 
 /** Shows the one overlay that is open, if any. */
 export function Overlays(): ReactNode {
@@ -31,5 +33,9 @@ export function Overlays(): ReactNode {
       return <PromoteDialog taskId={overlay.taskId} environment={overlay.environment} />;
     case 'run':
       return <RunDialog pipelineId={overlay.pipelineId} taskId={overlay.taskId} environment={overlay.environment} />;
+    case 'paste-variables':
+      return <PasteVariablesDialog />;
+    case 'teach':
+      return <TeachDialog key={overlay.noteId ?? 'new'} noteId={overlay.noteId} systemId={overlay.systemId} />;
   }
 }

@@ -15,7 +15,7 @@ const keyOf = (problem: AppProblem): string => (problem.kind === 'shortcut-taken
 
 /** Losing data is said in red; the rest is a warning. */
 const toneOf = (problem: AppProblem): Tone =>
-  problem.kind === 'data-unreadable' || problem.kind === 'data-not-kept' ? 'danger' : 'warn';
+  problem.kind === 'data-unreadable' || problem.kind === 'data-not-kept' || problem.kind === 'data-newer' ? 'danger' : 'warn';
 
 export function Problems(): ReactNode {
   const { snapshot } = useApp();

@@ -1,10 +1,22 @@
 import type { Snapshot } from '../api';
 import type {
   AppProblem,
+  AzureProject,
+  BrainNote,
+  CardCategory,
+  CardInfo,
   Connection,
+  ConnectionId,
+  ConnectionMethod,
+  Finding,
+  FindingSection,
+  FindingVerdict,
   InboxItem,
   InboxSource,
   PendingItem,
+  Prevalidation,
+  PrevalidationProblem,
+  PrevalidationStatus,
   RepositoryDef,
   Settings,
   SystemDef,
@@ -13,6 +25,8 @@ import type {
   TaskStage,
 } from '../domain';
 import { featuresOf } from '../rules/features';
+import { variableDef, variablesOf } from '../rules/variables';
+import type { KeptValue } from '../rules/variables';
 import { TASK_STAGE_ORDER } from '../domain';
 
 /**
@@ -24,7 +38,17 @@ import { TASK_STAGE_ORDER } from '../domain';
  * more step, and old files keep opening.
  */
 
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;
+
+/** What is kept of a connection: never a secret, only what the screen shows about it. */
+export interface KeptConnection {
+  id: Extract<ConnectionId, 'azure' | 'copilot' | 'folders'>;
+  connected: boolean;
+  account?: string;
+  method?: ConnectionMethod;
+  detail?: string;
+  checkedAt?: string;
+}
 
 export interface PersistedState {
   version: typeof STATE_VERSION;
@@ -34,7 +58,32 @@ export interface PersistedState {
   systems: SystemDef[];
   repositories: RepositoryDef[];
   settings: Settings;
+  /** Ajustes › Administração: values that are not secret. Secrets are kept elsewhere, encrypted. */
+  variables: Record<string, KeptValue>;
+  /** The second brain. */
+  brain: BrainNote[];
+  /** What Azure showed the last time, so the systems can be set up offline. */
+  azureProjects: AzureProject[];
+  connections: KeptConnection[];
+  /** AI credits used, counted by month ("2026-11"). */
+  aiUsage: { month: string; used: number };
+  /**
+   * Keys a newer version of the app wrote and this one does not know. They
+   * are written back as they were, so going back and forth loses nothing.
+   */
+  extra?: Record<string, unknown>;
 }
+
+/** Thrown for a data file written by a newer version of the app: it opens only to be read. */
+export class NewerVersionError extends Error {
+  constructor(readonly version: number) {
+    super(`This data file was written by a newer version of the app (${version}).`);
+    this.name = 'NewerVersionError';
+  }
+}
+
+/** The month credits are counted in. */
+export const monthOf = (date: Date): string => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 
 export const DEFAULT_SETTINGS: Settings = {
   captureShortcut: 'Ctrl + Alt + A',
@@ -42,6 +91,7 @@ export const DEFAULT_SETTINGS: Settings = {
   startWithSystem: false,
   maxTasksInProgress: 3,
   tasksFolder: '',
+  prevalidateOnCreate: true,
 };
 
 export function emptyState(): PersistedState {
@@ -53,6 +103,11 @@ export function emptyState(): PersistedState {
     systems: [],
     repositories: [],
     settings: { ...DEFAULT_SETTINGS },
+    variables: {},
+    brain: [],
+    azureProjects: [],
+    connections: [],
+    aiUsage: { month: '', used: 0 },
   };
 }
 
@@ -130,6 +185,151 @@ function followUp(entry: unknown): PendingItem[] {
 
 const NOT_STARTED = { status: 'not-started' } as const;
 
+const oneOf = <T extends string>(value: unknown, options: readonly T[]): T | undefined =>
+  options.includes(value as T) ? (value as T) : undefined;
+const strings = (value: unknown): string[] => list(value).filter((entry): entry is string => typeof entry === 'string');
+const number = (value: unknown): number | undefined => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
+
+const CATEGORIES: readonly CardCategory[] = ['proposed', 'in-progress', 'resolved', 'completed', 'removed'];
+
+function card(value: unknown): CardInfo | undefined {
+  if (!isRecord(value) || typeof value['url'] !== 'string') return undefined;
+  return compact({
+    url: value['url'],
+    state: text(value['state']),
+    category: oneOf(value['category'], CATEGORIES) ?? 'proposed',
+    type: text(value['type']),
+    rev: number(value['rev']),
+    arrivedAt: optionalText(value['arrivedAt']),
+  });
+}
+
+function verdict(value: unknown): FindingVerdict | undefined {
+  if (!isRecord(value)) return undefined;
+  if (value['kind'] === 'right' || value['kind'] === 'asked') return { kind: value['kind'] };
+  if (value['kind'] === 'wrong' && typeof value['correction'] === 'string') return { kind: 'wrong', correction: value['correction'] };
+  if (value['kind'] === 'answered' && typeof value['answer'] === 'string') return { kind: 'answered', answer: value['answer'] };
+  return undefined;
+}
+
+const SECTIONS: readonly FindingSection[] = ['where', 'changes', 'questions', 'risks'];
+
+function finding(value: unknown): Finding[] {
+  if (!isRecord(value) || typeof value['id'] !== 'string' || typeof value['text'] !== 'string') return [];
+  const section = oneOf(value['section'], SECTIONS);
+  if (!section) return [];
+  return [
+    compact({
+      id: value['id'],
+      section,
+      text: value['text'],
+      repository: optionalText(value['repository']),
+      path: optionalText(value['path']),
+      verdict: verdict(value['verdict']),
+      noteId: optionalText(value['noteId']),
+    }),
+  ];
+}
+
+const RUN_STATUSES: readonly PrevalidationStatus[] = ['running', 'done', 'failed', 'cancelled', 'interrupted', 'stale'];
+const RUN_PROBLEMS: readonly PrevalidationProblem[] = [
+  'not-allowed',
+  'no-code',
+  'over-limit',
+  'policy',
+  'unreadable-answer',
+  'timeout',
+  'offline',
+  'unexpected',
+];
+
+function prevalidation(value: unknown): Prevalidation | undefined {
+  if (!isRecord(value) || typeof value['runId'] !== 'string') return undefined;
+  const status = oneOf(value['status'], RUN_STATUSES);
+  if (!status) return undefined;
+  return compact({
+    runId: value['runId'],
+    status,
+    startedAt: text(value['startedAt'], new Date(0).toISOString()),
+    finishedAt: optionalText(value['finishedAt']),
+    progress: optionalText(value['progress']),
+    understanding: optionalText(value['understanding']),
+    size: oneOf(value['size'], ['small', 'medium', 'large'] as const),
+    sizeWhy: optionalText(value['sizeWhy']),
+    confidence: oneOf(value['confidence'], ['low', 'medium', 'high'] as const),
+    findings: list(value['findings']).flatMap(finding),
+    usedNoteIds: strings(value['usedNoteIds']),
+    credits: number(value['credits']),
+    model: optionalText(value['model']),
+    codeRead: list(value['codeRead']).flatMap((entry) =>
+      isRecord(entry) && typeof entry['repository'] === 'string'
+        ? [compact({ repository: entry['repository'], branch: text(entry['branch']), fetchedAt: optionalText(entry['fetchedAt']) })]
+        : [],
+    ),
+    problem: oneOf(value['problem'], RUN_PROBLEMS),
+  });
+}
+
+function note(value: unknown): BrainNote[] {
+  if (!isRecord(value) || typeof value['id'] !== 'string' || typeof value['text'] !== 'string') return [];
+  const from = value['from'];
+  return [
+    compact({
+      id: value['id'],
+      text: value['text'],
+      systemId: optionalText(value['systemId']),
+      repositoryIds: strings(value['repositoryIds']),
+      paths: strings(value['paths']),
+      from:
+        isRecord(from) && typeof from['taskId'] === 'string'
+          ? compact({ taskId: from['taskId'], findingId: optionalText(from['findingId']), said: optionalText(from['said']) })
+          : undefined,
+      createdAt: text(value['createdAt'], new Date(0).toISOString()),
+      updatedAt: text(value['updatedAt'], text(value['createdAt'], new Date(0).toISOString())),
+      uses: number(value['uses']) ?? 0,
+      lastUsedAt: optionalText(value['lastUsedAt']),
+    }),
+  ];
+}
+
+function azureProject(value: unknown): AzureProject[] {
+  if (!isRecord(value) || typeof value['name'] !== 'string') return [];
+  return [
+    { name: value['name'], boards: strings(value['boards']), repositories: strings(value['repositories']), pipelines: strings(value['pipelines']) },
+  ];
+}
+
+const METHODS: readonly ConnectionMethod[] = ['az', 'pat', 'gh', 'device', 'token'];
+const KEPT_CONNECTIONS = ['azure', 'copilot', 'folders'] as const;
+
+function keptConnection(value: unknown): KeptConnection[] {
+  if (!isRecord(value)) return [];
+  const id = oneOf(value['id'], KEPT_CONNECTIONS);
+  if (!id) return [];
+  return [
+    compact({
+      id,
+      connected: value['connected'] === true,
+      account: optionalText(value['account']),
+      method: oneOf(value['method'], METHODS),
+      detail: optionalText(value['detail']),
+      checkedAt: optionalText(value['checkedAt']),
+    }),
+  ];
+}
+
+/** Only the variables the app knows, and never a secret, even if one was written here by mistake. */
+function keptVariables(value: unknown): Record<string, KeptValue> {
+  if (!isRecord(value)) return {};
+  const kept: Record<string, KeptValue> = {};
+  for (const [name, entry] of Object.entries(value)) {
+    const def = variableDef(name);
+    if (!def || def.secret || !isRecord(entry) || typeof entry['value'] !== 'string') continue;
+    kept[name] = { value: entry['value'], source: entry['source'] === 'connect' ? 'connect' : 'you' };
+  }
+  return kept;
+}
+
 function task(entry: unknown): Task[] {
   if (!isRecord(entry) || typeof entry['id'] !== 'string' || typeof entry['title'] !== 'string') return [];
   const stage = TASK_STAGE_ORDER.includes(entry['stage'] as TaskStage) ? (entry['stage'] as TaskStage) : 'todo';
@@ -164,6 +364,8 @@ function task(entry: unknown): Task[] {
       history: list(entry['history']).flatMap((line) =>
         isRecord(line) && typeof line['text'] === 'string' ? [{ at: text(line['at']), text: line['text'] }] : [],
       ),
+      card: card(entry['card']),
+      prevalidation: prevalidation(entry['prevalidation']),
     } satisfies Task),
   ];
 }
@@ -177,6 +379,7 @@ function settings(value: unknown): Settings {
     startWithSystem: value['startWithSystem'] === true,
     maxTasksInProgress: Number.isInteger(limit) && limit >= 1 && limit <= 20 ? limit : DEFAULT_SETTINGS.maxTasksInProgress,
     tasksFolder: text(value['tasksFolder']),
+    prevalidateOnCreate: value['prevalidateOnCreate'] !== false,
   };
 }
 
@@ -192,6 +395,7 @@ function system(entry: unknown): SystemDef[] {
       pipelines: isRecord(known.pipelines) ? known.pipelines : { azureProject: '' },
       repositoryIds: Array.isArray(known.repositoryIds) ? known.repositoryIds : [],
       pipelineIds: Array.isArray(known.pipelineIds) ? known.pipelineIds : [],
+      aiAllowed: known.aiAllowed === true,
     },
   ];
 }
@@ -201,15 +405,33 @@ function system(entry: unknown): SystemDef[] {
  * can (a missing list, an entry cut short) and throws only when the file is
  * not the app's at all, or was written by a newer version of the app.
  */
-export function migrate(raw: unknown): PersistedState {
+/** The keys this version writes; anything else at the top of the file belongs to a newer version. */
+const KNOWN_KEYS = new Set([
+  'version',
+  'tasks',
+  'inbox',
+  'pending',
+  'systems',
+  'repositories',
+  'settings',
+  'variables',
+  'brain',
+  'azureProjects',
+  'connections',
+  'aiUsage',
+]);
+
+export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boolean } = {}): PersistedState {
   if (!isRecord(raw)) throw new Error('This is not a Harness data file.');
   const version = raw['version'];
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
     throw new Error('This is not a Harness data file.');
   }
-  if (version > STATE_VERSION) throw new Error(`This data file was written by a newer version of the app (${version}).`);
+  if (version > STATE_VERSION && !allowNewer) throw new NewerVersionError(version);
 
-  // Version 1 is the only one so far. A later version adds its step here, before the reading below.
+  // Version 1 had no variables, notes, connections or credits: they start empty, which is what the readers below do.
+  const extra = Object.fromEntries(Object.entries(raw).filter(([key]) => !KNOWN_KEYS.has(key)));
+  const usage = raw['aiUsage'];
   const tasks = list(raw['tasks']).flatMap(task);
   const taskIds = new Set(tasks.map((entry) => entry.id));
   return {
@@ -223,6 +445,12 @@ export function migrate(raw: unknown): PersistedState {
     systems: list(raw['systems']).flatMap(system),
     repositories: list(raw['repositories']).filter((entry): entry is RepositoryDef => isRecord(entry) && typeof entry['id'] === 'string'),
     settings: settings(raw['settings']),
+    variables: keptVariables(raw['variables']),
+    brain: list(raw['brain']).flatMap(note),
+    azureProjects: list(raw['azureProjects']).flatMap(azureProject),
+    connections: list(raw['connections']).flatMap(keptConnection),
+    aiUsage: isRecord(usage) ? { month: text(usage['month']), used: number(usage['used']) ?? 0 } : { month: '', used: 0 },
+    ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
 }
 
@@ -236,8 +464,35 @@ export const LOCAL_CONNECTIONS: Connection[] = [
   { id: 'teams', status: 'manual', detail: '' },
 ];
 
+/**
+ * The connections as the screen shows them. Only the ones this app can make
+ * (`available`) are anything but "not available yet"; those start as they
+ * were last time, and are checked again once the app is up.
+ */
+export function connectionsOf(kept: readonly KeptConnection[], available: ReadonlySet<ConnectionId>): Connection[] {
+  return LOCAL_CONNECTIONS.map((connection): Connection => {
+    if (!available.has(connection.id)) return connection;
+    const last = kept.find((entry) => entry.id === connection.id);
+    return compact({
+      id: connection.id,
+      status: last?.connected ? 'connected' : 'disconnected',
+      account: last?.account,
+      method: last?.method,
+      detail: last?.detail ?? '',
+      checkedAt: last?.checkedAt,
+    });
+  });
+}
+
 /** The full picture the screens read, from what is kept and what is known right now. */
-export function toSnapshot(state: PersistedState, problems: AppProblem[] = []): Snapshot {
+export function toSnapshot(
+  state: PersistedState,
+  problems: AppProblem[] = [],
+  available: ReadonlySet<ConnectionId> = new Set(),
+  now: Date = new Date(),
+): Snapshot {
+  const connections = connectionsOf(state.connections, available);
+  const secrets = new Set<string>();
   return {
     isSampleData: false,
     systems: state.systems,
@@ -248,17 +503,26 @@ export function toSnapshot(state: PersistedState, problems: AppProblem[] = []): 
     pipelines: [],
     runs: [],
     agentActivity: [],
-    aiUsage: { used: 0, allowance: 0 },
-    connections: LOCAL_CONNECTIONS,
-    features: featuresOf(LOCAL_CONNECTIONS),
-    azureProjects: [],
+    aiUsage: { used: state.aiUsage.month === monthOf(now) ? state.aiUsage.used : 0, allowance: 0 },
+    connections,
+    features: featuresOf(connections),
+    azureProjects: state.azureProjects,
     settings: state.settings,
+    variables: variablesOf(state.variables, secrets),
+    brain: state.brain,
     problems,
   };
 }
 
-/** What of a picture is worth keeping. */
-export function toPersisted(snapshot: Snapshot): PersistedState {
+/** What of a picture is worth keeping. Secrets are not in the picture, so they never reach the file. */
+export function toPersisted(snapshot: Snapshot, now: Date = new Date()): PersistedState {
+  const variables: Record<string, KeptValue> = {};
+  for (const variable of snapshot.variables) {
+    const def = variableDef(variable.name);
+    if (def && !def.secret && variable.value !== undefined && variable.source !== 'default') {
+      variables[variable.name] = { value: variable.value, source: variable.source };
+    }
+  }
   return {
     version: STATE_VERSION,
     tasks: snapshot.tasks,
@@ -267,5 +531,25 @@ export function toPersisted(snapshot: Snapshot): PersistedState {
     systems: snapshot.systems,
     repositories: snapshot.repositories,
     settings: snapshot.settings,
+    variables,
+    brain: snapshot.brain,
+    azureProjects: snapshot.azureProjects,
+    connections: snapshot.connections.flatMap((connection): KeptConnection[] =>
+      connection.id === 'azure' || connection.id === 'copilot' || connection.id === 'folders'
+        ? connection.status === 'unavailable'
+          ? []
+          : [
+              compact({
+                id: connection.id,
+                connected: connection.status === 'connected',
+                account: connection.account,
+                method: connection.method,
+                detail: connection.detail || undefined,
+                checkedAt: connection.checkedAt,
+              }),
+            ]
+        : [],
+    ),
+    aiUsage: { month: monthOf(now), used: snapshot.aiUsage.used },
   };
 }

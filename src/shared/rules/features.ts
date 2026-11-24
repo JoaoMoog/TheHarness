@@ -19,6 +19,8 @@ export interface Features {
   cards: boolean;
   /** "Virar tarefa" creates the card in Azure. */
   cardsCreate: boolean;
+  /** Starting, finishing or moving a task moves its card in Azure. Without it, a task with a card follows Azure. */
+  cardsMove: boolean;
   /** The repositories are on this computer and linked to Azure's. */
   repos: boolean;
   /** Each task gets its branch and its folder, and opens in the editor. */
@@ -48,6 +50,7 @@ const NEEDS: Record<FeatureId, readonly ConnectionId[]> = {
   azure: ['azure'],
   cards: ['azure'],
   cardsCreate: ['azure'],
+  cardsMove: ['azure'],
   repos: ['folders'],
   branches: ['folders'],
   pipelines: ['azure'],
@@ -94,6 +97,7 @@ const SCREEN_NEEDS: Partial<Record<ScreenId, FeatureId>> = {
   promotions: 'pipelines',
   pipelines: 'pipelines',
   agents: 'agents',
+  brain: 'brain',
 };
 
 /** Whether a screen has anything to show right now. */

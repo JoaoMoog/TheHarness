@@ -1,10 +1,18 @@
-import type { HarnessApi, PromoteInput, RunPipelineInput, Snapshot } from '../api';
+import type { CardPreview, HarnessApi, PromoteInput, RunPipelineInput, Snapshot } from '../api';
 import type { AgentActivity, AgentId, InboxItem, PipelineRun, Promotion, Task, TaskDraft } from '../domain';
+import { connectedActions } from '../engine/connected';
+import { setSecretPresence } from '../state/connected';
+import { featuresOf } from '../rules/features';
+import type { FeatureId } from '../rules/features';
 import { advanceRun, environmentReached, initialStageStates } from '../rules/pipeline';
 import { suggestTitle } from '../rules/request';
 import * as change from '../state/transitions';
 import type { ChangeContext, Changed } from '../state/transitions';
-import { buildSampleSnapshot } from './snapshot';
+import { createFakeServices } from './fake-services';
+import { buildSampleSnapshot, cardOf } from './snapshot';
+
+/** The sample can do everything: what it shows depends only on what is connected in it. */
+const EVERYTHING = new Proxy({} as Record<FeatureId, boolean>, { get: () => true });
 
 export interface SampleApiOptions {
   now?: () => Date;
@@ -35,11 +43,54 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
   const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
   function update(patch: Partial<Snapshot>): void {
-    snapshot = { ...snapshot, ...patch };
+    const next = { ...snapshot, ...patch };
+    snapshot = patch.connections ? { ...next, features: featuresOf(next.connections, EVERYTHING) } : next;
     for (const listener of listeners) listener();
   }
 
   const context = (): ChangeContext => ({ now: stamp(), newId: nextId });
+
+  // Connecting, the pre-validation and the second brain run the same code as the real app, with stand-ins outside.
+  const { dispose: _stop, ...connected } = connectedActions({
+    read: () => snapshot,
+    write: (next) => update(next),
+    context,
+    services: createFakeServices({ delayMs: options.agentDelayMs ?? 900, projects: () => snapshot.azureProjects }),
+    progressEveryMs: 0,
+  });
+
+  /** How the card would look in Azure: the same fields the real preview shows. */
+  function previewOf(draft: Parameters<HarnessApi['previewCard']>[1]): CardPreview {
+    const system = snapshot.systems.find((candidate) => candidate.id === draft.systemId) ?? snapshot.systems[0];
+    const project = system?.cards.azureProject ?? '';
+    const board = system?.cards.board ?? '';
+    const priority = draft.priority ?? 2;
+    const account = snapshot.connections.find((connection) => connection.id === 'azure')?.account ?? '';
+    const fields = [
+      { label: 'Title', value: draft.title },
+      { label: 'Description', value: draft.summary },
+      ...(draft.acceptance.length > 0 ? [{ label: 'Acceptance Criteria', value: draft.acceptance.map((line) => `• ${line}`).join('\n') }] : []),
+      { label: 'Priority', value: String(priority) },
+      { label: 'Assigned To', value: account },
+      { label: 'Area Path', value: `${project}\\${board}` },
+      ...(draft.dueOn ? [{ label: 'Target Date', value: draft.dueOn }] : []),
+    ];
+    const technical = JSON.stringify(
+      [
+        { op: 'add', path: '/fields/System.Title', value: draft.title },
+        { op: 'add', path: '/fields/System.Description', value: `<div>${draft.summary}</div>` },
+        ...(draft.acceptance.length > 0
+          ? [{ op: 'add', path: '/fields/Microsoft.VSTS.Common.AcceptanceCriteria', value: `<ul>${draft.acceptance.map((line) => `<li>${line}</li>`).join('')}</ul>` }]
+          : []),
+        { op: 'add', path: '/fields/Microsoft.VSTS.Common.Priority', value: priority },
+        { op: 'add', path: '/fields/System.AssignedTo', value: account },
+        { op: 'add', path: '/fields/System.AreaPath', value: `${project}\\${board}` },
+      ],
+      null,
+      2,
+    );
+    return { project, board, type: 'User Story', fields, technical };
+  }
 
   /** Takes the next picture of the app from a transition and hands back what it made. */
   function apply<T>(changed: Changed<T>): T {
@@ -146,7 +197,10 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     async convertInboxItem(id, draft) {
       // The sample pretends Azure answered with the next card number.
       const cardId = Math.max(0, ...snapshot.tasks.map((task) => task.cardId ?? 0)) + 1;
-      return apply(change.convertInboxItem(snapshot, id, draft, context(), { cardId }));
+      const task = apply(change.convertInboxItem(snapshot, id, draft, context(), { cardId }));
+      const withCard: Task = { ...task, card: cardOf(cardId, task.stage) };
+      updateTask(task.id, () => withCard);
+      return withCard;
     },
 
     async attachRequestToTask(inboxId, taskId) {
@@ -279,6 +333,22 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
 
     async saveSettings(patch) {
       update(change.saveSettings(snapshot, patch));
+    },
+
+    ...connected,
+
+    async refreshCards() {
+      await wait(agentDelayMs / 2);
+    },
+
+    async setSecret(name, value) {
+      // The sample keeps nothing: it only notes that a value was given.
+      update(setSecretPresence(snapshot, name, value !== null && value.trim() !== ''));
+    },
+
+    async previewCard(_inboxId, draft) {
+      await wait(agentDelayMs / 3);
+      return previewOf(draft);
     },
   };
 }

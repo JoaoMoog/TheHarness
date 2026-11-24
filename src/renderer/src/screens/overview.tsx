@@ -71,6 +71,10 @@ function attentionLine(
       return { title: task.title, reason: a.reviewOutdated, to };
     case 'mixed-changes':
       return { title: task.title, reason: a.mixedChanges(item.count), to };
+    case 'new-card':
+      return { title: task.title, reason: a.newCard, to };
+    case 'prevalidation-questions':
+      return { title: task.title, reason: a.prevalidationQuestions(item.count, task.requestedBy), to };
   }
 }
 

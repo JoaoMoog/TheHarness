@@ -15,6 +15,7 @@ export type Route =
   | { screen: 'promotions' }
   | { screen: 'pipelines'; pipelineId?: string }
   | { screen: 'agents' }
+  | { screen: 'brain' }
   | { screen: 'connections' }
   | { screen: 'settings' };
 
@@ -27,6 +28,7 @@ const NAMES = {
   promotions: 'subidas',
   pipelines: 'pipelines',
   agents: 'agentes',
+  brain: 'cerebro',
   connections: 'conexoes',
   settings: 'ajustes',
 } as const;

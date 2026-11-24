@@ -1,0 +1,168 @@
+import type {
+  AzureProject,
+  ConnectionMethod,
+  ConnectionProblemKind,
+  ConnectionStep,
+  FindingSection,
+  PrevalidationProblem,
+} from '../domain';
+
+/**
+ * What the engine asks of the outside world: Azure DevOps, the repositories
+ * on this computer and the AI. The desktop app hands it the real ones (they
+ * live in the main process, next to the secrets, which the engine never sees).
+ * The prototype and the tests hand it stand-ins that behave the same way.
+ *
+ * Every service is optional: without one, the engine says the feature is not
+ * available, which is what the screens already expect.
+ */
+
+/** Thrown for what this version of the app cannot do yet. The screens should not have asked. */
+export class NotAvailableError extends Error {
+  constructor(what: string) {
+    super(`"${what}" needs a connection this version of the app does not have yet.`);
+    this.name = 'NotAvailableError';
+  }
+}
+
+/** A connection that could not be made. The kind is said to the person in plain words. */
+export class ConnectError extends Error {
+  constructor(
+    readonly kind: ConnectionProblemKind,
+    /** What the other side said, kept for the diagnostics. Never a secret. */
+    readonly detail?: string,
+  ) {
+    super(detail ? `${kind}: ${detail}` : kind);
+    this.name = 'ConnectError';
+  }
+}
+
+/** A pre-validation that could not be finished. */
+export class PrevalidationError extends Error {
+  constructor(
+    readonly kind: PrevalidationProblem,
+    readonly detail?: string,
+  ) {
+    super(detail ? `${kind}: ${detail}` : kind);
+    this.name = 'PrevalidationError';
+  }
+}
+
+/** True for the error a cancelled piece of work ends with. */
+export const isAbort = (error: unknown): boolean => (error as { name?: string } | null)?.name === 'AbortError';
+
+/** Shows the person where a "Conectar" is: a code to type, a download under way. */
+export type StepReporter = (step: ConnectionStep) => void;
+
+/* ------------------------------------------------------------------- Azure */
+
+export interface AzureSignIn {
+  /** Who is signed in, as Azure shows it (usually an e-mail address). */
+  account: string;
+  method: ConnectionMethod;
+  /** The organization's address, in its usual shape. */
+  org: string;
+  /** The directory the organization belongs to, when it was found out. */
+  tenantId?: string;
+}
+
+/** A repository in Azure, with the addresses its clones point at. */
+export interface AzureRepository {
+  id: string;
+  name: string;
+  project: string;
+  remoteUrl: string;
+  sshUrl?: string;
+  /** "main", without "refs/heads/". */
+  defaultBranch?: string;
+}
+
+export interface AzureDiscovery {
+  projects: AzureProject[];
+  repositories: AzureRepository[];
+}
+
+export interface AzureService {
+  /** Signs in the way the variables say: through the Azure CLI, or with the token when one is kept. */
+  signIn(input: { org: string; tenantId?: string; step: StepReporter; signal: AbortSignal }): Promise<AzureSignIn>;
+  /** The projects, boards, repositories and pipelines the person can see. */
+  discover(org: string): Promise<AzureDiscovery>;
+  /** A cheap call that proves the connection still works. */
+  check(org: string): Promise<void>;
+  signOut(): Promise<void>;
+}
+
+/* ------------------------------------------------------------ repositories */
+
+/** A clone found on this computer. */
+export interface FoundRepository {
+  path: string;
+  /** The address its "origin" points at. */
+  remoteUrl: string;
+  branch?: string;
+  /** When code was last brought from the server. */
+  fetchedAt?: string;
+}
+
+export interface ReposService {
+  /** Looks for clones in `folder`, or in the usual places when there is none. */
+  find(input: { folder?: string }): Promise<{ searched: string[]; found: FoundRepository[] }>;
+}
+
+/* ---------------------------------------------------------------------- AI */
+
+export interface AiSignIn {
+  /** The GitHub login. */
+  account: string;
+  method: ConnectionMethod;
+  /** "Business", "Enterprise"… when the service says. */
+  plan?: string;
+}
+
+/** What goes to the AI for one pre-validation. Nothing else leaves the computer. */
+export interface PrevalidationInput {
+  task: {
+    title: string;
+    summary: string;
+    acceptance: string[];
+    requestedBy?: string;
+    /** Follow-ups asked later, in the words they came in. */
+    followUps: string[];
+  };
+  systemName?: string;
+  /** The code it may read; the first one is where it starts. */
+  repositories: Array<{ name: string; path: string; branch?: string }>;
+  /** What the person taught it that matches this request. */
+  notes: Array<{ id: string; text: string }>;
+  /** "auto" lets the service choose. */
+  model: string;
+  maxCredits: number;
+}
+
+export interface PrevalidationAnswer {
+  understanding: string;
+  size: 'small' | 'medium' | 'large';
+  sizeWhy: string;
+  confidence: 'low' | 'medium' | 'high';
+  findings: Array<{ section: FindingSection; text: string; repository?: string; path?: string }>;
+  /** The notes it says it used. */
+  usedNoteIds: string[];
+  credits: number;
+  model: string;
+}
+
+export interface AiService {
+  /** Signs in to GitHub Copilot; shows a code or a download through `step` when needed. */
+  signIn(input: { step: StepReporter; signal: AbortSignal }): Promise<AiSignIn>;
+  /** A tiny question that proves the AI answers ("Testar IA"). */
+  test(): Promise<{ model: string; credits: number }>;
+  /** Reads the task against its code. `progress` says what it is reading now. */
+  prevalidate(input: PrevalidationInput, progress: (text: string) => void, signal: AbortSignal): Promise<PrevalidationAnswer>;
+  signOut(): Promise<void>;
+}
+
+export interface Services {
+  azure?: AzureService;
+  repos?: ReposService;
+  ai?: AiService;
+}

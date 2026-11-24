@@ -1,9 +1,16 @@
 import type { HarnessApi, Snapshot } from '../api';
-import type { AppProblem } from '../domain';
+import type { AppProblem, ConnectionId } from '../domain';
+import { featuresOf } from '../rules/features';
+import { interruptAll } from '../state/connected';
 import * as change from '../state/transitions';
 import type { ChangeContext, Changed } from '../state/transitions';
+import { connectedActions } from './connected';
 import { toPersisted, toSnapshot } from './persisted';
 import type { PersistedState } from './persisted';
+import { NotAvailableError } from './services';
+import type { Services } from './services';
+
+export { NotAvailableError } from './services';
 
 /**
  * The real app's answer to the contract the screens speak: the person's own
@@ -20,8 +27,12 @@ import type { PersistedState } from './persisted';
 
 /** Where the engine keeps what must survive until tomorrow. */
 export interface Store {
-  /** What was kept, already in today's shape, and anything that went wrong reading it. */
-  load(): Promise<{ state: PersistedState; problems: AppProblem[] }>;
+  /**
+   * What was kept, already in today's shape, and anything that went wrong
+   * reading it. `readOnly` when the file belongs to a newer version of the
+   * app: then nothing is ever written back.
+   */
+  load(): Promise<{ state: PersistedState; problems: AppProblem[]; readOnly?: boolean }>;
   save(state: PersistedState): Promise<void>;
 }
 
@@ -32,6 +43,8 @@ export interface EngineOptions {
   newId?: (prefix: string) => string;
   /** Called when keeping the data fails, so the person can be told. */
   onSaveFailed?: (error: unknown) => void;
+  /** Azure, the repositories and the AI. Without them, what needs them is refused. */
+  services?: Services;
 }
 
 export interface Engine extends HarnessApi {
@@ -39,15 +52,24 @@ export interface Engine extends HarnessApi {
   flush(): Promise<void>;
   /** Shows, or stops showing, something wrong with the app itself. */
   setProblem(problem: AppProblem, present: boolean): void;
+  /** Stops everything under way: the app is closing. */
+  dispose(): void;
 }
 
-/** Thrown for what this version of the app cannot do yet. The screens should not have asked. */
-export class NotAvailableError extends Error {
-  constructor(what: string) {
-    super(`"${what}" needs a connection this version of the app does not have yet.`);
-    this.name = 'NotAvailableError';
-  }
-}
+/** The parts of the picture that are kept on disk: a change to any of them is written. */
+const KEPT = [
+  'tasks',
+  'inbox',
+  'pending',
+  'systems',
+  'repositories',
+  'settings',
+  'variables',
+  'brain',
+  'azureProjects',
+  'connections',
+  'aiUsage',
+] as const satisfies ReadonlyArray<keyof Snapshot>;
 
 let idSequence = 0;
 
@@ -66,7 +88,20 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const newId = options.newId ?? defaultNewId;
 
   const loaded = await store.load();
-  let snapshot: Snapshot = toSnapshot(loaded.state, loaded.problems);
+  const services = options.services ?? {};
+  // A connection is offered only where there is a service to make it.
+  const available = new Set<ConnectionId>([
+    ...(services.azure ? (['azure'] as const) : []),
+    ...(services.ai ? (['copilot'] as const) : []),
+    ...(services.repos ? (['folders'] as const) : []),
+  ]);
+  // Nothing is running when the app starts: a pre-validation left "running" was cut short when it closed.
+  let snapshot: Snapshot = interruptAll(toSnapshot(loaded.state, loaded.problems, available, now()), {
+    now: now().toISOString(),
+    newId,
+  });
+  /** What a newer version of the app wrote at the top of the file: written back as it was. */
+  const extra = loaded.state.extra;
   const listeners = new Set<() => void>();
 
   /* Keeping: one write at a time, and the last picture always wins. */
@@ -74,31 +109,26 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   let queued = false;
 
   function keep(): void {
-    if (queued) return;
+    if (queued || loaded.readOnly) return;
     queued = true;
     saving = saving.then(async () => {
       // Whatever changed up to this moment goes in this write.
       queued = false;
       try {
-        await store.save(toPersisted(snapshot));
+        await store.save({ ...toPersisted(snapshot, now()), ...(extra ? { extra } : {}) });
       } catch (error) {
         options.onSaveFailed?.(error);
       }
     });
   }
 
-  function update(next: Snapshot): void {
-    if (next === snapshot) return;
+  function update(changed: Snapshot): void {
+    if (changed === snapshot) return;
     const before = snapshot;
+    // What the app can do follows what is connected.
+    const next = changed.connections === before.connections ? changed : { ...changed, features: featuresOf(changed.connections) };
     snapshot = next;
-    const changedWhatIsKept =
-      before.tasks !== next.tasks ||
-      before.inbox !== next.inbox ||
-      before.pending !== next.pending ||
-      before.systems !== next.systems ||
-      before.repositories !== next.repositories ||
-      before.settings !== next.settings;
-    if (changedWhatIsKept) keep();
+    if (KEPT.some((key) => before[key] !== next[key])) keep();
     for (const listener of listeners) listener();
   }
 
@@ -112,6 +142,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const refuse = (what: string) => async (): Promise<never> => {
     throw new NotAvailableError(what);
   };
+
+  const connected = connectedActions({ read: () => snapshot, write: update, context, services });
 
   return {
     getSnapshot: () => snapshot,
@@ -131,8 +163,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       update(change.discardInboxItem(snapshot, id));
     },
     organizeInboxItem: refuse('organizeInboxItem'),
-    async convertInboxItem(id, draft) {
-      // No card yet: the task lives on this computer until Azure is connected.
+    async convertInboxItem(id, draft, convertOptions) {
+      if (convertOptions?.createCard) throw new NotAvailableError('createCard');
+      // No card: the task lives on this computer.
       return apply(change.convertInboxItem(snapshot, id, draft, context()));
     },
 
@@ -179,6 +212,10 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     async saveSettings(patch) {
       update(change.saveSettings(snapshot, patch));
     },
+
+    ...connected,
+    refreshCards: refuse('refreshCards'),
+    previewCard: refuse('previewCard'),
 
     async flush() {
       // A change made while a write is under way queues another one; wait until none is left.

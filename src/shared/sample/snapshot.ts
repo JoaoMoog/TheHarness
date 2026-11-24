@@ -1,6 +1,8 @@
 import { ALL_FEATURES } from '../rules/features';
 import type { Snapshot } from '../api';
 import type {
+  BrainNote,
+  CardInfo,
   EnvironmentId,
   PendingItem,
   Pipeline,
@@ -11,6 +13,8 @@ import type {
   Task,
 } from '../domain';
 import { taskBranchName } from '../rules/naming';
+import { variablesOf } from '../rules/variables';
+import { fakeRemote } from './fake-services';
 import { toLocalDateString } from '../rules/time';
 import { messagePicture } from './picture';
 
@@ -42,6 +46,7 @@ function laterToday(now: Date): string {
 }
 
 function repository(
+  now: Date,
   id: string,
   azureProject: string,
   folder: string,
@@ -52,9 +57,147 @@ function repository(
     name: id,
     azureProject,
     localPath: `D:\\projetos\\${folder}\\${id}`,
+    localBranch: baseBranch,
+    fetchedAt: moment(now, -1, 8, 40),
+    remoteUrl: fakeRemote(azureProject, id),
     baseBranch,
     environmentBranches: { dev: 'develop', hml: 'homologation', prod: baseBranch },
   };
+}
+
+/** What the person already taught the AI in the sample. */
+function sampleBrain(now: Date): BrainNote[] {
+  return [
+    {
+      id: 'nt-1',
+      text: 'A lista de centros de custo vem da API de cadastro do cliente; o approver-api só recebe o código do centro escolhido.',
+      systemId: APPROVER,
+      repositoryIds: ['approver-api'],
+      paths: ['src/CentrosDeCusto'],
+      from: {
+        taskId: 't-5133',
+        findingId: 'pv-5133-3',
+        said: 'A lista de centros de custo vem do approver-api, em src/CentrosDeCusto.',
+      },
+      createdAt: minutesAgo(now, 35),
+      updatedAt: minutesAgo(now, 35),
+      uses: 0,
+    },
+    {
+      id: 'nt-2',
+      text: 'No Portal, todo PDF (extrato, comprovante, segunda via) é gerado no portal-api, na pasta Reports, com a biblioteca QuestPDF.',
+      systemId: PORTAL,
+      repositoryIds: ['portal-api'],
+      paths: ['src/Reports'],
+      createdAt: moment(now, -6, 15, 20),
+      updatedAt: moment(now, -6, 15, 20),
+      uses: 3,
+      lastUsedAt: moment(now, -1, 10, 5),
+    },
+    {
+      id: 'nt-3',
+      text: 'Marina Duarte é a dona do produto no Portal de Pagamentos MM; Carlos Lima responde pelo Approver.',
+      repositoryIds: [],
+      paths: [],
+      createdAt: moment(now, -9, 9, 30),
+      updatedAt: moment(now, -9, 9, 30),
+      uses: 5,
+      lastUsedAt: minutesAgo(now, 40),
+    },
+    {
+      id: 'nt-4',
+      text: 'Pagamentos agendados recusados chegam no arquivo de retorno do banco (CNAB 240), que o portal-conciliacao processa toda noite.',
+      systemId: PORTAL,
+      repositoryIds: ['portal-conciliacao'],
+      paths: [],
+      from: { taskId: 't-4540', said: 'Pagamentos recusados chegam por uma fila de mensagens do banco.' },
+      createdAt: moment(now, -3, 17, 0),
+      updatedAt: moment(now, -3, 17, 0),
+      uses: 1,
+      lastUsedAt: moment(now, -2, 11, 0),
+    },
+  ];
+}
+
+/** A card that came in from Azure a moment ago. */
+const EXTRA_CARD: Partial<Record<string, (now: Date) => Partial<CardInfo>>> = {
+  't-4533': (now) => ({ arrivedAt: minutesAgo(now, 25) }),
+};
+
+/** A task the AI already read, with what the person said about it. */
+const EXTRA: Partial<Record<string, (now: Date) => Partial<Task>>> = {
+  't-5133': (now) => ({
+    prevalidation: {
+      runId: 'pv-5133',
+      status: 'done',
+      startedAt: minutesAgo(now, 41),
+      finishedAt: minutesAgo(now, 38),
+      understanding:
+        'Na lista de pedidos do Approver, incluir um filtro por centro de custo junto dos filtros que já existem, e mostrar só os pedidos do centro escolhido.',
+      size: 'medium',
+      sizeWhy: 'Mexe na tela e na API, sem mudança no banco de dados.',
+      confidence: 'medium',
+      findings: [
+        {
+          id: 'pv-5133-1',
+          section: 'where',
+          repository: 'approver-web',
+          path: 'src/app/pedidos/filtros/filtros.component.ts',
+          text: 'É onde ficam os filtros da lista; o novo entra aqui.',
+          verdict: { kind: 'right' },
+        },
+        {
+          id: 'pv-5133-2',
+          section: 'where',
+          repository: 'approver-api',
+          path: 'src/Pedidos/PedidosController.cs',
+          text: 'A consulta da lista precisa aceitar o centro de custo.',
+        },
+        {
+          id: 'pv-5133-3',
+          section: 'where',
+          repository: 'approver-api',
+          path: 'src/CentrosDeCusto',
+          text: 'A lista de centros de custo vem do approver-api, em src/CentrosDeCusto.',
+          verdict: {
+            kind: 'wrong',
+            correction: 'A lista de centros de custo vem da API de cadastro do cliente; o approver-api só recebe o código do centro escolhido.',
+          },
+          noteId: 'nt-1',
+        },
+        { id: 'pv-5133-4', section: 'changes', text: 'Adicionar o campo "Centro de custo" no componente de filtros, com a lista de centros.' },
+        { id: 'pv-5133-5', section: 'changes', text: 'Mandar o código do centro na chamada da lista e filtrar na consulta do approver-api.' },
+        { id: 'pv-5133-6', section: 'questions', text: 'Pode escolher mais de um centro de custo ao mesmo tempo?' },
+        { id: 'pv-5133-7', section: 'questions', text: 'Quem não tem centro de custo vinculado também vê o filtro?', verdict: { kind: 'asked' } },
+        {
+          id: 'pv-5133-8',
+          section: 'risks',
+          text: 'A lista é paginada no servidor: o filtro precisa ir para a consulta, senão a contagem de páginas fica errada.',
+        },
+      ],
+      usedNoteIds: ['nt-3'],
+      credits: 31.4,
+      model: 'auto',
+      codeRead: [
+        { repository: 'approver-web', branch: 'master', fetchedAt: moment(now, -1, 8, 40) },
+        { repository: 'approver-api', branch: 'master', fetchedAt: moment(now, -1, 8, 40) },
+      ],
+    },
+  }),
+};
+
+/** The card a sample task follows, in the state its column means. */
+export function cardOf(cardId: number, stage: Task['stage']): CardInfo {
+  const [state, category] = (
+    {
+      todo: ['New', 'proposed'],
+      doing: ['Active', 'in-progress'],
+      homologation: ['Em homologação', 'in-progress'],
+      ready: ['Resolved', 'resolved'],
+      done: ['Closed', 'completed'],
+    } as const
+  )[stage];
+  return { url: `https://dev.azure.com/empresa/Gest%C3%A3o%20de%20Demandas/_workitems/edit/${cardId}`, state, category, type: 'User Story' };
 }
 
 const STANDARD_STAGES: PipelineStage[] = [
@@ -430,7 +573,8 @@ function buildTasks(now: Date): Task[] {
 
   return seeds.map((seed) => {
     const branch = taskBranchName(seed.cardId, seed.title);
-    return { ...seed, repositories: seed.repositories.map((entry) => ({ ...entry, branch })) };
+    const task: Task = { ...seed, repositories: seed.repositories.map((entry) => ({ ...entry, branch })) };
+    return seed.cardId === undefined ? task : { ...task, card: { ...cardOf(seed.cardId, seed.stage), ...EXTRA_CARD[seed.id]?.(now) }, ...EXTRA[seed.id]?.(now) };
   });
 }
 
@@ -449,6 +593,7 @@ export function buildSampleSnapshot(now: Date): Snapshot {
         pipelines: { azureProject: 'Pagamentos MM' },
         repositoryIds: ['portal-api', 'portal-web', 'portal-conciliacao'],
         pipelineIds: ['portal-api', 'portal-web', 'portal-conciliacao'],
+        aiAllowed: true,
       },
       {
         id: APPROVER,
@@ -458,14 +603,15 @@ export function buildSampleSnapshot(now: Date): Snapshot {
         pipelines: { azureProject: 'Approver' },
         repositoryIds: ['approver-api', 'approver-web'],
         pipelineIds: ['approver-api', 'approver-web'],
+        aiAllowed: true,
       },
     ],
     repositories: [
-      repository('portal-api', 'Pagamentos MM', 'portal', 'main'),
-      repository('portal-web', 'Pagamentos MM', 'portal', 'main'),
-      repository('portal-conciliacao', 'Pagamentos MM', 'portal', 'main'),
-      repository('approver-api', 'Approver', 'approver', 'master'),
-      repository('approver-web', 'Approver', 'approver', 'master'),
+      repository(now, 'portal-api', 'Pagamentos MM', 'portal', 'main'),
+      repository(now, 'portal-web', 'Pagamentos MM', 'portal', 'main'),
+      repository(now, 'portal-conciliacao', 'Pagamentos MM', 'portal', 'main'),
+      repository(now, 'approver-api', 'Approver', 'approver', 'master'),
+      repository(now, 'approver-web', 'Approver', 'approver', 'master'),
     ],
     tasks: buildTasks(now),
     pending: buildPending(now),
@@ -612,11 +758,11 @@ export function buildSampleSnapshot(now: Date): Snapshot {
         outcome: 'ok',
       },
     ],
-    aiUsage: { used: 46, allowance: 300 },
+    aiUsage: { used: 312, allowance: 1900 },
     connections: [
-      { id: 'copilot', status: 'connected', account: 'voce@empresa.com.br', detail: 'Plano Business' },
-      { id: 'azure', status: 'connected', account: 'voce@empresa.com.br', detail: 'dev.azure.com/empresa' },
-      { id: 'folders', status: 'connected', detail: 'D:\\projetos' },
+      { id: 'copilot', status: 'connected', account: 'voce-empresa', method: 'gh', detail: 'Plano Business', checkedAt: minutesAgo(now, 50) },
+      { id: 'azure', status: 'connected', account: 'voce@empresa.com.br', method: 'az', detail: 'dev.azure.com/empresa', checkedAt: minutesAgo(now, 50) },
+      { id: 'folders', status: 'connected', detail: 'D:\\projetos', checkedAt: minutesAgo(now, 50) },
       { id: 'teams', status: 'manual', detail: '' },
     ],
     azureProjects: [
@@ -644,6 +790,17 @@ export function buildSampleSnapshot(now: Date): Snapshot {
       startWithSystem: true,
       maxTasksInProgress: 3,
       tasksFolder: 'D:\\tarefas',
+      prevalidateOnCreate: true,
     },
+    variables: variablesOf(
+      {
+        AZURE_DEVOPS_ORG: { value: 'https://dev.azure.com/empresa', source: 'connect' },
+        AZURE_TENANT_ID: { value: 'a1b2c3d4-0000-4000-8000-00000000c0de', source: 'connect' },
+        PASTA_REPOSITORIOS: { value: 'D:\\projetos', source: 'connect' },
+        COPILOT_LIMITE_CREDITOS: { value: '40', source: 'you' },
+      },
+      new Set(),
+    ),
+    brain: sampleBrain(now),
   };
 }

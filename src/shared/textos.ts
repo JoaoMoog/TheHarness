@@ -1,10 +1,14 @@
 import type {
   AgentId,
   ConnectionId,
+  ConnectionMethod,
+  ConnectionProblemKind,
   ConnectionStatus,
   DocumentKind,
   EnvironmentId,
+  FindingSection,
   InboxSource,
+  PrevalidationProblem,
   PromotionStatus,
   ReviewStatus,
   RunStatus,
@@ -12,6 +16,7 @@ import type {
   TaskStage,
 } from './domain';
 import type { RouteStepId } from './rules/route';
+import type { VariableGroup, VariableProblem } from './rules/variables';
 
 /**
  * Every word the app shows, in one place, so the language can be reviewed and
@@ -36,7 +41,7 @@ export const t = {
     optional: 'opcional',
     card: (cardId: number) => `Card ${cardId}`,
     noCard: 'Sem card ainda',
-    aiCost: 'Usa 1 pedido de IA',
+    aiCost: 'Gasta créditos de IA do seu Copilot',
     sampleData: 'Dados de exemplo',
     sampleDataHint: 'Tudo o que aparece aqui é fictício.',
     openInEditor: 'Abrir no VS Code',
@@ -53,6 +58,7 @@ export const t = {
     promotions: 'Subidas',
     pipelines: 'Pipelines',
     agents: 'Agentes',
+    brain: 'Cérebro',
     connections: 'Conexões',
     settings: 'Ajustes',
     inboxCount: (count: number) => plural(count, '1 pedido novo', `${count} pedidos novos`),
@@ -157,6 +163,9 @@ export const t = {
       reviewOutdated: 'O código mudou depois da revisão',
       mixedChanges: (count: number) =>
         plural(count, '1 alteração de outra tarefa na branch', `${count} alterações de outra tarefa na branch`),
+      newCard: 'Card novo chegou do Azure',
+      prevalidationQuestions: (count: number, name?: string) =>
+        `${plural(count, '1 dúvida', `${count} dúvidas`)} da pré-validação para perguntar${name ? ` a ${name}` : ''}`,
     },
     doing: {
       title: 'Fazendo',
@@ -412,6 +421,23 @@ export const t = {
     createAndStart: 'Criar e começar',
     created: (cardId: number) => `Card ${cardId} criado.`,
     createdLocal: 'Tarefa criada.',
+    prevalidate: 'Pré-validar com IA depois de criar',
+    prevalidateHint: (system: string, credits: number) =>
+      `A IA lê o código de ${system} e diz onde mexer e o que perguntar. Gasta até ${credits} créditos do seu Copilot.`,
+    prevalidateNotAllowed: (system: string) =>
+      `A IA ainda não pode ler o código de ${system}. Libere em Conexões, no sistema.`,
+    prevalidateNoSystem: 'Escolha o sistema para a IA saber qual código ler.',
+    reviewCard: 'Ver como fica o card',
+    preview: {
+      title: 'Assim vai ficar no Azure',
+      intro: 'Confira antes de criar. Nada vai para o Azure até você confirmar.',
+      where: (board: string, project: string, type: string) => `${type} no quadro ${board}, projeto ${project}.`,
+      technical: 'Ver exatamente o que vai para o Azure',
+      back: 'Voltar e mudar',
+      confirm: 'Confirmar e criar card',
+      confirmAndStart: 'Confirmar, criar e começar',
+      loading: 'Montando a prévia…',
+    },
   },
 
   start: {
@@ -581,6 +607,7 @@ export const t = {
     } satisfies Record<ConnectionId, string>,
     status: {
       connected: 'Conectado',
+      connecting: 'Conectando…',
       attention: 'Precisa de atenção',
       disconnected: 'Desconectado',
       manual: 'Copiar e colar',
@@ -594,6 +621,102 @@ export const t = {
     test: 'Testar',
     testing: 'Testando…',
     testOk: (name: string) => `${name}: conexão funcionando.`,
+    testAi: 'Testar IA',
+    testAiOk: 'O Copilot respondeu. A IA está liberada para você.',
+    connect: 'Conectar',
+    connectAgain: 'Conectar de novo',
+    disconnect: 'Desconectar',
+    disconnected: (name: string) => `${name} desconectado.`,
+    cancel: 'Cancelar',
+    plan: (name: string) => `Plano ${name}`,
+    method: {
+      az: 'pelo Azure CLI',
+      pat: 'com token pessoal',
+      gh: 'pelo GitHub CLI',
+      device: 'com o código do GitHub',
+      token: 'com token do GitHub',
+    } satisfies Record<ConnectionMethod, string>,
+    checked: (time: string) => `Conferido ${time}`,
+    org: 'Endereço da organização',
+    orgHint: 'Como aparece no navegador: https://dev.azure.com/empresa',
+    step: {
+      starting: 'Começando…',
+      downloading: (percent: number) => `Baixando o motor do Copilot (só na primeira vez)… ${percent}%`,
+      waitingLogin: 'Termine o login da Microsoft na janela que abriu, ou no navegador.',
+      deviceCode: 'No site do GitHub, digite este código:',
+      copyAndOpen: 'Copiar código e abrir o GitHub',
+      codeCopied: 'Código copiado. Cole no site do GitHub.',
+      chooseProjects: 'Em quais projetos você trabalha? Cada um vira um sistema.',
+      alreadySystem: 'já é um sistema',
+      continue: 'Continuar',
+      noProjects: 'Marque pelo menos um projeto.',
+    },
+    problem: {
+      'org-missing': ['Falta o endereço da organização.', 'Cole o endereço do Azure DevOps do cliente, como aparece no navegador.'],
+      'az-missing': [
+        'Não encontrei o Azure CLI neste computador.',
+        'Instale o Azure CLI e clique em Conectar de novo. Se não puder instalar, use um token pessoal na aba Administração.',
+      ],
+      'az-login-failed': ['O login da Microsoft não terminou.', 'Clique em Conectar de novo e termine o login na janela que abrir.'],
+      'blocked-by-company': [
+        'As regras da empresa bloquearam este acesso.',
+        'O cliente não permite entrar por este caminho neste computador. Tente um token pessoal na aba Administração, ou fale com a TI.',
+      ],
+      'token-invalid': [
+        'O token não foi aceito.',
+        'Ele pode ter vencido ou estar sem as permissões certas. Crie outro e troque na aba Administração.',
+      ],
+      'no-access': [
+        'Sua conta não tem acesso a esta organização.',
+        'Confira o endereço, ou peça acesso a quem administra o Azure DevOps do cliente.',
+      ],
+      offline: [
+        'Sem conexão (ou o proxy da empresa não deixou passar).',
+        'Confira a rede. Se a empresa usa um proxy que o Windows não conhece, ajuste na aba Administração.',
+      ],
+      'engine-download-failed': [
+        'Não consegui baixar o motor do Copilot.',
+        'A rede pode estar bloqueando o registro do npm. Tente de novo, ou aponte um motor já instalado na aba Administração.',
+      ],
+      'engine-blocked': [
+        'O motor do Copilot não abriu neste computador.',
+        'Pode ser o antivírus ou uma regra da empresa. Mostre esta mensagem à TI.',
+      ],
+      'github-login-failed': [
+        'O login no GitHub não terminou.',
+        'Clique em Conectar de novo. Se a empresa bloquear o código, use um token do GitHub na aba Administração.',
+      ],
+      'copilot-policy': [
+        'A consultoria ainda não liberou o Copilot fora do editor.',
+        'Peça ao administrador do Copilot para ligar a política "Copilot CLI". Mostre esta mensagem a ele.',
+      ],
+      'copilot-no-seat': [
+        'Esta conta do GitHub não tem licença do Copilot.',
+        'Confira se entrou com a conta da consultoria, ou peça uma licença ao administrador.',
+      ],
+      unexpected: ['Algo deu errado ao conectar.', 'Tente de novo. Se continuar, gere o diagnóstico e me mande.'],
+    } satisfies Record<ConnectionProblemKind, readonly [string, string]>,
+    diagnostics: 'Gerar diagnóstico',
+    diagnosticsDemo: 'No app instalado, este botão guarda o diagnóstico numa pasta, sem tokens e sem o conteúdo.',
+    usedThisMonth: (credits: number) => `${credits.toLocaleString('pt-BR')} créditos de IA usados este mês`,
+    repositories: {
+      linked: (count: number) => plural(count, '1 repositório no computador', `${count} repositórios no computador`),
+      missing: (count: number) => plural(count, 'falta clonar 1', `faltam clonar ${count}`),
+      searchedIn: (folder: string) => `Procurei em ${folder}`,
+      none: 'Nenhum repositório dos seus sistemas apareceu no computador.',
+      needAzure: 'Conecte o Azure DevOps primeiro: é por ele que o app sabe quais repositórios procurar.',
+      findAgain: 'Procurar de novo',
+      found: (count: number) => plural(count, 'Achei 1 repositório.', `Achei ${count} repositórios.`),
+      notCloned: 'Falta clonar',
+      fetched: (time: string) => `atualizado ${time}`,
+      list: 'Repositórios dos seus sistemas',
+    },
+    aiAllowed: 'A IA pode ler o código deste sistema',
+    aiAllowedHint: 'Deixe desligado se o contrato com o cliente não permite usar IA no código.',
+    removeSystem: 'Remover sistema',
+    removeSystemConfirm: (name: string) => `Remover ${name}? As tarefas e as notas do cérebro continuam aqui.`,
+    removedSystem: (name: string) => `${name} removido.`,
+    addSystems: 'Escolher projetos',
     systems: 'Sistemas',
     systemsIntro: 'Diga onde fica cada coisa. Cards, código e pipelines podem estar em projetos diferentes.',
     whereCards: 'Onde ficam os cards?',
@@ -631,10 +754,14 @@ export const t = {
         'Não consegui ler seus dados e abri a cópia mais recente que estava boa. Mudanças feitas depois dela podem ter se perdido. O arquivo com problema foi guardado, sem alteração, na pasta de dados.',
       'data-unreadable':
         'Não consegui ler seus dados e não achei nenhuma cópia. O app começou vazio. O arquivo antigo foi guardado, sem alteração, na pasta de dados.',
+      'data-newer':
+        'Seus dados foram gravados por uma versão mais nova do Harness. Abri só para ler: nada do que você fizer agora será guardado. Instale a versão mais nova para voltar ao normal.',
       'data-not-kept':
         'Não estou conseguindo guardar no disco. O que você anotar agora pode não estar aqui amanhã. Confira o espaço livre e se a pasta de dados pode ser escrita.',
       'reader-blocked':
         'O leitor de texto não abriu neste computador; pode ser um bloqueio do antivírus ou da empresa. Ao pegar uma mensagem, o Harness guarda só o print.',
+      'ai-blocked':
+        'O motor da IA não abriu neste computador; pode ser o antivírus ou uma regra da empresa. A pré-validação fica parada até isso ser resolvido.',
       'app-error':
         'Aconteceu um erro inesperado dentro do Harness. Ele continua aberto, mas a última coisa que você fez pode não ter dado certo: confira e, se precisar, faça de novo. Os detalhes ficaram anotados na pasta do diagnóstico.',
     },
@@ -663,6 +790,182 @@ export const t = {
       folders: 'Vai montar a pasta de cada tarefa, com os repositórios na branch certa.',
       teams: '',
     } satisfies Record<ConnectionId, string>,
+  },
+
+  /** Ajustes › Administração: what the app uses to connect, like an `.env` file. */
+  variables: {
+    tab: 'Administração',
+    generalTab: 'Geral',
+    tabs: 'Partes dos ajustes',
+    title: 'Variáveis',
+    intro:
+      'O que o app usa para se conectar, como num arquivo .env. O botão Conectar preenche sozinho; você pode mudar qualquer valor aqui.',
+    group: {
+      azure: 'Azure DevOps',
+      repos: 'Repositórios',
+      copilot: 'GitHub Copilot',
+      network: 'Rede',
+    } satisfies Record<VariableGroup, string>,
+    label: {
+      AZURE_DEVOPS_ORG: 'Endereço da organização',
+      AZURE_TENANT_ID: 'Diretório da empresa (tenant)',
+      AZURE_DEVOPS_PAT: 'Token pessoal do Azure DevOps',
+      PASTA_REPOSITORIOS: 'Pasta dos repositórios',
+      COPILOT_GITHUB_TOKEN: 'Token do GitHub para o Copilot',
+      COPILOT_MOTOR: 'Motor do Copilot',
+      COPILOT_MODELO: 'Modelo de IA',
+      COPILOT_LIMITE_CREDITOS: 'Limite por pré-validação',
+      GITHUB_HOST: 'GitHub da empresa',
+      HTTPS_PROXY: 'Proxy',
+    } as Record<string, string>,
+    hint: {
+      AZURE_DEVOPS_ORG: 'Como aparece no navegador: https://dev.azure.com/empresa.',
+      AZURE_TENANT_ID: 'O app descobre sozinho pelo endereço. Só preencha se ele errar.',
+      AZURE_DEVOPS_PAT:
+        'Só se o cliente bloquear o login pelo Azure CLI. Crie no Azure DevOps (Configurações do usuário › Tokens de acesso pessoal) com leitura de Code, Work Items, Project e Build.',
+      PASTA_REPOSITORIOS: 'Onde você clona os repositórios. Sem ela, o app procura nos lugares de costume.',
+      COPILOT_GITHUB_TOKEN: 'Só se o botão Conectar não conseguir entrar. Um token do GitHub com a permissão "Copilot Requests".',
+      COPILOT_MOTOR: 'Só se a rede bloquear o download: o caminho de um motor do Copilot já instalado.',
+      COPILOT_MODELO: 'Automático deixa o Copilot escolher. "Testar IA" mostra os modelos que a consultoria liberou.',
+      COPILOT_LIMITE_CREDITOS: 'Máximo de créditos de IA que uma pré-validação pode gastar. 1 crédito vale US$ 0,01.',
+      GITHUB_HOST: 'Só se a empresa usa o GitHub com domínio próprio (ghe.com).',
+      HTTPS_PROXY: 'Só se o proxy do Windows não bastar. Pode ter usuário e senha: fica cifrado.',
+    } as Record<string, string>,
+    auto: 'automático',
+    source: { you: 'Você', connect: 'Conectar', default: 'Padrão' },
+    secretSet: 'Guardado, cifrado',
+    secretEmpty: 'Não guardado',
+    secretOnlyDesktop: 'Tokens só são guardados no app instalado.',
+    secretPlaceholder: 'Cole aqui. Depois de guardado, não aparece mais.',
+    change: 'Trocar',
+    keep: 'Guardar',
+    clear: 'Apagar',
+    clearNamed: (name: string) => `Apagar: ${name}`,
+    changeNamed: (name: string) => `Trocar: ${name}`,
+    saved: (name: string) => `${name} salvo.`,
+    secretSaved: (name: string) => `${name} guardado, cifrado.`,
+    cleared: (name: string) => `${name} apagado.`,
+    problem: {
+      unknown: 'Esta variável não existe.',
+      secret: 'Tokens são guardados pelo botão Guardar.',
+      empty: 'Escreva um valor, ou use Apagar.',
+      'not-an-address': 'Não parece um endereço. Exemplo: https://dev.azure.com/empresa',
+      'not-an-id': 'Não parece um ID (00000000-0000-0000-0000-000000000000).',
+      'not-a-number': 'Use um número inteiro, de 1 a 10.000.',
+    } satisfies Record<VariableProblem, string>,
+    copy: 'Copiar configuração',
+    copied: 'Configuração copiada, sem os tokens.',
+    paste: 'Colar configuração',
+    pasteTitle: 'Colar configuração',
+    pasteLabel: 'Configuração',
+    pasteHint: 'Cole o que um colega copiou, ou um arquivo .env. Tokens são ignorados.',
+    apply: 'Aplicar',
+    pasted: (applied: number, skipped: string[]) =>
+      `${plural(applied, '1 valor aplicado', `${applied} valores aplicados`)}${
+        skipped.length > 0 ? `; ignorados: ${skipped.join(', ')}` : ''
+      }.`,
+  },
+
+  /** "Pré-validar com IA": the AI reads the request against the code. */
+  prevalidation: {
+    title: 'Pré-validação',
+    intro: (names: string) =>
+      `A IA lê o código de ${names} e diz o que entendeu, onde mexer e o que perguntar a quem pediu. Ela não muda nada.`,
+    run: 'Pré-validar com IA',
+    runAgain: 'Pré-validar de novo',
+    cost: (credits: number) => `Gasta até ${credits} créditos do seu Copilot.`,
+    starting: 'Começando…',
+    cancel: 'Cancelar',
+    cancelled: 'Pré-validação cancelada.',
+    interrupted: 'A pré-validação parou quando o app fechou.',
+    stale: 'O pedido mudou enquanto a IA lia. Pré-valide de novo para ter certeza.',
+    started: 'A IA começou a ler o código. Pode seguir trabalhando.',
+    problem: {
+      'not-allowed': 'A IA ainda não pode ler o código deste sistema. Libere em Conexões, no sistema.',
+      'no-code': 'Nenhum repositório deste sistema está no seu computador. Clone e clique em "Procurar de novo" em Conexões.',
+      'over-limit': 'Chegou ao limite de créditos antes de terminar. Aumente o limite na aba Administração, se quiser.',
+      policy: 'A consultoria ainda não liberou o Copilot fora do editor.',
+      'unreadable-answer': 'A resposta da IA veio de um jeito que não entendi. Tente de novo.',
+      timeout: 'A IA demorou demais e foi interrompida.',
+      offline: 'Sem conexão com o Copilot.',
+      unexpected: 'Algo deu errado. Tente de novo; se continuar, gere o diagnóstico em Conexões.',
+    } satisfies Record<PrevalidationProblem, string>,
+    ready: (time: string) => `Pronta ${time}`,
+    credits: (credits: number) => `${credits.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} créditos`,
+    codeRead: (repository: string, branch: string, fetched?: string) =>
+      `${repository} (${branch}${fetched ? `, atualizado ${fetched}` : ''})`,
+    read: 'Leu',
+    section: {
+      where: 'Onde mexer',
+      changes: 'O que muda',
+      questions: 'Dúvidas para quem pediu',
+      risks: 'Cuidados',
+    } satisfies Record<FindingSection, string>,
+    understanding: 'O que entendi',
+    size: 'Tamanho',
+    sizes: { small: 'Pequena', medium: 'Média', large: 'Grande' },
+    confidence: { low: 'pouca certeza', medium: 'certeza média', high: 'bastante certeza' },
+    right: 'Está certo',
+    wrong: 'Não é isso',
+    whatIsIt: 'O que é, então?',
+    correctionHint: 'Escreva o certo. Vira uma nota no cérebro, e a IA usa nas próximas.',
+    keepInBrain: 'Guardar no cérebro',
+    asked: 'Já perguntei',
+    answer: 'Já sei a resposta',
+    answerPrompt: 'Qual é a resposta?',
+    confirmed: 'Confirmado',
+    corrected: 'Corrigido',
+    answeredMark: 'Respondida',
+    askedMark: 'Perguntada',
+    undo: 'Desfazer',
+    copy: 'Copiar',
+    copyQuestions: 'Copiar as dúvidas',
+    copied: 'Copiado. É só colar no Teams.',
+    keptNote: 'Guardado no cérebro.',
+    usedNotes: (count: number) =>
+      plural(count, 'Usou 1 coisa que você ensinou', `Usou ${count} coisas que você ensinou`),
+    history: { done: 'A IA pré-validou a tarefa.' },
+  },
+
+  /** The second brain: what the person taught the AI. */
+  brain: {
+    title: 'Cérebro',
+    intro: 'O que você ensinou à IA. Em cada pré-validação, as notas que combinam com o pedido vão junto.',
+    keptHere: 'Fica só neste computador.',
+    search: 'Buscar nas notas',
+    allSystems: 'Todos os sistemas',
+    everySystem: 'Vale para todos',
+    empty:
+      'Nada ensinado ainda. Quando a IA errar numa pré-validação, clique em "Não é isso" e escreva o certo: vira uma nota aqui.',
+    emptySearch: 'Nenhuma nota com essas palavras.',
+    teach: 'Ensinar algo novo',
+    editTitle: 'Mudar nota',
+    note: 'O que a IA precisa saber',
+    noteHint:
+      'Uma coisa por nota, com as palavras que você usaria. Exemplo: "O PDF do extrato é gerado pelo portal-api, na pasta Reports/Extrato."',
+    system: 'Sistema',
+    paths: 'Arquivos ou pastas',
+    pathsHint: 'Um por linha.',
+    save: 'Guardar',
+    saved: 'Nota guardada.',
+    remove: 'Apagar',
+    removeNamed: (text: string) => `Apagar: ${text}`,
+    removed: 'Nota apagada.',
+    fromTask: (title: string) => `Da tarefa “${title}”`,
+    said: (text: string) => `A IA tinha dito: “${text}”`,
+    uses: (count: number) => (count === 0 ? 'Ainda não usada' : plural(count, 'Usada 1 vez', `Usada ${count} vezes`)),
+    count: (count: number) => plural(count, '1 nota', `${count} notas`),
+  },
+
+  /** Cards that come from Azure Boards. */
+  cards: {
+    arrived: 'Card novo',
+    open: 'Abrir no Azure',
+    followsAzure: 'O andamento deste card muda no Azure.',
+    refresh: 'Atualizar cards',
+    refreshed: 'Cards atualizados.',
+    later: 'Depois',
+    seen: 'Visto',
   },
 
   settings: {

@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { emptyState } from '../../src/shared/engine/persisted';
+import { STATE_VERSION, emptyState } from '../../src/shared/engine/persisted';
 import { closeApp, launchApp } from './app';
 import type { Launched } from './app';
 
@@ -49,7 +49,7 @@ test('what is noted is still there after the app is closed and opened again', as
   // Closing the app leaves it all in the file.
   await launched.app.close();
   const file = JSON.parse(await readFile(join(dataDir, 'dados', 'state.json'), 'utf8')) as ReturnType<typeof emptyState>;
-  expect(file.version).toBe(1);
+  expect(file.version).toBe(STATE_VERSION);
   expect(file.tasks).toHaveLength(1);
   expect(file.tasks[0]).toMatchObject({ stage: 'doing', requestedBy: 'Marina Duarte', stoppedAt: { note: 'Falta conferir no PDF de três páginas.' } });
 

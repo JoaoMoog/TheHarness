@@ -17,7 +17,9 @@ export type Overlay =
   | { kind: 'pick-demo' }
   | { kind: 'start'; taskId: string }
   | { kind: 'promote'; taskId: string; environment: EnvironmentId }
-  | { kind: 'run'; pipelineId: string; taskId?: string; environment?: EnvironmentId };
+  | { kind: 'run'; pipelineId: string; taskId?: string; environment?: EnvironmentId }
+  | { kind: 'paste-variables' }
+  | { kind: 'teach'; noteId?: string; systemId?: string };
 
 export interface Toast {
   id: number;

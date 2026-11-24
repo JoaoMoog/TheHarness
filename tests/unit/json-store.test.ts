@@ -43,7 +43,7 @@ describe('the file the app keeps its data in', () => {
     expect(JSON.parse(await readFile(join(dir, 'state.json.bak'), 'utf8')).inbox[0].text).toBe('um');
     // Nothing temporary is left behind, and what is written can be read by a person.
     expect((await readdir(dir)).sort()).toEqual(['backups', 'state.json', 'state.json.bak']);
-    expect(await readFile(join(dir, 'state.json'), 'utf8')).toContain('\n  "version": 1,\n');
+    expect(await readFile(join(dir, 'state.json'), 'utf8')).toContain(`\n  "version": ${STATE_VERSION},\n`);
   });
 
   it('sets a file it cannot read aside, untouched, and carries on from the version before', async () => {
@@ -64,16 +64,32 @@ describe('the file the app keeps its data in', () => {
     expect((await readdir(dir)).filter((name) => name.startsWith('state.unreadable'))).toHaveLength(1);
   });
 
-  it('does not write over data from a newer version of the app', async () => {
+  it('opens data from a newer version of the app only to read it, and leaves the file as it was', async () => {
     const dir = await folder();
-    const newer = JSON.stringify({ version: STATE_VERSION + 1, tasks: [], somethingNew: true });
+    const newer = JSON.stringify({
+      version: STATE_VERSION + 1,
+      inbox: [{ id: 'in-1', text: 'De uma versão mais nova.', source: 'teams', receivedAt: '2026-11-25T09:00:00.000Z' }],
+      somethingNew: { kept: true },
+    });
     await writeFile(join(dir, 'state.json'), newer);
 
-    const store = createJsonStore({ dir, now: () => new Date(2026, 10, 25, 9, 30, 5) });
-    const loaded = await store.load();
-    expect(loaded).toEqual({ state: emptyState(), problems: [{ kind: 'data-unreadable' }] });
-    await store.save(withRequest('um'));
-    expect(await readFile(join(dir, 'state.unreadable-2026-11-25_09-30-05.json'), 'utf8')).toBe(newer);
+    const loaded = await createJsonStore({ dir }).load();
+    // What can be read is shown, the person is told, and nothing is set aside as broken.
+    expect(loaded.readOnly).toBe(true);
+    expect(loaded.problems).toEqual([{ kind: 'data-newer' }]);
+    expect(texts(loaded.state)).toEqual(['De uma versão mais nova.']);
+    expect(await readFile(join(dir, 'state.json'), 'utf8')).toBe(newer);
+    expect((await readdir(dir)).filter((name) => name.startsWith('state.unreadable'))).toEqual([]);
+  });
+
+  it('writes back what a newer version of the app added, where it was', async () => {
+    const dir = await folder();
+    const store = createJsonStore({ dir });
+    await store.save({ ...withRequest('um'), extra: { somethingNew: { kept: true } } });
+    const file = JSON.parse(await readFile(join(dir, 'state.json'), 'utf8')) as Record<string, unknown>;
+    expect(file['somethingNew']).toEqual({ kept: true });
+    expect(file['extra']).toBeUndefined();
+    expect((await store.load()).state.extra).toEqual({ somethingNew: { kept: true } });
   });
 
   it('keeps how each day started, falls back on it, and lets old days go', async () => {

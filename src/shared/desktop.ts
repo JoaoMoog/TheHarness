@@ -8,7 +8,8 @@ import type { HarnessApi, Snapshot } from './api';
 /* --------------------------------------------------------- the person's data */
 
 /** What the screens may ask the app to do with the person's data: the contract, minus reading it. */
-export type DataMethod = Exclude<keyof HarnessApi, 'getSnapshot' | 'subscribe'>;
+/** Secrets do not travel this way: they have a one-way channel of their own. */
+export type DataMethod = Exclude<keyof HarnessApi, 'getSnapshot' | 'subscribe' | 'setSecret' | 'saveDiagnostics'>;
 
 /** Written out, so the app can refuse anything that is not on the list. */
 export const DATA_METHODS: readonly DataMethod[] = [
@@ -35,6 +36,22 @@ export const DATA_METHODS: readonly DataMethod[] = [
   'saveRepository',
   'saveSettings',
   'pickFromScreen',
+  'connect',
+  'disconnect',
+  'testConnection',
+  'findRepositories',
+  'removeSystem',
+  'setVariable',
+  'exportVariables',
+  'importVariables',
+  'prevalidateTask',
+  'cancelPrevalidation',
+  'judgeFinding',
+  'saveNote',
+  'removeNote',
+  'refreshCards',
+  'seenCard',
+  'previewCard',
 ];
 
 /** The picture of the app at some moment. A higher `revision` is a later picture. */

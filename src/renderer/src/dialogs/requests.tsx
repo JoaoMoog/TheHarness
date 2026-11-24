@@ -1,11 +1,14 @@
 import { Sparkles } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
+import type { CardPreview } from '@shared/api';
 import type { InboxItem } from '@shared/domain';
 import { timeAgo } from '@shared/format/dates';
 import { suggestTitle } from '@shared/rules/request';
 import { toLocalDateString } from '@shared/rules/time';
 import { CaptureFields, SOURCE_ICON } from '@/components/capture';
+import { readableCode } from '@/components/prevalidation';
+import { variableValue } from '@shared/rules/variables';
 import {
   Avatar,
   Button,
@@ -72,8 +75,44 @@ function OriginalRequest({ item }: { item: InboxItem }): ReactNode {
   );
 }
 
-function ConvertForm({ item, formId }: { item: InboxItem; formId: string }): ReactNode {
+/** The card as it will be created in Azure, shown before anything is sent. */
+function PreviewOfCard({ preview }: { preview: CardPreview }): ReactNode {
+  return (
+    <section aria-label={t.convert.preview.title} className="flex flex-col gap-4">
+      <div>
+        <h3 className="text-base font-semibold">{t.convert.preview.title}</h3>
+        <p className="text-sm text-muted">{t.convert.preview.intro}</p>
+      </div>
+      <p className="rounded-xl bg-surface-2 px-4 py-3 text-sm">{t.convert.preview.where(preview.board, preview.project, preview.type)}</p>
+      <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]">
+        {preview.fields.map((field) => (
+          <div key={field.label} className="contents">
+            <dt className="text-sm text-muted">{field.label}</dt>
+            <dd className="whitespace-pre-line">{field.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <details className="text-sm">
+        <summary className="cursor-pointer text-muted hover:text-fg">{t.convert.preview.technical}</summary>
+        <pre className="mt-2 max-h-64 overflow-auto rounded-xl bg-surface-2 p-3 font-mono text-[0.75rem]">{preview.technical}</pre>
+      </details>
+    </section>
+  );
+}
+
+function ConvertForm({
+  item,
+  formId,
+  preview,
+  onPreview,
+}: {
+  item: InboxItem;
+  formId: string;
+  preview: CardPreview | null;
+  onPreview: (preview: CardPreview | null) => void;
+}): ReactNode {
   const { api, snapshot, features, now, notify } = useApp();
+  const prevalidateId = useId();
   const start = useStartTask();
   const suggestion = item.suggestion;
 
@@ -88,6 +127,9 @@ function ConvertForm({ item, formId }: { item: InboxItem; formId: string }): Rea
   const [dueOn, setDueOn] = useState(suggestion?.dueOn ?? '');
   const [organizing, setOrganizing] = useState(false);
   const [organized, setOrganized] = useState(Boolean(suggestion));
+  const [prevalidate, setPrevalidate] = useState(snapshot.settings.prevalidateOnCreate);
+  const readable = readableCode(system || undefined, snapshot);
+  const credits = Number(variableValue(snapshot.variables, 'COPILOT_LIMITE_CREDITOS')) || 50;
 
   const target = snapshot.systems.find((candidate) => candidate.id === system);
   const inDays = (days: number): string =>
@@ -118,7 +160,7 @@ function ConvertForm({ item, formId }: { item: InboxItem; formId: string }): Rea
     event.preventDefault();
     const form = event.currentTarget;
     const thenStart = intentOf(event) === 'start';
-    const task = await api.convertInboxItem(item.id, {
+    const draft = {
       title: title.trim(),
       summary: summary.trim(),
       acceptance: acceptance
@@ -128,11 +170,29 @@ function ConvertForm({ item, formId }: { item: InboxItem; formId: string }): Rea
       systemId: system || undefined,
       priority,
       dueOn: dueOn || undefined,
-    });
+    };
+    // A card is created in the client's Azure only after the person saw exactly how it will look.
+    if (features.cardsCreate && !preview) {
+      onPreview(await api.previewCard(item.id, draft));
+      return;
+    }
+    const task = await api.convertInboxItem(item.id, draft, features.cardsCreate ? { createCard: true } : undefined);
     notify(task.cardId === undefined ? t.convert.createdLocal : t.convert.created(task.cardId));
+    if (features.prevalidate) {
+      if (prevalidate !== snapshot.settings.prevalidateOnCreate) void api.saveSettings({ prevalidateOnCreate: prevalidate });
+      if (prevalidate && !readable.why) void api.prevalidateTask(task.id);
+    }
     closeDialogThen(form, () => {
       if (thenStart) start(task);
     });
+  }
+
+  if (preview) {
+    return (
+      <form id={formId} onSubmit={submit} className="flex flex-col gap-4">
+        <PreviewOfCard preview={preview} />
+      </form>
+    );
   }
 
   return (
@@ -226,6 +286,26 @@ function ConvertForm({ item, formId }: { item: InboxItem; formId: string }): Rea
         </div>
       </Field>
 
+      {features.prevalidate ? (
+        <div className="flex flex-col gap-1.5 rounded-xl border border-line px-4 py-3">
+          <label htmlFor={prevalidateId} className="flex cursor-pointer items-center gap-3 font-medium">
+            <input
+              id={prevalidateId}
+              type="checkbox"
+              checked={prevalidate && !readable.why}
+              disabled={Boolean(readable.why)}
+              onChange={(event) => setPrevalidate(event.target.checked)}
+              className="size-4 shrink-0 accent-accent"
+            />
+            <Sparkles aria-hidden className="size-4 shrink-0 text-accent" />
+            {t.convert.prevalidate}
+          </label>
+          <p className="pl-7 text-[0.8125rem] text-muted">
+            {readable.why ?? t.convert.prevalidateHint(readable.names.join(', '), credits)}
+          </p>
+        </div>
+      ) : null}
+
       {target && features.cardsCreate ? (
         <p className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-muted">
           {t.convert.where(target.cards.board, target.cards.azureProject)}
@@ -238,6 +318,7 @@ function ConvertForm({ item, formId }: { item: InboxItem; formId: string }): Rea
 export function ConvertDialog({ inboxId }: { inboxId: string }): ReactNode {
   const { snapshot, features, close } = useApp();
   const formId = useId();
+  const [preview, setPreview] = useState<CardPreview | null>(null);
   // Once the card exists the request leaves the inbox; keep showing it while the window closes.
   const [item] = useState(() => snapshot.inbox.find((candidate) => candidate.id === inboxId));
   // A window for a request that is not there would linger unseen; let it go.
@@ -252,16 +333,28 @@ export function ConvertDialog({ inboxId }: { inboxId: string }): ReactNode {
       onClose={close}
       width="lg"
       footer={
-        <>
-          <CancelButton />
-          <Button onClick={() => submitWith(formId, 'start')}>{t.convert.createAndStart}</Button>
-          <Button variant="primary" type="submit" form={formId}>
-            {features.cardsCreate ? t.convert.create : t.convert.createLocal}
-          </Button>
-        </>
+        preview ? (
+          <>
+            <Button variant="ghost" onClick={() => setPreview(null)}>
+              {t.convert.preview.back}
+            </Button>
+            <Button onClick={() => submitWith(formId, 'start')}>{t.convert.preview.confirmAndStart}</Button>
+            <Button variant="primary" type="submit" form={formId}>
+              {t.convert.preview.confirm}
+            </Button>
+          </>
+        ) : (
+          <>
+            <CancelButton />
+            <Button onClick={() => submitWith(formId, 'start')}>{t.convert.createAndStart}</Button>
+            <Button variant="primary" type="submit" form={formId}>
+              {features.cardsCreate ? t.convert.reviewCard : t.convert.createLocal}
+            </Button>
+          </>
+        )
       }
     >
-      <ConvertForm item={item} formId={formId} />
+      <ConvertForm item={item} formId={formId} preview={preview} onPreview={setPreview} />
     </Sheet>
   );
 }

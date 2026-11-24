@@ -7,6 +7,7 @@ import { CaptureTestCard } from '@/components/capture-test';
 import { Button, Panel, ScreenHeader, Segmented, Switch, TextInput } from '@/components/ui';
 import { useApp } from '@/lib/app';
 import { useThemeChoice } from '@/lib/theme';
+import { VariablesPanel } from './variables';
 import type { ThemeChoice } from '@/lib/theme';
 import { t } from '@/textos';
 
@@ -93,7 +94,58 @@ const THEMES: ReadonlyArray<{ value: ThemeChoice; label: string; icon: ReactNode
 const STEPPER =
   'grid size-9 place-items-center rounded-[10px] border border-line-strong bg-surface hover:bg-surface-2 disabled:opacity-50';
 
+type Tab = 'general' | 'admin';
+const TABS: ReadonlyArray<{ id: Tab; label: string }> = [
+  { id: 'general', label: t.variables.generalTab },
+  { id: 'admin', label: t.variables.tab },
+];
+
+/** "Geral" for how the app behaves; "Administração" for what it uses to connect. */
 export function SettingsScreen(): ReactNode {
+  const [tab, setTab] = useState<Tab>('general');
+  const baseId = useId();
+
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    event.preventDefault();
+    const next = tab === 'general' ? 'admin' : 'general';
+    setTab(next);
+    document.getElementById(`${baseId}-${next}-tab`)?.focus();
+  }
+
+  return (
+    <>
+      <ScreenHeader title={t.settings.title} />
+      <div role="tablist" aria-label={t.variables.tabs} onKeyDown={onKeyDown} className="flex gap-1 border-b border-line">
+        {TABS.map((each) => (
+          <button
+            key={each.id}
+            id={`${baseId}-${each.id}-tab`}
+            type="button"
+            role="tab"
+            aria-selected={tab === each.id}
+            aria-controls={`${baseId}-${each.id}-panel`}
+            tabIndex={tab === each.id ? 0 : -1}
+            onClick={() => setTab(each.id)}
+            className="-mb-px border-b-2 border-transparent px-4 py-2.5 font-medium text-muted hover:text-fg aria-selected:border-accent aria-selected:text-fg"
+          >
+            {each.label}
+          </button>
+        ))}
+      </div>
+      <div
+        id={`${baseId}-${tab}-panel`}
+        role="tabpanel"
+        aria-labelledby={`${baseId}-${tab}-tab`}
+        className="flex flex-col gap-5"
+      >
+        {tab === 'general' ? <GeneralSettings /> : <VariablesPanel />}
+      </div>
+    </>
+  );
+}
+
+function GeneralSettings(): ReactNode {
   const { api, snapshot, features } = useApp();
   const [theme, setTheme] = useThemeChoice();
   const settings = snapshot.settings;
@@ -106,7 +158,6 @@ export function SettingsScreen(): ReactNode {
 
   return (
     <>
-      <ScreenHeader title={t.settings.title} />
       <CaptureTestCard />
       <Panel className="max-w-3xl divide-y divide-line">
         <Row title={t.settings.appearance} hint={t.settings.themeHint}>

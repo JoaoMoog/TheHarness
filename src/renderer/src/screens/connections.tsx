@@ -1,10 +1,12 @@
-import { Folder, MessagesSquare, Plug, Sparkles } from 'lucide-react';
+import { Copy, Folder, MessagesSquare, Plug, RefreshCw, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { useState } from 'react';
-import type { ReactNode } from 'react';
+import { useId, useState } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { ENVIRONMENT_ORDER } from '@shared/domain';
-import type { Connection, ConnectionId, ConnectionStatus, RepositoryDef, SystemDef } from '@shared/domain';
-import { Button, Code, Field, Panel, Pill, ScreenHeader, Select, TextInput } from '@/components/ui';
+import type { ConnectableId, Connection, ConnectionId, ConnectionStatus, RepositoryDef, SystemDef } from '@shared/domain';
+import { timeAgo } from '@shared/format/dates';
+import { variableValue } from '@shared/rules/variables';
+import { Button, Code, Field, Panel, Pill, ScreenHeader, Select, Switch, TextInput, cx } from '@/components/ui';
 import type { Tone } from '@/components/ui';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
@@ -18,75 +20,368 @@ const ICON: Record<ConnectionId, LucideIcon> = {
 
 const STATUS_TONE: Record<ConnectionStatus, Tone> = {
   connected: 'ok',
+  connecting: 'info',
   attention: 'warn',
-  disconnected: 'danger',
+  disconnected: 'neutral',
   manual: 'neutral',
   unavailable: 'neutral',
 };
 
-function ConnectionCard({ connection }: { connection: Connection }): ReactNode {
-  const { snapshot, notify } = useApp();
-  const [testing, setTesting] = useState(false);
-  const Icon = ICON[connection.id];
-  const name = t.connections.name[connection.id];
+/** A repository of the person's systems that is not on this computer. */
+function NotCloned(): ReactNode {
+  return (
+    <span className="inline-flex items-center gap-1 text-muted">
+      <TriangleAlert aria-hidden className="size-3.5 text-warn" />
+      {t.connections.repositories.notCloned}
+    </span>
+  );
+}
 
-  const lines: string[] = [];
-  if (connection.account) lines.push(t.connections.connectedAs(connection.account));
-  if (connection.status === 'unavailable') {
-    // Not something to fix: say what it will do when it arrives.
-    lines.push(t.local.comingSoon[connection.id]);
-  } else if (connection.id === 'azure') {
-    lines.push(`${connection.detail} · ${t.connections.projectsFound(snapshot.azureProjects.length)}`);
-  } else if (connection.id === 'folders') {
-    lines.push(`${connection.detail} · ${t.connections.repositoriesFound(snapshot.repositories.length)}`);
-  } else if (connection.id === 'teams') {
-    lines.push(snapshot.isSampleData ? t.connections.teamsDetail : t.local.teamsDetail);
-  } else if (connection.detail) {
-    lines.push(connection.detail);
+/** The top of every connection card: what it is, what it is for, and how it is. */
+function CardHeader({ connection }: { connection: Connection }): ReactNode {
+  const Icon = ICON[connection.id];
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <span className="flex min-w-0 items-center gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-2 text-muted">
+          <Icon aria-hidden className="size-5" />
+        </span>
+        <span className="flex min-w-0 flex-col">
+          <h2 className="truncate text-base font-semibold">{t.connections.name[connection.id]}</h2>
+          <span className="text-sm text-muted">{t.connections.role[connection.id]}</span>
+        </span>
+      </span>
+      <Pill tone={STATUS_TONE[connection.status]}>{t.connections.status[connection.status]}</Pill>
+    </div>
+  );
+}
+
+/** What went wrong, said plainly, and what to do about it. */
+function Problem({ connection }: { connection: Connection }): ReactNode {
+  const { api, notify } = useApp();
+  if (!connection.problem) return null;
+  const [title, todo] = t.connections.problem[connection.problem.kind];
+  return (
+    <div role="alert" className="flex flex-col gap-1.5 rounded-xl bg-warn-soft px-4 py-3 text-sm">
+      <p className="font-medium">{title}</p>
+      <p className="text-muted">{todo}</p>
+      <p className="pt-1">
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => (api.saveDiagnostics ? void api.saveDiagnostics() : notify(t.connections.diagnosticsDemo))}
+        >
+          {t.connections.diagnostics}
+        </Button>
+      </p>
+    </div>
+  );
+}
+
+/** The step "Conectar" is waiting on: a sign-in, a download, a code, a choice. */
+function Step({ connection }: { connection: Connection & { id: ConnectableId } }): ReactNode {
+  const { api, notify } = useApp();
+  const step = connection.step;
+  const [chosen, setChosen] = useState<string[]>(() =>
+    step?.kind === 'choose-projects' ? step.projects.filter((project) => project.chosen).map((project) => project.name) : [],
+  );
+  if (!step) return null;
+  const cancel = (
+    <Button size="sm" variant="ghost" onClick={() => void api.disconnect(connection.id)}>
+      {t.connections.cancel}
+    </Button>
+  );
+
+  if (step.kind === 'choose-projects') {
+    const submit = (event: FormEvent<HTMLFormElement>): void => {
+      event.preventDefault();
+      if (chosen.length === 0) {
+        notify(t.connections.step.noProjects);
+        return;
+      }
+      void api.connect('azure', { projects: chosen });
+    };
+    return (
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 text-sm font-medium">{t.connections.step.chooseProjects}</legend>
+          {step.projects.map((project) => (
+            <label
+              key={project.name}
+              className={cx(
+                'flex items-center gap-3 rounded-xl border border-line px-3.5 py-2.5',
+                'has-[:checked]:border-accent has-[:checked]:bg-accent-soft',
+                'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent',
+                project.chosen ? 'cursor-default' : 'cursor-pointer hover:border-line-strong',
+              )}
+            >
+              <input
+                type="checkbox"
+                checked={chosen.includes(project.name)}
+                disabled={project.chosen}
+                onChange={(event) =>
+                  setChosen((current) =>
+                    event.target.checked ? [...current, project.name] : current.filter((name) => name !== project.name),
+                  )
+                }
+                className="size-4 shrink-0 accent-accent focus-visible:outline-none"
+              />
+              <span className="min-w-0 flex-1 font-medium">{project.name}</span>
+              {project.chosen ? <span className="text-[0.8125rem] text-muted">{t.connections.step.alreadySystem}</span> : null}
+            </label>
+          ))}
+        </fieldset>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="primary" type="submit">
+            {t.connections.step.continue}
+          </Button>
+          {cancel}
+        </div>
+      </form>
+    );
   }
 
-  function test(): void {
-    setTesting(true);
-    // The prototype only pretends to check; the real test comes with the engine.
-    setTimeout(() => {
-      setTesting(false);
-      notify(t.connections.testOk(name));
-    }, 900);
+  if (step.kind === 'device-code') {
+    const copyAndOpen = async (): Promise<void> => {
+      await navigator.clipboard?.writeText(step.code).catch(() => undefined);
+      notify(t.connections.step.codeCopied);
+      window.open(step.url, '_blank', 'noopener');
+    };
+    return (
+      <div className="flex flex-col gap-3">
+        <p className="text-sm">{t.connections.step.deviceCode}</p>
+        <p className="font-mono text-2xl font-semibold tracking-[0.2em]">{step.code}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="primary" icon={<Copy aria-hidden className="size-4" />} onClick={() => void copyAndOpen()}>
+            {t.connections.step.copyAndOpen}
+          </Button>
+          {cancel}
+        </div>
+      </div>
+    );
+  }
+
+  if (step.kind === 'downloading') {
+    const said = t.connections.step.downloading(step.percent);
+    return (
+      <div className="flex flex-col gap-2">
+        <p className="text-sm text-muted">{said}</p>
+        <div className="meter" role="progressbar" aria-label={said} aria-valuemin={0} aria-valuemax={100} aria-valuenow={step.percent}>
+          <span style={{ inlineSize: `${step.percent}%` }} />
+        </div>
+        <div>{cancel}</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <p className="flex min-w-0 flex-1 basis-56 items-center gap-2 text-sm text-muted">
+        <RefreshCw aria-hidden className="size-4 shrink-0 animate-spin" />
+        {step.kind === 'waiting-login' ? t.connections.step.waitingLogin : t.connections.step.starting}
+      </p>
+      {cancel}
+    </div>
+  );
+}
+
+/** Azure DevOps and GitHub Copilot: connected with a button. */
+function ConnectableCard({ connection }: { connection: Connection & { id: ConnectableId } }): ReactNode {
+  const { api, snapshot, now, notify } = useApp();
+  const [busy, setBusy] = useState<'connect' | 'test' | 'disconnect' | null>(null);
+  const orgId = useId();
+  const [org, setOrg] = useState(() => variableValue(snapshot.variables, 'AZURE_DEVOPS_ORG') ?? '');
+  const name = t.connections.name[connection.id];
+  const isAzure = connection.id === 'azure';
+
+  async function run(kind: 'connect' | 'test' | 'disconnect', work: () => Promise<void>): Promise<void> {
+    setBusy(kind);
+    try {
+      await work();
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function test(): Promise<void> {
+    await run('test', () => api.testConnection(connection.id));
+    const after = api.getSnapshot().connections.find((candidate) => candidate.id === connection.id);
+    if (after?.status === 'connected') notify(isAzure ? t.connections.testOk(name) : t.connections.testAiOk);
+  }
+
+  const lines: string[] = [];
+  if (connection.status === 'connected') {
+    if (connection.account) {
+      lines.push(`${t.connections.connectedAs(connection.account)}${connection.method ? ` ${t.connections.method[connection.method]}` : ''}`);
+    }
+    if (connection.detail) lines.push(connection.detail);
+    if (!isAzure && snapshot.aiUsage.used > 0) lines.push(t.connections.usedThisMonth(snapshot.aiUsage.used));
+    if (connection.checkedAt) lines.push(t.connections.checked(timeAgo(connection.checkedAt, now)));
+  }
+
+  let body: ReactNode;
+  if (connection.status === 'unavailable') {
+    body = <p className="text-sm text-muted">{t.local.comingSoon[connection.id]}</p>;
+  } else if (connection.status === 'connecting') {
+    body = <Step key={connection.step?.kind} connection={connection} />;
+  } else if (connection.status === 'connected') {
+    body = (
+      <>
+        <div className="flex flex-1 flex-col gap-0.5 text-sm text-muted">
+          {lines.map((line) => (
+            <p key={line} className="[overflow-wrap:anywhere]">
+              {line}
+            </p>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" busy={busy === 'test'} onClick={() => void test()}>
+            {busy === 'test' ? t.connections.testing : isAzure ? t.connections.test : t.connections.testAi}
+          </Button>
+          {isAzure ? (
+            <Button size="sm" variant="ghost" onClick={() => void api.connect('azure')}>
+              {t.connections.addSystems}
+            </Button>
+          ) : null}
+          <Button
+            size="sm"
+            variant="ghost"
+            busy={busy === 'disconnect'}
+            onClick={() =>
+              void run('disconnect', async () => {
+                await api.disconnect(connection.id);
+                notify(t.connections.disconnected(name));
+              })
+            }
+          >
+            {t.connections.disconnect}
+          </Button>
+        </div>
+      </>
+    );
+  } else {
+    body = (
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run('connect', () => api.connect(connection.id, isAzure ? { org } : undefined));
+        }}
+      >
+        <Problem connection={connection} />
+        {isAzure ? (
+          <Field label={t.connections.org} hint={t.connections.orgHint} htmlFor={orgId}>
+            <TextInput
+              id={orgId}
+              value={org}
+              placeholder="https://dev.azure.com/empresa"
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(event) => setOrg(event.target.value)}
+            />
+          </Field>
+        ) : null}
+        <div>
+          <Button size="sm" variant="primary" type="submit" busy={busy === 'connect'}>
+            {connection.problem ? t.connections.connectAgain : t.connections.connect}
+          </Button>
+        </div>
+      </form>
+    );
   }
 
   return (
     <li className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5">
-      <div className="flex items-start justify-between gap-3">
-        <span className="flex min-w-0 items-center gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-2 text-muted">
-            <Icon aria-hidden className="size-5" />
-          </span>
-          <span className="flex min-w-0 flex-col">
-            <h2 className="truncate text-base font-semibold">{name}</h2>
-            <span className="text-sm text-muted">{t.connections.role[connection.id]}</span>
-          </span>
-        </span>
-        <Pill tone={STATUS_TONE[connection.status]}>{t.connections.status[connection.status]}</Pill>
-      </div>
-      <div className="flex flex-1 flex-col gap-0.5 text-sm text-muted">
-        {lines.map((line) => (
-          <p key={line} className="[overflow-wrap:anywhere]">
-            {line}
-          </p>
-        ))}
-      </div>
-      {connection.status === 'manual' || connection.status === 'unavailable' ? null : (
-        <div>
-          <Button size="sm" busy={testing} onClick={test}>
-            {testing ? t.connections.testing : t.connections.test}
-          </Button>
-        </div>
-      )}
+      <CardHeader connection={connection} />
+      {body}
     </li>
   );
 }
 
-/** One of the three "where does it live?" questions of a system. */
+/** Where the repositories are on this computer. */
+function RepositoriesCard({ connection }: { connection: Connection }): ReactNode {
+  const { api, snapshot, now, notify } = useApp();
+  const [busy, setBusy] = useState(false);
+  const azure = snapshot.connections.find((candidate) => candidate.id === 'azure');
+  const inSystems = new Set(snapshot.systems.flatMap((system) => system.repositoryIds));
+  const repositories = snapshot.repositories.filter((repository) => inSystems.has(repository.id));
+  const cloned = repositories.filter((repository) => repository.localPath);
+  const missing = repositories.length - cloned.length;
+
+  async function findAgain(): Promise<void> {
+    setBusy(true);
+    try {
+      await api.findRepositories();
+      const found = api.getSnapshot().repositories.filter((repository) => inSystems.has(repository.id) && repository.localPath);
+      notify(found.length > 0 ? t.connections.repositories.found(found.length) : t.connections.repositories.none);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  let body: ReactNode;
+  if (connection.status === 'unavailable') {
+    body = <p className="text-sm text-muted">{t.local.comingSoon.folders}</p>;
+  } else if (azure?.status !== 'connected' && repositories.length === 0) {
+    body = <p className="text-sm text-muted">{t.connections.repositories.needAzure}</p>;
+  } else {
+    body = (
+      <>
+        <div className="flex flex-1 flex-col gap-0.5 text-sm text-muted">
+          <p>
+            {cloned.length > 0 ? t.connections.repositories.linked(cloned.length) : t.connections.repositories.none}
+            {missing > 0 && cloned.length > 0 ? ` · ${t.connections.repositories.missing(missing)}` : ''}
+          </p>
+          {connection.detail ? <p className="[overflow-wrap:anywhere]">{t.connections.repositories.searchedIn(connection.detail)}</p> : null}
+        </div>
+        {repositories.length > 0 ? (
+          <details className="text-sm">
+            <summary className="cursor-pointer text-muted hover:text-fg">{t.connections.repositories.list}</summary>
+            <ul className="mt-2 flex flex-col gap-1.5">
+              {repositories.map((repository) => (
+                <li key={repository.id} className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="font-medium">{repository.name}</span>
+                  {repository.localPath ? (
+                    <span className="text-muted">
+                      {repository.localBranch ?? repository.baseBranch}
+                      {repository.fetchedAt ? ` · ${t.connections.repositories.fetched(timeAgo(repository.fetchedAt, now))}` : ''}
+                    </span>
+                  ) : (
+                    <NotCloned />
+                  )}
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
+        <div>
+          <Button size="sm" busy={busy} icon={<RefreshCw aria-hidden className="size-4" />} onClick={() => void findAgain()}>
+            {t.connections.repositories.findAgain}
+          </Button>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <li className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5">
+      <CardHeader connection={connection} />
+      {body}
+    </li>
+  );
+}
+
+function TeamsCard({ connection }: { connection: Connection }): ReactNode {
+  const { snapshot } = useApp();
+  return (
+    <li className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5">
+      <CardHeader connection={connection} />
+      <p className="text-sm text-muted">{snapshot.isSampleData ? t.connections.teamsDetail : t.local.teamsDetail}</p>
+    </li>
+  );
+}
+
+/** One of the "where does it live?" questions of a system. */
 function Where({
   id,
   question,
@@ -102,12 +397,14 @@ function Where({
   onProject: (project: string) => void;
   children?: ReactNode;
 }): ReactNode {
+  // A project that is not on the list any more still shows, so nothing changes by itself.
+  const options = project && !projects.includes(project) ? [project, ...projects] : projects;
   return (
     <div className="grid items-end gap-x-4 gap-y-3 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)]">
       <p className="self-center font-medium">{question}</p>
       <Field label={t.connections.project} htmlFor={id}>
         <Select id={id} value={project} onChange={(event) => onProject(event.target.value)}>
-          {projects.map((name) => (
+          {options.map((name) => (
             <option key={name} value={name}>
               {name}
             </option>
@@ -135,7 +432,13 @@ function RepositoryRow({ repository }: { repository: RepositoryDef }): ReactNode
       <th scope="row" className="px-5 py-2.5 text-left font-medium">
         <span className="flex flex-col">
           {repository.name}
-          <Code className="font-normal whitespace-nowrap text-subtle">{repository.localPath}</Code>
+          {repository.localPath ? (
+            <Code className="font-normal whitespace-nowrap text-subtle">{repository.localPath}</Code>
+          ) : (
+            <span className="text-[0.8125rem] font-normal">
+              <NotCloned />
+            </span>
+          )}
         </span>
       </th>
       <td className="px-2 py-2.5">
@@ -170,32 +473,60 @@ function RepositoryRow({ repository }: { repository: RepositoryDef }): ReactNode
 }
 
 function SystemCard({ system }: { system: SystemDef }): ReactNode {
-  const { api, snapshot, notify } = useApp();
+  const { api, snapshot, features, notify } = useApp();
   const [draft, setDraft] = useState(system);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(system);
+  const aiId = useId();
+  // The AI switch is kept the moment it is flipped; only the rest waits for "Salvar".
+  const dirty = JSON.stringify({ ...draft, aiAllowed: system.aiAllowed }) !== JSON.stringify(system);
   const projects = snapshot.azureProjects;
   const withBoards = projects.filter((project) => project.boards.length > 0).map((project) => project.name);
   const withCode = projects.filter((project) => project.repositories.length > 0).map((project) => project.name);
   const withPipelines = projects.filter((project) => project.pipelines.length > 0).map((project) => project.name);
   const boards = projects.find((project) => project.name === draft.cards.azureProject)?.boards ?? [];
+  const boardOptions = draft.cards.board && !boards.includes(draft.cards.board) ? [draft.cards.board, ...boards] : boards;
   const repositories = snapshot.repositories.filter((repository) => system.repositoryIds.includes(repository.id));
   const tableId = `repositories-${system.id}`;
 
   async function save(): Promise<void> {
-    await api.saveSystem(draft);
+    await api.saveSystem({ ...draft, aiAllowed: system.aiAllowed });
     notify(t.connections.saved(draft.name));
   }
 
+  async function remove(): Promise<void> {
+    if (!window.confirm(t.connections.removeSystemConfirm(system.name))) return;
+    await api.removeSystem(system.id);
+    notify(t.connections.removedSystem(system.name));
+  }
+
   return (
-    <Panel>
+    <Panel aria-labelledby={`system-${system.id}-title`}>
       <header className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5">
-        <h3 className="text-lg font-semibold">{system.name}</h3>
-        <Button size="sm" variant={dirty ? 'primary' : 'secondary'} disabled={!dirty} onClick={save}>
-          {t.common.save}
-        </Button>
+        <h3 id={`system-${system.id}-title`} className="text-lg font-semibold">
+          {system.name}
+        </h3>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant={dirty ? 'primary' : 'secondary'} disabled={!dirty} onClick={save}>
+            {t.common.save}
+          </Button>
+          <Button size="sm" variant="ghost" icon={<Trash2 aria-hidden className="size-4" />} onClick={() => void remove()}>
+            {t.connections.removeSystem}
+          </Button>
+        </div>
       </header>
 
       <div className="flex flex-col gap-5 px-5 py-5">
+        {features.ai ? (
+          <div className="flex items-start justify-between gap-4 rounded-xl bg-surface-2 px-4 py-3">
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span id={aiId} className="font-medium">
+                {t.connections.aiAllowed}
+              </span>
+              <span className="text-sm text-muted">{t.connections.aiAllowedHint}</span>
+            </span>
+            <Switch checked={system.aiAllowed} labelledBy={aiId} onChange={(aiAllowed) => void api.saveSystem({ ...system, aiAllowed })} />
+          </div>
+        ) : null}
+
         <Where
           id={`cards-project-${system.id}`}
           question={t.connections.whereCards}
@@ -212,7 +543,7 @@ function SystemCard({ system }: { system: SystemDef }): ReactNode {
               value={draft.cards.board}
               onChange={(event) => setDraft({ ...draft, cards: { ...draft.cards, board: event.target.value } })}
             >
-              {boards.map((board) => (
+              {boardOptions.map((board) => (
                 <option key={board} value={board}>
                   {board}
                 </option>
@@ -231,63 +562,80 @@ function SystemCard({ system }: { system: SystemDef }): ReactNode {
           <p className="pb-2.5 text-sm text-muted">{t.connections.repositoriesChosen(system.repositoryIds.length)}</p>
         </Where>
 
-        <Where
-          id={`pipelines-project-${system.id}`}
-          question={t.connections.wherePipelines}
-          project={draft.pipelines.azureProject}
-          projects={withPipelines}
-          onProject={(azureProject) => setDraft({ ...draft, pipelines: { azureProject } })}
-        >
-          <p className="pb-2.5 text-sm text-muted">{t.connections.pipelinesChosen(system.pipelineIds.length)}</p>
-        </Where>
+        {features.pipelines ? (
+          <Where
+            id={`pipelines-project-${system.id}`}
+            question={t.connections.wherePipelines}
+            project={draft.pipelines.azureProject}
+            projects={withPipelines}
+            onProject={(azureProject) => setDraft({ ...draft, pipelines: { azureProject } })}
+          >
+            <p className="pb-2.5 text-sm text-muted">{t.connections.pipelinesChosen(system.pipelineIds.length)}</p>
+          </Where>
+        ) : null}
       </div>
 
-      <div tabIndex={0} role="region" aria-labelledby={tableId} className="relative overflow-x-auto border-t border-line pb-2">
-        <table className="w-full min-w-[50rem] border-collapse">
-          <caption id={tableId} className="sr-only">
-            {t.connections.repository}: {system.name}
-          </caption>
-          <thead>
-            <tr className="text-left text-sm text-muted">
-              <th scope="col" className="px-5 py-2.5 font-medium">
-                {t.connections.repository}
-              </th>
-              <th scope="col" className="px-2 py-2.5 font-medium" title={t.connections.baseBranchHint}>
-                {t.connections.baseBranch}
-              </th>
-              {ENVIRONMENT_ORDER.map((environment) => (
-                <th key={environment} scope="col" className="px-2 py-2.5 font-medium">
-                  {t.connections.environmentBranch(t.environment[environment])}
+      {repositories.length > 0 ? (
+        <div tabIndex={0} role="region" aria-labelledby={tableId} className="relative overflow-x-auto border-t border-line pb-2">
+          <table className="w-full min-w-[50rem] border-collapse">
+            <caption id={tableId} className="sr-only">
+              {t.connections.repository}: {system.name}
+            </caption>
+            <thead>
+              <tr className="text-left text-sm text-muted">
+                <th scope="col" className="px-5 py-2.5 font-medium">
+                  {t.connections.repository}
                 </th>
+                <th scope="col" className="px-2 py-2.5 font-medium" title={t.connections.baseBranchHint}>
+                  {t.connections.baseBranch}
+                </th>
+                {ENVIRONMENT_ORDER.map((environment) => (
+                  <th key={environment} scope="col" className="px-2 py-2.5 font-medium">
+                    {t.connections.environmentBranch(t.environment[environment])}
+                  </th>
+                ))}
+                <td className="px-5 py-2.5" />
+              </tr>
+            </thead>
+            <tbody>
+              {repositories.map((repository) => (
+                <RepositoryRow key={repository.id} repository={repository} />
               ))}
-              <td className="px-5 py-2.5" />
-            </tr>
-          </thead>
-          <tbody>
-            {repositories.map((repository) => (
-              <RepositoryRow key={repository.id} repository={repository} />
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </tbody>
+          </table>
+        </div>
+      ) : null}
     </Panel>
   );
 }
 
+const isConnectable = (connection: Connection): connection is Connection & { id: ConnectableId } =>
+  connection.id === 'azure' || connection.id === 'copilot';
+
+/** The order the cards come in: what to connect first, first. */
+const ORDER: readonly ConnectionId[] = ['azure', 'copilot', 'folders', 'teams'];
+
 export function ConnectionsScreen(): ReactNode {
   const { snapshot, features } = useApp();
-  const nothingYet = snapshot.connections.every((connection) => connection.status !== 'connected');
+  const nothingYet = snapshot.connections.every((connection) => connection.status === 'unavailable' || connection.status === 'manual');
+  const connections = ORDER.flatMap((id) => snapshot.connections.find((connection) => connection.id === id) ?? []);
   return (
     <>
       <ScreenHeader title={t.connections.title} intro={nothingYet ? t.local.connectionsIntro : t.connections.intro} />
       <ul className="grid gap-4 md:grid-cols-2">
-        {snapshot.connections.map((connection) => (
-          <ConnectionCard key={connection.id} connection={connection} />
-        ))}
+        {connections.map((connection) =>
+          isConnectable(connection) ? (
+            <ConnectableCard key={connection.id} connection={connection} />
+          ) : connection.id === 'folders' ? (
+            <RepositoriesCard key={connection.id} connection={connection} />
+          ) : (
+            <TeamsCard key={connection.id} connection={connection} />
+          ),
+        )}
       </ul>
 
       {/* Saying where each system lives only makes sense once there is an Azure to look into. */}
-      {features.azure ? (
+      {features.azure && snapshot.systems.length > 0 ? (
         <section className="flex flex-col gap-4 pt-2">
           <div>
             <h2 className="text-xl font-semibold">{t.connections.systems}</h2>

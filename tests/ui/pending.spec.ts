@@ -14,8 +14,13 @@ test.describe('the first screen at a glance', () => {
     await expect(attention.getByRole('link')).toHaveCount(5);
     await expect(attention.getByRole('link').nth(0)).toContainText('approver-web');
     await expect(attention.getByRole('link').nth(2)).toContainText(/Subida para Homologação marcada para hoje às \d\d:\d\d/);
-    await attention.getByRole('button', { name: 'Ver mais 1' }).click();
-    await expect(attention.getByRole('link')).toHaveCount(6);
+    await attention.getByRole('button', { name: 'Ver mais 3' }).click();
+    await expect(attention.getByRole('link')).toHaveCount(8);
+    // A card that just came in from Azure, and a question the AI left to ask.
+    await expect(attention.getByRole('link', { name: /Aviso de pagamento recusado/ })).toContainText('Card novo chegou do Azure');
+    await expect(attention.getByRole('link', { name: /Filtro por centro de custo/ })).toContainText(
+      '1 dúvida da pré-validação para perguntar a Carlos Lima',
+    );
 
     const doing = section(page, 'Fazendo');
     await expect(doing.getByRole('heading', { level: 3 })).toHaveText([

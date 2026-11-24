@@ -22,7 +22,9 @@ export type AttentionItem =
   | { kind: 'due-soon'; severity: 'warning'; taskId: string; days: number }
   | { kind: 'stalled'; severity: 'warning'; taskId: string; days: number }
   | { kind: 'client-waiting'; severity: 'warning'; taskId: string; days: number }
-  | { kind: 'review-outdated'; severity: 'warning'; taskId: string };
+  | { kind: 'review-outdated'; severity: 'warning'; taskId: string }
+  | { kind: 'new-card'; severity: 'today'; taskId: string }
+  | { kind: 'prevalidation-questions'; severity: 'warning'; taskId: string; count: number };
 
 export interface UpcomingPromotion {
   taskId: string;
@@ -75,6 +77,12 @@ function taskAttention(task: Task, now: Date): AttentionItem[] {
     if (days >= STALLED_AFTER_DAYS) items.push({ kind: 'stalled', severity: 'warning', taskId, days });
   }
   if (task.review.status === 'outdated') items.push({ kind: 'review-outdated', severity: 'warning', taskId });
+  if (task.card?.arrivedAt) items.push({ kind: 'new-card', severity: 'today', taskId });
+  const run = task.prevalidation;
+  if (run && (run.status === 'done' || run.status === 'stale')) {
+    const count = run.findings.filter((finding) => finding.section === 'questions' && !finding.verdict).length;
+    if (count > 0) items.push({ kind: 'prevalidation-questions', severity: 'warning', taskId, count });
+  }
   return items;
 }
 

@@ -17,7 +17,14 @@ export interface RepositoryDef {
   id: string;
   name: string;
   azureProject: string;
+  /** Where it is cloned on this computer; empty while it is not. */
   localPath: string;
+  /** The branch checked out there, as last seen. */
+  localBranch?: string;
+  /** When the code there was last brought from the server (git fetch or pull). */
+  fetchedAt?: string;
+  /** The address of the repository in Azure, used to recognize its clones. */
+  remoteUrl?: string;
   /** The branch a task branch is created from. */
   baseBranch: string;
   environmentBranches: Record<EnvironmentId, string>;
@@ -35,6 +42,8 @@ export interface SystemDef {
   pipelines: { azureProject: string };
   repositoryIds: string[];
   pipelineIds: string[];
+  /** Whether the AI may read this system's code. Off until the person says so: a client's contract may forbid it. */
+  aiAllowed: boolean;
 }
 
 /* ------------------------------------------------------------------- tasks */
@@ -120,6 +129,26 @@ export interface Task {
   mixedChanges?: { count: number; author: string };
   documents: TaskDocument[];
   history: HistoryEntry[];
+  /** The card in Azure, as last read. Present when the task follows a card. */
+  card?: CardInfo;
+  /** What the AI found when it read the request against the code. */
+  prevalidation?: Prevalidation;
+}
+
+/** Where a card is, whatever its process calls the state. */
+export type CardCategory = 'proposed' | 'in-progress' | 'resolved' | 'completed' | 'removed';
+
+export interface CardInfo {
+  url: string;
+  /** The state's name, as Azure shows it ("Active", "Em andamento"…). */
+  state: string;
+  category: CardCategory;
+  /** "User Story", "Product Backlog Item", "Bug"… */
+  type: string;
+  /** Azure's revision number, to notice a change. */
+  rev?: number;
+  /** When the card first came in; present until the person has seen it. */
+  arrivedAt?: string;
 }
 
 /* ------------------------------------------------------------------- inbox */
@@ -177,6 +206,93 @@ export interface PendingItem {
   images?: CapturedImage[];
   /** Present once the person ticked it off. */
   doneAt?: string;
+}
+
+/* ---------------------------------------------------------- pre-validation */
+
+/** Where a finding goes on the screen. */
+export type FindingSection = 'where' | 'changes' | 'questions' | 'risks';
+
+/**
+ * What the person said about a finding. `wrong` and `answered` carry the
+ * person's own words, which become a note in the second brain.
+ */
+export type FindingVerdict =
+  | { kind: 'right' }
+  | { kind: 'wrong'; correction: string }
+  | { kind: 'asked' }
+  | { kind: 'answered'; answer: string };
+
+export interface Finding {
+  id: string;
+  section: FindingSection;
+  text: string;
+  /** For "where": the repository and the file or folder. */
+  repository?: string;
+  path?: string;
+  verdict?: FindingVerdict;
+  /** The note the person's words became. */
+  noteId?: string;
+}
+
+export type PrevalidationStatus = 'running' | 'done' | 'failed' | 'cancelled' | 'interrupted' | 'stale';
+
+/** Why a pre-validation did not finish. Said in plain words. */
+export type PrevalidationProblem =
+  | 'not-allowed'
+  | 'no-code'
+  | 'over-limit'
+  | 'policy'
+  | 'unreadable-answer'
+  | 'timeout'
+  | 'offline'
+  | 'unexpected';
+
+export interface Prevalidation {
+  /** The run this result belongs to; a newer run replaces it. */
+  runId: string;
+  status: PrevalidationStatus;
+  startedAt: string;
+  finishedAt?: string;
+  /** While running: what it is reading now. */
+  progress?: string;
+  understanding?: string;
+  size?: 'small' | 'medium' | 'large';
+  sizeWhy?: string;
+  confidence?: 'low' | 'medium' | 'high';
+  findings: Finding[];
+  /** The notes from the second brain that went with the request. */
+  usedNoteIds: string[];
+  /** AI credits it used. */
+  credits?: number;
+  model?: string;
+  /** Which code was read: the branch, and when it was last brought from the server. */
+  codeRead: Array<{ repository: string; branch: string; fetchedAt?: string }>;
+  problem?: PrevalidationProblem;
+}
+
+/* ------------------------------------------------------------ second brain */
+
+/**
+ * Something the person taught the AI: a correction ("não é isso, é isso aqui"),
+ * an answer to one of its questions, or a note written by hand. Kept on this
+ * computer; only the notes that match a request go with it to the AI.
+ */
+export interface BrainNote {
+  id: string;
+  text: string;
+  systemId?: string;
+  /** Repositories the note is about (ids of `RepositoryDef`). */
+  repositoryIds: string[];
+  /** Files or folders the note is about. */
+  paths: string[];
+  /** Where it came from. Absent for a note written by hand. */
+  from?: { taskId: string; findingId?: string; said?: string };
+  createdAt: string;
+  updatedAt: string;
+  /** How many pre-validations used it. */
+  uses: number;
+  lastUsedAt?: string;
 }
 
 /* --------------------------------------------------------------- pipelines */
@@ -247,14 +363,57 @@ export interface AiUsage {
 /* ------------------------------------------------------------- connections */
 
 export type ConnectionId = 'copilot' | 'azure' | 'folders' | 'teams';
-/** `unavailable` is a connection this version of the app does not offer yet. */
-export type ConnectionStatus = 'connected' | 'attention' | 'disconnected' | 'manual' | 'unavailable';
+/** The connections the person connects with a button. */
+export type ConnectableId = 'azure' | 'copilot';
+/**
+ * `connecting` while "Conectar" is under way; `unavailable` is a connection
+ * this version of the app does not offer yet.
+ */
+export type ConnectionStatus = 'connected' | 'connecting' | 'attention' | 'disconnected' | 'manual' | 'unavailable';
+
+/** How the app got in. */
+export type ConnectionMethod = 'az' | 'pat' | 'gh' | 'device' | 'token';
+
+/** Where "Conectar" is, when the person has something to see or do. */
+export type ConnectionStep =
+  | { kind: 'starting' }
+  /** The engine behind the AI is being fetched; it only happens once. */
+  | { kind: 'downloading'; percent: number }
+  /** The Microsoft sign-in is open, in the browser or in a Windows window. */
+  | { kind: 'waiting-login' }
+  /** A code to type on the GitHub site. */
+  | { kind: 'device-code'; code: string; url: string }
+  /** Which Azure projects the person works on; the ones already in use come ticked. */
+  | { kind: 'choose-projects'; projects: Array<{ name: string; chosen: boolean }> };
+
+/** Why a connection needs attention. Each one is said in plain words with what to do. */
+export type ConnectionProblemKind =
+  | 'org-missing'
+  | 'az-missing'
+  | 'az-login-failed'
+  | 'blocked-by-company'
+  | 'token-invalid'
+  | 'no-access'
+  | 'offline'
+  | 'engine-download-failed'
+  | 'engine-blocked'
+  | 'github-login-failed'
+  | 'copilot-policy'
+  | 'copilot-no-seat'
+  | 'unexpected';
 
 export interface Connection {
   id: ConnectionId;
   status: ConnectionStatus;
   account?: string;
   detail: string;
+  method?: ConnectionMethod;
+  /** Present while "Conectar" is under way. */
+  step?: ConnectionStep;
+  /** Present when the connection needs attention. `detail` is what the other side said, for the diagnostics. */
+  problem?: { kind: ConnectionProblemKind; detail?: string };
+  /** When the connection last worked. */
+  checkedAt?: string;
 }
 
 /** A project the signed-in person can see in Azure DevOps. */
@@ -263,6 +422,21 @@ export interface AzureProject {
   boards: string[];
   repositories: string[];
   pipelines: string[];
+}
+
+/* --------------------------------------------------------------- variables */
+
+/**
+ * One value the app uses to connect, shown in Ajustes › Administração. What
+ * each one means is in `rules/variables`.
+ */
+export interface Variable {
+  name: string;
+  /** Absent for secrets: once kept, they never come back to the screen. */
+  value?: string;
+  set: boolean;
+  /** Who gave the value: the person, the "Conectar" button, or nobody (the default). */
+  source: 'you' | 'connect' | 'default';
 }
 
 /* ---------------------------------------------------------------- settings */
@@ -276,7 +450,11 @@ export type AppProblem =
   | { kind: 'data-unreadable' }
   /** Writing the data file is failing: what is on the screen may not be there tomorrow. */
   | { kind: 'data-not-kept' }
+  /** The data file was written by a newer version of the app: it was opened only to be read, and nothing is written. */
+  | { kind: 'data-newer' }
   | { kind: 'reader-blocked' }
+  /** The AI engine would not start on this computer (antivirus, company rules). */
+  | { kind: 'ai-blocked' }
   /** An error nobody expected happened inside the app. It was written down and the app carried on. */
   | { kind: 'app-error' };
 
@@ -288,4 +466,6 @@ export interface Settings {
   startWithSystem: boolean;
   maxTasksInProgress: number;
   tasksFolder: string;
+  /** Whether "Pré-validar com IA" comes ticked in "Virar tarefa". */
+  prevalidateOnCreate: boolean;
 }

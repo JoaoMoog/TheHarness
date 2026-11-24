@@ -2,7 +2,7 @@ import { copyFile, mkdir, open, readFile, readdir, rename, rm } from 'node:fs/pr
 import { join } from 'node:path';
 import type { AppProblem } from '@shared/domain';
 import type { Store } from '@shared/engine/engine';
-import { emptyState, migrate } from '@shared/engine/persisted';
+import { NewerVersionError, emptyState, migrate } from '@shared/engine/persisted';
 import type { PersistedState } from '@shared/engine/persisted';
 
 /**
@@ -52,7 +52,7 @@ async function patiently<T>(work: () => Promise<T>): Promise<T> {
 }
 
 /** What a file holds, in today's shape. `null` when there is no such file; throws when it cannot be understood. */
-async function read(path: string): Promise<PersistedState | null> {
+async function read(path: string, options: { allowNewer?: boolean } = {}): Promise<PersistedState | null> {
   let text: string;
   try {
     text = await readFile(path, 'utf8');
@@ -60,7 +60,7 @@ async function read(path: string): Promise<PersistedState | null> {
     if (isMissing(error)) return null;
     throw error;
   }
-  return migrate(JSON.parse(text));
+  return migrate(JSON.parse(text), options);
 }
 
 export function createJsonStore({ dir, now = () => new Date() }: JsonStoreOptions): Store {
@@ -108,7 +108,12 @@ export function createJsonStore({ dir, now = () => new Date() }: JsonStoreOption
       let state: PersistedState | null;
       try {
         state = await read(file);
-      } catch {
+      } catch (error) {
+        // A newer app's file is opened only to be read: it is not this version's to change, or to set aside.
+        if (error instanceof NewerVersionError) {
+          const newer = await read(file, { allowNewer: true }).catch(() => null);
+          return { state: newer ?? emptyState(), problems: [{ kind: 'data-newer' }], readOnly: true };
+        }
         // Not readable: out of the way it goes, exactly as it is, and never written over.
         await patiently(() => rename(file, join(dir, `state.unreadable-${stampOf(now())}.json`))).catch(() => undefined);
         state = await restore();
@@ -132,7 +137,9 @@ export function createJsonStore({ dir, now = () => new Date() }: JsonStoreOption
       const temporary = `${file}.tmp`;
       const handle = await open(temporary, 'w');
       try {
-        await handle.writeFile(`${JSON.stringify(state, null, 2)}\n`, 'utf8');
+        // Keys only a newer version knows go back to the top of the file, where it left them.
+        const { extra, ...known } = state;
+        await handle.writeFile(`${JSON.stringify({ ...extra, ...known }, null, 2)}\n`, 'utf8');
         // On the disk for real before it takes the old file's place.
         await handle.sync();
       } finally {

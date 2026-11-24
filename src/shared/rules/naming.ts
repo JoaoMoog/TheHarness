@@ -5,13 +5,14 @@ import type { Task } from '../domain';
 const MAX_SLUG = 40;
 
 /** Words that say nothing in a name: "Limite do PIX por horário" is "limite-pix-horario". */
-const SMALL_WORDS = new Set([
+export const SMALL_WORDS: ReadonlySet<string> = new Set([
   'a', 'o', 'as', 'os', 'um', 'uma', 'uns', 'umas',
   'de', 'da', 'do', 'das', 'dos', 'em', 'no', 'na', 'nos', 'nas',
   'por', 'para', 'pra', 'ao', 'aos', 'com', 'e',
 ]);
 
-function plainWords(text: string): string[] {
+/** Lower case, without accents, split into words of letters and digits. */
+export function plainWords(text: string): string[] {
   return text
     .normalize('NFKD')
     .replace(/\p{Diacritic}/gu, '')

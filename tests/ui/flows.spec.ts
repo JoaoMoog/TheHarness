@@ -169,7 +169,14 @@ test.describe('requests', () => {
     const dialog = page.getByRole('dialog', { name: 'Virar tarefa' });
     await expect(dialog.getByLabel('Título do card')).toHaveValue('Relatório mensal de pagamentos não mostra os estornos');
     await expect(dialog.getByText('O card será criado no quadro Pagamentos, no projeto Gestão de Demandas.')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Criar card' }).click();
+    await dialog.getByRole('button', { name: 'Ver como fica o card' }).click();
+
+    // Nothing goes to Azure before the person sees exactly how the card will look.
+    const preview = dialog.getByRole('region', { name: 'Assim vai ficar no Azure' });
+    await expect(preview).toContainText('User Story no quadro Pagamentos, projeto Gestão de Demandas.');
+    await expect(preview.getByRole('definition').first()).toHaveText('Relatório mensal de pagamentos não mostra os estornos');
+    await expect(page.getByRole('status')).not.toContainText('criado');
+    await dialog.getByRole('button', { name: 'Confirmar e criar card' }).click();
 
     await expect(page.getByRole('status')).toContainText('Card 5134 criado.');
     await expect(page.getByText('Marina Duarte')).toHaveCount(0);
@@ -193,6 +200,7 @@ test.describe('picking up a task', () => {
     await expect(convert.getByRole('button', { name: 'Amanhã' })).toHaveAttribute('aria-pressed', 'true');
     await convert.getByLabel('Sistema').selectOption({ label: 'Approver' });
     await convert.getByRole('button', { name: 'Criar e começar' }).click();
+    await convert.getByRole('button', { name: 'Confirmar, criar e começar' }).click();
 
     const start = page.getByRole('dialog', { name: 'Começar tarefa' });
     await expect(start.getByLabel('Nome da branch')).toHaveValue('feature/5134-incluir-cnpj-cabecalho-extrato');

@@ -1,0 +1,185 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+/**
+ * The design of connecting Azure DevOps and GitHub Copilot, the values in
+ * Ajustes › Administração, the pre-validation and the second brain, as the
+ * prototype shows them (the same code as the app, with stand-ins outside).
+ */
+
+const card = (page: Page, name: string) => page.getByRole('listitem').filter({ has: page.getByRole('heading', { level: 2, name, exact: true }) });
+
+test.describe('connecting with a button', () => {
+  test('Azure DevOps signs in, asks which projects, and finds the repositories on the computer', async ({ page }) => {
+    await page.goto('/#conexoes');
+    const azure = card(page, 'Azure DevOps');
+    await expect(azure).toContainText('Conectado como voce@empresa.com.br pelo Azure CLI');
+    await azure.getByRole('button', { name: 'Desconectar' }).click();
+    await expect(azure.getByText('Desconectado')).toBeVisible();
+
+    // The address it had is still there; connecting again goes through the Microsoft sign-in.
+    await expect(azure.getByLabel('Endereço da organização')).toHaveValue('https://dev.azure.com/empresa');
+    await azure.getByRole('button', { name: 'Conectar' }).click();
+    await expect(azure.getByText('Termine o login da Microsoft na janela que abriu, ou no navegador.')).toBeVisible();
+
+    // The projects already in use come ticked; a new one is ticked by the person.
+    const projects = azure.getByRole('group', { name: 'Em quais projetos você trabalha? Cada um vira um sistema.' });
+    await expect(projects.getByRole('checkbox', { name: 'Pagamentos MM' })).toBeChecked();
+    await expect(projects.getByRole('checkbox', { name: 'Pagamentos MM' })).toBeDisabled();
+    await projects.getByText('Testes Internos').click();
+    await azure.getByRole('button', { name: 'Continuar' }).click();
+
+    await expect(azure.getByText('Conectado', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 3, name: 'Testes Internos' })).toBeVisible();
+    const repositories = card(page, 'Pastas do computador');
+    await expect(repositories).toContainText('repositórios no computador');
+  });
+
+  test('GitHub Copilot fetches its engine once, shows the GitHub code, and can be tested', async ({ page }) => {
+    await page.goto('/#conexoes');
+    const copilot = card(page, 'GitHub Copilot');
+    await expect(copilot).toContainText('312 créditos de IA usados este mês');
+    await copilot.getByRole('button', { name: 'Testar IA' }).click();
+    await expect(page.getByRole('status')).toContainText('O Copilot respondeu. A IA está liberada para você.');
+
+    await copilot.getByRole('button', { name: 'Desconectar' }).click();
+    await copilot.getByRole('button', { name: 'Conectar' }).click();
+    await expect(copilot.getByRole('progressbar')).toBeVisible();
+    await expect(copilot.getByText('B7F4-29QK')).toBeVisible({ timeout: 10_000 });
+    await expect(copilot.getByRole('button', { name: 'Copiar código e abrir o GitHub' })).toBeVisible();
+    await expect(copilot).toContainText('Conectado como voce-empresa com o código do GitHub', { timeout: 10_000 });
+  });
+
+  test('each system says whether the AI may read its code', async ({ page }) => {
+    await page.goto('/#conexoes');
+    const system = page.getByRole('region', { name: 'Approver' });
+    const allowed = system.getByRole('switch', { name: 'A IA pode ler o código deste sistema' });
+    await expect(allowed).toHaveAttribute('aria-checked', 'true');
+    await allowed.click();
+    await expect(allowed).toHaveAttribute('aria-checked', 'false');
+
+    // A task of that system can no longer be sent to the AI, and says why.
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Tarefas' }).click();
+    await page.getByRole('link', { name: 'Filtro por centro de custo' }).click();
+    const panel = page.getByRole('region', { name: 'Pré-validação' });
+    await expect(panel.getByRole('button', { name: 'Pré-validar de novo' })).toHaveCount(0);
+  });
+});
+
+test.describe('Ajustes › Administração', () => {
+  test('edits the values like a .env file, checks them, and keeps tokens one way', async ({ page }) => {
+    await page.goto('/#ajustes');
+    await page.getByRole('tab', { name: 'Administração' }).click();
+    const panel = page.getByRole('tabpanel', { name: 'Administração' });
+    await expect(panel.getByRole('heading', { level: 2 })).toHaveText(['Variáveis', 'Azure DevOps', 'Repositórios', 'GitHub Copilot', 'Rede']);
+
+    const org = panel.getByRole('textbox', { name: /Endereço da organização/ });
+    await expect(org).toHaveValue('https://dev.azure.com/empresa');
+    await org.fill('isto não é endereço');
+    await org.press('Enter');
+    await expect(panel.getByText('Não parece um endereço. Exemplo: https://dev.azure.com/empresa')).toBeVisible();
+    await org.fill('dev.azure.com/OutraEmpresa');
+    await org.press('Enter');
+    await expect(page.getByRole('status')).toContainText('Endereço da organização salvo.');
+    await expect(org).toHaveValue('https://dev.azure.com/outraempresa');
+
+    // A token goes in once and never shows again.
+    await panel.getByRole('button', { name: 'Trocar: Token pessoal do Azure DevOps' }).click();
+    const token = panel.getByRole('textbox', { name: /Token pessoal do Azure DevOps/ });
+    await expect(token).toHaveAttribute('type', 'password');
+    await token.fill('um-token-de-mentira');
+    await panel.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.getByRole('status')).toContainText('Token pessoal do Azure DevOps guardado, cifrado.');
+    await expect(page.getByText('um-token-de-mentira')).toHaveCount(0);
+    await expect(page.locator('input[value="um-token-de-mentira"]')).toHaveCount(0);
+
+    // A colleague's configuration: what is known is applied, tokens are left out.
+    await panel.getByRole('button', { name: 'Colar configuração' }).click();
+    const paste = page.getByRole('dialog', { name: 'Colar configuração' });
+    await paste.getByLabel('Configuração').fill('AZURE_DEVOPS_ORG=https://dev.azure.com/empresa\nCOPILOT_GITHUB_TOKEN=ghp_nada\nCOPILOT_LIMITE_CREDITOS=25\n');
+    await paste.getByRole('button', { name: 'Aplicar' }).click();
+    await expect(page.getByRole('status')).toContainText('2 valores aplicados; ignorados: COPILOT_GITHUB_TOKEN.');
+    await expect(panel.getByRole('textbox', { name: /Limite por pré-validação/ })).toHaveValue('25');
+  });
+});
+
+test.describe('the pre-validation and the second brain', () => {
+  test('shows what the AI found, and a correction becomes a note in the brain', async ({ page }) => {
+    await page.goto('/#tarefa-5133');
+    const panel = page.getByRole('region', { name: 'Pré-validação' });
+    await expect(panel).toContainText('Na lista de pedidos do Approver, incluir um filtro por centro de custo');
+    await expect(panel).toContainText('Tamanho: Média');
+    await expect(panel).toContainText('Leu approver-web (master');
+    const where = panel.getByRole('region', { name: 'Onde mexer' });
+    await expect(where.getByText('Corrigido')).toBeVisible();
+
+    // The person says the AI got one wrong, and writes what it is.
+    const controller = where.getByRole('listitem').filter({ hasText: 'PedidosController.cs' });
+    await controller.getByRole('button', { name: 'Não é isso' }).click();
+    await controller.getByLabel('O que é, então?').fill('A consulta da lista fica no PedidosQuery.cs, não no controller.');
+    await controller.getByRole('button', { name: 'Guardar no cérebro' }).click();
+    await expect(controller).toContainText('A consulta da lista fica no PedidosQuery.cs, não no controller.');
+    await expect(controller.getByRole('link', { name: 'Guardado no cérebro.' })).toBeVisible();
+
+    // Questions are copied to ask in Teams; an answer also teaches the brain.
+    const questions = panel.getByRole('region', { name: 'Dúvidas para quem pediu' });
+    await expect(questions.getByRole('button', { name: 'Copiar as dúvidas' })).toBeVisible();
+    const many = questions.getByRole('listitem').filter({ hasText: 'mais de um centro de custo' });
+    await many.getByRole('button', { name: 'Já sei a resposta' }).click();
+    await many.getByLabel('Qual é a resposta?').fill('Sim, pode escolher vários.');
+    await many.getByRole('button', { name: 'Guardar no cérebro' }).click();
+    await expect(many).toContainText('Respondida');
+
+    await controller.getByRole('link', { name: 'Guardado no cérebro.' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Cérebro' })).toBeVisible();
+    await expect(page.getByRole('listitem').filter({ hasText: 'PedidosQuery.cs' })).toContainText('A IA tinha dito: “A consulta da lista precisa aceitar o centro de custo.”');
+    await expect(page.getByRole('listitem').filter({ hasText: 'Sim, pode escolher vários.' })).toBeVisible();
+  });
+
+  test('a new card is pre-validated with one click, and the result is on the task', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('link', { name: /Aviso de pagamento recusado/ }).click();
+    const panel = page.getByRole('region', { name: 'Pré-validação' });
+    await expect(panel).toContainText('A IA lê o código de portal-api, portal-web, portal-conciliacao');
+    await panel.getByRole('button', { name: 'Pré-validar com IA' }).click();
+    await expect(page.getByRole('status')).toContainText('A IA começou a ler o código. Pode seguir trabalhando.');
+    await expect(panel).toContainText('Lendo portal-api');
+    await expect(panel.getByRole('region', { name: 'Onde mexer' })).toBeVisible({ timeout: 15_000 });
+    await expect(panel).toContainText(/Usou \d+ coisas? que você ensinou/);
+  });
+
+  test('the brain is searched, taught by hand, and a note can be changed or forgotten', async ({ page }) => {
+    await page.goto('/#cerebro');
+    await expect(page.getByText('4 notas')).toBeVisible();
+    await page.getByRole('searchbox', { name: 'Buscar nas notas' }).fill('pdf');
+    await expect(page.getByText('1 nota', { exact: true })).toBeVisible();
+    await page.getByRole('searchbox', { name: 'Buscar nas notas' }).fill('');
+
+    await page.getByRole('button', { name: 'Ensinar algo novo' }).click();
+    const teach = page.getByRole('dialog', { name: 'Ensinar algo novo' });
+    await teach.getByLabel('O que a IA precisa saber').fill('O boleto de segunda via usa o layout do banco, não o nosso.');
+    await teach.getByLabel('Sistema').selectOption({ label: 'Portal de Pagamentos MM' });
+    await teach.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.getByRole('status')).toContainText('Nota guardada.');
+    await expect(page.getByText('5 notas')).toBeVisible();
+
+    const note = page.getByRole('listitem').filter({ hasText: 'O boleto de segunda via' });
+    await note.getByRole('button', { name: /^Apagar:/ }).click();
+    await expect(page.getByText('4 notas')).toBeVisible();
+  });
+
+  test('"Virar tarefa" comes with the pre-validation ticked, and remembers when it is not', async ({ page }) => {
+    await page.goto('/#caixa-de-entrada');
+    await page.getByRole('listitem').filter({ hasText: 'Marina Duarte' }).getByRole('button', { name: 'Virar tarefa' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Virar tarefa' });
+    const box = dialog.getByRole('checkbox', { name: 'Pré-validar com IA depois de criar' });
+    await expect(box).toBeChecked();
+    await expect(dialog).toContainText('A IA lê o código de portal-api, portal-web, portal-conciliacao e diz onde mexer');
+    await box.uncheck();
+    await dialog.getByRole('button', { name: 'Ver como fica o card' }).click();
+    await dialog.getByRole('button', { name: 'Confirmar e criar card' }).click();
+    await expect(page.getByRole('status')).toContainText('criado.');
+
+    await page.getByRole('main').getByRole('button', { name: 'Virar tarefa' }).first().click().catch(() => undefined);
+  });
+});

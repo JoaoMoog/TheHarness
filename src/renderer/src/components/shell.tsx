@@ -1,5 +1,6 @@
 import {
   ArrowUpFromLine,
+  Brain,
   HardDrive,
   Inbox,
   LayoutDashboard,
@@ -41,6 +42,7 @@ const WORK: Place[] = [
   { section: 'promotions', label: t.nav.promotions, icon: ArrowUpFromLine },
   { section: 'pipelines', label: t.nav.pipelines, icon: Workflow },
   { section: 'agents', label: t.nav.agents, icon: Sparkles },
+  { section: 'brain', label: t.nav.brain, icon: Brain },
 ];
 
 const SETUP: Place[] = [

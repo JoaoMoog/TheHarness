@@ -3,9 +3,12 @@ import type {
   AiUsage,
   AppProblem,
   AzureProject,
+  BrainNote,
   CapturedImage,
+  ConnectableId,
   Connection,
   EnvironmentId,
+  FindingVerdict,
   InboxItem,
   InboxSource,
   PendingItem,
@@ -18,6 +21,7 @@ import type {
   Task,
   TaskDraft,
   TaskStage,
+  Variable,
 } from './domain';
 import type { Features } from './rules/features';
 
@@ -38,6 +42,10 @@ export interface Snapshot {
   connections: Connection[];
   azureProjects: AzureProject[];
   settings: Settings;
+  /** Ajustes › Administração: what the app uses to connect. Secrets only say whether they are set. */
+  variables: Variable[];
+  /** The second brain: what the person taught the AI. */
+  brain: BrainNote[];
   /** Usually empty. What is here is shown until it is fixed. */
   problems: AppProblem[];
   /** What the app can do right now; see `rules/features`. */
@@ -78,6 +86,44 @@ export interface StartTaskInput {
   branch: string;
 }
 
+export interface ConnectInput {
+  /** The organization's address, typed in the Azure card. */
+  org?: string;
+  /** The answer to "which projects do you work on?" */
+  projects?: string[];
+}
+
+export interface NoteInput {
+  /** Present to change a note that exists. */
+  id?: string;
+  text: string;
+  systemId?: string;
+  repositoryIds?: string[];
+  paths?: string[];
+}
+
+export interface ConvertOptions {
+  /** Creates the card in Azure; asked only after the person saw the preview. */
+  createCard?: boolean;
+}
+
+/** How the card will look in Azure, shown before it is created. */
+export interface CardPreview {
+  project: string;
+  board: string;
+  type: string;
+  /** What the card will say, field by field, with the names Azure shows. */
+  fields: Array<{ label: string; value: string }>;
+  /** The exact change sent to Azure, for whoever wants to see it. */
+  technical: string;
+}
+
+export interface ImportedConfiguration {
+  applied: number;
+  /** Names left out: unknown, secret, or with a value that does not fit. */
+  skipped: string[];
+}
+
 export interface PromoteInput {
   taskId: string;
   environment: EnvironmentId;
@@ -101,7 +147,7 @@ export interface HarnessApi {
   discardInboxItem(id: string): Promise<void>;
   /** Asks the organizer agent to turn a raw request into a card draft. */
   organizeInboxItem(id: string): Promise<void>;
-  convertInboxItem(id: string, draft: TaskDraft): Promise<Task>;
+  convertInboxItem(id: string, draft: TaskDraft, options?: ConvertOptions): Promise<Task>;
 
   /** Files a request under a task as something still to do there. */
   attachRequestToTask(inboxId: string, taskId: string): Promise<PendingItem>;
@@ -130,6 +176,55 @@ export interface HarnessApi {
   saveSystem(system: SystemDef): Promise<void>;
   saveRepository(repository: RepositoryDef): Promise<void>;
   saveSettings(patch: Partial<Settings>): Promise<void>;
+
+  /* Connections. What "Conectar" is doing shows in the connection's `step`; a problem, in its `problem`. */
+
+  /** Starts "Conectar", or answers the step it is waiting on. */
+  connect(id: ConnectableId, input?: ConnectInput): Promise<void>;
+  /** Stops a "Conectar" under way, or ends a connection. What was set up (systems, notes) stays. */
+  disconnect(id: ConnectableId): Promise<void>;
+  /** Proves the connection works: a cheap call to Azure; a tiny question to the AI ("Testar IA"). */
+  testConnection(id: ConnectableId): Promise<void>;
+  /** Looks for the repositories on this computer again. */
+  findRepositories(): Promise<void>;
+  /**
+   * Writes down what Azure and the AI answered, without secrets and with the
+   * words replaced by x and 9, and opens the folder. Only in the desktop app.
+   */
+  saveDiagnostics?(): Promise<void>;
+  removeSystem(id: string): Promise<void>;
+
+  /* Ajustes › Administração. */
+
+  /** Keeps a value that is not secret; `null` goes back to the default. */
+  setVariable(name: string, value: string | null): Promise<void>;
+  /**
+   * Keeps a secret. The value goes one way: it never comes back in the
+   * snapshot. Only where secrets can be kept safely (the desktop app).
+   */
+  setSecret?(name: string, value: string | null): Promise<void>;
+  /** The configuration to hand to a colleague, without secrets. */
+  exportVariables(): Promise<string>;
+  importVariables(text: string): Promise<ImportedConfiguration>;
+
+  /* Pre-validation and the second brain. */
+
+  /** Starts the AI reading the task's request against its code. Returns at once; the result shows on the task. */
+  prevalidateTask(taskId: string): Promise<void>;
+  cancelPrevalidation(taskId: string): Promise<void>;
+  /** What the person says about a finding. A correction or an answer becomes a note; `null` takes it back. */
+  judgeFinding(taskId: string, findingId: string, verdict: FindingVerdict | null): Promise<void>;
+  saveNote(input: NoteInput): Promise<BrainNote>;
+  removeNote(id: string): Promise<void>;
+
+  /* Cards. */
+
+  /** Reads the person's cards from Azure now, instead of waiting for the next check. */
+  refreshCards(): Promise<void>;
+  /** The person saw a card that just arrived. */
+  seenCard(taskId: string): Promise<void>;
+  /** How the card will look, before it is created. */
+  previewCard(inboxId: string, draft: TaskDraft): Promise<CardPreview>;
 
   /**
    * Lets the person click something on the screen and files it as a request.

@@ -62,6 +62,8 @@ function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem
   const waiting = task.stage === 'todo';
   const pending = openPendingCount(snapshot, task.id);
   const labelled = task.cardId !== undefined || (showSystem && system !== undefined);
+  // A task that follows a card moves in Azure, until the app can move cards itself.
+  const followsAzure = task.card !== undefined && !features.cardsMove;
 
   async function finish(): Promise<void> {
     await api.moveTask(task.id, 'done');
@@ -113,7 +115,13 @@ function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem
         </p>
       ) : null}
 
-      {waiting ? (
+      {followsAzure ? (
+        task.card?.arrivedAt ? (
+          <p>
+            <Pill tone="info">{t.cards.arrived}</Pill>
+          </p>
+        ) : null
+      ) : waiting ? (
         <Button size="sm" className="w-full" aria-label={t.tasks.startNamed(task.title)} onClick={() => start(task)}>
           {t.tasks.start}
         </Button>

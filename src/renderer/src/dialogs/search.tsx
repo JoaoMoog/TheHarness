@@ -44,6 +44,7 @@ function SearchBox(): ReactNode {
           ['promotions', t.nav.promotions],
           ['pipelines', t.nav.pipelines],
           ['agents', t.nav.agents],
+          ['brain', t.nav.brain],
           ['connections', t.nav.connections],
           ['settings', t.nav.settings],
         ] as const

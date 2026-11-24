@@ -10,6 +10,7 @@ import { AppProvider, useApp } from '@/lib/app';
 import { wireCaptureTest } from '@/lib/capture-test';
 import { navigate, useRoute } from '@/lib/router';
 import { AgentsScreen } from '@/screens/agents';
+import { BrainScreen } from '@/screens/brain';
 import { ConnectionsScreen } from '@/screens/connections';
 import { InboxScreen } from '@/screens/inbox';
 import { OverviewScreen } from '@/screens/overview';
@@ -35,6 +36,8 @@ function Screen({ route }: { route: Route }): ReactNode {
       return <PipelinesScreen pipelineId={route.pipelineId} />;
     case 'agents':
       return <AgentsScreen />;
+    case 'brain':
+      return <BrainScreen />;
     case 'connections':
       return <ConnectionsScreen />;
     case 'settings':
