@@ -46,7 +46,7 @@ function Team(): ReactNode {
     <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {AGENTS.map(({ id, icon: Icon }) => (
         <li key={id} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5">
-          <span className="grid size-10 place-items-center rounded-md bg-accent text-accent-foreground">
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-primary">
             <Icon aria-hidden className="size-5" />
           </span>
           <h2 className="text-base font-semibold">{t.agents.names[id]}</h2>

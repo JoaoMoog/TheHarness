@@ -1,4 +1,4 @@
-import { Brain, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Brain, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { BrainNote } from '@shared/domain';
@@ -110,11 +110,19 @@ export function BrainScreen(): ReactNode {
 
       <Panel aria-labelledby={`${searchId}-count`}>
         <div className="flex flex-wrap items-end gap-3 border-b border-border px-5 py-4">
-          <div className="min-w-0 flex-1 basis-64">
+          <div className="relative min-w-0 flex-1 basis-64">
             <label htmlFor={searchId} className="sr-only">
               {t.brain.search}
             </label>
-            <TextInput id={searchId} type="search" placeholder={t.brain.search} value={query} onChange={(event) => setQuery(event.target.value)} />
+            <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <TextInput
+              id={searchId}
+              type="search"
+              className="pl-9"
+              placeholder={t.brain.search}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
           </div>
           {snapshot.systems.length > 0 ? (
             <div className="w-56">

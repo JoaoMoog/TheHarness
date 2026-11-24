@@ -65,6 +65,18 @@ test.describe('getting around', () => {
     await expect(page).toHaveURL(/#pipelines$/);
   });
 
+  test('a new screen opens at its top, not where the last one was scrolled to', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
+    const main = page.getByRole('main');
+    await main.evaluate((element) => element.scrollTo({ top: 500 }));
+    await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
+
+    await page.getByRole('link', { name: /Erro ao gerar segunda via de boleto/ }).first().click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Erro ao gerar segunda via de boleto' })).toBeVisible();
+    expect(await main.evaluate((element) => element.scrollTop)).toBe(0);
+  });
+
   test('a task stays under "Tarefas" in the menu', async ({ page }) => {
     await page.goto('/#tarefa-4467');
     await expect(page.getByRole('heading', { level: 1, name: 'Extrato em PDF' })).toBeVisible();

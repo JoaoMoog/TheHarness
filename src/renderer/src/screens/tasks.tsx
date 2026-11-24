@@ -160,13 +160,13 @@ function Column({
 }): ReactNode {
   const headingId = `column-${stage}`;
   return (
-    <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3 rounded-lg bg-muted p-3">
+    <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-muted/60 p-3">
       <header className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 px-1">
         <span aria-hidden className={cx('size-2.5 shrink-0 rounded-full', STAGE_DOT[stage])} />
-        <h2 id={headingId} className="text-[0.9375rem] font-semibold">
+        <h2 id={headingId} className="font-heading text-[0.9375rem] font-semibold">
           {t.stage[stage]}
         </h2>
-        <span className="text-sm text-muted-foreground">{tasks.length}</span>
+        <span className="inline-grid h-5 min-w-5 place-items-center rounded-md bg-card px-1.5 text-xs font-semibold text-muted-foreground tabular-nums">{tasks.length}</span>
         {note}
       </header>
       {tasks.length === 0 ? (

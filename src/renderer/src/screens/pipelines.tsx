@@ -33,10 +33,10 @@ function PipelineList({ pipelines, selectedId }: { pipelines: Pipeline[]; select
                 aria-current={selected ? 'true' : undefined}
                 className={cx(
                   'flex flex-col gap-1 rounded-md px-3 py-2.5',
-                  selected ? 'bg-muted' : 'hover:bg-muted',
+                  selected ? 'bg-accent' : 'hover:bg-muted',
                 )}
               >
-                <span className={cx('[overflow-wrap:anywhere]', selected ? 'font-semibold' : 'font-medium')}>
+                <span className={cx('[overflow-wrap:anywhere]', selected ? 'font-semibold text-accent-foreground' : 'font-medium')}>
                   {pipeline.name}
                 </span>
                 {systemId === null && system ? <span className="text-caption text-muted-foreground">{system.name}</span> : null}

@@ -328,6 +328,11 @@ body {
     outline-offset: 2px;
   }
 
+  /* Fields draw the ring over their own edge, so it reads as one line, not two. */
+  :where(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select):focus-visible {
+    outline-offset: -1px;
+  }
+
   /* Links and disclosure lines have no corners of their own; the outline gets some. */
   :where(a, summary):focus-visible {
     border-radius: 4px;

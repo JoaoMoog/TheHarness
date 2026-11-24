@@ -46,7 +46,7 @@ function CardHeader({ connection }: { connection: Connection }): ReactNode {
   return (
     <div className="flex items-start justify-between gap-3">
       <span className="flex min-w-0 items-center gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
+        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-primary">
           <Icon aria-hidden className="size-5" />
         </span>
         <span className="flex min-w-0 flex-col">

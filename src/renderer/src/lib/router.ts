@@ -24,13 +24,21 @@ function focusScreenTitle(): void {
   document.querySelector<HTMLElement>('[data-screen-title]')?.focus({ preventScroll: true });
 }
 
+/** A new screen starts at its top, not where the last one was scrolled to. */
+function scrollScreenToTop(): void {
+  document.querySelector<HTMLElement>('[data-screen-scroller]')?.scrollTo({ top: 0 });
+}
+
 export function useRoute(): Route {
   const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash));
 
   useEffect(() => {
     const onHashChange = (): void => {
       const next = parseHash(window.location.hash);
-      const apply = (): void => flushSync(() => setRoute(next));
+      const apply = (): void => {
+        flushSync(() => setRoute(next));
+        scrollScreenToTop();
+      };
 
       if (typeof document.startViewTransition !== 'function' || prefersReducedMotion()) {
         apply();

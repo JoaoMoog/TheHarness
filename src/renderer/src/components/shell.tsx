@@ -395,7 +395,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
 
       <div className="flex min-h-0 min-w-0 flex-col">
         <TopBar route={route} isWide={isWide} />
-        <main className="gutter relative min-h-0 flex-1 overflow-y-auto pt-7 pb-16">
+        <main data-screen-scroller className="gutter relative min-h-0 flex-1 overflow-y-auto pt-7 pb-16">
           <div className="mx-auto flex max-w-[70rem] flex-col gap-6">
             {isWide ? null : <SampleNotice />}
             <Problems />

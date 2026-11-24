@@ -28,10 +28,10 @@ const ATTENTION_AT_A_GLANCE = 5;
 function SectionHeader({ id, title, count, note }: { id: string; title: string; count?: number; note?: ReactNode }): ReactNode {
   return (
     <header className="flex min-h-14 flex-wrap items-center gap-x-2.5 gap-y-1 px-5 pt-1">
-      <h2 id={id} className="text-base font-semibold">
+      <h2 id={id} className="font-heading text-base font-semibold">
         {title}
       </h2>
-      {count === undefined ? null : <span className="text-sm text-muted-foreground">{count}</span>}
+      {count === undefined ? null : <span className="inline-grid h-5 min-w-5 place-items-center rounded-md bg-muted px-1.5 text-xs font-semibold text-muted-foreground tabular-nums">{count}</span>}
       {note}
     </header>
   );

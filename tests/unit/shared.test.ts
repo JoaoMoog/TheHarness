@@ -169,6 +169,8 @@ describe('theme colours', () => {
     ['--ring', '--card'],
     ['--ring', '--popover'],
     ['--primary', '--background'],
+    ['--primary', '--accent'],
+    ['--sidebar-primary', '--sidebar-accent'],
   ];
 
   for (const [theme, values] of [
