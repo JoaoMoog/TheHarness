@@ -97,6 +97,32 @@ describe('talking to the screen reader', () => {
     expect(await reader('garbage').read([])).toMatchObject({ ok: false, error: 'timeout' });
   });
 
+  it('a reader that died an instant ago costs one answer, and is not an error thrown at nobody', async () => {
+    // Says hello and dies right after: by the next question the app has not been told yet.
+    const hello = JSON.stringify({ hello: 1, protocol: 1, reader: 'dying', os: 'test', uia: true });
+    const dying = new ScreenReader(
+      { command: process.execPath, args: ['-e', `console.log(${JSON.stringify(hello)}); setTimeout(() => process.exit(0), 20)`] },
+      QUICK,
+    );
+    readers.push(dying);
+    // An error nobody listens for stops a whole app; here it is only counted.
+    const thrown: unknown[] = [];
+    const count = (error: unknown): void => void thrown.push(error);
+    process.on('uncaughtException', count);
+    try {
+      expect(await dying.start()).toMatchObject({ uia: true });
+      // Busy, so that the reader is gone and the news of it has not been handed out.
+      for (const until = Date.now() + 400; Date.now() < until; );
+
+      expect(await dying.read([])).toMatchObject({ ok: false, error: 'unavailable' });
+      // Long enough for the broken pipe to have been thrown, if it were going to be.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(thrown).toEqual([]);
+    } finally {
+      process.off('uncaughtException', count);
+    }
+  });
+
   it('answers "unavailable" when the program cannot even be started', async () => {
     const missing = new ScreenReader({ command: '/no/such/program', args: [] }, QUICK);
     readers.push(missing);

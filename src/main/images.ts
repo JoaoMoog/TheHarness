@@ -74,6 +74,7 @@ export async function sweepImages(snapshot: Pick<Snapshot, 'inbox' | 'pending'>)
   await Promise.all(
     files
       .filter((name) => NAME.test(name) && !used.has(name) && !arriving.has(name))
-      .map((name) => rm(join(imagesDir(), name), { force: true })),
+      // On Windows a file that something is still reading cannot be deleted; a few tries, a moment apart, get past that.
+      .map((name) => rm(join(imagesDir(), name), { force: true, maxRetries: 5, retryDelay: 200 })),
   );
 }

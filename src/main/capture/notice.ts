@@ -6,6 +6,7 @@ import type { NoticeState } from '@shared/desktop';
 import { tasksToOffer } from '@shared/rules/pending';
 import { t } from '@shared/textos';
 import { data } from '../data';
+import { loadPage } from '../pages';
 
 /**
  * The little window in a corner of the screen, right after a message was
@@ -18,8 +19,6 @@ import { data } from '../data';
 const WIDTH = 384;
 /** Distance from the edges of the screen's usable area. */
 const MARGIN = 4;
-
-const rendererDevUrl = process.env['ELECTRON_RENDERER_URL'];
 
 let window: BrowserWindow | null = null;
 let listening = false;
@@ -154,8 +153,7 @@ function create(): BrowserWindow {
       pageReady = false;
     }
   });
-  if (rendererDevUrl) void created.loadURL(`${rendererDevUrl}/notice.html`);
-  else void created.loadFile(join(import.meta.dirname, '../renderer/notice.html'));
+  loadPage(created, 'notice.html');
   return created;
 }
 

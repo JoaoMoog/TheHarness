@@ -1,8 +1,10 @@
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { _electron as electron } from '@playwright/test';
+import { _electron as electron, test } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
+import { UNEXPECTED_ERROR_MARK } from '../../src/shared/desktop';
+import type { PersistedState } from '../../src/shared/engine/persisted';
 
 export interface Launched {
   app: ElectronApplication;
@@ -10,6 +12,8 @@ export interface Launched {
   window: Page;
   /** Where this run keeps its data: a fresh folder, never a person's own. */
   dataDir: string;
+  /** Everything the app has written on its terminal so far. */
+  said: () => string;
 }
 
 /**
@@ -45,9 +49,76 @@ export async function launchApp(
     args: ['.', ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
     env,
   });
+  // What the app writes on its terminal is kept: it is where an error nobody expected shows up.
+  const written: string[] = [];
+  const keep = (chunk: Buffer): void => void written.push(chunk.toString('utf8'));
+  app.process().stdout?.on('data', keep);
+  app.process().stderr?.on('data', keep);
+  // An app that ends by itself in the middle of a test says how it ended.
+  app.process().once('exit', (code, signal) => void written.push(`\n[the app ended: code ${code}, signal ${signal}]\n`));
+
   const window = await app.firstWindow();
   await window.waitForSelector('h1');
-  return { app, window, dataDir };
+  return { app, window, dataDir, said: () => written.join('') };
+}
+
+/** How long the app is given to leave when asked, before it is stopped. */
+const LEAVE_MS = 10_000;
+
+/**
+ * Closes the app at the end of a test, and fails the test when the app did
+ * something no test should let pass: it would not leave when asked, or it
+ * wrote down an error nobody expected (`unexpectedErrors: 'part of the test'`
+ * is for the tests that cause one on purpose).
+ */
+export async function closeApp(
+  launched: Launched | null,
+  { unexpectedErrors = 'fail' }: { unexpectedErrors?: 'fail' | 'part of the test' } = {},
+): Promise<void> {
+  if (!launched) return;
+  let timer: NodeJS.Timeout | undefined;
+  const left = await Promise.race([
+    launched.app.close().then(
+      () => true,
+      () => true,
+    ),
+    new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(false), LEAVE_MS);
+    }),
+  ]);
+  clearTimeout(timer);
+  if (!left) launched.app.process().kill('SIGKILL');
+
+  const said = launched.said();
+  const tail = said.slice(-4000);
+  // A test that failed for another reason is easier to understand with what the app said.
+  const info = test.info();
+  if (info.status !== info.expectedStatus && tail.trim()) console.log(`what the app wrote on its terminal:\n${tail}`);
+  if (!left) throw new Error(`the app did not leave within ${LEAVE_MS} ms of being asked to, and was stopped\n${tail}`);
+  if (unexpectedErrors === 'fail' && said.includes(UNEXPECTED_ERROR_MARK)) {
+    throw new Error(`the app wrote down an error nobody expected\n${said.slice(said.indexOf(UNEXPECTED_ERROR_MARK)).slice(0, 4000)}`);
+  }
+}
+
+/** How long a read of the data file is tried again. Less than a poll waits, so that what went wrong is what the test says. */
+const KEPT_PATIENCE_MS = 3000;
+
+/**
+ * What the app has kept in its data file. The app answers first and writes a
+ * moment later, and each write puts a newer file in the place of the old one:
+ * a read that lands in between is tried again instead of failing the test.
+ */
+export async function keptState(dataDir: string): Promise<PersistedState> {
+  const file = join(dataDir, 'dados', 'state.json');
+  const giveUpAt = Date.now() + KEPT_PATIENCE_MS;
+  for (;;) {
+    try {
+      return JSON.parse(await readFile(file, 'utf8')) as PersistedState;
+    } catch (error) {
+      if (Date.now() >= giveUpAt) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
 }
 
 /** Width and height written in a PNG file's header. */

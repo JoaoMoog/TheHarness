@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { BrowserWindow, ipcMain, screen } from 'electron';
 import type { Display } from 'electron';
 import { CHANNELS, ROLE_ARGUMENT } from '@shared/desktop';
+import { loadPage } from '../pages';
 
 /**
  * The click-catching layer: for a moment every display is covered by a
@@ -17,8 +18,6 @@ export interface PickedPoint {
   /** Where the click landed inside that display, in the units windows use. */
   inDisplay: { x: number; y: number };
 }
-
-const rendererDevUrl = process.env['ELECTRON_RENDERER_URL'];
 
 function createLayer(display: Display): BrowserWindow {
   const layer = new BrowserWindow({
@@ -54,8 +53,7 @@ function createLayer(display: Display): BrowserWindow {
     // Said twice on purpose: a window created on a display with another zoom can come out the wrong size.
     layer.setBounds(display.bounds);
   });
-  if (rendererDevUrl) void layer.loadURL(`${rendererDevUrl}/overlay.html`);
-  else void layer.loadFile(join(import.meta.dirname, '../renderer/overlay.html'));
+  loadPage(layer, 'overlay.html');
   return layer;
 }
 

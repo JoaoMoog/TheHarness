@@ -2,6 +2,7 @@ import { ipcMain } from 'electron';
 import type { BrowserWindow } from 'electron';
 import { CHANNELS, DATA_METHODS } from '@shared/desktop';
 import type { DataMethod, DataReply, Pictured } from '@shared/desktop';
+import type { AppProblem } from '@shared/domain';
 import { createEngine } from '@shared/engine/engine';
 import type { Engine } from '@shared/engine/engine';
 import { createMemoryStore } from '@shared/engine/memory';
@@ -74,6 +75,9 @@ export function wireData(window: BrowserWindow, extras: Partial<Record<DataMetho
     if (!window.isDestroyed()) window.webContents.send(CHANNELS.dataChanged, picture());
   });
 }
+
+/** Shows a problem with the app to the person. Safe at any time: before the data is open there is nobody to tell yet. */
+export const sayProblem = (problem: AppProblem): void => engine?.setProblem(problem, true);
 
 /** Resolves when everything changed so far is on the disk. */
 export const dataKept = (): Promise<void> => engine?.flush() ?? Promise.resolve();

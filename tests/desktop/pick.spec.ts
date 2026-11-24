@@ -4,9 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import type { PersistedState } from '../../src/shared/engine/persisted';
 import { moveMouseTo, openFakeChat } from '../fixtures/fake-chat';
-import { coloursOf, launchApp } from './app';
+import { closeApp, coloursOf, keptState, launchApp } from './app';
 import type { Launched } from './app';
 
 /** The reader built for Windows (npm run build:reader); only there can a real window be read. */
@@ -22,8 +21,9 @@ const canReadForReal = process.platform === 'win32' && existsSync(join(process.c
 let launched: Launched | null = null;
 
 test.afterEach(async () => {
-  await launched?.app.close().catch(() => undefined);
+  const closing = launched;
   launched = null;
+  await closeApp(closing);
 });
 
 /** A data folder where the person already has one task in hand. */
@@ -59,8 +59,6 @@ async function pick({ app, window }: Launched, point = { x: 300, y: 140 }): Prom
 }
 
 const noticeOf = (page: Page) => page.getByRole('region', { name: 'Mensagem que você acabou de pegar' });
-const kept = async (dataDir: string): Promise<PersistedState> =>
-  JSON.parse(await readFile(join(dataDir, 'dados', 'state.json'), 'utf8')) as PersistedState;
 
 test('a message picked from the screen is kept with its print, and one click in the corner files it under a task', async () => {
   const dataDir = await withATaskInHand();
@@ -84,8 +82,8 @@ test('a message picked from the screen is kept with its print, and one click in 
   await expect(notice).toContainText('Virou pendência de “Extrato em PDF”.');
   const pending = window.locator('section').filter({ has: window.getByRole('heading', { level: 2, name: 'Pendências' }) });
   await expect(pending.getByRole('checkbox', { name: 'No extrato em PDF, o total precisa vir em negrito.' })).toBeVisible();
-  await expect.poll(async () => (await kept(dataDir)).pending).toHaveLength(1);
-  const [followUp] = (await kept(dataDir)).pending;
+  await expect.poll(async () => (await keptState(dataDir)).pending).toHaveLength(1);
+  const [followUp] = (await keptState(dataDir)).pending;
   expect(followUp).toMatchObject({ taskId: 't-1', from: 'Marina Duarte', source: 'teams' });
   expect(await readdir(join(dataDir, 'dados', 'anexos'))).toHaveLength(1);
 
@@ -98,7 +96,7 @@ test('a message picked from the screen is kept with its print, and one click in 
   await notice.getByRole('button', { name: 'Descartar' }).click();
   await expect(window.getByRole('main').getByRole('link', { name: /esperando virar tarefa/ })).toHaveCount(0);
   await expect.poll(() => readdir(join(dataDir, 'dados', 'anexos')), { timeout: 10_000 }).toEqual([]);
-  await expect.poll(async () => (await kept(dataDir)).inbox).toEqual([]);
+  await expect.poll(async () => (await keptState(dataDir)).inbox).toEqual([]);
 });
 
 test('a second message takes the place of the first in the corner, and both are kept', async () => {
@@ -115,7 +113,7 @@ test('a second message takes the place of the first in the corner, and both are 
   await expect(window.getByRole('main').getByRole('link', { name: '2 pedidos esperando virar tarefa' })).toBeVisible();
   await noticeOf(corner).getByRole('button', { name: 'Só guardar' }).click();
   await expect(noticeOf(corner)).toHaveCount(0);
-  await expect.poll(async () => (await kept(dataDir)).inbox).toHaveLength(2);
+  await expect.poll(async () => (await keptState(dataDir)).inbox).toHaveLength(2);
   expect(await readdir(join(dataDir, 'dados', 'anexos'))).toHaveLength(2);
 });
 
@@ -137,7 +135,7 @@ test('where the text cannot be read, the print is kept and the notice asks for o
   const request = window.getByRole('listitem').filter({ hasText: 'Trocar o texto do botão de pagar.' });
   await expect(request).toBeVisible();
   await expect(request.getByRole('button', { name: /^Print/ })).toBeVisible();
-  await expect.poll(async () => (await kept(dataDir)).inbox[0]?.text).toBe('Trocar o texto do botão de pagar.');
+  await expect.poll(async () => (await keptState(dataDir)).inbox[0]?.text).toBe('Trocar o texto do botão de pagar.');
 });
 
 test('on Windows, a message in another program becomes a request, with who wrote it and a clean print', async () => {
@@ -157,8 +155,8 @@ test('on Windows, a message in another program becomes a request, with who wrote
     const notice = noticeOf(corner);
     await expect(notice).toContainText('Marina Duarte: No extrato em PDF, o total precisa vir em negrito.', { timeout: 20_000 });
 
-    await expect.poll(async () => (await kept(dataDir)).inbox).toHaveLength(1);
-    const [request] = (await kept(dataDir)).inbox;
+    await expect.poll(async () => (await keptState(dataDir)).inbox).toHaveLength(1);
+    const [request] = (await keptState(dataDir)).inbox;
     expect(request).toMatchObject({ from: 'Marina Duarte', text: 'No extrato em PDF, o total precisa vir em negrito.' });
 
     // The print is the conversation as it is: neither the cover nor the notice is in the picture.

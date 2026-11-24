@@ -168,3 +168,9 @@ export const CHANNELS = {
 
 /** Passed to a window so its bridge knows which one it is: the app, the cover or the notice. */
 export const ROLE_ARGUMENT = '--harness-role=';
+
+/**
+ * How an error nobody caught starts on the app's terminal. The app writes it
+ * down and carries on (src/main/errors.ts); the tests look for this line.
+ */
+export const UNEXPECTED_ERROR_MARK = 'harness: unexpected error';

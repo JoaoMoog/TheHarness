@@ -7,8 +7,10 @@ import { t } from '@shared/textos';
 import { closeNotice, showNotice } from './capture/notice';
 import { cancelPicking, pickOnce, readerState, stopReader, warmUpReader } from './capture/pick';
 import type { Picked } from './capture/pick';
-import { data, dataKept, openData, wireData } from './data';
+import { data, dataKept, openData, sayProblem, wireData } from './data';
+import { keepGoingAfterErrors } from './errors';
 import { keepImage, registerImageScheme, serveImages, sweepImages } from './images';
+import { loadPage } from './pages';
 import { configureDataLocation, diagnosticsDir } from './paths';
 import { keepShortcutsAlive, registerShortcut, releaseShortcuts, unregisterShortcut } from './shortcuts';
 import { createTray, removeTray, sayStillHere } from './tray';
@@ -37,8 +39,6 @@ let saidStillHere = false;
  * a shortcut) already decided where the window should be; that decision wins.
  */
 let firstShowPending = true;
-
-const rendererDevUrl = process.env['ELECTRON_RENDERER_URL'];
 
 function createMainWindow(): BrowserWindow {
   const window = new BrowserWindow({
@@ -84,7 +84,7 @@ function createMainWindow(): BrowserWindow {
   // The window shows this app and nothing else: links to the outside open in
   // the browser, and in-window navigation away from the app is refused.
   window.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://')) void shell.openExternal(url);
+    if (url.startsWith('https://')) void shell.openExternal(url).catch(() => undefined);
     return { action: 'deny' };
   });
   window.webContents.on('will-navigate', (event, url) => {
@@ -95,8 +95,7 @@ function createMainWindow(): BrowserWindow {
     }
   });
 
-  if (rendererDevUrl) void window.loadURL(rendererDevUrl);
-  else void window.loadFile(join(import.meta.dirname, '../renderer/index.html'));
+  loadPage(window, 'index.html');
 
   return window;
 }
@@ -301,6 +300,12 @@ function keepImagesTidy(): void {
 }
 
 configureDataLocation();
+// From here on, an error nobody caught is written down and said to the person, instead of stopping the app.
+keepGoingAfterErrors({
+  tell: () => sayProblem({ kind: 'app-error' }),
+  // A self-check that met an error has failed, whatever else it saw.
+  ...(isSmokeRun ? { giveUp: () => app.exit(1) } : {}),
+});
 registerImageScheme();
 app.setAppUserModelId(APP_ID);
 
@@ -381,10 +386,13 @@ if (!app.requestSingleInstanceLock()) {
     leaving = true;
     if (kept) return;
     event.preventDefault();
-    void dataKept().finally(() => {
-      kept = true;
-      app.quit();
-    });
+    // Kept or not, the app leaves: a disk that cannot be written must not keep it open for ever.
+    void dataKept()
+      .catch(() => undefined)
+      .then(() => {
+        kept = true;
+        app.quit();
+      });
   });
 
   app.on('will-quit', () => {

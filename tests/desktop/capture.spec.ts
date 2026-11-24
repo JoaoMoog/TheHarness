@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { cropAroundPoint, cropForElement } from '../../src/shared/capture/crop';
 import { moveMouseTo, openFakeChat } from '../fixtures/fake-chat';
-import { coloursOf, launchApp, pngSize } from './app';
+import { closeApp, coloursOf, launchApp, pngSize } from './app';
 import type { Launched } from './app';
 
 /** The reader built for Windows (npm run build:reader); only there can a real window be read. */
@@ -15,7 +15,7 @@ const canReadForReal = process.platform === 'win32' && existsSync(REAL_READER);
 let launched: Launched;
 
 test.afterEach(async () => {
-  await launched.app.close();
+  await closeApp(launched);
 });
 
 /** Opens the settings screen and starts a pick; returns the see-through page that waits for the click. */

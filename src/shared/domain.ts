@@ -276,7 +276,9 @@ export type AppProblem =
   | { kind: 'data-unreadable' }
   /** Writing the data file is failing: what is on the screen may not be there tomorrow. */
   | { kind: 'data-not-kept' }
-  | { kind: 'reader-blocked' };
+  | { kind: 'reader-blocked' }
+  /** An error nobody expected happened inside the app. It was written down and the app carried on. */
+  | { kind: 'app-error' };
 
 export interface Settings {
   /** Opens "Anotar pedido" from any window. */

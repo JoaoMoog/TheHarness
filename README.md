@@ -101,10 +101,13 @@ Tudo em `%LOCALAPPDATA%\Harness`, só no seu computador. Nada é enviado para fo
 | `dados\state.json.bak` | A versão de antes da última mudança. |
 | `dados\backups\` | Como cada dia começou (os últimos 14). |
 | `dados\anexos\` | Os prints. Descartar um pedido apaga o print dele. |
-| `dados\diagnostico\` | Os 20 testes de captura mais recentes. |
+| `dados\diagnostico\` | Os 20 testes de captura mais recentes e, se houver, o `erros.log`. |
 
 Se o arquivo de dados estragar, o app o põe de lado sem alterar
 (`state.unreadable-….json`), abre a cópia boa mais recente e avisa na tela.
+
+Se acontecer um erro inesperado dentro do app, ele não fecha nem trava: avisa na
+tela, continua funcionando e anota os detalhes em `dados\diagnostico\erros.log`.
 
 ## Como abrir pelo código
 

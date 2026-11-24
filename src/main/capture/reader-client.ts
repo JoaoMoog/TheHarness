@@ -103,6 +103,15 @@ export class ScreenReader {
         this.lastError = error.message;
         settle(null);
       });
+      // A reader that dies takes its pipes with it, and a question that was on its way fails.
+      // That failure is answered where the question was asked. Without someone listening here,
+      // it would also be thrown at nobody, which stops the whole app.
+      const noted = (error: Error): void => {
+        this.lastError = error.message;
+      };
+      child.stdin.on('error', noted);
+      child.stdout.on('error', noted);
+      child.stderr.on('error', noted);
       child.on('exit', () => {
         if (this.child === child) this.forget();
         settle(null);

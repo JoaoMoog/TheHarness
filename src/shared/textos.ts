@@ -635,6 +635,8 @@ export const t = {
         'Não estou conseguindo guardar no disco. O que você anotar agora pode não estar aqui amanhã. Confira o espaço livre e se a pasta de dados pode ser escrita.',
       'reader-blocked':
         'O leitor de texto não abriu neste computador; pode ser um bloqueio do antivírus ou da empresa. Ao pegar uma mensagem, o Harness guarda só o print.',
+      'app-error':
+        'Aconteceu um erro inesperado dentro do Harness. Ele continua aberto, mas a última coisa que você fez pode não ter dado certo: confira e, se precisar, faça de novo. Os detalhes ficaram anotados na pasta do diagnóstico.',
     },
     shortcutTaken: (name: string, keys: string) =>
       `O atalho ${keys} (${name}) já está em uso por outro programa. Use o botão do app.`,

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { emptyState } from '../../src/shared/engine/persisted';
-import { launchApp } from './app';
+import { closeApp, launchApp } from './app';
 import type { Launched } from './app';
 
 /**
@@ -14,8 +14,9 @@ import type { Launched } from './app';
 let launched: Launched | null = null;
 
 test.afterEach(async () => {
-  await launched?.app.close().catch(() => undefined);
+  const closing = launched;
   launched = null;
+  await closeApp(closing);
 });
 
 test('what is noted is still there after the app is closed and opened again', async () => {
