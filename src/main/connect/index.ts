@@ -1,0 +1,150 @@
+import { appendFile, mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { app, session, shell } from 'electron';
+import type { Services } from '@shared/engine/services';
+import { variableValue } from '@shared/rules/variables';
+import { data } from '../data';
+import { dataDir, motorDir } from '../paths';
+import { createAzCli, findAz, runAz } from './az';
+import type { Runner } from './az';
+import { createAzureService } from './azure';
+import { createCopilotService } from './copilot';
+import type { CopilotService } from './copilot';
+import { createHttp } from './http';
+import { maskUrl, note } from './journal';
+import { downloadMotor, motorHere } from './motor';
+import { createReposService } from './repos';
+import type { Secrets } from './secrets';
+
+/**
+ * The real Azure DevOps, repositories and AI, as the engine asks for them.
+ *
+ * Requests go through a session of their own, which follows the proxy and
+ * the certificates Windows knows. When the person keeps a proxy in
+ * Ajustes › Administração (HTTPS_PROXY), that one is used instead, with its
+ * user and password answered here, never written down.
+ */
+
+/** The proxy kept in Ajustes › Administração, split into what Chromium takes and the sign-in it may need. */
+function proxyOf(value: string | undefined): { rules: string; username?: string; password?: string } | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value.includes('://') ? value : `http://${value}`);
+    return {
+      rules: `${url.protocol}//${url.host}`,
+      ...(url.username ? { username: decodeURIComponent(url.username), password: decodeURIComponent(url.password) } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Started services that must stop when the app closes. */
+let copilot: CopilotService | null = null;
+
+/** Stops the AI engine; call when the app is closing. */
+export const stopServices = (): Promise<void> => copilot?.dispose() ?? Promise.resolve();
+
+/** A value from Ajustes › Administração, as it is now. */
+const variable = (name: string): string | undefined => {
+  try {
+    return variableValue(data().getSnapshot().variables, name);
+  } catch {
+    return undefined;
+  }
+};
+
+/** Under test no browser opens: the address is written down for the test to read. */
+async function openInBrowser(url: string): Promise<void> {
+  if (process.env['HARNESS_TEST'] === '1') {
+    await mkdir(dataDir(), { recursive: true });
+    await appendFile(join(dataDir(), 'enderecos-abertos.log'), `${url}\n`);
+    return;
+  }
+  await shell.openExternal(url);
+}
+
+export function createServices(secrets: Secrets | null): Services {
+  const connect = session.fromPartition('conexoes');
+  let proxyApplied: string | undefined;
+
+  /** Puts the kept proxy in place before a request, when it changed. */
+  async function followProxy(): Promise<void> {
+    const kept = secrets?.get('HTTPS_PROXY');
+    if (kept === proxyApplied) return;
+    proxyApplied = kept;
+    const proxy = proxyOf(kept);
+    await connect.setProxy(proxy ? { proxyRules: proxy.rules } : { mode: 'system' });
+  }
+
+  // A proxy that asks who is there gets the user and password kept with it.
+  app.on('login', (event, _webContents, details, authInfo, callback) => {
+    const proxy = proxyOf(secrets?.get('HTTPS_PROXY'));
+    if (!authInfo.isProxy || !proxy?.username) return;
+    event.preventDefault();
+    callback(proxy.username, proxy.password ?? '');
+    void details;
+  });
+
+  const fetchHere = async (url: string, init?: RequestInit): Promise<Response> => {
+    await followProxy();
+    return connect.fetch(url, init);
+  };
+  const http = createHttp({
+    fetch: fetchHere,
+    onResponse: ({ url, status, error, ms }) => note('azure devops', { url: maskUrl(url), ...(status ? { status } : {}), ...(error ? { error } : {}), ms }),
+  });
+
+  /** The Azure CLI, with what it did written down: the command, how it ended and its last words. Never what it printed. */
+  const runNoted: Runner = async (command, args, runOptions) => {
+    const started = Date.now();
+    try {
+      const ran = await runAz(command, args, runOptions);
+      const said = ran.stderr.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(-3).join(' ').slice(0, 400);
+      note('azure cli', { command: args.slice(0, 2).join(' '), how: command.kind, code: ran.code, said, ms: Date.now() - started });
+      return ran;
+    } catch (error) {
+      note('azure cli', { command: args.slice(0, 2).join(' '), how: command.kind, error: String((error as Error)?.message ?? error), ms: Date.now() - started });
+      throw error;
+    }
+  };
+
+  copilot = createCopilotService({
+    async motor(step, signal) {
+      const here = await motorHere({ cacheDir: motorDir(), variable: variable('COPILOT_MOTOR') });
+      if (here) return here;
+      step({ kind: 'downloading', percent: 0 });
+      return downloadMotor({ cacheDir: motorDir(), fetch: fetchHere, signal, onProgress: (percent) => step({ kind: 'downloading', percent }) });
+    },
+    home: join(dataDir(), 'copilot'),
+    token: () => secrets?.get('COPILOT_GITHUB_TOKEN'),
+    githubHost: () => variable('GITHUB_HOST'),
+    model: () => variable('COPILOT_MODELO'),
+    openUrl: (url) => void openInBrowser(url).catch(() => undefined),
+    // The engine asks the app which proxy to use: the one kept in Administração, or the one Windows uses.
+    async resolveProxy(url) {
+      const kept = proxyOf(secrets?.get('HTTPS_PROXY'));
+      if (kept) return `PROXY ${kept.rules.replace(/^[a-z]+:\/\//, '')}`;
+      await followProxy();
+      return (await connect.resolveProxy(url)) || undefined;
+    },
+    proxyLogin() {
+      const kept = proxyOf(secrets?.get('HTTPS_PROXY'));
+      return kept?.username ? { username: kept.username, password: kept.password ?? '' } : undefined;
+    },
+    note,
+  });
+
+  return {
+    azure: createAzureService({
+      http,
+      az: () => {
+        const command = findAz();
+        return command ? createAzCli({ command, run: runNoted }) : null;
+      },
+      pat: () => secrets?.get('AZURE_DEVOPS_PAT'),
+    }),
+    repos: createReposService(),
+    ai: copilot,
+  };
+}

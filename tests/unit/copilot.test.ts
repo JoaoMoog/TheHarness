@@ -1,0 +1,243 @@
+import { existsSync } from 'node:fs';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import type { ConnectionStep } from '@shared/domain';
+import { createCopilotService, engineEnv, copilotProblem, makeSdkClient } from '../../src/main/connect/copilot';
+import type { ClientLike, ClientSettings, LoginStep, SessionLike } from '../../src/main/connect/copilot';
+
+/** A stand-in engine, told what to answer. */
+interface Script {
+  signedIn?: { login: string; authType: string };
+  startFails?: string;
+  modelsFail?: string;
+  /** The steps the GitHub sign-in goes through, after the first. */
+  login?: LoginStep[];
+  answer?: string;
+}
+
+function scripted(script: Script) {
+  const seen = {
+    settings: [] as ClientSettings[],
+    sessions: [] as Array<Record<string, unknown>>,
+    begun: [] as Array<{ kind: string; method: string }>,
+    cancelled: 0,
+    disconnected: 0,
+    sent: [] as Array<{ prompt: string; responseSchema?: Record<string, unknown> }>,
+    stopped: 0,
+  };
+  let authenticated = Boolean(script.signedIn);
+  const make = async (settings: ClientSettings): Promise<ClientLike> => {
+    seen.settings.push(settings);
+    return {
+      async start() {
+        if (script.startFails) throw new Error(script.startFails);
+      },
+      async stop() {
+        seen.stopped++;
+        return [];
+      },
+      async getAuthStatus() {
+        return authenticated
+          ? { isAuthenticated: true, login: script.signedIn?.login ?? 'ana-souza', authType: script.signedIn?.authType ?? 'user' }
+          : { isAuthenticated: false, statusMessage: 'Not authenticated' };
+      },
+      async listModels() {
+        if (script.modelsFail) throw new Error(script.modelsFail);
+        return [{ id: 'gpt-5.5-mini' }];
+      },
+      async createSession(config) {
+        seen.sessions.push(config);
+        const steps = [...(script.login ?? [])];
+        const usage: Array<(event: { data: { model?: string; copilotUsage?: { totalNanoAiu?: number } } }) => void> = [];
+        const session: SessionLike = {
+          sessionId: `s-${seen.sessions.length}`,
+          rpc: {
+            accounts: {
+              login: {
+                async begin(params) {
+                  seen.begun.push(params);
+                  return {
+                    flowId: 'f-1',
+                    step:
+                      params.method === 'device-code'
+                        ? { kind: 'device-code', userCode: 'B7F4-29QK', verificationUri: 'https://github.com/login/device', expiresIn: 900, interval: 5 }
+                        : { kind: 'open-url', url: 'https://github.com/login/oauth/authorize?client_id=x' },
+                  };
+                },
+                async advance() {
+                  const next = steps.shift();
+                  if (!next) return new Promise<LoginStep>(() => undefined);
+                  if (next.kind === 'completed' && next.result.status === 'completed') authenticated = true;
+                  return next;
+                },
+                async cancel() {
+                  seen.cancelled++;
+                },
+              },
+            },
+          },
+          on(_type, handler) {
+            usage.push(handler);
+            return () => usage.splice(usage.indexOf(handler), 1);
+          },
+          async sendAndWait(options) {
+            seen.sent.push(options);
+            for (const handler of usage) handler({ data: { model: 'gpt-5.5-mini', copilotUsage: { totalNanoAiu: 120_000_000 } } });
+            return { data: { content: script.answer ?? '{"ok": true}' } };
+          },
+          async disconnect() {
+            seen.disconnected++;
+          },
+        };
+        return session;
+      },
+    };
+  };
+  return { make, seen };
+}
+
+async function service(script: Script, extra: { token?: string } = {}) {
+  const home = await mkdtemp(join(tmpdir(), 'copilot-'));
+  const { make, seen } = scripted(script);
+  const opened: string[] = [];
+  const copilot = createCopilotService({
+    motor: async () => '/motor/copilot-runtime',
+    home,
+    token: () => extra.token,
+    githubHost: () => undefined,
+    model: () => undefined,
+    openUrl: (url) => opened.push(url),
+    env: { PATH: '/usr/bin', GH_TOKEN: 'gho_fromtheshell', HARNESS_TEST: '1' },
+    makeClient: make,
+  });
+  return { copilot, seen, opened };
+}
+
+const DONE: LoginStep = { kind: 'completed', result: { status: 'completed', login: 'ana-souza' } };
+
+describe('GitHub Copilot', () => {
+  it('uses the sign-in the person already has, without asking anything', async () => {
+    const { copilot, seen, opened } = await service({ signedIn: { login: 'ana-souza', authType: 'gh-cli' } });
+    const steps: ConnectionStep[] = [];
+    await expect(copilot.signIn({ step: (step) => steps.push(step), signal: new AbortController().signal })).resolves.toEqual({ account: 'ana-souza', method: 'gh' });
+    expect(opened).toEqual([]);
+    expect(seen.begun).toEqual([]);
+    // The engine never sees a token from the person's own environment.
+    expect(seen.settings[0]!.env).toEqual({ PATH: '/usr/bin' });
+    expect(seen.settings[0]!.path).toBe('/motor/copilot-runtime');
+  });
+
+  it("opens GitHub's sign-in in the browser, and waits for the person", async () => {
+    const { copilot, seen, opened } = await service({ login: [DONE] });
+    const steps: ConnectionStep[] = [];
+    await expect(copilot.signIn({ step: (step) => steps.push(step), signal: new AbortController().signal })).resolves.toEqual({ account: 'ana-souza', method: 'github' });
+    expect(opened).toEqual(['https://github.com/login/oauth/authorize?client_id=x']);
+    expect(steps).toContainEqual({ kind: 'waiting-browser', url: 'https://github.com/login/oauth/authorize?client_id=x' });
+    expect(seen.begun).toEqual([{ kind: 'gitHub', method: 'web' }]);
+    // The session used for signing in could do nothing else, and is closed.
+    expect(seen.sessions[0]).toMatchObject({ tools: { availableTools: [] }, instructions: { skipCustomInstructions: true }, github: { telemetryEnabled: false } });
+    expect(seen.disconnected).toBe(1);
+  });
+
+  it('shows a code to type on GitHub, when asked for one', async () => {
+    const { copilot, seen } = await service({ login: [DONE] });
+    const steps: ConnectionStep[] = [];
+    await copilot.signIn({ step: (step) => steps.push(step), signal: new AbortController().signal, deviceCode: true });
+    expect(seen.begun).toEqual([{ kind: 'gitHub', method: 'device-code' }]);
+    expect(steps).toContainEqual({ kind: 'device-code', code: 'B7F4-29QK', url: 'https://github.com/login/device' });
+  });
+
+  it('stops a sign-in the person cancels, and tells GitHub', async () => {
+    const { copilot, seen } = await service({ login: [] });
+    const controller = new AbortController();
+    const signing = copilot.signIn({ step: () => undefined, signal: controller.signal });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    controller.abort();
+    await expect(signing).rejects.toMatchObject({ name: 'AbortError' });
+    expect(seen.cancelled).toBe(1);
+  });
+
+  it('says plainly what is wrong: a token that does not get in, the company rule, a missing licence, an engine that will not start', async () => {
+    const token = await service({}, { token: 'ghp_notgood' });
+    await expect(token.copilot.signIn({ step: () => undefined, signal: new AbortController().signal })).rejects.toMatchObject({ kind: 'token-invalid' });
+    // With a token kept, no browser sign-in is tried.
+    expect(token.seen.begun).toEqual([]);
+    expect(token.seen.settings[0]!.token).toBe('ghp_notgood');
+
+    const policy = await service({ signedIn: { login: 'ana', authType: 'user' }, modelsFail: 'Access denied by policy settings' });
+    await expect(policy.copilot.signIn({ step: () => undefined, signal: new AbortController().signal })).rejects.toMatchObject({ kind: 'copilot-policy' });
+
+    const seat = await service({ signedIn: { login: 'ana', authType: 'user' }, modelsFail: 'You do not have an active Copilot subscription' });
+    await expect(seat.copilot.signIn({ step: () => undefined, signal: new AbortController().signal })).rejects.toMatchObject({ kind: 'copilot-no-seat' });
+
+    const blocked = await service({ startFails: 'spawn EACCES' });
+    await expect(blocked.copilot.signIn({ step: () => undefined, signal: new AbortController().signal })).rejects.toMatchObject({ kind: 'engine-blocked' });
+  });
+
+  it('"Testar IA" asks one tiny question, under the lowest credit ceiling, and says what it cost', async () => {
+    const { copilot, seen } = await service({ signedIn: { login: 'ana', authType: 'user' } });
+    await copilot.signIn({ step: () => undefined, signal: new AbortController().signal });
+    await expect(copilot.test()).resolves.toEqual({ model: 'gpt-5.5-mini', credits: 0.12 });
+    const asked = seen.sessions.at(-1)!;
+    expect(asked).toMatchObject({ tools: { availableTools: [] }, execution: { limits: { maxAiCredits: 30 } } });
+    expect(seen.sent[0]!.responseSchema).toMatchObject({ required: ['ok'] });
+    expect(seen.disconnected).toBeGreaterThanOrEqual(1);
+
+    const odd = await service({ signedIn: { login: 'ana', authType: 'user' }, answer: 'Olá! Como posso ajudar?' });
+    await odd.copilot.signIn({ step: () => undefined, signal: new AbortController().signal });
+    await expect(odd.copilot.test()).rejects.toMatchObject({ kind: 'unexpected' });
+  });
+
+  it('after the app opens again, "Testar IA" starts the engine by itself, and asks for Conectar only when the sign-in is gone', async () => {
+    const signedIn = await service({ signedIn: { login: 'ana', authType: 'user' } });
+    await expect(signedIn.copilot.test()).resolves.toMatchObject({ model: 'gpt-5.5-mini' });
+    expect(signedIn.seen.settings).toHaveLength(1);
+
+    const gone = await service({});
+    await expect(gone.copilot.test()).rejects.toMatchObject({ kind: 'github-login-failed' });
+    // Nothing was opened in the browser behind the person's back.
+    expect(gone.opened).toEqual([]);
+  });
+
+  it('keeps tokens out of the engine, and names problems from what the service says', () => {
+    expect(engineEnv({ GITHUB_TOKEN: 'x', Path: 'C:\\Windows', NODE_OPTIONS: '--inspect', HARNESS_DATA_DIR: '/d' }, 'https://empresa.ghe.com')).toEqual({ Path: 'C:\\Windows', GH_HOST: 'empresa.ghe.com' });
+    expect(copilotProblem(new Error('getaddrinfo ENOTFOUND api.githubcopilot.com')).kind).toBe('offline');
+    expect(copilotProblem(new Error('Bad credentials')).kind).toBe('token-invalid');
+  });
+
+  // The real engine, where npm installed it: it starts, says nobody is signed in, and offers GitHub's sign-in page.
+  const real = (() => {
+    const kind = `${process.platform}-${process.arch}`;
+    const path = join('node_modules', '@microsoft', `copilot-sdk-${kind}`, 'prebuilds', kind, process.platform === 'win32' ? 'copilot-runtime.exe' : 'copilot-runtime');
+    return existsSync(path) ? join(process.cwd(), path) : null;
+  })();
+
+  it.runIf(real)('starts the real engine, which offers GitHub\u2019s own sign-in page', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'copilot-real-'));
+    const opened: string[] = [];
+    const copilot = createCopilotService({
+      motor: async () => real!,
+      home,
+      token: () => undefined,
+      githubHost: () => undefined,
+      model: () => undefined,
+      openUrl: (url) => opened.push(url),
+      makeClient: makeSdkClient,
+    });
+    const controller = new AbortController();
+    const steps: ConnectionStep[] = [];
+    const signing = copilot.signIn({
+      step: (step) => {
+        steps.push(step);
+        if (step.kind === 'waiting-browser') controller.abort();
+      },
+      signal: controller.signal,
+    });
+    await expect(signing).rejects.toMatchObject({ name: 'AbortError' });
+    expect(opened).toHaveLength(1);
+    expect(opened[0]).toMatch(/^https:\/\/github\.com\/login\/oauth\/authorize\?client_id=[^&]+&redirect_uri=http%3A%2F%2F127\.0\.0\.1%3A\d+%2Fcallback/);
+    await copilot.dispose();
+  }, 60_000);
+});

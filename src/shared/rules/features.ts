@@ -78,7 +78,13 @@ export const NO_FEATURES: Features = every(false);
  * What this version of the app really does, once its connection is there.
  * A feature joins this list in the same change that makes it work.
  */
-export const IMPLEMENTED: Readonly<Record<FeatureId, boolean>> = every(false);
+export const IMPLEMENTED: Readonly<Record<FeatureId, boolean>> = {
+  ...every(false),
+  // 0.4.0: connecting for real. Azure is read only; the AI is signed in and tested.
+  azure: true,
+  repos: true,
+  ai: true,
+};
 
 /** The features that are on, given the connections and what is implemented. */
 export function featuresOf(

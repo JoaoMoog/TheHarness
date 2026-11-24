@@ -635,6 +635,7 @@ export const t = {
       gh: 'pelo GitHub CLI',
       device: 'com o código do GitHub',
       token: 'com token do GitHub',
+      github: 'com a sua conta do GitHub',
     } satisfies Record<ConnectionMethod, string>,
     checked: (time: string) => `Conferido ${time}`,
     org: 'Endereço da organização',
@@ -643,6 +644,10 @@ export const t = {
       starting: 'Começando…',
       downloading: (percent: number) => `Baixando o motor do Copilot (só na primeira vez)… ${percent}%`,
       waitingLogin: 'Termine o login da Microsoft na janela que abriu, ou no navegador.',
+      waitingBrowser: 'Termine o login do GitHub no navegador que abriu. Depois volte para cá.',
+      openAgain: 'Abrir de novo',
+      useCode: 'Usar um código',
+      useCodeHint: 'Se o navegador não voltar para o app, entre com um código.',
       deviceCode: 'No site do GitHub, digite este código:',
       copyAndOpen: 'Copiar código e abrir o GitHub',
       codeCopied: 'Código copiado. Cole no site do GitHub.',
@@ -698,6 +703,15 @@ export const t = {
     } satisfies Record<ConnectionProblemKind, readonly [string, string]>,
     diagnostics: 'Gerar diagnóstico',
     diagnosticsDemo: 'No app instalado, este botão guarda o diagnóstico numa pasta, sem tokens e sem o conteúdo.',
+    diagnosticsSaved: 'Diagnóstico guardado. A pasta abriu: envie o arquivo conexoes.json.',
+    diagnosticsReadme: [
+      'Diagnóstico das conexões do Harness.',
+      '',
+      'conexoes.json  O que o Azure DevOps, o Azure CLI e o motor do Copilot',
+      '               responderam nas últimas tentativas. Não tem tokens. Nomes',
+      '               de pessoas, da organização, de projetos, de repositórios e',
+      '               de pastas viraram "x" e "9". Pode enviar.',
+    ].join('\n'),
     usedThisMonth: (credits: number) => `${credits.toLocaleString('pt-BR')} créditos de IA usados este mês`,
     repositories: {
       linked: (count: number) => plural(count, '1 repositório no computador', `${count} repositórios no computador`),
@@ -780,7 +794,8 @@ export const t = {
     finished: 'Tarefa concluída.',
     finishedWithPending: (count: number) =>
       `Tarefa concluída. Ainda ${plural(count, 'há 1 pendência aberta', `há ${count} pendências abertas`)} nela.`,
-    about: 'Seus pedidos, pendências e tarefas ficam só neste computador. Nada é enviado para fora.',
+    about:
+      'Seus pedidos, pendências e tarefas ficam neste computador. O app só fala com o Azure DevOps e com o GitHub Copilot depois que você conecta, e a IA só recebe algo quando você pede.',
     connectionsIntro: 'Por enquanto o app funciona sozinho, sem conectar em nada. As conexões chegam nas próximas versões.',
     teamsDetail:
       'Dois jeitos de trazer um pedido: copiar a mensagem e colar no app, ou apertar “Pegar mensagem” e clicar nela.',
@@ -844,6 +859,7 @@ export const t = {
     changeNamed: (name: string) => `Trocar: ${name}`,
     saved: (name: string) => `${name} salvo.`,
     secretSaved: (name: string) => `${name} guardado, cifrado.`,
+    secretNotKept: 'Não deu para guardar aqui: este computador não está cifrando. Nada foi guardado.',
     cleared: (name: string) => `${name} apagado.`,
     problem: {
       unknown: 'Esta variável não existe.',
@@ -851,7 +867,7 @@ export const t = {
       empty: 'Escreva um valor, ou use Apagar.',
       'not-an-address': 'Não parece um endereço. Exemplo: https://dev.azure.com/empresa',
       'not-an-id': 'Não parece um ID (00000000-0000-0000-0000-000000000000).',
-      'not-a-number': 'Use um número inteiro, de 1 a 10.000.',
+      'not-a-number': 'Use um número inteiro, de 30 a 10.000.',
     } satisfies Record<VariableProblem, string>,
     copy: 'Copiar configuração',
     copied: 'Configuração copiada, sem os tokens.',

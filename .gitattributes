@@ -1,0 +1,6 @@
+# Windows batch files need Windows line endings; shell scripts need Linux ones.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+tests/fixtures/fake-az/az text eol=lf
+*.sh text eol=lf

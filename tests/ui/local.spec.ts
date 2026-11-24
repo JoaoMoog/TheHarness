@@ -124,7 +124,7 @@ test.describe('the app with nothing connected', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'Sistemas' })).toHaveCount(0);
 
     await page.goto(`${LOCAL}#ajustes`);
-    await expect(page.getByText('Seus pedidos, pendências e tarefas ficam só neste computador.')).toBeVisible();
+    await expect(page.getByText(/Seus pedidos, pendências e tarefas ficam neste computador. O app só fala com o Azure DevOps/)).toBeVisible();
     await expect(page.getByText('Pasta das tarefas')).toHaveCount(0);
   });
 });

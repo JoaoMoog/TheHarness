@@ -35,17 +35,26 @@ test.describe('connecting with a button', () => {
     await expect(repositories).toContainText('repositórios no computador');
   });
 
-  test('GitHub Copilot fetches its engine once, shows the GitHub code, and can be tested', async ({ page }) => {
+  test('GitHub Copilot fetches its engine once, signs in on GitHub, and can be tested', async ({ page }) => {
     await page.goto('/#conexoes');
     const copilot = card(page, 'GitHub Copilot');
     await expect(copilot).toContainText('312 créditos de IA usados este mês');
     await copilot.getByRole('button', { name: 'Testar IA' }).click();
     await expect(page.getByRole('status')).toContainText('O Copilot respondeu. A IA está liberada para você.');
 
+    // GitHub's own sign-in, in the browser.
     await copilot.getByRole('button', { name: 'Desconectar' }).click();
     await copilot.getByRole('button', { name: 'Conectar' }).click();
     await expect(copilot.getByRole('progressbar')).toBeVisible();
+    await expect(copilot.getByText('Termine o login do GitHub no navegador que abriu. Depois volte para cá.')).toBeVisible({ timeout: 10_000 });
+    await expect(copilot).toContainText('Conectado como voce-empresa com a sua conta do GitHub', { timeout: 10_000 });
+
+    // Or a code to type there, when the browser cannot come back to the app. The engine is not fetched again.
+    await copilot.getByRole('button', { name: 'Desconectar' }).click();
+    await copilot.getByRole('button', { name: 'Conectar' }).click();
+    await copilot.getByRole('button', { name: 'Usar um código' }).click();
     await expect(copilot.getByText('B7F4-29QK')).toBeVisible({ timeout: 10_000 });
+    await expect(copilot.getByRole('progressbar')).toHaveCount(0);
     await expect(copilot.getByRole('button', { name: 'Copiar código e abrir o GitHub' })).toBeVisible();
     await expect(copilot).toContainText('Conectado como voce-empresa com o código do GitHub', { timeout: 10_000 });
   });
@@ -96,10 +105,10 @@ test.describe('Ajustes › Administração', () => {
     // A colleague's configuration: what is known is applied, tokens are left out.
     await panel.getByRole('button', { name: 'Colar configuração' }).click();
     const paste = page.getByRole('dialog', { name: 'Colar configuração' });
-    await paste.getByLabel('Configuração').fill('AZURE_DEVOPS_ORG=https://dev.azure.com/empresa\nCOPILOT_GITHUB_TOKEN=ghp_nada\nCOPILOT_LIMITE_CREDITOS=25\n');
+    await paste.getByLabel('Configuração').fill('AZURE_DEVOPS_ORG=https://dev.azure.com/empresa\nCOPILOT_GITHUB_TOKEN=ghp_nada\nCOPILOT_LIMITE_CREDITOS=35\n');
     await paste.getByRole('button', { name: 'Aplicar' }).click();
     await expect(page.getByRole('status')).toContainText('2 valores aplicados; ignorados: COPILOT_GITHUB_TOKEN.');
-    await expect(panel.getByRole('textbox', { name: /Limite por pré-validação/ })).toHaveValue('25');
+    await expect(panel.getByRole('textbox', { name: /Limite por pré-validação/ })).toHaveValue('35');
   });
 });
 

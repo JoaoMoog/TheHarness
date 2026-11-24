@@ -299,7 +299,7 @@ function azureProject(value: unknown): AzureProject[] {
   ];
 }
 
-const METHODS: readonly ConnectionMethod[] = ['az', 'pat', 'gh', 'device', 'token'];
+const METHODS: readonly ConnectionMethod[] = ['az', 'pat', 'gh', 'device', 'token', 'github'];
 const KEPT_CONNECTIONS = ['azure', 'copilot', 'folders'] as const;
 
 function keptConnection(value: unknown): KeptConnection[] {
@@ -490,9 +490,11 @@ export function toSnapshot(
   problems: AppProblem[] = [],
   available: ReadonlySet<ConnectionId> = new Set(),
   now: Date = new Date(),
+  /** The names of the secrets kept elsewhere; only whether each is kept reaches the picture. */
+  secretsKept: Iterable<string> = [],
 ): Snapshot {
   const connections = connectionsOf(state.connections, available);
-  const secrets = new Set<string>();
+  const secrets = new Set<string>(secretsKept);
   return {
     isSampleData: false,
     systems: state.systems,

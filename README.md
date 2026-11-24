@@ -16,13 +16,17 @@ O app está sendo feito em rodadas pequenas, cada uma para você testar.
 | 1 · Instalador | O app instalável no Windows, gerado pelo GitHub | entregue |
 | 1 · Desenho | Protótipo com a primeira tela enxuta, pendências e "Pegar mensagem" simulado | entregue |
 | 1 · Teste de captura | No app instalado: clique numa mensagem, o app mostra o que leu | entregue |
-| 2 · App de verdade | Pedidos, pendências, tarefas e "onde parei" guardados no computador | para testar |
-| 2 · Captura ligada | Atalho → clique → pedido guardado com print → aviso no canto → pendência | para testar |
-| Depois | Conexões (Azure DevOps, pastas, Copilot), pipelines, subidas, homologação, VS Code | a fazer |
+| 2 · App de verdade | Pedidos, pendências, tarefas e "onde parei" guardados no computador | entregue |
+| 2 · Captura ligada | Atalho → clique → pedido guardado com print → aviso no canto → pendência | entregue |
+| 3 · Conectar (0.4.0) | Azure DevOps pelo Azure CLI ou token, repositórios do computador, GitHub Copilot com "Testar IA", aba Administração, diagnóstico | para testar |
+| 4 · Pré-validação (0.5.0) | A IA lê o código da tarefa; correções viram notas no segundo cérebro; seus cards do Azure viram tarefas | a fazer |
+| 5 · Criar card (0.6.0) | "Virar tarefa" cria o card no Azure, com prévia e confirmação | a fazer |
+| Depois | Branches, pipelines, subidas, homologação, VS Code | a fazer |
 
-O app instalado trabalha com **os seus dados**, guardados só no seu computador,
-e **sem conectar em nada**. O que depende de conexão (cards do Azure, branches,
-pipelines, subidas, IA) ainda não aparece nele; o desenho dessas telas está no
+O app instalado trabalha com **os seus dados**, guardados no seu computador. Ele
+só fala com o Azure DevOps e com o GitHub Copilot depois que você conecta, e no
+Azure só lê. O que ainda não funciona de verdade (cards, branches, pipelines,
+subidas, pré-validação) não aparece nele; o desenho dessas telas está no
 protótipo, com dados de exemplo.
 
 ## Instalar no Windows
@@ -73,6 +77,52 @@ aviso pede uma linha dizendo o que foi pedido.
 5. **Sem texto.** Pegue algo que não é mensagem (uma imagem, por exemplo). O
    app deve guardar o print e pedir uma linha.
 
+## Conectar (0.4.0)
+
+Tudo fica em **Conexões**. O que o botão descobre vai para **Ajustes →
+Administração**, onde dá para corrigir à mão, como num arquivo `.env`.
+
+| Conexão | Como entra | O que precisa |
+|---|---|---|
+| Azure DevOps | Pelo **Azure CLI** (`az`): usa o login que você já tem; se precisar, abre o login da Microsoft com o MFA do cliente. O app descobre sozinho o diretório (tenant) pelo endereço da organização. | O Azure CLI instalado. Se o cliente bloquear o `az`, um token pessoal (PAT) em Administração, com leitura de Code, Work Items, Project e Build. |
+| Repositórios | O app procura os clones na pasta de `PASTA_REPOSITORIOS` ou nos lugares de costume (`source\repos`, `C:\src`…) e liga cada um ao do Azure. | Nada. |
+| GitHub Copilot | Usa o login que você já tem (GitHub CLI ou um "Conectar" anterior). Senão, abre o login do GitHub no navegador; se o navegador não voltar para o app, **Usar um código**. Por último, um token em Administração. | Licença do Copilot da consultoria, com a política **Copilot CLI** ligada. |
+
+Na primeira vez que você conecta o Copilot, o app **baixa o motor** do Copilot
+(uns 125 MB, que viram 370 MB no disco) do registro do npm, de onde o `npm`
+também baixa. Antes de usar, confere que é exatamente o arquivo esperado. Se a
+rede bloquear, aponte um motor já instalado em `COPILOT_MOTOR`.
+
+**Testar IA** faz uma pergunta mínima (bem menos de 1 crédito, com teto de 30)
+para provar que a consultoria liberou o uso fora do editor.
+
+Quando algo falha, o cartão diz o que falta e para quem pedir. **Gerar
+diagnóstico** guarda numa pasta o que o Azure, o Azure CLI e o motor
+responderam, sem tokens e com nomes trocados por `x` e `9`. Pode enviar.
+
+Tokens (do Azure, do GitHub e do proxy) ficam cifrados pelo Windows, só para o
+seu usuário. Depois de guardados, não aparecem mais na tela, nem em cópias de
+segurança, registros de erro ou diagnósticos. **Copiar configuração** passa a um
+colega tudo menos os tokens.
+
+### Roteiro de teste da 0.4.0
+
+1. **Azure.** Em Conexões, cole o endereço da organização do cliente e clique
+   em **Conectar**. Termine o login da Microsoft, se ele abrir. Marque os
+   projetos em que você trabalha e clique em **Continuar**. Confira os sistemas
+   e os repositórios que ele achou no computador.
+2. **Copilot.** Clique em **Conectar** no GitHub Copilot. Espere o download do
+   motor, termine o login do GitHub no navegador e volte para o app. Depois,
+   **Testar IA**.
+3. **Me conte** o que apareceu em cada cartão. Se algum ficar em "Precisa de
+   atenção", clique em **Gerar diagnóstico** e me mande o `conexoes.json`.
+4. **Administração.** Confira o que o Conectar preencheu. Guarde um token de
+   teste qualquer e veja que ele não aparece mais; depois apague.
+
+Não volte para a 0.3.0 depois de instalar a 0.4.0: a versão antiga não entende o
+arquivo novo. Da 0.4.0 em diante, uma versão mais velha abre os dados só para
+leitura e avisa.
+
 ## Teste de captura
 
 Em **Ajustes → Teste de captura**, o botão **Testar agora** faz uma captura que
@@ -93,15 +143,21 @@ tempo de o Teams descrever o que está na tela. As seguintes são imediatas.
 
 ## Onde ficam os dados
 
-Tudo em `%LOCALAPPDATA%\Harness`, só no seu computador. Nada é enviado para fora.
+Tudo em `%LOCALAPPDATA%\Harness`, no seu computador.
 
 | Lugar | O que tem |
 |---|---|
-| `dados\state.json` | Seus pedidos, pendências, tarefas e ajustes. |
+| `dados\state.json` | Seus pedidos, pendências, tarefas, sistemas e ajustes. Nunca tem tokens. |
 | `dados\state.json.bak` | A versão de antes da última mudança. |
 | `dados\backups\` | Como cada dia começou (os últimos 14). |
+| `dados\segredos.json` | Os tokens, cifrados pelo Windows para o seu usuário. |
 | `dados\anexos\` | Os prints. Descartar um pedido apaga o print dele. |
-| `dados\diagnostico\` | Os 20 testes de captura mais recentes e, se houver, o `erros.log`. |
+| `dados\copilot\` | A pasta de trabalho do motor do Copilot. O login do GitHub fica no Gerenciador de Credenciais do Windows. |
+| `dados\diagnostico\` | Os 20 testes de captura mais recentes, os 10 diagnósticos de conexão e, se houver, o `erros.log`. |
+| `motor\copilot\` | O motor do Copilot baixado (uns 370 MB). Pode apagar: ele é baixado de novo no próximo Conectar. |
+
+O que sai do computador: as chamadas de leitura ao Azure DevOps e, ao GitHub
+Copilot, só o que você pedir à IA (nesta versão, a pergunta do **Testar IA**).
 
 Se o arquivo de dados estragar, o app o põe de lado sem alterar
 (`state.unreadable-….json`), abre a cópia boa mais recente e avisa na tela.
@@ -139,7 +195,7 @@ No Windows, para o app conseguir ler o texto das mensagens, gere antes o leitor:
 | `npm run typecheck` | Confere os tipos |
 | `npm test` | Testa as regras (Vitest) |
 | `npm run test:ui` | Testa as telas no navegador (Playwright) |
-| `npm run test:desktop` | Abre o app de verdade e testa a captura (Playwright + Electron) |
+| `npm run test:desktop` | Abre o app de verdade e testa captura, tokens e conexões (Playwright + Electron) |
 | `npm run smoke:electron` | Abre o app gerado, confere que a tela apareceu e fecha |
 | `npm run build:prototype` | Gera a página única do protótipo em `dist-prototype/` |
 | `npm run build:reader` | Só no Windows: compila o leitor de tela em `resources/bin/` |
@@ -176,6 +232,9 @@ src/renderer/   As telas (React)
 src/main/       O lado do computador (Electron)
   data.ts         os dados da pessoa e a ponte com as telas
   store/          o arquivo de dados: escrita segura, cópias, recuperação
+  connect/        as conexões de verdade: tokens cifrados, Azure DevOps (pelo
+                  Azure CLI ou token), repositórios do computador, o motor do
+                  Copilot (download conferido) e o diagnóstico
   images.ts       os prints guardados
   tray.ts         o ícone ao lado do relógio
   capture/        a captura: camada de clique, print, conversa com o leitor,
@@ -195,9 +254,13 @@ Três ideias sustentam o resto:
   app instalado, o motor que guarda os dados em arquivo; no navegador com
   `?dados=locais`, o mesmo motor guardando em memória (é assim que as telas do
   app de verdade são testadas).
-- **As telas só oferecem o que funciona.** `rules/capabilities.ts` diz o que dá
-  para fazer com o que está conectado; sem conexão, o que depende de Azure,
-  pastas ou IA simplesmente não aparece.
+- **As telas só oferecem o que funciona.** `rules/features.ts` diz o que dá
+  para fazer com o que está conectado e com o que esta versão já sabe fazer; o
+  resto simplesmente não aparece.
+- **O motor do app não vê segredos.** Azure, repositórios e IA chegam a ele como
+  serviços (`engine/services.ts`): os de verdade moram em `src/main/connect/`,
+  ao lado dos tokens; o protótipo e os testes usam imitações que se comportam
+  igual (`sample/fake-services.ts`, `tests/fixtures/`).
 - **As regras não dependem de tela.** O que decide se uma tarefa pode subir, ou
   o que merece atenção, está em `src/shared/rules/` e é testado sozinho.
 - **Os textos ficam juntos.** Para mudar uma palavra do app, o lugar é
@@ -242,7 +305,11 @@ Três ideias sustentam o resto:
    de outra tarefa misturada e, para Produção, cliente já aprovou.
 10. Abrir Pull Request, rodar pipeline, mexer em card e avisar o cliente sempre
    pedem a sua confirmação, com prévia.
-11. A inteligência artificial só trabalha quando você pede.
+11. A inteligência artificial só trabalha quando você pede, e só lê: não
+   escreve arquivo nem roda comando.
+12. Tokens nunca aparecem de novo e nunca vão para diagnósticos ou registros de
+   erro.
+13. No Azure DevOps, nesta versão, o app só lê.
 
 ## O que havia aqui antes
 

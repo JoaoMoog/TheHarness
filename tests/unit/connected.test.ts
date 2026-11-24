@@ -34,6 +34,9 @@ describe('the values in Ajustes › Administração', () => {
     expect(checkVariable('AZURE_TENANT_ID', 'A1B2C3D4-0000-4000-8000-00000000C0DE')).toEqual({ value: 'a1b2c3d4-0000-4000-8000-00000000c0de' });
     expect(checkVariable('AZURE_TENANT_ID', 'banco')).toEqual({ problem: 'not-an-id' });
     expect(checkVariable('COPILOT_LIMITE_CREDITOS', '0')).toEqual({ problem: 'not-a-number' });
+    // The AI engine refuses a ceiling under 30 credits.
+    expect(checkVariable('COPILOT_LIMITE_CREDITOS', '29')).toEqual({ problem: 'not-a-number' });
+    expect(checkVariable('COPILOT_LIMITE_CREDITOS', '30')).toEqual({ value: '30' });
     expect(checkVariable('AZURE_DEVOPS_PAT', 'abc')).toEqual({ problem: 'secret' });
     expect(checkVariable('QUALQUER_COISA', 'x')).toEqual({ problem: 'unknown' });
   });
@@ -180,13 +183,19 @@ describe('"Conectar"', () => {
     });
   });
 
-  it('shows the GitHub code while signing in, and says plainly what went wrong', async () => {
+  it("shows GitHub's sign-in, or a code when asked for one, and says plainly what went wrong", async () => {
     const app = host(createFakeServices({ delayMs: 20, projects: () => PROJECTS }));
+    const copilot = () => app.get().connections.find((connection) => connection.id === 'copilot');
     const connecting = app.actions.connect('copilot');
-    await until(() => app.get().connections.find((connection) => connection.id === 'copilot')?.step?.kind === 'device-code');
-    expect(app.get().connections.find((connection) => connection.id === 'copilot')?.step).toMatchObject({ code: 'B7F4-29QK' });
+    await until(() => copilot()?.step?.kind === 'waiting-browser');
     await connecting;
-    expect(app.get().connections.find((connection) => connection.id === 'copilot')).toMatchObject({ status: 'connected', account: 'voce-empresa', detail: 'Plano Business' });
+    expect(copilot()).toMatchObject({ status: 'connected', account: 'voce-empresa', method: 'github', detail: 'Plano Business' });
+
+    const withCode = app.actions.connect('copilot', { deviceCode: true });
+    await until(() => copilot()?.step?.kind === 'device-code');
+    expect(copilot()?.step).toMatchObject({ code: 'B7F4-29QK' });
+    await withCode;
+    expect(copilot()).toMatchObject({ status: 'connected', method: 'device' });
 
     const blocked = host(fakes({ fail: { ai: 'copilot-policy' } }));
     await blocked.actions.connect('copilot');

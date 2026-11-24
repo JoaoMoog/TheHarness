@@ -153,9 +153,19 @@ function ConnectionLights(): ReactNode {
     >
       {lights.map((connection) => (
         <span key={connection.id} className="flex items-center gap-2">
+          {/* Red only for what went wrong: a connection never made is not a problem. */}
           <span
             aria-hidden
-            className={cx('size-2 rounded-full', connection.status === 'connected' ? 'bg-ok' : 'bg-danger')}
+            className={cx(
+              'size-2 rounded-full',
+              connection.status === 'connected'
+                ? 'bg-ok'
+                : connection.status === 'attention'
+                  ? 'bg-danger'
+                  : connection.status === 'connecting'
+                    ? 'bg-warn'
+                    : 'border border-line-strong',
+            )}
           />
           <span className="truncate">
             {t.connections.name[connection.id]}: {t.connections.status[connection.status].toLowerCase()}

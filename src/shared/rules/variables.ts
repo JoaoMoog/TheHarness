@@ -22,6 +22,8 @@ export interface VariableDef {
   fallback?: string;
   /** What a value looks like, shown in the empty field. */
   example?: string;
+  /** For numbers: the smallest one accepted. */
+  min?: number;
 }
 
 export const VARIABLES: readonly VariableDef[] = [
@@ -32,7 +34,8 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'COPILOT_GITHUB_TOKEN', group: 'copilot', kind: 'secret', secret: true },
   { name: 'COPILOT_MOTOR', group: 'copilot', kind: 'file', secret: false, example: 'C:\\copilot\\copilot-runtime.exe' },
   { name: 'COPILOT_MODELO', group: 'copilot', kind: 'text', secret: false, fallback: 'auto' },
-  { name: 'COPILOT_LIMITE_CREDITOS', group: 'copilot', kind: 'number', secret: false, fallback: '50' },
+  // The AI engine refuses a ceiling under 30 credits.
+  { name: 'COPILOT_LIMITE_CREDITOS', group: 'copilot', kind: 'number', secret: false, fallback: '50', min: 30 },
   { name: 'GITHUB_HOST', group: 'copilot', kind: 'url', secret: false, example: 'https://empresa.ghe.com' },
   { name: 'HTTPS_PROXY', group: 'network', kind: 'secret', secret: true },
 ];
@@ -131,7 +134,7 @@ export function checkVariable(name: string, raw: string): { value: string } | { 
       return GUID.test(value) ? { value: value.toLowerCase() } : { problem: 'not-an-id' };
     case 'number': {
       const number = Number(value);
-      return Number.isInteger(number) && number >= 1 && number <= 10_000 ? { value: String(number) } : { problem: 'not-a-number' };
+      return Number.isInteger(number) && number >= (def.min ?? 1) && number <= 10_000 ? { value: String(number) } : { problem: 'not-a-number' };
     }
     default:
       return { value };

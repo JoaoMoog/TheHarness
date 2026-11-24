@@ -85,6 +85,7 @@ export function pretendAnswer(input: PrevalidationInput): PrevalidationAnswer {
 
 export function createFakeServices(options: FakeServicesOptions): Services {
   const delay = options.delayMs ?? 900;
+  let engineHere = false;
   const folder = options.folder ?? 'D:\\projetos';
   const notCloned = new Set(options.notCloned ?? []);
 
@@ -136,15 +137,24 @@ export function createFakeServices(options: FakeServicesOptions): Services {
     },
 
     ai: {
-      async signIn({ step, signal }) {
-        for (const percent of [0, 35, 70, 100]) {
-          step({ kind: 'downloading', percent });
-          await abortable(delay * 0.35, signal);
+      async signIn({ step, signal, deviceCode }) {
+        // The engine comes once; after that it is already here.
+        if (!engineHere) {
+          for (const percent of [0, 35, 70, 100]) {
+            step({ kind: 'downloading', percent });
+            await abortable(delay * 0.35, signal);
+          }
+          engineHere = true;
         }
-        step({ kind: 'device-code', code: 'B7F4-29QK', url: 'https://github.com/login/device' });
+        if (deviceCode) {
+          step({ kind: 'device-code', code: 'B7F4-29QK', url: 'https://github.com/login/device' });
+        } else {
+          // The real app opens GitHub's sign-in in the browser; the prototype only pretends to.
+          step({ kind: 'waiting-browser', url: 'https://github.com/login' });
+        }
         await abortable(delay * 3, signal);
         if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
-        return { account: 'voce-empresa', method: 'device', plan: 'Business' };
+        return { account: 'voce-empresa', method: deviceCode ? 'device' : 'github', plan: 'Business' };
       },
       async test() {
         await abortable(delay);

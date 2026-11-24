@@ -6,6 +6,10 @@ import type { AppProblem } from '@shared/domain';
 import { createEngine } from '@shared/engine/engine';
 import type { Engine } from '@shared/engine/engine';
 import { createMemoryStore } from '@shared/engine/memory';
+import type { Services } from '@shared/engine/services';
+import { saveConnectionDiagnostics } from './connect/diagnostics';
+import { openSecrets } from './connect/secrets';
+import type { Secrets } from './connect/secrets';
 import { dataDir } from './paths';
 import { createJsonStore } from './store/jsonStore';
 
@@ -17,20 +21,32 @@ import { createJsonStore } from './store/jsonStore';
  */
 
 let engine: Engine | null = null;
+let secrets: Secrets | null = null;
 let revision = 0;
 
-/** Opens the data file. Call once, before any window exists. */
-export async function openData(): Promise<Engine> {
+export interface OpenDataOptions {
+  /** Azure, the repositories and the AI, made once the secrets they may need are open. */
+  services?: (secrets: Secrets | null) => Services;
+}
+
+/** Opens the data file and the secrets. Call once, before any window exists. */
+export async function openData(options: OpenDataOptions = {}): Promise<Engine> {
   const onSaveFailed = (error: unknown): void => {
     console.error('could not keep the data', error);
     engine?.setProblem({ kind: 'data-not-kept' }, true);
   };
+  secrets = await openSecrets({ dir: dataDir() }).catch((error: unknown) => {
+    console.error('could not open the secrets', (error as Error).message);
+    return null;
+  });
+  const services = options.services?.(secrets);
+  const secretsKept = secrets?.names() ?? [];
   try {
-    engine = await createEngine({ store: createJsonStore({ dir: dataDir() }), onSaveFailed });
+    engine = await createEngine({ store: createJsonStore({ dir: dataDir() }), onSaveFailed, services, secretsKept });
   } catch (error) {
     // The folder cannot even be opened. The app still works, and says that nothing will be kept.
     console.error('could not open the data', error);
-    engine = await createEngine({ store: createMemoryStore() });
+    engine = await createEngine({ store: createMemoryStore(), services, secretsKept });
     engine.setProblem({ kind: 'data-not-kept' }, true);
   }
   return engine;
@@ -67,6 +83,21 @@ export function wireData(window: BrowserWindow, extras: Partial<Record<DataMetho
     if (!run) throw new Error(`Unknown request "${String(method)}".`);
     const result = await run(...args);
     return { result, ...picture() };
+  });
+
+  // A secret comes in and is kept; only whether it is kept goes back.
+  ipcMain.handle(CHANNELS.secretSet, async (event, name: unknown, value: unknown): Promise<Pictured> => {
+    if (!fromMainWindow(event)) throw new Error('Not allowed from this window.');
+    if (typeof name !== 'string' || (value !== null && typeof value !== 'string')) throw new Error('Not a secret.');
+    if (!secrets) throw new Error('Secrets cannot be kept on this computer.');
+    await secrets.set(name, value);
+    data().setSecretPresence(name, secrets.names().includes(name));
+    return picture();
+  });
+
+  ipcMain.handle(CHANNELS.diagnosticsSave, async (event): Promise<void> => {
+    if (!fromMainWindow(event)) throw new Error('Not allowed from this window.');
+    await saveConnectionDiagnostics(data().getSnapshot());
   });
 
   // Whatever changes the data, a window that is open hears about it.

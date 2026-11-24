@@ -69,7 +69,11 @@ function Problem({ connection }: { connection: Connection }): ReactNode {
         <Button
           size="sm"
           variant="ghost"
-          onClick={() => (api.saveDiagnostics ? void api.saveDiagnostics() : notify(t.connections.diagnosticsDemo))}
+          onClick={() =>
+            api.saveDiagnostics
+              ? void api.saveDiagnostics().then(() => notify(t.connections.diagnosticsSaved))
+              : notify(t.connections.diagnosticsDemo)
+          }
         >
           {t.connections.diagnostics}
         </Button>
@@ -138,6 +142,27 @@ function Step({ connection }: { connection: Connection & { id: ConnectableId } }
           {cancel}
         </div>
       </form>
+    );
+  }
+
+  if (step.kind === 'waiting-browser') {
+    return (
+      <div className="flex flex-col gap-3">
+        <p className="flex items-start gap-2 text-sm">
+          <RefreshCw aria-hidden className="mt-0.5 size-4 shrink-0 animate-spin text-muted" />
+          {t.connections.step.waitingBrowser}
+        </p>
+        <p className="text-[0.8125rem] text-muted">{t.connections.step.useCodeHint}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => window.open(step.url, '_blank', 'noopener')}>
+            {t.connections.step.openAgain}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => void api.connect('copilot', { deviceCode: true })}>
+            {t.connections.step.useCode}
+          </Button>
+          {cancel}
+        </div>
+      </div>
     );
   }
 
@@ -417,7 +442,7 @@ function Where({
 }
 
 function RepositoryRow({ repository }: { repository: RepositoryDef }): ReactNode {
-  const { api, notify } = useApp();
+  const { api, features, notify } = useApp();
   const [draft, setDraft] = useState(repository);
   const dirty = JSON.stringify(draft) !== JSON.stringify(repository);
 
@@ -450,7 +475,8 @@ function RepositoryRow({ repository }: { repository: RepositoryDef }): ReactNode
           onChange={(event) => setDraft({ ...draft, baseBranch: event.target.value })}
         />
       </td>
-      {ENVIRONMENT_ORDER.map((environment) => (
+      {/* The branch of each environment is part of the way up to production, which needs pipelines. */}
+      {(features.pipelines ? ENVIRONMENT_ORDER : []).map((environment) => (
         <td key={environment} className="px-2 py-2.5">
           <TextInput
             id={`${environment}-${repository.id}`}
@@ -577,7 +603,7 @@ function SystemCard({ system }: { system: SystemDef }): ReactNode {
 
       {repositories.length > 0 ? (
         <div tabIndex={0} role="region" aria-labelledby={tableId} className="relative overflow-x-auto border-t border-line pb-2">
-          <table className="w-full min-w-[50rem] border-collapse">
+          <table className={cx('w-full border-collapse', features.pipelines ? 'min-w-[50rem]' : 'min-w-[32rem]')}>
             <caption id={tableId} className="sr-only">
               {t.connections.repository}: {system.name}
             </caption>
@@ -589,7 +615,7 @@ function SystemCard({ system }: { system: SystemDef }): ReactNode {
                 <th scope="col" className="px-2 py-2.5 font-medium" title={t.connections.baseBranchHint}>
                   {t.connections.baseBranch}
                 </th>
-                {ENVIRONMENT_ORDER.map((environment) => (
+                {(features.pipelines ? ENVIRONMENT_ORDER : []).map((environment) => (
                   <th key={environment} scope="col" className="px-2 py-2.5 font-medium">
                     {t.connections.environmentBranch(t.environment[environment])}
                   </th>

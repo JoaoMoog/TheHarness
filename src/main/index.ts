@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { app, BrowserWindow, ipcMain, nativeTheme, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, nativeTheme, safeStorage, shell } from 'electron';
 import { CHANNELS } from '@shared/desktop';
 import type { AppCommand, CaptureStatus } from '@shared/desktop';
 import { t } from '@shared/textos';
@@ -8,6 +8,7 @@ import { closeNotice, showNotice } from './capture/notice';
 import { cancelPicking, pickOnce, readerState, stopReader, warmUpReader } from './capture/pick';
 import type { Picked } from './capture/pick';
 import { data, dataKept, openData, sayProblem, wireData } from './data';
+import { createServices, stopServices } from './connect';
 import { keepGoingAfterErrors } from './errors';
 import { keepImage, registerImageScheme, serveImages, sweepImages } from './images';
 import { loadPage } from './pages';
@@ -135,9 +136,18 @@ async function runSmokeCheck(window: BrowserWindow): Promise<void> {
     desktop: boolean;
   };
 
+  // The AI library is loaded only when the AI is first used; here it must load, as packaged.
+  const ai = await import('@microsoft/copilot-sdk').then(
+    () => true,
+    (error: unknown) => {
+      console.error('smoke: the AI library did not load', error);
+      return false;
+    },
+  );
+
   clearTimeout(timeout);
-  console.log(`smoke: ${JSON.stringify(result)}`);
-  app.exit(result.ok && result.desktop ? 0 : 1);
+  console.log(`smoke: ${JSON.stringify({ ...result, ai })}`);
+  app.exit(result.ok && result.desktop && ai ? 0 : 1);
 }
 
 /* ----------------------------------------------- the window, when called for */
@@ -300,6 +310,8 @@ function keepImagesTidy(): void {
 }
 
 configureDataLocation();
+// On Linux, tests have no keyring to keep secrets in; they use Chromium's fixed key, which is only for tests.
+if (isTestRun && process.platform === 'linux') app.commandLine.appendSwitch('password-store', 'basic');
 // From here on, an error nobody caught is written down and said to the person, instead of stopping the app.
 keepGoingAfterErrors({
   tell: () => sayProblem({ kind: 'app-error' }),
@@ -324,8 +336,9 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   void app.whenReady().then(async () => {
+    if (isTestRun && process.platform === 'linux') safeStorage.setUsePlainTextEncryption(true);
     // The data is read before anything is shown, so the first screen is already the person's own.
-    await openData();
+    await openData({ services: createServices });
     serveImages();
     keepImagesTidy();
     if (!isSmokeRun && !isTestRun) {
@@ -396,6 +409,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('will-quit', () => {
+    void stopServices();
     releaseShortcuts();
     stopReader();
     closeNotice();

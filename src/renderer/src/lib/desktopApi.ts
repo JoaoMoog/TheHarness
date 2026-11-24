@@ -37,8 +37,20 @@ export async function createDesktopApi(bridge: DataBridge): Promise<HarnessApi> 
     'getSnapshot' | 'subscribe'
   >;
 
+  const setSecret = bridge.setSecret;
+  const saveDiagnostics = bridge.saveDiagnostics;
+
   return {
     ...methods,
+    // Only where the app can keep secrets: the value goes, and the picture that comes back only says it is kept.
+    ...(setSecret
+      ? {
+          async setSecret(name: string, value: string | null): Promise<void> {
+            take(await setSecret(name, value));
+          },
+        }
+      : {}),
+    ...(saveDiagnostics ? { saveDiagnostics: () => saveDiagnostics() } : {}),
     getSnapshot: (): Snapshot => snapshot,
     subscribe(listener) {
       listeners.add(listener);

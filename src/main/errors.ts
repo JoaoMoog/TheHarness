@@ -1,6 +1,7 @@
 import { appendFile, mkdir, rename, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { UNEXPECTED_ERROR_MARK } from '@shared/desktop';
+import { redact } from './connect/secrets';
 import { diagnosticsDir } from './paths';
 
 /**
@@ -22,9 +23,9 @@ const FILE_BEFORE = 'erros-anteriores.log';
 /** The file starts over when it gets this big; the one before it is kept, once. */
 const MAX_BYTES = 256 * 1024;
 
-/** What was thrown, as text: with the trace when there is one. */
+/** What was thrown, as text: with the trace when there is one, and never with a token in it. */
 const describe = (thrown: unknown): string =>
-  thrown instanceof Error ? (thrown.stack ?? `${thrown.name}: ${thrown.message}`) : String(thrown);
+  redact(thrown instanceof Error ? (thrown.stack ?? `${thrown.name}: ${thrown.message}`) : String(thrown));
 
 async function write(entry: string): Promise<void> {
   const dir = diagnosticsDir();

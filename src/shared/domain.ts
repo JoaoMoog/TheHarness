@@ -372,7 +372,7 @@ export type ConnectableId = 'azure' | 'copilot';
 export type ConnectionStatus = 'connected' | 'connecting' | 'attention' | 'disconnected' | 'manual' | 'unavailable';
 
 /** How the app got in. */
-export type ConnectionMethod = 'az' | 'pat' | 'gh' | 'device' | 'token';
+export type ConnectionMethod = 'az' | 'pat' | 'gh' | 'device' | 'token' | 'github';
 
 /** Where "Conectar" is, when the person has something to see or do. */
 export type ConnectionStep =
@@ -381,6 +381,8 @@ export type ConnectionStep =
   | { kind: 'downloading'; percent: number }
   /** The Microsoft sign-in is open, in the browser or in a Windows window. */
   | { kind: 'waiting-login' }
+  /** GitHub's sign-in is open in the browser; `url` opens it again. */
+  | { kind: 'waiting-browser'; url: string }
   /** A code to type on the GitHub site. */
   | { kind: 'device-code'; code: string; url: string }
   /** Which Azure projects the person works on; the ones already in use come ticked. */

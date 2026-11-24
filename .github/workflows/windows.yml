@@ -48,10 +48,20 @@ jobs:
       - run: npm run build
       - name: Build the installer
         run: npx electron-builder --win nsis --x64 --publish never
-      - name: The packaged program opens
+      - name: The packaged program opens, with the AI library inside
         run: node scripts/smoke-electron.mjs
         env:
           HARNESS_EXE: release/win-unpacked/Harness.exe
+      # The AI engine (about 370 MB) is downloaded on first use, never shipped.
+      - name: The installer leaves the AI engine out
+        shell: pwsh
+        run: |
+          $outside = Get-ChildItem -Recurse release/win-unpacked -Include copilot-runtime.exe,runtime.node -ErrorAction SilentlyContinue
+          $inside = node node_modules/@electron/asar/bin/asar.js list release/win-unpacked/resources/app.asar | Select-String 'copilot-sdk-win32'
+          if ($outside -or $inside) { $outside; $inside; throw 'the AI engine is inside the installer' }
+          $library = node node_modules/@electron/asar/bin/asar.js list release/win-unpacked/resources/app.asar | Select-String '@microsoft[\\/]copilot-sdk[\\/]dist[\\/]index.js'
+          if (-not $library) { throw 'the AI library is missing from the installer' }
+          Get-ChildItem release/Harness-Setup-*.exe | ForEach-Object { '{0}: {1:N1} MB' -f $_.Name, ($_.Length / 1MB) }
       - uses: actions/upload-artifact@v7
         with:
           name: Harness-Windows
@@ -64,7 +74,7 @@ jobs:
       - name: The reader reads a real window
         if: ${{ !cancelled() }}
         run: npm run test:reader
-      - name: The app picks from the screen
+      - name: The app picks from the screen, keeps tokens encrypted and connects to stand-ins
         if: ${{ !cancelled() }}
         run: npm run test:desktop
       - name: Rules on Windows

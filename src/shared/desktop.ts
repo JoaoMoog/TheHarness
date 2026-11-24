@@ -68,6 +68,13 @@ export interface DataReply extends Pictured {
 export interface DataBridge {
   load(): Promise<Pictured>;
   call(method: DataMethod, args: unknown[]): Promise<DataReply>;
+  /**
+   * Keeps a secret, or forgets it with `null`. One way only: the answer is
+   * the picture (which says the secret is kept), never the value.
+   */
+  setSecret?(name: string, value: string | null): Promise<Pictured>;
+  /** Writes the connections' diagnostics and shows the folder. */
+  saveDiagnostics?(): Promise<void>;
   /** Tells when the picture changed for a reason other than this window's own request. */
   onChanged(listener: (picture: Pictured) => void): () => void;
 }
@@ -165,6 +172,8 @@ export const CHANNELS = {
   dataLoad: 'data:load',
   dataCall: 'data:call',
   dataChanged: 'data:changed',
+  secretSet: 'secret:set',
+  diagnosticsSave: 'diagnostics:save',
   appCommand: 'app:command',
   appCommandDone: 'app:command-done',
   captureStatus: 'capture:status',

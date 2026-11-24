@@ -91,6 +91,8 @@ export interface ConnectInput {
   org?: string;
   /** The answer to "which projects do you work on?" */
   projects?: string[];
+  /** Copilot: sign in with a code typed on GitHub's site, instead of in the browser. */
+  deviceCode?: boolean;
 }
 
 export interface NoteInput {

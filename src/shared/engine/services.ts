@@ -152,8 +152,12 @@ export interface PrevalidationAnswer {
 }
 
 export interface AiService {
-  /** Signs in to GitHub Copilot; shows a code or a download through `step` when needed. */
-  signIn(input: { step: StepReporter; signal: AbortSignal }): Promise<AiSignIn>;
+  /**
+   * Signs in to GitHub Copilot; shows a download, the browser sign-in or a
+   * code through `step` when needed. `deviceCode` asks for the code instead
+   * of the browser (for when the browser cannot get back to the app).
+   */
+  signIn(input: { step: StepReporter; signal: AbortSignal; deviceCode?: boolean }): Promise<AiSignIn>;
   /** A tiny question that proves the AI answers ("Testar IA"). */
   test(): Promise<{ model: string; credits: number }>;
   /** Reads the task against its code. `progress` says what it is reading now. */

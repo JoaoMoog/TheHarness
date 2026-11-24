@@ -1,7 +1,7 @@
 import type { HarnessApi, Snapshot } from '../api';
 import type { AppProblem, ConnectionId } from '../domain';
 import { featuresOf } from '../rules/features';
-import { interruptAll } from '../state/connected';
+import { interruptAll, setSecretPresence } from '../state/connected';
 import * as change from '../state/transitions';
 import type { ChangeContext, Changed } from '../state/transitions';
 import { connectedActions } from './connected';
@@ -45,6 +45,8 @@ export interface EngineOptions {
   onSaveFailed?: (error: unknown) => void;
   /** Azure, the repositories and the AI. Without them, what needs them is refused. */
   services?: Services;
+  /** The names of the secrets the desktop app keeps. The engine never sees their values. */
+  secretsKept?: Iterable<string>;
 }
 
 export interface Engine extends HarnessApi {
@@ -52,6 +54,8 @@ export interface Engine extends HarnessApi {
   flush(): Promise<void>;
   /** Shows, or stops showing, something wrong with the app itself. */
   setProblem(problem: AppProblem, present: boolean): void;
+  /** Says whether a secret is kept, after the desktop app kept or forgot it. */
+  setSecretPresence(name: string, kept: boolean): void;
   /** Stops everything under way: the app is closing. */
   dispose(): void;
 }
@@ -96,7 +100,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     ...(services.repos ? (['folders'] as const) : []),
   ]);
   // Nothing is running when the app starts: a pre-validation left "running" was cut short when it closed.
-  let snapshot: Snapshot = interruptAll(toSnapshot(loaded.state, loaded.problems, available, now()), {
+  let snapshot: Snapshot = interruptAll(toSnapshot(loaded.state, loaded.problems, available, now(), options.secretsKept), {
     now: now().toISOString(),
     newId,
   });
@@ -224,6 +228,10 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
         await seen;
         if (seen === saving) return;
       }
+    },
+
+    setSecretPresence(name, kept) {
+      update(setSecretPresence(snapshot, name, kept));
     },
 
     setProblem(problem, present) {

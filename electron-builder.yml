@@ -9,10 +9,14 @@ directories:
   output: release
   buildResources: build
 
-# The interface and the main process are already bundled into out/.
+# The interface and the main process are already bundled into out/. The
+# libraries the main process loads at run time (the AI's) come from
+# node_modules; the AI engine itself (about 370 MB) does not: it is downloaded
+# the first time the person connects Copilot (src/main/connect/motor.ts).
 files:
   - out/**/*
   - package.json
+  - '!**/node_modules/@microsoft/copilot-sdk-*/**'
 
 # Read by other programs (the tray, helper tools), so they stay outside the app archive.
 extraResources:

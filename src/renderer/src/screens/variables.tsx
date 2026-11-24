@@ -113,11 +113,16 @@ function SecretRow({ variable }: { variable: Variable }): ReactNode {
   async function keep(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (!api.setSecret || !draft.trim()) return;
-    await api.setSecret(variable.name, draft.trim());
-    // Gone from the screen at once: it is kept encrypted, and only there.
+    const value = draft.trim();
+    // Gone from the screen at once, kept or not: it is never shown again.
     setDraft('');
     setEditing(false);
-    notify(t.variables.secretSaved(label));
+    try {
+      await api.setSecret(variable.name, value);
+      notify(t.variables.secretSaved(label));
+    } catch {
+      notify(t.variables.secretNotKept);
+    }
   }
 
   async function clear(): Promise<void> {

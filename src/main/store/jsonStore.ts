@@ -1,9 +1,10 @@
-import { copyFile, mkdir, open, readFile, readdir, rename, rm } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, readdir, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AppProblem } from '@shared/domain';
 import type { Store } from '@shared/engine/engine';
 import { NewerVersionError, emptyState, migrate } from '@shared/engine/persisted';
 import type { PersistedState } from '@shared/engine/persisted';
+import { isMissing, patiently, writeToDisk } from './files';
 
 /**
  * Keeps the person's data in one file on this computer.
@@ -21,9 +22,6 @@ import type { PersistedState } from '@shared/engine/persisted';
 
 const FILE = 'state.json';
 const BACKUP_DAYS = 14;
-/** Another program (an antivirus, a backup) may hold the file for a moment; wait this often, this many times. */
-const RETRY_MS = 60;
-const RETRIES = 15;
 
 export interface JsonStoreOptions {
   /** The folder the files live in. Created when missing. */
@@ -35,21 +33,6 @@ const two = (value: number): string => String(value).padStart(2, '0');
 const dayOf = (date: Date): string => `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
 const stampOf = (date: Date): string =>
   `${dayOf(date)}_${two(date.getHours())}-${two(date.getMinutes())}-${two(date.getSeconds())}`;
-
-const isMissing = (error: unknown): boolean => (error as NodeJS.ErrnoException | null)?.code === 'ENOENT';
-const isBusy = (error: unknown): boolean =>
-  ['EPERM', 'EBUSY', 'EACCES'].includes((error as NodeJS.ErrnoException | null)?.code ?? '');
-
-async function patiently<T>(work: () => Promise<T>): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await work();
-    } catch (error) {
-      if (!isBusy(error) || attempt >= RETRIES) throw error;
-      await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
-    }
-  }
-}
 
 /** What a file holds, in today's shape. `null` when there is no such file; throws when it cannot be understood. */
 async function read(path: string, options: { allowNewer?: boolean } = {}): Promise<PersistedState | null> {
@@ -135,16 +118,10 @@ export function createJsonStore({ dir, now = () => new Date() }: JsonStoreOption
     async save(state) {
       await mkdir(dir, { recursive: true });
       const temporary = `${file}.tmp`;
-      const handle = await open(temporary, 'w');
-      try {
-        // Keys only a newer version knows go back to the top of the file, where it left them.
-        const { extra, ...known } = state;
-        await handle.writeFile(`${JSON.stringify({ ...extra, ...known }, null, 2)}\n`, 'utf8');
-        // On the disk for real before it takes the old file's place.
-        await handle.sync();
-      } finally {
-        await handle.close();
-      }
+      // Keys only a newer version knows go back to the top of the file, where it left them.
+      const { extra, ...known } = state;
+      // On the disk for real before it takes the old file's place.
+      await writeToDisk(temporary, `${JSON.stringify({ ...extra, ...known }, null, 2)}\n`);
       await patiently(() => copyFile(file, previous)).catch((error: unknown) => {
         if (!isMissing(error)) throw error;
       });

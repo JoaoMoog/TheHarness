@@ -28,5 +28,11 @@ export function configureDataLocation(): void {
 
 export const dataDir = (): string => join(base(), 'dados');
 
+/**
+ * Where the AI engine is kept once downloaded. Not in "dados": it is a
+ * program, about 370 MB, and nothing in it is the person's.
+ */
+export const motorDir = (): string => join(base(), 'motor', 'copilot');
+
 /** One folder per capture, kept so a problem can be looked into afterwards. */
 export const diagnosticsDir = (): string => join(dataDir(), 'diagnostico');

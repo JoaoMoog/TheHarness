@@ -181,12 +181,12 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
 
   /* ------------------------------------------------------------- Copilot */
 
-  async function connectCopilot(): Promise<void> {
+  async function connectCopilot(input?: ConnectInput): Promise<void> {
     const ai = need(services.ai, 'connect');
     const signal = begin('copilot');
     write(connected.patchConnection(read(), 'copilot', { status: 'connecting', step: { kind: 'starting' }, detail: '' }));
     try {
-      const signedIn = await ai.signIn({ step: stepper('copilot', signal), signal });
+      const signedIn = await ai.signIn({ step: stepper('copilot', signal), signal, deviceCode: input?.deviceCode });
       if (signal.aborted) return;
       write(
         connected.patchConnection(read(), 'copilot', {
@@ -323,7 +323,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
   return {
     async connect(id, input) {
       if (id === 'azure') await connectAzure(input);
-      else await connectCopilot();
+      else await connectCopilot(input);
     },
 
     async disconnect(id) {
