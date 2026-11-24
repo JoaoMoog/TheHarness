@@ -46,7 +46,7 @@ test('a token is kept encrypted and is written nowhere in plain text', async () 
   let window = launched.window;
   await openAdministration(window);
 
-  const row = window.getByRole('heading', { level: 3, name: /Token pessoal do Azure DevOps/ }).locator('xpath=ancestor::div[contains(@class,"justify-between")][1]');
+  const row = window.getByRole('group', { name: /Token pessoal do Azure DevOps/ });
   await expect(row.getByText('Não guardado')).toBeVisible();
   await row.getByRole('button', { name: 'Trocar: Token pessoal do Azure DevOps' }).click();
   await row.getByRole('textbox').fill(TOKEN);
@@ -79,7 +79,7 @@ test('a token is kept encrypted and is written nowhere in plain text', async () 
   launched = await launchApp('ok', { dataDir });
   window = launched.window;
   await openAdministration(window);
-  const again = window.getByRole('heading', { level: 3, name: /Token pessoal do Azure DevOps/ }).locator('xpath=ancestor::div[contains(@class,"justify-between")][1]');
+  const again = window.getByRole('group', { name: /Token pessoal do Azure DevOps/ });
   await expect(again.getByText('Guardado, cifrado')).toBeVisible();
 
   // And Apagar forgets it.

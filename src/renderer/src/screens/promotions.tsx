@@ -11,6 +11,7 @@ import type { Tone } from '@/components/kit';
 import { useApp, useSystemFilter } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
+import { Table, TableBody, TableHeader, TableRow } from '@/components/ui/table';
 
 const STATUS_TONE: Record<PromotionStatus, Tone> = {
   'not-started': 'neutral',
@@ -103,9 +104,9 @@ function Board(): ReactNode {
       ) : (
         // A wide table scrolls inside its own frame; the page never scrolls sideways.
         <div tabIndex={0} role="region" aria-labelledby={headingId} className="relative overflow-x-auto pb-2">
-          <table className="w-full min-w-[46rem] border-collapse text-left">
-            <thead>
-              <tr className="text-sm text-muted-foreground">
+          <Table className="min-w-[46rem] text-left">
+            <TableHeader>
+              <TableRow className="text-caption text-muted-foreground hover:bg-transparent">
                 <th scope="col" className="px-5 py-2.5 font-medium">
                   {t.promotions.task}
                 </th>
@@ -115,13 +116,13 @@ function Board(): ReactNode {
                   </th>
                 ))}
                 <td className="px-5 py-2.5" />
-              </tr>
-            </thead>
-            <tbody>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {tasks.map((task) => {
                 const action = nextAction(task);
                 return (
-                  <tr key={task.id} className="border-t border-border align-top">
+                  <TableRow key={task.id} className="align-top">
                     <th scope="row" className="px-5 py-3.5 font-normal">
                       <a href={hrefFor(taskRoute(task))} className="group flex flex-col gap-0.5">
                         <span className="font-medium group-hover:underline">{task.title}</span>
@@ -143,11 +144,11 @@ function Board(): ReactNode {
                         </Button>
                       ) : null}
                     </td>
-                  </tr>
+                  </TableRow>
                 );
               })}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
     </Panel>

@@ -1,6 +1,7 @@
 import {
   ArrowUpFromLine,
   Brain,
+  CircleCheck,
   HardDrive,
   Inbox,
   LayoutDashboard,
@@ -14,7 +15,7 @@ import {
   Workflow,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { isScreenAvailable } from '@shared/rules/features';
 import { matchesShortcut } from '@shared/rules/shortcut';
@@ -23,6 +24,10 @@ import type { Route, ScreenId } from '@shared/routes';
 import { PickButton, PickedNotice } from '@/components/pick';
 import { Problems } from '@/components/problems';
 import { Button, Select, cx } from '@/components/kit';
+import { Kbd } from '@/components/ui/kbd';
+import { Separator } from '@/components/ui/separator';
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { Tooltip } from '@/components/ui/tooltip';
 import { useApp, useMediaQuery, useSystemFilter } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
@@ -61,7 +66,7 @@ function Brand(): ReactNode {
         <circle cx="14" cy="14" r="2.6" fill="var(--primary-foreground)" />
         <circle cx="21" cy="8.5" r="2.6" fill="var(--primary)" stroke="var(--primary-foreground)" strokeWidth="2" />
       </svg>
-      <span className="font-heading text-[1.125rem] leading-none font-bold tracking-[-0.01em]">{t.appName}</span>
+      <span className="font-heading text-[1.1875rem] leading-none font-bold tracking-[-0.02em] text-foreground">{t.appName}</span>
     </span>
   );
 }
@@ -85,15 +90,17 @@ function PlaceLink({
         aria-current={active ? 'page' : undefined}
         onClick={onNavigate}
         className={cx(
-          'relative flex h-10 items-center gap-3 rounded-md px-3',
-          active ? 'bg-card font-semibold text-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+          'relative flex h-9 items-center gap-3 rounded-md px-3 text-sm',
+          active
+            ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground'
+            : 'font-medium text-sidebar-foreground hover:bg-muted hover:text-foreground',
         )}
       >
-        {active ? <span aria-hidden className="absolute inset-y-2.5 left-0 w-[3px] rounded-full bg-primary" /> : null}
-        <Icon aria-hidden className="size-[1.125rem] shrink-0" />
+        {active ? <span aria-hidden className="absolute inset-y-2 -left-3 w-[3px] rounded-r-full bg-sidebar-primary" /> : null}
+        <Icon aria-hidden className={cx('size-[1.125rem] shrink-0', active ? 'text-sidebar-primary' : 'text-muted-foreground')} />
         <span className="min-w-0 flex-1 truncate">{place.label}</span>
         {badge && badge.count > 0 ? (
-          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground">
+          <span className="grid h-5 min-w-5 place-items-center rounded-md bg-sidebar-primary px-1.5 text-xs font-semibold text-sidebar-primary-foreground tabular-nums">
             <span aria-hidden>{badge.count}</span>
             <span className="sr-only">{badge.label}</span>
           </span>
@@ -123,7 +130,7 @@ function Places({ route, onNavigate }: { route: Route; onNavigate?: () => void }
     <>
       {/* A place that cannot work yet is not on the menu. */}
       <ul className="flex flex-col gap-0.5">{WORK.filter((place) => isScreenAvailable(place.section, features)).map(link)}</ul>
-      <hr className="my-3 border-border" />
+      <Separator className="my-3 bg-sidebar-border" />
       <ul className="flex flex-col gap-0.5">{SETUP.map(link)}</ul>
     </>
   );
@@ -138,7 +145,7 @@ function ConnectionLights(): ReactNode {
     return (
       <a
         href={hrefFor({ screen: 'connections' })}
-        className="flex items-center gap-2 rounded-md px-3 py-2 text-caption text-muted-foreground hover:bg-muted hover:text-foreground"
+        className="flex items-center gap-2 rounded-md border border-sidebar-border bg-background px-3 py-2.5 text-caption text-muted-foreground hover:border-border-strong hover:text-foreground"
       >
         <HardDrive aria-hidden className="size-4 shrink-0" />
         <span>{t.local.keptHere}</span>
@@ -149,7 +156,7 @@ function ConnectionLights(): ReactNode {
   return (
     <a
       href={hrefFor({ screen: 'connections' })}
-      className="flex flex-col gap-1.5 rounded-md px-3 py-2 text-caption text-muted-foreground hover:bg-muted hover:text-foreground"
+      className="flex flex-col gap-1.5 rounded-md border border-sidebar-border bg-background px-3 py-2.5 text-caption text-muted-foreground hover:border-border-strong hover:text-foreground"
     >
       {lights.map((connection) => (
         <span key={connection.id} className="flex items-center gap-2">
@@ -180,38 +187,85 @@ function SampleNotice(): ReactNode {
   const { snapshot } = useApp();
   if (!snapshot.isSampleData) return null;
   return (
-    <p className="mx-3 rounded-md border border-dashed border-border-strong px-3 py-2 text-caption text-muted-foreground">
-      <strong className="font-semibold text-foreground">{t.common.sampleData}.</strong> {t.common.sampleDataHint}
+    <p className="rounded-md bg-accent px-3 py-2.5 text-caption text-accent-foreground">
+      <strong className="font-semibold">{t.common.sampleData}.</strong> {t.common.sampleDataHint}
     </p>
   );
 }
 
 function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode {
   const { snapshot, systemId, setSystemId, open } = useApp();
-  const menu = useRef<HTMLDivElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  /** Set when a place was chosen: the new screen takes focus for its title, not the Menu button. */
+  const chose = useRef(false);
 
-  const closeMenu = (): void => {
-    const element = menu.current;
-    if (element?.matches(':popover-open')) element.hidePopover();
-  };
+  const search = (
+    <button
+      type="button"
+      onClick={() => open({ kind: 'search' })}
+      aria-label={t.topbar.search}
+      aria-keyshortcuts="Control+K"
+      className={cx(
+        'h-9 shrink-0 cursor-pointer items-center gap-2 rounded-md border border-border bg-background text-muted-foreground shadow-xs hover:border-border-strong hover:text-foreground',
+        isWide ? 'inline-flex w-72 px-3' : 'grid w-9 place-items-center',
+      )}
+    >
+      <Search aria-hidden className="size-4 shrink-0" />
+      {isWide ? (
+        <>
+          <span className="flex-1 text-left text-sm">{t.topbar.search}</span>
+          <Kbd>Ctrl K</Kbd>
+        </>
+      ) : null}
+    </button>
+  );
+
+  const capture = (
+    <Button
+      variant="primary"
+      icon={<NotebookPen aria-hidden className="size-4" />}
+      onClick={() => open({ kind: 'capture' })}
+      aria-label={t.topbar.capture}
+      className={isWide ? undefined : 'w-9 px-0'}
+    >
+      {isWide ? t.topbar.capture : null}
+    </Button>
+  );
 
   return (
-    <header className="gutter flex h-16 shrink-0 items-center gap-3 border-b border-border">
+    <header className="gutter flex h-16 shrink-0 items-center gap-3 border-b border-border bg-card">
       {isWide ? null : (
-        <nav aria-label={t.nav.label} className="flex items-center gap-3">
-          <button
-            type="button"
-            popovertarget="places"
-            aria-controls="places"
-            className="inline-flex h-10 items-center gap-2 rounded-md border border-border-strong bg-card px-3 font-medium hover:bg-muted"
+        <Sheet
+          open={menuOpen}
+          onOpenChange={(value) => {
+            setMenuOpen(value);
+            if (value) chose.current = false;
+          }}
+        >
+          <SheetTrigger asChild>
+            <Button icon={<Menu aria-hidden className="size-4" />}>{t.nav.menu}</Button>
+          </SheetTrigger>
+          <SheetContent
+            aria-describedby={undefined}
+            onCloseAutoFocus={(event) => {
+              if (chose.current) event.preventDefault();
+            }}
           >
-            <Menu aria-hidden className="size-4" />
-            <span>{t.nav.menu}</span>
-          </button>
-          <div ref={menu} id="places" popover="auto" className="places">
-            <Places route={route} onNavigate={closeMenu} />
-          </div>
-        </nav>
+            <SheetTitle className="sr-only">{t.nav.label}</SheetTitle>
+            <div className="flex h-16 shrink-0 items-center border-b border-sidebar-border px-5">
+              <Brand />
+            </div>
+            <nav id="places" aria-label={t.nav.label} className="flex-1 overflow-y-auto px-3 py-2">
+              <Places
+                route={route}
+                onNavigate={() => {
+                  chose.current = true;
+                  setMenuOpen(false);
+                }}
+              />
+            </nav>
+          </SheetContent>
+        </Sheet>
       )}
 
       {/* With no systems registered there is nothing to choose between. */}
@@ -225,7 +279,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
             value={systemId ?? ''}
             onChange={(event) => setSystemId(event.target.value || null)}
             wrapperClassName="max-w-[15rem] min-w-0 shrink"
-            className="border-border-strong font-medium"
+            className="font-medium"
           >
             <option value="">{t.topbar.allSystems}</option>
             {snapshot.systems.map((system) => (
@@ -237,36 +291,11 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
         </>
       )}
 
-      <button
-        type="button"
-        onClick={() => open({ kind: 'search' })}
-        aria-label={t.topbar.search}
-        aria-keyshortcuts="Control+K"
-        className={cx(
-          'h-10 shrink-0 items-center gap-2 rounded-md border border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground',
-          isWide ? 'inline-flex w-64 px-3' : 'grid w-10 place-items-center',
-        )}
-      >
-        <Search aria-hidden className="size-4 shrink-0" />
-        {isWide ? (
-          <>
-            <span className="flex-1 text-left">{t.topbar.search}</span>
-            <kbd className="rounded-md border border-border px-1.5 font-sans text-xs text-muted-foreground">Ctrl K</kbd>
-          </>
-        ) : null}
-      </button>
+      {isWide ? search : <Tooltip label={t.topbar.search}>{search}</Tooltip>}
 
       <div className="ml-auto flex items-center gap-2">
         {isWide ? <PickButton /> : null}
-        <Button
-          variant="primary"
-          icon={<NotebookPen aria-hidden className="size-4" />}
-          onClick={() => open({ kind: 'capture' })}
-          aria-label={t.topbar.capture}
-          className={isWide ? undefined : 'w-10 px-0'}
-        >
-          {isWide ? t.topbar.capture : null}
-        </Button>
+        {isWide ? capture : <Tooltip label={t.topbar.capture}>{capture}</Tooltip>}
       </div>
     </header>
   );
@@ -282,9 +311,10 @@ function Corner(): ReactNode {
         {toasts.map((toast) => (
           <p
             key={toast.id}
-            className="pointer-events-auto rounded-md border border-border bg-foreground px-4 py-3 text-sm font-medium text-background shadow-overlay"
+            className="pointer-events-auto flex items-start gap-2.5 rounded-lg border border-border bg-popover px-4 py-3 text-sm font-medium text-popover-foreground shadow-overlay"
           >
-            {toast.text}
+            <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+            <span>{toast.text}</span>
           </p>
         ))}
       </div>
@@ -347,17 +377,19 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   }, [open, captureShortcut]);
 
   return (
-    <div className={cx('grid h-full', isWide && 'grid-cols-[15.5rem_minmax(0,1fr)]')}>
+    <div className={cx('grid h-full', isWide && 'grid-cols-[16rem_minmax(0,1fr)]')}>
       {isWide ? (
-        <aside className="rail-gutter flex min-h-0 flex-col gap-4 overflow-y-auto border-r border-border py-4">
-          <a href={hrefFor({ screen: 'overview' })} className="flex h-8 items-center px-3">
+        <aside className="flex min-h-0 flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
+          <a href={hrefFor({ screen: 'overview' })} className="flex h-16 shrink-0 items-center border-b border-sidebar-border px-6">
             <Brand />
           </a>
-          <nav aria-label={t.nav.label} className="flex-1">
+          <nav aria-label={t.nav.label} className="flex-1 px-3 py-4">
             <Places route={route} />
           </nav>
-          <SampleNotice />
-          <ConnectionLights />
+          <div className="flex flex-col gap-3 px-3 pb-4">
+            <SampleNotice />
+            <ConnectionLights />
+          </div>
         </aside>
       ) : null}
 

@@ -68,7 +68,7 @@ function PlainRow({ variable }: { variable: Variable }): ReactNode {
   }
 
   return (
-    <form onSubmit={save} className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3 px-5 py-4">
+    <form onSubmit={save} role="group" aria-labelledby={labelId} className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3 px-5 py-4">
       <Name id={labelId} variable={variable} />
       <div className="flex w-full max-w-md flex-col gap-1.5 sm:w-auto sm:min-w-[26rem]">
         <div className="flex items-center gap-2">
@@ -132,7 +132,7 @@ function SecretRow({ variable }: { variable: Variable }): ReactNode {
   }
 
   return (
-    <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3 px-5 py-4">
+    <div role="group" aria-labelledby={labelId} className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3 px-5 py-4">
       <Name id={labelId} variable={variable} />
       <div className="flex w-full max-w-md flex-col gap-2 sm:w-auto sm:min-w-[26rem]">
         {editing ? (

@@ -10,6 +10,7 @@ import { Button, TextInput, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
+import { Checkbox } from '@/components/ui/checkbox';
 
 /**
  * Follow-ups ("pendências"): the adjustments somebody asked for along the way.
@@ -36,14 +37,13 @@ function PendingRow({
   return (
     <li className="flex items-start gap-3 px-5 py-3">
       <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={done}
-          onChange={(event) => {
+          onCheckedChange={(checked) => {
             onTick?.(item.id);
-            void api.setPendingDone(item.id, event.target.checked);
+            void api.setPendingDone(item.id, checked === true);
           }}
-          className="mt-1 size-4 shrink-0 accent-primary"
+          className="mt-0.5"
         />
         <span className={cx('min-w-0 whitespace-pre-line', done && 'text-muted-foreground line-through')}>{item.text}</span>
       </label>

@@ -5,6 +5,7 @@ import type { Settings } from '@shared/domain';
 import { shortcutFromPress } from '@shared/rules/shortcut';
 import { CaptureTestCard } from '@/components/capture-test';
 import { Button, Panel, ScreenHeader, Segmented, Switch, TextInput } from '@/components/kit';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useApp } from '@/lib/app';
 import { useThemeChoice } from '@/lib/theme';
 import { VariablesPanel } from './variables';
@@ -103,44 +104,25 @@ const TABS: ReadonlyArray<{ id: Tab; label: string }> = [
 /** "Geral" for how the app behaves; "Administração" for what it uses to connect. */
 export function SettingsScreen(): ReactNode {
   const [tab, setTab] = useState<Tab>('general');
-  const baseId = useId();
-
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
-    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
-    event.preventDefault();
-    const next = tab === 'general' ? 'admin' : 'general';
-    setTab(next);
-    document.getElementById(`${baseId}-${next}-tab`)?.focus();
-  }
 
   return (
     <>
       <ScreenHeader title={t.settings.title} />
-      <div role="tablist" aria-label={t.variables.tabs} onKeyDown={onKeyDown} className="flex gap-1 border-b border-border">
-        {TABS.map((each) => (
-          <button
-            key={each.id}
-            id={`${baseId}-${each.id}-tab`}
-            type="button"
-            role="tab"
-            aria-selected={tab === each.id}
-            aria-controls={`${baseId}-${each.id}-panel`}
-            tabIndex={tab === each.id ? 0 : -1}
-            onClick={() => setTab(each.id)}
-            className="-mb-px border-b-2 border-transparent px-4 py-2.5 font-medium text-muted-foreground hover:text-foreground aria-selected:border-primary aria-selected:text-foreground"
-          >
-            {each.label}
-          </button>
-        ))}
-      </div>
-      <div
-        id={`${baseId}-${tab}-panel`}
-        role="tabpanel"
-        aria-labelledby={`${baseId}-${tab}-tab`}
-        className="flex flex-col gap-5"
-      >
-        {tab === 'general' ? <GeneralSettings /> : <VariablesPanel />}
-      </div>
+      <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="flex flex-col gap-5">
+        <TabsList aria-label={t.variables.tabs}>
+          {TABS.map((each) => (
+            <TabsTrigger key={each.id} value={each.id}>
+              {each.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value="general" className="flex flex-col gap-5">
+          <GeneralSettings />
+        </TabsContent>
+        <TabsContent value="admin" className="flex flex-col gap-5">
+          <VariablesPanel />
+        </TabsContent>
+      </Tabs>
     </>
   );
 }

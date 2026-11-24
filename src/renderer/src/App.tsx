@@ -5,6 +5,7 @@ import { isScreenAvailable } from '@shared/rules/features';
 import { HOME } from '@shared/routes';
 import type { Route } from '@shared/routes';
 import { Shell } from '@/components/shell';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { Overlays } from '@/dialogs';
 import { AppProvider, useApp } from '@/lib/app';
 import { wireCaptureTest } from '@/lib/capture-test';
@@ -70,7 +71,9 @@ function Root(): ReactNode {
 export function App({ api }: { api: HarnessApi }): ReactNode {
   return (
     <AppProvider api={api}>
-      <Root />
+      <TooltipProvider>
+        <Root />
+      </TooltipProvider>
     </AppProvider>
   );
 }

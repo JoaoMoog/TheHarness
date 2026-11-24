@@ -10,6 +10,7 @@ import { CaptureFields, SOURCE_ICON } from '@/components/capture';
 import { readableCode } from '@/components/prevalidation';
 import { variableValue } from '@shared/rules/variables';
 import {
+  Disclosure,
   Avatar,
   Button,
   CancelButton,
@@ -25,6 +26,7 @@ import {
 } from '@/components/kit';
 import { useApp, useStartTask } from '@/lib/app';
 import { t } from '@/textos';
+import { Checkbox } from '@/components/ui/checkbox';
 
 /* ------------------------------------------------------ jotting it down */
 
@@ -92,10 +94,9 @@ function PreviewOfCard({ preview }: { preview: CardPreview }): ReactNode {
           </div>
         ))}
       </dl>
-      <details className="text-sm">
-        <summary className="cursor-pointer text-muted-foreground hover:text-foreground">{t.convert.preview.technical}</summary>
-        <pre className="mt-2 max-h-64 overflow-auto rounded-md bg-muted p-3 font-mono text-[0.75rem]">{preview.technical}</pre>
-      </details>
+      <Disclosure summary={t.convert.preview.technical}>
+        <pre className="max-h-64 overflow-auto rounded-md bg-muted p-3 font-mono text-[0.75rem]">{preview.technical}</pre>
+      </Disclosure>
     </section>
   );
 }
@@ -289,13 +290,11 @@ function ConvertForm({
       {features.prevalidate ? (
         <div className="flex flex-col gap-1.5 rounded-md border border-border px-4 py-3">
           <label htmlFor={prevalidateId} className="flex cursor-pointer items-center gap-3 font-medium">
-            <input
+            <Checkbox
               id={prevalidateId}
-              type="checkbox"
               checked={prevalidate && !readable.why}
               disabled={Boolean(readable.why)}
-              onChange={(event) => setPrevalidate(event.target.checked)}
-              className="size-4 shrink-0 accent-primary"
+              onCheckedChange={(checked) => setPrevalidate(checked === true)}
             />
             <Sparkles aria-hidden className="size-4 shrink-0 text-primary" />
             {t.convert.prevalidate}

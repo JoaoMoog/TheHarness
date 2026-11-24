@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, Clock, Info, TriangleAlert } from 'lucide-react';
+import { ChevronRight, CircleAlert, CircleCheck, Clock, Info, TriangleAlert } from 'lucide-react';
 import { createContext, forwardRef, useCallback, useContext, useId, useRef, useState } from 'react';
 import type { FormEvent, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
 import { initials } from '@shared/rules/naming';
@@ -8,6 +8,7 @@ import { Badge } from './ui/badge';
 import { Button as UiButton } from './ui/button';
 import type { ButtonProps as UiButtonProps } from './ui/button';
 import { Card } from './ui/card';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
@@ -161,6 +162,20 @@ export function PanelHeader({
 
 export function EmptyNote({ children }: { children: ReactNode }): ReactNode {
   return <p className="px-5 pb-5 text-muted-foreground">{children}</p>;
+}
+
+/** More detail, shown on request: a line that opens what is below it. */
+export function Disclosure({ summary, children, className }: { summary: ReactNode; children: ReactNode; className?: string }): ReactNode {
+  const [open, setOpen] = useState(false);
+  return (
+    <Collapsible open={open} onOpenChange={setOpen} className={cx('text-sm', className)}>
+      <CollapsibleTrigger className="group inline-flex cursor-pointer items-center gap-1 rounded-sm text-muted-foreground hover:text-foreground">
+        <ChevronRight aria-hidden className="size-4 shrink-0 transition-transform group-data-[state=open]:rotate-90" />
+        {summary}
+      </CollapsibleTrigger>
+      <CollapsibleContent className="mt-2">{children}</CollapsibleContent>
+    </Collapsible>
+  );
 }
 
 /* ----------------------------------------------------------- screen title */

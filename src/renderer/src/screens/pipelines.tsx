@@ -9,6 +9,7 @@ import { Button, Code, EmptyNote, Panel, PanelHeader, ScreenHeader, Select, Tag,
 import { useApp, useSystemFilter } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
+import { Table, TableBody, TableHeader, TableRow } from '@/components/ui/table';
 
 function latestRun(runs: readonly PipelineRun[], pipelineId: string): PipelineRun | undefined {
   return runs
@@ -93,9 +94,9 @@ function Stages({ pipeline }: { pipeline: Pipeline }): ReactNode {
         }
       />
       <div tabIndex={0} role="region" aria-labelledby={headingId} className="relative overflow-x-auto pb-2">
-        <table className="w-full min-w-[34rem] border-collapse text-left">
-          <thead>
-            <tr className="text-sm text-muted-foreground">
+        <Table className="min-w-[34rem] text-left">
+          <TableHeader>
+            <TableRow className="text-caption text-muted-foreground hover:bg-transparent">
               <th scope="col" className="px-5 py-2 font-medium">
                 {t.pipelines.simpleName}
               </th>
@@ -105,11 +106,11 @@ function Stages({ pipeline }: { pipeline: Pipeline }): ReactNode {
               <th scope="col" className="px-5 py-2 font-medium">
                 {t.pipelines.publishesTo}
               </th>
-            </tr>
-          </thead>
-          <tbody>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {stages.map((stage) => (
-              <tr key={stage.id} className="border-t border-border">
+              <TableRow key={stage.id}>
                 <th scope="row" className="px-5 py-2.5 font-medium">
                   {editing ? (
                     <TextInput
@@ -148,10 +149,10 @@ function Stages({ pipeline }: { pipeline: Pipeline }): ReactNode {
                     <span className="text-muted-foreground">{t.pipelines.doesNotPublish}</span>
                   )}
                 </td>
-              </tr>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </Panel>
   );

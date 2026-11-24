@@ -9,6 +9,7 @@ import { Button, CancelButton, EmptyNote, Field, Panel, ScreenHeader, Select, Mo
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
+import { Checkbox } from '@/components/ui/checkbox';
 
 /**
  * The second brain: what the person taught the AI, one note at a time. Every
@@ -218,17 +219,16 @@ export function TeachDialog({ noteId, systemId }: { noteId?: string; systemId?: 
               {repositories.map((repository) => (
                 <label
                   key={repository.id}
-                  className="flex cursor-pointer items-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm has-[:checked]:border-primary has-[:checked]:bg-accent"
+                  className="flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-accent has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring"
                 >
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={repositoryIds.includes(repository.id)}
-                    onChange={(event) =>
+                    onCheckedChange={(checked) =>
                       setRepositoryIds((current) =>
-                        event.target.checked ? [...current, repository.id] : current.filter((id) => id !== repository.id),
+                        checked === true ? [...current, repository.id] : current.filter((id) => id !== repository.id),
                       )
                     }
-                    className="size-4 accent-primary"
+                    className="focus-visible:outline-none"
                   />
                   {repository.name}
                 </label>

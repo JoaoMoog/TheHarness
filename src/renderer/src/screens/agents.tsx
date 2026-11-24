@@ -8,6 +8,7 @@ import { Panel, PanelHeader, Pill, ScreenHeader } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
+import { Progress } from '@/components/ui/progress';
 
 const AGENTS: ReadonlyArray<{ id: AgentId; icon: LucideIcon }> = [
   { id: 'organizer', icon: ListChecks },
@@ -20,7 +21,6 @@ const AGENTS: ReadonlyArray<{ id: AgentId; icon: LucideIcon }> = [
 function Usage(): ReactNode {
   const { snapshot } = useApp();
   const { used, allowance } = snapshot.aiUsage;
-  const share = Math.min(100, Math.round((used / allowance) * 100));
   return (
     <Panel className="flex flex-wrap items-center gap-x-10 gap-y-4 p-5">
       <div className="flex min-w-0 flex-col gap-1">
@@ -28,17 +28,13 @@ function Usage(): ReactNode {
         <p className="text-[2rem] leading-none font-semibold">{t.agents.usageValue(used, allowance)}</p>
       </div>
       <div className="flex min-w-0 flex-1 basis-64 flex-col gap-2">
-        <div
-          className="meter"
+        <Progress
           role="meter"
           aria-label={t.agents.usage}
-          aria-valuemin={0}
-          aria-valuemax={allowance}
-          aria-valuenow={used}
-          aria-valuetext={t.agents.usageValue(used, allowance)}
-        >
-          <span style={{ inlineSize: `${share}%` }} />
-        </div>
+          value={Math.min(used, allowance)}
+          max={allowance}
+          getValueLabel={() => t.agents.usageValue(used, allowance)}
+        />
         <p className="text-caption text-muted-foreground">{t.agents.usageNote}</p>
       </div>
     </Panel>

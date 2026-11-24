@@ -5,7 +5,7 @@ import type { Snapshot } from '@shared/api';
 import type { Finding, FindingSection, Prevalidation, Task } from '@shared/domain';
 import { timeAgo } from '@shared/format/dates';
 import { variableValue } from '@shared/rules/variables';
-import { Button, Panel, PanelHeader, Pill, Tag, TextArea, cx } from '@/components/kit';
+import { Button, Disclosure, Panel, PanelHeader, Pill, Tag, TextArea, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
@@ -262,14 +262,13 @@ function Result({ task, run }: { task: Task; run: Prevalidation }): ReactNode {
         );
       })}
       {used.length > 0 ? (
-        <details className="border-t border-border px-5 py-3.5 text-sm">
-          <summary className="cursor-pointer text-muted-foreground hover:text-foreground">{t.prevalidation.usedNotes(used.length)}</summary>
-          <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5">
+        <Disclosure summary={t.prevalidation.usedNotes(used.length)} className="border-t border-border px-5 py-3.5">
+          <ul className="flex list-disc flex-col gap-1.5 pl-5">
             {used.map((note) => (
               <li key={note.id}>{note.text}</li>
             ))}
           </ul>
-        </details>
+        </Disclosure>
       ) : null}
     </>
   );

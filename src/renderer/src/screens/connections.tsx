@@ -6,10 +6,13 @@ import { ENVIRONMENT_ORDER } from '@shared/domain';
 import type { ConnectableId, Connection, ConnectionId, ConnectionStatus, RepositoryDef, SystemDef } from '@shared/domain';
 import { timeAgo } from '@shared/format/dates';
 import { variableValue } from '@shared/rules/variables';
-import { Button, Code, Field, Panel, Pill, ScreenHeader, Select, Switch, TextInput, cx } from '@/components/kit';
+import { Button, Code, Disclosure, Field, Panel, Pill, ScreenHeader, Select, Switch, TextInput, cx } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Progress } from '@/components/ui/progress';
+import { Table, TableBody, TableHeader, TableRow } from '@/components/ui/table';
 
 const ICON: Record<ConnectionId, LucideIcon> = {
   copilot: Sparkles,
@@ -114,21 +117,20 @@ function Step({ connection }: { connection: Connection & { id: ConnectableId } }
               key={project.name}
               className={cx(
                 'flex items-center gap-3 rounded-md border border-border px-3.5 py-2.5',
-                'has-[:checked]:border-primary has-[:checked]:bg-accent',
+                'has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-accent',
                 'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary',
                 project.chosen ? 'cursor-default' : 'cursor-pointer hover:border-border-strong',
               )}
             >
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={chosen.includes(project.name)}
                 disabled={project.chosen}
-                onChange={(event) =>
+                onCheckedChange={(checked) =>
                   setChosen((current) =>
-                    event.target.checked ? [...current, project.name] : current.filter((name) => name !== project.name),
+                    checked === true ? [...current, project.name] : current.filter((name) => name !== project.name),
                   )
                 }
-                className="size-4 shrink-0 accent-primary focus-visible:outline-none"
+                className="focus-visible:outline-none"
               />
               <span className="min-w-0 flex-1 font-medium">{project.name}</span>
               {project.chosen ? <span className="text-caption text-muted-foreground">{t.connections.step.alreadySystem}</span> : null}
@@ -191,9 +193,7 @@ function Step({ connection }: { connection: Connection & { id: ConnectableId } }
     return (
       <div className="flex flex-col gap-2">
         <p className="text-sm text-muted-foreground">{said}</p>
-        <div className="meter" role="progressbar" aria-label={said} aria-valuemin={0} aria-valuemax={100} aria-valuenow={step.percent}>
-          <span style={{ inlineSize: `${step.percent}%` }} />
-        </div>
+        <Progress aria-label={said} value={step.percent} />
         <div>{cancel}</div>
       </div>
     );
@@ -360,9 +360,8 @@ function RepositoriesCard({ connection }: { connection: Connection }): ReactNode
           {connection.detail ? <p className="[overflow-wrap:anywhere]">{t.connections.repositories.searchedIn(connection.detail)}</p> : null}
         </div>
         {repositories.length > 0 ? (
-          <details className="text-sm">
-            <summary className="cursor-pointer text-muted-foreground hover:text-foreground">{t.connections.repositories.list}</summary>
-            <ul className="mt-2 flex flex-col gap-1.5">
+          <Disclosure summary={t.connections.repositories.list}>
+            <ul className="flex flex-col gap-1.5">
               {repositories.map((repository) => (
                 <li key={repository.id} className="flex flex-wrap items-baseline gap-x-2">
                   <span className="font-medium">{repository.name}</span>
@@ -377,7 +376,7 @@ function RepositoriesCard({ connection }: { connection: Connection }): ReactNode
                 </li>
               ))}
             </ul>
-          </details>
+          </Disclosure>
         ) : null}
         <div>
           <Button size="sm" busy={busy} icon={<RefreshCw aria-hidden className="size-4" />} onClick={() => void findAgain()}>
@@ -453,7 +452,7 @@ function RepositoryRow({ repository }: { repository: RepositoryDef }): ReactNode
 
   const input = 'h-9 min-w-28 font-mono text-caption';
   return (
-    <tr className="border-t border-border align-middle">
+    <TableRow className="align-middle">
       <th scope="row" className="px-5 py-2.5 text-left font-medium">
         <span className="flex flex-col">
           {repository.name}
@@ -494,7 +493,7 @@ function RepositoryRow({ repository }: { repository: RepositoryDef }): ReactNode
           {t.common.save}
         </Button>
       </td>
-    </tr>
+    </TableRow>
   );
 }
 
@@ -603,12 +602,12 @@ function SystemCard({ system }: { system: SystemDef }): ReactNode {
 
       {repositories.length > 0 ? (
         <div tabIndex={0} role="region" aria-labelledby={tableId} className="relative overflow-x-auto border-t border-border pb-2">
-          <table className={cx('w-full border-collapse', features.pipelines ? 'min-w-[50rem]' : 'min-w-[32rem]')}>
+          <Table className={features.pipelines ? 'min-w-[50rem]' : 'min-w-[32rem]'}>
             <caption id={tableId} className="sr-only">
               {t.connections.repository}: {system.name}
             </caption>
-            <thead>
-              <tr className="text-left text-sm text-muted-foreground">
+            <TableHeader>
+              <TableRow className="text-left text-caption text-muted-foreground hover:bg-transparent">
                 <th scope="col" className="px-5 py-2.5 font-medium">
                   {t.connections.repository}
                 </th>
@@ -621,14 +620,14 @@ function SystemCard({ system }: { system: SystemDef }): ReactNode {
                   </th>
                 ))}
                 <td className="px-5 py-2.5" />
-              </tr>
-            </thead>
-            <tbody>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {repositories.map((repository) => (
                 <RepositoryRow key={repository.id} repository={repository} />
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       ) : null}
     </Panel>

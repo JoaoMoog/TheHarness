@@ -8,6 +8,7 @@ import { Button, CancelButton, Code, Field, Modal, TextInput, ToneIcon, closeDia
 import { useApp } from '@/lib/app';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
+import { Checkbox } from '@/components/ui/checkbox';
 
 /* ------------------------------------------------------- starting a task */
 
@@ -71,15 +72,14 @@ function StartForm({
                 key={repository.id}
                 className={cx(
                   'flex cursor-pointer items-start gap-3 rounded-md border border-border px-3.5 py-3 hover:border-border-strong',
-                  'has-[:checked]:border-primary has-[:checked]:bg-accent',
+                  'has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-accent',
                   'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary',
                 )}
               >
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={selected.includes(repository.id)}
-                  onChange={(event) => toggle(repository.id, event.target.checked)}
-                  className="mt-1 size-4 shrink-0 accent-primary focus-visible:outline-none"
+                  onCheckedChange={(checked) => toggle(repository.id, checked === true)}
+                  className="mt-0.5 focus-visible:outline-none"
                 />
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className="font-medium">{repository.name}</span>
