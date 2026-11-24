@@ -140,17 +140,17 @@ export function PickDemoDialog(): ReactNode {
       <div className="flex flex-col gap-4">
         {window.desktop ? (
           // Inside the installed app the real thing is one screen away, still as a test.
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl bg-muted px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md bg-muted px-4 py-3">
             <p className="min-w-0 flex-1 basis-64 text-sm text-muted-foreground">{t.pick.demoIntroDesktop}</p>
             <Button size="sm" onClick={(event) => closeDialogThen(event.currentTarget, () => navigate({ screen: 'settings' }))}>
               {t.pick.demoOpenTest}
             </Button>
           </div>
         ) : (
-          <p className="rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground">{t.pick.demoIntro}</p>
+          <p className="rounded-md bg-muted px-4 py-3 text-sm text-muted-foreground">{t.pick.demoIntro}</p>
         )}
         <p className="text-sm font-medium">{t.pick.demoHint}</p>
-        <ul aria-label={t.pick.demoChat} className="flex flex-col gap-1 rounded-xl border border-border bg-background p-2">
+        <ul aria-label={t.pick.demoChat} className="flex flex-col gap-1 rounded-md border border-border bg-background p-2">
           {DEMO_MESSAGES.map((message, index) => (
             <li key={message.id}>
               <button
@@ -160,7 +160,7 @@ export function PickDemoDialog(): ReactNode {
                 aria-label={`${t.pick.demoPick(message.from)}: ${message.text}`}
                 onClick={(event) => void pick(message, event.currentTarget)}
                 className={cx(
-                  'flex w-full cursor-crosshair flex-col gap-0.5 rounded-lg px-3 py-2 text-left',
+                  'flex w-full cursor-crosshair flex-col gap-0.5 rounded-md px-3 py-2 text-left',
                   'hover:bg-accent hover:outline-2 hover:outline-primary',
                 )}
               >
@@ -168,7 +168,7 @@ export function PickDemoDialog(): ReactNode {
                   <span id={`author-${message.id}`} className="text-sm font-semibold">
                     {message.from}
                   </span>
-                  <time id={`timestamp-${message.id}`} className="text-[0.8125rem] text-muted-foreground">
+                  <time id={`timestamp-${message.id}`} className="text-caption text-muted-foreground">
                     {message.time}
                   </time>
                 </span>

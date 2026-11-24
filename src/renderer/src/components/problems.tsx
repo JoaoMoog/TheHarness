@@ -40,8 +40,8 @@ export function Problems(): ReactNode {
           role="alert"
           className={
             toneOf(problem) === 'danger'
-              ? 'flex flex-wrap items-start gap-x-3 gap-y-2 rounded-xl bg-destructive-soft px-4 py-3'
-              : 'flex flex-wrap items-start gap-x-3 gap-y-2 rounded-xl bg-warning-soft px-4 py-3'
+              ? 'flex flex-wrap items-start gap-x-3 gap-y-2 rounded-md bg-destructive-soft px-4 py-3'
+              : 'flex flex-wrap items-start gap-x-3 gap-y-2 rounded-md bg-warning-soft px-4 py-3'
           }
         >
           <ToneIcon tone={toneOf(problem)} className="mt-0.5" />

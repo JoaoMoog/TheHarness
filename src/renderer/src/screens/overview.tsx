@@ -145,7 +145,7 @@ function Doing({ overview, snapshot, now }: { overview: Overview; snapshot: Snap
         count={overview.doing.length}
         note={
           overview.overLimit ? (
-            <span className="inline-flex items-center gap-1 text-[0.8125rem] text-muted-foreground">
+            <span className="inline-flex items-center gap-1 text-caption text-muted-foreground">
               <ToneIcon tone="warn" className="size-3.5" />
               {t.overview.overLimit(limit)}
             </span>
@@ -170,7 +170,7 @@ function Doing({ overview, snapshot, now }: { overview: Overview; snapshot: Snap
                       </a>
                     </h3>
                     <p className="text-sm text-muted-foreground">{item.note ? `“${item.note}”` : t.overview.doing.noNote}</p>
-                    <p className="text-[0.8125rem] text-muted-foreground">
+                    <p className="text-caption text-muted-foreground">
                       {[timeAgo(item.at, now), pending > 0 ? t.pending.count(pending) : null].filter(Boolean).join(' · ')}
                     </p>
                   </div>
@@ -220,7 +220,7 @@ export function OverviewScreen(): ReactNode {
         {overview.newRequests > 0 ? (
           <a
             href={hrefFor({ screen: 'inbox' })}
-            className="inline-flex items-center gap-2 self-start rounded-lg px-1 text-sm text-muted-foreground hover:text-foreground hover:underline"
+            className="inline-flex items-center gap-2 self-start rounded-md px-1 text-sm text-muted-foreground hover:text-foreground hover:underline"
           >
             <Inbox aria-hidden className="size-4 shrink-0" />
             {t.tasks.inboxWaiting(overview.newRequests)}

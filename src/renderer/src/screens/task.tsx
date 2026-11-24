@@ -46,7 +46,7 @@ const DOCUMENT_ICON: Record<DocumentKind, typeof FileText> = {
 
 function AiNote(): ReactNode {
   return (
-    <span className="inline-flex items-center gap-1 text-[0.8125rem] text-muted-foreground">
+    <span className="inline-flex items-center gap-1 text-caption text-muted-foreground">
       <Sparkles aria-hidden className="size-3.5" />
       {t.common.aiCost}
     </span>
@@ -251,7 +251,7 @@ function Journey({ task }: { task: Task }): ReactNode {
         <RouteLine task={task} now={now} />
       </div>
       {task.mixedChanges ? (
-        <p className="mx-5 mb-4 flex items-start gap-2.5 rounded-xl bg-destructive-soft px-4 py-3">
+        <p className="mx-5 mb-4 flex items-start gap-2.5 rounded-md bg-destructive-soft px-4 py-3">
           <ToneIcon tone="danger" className="mt-0.5" />
           <span>{t.tasks.detail.mixedChanges(task.mixedChanges.count, task.mixedChanges.author)}</span>
         </p>
@@ -328,7 +328,7 @@ function WhereIStopped({ task }: { task: Task }): ReactNode {
 
   if (editing) {
     return (
-      <form onSubmit={save} className="flex flex-col gap-3 rounded-2xl bg-accent px-5 py-4">
+      <form onSubmit={save} className="flex flex-col gap-3 rounded-lg bg-accent px-5 py-4">
         <label htmlFor={fieldId} className="font-heading text-sm font-semibold text-accent-foreground">
           {t.tasks.detail.whereIStopped}
         </label>
@@ -344,7 +344,7 @@ function WhereIStopped({ task }: { task: Task }): ReactNode {
           onKeyDown={onKeyDown}
         />
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <span className="mr-auto text-[0.8125rem] text-muted-foreground">{s.keys}</span>
+          <span className="mr-auto text-caption text-muted-foreground">{s.keys}</span>
           <Button variant="ghost" onClick={stop}>
             {t.common.cancel}
           </Button>
@@ -357,13 +357,13 @@ function WhereIStopped({ task }: { task: Task }): ReactNode {
   }
 
   return (
-    <section className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl bg-accent px-5 py-4">
+    <section className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg bg-accent px-5 py-4">
       <div className="min-w-0 flex-1 basis-72">
         <h2 className="text-sm font-semibold text-accent-foreground">{t.tasks.detail.whereIStopped}</h2>
         {task.stoppedAt ? (
           <>
             <p className="mt-1 text-[1.0625rem] leading-snug whitespace-pre-line">“{task.stoppedAt.note}”</p>
-            <p className="mt-1 text-[0.8125rem] text-muted-foreground">{timeAgo(task.stoppedAt.at, now)}</p>
+            <p className="mt-1 text-caption text-muted-foreground">{timeAgo(task.stoppedAt.at, now)}</p>
           </>
         ) : (
           <p className="mt-1 text-muted-foreground">{s.prompt}</p>
@@ -469,7 +469,7 @@ function Documents({ task }: { task: Task }): ReactNode {
                 <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-medium">{document.title}</span>
-                  <span className="text-[0.8125rem] text-muted-foreground">
+                  <span className="text-caption text-muted-foreground">
                     {t.documentKind[document.kind]} · {timeAgo(document.updatedAt, now)}
                   </span>
                 </span>
@@ -492,7 +492,7 @@ function History({ task }: { task: Task }): ReactNode {
           <li key={`${entry.at}-${entry.text}`} className="relative flex flex-col gap-0.5 pl-5">
             <span aria-hidden className="absolute top-2 left-0 size-2 rounded-full bg-border-strong" />
             <span>{entry.text}</span>
-            <span className="text-[0.8125rem] text-muted-foreground">{timeAgo(entry.at, now)}</span>
+            <span className="text-caption text-muted-foreground">{timeAgo(entry.at, now)}</span>
           </li>
         ))}
       </ol>
@@ -508,7 +508,7 @@ function Review({ task }: { task: Task }): ReactNode {
       {task.review.summary ? (
         <div className="flex flex-col gap-1 px-5 pb-5">
           <p>{task.review.summary}</p>
-          {task.review.at ? <p className="text-[0.8125rem] text-muted-foreground">{timeAgo(task.review.at, now)}</p> : null}
+          {task.review.at ? <p className="text-caption text-muted-foreground">{timeAgo(task.review.at, now)}</p> : null}
         </div>
       ) : (
         <div className="pb-2" />

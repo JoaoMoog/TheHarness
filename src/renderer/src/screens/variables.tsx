@@ -76,7 +76,7 @@ function PlainRow({ variable }: { variable: Variable }): ReactNode {
             aria-labelledby={labelId}
             aria-describedby={problem ? problemId : undefined}
             aria-invalid={problem ? true : undefined}
-            className="min-w-0 flex-1 font-mono text-[0.8125rem]"
+            className="min-w-0 flex-1 font-mono text-caption"
             value={draft}
             placeholder={def?.fallback ? `${def.fallback} (${t.variables.auto})` : def?.example}
             spellCheck={false}
@@ -94,7 +94,7 @@ function PlainRow({ variable }: { variable: Variable }): ReactNode {
             </Button>
           </p>
         ) : null}
-        <p id={problemId} aria-live="polite" className="text-[0.8125rem] text-destructive empty:hidden">
+        <p id={problemId} aria-live="polite" className="text-caption text-destructive empty:hidden">
           {problem}
         </p>
       </div>
@@ -140,7 +140,7 @@ function SecretRow({ variable }: { variable: Variable }): ReactNode {
             <TextInput
               type="password"
               aria-labelledby={labelId}
-              className="min-w-0 flex-1 font-mono text-[0.8125rem]"
+              className="min-w-0 flex-1 font-mono text-caption"
               placeholder={t.variables.secretPlaceholder}
               autoComplete="off"
               autoFocus
@@ -174,7 +174,7 @@ function SecretRow({ variable }: { variable: Variable }): ReactNode {
             ) : null}
           </div>
         )}
-        {canKeep ? null : <p className="text-[0.8125rem] text-muted-foreground">{t.variables.secretOnlyDesktop}</p>}
+        {canKeep ? null : <p className="text-caption text-muted-foreground">{t.variables.secretOnlyDesktop}</p>}
       </div>
     </div>
   );
@@ -261,7 +261,7 @@ export function PasteVariablesDialog(): ReactNode {
           <TextArea
             id={`${formId}-text`}
             data-autofocus
-            className="min-h-48 font-mono text-[0.8125rem]"
+            className="min-h-48 font-mono text-caption"
             spellCheck={false}
             value={text}
             onChange={(event) => setText(event.target.value)}

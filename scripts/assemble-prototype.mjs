@@ -10,7 +10,7 @@ const at = (path) => fileURLToPath(new URL(path, import.meta.url));
 const REACT_VERSION = JSON.parse(readFileSync(at('../package.json'), 'utf8')).devDependencies.react;
 const CDN = 'https://cdnjs.cloudflare.com/ajax/libs';
 const FONTS =
-  'https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Overpass:wght@500..800&family=Overpass+Mono:wght@400..600&display=swap';
+  'https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Manrope:wght@500..800&family=JetBrains+Mono:wght@400..600&display=swap';
 
 const css = readFileSync(at('../dist-prototype/prototype.css'), 'utf8');
 // An inline script ends at the first closing tag it contains, wherever it is.

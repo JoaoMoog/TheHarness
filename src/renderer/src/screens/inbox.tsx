@@ -42,7 +42,7 @@ function Request({ item }: { item: InboxItem }): ReactNode {
         )}
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="font-semibold">{item.from ?? t.inbox.unnamed[item.source]}</span>
-          <span className="inline-flex items-center gap-1.5 text-[0.8125rem] text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5 text-caption text-muted-foreground">
             {item.from ? (
               <>
                 <SourceIcon aria-hidden className="size-3.5 text-muted-foreground" />
@@ -63,14 +63,14 @@ function Request({ item }: { item: InboxItem }): ReactNode {
           aria-label={t.pending.printOf(suggestTitle(item.text))}
           title={t.pending.seePrint}
           onClick={() => open({ kind: 'image', image, caption: suggestTitle(item.text) })}
-          className="self-start overflow-hidden rounded-lg border border-border hover:border-border-strong"
+          className="self-start overflow-hidden rounded-md border border-border hover:border-border-strong"
         >
           <img src={image.src} alt="" className="max-h-28 max-w-full object-cover object-left-top" />
         </button>
       ) : null}
 
       {item.suggestion ? (
-        <div className="flex flex-col gap-2 rounded-xl bg-accent p-4">
+        <div className="flex flex-col gap-2 rounded-md bg-accent p-4">
           <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-accent-foreground">
             <Sparkles aria-hidden className="size-4" />
             {t.inbox.suggestion}
@@ -103,7 +103,7 @@ function Request({ item }: { item: InboxItem }): ReactNode {
         <Button variant="ghost" onClick={discard}>
           {t.inbox.discard}
         </Button>
-        {item.suggestion || !features.organize ? null : <span className="text-[0.8125rem] text-muted-foreground">{t.common.aiCost}</span>}
+        {item.suggestion || !features.organize ? null : <span className="text-caption text-muted-foreground">{t.common.aiCost}</span>}
       </footer>
     </Panel>
   );

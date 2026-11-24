@@ -85,7 +85,7 @@ function PlaceLink({
         aria-current={active ? 'page' : undefined}
         onClick={onNavigate}
         className={cx(
-          'relative flex h-10 items-center gap-3 rounded-[10px] px-3',
+          'relative flex h-10 items-center gap-3 rounded-md px-3',
           active ? 'bg-card font-semibold text-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
         )}
       >
@@ -138,7 +138,7 @@ function ConnectionLights(): ReactNode {
     return (
       <a
         href={hrefFor({ screen: 'connections' })}
-        className="flex items-center gap-2 rounded-[10px] px-3 py-2 text-[0.8125rem] text-muted-foreground hover:bg-muted hover:text-foreground"
+        className="flex items-center gap-2 rounded-md px-3 py-2 text-caption text-muted-foreground hover:bg-muted hover:text-foreground"
       >
         <HardDrive aria-hidden className="size-4 shrink-0" />
         <span>{t.local.keptHere}</span>
@@ -149,7 +149,7 @@ function ConnectionLights(): ReactNode {
   return (
     <a
       href={hrefFor({ screen: 'connections' })}
-      className="flex flex-col gap-1.5 rounded-[10px] px-3 py-2 text-[0.8125rem] text-muted-foreground hover:bg-muted hover:text-foreground"
+      className="flex flex-col gap-1.5 rounded-md px-3 py-2 text-caption text-muted-foreground hover:bg-muted hover:text-foreground"
     >
       {lights.map((connection) => (
         <span key={connection.id} className="flex items-center gap-2">
@@ -180,7 +180,7 @@ function SampleNotice(): ReactNode {
   const { snapshot } = useApp();
   if (!snapshot.isSampleData) return null;
   return (
-    <p className="mx-3 rounded-[10px] border border-dashed border-border-strong px-3 py-2 text-[0.8125rem] text-muted-foreground">
+    <p className="mx-3 rounded-md border border-dashed border-border-strong px-3 py-2 text-caption text-muted-foreground">
       <strong className="font-semibold text-foreground">{t.common.sampleData}.</strong> {t.common.sampleDataHint}
     </p>
   );
@@ -203,7 +203,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
             type="button"
             popovertarget="places"
             aria-controls="places"
-            className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-border-strong bg-card px-3 font-medium hover:bg-muted"
+            className="inline-flex h-10 items-center gap-2 rounded-md border border-border-strong bg-card px-3 font-medium hover:bg-muted"
           >
             <Menu aria-hidden className="size-4" />
             <span>{t.nav.menu}</span>
@@ -242,7 +242,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
         aria-label={t.topbar.search}
         aria-keyshortcuts="Control+K"
         className={cx(
-          'h-10 shrink-0 items-center gap-2 rounded-[10px] border border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground',
+          'h-10 shrink-0 items-center gap-2 rounded-md border border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground',
           isWide ? 'inline-flex w-64 px-3' : 'grid w-10 place-items-center',
         )}
       >
@@ -281,7 +281,7 @@ function Corner(): ReactNode {
         {toasts.map((toast) => (
           <p
             key={toast.id}
-            className="pointer-events-auto rounded-xl border border-border bg-foreground px-4 py-3 text-sm font-medium text-background shadow-overlay"
+            className="pointer-events-auto rounded-md border border-border bg-foreground px-4 py-3 text-sm font-medium text-background shadow-overlay"
           >
             {toast.text}
           </p>

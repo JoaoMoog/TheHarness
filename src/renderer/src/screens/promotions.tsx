@@ -52,7 +52,7 @@ function Cell({ task, environment, now }: { task: Task; environment: Environment
   return (
     <span className="flex flex-col items-start gap-1">
       <Pill tone={STATUS_TONE[promotion.status]}>{t.promotionStatus[promotion.status]}</Pill>
-      {client ? <span className="text-[0.8125rem] text-muted-foreground">{client}</span> : null}
+      {client ? <span className="text-caption text-muted-foreground">{client}</span> : null}
     </span>
   );
 }

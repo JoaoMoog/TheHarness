@@ -31,15 +31,15 @@ function PipelineList({ pipelines, selectedId }: { pipelines: Pipeline[]; select
                 href={hrefFor({ screen: 'pipelines', pipelineId: pipeline.id })}
                 aria-current={selected ? 'true' : undefined}
                 className={cx(
-                  'flex flex-col gap-1 rounded-xl px-3 py-2.5',
+                  'flex flex-col gap-1 rounded-md px-3 py-2.5',
                   selected ? 'bg-muted' : 'hover:bg-muted',
                 )}
               >
                 <span className={cx('[overflow-wrap:anywhere]', selected ? 'font-semibold' : 'font-medium')}>
                   {pipeline.name}
                 </span>
-                {systemId === null && system ? <span className="text-[0.8125rem] text-muted-foreground">{system.name}</span> : null}
-                <span className="flex flex-wrap items-center gap-2 text-[0.8125rem] text-muted-foreground">
+                {systemId === null && system ? <span className="text-caption text-muted-foreground">{system.name}</span> : null}
+                <span className="flex flex-wrap items-center gap-2 text-caption text-muted-foreground">
                   {run ? <RunStatusPill status={run.status} /> : null}
                   {run ? timeAgo(run.startedAt, now) : t.pipelines.neverRan}
                 </span>

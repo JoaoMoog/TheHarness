@@ -115,6 +115,88 @@ describe('theme colours', () => {
     for (const name of Object.keys(chosenDark)) expect(light, `${name} has no light value`).toHaveProperty(name);
   });
 
+  /** Relative luminance of `#rrggbb`, as WCAG defines it. */
+  function luminance(hex: string): number {
+    const channel = (at: number): number => {
+      const value = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+  }
+
+  function contrast(a: string, b: string): number {
+    const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+    return (light + 0.05) / (dark + 0.05);
+  }
+
+  /** Text on its backgrounds needs 4.5:1; borders of fields and the focus ring need 3:1. */
+  const TEXT: Array<[string, string]> = [
+    ['--foreground', '--background'],
+    ['--foreground', '--card'],
+    ['--foreground', '--muted'],
+    ['--foreground', '--accent'],
+    ['--card-foreground', '--card'],
+    ['--popover-foreground', '--popover'],
+    ['--muted-foreground', '--background'],
+    ['--muted-foreground', '--card'],
+    ['--muted-foreground', '--muted'],
+    ['--muted-foreground', '--accent'],
+    ['--primary-foreground', '--primary'],
+    ['--primary-foreground', '--primary-hover'],
+    ['--primary', '--card'],
+    ['--primary', '--background'],
+    ['--accent-foreground', '--accent'],
+    ['--secondary-foreground', '--secondary'],
+    ['--destructive-foreground', '--destructive'],
+    ['--destructive', '--card'],
+    ['--destructive', '--destructive-soft'],
+    ['--success', '--card'],
+    ['--success', '--success-soft'],
+    ['--warning', '--card'],
+    ['--warning', '--warning-soft'],
+    ['--foreground', '--success-soft'],
+    ['--foreground', '--warning-soft'],
+    ['--foreground', '--destructive-soft'],
+    ['--sidebar-foreground', '--sidebar'],
+    ['--sidebar-accent-foreground', '--sidebar-accent'],
+    ['--sidebar-primary-foreground', '--sidebar-primary'],
+  ];
+  const UI: Array<[string, string]> = [
+    ['--input', '--card'],
+    ['--input', '--background'],
+    ['--input', '--muted'],
+    ['--ring', '--background'],
+    ['--ring', '--card'],
+    ['--ring', '--popover'],
+    ['--primary', '--background'],
+  ];
+
+  for (const [theme, values] of [
+    ['light', light],
+    ['dark', chosenDark],
+  ] as const) {
+    it(`reads well in the ${theme} theme (WCAG AA)`, () => {
+      const failing: string[] = [];
+      for (const [pairs, minimum] of [
+        [TEXT, 4.5],
+        [UI, 3],
+      ] as const) {
+        for (const [front, back] of pairs) {
+          const ratio = contrast(values[front]!, values[back]!);
+          if (!(ratio >= minimum)) failing.push(`${front} on ${back}: ${ratio.toFixed(2)} (needs ${minimum})`);
+        }
+      }
+      expect(failing).toEqual([]);
+    });
+  }
+
+  it('paints the desktop window in the page background while it loads', () => {
+    const main = readFileSync(fileURLToPath(new URL('../../src/main/index.ts', import.meta.url)), 'utf8');
+    const [, dark, lightColour] = /shouldUseDarkColors \? '(#[0-9a-fA-F]{6})' : '(#[0-9a-fA-F]{6})'/.exec(main) ?? [];
+    expect(dark?.toLowerCase()).toBe(chosenDark['--background']);
+    expect(lightColour?.toLowerCase()).toBe(light['--background']);
+  });
+
   it('uses only colours the theme defines', () => {
     // Every other colour utility, `text-white` included, produces no CSS at all: the theme starts from nothing.
     const defined = new Set([...css.matchAll(/--color-([\w-]+):/g)].map((match) => match[1]!));

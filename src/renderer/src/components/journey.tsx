@@ -75,7 +75,7 @@ export function RouteLine({ task, now }: { task: Task; now: Date }): ReactNode {
                 <span className="sr-only">: {t.route.state[step.state]}</span>
               </span>
               {step.detail ? (
-                <span className="text-[0.8125rem] leading-snug text-muted-foreground">{routeDetailText(step.detail, now)}</span>
+                <span className="text-caption leading-snug text-muted-foreground">{routeDetailText(step.detail, now)}</span>
               ) : null}
             </span>
           </li>

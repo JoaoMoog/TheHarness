@@ -1,5 +1,4 @@
 import '@fontsource-variable/inter';
-import '@fontsource-variable/overpass';
 import './styles/app.css';
 import { StrictMode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';

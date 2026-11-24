@@ -43,7 +43,7 @@ function CardHeader({ connection }: { connection: Connection }): ReactNode {
   return (
     <div className="flex items-start justify-between gap-3">
       <span className="flex min-w-0 items-center gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground">
+        <span className="grid size-10 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
           <Icon aria-hidden className="size-5" />
         </span>
         <span className="flex min-w-0 flex-col">
@@ -62,7 +62,7 @@ function Problem({ connection }: { connection: Connection }): ReactNode {
   if (!connection.problem) return null;
   const [title, todo] = t.connections.problem[connection.problem.kind];
   return (
-    <div role="alert" className="flex flex-col gap-1.5 rounded-xl bg-warning-soft px-4 py-3 text-sm">
+    <div role="alert" className="flex flex-col gap-1.5 rounded-md bg-warning-soft px-4 py-3 text-sm">
       <p className="font-medium">{title}</p>
       <p className="text-muted-foreground">{todo}</p>
       <p className="pt-1">
@@ -113,7 +113,7 @@ function Step({ connection }: { connection: Connection & { id: ConnectableId } }
             <label
               key={project.name}
               className={cx(
-                'flex items-center gap-3 rounded-xl border border-border px-3.5 py-2.5',
+                'flex items-center gap-3 rounded-md border border-border px-3.5 py-2.5',
                 'has-[:checked]:border-primary has-[:checked]:bg-accent',
                 'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary',
                 project.chosen ? 'cursor-default' : 'cursor-pointer hover:border-border-strong',
@@ -131,7 +131,7 @@ function Step({ connection }: { connection: Connection & { id: ConnectableId } }
                 className="size-4 shrink-0 accent-primary focus-visible:outline-none"
               />
               <span className="min-w-0 flex-1 font-medium">{project.name}</span>
-              {project.chosen ? <span className="text-[0.8125rem] text-muted-foreground">{t.connections.step.alreadySystem}</span> : null}
+              {project.chosen ? <span className="text-caption text-muted-foreground">{t.connections.step.alreadySystem}</span> : null}
             </label>
           ))}
         </fieldset>
@@ -152,7 +152,7 @@ function Step({ connection }: { connection: Connection & { id: ConnectableId } }
           <RefreshCw aria-hidden className="mt-0.5 size-4 shrink-0 animate-spin text-muted-foreground" />
           {t.connections.step.waitingBrowser}
         </p>
-        <p className="text-[0.8125rem] text-muted-foreground">{t.connections.step.useCodeHint}</p>
+        <p className="text-caption text-muted-foreground">{t.connections.step.useCodeHint}</p>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" onClick={() => window.open(step.url, '_blank', 'noopener')}>
             {t.connections.step.openAgain}
@@ -316,7 +316,7 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
   }
 
   return (
-    <li className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
+    <li className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5">
       <CardHeader connection={connection} />
       {body}
     </li>
@@ -389,7 +389,7 @@ function RepositoriesCard({ connection }: { connection: Connection }): ReactNode
   }
 
   return (
-    <li className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
+    <li className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5">
       <CardHeader connection={connection} />
       {body}
     </li>
@@ -399,7 +399,7 @@ function RepositoriesCard({ connection }: { connection: Connection }): ReactNode
 function TeamsCard({ connection }: { connection: Connection }): ReactNode {
   const { snapshot } = useApp();
   return (
-    <li className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
+    <li className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5">
       <CardHeader connection={connection} />
       <p className="text-sm text-muted-foreground">{snapshot.isSampleData ? t.connections.teamsDetail : t.local.teamsDetail}</p>
     </li>
@@ -451,7 +451,7 @@ function RepositoryRow({ repository }: { repository: RepositoryDef }): ReactNode
     notify(t.connections.saved(draft.name));
   }
 
-  const input = 'h-9 min-w-28 font-mono text-[0.8125rem]';
+  const input = 'h-9 min-w-28 font-mono text-caption';
   return (
     <tr className="border-t border-border align-middle">
       <th scope="row" className="px-5 py-2.5 text-left font-medium">
@@ -460,7 +460,7 @@ function RepositoryRow({ repository }: { repository: RepositoryDef }): ReactNode
           {repository.localPath ? (
             <Code className="font-normal whitespace-nowrap text-muted-foreground">{repository.localPath}</Code>
           ) : (
-            <span className="text-[0.8125rem] font-normal">
+            <span className="text-caption font-normal">
               <NotCloned />
             </span>
           )}
@@ -542,7 +542,7 @@ function SystemCard({ system }: { system: SystemDef }): ReactNode {
 
       <div className="flex flex-col gap-5 px-5 py-5">
         {features.ai ? (
-          <div className="flex items-start justify-between gap-4 rounded-xl bg-muted px-4 py-3">
+          <div className="flex items-start justify-between gap-4 rounded-md bg-muted px-4 py-3">
             <span className="flex min-w-0 flex-col gap-0.5">
               <span id={aiId} className="font-medium">
                 {t.connections.aiAllowed}

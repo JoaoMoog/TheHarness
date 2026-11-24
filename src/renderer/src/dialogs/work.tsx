@@ -54,7 +54,7 @@ function StartForm({
       </p>
 
       {doing >= limit ? (
-        <p className="flex items-start gap-2.5 rounded-xl bg-warning-soft px-4 py-3">
+        <p className="flex items-start gap-2.5 rounded-md bg-warning-soft px-4 py-3">
           <ToneIcon tone="warn" className="mt-0.5" />
           <span>{t.start.overLimit(doing, limit)}</span>
         </p>
@@ -70,7 +70,7 @@ function StartForm({
               <label
                 key={repository.id}
                 className={cx(
-                  'flex cursor-pointer items-start gap-3 rounded-xl border border-border px-3.5 py-3 hover:border-border-strong',
+                  'flex cursor-pointer items-start gap-3 rounded-md border border-border px-3.5 py-3 hover:border-border-strong',
                   'has-[:checked]:border-primary has-[:checked]:bg-accent',
                   'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary',
                 )}
@@ -83,13 +83,13 @@ function StartForm({
                 />
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className="font-medium">{repository.name}</span>
-                  <span className="text-[0.8125rem] text-muted-foreground">
+                  <span className="text-caption text-muted-foreground">
                     {t.start.basedOn(repository.baseBranch)} · <Code>{repository.localPath}</Code>
                   </span>
                 </span>
               </label>
             ))}
-            <p className="text-[0.8125rem] text-muted-foreground">{t.start.repositoriesHint}</p>
+            <p className="text-caption text-muted-foreground">{t.start.repositoriesHint}</p>
           </>
         )}
       </fieldset>
@@ -100,7 +100,7 @@ function StartForm({
           required
           spellCheck={false}
           autoComplete="off"
-          className="font-mono text-[0.8125rem]"
+          className="font-mono text-caption"
           value={branch}
           onChange={(event) => {
             setBranch(event.target.value);
@@ -112,7 +112,7 @@ function StartForm({
 
       <section className="flex flex-col gap-2.5">
         <h3 className="text-sm font-semibold">{t.start.whatHappens}</h3>
-        <ul className="flex flex-col gap-2 rounded-xl bg-muted px-4 py-3.5">
+        <ul className="flex flex-col gap-2 rounded-md bg-muted px-4 py-3.5">
           <li className="flex items-start gap-2.5">
             <GitBranch aria-hidden className="mt-1 size-4 shrink-0 text-muted-foreground" />
             <span>

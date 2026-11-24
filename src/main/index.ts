@@ -50,7 +50,7 @@ function createMainWindow(): BrowserWindow {
     show: false,
     title: 'Harness',
     autoHideMenuBar: true,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0E1117' : '#F5F6F8',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0A1424' : '#F4F6FA',
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
       contextIsolation: true,

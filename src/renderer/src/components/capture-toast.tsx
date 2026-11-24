@@ -34,7 +34,7 @@ export const NOTICE_MS = 8000;
 /** How long "undo" stays on offer after the message was filed. */
 export const UNDO_MS = 4000;
 
-const QUIET_BUTTON = 'h-8 rounded-lg px-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground';
+const QUIET_BUTTON = 'h-8 rounded-md px-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground';
 
 /** One line for what was asked, when the print is all there is. */
 function WriteIt({ onText }: { onText: (text: string) => void }): ReactNode {
@@ -45,7 +45,7 @@ function WriteIt({ onText }: { onText: (text: string) => void }): ReactNode {
   }
   return (
     <form onSubmit={submit} className="flex flex-col gap-1.5">
-      <label htmlFor="notice-text" className="text-[0.8125rem] font-medium text-muted-foreground">
+      <label htmlFor="notice-text" className="text-caption font-medium text-muted-foreground">
         {t.pick.writeIt}
       </label>
       <input
@@ -55,7 +55,7 @@ function WriteIt({ onText }: { onText: (text: string) => void }): ReactNode {
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={() => draft.trim() && onText(draft.trim())}
-        className="h-9 rounded-lg border border-input bg-card px-3 text-sm placeholder:text-muted-foreground"
+        className="h-9 rounded-md border border-input bg-card px-3 text-sm placeholder:text-muted-foreground"
       />
     </form>
   );
@@ -77,7 +77,7 @@ export function CaptureToast({
   return (
     <section
       aria-label={t.pick.region}
-      className="flex w-[22rem] max-w-full flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-overlay"
+      className="flex w-[22rem] max-w-full flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-overlay"
     >
       <header className="flex items-center gap-2">
         <CircleCheck aria-hidden className="size-4 shrink-0 text-success" />
@@ -88,14 +88,14 @@ export function CaptureToast({
           type="button"
           onClick={onKeep}
           aria-label={t.common.close}
-          className="grid size-7 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <X aria-hidden className="size-4" />
         </button>
       </header>
 
       {image ? (
-        <img src={image.src} alt="" className="max-h-24 w-full rounded-lg border border-border object-cover object-left-top" />
+        <img src={image.src} alt="" className="max-h-24 w-full rounded-md border border-border object-cover object-left-top" />
       ) : null}
       {needsText && onText && !attachedTo ? (
         <WriteIt onText={onText} />
@@ -116,7 +116,7 @@ export function CaptureToast({
         <>
           {tasks.length > 0 ? (
             <div role="group" aria-label={t.pick.offer} className="flex flex-col gap-1.5">
-              <p aria-hidden className="text-[0.8125rem] font-medium text-muted-foreground">
+              <p aria-hidden className="text-caption font-medium text-muted-foreground">
                 {t.pick.offer}
               </p>
               {tasks.map((task) => (
@@ -124,7 +124,7 @@ export function CaptureToast({
                   key={task.id}
                   type="button"
                   onClick={() => onAttach(task.id)}
-                  className="truncate rounded-lg border border-border-strong bg-card px-3 py-1.5 text-left text-sm font-medium hover:border-primary hover:bg-accent"
+                  className="truncate rounded-md border border-border-strong bg-card px-3 py-1.5 text-left text-sm font-medium hover:border-primary hover:bg-accent"
                 >
                   {task.title}
                 </button>

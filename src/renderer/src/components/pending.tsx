@@ -64,13 +64,13 @@ function PendingRow({
             type="button"
             aria-label={t.pending.remove(short)}
             onClick={() => void api.removePending(item.id)}
-            className="grid size-7 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X aria-hidden className="size-4" />
           </button>
         ) : null}
       </div>
-      <p className="order-last basis-full pl-7 text-[0.8125rem] text-muted-foreground">
+      <p className="order-last basis-full pl-7 text-caption text-muted-foreground">
         {[item.from, timeAgo(item.createdAt, now)].filter(Boolean).join(' · ')}
         {showTask && task ? (
           <>

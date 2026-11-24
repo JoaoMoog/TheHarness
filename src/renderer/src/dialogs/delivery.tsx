@@ -94,7 +94,7 @@ function PromoteForm({
 
       {/* Said, not enforced: the person decides whether what is pending can wait. */}
       {openPending > 0 ? (
-        <p className="flex items-start gap-2.5 rounded-xl bg-warning-soft px-4 py-3">
+        <p className="flex items-start gap-2.5 rounded-md bg-warning-soft px-4 py-3">
           <ToneIcon tone="warn" className="mt-0.5" />
           <span>{t.pending.openOnTask(openPending)}</span>
         </p>
@@ -106,7 +106,7 @@ function PromoteForm({
           {checks.map((check) => (
             <li
               key={check.id}
-              className={cx('flex items-start gap-2.5 rounded-xl px-3.5 py-2.5', check.passed ? 'bg-muted' : 'bg-destructive-soft')}
+              className={cx('flex items-start gap-2.5 rounded-md px-3.5 py-2.5', check.passed ? 'bg-muted' : 'bg-destructive-soft')}
             >
               {check.passed ? (
                 <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
@@ -133,7 +133,7 @@ function PromoteForm({
           ))}
         </ul>
         <p className="mt-1 text-muted-foreground">{t.promote.cardUpdate}</p>
-        <blockquote className="rounded-xl border-l-[3px] border-border-strong bg-muted px-4 py-3">
+        <blockquote className="rounded-md border-l-[3px] border-border-strong bg-muted px-4 py-3">
           {t.promote.cardComment(environmentName)}
         </blockquote>
       </section>
@@ -243,7 +243,7 @@ function RunForm({
       <p className="font-semibold">{pipeline.name}</p>
       <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <Field label={t.run.branch} htmlFor="run-branch">
-          <Select id="run-branch" data-autofocus value={branch} onChange={(event) => setBranch(event.target.value)} className="font-mono text-[0.8125rem]">
+          <Select id="run-branch" data-autofocus value={branch} onChange={(event) => setBranch(event.target.value)} className="font-mono text-caption">
             {branches.map((option) => (
               <option key={option} value={option}>
                 {option}
@@ -269,7 +269,7 @@ function RunForm({
             <li
               key={stage.id}
               className={cx(
-                'rounded-lg px-2.5 py-1 text-[0.8125rem] font-medium',
+                'rounded-md px-2.5 py-1 text-caption font-medium',
                 out ? 'border border-dashed border-border-strong text-muted-foreground' : 'bg-accent text-accent-foreground',
               )}
             >
@@ -279,7 +279,7 @@ function RunForm({
         })}
       </ol>
 
-      <div className="flex flex-col gap-2 rounded-xl bg-muted px-4 py-3.5" aria-live="polite">
+      <div className="flex flex-col gap-2 rounded-md bg-muted px-4 py-3.5" aria-live="polite">
         <p className="text-[1.0625rem] leading-snug">
           {reached
             ? t.run.publishes(pipeline.name, t.environment[reached], branch)

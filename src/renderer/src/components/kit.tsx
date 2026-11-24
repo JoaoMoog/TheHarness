@@ -45,7 +45,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={disabled || busy}
       aria-busy={busy || undefined}
       className={cx(
-        'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] font-medium',
+        'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium',
         'disabled:cursor-not-allowed disabled:opacity-55',
         size === 'md' ? 'h-10 px-4 text-[0.9375rem]' : 'h-8 px-3 text-sm',
         BUTTON_VARIANT[variant],
@@ -89,7 +89,7 @@ export function Pill({ tone, children, icon }: { tone: Tone; children: ReactNode
   return (
     <span
       className={cx(
-        'inline-flex h-6 max-w-full items-center gap-1.5 rounded-full px-2.5 text-[0.8125rem] font-medium text-foreground',
+        'inline-flex h-6 max-w-full items-center gap-1.5 rounded-full px-2.5 text-caption font-medium text-foreground',
         TONE_FILL[tone],
       )}
     >
@@ -102,7 +102,7 @@ export function Pill({ tone, children, icon }: { tone: Tone; children: ReactNode
 /** A small label that names something (a system, a source), carrying no state. */
 export function Tag({ children }: { children: ReactNode }): ReactNode {
   return (
-    <span className="inline-flex h-6 items-center rounded-md border border-border px-2 text-[0.8125rem] text-muted-foreground">
+    <span className="inline-flex h-6 items-center rounded-md border border-border px-2 text-caption text-muted-foreground">
       {children}
     </span>
   );
@@ -128,7 +128,7 @@ export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md'
 
 /** Branch names, card numbers and other things read letter by letter. */
 export function Code({ children, className }: { children: ReactNode; className?: string }): ReactNode {
-  return <span className={cx('font-mono text-[0.8125rem] [overflow-wrap:anywhere]', className)}>{children}</span>;
+  return <span className={cx('font-mono text-caption [overflow-wrap:anywhere]', className)}>{children}</span>;
 }
 
 /* ------------------------------------------------------------------ panel */
@@ -143,7 +143,7 @@ export function Panel({
   'aria-labelledby'?: string;
 }): ReactNode {
   return (
-    <section className={cx('rounded-2xl border border-border bg-card shadow-xs', className)} {...rest}>
+    <section className={cx('rounded-lg border border-border bg-card shadow-xs', className)} {...rest}>
       {children}
     </section>
   );
@@ -190,7 +190,7 @@ export function ScreenHeader({
       <div className="min-w-0">
         {eyebrow}
         {/* Focus lands here after a screen change; see lib/router.ts. */}
-        <h1 data-screen-title tabIndex={-1} className="text-[1.75rem] leading-tight font-semibold tracking-[-0.01em] outline-none">
+        <h1 data-screen-title tabIndex={-1} className="text-title font-heading outline-none">
           {title}
         </h1>
         {intro ? <p className="mt-1 text-muted-foreground">{intro}</p> : null}
@@ -203,7 +203,7 @@ export function ScreenHeader({
 /* ------------------------------------------------------------------ forms */
 
 const CONTROL =
-  'w-full rounded-[10px] border border-input bg-card px-3 text-foreground placeholder:text-muted-foreground disabled:opacity-60';
+  'w-full rounded-md border border-input bg-card px-3 text-foreground placeholder:text-muted-foreground disabled:opacity-60';
 
 export function Field({
   label,
@@ -226,7 +226,7 @@ export function Field({
         {optional ? <span className="font-normal text-muted-foreground"> ({t.common.optional})</span> : null}
       </label>
       {children}
-      {hint ? <p className="text-[0.8125rem] text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="text-caption text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }
@@ -316,7 +316,7 @@ export function Segmented<T extends string>({
     <fieldset
       className={cx(
         'inline-flex max-w-full flex-wrap border border-border bg-muted',
-        size === 'md' ? 'gap-1 rounded-xl p-1' : 'gap-0.5 rounded-[10px] p-0.5',
+        size === 'md' ? 'gap-1 rounded-md p-1' : 'gap-0.5 rounded-md p-0.5',
       )}
     >
       <legend className="sr-only">{label}</legend>
@@ -325,7 +325,7 @@ export function Segmented<T extends string>({
           key={option.value}
           className={cx(
             'inline-flex cursor-pointer items-center font-medium',
-            size === 'md' ? 'h-8 gap-2 rounded-lg px-3 text-sm' : 'h-[1.625rem] gap-1.5 rounded-lg px-2.5 text-[0.8125rem]',
+            size === 'md' ? 'h-8 gap-2 rounded-md px-3 text-sm' : 'h-[1.625rem] gap-1.5 rounded-md px-2.5 text-caption',
             'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary',
             option.value === value ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
           )}
@@ -400,7 +400,7 @@ export function Sheet({ title, onClose, children, footer, width = 'md' }: SheetP
             type="button"
             onClick={dismiss}
             aria-label={t.common.close}
-            className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X aria-hidden className="size-4" />
           </button>

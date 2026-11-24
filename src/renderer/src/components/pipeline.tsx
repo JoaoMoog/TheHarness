@@ -21,7 +21,7 @@ export function StageFlow({ stages }: { stages: readonly PipelineStage[] }): Rea
           {index > 0 ? <ChevronRight aria-hidden className="mx-1 size-4 shrink-0 text-muted-foreground" /> : null}
           <div
             className={cx(
-              'flex flex-col gap-0.5 rounded-xl border px-3 py-2',
+              'flex flex-col gap-0.5 rounded-md border px-3 py-2',
               stage.environment ? 'border-border-strong bg-card' : 'border-border bg-muted',
             )}
           >
@@ -72,7 +72,7 @@ export function RunRow({
           </span>
           {upTo ? <span className="text-sm text-muted-foreground">{t.pipelines.upTo(upTo.label)}</span> : null}
         </div>
-        <span className="text-[0.8125rem] text-muted-foreground">
+        <span className="text-caption text-muted-foreground">
           {timeAgo(run.startedAt, now)} · {t.pipelines.by(run.startedBy)}
         </span>
       </div>

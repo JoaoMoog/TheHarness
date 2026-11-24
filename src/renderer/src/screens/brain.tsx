@@ -32,7 +32,7 @@ function NoteItem({ note }: { note: BrainNote }): ReactNode {
     <li className="flex flex-col gap-2 px-5 py-4">
       <p className="whitespace-pre-line">{note.text}</p>
       {note.from?.said ? <p className="text-sm text-muted-foreground">{t.brain.said(note.from.said)}</p> : null}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[0.8125rem] text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-caption text-muted-foreground">
         <Tag>{system?.name ?? t.brain.everySystem}</Tag>
         {repositories.map((repository) => (
           <Tag key={repository.id}>{repository.name}</Tag>
@@ -240,7 +240,7 @@ export function TeachDialog({ noteId, systemId }: { noteId?: string; systemId?: 
           <TextArea
             id={`${formId}-paths`}
             grow
-            className="font-mono text-[0.8125rem]"
+            className="font-mono text-caption"
             spellCheck={false}
             value={paths}
             onChange={(event) => setPaths(event.target.value)}

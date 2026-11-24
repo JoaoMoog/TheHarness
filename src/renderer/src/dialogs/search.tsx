@@ -99,7 +99,7 @@ function SearchBox(): ReactNode {
 
   return (
     <div className="flex flex-col gap-3">
-      <label className="flex h-11 items-center gap-2.5 rounded-xl border border-input bg-card px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary">
+      <label className="flex h-11 items-center gap-2.5 rounded-md border border-input bg-card px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary">
         <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         <span className="sr-only">{t.search.title}</span>
         <input
@@ -134,18 +134,18 @@ function SearchBox(): ReactNode {
               onClick={() => go(result)}
               onMouseEnter={() => setActive(index)}
               className={cx(
-                'flex cursor-pointer items-center gap-3 rounded-[10px] px-3 py-2',
+                'flex cursor-pointer items-center gap-3 rounded-md px-3 py-2',
                 index === current && 'bg-muted',
               )}
             >
               <span className="min-w-0 flex-1 truncate font-medium">{result.label}</span>
               {result.detail ? <Code className="text-muted-foreground">{result.detail}</Code> : null}
-              <span className="shrink-0 text-[0.8125rem] text-muted-foreground">{result.group}</span>
+              <span className="shrink-0 text-caption text-muted-foreground">{result.group}</span>
             </li>
           ))}
         </ul>
       )}
-      <p className="text-[0.8125rem] text-muted-foreground">{t.search.hint}</p>
+      <p className="text-caption text-muted-foreground">{t.search.hint}</p>
     </div>
   );
 }

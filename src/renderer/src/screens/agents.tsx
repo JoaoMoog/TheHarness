@@ -39,7 +39,7 @@ function Usage(): ReactNode {
         >
           <span style={{ inlineSize: `${share}%` }} />
         </div>
-        <p className="text-[0.8125rem] text-muted-foreground">{t.agents.usageNote}</p>
+        <p className="text-caption text-muted-foreground">{t.agents.usageNote}</p>
       </div>
     </Panel>
   );
@@ -49,13 +49,13 @@ function Team(): ReactNode {
   return (
     <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {AGENTS.map(({ id, icon: Icon }) => (
-        <li key={id} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
-          <span className="grid size-10 place-items-center rounded-xl bg-accent text-accent-foreground">
+        <li key={id} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5">
+          <span className="grid size-10 place-items-center rounded-md bg-accent text-accent-foreground">
             <Icon aria-hidden className="size-5" />
           </span>
           <h2 className="text-base font-semibold">{t.agents.names[id]}</h2>
           <p className="flex-1 text-muted-foreground">{t.agents.does[id]}</p>
-          <p className="text-[0.8125rem]">
+          <p className="text-caption">
             <span className="text-muted-foreground">{t.agents.whereToUse}: </span>
             {t.agents.where[id]}
           </p>
@@ -78,7 +78,7 @@ function Activity(): ReactNode {
               <span className="w-40 shrink-0 font-medium">{t.agents.names[activity.agentId]}</span>
               <span className="flex min-w-0 flex-1 basis-64 flex-col gap-0.5">
                 <span>{activity.summary}</span>
-                <span className="text-[0.8125rem] text-muted-foreground">
+                <span className="text-caption text-muted-foreground">
                   {timeAgo(activity.at, now)}
                   {task ? (
                     <>

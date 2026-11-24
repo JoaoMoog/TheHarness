@@ -65,7 +65,7 @@ function Shortcut({ name, keys, onChange }: { name: string; keys: string; onChan
   return (
     <div className="flex flex-col items-end gap-1.5">
       <div className="flex items-center gap-2">
-        <kbd className="rounded-lg border border-border-strong bg-muted px-3 py-1.5 font-sans text-sm font-medium">{keys}</kbd>
+        <kbd className="rounded-md border border-border-strong bg-muted px-3 py-1.5 font-sans text-sm font-medium">{keys}</kbd>
         <Button
           size="sm"
           aria-label={t.settings.changeNamed(name)}
@@ -78,7 +78,7 @@ function Shortcut({ name, keys, onChange }: { name: string; keys: string; onChan
         </Button>
       </div>
       {/* Always on the page, so what it says is read out when it changes. */}
-      <p aria-live="polite" className="text-[0.8125rem] text-muted-foreground empty:hidden">
+      <p aria-live="polite" className="text-caption text-muted-foreground empty:hidden">
         {recording ? (refused ? t.settings.needsModifier : t.settings.recording) : null}
       </p>
     </div>
@@ -92,7 +92,7 @@ const THEMES: ReadonlyArray<{ value: ThemeChoice; label: string; icon: ReactNode
 ];
 
 const STEPPER =
-  'grid size-9 place-items-center rounded-[10px] border border-border-strong bg-card hover:bg-muted disabled:opacity-50';
+  'grid size-9 place-items-center rounded-md border border-border-strong bg-card hover:bg-muted disabled:opacity-50';
 
 type Tab = 'general' | 'admin';
 const TABS: ReadonlyArray<{ id: Tab; label: string }> = [
@@ -209,7 +209,7 @@ function GeneralSettings(): ReactNode {
             <TextInput
               id="tasks-folder"
               aria-labelledby={folderId}
-              className="w-64 font-mono text-[0.8125rem]"
+              className="w-64 font-mono text-caption"
               value={folder}
               onChange={(event) => setFolder(event.target.value)}
               onBlur={() => folder !== settings.tasksFolder && save({ tasksFolder: folder })}

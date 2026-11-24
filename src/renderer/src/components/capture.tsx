@@ -171,14 +171,14 @@ function useCapture(pasted?: string): Capture {
 function RecognizedNote({ capture, className }: { capture: Capture; className?: string }): ReactNode {
   // Always on the page, so the announcement is heard when the words arrive.
   return (
-    <p aria-live="polite" className={cx('text-[0.8125rem] text-muted-foreground', className)}>
+    <p aria-live="polite" className={cx('text-caption text-muted-foreground', className)}>
       {capture.recognized ? t.capture.recognized(capture.recognized) : null}
     </p>
   );
 }
 
 const TOOL =
-  'inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card text-sm ' +
+  'inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card text-sm ' +
   'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary';
 
 /** The quiet box at the top of a screen: type or paste, press Enter, carry on. */
@@ -194,7 +194,7 @@ export function QuickCapture(): ReactNode {
       id={formId}
       onSubmit={capture.onSubmit}
       className={cx(
-        'rounded-2xl border border-border bg-card shadow-xs',
+        'rounded-lg border border-border bg-card shadow-xs',
         'has-[textarea:focus-visible]:border-primary has-[textarea:focus-visible]:outline-2',
         'has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-primary',
       )}
@@ -205,7 +205,7 @@ export function QuickCapture(): ReactNode {
           {t.capture.title}
         </label>
         <span className="flex items-center gap-3">
-          <span className="text-[0.8125rem] text-muted-foreground max-lg:hidden">{t.capture.keys}</span>
+          <span className="text-caption text-muted-foreground max-lg:hidden">{t.capture.keys}</span>
           <PickButton compact className="lg:hidden" />
         </span>
       </div>
@@ -337,7 +337,7 @@ export function CaptureFields({ formId, pasted }: { formId: string; pasted?: str
                 key={name}
                 type="button"
                 onClick={() => capture.setFrom(name)}
-                className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border pr-2.5 pl-0.5 text-[0.8125rem] text-muted-foreground hover:border-border-strong hover:text-foreground"
+                className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border pr-2.5 pl-0.5 text-caption text-muted-foreground hover:border-border-strong hover:text-foreground"
               >
                 <Avatar name={name} size="sm" />
                 {name}
@@ -369,7 +369,7 @@ export function CaptureFields({ formId, pasted }: { formId: string; pasted?: str
         )}
       </div>
 
-      <p className="text-[0.8125rem] text-muted-foreground">
+      <p className="text-caption text-muted-foreground">
         {t.capture.keys}. {t.capture.hint(snapshot.settings.captureShortcut)}
       </p>
     </form>

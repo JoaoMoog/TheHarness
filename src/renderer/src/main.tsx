@@ -1,6 +1,6 @@
 import '@fontsource-variable/inter';
-import '@fontsource-variable/overpass';
-import '@fontsource-variable/overpass-mono';
+import '@fontsource-variable/jetbrains-mono';
+import '@fontsource-variable/manrope';
 import './styles/app.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

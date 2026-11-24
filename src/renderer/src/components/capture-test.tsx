@@ -55,7 +55,7 @@ export function CaptureTestCard(): ReactNode {
         {cancelled && !running ? <p className="text-sm text-muted-foreground">{c.cancelled}</p> : null}
 
         {result ? (
-          <section aria-labelledby="capture-test-result" className="flex flex-col gap-3 rounded-xl bg-muted p-4">
+          <section aria-labelledby="capture-test-result" className="flex flex-col gap-3 rounded-md bg-muted p-4">
             <h3 id="capture-test-result" className="text-sm font-semibold">
               {c.result}
             </h3>
@@ -66,7 +66,7 @@ export function CaptureTestCard(): ReactNode {
                 width={result.image.width}
                 height={result.image.height}
                 alt={c.print}
-                className="h-auto max-w-full rounded-lg border border-border"
+                className="h-auto max-w-full rounded-md border border-border"
               />
             ) : (
               <p className="text-muted-foreground">{c.noPrint}</p>
@@ -105,9 +105,9 @@ export function CaptureTestCard(): ReactNode {
               <Button size="sm" icon={<FolderOpen aria-hidden className="size-4" />} onClick={openCaptureFolder}>
                 {c.openFolder}
               </Button>
-              <span className="text-[0.8125rem] text-muted-foreground">{c.took(result.ms)}</span>
+              <span className="text-caption text-muted-foreground">{c.took(result.ms)}</span>
             </div>
-            <p className="text-[0.8125rem] text-muted-foreground">{c.sendHint}</p>
+            <p className="text-caption text-muted-foreground">{c.sendHint}</p>
           </section>
         ) : null}
       </div>
