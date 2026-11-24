@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { dayAndTime, dayLabel, dueInfo, longDate, timeAgo, toDateTimeInputValue } from '@shared/format/dates';
@@ -112,5 +113,42 @@ describe('theme colours', () => {
 
   it('defines every dark colour in the light theme first', () => {
     for (const name of Object.keys(chosenDark)) expect(light, `${name} has no light value`).toHaveProperty(name);
+  });
+
+  it('uses only colours the theme defines', () => {
+    // Every other colour utility, `text-white` included, produces no CSS at all: the theme starts from nothing.
+    const defined = new Set([...css.matchAll(/--color-([\w-]+):/g)].map((match) => match[1]!));
+    for (const keyword of ['transparent', 'current', 'inherit']) defined.add(keyword);
+    const ARBITRARY = String.raw`\[.*\]`;
+    const notColour: Record<string, RegExp> = {
+      text: new RegExp(`^(xs|sm|base|lg|[2-9]?xl|caption|title|left|center|right|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip|${ARBITRARY})$`),
+      bg: new RegExp(`^(none|fixed|local|scroll|cover|contain|auto|center|top|bottom|left|right|repeat|no-repeat|repeat-[xy]|clip-.*|origin-.*|blend-.*|linear-.*|radial|conic|${ARBITRARY})$`),
+      border: new RegExp(`^(\\d+|[xytblrse]|[xytblrse]-\\d+|solid|dashed|dotted|double|hidden|none|collapse|separate|spacing.*|${ARBITRARY})$`),
+      ring: new RegExp(`^(\\d+|inset|offset-.*|${ARBITRARY})$`),
+      outline: new RegExp(`^(none|hidden|dashed|dotted|double|solid|\\d+|offset-.*|${ARBITRARY})$`),
+      divide: /^(x|y|[xy]-\d+|[xy]-reverse|solid|dashed|dotted|double|none)$/,
+      fill: new RegExp(`^(none|\\d+(\\.\\d+)?|${ARBITRARY})$`),
+      stroke: new RegExp(`^(none|\\d+(\\.\\d+)?|${ARBITRARY})$`),
+      accent: /^(auto)$/,
+      caret: /^(auto)$/,
+      decoration: new RegExp(`^(solid|double|dotted|dashed|wavy|\\d+|auto|from-font|clone|slice|${ARBITRARY})$`),
+      shadow: new RegExp(`^(xs|sm|md|lg|xl|2xl|none|inner|overlay|${ARBITRARY})$`),
+    };
+    const utility = /(?<![\w-])(text|bg|border(?:-[xytblrse])?|ring|outline|divide|fill|stroke|accent|caret|decoration|shadow)-([\w-]+(?:\[[^\]\s]*\])?|\[[^\]\s]*\])(?:\/[\w.[\]]+)?(?![\w-])/g;
+    const root = fileURLToPath(new URL('../../src/renderer/src', import.meta.url));
+    const files = readdirSync(root, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && /\.(tsx|ts)$/.test(entry.name))
+      .map((entry) => join(entry.parentPath, entry.name));
+    const unknown: string[] = [];
+    for (const file of files) {
+      const text = readFileSync(file, 'utf8');
+      for (const [whole, prefix, value] of text.matchAll(utility)) {
+        const kind = prefix!.startsWith('border') ? 'border' : prefix!;
+        const suffix = prefix!.startsWith('border-') ? `${prefix!.slice(7)}-${value}` : value!;
+        if (notColour[kind]!.test(suffix) || notColour[kind]!.test(value!)) continue;
+        if (!defined.has(value!)) unknown.push(`${file.slice(root.length + 1)}: ${whole}`);
+      }
+    }
+    expect(unknown).toEqual([]);
   });
 });

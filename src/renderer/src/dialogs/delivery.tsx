@@ -20,7 +20,7 @@ import {
   ToneIcon,
   cx,
   useDismiss,
-} from '@/components/ui';
+} from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
@@ -89,12 +89,12 @@ function PromoteForm({
     <form id="promote-form" onSubmit={submit} className="flex flex-col gap-6">
       <p>
         <span className="font-semibold">{task.title}</span>{' '}
-        {task.cardId === undefined ? null : <span className="text-sm text-muted">{t.common.card(task.cardId)}</span>}
+        {task.cardId === undefined ? null : <span className="text-sm text-muted-foreground">{t.common.card(task.cardId)}</span>}
       </p>
 
       {/* Said, not enforced: the person decides whether what is pending can wait. */}
       {openPending > 0 ? (
-        <p className="flex items-start gap-2.5 rounded-xl bg-warn-soft px-4 py-3">
+        <p className="flex items-start gap-2.5 rounded-xl bg-warning-soft px-4 py-3">
           <ToneIcon tone="warn" className="mt-0.5" />
           <span>{t.pending.openOnTask(openPending)}</span>
         </p>
@@ -106,12 +106,12 @@ function PromoteForm({
           {checks.map((check) => (
             <li
               key={check.id}
-              className={cx('flex items-start gap-2.5 rounded-xl px-3.5 py-2.5', check.passed ? 'bg-surface-2' : 'bg-danger-soft')}
+              className={cx('flex items-start gap-2.5 rounded-xl px-3.5 py-2.5', check.passed ? 'bg-muted' : 'bg-destructive-soft')}
             >
               {check.passed ? (
-                <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-ok" />
+                <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
               ) : (
-                <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
+                <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
               )}
               <span>{checkText(check)}</span>
             </li>
@@ -121,19 +121,19 @@ function PromoteForm({
 
       <section className="flex flex-col gap-2.5">
         <h3 className="text-sm font-semibold">{t.promote.whatHappens}</h3>
-        <p className="text-muted">{t.promote.pullRequests(pullRequests.length)}</p>
+        <p className="text-muted-foreground">{t.promote.pullRequests(pullRequests.length)}</p>
         <ul className="flex flex-col gap-1.5">
           {pullRequests.map((pullRequest) => (
             <li key={pullRequest.name} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
               <span className="font-medium">{pullRequest.name}</span>
-              <Code className="text-muted">{pullRequest.from}</Code>
-              <ArrowRight aria-hidden className="size-3.5 text-subtle" />
+              <Code className="text-muted-foreground">{pullRequest.from}</Code>
+              <ArrowRight aria-hidden className="size-3.5 text-muted-foreground" />
               <Code>{pullRequest.to}</Code>
             </li>
           ))}
         </ul>
-        <p className="mt-1 text-muted">{t.promote.cardUpdate}</p>
-        <blockquote className="rounded-xl border-l-[3px] border-line-strong bg-surface-2 px-4 py-3">
+        <p className="mt-1 text-muted-foreground">{t.promote.cardUpdate}</p>
+        <blockquote className="rounded-xl border-l-[3px] border-border-strong bg-muted px-4 py-3">
           {t.promote.cardComment(environmentName)}
         </blockquote>
       </section>
@@ -164,7 +164,7 @@ function PromoteForm({
       </section>
 
       {/* Stays in the page flow so the buttons below never move under the pointer. */}
-      <p className={cx('text-sm text-danger', allowed && 'invisible')} aria-hidden={allowed}>
+      <p className={cx('text-sm text-destructive', allowed && 'invisible')} aria-hidden={allowed}>
         {t.promote.blocked}
       </p>
     </form>
@@ -270,7 +270,7 @@ function RunForm({
               key={stage.id}
               className={cx(
                 'rounded-lg px-2.5 py-1 text-[0.8125rem] font-medium',
-                out ? 'border border-dashed border-line-strong text-subtle' : 'bg-accent-soft text-accent-ink',
+                out ? 'border border-dashed border-border-strong text-muted-foreground' : 'bg-accent text-accent-foreground',
               )}
             >
               {stage.label}
@@ -279,13 +279,13 @@ function RunForm({
         })}
       </ol>
 
-      <div className="flex flex-col gap-2 rounded-xl bg-surface-2 px-4 py-3.5" aria-live="polite">
+      <div className="flex flex-col gap-2 rounded-xl bg-muted px-4 py-3.5" aria-live="polite">
         <p className="text-[1.0625rem] leading-snug">
           {reached
             ? t.run.publishes(pipeline.name, t.environment[reached], branch)
             : t.run.onlyRuns(pipeline.name, lastStage?.label ?? '', branch)}
         </p>
-        {skipped.length > 0 ? <p className="text-sm text-muted">{t.run.skipped(skipped.length)}</p> : null}
+        {skipped.length > 0 ? <p className="text-sm text-muted-foreground">{t.run.skipped(skipped.length)}</p> : null}
         {reached === 'prod' ? (
           <span>
             <Pill tone="danger">{t.run.production}</Pill>

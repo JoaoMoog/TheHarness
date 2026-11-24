@@ -5,7 +5,7 @@ import type { BrainNote } from '@shared/domain';
 import { timeAgo } from '@shared/format/dates';
 import { meaningfulWords } from '@shared/rules/brain';
 import { taskRoute } from '@shared/routes';
-import { Button, CancelButton, EmptyNote, Field, Panel, ScreenHeader, Select, Sheet, Tag, TextArea, TextInput, closeDialogThen } from '@/components/ui';
+import { Button, CancelButton, EmptyNote, Field, Panel, ScreenHeader, Select, Sheet, Tag, TextArea, TextInput, closeDialogThen } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
@@ -31,8 +31,8 @@ function NoteItem({ note }: { note: BrainNote }): ReactNode {
   return (
     <li className="flex flex-col gap-2 px-5 py-4">
       <p className="whitespace-pre-line">{note.text}</p>
-      {note.from?.said ? <p className="text-sm text-muted">{t.brain.said(note.from.said)}</p> : null}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[0.8125rem] text-muted">
+      {note.from?.said ? <p className="text-sm text-muted-foreground">{t.brain.said(note.from.said)}</p> : null}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[0.8125rem] text-muted-foreground">
         <Tag>{system?.name ?? t.brain.everySystem}</Tag>
         {repositories.map((repository) => (
           <Tag key={repository.id}>{repository.name}</Tag>
@@ -43,7 +43,7 @@ function NoteItem({ note }: { note: BrainNote }): ReactNode {
           </code>
         ))}
         {task ? (
-          <a href={hrefFor(taskRoute(task))} className="underline-offset-2 hover:text-fg hover:underline">
+          <a href={hrefFor(taskRoute(task))} className="underline-offset-2 hover:text-foreground hover:underline">
             {t.brain.fromTask(task.title)}
           </a>
         ) : null}
@@ -108,7 +108,7 @@ export function BrainScreen(): ReactNode {
       />
 
       <Panel aria-labelledby={`${searchId}-count`}>
-        <div className="flex flex-wrap items-end gap-3 border-b border-line px-5 py-4">
+        <div className="flex flex-wrap items-end gap-3 border-b border-border px-5 py-4">
           <div className="min-w-0 flex-1 basis-64">
             <label htmlFor={searchId} className="sr-only">
               {t.brain.search}
@@ -130,7 +130,7 @@ export function BrainScreen(): ReactNode {
               </Select>
             </div>
           ) : null}
-          <p id={`${searchId}-count`} className="w-full text-sm text-muted">
+          <p id={`${searchId}-count`} className="w-full text-sm text-muted-foreground">
             <Brain aria-hidden className="mr-1.5 inline size-4 align-[-3px]" />
             {t.brain.count(notes.length)}
           </p>
@@ -140,7 +140,7 @@ export function BrainScreen(): ReactNode {
         ) : notes.length === 0 ? (
           <EmptyNote>{t.brain.emptySearch}</EmptyNote>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="divide-y divide-border">
             {notes.map((note) => (
               <NoteItem key={note.id} note={note} />
             ))}
@@ -212,13 +212,13 @@ export function TeachDialog({ noteId, systemId }: { noteId?: string; systemId?: 
         {repositories.length > 0 ? (
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1.5 text-sm font-medium">
-              {t.connections.repository} <span className="font-normal text-muted">({t.common.optional})</span>
+              {t.connections.repository} <span className="font-normal text-muted-foreground">({t.common.optional})</span>
             </legend>
             <div className="flex flex-wrap gap-2">
               {repositories.map((repository) => (
                 <label
                   key={repository.id}
-                  className="flex cursor-pointer items-center gap-2 rounded-full border border-line px-3 py-1.5 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent-soft"
+                  className="flex cursor-pointer items-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm has-[:checked]:border-primary has-[:checked]:bg-accent"
                 >
                   <input
                     type="checkbox"
@@ -228,7 +228,7 @@ export function TeachDialog({ noteId, systemId }: { noteId?: string; systemId?: 
                         event.target.checked ? [...current, repository.id] : current.filter((id) => id !== repository.id),
                       )
                     }
-                    className="size-4 accent-accent"
+                    className="size-4 accent-primary"
                   />
                   {repository.name}
                 </label>

@@ -29,9 +29,9 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const BUTTON_VARIANT: Record<ButtonVariant, string> = {
-  primary: 'bg-accent text-accent-fg hover:bg-accent-hover',
-  secondary: 'border border-line-strong bg-surface text-fg hover:bg-surface-2',
-  ghost: 'text-muted hover:bg-surface-2 hover:text-fg',
+  primary: 'bg-primary text-primary-foreground hover:bg-primary-hover',
+  secondary: 'border border-border-strong bg-card text-foreground hover:bg-muted',
+  ghost: 'text-muted-foreground hover:bg-muted hover:text-foreground',
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -64,19 +64,19 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 export type Tone = 'ok' | 'warn' | 'danger' | 'info' | 'neutral';
 
 const TONE_FILL: Record<Tone, string> = {
-  ok: 'bg-ok-soft',
-  warn: 'bg-warn-soft',
-  danger: 'bg-danger-soft',
-  info: 'bg-accent-soft',
-  neutral: 'bg-surface-2',
+  ok: 'bg-success-soft',
+  warn: 'bg-warning-soft',
+  danger: 'bg-destructive-soft',
+  info: 'bg-accent',
+  neutral: 'bg-muted',
 };
 
 const TONE_MARK: Record<Tone, string> = {
-  ok: 'text-ok',
-  warn: 'text-warn',
-  danger: 'text-danger',
-  info: 'text-accent',
-  neutral: 'text-subtle',
+  ok: 'text-success',
+  warn: 'text-warning',
+  danger: 'text-destructive',
+  info: 'text-primary',
+  neutral: 'text-muted-foreground',
 };
 
 /** The mark that goes with a tone, so state is never told by colour alone. */
@@ -89,7 +89,7 @@ export function Pill({ tone, children, icon }: { tone: Tone; children: ReactNode
   return (
     <span
       className={cx(
-        'inline-flex h-6 max-w-full items-center gap-1.5 rounded-full px-2.5 text-[0.8125rem] font-medium text-fg',
+        'inline-flex h-6 max-w-full items-center gap-1.5 rounded-full px-2.5 text-[0.8125rem] font-medium text-foreground',
         TONE_FILL[tone],
       )}
     >
@@ -102,7 +102,7 @@ export function Pill({ tone, children, icon }: { tone: Tone; children: ReactNode
 /** A small label that names something (a system, a source), carrying no state. */
 export function Tag({ children }: { children: ReactNode }): ReactNode {
   return (
-    <span className="inline-flex h-6 items-center rounded-md border border-line px-2 text-[0.8125rem] text-muted">
+    <span className="inline-flex h-6 items-center rounded-md border border-border px-2 text-[0.8125rem] text-muted-foreground">
       {children}
     </span>
   );
@@ -117,7 +117,7 @@ export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md'
     <span
       aria-hidden
       className={cx(
-        'inline-grid shrink-0 place-items-center rounded-full bg-accent-soft font-semibold text-accent-ink',
+        'inline-grid shrink-0 place-items-center rounded-full bg-accent font-semibold text-accent-foreground',
         size === 'sm' ? 'size-6 text-[0.6875rem]' : 'size-8 text-xs',
       )}
     >
@@ -143,7 +143,7 @@ export function Panel({
   'aria-labelledby'?: string;
 }): ReactNode {
   return (
-    <section className={cx('rounded-2xl border border-line bg-surface shadow-panel', className)} {...rest}>
+    <section className={cx('rounded-2xl border border-border bg-card shadow-xs', className)} {...rest}>
       {children}
     </section>
   );
@@ -169,7 +169,7 @@ export function PanelHeader({
 }
 
 export function EmptyNote({ children }: { children: ReactNode }): ReactNode {
-  return <p className="px-5 pb-5 text-muted">{children}</p>;
+  return <p className="px-5 pb-5 text-muted-foreground">{children}</p>;
 }
 
 /* ----------------------------------------------------------- screen title */
@@ -193,7 +193,7 @@ export function ScreenHeader({
         <h1 data-screen-title tabIndex={-1} className="text-[1.75rem] leading-tight font-semibold tracking-[-0.01em] outline-none">
           {title}
         </h1>
-        {intro ? <p className="mt-1 text-muted">{intro}</p> : null}
+        {intro ? <p className="mt-1 text-muted-foreground">{intro}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
@@ -203,7 +203,7 @@ export function ScreenHeader({
 /* ------------------------------------------------------------------ forms */
 
 const CONTROL =
-  'w-full rounded-[10px] border border-field bg-surface px-3 text-fg placeholder:text-subtle disabled:opacity-60';
+  'w-full rounded-[10px] border border-input bg-card px-3 text-foreground placeholder:text-muted-foreground disabled:opacity-60';
 
 export function Field({
   label,
@@ -223,10 +223,10 @@ export function Field({
     <div className="flex min-w-0 flex-col gap-1.5">
       <label htmlFor={htmlFor} className="text-sm font-medium">
         {label}
-        {optional ? <span className="font-normal text-muted"> ({t.common.optional})</span> : null}
+        {optional ? <span className="font-normal text-muted-foreground"> ({t.common.optional})</span> : null}
       </label>
       {children}
-      {hint ? <p className="text-[0.8125rem] text-muted">{hint}</p> : null}
+      {hint ? <p className="text-[0.8125rem] text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }
@@ -282,14 +282,14 @@ export function Switch({
       onClick={() => onChange(!checked)}
       className={cx(
         'relative h-6 w-11 shrink-0 rounded-full border',
-        checked ? 'border-accent bg-accent' : 'border-field bg-surface-2',
+        checked ? 'border-primary bg-primary' : 'border-input bg-muted',
       )}
     >
       <span
         aria-hidden
         className={cx(
           'absolute top-1/2 size-4 -translate-y-1/2 rounded-full transition-[left] duration-150',
-          checked ? 'left-[1.375rem] bg-accent-fg' : 'left-1 bg-muted',
+          checked ? 'left-[1.375rem] bg-primary-foreground' : 'left-1 bg-muted-foreground',
         )}
       />
     </button>
@@ -315,7 +315,7 @@ export function Segmented<T extends string>({
   return (
     <fieldset
       className={cx(
-        'inline-flex max-w-full flex-wrap border border-line bg-surface-2',
+        'inline-flex max-w-full flex-wrap border border-border bg-muted',
         size === 'md' ? 'gap-1 rounded-xl p-1' : 'gap-0.5 rounded-[10px] p-0.5',
       )}
     >
@@ -326,8 +326,8 @@ export function Segmented<T extends string>({
           className={cx(
             'inline-flex cursor-pointer items-center font-medium',
             size === 'md' ? 'h-8 gap-2 rounded-lg px-3 text-sm' : 'h-[1.625rem] gap-1.5 rounded-lg px-2.5 text-[0.8125rem]',
-            'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent',
-            option.value === value ? 'bg-surface text-fg shadow-card' : 'text-muted hover:text-fg',
+            'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary',
+            option.value === value ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
           )}
         >
           <input
@@ -392,7 +392,7 @@ export function Sheet({ title, onClose, children, footer, width = 'md' }: SheetP
       {...{ closedby: 'any' }}
     >
       <SheetContext.Provider value={dismiss}>
-        <header className="flex items-center justify-between gap-4 border-b border-line px-6 py-4">
+        <header className="flex items-center justify-between gap-4 border-b border-border px-6 py-4">
           <h2 id={titleId} className="text-lg font-semibold">
             {title}
           </h2>
@@ -400,14 +400,14 @@ export function Sheet({ title, onClose, children, footer, width = 'md' }: SheetP
             type="button"
             onClick={dismiss}
             aria-label={t.common.close}
-            className="grid size-8 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg"
+            className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X aria-hidden className="size-4" />
           </button>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
         {footer ? (
-          <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-6 py-4">{footer}</footer>
+          <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-6 py-4">{footer}</footer>
         ) : null}
       </SheetContext.Provider>
     </dialog>

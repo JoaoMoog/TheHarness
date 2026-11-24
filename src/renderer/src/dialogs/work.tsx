@@ -4,7 +4,7 @@ import type { FormEvent, ReactNode } from 'react';
 import type { RepositoryDef, Task } from '@shared/domain';
 import { isValidBranchName, taskBranchName, taskFolderPath } from '@shared/rules/naming';
 import { taskRoute } from '@shared/routes';
-import { Button, CancelButton, Code, Field, Sheet, TextInput, ToneIcon, closeDialogThen, cx } from '@/components/ui';
+import { Button, CancelButton, Code, Field, Sheet, TextInput, ToneIcon, closeDialogThen, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
@@ -50,11 +50,11 @@ function StartForm({
     <form id={formId} onSubmit={submit} className="flex flex-col gap-6">
       <p>
         <span className="font-semibold">{task.title}</span>{' '}
-        {task.cardId === undefined ? null : <span className="text-sm text-muted">{t.common.card(task.cardId)}</span>}
+        {task.cardId === undefined ? null : <span className="text-sm text-muted-foreground">{t.common.card(task.cardId)}</span>}
       </p>
 
       {doing >= limit ? (
-        <p className="flex items-start gap-2.5 rounded-xl bg-warn-soft px-4 py-3">
+        <p className="flex items-start gap-2.5 rounded-xl bg-warning-soft px-4 py-3">
           <ToneIcon tone="warn" className="mt-0.5" />
           <span>{t.start.overLimit(doing, limit)}</span>
         </p>
@@ -63,33 +63,33 @@ function StartForm({
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-sm font-semibold">{t.start.repositories}</legend>
         {repositories.length === 0 ? (
-          <p className="text-muted">{t.start.noRepositories}</p>
+          <p className="text-muted-foreground">{t.start.noRepositories}</p>
         ) : (
           <>
             {repositories.map((repository) => (
               <label
                 key={repository.id}
                 className={cx(
-                  'flex cursor-pointer items-start gap-3 rounded-xl border border-line px-3.5 py-3 hover:border-line-strong',
-                  'has-[:checked]:border-accent has-[:checked]:bg-accent-soft',
-                  'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent',
+                  'flex cursor-pointer items-start gap-3 rounded-xl border border-border px-3.5 py-3 hover:border-border-strong',
+                  'has-[:checked]:border-primary has-[:checked]:bg-accent',
+                  'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary',
                 )}
               >
                 <input
                   type="checkbox"
                   checked={selected.includes(repository.id)}
                   onChange={(event) => toggle(repository.id, event.target.checked)}
-                  className="mt-1 size-4 shrink-0 accent-accent focus-visible:outline-none"
+                  className="mt-1 size-4 shrink-0 accent-primary focus-visible:outline-none"
                 />
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className="font-medium">{repository.name}</span>
-                  <span className="text-[0.8125rem] text-muted">
+                  <span className="text-[0.8125rem] text-muted-foreground">
                     {t.start.basedOn(repository.baseBranch)} · <Code>{repository.localPath}</Code>
                   </span>
                 </span>
               </label>
             ))}
-            <p className="text-[0.8125rem] text-muted">{t.start.repositoriesHint}</p>
+            <p className="text-[0.8125rem] text-muted-foreground">{t.start.repositoriesHint}</p>
           </>
         )}
       </fieldset>
@@ -112,9 +112,9 @@ function StartForm({
 
       <section className="flex flex-col gap-2.5">
         <h3 className="text-sm font-semibold">{t.start.whatHappens}</h3>
-        <ul className="flex flex-col gap-2 rounded-xl bg-surface-2 px-4 py-3.5">
+        <ul className="flex flex-col gap-2 rounded-xl bg-muted px-4 py-3.5">
           <li className="flex items-start gap-2.5">
-            <GitBranch aria-hidden className="mt-1 size-4 shrink-0 text-subtle" />
+            <GitBranch aria-hidden className="mt-1 size-4 shrink-0 text-muted-foreground" />
             <span>
               {chosen.length === 0 ? (
                 t.start.createsBranch
@@ -126,13 +126,13 @@ function StartForm({
             </span>
           </li>
           <li className="flex items-start gap-2.5">
-            <FolderOpen aria-hidden className="mt-1 size-4 shrink-0 text-subtle" />
+            <FolderOpen aria-hidden className="mt-1 size-4 shrink-0 text-muted-foreground" />
             <span>
               {t.start.createsFolder} <Code>{folder}</Code> {t.start.opensEditor}
             </span>
           </li>
           <li className="flex items-start gap-2.5">
-            <SquareKanban aria-hidden className="mt-1 size-4 shrink-0 text-subtle" />
+            <SquareKanban aria-hidden className="mt-1 size-4 shrink-0 text-muted-foreground" />
             <span>{t.start.movesCard(t.stage.doing)}</span>
           </li>
         </ul>
@@ -165,7 +165,7 @@ export function StartDialog({ taskId }: { taskId: string }): ReactNode {
       footer={
         <>
           {/* Stays in the page flow so the buttons never move under the pointer. */}
-          <p className={cx('mr-auto text-sm text-muted', !nothingChosen && 'invisible')} aria-hidden={!nothingChosen}>
+          <p className={cx('mr-auto text-sm text-muted-foreground', !nothingChosen && 'invisible')} aria-hidden={!nothingChosen}>
             {t.start.pickOne}
           </p>
           <CancelButton />

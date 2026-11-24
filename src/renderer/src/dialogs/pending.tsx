@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import type { CapturedImage, InboxItem, Task } from '@shared/domain';
 import { tasksToOffer } from '@shared/rules/pending';
 import { suggestTitle } from '@shared/rules/request';
-import { Sheet, useDismiss } from '@/components/ui';
+import { Sheet, useDismiss } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
@@ -33,17 +33,17 @@ function TaskChoices({ item }: { item: InboxItem }): ReactNode {
                 type="button"
                 data-autofocus={autofocus && index === 0 ? true : undefined}
                 onClick={() => void choose(task)}
-                className="flex w-full items-center gap-3 rounded-xl border border-line px-3.5 py-2.5 text-left hover:border-accent hover:bg-accent-soft"
+                className="flex w-full items-center gap-3 rounded-xl border border-border px-3.5 py-2.5 text-left hover:border-primary hover:bg-accent"
               >
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-medium">{task.title}</span>
-                  <span className="text-[0.8125rem] text-muted">
+                  <span className="text-[0.8125rem] text-muted-foreground">
                     {[t.stage[task.stage], snapshot.systems.find((system) => system.id === task.systemId)?.name]
                       .filter(Boolean)
                       .join(' · ')}
                   </span>
                 </span>
-                <ChevronRight aria-hidden className="size-4 shrink-0 text-subtle" />
+                <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
               </button>
             </li>
           ))}
@@ -53,8 +53,8 @@ function TaskChoices({ item }: { item: InboxItem }): ReactNode {
 
   return (
     <div className="flex flex-col gap-5">
-      <p className="rounded-xl bg-surface-2 px-4 py-3">{suggestTitle(item.text)}</p>
-      {inHand.length + other.length === 0 ? <p className="text-muted">{t.pending.attachNone}</p> : null}
+      <p className="rounded-xl bg-muted px-4 py-3">{suggestTitle(item.text)}</p>
+      {inHand.length + other.length === 0 ? <p className="text-muted-foreground">{t.pending.attachNone}</p> : null}
       {list(t.pending.attachInHand, inHand, true)}
       {list(t.pending.attachOther, other, inHand.length === 0)}
     </div>
@@ -88,7 +88,7 @@ export function ImageDialog({ image, caption }: { image: CapturedImage; caption:
         width={image.width}
         height={image.height}
         alt={t.pending.printOf(caption)}
-        className="h-auto max-w-full rounded-lg border border-line"
+        className="h-auto max-w-full rounded-lg border border-border"
       />
     </Sheet>
   );

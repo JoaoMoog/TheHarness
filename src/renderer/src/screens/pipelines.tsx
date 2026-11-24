@@ -5,7 +5,7 @@ import type { EnvironmentId, Pipeline, PipelineRun, PipelineStage } from '@share
 import { ENVIRONMENT_ORDER } from '@shared/domain';
 import { timeAgo } from '@shared/format/dates';
 import { RunRow, RunStatusPill, StageFlow } from '@/components/pipeline';
-import { Button, Code, EmptyNote, Panel, PanelHeader, ScreenHeader, Select, Tag, TextInput, cx } from '@/components/ui';
+import { Button, Code, EmptyNote, Panel, PanelHeader, ScreenHeader, Select, Tag, TextInput, cx } from '@/components/kit';
 import { useApp, useSystemFilter } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
@@ -32,14 +32,14 @@ function PipelineList({ pipelines, selectedId }: { pipelines: Pipeline[]; select
                 aria-current={selected ? 'true' : undefined}
                 className={cx(
                   'flex flex-col gap-1 rounded-xl px-3 py-2.5',
-                  selected ? 'bg-surface-2' : 'hover:bg-surface-2',
+                  selected ? 'bg-muted' : 'hover:bg-muted',
                 )}
               >
                 <span className={cx('[overflow-wrap:anywhere]', selected ? 'font-semibold' : 'font-medium')}>
                   {pipeline.name}
                 </span>
-                {systemId === null && system ? <span className="text-[0.8125rem] text-muted">{system.name}</span> : null}
-                <span className="flex flex-wrap items-center gap-2 text-[0.8125rem] text-muted">
+                {systemId === null && system ? <span className="text-[0.8125rem] text-muted-foreground">{system.name}</span> : null}
+                <span className="flex flex-wrap items-center gap-2 text-[0.8125rem] text-muted-foreground">
                   {run ? <RunStatusPill status={run.status} /> : null}
                   {run ? timeAgo(run.startedAt, now) : t.pipelines.neverRan}
                 </span>
@@ -95,7 +95,7 @@ function Stages({ pipeline }: { pipeline: Pipeline }): ReactNode {
       <div tabIndex={0} role="region" aria-labelledby={headingId} className="relative overflow-x-auto pb-2">
         <table className="w-full min-w-[34rem] border-collapse text-left">
           <thead>
-            <tr className="text-sm text-muted">
+            <tr className="text-sm text-muted-foreground">
               <th scope="col" className="px-5 py-2 font-medium">
                 {t.pipelines.simpleName}
               </th>
@@ -109,7 +109,7 @@ function Stages({ pipeline }: { pipeline: Pipeline }): ReactNode {
           </thead>
           <tbody>
             {stages.map((stage) => (
-              <tr key={stage.id} className="border-t border-line">
+              <tr key={stage.id} className="border-t border-border">
                 <th scope="row" className="px-5 py-2.5 font-medium">
                   {editing ? (
                     <TextInput
@@ -123,7 +123,7 @@ function Stages({ pipeline }: { pipeline: Pipeline }): ReactNode {
                   )}
                 </th>
                 <td className="px-3 py-2.5">
-                  <Code className="text-muted">{stage.technicalName}</Code>
+                  <Code className="text-muted-foreground">{stage.technicalName}</Code>
                 </td>
                 <td className="px-5 py-2.5">
                   {editing ? (
@@ -145,7 +145,7 @@ function Stages({ pipeline }: { pipeline: Pipeline }): ReactNode {
                   ) : stage.environment ? (
                     t.environment[stage.environment]
                   ) : (
-                    <span className="text-muted">{t.pipelines.doesNotPublish}</span>
+                    <span className="text-muted-foreground">{t.pipelines.doesNotPublish}</span>
                   )}
                 </td>
               </tr>
@@ -170,7 +170,7 @@ function Detail({ pipeline }: { pipeline: Pipeline }): ReactNode {
         <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 pt-5">
           <div className="flex min-w-0 flex-col gap-1.5">
             <h2 className="text-xl font-semibold">{pipeline.name}</h2>
-            <span className="flex flex-wrap items-center gap-2 text-sm text-muted">
+            <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               {system ? <Tag>{system.name}</Tag> : null}
               {t.connections.project}: {pipeline.azureProject}
             </span>
@@ -185,7 +185,7 @@ function Detail({ pipeline }: { pipeline: Pipeline }): ReactNode {
         </header>
         <div className="flex flex-col gap-3 px-5 pt-5 pb-5">
           <h3 className="text-sm font-semibold">{t.pipelines.howItWorks}</h3>
-          <p className="max-w-[65ch] text-muted">{pipeline.explanation}</p>
+          <p className="max-w-[65ch] text-muted-foreground">{pipeline.explanation}</p>
           <StageFlow stages={pipeline.stages} />
         </div>
       </Panel>
@@ -198,7 +198,7 @@ function Detail({ pipeline }: { pipeline: Pipeline }): ReactNode {
         {runs.length === 0 ? (
           <EmptyNote>{t.pipelines.noRuns}</EmptyNote>
         ) : (
-          <ul className="divide-y divide-line pb-2">
+          <ul className="divide-y divide-border pb-2">
             {runs.map((run) => (
               <li key={run.id}>
                 <RunRow run={run} pipeline={pipeline} now={now} />

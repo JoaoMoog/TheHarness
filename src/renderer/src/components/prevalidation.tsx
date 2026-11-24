@@ -5,7 +5,7 @@ import type { Snapshot } from '@shared/api';
 import type { Finding, FindingSection, Prevalidation, Task } from '@shared/domain';
 import { timeAgo } from '@shared/format/dates';
 import { variableValue } from '@shared/rules/variables';
-import { Button, Panel, PanelHeader, Pill, Tag, TextArea, cx } from '@/components/ui';
+import { Button, Panel, PanelHeader, Pill, Tag, TextArea, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
@@ -66,7 +66,7 @@ function WriteBox({
           if (event.key === 'Escape') onCancel();
         }}
       />
-      <p className="text-[0.8125rem] text-muted">{hint}</p>
+      <p className="text-[0.8125rem] text-muted-foreground">{hint}</p>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="primary" type="submit" disabled={!text.trim()}>
           {t.prevalidation.keepInBrain}
@@ -107,16 +107,16 @@ function FindingItem({ task, finding }: { task: Task; finding: Finding }): React
   let after: ReactNode = null;
   if (verdict?.kind === 'right') {
     after = (
-      <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
-        <Check aria-hidden className="size-4 text-ok" />
+      <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        <Check aria-hidden className="size-4 text-success" />
         {t.prevalidation.confirmed}
         {undo}
       </p>
     );
   } else if (verdict?.kind === 'asked') {
     after = (
-      <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
-        <Check aria-hidden className="size-4 text-ok" />
+      <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        <Check aria-hidden className="size-4 text-success" />
         {t.prevalidation.askedMark}
         {undo}
       </p>
@@ -124,12 +124,12 @@ function FindingItem({ task, finding }: { task: Task; finding: Finding }): React
   } else if (verdict?.kind === 'wrong' || verdict?.kind === 'answered') {
     const words = verdict.kind === 'wrong' ? verdict.correction : verdict.answer;
     after = (
-      <div className="mt-1 flex flex-col gap-1 rounded-xl bg-accent-soft px-3.5 py-2.5 text-sm">
+      <div className="mt-1 flex flex-col gap-1 rounded-xl bg-accent px-3.5 py-2.5 text-sm">
         <p className="font-medium">{verdict.kind === 'wrong' ? t.prevalidation.corrected : t.prevalidation.answeredMark}</p>
         <p className="whitespace-pre-line">{words}</p>
-        <p className="flex flex-wrap items-center gap-2 text-muted">
+        <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
           {finding.noteId ? (
-            <a href={hrefFor({ screen: 'brain' })} className="underline-offset-2 hover:text-fg hover:underline">
+            <a href={hrefFor({ screen: 'brain' })} className="underline-offset-2 hover:text-foreground hover:underline">
               {t.prevalidation.keptNote}
             </a>
           ) : null}
@@ -177,11 +177,11 @@ function FindingItem({ task, finding }: { task: Task; finding: Finding }): React
 
   return (
     <li className="flex flex-col gap-2 px-5 py-3.5">
-      <p className={cx(verdict?.kind === 'wrong' && 'text-muted line-through decoration-1')}>{finding.text}</p>
+      <p className={cx(verdict?.kind === 'wrong' && 'text-muted-foreground line-through decoration-1')}>{finding.text}</p>
       {finding.repository || finding.path ? (
         <p className="flex flex-wrap items-center gap-2 text-[0.8125rem]">
           {finding.repository ? <Tag>{finding.repository}</Tag> : null}
-          {finding.path ? <code className="font-mono text-[0.75rem] text-muted [overflow-wrap:anywhere]">{finding.path}</code> : null}
+          {finding.path ? <code className="font-mono text-[0.75rem] text-muted-foreground [overflow-wrap:anywhere]">{finding.path}</code> : null}
         </p>
       ) : null}
       {after}
@@ -214,7 +214,7 @@ function Result({ task, run }: { task: Task; run: Prevalidation }): ReactNode {
   return (
     <>
       <div className="flex flex-col gap-2 px-5 pb-4">
-        <p className="text-sm text-muted">
+        <p className="text-sm text-muted-foreground">
           {meta.join(' · ')}
           {run.codeRead.length > 0
             ? ` · ${t.prevalidation.read} ${run.codeRead
@@ -222,13 +222,13 @@ function Result({ task, run }: { task: Task; run: Prevalidation }): ReactNode {
                 .join(', ')}`
             : ''}
         </p>
-        {run.status === 'stale' ? <p className="rounded-xl bg-warn-soft px-3.5 py-2.5 text-sm">{t.prevalidation.stale}</p> : null}
+        {run.status === 'stale' ? <p className="rounded-xl bg-warning-soft px-3.5 py-2.5 text-sm">{t.prevalidation.stale}</p> : null}
         {run.understanding ? (
-          <div className="flex flex-col gap-1.5 rounded-xl bg-surface-2 px-4 py-3">
+          <div className="flex flex-col gap-1.5 rounded-xl bg-muted px-4 py-3">
             <h3 className="text-sm font-semibold">{t.prevalidation.understanding}</h3>
             <p>{run.understanding}</p>
             {run.size ? (
-              <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
+              <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 <Pill tone="neutral">
                   {t.prevalidation.size}: {t.prevalidation.sizes[run.size]}
                 </Pill>
@@ -244,7 +244,7 @@ function Result({ task, run }: { task: Task; run: Prevalidation }): ReactNode {
         if (findings.length === 0) return null;
         const title = section === 'questions' && task.requestedBy ? `${t.prevalidation.section.questions} (${task.requestedBy})` : t.prevalidation.section[section];
         return (
-          <section key={section} aria-label={t.prevalidation.section[section]} className="border-t border-line">
+          <section key={section} aria-label={t.prevalidation.section[section]} className="border-t border-border">
             <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-3.5">
               <h3 className="text-sm font-semibold">{title}</h3>
               {section === 'questions' && openQuestions.length > 0 ? (
@@ -253,7 +253,7 @@ function Result({ task, run }: { task: Task; run: Prevalidation }): ReactNode {
                 </Button>
               ) : null}
             </div>
-            <ul className="divide-y divide-line">
+            <ul className="divide-y divide-border">
               {findings.map((finding) => (
                 <FindingItem key={finding.id} task={task} finding={finding} />
               ))}
@@ -262,8 +262,8 @@ function Result({ task, run }: { task: Task; run: Prevalidation }): ReactNode {
         );
       })}
       {used.length > 0 ? (
-        <details className="border-t border-line px-5 py-3.5 text-sm">
-          <summary className="cursor-pointer text-muted hover:text-fg">{t.prevalidation.usedNotes(used.length)}</summary>
+        <details className="border-t border-border px-5 py-3.5 text-sm">
+          <summary className="cursor-pointer text-muted-foreground hover:text-foreground">{t.prevalidation.usedNotes(used.length)}</summary>
           <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5">
             {used.map((note) => (
               <li key={note.id}>{note.text}</li>
@@ -300,7 +300,7 @@ export function PrevalidationPanel({ task }: { task: Task }): ReactNode {
   let body: ReactNode;
   if (running) {
     body = (
-      <p className="flex items-center gap-2 px-5 pb-5 text-sm text-muted" aria-live="polite">
+      <p className="flex items-center gap-2 px-5 pb-5 text-sm text-muted-foreground" aria-live="polite">
         <RefreshCw aria-hidden className="size-4 shrink-0 animate-spin" />
         {run.progress ?? t.prevalidation.starting}
       </p>
@@ -318,14 +318,14 @@ export function PrevalidationPanel({ task }: { task: Task }): ReactNode {
             : null;
     body = (
       <div className="flex flex-col gap-3 px-5 pb-5">
-        {ended ? <p className="rounded-xl bg-warn-soft px-3.5 py-2.5 text-sm">{ended}</p> : null}
-        {why ? <p className="text-sm text-muted">{why}</p> : <p className="text-muted">{t.prevalidation.intro(names.join(', '))}</p>}
+        {ended ? <p className="rounded-xl bg-warning-soft px-3.5 py-2.5 text-sm">{ended}</p> : null}
+        {why ? <p className="text-sm text-muted-foreground">{why}</p> : <p className="text-muted-foreground">{t.prevalidation.intro(names.join(', '))}</p>}
         {run ? null : (
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <Button variant="primary" disabled={Boolean(why)} icon={<Sparkles aria-hidden className="size-4" />} onClick={() => void start()}>
               {t.prevalidation.run}
             </Button>
-            <span className="text-[0.8125rem] text-muted">{t.prevalidation.cost(credits)}</span>
+            <span className="text-[0.8125rem] text-muted-foreground">{t.prevalidation.cost(credits)}</span>
           </p>
         )}
       </div>

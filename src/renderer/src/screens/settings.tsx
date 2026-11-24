@@ -4,7 +4,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import type { Settings } from '@shared/domain';
 import { shortcutFromPress } from '@shared/rules/shortcut';
 import { CaptureTestCard } from '@/components/capture-test';
-import { Button, Panel, ScreenHeader, Segmented, Switch, TextInput } from '@/components/ui';
+import { Button, Panel, ScreenHeader, Segmented, Switch, TextInput } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { useThemeChoice } from '@/lib/theme';
 import { VariablesPanel } from './variables';
@@ -30,7 +30,7 @@ function Row({
         <h2 id={titleId} className="font-sans text-[0.9375rem] font-semibold">
           {title}
         </h2>
-        <p className="text-sm text-muted">{hint}</p>
+        <p className="text-sm text-muted-foreground">{hint}</p>
       </div>
       {children}
     </div>
@@ -65,7 +65,7 @@ function Shortcut({ name, keys, onChange }: { name: string; keys: string; onChan
   return (
     <div className="flex flex-col items-end gap-1.5">
       <div className="flex items-center gap-2">
-        <kbd className="rounded-lg border border-line-strong bg-surface-2 px-3 py-1.5 font-sans text-sm font-medium">{keys}</kbd>
+        <kbd className="rounded-lg border border-border-strong bg-muted px-3 py-1.5 font-sans text-sm font-medium">{keys}</kbd>
         <Button
           size="sm"
           aria-label={t.settings.changeNamed(name)}
@@ -78,7 +78,7 @@ function Shortcut({ name, keys, onChange }: { name: string; keys: string; onChan
         </Button>
       </div>
       {/* Always on the page, so what it says is read out when it changes. */}
-      <p aria-live="polite" className="text-[0.8125rem] text-muted empty:hidden">
+      <p aria-live="polite" className="text-[0.8125rem] text-muted-foreground empty:hidden">
         {recording ? (refused ? t.settings.needsModifier : t.settings.recording) : null}
       </p>
     </div>
@@ -92,7 +92,7 @@ const THEMES: ReadonlyArray<{ value: ThemeChoice; label: string; icon: ReactNode
 ];
 
 const STEPPER =
-  'grid size-9 place-items-center rounded-[10px] border border-line-strong bg-surface hover:bg-surface-2 disabled:opacity-50';
+  'grid size-9 place-items-center rounded-[10px] border border-border-strong bg-card hover:bg-muted disabled:opacity-50';
 
 type Tab = 'general' | 'admin';
 const TABS: ReadonlyArray<{ id: Tab; label: string }> = [
@@ -116,7 +116,7 @@ export function SettingsScreen(): ReactNode {
   return (
     <>
       <ScreenHeader title={t.settings.title} />
-      <div role="tablist" aria-label={t.variables.tabs} onKeyDown={onKeyDown} className="flex gap-1 border-b border-line">
+      <div role="tablist" aria-label={t.variables.tabs} onKeyDown={onKeyDown} className="flex gap-1 border-b border-border">
         {TABS.map((each) => (
           <button
             key={each.id}
@@ -127,7 +127,7 @@ export function SettingsScreen(): ReactNode {
             aria-controls={`${baseId}-${each.id}-panel`}
             tabIndex={tab === each.id ? 0 : -1}
             onClick={() => setTab(each.id)}
-            className="-mb-px border-b-2 border-transparent px-4 py-2.5 font-medium text-muted hover:text-fg aria-selected:border-accent aria-selected:text-fg"
+            className="-mb-px border-b-2 border-transparent px-4 py-2.5 font-medium text-muted-foreground hover:text-foreground aria-selected:border-primary aria-selected:text-foreground"
           >
             {each.label}
           </button>
@@ -159,7 +159,7 @@ function GeneralSettings(): ReactNode {
   return (
     <>
       <CaptureTestCard />
-      <Panel className="max-w-3xl divide-y divide-line">
+      <Panel className="max-w-3xl divide-y divide-border">
         <Row title={t.settings.appearance} hint={t.settings.themeHint}>
           <Segmented label={t.settings.appearance} value={theme} options={THEMES} onChange={setTheme} />
         </Row>
@@ -220,10 +220,10 @@ function GeneralSettings(): ReactNode {
 
       <Panel className="flex max-w-3xl flex-col gap-1 p-5">
         <h2 className="text-base font-semibold">{t.settings.about}</h2>
-        <p className="text-muted">
+        <p className="text-muted-foreground">
           {t.appName} · {t.settings.version(__APP_VERSION__)}
         </p>
-        <p className="text-muted">{snapshot.isSampleData ? t.settings.prototype : t.local.about}</p>
+        <p className="text-muted-foreground">{snapshot.isSampleData ? t.settings.prototype : t.local.about}</p>
       </Panel>
     </>
   );

@@ -6,8 +6,8 @@ import { dayAndTime } from '@shared/format/dates';
 import { upcomingPromotions } from '@shared/rules/overview';
 import { nextAction } from '@shared/rules/route';
 import { taskRoute } from '@shared/routes';
-import { Button, Code, EmptyNote, Panel, PanelHeader, Pill, ScreenHeader } from '@/components/ui';
-import type { Tone } from '@/components/ui';
+import { Button, Code, EmptyNote, Panel, PanelHeader, Pill, ScreenHeader } from '@/components/kit';
+import type { Tone } from '@/components/kit';
 import { useApp, useSystemFilter } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
@@ -28,7 +28,7 @@ function Cell({ task, environment, now }: { task: Task; environment: Environment
 
   if (promotion.status === 'not-started') {
     return (
-      <span className="text-subtle">
+      <span className="text-muted-foreground">
         <span aria-hidden>—</span>
         <span className="sr-only">{t.promotionStatus['not-started']}</span>
       </span>
@@ -36,7 +36,7 @@ function Cell({ task, environment, now }: { task: Task; environment: Environment
   }
   if (promotion.status === 'scheduled' && promotion.scheduledFor) {
     return (
-      <Pill tone="neutral" icon={<CalendarClock aria-hidden className="size-3.5 text-subtle" />}>
+      <Pill tone="neutral" icon={<CalendarClock aria-hidden className="size-3.5 text-muted-foreground" />}>
         {dayAndTime(promotion.scheduledFor, now)}
       </Pill>
     );
@@ -52,7 +52,7 @@ function Cell({ task, environment, now }: { task: Task; environment: Environment
   return (
     <span className="flex flex-col items-start gap-1">
       <Pill tone={STATUS_TONE[promotion.status]}>{t.promotionStatus[promotion.status]}</Pill>
-      {client ? <span className="text-[0.8125rem] text-muted">{client}</span> : null}
+      {client ? <span className="text-[0.8125rem] text-muted-foreground">{client}</span> : null}
     </span>
   );
 }
@@ -66,7 +66,7 @@ function Agenda(): ReactNode {
       {upcoming.length === 0 ? (
         <EmptyNote>{t.promotions.agendaEmpty}</EmptyNote>
       ) : (
-        <ul className="divide-y divide-line pb-2">
+        <ul className="divide-y divide-border pb-2">
           {upcoming.map((item) => {
             const task = snapshot.tasks.find((candidate) => candidate.id === item.taskId);
             if (!task) return null;
@@ -75,7 +75,7 @@ function Agenda(): ReactNode {
                 <span className="w-[6.5rem] shrink-0 text-sm font-semibold">{dayAndTime(item.at, now)}</span>
                 <a href={hrefFor(taskRoute(task))} className="group flex min-w-0 flex-1 basis-56 flex-col">
                   <span className="truncate font-medium group-hover:underline">{task.title}</span>
-                  <span className="text-sm text-muted">→ {t.environment[item.environment]}</span>
+                  <span className="text-sm text-muted-foreground">→ {t.environment[item.environment]}</span>
                 </a>
                 <Button size="sm" onClick={() => open({ kind: 'promote', taskId: task.id, environment: item.environment })}>
                   {t.promotions.promoteNow}
@@ -105,7 +105,7 @@ function Board(): ReactNode {
         <div tabIndex={0} role="region" aria-labelledby={headingId} className="relative overflow-x-auto pb-2">
           <table className="w-full min-w-[46rem] border-collapse text-left">
             <thead>
-              <tr className="text-sm text-muted">
+              <tr className="text-sm text-muted-foreground">
                 <th scope="col" className="px-5 py-2.5 font-medium">
                   {t.promotions.task}
                 </th>
@@ -121,11 +121,11 @@ function Board(): ReactNode {
               {tasks.map((task) => {
                 const action = nextAction(task);
                 return (
-                  <tr key={task.id} className="border-t border-line align-top">
+                  <tr key={task.id} className="border-t border-border align-top">
                     <th scope="row" className="px-5 py-3.5 font-normal">
                       <a href={hrefFor(taskRoute(task))} className="group flex flex-col gap-0.5">
                         <span className="font-medium group-hover:underline">{task.title}</span>
-                        {task.cardId === undefined ? null : <Code className="text-subtle">{task.cardId}</Code>}
+                        {task.cardId === undefined ? null : <Code className="text-muted-foreground">{task.cardId}</Code>}
                       </a>
                     </th>
                     {ENVIRONMENT_ORDER.map((environment) => (

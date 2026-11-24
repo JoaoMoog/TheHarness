@@ -10,8 +10,8 @@ import { taskRoute } from '@shared/routes';
 import type { Route } from '@shared/routes';
 import { QuickCapture } from '@/components/capture';
 import { OpenPendingList } from '@/components/pending';
-import { Button, EmptyNote, Panel, ScreenHeader, ToneIcon } from '@/components/ui';
-import type { Tone } from '@/components/ui';
+import { Button, EmptyNote, Panel, ScreenHeader, ToneIcon } from '@/components/kit';
+import type { Tone } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
@@ -31,7 +31,7 @@ function SectionHeader({ id, title, count, note }: { id: string; title: string; 
       <h2 id={id} className="text-base font-semibold">
         {title}
       </h2>
-      {count === undefined ? null : <span className="text-sm text-muted">{count}</span>}
+      {count === undefined ? null : <span className="text-sm text-muted-foreground">{count}</span>}
       {note}
     </header>
   );
@@ -96,22 +96,22 @@ function Attention({ overview, snapshot, now }: { overview: Overview; snapshot: 
         <EmptyNote>{t.overview.attention.empty}</EmptyNote>
       ) : (
         <>
-          <ul className="divide-y divide-line">
+          <ul className="divide-y divide-border">
             {shown.map((line) => (
               <li key={`${line.title}-${line.reason}`}>
-                <a href={hrefFor(line.to)} className="flex items-center gap-3 px-5 py-3 hover:bg-surface-2">
+                <a href={hrefFor(line.to)} className="flex items-center gap-3 px-5 py-3 hover:bg-muted">
                   <ToneIcon tone={line.tone} />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate font-medium">{line.title}</span>
-                    <span className="text-sm text-muted">{line.reason}</span>
+                    <span className="text-sm text-muted-foreground">{line.reason}</span>
                   </span>
-                  <ChevronRight aria-hidden className="size-4 shrink-0 text-subtle" />
+                  <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                 </a>
               </li>
             ))}
           </ul>
           {lines.length > ATTENTION_AT_A_GLANCE ? (
-            <p className="border-t border-line px-3 py-2">
+            <p className="border-t border-border px-3 py-2">
               <Button variant="ghost" size="sm" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
                 {showAll ? t.overview.attention.less : t.overview.attention.more(hidden)}
               </Button>
@@ -145,7 +145,7 @@ function Doing({ overview, snapshot, now }: { overview: Overview; snapshot: Snap
         count={overview.doing.length}
         note={
           overview.overLimit ? (
-            <span className="inline-flex items-center gap-1 text-[0.8125rem] text-muted">
+            <span className="inline-flex items-center gap-1 text-[0.8125rem] text-muted-foreground">
               <ToneIcon tone="warn" className="size-3.5" />
               {t.overview.overLimit(limit)}
             </span>
@@ -155,22 +155,22 @@ function Doing({ overview, snapshot, now }: { overview: Overview; snapshot: Snap
       {overview.doing.length === 0 ? (
         <EmptyNote>{t.overview.doing.empty}</EmptyNote>
       ) : (
-        <ul className="divide-y divide-line">
+        <ul className="divide-y divide-border">
           {overview.doing.map((item) => {
             const task = snapshot.tasks.find((candidate) => candidate.id === item.taskId);
             if (!task) return null;
             const pending = openPendingCount(snapshot, task.id);
             return (
               <li key={item.taskId}>
-                <article className="card flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 has-[.card-link:hover]:bg-surface-2">
+                <article className="card flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 has-[.card-link:hover]:bg-muted">
                   <div className="flex min-w-0 flex-1 basis-60 flex-col">
                     <h3 className="truncate font-sans font-medium">
                       <a href={hrefFor(taskRoute(task))} className="card-link">
                         {task.title}
                       </a>
                     </h3>
-                    <p className="text-sm text-muted">{item.note ? `“${item.note}”` : t.overview.doing.noNote}</p>
-                    <p className="text-[0.8125rem] text-subtle">
+                    <p className="text-sm text-muted-foreground">{item.note ? `“${item.note}”` : t.overview.doing.noNote}</p>
+                    <p className="text-[0.8125rem] text-muted-foreground">
                       {[timeAgo(item.at, now), pending > 0 ? t.pending.count(pending) : null].filter(Boolean).join(' · ')}
                     </p>
                   </div>
@@ -183,7 +183,7 @@ function Doing({ overview, snapshot, now }: { overview: Overview; snapshot: Snap
                       {t.common.openInEditor}
                     </Button>
                   ) : (
-                    <ChevronRight aria-hidden className="size-4 shrink-0 text-subtle" />
+                    <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                   )}
                 </article>
               </li>
@@ -192,10 +192,10 @@ function Doing({ overview, snapshot, now }: { overview: Overview; snapshot: Snap
         </ul>
       )}
       {overview.toStart > 0 ? (
-        <p className="border-t border-line">
+        <p className="border-t border-border">
           <a
             href={hrefFor({ screen: 'tasks' })}
-            className="flex items-center gap-2 rounded-b-2xl px-5 py-3 text-sm text-muted hover:bg-surface-2 hover:text-fg"
+            className="flex items-center gap-2 rounded-b-2xl px-5 py-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <span className="min-w-0 flex-1">{t.overview.doing.toStart(overview.toStart)}</span>
             <ChevronRight aria-hidden className="size-4 shrink-0" />
@@ -220,7 +220,7 @@ export function OverviewScreen(): ReactNode {
         {overview.newRequests > 0 ? (
           <a
             href={hrefFor({ screen: 'inbox' })}
-            className="inline-flex items-center gap-2 self-start rounded-lg px-1 text-sm text-muted hover:text-fg hover:underline"
+            className="inline-flex items-center gap-2 self-start rounded-lg px-1 text-sm text-muted-foreground hover:text-foreground hover:underline"
           >
             <Inbox aria-hidden className="size-4 shrink-0" />
             {t.tasks.inboxWaiting(overview.newRequests)}

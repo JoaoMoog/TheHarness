@@ -4,7 +4,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { isScreenAvailable } from '@shared/rules/features';
 import { taskRoute } from '@shared/routes';
 import type { Route } from '@shared/routes';
-import { Code, Sheet, cx, useDismiss } from '@/components/ui';
+import { Code, Sheet, cx, useDismiss } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
@@ -99,8 +99,8 @@ function SearchBox(): ReactNode {
 
   return (
     <div className="flex flex-col gap-3">
-      <label className="flex h-11 items-center gap-2.5 rounded-xl border border-field bg-surface px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
-        <Search aria-hidden className="size-4 shrink-0 text-subtle" />
+      <label className="flex h-11 items-center gap-2.5 rounded-xl border border-input bg-card px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary">
+        <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         <span className="sr-only">{t.search.title}</span>
         <input
           data-autofocus
@@ -117,12 +117,12 @@ function SearchBox(): ReactNode {
             setActive(0);
           }}
           onKeyDown={onKeyDown}
-          className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-subtle"
+          className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
         />
       </label>
 
       {results.length === 0 ? (
-        <p className="px-1 py-6 text-center text-muted">{t.search.empty}</p>
+        <p className="px-1 py-6 text-center text-muted-foreground">{t.search.empty}</p>
       ) : (
         <ul id={listId} role="listbox" aria-label={t.search.title} className="flex flex-col gap-0.5">
           {results.map((result, index) => (
@@ -135,17 +135,17 @@ function SearchBox(): ReactNode {
               onMouseEnter={() => setActive(index)}
               className={cx(
                 'flex cursor-pointer items-center gap-3 rounded-[10px] px-3 py-2',
-                index === current && 'bg-surface-2',
+                index === current && 'bg-muted',
               )}
             >
               <span className="min-w-0 flex-1 truncate font-medium">{result.label}</span>
-              {result.detail ? <Code className="text-subtle">{result.detail}</Code> : null}
-              <span className="shrink-0 text-[0.8125rem] text-muted">{result.group}</span>
+              {result.detail ? <Code className="text-muted-foreground">{result.detail}</Code> : null}
+              <span className="shrink-0 text-[0.8125rem] text-muted-foreground">{result.group}</span>
             </li>
           ))}
         </ul>
       )}
-      <p className="text-[0.8125rem] text-muted">{t.search.hint}</p>
+      <p className="text-[0.8125rem] text-muted-foreground">{t.search.hint}</p>
     </div>
   );
 }

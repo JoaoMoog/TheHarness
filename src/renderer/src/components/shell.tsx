@@ -22,7 +22,7 @@ import { sectionOf } from '@shared/routes';
 import type { Route, ScreenId } from '@shared/routes';
 import { PickButton, PickedNotice } from '@/components/pick';
 import { Problems } from '@/components/problems';
-import { Button, Select, cx } from '@/components/ui';
+import { Button, Select, cx } from '@/components/kit';
 import { useApp, useMediaQuery, useSystemFilter } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
@@ -55,13 +55,13 @@ function Brand(): ReactNode {
   return (
     <span className="inline-flex items-center gap-2.5">
       <svg aria-hidden viewBox="0 0 28 28" className="size-7">
-        <rect width="28" height="28" rx="8" fill="var(--accent)" />
-        <path d="M7 19.5 L14 14 L21 8.5" stroke="var(--accent-fg)" strokeWidth="2" strokeLinecap="round" fill="none" />
-        <circle cx="7" cy="19.5" r="2.6" fill="var(--accent-fg)" />
-        <circle cx="14" cy="14" r="2.6" fill="var(--accent-fg)" />
-        <circle cx="21" cy="8.5" r="2.6" fill="var(--accent)" stroke="var(--accent-fg)" strokeWidth="2" />
+        <rect width="28" height="28" rx="8" fill="var(--primary)" />
+        <path d="M7 19.5 L14 14 L21 8.5" stroke="var(--primary-foreground)" strokeWidth="2" strokeLinecap="round" fill="none" />
+        <circle cx="7" cy="19.5" r="2.6" fill="var(--primary-foreground)" />
+        <circle cx="14" cy="14" r="2.6" fill="var(--primary-foreground)" />
+        <circle cx="21" cy="8.5" r="2.6" fill="var(--primary)" stroke="var(--primary-foreground)" strokeWidth="2" />
       </svg>
-      <span className="font-display text-[1.125rem] leading-none font-bold tracking-[-0.01em]">{t.appName}</span>
+      <span className="font-heading text-[1.125rem] leading-none font-bold tracking-[-0.01em]">{t.appName}</span>
     </span>
   );
 }
@@ -86,14 +86,14 @@ function PlaceLink({
         onClick={onNavigate}
         className={cx(
           'relative flex h-10 items-center gap-3 rounded-[10px] px-3',
-          active ? 'bg-surface font-semibold text-fg shadow-card' : 'text-muted hover:bg-surface-hover hover:text-fg',
+          active ? 'bg-card font-semibold text-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
         )}
       >
-        {active ? <span aria-hidden className="absolute inset-y-2.5 left-0 w-[3px] rounded-full bg-accent" /> : null}
+        {active ? <span aria-hidden className="absolute inset-y-2.5 left-0 w-[3px] rounded-full bg-primary" /> : null}
         <Icon aria-hidden className="size-[1.125rem] shrink-0" />
         <span className="min-w-0 flex-1 truncate">{place.label}</span>
         {badge && badge.count > 0 ? (
-          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-fg">
+          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground">
             <span aria-hidden>{badge.count}</span>
             <span className="sr-only">{badge.label}</span>
           </span>
@@ -123,7 +123,7 @@ function Places({ route, onNavigate }: { route: Route; onNavigate?: () => void }
     <>
       {/* A place that cannot work yet is not on the menu. */}
       <ul className="flex flex-col gap-0.5">{WORK.filter((place) => isScreenAvailable(place.section, features)).map(link)}</ul>
-      <hr className="my-3 border-line" />
+      <hr className="my-3 border-border" />
       <ul className="flex flex-col gap-0.5">{SETUP.map(link)}</ul>
     </>
   );
@@ -138,7 +138,7 @@ function ConnectionLights(): ReactNode {
     return (
       <a
         href={hrefFor({ screen: 'connections' })}
-        className="flex items-center gap-2 rounded-[10px] px-3 py-2 text-[0.8125rem] text-muted hover:bg-surface-hover hover:text-fg"
+        className="flex items-center gap-2 rounded-[10px] px-3 py-2 text-[0.8125rem] text-muted-foreground hover:bg-muted hover:text-foreground"
       >
         <HardDrive aria-hidden className="size-4 shrink-0" />
         <span>{t.local.keptHere}</span>
@@ -149,7 +149,7 @@ function ConnectionLights(): ReactNode {
   return (
     <a
       href={hrefFor({ screen: 'connections' })}
-      className="flex flex-col gap-1.5 rounded-[10px] px-3 py-2 text-[0.8125rem] text-muted hover:bg-surface-hover hover:text-fg"
+      className="flex flex-col gap-1.5 rounded-[10px] px-3 py-2 text-[0.8125rem] text-muted-foreground hover:bg-muted hover:text-foreground"
     >
       {lights.map((connection) => (
         <span key={connection.id} className="flex items-center gap-2">
@@ -159,12 +159,12 @@ function ConnectionLights(): ReactNode {
             className={cx(
               'size-2 rounded-full',
               connection.status === 'connected'
-                ? 'bg-ok'
+                ? 'bg-success'
                 : connection.status === 'attention'
-                  ? 'bg-danger'
+                  ? 'bg-destructive'
                   : connection.status === 'connecting'
-                    ? 'bg-warn'
-                    : 'border border-line-strong',
+                    ? 'bg-warning'
+                    : 'border border-border-strong',
             )}
           />
           <span className="truncate">
@@ -180,8 +180,8 @@ function SampleNotice(): ReactNode {
   const { snapshot } = useApp();
   if (!snapshot.isSampleData) return null;
   return (
-    <p className="mx-3 rounded-[10px] border border-dashed border-line-strong px-3 py-2 text-[0.8125rem] text-muted">
-      <strong className="font-semibold text-fg">{t.common.sampleData}.</strong> {t.common.sampleDataHint}
+    <p className="mx-3 rounded-[10px] border border-dashed border-border-strong px-3 py-2 text-[0.8125rem] text-muted-foreground">
+      <strong className="font-semibold text-foreground">{t.common.sampleData}.</strong> {t.common.sampleDataHint}
     </p>
   );
 }
@@ -196,14 +196,14 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
   };
 
   return (
-    <header className="gutter flex h-16 shrink-0 items-center gap-3 border-b border-line">
+    <header className="gutter flex h-16 shrink-0 items-center gap-3 border-b border-border">
       {isWide ? null : (
         <nav aria-label={t.nav.label} className="flex items-center gap-3">
           <button
             type="button"
             popovertarget="places"
             aria-controls="places"
-            className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-line-strong bg-surface px-3 font-medium hover:bg-surface-2"
+            className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-border-strong bg-card px-3 font-medium hover:bg-muted"
           >
             <Menu aria-hidden className="size-4" />
             <span>{t.nav.menu}</span>
@@ -224,7 +224,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
             id="system-filter"
             value={systemId ?? ''}
             onChange={(event) => setSystemId(event.target.value || null)}
-            className="max-w-[15rem] min-w-0 shrink border-line-strong! font-medium"
+            className="max-w-[15rem] min-w-0 shrink border-border-strong! font-medium"
           >
             <option value="">{t.topbar.allSystems}</option>
             {snapshot.systems.map((system) => (
@@ -242,7 +242,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
         aria-label={t.topbar.search}
         aria-keyshortcuts="Control+K"
         className={cx(
-          'h-10 shrink-0 items-center gap-2 rounded-[10px] border border-line bg-surface text-muted hover:border-line-strong hover:text-fg',
+          'h-10 shrink-0 items-center gap-2 rounded-[10px] border border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground',
           isWide ? 'inline-flex w-64 px-3' : 'grid w-10 place-items-center',
         )}
       >
@@ -250,7 +250,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
         {isWide ? (
           <>
             <span className="flex-1 text-left">{t.topbar.search}</span>
-            <kbd className="rounded-md border border-line px-1.5 font-sans text-xs text-subtle">Ctrl K</kbd>
+            <kbd className="rounded-md border border-border px-1.5 font-sans text-xs text-muted-foreground">Ctrl K</kbd>
           </>
         ) : null}
       </button>
@@ -281,7 +281,7 @@ function Corner(): ReactNode {
         {toasts.map((toast) => (
           <p
             key={toast.id}
-            className="pointer-events-auto rounded-xl border border-line bg-fg px-4 py-3 text-sm font-medium text-bg shadow-overlay"
+            className="pointer-events-auto rounded-xl border border-border bg-foreground px-4 py-3 text-sm font-medium text-background shadow-overlay"
           >
             {toast.text}
           </p>
@@ -348,7 +348,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   return (
     <div className={cx('grid h-full', isWide && 'grid-cols-[15.5rem_minmax(0,1fr)]')}>
       {isWide ? (
-        <aside className="rail-gutter flex min-h-0 flex-col gap-4 overflow-y-auto border-r border-line py-4">
+        <aside className="rail-gutter flex min-h-0 flex-col gap-4 overflow-y-auto border-r border-border py-4">
           <a href={hrefFor({ screen: 'overview' })} className="flex h-8 items-center px-3">
             <Brand />
           </a>

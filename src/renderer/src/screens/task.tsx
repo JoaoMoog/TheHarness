@@ -24,8 +24,8 @@ import {
   Tag,
   TextArea,
   ToneIcon,
-} from '@/components/ui';
-import type { Tone } from '@/components/ui';
+} from '@/components/kit';
+import type { Tone } from '@/components/kit';
 import { useApp, useStartTask } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { DuePill, UrgentMark } from '@/screens/tasks';
@@ -46,7 +46,7 @@ const DOCUMENT_ICON: Record<DocumentKind, typeof FileText> = {
 
 function AiNote(): ReactNode {
   return (
-    <span className="inline-flex items-center gap-1 text-[0.8125rem] text-muted">
+    <span className="inline-flex items-center gap-1 text-[0.8125rem] text-muted-foreground">
       <Sparkles aria-hidden className="size-3.5" />
       {t.common.aiCost}
     </span>
@@ -73,7 +73,7 @@ function NextStep({ task, action }: { task: Task; action: NextAction }): ReactNo
     case 'start':
       return (
         <>
-          <p className="text-muted">{a.startHint}</p>
+          <p className="text-muted-foreground">{a.startHint}</p>
           <Button variant="primary" onClick={() => open({ kind: 'start', taskId: task.id })}>
             {a.start}
           </Button>
@@ -82,7 +82,7 @@ function NextStep({ task, action }: { task: Task; action: NextAction }): ReactNo
     case 'code':
       return (
         <>
-          <p className="text-muted">{a.code}</p>
+          <p className="text-muted-foreground">{a.code}</p>
           <Button
             variant="primary"
             icon={<FolderOpen aria-hidden className="size-4" />}
@@ -95,7 +95,7 @@ function NextStep({ task, action }: { task: Task; action: NextAction }): ReactNo
     case 'send-changes':
       return (
         <>
-          <p className="text-muted">{t.route.unsentChanges(action.count)}.</p>
+          <p className="text-muted-foreground">{t.route.unsentChanges(action.count)}.</p>
           <Button variant="primary" onClick={() => notify(t.tasks.toast.sent)}>
             {a.sendChanges}
           </Button>
@@ -104,7 +104,7 @@ function NextStep({ task, action }: { task: Task; action: NextAction }): ReactNo
     case 'request-review':
       return (
         <>
-          <p className="text-muted">{t.review[task.review.status]}.</p>
+          <p className="text-muted-foreground">{t.review[task.review.status]}.</p>
           <span className="flex flex-wrap items-center gap-3">
             <AiNote />
             <Button variant="primary" busy={busy} onClick={() => work(() => api.requestReview(task.id), t.tasks.toast.reviewed)}>
@@ -117,7 +117,7 @@ function NextStep({ task, action }: { task: Task; action: NextAction }): ReactNo
       const booked = task.promotions[action.environment].scheduledFor;
       return (
         <>
-          <p className="text-muted">
+          <p className="text-muted-foreground">
             {booked ? `${t.route.scheduled(dayAndTime(booked, now).toLowerCase())}.` : a.readyFor(t.environment[action.environment])}
           </p>
           <Button variant="primary" onClick={() => open({ kind: 'promote', taskId: task.id, environment: action.environment })}>
@@ -133,7 +133,7 @@ function NextStep({ task, action }: { task: Task; action: NextAction }): ReactNo
       );
       return (
         <>
-          <p className="text-muted">{t.route.waitingPipeline}.</p>
+          <p className="text-muted-foreground">{t.route.waitingPipeline}.</p>
           <Button
             variant="primary"
             disabled={!pipeline}
@@ -149,7 +149,7 @@ function NextStep({ task, action }: { task: Task; action: NextAction }): ReactNo
     case 'write-test-script':
       return (
         <>
-          <p className="text-muted">{t.route.testScriptNotSent}.</p>
+          <p className="text-muted-foreground">{t.route.testScriptNotSent}.</p>
           <span className="flex flex-wrap items-center gap-3">
             <AiNote />
             <Button variant="primary" busy={busy} onClick={() => work(() => api.sendTestScript(task.id), t.tasks.toast.testScript)}>
@@ -161,7 +161,7 @@ function NextStep({ task, action }: { task: Task; action: NextAction }): ReactNo
     case 'wait-client':
       return (
         <>
-          <p className="text-muted">{a.waitClient}</p>
+          <p className="text-muted-foreground">{a.waitClient}</p>
           <span className="flex flex-wrap gap-2">
             <Button onClick={() => work(() => api.recordClientValidation(task.id, 'rejected'), t.tasks.toast.clientRejected)}>
               {a.clientRejected}
@@ -178,10 +178,10 @@ function NextStep({ task, action }: { task: Task; action: NextAction }): ReactNo
     case 'wait': {
       const running = task.promotions[action.environment].status === 'pipeline-running';
       const environment = t.environment[action.environment];
-      return <p className="text-muted">{running ? a.waitPipeline(environment) : a.waitPullRequest(environment)}</p>;
+      return <p className="text-muted-foreground">{running ? a.waitPipeline(environment) : a.waitPullRequest(environment)}</p>;
     }
     case 'none':
-      return <p className="text-muted">{a.done}</p>;
+      return <p className="text-muted-foreground">{a.done}</p>;
   }
 }
 
@@ -220,7 +220,7 @@ function Progress({ task }: { task: Task }): ReactNode {
         <h2 id="task-progress-title" className="text-base font-semibold">
           {t.local.progress}
         </h2>
-        <p className="text-sm text-muted">{t.local.progressHint}</p>
+        <p className="text-sm text-muted-foreground">{t.local.progressHint}</p>
       </div>
       <Segmented label={t.local.progress} value={stage} options={PLAIN_STAGES} onChange={move} />
     </Panel>
@@ -235,7 +235,7 @@ function CardProgress({ task }: { task: Task }): ReactNode {
         <h2 id="task-progress-title" className="text-base font-semibold">
           {t.local.progress}
         </h2>
-        <p className="text-sm text-muted">{t.cards.followsAzure}</p>
+        <p className="text-sm text-muted-foreground">{t.cards.followsAzure}</p>
       </div>
       <Pill tone={task.card?.category === 'completed' ? 'ok' : 'neutral'}>{task.card?.state}</Pill>
     </Panel>
@@ -251,12 +251,12 @@ function Journey({ task }: { task: Task }): ReactNode {
         <RouteLine task={task} now={now} />
       </div>
       {task.mixedChanges ? (
-        <p className="mx-5 mb-4 flex items-start gap-2.5 rounded-xl bg-danger-soft px-4 py-3">
+        <p className="mx-5 mb-4 flex items-start gap-2.5 rounded-xl bg-destructive-soft px-4 py-3">
           <ToneIcon tone="danger" className="mt-0.5" />
           <span>{t.tasks.detail.mixedChanges(task.mixedChanges.count, task.mixedChanges.author)}</span>
         </p>
       ) : null}
-      <div className="flex flex-col gap-1.5 border-t border-line px-5 py-4">
+      <div className="flex flex-col gap-1.5 border-t border-border px-5 py-4">
         <h3 className="text-sm font-semibold">{t.tasks.detail.nextStep}</h3>
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <NextStep task={task} action={nextAction(task)} />
@@ -328,8 +328,8 @@ function WhereIStopped({ task }: { task: Task }): ReactNode {
 
   if (editing) {
     return (
-      <form onSubmit={save} className="flex flex-col gap-3 rounded-2xl bg-accent-soft px-5 py-4">
-        <label htmlFor={fieldId} className="font-display text-sm font-semibold text-accent-ink">
+      <form onSubmit={save} className="flex flex-col gap-3 rounded-2xl bg-accent px-5 py-4">
+        <label htmlFor={fieldId} className="font-heading text-sm font-semibold text-accent-foreground">
           {t.tasks.detail.whereIStopped}
         </label>
         <TextArea
@@ -344,7 +344,7 @@ function WhereIStopped({ task }: { task: Task }): ReactNode {
           onKeyDown={onKeyDown}
         />
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <span className="mr-auto text-[0.8125rem] text-muted">{s.keys}</span>
+          <span className="mr-auto text-[0.8125rem] text-muted-foreground">{s.keys}</span>
           <Button variant="ghost" onClick={stop}>
             {t.common.cancel}
           </Button>
@@ -357,16 +357,16 @@ function WhereIStopped({ task }: { task: Task }): ReactNode {
   }
 
   return (
-    <section className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl bg-accent-soft px-5 py-4">
+    <section className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl bg-accent px-5 py-4">
       <div className="min-w-0 flex-1 basis-72">
-        <h2 className="text-sm font-semibold text-accent-ink">{t.tasks.detail.whereIStopped}</h2>
+        <h2 className="text-sm font-semibold text-accent-foreground">{t.tasks.detail.whereIStopped}</h2>
         {task.stoppedAt ? (
           <>
             <p className="mt-1 text-[1.0625rem] leading-snug whitespace-pre-line">“{task.stoppedAt.note}”</p>
-            <p className="mt-1 text-[0.8125rem] text-muted">{timeAgo(task.stoppedAt.at, now)}</p>
+            <p className="mt-1 text-[0.8125rem] text-muted-foreground">{timeAgo(task.stoppedAt.at, now)}</p>
           </>
         ) : (
-          <p className="mt-1 text-muted">{s.prompt}</p>
+          <p className="mt-1 text-muted-foreground">{s.prompt}</p>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -393,7 +393,7 @@ function Pending({ task }: { task: Task }): ReactNode {
         <h2 id="task-pending-title" className="text-base font-semibold">
           {t.pending.title}
         </h2>
-        {open > 0 ? <span className="text-sm text-muted">{open}</span> : null}
+        {open > 0 ? <span className="text-sm text-muted-foreground">{open}</span> : null}
       </header>
       <TaskPendingList taskId={task.id} items={items} />
     </Panel>
@@ -412,7 +412,7 @@ function Request({ task }: { task: Task }): ReactNode {
             <ul className="mt-2 flex flex-col gap-1.5">
               {task.acceptance.map((item) => (
                 <li key={item} className="flex items-start gap-2.5">
-                  <Check aria-hidden className="mt-1 size-4 shrink-0 text-subtle" />
+                  <Check aria-hidden className="mt-1 size-4 shrink-0 text-muted-foreground" />
                   <span>{item}</span>
                 </li>
               ))}
@@ -431,17 +431,17 @@ function Repositories({ task }: { task: Task }): ReactNode {
       {task.repositories.length === 0 ? (
         <EmptyNote>{t.tasks.detail.noRepositories}</EmptyNote>
       ) : (
-        <ul className="divide-y divide-line pb-2">
+        <ul className="divide-y divide-border pb-2">
           {task.repositories.map((repository) => (
             <li key={repository.repositoryId} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-5 py-3">
               <span className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
                 <span className="font-medium">{repository.repositoryId}</span>
-                <span className="inline-flex min-w-0 items-center gap-1.5 text-muted">
+                <span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground">
                   <GitBranch aria-hidden className="size-3.5 shrink-0" />
                   <Code>{repository.branch}</Code>
                 </span>
               </span>
-              <span className="text-sm text-muted">{t.tasks.detail.changedFiles(repository.changedFiles)}</span>
+              <span className="text-sm text-muted-foreground">{t.tasks.detail.changedFiles(repository.changedFiles)}</span>
               {repository.unsentChanges > 0 ? (
                 <Pill tone="warn">{t.route.unsentChanges(repository.unsentChanges)}</Pill>
               ) : null}
@@ -461,15 +461,15 @@ function Documents({ task }: { task: Task }): ReactNode {
       {task.documents.length === 0 ? (
         <EmptyNote>{t.tasks.detail.noDocuments}</EmptyNote>
       ) : (
-        <ul className="divide-y divide-line pb-2">
+        <ul className="divide-y divide-border pb-2">
           {task.documents.map((document) => {
             const Icon = DOCUMENT_ICON[document.kind];
             return (
               <li key={document.id} className="flex items-center gap-3 px-5 py-3">
-                <Icon aria-hidden className="size-4 shrink-0 text-subtle" />
+                <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-medium">{document.title}</span>
-                  <span className="text-[0.8125rem] text-muted">
+                  <span className="text-[0.8125rem] text-muted-foreground">
                     {t.documentKind[document.kind]} · {timeAgo(document.updatedAt, now)}
                   </span>
                 </span>
@@ -490,9 +490,9 @@ function History({ task }: { task: Task }): ReactNode {
       <ol className="flex flex-col gap-4 px-5 pb-5">
         {task.history.map((entry) => (
           <li key={`${entry.at}-${entry.text}`} className="relative flex flex-col gap-0.5 pl-5">
-            <span aria-hidden className="absolute top-2 left-0 size-2 rounded-full bg-line-strong" />
+            <span aria-hidden className="absolute top-2 left-0 size-2 rounded-full bg-border-strong" />
             <span>{entry.text}</span>
-            <span className="text-[0.8125rem] text-muted">{timeAgo(entry.at, now)}</span>
+            <span className="text-[0.8125rem] text-muted-foreground">{timeAgo(entry.at, now)}</span>
           </li>
         ))}
       </ol>
@@ -508,7 +508,7 @@ function Review({ task }: { task: Task }): ReactNode {
       {task.review.summary ? (
         <div className="flex flex-col gap-1 px-5 pb-5">
           <p>{task.review.summary}</p>
-          {task.review.at ? <p className="text-[0.8125rem] text-muted">{timeAgo(task.review.at, now)}</p> : null}
+          {task.review.at ? <p className="text-[0.8125rem] text-muted-foreground">{timeAgo(task.review.at, now)}</p> : null}
         </div>
       ) : (
         <div className="pb-2" />
@@ -526,7 +526,7 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
   }, [api, task?.id, arrived]);
 
   const back = (
-    <a href={hrefFor({ screen: 'tasks' })} className="text-sm font-medium text-accent hover:underline">
+    <a href={hrefFor({ screen: 'tasks' })} className="text-sm font-medium text-primary hover:underline">
       ← {t.tasks.detail.back}
     </a>
   );
@@ -545,7 +545,7 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
             {back}
             {/* "No card yet" only means something where cards exist. */}
             {features.cards || task.cardId !== undefined ? (
-              <span className="text-sm text-muted">
+              <span className="text-sm text-muted-foreground">
                 {task.cardId === undefined ? t.common.noCard : t.common.card(task.cardId)}
               </span>
             ) : null}
@@ -554,7 +554,7 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
                 href={task.card.url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline"
+                className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
               >
                 {t.cards.open}
                 <ExternalLink aria-hidden className="size-3.5" />

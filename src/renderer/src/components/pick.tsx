@@ -5,7 +5,7 @@ import type { CapturedImage } from '@shared/domain';
 import { tasksToOffer } from '@shared/rules/pending';
 import { messagePicture } from '@shared/sample/picture';
 import { CaptureToast, NOTICE_MS, UNDO_MS } from '@/components/capture-toast';
-import { Button, Sheet, closeDialogThen, cx } from '@/components/ui';
+import { Button, Sheet, closeDialogThen, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
@@ -140,17 +140,17 @@ export function PickDemoDialog(): ReactNode {
       <div className="flex flex-col gap-4">
         {window.desktop ? (
           // Inside the installed app the real thing is one screen away, still as a test.
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl bg-surface-2 px-4 py-3">
-            <p className="min-w-0 flex-1 basis-64 text-sm text-muted">{t.pick.demoIntroDesktop}</p>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl bg-muted px-4 py-3">
+            <p className="min-w-0 flex-1 basis-64 text-sm text-muted-foreground">{t.pick.demoIntroDesktop}</p>
             <Button size="sm" onClick={(event) => closeDialogThen(event.currentTarget, () => navigate({ screen: 'settings' }))}>
               {t.pick.demoOpenTest}
             </Button>
           </div>
         ) : (
-          <p className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-muted">{t.pick.demoIntro}</p>
+          <p className="rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground">{t.pick.demoIntro}</p>
         )}
         <p className="text-sm font-medium">{t.pick.demoHint}</p>
-        <ul aria-label={t.pick.demoChat} className="flex flex-col gap-1 rounded-xl border border-line bg-bg p-2">
+        <ul aria-label={t.pick.demoChat} className="flex flex-col gap-1 rounded-xl border border-border bg-background p-2">
           {DEMO_MESSAGES.map((message, index) => (
             <li key={message.id}>
               <button
@@ -161,14 +161,14 @@ export function PickDemoDialog(): ReactNode {
                 onClick={(event) => void pick(message, event.currentTarget)}
                 className={cx(
                   'flex w-full cursor-crosshair flex-col gap-0.5 rounded-lg px-3 py-2 text-left',
-                  'hover:bg-accent-soft hover:outline-2 hover:outline-accent',
+                  'hover:bg-accent hover:outline-2 hover:outline-primary',
                 )}
               >
                 <span className="flex items-baseline gap-2">
                   <span id={`author-${message.id}`} className="text-sm font-semibold">
                     {message.from}
                   </span>
-                  <time id={`timestamp-${message.id}`} className="text-[0.8125rem] text-muted">
+                  <time id={`timestamp-${message.id}`} className="text-[0.8125rem] text-muted-foreground">
                     {message.time}
                   </time>
                 </span>

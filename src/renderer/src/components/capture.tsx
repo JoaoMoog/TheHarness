@@ -16,7 +16,7 @@ import {
   cx,
   intentOf,
   submitWith,
-} from '@/components/ui';
+} from '@/components/kit';
 import { PickButton } from '@/components/pick';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
@@ -171,15 +171,15 @@ function useCapture(pasted?: string): Capture {
 function RecognizedNote({ capture, className }: { capture: Capture; className?: string }): ReactNode {
   // Always on the page, so the announcement is heard when the words arrive.
   return (
-    <p aria-live="polite" className={cx('text-[0.8125rem] text-muted', className)}>
+    <p aria-live="polite" className={cx('text-[0.8125rem] text-muted-foreground', className)}>
       {capture.recognized ? t.capture.recognized(capture.recognized) : null}
     </p>
   );
 }
 
 const TOOL =
-  'inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface text-sm ' +
-  'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent';
+  'inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card text-sm ' +
+  'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary';
 
 /** The quiet box at the top of a screen: type or paste, press Enter, carry on. */
 export function QuickCapture(): ReactNode {
@@ -194,18 +194,18 @@ export function QuickCapture(): ReactNode {
       id={formId}
       onSubmit={capture.onSubmit}
       className={cx(
-        'rounded-2xl border border-line bg-surface shadow-panel',
-        'has-[textarea:focus-visible]:border-accent has-[textarea:focus-visible]:outline-2',
-        'has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-accent',
+        'rounded-2xl border border-border bg-card shadow-xs',
+        'has-[textarea:focus-visible]:border-primary has-[textarea:focus-visible]:outline-2',
+        'has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-primary',
       )}
     >
       <div className="flex items-center justify-between gap-3 px-4 pt-3.5">
         <label htmlFor={textId} className="inline-flex items-center gap-2 text-sm font-semibold">
-          <NotebookPen aria-hidden className="size-4 text-accent" />
+          <NotebookPen aria-hidden className="size-4 text-primary" />
           {t.capture.title}
         </label>
         <span className="flex items-center gap-3">
-          <span className="text-[0.8125rem] text-subtle max-lg:hidden">{t.capture.keys}</span>
+          <span className="text-[0.8125rem] text-muted-foreground max-lg:hidden">{t.capture.keys}</span>
           <PickButton compact className="lg:hidden" />
         </span>
       </div>
@@ -224,14 +224,14 @@ export function QuickCapture(): ReactNode {
         className={cx(
           'block w-full resize-none bg-transparent px-4 pt-2 pb-2.5 text-[1.0625rem] leading-normal',
           'field-sizing-content max-h-[calc(10lh+1.125rem)] min-h-[calc(2lh+1.125rem)]',
-          'placeholder:text-subtle focus-visible:outline-none',
+          'placeholder:text-muted-foreground focus-visible:outline-none',
         )}
       />
       <RecognizedNote capture={capture} className={cx('px-4', capture.recognized && 'pb-2.5')} />
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2.5">
+      <div className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2.5">
         <label className={cx(TOOL, 'pr-1 pl-2.5')}>
-          <UserRound aria-hidden className="size-4 shrink-0 text-subtle" />
+          <UserRound aria-hidden className="size-4 shrink-0 text-muted-foreground" />
           <span className="sr-only">{t.capture.from}</span>
           <input
             list={namesId}
@@ -239,7 +239,7 @@ export function QuickCapture(): ReactNode {
             placeholder={t.capture.from}
             value={capture.from}
             onChange={(event) => capture.setFrom(event.target.value)}
-            className="field-sizing-content max-w-[24ch] min-w-[11ch] bg-transparent py-1 placeholder:text-subtle focus-visible:outline-none"
+            className="field-sizing-content max-w-[24ch] min-w-[11ch] bg-transparent py-1 placeholder:text-muted-foreground focus-visible:outline-none"
           />
         </label>
         <datalist id={namesId}>
@@ -258,7 +258,7 @@ export function QuickCapture(): ReactNode {
 
         {snapshot.systems.length === 0 ? null : (
           <label className={cx(TOOL, 'pl-2.5')}>
-            <span className="text-muted">{t.capture.system}</span>
+            <span className="text-muted-foreground">{t.capture.system}</span>
             <select
               value={capture.system}
               onChange={(event) => capture.setSystem(event.target.value)}
@@ -337,7 +337,7 @@ export function CaptureFields({ formId, pasted }: { formId: string; pasted?: str
                 key={name}
                 type="button"
                 onClick={() => capture.setFrom(name)}
-                className="inline-flex h-7 items-center gap-1.5 rounded-full border border-line pr-2.5 pl-0.5 text-[0.8125rem] text-muted hover:border-line-strong hover:text-fg"
+                className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border pr-2.5 pl-0.5 text-[0.8125rem] text-muted-foreground hover:border-border-strong hover:text-foreground"
               >
                 <Avatar name={name} size="sm" />
                 {name}
@@ -369,7 +369,7 @@ export function CaptureFields({ formId, pasted }: { formId: string; pasted?: str
         )}
       </div>
 
-      <p className="text-[0.8125rem] text-muted">
+      <p className="text-[0.8125rem] text-muted-foreground">
         {t.capture.keys}. {t.capture.hint(snapshot.settings.captureShortcut)}
       </p>
     </form>

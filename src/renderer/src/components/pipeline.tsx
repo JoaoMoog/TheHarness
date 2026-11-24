@@ -2,8 +2,8 @@ import { ChevronRight, GitBranch } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Pipeline, PipelineRun, PipelineStage, RunStatus } from '@shared/domain';
 import { timeAgo } from '@shared/format/dates';
-import { Code, Pill, cx } from '@/components/ui';
-import type { Tone } from '@/components/ui';
+import { Code, Pill, cx } from '@/components/kit';
+import type { Tone } from '@/components/kit';
 import { t } from '@/textos';
 
 const RUN_TONE: Record<RunStatus, Tone> = { running: 'info', succeeded: 'ok', failed: 'danger' };
@@ -18,15 +18,15 @@ export function StageFlow({ stages }: { stages: readonly PipelineStage[] }): Rea
     <ol className="flex flex-wrap items-stretch gap-y-2">
       {stages.map((stage, index) => (
         <li key={stage.id} className="flex items-center">
-          {index > 0 ? <ChevronRight aria-hidden className="mx-1 size-4 shrink-0 text-subtle" /> : null}
+          {index > 0 ? <ChevronRight aria-hidden className="mx-1 size-4 shrink-0 text-muted-foreground" /> : null}
           <div
             className={cx(
               'flex flex-col gap-0.5 rounded-xl border px-3 py-2',
-              stage.environment ? 'border-line-strong bg-surface' : 'border-line bg-surface-2',
+              stage.environment ? 'border-border-strong bg-card' : 'border-border bg-muted',
             )}
           >
             <span className="text-sm font-medium">{stage.label}</span>
-            <Code className="text-subtle">{stage.technicalName}</Code>
+            <Code className="text-muted-foreground">{stage.technicalName}</Code>
           </div>
         </li>
       ))}
@@ -66,13 +66,13 @@ export function RunRow({
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           {showName ? <span className="font-medium">{pipeline.name}</span> : null}
-          <span className="inline-flex min-w-0 items-center gap-1 text-muted">
+          <span className="inline-flex min-w-0 items-center gap-1 text-muted-foreground">
             <GitBranch aria-hidden className="size-3.5 shrink-0" />
             <Code>{run.branch}</Code>
           </span>
-          {upTo ? <span className="text-sm text-muted">{t.pipelines.upTo(upTo.label)}</span> : null}
+          {upTo ? <span className="text-sm text-muted-foreground">{t.pipelines.upTo(upTo.label)}</span> : null}
         </div>
-        <span className="text-[0.8125rem] text-muted">
+        <span className="text-[0.8125rem] text-muted-foreground">
           {timeAgo(run.startedAt, now)} · {t.pipelines.by(run.startedBy)}
         </span>
       </div>

@@ -8,8 +8,8 @@ import { byUrgency } from '@shared/rules/order';
 import { openPendingCount } from '@shared/rules/pending';
 import { taskRoute } from '@shared/routes';
 import { RouteDots, whereItIs } from '@/components/journey';
-import { Avatar, Button, Code, Pill, ScreenHeader, Tag, ToneIcon, cx } from '@/components/ui';
-import type { Tone } from '@/components/ui';
+import { Avatar, Button, Code, Pill, ScreenHeader, Tag, ToneIcon, cx } from '@/components/kit';
+import type { Tone } from '@/components/kit';
 import { useApp, useStartTask, useSystemFilter } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
@@ -28,7 +28,7 @@ export function DuePill({ dueOn, now }: { dueOn: string; now: Date }): ReactNode
   return (
     <Pill
       tone={DUE_TONE[due.tone]}
-      icon={due.tone === 'neutral' ? <CalendarClock aria-hidden className="size-3.5 text-subtle" /> : undefined}
+      icon={due.tone === 'neutral' ? <CalendarClock aria-hidden className="size-3.5 text-muted-foreground" /> : undefined}
     >
       {dueText(due)}
     </Pill>
@@ -38,8 +38,8 @@ export function DuePill({ dueOn, now }: { dueOn: string; now: Date }): ReactNode
 /** Marks a task that should jump the queue. */
 export function UrgentMark(): ReactNode {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 text-[0.8125rem] font-medium text-fg">
-      <Flag aria-hidden className="size-3.5 text-danger" fill="currentColor" />
+    <span className="inline-flex shrink-0 items-center gap-1 text-[0.8125rem] font-medium text-foreground">
+      <Flag aria-hidden className="size-3.5 text-destructive" fill="currentColor" />
       {t.tasks.urgent}
     </span>
   );
@@ -73,15 +73,15 @@ function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem
   return (
     <article
       className={cx(
-        'card flex flex-col gap-2.5 rounded-xl border border-line bg-surface p-3.5',
-        'has-[.card-link:hover]:border-line-strong has-[.card-link:hover]:shadow-card',
+        'card flex flex-col gap-2.5 rounded-xl border border-border bg-card p-3.5',
+        'has-[.card-link:hover]:border-border-strong has-[.card-link:hover]:shadow-sm',
       )}
     >
       {/* The line above the title is for the card number and the system. With neither, who asked sits beside the title. */}
       {labelled ? (
         <header className="flex min-h-6 items-center gap-2">
-          {task.cardId === undefined ? null : <Code className="shrink-0 whitespace-nowrap text-subtle">{task.cardId}</Code>}
-          <span className="min-w-0 flex-1 truncate text-[0.8125rem] text-muted">{showSystem ? system?.name : null}</span>
+          {task.cardId === undefined ? null : <Code className="shrink-0 whitespace-nowrap text-muted-foreground">{task.cardId}</Code>}
+          <span className="min-w-0 flex-1 truncate text-[0.8125rem] text-muted-foreground">{showSystem ? system?.name : null}</span>
           {task.requestedBy ? <Requester name={task.requestedBy} /> : null}
         </header>
       ) : null}
@@ -96,11 +96,11 @@ function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem
       {waiting ? null : features.pipelines ? (
         <div className="flex flex-col gap-1.5">
           <RouteDots task={task} now={now} />
-          <p className="text-[0.8125rem] leading-snug text-muted">{whereItIs(task, now)}</p>
+          <p className="text-[0.8125rem] leading-snug text-muted-foreground">{whereItIs(task, now)}</p>
         </div>
       ) : task.stoppedAt ? (
         // With no way up to show, the card says the most useful thing it knows: where the person stopped.
-        <p className="line-clamp-3 text-[0.8125rem] leading-snug text-muted">“{task.stoppedAt.note}”</p>
+        <p className="line-clamp-3 text-[0.8125rem] leading-snug text-muted-foreground">“{task.stoppedAt.note}”</p>
       ) : null}
 
       {task.priority === 1 || task.dueOn || pending > 0 ? (
@@ -108,7 +108,7 @@ function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem
           {task.priority === 1 ? <UrgentMark /> : null}
           {task.dueOn ? <DuePill dueOn={task.dueOn} now={now} /> : null}
           {pending > 0 ? (
-            <Pill tone="neutral" icon={<ListChecks aria-hidden className="size-3.5 text-subtle" />}>
+            <Pill tone="neutral" icon={<ListChecks aria-hidden className="size-3.5 text-muted-foreground" />}>
               {t.pending.count(pending)}
             </Pill>
           ) : null}
@@ -137,10 +137,10 @@ function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem
 
 /** A dot that tells the columns apart at a glance; the name still says which is which. */
 const STAGE_DOT: Record<Exclude<TaskStage, 'done'>, string> = {
-  todo: 'border-[1.5px] border-field',
-  doing: 'bg-accent',
-  homologation: 'bg-warn',
-  ready: 'bg-ok',
+  todo: 'border-[1.5px] border-input',
+  doing: 'bg-primary',
+  homologation: 'bg-warning',
+  ready: 'bg-success',
 };
 
 function Column({
@@ -160,17 +160,17 @@ function Column({
 }): ReactNode {
   const headingId = `column-${stage}`;
   return (
-    <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3 rounded-2xl bg-surface-2 p-3">
+    <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3 rounded-2xl bg-muted p-3">
       <header className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 px-1">
         <span aria-hidden className={cx('size-2.5 shrink-0 rounded-full', STAGE_DOT[stage])} />
         <h2 id={headingId} className="text-[0.9375rem] font-semibold">
           {t.stage[stage]}
         </h2>
-        <span className="text-sm text-muted">{tasks.length}</span>
+        <span className="text-sm text-muted-foreground">{tasks.length}</span>
         {note}
       </header>
       {tasks.length === 0 ? (
-        <p className="px-1 pb-1 text-sm text-muted">{t.tasks.emptyColumn}</p>
+        <p className="px-1 pb-1 text-sm text-muted-foreground">{t.tasks.emptyColumn}</p>
       ) : (
         <ul className="flex flex-col gap-2.5">
           {tasks.map((task) => (
@@ -213,7 +213,7 @@ export function TasksScreen(): ReactNode {
             showSystem={systemId === null}
             note={
               stage === 'doing' && doing.length > limit ? (
-                <span className="inline-flex items-center gap-1 text-[0.8125rem] text-muted">
+                <span className="inline-flex items-center gap-1 text-[0.8125rem] text-muted-foreground">
                   <ToneIcon tone="warn" className="size-3.5" />
                   {t.overview.overLimit(limit)}
                 </span>
@@ -224,7 +224,7 @@ export function TasksScreen(): ReactNode {
               stage === 'todo' && requests > 0 ? (
                 <a
                   href={hrefFor({ screen: 'inbox' })}
-                  className="flex items-center gap-2 rounded-xl border border-dashed border-line-strong px-3.5 py-2.5 text-sm text-muted hover:border-field hover:text-fg"
+                  className="flex items-center gap-2 rounded-xl border border-dashed border-border-strong px-3.5 py-2.5 text-sm text-muted-foreground hover:border-input hover:text-foreground"
                 >
                   <Inbox aria-hidden className="size-4 shrink-0" />
                   <span className="min-w-0 flex-1">{t.tasks.inboxWaiting(requests)}</span>
@@ -239,16 +239,16 @@ export function TasksScreen(): ReactNode {
       {done.length > 0 ? (
         <section aria-labelledby="column-done" className="flex flex-col gap-3">
           <h2 id="column-done" className="text-[0.9375rem] font-semibold">
-            {t.stage.done} <span className="font-normal text-muted">{done.length}</span>
+            {t.stage.done} <span className="font-normal text-muted-foreground">{done.length}</span>
           </h2>
-          <ul className="flex flex-col divide-y divide-line rounded-2xl border border-line bg-surface">
+          <ul className="flex flex-col divide-y divide-border rounded-2xl border border-border bg-card">
             {done.map((task) => (
               <li key={task.id}>
                 <a
                   href={hrefFor(taskRoute(task))}
-                  className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-surface-2"
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-muted"
                 >
-                  {task.cardId === undefined ? null : <Code className="text-subtle">{task.cardId}</Code>}
+                  {task.cardId === undefined ? null : <Code className="text-muted-foreground">{task.cardId}</Code>}
                   <span className="min-w-0 flex-1 basis-48 font-medium">{task.title}</span>
                   {systemId === null ? (
                     <Tag>{snapshot.systems.find((system) => system.id === task.systemId)?.name}</Tag>

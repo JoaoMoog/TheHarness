@@ -22,7 +22,7 @@ import {
   closeDialogThen,
   intentOf,
   submitWith,
-} from '@/components/ui';
+} from '@/components/kit';
 import { useApp, useStartTask } from '@/lib/app';
 import { t } from '@/textos';
 
@@ -61,10 +61,10 @@ function OriginalRequest({ item }: { item: InboxItem }): ReactNode {
   const { now } = useApp();
   const SourceIcon = SOURCE_ICON[item.source];
   return (
-    <section aria-label={t.convert.original} className="flex flex-col gap-2 rounded-xl bg-surface-2 px-4 py-3">
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem] text-muted">
-        {item.from ? <Avatar name={item.from} size="sm" /> : <SourceIcon aria-hidden className="size-4 text-subtle" />}
-        <span className="font-semibold text-fg">{item.from ?? t.inbox.unnamed[item.source]}</span>
+    <section aria-label={t.convert.original} className="flex flex-col gap-2 rounded-xl bg-muted px-4 py-3">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem] text-muted-foreground">
+        {item.from ? <Avatar name={item.from} size="sm" /> : <SourceIcon aria-hidden className="size-4 text-muted-foreground" />}
+        <span className="font-semibold text-foreground">{item.from ?? t.inbox.unnamed[item.source]}</span>
         <span>
           {item.from ? `${t.inbox.source[item.source]} · ` : null}
           {timeAgo(item.receivedAt, now)}
@@ -81,20 +81,20 @@ function PreviewOfCard({ preview }: { preview: CardPreview }): ReactNode {
     <section aria-label={t.convert.preview.title} className="flex flex-col gap-4">
       <div>
         <h3 className="text-base font-semibold">{t.convert.preview.title}</h3>
-        <p className="text-sm text-muted">{t.convert.preview.intro}</p>
+        <p className="text-sm text-muted-foreground">{t.convert.preview.intro}</p>
       </div>
-      <p className="rounded-xl bg-surface-2 px-4 py-3 text-sm">{t.convert.preview.where(preview.board, preview.project, preview.type)}</p>
+      <p className="rounded-xl bg-muted px-4 py-3 text-sm">{t.convert.preview.where(preview.board, preview.project, preview.type)}</p>
       <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]">
         {preview.fields.map((field) => (
           <div key={field.label} className="contents">
-            <dt className="text-sm text-muted">{field.label}</dt>
+            <dt className="text-sm text-muted-foreground">{field.label}</dt>
             <dd className="whitespace-pre-line">{field.value}</dd>
           </div>
         ))}
       </dl>
       <details className="text-sm">
-        <summary className="cursor-pointer text-muted hover:text-fg">{t.convert.preview.technical}</summary>
-        <pre className="mt-2 max-h-64 overflow-auto rounded-xl bg-surface-2 p-3 font-mono text-[0.75rem]">{preview.technical}</pre>
+        <summary className="cursor-pointer text-muted-foreground hover:text-foreground">{t.convert.preview.technical}</summary>
+        <pre className="mt-2 max-h-64 overflow-auto rounded-xl bg-muted p-3 font-mono text-[0.75rem]">{preview.technical}</pre>
       </details>
     </section>
   );
@@ -204,14 +204,14 @@ function ConvertForm({
           <Button size="sm" busy={organizing} icon={<Sparkles aria-hidden className="size-4" />} onClick={organize}>
             {organizing ? t.convert.organizing : t.convert.organize}
           </Button>
-          <span className="text-[0.8125rem] text-muted">{t.common.aiCost}</span>
+          <span className="text-[0.8125rem] text-muted-foreground">{t.common.aiCost}</span>
         </p>
       )}
       {/* Said here, inside the window, where it is seen and read out; always on the page so it is announced. */}
-      <p aria-live="polite" className={organized ? 'flex items-center gap-1.5 text-sm text-muted' : 'sr-only'}>
+      <p aria-live="polite" className={organized ? 'flex items-center gap-1.5 text-sm text-muted-foreground' : 'sr-only'}>
         {organized ? (
           <>
-            <Sparkles aria-hidden className="size-4 shrink-0 text-accent" />
+            <Sparkles aria-hidden className="size-4 shrink-0 text-primary" />
             {t.convert.organized}
           </>
         ) : null}
@@ -277,7 +277,7 @@ function ConvertForm({
                 type="button"
                 aria-pressed={dueOn === shortcut.value}
                 onClick={() => setDueOn(shortcut.value)}
-                className="h-8 rounded-full border border-line px-3 text-[0.8125rem] font-medium text-muted hover:border-line-strong hover:text-fg aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-fg"
+                className="h-8 rounded-full border border-border px-3 text-[0.8125rem] font-medium text-muted-foreground hover:border-border-strong hover:text-foreground aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-foreground"
               >
                 {shortcut.label}
               </button>
@@ -287,7 +287,7 @@ function ConvertForm({
       </Field>
 
       {features.prevalidate ? (
-        <div className="flex flex-col gap-1.5 rounded-xl border border-line px-4 py-3">
+        <div className="flex flex-col gap-1.5 rounded-xl border border-border px-4 py-3">
           <label htmlFor={prevalidateId} className="flex cursor-pointer items-center gap-3 font-medium">
             <input
               id={prevalidateId}
@@ -295,19 +295,19 @@ function ConvertForm({
               checked={prevalidate && !readable.why}
               disabled={Boolean(readable.why)}
               onChange={(event) => setPrevalidate(event.target.checked)}
-              className="size-4 shrink-0 accent-accent"
+              className="size-4 shrink-0 accent-primary"
             />
-            <Sparkles aria-hidden className="size-4 shrink-0 text-accent" />
+            <Sparkles aria-hidden className="size-4 shrink-0 text-primary" />
             {t.convert.prevalidate}
           </label>
-          <p className="pl-7 text-[0.8125rem] text-muted">
+          <p className="pl-7 text-[0.8125rem] text-muted-foreground">
             {readable.why ?? t.convert.prevalidateHint(readable.names.join(', '), credits)}
           </p>
         </div>
       ) : null}
 
       {target && features.cardsCreate ? (
-        <p className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-muted">
+        <p className="rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground">
           {t.convert.where(target.cards.board, target.cards.azureProject)}
         </p>
       ) : null}

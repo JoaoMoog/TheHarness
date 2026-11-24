@@ -1,6 +1,6 @@
 import { FolderOpen, MousePointerClick } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Button, Panel, ToneIcon } from '@/components/ui';
+import { Button, Panel, ToneIcon } from '@/components/kit';
 import { openCaptureFolder, startCaptureTest, useCaptureTest } from '@/lib/capture-test';
 import { t } from '@/textos';
 
@@ -20,7 +20,7 @@ export function CaptureTestCard(): ReactNode {
         <h2 id="capture-test-title" className="text-base font-semibold">
           {c.title}
         </h2>
-        <p className="text-muted">{c.intro}</p>
+        <p className="text-muted-foreground">{c.intro}</p>
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -34,7 +34,7 @@ export function CaptureTestCard(): ReactNode {
         </Button>
         {status ? (
           status.shortcut.registered ? (
-            <span className="text-sm text-muted">{c.shortcut(status.shortcut.keys)}</span>
+            <span className="text-sm text-muted-foreground">{c.shortcut(status.shortcut.keys)}</span>
           ) : (
             <span className="inline-flex items-center gap-1.5 text-sm">
               <ToneIcon tone="warn" />
@@ -45,17 +45,17 @@ export function CaptureTestCard(): ReactNode {
       </div>
 
       {status && status.reader !== 'ready' ? (
-        <p className="text-sm text-muted">
+        <p className="text-sm text-muted-foreground">
           {status.reader === 'blocked' ? c.readerBlocked : window.desktop.platform === 'win32' ? c.readerNotFound : c.readerMissing}
         </p>
       ) : null}
 
       {/* Always on the page, so what arrives is announced. */}
       <div aria-live="polite" className="flex flex-col gap-4 empty:hidden">
-        {cancelled && !running ? <p className="text-sm text-muted">{c.cancelled}</p> : null}
+        {cancelled && !running ? <p className="text-sm text-muted-foreground">{c.cancelled}</p> : null}
 
         {result ? (
-          <section aria-labelledby="capture-test-result" className="flex flex-col gap-3 rounded-xl bg-surface-2 p-4">
+          <section aria-labelledby="capture-test-result" className="flex flex-col gap-3 rounded-xl bg-muted p-4">
             <h3 id="capture-test-result" className="text-sm font-semibold">
               {c.result}
             </h3>
@@ -66,34 +66,34 @@ export function CaptureTestCard(): ReactNode {
                 width={result.image.width}
                 height={result.image.height}
                 alt={c.print}
-                className="h-auto max-w-full rounded-lg border border-line"
+                className="h-auto max-w-full rounded-lg border border-border"
               />
             ) : (
-              <p className="text-muted">{c.noPrint}</p>
+              <p className="text-muted-foreground">{c.noPrint}</p>
             )}
 
             <p className="flex items-start gap-2">
               <ToneIcon tone={result.how === 'nothing' ? 'warn' : 'ok'} className="mt-0.5" />
               <span>{c.how[result.how]}</span>
             </p>
-            {result.reader === 'ok' ? null : <p className="text-sm text-muted">{c.readerProblem[result.reader]}</p>}
+            {result.reader === 'ok' ? null : <p className="text-sm text-muted-foreground">{c.readerProblem[result.reader]}</p>}
 
             <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-[auto_minmax(0,1fr)]">
               {result.from ? (
                 <>
-                  <dt className="text-sm text-muted">{c.from}</dt>
+                  <dt className="text-sm text-muted-foreground">{c.from}</dt>
                   <dd className="font-medium">{result.from}</dd>
                 </>
               ) : null}
               {result.text ? (
                 <>
-                  <dt className="text-sm text-muted">{c.text}</dt>
+                  <dt className="text-sm text-muted-foreground">{c.text}</dt>
                   <dd className="whitespace-pre-line">{result.text}</dd>
                 </>
               ) : null}
               {result.window ? (
                 <>
-                  <dt className="text-sm text-muted">{c.window}</dt>
+                  <dt className="text-sm text-muted-foreground">{c.window}</dt>
                   <dd className="[overflow-wrap:anywhere]">
                     {[result.window.title, result.window.process].filter(Boolean).join(' · ')}
                   </dd>
@@ -105,9 +105,9 @@ export function CaptureTestCard(): ReactNode {
               <Button size="sm" icon={<FolderOpen aria-hidden className="size-4" />} onClick={openCaptureFolder}>
                 {c.openFolder}
               </Button>
-              <span className="text-[0.8125rem] text-muted">{c.took(result.ms)}</span>
+              <span className="text-[0.8125rem] text-muted-foreground">{c.took(result.ms)}</span>
             </div>
-            <p className="text-[0.8125rem] text-muted">{c.sendHint}</p>
+            <p className="text-[0.8125rem] text-muted-foreground">{c.sendHint}</p>
           </section>
         ) : null}
       </div>

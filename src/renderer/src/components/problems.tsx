@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { AppProblem } from '@shared/domain';
-import { Button, ToneIcon } from '@/components/ui';
-import type { Tone } from '@/components/ui';
+import { Button, ToneIcon } from '@/components/kit';
+import type { Tone } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
@@ -40,8 +40,8 @@ export function Problems(): ReactNode {
           role="alert"
           className={
             toneOf(problem) === 'danger'
-              ? 'flex flex-wrap items-start gap-x-3 gap-y-2 rounded-xl bg-danger-soft px-4 py-3'
-              : 'flex flex-wrap items-start gap-x-3 gap-y-2 rounded-xl bg-warn-soft px-4 py-3'
+              ? 'flex flex-wrap items-start gap-x-3 gap-y-2 rounded-xl bg-destructive-soft px-4 py-3'
+              : 'flex flex-wrap items-start gap-x-3 gap-y-2 rounded-xl bg-warning-soft px-4 py-3'
           }
         >
           <ToneIcon tone={toneOf(problem)} className="mt-0.5" />

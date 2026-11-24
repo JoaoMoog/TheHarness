@@ -6,7 +6,7 @@ import { timeAgo } from '@shared/format/dates';
 import { openPending } from '@shared/rules/pending';
 import { suggestTitle } from '@shared/rules/request';
 import { taskRoute } from '@shared/routes';
-import { Button, TextInput, cx } from '@/components/ui';
+import { Button, TextInput, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
@@ -43,9 +43,9 @@ function PendingRow({
             onTick?.(item.id);
             void api.setPendingDone(item.id, event.target.checked);
           }}
-          className="mt-1 size-4 shrink-0 accent-accent"
+          className="mt-1 size-4 shrink-0 accent-primary"
         />
-        <span className={cx('min-w-0 whitespace-pre-line', done && 'text-muted line-through')}>{item.text}</span>
+        <span className={cx('min-w-0 whitespace-pre-line', done && 'text-muted-foreground line-through')}>{item.text}</span>
       </label>
       <div className="flex shrink-0 items-center gap-2">
         {image ? (
@@ -54,7 +54,7 @@ function PendingRow({
             aria-label={t.pending.printOf(short)}
             title={t.pending.seePrint}
             onClick={() => open({ kind: 'image', image, caption: short })}
-            className="overflow-hidden rounded-md border border-line hover:border-line-strong"
+            className="overflow-hidden rounded-md border border-border hover:border-border-strong"
           >
             <img src={image.src} alt="" className="h-9 w-14 object-cover object-left-top" />
           </button>
@@ -64,18 +64,18 @@ function PendingRow({
             type="button"
             aria-label={t.pending.remove(short)}
             onClick={() => void api.removePending(item.id)}
-            className="grid size-7 place-items-center rounded-lg text-subtle hover:bg-surface-2 hover:text-fg"
+            className="grid size-7 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X aria-hidden className="size-4" />
           </button>
         ) : null}
       </div>
-      <p className="order-last basis-full pl-7 text-[0.8125rem] text-muted">
+      <p className="order-last basis-full pl-7 text-[0.8125rem] text-muted-foreground">
         {[item.from, timeAgo(item.createdAt, now)].filter(Boolean).join(' · ')}
         {showTask && task ? (
           <>
             {' · '}
-            <a href={hrefFor(taskRoute(task))} className="font-medium text-accent hover:underline">
+            <a href={hrefFor(taskRoute(task))} className="font-medium text-primary hover:underline">
               {task.title}
             </a>
           </>
@@ -85,7 +85,7 @@ function PendingRow({
   );
 }
 
-const LIST = 'divide-y divide-line [&>li]:flex-wrap';
+const LIST = 'divide-y divide-border [&>li]:flex-wrap';
 
 /**
  * Every open follow-up of the tasks being shown. One that was just ticked
@@ -100,7 +100,7 @@ export function OpenPendingList({ systemId }: { systemId: string | null }): Reac
   const justDone = snapshot.pending.filter((item) => item.doneAt !== undefined && ticked.has(item.id));
   const shown = [...open, ...justDone].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-  if (shown.length === 0) return <p className="px-5 pb-5 text-muted">{t.pending.empty}</p>;
+  if (shown.length === 0) return <p className="px-5 pb-5 text-muted-foreground">{t.pending.empty}</p>;
   return (
     <ul className={cx(LIST, 'pb-2')}>
       {shown.map((item) => (
@@ -132,7 +132,7 @@ export function TaskPendingList({ taskId, items }: { taskId: string; items: Pend
   return (
     <>
       {items.length === 0 ? (
-        <p className="px-5 pb-3 text-muted">{t.pending.emptyTask}</p>
+        <p className="px-5 pb-3 text-muted-foreground">{t.pending.emptyTask}</p>
       ) : (
         <ul className={LIST}>
           {items.map((item) => (
@@ -140,7 +140,7 @@ export function TaskPendingList({ taskId, items }: { taskId: string; items: Pend
           ))}
         </ul>
       )}
-      <form onSubmit={add} className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-3">
+      <form onSubmit={add} className="flex flex-wrap items-center gap-2 border-t border-border px-5 py-3">
         <label htmlFor={`pending-new-${taskId}`} className="sr-only">
           {t.pending.addLabel}
         </label>

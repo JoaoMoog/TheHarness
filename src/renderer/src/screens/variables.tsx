@@ -3,7 +3,7 @@ import { useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { Variable } from '@shared/domain';
 import { VARIABLES, VARIABLE_GROUPS, checkVariable, variableDef } from '@shared/rules/variables';
-import { Button, CancelButton, Field, Panel, Pill, Sheet, TextArea, TextInput, closeDialogThen } from '@/components/ui';
+import { Button, CancelButton, Field, Panel, Pill, Sheet, TextArea, TextInput, closeDialogThen } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
@@ -23,8 +23,8 @@ function Name({ id, variable }: { id: string; variable: Variable }): ReactNode {
         {/* A secret says whether it is kept, further on; where it came from does not matter. */}
         {variableDef(variable.name)?.secret ? null : <Pill tone="neutral">{t.variables.source[variable.source]}</Pill>}
       </h3>
-      <p className="font-mono text-[0.75rem] text-subtle">{variable.name}</p>
-      <p className="mt-1 text-sm text-muted">{t.variables.hint[variable.name]}</p>
+      <p className="font-mono text-[0.75rem] text-muted-foreground">{variable.name}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{t.variables.hint[variable.name]}</p>
     </div>
   );
 }
@@ -94,7 +94,7 @@ function PlainRow({ variable }: { variable: Variable }): ReactNode {
             </Button>
           </p>
         ) : null}
-        <p id={problemId} aria-live="polite" className="text-[0.8125rem] text-danger empty:hidden">
+        <p id={problemId} aria-live="polite" className="text-[0.8125rem] text-destructive empty:hidden">
           {problem}
         </p>
       </div>
@@ -156,7 +156,7 @@ function SecretRow({ variable }: { variable: Variable }): ReactNode {
           </form>
         ) : (
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex flex-1 items-center gap-1.5 text-sm text-muted">
+            <span className="inline-flex flex-1 items-center gap-1.5 text-sm text-muted-foreground">
               <Lock aria-hidden className="size-4 shrink-0" />
               {variable.set ? t.variables.secretSet : t.variables.secretEmpty}
             </span>
@@ -174,7 +174,7 @@ function SecretRow({ variable }: { variable: Variable }): ReactNode {
             ) : null}
           </div>
         )}
-        {canKeep ? null : <p className="text-[0.8125rem] text-muted">{t.variables.secretOnlyDesktop}</p>}
+        {canKeep ? null : <p className="text-[0.8125rem] text-muted-foreground">{t.variables.secretOnlyDesktop}</p>}
       </div>
     </div>
   );
@@ -194,7 +194,7 @@ export function VariablesPanel(): ReactNode {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0 flex-1 basis-80">
           <h2 className="text-xl font-semibold">{t.variables.title}</h2>
-          <p className="mt-1 text-muted">{t.variables.intro}</p>
+          <p className="mt-1 text-muted-foreground">{t.variables.intro}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" icon={<Copy aria-hidden className="size-4" />} onClick={() => void copy()}>
@@ -209,7 +209,7 @@ export function VariablesPanel(): ReactNode {
       {VARIABLE_GROUPS.map((group) => {
         const inGroup = VARIABLES.filter((def) => def.group === group);
         return (
-          <Panel key={group} aria-labelledby={`variables-${group}`} className="divide-y divide-line">
+          <Panel key={group} aria-labelledby={`variables-${group}`} className="divide-y divide-border">
             <h2 id={`variables-${group}`} className="px-5 py-3.5 text-base font-semibold">
               {t.variables.group[group]}
             </h2>

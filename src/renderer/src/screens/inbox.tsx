@@ -5,7 +5,7 @@ import type { InboxItem } from '@shared/domain';
 import { timeAgo } from '@shared/format/dates';
 import { suggestTitle } from '@shared/rules/request';
 import { QuickCapture, SOURCE_ICON } from '@/components/capture';
-import { Avatar, Button, Panel, ScreenHeader, Tag } from '@/components/ui';
+import { Avatar, Button, Panel, ScreenHeader, Tag } from '@/components/kit';
 import { useApp, useSystemFilter } from '@/lib/app';
 import { t } from '@/textos';
 
@@ -36,16 +36,16 @@ function Request({ item }: { item: InboxItem }): ReactNode {
         {item.from ? (
           <Avatar name={item.from} />
         ) : (
-          <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-surface-2 text-subtle">
+          <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
             <SourceIcon className="size-4" />
           </span>
         )}
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="font-semibold">{item.from ?? t.inbox.unnamed[item.source]}</span>
-          <span className="inline-flex items-center gap-1.5 text-[0.8125rem] text-muted">
+          <span className="inline-flex items-center gap-1.5 text-[0.8125rem] text-muted-foreground">
             {item.from ? (
               <>
-                <SourceIcon aria-hidden className="size-3.5 text-subtle" />
+                <SourceIcon aria-hidden className="size-3.5 text-muted-foreground" />
                 {t.inbox.source[item.source]} ·{' '}
               </>
             ) : null}
@@ -63,24 +63,24 @@ function Request({ item }: { item: InboxItem }): ReactNode {
           aria-label={t.pending.printOf(suggestTitle(item.text))}
           title={t.pending.seePrint}
           onClick={() => open({ kind: 'image', image, caption: suggestTitle(item.text) })}
-          className="self-start overflow-hidden rounded-lg border border-line hover:border-line-strong"
+          className="self-start overflow-hidden rounded-lg border border-border hover:border-border-strong"
         >
           <img src={image.src} alt="" className="max-h-28 max-w-full object-cover object-left-top" />
         </button>
       ) : null}
 
       {item.suggestion ? (
-        <div className="flex flex-col gap-2 rounded-xl bg-accent-soft p-4">
-          <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-accent-ink">
+        <div className="flex flex-col gap-2 rounded-xl bg-accent p-4">
+          <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-accent-foreground">
             <Sparkles aria-hidden className="size-4" />
             {t.inbox.suggestion}
           </p>
           <p className="font-semibold">{item.suggestion.title}</p>
-          <p className="text-muted">{item.suggestion.summary}</p>
+          <p className="text-muted-foreground">{item.suggestion.summary}</p>
           <ul className="flex flex-col gap-1">
             {item.suggestion.acceptance.map((line) => (
               <li key={line} className="flex items-start gap-2">
-                <Check aria-hidden className="mt-1 size-4 shrink-0 text-subtle" />
+                <Check aria-hidden className="mt-1 size-4 shrink-0 text-muted-foreground" />
                 <span>{line}</span>
               </li>
             ))}
@@ -103,7 +103,7 @@ function Request({ item }: { item: InboxItem }): ReactNode {
         <Button variant="ghost" onClick={discard}>
           {t.inbox.discard}
         </Button>
-        {item.suggestion || !features.organize ? null : <span className="text-[0.8125rem] text-muted">{t.common.aiCost}</span>}
+        {item.suggestion || !features.organize ? null : <span className="text-[0.8125rem] text-muted-foreground">{t.common.aiCost}</span>}
       </footer>
     </Panel>
   );
@@ -121,11 +121,11 @@ export function InboxScreen(): ReactNode {
         <QuickCapture />
         {items.length === 0 ? (
           <Panel className="flex flex-col items-center gap-2 px-6 py-12 text-center">
-            <span aria-hidden className="grid size-12 place-items-center rounded-full bg-surface-2 text-subtle">
+            <span aria-hidden className="grid size-12 place-items-center rounded-full bg-muted text-muted-foreground">
               <Inbox className="size-6" />
             </span>
             <h2 className="text-lg font-semibold">{t.inbox.emptyTitle}</h2>
-            <p className="max-w-sm text-muted">{t.inbox.emptyText}</p>
+            <p className="max-w-sm text-muted-foreground">{t.inbox.emptyText}</p>
           </Panel>
         ) : (
           <ul className="flex flex-col gap-4">
