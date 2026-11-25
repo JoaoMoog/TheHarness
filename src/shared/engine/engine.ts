@@ -166,7 +166,6 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     async discardInboxItem(id) {
       update(change.discardInboxItem(snapshot, id));
     },
-    organizeInboxItem: refuse('organizeInboxItem'),
     async convertInboxItem(id, draft, convertOptions) {
       if (convertOptions?.createCard) throw new NotAvailableError('createCard');
       // No card: the task lives on this computer.

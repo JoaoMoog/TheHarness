@@ -1,6 +1,8 @@
 import type { AzureProject } from '../domain';
-import type { AzureRepository, PrevalidationAnswer, PrevalidationInput, Services } from '../engine/services';
+import type { AzureRepository, OrganizeInput, PrevalidationAnswer, PrevalidationInput, Services } from '../engine/services';
 import { ConnectError } from '../engine/services';
+import { SMALL_WORDS, plainWords } from '../rules/naming';
+import { suggestTitle } from '../rules/request';
 
 /**
  * Stand-ins for Azure DevOps, the computer's repositories and the AI. They
@@ -83,6 +85,41 @@ export function pretendAnswer(input: PrevalidationInput): PrevalidationAnswer {
   };
 }
 
+/** Words that, alone, only thank or agree: not work to do. */
+const THANKS: ReadonlySet<string> = new Set(['ok', 'okay', 'obrigado', 'obrigada', 'valeu', 'beleza', 'blz', 'show', 'perfeito', 'combinado', 'certo', 'top', 'otimo', 'muito', 'bom', 'dia', 'tarde', 'noite']);
+
+/** Words that carry meaning in a title or a request: four letters or more, and not "para" or "como". */
+const meaningful = (text: string): string[] => plainWords(text).filter((word) => word.length > 3 && !SMALL_WORDS.has(word));
+
+/**
+ * A pretend organizer: plain rules that answer the way the AI is asked to.
+ * Thanks are not a request; a message from the person who asked for a task
+ * under way, with two of its words, is a follow-up of it; anything else is new.
+ */
+export function pretendOrganize(input: OrganizeInput): Record<string, unknown> {
+  const text = input.request.text.trim();
+  const blank = { taskId: null, why: null, title: null, summary: null, acceptance: [], systemId: null, priority: null, dueOn: null, requestedBy: null };
+  const words = plainWords(text);
+  if (words.length > 0 && words.length <= 6 && words.every((word) => THANKS.has(word))) {
+    return { ...blank, kind: 'not-a-request', why: 'É só um agradecimento.' };
+  }
+  const said = new Set(meaningful(text));
+  const from = input.request.from?.trim().toLowerCase();
+  const followed = input.openTasks.find(
+    (task) => from && task.requestedBy?.trim().toLowerCase() === from && meaningful(task.title).filter((word) => said.has(word)).length >= 2,
+  );
+  if (followed) return { ...blank, kind: 'follow-up', taskId: followed.id };
+  return {
+    ...blank,
+    kind: 'new',
+    title: suggestTitle(text),
+    summary: text,
+    acceptance: ['O pedido funciona como descrito.', 'O que já existia continua funcionando.'],
+    systemId: input.request.systemId ?? input.systems[0]?.id ?? null,
+    requestedBy: input.request.from ?? null,
+  };
+}
+
 export function createFakeServices(options: FakeServicesOptions): Services {
   const delay = options.delayMs ?? 900;
   let engineHere = false;
@@ -160,6 +197,11 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         await abortable(delay);
         if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
         return { model: 'auto', credits: 0.2 };
+      },
+      async organize(input, signal) {
+        await abortable(delay, signal);
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        return { answer: JSON.stringify(pretendOrganize(input)), credits: 0.6, model: input.model };
       },
       async prevalidate(input, progress, signal) {
         for (const repository of input.repositories) {

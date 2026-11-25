@@ -198,6 +198,9 @@ export const t = {
       plural(count, 'Esta tarefa tem 1 pendência aberta.', `Esta tarefa tem ${count} pendências abertas.`),
   },
 
+  auto: {
+    notARequest: 'Não parece um pedido de trabalho.',
+  },
   pick: {
     button: 'Pegar mensagem',
     demoTitle: 'Pegar mensagem',

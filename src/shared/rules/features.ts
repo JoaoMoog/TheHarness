@@ -84,6 +84,8 @@ export const IMPLEMENTED: Readonly<Record<FeatureId, boolean>> = {
   azure: true,
   repos: true,
   ai: true,
+  // 0.5.0: the AI reads requests and drafts the task.
+  organize: true,
 };
 
 /** The features that are on, given the connections and what is implemented. */

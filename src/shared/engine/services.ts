@@ -151,6 +151,32 @@ export interface PrevalidationAnswer {
   model: string;
 }
 
+/**
+ * What goes to the AI to turn a request into a task. Nothing else leaves the
+ * computer: no code, no prints, no other request.
+ */
+export interface OrganizeInput {
+  /** The request in the words it came in; who said each line is in it. */
+  request: { text: string; from?: string; receivedAt: string; systemId?: string };
+  /** Today, so "sexta" or "amanhã" can become a date. */
+  today: { date: string; weekday: string };
+  /** The systems the person works on, to say which one it is about. */
+  systems: Array<{ id: string; name: string; repositories: string[] }>;
+  /** Tasks under way, so a message about one of them is filed under it. */
+  openTasks: Array<{ id: string; title: string; requestedBy?: string; systemId?: string }>;
+  /** What the person taught it that matches this request. */
+  notes: Array<{ id: string; text: string }>;
+  /** "auto" lets the service choose. */
+  model: string;
+}
+
+/** The AI's answer as it came: `rules/organize` checks it before anything uses it. */
+export interface OrganizeAnswer {
+  answer: unknown;
+  credits: number;
+  model: string;
+}
+
 export interface AiService {
   /**
    * Signs in to GitHub Copilot; shows a download, the browser sign-in or a
@@ -160,6 +186,8 @@ export interface AiService {
   signIn(input: { step: StepReporter; signal: AbortSignal; deviceCode?: boolean }): Promise<AiSignIn>;
   /** A tiny question that proves the AI answers ("Testar IA"). */
   test(): Promise<{ model: string; credits: number }>;
+  /** Reads a request and says what it is: a new task, a follow-up of one under way, or not a request at all. */
+  organize(input: OrganizeInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** Reads the task against its code. `progress` says what it is reading now. */
   prevalidate(input: PrevalidationInput, progress: (text: string) => void, signal: AbortSignal): Promise<PrevalidationAnswer>;
   signOut(): Promise<void>;

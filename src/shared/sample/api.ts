@@ -1,11 +1,10 @@
 import type { CardPreview, HarnessApi, PromoteInput, RunPipelineInput, Snapshot } from '../api';
-import type { AgentActivity, AgentId, InboxItem, PipelineRun, Promotion, Task, TaskDraft } from '../domain';
+import type { AgentActivity, AgentId, PipelineRun, Promotion, Task } from '../domain';
 import { connectedActions } from '../engine/connected';
 import { setSecretPresence } from '../state/connected';
 import { featuresOf } from '../rules/features';
 import type { FeatureId } from '../rules/features';
 import { advanceRun, environmentReached, initialStageStates } from '../rules/pipeline';
-import { suggestTitle } from '../rules/request';
 import * as change from '../state/transitions';
 import type { ChangeContext, Changed } from '../state/transitions';
 import { createFakeServices } from './fake-services';
@@ -51,7 +50,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
   const context = (): ChangeContext => ({ now: stamp(), newId: nextId });
 
   // Connecting, the pre-validation and the second brain run the same code as the real app, with stand-ins outside.
-  const { dispose: _stop, ...connected } = connectedActions({
+  const { dispose: _stop, organizeInboxItem: organizeWithAi, ...connected } = connectedActions({
     read: () => snapshot,
     write: (next) => update(next),
     context,
@@ -122,16 +121,6 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     });
   }
 
-  /** A stand-in for what the organizer agent would write from a raw request. */
-  function draftFrom(item: InboxItem): TaskDraft {
-    return {
-      title: suggestTitle(item.text),
-      summary: item.text,
-      acceptance: ['O pedido funciona como descrito.', 'O que já existia continua funcionando.'],
-      systemId: item.systemId ?? snapshot.systems[0]?.id ?? '',
-    };
-  }
-
   function setPromotion(taskId: string, environment: PromoteInput['environment'], promotion: Promotion): void {
     updateTask(taskId, (task) => ({ ...task, promotions: { ...task.promotions, [environment]: promotion } }));
   }
@@ -185,13 +174,15 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     },
 
     async organizeInboxItem(id) {
-      await wait(agentDelayMs);
+      // The same organizer as the real app, with a pretend AI; here it also shows on the Agentes screen.
       const item = snapshot.inbox.find((candidate) => candidate.id === id);
       if (!item || item.suggestion) return;
-      const suggestion = draftFrom(item);
-      update({ inbox: snapshot.inbox.map((candidate) => (candidate.id === id ? { ...candidate, suggestion } : candidate)) });
+      await organizeWithAi(id);
+      const suggestion = snapshot.inbox.find((candidate) => candidate.id === id)?.suggestion;
+      if (!suggestion) return;
       const whose = item.from ? `o pedido de ${item.from}` : 'um pedido';
-      recordAgentWork('organizer', `Leu ${whose} e sugeriu o card “${suggestion.title}”.`);
+      const activity: AgentActivity = { id: nextId('act'), agentId: 'organizer', at: stamp(), summary: `Leu ${whose} e sugeriu o card “${suggestion.title}”.`, outcome: 'ok' };
+      update({ agentActivity: [activity, ...snapshot.agentActivity] });
     },
 
     async convertInboxItem(id, draft) {

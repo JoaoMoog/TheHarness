@@ -213,6 +213,45 @@ describe('"Conectar"', () => {
   });
 });
 
+describe('the organizer', () => {
+  const sample = (): Snapshot => buildSampleSnapshot(NOW);
+  const withRequest = (text: string, from?: string): Snapshot => {
+    const start = sample();
+    return { ...start, inbox: [{ id: 'in-9', text, from, source: 'teams', receivedAt: NOW.toISOString() }, ...start.inbox] };
+  };
+
+  it('drafts the task from what the AI read, and counts what it cost', async () => {
+    const app = host(fakes(), withRequest('O PDF do extrato precisa mostrar a data de emissão no rodapé.', 'Paula Reis'));
+    const before = app.get().aiUsage.used;
+    await app.actions.organizeInboxItem('in-9');
+    expect(app.get().inbox.find((item) => item.id === 'in-9')?.suggestion).toMatchObject({
+      title: 'O PDF do extrato precisa mostrar a data de emissão no rodapé',
+      acceptance: ['O pedido funciona como descrito.', 'O que já existia continua funcionando.'],
+    });
+    expect(app.get().aiUsage.used).toBe(before + 1);
+  });
+
+  it('asked with a click, there is always a draft: from the rules when the AI thinks it is not a request', async () => {
+    const app = host(fakes(), withRequest('Obrigado!', 'Paula Reis'));
+    await app.actions.organizeInboxItem('in-9');
+    expect(app.get().inbox.find((item) => item.id === 'in-9')?.suggestion).toMatchObject({ title: 'Obrigado', summary: 'Obrigado!', acceptance: [] });
+  });
+
+  it('when the AI cannot answer, the draft comes from the rules, and a problem of the connection shows on it', async () => {
+    const app = host(fakes({ fail: { ai: 'copilot-policy' } }), withRequest('É urgente: o PDF sai sem o total.', 'Paula Reis'));
+    await app.actions.organizeInboxItem('in-9');
+    expect(app.get().inbox.find((item) => item.id === 'in-9')?.suggestion).toMatchObject({ title: 'É urgente: o PDF sai sem o total', priority: 1 });
+    expect(app.get().connections.find((connection) => connection.id === 'copilot')).toMatchObject({ status: 'attention', problem: { kind: 'copilot-policy' } });
+
+    // Without a network nothing is wrong with the connection itself: only the draft comes from the rules.
+    const offline = host(fakes({ fail: { ai: 'offline' } }), withRequest('O PDF sai sem o total.'));
+    const before = offline.get().connections.find((connection) => connection.id === 'copilot');
+    await offline.actions.organizeInboxItem('in-9');
+    expect(offline.get().inbox.find((item) => item.id === 'in-9')?.suggestion?.title).toBe('O PDF sai sem o total');
+    expect(offline.get().connections.find((connection) => connection.id === 'copilot')).toEqual(before);
+  });
+});
+
 describe('the pre-validation and the second brain', () => {
   const sample = (): Snapshot => buildSampleSnapshot(NOW);
 

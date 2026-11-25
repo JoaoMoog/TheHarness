@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { ConnectionMethod } from '@shared/domain';
 import { ConnectError, NotAvailableError, isAbort } from '@shared/engine/services';
 import type { AiService, AiSignIn, StepReporter } from '@shared/engine/services';
+import { ORGANIZE_SCHEMA, organizePrompt } from './prompts';
 
 /**
  * GitHub Copilot, through the engine the Copilot CLI runs on (Microsoft's
@@ -14,8 +15,9 @@ import type { AiService, AiSignIn, StepReporter } from '@shared/engine/services'
  * sign-in the person already has (the GitHub CLI, or an earlier "Conectar");
  * otherwise GitHub's own sign-in in the browser, or a code to type there.
  *
- * Every session the app opens can do nothing but answer: no tools, no
- * commands, no files, no memory, no instructions read from anywhere.
+ * Every session the app opens to ask something can do nothing but answer:
+ * no tools, no commands, no files, no memory, no instructions read from
+ * anywhere.
  */
 
 /* ------------------------------------------------- the parts of the SDK used */
@@ -42,6 +44,8 @@ export interface SessionLike {
   };
   on(type: 'assistant.usage', handler: (event: { data: { model?: string; copilotUsage?: { totalNanoAiu?: number } } }) => void): () => void;
   sendAndWait(options: { prompt: string; responseSchema?: Record<string, unknown> }, timeout?: number): Promise<{ data?: { content?: string } } | undefined>;
+  /** Stops what the session is doing: waiting for an answer does not. */
+  abort(): Promise<void>;
   disconnect(): Promise<void>;
 }
 
@@ -154,6 +158,10 @@ const TEST_SCHEMA = {
 const MIN_CREDITS = 30;
 const LOGIN_TIMEOUT_MS = 10 * 60_000;
 const TEST_TIMEOUT_MS = 90_000;
+/** Reading one request; the engine's own wait, a little longer than the one in `engine/connected`. */
+const ORGANIZE_TIMEOUT_MS = 100_000;
+
+const stopped = (): Error => Object.assign(new Error('stopped'), { name: 'AbortError' });
 
 /* ---------------------------------------------------------------- service */
 
@@ -395,6 +403,50 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
         note('copilot test failed', { kind: problem.kind, message: problem.detail ?? '' });
         throw problem;
       } finally {
+        stopListening();
+        await session.disconnect().catch(() => undefined);
+        await client.deleteSession?.(session.sessionId).catch(() => undefined);
+      }
+    },
+
+    async organize(input, signal) {
+      if (signal.aborted) throw stopped();
+      const client = await ready();
+      const model = input.model;
+      let session: SessionLike;
+      try {
+        session = await quiet(client, {
+          ...(model && model !== 'auto' ? { model } : {}),
+          execution: { limits: { maxAiCredits: MIN_CREDITS } },
+        });
+      } catch (error) {
+        throw copilotProblem(error);
+      }
+      let credits = 0;
+      let used = model && model !== 'auto' ? model : '';
+      const stopListening = session.on('assistant.usage', (event) => {
+        credits += (event.data.copilotUsage?.totalNanoAiu ?? 0) / 1e9;
+        if (event.data.model) used = event.data.model;
+      });
+      // Waiting for the answer does not stop the work: the session itself is told to stop.
+      const onStop = (): void => void session.abort().catch(() => undefined);
+      signal.addEventListener('abort', onStop, { once: true });
+      try {
+        const answer = await session.sendAndWait(
+          { prompt: organizePrompt(input), responseSchema: ORGANIZE_SCHEMA as unknown as Record<string, unknown> },
+          ORGANIZE_TIMEOUT_MS,
+        );
+        if (signal.aborted) throw stopped();
+        // What the request said and what the AI answered stay out of the diagnostics.
+        note('copilot organized a request', { model: used || 'auto', credits });
+        return { answer: answer?.data?.content ?? '', credits, model: used || 'auto' };
+      } catch (error) {
+        if (signal.aborted || isAbort(error)) throw stopped();
+        const problem = copilotProblem(error);
+        note('copilot organize failed', { kind: problem.kind, message: problem.detail ?? '' });
+        throw problem;
+      } finally {
+        signal.removeEventListener('abort', onStop);
         stopListening();
         await session.disconnect().catch(() => undefined);
         await client.deleteSession?.(session.sessionId).catch(() => undefined);
