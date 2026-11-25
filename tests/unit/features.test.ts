@@ -15,8 +15,16 @@ describe('what the app offers', () => {
   });
 
   it('turns a feature on only when what it needs is connected and the app knows how to do it', () => {
-    // Connected: this version reads Azure, finds the clones, signs in to the AI and lets it organize requests.
-    expect(featuresOf(connected('azure', 'copilot', 'folders'))).toEqual({ ...NO_FEATURES, azure: true, repos: true, ai: true, organize: true });
+    // Connected: this version reads Azure, finds the clones, and lets the AI organize requests and read the code.
+    expect(featuresOf(connected('azure', 'copilot', 'folders'))).toEqual({
+      ...NO_FEATURES,
+      azure: true,
+      repos: true,
+      ai: true,
+      organize: true,
+      prevalidate: true,
+      brain: true,
+    });
     expect(featuresOf([], IMPLEMENTED)).toEqual(NO_FEATURES);
     // Implemented, and connected: on.
     expect(featuresOf(connected('copilot', 'folders'), everything)).toMatchObject({ ai: true, prevalidate: true, azure: false, cards: false });

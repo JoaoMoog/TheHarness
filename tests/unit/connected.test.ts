@@ -5,7 +5,7 @@ import { connectedActions } from '@shared/engine/connected';
 import { createEngine } from '@shared/engine/engine';
 import { createMemoryStore } from '@shared/engine/memory';
 import { emptyState, migrate, toPersisted, toSnapshot } from '@shared/engine/persisted';
-import { ConnectError } from '@shared/engine/services';
+import { ConnectError, PrevalidationError } from '@shared/engine/services';
 import type { AiService, Services } from '@shared/engine/services';
 import { organizationOf, repositoryKey, sameRepository } from '@shared/rules/azure-urls';
 import { pickNotes } from '@shared/rules/brain';
@@ -356,5 +356,20 @@ describe('the pre-validation and the second brain', () => {
     await app.actions.prevalidateTask('t-4533');
     await until(() => app.get().tasks.find((task) => task.id === 't-4533')?.prevalidation?.status === 'failed');
     expect(app.get().tasks.find((task) => task.id === 't-4533')?.prevalidation?.problem).toBe('policy');
+  });
+
+  it('counts what the AI spent before it stopped at its ceiling', async () => {
+    const ceiling: AiService = {
+      ...createFakeServices({ delayMs: 0, projects: () => PROJECTS }).ai!,
+      prevalidate: async () => {
+        throw new PrevalidationError('over-limit', undefined, 50.4);
+      },
+    };
+    const app = host({ ...fakes(), ai: ceiling }, sample());
+    const before = app.get().aiUsage.used;
+    await app.actions.prevalidateTask('t-4533');
+    await until(() => app.get().tasks.find((task) => task.id === 't-4533')?.prevalidation?.status === 'failed');
+    expect(app.get().tasks.find((task) => task.id === 't-4533')?.prevalidation?.problem).toBe('over-limit');
+    expect(app.get().aiUsage.used).toBe(before + 51);
   });
 });

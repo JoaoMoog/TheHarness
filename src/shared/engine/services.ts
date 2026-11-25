@@ -42,6 +42,8 @@ export class PrevalidationError extends Error {
   constructor(
     readonly kind: PrevalidationProblem,
     readonly detail?: string,
+    /** What the AI had already spent when it stopped: it counts, like a finished run. */
+    readonly credits = 0,
   ) {
     super(detail ? `${kind}: ${detail}` : kind);
     this.name = 'PrevalidationError';

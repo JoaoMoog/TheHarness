@@ -2,6 +2,7 @@ import type { Snapshot } from '../api';
 import type { InboxItem, TaskDraft } from '../domain';
 import type { OrganizeInput } from '../engine/services';
 import { t } from '../textos';
+import { cleanText as clean, compact, isRecord, jsonIn } from './answers';
 import { pickNotes } from './brain';
 import { WEEKDAY_NAMES, dueFromText, priorityFromText } from './due';
 import { plainWords } from './naming';
@@ -33,14 +34,6 @@ export type Organized =
   | { kind: 'follow-up'; taskId: string }
   | { kind: 'not-a-request'; why: string };
 
-type Loose = Record<string, unknown>;
-const isRecord = (value: unknown): value is Loose => typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/** Drops the keys whose value is `undefined`. */
-function compact<T extends object>(value: T): T {
-  return Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as T;
-}
-
 /** The tasks a message can belong to: any that is not finished, the most recently worked on first. */
 function openTasks(snapshot: Pick<Snapshot, 'tasks'>) {
   return snapshot.tasks
@@ -67,40 +60,6 @@ export function organizeInputOf(snapshot: Snapshot, item: InboxItem, now: Date):
 }
 
 /* ----------------------------------------------------------- the answer */
-
-/** The JSON in an answer, even with words around it. */
-function jsonIn(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    const start = text.indexOf('{');
-    const end = text.lastIndexOf('}');
-    if (start < 0 || end <= start) return null;
-    try {
-      return JSON.parse(text.slice(start, end + 1));
-    } catch {
-      return null;
-    }
-  }
-}
-
-/** Text the person will read: no control characters, no surrounding space, never longer than `max`, cut at a word. */
-function clean(value: unknown, max: number, { oneLine = false }: { oneLine?: boolean } = {}): string {
-  if (typeof value !== 'string') return '';
-  // Control characters out; line breaks stay where several lines make sense.
-  const kept = Array.from(value)
-    .map((char) => {
-      const code = char.charCodeAt(0);
-      if (char === '\n' && !oneLine) return char;
-      if (code < 32 || code === 127) return ' ';
-      return char;
-    })
-    .join('');
-  const text = (oneLine ? kept.replace(/\s+/g, ' ') : kept.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n')).trim();
-  if (text.length <= max) return text;
-  const cut = text.slice(0, max + 1);
-  return cut.slice(0, Math.max(cut.lastIndexOf(' '), 1)).trim();
-}
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 

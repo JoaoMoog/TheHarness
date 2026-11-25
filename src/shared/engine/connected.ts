@@ -355,6 +355,11 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
         write(connected.finishPrevalidation(read(), taskId, runId, answer, now ? askedOf(now) !== asked : false, host.context()));
       })
       .catch((error: unknown) => {
+        // What the AI spent before it stopped is spent all the same.
+        if (error instanceof PrevalidationError && error.credits > 0) {
+          const now = read();
+          write({ ...now, aiUsage: { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(error.credits) } });
+        }
         if (timedOut) return refuse('timeout');
         if (controller.signal.aborted || isAbort(error)) {
           write(connected.endPrevalidation(read(), taskId, runId, disposed ? 'interrupted' : 'cancelled', host.context()));

@@ -1,10 +1,10 @@
 import { existsSync } from 'node:fs';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { ConnectionStep } from '@shared/domain';
-import type { OrganizeInput } from '@shared/engine/services';
+import type { OrganizeInput, PrevalidationInput } from '@shared/engine/services';
 import { createCopilotService, engineEnv, copilotProblem, makeSdkClient } from '../../src/main/connect/copilot';
 import type { ClientLike, ClientSettings, LoginStep, SessionLike } from '../../src/main/connect/copilot';
 
@@ -19,6 +19,10 @@ interface Script {
   /** The question is never answered, until the session is told to stop. */
   hang?: boolean;
   sendFails?: string;
+  /** While answering: permission requests sent to the app, then tools started, then the credit ceiling reached. */
+  reads?: unknown[];
+  tools?: Array<{ toolName: string; arguments?: unknown; mcpServerName?: string }>;
+  exhaust?: boolean;
 }
 
 function scripted(script: Script) {
@@ -32,6 +36,8 @@ function scripted(script: Script) {
     stopped: 0,
     aborted: 0,
     deleted: [] as string[],
+    decisions: [] as unknown[],
+    limitAnswers: [] as unknown[],
   };
   let authenticated = Boolean(script.signedIn);
   const make = async (settings: ClientSettings): Promise<ClientLike> => {
@@ -59,8 +65,11 @@ function scripted(script: Script) {
       async createSession(config) {
         seen.sessions.push(config);
         let release: (() => void) | null = null;
+        const listeners = new Map<string, Array<(event: { data: unknown }) => void>>();
+        const emit = (type: string, data: unknown): void => {
+          for (const handler of listeners.get(type) ?? []) handler({ data });
+        };
         const steps = [...(script.login ?? [])];
-        const usage: Array<(event: { data: { model?: string; copilotUsage?: { totalNanoAiu?: number } } }) => void> = [];
         const session: SessionLike = {
           sessionId: `s-${seen.sessions.length}`,
           rpc: {
@@ -87,11 +96,16 @@ function scripted(script: Script) {
                 },
               },
             },
+            ui: {
+              async handlePendingSessionLimitsExhausted(params) {
+                seen.limitAnswers.push(params);
+              },
+            },
           },
-          on(_type, handler) {
-            usage.push(handler);
-            return () => usage.splice(usage.indexOf(handler), 1);
-          },
+          on: ((type: string, handler: (event: { data: unknown }) => void) => {
+            listeners.set(type, [...(listeners.get(type) ?? []), handler]);
+            return () => listeners.set(type, (listeners.get(type) ?? []).filter((each) => each !== handler));
+          }) as SessionLike['on'],
           async sendAndWait(options) {
             seen.sent.push(options);
             if (script.sendFails) throw new Error(script.sendFails);
@@ -99,7 +113,11 @@ function scripted(script: Script) {
               await new Promise<void>((resolve) => (release = resolve));
               return undefined;
             }
-            for (const handler of usage) handler({ data: { model: 'gpt-5.5-mini', copilotUsage: { totalNanoAiu: 120_000_000 } } });
+            const ask = (config['permissions'] as { onRequest?: (request: unknown) => Promise<unknown> } | undefined)?.onRequest;
+            for (const request of script.reads ?? []) seen.decisions.push(await ask?.(request));
+            for (const tool of script.tools ?? []) emit('tool.execution_start', tool);
+            if (script.exhaust) emit('session_limits_exhausted.requested', { requestId: 'r-1' });
+            emit('assistant.usage', { model: 'gpt-5.5-mini', copilotUsage: { totalNanoAiu: 120_000_000 } });
             return { data: { content: script.answer ?? '{"ok": true}' } };
           },
           async abort() {
@@ -271,6 +289,133 @@ describe('GitHub Copilot', () => {
     await expect(policy.copilot.organize(request, new AbortController().signal)).rejects.toMatchObject({ kind: 'copilot-policy' });
     const offline = await service({ signedIn: { login: 'ana', authType: 'user' }, sendFails: 'getaddrinfo ENOTFOUND api.githubcopilot.com' });
     await expect(offline.copilot.organize(request, new AbortController().signal)).rejects.toMatchObject({ kind: 'offline' });
+  });
+
+  /** Two repositories on disk, as a task would have them. */
+  async function repositories(): Promise<{ portal: string; web: string; base: string }> {
+    const base = await mkdtemp(join(tmpdir(), 'repos-'));
+    const portal = join(base, 'portal-api');
+    const web = join(base, 'portal-web');
+    await mkdir(join(portal, 'src', 'Pedidos'), { recursive: true });
+    await mkdir(web, { recursive: true });
+    await writeFile(join(base, 'fora.txt'), 'nada');
+    return { portal, web, base };
+  }
+
+  const taskInput = (portal: string, web: string): PrevalidationInput => ({
+    task: { title: 'Total no PDF', summary: 'O extrato em PDF precisa mostrar o total.', acceptance: ['O total aparece no rodapé.'], requestedBy: 'Marina Duarte', followUps: [] },
+    systemName: 'Portal de Pagamentos MM',
+    repositories: [
+      { name: 'portal-api', path: portal, branch: 'main' },
+      { name: 'portal-web', path: web, branch: 'main' },
+    ],
+    notes: [{ id: 'nt-1', text: 'Todo PDF é gerado no portal-api.' }],
+    model: 'auto',
+    maxCredits: 50,
+  });
+
+  const found = JSON.stringify({
+    understanding: 'O extrato em PDF precisa mostrar o total.',
+    size: 'small',
+    sizeWhy: 'Uma mudança no gerador.',
+    confidence: 'medium',
+    findings: [
+      { section: 'where', text: 'O PDF é montado aqui.', repository: 'portal-api', path: 'src/Pedidos/Extrato.cs' },
+      { section: 'where', text: 'Fora.', repository: 'portal-api', path: '../fora.txt' },
+    ],
+    usedNoteIds: ['nt-1'],
+  });
+
+  it('pre-validates in a session that can only look, search and list, inside the task\u2019s repositories', async () => {
+    const { portal, web, base } = await repositories();
+    const { copilot, seen } = await service({
+      signedIn: { login: 'ana', authType: 'user' },
+      answer: found,
+      reads: [
+        { kind: 'read', path: 'src/Pedidos', intention: 'ver' },
+        { kind: 'read', path: join(web, 'package.json'), intention: 'ver' },
+        { kind: 'read', path: '../fora.txt', intention: 'ver' },
+        { kind: 'read', path: join(base, 'fora.txt'), intention: 'ver' },
+        { kind: 'shell', fullCommandText: 'rm -rf /', intention: 'apagar' },
+        { kind: 'url', url: 'https://exemplo.com', intention: 'baixar' },
+        { kind: 'write', fileName: 'src/a.cs', intention: 'escrever' },
+      ],
+      tools: [{ toolName: 'view', arguments: { path: join(portal, 'src', 'Pedidos', 'Extrato.cs') } }, { toolName: 'grep', arguments: { pattern: 'total' } }],
+    });
+    const progress: string[] = [];
+    const answer = await copilot.prevalidate(taskInput(portal, web), (text) => progress.push(text), new AbortController().signal);
+
+    expect(seen.sessions.at(-1)).toMatchObject({
+      workingDirectory: portal,
+      enableConfigDiscovery: false,
+      tools: { availableTools: ['builtin:view', 'builtin:grep', 'builtin:glob'] },
+      filesystem: { additionalDirectories: [web] },
+      agents: { includedBuiltinAgents: [] },
+      instructions: { skipCustomInstructions: true },
+      hooks: { enableRepositoryHooks: false },
+      git: { enableHostGitOperations: false },
+      execution: { limits: { maxAiCredits: 50 } },
+    });
+    expect(seen.decisions.map((decision) => (decision as { kind: string }).kind)).toEqual([
+      'approve-once',
+      'approve-once',
+      'reject',
+      'reject',
+      'reject',
+      'reject',
+      'reject',
+    ]);
+    // It says what it reads, with the repository's name and never the full path.
+    expect(progress).toEqual(['Lendo portal-api/src/Pedidos/Extrato.cs…', 'Lendo o código…']);
+    // The answer comes checked: the path out of the repository is gone.
+    expect(answer).toMatchObject({ understanding: 'O extrato em PDF precisa mostrar o total.', credits: 0.12, model: 'gpt-5.5-mini', usedNoteIds: ['nt-1'] });
+    expect(answer.findings).toEqual([
+      { section: 'where', text: 'O PDF é montado aqui.', repository: 'portal-api', path: 'src/Pedidos/Extrato.cs' },
+      { section: 'where', text: 'Fora.', repository: 'portal-api' },
+    ]);
+    expect(seen.sent.at(-1)!.prompt).toContain('<pedido de="Marina Duarte">');
+    expect(seen.deleted).toContain(`s-${seen.sessions.length}`);
+  });
+
+  it('stops a session that starts a tool it was not given, and one that reaches its credit ceiling', async () => {
+    const { portal, web } = await repositories();
+    const bash = await service({ signedIn: { login: 'ana', authType: 'user' }, answer: found, tools: [{ toolName: 'bash', arguments: { command: 'ls' } }] });
+    await expect(bash.copilot.prevalidate(taskInput(portal, web), () => undefined, new AbortController().signal)).rejects.toMatchObject({
+      name: 'PrevalidationError',
+      kind: 'policy',
+    });
+    expect(bash.seen.aborted).toBe(1);
+
+    const limit = await service({ signedIn: { login: 'ana', authType: 'user' }, answer: found, exhaust: true });
+    await expect(limit.copilot.prevalidate(taskInput(portal, web), () => undefined, new AbortController().signal)).rejects.toMatchObject({
+      kind: 'over-limit',
+      credits: 0.12,
+    });
+    // The ceiling is never raised: the blocked request is cancelled.
+    expect(limit.seen.limitAnswers).toEqual([{ requestId: 'r-1', response: { action: 'cancel' } }]);
+  });
+
+  it('says plainly when the answer cannot be read, the code is not there, or the person cancels', async () => {
+    const { portal, web, base } = await repositories();
+    const junk = await service({ signedIn: { login: 'ana', authType: 'user' }, answer: 'Não sei.' });
+    await expect(junk.copilot.prevalidate(taskInput(portal, web), () => undefined, new AbortController().signal)).rejects.toMatchObject({
+      kind: 'unreadable-answer',
+      credits: 0.12,
+    });
+
+    const gone = await service({ signedIn: { login: 'ana', authType: 'user' } });
+    await expect(gone.copilot.prevalidate(taskInput(join(base, 'sumiu'), web), () => undefined, new AbortController().signal)).rejects.toMatchObject({
+      kind: 'no-code',
+    });
+    expect(gone.seen.sessions).toEqual([]);
+
+    const waiting = await service({ signedIn: { login: 'ana', authType: 'user' }, hang: true });
+    const controller = new AbortController();
+    const reading = waiting.copilot.prevalidate(taskInput(portal, web), () => undefined, controller.signal);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    controller.abort();
+    await expect(reading).rejects.toMatchObject({ name: 'AbortError' });
+    expect(waiting.seen.aborted).toBe(1);
   });
 
   it('keeps tokens out of the engine, and names problems from what the service says', () => {

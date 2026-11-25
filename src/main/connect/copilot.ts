@@ -1,9 +1,11 @@
-import { mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, realpath } from 'node:fs/promises';
+import { isAbsolute, join, relative } from 'node:path';
 import type { ConnectionMethod } from '@shared/domain';
-import { ConnectError, NotAvailableError, isAbort } from '@shared/engine/services';
-import type { AiService, AiSignIn, StepReporter } from '@shared/engine/services';
-import { ORGANIZE_SCHEMA, organizePrompt } from './prompts';
+import { ConnectError, PrevalidationError, isAbort } from '@shared/engine/services';
+import type { AiService, AiSignIn, PrevalidationInput, StepReporter } from '@shared/engine/services';
+import { readPrevalidationAnswer } from '@shared/rules/prevalidation';
+import { ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, organizePrompt, prevalidationPrompt } from './prompts';
+import { readGuard } from './read-guard';
 
 /**
  * GitHub Copilot, through the engine the Copilot CLI runs on (Microsoft's
@@ -17,7 +19,8 @@ import { ORGANIZE_SCHEMA, organizePrompt } from './prompts';
  *
  * Every session the app opens to ask something can do nothing but answer:
  * no tools, no commands, no files, no memory, no instructions read from
- * anywhere.
+ * anywhere. The pre-validation's session can also look at files, search
+ * them and list them, only inside the task's repositories (`read-guard`).
  */
 
 /* ------------------------------------------------- the parts of the SDK used */
@@ -41,8 +44,13 @@ export interface SessionLike {
         cancel(params: { flowId: string }): Promise<void>;
       };
     };
+    ui?: {
+      handlePendingSessionLimitsExhausted(params: { requestId: string; response: { action: 'cancel' } }): Promise<unknown>;
+    };
   };
   on(type: 'assistant.usage', handler: (event: { data: { model?: string; copilotUsage?: { totalNanoAiu?: number } } }) => void): () => void;
+  on(type: 'tool.execution_start', handler: (event: { data: { toolName: string; arguments?: unknown; mcpServerName?: string } }) => void): () => void;
+  on(type: 'session_limits_exhausted.requested', handler: (event: { data: { requestId: string } }) => void): () => void;
   sendAndWait(options: { prompt: string; responseSchema?: Record<string, unknown> }, timeout?: number): Promise<{ data?: { content?: string } } | undefined>;
   /** Stops what the session is doing: waiting for an answer does not. */
   abort(): Promise<void>;
@@ -146,6 +154,48 @@ export function quietSession(workingDirectory: string): Record<string, unknown> 
   };
 }
 
+/** What a pre-validation may use: look at a file, search inside files, list files by name. Nothing that writes or runs. */
+export const READ_TOOLS: readonly string[] = ['view', 'grep', 'glob'];
+
+/**
+ * The session a pre-validation reads in: the safest one, plus the three read
+ * tools, the other repositories, and the guard every read goes through.
+ */
+export function readOnlySession(
+  roots: readonly string[],
+  options: { model?: string; maxCredits: number; onRequest: (request: unknown) => Promise<unknown> },
+): Record<string, unknown> {
+  const [first = '', ...others] = roots;
+  return {
+    ...quietSession(first),
+    ...(options.model && options.model !== 'auto' ? { model: options.model } : {}),
+    // Nothing on the computer tells the session how to behave: no config files read from the folders.
+    enableConfigDiscovery: false,
+    tools: { availableTools: READ_TOOLS.map((name) => `builtin:${name}`) },
+    filesystem: { additionalDirectories: others },
+    // No helper agents: they would bring tools of their own.
+    agents: { localDiscoveryOnly: true, includedBuiltinAgents: [] },
+    permissions: { onRequest: options.onRequest },
+    execution: { limits: { maxAiCredits: Math.max(MIN_CREDITS, options.maxCredits) } },
+  };
+}
+
+/** "Lendo portal-api/src/Pedidos…": what is being read, said with the repository's name, never a full path. */
+export function readingNow(args: unknown, roots: readonly string[], names: readonly string[]): string {
+  const record = typeof args === 'object' && args !== null ? (args as Record<string, unknown>) : {};
+  const given = ['path', 'file', 'filePath', 'directory', 'dir', 'cwd'].map((key) => record[key]).find((value): value is string => typeof value === 'string');
+  if (given) {
+    for (const [index, root] of roots.entries()) {
+      const inside = relative(root, isAbsolute(given) ? given : join(roots[0] ?? '', given));
+      if (!inside.startsWith('..') && !isAbsolute(inside)) {
+        const shown = inside.replace(/\\/g, '/').split('/').slice(0, 3).join('/');
+        return `Lendo ${names[index] ?? 'o código'}${shown ? `/${shown}` : ''}…`;
+      }
+    }
+  }
+  return 'Lendo o código…';
+}
+
 /** The answer "Testar IA" asks for: it proves the model answered, and costs almost nothing. */
 const TEST_SCHEMA = {
   type: 'object',
@@ -160,6 +210,8 @@ const LOGIN_TIMEOUT_MS = 10 * 60_000;
 const TEST_TIMEOUT_MS = 90_000;
 /** Reading one request; the engine's own wait, a little longer than the one in `engine/connected`. */
 const ORGANIZE_TIMEOUT_MS = 100_000;
+/** Reading a task's code; a little longer than the engine's own limit of six minutes, which stops it first. */
+const PREVALIDATION_TIMEOUT_MS = 390_000;
 
 const stopped = (): Error => Object.assign(new Error('stopped'), { name: 'AbortError' });
 
@@ -453,9 +505,91 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
       }
     },
 
-    async prevalidate() {
-      // Next version: the AI reading a task's code.
-      throw new NotAvailableError('prevalidate');
+    async prevalidate(input: PrevalidationInput, progress, signal) {
+      if (signal.aborted) throw stopped();
+      // The folders as they really are on disk; one that is gone means there is no code to read.
+      const roots: string[] = [];
+      for (const repository of input.repositories) {
+        const real = await realpath(repository.path).catch(() => null);
+        if (!real) throw new PrevalidationError('no-code', repository.name);
+        roots.push(real);
+      }
+      if (roots.length === 0) throw new PrevalidationError('no-code');
+
+      const client = await ready();
+      const guard = await readGuard(roots);
+      let session: SessionLike;
+      try {
+        session = await client.createSession(
+          readOnlySession(roots, {
+            model: input.model,
+            maxCredits: input.maxCredits,
+            onRequest: async (request) => {
+              const decision = await guard(request);
+              if (decision.kind === 'reject') note('copilot read refused', { why: decision.feedback });
+              return decision;
+            },
+          }),
+        );
+      } catch (error) {
+        throw copilotProblem(error);
+      }
+
+      let credits = 0;
+      let used = input.model && input.model !== 'auto' ? input.model : '';
+      let outOfBounds = false;
+      let overLimit = false;
+      const names = input.repositories.map((repository) => repository.name);
+      const stopListening = [
+        session.on('assistant.usage', (event) => {
+          credits += (event.data.copilotUsage?.totalNanoAiu ?? 0) / 1e9;
+          if (event.data.model) used = event.data.model;
+        }),
+        session.on('tool.execution_start', (event) => {
+          // Only the three read tools were offered; anything else means the session is not what it should be.
+          if (!READ_TOOLS.includes(event.data.toolName) || event.data.mcpServerName) {
+            outOfBounds = true;
+            note('copilot used a tool it was not given', { tool: event.data.toolName });
+            void session.abort().catch(() => undefined);
+            return;
+          }
+          progress(readingNow(event.data.arguments, roots, names));
+        }),
+        session.on('session_limits_exhausted.requested', (event) => {
+          // The ceiling is the person's: it is never raised from here.
+          overLimit = true;
+          void session.rpc.ui?.handlePendingSessionLimitsExhausted({ requestId: event.data.requestId, response: { action: 'cancel' } }).catch(() => undefined);
+        }),
+      ];
+      const onStop = (): void => void session.abort().catch(() => undefined);
+      signal.addEventListener('abort', onStop, { once: true });
+      try {
+        const answer = await session.sendAndWait(
+          { prompt: prevalidationPrompt(input), responseSchema: PREVALIDATION_SCHEMA as unknown as Record<string, unknown> },
+          PREVALIDATION_TIMEOUT_MS,
+        );
+        if (signal.aborted) throw stopped();
+        if (outOfBounds) throw new PrevalidationError('policy', 'a tool that was not offered', credits);
+        if (overLimit) throw new PrevalidationError('over-limit', undefined, credits);
+        const read = readPrevalidationAnswer(answer?.data?.content ?? '', input);
+        if (!read) throw new PrevalidationError('unreadable-answer', undefined, credits);
+        // What the code says and what the AI answered stay out of the diagnostics.
+        note('copilot pre-validated a task', { model: used || 'auto', credits, findings: read.findings.length });
+        return { ...read, credits, model: used || 'auto' };
+      } catch (error) {
+        if (signal.aborted || isAbort(error)) throw stopped();
+        if (error instanceof PrevalidationError) throw error.credits === credits ? error : new PrevalidationError(error.kind, error.detail, credits);
+        if (outOfBounds) throw new PrevalidationError('policy', 'a tool that was not offered', credits);
+        if (overLimit) throw new PrevalidationError('over-limit', undefined, credits);
+        const problem = copilotProblem(error);
+        note('copilot pre-validation failed', { kind: problem.kind, message: problem.detail ?? '' });
+        throw problem;
+      } finally {
+        signal.removeEventListener('abort', onStop);
+        for (const off of stopListening) off();
+        await session.disconnect().catch(() => undefined);
+        await client.deleteSession?.(session.sessionId).catch(() => undefined);
+      }
     },
 
     async signOut() {
