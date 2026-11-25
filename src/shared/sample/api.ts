@@ -8,6 +8,7 @@ import { setSecretPresence } from '../state/connected';
 import { featuresOf } from '../rules/features';
 import type { FeatureId } from '../rules/features';
 import { advanceRun, environmentReached, initialStageStates } from '../rules/pipeline';
+import { focusTask, pauseFocus, resumeFocus } from '../state/focus';
 import * as change from '../state/transitions';
 import type { ChangeContext, Changed } from '../state/transitions';
 import { createFakeServices } from './fake-services';
@@ -229,6 +230,20 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
 
     async saveStoppedNote(taskId, note) {
       update(change.saveStoppedNote(snapshot, taskId, note, context()));
+    },
+
+    async focusTask(taskId, how = 'click') {
+      update(focusTask(snapshot, taskId, how, context()));
+    },
+
+    async pauseFocus({ why = 'click', note, at } = {}) {
+      const taskId = snapshot.focus?.taskId;
+      if (taskId && note?.trim()) update(change.saveStoppedNote(snapshot, taskId, note.trim(), context()));
+      update(pauseFocus(snapshot, why, context(), at));
+    },
+
+    async resumeFocus() {
+      update(resumeFocus(snapshot, context()));
     },
 
     async requestReview(taskId) {

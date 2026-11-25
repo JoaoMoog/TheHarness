@@ -13,6 +13,7 @@ import type {
 } from '../domain';
 import { t } from '../textos';
 import { noteForCard } from './board';
+import { endFocusOn } from './focus';
 
 /**
  * Every change a person makes to their own data, as a plain function from one
@@ -240,7 +241,9 @@ export function removePending(snapshot: Snapshot, pendingId: string): Snapshot {
 
 /** Moves a task by hand, for when nothing is connected to say where it is. */
 export function moveTask(snapshot: Snapshot, taskId: string, stage: TaskStage, context: ChangeContext): Snapshot {
-  return changeTask(snapshot, taskId, (task) =>
+  // A finished task is no longer the one the person is on: its time stops here.
+  const before = stage === 'done' ? endFocusOn(snapshot, taskId, context) : snapshot;
+  return changeTask(before, taskId, (task) =>
     task.stage === stage ? task : worked({ ...task, stage }, t.history.moved(t.stage[stage]), context.now),
   );
 }

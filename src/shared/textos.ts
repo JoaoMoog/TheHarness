@@ -806,6 +806,11 @@ export const t = {
     capture: 'Anotar pedido',
     pick: 'Pegar mensagem',
     quit: 'Sair',
+    now: (title: string, time: string) => `Agora: ${title} · ${time}`,
+    pause: 'Pausar a tarefa',
+    resume: (title: string) => `Voltar para ${title}`,
+    suggest: 'Por onde começo?',
+    tooltipNow: (title: string) => `Harness · Agora: ${title}`,
     stillHereTitle: 'O Harness continua aberto',
     stillHere: (pickShortcut: string) =>
       `Ele fica aqui, ao lado do relógio. ${pickShortcut} continua pegando mensagens. Para fechar de vez, clique no ícone com o botão direito e escolha Sair.`,
@@ -833,7 +838,7 @@ export const t = {
     },
     shortcutTaken: (name: string, keys: string) =>
       `O atalho ${keys} (${name}) já está em uso por outro programa. Use o botão do app.`,
-    shortcutName: { capture: 'Anotar pedido', pick: 'Pegar mensagem' },
+    shortcutName: { capture: 'Anotar pedido', pick: 'Pegar mensagem', pause: 'Pausar a tarefa' },
   },
 
   /** Words for the app while nothing is connected: everything stays on this computer. */

@@ -10,8 +10,10 @@ import type {
   EnvironmentId,
   FindingVerdict,
   Focus,
+  FocusHow,
   InboxItem,
   InboxSource,
+  PauseWhy,
   Paused,
   PendingItem,
   Pipeline,
@@ -188,6 +190,19 @@ export interface HarnessApi {
   startTask(input: StartTaskInput): Promise<void>;
   /** Records where the person stopped, so the task can be picked up again later. */
   saveStoppedNote(taskId: string, note: string): Promise<void>;
+
+  /* The task the person is on right now. */
+
+  /** "Fazer agora": the task the person is on from now. The one before stops counting its time. */
+  focusTask(taskId: string, how?: FocusHow): Promise<void>;
+  /**
+   * The person stops: called away, a meeting, or just a pause. `note` is where
+   * they stopped, when they said; `at` is when they really stopped, when that
+   * was earlier (they went idle).
+   */
+  pauseFocus(input?: { why?: PauseWhy; note?: string; at?: string }): Promise<void>;
+  /** Back to the task the person paused. */
+  resumeFocus(): Promise<void>;
   requestReview(taskId: string): Promise<void>;
   promote(input: PromoteInput): Promise<void>;
   /** Asks the writer agent for the client's test script and marks it as sent. */

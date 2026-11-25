@@ -2,7 +2,7 @@ import type { HarnessApi, Snapshot } from '../api';
 import type { AppProblem, ConnectionId } from '../domain';
 import { featuresOf } from '../rules/features';
 import { interruptAll, setSecretPresence } from '../state/connected';
-import { recoverFocus } from '../state/focus';
+import { focusTask, pauseFocus, recoverFocus, resumeFocus, seenFocus } from '../state/focus';
 import * as change from '../state/transitions';
 import type { ChangeContext, Changed } from '../state/transitions';
 import { autoActions } from './auto';
@@ -59,8 +59,10 @@ export interface Engine extends HarnessApi {
   setProblem(problem: AppProblem, present: boolean): void;
   /** Says whether a secret is kept, after the desktop app kept or forgot it. */
   setSecretPresence(name: string, kept: boolean): void;
-  /** Stops everything under way: the app is closing. */
+  /** Stops everything under way: the app is closing. The task the person is on stops counting its time. */
   dispose(): void;
+  /** The person is still at the task they are on: should the app close without saying, the time up to now counts. */
+  seenFocus(): void;
 }
 
 /** The parts of the picture that are kept on disk: a change to any of them is written. */
@@ -220,6 +222,20 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     async saveStoppedNote(taskId, note) {
       update(change.saveStoppedNote(snapshot, taskId, note, context()));
     },
+    async focusTask(taskId, how = 'click') {
+      update(focusTask(snapshot, taskId, how, context()));
+    },
+    async pauseFocus({ why = 'click', note, at } = {}) {
+      const taskId = snapshot.focus?.taskId;
+      if (taskId && note?.trim()) update(change.saveStoppedNote(snapshot, taskId, note.trim(), context()));
+      update(pauseFocus(snapshot, why, context(), at));
+    },
+    async resumeFocus() {
+      update(resumeFocus(snapshot, context()));
+    },
+    seenFocus() {
+      update(seenFocus(snapshot, context()));
+    },
     requestReview: refuse('requestReview'),
     promote: refuse('promote'),
     sendTestScript: refuse('sendTestScript'),
@@ -245,6 +261,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     dispose() {
       automatic.dispose();
       connected.dispose();
+      update(pauseFocus(snapshot, 'quit', context()));
     },
     ...cards,
 

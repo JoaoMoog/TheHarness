@@ -586,7 +586,7 @@ export interface Variable {
 
 /** Something wrong with the app itself that the person should know about. */
 export type AppProblem =
-  | { kind: 'shortcut-taken'; shortcut: 'capture' | 'pick' }
+  | { kind: 'shortcut-taken'; shortcut: 'capture' | 'pick' | 'pause' }
   /** The data file could not be read; an earlier copy was used, so the latest changes may be missing. */
   | { kind: 'data-restored' }
   /** The data file could not be read and there was no copy; the app started empty. The file was set aside. */

@@ -5,8 +5,10 @@ import type { Snapshot } from '@shared/api';
 import { combinePieces, inReadingOrder } from '@shared/capture/combine';
 import { CHANNELS } from '@shared/desktop';
 import type { AppCommand, CaptureStatus } from '@shared/desktop';
+import { duration } from '@shared/format/duration';
 import { whereFiled } from '@shared/rules/request';
 import type { FiledAt } from '@shared/rules/request';
+import { timeSpent } from '@shared/rules/time-spent';
 import { t } from '@shared/textos';
 import { keepCardsFresh } from './cards';
 import { closeNotice, followAutomatic, showAlready, showNotice } from './capture/notice';
@@ -17,9 +19,10 @@ import { createServices, stopServices } from './connect';
 import { keepGoingAfterErrors } from './errors';
 import { keepImage, registerImageScheme, serveImages, sweepImages } from './images';
 import { loadPage } from './pages';
+import { keepFocusHonest } from './focus';
 import { configureDataLocation, diagnosticsDir } from './paths';
 import { keepShortcutsAlive, registerShortcut, releaseShortcuts, unregisterShortcut } from './shortcuts';
-import { createTray, removeTray, sayStillHere } from './tray';
+import { createTray, removeTray, sayStillHere, setTrayTitle } from './tray';
 
 /** `--smoke` opens the window hidden, checks that the interface rendered, and exits. */
 const isSmokeRun = process.argv.includes('--smoke');
@@ -180,7 +183,25 @@ function summon(window: BrowserWindow, command: AppCommand): void {
 /* ------------------------------------------------- picking from the screen */
 
 /** The system-wide shortcuts as registered now, and whether the system gave them to the app. */
-const shortcuts = { capture: { keys: '', registered: false }, pick: { keys: '', registered: false } };
+const shortcuts = {
+  capture: { keys: '', registered: false },
+  pick: { keys: '', registered: false },
+  pause: { keys: '', registered: false },
+};
+
+/** "Fui chamado": the task the person is on stops counting, and waits for them to come back. */
+function pauseNow(): void {
+  if (data().getSnapshot().focus) void data().pauseFocus({ why: 'called' });
+}
+
+/** The task the person is on (and its time today), or the one they paused, for the tray. */
+function nowForTray(): { on: { title: string; time: string } } | { paused: { title: string } } | null {
+  const snapshot = data().getSnapshot();
+  const on = snapshot.focus && snapshot.tasks.find((task) => task.id === snapshot.focus?.taskId);
+  if (on) return { on: { title: on.title, time: duration(timeSpent(on, snapshot.focus, new Date()).today) } };
+  const paused = snapshot.paused && snapshot.tasks.find((task) => task.id === snapshot.paused?.taskId);
+  return paused ? { paused: { title: paused.title } } : null;
+}
 let lastCaptureFolder: string | null = null;
 
 /** What a pick is for: `file` keeps it as a request; `test` only shows what was read. */
@@ -312,11 +333,12 @@ function keepShortcutsInStep(window: BrowserWindow): void {
   const actions = {
     capture: (): void => summon(window, 'capture'),
     pick: (): void => void runPick(window, 'file'),
+    pause: pauseNow,
   };
   const sync = (): void => {
-    const { captureShortcut, pickShortcut } = data().getSnapshot().settings;
-    const wanted = { capture: captureShortcut, pick: pickShortcut };
-    for (const name of ['capture', 'pick'] as const) {
+    const { captureShortcut, pickShortcut, pauseShortcut } = data().getSnapshot().settings;
+    const wanted = { capture: captureShortcut, pick: pickShortcut, pause: pauseShortcut };
+    for (const name of ['capture', 'pick', 'pause'] as const) {
       const held = shortcuts[name];
       if (held.keys === wanted[name]) continue;
       if (held.keys) unregisterShortcut(held.keys);
@@ -393,11 +415,24 @@ if (!app.requestSingleInstanceLock()) {
         pick: () => mainWindow && void runPick(mainWindow, 'file'),
         quit: () => app.quit(),
         shortcuts: () => {
-          const { captureShortcut, pickShortcut } = data().getSnapshot().settings;
-          return { capture: captureShortcut, pick: pickShortcut };
+          const { captureShortcut, pickShortcut, pauseShortcut } = data().getSnapshot().settings;
+          return { capture: captureShortcut, pick: pickShortcut, pause: pauseShortcut };
         },
+        now: nowForTray,
+        pause: pauseNow,
+        resume: () => void data().resumeFocus(),
+        suggest: () => mainWindow && bringUp(mainWindow),
       });
       staysInBackground = tray !== null;
+      // Under the mouse, the icon says what the person is on.
+      let title: string | null = null;
+      const sayTitle = (): void => {
+        const now = nowForTray();
+        const next = now && 'on' in now ? now.on.title : null;
+        if (next !== title) setTrayTitle((title = next));
+      };
+      sayTitle();
+      data().subscribe(sayTitle);
     }
 
     const window = createMainWindow();
@@ -439,6 +474,8 @@ if (!app.requestSingleInstanceLock()) {
         app.setUserTasks([task('--anotar', t.tray.capture), task('--pegar', t.tray.pick)]);
       }
     }
+    // The time on the task the person is on stops when they leave, and starts again when they are back soon.
+    if (!isSmokeRun) keepFocusHonest();
     if (isSmokeRun) void runSmokeCheck(window);
 
     app.on('activate', () => {

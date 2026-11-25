@@ -180,3 +180,50 @@ describe('kept on disk (version 4)', () => {
     expect(state.settings.workday).toEqual({ start: '09:00', end: '18:00' });
   });
 });
+
+describe('the engine, with the task the person is on', () => {
+  it('focuses, pauses with where the person stopped, comes back, and stops the clock when closing', async () => {
+    const { createEngine } = await import('@shared/engine/engine');
+    const { createMemoryStore } = await import('@shared/engine/memory');
+    let clock = new Date(2026, 10, 25, 9, 0);
+    const engine = await createEngine({ store: createMemoryStore(), now: () => clock, newId: (prefix) => `${prefix}-1` });
+    const request = await engine.addInboxItem({ text: 'Trocar o texto do botão.', source: 'teams' });
+    const made = await engine.convertInboxItem(request.id, { title: 'Texto do botão', summary: '', acceptance: [] });
+
+    await engine.focusTask(made.id);
+    expect(engine.getSnapshot().focus).toMatchObject({ taskId: made.id, how: 'click' });
+    expect(engine.getSnapshot().tasks[0]!.stage).toBe('doing');
+
+    clock = new Date(2026, 10, 25, 9, 40);
+    await engine.pauseFocus({ why: 'called', note: '  Falta trocar no rodapé.  ' });
+    const paused = engine.getSnapshot();
+    expect(paused.paused).toEqual({ taskId: made.id, at: clock.toISOString(), why: 'called' });
+    expect(paused.tasks[0]!.stoppedAt?.note).toBe('Falta trocar no rodapé.');
+    expect(paused.tasks[0]!.time?.stretches).toEqual([{ start: new Date(2026, 10, 25, 9, 0).toISOString(), end: clock.toISOString() }]);
+
+    clock = new Date(2026, 10, 25, 10, 0);
+    await engine.resumeFocus();
+    expect(engine.getSnapshot().focus).toMatchObject({ taskId: made.id, how: 'resume' });
+    clock = new Date(2026, 10, 25, 10, 5);
+    engine.seenFocus();
+    expect(engine.getSnapshot().focus?.seenAt).toBe(clock.toISOString());
+
+    clock = new Date(2026, 10, 25, 10, 30);
+    engine.dispose();
+    expect(engine.getSnapshot().focus).toBeUndefined();
+    expect(engine.getSnapshot().paused?.why).toBe('quit');
+    expect(engine.getSnapshot().tasks[0]!.time?.stretches).toHaveLength(2);
+  });
+
+  it('lets go of a task the person finishes', async () => {
+    const { createEngine } = await import('@shared/engine/engine');
+    const { createMemoryStore } = await import('@shared/engine/memory');
+    const engine = await createEngine({ store: createMemoryStore(), now: () => new Date(2026, 10, 25, 9, 0), newId: (prefix) => `${prefix}-1` });
+    const request = await engine.addInboxItem({ text: 'Pedido', source: 'teams' });
+    const made = await engine.convertInboxItem(request.id, { title: 'Pedido', summary: '', acceptance: [] });
+    await engine.focusTask(made.id);
+    await engine.moveTask(made.id, 'done');
+    expect(engine.getSnapshot().focus).toBeUndefined();
+    expect(engine.getSnapshot().paused).toBeUndefined();
+  });
+});
