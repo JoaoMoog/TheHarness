@@ -62,6 +62,17 @@ export interface NewInboxItem {
   messageIds?: string[];
 }
 
+/** A correction to a task, made on the task itself. An empty value clears what it is about. */
+export interface TaskPatch {
+  title?: string;
+  summary?: string;
+  acceptance?: string[];
+  systemId?: string | null;
+  priority?: 1 | 2 | 3;
+  dueOn?: string | null;
+  requestedBy?: string;
+}
+
 export interface InboxItemPatch {
   text?: string;
   from?: string;
@@ -152,6 +163,16 @@ export interface HarnessApi {
   /** Asks the organizer agent to turn a raw request into a card draft. */
   organizeInboxItem(id: string): Promise<void>;
   convertInboxItem(id: string, draft: TaskDraft, options?: ConvertOptions): Promise<Task>;
+  /**
+   * "Virar tarefa": the AI writes the task from the request (simple rules with
+   * `withoutAi`, or when the AI is not there), and the task's code is read
+   * when it can be. `null` when the request is gone.
+   */
+  makeTask(inboxId: string, options?: { withoutAi?: boolean }): Promise<Task | null>;
+  /** "Desfazer" on a task the app made: it goes away, and the request comes back to the inbox as it was. */
+  undoTask(taskId: string): Promise<void>;
+  /** A correction made on the task itself. */
+  editTask(taskId: string, patch: TaskPatch): Promise<void>;
 
   /** Files a request under a task as something still to do there. */
   attachRequestToTask(inboxId: string, taskId: string): Promise<PendingItem>;

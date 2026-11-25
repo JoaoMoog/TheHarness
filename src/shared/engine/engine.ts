@@ -4,6 +4,7 @@ import { featuresOf } from '../rules/features';
 import { interruptAll, setSecretPresence } from '../state/connected';
 import * as change from '../state/transitions';
 import type { ChangeContext, Changed } from '../state/transitions';
+import { autoActions } from './auto';
 import { connectedActions } from './connected';
 import { toPersisted, toSnapshot } from './persisted';
 import type { PersistedState } from './persisted';
@@ -134,6 +135,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     snapshot = next;
     if (KEPT.some((key) => before[key] !== next[key])) keep();
     for (const listener of listeners) listener();
+    // Turned on, or a connection came back: what waits in Automático's line may go on.
+    if (next.features !== before.features || next.settings.automatic !== before.settings.automatic) queueMicrotask(() => automatic?.kick());
   }
 
   const context = (): ChangeContext => ({ now: now().toISOString(), newId });
@@ -148,6 +151,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   };
 
   const connected = connectedActions({ read: () => snapshot, write: update, context, services });
+  const automatic = autoActions({ read: () => snapshot, write: update, context, services, connected });
+  // What was in Automático's line when the app closed goes on; what was cut short is said so.
+  automatic.resume();
 
   return {
     getSnapshot: () => snapshot,
@@ -158,10 +164,14 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     },
 
     async addInboxItem(input) {
-      return apply(change.addInboxItem(snapshot, input, context()));
+      const item = apply(change.addInboxItem(snapshot, input, context()));
+      automatic.received(item.id);
+      return item;
     },
     async editInboxItem(id, patch) {
+      const before = snapshot.inbox.find((item) => item.id === id);
       update(change.editInboxItem(snapshot, id, patch));
+      automatic.edited(id, before);
     },
     async discardInboxItem(id) {
       update(change.discardInboxItem(snapshot, id));
@@ -217,6 +227,13 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     },
 
     ...connected,
+    makeTask: automatic.makeTask,
+    undoTask: automatic.undoTask,
+    editTask: automatic.editTask,
+    dispose() {
+      automatic.dispose();
+      connected.dispose();
+    },
     refreshCards: refuse('refreshCards'),
     previewCard: refuse('previewCard'),
 

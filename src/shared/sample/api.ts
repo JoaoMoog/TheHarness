@@ -1,5 +1,6 @@
 import type { CardPreview, HarnessApi, PromoteInput, RunPipelineInput, Snapshot } from '../api';
 import type { AgentActivity, AgentId, PipelineRun, Promotion, Task } from '../domain';
+import { autoActions } from '../engine/auto';
 import { connectedActions } from '../engine/connected';
 import { setSecretPresence } from '../state/connected';
 import { featuresOf } from '../rules/features';
@@ -42,21 +43,28 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
   const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
   function update(patch: Partial<Snapshot>): void {
+    const before = snapshot;
     const next = { ...snapshot, ...patch };
     snapshot = patch.connections ? { ...next, features: featuresOf(next.connections, EVERYTHING) } : next;
     for (const listener of listeners) listener();
+    // Turned on, or a connection came back: what waits in Automático's line may go on.
+    if (snapshot.settings.automatic !== before.settings.automatic || snapshot.features.organize !== before.features.organize) {
+      queueMicrotask(() => automatic.kick());
+    }
   }
 
   const context = (): ChangeContext => ({ now: stamp(), newId: nextId });
 
-  // Connecting, the pre-validation and the second brain run the same code as the real app, with stand-ins outside.
+  // Connecting, the pre-validation, the second brain and Automático run the same code as the real app, with stand-ins outside.
+  const services = createFakeServices({ delayMs: options.agentDelayMs ?? 900, projects: () => snapshot.azureProjects });
   const { dispose: _stop, organizeInboxItem: organizeWithAi, ...connected } = connectedActions({
     read: () => snapshot,
     write: (next) => update(next),
     context,
-    services: createFakeServices({ delayMs: options.agentDelayMs ?? 900, projects: () => snapshot.azureProjects }),
+    services,
     progressEveryMs: 0,
   });
+  const automatic = autoActions({ read: () => snapshot, write: (next) => update(next), context, services, connected });
 
   /** How the card would look in Azure: the same fields the real preview shows. */
   function previewOf(draft: Parameters<HarnessApi['previewCard']>[1]): CardPreview {
@@ -162,12 +170,20 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     },
 
     async addInboxItem(input) {
-      return apply(change.addInboxItem(snapshot, input, context()));
+      const item = apply(change.addInboxItem(snapshot, input, context()));
+      automatic.received(item.id);
+      return item;
     },
 
     async editInboxItem(id, patch) {
+      const before = snapshot.inbox.find((item) => item.id === id);
       update(change.editInboxItem(snapshot, id, patch));
+      automatic.edited(id, before);
     },
+
+    makeTask: automatic.makeTask,
+    undoTask: automatic.undoTask,
+    editTask: automatic.editTask,
 
     async discardInboxItem(id) {
       update(change.discardInboxItem(snapshot, id));

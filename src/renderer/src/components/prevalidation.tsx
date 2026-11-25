@@ -1,4 +1,4 @@
-import { Check, Copy, RefreshCw, Sparkles, Undo2, X } from 'lucide-react';
+import { Check, Clock, Copy, RefreshCw, Sparkles, Undo2, X } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { Snapshot } from '@shared/api';
@@ -286,7 +286,8 @@ export function PrevalidationPanel({ task }: { task: Task }): ReactNode {
   }
 
   const running = run?.status === 'running';
-  const action = running ? (
+  const queued = run?.status === 'queued';
+  const action = running || queued ? (
     <Button size="sm" variant="ghost" onClick={() => void api.cancelPrevalidation(task.id)}>
       {t.prevalidation.cancel}
     </Button>
@@ -297,7 +298,14 @@ export function PrevalidationPanel({ task }: { task: Task }): ReactNode {
   ) : null;
 
   let body: ReactNode;
-  if (running) {
+  if (queued) {
+    body = (
+      <p className="flex items-center gap-2 px-5 pb-5 text-sm text-muted-foreground" aria-live="polite">
+        <Clock aria-hidden className="size-4 shrink-0" />
+        {t.prevalidation.queued}
+      </p>
+    );
+  } else if (running) {
     body = (
       <p className="flex items-center gap-2 px-5 pb-5 text-sm text-muted-foreground" aria-live="polite">
         <RefreshCw aria-hidden className="size-4 shrink-0 animate-spin" />
@@ -318,6 +326,7 @@ export function PrevalidationPanel({ task }: { task: Task }): ReactNode {
     body = (
       <div className="flex flex-col gap-3 px-5 pb-5">
         {ended ? <p className="rounded-md bg-warning-soft px-3.5 py-2.5 text-sm">{ended}</p> : null}
+        {!run && !why && task.origin?.waiting ? <p className="rounded-md bg-muted px-3.5 py-2.5 text-sm">{t.auto.waiting[task.origin.waiting]}</p> : null}
         {why ? <p className="text-sm text-muted-foreground">{why}</p> : <p className="text-muted-foreground">{t.prevalidation.intro(names.join(', '))}</p>}
         {run ? null : (
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5">

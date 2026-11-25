@@ -417,7 +417,7 @@ test.describe('setup', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expect(page.getByRole('radio', { name: 'Escuro' })).toBeChecked();
 
-    await page.getByText('Automático', { exact: true }).click();
+    await page.getByText('Do computador', { exact: true }).click();
     await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.+/);
   });
 

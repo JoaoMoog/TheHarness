@@ -1,4 +1,5 @@
 import type { NoteInput, Snapshot } from '../api';
+import { withAutomaticCredits } from '../rules/usage';
 import type {
   BrainNote,
   Connection,
@@ -188,7 +189,7 @@ function changeRun(snapshot: Snapshot, taskId: string, runId: string, change: (r
 export function startPrevalidation(
   snapshot: Snapshot,
   taskId: string,
-  run: Pick<Prevalidation, 'runId' | 'startedAt' | 'codeRead'>,
+  run: Pick<Prevalidation, 'runId' | 'startedAt' | 'codeRead' | 'automatic'>,
 ): Snapshot {
   return changeTask(snapshot, taskId, (task) => ({
     ...task,
@@ -236,10 +237,12 @@ export function finishPrevalidation(
       model: answer.model,
     },
   }));
+  const spent = { ...next.aiUsage, used: next.aiUsage.used + Math.ceil(answer.credits) };
   return {
     ...next,
     brain: next.brain.map((note) => (used.includes(note.id) ? { ...note, uses: note.uses + 1, lastUsedAt: context.now } : note)),
-    aiUsage: { ...next.aiUsage, used: next.aiUsage.used + Math.ceil(answer.credits) },
+    // What Automático spends also counts against its limit for the day.
+    aiUsage: task.prevalidation.automatic ? withAutomaticCredits(spent, answer.credits, new Date(context.now)) : spent,
   };
 }
 
@@ -255,6 +258,23 @@ export function endPrevalidation(
   return changeRun(snapshot, taskId, runId, (run, task) =>
     run.status === 'running' ? { ...task, prevalidation: { ...run, status, problem, progress: undefined, finishedAt: context.now } } : task,
   );
+}
+
+/** A run that was only waiting in Automático's line, called off before it started: it never ran, so nothing of it stays. */
+export function endQueuedPrevalidation(snapshot: Snapshot, taskId: string): Snapshot {
+  return changeTask(snapshot, taskId, (task) => {
+    if (task.prevalidation?.status !== 'queued') return task;
+    const { prevalidation: _never, ...rest } = task;
+    return rest;
+  });
+}
+
+/** A task waits in Automático's line to have its code read: no credits are spent until it starts. */
+export function queuePrevalidation(snapshot: Snapshot, taskId: string, run: Pick<Prevalidation, 'runId' | 'startedAt'>): Snapshot {
+  return changeTask(snapshot, taskId, (task) => ({
+    ...task,
+    prevalidation: { ...run, status: 'queued', automatic: true, findings: [], usedNoteIds: [], codeRead: [] },
+  }));
 }
 
 /** Every run still marked as running becomes "interrupted": nothing is running when the app starts. */

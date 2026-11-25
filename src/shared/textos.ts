@@ -200,6 +200,18 @@ export const t = {
 
   auto: {
     notARequest: 'Não parece um pedido de trabalho.',
+    /** Why a task's code was not read on its own, said on the task until it is. */
+    waiting: {
+      system: 'Diga qual é o sistema para a IA ler o código.',
+      'not-allowed': 'A IA ainda não pode ler o código deste sistema. Libere em Conexões, no sistema.',
+      'no-code': 'Nenhum repositório deste sistema está no seu computador.',
+      'daily-limit': 'O limite de créditos do Automático por hoje acabou. A pré-validação espera o seu clique.',
+      'ai-off': 'O GitHub Copilot não estava conectado, então a IA não leu o código.',
+    },
+    createdBy: (from: string | undefined) =>
+      from ? `O Automático criou a tarefa a partir de um pedido de ${from}.` : 'O Automático criou a tarefa a partir de um pedido.',
+    failed: 'Não deu para entender este pedido agora. Clique em "Virar tarefa" para tentar de novo.',
+    edited: 'Tarefa editada.',
   },
   pick: {
     button: 'Pegar mensagem',
@@ -854,7 +866,7 @@ export const t = {
       PASTA_REPOSITORIOS: 'Onde você clona os repositórios. Sem ela, o app procura nos lugares de costume.',
       COPILOT_GITHUB_TOKEN: 'Só se o botão Conectar não conseguir entrar. Um token do GitHub com a permissão "Copilot Requests".',
       COPILOT_MOTOR: 'Só se a rede bloquear o download: o caminho de um motor do Copilot já instalado.',
-      COPILOT_MODELO: 'Automático deixa o Copilot escolher. "Testar IA" mostra os modelos que a consultoria liberou.',
+      COPILOT_MODELO: 'Com "auto", o Copilot escolhe o modelo. "Testar IA" mostra os modelos que a consultoria liberou.',
       COPILOT_LIMITE_CREDITOS: 'Máximo de créditos de IA que uma pré-validação pode gastar. 1 crédito vale US$ 0,01.',
       COPILOT_LIMITE_DIA:
         'Máximo de créditos de IA que o app gasta sozinho por dia, com o Automático ligado. O que você pede com um clique não conta.',
@@ -899,6 +911,7 @@ export const t = {
 
   /** "Pré-validar com IA": the AI reads the request against the code. */
   prevalidation: {
+    queued: 'Na fila do Automático: começa quando a anterior terminar.',
     title: 'Pré-validação',
     intro: (names: string) =>
       `A IA lê o código de ${names} e diz o que entendeu, onde mexer e o que perguntar a quem pediu. Ela não muda nada.`,
@@ -1002,8 +1015,8 @@ export const t = {
   settings: {
     title: 'Ajustes',
     appearance: 'Aparência',
-    theme: { system: 'Automático', light: 'Claro', dark: 'Escuro' },
-    themeHint: 'Automático acompanha o tema do computador.',
+    theme: { system: 'Do computador', light: 'Claro', dark: 'Escuro' },
+    themeHint: 'Do computador segue o tema claro ou escuro do Windows.',
     capture: 'Atalho para anotar pedido',
     captureHint: 'Com o app instalado, funciona de qualquer janela.',
     pick: 'Atalho para pegar mensagem',
@@ -1024,5 +1037,22 @@ export const t = {
     about: 'Sobre',
     version: (version: string) => `Versão ${version}`,
     prototype: 'Este é o protótipo do desenho. Nada aqui conecta de verdade ainda.',
+    automatic: 'Automático',
+    automaticHint:
+      'Quando você pega ou cola mensagens, o app cria a tarefa sozinho: a IA entende o pedido, escreve a tarefa e lê o código quando pode.',
+    automaticWithoutAi:
+      'O GitHub Copilot não está conectado: as tarefas são escritas com regras simples e o código não é lido. Conecte em Conexões.',
+    automaticPaused: 'O GitHub Copilot precisa de atenção em Conexões. O que chegar espera até ele voltar.',
+    automaticToday: (used: number, limit: number) => `Hoje: ${used} de ${limit} créditos`,
+    automaticLimit: 'Esse limite vale só para o que o app faz sozinho. Você muda em Administração (COPILOT_LIMITE_DIA).',
+    automaticSends: 'O que vai para o GitHub Copilot',
+    automaticSendsList: [
+      'O texto das mensagens, com o nome de quem escreveu.',
+      'Os nomes dos sistemas e dos repositórios.',
+      'Os títulos das suas tarefas abertas.',
+      'As notas do Cérebro que combinam com o pedido.',
+      'O código, só dos sistemas em que a IA pode ler o código.',
+    ],
+    automaticStays: 'Os prints não saem do computador.',
   },
 } as const;

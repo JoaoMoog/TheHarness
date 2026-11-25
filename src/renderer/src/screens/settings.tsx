@@ -2,9 +2,11 @@ import { Minus, Monitor, Moon, Plus, Sun } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { Settings } from '@shared/domain';
+import { aiPaused, automaticBudget } from '@shared/rules/auto';
 import { shortcutFromPress } from '@shared/rules/shortcut';
 import { CaptureTestCard } from '@/components/capture-test';
-import { Button, Panel, ScreenHeader, Segmented, Switch, TextInput } from '@/components/kit';
+import { Button, Disclosure, Panel, ScreenHeader, Segmented, Switch, TextInput } from '@/components/kit';
+import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useApp } from '@/lib/app';
 import { useThemeChoice } from '@/lib/theme';
@@ -127,6 +129,57 @@ export function SettingsScreen(): ReactNode {
   );
 }
 
+/**
+ * Automático: the switch, what it does, what it spent today and what leaves
+ * the computer when it works. Off until the person turns it on.
+ */
+function AutomaticPanel(): ReactNode {
+  const { api, snapshot, features, now } = useApp();
+  const titleId = useId();
+  const budget = automaticBudget(snapshot, now);
+
+  let status: ReactNode;
+  if (aiPaused(snapshot)) {
+    status = <p className="rounded-md bg-warning-soft px-3.5 py-2.5 text-sm">{t.settings.automaticPaused}</p>;
+  } else if (!features.organize) {
+    status = <p className="rounded-md bg-muted px-3.5 py-2.5 text-sm">{t.settings.automaticWithoutAi}</p>;
+  } else {
+    const today = t.settings.automaticToday(budget.used, budget.limit);
+    status = (
+      <div className="flex flex-col gap-1.5">
+        <p className="text-sm tabular-nums">{today}</p>
+        <Progress value={Math.min(budget.used, budget.limit)} max={budget.limit} aria-label={today} className="max-w-xs" />
+        <p className="text-caption text-muted-foreground">{t.settings.automaticLimit}</p>
+      </div>
+    );
+  }
+
+  return (
+    <Panel aria-labelledby={titleId} className="max-w-3xl">
+      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 px-5 pt-4">
+        <div className="min-w-0 flex-1 basis-64">
+          <h2 id={titleId} className="font-sans text-[0.9375rem] font-semibold">
+            {t.settings.automatic}
+          </h2>
+          <p className="text-sm text-muted-foreground">{t.settings.automaticHint}</p>
+        </div>
+        <Switch checked={snapshot.settings.automatic} onChange={(automatic) => void api.saveSettings({ automatic })} labelledBy={titleId} />
+      </div>
+      <div className="flex flex-col gap-3 px-5 pt-3 pb-4">
+        {status}
+        <Disclosure summary={t.settings.automaticSends}>
+          <ul className="flex list-disc flex-col gap-1 pl-5">
+            {t.settings.automaticSendsList.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+          <p className="mt-2 text-muted-foreground">{t.settings.automaticStays}</p>
+        </Disclosure>
+      </div>
+    </Panel>
+  );
+}
+
 function GeneralSettings(): ReactNode {
   const { api, snapshot, features } = useApp();
   const [theme, setTheme] = useThemeChoice();
@@ -140,6 +193,7 @@ function GeneralSettings(): ReactNode {
 
   return (
     <>
+      <AutomaticPanel />
       <CaptureTestCard />
       <Panel className="max-w-3xl divide-y divide-border">
         <Row title={t.settings.appearance} hint={t.settings.themeHint}>

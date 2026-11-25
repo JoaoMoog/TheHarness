@@ -2,6 +2,7 @@ import type { ConnectInput, HarnessApi, ImportedConfiguration, Snapshot } from '
 import type { ConnectableId, ConnectionStep, PrevalidationProblem, Task } from '../domain';
 import { pickNotes } from '../rules/brain';
 import { organizeInputOf, readOrganizeAnswer, rulesDraft } from '../rules/organize';
+import { withAutomaticCredits } from '../rules/usage';
 import { checkVariable, exportVariables, importVariables, variableValue } from '../rules/variables';
 import * as connected from '../state/connected';
 import type { ChangeContext } from '../state/transitions';
@@ -50,6 +51,11 @@ export type ConnectedActions = Pick<
   | 'removeNote'
   | 'seenCard'
 > & {
+  /**
+   * Starts reading a task's code. What it hands back settles when the reading
+   * ends, however it ends; Automático waits on it to start the next one.
+   */
+  beginPrevalidation(taskId: string, options?: { automatic?: boolean }): { done: Promise<void> };
   /** Stops everything under way: the app is closing. Pre-validations are kept as "interrupted". */
   dispose(): void;
 };
@@ -282,7 +288,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
 
   /* ------------------------------------------------------- pre-validation */
 
-  async function prevalidateTask(taskId: string): Promise<void> {
+  function beginPrevalidation(taskId: string, { automatic = false }: { automatic?: boolean } = {}): { done: Promise<void> } {
     const ai = need(services.ai, 'prevalidateTask');
     const snapshot = read();
     const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
@@ -299,6 +305,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       connected.startPrevalidation(read(), taskId, {
         runId,
         startedAt: context.now,
+        ...(automatic ? { automatic } : {}),
         codeRead: repositories.map((repository) => ({
           repository: repository.name,
           branch: repository.localBranch ?? repository.baseBranch,
@@ -309,8 +316,14 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     const refuse = (problem: PrevalidationProblem): void => {
       write(connected.endPrevalidation(read(), taskId, runId, 'failed', host.context(), problem));
     };
-    if (!system?.aiAllowed) return refuse('not-allowed');
-    if (repositories.length === 0) return refuse('no-code');
+    if (!system?.aiAllowed) {
+      refuse('not-allowed');
+      return { done: Promise.resolve() };
+    }
+    if (repositories.length === 0) {
+      refuse('no-code');
+      return { done: Promise.resolve() };
+    }
 
     const followUps = snapshot.pending.filter((item) => item.taskId === taskId).map((item) => item.text);
     const notes = pickNotes(snapshot.brain, {
@@ -331,7 +344,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     }, timeoutMs);
 
     // The work goes on after this returns; the task shows where it is.
-    void ai
+    const done = ai
       .prevalidate(
         {
           task: { title: task.title, summary: task.summary, acceptance: task.acceptance, requestedBy: task.requestedBy, followUps },
@@ -355,10 +368,11 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
         write(connected.finishPrevalidation(read(), taskId, runId, answer, now ? askedOf(now) !== asked : false, host.context()));
       })
       .catch((error: unknown) => {
-        // What the AI spent before it stopped is spent all the same.
+        // What the AI spent before it stopped is spent all the same, and Automático's counts for the day.
         if (error instanceof PrevalidationError && error.credits > 0) {
           const now = read();
-          write({ ...now, aiUsage: { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(error.credits) } });
+          const spent = { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(error.credits) };
+          write({ ...now, aiUsage: automatic ? withAutomaticCredits(spent, error.credits, new Date(host.context().now)) : spent });
         }
         if (timedOut) return refuse('timeout');
         if (controller.signal.aborted || isAbort(error)) {
@@ -374,6 +388,11 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
         clearTimeout(timer);
         if (runs.get(taskId)?.runId === runId) runs.delete(taskId);
       });
+    return { done };
+  }
+
+  async function prevalidateTask(taskId: string): Promise<void> {
+    beginPrevalidation(taskId);
   }
 
   /* -------------------------------------------------------------- actions */
@@ -417,6 +436,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
 
     findRepositories,
     organizeInboxItem,
+    beginPrevalidation,
 
     async removeSystem(id) {
       write(connected.removeSystem(read(), id));
@@ -445,7 +465,11 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     prevalidateTask,
 
     async cancelPrevalidation(taskId) {
-      runs.get(taskId)?.controller.abort();
+      const running = runs.get(taskId);
+      if (running) return running.controller.abort();
+      // One only waiting in Automático's line never started: it is simply called off.
+      const task = read().tasks.find((candidate) => candidate.id === taskId);
+      if (task?.prevalidation?.status === 'queued') write(connected.endQueuedPrevalidation(read(), taskId));
     },
 
     async judgeFinding(taskId, findingId, verdict) {
