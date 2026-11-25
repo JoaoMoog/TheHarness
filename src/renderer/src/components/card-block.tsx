@@ -123,7 +123,8 @@ export function CardBlock({ task }: { task: Task }): ReactNode {
         title={t.cardBlock.title}
         id="task-card-title"
         action={
-          <Button size="sm" variant="primary" busy={creating || checking} disabled={!preview || checking} onClick={() => void create()}>
+          // Clicking while a creation is being checked is safe: the card is looked for before anything is created.
+          <Button size="sm" variant="primary" busy={creating} disabled={!preview} onClick={() => void create()}>
             {creating ? t.cardBlock.creating : t.cardBlock.create}
           </Button>
         }
