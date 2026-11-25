@@ -59,6 +59,23 @@ test.describe('the task the person is on', () => {
     await expect(page.getByRole('article').filter({ hasText: 'Erro ao gerar segunda via de boleto' })).toContainText('Agora');
   });
 
+  test('with the calendar, says until when the person is free, what comes next, and the meetings of the day', async ({ page }) => {
+    // Ten in the morning in São Paulo, on a weekday, and the clock stands still there: inside the workday,
+    // so there is free time to show, and the sample's meetings fall on round times.
+    await page.clock.install({ time: new Date('2026-11-25T12:50:00Z') });
+    await page.clock.pauseAt(new Date('2026-11-25T13:00:00Z'));
+    await page.goto('/');
+    const card = nowCard(page);
+    await expect(card).toContainText('Livre até 10:45 (45 min) · depois: Refinamento do backlog');
+    await expect(card).toContainText('Ainda hoje: 10:45 Refinamento do backlog · 12:45 Revisão da sprint');
+    // The meeting the person said no to takes no time, and is not there.
+    await expect(card).not.toContainText('Apresentação da área');
+
+    // During a meeting: until when, and which.
+    await page.clock.fastForward('50:00');
+    await expect(card).toContainText('Em reunião até 11:45: Refinamento do backlog');
+  });
+
   test('Ajustes says what the app does by itself with the task on, and keeps the choice', async ({ page }) => {
     await page.goto('/#ajustes');
     const panel = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Tarefa atual' }) });

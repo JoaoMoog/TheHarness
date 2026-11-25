@@ -9,9 +9,10 @@ import { duration } from '@shared/format/duration';
 import { whereFiled } from '@shared/rules/request';
 import type { FiledAt } from '@shared/rules/request';
 import { tasksCheckedOut } from '@shared/rules/branches';
-import { minutesLeftToday } from '@shared/rules/next';
+import { freeMinutes } from '@shared/rules/calendar';
 import { timeSpent } from '@shared/rules/time-spent';
 import { t } from '@shared/textos';
+import { keepMeetingsFresh } from './calendar';
 import { keepCardsFresh } from './cards';
 import { closeNotice, followAutomatic, showAlready, showFocus, showNotice } from './capture/notice';
 import { cancelPicking, pickMessages, pickOnce, readerState, stopPicking, stopReader, warmUpReader } from './capture/pick';
@@ -203,7 +204,8 @@ function pauseNow(): void {
 /** "Por onde começo?" in the corner, without opening the app. */
 function suggestNow(): void {
   const snapshot = data().getSnapshot();
-  const free = minutesLeftToday(snapshot.settings.workday, new Date());
+  // Until the next meeting, when the calendar is read; until the end of the day, when it is not.
+  const free = freeMinutes(snapshot, new Date());
   const checkedOut = [...tasksCheckedOut(snapshot.tasks, snapshot.repositories.map((repository) => repository.localBranch))];
   showFocus({ kind: 'suggest', skip: [], checkedOut, ...(free === undefined ? {} : { freeMinutes: free }) });
 }
@@ -475,6 +477,8 @@ if (!app.requestSingleInstanceLock()) {
       keepLoginItemInStep();
       // The person's cards, every few minutes: a test asks for them itself.
       keepCardsFresh();
+      // The person's meetings, every ten minutes, once the calendar is connected.
+      keepMeetingsFresh();
       // The two things done most often, one right-click away on the taskbar.
       if (app.isPackaged && process.platform === 'win32') {
         const task = (argument: string, title: string): Electron.Task => ({

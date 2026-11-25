@@ -6,12 +6,14 @@ import type { Task } from '@shared/domain';
 import { duration } from '@shared/format/duration';
 import { firstStepText, whyText } from '@shared/format/next';
 import { tasksCheckedOut } from '@shared/rules/branches';
-import { minutesLeftToday, suggestNext } from '@shared/rules/next';
+import { freeMinutes } from '@shared/rules/calendar';
+import { suggestNext } from '@shared/rules/next';
 import { focusNoticeOf } from '@shared/rules/notice';
 import { timeSpent } from '@shared/rules/time-spent';
 import { taskRoute } from '@shared/routes';
 import { Button, Modal, Panel, Pill, TextArea, cx } from '@/components/kit';
 import { Tooltip } from '@/components/ui/tooltip';
+import { Today } from '@/components/day';
 import { FocusToast } from '@/components/focus-toast';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
@@ -293,12 +295,14 @@ export function FocusNoticeInPage(): ReactNode {
 
 /** At the top of the overview: the task the person is on, or where to start. */
 export function NowCard(): ReactNode {
-  const { api, snapshot, now } = useApp();
+  const { api, snapshot, features, now } = useApp();
   const { task, paused, today, total } = useNow();
   const [skip, setSkip] = useState<string[]>([]);
   const [pausing, setPausing] = useState(false);
   const checkedOut = useMemo(() => tasksCheckedOut(snapshot.tasks, snapshot.repositories.map((repository) => repository.localBranch)), [snapshot.tasks, snapshot.repositories]);
-  const free = minutesLeftToday(snapshot.settings.workday, now);
+  // Until the next meeting, when the calendar is read; until the end of the day, when it is not.
+  const free = freeMinutes(snapshot, now);
+  const calendar = features.calendar && snapshot.meetings !== undefined;
   // The task paused has its own "Voltar": the suggestion is something else.
   const passed = paused ? [...skip, paused.id] : skip;
   const suggestion = task ? null : suggestNext(snapshot, now, { skip: passed, checkedOut, ...(free === undefined ? {} : { freeMinutes: free }) });
@@ -326,6 +330,7 @@ export function NowCard(): ReactNode {
             </Button>
           </div>
         </div>
+        <Today className="border-t border-border px-5 py-3" />
         {pausing ? <PauseDialog task={task} onClose={() => setPausing(false)} /> : null}
       </Panel>
     );
@@ -368,7 +373,7 @@ export function NowCard(): ReactNode {
         ) : (
           <p className="text-muted-foreground">{t.now.nothing}</p>
         )}
-        {free !== undefined ? <p className="text-caption text-muted-foreground">{t.now.leftToday(duration(free))}</p> : null}
+        {calendar ? <Today /> : free !== undefined ? <p className="text-caption text-muted-foreground">{t.now.leftToday(duration(free))}</p> : null}
       </div>
     </Panel>
   );

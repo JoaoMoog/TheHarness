@@ -9,7 +9,8 @@ const LOCALE = 'pt-BR';
 
 const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-function clock(date: Date): string {
+/** A time of day, as the person reads it: 09:30. */
+export function clock(date: Date): string {
   return new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit' }).format(date);
 }
 

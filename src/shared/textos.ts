@@ -215,6 +215,16 @@ export const t = {
     },
   },
 
+  /** The person's day, from the Microsoft 365 calendar. */
+  calendar: {
+    freeUntil: (time: string, left: string) => `Livre até ${time} (${left})`,
+    then: (subject: string) => `depois: ${subject}`,
+    inMeeting: (time: string, subject: string) => `Em reunião até ${time}: ${subject}`,
+    dayEnd: (left: string) => `Livre até o fim do seu dia (${left})`,
+    later: (list: string) => `Ainda hoje: ${list}`,
+    untitled: 'Reunião sem título',
+  },
+
   /** Why a task is the one to start, in pieces that join into a sentence. */
   next: {
     reason: {
