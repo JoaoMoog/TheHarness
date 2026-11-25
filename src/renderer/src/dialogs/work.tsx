@@ -147,8 +147,16 @@ export function StartDialog({ taskId }: { taskId: string }): ReactNode {
   const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
   const system = snapshot.systems.find((candidate) => candidate.id === task?.systemId);
   const repositories = snapshot.repositories.filter((repository) => system?.repositoryIds.includes(repository.id));
-  // With a single repository there is nothing to choose.
-  const [selected, setSelected] = useState<string[]>(() => (repositories.length === 1 ? repositories.map((r) => r.id) : []));
+  // With a single repository there is nothing to choose; otherwise the ones the AI said to change come ticked.
+  const [selected, setSelected] = useState<string[]>(() => {
+    if (repositories.length === 1) return repositories.map((repository) => repository.id);
+    const pointed = new Set(
+      (task?.prevalidation?.status === 'done' ? task.prevalidation.findings : [])
+        .filter((finding) => finding.section === 'where' && finding.verdict?.kind !== 'wrong')
+        .map((finding) => finding.repository),
+    );
+    return repositories.filter((repository) => pointed.has(repository.name)).map((repository) => repository.id);
+  });
   // A window for a task that is not there would linger unseen; let it go.
   useEffect(() => {
     if (!task) close();

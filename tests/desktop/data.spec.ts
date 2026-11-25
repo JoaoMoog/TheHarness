@@ -29,17 +29,23 @@ test('what is noted is still there after the app is closed and opened again', as
   await expect(window.getByText('Dados de exemplo')).toHaveCount(0);
   await expect(window.getByText('Nada precisando de você agora.')).toBeVisible();
 
-  // A request, turned into a task that is started, with a note of where the person stopped.
+  // A message pasted from Teams (who asked comes with it), turned into a task with one click, started, with a note of where the person stopped.
   const box = window.getByRole('main').getByRole('textbox', { name: 'Anotar pedido' });
-  await box.fill('No extrato em PDF, o total precisa vir em negrito.');
-  await window.getByRole('main').getByLabel('Quem pediu').fill('Marina Duarte');
+  await box.focus();
+  await box.evaluate((element) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', '[14:10] Marina Duarte\nNo extrato em PDF, o total precisa vir em negrito.');
+    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect(box).toHaveValue('No extrato em PDF, o total precisa vir em negrito.');
   await box.press('Enter');
   await window.getByRole('main').getByRole('link', { name: '1 pedido esperando virar tarefa' }).click();
   await window.getByRole('button', { name: 'Virar tarefa' }).last().click();
-  await window.getByRole('dialog', { name: 'Virar tarefa' }).getByRole('button', { name: 'Criar e começar' }).click();
+  await expect(window.getByRole('heading', { level: 2, name: 'Nenhum pedido esperando' })).toBeVisible();
   await window.evaluate(() => {
     location.hash = '#tarefas';
   });
+  await window.getByRole('button', { name: 'Começar: No extrato em PDF, o total precisa vir em negrito' }).click();
   await window.getByRole('article').getByRole('link').click();
   await window.getByRole('button', { name: 'Anotar onde parei' }).click();
   await window.getByLabel('Onde parei').fill('Falta conferir no PDF de três páginas.');

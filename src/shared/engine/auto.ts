@@ -9,7 +9,7 @@ import * as connected from '../state/connected';
 import * as change from '../state/transitions';
 import type { ChangeContext } from '../state/transitions';
 import { t } from '../textos';
-import { ORGANIZE_TIMEOUT_MS } from './connected';
+import { CONNECTION_PROBLEMS, ORGANIZE_TIMEOUT_MS } from './connected';
 import type { ConnectedActions } from './connected';
 import { ConnectError, isAbort } from './services';
 import type { OrganizeAnswer, Services } from './services';
@@ -49,9 +49,6 @@ export type AutoActions = Pick<HarnessApi, 'makeTask' | 'undoTask' | 'editTask'>
   dispose(): void;
 };
 
-/** Problems that are the Copilot connection's: Automático stops asking the AI until the person fixes them. */
-const CONNECTION_PROBLEMS: ReadonlySet<string> = new Set(['copilot-policy', 'copilot-no-seat', 'token-invalid', 'github-login-failed', 'engine-blocked']);
-
 /** Why a reading was stopped when the person chose "Criar sem a IA" while it went on. */
 const TOOK_OVER = 'took-over';
 
@@ -59,8 +56,10 @@ export function autoActions(host: AutoHost): AutoActions {
   const { read, write, services } = host;
   const now = (): Date => new Date(host.context().now);
   let disposed = false;
-  /** The request being read now, and how to stop that reading. */
+  /** The request Automático is reading now, and how to stop that reading. */
   let organizing: { inboxId: string; controller: AbortController; done: Promise<Task | null> } | null = null;
+  /** Requests being read because the person clicked "Virar tarefa": a click does not wait in line. */
+  const clicked = new Map<string, { controller: AbortController; done: Promise<Task | null> }>();
   /** The task whose code Automático is reading now. */
   let reading: string | null = null;
 
@@ -129,7 +128,9 @@ export function autoActions(host: AutoHost): AutoActions {
     const byAutomatic = item.auto?.trigger !== 'click';
     write(auto.markOrganizing(read(), inboxId, host.context().now));
 
-    const { organized, credits, paused } = withoutAi ? { organized: null, credits: 0 } : await askAi(item, byAutomatic, controller.signal);
+    // A draft kept from before (a task that was undone, with what the person corrected) is used as it is: the AI is not asked again.
+    const { organized, credits, paused } =
+      withoutAi || item.suggestion ? { organized: null, credits: 0 } : await askAi(item, byAutomatic, controller.signal);
     spend(credits, byAutomatic);
     if (disposed) return null;
     // "Criar sem a IA" while the AI was still reading it: from here on it is the person's click.
@@ -291,18 +292,23 @@ export function autoActions(host: AutoHost): AutoActions {
     },
 
     async makeTask(inboxId, options = {}) {
-      if (organizing?.inboxId === inboxId) {
-        // Already being read: "Criar sem a IA" stops the reading; otherwise its task is the answer.
-        if (!options.withoutAi) return organizing.done;
-        organizing.controller.abort(TOOK_OVER);
-        await organizing.done;
+      const running = organizing?.inboxId === inboxId ? organizing : clicked.get(inboxId);
+      if (running) {
+        // Already being read: "Criar sem a IA" stops the reading and the rules write it; otherwise its task is the answer.
+        if (!options.withoutAi) return running.done;
+        running.controller.abort(TOOK_OVER);
+        const made = await running.done;
+        if (made) return made;
         const task = read().tasks.find((candidate) => candidate.origin?.request.id === inboxId);
         if (task) return task;
       }
       if (!requestOf(inboxId)) return null;
       write(auto.queueRequest(read(), inboxId, 'click', host.context().now));
       // A click does not wait in Automático's line.
-      return handle(inboxId, new AbortController(), { withoutAi: options.withoutAi });
+      const controller = new AbortController();
+      const done = handle(inboxId, controller, { withoutAi: options.withoutAi }).finally(() => clicked.delete(inboxId));
+      clicked.set(inboxId, { controller, done });
+      return done;
     },
 
     async undoTask(taskId) {
@@ -331,6 +337,7 @@ export function autoActions(host: AutoHost): AutoActions {
     dispose() {
       disposed = true;
       organizing?.controller.abort();
+      for (const { controller } of clicked.values()) controller.abort();
     },
   };
 }

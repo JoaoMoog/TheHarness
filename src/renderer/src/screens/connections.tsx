@@ -259,6 +259,19 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
             </p>
           ))}
         </div>
+        {/* With the AI there, the next step is to let it work alone. */}
+        {connection.id === 'copilot' && !snapshot.settings.automatic ? (
+          <div className="flex flex-col items-start gap-2 rounded-md bg-accent p-3">
+            <p className="text-sm text-accent-foreground">{t.connections.automaticOffer}</p>
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => void api.saveSettings({ automatic: true }).then(() => notify(t.connections.automaticOn))}
+            >
+              {t.connections.turnOnAutomatic}
+            </Button>
+          </div>
+        ) : null}
         <div className="flex flex-wrap gap-2">
           <Button size="sm" busy={busy === 'test'} onClick={() => void test()}>
             {busy === 'test' ? t.connections.testing : isAzure ? t.connections.test : t.connections.testAi}

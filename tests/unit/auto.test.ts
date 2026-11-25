@@ -296,9 +296,9 @@ describe('after the app opens again', () => {
       ai: () => ai,
       before: (state) => {
         state.inbox = state.inbox.map((item) => {
-          if (item.id === 'in-1') return { ...item, auto: { step: 'organizing', trigger: 'auto', attempts: 1, at } };
+          if (item.id === 'in-3') return { ...item, auto: { step: 'organizing', trigger: 'auto', attempts: 1, at } };
           if (item.id === 'in-2') return { ...item, auto: { step: 'organizing', trigger: 'auto', attempts: 2, at } };
-          if (item.id === 'in-3') return { ...item, auto: { step: 'organizing', trigger: 'click', attempts: 1, at } };
+          if (item.id === 'in-1') return { ...item, auto: { step: 'organizing', trigger: 'click', attempts: 1, at } };
           return item;
         });
         state.tasks = state.tasks.map((task) =>
@@ -308,10 +308,10 @@ describe('after the app opens again', () => {
         );
       },
     });
-    await until(() => Boolean(taskFrom(engine, 'in-1')) && statusOf(engine, 't-4533') === 'done');
-    expect(taskFrom(engine, 'in-1')?.origin).toMatchObject({ automatic: true });
+    await until(() => Boolean(taskFrom(engine, 'in-3')) && statusOf(engine, 't-4533') === 'done');
+    expect(taskFrom(engine, 'in-3')?.origin).toMatchObject({ automatic: true, draftBy: 'ai' });
     expect(requestOf(engine, 'in-2')?.auto).toMatchObject({ step: 'failed', why: t.auto.failed });
-    expect(requestOf(engine, 'in-3')?.auto).toBeUndefined();
+    expect(requestOf(engine, 'in-1')?.auto).toBeUndefined();
     // Only the one in line was read again.
     expect(count.organize).toBe(1);
   });
@@ -390,6 +390,20 @@ describe('"Desfazer"', () => {
     // Its reading was called off with it: nothing comes back to life.
     await settle(80);
     expect(taskFrom(engine, item.id)).toBeUndefined();
+  });
+
+  it('keeps what the person corrected: made into a task again, it comes back as it was, without asking the AI', async () => {
+    const tracked = counted(createFakeServices({ delayMs: 0, projects: () => PROJECTS }).ai!);
+    const engine = await open({ automatic: false, ai: () => tracked.ai });
+    const task = (await engine.makeTask('in-2'))!;
+    await engine.editTask(task.id, { title: 'Histórico de aprovações na tela do aprovador', priority: 1 });
+    await until(() => statusOf(engine, task.id) === 'done' || statusOf(engine, task.id) === 'stale');
+    await engine.undoTask(task.id);
+    const asked = tracked.count.organize;
+
+    const again = (await engine.makeTask('in-2'))!;
+    expect(again).toMatchObject({ title: 'Histórico de aprovações na tela do aprovador', priority: 1, origin: { draftBy: 'person' } });
+    expect(tracked.count.organize).toBe(asked);
   });
 
   it('is refused once the person did something with the task', async () => {
@@ -525,5 +539,63 @@ describe('the rules of Automático', () => {
     expect(dropped.inbox.find((item) => item.id === 'in-2')).toEqual(sample.inbox.find((item) => item.id === 'in-2'));
     expect(dropped.tasks.find((task) => task.id === 't-4533')).toEqual(sample.tasks.find((task) => task.id === 't-4533'));
     expect(auto.dropQueue(sample)).toBe(sample);
+  });
+});
+
+describe('"Virar tarefa" clicked twice, or followed by "Criar sem a IA"', () => {
+  it('reads the request once, and "Criar sem a IA" takes over a click still being read', async () => {
+    const tracked = counted(createFakeServices({ delayMs: 30, projects: () => PROJECTS }).ai!);
+    const engine = await open({ automatic: false, delayMs: 30, ai: () => tracked.ai });
+    const [one, two] = await Promise.all([engine.makeTask('in-2'), engine.makeTask('in-2')]);
+    expect(one?.id).toBe(two?.id);
+    expect(tracked.count.organize).toBe(1);
+
+    const reading = engine.makeTask('in-3');
+    await until(() => requestOf(engine, 'in-3')?.auto?.step === 'organizing');
+    const now = await engine.makeTask('in-3', { withoutAi: true });
+    expect(await reading).toEqual(now);
+    expect(now?.origin).toMatchObject({ draftBy: 'rules', automatic: false });
+    expect(engine.getSnapshot().tasks.filter((task) => task.origin?.request.id === 'in-3')).toHaveLength(1);
+    await settle(80);
+    expect(taskFrom(engine, 'in-3')?.prevalidation).toBeUndefined();
+  });
+
+  it('with a click, a problem with the connection shows on Copilot, and the task is written all the same', async () => {
+    const engine = await open({
+      automatic: false,
+      ai: (ai) => ({
+        ...ai,
+        organize: async () => {
+          throw new ConnectError('copilot-policy');
+        },
+      }),
+    });
+    const task = await engine.makeTask('in-3');
+    expect(task?.origin?.draftBy).toBe('rules');
+    expect(engine.getSnapshot().connections.find((connection) => connection.id === 'copilot')).toMatchObject({ status: 'attention', problem: { kind: 'copilot-policy' } });
+
+    // No network is not the connection's fault: only the draft comes from the rules.
+    const offline = await open({
+      automatic: false,
+      ai: (ai) => ({
+        ...ai,
+        organize: async () => {
+          throw new ConnectError('offline');
+        },
+      }),
+    });
+    const copilot = offline.getSnapshot().connections.find((connection) => connection.id === 'copilot');
+    expect((await offline.makeTask('in-3'))?.origin?.draftBy).toBe('rules');
+    expect(offline.getSnapshot().connections.find((connection) => connection.id === 'copilot')).toEqual(copilot);
+  });
+
+  it('with a click, what the AI thinks is not a request becomes a task all the same, and its cost counts for the month only', async () => {
+    const engine = await open({ automatic: false });
+    const thanks = await engine.addInboxItem({ text: 'Obrigado!', from: 'Paula Reis', source: 'teams' });
+    const before = engine.getSnapshot().aiUsage.used;
+    const task = await engine.makeTask(thanks.id);
+    expect(task).toMatchObject({ title: 'Obrigado', origin: { draftBy: 'rules', automatic: false } });
+    expect(engine.getSnapshot().aiUsage.used).toBe(before + 1);
+    expect(engine.getSnapshot().aiUsage.automatic).toBeUndefined();
   });
 });

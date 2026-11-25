@@ -77,7 +77,9 @@ describe('the real app, with nothing connected', () => {
     const engine = await open();
     await expect(engine.promote({ taskId: 't-1', environment: 'hml' })).rejects.toBeInstanceOf(NotAvailableError);
     await expect(engine.requestReview('t-1')).rejects.toThrow(/requestReview/);
-    await expect(engine.organizeInboxItem('in-1')).rejects.toBeInstanceOf(NotAvailableError);
+    // Cards are created from 0.6.0 on.
+    await expect(engine.previewCard('t-1')).rejects.toBeInstanceOf(NotAvailableError);
+    await expect(engine.createCard('t-1')).rejects.toBeInstanceOf(NotAvailableError);
     await expect(engine.runPipeline({ pipelineId: 'p', branch: 'b', upToStageId: 's' })).rejects.toBeInstanceOf(NotAvailableError);
   });
 

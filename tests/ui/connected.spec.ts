@@ -177,18 +177,28 @@ test.describe('the pre-validation and the second brain', () => {
     await expect(page.getByText('4 notas')).toBeVisible();
   });
 
-  test('"Virar tarefa" comes with the pre-validation ticked, and remembers when it is not', async ({ page }) => {
+  test('"Virar tarefa" makes the task and reads its code in one click, and Copilot offers to do it alone', async ({ page }) => {
     await page.goto('/#caixa-de-entrada');
-    await page.getByRole('listitem').filter({ hasText: 'Marina Duarte' }).getByRole('button', { name: 'Virar tarefa' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Virar tarefa' });
-    const box = dialog.getByRole('checkbox', { name: 'Pré-validar com IA depois de criar' });
-    await expect(box).toBeChecked();
-    await expect(dialog).toContainText('A IA lê o código de portal-api, portal-web, portal-conciliacao e diz onde mexer');
-    await box.uncheck();
-    await dialog.getByRole('button', { name: 'Ver como fica o card' }).click();
-    await dialog.getByRole('button', { name: 'Confirmar e criar card' }).click();
-    await expect(page.getByRole('status')).toContainText('criado.');
+    const request = page.getByRole('listitem').filter({ hasText: 'Carlos Lima' });
+    await request.getByRole('button', { name: 'Virar tarefa' }).click();
+    await expect(request).toContainText('Entendendo o pedido…');
+    const notice = page.getByRole('region', { name: 'Mensagem que você acabou de pegar' });
+    await expect(notice).toContainText('Tarefa criada', { timeout: 10_000 });
+    await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
 
-    await page.getByRole('main').getByRole('button', { name: 'Virar tarefa' }).first().click().catch(() => undefined);
+    // A click reads the code at once: nothing to tick, no window.
+    const prevalidation = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Pré-validação' }) });
+    await expect(prevalidation.getByRole('heading', { level: 3, name: 'O que entendi' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Pedido original' }) })).toContainText(
+      'A IA escreveu esta tarefa a partir do pedido.',
+    );
+
+    // With the AI there, the next step is offered where it was connected.
+    await page.getByRole('navigation').getByRole('link', { name: 'Conexões' }).click();
+    await page.getByRole('button', { name: 'Ligar o Automático' }).click();
+    await expect(page.getByRole('status')).toContainText('Automático ligado.');
+    await expect(page.getByRole('button', { name: 'Ligar o Automático' })).toHaveCount(0);
+    await page.getByRole('navigation').getByRole('link', { name: 'Ajustes' }).click();
+    await expect(page.getByRole('switch', { name: 'Automático' })).toBeChecked();
   });
 });

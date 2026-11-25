@@ -521,8 +521,6 @@ export interface Settings {
   startWithSystem: boolean;
   maxTasksInProgress: number;
   tasksFolder: string;
-  /** Whether "Pré-validar com IA" comes ticked in "Virar tarefa". */
-  prevalidateOnCreate: boolean;
   /** Automático: what arrives becomes a task, pre-validated when it can be, with no click. Off until the person turns it on. */
   automatic: boolean;
 }

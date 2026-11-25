@@ -1,33 +1,22 @@
-import { MessagesSquare, NotebookPen, StickyNote, UserRound, Users } from 'lucide-react';
+import { MessagesSquare, NotebookPen, StickyNote, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ClipboardEvent, FormEvent, KeyboardEvent, ReactNode, RefObject } from 'react';
 import type { InboxSource } from '@shared/domain';
-import { parsePastedRequest, recentRequesters } from '@shared/rules/request';
-import {
-  Avatar,
-  Button,
-  Field,
-  Segmented,
-  Select,
-  TextArea,
-  TextInput,
-  closeDialogThen,
-  cx,
-  intentOf,
-  submitWith,
-} from '@/components/kit';
+import { parsePastedRequest } from '@shared/rules/request';
+import { Button, Field, TextArea, closeDialogThen, cx, intentOf, submitWith } from '@/components/kit';
 import { PickButton } from '@/components/pick';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
 /**
  * Jotting down a request: the one thing that has to be effortless, because it
- * happens in the middle of something else. Only the text is needed. Pasting a
- * message copied from a chat fills in who asked.
+ * happens in the middle of something else. Only the text: pasting a message
+ * copied from a chat says who asked, and the AI (or the person, on the task)
+ * fills in the rest. "Virar tarefa" makes the task right away.
  *
  * The same form appears in two shapes: one quiet box at the top of a screen
- * (`QuickCapture`) and the fields of the "Anotar pedido" window (`CaptureFields`).
+ * (`QuickCapture`) and the "Anotar pedido" window (`CaptureFields`).
  */
 
 export const SOURCE_ICON: Record<InboxSource, LucideIcon> = {
@@ -36,48 +25,32 @@ export const SOURCE_ICON: Record<InboxSource, LucideIcon> = {
   other: StickyNote,
 };
 
-const SOURCE_OPTIONS = (['teams', 'meeting', 'other'] as const).map((value) => {
-  const Icon = SOURCE_ICON[value];
-  return { value, label: t.inbox.source[value], icon: <Icon aria-hidden className="size-3.5" /> };
-});
-
 /** What the "Virar tarefa" button means when it submits the form. */
 const THEN_CONVERT = 'convert';
 
 interface Capture {
   text: string;
-  from: string;
-  source: InboxSource;
-  system: string;
   /** Whose message was recognised in what was pasted, if any. */
   recognized: string | undefined;
-  /** People who asked for something lately. */
-  recent: string[];
   field: RefObject<HTMLTextAreaElement>;
   setText: (text: string) => void;
-  setFrom: (from: string) => void;
-  setSource: (source: InboxSource) => void;
-  setSystem: (system: string) => void;
   onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
   onPaste: (event: ClipboardEvent<HTMLTextAreaElement>) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }
 
 function useCapture(pasted?: string): Capture {
-  const { api, snapshot, systemId, open, notify, setPicked } = useApp();
+  const { api, systemId, notify, setPicked } = useApp();
   const start = useMemo(() => (pasted ? parsePastedRequest(pasted) : undefined), [pasted]);
 
   const [text, setText] = useState(start?.text ?? '');
+  // Who asked and where it came from are known only from a pasted message; nobody is asked to type them.
   const [from, setFrom] = useState(start?.from ?? '');
-  const [source, setSource] = useState<InboxSource>(start?.source ?? 'teams');
-  // Until the person picks one, the request goes to the system chosen at the top of the app.
-  const [chosenSystem, setChosenSystem] = useState<string | null>(null);
+  const [source, setSource] = useState<InboxSource>(start?.source ?? 'other');
   const [recognized, setRecognized] = useState(start?.from);
 
   const field = useRef<HTMLTextAreaElement>(null);
   const saving = useRef(false);
-  const recent = useMemo(() => recentRequesters(snapshot), [snapshot]);
-  const system = chosenSystem ?? systemId ?? '';
 
   // Text that arrived with the window is there to be added to, not replaced.
   useEffect(() => {
@@ -105,8 +78,15 @@ function useCapture(pasted?: string): Capture {
     event.preventDefault();
     setText(parsed.text);
     setFrom(parsed.from);
-    if (parsed.source) setSource(parsed.source);
+    setSource(parsed.source ?? 'other');
     setRecognized(parsed.from);
+  }
+
+  function clear(): void {
+    setText('');
+    setFrom('');
+    setSource('other');
+    setRecognized(undefined);
   }
 
   async function save(form: HTMLFormElement, thenConvert: boolean): Promise<void> {
@@ -118,19 +98,15 @@ function useCapture(pasted?: string): Capture {
     if (saving.current) return;
     saving.current = true;
     try {
-      const item = await api.addInboxItem({
-        text: request,
-        from: from.trim() || undefined,
-        source,
-        systemId: system || undefined,
-      });
-      setText('');
-      setFrom('');
-      setChosenSystem(null);
-      setRecognized(undefined);
-
+      // The system chosen at the top of the app, if one is: the AI or the person can change it on the task.
+      const item = await api.addInboxItem({ text: request, from: from.trim() || undefined, source, systemId: systemId ?? undefined });
+      clear();
       if (thenConvert) {
-        closeDialogThen(form, () => open({ kind: 'convert', inboxId: item.id }));
+        // The task is made right away; the notice follows it and offers to open it.
+        closeDialogThen(form, () => {
+          setPicked(item.id);
+          void api.makeTask(item.id);
+        });
         return;
       }
       // With Automático on, the notice follows the request as it becomes a task; otherwise it says it is kept.
@@ -150,20 +126,17 @@ function useCapture(pasted?: string): Capture {
 
   return {
     text,
-    from,
-    source,
-    system,
     recognized,
-    recent,
     field,
     // Once the text is gone, so is the reason for saying whose it was.
     setText: (value) => {
       setText(value);
-      if (!value) setRecognized(undefined);
+      if (!value) {
+        setRecognized(undefined);
+        setFrom('');
+        setSource('other');
+      }
     },
-    setFrom,
-    setSource,
-    setSystem: setChosenSystem,
     onKeyDown,
     onPaste,
     onSubmit,
@@ -179,17 +152,11 @@ function RecognizedNote({ capture, className }: { capture: Capture; className?: 
   );
 }
 
-const TOOL =
-  'inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card text-sm ' +
-  'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary';
-
 /** The quiet box at the top of a screen: type or paste, press Enter, carry on. */
 export function QuickCapture(): ReactNode {
-  const { snapshot } = useApp();
   const capture = useCapture();
   const formId = useId();
   const textId = useId();
-  const namesId = useId();
 
   return (
     <form
@@ -229,53 +196,9 @@ export function QuickCapture(): ReactNode {
           'placeholder:text-muted-foreground focus-visible:outline-none',
         )}
       />
-      <RecognizedNote capture={capture} className={cx('px-4', capture.recognized && 'pb-2.5')} />
 
       <div className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2.5">
-        <label className={cx(TOOL, 'pr-1 pl-2.5')}>
-          <UserRound aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-          <span className="sr-only">{t.capture.from}</span>
-          <input
-            list={namesId}
-            autoComplete="off"
-            placeholder={t.capture.from}
-            value={capture.from}
-            onChange={(event) => capture.setFrom(event.target.value)}
-            className="field-sizing-content max-w-[24ch] min-w-[11ch] bg-transparent py-1 placeholder:text-muted-foreground focus-visible:outline-none"
-          />
-        </label>
-        <datalist id={namesId}>
-          {capture.recent.map((name) => (
-            <option key={name} value={name} />
-          ))}
-        </datalist>
-
-        <Segmented
-          size="sm"
-          label={t.capture.source}
-          value={capture.source}
-          onChange={capture.setSource}
-          options={SOURCE_OPTIONS}
-        />
-
-        {snapshot.systems.length === 0 ? null : (
-          <label className={cx(TOOL, 'pl-2.5')}>
-            <span className="text-muted-foreground">{t.capture.system}</span>
-            <select
-              value={capture.system}
-              onChange={(event) => capture.setSystem(event.target.value)}
-              className="field-sizing-content max-w-[24ch] bg-transparent py-1 pr-1 font-medium focus-visible:outline-none"
-            >
-              <option value="">{t.capture.systemUnknown}</option>
-              {snapshot.systems.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-
+        <RecognizedNote capture={capture} className="min-w-0 flex-1 px-1" />
         <span className="ml-auto flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={() => submitWith(formId, THEN_CONVERT)}>
             {t.capture.saveAndConvert}
@@ -294,10 +217,6 @@ export function CaptureFields({ formId, pasted }: { formId: string; pasted?: str
   const { snapshot } = useApp();
   const capture = useCapture(pasted);
   const textId = useId();
-  const fromId = useId();
-  const namesId = useId();
-  const systemId = useId();
-  const suggestions = capture.recent.filter((name) => name !== capture.from.trim()).slice(0, 3);
 
   return (
     <form id={formId} onSubmit={capture.onSubmit} className="flex flex-col gap-4">
@@ -317,59 +236,6 @@ export function CaptureFields({ formId, pasted }: { formId: string; pasted?: str
         />
         <RecognizedNote capture={capture} />
       </Field>
-
-      <Field label={t.capture.from} htmlFor={fromId} optional>
-        <TextInput
-          id={fromId}
-          list={namesId}
-          autoComplete="off"
-          placeholder={t.capture.fromPlaceholder}
-          value={capture.from}
-          onChange={(event) => capture.setFrom(event.target.value)}
-        />
-        <datalist id={namesId}>
-          {capture.recent.map((name) => (
-            <option key={name} value={name} />
-          ))}
-        </datalist>
-        {suggestions.length > 0 ? (
-          <div role="group" aria-label={t.capture.recent} className="flex flex-wrap gap-1.5">
-            {suggestions.map((name) => (
-              <button
-                key={name}
-                type="button"
-                onClick={() => capture.setFrom(name)}
-                className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border pr-2.5 pl-0.5 text-caption text-muted-foreground hover:border-border-strong hover:text-foreground"
-              >
-                <Avatar name={name} size="sm" />
-                {name}
-              </button>
-            ))}
-          </div>
-        ) : null}
-      </Field>
-
-      <div className="grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col items-start gap-1.5">
-          {/* The group names itself to assistive technology; this is the label people see. */}
-          <span aria-hidden className="text-sm font-medium">
-            {t.capture.source}
-          </span>
-          <Segmented label={t.capture.source} value={capture.source} onChange={capture.setSource} options={SOURCE_OPTIONS} />
-        </div>
-        {snapshot.systems.length === 0 ? null : (
-          <Field label={t.capture.system} htmlFor={systemId}>
-            <Select id={systemId} value={capture.system} onChange={(event) => capture.setSystem(event.target.value)}>
-              <option value="">{t.capture.systemUnknown}</option>
-              {snapshot.systems.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        )}
-      </div>
 
       <p className="text-caption text-muted-foreground">
         {t.capture.keys}. {t.capture.hint(snapshot.settings.captureShortcut)}

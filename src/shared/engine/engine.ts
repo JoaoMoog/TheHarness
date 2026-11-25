@@ -175,8 +175,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     async discardInboxItem(id) {
       update(change.discardInboxItem(snapshot, id));
     },
-    async convertInboxItem(id, draft, convertOptions) {
-      if (convertOptions?.createCard) throw new NotAvailableError('createCard');
+    async convertInboxItem(id, draft) {
       // No card: the task lives on this computer.
       return apply(change.convertInboxItem(snapshot, id, draft, context()));
     },
@@ -235,6 +234,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     },
     refreshCards: refuse('refreshCards'),
     previewCard: refuse('previewCard'),
+    createCard: refuse('createCard'),
 
     async flush() {
       // A change made while a write is under way queues another one; wait until none is left.

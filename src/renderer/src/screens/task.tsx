@@ -1,16 +1,21 @@
-import { Check, Database, ExternalLink, FileText, FolderOpen, GitBranch, MessageSquareText, PencilLine, Sparkles } from 'lucide-react';
+import { Check, Database, ExternalLink, FileText, FolderOpen, GitBranch, MessageSquareText, PencilLine, Sparkles, Undo2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 import type { DocumentKind, Task, TaskStage } from '@shared/domain';
 import { dayAndTime, timeAgo } from '@shared/format/dates';
+import { canUndo } from '@shared/rules/auto';
 import { findTask } from '@shared/rules/naming';
 import { pendingOf } from '@shared/rules/pending';
 import { stageForEnvironment } from '@shared/rules/pipeline';
+import { suggestTitle } from '@shared/rules/request';
 import { nextAction } from '@shared/rules/route';
 import type { NextAction } from '@shared/rules/route';
+import { CardBlock } from '@/components/card-block';
+import { SOURCE_ICON } from '@/components/capture';
 import { RouteLine } from '@/components/journey';
 import { TaskPendingList } from '@/components/pending';
 import { PrevalidationPanel } from '@/components/prevalidation';
+import { TaskFields } from '@/components/task-fields';
 import {
   Avatar,
   Button,
@@ -27,7 +32,7 @@ import {
 } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { useApp, useStartTask } from '@/lib/app';
-import { hrefFor } from '@/lib/router';
+import { hrefFor, navigate } from '@/lib/router';
 import { DuePill, UrgentMark } from '@/screens/tasks';
 import { t } from '@/textos';
 
@@ -400,23 +405,140 @@ function Pending({ task }: { task: Task }): ReactNode {
   );
 }
 
-function Request({ task }: { task: Task }): ReactNode {
+/** "Qual sistema?": a task nobody knows the system of asks, with one button for each. */
+function WhichSystem({ task }: { task: Task }): ReactNode {
+  const { api, snapshot } = useApp();
+  if (task.systemId || task.stage === 'done' || snapshot.systems.length === 0) return null;
   return (
-    <Panel>
-      <PanelHeader title={t.tasks.detail.whatWasAsked} />
-      <div className="flex flex-col gap-4 px-5 pb-5">
-        <p>{task.summary}</p>
-        {task.acceptance.length > 0 ? (
-          <div>
-            <h3 className="text-sm font-semibold">{t.tasks.detail.acceptance}</h3>
-            <ul className="mt-2 flex flex-col gap-1.5">
-              {task.acceptance.map((item) => (
-                <li key={item} className="flex items-start gap-2.5">
-                  <Check aria-hidden className="mt-1 size-4 shrink-0 text-muted-foreground" />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
+    <section aria-labelledby="task-system-title" className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border border-warning/40 bg-warning-soft px-5 py-4">
+      <div className="min-w-0 flex-1 basis-64">
+        <h2 id="task-system-title" className="text-sm font-semibold">
+          {t.tasks.detail.whichSystem}
+        </h2>
+        <p className="text-sm text-muted-foreground">{t.tasks.detail.whichSystemHint}</p>
+      </div>
+      <div role="group" aria-labelledby="task-system-title" className="flex flex-wrap gap-2">
+        {snapshot.systems.map((system) => (
+          <Button key={system.id} size="sm" onClick={() => void api.editTask(task.id, { systemId: system.id })}>
+            {system.name}
+          </Button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Request({ task }: { task: Task }): ReactNode {
+  const [editing, setEditing] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
+
+  // Back to "Corrigir" when the correction is saved or given up.
+  useEffect(() => {
+    if (editing || !returnFocus.current) return;
+    returnFocus.current = false;
+    opener.current?.focus();
+  }, [editing]);
+
+  function done(): void {
+    returnFocus.current = true;
+    setEditing(false);
+  }
+
+  return (
+    <Panel aria-labelledby="task-asked-title">
+      <PanelHeader
+        title={t.tasks.detail.whatWasAsked}
+        id="task-asked-title"
+        action={
+          editing ? null : (
+            <Button ref={opener} size="sm" variant="ghost" icon={<PencilLine aria-hidden className="size-4" />} onClick={() => setEditing(true)}>
+              {t.tasks.detail.fix}
+            </Button>
+          )
+        }
+      />
+      {editing ? (
+        <TaskFields task={task} onDone={done} />
+      ) : (
+        <div className="flex flex-col gap-4 px-5 pb-5">
+          <p>{task.summary}</p>
+          {task.acceptance.length > 0 ? (
+            <div>
+              <h3 className="text-sm font-semibold">{t.tasks.detail.acceptance}</h3>
+              <ul className="mt-2 flex flex-col gap-1.5">
+                {task.acceptance.map((item) => (
+                  <li key={item} className="flex items-start gap-2.5">
+                    <Check aria-hidden className="mt-1 size-4 shrink-0 text-muted-foreground" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+/**
+ * Where the task came from: the request as it arrived, with its prints, and
+ * who wrote the task. While nothing was done with it, "Não era tarefa" sends
+ * it back to the inbox, as it was.
+ */
+function Origin({ task }: { task: Task }): ReactNode {
+  const { api, snapshot, now, open, notify } = useApp();
+  const origin = task.origin;
+  if (!origin) return null;
+  const { request } = origin;
+  const SourceIcon = SOURCE_ICON[request.source];
+  const caption = suggestTitle(request.text);
+
+  async function notATask(): Promise<void> {
+    await api.undoTask(task.id);
+    navigate({ screen: 'inbox' });
+    notify(t.tasks.detail.backInInbox);
+  }
+
+  return (
+    <Panel aria-labelledby="task-origin-title">
+      <PanelHeader title={t.tasks.detail.original} id="task-origin-title" />
+      <div className="flex flex-col gap-3 px-5 pb-5">
+        <p className="flex items-center gap-1.5 text-caption text-muted-foreground">
+          <Sparkles aria-hidden className="size-3.5 shrink-0" />
+          {t.tasks.detail.draftBy[origin.draftBy]}
+        </p>
+        <div className="flex flex-col gap-2 rounded-md bg-muted px-4 py-3">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
+            {request.from ? <Avatar name={request.from} size="sm" /> : <SourceIcon aria-hidden className="size-4" />}
+            <span className="font-semibold text-foreground">{request.from ?? t.inbox.unnamed[request.source]}</span>
+            <span>{timeAgo(request.receivedAt, now)}</span>
+          </p>
+          <p className="max-h-40 overflow-y-auto whitespace-pre-line">{request.text}</p>
+        </div>
+        {request.images && request.images.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {request.images.map((image, index) => (
+              <button
+                key={image.src}
+                type="button"
+                aria-label={request.images!.length > 1 ? `${t.pending.printOf(caption)} (${index + 1})` : t.pending.printOf(caption)}
+                title={t.pending.seePrint}
+                onClick={() => open({ kind: 'image', image, caption })}
+                className="overflow-hidden rounded-md border border-border hover:border-border-strong"
+              >
+                <img src={image.src} alt="" className="max-h-24 max-w-56 object-cover object-left-top" />
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {canUndo(snapshot, task) ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
+            <Button size="sm" variant="ghost" icon={<Undo2 aria-hidden className="size-4" />} onClick={() => void notATask()}>
+              {t.tasks.detail.notATask}
+            </Button>
+            <span className="text-caption text-muted-foreground">{t.tasks.detail.notATaskHint}</span>
           </div>
         ) : null}
       </div>
@@ -579,6 +701,7 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
           </span>
         }
       />
+      <WhichSystem task={task} />
       <WhereIStopped task={task} />
       {features.pipelines ? <Journey task={task} /> : task.card && !features.cardsMove ? <CardProgress task={task} /> : <Progress task={task} />}
       {features.prevalidate ? <PrevalidationPanel task={task} /> : null}
@@ -586,10 +709,12 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
         <div className="flex min-w-0 flex-col gap-6">
           <Pending task={task} />
           <Request task={task} />
+          <Origin task={task} />
           {features.branches ? <Repositories task={task} /> : null}
           {features.writer ? <Documents task={task} /> : null}
         </div>
         <div className="flex min-w-0 flex-col gap-6">
+          {features.cardsCreate && task.cardId === undefined && task.stage !== 'done' ? <CardBlock task={task} /> : null}
           {features.review ? <Review task={task} /> : null}
           <History task={task} />
         </div>

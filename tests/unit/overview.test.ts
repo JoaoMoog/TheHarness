@@ -184,17 +184,44 @@ describe('sample app behaviour', () => {
     expect(buildOverview(after, NOW, null).doing[0]).toMatchObject({ taskId: 't-5120', note: 'Falta só o teste do lote grande.' });
   });
 
-  it('asks the organizer for a draft and counts the AI use', async () => {
+  it('"Virar tarefa": the organizer writes the task, the AI use counts, and it shows on the Agentes screen', async () => {
     const sample = api();
     const usedBefore = sample.getSnapshot().aiUsage.used;
-    const pending = sample.organizeInboxItem('in-2');
-    await vi.advanceTimersByTimeAsync(20);
-    await pending;
+    const making = sample.makeTask('in-2');
+    await vi.advanceTimersByTimeAsync(12);
+    const task = await making;
 
     const after = sample.getSnapshot();
-    expect(after.inbox.find((item) => item.id === 'in-2')?.suggestion?.systemId).toBe('approver');
+    expect(task).toMatchObject({ systemId: 'approver', requestedBy: 'Carlos Lima', origin: { draftBy: 'ai' } });
+    expect(after.inbox.some((item) => item.id === 'in-2')).toBe(false);
+    // Reading the request cost under a credit; reading the code comes later.
     expect(after.aiUsage.used).toBe(usedBefore + 1);
-    expect(after.agentActivity[0]?.agentId).toBe('organizer');
+    expect(after.agentActivity[0]).toMatchObject({ agentId: 'organizer', summary: expect.stringContaining('Carlos Lima') });
+  });
+
+  it('"Criar card" makes the card the task shows, with one click', async () => {
+    const sample = api();
+    const task = (await sample.makeTask('in-3', { withoutAi: true }))!;
+    expect(task.cardId).toBeUndefined();
+    const pending = sample.previewCard(task.id);
+    await vi.advanceTimersByTimeAsync(10);
+    const preview = await pending;
+    expect(preview.type).toBe('User Story');
+    expect(preview.fields[0]).toEqual({ label: 'Título', value: task.title });
+
+    const creating = sample.createCard(task.id);
+    await vi.advanceTimersByTimeAsync(10);
+    await creating;
+    const after = sample.getSnapshot().tasks.find((candidate) => candidate.id === task.id)!;
+    // The next number after the cards the sample already has.
+    expect(after.cardId).toBe(Math.max(...sample.getSnapshot().tasks.map((candidate) => candidate.cardId ?? 0)));
+    expect(after.card).toBeDefined();
+    expect(after.history[0]?.text).toBe(`Card ${after.cardId} criado no Azure.`);
+    // A second click creates nothing more.
+    const again = sample.createCard(task.id);
+    await vi.advanceTimersByTimeAsync(10);
+    await again;
+    expect(sample.getSnapshot().tasks.find((candidate) => candidate.id === task.id)!.cardId).toBe(after.cardId);
   });
 
   it('publishes the task when the pipeline it was waiting for finishes', async () => {

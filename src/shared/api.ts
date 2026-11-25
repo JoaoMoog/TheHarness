@@ -117,11 +117,6 @@ export interface NoteInput {
   paths?: string[];
 }
 
-export interface ConvertOptions {
-  /** Creates the card in Azure; asked only after the person saw the preview. */
-  createCard?: boolean;
-}
-
 /** How the card will look in Azure, shown before it is created. */
 export interface CardPreview {
   project: string;
@@ -160,9 +155,8 @@ export interface HarnessApi {
   /** Corrects what a request says or who asked, for when it was picked from the screen without its text. */
   editInboxItem(id: string, patch: InboxItemPatch): Promise<void>;
   discardInboxItem(id: string): Promise<void>;
-  /** Asks the organizer agent to turn a raw request into a card draft. */
-  organizeInboxItem(id: string): Promise<void>;
-  convertInboxItem(id: string, draft: TaskDraft, options?: ConvertOptions): Promise<Task>;
+  /** A request becomes a task written by the person, from `draft`. */
+  convertInboxItem(id: string, draft: TaskDraft): Promise<Task>;
   /**
    * "Virar tarefa": the AI writes the task from the request (simple rules with
    * `withoutAi`, or when the AI is not there), and the task's code is read
@@ -248,8 +242,10 @@ export interface HarnessApi {
   refreshCards(): Promise<void>;
   /** The person saw a card that just arrived. */
   seenCard(taskId: string): Promise<void>;
-  /** How the card will look, before it is created. */
-  previewCard(inboxId: string, draft: TaskDraft): Promise<CardPreview>;
+  /** How the task's card will look in Azure, shown on the task before it is created. */
+  previewCard(taskId: string): Promise<CardPreview>;
+  /** "Criar card": one click, the card the task shows. Nothing is written to Azure without it. */
+  createCard(taskId: string): Promise<void>;
 
   /**
    * Lets the person click something on the screen and files it as a request.

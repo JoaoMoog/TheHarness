@@ -790,7 +790,6 @@ export function buildSampleSnapshot(now: Date): Snapshot {
       startWithSystem: true,
       maxTasksInProgress: 3,
       tasksFolder: 'D:\\tarefas',
-      prevalidateOnCreate: true,
       automatic: false,
     },
     variables: variablesOf(

@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { Inbox, X } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { PendingItem } from '@shared/domain';
@@ -28,7 +28,7 @@ function PendingRow({
   removable: boolean;
   onTick?: (id: string) => void;
 }): ReactNode {
-  const { api, snapshot, now, open } = useApp();
+  const { api, snapshot, now, open, notify } = useApp();
   const done = item.doneAt !== undefined;
   const task = snapshot.tasks.find((candidate) => candidate.id === item.taskId);
   const short = suggestTitle(item.text);
@@ -57,6 +57,18 @@ function PendingRow({
             className="overflow-hidden rounded-md border border-border hover:border-border-strong"
           >
             <img src={image.src} alt="" className="h-9 w-14 object-cover object-left-top" />
+          </button>
+        ) : null}
+        {removable && !done ? (
+          // Not this task's after all: it goes back to the inbox, as the request it was.
+          <button
+            type="button"
+            aria-label={t.pending.backToInbox(short)}
+            title={t.pending.backToInboxShort}
+            onClick={() => void api.detachPending(item.id).then(() => notify(t.pending.back))}
+            className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <Inbox aria-hidden className="size-4" />
           </button>
         ) : null}
         {removable ? (

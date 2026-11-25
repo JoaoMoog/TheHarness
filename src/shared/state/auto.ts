@@ -188,7 +188,7 @@ export function resumeAfterRestart(snapshot: Snapshot, now: string): Snapshot {
 
 /**
  * The person corrects a task. A pre-validation already done no longer matches
- * a task whose title, description or acceptance changed: it says so.
+ * a task whose title, description, acceptance or system changed: it says so.
  */
 export function editTask(snapshot: Snapshot, taskId: string, patch: TaskPatch, context: ChangeContext): Snapshot {
   return changeTask(snapshot, taskId, (task) => {
@@ -209,7 +209,8 @@ export function editTask(snapshot: Snapshot, taskId: string, patch: TaskPatch, c
       if (patch.requestedBy.trim()) next.requestedBy = patch.requestedBy.trim();
       else delete next.requestedBy;
     }
-    const asked = (candidate: Task): string => JSON.stringify([candidate.title, candidate.summary, candidate.acceptance]);
+    // What the AI read depends on what was asked, and on which system's code it read.
+    const asked = (candidate: Task): string => JSON.stringify([candidate.title, candidate.summary, candidate.acceptance, candidate.systemId]);
     if (next.prevalidation?.status === 'done' && asked(next) !== asked(task)) next.prevalidation = { ...next.prevalidation, status: 'stale' };
     return next;
   });

@@ -13,10 +13,9 @@ const section = (page: Page, title: string) =>
   page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: title, exact: true }) });
 
 /** Writes a request in the box on the first screen and keeps it. */
-async function note(page: Page, text: string, from?: string): Promise<void> {
+async function note(page: Page, text: string): Promise<void> {
   const box = page.getByRole('main').getByRole('textbox', { name: 'Anotar pedido' });
   await box.fill(text);
-  if (from) await page.getByRole('main').getByLabel('Quem pediu').fill(from);
   await box.press('Enter');
   await expect(box).toHaveValue('');
 }
@@ -43,33 +42,34 @@ test.describe('the app with nothing connected', () => {
     await expect(page.getByRole('main').getByText('Sistema')).toHaveCount(0);
   });
 
-  test('a request becomes a task, is started and finished by hand, with its follow-up', async ({ page }) => {
+  test('a request becomes a task with one click, is started and finished by hand, with its follow-up', async ({ page }) => {
     await page.goto(LOCAL);
-    await note(page, 'No extrato em PDF, o total precisa vir em negrito.', 'Marina Duarte');
-    await note(page, 'E a data de emissão no rodapé.', 'Marina Duarte');
+    await note(page, 'No extrato em PDF, o total precisa vir em negrito.');
+    await note(page, 'E a data de emissão no rodapé.');
     await page.getByRole('link', { name: '2 pedidos esperando virar tarefa' }).click();
 
     // Nothing here offers the AI: there is none connected.
-    await expect(page.getByRole('button', { name: 'Pedir ajuda para organizar' })).toHaveCount(0);
-    await expect(page.getByText('Usa 1 pedido de IA')).toHaveCount(0);
+    await expect(page.getByText(/créditos/)).toHaveCount(0);
 
-    // The first request becomes a task and is started in the same breath: no window asks about repositories.
+    // The first request becomes a task at once, written by simple rules: no window asks anything.
     await page.getByRole('listitem').filter({ hasText: 'total precisa vir em negrito' }).getByRole('button', { name: 'Virar tarefa' }).click();
-    const convert = page.getByRole('dialog', { name: 'Virar tarefa' });
-    await expect(convert.getByLabel('Título')).toHaveValue('No extrato em PDF, o total precisa vir em negrito');
-    await expect(convert.getByText('Preencher com o Organizador')).toHaveCount(0);
-    await convert.getByRole('button', { name: 'Criar e começar' }).click();
-    await expect(convert).toBeHidden();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByRole('status').getByText('Tarefa iniciada.')).toBeVisible();
+    const notice = page.getByRole('region', { name: 'Mensagem que você acabou de pegar' });
+    await expect(notice).toContainText('Tarefa criada: No extrato em PDF, o total precisa vir em negrito');
+    await notice.getByRole('button', { name: 'Fechar' }).click();
 
     // The second is a follow-up of that task.
     await page.getByRole('button', { name: 'É pendência de…' }).click();
     await page.getByRole('dialog', { name: 'É pendência de qual tarefa?' }).getByRole('button').filter({ hasText: 'total precisa vir em negrito' }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Nenhum pedido esperando' })).toBeVisible();
 
-    // The board has the two columns a task can be in without pipelines, and the card says what is pending.
+    // Started from the board: with nothing connected, no window asks about repositories.
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Tarefas' }).click();
+    await page.getByRole('button', { name: 'Começar: No extrato em PDF, o total precisa vir em negrito' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('status').getByText('Tarefa iniciada.')).toBeVisible();
+
+    // The board has the two columns a task can be in without pipelines, and the card says what is pending.
     await expect(page.getByRole('heading', { level: 2 })).toHaveText(['A fazer', 'Fazendo']);
     const card = page.getByRole('article').filter({ hasText: 'total precisa vir em negrito' });
     await expect(card).toContainText('1 pendência');
@@ -80,7 +80,8 @@ test.describe('the app with nothing connected', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('No extrato em PDF, o total precisa vir em negrito');
     await expect(page.getByText('Caminho até produção')).toHaveCount(0);
     await expect(page.getByText('Sem card ainda')).toHaveCount(0);
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Onde parei', 'Andamento', 'Pendências', 'O que foi pedido', 'Histórico']);
+    // With where it came from: the request, as it was written.
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Onde parei', 'Andamento', 'Pendências', 'O que foi pedido', 'Pedido original', 'Histórico']);
     const progress = page.getByRole('group', { name: 'Andamento' });
     await expect(progress.getByRole('radio', { name: 'Fazendo' })).toBeChecked();
 
@@ -102,7 +103,7 @@ test.describe('the app with nothing connected', () => {
     await note(page, 'Trocar o texto do botão de pagar.');
     await page.getByRole('main').getByRole('link', { name: '1 pedido esperando virar tarefa' }).click();
     await page.getByRole('button', { name: 'Virar tarefa' }).last().click();
-    await page.getByRole('dialog', { name: 'Virar tarefa' }).getByRole('button', { name: 'Criar tarefa' }).click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Nenhum pedido esperando' })).toBeVisible();
 
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Tarefas' }).click();
     const todo = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'A fazer' }) });

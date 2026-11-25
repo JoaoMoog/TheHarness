@@ -95,7 +95,6 @@ export const DEFAULT_SETTINGS: Settings = {
   startWithSystem: false,
   maxTasksInProgress: 3,
   tasksFolder: '',
-  prevalidateOnCreate: true,
   automatic: false,
 };
 
@@ -436,7 +435,6 @@ function settings(value: unknown): Settings {
     startWithSystem: value['startWithSystem'] === true,
     maxTasksInProgress: Number.isInteger(limit) && limit >= 1 && limit <= 20 ? limit : DEFAULT_SETTINGS.maxTasksInProgress,
     tasksFolder: text(value['tasksFolder']),
-    prevalidateOnCreate: value['prevalidateOnCreate'] !== false,
     automatic: value['automatic'] === true,
   };
 }

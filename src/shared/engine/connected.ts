@@ -1,14 +1,13 @@
 import type { ConnectInput, HarnessApi, ImportedConfiguration, Snapshot } from '../api';
 import type { ConnectableId, ConnectionStep, PrevalidationProblem, Task } from '../domain';
 import { pickNotes } from '../rules/brain';
-import { organizeInputOf, readOrganizeAnswer, rulesDraft } from '../rules/organize';
 import { withAutomaticCredits } from '../rules/usage';
 import { checkVariable, exportVariables, importVariables, variableValue } from '../rules/variables';
 import * as connected from '../state/connected';
 import type { ChangeContext } from '../state/transitions';
 import { t } from '../textos';
 import { ConnectError, NotAvailableError, PrevalidationError, isAbort } from './services';
-import type { AzureDiscovery, AzureSignIn, OrganizeAnswer, Services } from './services';
+import type { AzureDiscovery, AzureSignIn, Services } from './services';
 
 /**
  * How "Conectar", the pre-validation and the second brain work, written once
@@ -37,7 +36,6 @@ export type ConnectedActions = Pick<
   HarnessApi,
   | 'connect'
   | 'disconnect'
-  | 'organizeInboxItem'
   | 'testConnection'
   | 'findRepositories'
   | 'removeSystem'
@@ -64,7 +62,7 @@ const PROGRESS_EVERY_MS = 700;
 /** Reading one request is quick; past this the AI is not waited for. */
 export const ORGANIZE_TIMEOUT_MS = 90_000;
 /** Problems that are the Copilot connection's, not this one request's: the person has something to fix. */
-const CONNECTION_PROBLEMS: ReadonlySet<ConnectError['kind']> = new Set([
+export const CONNECTION_PROBLEMS: ReadonlySet<ConnectError['kind']> = new Set([
   'copilot-policy',
   'copilot-no-seat',
   'token-invalid',
@@ -245,47 +243,6 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     );
   }
 
-  /** A problem with the AI that is the connection's: Conexões shows it, with what to do. */
-  function aiProblem(error: unknown): void {
-    if (!(error instanceof ConnectError) || !CONNECTION_PROBLEMS.has(error.kind)) return;
-    const current = connected.connectionOf(read(), 'copilot');
-    write(connected.patchConnection(read(), 'copilot', { status: 'attention', account: current?.account, detail: current?.detail ?? '', problem: problemOf(error) }));
-  }
-
-  /* ------------------------------------------------------------ organizer */
-
-  /**
-   * The AI reads a request and writes a draft of the task. Asked for with a
-   * click, there is always a draft: when the AI cannot answer, or thinks it is
-   * not a request, the draft comes from simple rules.
-   */
-  async function organizeInboxItem(inboxId: string): Promise<void> {
-    const ai = need(services.ai, 'organizeInboxItem');
-    const snapshot = read();
-    const item = snapshot.inbox.find((candidate) => candidate.id === inboxId);
-    if (!item) throw new Error(`Unknown request "${inboxId}".`);
-    if (item.suggestion) return;
-    const now = new Date(host.context().now);
-
-    let answered: OrganizeAnswer | null = null;
-    try {
-      answered = await ai.organize(organizeInputOf(snapshot, item, now), AbortSignal.timeout(ORGANIZE_TIMEOUT_MS));
-    } catch (error) {
-      aiProblem(error);
-    }
-    const latest = read();
-    const spent = answered ? { ...latest.aiUsage, used: latest.aiUsage.used + Math.ceil(answered.credits) } : latest.aiUsage;
-    const still = latest.inbox.find((candidate) => candidate.id === inboxId);
-    if (!still) return write({ ...latest, aiUsage: spent });
-    const organized = answered ? readOrganizeAnswer(answered.answer, latest, still, now) : null;
-    const draft = organized?.kind === 'new' ? organized.draft : rulesDraft(still, latest, now);
-    write({
-      ...latest,
-      aiUsage: spent,
-      inbox: latest.inbox.map((candidate) => (candidate.id === inboxId ? { ...candidate, suggestion: draft } : candidate)),
-    });
-  }
-
   /* ------------------------------------------------------- pre-validation */
 
   function beginPrevalidation(taskId: string, { automatic = false }: { automatic?: boolean } = {}): { done: Promise<void> } {
@@ -435,7 +392,6 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     },
 
     findRepositories,
-    organizeInboxItem,
     beginPrevalidation,
 
     async removeSystem(id) {

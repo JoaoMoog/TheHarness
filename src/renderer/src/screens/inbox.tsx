@@ -1,5 +1,4 @@
-import { Check, Inbox, ListChecks, Sparkles } from 'lucide-react';
-import { useState } from 'react';
+import { Clock, Inbox, ListChecks, LoaderCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { InboxItem } from '@shared/domain';
 import { timeAgo } from '@shared/format/dates';
@@ -9,20 +8,24 @@ import { Avatar, Button, Panel, ScreenHeader, Tag } from '@/components/kit';
 import { useApp, useSystemFilter } from '@/lib/app';
 import { t } from '@/textos';
 
+/**
+ * One request waiting in the inbox. "Virar tarefa" makes the task in one
+ * click (the AI writes it, or simple rules when there is no AI) and the
+ * notice follows it; nothing is asked. While the AI reads it, "Criar sem a
+ * IA" stops waiting.
+ */
 function Request({ item }: { item: InboxItem }): ReactNode {
-  const { api, snapshot, features, now, open, notify } = useApp();
-  const [organizing, setOrganizing] = useState(false);
+  const { api, snapshot, now, open, notify, setPicked } = useApp();
   const SourceIcon = SOURCE_ICON[item.source];
   const system = snapshot.systems.find((candidate) => candidate.id === item.systemId);
   const [image] = item.images ?? [];
+  const step = item.auto?.step;
+  const reading = step === 'queued' || step === 'organizing';
 
-  async function organize(): Promise<void> {
-    setOrganizing(true);
-    try {
-      await api.organizeInboxItem(item.id);
-    } finally {
-      setOrganizing(false);
-    }
+  function makeTask(withoutAi = false): void {
+    // The notice in the corner follows it: being read, made into a task, with "Abrir tarefa".
+    setPicked(item.id);
+    void api.makeTask(item.id, withoutAi ? { withoutAi } : undefined);
   }
 
   async function discard(): Promise<void> {
@@ -69,41 +72,43 @@ function Request({ item }: { item: InboxItem }): ReactNode {
         </button>
       ) : null}
 
-      {item.suggestion ? (
-        <div className="flex flex-col gap-2 rounded-md bg-accent p-4">
-          <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-accent-foreground">
-            <Sparkles aria-hidden className="size-4" />
-            {t.inbox.suggestion}
+      {/* What the app is doing with it, or what it found: always on the page, so a change is announced. */}
+      <div aria-live="polite">
+        {reading ? (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            {step === 'organizing' ? (
+              <LoaderCircle aria-hidden className="size-4 shrink-0 animate-spin text-primary" />
+            ) : (
+              <Clock aria-hidden className="size-4 shrink-0" />
+            )}
+            {step === 'organizing' ? t.inbox.working : t.inbox.queued}
           </p>
-          <p className="font-semibold">{item.suggestion.title}</p>
-          <p className="text-muted-foreground">{item.suggestion.summary}</p>
-          <ul className="flex flex-col gap-1">
-            {item.suggestion.acceptance.map((line) => (
-              <li key={line} className="flex items-start gap-2">
-                <Check aria-hidden className="mt-1 size-4 shrink-0 text-muted-foreground" />
-                <span>{line}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+        ) : step === 'not-a-request' ? (
+          <p className="rounded-md bg-muted px-3.5 py-2.5 text-sm">{t.inbox.notARequest(item.auto?.why)}</p>
+        ) : step === 'failed' && item.auto?.why ? (
+          <p className="rounded-md bg-warning-soft px-3.5 py-2.5 text-sm">{item.auto.why}</p>
+        ) : null}
+      </div>
 
       <footer className="flex flex-wrap items-center gap-2">
-        <Button variant="primary" onClick={() => open({ kind: 'convert', inboxId: item.id })}>
-          {t.inbox.convert}
-        </Button>
-        <Button icon={<ListChecks aria-hidden className="size-4" />} onClick={() => open({ kind: 'attach', inboxId: item.id })}>
-          {t.pending.attach}
-        </Button>
-        {item.suggestion || !features.organize ? null : (
-          <Button busy={organizing} icon={<Sparkles aria-hidden className="size-4" />} onClick={organize}>
-            {organizing ? t.inbox.organizing : t.inbox.organize}
+        {/* Keyed, so one button never turns into the other on screen. */}
+        {reading ? (
+          <Button key="without-ai" onClick={() => makeTask(true)}>
+            {t.inbox.withoutAi}
           </Button>
+        ) : (
+          <>
+            <Button key="make" variant="primary" onClick={() => makeTask()}>
+              {t.inbox.convert}
+            </Button>
+            <Button icon={<ListChecks aria-hidden className="size-4" />} onClick={() => open({ kind: 'attach', inboxId: item.id })}>
+              {t.pending.attach}
+            </Button>
+            <Button variant="ghost" onClick={discard}>
+              {t.inbox.discard}
+            </Button>
+          </>
         )}
-        <Button variant="ghost" onClick={discard}>
-          {t.inbox.discard}
-        </Button>
-        {item.suggestion || !features.organize ? null : <span className="text-caption text-muted-foreground">{t.common.aiCost}</span>}
       </footer>
     </Panel>
   );

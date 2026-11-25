@@ -10,7 +10,6 @@ export type Overlay =
   /** `pasted` is text that came from the clipboard, to start the request from. */
   | { kind: 'capture'; pasted?: string }
   | { kind: 'search' }
-  | { kind: 'convert'; inboxId: string }
   | { kind: 'attach'; inboxId: string }
   | { kind: 'image'; image: CapturedImage; caption: string }
   /** The stand-in for picking from the screen, where the app cannot see it. */

@@ -3,7 +3,7 @@ import { useApp } from '@/lib/app';
 import { PickDemoDialog } from '@/components/pick';
 import { PromoteDialog, RunDialog } from './delivery';
 import { AttachDialog, ImageDialog } from './pending';
-import { CaptureDialog, ConvertDialog } from './requests';
+import { CaptureDialog } from './requests';
 import { SearchDialog } from './search';
 import { StartDialog } from './work';
 import { PasteVariablesDialog } from '@/screens/variables';
@@ -19,8 +19,6 @@ export function Overlays(): ReactNode {
       return <CaptureDialog pasted={overlay.pasted} />;
     case 'search':
       return <SearchDialog />;
-    case 'convert':
-      return <ConvertDialog key={overlay.inboxId} inboxId={overlay.inboxId} />;
     case 'attach':
       return <AttachDialog key={overlay.inboxId} inboxId={overlay.inboxId} />;
     case 'image':

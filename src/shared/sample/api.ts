@@ -10,6 +10,7 @@ import * as change from '../state/transitions';
 import type { ChangeContext, Changed } from '../state/transitions';
 import { createFakeServices } from './fake-services';
 import { buildSampleSnapshot, cardOf } from './snapshot';
+import { t } from '../textos';
 
 /** The sample can do everything: what it shows depends only on what is connected in it. */
 const EVERYTHING = new Proxy({} as Record<FeatureId, boolean>, { get: () => true });
@@ -46,6 +47,12 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     const before = snapshot;
     const next = { ...snapshot, ...patch };
     snapshot = patch.connections ? { ...next, features: featuresOf(next.connections, EVERYTHING) } : next;
+    // Here what the organizer writes also shows on the Agentes screen.
+    if (snapshot.tasks !== before.tasks) {
+      const known = new Set(before.tasks.map((task) => task.id));
+      const written = snapshot.tasks.filter((task) => !known.has(task.id) && task.origin?.draftBy === 'ai');
+      if (written.length > 0) snapshot = { ...snapshot, agentActivity: [...written.map(organizerDid), ...snapshot.agentActivity] };
+    }
     for (const listener of listeners) listener();
     // Turned on, or a connection came back: what waits in Automático's line may go on.
     if (snapshot.settings.automatic !== before.settings.automatic || snapshot.features.organize !== before.features.organize) {
@@ -57,7 +64,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
 
   // Connecting, the pre-validation, the second brain and Automático run the same code as the real app, with stand-ins outside.
   const services = createFakeServices({ delayMs: options.agentDelayMs ?? 900, projects: () => snapshot.azureProjects });
-  const { dispose: _stop, organizeInboxItem: organizeWithAi, ...connected } = connectedActions({
+  const { dispose: _stop, ...connected } = connectedActions({
     read: () => snapshot,
     write: (next) => update(next),
     context,
@@ -66,8 +73,14 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
   });
   const automatic = autoActions({ read: () => snapshot, write: (next) => update(next), context, services, connected });
 
-  /** How the card would look in Azure: the same fields the real preview shows. */
-  function previewOf(draft: Parameters<HarnessApi['previewCard']>[1]): CardPreview {
+  /** What the organizer did, for the Agentes screen. */
+  function organizerDid(task: Task): AgentActivity {
+    const whose = task.requestedBy ? `o pedido de ${task.requestedBy}` : 'um pedido';
+    return { id: nextId('act'), agentId: 'organizer', at: stamp(), summary: `Leu ${whose} e escreveu a tarefa “${task.title}”.`, outcome: 'ok' };
+  }
+
+  /** How the task's card would look in Azure: the same fields the real preview shows. */
+  function previewOf(draft: Pick<Task, 'title' | 'summary' | 'acceptance' | 'systemId' | 'priority' | 'dueOn'>): CardPreview {
     const system = snapshot.systems.find((candidate) => candidate.id === draft.systemId) ?? snapshot.systems[0];
     const project = system?.cards.azureProject ?? '';
     const board = system?.cards.board ?? '';
@@ -187,18 +200,6 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
 
     async discardInboxItem(id) {
       update(change.discardInboxItem(snapshot, id));
-    },
-
-    async organizeInboxItem(id) {
-      // The same organizer as the real app, with a pretend AI; here it also shows on the Agentes screen.
-      const item = snapshot.inbox.find((candidate) => candidate.id === id);
-      if (!item || item.suggestion) return;
-      await organizeWithAi(id);
-      const suggestion = snapshot.inbox.find((candidate) => candidate.id === id)?.suggestion;
-      if (!suggestion) return;
-      const whose = item.from ? `o pedido de ${item.from}` : 'um pedido';
-      const activity: AgentActivity = { id: nextId('act'), agentId: 'organizer', at: stamp(), summary: `Leu ${whose} e sugeriu o card “${suggestion.title}”.`, outcome: 'ok' };
-      update({ agentActivity: [activity, ...snapshot.agentActivity] });
     },
 
     async convertInboxItem(id, draft) {
@@ -353,9 +354,25 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
       update(setSecretPresence(snapshot, name, value !== null && value.trim() !== ''));
     },
 
-    async previewCard(_inboxId, draft) {
+    async previewCard(taskId) {
+      const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
+      if (!task) throw new Error(`Unknown task "${taskId}".`);
       await wait(agentDelayMs / 3);
-      return previewOf(draft);
+      return previewOf(task);
+    },
+
+    async createCard(taskId) {
+      const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
+      if (!task || task.cardId !== undefined) return;
+      await wait(agentDelayMs / 3);
+      // The sample pretends Azure answered with the next card number.
+      const cardId = Math.max(0, ...snapshot.tasks.map((each) => each.cardId ?? 0)) + 1;
+      updateTask(taskId, (current) => ({
+        ...current,
+        cardId,
+        card: cardOf(cardId, current.stage),
+        history: [{ at: stamp(), text: t.cardBlock.created(cardId) }, ...current.history],
+      }));
     },
   };
 }

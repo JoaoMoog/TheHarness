@@ -23,7 +23,7 @@ const DEFAULT_CREDITS = 50;
 /** What the AI can read for a task of this system, or why it can read nothing. */
 export function readableCode(systemId: string | undefined, snapshot: Snapshot): { names: string[]; why: string | null } {
   const system = snapshot.systems.find((candidate) => candidate.id === systemId);
-  if (!system) return { names: [], why: t.convert.prevalidateNoSystem };
+  if (!system) return { names: [], why: t.auto.waiting.system };
   if (!system.aiAllowed) return { names: [], why: t.prevalidation.problem['not-allowed'] };
   const names = snapshot.repositories
     .filter((repository) => system.repositoryIds.includes(repository.id) && repository.localPath)

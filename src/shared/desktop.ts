@@ -17,7 +17,6 @@ const LISTED_METHODS = [
   'addInboxItem',
   'editInboxItem',
   'discardInboxItem',
-  'organizeInboxItem',
   'convertInboxItem',
   'makeTask',
   'undoTask',
@@ -56,6 +55,7 @@ const LISTED_METHODS = [
   'refreshCards',
   'seenCard',
   'previewCard',
+  'createCard',
 ] as const satisfies readonly DataMethod[];
 
 export const DATA_METHODS: readonly DataMethod[] = LISTED_METHODS;
