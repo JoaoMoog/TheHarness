@@ -469,6 +469,8 @@ export interface Connection {
   problem?: { kind: ConnectionProblemKind; detail?: string };
   /** When the connection last worked. */
   checkedAt?: string;
+  /** Azure: when the person's cards were last read. Absent until the first time, which brings them in quietly. */
+  cardsReadAt?: string;
 }
 
 /** A project the signed-in person can see in Azure DevOps. */

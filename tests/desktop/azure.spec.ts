@@ -16,7 +16,7 @@ import type { Launched } from './app';
 
 interface FakeAzure {
   org: string;
-  calls: Array<{ path: string; auth: string | null }>;
+  calls: Array<{ method: string; path: string; auth: string | null }>;
   close(): Promise<void>;
 }
 
@@ -114,6 +114,21 @@ test('Conectar signs in through the Azure CLI, finds the projects and makes syst
   // "Testar" proves it still works, without a new sign-in.
   await card.getByRole('button', { name: 'Testar' }).click();
   await expect(window.getByText('Azure DevOps: conexão funcionando.')).toBeVisible();
+
+  // The person's cards come in as tasks; the first time quietly, with no "Card novo".
+  await go(window, '#tarefas');
+  await window.getByRole('button', { name: 'Atualizar cards' }).click();
+  await expect(window.getByRole('status')).toContainText('Cards atualizados.');
+  await expect(window.getByRole('region', { name: 'Fazendo' }).getByRole('link', { name: /Boleto com juros errados/ })).toBeVisible();
+  await expect(window.getByRole('region', { name: 'A fazer' }).getByRole('link', { name: /Tela de extrato lenta/ })).toBeVisible();
+  await expect
+    .poll(async () => (await keptState(dataDir)).tasks.map((task) => [task.cardId, task.stage, task.card?.category, task.card?.arrivedAt ?? null]))
+    .toEqual([
+      [102, 'todo', 'proposed', null],
+      [101, 'doing', 'in-progress', null],
+    ]);
+  // Asked with a query sent by POST, then read: only reads.
+  expect(fake.calls.filter((call) => call.method !== 'GET').map((call) => [call.method, call.path.split('/').slice(2).join('/')])).toEqual([['POST', 'Pagamentos/_apis/wit/wiql']]);
 
   // The next start finds it all where it was.
   await launched.app.close();

@@ -761,7 +761,15 @@ export function buildSampleSnapshot(now: Date): Snapshot {
     aiUsage: { used: 312, allowance: 1900 },
     connections: [
       { id: 'copilot', status: 'connected', account: 'voce-empresa', method: 'gh', detail: 'Plano Business', checkedAt: minutesAgo(now, 50) },
-      { id: 'azure', status: 'connected', account: 'voce@empresa.com.br', method: 'az', detail: 'dev.azure.com/empresa', checkedAt: minutesAgo(now, 50) },
+      {
+        id: 'azure',
+        status: 'connected',
+        account: 'voce@empresa.com.br',
+        method: 'az',
+        detail: 'dev.azure.com/empresa',
+        checkedAt: minutesAgo(now, 50),
+        cardsReadAt: minutesAgo(now, 5),
+      },
       { id: 'folders', status: 'connected', detail: 'D:\\projetos', checkedAt: minutesAgo(now, 50) },
       { id: 'teams', status: 'manual', detail: '' },
     ],

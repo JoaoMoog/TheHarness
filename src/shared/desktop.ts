@@ -147,7 +147,7 @@ export interface DesktopBridge {
  * `not-a-request`; `saved` while it waits in the inbox for the person;
  * `already` when everything picked had been filed before.
  */
-export type NoticeStage = 'saved' | 'working' | 'not-a-request' | 'follow-up' | 'task' | 'already';
+export type NoticeStage = 'saved' | 'working' | 'not-a-request' | 'follow-up' | 'task' | 'card' | 'already';
 
 /** What the little window in the corner (and the notice inside the app) shows about a request just picked. */
 export interface NoticeState {
@@ -165,7 +165,7 @@ export interface NoticeState {
   needsText: boolean;
   /** `not-a-request`, or `saved` after Automático could not read it: why, in a sentence. */
   why?: string;
-  /** `follow-up` and `task`: the task it is part of now. */
+  /** `follow-up`, `task` and `card`: the task it is part of now. */
   task?: { id: string; title: string; system?: string };
   /** `task`: the systems to choose from, when nobody knows which one it is. */
   systems?: Array<{ id: string; name: string }>;

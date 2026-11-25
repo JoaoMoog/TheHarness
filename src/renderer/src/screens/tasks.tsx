@@ -1,7 +1,8 @@
-import { CalendarClock, ChevronRight, Flag, Inbox, ListChecks } from 'lucide-react';
+import { CalendarClock, ChevronRight, Flag, Inbox, ListChecks, RefreshCw } from 'lucide-react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Task, TaskStage } from '@shared/domain';
-import { dueInfo } from '@shared/format/dates';
+import { dueInfo, timeAgo } from '@shared/format/dates';
 import type { DueInfo } from '@shared/format/dates';
 import { boardStages } from '@shared/rules/features';
 import { byUrgency } from '@shared/rules/order';
@@ -185,6 +186,32 @@ function Column({
   );
 }
 
+/** "Atualizar cards": reads the person's cards from Azure now, instead of waiting for the next check. */
+function RefreshCards(): ReactNode {
+  const { api, notify } = useApp();
+  const [busy, setBusy] = useState(false);
+
+  async function refresh(): Promise<void> {
+    setBusy(true);
+    const before = new Set(api.getSnapshot().tasks.map((task) => task.id));
+    try {
+      await api.refreshCards();
+      const arrived = api.getSnapshot().tasks.filter((task) => !before.has(task.id) && task.card?.arrivedAt).length;
+      notify(arrived > 0 ? t.cards.newOnes(arrived) : t.cards.refreshed);
+    } catch {
+      // What went wrong shows on the Azure connection.
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Button busy={busy} icon={<RefreshCw aria-hidden className="size-4" />} onClick={() => void refresh()}>
+      {busy ? t.cards.refreshing : t.cards.refresh}
+    </Button>
+  );
+}
+
 export function TasksScreen(): ReactNode {
   const { snapshot, features, now, systemId } = useApp();
   const inSystem = useSystemFilter();
@@ -199,10 +226,21 @@ export function TasksScreen(): ReactNode {
   const doing = inStage('doing');
   const done = inStage('done');
   const requests = snapshot.inbox.filter((item) => item.systemId === undefined || inSystem(item.systemId)).length;
+  const readAt = snapshot.connections.find((connection) => connection.id === 'azure')?.cardsReadAt;
 
   return (
     <>
-      <ScreenHeader title={t.tasks.title} intro={t.tasks.count(open.length)} />
+      <ScreenHeader
+        title={t.tasks.title}
+        intro={
+          <>
+            {t.tasks.count(open.length)}
+            {/* When the cards were last read from Azure, where cards come in. */}
+            {features.cards && readAt ? <span className="block text-caption">{t.cards.checked(timeAgo(readAt, now))}</span> : null}
+          </>
+        }
+        actions={features.cards ? <RefreshCards /> : undefined}
+      />
       <div className={cx('grid items-start gap-4 md:grid-cols-2', stages.length > 2 && 'xl:grid-cols-4')}>
         {stages.map((stage) => (
           <Column

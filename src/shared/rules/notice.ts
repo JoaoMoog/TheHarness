@@ -69,6 +69,24 @@ export function noticeStateOf(snapshot: Snapshot, requestId: string): NoticeStat
     };
   }
 
+  // A card that came from Azure: the notice is about its task.
+  const fromCard = snapshot.tasks.find((candidate) => candidate.id === requestId && candidate.card && !candidate.origin);
+  if (fromCard) {
+    const cardSystem = snapshot.systems.find((candidate) => candidate.id === fromCard.systemId);
+    return {
+      id: fromCard.id,
+      stage: 'card',
+      text: fromCard.summary,
+      tasks: [],
+      needsText: false,
+      task: { id: fromCard.id, title: fromCard.title, ...(cardSystem ? { system: cardSystem.name } : {}) },
+      systems: cardSystem ? undefined : snapshot.systems.map(({ id, name }) => ({ id, name })),
+      prevalidation: readingOf(fromCard),
+      ...(cardSystem || snapshot.systems.length === 0 ? {} : { waiting: 'system' as const }),
+      canUndo: false,
+    };
+  }
+
   const task = snapshot.tasks.find((candidate) => candidate.origin?.request.id === requestId);
   if (!task?.origin) return null;
   const { request: origin } = task.origin;
@@ -100,8 +118,18 @@ export function readByAutomatic(before: Pick<Snapshot, 'tasks'>, after: Pick<Sna
   const was = new Map(before.tasks.map((task) => [task.id, task.prevalidation]));
   return after.tasks.flatMap((task) => {
     const run = task.prevalidation;
-    if (!task.origin || !run?.automatic || run.status !== 'done') return [];
+    if (!run?.automatic || run.status !== 'done') return [];
+    // What the notice is about: the request a task came from, or the task of a card.
+    const about = task.origin?.request.id ?? (task.card ? task.id : undefined);
+    if (about === undefined) return [];
     const earlier = was.get(task.id);
-    return earlier?.runId === run.runId && earlier.status === 'done' ? [] : [task.origin.request.id];
+    return earlier?.runId === run.runId && earlier.status === 'done' ? [] : [about];
   });
+}
+
+/** The tasks of cards that just arrived from Azure: the notice says so when the person is not looking. */
+export function cardsArrived(before: Pick<Snapshot, 'tasks'>, after: Pick<Snapshot, 'tasks'>): string[] {
+  if (before.tasks === after.tasks) return [];
+  const known = new Set(before.tasks.map((task) => task.id));
+  return after.tasks.filter((task) => !known.has(task.id) && task.card?.arrivedAt).map((task) => task.id);
 }

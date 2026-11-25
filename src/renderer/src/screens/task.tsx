@@ -451,7 +451,8 @@ function Request({ task }: { task: Task }): ReactNode {
         title={t.tasks.detail.whatWasAsked}
         id="task-asked-title"
         action={
-          editing ? null : (
+          // A card's text is Azure's: it is changed there.
+          editing || task.card ? null : (
             <Button ref={opener} size="sm" variant="ghost" icon={<PencilLine aria-hidden className="size-4" />} onClick={() => setEditing(true)}>
               {t.tasks.detail.fix}
             </Button>
@@ -462,7 +463,8 @@ function Request({ task }: { task: Task }): ReactNode {
         <TaskFields task={task} onDone={done} />
       ) : (
         <div className="flex flex-col gap-4 px-5 pb-5">
-          <p>{task.summary}</p>
+          {task.card ? <p className="text-caption text-muted-foreground">{t.cards.fromAzure}</p> : null}
+          <p className="whitespace-pre-line">{task.summary}</p>
           {task.acceptance.length > 0 ? (
             <div>
               <h3 className="text-sm font-semibold">{t.tasks.detail.acceptance}</h3>

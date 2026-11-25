@@ -1,6 +1,7 @@
 import type { CardPreview, HarnessApi, PromoteInput, RunPipelineInput, Snapshot } from '../api';
 import type { AgentActivity, AgentId, PipelineRun, Promotion, Task } from '../domain';
 import { autoActions } from '../engine/auto';
+import { cardActions } from '../engine/cards';
 import { connectedActions } from '../engine/connected';
 import { setSecretPresence } from '../state/connected';
 import { featuresOf } from '../rules/features';
@@ -72,6 +73,8 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     progressEveryMs: 0,
   });
   const automatic = autoActions({ read: () => snapshot, write: (next) => update(next), context, services, connected });
+  // Cards come in the same way as in the app, from the pretend Azure.
+  const cards = cardActions({ read: () => snapshot, write: (next) => update(next), context, services, arrived: (taskIds) => automatic.cardsArrived(taskIds) });
 
   /** What the organizer did, for the Agentes screen. */
   function organizerDid(task: Task): AgentActivity {
@@ -345,9 +348,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
 
     ...connected,
 
-    async refreshCards() {
-      await wait(agentDelayMs / 2);
-    },
+    refreshCards: cards.refreshCards,
 
     async setSecret(name, value) {
       // The sample keeps nothing: it only notes that a value was given.

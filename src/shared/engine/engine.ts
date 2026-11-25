@@ -5,6 +5,7 @@ import { interruptAll, setSecretPresence } from '../state/connected';
 import * as change from '../state/transitions';
 import type { ChangeContext, Changed } from '../state/transitions';
 import { autoActions } from './auto';
+import { cardActions } from './cards';
 import { connectedActions } from './connected';
 import { toPersisted, toSnapshot } from './persisted';
 import type { PersistedState } from './persisted';
@@ -151,6 +152,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
 
   const connected = connectedActions({ read: () => snapshot, write: update, context, services });
   const automatic = autoActions({ read: () => snapshot, write: update, context, services, connected });
+  const cards = cardActions({ read: () => snapshot, write: update, context, services, arrived: (taskIds) => automatic.cardsArrived(taskIds) });
   // What was in Automático's line when the app closed goes on; what was cut short is said so.
   automatic.resume();
 
@@ -232,7 +234,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       automatic.dispose();
       connected.dispose();
     },
-    refreshCards: refuse('refreshCards'),
+    refreshCards: cards.refreshCards,
     previewCard: refuse('previewCard'),
     createCard: refuse('createCard'),
 

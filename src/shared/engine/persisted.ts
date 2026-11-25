@@ -52,6 +52,7 @@ export interface KeptConnection {
   method?: ConnectionMethod;
   detail?: string;
   checkedAt?: string;
+  cardsReadAt?: string;
 }
 
 export interface PersistedState {
@@ -369,6 +370,7 @@ function keptConnection(value: unknown): KeptConnection[] {
       method: oneOf(value['method'], METHODS),
       detail: optionalText(value['detail']),
       checkedAt: optionalText(value['checkedAt']),
+      cardsReadAt: optionalText(value['cardsReadAt']),
     }),
   ];
 }
@@ -545,6 +547,7 @@ export function connectionsOf(kept: readonly KeptConnection[], available: Readon
       method: last?.method,
       detail: last?.detail ?? '',
       checkedAt: last?.checkedAt,
+      cardsReadAt: last?.cardsReadAt,
     });
   });
 }
@@ -618,6 +621,7 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
                 method: connection.method,
                 detail: connection.detail || undefined,
                 checkedAt: connection.checkedAt,
+                cardsReadAt: connection.cardsReadAt,
               }),
             ]
         : [],

@@ -4,7 +4,7 @@ import type { Display } from 'electron';
 import type { Snapshot } from '@shared/api';
 import { CHANNELS, ROLE_ARGUMENT } from '@shared/desktop';
 import type { NoticeState } from '@shared/desktop';
-import { noticeStateOf, readByAutomatic } from '@shared/rules/notice';
+import { cardsArrived, noticeStateOf, readByAutomatic } from '@shared/rules/notice';
 import { data } from '../data';
 import { loadPage } from '../pages';
 
@@ -140,7 +140,7 @@ function listen(): void {
     push();
   });
   act(CHANNELS.noticeChooseSystem, async (_id, systemId, state) => {
-    if (state?.stage !== 'task' || !state.task || !state.systems?.some((system) => system.id === systemId)) return;
+    if ((state?.stage !== 'task' && state?.stage !== 'card') || !state.task || !state.systems?.some((system) => system.id === systemId)) return;
     await data().editTask(state.task.id, { systemId: String(systemId) });
     push();
   });
@@ -209,7 +209,8 @@ export function followAutomatic({ open, looking }: { open: (taskId: string) => v
   let before: Snapshot = data().getSnapshot();
   data().subscribe(() => {
     const after = data().getSnapshot();
-    const read = readByAutomatic(before, after);
+    // A card that just came in, or a reading of code Automático finished.
+    const read = [...cardsArrived(before, after), ...readByAutomatic(before, after)];
     before = after;
     const last = read.at(-1);
     if (last === undefined || looking()) return;

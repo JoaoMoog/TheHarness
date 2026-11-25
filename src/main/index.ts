@@ -8,6 +8,7 @@ import type { AppCommand, CaptureStatus } from '@shared/desktop';
 import { whereFiled } from '@shared/rules/request';
 import type { FiledAt } from '@shared/rules/request';
 import { t } from '@shared/textos';
+import { keepCardsFresh } from './cards';
 import { closeNotice, followAutomatic, showAlready, showNotice } from './capture/notice';
 import { cancelPicking, pickMessages, pickOnce, readerState, stopPicking, stopReader, warmUpReader } from './capture/pick';
 import type { Picked } from './capture/pick';
@@ -423,6 +424,8 @@ if (!app.requestSingleInstanceLock()) {
     if (!isSmokeRun && !isTestRun) {
       keepShortcutsInStep(window);
       keepLoginItemInStep();
+      // The person's cards, every few minutes: a test asks for them itself.
+      keepCardsFresh();
       // The two things done most often, one right-click away on the taskbar.
       if (app.isPackaged && process.platform === 'win32') {
         const task = (argument: string, title: string): Electron.Task => ({

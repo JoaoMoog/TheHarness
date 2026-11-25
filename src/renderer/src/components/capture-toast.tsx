@@ -1,4 +1,4 @@
-import { CircleCheck, Clock, Info, LoaderCircle, Sparkles, TriangleAlert, X } from 'lucide-react';
+import { CircleCheck, Clock, Info, LoaderCircle, Sparkles, SquareKanban, TriangleAlert, X } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { NoticeState } from '@shared/desktop';
@@ -126,9 +126,12 @@ export function CaptureToast({ state, onText, onAttach, onKeep, onDiscard, onUnd
     'not-a-request': { icon: <Info aria-hidden className="size-4 shrink-0 text-muted-foreground" />, text: t.notice.notARequest },
     'follow-up': { icon: <CircleCheck aria-hidden className="size-4 shrink-0 text-success" />, text: t.pending.attached(task?.title ?? '') },
     task: { icon: <CircleCheck aria-hidden className="size-4 shrink-0 text-success" />, text: t.notice.taskMade(task?.title ?? '') },
+    card: { icon: <SquareKanban aria-hidden className="size-4 shrink-0 text-primary" />, text: t.notice.cardArrived(task?.title ?? '') },
   }[stage];
   const asksForText = stage === 'saved' && state.needsText && onText;
-  const canOpen = (stage === 'task' || stage === 'follow-up') && task && onOpenTask;
+  const canOpen = (stage === 'task' || stage === 'follow-up' || stage === 'card') && task && onOpenTask;
+  // A task (or a card) shows its system, how its code reading goes, and asks for the system when nobody knows it.
+  const aboutTask = stage === 'task' || stage === 'card';
 
   return (
     <section aria-label={t.pick.region} className={box}>
@@ -136,7 +139,7 @@ export function CaptureToast({ state, onText, onAttach, onKeep, onDiscard, onUnd
         <span className="mt-0.5">{heading.icon}</span>
         <div className="min-w-0 flex-1" aria-live="polite">
           <h2 className="font-sans text-sm font-semibold">{heading.text}</h2>
-          {stage === 'task' && task?.system ? <p className="text-caption text-muted-foreground">{task.system}</p> : null}
+          {aboutTask && task?.system ? <p className="text-caption text-muted-foreground">{task.system}</p> : null}
         </div>
         <div className="-my-1">
           <CloseButton onClick={onKeep} />
@@ -149,7 +152,9 @@ export function CaptureToast({ state, onText, onAttach, onKeep, onDiscard, onUnd
       {state.count !== undefined && state.count > 1 ? <p className="-mt-1 text-caption text-muted-foreground">{t.pick.messages(state.count)}</p> : null}
       {asksForText ? (
         <WriteIt onText={onText} />
-      ) : stage === 'task' ? null : (
+      ) : stage === 'task' ? null : stage === 'card' ? (
+        state.text ? <p className="line-clamp-2 text-sm">{state.text}</p> : null
+      ) : (
         <p className="line-clamp-2 text-sm">
           {state.from ? <span className="font-semibold">{state.from}: </span> : null}
           {state.text}
@@ -157,7 +162,7 @@ export function CaptureToast({ state, onText, onAttach, onKeep, onDiscard, onUnd
       )}
       {state.why ? <p className="text-caption text-muted-foreground">{state.why}</p> : null}
 
-      {stage === 'task' ? (
+      {aboutTask ? (
         <>
           {state.prevalidation ? <Reading reading={state.prevalidation} /> : null}
           {state.waiting === 'system' && state.systems && state.systems.length > 0 && onChooseSystem ? (

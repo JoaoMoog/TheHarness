@@ -42,6 +42,8 @@ export type AutoActions = Pick<HarnessApi, 'makeTask' | 'undoTask' | 'editTask'>
   received(inboxId: string): void;
   /** A request changed: one that only had a print and now has words can be taken. `before` is how it was. */
   edited(inboxId: string, before: InboxItem | undefined): void;
+  /** Cards that just arrived from Azure, as tasks: with Automático on, their code is read too. */
+  cardsArrived(taskIds: string[]): void;
   /** Connections or settings changed: what was waiting may go on now. */
   kick(): void;
   /** At start: picks up what was in line when the app closed. */
@@ -323,8 +325,13 @@ export function autoActions(host: AutoHost): AutoActions {
       const before = taskOf(taskId);
       if (!before) throw new Error(`Unknown task "${taskId}".`);
       write(auto.editTask(read(), taskId, patch, host.context()));
-      // A system chosen for a task that was waiting for one: its code can be read now.
-      if (patch.systemId && before.origin?.waiting === 'system') readCodeOf(taskId, false);
+      // The system that was missing: its code can be read now (the person asked, by choosing it).
+      if (patch.systemId && !before.systemId && !before.prevalidation) readCodeOf(taskId, false);
+    },
+
+    cardsArrived(taskIds) {
+      if (!read().settings.automatic) return;
+      for (const taskId of taskIds) readCodeOf(taskId, true);
     },
 
     kick,

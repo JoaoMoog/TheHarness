@@ -202,3 +202,27 @@ test.describe('the pre-validation and the second brain', () => {
     await expect(page.getByRole('switch', { name: 'Automático' })).toBeChecked();
   });
 });
+
+test.describe('your cards in Azure', () => {
+  test('"Atualizar cards" brings in a card assigned to you, whose text is Azure’s', async ({ page }) => {
+    await page.goto('/#tarefas');
+    await expect(page.getByText(/Seus cards do Azure, conferidos há 5 min/)).toBeVisible();
+    await page.getByRole('button', { name: 'Atualizar cards' }).click();
+    await expect(page.getByRole('status')).toContainText('1 card novo chegou.');
+
+    const card = page.getByRole('region', { name: 'A fazer' }).getByRole('link', { name: /Exportar o extrato em CSV/ });
+    await expect(card).toBeVisible();
+    await card.click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Exportar o extrato em CSV' })).toBeVisible();
+    await expect(page.getByText('Card 5140', { exact: true })).toBeVisible();
+    const asked = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'O que foi pedido' }) });
+    await expect(asked).toContainText('O título, a descrição e os critérios vêm do card. Para mudar, mude no Azure.');
+    await expect(asked).toContainText('O financeiro quer abrir o extrato no Excel.');
+    await expect(asked.getByRole('button', { name: 'Corrigir' })).toHaveCount(0);
+
+    // Asking again brings nothing new.
+    await page.getByRole('navigation').getByRole('link', { name: 'Tarefas' }).click();
+    await page.getByRole('button', { name: 'Atualizar cards' }).click();
+    await expect(page.getByRole('status')).toContainText('Cards atualizados.');
+  });
+});

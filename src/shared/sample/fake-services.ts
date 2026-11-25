@@ -154,10 +154,26 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         await abortable(delay * 0.6);
         if (options.fail?.azure) throw new ConnectError(options.fail.azure, 'pretend failure');
       },
-      // The sample's cards are already its tasks; new ones arrive in 0.6.0.
+      // The sample's cards are already its tasks: Azure "has" one more, assigned since the last reading.
       async myCards() {
         await abortable(delay);
-        return [];
+        return [
+          {
+            id: 5140,
+            rev: 1,
+            project: 'Gestão de Demandas',
+            area: 'Gestão de Demandas\\Pagamentos',
+            type: 'User Story',
+            title: 'Exportar o extrato em CSV',
+            description: '<div>O financeiro quer abrir o extrato no Excel.</div><div>Hoje só sai em PDF.</div>',
+            acceptance: '<ul><li>O extrato tem um botão "Baixar CSV".</li><li>As colunas são as mesmas do PDF.</li></ul>',
+            state: 'New',
+            category: 'proposed',
+            priority: 2,
+            url: 'https://dev.azure.com/empresa/Gest%C3%A3o%20de%20Demandas/_workitems/edit/5140',
+            changedAt: new Date().toISOString(),
+          },
+        ];
       },
       async signOut() {},
     },
