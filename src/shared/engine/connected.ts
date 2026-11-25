@@ -495,6 +495,8 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       disposed = true;
       for (const controller of connecting.values()) controller.abort();
       connecting.clear();
+      // Said at once, so the last save before the app leaves has it: what was being read was cut short.
+      write(connected.interruptAll(read(), host.context()));
       for (const { controller } of runs.values()) controller.abort();
     },
   };

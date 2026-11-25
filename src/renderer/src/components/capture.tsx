@@ -64,7 +64,7 @@ interface Capture {
 }
 
 function useCapture(pasted?: string): Capture {
-  const { api, snapshot, systemId, open, notify } = useApp();
+  const { api, snapshot, systemId, open, notify, setPicked } = useApp();
   const start = useMemo(() => (pasted ? parsePastedRequest(pasted) : undefined), [pasted]);
 
   const [text, setText] = useState(start?.text ?? '');
@@ -133,7 +133,9 @@ function useCapture(pasted?: string): Capture {
         closeDialogThen(form, () => open({ kind: 'convert', inboxId: item.id }));
         return;
       }
-      notify(t.capture.saved);
+      // With Automático on, the notice follows the request as it becomes a task; otherwise it says it is kept.
+      if (api.getSnapshot().settings.automatic) setPicked(item.id);
+      else notify(t.capture.saved);
       // In its own window the form goes away; on a screen it stays, ready for the next one.
       closeDialogThen(form, () => field.current?.focus());
     } finally {

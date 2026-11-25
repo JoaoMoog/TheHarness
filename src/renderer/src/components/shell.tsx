@@ -19,7 +19,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { isScreenAvailable } from '@shared/rules/features';
 import { matchesShortcut } from '@shared/rules/shortcut';
-import { sectionOf } from '@shared/routes';
+import { sectionOf, taskRoute } from '@shared/routes';
 import type { Route, ScreenId } from '@shared/routes';
 import { PickButton, PickedNotice } from '@/components/pick';
 import { Problems } from '@/components/problems';
@@ -29,7 +29,7 @@ import { Separator } from '@/components/ui/separator';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Tooltip } from '@/components/ui/tooltip';
 import { useApp, useMediaQuery, useSystemFilter } from '@/lib/app';
-import { hrefFor } from '@/lib/router';
+import { hrefFor, navigate } from '@/lib/router';
 import { t } from '@/textos';
 
 type Section = Exclude<ScreenId, 'task'>;
@@ -327,7 +327,7 @@ function Corner(): ReactNode {
 }
 
 export function Shell({ route, children }: { route: Route; children: ReactNode }): ReactNode {
-  const { open, overlay, snapshot } = useApp();
+  const { api, open, overlay, snapshot } = useApp();
   const isWide = useMediaQuery('(min-width: 64rem)');
   const captureShortcut = snapshot.settings.captureShortcut;
 
@@ -353,11 +353,17 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   useEffect(
     () =>
       window.desktop?.onCommand((command) => {
+        if (typeof command === 'object' && command.kind === 'open-task') {
+          // "Abrir tarefa" in the corner notice.
+          const task = api.getSnapshot().tasks.find((candidate) => candidate.id === command.taskId);
+          if (task) navigate(taskRoute(task));
+          return;
+        }
         if (command !== 'capture') return;
         summoned.current = true;
         open({ kind: 'capture' });
       }),
-    [open],
+    [api, open],
   );
   useEffect(() => {
     if (overlay !== null || !summoned.current) return;

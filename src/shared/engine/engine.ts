@@ -100,11 +100,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     ...(services.ai ? (['copilot'] as const) : []),
     ...(services.repos ? (['folders'] as const) : []),
   ]);
-  // Nothing is running when the app starts: a pre-validation left "running" was cut short when it closed.
-  let snapshot: Snapshot = interruptAll(toSnapshot(loaded.state, loaded.problems, available, now(), options.secretsKept), {
-    now: now().toISOString(),
-    newId,
-  });
+  let snapshot: Snapshot = toSnapshot(loaded.state, loaded.problems, available, now(), options.secretsKept);
   /** What a newer version of the app wrote at the top of the file: written back as it was. */
   const extra = loaded.state.extra;
   const listeners = new Set<() => void>();
@@ -149,6 +145,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const refuse = (what: string) => async (): Promise<never> => {
     throw new NotAvailableError(what);
   };
+
+  // Nothing is running when the app starts: a pre-validation left "running" was cut short when it closed. The file says so too.
+  update(interruptAll(snapshot, context()));
 
   const connected = connectedActions({ read: () => snapshot, write: update, context, services });
   const automatic = autoActions({ read: () => snapshot, write: update, context, services, connected });

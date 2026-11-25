@@ -8,7 +8,7 @@ import type { AppCommand, CaptureStatus } from '@shared/desktop';
 import { whereFiled } from '@shared/rules/request';
 import type { FiledAt } from '@shared/rules/request';
 import { t } from '@shared/textos';
-import { closeNotice, showAlready, showNotice } from './capture/notice';
+import { closeNotice, followAutomatic, showAlready, showNotice } from './capture/notice';
 import { cancelPicking, pickMessages, pickOnce, readerState, stopPicking, stopReader, warmUpReader } from './capture/pick';
 import type { Picked } from './capture/pick';
 import { data, dataKept, openData, sayProblem, wireData } from './data';
@@ -403,6 +403,16 @@ if (!app.requestSingleInstanceLock()) {
     mainWindow = window;
     wireData(window, { pickFromScreen: () => void runPick(window, 'file') });
     wireCapture(window);
+    followAutomatic({
+      // "Abrir tarefa" in the corner: the app comes up on that task, and stays.
+      open: (taskId) => {
+        if (window.isDestroyed()) return;
+        calledFrom = null;
+        bringUp(window);
+        window.webContents.send(CHANNELS.appCommand, { kind: 'open-task', taskId } satisfies AppCommand);
+      },
+      looking: () => !window.isDestroyed() && window.isVisible() && window.isFocused(),
+    });
     ipcMain.on(CHANNELS.appCommandDone, (event) => {
       if (window.isDestroyed() || event.sender.id !== window.webContents.id) return;
       // What the shortcut opened is closed: the app goes back to where it was, and so does the person.
@@ -439,10 +449,20 @@ if (!app.requestSingleInstanceLock()) {
 
   // Nothing typed in the last instant is lost: the app leaves only when it is on the disk.
   let kept = false;
+  let stopped = false;
   app.on('before-quit', (event) => {
     leaving = true;
     if (kept) return;
     event.preventDefault();
+    // What the AI is doing stops; a reading of code cut short says so when the app opens again.
+    if (!stopped) {
+      stopped = true;
+      try {
+        data().dispose();
+      } catch {
+        // The data never opened: there is nothing under way.
+      }
+    }
     // Kept or not, the app leaves: a disk that cannot be written must not keep it open for ever.
     void dataKept()
       .catch(() => undefined)

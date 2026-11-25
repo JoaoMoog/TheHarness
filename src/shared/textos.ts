@@ -213,6 +213,22 @@ export const t = {
     failed: 'Não deu para entender este pedido agora. Clique em "Virar tarefa" para tentar de novo.',
     edited: 'Tarefa editada.',
   },
+  /** The notice that follows a request just picked: in the corner of the screen, or inside the app. */
+  notice: {
+    working: 'Entendendo o pedido…',
+    notARequest: 'Não parece um pedido',
+    taskMade: (title: string) => `Tarefa criada: ${title}`,
+    queued: 'Na fila para ler o código.',
+    reading: 'Lendo o código…',
+    ready: (questions: number, askTo: string | undefined) =>
+      questions === 0
+        ? 'Pré-validação pronta.'
+        : `Pré-validação pronta: ${plural(questions, '1 dúvida', `${questions} dúvidas`)}${askTo ? ` para ${askTo}` : ''}.`,
+    ended: 'A leitura do código parou antes do fim. Veja na tarefa.',
+    whichSystem: 'Qual sistema?',
+    openTask: 'Abrir tarefa',
+    makeTask: 'Virar tarefa',
+  },
   pick: {
     button: 'Pegar mensagem',
     demoTitle: 'Pegar mensagem',

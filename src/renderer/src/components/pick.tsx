@@ -1,10 +1,10 @@
 import { Check, MousePointerClick } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { combinePieces } from '@shared/capture/combine';
-import type { CapturedImage } from '@shared/domain';
-import { tasksToOffer } from '@shared/rules/pending';
+import { noticeStateOf } from '@shared/rules/notice';
 import { whereFiled } from '@shared/rules/request';
+import { taskRoute } from '@shared/routes';
 import { messagePicture } from '@shared/sample/picture';
 import { CaptureToast, NOTICE_MS, UNDO_MS } from '@/components/capture-toast';
 import { Button, CancelButton, Modal, closeDialogThen, cx } from '@/components/kit';
@@ -36,43 +36,40 @@ export function PickButton({ compact = false, className }: { compact?: boolean; 
 
 /* ------------------------------------------------------- the corner notice */
 
-/** Shows the notice for the message just picked, and takes it away in time. */
+/** Shows the notice for the request just picked (or written, with Automático on), and takes it away in time. */
 export function PickedNotice(): ReactNode {
   const { picked } = useApp();
-  // Keyed by the message: a second pick while the first notice is still up starts from scratch.
-  return picked ? <NoticeFor key={picked} inboxId={picked} /> : null;
+  // Keyed by the request: a second one while the first notice is still up starts from scratch.
+  return picked ? <NoticeFor key={picked} requestId={picked} /> : null;
 }
 
-interface Shown {
-  id: string;
-  text: string;
-  from?: string;
-  image?: CapturedImage;
-  count: number;
-}
-
-function NoticeFor({ inboxId }: { inboxId: string }): ReactNode {
+/** The same notice as in the corner of the screen, following the request wherever it goes. */
+function NoticeFor({ requestId }: { requestId: string }): ReactNode {
   const { api, snapshot, setPicked } = useApp();
-  const [attachedTo, setAttachedTo] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
-  // What was picked, kept while the notice is up even after it left the inbox.
-  const shown = useRef<Shown | null>(null);
-
-  const item = snapshot.inbox.find((candidate) => candidate.id === inboxId);
-  if (item && !shown.current) {
-    shown.current = { id: item.id, text: item.text, from: item.from, image: item.images?.[0], count: item.images?.length ?? 1 };
-  }
-
+  /** The person filed it with a click: "undo" stays on offer only a short while. */
+  const [filed, setFiled] = useState(false);
+  const state = noticeStateOf(snapshot, requestId);
   const dismiss = useCallback(() => setPicked(null), [setPicked]);
 
+  // Each new stage gets its own time on show; while the app is still reading the request, it stays.
+  const moment = state ? `${state.stage}:${state.prevalidation?.status ?? ''}` : '';
+  const working = state?.stage === 'working';
+  const quick = filed && state?.stage === 'follow-up';
   useEffect(() => {
-    if (paused) return;
-    const timer = setTimeout(dismiss, attachedTo === null ? NOTICE_MS : UNDO_MS);
+    if (paused || working || !moment) return;
+    const timer = setTimeout(dismiss, quick ? UNDO_MS : NOTICE_MS);
     return () => clearTimeout(timer);
-  }, [paused, attachedTo, dismiss]);
+  }, [paused, working, quick, moment, dismiss]);
 
-  const current = shown.current;
-  if (!current) return null;
+  // Discarded, or gone some other way: nothing is left to show.
+  const gone = state === null;
+  useEffect(() => {
+    if (gone) dismiss();
+  }, [gone, dismiss]);
+
+  if (!state) return null;
+  const task = state.task;
 
   return (
     <div
@@ -83,19 +80,26 @@ function NoticeFor({ inboxId }: { inboxId: string }): ReactNode {
       onBlur={() => setPaused(false)}
     >
       <CaptureToast
-        text={current.text}
-        from={current.from}
-        image={current.image}
-        count={current.count}
-        tasks={tasksToOffer(snapshot, current.from).map((task) => ({ id: task.id, title: task.title }))}
-        attachedTo={attachedTo ?? undefined}
+        state={state}
+        onText={(text) => void api.editInboxItem(requestId, { text })}
         onAttach={(taskId) => {
-          const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
-          void api.attachRequestToTask(current.id, taskId).then(() => setAttachedTo(task?.title ?? ''));
+          setFiled(true);
+          void api.attachRequestToTask(requestId, taskId);
         }}
-        onUndo={() => void api.detachPending(current.id).then(() => setAttachedTo(null))}
+        onUndo={() => {
+          setFiled(false);
+          if (state.stage === 'follow-up') void api.detachPending(requestId);
+          else if (task) void api.undoTask(task.id);
+        }}
         onKeep={dismiss}
-        onDiscard={() => void api.discardInboxItem(current.id).then(dismiss)}
+        onDiscard={() => void api.discardInboxItem(requestId).then(dismiss)}
+        onMakeTask={() => void api.makeTask(requestId)}
+        onChooseSystem={(systemId) => task && void api.editTask(task.id, { systemId })}
+        onOpenTask={() => {
+          const found = snapshot.tasks.find((candidate) => candidate.id === task?.id);
+          if (found) navigate(taskRoute(found));
+          dismiss();
+        }}
       />
     </div>
   );

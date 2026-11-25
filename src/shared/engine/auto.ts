@@ -193,6 +193,10 @@ export function autoActions(host: AutoHost): AutoActions {
 
   /* ------------------------------------------------- reading the code */
 
+  /** No code can be read at all: the AI is not connected, or the repositories on this computer are not. */
+  const unreadable = (snapshot: Snapshot): 'ai-off' | 'no-code' | undefined =>
+    !services.ai || !snapshot.features.organize ? 'ai-off' : !snapshot.features.prevalidate ? 'no-code' : undefined;
+
   /**
    * After a task is made: its code is read when nothing stops it. A click
    * starts it at once; Automático puts it in its own line, within the day's
@@ -204,7 +208,7 @@ export function autoActions(host: AutoHost): AutoActions {
     if (!task) return;
     // While the connection is being fixed, Automático's reading waits in line for it.
     const waitsForAi = automatic && aiPaused(snapshot);
-    const blocker = !services.ai || (!snapshot.features.prevalidate && !waitsForAi) ? 'ai-off' : prevalidationBlocker(snapshot, task.systemId);
+    const blocker = waitsForAi ? prevalidationBlocker(snapshot, task.systemId) : unreadable(snapshot) ?? prevalidationBlocker(snapshot, task.systemId);
     if (blocker) {
       write(auto.noteWaiting(snapshot, taskId, blocker));
       return;
@@ -236,8 +240,8 @@ export function autoActions(host: AutoHost): AutoActions {
       .filter((task) => task.prevalidation?.status === 'queued')
       .sort((a, b) => (a.prevalidation?.startedAt ?? '').localeCompare(b.prevalidation?.startedAt ?? ''))[0];
     if (!next) return;
-    // Checked again: the AI may be gone, or the day spent, since it got in line.
-    const waiting = !services.ai || !snapshot.features.prevalidate ? 'ai-off' : !canAfford(snapshot, runCeiling(snapshot), now()) ? 'daily-limit' : undefined;
+    // Checked again: the AI or the code may be gone, or the day spent, since it got in line.
+    const waiting = unreadable(snapshot) ?? (canAfford(snapshot, runCeiling(snapshot), now()) ? undefined : 'daily-limit');
     if (waiting) {
       write(auto.noteWaiting(connected.endQueuedPrevalidation(snapshot, next.id), next.id, waiting));
       prevalidateNext();

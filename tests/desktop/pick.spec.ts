@@ -42,6 +42,39 @@ async function withATaskInHand(): Promise<string> {
   return dataDir;
 }
 
+/**
+ * A data folder with Automático on, the Copilot connected (a pretend AI
+ * answers, with HARNESS_FAKE_AI) and one system whose code the AI may read.
+ */
+async function withAutomatic(): Promise<string> {
+  const dataDir = await mkdtemp(join(tmpdir(), 'harness-test-'));
+  const code = join(dataDir, 'codigo', 'portal-api');
+  await mkdir(join(dataDir, 'dados'), { recursive: true });
+  await mkdir(code, { recursive: true });
+  const now = new Date().toISOString();
+  await writeFile(
+    join(dataDir, 'dados', 'state.json'),
+    JSON.stringify({
+      version: 3,
+      tasks: [],
+      inbox: [],
+      pending: [],
+      systems: [{ id: 'portal', name: 'Portal de Pagamentos MM', repositoryIds: ['portal-api'], aiAllowed: true }],
+      repositories: [{ id: 'portal-api', name: 'portal-api', azureProject: 'Pagamentos MM', localPath: code, baseBranch: 'main', environmentBranches: {} }],
+      settings: { automatic: true },
+      variables: {},
+      brain: [],
+      azureProjects: [],
+      connections: [
+        { id: 'copilot', connected: true, account: 'voce-empresa', method: 'github', detail: 'Plano Business', checkedAt: now },
+        { id: 'folders', connected: true, detail: join(dataDir, 'codigo'), checkedAt: now },
+      ],
+      aiUsage: { month: now.slice(0, 7), used: 0 },
+    }),
+  );
+  return dataDir;
+}
+
 /** Asks to pick from the app's own button and hands back the cover. */
 async function cover({ app, window }: Launched): Promise<Page> {
   const opening = app.waitForEvent('window');
@@ -116,6 +149,74 @@ test('a message picked from the screen is kept with its print, and one click in 
   await expect.poll(async () => (await keptState(dataDir)).inbox).toEqual([]);
 });
 
+test('with Automático on, the corner follows the message until its code is read, and each next step is one click', async () => {
+  const dataDir = await withAutomatic();
+  launched = await launchApp('ok', { dataDir, env: { HARNESS_FAKE_AI: '1' } });
+  const { window } = launched;
+
+  const notice = noticeOf(await pick(launched));
+  // Read, made a task with its print, and its code read: no click.
+  await expect(notice).toContainText(/Tarefa criada: No extrato em PDF, o total precisa vir em negrito/, { timeout: 15_000 });
+  await expect(notice).toContainText('Portal de Pagamentos MM');
+  await notice.hover();
+  await expect(notice).toContainText('Pré-validação pronta', { timeout: 15_000 });
+  await expect.poll(async () => (await keptState(dataDir)).tasks).toHaveLength(1);
+  const [task] = (await keptState(dataDir)).tasks;
+  expect(task).toMatchObject({ systemId: 'portal', origin: { automatic: true, draftBy: 'ai', request: { from: 'Marina Duarte', messageIds: ['1763993400002'] } } });
+  expect(task!.origin!.request.images).toHaveLength(1);
+  expect(task!.prevalidation).toMatchObject({ status: 'done', automatic: true });
+
+  // "Desfazer": the task goes away; the message is a request again, and its print stays.
+  await notice.getByRole('button', { name: 'Desfazer' }).click();
+  await expect(notice).toContainText('Guardado na Caixa de entrada');
+  await expect.poll(async () => (await keptState(dataDir)).tasks).toEqual([]);
+  await expect.poll(async () => (await keptState(dataDir)).inbox).toHaveLength(1);
+  await expect.poll(() => readdir(join(dataDir, 'dados', 'anexos')), { timeout: 5000 }).toHaveLength(1);
+
+  // "Virar tarefa" and "Abrir tarefa": two clicks to be looking at the task.
+  await notice.getByRole('button', { name: 'Virar tarefa' }).click();
+  await expect(notice).toContainText('Tarefa criada', { timeout: 15_000 });
+  await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
+  await expect(window.getByRole('heading', { level: 1, name: /No extrato em PDF, o total precisa vir em negrito/ })).toBeVisible();
+  await expect(notice).toHaveCount(0);
+});
+
+test('when Automático finishes reading the code while the person is elsewhere, the corner says so', async () => {
+  const dataDir = await withAutomatic();
+  // Slow enough to close the notice while the code is still being read.
+  launched = await launchApp('ok', { dataDir, env: { HARNESS_FAKE_AI: '1', HARNESS_FAKE_AI_MS: '1500' } });
+  const { app } = launched;
+
+  const corner = await pick(launched);
+  await expect(noticeOf(corner)).toContainText('Tarefa criada', { timeout: 15_000 });
+  await expect(noticeOf(corner)).not.toContainText('Pré-validação pronta');
+  // The person closes it and goes back to what they were doing: the app's window is not in front.
+  await noticeOf(corner).getByRole('button', { name: 'Fechar' }).click();
+  await expect(noticeOf(corner)).toHaveCount(0);
+  // (The notice is a "Harness" window too: the app's own is the big one.)
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((each) => each.getBounds().width > 500)?.hide());
+
+  await expect(noticeOf(corner)).toContainText('Pré-validação pronta', { timeout: 20_000 });
+  await expect(noticeOf(corner).getByRole('button', { name: 'Abrir tarefa' })).toBeVisible();
+});
+
+test('closing the app while the code is being read leaves it said as cut short, and it is not read again without a click', async () => {
+  const dataDir = await withAutomatic();
+  const slow = { HARNESS_FAKE_AI: '1', HARNESS_FAKE_AI_MS: '3000' };
+  launched = await launchApp('ok', { dataDir, env: slow });
+  await expect(noticeOf(await pick(launched))).toContainText('Tarefa criada', { timeout: 20_000 });
+  await expect.poll(async () => (await keptState(dataDir)).tasks[0]?.prevalidation?.status, { timeout: 10_000 }).toBe('running');
+  const closing = launched;
+  launched = null;
+  await closeApp(closing);
+
+  launched = await launchApp('ok', { dataDir, env: slow });
+  await expect.poll(async () => (await keptState(dataDir)).tasks[0]?.prevalidation?.status).toBe('interrupted');
+  // Nothing starts it again on its own.
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  expect((await keptState(dataDir)).tasks[0]?.prevalidation?.status).toBe('interrupted');
+});
+
 test('a second message takes the place of the first in the corner, and both are kept', async () => {
   // The stand-in sees one message, then another.
   launched = await launchApp('many');
@@ -123,8 +224,8 @@ test('a second message takes the place of the first in the corner, and both are 
 
   const corner = await pick(launched);
   await expect(noticeOf(corner)).toContainText('Guardado na Caixa de entrada');
-  // With no task in hand there is nothing to file it under: it is kept, or discarded.
-  await expect(noticeOf(corner).getByRole('button')).toHaveText(['', 'Descartar', 'Só guardar']);
+  // With no task in hand there is nothing to file it under: it is kept, discarded, or made a task.
+  await expect(noticeOf(corner).getByRole('button')).toHaveText(['', 'Descartar', 'Só guardar', 'Virar tarefa']);
 
   const again = await pick(launched);
   expect(again).toBe(corner);

@@ -9,7 +9,8 @@ import { CaptureToast, NOTICE_MS, UNDO_MS } from '@/components/capture-toast';
 /**
  * The page inside the little window the installed app opens in a corner of
  * the screen right after a message is picked. The message is already safe in
- * the inbox; this offers the one click that usually follows, and then leaves.
+ * the inbox; this follows what happens to it and offers the one click that
+ * usually comes next, and then leaves.
  *
  * It knows nothing about the rest of the app: it shows what it is told and
  * says what the person chose.
@@ -20,25 +21,33 @@ const bridge = window.notice;
 function Notice(): ReactNode {
   const [state, setState] = useState<NoticeState | null>(null);
   const [paused, setPaused] = useState(false);
+  /** The person filed it with a click: "undo" stays on offer only a short while. */
+  const [filed, setFiled] = useState(false);
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const stop = bridge?.onShow((next) => {
       setState(next);
-      if (!next) setPaused(false);
+      if (!next) {
+        setPaused(false);
+        setFiled(false);
+      }
     });
     bridge?.ready();
     return stop;
   }, []);
 
-  // It leaves on its own, unless the person is on it. After filing, "undo" stays for a shorter while.
+  // It leaves on its own, unless the person is on it, or the app is still reading the request.
+  // Each new stage (and the end of the reading of the code) gets its own time on show.
   const id = state?.id;
-  const filed = Boolean(state?.attachedTo);
+  const moment = state ? `${state.stage}:${state.prevalidation?.status ?? ''}` : '';
+  const working = state?.stage === 'working';
+  const quick = filed && state?.stage === 'follow-up';
   useEffect(() => {
-    if (id === undefined || paused) return;
-    const timer = setTimeout(() => bridge?.keep(), filed ? UNDO_MS : NOTICE_MS);
+    if (id === undefined || paused || working) return;
+    const timer = setTimeout(() => bridge?.keep(), quick ? UNDO_MS : NOTICE_MS);
     return () => clearTimeout(timer);
-  }, [id, filed, paused]);
+  }, [id, moment, paused, working, quick]);
 
   // The window is made to fit what is shown.
   useLayoutEffect(() => {
@@ -64,19 +73,21 @@ function Notice(): ReactNode {
     >
       <CaptureToast
         key={state.id}
-        text={state.text}
-        from={state.from}
-        image={state.image}
-        tasks={state.tasks}
-        attachedTo={state.attachedTo}
-        needsText={state.needsText}
-        count={state.count}
-        already={state.already}
+        state={state}
         onText={(text) => bridge?.setText(text)}
-        onAttach={(taskId) => bridge?.attach(taskId)}
-        onUndo={() => bridge?.undo()}
+        onAttach={(taskId) => {
+          setFiled(true);
+          bridge?.attach(taskId);
+        }}
+        onUndo={() => {
+          setFiled(false);
+          bridge?.undo();
+        }}
         onKeep={() => bridge?.keep()}
         onDiscard={() => bridge?.discard()}
+        onMakeTask={() => bridge?.makeTask()}
+        onChooseSystem={(systemId) => bridge?.chooseSystem(systemId)}
+        onOpenTask={() => bridge?.openTask()}
       />
     </div>
   );

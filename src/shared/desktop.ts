@@ -1,4 +1,5 @@
 import type { HarnessApi, Snapshot } from './api';
+import type { PrevalidationWait } from './domain';
 
 /**
  * What the desktop shell offers the interface, and nothing more: the interface
@@ -124,7 +125,8 @@ export interface CaptureBridge {
 }
 
 /** Something asked of the app from outside its window: a system-wide shortcut, or the tray. */
-export type AppCommand = 'capture';
+/** "capture": open "Anotar pedido". `open-task`: show a task, asked from the corner notice. */
+export type AppCommand = 'capture' | { kind: 'open-task'; taskId: string };
 
 export interface DesktopBridge {
   readonly isDesktop: true;
@@ -139,22 +141,41 @@ export interface DesktopBridge {
 
 /* --------------------------------------------------------- the corner notice */
 
-/** What the little window in the corner shows about the message just picked. */
+/**
+ * Where the request the notice shows is now. It follows the request:
+ * `working` while Automático reads it, then `task`, `follow-up` or
+ * `not-a-request`; `saved` while it waits in the inbox for the person;
+ * `already` when everything picked had been filed before.
+ */
+export type NoticeStage = 'saved' | 'working' | 'not-a-request' | 'follow-up' | 'task' | 'already';
+
+/** What the little window in the corner (and the notice inside the app) shows about a request just picked. */
 export interface NoticeState {
-  /** The request the notice is about. It keeps this id when it becomes a follow-up. */
+  /** The request the notice is about. It keeps this id as a follow-up, and as the origin of a task. */
   id: string;
+  stage: NoticeStage;
   text: string;
   from?: string;
   image?: { src: string; width: number; height: number };
-  /** Tasks to offer, most likely first. Empty once the message was filed. */
-  tasks: Array<{ id: string; title: string }>;
-  /** Set once the message was filed under a task: the task's title. */
-  attachedTo?: string;
-  /** True when no text could be read, so the notice asks for a line. */
-  needsText: boolean;
   /** How many messages the request was made of, when more than one were picked. */
   count?: number;
-  /** Set when everything picked had been filed before: where it is, in a sentence. Nothing new was kept. */
+  /** `saved`: tasks to file it under, most likely first. */
+  tasks: Array<{ id: string; title: string }>;
+  /** `saved`: no text could be read, so the notice asks for a line. */
+  needsText: boolean;
+  /** `not-a-request`, or `saved` after Automático could not read it: why, in a sentence. */
+  why?: string;
+  /** `follow-up` and `task`: the task it is part of now. */
+  task?: { id: string; title: string; system?: string };
+  /** `task`: the systems to choose from, when nobody knows which one it is. */
+  systems?: Array<{ id: string; name: string }>;
+  /** `task`: where the reading of its code is. `ended`: it stopped before the end. */
+  prevalidation?: { status: 'queued' | 'running' | 'done' | 'ended'; questions: number; askTo?: string };
+  /** `task`: what stops its code from being read. */
+  waiting?: PrevalidationWait;
+  /** `follow-up` and `task`: "Desfazer" can still take it back to the inbox. */
+  canUndo: boolean;
+  /** `already`: where the messages picked again are, in a sentence. Nothing new was kept. */
   already?: string;
 }
 
@@ -165,7 +186,14 @@ export interface NoticeBridge {
   /** The page is up and listening. */
   ready(): void;
   attach(taskId: string): void;
+  /** Takes it back: out of the task it was filed under, or the task the app made of it. */
   undo(): void;
+  /** Turns the request into a task, the same as "Virar tarefa". */
+  makeTask(): void;
+  /** Says which system the task made of it belongs to. */
+  chooseSystem(systemId: string): void;
+  /** Opens the app on the task. */
+  openTask(): void;
   /** Leaves the message in the inbox and closes the notice. */
   keep(): void;
   discard(): void;
@@ -228,6 +256,9 @@ export const CHANNELS = {
   noticeDiscard: 'notice:discard',
   noticeText: 'notice:text',
   noticeSize: 'notice:size',
+  noticeMakeTask: 'notice:make-task',
+  noticeChooseSystem: 'notice:choose-system',
+  noticeOpenTask: 'notice:open-task',
 } as const;
 
 /** Passed to a window so its bridge knows which one it is: the app, the cover or the notice. */

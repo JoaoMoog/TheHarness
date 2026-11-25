@@ -1,24 +1,27 @@
 import { join } from 'node:path';
-import { BrowserWindow, ipcMain } from 'electron';
+import { BrowserWindow, ipcMain, screen } from 'electron';
 import type { Display } from 'electron';
+import type { Snapshot } from '@shared/api';
 import { CHANNELS, ROLE_ARGUMENT } from '@shared/desktop';
 import type { NoticeState } from '@shared/desktop';
-import { tasksToOffer } from '@shared/rules/pending';
-import { t } from '@shared/textos';
+import { noticeStateOf, readByAutomatic } from '@shared/rules/notice';
 import { data } from '../data';
 import { loadPage } from '../pages';
 
 /**
  * The little window in a corner of the screen, right after a message was
- * picked. It does not take the keyboard away from the program the person is
- * in, it is left out of screen sharing (it shows a piece of a conversation),
- * and it can only act on the one message it is showing.
+ * picked. It follows the request while it is up (being read, made into a
+ * task, its code read), it does not take the keyboard away from the program
+ * the person is in, it is left out of screen sharing (it shows a piece of a
+ * conversation), and it can only act on the one request it is showing.
  */
 
 /** Wide enough for the card and the room its shadow needs. */
 const WIDTH = 384;
 /** Distance from the edges of the screen's usable area. */
 const MARGIN = 4;
+/** At most one new picture for the notice in this long: the AI's progress can change many times a second. */
+const PUSH_EVERY_MS = 200;
 
 let window: BrowserWindow | null = null;
 let listening = false;
@@ -26,26 +29,28 @@ let pageReady = false;
 /** The message on show, and which screen its corner is on; or, alone, where messages picked again already are. */
 let shown: { id: string; display: Display; already?: string } | null = null;
 
+/** What opens the app on a task; the app's window is not this file's to know. */
+let openTask: (taskId: string) => void = () => undefined;
+let pushTimer: NodeJS.Timeout | null = null;
+let lastPush = 0;
+
 function stateNow(): NoticeState | null {
   if (!shown) return null;
-  if (shown.already !== undefined) return { id: '', text: '', tasks: [], needsText: false, already: shown.already };
-  const snapshot = data().getSnapshot();
-  const request = snapshot.inbox.find((item) => item.id === shown?.id);
-  const followUp = snapshot.pending.find((item) => item.id === shown?.id);
-  const source = request ?? followUp;
-  if (!source) return null;
-  const task = followUp ? snapshot.tasks.find((candidate) => candidate.id === followUp.taskId) : undefined;
-  return {
-    id: source.id,
-    text: source.text,
-    from: source.from,
-    image: source.images?.[0],
-    tasks: request ? tasksToOffer(snapshot, request.from).map(({ id, title }) => ({ id, title })) : [],
-    attachedTo: task?.title,
-    // Still the stand-in text: nothing was read, and nothing was typed yet.
-    needsText: source.text === t.pick.noText,
-    count: Math.max(source.images?.length ?? 0, source.messageIds?.length ?? 0) > 1 ? Math.max(source.images?.length ?? 0, source.messageIds?.length ?? 0) : undefined,
-  };
+  if (shown.already !== undefined) return { id: '', stage: 'already', text: '', tasks: [], needsText: false, canUndo: false, already: shown.already };
+  return noticeStateOf(data().getSnapshot(), shown.id);
+}
+
+/** Something changed in the data: the notice shows it, a moment later at most. */
+function pushSoon(): void {
+  if (!shown || pushTimer) return;
+  pushTimer = setTimeout(
+    () => {
+      pushTimer = null;
+      lastPush = Date.now();
+      push();
+    },
+    Math.max(0, lastPush + PUSH_EVERY_MS - Date.now()),
+  );
 }
 
 function push(): void {
@@ -87,14 +92,25 @@ function listen(): void {
   /** Only the notice itself may speak here, and only about the message it is showing. */
   const mine = (event: Electron.IpcMainEvent): string | null =>
     window && !window.isDestroyed() && event.sender.id === window.webContents.id && shown ? shown.id : null;
-  /** `evenWhenAlready`: also while it only says where messages picked again are, when nothing can be acted on. */
-  const act = (channel: string, work: (id: string, argument: unknown) => Promise<unknown> | void, evenWhenAlready = false): void => {
+  /**
+   * `evenWhenAlready`: also while it only says where messages picked again
+   * are, when nothing can be acted on. What it acts on is what the app sees
+   * now, never what the page says.
+   */
+  const act = (
+    channel: string,
+    work: (id: string, argument: unknown, state: NoticeState | null) => Promise<unknown> | void,
+    evenWhenAlready = false,
+  ): void => {
     ipcMain.on(channel, (event, argument: unknown) => {
       const id = mine(event);
       if (id === null || (shown?.already !== undefined && !evenWhenAlready)) return;
-      void Promise.resolve(work(id, argument)).catch((error: unknown) => console.error('notice', channel, error));
+      void Promise.resolve(work(id, argument, stateNow())).catch((error: unknown) => console.error('notice', channel, error));
     });
   };
+
+  // The notice follows the request while it is up.
+  data().subscribe(pushSoon);
 
   ipcMain.on(CHANNELS.noticeReady, (event) => {
     if (!window || event.sender.id !== window.webContents.id) return;
@@ -107,13 +123,31 @@ function listen(): void {
     hideNotice();
     await data().discardInboxItem(id);
   });
-  act(CHANNELS.noticeAttach, async (id, taskId) => {
+  act(CHANNELS.noticeAttach, async (id, taskId, state) => {
+    if (state?.stage !== 'saved' || !state.tasks.some((task) => task.id === taskId)) return;
     await data().attachRequestToTask(id, String(taskId));
     push();
   });
-  act(CHANNELS.noticeUndo, async (id) => {
-    await data().detachPending(id);
+  act(CHANNELS.noticeUndo, async (id, _argument, state) => {
+    if (!state?.canUndo) return;
+    if (state.stage === 'follow-up') await data().detachPending(id);
+    else if (state.stage === 'task' && state.task) await data().undoTask(state.task.id);
     push();
+  });
+  act(CHANNELS.noticeMakeTask, async (id, _argument, state) => {
+    if (state?.stage !== 'saved' && state?.stage !== 'not-a-request') return;
+    await data().makeTask(id);
+    push();
+  });
+  act(CHANNELS.noticeChooseSystem, async (_id, systemId, state) => {
+    if (state?.stage !== 'task' || !state.task || !state.systems?.some((system) => system.id === systemId)) return;
+    await data().editTask(state.task.id, { systemId: String(systemId) });
+    push();
+  });
+  act(CHANNELS.noticeOpenTask, (_id, _argument, state) => {
+    if (!state?.task) return;
+    hideNotice();
+    openTask(state.task.id);
   });
   act(CHANNELS.noticeText, async (id, text) => {
     await data().editInboxItem(id, { text: String(text) });
@@ -163,6 +197,24 @@ function create(): BrowserWindow {
 /** Shows the notice for a message that was just filed as a request. A newer message takes the place of an older one. */
 export function showNotice(inboxId: string, display: Display): void {
   show({ id: inboxId, display });
+}
+
+/**
+ * Sets how the notice opens a task, and has it come back, on the screen the
+ * mouse is on, when Automático finishes reading a task's code while the
+ * person is not looking at the app.
+ */
+export function followAutomatic({ open, looking }: { open: (taskId: string) => void; looking: () => boolean }): void {
+  openTask = open;
+  let before: Snapshot = data().getSnapshot();
+  data().subscribe(() => {
+    const after = data().getSnapshot();
+    const read = readByAutomatic(before, after);
+    before = after;
+    const last = read.at(-1);
+    if (last === undefined || looking()) return;
+    show({ id: last, display: screen.getDisplayNearestPoint(screen.getCursorScreenPoint()) });
+  });
 }
 
 /** Says where messages picked again already are. Nothing new was kept, so there is nothing to act on. */

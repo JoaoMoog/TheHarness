@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { app, session, shell } from 'electron';
 import type { Services } from '@shared/engine/services';
 import { variableValue } from '@shared/rules/variables';
+import { createFakeServices } from '@shared/sample/fake-services';
 import { data } from '../data';
 import { dataDir, motorDir } from '../paths';
 import { createAzCli, findAz, runAz } from './az';
@@ -41,6 +42,12 @@ function proxyOf(value: string | undefined): { rules: string; username?: string;
 
 /** Started services that must stop when the app closes. */
 let copilot: CopilotService | null = null;
+
+/**
+ * Under test, with HARNESS_FAKE_AI=1, a pretend AI answers instead of
+ * GitHub's, so the flows that need one can be followed without an account.
+ */
+const pretendAi = process.env['HARNESS_TEST'] === '1' && process.env['HARNESS_FAKE_AI'] === '1';
 
 /** Stops the AI engine; call when the app is closing. */
 export const stopServices = (): Promise<void> => copilot?.dispose() ?? Promise.resolve();
@@ -145,6 +152,7 @@ export function createServices(secrets: Secrets | null): Services {
       pat: () => secrets?.get('AZURE_DEVOPS_PAT'),
     }),
     repos: createReposService(),
-    ai: copilot,
+    // HARNESS_FAKE_AI_MS: how long each pretend step takes, for a test that needs time in between.
+    ai: pretendAi ? createFakeServices({ delayMs: Number(process.env['HARNESS_FAKE_AI_MS']) || 300, projects: () => [] }).ai : copilot,
   };
 }
