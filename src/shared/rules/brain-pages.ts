@@ -1,0 +1,66 @@
+import type { Snapshot } from '../api';
+import type { BrainNote, NoteKind } from '../domain';
+import type { BrainPage } from '../engine/brain-store';
+import { t } from '../textos';
+
+/**
+ * The pages the app writes in the brain's folder for whoever opens it: what
+ * the folder is, and every note in use, by system. They say nothing that
+ * changes by itself (no counts of uses, no dates), so they are written again
+ * only when the notes change.
+ */
+
+const KIND_ORDER: readonly NoteKind[] = ['where', 'how-it-works', 'how-to', 'careful', 'who', 'preference'];
+const LONGEST = 140;
+
+/** The note's first line, short. */
+function line(note: BrainNote): string {
+  const first = note.text.split('\n').find((each) => each.trim())?.trim() ?? '';
+  const short = first.length > LONGEST ? `${first.slice(0, LONGEST - 1).trimEnd()}…` : first;
+  return `${t.brain.kinds[note.kind]}: ${short} \`${note.id}\``;
+}
+
+const byKind = (a: BrainNote, b: BrainNote): number =>
+  KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.text.localeCompare(b.text, 'pt-BR');
+
+function readme(snapshot: Pick<Snapshot, 'brain' | 'systems'>): string {
+  const words = t.brain.readme;
+  const lines = [`# ${words.title}`, '', words.intro, '', ...words.rules.map((rule) => `- ${rule}`), ''];
+  const active = snapshot.brain.filter((note) => note.status === 'active');
+  lines.push(`## ${words.active(active.length)}`, '');
+  if (active.length === 0) lines.push(words.none, '');
+  const named = new Map(snapshot.systems.map((system) => [system.id, system.name]));
+  const groups = new Map<string, BrainNote[]>();
+  for (const note of active) {
+    const group = note.systemId ? (named.get(note.systemId) ?? note.systemId) : '';
+    groups.set(group, [...(groups.get(group) ?? []), note]);
+  }
+  const order = [...groups.keys()].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b, 'pt-BR')));
+  for (const group of order) {
+    lines.push(`### ${group || words.everySystem}`, '', ...groups.get(group)!.sort(byKind).map((note) => `- ${line(note)}`), '');
+  }
+
+  const review = snapshot.brain.filter((note) => note.status === 'review');
+  if (review.length > 0) {
+    lines.push(`## ${words.review(review.length)}`, '');
+    for (const note of review.sort(byKind)) {
+      const why = note.review?.why === 'conflict' ? words.conflict(note.review.with) : note.review?.why === 'missing-path' ? words.missingPath(note.review.path) : '';
+      lines.push(`- ${line(note)}${why ? ` (${why})` : ''}`);
+    }
+    lines.push('');
+  }
+
+  const archived = snapshot.brain.filter((note) => note.status === 'archived').length;
+  const replaced = snapshot.brain.filter((note) => note.status === 'replaced').length;
+  if (archived + replaced > 0) {
+    lines.push(`## ${words.resting}`, '');
+    if (archived > 0) lines.push(`- ${words.archived(archived)}`);
+    if (replaced > 0) lines.push(`- ${words.replaced(replaced)}`);
+    lines.push('');
+  }
+  return lines.join('\n');
+}
+
+export function brainPages(snapshot: Pick<Snapshot, 'brain' | 'systems'>): BrainPage[] {
+  return [{ path: 'LEIA-ME.md', text: readme(snapshot) }];
+}

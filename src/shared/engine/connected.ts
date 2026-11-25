@@ -3,6 +3,7 @@ import type { ConnectableId, ConnectionStep, PrevalidationProblem, Task } from '
 import { pickNotes } from '../rules/brain';
 import { withAutomaticCredits } from '../rules/usage';
 import { checkVariable, exportVariables, importVariables, variableValue } from '../rules/variables';
+import * as brain from '../state/brain';
 import * as connected from '../state/connected';
 import type { ChangeContext } from '../state/transitions';
 import { t } from '../textos';
@@ -514,18 +515,18 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     },
 
     async judgeFinding(taskId, findingId, verdict) {
-      const { snapshot } = connected.judgeFinding(read(), taskId, findingId, verdict, host.context());
+      const { snapshot } = brain.judgeFinding(read(), taskId, findingId, verdict, host.context());
       write(snapshot);
     },
 
     async saveNote(input) {
-      const { snapshot, result } = connected.saveNote(read(), input, host.context());
+      const { snapshot, result } = brain.saveNote(read(), input, host.context());
       write(snapshot);
       return result;
     },
 
     async removeNote(id) {
-      write(connected.removeNote(read(), id));
+      write(brain.forgetNote(read(), id, host.context()));
     },
 
     async seenCard(taskId) {

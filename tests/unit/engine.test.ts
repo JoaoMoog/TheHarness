@@ -202,7 +202,7 @@ describe('what is kept on disk', () => {
       ),
     };
     const kept = toPersisted(picture, NOW);
-    expect(kept.version).toBe(4);
+    expect(kept.version).toBe(5);
     const back = toSnapshot(migrate(JSON.parse(JSON.stringify(kept))), [], new Set(), NOW);
     expect(back.settings.automatic).toBe(true);
     expect(back.aiUsage.automatic).toEqual({ day: '2026-11-25', used: 42 });

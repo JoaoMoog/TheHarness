@@ -183,14 +183,14 @@ describe('notes from before 0.9.0', () => {
         { id: 'nt-5', text: 'Escrita à mão.', repositoryIds: [], paths: [], createdAt: AT, updatedAt: AT, uses: 1, lastUsedAt: AT },
       ],
     });
-    expect(state.brain.map(({ id, kind, source, trust, status }) => ({ id, kind, source: source.kind, trust, status }))).toEqual([
+    expect(state.oldBrain!.map(({ id, kind, source, trust, status }) => ({ id, kind, source: source.kind, trust, status }))).toEqual([
       { id: 'nt-1', kind: 'where', source: 'correction', trust: 'high', status: 'active' },
       { id: 'nt-2', kind: 'how-it-works', source: 'answer', trust: 'high', status: 'active' },
       { id: 'nt-3', kind: 'careful', source: 'correction', trust: 'high', status: 'active' },
       { id: 'nt-4', kind: 'how-it-works', source: 'correction', trust: 'high', status: 'active' },
       { id: 'nt-5', kind: 'how-it-works', source: 'taught', trust: 'high', status: 'active' },
     ]);
-    expect(state.brain[0]).toMatchObject({ source: { taskId: 't-1', findingId: 'pv-1-1', said: 'A IA disse.' }, uses: 2 });
-    expect(state.brain[0]).not.toHaveProperty('from');
+    expect(state.oldBrain![0]).toMatchObject({ source: { taskId: 't-1', findingId: 'pv-1-1', said: 'A IA disse.' }, uses: 2 });
+    expect(state.oldBrain![0]).not.toHaveProperty('from');
   });
 });

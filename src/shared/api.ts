@@ -3,6 +3,7 @@ import type {
   AiUsage,
   AppProblem,
   AzureProject,
+  BrainEvent,
   BrainNote,
   CapturedImage,
   ConnectableId,
@@ -48,8 +49,10 @@ export interface Snapshot {
   settings: Settings;
   /** Ajustes › Administração: what the app uses to connect. Secrets only say whether they are set. */
   variables: Variable[];
-  /** The second brain: what the person taught the AI. */
+  /** The second brain: what the person taught the AI, and what it learned by itself. */
   brain: BrainNote[];
+  /** What changed in the second brain in the last days, newest first: what it learned, and how to undo it. */
+  brainLog: BrainEvent[];
   /** Usually empty. What is here is shown until it is fixed. */
   problems: AppProblem[];
   /** What the app can do right now; see `rules/features`. */

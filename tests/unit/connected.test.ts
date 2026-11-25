@@ -137,7 +137,8 @@ function host(services: Services, start?: Snapshot, options: { timeoutMs?: numbe
     write: (next) => {
       snapshot = next;
     },
-    context: () => ({ now: NOW.toISOString(), newId: (prefix) => `${prefix}-${++sequence}` }),
+    // Never one of the sample's own ids (nt-1, nt-2…), as in the app.
+    context: () => ({ now: NOW.toISOString(), newId: (prefix) => `${prefix}-new-${++sequence}` }),
     services,
     progressEveryMs: 0,
     prevalidationTimeoutMs: options.timeoutMs,

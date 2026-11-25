@@ -1,12 +1,9 @@
-import type { NoteInput, Snapshot } from '../api';
+import type { Snapshot } from '../api';
 import { withAutomaticCredits } from '../rules/usage';
 import type {
-  BrainNote,
   Connection,
   ConnectionId,
   Finding,
-  FindingVerdict,
-  NoteSource,
   Prevalidation,
   PrevalidationProblem,
   RepositoryDef,
@@ -14,9 +11,7 @@ import type {
   Task,
 } from '../domain';
 import type { AzureDiscovery, FoundRepository, PrevalidationAnswer } from '../engine/services';
-import { compact } from '../rules/answers';
 import { sameRepository } from '../rules/azure-urls';
-import { KIND_OF_SECTION } from '../rules/brain';
 import { slugify } from '../rules/naming';
 import { variablesOf } from '../rules/variables';
 import type { KeptValue } from '../rules/variables';
@@ -179,7 +174,7 @@ export function linkClones(snapshot: Snapshot, found: readonly FoundRepository[]
 
 /* ---------------------------------------------------------- pre-validation */
 
-function changeTask(snapshot: Snapshot, taskId: string, change: (task: Task) => Task): Snapshot {
+export function changeTask(snapshot: Snapshot, taskId: string, change: (task: Task) => Task): Snapshot {
   if (!snapshot.tasks.some((task) => task.id === taskId)) return snapshot;
   return { ...snapshot, tasks: snapshot.tasks.map((task) => (task.id === taskId ? change(task) : task)) };
 }
@@ -288,122 +283,6 @@ export function interruptAll(snapshot: Snapshot, context: ChangeContext): Snapsh
     tasks: snapshot.tasks.map((task) =>
       task.prevalidation?.status === 'running'
         ? { ...task, prevalidation: { ...task.prevalidation, status: 'interrupted', progress: undefined, finishedAt: context.now } }
-        : task,
-    ),
-  };
-}
-
-/* ------------------------------------------------------------ second brain */
-
-/** The words a verdict brings, which become a note. */
-const wordsOf = (verdict: FindingVerdict | null): string | null =>
-  verdict?.kind === 'wrong' ? verdict.correction.trim() : verdict?.kind === 'answered' ? verdict.answer.trim() : null;
-
-/**
- * What the person says about a finding. A correction, or the answer to one of
- * the AI's questions, becomes a note (or changes the note it already became);
- * anything else takes that note back.
- */
-export function judgeFinding(
-  snapshot: Snapshot,
-  taskId: string,
-  findingId: string,
-  verdict: FindingVerdict | null,
-  context: ChangeContext,
-): Changed<BrainNote | undefined> {
-  const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
-  const finding = task?.prevalidation?.findings.find((candidate) => candidate.id === findingId);
-  if (!task?.prevalidation || !finding) throw new Error(`Unknown finding "${findingId}".`);
-
-  const words = wordsOf(verdict);
-  let brain = snapshot.brain;
-  let note: BrainNote | undefined;
-  if (words) {
-    const repositoryIds = snapshot.repositories
-      .filter((repository) => finding.repository && repository.name.toLowerCase() === finding.repository.toLowerCase())
-      .map((repository) => repository.id);
-    const existing = finding.noteId ? brain.find((candidate) => candidate.id === finding.noteId) : undefined;
-    const source: NoteSource = { kind: verdict?.kind === 'answered' ? 'answer' : 'correction', taskId, findingId, said: finding.text };
-    const kept: BrainNote = existing
-      ? { ...existing, text: words, source, trust: 'high', updatedAt: context.now }
-      : {
-          id: context.newId('nt'),
-          text: words,
-          kind: KIND_OF_SECTION[finding.section],
-          systemId: task.systemId,
-          repositoryIds,
-          paths: finding.path ? [finding.path] : [],
-          source,
-          trust: 'high',
-          status: 'active',
-          createdAt: context.now,
-          updatedAt: context.now,
-          uses: 0,
-        };
-    note = kept;
-    brain = existing ? brain.map((candidate) => (candidate.id === kept.id ? kept : candidate)) : [kept, ...brain];
-  } else if (finding.noteId) {
-    brain = brain.filter((candidate) => candidate.id !== finding.noteId);
-  }
-
-  const findings = task.prevalidation.findings.map(
-    (candidate): Finding => (candidate.id === findingId ? { ...candidate, verdict: verdict ?? undefined, noteId: note?.id } : candidate),
-  );
-  const next = changeTask(snapshot, taskId, (current) => ({ ...current, prevalidation: { ...current.prevalidation!, findings } }));
-  return { snapshot: { ...next, brain }, result: note };
-}
-
-export function saveNote(snapshot: Snapshot, input: NoteInput, context: ChangeContext): Changed<BrainNote> {
-  const text = input.text.trim();
-  if (!text) throw new Error('A note needs some text.');
-  const existing = input.id ? snapshot.brain.find((note) => note.id === input.id) : undefined;
-  if (input.id && !existing) throw new Error(`Unknown note "${input.id}".`);
-  // Whatever a note said before, the person who writes it vouches for it now; a note that waited for them is settled.
-  const note: BrainNote = existing
-    ? compact({
-        ...existing,
-        text,
-        kind: input.kind ?? existing.kind,
-        systemId: input.systemId,
-        repositoryIds: input.repositoryIds ?? existing.repositoryIds,
-        paths: input.paths ?? existing.paths,
-        trust: 'high',
-        status: existing.status === 'review' ? 'active' : existing.status,
-        review: undefined,
-        updatedAt: context.now,
-      })
-    : {
-        id: context.newId('nt'),
-        text,
-        kind: input.kind ?? 'how-it-works',
-        systemId: input.systemId,
-        repositoryIds: input.repositoryIds ?? [],
-        paths: input.paths ?? [],
-        source: { kind: 'taught' },
-        trust: 'high',
-        status: 'active',
-        createdAt: context.now,
-        updatedAt: context.now,
-        uses: 0,
-      };
-  const brain = existing ? snapshot.brain.map((candidate) => (candidate.id === note.id ? note : candidate)) : [note, ...snapshot.brain];
-  return { snapshot: { ...snapshot, brain }, result: note };
-}
-
-/** Forgets a note. The finding it came from keeps what the person said, without the link. */
-export function removeNote(snapshot: Snapshot, noteId: string): Snapshot {
-  return {
-    ...snapshot,
-    brain: snapshot.brain.filter((note) => note.id !== noteId),
-    tasks: snapshot.tasks.map((task) =>
-      task.prevalidation?.findings.some((finding) => finding.noteId === noteId)
-        ? {
-            ...task,
-            prevalidation: {
-              ...task.prevalidation,
-              findings: task.prevalidation.findings.map((finding) => (finding.noteId === noteId ? { ...finding, noteId: undefined } : finding)),
-            },
-          }
         : task,
     ),
   };

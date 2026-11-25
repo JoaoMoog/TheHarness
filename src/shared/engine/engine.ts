@@ -1,11 +1,16 @@
 import type { HarnessApi, Snapshot } from '../api';
-import type { AppProblem, ConnectionId } from '../domain';
+import type { AppProblem, BrainNote, ConnectionId } from '../domain';
+import { fileOf } from '../rules/brain-file';
+import { brainPages } from '../rules/brain-pages';
 import { featuresOf } from '../rules/features';
+import { brainFromOutside, logSince, withCounts, withUnreadable } from '../state/brain';
 import { interruptAll, setSecretPresence } from '../state/connected';
 import { focusTask, recoverFocus } from '../state/focus';
 import * as change from '../state/transitions';
 import type { ChangeContext, Changed } from '../state/transitions';
 import { autoActions } from './auto';
+import { createMemoryBrainStore } from './brain-store';
+import type { BrainLoaded, BrainStore } from './brain-store';
 import { boardActions } from './board';
 import { cardActions } from './cards';
 import { connectedActions } from './connected';
@@ -51,6 +56,8 @@ export interface EngineOptions {
   services?: Services;
   /** The names of the secrets the desktop app keeps. The engine never sees their values. */
   secretsKept?: Iterable<string>;
+  /** Where the second brain is kept: its notes and its journal. Without one, it is kept in memory. */
+  brain?: BrainStore;
 }
 
 export interface Engine extends HarnessApi {
@@ -105,9 +112,38 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     ...(services.calendar ? (['calendar'] as const) : []),
     ...(services.repos ? (['folders'] as const) : []),
   ]);
-  let snapshot: Snapshot = toSnapshot(loaded.state, loaded.problems, available, now(), options.secretsKept);
+  const fail = (error: unknown): void => options.onSaveFailed?.(error);
+
+  // The second brain: its notes are files of their own, with their counts kept with the rest of the data.
+  const brain = options.brain ?? createMemoryBrainStore();
+  const nothing: BrainLoaded = { notes: [], journal: [], unreadable: [] };
+  const brainLoaded = await brain.load(logSince(now().toISOString())).catch((error: unknown) => (fail(error), nothing));
+  const oldNotes = loaded.state.oldBrain ?? [];
+  let notes: BrainNote[] = brainLoaded.notes.map((file) => withCounts(file, loaded.state.brainStats[file.id]));
+  /** Notes that are still to move to their own files: until they do, the data file keeps them. */
+  let notMoved: BrainNote[] | undefined;
+  /** The notes moved to their own files just now: the data file lets them go at once. */
+  let moved = false;
+  if (brainLoaded.notes.length === 0 && oldNotes.length > 0) {
+    // Before 0.9.0 the notes were kept with the rest of the data. They move to their own files, once.
+    notes = oldNotes;
+    if (!loaded.readOnly) {
+      await brain
+        .save({ notes: oldNotes.map(fileOf), removed: [], events: [], pages: brainPages({ brain: oldNotes, systems: loaded.state.systems }) })
+        .then(() => (moved = true))
+        .catch((error: unknown) => {
+          fail(error);
+          notMoved = oldNotes;
+        });
+    }
+  }
+
+  let snapshot: Snapshot = withUnreadable(
+    { ...toSnapshot(loaded.state, loaded.problems, available, now(), options.secretsKept), brain: notes, brainLog: brainLoaded.journal },
+    brainLoaded.unreadable,
+  );
   /** What a newer version of the app wrote at the top of the file: written back as it was. */
-  const extra = loaded.state.extra;
+  const extra = notMoved ? { ...loaded.state.extra, brain: notMoved } : loaded.state.extra;
   const listeners = new Set<() => void>();
 
   /* Keeping: one write at a time, and the last picture always wins. */
@@ -123,7 +159,31 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       try {
         await store.save({ ...toPersisted(snapshot, now()), ...(extra ? { extra } : {}) });
       } catch (error) {
-        options.onSaveFailed?.(error);
+        fail(error);
+      }
+    });
+  }
+
+  /**
+   * What changed in the second brain is written in the same line as the rest:
+   * the notes that changed (one whose file says the same is left alone), the
+   * ones that are gone, and the new lines of the journal.
+   */
+  function keepBrain(before: Snapshot, next: Snapshot): void {
+    if (loaded.readOnly) return;
+    const was = new Map(before.brain.map((note) => [note.id, note]));
+    const changed = next.brain.filter((note) => was.get(note.id) !== note).map(fileOf);
+    const still = new Set(next.brain.map((note) => note.id));
+    const removed = before.brain.filter((note) => !still.has(note.id)).map((note) => note.id);
+    const seen = new Set(before.brainLog.map((event) => event.id));
+    const events = next.brainLog.filter((event) => !seen.has(event.id));
+    if (changed.length === 0 && removed.length === 0 && events.length === 0) return;
+    const pages = brainPages(next);
+    saving = saving.then(async () => {
+      try {
+        await brain.save({ notes: changed, removed, events, pages });
+      } catch (error) {
+        fail(error);
       }
     });
   }
@@ -134,6 +194,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     // What the app can do follows what is connected.
     const next = changed.connections === before.connections ? changed : { ...changed, features: featuresOf(changed.connections) };
     snapshot = next;
+    if (before.brain !== next.brain || before.brainLog !== next.brainLog) keepBrain(before, next);
     if (KEPT.some((key) => before[key] !== next[key])) keep();
     for (const listener of listeners) listener();
     // Turned on, or a connection came back: what waits in Automático's line may go on.
@@ -151,6 +212,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     throw new NotAvailableError(what);
   };
 
+  if (moved) keep();
   // Nothing is running when the app starts: a pre-validation left "running" was cut short when it closed. The file says so too.
   update(interruptAll(snapshot, context()));
   // A stretch of work still under way was cut short too: it ends when it was last seen, not now.
@@ -170,6 +232,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const board = boardActions({ read: () => snapshot, write: update, context, services, kept: () => saving });
   /** Whatever waits for a card goes now; what cannot, waits for the next time. */
   const sendToCards = (): void => void board.send();
+  // Notes the person changes in the brain's folder, in an editor, are theirs: the app takes them in.
+  const stopWatching = loaded.readOnly ? undefined : brain.watch?.((outside) => update(brainFromOutside(snapshot, outside, context())));
   // What was in Automático's line when the app closed goes on; what was cut short is said so.
   automatic.resume();
   // What waited for a card when the app closed goes now.
@@ -258,6 +322,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     undoTask: automatic.undoTask,
     editTask: automatic.editTask,
     dispose() {
+      stopWatching?.();
       automatic.dispose();
       connected.dispose();
     },

@@ -987,6 +987,8 @@ export const t = {
       'app-error':
         'Aconteceu um erro inesperado dentro do Harness. Ele continua aberto, mas a última coisa que você fez pode não ter dado certo: confira e, se precisar, faça de novo. Os detalhes ficaram anotados na pasta do diagnóstico.',
     },
+    brainUnreadable: (files: readonly string[]) =>
+      `Não consegui ler ${files.length === 1 ? `a nota ${files[0]}` : `${files.length} notas (${files.join(', ')})`} na pasta do Cérebro. Elas ficam como estão até você consertar o cabeçalho ou apagar o arquivo.`,
     shortcutTaken: (name: string, keys: string) =>
       `O atalho ${keys} (${name}) já está em uso por outro programa. Use o botão do app.`,
     shortcutName: { capture: 'Anotar pedido', pick: 'Pegar mensagem', pause: 'Anotar onde parei' },
@@ -1188,6 +1190,47 @@ export const t = {
     said: (text: string) => `A IA tinha dito: “${text}”`,
     uses: (count: number) => (count === 0 ? 'Ainda não usada' : plural(count, 'Usada 1 vez', `Usada ${count} vezes`)),
     count: (count: number) => plural(count, '1 nota', `${count} notas`),
+    /** What each note says, by kind. */
+    kinds: {
+      where: 'Onde fica',
+      'how-it-works': 'Como funciona',
+      'how-to': 'Como fazer',
+      careful: 'Cuidado',
+      who: 'Quem é quem',
+      preference: 'Preferência',
+    },
+    /** The page the app writes at the top of the brain's folder, for whoever opens it. */
+    readme: {
+      title: 'Cérebro do Harness',
+      intro: 'Esta pasta é o segundo cérebro do Harness: o que ele aprendeu com você, com o código e com as mensagens.',
+      rules: [
+        'Cada nota é um arquivo `.md` na pasta `notas`. Abra e mude em qualquer editor: o Harness percebe.',
+        'Apagar o arquivo apaga a nota.',
+        'A pasta `diario` guarda o que o Cérebro aprendeu, juntou, arquivou ou descartou, e por quê.',
+        'Este arquivo é refeito pelo Harness: o que for mudado aqui se perde.',
+      ],
+      active: (count: number) => `Em uso (${count})`,
+      everySystem: 'Vale para todos',
+      review: (count: number) => `Para conferir (${count})`,
+      conflict: (other: string) => `discorda de \`${other}\``,
+      missingPath: (path: string) => `o arquivo \`${path}\` sumiu`,
+      resting: 'Fora de uso',
+      archived: (count: number) => `Arquivadas: ${count}`,
+      replaced: (count: number) => `Substituídas: ${count}`,
+      none: 'Nenhuma nota ainda.',
+    },
+    /** Why each change to the second brain was made, as the journal says it. */
+    log: {
+      taught: 'Você ensinou.',
+      corrected: 'Você corrigiu a IA.',
+      answered: 'Você respondeu a uma dúvida da IA.',
+      edited: 'Você mudou a nota.',
+      removed: 'Você apagou a nota.',
+      takenBack: 'Você desfez a correção.',
+      editedFile: 'Você mudou o arquivo da nota.',
+      newFile: 'Você criou uma nota na pasta do Cérebro.',
+      removedFile: 'Você apagou o arquivo da nota.',
+    },
   },
 
   /** Cards that come from Azure Boards. */

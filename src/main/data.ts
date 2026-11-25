@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { ipcMain } from 'electron';
 import type { BrowserWindow } from 'electron';
 import { CHANNELS, DATA_METHODS } from '@shared/desktop';
@@ -7,6 +8,7 @@ import { createEngine } from '@shared/engine/engine';
 import type { Engine } from '@shared/engine/engine';
 import { createMemoryStore } from '@shared/engine/memory';
 import type { Services } from '@shared/engine/services';
+import { createBrainFolder } from './brain-store';
 import { saveConnectionDiagnostics } from './connect/diagnostics';
 import { openSecrets } from './connect/secrets';
 import type { Secrets } from './connect/secrets';
@@ -42,7 +44,9 @@ export async function openData(options: OpenDataOptions = {}): Promise<Engine> {
   const services = options.services?.(secrets);
   const secretsKept = secrets?.names() ?? [];
   try {
-    engine = await createEngine({ store: createJsonStore({ dir: dataDir() }), onSaveFailed, services, secretsKept });
+    // The second brain is a folder of its own, beside the data file: one Markdown file per note, and a journal.
+    const brain = createBrainFolder({ dir: join(dataDir(), 'cerebro'), backups: join(dataDir(), 'backups') });
+    engine = await createEngine({ store: createJsonStore({ dir: dataDir() }), brain, onSaveFailed, services, secretsKept });
   } catch (error) {
     // The folder cannot even be opened. The app still works, and says that nothing will be kept.
     console.error('could not open the data', error);

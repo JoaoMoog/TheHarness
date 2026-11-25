@@ -52,7 +52,7 @@ import { TASK_STAGE_ORDER } from '../domain';
  * more step, and old files keep opening.
  */
 
-export const STATE_VERSION = 4;
+export const STATE_VERSION = 5;
 
 /** What is kept of a connection: never a secret, only what the screen shows about it. */
 export interface KeptConnection {
@@ -75,8 +75,13 @@ export interface PersistedState {
   settings: Settings;
   /** Ajustes › Administração: values that are not secret. Secrets are kept elsewhere, encrypted. */
   variables: Record<string, KeptValue>;
-  /** The second brain. */
-  brain: BrainNote[];
+  /**
+   * The counts of each note of the second brain that change all the time.
+   * The notes themselves are kept on their own, one file each (`BrainStore`).
+   */
+  brainStats: Record<string, NoteStats>;
+  /** The notes as files before 0.9.0 kept them, inside this file. Read once, to move them out; never written. */
+  oldBrain?: BrainNote[];
   /** What Azure showed the last time, so the systems can be set up offline. */
   azureProjects: AzureProject[];
   connections: KeptConnection[];
@@ -91,6 +96,9 @@ export interface PersistedState {
    */
   extra?: Record<string, unknown>;
 }
+
+/** What of a note changes all the time: how many requests it went with, and when it was last found to hold. */
+export type NoteStats = Pick<BrainNote, 'uses' | 'lastUsedAt' | 'checkedAt' | 'goodUses'>;
 
 /** Thrown for a data file written by a newer version of the app: it opens only to be read. */
 export class NewerVersionError extends Error {
@@ -127,7 +135,7 @@ export function emptyState(): PersistedState {
     repositories: [],
     settings: { ...DEFAULT_SETTINGS },
     variables: {},
-    brain: [],
+    brainStats: {},
     azureProjects: [],
     connections: [],
     aiUsage: { month: '', used: 0 },
@@ -470,6 +478,33 @@ function note(value: unknown, tasks: readonly Task[]): BrainNote[] {
   ];
 }
 
+/** The counts kept for each note; a note never used has none. */
+function brainStats(value: unknown): Record<string, NoteStats> {
+  if (!isRecord(value)) return {};
+  const kept: Record<string, NoteStats> = {};
+  for (const [id, entry] of Object.entries(value)) {
+    if (!isRecord(entry)) continue;
+    const goodUses = number(entry['goodUses']);
+    kept[id] = compact<NoteStats>({
+      uses: Math.max(0, Math.trunc(number(entry['uses']) ?? 0)),
+      lastUsedAt: optionalText(entry['lastUsedAt']),
+      checkedAt: optionalText(entry['checkedAt']),
+      goodUses: goodUses ? Math.max(0, Math.trunc(goodUses)) : undefined,
+    });
+  }
+  return kept;
+}
+
+/** The counts worth keeping: a note never used and never checked needs none. */
+export function statsOf(notes: readonly BrainNote[]): Record<string, NoteStats> {
+  const kept: Record<string, NoteStats> = {};
+  for (const note of notes) {
+    if (!note.uses && !note.lastUsedAt && !note.checkedAt && !note.goodUses) continue;
+    kept[note.id] = compact<NoteStats>({ uses: note.uses, lastUsedAt: note.lastUsedAt, checkedAt: note.checkedAt, goodUses: note.goodUses || undefined });
+  }
+  return kept;
+}
+
 function azureProject(value: unknown): AzureProject[] {
   if (!isRecord(value) || typeof value['name'] !== 'string') return [];
   return [
@@ -621,7 +656,9 @@ const KNOWN_KEYS = new Set([
   'repositories',
   'settings',
   'variables',
+  // Until 0.8.x the notes of the second brain were kept here; they are read once, to move them to their own files.
   'brain',
+  'brainStats',
   'azureProjects',
   'connections',
   'aiUsage',
@@ -641,6 +678,7 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
   // Version 1 had no variables, notes, connections or credits: they start empty, which is what the readers below do.
   // Version 2 had no origin on tasks, no automatic steps on requests and no Automático: absent, they read as off.
   // Version 3 had no time on tasks, nothing waiting for the card and no task "right now": absent, they read as none.
+  // Version 4 kept the notes of the second brain in this file; from version 5 they are files of their own.
   const extra = Object.fromEntries(Object.entries(raw).filter(([key]) => !KNOWN_KEYS.has(key)));
   const usage = raw['aiUsage'];
   const tasks = list(raw['tasks']).flatMap(task);
@@ -657,7 +695,9 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     repositories: list(raw['repositories']).filter((entry): entry is RepositoryDef => isRecord(entry) && typeof entry['id'] === 'string'),
     settings: settings(raw['settings']),
     variables: keptVariables(raw['variables']),
-    brain: list(raw['brain']).flatMap((entry) => note(entry, tasks)),
+    brainStats: brainStats(raw['brainStats']),
+    // Notes kept in this file: from before 0.9.0, or ones that could not be moved out yet.
+    ...present('oldBrain', nonEmpty(list(raw['brain']).flatMap((entry) => note(entry, tasks)))),
     azureProjects: list(raw['azureProjects']).flatMap(azureProject),
     connections: list(raw['connections']).flatMap(keptConnection),
     aiUsage: isRecord(usage)
@@ -667,6 +707,8 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
 }
+
+const nonEmpty = <T>(items: T[]): T[] | undefined => (items.length > 0 ? items : undefined);
 
 /** `{ key: value }`, or nothing at all when there is no value: what is read back equals what was written. */
 function present<K extends string, V>(key: K, value: V | undefined): Partial<Record<K, V>> {
@@ -743,7 +785,9 @@ export function toSnapshot(
     azureProjects: state.azureProjects,
     settings: state.settings,
     variables: variablesOf(state.variables, secrets),
-    brain: state.brain,
+    // The notes themselves are not in this file: whoever reads them from their own files puts them here (see the engine).
+    brain: state.oldBrain ?? [],
+    brainLog: [],
     problems,
     ...present('focus', state.focus),
   };
@@ -767,7 +811,7 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     repositories: snapshot.repositories,
     settings: snapshot.settings,
     variables,
-    brain: snapshot.brain,
+    brainStats: statsOf(snapshot.brain),
     azureProjects: snapshot.azureProjects,
     connections: snapshot.connections.flatMap((connection): KeptConnection[] =>
       connection.id === 'azure' || connection.id === 'copilot' || connection.id === 'calendar' || connection.id === 'folders'

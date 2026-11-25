@@ -834,6 +834,7 @@ export function buildSampleSnapshot(now: Date): Snapshot {
       new Set(),
     ),
     brain: sampleBrain(now),
+    brainLog: [],
     // On it for 40 minutes, since the meeting before.
     focus: { taskId: 't-4521', since: minutesAgo(now, 40), how: 'branch' },
     meetings: { readAt: minutesAgo(now, 4), items: sampleMeetings(now) },

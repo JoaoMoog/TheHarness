@@ -11,7 +11,12 @@ import { t } from '@/textos';
  * the person has seen it: said plainly, with what the app did about it.
  */
 
-const keyOf = (problem: AppProblem): string => (problem.kind === 'shortcut-taken' ? `${problem.kind}-${problem.shortcut}` : problem.kind);
+const keyOf = (problem: AppProblem): string =>
+  problem.kind === 'shortcut-taken'
+    ? `${problem.kind}-${problem.shortcut}`
+    : problem.kind === 'brain-unreadable'
+      ? `${problem.kind}-${problem.files.join('|')}`
+      : problem.kind;
 
 /** Losing data is said in red; the rest is a warning. */
 const toneOf = (problem: AppProblem): Tone =>
@@ -30,7 +35,9 @@ export function Problems(): ReactNode {
           t.problems.shortcutName[problem.shortcut],
           { pick: snapshot.settings.pickShortcut, capture: snapshot.settings.captureShortcut, pause: snapshot.settings.pauseShortcut }[problem.shortcut],
         )
-      : t.problems.text[problem.kind];
+      : problem.kind === 'brain-unreadable'
+        ? t.problems.brainUnreadable(problem.files)
+        : t.problems.text[problem.kind];
 
   return (
     <section aria-label={t.problems.label} className="flex flex-col gap-2">

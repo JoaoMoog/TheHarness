@@ -719,6 +719,8 @@ export type AppProblem =
   | { kind: 'reader-blocked' }
   /** The AI engine would not start on this computer (antivirus, company rules). */
   | { kind: 'ai-blocked' }
+  /** Files in the second brain's folder the app could not read: they are left alone, never written over. */
+  | { kind: 'brain-unreadable'; files: string[] }
   /** An error nobody expected happened inside the app. It was written down and the app carried on. */
   | { kind: 'app-error' };
 
