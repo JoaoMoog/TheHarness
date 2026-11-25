@@ -1,9 +1,9 @@
 import { CalendarClock } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Meeting } from '@shared/domain';
+import { dayLine, subjectOf } from '@shared/format/calendar';
 import { clock } from '@shared/format/dates';
-import { duration } from '@shared/format/duration';
-import { freeNow, meetingAt, meetingsToday, stretchAt } from '@shared/rules/calendar';
+import { meetingsToday } from '@shared/rules/calendar';
 import { cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
@@ -14,7 +14,6 @@ function today(time: string, now: Date): number {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minute).getTime();
 }
 
-const subjectOf = (meeting: Meeting): string => meeting.subject || t.calendar.untitled;
 const hours = (meeting: Meeting): string => `${clock(new Date(meeting.start))}–${clock(new Date(meeting.end))}`;
 
 /**
@@ -28,17 +27,7 @@ export function Today({ className }: { className?: string }): ReactNode {
   const items = snapshot.meetings.items;
   const workday = snapshot.settings.workday;
 
-  const stretch = stretchAt(items, now);
-  const meeting = meetingAt(items, now);
-  const free = freeNow(items, now, workday);
-  const line =
-    stretch && meeting
-      ? t.calendar.inMeeting(clock(stretch.end), subjectOf(meeting))
-      : free?.meeting
-        ? `${t.calendar.freeUntil(clock(free.until), duration(free.minutes))} · ${t.calendar.then(subjectOf(free.meeting))}`
-        : free
-          ? t.calendar.dayEnd(duration(free.minutes))
-          : null;
+  const line = dayLine(items, now, workday);
 
   const meetings = meetingsToday(items, now);
   const later = meetings.filter((each) => Date.parse(each.start) > now.getTime()).slice(0, 3);

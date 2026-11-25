@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Snapshot } from '@shared/api';
 import type { Prevalidation, Task } from '@shared/domain';
-import { noticeStateOf, readByAutomatic } from '@shared/rules/notice';
+import { focusNoticeOf, noticeStateOf, readByAutomatic } from '@shared/rules/notice';
 import { buildSampleSnapshot } from '@shared/sample/snapshot';
 import * as auto from '@shared/state/auto';
 import { t } from '@shared/textos';
@@ -114,5 +114,34 @@ describe('when the notice comes back on its own', () => {
     const clicked = withTask((task) => ({ ...task, prevalidation: run('done') }));
     expect(readByAutomatic(running, clicked)).toEqual([]);
     expect(readByAutomatic(running, withTask((task) => ({ ...task, prevalidation: run('failed', { automatic: true }) })))).toEqual([]);
+  });
+});
+
+describe('the notices about meetings', () => {
+  // Ten in the morning: the sample's meetings are around it, the next one at 10:45.
+  const ten = new Date(2026, 10, 25, 10, 0);
+  const day = buildSampleSnapshot(ten);
+
+  it('says which meeting began when it pauses the task', () => {
+    const notice = focusNoticeOf(day, { kind: 'stopped', taskId: 't-4521', for: 'meeting', meeting: 'Daily do time' }, ten);
+    expect(notice?.focus).toMatchObject({ kind: 'stopped', stoppedFor: 'meeting', meeting: 'Daily do time' });
+  });
+
+  it('after a meeting, asks to go back with the time free and what waited', () => {
+    const notice = focusNoticeOf(day, { kind: 'back', taskId: 't-4521', afterMeeting: true, held: 2 }, ten);
+    expect(notice?.focus).toMatchObject({
+      kind: 'back',
+      afterMeeting: true,
+      free: 'Livre até 10:45 (45 min) · depois: Refinamento do backlog',
+      held: t.focusNotice.held(2),
+    });
+    // Back after a long while, without a meeting: none of that.
+    expect(focusNoticeOf(day, { kind: 'back', taskId: 't-4521' }, ten)?.focus).not.toHaveProperty('free');
+  });
+
+  it('after a meeting, suggests something for the time free', () => {
+    const notice = focusNoticeOf(day, { kind: 'suggest', skip: [], freeMinutes: 45, afterMeeting: true }, ten);
+    expect(notice?.focus).toMatchObject({ kind: 'suggest', afterMeeting: true, free: 'Livre até 10:45 (45 min) · depois: Refinamento do backlog' });
+    expect(notice?.focus).not.toHaveProperty('held');
   });
 });

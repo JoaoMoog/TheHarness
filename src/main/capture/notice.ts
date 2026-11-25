@@ -4,6 +4,7 @@ import type { Display } from 'electron';
 import type { Snapshot } from '@shared/api';
 import { CHANNELS, ROLE_ARGUMENT } from '@shared/desktop';
 import type { FocusAnswer, NoticeState } from '@shared/desktop';
+import { freeMinutes } from '@shared/rules/calendar';
 import { cardsArrived, focusNoticeOf, noticeStateOf, readByAutomatic } from '@shared/rules/notice';
 import type { FocusSeed } from '@shared/rules/notice';
 import { data } from '../data';
@@ -39,10 +40,26 @@ let openTask: (taskId: string) => void = () => undefined;
 let pushTimer: NodeJS.Timeout | null = null;
 let lastPush = 0;
 
+/**
+ * While the person is in a meeting, what arrives by itself (a new card, a
+ * reading Automático finished) waits, and no notice makes a sound. At the
+ * end, how many waited is said once.
+ */
+let quiet = false;
+let held = 0;
+
+/** A meeting begins (`true`) or ends (`false`). Ending says how many notices waited. */
+export function quietNotices(on: boolean): number {
+  quiet = on;
+  const waited = held;
+  if (!on) held = 0;
+  return waited;
+}
+
 function stateNow(): NoticeState | null {
   if (!shown) return null;
   const snapshot = data().getSnapshot();
-  const sound = snapshot.settings.sound;
+  const sound = snapshot.settings.sound && !quiet;
   if (shown.already !== undefined) return { id: '', stage: 'already', text: '', tasks: [], needsText: false, canUndo: false, already: shown.already, sound };
   const state = shown.focus ? focusNoticeOf(snapshot, shown.focus, new Date()) : noticeStateOf(snapshot, shown.id);
   return state ? { ...state, sound } : null;
@@ -181,9 +198,12 @@ function listen(): void {
       await data().focusTask(state.task.id);
       hideNotice();
     } else if (answer.kind === 'another' && shown) {
-      // Something else: the next suggestion, past this one.
+      // Something else: the next suggestion, past this one, in the time free now.
       const skip = seed.kind === 'suggest' ? [...seed.skip, ...(state?.task ? [state.task.id] : [])] : [seed.taskId];
-      shown = { ...shown, focus: { kind: 'suggest', skip } };
+      const free = freeMinutes(data().getSnapshot(), new Date());
+      const after = (seed.kind === 'back' || seed.kind === 'suggest') && seed.afterMeeting ? { afterMeeting: true, ...(seed.held ? { held: seed.held } : {}) } : {};
+      const checkedOut = seed.kind === 'suggest' && seed.checkedOut ? { checkedOut: seed.checkedOut } : {};
+      shown = { ...shown, focus: { kind: 'suggest', skip, ...(free === undefined ? {} : { freeMinutes: free }), ...checkedOut, ...after } };
       push();
     }
   });
@@ -255,6 +275,10 @@ export function followAutomatic({ open, looking }: { open: (taskId: string) => v
     before = after;
     const last = read.at(-1);
     if (last === undefined || looking()) return;
+    if (quiet) {
+      held += read.length;
+      return;
+    }
     show({ id: last, display: screen.getDisplayNearestPoint(screen.getCursorScreenPoint()) });
   });
 }

@@ -1,7 +1,8 @@
 import type { Snapshot } from '../api';
-import type { NoticeState } from '../desktop';
+import type { FocusNoticeState, NoticeState } from '../desktop';
 import type { CapturedImage, Task } from '../domain';
 import { t } from '../textos';
+import { dayLine } from '../format/calendar';
 import { firstStepText, whyText } from '../format/next';
 import { canUndo } from './auto';
 import { suggestNext } from './next';
@@ -142,12 +143,19 @@ export function cardsArrived(before: Pick<Snapshot, 'tasks'>, after: Pick<Snapsh
 export type FocusSeed =
   /** The person switched to `taskId` (by its branch); `leftId` is the task left behind. */
   | { kind: 'switched'; taskId: string; leftId?: string }
-  /** The task was paused: someone called, or a meeting began. */
-  | { kind: 'stopped'; taskId: string; for: 'called' | 'meeting' }
-  /** Back after a long while: go back to it? */
-  | { kind: 'back'; taskId: string }
+  /** The task was paused: someone called, or a meeting began (`meeting` is its name). */
+  | { kind: 'stopped'; taskId: string; for: 'called' | 'meeting'; meeting?: string }
+  /** Back after a long while, or after a meeting: go back to it? `held` notices waited during the meeting. */
+  | { kind: 'back'; taskId: string; afterMeeting?: boolean; held?: number }
   /** Where to start: the best task now, past the ones skipped. */
-  | { kind: 'suggest'; skip: string[]; freeMinutes?: number; checkedOut?: string[] };
+  | { kind: 'suggest'; skip: string[]; freeMinutes?: number; checkedOut?: string[]; afterMeeting?: boolean; held?: number };
+
+/** After a meeting: the time free now, and what waited, in words. */
+function afterMeeting(snapshot: Snapshot, seed: FocusSeed, now: Date): Partial<FocusNoticeState> {
+  if ((seed.kind !== 'back' && seed.kind !== 'suggest') || !seed.afterMeeting) return {};
+  const free = snapshot.meetings ? dayLine(snapshot.meetings.items, now, snapshot.settings.workday) : null;
+  return { afterMeeting: true, ...(free ? { free } : {}), ...(seed.held ? { held: t.focusNotice.held(seed.held) } : {}) };
+}
 
 const plainNotice = (id: string, task: { id: string; title: string }): Omit<NoticeState, 'focus'> => ({
   id,
@@ -167,7 +175,13 @@ export function focusNoticeOf(snapshot: Snapshot, seed: FocusSeed, now: Date): N
     if (!suggestion || !task) return null;
     return {
       ...plainNotice(`focus:suggest:${task.id}`, task),
-      focus: { kind: 'suggest', task: { id: task.id, title: task.title }, why: whyText(suggestion.reasons, now), ...(suggestion.firstStep ? { firstStep: firstStepText(suggestion.firstStep) } : {}) },
+      focus: {
+        kind: 'suggest',
+        task: { id: task.id, title: task.title },
+        why: whyText(suggestion.reasons, now),
+        ...(suggestion.firstStep ? { firstStep: firstStepText(suggestion.firstStep) } : {}),
+        ...afterMeeting(snapshot, seed, now),
+      },
     };
   }
   const task = snapshot.tasks.find((candidate) => candidate.id === seed.taskId);
@@ -184,6 +198,12 @@ export function focusNoticeOf(snapshot: Snapshot, seed: FocusSeed, now: Date): N
   const note = task.stoppedAt?.note;
   return {
     ...plainNotice(`focus:${seed.kind}:${task.id}`, task),
-    focus: { kind: seed.kind, task: about, ...(note ? { note } : {}), ...(seed.kind === 'stopped' ? { stoppedFor: seed.for } : {}) },
+    focus: {
+      kind: seed.kind,
+      task: about,
+      ...(note ? { note } : {}),
+      ...(seed.kind === 'stopped' ? { stoppedFor: seed.for, ...(seed.meeting ? { meeting: seed.meeting } : {}) } : {}),
+      ...afterMeeting(snapshot, seed, now),
+    },
   };
 }

@@ -177,6 +177,14 @@ export interface FocusNoticeState {
   firstStep?: string;
   /** stopped: what stopped it. */
   stoppedFor?: 'called' | 'meeting';
+  /** stopped for a meeting: which one. Its name stays on this computer. */
+  meeting?: string;
+  /** back and suggest: a meeting just ended. */
+  afterMeeting?: boolean;
+  /** After a meeting: the time free now, in words ("Livre até 15:00 (50 min)"). */
+  free?: string;
+  /** After a meeting: what arrived during it and waited, in words. */
+  held?: string;
 }
 
 /** What the person answered on a notice about the task they are on. */

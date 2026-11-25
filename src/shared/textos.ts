@@ -256,6 +256,11 @@ export const t = {
     leftQuestion: (title: string) => `Onde você parou em "${title}"?`,
     stoppedTitle: (title: string) => `Pausada: ${title}`,
     meetingTitle: (title: string) => `Reunião começando. Pausada: ${title}`,
+    meetingStarted: (subject: string) => `Começou: ${subject}`,
+    meetingOverBack: (title: string) => `A reunião acabou. Voltar para "${title}"?`,
+    meetingOverSuggest: 'A reunião acabou. Por onde começo?',
+    held: (count: number) =>
+      plural(count, 'Durante a reunião chegou 1 aviso. Ele está em Precisa de você agora.', `Durante a reunião chegaram ${count} avisos. Eles estão em Precisa de você agora.`),
     stoppedQuestion: 'Onde você parou?',
     backTitle: (title: string) => `Voltar para "${title}"?`,
     back: 'Voltar',

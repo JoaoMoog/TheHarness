@@ -65,9 +65,20 @@ export function FocusToast({ state, onAnswer, onOpenTask, onClose }: FocusToastP
       icon: <CirclePause aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
       text: focus.stoppedFor === 'meeting' ? t.focusNotice.meetingTitle(focus.task.title) : t.focusNotice.stoppedTitle(focus.task.title),
     },
-    back: { icon: <CirclePlay aria-hidden className="size-4 shrink-0 text-primary" />, text: t.focusNotice.backTitle(focus.task.title) },
-    suggest: { icon: <Compass aria-hidden className="size-4 shrink-0 text-primary" />, text: t.now.suggestTitle },
+    back: {
+      icon: <CirclePlay aria-hidden className="size-4 shrink-0 text-primary" />,
+      text: focus.afterMeeting ? t.focusNotice.meetingOverBack(focus.task.title) : t.focusNotice.backTitle(focus.task.title),
+    },
+    suggest: { icon: <Compass aria-hidden className="size-4 shrink-0 text-primary" />, text: focus.afterMeeting ? t.focusNotice.meetingOverSuggest : t.now.suggestTitle },
   }[focus.kind];
+  // After a meeting: the time free now, and what arrived meanwhile.
+  const afterMeeting =
+    focus.free || focus.held ? (
+      <div className="flex flex-col gap-1 text-sm">
+        {focus.free ? <p className="text-muted-foreground">{focus.free}</p> : null}
+        {focus.held ? <p>{focus.held}</p> : null}
+      </div>
+    ) : null;
 
   return (
     <section aria-label={t.now.title} className={box}>
@@ -99,11 +110,13 @@ export function FocusToast({ state, onAnswer, onOpenTask, onClose }: FocusToastP
         <WhereStopped key={focus.left.id} question={t.focusNotice.leftQuestion(focus.left.title)} note={focus.left.note} onSave={save} onClose={onClose} />
       ) : null}
 
+      {focus.kind === 'stopped' && focus.meeting ? <p className="text-sm text-muted-foreground">{t.focusNotice.meetingStarted(focus.meeting)}</p> : null}
       {focus.kind === 'stopped' ? <WhereStopped key={focus.task.id} question={t.focusNotice.stoppedQuestion} note={focus.note} onSave={save} onClose={onClose} /> : null}
 
       {focus.kind === 'back' ? (
         <>
           {focus.note ? <p className="text-sm text-muted-foreground">{t.now.whereStopped(focus.note)}</p> : null}
+          {afterMeeting}
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" className={QUIET_BUTTON} onClick={() => onAnswer({ kind: 'another' })}>
               {t.focusNotice.other}
@@ -118,6 +131,7 @@ export function FocusToast({ state, onAnswer, onOpenTask, onClose }: FocusToastP
 
       {focus.kind === 'suggest' ? (
         <>
+          {afterMeeting}
           <div>
             <button type="button" onClick={onOpenTask} className="text-left font-semibold hover:underline">
               {focus.task.title}

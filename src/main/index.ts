@@ -5,6 +5,7 @@ import type { Snapshot } from '@shared/api';
 import { combinePieces, inReadingOrder } from '@shared/capture/combine';
 import { CHANNELS } from '@shared/desktop';
 import type { AppCommand, CaptureStatus } from '@shared/desktop';
+import type { Meeting } from '@shared/domain';
 import { duration } from '@shared/format/duration';
 import { whereFiled } from '@shared/rules/request';
 import type { FiledAt } from '@shared/rules/request';
@@ -12,9 +13,9 @@ import { tasksCheckedOut } from '@shared/rules/branches';
 import { freeMinutes } from '@shared/rules/calendar';
 import { timeSpent } from '@shared/rules/time-spent';
 import { t } from '@shared/textos';
-import { keepMeetingsFresh } from './calendar';
+import { followMeetings, keepMeetingsFresh, whenAtTheComputer } from './calendar';
 import { keepCardsFresh } from './cards';
-import { closeNotice, followAutomatic, showAlready, showFocus, showNotice } from './capture/notice';
+import { closeNotice, followAutomatic, quietNotices, showAlready, showFocus, showNotice } from './capture/notice';
 import { cancelPicking, pickMessages, pickOnce, readerState, stopPicking, stopReader, warmUpReader } from './capture/pick';
 import type { Picked } from './capture/pick';
 import { data, dataKept, openData, sayProblem, wireData } from './data';
@@ -199,6 +200,41 @@ function pauseNow(): void {
   if (!taskId) return;
   void data().pauseFocus({ why: 'called' });
   showFocus({ kind: 'stopped', taskId, for: 'called' });
+}
+
+/** A meeting begins: notices wait without a sound, and the task the person is on pauses, asking where they stopped. */
+function meetingStarted(meeting: Meeting): void {
+  quietNotices(true);
+  const taskId = data().getSnapshot().focus?.taskId;
+  if (!taskId) return;
+  void data()
+    .pauseFocus({ why: 'meeting' })
+    .then(() => showFocus({ kind: 'stopped', taskId, for: 'meeting', ...(meeting.subject ? { meeting: meeting.subject } : {}) }));
+}
+
+/**
+ * The meetings are over: once the person is at the computer, the corner asks
+ * whether to go back to the task they paused, or suggests one that fits the
+ * time free now, and says how many notices waited.
+ */
+function meetingEnded(): void {
+  const held = quietNotices(false);
+  whenAtTheComputer(() => {
+    const snapshot = data().getSnapshot();
+    // Already on something (picked up during the meeting): nothing to ask.
+    if (snapshot.focus) return;
+    const after = { afterMeeting: true, ...(held > 0 ? { held } : {}) };
+    const paused = snapshot.paused && snapshot.tasks.find((task) => task.id === snapshot.paused?.taskId && task.stage !== 'done');
+    if (paused) {
+      showFocus({ kind: 'back', taskId: paused.id, ...after });
+      return;
+    }
+    // Outside the workday there is nothing to suggest.
+    const free = freeMinutes(snapshot, new Date());
+    if (free === undefined) return;
+    const checkedOut = [...tasksCheckedOut(snapshot.tasks, snapshot.repositories.map((repository) => repository.localBranch))];
+    showFocus({ kind: 'suggest', skip: [], checkedOut, freeMinutes: free, ...after });
+  });
 }
 
 /** "Por onde começo?" in the corner, without opening the app. */
@@ -498,6 +534,8 @@ if (!app.requestSingleInstanceLock()) {
       keepFocusHonest({ back: (taskId) => showFocus({ kind: 'back', taskId }) });
       // Checking out a task's branch makes it the one the person is on; the corner says so, and asks where they stopped on the last one.
       followBranches({ switched: (taskId, leftId) => showFocus({ kind: 'switched', taskId, ...(leftId ? { leftId } : {}) }) });
+      // Meetings: the task pauses when one begins, the notices wait, and its end asks whether to go back.
+      followMeetings({ started: meetingStarted, ended: meetingEnded });
     }
     if (isSmokeRun) void runSmokeCheck(window);
 
