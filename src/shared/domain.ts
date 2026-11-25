@@ -507,6 +507,8 @@ export interface BrainEvent {
   after?: BrainNoteFile;
   /** What was not kept, for an idea the judge discarded. */
   text?: string;
+  /** For an undo: the change it undid (its group, or its id). */
+  undoes?: string;
 }
 
 /* --------------------------------------------------------------- pipelines */

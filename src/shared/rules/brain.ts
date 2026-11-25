@@ -49,6 +49,34 @@ export function meaningfulWords(text: string): Set<string> {
   );
 }
 
+/**
+ * Endings that change a word without changing what it is about, longest
+ * first: "estornos", "estornar" and "estornado" all come to "estorn". It is
+ * deliberately light: a word is never cut below four letters.
+ */
+const ENDINGS = [
+  'amentos', 'imentos', 'amento', 'imento', 'mente', 'acoes', 'icoes', 'acao', 'icao', 'adores', 'adoras', 'ador', 'adora',
+  'ancia', 'encia', 'idade', 'izar', 'ando', 'endo', 'indo', 'ados', 'idos', 'adas', 'idas', 'ado', 'ido', 'ada', 'ida',
+  'oes', 'aes', 'ais', 'eis', 'ar', 'er', 'ir', 'os', 'as', 'es', 'o', 'a', 'e', 's',
+];
+const SHORTEST_STEM = 4;
+
+/** The stem of a plain word (lower case, no accents). */
+export function stemOf(word: string): string {
+  if (word.length <= SHORTEST_STEM || /\d/.test(word)) return word;
+  for (const ending of ENDINGS) {
+    if (word.endsWith(ending) && word.length - ending.length >= SHORTEST_STEM) return word.slice(0, -ending.length);
+  }
+  return word;
+}
+
+/** The stems of the words that say something, in order, repeats kept: what search counts. */
+export function stemsOf(text: string): string[] {
+  return plainWords(text)
+    .filter((word) => (word.length > 2 || /\d/.test(word)) && !SAY_NOTHING.has(word))
+    .map(stemOf);
+}
+
 export interface NoteContext {
   systemId?: string;
   repositoryIds: readonly string[];

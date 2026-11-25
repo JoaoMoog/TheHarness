@@ -1,10 +1,12 @@
 import type { NoteInput, Snapshot } from '../api';
-import type { BrainAction, BrainActor, BrainEvent, BrainNote, BrainNoteFile, Finding, FindingVerdict, NoteSource } from '../domain';
+import type { BrainAction, BrainActor, BrainEvent, BrainNote, BrainNoteFile, Finding, FindingVerdict, NoteKind, NoteSource, NoteTrust } from '../domain';
 import type { BrainOutside } from '../engine/brain-store';
 import { newestFirst, withoutWords } from '../engine/brain-store';
 import { compact } from '../rules/answers';
 import { KIND_OF_SECTION } from '../rules/brain';
 import { fileOf } from '../rules/brain-file';
+import { judge } from '../rules/brain-judge';
+import type { Candidate, DiscardReason } from '../rules/brain-judge';
 import { t } from '../textos';
 import { changeTask } from './connected';
 import type { ChangeContext, Changed } from './transitions';
@@ -224,4 +226,124 @@ export function brainFromOutside(snapshot: Snapshot, outside: BrainOutside, cont
     events.push(brainEvent(context, 'removed', 'person', t.brain.log.removedFile, { noteId: id }));
   }
   return withUnreadable(logged(next, events, context.now), outside.unreadable);
+}
+
+/* ------------------------------------------------------------ the judge */
+
+/** Where an idea came from, as "Aprendi com …" says it. */
+function fromWords(source: NoteSource): string {
+  return source.kind === 'message' ? t.brain.from.message(source.by) : t.brain.from[source.kind];
+}
+
+/** What a discarded idea said: kept in the journal only when it holds nothing that must never be kept. */
+const SAFE_TO_SHOW: ReadonlySet<DiscardReason> = new Set(['today', 'vague', 'long']);
+
+/** A note made from an idea the judge let in. */
+function noteFrom(candidate: Candidate, kind: NoteKind, trust: NoteTrust, context: ChangeContext, extra: Partial<BrainNote> = {}): BrainNote {
+  return compact<BrainNote>({
+    id: context.newId('nt'),
+    text: candidate.text.trim(),
+    kind,
+    systemId: candidate.systemId,
+    repositoryIds: [...candidate.repositoryIds],
+    paths: [...candidate.paths],
+    source: candidate.source,
+    trust,
+    status: 'active',
+    createdAt: context.now,
+    updatedAt: context.now,
+    uses: 0,
+    ...extra,
+  });
+}
+
+const union = (a: readonly string[], b: readonly string[]): string[] => [...new Set([...a, ...b])];
+
+/**
+ * An idea of something worth remembering goes to the judge, and the second
+ * brain changes as the judge decides. Every decision is written in the
+ * journal, the ones that keep nothing too, so the person can see what the
+ * brain left out and why.
+ */
+export function learn(snapshot: Snapshot, candidate: Candidate, context: ChangeContext): Changed<BrainNote | undefined> {
+  const judgement = judge(candidate, snapshot.brain);
+  const existing = 'noteId' in judgement ? snapshot.brain.find((note) => note.id === judgement.noteId) : undefined;
+  switch (judgement.action) {
+    case 'discard': {
+      const event = brainEvent(context, 'discarded', 'judge', t.brain.log.discarded[judgement.why], {
+        text: SAFE_TO_SHOW.has(judgement.why) ? candidate.text.trim() : undefined,
+      });
+      return { snapshot: logged(snapshot, [event], context.now), result: undefined };
+    }
+    case 'add': {
+      const note = noteFrom(candidate, judgement.kind, judgement.trust, context);
+      const event = brainEvent(context, 'added', 'judge', t.brain.log.learned(fromWords(candidate.source)), { noteId: note.id, after: fileOf(note) });
+      return { snapshot: logged(putNote(snapshot, note), [event], context.now), result: note };
+    }
+    case 'reinforce': {
+      const note = { ...existing!, checkedAt: context.now };
+      const event = brainEvent(context, 'reinforced', 'judge', t.brain.log.reinforced, { noteId: note.id });
+      return { snapshot: logged(putNote(snapshot, note), [event], context.now), result: note };
+    }
+    case 'merge': {
+      const note: BrainNote = {
+        ...existing!,
+        text: candidate.text.trim(),
+        repositoryIds: union(existing!.repositoryIds, candidate.repositoryIds),
+        paths: union(existing!.paths, candidate.paths),
+        updatedAt: context.now,
+        checkedAt: context.now,
+      };
+      const event = brainEvent(context, 'merged', 'judge', t.brain.log.merged, { noteId: note.id, before: fileOf(existing!), after: fileOf(note) });
+      return { snapshot: logged(putNote(snapshot, note), [event], context.now), result: note };
+    }
+    case 'replace': {
+      const note = noteFrom(candidate, judgement.kind, judgement.trust, context);
+      const old: BrainNote = { ...existing!, status: 'replaced', replacedBy: note.id, updatedAt: context.now };
+      const added = brainEvent(context, 'added', 'judge', t.brain.log.learned(fromWords(candidate.source)), { noteId: note.id, after: fileOf(note) });
+      const replaced = brainEvent(context, 'replaced', 'judge', t.brain.log.replaced, { group: added.id, noteId: old.id, before: fileOf(existing!), after: fileOf(old) });
+      return { snapshot: logged(putNote(putNote(snapshot, old), note), [{ ...added, group: added.id }, replaced], context.now), result: note };
+    }
+    case 'conflict': {
+      const note = noteFrom(candidate, judgement.kind, judgement.trust, context, { status: 'review', review: { why: 'conflict', with: existing!.id } });
+      const event = brainEvent(context, 'review', 'judge', t.brain.log.conflict, { noteId: note.id, after: fileOf(note) });
+      return { snapshot: logged(putNote(snapshot, note), [event], context.now), result: note };
+    }
+  }
+}
+
+/* ------------------------------------------------------------- undoing */
+
+/** The changes made together with this one: undone together. */
+const groupOf = (event: BrainEvent): string => event.group ?? event.id;
+
+/** Whether a change can still be undone: it changed a note, nothing changed that note after it, and it was not undone already. */
+export function canUndo(log: readonly BrainEvent[], event: BrainEvent): boolean {
+  if (event.action === 'discarded' || event.action === 'reinforced' || event.action === 'undone' || event.action === 'removed') return false;
+  if (!event.noteId || (!event.before && !event.after)) return false;
+  const group = groupOf(event);
+  if (log.some((other) => other.action === 'undone' && other.undoes === group)) return false;
+  const members = new Set(log.filter((other) => groupOf(other) === group).map((other) => other.id));
+  const touched = new Set(log.filter((other) => members.has(other.id)).map((other) => other.noteId));
+  // A later change to the same notes would be lost: then it is not offered.
+  return !log.some((other) => !members.has(other.id) && other.noteId && touched.has(other.noteId) && other.at > event.at && other.action !== 'undone');
+}
+
+/**
+ * Undoes a change of the journal, and the ones made with it: each note goes
+ * back to what it was before (a note that was added goes away).
+ */
+export function undoBrain(snapshot: Snapshot, eventId: string, context: ChangeContext): Snapshot {
+  const event = snapshot.brainLog.find((candidate) => candidate.id === eventId);
+  if (!event || !canUndo(snapshot.brainLog, event)) return snapshot;
+  const group = groupOf(event);
+  const members = snapshot.brainLog.filter((other) => groupOf(other) === group).sort(newestFirst);
+  let next = snapshot;
+  for (const member of members) {
+    if (!member.noteId) continue;
+    const now = next.brain.find((note) => note.id === member.noteId);
+    if (member.before) next = putNote(next, withCounts(member.before, now));
+    else if (member.after) next = removeNote(next, member.noteId);
+  }
+  return logged(next, [brainEvent(context, 'undone', 'person', t.brain.log.undone, { undoes: group, noteId: event.noteId })], context.now);
 }
