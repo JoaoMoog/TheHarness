@@ -9,8 +9,9 @@ import { closeApp, keptState, launchApp } from './app';
 /**
  * The Microsoft 365 calendar, in the real app: signing in with the app the
  * company's IT registered (Microsoft's sign-in is a stand-in, and the
- * "browser" is the test), then a meeting that pauses the task the person is
- * on and asks where they stopped, and its end, which asks to go back.
+ * "browser" is the test), then a meeting that asks where the person stopped
+ * on the task they are on (nothing stops: nothing is timed), and its end,
+ * which reminds them what they are on.
  */
 
 const NEW_TASK = { summary: '', acceptance: [], priority: 2, repositories: [], review: { status: 'none' }, clientValidation: 'not-sent', documents: [], history: [] };
@@ -23,7 +24,7 @@ interface FakeM365 {
   close(): Promise<void>;
 }
 
-test('the calendar signs in with the IT\'s app; a meeting pauses the task, and its end asks to go back', async () => {
+test('the calendar signs in with the IT\'s app; a meeting asks where the person stopped, and its end reminds them', async () => {
   const fake = (await startFakeM365({ pending: 0 })) as FakeM365;
   const dataDir = await mkdtemp(join(tmpdir(), 'harness-test-'));
   await mkdir(join(dataDir, 'dados'), { recursive: true });
@@ -85,22 +86,21 @@ test('the calendar signs in with the IT\'s app; a meeting pauses the task, and i
     await calendar.getByRole('button', { name: 'Testar' }).click();
     await expect(window.getByRole('status')).toContainText('Microsoft 365: conexão funcionando.');
 
-    // The meeting begins: the task pauses, and the corner asks where the person stopped.
+    // The meeting begins: the corner asks where the person stopped. Nothing stops: nothing is timed.
     const appearing = app.waitForEvent('window', { timeout: 15_000 });
-    await expect.poll(async () => (await keptState(dataDir)).paused?.why, { timeout: 15_000 }).toBe('meeting');
-    expect((await keptState(dataDir)).focus).toBeUndefined();
     const corner = (await appearing).getByRole('region', { name: 'Agora' });
-    await expect(corner).toContainText('Reunião começando. Pausada: Limite do PIX por horário');
+    await expect(corner).toContainText('Reunião começando. Você está em "Limite do PIX por horário"', { timeout: 15_000 });
     await expect(corner).toContainText('Começou: Daily do time');
+    expect((await keptState(dataDir)).focus?.taskId).toBe('t-101');
     await corner.getByRole('textbox', { name: 'Onde você parou?' }).fill('Falta o teste do limite da noite.');
     await corner.getByRole('textbox', { name: 'Onde você parou?' }).press('Enter');
     await expect.poll(async () => (await keptState(dataDir)).tasks.find((task) => task.id === 't-101')?.stoppedAt?.note).toBe('Falta o teste do limite da noite.');
 
-    // The meeting ends: the corner asks to go back, and one click does.
-    await expect(corner).toContainText('A reunião acabou. Voltar para "Limite do PIX por horário"?', { timeout: 15_000 });
-    await corner.getByRole('button', { name: 'Voltar' }).click();
-    await expect.poll(async () => (await keptState(dataDir)).focus?.taskId).toBe('t-101');
-    expect((await keptState(dataDir)).focus?.how).toBe('resume');
+    // The meeting ends: the corner reminds the person what they are on and where they stopped. Nothing to click.
+    await expect(corner).toContainText('A reunião acabou. Você está em "Limite do PIX por horário"', { timeout: 15_000 });
+    await expect(corner).toContainText('Onde parei: Falta o teste do limite da noite.');
+    await expect(corner.getByRole('button', { name: 'Voltar' })).toHaveCount(0);
+    expect((await keptState(dataDir)).focus?.taskId).toBe('t-101');
   } finally {
     await closeApp(launched);
     await fake.close();

@@ -295,7 +295,7 @@ test.describe('picking up a task', () => {
   test('where I stopped can be written, changed and found on the first screen', async ({ page }) => {
     await page.goto('/#tarefa-4521');
     await page.getByRole('button', { name: 'Editar' }).click();
-    const note = page.getByLabel('Onde parei');
+    const note = page.getByLabel('Onde parei', { exact: true });
     await expect(note).toBeFocused();
     await expect(note).toHaveValue('Validação do valor pronta. Falta subir para homologação e avisar a Marina.');
 
@@ -307,7 +307,7 @@ test.describe('picking up a task', () => {
 
     // Esc gives up the change.
     await page.getByRole('button', { name: 'Editar' }).click();
-    await page.getByLabel('Onde parei').fill('rascunho');
+    await page.getByLabel('Onde parei', { exact: true }).fill('rascunho');
     await page.keyboard.press('Escape');
     await expect(page.getByText('“Subi para homologação. Falta avisar a Marina.”')).toBeVisible();
     await expect(page.getByText('rascunho')).toHaveCount(0);

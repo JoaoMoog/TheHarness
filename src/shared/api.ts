@@ -14,8 +14,6 @@ import type {
   InboxItem,
   InboxSource,
   Meetings,
-  PauseWhy,
-  Paused,
   PendingItem,
   Pipeline,
   PipelineRun,
@@ -57,8 +55,6 @@ export interface Snapshot {
   features: Features;
   /** The task the person is on right now, when there is one. */
   focus?: Focus;
-  /** The task the person stepped away from, to come back to. */
-  paused?: Paused;
   /** The person's meetings, once the Microsoft 365 calendar is connected and read. Kept only in memory. */
   meetings?: Meetings;
 }
@@ -198,16 +194,8 @@ export interface HarnessApi {
 
   /* The task the person is on right now. */
 
-  /** "Fazer agora": the task the person is on from now. The one before stops counting its time. */
+  /** "Fazer agora": the task the person is on from now. Nothing is timed. */
   focusTask(taskId: string, how?: FocusHow): Promise<void>;
-  /**
-   * The person stops: called away, a meeting, or just a pause. `note` is where
-   * they stopped, when they said; `at` is when they really stopped, when that
-   * was earlier (they went idle).
-   */
-  pauseFocus(input?: { why?: PauseWhy; note?: string; at?: string }): Promise<void>;
-  /** Back to the task the person paused. */
-  resumeFocus(): Promise<void>;
   /** How "Concluir" moves the task's card ("Active" to "Resolved"), shown before. `null` when there is no card to move. */
   previewConclude(taskId: string): Promise<{ from: string; to: string } | null>;
   /** "Concluir": the task is done. Its card moves as shown, and the task follows once Azure took it. */

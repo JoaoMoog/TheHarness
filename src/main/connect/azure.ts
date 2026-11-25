@@ -19,8 +19,6 @@ import type { Http } from './http';
 const API = 'api-version=7.1';
 /** Comments on cards are still a preview in Azure DevOps' interface. */
 const COMMENTS_API = 'api-version=7.1-preview.4';
-const DONE_FIELD = 'Microsoft.VSTS.Scheduling.CompletedWork';
-const LEFT_FIELD = 'Microsoft.VSTS.Scheduling.RemainingWork';
 /** The zero directory is what an organization of personal Microsoft accounts answers: the Azure CLI cannot sign in there. */
 const NO_TENANT = '00000000-0000-0000-0000-000000000000';
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -140,24 +138,17 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
     return (await statesIn(at, project, type, authorization, signal)).find((known) => known.name === state)?.category ?? 'in-progress';
   }
 
-  /** Whether each card type has hours, per project: read once. */
-  const hours = new Map<string, Promise<boolean>>();
-
-  /** The card's revision, state and hours right now. */
+  /** The card's revision and state right now. */
   async function cardNowAt(at: string, id: number, authorization: string): Promise<CardNow> {
-    const { data } = await http.json<WorkItemEntry>(
-      `${at}/_apis/wit/workitems/${id}?fields=System.TeamProject,System.WorkItemType,System.State,${DONE_FIELD},${LEFT_FIELD}&${API}`,
-      { auth: authorization },
-    );
+    const { data } = await http.json<WorkItemEntry>(`${at}/_apis/wit/workitems/${id}?fields=System.TeamProject,System.WorkItemType,System.State&${API}`, {
+      auth: authorization,
+    });
     const fields = data.fields ?? {};
     const state = text(fields['System.State']);
-    const hoursIn = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
     return {
       rev: data.rev,
       state,
       category: await categoryOf(at, text(fields['System.TeamProject']), text(fields['System.WorkItemType']), state, authorization),
-      done: hoursIn(fields[DONE_FIELD]),
-      left: hoursIn(fields[LEFT_FIELD]),
     };
   }
 
@@ -425,26 +416,6 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
       return statesIn(at, project, type, await auth());
     },
 
-    async hasHours(org, project, type) {
-      const at = base(org);
-      const key = `${at}\n${project}\n${type}`;
-      let known = hours.get(key);
-      if (!known) {
-        known = (async () => {
-          const { data } = await http.json<{ value?: Array<{ referenceName?: string }> }>(
-            `${at}/${encodeURIComponent(project)}/_apis/wit/workitemtypes/${encodeURIComponent(type)}/fields?${API}`,
-            { auth: await auth() },
-          );
-          const names = new Set((data.value ?? []).map((field) => field.referenceName));
-          return names.has(DONE_FIELD) && names.has(LEFT_FIELD);
-        })();
-        // A failure is asked again next time.
-        known.catch(() => hours.delete(key));
-        hours.set(key, known);
-      }
-      return known;
-    },
-
     async cardNow(org, id) {
       return cardNowAt(base(org), id, await auth());
     },
@@ -481,8 +452,6 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
         rev: changed.rev,
         state,
         category: await categoryOf(at, text(fields['System.TeamProject']), text(fields['System.WorkItemType']), state, authorization),
-        done: typeof fields[DONE_FIELD] === 'number' ? (fields[DONE_FIELD] as number) : null,
-        left: typeof fields[LEFT_FIELD] === 'number' ? (fields[LEFT_FIELD] as number) : null,
       };
     },
 

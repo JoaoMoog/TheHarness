@@ -47,9 +47,10 @@ test('what is noted is still there after the app is closed and opened again', as
   });
   await window.getByRole('button', { name: 'Começar: No extrato em PDF, o total precisa vir em negrito' }).click();
   await window.getByRole('article').getByRole('link').click();
-  await window.getByRole('button', { name: 'Anotar onde parei' }).click();
-  await window.getByLabel('Onde parei').fill('Falta conferir no PDF de três páginas.');
-  await window.getByLabel('Onde parei').press('Enter');
+  // The task's own "Anotar onde parei" (the top bar has one too, named after the task).
+  await window.getByRole('button', { name: 'Anotar onde parei', exact: true }).click();
+  await window.getByLabel('Onde parei', { exact: true }).fill('Falta conferir no PDF de três páginas.');
+  await window.getByLabel('Onde parei', { exact: true }).press('Enter');
   await expect(window.getByText('“Falta conferir no PDF de três páginas.”')).toBeVisible();
 
   // Closing the app leaves it all in the file.

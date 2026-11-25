@@ -1,4 +1,4 @@
-import { CirclePause, CirclePlay, Compass, Play, RefreshCw, Undo2, X } from 'lucide-react';
+import { CalendarCheck, Compass, NotebookPen, Play, RefreshCw, Undo2, X } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { FocusAnswer, NoticeState } from '@shared/desktop';
@@ -62,13 +62,11 @@ export function FocusToast({ state, onAnswer, onOpenTask, onClose }: FocusToastP
   const heading = {
     switched: { icon: <Play aria-hidden className="size-4 shrink-0 text-success" />, text: t.focusNotice.switched(focus.task.title) },
     stopped: {
-      icon: <CirclePause aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
+      icon: <NotebookPen aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
       text: focus.stoppedFor === 'meeting' ? t.focusNotice.meetingTitle(focus.task.title) : t.focusNotice.stoppedTitle(focus.task.title),
     },
-    back: {
-      icon: <CirclePlay aria-hidden className="size-4 shrink-0 text-primary" />,
-      text: focus.afterMeeting ? t.focusNotice.meetingOverBack(focus.task.title) : t.focusNotice.backTitle(focus.task.title),
-    },
+    // Only after a meeting: a reminder of what the person is on. Nothing to click: nothing stopped.
+    back: { icon: <CalendarCheck aria-hidden className="size-4 shrink-0 text-primary" />, text: t.focusNotice.meetingOverBack(focus.task.title) },
     suggest: { icon: <Compass aria-hidden className="size-4 shrink-0 text-primary" />, text: focus.afterMeeting ? t.focusNotice.meetingOverSuggest : t.now.suggestTitle },
   }[focus.kind];
   // After a meeting: the time free now, and what arrived meanwhile.
@@ -120,10 +118,6 @@ export function FocusToast({ state, onAnswer, onOpenTask, onClose }: FocusToastP
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" className={QUIET_BUTTON} onClick={() => onAnswer({ kind: 'another' })}>
               {t.focusNotice.other}
-            </button>
-            <button type="button" className={MAIN_BUTTON} onClick={() => onAnswer({ kind: 'resume' })}>
-              <CirclePlay aria-hidden className="size-4" />
-              {t.focusNotice.back}
             </button>
           </div>
         </>

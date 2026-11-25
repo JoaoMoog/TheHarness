@@ -30,11 +30,3 @@ export function noteForCard(task: Task, note: string, now: string): Task {
   });
 }
 
-/** Minutes worked on a card task, waiting to go to its hours. */
-export function hoursToCard(task: Task, minutes: number): Task {
-  if (minutes <= 0) return task;
-  return withBoard(task, (board) => ({
-    ...board,
-    hours: { pending: (board.hours?.pending ?? 0) + minutes, logged: board.hours?.logged ?? 0, ...(board.hours?.sending ? { sending: board.hours.sending } : {}) },
-  }));
-}

@@ -305,7 +305,7 @@ describe('creating a card in Azure', () => {
 });
 
 describe('changing the person’s own card', () => {
-  it('knows each type’s states in order, and which types have hours', async () => {
+  it('knows each type’s states in order', async () => {
     const fake = await fakeAzure();
     const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
     expect((await azure.statesOf(fake.org, 'Pagamentos', 'User Story')).map((state) => `${state.name}:${state.category}`)).toEqual([
@@ -315,17 +315,12 @@ describe('changing the person’s own card', () => {
       'Closed:completed',
       'Removed:removed',
     ]);
-    expect(await azure.hasHours(fake.org, 'Pagamentos', 'Bug')).toBe(true);
-    expect(await azure.hasHours(fake.org, 'Pagamentos', 'User Story')).toBe(false);
-    // Read once per type.
-    await azure.hasHours(fake.org, 'Pagamentos', 'Bug');
-    expect(fake.calls.filter((call) => call.path.endsWith('/fields'))).toHaveLength(2);
   });
 
   it('changes a card only if it is still as it was read, and never sends a change twice', async () => {
     const fake = await fakeAzure();
     const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
-    expect(await azure.cardNow(fake.org, 102)).toEqual({ rev: 1, state: 'New', category: 'proposed', done: 1, left: 4 });
+    expect(await azure.cardNow(fake.org, 102)).toEqual({ rev: 1, state: 'New', category: 'proposed' });
 
     const after = await azure.changeCard(fake.org, 102, [{ op: 'add', path: '/fields/System.State', value: 'Active' }], 1);
     expect(after).toMatchObject({ rev: 2, state: 'Active', category: 'in-progress' });

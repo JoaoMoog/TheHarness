@@ -191,9 +191,6 @@ function listen(): void {
     } else if (answer.kind === 'undo-move' && seed.kind === 'switched') {
       await data().undoCardMove(seed.taskId);
       push();
-    } else if (answer.kind === 'resume' && seed.kind === 'back') {
-      await data().resumeFocus();
-      hideNotice();
     } else if (answer.kind === 'start' && seed.kind === 'suggest' && state?.task) {
       await data().focusTask(state.task.id);
       hideNotice();

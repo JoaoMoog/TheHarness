@@ -1,7 +1,6 @@
 import type { HarnessApi, Snapshot } from '../api';
 import type { CardCategory, CardNote, Task } from '../domain';
 import { cardNoteText, isNoteOf, projectOfCard, stageOfCard, stateFor } from '../rules/cards';
-import { HOURS_STEP_MINUTES, wholeSteps } from '../rules/time-spent';
 import { toLocalDateString } from '../rules/time';
 import { variableValue } from '../rules/variables';
 import { withBoard } from '../state/board';
@@ -15,8 +14,8 @@ import type { AzureService, CardNow, Services } from './services';
 
 /**
  * What the app writes on the person's own card, and nothing else: its state
- * when a task starts (and when the person concludes it, with one click), the
- * hours worked, and "onde parei" as one comment a day. Each change is written
+ * when a task starts (and when the person concludes it, with one click), and
+ * "onde parei" as one comment a day. Each change is written
  * down on the task before Azure is asked, sent once, and only if the card is
  * still as it was read: a change cut short is finished later, never twice.
  */
@@ -28,8 +27,6 @@ export interface BoardHost {
   services: Services;
   /** Resolves when what was changed so far is on the disk. */
   kept(): Promise<void>;
-  /** The smallest piece of time written on a card; tests make it shorter. */
-  hoursStep?: number;
 }
 
 /** A refusal is not asked again for this long: the same "no" would come back. */
@@ -48,24 +45,15 @@ export type BoardActions = Pick<HarnessApi, 'concludeTask' | 'undoCardMove' | 'p
   send(taskId?: string): Promise<void>;
 };
 
-/** Hours as Azure keeps them: no long tails of digits. A step of 15 minutes is exactly 0.25. */
-const round4 = (hours: number): number => Math.round(hours * 10_000) / 10_000;
-const sameHours = (a: number | null, b: number): boolean => a !== null && Math.abs(a - b) < 0.00005;
-
 /** Whether the task still has something for its card. */
-function waiting(task: Task, settings: Snapshot['settings'], step: number): boolean {
+function waiting(task: Task, settings: Snapshot['settings']): boolean {
   const board = task.board;
   if (!board || task.cardId === undefined || !task.card) return false;
-  return (
-    board.move !== undefined ||
-    (settings.cardHours && board.hoursField !== 'no' && (board.hours?.sending !== undefined || (board.hours?.pending ?? 0) >= step)) ||
-    (settings.cardNotes && (board.notes ?? []).some((note) => note.sent < note.lines.length))
-  );
+  return board.move !== undefined || (settings.cardNotes && (board.notes ?? []).some((note) => note.sent < note.lines.length));
 }
 
 export function boardActions(host: BoardHost): BoardActions {
   const { read, write, services } = host;
-  const step = host.hoursStep ?? HOURS_STEP_MINUTES;
   /** One sending per task at a time: a second ask waits for it, then looks again. */
   const sending = new Map<string, Promise<void>>();
   const again = new Set<string>();
@@ -85,13 +73,13 @@ export function boardActions(host: BoardHost): BoardActions {
   }
 
   /** What Azure refused stays on the task, in its words, and is not asked again for a while. */
-  function refused(taskId: string, what: 'move' | 'hours' | 'note', said: string): void {
+  function refused(taskId: string, what: 'move' | 'note', said: string): void {
     const at = host.context().now;
     changeTask(taskId, (task) => withBoard(task, (board) => ({ ...board, problem: { what, said, at } })));
   }
-  const recentlyRefused = (task: Task, what: 'move' | 'hours' | 'note'): boolean =>
+  const recentlyRefused = (task: Task, what: 'move' | 'note'): boolean =>
     task.board?.problem?.what === what && Date.parse(host.context().now) - Date.parse(task.board.problem.at) < REFUSED_WAIT_MS;
-  const clearProblem = (task: Task, what: 'move' | 'hours' | 'note'): Task =>
+  const clearProblem = (task: Task, what: 'move' | 'note'): Task =>
     task.board?.problem?.what === what ? withBoard(task, ({ problem: _gone, ...rest }) => rest) : task;
 
   /** The card as Azure has it now goes on the task: its state, revision and where it is. */
@@ -152,84 +140,6 @@ export function boardActions(host: BoardHost): BoardActions {
     }
   }
 
-  async function sendHours(azure: AzureService, org: string, taskId: string): Promise<void> {
-    let task = taskOf(taskId);
-    if (!task?.card || task.cardId === undefined || !read().settings.cardHours || recentlyRefused(task, 'hours')) return;
-    const project = projectOfCard(task.card.url);
-    if (!project) return;
-    if (task.board?.hoursField === undefined) {
-      const has = await azure.hasHours(org, project, task.card.type);
-      changeTask(taskId, (current) => withBoard(current, (board) => ({ ...board, hoursField: has ? 'yes' : 'no' })));
-      task = taskOf(taskId);
-    }
-    if (!task || task.cardId === undefined || task.board?.hoursField !== 'yes') return;
-    const cardId = task.cardId;
-
-    // A write cut short: the card itself says whether it happened.
-    const cut = task.board.hours?.sending;
-    if (cut) {
-      const now = await azure.cardNow(org, cardId);
-      const done = now.rev !== cut.rev && sameHours(now.done, round4((cut.doneBefore ?? 0) + cut.minutes / 60));
-      changeTask(taskId, (current) =>
-        withBoard(followCard(current, now), (board) => {
-          const hours = board.hours ?? { pending: 0, logged: 0 };
-          const { sending: _settled, ...rest } = hours;
-          return { ...board, hours: done ? { ...rest, pending: Math.max(0, rest.pending - cut.minutes), logged: rest.logged + cut.minutes } : rest };
-        }),
-      );
-    }
-
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const pending = taskOf(taskId)?.board?.hours?.pending ?? 0;
-      const minutes = wholeSteps(pending, step);
-      if (minutes < step || minutes <= 0) return;
-      const now = await azure.cardNow(org, cardId);
-      changeTask(taskId, (current) =>
-        withBoard(followCard(current, now), (board) => ({
-          ...board,
-          hours: { pending, logged: board.hours?.logged ?? 0, sending: { minutes, doneBefore: now.done, leftBefore: now.left, rev: now.rev } },
-        })),
-      );
-      // Written down before Azure is asked: a write cut short is checked, never added twice.
-      await host.kept();
-      const add = minutes / 60;
-      try {
-        const after = await azure.changeCard(
-          org,
-          cardId,
-          [
-            { op: 'add', path: '/fields/Microsoft.VSTS.Scheduling.CompletedWork', value: round4((now.done ?? 0) + add) },
-            ...(now.left === null ? [] : [{ op: 'add' as const, path: '/fields/Microsoft.VSTS.Scheduling.RemainingWork', value: Math.max(0, round4(now.left - add)) }]),
-          ],
-          now.rev,
-        );
-        changeTask(taskId, (current) =>
-          clearProblem(
-            withBoard(followCard(current, after), (board) => {
-              const hours = board.hours ?? { pending: 0, logged: 0 };
-              return { ...board, hours: { pending: Math.max(0, hours.pending - minutes), logged: hours.logged + minutes } };
-            }),
-            'hours',
-          ),
-        );
-      } catch (error) {
-        // Not sent: nothing to check later.
-        changeTask(taskId, (current) =>
-          withBoard(current, (board) => {
-            const { sending: _not, ...rest } = board.hours ?? { pending: 0, logged: 0 };
-            return { ...board, hours: rest };
-          }),
-        );
-        if (error instanceof CardChangedError) continue;
-        if (error instanceof CardRefusedError) {
-          refused(taskId, 'hours', error.reason);
-          return;
-        }
-        throw error;
-      }
-    }
-  }
-
   async function sendNotes(azure: AzureService, org: string, taskId: string): Promise<void> {
     const task = taskOf(taskId);
     if (!task?.card || task.cardId === undefined || !read().settings.cardNotes || recentlyRefused(task, 'note')) return;
@@ -278,10 +188,9 @@ export function boardActions(host: BoardHost): BoardActions {
     const org = orgOf();
     const snapshot = read();
     const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
-    if (!azure || !org || !snapshot.features.cardsMove || !task || !waiting(task, snapshot.settings, step)) return;
+    if (!azure || !org || !snapshot.features.cardsMove || !task || !waiting(task, snapshot.settings)) return;
     try {
       await sendMove(azure, org, taskId);
-      await sendHours(azure, org, taskId);
       await sendNotes(azure, org, taskId);
     } catch (error) {
       // What could not be sent waits for the next time; a connection problem shows on the connection.
@@ -320,7 +229,7 @@ export function boardActions(host: BoardHost): BoardActions {
   return {
     send(taskId) {
       if (taskId) return send(taskId);
-      return Promise.all(read().tasks.map((task) => (waiting(task, read().settings, step) ? send(task.id) : Promise.resolve()))).then(() => undefined);
+      return Promise.all(read().tasks.map((task) => (waiting(task, read().settings) ? send(task.id) : Promise.resolve()))).then(() => undefined);
     },
 
     previewConclude: preview,

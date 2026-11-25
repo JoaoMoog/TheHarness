@@ -47,8 +47,8 @@ function task(id: string, cardId: number, type: string, state: string, category:
 /** Azure as the test plays it: two cards, a call log, and what goes wrong on purpose. */
 function scriptedAzure() {
   const cards = new Map<number, CardNow & { type: string }>([
-    [102, { rev: 1, state: 'New', category: 'proposed', done: 1, left: 4, type: 'Bug' }],
-    [101, { rev: 1, state: 'Active', category: 'in-progress', done: null, left: null, type: 'User Story' }],
+    [102, { rev: 1, state: 'New', category: 'proposed', type: 'Bug' }],
+    [101, { rev: 1, state: 'Active', category: 'in-progress', type: 'User Story' }],
   ]);
   const comments = new Map<number, CardComment[]>();
   const log: string[] = [];
@@ -57,10 +57,6 @@ function scriptedAzure() {
   const azure: Partial<AzureService> = {
     async statesOf(_org, _project, type) {
       return STATES[type] ?? [];
-    },
-    async hasHours(_org, _project, type) {
-      log.push(`fields ${type}`);
-      return type === 'Bug';
     },
     async cardNow(_org, id) {
       log.push(`read ${id}`);
@@ -78,8 +74,6 @@ function scriptedAzure() {
           card.state = String(change.value);
           card.category = STATES[card.type]!.find((state) => state.name === change.value)!.category;
         }
-        if (change.path.endsWith('CompletedWork')) card.done = Number(change.value);
-        if (change.path.endsWith('RemainingWork')) card.left = Number(change.value);
       }
       card.rev += 1;
       const { type: _type, ...now } = card;
@@ -102,7 +96,7 @@ function scriptedAzure() {
 }
 
 /** The app with Azure connected, a bug still new (102) and a story under way (101). */
-async function open(azure: Partial<AzureService>, extra: { settings?: Partial<PersistedState['settings']>; tasks?: Task[]; hoursStep?: number } = {}) {
+async function open(azure: Partial<AzureService>, extra: { settings?: Partial<PersistedState['settings']>; tasks?: Task[] } = {}) {
   let clock = new Date(2026, 10, 25, 9, 0);
   const state: PersistedState = {
     ...emptyState(),
@@ -117,7 +111,6 @@ async function open(azure: Partial<AzureService>, extra: { settings?: Partial<Pe
     now: () => clock,
     newId: (prefix) => `${prefix}-1`,
     services: { azure: azure as AzureService },
-    hoursStep: extra.hoursStep,
   });
   const taskOf = (id: string): Task => engine.getSnapshot().tasks.find((each) => each.id === id)!;
   /** Lets the sending that a call started finish. */
@@ -199,52 +192,17 @@ describe('the card follows the person: starting', () => {
   });
 });
 
-describe('the card follows the person: hours', () => {
-  it('sends the time in whole steps, done up and left down, and keeps the rest', async () => {
+describe('the card follows the person: no hours', () => {
+  it('never writes the card\'s hours: the app does not time anything', async () => {
     const azure = scriptedAzure();
-    const { engine, taskOf, settle, at } = await open(azure.azure);
+    const { engine, settle, at } = await open(azure.azure);
     await engine.focusTask('t-102');
     await settle();
-    at(9, 40);
-    await engine.pauseFocus({ why: 'called' });
-    await settle();
-    // 40 minutes: 30 go now (0.5 h), 10 wait for the next step.
-    expect(azure.log).toContain('change 102@2 CompletedWork=1.5 RemainingWork=3.5');
-    expect(taskOf('t-102').board?.hours).toEqual({ pending: 10, logged: 30 });
-    expect(taskOf('t-102').board?.hoursField).toBe('yes');
-  });
-
-  it('does not add twice a write cut short that Azure did take', async () => {
-    const azure = scriptedAzure();
-    // Azure took 30 minutes (1 → 1.5), and the app closed before writing it down.
-    Object.assign(azure.cards.get(102)!, { rev: 2, done: 1.5, left: 3.5 });
-    const cut = task('t-102', 102, 'Bug', 'New', 'proposed', 'doing');
-    cut.board = { hoursField: 'yes', hours: { pending: 40, logged: 0, sending: { minutes: 30, doneBefore: 1, leftBefore: 4, rev: 1 } } };
-    const { taskOf, settle } = await open(azure.azure, { tasks: [cut] });
-    await settle();
-    expect(azure.log.filter((line) => line.startsWith('change'))).toEqual([]);
-    expect(taskOf('t-102').board?.hours).toEqual({ pending: 10, logged: 30 });
-  });
-
-  it('keeps the hours here when the card’s type has none, or when the person said so', async () => {
-    const azure = scriptedAzure();
-    const { engine, taskOf, settle, at } = await open(azure.azure);
+    at(11, 0);
+    await engine.saveStoppedNote('t-102', 'Parei no teste.');
     await engine.focusTask('t-101');
-    at(10, 0);
-    await engine.pauseFocus();
     await settle();
-    expect(taskOf('t-101').board?.hoursField).toBe('no');
-    expect(taskOf('t-101').board?.hours?.pending).toBe(60);
-    expect(azure.log.filter((line) => line.startsWith('change'))).toEqual([]);
-
-    const quiet = scriptedAzure();
-    const second = await open(quiet.azure, { settings: { cardHours: false } });
-    await second.engine.focusTask('t-101');
-    second.at(10, 0);
-    await second.engine.pauseFocus();
-    await second.settle();
-    expect(second.taskOf('t-101').board?.hours).toBeUndefined();
-    expect(quiet.log.filter((line) => line.startsWith('fields'))).toEqual([]);
+    expect(azure.log.some((line) => /CompletedWork|RemainingWork/.test(line))).toBe(false);
   });
 });
 

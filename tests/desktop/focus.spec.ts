@@ -60,10 +60,10 @@ test('checking out a task\'s branch makes it the one the person is on, and start
     expect(kept.tasks.find((task) => task.id === 't-101')?.stage).toBe('doing');
     expect(kept.repositories[0]?.localBranch).toBe('feature/101-limite-pix');
 
-    // Another task's branch: the first one keeps its time, the second is on now.
+    // Another task's branch: the second one is on now. Nothing is timed on either.
     await checkout(clone, 'bugfix/102');
     await expect.poll(async () => (await keptState(dataDir)).focus?.taskId, { timeout: 8000 }).toBe('t-102');
-    expect((await keptState(dataDir)).tasks.find((task) => task.id === 't-101')?.time?.stretches).toHaveLength(1);
+    expect((await keptState(dataDir)).tasks.find((task) => task.id === 't-101')).not.toHaveProperty('time');
 
     // A branch of no task changes nothing.
     await checkout(clone, 'develop');
@@ -72,10 +72,10 @@ test('checking out a task\'s branch makes it the one the person is on, and start
   } finally {
     await closeApp(launched);
   }
-  // Closing stops the clock: nothing stays "on" in the file.
+  // Closing keeps the task the person is on: there is no clock to stop.
   const closed = await keptState(dataDir);
-  expect(closed.focus).toBeUndefined();
-  expect(closed.paused).toMatchObject({ taskId: 't-102', why: 'quit' });
+  expect(closed.focus?.taskId).toBe('t-102');
+  expect(closed).not.toHaveProperty('paused');
 });
 
 test('opening the app on a task\'s branch moves nothing, and the person can turn following off', async () => {
@@ -92,7 +92,7 @@ test('opening the app on a task\'s branch moves nothing, and the person can turn
   }
 });
 
-test('the card follows: the branch moves it to Active, "onde parei" becomes its comment, the hours go up', async () => {
+test('the card follows: the branch moves it to Active, "onde parei" becomes its comment, and its hours are left alone', async () => {
   const fake = (await startFakeAzure()) as {
     org: string;
     calls: Array<{ method: string; path: string; body?: string }>;
@@ -118,8 +118,7 @@ test('the card follows: the branch moves it to Active, "onde parei" becomes its 
 
   const launched = await launchApp('ok', {
     dataDir,
-    // Pieces of time of 3 seconds instead of 15 minutes.
-    env: { HARNESS_BRANCH_LOOK_MS: '400', HARNESS_AZ: FAKE_AZ, FAKE_AZ_DIR: azDir, HARNESS_HOURS_STEP_MIN: '0.05' },
+    env: { HARNESS_BRANCH_LOOK_MS: '400', HARNESS_AZ: FAKE_AZ, FAKE_AZ_DIR: azDir },
   });
   const card = (): { rev: number; fields: Record<string, unknown> } => fake.cards.find((each) => each.id === 102)!;
   try {
@@ -137,14 +136,13 @@ test('the card follows: the branch moves it to Active, "onde parei" becomes its 
     await window.evaluate(() => {
       location.hash = '#tarefa-102';
     });
-    await window.getByRole('button', { name: 'Anotar onde parei' }).click();
+    await window.getByRole('button', { name: 'Anotar onde parei', exact: true }).click();
     const box = window.getByRole('textbox', { name: /Onde parei/ });
     await box.fill('Achei a consulta lenta; falta o índice.');
     await box.press('Enter');
     await expect.poll(() => fake.comments.get(102)?.map((comment) => comment.text).join(' ') ?? '', { timeout: 10_000 }).toContain('Achei a consulta lenta; falta o índice.');
 
-    // A few seconds on it, then the person moves to another task's branch: the corner asks where they stopped on this one.
-    await window.waitForTimeout(3500);
+    // The person moves to another task's branch: the corner asks where they stopped on this one.
     await checkout(clone, 'feature/ajuste-rodape');
     await expect(corner).toContainText('Agora: Ajuste do rodapé');
     const left = corner.getByRole('textbox', { name: 'Onde você parou em "Tela de extrato lenta"?' });
@@ -156,9 +154,6 @@ test('the card follows: the branch moves it to Active, "onde parei" becomes its 
     await expect.poll(() => fake.comments.get(102)?.at(-1)?.text ?? '', { timeout: 10_000 }).toContain('Índice criado; falta medir de novo.');
     expect(fake.comments.get(102)).toHaveLength(1);
 
-    // The time on it went to the card's hours.
-    await expect.poll(() => Number(card().fields['Microsoft.VSTS.Scheduling.CompletedWork']), { timeout: 10_000 }).toBeGreaterThan(1);
-    expect(Number(card().fields['Microsoft.VSTS.Scheduling.RemainingWork'])).toBeLessThan(4);
 
     // "Concluir" says first where the card goes (a bug here has no "Resolved": it closes), and moves it with the second click.
     await window.evaluate(() => {
@@ -171,10 +166,11 @@ test('the card follows: the branch moves it to Active, "onde parei" becomes its 
     await expect.poll(() => card().fields['System.State'], { timeout: 10_000 }).toBe('Closed');
     await expect.poll(async () => (await keptState(dataDir)).tasks.find((each) => each.id === 't-102')?.stage, { timeout: 8000 }).toBe('done');
 
-    // Each change went only if the card was still as read.
+    // Each change went only if the card was still as read, and none touched its hours: nothing is timed.
     const changes = fake.calls.filter((call) => call.method === 'PATCH' && call.path.endsWith('/workitems/102'));
-    expect(changes.length).toBeGreaterThanOrEqual(3);
+    expect(changes.length).toBeGreaterThanOrEqual(2);
     expect(changes.every((call) => JSON.parse(call.body ?? '[]')[0]?.op === 'test')).toBe(true);
+    expect(changes.some((call) => /CompletedWork|RemainingWork/.test(call.body ?? ''))).toBe(false);
   } finally {
     await closeApp(launched);
     await fake.close();

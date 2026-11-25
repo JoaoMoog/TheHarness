@@ -85,7 +85,7 @@ describe('"Por onde começo?"', () => {
   it('passes over what the person skipped, the task they are on, and what is not theirs to do now', () => {
     const tasks = [task('a', { priority: 1 }), task('b'), task('c', { stage: 'homologation' }), task('d', { stage: 'done' })];
     expect(first(picture(tasks), { skip: ['a'] })?.taskId).toBe('b');
-    expect(first(picture(tasks, { focus: { taskId: 'a', since: NOW.toISOString(), seenAt: NOW.toISOString(), how: 'click' } }))?.taskId).toBe('b');
+    expect(first(picture(tasks, { focus: { taskId: 'a', since: NOW.toISOString(), how: 'click' } }))?.taskId).toBe('b');
     expect(first(picture(tasks), { skip: ['a', 'b'] })).toBeNull();
     expect(first(picture([task('so-ela')]))?.reasons).toEqual([{ kind: 'next-in-line' }]);
   });

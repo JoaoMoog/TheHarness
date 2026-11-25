@@ -30,8 +30,6 @@ const LISTED_METHODS = [
   'startTask',
   'saveStoppedNote',
   'focusTask',
-  'pauseFocus',
-  'resumeFocus',
   'previewConclude',
   'concludeTask',
   'undoCardMove',
@@ -159,12 +157,13 @@ export type NoticeStage = 'saved' | 'working' | 'not-a-request' | 'follow-up' | 
 
 /**
  * A notice about the task the person is on: the one they switched to (and
- * where they stopped on the one they left), the one they paused, the one to go
- * back to, or the one to start.
+ * where they stopped on the one they left), where they stopped on it (someone
+ * called, a meeting began), what they are on once a meeting ended, or the one
+ * to start. Nothing is timed, so nothing asks for a click to go on.
  */
 export interface FocusNoticeState {
   kind: 'switched' | 'stopped' | 'back' | 'suggest';
-  /** The task on now (switched), paused (stopped, back), or suggested. */
+  /** The task on now (switched, stopped, back), or suggested. */
   task: { id: string; title: string };
   /** switched: the task left behind, to say where the person stopped on it. */
   left?: { id: string; title: string; note?: string };
@@ -175,7 +174,7 @@ export interface FocusNoticeState {
   /** suggest: why, and what to do first, already in words. */
   why?: string;
   firstStep?: string;
-  /** stopped: what stopped it. */
+  /** stopped: why it asks where the person stopped. */
   stoppedFor?: 'called' | 'meeting';
   /** stopped for a meeting: which one. Its name stays on this computer. */
   meeting?: string;
@@ -191,7 +190,6 @@ export interface FocusNoticeState {
 export type FocusAnswer =
   | { kind: 'stopped'; note: string }
   | { kind: 'undo-move' }
-  | { kind: 'resume' }
   | { kind: 'start' }
   | { kind: 'another' };
 

@@ -2,7 +2,7 @@ import type { HarnessApi, Snapshot } from '../api';
 import type { AppProblem, ConnectionId } from '../domain';
 import { featuresOf } from '../rules/features';
 import { interruptAll, setSecretPresence } from '../state/connected';
-import { focusTask, pauseFocus, recoverFocus, resumeFocus, seenFocus } from '../state/focus';
+import { focusTask, recoverFocus } from '../state/focus';
 import * as change from '../state/transitions';
 import type { ChangeContext, Changed } from '../state/transitions';
 import { autoActions } from './auto';
@@ -51,8 +51,6 @@ export interface EngineOptions {
   services?: Services;
   /** The names of the secrets the desktop app keeps. The engine never sees their values. */
   secretsKept?: Iterable<string>;
-  /** The smallest piece of time written on a card, in minutes. Tests make it shorter. */
-  hoursStep?: number;
 }
 
 export interface Engine extends HarnessApi {
@@ -62,10 +60,8 @@ export interface Engine extends HarnessApi {
   setProblem(problem: AppProblem, present: boolean): void;
   /** Says whether a secret is kept, after the desktop app kept or forgot it. */
   setSecretPresence(name: string, kept: boolean): void;
-  /** Stops everything under way: the app is closing. The task the person is on stops counting its time. */
+  /** Stops everything under way: the app is closing. */
   dispose(): void;
-  /** The person is still at the task they are on: should the app close without saying, the time up to now counts. */
-  seenFocus(): void;
 }
 
 /** The parts of the picture that are kept on disk: a change to any of them is written. */
@@ -82,7 +78,6 @@ const KEPT = [
   'connections',
   'aiUsage',
   'focus',
-  'paused',
 ] as const satisfies ReadonlyArray<keyof Snapshot>;
 
 let idSequence = 0;
@@ -172,7 +167,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     kept: () => saving,
   });
   // What the app writes on the person's cards: their state, hours and "onde parei".
-  const board = boardActions({ read: () => snapshot, write: update, context, services, kept: () => saving, hoursStep: options.hoursStep });
+  const board = boardActions({ read: () => snapshot, write: update, context, services, kept: () => saving });
   /** Whatever waits for a card goes now; what cannot, waits for the next time. */
   const sendToCards = (): void => void board.send();
   // What was in Automático's line when the app closed goes on; what was cut short is said so.
@@ -237,22 +232,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       update(focusTask(snapshot, taskId, how, context()));
       sendToCards();
     },
-    async pauseFocus({ why = 'click', note, at } = {}) {
-      const taskId = snapshot.focus?.taskId;
-      if (taskId && note?.trim()) update(change.saveStoppedNote(snapshot, taskId, note.trim(), context()));
-      update(pauseFocus(snapshot, why, context(), at));
-      sendToCards();
-    },
-    async resumeFocus() {
-      update(resumeFocus(snapshot, context()));
-      sendToCards();
-    },
     previewConclude: board.previewConclude,
     concludeTask: board.concludeTask,
     undoCardMove: board.undoCardMove,
-    seenFocus() {
-      update(seenFocus(snapshot, context()));
-    },
     requestReview: refuse('requestReview'),
     promote: refuse('promote'),
     sendTestScript: refuse('sendTestScript'),
@@ -278,7 +260,6 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     dispose() {
       automatic.dispose();
       connected.dispose();
-      update(pauseFocus(snapshot, 'quit', context()));
     },
     ...cards,
     // Each reading of the cards is also when what waits for them goes.

@@ -18,7 +18,6 @@ import type {
   InboxAuto,
   InboxItem,
   InboxSource,
-  Paused,
   PendingItem,
   Prevalidation,
   PrevalidationProblem,
@@ -31,7 +30,6 @@ import type {
   TaskDraft,
   TaskOrigin,
   TaskStage,
-  TaskTime,
 } from '../domain';
 import { featuresOf } from '../rules/features';
 import { variableDef, variablesOf } from '../rules/variables';
@@ -80,7 +78,6 @@ export interface PersistedState {
   /** The task the person is on. Kept so a stretch cut short by a closing app ends where it was last seen. */
   focus?: Focus;
   /** The task the person stepped away from. */
-  paused?: Paused;
   /**
    * Keys a newer version of the app wrote and this one does not know. They
    * are written back as they were, so going back and forth loses nothing.
@@ -108,7 +105,6 @@ export const DEFAULT_SETTINGS: Settings = {
   automatic: false,
   followBranch: true,
   cardNotes: true,
-  cardHours: true,
   sound: false,
   pauseShortcut: 'Ctrl + Alt + O',
   workday: { start: '09:00', end: '18:00' },
@@ -279,20 +275,6 @@ function cardCreation(value: unknown): Task['cardCreation'] {
   return { startedAt: value['startedAt'], project: value['project'], title: value['title'] };
 }
 
-/** Stretches of work on a task; one that ends before it starts is not one. */
-function taskTime(value: unknown): TaskTime | undefined {
-  if (!isRecord(value)) return undefined;
-  const stretches = list(value['stretches']).flatMap((entry) =>
-    isRecord(entry) && typeof entry['start'] === 'string' && typeof entry['end'] === 'string' && entry['end'] > entry['start']
-      ? [{ start: entry['start'], end: entry['end'] }]
-      : [],
-  );
-  const earlier = Math.max(0, number(value['earlier']) ?? 0);
-  return stretches.length > 0 || earlier > 0 ? { stretches, earlier } : undefined;
-}
-
-const nullableNumber = (value: unknown): number | null => number(value) ?? null;
-
 function cardNote(value: unknown): CardNote[] {
   if (!isRecord(value) || typeof value['day'] !== 'string') return [];
   const lines = list(value['lines']).flatMap((line) =>
@@ -307,8 +289,6 @@ function cardSync(value: unknown): CardSync | undefined {
   if (!isRecord(value)) return undefined;
   const move = value['move'];
   const moved = value['moved'];
-  const hours = value['hours'];
-  const sending = isRecord(hours) ? hours['sending'] : undefined;
   const problem = value['problem'];
   const notes = list(value['notes']).flatMap(cardNote);
   const kept = compact<CardSync>({
@@ -320,21 +300,10 @@ function cardSync(value: unknown): CardSync | undefined {
       isRecord(moved) && typeof moved['from'] === 'string' && typeof moved['to'] === 'string'
         ? { from: moved['from'], to: moved['to'], at: text(moved['at'], new Date(0).toISOString()) }
         : undefined,
-    hours: isRecord(hours)
-      ? compact({
-          pending: Math.max(0, number(hours['pending']) ?? 0),
-          logged: Math.max(0, number(hours['logged']) ?? 0),
-          sending:
-            isRecord(sending) && number(sending['minutes']) !== undefined && number(sending['rev']) !== undefined
-              ? { minutes: number(sending['minutes']) ?? 0, doneBefore: nullableNumber(sending['doneBefore']), leftBefore: nullableNumber(sending['leftBefore']), rev: number(sending['rev']) ?? 0 }
-              : undefined,
-        })
-      : undefined,
     notes: notes.length > 0 ? notes : undefined,
-    hoursField: oneOf(value['hoursField'], ['yes', 'no'] as const),
     problem:
-      isRecord(problem) && typeof problem['said'] === 'string' && oneOf(problem['what'], ['move', 'hours', 'note'] as const)
-        ? { what: oneOf(problem['what'], ['move', 'hours', 'note'] as const) ?? 'move', said: problem['said'], at: text(problem['at'], new Date(0).toISOString()) }
+      isRecord(problem) && typeof problem['said'] === 'string' && oneOf(problem['what'], ['move', 'note'] as const)
+        ? { what: oneOf(problem['what'], ['move', 'note'] as const) ?? 'move', said: problem['said'], at: text(problem['at'], new Date(0).toISOString()) }
         : undefined,
   });
   return Object.keys(kept).length > 0 ? kept : undefined;
@@ -506,7 +475,6 @@ function task(entry: unknown): Task[] {
       cardCreation: cardCreation(entry['cardCreation']),
       prevalidation: prevalidation(entry['prevalidation']),
       origin: origin(entry['origin']),
-      time: taskTime(entry['time']),
       board: cardSync(entry['board']),
     } satisfies Task),
   ];
@@ -525,7 +493,6 @@ function settings(value: unknown): Settings {
     // On unless the person turned them off.
     followBranch: value['followBranch'] !== false,
     cardNotes: value['cardNotes'] !== false,
-    cardHours: value['cardHours'] !== false,
     sound: value['sound'] === true,
     pauseShortcut: text(value['pauseShortcut'], DEFAULT_SETTINGS.pauseShortcut),
     workday: workday(value['workday']),
@@ -542,18 +509,12 @@ function workday(value: unknown): Settings['workday'] {
   return CLOCK.test(start) && CLOCK.test(end) && start < end ? { start, end } : { ...DEFAULT_SETTINGS.workday };
 }
 
-const HOWS = ['click', 'branch', 'resume'] as const;
-const WHYS = ['click', 'called', 'away', 'meeting', 'quit'] as const;
+const HOWS = ['click', 'branch'] as const;
 
 /** The task the person was on, when it is still there. */
 function focus(value: unknown, taskIds: ReadonlySet<string>): Focus | undefined {
   if (!isRecord(value) || typeof value['taskId'] !== 'string' || !taskIds.has(value['taskId']) || typeof value['since'] !== 'string') return undefined;
-  return { taskId: value['taskId'], since: value['since'], seenAt: text(value['seenAt'], value['since']), how: oneOf(value['how'], HOWS) ?? 'click' };
-}
-
-function paused(value: unknown, taskIds: ReadonlySet<string>): Paused | undefined {
-  if (!isRecord(value) || typeof value['taskId'] !== 'string' || !taskIds.has(value['taskId']) || typeof value['at'] !== 'string') return undefined;
-  return { taskId: value['taskId'], at: value['at'], why: oneOf(value['why'], WHYS) ?? 'click' };
+  return { taskId: value['taskId'], since: value['since'], how: oneOf(value['how'], HOWS) ?? 'click' };
 }
 
 function system(entry: unknown): SystemDef[] {
@@ -593,6 +554,7 @@ const KNOWN_KEYS = new Set([
   'connections',
   'aiUsage',
   'focus',
+  // 0.7.0 to 0.8.0 kept a task the person paused; there is no pausing any more: it is read and left out.
   'paused',
 ]);
 
@@ -630,7 +592,6 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
       ? compact({ month: text(usage['month']), used: number(usage['used']) ?? 0, automatic: automaticUsage(usage['automatic']) })
       : { month: '', used: 0 },
     ...present('focus', focus(raw['focus'], taskIds)),
-    ...present('paused', paused(raw['paused'], taskIds)),
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
 }
@@ -713,7 +674,6 @@ export function toSnapshot(
     brain: state.brain,
     problems,
     ...present('focus', state.focus),
-    ...present('paused', state.paused),
   };
 }
 
@@ -756,6 +716,5 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     ),
     aiUsage: compact({ month: monthOf(now), used: snapshot.aiUsage.used, automatic: snapshot.aiUsage.automatic }),
     ...present('focus', snapshot.focus),
-    ...present('paused', snapshot.paused),
   };
 }

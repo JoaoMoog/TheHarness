@@ -24,13 +24,14 @@ O app está sendo feito em rodadas pequenas, cada uma para você testar.
 | 5 · Cards do Azure (0.6.0) | Seus cards viram tarefas (confere a cada 5 minutos); card novo pré-validado sozinho; "Criar card" com um clique | para testar |
 | 6 · Agora (0.7.0) | A tarefa atual sempre à vista, trocando sozinha pela branch; "onde parei" perguntado ao sair; o tempo em cada tarefa; o card no Azure acompanha (estado ao começar, comentário, horas, concluir com prévia); "Por onde começo?"; som opcional | para testar |
 | 7 · Reuniões (0.8.0) | Calendário do Microsoft 365, só lido, com o aplicativo da TI; o seu dia na Visão geral; a tarefa pausa na reunião e o fim pergunta se você volta; avisos esperando durante a reunião; "Por onde começo?" no tempo livre | para testar |
+| 8 · Sem cronômetro (0.8.1) | O app não conta mais o tempo das tarefas: sem pausar, sem voltar e sem horas no card. "Pausar" virou "Anotar onde parei"; na reunião, o app pergunta onde você parou e, no fim, só lembra em que tarefa você está | para testar |
 | Depois | Branches, pipelines, subidas, homologação, VS Code | a fazer |
 
 O app instalado trabalha com **os seus dados**, guardados no seu computador. Ele
 só fala com o Azure DevOps, com o GitHub Copilot e com o Microsoft 365 depois que
-você conecta. No Azure, ele lê; nos seus cards, escreve o estado ao começar, o
-"onde parei" e as horas, e cria um card quando você clica em **Criar card**. Do
-Microsoft 365, só lê o seu calendário. O que ainda não
+você conecta. No Azure, ele lê; nos seus cards, escreve o estado ao começar e o
+"onde parei", e cria um card quando você clica em **Criar card**. Do Microsoft
+365, só lê o seu calendário. O app não conta o tempo das tarefas. O que ainda não
 funciona de verdade (branches, pipelines, subidas) não aparece nele; o desenho
 dessas telas está no protótipo, com dados de exemplo.
 
@@ -148,6 +149,34 @@ de entrada antiga.
    Se algo ficar em "Precisa de atenção", **Gerar diagnóstico** e me mande o
    `conexoes.json`.
 
+## Sem cronômetro (0.8.1)
+
+**O app não conta mais o tempo das tarefas.** Ninguém lembra de clicar em
+"Voltar" depois de uma reunião, do almoço ou de uma interrupção, e contar o tempo
+de cada um era monitoramento demais. Então:
+
+- **Não há pausar nem voltar.** A tarefa "Agora" continua sendo a da branch (ou a
+  de **Fazer agora**) até você trocar ou concluir. Fechar o app não muda nada.
+- **"Pausar" virou "Anotar onde parei":** a mesma linha de antes, sem parar nada.
+  O atalho **Ctrl+Alt+O** só pergunta onde você parou.
+- **Reunião:** quando ela começa, o aviso pergunta onde você parou (responder é
+  opcional; o aviso some sozinho). Quando acaba, o aviso só lembra em que tarefa
+  você está, onde parou, o tempo livre e quantos avisos chegaram. Nada para
+  clicar.
+- **Por onde começo?** fica também no cartão "Agora": mostra a sugestão ali
+  mesmo, sem trocar de tarefa. **Começar** troca.
+- **As horas não vão mais para o card.** Nos seus cards, o app escreve só o
+  estado ao começar e o comentário com o "onde parei".
+
+### Roteiro de teste da 0.8.1
+
+1. **Instale por cima da 0.8.0.** Seus dados continuam lá; o tempo e as horas
+   guardados antes são deixados de lado.
+2. **Agora.** Troque de branch: a tarefa vira "Agora", sem tempo contando.
+3. **Anotar onde parei.** No cartão "Agora", no topo do app ou com Ctrl+Alt+O.
+4. **Reunião.** Numa reunião, veja o aviso do começo e o lembrete do fim.
+5. **Me conte** se ficou mais leve, e se algo ainda pede clique demais.
+
 ## Reuniões (0.8.0)
 
 **O calendário do Microsoft 365, só lido.** Em **Conexões → Microsoft 365**, cole
@@ -158,13 +187,13 @@ mostrar um erro ou não voltar para o app, use **Usar um código**.
 - **O seu dia na Visão geral:** "Livre até 15:00 (50 min) · depois:
   Refinamento" ou "Em reunião até 11:00: Daily", a faixa do dia com as reuniões
   e o que ainda vem hoje.
-- **Quando a reunião começa,** a tarefa em que você está pausa (o tempo para de
-  contar) e o aviso do canto pergunta onde você parou.
+- **Quando a reunião começa,** o aviso do canto pergunta onde você parou na
+  tarefa em que você está. Responder é opcional.
 - **Durante a reunião,** o que chega sozinho (card novo, leitura do Automático)
   espera, e nenhum aviso toca som.
-- **Quando acaba,** e você está no computador, o aviso pergunta "A reunião
-  acabou. Voltar para …?", com o tempo livre e quantos avisos chegaram. Sem
-  tarefa pausada, o app sugere uma que cabe no tempo.
+- **Quando acaba,** e você está no computador, o aviso lembra "A reunião
+  acabou. Você está em …", com onde você parou, o tempo livre e quantos avisos
+  chegaram. Sem tarefa atual, o app sugere uma que cabe no tempo.
 - **"Por onde começo?"** conta o tempo até a próxima reunião. Com pouco tempo,
   prefere algo pequeno ou as dúvidas para mandar.
 
@@ -206,17 +235,17 @@ falta algo, o cartão diz o que é e traz a mensagem pronta para a TI, com
    dizer "Conectado como … pelo navegador".
 3. **O seu dia.** Na Visão geral, confira "Livre até…" e a faixa com as suas
    reuniões de hoje.
-4. **Reunião.** Esteja numa tarefa ("Agora") quando uma reunião começar: a tarefa
-   pausa e o aviso pergunta onde você parou. No fim, ele pergunta se você volta.
+4. **Reunião.** Esteja numa tarefa ("Agora") quando uma reunião começar: o aviso
+   pergunta onde você parou. No fim, ele lembra em que tarefa você está.
 5. **Me conte:** o que o cartão mostrou ao conectar (se der erro, a mensagem para
-   a TI), se as reuniões batem com o Teams, e se a pausa e a volta aconteceram
-   na hora certa.
+   a TI), se as reuniões batem com o Teams, e se os avisos da reunião vieram na
+   hora certa.
 
 ## Agora (0.7.0)
 
-**Uma tarefa "Agora", sempre à vista.** Ela fica no topo do app ("Limite do PIX ·
-1 h 05", com Pausar) e no topo da Visão geral, com o tempo de hoje e o "onde
-parei".
+**Uma tarefa "Agora", sempre à vista.** Ela fica no topo do app e no topo da
+Visão geral, com o "onde parei". Desde a 0.8.1, o app não conta o tempo dela (veja
+"Sem cronômetro").
 
 - **Troca sozinha pela branch.** Ao trocar para `feature/4521-…`, o card 4521 vira
   "Agora". Vale o número do card no nome (`bugfix/AB#4521`, `users/ana/4521-…`)
@@ -224,11 +253,8 @@ parei".
   Também dá para marcar à mão: **Fazer agora**, na tarefa, ou **Começar**.
 - **Pergunta onde você parou.** Ao trocar de tarefa, o aviso do canto diz
   "Agora: …" e pergunta "Onde você parou em …?" da anterior, já com o último
-  texto. Enter guarda. **Pausar** (e o atalho **Ctrl+Alt+O**, de qualquer janela)
-  para o tempo e pergunta o mesmo.
-- **O tempo conta sozinho**, só com o computador em uso: para ao bloquear a
-  tela, ao suspender e depois de 15 minutos sem mexer, e volta sozinho se você
-  voltar em até 30 minutos. Na tarefa: "Hoje 1 h 20 · no total 6 h 40".
+  texto. Enter guarda. **Anotar onde parei** (e o atalho **Ctrl+Alt+O**, de
+  qualquer janela) pergunta o mesmo, sem parar nada.
 
 **O card acompanha você** (com o Azure conectado):
 
@@ -237,9 +263,6 @@ parei".
   **Desfazer**. O app nunca move um card para trás sozinho.
 - O **"onde parei"** vira um comentário no card: um por dia, atualizado ao longo
   do dia.
-- As **horas** vão para o card de 15 em 15 minutos (trabalho feito sobe,
-  restante desce), quando o tipo do card tem esses campos; senão, ficam no
-  Harness, e a tarefa avisa.
 - **Concluir** mostra antes para onde o card vai ("O card 4521 vai de Active para
   Resolved") e move no segundo clique. Um card resolvido conta como concluído
   para você; se alguém reabrir, a tarefa volta.
@@ -248,14 +271,15 @@ parei".
   recusar (uma regra do projeto), a tarefa mostra o que ele disse.
 
 **Por onde começo?** Sem tarefa "Agora", o topo da Visão geral (e a bandeja do
-Windows) sugere uma tarefa, diz por que em palavras simples e o primeiro passo.
+Windows) sugere uma tarefa; com uma, o botão no cartão "Agora" mostra a sugestão
+ali mesmo. Ela diz por que em palavras simples e o primeiro passo.
 Pesa a subida marcada para hoje, o prazo, a urgência, o que você já começou (e a
 branch aberta), as pendências, as dúvidas para mandar e o tamanho da tarefa
 diante do tempo que sobra no seu dia. Com "Fazendo" no seu limite, sugere
 terminar uma antes. **Outra sugestão** passa para a próxima.
 
-Em **Ajustes → Tarefa atual**: seguir a branch, comentário e horas no card, o
-atalho de pausa, o seu horário e o **som nos avisos** (desligado até você ligar).
+Em **Ajustes → Tarefa atual**: seguir a branch, comentário no card, o atalho de
+"onde parei", o seu horário e o **som nos avisos** (desligado até você ligar).
 
 ### Roteiro de teste da 0.7.0
 
@@ -265,15 +289,12 @@ atalho de pausa, o seu horário e o **som nos avisos** (desligado até você lig
    e no topo do app, e o card vai para "em andamento" no Azure.
 3. **Onde parei.** Troque para a branch de outro card. Responda "Onde você parou
    em …?" e confira o comentário no primeiro card.
-4. **Horas.** Depois de 15 minutos numa tarefa de card, troque de tarefa e
-   confira as horas do card no Azure.
-5. **Por onde começo?** Pause (Ctrl+Alt+O) e veja a sugestão na Visão geral e na
-   bandeja. **Outra sugestão** e **Começar**.
-6. **Concluir.** Numa tarefa de card, **Concluir**: confira a prévia e o card no
+4. **Por onde começo?** No cartão "Agora" e na bandeja. **Outra sugestão** e
+   **Começar**.
+5. **Concluir.** Numa tarefa de card, **Concluir**: confira a prévia e o card no
    Azure depois.
-7. **Me conte:** se o card foi para o estado certo, se o Azure recusou algo (o
-   texto aparece na tarefa), se o tipo dos seus cards tem horas, e se a
-   sugestão fez sentido.
+6. **Me conte:** se o card foi para o estado certo, se o Azure recusou algo (o
+   texto aparece na tarefa), e se a sugestão fez sentido.
 
 ## Cards do Azure (0.6.0)
 
@@ -425,7 +446,7 @@ Tudo em `%LOCALAPPDATA%\Harness`, no seu computador.
 | `motor\copilot\` | O motor do Copilot baixado (uns 370 MB). Pode apagar: ele é baixado de novo no próximo Conectar. |
 
 O que sai do computador: as chamadas de leitura ao Azure DevOps, o card que
-você criar com **Criar card**, o estado, o "onde parei" e as horas dos seus
+você criar com **Criar card**, o estado e o "onde parei" dos seus
 cards, e, ao GitHub Copilot, o que a IA precisa para
 escrever a tarefa e pré-validar (veja "Automático"), quando você pede ou com o
 Automático ligado. Do Microsoft 365, o app só lê o calendário; nada vai para lá.
@@ -605,14 +626,13 @@ Três ideias sustentam o resto:
 15. Toda correção na pré-validação vira nota no Cérebro.
 16. Tokens nunca aparecem de novo e nunca vão para diagnósticos ou registros de
    erro.
-17. No Azure DevOps, o app lê. Nos seus cards, escreve sozinho só três coisas: o
-   estado ao começar (para "em andamento"), o comentário com o "onde parei" e
-   as horas. Concluir é um clique com prévia; criar card também. Nunca move um
+17. No Azure DevOps, o app lê. Nos seus cards, escreve sozinho só duas coisas: o
+   estado ao começar (para "em andamento") e o comentário com o "onde parei".
+   Concluir é um clique com prévia; criar card também. Nunca move um
    card para trás sozinho, nunca manda a mesma mudança duas vezes e nunca
    sobrescreve o que mudou no card desde a última leitura.
-18. O tempo nas tarefas só conta com o computador em uso e fora de reuniões: para
-   ao bloquear a tela, ao suspender, depois de 15 minutos sem mexer e quando uma
-   reunião começa.
+18. O app não conta o tempo nas tarefas, não pede clique para "voltar" a uma
+   tarefa e não lança horas no card.
 19. A tarefa "Agora" segue a branch só quando o nome dela aponta para
    exatamente uma tarefa sua, e só quando você troca de branch.
 20. O calendário do Microsoft 365 é só lido. O nome das reuniões fica só na

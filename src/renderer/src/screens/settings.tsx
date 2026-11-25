@@ -189,7 +189,7 @@ function CurrentTaskPanel(): ReactNode {
   const { api, snapshot, features, setFocusNotice } = useApp();
   const settings = snapshot.settings;
   const [day, setDay] = useState(settings.workday);
-  const ids = { branch: useId(), notes: useId(), hours: useId(), workday: useId(), meetings: useId(), sound: useId() };
+  const ids = { branch: useId(), notes: useId(), workday: useId(), meetings: useId(), sound: useId() };
   const save = (patch: Partial<Settings>): void => void api.saveSettings(patch);
   /** The prototype pretends the person checked out the branch of a card still to do. */
   async function pretendSwitch(): Promise<void> {
@@ -199,18 +199,15 @@ function CurrentTaskPanel(): ReactNode {
     await api.focusTask(next.id, 'branch');
     setFocusNotice({ kind: 'switched', taskId: next.id, ...(left ? { leftId: left } : {}) });
   }
-  /** The prototype pretends a meeting: it begins now, and is over a few seconds later. */
-  async function pretendMeeting(): Promise<void> {
+  /** The prototype pretends a meeting: it begins now (the corner asks where the person stopped), and is over a few seconds later. */
+  function pretendMeeting(): void {
     const on = snapshot.focus?.taskId;
-    if (on) {
-      await api.pauseFocus({ why: 'meeting' });
-      setFocusNotice({ kind: 'stopped', taskId: on, for: 'meeting', meeting: PRETEND_MEETING });
-    }
+    if (on) setFocusNotice({ kind: 'stopped', taskId: on, for: 'meeting', meeting: PRETEND_MEETING });
     window.setTimeout(() => {
       const after = api.getSnapshot();
-      const paused = after.paused && after.tasks.find((task) => task.id === after.paused?.taskId && task.stage !== 'done');
+      const still = after.focus && after.tasks.find((task) => task.id === after.focus?.taskId && task.stage !== 'done');
       // One notice arrived while the pretend meeting was on.
-      setFocusNotice(paused ? { kind: 'back', taskId: paused.id, afterMeeting: true, held: 1 } : { kind: 'suggest', skip: [], afterMeeting: true, held: 1 });
+      setFocusNotice(still ? { kind: 'back', taskId: still.id, afterMeeting: true, held: 1 } : { kind: 'suggest', skip: [], afterMeeting: true, held: 1 });
     }, PRETEND_MEETING_MS);
   }
   const keepDay = (next: Settings['workday']): void => {
@@ -241,9 +238,6 @@ function CurrentTaskPanel(): ReactNode {
           <Row title={t.settings.cardNotes} hint={t.settings.cardNotesHint} titleId={ids.notes}>
             <Switch checked={settings.cardNotes} onChange={(cardNotes) => save({ cardNotes })} labelledBy={ids.notes} />
           </Row>
-          <Row title={t.settings.cardHours} hint={t.settings.cardHoursHint} titleId={ids.hours}>
-            <Switch checked={settings.cardHours} onChange={(cardHours) => save({ cardHours })} labelledBy={ids.hours} />
-          </Row>
         </>
       ) : null}
       <Row title={t.settings.pauseShortcut} hint={t.settings.pauseShortcutHint}>
@@ -263,7 +257,7 @@ function CurrentTaskPanel(): ReactNode {
       </Row>
       <Row title={t.settings.meetings} hint={t.settings.meetingsHint} titleId={ids.meetings}>
         {snapshot.isSampleData ? (
-          <Button size="sm" onClick={() => void pretendMeeting()}>
+          <Button size="sm" onClick={pretendMeeting}>
             {t.settings.pretendMeeting}
           </Button>
         ) : features.calendar ? null : (

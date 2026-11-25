@@ -139,15 +139,11 @@ export interface CardState {
   category: CardCategory;
 }
 
-/** A card as it is right now: what is needed to change it safely. Hours are null when the field is empty. */
+/** A card as it is right now: what is needed to change it safely. */
 export interface CardNow {
   rev: number;
   state: string;
   category: CardCategory;
-  /** Hours done ("Completed Work"). */
-  done: number | null;
-  /** Hours left ("Remaining Work"). */
-  left: number | null;
 }
 
 /** A comment on a card, as Azure keeps it (HTML). */
@@ -194,8 +190,6 @@ export interface AzureService {
   findCreated(org: string, project: string, title: string): Promise<number[]>;
   /** The states of a card type, in Azure's order: the first "in progress" one is where a started card goes. */
   statesOf(org: string, project: string, type: string): Promise<CardState[]>;
-  /** Whether a card type has hours ("Completed Work" and "Remaining Work"). */
-  hasHours(org: string, project: string, type: string): Promise<boolean>;
   /** The card as it is right now. */
   cardNow(org: string, id: number): Promise<CardNow>;
   /**

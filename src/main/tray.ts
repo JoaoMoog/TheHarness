@@ -16,10 +16,10 @@ export interface TrayActions {
   quit: () => void;
   /** The shortcuts as they are now, to show beside the actions. */
   shortcuts: () => { capture: string; pick: string; pause: string };
-  /** The task the person is on (and for how long today), or the one they paused. */
-  now: () => { on: { title: string; time: string } } | { paused: { title: string } } | null;
-  pause: () => void;
-  resume: () => void;
+  /** The task the person is on. */
+  now: () => { title: string } | null;
+  /** Asks, in the corner, where the person stopped on it. */
+  note: () => void;
   /** Opens the app where it says where to start. */
   suggest: () => void;
 }
@@ -49,9 +49,11 @@ export function createTray(actions: TrayActions): Tray | null {
     const task: Electron.MenuItemConstructorOptions[] =
       now === null
         ? [{ label: t.tray.suggest, click: actions.suggest }]
-        : 'on' in now
-          ? [{ label: t.tray.now(now.on.title, now.on.time), enabled: false }, { label: `${t.tray.pause}\t${keys.pause}`, click: actions.pause }]
-          : [{ label: t.tray.resume(now.paused.title), click: actions.resume }, { label: t.tray.suggest, click: actions.suggest }];
+        : [
+            { label: t.tray.now(now.title), enabled: false },
+            { label: `${t.tray.note}\t${keys.pause}`, click: actions.note },
+            { label: t.tray.suggest, click: actions.suggest },
+          ];
     return Menu.buildFromTemplate([
       { label: t.tray.open, click: actions.open },
       { type: 'separator' },

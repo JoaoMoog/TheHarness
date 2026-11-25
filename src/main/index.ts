@@ -6,12 +6,10 @@ import { combinePieces, inReadingOrder } from '@shared/capture/combine';
 import { CHANNELS } from '@shared/desktop';
 import type { AppCommand, CaptureStatus } from '@shared/desktop';
 import type { Meeting } from '@shared/domain';
-import { duration } from '@shared/format/duration';
 import { whereFiled } from '@shared/rules/request';
 import type { FiledAt } from '@shared/rules/request';
 import { tasksCheckedOut } from '@shared/rules/branches';
 import { freeMinutes } from '@shared/rules/calendar';
-import { timeSpent } from '@shared/rules/time-spent';
 import { t } from '@shared/textos';
 import { followMeetings, keepMeetingsFresh, whenAtTheComputer } from './calendar';
 import { keepCardsFresh } from './cards';
@@ -24,7 +22,6 @@ import { keepGoingAfterErrors } from './errors';
 import { keepImage, registerImageScheme, serveImages, sweepImages } from './images';
 import { loadPage } from './pages';
 import { followBranches } from './branches';
-import { keepFocusHonest } from './focus';
 import { configureDataLocation, diagnosticsDir } from './paths';
 import { keepShortcutsAlive, registerShortcut, releaseShortcuts, unregisterShortcut } from './shortcuts';
 import { createTray, removeTray, sayStillHere, setTrayTitle } from './tray';
@@ -194,39 +191,35 @@ const shortcuts = {
   pause: { keys: '', registered: false },
 };
 
-/** "Fui chamado": the task the person is on stops counting now, and the corner asks where they stopped. */
-function pauseNow(): void {
+/** "Fui chamado": the corner asks where the person stopped on the task they are on. Nothing stops: nothing is timed. */
+function askWhereStopped(): void {
   const taskId = data().getSnapshot().focus?.taskId;
   if (!taskId) return;
-  void data().pauseFocus({ why: 'called' });
   showFocus({ kind: 'stopped', taskId, for: 'called' });
 }
 
-/** A meeting begins: notices wait without a sound, and the task the person is on pauses, asking where they stopped. */
+/** A meeting begins: notices wait without a sound, and the corner asks where the person stopped on the task they are on. Answering is up to them. */
 function meetingStarted(meeting: Meeting): void {
   quietNotices(true);
   const taskId = data().getSnapshot().focus?.taskId;
   if (!taskId) return;
-  void data()
-    .pauseFocus({ why: 'meeting' })
-    .then(() => showFocus({ kind: 'stopped', taskId, for: 'meeting', ...(meeting.subject ? { meeting: meeting.subject } : {}) }));
+  showFocus({ kind: 'stopped', taskId, for: 'meeting', ...(meeting.subject ? { meeting: meeting.subject } : {}) });
 }
 
 /**
- * The meetings are over: once the person is at the computer, the corner asks
- * whether to go back to the task they paused, or suggests one that fits the
- * time free now, and says how many notices waited.
+ * The meetings are over: once the person is at the computer, the corner
+ * reminds them of the task they are on and where they stopped (nothing to
+ * click), or suggests one that fits the time free now, and says how many
+ * notices waited.
  */
 function meetingEnded(): void {
   const held = quietNotices(false);
   whenAtTheComputer(() => {
     const snapshot = data().getSnapshot();
-    // Already on something (picked up during the meeting): nothing to ask.
-    if (snapshot.focus) return;
     const after = { afterMeeting: true, ...(held > 0 ? { held } : {}) };
-    const paused = snapshot.paused && snapshot.tasks.find((task) => task.id === snapshot.paused?.taskId && task.stage !== 'done');
-    if (paused) {
-      showFocus({ kind: 'back', taskId: paused.id, ...after });
+    const on = snapshot.focus && snapshot.tasks.find((task) => task.id === snapshot.focus?.taskId && task.stage !== 'done');
+    if (on) {
+      showFocus({ kind: 'back', taskId: on.id, ...after });
       return;
     }
     // Outside the workday there is nothing to suggest.
@@ -246,13 +239,11 @@ function suggestNow(): void {
   showFocus({ kind: 'suggest', skip: [], checkedOut, ...(free === undefined ? {} : { freeMinutes: free }) });
 }
 
-/** The task the person is on (and its time today), or the one they paused, for the tray. */
-function nowForTray(): { on: { title: string; time: string } } | { paused: { title: string } } | null {
+/** The task the person is on, for the tray. */
+function nowForTray(): { title: string } | null {
   const snapshot = data().getSnapshot();
   const on = snapshot.focus && snapshot.tasks.find((task) => task.id === snapshot.focus?.taskId);
-  if (on) return { on: { title: on.title, time: duration(timeSpent(on, snapshot.focus, new Date()).today) } };
-  const paused = snapshot.paused && snapshot.tasks.find((task) => task.id === snapshot.paused?.taskId);
-  return paused ? { paused: { title: paused.title } } : null;
+  return on ? { title: on.title } : null;
 }
 let lastCaptureFolder: string | null = null;
 
@@ -385,7 +376,8 @@ function keepShortcutsInStep(window: BrowserWindow): void {
   const actions = {
     capture: (): void => summon(window, 'capture'),
     pick: (): void => void runPick(window, 'file'),
-    pause: pauseNow,
+    // The pause shortcut keeps its name in the settings; it only asks where the person stopped.
+    pause: askWhereStopped,
   };
   const sync = (): void => {
     const { captureShortcut, pickShortcut, pauseShortcut } = data().getSnapshot().settings;
@@ -471,8 +463,7 @@ if (!app.requestSingleInstanceLock()) {
           return { capture: captureShortcut, pick: pickShortcut, pause: pauseShortcut };
         },
         now: nowForTray,
-        pause: pauseNow,
-        resume: () => void data().resumeFocus(),
+        note: askWhereStopped,
         suggest: suggestNow,
       });
       staysInBackground = tray !== null;
@@ -480,7 +471,7 @@ if (!app.requestSingleInstanceLock()) {
       let title: string | null = null;
       const sayTitle = (): void => {
         const now = nowForTray();
-        const next = now && 'on' in now ? now.on.title : null;
+        const next = now ? now.title : null;
         if (next !== title) setTrayTitle((title = next));
       };
       sayTitle();
@@ -528,13 +519,10 @@ if (!app.requestSingleInstanceLock()) {
         app.setUserTasks([task('--anotar', t.tray.capture), task('--pegar', t.tray.pick)]);
       }
     }
-    // The time on the task the person is on stops when they leave, and starts again when they are back soon.
     if (!isSmokeRun) {
-      // Back after a long while: the corner asks whether to go back to the task.
-      keepFocusHonest({ back: (taskId) => showFocus({ kind: 'back', taskId }) });
       // Checking out a task's branch makes it the one the person is on; the corner says so, and asks where they stopped on the last one.
       followBranches({ switched: (taskId, leftId) => showFocus({ kind: 'switched', taskId, ...(leftId ? { leftId } : {}) }) });
-      // Meetings: the task pauses when one begins, the notices wait, and its end asks whether to go back.
+      // Meetings: when one begins the corner asks where the person stopped, the notices wait, and its end reminds them what they are on.
       followMeetings({ started: meetingStarted, ended: meetingEnded });
     }
     if (isSmokeRun) void runSmokeCheck(window);

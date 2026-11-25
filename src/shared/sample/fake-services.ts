@@ -140,7 +140,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
   /** What changed on each pretend card; a card never touched is new and empty. */
   const cards = new Map<number, CardNow>();
   const comments = new Map<number, CardComment[]>();
-  const now = (id: number): CardNow => cards.get(id) ?? { rev: 1, state: 'New', category: 'proposed', done: null, left: null };
+  const now = (id: number): CardNow => cards.get(id) ?? { rev: 1, state: 'New', category: 'proposed' };
 
   const repositories = (): AzureRepository[] =>
     options.projects().flatMap((project) =>
@@ -224,9 +224,6 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       async statesOf() {
         return STATES;
       },
-      async hasHours() {
-        return true;
-      },
       async cardNow(_org, id) {
         await abortable(delay / 3);
         return now(id);
@@ -240,8 +237,6 @@ export function createFakeServices(options: FakeServicesOptions): Services {
             const state = STATES.find((known) => known.name === change.value);
             card = { ...card, state: String(change.value), category: state?.category ?? 'in-progress' };
           }
-          if (change.path === '/fields/Microsoft.VSTS.Scheduling.CompletedWork') card = { ...card, done: Number(change.value) };
-          if (change.path === '/fields/Microsoft.VSTS.Scheduling.RemainingWork') card = { ...card, left: Number(change.value) };
         }
         cards.set(id, card);
         return card;

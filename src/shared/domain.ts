@@ -141,48 +141,24 @@ export interface Task {
   prevalidation?: Prevalidation;
   /** The request the task came from, and how it was made. Absent for tasks older than 0.5.0 and for cards. */
   origin?: TaskOrigin;
-  /** The time spent on it, stretch by stretch. The stretch under way is in `Snapshot.focus`. */
-  time?: TaskTime;
   /** What still has to reach the task's card in Azure, and what already did. */
   board?: CardSync;
 }
 
 /* -------------------------------------------------------------- right now */
 
-/** How a task became the one the person is on: a click, the branch they checked out, or coming back to it. */
-export type FocusHow = 'click' | 'branch' | 'resume';
+/** How a task became the one the person is on: a click, or the branch they checked out. */
+export type FocusHow = 'click' | 'branch';
 
-/** The one task the person is on. Its time is counted from `since`. */
+/**
+ * The one task the person is on. Nothing is timed: it only says what the
+ * person is doing, so the app (and the card) can keep up without a click.
+ */
 export interface Focus {
   taskId: string;
-  /** When this stretch of work began. */
+  /** When it became the one. */
   since: string;
-  /** The last moment the app saw it under way. A stretch cut short (the app closed, the computer died) ends here. */
-  seenAt: string;
   how: FocusHow;
-}
-
-/** Why the person stopped: a click, someone called them, they were away, a meeting, or the app closed. */
-export type PauseWhy = 'click' | 'called' | 'away' | 'meeting' | 'quit';
-
-/** The task the person stepped away from, to come back to with one click. */
-export interface Paused {
-  taskId: string;
-  at: string;
-  why: PauseWhy;
-}
-
-/** A stretch of work on a task. */
-export interface WorkStretch {
-  start: string;
-  end: string;
-}
-
-export interface TaskTime {
-  /** Oldest first; only the last weeks. */
-  stretches: WorkStretch[];
-  /** Minutes from stretches too old to keep one by one, so the total stays right. */
-  earlier: number;
 }
 
 /**
@@ -195,21 +171,10 @@ export interface CardSync {
   move?: { why: 'start' | 'done' | 'undo'; from: string; state?: string; at: string };
   /** The last state the app set by itself, so "Desfazer" can take it back while the card is still there. */
   moved?: { from: string; to: string; at: string };
-  /** Minutes worked that go to the card's hours. */
-  hours?: {
-    /** Worked, not on the card yet. */
-    pending: number;
-    /** Already on the card. */
-    logged: number;
-    /** A write under way: what the card said before it, so it is not added twice. */
-    sending?: { minutes: number; doneBefore: number | null; leftBefore: number | null; rev: number };
-  };
   /** "Onde parei" as comments on the card: one a day, the latest days only. */
   notes?: CardNote[];
-  /** Whether the card's type has fields for hours. Unknown until Azure is asked. */
-  hoursField?: 'yes' | 'no';
   /** The last time Azure refused, in its own words. Cleared when the same thing works. */
-  problem?: { what: 'move' | 'hours' | 'note'; said: string; at: string };
+  problem?: { what: 'move' | 'note'; said: string; at: string };
 }
 
 /** One day of "onde parei" on the card: a single comment, made once and then changed. */
@@ -659,11 +624,9 @@ export interface Settings {
   followBranch: boolean;
   /** "Onde parei" becomes a comment on the task's card, one a day. */
   cardNotes: boolean;
-  /** The time on a task goes to its card's hours. */
-  cardHours: boolean;
   /** A soft sound when the corner notice shows up. Off until the person turns it on. */
   sound: boolean;
-  /** Pauses the task the person is on and asks where they stopped. */
+  /** Asks where the person stopped on the task they are on ("Fui chamado"), from any window. Nothing stops. */
   pauseShortcut: string;
   /** When the person's working day starts and ends, as "09:00" and "18:00". */
   workday: { start: string; end: string };
