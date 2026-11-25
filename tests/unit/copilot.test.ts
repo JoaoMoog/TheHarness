@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -291,9 +291,9 @@ describe('GitHub Copilot', () => {
     await expect(offline.copilot.organize(request, new AbortController().signal)).rejects.toMatchObject({ kind: 'offline' });
   });
 
-  /** Two repositories on disk, as a task would have them. */
+  /** Two repositories on disk, as a task would have them, by their real names (on Windows, not the short ones). */
   async function repositories(): Promise<{ portal: string; web: string; base: string }> {
-    const base = await mkdtemp(join(tmpdir(), 'repos-'));
+    const base = await realpath(await mkdtemp(join(tmpdir(), 'repos-')));
     const portal = join(base, 'portal-api');
     const web = join(base, 'portal-web');
     await mkdir(join(portal, 'src', 'Pedidos'), { recursive: true });

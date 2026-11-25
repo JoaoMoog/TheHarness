@@ -31,11 +31,13 @@ export async function readGuard(roots: readonly string[], options: ReadGuardOpti
   // Letters do not tell paths apart on Windows.
   const key = (value: string): string => (windows ? value.toLowerCase() : value);
   const real = async (value: string): Promise<string> => {
+    const resolved = path.resolve(value);
     try {
-      return await realpath(value);
+      return await realpath(resolved);
     } catch {
-      // Not there (yet): judged by the path itself, with ".." already worked out.
-      return path.resolve(value);
+      // Not there (yet), or a pattern: judged by where the nearest folder that is there really leads.
+      const parent = path.dirname(resolved);
+      return parent === resolved ? resolved : path.join(await real(parent), path.basename(resolved));
     }
   };
   const places = await Promise.all(roots.map((root) => real(path.resolve(root))));

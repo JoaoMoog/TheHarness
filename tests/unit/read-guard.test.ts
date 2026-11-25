@@ -27,7 +27,8 @@ beforeAll(async () => {
   // A link inside the repository that leads out of it.
   await symlink(join(base, 'segredos.txt'), join(portal, 'atalho.txt'));
   await symlink(base, join(portal, 'pasta-de-fora'));
-  guard = await readGuard([portal, web], { platform: 'linux' });
+  // The folders are real, so the rules are this computer's: on Windows, its paths and its short folder names.
+  guard = await readGuard([portal, web]);
 });
 
 describe('what the AI may read while it pre-validates', () => {
@@ -40,7 +41,8 @@ describe('what the AI may read while it pre-validates', () => {
   });
 
   it('never reads outside them: going up, a full path elsewhere, or a link that leads out', async () => {
-    for (const path of ['../segredos.txt', '../../segredos.txt', join(base, 'segredos.txt'), 'atalho.txt', 'pasta-de-fora/segredos.txt', '/etc/passwd']) {
+    // Also something that is not there behind a link that leads out: a pattern, say.
+    for (const path of ['../segredos.txt', '../../segredos.txt', join(base, 'segredos.txt'), 'atalho.txt', 'pasta-de-fora/segredos.txt', 'pasta-de-fora/*.txt', 'pasta-de-fora/nada/novo.txt', '/etc/passwd']) {
       expect(await guard(read(path)), path).toMatchObject({ kind: 'reject' });
     }
     // The path the engine says it resolved counts too.
