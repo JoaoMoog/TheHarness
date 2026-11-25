@@ -91,12 +91,14 @@ export function NowBar({ compact }: { compact: boolean }): ReactNode {
 
   if (task) {
     return (
-      <div className="flex min-w-[10rem] items-center gap-1 rounded-md border border-border bg-accent pr-1 pl-3 text-accent-foreground">
+      // As wide as what it says, up to a point. The title gives way first; the time shows only on a screen
+      // wide enough for both (everything else in the top bar has a set width, so the screen's width says).
+      <div className="flex min-w-[8rem] max-w-[26rem] shrink items-center gap-1 rounded-md border border-border bg-accent pr-1 pl-3 text-accent-foreground">
         <span aria-hidden className="size-2 shrink-0 animate-pulse rounded-full bg-success motion-reduce:animate-none" />
-        <a href={hrefFor(taskRoute(task))} className="flex min-w-0 items-center gap-1.5 py-1.5 text-sm hover:underline">
+        <a href={hrefFor(taskRoute(task))} className="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 text-sm hover:underline">
           <span className="sr-only">{t.now.on}:</span>
-          <span className={cx('truncate font-medium', compact ? 'max-w-[8rem]' : 'max-w-[18rem]')}>{task.title}</span>
-          <span className="shrink-0 text-muted-foreground tabular-nums">· {duration(today)}</span>
+          <span className={cx('min-w-[3rem] truncate font-medium', compact ? 'max-w-[8rem]' : 'max-w-[18rem]')}>{task.title}</span>
+          {today >= 1 ? <span className="hidden shrink-0 text-muted-foreground tabular-nums xl:inline">· {duration(today)}</span> : null}
         </a>
         <Tooltip label={t.now.pauseNamed(task.title)}>
           <Button size="sm" variant="ghost" className="w-8 px-0" icon={<CirclePause aria-hidden className="size-4" />} aria-label={t.now.pauseNamed(task.title)} onClick={() => setPausing(true)} />

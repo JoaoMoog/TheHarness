@@ -208,14 +208,15 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
       aria-keyshortcuts="Control+K"
       className={cx(
         'h-9 shrink-0 cursor-pointer items-center gap-2 rounded-md border border-border bg-background text-muted-foreground shadow-xs hover:border-border-strong hover:text-foreground',
-        isWide ? 'inline-flex w-56 px-3 2xl:w-72' : 'grid w-9 place-items-center',
+        // A full box only on a very wide screen: below that, the room goes to the task the person is on.
+        isWide ? 'inline-flex w-9 justify-center 2xl:w-72 2xl:justify-start 2xl:px-3' : 'grid w-9 place-items-center',
       )}
     >
       <Search aria-hidden className="size-4 shrink-0" />
       {isWide ? (
         <>
-          <span className="flex-1 text-left text-sm">{t.topbar.search}</span>
-          <Kbd>Ctrl K</Kbd>
+          <span className="hidden flex-1 text-left text-sm 2xl:inline">{t.topbar.search}</span>
+          <Kbd className="hidden 2xl:inline-flex">Ctrl K</Kbd>
         </>
       ) : null}
     </button>
@@ -283,7 +284,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
             id="system-filter"
             value={systemId ?? ''}
             onChange={(event) => setSystemId(event.target.value || null)}
-            wrapperClassName="max-w-[15rem] min-w-0 shrink"
+            wrapperClassName="max-w-[11rem] min-w-0 shrink xl:max-w-[15rem]"
             className="font-medium"
           >
             <option value="">{t.topbar.allSystems}</option>
@@ -296,7 +297,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
         </>
       )}
 
-      {isWide ? search : <Tooltip label={t.topbar.search}>{search}</Tooltip>}
+      <Tooltip label={t.topbar.search}>{search}</Tooltip>
 
       {/* Wide, the task on can shrink to fit; narrow, it is not here and the buttons keep their size. */}
       <div className={cx('ml-auto flex items-center gap-2', isWide && 'min-w-0')}>
