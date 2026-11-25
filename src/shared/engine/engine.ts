@@ -6,6 +6,7 @@ import { focusTask, pauseFocus, recoverFocus, resumeFocus, seenFocus } from '../
 import * as change from '../state/transitions';
 import type { ChangeContext, Changed } from '../state/transitions';
 import { autoActions } from './auto';
+import { boardActions } from './board';
 import { cardActions } from './cards';
 import { connectedActions } from './connected';
 import { toPersisted, toSnapshot } from './persisted';
@@ -50,6 +51,8 @@ export interface EngineOptions {
   services?: Services;
   /** The names of the secrets the desktop app keeps. The engine never sees their values. */
   secretsKept?: Iterable<string>;
+  /** The smallest piece of time written on a card, in minutes. Tests make it shorter. */
+  hoursStep?: number;
 }
 
 export interface Engine extends HarnessApi {
@@ -167,8 +170,14 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     arrived: (taskIds) => automatic.cardsArrived(taskIds),
     kept: () => saving,
   });
+  // What the app writes on the person's cards: their state, hours and "onde parei".
+  const board = boardActions({ read: () => snapshot, write: update, context, services, kept: () => saving, hoursStep: options.hoursStep });
+  /** Whatever waits for a card goes now; what cannot, waits for the next time. */
+  const sendToCards = (): void => void board.send();
   // What was in Automático's line when the app closed goes on; what was cut short is said so.
   automatic.resume();
+  // What waited for a card when the app closed goes now.
+  sendToCards();
 
   return {
     getSnapshot: () => snapshot,
@@ -221,18 +230,25 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     },
     async saveStoppedNote(taskId, note) {
       update(change.saveStoppedNote(snapshot, taskId, note, context()));
+      sendToCards();
     },
     async focusTask(taskId, how = 'click') {
       update(focusTask(snapshot, taskId, how, context()));
+      sendToCards();
     },
     async pauseFocus({ why = 'click', note, at } = {}) {
       const taskId = snapshot.focus?.taskId;
       if (taskId && note?.trim()) update(change.saveStoppedNote(snapshot, taskId, note.trim(), context()));
       update(pauseFocus(snapshot, why, context(), at));
+      sendToCards();
     },
     async resumeFocus() {
       update(resumeFocus(snapshot, context()));
+      sendToCards();
     },
+    previewConclude: board.previewConclude,
+    concludeTask: board.concludeTask,
+    undoCardMove: board.undoCardMove,
     seenFocus() {
       update(seenFocus(snapshot, context()));
     },
@@ -264,6 +280,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       update(pauseFocus(snapshot, 'quit', context()));
     },
     ...cards,
+    // Each reading of the cards is also when what waits for them goes.
+    refreshCards: () => cards.refreshCards().finally(sendToCards),
 
     async flush() {
       // A change made while a write is under way queues another one; wait until none is left.

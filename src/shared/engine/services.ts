@@ -59,6 +59,14 @@ export class CardRefusedError extends Error {
   }
 }
 
+/** The card changed in Azure since it was read, so the change was not made: read it again first. */
+export class CardChangedError extends Error {
+  constructor() {
+    super('card changed in Azure since it was read');
+    this.name = 'CardChangedError';
+  }
+}
+
 /** True for the error a cancelled piece of work ends with. */
 export const isAbort = (error: unknown): boolean => (error as { name?: string } | null)?.name === 'AbortError';
 
@@ -124,6 +132,29 @@ export interface CardFieldChange {
   value: string | number;
 }
 
+/** A state of a card's type, with where it is in the card's life. */
+export interface CardState {
+  name: string;
+  category: CardCategory;
+}
+
+/** A card as it is right now: what is needed to change it safely. Hours are null when the field is empty. */
+export interface CardNow {
+  rev: number;
+  state: string;
+  category: CardCategory;
+  /** Hours done ("Completed Work"). */
+  done: number | null;
+  /** Hours left ("Remaining Work"). */
+  left: number | null;
+}
+
+/** A comment on a card, as Azure keeps it (HTML). */
+export interface CardComment {
+  id: number;
+  text: string;
+}
+
 /** Where a new card goes on a team's board: the type its backlog uses, and its area. */
 export interface CardTarget {
   type: string;
@@ -160,6 +191,22 @@ export interface AzureService {
   createCard(org: string, project: string, type: string, fields: CardFieldChange[], options?: { validateOnly?: boolean }): Promise<CreatedCard>;
   /** The cards the person created since yesterday with this title: to find one whose creation was cut short. */
   findCreated(org: string, project: string, title: string): Promise<number[]>;
+  /** The states of a card type, in Azure's order: the first "in progress" one is where a started card goes. */
+  statesOf(org: string, project: string, type: string): Promise<CardState[]>;
+  /** Whether a card type has hours ("Completed Work" and "Remaining Work"). */
+  hasHours(org: string, project: string, type: string): Promise<boolean>;
+  /** The card as it is right now. */
+  cardNow(org: string, id: number): Promise<CardNow>;
+  /**
+   * Changes the person's own card, only if it is still at revision `rev`
+   * (otherwise `CardChangedError`). Never sent twice: a change that may have
+   * happened is checked with `cardNow`. Azure's rules saying no is a `CardRefusedError`.
+   */
+  changeCard(org: string, id: number, changes: CardFieldChange[], rev: number): Promise<CardNow>;
+  /** The latest comments on a card, the newest first. */
+  comments(org: string, project: string, id: number): Promise<CardComment[]>;
+  /** Writes a comment on a card, or changes one the app wrote (`commentId`). Returns its number. */
+  saveComment(org: string, project: string, id: number, text: string, commentId?: number): Promise<number>;
   signOut(): Promise<void>;
 }
 

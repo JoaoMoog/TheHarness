@@ -214,9 +214,9 @@ function Progress({ task }: { task: Task }): ReactNode {
       return;
     }
     const open = pendingOf(snapshot, task.id).filter((item) => item.doneAt === undefined).length;
-    void api
-      .moveTask(task.id, next)
-      .then(() => (next === 'done' ? notify(open > 0 ? t.local.finishedWithPending(open) : t.local.finished) : undefined));
+    void (next === 'done' ? api.concludeTask(task.id) : api.moveTask(task.id, next)).then(() =>
+      next === 'done' ? notify(open > 0 ? t.local.finishedWithPending(open) : t.local.finished) : undefined,
+    );
   }
 
   return (

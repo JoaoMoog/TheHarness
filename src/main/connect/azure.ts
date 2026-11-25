@@ -1,13 +1,15 @@
 import type { AzureProject, CardCategory } from '@shared/domain';
-import { CardRefusedError, ConnectError, isAbort } from '@shared/engine/services';
-import type { AzureCard, AzureDiscovery, AzureRepository, AzureService, AzureSignIn, CardTarget, StepReporter } from '@shared/engine/services';
+import { CardChangedError, CardRefusedError, ConnectError, isAbort } from '@shared/engine/services';
+import type { AzureCard, AzureDiscovery, AzureRepository, AzureService, AzureSignIn, CardNow, CardState, CardTarget, StepReporter } from '@shared/engine/services';
 import { NeedsLoginError } from './az';
 import type { AzCli } from './az';
 import type { Http } from './http';
 
 /**
- * Azure DevOps, read only: who is signed in, and the projects, boards and
- * repositories the person can see. Nothing here changes anything in Azure.
+ * Azure DevOps: who is signed in, the projects, boards and repositories the
+ * person can see, and their cards. The only writes are on the person's own
+ * cards: creating one with "Criar card", and its state, hours and an "onde
+ * parei" comment, each sent once and only if the card is still as it was read.
  *
  * Two ways in, chosen by what is kept in Ajustes › Administração: a personal
  * token (PAT), when one is kept; otherwise the Azure CLI, which signs in with
@@ -15,6 +17,10 @@ import type { Http } from './http';
  */
 
 const API = 'api-version=7.1';
+/** Comments on cards are still a preview in Azure DevOps' interface. */
+const COMMENTS_API = 'api-version=7.1-preview.4';
+const DONE_FIELD = 'Microsoft.VSTS.Scheduling.CompletedWork';
+const LEFT_FIELD = 'Microsoft.VSTS.Scheduling.RemainingWork';
 /** The zero directory is what an organization of personal Microsoft accounts answers: the Azure CLI cannot sign in there. */
 const NO_TENANT = '00000000-0000-0000-0000-000000000000';
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -106,12 +112,11 @@ function accountOf(data: ConnectionData): string {
 }
 
 export function createAzureService({ http, az, pat }: AzureServiceOptions): AzureService {
-  /** What each state of a card type means, per project: read once, they rarely change. */
-  const states = new Map<string, Promise<Map<string, CardCategory>>>();
+  /** The states of each card type, per project, in Azure's order: read once, they rarely change. */
+  const states = new Map<string, Promise<CardState[]>>();
 
-  /** Where a state is in the card's life. One the app cannot read counts as open: it is never taken for done. */
-  async function categoryOf(at: string, project: string, type: string, state: string, authorization: string, signal?: AbortSignal): Promise<CardCategory> {
-    const key = `${project}\n${type}`;
+  function statesIn(at: string, project: string, type: string, authorization: string, signal?: AbortSignal): Promise<CardState[]> {
+    const key = `${at}\n${project}\n${type}`;
     let known = states.get(key);
     if (!known) {
       known = http
@@ -119,16 +124,45 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
           auth: authorization,
           signal,
         })
-        .then(({ data }) => new Map((data.value ?? []).flatMap((entry) => (entry.name && entry.category && CATEGORIES[entry.category] ? [[entry.name, CATEGORIES[entry.category]!] as const] : []))))
+        .then(({ data }) => (data.value ?? []).flatMap((entry) => (entry.name && entry.category && CATEGORIES[entry.category] ? [{ name: entry.name, category: CATEGORIES[entry.category]! }] : [])))
         .catch(() => {
           // Asked again next time.
           states.delete(key);
-          return new Map<string, CardCategory>();
+          return [] as CardState[];
         });
       states.set(key, known);
     }
-    return (await known).get(state) ?? 'in-progress';
+    return known;
   }
+
+  /** Where a state is in the card's life. One the app cannot read counts as open: it is never taken for done. */
+  async function categoryOf(at: string, project: string, type: string, state: string, authorization: string, signal?: AbortSignal): Promise<CardCategory> {
+    return (await statesIn(at, project, type, authorization, signal)).find((known) => known.name === state)?.category ?? 'in-progress';
+  }
+
+  /** Whether each card type has hours, per project: read once. */
+  const hours = new Map<string, Promise<boolean>>();
+
+  /** The card's revision, state and hours right now. */
+  async function cardNowAt(at: string, id: number, authorization: string): Promise<CardNow> {
+    const { data } = await http.json<WorkItemEntry>(
+      `${at}/_apis/wit/workitems/${id}?fields=System.TeamProject,System.WorkItemType,System.State,${DONE_FIELD},${LEFT_FIELD}&${API}`,
+      { auth: authorization },
+    );
+    const fields = data.fields ?? {};
+    const state = text(fields['System.State']);
+    const hoursIn = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
+    return {
+      rev: data.rev,
+      state,
+      category: await categoryOf(at, text(fields['System.TeamProject']), text(fields['System.WorkItemType']), state, authorization),
+      done: hoursIn(fields[DONE_FIELD]),
+      left: hoursIn(fields[LEFT_FIELD]),
+    };
+  }
+
+  /** What a refusal says, without the status in front. */
+  const said = (error: ConnectError): string => (error.detail ?? '').replace(/^\d{3}\s*/, '').trim();
 
   /** A card as the app keeps it, from what Azure answered. */
   async function cardOf(at: string, entry: WorkItemEntry, authorization: string, signal?: AbortSignal): Promise<AzureCard> {
@@ -384,6 +418,98 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
         `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.CreatedBy] = @Me AND [System.CreatedDate] >= @Today - 1 AND [System.Title] = '${quoted}' ORDER BY [System.CreatedDate] DESC`,
         authorization,
       );
+    },
+
+    async statesOf(org, project, type) {
+      const at = base(org);
+      return statesIn(at, project, type, await auth());
+    },
+
+    async hasHours(org, project, type) {
+      const at = base(org);
+      const key = `${at}\n${project}\n${type}`;
+      let known = hours.get(key);
+      if (!known) {
+        known = (async () => {
+          const { data } = await http.json<{ value?: Array<{ referenceName?: string }> }>(
+            `${at}/${encodeURIComponent(project)}/_apis/wit/workitemtypes/${encodeURIComponent(type)}/fields?${API}`,
+            { auth: await auth() },
+          );
+          const names = new Set((data.value ?? []).map((field) => field.referenceName));
+          return names.has(DONE_FIELD) && names.has(LEFT_FIELD);
+        })();
+        // A failure is asked again next time.
+        known.catch(() => hours.delete(key));
+        hours.set(key, known);
+      }
+      return known;
+    },
+
+    async cardNow(org, id) {
+      return cardNowAt(base(org), id, await auth());
+    },
+
+    async changeCard(org, id, changes, rev) {
+      const at = base(org);
+      const authorization = await auth();
+      let changed: WorkItemEntry;
+      try {
+        ({ data: changed } = await http.json<WorkItemEntry>(`${at}/_apis/wit/workitems/${id}?${API}`, {
+          auth: authorization,
+          method: 'PATCH',
+          // Only if nobody changed the card since it was read: nothing is overwritten.
+          body: [{ op: 'test', path: '/rev', value: rev }, ...changes],
+          contentType: 'application/json-patch+json',
+          // A change is never sent twice: one that may have happened is checked first.
+          repeat: 'change',
+        }));
+      } catch (error) {
+        if (!(error instanceof ConnectError) || error.kind !== 'unexpected') throw error;
+        const status = error.detail?.slice(0, 3);
+        if (status === '409' || status === '412') throw new CardChangedError();
+        if (status === '400') {
+          // A revision that no longer matches also says 400: the card itself tells which it was.
+          const now = await cardNowAt(at, id, authorization);
+          if (now.rev !== rev) throw new CardChangedError();
+          throw new CardRefusedError(said(error));
+        }
+        throw error;
+      }
+      const fields = changed.fields ?? {};
+      const state = text(fields['System.State']);
+      return {
+        rev: changed.rev,
+        state,
+        category: await categoryOf(at, text(fields['System.TeamProject']), text(fields['System.WorkItemType']), state, authorization),
+        done: typeof fields[DONE_FIELD] === 'number' ? (fields[DONE_FIELD] as number) : null,
+        left: typeof fields[LEFT_FIELD] === 'number' ? (fields[LEFT_FIELD] as number) : null,
+      };
+    },
+
+    async comments(org, project, id) {
+      const at = base(org);
+      const { data } = await http.json<{ comments?: Array<{ id?: number; text?: string }> }>(
+        `${at}/${encodeURIComponent(project)}/_apis/wit/workItems/${id}/comments?$top=20&order=desc&${COMMENTS_API}`,
+        { auth: await auth() },
+      );
+      return (data.comments ?? []).flatMap((comment) => (typeof comment.id === 'number' ? [{ id: comment.id, text: text(comment.text) }] : []));
+    },
+
+    async saveComment(org, project, id, commentText, commentId) {
+      const at = base(org);
+      const where = `${at}/${encodeURIComponent(project)}/_apis/wit/workItems/${id}/comments${commentId === undefined ? '' : `/${commentId}`}?${COMMENTS_API}`;
+      try {
+        const { data } = await http.json<{ id?: number }>(where, {
+          auth: await auth(),
+          method: commentId === undefined ? 'POST' : 'PATCH',
+          body: { text: commentText },
+          repeat: 'change',
+        });
+        return typeof data.id === 'number' ? data.id : (commentId ?? 0);
+      } catch (error) {
+        if (error instanceof ConnectError && error.kind === 'unexpected' && error.detail?.startsWith('400')) throw new CardRefusedError(said(error));
+        throw error;
+      }
     },
 
     async signOut() {

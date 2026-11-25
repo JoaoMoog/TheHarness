@@ -67,7 +67,8 @@ function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem
   const followsAzure = task.card !== undefined && !features.cardsMove;
 
   async function finish(): Promise<void> {
-    await api.moveTask(task.id, 'done');
+    // A card task's card moves too, as the task screen shows before.
+    await api.concludeTask(task.id);
     notify(pending > 0 ? t.local.finishedWithPending(pending) : t.local.finished);
   }
 

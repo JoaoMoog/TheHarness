@@ -1,7 +1,9 @@
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
+// @ts-expect-error: a plain JavaScript stand-in, shared with the unit tests.
+import { startFakeAzure } from '../fixtures/fake-azure.mjs';
 import { closeApp, keptState, launchApp } from './app';
 
 /**
@@ -42,6 +44,8 @@ async function withClone(settings: Record<string, unknown> = {}, head = 'ref: re
   );
   return { dataDir, clone };
 }
+
+const FAKE_AZ = resolve(process.platform === 'win32' ? 'tests/fixtures/fake-az/az.cmd' : 'tests/fixtures/fake-az/az');
 
 const checkout = (clone: string, branch: string): Promise<void> => writeFile(join(clone, '.git', 'HEAD'), `ref: refs/heads/${branch}\n`);
 
@@ -85,5 +89,66 @@ test('opening the app on a task\'s branch moves nothing, and the person can turn
     expect((await keptState(dataDir)).focus).toBeUndefined();
   } finally {
     await closeApp(launched);
+  }
+});
+
+test('the card follows: the branch moves it to Active, "onde parei" becomes its comment, the hours go up', async () => {
+  const fake = (await startFakeAzure()) as {
+    org: string;
+    calls: Array<{ method: string; path: string; body?: string }>;
+    cards: Array<{ id: number; rev: number; fields: Record<string, unknown> }>;
+    comments: Map<number, Array<{ id: number; text: string }>>;
+    close(): Promise<void>;
+  };
+  const { dataDir, clone } = await withClone();
+  // The stand-in Azure CLI is signed in already.
+  const azDir = await mkdtemp(join(tmpdir(), 'fake-az-'));
+  await writeFile(join(azDir, 'signed-in'), '');
+  const statePath = join(dataDir, 'dados', 'state.json');
+  const state = JSON.parse(await readFile(statePath, 'utf8'));
+  state.tasks = [
+    { id: 't-102', cardId: 102, title: 'Tela de extrato lenta', stage: 'todo', lastActivityAt: new Date().toISOString(), ...NEW_TASK, card: { url: `${fake.org}/Pagamentos/_workitems/edit/102`, state: 'New', category: 'proposed', type: 'Bug', rev: 1 } },
+    // A task of the person's own, on a branch the app made for it.
+    { id: 't-local', title: 'Ajuste do rodapé', stage: 'doing', lastActivityAt: new Date().toISOString(), ...NEW_TASK, repositories: [{ repositoryId: 'portal-api', branch: 'feature/ajuste-rodape', unsentChanges: 0, changedFiles: 0 }] },
+  ];
+  state.systems = [{ id: 'pagamentos', name: 'Pagamentos', cards: { azureProject: 'Pagamentos', board: 'Pagamentos Team' }, code: { azureProject: 'Pagamentos' }, pipelines: { azureProject: 'Pagamentos' }, repositoryIds: ['portal-api'], pipelineIds: [], aiAllowed: false }];
+  state.variables = { AZURE_DEVOPS_ORG: { value: fake.org, source: 'you' } };
+  state.connections.push({ id: 'azure', connected: true, account: 'ana.souza@cliente.example', method: 'az', checkedAt: new Date().toISOString() });
+  await writeFile(statePath, JSON.stringify(state));
+
+  const launched = await launchApp('ok', {
+    dataDir,
+    // Pieces of time of 3 seconds instead of 15 minutes.
+    env: { HARNESS_BRANCH_LOOK_MS: '400', HARNESS_AZ: FAKE_AZ, FAKE_AZ_DIR: azDir, HARNESS_HOURS_STEP_MIN: '0.05' },
+  });
+  const card = (): { rev: number; fields: Record<string, unknown> } => fake.cards.find((each) => each.id === 102)!;
+  try {
+    await checkout(clone, 'bugfix/102-extrato');
+    await expect.poll(() => card().fields['System.State'], { timeout: 10_000 }).toBe('Active');
+
+    // Where the person stopped, written on the task, goes to the card as the day's comment.
+    const { window } = launched;
+    await window.evaluate(() => {
+      location.hash = '#tarefa-102';
+    });
+    await window.getByRole('button', { name: 'Anotar onde parei' }).click();
+    const box = window.getByRole('textbox', { name: /Onde parei/ });
+    await box.fill('Achei a consulta lenta; falta o índice.');
+    await box.press('Enter');
+    await expect.poll(() => fake.comments.get(102)?.map((comment) => comment.text).join(' ') ?? '', { timeout: 10_000 }).toContain('Achei a consulta lenta; falta o índice.');
+
+    // A few seconds on it, then the person moves to another task: the time on this one goes to the card's hours.
+    await window.waitForTimeout(3500);
+    await checkout(clone, 'feature/ajuste-rodape');
+    await expect.poll(async () => (await keptState(dataDir)).focus?.taskId, { timeout: 8000 }).toBe('t-local');
+    await expect.poll(() => Number(card().fields['Microsoft.VSTS.Scheduling.CompletedWork']), { timeout: 10_000 }).toBeGreaterThan(1);
+    expect(Number(card().fields['Microsoft.VSTS.Scheduling.RemainingWork'])).toBeLessThan(4);
+    // Each change went only if the card was still as read.
+    const changes = fake.calls.filter((call) => call.method === 'PATCH' && call.path.endsWith('/workitems/102'));
+    expect(changes.length).toBeGreaterThanOrEqual(2);
+    expect(changes.every((call) => JSON.parse(call.body ?? '[]')[0]?.op === 'test')).toBe(true);
+  } finally {
+    await closeApp(launched);
+    await fake.close();
   }
 });

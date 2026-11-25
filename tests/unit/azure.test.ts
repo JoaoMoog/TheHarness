@@ -303,3 +303,57 @@ describe('creating a card in Azure', () => {
     });
   });
 });
+
+describe('changing the person’s own card', () => {
+  it('knows each type’s states in order, and which types have hours', async () => {
+    const fake = await fakeAzure();
+    const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
+    expect((await azure.statesOf(fake.org, 'Pagamentos', 'User Story')).map((state) => `${state.name}:${state.category}`)).toEqual([
+      'New:proposed',
+      'Active:in-progress',
+      'Resolved:resolved',
+      'Closed:completed',
+      'Removed:removed',
+    ]);
+    expect(await azure.hasHours(fake.org, 'Pagamentos', 'Bug')).toBe(true);
+    expect(await azure.hasHours(fake.org, 'Pagamentos', 'User Story')).toBe(false);
+    // Read once per type.
+    await azure.hasHours(fake.org, 'Pagamentos', 'Bug');
+    expect(fake.calls.filter((call) => call.path.endsWith('/fields'))).toHaveLength(2);
+  });
+
+  it('changes a card only if it is still as it was read, and never sends a change twice', async () => {
+    const fake = await fakeAzure();
+    const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
+    expect(await azure.cardNow(fake.org, 102)).toEqual({ rev: 1, state: 'New', category: 'proposed', done: 1, left: 4 });
+
+    const after = await azure.changeCard(fake.org, 102, [{ op: 'add', path: '/fields/System.State', value: 'Active' }], 1);
+    expect(after).toMatchObject({ rev: 2, state: 'Active', category: 'in-progress' });
+    const sent = fake.calls.find((call) => call.method === 'PATCH');
+    expect(sent?.path).toBe('/empresa-exemplo/_apis/wit/workitems/102');
+    expect(JSON.parse(sent?.body ?? '[]')).toEqual([
+      { op: 'test', path: '/rev', value: 1 },
+      { op: 'add', path: '/fields/System.State', value: 'Active' },
+    ]);
+
+    // Someone changed it in the meantime: nothing is overwritten.
+    await expect(azure.changeCard(fake.org, 102, [{ op: 'add', path: '/fields/System.State', value: 'Closed' }], 1)).rejects.toMatchObject({ name: 'CardChangedError' });
+    // A state the type does not have is Azure's rule saying no, in its words.
+    await expect(azure.changeCard(fake.org, 102, [{ op: 'add', path: '/fields/System.State', value: 'Resolved' }], 2)).rejects.toMatchObject({
+      name: 'CardRefusedError',
+      reason: expect.stringContaining('TF401347'),
+    });
+  });
+
+  it('writes a comment, and changes the one it wrote', async () => {
+    const fake = await fakeAzure();
+    const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
+    const id = await azure.saveComment(fake.org, 'Pagamentos', 101, '<p>Primeira</p>');
+    await azure.saveComment(fake.org, 'Pagamentos', 101, '<p>Outra</p>');
+    expect(await azure.saveComment(fake.org, 'Pagamentos', 101, '<p>Primeira, mudada</p>', id)).toBe(id);
+    expect((await azure.comments(fake.org, 'Pagamentos', 101)).map((comment) => comment.text)).toEqual(['<p>Outra</p>', '<p>Primeira, mudada</p>']);
+    const posts = fake.calls.filter((call) => call.path.endsWith('/comments') && call.method === 'POST');
+    expect(posts).toHaveLength(2);
+    expect(posts[0]?.query).toContain('api-version=7.1-preview.4');
+  });
+});

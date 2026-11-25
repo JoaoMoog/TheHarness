@@ -74,9 +74,14 @@ const CARDS = [
       'System.Title': 'Tela de extrato lenta',
       'System.State': 'New',
       'System.ChangedDate': '2026-11-23T15:30:00Z',
+      'Microsoft.VSTS.Scheduling.CompletedWork': 1,
+      'Microsoft.VSTS.Scheduling.RemainingWork': 4,
     },
   },
 ];
+
+/** The types whose cards have hours: here a bug has them, a story does not. */
+const WITH_HOURS = new Set(['Bug']);
 
 /** What each state of a card type means, as each project's process says. */
 const STATES = {
@@ -110,6 +115,17 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
   const busy = new Set(busyOnce);
   /** Cards created through this stand-in, numbered from 201. */
   const created = [];
+  /** This server's own copy of the cards: what the app changes stays here. */
+  const cards = structuredClone(CARDS);
+  /** Comments on cards, by card number. */
+  const comments = new Map();
+  let commentNumber = 500;
+  const cardById = (id) => [...cards, ...created].find((candidate) => candidate.id === Number(id));
+  /** Someone else changes a card in Azure: its revision goes up. */
+  const touch = (id) => {
+    const card = cardById(id);
+    if (card) card.rev += 1;
+  };
 
   const isAccepted = (authorization) => {
     if (!authorization) return 'none';
@@ -217,15 +233,78 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
     if (key === '_apis/wit/workitems' && request.method === 'GET') {
       const ids = (url.searchParams.get('ids') ?? '').split(',').map(Number);
       // errorPolicy=omit: a card that is gone comes back as null.
-      json(200, { count: ids.length, value: ids.map((id) => CARDS.find((card) => card.id === id) ?? null) });
+      json(200, { count: ids.length, value: ids.map((id) => cards.find((card) => card.id === id) ?? null) });
       return;
     }
     // One card, by its number.
     if (request.method === 'GET' && parts.length === 5 && parts.slice(1, 4).join('/') === '_apis/wit/workitems') {
-      const card = [...CARDS, ...created].find((candidate) => candidate.id === Number(parts[4]));
+      const card = cardById(parts[4]);
       if (card) json(200, card);
       else json(404, { message: `TF401232: Work item ${parts[4]} does not exist.` });
       return;
+    }
+    // A change to a card, only if nobody changed it since it was read ("test" on its revision), within its type's states.
+    if (request.method === 'PATCH' && parts.length === 5 && parts.slice(1, 4).join('/') === '_apis/wit/workitems') {
+      const card = cardById(parts[4]);
+      if (!card) {
+        json(404, { message: `TF401232: Work item ${parts[4]} does not exist.` });
+        return;
+      }
+      const changes = JSON.parse(body || '[]');
+      const revision = changes.find((change) => change.op === 'test' && change.path === '/rev');
+      if (revision && revision.value !== card.rev) {
+        json(400, { message: 'TF26071: This work item has been changed by someone else since you opened it. You will need to refresh it and discard your changes.' });
+        return;
+      }
+      const type = card.fields['System.WorkItemType'];
+      for (const change of changes.filter((each) => each.op === 'add')) {
+        const field = change.path.replace('/fields/', '');
+        if (field === 'System.State' && !(STATES[type] ?? []).some((state) => state.name === change.value)) {
+          json(400, { message: `TF401347: Invalid tree name given for work item ${card.id}, field 'System.State'.` });
+          return;
+        }
+        if (field.startsWith('Microsoft.VSTS.Scheduling.') && !WITH_HOURS.has(type)) {
+          json(400, { message: `TF51535: Cannot find field ${field}.` });
+          return;
+        }
+      }
+      for (const change of changes.filter((each) => each.op === 'add')) card.fields[change.path.replace('/fields/', '')] = change.value;
+      card.rev += 1;
+      card.fields['System.ChangedDate'] = new Date().toISOString();
+      json(200, card);
+      return;
+    }
+    // The fields a card type has: whether it has hours.
+    if (parts.length === 7 && parts.slice(2, 5).join('/') === '_apis/wit/workitemtypes' && parts[6] === 'fields') {
+      const names = ['System.Title', 'System.State', ...(WITH_HOURS.has(parts[5]) ? ['Microsoft.VSTS.Scheduling.CompletedWork', 'Microsoft.VSTS.Scheduling.RemainingWork'] : [])];
+      json(200, { count: names.length, value: names.map((referenceName) => ({ referenceName })) });
+      return;
+    }
+    // Comments on a card: the latest first; a new one; one changed.
+    if (parts.length >= 7 && parts.slice(2, 5).join('/').toLowerCase() === '_apis/wit/workitems' && parts[6] === 'comments') {
+      const id = Number(parts[5]);
+      const list = comments.get(id) ?? [];
+      if (request.method === 'GET' && parts.length === 7) {
+        json(200, { totalCount: list.length, count: list.length, comments: [...list].reverse() });
+        return;
+      }
+      const text = JSON.parse(body || '{}').text ?? '';
+      if (request.method === 'POST' && parts.length === 7) {
+        const comment = { id: ++commentNumber, workItemId: id, text };
+        comments.set(id, [...list, comment]);
+        json(200, comment);
+        return;
+      }
+      if (request.method === 'PATCH' && parts.length === 8) {
+        const comment = list.find((each) => each.id === Number(parts[7]));
+        if (!comment) {
+          json(404, { message: 'TF401249: The comment does not exist.' });
+          return;
+        }
+        comment.text = text;
+        json(200, comment);
+        return;
+      }
     }
     // Where a team's new cards go: its area, and the type its backlog adds.
     if (parts.length === 7 && parts.slice(3).join('/') === '_apis/work/teamsettings/teamfieldvalues') {
@@ -281,6 +360,9 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
         org: `${origin}/${FAKE_ORG}`,
         calls,
         created,
+        cards,
+        comments,
+        touch,
         close: () => new Promise((done) => server.close(() => done())),
       });
     });

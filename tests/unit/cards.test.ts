@@ -43,7 +43,8 @@ describe('where a card goes', () => {
     expect([stageOfCard('proposed'), stageOfCard('in-progress'), stageOfCard('resolved'), stageOfCard('completed'), stageOfCard('removed')]).toEqual([
       'todo',
       'doing',
-      'doing',
+      // The person's part is done: it waits for someone else.
+      'done',
       'done',
       'done',
     ]);

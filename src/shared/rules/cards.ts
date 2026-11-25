@@ -1,6 +1,7 @@
 import type { CardPreview, Snapshot } from '../api';
-import type { CardCategory, CardInfo, SystemDef, Task, TaskStage } from '../domain';
-import type { AzureCard, CardFieldChange, CardTarget } from '../engine/services';
+import type { CardCategory, CardInfo, CardNote, SystemDef, Task, TaskStage } from '../domain';
+import type { AzureCard, CardFieldChange, CardState, CardTarget } from '../engine/services';
+import { redactSecrets } from './redact';
 
 /**
  * The person's cards in Azure DevOps, as the app shows them: Azure keeps a
@@ -50,18 +51,64 @@ export function systemOfCard(systems: readonly SystemDef[], card: Pick<AzureCard
   return inProject.find((system) => system.cards.board && area.includes(system.cards.board.toLowerCase())) ?? inProject[0];
 }
 
-/** Where a task stands, from where its card is: Azure says, the board follows. */
+/**
+ * Where a task stands, from where its card is: Azure says, the board follows.
+ * A resolved card is the person's part done ("Concluir" puts it there): it
+ * waits for someone else, and comes back when it is reopened.
+ */
 export function stageOfCard(category: CardCategory): TaskStage {
   switch (category) {
     case 'proposed':
       return 'todo';
+    case 'resolved':
     case 'completed':
     case 'removed':
       return 'done';
     default:
-      // Being done, or resolved and waiting to be closed: still in hand.
       return 'doing';
   }
+}
+
+/** The project a card is in, from its address ("…/Gest%C3%A3o/_workitems/edit/101"). */
+export function projectOfCard(url: string): string | undefined {
+  const match = /\/([^/]+)\/_workitems\/edit\/\d+/.exec(url);
+  if (!match?.[1]) return undefined;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
+}
+
+/**
+ * The state a card moves to. Starting: the first "in progress" state of its
+ * type. Concluding: the first "resolved" one, or the first "completed" where
+ * the type has no resolved state.
+ */
+export function stateFor(states: readonly CardState[], why: 'start' | 'done'): string | undefined {
+  const first = (category: CardCategory): string | undefined => states.find((state) => state.category === category)?.name;
+  return why === 'start' ? first('in-progress') : (first('resolved') ?? first('completed'));
+}
+
+/* ----------------------------------------------------- "onde parei" on the card */
+
+const dayMonth = (day: string): string => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
+const clockOf = (iso: string): string => new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+
+/** How the app's comment of a day starts: the app finds its own comment by it. */
+export const noteMark = (day: string): string => `Onde parei, ${dayMonth(day)}`;
+const NOTE_SIGN = '(anotado no Harness)';
+
+/** The day's "onde parei" comment, as Azure keeps comments: HTML, each line with its time. Secrets never go. */
+export function cardNoteText(note: Pick<CardNote, 'day' | 'lines'>): string {
+  const lines = note.lines.map((line) => `<li>${clockOf(line.at)} — ${escapeHtml(redactSecrets(line.note))}</li>`).join('');
+  return `<p><b>${escapeHtml(noteMark(note.day))}</b> <i>${NOTE_SIGN}</i></p><ul>${lines}</ul>`;
+}
+
+/** Whether a comment on the card is the app's own for that day. */
+export function isNoteOf(day: string, commentHtml: string): boolean {
+  const plain = textOfHtml(commentHtml);
+  return plain.includes(noteMark(day)) && plain.includes(NOTE_SIGN);
 }
 
 /** Azure's priority (1 to 4) in the app's three. */

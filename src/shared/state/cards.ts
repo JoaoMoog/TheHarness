@@ -62,8 +62,8 @@ export function applyCards(snapshot: Snapshot, cards: readonly AzureCard[], cont
       continue;
     }
 
-    // Closed before the app ever saw it: not work to bring in.
-    if (card.category === 'completed' || card.category === 'removed') continue;
+    // Done before the app ever saw it: not work to bring in.
+    if (stageOfCard(card.category) === 'done') continue;
     const system = systemOfCard(snapshot.systems, card);
     const task: Task = {
       id: context.newId('t'),

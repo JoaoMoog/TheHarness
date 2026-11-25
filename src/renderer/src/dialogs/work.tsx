@@ -43,6 +43,7 @@ function StartForm({
     if (chosen.length === 0) return;
     const form = event.currentTarget;
     await api.startTask({ taskId: task.id, repositoryIds: chosen.map((repository) => repository.id), branch: branch.trim() });
+    await api.focusTask(task.id);
     notify(t.start.started);
     closeDialogThen(form, () => navigate(taskRoute(task)));
   }

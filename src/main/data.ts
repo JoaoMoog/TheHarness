@@ -42,7 +42,9 @@ export async function openData(options: OpenDataOptions = {}): Promise<Engine> {
   const services = options.services?.(secrets);
   const secretsKept = secrets?.names() ?? [];
   try {
-    engine = await createEngine({ store: createJsonStore({ dir: dataDir() }), onSaveFailed, services, secretsKept });
+    // A test can make the pieces of time sent to a card shorter than 15 minutes.
+    const hoursStep = process.env['HARNESS_TEST'] === '1' ? Number(process.env['HARNESS_HOURS_STEP_MIN']) || undefined : undefined;
+    engine = await createEngine({ store: createJsonStore({ dir: dataDir() }), onSaveFailed, services, secretsKept, hoursStep });
   } catch (error) {
     // The folder cannot even be opened. The app still works, and says that nothing will be kept.
     console.error('could not open the data', error);

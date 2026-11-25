@@ -801,6 +801,11 @@ export const t = {
   },
 
   /** The app's menu next to the clock. */
+  /** What the app writes on the person's card, as the task's history says it. */
+  board: {
+    moved: (cardId: number, state: string) => `O card ${cardId} foi para ${state}.`,
+  },
+
   tray: {
     open: 'Abrir o Harness',
     capture: 'Anotar pedido',

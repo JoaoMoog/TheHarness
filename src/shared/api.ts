@@ -203,6 +203,12 @@ export interface HarnessApi {
   pauseFocus(input?: { why?: PauseWhy; note?: string; at?: string }): Promise<void>;
   /** Back to the task the person paused. */
   resumeFocus(): Promise<void>;
+  /** How "Concluir" moves the task's card ("Active" to "Resolved"), shown before. `null` when there is no card to move. */
+  previewConclude(taskId: string): Promise<{ from: string; to: string } | null>;
+  /** "Concluir": the task is done. Its card moves as shown, and the task follows once Azure took it. */
+  concludeTask(taskId: string): Promise<void>;
+  /** "Desfazer" after the card moved by itself: it goes back, and the task is no longer the one the person is on. */
+  undoCardMove(taskId: string): Promise<void>;
   requestReview(taskId: string): Promise<void>;
   promote(input: PromoteInput): Promise<void>;
   /** Asks the writer agent for the client's test script and marks it as sent. */

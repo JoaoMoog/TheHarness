@@ -1,5 +1,5 @@
 import type { AzureProject } from '../domain';
-import type { AzureRepository, OrganizeInput, PrevalidationAnswer, PrevalidationInput, Services } from '../engine/services';
+import type { AzureRepository, CardComment, CardNow, CardState, OrganizeInput, PrevalidationAnswer, PrevalidationInput, Services } from '../engine/services';
 import { ConnectError } from '../engine/services';
 import { SMALL_WORDS, plainWords } from '../rules/naming';
 import { suggestTitle } from '../rules/request';
@@ -128,6 +128,18 @@ export function createFakeServices(options: FakeServicesOptions): Services {
   const notCloned = new Set(options.notCloned ?? []);
   /** Cards the pretend Azure created, to number the next one. */
   let created = 0;
+  /** The pretend board: an Agile process, like most clients'. */
+  const STATES: CardState[] = [
+    { name: 'New', category: 'proposed' },
+    { name: 'Active', category: 'in-progress' },
+    { name: 'Resolved', category: 'resolved' },
+    { name: 'Closed', category: 'completed' },
+    { name: 'Removed', category: 'removed' },
+  ];
+  /** What changed on each pretend card; a card never touched is new and empty. */
+  const cards = new Map<number, CardNow>();
+  const comments = new Map<number, CardComment[]>();
+  const now = (id: number): CardNow => cards.get(id) ?? { rev: 1, state: 'New', category: 'proposed', done: null, left: null };
 
   const repositories = (): AzureRepository[] =>
     options.projects().flatMap((project) =>
@@ -207,6 +219,41 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       async findCreated() {
         await abortable(delay);
         return [];
+      },
+      async statesOf() {
+        return STATES;
+      },
+      async hasHours() {
+        return true;
+      },
+      async cardNow(_org, id) {
+        await abortable(delay / 3);
+        return now(id);
+      },
+      // The pretend card takes any change: there is nobody else to have changed it.
+      async changeCard(_org, id, changes) {
+        await abortable(delay / 3);
+        let card = { ...now(id), rev: now(id).rev + 1 };
+        for (const change of changes) {
+          if (change.path === '/fields/System.State') {
+            const state = STATES.find((known) => known.name === change.value);
+            card = { ...card, state: String(change.value), category: state?.category ?? 'in-progress' };
+          }
+          if (change.path === '/fields/Microsoft.VSTS.Scheduling.CompletedWork') card = { ...card, done: Number(change.value) };
+          if (change.path === '/fields/Microsoft.VSTS.Scheduling.RemainingWork') card = { ...card, left: Number(change.value) };
+        }
+        cards.set(id, card);
+        return card;
+      },
+      async comments(_org, _project, id) {
+        return [...(comments.get(id) ?? [])].reverse();
+      },
+      async saveComment(_org, _project, id, text, commentId) {
+        await abortable(delay / 3);
+        const list = comments.get(id) ?? [];
+        const commentNumber = commentId ?? 900 + list.length + 1;
+        comments.set(id, [...list.filter((comment) => comment.id !== commentNumber), { id: commentNumber, text }]);
+        return commentNumber;
       },
       async signOut() {},
     },

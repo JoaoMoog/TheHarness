@@ -91,6 +91,8 @@ export const IMPLEMENTED: Readonly<Record<FeatureId, boolean>> = {
   // 0.6.0: the person's cards come in from Azure; a task's card is created with one click.
   cards: true,
   cardsCreate: true,
+  // 0.7.0: starting a task moves its card to "in progress"; concluding, with one click, to resolved.
+  cardsMove: true,
 };
 
 /** The features that are on, given the connections and what is implemented. */

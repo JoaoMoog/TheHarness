@@ -101,9 +101,9 @@ export function useApp(): AppState {
 }
 
 /**
- * Starts a task. With the folders connected there is something to choose
- * (repositories, the branch), so a window asks; without them, starting is
- * just saying "I am on it now".
+ * Starts a task, and it becomes the one the person is on. With the folders
+ * connected there is something to choose (repositories, the branch), so a
+ * window asks; without them, starting is just saying "I am on it now".
  */
 export function useStartTask(): (task: Pick<Task, 'id'>) => void {
   const { api, snapshot, features, open, notify } = useApp();
@@ -117,6 +117,7 @@ export function useStartTask(): (task: Pick<Task, 'id'>) => void {
       const limit = snapshot.settings.maxTasksInProgress;
       void api
         .startTask({ taskId: task.id, repositoryIds: [], branch: '' })
+        .then(() => api.focusTask(task.id))
         .then(() => notify(doing > limit ? t.start.startedOverLimit(doing, limit) : t.start.startedPlain));
     },
     [api, snapshot.tasks, snapshot.settings.maxTasksInProgress, features.branches, open, notify],

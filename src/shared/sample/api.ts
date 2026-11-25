@@ -1,6 +1,7 @@
 import type { CardPreview, HarnessApi, PromoteInput, RunPipelineInput, Snapshot } from '../api';
 import type { AgentActivity, AgentId, PipelineRun, Promotion, Task } from '../domain';
 import { autoActions } from '../engine/auto';
+import { boardActions } from '../engine/board';
 import { cardActions } from '../engine/cards';
 import { cardPreviewOf } from '../rules/cards';
 import { connectedActions } from '../engine/connected';
@@ -85,6 +86,10 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     // The sample keeps nothing on disk.
     kept: async () => undefined,
   });
+
+  // The pretend card takes the same writes as a real one: its state, hours and "onde parei".
+  const board = boardActions({ read: () => snapshot, write: (next) => update(next), context, services, kept: async () => undefined });
+  const sendToCards = (): void => void board.send();
 
   /** What the organizer did, for the Agentes screen. */
   function organizerDid(task: Task): AgentActivity {
@@ -230,21 +235,29 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
 
     async saveStoppedNote(taskId, note) {
       update(change.saveStoppedNote(snapshot, taskId, note, context()));
+      sendToCards();
     },
 
     async focusTask(taskId, how = 'click') {
       update(focusTask(snapshot, taskId, how, context()));
+      sendToCards();
     },
 
     async pauseFocus({ why = 'click', note, at } = {}) {
       const taskId = snapshot.focus?.taskId;
       if (taskId && note?.trim()) update(change.saveStoppedNote(snapshot, taskId, note.trim(), context()));
       update(pauseFocus(snapshot, why, context(), at));
+      sendToCards();
     },
 
     async resumeFocus() {
       update(resumeFocus(snapshot, context()));
+      sendToCards();
     },
+
+    previewConclude: board.previewConclude,
+    concludeTask: board.concludeTask,
+    undoCardMove: board.undoCardMove,
 
     async requestReview(taskId) {
       const files = findTask(taskId).repositories.reduce((total, repository) => total + repository.changedFiles, 0);
@@ -348,7 +361,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
 
     ...connected,
 
-    refreshCards: cards.refreshCards,
+    refreshCards: () => cards.refreshCards().finally(sendToCards),
     linkCard: cards.linkCard,
 
     async setSecret(name, value) {
