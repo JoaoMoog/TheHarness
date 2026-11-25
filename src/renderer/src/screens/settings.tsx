@@ -4,6 +4,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import type { Settings } from '@shared/domain';
 import { aiPaused, automaticBudget } from '@shared/rules/auto';
 import { shortcutFromPress } from '@shared/rules/shortcut';
+import { PRETEND_MEETING } from '@shared/sample/meetings';
 import { CaptureTestCard } from '@/components/capture-test';
 import { Button, Disclosure, Panel, ScreenHeader, Segmented, Switch, TextInput } from '@/components/kit';
 import { Progress } from '@/components/ui/progress';
@@ -180,12 +181,15 @@ function AutomaticPanel(): ReactNode {
   );
 }
 
+/** How long "Simular reunião" lasts. */
+const PRETEND_MEETING_MS = 8000;
+
 /** What the app does by itself with the task the person is on. */
 function CurrentTaskPanel(): ReactNode {
   const { api, snapshot, features, setFocusNotice } = useApp();
   const settings = snapshot.settings;
   const [day, setDay] = useState(settings.workday);
-  const ids = { branch: useId(), notes: useId(), hours: useId(), workday: useId(), sound: useId() };
+  const ids = { branch: useId(), notes: useId(), hours: useId(), workday: useId(), meetings: useId(), sound: useId() };
   const save = (patch: Partial<Settings>): void => void api.saveSettings(patch);
   /** The prototype pretends the person checked out the branch of a card still to do. */
   async function pretendSwitch(): Promise<void> {
@@ -194,6 +198,20 @@ function CurrentTaskPanel(): ReactNode {
     const left = snapshot.focus?.taskId;
     await api.focusTask(next.id, 'branch');
     setFocusNotice({ kind: 'switched', taskId: next.id, ...(left ? { leftId: left } : {}) });
+  }
+  /** The prototype pretends a meeting: it begins now, and is over a few seconds later. */
+  async function pretendMeeting(): Promise<void> {
+    const on = snapshot.focus?.taskId;
+    if (on) {
+      await api.pauseFocus({ why: 'meeting' });
+      setFocusNotice({ kind: 'stopped', taskId: on, for: 'meeting', meeting: PRETEND_MEETING });
+    }
+    window.setTimeout(() => {
+      const after = api.getSnapshot();
+      const paused = after.paused && after.tasks.find((task) => task.id === after.paused?.taskId && task.stage !== 'done');
+      // One notice arrived while the pretend meeting was on.
+      setFocusNotice(paused ? { kind: 'back', taskId: paused.id, afterMeeting: true, held: 1 } : { kind: 'suggest', skip: [], afterMeeting: true, held: 1 });
+    }, PRETEND_MEETING_MS);
   }
   const keepDay = (next: Settings['workday']): void => {
     setDay(next);
@@ -242,6 +260,17 @@ function CurrentTaskPanel(): ReactNode {
             <TextInput type="time" className="w-32 tabular-nums" value={day.end} onChange={(event) => keepDay({ ...day, end: event.target.value })} />
           </label>
         </div>
+      </Row>
+      <Row title={t.settings.meetings} hint={t.settings.meetingsHint} titleId={ids.meetings}>
+        {snapshot.isSampleData ? (
+          <Button size="sm" onClick={() => void pretendMeeting()}>
+            {t.settings.pretendMeeting}
+          </Button>
+        ) : features.calendar ? null : (
+          <a href="#conexoes" className="text-sm font-medium text-primary hover:underline">
+            {t.settings.connectCalendar}
+          </a>
+        )}
       </Row>
       <Row title={t.settings.sound} hint={t.settings.soundHint} titleId={ids.sound}>
         <Switch checked={settings.sound} onChange={(sound) => save({ sound })} labelledBy={ids.sound} />

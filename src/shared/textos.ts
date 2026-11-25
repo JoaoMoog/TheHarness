@@ -1279,6 +1279,11 @@ export const t = {
     workdayStart: 'Começa às',
     workdayEnd: 'Termina às',
     pretendSwitch: 'Simular troca de branch',
+    meetings: 'Reuniões',
+    meetingsHint:
+      'Com o calendário do Microsoft 365 conectado, a tarefa pausa quando uma reunião começa, os avisos esperam e, no fim, o app pergunta se você volta para ela.',
+    pretendMeeting: 'Simular reunião',
+    connectCalendar: 'Conectar o calendário',
     sound: 'Som nos avisos',
     soundHint: 'Um toque curto quando o aviso do canto aparece.',
   },

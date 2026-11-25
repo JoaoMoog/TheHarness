@@ -272,7 +272,10 @@ export function FocusNoticeInPage(): ReactNode {
       setFocusNotice(null);
     } else if (given.kind === 'another') {
       const skip = seed.kind === 'suggest' ? [...seed.skip, ...(state?.task ? [state.task.id] : [])] : [seed.taskId];
-      setFocusNotice({ kind: 'suggest', skip });
+      // After a meeting, the next suggestion still says so, and fits the time free now.
+      const after = (seed.kind === 'back' || seed.kind === 'suggest') && seed.afterMeeting ? { afterMeeting: true, ...(seed.held ? { held: seed.held } : {}) } : {};
+      const free = freeMinutes(snapshot, now);
+      setFocusNotice({ kind: 'suggest', skip, ...(free === undefined ? {} : { freeMinutes: free }), ...after });
     }
   }
 

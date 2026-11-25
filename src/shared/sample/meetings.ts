@@ -7,6 +7,9 @@ import type { Meeting } from '../domain';
  * Whenever someone looks, there is free time to show and a meeting coming.
  */
 
+/** The meeting "Simular reunião" pretends begins. */
+export const PRETEND_MEETING = 'Daily do time';
+
 const MINUTE = 60_000;
 const QUARTER = 15 * MINUTE;
 
@@ -34,11 +37,11 @@ export function sampleMeetings(now: Date = new Date()): Meeting[] {
   tomorrow.setDate(tomorrow.getDate() + 1);
   tomorrow.setHours(9, 30, 0, 0);
   return [
-    meeting('m-daily', 'Daily do time', floorQuarter(at - 150 * MINUTE), 15),
+    meeting('m-daily', PRETEND_MEETING, floorQuarter(at - 150 * MINUTE), 15),
     meeting('m-marina', 'Alinhamento com a Marina', floorQuarter(at - 75 * MINUTE), 30, { showAs: 'tentative' }),
     meeting('m-refinamento', 'Refinamento do backlog', next, 60),
     meeting('m-area', 'Apresentação da área', next + 75 * MINUTE, 30, { declined: true }),
     meeting('m-revisao', 'Revisão da sprint', next + 120 * MINUTE, 60),
-    meeting('m-daily-amanha', 'Daily do time', tomorrow.getTime(), 15),
+    meeting('m-daily-amanha', PRETEND_MEETING, tomorrow.getTime(), 15),
   ];
 }

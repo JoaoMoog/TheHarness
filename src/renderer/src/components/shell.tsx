@@ -139,9 +139,9 @@ function Places({ route, onNavigate }: { route: Route; onNavigate?: () => void }
 
 function ConnectionLights(): ReactNode {
   const { snapshot } = useApp();
-  const lights = snapshot.connections.filter((connection) => connection.id === 'azure' || connection.id === 'copilot');
+  const lights = snapshot.connections.filter((connection) => connection.id === 'azure' || connection.id === 'copilot' || connection.id === 'calendar');
 
-  // With nothing to connect to yet, two "not available" lines would only worry; say what is true instead.
+  // With nothing to connect to yet, "not available" lines would only worry; say what is true instead.
   if (lights.every((connection) => connection.status === 'unavailable')) {
     return (
       <a

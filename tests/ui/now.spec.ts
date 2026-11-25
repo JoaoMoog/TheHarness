@@ -76,6 +76,24 @@ test.describe('the task the person is on', () => {
     await expect(card).toContainText('Em reunião até 11:45: Refinamento do backlog');
   });
 
+  test('the prototype pretends a meeting: the task pauses and the corner asks where the person stopped; the end asks to go back', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-11-25T12:50:00Z') });
+    await page.clock.pauseAt(new Date('2026-11-25T13:00:00Z'));
+    await page.goto('/#ajustes');
+    await page.getByRole('button', { name: 'Simular reunião' }).click();
+    const corner = page.getByRole('region', { name: 'Agora' });
+    await expect(corner).toContainText('Reunião começando. Pausada: Limite do PIX por horário');
+    await expect(corner).toContainText('Começou: Daily do time');
+    await expect(page.getByRole('banner')).toContainText(/Pausada:\s*Limite do PIX por horário/);
+
+    await page.clock.fastForward(8000);
+    await expect(corner).toContainText('A reunião acabou. Voltar para "Limite do PIX por horário"?');
+    await expect(corner).toContainText('Livre até 10:45 (45 min) · depois: Refinamento do backlog');
+    await expect(corner).toContainText('Durante a reunião chegou 1 aviso.');
+    await corner.getByRole('button', { name: 'Voltar' }).click();
+    await expect(page.getByRole('banner').getByRole('link', { name: /Agora: Limite do PIX por horário/ })).toBeVisible();
+  });
+
   test('Ajustes says what the app does by itself with the task on, and keeps the choice', async ({ page }) => {
     await page.goto('/#ajustes');
     const panel = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Tarefa atual' }) });

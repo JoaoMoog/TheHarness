@@ -821,6 +821,8 @@ export function buildSampleSnapshot(now: Date): Snapshot {
         AZURE_TENANT_ID: { value: 'a1b2c3d4-0000-4000-8000-00000000c0de', source: 'connect' },
         PASTA_REPOSITORIOS: { value: 'D:\\projetos', source: 'connect' },
         COPILOT_LIMITE_CREDITOS: { value: '40', source: 'you' },
+        // The app the company's IT registered for the calendar, as the person pasted it.
+        M365_CLIENT_ID: { value: '7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f', source: 'you' },
       },
       new Set(),
     ),

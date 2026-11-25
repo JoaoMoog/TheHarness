@@ -23,13 +23,14 @@ O app está sendo feito em rodadas pequenas, cada uma para você testar.
 | 4 · Automático (0.5.0) | Várias mensagens de uma vez; a IA de verdade escreve a tarefa e lê o código (pré-validação); o Automático faz isso sozinho; o aviso acompanha até o fim; telas sem passos manuais; correções viram notas no Cérebro | para testar |
 | 5 · Cards do Azure (0.6.0) | Seus cards viram tarefas (confere a cada 5 minutos); card novo pré-validado sozinho; "Criar card" com um clique | para testar |
 | 6 · Agora (0.7.0) | A tarefa atual sempre à vista, trocando sozinha pela branch; "onde parei" perguntado ao sair; o tempo em cada tarefa; o card no Azure acompanha (estado ao começar, comentário, horas, concluir com prévia); "Por onde começo?"; som opcional | para testar |
-| 7 · Reuniões (0.8.0) | Calendário do Microsoft 365; horários livres; pausa e volta nas reuniões | a fazer |
+| 7 · Reuniões (0.8.0) | Calendário do Microsoft 365, só lido, com o aplicativo da TI; o seu dia na Visão geral; a tarefa pausa na reunião e o fim pergunta se você volta; avisos esperando durante a reunião; "Por onde começo?" no tempo livre | para testar |
 | Depois | Branches, pipelines, subidas, homologação, VS Code | a fazer |
 
 O app instalado trabalha com **os seus dados**, guardados no seu computador. Ele
-só fala com o Azure DevOps e com o GitHub Copilot depois que você conecta. No
-Azure, ele lê; nos seus cards, escreve o estado ao começar, o "onde parei" e as
-horas, e cria um card quando você clica em **Criar card**. O que ainda não
+só fala com o Azure DevOps, com o GitHub Copilot e com o Microsoft 365 depois que
+você conecta. No Azure, ele lê; nos seus cards, escreve o estado ao começar, o
+"onde parei" e as horas, e cria um card quando você clica em **Criar card**. Do
+Microsoft 365, só lê o seu calendário. O que ainda não
 funciona de verdade (branches, pipelines, subidas) não aparece nele; o desenho
 dessas telas está no protótipo, com dados de exemplo.
 
@@ -147,6 +148,70 @@ de entrada antiga.
    Se algo ficar em "Precisa de atenção", **Gerar diagnóstico** e me mande o
    `conexoes.json`.
 
+## Reuniões (0.8.0)
+
+**O calendário do Microsoft 365, só lido.** Em **Conexões → Microsoft 365**, cole
+o ID do aplicativo que a TI cadastrou para o Harness e clique em **Conectar**. O
+login da Microsoft abre no navegador, com as regras da empresa. Se o navegador
+mostrar um erro ou não voltar para o app, use **Usar um código**.
+
+- **O seu dia na Visão geral:** "Livre até 15:00 (50 min) · depois:
+  Refinamento" ou "Em reunião até 11:00: Daily", a faixa do dia com as reuniões
+  e o que ainda vem hoje.
+- **Quando a reunião começa,** a tarefa em que você está pausa (o tempo para de
+  contar) e o aviso do canto pergunta onde você parou.
+- **Durante a reunião,** o que chega sozinho (card novo, leitura do Automático)
+  espera, e nenhum aviso toca som.
+- **Quando acaba,** e você está no computador, o aviso pergunta "A reunião
+  acabou. Voltar para …?", com o tempo livre e quantos avisos chegaram. Sem
+  tarefa pausada, o app sugere uma que cabe no tempo.
+- **"Por onde começo?"** conta o tempo até a próxima reunião. Com pouco tempo,
+  prefere algo pequeno ou as dúvidas para mandar.
+
+Uma reunião ocupa o tempo, a não ser que você esteja como livre nela, que tenha
+sido cancelada, que você tenha recusado ou que seja de dia inteiro. "Talvez"
+ocupa. Reuniões com até 5 minutos entre elas contam como uma só.
+
+O nome das reuniões fica só na memória do app: não vai para o arquivo de dados,
+para os diagnósticos nem para a IA.
+
+### O que a TI precisa cadastrar
+
+No Microsoft Entra, o aplicativo do Harness precisa de:
+
+| Onde | O quê |
+|---|---|
+| Authentication → Platform | **Mobile and desktop applications**, com o endereço `http://localhost` |
+| Authentication → Advanced settings | **Allow public client flows: Yes** (para "Usar um código") |
+| API permissions | Microsoft Graph, delegadas: **Calendars.ReadBasic** (ou Calendars.Read) e **offline_access**, com consentimento de administrador |
+
+O ID do aplicativo (Application ID) vai em `M365_CLIENT_ID`, em Administração. O
+diretório é o `AZURE_TENANT_ID`; sem ele, vale a sua conta da empresa. Quando
+falta algo, o cartão diz o que é e traz a mensagem pronta para a TI, com
+**Copiar**.
+
+| Erro da Microsoft | O que quer dizer |
+|---|---|
+| AADSTS65001, AADSTS90094 | A TI ainda não aprovou o aplicativo. |
+| AADSTS700016 | O ID do aplicativo ou o diretório estão errados. |
+| AADSTS53003 | Uma regra de acesso da empresa bloqueou o login (outro computador ou outra rede). |
+| AADSTS50011 (no navegador) | O endereço `http://localhost` não está cadastrado. Use **Usar um código**. |
+| AADSTS7000218 | O aplicativo foi cadastrado como site. Falta "Mobile and desktop applications" e "Allow public client flows". |
+
+### Roteiro de teste da 0.8.0
+
+1. **Instale por cima da 0.7.0.** Seus dados continuam lá.
+2. **Conectar.** Em Conexões → Microsoft 365, cole o ID do aplicativo e clique em
+   **Conectar**. Entre no navegador (ou use **Usar um código**). O cartão deve
+   dizer "Conectado como … pelo navegador".
+3. **O seu dia.** Na Visão geral, confira "Livre até…" e a faixa com as suas
+   reuniões de hoje.
+4. **Reunião.** Esteja numa tarefa ("Agora") quando uma reunião começar: a tarefa
+   pausa e o aviso pergunta onde você parou. No fim, ele pergunta se você volta.
+5. **Me conte:** o que o cartão mostrou ao conectar (se der erro, a mensagem para
+   a TI), se as reuniões batem com o Teams, e se a pausa e a volta aconteceram
+   na hora certa.
+
 ## Agora (0.7.0)
 
 **Uma tarefa "Agora", sempre à vista.** Ela fica no topo do app ("Limite do PIX ·
@@ -261,6 +326,7 @@ Administração**, onde dá para corrigir à mão, como num arquivo `.env`.
 | Azure DevOps | Pelo **Azure CLI** (`az`): usa o login que você já tem; se precisar, abre o login da Microsoft com o MFA do cliente. O app descobre sozinho o diretório (tenant) pelo endereço da organização. | O Azure CLI instalado. Se o cliente bloquear o `az`, um token pessoal (PAT) em Administração, com leitura de Code, Project e Build, e **leitura e escrita** de Work Items (o card acompanha você). |
 | Repositórios | O app procura os clones na pasta de `PASTA_REPOSITORIOS` ou nos lugares de costume (`source\repos`, `C:\src`…) e liga cada um ao do Azure. | Nada. |
 | GitHub Copilot | Usa o login que você já tem (GitHub CLI ou um "Conectar" anterior). Senão, abre o login do GitHub no navegador; se o navegador não voltar para o app, **Usar um código**. Por último, um token em Administração. | Licença do Copilot da consultoria, com a política **Copilot CLI** ligada. |
+| Microsoft 365 | Com o aplicativo que a TI cadastrou (o ID vai em `M365_CLIENT_ID`): abre o login da Microsoft no navegador; se o navegador não voltar para o app, **Usar um código**. | O aplicativo cadastrado pela TI, com permissão de ler o calendário (veja "Reuniões (0.8.0)"). |
 
 Na primeira vez que você conecta o Copilot, o app **baixa o motor** do Copilot
 (uns 125 MB, que viram 370 MB no disco) do registro do npm, de onde o `npm`
@@ -352,7 +418,7 @@ Tudo em `%LOCALAPPDATA%\Harness`, no seu computador.
 | `dados\state.json` | Seus pedidos, pendências, tarefas, sistemas e ajustes. Nunca tem tokens. |
 | `dados\state.json.bak` | A versão de antes da última mudança. |
 | `dados\backups\` | Como cada dia começou (os últimos 14). |
-| `dados\segredos.json` | Os tokens, cifrados pelo Windows para o seu usuário. |
+| `dados\segredos.json` | Os tokens e o login do Microsoft 365, cifrados pelo Windows para o seu usuário. |
 | `dados\anexos\` | Os prints. Descartar um pedido apaga o print dele. |
 | `dados\copilot\` | A pasta de trabalho do motor do Copilot. O login do GitHub fica no Gerenciador de Credenciais do Windows. |
 | `dados\diagnostico\` | Os 20 testes de captura mais recentes, os 10 diagnósticos de conexão e, se houver, o `erros.log`. |
@@ -362,7 +428,8 @@ O que sai do computador: as chamadas de leitura ao Azure DevOps, o card que
 você criar com **Criar card**, o estado, o "onde parei" e as horas dos seus
 cards, e, ao GitHub Copilot, o que a IA precisa para
 escrever a tarefa e pré-validar (veja "Automático"), quando você pede ou com o
-Automático ligado. Os prints não saem.
+Automático ligado. Do Microsoft 365, o app só lê o calendário; nada vai para lá.
+Os prints e o nome das reuniões não saem.
 
 Se o arquivo de dados estragar, o app o põe de lado sem alterar
 (`state.unreadable-….json`), abre a cópia boa mais recente e avisa na tela.
@@ -441,7 +508,9 @@ src/main/       O lado do computador (Electron)
   store/          o arquivo de dados: escrita segura, cópias, recuperação
   connect/        as conexões de verdade: tokens cifrados, Azure DevOps (pelo
                   Azure CLI ou token), repositórios do computador, o motor do
-                  Copilot (download conferido) e o diagnóstico
+                  Copilot (download conferido), o calendário do Microsoft 365
+                  e o diagnóstico
+  calendar.ts     as reuniões: ler o calendário e avisar quando começam e acabam
   images.ts       os prints guardados
   tray.ts         o ícone ao lado do relógio
   capture/        a captura: camada de clique, print, conversa com o leitor,
@@ -541,10 +610,14 @@ Três ideias sustentam o resto:
    as horas. Concluir é um clique com prévia; criar card também. Nunca move um
    card para trás sozinho, nunca manda a mesma mudança duas vezes e nunca
    sobrescreve o que mudou no card desde a última leitura.
-18. O tempo nas tarefas só conta com o computador em uso: para ao bloquear a
-   tela, ao suspender e depois de 15 minutos sem mexer.
+18. O tempo nas tarefas só conta com o computador em uso e fora de reuniões: para
+   ao bloquear a tela, ao suspender, depois de 15 minutos sem mexer e quando uma
+   reunião começa.
 19. A tarefa "Agora" segue a branch só quando o nome dela aponta para
    exatamente uma tarefa sua, e só quando você troca de branch.
+20. O calendário do Microsoft 365 é só lido. O nome das reuniões fica só na
+   memória do app: não vai para o arquivo de dados, para os diagnósticos nem
+   para a IA.
 
 ## O que havia aqui antes
 
