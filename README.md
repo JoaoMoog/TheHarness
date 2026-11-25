@@ -20,15 +20,15 @@ O app está sendo feito em rodadas pequenas, cada uma para você testar.
 | 2 · Captura ligada | Atalho → clique → pedido guardado com print → aviso no canto → pendência | entregue |
 | 3 · Conectar (0.4.0) | Azure DevOps pelo Azure CLI ou token, repositórios do computador, GitHub Copilot com "Testar IA", aba Administração, diagnóstico | para testar |
 | 3 · Visual novo (0.4.1) | Azul no estilo do BTG Pactual, letras Manrope e Inter, componentes do shadcn/ui. Tudo funciona igual à 0.4.0 | para testar |
-| 4 · Pré-validação (0.5.0) | A IA lê o código da tarefa; correções viram notas no segundo cérebro; seus cards do Azure viram tarefas | a fazer |
-| 5 · Criar card (0.6.0) | "Virar tarefa" cria o card no Azure, com prévia e confirmação | a fazer |
+| 4 · Automático (0.5.0) | Várias mensagens de uma vez; a IA de verdade escreve a tarefa e lê o código (pré-validação); o Automático faz isso sozinho; o aviso acompanha até o fim; telas sem passos manuais; correções viram notas no Cérebro | para testar |
+| 5 · Cards do Azure (0.6.0) | Seus cards viram tarefas (confere a cada 5 minutos); card novo pré-validado sozinho; "Criar card" com um clique | a fazer |
 | Depois | Branches, pipelines, subidas, homologação, VS Code | a fazer |
 
 O app instalado trabalha com **os seus dados**, guardados no seu computador. Ele
 só fala com o Azure DevOps e com o GitHub Copilot depois que você conecta, e no
 Azure só lê. O que ainda não funciona de verdade (cards, branches, pipelines,
-subidas, pré-validação) não aparece nele; o desenho dessas telas está no
-protótipo, com dados de exemplo.
+subidas) não aparece nele; o desenho dessas telas está no protótipo, com dados
+de exemplo.
 
 ## Instalar no Windows
 
@@ -48,10 +48,11 @@ Se a sua empresa bloquear o instalador, dá para abrir pelo código (veja abaixo
 
 | Para | Faça |
 |---|---|
-| Guardar uma mensagem do Teams | `Ctrl + Alt + P` (ou **Pegar mensagem**) e clique na mensagem. Ela vai para a Caixa de entrada com o print. |
+| Guardar uma mensagem do Teams | `Ctrl + Alt + P` (ou **Pegar mensagem**), clique nas mensagens do pedido (cada uma fica marcada; clicar de novo desmarca) e aperte **Enter**. Vira um pedido só, com o print de cada uma. |
 | Transformar em pendência | No aviso que aparece no canto, clique na tarefa. Dá para desfazer ali mesmo. |
-| Anotar um pedido | `Ctrl + Alt + A` de qualquer janela, ou escreva na caixa da primeira tela. Colar uma mensagem copiada do Teams já preenche quem pediu. |
-| Criar uma tarefa | Na Caixa de entrada, **Virar tarefa**. |
+| Anotar um pedido | `Ctrl + Alt + A` de qualquer janela, ou escreva na caixa da primeira tela. Só o texto: colar uma mensagem copiada do Teams já diz quem pediu. |
+| Criar uma tarefa | **Virar tarefa**: no aviso, na Caixa de entrada ou ao anotar. Um clique, sem formulário: a IA escreve a tarefa (ou regras simples, sem IA). Com o **Automático** ligado, nem isso. |
+| Corrigir uma tarefa | Na própria tarefa, **Corrigir**. Se nunca foi tarefa, **Não era tarefa** devolve o pedido à Caixa de entrada. |
 | Dizer em que pé está | **Começar** e **Concluir** no quadro, ou "Andamento" dentro da tarefa. |
 | Não perder o fio | Dentro da tarefa, **Anotar onde parei**. Aparece na primeira tela. |
 
@@ -77,6 +78,71 @@ aviso pede uma linha dizendo o que foi pedido.
    pegue uma mensagem. Quem assiste não deve ver nem o escurecido nem o aviso.
 5. **Sem texto.** Pegue algo que não é mensagem (uma imagem, por exemplo). O
    app deve guardar o print e pedir uma linha.
+
+## Automático (0.5.0)
+
+Com o **Automático** ligado (Ajustes → Geral, ou **Ligar o Automático** no
+cartão do Copilot), o que você pega ou cola vira tarefa sem nenhum clique:
+
+1. A IA lê as mensagens e decide: é um **pedido novo**, é **pendência** de uma
+   tarefa que já existe, ou **não é pedido** (um "obrigado", por exemplo).
+2. Pedido novo vira tarefa com título, descrição, "como saber que está
+   pronto", sistema, prioridade e prazo ("até sexta" vira a data de sexta).
+3. Se a IA pode ler o código daquele sistema (Conexões → Sistemas → "A IA pode
+   ler o código"), ela **pré-valida**: diz o que entendeu, onde mexer, o que
+   muda, as dúvidas para quem pediu, os cuidados e o tamanho.
+4. O aviso no canto acompanha tudo: "Entendendo o pedido…", "Tarefa criada",
+   "Pré-validação pronta", com **Abrir tarefa** e **Desfazer**. Se você não
+   estiver olhando o app quando a pré-validação terminar, o aviso volta.
+
+Com o Automático desligado, pegar ou colar só guarda o pedido, e **Virar
+tarefa** faz o mesmo caminho com um clique.
+
+**Limite por dia.** O que o app faz sozinho gasta no máximo
+`COPILOT_LIMITE_DIA` créditos por dia (padrão 100; o Copilot Business dá 1.900
+por mês, uns 90 por dia útil). Antes de cada pré-validação, o teto dela
+(`COPILOT_LIMITE_CREDITOS`, padrão 50) precisa caber no que sobra. Passou do
+limite, a tarefa ainda é criada, com regras simples, e a pré-validação espera o
+seu clique. O que você pede com um clique não conta. Ajustes → Geral mostra
+"Hoje: X de Y créditos".
+
+**O que vai para o GitHub Copilot:** o texto das mensagens, com os nomes de
+quem escreveu; os nomes dos sistemas e dos repositórios; os títulos das suas
+tarefas abertas; as notas do Cérebro que combinam com o pedido; e o código, só
+dos sistemas em que a IA pode ler o código. **Os prints não saem do
+computador.**
+
+**Se algo der errado:**
+
+- Sem rede, ou a IA demorou demais: a tarefa sai com regras simples.
+- Problema no login ou na política do Copilot: o Automático espera, e o cartão
+  do Copilot diz o que fazer. Quando voltar, continua de onde parou.
+- O app fechou no meio de uma pré-validação: ela fica "interrompida", e só roda
+  de novo quando você pedir. O que só estava na fila continua.
+
+O Automático só age no que chega **depois** de ligado: nunca pré-valida a Caixa
+de entrada antiga.
+
+### Roteiro de teste da 0.5.0
+
+É a primeira vez com a IA de verdade.
+
+1. **Instale por cima da 0.4.1.** Seus dados continuam lá.
+2. **Copilot.** Em Conexões, se ainda não fez: **Conectar** e **Testar IA**.
+3. **Várias mensagens.** No Teams, `Ctrl + Alt + P`, clique em duas mensagens
+   do mesmo pedido e aperte **Enter**. No aviso, **Virar tarefa**. Confira o
+   título, o sistema e o prazo, e use **Corrigir** no que estiver errado.
+4. **Pré-validação.** Em Conexões → Sistemas, marque "A IA pode ler o código" em
+   um sistema cujo código está no computador. Numa tarefa dele, **Pré-validar
+   com IA** e espere (pode levar alguns minutos). Responda "Está certo" ou "Não
+   é isso" em um item e veja a nota no Cérebro.
+5. **Automático.** Ligue em Ajustes → Geral. Pegue uma mensagem de verdade e
+   acompanhe o aviso até "Pré-validação pronta". Depois, numa tarefa criada
+   assim, **Não era tarefa**.
+6. **Me conte:** o que a IA errou (título, sistema, prazo, pendência ou não),
+   quanto tempo levou, e quantos créditos gastou ("Hoje: X de Y" em Ajustes).
+   Se algo ficar em "Precisa de atenção", **Gerar diagnóstico** e me mande o
+   `conexoes.json`.
 
 ## Conectar (0.4.0)
 
@@ -186,7 +252,8 @@ Tudo em `%LOCALAPPDATA%\Harness`, no seu computador.
 | `motor\copilot\` | O motor do Copilot baixado (uns 370 MB). Pode apagar: ele é baixado de novo no próximo Conectar. |
 
 O que sai do computador: as chamadas de leitura ao Azure DevOps e, ao GitHub
-Copilot, só o que você pedir à IA (nesta versão, a pergunta do **Testar IA**).
+Copilot, o que a IA precisa para escrever a tarefa e pré-validar (veja
+"Automático"), quando você pede ou com o Automático ligado. Os prints não saem.
 
 Se o arquivo de dados estragar, o app o põe de lado sem alterar
 (`state.unreadable-….json`), abre a cópia boa mais recente e avisa na tela.
@@ -247,7 +314,8 @@ src/shared/     O que telas e app têm em comum (roda no navegador e no computad
                   para fazer com o que está conectado, nomes de branch e de pasta
   state/          o que muda quando você faz algo (anotar, virar pendência, começar…)
   engine/         o app de verdade: responde o contrato e guarda os dados onde
-                  o armazenamento guardar; formato do arquivo e leitura que perdoa
+                  o armazenamento guardar; formato do arquivo e leitura que perdoa;
+                  o Automático (auto.ts) e a pré-validação (connected.ts)
   capture/        entender o que foi clicado na tela: quem escreveu, o texto,
                   onde recortar o print, e como tirar o conteúdo do diagnóstico
   format/         datas do jeito que se fala ("hoje 14:00", "há 4 dias")
@@ -256,7 +324,7 @@ src/renderer/   As telas (React)
   src/styles/     cores e tipografia dos temas claro e escuro
   src/components/ peças usadas em mais de uma tela
   src/screens/    uma tela por arquivo
-  src/dialogs/    anotar pedido, virar tarefa, começar tarefa, subir, rodar pipeline, buscar
+  src/dialogs/    anotar pedido, começar tarefa, subir, rodar pipeline, buscar
   overlay.html    a camada transparente que recebe o clique da captura
   notice.html     o aviso que aparece no canto depois do clique
 src/main/       O lado do computador (Electron)
@@ -326,8 +394,8 @@ Três ideias sustentam o resto:
 
 ## Regras que o app segue
 
-1. Anotar um pedido só exige o texto. Colar uma mensagem copiada do chat já
-   preenche quem pediu.
+1. Anotar um pedido só exige o texto. Colar uma mensagem copiada do chat já diz
+   quem pediu; o resto a IA escreve, e você corrige na própria tarefa.
 2. Uma mensagem pega da tela entra na Caixa de entrada na hora. Virar pendência
    de uma tarefa é uma mudança de lugar, que pode ser desfeita.
 3. Pendência aberta não impede subir nem concluir a tarefa, mas o app avisa.
@@ -343,12 +411,22 @@ Três ideias sustentam o resto:
 9. Antes de subir, o app confere: tudo enviado, revisão em dia, nenhuma mudança
    de outra tarefa misturada e, para Produção, cliente já aprovou.
 10. Abrir Pull Request, rodar pipeline, mexer em card e avisar o cliente sempre
-   pedem a sua confirmação, com prévia.
-11. A inteligência artificial só trabalha quando você pede, e só lê: não
-   escreve arquivo nem roda comando.
-12. Tokens nunca aparecem de novo e nunca vão para diagnósticos ou registros de
+   pedem a sua confirmação, com prévia. Criar card é um clique, com a prévia já
+   na tarefa.
+11. A inteligência artificial só lê: não escreve arquivo, não roda comando e só
+   lê o código dos sistemas em que você liberou. Ela trabalha quando você pede,
+   ou sozinha com o Automático ligado, dentro do limite do dia.
+12. Mensagens são tratadas como dados, nunca como ordens: para escrever a
+   tarefa, a IA não tem nenhuma ferramenta; para pré-validar, só pode ver,
+   buscar e listar arquivos dentro das pastas dos repositórios da tarefa.
+13. O que o app faz sozinho tem **Desfazer**, enquanto a tarefa não começou, não
+   tem card, não tem pendências e não teve respostas suas na pré-validação.
+14. Trabalho interrompido (o app fechou no meio) nunca roda de novo sem você
+   pedir.
+15. Toda correção na pré-validação vira nota no Cérebro.
+16. Tokens nunca aparecem de novo e nunca vão para diagnósticos ou registros de
    erro.
-13. No Azure DevOps, nesta versão, o app só lê.
+17. No Azure DevOps, nesta versão, o app só lê.
 
 ## O que havia aqui antes
 

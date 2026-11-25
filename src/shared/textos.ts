@@ -836,7 +836,7 @@ export const t = {
     finishedWithPending: (count: number) =>
       `Tarefa concluída. Ainda ${plural(count, 'há 1 pendência aberta', `há ${count} pendências abertas`)} nela.`,
     about:
-      'Seus pedidos, pendências e tarefas ficam neste computador. O app só fala com o Azure DevOps e com o GitHub Copilot depois que você conecta, e a IA só recebe algo quando você pede.',
+      'Seus pedidos, pendências e tarefas ficam neste computador. O app só fala com o Azure DevOps e com o GitHub Copilot depois que você conecta, e a IA só recebe algo quando você pede, ou sozinha com o Automático ligado.',
     connectionsIntro: 'Por enquanto o app funciona sozinho, sem conectar em nada. As conexões chegam nas próximas versões.',
     teamsDetail:
       'Dois jeitos de trazer um pedido: copiar a mensagem e colar no app, ou apertar “Pegar mensagem” e clicar nela.',
