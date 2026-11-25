@@ -6,6 +6,7 @@ import type {
   ConnectionId,
   Finding,
   FindingVerdict,
+  NoteSource,
   Prevalidation,
   PrevalidationProblem,
   RepositoryDef,
@@ -13,7 +14,9 @@ import type {
   Task,
 } from '../domain';
 import type { AzureDiscovery, FoundRepository, PrevalidationAnswer } from '../engine/services';
+import { compact } from '../rules/answers';
 import { sameRepository } from '../rules/azure-urls';
+import { KIND_OF_SECTION } from '../rules/brain';
 import { slugify } from '../rules/naming';
 import { variablesOf } from '../rules/variables';
 import type { KeptValue } from '../rules/variables';
@@ -320,20 +323,24 @@ export function judgeFinding(
       .filter((repository) => finding.repository && repository.name.toLowerCase() === finding.repository.toLowerCase())
       .map((repository) => repository.id);
     const existing = finding.noteId ? brain.find((candidate) => candidate.id === finding.noteId) : undefined;
-    note = existing
-      ? { ...existing, text: words, updatedAt: context.now }
+    const source: NoteSource = { kind: verdict?.kind === 'answered' ? 'answer' : 'correction', taskId, findingId, said: finding.text };
+    const kept: BrainNote = existing
+      ? { ...existing, text: words, source, trust: 'high', updatedAt: context.now }
       : {
           id: context.newId('nt'),
           text: words,
+          kind: KIND_OF_SECTION[finding.section],
           systemId: task.systemId,
           repositoryIds,
           paths: finding.path ? [finding.path] : [],
-          from: { taskId, findingId, said: finding.text },
+          source,
+          trust: 'high',
+          status: 'active',
           createdAt: context.now,
           updatedAt: context.now,
           uses: 0,
         };
-    const kept = note;
+    note = kept;
     brain = existing ? brain.map((candidate) => (candidate.id === kept.id ? kept : candidate)) : [kept, ...brain];
   } else if (finding.noteId) {
     brain = brain.filter((candidate) => candidate.id !== finding.noteId);
@@ -351,21 +358,30 @@ export function saveNote(snapshot: Snapshot, input: NoteInput, context: ChangeCo
   if (!text) throw new Error('A note needs some text.');
   const existing = input.id ? snapshot.brain.find((note) => note.id === input.id) : undefined;
   if (input.id && !existing) throw new Error(`Unknown note "${input.id}".`);
+  // Whatever a note said before, the person who writes it vouches for it now; a note that waited for them is settled.
   const note: BrainNote = existing
-    ? {
+    ? compact({
         ...existing,
         text,
+        kind: input.kind ?? existing.kind,
         systemId: input.systemId,
         repositoryIds: input.repositoryIds ?? existing.repositoryIds,
         paths: input.paths ?? existing.paths,
+        trust: 'high',
+        status: existing.status === 'review' ? 'active' : existing.status,
+        review: undefined,
         updatedAt: context.now,
-      }
+      })
     : {
         id: context.newId('nt'),
         text,
+        kind: input.kind ?? 'how-it-works',
         systemId: input.systemId,
         repositoryIds: input.repositoryIds ?? [],
         paths: input.paths ?? [],
+        source: { kind: 'taught' },
+        trust: 'high',
+        status: 'active',
         createdAt: context.now,
         updatedAt: context.now,
         uses: 0,

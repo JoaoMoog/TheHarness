@@ -21,7 +21,7 @@ function NoteItem({ note }: { note: BrainNote }): ReactNode {
   const { api, snapshot, now, open, notify } = useApp();
   const system = snapshot.systems.find((candidate) => candidate.id === note.systemId);
   const repositories = snapshot.repositories.filter((repository) => note.repositoryIds.includes(repository.id));
-  const task = note.from ? snapshot.tasks.find((candidate) => candidate.id === note.from?.taskId) : undefined;
+  const task = note.source.taskId ? snapshot.tasks.find((candidate) => candidate.id === note.source.taskId) : undefined;
   const short = note.text.length > 60 ? `${note.text.slice(0, 57)}…` : note.text;
 
   async function remove(): Promise<void> {
@@ -32,7 +32,7 @@ function NoteItem({ note }: { note: BrainNote }): ReactNode {
   return (
     <li className="flex flex-col gap-2 px-5 py-4">
       <p className="whitespace-pre-line">{note.text}</p>
-      {note.from?.said ? <p className="text-sm text-muted-foreground">{t.brain.said(note.from.said)}</p> : null}
+      {note.source.said ? <p className="text-sm text-muted-foreground">{t.brain.said(note.source.said)}</p> : null}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-caption text-muted-foreground">
         <Tag>{system?.name ?? t.brain.everySystem}</Tag>
         {repositories.map((repository) => (

@@ -18,6 +18,12 @@ import type {
   InboxAuto,
   InboxItem,
   InboxSource,
+  NoteKind,
+  NoteReview,
+  NoteSource,
+  NoteSourceKind,
+  NoteStatus,
+  NoteTrust,
   PendingItem,
   Prevalidation,
   PrevalidationProblem,
@@ -31,6 +37,7 @@ import type {
   TaskOrigin,
   TaskStage,
 } from '../domain';
+import { KIND_OF_SECTION, TRUST_OF_SOURCE } from '../rules/brain';
 import { featuresOf } from '../rules/features';
 import { variableDef, variablesOf } from '../rules/variables';
 import type { KeptValue } from '../rules/variables';
@@ -376,24 +383,89 @@ function prevalidation(value: unknown): Prevalidation | undefined {
   });
 }
 
-function note(value: unknown): BrainNote[] {
+const NOTE_KINDS: readonly NoteKind[] = ['where', 'how-it-works', 'how-to', 'careful', 'who', 'preference'];
+const NOTE_SOURCES: readonly NoteSourceKind[] = ['taught', 'correction', 'answer', 'edit', 'file', 'code', 'message'];
+const NOTE_TRUSTS: readonly NoteTrust[] = ['high', 'medium', 'low'];
+const NOTE_STATUSES: readonly NoteStatus[] = ['active', 'review', 'archived', 'replaced'];
+
+function noteSource(value: unknown): NoteSource | undefined {
+  if (!isRecord(value)) return undefined;
+  const kind = oneOf(value['kind'], NOTE_SOURCES);
+  if (!kind) return undefined;
+  return compact({
+    kind,
+    by: optionalText(value['by']),
+    taskId: optionalText(value['taskId']),
+    findingId: optionalText(value['findingId']),
+    said: optionalText(value['said']),
+  });
+}
+
+function noteReview(value: unknown): NoteReview | undefined {
+  if (!isRecord(value)) return undefined;
+  if (value['why'] === 'conflict' && typeof value['with'] === 'string') return { why: 'conflict', with: value['with'] };
+  if (value['why'] === 'missing-path' && typeof value['path'] === 'string') return { why: 'missing-path', path: value['path'] };
+  return undefined;
+}
+
+/**
+ * A note from before 0.9.0 said where it came from with `from`: a correction,
+ * or the answer to a question, made on a finding. The finding, when it is
+ * still there, tells which one, and what the note is about.
+ */
+function oldOrigin(value: unknown, tasks: readonly Task[]): { source: NoteSource; kind: NoteKind } | undefined {
+  if (!isRecord(value) || typeof value['taskId'] !== 'string') return undefined;
+  const taskId = value['taskId'];
+  const findingId = optionalText(value['findingId']);
+  const finding = findingId
+    ? tasks.find((entry) => entry.id === taskId)?.prevalidation?.findings.find((entry) => entry.id === findingId)
+    : undefined;
+  return {
+    source: compact<NoteSource>({
+      kind: finding?.verdict?.kind === 'answered' ? 'answer' : 'correction',
+      taskId,
+      findingId,
+      said: optionalText(value['said']),
+    }),
+    kind: finding ? KIND_OF_SECTION[finding.section] : 'how-it-works',
+  };
+}
+
+function texts(value: unknown): Record<string, string> | undefined {
+  if (!isRecord(value)) return undefined;
+  const kept = Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === 'string');
+  return kept.length > 0 ? Object.fromEntries(kept) : undefined;
+}
+
+function note(value: unknown, tasks: readonly Task[]): BrainNote[] {
   if (!isRecord(value) || typeof value['id'] !== 'string' || typeof value['text'] !== 'string') return [];
-  const from = value['from'];
+  const old = oldOrigin(value['from'], tasks);
+  const source = noteSource(value['source']) ?? old?.source ?? { kind: 'taught' };
+  const review = noteReview(value['review']);
+  const status = oneOf(value['status'], NOTE_STATUSES) ?? 'active';
+  const createdAt = text(value['createdAt'], new Date(0).toISOString());
+  const goodUses = number(value['goodUses']);
   return [
-    compact({
+    compact<BrainNote>({
       id: value['id'],
       text: value['text'],
+      kind: oneOf(value['kind'], NOTE_KINDS) ?? old?.kind ?? 'how-it-works',
       systemId: optionalText(value['systemId']),
       repositoryIds: strings(value['repositoryIds']),
       paths: strings(value['paths']),
-      from:
-        isRecord(from) && typeof from['taskId'] === 'string'
-          ? compact({ taskId: from['taskId'], findingId: optionalText(from['findingId']), said: optionalText(from['said']) })
-          : undefined,
-      createdAt: text(value['createdAt'], new Date(0).toISOString()),
-      updatedAt: text(value['updatedAt'], text(value['createdAt'], new Date(0).toISOString())),
+      source,
+      trust: oneOf(value['trust'], NOTE_TRUSTS) ?? TRUST_OF_SOURCE[source.kind],
+      // Waiting for the person needs a reason; without one, the note is simply in use.
+      status: status === 'review' && !review ? 'active' : status,
+      review: status === 'review' ? review : undefined,
+      replacedBy: optionalText(value['replacedBy']),
+      createdAt,
+      updatedAt: text(value['updatedAt'], createdAt),
+      extra: texts(value['extra']),
       uses: number(value['uses']) ?? 0,
       lastUsedAt: optionalText(value['lastUsedAt']),
+      checkedAt: optionalText(value['checkedAt']),
+      goodUses: goodUses ? Math.max(0, Math.trunc(goodUses)) : undefined,
     }),
   ];
 }
@@ -585,7 +657,7 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     repositories: list(raw['repositories']).filter((entry): entry is RepositoryDef => isRecord(entry) && typeof entry['id'] === 'string'),
     settings: settings(raw['settings']),
     variables: keptVariables(raw['variables']),
-    brain: list(raw['brain']).flatMap(note),
+    brain: list(raw['brain']).flatMap((entry) => note(entry, tasks)),
     azureProjects: list(raw['azureProjects']).flatMap(azureProject),
     connections: list(raw['connections']).flatMap(keptConnection),
     aiUsage: isRecord(usage)

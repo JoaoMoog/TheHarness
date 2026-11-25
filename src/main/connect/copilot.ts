@@ -484,6 +484,11 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
       const onStop = (): void => void session.abort().catch(() => undefined);
       signal.addEventListener('abort', onStop, { once: true });
       try {
+        // Cancelled while the session was being made: nothing is sent, and the session is told to stop all the same.
+        if (signal.aborted) {
+          onStop();
+          throw stopped();
+        }
         const answer = await session.sendAndWait(
           { prompt: organizePrompt(input), responseSchema: ORGANIZE_SCHEMA as unknown as Record<string, unknown> },
           ORGANIZE_TIMEOUT_MS,
@@ -564,6 +569,10 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
       const onStop = (): void => void session.abort().catch(() => undefined);
       signal.addEventListener('abort', onStop, { once: true });
       try {
+        if (signal.aborted) {
+          onStop();
+          throw stopped();
+        }
         const answer = await session.sendAndWait(
           { prompt: prevalidationPrompt(input), responseSchema: PREVALIDATION_SCHEMA as unknown as Record<string, unknown> },
           PREVALIDATION_TIMEOUT_MS,

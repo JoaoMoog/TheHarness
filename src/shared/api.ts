@@ -14,6 +14,7 @@ import type {
   InboxItem,
   InboxSource,
   Meetings,
+  NoteKind,
   PendingItem,
   Pipeline,
   PipelineRun,
@@ -121,6 +122,8 @@ export interface NoteInput {
   /** Present to change a note that exists. */
   id?: string;
   text: string;
+  /** What the note says; a new note without one says how something works. */
+  kind?: NoteKind;
   systemId?: string;
   repositoryIds?: string[];
   paths?: string[];

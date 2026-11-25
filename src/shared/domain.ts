@@ -375,26 +375,138 @@ export interface Prevalidation {
 
 /* ------------------------------------------------------------ second brain */
 
+/** What a note says. */
+export type NoteKind =
+  /** Where to change things for a kind of request: a repository, a file, a folder. */
+  | 'where'
+  /** A rule of the system or of the business. */
+  | 'how-it-works'
+  /** How to test, release, or ask for something. */
+  | 'how-to'
+  /** A known trap. */
+  | 'careful'
+  /** Who takes care of what. Only about work. */
+  | 'who'
+  /** How the person, or the client, likes things done. */
+  | 'preference';
+
 /**
- * Something the person taught the AI: a correction ("não é isso, é isso aqui"),
- * an answer to one of its questions, or a note written by hand. Kept on this
+ * Where a note came from. How far it can be trusted depends on this, never on
+ * how sure its words sound.
+ */
+export type NoteSourceKind =
+  /** Written by hand in the app ("Ensinar algo novo"). */
+  | 'taught'
+  /** "Não é isso" on a finding of a pre-validation. */
+  | 'correction'
+  /** The answer to one of the AI's questions. */
+  | 'answer'
+  /** The person changed what the AI drafted: the system of a task, who asked for it. */
+  | 'edit'
+  /** The person wrote or changed the note's file, outside the app. */
+  | 'file'
+  /** The AI found it while reading the code. */
+  | 'code'
+  /** Someone else said it in a message. */
+  | 'message';
+
+export interface NoteSource {
+  kind: NoteSourceKind;
+  /** Who said it, for a note that came in a message. */
+  by?: string;
+  /** The task it came from. */
+  taskId?: string;
+  findingId?: string;
+  /** What the AI had said, for a note that corrects it. */
+  said?: string;
+}
+
+/** How far a note can be trusted: never more than its source allows, until the person confirms it. */
+export type NoteTrust = 'high' | 'medium' | 'low';
+
+/**
+ * Only an `active` note goes with requests. `review` waits for the person (two
+ * notes disagree, or a file it names is gone); `archived` was not used for a
+ * long time; `replaced` gave its place to a newer note. None is lost.
+ */
+export type NoteStatus = 'active' | 'review' | 'archived' | 'replaced';
+
+/** Why a note waits for the person. */
+export type NoteReview = { why: 'conflict'; with: string } | { why: 'missing-path'; path: string };
+
+/**
+ * Something the second brain knows: taught by the person, corrected by them,
+ * found by the AI in the code, or said by someone in a message. Kept on this
  * computer; only the notes that match a request go with it to the AI.
  */
 export interface BrainNote {
   id: string;
   text: string;
+  kind: NoteKind;
   systemId?: string;
   /** Repositories the note is about (ids of `RepositoryDef`). */
   repositoryIds: string[];
-  /** Files or folders the note is about. */
+  /** Files or folders the note is about, relative to the repository. */
   paths: string[];
-  /** Where it came from. Absent for a note written by hand. */
-  from?: { taskId: string; findingId?: string; said?: string };
+  source: NoteSource;
+  trust: NoteTrust;
+  status: NoteStatus;
+  review?: NoteReview;
+  /** The note that took this one's place. */
+  replacedBy?: string;
   createdAt: string;
   updatedAt: string;
-  /** How many pre-validations used it. */
+  /** What the note's file says that the app does not use: written back as it was. */
+  extra?: Record<string, string>;
+  /* What follows changes all the time: it is kept with the app's data, not in the note's file. */
+  /** How many requests it went with. */
   uses: number;
   lastUsedAt?: string;
+  /** The last time it was found to still hold: its files are there, or it went with a request nobody corrected. */
+  checkedAt?: string;
+  /** Uses in a row nobody corrected, for a note not yet trusted: three of them lift it. */
+  goodUses?: number;
+}
+
+/** What of a note goes in its file: everything but the counts that change all the time. */
+export type BrainNoteFile = Omit<BrainNote, 'uses' | 'lastUsedAt' | 'checkedAt' | 'goodUses'>;
+
+/** What happened to a note. */
+export type BrainAction =
+  | 'added'
+  | 'merged'
+  | 'reinforced'
+  | 'replaced'
+  | 'archived'
+  | 'restored'
+  | 'review'
+  | 'resolved'
+  | 'edited'
+  | 'removed'
+  | 'discarded'
+  | 'undone';
+
+/** Who changed the second brain: the person, or one of its agents. */
+export type BrainActor = 'person' | 'collector' | 'judge' | 'gardener';
+
+/**
+ * One line of the second brain's journal: what changed, who changed it and
+ * why. Changes made together share a `group` and are undone together.
+ */
+export interface BrainEvent {
+  id: string;
+  at: string;
+  action: BrainAction;
+  by: BrainActor;
+  /** Why, in plain words. */
+  why: string;
+  group?: string;
+  noteId?: string;
+  /** The note before and after the change, to undo it. Left out after 30 days, and when the note is removed. */
+  before?: BrainNoteFile;
+  after?: BrainNoteFile;
+  /** What was not kept, for an idea the judge discarded. */
+  text?: string;
 }
 
 /* --------------------------------------------------------------- pipelines */

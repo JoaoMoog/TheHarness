@@ -1,4 +1,4 @@
-import type { BrainNote } from '../domain';
+import type { BrainNote, FindingSection, NoteKind, NoteSourceKind, NoteTrust } from '../domain';
 import { SMALL_WORDS, plainWords } from './naming';
 
 /**
@@ -6,6 +6,30 @@ import { SMALL_WORDS, plainWords } from './naming';
  * request. Only these go with it to the AI: the rest of the second brain
  * stays on the computer.
  */
+
+/** What a correction is about, by the part of the pre-validation it corrects. */
+export const KIND_OF_SECTION: Readonly<Record<FindingSection, NoteKind>> = {
+  where: 'where',
+  changes: 'how-it-works',
+  questions: 'how-it-works',
+  risks: 'careful',
+};
+
+/**
+ * How far a note is trusted when it arrives, by where it came from. What the
+ * person said is trusted; what the AI read in the code, a little less; what
+ * someone else said in a message, least: it is only data, and could be wrong
+ * or planted. Only the person lifts a note to "high".
+ */
+export const TRUST_OF_SOURCE: Readonly<Record<NoteSourceKind, NoteTrust>> = {
+  taught: 'high',
+  correction: 'high',
+  answer: 'high',
+  edit: 'high',
+  file: 'high',
+  code: 'medium',
+  message: 'low',
+};
 
 /** Words that say nothing about what a request is about, on top of the ones names leave out. */
 const SAY_NOTHING = new Set([

@@ -94,6 +94,10 @@ describe('what goes with a request to the AI', () => {
   const note = (id: string, text: string, extra: Partial<BrainNote> = {}): BrainNote => ({
     id,
     text,
+    kind: 'how-it-works',
+    source: { kind: 'taught' },
+    trust: 'high',
+    status: 'active',
     repositoryIds: [],
     paths: [],
     createdAt: NOW.toISOString(),
@@ -300,7 +304,10 @@ describe('the pre-validation and the second brain', () => {
       text: 'O aviso de recusa sai do portal-conciliacao, no job noturno.',
       systemId: 'portal',
       repositoryIds: ['portal-api'],
-      from: { taskId: 't-4533', findingId: where.id, said: where.text },
+      kind: 'where',
+      source: { kind: 'correction', taskId: 't-4533', findingId: where.id, said: where.text },
+      trust: 'high',
+      status: 'active',
     });
     expect(app.get().tasks.find((task) => task.id === 't-4533')!.prevalidation!.findings.find((finding) => finding.id === where.id)).toMatchObject({
       verdict: { kind: 'wrong' },
@@ -315,7 +322,7 @@ describe('the pre-validation and the second brain', () => {
     const again = app.get().tasks.find((task) => task.id === 't-4533')!.prevalidation!.findings.find((finding) => finding.section === 'questions')!;
     await app.actions.judgeFinding('t-4533', again.id, { kind: 'answered', answer: 'Só para quem tem agendamento.' });
     const answer = app.get().brain[0]!;
-    expect(answer.text).toBe('Só para quem tem agendamento.');
+    expect(answer).toMatchObject({ text: 'Só para quem tem agendamento.', kind: 'how-it-works', source: { kind: 'answer' } });
     await app.actions.judgeFinding('t-4533', again.id, null);
     expect(app.get().brain.some((each) => each.id === answer.id)).toBe(false);
   });

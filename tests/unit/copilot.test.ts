@@ -18,6 +18,8 @@ interface Script {
   answer?: string;
   /** The question is never answered, until the session is told to stop. */
   hang?: boolean;
+  /** Making a session takes this long, in milliseconds. */
+  slowSession?: number;
   sendFails?: string;
   /** While answering: permission requests sent to the app, then tools started, then the credit ceiling reached. */
   reads?: unknown[];
@@ -64,6 +66,7 @@ function scripted(script: Script) {
       },
       async createSession(config) {
         seen.sessions.push(config);
+        if (script.slowSession) await new Promise((resolve) => setTimeout(resolve, script.slowSession));
         let release: (() => void) | null = null;
         const listeners = new Map<string, Array<(event: { data: unknown }) => void>>();
         const emit = (type: string, data: unknown): void => {
@@ -282,6 +285,17 @@ describe('GitHub Copilot', () => {
     controller.abort();
     await expect(organizing).rejects.toMatchObject({ name: 'AbortError' });
     expect(seen.aborted).toBe(1);
+  });
+
+  it('stops when it is cancelled while the session is still being made, without sending anything', async () => {
+    const { copilot, seen } = await service({ signedIn: { login: 'ana', authType: 'user' }, hang: true, slowSession: 60 });
+    const organizing = new AbortController();
+    const organized = copilot.organize(request, organizing.signal);
+    setTimeout(() => organizing.abort(), 10);
+    await expect(organized).rejects.toMatchObject({ name: 'AbortError' });
+    expect(seen.sent).toEqual([]);
+    expect(seen.aborted).toBe(1);
+    expect(seen.disconnected).toBeGreaterThanOrEqual(1);
   });
 
   it('says what went wrong while organizing in the same plain words', async () => {
