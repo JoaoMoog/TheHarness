@@ -154,7 +154,37 @@ export interface DesktopBridge {
  * `not-a-request`; `saved` while it waits in the inbox for the person;
  * `already` when everything picked had been filed before.
  */
-export type NoticeStage = 'saved' | 'working' | 'not-a-request' | 'follow-up' | 'task' | 'card' | 'already';
+export type NoticeStage = 'saved' | 'working' | 'not-a-request' | 'follow-up' | 'task' | 'card' | 'already' | 'focus';
+
+/**
+ * A notice about the task the person is on: the one they switched to (and
+ * where they stopped on the one they left), the one they paused, the one to go
+ * back to, or the one to start.
+ */
+export interface FocusNoticeState {
+  kind: 'switched' | 'stopped' | 'back' | 'suggest';
+  /** The task on now (switched), paused (stopped, back), or suggested. */
+  task: { id: string; title: string };
+  /** switched: the task left behind, to say where the person stopped on it. */
+  left?: { id: string; title: string; note?: string };
+  /** stopped and back: where the person stopped last time, to start from. */
+  note?: string;
+  /** switched: the card moved by itself; "Desfazer" takes it back while it is still there. */
+  moved?: { cardId: number; from: string; to: string };
+  /** suggest: why, and what to do first, already in words. */
+  why?: string;
+  firstStep?: string;
+  /** stopped: what stopped it. */
+  stoppedFor?: 'called' | 'meeting';
+}
+
+/** What the person answered on a notice about the task they are on. */
+export type FocusAnswer =
+  | { kind: 'stopped'; note: string }
+  | { kind: 'undo-move' }
+  | { kind: 'resume' }
+  | { kind: 'start' }
+  | { kind: 'another' };
 
 /** What the little window in the corner (and the notice inside the app) shows about a request just picked. */
 export interface NoticeState {
@@ -184,6 +214,10 @@ export interface NoticeState {
   canUndo: boolean;
   /** `already`: where the messages picked again are, in a sentence. Nothing new was kept. */
   already?: string;
+  /** `focus`: what the notice says about the task the person is on. */
+  focus?: FocusNoticeState;
+  /** A soft sound when it shows up: the person turned it on. */
+  sound?: boolean;
 }
 
 /** What the corner notice can say to the app. Each one is about the message it is showing. */
@@ -203,6 +237,8 @@ export interface NoticeBridge {
   openTask(): void;
   /** Leaves the message in the inbox and closes the notice. */
   keep(): void;
+  /** An answer about the task the person is on. */
+  focus(answer: FocusAnswer): void;
   discard(): void;
   setText(text: string): void;
   /** How tall the notice is now, so the window fits it. */
@@ -266,6 +302,7 @@ export const CHANNELS = {
   noticeMakeTask: 'notice:make-task',
   noticeChooseSystem: 'notice:choose-system',
   noticeOpenTask: 'notice:open-task',
+  noticeFocus: 'notice:focus',
 } as const;
 
 /** Passed to a window so its bridge knows which one it is: the app, the cover or the notice. */

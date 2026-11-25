@@ -35,6 +35,7 @@ import { useApp, useStartTask } from '@/lib/app';
 import { hrefFor, navigate } from '@/lib/router';
 import { DuePill, UrgentMark } from '@/screens/tasks';
 import { t } from '@/textos';
+import { ConcludeButton, FocusStrip } from '@/components/now';
 
 const REVIEW_TONE: Record<Task['review']['status'], Tone> = {
   none: 'neutral',
@@ -232,17 +233,28 @@ function Progress({ task }: { task: Task }): ReactNode {
   );
 }
 
-/** Where a task that follows a card is: the card's own state, changed in Azure. */
+/**
+ * Where a task that follows a card is: the card's own state. Starting it
+ * moves the card to "in progress"; "Concluir" shows where the card goes, and
+ * moves it with the second click.
+ */
 function CardProgress({ task }: { task: Task }): ReactNode {
+  const { snapshot, features, notify } = useApp();
+  const open = pendingOf(snapshot, task.id).filter((item) => item.doneAt === undefined).length;
   return (
     <Panel aria-labelledby="task-progress-title" className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 px-5 py-4">
       <div className="min-w-0 flex-1 basis-64">
         <h2 id="task-progress-title" className="text-base font-semibold">
           {t.local.progress}
         </h2>
-        <p className="text-sm text-muted-foreground">{t.cards.followsAzure}</p>
+        <p className="text-sm text-muted-foreground">{features.cardsMove ? t.cards.movesWithYou : t.cards.followsAzure}</p>
       </div>
-      <Pill tone={task.card?.category === 'completed' ? 'ok' : 'neutral'}>{task.card?.state}</Pill>
+      <div className="flex flex-wrap items-center gap-3">
+        <Pill tone={task.card?.category === 'completed' || task.card?.category === 'resolved' ? 'ok' : 'neutral'}>{task.card?.state}</Pill>
+        {features.cardsMove && task.stage !== 'done' && task.stage !== 'todo' ? (
+          <ConcludeButton task={task} onDone={() => notify(open > 0 ? t.local.finishedWithPending(open) : t.local.finished)} />
+        ) : null}
+      </div>
     </Panel>
   );
 }
@@ -704,8 +716,9 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
         }
       />
       <WhichSystem task={task} />
+      <FocusStrip task={task} />
       <WhereIStopped task={task} />
-      {features.pipelines ? <Journey task={task} /> : task.card && !features.cardsMove ? <CardProgress task={task} /> : <Progress task={task} />}
+      {features.pipelines ? <Journey task={task} /> : task.card ? <CardProgress task={task} /> : <Progress task={task} />}
       {features.prevalidate ? <PrevalidationPanel task={task} /> : null}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-6">

@@ -8,10 +8,12 @@ import type { AppCommand, CaptureStatus } from '@shared/desktop';
 import { duration } from '@shared/format/duration';
 import { whereFiled } from '@shared/rules/request';
 import type { FiledAt } from '@shared/rules/request';
+import { tasksCheckedOut } from '@shared/rules/branches';
+import { minutesLeftToday } from '@shared/rules/next';
 import { timeSpent } from '@shared/rules/time-spent';
 import { t } from '@shared/textos';
 import { keepCardsFresh } from './cards';
-import { closeNotice, followAutomatic, showAlready, showNotice } from './capture/notice';
+import { closeNotice, followAutomatic, showAlready, showFocus, showNotice } from './capture/notice';
 import { cancelPicking, pickMessages, pickOnce, readerState, stopPicking, stopReader, warmUpReader } from './capture/pick';
 import type { Picked } from './capture/pick';
 import { data, dataKept, openData, sayProblem, wireData } from './data';
@@ -190,9 +192,20 @@ const shortcuts = {
   pause: { keys: '', registered: false },
 };
 
-/** "Fui chamado": the task the person is on stops counting, and waits for them to come back. */
+/** "Fui chamado": the task the person is on stops counting now, and the corner asks where they stopped. */
 function pauseNow(): void {
-  if (data().getSnapshot().focus) void data().pauseFocus({ why: 'called' });
+  const taskId = data().getSnapshot().focus?.taskId;
+  if (!taskId) return;
+  void data().pauseFocus({ why: 'called' });
+  showFocus({ kind: 'stopped', taskId, for: 'called' });
+}
+
+/** "Por onde começo?" in the corner, without opening the app. */
+function suggestNow(): void {
+  const snapshot = data().getSnapshot();
+  const free = minutesLeftToday(snapshot.settings.workday, new Date());
+  const checkedOut = [...tasksCheckedOut(snapshot.tasks, snapshot.repositories.map((repository) => repository.localBranch))];
+  showFocus({ kind: 'suggest', skip: [], checkedOut, ...(free === undefined ? {} : { freeMinutes: free }) });
 }
 
 /** The task the person is on (and its time today), or the one they paused, for the tray. */
@@ -422,7 +435,7 @@ if (!app.requestSingleInstanceLock()) {
         now: nowForTray,
         pause: pauseNow,
         resume: () => void data().resumeFocus(),
-        suggest: () => mainWindow && bringUp(mainWindow),
+        suggest: suggestNow,
       });
       staysInBackground = tray !== null;
       // Under the mouse, the icon says what the person is on.
@@ -477,9 +490,10 @@ if (!app.requestSingleInstanceLock()) {
     }
     // The time on the task the person is on stops when they leave, and starts again when they are back soon.
     if (!isSmokeRun) {
-      keepFocusHonest();
-      // Checking out a task's branch makes it the one the person is on.
-      followBranches();
+      // Back after a long while: the corner asks whether to go back to the task.
+      keepFocusHonest({ back: (taskId) => showFocus({ kind: 'back', taskId }) });
+      // Checking out a task's branch makes it the one the person is on; the corner says so, and asks where they stopped on the last one.
+      followBranches({ switched: (taskId, leftId) => showFocus({ kind: 'switched', taskId, ...(leftId ? { leftId } : {}) }) });
     }
     if (isSmokeRun) void runSmokeCheck(window);
 

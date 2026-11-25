@@ -31,6 +31,7 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { useApp, useMediaQuery, useSystemFilter } from '@/lib/app';
 import { hrefFor, navigate } from '@/lib/router';
 import { t } from '@/textos';
+import { NowBar } from '@/components/now';
 
 type Section = Exclude<ScreenId, 'task'>;
 
@@ -207,7 +208,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
       aria-keyshortcuts="Control+K"
       className={cx(
         'h-9 shrink-0 cursor-pointer items-center gap-2 rounded-md border border-border bg-background text-muted-foreground shadow-xs hover:border-border-strong hover:text-foreground',
-        isWide ? 'inline-flex w-72 px-3' : 'grid w-9 place-items-center',
+        isWide ? 'inline-flex w-56 px-3 2xl:w-72' : 'grid w-9 place-items-center',
       )}
     >
       <Search aria-hidden className="size-4 shrink-0" />
@@ -297,7 +298,10 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
 
       {isWide ? search : <Tooltip label={t.topbar.search}>{search}</Tooltip>}
 
-      <div className="ml-auto flex items-center gap-2">
+      {/* Wide, the task on can shrink to fit; narrow, it is not here and the buttons keep their size. */}
+      <div className={cx('ml-auto flex items-center gap-2', isWide && 'min-w-0')}>
+        {/* On a narrow screen there is no room: the overview says what the person is on. */}
+        {isWide ? <NowBar compact={false} /> : null}
         {isWide ? <PickButton /> : null}
         {isWide ? capture : <Tooltip label={t.topbar.capture}>{capture}</Tooltip>}
       </div>

@@ -180,6 +180,61 @@ function AutomaticPanel(): ReactNode {
   );
 }
 
+/** What the app does by itself with the task the person is on. */
+function CurrentTaskPanel(): ReactNode {
+  const { api, snapshot, features } = useApp();
+  const settings = snapshot.settings;
+  const [day, setDay] = useState(settings.workday);
+  const ids = { branch: useId(), notes: useId(), hours: useId(), workday: useId(), sound: useId() };
+  const save = (patch: Partial<Settings>): void => void api.saveSettings(patch);
+  const keepDay = (next: Settings['workday']): void => {
+    setDay(next);
+    if (/^\d{2}:\d{2}$/.test(next.start) && /^\d{2}:\d{2}$/.test(next.end) && next.start < next.end) save({ workday: next });
+  };
+
+  return (
+    <Panel aria-labelledby="current-task-title" className="max-w-3xl divide-y divide-border">
+      <header className="px-5 pt-4 pb-3">
+        <h2 id="current-task-title" className="font-heading text-base font-semibold">
+          {t.settings.current}
+        </h2>
+        <p className="text-sm text-muted-foreground">{t.settings.currentHint}</p>
+      </header>
+      <Row title={t.settings.followBranch} hint={t.settings.followBranchHint} titleId={ids.branch}>
+        <Switch checked={settings.followBranch} onChange={(followBranch) => save({ followBranch })} labelledBy={ids.branch} />
+      </Row>
+      {features.cardsMove || snapshot.isSampleData ? (
+        <>
+          <Row title={t.settings.cardNotes} hint={t.settings.cardNotesHint} titleId={ids.notes}>
+            <Switch checked={settings.cardNotes} onChange={(cardNotes) => save({ cardNotes })} labelledBy={ids.notes} />
+          </Row>
+          <Row title={t.settings.cardHours} hint={t.settings.cardHoursHint} titleId={ids.hours}>
+            <Switch checked={settings.cardHours} onChange={(cardHours) => save({ cardHours })} labelledBy={ids.hours} />
+          </Row>
+        </>
+      ) : null}
+      <Row title={t.settings.pauseShortcut} hint={t.settings.pauseShortcutHint}>
+        <Shortcut name={t.settings.pauseShortcut} keys={settings.pauseShortcut} onChange={(pauseShortcut) => save({ pauseShortcut })} />
+      </Row>
+      <Row title={t.settings.workday} hint={t.settings.workdayHint} titleId={ids.workday}>
+        <div role="group" aria-labelledby={ids.workday} className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-2">
+            {t.settings.workdayStart}
+            <TextInput type="time" className="w-32 tabular-nums" value={day.start} onChange={(event) => keepDay({ ...day, start: event.target.value })} />
+          </label>
+          <label className="flex items-center gap-2">
+            {t.settings.workdayEnd}
+            <TextInput type="time" className="w-32 tabular-nums" value={day.end} onChange={(event) => keepDay({ ...day, end: event.target.value })} />
+          </label>
+        </div>
+      </Row>
+      <Row title={t.settings.sound} hint={t.settings.soundHint} titleId={ids.sound}>
+        <Switch checked={settings.sound} onChange={(sound) => save({ sound })} labelledBy={ids.sound} />
+      </Row>
+    </Panel>
+  );
+}
+
 function GeneralSettings(): ReactNode {
   const { api, snapshot, features } = useApp();
   const [theme, setTheme] = useThemeChoice();
@@ -194,6 +249,7 @@ function GeneralSettings(): ReactNode {
   return (
     <>
       <AutomaticPanel />
+      <CurrentTaskPanel />
       <CaptureTestCard />
       <Panel className="max-w-3xl divide-y divide-border">
         <Row title={t.settings.appearance} hint={t.settings.themeHint}>

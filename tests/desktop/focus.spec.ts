@@ -123,11 +123,17 @@ test('the card follows: the branch moves it to Active, "onde parei" becomes its 
   });
   const card = (): { rev: number; fields: Record<string, unknown> } => fake.cards.find((each) => each.id === 102)!;
   try {
+    const { app, window } = launched;
+    // The corner says what the person is on now, and that the card moved: "Desfazer" stays on offer.
+    const appearing = app.waitForEvent('window');
     await checkout(clone, 'bugfix/102-extrato');
     await expect.poll(() => card().fields['System.State'], { timeout: 10_000 }).toBe('Active');
+    const corner = (await appearing).getByRole('region', { name: 'Agora' });
+    await expect(corner).toContainText('Agora: Tela de extrato lenta');
+    await expect(corner).toContainText('O card 102 foi para Active.');
+    await expect(corner.getByRole('button', { name: 'Desfazer' })).toBeVisible();
 
     // Where the person stopped, written on the task, goes to the card as the day's comment.
-    const { window } = launched;
     await window.evaluate(() => {
       location.hash = '#tarefa-102';
     });
@@ -137,15 +143,37 @@ test('the card follows: the branch moves it to Active, "onde parei" becomes its 
     await box.press('Enter');
     await expect.poll(() => fake.comments.get(102)?.map((comment) => comment.text).join(' ') ?? '', { timeout: 10_000 }).toContain('Achei a consulta lenta; falta o índice.');
 
-    // A few seconds on it, then the person moves to another task: the time on this one goes to the card's hours.
+    // A few seconds on it, then the person moves to another task's branch: the corner asks where they stopped on this one.
     await window.waitForTimeout(3500);
     await checkout(clone, 'feature/ajuste-rodape');
-    await expect.poll(async () => (await keptState(dataDir)).focus?.taskId, { timeout: 8000 }).toBe('t-local');
+    await expect(corner).toContainText('Agora: Ajuste do rodapé');
+    const left = corner.getByRole('textbox', { name: 'Onde você parou em "Tela de extrato lenta"?' });
+    await expect(left).toHaveValue('Achei a consulta lenta; falta o índice.');
+    await left.fill('Índice criado; falta medir de novo.');
+    await left.press('Enter');
+    await expect.poll(async () => (await keptState(dataDir)).tasks.find((each) => each.id === 't-102')?.stoppedAt?.note, { timeout: 8000 }).toBe('Índice criado; falta medir de novo.');
+    // The same comment of the day, changed: not a second one.
+    await expect.poll(() => fake.comments.get(102)?.at(-1)?.text ?? '', { timeout: 10_000 }).toContain('Índice criado; falta medir de novo.');
+    expect(fake.comments.get(102)).toHaveLength(1);
+
+    // The time on it went to the card's hours.
     await expect.poll(() => Number(card().fields['Microsoft.VSTS.Scheduling.CompletedWork']), { timeout: 10_000 }).toBeGreaterThan(1);
     expect(Number(card().fields['Microsoft.VSTS.Scheduling.RemainingWork'])).toBeLessThan(4);
+
+    // "Concluir" says first where the card goes (a bug here has no "Resolved": it closes), and moves it with the second click.
+    await window.evaluate(() => {
+      location.hash = '#tarefa-102';
+    });
+    await window.getByRole('button', { name: 'Concluir: Tela de extrato lenta' }).click();
+    const asking = window.getByRole('group', { name: 'Concluir: Tela de extrato lenta' });
+    await expect(asking).toContainText('O card 102 vai de Active para Closed no Azure.');
+    await asking.getByRole('button', { name: 'Concluir' }).click();
+    await expect.poll(() => card().fields['System.State'], { timeout: 10_000 }).toBe('Closed');
+    await expect.poll(async () => (await keptState(dataDir)).tasks.find((each) => each.id === 't-102')?.stage, { timeout: 8000 }).toBe('done');
+
     // Each change went only if the card was still as read.
     const changes = fake.calls.filter((call) => call.method === 'PATCH' && call.path.endsWith('/workitems/102'));
-    expect(changes.length).toBeGreaterThanOrEqual(2);
+    expect(changes.length).toBeGreaterThanOrEqual(3);
     expect(changes.every((call) => JSON.parse(call.body ?? '[]')[0]?.op === 'test')).toBe(true);
   } finally {
     await closeApp(launched);

@@ -2,7 +2,9 @@ import type { Snapshot } from '../api';
 import type { NoticeState } from '../desktop';
 import type { CapturedImage, Task } from '../domain';
 import { t } from '../textos';
+import { firstStepText, whyText } from '../format/next';
 import { canUndo } from './auto';
+import { suggestNext } from './next';
 import { tasksToOffer } from './pending';
 
 /**
@@ -132,4 +134,56 @@ export function cardsArrived(before: Pick<Snapshot, 'tasks'>, after: Pick<Snapsh
   if (before.tasks === after.tasks) return [];
   const known = new Set(before.tasks.map((task) => task.id));
   return after.tasks.filter((task) => !known.has(task.id) && task.card?.arrivedAt).map((task) => task.id);
+}
+
+/* --------------------------------------------- the task the person is on */
+
+/** What a notice about the task the person is on is about; what it says is worked out from the data each time. */
+export type FocusSeed =
+  /** The person switched to `taskId` (by its branch); `leftId` is the task left behind. */
+  | { kind: 'switched'; taskId: string; leftId?: string }
+  /** The task was paused: someone called, or a meeting began. */
+  | { kind: 'stopped'; taskId: string; for: 'called' | 'meeting' }
+  /** Back after a long while: go back to it? */
+  | { kind: 'back'; taskId: string }
+  /** Where to start: the best task now, past the ones skipped. */
+  | { kind: 'suggest'; skip: string[]; freeMinutes?: number; checkedOut?: string[] };
+
+const plainNotice = (id: string, task: { id: string; title: string }): Omit<NoticeState, 'focus'> => ({
+  id,
+  stage: 'focus',
+  text: '',
+  tasks: [],
+  needsText: false,
+  canUndo: false,
+  task: { id: task.id, title: task.title },
+});
+
+/** The notice about the task the person is on; `null` when there is nothing left to say. */
+export function focusNoticeOf(snapshot: Snapshot, seed: FocusSeed, now: Date): NoticeState | null {
+  if (seed.kind === 'suggest') {
+    const suggestion = suggestNext(snapshot, now, { skip: seed.skip, ...(seed.freeMinutes === undefined ? {} : { freeMinutes: seed.freeMinutes }), ...(seed.checkedOut ? { checkedOut: new Set(seed.checkedOut) } : {}) });
+    const task = suggestion && snapshot.tasks.find((candidate) => candidate.id === suggestion.taskId);
+    if (!suggestion || !task) return null;
+    return {
+      ...plainNotice(`focus:suggest:${task.id}`, task),
+      focus: { kind: 'suggest', task: { id: task.id, title: task.title }, why: whyText(suggestion.reasons, now), ...(suggestion.firstStep ? { firstStep: firstStepText(suggestion.firstStep) } : {}) },
+    };
+  }
+  const task = snapshot.tasks.find((candidate) => candidate.id === seed.taskId);
+  if (!task) return null;
+  const about = { id: task.id, title: task.title };
+  if (seed.kind === 'switched') {
+    const left = seed.leftId ? snapshot.tasks.find((candidate) => candidate.id === seed.leftId) : undefined;
+    const moved = task.board?.moved && task.cardId !== undefined && task.card?.state === task.board.moved.to ? { cardId: task.cardId, from: task.board.moved.from, to: task.board.moved.to } : undefined;
+    return {
+      ...plainNotice(`focus:switched:${task.id}`, task),
+      focus: { kind: 'switched', task: about, ...(left ? { left: { id: left.id, title: left.title, ...(left.stoppedAt ? { note: left.stoppedAt.note } : {}) } } : {}), ...(moved ? { moved } : {}) },
+    };
+  }
+  const note = task.stoppedAt?.note;
+  return {
+    ...plainNotice(`focus:${seed.kind}:${task.id}`, task),
+    focus: { kind: seed.kind, task: about, ...(note ? { note } : {}), ...(seed.kind === 'stopped' ? { stoppedFor: seed.for } : {}) },
+  };
 }

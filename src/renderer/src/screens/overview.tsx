@@ -2,13 +2,15 @@ import { ChevronRight, FolderOpen, Inbox } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Snapshot } from '@shared/api';
-import { dayAndTime, longDate, timeAgo } from '@shared/format/dates';
+import { dayAndTime, longDate, timeAgo, whenWas } from '@shared/format/dates';
+import { parseLocalDate } from '@shared/rules/time';
 import { buildOverview } from '@shared/rules/overview';
 import type { AttentionItem, Overview } from '@shared/rules/overview';
 import { openPendingCount } from '@shared/rules/pending';
 import { taskRoute } from '@shared/routes';
 import type { Route } from '@shared/routes';
 import { QuickCapture } from '@/components/capture';
+import { NowCard } from '@/components/now';
 import { OpenPendingList } from '@/components/pending';
 import { Button, EmptyNote, Panel, ScreenHeader, ToneIcon } from '@/components/kit';
 import type { Tone } from '@/components/kit';
@@ -22,8 +24,8 @@ import { t } from '@/textos';
  * Everything else has its own screen.
  */
 
-/** How many lines "needs you now" shows before asking to see the rest. */
-const ATTENTION_AT_A_GLANCE = 5;
+/** How many lines "needs you now" shows before asking to see the rest: few, so the first ones count. */
+const ATTENTION_AT_A_GLANCE = 3;
 
 function SectionHeader({ id, title, count, note }: { id: string; title: string; count?: number; note?: ReactNode }): ReactNode {
   return (
@@ -58,11 +60,11 @@ function attentionLine(
       return { title: task.title, reason: a.promotionToday(t.environment[item.environment], time), to };
     }
     case 'overdue':
-      return { title: task.title, reason: a.overdue(item.days), to };
+      return { title: task.title, reason: a.overdue(task.dueOn ? whenWas(parseLocalDate(task.dueOn), now) : ''), to };
     case 'due-soon':
       return { title: task.title, reason: a.dueSoon(item.days), to };
     case 'stalled':
-      return { title: task.title, reason: a.stalled(item.days), to };
+      return { title: task.title, reason: a.stalled(whenWas(new Date(task.lastActivityAt), now)), to };
     case 'client-waiting':
       return { title: task.title, reason: a.clientWaiting(item.days), to };
     case 'client-rejected':
@@ -84,7 +86,8 @@ function Attention({ overview, snapshot, now }: { overview: Overview; snapshot: 
   const [showAll, setShowAll] = useState(false);
   const lines = overview.attention.flatMap((item) => {
     const line = attentionLine(item, snapshot, now);
-    return line ? [{ ...line, tone: SEVERITY_TONE[item.severity] }] : [];
+    // Late is something to deal with, not an alarm: red is for what broke.
+    return line ? [{ ...line, tone: item.kind === 'overdue' ? 'warn' : SEVERITY_TONE[item.severity] }] : [];
   });
   const shown = showAll ? lines : lines.slice(0, ATTENTION_AT_A_GLANCE);
   const hidden = lines.length - shown.length;
@@ -215,6 +218,7 @@ export function OverviewScreen(): ReactNode {
   return (
     <>
       <ScreenHeader title={t.overview.title} intro={longDate(now)} />
+      <NowCard />
       <div className="flex flex-col gap-2.5">
         <QuickCapture />
         {overview.newRequests > 0 ? (

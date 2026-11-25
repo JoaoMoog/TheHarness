@@ -46,6 +46,7 @@ if (role === 'overlay') {
     makeTask: () => ipcRenderer.send(CHANNELS.noticeMakeTask),
     chooseSystem: (systemId) => ipcRenderer.send(CHANNELS.noticeChooseSystem, String(systemId)),
     openTask: () => ipcRenderer.send(CHANNELS.noticeOpenTask),
+    focus: (answer) => ipcRenderer.send(CHANNELS.noticeFocus, answer),
     keep: () => ipcRenderer.send(CHANNELS.noticeKeep),
     discard: () => ipcRenderer.send(CHANNELS.noticeDiscard),
     setText: (text) => ipcRenderer.send(CHANNELS.noticeText, String(text)),

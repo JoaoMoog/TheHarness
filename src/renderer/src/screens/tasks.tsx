@@ -14,9 +14,10 @@ import type { Tone } from '@/components/kit';
 import { useApp, useStartTask, useSystemFilter } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
+import { ConcludeButton } from '@/components/now';
 
 export function dueText(due: DueInfo): string {
-  if (due.days < 0) return t.tasks.due.overdue(-due.days);
+  if (due.days < 0) return t.tasks.due.overdue(due.day);
   if (due.days === 0) return t.tasks.due.today;
   if (due.days === 1) return t.tasks.due.tomorrow;
   return t.tasks.due.on(due.day);
@@ -57,7 +58,7 @@ function Requester({ name }: { name: string }): ReactNode {
 }
 
 function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem: boolean }): ReactNode {
-  const { api, snapshot, features, notify } = useApp();
+  const { snapshot, features, notify } = useApp();
   const start = useStartTask();
   const system = snapshot.systems.find((candidate) => candidate.id === task.systemId);
   const waiting = task.stage === 'todo';
@@ -66,11 +67,8 @@ function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem
   // A task that follows a card moves in Azure, until the app can move cards itself.
   const followsAzure = task.card !== undefined && !features.cardsMove;
 
-  async function finish(): Promise<void> {
-    // A card task's card moves too, as the task screen shows before.
-    await api.concludeTask(task.id);
-    notify(pending > 0 ? t.local.finishedWithPending(pending) : t.local.finished);
-  }
+  const finished = (): void => notify(pending > 0 ? t.local.finishedWithPending(pending) : t.local.finished);
+  const on = snapshot.focus?.taskId === task.id;
 
   return (
     <article
@@ -92,6 +90,12 @@ function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem
         <a href={hrefFor(taskRoute(task))} className="card-link min-w-0 flex-1">
           {task.title}
         </a>
+        {on ? (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-accent px-1.5 py-0.5 text-xs font-semibold text-accent-foreground">
+            <span aria-hidden className="size-1.5 rounded-full bg-success" />
+            {t.now.on}
+          </span>
+        ) : null}
         {!labelled && task.requestedBy ? <Requester name={task.requestedBy} /> : null}
       </h3>
 
@@ -129,9 +133,7 @@ function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem
         </Button>
       ) : features.pipelines ? null : (
         // Without pipelines nothing else can tell that the task is over.
-        <Button size="sm" className="w-full" aria-label={t.local.finishNamed(task.title)} onClick={finish}>
-          {t.local.finish}
-        </Button>
+        <ConcludeButton task={task} size="sm" className="w-full" onDone={finished} />
       )}
     </article>
   );

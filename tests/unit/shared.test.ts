@@ -78,7 +78,9 @@ describe('dates the way people say them', () => {
   });
 
   it('grades a due date by how close it is', () => {
-    expect(dueInfo('2026-11-24', NOW)).toMatchObject({ days: -1, tone: 'danger' });
+    // Late is something to deal with, not an alarm: the same amber, and the day it was.
+    expect(dueInfo('2026-11-24', NOW)).toMatchObject({ days: -1, tone: 'warning', day: 'ontem' });
+    expect(dueInfo('2026-11-23', NOW)).toMatchObject({ days: -2, day: 'segunda' });
     expect(dueInfo('2026-11-25', NOW)).toMatchObject({ days: 0, tone: 'warning', day: 'hoje' });
     expect(dueInfo('2026-11-26', NOW)).toMatchObject({ days: 1, tone: 'warning', day: 'amanhã' });
     expect(dueInfo('2026-11-27', NOW)).toMatchObject({ days: 2, tone: 'neutral', day: 'sexta' });

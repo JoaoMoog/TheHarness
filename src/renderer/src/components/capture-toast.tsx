@@ -120,6 +120,8 @@ export function CaptureToast({ state, onText, onAttach, onKeep, onDiscard, onUnd
   }
 
   const { stage, task } = state;
+  // A notice about the task the person is on has its own card (`FocusToast`).
+  if (stage === 'focus') return null;
   const heading = {
     saved: { icon: <CircleCheck aria-hidden className="size-4 shrink-0 text-success" />, text: state.needsText ? t.pick.savedPrintOnly : t.pick.saved },
     working: { icon: <LoaderCircle aria-hidden className="size-4 shrink-0 animate-spin text-primary" />, text: t.notice.working },

@@ -69,8 +69,17 @@ export interface DueInfo {
 export function dueInfo(dueOn: string, now: Date): DueInfo {
   const date = parseLocalDate(dueOn);
   const days = calendarDaysBetween(now, date);
-  const tone: DueTone = days < 0 ? 'danger' : days <= 1 ? 'warning' : 'neutral';
-  return { days, tone, day: dayLabel(date, now) };
+  // Late is something to deal with, not an alarm: red is kept for what broke.
+  const tone: DueTone = days <= 1 ? 'warning' : 'neutral';
+  return { days, tone, day: days < 0 ? whenWas(date, now) : dayLabel(date, now) };
+}
+
+/** A day gone by, the way people say it: "ontem", "segunda", "18/11". */
+export function whenWas(date: Date, now: Date): string {
+  const days = calendarDaysBetween(now, date);
+  if (days === -1) return 'ontem';
+  if (days < -1 && days > -7) return weekday(date);
+  return days === 0 ? 'hoje' : shortDate(date);
 }
 
 /** "Quarta-feira, 25 de novembro". */

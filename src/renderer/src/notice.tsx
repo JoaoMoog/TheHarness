@@ -1,10 +1,20 @@
-import '@fontsource-variable/inter';
-import './styles/app.css';
-import { StrictMode, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
-import { createRoot } from 'react-dom/client';
-import type { NoticeState } from '@shared/desktop';
-import { CaptureToast, NOTICE_MS, UNDO_MS } from '@/components/capture-toast';
+import "@fontsource-variable/inter";
+import "./styles/app.css";
+import {
+  StrictMode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import type { ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import type { NoticeState } from "@shared/desktop";
+import { CaptureToast, NOTICE_MS, UNDO_MS } from "@/components/capture-toast";
+import { FocusToast, chime } from "@/components/focus-toast";
+
+/** A notice that asks for a line (where the person stopped) waits longer before leaving. */
+const ASKING_MS = 25_000;
 
 /**
  * The page inside the little window the installed app opens in a corner of
@@ -40,20 +50,35 @@ function Notice(): ReactNode {
   // It leaves on its own, unless the person is on it, or the app is still reading the request.
   // Each new stage (and the end of the reading of the code) gets its own time on show.
   const id = state?.id;
-  const moment = state ? `${state.stage}:${state.prevalidation?.status ?? ''}` : '';
-  const working = state?.stage === 'working';
-  const quick = filed && state?.stage === 'follow-up';
+  const moment = state
+    ? `${state.stage}:${state.prevalidation?.status ?? ""}`
+    : "";
+  const working = state?.stage === "working";
+  const quick = filed && state?.stage === "follow-up";
+  const asking =
+    state?.focus?.kind === "stopped" ||
+    (state?.focus?.kind === "switched" && state.focus.left !== undefined);
   useEffect(() => {
     if (id === undefined || paused || working) return;
-    const timer = setTimeout(() => bridge?.keep(), quick ? UNDO_MS : NOTICE_MS);
+    const timer = setTimeout(
+      () => bridge?.keep(),
+      quick ? UNDO_MS : asking ? ASKING_MS : NOTICE_MS,
+    );
     return () => clearTimeout(timer);
-  }, [id, moment, paused, working, quick]);
+  }, [id, moment, paused, working, quick, asking]);
+
+  // A soft sound when a new notice shows up, if the person wants one.
+  const sound = state?.sound === true;
+  useEffect(() => {
+    if (id !== undefined && sound) chime();
+  }, [id, sound]);
 
   // The window is made to fit what is shown.
   useLayoutEffect(() => {
     const element = box.current;
     if (!element) return;
-    const report = (): void => bridge?.resize(Math.ceil(element.getBoundingClientRect().height));
+    const report = (): void =>
+      bridge?.resize(Math.ceil(element.getBoundingClientRect().height));
     report();
     const observer = new ResizeObserver(report);
     observer.observe(element);
@@ -71,29 +96,40 @@ function Notice(): ReactNode {
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
     >
-      <CaptureToast
-        key={state.id}
-        state={state}
-        onText={(text) => bridge?.setText(text)}
-        onAttach={(taskId) => {
-          setFiled(true);
-          bridge?.attach(taskId);
-        }}
-        onUndo={() => {
-          setFiled(false);
-          bridge?.undo();
-        }}
-        onKeep={() => bridge?.keep()}
-        onDiscard={() => bridge?.discard()}
-        onMakeTask={() => bridge?.makeTask()}
-        onChooseSystem={(systemId) => bridge?.chooseSystem(systemId)}
-        onOpenTask={() => bridge?.openTask()}
-      />
+      {/* One notice at a time: about the task the person is on, or about a message just picked. */}
+      {state.stage === "focus" ? (
+        <FocusToast
+          key={state.id}
+          state={state}
+          onAnswer={(answer) => bridge?.focus(answer)}
+          onOpenTask={() => bridge?.openTask()}
+          onClose={() => bridge?.keep()}
+        />
+      ) : (
+        <CaptureToast
+          key={state.id}
+          state={state}
+          onText={(text) => bridge?.setText(text)}
+          onAttach={(taskId) => {
+            setFiled(true);
+            bridge?.attach(taskId);
+          }}
+          onUndo={() => {
+            setFiled(false);
+            bridge?.undo();
+          }}
+          onKeep={() => bridge?.keep()}
+          onDiscard={() => bridge?.discard()}
+          onMakeTask={() => bridge?.makeTask()}
+          onChooseSystem={(systemId) => bridge?.chooseSystem(systemId)}
+          onOpenTask={() => bridge?.openTask()}
+        />
+      )}
     </div>
   );
 }
 
-createRoot(document.getElementById('root')!).render(
+createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <Notice />
   </StrictMode>,

@@ -7,14 +7,16 @@ const section = (page: Page, title: string) =>
 test.describe('the first screen at a glance', () => {
   test('shows what needs me now, what is pending and what I am doing, and nothing else', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Precisa de você agora', 'Pendências', 'Fazendo']);
+    // First the task the person is on; then what needs them, what is pending, what is in hand.
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Agora', 'Precisa de você agora', 'Pendências', 'Fazendo']);
 
     // What blocks a delivery comes first; what is booked for today next.
     const attention = section(page, 'Precisa de você agora');
-    await expect(attention.getByRole('link')).toHaveCount(5);
+    // Three at a glance: few, so the first ones count.
+    await expect(attention.getByRole('link')).toHaveCount(3);
     await expect(attention.getByRole('link').nth(0)).toContainText('approver-web');
     await expect(attention.getByRole('link').nth(2)).toContainText(/Subida para Homologação marcada para hoje às \d\d:\d\d/);
-    await attention.getByRole('button', { name: 'Ver mais 3' }).click();
+    await attention.getByRole('button', { name: 'Ver mais 5' }).click();
     await expect(attention.getByRole('link')).toHaveCount(8);
     // A card that just came in from Azure, and a question the AI left to ask.
     await expect(attention.getByRole('link', { name: /Aviso de pagamento recusado/ })).toContainText('Card novo chegou do Azure');

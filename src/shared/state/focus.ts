@@ -11,11 +11,13 @@ import type { ChangeContext } from './transitions';
  * ends is kept on the task. A card task's minutes also wait to go to the card.
  */
 
-/** The picture without the task the person is on, or the one they paused. */
+/**
+ * The picture without the task the person is on, or the one they paused. The
+ * key stays, with nothing in it: a picture merged over the last one (as the
+ * sample does) loses it too.
+ */
 function without<K extends 'focus' | 'paused'>(snapshot: Snapshot, key: K): Snapshot {
-  if (!(key in snapshot)) return snapshot;
-  const { [key]: _gone, ...rest } = snapshot;
-  return rest as Snapshot;
+  return snapshot[key] === undefined ? snapshot : { ...snapshot, [key]: undefined };
 }
 
 /** The stretch under way ends at `end`: it is kept on the task, and the task is no longer the one. */

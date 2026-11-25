@@ -147,6 +147,8 @@ test.describe('the pre-validation and the second brain', () => {
 
   test('a new card is pre-validated with one click, and the result is on the task', async ({ page }) => {
     await page.goto('/');
+    // Three lines at a glance; the card that came in is further down.
+    await page.getByRole('button', { name: /Ver mais/ }).click();
     await page.getByRole('link', { name: /Aviso de pagamento recusado/ }).click();
     const panel = page.getByRole('region', { name: 'Pré-validação' });
     await expect(panel).toContainText('A IA lê o código de portal-api, portal-web, portal-conciliacao');

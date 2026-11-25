@@ -3,8 +3,9 @@ import { BrowserWindow, ipcMain, screen } from 'electron';
 import type { Display } from 'electron';
 import type { Snapshot } from '@shared/api';
 import { CHANNELS, ROLE_ARGUMENT } from '@shared/desktop';
-import type { NoticeState } from '@shared/desktop';
-import { cardsArrived, noticeStateOf, readByAutomatic } from '@shared/rules/notice';
+import type { FocusAnswer, NoticeState } from '@shared/desktop';
+import { cardsArrived, focusNoticeOf, noticeStateOf, readByAutomatic } from '@shared/rules/notice';
+import type { FocusSeed } from '@shared/rules/notice';
 import { data } from '../data';
 import { loadPage } from '../pages';
 
@@ -26,8 +27,12 @@ const PUSH_EVERY_MS = 200;
 let window: BrowserWindow | null = null;
 let listening = false;
 let pageReady = false;
-/** The message on show, and which screen its corner is on; or, alone, where messages picked again already are. */
-let shown: { id: string; display: Display; already?: string } | null = null;
+/**
+ * The message on show, and which screen its corner is on; or, alone, where
+ * messages picked again already are; or what is said about the task the
+ * person is on.
+ */
+let shown: { id: string; display: Display; already?: string; focus?: FocusSeed } | null = null;
 
 /** What opens the app on a task; the app's window is not this file's to know. */
 let openTask: (taskId: string) => void = () => undefined;
@@ -36,8 +41,11 @@ let lastPush = 0;
 
 function stateNow(): NoticeState | null {
   if (!shown) return null;
-  if (shown.already !== undefined) return { id: '', stage: 'already', text: '', tasks: [], needsText: false, canUndo: false, already: shown.already };
-  return noticeStateOf(data().getSnapshot(), shown.id);
+  const snapshot = data().getSnapshot();
+  const sound = snapshot.settings.sound;
+  if (shown.already !== undefined) return { id: '', stage: 'already', text: '', tasks: [], needsText: false, canUndo: false, already: shown.already, sound };
+  const state = shown.focus ? focusNoticeOf(snapshot, shown.focus, new Date()) : noticeStateOf(snapshot, shown.id);
+  return state ? { ...state, sound } : null;
 }
 
 /** Something changed in the data: the notice shows it, a moment later at most. */
@@ -153,6 +161,37 @@ function listen(): void {
     await data().editInboxItem(id, { text: String(text) });
     push();
   });
+  // About the task the person is on: what is acted on is what the app sees now, never what the page says.
+  act(CHANNELS.noticeFocus, async (_id, argument, state) => {
+    const seed = shown?.focus;
+    const answer = argument as FocusAnswer | null;
+    if (!seed || !answer || typeof answer !== 'object') return;
+    if (answer.kind === 'stopped') {
+      const taskId = seed.kind === 'switched' ? seed.leftId : seed.kind === 'suggest' ? undefined : seed.taskId;
+      const note = typeof answer.note === 'string' ? answer.note.trim() : '';
+      if (taskId && note) await data().saveStoppedNote(taskId, note);
+      hideNotice();
+    } else if (answer.kind === 'undo-move' && seed.kind === 'switched') {
+      await data().undoCardMove(seed.taskId);
+      push();
+    } else if (answer.kind === 'resume' && seed.kind === 'back') {
+      await data().resumeFocus();
+      hideNotice();
+    } else if (answer.kind === 'start' && seed.kind === 'suggest' && state?.task) {
+      await data().focusTask(state.task.id);
+      hideNotice();
+    } else if (answer.kind === 'another' && shown) {
+      // Something else: the next suggestion, past this one.
+      const skip = seed.kind === 'suggest' ? [...seed.skip, ...(state?.task ? [state.task.id] : [])] : [seed.taskId];
+      shown = { ...shown, focus: { kind: 'suggest', skip } };
+      push();
+    }
+  });
+}
+
+/** Shows a notice about the task the person is on, in the corner of the screen the mouse is on. */
+export function showFocus(seed: FocusSeed): void {
+  show({ id: `focus-${seed.kind}-${Date.now()}`, display: screen.getDisplayNearestPoint(screen.getCursorScreenPoint()), focus: seed });
 }
 
 function create(): BrowserWindow {
@@ -176,6 +215,8 @@ function create(): BrowserWindow {
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
       additionalArguments: [`${ROLE_ARGUMENT}notice`],
+      // The soft sound, when the person turned it on, plays without a click first.
+      autoplayPolicy: 'no-user-gesture-required',
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
