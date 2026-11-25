@@ -19,6 +19,7 @@ import { createServices, stopServices } from './connect';
 import { keepGoingAfterErrors } from './errors';
 import { keepImage, registerImageScheme, serveImages, sweepImages } from './images';
 import { loadPage } from './pages';
+import { followBranches } from './branches';
 import { keepFocusHonest } from './focus';
 import { configureDataLocation, diagnosticsDir } from './paths';
 import { keepShortcutsAlive, registerShortcut, releaseShortcuts, unregisterShortcut } from './shortcuts';
@@ -475,7 +476,11 @@ if (!app.requestSingleInstanceLock()) {
       }
     }
     // The time on the task the person is on stops when they leave, and starts again when they are back soon.
-    if (!isSmokeRun) keepFocusHonest();
+    if (!isSmokeRun) {
+      keepFocusHonest();
+      // Checking out a task's branch makes it the one the person is on.
+      followBranches();
+    }
     if (isSmokeRun) void runSmokeCheck(window);
 
     app.on('activate', () => {
