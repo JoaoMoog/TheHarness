@@ -22,13 +22,16 @@ O app está sendo feito em rodadas pequenas, cada uma para você testar.
 | 3 · Visual novo (0.4.1) | Azul no estilo do BTG Pactual, letras Manrope e Inter, componentes do shadcn/ui. Tudo funciona igual à 0.4.0 | para testar |
 | 4 · Automático (0.5.0) | Várias mensagens de uma vez; a IA de verdade escreve a tarefa e lê o código (pré-validação); o Automático faz isso sozinho; o aviso acompanha até o fim; telas sem passos manuais; correções viram notas no Cérebro | para testar |
 | 5 · Cards do Azure (0.6.0) | Seus cards viram tarefas (confere a cada 5 minutos); card novo pré-validado sozinho; "Criar card" com um clique | para testar |
+| 6 · Agora (0.7.0) | A tarefa atual sempre à vista, trocando sozinha pela branch; "onde parei" perguntado ao sair; o tempo em cada tarefa; o card no Azure acompanha (estado ao começar, comentário, horas, concluir com prévia); "Por onde começo?"; som opcional | para testar |
+| 7 · Reuniões (0.8.0) | Calendário do Microsoft 365; horários livres; pausa e volta nas reuniões | a fazer |
 | Depois | Branches, pipelines, subidas, homologação, VS Code | a fazer |
 
 O app instalado trabalha com **os seus dados**, guardados no seu computador. Ele
 só fala com o Azure DevOps e com o GitHub Copilot depois que você conecta. No
-Azure, ele lê, e só escreve um card quando você clica em **Criar card**. O que
-ainda não funciona de verdade (branches, pipelines, subidas) não aparece nele; o
-desenho dessas telas está no protótipo, com dados de exemplo.
+Azure, ele lê; nos seus cards, escreve o estado ao começar, o "onde parei" e as
+horas, e cria um card quando você clica em **Criar card**. O que ainda não
+funciona de verdade (branches, pipelines, subidas) não aparece nele; o desenho
+dessas telas está no protótipo, com dados de exemplo.
 
 ## Instalar no Windows
 
@@ -144,6 +147,69 @@ de entrada antiga.
    Se algo ficar em "Precisa de atenção", **Gerar diagnóstico** e me mande o
    `conexoes.json`.
 
+## Agora (0.7.0)
+
+**Uma tarefa "Agora", sempre à vista.** Ela fica no topo do app ("Limite do PIX ·
+1 h 05", com Pausar) e no topo da Visão geral, com o tempo de hoje e o "onde
+parei".
+
+- **Troca sozinha pela branch.** Ao trocar para `feature/4521-…`, o card 4521 vira
+  "Agora". Vale o número do card no nome (`bugfix/AB#4521`, `users/ana/4521-…`)
+  e só quando dá exatamente uma tarefa. Abrir o app numa branch não troca nada.
+  Também dá para marcar à mão: **Fazer agora**, na tarefa, ou **Começar**.
+- **Pergunta onde você parou.** Ao trocar de tarefa, o aviso do canto diz
+  "Agora: …" e pergunta "Onde você parou em …?" da anterior, já com o último
+  texto. Enter guarda. **Pausar** (e o atalho **Ctrl+Alt+O**, de qualquer janela)
+  para o tempo e pergunta o mesmo.
+- **O tempo conta sozinho**, só com o computador em uso: para ao bloquear a
+  tela, ao suspender e depois de 15 minutos sem mexer, e volta sozinho se você
+  voltar em até 30 minutos. Na tarefa: "Hoje 1 h 20 · no total 6 h 40".
+
+**O card acompanha você** (com o Azure conectado):
+
+- **Começar** leva o card ao primeiro estado "em andamento" do tipo dele
+  (Active, por exemplo). O aviso mostra "O card 4521 foi para Active" e tem
+  **Desfazer**. O app nunca move um card para trás sozinho.
+- O **"onde parei"** vira um comentário no card: um por dia, atualizado ao longo
+  do dia.
+- As **horas** vão para o card de 15 em 15 minutos (trabalho feito sobe,
+  restante desce), quando o tipo do card tem esses campos; senão, ficam no
+  Harness, e a tarefa avisa.
+- **Concluir** mostra antes para onde o card vai ("O card 4521 vai de Active para
+  Resolved") e move no segundo clique. Um card resolvido conta como concluído
+  para você; se alguém reabrir, a tarefa volta.
+- Cada mudança fica anotada antes de ir ao Azure, vai uma vez só e só se o card
+  ainda estiver como foi lido. Sem rede, espera a próxima leitura. Se o Azure
+  recusar (uma regra do projeto), a tarefa mostra o que ele disse.
+
+**Por onde começo?** Sem tarefa "Agora", o topo da Visão geral (e a bandeja do
+Windows) sugere uma tarefa, diz por que em palavras simples e o primeiro passo.
+Pesa a subida marcada para hoje, o prazo, a urgência, o que você já começou (e a
+branch aberta), as pendências, as dúvidas para mandar e o tamanho da tarefa
+diante do tempo que sobra no seu dia. Com "Fazendo" no seu limite, sugere
+terminar uma antes. **Outra sugestão** passa para a próxima.
+
+Em **Ajustes → Tarefa atual**: seguir a branch, comentário e horas no card, o
+atalho de pausa, o seu horário e o **som nos avisos** (desligado até você ligar).
+
+### Roteiro de teste da 0.7.0
+
+1. **Instale por cima da 0.6.0.** Seus dados continuam lá.
+2. **Pela branch.** No terminal ou no VS Code, troque para a branch de um card
+   seu (com o número no nome). Em alguns segundos: "Agora: …" no aviso do canto
+   e no topo do app, e o card vai para "em andamento" no Azure.
+3. **Onde parei.** Troque para a branch de outro card. Responda "Onde você parou
+   em …?" e confira o comentário no primeiro card.
+4. **Horas.** Depois de 15 minutos numa tarefa de card, troque de tarefa e
+   confira as horas do card no Azure.
+5. **Por onde começo?** Pause (Ctrl+Alt+O) e veja a sugestão na Visão geral e na
+   bandeja. **Outra sugestão** e **Começar**.
+6. **Concluir.** Numa tarefa de card, **Concluir**: confira a prévia e o card no
+   Azure depois.
+7. **Me conte:** se o card foi para o estado certo, se o Azure recusou algo (o
+   texto aparece na tarefa), se o tipo dos seus cards tem horas, e se a
+   sugestão fez sentido.
+
 ## Cards do Azure (0.6.0)
 
 **Seus cards viram tarefas.** Os cards atribuídos a você, nos projetos dos seus
@@ -192,7 +258,7 @@ Administração**, onde dá para corrigir à mão, como num arquivo `.env`.
 
 | Conexão | Como entra | O que precisa |
 |---|---|---|
-| Azure DevOps | Pelo **Azure CLI** (`az`): usa o login que você já tem; se precisar, abre o login da Microsoft com o MFA do cliente. O app descobre sozinho o diretório (tenant) pelo endereço da organização. | O Azure CLI instalado. Se o cliente bloquear o `az`, um token pessoal (PAT) em Administração, com leitura de Code, Work Items, Project e Build. |
+| Azure DevOps | Pelo **Azure CLI** (`az`): usa o login que você já tem; se precisar, abre o login da Microsoft com o MFA do cliente. O app descobre sozinho o diretório (tenant) pelo endereço da organização. | O Azure CLI instalado. Se o cliente bloquear o `az`, um token pessoal (PAT) em Administração, com leitura de Code, Project e Build, e **leitura e escrita** de Work Items (o card acompanha você). |
 | Repositórios | O app procura os clones na pasta de `PASTA_REPOSITORIOS` ou nos lugares de costume (`source\repos`, `C:\src`…) e liga cada um ao do Azure. | Nada. |
 | GitHub Copilot | Usa o login que você já tem (GitHub CLI ou um "Conectar" anterior). Senão, abre o login do GitHub no navegador; se o navegador não voltar para o app, **Usar um código**. Por último, um token em Administração. | Licença do Copilot da consultoria, com a política **Copilot CLI** ligada. |
 
@@ -293,7 +359,8 @@ Tudo em `%LOCALAPPDATA%\Harness`, no seu computador.
 | `motor\copilot\` | O motor do Copilot baixado (uns 370 MB). Pode apagar: ele é baixado de novo no próximo Conectar. |
 
 O que sai do computador: as chamadas de leitura ao Azure DevOps, o card que
-você criar com **Criar card**, e, ao GitHub Copilot, o que a IA precisa para
+você criar com **Criar card**, o estado, o "onde parei" e as horas dos seus
+cards, e, ao GitHub Copilot, o que a IA precisa para
 escrever a tarefa e pré-validar (veja "Automático"), quando você pede ou com o
 Automático ligado. Os prints não saem.
 
@@ -447,14 +514,15 @@ Três ideias sustentam o resto:
 6. Uma tarefa é um card, com uma pasta no computador e os repositórios daquela
    tarefa já na branch certa. Ao começar, você escolhe os repositórios e pode
    trocar o nome da branch que o app sugere.
-7. O app guarda onde você parou em cada tarefa.
+7. O app guarda onde você parou em cada tarefa, e pergunta quando você sai
+   dela.
 8. Para chegar a um ambiente: Pull Request, depois a pipeline, que você roda
    escolhendo a branch e até qual etapa vai.
 9. Antes de subir, o app confere: tudo enviado, revisão em dia, nenhuma mudança
    de outra tarefa misturada e, para Produção, cliente já aprovou.
-10. Abrir Pull Request, rodar pipeline, mexer em card e avisar o cliente sempre
-   pedem a sua confirmação, com prévia. Criar card é um clique, com a prévia já
-   na tarefa.
+10. Abrir Pull Request, rodar pipeline e avisar o cliente sempre pedem a sua
+   confirmação, com prévia. Criar card é um clique, com a prévia já na tarefa;
+   concluir mostra antes para onde o card vai.
 11. A inteligência artificial só lê: não escreve arquivo, não roda comando e só
    lê o código dos sistemas em que você liberou. Ela trabalha quando você pede,
    ou sozinha com o Automático ligado, dentro do limite do dia.
@@ -468,8 +536,15 @@ Três ideias sustentam o resto:
 15. Toda correção na pré-validação vira nota no Cérebro.
 16. Tokens nunca aparecem de novo e nunca vão para diagnósticos ou registros de
    erro.
-17. No Azure DevOps, o app lê; só escreve um card quando você clica em **Criar
-   card**, e nunca cria o mesmo card duas vezes.
+17. No Azure DevOps, o app lê. Nos seus cards, escreve sozinho só três coisas: o
+   estado ao começar (para "em andamento"), o comentário com o "onde parei" e
+   as horas. Concluir é um clique com prévia; criar card também. Nunca move um
+   card para trás sozinho, nunca manda a mesma mudança duas vezes e nunca
+   sobrescreve o que mudou no card desde a última leitura.
+18. O tempo nas tarefas só conta com o computador em uso: para ao bloquear a
+   tela, ao suspender e depois de 15 minutos sem mexer.
+19. A tarefa "Agora" segue a branch só quando o nome dela aponta para
+   exatamente uma tarefa sua, e só quando você troca de branch.
 
 ## O que havia aqui antes
 

@@ -1201,6 +1201,7 @@ export const t = {
     workdayHint: 'O "Por onde começo?" conta o tempo que sobra até o fim do dia.',
     workdayStart: 'Começa às',
     workdayEnd: 'Termina às',
+    pretendSwitch: 'Simular troca de branch',
     sound: 'Som nos avisos',
     soundHint: 'Um toque curto quando o aviso do canto aparece.',
   },

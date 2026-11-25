@@ -182,11 +182,19 @@ function AutomaticPanel(): ReactNode {
 
 /** What the app does by itself with the task the person is on. */
 function CurrentTaskPanel(): ReactNode {
-  const { api, snapshot, features } = useApp();
+  const { api, snapshot, features, setFocusNotice } = useApp();
   const settings = snapshot.settings;
   const [day, setDay] = useState(settings.workday);
   const ids = { branch: useId(), notes: useId(), hours: useId(), workday: useId(), sound: useId() };
   const save = (patch: Partial<Settings>): void => void api.saveSettings(patch);
+  /** The prototype pretends the person checked out the branch of a card still to do. */
+  async function pretendSwitch(): Promise<void> {
+    const next = snapshot.tasks.find((task) => task.stage === 'todo' && task.card && task.id !== snapshot.focus?.taskId);
+    if (!next) return;
+    const left = snapshot.focus?.taskId;
+    await api.focusTask(next.id, 'branch');
+    setFocusNotice({ kind: 'switched', taskId: next.id, ...(left ? { leftId: left } : {}) });
+  }
   const keepDay = (next: Settings['workday']): void => {
     setDay(next);
     if (/^\d{2}:\d{2}$/.test(next.start) && /^\d{2}:\d{2}$/.test(next.end) && next.start < next.end) save({ workday: next });
@@ -201,7 +209,14 @@ function CurrentTaskPanel(): ReactNode {
         <p className="text-sm text-muted-foreground">{t.settings.currentHint}</p>
       </header>
       <Row title={t.settings.followBranch} hint={t.settings.followBranchHint} titleId={ids.branch}>
-        <Switch checked={settings.followBranch} onChange={(followBranch) => save({ followBranch })} labelledBy={ids.branch} />
+        <div className="flex items-center gap-3">
+          {snapshot.isSampleData ? (
+            <Button size="sm" onClick={() => void pretendSwitch()}>
+              {t.settings.pretendSwitch}
+            </Button>
+          ) : null}
+          <Switch checked={settings.followBranch} onChange={(followBranch) => save({ followBranch })} labelledBy={ids.branch} />
+        </div>
       </Row>
       {features.cardsMove || snapshot.isSampleData ? (
         <>

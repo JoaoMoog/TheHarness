@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import type { FocusSeed } from '@shared/rules/notice';
 import type { ReactNode } from 'react';
 import type { HarnessApi, Snapshot } from '@shared/api';
 import type { CapturedImage, EnvironmentId, Task } from '@shared/domain';
@@ -43,6 +44,9 @@ interface AppState {
   /** The request just picked from the screen, while its corner notice is up. */
   picked: string | null;
   setPicked: (inboxId: string | null) => void;
+  /** Where there is no corner window (the prototype), the notice about the task on shows in the page. */
+  focusNotice: FocusSeed | null;
+  setFocusNotice: (seed: FocusSeed | null) => void;
 }
 
 const AppContext = createContext<AppState | null>(null);
@@ -57,6 +61,7 @@ export function AppProvider({ api, children }: { api: HarnessApi; children: Reac
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [picked, setPicked] = useState<string | null>(null);
+  const [focusNotice, setFocusNotice] = useState<FocusSeed | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60_000);
@@ -87,8 +92,10 @@ export function AppProvider({ api, children }: { api: HarnessApi; children: Reac
       notify,
       picked,
       setPicked,
+      focusNotice,
+      setFocusNotice,
     }),
-    [api, snapshot, features, now, systemId, overlay, close, toasts, notify, picked],
+    [api, snapshot, features, now, systemId, overlay, close, toasts, notify, picked, focusNotice],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

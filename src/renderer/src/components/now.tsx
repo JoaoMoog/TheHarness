@@ -1,15 +1,18 @@
 import { CircleCheck, CirclePause, CirclePlay, LoaderCircle, Play, RefreshCw, TriangleAlert } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
+import type { FocusAnswer } from '@shared/desktop';
 import type { Task } from '@shared/domain';
 import { duration } from '@shared/format/duration';
 import { firstStepText, whyText } from '@shared/format/next';
 import { tasksCheckedOut } from '@shared/rules/branches';
 import { minutesLeftToday, suggestNext } from '@shared/rules/next';
+import { focusNoticeOf } from '@shared/rules/notice';
 import { timeSpent } from '@shared/rules/time-spent';
 import { taskRoute } from '@shared/routes';
 import { Button, Modal, Panel, Pill, TextArea, cx } from '@/components/kit';
 import { Tooltip } from '@/components/ui/tooltip';
+import { FocusToast } from '@/components/focus-toast';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
@@ -230,6 +233,59 @@ export function FocusStrip({ task }: { task: Task }): ReactNode {
       )}
       {pausing ? <PauseDialog task={task} onClose={() => setPausing(false)} /> : null}
     </section>
+  );
+}
+
+/**
+ * Where there is no corner window (the prototype), the notice about the task
+ * the person is on shows in the corner of the page, and does what the window does.
+ */
+export function FocusNoticeInPage(): ReactNode {
+  const { api, snapshot, now, focusNotice, setFocusNotice } = useApp();
+  const state = focusNotice ? focusNoticeOf(snapshot, focusNotice, now) : null;
+  const id = state?.id;
+  useEffect(() => {
+    if (id === undefined) return;
+    const timer = setTimeout(() => setFocusNotice(null), 25_000);
+    return () => clearTimeout(timer);
+  }, [id, setFocusNotice]);
+  if (!focusNotice || !state) return null;
+
+  async function answer(given: FocusAnswer): Promise<void> {
+    const seed = focusNotice;
+    if (!seed) return;
+    if (given.kind === 'stopped') {
+      const taskId = seed.kind === 'switched' ? seed.leftId : seed.kind === 'suggest' ? undefined : seed.taskId;
+      if (taskId && given.note.trim()) await api.saveStoppedNote(taskId, given.note.trim());
+      setFocusNotice(null);
+    } else if (given.kind === 'undo-move' && seed.kind === 'switched') {
+      await api.undoCardMove(seed.taskId);
+    } else if (given.kind === 'resume') {
+      await api.resumeFocus();
+      setFocusNotice(null);
+    } else if (given.kind === 'start' && state?.task) {
+      await api.focusTask(state.task.id);
+      setFocusNotice(null);
+    } else if (given.kind === 'another') {
+      const skip = seed.kind === 'suggest' ? [...seed.skip, ...(state?.task ? [state.task.id] : [])] : [seed.taskId];
+      setFocusNotice({ kind: 'suggest', skip });
+    }
+  }
+
+  return (
+    <div className="pointer-events-auto">
+      <FocusToast
+        key={state.id}
+        state={state}
+        onAnswer={(given) => void answer(given)}
+        onOpenTask={() => {
+          const task = state.task && snapshot.tasks.find((candidate) => candidate.id === state.task?.id);
+          if (task) window.location.hash = hrefFor(taskRoute(task));
+          setFocusNotice(null);
+        }}
+        onClose={() => setFocusNotice(null)}
+      />
+    </div>
   );
 }
 

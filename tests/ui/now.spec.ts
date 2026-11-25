@@ -68,4 +68,18 @@ test.describe('the task the person is on', () => {
     await expect(panel.getByRole('switch', { name: 'Som nos avisos' })).toBeChecked();
     await expect(panel.getByText('Ctrl + Alt + O')).toBeVisible();
   });
+
+  test('the prototype pretends a branch switch: the corner says what is on now, the card moved, and asks where the person stopped', async ({ page }) => {
+    await page.goto('/#ajustes');
+    await page.getByRole('button', { name: 'Simular troca de branch' }).click();
+    const corner = page.getByRole('region', { name: 'Agora' });
+    await expect(corner).toContainText(/^Agora: /);
+    await expect(corner).toContainText(/O card \d+ foi para Active\./);
+    const left = corner.getByRole('textbox', { name: 'Onde você parou em "Limite do PIX por horário"?' });
+    await left.fill('Faltou avisar a Marina.');
+    await left.press('Enter');
+    await expect(corner).toHaveCount(0);
+    await page.goto('/#tarefa-4521');
+    await expect(page.getByText('“Faltou avisar a Marina.”')).toBeVisible();
+  });
 });

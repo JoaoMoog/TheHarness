@@ -31,7 +31,7 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { useApp, useMediaQuery, useSystemFilter } from '@/lib/app';
 import { hrefFor, navigate } from '@/lib/router';
 import { t } from '@/textos';
-import { NowBar } from '@/components/now';
+import { FocusNoticeInPage, NowBar } from '@/components/now';
 
 type Section = Exclude<ScreenId, 'task'>;
 
@@ -315,6 +315,7 @@ function Corner(): ReactNode {
   return (
     <div className="pointer-events-none fixed right-0 bottom-0 z-50 flex max-w-full flex-col items-end gap-2 p-4 pr-[var(--gutter-end)] pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
       <PickedNotice />
+      <FocusNoticeInPage />
       <div role="status" aria-live="polite" className="flex max-w-[26rem] flex-col gap-2">
         {toasts.map((toast) => (
           <p
