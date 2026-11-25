@@ -12,6 +12,7 @@ import type {
   TaskStage,
 } from '../domain';
 import { t } from '../textos';
+import { noteForCard } from './board';
 
 /**
  * Every change a person makes to their own data, as a plain function from one
@@ -264,10 +265,12 @@ export function startTask(snapshot: Snapshot, input: StartTaskInput, context: Ch
   );
 }
 
+/** Where the person stopped. On a card task it also joins today's comment on the card, when the person wants that. */
 export function saveStoppedNote(snapshot: Snapshot, taskId: string, note: string, context: ChangeContext): Snapshot {
-  return changeTask(snapshot, taskId, (task) =>
-    worked({ ...task, stoppedAt: { note, at: context.now } }, t.history.stoppedNote, context.now),
-  );
+  return changeTask(snapshot, taskId, (task) => {
+    const kept = worked({ ...task, stoppedAt: { note, at: context.now } }, t.history.stoppedNote, context.now);
+    return task.card && snapshot.settings.cardNotes ? noteForCard(kept, note, context.now) : kept;
+  });
 }
 
 /* ----------------------------------------------------------------- settings */

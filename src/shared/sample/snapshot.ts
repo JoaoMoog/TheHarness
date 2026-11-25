@@ -126,6 +126,13 @@ const EXTRA_CARD: Partial<Record<string, (now: Date) => Partial<CardInfo>>> = {
 
 /** A task the AI already read, with what the person said about it. */
 const EXTRA: Partial<Record<string, (now: Date) => Partial<Task>>> = {
+  // The task the person is on (see `focus`): a morning stretch today, and an afternoon yesterday.
+  't-4521': (now) => ({
+    time: { stretches: [{ start: moment(now, -1, 14, 10), end: moment(now, -1, 17, 25) }, { start: minutesAgo(now, 190), end: minutesAgo(now, 115) }], earlier: 95 },
+  }),
+  't-4498': (now) => ({
+    time: { stretches: [{ start: moment(now, -1, 9, 30), end: moment(now, -1, 11, 50) }], earlier: 0 },
+  }),
   't-5133': (now) => ({
     prevalidation: {
       runId: 'pv-5133',
@@ -799,6 +806,12 @@ export function buildSampleSnapshot(now: Date): Snapshot {
       maxTasksInProgress: 3,
       tasksFolder: 'D:\\tarefas',
       automatic: false,
+      followBranch: true,
+      cardNotes: true,
+      cardHours: true,
+      sound: false,
+      pauseShortcut: 'Ctrl + Alt + O',
+      workday: { start: '09:00', end: '18:00' },
     },
     variables: variablesOf(
       {
@@ -810,5 +823,7 @@ export function buildSampleSnapshot(now: Date): Snapshot {
       new Set(),
     ),
     brain: sampleBrain(now),
+    // On it for 40 minutes, since the meeting before.
+    focus: { taskId: 't-4521', since: minutesAgo(now, 40), seenAt: minutesAgo(now, 1), how: 'branch' },
   };
 }

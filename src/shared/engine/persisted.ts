@@ -6,15 +6,19 @@ import type {
   BrainNote,
   CardCategory,
   CardInfo,
+  CardNote,
+  CardSync,
   Connection,
   ConnectionId,
   ConnectionMethod,
   Finding,
   FindingSection,
   FindingVerdict,
+  Focus,
   InboxAuto,
   InboxItem,
   InboxSource,
+  Paused,
   PendingItem,
   Prevalidation,
   PrevalidationProblem,
@@ -27,6 +31,7 @@ import type {
   TaskDraft,
   TaskOrigin,
   TaskStage,
+  TaskTime,
 } from '../domain';
 import { featuresOf } from '../rules/features';
 import { variableDef, variablesOf } from '../rules/variables';
@@ -42,7 +47,7 @@ import { TASK_STAGE_ORDER } from '../domain';
  * more step, and old files keep opening.
  */
 
-export const STATE_VERSION = 3;
+export const STATE_VERSION = 4;
 
 /** What is kept of a connection: never a secret, only what the screen shows about it. */
 export interface KeptConnection {
@@ -72,6 +77,10 @@ export interface PersistedState {
   connections: KeptConnection[];
   /** AI credits used, counted by month ("2026-11"); and what Automático spent on its last day. */
   aiUsage: { month: string; used: number; automatic?: AiUsage['automatic'] };
+  /** The task the person is on. Kept so a stretch cut short by a closing app ends where it was last seen. */
+  focus?: Focus;
+  /** The task the person stepped away from. */
+  paused?: Paused;
   /**
    * Keys a newer version of the app wrote and this one does not know. They
    * are written back as they were, so going back and forth loses nothing.
@@ -97,6 +106,12 @@ export const DEFAULT_SETTINGS: Settings = {
   maxTasksInProgress: 3,
   tasksFolder: '',
   automatic: false,
+  followBranch: true,
+  cardNotes: true,
+  cardHours: true,
+  sound: false,
+  pauseShortcut: 'Ctrl + Alt + O',
+  workday: { start: '09:00', end: '18:00' },
 };
 
 export function emptyState(): PersistedState {
@@ -262,6 +277,67 @@ function card(value: unknown): CardInfo | undefined {
 function cardCreation(value: unknown): Task['cardCreation'] {
   if (!isRecord(value) || typeof value['startedAt'] !== 'string' || typeof value['project'] !== 'string' || typeof value['title'] !== 'string') return undefined;
   return { startedAt: value['startedAt'], project: value['project'], title: value['title'] };
+}
+
+/** Stretches of work on a task; one that ends before it starts is not one. */
+function taskTime(value: unknown): TaskTime | undefined {
+  if (!isRecord(value)) return undefined;
+  const stretches = list(value['stretches']).flatMap((entry) =>
+    isRecord(entry) && typeof entry['start'] === 'string' && typeof entry['end'] === 'string' && entry['end'] > entry['start']
+      ? [{ start: entry['start'], end: entry['end'] }]
+      : [],
+  );
+  const earlier = Math.max(0, number(value['earlier']) ?? 0);
+  return stretches.length > 0 || earlier > 0 ? { stretches, earlier } : undefined;
+}
+
+const nullableNumber = (value: unknown): number | null => number(value) ?? null;
+
+function cardNote(value: unknown): CardNote[] {
+  if (!isRecord(value) || typeof value['day'] !== 'string') return [];
+  const lines = list(value['lines']).flatMap((line) =>
+    isRecord(line) && typeof line['note'] === 'string' ? [{ at: text(line['at']), note: line['note'] }] : [],
+  );
+  if (lines.length === 0) return [];
+  return [compact({ day: value['day'], id: number(value['id']), lines, sent: Math.min(lines.length, Math.max(0, Math.trunc(number(value['sent']) ?? 0))) })];
+}
+
+/** What still has to reach the task's card, and what already did. Anything unreadable is left out. */
+function cardSync(value: unknown): CardSync | undefined {
+  if (!isRecord(value)) return undefined;
+  const move = value['move'];
+  const moved = value['moved'];
+  const hours = value['hours'];
+  const sending = isRecord(hours) ? hours['sending'] : undefined;
+  const problem = value['problem'];
+  const notes = list(value['notes']).flatMap(cardNote);
+  const kept = compact<CardSync>({
+    move:
+      isRecord(move) && oneOf(move['why'], ['start', 'done', 'undo'] as const)
+        ? compact({ why: oneOf(move['why'], ['start', 'done', 'undo'] as const) ?? 'start', from: text(move['from']), state: optionalText(move['state']), at: text(move['at'], new Date(0).toISOString()) })
+        : undefined,
+    moved:
+      isRecord(moved) && typeof moved['from'] === 'string' && typeof moved['to'] === 'string'
+        ? { from: moved['from'], to: moved['to'], at: text(moved['at'], new Date(0).toISOString()) }
+        : undefined,
+    hours: isRecord(hours)
+      ? compact({
+          pending: Math.max(0, number(hours['pending']) ?? 0),
+          logged: Math.max(0, number(hours['logged']) ?? 0),
+          sending:
+            isRecord(sending) && number(sending['minutes']) !== undefined && number(sending['rev']) !== undefined
+              ? { minutes: number(sending['minutes']) ?? 0, doneBefore: nullableNumber(sending['doneBefore']), leftBefore: nullableNumber(sending['leftBefore']), rev: number(sending['rev']) ?? 0 }
+              : undefined,
+        })
+      : undefined,
+    notes: notes.length > 0 ? notes : undefined,
+    hoursField: oneOf(value['hoursField'], ['yes', 'no'] as const),
+    problem:
+      isRecord(problem) && typeof problem['said'] === 'string' && oneOf(problem['what'], ['move', 'hours', 'note'] as const)
+        ? { what: oneOf(problem['what'], ['move', 'hours', 'note'] as const) ?? 'move', said: problem['said'], at: text(problem['at'], new Date(0).toISOString()) }
+        : undefined,
+  });
+  return Object.keys(kept).length > 0 ? kept : undefined;
 }
 
 function verdict(value: unknown): FindingVerdict | undefined {
@@ -430,6 +506,8 @@ function task(entry: unknown): Task[] {
       cardCreation: cardCreation(entry['cardCreation']),
       prevalidation: prevalidation(entry['prevalidation']),
       origin: origin(entry['origin']),
+      time: taskTime(entry['time']),
+      board: cardSync(entry['board']),
     } satisfies Task),
   ];
 }
@@ -444,7 +522,38 @@ function settings(value: unknown): Settings {
     maxTasksInProgress: Number.isInteger(limit) && limit >= 1 && limit <= 20 ? limit : DEFAULT_SETTINGS.maxTasksInProgress,
     tasksFolder: text(value['tasksFolder']),
     automatic: value['automatic'] === true,
+    // On unless the person turned them off.
+    followBranch: value['followBranch'] !== false,
+    cardNotes: value['cardNotes'] !== false,
+    cardHours: value['cardHours'] !== false,
+    sound: value['sound'] === true,
+    pauseShortcut: text(value['pauseShortcut'], DEFAULT_SETTINGS.pauseShortcut),
+    workday: workday(value['workday']),
   };
+}
+
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** The working day, as two times of day; anything else is the usual day. */
+function workday(value: unknown): Settings['workday'] {
+  if (!isRecord(value)) return { ...DEFAULT_SETTINGS.workday };
+  const start = text(value['start']);
+  const end = text(value['end']);
+  return CLOCK.test(start) && CLOCK.test(end) && start < end ? { start, end } : { ...DEFAULT_SETTINGS.workday };
+}
+
+const HOWS = ['click', 'branch', 'resume'] as const;
+const WHYS = ['click', 'called', 'away', 'meeting', 'quit'] as const;
+
+/** The task the person was on, when it is still there. */
+function focus(value: unknown, taskIds: ReadonlySet<string>): Focus | undefined {
+  if (!isRecord(value) || typeof value['taskId'] !== 'string' || !taskIds.has(value['taskId']) || typeof value['since'] !== 'string') return undefined;
+  return { taskId: value['taskId'], since: value['since'], seenAt: text(value['seenAt'], value['since']), how: oneOf(value['how'], HOWS) ?? 'click' };
+}
+
+function paused(value: unknown, taskIds: ReadonlySet<string>): Paused | undefined {
+  if (!isRecord(value) || typeof value['taskId'] !== 'string' || !taskIds.has(value['taskId']) || typeof value['at'] !== 'string') return undefined;
+  return { taskId: value['taskId'], at: value['at'], why: oneOf(value['why'], WHYS) ?? 'click' };
 }
 
 function system(entry: unknown): SystemDef[] {
@@ -483,6 +592,8 @@ const KNOWN_KEYS = new Set([
   'azureProjects',
   'connections',
   'aiUsage',
+  'focus',
+  'paused',
 ]);
 
 export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boolean } = {}): PersistedState {
@@ -495,6 +606,7 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
 
   // Version 1 had no variables, notes, connections or credits: they start empty, which is what the readers below do.
   // Version 2 had no origin on tasks, no automatic steps on requests and no Automático: absent, they read as off.
+  // Version 3 had no time on tasks, nothing waiting for the card and no task "right now": absent, they read as none.
   const extra = Object.fromEntries(Object.entries(raw).filter(([key]) => !KNOWN_KEYS.has(key)));
   const usage = raw['aiUsage'];
   const tasks = list(raw['tasks']).flatMap(task);
@@ -517,8 +629,15 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     aiUsage: isRecord(usage)
       ? compact({ month: text(usage['month']), used: number(usage['used']) ?? 0, automatic: automaticUsage(usage['automatic']) })
       : { month: '', used: 0 },
+    ...present('focus', focus(raw['focus'], taskIds)),
+    ...present('paused', paused(raw['paused'], taskIds)),
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
+}
+
+/** `{ key: value }`, or nothing at all when there is no value: what is read back equals what was written. */
+function present<K extends string, V>(key: K, value: V | undefined): Partial<Record<K, V>> {
+  return value === undefined ? {} : ({ [key]: value } as Record<K, V>);
 }
 
 /** What Automático spent, on the day it spent it. */
@@ -592,6 +711,8 @@ export function toSnapshot(
     variables: variablesOf(state.variables, secrets),
     brain: state.brain,
     problems,
+    ...present('focus', state.focus),
+    ...present('paused', state.paused),
   };
 }
 
@@ -633,5 +754,7 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
         : [],
     ),
     aiUsage: compact({ month: monthOf(now), used: snapshot.aiUsage.used, automatic: snapshot.aiUsage.automatic }),
+    ...present('focus', snapshot.focus),
+    ...present('paused', snapshot.paused),
   };
 }

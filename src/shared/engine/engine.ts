@@ -2,6 +2,7 @@ import type { HarnessApi, Snapshot } from '../api';
 import type { AppProblem, ConnectionId } from '../domain';
 import { featuresOf } from '../rules/features';
 import { interruptAll, setSecretPresence } from '../state/connected';
+import { recoverFocus } from '../state/focus';
 import * as change from '../state/transitions';
 import type { ChangeContext, Changed } from '../state/transitions';
 import { autoActions } from './auto';
@@ -75,6 +76,8 @@ const KEPT = [
   'azureProjects',
   'connections',
   'aiUsage',
+  'focus',
+  'paused',
 ] as const satisfies ReadonlyArray<keyof Snapshot>;
 
 let idSequence = 0;
@@ -149,6 +152,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
 
   // Nothing is running when the app starts: a pre-validation left "running" was cut short when it closed. The file says so too.
   update(interruptAll(snapshot, context()));
+  // A stretch of work still under way was cut short too: it ends when it was last seen, not now.
+  update(recoverFocus(snapshot, context()));
 
   const connected = connectedActions({ read: () => snapshot, write: update, context, services });
   const automatic = autoActions({ read: () => snapshot, write: update, context, services, connected });

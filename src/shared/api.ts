@@ -9,8 +9,10 @@ import type {
   Connection,
   EnvironmentId,
   FindingVerdict,
+  Focus,
   InboxItem,
   InboxSource,
+  Paused,
   PendingItem,
   Pipeline,
   PipelineRun,
@@ -50,6 +52,10 @@ export interface Snapshot {
   problems: AppProblem[];
   /** What the app can do right now; see `rules/features`. */
   features: Features;
+  /** The task the person is on right now, when there is one. */
+  focus?: Focus;
+  /** The task the person stepped away from, to come back to. */
+  paused?: Paused;
 }
 
 export interface NewInboxItem {
