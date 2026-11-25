@@ -1,5 +1,6 @@
 import type {
   AzureProject,
+  CardCategory,
   ConnectionMethod,
   ConnectionProblemKind,
   ConnectionStep,
@@ -84,6 +85,30 @@ export interface AzureDiscovery {
   repositories: AzureRepository[];
 }
 
+/** A card assigned to the person, as Azure DevOps has it now. */
+export interface AzureCard {
+  id: number;
+  /** Goes up with every change: a card whose revision did not change was not changed. */
+  rev: number;
+  project: string;
+  /** The area it is filed under, like "Pagamentos\\Squad Boletos". */
+  area: string;
+  type: string;
+  title: string;
+  /** As Azure keeps them: HTML. */
+  description: string;
+  acceptance: string;
+  state: string;
+  /** Where the state is in the card's life, the same in every process (Agile, Scrum, CMMI, a company's own). */
+  category: CardCategory;
+  priority?: number;
+  /** "2026-11-27", when the card has a date. */
+  dueOn?: string;
+  /** The card's page in Azure DevOps. */
+  url: string;
+  changedAt: string;
+}
+
 export interface AzureService {
   /** Signs in the way the variables say: through the Azure CLI, or with the token when one is kept. */
   signIn(input: { org: string; tenantId?: string; step: StepReporter; signal: AbortSignal }): Promise<AzureSignIn>;
@@ -91,6 +116,8 @@ export interface AzureService {
   discover(org: string): Promise<AzureDiscovery>;
   /** A cheap call that proves the connection still works. */
   check(org: string): Promise<void>;
+  /** The cards assigned to the person in these projects, changed in the last 90 days. Read only. */
+  myCards(org: string, projects: string[], signal?: AbortSignal): Promise<AzureCard[]>;
   signOut(): Promise<void>;
 }
 

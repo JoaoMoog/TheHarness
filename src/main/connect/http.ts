@@ -26,6 +26,18 @@ export interface Request {
   /** The value of the Authorization header. */
   auth?: string;
   signal?: AbortSignal;
+  /** GET unless said. */
+  method?: 'GET' | 'POST' | 'PATCH';
+  /** Sent as JSON (or as `contentType`, for a JSON Patch). */
+  body?: unknown;
+  contentType?: string;
+  /**
+   * What may be asked again when Azure says "wait". A read (a GET, or a query
+   * sent by POST) is asked again on 429 and 503. A change only on 429, which
+   * says it was not done: after a 503, or a connection that dropped, it may
+   * have been done, and doing it twice would make two cards.
+   */
+  repeat?: 'read' | 'change';
 }
 
 export interface JsonResponse<T> {
@@ -67,9 +79,16 @@ export function createHttp({ fetch, timeoutMs = TIMEOUT_MS, sleep = wait, onResp
       const signals = [AbortSignal.timeout(timeoutMs), ...(request.signal ? [request.signal] : [])];
       const started = Date.now();
       let response: Response;
+      const method = request.method ?? 'GET';
       try {
         response = await fetch(url, {
-          headers: { Accept: 'application/json', ...(request.auth ? { Authorization: request.auth } : {}) },
+          method,
+          headers: {
+            Accept: 'application/json',
+            ...(request.auth ? { Authorization: request.auth } : {}),
+            ...(request.body === undefined ? {} : { 'Content-Type': request.contentType ?? 'application/json' }),
+          },
+          ...(request.body === undefined ? {} : { body: JSON.stringify(request.body) }),
           signal: AbortSignal.any(signals),
         });
       } catch (error) {
@@ -78,7 +97,8 @@ export function createHttp({ fetch, timeoutMs = TIMEOUT_MS, sleep = wait, onResp
         throw new ConnectError('offline', (error as Error)?.message);
       }
       onResponse?.({ url, status: response.status, ms: Date.now() - started });
-      if ((response.status === 429 || response.status === 503) && attempt < RETRIES) {
+      const read = (request.repeat ?? (method === 'GET' ? 'read' : 'change')) === 'read';
+      if ((response.status === 429 || (response.status === 503 && read)) && attempt < RETRIES) {
         await response.body?.cancel().catch(() => undefined);
         await sleep(retryAfter(response.headers));
         continue;

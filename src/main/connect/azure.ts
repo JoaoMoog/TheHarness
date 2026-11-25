@@ -1,6 +1,6 @@
-import type { AzureProject } from '@shared/domain';
+import type { AzureProject, CardCategory } from '@shared/domain';
 import { ConnectError, isAbort } from '@shared/engine/services';
-import type { AzureDiscovery, AzureRepository, AzureService, AzureSignIn, StepReporter } from '@shared/engine/services';
+import type { AzureCard, AzureDiscovery, AzureRepository, AzureService, AzureSignIn, StepReporter } from '@shared/engine/services';
 import { NeedsLoginError } from './az';
 import type { AzCli } from './az';
 import type { Http } from './http';
@@ -58,6 +58,44 @@ interface RepositoryEntry {
   project?: { id?: string; name?: string };
 }
 
+interface WorkItemEntry {
+  id: number;
+  rev: number;
+  fields?: Record<string, unknown>;
+}
+
+/** The fields of a card the app shows; Azure is asked for these only. */
+const CARD_FIELDS = [
+  'System.Id',
+  'System.TeamProject',
+  'System.AreaPath',
+  'System.WorkItemType',
+  'System.Title',
+  'System.Description',
+  'Microsoft.VSTS.Common.AcceptanceCriteria',
+  'System.State',
+  'Microsoft.VSTS.Common.Priority',
+  'Microsoft.VSTS.Scheduling.TargetDate',
+  'System.ChangedDate',
+];
+
+/** The person's cards in a project, changed in the last 90 days: the newest first. */
+const MY_CARDS =
+  'SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.AssignedTo] = @Me AND [System.ChangedDate] >= @Today - 90 ORDER BY [System.ChangedDate] DESC';
+
+/** Azure reads at most this many cards in one request. */
+const CARDS_PER_READ = 200;
+/** Azure's names for where a state is in a card's life. */
+const CATEGORIES: Readonly<Record<string, CardCategory>> = {
+  Proposed: 'proposed',
+  InProgress: 'in-progress',
+  Resolved: 'resolved',
+  Completed: 'completed',
+  Removed: 'removed',
+};
+
+const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+
 /** The organization's address without a slash at the end. */
 const base = (org: string): string => org.replace(/\/+$/, '');
 
@@ -68,6 +106,30 @@ function accountOf(data: ConnectionData): string {
 }
 
 export function createAzureService({ http, az, pat }: AzureServiceOptions): AzureService {
+  /** What each state of a card type means, per project: read once, they rarely change. */
+  const states = new Map<string, Promise<Map<string, CardCategory>>>();
+
+  /** Where a state is in the card's life. One the app cannot read counts as open: it is never taken for done. */
+  async function categoryOf(at: string, project: string, type: string, state: string, authorization: string, signal?: AbortSignal): Promise<CardCategory> {
+    const key = `${project}\n${type}`;
+    let known = states.get(key);
+    if (!known) {
+      known = http
+        .json<{ value?: Array<{ name?: string; category?: string }> }>(`${at}/${encodeURIComponent(project)}/_apis/wit/workitemtypes/${encodeURIComponent(type)}/states?${API}`, {
+          auth: authorization,
+          signal,
+        })
+        .then(({ data }) => new Map((data.value ?? []).flatMap((entry) => (entry.name && entry.category && CATEGORIES[entry.category] ? [[entry.name, CATEGORIES[entry.category]!] as const] : []))))
+        .catch(() => {
+          // Asked again next time.
+          states.delete(key);
+          return new Map<string, CardCategory>();
+        });
+      states.set(key, known);
+    }
+    return (await known).get(state) ?? 'in-progress';
+  }
+
   /** The CLI's token while it lasts, and the directory it is for. */
   let cached: { token: string; expiresAt: number; tenant?: string } | null = null;
   let tenantInUse: string | undefined;
@@ -179,6 +241,59 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
 
     async check(org) {
       await connectionData(org);
+    },
+
+    async myCards(org, projects, signal) {
+      const at = base(org);
+      const authorization = await auth(signal);
+      const ids: number[] = [];
+      for (const project of projects) {
+        // A query is a read, even sent by POST: it may be asked again when Azure is busy.
+        const { data } = await http.json<{ workItems?: Array<{ id?: number }> }>(`${at}/${encodeURIComponent(project)}/_apis/wit/wiql?$top=500&${API}`, {
+          auth: authorization,
+          signal,
+          method: 'POST',
+          body: { query: MY_CARDS },
+          repeat: 'read',
+        });
+        for (const item of data.workItems ?? []) if (typeof item.id === 'number' && !ids.includes(item.id)) ids.push(item.id);
+      }
+
+      const cards: AzureCard[] = [];
+      for (let start = 0; start < ids.length; start += CARDS_PER_READ) {
+        const batch = ids.slice(start, start + CARDS_PER_READ);
+        const { data } = await http.json<{ value?: Array<WorkItemEntry | null> }>(
+          `${at}/_apis/wit/workitems?ids=${batch.join(',')}&fields=${CARD_FIELDS.join(',')}&errorPolicy=omit&${API}`,
+          { auth: authorization, signal },
+        );
+        for (const entry of data.value ?? []) {
+          // A card deleted in the meantime comes back empty.
+          if (!entry?.fields) continue;
+          const fields = entry.fields;
+          const project = text(fields['System.TeamProject']);
+          const type = text(fields['System.WorkItemType']);
+          const state = text(fields['System.State']);
+          const priority = Number(fields['Microsoft.VSTS.Common.Priority']);
+          const due = text(fields['Microsoft.VSTS.Scheduling.TargetDate']).slice(0, 10);
+          cards.push({
+            id: entry.id,
+            rev: entry.rev,
+            project,
+            area: text(fields['System.AreaPath']),
+            type,
+            title: text(fields['System.Title']),
+            description: text(fields['System.Description']),
+            acceptance: text(fields['Microsoft.VSTS.Common.AcceptanceCriteria']),
+            state,
+            category: await categoryOf(at, project, type, state, authorization, signal),
+            ...(Number.isFinite(priority) && priority > 0 ? { priority } : {}),
+            ...(/^\d{4}-\d{2}-\d{2}$/.test(due) ? { dueOn: due } : {}),
+            url: `${at}/${encodeURIComponent(project)}/_workitems/edit/${entry.id}`,
+            changedAt: text(fields['System.ChangedDate']),
+          });
+        }
+      }
+      return cards;
     },
 
     async signOut() {

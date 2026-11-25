@@ -44,6 +44,56 @@ function repository(id, project, name, defaultBranch = 'refs/heads/main') {
   };
 }
 
+/** The cards assigned to the person signed in. 103 was deleted after the query found it. */
+const CARDS = [
+  {
+    id: 101,
+    rev: 3,
+    fields: {
+      'System.Id': 101,
+      'System.TeamProject': 'Pagamentos',
+      'System.AreaPath': 'Pagamentos\\Squad Boletos',
+      'System.WorkItemType': 'User Story',
+      'System.Title': 'Boleto com juros errados',
+      'System.Description': '<div>O juro do boleto vencido está <b>errado</b>.</div>',
+      'Microsoft.VSTS.Common.AcceptanceCriteria': '<ul><li>O juro bate com a planilha.</li></ul>',
+      'System.State': 'Active',
+      'Microsoft.VSTS.Common.Priority': 1,
+      'Microsoft.VSTS.Scheduling.TargetDate': '2026-11-27T00:00:00Z',
+      'System.ChangedDate': '2026-11-24T10:00:00Z',
+    },
+  },
+  {
+    id: 102,
+    rev: 1,
+    fields: {
+      'System.Id': 102,
+      'System.TeamProject': 'Pagamentos',
+      'System.AreaPath': 'Pagamentos',
+      'System.WorkItemType': 'Bug',
+      'System.Title': 'Tela de extrato lenta',
+      'System.State': 'New',
+      'System.ChangedDate': '2026-11-23T15:30:00Z',
+    },
+  },
+];
+
+/** What each state of a card type means, as each project's process says. */
+const STATES = {
+  'User Story': [
+    { name: 'New', category: 'Proposed' },
+    { name: 'Active', category: 'InProgress' },
+    { name: 'Resolved', category: 'Resolved' },
+    { name: 'Closed', category: 'Completed' },
+    { name: 'Removed', category: 'Removed' },
+  ],
+  Bug: [
+    { name: 'New', category: 'Proposed' },
+    { name: 'Active', category: 'InProgress' },
+    { name: 'Closed', category: 'Completed' },
+  ],
+};
+
 const REPOSITORIES = [
   repository('r-1', PROJECTS[0], 'pagamentos-api'),
   repository('r-2', PROJECTS[0], 'pagamentos-web', 'refs/heads/develop'),
@@ -73,10 +123,18 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
     return 'bad-token';
   };
 
-  const server = createServer((request, response) => {
+  const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
-    const parts = url.pathname.split('/').filter(Boolean);
-    calls.push({ method: request.method, path: url.pathname, query: url.search, auth: request.headers.authorization ? request.headers.authorization.split(' ')[0] : null });
+    const parts = url.pathname.split('/').filter(Boolean).map((part) => decodeURIComponent(part));
+    let body = '';
+    for await (const chunk of request) body += chunk;
+    calls.push({
+      method: request.method,
+      path: decodeURIComponent(url.pathname),
+      query: url.search,
+      auth: request.headers.authorization ? request.headers.authorization.split(' ')[0] : null,
+      ...(body ? { body } : {}),
+    });
     const json = (status, body, headers = {}) => {
       response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...headers });
       response.end(JSON.stringify(body));
@@ -137,6 +195,23 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
     }
     if (key === '_apis/git/repositories') {
       json(200, { count: REPOSITORIES.length, value: REPOSITORIES });
+      return;
+    }
+    // The person's cards in a project: only ids, as Azure DevOps answers a query.
+    if (request.method === 'POST' && parts.length === 5 && parts.slice(2).join('/') === '_apis/wit/wiql') {
+      const project = parts[1];
+      const ids = project === 'Pagamentos' ? [101, 102, 103] : [];
+      json(200, { queryType: 'flat', workItems: ids.map((id) => ({ id, url: `${url.origin}/_apis/wit/workItems/${id}` })) });
+      return;
+    }
+    if (key === '_apis/wit/workitems' && request.method === 'GET') {
+      const ids = (url.searchParams.get('ids') ?? '').split(',').map(Number);
+      // errorPolicy=omit: a card that is gone comes back as null.
+      json(200, { count: ids.length, value: ids.map((id) => CARDS.find((card) => card.id === id) ?? null) });
+      return;
+    }
+    if (parts.length === 7 && parts.slice(2, 5).join('/') === '_apis/wit/workitemtypes' && parts[6] === 'states') {
+      json(200, { value: STATES[parts[5]] ?? [] });
       return;
     }
     json(404, { message: `No such call in the stand-in: ${key}` });

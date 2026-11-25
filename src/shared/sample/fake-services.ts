@@ -71,7 +71,8 @@ export function pretendAnswer(input: PrevalidationInput): PrevalidationAnswer {
   findings.push({ section: 'questions', text: 'Tem data combinada com o cliente para testar em homologação?' });
   findings.push({ section: 'risks', text: 'Confira se há testes automáticos nesta parte antes de mudar.' });
   return {
-    understanding: `Entendi que ${lowerFirst(input.task.summary.replace(/\.$/, ''))}.`,
+    // A sentence that already ends ("?", "!") gets no full stop after it.
+    understanding: `Entendi que ${lowerFirst(input.task.summary.trim().replace(/\.$/, ''))}${/[?!…]$/.test(input.task.summary.trim()) ? '' : '.'}`,
     size: input.task.acceptance.length > 2 || input.repositories.length > 2 ? 'large' : input.repositories.length > 1 ? 'medium' : 'small',
     sizeWhy:
       input.repositories.length > 1
@@ -152,6 +153,11 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       async check() {
         await abortable(delay * 0.6);
         if (options.fail?.azure) throw new ConnectError(options.fail.azure, 'pretend failure');
+      },
+      // The sample's cards are already its tasks; new ones arrive in 0.6.0.
+      async myCards() {
+        await abortable(delay);
+        return [];
       },
       async signOut() {},
     },

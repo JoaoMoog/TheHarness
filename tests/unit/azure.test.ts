@@ -13,7 +13,7 @@ import { FAKE_ACCOUNT, FAKE_PAT, FAKE_TENANT, startFakeAzure } from '../fixtures
 interface FakeAzure {
   org: string;
   origin: string;
-  calls: Array<{ method: string; path: string; query: string; auth: string | null }>;
+  calls: Array<{ method: string; path: string; query: string; auth: string | null; body?: string }>;
   close(): Promise<void>;
 }
 
@@ -125,6 +125,32 @@ describe('Azure DevOps, read only', () => {
     await expect(wrong.signIn({ org: `${fake.origin}/outra-empresa`, step: () => undefined, signal: never })).rejects.toMatchObject({ kind: 'no-access' });
   });
 
+  it('reads the cards assigned to the person: a query per project, then the cards, with where each state is', async () => {
+    const fake = await fakeAzure();
+    const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
+    const cards = await azure.myCards(fake.org, ['Pagamentos', 'Aprovações']);
+    // 103 was deleted after the query found it: it is simply not there.
+    expect(cards.map((card) => [card.id, card.title, card.state, card.category])).toEqual([
+      [101, 'Boleto com juros errados', 'Active', 'in-progress'],
+      [102, 'Tela de extrato lenta', 'New', 'proposed'],
+    ]);
+    expect(cards[0]).toMatchObject({ project: 'Pagamentos', area: 'Pagamentos\\Squad Boletos', type: 'User Story', priority: 1, dueOn: '2026-11-27', rev: 3 });
+    expect(cards[0]!.description).toContain('<b>errado</b>');
+    expect(cards[0]!.url).toBe(`${fake.org}/Pagamentos/_workitems/edit/101`);
+    expect(cards[1]).not.toHaveProperty('dueOn');
+
+    const queries = fake.calls.filter((call) => call.path.endsWith('/_apis/wit/wiql'));
+    expect(queries.map((call) => [call.method, call.path.split('/')[2]])).toEqual([
+      ['POST', 'Pagamentos'],
+      ['POST', 'Aprovações'],
+    ]);
+    expect(JSON.parse(queries[0]!.body!).query).toMatch(/\[System\.AssignedTo\] = @Me/);
+    // What a state means is read once per type of card.
+    expect(fake.calls.filter((call) => call.path.endsWith('/states'))).toHaveLength(2);
+    await azure.myCards(fake.org, ['Pagamentos']);
+    expect(fake.calls.filter((call) => call.path.endsWith('/states'))).toHaveLength(2);
+  });
+
   it('says "offline" when nothing answers', async () => {
     const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
     // A port nothing listens on.
@@ -197,5 +223,45 @@ describe('the Azure CLI', () => {
       delete process.env['FAKE_AZ_DIR'];
       delete process.env['FAKE_AZ_DELAY_MS'];
     }
+  });
+});
+
+describe('asking Azure again when it is busy', () => {
+  /** A fetch that answers these statuses in turn, and notes what it was asked. */
+  function scripted(statuses: number[]) {
+    const seen: Array<{ method: string; type: string | null; body: string | null }> = [];
+    let next = 0;
+    const fetch = async (_url: string, init?: RequestInit): Promise<Response> => {
+      const headers = new Headers(init?.headers);
+      seen.push({ method: init?.method ?? 'GET', type: headers.get('content-type'), body: typeof init?.body === 'string' ? init.body : null });
+      const status = statuses[Math.min(next++, statuses.length - 1)]!;
+      return new Response(JSON.stringify(status === 200 ? { ok: true } : { message: 'busy' }), { status, headers: { 'content-type': 'application/json' } });
+    };
+    return { seen, http: createHttp({ fetch, sleep: async () => undefined }) };
+  }
+
+  it('asks a read again on 429 and 503, whether it is a GET or a query sent by POST', async () => {
+    const get = scripted([503, 429, 200]);
+    expect((await get.http.json<{ ok: boolean }>('https://x/_apis/a')).data.ok).toBe(true);
+    expect(get.seen).toHaveLength(3);
+
+    const query = scripted([503, 200]);
+    await query.http.json('https://x/_apis/wit/wiql', { method: 'POST', body: { query: 'SELECT [System.Id] FROM WorkItems' }, repeat: 'read' });
+    expect(query.seen.map((call) => call.method)).toEqual(['POST', 'POST']);
+    expect(query.seen[0]).toMatchObject({ type: 'application/json', body: '{"query":"SELECT [System.Id] FROM WorkItems"}' });
+  });
+
+  it('never sends a change twice after a 503: it may have been done', async () => {
+    const card = scripted([503, 200]);
+    await expect(
+      card.http.json('https://x/_apis/wit/workitems/$User%20Story', { method: 'POST', body: [{ op: 'add', path: '/fields/System.Title', value: 'T' }], contentType: 'application/json-patch+json' }),
+    ).rejects.toMatchObject({ kind: 'offline' });
+    expect(card.seen).toHaveLength(1);
+    expect(card.seen[0]?.type).toBe('application/json-patch+json');
+
+    // 429 says it was not done: that one is asked again.
+    const busy = scripted([429, 200]);
+    await busy.http.json('https://x/_apis/wit/workitems/$Bug', { method: 'POST', body: [] });
+    expect(busy.seen).toHaveLength(2);
   });
 });
