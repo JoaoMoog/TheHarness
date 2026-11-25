@@ -1,6 +1,6 @@
 import type { AzureProject, CardCategory } from '@shared/domain';
-import { ConnectError, isAbort } from '@shared/engine/services';
-import type { AzureCard, AzureDiscovery, AzureRepository, AzureService, AzureSignIn, StepReporter } from '@shared/engine/services';
+import { CardRefusedError, ConnectError, isAbort } from '@shared/engine/services';
+import type { AzureCard, AzureDiscovery, AzureRepository, AzureService, AzureSignIn, CardTarget, StepReporter } from '@shared/engine/services';
 import { NeedsLoginError } from './az';
 import type { AzCli } from './az';
 import type { Http } from './http';
@@ -130,6 +130,48 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
     return (await known).get(state) ?? 'in-progress';
   }
 
+  /** A card as the app keeps it, from what Azure answered. */
+  async function cardOf(at: string, entry: WorkItemEntry, authorization: string, signal?: AbortSignal): Promise<AzureCard> {
+    const fields = entry.fields ?? {};
+    const project = text(fields['System.TeamProject']);
+    const type = text(fields['System.WorkItemType']);
+    const state = text(fields['System.State']);
+    const priority = Number(fields['Microsoft.VSTS.Common.Priority']);
+    const due = text(fields['Microsoft.VSTS.Scheduling.TargetDate']).slice(0, 10);
+    return {
+      id: entry.id,
+      rev: entry.rev,
+      project,
+      area: text(fields['System.AreaPath']),
+      type,
+      title: text(fields['System.Title']),
+      description: text(fields['System.Description']),
+      acceptance: text(fields['Microsoft.VSTS.Common.AcceptanceCriteria']),
+      state,
+      category: await categoryOf(at, project, type, state, authorization, signal),
+      ...(Number.isFinite(priority) && priority > 0 ? { priority } : {}),
+      ...(/^\d{4}-\d{2}-\d{2}$/.test(due) ? { dueOn: due } : {}),
+      url: `${at}/${encodeURIComponent(project)}/_workitems/edit/${entry.id}`,
+      changedAt: text(fields['System.ChangedDate']),
+    };
+  }
+
+  /** Where each team's new cards go: read once. */
+  const targets = new Map<string, Promise<CardTarget>>();
+
+  /** The person's own cards in a project matching a query: only their numbers. */
+  async function idsOf(at: string, project: string, query: string, authorization: string, signal?: AbortSignal): Promise<number[]> {
+    // A query is a read, even sent by POST: it may be asked again when Azure is busy.
+    const { data } = await http.json<{ workItems?: Array<{ id?: number }> }>(`${at}/${encodeURIComponent(project)}/_apis/wit/wiql?$top=500&${API}`, {
+      auth: authorization,
+      signal,
+      method: 'POST',
+      body: { query },
+      repeat: 'read',
+    });
+    return (data.workItems ?? []).flatMap((item) => (typeof item.id === 'number' ? [item.id] : []));
+  }
+
   /** The CLI's token while it lasts, and the directory it is for. */
   let cached: { token: string; expiresAt: number; tenant?: string } | null = null;
   let tenantInUse: string | undefined;
@@ -248,15 +290,7 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
       const authorization = await auth(signal);
       const ids: number[] = [];
       for (const project of projects) {
-        // A query is a read, even sent by POST: it may be asked again when Azure is busy.
-        const { data } = await http.json<{ workItems?: Array<{ id?: number }> }>(`${at}/${encodeURIComponent(project)}/_apis/wit/wiql?$top=500&${API}`, {
-          auth: authorization,
-          signal,
-          method: 'POST',
-          body: { query: MY_CARDS },
-          repeat: 'read',
-        });
-        for (const item of data.workItems ?? []) if (typeof item.id === 'number' && !ids.includes(item.id)) ids.push(item.id);
+        for (const id of await idsOf(at, project, MY_CARDS, authorization, signal)) if (!ids.includes(id)) ids.push(id);
       }
 
       const cards: AzureCard[] = [];
@@ -268,32 +302,88 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
         );
         for (const entry of data.value ?? []) {
           // A card deleted in the meantime comes back empty.
-          if (!entry?.fields) continue;
-          const fields = entry.fields;
-          const project = text(fields['System.TeamProject']);
-          const type = text(fields['System.WorkItemType']);
-          const state = text(fields['System.State']);
-          const priority = Number(fields['Microsoft.VSTS.Common.Priority']);
-          const due = text(fields['Microsoft.VSTS.Scheduling.TargetDate']).slice(0, 10);
-          cards.push({
-            id: entry.id,
-            rev: entry.rev,
-            project,
-            area: text(fields['System.AreaPath']),
-            type,
-            title: text(fields['System.Title']),
-            description: text(fields['System.Description']),
-            acceptance: text(fields['Microsoft.VSTS.Common.AcceptanceCriteria']),
-            state,
-            category: await categoryOf(at, project, type, state, authorization, signal),
-            ...(Number.isFinite(priority) && priority > 0 ? { priority } : {}),
-            ...(/^\d{4}-\d{2}-\d{2}$/.test(due) ? { dueOn: due } : {}),
-            url: `${at}/${encodeURIComponent(project)}/_workitems/edit/${entry.id}`,
-            changedAt: text(fields['System.ChangedDate']),
-          });
+          if (entry?.fields) cards.push(await cardOf(at, entry, authorization, signal));
         }
       }
       return cards;
+    },
+
+    async card(org, id) {
+      const at = base(org);
+      const authorization = await auth();
+      const { data } = await http.json<WorkItemEntry>(`${at}/_apis/wit/workitems/${id}?fields=${CARD_FIELDS.join(',')}&${API}`, { auth: authorization });
+      return cardOf(at, data, authorization);
+    },
+
+    cardTarget(org, project, team) {
+      const key = [base(org), project, team].join('\n');
+      let target = targets.get(key);
+      if (!target) {
+        target = (async (): Promise<CardTarget> => {
+          const at = base(org);
+          const authorization = await auth();
+          const teamAt = `${at}/${encodeURIComponent(project)}/${encodeURIComponent(team)}`;
+          const [area, backlog] = await Promise.all([
+            http.json<{ defaultValue?: string }>(`${teamAt}/_apis/work/teamsettings/teamfieldvalues?${API}`, { auth: authorization }),
+            http.json<{ requirementBacklog?: { defaultWorkItemType?: { name?: string }; workItemTypes?: Array<{ name?: string }> } }>(
+              `${teamAt}/_apis/work/backlogconfiguration?${API}`,
+              { auth: authorization },
+            ),
+          ]);
+          const requirements = backlog.data.requirementBacklog;
+          return {
+            // The type the team's backlog adds: User Story, Product Backlog Item, Requirement...
+            type: requirements?.defaultWorkItemType?.name ?? requirements?.workItemTypes?.[0]?.name ?? 'User Story',
+            areaPath: area.data.defaultValue || project,
+          };
+        })();
+        // A failure is asked again next time.
+        target.catch(() => targets.delete(key));
+        targets.set(key, target);
+      }
+      return target;
+    },
+
+    async createCard(org, project, type, fields, options = {}) {
+      const at = base(org);
+      const authorization = await auth();
+      const typed = '$' + encodeURIComponent(type);
+      const url = `${at}/${encodeURIComponent(project)}/_apis/wit/workitems/${typed}?${API}${options.validateOnly ? '&validateOnly=true' : ''}`;
+      let created: WorkItemEntry;
+      try {
+        ({ data: created } = await http.json<WorkItemEntry>(url, {
+          auth: authorization,
+          method: 'POST',
+          body: fields,
+          contentType: 'application/json-patch+json',
+          // Only asking whether it would take it can be asked again; a creation never is.
+          repeat: options.validateOnly ? 'read' : 'change',
+        }));
+      } catch (error) {
+        // Azure's rules said no: what it said goes to the person.
+        if (error instanceof ConnectError && error.kind === 'unexpected' && error.detail?.startsWith('400')) throw new CardRefusedError(error.detail.slice(4).trim());
+        throw error;
+      }
+      const state = text(created.fields?.['System.State']);
+      return {
+        id: created.id,
+        rev: created.rev,
+        url: `${at}/${encodeURIComponent(project)}/_workitems/edit/${created.id}`,
+        state,
+        category: await categoryOf(at, project, type, state, authorization),
+      };
+    },
+
+    async findCreated(org, project, title) {
+      const at = base(org);
+      const authorization = await auth();
+      const quoted = title.replace(/'/g, "''");
+      return idsOf(
+        at,
+        project,
+        `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.CreatedBy] = @Me AND [System.CreatedDate] >= @Today - 1 AND [System.Title] = '${quoted}' ORDER BY [System.CreatedDate] DESC`,
+        authorization,
+      );
     },
 
     async signOut() {

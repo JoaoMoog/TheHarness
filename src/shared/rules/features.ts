@@ -88,8 +88,9 @@ export const IMPLEMENTED: Readonly<Record<FeatureId, boolean>> = {
   organize: true,
   prevalidate: true,
   brain: true,
-  // 0.6.0: the person's cards come in from Azure, read only.
+  // 0.6.0: the person's cards come in from Azure; a task's card is created with one click.
   cards: true,
+  cardsCreate: true,
 };
 
 /** The features that are on, given the connections and what is implemented. */

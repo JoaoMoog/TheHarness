@@ -56,6 +56,7 @@ const LISTED_METHODS = [
   'seenCard',
   'previewCard',
   'createCard',
+  'linkCard',
 ] as const satisfies readonly DataMethod[];
 
 export const DATA_METHODS: readonly DataMethod[] = LISTED_METHODS;

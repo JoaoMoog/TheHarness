@@ -25,6 +25,7 @@ describe('what the app offers', () => {
       prevalidate: true,
       brain: true,
       cards: true,
+      cardsCreate: true,
     });
     expect(featuresOf([], IMPLEMENTED)).toEqual(NO_FEATURES);
     // Implemented, and connected: on.

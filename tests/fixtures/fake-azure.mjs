@@ -108,6 +108,8 @@ const REPOSITORIES = [
 export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedTokens } = {}) {
   const calls = [];
   const busy = new Set(busyOnce);
+  /** Cards created through this stand-in, numbered from 201. */
+  const created = [];
 
   const isAccepted = (authorization) => {
     if (!authorization) return 'none';
@@ -200,6 +202,14 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
     // The person's cards in a project: only ids, as Azure DevOps answers a query.
     if (request.method === 'POST' && parts.length === 5 && parts.slice(2).join('/') === '_apis/wit/wiql') {
       const project = parts[1];
+      const query = JSON.parse(body || '{}').query ?? '';
+      // Cards the person created with a title: to find one whose creation was cut short.
+      if (query.includes('[System.CreatedBy] = @Me')) {
+        const title = /\[System\.Title\] = '((?:[^']|'')*)'/.exec(query)?.[1]?.replace(/''/g, "'");
+        const ids = created.filter((card) => card.fields['System.TeamProject'] === project && card.fields['System.Title'] === title).map((card) => card.id);
+        json(200, { queryType: 'flat', workItems: ids.map((id) => ({ id })) });
+        return;
+      }
       const ids = project === 'Pagamentos' ? [101, 102, 103] : [];
       json(200, { queryType: 'flat', workItems: ids.map((id) => ({ id, url: `${url.origin}/_apis/wit/workItems/${id}` })) });
       return;
@@ -208,6 +218,51 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
       const ids = (url.searchParams.get('ids') ?? '').split(',').map(Number);
       // errorPolicy=omit: a card that is gone comes back as null.
       json(200, { count: ids.length, value: ids.map((id) => CARDS.find((card) => card.id === id) ?? null) });
+      return;
+    }
+    // One card, by its number.
+    if (request.method === 'GET' && parts.length === 5 && parts.slice(1, 4).join('/') === '_apis/wit/workitems') {
+      const card = [...CARDS, ...created].find((candidate) => candidate.id === Number(parts[4]));
+      if (card) json(200, card);
+      else json(404, { message: `TF401232: Work item ${parts[4]} does not exist.` });
+      return;
+    }
+    // Where a team's new cards go: its area, and the type its backlog adds.
+    if (parts.length === 7 && parts.slice(3).join('/') === '_apis/work/teamsettings/teamfieldvalues') {
+      json(200, { field: { referenceName: 'System.AreaPath' }, defaultValue: `${parts[1]}\\${parts[2]}`, values: [{ value: `${parts[1]}\\${parts[2]}`, includeChildren: true }] });
+      return;
+    }
+    if (parts.length === 6 && parts.slice(3).join('/') === '_apis/work/backlogconfiguration') {
+      json(200, { requirementBacklog: { name: 'Stories', defaultWorkItemType: { name: 'User Story' }, workItemTypes: [{ name: 'User Story' }] } });
+      return;
+    }
+    // A new card. "validateOnly" only says whether it would be taken; a title with "RECUSAR" is refused, as a rule would.
+    if (request.method === 'POST' && parts.length === 6 && parts.slice(2, 5).join('/') === '_apis/wit/workitems' && parts[5].startsWith('$')) {
+      const changes = JSON.parse(body || '[]');
+      const value = (path) => changes.find((change) => change.path === path)?.value;
+      const title = value('/fields/System.Title') ?? '';
+      if (String(title).includes('RECUSAR')) {
+        json(400, { message: 'TF401320: Rule Error for field Area Path. Error code: Required, InvalidEmpty.' });
+        return;
+      }
+      const fields = {
+        'System.TeamProject': parts[1],
+        'System.WorkItemType': parts[5].slice(1),
+        'System.Title': title,
+        'System.Description': value('/fields/System.Description') ?? '',
+        'Microsoft.VSTS.Common.AcceptanceCriteria': value('/fields/Microsoft.VSTS.Common.AcceptanceCriteria') ?? '',
+        'System.AreaPath': value('/fields/System.AreaPath') ?? parts[1],
+        'System.State': 'New',
+        'Microsoft.VSTS.Common.Priority': value('/fields/Microsoft.VSTS.Common.Priority') ?? 2,
+        'System.ChangedDate': new Date().toISOString(),
+      };
+      if (url.searchParams.get('validateOnly') === 'true') {
+        json(200, { id: 0, rev: 0, fields });
+        return;
+      }
+      const card = { id: 201 + created.length, rev: 1, fields: { ...fields, 'System.Id': 201 + created.length } };
+      created.push(card);
+      json(200, card);
       return;
     }
     if (parts.length === 7 && parts.slice(2, 5).join('/') === '_apis/wit/workitemtypes' && parts[6] === 'states') {
@@ -225,6 +280,7 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
         origin,
         org: `${origin}/${FAKE_ORG}`,
         calls,
+        created,
         close: () => new Promise((done) => server.close(() => done())),
       });
     });

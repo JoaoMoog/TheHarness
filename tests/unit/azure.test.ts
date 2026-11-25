@@ -265,3 +265,41 @@ describe('asking Azure again when it is busy', () => {
     expect(busy.seen).toHaveLength(2);
   });
 });
+
+describe('creating a card in Azure', () => {
+  it('goes to the team’s area, only after Azure said it would take it; one it made is found by its title', async () => {
+    const fake = await fakeAzure();
+    const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
+    const target = await azure.cardTarget(fake.org, 'Pagamentos', 'Squad Boletos');
+    expect(target).toEqual({ type: 'User Story', areaPath: 'Pagamentos\\Squad Boletos' });
+    // Read once per team.
+    await azure.cardTarget(fake.org, 'Pagamentos', 'Squad Boletos');
+    expect(fake.calls.filter((call) => call.path.endsWith('/teamfieldvalues'))).toHaveLength(1);
+
+    const fields = [
+      { op: 'add' as const, path: '/fields/System.Title', value: 'Juros do boleto' },
+      { op: 'add' as const, path: '/fields/System.AreaPath', value: target.areaPath },
+    ];
+    await azure.createCard(fake.org, 'Pagamentos', target.type, fields, { validateOnly: true });
+    const created = await azure.createCard(fake.org, 'Pagamentos', target.type, fields);
+    expect(created).toMatchObject({ id: 201, rev: 1, state: 'New', category: 'proposed', url: `${fake.org}/Pagamentos/_workitems/edit/201` });
+    const sent = fake.calls.filter((call) => call.method === 'POST' && call.path.includes('/_apis/wit/workitems/'));
+    expect(sent.map((call) => [call.path.split('/').at(-1), call.query.includes('validateOnly=true')])).toEqual([
+      ['$User Story', true],
+      ['$User Story', false],
+    ]);
+
+    expect(await azure.findCreated(fake.org, 'Pagamentos', 'Juros do boleto')).toEqual([201]);
+    expect(await azure.findCreated(fake.org, 'Pagamentos', "D'Ávila")).toEqual([]);
+    expect(await azure.card(fake.org, 201)).toMatchObject({ id: 201, title: 'Juros do boleto', area: 'Pagamentos\\Squad Boletos' });
+  });
+
+  it('says in Azure’s own words what its rules refused', async () => {
+    const fake = await fakeAzure();
+    const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
+    await expect(azure.createCard(fake.org, 'Pagamentos', 'User Story', [{ op: 'add', path: '/fields/System.Title', value: 'RECUSAR' }])).rejects.toMatchObject({
+      name: 'CardRefusedError',
+      reason: 'TF401320: Rule Error for field Area Path. Error code: Required, InvalidEmpty.',
+    });
+  });
+});

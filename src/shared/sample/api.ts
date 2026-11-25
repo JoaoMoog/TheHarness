@@ -2,6 +2,7 @@ import type { CardPreview, HarnessApi, PromoteInput, RunPipelineInput, Snapshot 
 import type { AgentActivity, AgentId, PipelineRun, Promotion, Task } from '../domain';
 import { autoActions } from '../engine/auto';
 import { cardActions } from '../engine/cards';
+import { cardPreviewOf } from '../rules/cards';
 import { connectedActions } from '../engine/connected';
 import { setSecretPresence } from '../state/connected';
 import { featuresOf } from '../rules/features';
@@ -74,7 +75,15 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
   });
   const automatic = autoActions({ read: () => snapshot, write: (next) => update(next), context, services, connected });
   // Cards come in the same way as in the app, from the pretend Azure.
-  const cards = cardActions({ read: () => snapshot, write: (next) => update(next), context, services, arrived: (taskIds) => automatic.cardsArrived(taskIds) });
+  const cards = cardActions({
+    read: () => snapshot,
+    write: (next) => update(next),
+    context,
+    services,
+    arrived: (taskIds) => automatic.cardsArrived(taskIds),
+    // The sample keeps nothing on disk.
+    kept: async () => undefined,
+  });
 
   /** What the organizer did, for the Agentes screen. */
   function organizerDid(task: Task): AgentActivity {
@@ -82,37 +91,13 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     return { id: nextId('act'), agentId: 'organizer', at: stamp(), summary: `Leu ${whose} e escreveu a tarefa “${task.title}”.`, outcome: 'ok' };
   }
 
-  /** How the task's card would look in Azure: the same fields the real preview shows. */
-  function previewOf(draft: Pick<Task, 'title' | 'summary' | 'acceptance' | 'systemId' | 'priority' | 'dueOn'>): CardPreview {
-    const system = snapshot.systems.find((candidate) => candidate.id === draft.systemId) ?? snapshot.systems[0];
+  /** How the task's card would look in Azure: the same rule as the app, with the board's area for a target. */
+  function previewOf(task: Pick<Task, 'title' | 'summary' | 'acceptance' | 'systemId' | 'priority'>): CardPreview {
+    const system = snapshot.systems.find((candidate) => candidate.id === task.systemId) ?? snapshot.systems[0];
     const project = system?.cards.azureProject ?? '';
     const board = system?.cards.board ?? '';
-    const priority = draft.priority ?? 2;
-    const account = snapshot.connections.find((connection) => connection.id === 'azure')?.account ?? '';
-    const fields = [
-      { label: 'Título', value: draft.title },
-      { label: 'Descrição', value: draft.summary },
-      ...(draft.acceptance.length > 0 ? [{ label: 'Critérios de aceite', value: draft.acceptance.map((line) => `• ${line}`).join('\n') }] : []),
-      { label: 'Prioridade', value: { 1: '1 (urgente)', 2: '2 (normal)', 3: '3 (pode esperar)' }[priority] },
-      { label: 'Atribuído a', value: account },
-      { label: 'Área', value: `${project}\\${board}` },
-      ...(draft.dueOn ? [{ label: 'Data alvo', value: draft.dueOn.split('-').reverse().join('/') }] : []),
-    ];
-    const technical = JSON.stringify(
-      [
-        { op: 'add', path: '/fields/System.Title', value: draft.title },
-        { op: 'add', path: '/fields/System.Description', value: `<div>${draft.summary}</div>` },
-        ...(draft.acceptance.length > 0
-          ? [{ op: 'add', path: '/fields/Microsoft.VSTS.Common.AcceptanceCriteria', value: `<ul>${draft.acceptance.map((line) => `<li>${line}</li>`).join('')}</ul>` }]
-          : []),
-        { op: 'add', path: '/fields/Microsoft.VSTS.Common.Priority', value: priority },
-        { op: 'add', path: '/fields/System.AssignedTo', value: account },
-        { op: 'add', path: '/fields/System.AreaPath', value: `${project}\\${board}` },
-      ],
-      null,
-      2,
-    );
-    return { project, board, type: 'User Story', fields, technical };
+    const account = snapshot.connections.find((connection) => connection.id === 'azure')?.account;
+    return cardPreviewOf(task, { type: 'User Story', areaPath: `${project}\\${board}` }, account, { project, board });
   }
 
   /** Takes the next picture of the app from a transition and hands back what it made. */
@@ -349,6 +334,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     ...connected,
 
     refreshCards: cards.refreshCards,
+    linkCard: cards.linkCard,
 
     async setSecret(name, value) {
       // The sample keeps nothing: it only notes that a value was given.

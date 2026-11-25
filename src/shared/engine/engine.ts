@@ -152,7 +152,14 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
 
   const connected = connectedActions({ read: () => snapshot, write: update, context, services });
   const automatic = autoActions({ read: () => snapshot, write: update, context, services, connected });
-  const cards = cardActions({ read: () => snapshot, write: update, context, services, arrived: (taskIds) => automatic.cardsArrived(taskIds) });
+  const cards = cardActions({
+    read: () => snapshot,
+    write: update,
+    context,
+    services,
+    arrived: (taskIds) => automatic.cardsArrived(taskIds),
+    kept: () => saving,
+  });
   // What was in Automático's line when the app closed goes on; what was cut short is said so.
   automatic.resume();
 
@@ -234,9 +241,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       automatic.dispose();
       connected.dispose();
     },
-    refreshCards: cards.refreshCards,
-    previewCard: refuse('previewCard'),
-    createCard: refuse('createCard'),
+    ...cards,
 
     async flush() {
       // A change made while a write is under way queues another one; wait until none is left.

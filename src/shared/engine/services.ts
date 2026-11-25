@@ -51,6 +51,14 @@ export class PrevalidationError extends Error {
   }
 }
 
+/** Azure would not take a card: its rules said no. `reason` is what it said, for the diagnostics and the person. */
+export class CardRefusedError extends Error {
+  constructor(readonly reason: string) {
+    super(`card refused: ${reason}`);
+    this.name = 'CardRefusedError';
+  }
+}
+
 /** True for the error a cancelled piece of work ends with. */
 export const isAbort = (error: unknown): boolean => (error as { name?: string } | null)?.name === 'AbortError';
 
@@ -109,6 +117,28 @@ export interface AzureCard {
   changedAt: string;
 }
 
+/** One change to a card's fields, as Azure DevOps takes them (JSON Patch). */
+export interface CardFieldChange {
+  op: 'add';
+  path: string;
+  value: string | number;
+}
+
+/** Where a new card goes on a team's board: the type its backlog uses, and its area. */
+export interface CardTarget {
+  type: string;
+  areaPath: string;
+}
+
+/** A card Azure created, or would create (`validateOnly`). */
+export interface CreatedCard {
+  id: number;
+  rev: number;
+  url: string;
+  state: string;
+  category: CardCategory;
+}
+
 export interface AzureService {
   /** Signs in the way the variables say: through the Azure CLI, or with the token when one is kept. */
   signIn(input: { org: string; tenantId?: string; step: StepReporter; signal: AbortSignal }): Promise<AzureSignIn>;
@@ -118,6 +148,18 @@ export interface AzureService {
   check(org: string): Promise<void>;
   /** The cards assigned to the person in these projects, changed in the last 90 days. Read only. */
   myCards(org: string, projects: string[], signal?: AbortSignal): Promise<AzureCard[]>;
+  /** One card, by its number: to link a task to a card that exists. */
+  card(org: string, id: number): Promise<AzureCard>;
+  /** Where a card for a team's board goes: read from the team's settings, kept after the first time. */
+  cardTarget(org: string, project: string, team: string): Promise<CardTarget>;
+  /**
+   * Creates a card. With `validateOnly`, only asks Azure whether it would take
+   * it. A creation is never sent twice: one that may have happened is looked
+   * for with `findCreated`.
+   */
+  createCard(org: string, project: string, type: string, fields: CardFieldChange[], options?: { validateOnly?: boolean }): Promise<CreatedCard>;
+  /** The cards the person created since yesterday with this title: to find one whose creation was cut short. */
+  findCreated(org: string, project: string, title: string): Promise<number[]>;
   signOut(): Promise<void>;
 }
 

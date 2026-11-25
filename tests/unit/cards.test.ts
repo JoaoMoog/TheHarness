@@ -5,8 +5,8 @@ import { createEngine } from '@shared/engine/engine';
 import { createMemoryStore } from '@shared/engine/memory';
 import { toPersisted } from '@shared/engine/persisted';
 import type { PersistedState } from '@shared/engine/persisted';
-import { ConnectError } from '@shared/engine/services';
-import type { AzureCard } from '@shared/engine/services';
+import { CardRefusedError, ConnectError } from '@shared/engine/services';
+import type { AzureCard, AzureService } from '@shared/engine/services';
 import { createFakeServices } from '@shared/sample/fake-services';
 
 /** Azure keeps a card's text as HTML; the app shows it as plain text. */
@@ -165,5 +165,92 @@ describe('the person’s cards, read from Azure', () => {
     await expect(engine.refreshCards()).rejects.toMatchObject({ kind: 'token-invalid' });
     expect(engine.getSnapshot().connections.find((connection) => connection.id === 'azure')).toMatchObject({ status: 'attention', problem: { kind: 'token-invalid' } });
     expect(engine.getSnapshot().tasks).toBe(tasks);
+  });
+});
+
+/* --------------------------------------------------------------- "Criar card" */
+
+describe('"Criar card"', () => {
+  /** The sample app with one task of its own (no card yet), and Azure as the test says. */
+  async function withAzure(script: Partial<AzureService>) {
+    const state = toPersisted(buildSampleSnapshot(NOW), NOW);
+    const store = createMemoryStore(state);
+    const fakes = createFakeServices({ delayMs: 0, projects: () => buildSampleSnapshot(NOW).azureProjects });
+    let sequence = 0;
+    const engine = await createEngine({
+      store,
+      now: () => NOW,
+      newId: (prefix) => `${prefix}-${++sequence}`,
+      services: { ...fakes, azure: { ...fakes.azure!, cardTarget: async () => ({ type: 'User Story', areaPath: 'Gestão de Demandas\\Approver' }), ...script } },
+    });
+    const task = (await engine.makeTask('in-2', { withoutAi: true }))!;
+    return { engine, store, task, taskNow: () => engine.getSnapshot().tasks.find((candidate) => candidate.id === task.id)! };
+  }
+
+  it('asks Azure first whether it would take it, writes the creation down before, and puts the card on the task', async () => {
+    const asked: string[] = [];
+    let keptBefore: unknown;
+    const { engine, store, task, taskNow } = await withAzure({
+      createCard: async (_org, project, type, fields, options = {}) => {
+        asked.push(`${options.validateOnly ? 'validate' : 'create'} ${project} ${type}`);
+        if (!options.validateOnly) keptBefore = store.state.tasks.find((candidate) => candidate.id === task.id)?.cardCreation;
+        expect(fields.find((field) => field.path === '/fields/System.Title')?.value).toBe(task.title);
+        expect(fields.find((field) => field.path === '/fields/System.AreaPath')?.value).toBe('Gestão de Demandas\\Approver');
+        return { id: options.validateOnly ? 0 : 7100, rev: 1, url: 'https://dev.azure.com/empresa/x/_workitems/edit/7100', state: 'New', category: 'proposed' };
+      },
+    });
+    const preview = await engine.previewCard(task.id);
+    expect(preview).toMatchObject({ project: 'Gestão de Demandas', board: 'Approver', type: 'User Story' });
+
+    await engine.createCard(task.id);
+    expect(asked).toEqual(['validate Gestão de Demandas User Story', 'create Gestão de Demandas User Story']);
+    // On the disk before Azure was asked: a creation cut short can be found.
+    expect(keptBefore).toMatchObject({ project: 'Gestão de Demandas', title: task.title });
+    expect(taskNow()).toMatchObject({ cardId: 7100, card: { state: 'New', category: 'proposed', type: 'User Story' } });
+    expect(taskNow().cardCreation).toBeUndefined();
+    expect(taskNow().history[0]?.text).toBe('Card 7100 criado no Azure.');
+
+    // A second click creates nothing more.
+    await engine.createCard(task.id);
+    expect(asked).toHaveLength(2);
+  });
+
+  it('a creation cut short is looked for, and the card Azure made is linked: it is never made twice', async () => {
+    let created = 0;
+    const { engine, task, taskNow } = await withAzure({
+      createCard: async (_org, _project, _type, _fields, options = {}) => {
+        if (options.validateOnly) return { id: 0, rev: 0, url: '', state: 'New', category: 'proposed' };
+        created += 1;
+        // Azure made it, and then the connection fell before it could say so.
+        throw new ConnectError('offline', 'connection reset');
+      },
+      findCreated: async (_org, _project, title) => (title === task.title && created > 0 ? [7200] : []),
+      card: async (_org, id) => card(id, { title: task.title, state: 'New', category: 'proposed' }),
+    });
+    await engine.createCard(task.id);
+    expect(created).toBe(1);
+    expect(taskNow()).toMatchObject({ cardId: 7200 });
+    expect(taskNow().cardCreation).toBeUndefined();
+  });
+
+  it('what Azure refuses is said in its own words, and nothing is left waiting', async () => {
+    const { engine, task, taskNow } = await withAzure({
+      createCard: async () => {
+        throw new CardRefusedError('TF401320: Rule Error for field Area Path.');
+      },
+    });
+    await expect(engine.createCard(task.id)).rejects.toMatchObject({ reason: 'TF401320: Rule Error for field Area Path.' });
+    expect(taskNow().cardId).toBeUndefined();
+    expect(taskNow().cardCreation).toBeUndefined();
+  });
+
+  it('"Ligar a um card": the task follows that card from now on; a card already on another task is not taken', async () => {
+    const { engine, task, taskNow } = await withAzure({
+      card: async (_org, id) => card(id, { title: 'O card de verdade', state: 'Active', category: 'in-progress', rev: 4 }),
+    });
+    await engine.linkCard(task.id, 7300);
+    expect(taskNow()).toMatchObject({ cardId: 7300, title: 'O card de verdade', stage: 'doing', card: { rev: 4 } });
+    // t-4521 is the sample's card 4521.
+    await expect(engine.linkCard(task.id, 4521)).rejects.toMatchObject({ title: 'Limite do PIX por horário' });
   });
 });

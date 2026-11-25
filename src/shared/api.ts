@@ -246,6 +246,8 @@ export interface HarnessApi {
   previewCard(taskId: string): Promise<CardPreview>;
   /** "Criar card": one click, the card the task shows. Nothing is written to Azure without it. */
   createCard(taskId: string): Promise<void>;
+  /** "Ligar a um card": a task made before its card existed follows that card from now on. */
+  linkCard(taskId: string, cardId: number): Promise<void>;
 
   /**
    * Lets the person click something on the screen and files it as a request.

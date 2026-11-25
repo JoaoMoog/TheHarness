@@ -716,7 +716,8 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
           {features.writer ? <Documents task={task} /> : null}
         </div>
         <div className="flex min-w-0 flex-col gap-6">
-          {features.cardsCreate && task.cardId === undefined && task.stage !== 'done' ? <CardBlock task={task} /> : null}
+          {/* A card goes to a system's board: the system comes first. */}
+          {features.cardsCreate && task.cardId === undefined && task.stage !== 'done' && task.systemId ? <CardBlock task={task} /> : null}
           {features.review ? <Review task={task} /> : null}
           <History task={task} />
         </div>

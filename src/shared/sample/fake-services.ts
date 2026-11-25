@@ -126,6 +126,8 @@ export function createFakeServices(options: FakeServicesOptions): Services {
   let engineHere = false;
   const folder = options.folder ?? 'D:\\projetos';
   const notCloned = new Set(options.notCloned ?? []);
+  /** Cards the pretend Azure created, to number the next one. */
+  let created = 0;
 
   const repositories = (): AzureRepository[] =>
     options.projects().flatMap((project) =>
@@ -174,6 +176,37 @@ export function createFakeServices(options: FakeServicesOptions): Services {
             changedAt: new Date().toISOString(),
           },
         ];
+      },
+      async card(_org, id) {
+        await abortable(delay);
+        return {
+          id,
+          rev: 1,
+          project: 'Gestão de Demandas',
+          area: 'Gestão de Demandas',
+          type: 'User Story',
+          title: `Card ${id}`,
+          description: '',
+          acceptance: '',
+          state: 'New',
+          category: 'proposed' as const,
+          url: `https://dev.azure.com/empresa/Gest%C3%A3o%20de%20Demandas/_workitems/edit/${id}`,
+          changedAt: new Date().toISOString(),
+        };
+      },
+      async cardTarget(_org, project, team) {
+        await abortable(delay);
+        return { type: 'User Story', areaPath: `${project}\\${team}` };
+      },
+      async createCard(_org, project, _type, _fields, options = {}) {
+        await abortable(delay);
+        created += options.validateOnly ? 0 : 1;
+        const id = options.validateOnly ? 0 : 5200 + created;
+        return { id, rev: 1, url: `https://dev.azure.com/empresa/${encodeURIComponent(project)}/_workitems/edit/${id}`, state: 'New', category: 'proposed' as const };
+      },
+      async findCreated() {
+        await abortable(delay);
+        return [];
       },
       async signOut() {},
     },

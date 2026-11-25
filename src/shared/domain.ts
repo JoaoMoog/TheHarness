@@ -131,6 +131,12 @@ export interface Task {
   history: HistoryEntry[];
   /** The card in Azure, as last read. Present when the task follows a card. */
   card?: CardInfo;
+  /**
+   * A card being created for the task: written down before Azure is asked,
+   * so a creation cut short (the app closed, the network fell) is looked for
+   * and linked, never made twice.
+   */
+  cardCreation?: { startedAt: string; project: string; title: string };
   /** What the AI found when it read the request against the code. */
   prevalidation?: Prevalidation;
   /** The request the task came from, and how it was made. Absent for tasks older than 0.5.0 and for cards. */

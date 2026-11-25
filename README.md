@@ -21,14 +21,14 @@ O app está sendo feito em rodadas pequenas, cada uma para você testar.
 | 3 · Conectar (0.4.0) | Azure DevOps pelo Azure CLI ou token, repositórios do computador, GitHub Copilot com "Testar IA", aba Administração, diagnóstico | para testar |
 | 3 · Visual novo (0.4.1) | Azul no estilo do BTG Pactual, letras Manrope e Inter, componentes do shadcn/ui. Tudo funciona igual à 0.4.0 | para testar |
 | 4 · Automático (0.5.0) | Várias mensagens de uma vez; a IA de verdade escreve a tarefa e lê o código (pré-validação); o Automático faz isso sozinho; o aviso acompanha até o fim; telas sem passos manuais; correções viram notas no Cérebro | para testar |
-| 5 · Cards do Azure (0.6.0) | Seus cards viram tarefas (confere a cada 5 minutos); card novo pré-validado sozinho; "Criar card" com um clique | a fazer |
+| 5 · Cards do Azure (0.6.0) | Seus cards viram tarefas (confere a cada 5 minutos); card novo pré-validado sozinho; "Criar card" com um clique | para testar |
 | Depois | Branches, pipelines, subidas, homologação, VS Code | a fazer |
 
 O app instalado trabalha com **os seus dados**, guardados no seu computador. Ele
-só fala com o Azure DevOps e com o GitHub Copilot depois que você conecta, e no
-Azure só lê. O que ainda não funciona de verdade (cards, branches, pipelines,
-subidas) não aparece nele; o desenho dessas telas está no protótipo, com dados
-de exemplo.
+só fala com o Azure DevOps e com o GitHub Copilot depois que você conecta. No
+Azure, ele lê, e só escreve um card quando você clica em **Criar card**. O que
+ainda não funciona de verdade (branches, pipelines, subidas) não aparece nele; o
+desenho dessas telas está no protótipo, com dados de exemplo.
 
 ## Instalar no Windows
 
@@ -144,6 +144,47 @@ de entrada antiga.
    Se algo ficar em "Precisa de atenção", **Gerar diagnóstico** e me mande o
    `conexoes.json`.
 
+## Cards do Azure (0.6.0)
+
+**Seus cards viram tarefas.** Os cards atribuídos a você, nos projetos dos seus
+sistemas e mudados nos últimos 90 dias, aparecem no quadro de tarefas, com
+título, descrição, critérios, prioridade, data e a coluna que o estado do card
+diz. O app confere a cada 5 minutos com o computador em uso (e logo depois de
+acordar ou desbloquear); **Atualizar cards**, no quadro, confere na hora.
+
+- A primeira vez traz tudo em silêncio. Depois, um card que chega aparece em
+  "Precisa de você agora" e, se você não estiver olhando o app, no aviso do
+  canto ("Card novo: …"). Com o **Automático** ligado, a IA lê o código dele,
+  dentro do limite do dia.
+- O Azure manda no que o card diz: quando o card muda lá, a tarefa acompanha.
+  O que é seu (onde parei, pendências, pré-validação, notas) fica. Um card que
+  sai da lista não apaga nada.
+
+**Criar card, com um clique.** Numa tarefa sem card, o bloco **Card no Azure**
+já mostra o card montado: quadro, tipo, título, descrição, critérios,
+prioridade, atribuído a você e a área do time. **Criar card** envia.
+
+- Antes de criar, o app pergunta ao Azure se ele aceita o card, sem criar nada.
+  Se as regras do projeto recusarem, o bloco diz o que o Azure disse.
+- O app anota que está criando o card **antes** de enviar. Se a rede cair ou o
+  app fechar no meio, ele procura o card que você criou e liga à tarefa. Nunca
+  cria dois.
+- Uma tarefa antiga que já tem card: **Já existe um card para esta tarefa?**,
+  digite o número e **Ligar**.
+
+### Roteiro de teste da 0.6.0
+
+1. **Instale por cima da 0.5.0.**
+2. **Seus cards.** Em Tarefas, **Atualizar cards**. Confira se os seus cards
+   apareceram, na coluna certa e no sistema certo.
+3. **Card novo.** Peça para alguém atribuir um card de teste a você (ou atribua
+   você mesmo). Em até 5 minutos ele aparece, com "Card novo".
+4. **Criar card.** Numa tarefa sem card, confira o bloco **Card no Azure** e
+   clique em **Criar card**. Abra o card no Azure pelo link da tarefa.
+5. **Me conte:** se o card foi criado no quadro e na área certos, com o tipo
+   certo, e se algum card seu ficou de fora. Se aparecer um erro do Azure,
+   mande o texto dele.
+
 ## Conectar (0.4.0)
 
 Tudo fica em **Conexões**. O que o botão descobre vai para **Ajustes →
@@ -251,9 +292,10 @@ Tudo em `%LOCALAPPDATA%\Harness`, no seu computador.
 | `dados\diagnostico\` | Os 20 testes de captura mais recentes, os 10 diagnósticos de conexão e, se houver, o `erros.log`. |
 | `motor\copilot\` | O motor do Copilot baixado (uns 370 MB). Pode apagar: ele é baixado de novo no próximo Conectar. |
 
-O que sai do computador: as chamadas de leitura ao Azure DevOps e, ao GitHub
-Copilot, o que a IA precisa para escrever a tarefa e pré-validar (veja
-"Automático"), quando você pede ou com o Automático ligado. Os prints não saem.
+O que sai do computador: as chamadas de leitura ao Azure DevOps, o card que
+você criar com **Criar card**, e, ao GitHub Copilot, o que a IA precisa para
+escrever a tarefa e pré-validar (veja "Automático"), quando você pede ou com o
+Automático ligado. Os prints não saem.
 
 Se o arquivo de dados estragar, o app o põe de lado sem alterar
 (`state.unreadable-….json`), abre a cópia boa mais recente e avisa na tela.
@@ -426,7 +468,8 @@ Três ideias sustentam o resto:
 15. Toda correção na pré-validação vira nota no Cérebro.
 16. Tokens nunca aparecem de novo e nunca vão para diagnósticos ou registros de
    erro.
-17. No Azure DevOps, nesta versão, o app só lê.
+17. No Azure DevOps, o app lê; só escreve um card quando você clica em **Criar
+   card**, e nunca cria o mesmo card duas vezes.
 
 ## O que havia aqui antes
 

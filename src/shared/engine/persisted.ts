@@ -259,6 +259,11 @@ function card(value: unknown): CardInfo | undefined {
   });
 }
 
+function cardCreation(value: unknown): Task['cardCreation'] {
+  if (!isRecord(value) || typeof value['startedAt'] !== 'string' || typeof value['project'] !== 'string' || typeof value['title'] !== 'string') return undefined;
+  return { startedAt: value['startedAt'], project: value['project'], title: value['title'] };
+}
+
 function verdict(value: unknown): FindingVerdict | undefined {
   if (!isRecord(value)) return undefined;
   if (value['kind'] === 'right' || value['kind'] === 'asked') return { kind: value['kind'] };
@@ -422,6 +427,7 @@ function task(entry: unknown): Task[] {
         isRecord(line) && typeof line['text'] === 'string' ? [{ at: text(line['at']), text: line['text'] }] : [],
       ),
       card: card(entry['card']),
+      cardCreation: cardCreation(entry['cardCreation']),
       prevalidation: prevalidation(entry['prevalidation']),
       origin: origin(entry['origin']),
     } satisfies Task),

@@ -477,6 +477,16 @@ export const t = {
     creating: 'Criando o card…',
     loading: 'Montando o card…',
     created: (cardId: number) => `Card ${cardId} criado no Azure.`,
+    refused: (reason: string) => `O Azure não aceitou o card. Ele disse: ${reason}`,
+    failed: 'Não deu para criar o card agora. Confira o Azure DevOps em Conexões e tente de novo.',
+    unavailable: 'Não deu para montar o card agora. Confira o Azure DevOps em Conexões.',
+    checking: 'Conferindo no Azure se o card já foi criado…',
+    linkTitle: 'Já existe um card para esta tarefa?',
+    linkLabel: 'Número do card',
+    link: 'Ligar',
+    linked: (cardId: number) => `Tarefa ligada ao card ${cardId}.`,
+    taken: (title: string) => `Esse card já está na tarefa “${title}”.`,
+    notFound: 'Não achei esse card no Azure. Confira o número.',
   },
 
   start: {
