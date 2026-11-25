@@ -17,6 +17,7 @@ import { variablesOf } from '../rules/variables';
 import { fakeRemote } from './fake-services';
 import { toLocalDateString } from '../rules/time';
 import { messagePicture } from './picture';
+import { sampleMeetings } from './meetings';
 
 /**
  * Made-up data for the prototype. Everything is dated relative to "now", so
@@ -777,6 +778,7 @@ export function buildSampleSnapshot(now: Date): Snapshot {
         checkedAt: minutesAgo(now, 50),
         cardsReadAt: minutesAgo(now, 5),
       },
+      { id: 'calendar', status: 'connected', account: 'voce@empresa.com.br', method: 'm365', detail: '', checkedAt: minutesAgo(now, 50) },
       { id: 'folders', status: 'connected', detail: 'D:\\projetos', checkedAt: minutesAgo(now, 50) },
       { id: 'teams', status: 'manual', detail: '' },
     ],
@@ -825,5 +827,6 @@ export function buildSampleSnapshot(now: Date): Snapshot {
     brain: sampleBrain(now),
     // On it for 40 minutes, since the meeting before.
     focus: { taskId: 't-4521', since: minutesAgo(now, 40), seenAt: minutesAgo(now, 1), how: 'branch' },
+    meetings: { readAt: minutesAgo(now, 4), items: sampleMeetings(now) },
   };
 }

@@ -1,4 +1,4 @@
-import { Copy, Folder, MessagesSquare, Plug, RefreshCw, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
+import { CalendarDays, Copy, Folder, MessagesSquare, Plug, RefreshCw, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
@@ -17,6 +17,7 @@ import { Table, TableBody, TableHeader, TableRow } from '@/components/ui/table';
 const ICON: Record<ConnectionId, LucideIcon> = {
   copilot: Sparkles,
   azure: Plug,
+  calendar: CalendarDays,
   folders: Folder,
   teams: MessagesSquare,
 };
@@ -61,13 +62,37 @@ function CardHeader({ connection }: { connection: Connection }): ReactNode {
 
 /** What went wrong, said plainly, and what to do about it. */
 function Problem({ connection }: { connection: Connection }): ReactNode {
-  const { api, notify } = useApp();
+  const { api, notify, snapshot } = useApp();
   if (!connection.problem) return null;
-  const [title, todo] = t.connections.problem[connection.problem.kind];
+  const kind = connection.problem.kind;
+  const [title, todo] = t.connections.problem[kind];
+  // What only the company's IT can fix comes with the words to send them.
+  const forIt = (t.connections.forIt as Partial<Record<typeof kind, (app: string) => string>>)[kind]?.(
+    variableValue(snapshot.variables, 'M365_CLIENT_ID') ?? '',
+  );
   return (
     <div role="alert" className="flex flex-col gap-1.5 rounded-md bg-warning-soft px-4 py-3 text-sm">
       <p className="font-medium">{title}</p>
       <p className="text-muted-foreground">{todo}</p>
+      {forIt ? (
+        <div className="mt-1 flex flex-col gap-2 rounded-md border border-border bg-card px-3 py-2.5">
+          <p className="text-caption font-medium text-muted-foreground">{t.connections.forItTitle}</p>
+          <p className="[overflow-wrap:anywhere]">{forIt}</p>
+          <p>
+            <Button
+              size="sm"
+              icon={<Copy aria-hidden className="size-4" />}
+              onClick={() =>
+                void (navigator.clipboard?.writeText(forIt) ?? Promise.resolve())
+                  .catch(() => undefined)
+                  .then(() => notify(t.connections.forItCopied))
+              }
+            >
+              {t.connections.copyForIt}
+            </Button>
+          </p>
+        </div>
+      ) : null}
       <p className="pt-1">
         <Button
           size="sm"
@@ -93,6 +118,8 @@ function Step({ connection }: { connection: Connection & { id: ConnectableId } }
     step?.kind === 'choose-projects' ? step.projects.filter((project) => project.chosen).map((project) => project.name) : [],
   );
   if (!step) return null;
+  // Microsoft's sign-in (the calendar) and GitHub's (Copilot) look the same, with their own words.
+  const words = connection.id === 'calendar' ? t.connections.step.microsoft : t.connections.step;
   const cancel = (
     <Button size="sm" variant="ghost" onClick={() => void api.disconnect(connection.id)}>
       {t.connections.cancel}
@@ -152,14 +179,14 @@ function Step({ connection }: { connection: Connection & { id: ConnectableId } }
       <div className="flex flex-col gap-3">
         <p className="flex items-start gap-2 text-sm">
           <RefreshCw aria-hidden className="mt-0.5 size-4 shrink-0 animate-spin text-muted-foreground" />
-          {t.connections.step.waitingBrowser}
+          {words.waitingBrowser}
         </p>
-        <p className="text-caption text-muted-foreground">{t.connections.step.useCodeHint}</p>
+        <p className="text-caption text-muted-foreground">{words.useCodeHint}</p>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" onClick={() => window.open(step.url, '_blank', 'noopener')}>
             {t.connections.step.openAgain}
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => void api.connect('copilot', { deviceCode: true })}>
+          <Button size="sm" variant="ghost" onClick={() => void api.connect(connection.id, { deviceCode: true })}>
             {t.connections.step.useCode}
           </Button>
           {cancel}
@@ -171,16 +198,16 @@ function Step({ connection }: { connection: Connection & { id: ConnectableId } }
   if (step.kind === 'device-code') {
     const copyAndOpen = async (): Promise<void> => {
       await navigator.clipboard?.writeText(step.code).catch(() => undefined);
-      notify(t.connections.step.codeCopied);
+      notify(words.codeCopied);
       window.open(step.url, '_blank', 'noopener');
     };
     return (
       <div className="flex flex-col gap-3">
-        <p className="text-sm">{t.connections.step.deviceCode}</p>
+        <p className="text-sm">{words.deviceCode}</p>
         <p className="font-mono text-2xl font-semibold tracking-[0.2em]">{step.code}</p>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="primary" icon={<Copy aria-hidden className="size-4" />} onClick={() => void copyAndOpen()}>
-            {t.connections.step.copyAndOpen}
+            {words.copyAndOpen}
           </Button>
           {cancel}
         </div>
@@ -216,8 +243,11 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
   const [busy, setBusy] = useState<'connect' | 'test' | 'disconnect' | null>(null);
   const orgId = useId();
   const [org, setOrg] = useState(() => variableValue(snapshot.variables, 'AZURE_DEVOPS_ORG') ?? '');
+  const clientIdId = useId();
+  const [clientId, setClientId] = useState(() => variableValue(snapshot.variables, 'M365_CLIENT_ID') ?? '');
   const name = t.connections.name[connection.id];
   const isAzure = connection.id === 'azure';
+  const isCalendar = connection.id === 'calendar';
 
   async function run(kind: 'connect' | 'test' | 'disconnect', work: () => Promise<void>): Promise<void> {
     setBusy(kind);
@@ -231,7 +261,7 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
   async function test(): Promise<void> {
     await run('test', () => api.testConnection(connection.id));
     const after = api.getSnapshot().connections.find((candidate) => candidate.id === connection.id);
-    if (after?.status === 'connected') notify(isAzure ? t.connections.testOk(name) : t.connections.testAiOk);
+    if (after?.status === 'connected') notify(connection.id === 'copilot' ? t.connections.testAiOk : t.connections.testOk(name));
   }
 
   const lines: string[] = [];
@@ -240,7 +270,8 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
       lines.push(`${t.connections.connectedAs(connection.account)}${connection.method ? ` ${t.connections.method[connection.method]}` : ''}`);
     }
     if (connection.detail) lines.push(connection.detail);
-    if (!isAzure && snapshot.aiUsage.used > 0) lines.push(t.connections.usedThisMonth(snapshot.aiUsage.used));
+    if (connection.id === 'copilot' && snapshot.aiUsage.used > 0) lines.push(t.connections.usedThisMonth(snapshot.aiUsage.used));
+    if (isCalendar) lines.push(t.connections.calendarReadOnly);
     if (connection.checkedAt) lines.push(t.connections.checked(timeAgo(connection.checkedAt, now)));
   }
 
@@ -274,7 +305,7 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
         ) : null}
         <div className="flex flex-wrap gap-2">
           <Button size="sm" busy={busy === 'test'} onClick={() => void test()}>
-            {busy === 'test' ? t.connections.testing : isAzure ? t.connections.test : t.connections.testAi}
+            {busy === 'test' ? t.connections.testing : connection.id === 'copilot' ? t.connections.testAi : t.connections.test}
           </Button>
           {isAzure ? (
             <Button size="sm" variant="ghost" onClick={() => void api.connect('azure')}>
@@ -303,7 +334,7 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
         className="flex flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
-          void run('connect', () => api.connect(connection.id, isAzure ? { org } : undefined));
+          void run('connect', () => api.connect(connection.id, isAzure ? { org } : isCalendar ? { clientId } : undefined));
         }}
       >
         <Problem connection={connection} />
@@ -316,6 +347,18 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
               autoComplete="off"
               spellCheck={false}
               onChange={(event) => setOrg(event.target.value)}
+            />
+          </Field>
+        ) : null}
+        {isCalendar ? (
+          <Field label={t.connections.clientId} hint={t.connections.clientIdHint} htmlFor={clientIdId}>
+            <TextInput
+              id={clientIdId}
+              value={clientId}
+              placeholder="00000000-0000-0000-0000-000000000000"
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(event) => setClientId(event.target.value)}
             />
           </Field>
         ) : null}
@@ -648,10 +691,10 @@ function SystemCard({ system }: { system: SystemDef }): ReactNode {
 }
 
 const isConnectable = (connection: Connection): connection is Connection & { id: ConnectableId } =>
-  connection.id === 'azure' || connection.id === 'copilot';
+  connection.id === 'azure' || connection.id === 'copilot' || connection.id === 'calendar';
 
 /** The order the cards come in: what to connect first, first. */
-const ORDER: readonly ConnectionId[] = ['azure', 'copilot', 'folders', 'teams'];
+const ORDER: readonly ConnectionId[] = ['azure', 'copilot', 'calendar', 'folders', 'teams'];
 
 export function ConnectionsScreen(): ReactNode {
   const { snapshot, features } = useApp();

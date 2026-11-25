@@ -59,6 +59,7 @@ const LISTED_METHODS = [
   'saveNote',
   'removeNote',
   'refreshCards',
+  'refreshMeetings',
   'seenCard',
   'previewCard',
   'createCard',

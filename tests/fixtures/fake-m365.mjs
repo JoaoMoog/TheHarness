@@ -1,0 +1,204 @@
+// A stand-in for Microsoft's sign-in and for Microsoft Graph's calendar, for
+// the tests. It behaves the way they do where the app depends on it: the
+// browser sign-in sends the browser back to the app's own address with a code
+// that works once and only with the right secret (PKCE); the code sign-in
+// says "not yet" a few times; a renewal hands out a new renewable sign-in;
+// Graph hands meetings out in pages, in UTC without a zone, and sometimes asks
+// to wait. Everything in it is made up.
+//
+// Imported by the unit tests and by the desktop tests (`startFakeM365`).
+import { createHash, randomBytes } from 'node:crypto';
+import { createServer } from 'node:http';
+
+export const FAKE_CLIENT_ID = '7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f';
+export const FAKE_M365_ACCOUNT = 'voce@empresa.example';
+export const FAKE_USER_CODE = 'HKQ7M2XP';
+
+const base64url = (value) => Buffer.from(value).toString('base64url');
+/** A token shaped like Microsoft's (three parts), signed with nothing: the app only reads its middle. */
+const tokenOf = (claims) => `${base64url(JSON.stringify({ alg: 'none', typ: 'JWT' }))}.${base64url(JSON.stringify(claims))}.${randomBytes(8).toString('base64url')}`;
+
+/** Graph's way of writing a moment when asked for UTC: no zone, seven decimals. */
+const graphMoment = (iso) => ({ dateTime: `${iso.replace(/Z$/, '').replace(/\.\d{3}$/, '')}.0000000`, timeZone: 'UTC' });
+
+/** A meeting as Graph hands it out, from a short description. */
+export function graphEvent({ id, subject, start, end, showAs = 'busy', isAllDay = false, isCancelled = false, response = 'accepted' }) {
+  return { id, subject, start: graphMoment(start), end: graphMoment(end), showAs, isAllDay, isCancelled, responseStatus: { response, time: '0001-01-01T00:00:00Z' } };
+}
+
+/**
+ * Starts the stand-in.
+ *
+ * - `scopes`: what the app the IT registered may do (`Calendars.ReadBasic`, say).
+ * - `meetings`: Graph's events (see `graphEvent`); `pageSize` cuts them in pages.
+ * - `authorizeError`: the browser sign-in comes back with this error ({ error, error_description }).
+ * - `tokenError`: the token answer is this refusal ({ status, body }).
+ * - `pending`: how many times the code sign-in says "not yet" before it is done.
+ * - `waitOnce`: Graph asks to wait (429) the first time it is asked.
+ */
+export async function startFakeM365(options = {}) {
+  const scopes = options.scopes ?? 'Calendars.ReadBasic User.Read';
+  const pageSize = options.pageSize ?? 50;
+  let meetings = options.meetings ?? [];
+  let pending = options.pending ?? 2;
+  let waitOnce = options.waitOnce ?? false;
+  const codes = new Map();
+  const devices = new Map();
+  const refreshTokens = new Set();
+  const accessTokens = new Set();
+  /** What the app asked, for the tests to check: where and how, never a secret. */
+  const requests = [];
+
+  function issue(response) {
+    const access = tokenOf({ aud: 'https://graph.microsoft.com', scp: scopes, upn: FAKE_M365_ACCOUNT, exp: Math.floor(Date.now() / 1000) + 3600 });
+    const refresh = `fake-refresh-${randomBytes(12).toString('hex')}`;
+    accessTokens.add(access);
+    refreshTokens.add(refresh);
+    send(response, 200, {
+      token_type: 'Bearer',
+      scope: scopes
+        .split(' ')
+        .map((scope) => `https://graph.microsoft.com/${scope}`)
+        .concat(['openid', 'profile'])
+        .join(' '),
+      expires_in: 3600,
+      access_token: access,
+      refresh_token: refresh,
+      id_token: tokenOf({ preferred_username: FAKE_M365_ACCOUNT, name: 'Você da Silva', tid: 'fake-tenant' }),
+    });
+  }
+
+  function send(response, status, body, headers = {}) {
+    response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...headers });
+    response.end(JSON.stringify(body));
+  }
+
+  const refuse = (response, status, error, code, description = '') =>
+    send(response, status, { error, error_description: `AADSTS${code}: ${description} Trace ID: 0000.`, error_codes: [code] });
+
+  const readForm = (request) =>
+    new Promise((resolve) => {
+      let text = '';
+      request.on('data', (chunk) => (text += chunk));
+      request.on('end', () => resolve(new URLSearchParams(text)));
+    });
+
+  const server = createServer(async (request, response) => {
+    const url = new URL(request.url ?? '/', 'http://localhost');
+    const path = url.pathname;
+
+    // The browser sign-in: never handled by the app itself, only by the "browser" in the tests.
+    if (request.method === 'GET' && /\/oauth2\/v2\.0\/authorize$/.test(path)) {
+      const params = url.searchParams;
+      requests.push({ what: 'authorize', clientId: params.get('client_id'), redirectUri: params.get('redirect_uri'), method: params.get('code_challenge_method') });
+      if (params.get('client_id') !== FAKE_CLIENT_ID) {
+        // Microsoft shows its own error page and never goes back to the app.
+        response.writeHead(400, { 'Content-Type': 'text/html' }).end('<p>AADSTS700016: Application not found in the directory.</p>');
+        return;
+      }
+      const back = new URL(params.get('redirect_uri') ?? '');
+      back.searchParams.set('state', params.get('state') ?? '');
+      if (options.authorizeError) {
+        back.searchParams.set('error', options.authorizeError.error);
+        back.searchParams.set('error_description', options.authorizeError.error_description ?? '');
+      } else {
+        const code = `fake-code-${randomBytes(8).toString('hex')}`;
+        codes.set(code, { challenge: params.get('code_challenge'), redirectUri: params.get('redirect_uri') });
+        back.searchParams.set('code', code);
+      }
+      response.writeHead(302, { Location: back.toString() }).end();
+      return;
+    }
+
+    if (request.method === 'POST' && /\/oauth2\/v2\.0\/devicecode$/.test(path)) {
+      const form = await readForm(request);
+      requests.push({ what: 'devicecode', clientId: form.get('client_id') });
+      if (form.get('client_id') !== FAKE_CLIENT_ID) return refuse(response, 400, 'unauthorized_client', 700016, 'Application not found.');
+      const device = `fake-device-${randomBytes(8).toString('hex')}`;
+      devices.set(device, true);
+      return send(response, 200, {
+        device_code: device,
+        user_code: FAKE_USER_CODE,
+        verification_uri: 'https://microsoft.com/devicelogin',
+        expires_in: 900,
+        interval: 1,
+        message: `To sign in, use a web browser to open the page https://microsoft.com/devicelogin and enter the code ${FAKE_USER_CODE} to authenticate.`,
+      });
+    }
+
+    if (request.method === 'POST' && /\/oauth2\/v2\.0\/token$/.test(path)) {
+      const form = await readForm(request);
+      const grant = form.get('grant_type');
+      requests.push({ what: 'token', grant });
+      if (options.tokenError) return send(response, options.tokenError.status, options.tokenError.body);
+      if (form.get('client_id') !== FAKE_CLIENT_ID) return refuse(response, 400, 'unauthorized_client', 700016, 'Application not found.');
+      if (grant === 'authorization_code') {
+        const kept = codes.get(form.get('code'));
+        codes.delete(form.get('code'));
+        const verifier = form.get('code_verifier') ?? '';
+        const challenge = createHash('sha256').update(verifier).digest('base64url');
+        if (!kept || kept.challenge !== challenge || kept.redirectUri !== form.get('redirect_uri')) {
+          return refuse(response, 400, 'invalid_grant', 70008, 'The provided authorization code or refresh token has expired or was used.');
+        }
+        return issue(response);
+      }
+      if (grant === 'refresh_token') {
+        const refresh = form.get('refresh_token');
+        if (!refreshTokens.has(refresh)) return refuse(response, 400, 'invalid_grant', 70008, 'The refresh token has expired.');
+        refreshTokens.delete(refresh);
+        return issue(response);
+      }
+      if (grant === 'urn:ietf:params:oauth:grant-type:device_code') {
+        if (!devices.has(form.get('device_code'))) return refuse(response, 400, 'expired_token', 70020, 'The device code expired.');
+        if (pending > 0) {
+          pending--;
+          return refuse(response, 400, 'authorization_pending', 70016, 'The user has not finished.');
+        }
+        devices.delete(form.get('device_code'));
+        return issue(response);
+      }
+      return refuse(response, 400, 'unsupported_grant_type', 70003, '');
+    }
+
+    if (request.method === 'GET' && path.endsWith('/me/calendarView')) {
+      const token = (request.headers.authorization ?? '').replace(/^Bearer /, '');
+      requests.push({ what: 'calendarView', prefer: request.headers.prefer ?? '', start: url.searchParams.get('startDateTime'), end: url.searchParams.get('endDateTime') });
+      if (!accessTokens.has(token)) return send(response, 401, { error: { code: 'InvalidAuthenticationToken', message: 'Access token has expired.' } });
+      if (waitOnce) {
+        waitOnce = false;
+        return send(response, 429, { error: { code: 'TooManyRequests', message: 'Too many requests.' } }, { 'Retry-After': '1' });
+      }
+      const from = Number(url.searchParams.get('$skiptoken') ?? 0);
+      const slice = meetings.slice(from, from + pageSize);
+      const next = from + pageSize < meetings.length ? new URL(url.toString().replace('http://localhost', fake.origin)) : null;
+      next?.searchParams.set('$skiptoken', String(from + pageSize));
+      return send(response, 200, { value: slice, ...(next ? { '@odata.nextLink': next.toString() } : {}) });
+    }
+
+    response.writeHead(404).end();
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const fake = {
+    origin,
+    /** Microsoft's sign-in, as the app is told to find it. */
+    authority: origin,
+    /** Microsoft Graph, as the app is told to find it. */
+    graph: `${origin}/v1.0`,
+    requests,
+    setMeetings(next) {
+      meetings = next;
+    },
+    /** Every key handed out stops working (it was taken back, or it expired). */
+    expireAccess() {
+      accessTokens.clear();
+    },
+    /** Every renewable sign-in stops working (the person changed the password, say). */
+    revoke() {
+      refreshTokens.clear();
+    },
+    close: () => new Promise((resolve) => server.close(() => resolve())),
+  };
+  return fake;
+}

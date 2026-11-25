@@ -40,13 +40,22 @@ export const windowsCipher: Cipher = {
   decrypt: (data) => safeStorage.decryptString(data),
 };
 
+/**
+ * What the app keeps for itself, never typed by the person and never shown:
+ * the renewable Microsoft 365 sign-in. Only the main process asks for these.
+ */
+export const INTERNAL_SECRETS = ['M365_REFRESH_TOKEN'] as const;
+export type InternalSecret = (typeof INTERNAL_SECRETS)[number];
+
 export interface Secrets {
   /** The names of the secrets kept. */
   names(): string[];
   /** A value, for the services in this process only. */
   get(name: string): string | undefined;
-  /** Keeps a value, or forgets it with `null`. Throws when it cannot be kept safely. */
+  /** Keeps a value of Administração, or forgets it with `null`. Throws when it cannot be kept safely. */
   set(name: string, value: string | null): Promise<void>;
+  /** Keeps (or forgets, with `null`) something the app signed in for by itself. Throws when it cannot be kept safely. */
+  keep(name: InternalSecret, value: string | null): Promise<void>;
   /** Whether this computer can keep secrets encrypted. */
   canKeep(): boolean;
 }
@@ -107,20 +116,28 @@ export async function openSecrets({ dir, cipher = windowsCipher }: { dir: string
     canKeep: () => cipher.available(),
     async set(name, given) {
       if (!variableDef(name)?.secret) throw new SecretNotKeptError('not-a-secret');
-      if (given === null) {
-        const old = values.get(name);
-        values.delete(name);
-        if (old !== undefined && ![...values.values()].includes(old)) held.delete(old);
-        await write();
-        return;
-      }
-      const value = given.trim();
-      if (!value) throw new SecretNotKeptError('empty');
-      if (value.length > MAX_LENGTH || /[\u0000-\u001f\u007f]/.test(value)) throw new SecretNotKeptError('not-valid');
-      if (!cipher.available()) throw new SecretNotKeptError('no-encryption');
-      values.set(name, value);
-      held.add(value);
-      await write();
+      await store(name, given);
+    },
+    async keep(name, given) {
+      if (!(INTERNAL_SECRETS as readonly string[]).includes(name)) throw new SecretNotKeptError('not-a-secret');
+      await store(name, given);
     },
   };
+
+  async function store(name: string, given: string | null): Promise<void> {
+    if (given === null) {
+      const old = values.get(name);
+      values.delete(name);
+      if (old !== undefined && ![...values.values()].includes(old)) held.delete(old);
+      await write();
+      return;
+    }
+    const value = given.trim();
+    if (!value) throw new SecretNotKeptError('empty');
+    if (value.length > MAX_LENGTH || /[\u0000-\u001f\u007f]/.test(value)) throw new SecretNotKeptError('not-valid');
+    if (!cipher.available()) throw new SecretNotKeptError('no-encryption');
+    values.set(name, value);
+    held.add(value);
+    await write();
+  }
 }

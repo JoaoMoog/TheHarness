@@ -13,6 +13,7 @@ import type {
   FocusHow,
   InboxItem,
   InboxSource,
+  Meetings,
   PauseWhy,
   Paused,
   PendingItem,
@@ -58,6 +59,8 @@ export interface Snapshot {
   focus?: Focus;
   /** The task the person stepped away from, to come back to. */
   paused?: Paused;
+  /** The person's meetings, once the Microsoft 365 calendar is connected and read. Kept only in memory. */
+  meetings?: Meetings;
 }
 
 export interface NewInboxItem {
@@ -112,8 +115,10 @@ export interface ConnectInput {
   org?: string;
   /** The answer to "which projects do you work on?" */
   projects?: string[];
-  /** Copilot: sign in with a code typed on GitHub's site, instead of in the browser. */
+  /** Copilot and Microsoft 365: sign in with a code typed on the site, instead of in the browser. */
   deviceCode?: boolean;
+  /** Microsoft 365: the ID of the app the company's IT registered, typed in the card. */
+  clientId?: string;
 }
 
 export interface NoteInput {
@@ -267,6 +272,11 @@ export interface HarnessApi {
 
   /** Reads the person's cards from Azure now, instead of waiting for the next check. */
   refreshCards(): Promise<void>;
+
+  /* Meetings. */
+
+  /** Reads the person's meetings from the Microsoft 365 calendar now. The calendar is only read. */
+  refreshMeetings(): Promise<void>;
   /** The person saw a card that just arrived. */
   seenCard(taskId: string): Promise<void>;
   /** How the task's card will look in Azure, shown on the task before it is created. */

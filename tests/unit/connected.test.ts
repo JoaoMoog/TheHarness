@@ -126,7 +126,7 @@ describe('what goes with a request to the AI', () => {
 
 /** A fresh picture with Azure, the AI and the repositories available, and a host to drive the flows. */
 function host(services: Services, start?: Snapshot, options: { timeoutMs?: number } = {}) {
-  let snapshot = start ?? toSnapshot(emptyState(), [], new Set(['azure', 'copilot', 'folders']), NOW);
+  let snapshot = start ?? toSnapshot(emptyState(), [], new Set(['azure', 'copilot', 'calendar', 'folders']), NOW);
   let sequence = 0;
   const actions = connectedActions({
     read: () => snapshot,
@@ -200,6 +200,52 @@ describe('"Conectar"', () => {
     const blocked = host(fakes({ fail: { ai: 'copilot-policy' } }));
     await blocked.actions.connect('copilot');
     expect(blocked.get().connections.find((connection) => connection.id === 'copilot')).toMatchObject({ status: 'attention', problem: { kind: 'copilot-policy' } });
+  });
+
+  it("connects the Microsoft 365 calendar with the IT's app, reads the meetings, and forgets them on disconnect", async () => {
+    const app = host(fakes());
+    const calendar = () => app.get().connections.find((connection) => connection.id === 'calendar');
+    await app.actions.connect('calendar');
+    expect(calendar()).toMatchObject({ status: 'attention', problem: { kind: 'm365-app-id-missing' } });
+    await app.actions.connect('calendar', { clientId: 'o app da TI' });
+    expect(calendar()).toMatchObject({ status: 'attention', problem: { kind: 'm365-app-id-missing' } });
+
+    await app.actions.connect('calendar', { clientId: ' 7C1D2E3F-4A5B-4C6D-8E9F-0A1B2C3D4E5F ' });
+    expect(calendar()).toMatchObject({ status: 'connected', account: 'voce@empresa.com.br', method: 'm365' });
+    expect(app.get().variables.find((variable) => variable.name === 'M365_CLIENT_ID')).toMatchObject({ value: '7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f', source: 'you' });
+    expect(app.get().meetings?.items.map((meeting) => meeting.subject)).toContain('Refinamento do backlog');
+    // The calendar connection is kept; its meetings never are.
+    const kept = toPersisted(app.get());
+    expect(kept.connections).toContainEqual(expect.objectContaining({ id: 'calendar', connected: true, method: 'm365' }));
+    expect(JSON.stringify(kept)).not.toContain('Refinamento');
+
+    await app.actions.disconnect('calendar');
+    expect(calendar()).toMatchObject({ status: 'disconnected' });
+    expect(app.get().meetings).toBeUndefined();
+  });
+
+  it('asks for a new sign-in when the calendar stops taking the old one, and keeps what it had read', async () => {
+    const services = fakes();
+    let refuse = false;
+    const app = host({
+      ...services,
+      calendar: {
+        ...services.calendar!,
+        meetings: async (input) => {
+          if (refuse) throw new ConnectError('m365-login-again', '401');
+          return services.calendar!.meetings(input);
+        },
+      },
+    });
+    await app.actions.connect('calendar', { clientId: '7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f' });
+    const read = app.get().meetings;
+    refuse = true;
+    await app.actions.refreshMeetings();
+    expect(app.get().connections.find((connection) => connection.id === 'calendar')).toMatchObject({ status: 'attention', problem: { kind: 'm365-login-again' } });
+    expect(app.get().meetings).toBe(read);
+    // While it needs the person, nothing more is asked of Microsoft.
+    await app.actions.refreshMeetings();
+    expect(app.get().meetings).toBe(read);
   });
 
   it('stops a sign-in when asked, and leaves nothing half done', async () => {

@@ -120,7 +120,9 @@ test.describe('the app with nothing connected', () => {
   test('says what each connection will bring, without offering to test what is not there', async ({ page }) => {
     await page.goto(`${LOCAL}#conexoes`);
     await expect(page.getByText('Por enquanto o app funciona sozinho')).toBeVisible();
-    await expect(page.getByText('Ainda não disponível')).toHaveCount(3);
+    // Azure DevOps, GitHub Copilot, Microsoft 365 and the computer's folders.
+    await expect(page.getByText('Ainda não disponível')).toHaveCount(4);
+    await expect(page.getByText('Vai ler as suas reuniões, para pausar a tarefa e saber quanto tempo livre você tem.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Testar' })).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 2, name: 'Sistemas' })).toHaveCount(0);
 

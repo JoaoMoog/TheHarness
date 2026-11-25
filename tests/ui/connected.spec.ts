@@ -59,6 +59,29 @@ test.describe('connecting with a button', () => {
     await expect(copilot).toContainText('Conectado como voce-empresa com o código do GitHub', { timeout: 10_000 });
   });
 
+  test("the Microsoft 365 calendar signs in with the IT's app, in the browser or with a code", async ({ page }) => {
+    await page.goto('/#conexoes');
+    const calendar = card(page, 'Microsoft 365');
+    await expect(calendar).toContainText('Conectado como voce@empresa.com.br pelo navegador');
+    await expect(calendar).toContainText('O app só lê o calendário. O nome das reuniões fica neste computador e não vai para a IA.');
+    await calendar.getByRole('button', { name: 'Desconectar' }).click();
+    await expect(calendar.getByText('Desconectado')).toBeVisible();
+
+    // Without the ID of the app the IT registered, the card asks for it.
+    const appId = calendar.getByLabel('ID do aplicativo');
+    await appId.fill('');
+    await calendar.getByRole('button', { name: 'Conectar' }).click();
+    await expect(calendar.getByRole('alert')).toContainText('Falta o ID do aplicativo.');
+
+    await calendar.getByLabel('ID do aplicativo').fill('7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f');
+    await calendar.getByRole('button', { name: 'Conectar de novo' }).click();
+    await expect(calendar.getByText('Termine o login da Microsoft no navegador que abriu. Depois volte para cá.')).toBeVisible();
+    await calendar.getByRole('button', { name: 'Usar um código' }).click();
+    await expect(calendar.getByText('No site da Microsoft, digite este código:')).toBeVisible();
+    await expect(calendar.getByText('GQ7H2KXM')).toBeVisible();
+    await expect(calendar).toContainText('Conectado como voce@empresa.com.br com um código da Microsoft', { timeout: 10_000 });
+  });
+
   test('each system says whether the AI may read its code', async ({ page }) => {
     await page.goto('/#conexoes');
     const system = page.getByRole('region', { name: 'Approver' });
@@ -80,7 +103,7 @@ test.describe('Ajustes › Administração', () => {
     await page.goto('/#ajustes');
     await page.getByRole('tab', { name: 'Administração' }).click();
     const panel = page.getByRole('tabpanel', { name: 'Administração' });
-    await expect(panel.getByRole('heading', { level: 2 })).toHaveText(['Variáveis', 'Azure DevOps', 'Repositórios', 'GitHub Copilot', 'Rede']);
+    await expect(panel.getByRole('heading', { level: 2 })).toHaveText(['Variáveis', 'Azure DevOps', 'Repositórios', 'GitHub Copilot', 'Microsoft 365', 'Rede']);
 
     const org = panel.getByRole('textbox', { name: /Endereço da organização/ });
     await expect(org).toHaveValue('https://dev.azure.com/empresa');

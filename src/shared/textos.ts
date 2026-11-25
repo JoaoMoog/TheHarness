@@ -733,12 +733,14 @@ export const t = {
     name: {
       copilot: 'GitHub Copilot',
       azure: 'Azure DevOps',
+      calendar: 'Microsoft 365',
       folders: 'Pastas do computador',
       teams: 'Teams',
     } satisfies Record<ConnectionId, string>,
     role: {
       copilot: 'Inteligência artificial',
       azure: 'Cards, código e pipelines',
+      calendar: 'Reuniões do seu calendário',
       folders: 'Onde ficam os repositórios',
       teams: 'Pedidos e avisos',
     } satisfies Record<ConnectionId, string>,
@@ -776,10 +778,15 @@ export const t = {
       device: 'com o código do GitHub',
       token: 'com token do GitHub',
       github: 'com a sua conta do GitHub',
+      m365: 'pelo navegador',
+      'm365-code': 'com um código da Microsoft',
     } satisfies Record<ConnectionMethod, string>,
     checked: (time: string) => `Conferido ${time}`,
     org: 'Endereço da organização',
     orgHint: 'Como aparece no navegador: https://dev.azure.com/empresa',
+    clientId: 'ID do aplicativo',
+    clientIdHint: 'O ID que a TI cadastrou para o Harness ler o seu calendário (Application ID).',
+    calendarReadOnly: 'O app só lê o calendário. O nome das reuniões fica neste computador e não vai para a IA.',
     step: {
       starting: 'Começando…',
       downloading: (percent: number) => `Baixando o motor do Copilot (só na primeira vez)… ${percent}%`,
@@ -795,6 +802,14 @@ export const t = {
       alreadySystem: 'já em uso',
       continue: 'Continuar',
       noProjects: 'Marque pelo menos um projeto.',
+      /** The same steps, for Microsoft's sign-in (the calendar). */
+      microsoft: {
+        waitingBrowser: 'Termine o login da Microsoft no navegador que abriu. Depois volte para cá.',
+        useCodeHint: 'Se o navegador mostrar um erro (como AADSTS50011) ou não voltar para o app, entre com um código.',
+        deviceCode: 'No site da Microsoft, digite este código:',
+        copyAndOpen: 'Copiar código e abrir a Microsoft',
+        codeCopied: 'Código copiado. Cole no site da Microsoft.',
+      },
     },
     problem: {
       'org-missing': ['Falta o endereço da organização.', 'Cole o endereço do Azure DevOps do cliente, como aparece no navegador.'],
@@ -839,8 +854,50 @@ export const t = {
         'Esta conta do GitHub não tem licença do Copilot.',
         'Confira se entrou com a conta da consultoria, ou peça uma licença ao administrador.',
       ],
+      'm365-app-id-missing': [
+        'Falta o ID do aplicativo.',
+        'Cole o ID do aplicativo que a TI cadastrou para o Harness (Application ID, também chamado de client ID).',
+      ],
+      'm365-consent': ['A TI ainda não aprovou este aplicativo.', 'Peça à TI a aprovação de administrador. A mensagem abaixo diz o que falta.'],
+      'm365-app-unknown': [
+        'A Microsoft não achou este aplicativo na empresa.',
+        'Confira o ID do aplicativo e o diretório (AZURE_TENANT_ID) na aba Administração. Se estiverem certos, mande a mensagem abaixo à TI.',
+      ],
+      'm365-blocked': [
+        'As regras de acesso da empresa bloquearam o login.',
+        'Pode ser preciso entrar pelo computador ou pela rede da empresa. Se já estiver neles, mande a mensagem abaixo à TI.',
+      ],
+      'm365-public-client': [
+        'O aplicativo foi cadastrado como site, e não como app de computador.',
+        'A TI precisa ajustar o cadastro. A mensagem abaixo diz como.',
+      ],
+      'm365-no-calendar': [
+        'O aplicativo não tem permissão para ler o calendário.',
+        'A TI precisa dar essa permissão. A mensagem abaixo diz qual.',
+      ],
+      'm365-login-again': ['O login da Microsoft venceu.', 'Clique em Conectar de novo e entre outra vez.'],
+      'm365-login-failed': [
+        'O login da Microsoft não terminou.',
+        'Clique em Conectar de novo. Se o navegador mostrar um erro, use "Usar um código".',
+      ],
       unexpected: ['Algo deu errado ao conectar.', 'Tente de novo. Se continuar, gere o diagnóstico e me mande.'],
     } satisfies Record<ConnectionProblemKind, readonly [string, string]>,
+    /** What to send the company's IT, for the problems only they can fix. `app` is the ID of the app they registered. */
+    forIt: {
+      'm365-consent': (app: string) =>
+        `O aplicativo do Harness (Application ID ${app}) precisa de consentimento de administrador no Microsoft Entra para as permissões delegadas do Microsoft Graph Calendars.ReadBasic (ou Calendars.Read) e offline_access. O login devolveu AADSTS65001.`,
+      'm365-app-unknown': (app: string) =>
+        `O login devolveu AADSTS700016: o aplicativo ${app} não foi encontrado no diretório. Podem confirmar o Application (client) ID e o Directory (tenant) ID do aplicativo do Harness?`,
+      'm365-blocked': (app: string) =>
+        `O login no aplicativo ${app} (Harness) devolveu AADSTS53003, de uma regra de acesso condicional. Podem ver se ele pode ser usado neste computador e nesta rede?`,
+      'm365-public-client': (app: string) =>
+        `O login devolveu AADSTS7000218. No cadastro do aplicativo ${app}, em Authentication: adicionar a plataforma "Mobile and desktop applications" com o endereço http://localhost e ligar "Allow public client flows".`,
+      'm365-no-calendar': (app: string) =>
+        `O aplicativo ${app} (Harness) entrou, mas sem permissão de calendário. Falta a permissão delegada do Microsoft Graph Calendars.ReadBasic (ou Calendars.Read), com consentimento de administrador.`,
+    } satisfies Partial<Record<ConnectionProblemKind, (app: string) => string>>,
+    forItTitle: 'Mensagem para a TI',
+    copyForIt: 'Copiar mensagem para a TI',
+    forItCopied: 'Mensagem copiada. Cole no chamado ou no chat da TI.',
     diagnostics: 'Gerar diagnóstico',
     diagnosticsDemo: 'No app instalado, este botão guarda o diagnóstico numa pasta, sem tokens e sem o conteúdo.',
     diagnosticsSaved: 'Diagnóstico guardado. A pasta abriu: envie o arquivo conexoes.json.',
@@ -952,6 +1009,7 @@ export const t = {
     comingSoon: {
       copilot: 'Vai organizar pedidos, revisar código e escrever para o cliente.',
       azure: 'Vai criar e mover cards, abrir Pull Requests e rodar pipelines.',
+      calendar: 'Vai ler as suas reuniões, para pausar a tarefa e saber quanto tempo livre você tem.',
       folders: 'Vai montar a pasta de cada tarefa, com os repositórios na branch certa.',
       teams: '',
     } satisfies Record<ConnectionId, string>,
@@ -969,6 +1027,7 @@ export const t = {
       azure: 'Azure DevOps',
       repos: 'Repositórios',
       copilot: 'GitHub Copilot',
+      microsoft: 'Microsoft 365',
       network: 'Rede',
     } satisfies Record<VariableGroup, string>,
     label: {
@@ -982,6 +1041,7 @@ export const t = {
       COPILOT_LIMITE_CREDITOS: 'Limite por pré-validação',
       COPILOT_LIMITE_DIA: 'Limite por dia no Automático',
       GITHUB_HOST: 'GitHub da empresa',
+      M365_CLIENT_ID: 'ID do aplicativo do Microsoft 365',
       HTTPS_PROXY: 'Proxy',
     } as Record<string, string>,
     hint: {
@@ -997,6 +1057,8 @@ export const t = {
       COPILOT_LIMITE_DIA:
         'Máximo de créditos de IA que o app gasta sozinho por dia, com o Automático ligado. O que você pede com um clique não conta.',
       GITHUB_HOST: 'Só se a empresa usa o GitHub com domínio próprio (ghe.com).',
+      M365_CLIENT_ID:
+        'O ID do aplicativo que a TI cadastrou para o Harness ler o seu calendário (Application ID). O diretório é o mesmo do Azure (AZURE_TENANT_ID); sem ele, vale a sua conta da empresa.',
       HTTPS_PROXY: 'Só se o proxy do Windows não bastar. Pode ter usuário e senha: fica cifrado.',
     } as Record<string, string>,
     auto: 'automático',

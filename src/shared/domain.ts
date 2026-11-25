@@ -501,9 +501,9 @@ export interface AiUsage {
 
 /* ------------------------------------------------------------- connections */
 
-export type ConnectionId = 'copilot' | 'azure' | 'folders' | 'teams';
+export type ConnectionId = 'copilot' | 'azure' | 'calendar' | 'folders' | 'teams';
 /** The connections the person connects with a button. */
-export type ConnectableId = 'azure' | 'copilot';
+export type ConnectableId = 'azure' | 'copilot' | 'calendar';
 /**
  * `connecting` while "Conectar" is under way; `unavailable` is a connection
  * this version of the app does not offer yet.
@@ -511,7 +511,7 @@ export type ConnectableId = 'azure' | 'copilot';
 export type ConnectionStatus = 'connected' | 'connecting' | 'attention' | 'disconnected' | 'manual' | 'unavailable';
 
 /** How the app got in. */
-export type ConnectionMethod = 'az' | 'pat' | 'gh' | 'device' | 'token' | 'github';
+export type ConnectionMethod = 'az' | 'pat' | 'gh' | 'device' | 'token' | 'github' | 'm365' | 'm365-code';
 
 /** Where "Conectar" is, when the person has something to see or do. */
 export type ConnectionStep =
@@ -520,9 +520,9 @@ export type ConnectionStep =
   | { kind: 'downloading'; percent: number }
   /** The Microsoft sign-in is open, in the browser or in a Windows window. */
   | { kind: 'waiting-login' }
-  /** GitHub's sign-in is open in the browser; `url` opens it again. */
+  /** A sign-in (GitHub's, or Microsoft's for the calendar) is open in the browser; `url` opens it again. */
   | { kind: 'waiting-browser'; url: string }
-  /** A code to type on the GitHub site. */
+  /** A code to type on the GitHub (or Microsoft) site. */
   | { kind: 'device-code'; code: string; url: string }
   /** Which Azure projects the person works on; the ones already in use come ticked. */
   | { kind: 'choose-projects'; projects: Array<{ name: string; chosen: boolean }> };
@@ -541,6 +541,22 @@ export type ConnectionProblemKind =
   | 'github-login-failed'
   | 'copilot-policy'
   | 'copilot-no-seat'
+  /** Microsoft 365: the ID of the app the company's IT registered is not there yet. */
+  | 'm365-app-id-missing'
+  /** The company's IT has not approved the app yet (AADSTS65001, 90094). */
+  | 'm365-consent'
+  /** Microsoft does not know the app in the company's directory (AADSTS700016). */
+  | 'm365-app-unknown'
+  /** The company's access rules turned the sign-in down (AADSTS53003): another computer or network, say. */
+  | 'm365-blocked'
+  /** The app was registered as a web app, not a desktop one (AADSTS7000218). */
+  | 'm365-public-client'
+  /** The app may not read the calendar: neither Calendars.ReadBasic nor Calendars.Read. */
+  | 'm365-no-calendar'
+  /** The sign-in expired or was taken back: sign in again. */
+  | 'm365-login-again'
+  /** The sign-in did not finish (closed, turned down, too long). */
+  | 'm365-login-failed'
   | 'unexpected';
 
 export interface Connection {
@@ -557,6 +573,34 @@ export interface Connection {
   checkedAt?: string;
   /** Azure: when the person's cards were last read. Absent until the first time, which brings them in quietly. */
   cardsReadAt?: string;
+}
+
+/* ---------------------------------------------------------------- meetings */
+
+/** How the person shows during a meeting, as the calendar says. */
+export type MeetingShowAs = 'free' | 'tentative' | 'busy' | 'oof' | 'elsewhere' | 'unknown';
+
+/**
+ * One meeting in the person's Microsoft 365 calendar. The calendar is only
+ * read. The subject stays on this computer: it never goes to the AI, and it
+ * is not written to the data file.
+ */
+export interface Meeting {
+  id: string;
+  subject: string;
+  start: string;
+  end: string;
+  showAs: MeetingShowAs;
+  allDay: boolean;
+  cancelled: boolean;
+  /** The person said no to it. */
+  declined: boolean;
+}
+
+/** The person's meetings, from the start of today to the end of the day after tomorrow, as last read. */
+export interface Meetings {
+  readAt: string;
+  items: Meeting[];
 }
 
 /** A project the signed-in person can see in Azure DevOps. */

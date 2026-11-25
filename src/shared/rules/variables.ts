@@ -11,7 +11,7 @@ import type { Variable } from '../domain';
  */
 
 export type VariableKind = 'url' | 'org' | 'guid' | 'folder' | 'file' | 'text' | 'number' | 'secret';
-export type VariableGroup = 'azure' | 'repos' | 'copilot' | 'network';
+export type VariableGroup = 'azure' | 'repos' | 'copilot' | 'microsoft' | 'network';
 
 export interface VariableDef {
   name: string;
@@ -39,10 +39,12 @@ export const VARIABLES: readonly VariableDef[] = [
   // What Automático may spend in a day: about what a Copilot Business seat gives per working day (1,900 a month).
   { name: 'COPILOT_LIMITE_DIA', group: 'copilot', kind: 'number', secret: false, fallback: '100', min: 30 },
   { name: 'GITHUB_HOST', group: 'copilot', kind: 'url', secret: false, example: 'https://empresa.ghe.com' },
+  // The app the company's IT registered for Harness to read the calendar. The directory is AZURE_TENANT_ID's.
+  { name: 'M365_CLIENT_ID', group: 'microsoft', kind: 'guid', secret: false, example: '00000000-0000-0000-0000-000000000000' },
   { name: 'HTTPS_PROXY', group: 'network', kind: 'secret', secret: true },
 ];
 
-export const VARIABLE_GROUPS: readonly VariableGroup[] = ['azure', 'repos', 'copilot', 'network'];
+export const VARIABLE_GROUPS: readonly VariableGroup[] = ['azure', 'repos', 'copilot', 'microsoft', 'network'];
 
 const BY_NAME = new Map(VARIABLES.map((variable) => [variable.name, variable]));
 

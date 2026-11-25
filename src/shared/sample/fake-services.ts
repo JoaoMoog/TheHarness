@@ -3,6 +3,7 @@ import type { AzureRepository, CardComment, CardNow, CardState, OrganizeInput, P
 import { ConnectError } from '../engine/services';
 import { SMALL_WORDS, plainWords } from '../rules/naming';
 import { suggestTitle } from '../rules/request';
+import { sampleMeetings } from './meetings';
 
 /**
  * Stand-ins for Azure DevOps, the computer's repositories and the AI. They
@@ -18,7 +19,7 @@ export interface FakeServicesOptions {
   /** The projects "Azure" shows. */
   projects: () => AzureProject[];
   /** What goes wrong, to rehearse it. */
-  fail?: { azure?: ConnectError['kind']; ai?: ConnectError['kind'] };
+  fail?: { azure?: ConnectError['kind']; ai?: ConnectError['kind']; calendar?: ConnectError['kind'] };
   /** The folder the "computer" keeps its clones in. */
   folder?: string;
   /** Repositories that are not cloned on the "computer". */
@@ -315,6 +316,22 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         progress('Escrevendo o que encontrou…');
         await abortable(delay * 0.6, signal);
         return pretendAnswer(input);
+      },
+      async signOut() {},
+    },
+    calendar: {
+      async signIn({ step, signal, deviceCode }) {
+        if (deviceCode) step({ kind: 'device-code', code: 'GQ7H2KXM', url: 'https://microsoft.com/devicelogin' });
+        // The real app opens Microsoft's sign-in in the browser; the prototype only pretends to.
+        else step({ kind: 'waiting-browser', url: 'https://login.microsoftonline.com' });
+        await abortable(delay * 2.5, signal);
+        if (options.fail?.calendar) throw new ConnectError(options.fail.calendar, 'pretend failure');
+        return { account: 'voce@empresa.com.br', method: deviceCode ? 'm365-code' : 'm365' };
+      },
+      async meetings({ from, to, signal }) {
+        await abortable(delay * 0.5, signal);
+        if (options.fail?.calendar) throw new ConnectError(options.fail.calendar, 'pretend failure');
+        return sampleMeetings().filter((each) => each.end > from && each.start < to);
       },
       async signOut() {},
     },

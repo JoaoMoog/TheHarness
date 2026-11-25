@@ -51,7 +51,7 @@ export const STATE_VERSION = 4;
 
 /** What is kept of a connection: never a secret, only what the screen shows about it. */
 export interface KeptConnection {
-  id: Extract<ConnectionId, 'azure' | 'copilot' | 'folders'>;
+  id: Extract<ConnectionId, 'azure' | 'copilot' | 'calendar' | 'folders'>;
   connected: boolean;
   account?: string;
   method?: ConnectionMethod;
@@ -436,8 +436,8 @@ function azureProject(value: unknown): AzureProject[] {
   ];
 }
 
-const METHODS: readonly ConnectionMethod[] = ['az', 'pat', 'gh', 'device', 'token', 'github'];
-const KEPT_CONNECTIONS = ['azure', 'copilot', 'folders'] as const;
+const METHODS: readonly ConnectionMethod[] = ['az', 'pat', 'gh', 'device', 'token', 'github', 'm365', 'm365-code'];
+const KEPT_CONNECTIONS = ['azure', 'copilot', 'calendar', 'folders'] as const;
 
 function keptConnection(value: unknown): KeptConnection[] {
   if (!isRecord(value)) return [];
@@ -652,6 +652,7 @@ function automaticUsage(value: unknown): AiUsage['automatic'] {
 export const LOCAL_CONNECTIONS: Connection[] = [
   { id: 'copilot', status: 'unavailable', detail: '' },
   { id: 'azure', status: 'unavailable', detail: '' },
+  { id: 'calendar', status: 'unavailable', detail: '' },
   { id: 'folders', status: 'unavailable', detail: '' },
   { id: 'teams', status: 'manual', detail: '' },
 ];
@@ -737,7 +738,7 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     brain: snapshot.brain,
     azureProjects: snapshot.azureProjects,
     connections: snapshot.connections.flatMap((connection): KeptConnection[] =>
-      connection.id === 'azure' || connection.id === 'copilot' || connection.id === 'folders'
+      connection.id === 'azure' || connection.id === 'copilot' || connection.id === 'calendar' || connection.id === 'folders'
         ? connection.status === 'unavailable'
           ? []
           : [

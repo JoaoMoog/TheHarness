@@ -5,6 +5,7 @@ import type {
   ConnectionProblemKind,
   ConnectionStep,
   FindingSection,
+  Meeting,
   PrevalidationProblem,
 } from '../domain';
 
@@ -311,8 +312,34 @@ export interface AiService {
   signOut(): Promise<void>;
 }
 
+/* ---------------------------------------------------------------- calendar */
+
+export interface CalendarSignIn {
+  /** The Microsoft account, as the sign-in says it (an e-mail, usually). */
+  account: string;
+  method: ConnectionMethod;
+}
+
+/**
+ * The person's Microsoft 365 calendar, only read. Signing in uses the app the
+ * company's IT registered (its ID is a variable); the sign-in itself is kept
+ * by the service, next to the other secrets, and never reaches the engine.
+ */
+export interface CalendarService {
+  /**
+   * Signs in: opens Microsoft's sign-in in the browser (shown through `step`),
+   * or, with `deviceCode`, shows a code to type on Microsoft's site.
+   */
+  signIn(input: { step: StepReporter; signal: AbortSignal; deviceCode?: boolean }): Promise<CalendarSignIn>;
+  /** The meetings between `from` and `to` (ISO moments), as the calendar has them now. */
+  meetings(input: { from: string; to: string; signal?: AbortSignal }): Promise<Meeting[]>;
+  /** Forgets the sign-in. */
+  signOut(): Promise<void>;
+}
+
 export interface Services {
   azure?: AzureService;
   repos?: ReposService;
   ai?: AiService;
+  calendar?: CalendarService;
 }

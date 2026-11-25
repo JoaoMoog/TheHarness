@@ -41,6 +41,8 @@ export interface Features {
   writer: boolean;
   /** The agents' own screen. */
   agents: boolean;
+  /** The person's meetings, from the Microsoft 365 calendar: free time, and the task paused while in one. */
+  calendar: boolean;
 }
 
 export type FeatureId = keyof Features;
@@ -61,6 +63,7 @@ const NEEDS: Record<FeatureId, readonly ConnectionId[]> = {
   review: ['copilot', 'folders'],
   writer: ['copilot'],
   agents: ['copilot'],
+  calendar: ['calendar'],
 };
 
 const FEATURE_IDS = Object.keys(NEEDS) as FeatureId[];
@@ -93,6 +96,8 @@ export const IMPLEMENTED: Readonly<Record<FeatureId, boolean>> = {
   cardsCreate: true,
   // 0.7.0: starting a task moves its card to "in progress"; concluding, with one click, to resolved.
   cardsMove: true,
+  // 0.8.0: the Microsoft 365 calendar, only read: meetings pause the task, and the free time shapes the suggestion.
+  calendar: true,
 };
 
 /** The features that are on, given the connections and what is implemented. */

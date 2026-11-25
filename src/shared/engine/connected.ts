@@ -48,6 +48,7 @@ export type ConnectedActions = Pick<
   | 'saveNote'
   | 'removeNote'
   | 'seenCard'
+  | 'refreshMeetings'
 > & {
   /**
    * Starts reading a task's code. What it hands back settles when the reading
@@ -221,6 +222,82 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     }
   }
 
+  /* ------------------------------------------------- Microsoft 365 calendar */
+
+  /** The connection needs the person again: a sign-in that expired, a permission the IT took back. */
+  const calendarProblem = (error: unknown): boolean => error instanceof ConnectError && error.kind.startsWith('m365-');
+
+  async function connectCalendar(input?: ConnectInput): Promise<void> {
+    const calendar = need(services.calendar, 'connect');
+    const missing = (): void =>
+      write(connected.patchConnection(read(), 'calendar', { status: 'attention', detail: '', problem: { kind: 'm365-app-id-missing' } }));
+    if (input?.clientId !== undefined) {
+      const checked = checkVariable('M365_CLIENT_ID', input.clientId);
+      if ('problem' in checked) return missing();
+      write(connected.setVariables(read(), { M365_CLIENT_ID: checked.value }, 'you'));
+    }
+    if (!variableValue(read().variables, 'M365_CLIENT_ID')) return missing();
+
+    const signal = begin('calendar');
+    write(connected.patchConnection(read(), 'calendar', { status: 'connecting', step: { kind: 'starting' }, detail: '' }));
+    try {
+      const signedIn = await calendar.signIn({ step: stepper('calendar', signal), signal, deviceCode: input?.deviceCode });
+      if (signal.aborted) return;
+      write(
+        connected.patchConnection(read(), 'calendar', {
+          status: 'connected',
+          account: signedIn.account,
+          method: signedIn.method,
+          detail: '',
+          checkedAt: host.context().now,
+        }),
+      );
+      await refreshMeetings();
+    } catch (error) {
+      if (signal.aborted || isAbort(error)) return;
+      write(connected.patchConnection(read(), 'calendar', { status: 'attention', detail: '', problem: problemOf(error) }));
+    } finally {
+      if (connecting.get('calendar')?.signal === signal) connecting.delete('calendar');
+    }
+  }
+
+  /** From the start of today to the end of the day after tomorrow, in the computer's own time. */
+  function meetingsWindow(now: Date): { from: string; to: string } {
+    const from = new Date(now);
+    from.setHours(0, 0, 0, 0);
+    const to = new Date(from);
+    to.setDate(to.getDate() + 3);
+    return { from: from.toISOString(), to: to.toISOString() };
+  }
+
+  /** Reads the meetings, and says what went wrong to whoever asked. Only one reading at a time. */
+  let reading: Promise<void> | null = null;
+  function readMeetings(): Promise<void> {
+    const calendar = need(services.calendar, 'refreshMeetings');
+    reading ??= (async () => {
+      try {
+        const items = await calendar.meetings(meetingsWindow(new Date(host.context().now)));
+        write({ ...read(), meetings: { readAt: host.context().now, items } });
+      } catch (error) {
+        // What only the person can fix turns the card to "needs attention"; a network that comes and goes does not.
+        if (calendarProblem(error)) {
+          const current = connected.connectionOf(read(), 'calendar');
+          write(connected.patchConnection(read(), 'calendar', { status: 'attention', account: current?.account, detail: current?.detail ?? '', problem: problemOf(error) }));
+        }
+        throw error;
+      } finally {
+        reading = null;
+      }
+    })();
+    return reading;
+  }
+
+  /** The meetings, read again when the calendar is connected. What was read before stays when this one fails. */
+  async function refreshMeetings(): Promise<void> {
+    if (!services.calendar || connected.connectionOf(read(), 'calendar')?.status !== 'connected') return;
+    await readMeetings().catch(() => undefined);
+  }
+
   /* -------------------------------------------------------- repositories */
 
   async function findRepositories(): Promise<void> {
@@ -357,6 +434,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
   return {
     async connect(id, input) {
       if (id === 'azure') await connectAzure(input);
+      else if (id === 'calendar') await connectCalendar(input);
       else await connectCopilot(input);
     },
 
@@ -365,9 +443,11 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       under?.abort();
       connecting.delete(id);
       if (id === 'azure') found = null;
-      const service = id === 'azure' ? services.azure : services.ai;
+      const service = id === 'azure' ? services.azure : id === 'calendar' ? services.calendar : services.ai;
       await service?.signOut().catch(() => undefined);
       write(connected.patchConnection(read(), id, { status: 'disconnected', detail: '' }));
+      // Without the calendar, its meetings are not kept, not even in memory.
+      if (id === 'calendar' && read().meetings) write({ ...read(), meetings: undefined });
     },
 
     async testConnection(id) {
@@ -378,6 +458,10 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
           await need(services.azure, 'testConnection').check(org);
           const current = connected.connectionOf(read(), 'azure');
           write(connected.patchConnection(read(), 'azure', { ...current, status: 'connected', checkedAt: host.context().now }));
+        } else if (id === 'calendar') {
+          await readMeetings();
+          const current = connected.connectionOf(read(), 'calendar');
+          write(connected.patchConnection(read(), 'calendar', { ...current, status: 'connected', checkedAt: host.context().now }));
         } else {
           const answered = await need(services.ai, 'testConnection').test();
           const current = connected.connectionOf(read(), 'copilot');
@@ -393,6 +477,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
 
     findRepositories,
     beginPrevalidation,
+    refreshMeetings,
 
     async removeSystem(id) {
       write(connected.removeSystem(read(), id));

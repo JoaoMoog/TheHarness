@@ -12,6 +12,7 @@ import { createAzureService } from './azure';
 import { createCopilotService } from './copilot';
 import type { CopilotService } from './copilot';
 import { createHttp } from './http';
+import { createM365Service } from './m365';
 import { maskUrl, note } from './journal';
 import { downloadMotor, motorHere } from './motor';
 import { createReposService } from './repos';
@@ -47,7 +48,11 @@ let copilot: CopilotService | null = null;
  * Under test, with HARNESS_FAKE_AI=1, a pretend AI answers instead of
  * GitHub's, so the flows that need one can be followed without an account.
  */
-const pretendAi = process.env['HARNESS_TEST'] === '1' && process.env['HARNESS_FAKE_AI'] === '1';
+const isTest = process.env['HARNESS_TEST'] === '1';
+const pretendAi = isTest && process.env['HARNESS_FAKE_AI'] === '1';
+/** The tests point Microsoft's sign-in and Graph at stand-ins on this computer. */
+const m365Authority = (isTest && process.env['HARNESS_M365_AUTHORITY']) || undefined;
+const graphUrl = (isTest && process.env['HARNESS_GRAPH_URL']) || undefined;
 
 /** Stops the AI engine; call when the app is closing. */
 export const stopServices = (): Promise<void> => copilot?.dispose() ?? Promise.resolve();
@@ -152,6 +157,22 @@ export function createServices(secrets: Secrets | null): Services {
       pat: () => secrets?.get('AZURE_DEVOPS_PAT'),
     }),
     repos: createReposService(),
+    calendar: createM365Service({
+      fetch: fetchHere,
+      authority: m365Authority,
+      graph: graphUrl,
+      clientId: () => variable('M365_CLIENT_ID'),
+      tenant: () => variable('AZURE_TENANT_ID'),
+      openUrl: (url) => void openInBrowser(url).catch(() => undefined),
+      kept: {
+        get: () => secrets?.get('M365_REFRESH_TOKEN'),
+        async set(value) {
+          if (!secrets) throw new Error('Secrets cannot be kept on this computer.');
+          await secrets.keep('M365_REFRESH_TOKEN', value);
+        },
+      },
+      note: ({ url, ...rest }) => note('microsoft 365', { url: maskUrl(String(url)), ...rest }),
+    }),
     // HARNESS_FAKE_AI_MS: how long each pretend step takes, for a test that needs time in between.
     ai: pretendAi ? createFakeServices({ delayMs: Number(process.env['HARNESS_FAKE_AI_MS']) || 300, projects: () => [] }).ai : copilot,
   };
