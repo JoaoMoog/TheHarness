@@ -988,7 +988,7 @@ export const t = {
       AZURE_DEVOPS_ORG: 'Como aparece no navegador: https://dev.azure.com/empresa.',
       AZURE_TENANT_ID: 'O app descobre sozinho pelo endereço. Só preencha se ele errar.',
       AZURE_DEVOPS_PAT:
-        'Só se o cliente bloquear o login pelo Azure CLI. Crie no Azure DevOps (Configurações do usuário › Tokens de acesso pessoal) com leitura de Code, Work Items, Project e Build.',
+        'Só se o cliente bloquear o login pelo Azure CLI. Crie no Azure DevOps (Configurações do usuário › Tokens de acesso pessoal) com leitura de Code, Project e Build, e leitura e escrita de Work Items (o card acompanha você).',
       PASTA_REPOSITORIOS: 'Onde você clona os repositórios. Sem ela, o app procura nos lugares de costume.',
       COPILOT_GITHUB_TOKEN: 'Só se o botão Conectar não conseguir entrar. Um token do GitHub com a permissão "Copilot Requests".',
       COPILOT_MOTOR: 'Só se a rede bloquear o download: o caminho de um motor do Copilot já instalado.',
