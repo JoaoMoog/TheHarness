@@ -227,6 +227,7 @@ function followUp(entry: unknown): PendingItem[] {
       source: source(entry['source']),
       createdAt: text(entry['createdAt'], new Date(0).toISOString()),
       images: images(entry['images']),
+      messageIds: someStrings(entry['messageIds']),
       doneAt: optionalText(entry['doneAt']),
     }),
   ];

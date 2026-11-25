@@ -77,6 +77,24 @@ export function parsePastedRequest(raw: string): ParsedRequest {
   return body ? { text: body, from: first.from, source: 'teams' } : { text };
 }
 
+/* ------------------------------------------------ the same message again */
+
+/** Where a chat message already went: still a request, a follow-up of a task, or a task. */
+export type FiledAt =
+  | { kind: 'request'; id: string }
+  | { kind: 'pending'; id: string; taskId: string }
+  | { kind: 'task'; taskId: string };
+
+/** Where a message picked before ended up, so picking it again files nothing twice. */
+export function whereFiled(snapshot: Pick<Snapshot, 'inbox' | 'pending' | 'tasks'>, messageId: string): FiledAt | undefined {
+  const request = snapshot.inbox.find((item) => item.messageIds?.includes(messageId));
+  if (request) return { kind: 'request', id: request.id };
+  const followUp = snapshot.pending.find((item) => item.messageIds?.includes(messageId));
+  if (followUp) return { kind: 'pending', id: followUp.id, taskId: followUp.taskId };
+  const task = snapshot.tasks.find((candidate) => candidate.origin?.request.messageIds?.includes(messageId));
+  return task ? { kind: 'task', taskId: task.id } : undefined;
+}
+
 /* ----------------------------------------------------------- card titles */
 
 const MAX_TITLE = 72;

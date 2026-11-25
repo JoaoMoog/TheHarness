@@ -149,6 +149,10 @@ export interface NoticeState {
   attachedTo?: string;
   /** True when no text could be read, so the notice asks for a line. */
   needsText: boolean;
+  /** How many messages the request was made of, when more than one were picked. */
+  count?: number;
+  /** Set when everything picked had been filed before: where it is, in a sentence. Nothing new was kept. */
+  already?: string;
 }
 
 /** What the corner notice can say to the app. Each one is about the message it is showing. */
@@ -167,11 +171,34 @@ export interface NoticeBridge {
   resize(height: number): void;
 }
 
-/** What the click-catching layer can say to the app. */
+/** A message marked on the cover, in the cover's own coordinates. `reading` while its text is being read. */
+export interface OverlayMark {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  reading: boolean;
+}
+
+/** What the cover shows: waiting for one click, or marking several messages. */
+export interface OverlayState {
+  many: boolean;
+  /** The marks on this layer's display. */
+  marks: OverlayMark[];
+  /** Messages marked on every display. */
+  count: number;
+}
+
+/** What the click-catching layer can say to the app, and hear from it. */
 export interface OverlayBridge {
   /** A click, in the layer's own coordinates. */
   pick(point: { x: number; y: number }): void;
+  /** Done marking: the marked messages become one request. */
+  done(): void;
   cancel(): void;
+  /** Returns the function that stops listening. */
+  onState(listener: (state: OverlayState) => void): () => void;
 }
 
 export const CHANNELS = {
@@ -187,7 +214,9 @@ export const CHANNELS = {
   captureResult: 'capture:result',
   captureOpenFolder: 'capture:open-folder',
   overlayPick: 'overlay:pick',
+  overlayDone: 'overlay:done',
   overlayCancel: 'overlay:cancel',
+  overlayState: 'overlay:state',
   noticeShow: 'notice:show',
   noticeReady: 'notice:ready',
   noticeAttach: 'notice:attach',

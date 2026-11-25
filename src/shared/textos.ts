@@ -206,9 +206,9 @@ export const t = {
     demoIntroDesktop:
       'Isto ainda é uma simulação, com uma conversa de exemplo. Pegar de verdade, em qualquer janela, está em teste neste computador.',
     demoOpenTest: 'Abrir o teste de captura',
-    demoHint: 'Clique na mensagem que você quer guardar.',
+    demoHint: 'Clique nas mensagens do pedido e depois em Pronto.',
     demoChat: 'Conversa de exemplo',
-    demoPick: (from: string) => `Pegar a mensagem de ${from}`,
+    demoPick: (from: string) => `Marcar a mensagem de ${from}`,
     saved: 'Guardado na Caixa de entrada',
     savedPrintOnly: 'Guardei o print. Não consegui ler o texto.',
     noText: 'Mensagem pega da tela',
@@ -221,6 +221,15 @@ export const t = {
     region: 'Mensagem que você acabou de pegar',
     overlayHint: 'Clique na mensagem que você quer guardar',
     overlayCancel: 'Esc ou o atalho de novo cancela',
+    overlayHintMany: 'Clique nas mensagens do pedido',
+    overlayMarked: (count: number) =>
+      count === 0 ? 'Nenhuma marcada' : count === 1 ? '1 mensagem marcada' : `${count} mensagens marcadas`,
+    overlayDone: 'Pronto',
+    overlayKeys: 'Enter termina · Esc cancela',
+    messages: (count: number) => `${count} mensagens`,
+    alreadyRequest: (count: number) => (count > 1 ? 'Essas mensagens já estão' : 'Essa mensagem já está') + ' na Caixa de entrada.',
+    alreadyPending: (count: number, title: string) => `${count > 1 ? 'Essas mensagens já são' : 'Essa mensagem já é'} pendência de “${title}”.`,
+    alreadyTask: (count: number, title: string) => `${count > 1 ? 'Essas mensagens já viraram' : 'Essa mensagem já virou'} a tarefa “${title}”.`,
     diagnosticsReadme: [
       'Arquivos de uma captura do Harness.',
       '',

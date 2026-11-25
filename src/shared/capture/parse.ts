@@ -14,6 +14,8 @@ export interface PickedMessage {
   rect?: [number, number, number, number];
   /** How it was understood: a chat message, anything with a name, or nothing at all. */
   how: 'message' | 'named' | 'nothing';
+  /** For a chat message: the number the chat gave it, the same on every part of it. */
+  messageId?: string;
 }
 
 /** Above this share of its window (or of the screen), a named element is a whole panel, not something somebody wrote. */
@@ -125,6 +127,7 @@ function chatMessage(reading: ReadReply): PickedMessage | undefined {
     from: from || undefined,
     rect: union([body?.rect ?? null, author?.rect ?? null, content?.rect ?? null]),
     how: 'message',
+    messageId,
   };
 }
 

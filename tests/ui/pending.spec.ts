@@ -123,7 +123,8 @@ test.describe('picking a message (simulated where the app cannot see the screen)
     await page.getByRole('button', { name: 'Pegar mensagem' }).click();
     const dialog = page.getByRole('dialog', { name: 'Pegar mensagem' });
     await expect(dialog).toContainText('Isto é uma simulação.');
-    await dialog.getByRole('button', { name: /^Pegar a mensagem de Marina Duarte: No extrato em PDF/ }).click();
+    await dialog.getByRole('button', { name: /^Marcar a mensagem de Marina Duarte: No extrato em PDF/ }).click();
+    await dialog.getByRole('button', { name: 'Pronto' }).click();
     await expect(dialog).toHaveCount(0);
   }
 
@@ -174,7 +175,8 @@ test.describe('picking a message (simulated where the app cannot see the screen)
     await notice(page).hover();
 
     await page.getByRole('button', { name: 'Pegar mensagem' }).click();
-    await page.getByRole('button', { name: /^Pegar a mensagem de Carlos Lima/ }).click();
+    await page.getByRole('button', { name: /^Marcar a mensagem de Carlos Lima/ }).click();
+    await page.getByRole('dialog', { name: 'Pegar mensagem' }).getByRole('button', { name: 'Pronto' }).click();
 
     await expect(notice(page)).toContainText('Guardado na Caixa de entrada');
     await expect(notice(page)).toContainText('Carlos Lima: Na aprovação em lote');
@@ -183,6 +185,38 @@ test.describe('picking a message (simulated where the app cannot see the screen)
     await expect(notice(page)).toHaveCount(0);
     // The first one stayed filed where it was put.
     await expect(section(page, 'Pendências').getByRole('checkbox', { name: 'No extrato em PDF, o total precisa vir em negrito.' })).toBeVisible();
+  });
+
+  test('several messages marked one by one become one request, and a second click takes one back', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Pegar mensagem' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Pegar mensagem' });
+    const done = dialog.getByRole('button', { name: 'Pronto' });
+    await expect(done).toBeDisabled();
+
+    const total = dialog.getByRole('button', { name: /^Marcar a mensagem de Marina Duarte: No extrato em PDF/ });
+    const footer = dialog.getByRole('button', { name: /^Marcar a mensagem de Marina Duarte: E consegue/ });
+    const batch = dialog.getByRole('button', { name: /^Marcar a mensagem de Carlos Lima/ });
+    await footer.click();
+    await total.click();
+    await batch.click();
+    await expect(dialog).toContainText('3 mensagens marcadas');
+    await batch.click();
+    await expect(batch).toHaveAttribute('aria-pressed', 'false');
+    await expect(dialog).toContainText('2 mensagens marcadas');
+    await done.click();
+
+    // In the order of the conversation, whatever order they were clicked in.
+    await expect(notice(page)).toContainText('Marina Duarte: No extrato em PDF, o total precisa vir em negrito. E consegue colocar a data de emissão no rodapé?');
+    await expect(notice(page)).toContainText('2 mensagens');
+    await notice(page).getByRole('button', { name: 'Só guardar' }).click();
+
+    // The same messages again file nothing new.
+    await page.getByRole('button', { name: 'Pegar mensagem' }).click();
+    await total.click();
+    await done.click();
+    await expect(page.getByRole('status')).toContainText('Essa mensagem já está na Caixa de entrada.');
+    await expect(page.getByRole('link', { name: /esperando virar tarefa/ })).toContainText('4 pedidos');
   });
 
   test('"Descartar" throws it away', async ({ page }) => {

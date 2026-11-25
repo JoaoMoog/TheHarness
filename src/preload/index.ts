@@ -7,6 +7,7 @@ import type {
   NoticeBridge,
   NoticeState,
   OverlayBridge,
+  OverlayState,
   Pictured,
 } from '@shared/desktop';
 
@@ -14,7 +15,8 @@ import type {
  * The only door between a window and the computer. It stays small on purpose,
  * and each kind of window gets only what it needs: the main window works with
  * the person's data and can ask for a capture; the click-catching layer can
- * only report a click; the corner notice can only act on the one message it shows.
+ * only report clicks and show its marks; the corner notice can only act on the
+ * one message it shows.
  */
 
 const role = process.argv.find((argument) => argument.startsWith(ROLE_ARGUMENT))?.slice(ROLE_ARGUMENT.length) ?? 'main';
@@ -22,7 +24,13 @@ const role = process.argv.find((argument) => argument.startsWith(ROLE_ARGUMENT))
 if (role === 'overlay') {
   const overlay: OverlayBridge = {
     pick: (point) => ipcRenderer.send(CHANNELS.overlayPick, { x: Number(point.x), y: Number(point.y) }),
+    done: () => ipcRenderer.send(CHANNELS.overlayDone),
     cancel: () => ipcRenderer.send(CHANNELS.overlayCancel),
+    onState(listener) {
+      const handler = (_event: unknown, state: OverlayState): void => listener(state);
+      ipcRenderer.on(CHANNELS.overlayState, handler);
+      return () => ipcRenderer.removeListener(CHANNELS.overlayState, handler);
+    },
   };
   contextBridge.exposeInMainWorld('overlay', overlay);
 } else if (role === 'notice') {

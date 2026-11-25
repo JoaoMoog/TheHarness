@@ -250,6 +250,8 @@ export interface PendingItem {
   source: InboxSource;
   createdAt: string;
   images?: CapturedImage[];
+  /** The chat messages it was made of, so the same message is not filed twice. */
+  messageIds?: string[];
   /** Present once the person ticked it off. */
   doneAt?: string;
 }

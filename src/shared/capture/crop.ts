@@ -52,6 +52,36 @@ export function cropForElement(
   );
 }
 
+/** Room between a message and the mark drawn around it, in the units windows use. */
+const MARK_PADDING = 4;
+
+/**
+ * Where to draw the mark of a picked message on the cover, in the cover's own
+ * units: inside its display, measured the way the app's windows are.
+ */
+export function markForElement(
+  rect: readonly [number, number, number, number],
+  monitor: { x: number; y: number; w: number; h: number },
+  display: Size,
+): PixelRect | null {
+  if (monitor.w <= 0 || monitor.h <= 0 || display.width <= 0 || display.height <= 0) return null;
+  const scale = display.width / monitor.w;
+  return clip(
+    {
+      x: (rect[0] - monitor.x) * scale - MARK_PADDING,
+      y: (rect[1] - monitor.y) * scale - MARK_PADDING,
+      width: rect[2] * scale + MARK_PADDING * 2,
+      height: rect[3] * scale + MARK_PADDING * 2,
+    },
+    display,
+  );
+}
+
+/** The mark when only the click is known: the box the print is cut from. */
+export function markAroundPoint(point: { x: number; y: number }, display: Size, box: Size = DEFAULT_BOX): PixelRect | null {
+  return cropAroundPoint(point, display, display, box);
+}
+
 /**
  * The cut when only the click is known. `point` is where the click landed
  * inside the display, and `display` that display's size, both in the units

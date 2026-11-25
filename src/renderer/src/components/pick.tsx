@@ -1,11 +1,13 @@
-import { MousePointerClick } from 'lucide-react';
+import { Check, MousePointerClick } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { combinePieces } from '@shared/capture/combine';
 import type { CapturedImage } from '@shared/domain';
 import { tasksToOffer } from '@shared/rules/pending';
+import { whereFiled } from '@shared/rules/request';
 import { messagePicture } from '@shared/sample/picture';
 import { CaptureToast, NOTICE_MS, UNDO_MS } from '@/components/capture-toast';
-import { Button, Modal, closeDialogThen, cx } from '@/components/kit';
+import { Button, CancelButton, Modal, closeDialogThen, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
@@ -46,6 +48,7 @@ interface Shown {
   text: string;
   from?: string;
   image?: CapturedImage;
+  count: number;
 }
 
 function NoticeFor({ inboxId }: { inboxId: string }): ReactNode {
@@ -57,7 +60,7 @@ function NoticeFor({ inboxId }: { inboxId: string }): ReactNode {
 
   const item = snapshot.inbox.find((candidate) => candidate.id === inboxId);
   if (item && !shown.current) {
-    shown.current = { id: item.id, text: item.text, from: item.from, image: item.images?.[0] };
+    shown.current = { id: item.id, text: item.text, from: item.from, image: item.images?.[0], count: item.images?.length ?? 1 };
   }
 
   const dismiss = useCallback(() => setPicked(null), [setPicked]);
@@ -83,6 +86,7 @@ function NoticeFor({ inboxId }: { inboxId: string }): ReactNode {
         text={current.text}
         from={current.from}
         image={current.image}
+        count={current.count}
         tasks={tasksToOffer(snapshot, current.from).map((task) => ({ id: task.id, title: task.title }))}
         attachedTo={attachedTo ?? undefined}
         onAttach={(taskId) => {
@@ -123,20 +127,54 @@ function wrap(text: string, width = 52): string[] {
  * same ones the installed app looks for.
  */
 export function PickDemoDialog(): ReactNode {
-  const { api, close, setPicked } = useApp();
+  const { api, snapshot, close, setPicked, notify } = useApp();
+  const [marked, setMarked] = useState<ReadonlySet<number>>(new Set());
 
-  async function pick(message: (typeof DEMO_MESSAGES)[number], from: Element): Promise<void> {
+  function toggle(id: number): void {
+    setMarked((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+
+  /** The marked messages become one request, as in the installed app; a message filed before is not filed again. */
+  async function finish(from: Element): Promise<void> {
+    const chosen = DEMO_MESSAGES.filter((message) => marked.has(message.id));
+    const fresh = chosen.filter((message) => !whereFiled(snapshot, String(message.id)));
+    if (fresh.length === 0) {
+      closeDialogThen(from, () => notify(t.pick.alreadyRequest(chosen.length)));
+      return;
+    }
+    const combined = combinePieces(
+      fresh.map((message, index) => ({ text: message.text, from: message.from, messageId: String(message.id), at: { display: 0, top: index, left: 0 } })),
+    );
     const item = await api.addInboxItem({
-      text: message.text,
-      from: message.from,
+      text: combined.text,
+      from: combined.from,
       source: 'teams',
-      images: [messagePicture(message.from, message.time, wrap(message.text))],
+      images: fresh.map((message) => messagePicture(message.from, message.time, wrap(message.text))),
+      messageIds: combined.messageIds,
     });
     closeDialogThen(from, () => setPicked(item.id));
   }
 
   return (
-    <Modal title={t.pick.demoTitle} onClose={close}>
+    <Modal
+      title={t.pick.demoTitle}
+      onClose={close}
+      footer={
+        <>
+          <p className="mr-auto text-sm text-muted-foreground" aria-live="polite">
+            {t.pick.overlayMarked(marked.size)}
+          </p>
+          <CancelButton />
+          <Button variant="primary" disabled={marked.size === 0} onClick={(event) => void finish(event.currentTarget)}>
+            {t.pick.overlayDone}
+          </Button>
+        </>
+      }
+    >
       <div className="flex flex-col gap-4">
         {window.desktop ? (
           // Inside the installed app the real thing is one screen away, still as a test.
@@ -157,13 +195,20 @@ export function PickDemoDialog(): ReactNode {
                 type="button"
                 id={`message-body-${message.id}`}
                 data-autofocus={index === 0 ? true : undefined}
+                aria-pressed={marked.has(message.id)}
                 aria-label={`${t.pick.demoPick(message.from)}: ${message.text}`}
-                onClick={(event) => void pick(message, event.currentTarget)}
+                onClick={() => toggle(message.id)}
                 className={cx(
-                  'flex w-full cursor-crosshair flex-col gap-0.5 rounded-md px-3 py-2 text-left',
-                  'hover:bg-accent hover:outline-2 hover:outline-primary',
+                  'relative flex w-full cursor-crosshair flex-col gap-0.5 rounded-md border-2 border-transparent px-3 py-2 text-left',
+                  'hover:bg-accent',
+                  'aria-pressed:border-primary aria-pressed:bg-accent',
                 )}
               >
+                {marked.has(message.id) ? (
+                  <span aria-hidden className="absolute -top-2 -right-2 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground">
+                    <Check className="size-3.5" strokeWidth={3} />
+                  </span>
+                ) : null}
                 <span className="flex items-baseline gap-2">
                   <span id={`author-${message.id}`} className="text-sm font-semibold">
                     {message.from}

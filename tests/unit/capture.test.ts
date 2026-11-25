@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BOX, cropAroundPoint, cropForElement } from '@shared/capture/crop';
+import { combinePieces, inReadingOrder } from '@shared/capture/combine';
+import { DEFAULT_BOX, cropAroundPoint, cropForElement, markAroundPoint, markForElement } from '@shared/capture/crop';
 import { parseReading } from '@shared/capture/parse';
 import type { ReadReply, UiNode } from '@shared/capture/protocol';
 import { redactReading, redactText } from '@shared/capture/redact';
+import { whereFiled } from '@shared/rules/request';
+import { buildSampleSnapshot } from '@shared/sample/snapshot';
 import { teamsListReading, teamsReading } from '../fixtures/teams-reading';
 
 describe('understanding what was clicked', () => {
@@ -13,6 +16,8 @@ describe('understanding what was clicked', () => {
       // Author line and text together, so the print shows who said it.
       rect: [470, 304, 900, 66],
       how: 'message',
+      // The number the chat gave the message: picking it again is recognized.
+      messageId: '1763993400002',
     });
   });
 
@@ -53,7 +58,7 @@ describe('understanding what was clicked', () => {
     };
     const { children: _inside, ...bodyAlone } = body;
     const reading: ReadReply = { ...teamsReading(), path: [text, bodyAlone], anchorIndex: 1, subtree: body };
-    expect(parseReading(reading)).toEqual({ text: said, from: 'Marina Duarte', rect: [470, 326, 900, 44], how: 'message' });
+    expect(parseReading(reading)).toEqual({ text: said, from: 'Marina Duarte', rect: [470, 326, 900, 44], how: 'message', messageId: '1001' });
 
     // A spoken name that does not start with somebody leaves the author open instead of guessing.
     const nameless: UiNode = { ...body, name: said };
@@ -61,6 +66,7 @@ describe('understanding what was clicked', () => {
       text: said,
       rect: [470, 326, 900, 44],
       how: 'message',
+      messageId: '1001',
     });
   });
 
@@ -115,6 +121,87 @@ describe('where to cut the print', () => {
     expect(cropAroundPoint({ x: 1915, y: 1075 }, fullHd, fullHd)).toEqual({ x: 1160, y: 820, ...DEFAULT_BOX });
     // At 150% zoom the picture has more pixels than the display has units.
     expect(cropAroundPoint({ x: 640, y: 360 }, { width: 1280, height: 720 }, fullHd)).toEqual({ x: 390, y: 345, width: 1140, height: 390 });
+  });
+});
+
+describe('marking picked messages on the cover', () => {
+  const fullHd = { width: 1920, height: 1080 };
+
+  it('marks the message where it is, in the units the cover is measured in', () => {
+    expect(markForElement([470, 304, 900, 66], { x: 0, y: 0, w: 1920, h: 1080 }, fullHd)).toEqual({ x: 466, y: 300, width: 908, height: 74 });
+  });
+
+  it('lands on the same message on a second monitor and at 150% zoom', () => {
+    // The reader measures in the monitor's own pixels; the cover in the units windows use.
+    expect(markForElement([2390, 304, 900, 66], { x: 1920, y: 0, w: 1920, h: 1080 }, fullHd)).toEqual({ x: 466, y: 300, width: 908, height: 74 });
+    expect(markForElement([705, 456, 900, 99], { x: 0, y: 0, w: 1920, h: 1080 }, { width: 1280, height: 720 })).toEqual({
+      x: 466,
+      y: 300,
+      width: 608,
+      height: 74,
+    });
+  });
+
+  it('marks the box the print is cut from when nothing could be read', () => {
+    expect(markAroundPoint({ x: 960, y: 540 }, fullHd)).toEqual({ x: 580, y: 410, ...DEFAULT_BOX });
+    expect(markAroundPoint({ x: 5, y: 5 }, { width: 1280, height: 720 })).toEqual({ x: 0, y: 0, ...DEFAULT_BOX });
+  });
+});
+
+describe('several messages, one request', () => {
+  const at = (top: number, left = 100, display = 0) => ({ display, top, left });
+
+  it('puts them in reading order, whatever order they were clicked in', () => {
+    const picked = [
+      { text: 'E a data no rodapé?', from: 'Marina Duarte', messageId: '3', at: at(400) },
+      { text: 'O total precisa vir em negrito.', from: 'Marina Duarte', messageId: '2', at: at(300) },
+      // On a display to the left of the others: it is read first.
+      { text: 'Bom dia!', from: 'Marina Duarte', messageId: '1', at: at(900, 100, -1920) },
+    ];
+    expect(inReadingOrder(picked).map((piece) => piece.messageId)).toEqual(['1', '2', '3']);
+  });
+
+  it('writes them as a copied chat: who asked first, without a name; others with theirs', () => {
+    expect(
+      combinePieces([
+        { text: 'No extrato em PDF, o total precisa vir em negrito.', from: 'Marina Duarte', messageId: '2', at: at(300) },
+        { text: 'Isso entra na sprint?', from: 'Carlos Lima', messageId: '4', at: at(500) },
+        { text: 'E consegue colocar a data de emissão no rodapé?', from: 'marina duarte', messageId: '3', at: at(400) },
+      ]),
+    ).toEqual({
+      text: 'No extrato em PDF, o total precisa vir em negrito.\nE consegue colocar a data de emissão no rodapé?\nCarlos Lima: Isso entra na sprint?',
+      from: 'Marina Duarte',
+      messageIds: ['2', '3', '4'],
+    });
+  });
+
+  it('counts a message picked twice once, and keeps a print with no words out of the text', () => {
+    expect(
+      combinePieces([
+        { text: 'O total precisa vir em negrito.', from: 'Marina Duarte', messageId: '2', at: at(300) },
+        { text: 'O total precisa vir em negrito.', from: 'Marina Duarte', messageId: '2', at: at(300) },
+        { text: '', at: at(600) },
+      ]),
+    ).toEqual({ text: 'O total precisa vir em negrito.', from: 'Marina Duarte', messageIds: ['2'] });
+    expect(combinePieces([{ text: '', at: at(1) }])).toEqual({ text: '', messageIds: [] });
+  });
+
+  it('knows where a message picked before went: the inbox, a follow-up, or a task', () => {
+    const sample = buildSampleSnapshot(new Date(2026, 10, 25, 9, 30));
+    const snapshot = {
+      inbox: [{ ...sample.inbox[0]!, messageIds: ['10'] }],
+      pending: [{ ...sample.pending[0]!, messageIds: ['20'] }],
+      tasks: [
+        {
+          ...sample.tasks[0]!,
+          origin: { request: { id: 'in-9', text: 'x', source: 'teams' as const, receivedAt: '', messageIds: ['30'] }, draftBy: 'ai' as const, automatic: true, createdAt: '' },
+        },
+      ],
+    };
+    expect(whereFiled(snapshot, '10')).toEqual({ kind: 'request', id: sample.inbox[0]!.id });
+    expect(whereFiled(snapshot, '20')).toEqual({ kind: 'pending', id: sample.pending[0]!.id, taskId: sample.pending[0]!.taskId });
+    expect(whereFiled(snapshot, '30')).toEqual({ kind: 'task', taskId: sample.tasks[0]!.id });
+    expect(whereFiled(snapshot, '40')).toBeUndefined();
   });
 });
 

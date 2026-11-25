@@ -70,6 +70,8 @@ function Notice(): ReactNode {
         tasks={state.tasks}
         attachedTo={state.attachedTo}
         needsText={state.needsText}
+        count={state.count}
+        already={state.already}
         onText={(text) => bridge?.setText(text)}
         onAttach={(taskId) => bridge?.attach(taskId)}
         onUndo={() => bridge?.undo()}

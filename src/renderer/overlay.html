@@ -6,7 +6,13 @@
     <title>Harness</title>
   </head>
   <body>
-    <p class="hint"><strong id="hint"></strong><span id="cancel"></span></p>
+    <div id="marks" aria-hidden="true"></div>
+    <div class="hint">
+      <strong id="hint"></strong>
+      <span id="count" hidden></span>
+      <span id="keys"></span>
+      <button id="done" type="button" hidden></button>
+    </div>
     <script type="module" src="/src/overlay.ts"></script>
   </body>
 </html>

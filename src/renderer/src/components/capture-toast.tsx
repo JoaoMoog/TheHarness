@@ -1,4 +1,4 @@
-import { CircleCheck, X } from 'lucide-react';
+import { CircleCheck, Info, X } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { CapturedImage } from '@shared/domain';
@@ -22,6 +22,10 @@ export interface CaptureToastProps {
   attachedTo?: string;
   /** True when the text could not be read: the notice asks for one line instead of showing it. */
   needsText?: boolean;
+  /** How many messages the request was made of, when more than one. */
+  count?: number;
+  /** Set when everything picked had been filed before: where it is. Nothing else is shown. */
+  already?: string;
   onText?: (text: string) => void;
   onAttach: (taskId: string) => void;
   onKeep: () => void;
@@ -68,12 +72,30 @@ export function CaptureToast({
   tasks,
   attachedTo,
   needsText = false,
+  count,
+  already,
   onText,
   onAttach,
   onKeep,
   onDiscard,
   onUndo,
 }: CaptureToastProps): ReactNode {
+  if (already !== undefined) {
+    return (
+      <section aria-label={t.pick.region} className="flex w-[22rem] max-w-full items-start gap-2 rounded-lg border border-border bg-card p-4 shadow-overlay">
+        <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+        <p className="min-w-0 flex-1 text-sm font-medium">{already}</p>
+        <button
+          type="button"
+          onClick={onKeep}
+          aria-label={t.common.close}
+          className="-my-1 grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <X aria-hidden className="size-4" />
+        </button>
+      </section>
+    );
+  }
   return (
     <section
       aria-label={t.pick.region}
@@ -97,6 +119,7 @@ export function CaptureToast({
       {image ? (
         <img src={image.src} alt="" className="max-h-24 w-full rounded-md border border-border object-cover object-left-top" />
       ) : null}
+      {count !== undefined && count > 1 ? <p className="-mt-1 text-caption text-muted-foreground">{t.pick.messages(count)}</p> : null}
       {needsText && onText && !attachedTo ? (
         <WriteIt onText={onText} />
       ) : (

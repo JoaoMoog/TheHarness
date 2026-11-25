@@ -171,6 +171,7 @@ export function attachRequestToTask(
     source: item.source,
     createdAt: item.receivedAt,
     images: item.images,
+    messageIds: item.messageIds,
   };
   const withNote = changeTask(snapshot, taskId, (task) => noted(task, t.history.pendingAdded, context.now));
   return {
@@ -195,6 +196,7 @@ export function detachPending(snapshot: Snapshot, pendingId: string): Changed<In
     receivedAt: pending.createdAt,
     systemId: task?.systemId,
     images: pending.images,
+    messageIds: pending.messageIds,
   };
   return {
     snapshot: {

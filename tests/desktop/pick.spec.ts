@@ -12,10 +12,11 @@ import type { Launched } from './app';
 const canReadForReal = process.platform === 'win32' && existsSync(join(process.cwd(), 'resources', 'bin', 'harness-reader.exe'));
 
 /**
- * Picking a message for real: one click on the screen becomes a request with
- * its print, a small notice shows up in the corner, and one more click files
- * the message under a task. (The reader here is the stand-in, which always
- * "sees" the same message; the real one is tested on Windows.)
+ * Picking messages for real: the person clicks the messages of a request on
+ * the screen, each one is marked, and Enter makes them one request with their
+ * prints. A small notice shows up in the corner, and one more click files it
+ * under a task. (The reader here is the stand-in, which "sees" made-up
+ * messages; the real one is tested on Windows.)
  */
 
 let launched: Launched | null = null;
@@ -41,21 +42,37 @@ async function withATaskInHand(): Promise<string> {
   return dataDir;
 }
 
-/**
- * Asks to pick from the app's own button, clicks on the cover (at `point`, in the cover's own
- * coordinates), and hands back the notice that shows up in the corner.
- */
-async function pick({ app, window }: Launched, point = { x: 300, y: 140 }): Promise<Page> {
-  const cover = app.waitForEvent('window');
+/** Asks to pick from the app's own button and hands back the cover. */
+async function cover({ app, window }: Launched): Promise<Page> {
+  const opening = app.waitForEvent('window');
   await window.getByRole('button', { name: 'Pegar mensagem' }).click();
-  const overlay = await cover;
-  await expect(overlay.getByText('Clique na mensagem que você quer guardar')).toBeVisible();
+  const overlay = await opening;
+  await expect(overlay.getByText('Clique nas mensagens do pedido')).toBeVisible();
+  return overlay;
+}
+
+/** Clicks a message on the cover (in the cover's own coordinates) and waits for it to be marked. */
+async function mark(overlay: Page, point: { x: number; y: number }, marked: number): Promise<void> {
+  await overlay.mouse.click(point.x, point.y);
+  await expect(overlay.locator('.mark:not(.reading)')).toHaveCount(marked);
+  await expect(overlay.locator('#count')).toHaveText(marked === 1 ? '1 mensagem marcada' : `${marked} mensagens marcadas`);
+}
+
+/** Enter on the cover: the marked messages become one request. Hands back the notice in the corner. */
+async function finish({ app, window }: Launched, overlay: Page): Promise<Page> {
   // The notice is a window of its own the first time, and the same one after that.
   const known = app.windows().filter((page) => page !== overlay && page !== window);
   const appearing = known.length > 0 ? Promise.resolve(known[0]!) : app.waitForEvent('window');
-  // The click closes the page it lands on, so its answer may never come back.
-  await overlay.mouse.click(point.x, point.y).catch(() => undefined);
+  // Enter closes the page it is pressed on, so its answer may never come back.
+  await overlay.keyboard.press('Enter').catch(() => undefined);
   return appearing;
+}
+
+/** Picks one message: the cover, one click, Enter. */
+async function pick(launched: Launched, point = { x: 300, y: 140 }): Promise<Page> {
+  const overlay = await cover(launched);
+  await mark(overlay, point, 1);
+  return finish(launched, overlay);
 }
 
 const noticeOf = (page: Page) => page.getByRole('region', { name: 'Mensagem que você acabou de pegar' });
@@ -84,7 +101,7 @@ test('a message picked from the screen is kept with its print, and one click in 
   await expect(pending.getByRole('checkbox', { name: 'No extrato em PDF, o total precisa vir em negrito.' })).toBeVisible();
   await expect.poll(async () => (await keptState(dataDir)).pending).toHaveLength(1);
   const [followUp] = (await keptState(dataDir)).pending;
-  expect(followUp).toMatchObject({ taskId: 't-1', from: 'Marina Duarte', source: 'teams' });
+  expect(followUp).toMatchObject({ taskId: 't-1', from: 'Marina Duarte', source: 'teams', messageIds: ['1763993400002'] });
   expect(await readdir(join(dataDir, 'dados', 'anexos'))).toHaveLength(1);
 
   // A slip is taken back from the same notice: the message is a request again.
@@ -100,7 +117,8 @@ test('a message picked from the screen is kept with its print, and one click in 
 });
 
 test('a second message takes the place of the first in the corner, and both are kept', async () => {
-  launched = await launchApp('ok');
+  // The stand-in sees one message, then another.
+  launched = await launchApp('many');
   const { window, dataDir } = launched;
 
   const corner = await pick(launched);
@@ -115,6 +133,76 @@ test('a second message takes the place of the first in the corner, and both are 
   await expect(noticeOf(corner)).toHaveCount(0);
   await expect.poll(async () => (await keptState(dataDir)).inbox).toHaveLength(2);
   expect(await readdir(join(dataDir, 'dados', 'anexos'))).toHaveLength(2);
+});
+
+test('several messages clicked one by one become one request, with a print of each', async () => {
+  launched = await launchApp('many');
+  const { dataDir } = launched;
+
+  const overlay = await cover(launched);
+  await mark(overlay, { x: 300, y: 140 }, 1);
+  await mark(overlay, { x: 300, y: 260 }, 2);
+  const notice = noticeOf(await finish(launched, overlay));
+  await expect(notice).toContainText('Guardado na Caixa de entrada');
+  await expect(notice).toContainText('2 mensagens');
+
+  await expect.poll(async () => (await keptState(dataDir)).inbox).toHaveLength(1);
+  const [request] = (await keptState(dataDir)).inbox;
+  // In reading order, whoever asked first, and the other person with their name.
+  expect(request).toMatchObject({
+    from: 'Marina Duarte',
+    text: 'No extrato em PDF, o total precisa vir em negrito.\nCarlos Lima: Na aprovação em lote, mostra também quantos pedidos falharam.',
+    source: 'teams',
+    messageIds: ['1763993400002', '1763992920001'],
+  });
+  expect(request!.images).toHaveLength(2);
+  expect(await readdir(join(dataDir, 'dados', 'anexos'))).toHaveLength(2);
+});
+
+test('a click on a mark takes the message back, and Esc keeps nothing', async () => {
+  launched = await launchApp('ok');
+  const { dataDir } = launched;
+
+  const overlay = await cover(launched);
+  await mark(overlay, { x: 300, y: 140 }, 1);
+  const box = await overlay.locator('.mark').first().boundingBox();
+  await overlay.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await expect(overlay.locator('.mark')).toHaveCount(0);
+  await expect(overlay.locator('#count')).toHaveText('Nenhuma marcada');
+  await expect(overlay.getByRole('button', { name: 'Pronto' })).toBeDisabled();
+
+  await mark(overlay, { x: 300, y: 140 }, 1);
+  const closing = overlay.waitForEvent('close');
+  await overlay.keyboard.press('Escape').catch(() => undefined);
+  await closing;
+  // Nothing was kept (with no change, the data file is not even written), and no notice came up.
+  await expect(launched.window.getByRole('main').getByRole('link', { name: /esperando virar tarefa/ })).toHaveCount(0);
+  expect(existsSync(join(dataDir, 'dados', 'state.json')) ? (await keptState(dataDir)).inbox : []).toEqual([]);
+  expect(launched.app.windows()).toHaveLength(1);
+});
+
+test('the same message picked again is not filed twice: the notice says where it is', async () => {
+  launched = await launchApp('ok');
+  const { dataDir } = launched;
+
+  const corner = await pick(launched);
+  await expect(noticeOf(corner)).toContainText('Guardado na Caixa de entrada');
+  await noticeOf(corner).getByRole('button', { name: 'Só guardar' }).click();
+
+  const again = await pick(launched);
+  await expect(noticeOf(again)).toContainText('Essa mensagem já está na Caixa de entrada.');
+  await expect.poll(async () => (await keptState(dataDir)).inbox).toHaveLength(1);
+});
+
+test('walking away with messages marked keeps them, once the cover has waited long enough', async () => {
+  launched = await launchApp('ok', { env: { HARNESS_PICK_IDLE_MS: '1500' } });
+  const { app, window, dataDir } = launched;
+
+  const overlay = await cover(launched);
+  const appearing = app.waitForEvent('window', (page) => page !== overlay && page !== window);
+  await mark(overlay, { x: 300, y: 140 }, 1);
+  await expect(noticeOf(await appearing)).toContainText('Guardado na Caixa de entrada');
+  await expect.poll(async () => (await keptState(dataDir)).inbox).toHaveLength(1);
 });
 
 test('where the text cannot be read, the print is kept and the notice asks for one line', async () => {

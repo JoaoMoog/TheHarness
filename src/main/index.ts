@@ -1,11 +1,15 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { app, BrowserWindow, ipcMain, nativeTheme, safeStorage, shell } from 'electron';
+import type { Snapshot } from '@shared/api';
+import { combinePieces, inReadingOrder } from '@shared/capture/combine';
 import { CHANNELS } from '@shared/desktop';
 import type { AppCommand, CaptureStatus } from '@shared/desktop';
+import { whereFiled } from '@shared/rules/request';
+import type { FiledAt } from '@shared/rules/request';
 import { t } from '@shared/textos';
-import { closeNotice, showNotice } from './capture/notice';
-import { cancelPicking, pickOnce, readerState, stopReader, warmUpReader } from './capture/pick';
+import { closeNotice, showAlready, showNotice } from './capture/notice';
+import { cancelPicking, pickMessages, pickOnce, readerState, stopPicking, stopReader, warmUpReader } from './capture/pick';
 import type { Picked } from './capture/pick';
 import { data, dataKept, openData, sayProblem, wireData } from './data';
 import { createServices, stopServices } from './connect';
@@ -181,22 +185,55 @@ let lastCaptureFolder: string | null = null;
 /** What a pick is for: `file` keeps it as a request; `test` only shows what was read. */
 type PickPurpose = 'file' | 'test';
 
-/** What was picked becomes a request, with its print, and the corner notice offers the next step. */
-async function file(picked: Picked): Promise<void> {
-  const { text, from } = picked.test;
+/**
+ * What was picked becomes one request, with a print of each message, and the
+ * corner notice offers the next step. A message filed before is not filed twice.
+ */
+async function file(picks: Picked[]): Promise<void> {
+  const last = picks.at(-1);
+  if (!last) return;
+  const snapshot = data().getSnapshot();
+  const filedBefore = (picked: Picked): FiledAt | undefined =>
+    picked.messageId === undefined ? undefined : whereFiled(snapshot, picked.messageId);
+  const fresh = picks.filter((picked) => !filedBefore(picked));
+  if (fresh.length === 0) {
+    const where = filedBefore(picks[0]!);
+    if (where) showAlready(alreadyFiled(snapshot, where, picks.length), last.display);
+    return;
+  }
+
+  const ordered = inReadingOrder(
+    fresh.map((picked) => ({ picked, messageId: picked.messageId, at: { display: picked.display.bounds.x, top: picked.mark.y, left: picked.mark.x } })),
+  );
+  const combined = combinePieces(ordered.map(({ picked, messageId, at }) => ({ text: picked.test.text, from: picked.test.from, messageId, at })));
+  const prints = ordered.flatMap(({ picked }) => (picked.png && picked.size ? [{ png: picked.png, size: picked.size }] : []));
   // Neither a word nor a picture: there is nothing to keep.
-  if (!text && !picked.png) return;
-  const kept = picked.png && picked.size ? await keepImage(picked.png, picked.size) : null;
+  if (!combined.text && prints.length === 0) return;
+  const kept = await Promise.all(prints.map((print) => keepImage(print.png, print.size)));
   try {
     const request = await data().addInboxItem({
-      text: text || t.pick.noText,
-      from,
-      source: picked.fromTeams ? 'teams' : 'other',
-      images: kept ? [kept.image] : undefined,
+      text: combined.text || t.pick.noText,
+      from: combined.from,
+      source: ordered.some(({ picked }) => picked.fromTeams) ? 'teams' : 'other',
+      images: kept.length > 0 ? kept.map((each) => each.image) : undefined,
+      messageIds: combined.messageIds.length > 0 ? combined.messageIds : undefined,
     });
-    showNotice(request.id, picked.display);
+    showNotice(request.id, last.display);
   } finally {
-    kept?.settle();
+    for (const each of kept) each.settle();
+  }
+}
+
+/** Where messages picked before already are, said in the corner notice. */
+function alreadyFiled(snapshot: Snapshot, where: FiledAt, count: number): string {
+  const titleOf = (taskId: string): string => snapshot.tasks.find((task) => task.id === taskId)?.title ?? '';
+  switch (where.kind) {
+    case 'request':
+      return t.pick.alreadyRequest(count);
+    case 'pending':
+      return t.pick.alreadyPending(count, titleOf(where.taskId));
+    case 'task':
+      return t.pick.alreadyTask(count, titleOf(where.taskId));
   }
 }
 
@@ -206,15 +243,20 @@ async function file(picked: Picked): Promise<void> {
  * after. A window that is merely open somewhere is left alone.
  */
 async function runPick(window: BrowserWindow, purpose: PickPurpose): Promise<void> {
-  // Asked a second time, with the screen already covered, it takes the cover away.
-  if (cancelPicking()) return;
+  // Asked a second time, with the screen covered, it ends the pick under way: with what is marked, or nothing.
+  if (stopPicking()) return;
   const inTheWay = window.isVisible() && !window.isMinimized() && window.isFocused();
   if (inTheWay) window.minimize();
 
   let picked: Picked | null = null;
   try {
-    picked = await pickOnce({ keepPrintForDiagnosis: purpose === 'test' });
-    if (picked && purpose === 'file') await file(picked);
+    if (purpose === 'test') {
+      picked = await pickOnce({ keepPrintForDiagnosis: true });
+    } else {
+      const picks = await pickMessages();
+      picked = picks?.at(-1) ?? null;
+      if (picks) await file(picks);
+    }
   } catch (error) {
     console.error('capture failed', error);
   }

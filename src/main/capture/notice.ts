@@ -23,11 +23,12 @@ const MARGIN = 4;
 let window: BrowserWindow | null = null;
 let listening = false;
 let pageReady = false;
-/** The message on show, and which screen its corner is on. */
-let shown: { id: string; display: Display } | null = null;
+/** The message on show, and which screen its corner is on; or, alone, where messages picked again already are. */
+let shown: { id: string; display: Display; already?: string } | null = null;
 
 function stateNow(): NoticeState | null {
   if (!shown) return null;
+  if (shown.already !== undefined) return { id: '', text: '', tasks: [], needsText: false, already: shown.already };
   const snapshot = data().getSnapshot();
   const request = snapshot.inbox.find((item) => item.id === shown?.id);
   const followUp = snapshot.pending.find((item) => item.id === shown?.id);
@@ -43,6 +44,7 @@ function stateNow(): NoticeState | null {
     attachedTo: task?.title,
     // Still the stand-in text: nothing was read, and nothing was typed yet.
     needsText: source.text === t.pick.noText,
+    count: Math.max(source.images?.length ?? 0, source.messageIds?.length ?? 0) > 1 ? Math.max(source.images?.length ?? 0, source.messageIds?.length ?? 0) : undefined,
   };
 }
 
@@ -85,10 +87,11 @@ function listen(): void {
   /** Only the notice itself may speak here, and only about the message it is showing. */
   const mine = (event: Electron.IpcMainEvent): string | null =>
     window && !window.isDestroyed() && event.sender.id === window.webContents.id && shown ? shown.id : null;
-  const act = (channel: string, work: (id: string, argument: unknown) => Promise<unknown> | void): void => {
+  /** `evenWhenAlready`: also while it only says where messages picked again are, when nothing can be acted on. */
+  const act = (channel: string, work: (id: string, argument: unknown) => Promise<unknown> | void, evenWhenAlready = false): void => {
     ipcMain.on(channel, (event, argument: unknown) => {
       const id = mine(event);
-      if (id === null) return;
+      if (id === null || (shown?.already !== undefined && !evenWhenAlready)) return;
       void Promise.resolve(work(id, argument)).catch((error: unknown) => console.error('notice', channel, error));
     });
   };
@@ -98,8 +101,8 @@ function listen(): void {
     pageReady = true;
     push();
   });
-  act(CHANNELS.noticeSize, (_id, height) => place(Number(height) || 0));
-  act(CHANNELS.noticeKeep, () => hideNotice());
+  act(CHANNELS.noticeSize, (_id, height) => place(Number(height) || 0), true);
+  act(CHANNELS.noticeKeep, () => hideNotice(), true);
   act(CHANNELS.noticeDiscard, async (id) => {
     hideNotice();
     await data().discardInboxItem(id);
@@ -159,8 +162,17 @@ function create(): BrowserWindow {
 
 /** Shows the notice for a message that was just filed as a request. A newer message takes the place of an older one. */
 export function showNotice(inboxId: string, display: Display): void {
+  show({ id: inboxId, display });
+}
+
+/** Says where messages picked again already are. Nothing new was kept, so there is nothing to act on. */
+export function showAlready(sentence: string, display: Display): void {
+  show({ id: '', display, already: sentence });
+}
+
+function show(next: NonNullable<typeof shown>): void {
   listen();
-  shown = { id: inboxId, display };
+  shown = next;
   if (!window || window.isDestroyed()) {
     pageReady = false;
     window = create();

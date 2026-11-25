@@ -22,6 +22,7 @@ body {
   inset-inline-start: 50%;
   translate: -50% 0;
   display: flex;
+  align-items: center;
   gap: 14px;
   margin: 0;
   padding: 11px 18px;
@@ -40,4 +41,87 @@ body {
 
 .hint span {
   color: #b9c5d8;
+}
+
+.hint #count {
+  color: #fff;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.hint button {
+  margin: -4px -8px -4px 2px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: #6aa5ff;
+  color: #05132a;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hint button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.hint button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Each marked message: an outline in the app's blue, with a tick in its corner. */
+.mark {
+  position: fixed;
+  box-sizing: border-box;
+  border: 2px solid #195ab4;
+  border-radius: 8px;
+  background: rgb(106 165 255 / 0.18);
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.85);
+  pointer-events: none;
+}
+
+.mark::after {
+  content: '✓';
+  position: absolute;
+  inset-block-start: -11px;
+  inset-inline-end: -11px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #195ab4;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+/* While the app reads what was clicked: a small dashed ring where the click landed. */
+.mark.reading {
+  border-style: dashed;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.mark.reading::after {
+  content: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mark.reading {
+    animation: turn 0.9s linear infinite;
+  }
+}
+
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
 }

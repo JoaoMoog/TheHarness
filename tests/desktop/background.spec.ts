@@ -108,15 +108,15 @@ test('called to note a request while tucked away, the app takes the note and goe
   expect(await visible(app)).toBe(true);
 });
 
-test('asked to pick from outside, it covers the screen for one click', async () => {
+test('asked to pick from outside, it covers the screen for the messages to be clicked', async () => {
   launched = await launchInBackgroundMode();
   const { app } = launched;
 
   const cover = app.waitForEvent('window');
   await openAgain(app, '--pegar');
   const overlay = await cover;
-  await expect(overlay.getByText('Clique na mensagem que você quer guardar')).toBeVisible();
-  // Asking again takes the cover away, as pressing the shortcut twice does.
+  await expect(overlay.getByText('Clique nas mensagens do pedido')).toBeVisible();
+  // Asking again with nothing marked takes the cover away, as pressing the shortcut twice does.
   await openAgain(app, '--pegar');
   await expect.poll(() => app.windows().length).toBe(1);
 });
@@ -144,7 +144,7 @@ test('asked to leave while the screen is covered, the app leaves', async () => {
 
   const cover = app.waitForEvent('window');
   await openAgain(app, '--pegar');
-  await expect((await cover).getByText('Clique na mensagem que você quer guardar')).toBeVisible();
+  await expect((await cover).getByText('Clique nas mensagens do pedido')).toBeVisible();
 
   // Closing fails the test when the app is still there some seconds after being asked to leave.
   const closing = launched;
