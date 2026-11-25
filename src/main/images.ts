@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { net, protocol } from 'electron';
 import type { Snapshot } from '@shared/api';
 import type { CapturedImage } from '@shared/domain';
+import { imagesInUse } from '@shared/rules/images';
 import { dataDir } from './paths';
 
 /**
@@ -11,8 +12,9 @@ import { dataDir } from './paths';
  * app's own folder, shown to the windows under a scheme of its own, so a
  * window can show a print and still read nothing else from the disk.
  *
- * A print lives as long as something refers to it: discarding a request, or
- * removing a follow-up, deletes its print too.
+ * A print lives as long as something refers to it: a request, a follow-up,
+ * or the request a task came from. Discarding a request, or removing a
+ * follow-up, deletes its print too.
  */
 
 export const IMAGE_SCHEME = 'harness-img';
@@ -62,13 +64,11 @@ const nameOf = (src: string): string | null => {
 };
 
 /** Deletes the prints nothing refers to any more. */
-export async function sweepImages(snapshot: Pick<Snapshot, 'inbox' | 'pending'>): Promise<void> {
+export async function sweepImages(snapshot: Pick<Snapshot, 'inbox' | 'pending' | 'tasks'>): Promise<void> {
   const used = new Set<string>();
-  for (const item of [...snapshot.inbox, ...snapshot.pending]) {
-    for (const image of item.images ?? []) {
-      const name = nameOf(image.src);
-      if (name) used.add(name);
-    }
+  for (const src of imagesInUse(snapshot)) {
+    const name = nameOf(src);
+    if (name) used.add(name);
   }
   const files = await readdir(imagesDir()).catch(() => [] as string[]);
   await Promise.all(

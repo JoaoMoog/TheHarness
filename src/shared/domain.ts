@@ -133,6 +133,35 @@ export interface Task {
   card?: CardInfo;
   /** What the AI found when it read the request against the code. */
   prevalidation?: Prevalidation;
+  /** The request the task came from, and how it was made. Absent for tasks older than 0.5.0 and for cards. */
+  origin?: TaskOrigin;
+}
+
+/** Why a pre-validation did not start on its own, said on the task until it does. */
+export type PrevalidationWait = 'system' | 'not-allowed' | 'no-code' | 'daily-limit' | 'ai-off';
+
+/**
+ * Where a task came from. The request is kept as it was, with its prints, so
+ * they stay with the task and "Desfazer" can put the request back exactly.
+ */
+export interface TaskOrigin {
+  request: {
+    id: string;
+    text: string;
+    from?: string;
+    source: InboxSource;
+    receivedAt: string;
+    systemId?: string;
+    images?: CapturedImage[];
+    /** The chat messages it was made of, so the same message is not filed twice. */
+    messageIds?: string[];
+  };
+  /** Who wrote the title, description and the rest: the AI, simple rules, or the person. */
+  draftBy: 'ai' | 'rules' | 'person';
+  /** Made by Automático, with no click. */
+  automatic: boolean;
+  createdAt: string;
+  waiting?: PrevalidationWait;
 }
 
 /** Where a card is, whatever its process calls the state. */
@@ -187,6 +216,23 @@ export interface InboxItem {
   suggestion?: TaskDraft;
   /** Present when the request was picked from the screen. */
   images?: CapturedImage[];
+  /** The chat messages it was made of, when the reader recognized them. */
+  messageIds?: string[];
+  /** Present while the app is turning it into a task, or when it decided not to. */
+  auto?: InboxAuto;
+}
+
+/** Where the app is with a request it is turning into a task by itself. */
+export type InboxAutoStep = 'queued' | 'organizing' | 'not-a-request' | 'failed';
+
+export interface InboxAuto {
+  step: InboxAutoStep;
+  /** `click`: the person asked for a task. `auto`: Automático took it on its own. */
+  trigger: 'auto' | 'click';
+  /** In plain words: why it is not a request, or what went wrong. */
+  why?: string;
+  attempts: number;
+  at: string;
 }
 
 /* ---------------------------------------------------------------- follow-ups */
@@ -235,7 +281,8 @@ export interface Finding {
   noteId?: string;
 }
 
-export type PrevalidationStatus = 'running' | 'done' | 'failed' | 'cancelled' | 'interrupted' | 'stale';
+/** `queued`: Automático will start it when the one before it is done. */
+export type PrevalidationStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled' | 'interrupted' | 'stale';
 
 /** Why a pre-validation did not finish. Said in plain words. */
 export type PrevalidationProblem =
@@ -269,6 +316,8 @@ export interface Prevalidation {
   /** Which code was read: the branch, and when it was last brought from the server. */
   codeRead: Array<{ repository: string; branch: string; fetchedAt?: string }>;
   problem?: PrevalidationProblem;
+  /** Started by Automático; its credits count against the daily limit. */
+  automatic?: boolean;
 }
 
 /* ------------------------------------------------------------ second brain */
@@ -358,6 +407,8 @@ export interface AiUsage {
   /** Requests used in the current month. */
   used: number;
   allowance: number;
+  /** Credits Automático spent on the day it last worked ("2026-11-25"); a new day starts again from zero. */
+  automatic?: { day: string; used: number };
 }
 
 /* ------------------------------------------------------------- connections */
@@ -470,4 +521,6 @@ export interface Settings {
   tasksFolder: string;
   /** Whether "Pré-validar com IA" comes ticked in "Virar tarefa". */
   prevalidateOnCreate: boolean;
+  /** Automático: what arrives becomes a task, pre-validated when it can be, with no click. Off until the person turns it on. */
+  automatic: boolean;
 }

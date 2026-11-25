@@ -830,6 +830,7 @@ export const t = {
       COPILOT_MOTOR: 'Motor do Copilot',
       COPILOT_MODELO: 'Modelo de IA',
       COPILOT_LIMITE_CREDITOS: 'Limite por pré-validação',
+      COPILOT_LIMITE_DIA: 'Limite por dia no Automático',
       GITHUB_HOST: 'GitHub da empresa',
       HTTPS_PROXY: 'Proxy',
     } as Record<string, string>,
@@ -843,6 +844,8 @@ export const t = {
       COPILOT_MOTOR: 'Só se a rede bloquear o download: o caminho de um motor do Copilot já instalado.',
       COPILOT_MODELO: 'Automático deixa o Copilot escolher. "Testar IA" mostra os modelos que a consultoria liberou.',
       COPILOT_LIMITE_CREDITOS: 'Máximo de créditos de IA que uma pré-validação pode gastar. 1 crédito vale US$ 0,01.',
+      COPILOT_LIMITE_DIA:
+        'Máximo de créditos de IA que o app gasta sozinho por dia, com o Automático ligado. O que você pede com um clique não conta.',
       GITHUB_HOST: 'Só se a empresa usa o GitHub com domínio próprio (ghe.com).',
       HTTPS_PROXY: 'Só se o proxy do Windows não bastar. Pode ter usuário e senha: fica cifrado.',
     } as Record<string, string>,

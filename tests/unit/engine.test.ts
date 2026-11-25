@@ -5,6 +5,7 @@ import { createMemoryStore } from '@shared/engine/memory';
 import type { MemoryStore } from '@shared/engine/memory';
 import { DEFAULT_SETTINGS, STATE_VERSION, emptyState, migrate, toPersisted, toSnapshot } from '@shared/engine/persisted';
 import { NO_FEATURES } from '@shared/rules/features';
+import { imagesInUse } from '@shared/rules/images';
 import { buildSampleSnapshot } from '@shared/sample/snapshot';
 
 const NOW = new Date(2026, 10, 25, 9, 30);
@@ -170,6 +171,93 @@ describe('what is kept on disk', () => {
     expect(state.pending.map((item) => item.id)).toEqual(['pe-1']);
     expect(state.settings).toEqual({ ...DEFAULT_SETTINGS, pickShortcut: 'Ctrl + Alt + M' });
     expect(state.systems).toEqual([]);
+  });
+
+  it('keeps where a task came from, what the app was doing with a request, and Automático', () => {
+    const sample = buildSampleSnapshot(NOW);
+    const picture = {
+      ...sample,
+      settings: { ...sample.settings, automatic: true },
+      aiUsage: { ...sample.aiUsage, automatic: { day: '2026-11-25', used: 42 } },
+      inbox: sample.inbox.map((item, index) =>
+        index === 0
+          ? { ...item, messageIds: ['m-1', 'm-2'], auto: { step: 'organizing' as const, trigger: 'auto' as const, attempts: 1, at: NOW.toISOString() } }
+          : item,
+      ),
+      tasks: sample.tasks.map((task, index) =>
+        index === 0
+          ? {
+              ...task,
+              origin: {
+                request: { id: 'in-9', text: 'Pedido', from: 'Marina Duarte', source: 'teams' as const, receivedAt: NOW.toISOString(), images: [{ src: 'harness-img://anexos/b.png', width: 10, height: 5 }] },
+                draftBy: 'ai' as const,
+                automatic: true,
+                createdAt: NOW.toISOString(),
+                waiting: 'daily-limit' as const,
+              },
+            }
+          : task,
+      ),
+    };
+    const kept = toPersisted(picture, NOW);
+    expect(kept.version).toBe(3);
+    const back = toSnapshot(migrate(JSON.parse(JSON.stringify(kept))), [], new Set(), NOW);
+    expect(back.settings.automatic).toBe(true);
+    expect(back.aiUsage.automatic).toEqual({ day: '2026-11-25', used: 42 });
+    expect(back.inbox[0]).toEqual(picture.inbox[0]);
+    expect(back.tasks[0]!.origin).toEqual(picture.tasks[0]!.origin);
+  });
+
+  it('opens a file from 0.4 with Automático off and nothing under way', () => {
+    const state = migrate({
+      version: 2,
+      tasks: [{ id: 't-1', title: 'Antiga' }],
+      inbox: [{ id: 'in-1', text: 'Pedido antigo', source: 'teams' }],
+      settings: { prevalidateOnCreate: false },
+      aiUsage: { month: '2026-11', used: 12 },
+    });
+    expect(state.version).toBe(STATE_VERSION);
+    expect(state.settings.automatic).toBe(false);
+    expect(state.tasks[0]!.origin).toBeUndefined();
+    expect(state.inbox[0]!.auto).toBeUndefined();
+    expect(state.aiUsage).toEqual({ month: '2026-11', used: 12 });
+  });
+
+  it('drops an origin without its request, and a step it does not know', () => {
+    const state = migrate({
+      version: 3,
+      tasks: [
+        { id: 't-1', title: 'Sem pedido', origin: { request: { text: 'sem id' }, draftBy: 'ai' } },
+        { id: 't-2', title: 'Com pedido', origin: { request: { id: 'in-7', text: 'Pedido', source: 'fax' }, draftBy: 'robô', waiting: 'amanhã' } },
+      ],
+      inbox: [
+        { id: 'in-1', text: 'a', auto: { step: 'pensando' } },
+        { id: 'in-2', text: 'b', auto: { step: 'queued', trigger: 'click', attempts: -2 } },
+      ],
+    });
+    expect(state.tasks[0]!.origin).toBeUndefined();
+    expect(state.tasks[1]!.origin).toEqual({
+      request: { id: 'in-7', text: 'Pedido', source: 'other', receivedAt: new Date(0).toISOString() },
+      draftBy: 'person',
+      automatic: false,
+      createdAt: new Date(0).toISOString(),
+    });
+    expect(state.inbox[0]!.auto).toBeUndefined();
+    expect(state.inbox[1]!.auto).toEqual({ step: 'queued', trigger: 'click', attempts: 0, at: new Date(0).toISOString() });
+  });
+
+  it('keeps the prints of requests, follow-ups and of the requests tasks came from', () => {
+    const sample = buildSampleSnapshot(NOW);
+    const image = (name: string) => [{ src: `harness-img://anexos/${name}.png`, width: 1, height: 1 }];
+    const used = imagesInUse({
+      inbox: [{ ...sample.inbox[0]!, images: image('pedido') }],
+      pending: [{ ...sample.pending[0]!, images: image('pendencia') }],
+      tasks: [
+        { ...sample.tasks[0]!, origin: { request: { id: 'in-9', text: 'x', source: 'teams', receivedAt: '', images: image('tarefa') }, draftBy: 'ai', automatic: true, createdAt: '' } },
+        sample.tasks[1]!,
+      ],
+    });
+    expect([...used].sort()).toEqual(['harness-img://anexos/pedido.png', 'harness-img://anexos/pendencia.png', 'harness-img://anexos/tarefa.png']);
   });
 
   it('refuses a file that is not its own, or that a newer app wrote', () => {

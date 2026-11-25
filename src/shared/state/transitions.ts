@@ -8,6 +8,7 @@ import type {
   SystemDef,
   Task,
   TaskDraft,
+  TaskOrigin,
   TaskStage,
 } from '../domain';
 import { t } from '../textos';
@@ -102,6 +103,37 @@ export function convertInboxItem(
 ): Changed<Task> {
   const item = requireRequest(snapshot, inboxId);
   const task: Task = {
+    ...taskFrom(item, draft, context, card),
+    history: [{ at: context.now, text: card ? t.history.cardCreated(item.from) : t.history.taskCreated(item.from) }],
+    origin: originOf(item, { draftBy: 'person', automatic: false }, context.now),
+  };
+  return {
+    snapshot: { ...snapshot, tasks: [task, ...snapshot.tasks], inbox: snapshot.inbox.filter((candidate) => candidate.id !== inboxId) },
+    result: task,
+  };
+}
+
+/** The request as it was, kept on the task it became: its prints stay, and "Desfazer" can put it back exactly. */
+export function originOf(item: InboxItem, how: Pick<TaskOrigin, 'draftBy' | 'automatic'>, now: string): TaskOrigin {
+  return {
+    request: {
+      id: item.id,
+      text: item.text,
+      from: item.from,
+      source: item.source,
+      receivedAt: item.receivedAt,
+      systemId: item.systemId,
+      images: item.images,
+      messageIds: item.messageIds,
+    },
+    ...how,
+    createdAt: now,
+  };
+}
+
+/** A new task from a request and what it should say. */
+function taskFrom(item: InboxItem, draft: TaskDraft, context: ChangeContext, card?: { cardId: number }): Omit<Task, 'history'> {
+  return {
     id: card ? `t-${card.cardId}` : context.newId('t'),
     cardId: card?.cardId,
     title: draft.title,
@@ -118,11 +150,6 @@ export function convertInboxItem(
     promotions: { dev: { status: 'not-started' }, hml: { status: 'not-started' }, prod: { status: 'not-started' } },
     clientValidation: 'not-sent',
     documents: [],
-    history: [{ at: context.now, text: card ? t.history.cardCreated(item.from) : t.history.taskCreated(item.from) }],
-  };
-  return {
-    snapshot: { ...snapshot, tasks: [task, ...snapshot.tasks], inbox: snapshot.inbox.filter((candidate) => candidate.id !== inboxId) },
-    result: task,
   };
 }
 

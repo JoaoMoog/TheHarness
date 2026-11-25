@@ -58,6 +58,8 @@ export interface NewInboxItem {
   source: InboxSource;
   systemId?: string;
   images?: CapturedImage[];
+  /** The chat messages it was made of, when the reader recognized them. */
+  messageIds?: string[];
 }
 
 export interface InboxItemPatch {

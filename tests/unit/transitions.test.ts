@@ -38,6 +38,39 @@ describe('requests', () => {
     expect(snapshot.tasks[0]).toBe(result);
   });
 
+  it('keeps the request on the task it became, with its prints and messages, exactly as it was', () => {
+    const before = start();
+    const picked = change.addInboxItem(
+      before,
+      {
+        text: 'O PDF sai sem o total.',
+        from: 'Marina Duarte',
+        source: 'teams',
+        images: [{ src: 'harness-img://anexos/a1.png', width: 640, height: 120 }],
+        messageIds: ['1732530000000'],
+      },
+      context(),
+    );
+    const draft = { title: 'Total no PDF', summary: 'O PDF sai sem o total.', acceptance: [] };
+    const { result } = change.convertInboxItem(picked.snapshot, picked.result.id, draft, context());
+
+    expect(result.origin).toEqual({
+      request: {
+        id: picked.result.id,
+        text: 'O PDF sai sem o total.',
+        from: 'Marina Duarte',
+        source: 'teams',
+        receivedAt: LATER,
+        systemId: undefined,
+        images: [{ src: 'harness-img://anexos/a1.png', width: 640, height: 120 }],
+        messageIds: ['1732530000000'],
+      },
+      draftBy: 'person',
+      automatic: false,
+      createdAt: LATER,
+    });
+  });
+
   it('names the task after its card when one was created for it', () => {
     const draft = { title: 'Histórico de aprovações', summary: '', acceptance: [] };
     const { result } = change.convertInboxItem(start(), 'in-2', draft, context(), { cardId: 5200 });

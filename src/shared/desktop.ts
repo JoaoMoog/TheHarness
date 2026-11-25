@@ -12,7 +12,7 @@ import type { HarnessApi, Snapshot } from './api';
 export type DataMethod = Exclude<keyof HarnessApi, 'getSnapshot' | 'subscribe' | 'setSecret' | 'saveDiagnostics'>;
 
 /** Written out, so the app can refuse anything that is not on the list. */
-export const DATA_METHODS: readonly DataMethod[] = [
+const LISTED_METHODS = [
   'addInboxItem',
   'editInboxItem',
   'discardInboxItem',
@@ -52,7 +52,13 @@ export const DATA_METHODS: readonly DataMethod[] = [
   'refreshCards',
   'seenCard',
   'previewCard',
-];
+] as const satisfies readonly DataMethod[];
+
+export const DATA_METHODS: readonly DataMethod[] = LISTED_METHODS;
+
+/** Does not compile, and names the method, when one on the contract is missing from the list above. */
+type ListsEvery<Missing extends never> = Missing;
+export type EveryDataMethodListed = ListsEvery<Exclude<DataMethod, (typeof LISTED_METHODS)[number]>>;
 
 /** The picture of the app at some moment. A higher `revision` is a later picture. */
 export interface Pictured {

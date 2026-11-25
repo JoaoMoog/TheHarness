@@ -1,5 +1,6 @@
 import type { Snapshot } from '../api';
 import type {
+  AiUsage,
   AppProblem,
   AzureProject,
   BrainNote,
@@ -11,17 +12,20 @@ import type {
   Finding,
   FindingSection,
   FindingVerdict,
+  InboxAuto,
   InboxItem,
   InboxSource,
   PendingItem,
   Prevalidation,
   PrevalidationProblem,
   PrevalidationStatus,
+  PrevalidationWait,
   RepositoryDef,
   Settings,
   SystemDef,
   Task,
   TaskDraft,
+  TaskOrigin,
   TaskStage,
 } from '../domain';
 import { featuresOf } from '../rules/features';
@@ -38,7 +42,7 @@ import { TASK_STAGE_ORDER } from '../domain';
  * more step, and old files keep opening.
  */
 
-export const STATE_VERSION = 2;
+export const STATE_VERSION = 3;
 
 /** What is kept of a connection: never a secret, only what the screen shows about it. */
 export interface KeptConnection {
@@ -65,8 +69,8 @@ export interface PersistedState {
   /** What Azure showed the last time, so the systems can be set up offline. */
   azureProjects: AzureProject[];
   connections: KeptConnection[];
-  /** AI credits used, counted by month ("2026-11"). */
-  aiUsage: { month: string; used: number };
+  /** AI credits used, counted by month ("2026-11"); and what Automático spent on its last day. */
+  aiUsage: { month: string; used: number; automatic?: AiUsage['automatic'] };
   /**
    * Keys a newer version of the app wrote and this one does not know. They
    * are written back as they were, so going back and forth loses nothing.
@@ -92,6 +96,7 @@ export const DEFAULT_SETTINGS: Settings = {
   maxTasksInProgress: 3,
   tasksFolder: '',
   prevalidateOnCreate: true,
+  automatic: false,
 };
 
 export function emptyState(): PersistedState {
@@ -163,8 +168,52 @@ function request(entry: unknown): InboxItem[] {
       systemId: optionalText(entry['systemId']),
       suggestion: draft(entry['suggestion']),
       images: images(entry['images']),
+      messageIds: someStrings(entry['messageIds']),
+      auto: inboxAuto(entry['auto']),
     }),
   ];
+}
+
+const AUTO_STEPS: readonly InboxAuto['step'][] = ['queued', 'organizing', 'not-a-request', 'failed'];
+
+/** Where the app was with a request it was turning into a task by itself. */
+function inboxAuto(value: unknown): InboxAuto | undefined {
+  if (!isRecord(value)) return undefined;
+  const step = oneOf(value['step'], AUTO_STEPS);
+  if (!step) return undefined;
+  return compact<InboxAuto>({
+    step,
+    trigger: value['trigger'] === 'click' ? 'click' : 'auto',
+    why: optionalText(value['why']),
+    attempts: Math.max(0, Math.trunc(number(value['attempts']) ?? 0)),
+    at: text(value['at'], new Date(0).toISOString()),
+  });
+}
+
+const WAITS: readonly PrevalidationWait[] = ['system', 'not-allowed', 'no-code', 'daily-limit', 'ai-off'];
+
+/** The request a task came from, with its prints. Without the request there is no origin to keep. */
+function origin(value: unknown): TaskOrigin | undefined {
+  if (!isRecord(value)) return undefined;
+  const kept = value['request'];
+  if (!isRecord(kept) || typeof kept['id'] !== 'string' || typeof kept['text'] !== 'string') return undefined;
+  const by = value['draftBy'];
+  return compact<TaskOrigin>({
+    request: compact({
+      id: kept['id'],
+      text: kept['text'],
+      from: optionalText(kept['from']),
+      source: source(kept['source']),
+      receivedAt: text(kept['receivedAt'], new Date(0).toISOString()),
+      systemId: optionalText(kept['systemId']),
+      images: images(kept['images']),
+      messageIds: someStrings(kept['messageIds']),
+    }),
+    draftBy: by === 'ai' || by === 'rules' ? by : 'person',
+    automatic: value['automatic'] === true,
+    createdAt: text(value['createdAt'], new Date(0).toISOString()),
+    waiting: oneOf(value['waiting'], WAITS),
+  });
 }
 
 function followUp(entry: unknown): PendingItem[] {
@@ -188,6 +237,11 @@ const NOT_STARTED = { status: 'not-started' } as const;
 const oneOf = <T extends string>(value: unknown, options: readonly T[]): T | undefined =>
   options.includes(value as T) ? (value as T) : undefined;
 const strings = (value: unknown): string[] => list(value).filter((entry): entry is string => typeof entry === 'string');
+/** A list of names that is left out altogether when there is nothing in it. */
+const someStrings = (value: unknown): string[] | undefined => {
+  const kept = strings(value).filter(Boolean);
+  return kept.length > 0 ? kept : undefined;
+};
 const number = (value: unknown): number | undefined => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
 
 const CATEGORIES: readonly CardCategory[] = ['proposed', 'in-progress', 'resolved', 'completed', 'removed'];
@@ -231,7 +285,7 @@ function finding(value: unknown): Finding[] {
   ];
 }
 
-const RUN_STATUSES: readonly PrevalidationStatus[] = ['running', 'done', 'failed', 'cancelled', 'interrupted', 'stale'];
+const RUN_STATUSES: readonly PrevalidationStatus[] = ['queued', 'running', 'done', 'failed', 'cancelled', 'interrupted', 'stale'];
 const RUN_PROBLEMS: readonly PrevalidationProblem[] = [
   'not-allowed',
   'no-code',
@@ -267,6 +321,7 @@ function prevalidation(value: unknown): Prevalidation | undefined {
         : [],
     ),
     problem: oneOf(value['problem'], RUN_PROBLEMS),
+    automatic: value['automatic'] === true ? true : undefined,
   });
 }
 
@@ -366,6 +421,7 @@ function task(entry: unknown): Task[] {
       ),
       card: card(entry['card']),
       prevalidation: prevalidation(entry['prevalidation']),
+      origin: origin(entry['origin']),
     } satisfies Task),
   ];
 }
@@ -380,6 +436,7 @@ function settings(value: unknown): Settings {
     maxTasksInProgress: Number.isInteger(limit) && limit >= 1 && limit <= 20 ? limit : DEFAULT_SETTINGS.maxTasksInProgress,
     tasksFolder: text(value['tasksFolder']),
     prevalidateOnCreate: value['prevalidateOnCreate'] !== false,
+    automatic: value['automatic'] === true,
   };
 }
 
@@ -430,6 +487,7 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
   if (version > STATE_VERSION && !allowNewer) throw new NewerVersionError(version);
 
   // Version 1 had no variables, notes, connections or credits: they start empty, which is what the readers below do.
+  // Version 2 had no origin on tasks, no automatic steps on requests and no Automático: absent, they read as off.
   const extra = Object.fromEntries(Object.entries(raw).filter(([key]) => !KNOWN_KEYS.has(key)));
   const usage = raw['aiUsage'];
   const tasks = list(raw['tasks']).flatMap(task);
@@ -449,9 +507,17 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     brain: list(raw['brain']).flatMap(note),
     azureProjects: list(raw['azureProjects']).flatMap(azureProject),
     connections: list(raw['connections']).flatMap(keptConnection),
-    aiUsage: isRecord(usage) ? { month: text(usage['month']), used: number(usage['used']) ?? 0 } : { month: '', used: 0 },
+    aiUsage: isRecord(usage)
+      ? compact({ month: text(usage['month']), used: number(usage['used']) ?? 0, automatic: automaticUsage(usage['automatic']) })
+      : { month: '', used: 0 },
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
+}
+
+/** What Automático spent, on the day it spent it. */
+function automaticUsage(value: unknown): AiUsage['automatic'] {
+  if (!isRecord(value) || typeof value['day'] !== 'string') return undefined;
+  return { day: value['day'], used: Math.max(0, number(value['used']) ?? 0) };
 }
 
 /* ------------------------------------------------------------- the picture */
@@ -505,7 +571,12 @@ export function toSnapshot(
     pipelines: [],
     runs: [],
     agentActivity: [],
-    aiUsage: { used: state.aiUsage.month === monthOf(now) ? state.aiUsage.used : 0, allowance: 0 },
+    aiUsage: compact({
+      used: state.aiUsage.month === monthOf(now) ? state.aiUsage.used : 0,
+      allowance: 0,
+      // Kept with its day: the rules count it only for today (`rules/usage`).
+      automatic: state.aiUsage.automatic,
+    }),
     connections,
     features: featuresOf(connections),
     azureProjects: state.azureProjects,
@@ -552,6 +623,6 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
             ]
         : [],
     ),
-    aiUsage: { month: monthOf(now), used: snapshot.aiUsage.used },
+    aiUsage: compact({ month: monthOf(now), used: snapshot.aiUsage.used, automatic: snapshot.aiUsage.automatic }),
   };
 }

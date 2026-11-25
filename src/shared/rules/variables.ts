@@ -36,6 +36,8 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'COPILOT_MODELO', group: 'copilot', kind: 'text', secret: false, fallback: 'auto' },
   // The AI engine refuses a ceiling under 30 credits.
   { name: 'COPILOT_LIMITE_CREDITOS', group: 'copilot', kind: 'number', secret: false, fallback: '50', min: 30 },
+  // What Automático may spend in a day: about what a Copilot Business seat gives per working day (1,900 a month).
+  { name: 'COPILOT_LIMITE_DIA', group: 'copilot', kind: 'number', secret: false, fallback: '100', min: 30 },
   { name: 'GITHUB_HOST', group: 'copilot', kind: 'url', secret: false, example: 'https://empresa.ghe.com' },
   { name: 'HTTPS_PROXY', group: 'network', kind: 'secret', secret: true },
 ];
