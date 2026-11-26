@@ -179,27 +179,61 @@ test.describe('the pre-validation and the second brain', () => {
     await expect(page.getByRole('status')).toContainText('A IA começou a ler o código. Pode seguir trabalhando.');
     await expect(panel).toContainText('Lendo portal-api');
     await expect(panel.getByRole('region', { name: 'Onde mexer' })).toBeVisible({ timeout: 15_000 });
-    await expect(panel).toContainText(/Usou \d+ coisas? que você ensinou/);
+    await expect(panel).toContainText(/Usou \d+ coisas? do Cérebro/);
   });
 
   test('the brain is searched, taught by hand, and a note can be changed or forgotten', async ({ page }) => {
     await page.goto('/#cerebro');
-    await expect(page.getByText('4 notas')).toBeVisible();
+    await expect(page.getByText('8 notas')).toBeVisible();
     await page.getByRole('searchbox', { name: 'Buscar nas notas' }).fill('pdf');
-    await expect(page.getByText('1 nota', { exact: true })).toBeVisible();
+    await expect(page.getByText('3 notas', { exact: true })).toBeVisible();
     await page.getByRole('searchbox', { name: 'Buscar nas notas' }).fill('');
+    await page.getByLabel('Tipo').selectOption({ label: 'Quem é quem' });
+    await expect(page.getByText('2 notas', { exact: true })).toBeVisible();
+    await page.getByLabel('Tipo').selectOption({ label: 'Todos os tipos' });
 
     await page.getByRole('button', { name: 'Ensinar algo novo' }).click();
     const teach = page.getByRole('dialog', { name: 'Ensinar algo novo' });
     await teach.getByLabel('O que a IA precisa saber').fill('O boleto de segunda via usa o layout do banco, não o nosso.');
+    await teach.getByLabel('Tipo').selectOption({ label: 'Onde fica' });
     await teach.getByLabel('Sistema').selectOption({ label: 'Portal de Pagamentos MM' });
     await teach.getByRole('button', { name: 'Guardar' }).click();
     await expect(page.getByRole('status')).toContainText('Nota guardada.');
-    await expect(page.getByText('5 notas')).toBeVisible();
-
+    await expect(page.getByText('9 notas')).toBeVisible();
     const note = page.getByRole('listitem').filter({ hasText: 'O boleto de segunda via' });
+    await expect(note).toContainText('onde fica · você ensinou');
+
     await note.getByRole('button', { name: /^Apagar:/ }).click();
-    await expect(page.getByText('4 notas')).toBeVisible();
+    await expect(page.getByText('8 notas')).toBeVisible();
+  });
+
+  test('the brain shows what it learned this week, asks only what it cannot decide, and keeps what it archived', async ({ page }) => {
+    await page.goto('/#cerebro');
+    // Two notes disagree, and the new one came from someone else: the person settles it with one click.
+    const review = page.getByRole('region', { name: 'Para conferir' });
+    await expect(review).toContainText('Os PDFs do Portal agora são gerados no portal-web.');
+    await expect(review).toContainText('A outra diz: “No Portal, todo PDF');
+    await review.getByRole('button', { name: 'Fica a outra' }).click();
+    await expect(page.getByRole('status')).toContainText('Pronto: o Cérebro já sabe.');
+    await expect(page.getByRole('region', { name: 'Para conferir' })).toHaveCount(0);
+
+    // What the agents did by themselves, each with Desfazer; what they left out, folded away.
+    const learned = page.getByRole('region', { name: 'Aprendi esta semana' });
+    await expect(learned).toContainText('Aprendi com a mensagem de Marina Duarte.');
+    await learned.getByRole('button', { name: /^Desfazer: O total do relatório/ }).click();
+    await expect(page.getByRole('status')).toContainText('Desfeito.');
+    // Undone: the note it had learned is gone, and so are its words.
+    await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: 'é calculado de novo no portal-web' })).toHaveCount(0);
+    await expect(page.getByText('6 notas')).toBeVisible();
+    await learned.getByText('2 coisas que não guardei').click();
+    await expect(learned).toContainText('Hoje a homologação está mais lenta que o normal.');
+
+    // Archived, not lost: it can come back.
+    await page.getByRole('tab', { name: 'Arquivadas' }).click();
+    await page.getByRole('button', { name: /^Trazer de volta: O Approver usava uma fila do RabbitMQ/ }).click();
+    await expect(page.getByRole('status')).toContainText('A nota voltou a ser usada.');
+    await page.getByRole('tab', { name: 'Em uso' }).click();
+    await expect(page.getByRole('button', { name: /^Editar: O Approver usava uma fila do RabbitMQ/ })).toBeVisible();
   });
 
   test('"Virar tarefa" makes the task and reads its code in one click, and Copilot offers to do it alone', async ({ page }) => {

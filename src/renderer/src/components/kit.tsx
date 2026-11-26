@@ -270,12 +270,14 @@ export function Switch({
   checked,
   onChange,
   labelledBy,
+  disabled,
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
   labelledBy: string;
+  disabled?: boolean;
 }): ReactNode {
-  return <UiSwitch checked={checked} onCheckedChange={onChange} aria-labelledby={labelledBy} />;
+  return <UiSwitch checked={checked} onCheckedChange={onChange} aria-labelledby={labelledBy} disabled={disabled} />;
 }
 
 /**

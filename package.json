@@ -1,7 +1,7 @@
 {
   "name": "harness",
   "productName": "Harness",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "private": true,
   "description": "Mesa de controle para organizar tarefas, subidas e pipelines.",
   "author": "Harness",

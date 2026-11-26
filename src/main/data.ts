@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { ipcMain } from 'electron';
+import { ipcMain, shell } from 'electron';
 import type { BrowserWindow } from 'electron';
 import { CHANNELS, DATA_METHODS } from '@shared/desktop';
 import type { DataMethod, DataReply, Pictured } from '@shared/desktop';
@@ -23,6 +23,9 @@ import { createJsonStore } from './store/jsonStore';
  */
 
 let engine: Engine | null = null;
+
+/** The second brain's folder, beside the data file. */
+const brainDir = (): string => join(dataDir(), 'cerebro');
 let secrets: Secrets | null = null;
 let revision = 0;
 
@@ -45,7 +48,7 @@ export async function openData(options: OpenDataOptions = {}): Promise<Engine> {
   const secretsKept = secrets?.names() ?? [];
   try {
     // The second brain is a folder of its own, beside the data file: one Markdown file per note, and a journal.
-    const brain = createBrainFolder({ dir: join(dataDir(), 'cerebro'), backups: join(dataDir(), 'backups') });
+    const brain = createBrainFolder({ dir: brainDir(), backups: join(dataDir(), 'backups') });
     engine = await createEngine({ store: createJsonStore({ dir: dataDir() }), brain, onSaveFailed, services, secretsKept });
   } catch (error) {
     // The folder cannot even be opened. The app still works, and says that nothing will be kept.
@@ -97,6 +100,12 @@ export function wireData(window: BrowserWindow, extras: Partial<Record<DataMetho
     await secrets.set(name, value);
     data().setSecretPresence(name, secrets.names().includes(name));
     return picture();
+  });
+
+  ipcMain.handle(CHANNELS.brainFolderOpen, async (event): Promise<void> => {
+    if (!fromMainWindow(event)) throw new Error('Not allowed from this window.');
+    // Under test the folder is not opened on the screen: the test looks at the files itself.
+    if (process.env['HARNESS_TEST'] !== '1') await shell.openPath(brainDir());
   });
 
   ipcMain.handle(CHANNELS.diagnosticsSave, async (event): Promise<void> => {

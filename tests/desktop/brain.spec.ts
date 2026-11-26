@@ -70,6 +70,8 @@ test('the notes become Markdown files the person can change and remove, and the 
   });
   const screen = window.getByRole('main');
   await expect(screen.getByText(NOTE)).toBeVisible();
+  // In the installed app the folder opens on the screen (not under test).
+  await screen.getByRole('button', { name: 'Abrir pasta do Cérebro' }).click();
   await writeFile(join(notesDir, name), written.replace('na pasta Reports.', 'na pasta Reports/Extrato.'));
   await expect(screen.getByText('Todo PDF do Portal é gerado no portal-api, na pasta Reports/Extrato.')).toBeVisible({ timeout: 10_000 });
 

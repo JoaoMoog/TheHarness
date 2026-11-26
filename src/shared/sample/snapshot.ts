@@ -1,7 +1,9 @@
 import { ALL_FEATURES } from '../rules/features';
 import type { Snapshot } from '../api';
 import type {
+  BrainEvent,
   BrainNote,
+  BrainNoteFile,
   CardInfo,
   EnvironmentId,
   PendingItem,
@@ -12,6 +14,7 @@ import type {
   StageRunState,
   Task,
 } from '../domain';
+import { fileOf } from '../rules/brain-file';
 import { taskBranchName } from '../rules/naming';
 import { variablesOf } from '../rules/variables';
 import { fakeRemote } from './fake-services';
@@ -132,6 +135,105 @@ function sampleBrain(now: Date): BrainNote[] {
       uses: 1,
       lastUsedAt: moment(now, -2, 11, 0),
     },
+    // What the brain learned by itself this week.
+    {
+      id: 'nt-5',
+      text: 'A homologação do Portal cai às 22h para o backup do banco.',
+      kind: 'how-it-works',
+      systemId: PORTAL,
+      repositoryIds: [],
+      paths: [],
+      source: { kind: 'message', by: 'Marina Duarte', taskId: 't-4533' },
+      trust: 'low',
+      status: 'active',
+      createdAt: moment(now, -2, 10, 15),
+      updatedAt: moment(now, -2, 10, 15),
+      uses: 1,
+      lastUsedAt: moment(now, -1, 15, 0),
+      goodUses: 1,
+    },
+    {
+      id: 'nt-6',
+      text: 'O total do relatório de pagamentos é calculado de novo no portal-web: mudar só no portal-api deixa a tela diferente do PDF.',
+      kind: 'careful',
+      systemId: PORTAL,
+      repositoryIds: ['portal-web'],
+      paths: ['src/relatorios'],
+      source: { kind: 'code', taskId: 't-4467' },
+      trust: 'medium',
+      status: 'active',
+      createdAt: moment(now, -1, 16, 40),
+      updatedAt: moment(now, -1, 16, 40),
+      uses: 0,
+    },
+    {
+      id: 'nt-7',
+      text: 'Pedidos de Carlos Lima como “Aprovação de compras” são do Approver.',
+      kind: 'who',
+      systemId: APPROVER,
+      repositoryIds: [],
+      paths: [],
+      source: { kind: 'edit', taskId: 't-5133' },
+      trust: 'high',
+      status: 'active',
+      createdAt: moment(now, -4, 11, 20),
+      updatedAt: moment(now, -4, 11, 20),
+      uses: 2,
+      lastUsedAt: minutesAgo(now, 50),
+    },
+    {
+      id: 'nt-8',
+      text: 'Os PDFs do Portal agora são gerados no portal-web.',
+      kind: 'how-it-works',
+      systemId: PORTAL,
+      repositoryIds: [],
+      paths: [],
+      source: { kind: 'message', by: 'Carlos Lima' },
+      trust: 'low',
+      status: 'review',
+      review: { why: 'conflict', with: 'nt-2' },
+      createdAt: minutesAgo(now, 180),
+      updatedAt: minutesAgo(now, 180),
+      uses: 0,
+    },
+    {
+      id: 'nt-9',
+      text: 'O Approver usava uma fila do RabbitMQ para mandar as aprovações.',
+      kind: 'how-it-works',
+      systemId: APPROVER,
+      repositoryIds: [],
+      paths: [],
+      source: { kind: 'code' },
+      trust: 'medium',
+      status: 'archived',
+      createdAt: moment(now, -120, 9, 0),
+      updatedAt: moment(now, -3, 3, 0),
+      uses: 1,
+      lastUsedAt: moment(now, -100, 10, 0),
+    },
+  ];
+}
+
+/** The journal of the week: what the brain learned, joined, archived and left out by itself. */
+function sampleBrainLog(now: Date, notes: readonly BrainNote[]): BrainEvent[] {
+  const file = (id: string): BrainNoteFile => fileOf(notes.find((note) => note.id === id)!);
+  const archived = file('nt-9');
+  const event = (id: string, at: string, extra: Omit<BrainEvent, 'id' | 'at'>): BrainEvent => ({ id, at, ...extra });
+  return [
+    event('be-7', minutesAgo(now, 180), { action: 'review', by: 'judge', why: 'Discorda de uma nota em que confio mais: fica para você conferir.', noteId: 'nt-8', after: file('nt-8') }),
+    event('be-6', moment(now, -1, 16, 40), { action: 'added', by: 'judge', why: 'Aprendi com a IA lendo o código.', noteId: 'nt-6', after: file('nt-6') }),
+    event('be-5', moment(now, -2, 10, 16), { action: 'discarded', by: 'judge', why: 'Não guardei: era coisa do dia ou do andamento da tarefa.', text: 'Hoje a homologação está mais lenta que o normal.' }),
+    event('be-4', moment(now, -2, 10, 15), { action: 'added', by: 'judge', why: 'Aprendi com a mensagem de Marina Duarte.', noteId: 'nt-5', after: file('nt-5') }),
+    event('be-3', moment(now, -2, 10, 15), { action: 'discarded', by: 'judge', why: 'Não guardei: tinha dado pessoal (CPF, telefone ou e-mail).' }),
+    event('be-2', moment(now, -3, 3, 0), {
+      action: 'archived',
+      by: 'gardener',
+      why: 'Ninguém usou nem confirmou em 90 dias: foi para as arquivadas.',
+      noteId: 'nt-9',
+      before: { ...archived, status: 'active' },
+      after: archived,
+    }),
+    event('be-1', moment(now, -4, 11, 20), { action: 'added', by: 'judge', why: 'Aprendi com a sua mudança.', noteId: 'nt-7', after: file('nt-7') }),
   ];
 }
 
@@ -192,6 +294,7 @@ const EXTRA: Partial<Record<string, (now: Date) => Partial<Task>>> = {
         },
       ],
       usedNoteIds: ['nt-3'],
+      similarTaskIds: ['t-4412'],
       credits: 31.4,
       model: 'auto',
       codeRead: [
@@ -836,7 +939,7 @@ export function buildSampleSnapshot(now: Date): Snapshot {
       new Set(),
     ),
     brain: sampleBrain(now),
-    brainLog: [],
+    brainLog: sampleBrainLog(now, sampleBrain(now)),
     // On it for 40 minutes, since the meeting before.
     focus: { taskId: 't-4521', since: minutesAgo(now, 40), how: 'branch' },
     meetings: { readAt: minutesAgo(now, 4), items: sampleMeetings(now) },

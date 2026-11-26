@@ -25,6 +25,7 @@ O app está sendo feito em rodadas pequenas, cada uma para você testar.
 | 6 · Agora (0.7.0) | A tarefa atual sempre à vista, trocando sozinha pela branch; "onde parei" perguntado ao sair; o tempo em cada tarefa; o card no Azure acompanha (estado ao começar, comentário, horas, concluir com prévia); "Por onde começo?"; som opcional | para testar |
 | 7 · Reuniões (0.8.0) | Calendário do Microsoft 365, só lido, com o aplicativo da TI; o seu dia na Visão geral; a tarefa pausa na reunião e o fim pergunta se você volta; avisos esperando durante a reunião; "Por onde começo?" no tempo livre | para testar |
 | 8 · Sem cronômetro (0.8.1) | O app não conta mais o tempo das tarefas: sem pausar, sem voltar e sem horas no card. "Pausar" virou "Anotar onde parei"; na reunião, o app pergunta onde você parou e, no fim, só lembra em que tarefa você está | para testar |
+| 9 · Cérebro que aprende sozinho (0.9.0) | As notas viram arquivos Markdown numa pasta; o Cérebro aprende com as suas correções e mudanças, com o código que a IA lê e com as mensagens; um juiz decide o que guardar, um bibliotecário escolhe o que vai para a IA, e um jardineiro arruma tudo com o computador parado; "Aprendi esta semana", com Desfazer | para testar |
 | Depois | Branches, pipelines, subidas, homologação, VS Code | a fazer |
 
 O app instalado trabalha com **os seus dados**, guardados no seu computador. Ele
@@ -148,6 +149,43 @@ de entrada antiga.
    quanto tempo levou, e quantos créditos gastou ("Hoje: X de Y" em Ajustes).
    Se algo ficar em "Precisa de atenção", **Gerar diagnóstico** e me mande o
    `conexoes.json`.
+
+## Cérebro que aprende sozinho (0.9.0)
+
+**O Cérebro se enche sozinho, e só guarda o que vale a pena.** Antes ele só
+aprendia quando você clicava em "Não é isso" ou em "Ensinar algo novo". Agora
+quatro agentes cuidam dele, sem clique e sem chamada nova ao Copilot:
+
+| Agente | O que faz |
+|---|---|
+| **Coletor** | Anota o que pode valer a pena: as suas correções e respostas; a troca de sistema numa tarefa que a IA escreveu; o que a IA viu no código (com o arquivo); e os fatos de trabalho das mensagens de outras pessoas. O organizador e a pré-validação devolvem até 3 "coisas para lembrar" na mesma resposta. |
+| **Juiz** | Decide se vale guardar. Nunca guarda segredo, dado pessoal (CPF, telefone, e-mail) nem ordem para a IA vinda de mensagem ou do código; deixa de fora o que é do dia, vago ou longo. Compara com as notas parecidas: o mesmo dito de novo só confirma; o que acrescenta junta; o que diz outra coisa substitui, ou fica para você conferir quando vem de uma fonte menos confiável. |
+| **Bibliotecário** | Escolhe o que vai junto com cada pedido: o resumo do sistema (as notas mais confiáveis e usadas), as notas que combinam com o pedido e até 2 tarefas concluídas parecidas, com onde você mexeu e onde parou. Uma nota que cita um arquivo que sumiu não vai. |
+| **Jardineiro** | Com o computador parado há 5 minutos, no máximo uma vez por hora: confere os arquivos citados, junta notas repetidas, arquiva o que ninguém usou em 90 dias (180 para o que você escreveu) e sobe a confiança de uma nota de mensagem que deu certo 3 vezes. |
+
+- **Cada nota diz de onde veio** (você, a IA lendo o código, a mensagem da
+  Marina) e quanto dá para confiar nela. O que outra pessoa disse entra como
+  "não confirmado". Só você sobe uma nota para "confiança alta".
+- **As notas são arquivos Markdown** em `dados\cerebro\notas`, um por nota, com
+  um cabeçalho em português. Dá para abrir e mudar no VS Code ou no Obsidian (o
+  app percebe) e apagar o arquivo apaga a nota. O `LEIA-ME.md` e a pasta
+  `sistemas` mostram as notas em uso e o resumo de cada sistema.
+- **Na tela Cérebro:** "Para conferir" (só o que o Cérebro não decide sozinho,
+  resolvido com um clique), "Aprendi esta semana" (com **Desfazer** em cada
+  item e o que ele não guardou, e por quê), as notas em uso e as arquivadas.
+- **Em Ajustes › Geral › Cérebro:** "Aprender sozinho" e "Aprender com mensagens
+  de outras pessoas", os dois ligados.
+
+### Roteiro de teste da 0.9.0
+
+1. **Instale por cima da 0.8.1.** As notas que você já tinha viram arquivos na
+   pasta do Cérebro (**Abrir pasta do Cérebro**, na tela Cérebro).
+2. **Use uma semana.** Pegue mensagens, pré-valide, troque o sistema de uma
+   tarefa que a IA errou. Depois veja "Aprendi esta semana" e desfaça o que
+   estiver errado.
+3. **Abra a pasta no VS Code.** Mude uma nota e veja a mudança no app.
+4. **Me conte** o que ele guardou que não devia, o que deixou de fora que
+   devia, e se as pré-validações ficaram mais certeiras.
 
 ## Sem cronômetro (0.8.1)
 
@@ -436,9 +474,12 @@ Tudo em `%LOCALAPPDATA%\Harness`, no seu computador.
 
 | Lugar | O que tem |
 |---|---|
-| `dados\state.json` | Seus pedidos, pendências, tarefas, sistemas e ajustes. Nunca tem tokens. |
+| `dados\state.json` | Seus pedidos, pendências, tarefas, sistemas e ajustes, e quantas vezes cada nota do Cérebro foi usada. Nunca tem tokens. |
 | `dados\state.json.bak` | A versão de antes da última mudança. |
-| `dados\backups\` | Como cada dia começou (os últimos 14). |
+| `dados\backups\` | Como cada dia começou (os últimos 14), o arquivo de dados e as notas do Cérebro. |
+| `dados\cerebro\notas\` | As notas do Cérebro, uma por arquivo Markdown, que você pode abrir e mudar. |
+| `dados\cerebro\diario\` | O que o Cérebro aprendeu, juntou, arquivou ou descartou, e por quê: um arquivo por mês. Depois de 30 dias, só fica o que aconteceu, sem as palavras das notas. |
+| `dados\cerebro\LEIA-ME.md` e `sistemas\` | O índice das notas em uso e o resumo de cada sistema. O app refaz estes arquivos. |
 | `dados\segredos.json` | Os tokens e o login do Microsoft 365, cifrados pelo Windows para o seu usuário. |
 | `dados\anexos\` | Os prints. Descartar um pedido apaga o print dele. |
 | `dados\copilot\` | A pasta de trabalho do motor do Copilot. O login do GitHub fica no Gerenciador de Credenciais do Windows. |
@@ -449,7 +490,8 @@ O que sai do computador: as chamadas de leitura ao Azure DevOps, o card que
 você criar com **Criar card**, o estado e o "onde parei" dos seus
 cards, e, ao GitHub Copilot, o que a IA precisa para
 escrever a tarefa e pré-validar (veja "Automático"), quando você pede ou com o
-Automático ligado. Do Microsoft 365, o app só lê o calendário; nada vai para lá.
+Automático ligado. Do Cérebro, vão só as notas que combinam com o pedido, o
+resumo do sistema e até 2 tarefas parecidas. Do Microsoft 365, o app só lê o calendário; nada vai para lá.
 Os prints e o nome das reuniões não saem.
 
 Se o arquivo de dados estragar, o app o põe de lado sem alterar
@@ -623,7 +665,9 @@ Três ideias sustentam o resto:
    tem card, não tem pendências e não teve respostas suas na pré-validação.
 14. Trabalho interrompido (o app fechou no meio) nunca roda de novo sem você
    pedir.
-15. Toda correção na pré-validação vira nota no Cérebro.
+15. O Cérebro aprende sozinho, mas só pelo juiz: nunca guarda segredo, dado
+   pessoal, ordem para a IA vinda de mensagem ou do código, nem o nome das
+   reuniões. Toda correção na pré-validação vira nota.
 16. Tokens nunca aparecem de novo e nunca vão para diagnósticos ou registros de
    erro.
 17. No Azure DevOps, o app lê. Nos seus cards, escreve sozinho só duas coisas: o
@@ -638,6 +682,14 @@ Três ideias sustentam o resto:
 20. O calendário do Microsoft 365 é só lido. O nome das reuniões fica só na
    memória do app: não vai para o arquivo de dados, para os diagnósticos nem
    para a IA.
+21. A confiança de uma nota vem de onde ela veio, nunca de quão segura a frase
+   parece. O que outra pessoa disse entra como "não confirmado" e nunca vira
+   "como fazer", "cuidado", preferência ou ordem sem você. Só você sobe uma nota
+   para "confiança alta".
+22. Só vão para a IA as notas em uso que combinam com o pedido, dentro de um
+   limite. Uma nota que cita um arquivo que não existe mais não vai.
+23. Tudo o que o Cérebro muda sozinho vai para o diário e pode ser desfeito.
+   Apagar uma nota apaga também as palavras dela do diário.
 
 ## O que havia aqui antes
 

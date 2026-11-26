@@ -273,6 +273,36 @@ function CurrentTaskPanel(): ReactNode {
   );
 }
 
+/** The second brain: whether it learns by itself, and whether from other people's messages too. */
+function BrainPanel(): ReactNode {
+  const { api, snapshot, features } = useApp();
+  const ids = { alone: useId(), messages: useId() };
+  if (!features.brain && !snapshot.isSampleData) return null;
+  const settings = snapshot.settings;
+  const save = (patch: Partial<Settings>): void => void api.saveSettings(patch);
+  return (
+    <Panel aria-labelledby="brain-settings-title" className="max-w-3xl divide-y divide-border">
+      <header className="px-5 pt-4 pb-3">
+        <h2 id="brain-settings-title" className="font-heading text-base font-semibold">
+          {t.settings.brain}
+        </h2>
+        <p className="text-sm text-muted-foreground">{t.settings.brainHint}</p>
+      </header>
+      <Row title={t.settings.learnAlone} hint={t.settings.learnAloneHint} titleId={ids.alone}>
+        <Switch checked={settings.learnAlone} onChange={(learnAlone) => save({ learnAlone })} labelledBy={ids.alone} />
+      </Row>
+      <Row title={t.settings.learnFromMessages} hint={t.settings.learnFromMessagesHint} titleId={ids.messages}>
+        <Switch
+          checked={settings.learnAlone && settings.learnFromMessages}
+          disabled={!settings.learnAlone}
+          onChange={(learnFromMessages) => save({ learnFromMessages })}
+          labelledBy={ids.messages}
+        />
+      </Row>
+    </Panel>
+  );
+}
+
 function GeneralSettings(): ReactNode {
   const { api, snapshot, features } = useApp();
   const [theme, setTheme] = useThemeChoice();
@@ -288,6 +318,7 @@ function GeneralSettings(): ReactNode {
     <>
       <AutomaticPanel />
       <CurrentTaskPanel />
+      <BrainPanel />
       <CaptureTestCard />
       <Panel className="max-w-3xl divide-y divide-border">
         <Row title={t.settings.appearance} hint={t.settings.themeHint}>

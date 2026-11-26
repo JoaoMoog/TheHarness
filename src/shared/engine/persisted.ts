@@ -390,6 +390,7 @@ function prevalidation(value: unknown): Prevalidation | undefined {
     ),
     problem: oneOf(value['problem'], RUN_PROBLEMS),
     automatic: value['automatic'] === true ? true : undefined,
+    similarTaskIds: nonEmpty(strings(value['similarTaskIds'])),
   });
 }
 

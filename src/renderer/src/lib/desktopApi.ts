@@ -39,6 +39,7 @@ export async function createDesktopApi(bridge: DataBridge): Promise<HarnessApi> 
 
   const setSecret = bridge.setSecret;
   const saveDiagnostics = bridge.saveDiagnostics;
+  const openBrainFolder = bridge.openBrainFolder;
 
   return {
     ...methods,
@@ -51,6 +52,7 @@ export async function createDesktopApi(bridge: DataBridge): Promise<HarnessApi> 
         }
       : {}),
     ...(saveDiagnostics ? { saveDiagnostics: () => saveDiagnostics() } : {}),
+    ...(openBrainFolder ? { openBrainFolder: () => openBrainFolder() } : {}),
     getSnapshot: (): Snapshot => snapshot,
     subscribe(listener) {
       listeners.add(listener);

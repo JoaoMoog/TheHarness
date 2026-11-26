@@ -62,6 +62,7 @@ if (role === 'overlay') {
       call: (method, args) => ipcRenderer.invoke(CHANNELS.dataCall, method, args),
       setSecret: (name, value) => ipcRenderer.invoke(CHANNELS.secretSet, String(name), value === null ? null : String(value)),
       saveDiagnostics: () => ipcRenderer.invoke(CHANNELS.diagnosticsSave),
+      openBrainFolder: () => ipcRenderer.invoke(CHANNELS.brainFolderOpen),
       onChanged(listener) {
         const handler = (_event: unknown, picture: Pictured): void => listener(picture);
         ipcRenderer.on(CHANNELS.dataChanged, handler);

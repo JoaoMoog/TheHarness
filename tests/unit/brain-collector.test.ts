@@ -201,7 +201,8 @@ describe('the librarian, in the app', () => {
     await engine.prevalidateTask('t-4533');
     await until(() => engine.getSnapshot().tasks.find((task) => task.id === 't-4533')?.prevalidation?.status === 'done');
     const input = sent[0]!;
-    expect(input.notes.filter((note) => note.summary).map((note) => note.id)).toEqual(['nt-2', 'nt-4']);
+    // The most trusted first; the note someone else said, not confirmed, never goes in the summary.
+    expect(input.notes.filter((note) => note.summary).map((note) => note.id)).toEqual(['nt-2', 'nt-4', 'nt-6']);
     expect(input.notes.find((note) => note.id === 'nt-2')?.label).toBe('onde fica · você ensinou');
     expect(input.notes.map((note) => note.id)).not.toContain('nt-gone');
     expect(engine.getSnapshot().brain.find((note) => note.id === 'nt-gone')).toMatchObject({ status: 'review', review: { why: 'missing-path', path: 'src/apagado' } });

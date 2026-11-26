@@ -375,7 +375,8 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       text,
       exclude: inSummary,
     });
-    const similar = similarTasks(snapshot.tasks, { systemId: system.id, text, exclude: task.id }).map(similarOf);
+    const alike = similarTasks(snapshot.tasks, { systemId: system.id, text, exclude: task.id });
+    const similar = alike.map(similarOf);
     const credits = Number(variableValue(snapshot.variables, 'COPILOT_LIMITE_CREDITOS')) || DEFAULT_CREDITS;
     const asked = askedOf(task);
 
@@ -414,7 +415,17 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       .then(async (answer) => {
         if (controller.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
         const now = read().tasks.find((candidate) => candidate.id === taskId);
-        write(connected.finishPrevalidation(read(), taskId, runId, answer, now ? askedOf(now) !== asked : false, host.context()));
+        write(
+          connected.finishPrevalidation(
+            read(),
+            taskId,
+            runId,
+            answer,
+            now ? askedOf(now) !== asked : false,
+            host.context(),
+            alike.map((each) => each.id),
+          ),
+        );
         await learnFromCode(taskId, answer.remember);
       })
       .catch((error: unknown) => {

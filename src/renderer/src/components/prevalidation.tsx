@@ -4,6 +4,7 @@ import type { FormEvent, ReactNode } from 'react';
 import type { Snapshot } from '@shared/api';
 import type { Finding, FindingSection, Prevalidation, Task } from '@shared/domain';
 import { timeAgo } from '@shared/format/dates';
+import { taskRoute } from '@shared/routes';
 import { variableValue } from '@shared/rules/variables';
 import { Button, Disclosure, Panel, PanelHeader, Pill, Tag, TextArea, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
@@ -199,6 +200,7 @@ function questionsMessage(task: Task, run: Prevalidation): string {
 function Result({ task, run }: { task: Task; run: Prevalidation }): ReactNode {
   const { snapshot, now, notify } = useApp();
   const used = snapshot.brain.filter((note) => run.usedNoteIds.includes(note.id));
+  const similar = snapshot.tasks.filter((other) => run.similarTaskIds?.includes(other.id));
   const openQuestions = run.findings.filter((finding) => finding.section === 'questions' && !finding.verdict);
 
   async function copyQuestions(): Promise<void> {
@@ -261,11 +263,18 @@ function Result({ task, run }: { task: Task; run: Prevalidation }): ReactNode {
           </section>
         );
       })}
-      {used.length > 0 ? (
-        <Disclosure summary={t.prevalidation.usedNotes(used.length)} className="border-t border-border px-5 py-3.5">
+      {used.length > 0 || similar.length > 0 ? (
+        <Disclosure summary={t.prevalidation.usedMemory(used.length, similar.length)} className="border-t border-border px-5 py-3.5">
           <ul className="flex list-disc flex-col gap-1.5 pl-5">
             {used.map((note) => (
               <li key={note.id}>{note.text}</li>
+            ))}
+            {similar.map((other) => (
+              <li key={other.id}>
+                <a href={hrefFor(taskRoute(other))} className="underline-offset-2 hover:underline">
+                  {t.prevalidation.similarTask(other.title)}
+                </a>
+              </li>
             ))}
           </ul>
         </Disclosure>

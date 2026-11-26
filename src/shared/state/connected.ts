@@ -210,6 +210,8 @@ export function finishPrevalidation(
   answer: PrevalidationAnswer,
   stale: boolean,
   context: ChangeContext,
+  /** Finished tasks like this one that went with the request. */
+  similarTaskIds: readonly string[] = [],
 ): Snapshot {
   const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
   if (task?.prevalidation?.runId !== runId || task.prevalidation.status !== 'running') return snapshot;
@@ -231,6 +233,7 @@ export function finishPrevalidation(
       confidence: answer.confidence,
       findings,
       usedNoteIds: used,
+      ...(similarTaskIds.length > 0 ? { similarTaskIds: [...similarTaskIds] } : {}),
       credits: answer.credits,
       model: answer.model,
     },

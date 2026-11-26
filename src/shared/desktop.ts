@@ -10,7 +10,7 @@ import type { PrevalidationWait } from './domain';
 
 /** What the screens may ask the app to do with the person's data: the contract, minus reading it. */
 /** Secrets do not travel this way: they have a one-way channel of their own. */
-export type DataMethod = Exclude<keyof HarnessApi, 'getSnapshot' | 'subscribe' | 'setSecret' | 'saveDiagnostics'>;
+export type DataMethod = Exclude<keyof HarnessApi, 'getSnapshot' | 'subscribe' | 'setSecret' | 'saveDiagnostics' | 'openBrainFolder'>;
 
 /** Written out, so the app can refuse anything that is not on the list. */
 const LISTED_METHODS = [
@@ -94,6 +94,8 @@ export interface DataBridge {
   setSecret?(name: string, value: string | null): Promise<Pictured>;
   /** Writes the connections' diagnostics and shows the folder. */
   saveDiagnostics?(): Promise<void>;
+  /** Opens the second brain's folder. */
+  openBrainFolder?(): Promise<void>;
   /** Tells when the picture changed for a reason other than this window's own request. */
   onChanged(listener: (picture: Pictured) => void): () => void;
 }
@@ -291,6 +293,7 @@ export const CHANNELS = {
   dataChanged: 'data:changed',
   secretSet: 'secret:set',
   diagnosticsSave: 'diagnostics:save',
+  brainFolderOpen: 'brain:open-folder',
   appCommand: 'app:command',
   appCommandDone: 'app:command-done',
   captureStatus: 'capture:status',

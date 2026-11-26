@@ -363,6 +363,8 @@ export interface Prevalidation {
   findings: Finding[];
   /** The notes from the second brain that went with the request. */
   usedNoteIds: string[];
+  /** Finished tasks like this one that went with the request. */
+  similarTaskIds?: string[];
   /** AI credits it used. */
   credits?: number;
   model?: string;

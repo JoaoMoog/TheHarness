@@ -94,7 +94,7 @@ test('the screens cannot ask for a secret back', async () => {
   const { window } = launched;
   // Only "keep" and "forget" exist on the window's side; there is no way to read one.
   const bridge = await window.evaluate(() => Object.keys((window as unknown as { desktop: { data: object } }).desktop.data).sort());
-  expect(bridge).toEqual(['call', 'load', 'onChanged', 'saveDiagnostics', 'setSecret']);
+  expect(bridge).toEqual(['call', 'load', 'onChanged', 'openBrainFolder', 'saveDiagnostics', 'setSecret']);
   // Asking through the data channel is refused, whatever the name.
   const refused = await window.evaluate(async () => {
     try {

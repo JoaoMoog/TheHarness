@@ -1157,21 +1157,66 @@ export const t = {
     copyQuestions: 'Copiar as dúvidas',
     copied: 'Copiado. É só colar no Teams.',
     keptNote: 'Guardado no cérebro.',
-    usedNotes: (count: number) =>
-      plural(count, 'Usou 1 coisa que você ensinou', `Usou ${count} coisas que você ensinou`),
+    usedNotes: (count: number) => plural(count, 'Usou 1 coisa do Cérebro', `Usou ${count} coisas do Cérebro`),
+    usedMemory: (notes: number, tasks: number) =>
+      [
+        notes > 0 ? plural(notes, 'Usou 1 coisa do Cérebro', `Usou ${notes} coisas do Cérebro`) : '',
+        tasks > 0 ? plural(tasks, `${notes > 0 ? 'e' : 'Usou'} 1 tarefa parecida`, `${notes > 0 ? 'e' : 'Usou'} ${tasks} tarefas parecidas`) : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+    similarTask: (title: string) => `Tarefa parecida: ${title}`,
     history: { done: 'A IA pré-validou a tarefa.' },
   },
 
   /** The second brain: what the person taught the AI. */
   brain: {
     title: 'Cérebro',
-    intro: 'O que você ensinou à IA. Em cada pré-validação, as notas que combinam com o pedido vão junto.',
-    keptHere: 'Fica só neste computador.',
+    intro:
+      'O que a IA sabe sobre o seu trabalho. Ele aprende sozinho com as suas correções, com o código e com as mensagens, e só vai para a IA o que combina com o pedido.',
+    keptHere: 'Fica só neste computador, numa pasta que você pode abrir.',
+    openFolder: 'Abrir pasta do Cérebro',
     search: 'Buscar nas notas',
     allSystems: 'Todos os sistemas',
     everySystem: 'Vale para todos',
     empty:
-      'Nada ensinado ainda. Quando a IA errar numa pré-validação, clique em "Não é isso" e escreva o certo: vira uma nota aqui.',
+      'Nada aqui ainda. O Cérebro aprende sozinho quando você corrige a IA, quando troca o sistema de uma tarefa e quando a IA lê o código. Você também pode ensinar algo novo.',
+    emptyResting: 'Nenhuma nota arquivada.',
+    inUse: 'Em uso',
+    resting: 'Arquivadas',
+    kind: 'Tipo',
+    allKinds: 'Todos os tipos',
+    trust: { high: 'Confiança alta', medium: 'Confiança média', low: 'Não confirmada' },
+    checked: (when: string) => `Conferida ${when}`,
+    waiting: 'Para conferir',
+    archived: 'Arquivada',
+    replaced: 'Substituída',
+    restore: 'Trazer de volta',
+    restoreNamed: (text: string) => `Trazer de volta: ${text}`,
+    restoredNote: 'A nota voltou a ser usada.',
+    review: {
+      title: 'Para conferir',
+      intro: 'Só o que o Cérebro não consegue decidir sozinho.',
+      conflict: 'Discorda de outra nota.',
+      missing: (path: string) => `O arquivo ${path} sumiu do repositório.`,
+      other: 'A outra diz:',
+      keep: 'Fica esta',
+      drop: 'Fica a outra',
+      both: 'As duas valem',
+      keepWithout: 'Manter sem o arquivo',
+      remove: 'Apagar',
+      more: (count: number) => plural(count, 'E mais 1 depois desta.', `E mais ${count} depois destas.`),
+      done: 'Pronto: o Cérebro já sabe.',
+    },
+    learned: {
+      title: 'Aprendi esta semana',
+      intro: 'O que o Cérebro guardou, juntou ou arquivou sozinho. Se algo estiver errado, desfaça.',
+      undo: 'Desfazer',
+      undoNamed: (text: string) => `Desfazer: ${text}`,
+      undone: 'Desfeito.',
+      more: (count: number) => `Ver mais (${count})`,
+      discarded: (count: number) => plural(count, '1 coisa que não guardei', `${count} coisas que não guardei`),
+    },
     emptySearch: 'Nenhuma nota com essas palavras.',
     teach: 'Ensinar algo novo',
     editTitle: 'Mudar nota',
@@ -1366,5 +1411,13 @@ export const t = {
     connectCalendar: 'Conectar o calendário',
     sound: 'Som nos avisos',
     soundHint: 'Um toque curto quando o aviso do canto aparece.',
+    brain: 'Cérebro',
+    brainHint: 'O que fica guardado neste computador para a IA acertar mais em cada pedido.',
+    learnAlone: 'Aprender sozinho',
+    learnAloneHint:
+      'Guarda o que vale lembrar das suas correções e mudanças e do código que a IA lê. Tudo aparece em "Aprendi esta semana", com Desfazer.',
+    learnFromMessages: 'Aprender com mensagens de outras pessoas',
+    learnFromMessagesHint:
+      'Guarda fatos de trabalho das mensagens (por exemplo, "a homologação cai às 22h"), dizendo quem falou e como não confirmados até darem certo. Nada pessoal.',
   },
 } as const;

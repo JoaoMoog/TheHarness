@@ -240,6 +240,8 @@ export interface HarnessApi {
    * words replaced by x and 9, and opens the folder. Only in the desktop app.
    */
   saveDiagnostics?(): Promise<void>;
+  /** Opens the second brain's folder, where each note is a Markdown file. Only in the desktop app. */
+  openBrainFolder?(): Promise<void>;
   removeSystem(id: string): Promise<void>;
 
   /* Ajustes › Administração. */
