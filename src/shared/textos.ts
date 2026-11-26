@@ -1306,7 +1306,7 @@ export const t = {
       archived: (days: number) => `Ninguém usou nem confirmou em ${days} dias: foi para as arquivadas.`,
       sameAs: 'Dizia o mesmo que outra nota: ficou uma só.',
       ai: {
-        same: 'A IA local viu que as duas notas diziam o mesmo: ficou a mais confiável.',
+        same: 'A IA local viu que esta nota dizia o mesmo que outra: ficou só a outra.',
         contradicts: 'A IA local viu que esta nota discorda de outra: ficou para você conferir.',
         refines: 'A IA local juntou duas notas que se completavam.',
         refinedInto: 'A IA local juntou esta nota com outra: ficou só a nota junta.',
@@ -1441,7 +1441,7 @@ export const t = {
 
     localAi: 'IA local',
     localAiHint:
-      'Roda neste computador, de graça, e nada sai daqui. Acha notas do Cérebro pelo sentido e ajuda o jardineiro, só com o computador parado e na tomada.',
+      'Roda neste computador, de graça, e nada sai daqui. Acha notas do Cérebro pelo sentido e, com o computador parado e na tomada, ajuda o jardineiro.',
     localAiSearch: 'Busca por sentido',
     localAiSearchHint: 'Acha notas pelo sentido, não só pelas palavras: "estorno" acha "devolução".',
     localAiGardener: 'IA do jardineiro',

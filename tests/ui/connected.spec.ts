@@ -329,7 +329,7 @@ test.describe('the local AI', () => {
 
     await page.getByRole('link', { name: 'Cérebro' }).click();
     const learned = page.getByRole('region', { name: 'Aprendi esta semana' });
-    const same = learned.getByRole('listitem').filter({ hasText: 'A IA local viu que as duas notas diziam o mesmo' });
+    const same = learned.getByRole('listitem').filter({ hasText: 'A IA local viu que esta nota dizia o mesmo que outra' });
     await expect(same.getByText('IA local', { exact: true })).toBeVisible();
     await expect(same).toContainText('Motivo: As duas dizem o mesmo, com outras palavras.');
     // A conflict waiting for the person gets what the local AI saw.

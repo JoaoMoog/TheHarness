@@ -134,7 +134,7 @@ test('the local AI tends the notes while the computer rests: each change says so
   const learned = screen.getByRole('region', { name: 'Aprendi esta semana' });
 
   // Two notes said the same: one gave its place, said by the local AI, with its reason.
-  const same = learned.getByRole('listitem').filter({ hasText: 'A IA local viu que as duas notas diziam o mesmo' });
+  const same = learned.getByRole('listitem').filter({ hasText: 'A IA local viu que esta nota dizia o mesmo que outra' });
   await expect(same).toBeVisible({ timeout: 15_000 });
   await expect(same.getByText('IA local', { exact: true })).toBeVisible();
   await expect(same.getByText('Motivo: As duas dizem o mesmo, com outras palavras.')).toBeVisible();
