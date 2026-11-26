@@ -1,6 +1,6 @@
 import type { ConnectInput, HarnessApi, ImportedConfiguration, Snapshot } from '../api';
-import type { ConnectableId, ConnectionStep, PrevalidationProblem, Task } from '../domain';
-import { pickNotes } from '../rules/brain';
+import type { BrainNote, ConnectableId, ConnectionStep, PrevalidationProblem, RepositoryDef, Task } from '../domain';
+import { noteLabel, pickNotes, similarOf, similarTasks, systemSummary } from '../rules/brain-search';
 import type { Candidate } from '../rules/brain-judge';
 import { withAutomaticCredits } from '../rules/usage';
 import { checkVariable, exportVariables, importVariables, variableValue } from '../rules/variables';
@@ -365,11 +365,17 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     }
 
     const followUps = snapshot.pending.filter((item) => item.taskId === taskId).map((item) => item.text);
-    const notes = pickNotes(snapshot.brain, {
+    // The librarian: the system's summary, the notes the request is about, and finished tasks like it.
+    const text = [task.title, task.summary, ...task.acceptance, ...followUps].join('\n');
+    const summary = systemSummary(snapshot.brain, system.id);
+    const inSummary = new Set(summary.map((note) => note.id));
+    const matching = pickNotes(snapshot.brain, {
       systemId: system.id,
       repositoryIds: repositories.map((repository) => repository.id),
-      text: [task.title, task.summary, ...task.acceptance, ...followUps].join('\n'),
+      text,
+      exclude: inSummary,
     });
+    const similar = similarTasks(snapshot.tasks, { systemId: system.id, text, exclude: task.id }).map(similarOf);
     const credits = Number(variableValue(snapshot.variables, 'COPILOT_LIMITE_CREDITOS')) || DEFAULT_CREDITS;
     const asked = askedOf(task);
 
@@ -383,24 +389,27 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     }, timeoutMs);
 
     // The work goes on after this returns; the task shows where it is.
-    const done = ai
-      .prevalidate(
-        {
-          task: { title: task.title, summary: task.summary, acceptance: task.acceptance, requestedBy: task.requestedBy, followUps },
-          systemName: system.name,
-          repositories: repositories.map((repository) => ({ name: repository.name, path: repository.localPath, branch: repository.localBranch })),
-          notes: notes.map((note) => ({ id: note.id, text: note.text })),
-          remember: snapshot.settings.learnAlone,
-          model: variableValue(snapshot.variables, 'COPILOT_MODELO') ?? 'auto',
-          maxCredits: credits,
-        },
-        (progress) => {
-          const at = Date.now();
-          if (at - lastProgress < progressEveryMs) return;
-          lastProgress = at;
-          write(connected.prevalidationProgress(read(), taskId, runId, progress));
-        },
-        controller.signal,
+    const done = stillThere([...summary, ...matching], repositories)
+      .then((notes) =>
+        ai.prevalidate(
+          {
+            task: { title: task.title, summary: task.summary, acceptance: task.acceptance, requestedBy: task.requestedBy, followUps },
+            systemName: system.name,
+            repositories: repositories.map((repository) => ({ name: repository.name, path: repository.localPath, branch: repository.localBranch })),
+            notes: notes.map((note) => ({ id: note.id, text: note.text, label: noteLabel(note), ...(inSummary.has(note.id) ? { summary: true } : {}) })),
+            ...(similar.length > 0 ? { similar } : {}),
+            remember: snapshot.settings.learnAlone,
+            model: variableValue(snapshot.variables, 'COPILOT_MODELO') ?? 'auto',
+            maxCredits: credits,
+          },
+          (progress) => {
+            const at = Date.now();
+            if (at - lastProgress < progressEveryMs) return;
+            lastProgress = at;
+            write(connected.prevalidationProgress(read(), taskId, runId, progress));
+          },
+          controller.signal,
+        ),
       )
       .then(async (answer) => {
         if (controller.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
@@ -430,6 +439,27 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
         if (runs.get(taskId)?.runId === runId) runs.delete(taskId);
       });
     return { done };
+  }
+
+  /**
+   * A note that names a file goes to the AI only if the file is still in the
+   * repository: one that is gone waits for the person, and does not go.
+   */
+  async function stillThere(notes: readonly BrainNote[], repositories: readonly RepositoryDef[]): Promise<BrainNote[]> {
+    const check = services.repos?.pathExists;
+    if (!check) return [...notes];
+    const kept: BrainNote[] = [];
+    for (const note of notes) {
+      let missing: string | undefined;
+      for (const repository of repositories.filter((each) => note.repositoryIds.includes(each.id) && each.localPath)) {
+        for (const path of note.paths) {
+          if (!(await check(repository.localPath, path).catch(() => true))) missing ??= path;
+        }
+      }
+      if (missing) write(brain.markMissing(read(), note.id, missing, host.context()));
+      else kept.push(note);
+    }
+    return kept;
   }
 
   /**

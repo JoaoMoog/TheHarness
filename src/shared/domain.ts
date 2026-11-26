@@ -487,7 +487,7 @@ export type BrainAction =
   | 'undone';
 
 /** Who changed the second brain: the person, or one of its agents. */
-export type BrainActor = 'person' | 'collector' | 'judge' | 'gardener';
+export type BrainActor = 'person' | 'collector' | 'judge' | 'librarian' | 'gardener';
 
 /**
  * One line of the second brain's journal: what changed, who changed it and

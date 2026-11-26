@@ -6,7 +6,7 @@ import type { Engine } from '@shared/engine/engine';
 import { createMemoryStore } from '@shared/engine/memory';
 import { emptyState, toPersisted, toSnapshot } from '@shared/engine/persisted';
 import type { PersistedState } from '@shared/engine/persisted';
-import type { AiService, Services } from '@shared/engine/services';
+import type { AiService, PrevalidationInput, Services } from '@shared/engine/services';
 import { createFakeServices } from '@shared/sample/fake-services';
 import { buildSampleSnapshot } from '@shared/sample/snapshot';
 import { resolveReview, restoreNote } from '@shared/state/brain';
@@ -164,6 +164,48 @@ describe('the collector', () => {
     expect(engine.getSnapshot().brain.find((note) => note.id === 'nt-said')?.checkedAt).toBe(NOW.toISOString());
     await engine.judgeFinding('t-4533', second!.id, { kind: 'wrong', correction: 'O aviso sai pelo app, não por e-mail.' });
     expect(engine.getSnapshot().brain.find((note) => note.id === 'nt-said')?.goodUses).toBe(0);
+  });
+});
+
+describe('the librarian, in the app', () => {
+  it('sends the system summary and the notes about the request, and holds back a note whose file is gone', async () => {
+    const sent: PrevalidationInput[] = [];
+    const engine = await open({
+      before: (state) => {
+        state.oldBrain = [
+          ...buildSampleSnapshot(NOW).brain,
+          {
+            id: 'nt-gone',
+            text: 'O aviso de pagamento recusado era montado numa pasta que foi apagada.',
+            kind: 'where',
+            systemId: 'portal',
+            repositoryIds: ['portal-api'],
+            paths: ['src/apagado'],
+            source: { kind: 'taught' },
+            trust: 'high',
+            status: 'active',
+            createdAt: NOW.toISOString(),
+            updatedAt: NOW.toISOString(),
+            uses: 0,
+          },
+        ];
+      },
+      ai: (ai) => ({
+        ...ai,
+        async prevalidate(input, progress, signal) {
+          sent.push(input);
+          return ai.prevalidate(input, progress, signal);
+        },
+      }),
+    });
+    await engine.prevalidateTask('t-4533');
+    await until(() => engine.getSnapshot().tasks.find((task) => task.id === 't-4533')?.prevalidation?.status === 'done');
+    const input = sent[0]!;
+    expect(input.notes.filter((note) => note.summary).map((note) => note.id)).toEqual(['nt-2', 'nt-4']);
+    expect(input.notes.find((note) => note.id === 'nt-2')?.label).toBe('onde fica · você ensinou');
+    expect(input.notes.map((note) => note.id)).not.toContain('nt-gone');
+    expect(engine.getSnapshot().brain.find((note) => note.id === 'nt-gone')).toMatchObject({ status: 'review', review: { why: 'missing-path', path: 'src/apagado' } });
+    expect(engine.getSnapshot().brainLog.find((event) => event.noteId === 'nt-gone')).toMatchObject({ action: 'review', by: 'librarian' });
   });
 });
 

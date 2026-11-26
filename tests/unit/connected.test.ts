@@ -8,7 +8,7 @@ import { emptyState, migrate, toPersisted, toSnapshot } from '@shared/engine/per
 import { ConnectError, PrevalidationError } from '@shared/engine/services';
 import type { AiService, Services } from '@shared/engine/services';
 import { organizationOf, repositoryKey, sameRepository } from '@shared/rules/azure-urls';
-import { pickNotes } from '@shared/rules/brain';
+import { pickNotes } from '@shared/rules/brain-search';
 import { checkVariable, exportVariables, importVariables, variableValue, variablesOf } from '@shared/rules/variables';
 import { createFakeServices } from '@shared/sample/fake-services';
 import { buildSampleSnapshot } from '@shared/sample/snapshot';

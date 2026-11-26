@@ -1,10 +1,9 @@
-import type { BrainNote, FindingSection, NoteKind, NoteSourceKind, NoteTrust } from '../domain';
+import type { FindingSection, NoteKind, NoteSourceKind, NoteTrust } from '../domain';
 import { SMALL_WORDS, plainWords } from './naming';
 
 /**
- * Chooses, from what the person taught the AI, the notes that match a
- * request. Only these go with it to the AI: the rest of the second brain
- * stays on the computer.
+ * The words of the second brain: what kind a correction is, how far each
+ * source is trusted, and the stems the judge and the librarian compare.
  */
 
 /** What a correction is about, by the part of the pre-validation it corrects. */
@@ -75,57 +74,4 @@ export function stemsOf(text: string): string[] {
   return plainWords(text)
     .filter((word) => (word.length > 2 || /\d/.test(word)) && !SAY_NOTHING.has(word))
     .map(stemOf);
-}
-
-export interface NoteContext {
-  systemId?: string;
-  repositoryIds: readonly string[];
-  /** What the request says: title, description, follow-ups. */
-  text: string;
-}
-
-export interface NoteLimits {
-  max: number;
-  /** All the notes together, so a long one does not crowd out the rest. */
-  chars: number;
-}
-
-export const NOTE_LIMITS: NoteLimits = { max: 8, chars: 4000 };
-
-/** A note about the same system counts for this much; a shared repository, for this much more. */
-const SAME_SYSTEM = 3;
-const SAME_REPOSITORY = 2;
-/** Shared words count one each, up to this. */
-const MOST_WORDS = 5;
-/** Below this a note is not about the request. */
-const ENOUGH = 2;
-
-/** How much a note has to do with a request; 0 when nothing, or when it is about another system. */
-export function noteScore(note: BrainNote, context: NoteContext, words = meaningfulWords(context.text)): number {
-  if (note.systemId && context.systemId && note.systemId !== context.systemId) return 0;
-  let score = 0;
-  if (note.systemId && note.systemId === context.systemId) score += SAME_SYSTEM;
-  score += SAME_REPOSITORY * note.repositoryIds.filter((id) => context.repositoryIds.includes(id)).length;
-  const noteWords = meaningfulWords(`${note.text} ${note.paths.join(' ')}`);
-  let shared = 0;
-  for (const word of noteWords) if (words.has(word)) shared++;
-  return score + Math.min(shared, MOST_WORDS);
-}
-
-/** The notes that go with a request: the ones that matter most, within the limits. */
-export function pickNotes(notes: readonly BrainNote[], context: NoteContext, limits: NoteLimits = NOTE_LIMITS): BrainNote[] {
-  const words = meaningfulWords(context.text);
-  const ranked = notes
-    .map((note) => ({ note, score: noteScore(note, context, words) }))
-    .filter(({ score }) => score >= ENOUGH)
-    .sort((a, b) => b.score - a.score || b.note.uses - a.note.uses || b.note.updatedAt.localeCompare(a.note.updatedAt));
-  const chosen: BrainNote[] = [];
-  let chars = 0;
-  for (const { note } of ranked) {
-    if (chosen.length >= limits.max) break;
-    if (chars + note.text.length > limits.chars) continue;
-    chosen.push(note);
-    chars += note.text.length;
-  }
-  return chosen;
 }

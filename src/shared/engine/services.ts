@@ -1,3 +1,4 @@
+import type { SimilarTask } from '../rules/brain-search';
 import type {
   AzureProject,
   CardCategory,
@@ -248,6 +249,16 @@ export interface RememberIdea {
   path?: string;
 }
 
+/** A note of the second brain, as it goes to the AI: with what it is and where it came from. */
+export interface SentNote {
+  id: string;
+  text: string;
+  /** "onde fica · você ensinou", "como funciona · dito por Marina, não confirmado". */
+  label?: string;
+  /** Part of the system's summary, which goes with every request of it. */
+  summary?: boolean;
+}
+
 /** What goes to the AI for one pre-validation. Nothing else leaves the computer. */
 export interface PrevalidationInput {
   task: {
@@ -261,8 +272,10 @@ export interface PrevalidationInput {
   systemName?: string;
   /** The code it may read; the first one is where it starts. */
   repositories: Array<{ name: string; path: string; branch?: string }>;
-  /** What the person taught it that matches this request. */
-  notes: Array<{ id: string; text: string }>;
+  /** From the second brain: the system's summary (`summary`), then what matches this request. */
+  notes: SentNote[];
+  /** Finished tasks that look like this one. */
+  similar?: SimilarTask[];
   /** Asks for what is worth remembering, when the second brain learns by itself. */
   remember: boolean;
   /** "auto" lets the service choose. */
@@ -297,8 +310,8 @@ export interface OrganizeInput {
   systems: Array<{ id: string; name: string; repositories: string[] }>;
   /** Tasks under way, so a message about one of them is filed under it. */
   openTasks: Array<{ id: string; title: string; requestedBy?: string; systemId?: string }>;
-  /** What the person taught it that matches this request. */
-  notes: Array<{ id: string; text: string }>;
+  /** From the second brain: what matches this request. */
+  notes: SentNote[];
   /** Asks for the work facts the message gives that are worth remembering, when the person allows it. */
   remember: boolean;
   /** "auto" lets the service choose. */

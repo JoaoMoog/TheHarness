@@ -2,6 +2,7 @@ import type { Snapshot } from '../api';
 import type { BrainNote, NoteKind } from '../domain';
 import type { BrainPage } from '../engine/brain-store';
 import { t } from '../textos';
+import { systemSummary } from './brain-search';
 
 /**
  * The pages the app writes in the brain's folder for whoever opens it: what
@@ -61,6 +62,26 @@ function readme(snapshot: Pick<Snapshot, 'brain' | 'systems'>): string {
   return lines.join('\n');
 }
 
+/** A system's page: its summary, which goes with every request of it, then all its notes in use. */
+function systemPage(snapshot: Pick<Snapshot, 'brain' | 'systems'>, systemId: string, name: string): string {
+  const words = t.brain.readme;
+  const active = snapshot.brain.filter((note) => note.status === 'active' && note.systemId === systemId).sort(byKind);
+  const summary = systemSummary(snapshot.brain, systemId);
+  return [
+    `# ${name}`,
+    '',
+    ...(summary.length > 0 ? [words.summary, '', ...summary.map((note) => `- ${line(note)}`), ''] : []),
+    `## ${words.systemAll(active.length)}`,
+    '',
+    ...(active.length > 0 ? active.map((note) => `- ${line(note)}`) : [words.none]),
+    '',
+  ].join('\n');
+}
+
 export function brainPages(snapshot: Pick<Snapshot, 'brain' | 'systems'>): BrainPage[] {
-  return [{ path: 'LEIA-ME.md', text: readme(snapshot) }];
+  const withNotes = snapshot.systems.filter((system) => snapshot.brain.some((note) => note.systemId === system.id));
+  return [
+    { path: 'LEIA-ME.md', text: readme(snapshot) },
+    ...withNotes.map((system) => ({ path: `sistemas/${system.id}.md`, text: systemPage(snapshot, system.id, system.name) })),
+  ];
 }

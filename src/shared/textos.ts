@@ -1218,6 +1218,8 @@ export const t = {
       archived: (count: number) => `Arquivadas: ${count}`,
       replaced: (count: number) => `Substituídas: ${count}`,
       none: 'Nenhuma nota ainda.',
+      summary: 'Resumo que vai junto com todo pedido deste sistema:',
+      systemAll: (count: number) => `Todas as notas em uso (${count})`,
     },
     /** Why each change to the second brain was made, as the journal says it. */
     log: {
@@ -1242,6 +1244,7 @@ export const t = {
       preferredOther: 'Você preferiu a outra nota.',
       keptWithoutFile: 'Você manteve a nota, sem o arquivo que sumiu.',
       restored: 'Você trouxe a nota de volta.',
+      missingPath: (path: string) => `O arquivo ${path} não existe mais: a nota fica para você conferir e não vai para a IA.`,
       discarded: {
         secret: 'Não guardei: tinha um segredo (senha ou token).',
         personal: 'Não guardei: tinha dado pessoal (CPF, telefone ou e-mail).',
@@ -1251,6 +1254,17 @@ export const t = {
         long: 'Não guardei: era longo demais, e uma nota guarda uma ideia só.',
         'no-file': 'Não guardei: o arquivo que ela cita não existe no repositório.',
       },
+    },
+    /** Where a note came from, as it is said to the AI next to the note. */
+    labels: {
+      taught: 'você ensinou',
+      correction: 'sua correção',
+      answer: 'sua resposta',
+      edit: 'sua mudança',
+      file: 'você escreveu',
+      code: 'a IA viu no código',
+      said: (by?: string) => (by ? `dito por ${by}` : 'dito numa mensagem'),
+      saidUnconfirmed: (by?: string) => (by ? `dito por ${by}, não confirmado` : 'dito numa mensagem, não confirmado'),
     },
     /** What a change of system on a task the AI drafted teaches. */
     learnedSystem: {

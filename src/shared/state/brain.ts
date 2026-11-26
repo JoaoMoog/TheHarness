@@ -474,3 +474,14 @@ export function restoreNote(snapshot: Snapshot, noteId: string, context: ChangeC
   const event = brainEvent(context, 'restored', 'person', t.brain.log.restored, { noteId, before: fileOf(note), after: fileOf(back) });
   return logged(putNote(snapshot, back), [event], context.now);
 }
+
+/* ------------------------------------------------------------ the librarian */
+
+/** A note names a file that is not in the repository any more: it waits for the person, and does not go to the AI. */
+export function markMissing(snapshot: Snapshot, noteId: string, path: string, context: ChangeContext): Snapshot {
+  const note = snapshot.brain.find((each) => each.id === noteId);
+  if (!note || note.status !== 'active') return snapshot;
+  const waiting: BrainNote = { ...note, status: 'review', review: { why: 'missing-path', path }, updatedAt: context.now };
+  const event = brainEvent(context, 'review', 'librarian', t.brain.log.missingPath(path), { noteId, before: fileOf(note), after: fileOf(waiting) });
+  return logged(putNote(snapshot, waiting), [event], context.now);
+}

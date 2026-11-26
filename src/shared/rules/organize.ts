@@ -3,7 +3,7 @@ import type { InboxItem, TaskDraft } from '../domain';
 import type { OrganizeInput, RememberIdea } from '../engine/services';
 import { t } from '../textos';
 import { cleanText as clean, compact, isRecord, jsonIn } from './answers';
-import { pickNotes } from './brain';
+import { noteLabel, pickNotes } from './brain-search';
 import { readIdeas } from './brain-judge';
 import { WEEKDAY_NAMES, dueFromText, priorityFromText } from './due';
 import { plainWords } from './naming';
@@ -45,7 +45,8 @@ function openTasks(snapshot: Pick<Snapshot, 'tasks'>) {
 
 /** Everything the AI is told about one request. */
 export function organizeInputOf(snapshot: Snapshot, item: InboxItem, now: Date): OrganizeInput {
-  const notes = pickNotes(snapshot.brain, { systemId: item.systemId, repositoryIds: [], text: item.text });
+  // Who asked counts too: what the person taught about them (who takes care of what) goes along.
+  const notes = pickNotes(snapshot.brain, { systemId: item.systemId, repositoryIds: [], text: [item.text, item.from].filter(Boolean).join('\n') });
   return {
     request: compact({ text: item.text.slice(0, MAX_REQUEST), from: item.from, receivedAt: item.receivedAt, systemId: item.systemId }),
     today: { date: dayOf(now), weekday: WEEKDAY_NAMES[now.getDay()]! },
@@ -55,7 +56,7 @@ export function organizeInputOf(snapshot: Snapshot, item: InboxItem, now: Date):
       repositories: snapshot.repositories.filter((repository) => system.repositoryIds.includes(repository.id)).map((repository) => repository.name),
     })),
     openTasks: openTasks(snapshot).map((task) => compact({ id: task.id, title: task.title, requestedBy: task.requestedBy, systemId: task.systemId })),
-    notes: notes.map((note) => ({ id: note.id, text: note.text })),
+    notes: notes.map((note) => ({ id: note.id, text: note.text, label: noteLabel(note) })),
     // Facts from someone else's message are kept only when the person allows it.
     remember: snapshot.settings.learnAlone && snapshot.settings.learnFromMessages,
     model: variableValue(snapshot.variables, 'COPILOT_MODELO') ?? 'auto',
