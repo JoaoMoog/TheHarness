@@ -15,6 +15,15 @@ const alias = {
 export default defineConfig({
   main: {
     resolve: { alias },
+    build: {
+      rolldownOptions: {
+        // The app, and the local AI's own process (an Electron utility process, src/main/local-ai/worker.ts).
+        input: {
+          index: at('./src/main/index.ts'),
+          'local-ai-worker': at('./src/main/local-ai/worker.ts'),
+        },
+      },
+    },
   },
   preload: {
     resolve: { alias },

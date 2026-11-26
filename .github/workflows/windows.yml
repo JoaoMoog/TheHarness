@@ -46,12 +46,39 @@ jobs:
       - name: Build the screen reader
         run: npm run build:reader
       - run: npm run build
+      # The local AI's engine needs the Visual C++ runtime. It goes in next to the
+      # engine, so a computer without it (and a person without administrator
+      # rights to install it) still runs it.
+      - name: Copy the C++ runtime next to the local AI's engine
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
+          if (-not $crt) { throw 'the Visual C++ runtime was not found in Visual Studio' }
+          New-Item -ItemType Directory -Force resources/vcruntime | Out-Null
+          foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') { Copy-Item (Join-Path $crt.FullName $dll) resources/vcruntime/ }
+          Get-ChildItem resources/vcruntime | ForEach-Object { '{0} {1}' -f $_.Name, $_.VersionInfo.FileVersion }
       - name: Build the installer
         run: npx electron-builder --win nsis --x64 --publish never
-      - name: The packaged program opens, with the AI library inside
-        run: node scripts/smoke-electron.mjs
+      # The local AI's own process starts, loads its engine from outside the app
+      # archive with the C++ runtime next to it, and the tiny test model answers once.
+      - name: The packaged program opens, with the AI library and the local AI inside
+        shell: pwsh
+        run: |
+          node scripts/smoke-electron.mjs | Tee-Object -FilePath smoke.txt
+          if ($LASTEXITCODE -ne 0) { throw 'the packaged program failed its check' }
+          $line = Select-String -Path smoke.txt -Pattern '^smoke-local-ai: ' | Select-Object -Last 1
+          if (-not $line) { throw 'the local AI did not report' }
+          $check = ($line.Line -replace '^smoke-local-ai: ', '') | ConvertFrom-Json
+          foreach ($file in 'llama-addon.node', 'msvcp140.dll') {
+            $from = $check.loadedFrom | Where-Object { $_ -match [regex]::Escape($file) } | Select-Object -First 1
+            if (-not $from) { throw "the local AI did not load $file" }
+            if ($from -notmatch 'app\.asar\.unpacked') { throw "$file came from $from, not from the app" }
+            "$file <- $from"
+          }
         env:
           HARNESS_EXE: release/win-unpacked/Harness.exe
+          HARNESS_LOCAL_AI_SELFTEST: ${{ github.workspace }}\tests\fixtures\tiny.gguf
       # The AI engine (about 370 MB) is downloaded on first use, never shipped.
       - name: The installer leaves the AI engine out
         shell: pwsh
@@ -61,6 +88,14 @@ jobs:
           if ($outside -or $inside) { $outside; $inside; throw 'the AI engine is inside the installer' }
           $library = node node_modules/@electron/asar/bin/asar.js list release/win-unpacked/resources/app.asar | Select-String '@microsoft[\\/]copilot-sdk[\\/]dist[\\/]index.js'
           if (-not $library) { throw 'the AI library is missing from the installer' }
+          # The local AI's engine: the processor build only, outside the archive, with the C++ runtime.
+          $engine = 'release/win-unpacked/resources/app.asar.unpacked/node_modules/@node-llama-cpp/win-x64/bins/win-x64'
+          foreach ($file in 'llama-addon.node', 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            if (-not (Test-Path "$engine/$file")) { throw "the local AI's $file is missing from the installer" }
+          }
+          $extra = Get-ChildItem -Recurse release/win-unpacked -Include 'ggml-cuda*', 'ggml-vulkan*', 'gitRelease.bundle', 'tsc.exe' -ErrorAction SilentlyContinue
+          $packed = node node_modules/@electron/asar/bin/asar.js list release/win-unpacked/resources/app.asar | Select-String 'gitRelease\.bundle|@node-llama-cpp[\\/]win-x64-|[\\/]typescript[\\/]'
+          if ($extra -or $packed) { $extra; $packed; throw 'parts of the local AI engine that are never used are inside the installer' }
           foreach ($notice in 'licencas-de-terceiros.md', 'shadcn-ui.txt') {
             if (-not (Test-Path "release/win-unpacked/resources/licencas/$notice")) { throw "the licence file $notice is missing from the installer" }
           }

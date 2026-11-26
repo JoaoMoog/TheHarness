@@ -22,6 +22,7 @@ import { keepGoingAfterErrors } from './errors';
 import { keepImage, registerImageScheme, serveImages, sweepImages } from './images';
 import { loadPage } from './pages';
 import { tendWhenIdle } from './brain';
+import { checkLocalAi } from './local-ai/smoke';
 import { followBranches } from './branches';
 import { configureDataLocation, diagnosticsDir } from './paths';
 import { keepShortcutsAlive, registerShortcut, releaseShortcuts, unregisterShortcut } from './shortcuts';
@@ -38,7 +39,8 @@ const APP_ID = 'dev.harness.desktop';
 
 /** `--hidden` starts the app next to the clock without showing its window: how it starts with the computer. */
 const startsHidden = process.argv.includes('--hidden');
-const SMOKE_TIMEOUT_MS = 20_000;
+/** The window, the AI library and the local AI's process (with its self-test, the tiny model answering once). */
+const SMOKE_TIMEOUT_MS = 90_000;
 
 /** True when closing the window leaves the app running next to the clock. */
 let staysInBackground = process.env['HARNESS_TEST_BACKGROUND'] === '1';
@@ -158,9 +160,14 @@ async function runSmokeCheck(window: BrowserWindow): Promise<void> {
     },
   );
 
+  // The local AI's own process starts and its engine loads, as packaged (its files stay outside the archive).
+  const localAi = await checkLocalAi();
+  if (!localAi.ok) console.error('smoke: the local AI did not start', localAi.problem);
+
   clearTimeout(timeout);
-  console.log(`smoke: ${JSON.stringify({ ...result, ai })}`);
-  app.exit(result.ok && result.desktop && ai ? 0 : 1);
+  console.log(`smoke: ${JSON.stringify({ ...result, ai, localAi: localAi.ok })}`);
+  console.log(`smoke-local-ai: ${JSON.stringify(localAi)}`);
+  app.exit(result.ok && result.desktop && ai && localAi.ok ? 0 : 1);
 }
 
 /* ----------------------------------------------- the window, when called for */

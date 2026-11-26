@@ -50,5 +50,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # With the local AI's process, and the tiny test model answering once.
       - run: npm run smoke:electron
+        env:
+          HARNESS_LOCAL_AI_SELFTEST: ${{ github.workspace }}/tests/fixtures/tiny.gguf
       - run: npm run test:desktop

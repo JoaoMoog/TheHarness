@@ -5,6 +5,7 @@ dist-web/
 dist-prototype/
 release/
 resources/bin/
+resources/vcruntime/
 test-results/
 playwright-report/
 *.log

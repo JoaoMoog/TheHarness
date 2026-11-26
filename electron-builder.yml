@@ -17,9 +17,31 @@ files:
   - out/**/*
   - package.json
   - '!**/node_modules/@microsoft/copilot-sdk-*/**'
+  # The local AI's engine (node-llama-cpp): only its build for the processor on
+  # Windows x64 goes in (about 35 MB). The builds for graphics cards (CUDA,
+  # Vulkan: over 500 MB) and for other systems stay out, and so do the engine's
+  # copy of its own source code and TypeScript, which nothing uses at run time.
+  - '!**/node_modules/@node-llama-cpp/win-x64-*/**'
+  - '!**/node_modules/@node-llama-cpp/win-arm64/**'
+  - '!**/node_modules/@node-llama-cpp/linux-*/**'
+  - '!**/node_modules/@node-llama-cpp/mac-*/**'
+  - '!**/node_modules/node-llama-cpp/llama/gitRelease.bundle'
+  - '!**/node_modules/typescript/**'
+  - '!**/node_modules/@typescript/**'
+
+# The engine's native files are loaded by the system from a real folder, so they
+# stay outside the app archive (in app.asar.unpacked).
+asarUnpack:
+  - '**/node_modules/@node-llama-cpp/win-x64/**'
 
 # Read by other programs (the tray, helper tools), so they stay outside the app archive.
 extraResources:
+  # The C++ runtime the local AI's engine needs, right next to it: a computer
+  # without it, where the person cannot install it, still runs the engine.
+  # Copied from Visual Studio by .github/workflows/windows.yml (not kept in the repository).
+  - from: resources/vcruntime
+    to: app.asar.unpacked/node_modules/@node-llama-cpp/win-x64/bins/win-x64
+    filter: ['*.dll']
   - from: resources/icons
     to: icons
   # The Windows screen reader, built by native/reader/build.ps1 (it is not kept in the repository).
