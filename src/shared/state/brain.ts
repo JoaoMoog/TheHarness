@@ -1,6 +1,7 @@
-import type { NoteInput, Snapshot } from '../api';
-import type { BrainAction, BrainActor, BrainEvent, BrainNote, BrainNoteFile, Finding, FindingVerdict, NoteKind, NoteSource, NoteTrust } from '../domain';
+import type { NoteInput, ReviewChoice, Snapshot } from '../api';
+import type { BrainAction, BrainActor, BrainEvent, BrainNote, BrainNoteFile, Finding, FindingVerdict, NoteKind, NoteSource, NoteTrust, Task } from '../domain';
 import type { BrainOutside } from '../engine/brain-store';
+import type { RememberIdea } from '../engine/services';
 import { newestFirst, withoutWords } from '../engine/brain-store';
 import { compact } from '../rules/answers';
 import { KIND_OF_SECTION } from '../rules/brain';
@@ -86,9 +87,9 @@ export function removeNote(snapshot: Snapshot, noteId: string): Snapshot {
 }
 
 /** The person removes a note in the app. */
-export function forgetNote(snapshot: Snapshot, noteId: string, context: ChangeContext): Snapshot {
+export function forgetNote(snapshot: Snapshot, noteId: string, context: ChangeContext, why: string = t.brain.log.removed): Snapshot {
   if (!snapshot.brain.some((note) => note.id === noteId)) return snapshot;
-  return logged(removeNote(snapshot, noteId), [brainEvent(context, 'removed', 'person', t.brain.log.removed, { noteId })], context.now);
+  return logged(removeNote(snapshot, noteId), [brainEvent(context, 'removed', 'person', why, { noteId })], context.now);
 }
 
 /** The words a verdict brings, which become a note. */
@@ -153,7 +154,26 @@ export function judgeFinding(
     (candidate): Finding => (candidate.id === findingId ? { ...candidate, verdict: verdict ?? undefined, noteId: note?.id } : candidate),
   );
   next = changeTask(next, taskId, (current) => ({ ...current, prevalidation: { ...current.prevalidation!, findings } }));
+  next = weighUsedNotes(next, task.prevalidation.usedNoteIds, verdict, context);
   return { snapshot: logged(next, events, context.now), result: note };
+}
+
+/**
+ * What a verdict on a finding says about the notes that went with the
+ * request. "Está certo" confirms them. "Não é isso" stops the ones not yet
+ * trusted from counting this use as a good one: they start counting again.
+ */
+function weighUsedNotes(snapshot: Snapshot, usedNoteIds: readonly string[], verdict: FindingVerdict | null, context: ChangeContext): Snapshot {
+  if (usedNoteIds.length === 0 || (verdict?.kind !== 'right' && verdict?.kind !== 'wrong')) return snapshot;
+  const used = new Set(usedNoteIds);
+  return {
+    ...snapshot,
+    brain: snapshot.brain.map((note) => {
+      if (!used.has(note.id)) return note;
+      if (verdict.kind === 'right') return { ...note, checkedAt: context.now };
+      return note.trust === 'high' || !note.goodUses ? note : { ...note, goodUses: 0 };
+    }),
+  };
 }
 
 /** The person writes a note, or changes one. */
@@ -236,7 +256,7 @@ function fromWords(source: NoteSource): string {
 }
 
 /** What a discarded idea said: kept in the journal only when it holds nothing that must never be kept. */
-const SAFE_TO_SHOW: ReadonlySet<DiscardReason> = new Set(['today', 'vague', 'long']);
+const SAFE_TO_SHOW: ReadonlySet<DiscardReason> = new Set(['today', 'vague', 'long', 'no-file']);
 
 /** A note made from an idea the judge let in. */
 function noteFrom(candidate: Candidate, kind: NoteKind, trust: NoteTrust, context: ChangeContext, extra: Partial<BrainNote> = {}): BrainNote {
@@ -259,6 +279,14 @@ function noteFrom(candidate: Candidate, kind: NoteKind, trust: NoteTrust, contex
 
 const union = (a: readonly string[], b: readonly string[]): string[] => [...new Set([...a, ...b])];
 
+/** An idea that is not kept, said in the journal: why, and what it said only when that is safe to show. */
+export function discarded(snapshot: Snapshot, candidate: Candidate, why: DiscardReason, context: ChangeContext): Snapshot {
+  const event = brainEvent(context, 'discarded', 'judge', t.brain.log.discarded[why], {
+    text: SAFE_TO_SHOW.has(why) ? candidate.text.trim() : undefined,
+  });
+  return logged(snapshot, [event], context.now);
+}
+
 /**
  * An idea of something worth remembering goes to the judge, and the second
  * brain changes as the judge decides. Every decision is written in the
@@ -269,12 +297,8 @@ export function learn(snapshot: Snapshot, candidate: Candidate, context: ChangeC
   const judgement = judge(candidate, snapshot.brain);
   const existing = 'noteId' in judgement ? snapshot.brain.find((note) => note.id === judgement.noteId) : undefined;
   switch (judgement.action) {
-    case 'discard': {
-      const event = brainEvent(context, 'discarded', 'judge', t.brain.log.discarded[judgement.why], {
-        text: SAFE_TO_SHOW.has(judgement.why) ? candidate.text.trim() : undefined,
-      });
-      return { snapshot: logged(snapshot, [event], context.now), result: undefined };
-    }
+    case 'discard':
+      return { snapshot: discarded(snapshot, candidate, judgement.why, context), result: undefined };
     case 'add': {
       const note = noteFrom(candidate, judgement.kind, judgement.trust, context);
       const event = brainEvent(context, 'added', 'judge', t.brain.log.learned(fromWords(candidate.source)), { noteId: note.id, after: fileOf(note) });
@@ -346,4 +370,107 @@ export function undoBrain(snapshot: Snapshot, eventId: string, context: ChangeCo
     else if (member.after) next = removeNote(next, member.noteId);
   }
   return logged(next, [brainEvent(context, 'undone', 'person', t.brain.log.undone, { undoes: group, noteId: event.noteId })], context.now);
+}
+
+/* ------------------------------------------------------------ the collector */
+
+/** Several ideas, one after the other: each is judged against what the brain knows by then. */
+export function learnAll(snapshot: Snapshot, candidates: readonly Candidate[], context: ChangeContext): Snapshot {
+  return candidates.reduce((next, candidate) => learn(next, candidate, context).snapshot, snapshot);
+}
+
+/** The ideas a message brought, as the organizer read them: someone else said them. */
+export function ideasFromMessage(ideas: readonly RememberIdea[], from: { by?: string; taskId?: string; systemId?: string }): Candidate[] {
+  const source: NoteSource = compact({ kind: 'message' as const, by: from.by?.trim() || undefined, taskId: from.taskId });
+  return ideas.map((idea) => ({ kind: idea.kind, text: idea.text, systemId: from.systemId, repositoryIds: [], paths: [], source }));
+}
+
+/** The ideas the AI had while reading a task's code: about its system, and the repository and file they name. */
+export function ideasFromCode(snapshot: Snapshot, task: Task, ideas: readonly RememberIdea[]): Candidate[] {
+  return ideas.map((idea) => {
+    const repository = idea.repository
+      ? snapshot.repositories.find((each) => each.name.toLowerCase() === idea.repository!.toLowerCase())
+      : undefined;
+    return {
+      kind: idea.kind,
+      text: idea.text,
+      systemId: task.systemId,
+      repositoryIds: repository ? [repository.id] : [],
+      paths: repository && idea.path ? [idea.path] : [],
+      source: { kind: 'code', taskId: task.id },
+    };
+  });
+}
+
+/**
+ * The person put a task the AI drafted under another system: requests like
+ * it, from the same person, are of that system. `null` when the change
+ * teaches nothing.
+ */
+export function ideaFromEdit(snapshot: Snapshot, before: Task, after: Task): Candidate | null {
+  if (before.origin?.draftBy !== 'ai' || !after.systemId || after.systemId === before.systemId) return null;
+  const system = snapshot.systems.find((each) => each.id === after.systemId);
+  if (!system) return null;
+  const by = after.requestedBy?.trim();
+  return {
+    kind: by ? 'who' : 'how-it-works',
+    text: by ? t.brain.learnedSystem.from(by, after.title, system.name) : t.brain.learnedSystem.plain(after.title, system.name),
+    systemId: system.id,
+    repositoryIds: [],
+    paths: [],
+    source: { kind: 'edit', taskId: after.id },
+  };
+}
+
+/* ------------------------------------------------- what waits for the person */
+
+/**
+ * The person settles a note waiting for them. Whatever they keep, they vouch
+ * for: it is trusted, and checked now.
+ */
+export function resolveReview(snapshot: Snapshot, noteId: string, choice: ReviewChoice, context: ChangeContext): Snapshot {
+  const note = snapshot.brain.find((each) => each.id === noteId);
+  if (!note || note.status !== 'review' || !note.review) return snapshot;
+  const settled = (extra: Partial<BrainNote> = {}): BrainNote =>
+    compact<BrainNote>({ ...note, status: 'active', review: undefined, trust: 'high', checkedAt: context.now, updatedAt: context.now, ...extra });
+
+  if (note.review.why === 'missing-path') {
+    const gone = note.review.path;
+    if (choice === 'drop') return forgetNote(snapshot, noteId, context, t.brain.log.dropped);
+    const kept = settled({ paths: note.paths.filter((path) => path !== gone) });
+    const event = brainEvent(context, 'resolved', 'person', t.brain.log.keptWithoutFile, { noteId, before: fileOf(note), after: fileOf(kept) });
+    return logged(putNote(snapshot, kept), [event], context.now);
+  }
+
+  const otherId = note.review.why === 'conflict' ? note.review.with : undefined;
+  const other = snapshot.brain.find((each) => each.id === otherId);
+  if (choice === 'drop') {
+    let next = forgetNote(snapshot, noteId, context, t.brain.log.dropped);
+    if (other && other.status === 'active') next = putNote(next, { ...other, trust: 'high', checkedAt: context.now });
+    return next;
+  }
+  const kept = settled();
+  const first = brainEvent(context, 'resolved', 'person', choice === 'both' ? t.brain.log.keptBoth : t.brain.log.kept, {
+    noteId,
+    before: fileOf(note),
+    after: fileOf(kept),
+  });
+  let next = putNote(snapshot, kept);
+  const events = [first];
+  if (choice === 'keep' && other && other.status !== 'replaced') {
+    const replaced: BrainNote = { ...other, status: 'replaced', replacedBy: noteId, updatedAt: context.now };
+    next = putNote(next, replaced);
+    events[0] = { ...first, group: first.id };
+    events.push(brainEvent(context, 'replaced', 'person', t.brain.log.preferredOther, { group: first.id, noteId: other.id, before: fileOf(other), after: fileOf(replaced) }));
+  }
+  return logged(next, events, context.now);
+}
+
+/** The person brings a note that was archived, or replaced, back into use. */
+export function restoreNote(snapshot: Snapshot, noteId: string, context: ChangeContext): Snapshot {
+  const note = snapshot.brain.find((each) => each.id === noteId);
+  if (!note || (note.status !== 'archived' && note.status !== 'replaced')) return snapshot;
+  const back = compact<BrainNote>({ ...note, status: 'active', replacedBy: undefined, checkedAt: context.now, updatedAt: context.now });
+  const event = brainEvent(context, 'restored', 'person', t.brain.log.restored, { noteId, before: fileOf(note), after: fileOf(back) });
+  return logged(putNote(snapshot, back), [event], context.now);
 }

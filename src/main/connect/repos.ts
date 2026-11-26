@@ -1,6 +1,6 @@
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { isAbsolute, join, resolve } from 'node:path';
+import { isAbsolute, join, resolve, sep } from 'node:path';
 import type { FoundRepository, ReposService } from '@shared/engine/services';
 import { branchOf, gitDirOf, originOf } from '@shared/rules/git-files';
 
@@ -110,6 +110,18 @@ export function createReposService(options: ReposOptions = {}): ReposService {
         level = next;
       }
       return { searched, found };
+    },
+
+    async pathExists(root, path) {
+      // Only a plain path inside the clone: nothing that climbs out of it, nothing absolute.
+      if (!path || isAbsolute(path) || /^[a-z]:/i.test(path) || path.split(/[\\/]/).includes('..')) return false;
+      const full = resolve(root, path);
+      const inside = resolve(root);
+      if (full !== inside && !full.startsWith(`${inside}${sep}`)) return false;
+      return stat(full).then(
+        () => true,
+        () => false,
+      );
     },
   };
 }

@@ -82,10 +82,18 @@ export function pretendAnswer(input: PrevalidationInput): PrevalidationAnswer {
     confidence: input.notes.length > 0 ? 'high' : 'medium',
     findings,
     usedNoteIds: input.notes.map((note) => note.id),
+    // Something found reading the code, worth remembering for the next requests of this system.
+    remember:
+      input.remember && first
+        ? [{ kind: 'where', text: `O código de “${input.task.title}” fica no ${first.name}, na pasta src/${topic}.`, repository: first.name, path: `src/${topic}` }]
+        : [],
     credits: Math.min(input.maxCredits, 18 + input.repositories.length * 7 + input.notes.length * 2),
     model: input.model === 'auto' ? 'auto' : input.model,
   };
 }
+
+/** How a sentence that states a work fact sounds, to the pretend organizer. */
+const FACT = /\b(cai as|roda as|roda toda|fica no|fica na|cuida d|e responsavel|e a dona|e o dono|vem do|vem da|e gerado|e gerada|e feito|e feita)\b/;
 
 /** Words that, alone, only thank or agree: not work to do. */
 const THANKS: ReadonlySet<string> = new Set(['ok', 'okay', 'obrigado', 'obrigada', 'valeu', 'beleza', 'blz', 'show', 'perfeito', 'combinado', 'certo', 'top', 'otimo', 'muito', 'bom', 'dia', 'tarde', 'noite']);
@@ -100,19 +108,29 @@ const meaningful = (text: string): string[] => plainWords(text).filter((word) =>
  */
 export function pretendOrganize(input: OrganizeInput): Record<string, unknown> {
   const text = input.request.text.trim();
-  const blank = { taskId: null, why: null, title: null, summary: null, acceptance: [], systemId: null, priority: null, dueOn: null, requestedBy: null };
+  const blank = { taskId: null, why: null, title: null, summary: null, acceptance: [], systemId: null, priority: null, dueOn: null, requestedBy: null, remember: [] };
   const words = plainWords(text);
   if (words.length > 0 && words.length <= 6 && words.every((word) => THANKS.has(word))) {
     return { ...blank, kind: 'not-a-request', why: 'É só um agradecimento.' };
   }
+  // Work facts the message gives: a sentence that says how something works, or who takes care of what.
+  const remember = input.remember
+    ? text
+        .split(/(?<=[.!?])\s+|\n+/)
+        .map((sentence) => sentence.trim())
+        .filter((sentence) => FACT.test(plainWords(sentence).join(' ')))
+        .slice(0, 3)
+        .map((sentence) => ({ kind: /\b(cuida|responsavel|dona|dono)\b/.test(plainWords(sentence).join(' ')) ? 'who' : 'how-it-works', text: sentence }))
+    : [];
   const said = new Set(meaningful(text));
   const from = input.request.from?.trim().toLowerCase();
   const followed = input.openTasks.find(
     (task) => from && task.requestedBy?.trim().toLowerCase() === from && meaningful(task.title).filter((word) => said.has(word)).length >= 2,
   );
-  if (followed) return { ...blank, kind: 'follow-up', taskId: followed.id };
+  if (followed) return { ...blank, kind: 'follow-up', taskId: followed.id, remember };
   return {
     ...blank,
+    remember,
     kind: 'new',
     title: suggestTitle(text),
     summary: text,
@@ -255,6 +273,9 @@ export function createFakeServices(options: FakeServicesOptions): Services {
     },
 
     repos: {
+      async pathExists(_root, path) {
+        return !/sumiu|apagado/i.test(path);
+      },
       async find() {
         await abortable(delay * 0.5);
         return {

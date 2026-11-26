@@ -1,4 +1,6 @@
 import type { BrainNote, NoteKind, NoteSource, NoteTrust } from '../domain';
+import type { RememberIdea } from '../engine/services';
+import { cleanText, isRecord, plainRepositoryPath } from './answers';
 import { TRUST_OF_SOURCE, stemsOf } from './brain';
 import { plainWords } from './naming';
 import { redactSecrets } from './redact';
@@ -30,7 +32,7 @@ export interface Candidate {
 }
 
 /** Why an idea is not kept. */
-export type DiscardReason = 'secret' | 'personal' | 'order' | 'today' | 'vague' | 'long';
+export type DiscardReason = 'secret' | 'personal' | 'order' | 'today' | 'vague' | 'long' | 'no-file';
 
 export type Judgement =
   | { action: 'discard'; why: DiscardReason }
@@ -171,4 +173,35 @@ export function judge(candidate: Candidate, notes: readonly BrainNote[]): Judgem
   if (closest.jaccard >= SAME) return { action: 'reinforce', noteId: note.id };
   // About the same thing, saying something else that does not clash: one more note.
   return { action: 'add', kind, trust };
+}
+
+/* ---------------------------------------------------- the AI's ideas */
+
+const IDEA_KINDS: readonly NoteKind[] = ['where', 'how-it-works', 'how-to', 'careful', 'who', 'preference'];
+/** What an answer may bring: a few ideas, never a list to fill the brain with. */
+export const MOST_IDEAS = 3;
+
+/**
+ * The ideas an answer brought, read as data: a kind the app knows, words,
+ * and (for the code) a repository it was given and a plain path inside it.
+ * Nothing is taken out here: what must not be kept is the judge's to refuse,
+ * and it says so in the journal. A text longer than a note can be stays too
+ * long, so the judge sees it is.
+ */
+export function readIdeas(value: unknown, repositories?: ReadonlySet<string>): RememberIdea[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .flatMap((entry): RememberIdea[] => {
+      if (!isRecord(entry)) return [];
+      const kind = IDEA_KINDS.find((each) => each === entry['kind']);
+      const text = cleanText(entry['text'], LONGEST_NOTE + 1, { oneLine: true });
+      if (!kind || !text) return [];
+      const idea: RememberIdea = { kind, text };
+      const repository = typeof entry['repository'] === 'string' && repositories?.has(entry['repository']) ? entry['repository'] : undefined;
+      const path = repository ? plainRepositoryPath(entry['path']) : undefined;
+      if (repository) idea.repository = repository;
+      if (path) idea.path = path;
+      return [idea];
+    })
+    .slice(0, MOST_IDEAS);
 }

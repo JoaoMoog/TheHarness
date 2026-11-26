@@ -5,6 +5,7 @@ import { organizeInputOf, readOrganizeAnswer, rulesDraft } from '../rules/organi
 import type { Organized } from '../rules/organize';
 import { withAutomaticCredits } from '../rules/usage';
 import * as auto from '../state/auto';
+import * as brain from '../state/brain';
 import * as connected from '../state/connected';
 import * as change from '../state/transitions';
 import type { ChangeContext } from '../state/transitions';
@@ -64,6 +65,17 @@ export function autoActions(host: AutoHost): AutoActions {
   const clicked = new Map<string, { controller: AbortController; done: Promise<Task | null> }>();
   /** The task whose code Automático is reading now. */
   let reading: string | null = null;
+
+  /**
+   * What the message said that is worth remembering goes to the second
+   * brain's judge, saying who said it, when the person allows it.
+   */
+  function learnFromMessage(organized: Organized | null, from: { by?: string; taskId: string; systemId?: string }): void {
+    const ideas = organized && organized.kind !== 'not-a-request' ? organized.remember : undefined;
+    const settings = read().settings;
+    if (!ideas?.length || !settings.learnAlone || !settings.learnFromMessages) return;
+    write(brain.learnAll(read(), brain.ideasFromMessage(ideas, from), host.context()));
+  }
 
   const requestOf = (inboxId: string): InboxItem | undefined => read().inbox.find((item) => item.id === inboxId);
   const taskOf = (taskId: string): Task | undefined => read().tasks.find((task) => task.id === taskId);
@@ -156,6 +168,7 @@ export function autoActions(host: AutoHost): AutoActions {
       // It belongs to a task under way: it is filed under it, as the person would have.
       const filed = change.attachRequestToTask(auto.setRequestStep(latest, inboxId, undefined), inboxId, organized.taskId, host.context());
       write(filed.snapshot);
+      learnFromMessage(organized, { by: still.from, taskId: organized.taskId, systemId: taskOf(organized.taskId)?.systemId });
       return null;
     }
 
@@ -172,6 +185,7 @@ export function autoActions(host: AutoHost): AutoActions {
       host.context(),
     );
     write(made.snapshot);
+    learnFromMessage(organized, { by: made.result.requestedBy ?? still.from, taskId: made.result.id, systemId: made.result.systemId });
     // Without the AI, its code is read only when the person asks.
     if (!withoutAi && !tookOver) readCodeOf(made.result.id, automatic);
     return taskOf(made.result.id) ?? made.result;
@@ -325,6 +339,10 @@ export function autoActions(host: AutoHost): AutoActions {
       const before = taskOf(taskId);
       if (!before) throw new Error(`Unknown task "${taskId}".`);
       write(auto.editTask(read(), taskId, patch, host.context()));
+      // A task the AI drafted, put under another system: requests like it are of that system.
+      const after = taskOf(taskId);
+      const idea = after && read().settings.learnAlone ? brain.ideaFromEdit(read(), before, after) : null;
+      if (idea) write(brain.learnAll(read(), [idea], host.context()));
       // The system that was missing: its code can be read now (the person asked, by choosing it).
       if (patch.systemId && !before.systemId && !before.prevalidation) readCodeOf(taskId, false);
     },

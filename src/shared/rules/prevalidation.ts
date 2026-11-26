@@ -1,6 +1,9 @@
 import type { FindingSection } from '../domain';
 import type { PrevalidationAnswer, PrevalidationInput } from '../engine/services';
-import { cleanText, compact, isRecord, jsonIn } from './answers';
+import { cleanText, compact, isRecord, jsonIn, plainRepositoryPath } from './answers';
+import { readIdeas } from './brain-judge';
+
+export { plainRepositoryPath } from './answers';
 import { redactSecrets } from './redact';
 
 /**
@@ -13,7 +16,6 @@ import { redactSecrets } from './redact';
 const MAX_UNDERSTANDING = 1500;
 const MAX_FINDING = 600;
 const MAX_WHY = 300;
-const MAX_PATH = 300;
 const MAX_FINDINGS = 30;
 
 const SECTIONS: readonly FindingSection[] = ['where', 'changes', 'questions', 'risks'];
@@ -22,21 +24,6 @@ const CONFIDENCES = ['low', 'medium', 'high'] as const;
 
 const oneOf = <T extends string>(value: unknown, options: readonly T[]): T | undefined =>
   options.includes(value as T) ? (value as T) : undefined;
-
-/** A path inside a repository, with forward slashes. Anything that could point outside it is dropped. */
-export function plainRepositoryPath(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  const path = value
-    .trim()
-    .replace(/\\/g, '/')
-    .replace(/\/{2,}/g, '/')
-    .replace(/^\.\//, '');
-  if (!path || path.length > MAX_PATH) return undefined;
-  // Absolute, with a drive letter, or going up a folder: not a path inside the repository.
-  if (path.startsWith('/') || /^[a-z]:/i.test(path) || path.split('/').includes('..')) return undefined;
-  if (/[\u0000-\u001f]/.test(path)) return undefined;
-  return path;
-}
 
 /** The answer, checked; `null` when it cannot be read at all. Credits and model come from the session, not from the answer. */
 export function readPrevalidationAnswer(
@@ -72,5 +59,6 @@ export function readPrevalidationAnswer(
     usedNoteIds: (Array.isArray(answer['usedNoteIds']) ? answer['usedNoteIds'] : []).filter(
       (id): id is string => typeof id === 'string' && notes.has(id),
     ),
+    remember: readIdeas(answer['remember'], repositories),
   };
 }

@@ -821,6 +821,8 @@ export function buildSampleSnapshot(now: Date): Snapshot {
       sound: false,
       pauseShortcut: 'Ctrl + Alt + O',
       workday: { start: '09:00', end: '18:00' },
+      learnAlone: true,
+      learnFromMessages: true,
     },
     variables: variablesOf(
       {

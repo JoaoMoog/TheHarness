@@ -238,7 +238,12 @@ export function finishPrevalidation(
   const spent = { ...next.aiUsage, used: next.aiUsage.used + Math.ceil(answer.credits) };
   return {
     ...next,
-    brain: next.brain.map((note) => (used.includes(note.id) ? { ...note, uses: note.uses + 1, lastUsedAt: context.now } : note)),
+    // A use counts as a good one for a note not trusted yet, until someone says "Não é isso" on this run.
+    brain: next.brain.map((note) =>
+      used.includes(note.id)
+        ? { ...note, uses: note.uses + 1, lastUsedAt: context.now, ...(note.trust === 'high' ? {} : { goodUses: (note.goodUses ?? 0) + 1 }) }
+        : note,
+    ),
     // What Automático spends also counts against its limit for the day.
     aiUsage: task.prevalidation.automatic ? withAutomaticCredits(spent, answer.credits, new Date(context.now)) : spent,
   };

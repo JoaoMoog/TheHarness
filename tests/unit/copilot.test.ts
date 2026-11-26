@@ -247,6 +247,7 @@ describe('GitHub Copilot', () => {
     systems: [{ id: 'portal', name: 'Portal de Pagamentos MM', repositories: ['portal-api'] }],
     openTasks: [{ id: 't-4467', title: 'Extrato em PDF', requestedBy: 'Marina Duarte' }],
     notes: [{ id: 'nt-1', text: 'Todo PDF do portal é gerado no portal-api.' }],
+    remember: true,
     model: 'auto',
   };
 
@@ -324,6 +325,7 @@ describe('GitHub Copilot', () => {
       { name: 'portal-web', path: web, branch: 'main' },
     ],
     notes: [{ id: 'nt-1', text: 'Todo PDF é gerado no portal-api.' }],
+    remember: true,
     model: 'auto',
     maxCredits: 50,
   });

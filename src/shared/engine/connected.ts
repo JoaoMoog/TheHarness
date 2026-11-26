@@ -1,6 +1,7 @@
 import type { ConnectInput, HarnessApi, ImportedConfiguration, Snapshot } from '../api';
 import type { ConnectableId, ConnectionStep, PrevalidationProblem, Task } from '../domain';
 import { pickNotes } from '../rules/brain';
+import type { Candidate } from '../rules/brain-judge';
 import { withAutomaticCredits } from '../rules/usage';
 import { checkVariable, exportVariables, importVariables, variableValue } from '../rules/variables';
 import * as brain from '../state/brain';
@@ -8,7 +9,7 @@ import * as connected from '../state/connected';
 import type { ChangeContext } from '../state/transitions';
 import { t } from '../textos';
 import { ConnectError, NotAvailableError, PrevalidationError, isAbort } from './services';
-import type { AzureDiscovery, AzureSignIn, Services } from './services';
+import type { AzureDiscovery, AzureSignIn, RememberIdea, Services } from './services';
 
 /**
  * How "Conectar", the pre-validation and the second brain work, written once
@@ -48,6 +49,9 @@ export type ConnectedActions = Pick<
   | 'judgeFinding'
   | 'saveNote'
   | 'removeNote'
+  | 'undoBrainEvent'
+  | 'resolveReview'
+  | 'restoreNote'
   | 'seenCard'
   | 'refreshMeetings'
 > & {
@@ -386,6 +390,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
           systemName: system.name,
           repositories: repositories.map((repository) => ({ name: repository.name, path: repository.localPath, branch: repository.localBranch })),
           notes: notes.map((note) => ({ id: note.id, text: note.text })),
+          remember: snapshot.settings.learnAlone,
           model: variableValue(snapshot.variables, 'COPILOT_MODELO') ?? 'auto',
           maxCredits: credits,
         },
@@ -397,10 +402,11 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
         },
         controller.signal,
       )
-      .then((answer) => {
+      .then(async (answer) => {
         if (controller.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
         const now = read().tasks.find((candidate) => candidate.id === taskId);
         write(connected.finishPrevalidation(read(), taskId, runId, answer, now ? askedOf(now) !== asked : false, host.context()));
+        await learnFromCode(taskId, answer.remember);
       })
       .catch((error: unknown) => {
         // What the AI spent before it stopped is spent all the same, and Automático's counts for the day.
@@ -424,6 +430,28 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
         if (runs.get(taskId)?.runId === runId) runs.delete(taskId);
       });
     return { done };
+  }
+
+  /**
+   * What the AI found worth remembering in the code goes to the second
+   * brain's judge. An idea that names a file is kept only if the file is
+   * there: a note must point at something real.
+   */
+  async function learnFromCode(taskId: string, ideas: readonly RememberIdea[]): Promise<void> {
+    const snapshot = read();
+    const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
+    if (!task || ideas.length === 0 || !snapshot.settings.learnAlone) return;
+    const there: Candidate[] = [];
+    const missing: Candidate[] = [];
+    for (const candidate of brain.ideasFromCode(snapshot, task, ideas)) {
+      const repository = snapshot.repositories.find((each) => each.id === candidate.repositoryIds[0]);
+      const path = candidate.paths[0];
+      const found = repository?.localPath && path && services.repos?.pathExists ? await services.repos.pathExists(repository.localPath, path).catch(() => true) : true;
+      (found ? there : missing).push(candidate);
+    }
+    // Judged against the brain as it is now: something else may have changed it while the files were looked at.
+    const latest = missing.reduce((next, candidate) => brain.discarded(next, candidate, 'no-file', host.context()), read());
+    write(brain.learnAll(latest, there, host.context()));
   }
 
   async function prevalidateTask(taskId: string): Promise<void> {
@@ -527,6 +555,18 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
 
     async removeNote(id) {
       write(brain.forgetNote(read(), id, host.context()));
+    },
+
+    async undoBrainEvent(eventId) {
+      write(brain.undoBrain(read(), eventId, host.context()));
+    },
+
+    async resolveReview(noteId, choice) {
+      write(brain.resolveReview(read(), noteId, choice, host.context()));
+    },
+
+    async restoreNote(noteId) {
+      write(brain.restoreNote(read(), noteId, host.context()));
     },
 
     async seenCard(taskId) {

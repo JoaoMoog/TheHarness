@@ -1236,6 +1236,12 @@ export const t = {
       replaced: 'Uma nota mais nova disse outra coisa e ficou no lugar desta.',
       conflict: 'Discorda de uma nota em que confio mais: fica para você conferir.',
       undone: 'Você desfez esta mudança.',
+      kept: 'Você confirmou esta nota.',
+      dropped: 'Você descartou esta nota.',
+      keptBoth: 'Você ficou com as duas notas.',
+      preferredOther: 'Você preferiu a outra nota.',
+      keptWithoutFile: 'Você manteve a nota, sem o arquivo que sumiu.',
+      restored: 'Você trouxe a nota de volta.',
       discarded: {
         secret: 'Não guardei: tinha um segredo (senha ou token).',
         personal: 'Não guardei: tinha dado pessoal (CPF, telefone ou e-mail).',
@@ -1243,7 +1249,13 @@ export const t = {
         today: 'Não guardei: era coisa do dia ou do andamento da tarefa.',
         vague: 'Não guardei: era vago demais para ajudar depois.',
         long: 'Não guardei: era longo demais, e uma nota guarda uma ideia só.',
+        'no-file': 'Não guardei: o arquivo que ela cita não existe no repositório.',
       },
+    },
+    /** What a change of system on a task the AI drafted teaches. */
+    learnedSystem: {
+      from: (by: string, title: string, system: string) => `Pedidos de ${by} como “${title}” são do ${system}.`,
+      plain: (title: string, system: string) => `Pedidos como “${title}” são do ${system}.`,
     },
     /** Where a note came from, as "Aprendi com …" says it. */
     from: {

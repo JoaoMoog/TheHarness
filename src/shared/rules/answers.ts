@@ -45,3 +45,20 @@ export function cleanText(value: unknown, max: number, { oneLine = false }: { on
   const cut = text.slice(0, max + 1);
   return cut.slice(0, Math.max(cut.lastIndexOf(' '), 1)).trim();
 }
+
+const MAX_PATH = 300;
+
+/** A path inside a repository, with forward slashes. Anything that could point outside it is dropped. */
+export function plainRepositoryPath(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const path = value
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/\/{2,}/g, '/')
+    .replace(/^\.\//, '');
+  if (!path || path.length > MAX_PATH) return undefined;
+  // Absolute, with a drive letter, or going up a folder: not a path inside the repository.
+  if (path.startsWith('/') || /^[a-z]:/i.test(path) || path.split('/').includes('..')) return undefined;
+  if (/[\u0000-\u001f]/.test(path)) return undefined;
+  return path;
+}

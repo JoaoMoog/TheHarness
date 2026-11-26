@@ -49,9 +49,33 @@ describe('checking what the AI found in the code', () => {
       confidence: 'low',
       findings: [],
       usedNoteIds: [],
+      remember: [],
     });
     expect(readPrevalidationAnswer({ understanding: '' }, input)).toBeNull();
     expect(readPrevalidationAnswer('Não consegui ler o código.', input)).toBeNull();
+  });
+
+  it('reads what it found worth remembering as ideas: a few, of kinds the app knows, about repositories it was given', () => {
+    const read = readPrevalidationAnswer(
+      {
+        understanding: 'Entendi.',
+        remember: [
+          { kind: 'careful', text: 'O cálculo do total está repetido no portal-api e no portal-web.', repository: 'portal-api', path: './src/Total' },
+          { kind: 'where', text: 'Fica num repositório que não foi dado.', repository: 'outro', path: 'src' },
+          { kind: 'ordem', text: 'Tipo que não existe.' },
+          { kind: 'how-to', text: '' },
+          { kind: 'how-it-works', text: 'Um.' },
+          { kind: 'how-it-works', text: 'Dois.' },
+          { kind: 'how-it-works', text: 'Três, que passa do limite.' },
+        ],
+      },
+      input,
+    );
+    expect(read?.remember).toEqual([
+      { kind: 'careful', text: 'O cálculo do total está repetido no portal-api e no portal-web.', repository: 'portal-api', path: 'src/Total' },
+      { kind: 'where', text: 'Fica num repositório que não foi dado.' },
+      { kind: 'how-it-works', text: 'Um.' },
+    ]);
   });
 
   it('takes only plain paths inside a repository', () => {

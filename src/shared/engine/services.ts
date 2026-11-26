@@ -6,6 +6,7 @@ import type {
   ConnectionStep,
   FindingSection,
   Meeting,
+  NoteKind,
   PrevalidationProblem,
 } from '../domain';
 
@@ -220,6 +221,8 @@ export interface FoundRepository {
 export interface ReposService {
   /** Looks for clones in `folder`, or in the usual places when there is none. */
   find(input: { folder?: string }): Promise<{ searched: string[]; found: FoundRepository[] }>;
+  /** Whether a file or folder is there, inside a clone: a note that names one is checked before it goes to the AI. */
+  pathExists?(root: string, path: string): Promise<boolean>;
 }
 
 /* ---------------------------------------------------------------------- AI */
@@ -230,6 +233,19 @@ export interface AiSignIn {
   method: ConnectionMethod;
   /** "Business", "Enterprise"… when the service says. */
   plan?: string;
+}
+
+/**
+ * Something the AI says is worth remembering for the requests to come: a
+ * fact a message gave, or something not obvious it found in the code. Only
+ * an idea: the judge decides what, if anything, the second brain keeps.
+ */
+export interface RememberIdea {
+  kind: NoteKind;
+  text: string;
+  /** For something found in the code: the repository, and the file or folder. */
+  repository?: string;
+  path?: string;
 }
 
 /** What goes to the AI for one pre-validation. Nothing else leaves the computer. */
@@ -247,6 +263,8 @@ export interface PrevalidationInput {
   repositories: Array<{ name: string; path: string; branch?: string }>;
   /** What the person taught it that matches this request. */
   notes: Array<{ id: string; text: string }>;
+  /** Asks for what is worth remembering, when the second brain learns by itself. */
+  remember: boolean;
   /** "auto" lets the service choose. */
   model: string;
   maxCredits: number;
@@ -260,6 +278,8 @@ export interface PrevalidationAnswer {
   findings: Array<{ section: FindingSection; text: string; repository?: string; path?: string }>;
   /** The notes it says it used. */
   usedNoteIds: string[];
+  /** What it found worth remembering, at most a few. */
+  remember: RememberIdea[];
   credits: number;
   model: string;
 }
@@ -279,6 +299,8 @@ export interface OrganizeInput {
   openTasks: Array<{ id: string; title: string; requestedBy?: string; systemId?: string }>;
   /** What the person taught it that matches this request. */
   notes: Array<{ id: string; text: string }>;
+  /** Asks for the work facts the message gives that are worth remembering, when the person allows it. */
+  remember: boolean;
   /** "auto" lets the service choose. */
   model: string;
 }

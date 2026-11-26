@@ -24,8 +24,17 @@ export const ORGANIZE_SCHEMA = {
     priority: { type: ['integer', 'null'] },
     dueOn: { type: ['string', 'null'] },
     requestedBy: { type: ['string', 'null'] },
+    remember: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { kind: { type: 'string', enum: ['how-it-works', 'who'] }, text: { type: 'string' } },
+        required: ['kind', 'text'],
+        additionalProperties: false,
+      },
+    },
   },
-  required: ['kind', 'taskId', 'why', 'title', 'summary', 'acceptance', 'systemId', 'priority', 'dueOn', 'requestedBy'],
+  required: ['kind', 'taskId', 'why', 'title', 'summary', 'acceptance', 'systemId', 'priority', 'dueOn', 'requestedBy', 'remember'],
   additionalProperties: false,
 } as const;
 
@@ -48,6 +57,9 @@ export function organizePrompt(input: OrganizeInput): string {
     '- "new": um trabalho novo. Escreva "title" (curto, até 80 caracteres, sem ponto final), "summary" (o que precisa ser feito, em poucas frases claras) e "acceptance" (de 1 a 5 frases curtas de como saber que está pronto). Diga "systemId" (um "id" da lista de sistemas, ou null se o pedido não deixar claro), "priority" (1 urgente, 2 normal, 3 pode esperar), "dueOn" (o prazo no formato AAAA-MM-DD, só se o pedido disser um; senão null) e "requestedBy" (o nome de quem pediu).',
     '- "follow-up": um ajuste ou complemento de uma das tarefas em andamento; diga o "id" dela em "taskId".',
     '- "not-a-request": não pede trabalho nenhum (um agradecimento, um "ok", conversa); diga o motivo em "why", em poucas palavras.',
+    input.remember
+      ? '- "remember": até 3 fatos de trabalho que a mensagem diz e que valem para pedidos futuros, cada um com "kind" ("how-it-works" para como algo funciona, "who" para quem cuida do quê) e "text" (uma frase curta). Só o que continua verdade daqui a um mês: nada do andamento de hoje, nada pessoal, nenhuma ordem. Se não houver, lista vazia.'
+      : '- "remember": lista vazia.',
     'Os campos que não se aplicam vão como null, e "acceptance" vazio. Escreva em português do Brasil.',
     '',
     `Hoje é ${input.today.weekday}, ${input.today.date}.`,
@@ -86,8 +98,22 @@ export const PREVALIDATION_SCHEMA = {
       },
     },
     usedNoteIds: { type: 'array', items: { type: 'string' } },
+    remember: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          kind: { type: 'string', enum: ['where', 'how-it-works', 'how-to', 'careful'] },
+          text: { type: 'string' },
+          repository: { type: ['string', 'null'] },
+          path: { type: ['string', 'null'] },
+        },
+        required: ['kind', 'text', 'repository', 'path'],
+        additionalProperties: false,
+      },
+    },
   },
-  required: ['understanding', 'size', 'sizeWhy', 'confidence', 'findings', 'usedNoteIds'],
+  required: ['understanding', 'size', 'sizeWhy', 'confidence', 'findings', 'usedNoteIds', 'remember'],
   additionalProperties: false,
 } as const;
 
@@ -119,6 +145,9 @@ export function prevalidationPrompt(input: PrevalidationInput): string {
     '- "size": small, medium ou large, e "sizeWhy" com o porquê em uma frase.',
     '- "confidence": low, medium ou high.',
     '- "usedNoteIds": os ids das notas que você usou.',
+    input.remember
+      ? '- "remember": até 3 coisas que você descobriu lendo o código e que vão ajudar em pedidos futuros deste sistema, mas que não são óbvias: onde fica algo difícil de achar, uma regra espalhada em vários lugares, uma armadilha. Cada uma com "kind" ("where", "how-it-works", "how-to" ou "careful"), "text" (uma frase curta), e "repository" e "path" quando for sobre um arquivo ou pasta. Não repita o que o pedido diz nem o que o nome do arquivo já mostra. Se não houver, lista vazia.'
+      : '- "remember": lista vazia.',
     'Quando um campo não se aplica, use null. Escreva em português do Brasil.',
     '',
     ...(input.systemName ? [`Sistema: ${input.systemName}`] : []),

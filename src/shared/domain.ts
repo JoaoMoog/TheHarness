@@ -746,4 +746,8 @@ export interface Settings {
   pauseShortcut: string;
   /** When the person's working day starts and ends, as "09:00" and "18:00". */
   workday: { start: string; end: string };
+  /** The second brain fills itself: from what the person changes, the code the AI reads and finished tasks. */
+  learnAlone: boolean;
+  /** The second brain also keeps work facts from other people's messages, saying who said them. */
+  learnFromMessages: boolean;
 }

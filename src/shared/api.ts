@@ -121,6 +121,9 @@ export interface ConnectInput {
   clientId?: string;
 }
 
+/** How the person settles a note waiting for them. */
+export type ReviewChoice = 'keep' | 'drop' | 'both';
+
 export interface NoteInput {
   /** Present to change a note that exists. */
   id?: string;
@@ -261,6 +264,16 @@ export interface HarnessApi {
   judgeFinding(taskId: string, findingId: string, verdict: FindingVerdict | null): Promise<void>;
   saveNote(input: NoteInput): Promise<BrainNote>;
   removeNote(id: string): Promise<void>;
+  /** Undoes a change of the second brain (and the ones made with it): each note goes back to what it was. */
+  undoBrainEvent(eventId: string): Promise<void>;
+  /**
+   * Settles a note waiting for the person. For one that disagrees with
+   * another: `keep` it (the other gives it its place), `drop` it, or keep
+   * `both`. For one whose file is gone: `keep` it without the file, or `drop` it.
+   */
+  resolveReview(noteId: string, choice: ReviewChoice): Promise<void>;
+  /** Brings a note that was archived, or replaced, back into use. */
+  restoreNote(noteId: string): Promise<void>;
 
   /* Cards. */
 

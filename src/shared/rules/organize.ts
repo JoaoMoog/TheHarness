@@ -1,9 +1,10 @@
 import type { Snapshot } from '../api';
 import type { InboxItem, TaskDraft } from '../domain';
-import type { OrganizeInput } from '../engine/services';
+import type { OrganizeInput, RememberIdea } from '../engine/services';
 import { t } from '../textos';
 import { cleanText as clean, compact, isRecord, jsonIn } from './answers';
 import { pickNotes } from './brain';
+import { readIdeas } from './brain-judge';
 import { WEEKDAY_NAMES, dueFromText, priorityFromText } from './due';
 import { plainWords } from './naming';
 import { suggestTitle } from './request';
@@ -30,8 +31,8 @@ const MAX_DAYS_AHEAD = 366;
 
 /** What a request turned out to be. */
 export type Organized =
-  | { kind: 'new'; draft: TaskDraft; requestedBy?: string }
-  | { kind: 'follow-up'; taskId: string }
+  | { kind: 'new'; draft: TaskDraft; requestedBy?: string; remember?: RememberIdea[] }
+  | { kind: 'follow-up'; taskId: string; remember?: RememberIdea[] }
   | { kind: 'not-a-request'; why: string };
 
 /** The tasks a message can belong to: any that is not finished, the most recently worked on first. */
@@ -55,6 +56,8 @@ export function organizeInputOf(snapshot: Snapshot, item: InboxItem, now: Date):
     })),
     openTasks: openTasks(snapshot).map((task) => compact({ id: task.id, title: task.title, requestedBy: task.requestedBy, systemId: task.systemId })),
     notes: notes.map((note) => ({ id: note.id, text: note.text })),
+    // Facts from someone else's message are kept only when the person allows it.
+    remember: snapshot.settings.learnAlone && snapshot.settings.learnFromMessages,
     model: variableValue(snapshot.variables, 'COPILOT_MODELO') ?? 'auto',
   };
 }
@@ -86,9 +89,10 @@ export function readOrganizeAnswer(raw: unknown, snapshot: Snapshot, item: Inbox
   const kind = answer['kind'];
 
   if (kind === 'not-a-request') return { kind, why: clean(answer['why'], 200, { oneLine: true }) || t.auto.notARequest };
+  const remember = readIdeas(answer['remember']);
   if (kind === 'follow-up') {
     const task = openTasks(snapshot).find((candidate) => candidate.id === answer['taskId']);
-    if (task) return { kind, taskId: task.id };
+    if (task) return compact({ kind: 'follow-up' as const, taskId: task.id, remember: remember.length > 0 ? remember : undefined });
     // A task it made up, or one already finished: the request is new work.
   } else if (kind !== 'new') {
     return null;
@@ -116,6 +120,7 @@ export function readOrganizeAnswer(raw: unknown, snapshot: Snapshot, item: Inbox
       dueOn: answer['dueOn'] === null || answer['dueOn'] === undefined ? undefined : (believableDay(answer['dueOn'], now) ?? rules.dueOn),
     }),
     requestedBy,
+    remember: remember.length > 0 ? remember : undefined,
   });
 }
 

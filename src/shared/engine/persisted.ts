@@ -123,6 +123,8 @@ export const DEFAULT_SETTINGS: Settings = {
   sound: false,
   pauseShortcut: 'Ctrl + Alt + O',
   workday: { start: '09:00', end: '18:00' },
+  learnAlone: true,
+  learnFromMessages: true,
 };
 
 export function emptyState(): PersistedState {
@@ -603,6 +605,8 @@ function settings(value: unknown): Settings {
     sound: value['sound'] === true,
     pauseShortcut: text(value['pauseShortcut'], DEFAULT_SETTINGS.pauseShortcut),
     workday: workday(value['workday']),
+    learnAlone: value['learnAlone'] !== false,
+    learnFromMessages: value['learnFromMessages'] !== false,
   };
 }
 
