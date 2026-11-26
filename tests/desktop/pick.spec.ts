@@ -160,7 +160,8 @@ test('with Automático on, the corner follows the message until its code is read
   await expect(notice).toContainText('Portal de Pagamentos MM');
   await notice.hover();
   await expect(notice).toContainText('Pré-validação pronta', { timeout: 15_000 });
-  await expect.poll(async () => (await keptState(dataDir)).tasks).toHaveLength(1);
+  // The screen says it first; the data file gets it with the next save.
+  await expect.poll(async () => (await keptState(dataDir)).tasks.map((each) => each.prevalidation?.status)).toEqual(['done']);
   const [task] = (await keptState(dataDir)).tasks;
   expect(task).toMatchObject({ systemId: 'portal', origin: { automatic: true, draftBy: 'ai', request: { from: 'Marina Duarte', messageIds: ['1763993400002'] } } });
   expect(task!.origin!.request.images).toHaveLength(1);
