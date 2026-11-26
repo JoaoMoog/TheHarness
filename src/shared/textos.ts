@@ -1451,6 +1451,13 @@ export const t = {
     localAiReady: (name: string, size: string) => `Pronta: ${name}, ${size}.`,
     localAiFromVariable: (name: string) => `Pronta: ${name}, indicado em Administração.`,
     localAiBadVariable: (path: string) => `O arquivo indicado em Administração não é um modelo: ${path}`,
+    localAiNeeds: (memory: string) => `Trabalha com o computador parado há 5 minutos, na tomada, fora de reunião e com ${memory} de memória livre.`,
+    localAiLastRound: (when: string, looked: number, changed: number) =>
+      looked === 0
+        ? `Última vez ${when}: nada novo para olhar.`
+        : `Última vez ${when}: olhou ${plural(looked, '1 par de notas', `${looked} pares de notas`)} e ${
+            changed === 0 ? 'não mudou nada' : `mudou ${plural(changed, '1 nota', `${changed} notas`)} (veja no Cérebro)`
+          }.`,
     localAiHow: 'Como trazer os arquivos',
     localAiSteps: [
       'Baixe os arquivos na página da IA local no GitHub, já logado. O huggingface.co é bloqueado em algumas redes, como a do banco.',
@@ -1461,6 +1468,7 @@ export const t = {
     localAiChecking: (percent: number) => `Conferindo os arquivos: ${percent}%`,
     localAiStop: 'Parar',
     localAiTest: 'Testar',
+    pretendLocalAiRound: 'Simular uma rodada da IA local',
     localAiTesting: 'Testando: carregando cada modelo…',
     localAiRemove: (name: string) => `Apagar ${name}`,
     localAiUse: 'Usar',

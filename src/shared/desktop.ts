@@ -10,7 +10,8 @@ import type { PrevalidationWait } from './domain';
 
 /** What the screens may ask the app to do with the person's data: the contract, minus reading it. */
 /** Secrets do not travel this way: they have a one-way channel of their own. */
-export type DataMethod = Exclude<keyof HarnessApi, 'getSnapshot' | 'subscribe' | 'setSecret' | 'saveDiagnostics' | 'openBrainFolder'>;
+/** Nor does what only the prototype pretends. */
+export type DataMethod = Exclude<keyof HarnessApi, 'getSnapshot' | 'subscribe' | 'setSecret' | 'saveDiagnostics' | 'openBrainFolder' | 'pretendLocalAiRound'>;
 
 /** Written out, so the app can refuse anything that is not on the list. */
 const LISTED_METHODS = [

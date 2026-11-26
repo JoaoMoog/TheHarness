@@ -184,7 +184,7 @@ test.describe('the pre-validation and the second brain', () => {
 
   test('the brain is searched, taught by hand, and a note can be changed or forgotten', async ({ page }) => {
     await page.goto('/#cerebro');
-    await expect(page.getByText('8 notas')).toBeVisible();
+    await expect(page.getByText('9 notas')).toBeVisible();
     await page.getByRole('searchbox', { name: 'Buscar nas notas' }).fill('pdf');
     await expect(page.getByText('3 notas', { exact: true })).toBeVisible();
     await page.getByRole('searchbox', { name: 'Buscar nas notas' }).fill('');
@@ -199,12 +199,12 @@ test.describe('the pre-validation and the second brain', () => {
     await teach.getByLabel('Sistema').selectOption({ label: 'Portal de Pagamentos MM' });
     await teach.getByRole('button', { name: 'Guardar' }).click();
     await expect(page.getByRole('status')).toContainText('Nota guardada.');
-    await expect(page.getByText('9 notas')).toBeVisible();
+    await expect(page.getByText('10 notas')).toBeVisible();
     const note = page.getByRole('listitem').filter({ hasText: 'O boleto de segunda via' });
     await expect(note).toContainText('onde fica · você ensinou');
 
     await note.getByRole('button', { name: /^Apagar:/ }).click();
-    await expect(page.getByText('8 notas')).toBeVisible();
+    await expect(page.getByText('9 notas')).toBeVisible();
   });
 
   test('the brain shows what it learned this week, asks only what it cannot decide, and keeps what it archived', async ({ page }) => {
@@ -224,7 +224,7 @@ test.describe('the pre-validation and the second brain', () => {
     await expect(page.getByRole('status')).toContainText('Desfeito.');
     // Undone: the note it had learned is gone, and so are its words.
     await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: 'é calculado de novo no portal-web' })).toHaveCount(0);
-    await expect(page.getByText('6 notas')).toBeVisible();
+    await expect(page.getByText('7 notas')).toBeVisible();
     await learned.getByText('2 coisas que não guardei').click();
     await expect(learned).toContainText('Hoje a homologação está mais lenta que o normal.');
 
@@ -300,10 +300,16 @@ test.describe('the local AI', () => {
     await expect(panel.getByText('Pronto: Qwen3.5 4B.')).toBeVisible();
     await expect(panel.getByText('Pronta: Qwen3.5 4B, 2,7 GB.')).toBeVisible();
     await expect(panel.getByRole('switch', { name: 'IA do jardineiro' })).toBeChecked();
+    // What it needs to work, said once its model is here.
+    await expect(panel.getByText('Trabalha com o computador parado há 5 minutos, na tomada, fora de reunião e com 4,4 GB de memória livre.')).toBeVisible();
 
     await panel.getByRole('button', { name: 'Testar' }).click();
     await expect(panel.getByText('Carregou em 1,2 s e lê 9 textos por segundo.')).toBeVisible();
     await expect(panel.getByText('Carregou em 2,4 s e escreve cerca de 1,7 palavras por segundo.')).toBeVisible();
+
+    // The prototype does now what the app does by itself while the computer rests.
+    await panel.getByRole('button', { name: 'Simular uma rodada da IA local' }).click();
+    await expect(panel.getByText('Última vez agora: olhou 4 pares de notas e mudou 2 notas (veja no Cérebro).')).toBeVisible();
 
     // Turned off, it stays on the computer and does nothing.
     await panel.getByRole('switch', { name: 'IA do jardineiro' }).click();
@@ -311,5 +317,26 @@ test.describe('the local AI', () => {
 
     await panel.getByRole('button', { name: 'Apagar Qwen3.5 4B' }).click();
     await expect(panel.getByText('Falta o arquivo.')).toBeVisible();
+  });
+
+  test('what a round of the local AI did shows in the Cérebro, said so, with its reason and Desfazer', async ({ page }) => {
+    await page.goto('/#ajustes');
+    const panel = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'IA local', exact: true }) });
+    await panel.getByRole('button', { name: 'Escolher arquivos' }).click();
+    await expect(panel.getByText('Pronta: Qwen3.5 4B, 2,7 GB.')).toBeVisible();
+    await panel.getByRole('button', { name: 'Simular uma rodada da IA local' }).click();
+    await expect(panel.getByText(/^Última vez agora/)).toBeVisible();
+
+    await page.getByRole('link', { name: 'Cérebro' }).click();
+    const learned = page.getByRole('region', { name: 'Aprendi esta semana' });
+    const same = learned.getByRole('listitem').filter({ hasText: 'A IA local viu que as duas notas diziam o mesmo' });
+    await expect(same.getByText('IA local', { exact: true })).toBeVisible();
+    await expect(same).toContainText('Motivo: As duas dizem o mesmo, com outras palavras.');
+    // A conflict waiting for the person gets what the local AI saw.
+    await expect(page.getByRole('region', { name: 'Para conferir' })).toContainText('A IA local diz: Uma diz onde era; a outra diz onde ficou agora.');
+
+    await same.getByRole('button', { name: /^Desfazer/ }).click();
+    await expect(page.getByRole('status')).toContainText('Desfeito.');
+    await expect(same.getByRole('button', { name: /^Desfazer/ })).toHaveCount(0);
   });
 });

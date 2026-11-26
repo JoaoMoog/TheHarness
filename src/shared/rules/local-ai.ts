@@ -16,6 +16,12 @@ export function sizeLabel(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / 1e6)).toLocaleString('pt-BR')} MB`;
 }
 
+/** Free memory the computer keeps for everything else while a model is loaded. */
+export const MEMORY_SPARE_BYTES = 1.5 * 1024 ** 3;
+
+/** The free memory the local AI needs to work with a model this big. */
+export const memoryToWork = (modelBytes: number): number => modelBytes + MEMORY_SPARE_BYTES;
+
 /** A Portuguese word is about one and a half pieces of text (tokens) for these models. */
 const TOKENS_PER_WORD = 1.5;
 

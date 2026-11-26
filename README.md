@@ -26,13 +26,15 @@ O app está sendo feito em rodadas pequenas, cada uma para você testar.
 | 7 · Reuniões (0.8.0) | Calendário do Microsoft 365, só lido, com o aplicativo da TI; o seu dia na Visão geral; a tarefa pausa na reunião e o fim pergunta se você volta; avisos esperando durante a reunião; "Por onde começo?" no tempo livre | para testar |
 | 8 · Sem cronômetro (0.8.1) | O app não conta mais o tempo das tarefas: sem pausar, sem voltar e sem horas no card. "Pausar" virou "Anotar onde parei"; na reunião, o app pergunta onde você parou e, no fim, só lembra em que tarefa você está | para testar |
 | 9 · Cérebro que aprende sozinho (0.9.0) | As notas viram arquivos Markdown numa pasta; o Cérebro aprende com as suas correções e mudanças, com o código que a IA lê e com as mensagens; um juiz decide o que guardar, um bibliotecário escolhe o que vai para a IA, e um jardineiro arruma tudo com o computador parado; "Aprendi esta semana", com Desfazer | para testar |
+| 10 · IA local (0.10.0) | Uma IA que roda no computador, de graça e sem rede: o Cérebro acha notas pelo sentido ("estorno" acha "devolução"), e o jardineiro compara notas parecidas com o computador parado. Os arquivos vêm de uma cópia conferida no GitHub, porque o huggingface.co é bloqueado no banco | para testar |
 | Depois | Branches, pipelines, subidas, homologação, VS Code | a fazer |
 
 O app instalado trabalha com **os seus dados**, guardados no seu computador. Ele
 só fala com o Azure DevOps, com o GitHub Copilot e com o Microsoft 365 depois que
 você conecta. No Azure, ele lê; nos seus cards, escreve o estado ao começar e o
 "onde parei", e cria um card quando você clica em **Criar card**. Do Microsoft
-365, só lê o seu calendário. O app não conta o tempo das tarefas. O que ainda não
+365, só lê o seu calendário. A IA local roda no seu computador e não manda nada
+para fora. O app não conta o tempo das tarefas. O que ainda não
 funciona de verdade (branches, pipelines, subidas) não aparece nele; o desenho
 dessas telas está no protótipo, com dados de exemplo.
 
@@ -149,6 +151,74 @@ de entrada antiga.
    quanto tempo levou, e quantos créditos gastou ("Hoje: X de Y" em Ajustes).
    Se algo ficar em "Precisa de atenção", **Gerar diagnóstico** e me mande o
    `conexoes.json`.
+
+## IA local (0.10.0)
+
+**Uma IA grátis, que roda no seu computador, ajuda o Cérebro.** Nada sai do
+computador, e sem os arquivos dela tudo continua como na 0.9.0.
+
+- **Busca por sentido.** A pré-validação e o organizador acham notas pelo
+  sentido, não só pelas palavras: "estorno" acha a nota sobre "devolução". Uma
+  nota achada assim entra como se tivesse palavras em comum com o pedido; o
+  resto da escolha não muda (sistema, repositório, confiança e uso). Se o
+  modelo demorar mais de 10 segundos, a busca é só pelas palavras, como antes.
+- **O jardineiro com a IA local.** Com o computador parado, compara pares de
+  notas parecidas:
+  - se dizem o mesmo, fica a mais confiável;
+  - se uma completa a outra, reescreve a menos confiável com o que as duas já
+    diziam (sem palavra, número ou "não" novos), e nunca uma de confiança alta;
+  - se discordam, a menos confiável vai para "Para conferir", com o motivo;
+  - se as regras trocaram uma pela outra por engano, ela volta.
+- **Tudo aparece em "Aprendi esta semana"**, com a marca "IA local", o motivo e
+  **Desfazer**. O que você desfaz, ou resolve com "As duas valem", não é feito
+  de novo.
+- **Quando ela trabalha:** com o computador parado há 5 minutos, na tomada, fora
+  de reunião e com memória livre (uns 4,4 GB). Ela para assim que você mexe no
+  computador e, no fim, sai da memória. Roda num processo à parte, com
+  prioridade baixa e metade dos núcleos.
+- **Em Ajustes › Geral › IA local:** cada modelo, com **Testar** (quanto demora
+  para carregar e a velocidade), **Apagar** e a chave para desligar, e quando o
+  jardineiro trabalhou pela última vez.
+
+Os arquivos, todos com licença Apache 2.0:
+
+| Para quê | Modelo | Tamanho | Na prova |
+|---|---|---|---|
+| Busca por sentido | Qwen3-Embedding 0.6B | 0,6 GB | Achou a nota certa entre as 3 primeiras em 93% das buscas (90% só com as palavras) |
+| Jardineiro | Qwen3.5 4B, em 2 partes | 2,7 GB | Acertou 37 de 42 pares, todas as 9 discordâncias, e não obedeceu às ordens plantadas nas notas |
+
+O Qwen3.5 2B, mais leve, ficou de fora: acertou 22 de 42 e confundia
+discordância com "uma completa a outra". A prova está em `tests/eval` e roda
+com `npm run prova`, com os arquivos numa pasta (`MODELOS_DIR`).
+
+**De onde vêm os arquivos.** O huggingface.co é bloqueado no banco. O processo
+`modelos.yml` do GitHub baixa os arquivos na revisão fixada, confere a
+impressão digital (sha256) e publica uma cópia na release
+[ia-local-1](https://github.com/JoaoMoog/TheHarness/releases/tag/ia-local-1),
+junto com as licenças. O arquivo do jardineiro vai em 2 partes, porque o GitHub
+aceita até 2 GB por arquivo. Você baixa no navegador e clica em **Escolher
+arquivos**: o app reconhece cada arquivo pelo conteúdo (mesmo que o navegador
+mude o nome), confere, junta as partes e guarda em `%LOCALAPPDATA%\Harness\ia-local`.
+A TI também pode deixar os arquivos numa pasta e indicar o caminho em
+Administração (`IA_LOCAL_MODELO` e `IA_LOCAL_BUSCA`).
+
+### Roteiro de teste da 0.10.0
+
+1. **Instale por cima da 0.9.0.** Sem os arquivos da IA local, tudo continua
+   igual.
+2. **Baixe os arquivos.** Em Ajustes › Geral › IA local, **Abrir a página dos
+   arquivos** (já logado no GitHub). Baixe os 3: `Qwen3-Embedding-0.6B-Q8_0.gguf`
+   e as 2 partes do `Qwen3.5-4B-Q4_K_M.gguf`.
+3. **Escolher arquivos.** Marque os 3 de uma vez e espere "Pronto: Qwen3-Embedding
+   0.6B e Qwen3.5 4B."
+4. **Testar.** Me mande as duas linhas que aparecem (quanto demorou para carregar
+   e a velocidade). Se aparecer que o motor não abriu, é o antivírus: me mande a
+   mensagem.
+5. **Use alguns dias.** Deixe o computador parado na tomada (no almoço, por
+   exemplo). Depois veja em Ajustes "Última vez…" e, no Cérebro, as linhas "IA
+   local" em "Aprendi esta semana". Desfaça o que estiver errado.
+6. **Me conte** o que a IA local errou, se o computador ficou lento em algum
+   momento, e se a pré-validação passou a achar notas que antes não achava.
 
 ## Cérebro que aprende sozinho (0.9.0)
 
@@ -485,6 +555,8 @@ Tudo em `%LOCALAPPDATA%\Harness`, no seu computador.
 | `dados\copilot\` | A pasta de trabalho do motor do Copilot. O login do GitHub fica no Gerenciador de Credenciais do Windows. |
 | `dados\diagnostico\` | Os 20 testes de captura mais recentes, os 10 diagnósticos de conexão e, se houver, o `erros.log`. |
 | `motor\copilot\` | O motor do Copilot baixado (uns 370 MB). Pode apagar: ele é baixado de novo no próximo Conectar. |
+| `ia-local\` | Os arquivos da IA local, conferidos (uns 3,4 GB). **Apagar**, em Ajustes, tira cada um. |
+| `dados\cerebro\.indice\` | Feito a partir das notas, e refeito se faltar: os vetores da busca por sentido e quais pares de notas a IA local já olhou (só a impressão digital dos textos, sem as palavras). |
 
 O que sai do computador: as chamadas de leitura ao Azure DevOps, o card que
 você criar com **Criar card**, o estado e o "onde parei" dos seus
@@ -492,7 +564,7 @@ cards, e, ao GitHub Copilot, o que a IA precisa para
 escrever a tarefa e pré-validar (veja "Automático"), quando você pede ou com o
 Automático ligado. Do Cérebro, vão só as notas que combinam com o pedido, o
 resumo do sistema e até 2 tarefas parecidas. Do Microsoft 365, o app só lê o calendário; nada vai para lá.
-Os prints e o nome das reuniões não saem.
+A IA local não manda nada para fora. Os prints e o nome das reuniões não saem.
 
 Se o arquivo de dados estragar, o app o põe de lado sem alterar
 (`state.unreadable-….json`), abre a cópia boa mais recente e avisa na tela.
@@ -532,6 +604,7 @@ No Windows, para o app conseguir ler o texto das mensagens, gere antes o leitor:
 | `npm run test:ui` | Testa as telas no navegador (Playwright) |
 | `npm run test:desktop` | Abre o app de verdade e testa captura, tokens e conexões (Playwright + Electron) |
 | `npm run smoke:electron` | Abre o app gerado, confere que a tela apareceu e fecha |
+| `npm run prova` | A Prova do Cérebro, com os modelos da IA local de verdade: `MODELOS_DIR` aponta para a pasta dos arquivos |
 | `npm run build:prototype` | Gera a página única do protótipo em `dist-prototype/` |
 | `npm run test:prototype` | Abre a página pronta do protótipo, com o React servido daqui no lugar da CDN |
 | `npm run build:reader` | Só no Windows: compila o leitor de tela em `resources/bin/` |
@@ -574,6 +647,10 @@ src/main/       O lado do computador (Electron)
                   Copilot (download conferido), o calendário do Microsoft 365
                   e o diagnóstico
   calendar.ts     as reuniões: ler o calendário e avisar quando começam e acabam
+  brain.ts        quando o jardineiro trabalha: computador parado, e, para a IA
+                  local, na tomada, fora de reunião e com memória livre
+  local-ai/       a IA local: o processo à parte com o motor (node-llama-cpp),
+                  a lista dos arquivos conferidos e o que ela responde ao app
   images.ts       os prints guardados
   tray.ts         o ícone ao lado do relógio
   capture/        a captura: camada de clique, print, conversa com o leitor,
@@ -581,6 +658,7 @@ src/main/       O lado do computador (Electron)
 src/preload/    A única ponte entre cada janela e o computador
 native/reader/  O leitor de tela do Windows (C#), um programa pequeno à parte
 tests/unit/     Testes das regras, do motor e do arquivo de dados
+tests/eval/     A Prova do Cérebro, com os modelos da IA local de verdade
 tests/ui/       Testes das telas, no navegador (com exemplo e sem conexão)
 tests/desktop/  Testes que abrem o app de verdade
 tests/win/      Testes que só rodam no Windows, com o leitor de verdade
@@ -632,6 +710,13 @@ Três ideias sustentam o resto:
   que é uma mensagem é o TypeScript em `src/shared/capture/`, onde isso é testado.
 - **O print é o que não pode faltar; o texto é um bônus.** Se o leitor estiver
   ausente, bloqueado ou lento, a captura termina do mesmo jeito, só com o print.
+- **A IA local é o node-llama-cpp** (MIT), num `utilityProcess` do Electron à
+  parte, com prioridade baixa e metade dos núcleos, só na parte de processador
+  (sem placa de vídeo). O instalador leva só os binários do Windows x64 e as
+  bibliotecas do Visual C++ que eles usam. A resposta sai sempre em JSON, no
+  formato pedido; os vetores da busca são normalizados. Os testes usam um
+  modelo minúsculo (`tests/fixtures/tiny.gguf`, feito por
+  `scripts/make-tiny-gguf.py`) e um processo de mentira.
 
 ## Regras que o app segue
 
@@ -688,8 +773,14 @@ Três ideias sustentam o resto:
    para "confiança alta".
 22. Só vão para a IA as notas em uso que combinam com o pedido, dentro de um
    limite. Uma nota que cita um arquivo que não existe mais não vai.
-23. Tudo o que o Cérebro muda sozinho vai para o diário e pode ser desfeito.
-   Apagar uma nota apaga também as palavras dela do diário.
+23. Tudo o que o Cérebro muda sozinho vai para o diário e pode ser desfeito, e
+   o que você desfaz não é feito de novo. Apagar uma nota apaga também as
+   palavras dela do diário, e o motivo que a IA local deu.
+24. A IA local só trabalha com o computador parado, na tomada, fora de reunião e
+   com memória livre, e para quando você volta. Ela só compara duas notas por
+   vez, como dados: nunca sobe a confiança de uma nota, nunca reescreve uma nota
+   de confiança alta e só escreve com o que as duas já diziam. Nada sai do
+   computador.
 
 ## O que havia aqui antes
 

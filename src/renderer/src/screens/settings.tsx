@@ -2,8 +2,9 @@ import { Minus, Monitor, Moon, Plus, Sun } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { LocalAiChoice, LocalAiModel, LocalAiPurpose, Settings } from '@shared/domain';
+import { timeAgo } from '@shared/format/dates';
 import { aiPaused, automaticBudget } from '@shared/rules/auto';
-import { LOCAL_AI_FILES_PAGE, sizeLabel, wordsPerSecond } from '@shared/rules/local-ai';
+import { LOCAL_AI_FILES_PAGE, memoryToWork, sizeLabel, wordsPerSecond } from '@shared/rules/local-ai';
 import { shortcutFromPress } from '@shared/rules/shortcut';
 import { PRETEND_MEETING } from '@shared/sample/meetings';
 import { CaptureTestCard } from '@/components/capture-test';
@@ -333,7 +334,7 @@ function choiceLines(choice: LocalAiChoice): string[] {
 
 /** The local AI: its two models, bringing their files in, and "Testar". */
 function LocalAiPanel(): ReactNode {
-  const { api, snapshot, features } = useApp();
+  const { api, snapshot, features, now } = useApp();
   const ids = { search: useId(), gardener: useId(), how: useId() };
   const localAi = snapshot.localAi;
   if (!localAi || (!features.brain && !snapshot.isSampleData)) return null;
@@ -365,6 +366,18 @@ function LocalAiPanel(): ReactNode {
               <p className="text-sm text-muted-foreground">{hint}</p>
               <p className="mt-1 text-sm">{localAiStatus(model)}</p>
               {tested && <p className="text-sm text-muted-foreground">{tested}</p>}
+              {purpose === 'gardener' && model.model && (
+                <>
+                  <p className="text-sm text-muted-foreground">
+                    {t.settings.localAiNeeds(sizeLabel(memoryToWork(Math.max(model.model.bytes, localAi.search.model?.bytes ?? 0))))}
+                  </p>
+                  {localAi.lastRound && (
+                    <p className="text-sm text-muted-foreground">
+                      {t.settings.localAiLastRound(timeAgo(localAi.lastRound.at, now), localAi.lastRound.looked, localAi.lastRound.changed)}
+                    </p>
+                  )}
+                </>
+              )}
             </div>
             <div className="flex items-center gap-3">
               {model.model?.from === 'chosen' && (
@@ -398,6 +411,11 @@ function LocalAiPanel(): ReactNode {
           <Button disabled={busy || !anyModel} onClick={() => void api.testLocalAi()}>
             {t.settings.localAiTest}
           </Button>
+          {api.pretendLocalAiRound && snapshot.isSampleData ? (
+            <Button disabled={busy || !localAi.gardener.model} onClick={() => void api.pretendLocalAiRound?.()}>
+              {t.settings.pretendLocalAiRound}
+            </Button>
+          ) : null}
           <a href={LOCAL_AI_FILES_PAGE} target="_blank" rel="noreferrer" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
             {t.settings.localAiPage}
           </a>

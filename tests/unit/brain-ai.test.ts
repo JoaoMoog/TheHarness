@@ -298,6 +298,8 @@ describe('the gardener model, in the app', () => {
     expect(calls).toEqual(['a|b', 'release']);
     expect(engine.getSnapshot().brain.find((each) => each.id === 'b')).toMatchObject({ status: 'replaced', replacedBy: 'a' });
     expect(engine.getSnapshot().brainLog[0]).toMatchObject({ by: 'gardener', ai: true, reason: 'Dizem o mesmo.' });
+    // Ajustes says when it last worked, and what came of it.
+    expect(engine.getSnapshot().localAi?.lastRound).toEqual({ at: AT, looked: 1, changed: 1 });
   });
 
   it('stops at once when the person comes back, and still lets the process go', async () => {

@@ -1,10 +1,10 @@
 import type { HarnessApi, Snapshot } from '../api';
 import type { AppProblem, BrainNote, ConnectionId } from '../domain';
 import { fileOf } from '../rules/brain-file';
-import { pairsToCheck } from '../rules/brain-ai';
 import { brainPages } from '../rules/brain-pages';
 import { featuresOf } from '../rules/features';
-import { applyPairVerdict, brainFromOutside, checked, logSince, markMissing, tendNotes, withCounts, withUnreadable } from '../state/brain';
+import { VARIABLES } from '../rules/variables';
+import { brainFromOutside, checked, logSince, markMissing, tendNotes, withCounts, withUnreadable } from '../state/brain';
 import { interruptAll, setSecretPresence } from '../state/connected';
 import { focusTask, recoverFocus } from '../state/focus';
 import * as change from '../state/transitions';
@@ -15,9 +15,7 @@ import type { BrainLoaded, BrainStore } from './brain-store';
 import { boardActions } from './board';
 import { cardActions } from './cards';
 import { connectedActions } from './connected';
-import { localAiActions } from './local-ai';
-import { VARIABLES } from '../rules/variables';
-import { gardenerOn, meaningOn, noteText } from './meaning';
+import { localAiActions, localAiRound } from './local-ai';
 import { toPersisted, toSnapshot } from './persisted';
 import type { PersistedState } from './persisted';
 import { NotAvailableError } from './services';
@@ -405,20 +403,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       if (localAi && services.localAi) {
         const thinking = signal ?? AbortSignal.timeout(ROUND_TIMEOUT_MS);
         try {
-          // The search by meaning: the notes new or changed since the last time become vectors.
-          if (meaningOn(snapshot, services)) {
-            const active = snapshot.brain.filter((note) => note.status === 'active').map(noteText);
-            // What is not done now is done the next time the computer is idle.
-            await services.localAi.index(active, thinking).catch(() => undefined);
-          }
-          // The gardener's model looks at pairs of notes; each answer is applied as it comes.
-          if (gardenerOn(snapshot, services)) {
-            for (const pair of pairsToCheck(snapshot.brain, snapshot.brainLog, now().toISOString())) {
-              if (thinking.aborted) break;
-              const verdict = await services.localAi.judgePair(noteText(pair.a), noteText(pair.b), thinking).catch(() => null);
-              if (verdict) update(applyPairVerdict(snapshot, pair, verdict, context()));
-            }
-          }
+          await localAiRound({ read: () => snapshot, write: update, services, context, now }, thinking);
         } finally {
           // The round is over: the process and its memory go now.
           services.localAi.release();

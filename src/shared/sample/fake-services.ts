@@ -11,6 +11,7 @@ import type {
   Services,
 } from '../engine/services';
 import { ConnectError } from '../engine/services';
+import { stemsOf } from '../rules/brain';
 import { SMALL_WORDS, plainWords } from '../rules/naming';
 import { suggestTitle } from '../rules/request';
 import { sampleMeetings } from './meetings';
@@ -408,7 +409,7 @@ function pretendLocalAi(delay: number, ready: FakeServicesOptions['localAi'] = {
     // with "agora" in one of them, the newer says otherwise.
     async judgePair(a, b) {
       if (!here.gardener) return null;
-      const words = (text: string): Set<string> => new Set(plainWords(text).filter((word) => word.length > 3));
+      const words = (text: string): Set<string> => new Set(stemsOf(text).filter((stem) => stem.length > 2));
       const left = words(a.text);
       const right = words(b.text);
       const shared = [...left].filter((word) => right.has(word)).length / Math.max(1, Math.min(left.size, right.size));

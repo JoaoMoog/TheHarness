@@ -246,6 +246,11 @@ export interface HarnessApi {
   saveDiagnostics?(): Promise<void>;
   /** Opens the second brain's folder, where each note is a Markdown file. Only in the desktop app. */
   openBrainFolder?(): Promise<void>;
+  /**
+   * One round of the local AI now, without waiting for the computer to rest.
+   * Only in the prototype: the app does it by itself while the computer rests.
+   */
+  pretendLocalAiRound?(): Promise<void>;
   removeSystem(id: string): Promise<void>;
 
   /* Ajustes › Administração. */

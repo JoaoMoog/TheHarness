@@ -196,6 +196,21 @@ function sampleBrain(now: Date): BrainNote[] {
       updatedAt: minutesAgo(now, 180),
       uses: 0,
     },
+    // The same as nt-5, said by someone else: the local AI makes them one ("Simular uma rodada da IA local").
+    {
+      id: 'nt-10',
+      text: 'A homologação do Portal fica fora do ar às 22h, por causa do backup do banco.',
+      kind: 'how-it-works',
+      systemId: PORTAL,
+      repositoryIds: [],
+      paths: [],
+      source: { kind: 'message', by: 'Carlos Lima' },
+      trust: 'low',
+      status: 'active',
+      createdAt: moment(now, -1, 9, 30),
+      updatedAt: moment(now, -1, 9, 30),
+      uses: 0,
+    },
     {
       id: 'nt-9',
       text: 'O Approver usava uma fila do RabbitMQ para mandar as aprovações.',
@@ -222,6 +237,7 @@ function sampleBrainLog(now: Date, notes: readonly BrainNote[]): BrainEvent[] {
   return [
     event('be-7', minutesAgo(now, 180), { action: 'review', by: 'judge', why: 'Discorda de uma nota em que confio mais: fica para você conferir.', noteId: 'nt-8', after: file('nt-8') }),
     event('be-6', moment(now, -1, 16, 40), { action: 'added', by: 'judge', why: 'Aprendi com a IA lendo o código.', noteId: 'nt-6', after: file('nt-6') }),
+    event('be-8', moment(now, -1, 9, 30), { action: 'added', by: 'judge', why: 'Aprendi com a mensagem de Carlos Lima.', noteId: 'nt-10', after: file('nt-10') }),
     event('be-5', moment(now, -2, 10, 16), { action: 'discarded', by: 'judge', why: 'Não guardei: era coisa do dia ou do andamento da tarefa.', text: 'Hoje a homologação está mais lenta que o normal.' }),
     event('be-4', moment(now, -2, 10, 15), { action: 'added', by: 'judge', why: 'Aprendi com a mensagem de Marina Duarte.', noteId: 'nt-5', after: file('nt-5') }),
     event('be-3', moment(now, -2, 10, 15), { action: 'discarded', by: 'judge', why: 'Não guardei: tinha dado pessoal (CPF, telefone ou e-mail).' }),

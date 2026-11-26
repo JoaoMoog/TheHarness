@@ -824,4 +824,14 @@ export interface LocalAiState {
   testing?: boolean;
   /** What came of the last "Escolher arquivos", until the next one. */
   chosen?: LocalAiChoice;
+  /** The last time the gardener's model worked, since the app opened. */
+  lastRound?: LocalAiRound;
+}
+
+export interface LocalAiRound {
+  at: string;
+  /** Pairs of notes it looked at for the first time. */
+  looked: number;
+  /** Of those, the ones that changed something (each one can be undone). */
+  changed: number;
 }

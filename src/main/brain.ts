@@ -1,6 +1,7 @@
 import { freemem } from 'node:os';
 import { powerMonitor } from 'electron';
 import { meetingAt } from '@shared/rules/calendar';
+import { memoryToWork } from '@shared/rules/local-ai';
 import { data } from './data';
 
 /**
@@ -26,8 +27,6 @@ const AT_MOST_EVERY_MS = 60 * 60_000;
 const WATCH_EVERY_MS = 2_000;
 /** Idle for less than this, in seconds: the person is back. */
 const BACK_S = 10;
-/** Free memory the computer keeps for everything else while a model is loaded. */
-const MEMORY_SPARE = 1.5 * 1024 ** 3;
 
 export interface ThinkState {
   onBattery: boolean;
@@ -39,7 +38,7 @@ export interface ThinkState {
 
 /** True when the local AI may work now. */
 export function mayThink(state: ThinkState): boolean {
-  return !state.onBattery && !state.inMeeting && state.modelBytes > 0 && state.freeBytes >= state.modelBytes + MEMORY_SPARE;
+  return !state.onBattery && !state.inMeeting && state.modelBytes > 0 && state.freeBytes >= memoryToWork(state.modelBytes);
 }
 
 /** The computer as it is now. */

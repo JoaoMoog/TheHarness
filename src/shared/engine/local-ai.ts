@@ -1,5 +1,9 @@
 import type { HarnessApi, Snapshot } from '../api';
-import type { LocalAiModel, LocalAiState } from '../domain';
+import type { LocalAiModel, LocalAiRound, LocalAiState } from '../domain';
+import { pairsToCheck } from '../rules/brain-ai';
+import { applyPairVerdict } from '../state/brain';
+import type { ChangeContext } from '../state/transitions';
+import { gardenerOn, meaningOn, noteText } from './meaning';
 import { NotAvailableError, isAbort } from './services';
 import type { LocalAiService, Services } from './services';
 
@@ -22,6 +26,48 @@ export type LocalAiActions = Pick<HarnessApi, 'chooseLocalAiFiles' | 'cancelLoca
 };
 
 const NOTHING: LocalAiState = { search: {}, gardener: {} };
+
+export interface LocalAiRoundHost extends LocalAiHost {
+  context(): ChangeContext;
+  now(): Date;
+}
+
+/**
+ * One round of the local AI while the computer rests: the notes new or
+ * changed since the last time become vectors (the search by meaning), then
+ * the gardener's model looks at pairs of notes, and each answer is applied
+ * as it comes, each one with Desfazer. The signal stops it at once (the
+ * person came back). Written once for the app and the prototype.
+ */
+export async function localAiRound(host: LocalAiRoundHost, signal: AbortSignal): Promise<void> {
+  const { read, write, services } = host;
+  const service = services.localAi;
+  if (!service) return;
+  if (meaningOn(read(), services)) {
+    const active = read().brain.filter((note) => note.status === 'active').map(noteText);
+    // What is not done now is done the next time the computer is idle.
+    await service.index(active, signal).catch(() => undefined);
+  }
+  if (!gardenerOn(read(), services)) return;
+  const round: LocalAiRound = { at: host.now().toISOString(), looked: 0, changed: 0 };
+  try {
+    for (const pair of pairsToCheck(read().brain, read().brainLog, round.at)) {
+      if (signal.aborted) break;
+      const verdict = await service.judgePair(noteText(pair.a), noteText(pair.b), signal).catch(() => null);
+      if (!verdict) continue;
+      round.looked += 1;
+      const before = read();
+      const after = applyPairVerdict(before, pair, verdict, host.context());
+      if (after === before) continue;
+      write(after);
+      round.changed += 1;
+    }
+  } finally {
+    // Ajustes says when it last worked, and what came of it.
+    const snapshot = read();
+    write({ ...snapshot, localAi: { ...(snapshot.localAi ?? NOTHING), lastRound: round } });
+  }
+}
 
 export function localAiActions(host: LocalAiHost): LocalAiActions {
   const { read, write, services } = host;
