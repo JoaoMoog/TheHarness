@@ -34,5 +34,12 @@ export const dataDir = (): string => join(base(), 'dados');
  */
 export const motorDir = (): string => join(base(), 'motor', 'copilot');
 
+/**
+ * Where the local AI's model files are kept, once checked. Not in "dados"
+ * either: they are big (up to 3.4 GB), never the person's, and stay out of the
+ * backups.
+ */
+export const localAiDir = (): string => join(base(), 'ia-local');
+
 /** One folder per capture, kept so a problem can be looked into afterwards. */
 export const diagnosticsDir = (): string => join(dataDir(), 'diagnostico');

@@ -14,6 +14,7 @@ import type { BrainLoaded, BrainStore } from './brain-store';
 import { boardActions } from './board';
 import { cardActions } from './cards';
 import { connectedActions } from './connected';
+import { localAiActions } from './local-ai';
 import { toPersisted, toSnapshot } from './persisted';
 import type { PersistedState } from './persisted';
 import { NotAvailableError } from './services';
@@ -237,6 +238,12 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     arrived: (taskIds) => automatic.cardsArrived(taskIds),
     kept: () => saving,
   });
+  // The local AI: its files and "Testar". What is on the computer is read at once.
+  const localAi = localAiActions({ read: () => snapshot, write: update, services });
+  if (services.localAi) {
+    update({ ...snapshot, localAi: { search: {}, gardener: {} } });
+    void localAi.refresh().catch(fail);
+  }
   // What the app writes on the person's cards: their state, hours and "onde parei".
   const board = boardActions({ read: () => snapshot, write: update, context, services, kept: () => saving });
   /** Whatever waits for a card goes now; what cannot, waits for the next time. */
@@ -336,6 +343,10 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       connected.dispose();
     },
     ...cards,
+    chooseLocalAiFiles: localAi.chooseLocalAiFiles,
+    cancelLocalAi: localAi.cancelLocalAi,
+    removeLocalAi: localAi.removeLocalAi,
+    testLocalAi: localAi.testLocalAi,
     // Each reading of the cards is also when what waits for them goes.
     refreshCards: () => cards.refreshCards().finally(sendToCards),
 

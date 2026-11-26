@@ -1,8 +1,9 @@
 import { Minus, Monitor, Moon, Plus, Sun } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
-import type { Settings } from '@shared/domain';
+import type { LocalAiChoice, LocalAiModel, LocalAiPurpose, Settings } from '@shared/domain';
 import { aiPaused, automaticBudget } from '@shared/rules/auto';
+import { LOCAL_AI_FILES_PAGE, sizeLabel, wordsPerSecond } from '@shared/rules/local-ai';
 import { shortcutFromPress } from '@shared/rules/shortcut';
 import { PRETEND_MEETING } from '@shared/sample/meetings';
 import { CaptureTestCard } from '@/components/capture-test';
@@ -303,6 +304,137 @@ function BrainPanel(): ReactNode {
   );
 }
 
+/** What one model of the local AI is: there or not, from where, and how its last "Testar" went. */
+function localAiStatus(model: LocalAiModel): string {
+  if (model.model?.from === 'variable') return t.settings.localAiFromVariable(model.model.name);
+  if (model.model) return t.settings.localAiReady(model.model.name, sizeLabel(model.model.bytes));
+  if (model.badVariable) return t.settings.localAiBadVariable(model.badVariable);
+  return t.settings.localAiMissing;
+}
+
+function localAiTested(purpose: LocalAiPurpose, model: LocalAiModel): string | null {
+  const test = model.test;
+  if (!test) return null;
+  if (!test.ok) return t.settings.localAiTested.problem[test.problem ?? 'crashed'];
+  const seconds = test.loadSeconds ?? 0;
+  const speed = test.perSecond ?? 0;
+  return purpose === 'search' ? t.settings.localAiTested.search(seconds, speed) : t.settings.localAiTested.gardener(seconds, wordsPerSecond(speed));
+}
+
+/** What came of "Escolher arquivos", in a few lines. */
+function choiceLines(choice: LocalAiChoice): string[] {
+  const lines: string[] = [];
+  if (choice.kept.length > 0) lines.push(t.settings.localAiChosen.kept(choice.kept));
+  for (const missing of choice.incomplete) lines.push(t.settings.localAiChosen.incomplete(missing.model, missing.missing, missing.of));
+  if (choice.unknown.length > 0) lines.push(t.settings.localAiChosen.unknown(choice.unknown));
+  if (choice.noSpace) lines.push(t.settings.localAiChosen.noSpace(sizeLabel(choice.noSpace.needed), sizeLabel(choice.noSpace.free)));
+  return lines.length > 0 ? lines : [t.settings.localAiChosen.nothing];
+}
+
+/** The local AI: its two models, bringing their files in, and "Testar". */
+function LocalAiPanel(): ReactNode {
+  const { api, snapshot, features } = useApp();
+  const ids = { search: useId(), gardener: useId(), how: useId() };
+  const localAi = snapshot.localAi;
+  if (!localAi || (!features.brain && !snapshot.isSampleData)) return null;
+  const settings = snapshot.settings;
+  const checking = localAi.checking;
+  const busy = checking !== undefined || localAi.testing === true;
+  const anyModel = Boolean(localAi.search.model || localAi.gardener.model);
+  const rows: Array<{ purpose: LocalAiPurpose; title: string; hint: string }> = [
+    { purpose: 'search', title: t.settings.localAiSearch, hint: t.settings.localAiSearchHint },
+    { purpose: 'gardener', title: t.settings.localAiGardener, hint: t.settings.localAiGardenerHint },
+  ];
+  return (
+    <Panel aria-labelledby="local-ai-title" className="max-w-3xl divide-y divide-border">
+      <header className="px-5 pt-4 pb-3">
+        <h2 id="local-ai-title" className="font-heading text-base font-semibold">
+          {t.settings.localAi}
+        </h2>
+        <p className="text-sm text-muted-foreground">{t.settings.localAiHint}</p>
+      </header>
+      {rows.map(({ purpose, title, hint }) => {
+        const model = localAi[purpose];
+        const tested = localAiTested(purpose, model);
+        return (
+          <div key={purpose} className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3 px-5 py-4">
+            <div className="min-w-0 flex-1 basis-64">
+              <h3 id={ids[purpose]} className="font-sans text-[0.9375rem] font-semibold">
+                {title}
+              </h3>
+              <p className="text-sm text-muted-foreground">{hint}</p>
+              <p className="mt-1 text-sm">{localAiStatus(model)}</p>
+              {tested && <p className="text-sm text-muted-foreground">{tested}</p>}
+            </div>
+            <div className="flex items-center gap-3">
+              {model.model?.from === 'chosen' && (
+                <Button variant="ghost" size="sm" disabled={busy} onClick={() => void api.removeLocalAi(purpose)}>
+                  {t.settings.localAiRemove(model.model.name)}
+                </Button>
+              )}
+              <Switch
+                checked={Boolean(model.model) && settings.localAi[purpose]}
+                disabled={!model.model}
+                onChange={(on) => void api.saveSettings({ localAi: { ...settings.localAi, [purpose]: on } })}
+                labelledBy={ids[purpose]}
+              />
+            </div>
+          </div>
+        );
+      })}
+      <div className="space-y-3 px-5 py-4">
+        <h3 id={ids.how} className="font-sans text-[0.9375rem] font-semibold">
+          {t.settings.localAiHow}
+        </h3>
+        <ol aria-labelledby={ids.how} className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+          {t.settings.localAiSteps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="primary" disabled={busy} onClick={() => void api.chooseLocalAiFiles()}>
+            {t.settings.localAiChoose}
+          </Button>
+          <Button disabled={busy || !anyModel} onClick={() => void api.testLocalAi()}>
+            {t.settings.localAiTest}
+          </Button>
+          <a href={LOCAL_AI_FILES_PAGE} target="_blank" rel="noreferrer" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+            {t.settings.localAiPage}
+          </a>
+        </div>
+        {checking !== undefined && (
+          <div className="flex items-center gap-3">
+            <Progress value={checking} aria-label={t.settings.localAiChecking(checking)} className="max-w-sm" />
+            <span className="text-sm" role="status">
+              {t.settings.localAiChecking(checking)}
+            </span>
+            <Button variant="ghost" size="sm" onClick={() => void api.cancelLocalAi()}>
+              {t.settings.localAiStop}
+            </Button>
+          </div>
+        )}
+        {localAi.testing && (
+          <div className="flex items-center gap-3">
+            <span className="text-sm" role="status">
+              {t.settings.localAiTesting}
+            </span>
+            <Button variant="ghost" size="sm" onClick={() => void api.cancelLocalAi()}>
+              {t.settings.localAiStop}
+            </Button>
+          </div>
+        )}
+        {localAi.chosen && checking === undefined && (
+          <ul aria-live="polite" className="space-y-1 text-sm">
+            {choiceLines(localAi.chosen).map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
 function GeneralSettings(): ReactNode {
   const { api, snapshot, features } = useApp();
   const [theme, setTheme] = useThemeChoice();
@@ -319,6 +451,7 @@ function GeneralSettings(): ReactNode {
       <AutomaticPanel />
       <CurrentTaskPanel />
       <BrainPanel />
+      <LocalAiPanel />
       <CaptureTestCard />
       <Panel className="max-w-3xl divide-y divide-border">
         <Row title={t.settings.appearance} hint={t.settings.themeHint}>

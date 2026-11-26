@@ -1,0 +1,107 @@
+// The checked copy of the local AI's model files, for the networks where
+// huggingface.co is blocked: downloads each file of the catalog
+// (src/main/local-ai/modelos.json) at its pinned revision, checks every part
+// and the whole against the catalog's fingerprints (sha256), and writes the
+// parts (under 2 GiB each, GitHub's limit for a release file), SHA256SUMS and
+// LEIA-ME.md into a folder. Run by .github/workflows/modelos.yml.
+//
+//   node scripts/modelos-release.mjs <folder>          download, check, split
+//   node scripts/modelos-release.mjs --sums            print the SHA256SUMS the catalog expects
+import { createHash } from 'node:crypto';
+import { createWriteStream } from 'node:fs';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { once } from 'node:events';
+import { join } from 'node:path';
+
+const catalog = JSON.parse(await readFile(new URL('../src/main/local-ai/modelos.json', import.meta.url), 'utf8'));
+
+/** The names of a model's files in the release: its own name, or one per part. */
+const partNames = (model) =>
+  model.parts.length === 1 ? [model.file] : model.parts.map((_, index) => `${model.file}.parte-${index + 1}-de-${model.parts.length}`);
+
+const sums = () =>
+  catalog.models.flatMap((model) => partNames(model).map((name, index) => `${model.parts[index].sha256}  ${name}`)).join('\n') + '\n';
+
+if (process.argv[2] === '--sums') {
+  process.stdout.write(sums());
+  process.exit(0);
+}
+
+const out = process.argv[2];
+if (!out) {
+  console.error('usage: modelos-release.mjs <folder> | --sums');
+  process.exit(2);
+}
+await mkdir(out, { recursive: true });
+
+const close = (stream) => new Promise((resolve, reject) => stream.end((error) => (error ? reject(error) : resolve())));
+const check = (got, expected, what) => {
+  if (got !== expected) throw new Error(`${what}: sha256 ${got}, expected ${expected}`);
+  console.log(`${what}: ok`);
+};
+
+for (const model of catalog.models) {
+  const url = `https://huggingface.co/${model.source.repo}/resolve/${model.source.revision}/${model.file}`;
+  const response = await fetch(url);
+  if (!response.ok || !response.body) throw new Error(`${model.file}: ${response.status} ${response.statusText}`);
+  const names = partNames(model);
+  const whole = createHash('sha256');
+  let index = 0;
+  let inPart = 0;
+  let part = createHash('sha256');
+  let file = createWriteStream(join(out, names[0]));
+  for await (const chunk of response.body) {
+    let offset = 0;
+    while (offset < chunk.length) {
+      if (index >= model.parts.length) throw new Error(`${model.file}: longer than ${model.bytes} bytes`);
+      const piece = chunk.subarray(offset, offset + (model.parts[index].bytes - inPart));
+      whole.update(piece);
+      part.update(piece);
+      if (!file.write(piece)) await once(file, 'drain');
+      inPart += piece.length;
+      offset += piece.length;
+      if (inPart === model.parts[index].bytes) {
+        await close(file);
+        check(part.digest('hex'), model.parts[index].sha256, names[index]);
+        index += 1;
+        inPart = 0;
+        part = createHash('sha256');
+        if (index < model.parts.length) file = createWriteStream(join(out, names[index]));
+      }
+    }
+  }
+  if (index !== model.parts.length) throw new Error(`${model.file}: shorter than ${model.bytes} bytes`);
+  check(whole.digest('hex'), model.sha256, model.file);
+}
+
+await writeFile(join(out, 'SHA256SUMS'), sums());
+
+const gb = (bytes) => `${(bytes / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} GB`;
+const purpose = { search: 'Busca por sentido', gardener: 'IA do jardineiro' };
+const readme = [
+  '# IA local do Harness: arquivos conferidos',
+  '',
+  'Cópia dos arquivos da IA local, para redes em que o huggingface.co é bloqueado.',
+  'Cada arquivo foi baixado do huggingface.co na revisão fixada, e conferido pela impressão digital (sha256).',
+  '',
+  '## Como usar',
+  '',
+  '1. Baixe os arquivos do que você quer usar. Do modelo dividido em partes, baixe todas.',
+  '2. No Harness, em Ajustes › Geral › IA local, clique em "Escolher arquivos" e marque todos de uma vez.',
+  '3. O app reconhece cada arquivo pelo conteúdo, confere, junta as partes e guarda.',
+  '',
+  '## Arquivos',
+  '',
+  '| Para quê | Modelo | Tamanho | Arquivos | Origem | Licença |',
+  '|---|---|---|---|---|---|',
+  ...catalog.models.map(
+    (model) =>
+      `| ${purpose[model.purpose]} | ${model.name} | ${gb(model.bytes)} | ${partNames(model).join('<br>')} | [${model.source.repo}](https://huggingface.co/${model.source.repo}/tree/${model.source.revision}) | ${model.source.license} |`,
+  ),
+  '',
+  'Os modelos são distribuídos sob a licença Apache 2.0 (o texto está em LICENSE-Apache-2.0.txt), sem alteração.',
+  'As impressões digitais de cada arquivo estão em SHA256SUMS.',
+  '',
+].join('\n');
+await writeFile(join(out, 'LEIA-ME.md'), readme);
+console.log('done');

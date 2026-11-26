@@ -103,7 +103,7 @@ test.describe('Ajustes › Administração', () => {
     await page.goto('/#ajustes');
     await page.getByRole('tab', { name: 'Administração' }).click();
     const panel = page.getByRole('tabpanel', { name: 'Administração' });
-    await expect(panel.getByRole('heading', { level: 2 })).toHaveText(['Variáveis', 'Azure DevOps', 'Repositórios', 'GitHub Copilot', 'Microsoft 365', 'Rede']);
+    await expect(panel.getByRole('heading', { level: 2 })).toHaveText(['Variáveis', 'Azure DevOps', 'Repositórios', 'GitHub Copilot', 'Microsoft 365', 'IA local', 'Rede']);
 
     const org = panel.getByRole('textbox', { name: /Endereço da organização/ });
     await expect(org).toHaveValue('https://dev.azure.com/empresa');
@@ -283,5 +283,33 @@ test.describe('your cards in Azure', () => {
     await page.getByRole('navigation').getByRole('link', { name: 'Tarefas' }).click();
     await page.getByRole('button', { name: 'Atualizar cards' }).click();
     await expect(page.getByRole('status')).toContainText('Cards atualizados.');
+  });
+});
+
+test.describe('the local AI', () => {
+  test('its files are chosen, checked and kept; "Testar" says how fast each model is; a model can be deleted', async ({ page }) => {
+    await page.goto('/#ajustes');
+    const panel = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'IA local', exact: true }) });
+    await expect(panel.getByText('Pronta: Qwen3-Embedding 0.6B, 639 MB.')).toBeVisible();
+    await expect(panel.getByText('Falta o arquivo.')).toBeVisible();
+    await expect(panel.getByRole('switch', { name: 'IA do jardineiro' })).toBeDisabled();
+    await expect(panel.getByRole('link', { name: 'Abrir a página dos arquivos' })).toHaveAttribute('href', /github\.com\/.+\/releases/);
+
+    await panel.getByRole('button', { name: 'Escolher arquivos' }).click();
+    await expect(panel.getByRole('status')).toContainText('Conferindo os arquivos');
+    await expect(panel.getByText('Pronto: Qwen3.5 4B.')).toBeVisible();
+    await expect(panel.getByText('Pronta: Qwen3.5 4B, 2,7 GB.')).toBeVisible();
+    await expect(panel.getByRole('switch', { name: 'IA do jardineiro' })).toBeChecked();
+
+    await panel.getByRole('button', { name: 'Testar' }).click();
+    await expect(panel.getByText('Carregou em 1,2 s e lê 9 textos por segundo.')).toBeVisible();
+    await expect(panel.getByText('Carregou em 2,4 s e escreve cerca de 1,7 palavras por segundo.')).toBeVisible();
+
+    // Turned off, it stays on the computer and does nothing.
+    await panel.getByRole('switch', { name: 'IA do jardineiro' }).click();
+    await expect(panel.getByRole('switch', { name: 'IA do jardineiro' })).not.toBeChecked();
+
+    await panel.getByRole('button', { name: 'Apagar Qwen3.5 4B' }).click();
+    await expect(panel.getByText('Falta o arquivo.')).toBeVisible();
   });
 });

@@ -8,6 +8,7 @@ import type {
   EnvironmentId,
   FindingSection,
   InboxSource,
+  LocalAiEngineProblem,
   PrevalidationProblem,
   PromotionStatus,
   ReviewStatus,
@@ -1031,6 +1032,7 @@ export const t = {
       repos: 'Repositórios',
       copilot: 'GitHub Copilot',
       microsoft: 'Microsoft 365',
+      'local-ai': 'IA local',
       network: 'Rede',
     } satisfies Record<VariableGroup, string>,
     label: {
@@ -1045,6 +1047,8 @@ export const t = {
       COPILOT_LIMITE_DIA: 'Limite por dia no Automático',
       GITHUB_HOST: 'GitHub da empresa',
       M365_CLIENT_ID: 'ID do aplicativo do Microsoft 365',
+      IA_LOCAL_MODELO: 'Modelo do jardineiro',
+      IA_LOCAL_BUSCA: 'Modelo da busca por sentido',
       HTTPS_PROXY: 'Proxy',
     } as Record<string, string>,
     hint: {
@@ -1062,6 +1066,9 @@ export const t = {
       GITHUB_HOST: 'Só se a empresa usa o GitHub com domínio próprio (ghe.com).',
       M365_CLIENT_ID:
         'O ID do aplicativo que a TI cadastrou para o Harness ler o seu calendário (Application ID). O diretório é o mesmo do Azure (AZURE_TENANT_ID); sem ele, vale a sua conta da empresa.',
+      IA_LOCAL_MODELO:
+        'Só se a TI deixou o modelo numa pasta: o caminho do arquivo .gguf. O app usa o arquivo onde ele está, sem copiar. Sem isto, use "Escolher arquivos" em Ajustes › Geral.',
+      IA_LOCAL_BUSCA: 'Como o de cima, para o modelo da busca por sentido.',
       HTTPS_PROXY: 'Só se o proxy do Windows não bastar. Pode ter usuário e senha: fica cifrado.',
     } as Record<string, string>,
     auto: 'automático',
@@ -1419,5 +1426,54 @@ export const t = {
     learnFromMessages: 'Aprender com mensagens de outras pessoas',
     learnFromMessagesHint:
       'Guarda fatos de trabalho das mensagens (por exemplo, "a homologação cai às 22h"), dizendo quem falou e como não confirmados até darem certo. Nada pessoal.',
+
+    localAi: 'IA local',
+    localAiHint:
+      'Roda neste computador, de graça, e nada sai daqui. Acha notas do Cérebro pelo sentido e ajuda o jardineiro, só com o computador parado e na tomada.',
+    localAiSearch: 'Busca por sentido',
+    localAiSearchHint: 'Acha notas pelo sentido, não só pelas palavras: "estorno" acha "devolução".',
+    localAiGardener: 'IA do jardineiro',
+    localAiGardenerHint:
+      'Com o computador parado, compara notas parecidas: junta as repetidas e manda para "Para conferir" as que discordam. Tudo com Desfazer.',
+    localAiMissing: 'Falta o arquivo.',
+    localAiReady: (name: string, size: string) => `Pronta: ${name}, ${size}.`,
+    localAiFromVariable: (name: string) => `Pronta: ${name}, indicado em Administração.`,
+    localAiBadVariable: (path: string) => `O arquivo indicado em Administração não é um modelo: ${path}`,
+    localAiHow: 'Como trazer os arquivos',
+    localAiSteps: [
+      'Baixe os arquivos na página da IA local no GitHub, já logado. O huggingface.co é bloqueado em algumas redes, como a do banco.',
+      'Clique em "Escolher arquivos" e marque todos de uma vez, as partes também. O app reconhece cada arquivo, confere e junta as partes.',
+    ],
+    localAiPage: 'Abrir a página dos arquivos',
+    localAiChoose: 'Escolher arquivos',
+    localAiChecking: (percent: number) => `Conferindo os arquivos: ${percent}%`,
+    localAiStop: 'Parar',
+    localAiTest: 'Testar',
+    localAiTesting: 'Testando: carregando cada modelo…',
+    localAiRemove: (name: string) => `Apagar ${name}`,
+    localAiUse: 'Usar',
+    localAiPickTitle: 'Escolha os arquivos da IA local',
+    localAiPickButton: 'Usar estes arquivos',
+    localAiChosen: {
+      kept: (names: readonly string[]) => `Pronto: ${names.join(' e ')}.`,
+      unknown: (names: readonly string[]) => `Não são arquivos da IA local: ${names.join(', ')}.`,
+      incomplete: (model: string, missing: readonly number[], of: number) =>
+        `Do ${model}, ${missing.length === 1 ? 'falta a parte' : 'faltam as partes'} ${missing.join(' e ')} de ${of}.`,
+      noSpace: (needed: string, free: string) => `Falta espaço no disco: precisa de ${needed}, e há ${free} livres.`,
+      nothing: 'Nenhum arquivo novo.',
+    },
+    localAiTested: {
+      search: (seconds: number, perSecond: number) =>
+        `Carregou em ${seconds.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s e lê ${perSecond.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} textos por segundo.`,
+      gardener: (seconds: number, words: number) =>
+        `Carregou em ${seconds.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s e escreve cerca de ${words.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} palavras por segundo.`,
+      problem: {
+        'missing-runtime': 'O motor da IA local não abriu neste computador. O antivírus pode ter bloqueado: peça à TI para liberar o Harness.',
+        'no-memory': 'Falta memória livre para este modelo. Feche alguns programas e teste de novo.',
+        'bad-file': 'O arquivo do modelo não abriu. Escolha os arquivos de novo.',
+        crashed: 'O motor da IA local parou no meio. Teste de novo; se repetir, me conte.',
+        timeout: 'Demorou demais e foi parado.',
+      } satisfies Record<LocalAiEngineProblem, string>,
+    },
   },
 } as const;

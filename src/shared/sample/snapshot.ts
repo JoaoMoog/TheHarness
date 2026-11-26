@@ -953,6 +953,7 @@ export function buildSampleSnapshot(now: Date): Snapshot {
       workday: { start: '09:00', end: '18:00' },
       learnAlone: true,
       learnFromMessages: true,
+      localAi: { search: true, gardener: true },
     },
     variables: variablesOf(
       {

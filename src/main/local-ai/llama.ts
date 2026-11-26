@@ -189,8 +189,7 @@ export function openLlama(options: { threads?: number } = {}): LlamaWork {
         session.dispose({ disposeSequence: false });
         await current.sequence.clearHistory();
       }
-      const answer = grammar.parse(text);
-      return { answer, tokens: current.model.tokenize(text).length, seconds: (performance.now() - started) / 1000 };
+      return { answer: readAnswer(grammar, text), tokens: current.model.tokenize(text).length, seconds: (performance.now() - started) / 1000 };
     },
 
     async dispose() {
@@ -202,6 +201,24 @@ export function openLlama(options: { threads?: number } = {}): LlamaWork {
       if (was) await (await was.catch(() => null))?.dispose();
     },
   };
+}
+
+/**
+ * The answer as JSON. The grammar already held its shape; the engine's own
+ * check counts some characters twice (an emoji is two in JavaScript) and would
+ * refuse a good answer over a length limit, so lengths are left to whoever
+ * asked. An answer cut short by its limit of tokens is not JSON at all.
+ */
+function readAnswer(grammar: JsonGrammar, text: string): unknown {
+  try {
+    return grammar.parse(text);
+  } catch {
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      throw new WorkError('crashed', `the answer was cut short: ${text.slice(0, 120)}`);
+    }
+  }
 }
 
 /** A vector of length 1, so comparing two of them is a plain dot product. */

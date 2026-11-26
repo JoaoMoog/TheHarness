@@ -1,11 +1,17 @@
+import { readFileSync } from 'node:fs';
 import { appendFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { app, session, shell } from 'electron';
+import { BrowserWindow, app, dialog, session, shell } from 'electron';
+import type { OpenDialogOptions } from 'electron';
 import type { Services } from '@shared/engine/services';
 import { variableValue } from '@shared/rules/variables';
 import { createFakeServices } from '@shared/sample/fake-services';
+import { t } from '@shared/textos';
 import { data } from '../data';
-import { dataDir, motorDir } from '../paths';
+import { createLocalAiService } from '../local-ai/service';
+import type { ModelCatalog } from '../local-ai/models';
+import { forkLocalAi } from '../local-ai/utility';
+import { dataDir, localAiDir, motorDir } from '../paths';
 import { createAzCli, findAz, runAz } from './az';
 import type { Runner } from './az';
 import { createAzureService } from './azure';
@@ -65,6 +71,29 @@ const variable = (name: string): string | undefined => {
     return undefined;
   }
 };
+
+/**
+ * The local AI's files, chosen by the person in the system's window. Under
+ * test, HARNESS_PICK_FILES (a JSON list of paths) stands in for the window,
+ * and HARNESS_LOCAL_AI_CATALOG for the catalog (the tests' tiny model).
+ */
+async function pickModelFiles(): Promise<string[]> {
+  const given = isTest ? process.env['HARNESS_PICK_FILES'] : undefined;
+  if (given !== undefined) return JSON.parse(given) as string[];
+  const options: OpenDialogOptions = {
+    title: t.settings.localAiPickTitle,
+    buttonLabel: t.settings.localAiPickButton,
+    properties: ['openFile', 'multiSelections'],
+  };
+  const window = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+  const result = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options);
+  return result.canceled ? [] : result.filePaths;
+}
+
+function testCatalog(): ModelCatalog | undefined {
+  const path = isTest ? process.env['HARNESS_LOCAL_AI_CATALOG'] : undefined;
+  return path ? (JSON.parse(readFileSync(path, 'utf8')) as ModelCatalog) : undefined;
+}
 
 /** Under test no browser opens: the address is written down for the test to read. */
 async function openInBrowser(url: string): Promise<void> {
@@ -172,6 +201,14 @@ export function createServices(secrets: Secrets | null): Services {
         },
       },
       note: ({ url, ...rest }) => note('microsoft 365', { url: maskUrl(String(url)), ...rest }),
+    }),
+    // The local AI: its files in a folder of their own, its models in a process of their own.
+    localAi: createLocalAiService({
+      dir: localAiDir,
+      variable: (purpose) => variable(purpose === 'search' ? 'IA_LOCAL_BUSCA' : 'IA_LOCAL_MODELO'),
+      pickFiles: pickModelFiles,
+      fork: () => forkLocalAi(),
+      catalog: testCatalog(),
     }),
     // HARNESS_FAKE_AI_MS: how long each pretend step takes, for a test that needs time in between.
     ai: pretendAi ? createFakeServices({ delayMs: Number(process.env['HARNESS_FAKE_AI_MS']) || 300, projects: () => [] }).ai : copilot,

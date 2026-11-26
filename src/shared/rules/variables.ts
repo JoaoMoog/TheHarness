@@ -11,7 +11,7 @@ import type { Variable } from '../domain';
  */
 
 export type VariableKind = 'url' | 'org' | 'guid' | 'folder' | 'file' | 'text' | 'number' | 'secret';
-export type VariableGroup = 'azure' | 'repos' | 'copilot' | 'microsoft' | 'network';
+export type VariableGroup = 'azure' | 'repos' | 'copilot' | 'microsoft' | 'local-ai' | 'network';
 
 export interface VariableDef {
   name: string;
@@ -41,10 +41,13 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'GITHUB_HOST', group: 'copilot', kind: 'url', secret: false, example: 'https://empresa.ghe.com' },
   // The app the company's IT registered for Harness to read the calendar. The directory is AZURE_TENANT_ID's.
   { name: 'M365_CLIENT_ID', group: 'microsoft', kind: 'guid', secret: false, example: '00000000-0000-0000-0000-000000000000' },
+  // The local AI's model files, where the IT team left them (used as they are, without a copy).
+  { name: 'IA_LOCAL_MODELO', group: 'local-ai', kind: 'file', secret: false, example: 'C:\\modelos\\Qwen3.5-4B-Q4_K_M.gguf' },
+  { name: 'IA_LOCAL_BUSCA', group: 'local-ai', kind: 'file', secret: false, example: 'C:\\modelos\\Qwen3-Embedding-0.6B-Q8_0.gguf' },
   { name: 'HTTPS_PROXY', group: 'network', kind: 'secret', secret: true },
 ];
 
-export const VARIABLE_GROUPS: readonly VariableGroup[] = ['azure', 'repos', 'copilot', 'microsoft', 'network'];
+export const VARIABLE_GROUPS: readonly VariableGroup[] = ['azure', 'repos', 'copilot', 'microsoft', 'local-ai', 'network'];
 
 const BY_NAME = new Map(VARIABLES.map((variable) => [variable.name, variable]));
 

@@ -752,4 +752,61 @@ export interface Settings {
   learnAlone: boolean;
   /** The second brain also keeps work facts from other people's messages, saying who said them. */
   learnFromMessages: boolean;
+  /** Which parts of the local AI may work, once their files are on this computer. */
+  localAi: { search: boolean; gardener: boolean };
+}
+
+/* ------------------------------------------------------------- local AI */
+
+/**
+ * The local AI: two models that run on this computer, free, and send nothing
+ * anywhere. One finds notes by meaning (`search`); the other judges pairs of
+ * notes for the gardener (`gardener`).
+ */
+export type LocalAiPurpose = 'search' | 'gardener';
+
+/** Why the local AI's engine could not do what it was asked. */
+export type LocalAiEngineProblem = 'missing-runtime' | 'no-memory' | 'bad-file' | 'crashed' | 'timeout';
+
+/** The last "Testar" of one model: how long it took to load, and how fast it works. */
+export interface LocalAiTest {
+  at: string;
+  ok: boolean;
+  loadSeconds?: number;
+  /** Pieces of text (tokens) written per second by the gardener's model; texts read per second by the search's. */
+  perSecond?: number;
+  problem?: LocalAiEngineProblem;
+}
+
+export interface LocalAiModel {
+  /** The model in place: its name and size, and whether it was chosen here or set in Administração. */
+  model?: { name: string; bytes: number; from: 'chosen' | 'variable' };
+  /** Administração points to a file that is missing, or is not a model: its path. */
+  badVariable?: string;
+  test?: LocalAiTest;
+}
+
+/** What came of "Escolher arquivos". */
+export interface LocalAiChoice {
+  at: string;
+  /** The models now in place. */
+  kept: string[];
+  /** Chosen files that are none of the local AI's, by name. */
+  unknown: string[];
+  /** Models with parts still missing: which parts (from 1), of how many. */
+  incomplete: Array<{ model: string; missing: number[]; of: number }>;
+  /** Not enough free space on the disk: how much the copy needs and how much there is, in bytes. */
+  noSpace?: { needed: number; free: number };
+}
+
+/** The local AI, as the screens show it. Kept only in memory: the files on the disk are what count. */
+export interface LocalAiState {
+  search: LocalAiModel;
+  gardener: LocalAiModel;
+  /** While chosen files are checked and copied: how far along, from 0 to 100. */
+  checking?: number;
+  /** While "Testar" runs. */
+  testing?: boolean;
+  /** What came of the last "Escolher arquivos", until the next one. */
+  chosen?: LocalAiChoice;
 }

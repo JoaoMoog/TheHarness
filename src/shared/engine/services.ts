@@ -6,6 +6,10 @@ import type {
   ConnectionProblemKind,
   ConnectionStep,
   FindingSection,
+  LocalAiChoice,
+  LocalAiModel,
+  LocalAiPurpose,
+  LocalAiTest,
   Meeting,
   NoteKind,
   PrevalidationProblem,
@@ -366,9 +370,30 @@ export interface CalendarService {
   signOut(): Promise<void>;
 }
 
+/**
+ * The local AI, on this computer: its model files (brought by the person,
+ * checked, kept in a folder of their own) and the engine that runs them in a
+ * separate process. Nothing it does leaves the computer.
+ */
+export interface LocalAiService {
+  /** What is on this computer now, for each purpose. */
+  status(): Promise<Record<LocalAiPurpose, LocalAiModel>>;
+  /**
+   * Lets the person choose files (the system's file picker), recognizes each
+   * by its contents, checks it and keeps the models that are complete. Says
+   * how far along it is. `null` when the person chose nothing.
+   */
+  choose(progress: (percent: number) => void, signal: AbortSignal): Promise<LocalAiChoice | null>;
+  /** Deletes the model kept for this purpose (a file set in Administração stays where it is). */
+  remove(purpose: LocalAiPurpose): Promise<void>;
+  /** Loads each model that is there and measures it, then stops the engine. */
+  test(signal: AbortSignal): Promise<Partial<Record<LocalAiPurpose, LocalAiTest>>>;
+}
+
 export interface Services {
   azure?: AzureService;
   repos?: ReposService;
   ai?: AiService;
   calendar?: CalendarService;
+  localAi?: LocalAiService;
 }

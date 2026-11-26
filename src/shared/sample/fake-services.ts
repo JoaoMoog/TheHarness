@@ -1,5 +1,15 @@
-import type { AzureProject } from '../domain';
-import type { AzureRepository, CardComment, CardNow, CardState, OrganizeInput, PrevalidationAnswer, PrevalidationInput, Services } from '../engine/services';
+import type { AzureProject, LocalAiState } from '../domain';
+import type {
+  AzureRepository,
+  CardComment,
+  CardNow,
+  CardState,
+  LocalAiService,
+  OrganizeInput,
+  PrevalidationAnswer,
+  PrevalidationInput,
+  Services,
+} from '../engine/services';
 import { ConnectError } from '../engine/services';
 import { SMALL_WORDS, plainWords } from '../rules/naming';
 import { suggestTitle } from '../rules/request';
@@ -335,6 +345,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       },
       async signOut() {},
     },
+    localAi: pretendLocalAi(delay),
     calendar: {
       async signIn({ step, signal, deviceCode }) {
         if (deviceCode) step({ kind: 'device-code', code: 'GQ7H2KXM', url: 'https://microsoft.com/devicelogin' });
@@ -350,6 +361,47 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         return sampleMeetings().filter((each) => each.end > from && each.start < to);
       },
       async signOut() {},
+    },
+  };
+}
+
+/**
+ * The local AI, pretending: the search's model is already on the computer, and
+ * the gardener's comes in with "Escolher arquivos". "Testar" answers with the
+ * numbers measured on a 4-core computer.
+ */
+const PRETEND_SEARCH = { name: 'Qwen3-Embedding 0.6B', bytes: 639_150_592, from: 'chosen' as const };
+const PRETEND_GARDENER = { name: 'Qwen3.5 4B', bytes: 2_740_937_888, from: 'chosen' as const };
+
+/** What the pretend local AI has when the prototype opens: the search's model, not the gardener's. */
+export const PRETEND_LOCAL_AI: LocalAiState = { search: { model: PRETEND_SEARCH }, gardener: {} };
+
+function pretendLocalAi(delay: number): LocalAiService {
+  const SEARCH = PRETEND_SEARCH;
+  const GARDENER = PRETEND_GARDENER;
+  const here = { search: true, gardener: false };
+  return {
+    async status() {
+      return { search: here.search ? { model: SEARCH } : {}, gardener: here.gardener ? { model: GARDENER } : {} };
+    },
+    async choose(progress, signal) {
+      for (const percent of [0, 15, 35, 60, 85]) {
+        progress(percent);
+        await abortable(delay * 0.6, signal);
+      }
+      here.gardener = true;
+      return { at: new Date().toISOString(), kept: [GARDENER.name], unknown: [], incomplete: [] };
+    },
+    async remove(purpose) {
+      here[purpose] = false;
+    },
+    async test(signal) {
+      await abortable(delay * 2, signal);
+      const at = new Date().toISOString();
+      return {
+        ...(here.search ? { search: { at, ok: true, loadSeconds: 1.2, perSecond: 9 } } : {}),
+        ...(here.gardener ? { gardener: { at, ok: true, loadSeconds: 2.4, perSecond: 2.6 } } : {}),
+      };
     },
   };
 }

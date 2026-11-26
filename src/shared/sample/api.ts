@@ -2,6 +2,7 @@ import type { CardPreview, HarnessApi, PromoteInput, RunPipelineInput, Snapshot 
 import type { AgentActivity, AgentId, PipelineRun, Promotion, Task } from '../domain';
 import { autoActions } from '../engine/auto';
 import { boardActions } from '../engine/board';
+import { localAiActions } from '../engine/local-ai';
 import { cardActions } from '../engine/cards';
 import { cardPreviewOf } from '../rules/cards';
 import { connectedActions } from '../engine/connected';
@@ -12,7 +13,7 @@ import { advanceRun, environmentReached, initialStageStates } from '../rules/pip
 import { focusTask } from '../state/focus';
 import * as change from '../state/transitions';
 import type { ChangeContext, Changed } from '../state/transitions';
-import { createFakeServices } from './fake-services';
+import { PRETEND_LOCAL_AI, createFakeServices } from './fake-services';
 import { buildSampleSnapshot, cardOf } from './snapshot';
 import { t } from '../textos';
 
@@ -86,6 +87,11 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     // The sample keeps nothing on disk.
     kept: async () => undefined,
   });
+
+  // The local AI, pretending: its files and "Testar" behave as in the app.
+  const localAi = localAiActions({ read: () => snapshot, write: (next) => update(next), services });
+  // Known from the start: nothing changes the picture until something happens.
+  snapshot = { ...snapshot, localAi: PRETEND_LOCAL_AI };
 
   // The pretend card takes the same writes as a real one: its state, hours and "onde parei".
   const board = boardActions({ read: () => snapshot, write: (next) => update(next), context, services, kept: async () => undefined });
@@ -170,6 +176,11 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
 
   return {
     getSnapshot: () => snapshot,
+
+    chooseLocalAiFiles: localAi.chooseLocalAiFiles,
+    cancelLocalAi: localAi.cancelLocalAi,
+    removeLocalAi: localAi.removeLocalAi,
+    testLocalAi: localAi.testLocalAi,
 
     subscribe(listener) {
       listeners.add(listener);

@@ -1,0 +1,64 @@
+name: modelos
+
+# A checked copy of the local AI's model files, published as a release of this
+# repository, for the networks where huggingface.co is blocked (the bank's
+# among them). The files, their revisions and fingerprints come from
+# src/main/local-ai/modelos.json; scripts/modelos-release.mjs downloads, checks
+# and splits them (parts under 2 GiB, GitHub's limit for a release file).
+#
+# It runs when the catalog changes, and does nothing when the published copy
+# already matches it. The repository is private: downloading the files needs
+# the person logged in to GitHub.
+on:
+  push:
+    branches: [main, 'ccr-**']
+    paths:
+      - 'src/main/local-ai/modelos.json'
+      - 'scripts/modelos-release.mjs'
+      - '.github/workflows/modelos.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: modelos
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  TAG: ia-local-1
+
+jobs:
+  publish:
+    name: Checked copy of the local AI files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Is the published copy already this one?
+        id: published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/modelos-release.mjs --sums > expected.txt
+          if gh release download "$TAG" --pattern SHA256SUMS --output published.txt 2>/dev/null && cmp -s expected.txt published.txt; then
+            echo "same=true" >> "$GITHUB_OUTPUT"
+            echo "The release $TAG already holds these files."
+          else
+            echo "same=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Download, check and split the files
+        if: steps.published.outputs.same != 'true'
+        run: |
+          node scripts/modelos-release.mjs "$RUNNER_TEMP/modelos"
+          curl -sSfL https://www.apache.org/licenses/LICENSE-2.0.txt -o "$RUNNER_TEMP/modelos/LICENSE-Apache-2.0.txt"
+          ls -l "$RUNNER_TEMP/modelos"
+      - name: Publish the release
+        if: steps.published.outputs.same != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" "$RUNNER_TEMP"/modelos/* --target "$GITHUB_SHA" --title "IA local: arquivos conferidos" --notes-file "$RUNNER_TEMP/modelos/LEIA-ME.md" --latest=false

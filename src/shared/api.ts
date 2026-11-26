@@ -14,6 +14,8 @@ import type {
   FocusHow,
   InboxItem,
   InboxSource,
+  LocalAiPurpose,
+  LocalAiState,
   Meetings,
   NoteKind,
   PendingItem,
@@ -61,6 +63,8 @@ export interface Snapshot {
   focus?: Focus;
   /** The person's meetings, once the Microsoft 365 calendar is connected and read. Kept only in memory. */
   meetings?: Meetings;
+  /** The local AI, where this app can have one (the desktop app, and the prototype pretending). */
+  localAi?: LocalAiState;
 }
 
 export interface NewInboxItem {
@@ -276,6 +280,21 @@ export interface HarnessApi {
   resolveReview(noteId: string, choice: ReviewChoice): Promise<void>;
   /** Brings a note that was archived, or replaced, back into use. */
   restoreNote(noteId: string): Promise<void>;
+
+  /* The local AI. */
+
+  /**
+   * "Escolher arquivos": the person chooses the local AI's files; each is
+   * recognized by its contents, checked and kept. Progress and the outcome
+   * show in `localAi`.
+   */
+  chooseLocalAiFiles(): Promise<void>;
+  /** Stops a check or a "Testar" under way. */
+  cancelLocalAi(): Promise<void>;
+  /** Deletes the model kept for this purpose, to free the disk. */
+  removeLocalAi(purpose: LocalAiPurpose): Promise<void>;
+  /** "Testar": loads each model that is there and says how long it took and how fast it works. */
+  testLocalAi(): Promise<void>;
 
   /* Cards. */
 
