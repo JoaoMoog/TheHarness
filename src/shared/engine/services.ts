@@ -1,3 +1,4 @@
+import type { PairVerdict } from '../rules/brain-ai';
 import type { SimilarTask } from '../rules/brain-search';
 import type {
   AzureProject,
@@ -388,6 +389,29 @@ export interface LocalAiService {
   remove(purpose: LocalAiPurpose): Promise<void>;
   /** Loads each model that is there and measures it, then stops the engine. */
   test(signal: AbortSignal): Promise<Partial<Record<LocalAiPurpose, LocalAiTest>>>;
+  /**
+   * How alike each note is to the text, by meaning (from -1 to 1), from the
+   * search's model. Only notes already turned into vectors count (see
+   * `index`). Empty when the search's model is not on this computer.
+   */
+  meaning(text: string, notes: readonly NoteText[], signal: AbortSignal): Promise<Map<string, number>>;
+  /** Turns into vectors the notes that are new or changed, and forgets the ones gone. Slow: for when the computer is idle. */
+  index(notes: readonly NoteText[], signal: AbortSignal): Promise<{ added: number; removed: number }>;
+  /**
+   * What the gardener's model says about two notes. The same two texts are
+   * asked once, whatever the model: `null` for a pair already looked at,
+   * without the gardener's model, or when its answer could not be read.
+   */
+  judgePair(a: NoteText, b: NoteText, signal: AbortSignal): Promise<PairVerdict | null>;
+  /** Stops the local AI's process now: the round is over, and its memory comes back. */
+  release(): void;
+}
+
+/** What the search's model reads of a note. */
+export interface NoteText {
+  id: string;
+  text: string;
+  paths: readonly string[];
 }
 
 export interface Services {

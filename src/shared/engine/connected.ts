@@ -8,6 +8,7 @@ import * as brain from '../state/brain';
 import * as connected from '../state/connected';
 import type { ChangeContext } from '../state/transitions';
 import { t } from '../textos';
+import { meaningFor } from './meaning';
 import { ConnectError, NotAvailableError, PrevalidationError, isAbort } from './services';
 import type { AzureDiscovery, AzureSignIn, RememberIdea, Services } from './services';
 
@@ -369,12 +370,15 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     const text = [task.title, task.summary, ...task.acceptance, ...followUps].join('\n');
     const summary = systemSummary(snapshot.brain, system.id);
     const inSummary = new Set(summary.map((note) => note.id));
-    const matching = pickNotes(snapshot.brain, {
-      systemId: system.id,
-      repositoryIds: repositories.map((repository) => repository.id),
-      text,
-      exclude: inSummary,
-    });
+    // The notes the request is about, by its words and, with the local AI, by its meaning.
+    const matching = (meaning: ReadonlyMap<string, number> | undefined): BrainNote[] =>
+      pickNotes(snapshot.brain, {
+        systemId: system.id,
+        repositoryIds: repositories.map((repository) => repository.id),
+        text,
+        exclude: inSummary,
+        ...(meaning ? { meaning } : {}),
+      });
     const alike = similarTasks(snapshot.tasks, { systemId: system.id, text, exclude: task.id });
     const similar = alike.map(similarOf);
     const credits = Number(variableValue(snapshot.variables, 'COPILOT_LIMITE_CREDITOS')) || DEFAULT_CREDITS;
@@ -390,7 +394,8 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     }, timeoutMs);
 
     // The work goes on after this returns; the task shows where it is.
-    const done = stillThere([...summary, ...matching], repositories)
+    const done = meaningFor(snapshot, services, text)
+      .then((meaning) => stillThere([...summary, ...matching(meaning)], repositories))
       .then((notes) =>
         ai.prevalidate(
           {

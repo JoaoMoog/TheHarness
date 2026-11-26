@@ -62,9 +62,12 @@ export interface BrainOutside {
 /** The journal's newest lines first, then by id, so two lines of the same moment keep their order. */
 export const newestFirst = (a: BrainEvent, b: BrainEvent): number => b.at.localeCompare(a.at) || b.id.localeCompare(a.id);
 
-/** A journal line with the words of a note taken out: what happened stays, what the note said does not. */
+/**
+ * A journal line with the words of a note taken out: what happened stays,
+ * what the note said does not (nor the local AI's reason, which may quote it).
+ */
 export function withoutWords(event: BrainEvent): BrainEvent {
-  const { before: _before, after: _after, text: _text, ...left } = event;
+  const { before: _before, after: _after, text: _text, reason: _reason, ...left } = event;
   return left;
 }
 

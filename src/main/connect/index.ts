@@ -56,6 +56,8 @@ let copilot: CopilotService | null = null;
  */
 const isTest = process.env['HARNESS_TEST'] === '1';
 const pretendAi = isTest && process.env['HARNESS_FAKE_AI'] === '1';
+/** And with HARNESS_FAKE_LOCAL_AI=1, a pretend local AI with both models, instead of the real one. */
+const pretendLocalAi = isTest && process.env['HARNESS_FAKE_LOCAL_AI'] === '1';
 /** The tests point Microsoft's sign-in and Graph at stand-ins on this computer. */
 const m365Authority = (isTest && process.env['HARNESS_M365_AUTHORITY']) || undefined;
 const graphUrl = (isTest && process.env['HARNESS_GRAPH_URL']) || undefined;
@@ -203,13 +205,17 @@ export function createServices(secrets: Secrets | null): Services {
       note: ({ url, ...rest }) => note('microsoft 365', { url: maskUrl(String(url)), ...rest }),
     }),
     // The local AI: its files in a folder of their own, its models in a process of their own.
-    localAi: createLocalAiService({
-      dir: localAiDir,
-      variable: (purpose) => variable(purpose === 'search' ? 'IA_LOCAL_BUSCA' : 'IA_LOCAL_MODELO'),
-      pickFiles: pickModelFiles,
-      fork: () => forkLocalAi(),
-      catalog: testCatalog(),
-    }),
+    localAi: pretendLocalAi
+      ? createFakeServices({ delayMs: 50, projects: () => [], localAi: { search: true, gardener: true } }).localAi
+      : createLocalAiService({
+          dir: localAiDir,
+          variable: (purpose) => variable(purpose === 'search' ? 'IA_LOCAL_BUSCA' : 'IA_LOCAL_MODELO'),
+          pickFiles: pickModelFiles,
+          fork: () => forkLocalAi(),
+          // Made from the notes, next to them; never in the backups, and made again when missing.
+          vectorsFile: () => join(dataDir(), 'cerebro', '.indice', 'vetores.json'),
+          catalog: testCatalog(),
+        }),
     // HARNESS_FAKE_AI_MS: how long each pretend step takes, for a test that needs time in between.
     ai: pretendAi ? createFakeServices({ delayMs: Number(process.env['HARNESS_FAKE_AI_MS']) || 300, projects: () => [] }).ai : copilot,
   };

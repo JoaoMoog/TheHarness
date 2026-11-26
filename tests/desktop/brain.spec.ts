@@ -96,3 +96,70 @@ test('the notes become Markdown files the person can change and remove, and the 
   expect(journal).toContain('Você ensinou.');
   expect(journal).not.toContain('Reports/Extrato');
 });
+
+test('the local AI tends the notes while the computer rests: each change says so, with its reason, and can be undone', async () => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'harness-test-'));
+  await mkdir(join(dataDir, 'dados'), { recursive: true });
+  const now = new Date().toISOString();
+  const note = (id: string, text: string) => ({ id, text, systemId: 'portal', repositoryIds: [], paths: [], createdAt: now, updatedAt: now, uses: 0 });
+  await writeFile(
+    join(dataDir, 'dados', 'state.json'),
+    JSON.stringify({
+      version: 4,
+      tasks: [],
+      inbox: [],
+      pending: [],
+      systems: [{ id: 'portal', name: 'Portal de Pagamentos MM', repositoryIds: [], aiAllowed: true }],
+      repositories: [],
+      settings: {},
+      variables: {},
+      brain: [
+        note('nt-1', 'A homologação do Portal cai às 22h para o backup.'),
+        note('nt-2', 'A homologação do Portal fica fora do ar às 22h, para o backup do banco.'),
+        note('nt-3', 'Os PDFs do extrato saem do portal-api.'),
+        note('nt-4', 'Os PDFs do extrato agora saem do portal-web.'),
+      ],
+      azureProjects: [],
+      connections: [{ id: 'copilot', connected: true, account: 'voce-empresa', method: 'github', detail: 'Plano Business', checkedAt: now }],
+      aiUsage: { month: now.slice(0, 7), used: 0 },
+    }),
+  );
+  // A pretend local AI, with both models, and a round as soon as the app opens (no waiting for the computer to rest).
+  launched = await launchApp('ok', { dataDir, env: { HARNESS_FAKE_AI: '1', HARNESS_FAKE_LOCAL_AI: '1', HARNESS_LOCAL_AI_NOW: '1' } });
+  const { window } = launched;
+  await window.evaluate(() => {
+    location.hash = '#cerebro';
+  });
+  const screen = window.getByRole('main');
+  const learned = screen.getByRole('region', { name: 'Aprendi esta semana' });
+
+  // Two notes said the same: one gave its place, said by the local AI, with its reason.
+  const same = learned.getByRole('listitem').filter({ hasText: 'A IA local viu que as duas notas diziam o mesmo' });
+  await expect(same).toBeVisible({ timeout: 15_000 });
+  await expect(same.getByText('IA local', { exact: true })).toBeVisible();
+  await expect(same.getByText('Motivo: As duas dizem o mesmo, com outras palavras.')).toBeVisible();
+
+  // Two disagreed: the person decides, with what the local AI saw.
+  const review = screen.getByRole('region', { name: 'Para conferir' });
+  await expect(review.getByText('Os PDFs do extrato agora saem do portal-web.')).toBeVisible();
+  await expect(review.getByText('A IA local diz: Uma diz onde era; a outra diz onde ficou agora.')).toBeVisible();
+
+  // The journal on the computer says the local AI did it; the data file keeps none of it.
+  const brainDir = join(dataDir, 'dados', 'cerebro');
+  const journal = async (): Promise<string> =>
+    (await Promise.all((await readdir(join(brainDir, 'diario'))).map((month) => readFile(join(brainDir, 'diario', month), 'utf8')))).join('');
+  await expect.poll(journal).toContain('"ai":true');
+  expect(await journal()).toContain('As duas dizem o mesmo, com outras palavras.');
+  await expect.poll(async () => (await keptState(dataDir)).version).toBe(5);
+  const kept = await readFile(join(dataDir, 'dados', 'state.json'), 'utf8');
+  expect(kept).not.toContain('homologação');
+  expect(kept).not.toContain('Uma diz onde era');
+
+  // Desfazer: both notes are in use again, and the change can no longer be undone twice.
+  await same.getByRole('button', { name: /^Desfazer/ }).click();
+  await expect(same.getByRole('button', { name: /^Desfazer/ })).toHaveCount(0);
+  const inUse = screen.getByRole('region', { name: '4 notas' });
+  await expect(inUse.getByText('A homologação do Portal cai às 22h para o backup.')).toBeVisible();
+  await expect(inUse.getByText('A homologação do Portal fica fora do ar às 22h, para o backup do banco.')).toBeVisible();
+  await expect.poll(journal).toContain('Você desfez esta mudança.');
+});

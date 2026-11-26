@@ -79,6 +79,7 @@ const KEY = {
   review: 'conferir',
   reviewWith: 'conferir-com',
   reviewPath: 'conferir-caminho',
+  reviewAi: 'conferir-ia',
   replacedBy: 'substituida-por',
   created: 'criada',
   updated: 'atualizada',
@@ -146,6 +147,7 @@ export function noteToFile(note: BrainNoteFile): string {
     put(KEY.review, REVIEW_WORDS[note.review.why]);
     put(KEY.reviewWith, note.review.why === 'conflict' ? note.review.with : undefined);
     put(KEY.reviewPath, note.review.why === 'missing-path' ? note.review.path : undefined);
+    put(KEY.reviewAi, note.review.why === 'conflict' ? note.review.ai : undefined);
   }
   put(KEY.replacedBy, note.replacedBy);
   put(KEY.created, note.createdAt);
@@ -164,7 +166,7 @@ export function fileNameOf(note: Pick<BrainNote, 'id' | 'text'>): string {
 
 /** What of a note goes in its file. */
 export function fileOf(note: BrainNote): BrainNoteFile {
-  const { uses: _uses, lastUsedAt: _lastUsedAt, checkedAt: _checkedAt, goodUses: _goodUses, ...file } = note;
+  const { uses: _uses, lastUsedAt: _lastUsedAt, checkedAt: _checkedAt, goodUses: _goodUses, apart: _apart, ...file } = note;
   return file;
 }
 
@@ -310,7 +312,8 @@ export function noteFromFile(contents: string, fileName: string, fileTime: strin
     const why = readReview(one(KEY.review));
     const other = one(KEY.reviewWith);
     const path = one(KEY.reviewPath);
-    review = why === 'conflict' && other ? { why, with: other } : why === 'missing-path' && path ? { why, path } : undefined;
+    const ai = one(KEY.reviewAi);
+    review = why === 'conflict' && other ? { why, with: other, ...(ai ? { ai } : {}) } : why === 'missing-path' && path ? { why, path } : undefined;
     // Waiting for the person needs a reason; without one, the note is simply in use.
     if (!review) status = 'active';
   }

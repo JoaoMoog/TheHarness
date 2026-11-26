@@ -1,9 +1,10 @@
 import type { HarnessApi, Snapshot } from '../api';
 import type { AppProblem, BrainNote, ConnectionId } from '../domain';
 import { fileOf } from '../rules/brain-file';
+import { pairsToCheck } from '../rules/brain-ai';
 import { brainPages } from '../rules/brain-pages';
 import { featuresOf } from '../rules/features';
-import { brainFromOutside, checked, logSince, markMissing, tendNotes, withCounts, withUnreadable } from '../state/brain';
+import { applyPairVerdict, brainFromOutside, checked, logSince, markMissing, tendNotes, withCounts, withUnreadable } from '../state/brain';
 import { interruptAll, setSecretPresence } from '../state/connected';
 import { focusTask, recoverFocus } from '../state/focus';
 import * as change from '../state/transitions';
@@ -15,6 +16,8 @@ import { boardActions } from './board';
 import { cardActions } from './cards';
 import { connectedActions } from './connected';
 import { localAiActions } from './local-ai';
+import { VARIABLES } from '../rules/variables';
+import { gardenerOn, meaningOn, noteText } from './meaning';
 import { toPersisted, toSnapshot } from './persisted';
 import type { PersistedState } from './persisted';
 import { NotAvailableError } from './services';
@@ -73,10 +76,16 @@ export interface Engine extends HarnessApi {
   /**
    * The gardener, while the computer is idle: checks that the files the
    * notes name are still there, lifts, archives and merges notes, takes old
-   * words out of the journal and writes the folder's pages again.
+   * words out of the journal and writes the folder's pages again. With
+   * `localAi` (the app says when the local AI may work), it also turns notes
+   * into vectors and has the gardener's model look at pairs of notes; the
+   * `signal` stops that at once.
    */
-  tendBrain(): Promise<void>;
+  tendBrain(options?: { signal?: AbortSignal; localAi?: boolean }): Promise<void>;
 }
+
+/** How long one idle round of the local AI may take, when nothing else stops it; the rest waits for the next one. */
+const ROUND_TIMEOUT_MS = 30 * 60_000;
 
 /** The journal keeps what notes said for this long, so a change can be undone; after that, only what happened. */
 const JOURNAL_WORDS_DAYS = 30;
@@ -218,6 +227,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     return changed.result;
   }
 
+  /** The variables that point at the local AI's models. */
+  const LOCAL_AI_VARIABLES: ReadonlySet<string> = new Set(VARIABLES.filter((variable) => variable.group === 'local-ai').map((variable) => variable.name));
+
   const refuse = (what: string) => async (): Promise<never> => {
     throw new NotAvailableError(what);
   };
@@ -347,6 +359,16 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     cancelLocalAi: localAi.cancelLocalAi,
     removeLocalAi: localAi.removeLocalAi,
     testLocalAi: localAi.testLocalAi,
+    // A model pointed at in Administração (IA_LOCAL_MODELO, IA_LOCAL_BUSCA) counts at once, without opening the app again.
+    async setVariable(name, value) {
+      await connected.setVariable(name, value);
+      if (services.localAi && LOCAL_AI_VARIABLES.has(name)) await localAi.refresh().catch(fail);
+    },
+    async importVariables(text) {
+      const imported = await connected.importVariables(text);
+      if (services.localAi) await localAi.refresh().catch(fail);
+      return imported;
+    },
     // Each reading of the cards is also when what waits for them goes.
     refreshCards: () => cards.refreshCards().finally(sendToCards),
 
@@ -359,7 +381,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       }
     },
 
-    async tendBrain() {
+    async tendBrain({ signal, localAi = false } = {}) {
       if (loaded.readOnly) return;
       const check = services.repos?.pathExists;
       if (check) {
@@ -380,6 +402,28 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
         update(checked(snapshot, holding, context()));
       }
       update(tendNotes(snapshot, context()));
+      if (localAi && services.localAi) {
+        const thinking = signal ?? AbortSignal.timeout(ROUND_TIMEOUT_MS);
+        try {
+          // The search by meaning: the notes new or changed since the last time become vectors.
+          if (meaningOn(snapshot, services)) {
+            const active = snapshot.brain.filter((note) => note.status === 'active').map(noteText);
+            // What is not done now is done the next time the computer is idle.
+            await services.localAi.index(active, thinking).catch(() => undefined);
+          }
+          // The gardener's model looks at pairs of notes; each answer is applied as it comes.
+          if (gardenerOn(snapshot, services)) {
+            for (const pair of pairsToCheck(snapshot.brain, snapshot.brainLog, now().toISOString())) {
+              if (thinking.aborted) break;
+              const verdict = await services.localAi.judgePair(noteText(pair.a), noteText(pair.b), thinking).catch(() => null);
+              if (verdict) update(applyPairVerdict(snapshot, pair, verdict, context()));
+            }
+          }
+        } finally {
+          // The round is over: the process and its memory go now.
+          services.localAi.release();
+        }
+      }
       const before = new Date(now().getTime() - JOURNAL_WORDS_DAYS * 24 * 60 * 60 * 1000).toISOString();
       saving = saving.then(async () => {
         try {

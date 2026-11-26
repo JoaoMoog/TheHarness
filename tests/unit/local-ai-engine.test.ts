@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Snapshot } from '../../src/shared/api';
-import type { LocalAiChoice, LocalAiModel, LocalAiPurpose, LocalAiTest } from '../../src/shared/domain';
+import type { BrainNote, LocalAiChoice, LocalAiModel, LocalAiPurpose, LocalAiTest } from '../../src/shared/domain';
+import { createMemoryBrainStore } from '../../src/shared/engine/brain-store';
+import { createEngine } from '../../src/shared/engine/engine';
+import { createMemoryStore } from '../../src/shared/engine/memory';
 import { emptyState, toSnapshot } from '../../src/shared/engine/persisted';
 import { localAiActions } from '../../src/shared/engine/local-ai';
+import { meaningFor } from '../../src/shared/engine/meaning';
 import type { LocalAiService } from '../../src/shared/engine/services';
 
 /**
@@ -44,6 +48,16 @@ function scripted(overrides: Partial<LocalAiService> = {}): LocalAiService & { h
     async remove(purpose) {
       here[purpose] = {};
     },
+    async meaning() {
+      return new Map();
+    },
+    async index() {
+      return { added: 0, removed: 0 };
+    },
+    async judgePair() {
+      return null;
+    },
+    release() {},
     async test() {
       const at = '2026-11-26T18:01:00.000Z';
       return { search: { at, ok: true, loadSeconds: 1.2, perSecond: 9 }, gardener: { at, ok: true, loadSeconds: 2.4, perSecond: 2.6 } } satisfies Partial<
@@ -120,5 +134,69 @@ describe('the local AI, as the screens see it', () => {
     await actions.refresh();
     await expect(actions.chooseLocalAiFiles()).rejects.toThrow(/localAi/);
     await expect(actions.testLocalAi()).rejects.toThrow(/localAi/);
+  });
+});
+
+describe('the search by meaning, for the librarian', () => {
+  const note = (id: string, status: BrainNote['status'] = 'active'): BrainNote => ({
+    id,
+    text: `nota ${id}`,
+    kind: 'how-it-works',
+    repositoryIds: [],
+    paths: [],
+    source: { kind: 'taught' },
+    trust: 'high',
+    status,
+    createdAt: '',
+    updatedAt: '',
+    uses: 0,
+  });
+
+  function picture(on: boolean, model: boolean): Snapshot {
+    const base = toSnapshot(emptyState());
+    return {
+      ...base,
+      settings: { ...base.settings, localAi: { search: on, gardener: true } },
+      brain: [note('a'), note('b', 'archived')],
+      localAi: { search: model ? SEARCH : {}, gardener: {} },
+    };
+  }
+
+  it('asks only when it is on, with its model here, and only about notes in use', async () => {
+    const asked: string[][] = [];
+    const service = scripted({
+      async meaning(_text, notes) {
+        asked.push(notes.map((each) => each.id));
+        return new Map([['a', 0.7]]);
+      },
+    });
+    expect(await meaningFor(picture(false, true), { localAi: service }, 'estorno')).toBeUndefined();
+    expect(await meaningFor(picture(true, false), { localAi: service }, 'estorno')).toBeUndefined();
+    expect(asked).toEqual([]);
+    expect(await meaningFor(picture(true, true), { localAi: service }, 'estorno')).toEqual(new Map([['a', 0.7]]));
+    expect(asked).toEqual([['a']]);
+  });
+
+  it('a model that fails, or finds nothing, leaves the words to do the search alone', async () => {
+    const failing = scripted({
+      async meaning() {
+        throw new Error('crashed');
+      },
+    });
+    expect(await meaningFor(picture(true, true), { localAi: failing }, 'estorno')).toBeUndefined();
+    expect(await meaningFor(picture(true, true), { localAi: scripted() }, 'estorno')).toBeUndefined();
+  });
+});
+
+describe('a model pointed at in Administração', () => {
+  it('counts at once, without opening the app again', async () => {
+    const service = scripted();
+    const engine = await createEngine({ store: createMemoryStore(emptyState()), brain: createMemoryBrainStore(), services: { localAi: service } });
+    await expect.poll(() => engine.getSnapshot().localAi?.search.model?.name).toBe(SEARCH.model?.name);
+    expect(engine.getSnapshot().localAi?.gardener.model).toBeUndefined();
+    // The IT team left the gardener's model in a folder, and said where.
+    service.here.gardener = READY;
+    await engine.setVariable('IA_LOCAL_MODELO', '/modelos/Qwen3.5-4B-Q4_K_M.gguf');
+    expect(engine.getSnapshot().localAi?.gardener.model?.name).toBe(READY.model?.name);
   });
 });

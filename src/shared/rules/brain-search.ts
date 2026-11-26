@@ -56,6 +56,8 @@ export interface NoteContext {
   text: string;
   /** Notes already going with it (the system's summary): not chosen twice. */
   exclude?: ReadonlySet<string>;
+  /** How alike each note is to the request by meaning, from the local AI, when it is on. */
+  meaning?: ReadonlyMap<string, number>;
 }
 
 export interface NoteLimits {
@@ -78,6 +80,17 @@ const FEW_SHARED = 2;
 const MANY_SHARED = 4;
 /** Someone else's words go only when they are clearly about the request. */
 const CLEARLY = 0.5;
+/**
+ * From this likeness on, a note is about the request by meaning alone, even
+ * with no word in common ("estorno" and "devolução"). Measured in the "Prova
+ * do Cérebro" (tests/eval): 73% of the right notes are above it, and 1% of the
+ * others.
+ */
+export const ABOUT_BY_MEANING = 0.5;
+/** How much a note found by meaning weighs, like a share of words: from 0.4 at the limit to 1 well above it. */
+function wordsByMeaning(likeness: number): number {
+  return likeness < ABOUT_BY_MEANING ? 0 : 0.4 + 0.6 * Math.min(1, (likeness - ABOUT_BY_MEANING) / 0.25);
+}
 const TRUST_POINTS: Readonly<Record<NoteTrust, number>> = { high: 1, medium: 0.5, low: 0 };
 /** Two notes this alike say the same: only the first goes. */
 const ALIKE = 0.8;
@@ -125,7 +138,9 @@ export function pickNotes(notes: readonly BrainNote[], context: NoteContext, lim
   const scored = ranked.flatMap(({ item: note, score }) => {
     const shared = new Set(noteStems(note).filter((stem) => asked.has(stem))).size;
     const about = score >= SOME_MATCH || shared >= FEW_SHARED;
-    const words = about ? 0.5 * Math.min(1, score / best) + 0.5 * Math.min(1, shared / Math.min(asked.size, MANY_SHARED)) : 0;
+    const byWords = about ? 0.5 * Math.min(1, score / best) + 0.5 * Math.min(1, shared / Math.min(asked.size, MANY_SHARED)) : 0;
+    // The meaning only finds more: a note about the request by its words keeps what its words give.
+    const words = Math.max(byWords, wordsByMeaning(context.meaning?.get(note.id) ?? 0));
     const repositories = note.repositoryIds.filter((id) => context.repositoryIds.includes(id)).length;
     if (words === 0 && repositories === 0) return [];
     if (note.trust === 'low' && words < CLEARLY) return [];

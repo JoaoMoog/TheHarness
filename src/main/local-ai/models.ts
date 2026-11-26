@@ -158,8 +158,8 @@ interface Plan {
  * named back, and so is a missing part. Choosing again a model already kept
  * costs nothing.
  *
- * Only one model of the gardener is kept at a time: keeping the 4B lets the
- * 2B go, and the other way round.
+ * Only one model of the gardener is kept at a time: keeping a new one lets
+ * the one there go.
  */
 export async function importModelFiles(paths: readonly string[], options: ImportOptions): Promise<LocalAiChoice> {
   const catalog = options.catalog ?? CATALOG;

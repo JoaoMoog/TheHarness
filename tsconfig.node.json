@@ -32,6 +32,7 @@
     "src/preload/**/*",
     "src/shared/**/*",
     "tests/unit/**/*",
+    "tests/eval/**/*",
     "tests/fixtures/**/*",
     "tests/win/**/*.ts",
     "scripts/**/*",

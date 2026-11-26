@@ -1,7 +1,7 @@
 import type { HarnessApi, Snapshot } from '../api';
 import type { InboxItem, Task } from '../domain';
 import { ORGANIZE_CREDITS, aiPaused, canAfford, canUndo, prevalidationBlocker, runCeiling } from '../rules/auto';
-import { organizeInputOf, readOrganizeAnswer, rulesDraft } from '../rules/organize';
+import { organizeInputOf, organizeTextOf, readOrganizeAnswer, rulesDraft } from '../rules/organize';
 import type { Organized } from '../rules/organize';
 import { withAutomaticCredits } from '../rules/usage';
 import * as auto from '../state/auto';
@@ -12,6 +12,7 @@ import type { ChangeContext } from '../state/transitions';
 import { t } from '../textos';
 import { CONNECTION_PROBLEMS, ORGANIZE_TIMEOUT_MS } from './connected';
 import type { ConnectedActions } from './connected';
+import { meaningFor } from './meaning';
 import { ConnectError, isAbort } from './services';
 import type { OrganizeAnswer, Services } from './services';
 
@@ -99,7 +100,8 @@ export function autoActions(host: AutoHost): AutoActions {
     if (!services.ai || !aiReady(snapshot) || (automatic && !canAfford(snapshot, ORGANIZE_CREDITS, now()))) return { organized: null, credits: 0 };
     let answered: OrganizeAnswer;
     try {
-      answered = await services.ai.organize(organizeInputOf(snapshot, item, now()), AbortSignal.any([signal, AbortSignal.timeout(ORGANIZE_TIMEOUT_MS)]));
+      const meaning = await meaningFor(snapshot, services, organizeTextOf(item));
+      answered = await services.ai.organize(organizeInputOf(snapshot, item, now(), meaning), AbortSignal.any([signal, AbortSignal.timeout(ORGANIZE_TIMEOUT_MS)]));
     } catch (error) {
       if (signal.aborted || isAbort(error)) return { organized: null, credits: 0 };
       if (error instanceof ConnectError && CONNECTION_PROBLEMS.has(error.kind)) {

@@ -97,8 +97,12 @@ export interface PersistedState {
   extra?: Record<string, unknown>;
 }
 
-/** What of a note changes all the time: how many requests it went with, and when it was last found to hold. */
-export type NoteStats = Pick<BrainNote, 'uses' | 'lastUsedAt' | 'checkedAt' | 'goodUses'>;
+/**
+ * What the app keeps about a note on the side, never its words: how many
+ * requests it went with, when it was last found to hold, and the notes kept
+ * apart from it.
+ */
+export type NoteStats = Pick<BrainNote, 'uses' | 'lastUsedAt' | 'checkedAt' | 'goodUses' | 'apart'>;
 
 /** Thrown for a data file written by a newer version of the app: it opens only to be read. */
 export class NewerVersionError extends Error {
@@ -478,6 +482,7 @@ function note(value: unknown, tasks: readonly Task[]): BrainNote[] {
       lastUsedAt: optionalText(value['lastUsedAt']),
       checkedAt: optionalText(value['checkedAt']),
       goodUses: goodUses ? Math.max(0, Math.trunc(goodUses)) : undefined,
+      apart: someStrings(value['apart']),
     }),
   ];
 }
@@ -494,17 +499,27 @@ function brainStats(value: unknown): Record<string, NoteStats> {
       lastUsedAt: optionalText(entry['lastUsedAt']),
       checkedAt: optionalText(entry['checkedAt']),
       goodUses: goodUses ? Math.max(0, Math.trunc(goodUses)) : undefined,
+      apart: someStrings(entry['apart']),
     });
   }
   return kept;
 }
 
-/** The counts worth keeping: a note never used and never checked needs none. */
+/** What is worth keeping about each note: a note never used, never checked and kept apart from none needs nothing. */
 export function statsOf(notes: readonly BrainNote[]): Record<string, NoteStats> {
+  const ids = new Set(notes.map((note) => note.id));
   const kept: Record<string, NoteStats> = {};
   for (const note of notes) {
-    if (!note.uses && !note.lastUsedAt && !note.checkedAt && !note.goodUses) continue;
-    kept[note.id] = compact<NoteStats>({ uses: note.uses, lastUsedAt: note.lastUsedAt, checkedAt: note.checkedAt, goodUses: note.goodUses || undefined });
+    // A note that is gone is no longer kept apart from anything.
+    const apart = note.apart?.filter((id) => ids.has(id));
+    if (!note.uses && !note.lastUsedAt && !note.checkedAt && !note.goodUses && !apart?.length) continue;
+    kept[note.id] = compact<NoteStats>({
+      uses: note.uses,
+      lastUsedAt: note.lastUsedAt,
+      checkedAt: note.checkedAt,
+      goodUses: note.goodUses || undefined,
+      apart: apart?.length ? apart : undefined,
+    });
   }
   return kept;
 }

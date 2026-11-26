@@ -5,9 +5,11 @@
 //   - a model path with "broken" in it: answers "bad-file";
 //   - the prompt "slow": never answers;
 //   - the prompt "crash": stops at once;
-//   - two questions at the same time: answers the second with "overlap".
+//   - two questions at the same time: answers the second with "overlap";
+//   - a question about two notes (the gardener's): "same", counting how many were asked.
 
 let busy = 0;
+let pairsAsked = 0;
 
 const reply = (message) => process.send?.(message);
 
@@ -42,7 +44,10 @@ process.on('message', (request) => {
     setTimeout(() => {
       busy -= 1;
       if (overlap) reply({ id, ok: false, problem: 'crashed', detail: 'overlap' });
-      else reply({ id, ok: true, result: { answer: { echo: request.prompt }, tokens: 1, seconds: 0 } });
+      else if (request.prompt.includes('<nota id="A">')) {
+        pairsAsked += 1;
+        reply({ id, ok: true, result: { answer: { relation: 'same', why: `Pergunta ${pairsAsked}.`, text: '' }, tokens: 1, seconds: 0 } });
+      } else reply({ id, ok: true, result: { answer: { echo: request.prompt }, tokens: 1, seconds: 0 } });
     }, 40);
   }
 });

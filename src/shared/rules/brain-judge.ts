@@ -57,7 +57,7 @@ const SAME = 0.75;
 const ABOUT_THE_SAME = 0.6;
 const SHARED_ENOUGH = 3;
 
-const TRUST_ORDER: Readonly<Record<NoteTrust, number>> = { low: 0, medium: 1, high: 2 };
+export const TRUST_ORDER: Readonly<Record<NoteTrust, number>> = { low: 0, medium: 1, high: 2 };
 
 /** Someone's personal data: CPF, CNPJ, a phone number, an e-mail, a card number. */
 const PERSONAL: readonly RegExp[] = [
@@ -94,7 +94,7 @@ const MESSAGE_KINDS: readonly NoteKind[] = ['how-it-works', 'who'];
 const plain = (text: string): string => plainWords(text).join(' ');
 
 /** Barriers: what must never be kept, and what is not worth keeping. */
-function barrier(candidate: Candidate): DiscardReason | null {
+export function barrier(candidate: Candidate): DiscardReason | null {
   const text = candidate.text.trim();
   if (redactSecrets(text) !== text) return 'secret';
   if (PERSONAL.some((shape) => shape.test(text))) return 'personal';
@@ -111,9 +111,9 @@ function barrier(candidate: Candidate): DiscardReason | null {
 }
 
 /** The numbers in a text ("22h", "240", "v2"): two texts about the same thing with other numbers say otherwise. */
-const numbersOf = (text: string): Set<string> => new Set(plainWords(text).filter((word) => /\d/.test(word)));
+export const numbersOf = (text: string): Set<string> => new Set(plainWords(text).filter((word) => /\d/.test(word)));
 const NOT = new Set(['nao', 'nunca', 'sem', 'nenhum', 'nenhuma', 'jamais']);
-const negated = (text: string): boolean => plainWords(text).some((word) => NOT.has(word));
+export const negated = (text: string): boolean => plainWords(text).some((word) => NOT.has(word));
 
 /** How two notes on the same thing differ: in what they say, or only in how much. */
 function saysOtherwise(candidate: Candidate, note: BrainNote): boolean {

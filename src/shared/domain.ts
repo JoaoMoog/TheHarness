@@ -434,7 +434,12 @@ export type NoteTrust = 'high' | 'medium' | 'low';
 export type NoteStatus = 'active' | 'review' | 'archived' | 'replaced';
 
 /** Why a note waits for the person. */
-export type NoteReview = { why: 'conflict'; with: string } | { why: 'missing-path'; path: string };
+/**
+ * Why a note waits for the person: it disagrees with another (and, when the
+ * local AI looked at both, its reason in its own words), or a file it names is
+ * gone.
+ */
+export type NoteReview = { why: 'conflict'; with: string; ai?: string } | { why: 'missing-path'; path: string };
 
 /**
  * Something the second brain knows: taught by the person, corrected by them,
@@ -468,10 +473,16 @@ export interface BrainNote {
   checkedAt?: string;
   /** Uses in a row nobody corrected, for a note not yet trusted: three of them lift it. */
   goodUses?: number;
+  /**
+   * Notes kept apart from this one (by id): the person undid what the gardener
+   * did to the two, or said both hold. The gardener never makes them one again,
+   * nor sets them against each other.
+   */
+  apart?: string[];
 }
 
-/** What of a note goes in its file: everything but the counts that change all the time. */
-export type BrainNoteFile = Omit<BrainNote, 'uses' | 'lastUsedAt' | 'checkedAt' | 'goodUses'>;
+/** What of a note goes in its file: everything but what the app keeps about it on the side. */
+export type BrainNoteFile = Omit<BrainNote, 'uses' | 'lastUsedAt' | 'checkedAt' | 'goodUses' | 'apart'>;
 
 /** What happened to a note. */
 export type BrainAction =
@@ -511,6 +522,10 @@ export interface BrainEvent {
   text?: string;
   /** For an undo: the change it undid (its group, or its id). */
   undoes?: string;
+  /** Decided by the local AI (the gardener's model), not by the rules. */
+  ai?: true;
+  /** The local AI's reason, in its own words. */
+  reason?: string;
 }
 
 /* --------------------------------------------------------------- pipelines */

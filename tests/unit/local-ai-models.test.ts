@@ -66,7 +66,8 @@ const options = (dir: string) => ({ dir, catalog: CATALOG_FOR_TESTS, freeBytes: 
 
 describe('the local AI catalog', () => {
   it('pins each real file: its size, its fingerprint, and parts that add up to it', () => {
-    expect(CATALOG.models.map((model) => model.purpose)).toEqual(['search', 'gardener', 'gardener']);
+    // One model for each: the "Prova do Cérebro" (tests/eval) left the gardener's smaller one out.
+    expect(CATALOG.models.map((model) => model.purpose)).toEqual(['search', 'gardener']);
     for (const model of CATALOG.models) {
       expect(model.sha256).toMatch(/^[0-9a-f]{64}$/);
       expect(model.source.revision).toMatch(/^[0-9a-f]{40}$/);

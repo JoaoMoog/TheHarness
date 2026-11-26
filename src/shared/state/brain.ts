@@ -1,13 +1,15 @@
 import type { NoteInput, ReviewChoice, Snapshot } from '../api';
-import type { BrainAction, BrainActor, BrainEvent, BrainNote, BrainNoteFile, Finding, FindingVerdict, NoteKind, NoteSource, NoteTrust, Task } from '../domain';
+import type { BrainAction, BrainActor, BrainEvent, BrainNote, BrainNoteFile, Finding, FindingVerdict, NoteKind, NoteReview, NoteSource, NoteTrust, Task } from '../domain';
 import type { BrainOutside } from '../engine/brain-store';
 import type { RememberIdea } from '../engine/services';
 import { newestFirst, withoutWords } from '../engine/brain-store';
 import { compact } from '../rules/answers';
 import { KIND_OF_SECTION } from '../rules/brain';
+import { faithful } from '../rules/brain-ai';
+import type { PairToCheck, PairVerdict } from '../rules/brain-ai';
 import { fileOf } from '../rules/brain-file';
 import { sayTheSame } from '../rules/brain-search';
-import { judge } from '../rules/brain-judge';
+import { TRUST_ORDER, judge } from '../rules/brain-judge';
 import type { Candidate, DiscardReason } from '../rules/brain-judge';
 import { t } from '../textos';
 import { changeTask } from './connected';
@@ -51,8 +53,8 @@ export function forgetWords(log: readonly BrainEvent[], noteId: string): BrainEv
 }
 
 /** A note from its file, with the counts it already had. */
-export function withCounts(file: BrainNoteFile, had?: Partial<Pick<BrainNote, 'uses' | 'lastUsedAt' | 'checkedAt' | 'goodUses'>>): BrainNote {
-  return compact<BrainNote>({ ...file, uses: had?.uses ?? 0, lastUsedAt: had?.lastUsedAt, checkedAt: had?.checkedAt, goodUses: had?.goodUses });
+export function withCounts(file: BrainNoteFile, had?: Partial<Pick<BrainNote, 'uses' | 'lastUsedAt' | 'checkedAt' | 'goodUses' | 'apart'>>): BrainNote {
+  return compact<BrainNote>({ ...file, uses: had?.uses ?? 0, lastUsedAt: had?.lastUsedAt, checkedAt: had?.checkedAt, goodUses: had?.goodUses, apart: had?.apart });
 }
 
 const sameFile = (a: BrainNote, b: BrainNoteFile): boolean => JSON.stringify(fileOf(a)) === JSON.stringify(b);
@@ -370,8 +372,38 @@ export function undoBrain(snapshot: Snapshot, eventId: string, context: ChangeCo
     if (member.before) next = putNote(next, withCounts(member.before, now));
     else if (member.after) next = removeNote(next, member.noteId);
   }
+  // What an agent did and the person undid is not done again: the two notes are kept apart,
+  // and a note brought back from the archived ones counts as checked now.
+  for (const member of members) {
+    if (!member.noteId || member.by === 'person') continue;
+    const other = otherOf(member);
+    if (other) next = keptApart(next, member.noteId, other);
+    if (member.action === 'archived') next = touched(next, member.noteId, (note) => ({ ...note, checkedAt: context.now }));
+  }
   return logged(next, [brainEvent(context, 'undone', 'person', t.brain.log.undone, { undoes: group, noteId: event.noteId })], context.now);
 }
+
+/** The other note a change was about: the one this note gave its place to, or disagreed with. */
+function otherOf(event: BrainEvent): string | undefined {
+  const conflict = (file: BrainNoteFile | undefined): string | undefined => (file?.review?.why === 'conflict' ? file.review.with : undefined);
+  return event.after?.replacedBy ?? conflict(event.after) ?? event.before?.replacedBy ?? conflict(event.before);
+}
+
+/** A note changed in place, its counts and all; nothing when it is gone. */
+function touched(snapshot: Snapshot, noteId: string, change: (note: BrainNote) => BrainNote): Snapshot {
+  const note = snapshot.brain.find((each) => each.id === noteId);
+  return note ? putNote(snapshot, change(note)) : snapshot;
+}
+
+/** Two notes the gardener leaves alone from now on: it never makes them one, nor sets them against each other. */
+export function keptApart(snapshot: Snapshot, a: string, b: string): Snapshot {
+  if (a === b) return snapshot;
+  const apart = (note: BrainNote, other: string): BrainNote => (note.apart?.includes(other) ? note : { ...note, apart: [...(note.apart ?? []), other] });
+  return touched(touched(snapshot, a, (note) => apart(note, b)), b, (note) => apart(note, a));
+}
+
+/** True when the person keeps the two notes apart. */
+const areApart = (a: BrainNote, b: BrainNote): boolean => Boolean(a.apart?.includes(b.id) || b.apart?.includes(a.id));
 
 /* ------------------------------------------------------------ the collector */
 
@@ -458,6 +490,8 @@ export function resolveReview(snapshot: Snapshot, noteId: string, choice: Review
   });
   let next = putNote(snapshot, kept);
   const events = [first];
+  // Both hold: the gardener does not set them against each other again.
+  if (choice === 'both' && other) next = keptApart(next, noteId, other.id);
   if (choice === 'keep' && other && other.status !== 'replaced') {
     const replaced: BrainNote = { ...other, status: 'replaced', replacedBy: noteId, updatedAt: context.now };
     next = putNote(next, replaced);
@@ -536,7 +570,7 @@ export function tendNotes(snapshot: Snapshot, context: ChangeContext): Snapshot 
     for (let j = i + 1; j < active.length; j++) {
       const a = active[i]!;
       const b = active[j]!;
-      if (gone.has(a.id) || gone.has(b.id) || (a.systemId ?? '') !== (b.systemId ?? '') || !sayTheSame(a, b)) continue;
+      if (gone.has(a.id) || gone.has(b.id) || (a.systemId ?? '') !== (b.systemId ?? '') || areApart(a, b) || !sayTheSame(a, b)) continue;
       const kept = better(a, b);
       const other = kept === a ? b : a;
       const replaced: BrainNote = { ...other, status: 'replaced', replacedBy: kept.id, updatedAt: context.now };
@@ -553,4 +587,91 @@ export function checked(snapshot: Snapshot, noteIds: readonly string[], context:
   if (noteIds.length === 0) return snapshot;
   const ids = new Set(noteIds);
   return { ...snapshot, brain: snapshot.brain.map((note) => (ids.has(note.id) ? { ...note, checkedAt: context.now } : note)) };
+}
+
+/* ------------------------------------------- the gardener, with the local AI */
+
+/** Of two notes, the one to doubt: the less trusted, or the newer when they are trusted alike. */
+function lessTrusted(a: BrainNote, b: BrainNote): BrainNote {
+  if (TRUST_ORDER[a.trust] !== TRUST_ORDER[b.trust]) return TRUST_ORDER[a.trust] < TRUST_ORDER[b.trust] ? a : b;
+  return a.updatedAt >= b.updatedAt ? a : b;
+}
+
+/**
+ * What the gardener's model said about two notes, applied with the same care
+ * as the rules, and nothing the person cannot undo:
+ * - "same": the weaker of the two gives its place to the other;
+ * - "contradicts": the less trusted waits for the person, with the model's
+ *   reason; for a conflict already waiting, only the reason is added;
+ * - "refines": the less trusted is rewritten as the two together, only if the
+ *   text says nothing they did not (`faithful`), never one the person trusts
+ *   most, and keeping the lower trust; the other one, if trusted no more,
+ *   gives its place to it;
+ * - "compatible" or "unrelated", about a note the rules replaced: it comes back.
+ * An answer about notes that changed while the model thought is let go.
+ */
+export function applyPairVerdict(snapshot: Snapshot, pair: PairToCheck, verdict: PairVerdict, context: ChangeContext): Snapshot {
+  const a = snapshot.brain.find((note) => note.id === pair.a.id);
+  const b = snapshot.brain.find((note) => note.id === pair.b.id);
+  // The notes changed while the model thought, or the person settled them: the answer is about something else now.
+  if (!a || !b || a.text !== pair.a.text || b.text !== pair.b.text || areApart(a, b)) return snapshot;
+  const ai = { ai: true as const, ...(verdict.why ? { reason: verdict.why } : {}) };
+  const events: BrainEvent[] = [];
+  let next = snapshot;
+  const change = (before: BrainNote, after: BrainNote, action: BrainAction, why: string): void => {
+    next = putNote(next, after);
+    events.push(brainEvent(context, action, 'gardener', why, { noteId: before.id, before: fileOf(before), after: fileOf(after), ...ai }));
+  };
+  const bothActive = a.status === 'active' && b.status === 'active';
+  switch (verdict.relation) {
+    case 'same': {
+      if (!bothActive) break;
+      const kept = better(a, b);
+      const other = kept === a ? b : a;
+      change(other, { ...other, status: 'replaced', replacedBy: kept.id, updatedAt: context.now }, 'replaced', t.brain.log.ai.same);
+      break;
+    }
+    case 'contradicts': {
+      if (pair.why === 'review') {
+        const waiting = a.status === 'review' ? a : b;
+        if (waiting.status === 'review' && waiting.review?.why === 'conflict' && verdict.why) {
+          next = putNote(next, { ...waiting, review: { ...waiting.review, ai: verdict.why } });
+        }
+        break;
+      }
+      if (!bothActive) break;
+      const doubted = lessTrusted(a, b);
+      const other = doubted === a ? b : a;
+      const review: NoteReview = { why: 'conflict', with: other.id, ...(verdict.why ? { ai: verdict.why } : {}) };
+      change(doubted, { ...doubted, status: 'review', review, updatedAt: context.now }, 'review', t.brain.log.ai.contradicts);
+      break;
+    }
+    case 'refines': {
+      if (!bothActive) break;
+      const target = lessTrusted(a, b);
+      const other = target === a ? b : a;
+      if (target.trust === 'high' || verdict.text === target.text || !faithful(verdict.text, a, b, target)) break;
+      change(target, { ...target, text: verdict.text, updatedAt: context.now }, 'merged', t.brain.log.ai.refines);
+      if (TRUST_ORDER[other.trust] <= TRUST_ORDER[target.trust]) {
+        change(other, { ...other, status: 'replaced', replacedBy: target.id, updatedAt: context.now }, 'replaced', t.brain.log.ai.refinedInto);
+      } else {
+        // The other stays, trusted more: the two are never made one, or what only this note said would go.
+        next = keptApart(next, target.id, other.id);
+      }
+      break;
+    }
+    case 'compatible':
+    case 'unrelated': {
+      // The rules took one for the other; the model says they are two things.
+      if (pair.why !== 'replaced') break;
+      const replaced = a.status === 'replaced' ? a : b.status === 'replaced' ? b : undefined;
+      if (!replaced) break;
+      const { replacedBy: _was, ...rest } = replaced;
+      change(replaced, { ...rest, status: 'active', updatedAt: context.now }, 'restored', t.brain.log.ai.restored);
+      break;
+    }
+  }
+  // One answer, one thing to undo.
+  const group = events.length > 1 ? events[0]!.id : undefined;
+  return logged(next, group ? events.map((event) => ({ ...event, group })) : events, context.now);
 }

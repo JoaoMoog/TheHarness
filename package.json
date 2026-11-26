@@ -20,6 +20,7 @@
     "build:prototype": "vite build --config vite.prototype.config.ts && node scripts/assemble-prototype.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.ui-tests.json",
     "test": "vitest run",
+    "prova": "vitest run --config vitest.eval.config.ts",
     "test:ui": "playwright test",
     "test:prototype": "playwright test --config playwright.prototype.config.ts",
     "smoke:electron": "node scripts/smoke-electron.mjs",

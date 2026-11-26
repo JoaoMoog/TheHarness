@@ -144,6 +144,7 @@ function ReviewPanel(): ReactNode {
                   {t.brain.review.other} “{other.text}” <span className="text-caption">({noteLabel(other)})</span>
                 </p>
               ) : null}
+              {review.why === 'conflict' && review.ai ? <p className="text-sm text-muted-foreground">{t.brain.review.ai(review.ai)}</p> : null}
               <div className="flex flex-wrap gap-2">
                 {review.why === 'conflict' ? (
                   <>
@@ -210,7 +211,11 @@ function LearnedPanel(): ReactNode {
                 <div className="min-w-0 flex-1 basis-72">
                   <p className="text-sm font-medium">{event.why}</p>
                   {words ? <p className="text-sm text-muted-foreground">{words}</p> : null}
-                  <p className="text-caption text-muted-foreground">{timeAgo(event.at, now)}</p>
+                  {event.reason ? <p className="text-sm text-muted-foreground">{t.brain.learned.reason(event.reason)}</p> : null}
+                  <p className="flex flex-wrap items-center gap-2 text-caption text-muted-foreground">
+                    {event.ai ? <Tag>{t.brain.learned.byAi}</Tag> : null}
+                    <span>{timeAgo(event.at, now)}</span>
+                  </p>
                 </div>
                 {canUndo(log, event) ? (
                   <Button

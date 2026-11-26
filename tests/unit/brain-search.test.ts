@@ -173,3 +173,36 @@ describe('what the AI reads from the second brain', () => {
     expect(organize).toContain('- "remember": lista vazia.');
   });
 });
+
+describe('the librarian, with the search by meaning', () => {
+  const notes = [
+    note('refund', 'A devolução de pagamentos é feita pelo portal-api, no módulo Reembolsos.'),
+    note('backup', 'A homologação do Portal cai às 22h para o backup do banco.'),
+    note('marina', 'Marina disse que a devolução passa pelo financeiro antes.', { trust: 'low', source: { kind: 'message', by: 'Marina' } }),
+  ];
+  // Not one word in common with the note about refunds.
+  const request = { systemId: 'portal', repositoryIds: [], text: 'Cliente quer o estorno de uma compra paga por engano' };
+
+  it('finds a note with no word in common when its meaning is close enough, and only then', () => {
+    expect(pickNotes(notes, request).map((each) => each.id)).toEqual([]);
+    const meaning = new Map([
+      ['refund', 0.61],
+      ['backup', 0.31],
+      ['marina', 0.52],
+    ]);
+    expect(pickNotes(notes, { ...request, meaning }).map((each) => each.id)).toEqual(['refund']);
+  });
+
+  it('keeps the bar for what someone else said: by meaning too, only when clearly about the request', () => {
+    const close = new Map([['marina', 0.62]]);
+    expect(pickNotes(notes, { ...request, meaning: close }).map((each) => each.id)).toEqual(['marina']);
+  });
+
+  it('never takes away a note its words already found, and orders as before', () => {
+    const byWords = { ...request, text: 'A homologação do Portal cai às 22h?' };
+    const before = pickNotes(notes, byWords).map((each) => each.id);
+    const after = pickNotes(notes, { ...byWords, meaning: new Map([['backup', 0.2]]) }).map((each) => each.id);
+    expect(before).toEqual(['backup']);
+    expect(after).toEqual(before);
+  });
+});

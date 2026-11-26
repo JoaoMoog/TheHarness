@@ -43,10 +43,18 @@ function openTasks(snapshot: Pick<Snapshot, 'tasks'>) {
     .slice(0, MAX_OPEN_TASKS);
 }
 
-/** Everything the AI is told about one request. */
-export function organizeInputOf(snapshot: Snapshot, item: InboxItem, now: Date): OrganizeInput {
+/** What a request says, for the notes about it to be found: its words, and who asked. */
+export function organizeTextOf(item: InboxItem): string {
+  return [item.text, item.from].filter(Boolean).join('\n');
+}
+
+/**
+ * Everything the AI is told about one request. `meaning` says how alike each
+ * note is to the request, when the local AI's search is on.
+ */
+export function organizeInputOf(snapshot: Snapshot, item: InboxItem, now: Date, meaning?: ReadonlyMap<string, number>): OrganizeInput {
   // Who asked counts too: what the person taught about them (who takes care of what) goes along.
-  const notes = pickNotes(snapshot.brain, { systemId: item.systemId, repositoryIds: [], text: [item.text, item.from].filter(Boolean).join('\n') });
+  const notes = pickNotes(snapshot.brain, { systemId: item.systemId, repositoryIds: [], text: organizeTextOf(item), ...(meaning ? { meaning } : {}) });
   return {
     request: compact({ text: item.text.slice(0, MAX_REQUEST), from: item.from, receivedAt: item.receivedAt, systemId: item.systemId }),
     today: { date: dayOf(now), weekday: WEEKDAY_NAMES[now.getDay()]! },

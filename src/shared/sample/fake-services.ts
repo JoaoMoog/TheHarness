@@ -34,6 +34,8 @@ export interface FakeServicesOptions {
   folder?: string;
   /** Repositories that are not cloned on the "computer". */
   notCloned?: string[];
+  /** The local AI's models already on the "computer" (the search's, unless said otherwise). */
+  localAi?: { search?: boolean; gardener?: boolean };
 }
 
 export const FAKE_ORG = 'https://dev.azure.com/empresa';
@@ -345,7 +347,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       },
       async signOut() {},
     },
-    localAi: pretendLocalAi(delay),
+    localAi: pretendLocalAi(delay, options.localAi),
     calendar: {
       async signIn({ step, signal, deviceCode }) {
         if (deviceCode) step({ kind: 'device-code', code: 'GQ7H2KXM', url: 'https://microsoft.com/devicelogin' });
@@ -376,10 +378,10 @@ const PRETEND_GARDENER = { name: 'Qwen3.5 4B', bytes: 2_740_937_888, from: 'chos
 /** What the pretend local AI has when the prototype opens: the search's model, not the gardener's. */
 export const PRETEND_LOCAL_AI: LocalAiState = { search: { model: PRETEND_SEARCH }, gardener: {} };
 
-function pretendLocalAi(delay: number): LocalAiService {
+function pretendLocalAi(delay: number, ready: FakeServicesOptions['localAi'] = {}): LocalAiService {
   const SEARCH = PRETEND_SEARCH;
   const GARDENER = PRETEND_GARDENER;
-  const here = { search: true, gardener: false };
+  const here = { search: ready.search ?? true, gardener: ready.gardener ?? false };
   return {
     async status() {
       return { search: here.search ? { model: SEARCH } : {}, gardener: here.gardener ? { model: GARDENER } : {} };
@@ -395,6 +397,28 @@ function pretendLocalAi(delay: number): LocalAiService {
     async remove(purpose) {
       here[purpose] = false;
     },
+    // The prototype has no model to compare by meaning: its notes are found by their words.
+    async meaning() {
+      return new Map();
+    },
+    async index(notes) {
+      return { added: here.search ? notes.length : 0, removed: 0 };
+    },
+    // The gardener's model, pretending: notes that share most of their words say the same;
+    // with "agora" in one of them, the newer says otherwise.
+    async judgePair(a, b) {
+      if (!here.gardener) return null;
+      const words = (text: string): Set<string> => new Set(plainWords(text).filter((word) => word.length > 3));
+      const left = words(a.text);
+      const right = words(b.text);
+      const shared = [...left].filter((word) => right.has(word)).length / Math.max(1, Math.min(left.size, right.size));
+      if (shared >= 0.3 && /\bagora\b/i.test(`${a.text} ${b.text}`)) {
+        return { relation: 'contradicts', why: 'Uma diz onde era; a outra diz onde ficou agora.', text: '' };
+      }
+      if (shared >= 0.6) return { relation: 'same', why: 'As duas dizem o mesmo, com outras palavras.', text: '' };
+      return { relation: 'compatible', why: 'Falam do mesmo assunto, mas de coisas diferentes.', text: '' };
+    },
+    release() {},
     async test(signal) {
       await abortable(delay * 2, signal);
       const at = new Date().toISOString();

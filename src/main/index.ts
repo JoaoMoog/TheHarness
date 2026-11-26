@@ -437,6 +437,14 @@ keepGoingAfterErrors({
   // A self-check that met an error has failed, whatever else it saw.
   ...(isSmokeRun ? { giveUp: () => app.exit(1) } : {}),
 });
+/** Under test: one round of the gardener with the local AI, as soon as the app knows its models. */
+async function thinkNowForTest(): Promise<void> {
+  for (let tries = 0; tries < 100 && !data().getSnapshot().localAi?.gardener.model; tries++) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  await data().tendBrain({ localAi: true });
+}
+
 registerImageScheme();
 app.setAppUserModelId(APP_ID);
 
@@ -516,6 +524,9 @@ if (!app.requestSingleInstanceLock()) {
       keepMeetingsFresh();
       // The second brain's gardener, while the computer rests: at most once an hour.
       tendWhenIdle();
+    } else if (isTestRun && process.env['HARNESS_LOCAL_AI_NOW'] === '1') {
+      // A test does not wait for the computer to rest: one round with the local AI, once its models are known.
+      void thinkNowForTest();
       // The two things done most often, one right-click away on the taskbar.
       if (app.isPackaged && process.platform === 'win32') {
         const task = (argument: string, title: string): Electron.Task => ({

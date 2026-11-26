@@ -1214,6 +1214,8 @@ export const t = {
       remove: 'Apagar',
       more: (count: number) => plural(count, 'E mais 1 depois desta.', `E mais ${count} depois destas.`),
       done: 'Pronto: o Cérebro já sabe.',
+      /** Why the local AI says the two notes disagree. */
+      ai: (why: string) => `A IA local diz: ${why}`,
     },
     learned: {
       title: 'Aprendi esta semana',
@@ -1223,6 +1225,9 @@ export const t = {
       undone: 'Desfeito.',
       more: (count: number) => `Ver mais (${count})`,
       discarded: (count: number) => plural(count, '1 coisa que não guardei', `${count} coisas que não guardei`),
+      /** The mark on what the local AI did, and its reason. */
+      byAi: 'IA local',
+      reason: (why: string) => `Motivo: ${why}`,
     },
     emptySearch: 'Nenhuma nota com essas palavras.',
     teach: 'Ensinar algo novo',
@@ -1300,6 +1305,13 @@ export const t = {
       promoted: 'Foi usada 3 vezes sem nenhum "Não é isso": a confiança subiu para média.',
       archived: (days: number) => `Ninguém usou nem confirmou em ${days} dias: foi para as arquivadas.`,
       sameAs: 'Dizia o mesmo que outra nota: ficou uma só.',
+      ai: {
+        same: 'A IA local viu que as duas notas diziam o mesmo: ficou a mais confiável.',
+        contradicts: 'A IA local viu que esta nota discorda de outra: ficou para você conferir.',
+        refines: 'A IA local juntou duas notas que se completavam.',
+        refinedInto: 'A IA local juntou esta nota com outra: ficou só a nota junta.',
+        restored: 'A IA local viu que esta nota não dizia o mesmo que a outra: voltou a valer.',
+      },
       discarded: {
         secret: 'Não guardei: tinha um segredo (senha ou token).',
         personal: 'Não guardei: tinha dado pessoal (CPF, telefone ou e-mail).',
