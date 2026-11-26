@@ -21,6 +21,7 @@ import { createServices, stopServices } from './connect';
 import { keepGoingAfterErrors } from './errors';
 import { keepImage, registerImageScheme, serveImages, sweepImages } from './images';
 import { loadPage } from './pages';
+import { tendWhenIdle } from './brain';
 import { followBranches } from './branches';
 import { configureDataLocation, diagnosticsDir } from './paths';
 import { keepShortcutsAlive, registerShortcut, releaseShortcuts, unregisterShortcut } from './shortcuts';
@@ -506,6 +507,8 @@ if (!app.requestSingleInstanceLock()) {
       keepCardsFresh();
       // The person's meetings, every ten minutes, once the calendar is connected.
       keepMeetingsFresh();
+      // The second brain's gardener, while the computer rests: at most once an hour.
+      tendWhenIdle();
       // The two things done most often, one right-click away on the taskbar.
       if (app.isPackaged && process.platform === 'win32') {
         const task = (argument: string, title: string): Electron.Task => ({

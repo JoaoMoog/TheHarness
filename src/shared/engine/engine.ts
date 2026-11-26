@@ -3,7 +3,7 @@ import type { AppProblem, BrainNote, ConnectionId } from '../domain';
 import { fileOf } from '../rules/brain-file';
 import { brainPages } from '../rules/brain-pages';
 import { featuresOf } from '../rules/features';
-import { brainFromOutside, logSince, withCounts, withUnreadable } from '../state/brain';
+import { brainFromOutside, checked, logSince, markMissing, tendNotes, withCounts, withUnreadable } from '../state/brain';
 import { interruptAll, setSecretPresence } from '../state/connected';
 import { focusTask, recoverFocus } from '../state/focus';
 import * as change from '../state/transitions';
@@ -69,7 +69,16 @@ export interface Engine extends HarnessApi {
   setSecretPresence(name: string, kept: boolean): void;
   /** Stops everything under way: the app is closing. */
   dispose(): void;
+  /**
+   * The gardener, while the computer is idle: checks that the files the
+   * notes name are still there, lifts, archives and merges notes, takes old
+   * words out of the journal and writes the folder's pages again.
+   */
+  tendBrain(): Promise<void>;
 }
+
+/** The journal keeps what notes said for this long, so a change can be undone; after that, only what happened. */
+const JOURNAL_WORDS_DAYS = 30;
 
 /** The parts of the picture that are kept on disk: a change to any of them is written. */
 const KEPT = [
@@ -337,6 +346,40 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
         await seen;
         if (seen === saving) return;
       }
+    },
+
+    async tendBrain() {
+      if (loaded.readOnly) return;
+      const check = services.repos?.pathExists;
+      if (check) {
+        const holding: string[] = [];
+        for (const note of snapshot.brain) {
+          if (note.status !== 'active' || note.paths.length === 0) continue;
+          const roots = snapshot.repositories.filter((repository) => note.repositoryIds.includes(repository.id) && repository.localPath).map((each) => each.localPath);
+          if (roots.length === 0) continue;
+          let missing: string | undefined;
+          for (const path of note.paths) {
+            let found = false;
+            for (const root of roots) if (await check(root, path).catch(() => true)) found = true;
+            if (!found) missing ??= path;
+          }
+          if (missing) update(markMissing(snapshot, note.id, missing, context(), 'gardener'));
+          else holding.push(note.id);
+        }
+        update(checked(snapshot, holding, context()));
+      }
+      update(tendNotes(snapshot, context()));
+      const before = new Date(now().getTime() - JOURNAL_WORDS_DAYS * 24 * 60 * 60 * 1000).toISOString();
+      saving = saving.then(async () => {
+        try {
+          await brain.compact?.(before);
+          // The pages say what the notes say now: a system renamed, a note in use again.
+          await brain.save({ notes: [], removed: [], events: [], pages: brainPages(snapshot) });
+        } catch (error) {
+          fail(error);
+        }
+      });
+      await saving;
     },
 
     setSecretPresence(name, kept) {

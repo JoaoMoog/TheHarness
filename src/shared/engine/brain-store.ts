@@ -20,6 +20,8 @@ export interface BrainStore {
   save(change: BrainChange): Promise<void>;
   /** Hears the person change the notes outside the app, in an editor. Returns how to stop hearing. */
   watch?(listener: (outside: BrainOutside) => void): () => void;
+  /** Takes the words out of the journal's lines older than `before`: what happened stays, what notes said does not. */
+  compact?(before: string): Promise<void>;
 }
 
 export interface BrainLoaded {
@@ -97,6 +99,9 @@ export function createMemoryBrainStore(initial: { notes?: BrainNoteFile[]; journ
     },
     async load(since) {
       return { notes: [...notes.values()], journal: journal.filter((event) => event.at >= since).sort(newestFirst), unreadable: [] };
+    },
+    async compact(before) {
+      journal = journal.map((event) => (event.at < before && (event.before || event.after || event.text) ? withoutWords(event) : event));
     },
     async save(change) {
       for (const note of change.notes) notes.set(note.id, note);

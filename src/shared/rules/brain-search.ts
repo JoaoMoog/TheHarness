@@ -84,6 +84,11 @@ const ALIKE = 0.8;
 
 const noteStems = (note: BrainNote): string[] => stemsOf(`${note.text} ${note.paths.join(' ')}`);
 
+/** Two notes that say the same thing, in about the same words. */
+export function sayTheSame(a: BrainNote, b: BrainNote): boolean {
+  return alike(a, b);
+}
+
 function alike(a: BrainNote, b: BrainNote): boolean {
   const left = new Set(noteStems(a));
   const right = new Set(noteStems(b));

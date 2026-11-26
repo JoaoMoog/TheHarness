@@ -1245,6 +1245,9 @@ export const t = {
       keptWithoutFile: 'Você manteve a nota, sem o arquivo que sumiu.',
       restored: 'Você trouxe a nota de volta.',
       missingPath: (path: string) => `O arquivo ${path} não existe mais: a nota fica para você conferir e não vai para a IA.`,
+      promoted: 'Foi usada 3 vezes sem nenhum "Não é isso": a confiança subiu para média.',
+      archived: (days: number) => `Ninguém usou nem confirmou em ${days} dias: foi para as arquivadas.`,
+      sameAs: 'Dizia o mesmo que outra nota: ficou uma só.',
       discarded: {
         secret: 'Não guardei: tinha um segredo (senha ou token).',
         personal: 'Não guardei: tinha dado pessoal (CPF, telefone ou e-mail).',

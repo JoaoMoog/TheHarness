@@ -191,9 +191,8 @@ export function createBrainFolder(options: BrainFolderOptions): BrainStore {
     for (const [month, lines] of byMonth) await patiently(() => appendFile(join(journalDir, `${month}.jsonl`), `${lines.join('\n')}\n`, 'utf8'));
   }
 
-  /** Takes these notes' words out of the journal: what happened stays, what they said does not. */
-  async function forgetInJournal(gone: ReadonlySet<string>): Promise<void> {
-    const months = (await readdir(journalDir).catch(() => [] as string[])).filter((name) => /^\d{4}-\d{2}\.jsonl$/.test(name));
+  /** Takes the words out of the journal's lines that `drop` points at: what happened stays, what notes said does not. */
+  async function withoutWordsWhere(drop: (event: BrainEvent) => boolean, months: string[]): Promise<void> {
     for (const month of months) {
       const path = join(journalDir, month);
       const text = await patiently(() => readFile(path, 'utf8'));
@@ -202,7 +201,7 @@ export function createBrainFolder(options: BrainFolderOptions): BrainStore {
         if (!line.trim()) return line;
         try {
           const event: unknown = JSON.parse(line);
-          if (!isEvent(event) || !event.noteId || !gone.has(event.noteId) || !(event.before || event.after || event.text)) return line;
+          if (!isEvent(event) || !(event.before || event.after || event.text) || !drop(event)) return line;
           touched = true;
           return JSON.stringify(withoutWords(event));
         } catch {
@@ -211,6 +210,14 @@ export function createBrainFolder(options: BrainFolderOptions): BrainStore {
       });
       if (touched) await replaceFile(path, lines.join('\n'));
     }
+  }
+
+  const journalMonths = async (): Promise<string[]> =>
+    (await readdir(journalDir).catch(() => [] as string[])).filter((name) => /^\d{4}-\d{2}\.jsonl$/.test(name));
+
+  /** Takes these notes' words out of the journal. */
+  async function forgetInJournal(gone: ReadonlySet<string>): Promise<void> {
+    await withoutWordsWhere((event) => Boolean(event.noteId && gone.has(event.noteId)), await journalMonths());
   }
 
   /** Once a day, every note as the day started; older days than the latest few are let go. */
@@ -276,6 +283,13 @@ export function createBrainFolder(options: BrainFolderOptions): BrainStore {
           pages.set(page.path, page.text);
         }
         await keepToday().catch(() => undefined);
+      });
+    },
+
+    compact(before): Promise<void> {
+      return inLine(async () => {
+        const months = (await journalMonths()).filter((name) => name.slice(0, 7) <= before.slice(0, 7));
+        await withoutWordsWhere((event) => event.at < before, months);
       });
     },
 

@@ -6,6 +6,7 @@ import { newestFirst, withoutWords } from '../engine/brain-store';
 import { compact } from '../rules/answers';
 import { KIND_OF_SECTION } from '../rules/brain';
 import { fileOf } from '../rules/brain-file';
+import { sayTheSame } from '../rules/brain-search';
 import { judge } from '../rules/brain-judge';
 import type { Candidate, DiscardReason } from '../rules/brain-judge';
 import { t } from '../textos';
@@ -478,10 +479,78 @@ export function restoreNote(snapshot: Snapshot, noteId: string, context: ChangeC
 /* ------------------------------------------------------------ the librarian */
 
 /** A note names a file that is not in the repository any more: it waits for the person, and does not go to the AI. */
-export function markMissing(snapshot: Snapshot, noteId: string, path: string, context: ChangeContext): Snapshot {
+export function markMissing(snapshot: Snapshot, noteId: string, path: string, context: ChangeContext, by: BrainActor = 'librarian'): Snapshot {
   const note = snapshot.brain.find((each) => each.id === noteId);
   if (!note || note.status !== 'active') return snapshot;
   const waiting: BrainNote = { ...note, status: 'review', review: { why: 'missing-path', path }, updatedAt: context.now };
-  const event = brainEvent(context, 'review', 'librarian', t.brain.log.missingPath(path), { noteId, before: fileOf(note), after: fileOf(waiting) });
+  const event = brainEvent(context, 'review', by, t.brain.log.missingPath(path), { noteId, before: fileOf(note), after: fileOf(waiting) });
   return logged(putNote(snapshot, waiting), [event], context.now);
+}
+
+/* ------------------------------------------------------------- the gardener */
+
+/** A note nobody used nor confirmed for this long goes to the archived ones; one the person wrote lasts longer. */
+export const ARCHIVE_DAYS = 90;
+export const ARCHIVE_DAYS_OWN = 180;
+/** Good uses in a row that lift a note someone else said to "medium". */
+export const PROMOTE_AFTER = 3;
+const OWN: ReadonlySet<NoteSource['kind']> = new Set(['taught', 'correction', 'answer', 'edit', 'file']);
+
+/** The last moment a note was used, confirmed or changed. */
+const lastAlive = (note: BrainNote): string => [note.lastUsedAt, note.checkedAt, note.updatedAt, note.createdAt].filter(Boolean).sort().at(-1)!;
+
+/** Between two notes that say the same, the one to keep: the more trusted, then the more used, then the newer. */
+function better(a: BrainNote, b: BrainNote): BrainNote {
+  const trust = { high: 2, medium: 1, low: 0 } as const;
+  return trust[a.trust] !== trust[b.trust] ? (trust[a.trust] > trust[b.trust] ? a : b) : a.uses !== b.uses ? (a.uses > b.uses ? a : b) : a.updatedAt >= b.updatedAt ? a : b;
+}
+
+/**
+ * What the gardener does, with rules only, while the computer is idle: a note
+ * someone else said that did well three times is trusted a little more; a
+ * note nobody used for months goes to the archived ones; two notes that say
+ * the same become one. Every change goes to the journal, and can be undone.
+ */
+export function tendNotes(snapshot: Snapshot, context: ChangeContext): Snapshot {
+  const now = new Date(context.now).getTime();
+  const events: BrainEvent[] = [];
+  let next = snapshot;
+  for (const note of next.brain) {
+    if (note.status === 'active' && note.trust === 'low' && (note.goodUses ?? 0) >= PROMOTE_AFTER) {
+      const lifted: BrainNote = { ...note, trust: 'medium', goodUses: 0, updatedAt: context.now };
+      next = putNote(next, lifted);
+      events.push(brainEvent(context, 'reinforced', 'gardener', t.brain.log.promoted, { noteId: note.id, before: fileOf(note), after: fileOf(lifted) }));
+    }
+  }
+  for (const note of next.brain) {
+    if (note.status !== 'active') continue;
+    const days = OWN.has(note.source.kind) ? ARCHIVE_DAYS_OWN : ARCHIVE_DAYS;
+    if (now - Date.parse(lastAlive(note)) < days * DAY_MS) continue;
+    const resting: BrainNote = { ...note, status: 'archived', updatedAt: context.now };
+    next = putNote(next, resting);
+    events.push(brainEvent(context, 'archived', 'gardener', t.brain.log.archived(days), { noteId: note.id, before: fileOf(note), after: fileOf(resting) }));
+  }
+  const gone = new Set<string>();
+  const active = next.brain.filter((note) => note.status === 'active');
+  for (let i = 0; i < active.length; i++) {
+    for (let j = i + 1; j < active.length; j++) {
+      const a = active[i]!;
+      const b = active[j]!;
+      if (gone.has(a.id) || gone.has(b.id) || (a.systemId ?? '') !== (b.systemId ?? '') || !sayTheSame(a, b)) continue;
+      const kept = better(a, b);
+      const other = kept === a ? b : a;
+      const replaced: BrainNote = { ...other, status: 'replaced', replacedBy: kept.id, updatedAt: context.now };
+      next = putNote(next, replaced);
+      gone.add(other.id);
+      events.push(brainEvent(context, 'replaced', 'gardener', t.brain.log.sameAs, { noteId: other.id, before: fileOf(other), after: fileOf(replaced) }));
+    }
+  }
+  return logged(next, events, context.now);
+}
+
+/** Notes that still hold: their files are there. They count as checked now. */
+export function checked(snapshot: Snapshot, noteIds: readonly string[], context: ChangeContext): Snapshot {
+  if (noteIds.length === 0) return snapshot;
+  const ids = new Set(noteIds);
+  return { ...snapshot, brain: snapshot.brain.map((note) => (ids.has(note.id) ? { ...note, checkedAt: context.now } : note)) };
 }
