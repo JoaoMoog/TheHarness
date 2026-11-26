@@ -294,7 +294,7 @@ const EXTRA: Partial<Record<string, (now: Date) => Partial<Task>>> = {
         },
       ],
       usedNoteIds: ['nt-3'],
-      similarTaskIds: ['t-4412'],
+      similarTaskIds: ['t-4389'],
       credits: 31.4,
       model: 'auto',
       codeRead: [
@@ -687,6 +687,33 @@ function buildTasks(now: Date): Task[] {
         { at: moment(now, -5, 16, 0), text: 'Publicado em Produção. Card concluído.' },
         { at: moment(now, -7, 10, 0), text: 'Cliente aprovou o teste em homologação.' },
       ],
+    },
+    {
+      id: 't-4389',
+      cardId: 4389,
+      title: 'Filtro por período na lista de pedidos',
+      systemId: APPROVER,
+      requestedBy: 'Carlos Lima',
+      summary: 'Na lista de pedidos, permitir filtrar pela data do pedido.',
+      acceptance: ['O filtro aparece junto dos outros.', 'A contagem de páginas considera o filtro.'],
+      priority: 2,
+      stage: 'done',
+      lastActivityAt: moment(now, -21, 15, 0),
+      stoppedAt: { note: 'O filtro foi para a consulta do approver-api, por causa da paginação.', at: moment(now, -24, 17, 30) },
+      repositories: [
+        { repositoryId: 'approver-web', unsentChanges: 0, changedFiles: 2 },
+        { repositoryId: 'approver-api', unsentChanges: 0, changedFiles: 1 },
+      ],
+      review: { status: 'approved', at: moment(now, -25, 10, 0), summary: 'Revisados 3 arquivos. Sem pendências.' },
+      promotions: promotions({
+        dev: { status: 'live', pullRequestId: 9688, updatedAt: moment(now, -25, 15, 0) },
+        hml: { status: 'live', pullRequestId: 9690, updatedAt: moment(now, -24, 11, 0) },
+        prod: { status: 'live', pullRequestId: 9694, updatedAt: moment(now, -21, 15, 0) },
+      }),
+      clientValidation: 'approved',
+      clientValidationSince: moment(now, -23, 12, 0),
+      documents: [],
+      history: [{ at: moment(now, -21, 15, 0), text: 'Publicado em Produção. Card concluído.' }],
     },
   ];
 
