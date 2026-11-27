@@ -292,21 +292,22 @@ test.describe('picking up a task', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Aprovação em lote' })).toBeVisible();
   });
 
-  test('where I stopped can be written, changed and found on the first screen', async ({ page }) => {
+  test('where I stopped is corrected on the task and found on the first screen; without one, the Conversa asks for it', async ({ page }) => {
     await page.goto('/#tarefa-4521');
-    await page.getByRole('button', { name: 'Editar' }).click();
+    const fix = page.getByRole('button', { name: 'Corrigir onde parei' });
+    await fix.click();
     const note = page.getByLabel('Onde parei', { exact: true });
     await expect(note).toBeFocused();
     await expect(note).toHaveValue('Validação do valor pronta. Falta subir para homologação e avisar a Marina.');
 
     await note.fill('Subi para homologação. Falta avisar a Marina.');
     await note.press('Enter');
-    await expect(page.getByRole('status')).toContainText('Anotado.');
+    await expect(page.getByRole('status')).toContainText('Corrigido.');
     await expect(page.getByText('“Subi para homologação. Falta avisar a Marina.”')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Editar' })).toBeFocused();
+    await expect(fix).toBeFocused();
 
     // Esc gives up the change.
-    await page.getByRole('button', { name: 'Editar' }).click();
+    await fix.click();
     await page.getByLabel('Onde parei', { exact: true }).fill('rascunho');
     await page.keyboard.press('Escape');
     await expect(page.getByText('“Subi para homologação. Falta avisar a Marina.”')).toBeVisible();
@@ -314,6 +315,12 @@ test.describe('picking up a task', () => {
 
     await page.getByRole('navigation').getByRole('link', { name: 'Visão geral' }).click();
     await expect(page.getByText('“Subi para homologação. Falta avisar a Marina.”')).toBeVisible();
+
+    // A task begun without one: nothing to write here.
+    await page.goto('/#tarefa-4533');
+    await page.getByRole('button', { name: 'Fazer agora: Aviso de pagamento recusado' }).click();
+    await expect(page.getByText('Ainda sem "onde parei". A Conversa pergunta.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Corrigir onde parei' })).toHaveCount(0);
   });
 });
 

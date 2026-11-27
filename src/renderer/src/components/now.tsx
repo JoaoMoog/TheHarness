@@ -1,6 +1,6 @@
-import { CircleCheck, Compass, LoaderCircle, NotebookPen, Play, RefreshCw, TriangleAlert } from 'lucide-react';
+import { AudioLines, CircleCheck, Compass, LoaderCircle, Play, RefreshCw, TriangleAlert } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { FocusAnswer } from '@shared/desktop';
 import type { Task } from '@shared/domain';
 import { duration } from '@shared/format/duration';
@@ -10,11 +10,10 @@ import { freeMinutes } from '@shared/rules/calendar';
 import { suggestNext } from '@shared/rules/next';
 import { focusNoticeOf } from '@shared/rules/notice';
 import { taskRoute } from '@shared/routes';
-import { Button, CancelButton, Modal, Panel, Pill, TextArea, cx } from '@/components/kit';
-import { Tooltip } from '@/components/ui/tooltip';
+import { Button, Panel, Pill, cx } from '@/components/kit';
 import { Today } from '@/components/day';
 import { FocusToast } from '@/components/focus-toast';
-import { useApp } from '@/lib/app';
+import { useApp, useTalk } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
 
@@ -22,7 +21,8 @@ import { t } from '@/textos';
  * The task the person is on, always in sight: in the top bar, at the top of
  * the overview and on the task itself. With none, the overview says where to
  * start: one task, why, and the first step. Nothing is timed: there is nothing
- * to pause, and nothing to click to go on.
+ * to pause, and nothing to click to go on. Where the person stopped comes
+ * from the Conversa; nothing here asks for it.
  */
 
 /** The task the person is on. */
@@ -32,75 +32,18 @@ export function useNow(): { task?: Task } {
   return task ? { task } : {};
 }
 
-/** "Anotar onde parei": one line says where the person stopped. Enter keeps it; nothing stops. */
-export function NoteDialog({ task, onClose }: { task: Task; onClose: () => void }): ReactNode {
-  const { api, notify } = useApp();
-  const [note, setNote] = useState(task.stoppedAt?.note ?? '');
-  const fieldId = useId();
-
-  async function save(event?: FormEvent<HTMLFormElement>): Promise<void> {
-    event?.preventDefault();
-    const text = note.trim();
-    if (text) {
-      await api.saveStoppedNote(task.id, text);
-      notify(t.now.noteSaved);
-    }
-    onClose();
-  }
-
-  return (
-    <Modal
-      title={t.now.noteNamed(task.title)}
-      onClose={onClose}
-      footer={
-        <>
-          <CancelButton />
-          <Button variant="primary" type="submit" form="note-form">
-            {t.focusNotice.save}
-          </Button>
-        </>
-      }
-    >
-      <form id="note-form" onSubmit={(event) => void save(event)} className="flex flex-col gap-2">
-        <label htmlFor={fieldId} className="font-medium">
-          {t.now.stoppedLabel}
-        </label>
-        <TextArea
-          id={fieldId}
-          data-autofocus
-          grow
-          placeholder={t.now.stoppedPlaceholder}
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
-            event.preventDefault();
-            event.currentTarget.form?.requestSubmit();
-          }}
-        />
-        <p className="text-caption text-muted-foreground">{t.focusNotice.keys}</p>
-      </form>
-    </Modal>
-  );
-}
-
-/** In the top bar: the task the person is on, and one click to note where they stopped. */
+/** In the top bar: the task the person is on. */
 export function NowBar({ compact }: { compact: boolean }): ReactNode {
   const { task } = useNow();
-  const [noting, setNoting] = useState(false);
   if (!task) return null;
   return (
     // As wide as what it says, up to a point: the title gives way first.
-    <div className="flex min-w-[8rem] max-w-[26rem] shrink items-center gap-1 rounded-md border border-border bg-accent pr-1 pl-3 text-accent-foreground">
+    <div className="flex min-w-[8rem] max-w-[26rem] shrink items-center gap-1 rounded-md border border-border bg-accent px-3 text-accent-foreground">
       <span aria-hidden className="size-2 shrink-0 rounded-full bg-success" />
       <a href={hrefFor(taskRoute(task))} className="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 text-sm hover:underline">
         <span className="sr-only">{t.now.on}:</span>
         <span className={cx('min-w-[3rem] truncate font-medium', compact ? 'max-w-[8rem]' : 'max-w-[18rem]')}>{task.title}</span>
       </a>
-      <Tooltip label={t.now.noteNamed(task.title)}>
-        <Button size="sm" variant="ghost" className="w-8 px-0" icon={<NotebookPen aria-hidden className="size-4" />} aria-label={t.now.noteNamed(task.title)} onClick={() => setNoting(true)} />
-      </Tooltip>
-      {noting ? <NoteDialog task={task} onClose={() => setNoting(false)} /> : null}
     </div>
   );
 }
@@ -226,11 +169,7 @@ export function FocusNoticeInPage(): ReactNode {
   async function answer(given: FocusAnswer): Promise<void> {
     const seed = focusNotice;
     if (!seed) return;
-    if (given.kind === 'stopped') {
-      const taskId = seed.kind === 'switched' ? seed.leftId : seed.kind === 'suggest' ? undefined : seed.taskId;
-      if (taskId && given.note.trim()) await api.saveStoppedNote(taskId, given.note.trim());
-      setFocusNotice(null);
-    } else if (given.kind === 'undo-move' && seed.kind === 'switched') {
+    if (given.kind === 'undo-move' && seed.kind === 'switched') {
       await api.undoCardMove(seed.taskId);
     } else if (given.kind === 'start' && state?.task) {
       await api.focusTask(state.task.id);
@@ -265,8 +204,8 @@ export function FocusNoticeInPage(): ReactNode {
 export function NowCard(): ReactNode {
   const { api, snapshot, features, now } = useApp();
   const { task } = useNow();
+  const talk = useTalk();
   const [skip, setSkip] = useState<string[]>([]);
-  const [noting, setNoting] = useState(false);
   /** On a task, "Por onde começo?" shows a suggestion in the card; the task changes only with "Começar". */
   const [choosing, setChoosing] = useState(false);
   const checkedOut = useMemo(() => tasksCheckedOut(snapshot.tasks, snapshot.repositories.map((repository) => repository.localBranch)), [snapshot.tasks, snapshot.repositories]);
@@ -336,8 +275,8 @@ export function NowCard(): ReactNode {
             <Button variant="ghost" icon={<Compass aria-hidden className="size-4" />} aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
               {t.now.suggestTitle}
             </Button>
-            <Button icon={<NotebookPen aria-hidden className="size-4" />} onClick={() => setNoting(true)}>
-              {t.now.note}
+            <Button icon={<AudioLines aria-hidden className="size-4" />} onClick={talk}>
+              {t.now.talk}
             </Button>
           </div>
         </div>
@@ -347,7 +286,6 @@ export function NowCard(): ReactNode {
           </section>
         ) : null}
         <Today className="border-t border-border px-5 py-3" />
-        {noting ? <NoteDialog task={task} onClose={() => setNoting(false)} /> : null}
       </Panel>
     );
   }

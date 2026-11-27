@@ -29,7 +29,7 @@ import { Kbd } from '@/components/ui/kbd';
 import { Separator } from '@/components/ui/separator';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Tooltip } from '@/components/ui/tooltip';
-import { useApp, useMediaQuery, useSystemFilter } from '@/lib/app';
+import { useApp, useMediaQuery, useSystemFilter, useTalk } from '@/lib/app';
 import { hrefFor, navigate } from '@/lib/router';
 import { t } from '@/textos';
 import { FocusNoticeInPage, NowBar } from '@/components/now';
@@ -196,7 +196,8 @@ function SampleNotice(): ReactNode {
 }
 
 function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode {
-  const { api, snapshot, systemId, setSystemId, open } = useApp();
+  const { snapshot, systemId, setSystemId, open } = useApp();
+  const talk = useTalk();
   const [menuOpen, setMenuOpen] = useState(false);
   /** Set when a place was chosen: the new screen takes focus for its title, not the Menu button. */
   const chose = useRef(false);
@@ -235,14 +236,11 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
     </Button>
   );
 
-  // The Conversa: opened here, by the shortcut or from the tray; never by itself.
-  const talk = (
+  // The Conversa: opened here, on the "Agora" card, by the shortcut or from the tray; never by itself.
+  const talking = (
     <Button
       icon={<AudioLines aria-hidden className="size-4" />}
-      onClick={() => {
-        navigate({ screen: 'conversation' });
-        void api.startConversation();
-      }}
+      onClick={talk}
       aria-label={t.topbar.talk}
       className={isWide ? undefined : 'w-9 px-0'}
     >
@@ -319,7 +317,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
       <div className={cx('ml-auto flex items-center gap-2', isWide && 'min-w-0')}>
         {/* On a narrow screen there is no room: the overview says what the person is on. */}
         {isWide ? <NowBar compact={false} /> : null}
-        {isWide ? talk : <Tooltip label={t.topbar.talk}>{talk}</Tooltip>}
+        {isWide ? talking : <Tooltip label={t.topbar.talk}>{talking}</Tooltip>}
         {isWide ? <PickButton /> : null}
         {isWide ? capture : <Tooltip label={t.topbar.capture}>{capture}</Tooltip>}
       </div>
@@ -351,8 +349,9 @@ function Corner(): ReactNode {
 
 export function Shell({ route, children }: { route: Route; children: ReactNode }): ReactNode {
   const { api, open, overlay, snapshot } = useApp();
+  const talk = useTalk();
   const isWide = useMediaQuery('(min-width: 64rem)');
-  const captureShortcut = snapshot.settings.captureShortcut;
+  const { captureShortcut, pauseShortcut: talkShortcut } = snapshot.settings;
 
   // Pasting while no field is in focus means "note this down": the text goes
   // straight into a new request, wherever in the app the person is.
@@ -372,6 +371,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
 
   // "Anotar pedido" asked for from outside the window (the system-wide shortcut, the tray):
   // open it, and say when it is closed again, so the app can go back to where it was.
+  // The Conversa, asked for the same way, opens on its own screen, and the app stays up.
   const summoned = useRef(false);
   useEffect(
     () =>
@@ -382,11 +382,15 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           if (task) navigate(taskRoute(task));
           return;
         }
+        if (command === 'talk') {
+          talk();
+          return;
+        }
         if (command !== 'capture') return;
         summoned.current = true;
         open({ kind: 'capture' });
       }),
-    [api, open],
+    [api, open, talk],
   );
   useEffect(() => {
     if (overlay !== null || !summoned.current) return;
@@ -400,14 +404,17 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         event.preventDefault();
         open({ kind: 'search' });
       } else if (matchesShortcut(event, captureShortcut)) {
-        // Inside the app the shortcut already works; installed, it works from any window.
+        // Inside the app the shortcuts already work; installed, they work from any window.
         event.preventDefault();
         open({ kind: 'capture' });
+      } else if (matchesShortcut(event, talkShortcut)) {
+        event.preventDefault();
+        talk();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, captureShortcut]);
+  }, [open, talk, captureShortcut, talkShortcut]);
 
   return (
     <div className={cx('grid h-full', isWide && 'grid-cols-[16rem_minmax(0,1fr)]')}>

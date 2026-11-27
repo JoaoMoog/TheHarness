@@ -107,7 +107,17 @@ test('the card follows: the branch moves it to Active, "onde parei" becomes its 
   const statePath = join(dataDir, 'dados', 'state.json');
   const state = JSON.parse(await readFile(statePath, 'utf8'));
   state.tasks = [
-    { id: 't-102', cardId: 102, title: 'Tela de extrato lenta', stage: 'todo', lastActivityAt: new Date().toISOString(), ...NEW_TASK, card: { url: `${fake.org}/Pagamentos/_workitems/edit/102`, state: 'New', category: 'proposed', type: 'Bug', rev: 1 } },
+    // Where the person stopped, said in an earlier Conversa (yesterday's comment went then).
+    {
+      id: 't-102',
+      cardId: 102,
+      title: 'Tela de extrato lenta',
+      stage: 'todo',
+      lastActivityAt: new Date().toISOString(),
+      ...NEW_TASK,
+      stoppedAt: { note: 'Comecei pela consulta.', at: new Date(Date.now() - 86_400_000).toISOString() },
+      card: { url: `${fake.org}/Pagamentos/_workitems/edit/102`, state: 'New', category: 'proposed', type: 'Bug', rev: 1 },
+    },
     // A task of the person's own, on a branch the app made for it.
     { id: 't-local', title: 'Ajuste do rodapé', stage: 'doing', lastActivityAt: new Date().toISOString(), ...NEW_TASK, repositories: [{ repositoryId: 'portal-api', branch: 'feature/ajuste-rodape', unsentChanges: 0, changedFiles: 0 }] },
   ];
@@ -132,23 +142,25 @@ test('the card follows: the branch moves it to Active, "onde parei" becomes its 
     await expect(corner).toContainText('O card 102 foi para Active.');
     await expect(corner.getByRole('button', { name: 'Desfazer' })).toBeVisible();
 
-    // Where the person stopped, written on the task, goes to the card as the day's comment.
-    await window.evaluate(() => {
-      location.hash = '#tarefa-102';
-    });
-    await window.getByRole('button', { name: 'Anotar onde parei', exact: true }).click();
-    const box = window.getByRole('textbox', { name: /Onde parei/ });
-    await box.fill('Achei a consulta lenta; falta o índice.');
-    await box.press('Enter');
+    // Where the person stopped, corrected on the task, goes to the card as the day's comment.
+    const correct = async (note: string): Promise<void> => {
+      await window.evaluate(() => {
+        location.hash = '#tarefa-102';
+      });
+      await window.getByRole('button', { name: 'Corrigir onde parei' }).click();
+      const box = window.getByRole('textbox', { name: /Onde parei/ });
+      await box.fill(note);
+      await box.press('Enter');
+    };
+    await correct('Achei a consulta lenta; falta o índice.');
     await expect.poll(() => fake.comments.get(102)?.map((comment) => comment.text).join(' ') ?? '', { timeout: 10_000 }).toContain('Achei a consulta lenta; falta o índice.');
 
-    // The person moves to another task's branch: the corner asks where they stopped on this one.
+    // The person moves to another task's branch: the corner says so, and asks nothing.
     await checkout(clone, 'feature/ajuste-rodape');
     await expect(corner).toContainText('Agora: Ajuste do rodapé');
-    const left = corner.getByRole('textbox', { name: 'Onde você parou em "Tela de extrato lenta"?' });
-    await expect(left).toHaveValue('Achei a consulta lenta; falta o índice.');
-    await left.fill('Índice criado; falta medir de novo.');
-    await left.press('Enter');
+    await expect(corner.getByRole('textbox')).toHaveCount(0);
+
+    await correct('Índice criado; falta medir de novo.');
     await expect.poll(async () => (await keptState(dataDir)).tasks.find((each) => each.id === 't-102')?.stoppedAt?.note, { timeout: 8000 }).toBe('Índice criado; falta medir de novo.');
     // The same comment of the day, changed: not a second one.
     await expect.poll(() => fake.comments.get(102)?.at(-1)?.text ?? '', { timeout: 10_000 }).toContain('Índice criado; falta medir de novo.');

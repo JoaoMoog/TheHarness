@@ -5,7 +5,6 @@ import type { Snapshot } from '@shared/api';
 import { combinePieces, inReadingOrder } from '@shared/capture/combine';
 import { CHANNELS } from '@shared/desktop';
 import type { AppCommand, CaptureStatus } from '@shared/desktop';
-import type { Meeting } from '@shared/domain';
 import { whereFiled } from '@shared/rules/request';
 import type { FiledAt } from '@shared/rules/request';
 import { tasksCheckedOut } from '@shared/rules/branches';
@@ -198,10 +197,14 @@ function bringUp(window: BrowserWindow): void {
 /** Where the window was when a shortcut called it, so it can go back there afterwards. */
 let calledFrom: 'hidden' | 'minimized' | null = null;
 
-/** Brings the app up to do one thing asked from outside its window: a shortcut, or the tray. */
+/**
+ * Brings the app up to do one thing asked from outside its window: a
+ * shortcut, or the tray. "Anotar pedido" goes back to where the person was
+ * once it is closed; the Conversa stays, to show what changed.
+ */
 function summon(window: BrowserWindow, command: AppCommand): void {
   if (window.isDestroyed()) return;
-  calledFrom = !window.isVisible() ? 'hidden' : window.isMinimized() ? 'minimized' : null;
+  calledFrom = command !== 'capture' ? null : !window.isVisible() ? 'hidden' : window.isMinimized() ? 'minimized' : null;
   bringUp(window);
   window.webContents.send(CHANNELS.appCommand, command);
 }
@@ -215,19 +218,9 @@ const shortcuts = {
   pause: { keys: '', registered: false },
 };
 
-/** "Fui chamado": the corner asks where the person stopped on the task they are on. Nothing stops: nothing is timed. */
-function askWhereStopped(): void {
-  const taskId = data().getSnapshot().focus?.taskId;
-  if (!taskId) return;
-  showFocus({ kind: 'stopped', taskId, for: 'called' });
-}
-
-/** A meeting begins: notices wait without a sound, and the corner asks where the person stopped on the task they are on. Answering is up to them. */
-function meetingStarted(meeting: Meeting): void {
+/** A meeting begins: the notices wait, without a sound, until it is over. Nothing asks the person anything. */
+function meetingStarted(): void {
   quietNotices(true);
-  const taskId = data().getSnapshot().focus?.taskId;
-  if (!taskId) return;
-  showFocus({ kind: 'stopped', taskId, for: 'meeting', ...(meeting.subject ? { meeting: meeting.subject } : {}) });
 }
 
 /**
@@ -400,8 +393,8 @@ function keepShortcutsInStep(window: BrowserWindow): void {
   const actions = {
     capture: (): void => summon(window, 'capture'),
     pick: (): void => void runPick(window, 'file'),
-    // The pause shortcut keeps its name in the settings; it only asks where the person stopped.
-    pause: askWhereStopped,
+    // The pause shortcut keeps its name in the settings; it opens the Conversa.
+    pause: (): void => summon(window, 'talk'),
   };
   const sync = (): void => {
     const { captureShortcut, pickShortcut, pauseShortcut } = data().getSnapshot().settings;
@@ -500,7 +493,7 @@ if (!app.requestSingleInstanceLock()) {
           return { capture: captureShortcut, pick: pickShortcut, pause: pauseShortcut };
         },
         now: nowForTray,
-        note: askWhereStopped,
+        talk: () => mainWindow && summon(mainWindow, 'talk'),
         suggest: suggestNow,
       });
       staysInBackground = tray !== null;
@@ -545,9 +538,6 @@ if (!app.requestSingleInstanceLock()) {
       keepMeetingsFresh();
       // The second brain's gardener, while the computer rests: at most once an hour.
       tendWhenIdle();
-    } else if (isTestRun && process.env['HARNESS_LOCAL_AI_NOW'] === '1') {
-      // A test does not wait for the computer to rest: one round with the local AI, once its models are known.
-      void thinkNowForTest();
       // The two things done most often, one right-click away on the taskbar.
       if (app.isPackaged && process.platform === 'win32') {
         const task = (argument: string, title: string): Electron.Task => ({
@@ -560,11 +550,14 @@ if (!app.requestSingleInstanceLock()) {
         });
         app.setUserTasks([task('--anotar', t.tray.capture), task('--pegar', t.tray.pick)]);
       }
+    } else if (isTestRun && process.env['HARNESS_LOCAL_AI_NOW'] === '1') {
+      // A test does not wait for the computer to rest: one round with the local AI, once its models are known.
+      void thinkNowForTest();
     }
     if (!isSmokeRun) {
-      // Checking out a task's branch makes it the one the person is on; the corner says so, and asks where they stopped on the last one.
-      followBranches({ switched: (taskId, leftId) => showFocus({ kind: 'switched', taskId, ...(leftId ? { leftId } : {}) }) });
-      // Meetings: when one begins the corner asks where the person stopped, the notices wait, and its end reminds them what they are on.
+      // Checking out a task's branch makes it the one the person is on; the corner says so.
+      followBranches({ switched: (taskId) => showFocus({ kind: 'switched', taskId }) });
+      // Meetings: while one is on the notices wait, and its end reminds the person what they are on.
       followMeetings({ started: meetingStarted, ended: meetingEnded });
     }
     if (isSmokeRun) void runSmokeCheck(window);

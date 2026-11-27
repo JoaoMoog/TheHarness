@@ -6,7 +6,6 @@ import { timeAgo } from '@shared/format/dates';
 import { aiPaused, automaticBudget } from '@shared/rules/auto';
 import { LOCAL_AI_FILES_PAGE, memoryToWork, sizeLabel, wordsPerSecond } from '@shared/rules/local-ai';
 import { shortcutFromPress } from '@shared/rules/shortcut';
-import { PRETEND_MEETING } from '@shared/sample/meetings';
 import { CaptureTestCard } from '@/components/capture-test';
 import { VoiceTestCard } from '@/components/voice-test';
 import { Button, Disclosure, Panel, ScreenHeader, Segmented, Switch, TextInput } from '@/components/kit';
@@ -189,7 +188,7 @@ const PRETEND_MEETING_MS = 8000;
 
 /** What the app does by itself with the task the person is on. */
 function CurrentTaskPanel(): ReactNode {
-  const { api, snapshot, features, setFocusNotice } = useApp();
+  const { api, snapshot, features, setFocusNotice, notify } = useApp();
   const settings = snapshot.settings;
   const [day, setDay] = useState(settings.workday);
   const ids = { branch: useId(), notes: useId(), workday: useId(), meetings: useId(), sound: useId() };
@@ -198,14 +197,12 @@ function CurrentTaskPanel(): ReactNode {
   async function pretendSwitch(): Promise<void> {
     const next = snapshot.tasks.find((task) => task.stage === 'todo' && task.card && task.id !== snapshot.focus?.taskId);
     if (!next) return;
-    const left = snapshot.focus?.taskId;
     await api.focusTask(next.id, 'branch');
-    setFocusNotice({ kind: 'switched', taskId: next.id, ...(left ? { leftId: left } : {}) });
+    setFocusNotice({ kind: 'switched', taskId: next.id });
   }
-  /** The prototype pretends a meeting: it begins now (the corner asks where the person stopped), and is over a few seconds later. */
+  /** The prototype pretends a meeting: it begins now, nothing asks anything, and it is over a few seconds later. */
   function pretendMeeting(): void {
-    const on = snapshot.focus?.taskId;
-    if (on) setFocusNotice({ kind: 'stopped', taskId: on, for: 'meeting', meeting: PRETEND_MEETING });
+    notify(t.settings.pretendMeetingOn(PRETEND_MEETING_MS / 1000));
     window.setTimeout(() => {
       const after = api.getSnapshot();
       const still = after.focus && after.tasks.find((task) => task.id === after.focus?.taskId && task.stage !== 'done');
@@ -243,9 +240,6 @@ function CurrentTaskPanel(): ReactNode {
           </Row>
         </>
       ) : null}
-      <Row title={t.settings.pauseShortcut} hint={t.settings.pauseShortcutHint}>
-        <Shortcut name={t.settings.pauseShortcut} keys={settings.pauseShortcut} onChange={(pauseShortcut) => save({ pauseShortcut })} />
-      </Row>
       <Row title={t.settings.workday} hint={t.settings.workdayHint} titleId={ids.workday}>
         <div role="group" aria-labelledby={ids.workday} className="flex items-center gap-2 text-sm">
           <label className="flex items-center gap-2">
@@ -482,6 +476,10 @@ function ConversationPanel(): ReactNode {
       </Row>
       <Row title={s.sendAlone} hint={s.sendAloneHint} titleId={ids.send}>
         <Switch checked={settings.conversation.sendAlone} onChange={(sendAlone) => save({ sendAlone })} labelledBy={ids.send} />
+      </Row>
+      {/* Its key in the settings is still the pause shortcut's: the same keys, opening the Conversa now. */}
+      <Row title={s.shortcut} hint={s.shortcutHint}>
+        <Shortcut name={s.shortcut} keys={settings.pauseShortcut} onChange={(pauseShortcut) => void api.saveSettings({ pauseShortcut })} />
       </Row>
     </Panel>
   );

@@ -183,12 +183,7 @@ function listen(): void {
     const seed = shown?.focus;
     const answer = argument as FocusAnswer | null;
     if (!seed || !answer || typeof answer !== 'object') return;
-    if (answer.kind === 'stopped') {
-      const taskId = seed.kind === 'switched' ? seed.leftId : seed.kind === 'suggest' ? undefined : seed.taskId;
-      const note = typeof answer.note === 'string' ? answer.note.trim() : '';
-      if (taskId && note) await data().saveStoppedNote(taskId, note);
-      hideNotice();
-    } else if (answer.kind === 'undo-move' && seed.kind === 'switched') {
+    if (answer.kind === 'undo-move' && seed.kind === 'switched') {
       await data().undoCardMove(seed.taskId);
       push();
     } else if (answer.kind === 'start' && seed.kind === 'suggest' && state?.task) {

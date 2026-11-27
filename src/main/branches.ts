@@ -40,8 +40,8 @@ async function gitFolderOf(folder: string): Promise<string | null> {
 const branchIn = async (gitDir: string): Promise<string | undefined> => branchOf(await readFile(join(gitDir, 'HEAD'), 'utf8').catch(() => ''));
 
 export interface BranchOptions {
-  /** The person switched to a task's branch: `taskId` is on now; `leftId` is the task left behind. */
-  switched?: (taskId: string, leftId: string | undefined) => void;
+  /** The person switched to a task's branch: `taskId` is on now. */
+  switched?: (taskId: string) => void;
 }
 
 /** Starts following. Returns what stops it. */
@@ -69,9 +69,8 @@ export function followBranches(options: BranchOptions = {}): () => void {
     if (!branch || !snapshot.settings.followBranch) return;
     const taskId = taskOfBranch(snapshot.tasks, branch);
     if (!taskId || snapshot.focus?.taskId === taskId) return;
-    const left = snapshot.focus?.taskId;
     await data().focusTask(taskId, 'branch');
-    options.switched?.(taskId, left);
+    options.switched?.(taskId);
   };
 
   const soon = (folder: string): void => {

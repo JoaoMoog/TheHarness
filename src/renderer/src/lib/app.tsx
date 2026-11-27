@@ -5,6 +5,7 @@ import type { HarnessApi, Snapshot } from '@shared/api';
 import type { CapturedImage, EnvironmentId, Task } from '@shared/domain';
 import type { Features } from '@shared/rules/features';
 import { t } from '@shared/textos';
+import { navigate } from '@/lib/router';
 
 /** The one overlay that can be open at a time, and what it is about. */
 export type Overlay =
@@ -129,6 +130,18 @@ export function useStartTask(): (task: Pick<Task, 'id'>) => void {
     },
     [api, snapshot.tasks, snapshot.settings.maxTasksInProgress, features.branches, open, notify],
   );
+}
+
+/**
+ * "Conversar": the app goes to the Conversa, and one opens there. One already
+ * open goes on where it was. It is only ever opened by the person.
+ */
+export function useTalk(): () => void {
+  const { api } = useApp();
+  return useCallback(() => {
+    navigate({ screen: 'conversation' });
+    void api.startConversation();
+  }, [api]);
 }
 
 /** True when a task, pipeline or request belongs to the system being shown. */

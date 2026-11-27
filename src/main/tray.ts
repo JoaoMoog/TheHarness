@@ -14,12 +14,12 @@ export interface TrayActions {
   capture: () => void;
   pick: () => void;
   quit: () => void;
-  /** The shortcuts as they are now, to show beside the actions. */
+  /** The shortcuts as they are now, to show beside the actions. `pause` is the one that opens the Conversa. */
   shortcuts: () => { capture: string; pick: string; pause: string };
   /** The task the person is on. */
   now: () => { title: string } | null;
-  /** Asks, in the corner, where the person stopped on it. */
-  note: () => void;
+  /** Opens the app on the Conversa. */
+  talk: () => void;
   /** Opens the app where it says where to start. */
   suggest: () => void;
 }
@@ -46,14 +46,11 @@ export function createTray(actions: TrayActions): Tray | null {
   const menu = (): Menu => {
     const keys = actions.shortcuts();
     const now = actions.now();
-    const task: Electron.MenuItemConstructorOptions[] =
-      now === null
-        ? [{ label: t.tray.suggest, click: actions.suggest }]
-        : [
-            { label: t.tray.now(now.title), enabled: false },
-            { label: `${t.tray.note}\t${keys.pause}`, click: actions.note },
-            { label: t.tray.suggest, click: actions.suggest },
-          ];
+    const task: Electron.MenuItemConstructorOptions[] = [
+      ...(now === null ? [] : [{ label: t.tray.now(now.title), enabled: false }]),
+      { label: `${t.tray.talk}\t${keys.pause}`, click: actions.talk },
+      { label: t.tray.suggest, click: actions.suggest },
+    ];
     return Menu.buildFromTemplate([
       { label: t.tray.open, click: actions.open },
       { type: 'separator' },

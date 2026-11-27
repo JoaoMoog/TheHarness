@@ -149,8 +149,8 @@ export interface CaptureBridge {
 }
 
 /** Something asked of the app from outside its window: a system-wide shortcut, or the tray. */
-/** "capture": open "Anotar pedido". `open-task`: show a task, asked from the corner notice. */
-export type AppCommand = 'capture' | { kind: 'open-task'; taskId: string };
+/** "capture": open "Anotar pedido". "talk": open the Conversa. `open-task`: show a task, asked from the corner notice. */
+export type AppCommand = 'capture' | 'talk' | { kind: 'open-task'; taskId: string };
 
 /**
  * What Windows says about the microphone for desktop programs (Configurações ›
@@ -183,28 +183,22 @@ export interface DesktopBridge {
 export type NoticeStage = 'saved' | 'working' | 'not-a-request' | 'follow-up' | 'task' | 'card' | 'already' | 'focus';
 
 /**
- * A notice about the task the person is on: the one they switched to (and
- * where they stopped on the one they left), where they stopped on it (someone
- * called, a meeting began), what they are on once a meeting ended, or the one
- * to start. Nothing is timed, so nothing asks for a click to go on.
+ * A notice about the task the person is on: the one they switched to, what
+ * they are on once a meeting ended, or the one to start. Nothing is timed, so
+ * nothing asks for a click to go on; and nothing asks where the person
+ * stopped: the Conversa does, when they open it.
  */
 export interface FocusNoticeState {
-  kind: 'switched' | 'stopped' | 'back' | 'suggest';
-  /** The task on now (switched, stopped, back), or suggested. */
+  kind: 'switched' | 'back' | 'suggest';
+  /** The task on now (switched, back), or suggested. */
   task: { id: string; title: string };
-  /** switched: the task left behind, to say where the person stopped on it. */
-  left?: { id: string; title: string; note?: string };
-  /** stopped and back: where the person stopped last time, to start from. */
+  /** back: where the person stopped last time, to start from. */
   note?: string;
   /** switched: the card moved by itself; "Desfazer" takes it back while it is still there. */
   moved?: { cardId: number; from: string; to: string };
   /** suggest: why, and what to do first, already in words. */
   why?: string;
   firstStep?: string;
-  /** stopped: why it asks where the person stopped. */
-  stoppedFor?: 'called' | 'meeting';
-  /** stopped for a meeting: which one. Its name stays on this computer. */
-  meeting?: string;
   /** back and suggest: a meeting just ended. */
   afterMeeting?: boolean;
   /** After a meeting: the time free now, in words ("Livre até 15:00 (50 min)"). */
@@ -215,7 +209,6 @@ export interface FocusNoticeState {
 
 /** What the person answered on a notice about the task they are on. */
 export type FocusAnswer =
-  | { kind: 'stopped'; note: string }
   | { kind: 'undo-move' }
   | { kind: 'start' }
   | { kind: 'another' };

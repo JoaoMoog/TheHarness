@@ -285,7 +285,8 @@ function Journey({ task }: { task: Task }): ReactNode {
 
 /**
  * The note the person leaves for their future self. It is what makes an
- * interrupted task quick to pick up again, so writing it takes one click.
+ * interrupted task quick to pick up again. The Conversa asks for it; here it
+ * is shown, and corrected with one click when it came out wrong.
  */
 function WhereIStopped({ task }: { task: Task }): ReactNode {
   const { api, features, now, notify } = useApp();
@@ -383,19 +384,21 @@ function WhereIStopped({ task }: { task: Task }): ReactNode {
             <p className="mt-1 text-caption text-muted-foreground">{timeAgo(task.stoppedAt.at, now)}</p>
           </>
         ) : (
-          <p className="mt-1 text-muted-foreground">{s.prompt}</p>
+          <p className="mt-1 text-muted-foreground">{s.none}</p>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button ref={opener} icon={<PencilLine aria-hidden className="size-4" />} onClick={edit}>
-          {task.stoppedAt ? t.common.edit : s.add}
-        </Button>
-        {task.stoppedAt && features.branches ? (
-          <Button icon={<FolderOpen aria-hidden className="size-4" />} onClick={() => notify(t.common.openInEditorHint)}>
-            {t.common.openInEditor}
+      {task.stoppedAt ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button ref={opener} icon={<PencilLine aria-hidden className="size-4" />} aria-label={s.fixNamed} onClick={edit}>
+            {s.fix}
           </Button>
-        ) : null}
-      </div>
+          {features.branches ? (
+            <Button icon={<FolderOpen aria-hidden className="size-4" />} onClick={() => notify(t.common.openInEditorHint)}>
+              {t.common.openInEditor}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }

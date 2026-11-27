@@ -141,11 +141,9 @@ export function cardsArrived(before: Pick<Snapshot, 'tasks'>, after: Pick<Snapsh
 
 /** What a notice about the task the person is on is about; what it says is worked out from the data each time. */
 export type FocusSeed =
-  /** The person switched to `taskId` (by its branch); `leftId` is the task left behind. */
-  | { kind: 'switched'; taskId: string; leftId?: string }
-  /** The task was paused: someone called, or a meeting began (`meeting` is its name). */
-  | { kind: 'stopped'; taskId: string; for: 'called' | 'meeting'; meeting?: string }
-  /** Back after a long while, or after a meeting: go back to it? `held` notices waited during the meeting. */
+  /** The person switched to `taskId` (by its branch). */
+  | { kind: 'switched'; taskId: string }
+  /** After a meeting: what the person is on. `held` notices waited during the meeting. */
   | { kind: 'back'; taskId: string; afterMeeting?: boolean; held?: number }
   /** Where to start: the best task now, past the ones skipped. */
   | { kind: 'suggest'; skip: string[]; freeMinutes?: number; checkedOut?: string[]; afterMeeting?: boolean; held?: number };
@@ -188,22 +186,15 @@ export function focusNoticeOf(snapshot: Snapshot, seed: FocusSeed, now: Date): N
   if (!task) return null;
   const about = { id: task.id, title: task.title };
   if (seed.kind === 'switched') {
-    const left = seed.leftId ? snapshot.tasks.find((candidate) => candidate.id === seed.leftId) : undefined;
     const moved = task.board?.moved && task.cardId !== undefined && task.card?.state === task.board.moved.to ? { cardId: task.cardId, from: task.board.moved.from, to: task.board.moved.to } : undefined;
     return {
       ...plainNotice(`focus:switched:${task.id}`, task),
-      focus: { kind: 'switched', task: about, ...(left ? { left: { id: left.id, title: left.title, ...(left.stoppedAt ? { note: left.stoppedAt.note } : {}) } } : {}), ...(moved ? { moved } : {}) },
+      focus: { kind: 'switched', task: about, ...(moved ? { moved } : {}) },
     };
   }
   const note = task.stoppedAt?.note;
   return {
-    ...plainNotice(`focus:${seed.kind}:${task.id}`, task),
-    focus: {
-      kind: seed.kind,
-      task: about,
-      ...(note ? { note } : {}),
-      ...(seed.kind === 'stopped' ? { stoppedFor: seed.for, ...(seed.meeting ? { meeting: seed.meeting } : {}) } : {}),
-      ...afterMeeting(snapshot, seed, now),
-    },
+    ...plainNotice(`focus:back:${task.id}`, task),
+    focus: { kind: 'back', task: about, ...(note ? { note } : {}), ...afterMeeting(snapshot, seed, now) },
   };
 }

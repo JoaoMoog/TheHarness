@@ -1,13 +1,12 @@
-import { CalendarCheck, Compass, NotebookPen, Play, RefreshCw, Undo2, X } from 'lucide-react';
-import { useId, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import { CalendarCheck, Compass, Play, RefreshCw, Undo2, X } from 'lucide-react';
+import type { ReactNode } from 'react';
 import type { FocusAnswer, NoticeState } from '@shared/desktop';
 import { t } from '@/textos';
 
 /**
  * The corner notice about the task the person is on: the one they switched
- * to (and where they stopped on the one they left), the one paused, the one
- * to go back to, or where to start. One line to type at most; Enter keeps it.
+ * to, the one to go back to after a meeting, or where to start. Nothing to
+ * type: where the person stopped, the Conversa asks when they open it.
  */
 export interface FocusToastProps {
   state: NoticeState;
@@ -19,52 +18,13 @@ export interface FocusToastProps {
 const QUIET_BUTTON = 'inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground';
 const MAIN_BUTTON = 'inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary-hover';
 
-/** One line: where the person stopped. Enter keeps it; Esc closes the notice. */
-function WhereStopped({ question, note, onSave, onClose }: { question: string; note?: string; onSave: (note: string) => void; onClose: () => void }): ReactNode {
-  const [draft, setDraft] = useState(note ?? '');
-  const id = useId();
-  function submit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    if (draft.trim()) onSave(draft.trim());
-  }
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">
-        {question}
-      </label>
-      <div className="flex gap-2">
-        <input
-          id={id}
-          autoComplete="off"
-          placeholder={t.now.stoppedPlaceholder}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') onClose();
-          }}
-          className="h-9 min-w-0 flex-1 rounded-md border border-input bg-card px-3 text-sm placeholder:text-muted-foreground"
-        />
-        <button type="submit" className={MAIN_BUTTON}>
-          {t.focusNotice.save}
-        </button>
-      </div>
-      <p className="text-caption text-muted-foreground">{t.focusNotice.keys}</p>
-    </form>
-  );
-}
-
 export function FocusToast({ state, onAnswer, onOpenTask, onClose }: FocusToastProps): ReactNode {
   const focus = state.focus;
   if (!focus) return null;
-  const save = (note: string): void => onAnswer({ kind: 'stopped', note });
   const box = 'flex w-[22rem] max-w-full flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-overlay';
 
   const heading = {
     switched: { icon: <Play aria-hidden className="size-4 shrink-0 text-success" />, text: t.focusNotice.switched(focus.task.title) },
-    stopped: {
-      icon: <NotebookPen aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
-      text: focus.stoppedFor === 'meeting' ? t.focusNotice.meetingTitle(focus.task.title) : t.focusNotice.stoppedTitle(focus.task.title),
-    },
     // Only after a meeting: a reminder of what the person is on. Nothing to click: nothing stopped.
     back: { icon: <CalendarCheck aria-hidden className="size-4 shrink-0 text-primary" />, text: t.focusNotice.meetingOverBack(focus.task.title) },
     suggest: { icon: <Compass aria-hidden className="size-4 shrink-0 text-primary" />, text: focus.afterMeeting ? t.focusNotice.meetingOverSuggest : t.now.suggestTitle },
@@ -104,12 +64,6 @@ export function FocusToast({ state, onAnswer, onOpenTask, onClose }: FocusToastP
           </button>
         </p>
       ) : null}
-      {focus.kind === 'switched' && focus.left ? (
-        <WhereStopped key={focus.left.id} question={t.focusNotice.leftQuestion(focus.left.title)} note={focus.left.note} onSave={save} onClose={onClose} />
-      ) : null}
-
-      {focus.kind === 'stopped' && focus.meeting ? <p className="text-sm text-muted-foreground">{t.focusNotice.meetingStarted(focus.meeting)}</p> : null}
-      {focus.kind === 'stopped' ? <WhereStopped key={focus.task.id} question={t.focusNotice.stoppedQuestion} note={focus.note} onSave={save} onClose={onClose} /> : null}
 
       {focus.kind === 'back' ? (
         <>

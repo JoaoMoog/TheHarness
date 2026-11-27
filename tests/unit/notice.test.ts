@@ -122,9 +122,10 @@ describe('the notices about meetings', () => {
   const ten = new Date(2026, 10, 25, 10, 0);
   const day = buildSampleSnapshot(ten);
 
-  it('says which meeting began when it pauses the task', () => {
-    const notice = focusNoticeOf(day, { kind: 'stopped', taskId: 't-4521', for: 'meeting', meeting: 'Daily do time' }, ten);
-    expect(notice?.focus).toMatchObject({ kind: 'stopped', stoppedFor: 'meeting', meeting: 'Daily do time' });
+  it('a branch switch only says what the person is on now: nothing to type, nothing about the task left', () => {
+    const focus = focusNoticeOf(day, { kind: 'switched', taskId: 't-4521' }, ten)?.focus;
+    expect(focus).toMatchObject({ kind: 'switched', task: { id: 't-4521' } });
+    expect(Object.keys(focus ?? {}).sort()).toEqual(['kind', 'task']);
   });
 
   it('after a meeting, asks to go back with the time free and what waited', () => {

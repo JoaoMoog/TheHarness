@@ -2,32 +2,28 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 /**
- * "Agora": the task the person is on, always in sight; "Anotar onde parei"
- * keeps a line without stopping anything (nothing is timed), and "Por onde
- * começo?" suggests one task, in the card, without leaving the one on.
+ * "Agora": the task the person is on, always in sight, with where they
+ * stopped (the Conversa asks for it: nothing here does); "Conversar" is one
+ * click away, and "Por onde começo?" suggests one task, in the card, without
+ * leaving the one on. Nothing is timed.
  */
 
 const nowCard = (page: Page) => page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: /^(Agora|Por onde começo\?)$/ }) });
 
 test.describe('the task the person is on', () => {
-  test('shows on the overview and in the top bar, and "Anotar onde parei" keeps where the person stopped, stopping nothing', async ({ page }) => {
+  test('shows on the overview and in the top bar, with where the person stopped; "Conversar" opens the Conversa', async ({ page }) => {
     await page.goto('/');
     const card = nowCard(page);
     await expect(card.getByRole('link', { name: 'Limite do PIX por horário' })).toBeVisible();
     await expect(page.getByRole('banner').getByRole('link', { name: /Agora: Limite do PIX por horário/ })).toBeVisible();
-    // Nothing is timed.
+    // Nothing is timed, and nothing asks for a line: where the person stopped comes from the Conversa.
     await expect(card).not.toContainText(/Hoje \d|no total/);
+    await expect(card).toContainText('Onde parei: Validação do valor pronta. Falta subir para homologação e avisar a Marina.');
+    await expect(page.getByRole('button', { name: /Anotar onde parei/ })).toHaveCount(0);
 
-    await card.getByRole('button', { name: 'Anotar onde parei' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Anotar onde parei em Limite do PIX por horário' });
-    const note = dialog.getByRole('textbox', { name: 'Onde você parou?' });
-    await expect(note).toHaveValue('Validação do valor pronta. Falta subir para homologação e avisar a Marina.');
-    await note.fill('Falta só avisar a Marina.');
-    await note.press('Enter');
-    await expect(page.getByRole('status')).toContainText('Anotado.');
-    // Still the one the person is on, with the new line.
-    await expect(nowCard(page).getByRole('heading', { level: 2, name: 'Agora' })).toBeVisible();
-    await expect(nowCard(page)).toContainText('Onde parei: Falta só avisar a Marina.');
+    await card.getByRole('button', { name: 'Conversar' }).click();
+    await expect(page).toHaveURL(/#conversa$/);
+    await expect(page.locator('#conversation-question')).toBeVisible();
   });
 
   test('"Por onde começo?" gives one task, why, and the first step; another on request; starting puts it on', async ({ page }) => {
@@ -73,14 +69,14 @@ test.describe('the task the person is on', () => {
     await expect(card).toContainText('Em reunião até 11:45: Refinamento do backlog');
   });
 
-  test('the prototype pretends a meeting: the corner asks where the person stopped; its end reminds them what they are on', async ({ page }) => {
+  test('the prototype pretends a meeting: nothing asks anything while it is on; its end reminds the person what they are on', async ({ page }) => {
     await page.clock.install({ time: new Date('2026-11-25T12:50:00Z') });
     await page.clock.pauseAt(new Date('2026-11-25T13:00:00Z'));
     await page.goto('/#ajustes');
     await page.getByRole('button', { name: 'Simular reunião' }).click();
+    await expect(page.getByText('Reunião simulada: acaba em 8 segundos.')).toBeVisible();
     const corner = page.getByRole('region', { name: 'Agora' });
-    await expect(corner).toContainText('Reunião começando. Você está em "Limite do PIX por horário"');
-    await expect(corner).toContainText('Começou: Daily do time');
+    await expect(corner).toHaveCount(0);
     // Nothing stops: the top bar still says what the person is on.
     await expect(page.getByRole('banner').getByRole('link', { name: /Agora: Limite do PIX por horário/ })).toBeVisible();
 
@@ -92,27 +88,30 @@ test.describe('the task the person is on', () => {
     await expect(corner.getByRole('button', { name: 'Voltar' })).toHaveCount(0);
   });
 
-  test('Ajustes says what the app does by itself with the task on, and keeps the choice', async ({ page }) => {
+  test('Ajustes says what the app does by itself with the task on, and keeps the choice; the shortcut opens the Conversa', async ({ page }) => {
     await page.goto('/#ajustes');
     const panel = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Tarefa atual' }) });
     await expect(panel.getByRole('switch', { name: 'Seguir a branch' })).toBeChecked();
     await expect(panel.getByRole('switch', { name: 'Som nos avisos' })).not.toBeChecked();
     await panel.getByRole('switch', { name: 'Som nos avisos' }).click();
     await expect(panel.getByRole('switch', { name: 'Som nos avisos' })).toBeChecked();
-    await expect(panel.getByText('Ctrl + Alt + O')).toBeVisible();
+    // The shortcut that asked where the person stopped opens the Conversa now, and is set there.
+    await expect(panel.getByText('Ctrl + Alt + O')).toHaveCount(0);
+    const conversa = page.getByRole('region', { name: 'Conversa' });
+    await expect(conversa.getByText('Atalho para conversar')).toBeVisible();
+    await expect(conversa.getByText('Ctrl + Alt + O')).toBeVisible();
+    await page.keyboard.press('Control+Alt+KeyO');
+    await expect(page).toHaveURL(/#conversa$/);
   });
 
-  test('the prototype pretends a branch switch: the corner says what is on now, the card moved, and asks where the person stopped', async ({ page }) => {
+  test('the prototype pretends a branch switch: the corner says what is on now and that the card moved, with "Desfazer"; it asks nothing', async ({ page }) => {
     await page.goto('/#ajustes');
     await page.getByRole('button', { name: 'Simular troca de branch' }).click();
     const corner = page.getByRole('region', { name: 'Agora' });
     await expect(corner).toContainText(/^Agora: /);
     await expect(corner).toContainText(/O card \d+ foi para Active\./);
-    const left = corner.getByRole('textbox', { name: 'Onde você parou em "Limite do PIX por horário"?' });
-    await left.fill('Faltou avisar a Marina.');
-    await left.press('Enter');
-    await expect(corner).toHaveCount(0);
-    await page.goto('/#tarefa-4521');
-    await expect(page.getByText('“Faltou avisar a Marina.”')).toBeVisible();
+    await expect(corner.getByRole('textbox')).toHaveCount(0);
+    await corner.getByRole('button', { name: 'Desfazer' }).click();
+    await expect(corner).not.toContainText(/foi para Active/);
   });
 });

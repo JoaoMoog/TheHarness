@@ -29,7 +29,7 @@ test('what is noted is still there after the app is closed and opened again', as
   await expect(window.getByText('Dados de exemplo')).toHaveCount(0);
   await expect(window.getByText('Nada precisando de você agora.')).toBeVisible();
 
-  // A message pasted from Teams (who asked comes with it), turned into a task with one click, started, with a note of where the person stopped.
+  // A message pasted from Teams (who asked comes with it), turned into a task with one click, and started.
   const box = window.getByRole('main').getByRole('textbox', { name: 'Anotar pedido' });
   await box.focus();
   await box.evaluate((element) => {
@@ -47,25 +47,23 @@ test('what is noted is still there after the app is closed and opened again', as
   });
   await window.getByRole('button', { name: 'Começar: No extrato em PDF, o total precisa vir em negrito' }).click();
   await window.getByRole('article').getByRole('link').click();
-  // The task's own "Anotar onde parei" (the top bar has one too, named after the task).
-  await window.getByRole('button', { name: 'Anotar onde parei', exact: true }).click();
-  await window.getByLabel('Onde parei', { exact: true }).fill('Falta conferir no PDF de três páginas.');
-  await window.getByLabel('Onde parei', { exact: true }).press('Enter');
-  await expect(window.getByText('“Falta conferir no PDF de três páginas.”')).toBeVisible();
+  // Nothing asks where the person stopped: the Conversa does, when they open it.
+  await expect(window.getByText('Ainda sem "onde parei". A Conversa pergunta.')).toBeVisible();
 
   // Closing the app leaves it all in the file.
   await launched.app.close();
   const file = JSON.parse(await readFile(join(dataDir, 'dados', 'state.json'), 'utf8')) as ReturnType<typeof emptyState>;
   expect(file.version).toBe(STATE_VERSION);
   expect(file.tasks).toHaveLength(1);
-  expect(file.tasks[0]).toMatchObject({ stage: 'doing', requestedBy: 'Marina Duarte', stoppedAt: { note: 'Falta conferir no PDF de três páginas.' } });
+  expect(file.tasks[0]).toMatchObject({ stage: 'doing', requestedBy: 'Marina Duarte' });
+  expect(file.focus?.taskId).toBe(file.tasks[0]?.id);
 
   // And the next start finds it.
   launched = await launchApp('ok', { dataDir });
   window = launched.window;
   const doing = window.locator('section').filter({ has: window.getByRole('heading', { level: 2, name: 'Fazendo' }) });
   await expect(doing.getByRole('heading', { level: 3 })).toHaveText(['No extrato em PDF, o total precisa vir em negrito']);
-  await expect(doing).toContainText('“Falta conferir no PDF de três páginas.”');
+  await expect(window.getByRole('banner').getByRole('link', { name: /Agora: No extrato em PDF, o total precisa vir em negrito/ })).toBeVisible();
 });
 
 test('a data file that cannot be read is set aside, and the app opens from the copy before it and says so', async () => {

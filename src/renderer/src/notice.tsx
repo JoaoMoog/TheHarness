@@ -13,9 +13,6 @@ import type { NoticeState } from "@shared/desktop";
 import { CaptureToast, NOTICE_MS, UNDO_MS } from "@/components/capture-toast";
 import { FocusToast, chime } from "@/components/focus-toast";
 
-/** A notice that asks for a line (where the person stopped) waits longer before leaving. */
-const ASKING_MS = 25_000;
-
 /**
  * The page inside the little window the installed app opens in a corner of
  * the screen right after a message is picked. The message is already safe in
@@ -55,17 +52,14 @@ function Notice(): ReactNode {
     : "";
   const working = state?.stage === "working";
   const quick = filed && state?.stage === "follow-up";
-  const asking =
-    state?.focus?.kind === "stopped" ||
-    (state?.focus?.kind === "switched" && state.focus.left !== undefined);
   useEffect(() => {
     if (id === undefined || paused || working) return;
     const timer = setTimeout(
       () => bridge?.keep(),
-      quick ? UNDO_MS : asking ? ASKING_MS : NOTICE_MS,
+      quick ? UNDO_MS : NOTICE_MS,
     );
     return () => clearTimeout(timer);
-  }, [id, moment, paused, working, quick, asking]);
+  }, [id, moment, paused, working, quick]);
 
   // A soft sound when a new notice shows up, if the person wants one.
   const sound = state?.sound === true;
