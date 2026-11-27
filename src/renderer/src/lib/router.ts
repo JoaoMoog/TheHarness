@@ -16,6 +16,9 @@ export function hrefFor(route: Route): string {
 
 const prefersReducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** How long a screen change waits for the window to be drawn before it happens without the animation. */
+const NO_DRAWING_MS = 300;
+
 /**
  * After the screen changes, focus moves to its title. Without this, keyboard
  * and screen-reader users are left on a control that no longer exists.
@@ -40,12 +43,33 @@ export function useRoute(): Route {
         scrollScreenToTop();
       };
 
-      if (typeof document.startViewTransition !== 'function' || prefersReducedMotion()) {
+      // Once, whichever comes first: the transition, or the wait for it running out.
+      let applied = false;
+      const applyOnce = (): void => {
+        if (applied) return;
+        applied = true;
         apply();
+      };
+
+      if (typeof document.startViewTransition !== 'function' || prefersReducedMotion() || document.visibilityState === 'hidden') {
+        applyOnce();
         focusScreenTitle();
         return;
       }
-      const transition = document.startViewTransition(apply);
+      const transition = document.startViewTransition(applyOnce);
+      // The transition starts at the window's next drawing. A window the system is not drawing at
+      // the moment (covered, minimized, still coming up) would leave the address changed and the
+      // screen as it was: past a moment, the screen changes without the animation.
+      const late = window.setTimeout(() => {
+        if (applied) return;
+        transition.skipTransition();
+        applyOnce();
+        focusScreenTitle();
+      }, NO_DRAWING_MS);
+      void transition.updateCallbackDone.then(
+        () => window.clearTimeout(late),
+        () => window.clearTimeout(late),
+      );
       void transition.finished.finally(focusScreenTitle);
     };
 

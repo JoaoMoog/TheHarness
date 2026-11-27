@@ -52,6 +52,22 @@ for (const scheme of ['light', 'dark'] as const) {
 }
 
 test.describe('getting around', () => {
+  test('the screen changes even when the window is not being drawn, as behind another one', async ({ page }) => {
+    // A screen transition that never gets a drawing to start from: it never calls back.
+    await page.addInitScript(() => {
+      const never = new Promise<void>(() => undefined);
+      Object.defineProperty(document, 'startViewTransition', {
+        configurable: true,
+        value: () => ({ finished: never, ready: never, updateCallbackDone: never, skipTransition() {} }),
+      });
+    });
+    await page.goto('/');
+    await page.evaluate(() => {
+      location.hash = '#tarefas';
+    });
+    await expect(page.getByRole('heading', { level: 1, name: 'Tarefas' })).toBeVisible();
+  });
+
   test('the menu marks the current place and moves focus to the new title', async ({ page }) => {
     await page.goto('/');
     const nav = page.getByRole('navigation', { name: 'Lugares do app' });
