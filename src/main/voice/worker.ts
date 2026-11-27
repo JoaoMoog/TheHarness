@@ -22,7 +22,10 @@ try {
 
 const argument = (name: string): string | undefined => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
 const addonPath = argument('addon') ?? '';
-/** The tests' stand-in engine: it hears nothing, and says how much sound it got. */
+/**
+ * The tests' stand-in engine: it hears nothing, and says how much sound it
+ * got. Several answers, split by "|", come one per hearing; the last stays.
+ */
 const fakeText = argument('fake-text');
 
 class Problem extends Error {
@@ -110,7 +113,9 @@ function loadedFrom(): string[] {
   return (report?.sharedObjects ?? []).filter((path) => /nodejs_whisper\.node|msvcp140|vcruntime140/i.test(path));
 }
 
-function fakeEngine(text: string): VoiceEngine {
+function fakeEngine(said: string): VoiceEngine {
+  const answers = said.split('|').map((answer) => answer.trim());
+  let heard = 0;
   let loaded = false;
   return {
     name: 'fake',
@@ -123,6 +128,7 @@ function fakeEngine(text: string): VoiceEngine {
       let sum = 0;
       for (const sample of samples) sum += Math.abs(sample);
       const audioSeconds = samples.length / SAMPLE_RATE;
+      const text = answers[Math.min(heard++, answers.length - 1)] ?? '';
       // How much sound came, said in words: a note in parentheses would be cleaned away with what models make up.
       return { text: `${text} Ouvi ${audioSeconds.toFixed(1)} segundos a ${SAMPLE_RATE} por segundo, soma ${sum.toFixed(2)}.`, seconds: 0.01, audioSeconds };
     },

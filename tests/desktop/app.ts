@@ -1,4 +1,4 @@
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron as electron, test } from '@playwright/test';
@@ -119,6 +119,21 @@ export async function keptState(dataDir: string): Promise<PersistedState> {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
   }
+}
+
+const SOUND_FILE = /\.(wav|webm|ogg|opus|pcm|mp3|m4a|weba)$/i;
+
+/** Sound files written since `since`, anywhere under `folder`: there should never be any. */
+export async function soundFilesIn(folder: string, since: number): Promise<string[]> {
+  const found: string[] = [];
+  const entries = await readdir(folder, { recursive: true, withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
+    if (!entry.isFile() || !SOUND_FILE.test(entry.name)) continue;
+    const path = join(entry.parentPath, entry.name);
+    const info = await stat(path).catch(() => null);
+    if (info && info.mtimeMs >= since) found.push(path);
+  }
+  return found;
 }
 
 /** Width and height written in a PNG file's header. */

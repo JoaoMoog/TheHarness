@@ -1,8 +1,8 @@
-import { mkdir, mkdtemp, readdir, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { closeApp, launchApp } from './app';
+import { closeApp, launchApp, soundFilesIn } from './app';
 import type { Launched } from './app';
 
 /**
@@ -22,20 +22,6 @@ test.afterEach(async () => {
 });
 
 const CLIP = join(import.meta.dirname, '..', '..', 'resources', 'voz', 'teste.wav');
-const SOUND_FILE = /\.(wav|webm|ogg|opus|pcm|mp3|m4a|weba)$/i;
-
-/** Sound files written since `since`, anywhere under `folder`. */
-async function soundFilesIn(folder: string, since: number): Promise<string[]> {
-  const found: string[] = [];
-  const entries = await readdir(folder, { recursive: true, withFileTypes: true }).catch(() => []);
-  for (const entry of entries) {
-    if (!entry.isFile() || !SOUND_FILE.test(entry.name)) continue;
-    const path = join(entry.parentPath, entry.name);
-    const info = await stat(path).catch(() => null);
-    if (info && info.mtimeMs >= since) found.push(path);
-  }
-  return found;
-}
 
 test('"Testar microfone": what was said becomes text, the camera is refused, and no sound is kept', async () => {
   test.setTimeout(90_000);
