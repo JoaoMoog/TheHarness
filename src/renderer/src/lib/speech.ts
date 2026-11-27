@@ -37,6 +37,13 @@ export async function localPtVoices(waitMs = 2000): Promise<SpeechSynthesisVoice
     .sort((a, b) => Number(BRAZIL.test(b.lang)) - Number(BRAZIL.test(a.lang)));
 }
 
+/** How a voice is shown: "Microsoft Maria - Portuguese (Brazil)" is "Maria (Brasil)". */
+export function voiceLabel(voice: Pick<SpeechSynthesisVoice, 'name' | 'lang'>): string {
+  const name = voice.name.replace(/^Microsoft\s+/i, '').split(' - ')[0]!.replace(/\s+Online\b.*$/i, '').trim() || voice.name;
+  const region = BRAZIL.test(voice.lang) ? 'Brasil' : /^pt[-_]pt$/i.test(voice.lang) ? 'Portugal' : '';
+  return region ? `${name} (${region})` : name;
+}
+
 /** The voice chosen in Ajustes, while it is still on the computer; otherwise the first. */
 export function chosenVoice(voices: readonly SpeechSynthesisVoice[], name: string): SpeechSynthesisVoice | undefined {
   return voices.find((voice) => voice.name === name) ?? voices[0];

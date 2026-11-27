@@ -9,7 +9,7 @@ import { Button, Disclosure, Panel, Select } from '@/components/kit';
 import { Progress } from '@/components/ui/progress';
 import { VoiceInput } from '@/components/voice-input';
 import { useApp } from '@/lib/app';
-import { chosenVoice, localPtVoices, speak } from '@/lib/speech';
+import { chosenVoice, localPtVoices, speak, voiceLabel } from '@/lib/speech';
 import type { Speaking } from '@/lib/speech';
 import { t } from '@/textos';
 
@@ -103,13 +103,13 @@ function ListenTest(): ReactNode {
               >
                 {voices.map((each) => (
                   <option key={each.voiceURI || each.name} value={each.name}>
-                    {each.name}
+                    {voiceLabel(each)}
                   </option>
                 ))}
               </Select>
             </div>
           ) : (
-            <p className="text-sm">{voice.name}</p>
+            <p className="text-sm">{voiceLabel(voice)}</p>
           )}
           {speaking ? (
             <Button icon={<Square aria-hidden className="size-4" />} onClick={() => current.current?.stop()}>

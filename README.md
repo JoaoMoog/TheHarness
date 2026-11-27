@@ -27,6 +27,8 @@ O app está sendo feito em rodadas pequenas, cada uma para você testar.
 | 8 · Sem cronômetro (0.8.1) | O app não conta mais o tempo das tarefas: sem pausar, sem voltar e sem horas no card. "Pausar" virou "Anotar onde parei"; na reunião, o app pergunta onde você parou e, no fim, só lembra em que tarefa você está | para testar |
 | 9 · Cérebro que aprende sozinho (0.9.0) | As notas viram arquivos Markdown numa pasta; o Cérebro aprende com as suas correções e mudanças, com o código que a IA lê e com as mensagens; um juiz decide o que guardar, um bibliotecário escolhe o que vai para a IA, e um jardineiro arruma tudo com o computador parado; "Aprendi esta semana", com Desfazer | para testar |
 | 10 · IA local (0.10.0) | Uma IA que roda no computador, de graça e sem rede: o Cérebro acha notas pelo sentido ("estorno" acha "devolução"), e o jardineiro compara notas parecidas com o computador parado. Os arquivos vêm de uma cópia conferida no GitHub, porque o huggingface.co é bloqueado no banco | para testar |
+| 11 · Teste de voz (0.10.1) | A voz entende o que você fala, no próprio computador (Whisper), sem mandar o áudio para fora. Em Ajustes: Testar, Testar microfone, Prova da voz e Ouvir. É o primeiro passo da Conversa | para testar |
+| 12 · Conversa (0.11.0) | Um agente que pergunta sobre o dia, os cards e as tarefas; você responde falando, e ele atualiza tudo, com Desfazer. Sai o "Anotar onde parei" | a fazer |
 | Depois | Branches, pipelines, subidas, homologação, VS Code | a fazer |
 
 O app instalado trabalha com **os seus dados**, guardados no seu computador. Ele
@@ -34,7 +36,7 @@ só fala com o Azure DevOps, com o GitHub Copilot e com o Microsoft 365 depois q
 você conecta. No Azure, ele lê; nos seus cards, escreve o estado ao começar e o
 "onde parei", e cria um card quando você clica em **Criar card**. Do Microsoft
 365, só lê o seu calendário. A IA local roda no seu computador e não manda nada
-para fora. O app não conta o tempo das tarefas. O que ainda não
+para fora; o áudio do microfone também não sai dele e não é guardado. O app não conta o tempo das tarefas. O que ainda não
 funciona de verdade (branches, pipelines, subidas) não aparece nele; o desenho
 dessas telas está no protótipo, com dados de exemplo.
 
@@ -151,6 +153,75 @@ de entrada antiga.
    quanto tempo levou, e quantos créditos gastou ("Hoje: X de Y" em Ajustes).
    Se algo ficar em "Precisa de atenção", **Gerar diagnóstico** e me mande o
    `conexoes.json`.
+
+## Teste de voz (0.10.1)
+
+**O primeiro passo da Conversa.** Na 0.11.0 vem um agente que pergunta sobre o
+dia, os cards e as tarefas; você responde falando, e ele atualiza tudo. Antes,
+esta versão confere a parte que mais pode dar errado no notebook do banco:
+entender o que você fala.
+
+- **A voz roda no computador.** O Windows não tem nada que entenda português
+  falado sem mandar o áudio para fora: o ditado (Win+H) e o reconhecimento novo
+  mandam para a Microsoft, e o do Chrome manda para o Google. O app usa o
+  **Whisper** (licença MIT), pelo whisper.cpp, num processo à parte, como a IA
+  local da 0.10.0.
+- **O áudio nunca sai do computador e nunca é guardado.** O som vai do
+  microfone para a voz pela memória, vira texto e some. Nenhum arquivo de áudio
+  é gravado.
+- **O microfone só liga quando você pede.** Depois de **Falar**, com "Ouvindo…"
+  na tela. Ele para quando você para de falar (uma pausa de 1,5 s), em
+  **Parar**, com Esc, ao trocar de tela ou ao esconder a janela.
+- **Só o microfone, e só para som.** A janela do app pode pedir o microfone;
+  câmera, tela, localização e o resto são recusados. O reconhecimento de voz do
+  Chrome, que mandaria o som para o Google, fica bloqueado.
+- **Em Ajustes › Geral:**
+  - **IA local › Voz:** o arquivo do Whisper e **Testar**, que diz quanto demora
+    para carregar e para entender uma frase curta. A voz não precisa do
+    Copilot.
+  - **Teste de voz › Testar microfone:** você fala uma frase e vê o texto e
+    quanto demorou.
+  - **Teste de voz › Prova da voz:** você lê 12 frases curtas, três com um
+    sistema, um repositório e um card seus. No fim, o app diz quantas palavras a
+    voz errou e quanto demorou, e **Copiar resultado** leva tudo para me mandar.
+    Nada fica guardado.
+  - **Teste de voz › A voz que lê as perguntas:** **Ouvir** a voz do Windows que
+    vai ler as perguntas da Conversa (Maria, Daniel…). O app só usa as vozes que
+    falam no próprio computador, e ela fica quieta durante as reuniões.
+
+O arquivo da voz:
+
+| Para quê | Modelo | Tamanho | Na prova (20 falas de uns 11 s, 4 núcleos) |
+|---|---|---|---|
+| Voz | Whisper small | 0,26 GB | Errou 5,6% das palavras; uma fala virou texto em 4,8 s (90% em até 5,6 s). Com 2 núcleos, 8,5 s |
+
+O Whisper turbo, maior, errou 3,3%, mas levou 23,5 s por fala com 4 núcleos e
+inventou um "E aí" no ruído: ficou de fora. As falas são do FLEURS (Google,
+CC-BY-4.0). A prova está em `tests/eval/voz.test.ts` e roda com
+`npm run prova:voz`. O arquivo vem pela mesma release
+[ia-local-1](https://github.com/JoaoMoog/TheHarness/releases/tag/ia-local-1), e
+a TI também pode indicar o caminho em Administração (`IA_LOCAL_VOZ`).
+
+### Roteiro de teste da 0.10.1
+
+1. **Instale por cima da 0.10.0.** Sem o arquivo da voz, tudo continua igual.
+2. **Baixe a voz.** Em Ajustes › Geral › IA local, **Abrir a página dos
+   arquivos** (já logado no GitHub) e baixe o `ggml-small-q8_0.bin` (264 MB).
+3. **Escolher arquivos.** Marque o arquivo e espere "Pronto: Whisper small."
+4. **Testar.** Me mande a linha da Voz ("Carregou em … s; uma resposta curta
+   virou texto em … s"). Se aparecer que o motor da voz não abriu, é o
+   antivírus: me mande a mensagem.
+5. **Testar microfone.** Fale uma frase qualquer. Se aparecer que o Windows não
+   deixa usar o microfone, me mande a mensagem.
+6. **Prova da voz.** Num lugar calmo, leia as 12 frases do jeito que você fala no
+   dia a dia. No fim, **Copiar resultado** e me mande.
+7. **Ouvir.** Me diga se aparece alguma voz e se ela fala.
+
+**Para seguir para a Conversa:** a voz carrega, o microfone funciona, Testar dá
+até 8 s por resposta e a Prova erra até 15% das palavras. Se ficar lento, dá
+para usar mais núcleos ou outro motor (Parakeet); se errar muito com o
+processador folgado, o Whisper turbo; se o banco bloquear o microfone, a
+Conversa sai só digitada.
 
 ## IA local (0.10.0)
 
@@ -555,7 +626,7 @@ Tudo em `%LOCALAPPDATA%\Harness`, no seu computador.
 | `dados\copilot\` | A pasta de trabalho do motor do Copilot. O login do GitHub fica no Gerenciador de Credenciais do Windows. |
 | `dados\diagnostico\` | Os 20 testes de captura mais recentes, os 10 diagnósticos de conexão e, se houver, o `erros.log`. |
 | `motor\copilot\` | O motor do Copilot baixado (uns 370 MB). Pode apagar: ele é baixado de novo no próximo Conectar. |
-| `ia-local\` | Os arquivos da IA local, conferidos (uns 3,4 GB). **Apagar**, em Ajustes, tira cada um. |
+| `ia-local\` | Os arquivos da IA local e da voz, conferidos (uns 3,6 GB com todos). **Apagar**, em Ajustes, tira cada um. |
 | `dados\cerebro\.indice\` | Feito a partir das notas, e refeito se faltar: os vetores da busca por sentido e quais pares de notas a IA local já olhou (só a impressão digital dos textos, sem as palavras). |
 
 O que sai do computador: as chamadas de leitura ao Azure DevOps, o card que
@@ -564,7 +635,7 @@ cards, e, ao GitHub Copilot, o que a IA precisa para
 escrever a tarefa e pré-validar (veja "Automático"), quando você pede ou com o
 Automático ligado. Do Cérebro, vão só as notas que combinam com o pedido, o
 resumo do sistema e até 2 tarefas parecidas. Do Microsoft 365, o app só lê o calendário; nada vai para lá.
-A IA local não manda nada para fora. Os prints e o nome das reuniões não saem.
+A IA local não manda nada para fora, e o áudio do microfone não sai do computador nem é gravado. Os prints e o nome das reuniões não saem.
 
 Se o arquivo de dados estragar, o app o põe de lado sem alterar
 (`state.unreadable-….json`), abre a cópia boa mais recente e avisa na tela.
@@ -605,6 +676,7 @@ No Windows, para o app conseguir ler o texto das mensagens, gere antes o leitor:
 | `npm run test:desktop` | Abre o app de verdade e testa captura, tokens e conexões (Playwright + Electron) |
 | `npm run smoke:electron` | Abre o app gerado, confere que a tela apareceu e fecha |
 | `npm run prova` | A Prova do Cérebro, com os modelos da IA local de verdade: `MODELOS_DIR` aponta para a pasta dos arquivos |
+| `npm run prova:voz` | A Prova da voz: 20 falas do FLEURS (baixadas por `node scripts/voz-prova.mjs <pasta>`, em `VOZ_DIR`) com os modelos do Whisper em `MODELOS_DIR` |
 | `npm run build:prototype` | Gera a página única do protótipo em `dist-prototype/` |
 | `npm run test:prototype` | Abre a página pronta do protótipo, com o React servido daqui no lugar da CDN |
 | `npm run build:reader` | Só no Windows: compila o leitor de tela em `resources/bin/` |
@@ -651,6 +723,12 @@ src/main/       O lado do computador (Electron)
                   local, na tomada, fora de reunião e com memória livre
   local-ai/       a IA local: o processo à parte com o motor (node-llama-cpp),
                   a lista dos arquivos conferidos e o que ela responde ao app
+  voice/          a voz: o processo à parte com o Whisper (whisper.cpp), que
+                  recebe o som na memória e devolve o texto
+  worker-client.ts  o cliente dos processos à parte: um pedido por vez, tempo
+                  limite, e o processo parado ao cancelar ou ao cair
+  permissions.ts  o que as páginas podem pedir ao computador: só o microfone,
+                  só para som, e só na janela principal
   images.ts       os prints guardados
   tray.ts         o ícone ao lado do relógio
   capture/        a captura: camada de clique, print, conversa com o leitor,
@@ -658,7 +736,7 @@ src/main/       O lado do computador (Electron)
 src/preload/    A única ponte entre cada janela e o computador
 native/reader/  O leitor de tela do Windows (C#), um programa pequeno à parte
 tests/unit/     Testes das regras, do motor e do arquivo de dados
-tests/eval/     A Prova do Cérebro, com os modelos da IA local de verdade
+tests/eval/     A Prova do Cérebro e a Prova da voz, com os modelos de verdade
 tests/ui/       Testes das telas, no navegador (com exemplo e sem conexão)
 tests/desktop/  Testes que abrem o app de verdade
 tests/win/      Testes que só rodam no Windows, com o leitor de verdade
@@ -717,6 +795,15 @@ Três ideias sustentam o resto:
   formato pedido; os vetores da busca são normalizados. Os testes usam um
   modelo minúsculo (`tests/fixtures/tiny.gguf`, feito por
   `scripts/make-tiny-gguf.py`) e um processo de mentira.
+- **A voz é o whisper.cpp, pelo nodejs-whisper** (MIT), num `utilityProcess` só
+  dela, com prioridade abaixo do normal e de 2 a 4 núcleos. O instalador leva só
+  o arquivo nativo pronto para Windows x64 (`resources\voz`), sem as fontes do
+  whisper.cpp. Na janela, o microfone grava com o `MediaRecorder`, o próprio
+  navegador decodifica o som a 16 kHz (`OfflineAudioContext`), e o silêncio em
+  volta da fala é cortado; o som vai como números pela ponte, sem arquivo. Os
+  testes usam um microfone de mentira do Chromium (que toca
+  `resources/voz/teste.wav`), um motor de mentira e, no GitHub, o modelo
+  minúsculo do Whisper (`scripts/voz-modelo-teste.mjs`).
 
 ## Regras que o app segue
 
@@ -781,6 +868,11 @@ Três ideias sustentam o resto:
    vez, como dados: nunca sobe a confiança de uma nota, nunca reescreve uma nota
    de confiança alta e só escreve com o que as duas já diziam. Nada sai do
    computador.
+25. O áudio não sai do computador e não é guardado: vira texto na memória, pela
+   voz local. O microfone só ouve depois que você clica em **Falar**, com
+   "Ouvindo…" na tela, e para quando você para de falar, clica em **Parar**,
+   aperta Esc, troca de tela ou esconde a janela. A voz que lê é a do Windows,
+   só com as vozes do próprio computador, e fica quieta em reunião.
 
 ## O que havia aqui antes
 

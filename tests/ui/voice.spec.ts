@@ -119,7 +119,7 @@ test('"Ouvir" reads a question with a Portuguese voice of this computer, never o
   await page.goto('/#ajustes');
   const listen = part(page, 'A voz que lê as perguntas');
   const choice = listen.getByRole('combobox', { name: 'Voz' });
-  await expect(choice.getByRole('option')).toHaveText(['Microsoft Maria - Portuguese (Brazil)', 'Microsoft Helia - Portuguese (Portugal)']);
+  await expect(choice.getByRole('option')).toHaveText(['Maria (Brasil)', 'Helia (Portugal)']);
   await listen.getByRole('button', { name: 'Ouvir' }).click();
   await expect(listen.getByRole('button', { name: 'Ouvir' })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { spoken: string[] }).spoken)).toEqual([
