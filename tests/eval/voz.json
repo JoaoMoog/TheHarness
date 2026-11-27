@@ -1,0 +1,134 @@
+{
+  "source": {
+    "dataset": "google/fleurs",
+    "revision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "archive": "data/pt_br/audio/dev.tar.gz",
+    "archiveBytes": 247399617,
+    "archiveSha256": "15f2a075859c3b6448e81c867f9c2a77694b3deab6b24ebc632de09bbf401838",
+    "license": "CC-BY-4.0",
+    "attribution": "FLEURS (Google, 2022): https://huggingface.co/datasets/google/fleurs",
+    "note": "Falas lidas em português do Brasil; no conjunto dev de pt_br todos os falantes são homens."
+  },
+  "clips": [
+    {
+      "file": "10021311324523185658.wav",
+      "seconds": 11.82,
+      "text": "O objetivo principal da ciência é entender como o mundo funciona através do método científico. É esse método que orienta as pesquisas científicas.",
+      "sha256": "36fe5f6b7c9e613d467797c7ffdd2b473898d784250bdb37fcacbb99dd68ceaf"
+    },
+    {
+      "file": "10114312680249610589.wav",
+      "seconds": 14.58,
+      "text": "Esquiar é uma atividade importante na viagem para muitos entusiastas, ocasionalmente conhecidos como \"ski bums\", que planejam férias inteiras só para esquiarem em um local específico.",
+      "sha256": "200f56e8a83626644ed55a447d776313da575a1e00d2931113a8bcaadba55203"
+    },
+    {
+      "file": "10165966771567591302.wav",
+      "seconds": 6.66,
+      "text": "Então, Lakkha Singh tomou a frente para cantar os bhajans.",
+      "sha256": "4700972646bc2cbe176fbc95105938816da60160d7ee9422878b54c1538daef3"
+    },
+    {
+      "file": "10181533133173393073.wav",
+      "seconds": 13.92,
+      "text": "Robin Uthappa fez a pontuação mais alta do Innings, 70 corridas em apenas 41 bolas, acertando 11 quatros e 2 seis.",
+      "sha256": "806de530c9d678c9619181abdcdcea1b761e8667aa5f388d34b979db0b16c201"
+    },
+    {
+      "file": "10214311447059175309.wav",
+      "seconds": 11.88,
+      "text": "A principal cerveja local é a 'Number One'. Ela não é uma cerveja elaborada, mas é prazerosa e refrescante. A outra cerveja local se chama \"Manta\".",
+      "sha256": "9a8d8c667ee18bea11ba8914b4e2fcfbd2c954fa59e832d7ae40c9f3846af9be"
+    },
+    {
+      "file": "10221738448089878097.wav",
+      "seconds": 7.44,
+      "text": "No começo, as vestimentas foram muito influenciadas pela cultura bizantina na região leste.",
+      "sha256": "23aa0b39512d2468afacd40f08d672fc7752d345889c15c6ab2e6fa84cb2e03b"
+    },
+    {
+      "file": "10264842099136155935.wav",
+      "seconds": 11.52,
+      "text": "Como os estudantes frequentemente são a audiência mais crítica, o autor do blog começa a empenhar-se para melhorar a escrita e evitar críticas.",
+      "sha256": "c19dba969aecfea8394642f85f4ecaa02849b7bb066c96fc0b821db41d45acf5"
+    },
+    {
+      "file": "10275176137959631739.wav",
+      "seconds": 9.0,
+      "text": "A maioria dos distritos é servida por micro-ônibus costeiros japoneses, que são confortáveis e resistentes.",
+      "sha256": "930469a6b8de48dbb9dda44747099b56c5bd576167240d379e35c3f0b1bdd712"
+    },
+    {
+      "file": "10281411371095075004.wav",
+      "seconds": 8.52,
+      "text": "O Amazonas também é o rio mais largo da Terra, às vezes com quase 10 km de largura.",
+      "sha256": "28b1571020df39b7001cb60d22481a9d8afef4a4724c43c915e370a1bb7a1343"
+    },
+    {
+      "file": "10408390450801752955.wav",
+      "seconds": 14.1,
+      "text": "O inverno pode ser decepcionantemente frio: as temperaturas raramente ficam abaixo do congelante, mas o vento e a umidade combinadas tornam a sensação mais fria que o que o termômetro mostra.",
+      "sha256": "e6f34ebd5581a386a1d0eedfe44058c3f69c7db751ae236241e064142c4e311e"
+    },
+    {
+      "file": "10588000562732328309.wav",
+      "seconds": 9.48,
+      "text": "O placar final foi uma vitória por um ponto, 21 a 20, encerrando a sequência de 15 vitórias consecutivas dos All Blacks.",
+      "sha256": "0db0dcb56246ff07588c0ebdbf5d72be1ec8a5ffa0a650d67255e78b72ed7cb5"
+    },
+    {
+      "file": "10600441480645147290.wav",
+      "seconds": 13.86,
+      "text": "Alguns relatórios dizem que o número oficial de mortos foi oito, e outros confirmam que até 30 ficaram feridas; mas os números finais ainda não são conhecidos.",
+      "sha256": "385d6745fc0f5bc8da9d410999ee50696255a927f5c4036feebaf7f830dd2788"
+    },
+    {
+      "file": "10686842456770290048.wav",
+      "seconds": 11.22,
+      "text": "Os pesquisadores sugeriram que, apesar do rabo ser de um dinossauro jovem, a amostra revela uma plumagem adulta, não uma penugem.",
+      "sha256": "7295fda0550c329cfd9e6b93f2f9575701f9dfe1f86b8e765e74e1605eca95d4"
+    },
+    {
+      "file": "10770520936029242279.wav",
+      "seconds": 13.8,
+      "text": "O budismo tibetano é baseado nos ensinamentos de Buda, mas foram ampliados pelo caminho do amor do Mahayana e por muitas técnicas do Yoga indiano.",
+      "sha256": "6765219865d1fec603eb7ead93d1268699badd36dc66720e51490436687a90ac"
+    },
+    {
+      "file": "10777509745863636963.wav",
+      "seconds": 9.24,
+      "text": "Dizem que os saques generalizados continuaram durante toda a noite, ao passo que não se via a polícia presente nas ruas de Bishkek.",
+      "sha256": "eb14e9acfea2f224e3ff01f8a64fd537617de5cef6ae2d08a67a19592c26f2b4"
+    },
+    {
+      "file": "10875569365139483518.wav",
+      "seconds": 10.2,
+      "text": "Os produtos artesanais podem ser definidos como antiguidades, embora sejam mais jovens do que produtos parecidos produzidos em massa.",
+      "sha256": "660f43f8e95c7048e351b76bebda5ab307986befb80c9442544830f9853038c3"
+    },
+    {
+      "file": "10876957198676858120.wav",
+      "seconds": 8.16,
+      "text": "Com apenas dezoito medalhas disponíveis por dia, um número considerável de países não conseguiu ganhar medalhas.",
+      "sha256": "c4751bbdbdc39979c9789cdbf5259e9bda315601e2f33d4258e3198254f2792b"
+    },
+    {
+      "file": "10884389430710460345.wav",
+      "seconds": 13.8,
+      "text": "Perdi minha irmã e a amiga dela, e no meu caminho havia duas pessoas deficientes em cadeiras de rodas, pessoas pulando e empurrando elas\", disse Armand Versace.",
+      "sha256": "3a3938702ffb9e35a8062a925a2f35b16387ee6ca25491d8b913eeacdcc1429c"
+    },
+    {
+      "file": "1088555081702852536.wav",
+      "seconds": 5.64,
+      "text": "O resultado da análise do gráfico será disponibilizado no site público.",
+      "sha256": "75c57de78314c5a1f7adecd11b92128033b3471d250b1d26701df8aee4c58297"
+    },
+    {
+      "file": "10900250493010378627.wav",
+      "seconds": 8.58,
+      "text": "Essas coisas se tornaram disciplinas separadas, que se concentram em fornecer soluções para os problemas da vida real.",
+      "sha256": "5b3c50d361ab70a4c721d19a85b2a893d236b5cbf5780581ed0e7a40a61b8115"
+    }
+  ]
+}

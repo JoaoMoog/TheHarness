@@ -4,5 +4,7 @@
 *.ps1 text eol=crlf
 tests/fixtures/fake-az/az text eol=lf
 *.sh text eol=lf
-# Model files (the tests' tiny one) are bytes, never text.
+# Model and sound files are bytes, never text.
 *.gguf binary
+*.bin binary
+*.wav binary
