@@ -179,7 +179,7 @@ digitar onde parou.
 - **Como você responde.** O app lê a pergunta com a voz do Windows e começa a
   ouvir ("Ouvindo…"). Quando você para de falar, o texto aparece e vai sozinho
   em 2 segundos; nesse tempo dá para **Corrigir**. Também dá para digitar,
-  **Pular** e **Encerrar**. Em Ajustes › Conversa dá para desligar a leitura
+  **Pular** e **Encerrar**. Em Ajustes › Geral › Conversa dá para desligar a leitura
   em voz alta e o envio sozinho, e trocar o atalho.
 - **"Sim", "não" e "nada" o próprio app entende**, sem gastar crédito. As
   respostas abertas vão para o Copilot, uma por vez; enquanto ele lê, a próxima

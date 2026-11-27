@@ -45,8 +45,18 @@ export async function launchApp(
   }
 
   const app = await electron.launch({
-    // Chromium's own sandbox cannot start as root or on most CI machines.
-    args: ['.', ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
+    args: [
+      '.',
+      // Chromium's own sandbox cannot start as root or on most CI machines.
+      ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
+      // A window Windows thinks is covered stops drawing, and then nothing on it can be clicked or
+      // seen to change: on the GitHub machines that happens at random. Playwright turns this off for
+      // the browsers it starts; for the app, the test does.
+      '--disable-features=CalculateNativeWinOcclusion',
+      '--disable-backgrounding-occluded-windows',
+      '--disable-renderer-backgrounding',
+      '--disable-background-timer-throttling',
+    ],
     env,
   });
   // What the app writes on its terminal is kept: it is where an error nobody expected shows up.
