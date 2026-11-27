@@ -8,6 +8,7 @@ import type {
   CapturedImage,
   ConnectableId,
   Connection,
+  Conversation,
   EnvironmentId,
   FindingVerdict,
   Focus,
@@ -66,6 +67,8 @@ export interface Snapshot {
   meetings?: Meetings;
   /** The local AI, where this app can have one (the desktop app, and the prototype pretending). */
   localAi?: LocalAiState;
+  /** The Conversa open now, or the last one, for its summary. Kept only in memory: never in the data file. */
+  conversation?: Conversation;
 }
 
 export interface NewInboxItem {

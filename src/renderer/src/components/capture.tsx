@@ -1,4 +1,4 @@
-import { MessagesSquare, NotebookPen, StickyNote, Users } from 'lucide-react';
+import { AudioLines, MessagesSquare, NotebookPen, StickyNote, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ClipboardEvent, FormEvent, KeyboardEvent, ReactNode, RefObject } from 'react';
@@ -23,6 +23,7 @@ export const SOURCE_ICON: Record<InboxSource, LucideIcon> = {
   teams: MessagesSquare,
   meeting: Users,
   other: StickyNote,
+  conversation: AudioLines,
 };
 
 /** What the "Virar tarefa" button means when it submits the form. */

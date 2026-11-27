@@ -269,11 +269,41 @@ export function startTask(snapshot: Snapshot, input: StartTaskInput, context: Ch
 }
 
 /** Where the person stopped. On a card task it also joins today's comment on the card, when the person wants that. */
-export function saveStoppedNote(snapshot: Snapshot, taskId: string, note: string, context: ChangeContext): Snapshot {
+/**
+ * "Onde parei". With `holdCard` (a Conversa), the comment on the card waits
+ * until the Conversa ends; a correction while one is still waiting waits too,
+ * and takes its place.
+ */
+export function saveStoppedNote(snapshot: Snapshot, taskId: string, note: string, context: ChangeContext, options: { holdCard?: boolean } = {}): Snapshot {
   return changeTask(snapshot, taskId, (task) => {
-    const kept = worked({ ...task, stoppedAt: { note, at: context.now } }, t.history.stoppedNote, context.now);
-    return task.card && snapshot.settings.cardNotes ? noteForCard(kept, note, context.now) : kept;
+    const toCard = Boolean(task.card) && snapshot.settings.cardNotes;
+    const hold = toCard && (options.holdCard === true || (task.stoppedAt?.cardHeld === true && conversationOpen(snapshot)));
+    const kept = worked({ ...task, stoppedAt: { note, at: context.now, ...(hold ? { cardHeld: true as const } : {}) } }, t.history.stoppedNote, context.now);
+    return toCard && !hold ? noteForCard(kept, note, context.now) : kept;
   });
+}
+
+/** A Conversa is open: what it says about where the person stopped waits for its end to reach the cards. */
+export const conversationOpen = (snapshot: Pick<Snapshot, 'conversation'>): boolean => Boolean(snapshot.conversation && !snapshot.conversation.endedAt);
+
+/**
+ * The comments held back while a Conversa was open go to their cards, each
+ * with the time it was said; a task whose note changed since keeps the new
+ * one. Called when the Conversa ends, and when the app opens (it may have
+ * closed in the middle of one).
+ */
+export function releaseHeldNotes(snapshot: Snapshot): Snapshot {
+  if (!snapshot.tasks.some((task) => task.stoppedAt?.cardHeld)) return snapshot;
+  return {
+    ...snapshot,
+    tasks: snapshot.tasks.map((task) => {
+      const stopped = task.stoppedAt;
+      if (!stopped?.cardHeld) return task;
+      const { cardHeld: _held, ...released } = stopped;
+      const freed: Task = { ...task, stoppedAt: released };
+      return task.card && snapshot.settings.cardNotes ? noteForCard(freed, released.note, released.at) : freed;
+    }),
+  };
 }
 
 /* ----------------------------------------------------------------- settings */

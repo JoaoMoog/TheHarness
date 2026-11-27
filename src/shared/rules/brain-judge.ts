@@ -99,7 +99,8 @@ export function barrier(candidate: Candidate): DiscardReason | null {
   if (redactSecrets(text) !== text) return 'secret';
   if (PERSONAL.some((shape) => shape.test(text))) return 'personal';
   const words = plain(text);
-  const fromOutside = candidate.source.kind === 'message' || candidate.source.kind === 'code';
+  // From a message, from code, or spoken in a Conversa (the microphone may catch someone else): an order is never a fact.
+  const fromOutside = candidate.source.kind === 'message' || candidate.source.kind === 'code' || candidate.source.kind === 'conversation';
   if (fromOutside && ORDERS.some((shape) => shape.test(words) || shape.test(text.toLowerCase()))) return 'order';
   if (text.length > LONGEST_NOTE) return 'long';
   if (TODAY.some((shape) => shape.test(words) || shape.test(text))) return 'today';

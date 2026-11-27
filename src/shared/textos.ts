@@ -512,12 +512,13 @@ export const t = {
     title: 'Caixa de entrada',
     intro: 'Tudo o que te pediram e ainda não virou tarefa.',
     count: (count: number) => plural(count, '1 pedido', `${count} pedidos`),
-    source: { teams: 'Teams', meeting: 'Reunião', other: 'Outro' } satisfies Record<InboxSource, string>,
+    source: { teams: 'Teams', meeting: 'Reunião', other: 'Outro', conversation: 'Conversa' } satisfies Record<InboxSource, string>,
     /** What a request is called when nobody wrote down who asked. */
     unnamed: {
       teams: 'Mensagem do Teams',
       meeting: 'Pedido de reunião',
       other: 'Anotação',
+      conversation: 'Pedido dito na Conversa',
     } satisfies Record<InboxSource, string>,
     convert: 'Virar tarefa',
     working: 'Entendendo o pedido…',
@@ -1337,6 +1338,7 @@ export const t = {
       edit: 'sua mudança',
       file: 'você escreveu',
       code: 'a IA viu no código',
+      conversation: 'você disse numa Conversa',
       said: (by?: string) => (by ? `dito por ${by}` : 'dito numa mensagem'),
       saidUnconfirmed: (by?: string) => (by ? `dito por ${by}, não confirmado` : 'dito numa mensagem, não confirmado'),
     },
@@ -1354,6 +1356,7 @@ export const t = {
       file: 'o arquivo que você escreveu',
       code: 'a IA lendo o código',
       message: (by?: string) => (by ? `a mensagem de ${by}` : 'uma mensagem'),
+      conversation: 'a Conversa',
     },
   },
 
@@ -1401,6 +1404,22 @@ export const t = {
       crashed: 'A voz parou no meio. Tente de novo; se repetir, me conte.',
       timeout: 'Demorou demais para virar texto e foi parado. Tente de novo.',
     } satisfies Record<Exclude<HeardProblem, 'stopped'>, string>,
+  },
+
+  conversation: {
+    /** The questions, read aloud: only task titles and card numbers, never a meeting's name. */
+    ask: {
+      newCard: (card: number, title: string) => `Chegou o card ${card}, "${title}". Vai começar por ele agora? Se sim, o card vai para "em andamento".`,
+      start: (title: string, why: string) => `Que tal começar por "${title}"? ${why} Vai começar por ela?`,
+      due: (title: string) => `"${title}" vence hoje. Como está?`,
+      questions: (title: string, count: number, to?: string) =>
+        `A pré-validação de "${title}" deixou ${plural(count, '1 dúvida', `${count} dúvidas`)} para ${to ?? 'quem pediu'}. Você já mandou?`,
+      pendingOne: (title: string, item: string) => `Em "${title}", a pendência "${item}" foi resolvida?`,
+      pendingMany: (title: string, items: readonly string[], count: number) =>
+        `"${title}" tem ${count} pendências: ${new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(items.map((item) => `"${item}"`))}${count > items.length ? ' e outras' : ''}. Alguma foi resolvida?`,
+      stopped: (title: string) => `Onde você parou em "${title}"?`,
+      news: 'Mais alguma coisa? Algum pedido novo?',
+    },
   },
 
   voiceTest: {

@@ -49,6 +49,7 @@ const SOURCE_WORDS: Readonly<Record<NoteSourceKind, string>> = {
   file: 'arquivo',
   code: 'codigo',
   message: 'mensagem',
+  conversation: 'conversa',
 };
 
 const TRUST_WORDS: Readonly<Record<NoteTrust, string>> = { high: 'alta', medium: 'media', low: 'baixa' };

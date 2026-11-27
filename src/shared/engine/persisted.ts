@@ -158,7 +158,7 @@ const isRecord = (value: unknown): value is Loose => typeof value === 'object' &
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 const text = (value: unknown, fallback = ''): string => (typeof value === 'string' ? value : fallback);
 const optionalText = (value: unknown): string | undefined => (typeof value === 'string' && value ? value : undefined);
-const SOURCES: readonly InboxSource[] = ['teams', 'meeting', 'other'];
+const SOURCES: readonly InboxSource[] = ['teams', 'meeting', 'other', 'conversation'];
 const source = (value: unknown): InboxSource => (SOURCES.includes(value as InboxSource) ? (value as InboxSource) : 'other');
 
 function images(value: unknown): InboxItem['images'] {
@@ -584,7 +584,12 @@ function task(entry: unknown): Task[] {
       stage,
       stoppedAt:
         isRecord(stopped) && typeof stopped['note'] === 'string'
-          ? { note: stopped['note'], at: text(stopped['at'], new Date(0).toISOString()) }
+          ? {
+              note: stopped['note'],
+              at: text(stopped['at'], new Date(0).toISOString()),
+              // Said in a Conversa the app closed in the middle of: it reaches the card when the app opens again.
+              ...(stopped['cardHeld'] === true ? { cardHeld: true as const } : {}),
+            }
           : undefined,
       lastActivityAt: text(entry['lastActivityAt'], new Date(0).toISOString()),
       // What only connections can fill in is kept as it was written, when it is there.

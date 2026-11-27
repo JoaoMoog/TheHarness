@@ -28,6 +28,7 @@ export const TRUST_OF_SOURCE: Readonly<Record<NoteSourceKind, NoteTrust>> = {
   file: 'high',
   code: 'medium',
   message: 'low',
+  conversation: 'medium',
 };
 
 /** Words that say nothing about what a request is about, on top of the ones names leave out. */

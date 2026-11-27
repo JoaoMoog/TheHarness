@@ -118,7 +118,11 @@ export interface Task {
   /** ISO date (no time). */
   dueOn?: string;
   stage: TaskStage;
-  stoppedAt?: { note: string; at: string };
+  /**
+   * Where the person stopped. `cardHeld`: said in a Conversa still open, its
+   * comment on the card waits for the Conversa to end (so "Desfazer" is exact).
+   */
+  stoppedAt?: { note: string; at: string; cardHeld?: true };
   lastActivityAt: string;
   repositories: TaskRepository[];
   review: { status: ReviewStatus; at?: string; summary?: string };
@@ -233,7 +237,8 @@ export interface CardInfo {
 
 /* ------------------------------------------------------------------- inbox */
 
-export type InboxSource = 'teams' | 'meeting' | 'other';
+/** Where a request came from. `conversation`: said in a Conversa (an older version reads it as `other`). */
+export type InboxSource = 'teams' | 'meeting' | 'other' | 'conversation';
 
 /**
  * The piece of the screen a request was picked from. `src` is something an
@@ -305,6 +310,139 @@ export interface PendingItem {
   messageIds?: string[];
   /** Present once the person ticked it off. */
   doneAt?: string;
+}
+
+/* ------------------------------------------------------------ conversation */
+
+/**
+ * What a question of the Conversa is about. The app's rules choose them, by
+ * the time of the day; only a follow-up comes from the AI.
+ */
+export type QuestionKind =
+  /** A card that just arrived: start with it? */
+  | 'new-card'
+  /** "Por onde começo?": start with this task? */
+  | 'start'
+  /** A task due today: how is it going? */
+  | 'due'
+  /** Questions from the pre-validation, still to send to whoever asked. */
+  | 'questions'
+  /** The open follow-ups of a task: was any of them solved? */
+  | 'pending'
+  /** Where the person stopped on a task. */
+  | 'stopped'
+  /** Always the last one: anything else, a new request? */
+  | 'news'
+  /** The AI's question back, when something essential was missing. */
+  | 'follow-up';
+
+export interface Question {
+  id: string;
+  kind: QuestionKind;
+  /** Only task titles and card numbers: never a meeting's name. */
+  text: string;
+  /** "Sim" or "não" are enough, or it takes words. */
+  expects: 'yes-no' | 'text';
+  taskId?: string;
+  pendingIds?: string[];
+  findingIds?: string[];
+}
+
+/**
+ * How an answer is being understood: by the rules alone, waiting its turn for
+ * the AI, being read by it, done, failed, or with no AI to read it.
+ */
+export type TurnReading = 'rules' | 'waiting' | 'reading' | 'done' | 'failed' | 'no-ai';
+
+/** One question and what the person said, by voice or typed. */
+export interface Turn {
+  id: string;
+  question: Question;
+  askedAt: string;
+  answer?: { text: string; by: 'voice' | 'typed'; at: string };
+  /** "Pular". */
+  skipped?: true;
+  reading?: TurnReading;
+  /** What the AI understood, in one short sentence ("Entendi: …"). */
+  heard?: string;
+}
+
+/** One change the Conversa can make, from a closed list. */
+export type ConversationUpdate =
+  | { kind: 'stopped'; taskId: string; text: string }
+  | { kind: 'focus'; taskId: string }
+  | { kind: 'conclude'; taskId: string }
+  | { kind: 'pending-add'; taskId: string; text: string }
+  | { kind: 'pending-done'; pendingId: string }
+  | { kind: 'request'; text: string; from?: string; systemId?: string }
+  | { kind: 'due'; taskId: string; dueOn: string | null }
+  | { kind: 'priority'; taskId: string; priority: 1 | 2 | 3 }
+  | { kind: 'remember'; text: string; systemId?: string; noteKind: NoteKind }
+  | { kind: 'questions-sent'; taskId: string; findingIds: string[] }
+  | { kind: 'seen-card'; taskId: string };
+
+export type ConversationUpdateKind = ConversationUpdate['kind'];
+
+/** Why the app did not make a change the Conversa asked for. Said in plain words, with "Abrir no Azure" when the card owns it. */
+export type ChangeRefusal =
+  /** The task is done, or no longer exists. */
+  | 'task-gone'
+  /** The follow-up is not one of the task's. */
+  | 'unknown-pending'
+  /** Due date and urgency of a task with a card are the card's, in Azure. */
+  | 'card-owns-it'
+  /** The same request is already in the inbox. */
+  | 'already-there'
+  /** Nothing to do: it is already so. */
+  | 'nothing-to-do'
+  /** The second brain's judge would not keep it. */
+  | 'judge'
+  /** More changes than one answer can make. */
+  | 'too-many';
+
+/** What it takes to put a change back, while the Conversa is open. */
+export type ChangeUndo =
+  | { kind: 'stopped'; taskId: string; before?: { note: string; at: string }; written: string }
+  | { kind: 'focus'; before?: Focus; taskId: string; stageBefore: TaskStage; cardMoved: boolean }
+  | { kind: 'pending-add'; pendingId: string }
+  | { kind: 'pending-done'; pendingId: string }
+  | { kind: 'request'; inboxId: string }
+  | { kind: 'due'; taskId: string; before: string | null; written: string | null }
+  | { kind: 'priority'; taskId: string; before: 1 | 2 | 3; written: 1 | 2 | 3 }
+  | { kind: 'remember'; eventIds: string[] }
+  | { kind: 'questions-sent'; taskId: string; findingIds: string[] }
+  | { kind: 'seen-card'; taskId: string; arrivedAt: string };
+
+export interface ConversationChange {
+  id: string;
+  turnId: string;
+  update: ConversationUpdate;
+  /** Understood by the rules ("sim" to a new card) or by the AI. */
+  by: 'rules' | 'ai';
+  /** Made; waiting for the person's click (concluding); clicked; refused; or undone. */
+  state: 'applied' | 'proposed' | 'accepted' | 'refused' | 'undone';
+  refused?: ChangeRefusal;
+  undo?: ChangeUndo;
+  at: string;
+}
+
+/**
+ * A Conversa the person opened. Kept only in memory: never in the data file,
+ * the diagnostics or the error log. What it changed is kept where it belongs
+ * (the task, the follow-ups, the inbox, the second brain).
+ */
+export interface Conversation {
+  id: string;
+  startedAt: string;
+  turns: Turn[];
+  /** The turn on the screen, while a question waits for its answer. */
+  current?: string;
+  /** Questions still to ask, in order. */
+  next: Question[];
+  changes: ConversationChange[];
+  /** AI credits the Conversa used. They count in the month, never in Automático's day. */
+  credits: number;
+  endedAt?: string;
 }
 
 /* ---------------------------------------------------------- pre-validation */
@@ -410,7 +548,9 @@ export type NoteSourceKind =
   /** The AI found it while reading the code. */
   | 'code'
   /** Someone else said it in a message. */
-  | 'message';
+  | 'message'
+  /** The person said it in a Conversa (spoken or typed): the microphone may have caught someone else. */
+  | 'conversation';
 
 export interface NoteSource {
   kind: NoteSourceKind;
