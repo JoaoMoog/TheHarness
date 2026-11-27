@@ -450,7 +450,9 @@ export function readConversationAnswer(
     if (updates.length >= MOST_UPDATES) break;
   }
   const askBack = textOf(answer['ask'], 200);
-  return { heard: textOf(answer['heard'], 200), updates, ask: askBack || null };
+  // The screen says "Entendi: …" itself: an answer that starts with it would say it twice.
+  const heard = textOf(answer['heard'], 200).replace(/^entendi\b[\s:,.;-]*/i, '');
+  return { heard: heard.charAt(0).toUpperCase() + heard.slice(1), updates, ask: askBack || null };
 }
 
 /* ------------------------------------------------ what the AI is given */

@@ -76,6 +76,10 @@ export async function closeApp(
   { unexpectedErrors = 'fail' }: { unexpectedErrors?: 'fail' | 'part of the test' } = {},
 ): Promise<void> {
   if (!launched) return;
+  // A test that failed is easier to understand with what the window showed when it did.
+  const info = test.info();
+  const failed = info.status !== info.expectedStatus;
+  const shown = failed ? await launched.window.evaluate(() => `${location.hash}\n${document.body.innerText.slice(0, 1500)}`).catch(() => '') : '';
   let timer: NodeJS.Timeout | undefined;
   const left = await Promise.race([
     launched.app.close().then(
@@ -92,8 +96,8 @@ export async function closeApp(
   const said = launched.said();
   const tail = said.slice(-4000);
   // A test that failed for another reason is easier to understand with what the app said.
-  const info = test.info();
-  if (info.status !== info.expectedStatus && tail.trim()) console.log(`what the app wrote on its terminal:\n${tail}`);
+  if (failed && tail.trim()) console.log(`what the app wrote on its terminal:\n${tail}`);
+  if (shown.trim()) console.log(`what the window showed:\n${shown}`);
   if (!left) throw new Error(`the app did not leave within ${LEAVE_MS} ms of being asked to, and was stopped\n${tail}`);
   if (unexpectedErrors === 'fail' && said.includes(UNEXPECTED_ERROR_MARK)) {
     throw new Error(`the app wrote down an error nobody expected\n${said.slice(said.indexOf(UNEXPECTED_ERROR_MARK)).slice(0, 4000)}`);

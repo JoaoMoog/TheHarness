@@ -161,11 +161,12 @@ test('a Conversa by voice: "sim" starts the new card, where the person stopped r
   expect(azure.comments.get(101)?.[0]?.text).toContain(SAID[1]);
   expect(azure.comments.get(102)).toBeUndefined();
 
-  // The credits count in the month, never in Automático's day.
+  // Nothing is held any more (the file is written a moment after the screen changes), and the
+  // credits count in the month, never in Automático's day.
+  await expect.poll(async () => (await keptState(dataDir)).tasks.find((task) => task.id === 't-101')?.stoppedAt?.cardHeld, { timeout: 10_000 }).toBeUndefined();
   const kept = await keptState(dataDir);
   expect(kept.aiUsage.used).toBe(2);
   expect(kept.aiUsage.automatic?.used ?? 0).toBe(0);
-  expect(kept.tasks.find((task) => task.id === 't-101')?.stoppedAt?.cardHeld).toBeUndefined();
 
   // The data file keeps where the person stopped, as the task's; never the Conversa itself.
   const raw = await readFile(join(dataDir, 'dados', 'state.json'), 'utf8');

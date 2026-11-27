@@ -387,7 +387,7 @@ export const PRETEND_ANSWERS: Readonly<Record<QuestionKind, string>> = {
   'new-card': 'Sim, pode começar por ele agora.',
   start: 'Sim, vou começar por ela.',
   due: 'Está quase: falta subir para homologação, deve sair hoje à tarde.',
-  questions: 'Já mandei para a Marina hoje cedo.',
+  questions: 'Já mandei hoje cedo.',
   pending: 'Sim, já resolvi.',
   stopped: PRETEND_HEARD,
   news: 'A Marina pediu para mudar o filtro do relatório até sexta.',
@@ -433,7 +433,7 @@ export function pretendInterpret(input: ConversationInput): { heard: string; upd
         : { heard: 'Nada mudou nas pendências.', updates: [], ask: null };
     }
     default:
-      return { heard: 'Entendi, nada a mudar.', updates: [], ask: null };
+      return { heard: input.done.length > 0 ? 'Nada além do que já mudou.' : 'Nada a mudar.', updates: [], ask: null };
   }
 }
 

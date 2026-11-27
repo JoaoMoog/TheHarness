@@ -264,6 +264,8 @@ test.describe('the pre-validation and the second brain', () => {
 
 test.describe('your cards in Azure', () => {
   test('"Atualizar cards" brings in a card assigned to you, whose text is Azure’s', async ({ page }) => {
+    // Midday in São Paulo: "five minutes ago" is still today (a few minutes after midnight it reads "ontem").
+    await page.clock.install({ time: new Date('2026-11-25T15:00:00Z') });
     await page.goto('/#tarefas');
     await expect(page.getByText(/Seus cards do Azure, conferidos há 5 min/)).toBeVisible();
     await page.getByRole('button', { name: 'Atualizar cards' }).click();

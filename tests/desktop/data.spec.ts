@@ -63,7 +63,9 @@ test('what is noted is still there after the app is closed and opened again', as
   window = launched.window;
   const doing = window.locator('section').filter({ has: window.getByRole('heading', { level: 2, name: 'Fazendo' }) });
   await expect(doing.getByRole('heading', { level: 3 })).toHaveText(['No extrato em PDF, o total precisa vir em negrito']);
-  await expect(window.getByRole('banner').getByRole('link', { name: /Agora: No extrato em PDF, o total precisa vir em negrito/ })).toBeVisible();
+  // Still the one the person is on (the top bar has no room for it in a narrow window; the overview always does).
+  const now = window.locator('section').filter({ has: window.getByRole('heading', { level: 2, name: 'Agora' }) });
+  await expect(now.getByRole('link', { name: 'No extrato em PDF, o total precisa vir em negrito' })).toBeVisible();
 });
 
 test('a data file that cannot be read is set aside, and the app opens from the copy before it and says so', async () => {

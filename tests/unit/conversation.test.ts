@@ -309,6 +309,10 @@ describe("the AI's answer, read the tolerant way", () => {
     expect(readConversationAnswer({ heard: 'x', updates: many, ask: null }, known).updates).toHaveLength(MOST_UPDATES);
     expect(readConversationAnswer('nada disso', known)).toEqual({ heard: '', updates: [], ask: null });
     expect(readConversationAnswer({ heard: 'x', updates: [], ask: 'Em qual tarefa?' }, known).ask).toBe('Em qual tarefa?');
+    // The screen puts "Entendi:" in front itself.
+    expect(readConversationAnswer({ heard: 'Entendi, nada a mudar.', updates: [], ask: null }, known).heard).toBe('Nada a mudar.');
+    expect(readConversationAnswer({ heard: 'Entendi: você parou na validação.', updates: [], ask: null }, known).heard).toBe('Você parou na validação.');
+    expect(readConversationAnswer({ heard: 'Entendimento parcial.', updates: [], ask: null }, known).heard).toBe('Entendimento parcial.');
   });
 });
 
