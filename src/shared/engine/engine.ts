@@ -16,6 +16,7 @@ import { boardActions } from './board';
 import { cardActions } from './cards';
 import { connectedActions } from './connected';
 import { localAiActions, localAiRound } from './local-ai';
+import { voiceActions } from './voice';
 import { toPersisted, toSnapshot } from './persisted';
 import type { PersistedState } from './persisted';
 import { NotAvailableError } from './services';
@@ -248,11 +249,15 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     arrived: (taskIds) => automatic.cardsArrived(taskIds),
     kept: () => saving,
   });
-  // The local AI: its files and "Testar". What is on the computer is read at once.
+  // The local AI: its files and "Testar". What is on the computer is read right after the
+  // engine is handed over: a file pointed at in Administração is read through the engine.
   const localAi = localAiActions({ read: () => snapshot, write: update, services });
+  // The voice: what the person says, as text (its model is one of the local AI's files).
+  const voice = voiceActions({ services });
+  let firstLook: ReturnType<typeof setTimeout> | undefined;
   if (services.localAi) {
-    update({ ...snapshot, localAi: { search: {}, gardener: {} } });
-    void localAi.refresh().catch(fail);
+    update({ ...snapshot, localAi: { search: {}, gardener: {}, voice: {} } });
+    firstLook = setTimeout(() => void localAi.refresh().catch(fail), 0);
   }
   // What the app writes on the person's cards: their state, hours and "onde parei".
   const board = boardActions({ read: () => snapshot, write: update, context, services, kept: () => saving });
@@ -348,6 +353,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     undoTask: automatic.undoTask,
     editTask: automatic.editTask,
     dispose() {
+      clearTimeout(firstLook);
       stopWatching?.();
       automatic.dispose();
       connected.dispose();
@@ -357,6 +363,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     cancelLocalAi: localAi.cancelLocalAi,
     removeLocalAi: localAi.removeLocalAi,
     testLocalAi: localAi.testLocalAi,
+    ...voice,
     // A model pointed at in Administração (IA_LOCAL_MODELO, IA_LOCAL_BUSCA) counts at once, without opening the app again.
     async setVariable(name, value) {
       await connected.setVariable(name, value);

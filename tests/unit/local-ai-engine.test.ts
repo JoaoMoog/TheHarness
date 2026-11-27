@@ -7,7 +7,7 @@ import { createMemoryStore } from '../../src/shared/engine/memory';
 import { emptyState, toSnapshot } from '../../src/shared/engine/persisted';
 import { localAiActions } from '../../src/shared/engine/local-ai';
 import { meaningFor } from '../../src/shared/engine/meaning';
-import type { LocalAiService } from '../../src/shared/engine/services';
+import type { LocalAiService, VoiceService } from '../../src/shared/engine/services';
 
 /**
  * The local AI as the screens see it, with a scripted service in place of the
@@ -18,8 +18,8 @@ import type { LocalAiService } from '../../src/shared/engine/services';
 const READY: LocalAiModel = { model: { name: 'Qwen3.5 4B', bytes: 2_740_937_888, from: 'chosen' } };
 const SEARCH: LocalAiModel = { model: { name: 'Qwen3-Embedding 0.6B', bytes: 639_150_592, from: 'chosen' } };
 
-function host(service: LocalAiService) {
-  let snapshot: Snapshot = { ...toSnapshot(emptyState()), localAi: { search: {}, gardener: {} } };
+function host(service: LocalAiService, voice?: VoiceService) {
+  let snapshot: Snapshot = { ...toSnapshot(emptyState()), localAi: { search: {}, gardener: {}, voice: {} } };
   const seen: Snapshot[] = [];
   const actions = localAiActions({
     read: () => snapshot,
@@ -27,13 +27,13 @@ function host(service: LocalAiService) {
       snapshot = next;
       seen.push(next);
     },
-    services: { localAi: service },
+    services: { localAi: service, ...(voice ? { voice } : {}) },
   });
   return { actions, now: () => snapshot, seen };
 }
 
 function scripted(overrides: Partial<LocalAiService> = {}): LocalAiService & { here: Record<LocalAiPurpose, LocalAiModel> } {
-  const here: Record<LocalAiPurpose, LocalAiModel> = { search: SEARCH, gardener: {} };
+  const here: Record<LocalAiPurpose, LocalAiModel> = { search: SEARCH, gardener: {}, voice: {} };
   return {
     here,
     async status() {
@@ -73,7 +73,7 @@ describe('the local AI, as the screens see it', () => {
     const service = scripted();
     const { actions, now, seen } = host(service);
     await actions.refresh();
-    expect(now().localAi).toEqual({ search: SEARCH, gardener: {} });
+    expect(now().localAi).toEqual({ search: SEARCH, gardener: {}, voice: {} });
 
     await actions.chooseLocalAiFiles();
     expect([...new Set(seen.map((each) => each.localAi?.checking).filter((value) => value !== undefined))]).toEqual([10, 60]);
@@ -97,6 +97,37 @@ describe('the local AI, as the screens see it', () => {
     await actions.removeLocalAi('gardener');
     expect(now().localAi?.gardener).toEqual({});
     expect(now().localAi?.search.test).toMatchObject({ perSecond: 9 });
+  });
+
+  it('"Testar" also measures the voice, in its own process, once its model is there', async () => {
+    const service = scripted();
+    const tested: string[] = [];
+    const voice: VoiceService = {
+      async warm() {},
+      async transcribe() {
+        return { text: '', seconds: 0 };
+      },
+      async test() {
+        tested.push('voice');
+        return { at: '2026-11-26T18:02:00.000Z', ok: true, loadSeconds: 0.4, answerSeconds: 3.1 };
+      },
+      release() {},
+    };
+    const { actions, now } = host(service, voice);
+    await actions.refresh();
+    await actions.testLocalAi();
+    // No speech model yet: nothing to measure.
+    expect(tested).toEqual([]);
+    expect(now().localAi?.voice.test).toBeUndefined();
+
+    service.here.voice = { model: { name: 'Whisper small', bytes: 264_464_607, from: 'chosen' } };
+    await actions.refresh();
+    await actions.testLocalAi();
+    expect(tested).toEqual(['voice']);
+    expect(now().localAi?.voice.test).toMatchObject({ ok: true, loadSeconds: 0.4, answerSeconds: 3.1 });
+    // And it stays with its model, as the others' do.
+    await actions.refresh();
+    expect(now().localAi?.voice.test).toMatchObject({ answerSeconds: 3.1 });
   });
 
   it('"Parar" stops a choice under way, and nothing is said to have failed', async () => {
@@ -156,9 +187,9 @@ describe('the search by meaning, for the librarian', () => {
     const base = toSnapshot(emptyState());
     return {
       ...base,
-      settings: { ...base.settings, localAi: { search: on, gardener: true } },
+      settings: { ...base.settings, localAi: { search: on, gardener: true, voice: true } },
       brain: [note('a'), note('b', 'archived')],
-      localAi: { search: model ? SEARCH : {}, gardener: {} },
+      localAi: { search: model ? SEARCH : {}, gardener: {}, voice: {} },
     };
   }
 
@@ -189,6 +220,20 @@ describe('the search by meaning, for the librarian', () => {
 });
 
 describe('a model pointed at in Administração', () => {
+  it('is seen when the app opens: what is on the computer is read once the engine is there', async () => {
+    let opened = false;
+    // As in the app, where the file Administração points to is read through the engine itself.
+    const service = scripted({
+      async status() {
+        return opened ? { search: SEARCH, gardener: READY, voice: {} } : { search: {}, gardener: {}, voice: {} };
+      },
+    });
+    const engine = await createEngine({ store: createMemoryStore(emptyState()), brain: createMemoryBrainStore(), services: { localAi: service } });
+    opened = true;
+    await expect.poll(() => engine.getSnapshot().localAi?.gardener.model?.name).toBe(READY.model?.name);
+    engine.dispose();
+  });
+
   it('counts at once, without opening the app again', async () => {
     const service = scripted();
     const engine = await createEngine({ store: createMemoryStore(emptyState()), brain: createMemoryBrainStore(), services: { localAi: service } });

@@ -25,7 +25,7 @@ export type LocalAiActions = Pick<HarnessApi, 'chooseLocalAiFiles' | 'cancelLoca
   refresh(): Promise<void>;
 };
 
-const NOTHING: LocalAiState = { search: {}, gardener: {} };
+const NOTHING: LocalAiState = { search: {}, gardener: {}, voice: {} };
 
 export interface LocalAiRoundHost extends LocalAiHost {
   context(): ChangeContext;
@@ -88,7 +88,12 @@ export function localAiActions(host: LocalAiHost): LocalAiActions {
     const service = services.localAi;
     if (!service) return;
     const status = await service.status();
-    change((state) => ({ ...state, search: keepTest(state.search, status.search), gardener: keepTest(state.gardener, status.gardener) }));
+    change((state) => ({
+      ...state,
+      search: keepTest(state.search, status.search),
+      gardener: keepTest(state.gardener, status.gardener),
+      voice: keepTest(state.voice, status.voice),
+    }));
   }
 
   /** Runs one piece of work at a time; stopping it is not an error. */
@@ -138,10 +143,13 @@ export function localAiActions(host: LocalAiHost): LocalAiActions {
         change((state) => ({ ...state, testing: true }));
         try {
           const tests = await service.test(signal);
+          // The voice has a process of its own: measured after the others, when its model is there.
+          const voice = read().localAi?.voice.model && services.voice ? await services.voice.test(signal) : undefined;
           change((state) => ({
             ...state,
             search: tests.search ? { ...state.search, test: tests.search } : state.search,
             gardener: tests.gardener ? { ...state.gardener, test: tests.gardener } : state.gardener,
+            voice: voice ? { ...state.voice, test: voice } : state.voice,
           }));
         } finally {
           change(({ testing: _done, ...state }) => state);

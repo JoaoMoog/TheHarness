@@ -73,7 +73,8 @@ test('the person chooses the local AI files, the app checks and keeps them, and 
     location.hash = '#ajustes';
   });
   const panel = window.locator('section').filter({ has: window.getByRole('heading', { name: 'IA local', exact: true }) });
-  await expect(panel.getByText('Falta o arquivo.')).toHaveCount(2);
+  // The voice's, the search's and the gardener's.
+  await expect(panel.getByText('Falta o arquivo.')).toHaveCount(3);
 
   await panel.getByRole('button', { name: 'Escolher arquivos' }).click();
   await expect(panel.getByText('Pronto: Tiny busca e Tiny jardineiro.')).toBeVisible({ timeout: 20_000 });
@@ -93,6 +94,6 @@ test('the person chooses the local AI files, the app checks and keeps them, and 
   await expect(panel.getByText(/escreve cerca de .+ palavras por segundo/)).toBeVisible();
 
   await panel.getByRole('button', { name: 'Apagar Tiny jardineiro' }).click();
-  await expect(panel.getByText('Falta o arquivo.')).toHaveCount(1);
+  await expect(panel.getByText('Falta o arquivo.')).toHaveCount(2);
   expect((await readdir(join(dataDir, 'ia-local'))).sort()).toEqual(['tiny-busca.gguf', 'tiny-busca.gguf.conferido']);
 });

@@ -3,6 +3,7 @@ import type { AgentActivity, AgentId, PipelineRun, Promotion, Task } from '../do
 import { autoActions } from '../engine/auto';
 import { boardActions } from '../engine/board';
 import { localAiActions, localAiRound } from '../engine/local-ai';
+import { voiceActions } from '../engine/voice';
 import { cardActions } from '../engine/cards';
 import { cardPreviewOf } from '../rules/cards';
 import { connectedActions } from '../engine/connected';
@@ -181,6 +182,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     cancelLocalAi: localAi.cancelLocalAi,
     removeLocalAi: localAi.removeLocalAi,
     testLocalAi: localAi.testLocalAi,
+    ...voiceActions({ services }),
     // The app does this by itself while the computer rests; the prototype, when asked.
     async pretendLocalAiRound() {
       await localAiRound({ read: () => snapshot, write: (next) => update(next), services, context, now }, AbortSignal.timeout(60_000));

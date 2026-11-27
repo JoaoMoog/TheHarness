@@ -12,6 +12,7 @@ import type {
   FindingVerdict,
   Focus,
   FocusHow,
+  Heard,
   InboxItem,
   InboxSource,
   LocalAiPurpose,
@@ -300,6 +301,17 @@ export interface HarnessApi {
   removeLocalAi(purpose: LocalAiPurpose): Promise<void>;
   /** "Testar": loads each model that is there and says how long it took and how fast it works. */
   testLocalAi(): Promise<void>;
+
+  /* The voice: what the person said, as text, on this computer. */
+
+  /**
+   * Turns what the person said (16,000 samples a second, one channel, at most
+   * a minute) into text, with the voice's model. The sound is never kept.
+   * When it cannot, the answer says why, in a few words the screens know.
+   */
+  transcribe(samples: Float32Array): Promise<Heard>;
+  /** Stops the transcription under way. */
+  cancelTranscription(): Promise<void>;
 
   /* Cards. */
 

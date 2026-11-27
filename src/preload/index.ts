@@ -75,6 +75,7 @@ if (role === 'overlay') {
       return () => ipcRenderer.removeListener(CHANNELS.appCommand, handler);
     },
     commandDone: (command) => ipcRenderer.send(CHANNELS.appCommandDone, command),
+    micAccess: () => ipcRenderer.invoke(CHANNELS.micAccess),
     capture: {
       status: () => ipcRenderer.invoke(CHANNELS.captureStatus),
       start: () => ipcRenderer.invoke(CHANNELS.captureStart),

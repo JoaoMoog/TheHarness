@@ -60,9 +60,15 @@ jobs:
           Get-ChildItem resources/vcruntime | ForEach-Object { '{0} {1}' -f $_.Name, $_.VersionInfo.FileVersion }
       - name: Build the installer
         run: npx electron-builder --win nsis --x64 --publish never
+      # The voice's check hears the test sentence with whisper.cpp's tiny model (43.5 MB,
+      # checked byte for byte). It is only for this check: the app never ships it.
+      - name: Download the tiny speech model
+        run: node scripts/voz-modelo-teste.mjs "${{ runner.temp }}/voz"
       # The local AI's own process starts, loads its engine from outside the app
       # archive with the C++ runtime next to it, and the tiny test model answers once.
-      - name: The packaged program opens, with the AI library and the local AI inside
+      # The voice's own process loads the speech engine from resources\voz and the
+      # tiny speech model turns the test sentence into text.
+      - name: The packaged program opens, with the AI library, the local AI and the voice inside
         shell: pwsh
         run: |
           node scripts/smoke-electron.mjs | Tee-Object -FilePath smoke.txt
@@ -76,9 +82,19 @@ jobs:
             if ($from -notmatch 'app\.asar\.unpacked') { throw "$file came from $from, not from the app" }
             "$file <- $from"
           }
+          $line = Select-String -Path smoke.txt -Pattern '^smoke-voice: ' | Select-Object -Last 1
+          if (-not $line) { throw 'the voice did not report' }
+          $voice = ($line.Line -replace '^smoke-voice: ', '') | ConvertFrom-Json
+          $from = $voice.loadedFrom | Where-Object { $_ -match 'nodejs_whisper\.node' } | Select-Object -First 1
+          if (-not $from) { throw 'the voice did not load nodejs_whisper.node' }
+          if ($from -notmatch 'resources[\\/]voz') { throw "nodejs_whisper.node came from $from, not from the app" }
+          "nodejs_whisper.node <- $from"
+          if (-not $voice.selftest.text) { throw 'the tiny speech model heard nothing in the test sentence' }
+          'The voice heard: "{0}" in {1:N1} s ({2})' -f $voice.selftest.text, $voice.selftest.seconds, $voice.selftest.systemInfo
         env:
           HARNESS_EXE: release/win-unpacked/Harness.exe
           HARNESS_LOCAL_AI_SELFTEST: ${{ github.workspace }}\tests\fixtures\tiny.gguf
+          HARNESS_VOICE_SELFTEST: ${{ runner.temp }}\voz\ggml-tiny-q8_0.bin
       # The AI engine (about 370 MB) is downloaded on first use, never shipped.
       - name: The installer leaves the AI engine out
         shell: pwsh
@@ -96,9 +112,16 @@ jobs:
           $extra = Get-ChildItem -Recurse release/win-unpacked -Include 'ggml-cuda*', 'ggml-vulkan*', 'gitRelease.bundle', 'tsc.exe' -ErrorAction SilentlyContinue
           $packed = node node_modules/@electron/asar/bin/asar.js list release/win-unpacked/resources/app.asar | Select-String 'gitRelease\.bundle|@node-llama-cpp[\\/]win-x64-|[\\/]typescript[\\/]'
           if ($extra -or $packed) { $extra; $packed; throw 'parts of the local AI engine that are never used are inside the installer' }
-          foreach ($notice in 'licencas-de-terceiros.md', 'shadcn-ui.txt') {
+          foreach ($notice in 'licencas-de-terceiros.md', 'shadcn-ui.txt', 'nodejs-whisper.txt', 'whisper.cpp.txt') {
             if (-not (Test-Path "release/win-unpacked/resources/licencas/$notice")) { throw "the licence file $notice is missing from the installer" }
           }
+          # The voice: only the speech engine's native file and the test sentence, outside the archive;
+          # whisper.cpp's sources and its build tool stay out.
+          foreach ($file in 'nodejs_whisper.node', 'teste.wav', 'LEIA-ME.md') {
+            if (-not (Test-Path "release/win-unpacked/resources/voz/$file")) { throw "the voice's $file is missing from the installer" }
+          }
+          $voiceSources = node node_modules/@electron/asar/bin/asar.js list release/win-unpacked/resources/app.asar | Select-String '[\\/]node_modules[\\/](nodejs-whisper|cmake-js)[\\/]'
+          if ($voiceSources) { $voiceSources | Select-Object -First 5; throw "the voice's sources or build tool are inside the installer" }
           Get-ChildItem release/Harness-Setup-*.exe | ForEach-Object { '{0}: {1:N1} MB' -f $_.Name, ($_.Length / 1MB) }
       - uses: actions/upload-artifact@v7
         with:

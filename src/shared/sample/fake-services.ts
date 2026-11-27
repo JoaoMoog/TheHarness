@@ -9,6 +9,7 @@ import type {
   PrevalidationAnswer,
   PrevalidationInput,
   Services,
+  VoiceService,
 } from '../engine/services';
 import { ConnectError } from '../engine/services';
 import { stemsOf } from '../rules/brain';
@@ -35,8 +36,8 @@ export interface FakeServicesOptions {
   folder?: string;
   /** Repositories that are not cloned on the "computer". */
   notCloned?: string[];
-  /** The local AI's models already on the "computer" (the search's, unless said otherwise). */
-  localAi?: { search?: boolean; gardener?: boolean };
+  /** The local AI's models already on the "computer" (the search's and the voice's, unless said otherwise). */
+  localAi?: { search?: boolean; gardener?: boolean; voice?: boolean };
 }
 
 export const FAKE_ORG = 'https://dev.azure.com/empresa';
@@ -349,6 +350,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       async signOut() {},
     },
     localAi: pretendLocalAi(delay, options.localAi),
+    voice: pretendVoice(delay),
     calendar: {
       async signIn({ step, signal, deviceCode }) {
         if (deviceCode) step({ kind: 'device-code', code: 'GQ7H2KXM', url: 'https://microsoft.com/devicelogin' });
@@ -368,24 +370,53 @@ export function createFakeServices(options: FakeServicesOptions): Services {
   };
 }
 
+/** What the pretend voice "hears": always the same answer, a moment later. */
+export const PRETEND_HEARD = 'Parei na validação do valor, falta subir para homologação.';
+
 /**
- * The local AI, pretending: the search's model is already on the computer, and
- * the gardener's comes in with "Escolher arquivos". "Testar" answers with the
- * numbers measured on a 4-core computer.
+ * The voice, pretending: there is no microphone or speech model in the
+ * prototype, so whatever was "said", it hears the same answer. "Testar"
+ * answers with the numbers measured on a 4-core computer.
+ */
+function pretendVoice(delay: number): VoiceService {
+  return {
+    async warm() {},
+    async transcribe(_samples, signal) {
+      await abortable(delay * 0.7, signal);
+      return { text: PRETEND_HEARD, seconds: 2.9 };
+    },
+    async test(signal) {
+      await abortable(delay * 1.5, signal);
+      return { at: new Date().toISOString(), ok: true, loadSeconds: 0.8, answerSeconds: 2.9 };
+    },
+    release() {},
+  };
+}
+
+/**
+ * The local AI, pretending: the search's and the voice's models are already
+ * on the computer, and the gardener's comes in with "Escolher arquivos".
+ * "Testar" answers with the numbers measured on a 4-core computer.
  */
 const PRETEND_SEARCH = { name: 'Qwen3-Embedding 0.6B', bytes: 639_150_592, from: 'chosen' as const };
 const PRETEND_GARDENER = { name: 'Qwen3.5 4B', bytes: 2_740_937_888, from: 'chosen' as const };
+const PRETEND_VOICE = { name: 'Whisper small', bytes: 264_464_607, from: 'chosen' as const };
 
-/** What the pretend local AI has when the prototype opens: the search's model, not the gardener's. */
-export const PRETEND_LOCAL_AI: LocalAiState = { search: { model: PRETEND_SEARCH }, gardener: {} };
+/** What the pretend local AI has when the prototype opens: the search's and the voice's models, not the gardener's. */
+export const PRETEND_LOCAL_AI: LocalAiState = { search: { model: PRETEND_SEARCH }, gardener: {}, voice: { model: PRETEND_VOICE } };
 
 function pretendLocalAi(delay: number, ready: FakeServicesOptions['localAi'] = {}): LocalAiService {
   const SEARCH = PRETEND_SEARCH;
   const GARDENER = PRETEND_GARDENER;
-  const here = { search: ready.search ?? true, gardener: ready.gardener ?? false };
+  const VOICE = PRETEND_VOICE;
+  const here = { search: ready.search ?? true, gardener: ready.gardener ?? false, voice: ready.voice ?? true };
   return {
     async status() {
-      return { search: here.search ? { model: SEARCH } : {}, gardener: here.gardener ? { model: GARDENER } : {} };
+      return {
+        search: here.search ? { model: SEARCH } : {},
+        gardener: here.gardener ? { model: GARDENER } : {},
+        voice: here.voice ? { model: VOICE } : {},
+      };
     },
     async choose(progress, signal) {
       for (const percent of [0, 15, 35, 60, 85]) {

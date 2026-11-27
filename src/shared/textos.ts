@@ -7,6 +7,7 @@ import type {
   DocumentKind,
   EnvironmentId,
   FindingSection,
+  HeardProblem,
   InboxSource,
   LocalAiEngineProblem,
   PrevalidationProblem,
@@ -18,6 +19,7 @@ import type {
 } from './domain';
 import type { RouteStepId } from './rules/route';
 import type { VariableGroup, VariableProblem } from './rules/variables';
+import type { MicProblem } from './rules/voice';
 
 /**
  * Every word the app shows, in one place, so the language can be reviewed and
@@ -29,6 +31,9 @@ import type { VariableGroup, VariableProblem } from './rules/variables';
  */
 
 const plural = (count: number, one: string, many: string): string => (count === 1 ? one : many);
+
+/** 2,5 and 12: one decimal at most, the Brazilian way. */
+const decimal = (value: number): string => value.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 
 export const t = {
   appName: 'Harness',
@@ -1049,6 +1054,7 @@ export const t = {
       M365_CLIENT_ID: 'ID do aplicativo do Microsoft 365',
       IA_LOCAL_MODELO: 'Modelo do jardineiro',
       IA_LOCAL_BUSCA: 'Modelo da busca por sentido',
+      IA_LOCAL_VOZ: 'Modelo da voz',
       HTTPS_PROXY: 'Proxy',
     } as Record<string, string>,
     hint: {
@@ -1069,6 +1075,7 @@ export const t = {
       IA_LOCAL_MODELO:
         'Só se a TI deixou o modelo numa pasta: o caminho do arquivo .gguf. O app usa o arquivo onde ele está, sem copiar. Sem isto, use "Escolher arquivos" em Ajustes › Geral.',
       IA_LOCAL_BUSCA: 'Como o de cima, para o modelo da busca por sentido.',
+      IA_LOCAL_VOZ: 'Como os de cima, para o modelo da voz: o arquivo ggml-small-q8_0.bin.',
       HTTPS_PROXY: 'Só se o proxy do Windows não bastar. Pode ter usuário e senha: fica cifrado.',
     } as Record<string, string>,
     auto: 'automático',
@@ -1368,6 +1375,89 @@ export const t = {
     seen: 'Visto',
   },
 
+  voice: {
+    talk: 'Falar',
+    stop: 'Parar',
+    opening: 'Abrindo o microfone…',
+    listening: 'Ouvindo…',
+    listeningHint: 'Fale e faça uma pausa no fim. Parar ou Esc encerra.',
+    level: 'Volume do microfone',
+    understanding: 'Virando texto…',
+    nothing: 'Não ouvi nada. Fale mais perto do microfone e tente de novo.',
+    unclear: 'Não deu para entender. Tente de novo, falando um pouco mais devagar.',
+    took: (seconds: number) => `Virou texto em ${decimal(seconds)} s.`,
+    mic: {
+      blocked:
+        'O Windows não deixa o Harness usar o microfone. Libere em Configurações › Privacidade › Microfone, em "Permitir que aplicativos da área de trabalho acessem o microfone". Se a empresa bloqueou, peça à TI.',
+      missing: 'Nenhum microfone encontrado. Ligue um fone com microfone e tente de novo.',
+      busy: 'O microfone não abriu: outro programa pode estar usando (o Teams numa chamada, por exemplo). Feche e tente de novo.',
+      other: 'O microfone não abriu. Tente de novo; se repetir, me conte.',
+    } satisfies Record<MicProblem, string>,
+    problem: {
+      'no-model': 'Falta o arquivo da voz. Traga em Ajustes › IA local.',
+      'missing-runtime': 'O motor da voz não abriu neste computador. O antivírus pode ter bloqueado: peça à TI para liberar o Harness.',
+      'no-memory': 'Falta memória livre para a voz. Feche alguns programas e tente de novo.',
+      'bad-file': 'O arquivo da voz não abriu. Escolha os arquivos de novo em Ajustes › IA local.',
+      crashed: 'A voz parou no meio. Tente de novo; se repetir, me conte.',
+      timeout: 'Demorou demais para virar texto e foi parado. Tente de novo.',
+    } satisfies Record<Exclude<HeardProblem, 'stopped'>, string>,
+  },
+
+  voiceTest: {
+    title: 'Teste de voz',
+    intro: 'Confira se o microfone funciona e quanto a voz erra no seu jeito de falar. O áudio não sai do computador e não é guardado.',
+    noModel: 'Falta o arquivo da voz: traga em "IA local", aqui em Ajustes.',
+    off: 'A voz está desligada em "IA local", aqui em Ajustes.',
+    mic: 'Testar microfone',
+    micHint: 'Fale uma frase qualquer: o que a voz entender aparece aqui.',
+    heard: 'A voz entendeu',
+    proof: 'Prova da voz',
+    proofHint: (count: number) =>
+      `Leia em voz alta ${count} frases curtas, uma de cada vez, do jeito que você fala no dia a dia. No fim, o app diz quanto a voz errou e quanto demorou.`,
+    proofStart: 'Começar a prova',
+    proofStep: (at: number, of: number) => `Frase ${at} de ${of}`,
+    proofRead: 'Leia em voz alta',
+    proofHeard: 'A voz entendeu',
+    proofWrong: (errors: number) => (errors === 0 ? 'Nenhuma palavra errada.' : `${plural(errors, '1 palavra errada', `${errors} palavras erradas`)}.`),
+    proofNext: 'Próxima frase',
+    proofFinish: 'Ver o resultado',
+    proofAgain: 'Ler de novo',
+    proofSkip: 'Pular esta',
+    proofStop: 'Parar a prova',
+    proofResult: (percent: number, middle: number, slowest: number) =>
+      `Errou ${decimal(percent)}% das palavras. Uma frase levou ${decimal(middle)} s para virar texto (a mais lenta, ${decimal(slowest)} s).`,
+    proofCount: (answered: number, of: number) => `${answered} de ${of} frases lidas.`,
+    proofEach: 'Frase por frase',
+    proofSaid: 'Frase',
+    proofGot: 'Entendeu',
+    proofCopy: 'Copiar resultado',
+    proofCopied: 'Resultado copiado. Mande para mim junto com o que apareceu no Testar.',
+    proofRedo: 'Fazer de novo',
+    proofKept: 'Nada fica guardado: nem o áudio, nem o texto. Ao sair desta tela, o resultado some.',
+    listen: 'Ouvir',
+    listenTitle: 'A voz que lê as perguntas',
+    listenHint: 'É a voz do Windows, neste computador: o texto não sai daqui. Ela fica quieta durante as reuniões.',
+    listenLooking: 'Procurando as vozes do Windows…',
+    listenNone:
+      'Nenhuma voz em português no Windows: as perguntas aparecem só escritas. Para ter uma, adicione em Configurações › Hora e idioma › Fala › Adicionar vozes, e abra o Harness de novo.',
+    listenVoice: 'Voz',
+    listenStop: 'Parar',
+    listenSample: 'Oi! Onde você parou na tarefa do relatório de estornos?',
+    listenMeeting: 'Em reunião agora: a voz fica quieta até ela acabar.',
+    listenFailed: 'A voz do Windows não conseguiu ler. Tente outra voz.',
+    report: {
+      title: (version: string) => `Prova da voz, Harness ${version}`,
+      model: (name: string) => `Modelo: ${name}`,
+      cores: (cores: number) => `Núcleos do processador: ${cores || 'não informado'}`,
+      result: (percent: number, errors: number, words: number) => `Errou ${decimal(percent)}% das palavras (${errors} de ${words}).`,
+      times: (middle: number, slowest: number) => `Tempo para virar texto: ${decimal(middle)} s no meio, ${decimal(slowest)} s a mais lenta.`,
+      line: (at: number, errors: number, seconds: number) => `${at}. ${plural(errors, '1 erro', `${errors} erros`)}, ${decimal(seconds)} s`,
+      said: (text: string) => `   Frase: ${text}`,
+      got: (text: string) => `   Entendeu: ${text || '(nada)'}`,
+      skipped: (at: number) => `${at}. Pulada.`,
+    },
+  },
+
   settings: {
     title: 'Ajustes',
     appearance: 'Aparência',
@@ -1441,13 +1531,16 @@ export const t = {
 
     localAi: 'IA local',
     localAiHint:
-      'Roda neste computador, de graça, e nada sai daqui. Acha notas do Cérebro pelo sentido e, com o computador parado e na tomada, ajuda o jardineiro.',
+      'Roda neste computador, de graça, e nada sai daqui. Entende o que você fala, acha notas do Cérebro pelo sentido e, com o computador parado e na tomada, ajuda o jardineiro.',
+    localAiVoice: 'Voz',
+    localAiVoiceHint: 'Transforma o que você fala em texto, neste computador. O áudio não sai daqui e não é guardado.',
     localAiSearch: 'Busca por sentido',
     localAiSearchHint: 'Acha notas pelo sentido, não só pelas palavras: "estorno" acha "devolução".',
     localAiGardener: 'IA do jardineiro',
     localAiGardenerHint:
       'Com o computador parado, compara notas parecidas: junta as repetidas e manda para "Para conferir" as que discordam. Tudo com Desfazer.',
     localAiMissing: 'Falta o arquivo.',
+    localAiNeedsCopilot: 'Trabalha para o Cérebro, que precisa do GitHub Copilot conectado (em Conexões).',
     localAiReady: (name: string, size: string) => `Pronta: ${name}, ${size}.`,
     localAiFromVariable: (name: string) => `Pronta: ${name}, indicado em Administração.`,
     localAiBadVariable: (path: string) => `O arquivo indicado em Administração não é um modelo: ${path}`,
@@ -1487,6 +1580,8 @@ export const t = {
         `Carregou em ${seconds.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s e lê ${perSecond.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} textos por segundo.`,
       gardener: (seconds: number, words: number) =>
         `Carregou em ${seconds.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s e escreve cerca de ${words.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} palavras por segundo.`,
+      voice: (seconds: number, answer: number) =>
+        `Carregou em ${seconds.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s; uma resposta curta virou texto em ${answer.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s.`,
       problem: {
         'missing-runtime': 'O motor da IA local não abriu neste computador. O antivírus pode ter bloqueado: peça à TI para liberar o Harness.',
         'no-memory': 'Falta memória livre para este modelo. Feche alguns programas e teste de novo.',

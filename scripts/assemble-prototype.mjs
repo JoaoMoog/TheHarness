@@ -55,4 +55,4 @@ writeFileSync(output, page);
 const size = Math.round(Buffer.byteLength(page) / 1024);
 console.log(`prototype: ${output} (${size} kB)`);
 // A page this size still opens quickly; much bigger usually means something heavy came in by accident.
-if (size > 600) console.warn(`prototype: ${size} kB is more than the usual 600 kB. Check what was added to the bundle.`);
+if (size > 700) console.warn(`prototype: ${size} kB is more than the usual 700 kB. Check what was added to the bundle.`);

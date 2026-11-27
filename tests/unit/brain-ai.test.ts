@@ -259,7 +259,7 @@ describe('what the person undid stays undone', () => {
 describe('the gardener model, in the app', () => {
   function service(answers: Record<string, PairVerdict>, calls: string[]): LocalAiService {
     return {
-      status: async () => ({ search: {}, gardener: { model: { name: 'Qwen3.5 4B', bytes: 2_740_937_888, from: 'chosen' } } }),
+      status: async () => ({ search: {}, gardener: { model: { name: 'Qwen3.5 4B', bytes: 2_740_937_888, from: 'chosen' } }, voice: {} }),
       choose: async () => null,
       remove: async () => undefined,
       test: async () => ({}),
@@ -315,7 +315,7 @@ describe('the gardener model, in the app', () => {
   it('when the person turns the gardener model off, it is not asked', async () => {
     const calls: string[] = [];
     const engine = await open(calls);
-    await engine.saveSettings({ localAi: { search: true, gardener: false } });
+    await engine.saveSettings({ localAi: { search: true, gardener: false, voice: true } });
     await engine.tendBrain({ localAi: true });
     expect(calls).toEqual(['release']);
   });

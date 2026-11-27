@@ -28,6 +28,10 @@ files:
   - '!**/node_modules/node-llama-cpp/llama/gitRelease.bundle'
   - '!**/node_modules/typescript/**'
   - '!**/node_modules/@typescript/**'
+  # The speech engine's package is only for development (a devDependency): its
+  # native file goes in by itself, below, without the package's sources.
+  - '!**/node_modules/nodejs-whisper/**'
+  - '!**/node_modules/cmake-js/**'
 
 # The engine's native files are loaded by the system from a real folder, so they
 # stay outside the app archive (in app.asar.unpacked).
@@ -47,6 +51,17 @@ extraResources:
   # The Windows screen reader, built by native/reader/build.ps1 (it is not kept in the repository).
   - from: resources/bin
     to: bin
+  # The voice: the speech engine's native file (whisper.cpp, through nodejs-whisper), a
+  # short spoken sentence for "Testar", and where both come from.
+  - from: node_modules/nodejs-whisper/prebuilds/win32-x64/default
+    to: voz
+    filter: ['nodejs_whisper.node']
+  - from: resources/voz
+    to: voz
+  - from: node_modules/nodejs-whisper/LICENSE
+    to: licencas/nodejs-whisper.txt
+  - from: node_modules/nodejs-whisper/cpp/whisper.cpp/LICENSE
+    to: licencas/whisper.cpp.txt
   # What the interface is built with, and under which licences: the list made by
   # the build, and the one for the shadcn/ui components copied into the code.
   - from: out/renderer/licencas-de-terceiros.md

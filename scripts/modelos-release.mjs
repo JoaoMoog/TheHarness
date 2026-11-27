@@ -77,7 +77,10 @@ for (const model of catalog.models) {
 await writeFile(join(out, 'SHA256SUMS'), sums());
 
 const gb = (bytes) => `${(bytes / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} GB`;
-const purpose = { search: 'Busca por sentido', gardener: 'IA do jardineiro' };
+const purpose = { search: 'Busca por sentido', gardener: 'IA do jardineiro', voice: 'Voz (fala vira texto)' };
+/** Where each licence's text is, in the release. */
+const LICENCE_FILES = { 'Apache-2.0': 'LICENSE-Apache-2.0.txt', MIT: 'LICENSE-MIT-whisper.txt' };
+const licences = [...new Set(catalog.models.map((model) => model.source.license))];
 const readme = [
   '# IA local do Harness: arquivos conferidos',
   '',
@@ -99,7 +102,11 @@ const readme = [
       `| ${purpose[model.purpose]} | ${model.name} | ${gb(model.bytes)} | ${partNames(model).join('<br>')} | [${model.source.repo}](https://huggingface.co/${model.source.repo}/tree/${model.source.revision}) | ${model.source.license} |`,
   ),
   '',
-  'Os modelos são distribuídos sob a licença Apache 2.0 (o texto está em LICENSE-Apache-2.0.txt), sem alteração.',
+  ...licences.map((licence) => {
+    const names = catalog.models.filter((model) => model.source.license === licence).map((model) => model.name);
+    const which = names.length === 1 ? `O modelo ${names[0]} é distribuído` : `Os modelos ${names.join(' e ')} são distribuídos`;
+    return `${which} sob a licença ${licence.replace('-', ' ')} (o texto está em ${LICENCE_FILES[licence]}), sem alteração.`;
+  }),
   'As impressões digitais de cada arquivo estão em SHA256SUMS.',
   '',
 ].join('\n');

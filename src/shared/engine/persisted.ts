@@ -129,7 +129,8 @@ export const DEFAULT_SETTINGS: Settings = {
   workday: { start: '09:00', end: '18:00' },
   learnAlone: true,
   learnFromMessages: true,
-  localAi: { search: true, gardener: true },
+  localAi: { search: true, gardener: true, voice: true },
+  speechVoice: '',
 };
 
 export function emptyState(): PersistedState {
@@ -625,13 +626,14 @@ function settings(value: unknown): Settings {
     learnAlone: value['learnAlone'] !== false,
     learnFromMessages: value['learnFromMessages'] !== false,
     localAi: localAiSettings(value['localAi']),
+    speechVoice: text(value['speechVoice']).slice(0, 200),
   };
 }
 
 /** Which parts of the local AI may work: each on unless the person turned it off. */
 function localAiSettings(value: unknown): Settings['localAi'] {
   if (!isRecord(value)) return { ...DEFAULT_SETTINGS.localAi };
-  return { search: value['search'] !== false, gardener: value['gardener'] !== false };
+  return { search: value['search'] !== false, gardener: value['gardener'] !== false, voice: value['voice'] !== false };
 }
 
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;

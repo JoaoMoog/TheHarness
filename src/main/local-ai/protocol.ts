@@ -7,8 +7,8 @@
  * cut short when the person comes back to the computer.
  */
 
-/** The two models: one finds notes by meaning, the other judges pairs of notes for the gardener. */
-export type LocalAiPurpose = 'search' | 'gardener';
+/** The two models this process runs: one finds notes by meaning, the other judges pairs of notes for the gardener. The voice has a process of its own (../voice). */
+export type LlamaPurpose = 'search' | 'gardener';
 
 /**
  * A JSON schema in the subset the engine turns into a grammar, so the answer
@@ -20,8 +20,8 @@ export type AnswerSchema = Record<string, unknown>;
 
 export type LocalAiRequest =
   | { kind: 'hello' }
-  | { kind: 'load'; purpose: LocalAiPurpose; modelPath: string; contextSize: number }
-  | { kind: 'unload'; purpose: LocalAiPurpose }
+  | { kind: 'load'; purpose: LlamaPurpose; modelPath: string; contextSize: number }
+  | { kind: 'unload'; purpose: LlamaPurpose }
   | { kind: 'embed'; texts: string[] }
   | { kind: 'ask'; system: string; prompt: string; schema: AnswerSchema; maxTokens: number };
 
@@ -52,7 +52,7 @@ export interface LocalAiHello {
 }
 
 export interface Loaded {
-  purpose: LocalAiPurpose;
+  purpose: LlamaPurpose;
   /** How long loading took. */
   seconds: number;
   contextSize: number;

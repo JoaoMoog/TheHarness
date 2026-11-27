@@ -23,6 +23,9 @@ import { keepImage, registerImageScheme, serveImages, sweepImages } from './imag
 import { loadPage } from './pages';
 import { tendWhenIdle } from './brain';
 import { checkLocalAi } from './local-ai/smoke';
+import { voiceAddonPath, voiceResource } from './voice/addon';
+import { checkVoice } from './voice/smoke';
+import { answerMicAccess, guardPermissions } from './permissions';
 import { followBranches } from './branches';
 import { configureDataLocation, diagnosticsDir } from './paths';
 import { keepShortcutsAlive, registerShortcut, releaseShortcuts, unregisterShortcut } from './shortcuts';
@@ -33,6 +36,13 @@ const isSmokeRun = process.argv.includes('--smoke');
 
 /** Under test the app keeps to itself: no system-wide shortcuts, nothing registered with the system. */
 const isTestRun = process.env['HARNESS_TEST'] === '1';
+
+/** Under test, HARNESS_FAKE_MIC (a WAV file) stands in for the microphone: Chromium plays it as if it were heard. */
+const fakeMic = isTestRun ? process.env['HARNESS_FAKE_MIC'] : undefined;
+if (fakeMic) {
+  app.commandLine.appendSwitch('use-fake-device-for-media-stream');
+  app.commandLine.appendSwitch('use-file-for-fake-audio-capture', `${fakeMic}%noloop`);
+}
 
 /** The app's identity on Windows; the same value as `appId` in electron-builder.yml. */
 const APP_ID = 'dev.harness.desktop';
@@ -164,10 +174,16 @@ async function runSmokeCheck(window: BrowserWindow): Promise<void> {
   const localAi = await checkLocalAi();
   if (!localAi.ok) console.error('smoke: the local AI did not start', localAi.problem);
 
+  // The voice's own process starts and the speech engine's native file loads, as packaged.
+  const where = { packaged: app.isPackaged, resourcesPath: process.resourcesPath, appPath: app.getAppPath() };
+  const voice = await checkVoice({ addon: voiceAddonPath(where), testClip: voiceResource('teste.wav', where) });
+  if (!voice.ok) console.error('smoke: the voice did not start', voice.problem);
+
   clearTimeout(timeout);
-  console.log(`smoke: ${JSON.stringify({ ...result, ai, localAi: localAi.ok })}`);
+  console.log(`smoke: ${JSON.stringify({ ...result, ai, localAi: localAi.ok, voice: voice.ok })}`);
   console.log(`smoke-local-ai: ${JSON.stringify(localAi)}`);
-  app.exit(result.ok && result.desktop && ai && localAi.ok ? 0 : 1);
+  console.log(`smoke-voice: ${JSON.stringify(voice)}`);
+  app.exit(result.ok && result.desktop && ai && localAi.ok && voice.ok ? 0 : 1);
 }
 
 /* ----------------------------------------------- the window, when called for */
@@ -465,6 +481,11 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(async () => {
     if (isTestRun && process.platform === 'linux') safeStorage.setUsePlainTextEncryption(true);
     // The data is read before anything is shown, so the first screen is already the person's own.
+    // The microphone only for the main window, and only for sound; nothing else the pages may ask for.
+    const isMainWindow = (contents: Electron.WebContents | null): boolean =>
+      contents !== null && mainWindow !== null && !mainWindow.isDestroyed() && contents.id === mainWindow.webContents.id;
+    guardPermissions(isMainWindow);
+    answerMicAccess(isMainWindow);
     await openData({ services: createServices });
     serveImages();
     keepImagesTidy();

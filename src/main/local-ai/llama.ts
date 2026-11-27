@@ -1,6 +1,6 @@
 import { availableParallelism } from 'node:os';
 import type { ChatWrapper, Llama, LlamaChatSession, LlamaContextSequence, LlamaEmbeddingContext, LlamaGrammar, LlamaModel } from 'node-llama-cpp';
-import type { AnswerSchema, Answered, LocalAiHello, LocalAiProblem, LocalAiPurpose, Loaded } from './protocol';
+import type { AnswerSchema, Answered, LocalAiHello, LocalAiProblem, LlamaPurpose, Loaded } from './protocol';
 
 /**
  * The model itself, through node-llama-cpp (llama.cpp): load a model file, turn
@@ -29,8 +29,8 @@ export class WorkError extends Error {
 
 export interface LlamaWork {
   hello(): Promise<LocalAiHello>;
-  load(purpose: LocalAiPurpose, modelPath: string, contextSize: number): Promise<Loaded>;
-  unload(purpose: LocalAiPurpose): Promise<void>;
+  load(purpose: LlamaPurpose, modelPath: string, contextSize: number): Promise<Loaded>;
+  unload(purpose: LlamaPurpose): Promise<void>;
   embed(texts: readonly string[]): Promise<number[][]>;
   ask(request: { system: string; prompt: string; schema: AnswerSchema; maxTokens: number }): Promise<Answered>;
   dispose(): Promise<void>;
@@ -92,7 +92,7 @@ export function openLlama(options: { threads?: number } = {}): LlamaWork {
     return engine;
   }
 
-  async function unload(purpose: LocalAiPurpose): Promise<void> {
+  async function unload(purpose: LlamaPurpose): Promise<void> {
     if (purpose === 'gardener' && gardener) {
       const was = gardener;
       gardener = null;

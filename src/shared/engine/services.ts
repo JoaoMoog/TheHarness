@@ -7,6 +7,7 @@ import type {
   ConnectionProblemKind,
   ConnectionStep,
   FindingSection,
+  Heard,
   LocalAiChoice,
   LocalAiModel,
   LocalAiPurpose,
@@ -414,10 +415,27 @@ export interface NoteText {
   paths: readonly string[];
 }
 
+/**
+ * The voice, on this computer: turns what the person says into text with the
+ * speech model (one of the local AI's files), in a process of its own. The
+ * sound comes as numbers in memory and is never written anywhere.
+ */
+export interface VoiceService {
+  /** Loads the speech model ahead, when a conversation opens: the first answer comes faster. */
+  warm(signal: AbortSignal): Promise<void>;
+  /** What the person said (16,000 samples a second, one channel), as text; or why it could not be heard. */
+  transcribe(samples: Float32Array, signal: AbortSignal): Promise<Heard>;
+  /** "Testar": loads the model and turns a short spoken sentence into text, without the microphone. */
+  test(signal: AbortSignal): Promise<LocalAiTest>;
+  /** Stops the voice's process now: its memory comes back. */
+  release(): void;
+}
+
 export interface Services {
   azure?: AzureService;
   repos?: ReposService;
   ai?: AiService;
   calendar?: CalendarService;
   localAi?: LocalAiService;
+  voice?: VoiceService;
 }

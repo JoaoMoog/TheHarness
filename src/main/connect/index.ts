@@ -1,14 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { appendFile, mkdir } from 'node:fs/promises';
+import { cpus } from 'node:os';
 import { join } from 'node:path';
 import { BrowserWindow, app, dialog, session, shell } from 'electron';
 import type { OpenDialogOptions } from 'electron';
+import type { LocalAiPurpose } from '@shared/domain';
 import type { Services } from '@shared/engine/services';
 import { variableValue } from '@shared/rules/variables';
 import { createFakeServices } from '@shared/sample/fake-services';
 import { t } from '@shared/textos';
 import { data } from '../data';
 import { createLocalAiService } from '../local-ai/service';
+import { modelHere } from '../local-ai/models';
 import type { ModelCatalog } from '../local-ai/models';
 import { forkLocalAi } from '../local-ai/utility';
 import { dataDir, localAiDir, motorDir } from '../paths';
@@ -22,6 +25,9 @@ import { createM365Service } from './m365';
 import { maskUrl, note } from './journal';
 import { downloadMotor, motorHere } from './motor';
 import { createReposService } from './repos';
+import { voiceAddonPath, voiceResource } from '../voice/addon';
+import { createVoiceService, voiceThreads } from '../voice/service';
+import { forkVoice } from '../voice/utility';
 import type { Secrets } from './secrets';
 
 /**
@@ -58,6 +64,17 @@ const isTest = process.env['HARNESS_TEST'] === '1';
 const pretendAi = isTest && process.env['HARNESS_FAKE_AI'] === '1';
 /** And with HARNESS_FAKE_LOCAL_AI=1, a pretend local AI with both models, instead of the real one. */
 const pretendLocalAi = isTest && process.env['HARNESS_FAKE_LOCAL_AI'] === '1';
+/**
+ * And with HARNESS_FAKE_VOICE_ENGINE=1, the voice's real process with a
+ * stand-in engine, which answers HARNESS_FAKE_VOICE_TEXT and how much sound it got.
+ */
+const pretendVoiceEngine = isTest && process.env['HARNESS_FAKE_VOICE_ENGINE'] === '1';
+
+/** Each part of the local AI's file, as Administração names it. */
+const LOCAL_AI_VARIABLE: Readonly<Record<LocalAiPurpose, string>> = { search: 'IA_LOCAL_BUSCA', gardener: 'IA_LOCAL_MODELO', voice: 'IA_LOCAL_VOZ' };
+
+/** Where the app's own files are: installed, or in the repository while developing. */
+const appFiles = () => ({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, appPath: app.getAppPath() });
 /** The tests point Microsoft's sign-in and Graph at stand-ins on this computer. */
 const m365Authority = (isTest && process.env['HARNESS_M365_AUTHORITY']) || undefined;
 const graphUrl = (isTest && process.env['HARNESS_GRAPH_URL']) || undefined;
@@ -209,13 +226,28 @@ export function createServices(secrets: Secrets | null): Services {
       ? createFakeServices({ delayMs: 50, projects: () => [], localAi: { search: true, gardener: true } }).localAi
       : createLocalAiService({
           dir: localAiDir,
-          variable: (purpose) => variable(purpose === 'search' ? 'IA_LOCAL_BUSCA' : 'IA_LOCAL_MODELO'),
+          variable: (purpose) => variable(LOCAL_AI_VARIABLE[purpose]),
           pickFiles: pickModelFiles,
           fork: () => forkLocalAi(),
           // Made from the notes, next to them; never in the backups, and made again when missing.
           vectorsFile: () => join(dataDir(), 'cerebro', '.indice', 'vetores.json'),
           catalog: testCatalog(),
         }),
+    // The voice: the speech model is one of the local AI's files; it runs in a process of its own.
+    voice: createVoiceService({
+      async model() {
+        const here = await modelHere('voice', { dir: localAiDir(), variable: variable(LOCAL_AI_VARIABLE.voice), catalog: testCatalog() });
+        if (!here || here.from === 'bad-variable') return null;
+        return { path: here.path, bytes: here.from === 'chosen' ? here.pin.bytes : here.bytes };
+      },
+      fork: () =>
+        forkVoice({
+          addon: voiceAddonPath(appFiles()),
+          ...(pretendVoiceEngine ? { fakeText: process.env['HARNESS_FAKE_VOICE_TEXT'] ?? 'Parei na validação do valor.' } : {}),
+        }),
+      testClip: () => voiceResource('teste.wav', appFiles()),
+      threads: voiceThreads(cpus().length),
+    }),
     // HARNESS_FAKE_AI_MS: how long each pretend step takes, for a test that needs time in between.
     ai: pretendAi ? createFakeServices({ delayMs: Number(process.env['HARNESS_FAKE_AI_MS']) || 300, projects: () => [] }).ai : copilot,
   };

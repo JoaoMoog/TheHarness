@@ -50,8 +50,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      # With the local AI's process, and the tiny test model answering once.
+      # The tiny speech model, only for the voice's check (43.5 MB, checked byte for byte).
+      - run: node scripts/voz-modelo-teste.mjs "${{ runner.temp }}/voz"
+      # With the local AI's process and the tiny test model answering once, and the
+      # voice's process hearing the test sentence with the tiny speech model.
       - run: npm run smoke:electron
         env:
           HARNESS_LOCAL_AI_SELFTEST: ${{ github.workspace }}/tests/fixtures/tiny.gguf
+          HARNESS_VOICE_SELFTEST: ${{ runner.temp }}/voz/ggml-tiny-q8_0.bin
       - run: npm run test:desktop

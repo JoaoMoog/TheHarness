@@ -64,6 +64,8 @@ const LISTED_METHODS = [
   'cancelLocalAi',
   'removeLocalAi',
   'testLocalAi',
+  'transcribe',
+  'cancelTranscription',
   'refreshCards',
   'refreshMeetings',
   'seenCard',
@@ -144,11 +146,20 @@ export interface CaptureBridge {
 /** "capture": open "Anotar pedido". `open-task`: show a task, asked from the corner notice. */
 export type AppCommand = 'capture' | { kind: 'open-task'; taskId: string };
 
+/**
+ * What Windows says about the microphone for desktop programs (Configurações ›
+ * Privacidade › Microfone): `denied` when it is off for them. Elsewhere, and
+ * on older Windows, `unknown`.
+ */
+export type MicAccess = 'granted' | 'denied' | 'restricted' | 'not-determined' | 'unknown';
+
 export interface DesktopBridge {
   readonly isDesktop: true;
   readonly platform: string;
   readonly capture: CaptureBridge;
   readonly data: DataBridge;
+  /** Whether Windows lets the app use the microphone: asked when it would not open, to say why. */
+  micAccess(): Promise<MicAccess>;
   /** Returns the function that stops listening. */
   onCommand(listener: (command: AppCommand) => void): () => void;
   /** What a command opened was closed again, so the app can go back to where it was. */
@@ -321,6 +332,7 @@ export const CHANNELS = {
   noticeChooseSystem: 'notice:choose-system',
   noticeOpenTask: 'notice:open-task',
   noticeFocus: 'notice:focus',
+  micAccess: 'mic:access',
 } as const;
 
 /** Passed to a window so its bridge knows which one it is: the app, the cover or the notice. */

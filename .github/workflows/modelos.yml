@@ -15,6 +15,7 @@ on:
     paths:
       - 'src/main/local-ai/modelos.json'
       - 'scripts/modelos-release.mjs'
+      - 'scripts/licencas/**'
       - '.github/workflows/modelos.yml'
   workflow_dispatch:
 
@@ -54,6 +55,7 @@ jobs:
         run: |
           node scripts/modelos-release.mjs "$RUNNER_TEMP/modelos"
           curl -sSfL https://www.apache.org/licenses/LICENSE-2.0.txt -o "$RUNNER_TEMP/modelos/LICENSE-Apache-2.0.txt"
+          cp scripts/licencas/LICENSE-MIT-whisper.txt "$RUNNER_TEMP/modelos/"
           ls -l "$RUNNER_TEMP/modelos"
       - name: Publish the release
         if: steps.published.outputs.same != 'true'

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { LocalAiEngineProblem, LocalAiModel, LocalAiPurpose, LocalAiTest } from '@shared/domain';
+import type { LlamaPurpose } from './protocol';
 import type { LocalAiService, NoteText } from '@shared/engine/services';
 import { PAIR_SCHEMA, PAIR_SYSTEM, cosine, documentText, pairPrompt, queryText, readPairAnswer } from '@shared/rules/brain-ai';
 import { LocalAiClient, LocalAiError } from './client';
@@ -80,7 +81,7 @@ const TEST_QUESTION: { system: string; prompt: string; schema: AnswerSchema; max
 };
 
 /** How much text each model reads at once when it was set in Administração (no catalog entry says). */
-const CONTEXT_OF_VARIABLE: Record<LocalAiPurpose, number> = { search: 1024, gardener: 4096 };
+const CONTEXT_OF_VARIABLE: Record<LlamaPurpose, number> = { search: 1024, gardener: 4096 };
 
 export function createLocalAiService(options: LocalAiServiceOptions): LocalAiService {
   const catalog = options.catalog ?? CATALOG;
@@ -97,7 +98,7 @@ export function createLocalAiService(options: LocalAiServiceOptions): LocalAiSer
     idle.unref?.();
   }
 
-  async function loaded(purpose: LocalAiPurpose, here: Usable, signal: AbortSignal): Promise<void> {
+  async function loaded(purpose: LlamaPurpose, here: Usable, signal: AbortSignal): Promise<void> {
     if (client.loaded(purpose) === here.path) return;
     await client.request({ kind: 'load', purpose, modelPath: here.path, contextSize: contextOf(purpose, here) }, signal);
   }
@@ -135,8 +136,8 @@ export function createLocalAiService(options: LocalAiServiceOptions): LocalAiSer
 
   return {
     async status() {
-      const [search, gardener] = await Promise.all([where('search'), where('gardener')]);
-      return { search: modelOf(search), gardener: modelOf(gardener) };
+      const [search, gardener, voice] = await Promise.all([where('search'), where('gardener'), where('voice')]);
+      return { search: modelOf(search), gardener: modelOf(gardener), voice: modelOf(voice) };
     },
 
     async choose(progress, signal) {
@@ -258,7 +259,7 @@ function usable(here: ModelHere): Usable | null {
   return here && here.from !== 'bad-variable' ? here : null;
 }
 
-function contextOf(purpose: LocalAiPurpose, here: Usable): number {
+function contextOf(purpose: LlamaPurpose, here: Usable): number {
   return here.from === 'chosen' ? here.pin.contextSize : CONTEXT_OF_VARIABLE[purpose];
 }
 

@@ -66,12 +66,14 @@ const options = (dir: string) => ({ dir, catalog: CATALOG_FOR_TESTS, freeBytes: 
 
 describe('the local AI catalog', () => {
   it('pins each real file: its size, its fingerprint, and parts that add up to it', () => {
-    // One model for each: the "Prova do Cérebro" (tests/eval) left the gardener's smaller one out.
-    expect(CATALOG.models.map((model) => model.purpose)).toEqual(['search', 'gardener']);
+    // One model for each: the "Prova do Cérebro" left the gardener's smaller one out, and the
+    // "Prova da voz" the bigger speech model (tests/eval).
+    expect(CATALOG.models.map((model) => model.purpose)).toEqual(['voice', 'search', 'gardener']);
     for (const model of CATALOG.models) {
       expect(model.sha256).toMatch(/^[0-9a-f]{64}$/);
       expect(model.source.revision).toMatch(/^[0-9a-f]{40}$/);
-      expect(model.source.license).toBe('Apache-2.0');
+      // Qwen's under Apache 2.0; whisper.cpp's speech model under MIT.
+      expect(model.source.license).toBe(model.purpose === 'voice' ? 'MIT' : 'Apache-2.0');
       expect(model.parts.reduce((sum, part) => sum + part.bytes, 0)).toBe(model.bytes);
       // GitHub takes files of up to 2 GiB.
       for (const part of model.parts) expect(part.bytes).toBeLessThan(2 ** 31);
@@ -165,5 +167,15 @@ describe('bringing the local AI files in', () => {
     expect(await modelHere('gardener', { ...options(dir), variable: `"${model}"` })).toEqual({ from: 'variable', path: model, bytes: SMALL.length });
     expect(await modelHere('gardener', { ...options(dir), variable: other })).toEqual({ from: 'bad-variable', path: other });
     expect(await modelHere('search', { ...options(dir), variable: join(from, 'sumiu.gguf') })).toMatchObject({ from: 'bad-variable' });
+  });
+
+  it("the voice's model is whisper.cpp's kind of file, not llama.cpp's, and the other way round", async () => {
+    const { from, dir } = await folders();
+    const speech = Buffer.concat([Buffer.from('lmgg', 'latin1'), Buffer.alloc(64, 7)]);
+    const [voice, gguf] = await files(from, { 'ggml-small-q8_0.bin': speech, 'meu-modelo.gguf': SMALL });
+    expect(await modelHere('voice', { ...options(dir), variable: voice })).toEqual({ from: 'variable', path: voice, bytes: speech.length });
+    expect(await modelHere('voice', { ...options(dir), variable: gguf })).toEqual({ from: 'bad-variable', path: gguf });
+    expect(await modelHere('search', { ...options(dir), variable: voice })).toEqual({ from: 'bad-variable', path: voice });
+    expect(await modelHere('voice', options(dir))).toBeNull();
   });
 });

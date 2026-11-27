@@ -73,7 +73,7 @@ export async function modelHere(
 ): Promise<ModelHere> {
   const pointed = options.variable?.trim().replace(/^"(.*)"$/, '$1');
   if (pointed) {
-    const bytes = await ggufBytes(pointed);
+    const bytes = await modelFileBytes(pointed, purpose);
     return bytes === null ? { from: 'bad-variable', path: pointed } : { from: 'variable', path: pointed, bytes };
   }
   for (const pin of (options.catalog ?? CATALOG).models) {
@@ -84,14 +84,17 @@ export async function modelHere(
   return null;
 }
 
-/** The size of a model file, or null when it is missing or is not a model (a GGUF file starts with "GGUF"). */
-async function ggufBytes(path: string): Promise<number | null> {
+/** How each kind of model file starts: "GGUF" for llama.cpp's, "lmgg" (ggml's number, little-endian) for whisper.cpp's. */
+const FILE_START: Readonly<Record<LocalAiPurpose, string>> = { search: 'GGUF', gardener: 'GGUF', voice: 'lmgg' };
+
+/** The size of a model file, or null when it is missing or is not a model for this purpose. */
+async function modelFileBytes(path: string, purpose: LocalAiPurpose): Promise<number | null> {
   try {
     const handle = await open(path, 'r');
     try {
       const head = Buffer.alloc(4);
       await handle.read(head, 0, 4, 0);
-      if (head.toString('latin1') !== 'GGUF') return null;
+      if (head.toString('latin1') !== FILE_START[purpose]) return null;
       return (await handle.stat()).size;
     } finally {
       await handle.close();

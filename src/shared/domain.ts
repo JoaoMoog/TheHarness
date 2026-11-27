@@ -768,28 +768,43 @@ export interface Settings {
   /** The second brain also keeps work facts from other people's messages, saying who said them. */
   learnFromMessages: boolean;
   /** Which parts of the local AI may work, once their files are on this computer. */
-  localAi: { search: boolean; gardener: boolean };
+  localAi: { search: boolean; gardener: boolean; voice: boolean };
+  /** The Windows voice that reads aloud, by name; empty for the first Portuguese one on the computer. */
+  speechVoice: string;
 }
 
 /* ------------------------------------------------------------- local AI */
 
 /**
- * The local AI: two models that run on this computer, free, and send nothing
- * anywhere. One finds notes by meaning (`search`); the other judges pairs of
- * notes for the gardener (`gardener`).
+ * The local AI: models that run on this computer, free, and send nothing
+ * anywhere. One finds notes by meaning (`search`); one judges pairs of notes
+ * for the gardener (`gardener`); one turns what the person says into text
+ * (`voice`).
  */
-export type LocalAiPurpose = 'search' | 'gardener';
+export type LocalAiPurpose = 'search' | 'gardener' | 'voice';
 
 /** Why the local AI's engine could not do what it was asked. */
 export type LocalAiEngineProblem = 'missing-runtime' | 'no-memory' | 'bad-file' | 'crashed' | 'timeout';
+
+/** Why what was said did not become text: no speech model here, the engine's trouble, or it was stopped. */
+export type HeardProblem = LocalAiEngineProblem | 'no-model' | 'stopped';
+
+/** What the person said, as text, and how long that took; or why it could not be heard. */
+export type Heard = { text: string; seconds: number } | { problem: HeardProblem };
 
 /** The last "Testar" of one model: how long it took to load, and how fast it works. */
 export interface LocalAiTest {
   at: string;
   ok: boolean;
   loadSeconds?: number;
-  /** Pieces of text (tokens) written per second by the gardener's model; texts read per second by the search's. */
+  /**
+   * Pieces of text (tokens) written per second by the gardener's model; texts
+   * read per second by the search's; seconds of speech turned into text per
+   * second by the voice's.
+   */
   perSecond?: number;
+  /** The voice's model: how long one short answer took to become text, in seconds. */
+  answerSeconds?: number;
   problem?: LocalAiEngineProblem;
 }
 
@@ -818,6 +833,7 @@ export interface LocalAiChoice {
 export interface LocalAiState {
   search: LocalAiModel;
   gardener: LocalAiModel;
+  voice: LocalAiModel;
   /** While chosen files are checked and copied: how far along, from 0 to 100. */
   checking?: number;
   /** While "Testar" runs. */

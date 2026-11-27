@@ -44,6 +44,7 @@ export const VARIABLES: readonly VariableDef[] = [
   // The local AI's model files, where the IT team left them (used as they are, without a copy).
   { name: 'IA_LOCAL_MODELO', group: 'local-ai', kind: 'file', secret: false, example: 'C:\\modelos\\Qwen3.5-4B-Q4_K_M.gguf' },
   { name: 'IA_LOCAL_BUSCA', group: 'local-ai', kind: 'file', secret: false, example: 'C:\\modelos\\Qwen3-Embedding-0.6B-Q8_0.gguf' },
+  { name: 'IA_LOCAL_VOZ', group: 'local-ai', kind: 'file', secret: false, example: 'C:\\modelos\\ggml-small-q8_0.bin' },
   { name: 'HTTPS_PROXY', group: 'network', kind: 'secret', secret: true },
 ];
 

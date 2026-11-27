@@ -8,6 +8,7 @@ import { LOCAL_AI_FILES_PAGE, memoryToWork, sizeLabel, wordsPerSecond } from '@s
 import { shortcutFromPress } from '@shared/rules/shortcut';
 import { PRETEND_MEETING } from '@shared/sample/meetings';
 import { CaptureTestCard } from '@/components/capture-test';
+import { VoiceTestCard } from '@/components/voice-test';
 import { Button, Disclosure, Panel, ScreenHeader, Segmented, Switch, TextInput } from '@/components/kit';
 import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -319,6 +320,7 @@ function localAiTested(purpose: LocalAiPurpose, model: LocalAiModel): string | n
   if (!test.ok) return t.settings.localAiTested.problem[test.problem ?? 'crashed'];
   const seconds = test.loadSeconds ?? 0;
   const speed = test.perSecond ?? 0;
+  if (purpose === 'voice') return t.settings.localAiTested.voice(seconds, test.answerSeconds ?? 0);
   return purpose === 'search' ? t.settings.localAiTested.search(seconds, speed) : t.settings.localAiTested.gardener(seconds, wordsPerSecond(speed));
 }
 
@@ -332,17 +334,21 @@ function choiceLines(choice: LocalAiChoice): string[] {
   return lines.length > 0 ? lines : [t.settings.localAiChosen.nothing];
 }
 
-/** The local AI: its two models, bringing their files in, and "Testar". */
+/**
+ * The local AI: its models, bringing their files in, and "Testar". Shown
+ * even without Copilot: the voice works without it.
+ */
 function LocalAiPanel(): ReactNode {
   const { api, snapshot, features, now } = useApp();
-  const ids = { search: useId(), gardener: useId(), how: useId() };
+  const ids = { search: useId(), gardener: useId(), voice: useId(), how: useId() };
   const localAi = snapshot.localAi;
-  if (!localAi || (!features.brain && !snapshot.isSampleData)) return null;
+  if (!localAi) return null;
   const settings = snapshot.settings;
   const checking = localAi.checking;
   const busy = checking !== undefined || localAi.testing === true;
-  const anyModel = Boolean(localAi.search.model || localAi.gardener.model);
+  const anyModel = Boolean(localAi.search.model || localAi.gardener.model || localAi.voice.model);
   const rows: Array<{ purpose: LocalAiPurpose; title: string; hint: string }> = [
+    { purpose: 'voice', title: t.settings.localAiVoice, hint: t.settings.localAiVoiceHint },
     { purpose: 'search', title: t.settings.localAiSearch, hint: t.settings.localAiSearchHint },
     { purpose: 'gardener', title: t.settings.localAiGardener, hint: t.settings.localAiGardenerHint },
   ];
@@ -365,6 +371,9 @@ function LocalAiPanel(): ReactNode {
               </h3>
               <p className="text-sm text-muted-foreground">{hint}</p>
               <p className="mt-1 text-sm">{localAiStatus(model)}</p>
+              {purpose !== 'voice' && !features.brain && !snapshot.isSampleData ? (
+                <p className="text-sm text-muted-foreground">{t.settings.localAiNeedsCopilot}</p>
+              ) : null}
               {tested && <p className="text-sm text-muted-foreground">{tested}</p>}
               {purpose === 'gardener' && model.model && (
                 <>
@@ -470,6 +479,7 @@ function GeneralSettings(): ReactNode {
       <CurrentTaskPanel />
       <BrainPanel />
       <LocalAiPanel />
+      <VoiceTestCard />
       <CaptureTestCard />
       <Panel className="max-w-3xl divide-y divide-border">
         <Row title={t.settings.appearance} hint={t.settings.themeHint}>
