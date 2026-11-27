@@ -28,7 +28,7 @@ O app está sendo feito em rodadas pequenas, cada uma para você testar.
 | 9 · Cérebro que aprende sozinho (0.9.0) | As notas viram arquivos Markdown numa pasta; o Cérebro aprende com as suas correções e mudanças, com o código que a IA lê e com as mensagens; um juiz decide o que guardar, um bibliotecário escolhe o que vai para a IA, e um jardineiro arruma tudo com o computador parado; "Aprendi esta semana", com Desfazer | para testar |
 | 10 · IA local (0.10.0) | Uma IA que roda no computador, de graça e sem rede: o Cérebro acha notas pelo sentido ("estorno" acha "devolução"), e o jardineiro compara notas parecidas com o computador parado. Os arquivos vêm de uma cópia conferida no GitHub, porque o huggingface.co é bloqueado no banco | para testar |
 | 11 · Teste de voz (0.10.1) | A voz entende o que você fala, no próprio computador (Whisper), sem mandar o áudio para fora. Em Ajustes: Testar, Testar microfone, Prova da voz e Ouvir. É o primeiro passo da Conversa | para testar |
-| 12 · Conversa (0.11.0) | Um agente que pergunta sobre o dia, os cards e as tarefas; você responde falando, e ele atualiza tudo, com Desfazer. Sai o "Anotar onde parei" | a fazer |
+| 12 · Conversa (0.11.0) | Um agente que pergunta sobre o dia, os cards e as tarefas, só quando você chama; você responde falando ou digitando, e ele atualiza tudo, com o GitHub Copilot e com Desfazer em cada coisa. Sai o "Anotar onde parei" | para testar |
 | Depois | Branches, pipelines, subidas, homologação, VS Code | a fazer |
 
 O app instalado trabalha com **os seus dados**, guardados no seu computador. Ele
@@ -36,7 +36,8 @@ só fala com o Azure DevOps, com o GitHub Copilot e com o Microsoft 365 depois q
 você conecta. No Azure, ele lê; nos seus cards, escreve o estado ao começar e o
 "onde parei", e cria um card quando você clica em **Criar card**. Do Microsoft
 365, só lê o seu calendário. A IA local roda no seu computador e não manda nada
-para fora; o áudio do microfone também não sai dele e não é guardado. O app não conta o tempo das tarefas. O que ainda não
+para fora; o áudio do microfone também não sai dele e não é guardado. A
+Conversa só começa quando você chama. O app não conta o tempo das tarefas. O que ainda não
 funciona de verdade (branches, pipelines, subidas) não aparece nele; o desenho
 dessas telas está no protótipo, com dados de exemplo.
 
@@ -64,7 +65,7 @@ Se a sua empresa bloquear o instalador, dá para abrir pelo código (veja abaixo
 | Criar uma tarefa | **Virar tarefa**: no aviso, na Caixa de entrada ou ao anotar. Um clique, sem formulário: a IA escreve a tarefa (ou regras simples, sem IA). Com o **Automático** ligado, nem isso. |
 | Corrigir uma tarefa | Na própria tarefa, **Corrigir**. Se nunca foi tarefa, **Não era tarefa** devolve o pedido à Caixa de entrada. |
 | Dizer em que pé está | **Começar** e **Concluir** no quadro, ou "Andamento" dentro da tarefa. |
-| Não perder o fio | Dentro da tarefa, **Anotar onde parei**. Aparece na primeira tela. |
+| Não perder o fio | **Conversar** (no topo, no cartão "Agora", na bandeja ou `Ctrl + Alt + O`): o app pergunta onde você parou e o resto do dia, e você responde falando ou digitando. Na tarefa, **Corrigir**. Aparece na primeira tela. |
 
 Fechar a janela **não encerra o app**: ele continua ao lado do relógio, e os
 atalhos continuam valendo. Para encerrar de verdade, clique no ícone com o botão
@@ -153,6 +154,81 @@ de entrada antiga.
    quanto tempo levou, e quantos créditos gastou ("Hoje: X de Y" em Ajustes).
    Se algo ficar em "Precisa de atenção", **Gerar diagnóstico** e me mande o
    `conexoes.json`.
+
+## Conversa (0.11.0)
+
+**Um agente que conversa com você.** Ele pergunta sobre o dia, os cards e as
+tarefas; você responde falando (ou digitando), e ele atualiza tudo, com o
+GitHub Copilot que o app já tem. Sai o "Anotar onde parei": ninguém para para
+digitar onde parou.
+
+- **Só quando você chama.** Pelo botão **Conversar** no topo do app ou no
+  cartão "Agora", pelo item **Conversar** da bandeja, ou com `Ctrl + Alt + O`
+  (o mesmo atalho de antes, que agora abre a Conversa). Ela nunca começa
+  sozinha.
+- **Uma pergunta por vez, no máximo 5.** As perguntas vêm das regras do app,
+  não da IA, e mudam com a hora do seu dia (Ajustes › Geral › Seu horário):
+  - **de manhã** (nas 2 primeiras horas): os cards que chegaram, o que vence
+    hoje, as dúvidas da pré-validação que você ainda não mandou e por onde
+    começar;
+  - **no meio do dia:** onde você parou na tarefa atual, as pendências dela e
+    o que vence hoje;
+  - **no fim do dia** (na última 1 h 30): onde você parou em cada tarefa que
+    mexeu hoje e as pendências da tarefa atual;
+  - **sempre por último:** "Mais alguma coisa? Algum pedido novo?".
+- **Como você responde.** O app lê a pergunta com a voz do Windows e começa a
+  ouvir ("Ouvindo…"). Quando você para de falar, o texto aparece e vai sozinho
+  em 2 segundos; nesse tempo dá para **Corrigir**. Também dá para digitar,
+  **Pular** e **Encerrar**. Em Ajustes › Conversa dá para desligar a leitura
+  em voz alta e o envio sozinho, e trocar o atalho.
+- **"Sim", "não" e "nada" o próprio app entende**, sem gastar crédito. As
+  respostas abertas vão para o Copilot, uma por vez; enquanto ele lê, a próxima
+  pergunta já está na tela.
+- **O que muda sozinho**, cada coisa com **Desfazer** enquanto a Conversa está
+  aberta:
+  - **onde você parou:** a tarefa já fica com ele; o comentário no card só vai
+    quando a Conversa termina, uma vez;
+  - **começar uma tarefa:** o card vai para "em andamento", como hoje, e o
+    Desfazer volta o card também;
+  - **pendências:** abrir uma nova ou dar como resolvida;
+  - **pedido novo:** vai para a Caixa de entrada, e o Automático cuida dele;
+  - **prazo e urgência:** só das tarefas sem card;
+  - **algo para lembrar:** passa pelo juiz do Cérebro e entra com confiança
+    média.
+- **O que precisa do seu clique:** concluir, com a prévia do card, como hoje.
+  Sem o Copilot, o que as regras não entendem aparece com um botão ("Guardar
+  como onde parou", "Virar pedido").
+- **O que a Conversa nunca muda:** o que é do card no Azure (prazo, urgência,
+  coluna). Nesses casos ela diz por quê, com **Abrir no Azure**.
+- **No fim,** o que mudou e quantos créditos a Conversa usou. Eles contam no
+  total do mês, como o "Testar IA", e nunca no limite do dia do Automático.
+- **Privacidade.** O áudio não sai do computador e não é guardado. Para o
+  Copilot vai só o texto das respostas, sem o nome das reuniões de hoje e sem
+  nada com cara de segredo. A Conversa fica só na memória: o arquivo de dados
+  guarda o "onde parei" da tarefa, nunca as perguntas e as respostas.
+- **Sem a voz** (sem o arquivo do Whisper, ou com o microfone bloqueado), a
+  Conversa funciona digitada.
+
+**O que saiu:** a pergunta "Onde você parou?" ao trocar de branch e no começo
+da reunião, o botão "Anotar onde parei" e o lápis no topo. Ficam o "onde
+parei" de cada tarefa (com **Corrigir** na tela da tarefa), o comentário no
+card, o uso no "Por onde começo?" e o lembrete do fim da reunião.
+
+### Roteiro de teste da 0.11.0
+
+1. **Instale por cima da 0.10.1.** Seus dados continuam lá. Para responder
+   falando, a voz da 0.10.1 precisa estar pronta (Ajustes › Geral › IA local).
+2. **Conversar.** Clique em **Conversar** no topo (ou `Ctrl + Alt + O`).
+   Responda algumas perguntas falando e uma digitando.
+3. **Desfazer.** Desfaça uma mudança e confira na tarefa (e no card, se ele
+   tinha mudado).
+4. **Encerrar.** Confira o resumo e, no card do Azure, o comentário de "onde
+   parei" (um só).
+5. **Use alguns dias,** de manhã e no fim do dia.
+6. **Me conte** o que ela entendeu errado (a frase que você disse e o
+   "Entendi: …" que apareceu), se o Copilot demorou demais para entender e se
+   alguma pergunta não fez sentido. Se demorar, dá para trocar o modelo em
+   Administração (`COPILOT_MODELO`).
 
 ## Teste de voz (0.10.1)
 
@@ -699,7 +775,8 @@ src/shared/     O que telas e app têm em comum (roda no navegador e no computad
   state/          o que muda quando você faz algo (anotar, virar pendência, começar…)
   engine/         o app de verdade: responde o contrato e guarda os dados onde
                   o armazenamento guardar; formato do arquivo e leitura que perdoa;
-                  o Automático (auto.ts) e a pré-validação (connected.ts)
+                  o Automático (auto.ts), a pré-validação (connected.ts) e a
+                  Conversa (conversation.ts)
   capture/        entender o que foi clicado na tela: quem escreveu, o texto,
                   onde recortar o print, e como tirar o conteúdo do diagnóstico
   format/         datas do jeito que se fala ("hoje 14:00", "há 4 dias")
@@ -804,6 +881,15 @@ Três ideias sustentam o resto:
   testes usam um microfone de mentira do Chromium (que toca
   `resources/voz/teste.wav`), um motor de mentira e, no GitHub, o modelo
   minúsculo do Whisper (`scripts/voz-modelo-teste.mjs`).
+- **A Conversa é regra antes de IA.** As perguntas, o "sim" e o "não" saem de
+  `src/shared/rules/conversation.ts`; o que muda, e como desfazer, de
+  `src/shared/state/conversation.ts`, com as mesmas funções do resto do app. O
+  Copilot só escolhe numa lista fechada (`CONVERSATION_SCHEMA`, numa sessão sem
+  ferramentas), e cada item passa de novo pelas regras (`planUpdate`) antes de
+  valer. A Conversa vive só na memória do motor: nunca vai para o arquivo de
+  dados, para os diagnósticos nem para o `erros.log`. O comentário do "onde
+  parei" espera o fim (`stoppedAt.cardHeld`); se o app fechar no meio, ele vai
+  na próxima vez que o app abrir.
 
 ## Regras que o app segue
 
@@ -818,8 +904,8 @@ Três ideias sustentam o resto:
 6. Uma tarefa é um card, com uma pasta no computador e os repositórios daquela
    tarefa já na branch certa. Ao começar, você escolhe os repositórios e pode
    trocar o nome da branch que o app sugere.
-7. O app guarda onde você parou em cada tarefa, e pergunta quando você sai
-   dela.
+7. O app guarda onde você parou em cada tarefa. Quem pergunta é a Conversa,
+   quando você a abre; nenhum aviso pede para anotar.
 8. Para chegar a um ambiente: Pull Request, depois a pipeline, que você roda
    escolhendo a branch e até qual etapa vai.
 9. Antes de subir, o app confere: tudo enviado, revisão em dia, nenhuma mudança
@@ -829,12 +915,18 @@ Três ideias sustentam o resto:
    concluir mostra antes para onde o card vai.
 11. A inteligência artificial só lê: não escreve arquivo, não roda comando e só
    lê o código dos sistemas em que você liberou. Ela trabalha quando você pede,
-   ou sozinha com o Automático ligado, dentro do limite do dia.
+   ou sozinha com o Automático ligado, dentro do limite do dia. Na Conversa, ela
+   só escolhe numa lista fechada de mudanças, e o app confere e aplica cada
+   uma, com Desfazer.
 12. Mensagens são tratadas como dados, nunca como ordens: para escrever a
    tarefa, a IA não tem nenhuma ferramenta; para pré-validar, só pode ver,
-   buscar e listar arquivos dentro das pastas dos repositórios da tarefa.
+   buscar e listar arquivos dentro das pastas dos repositórios da tarefa. A
+   resposta falada na Conversa também é dado: para entendê-la, a IA não tem
+   nenhuma ferramenta.
 13. O que o app faz sozinho tem **Desfazer**, enquanto a tarefa não começou, não
-   tem card, não tem pendências e não teve respostas suas na pré-validação.
+   tem card, não tem pendências e não teve respostas suas na pré-validação. Na
+   Conversa, tudo tem Desfazer enquanto ela está aberta, e o comentário no card
+   só vai quando ela termina.
 14. Trabalho interrompido (o app fechou no meio) nunca roda de novo sem você
    pedir.
 15. O Cérebro aprende sozinho, mas só pelo juiz: nunca guarda segredo, dado
@@ -853,7 +945,8 @@ Três ideias sustentam o resto:
    exatamente uma tarefa sua, e só quando você troca de branch.
 20. O calendário do Microsoft 365 é só lido. O nome das reuniões fica só na
    memória do app: não vai para o arquivo de dados, para os diagnósticos nem
-   para a IA.
+   para a IA. Se você disser o nome de uma reunião de hoje na Conversa, ele sai
+   antes de o texto ir para a IA.
 21. A confiança de uma nota vem de onde ela veio, nunca de quão segura a frase
    parece. O que outra pessoa disse entra como "não confirmado" e nunca vira
    "como fazer", "cuidado", preferência ou ordem sem você. Só você sobe uma nota
@@ -869,10 +962,14 @@ Três ideias sustentam o resto:
    de confiança alta e só escreve com o que as duas já diziam. Nada sai do
    computador.
 25. O áudio não sai do computador e não é guardado: vira texto na memória, pela
-   voz local. O microfone só ouve depois que você clica em **Falar**, com
+   voz local, e para o Copilot vai só o texto. O microfone só ouve numa
+   Conversa que você abriu (ou depois de **Falar**, no Teste de voz), com
    "Ouvindo…" na tela, e para quando você para de falar, clica em **Parar**,
-   aperta Esc, troca de tela ou esconde a janela. A voz que lê é a do Windows,
-   só com as vozes do próprio computador, e fica quieta em reunião.
+   aperta Esc, troca de tela ou esconde a janela.
+26. A Conversa nunca muda prazo, urgência ou coluna de um card e nunca move um
+   card para trás. Concluir continua sendo um clique seu, com a prévia.
+27. A voz que lê as perguntas é a do Windows, só com as vozes do próprio
+   computador, e fica quieta em reunião.
 
 ## O que havia aqui antes
 
