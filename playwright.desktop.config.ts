@@ -12,6 +12,10 @@ export default defineConfig({
   outputDir: './test-results/desktop',
   workers: 1,
   fullyParallel: false,
+  // As the screen tests do: once more on the GitHub machines, with a fresh app. On their Windows
+  // machines the app's window sometimes stops drawing for a while, and a test that clicks then waits
+  // for good; a real fault fails twice, and the log says what the window showed.
+  retries: process.env['CI'] ? 1 : 0,
   timeout: 45_000,
   reporter: [['list']],
   use: { trace: 'off' },
