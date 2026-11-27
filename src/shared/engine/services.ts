@@ -15,6 +15,8 @@ import type {
   Meeting,
   NoteKind,
   PrevalidationProblem,
+  QuestionKind,
+  TaskStage,
 } from '../domain';
 
 /**
@@ -324,6 +326,27 @@ export interface OrganizeInput {
   model: string;
 }
 
+/**
+ * One answer of the Conversa, for the AI to say what it changes. The answer
+ * goes without today's meeting names and without anything that looks like a
+ * secret; it was spoken, so it may have a wrong word or two.
+ */
+export interface ConversationInput {
+  today: { date: string; weekday: string };
+  question: { kind: QuestionKind; text: string; taskId: string | null };
+  answer: string;
+  /** What the rules already did with it, in words: not to be done twice. */
+  done: string[];
+  /** What the AI understood earlier in the same Conversa (at most five). */
+  earlier: string[];
+  /** At most thirty: the one the person is on comes first. */
+  openTasks: Array<{ id: string; title: string; stage: TaskStage; cardId: number | null; requestedBy: string | null; systemId: string | null; current: boolean }>;
+  /** At most twenty open follow-ups. */
+  pending: Array<{ id: string; taskId: string; text: string }>;
+  systems: Array<{ id: string; name: string }>;
+  model: string;
+}
+
 /** The AI's answer as it came: `rules/organize` checks it before anything uses it. */
 export interface OrganizeAnswer {
   answer: unknown;
@@ -344,6 +367,8 @@ export interface AiService {
   organize(input: OrganizeInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** Reads the task against its code. `progress` says what it is reading now. */
   prevalidate(input: PrevalidationInput, progress: (text: string) => void, signal: AbortSignal): Promise<PrevalidationAnswer>;
+  /** Reads one answer of the Conversa and says what it changes, from a closed list. No tools: the answer is only data. */
+  interpretAnswer?(input: ConversationInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   signOut(): Promise<void>;
 }
 

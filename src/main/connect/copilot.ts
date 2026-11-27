@@ -4,7 +4,7 @@ import type { ConnectionMethod } from '@shared/domain';
 import { ConnectError, PrevalidationError, isAbort } from '@shared/engine/services';
 import type { AiService, AiSignIn, PrevalidationInput, StepReporter } from '@shared/engine/services';
 import { readPrevalidationAnswer } from '@shared/rules/prevalidation';
-import { ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, organizePrompt, prevalidationPrompt } from './prompts';
+import { CONVERSATION_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, conversationPrompt, organizePrompt, prevalidationPrompt } from './prompts';
 import { readGuard } from './read-guard';
 
 /**
@@ -396,6 +396,60 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
     if (models.length === 0) throw new ConnectError('copilot-no-seat', 'no models offered');
   }
 
+  /**
+   * One question with a strict answer, in a quiet session with no tools: the
+   * organizer's and the Conversa's. What was asked and answered stays out of
+   * the diagnostics; only the credits and the model are noted.
+   */
+  async function quietAnswer(
+    ask: { prompt: string; schema: unknown; model: string; what: 'organize' | 'conversation' },
+    signal: AbortSignal,
+  ): Promise<{ answer: unknown; credits: number; model: string }> {
+    if (signal.aborted) throw stopped();
+    const client = await ready();
+    const model = ask.model;
+    let session: SessionLike;
+    try {
+      session = await quiet(client, {
+        ...(model && model !== 'auto' ? { model } : {}),
+        execution: { limits: { maxAiCredits: MIN_CREDITS } },
+      });
+    } catch (error) {
+      throw copilotProblem(error);
+    }
+    let credits = 0;
+    let used = model && model !== 'auto' ? model : '';
+    const stopListening = session.on('assistant.usage', (event) => {
+      credits += (event.data.copilotUsage?.totalNanoAiu ?? 0) / 1e9;
+      if (event.data.model) used = event.data.model;
+    });
+    // Waiting for the answer does not stop the work: the session itself is told to stop.
+    const onStop = (): void => void session.abort().catch(() => undefined);
+    signal.addEventListener('abort', onStop, { once: true });
+    try {
+      // Cancelled while the session was being made: nothing is sent, and the session is told to stop all the same.
+      if (signal.aborted) {
+        onStop();
+        throw stopped();
+      }
+      const answer = await session.sendAndWait({ prompt: ask.prompt, responseSchema: ask.schema as Record<string, unknown> }, ORGANIZE_TIMEOUT_MS);
+      if (signal.aborted) throw stopped();
+      // What was said and what the AI answered stay out of the diagnostics.
+      note(ask.what === 'organize' ? 'copilot organized a request' : 'copilot read an answer of the Conversa', { model: used || 'auto', credits });
+      return { answer: answer?.data?.content ?? '', credits, model: used || 'auto' };
+    } catch (error) {
+      if (signal.aborted || isAbort(error)) throw stopped();
+      const problem = copilotProblem(error);
+      note(ask.what === 'organize' ? 'copilot organize failed' : 'copilot conversation failed', { kind: problem.kind, message: problem.detail ?? '' });
+      throw problem;
+    } finally {
+      signal.removeEventListener('abort', onStop);
+      stopListening();
+      await session.disconnect().catch(() => undefined);
+      await client.deleteSession?.(session.sessionId).catch(() => undefined);
+    }
+  }
+
   return {
     async signIn({ step, signal, deviceCode }): Promise<AiSignIn> {
       try {
@@ -462,52 +516,11 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
     },
 
     async organize(input, signal) {
-      if (signal.aborted) throw stopped();
-      const client = await ready();
-      const model = input.model;
-      let session: SessionLike;
-      try {
-        session = await quiet(client, {
-          ...(model && model !== 'auto' ? { model } : {}),
-          execution: { limits: { maxAiCredits: MIN_CREDITS } },
-        });
-      } catch (error) {
-        throw copilotProblem(error);
-      }
-      let credits = 0;
-      let used = model && model !== 'auto' ? model : '';
-      const stopListening = session.on('assistant.usage', (event) => {
-        credits += (event.data.copilotUsage?.totalNanoAiu ?? 0) / 1e9;
-        if (event.data.model) used = event.data.model;
-      });
-      // Waiting for the answer does not stop the work: the session itself is told to stop.
-      const onStop = (): void => void session.abort().catch(() => undefined);
-      signal.addEventListener('abort', onStop, { once: true });
-      try {
-        // Cancelled while the session was being made: nothing is sent, and the session is told to stop all the same.
-        if (signal.aborted) {
-          onStop();
-          throw stopped();
-        }
-        const answer = await session.sendAndWait(
-          { prompt: organizePrompt(input), responseSchema: ORGANIZE_SCHEMA as unknown as Record<string, unknown> },
-          ORGANIZE_TIMEOUT_MS,
-        );
-        if (signal.aborted) throw stopped();
-        // What the request said and what the AI answered stay out of the diagnostics.
-        note('copilot organized a request', { model: used || 'auto', credits });
-        return { answer: answer?.data?.content ?? '', credits, model: used || 'auto' };
-      } catch (error) {
-        if (signal.aborted || isAbort(error)) throw stopped();
-        const problem = copilotProblem(error);
-        note('copilot organize failed', { kind: problem.kind, message: problem.detail ?? '' });
-        throw problem;
-      } finally {
-        signal.removeEventListener('abort', onStop);
-        stopListening();
-        await session.disconnect().catch(() => undefined);
-        await client.deleteSession?.(session.sessionId).catch(() => undefined);
-      }
+      return quietAnswer({ prompt: organizePrompt(input), schema: ORGANIZE_SCHEMA, model: input.model, what: 'organize' }, signal);
+    },
+
+    async interpretAnswer(input, signal) {
+      return quietAnswer({ prompt: conversationPrompt(input), schema: CONVERSATION_SCHEMA, model: input.model, what: 'conversation' }, signal);
     },
 
     async prevalidate(input: PrevalidationInput, progress, signal) {

@@ -1,13 +1,16 @@
 import type { HarnessApi, Snapshot } from '../api';
-import type { ConversationChange, Turn } from '../domain';
-import { rulesRead, withoutAi } from '../rules/conversation';
+import type { ConversationChange } from '../domain';
+import { aiPaused } from '../rules/auto';
+import { conversationInputOf, readConversationAnswer, rulesRead, withoutAi } from '../rules/conversation';
 import {
   acceptChange,
+  addConversationCredits,
   answerCurrent,
   applyUpdates,
   askNext,
   canUndoChange,
   closeConversation,
+  followUp,
   openConversation,
   setReading,
   skipCurrent,
@@ -31,9 +34,6 @@ export type ConversationActions = Pick<
   dispose(): void;
 };
 
-/** Reads one answer with the AI (B5): what the person said, as changes. Absent while there is no AI to read it. */
-export type AnswerReader = (turn: Turn, snapshot: Snapshot) => Promise<void>;
-
 export interface ConversationHost {
   read(): Snapshot;
   write(next: Snapshot): void;
@@ -47,20 +47,100 @@ export interface ConversationHost {
   undoTask(taskId: string): Promise<void>;
   /** Takes back a card's move in Azure ("Desfazer" on the card). */
   undoCardMove(taskId: string): Promise<void>;
-  /** The AI's reading of an answer, when there is an AI; it waits its turn and then applies what it understood. */
-  readWithAi?: (turnId: string) => boolean;
-  /** Waits for the answers still being read, at most this long. */
-  readingsDone?: (ms: number) => Promise<void>;
 }
 
 /** Fifteen minutes with nothing said: the Conversa ends by itself. */
 const IDLE_MS = 15 * 60_000;
 /** "Encerrar" gives the answers still being read this long. */
 const LAST_READING_MS = 60_000;
+/** One answer read by the AI, at most this long. */
+const READING_MS = 90_000;
 
 export function conversationActions(host: ConversationHost): ConversationActions {
-  const { read, write } = host;
+  const { read, write, services } = host;
   let idle: ReturnType<typeof setTimeout> | undefined;
+
+  /* -------------------------------------------- the AI reads open answers */
+
+  /** Answers waiting for the AI, in the order they were given: one is read at a time. */
+  const line: string[] = [];
+  let reading: Promise<void> | null = null;
+  let stopReading: AbortController | null = null;
+
+  /** The GitHub Copilot is connected, answers, and the service can read a Conversa. */
+  const aiReady = (snapshot: Snapshot): boolean => Boolean(services.ai?.interpretAnswer) && snapshot.features.organize && !aiPaused(snapshot);
+
+  /** Puts an answer in line for the AI; false when there is no AI to read it. */
+  function readWithAi(turnId: string): boolean {
+    if (!aiReady(read())) return false;
+    line.push(turnId);
+    reading ??= (async () => {
+      while (line.length > 0) await readOne(line.shift() as string);
+    })().finally(() => {
+      reading = null;
+    });
+    return true;
+  }
+
+  /** Without the AI after all (it failed, or it was stopped): the rules keep what they can and offer the rest. */
+  function byRules(snapshot: Snapshot, turnId: string, context: ChangeContext): Snapshot {
+    const turn = snapshot.conversation?.turns.find((each) => each.id === turnId);
+    if (!turn?.answer) return snapshot;
+    const without = withoutAi(turn.question, turn.answer.text);
+    let next = applyUpdates(snapshot, turnId, without.apply, 'rules', context);
+    if (without.offer) next = applyUpdates(next, turnId, [without.offer], 'rules', context, { propose: true });
+    return setReading(next, turnId, 'failed');
+  }
+
+  async function readOne(turnId: string): Promise<void> {
+    const before = read();
+    const conversation = before.conversation;
+    const turn = conversation?.turns.find((each) => each.id === turnId);
+    if (!conversation || conversation.endedAt || !turn?.answer || !services.ai?.interpretAnswer) return;
+    write(setReading(before, turnId, 'reading'));
+    // What the rules already did with this answer, so the AI does not do it twice.
+    const done = conversation.changes.filter((change) => change.turnId === turnId && change.state === 'applied').map((change) => JSON.stringify(change.update));
+    const controller = new AbortController();
+    stopReading = controller;
+    try {
+      const input = conversationInputOf(read(), turn, new Date(host.context().now), done);
+      const answered = await services.ai.interpretAnswer(input, AbortSignal.any([controller.signal, AbortSignal.timeout(READING_MS)]));
+      const context = host.context();
+      let latest = read();
+      // The credits count in the month and in the Conversa, never in Automático's day.
+      if (answered.credits > 0) latest = addConversationCredits({ ...latest, aiUsage: { ...latest.aiUsage, used: latest.aiUsage.used + Math.ceil(answered.credits) } }, answered.credits);
+      const open = latest.tasks.filter((task) => task.stage !== 'done');
+      const understood = readConversationAnswer(answered.answer, {
+        taskIds: new Set(open.map((task) => task.id)),
+        pendingIds: new Set(latest.pending.filter((item) => !item.doneAt).map((item) => item.id)),
+        systemIds: new Set(latest.systems.map((system) => system.id)),
+      });
+      let next = applyUpdates(latest, turnId, understood.updates, 'ai', context);
+      next = setReading(next, turnId, 'done', understood.heard || undefined);
+      if (understood.ask) next = followUp(next, turnId, understood.ask, context);
+      settle(before, askNext(next, context));
+    } catch {
+      // Stopped by "Encerrar", no answer in time, or the connection's trouble: the rules keep what they can.
+      settle(before, byRules(read(), turnId, host.context()));
+    } finally {
+      if (stopReading === controller) stopReading = null;
+    }
+  }
+
+  /** "Encerrar" waits for the answers still being read, at most this long; then what is left is read by the rules. */
+  async function readingsDone(ms: number): Promise<void> {
+    if (!reading) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([reading, new Promise<void>((resolve) => (timer = setTimeout(resolve, ms)))]);
+    clearTimeout(timer);
+    const left = [...line];
+    line.length = 0;
+    stopReading?.abort();
+    await reading?.catch(() => undefined);
+    let next = read();
+    for (const turnId of left) next = byRules(next, turnId, host.context());
+    write(next);
+  }
 
   function touch(): void {
     clearTimeout(idle);
@@ -86,7 +166,7 @@ export function conversationActions(host: ConversationHost): ConversationActions
     clearTimeout(idle);
     const open = read().conversation;
     if (!open || open.endedAt) return;
-    await host.readingsDone?.(LAST_READING_MS).catch(() => undefined);
+    await readingsDone(LAST_READING_MS).catch(() => undefined);
     const closed = closeConversation(read(), host.context());
     write(closed);
     host.sendToCards();
@@ -121,7 +201,7 @@ export function conversationActions(host: ConversationHost): ConversationActions
         next = setReading(next, turn.id, 'waiting');
         write(next);
         // With an AI, it reads the answer in its turn; without one, the rules keep what they can and offer the rest.
-        if (host.readWithAi?.(turn.id)) {
+        if (readWithAi(turn.id)) {
           settle(before, askNext(read(), host.context()));
           return;
         }
@@ -166,6 +246,8 @@ export function conversationActions(host: ConversationHost): ConversationActions
 
     dispose() {
       clearTimeout(idle);
+      line.length = 0;
+      stopReading?.abort();
     },
   };
 }

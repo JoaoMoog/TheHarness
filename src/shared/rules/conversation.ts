@@ -1,7 +1,11 @@
 import type { Snapshot } from '../api';
-import type { ChangeRefusal, ConversationChange, ConversationUpdate, Meeting, NoteKind, Question, Task } from '../domain';
+import type { ChangeRefusal, ConversationChange, ConversationUpdate, Meeting, NoteKind, Question, Task, Turn } from '../domain';
+import type { ConversationInput } from '../engine/services';
 import { whyText } from '../format/next';
 import { t } from '../textos';
+import { jsonIn } from './answers';
+import { WEEKDAY_NAMES } from './due';
+import { variableValue } from './variables';
 import { plainWords } from './naming';
 import { suggestNext } from './next';
 import { redactSecrets } from './redact';
@@ -401,7 +405,8 @@ export function readConversationAnswer(
   raw: unknown,
   known: { taskIds: ReadonlySet<string>; pendingIds: ReadonlySet<string>; systemIds: ReadonlySet<string> },
 ): ConversationAnswer {
-  const answer = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const parsed = typeof raw === 'string' ? jsonIn(raw) : raw;
+  const answer = (parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}) as Record<string, unknown>;
   const updates: ConversationUpdate[] = [];
   for (const entry of Array.isArray(answer['updates']) ? answer['updates'] : []) {
     if (!entry || typeof entry !== 'object') continue;
@@ -446,4 +451,61 @@ export function readConversationAnswer(
   }
   const askBack = textOf(answer['ask'], 200);
   return { heard: textOf(answer['heard'], 200), updates, ask: askBack || null };
+}
+
+/* ------------------------------------------------ what the AI is given */
+
+/** At most this many open tasks and follow-ups go to the AI. */
+const MOST_TASKS = 30;
+const MOST_PENDING = 20;
+/** The answer, at most this long: a spoken answer is a few sentences. */
+const MOST_ANSWER = 2000;
+
+const ISO = (date: Date): string => toLocalDateString(date);
+
+/**
+ * What one answer of the Conversa sends to the AI: the question, the answer
+ * without today's meeting names or secrets, what the rules already did, what
+ * was understood earlier, and the open tasks and follow-ups by id and title
+ * (the one the person is on first). Nothing from the second brain, and no
+ * meeting at all.
+ */
+export function conversationInputOf(
+  snapshot: Pick<Snapshot, 'tasks' | 'pending' | 'systems' | 'focus' | 'meetings' | 'variables' | 'conversation'>,
+  turn: Turn,
+  now: Date,
+  done: readonly string[],
+): ConversationInput {
+  const current = snapshot.focus?.taskId;
+  const open = snapshot.tasks
+    .filter((task) => task.stage !== 'done')
+    .sort((a, b) => Number(b.id === current) - Number(a.id === current) || b.lastActivityAt.localeCompare(a.lastActivityAt))
+    .slice(0, MOST_TASKS);
+  const openIds = new Set(open.map((task) => task.id));
+  const earlier = (snapshot.conversation?.turns ?? [])
+    .filter((each) => each.id !== turn.id && each.heard)
+    .map((each) => each.heard as string)
+    .slice(-5);
+  return {
+    today: { date: ISO(now), weekday: WEEKDAY_NAMES[now.getDay()]! },
+    question: { kind: turn.question.kind, text: turn.question.text, taskId: turn.question.taskId ?? null },
+    answer: withoutMeetingNames(turn.answer?.text ?? '', snapshot.meetings?.items ?? [], now).slice(0, MOST_ANSWER),
+    done: [...done],
+    earlier,
+    openTasks: open.map((task) => ({
+      id: task.id,
+      title: task.title,
+      stage: task.stage,
+      cardId: task.cardId ?? null,
+      requestedBy: task.requestedBy ?? null,
+      systemId: task.systemId ?? null,
+      current: task.id === current,
+    })),
+    pending: snapshot.pending
+      .filter((item) => !item.doneAt && openIds.has(item.taskId))
+      .slice(0, MOST_PENDING)
+      .map((item) => ({ id: item.id, taskId: item.taskId, text: short(item.text, 160) })),
+    systems: snapshot.systems.map((system) => ({ id: system.id, name: system.name })),
+    model: variableValue(snapshot.variables, 'COPILOT_MODELO') ?? 'auto',
+  };
 }

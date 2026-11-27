@@ -4,7 +4,8 @@ import { createEngine } from '@shared/engine/engine';
 import { createMemoryStore } from '@shared/engine/memory';
 import { emptyState } from '@shared/engine/persisted';
 import type { PersistedState } from '@shared/engine/persisted';
-import type { AzureService, CardComment, CardFieldChange, CardNow, CardState } from '@shared/engine/services';
+import { ConnectError } from '@shared/engine/services';
+import type { AiService, AzureService, CardComment, CardFieldChange, CardNow, CardState, ConversationInput } from '@shared/engine/services';
 
 /**
  * The Conversa in the engine, with a pretend Azure and no AI: the rules alone
@@ -174,5 +175,101 @@ describe('the Conversa, with the rules alone', () => {
     // A new Conversa can start.
     await engine.startConversation();
     expect(engine.getSnapshot().conversation?.endedAt).toBeUndefined();
+  });
+});
+
+describe('the Conversa, with the AI reading the open answers', () => {
+  /** The app with the GitHub Copilot connected and a scripted AI; a meeting today called "Revisão Acme". */
+  async function withAi(answer: (input: ConversationInput) => unknown, extra: { fail?: boolean } = {}) {
+    let id = 0;
+    const sent: ConversationInput[] = [];
+    const state: PersistedState = {
+      ...emptyState(),
+      tasks: [task('t-101', 101, 'Active', 'in-progress', 'doing'), { ...task('t-7', 7, 'Active', 'in-progress', 'doing'), cardId: undefined, card: undefined, title: 'Relatório interno' }],
+      pending: [{ id: 'p1', taskId: 't-101', text: 'Pedir acesso ao banco', source: 'teams', createdAt: '2026-11-25T11:00:00.000Z' }],
+      connections: [{ id: 'copilot', connected: true, account: 'ana', method: 'github', detail: 'Plano Business', checkedAt: '2026-11-25T08:00:00.000Z' }],
+    };
+    const ai = {
+      async interpretAnswer(input: ConversationInput) {
+        sent.push(input);
+        if (extra.fail) throw new ConnectError('offline', 'no network');
+        return { answer: JSON.stringify(answer(input)), credits: 0.4, model: 'gpt-5.5-mini' };
+      },
+    };
+    const engine = await createEngine({
+      store: createMemoryStore(state),
+      now: () => new Date(2026, 10, 25, 14, 0),
+      newId: (prefix) => `${prefix}-${++id}`,
+      services: { ai: ai as unknown as AiService },
+    });
+    await engine.focusTask('t-101');
+    const settle = async (): Promise<void> => {
+      for (let round = 0; round < 30; round++) await Promise.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+    const current = () => {
+      const conversation = engine.getSnapshot().conversation;
+      return conversation?.turns.find((turn) => turn.id === conversation.current);
+    };
+    return { engine, sent, settle, current };
+  }
+
+  const item = (fields: Record<string, unknown>) => ({ taskId: null, pendingId: null, text: null, from: null, systemId: null, dueOn: null, priority: null, noteKind: null, ...fields });
+
+  it('applies what the AI understood, says it, and counts its credits in the month and in the Conversa', async () => {
+    const { engine, sent, settle, current } = await withAi(() => ({
+      heard: 'Você parou na validação e a Marina pediu um filtro novo.',
+      updates: [
+        item({ kind: 'stopped', taskId: 't-101', text: 'Parei na validação do valor.' }),
+        item({ kind: 'request', text: 'Filtro por data no relatório.', from: 'Marina' }),
+        item({ kind: 'due', taskId: 't-101', dueOn: '2026-11-30' }),
+        item({ kind: 'invented', taskId: 't-101' }),
+      ],
+      ask: null,
+    }));
+    await engine.startConversation();
+    expect(current()?.question).toMatchObject({ kind: 'stopped', taskId: 't-101' });
+    await engine.answerConversation('Parei na validação do valor, e a Marina pediu um filtro por data no relatório.', 'voice');
+    await settle();
+
+    const conversation = engine.getSnapshot().conversation!;
+    expect(conversation.turns[0]).toMatchObject({ reading: 'done', heard: 'Você parou na validação e a Marina pediu um filtro novo.' });
+    expect(conversation.changes.map((change) => [change.update.kind, change.state, change.by, change.refused])).toEqual([
+      ['stopped', 'applied', 'ai', undefined],
+      ['request', 'applied', 'ai', undefined],
+      ['due', 'refused', 'ai', 'card-owns-it'],
+    ]);
+    expect(engine.getSnapshot().inbox[0]).toMatchObject({ text: 'Filtro por data no relatório.', from: 'Marina', source: 'conversation' });
+    expect(conversation.credits).toBeCloseTo(0.4);
+    expect(engine.getSnapshot().aiUsage.used).toBe(1);
+    expect(engine.getSnapshot().aiUsage.automatic).toBeUndefined();
+    // What went: the question, the answer, the open tasks by id and title, the one the person is on first.
+    expect(sent[0]).toMatchObject({ question: { kind: 'stopped', taskId: 't-101' }, openTasks: [{ id: 't-101', current: true }, { id: 't-7', current: false }] });
+  });
+
+  it('when the AI cannot answer, the rules keep where the person stopped', async () => {
+    const { engine, settle } = await withAi(() => ({}), { fail: true });
+    await engine.startConversation();
+    await engine.answerConversation('Parei no rodapé do PDF.', 'typed');
+    await settle();
+    const conversation = engine.getSnapshot().conversation!;
+    expect(conversation.turns[0]?.reading).toBe('failed');
+    expect(engine.getSnapshot().tasks.find((each) => each.id === 't-101')?.stoppedAt).toMatchObject({ note: 'Parei no rodapé do PDF.', cardHeld: true });
+  });
+
+  it("the AI's question back is asked next; a \"não\" on its own never goes to the AI", async () => {
+    const { engine, sent, settle, current } = await withAi(() => ({ heard: 'Não ficou claro.', updates: [], ask: 'De qual tarefa você fala?' }));
+    await engine.startConversation();
+    await engine.answerConversation('Terminei aquela parte.', 'voice');
+    await settle();
+    // The next question was already on the screen while the AI read: the question back comes right after it.
+    expect(current()?.question.kind).toBe('pending');
+    await engine.skipQuestion();
+    expect(current()?.question).toMatchObject({ kind: 'follow-up', text: 'De qual tarefa você fala?' });
+    await engine.skipQuestion();
+    while (current() && current()?.question.kind !== 'news') await engine.skipQuestion();
+    await engine.answerConversation('Não.', 'voice');
+    await settle();
+    expect(sent).toHaveLength(1);
   });
 });

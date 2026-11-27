@@ -5,6 +5,7 @@ import type {
   CardNow,
   CardState,
   LocalAiService,
+  ConversationInput,
   OrganizeInput,
   PrevalidationAnswer,
   PrevalidationInput,
@@ -336,6 +337,11 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
         return { answer: JSON.stringify(pretendOrganize(input)), credits: 0.6, model: input.model };
       },
+      async interpretAnswer(input, signal) {
+        await abortable(delay * 0.8, signal);
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        return { answer: JSON.stringify(pretendInterpret(input)), credits: 0.4, model: input.model };
+      },
       async prevalidate(input, progress, signal) {
         for (const repository of input.repositories) {
           for (const place of ['', '/src', '/tests']) {
@@ -387,6 +393,49 @@ export const PRETEND_ANSWERS: Readonly<Record<QuestionKind, string>> = {
   news: 'A Marina pediu para mudar o filtro do relatório até sexta.',
   'follow-up': 'É a tarefa do limite do PIX.',
 };
+
+/**
+ * The AI reading an answer of the Conversa, pretending: what a likely answer
+ * to each kind of question changes, from the closed list. Who asked comes
+ * from "<Nome> pediu …".
+ */
+export function pretendInterpret(input: ConversationInput): { heard: string; updates: Array<Record<string, unknown>>; ask: string | null } {
+  const item = (fields: Record<string, unknown>): Record<string, unknown> => ({
+    taskId: null,
+    pendingId: null,
+    text: null,
+    from: null,
+    systemId: null,
+    dueOn: null,
+    priority: null,
+    noteKind: null,
+    ...fields,
+  });
+  const answer = input.answer.trim();
+  const task = input.question.taskId ?? input.openTasks.find((each) => each.current)?.id ?? null;
+  const asked = /^(?:a |o )?([A-ZÁÉÍÓÚÂÊÔÃÕÇ][\p{L}]+(?: [A-ZÁÉÍÓÚÂÊÔÃÕÇ][\p{L}]+)?) pediu (?:para )?(.+)$/u.exec(answer.replace(/\.$/, ''));
+  if (asked) {
+    const [, from = '', what = ''] = asked;
+    const request = `${what.charAt(0).toUpperCase()}${what.slice(1)}.`;
+    return { heard: `Você contou um pedido novo de ${from}: ${what}.`, updates: [item({ kind: 'request', text: request, from })], ask: null };
+  }
+  switch (input.question.kind) {
+    case 'stopped':
+    case 'due':
+    case 'follow-up':
+      return task
+        ? { heard: `Você parou assim: ${answer.replace(/\.$/, '')}.`, updates: [item({ kind: 'stopped', taskId: task, text: answer })], ask: null }
+        : { heard: 'Não ficou claro de qual tarefa você fala.', updates: [], ask: 'De qual tarefa você está falando?' };
+    case 'pending': {
+      const first = input.pending.find((each) => each.taskId === task);
+      return first
+        ? { heard: `Você resolveu "${first.text}".`, updates: [item({ kind: 'pending-done', pendingId: first.id })], ask: null }
+        : { heard: 'Nada mudou nas pendências.', updates: [], ask: null };
+    }
+    default:
+      return { heard: 'Entendi, nada a mudar.', updates: [], ask: null };
+  }
+}
 
 /**
  * The voice, pretending: there is no microphone or speech model in the

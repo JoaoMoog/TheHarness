@@ -7,6 +7,7 @@ import {
   MOST_QUESTIONS,
   MOST_UPDATES,
   agendaOf,
+  conversationInputOf,
   dayPartOf,
   planUpdate,
   readConversationAnswer,
@@ -308,5 +309,36 @@ describe("the AI's answer, read the tolerant way", () => {
     expect(readConversationAnswer({ heard: 'x', updates: many, ask: null }, known).updates).toHaveLength(MOST_UPDATES);
     expect(readConversationAnswer('nada disso', known)).toEqual({ heard: '', updates: [], ask: null });
     expect(readConversationAnswer({ heard: 'x', updates: [], ask: 'Em qual tarefa?' }, known).ask).toBe('Em qual tarefa?');
+  });
+});
+
+describe('what one answer sends to the AI', () => {
+  it("the answer without today's meeting names, the tasks by id and title (the current one first), and nothing else", () => {
+    const tasks = [task('a', { stage: 'doing', lastActivityAt: at(9).toISOString() }), task('agora', { stage: 'doing', cardId: 4521 }), task('feita', { stage: 'done' })];
+    const meetings: Meeting[] = [
+      { id: 'm1', subject: 'Comitê de Crédito Sigiloso', start: at(10).toISOString(), end: at(11).toISOString(), showAs: 'busy', allDay: false, cancelled: false, declined: false },
+    ];
+    const turn = {
+      id: 'tn-1',
+      question: { id: 'stopped:agora', kind: 'stopped' as const, text: 'Onde você parou em "Tarefa agora"?', expects: 'text' as const, taskId: 'agora' },
+      askedAt: at(14).toISOString(),
+      answer: { text: 'Depois do comitê de crédito sigiloso, parei na validação.', by: 'voice' as const, at: at(14).toISOString() },
+    };
+    const input = conversationInputOf(
+      { ...picture(tasks, { focus: focusOn('agora'), pending: [pending('p1', 'agora', 'Pedir acesso'), pending('p2', 'feita', 'De outra')] }), systems: [], meetings: { readAt: at(8).toISOString(), items: meetings }, variables: [] },
+      turn,
+      MIDDAY,
+      ['{"kind":"focus","taskId":"agora"}'],
+    );
+    expect(input.answer).toBe('Depois do [reunião], parei na validação.');
+    expect(JSON.stringify(input)).not.toMatch(/sigiloso/i);
+    expect(input.openTasks.map((each) => [each.id, each.current, each.cardId])).toEqual([
+      ['agora', true, 4521],
+      ['a', false, null],
+    ]);
+    expect(input.pending).toEqual([{ id: 'p1', taskId: 'agora', text: 'Pedir acesso' }]);
+    expect(input.done).toEqual(['{"kind":"focus","taskId":"agora"}']);
+    expect(input.today).toEqual({ date: '2026-11-25', weekday: 'quarta-feira' });
+    expect(input.model).toBe('auto');
   });
 });
