@@ -4,6 +4,7 @@ import { autoActions } from '../engine/auto';
 import { boardActions } from '../engine/board';
 import { localAiActions, localAiRound } from '../engine/local-ai';
 import { voiceActions } from '../engine/voice';
+import { conversationActions } from '../engine/conversation';
 import { cardActions } from '../engine/cards';
 import { cardPreviewOf } from '../rules/cards';
 import { connectedActions } from '../engine/connected';
@@ -11,10 +12,11 @@ import { setSecretPresence } from '../state/connected';
 import { featuresOf } from '../rules/features';
 import type { FeatureId } from '../rules/features';
 import { advanceRun, environmentReached, initialStageStates } from '../rules/pipeline';
+import { currentTurn } from '../state/conversation';
 import { focusTask } from '../state/focus';
 import * as change from '../state/transitions';
 import type { ChangeContext, Changed } from '../state/transitions';
-import { PRETEND_LOCAL_AI, createFakeServices } from './fake-services';
+import { PRETEND_ANSWERS, PRETEND_LOCAL_AI, createFakeServices } from './fake-services';
 import { buildSampleSnapshot, cardOf } from './snapshot';
 import { t } from '../textos';
 
@@ -97,6 +99,18 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
   // The pretend card takes the same writes as a real one: its state, hours and "onde parei".
   const board = boardActions({ read: () => snapshot, write: (next) => update(next), context, services, kept: async () => undefined });
   const sendToCards = (): void => void board.send();
+  const voice = voiceActions({ services });
+  // The Conversa runs the same code as the app, with the pretend voice and AI.
+  const { dispose: _end, ...conversation } = conversationActions({
+    read: () => snapshot,
+    write: (next) => update(next),
+    context,
+    services,
+    sendToCards,
+    received: (inboxId) => automatic.received(inboxId),
+    undoTask: (taskId) => automatic.undoTask(taskId),
+    undoCardMove: (taskId) => board.undoCardMove(taskId),
+  });
 
   /** What the organizer did, for the Agentes screen. */
   function organizerDid(task: Task): AgentActivity {
@@ -182,7 +196,14 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     cancelLocalAi: localAi.cancelLocalAi,
     removeLocalAi: localAi.removeLocalAi,
     testLocalAi: localAi.testLocalAi,
-    ...voiceActions({ services }),
+    ...voice,
+    // In a Conversa, the prototype "hears" a likely answer to the question on the screen.
+    async transcribe(samples) {
+      const kind = currentTurn(snapshot)?.question.kind;
+      const heard = await voice.transcribe(samples);
+      return kind && !('problem' in heard) ? { ...heard, text: PRETEND_ANSWERS[kind] } : heard;
+    },
+    ...conversation,
     // The app does this by itself while the computer rests; the prototype, when asked.
     async pretendLocalAiRound() {
       await localAiRound({ read: () => snapshot, write: (next) => update(next), services, context, now }, AbortSignal.timeout(60_000));

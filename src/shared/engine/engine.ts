@@ -8,6 +8,7 @@ import { brainFromOutside, checked, logSince, markMissing, tendNotes, withCounts
 import { interruptAll, setSecretPresence } from '../state/connected';
 import { focusTask, recoverFocus } from '../state/focus';
 import * as change from '../state/transitions';
+import { conversationActions } from './conversation';
 import type { ChangeContext, Changed } from '../state/transitions';
 import { autoActions } from './auto';
 import { createMemoryBrainStore } from './brain-store';
@@ -263,6 +264,19 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const board = boardActions({ read: () => snapshot, write: update, context, services, kept: () => saving });
   /** Whatever waits for a card goes now; what cannot, waits for the next time. */
   const sendToCards = (): void => void board.send();
+  // The Conversa: the questions of the day, the answers understood, each change with "Desfazer".
+  const conversation = conversationActions({
+    read: () => snapshot,
+    write: update,
+    context,
+    services,
+    sendToCards,
+    received: (inboxId) => automatic.received(inboxId),
+    undoTask: (taskId) => automatic.undoTask(taskId),
+    undoCardMove: (taskId) => board.undoCardMove(taskId),
+  });
+  // The app closed in the middle of a Conversa: what was said about where the person stopped reaches the cards now.
+  update(change.releaseHeldNotes(snapshot));
   // Notes the person changes in the brain's folder, in an editor, are theirs: the app takes them in.
   const stopWatching = loaded.readOnly ? undefined : brain.watch?.((outside) => update(brainFromOutside(snapshot, outside, context())));
   // What was in Automático's line when the app closed goes on; what was cut short is said so.
@@ -357,6 +371,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       stopWatching?.();
       automatic.dispose();
       connected.dispose();
+      conversation.dispose();
     },
     ...cards,
     chooseLocalAiFiles: localAi.chooseLocalAiFiles,
@@ -364,6 +379,12 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     removeLocalAi: localAi.removeLocalAi,
     testLocalAi: localAi.testLocalAi,
     ...voice,
+    startConversation: conversation.startConversation,
+    answerConversation: conversation.answerConversation,
+    skipQuestion: conversation.skipQuestion,
+    undoConversationChange: conversation.undoConversationChange,
+    acceptConversationChange: conversation.acceptConversationChange,
+    endConversation: conversation.endConversation,
     // A model pointed at in Administração (IA_LOCAL_MODELO, IA_LOCAL_BUSCA) counts at once, without opening the app again.
     async setVariable(name, value) {
       await connected.setVariable(name, value);

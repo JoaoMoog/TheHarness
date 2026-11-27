@@ -1,6 +1,7 @@
 import type { Snapshot } from '../api';
 import type { ChangeUndo, Conversation, ConversationChange, ConversationUpdate, Question, Task, Turn, TurnReading } from '../domain';
 import type { Candidate } from '../rules/brain-judge';
+import { canUndo as canUndoTask, waitsForPerson } from '../rules/auto';
 import { MOST_FOLLOW_UPS, MOST_UPDATES, agendaOf, planUpdate, stillAskable } from '../rules/conversation';
 import { editTask } from './auto';
 import { withBoard } from './board';
@@ -282,8 +283,13 @@ export function canUndoChange(snapshot: Snapshot, changeId: string): boolean {
     }
     case 'pending-done':
       return Boolean(snapshot.pending.find((each) => each.id === undo.pendingId)?.doneAt);
-    case 'request':
-      return snapshot.inbox.some((item) => item.id === undo.inboxId && !item.auto);
+    case 'request': {
+      // Still in the inbox, with nothing being done with it; or already a task Automático can put back.
+      const item = snapshot.inbox.find((each) => each.id === undo.inboxId);
+      if (item) return waitsForPerson(item);
+      const task = snapshot.tasks.find((each) => each.origin?.request.id === undo.inboxId);
+      return Boolean(task && canUndoTask(snapshot, task));
+    }
     case 'due':
       return (taskOf(snapshot, undo.taskId)?.dueOn ?? null) === undo.written;
     case 'priority':
@@ -342,6 +348,8 @@ export function undoChange(snapshot: Snapshot, changeId: string, context: Change
       next = setPendingDone(next, undo.pendingId, false, context);
       break;
     case 'request':
+      // A request that already became a task is put back in the inbox by the engine first (Automático's "Desfazer").
+      if (!next.inbox.some((item) => item.id === undo.inboxId)) return next;
       next = { ...next, inbox: next.inbox.filter((item) => item.id !== undo.inboxId) };
       break;
     case 'due':

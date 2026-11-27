@@ -316,6 +316,21 @@ export interface HarnessApi {
   /** Stops the transcription under way. */
   cancelTranscription(): Promise<void>;
 
+  /* The Conversa: questions about the day, the cards and the tasks, answered by voice or typed. */
+
+  /** Opens a Conversa: the questions of this time of the day, one at a time. The voice's model loads ahead. */
+  startConversation(): Promise<void>;
+  /** The answer to the question on the screen, said or typed. The next question comes at once. */
+  answerConversation(text: string, by: 'voice' | 'typed'): Promise<void>;
+  /** "Pular": the next question. */
+  skipQuestion(): Promise<void>;
+  /** "Desfazer" one change the Conversa made, while it is open and nothing changed it since. */
+  undoConversationChange(changeId: string): Promise<void>;
+  /** The click a change waited for: "Começar", "Virar pedido", "Guardar como onde parou". */
+  acceptConversationChange(changeId: string): Promise<void>;
+  /** "Encerrar": the answers still being read get a minute, and what was said reaches the cards. */
+  endConversation(): Promise<void>;
+
   /* Cards. */
 
   /** Reads the person's cards from Azure now, instead of waiting for the next check. */

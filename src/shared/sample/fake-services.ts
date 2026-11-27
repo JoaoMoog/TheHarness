@@ -1,4 +1,4 @@
-import type { AzureProject, LocalAiState } from '../domain';
+import type { AzureProject, LocalAiState, QuestionKind } from '../domain';
 import type {
   AzureRepository,
   CardComment,
@@ -372,6 +372,21 @@ export function createFakeServices(options: FakeServicesOptions): Services {
 
 /** What the pretend voice "hears": always the same answer, a moment later. */
 export const PRETEND_HEARD = 'Parei na validação do valor, falta subir para homologação.';
+
+/**
+ * What the prototype "hears" in a Conversa, for each kind of question: there
+ * is no microphone, so the answer is a likely one.
+ */
+export const PRETEND_ANSWERS: Readonly<Record<QuestionKind, string>> = {
+  'new-card': 'Sim, pode começar por ele agora.',
+  start: 'Sim, vou começar por ela.',
+  due: 'Está quase: falta subir para homologação, deve sair hoje à tarde.',
+  questions: 'Já mandei para a Marina hoje cedo.',
+  pending: 'Sim, já resolvi.',
+  stopped: PRETEND_HEARD,
+  news: 'A Marina pediu para mudar o filtro do relatório até sexta.',
+  'follow-up': 'É a tarefa do limite do PIX.',
+};
 
 /**
  * The voice, pretending: there is no microphone or speech model in the
