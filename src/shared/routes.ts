@@ -17,7 +17,8 @@ export type Route =
   | { screen: 'agents' }
   | { screen: 'brain' }
   | { screen: 'connections' }
-  | { screen: 'settings' };
+  | { screen: 'settings' }
+  | { screen: 'conversation' };
 
 export type ScreenId = Route['screen'];
 
@@ -31,6 +32,7 @@ const NAMES = {
   brain: 'cerebro',
   connections: 'conexoes',
   settings: 'ajustes',
+  conversation: 'conversa',
 } as const;
 
 const TASK_PREFIX = 'tarefa-';

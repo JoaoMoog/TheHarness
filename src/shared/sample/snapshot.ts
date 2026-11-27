@@ -971,6 +971,7 @@ export function buildSampleSnapshot(now: Date): Snapshot {
       learnFromMessages: true,
       localAi: { search: true, gardener: true, voice: true },
       speechVoice: '',
+      conversation: { readAloud: true, sendAlone: true },
     },
     variables: variablesOf(
       {

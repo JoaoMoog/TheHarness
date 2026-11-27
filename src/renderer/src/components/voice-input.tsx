@@ -29,12 +29,14 @@ export interface VoiceInputProps {
   disabled?: boolean;
   /** The words on the button: "Falar" by default. */
   label?: string;
+  /** Starts listening by itself, a moment after it appears (the Conversa, after reading the question aloud). */
+  autoStart?: boolean;
 }
 
 /** How full the level bar is for a level: the room barely moves it, a voice fills half or more. */
 const levelPercent = (level: number): number => Math.round(Math.min(1, Math.sqrt(Math.max(0, level) / 0.25)) * 100);
 
-export function VoiceInput({ onHeard, onWorking, disabled = false, label = t.voice.talk }: VoiceInputProps): ReactNode {
+export function VoiceInput({ onHeard, onWorking, disabled = false, label = t.voice.talk, autoStart = false }: VoiceInputProps): ReactNode {
   const { api } = useApp();
   const [stage, setStage] = useState<Stage>('idle');
   const [trouble, setTrouble] = useState<string | null>(null);
@@ -57,6 +59,17 @@ export function VoiceInput({ onHeard, onWorking, disabled = false, label = t.voi
       void api.cancelTranscription();
     };
   }, [api]);
+
+  // The moment after it appears, when asked to: the person opened the Conversa to talk.
+  const startedAlone = useRef(false);
+  useEffect(() => {
+    if (!autoStart || disabled || startedAlone.current) return;
+    const timer = setTimeout(() => {
+      startedAlone.current = true;
+      void start();
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [autoStart, disabled]);
 
   /** Parar: stop listening and keep what was said, or stop turning it into text. */
   function stop(): void {

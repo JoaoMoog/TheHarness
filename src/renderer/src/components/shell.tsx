@@ -1,5 +1,6 @@
 import {
   ArrowUpFromLine,
+  AudioLines,
   Brain,
   CircleCheck,
   HardDrive,
@@ -195,7 +196,7 @@ function SampleNotice(): ReactNode {
 }
 
 function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode {
-  const { snapshot, systemId, setSystemId, open } = useApp();
+  const { api, snapshot, systemId, setSystemId, open } = useApp();
   const [menuOpen, setMenuOpen] = useState(false);
   /** Set when a place was chosen: the new screen takes focus for its title, not the Menu button. */
   const chose = useRef(false);
@@ -231,6 +232,21 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
       className={isWide ? undefined : 'w-9 px-0'}
     >
       {isWide ? t.topbar.capture : null}
+    </Button>
+  );
+
+  // The Conversa: opened here, by the shortcut or from the tray; never by itself.
+  const talk = (
+    <Button
+      icon={<AudioLines aria-hidden className="size-4" />}
+      onClick={() => {
+        navigate({ screen: 'conversation' });
+        void api.startConversation();
+      }}
+      aria-label={t.topbar.talk}
+      className={isWide ? undefined : 'w-9 px-0'}
+    >
+      {isWide ? t.topbar.talk : null}
     </Button>
   );
 
@@ -303,6 +319,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
       <div className={cx('ml-auto flex items-center gap-2', isWide && 'min-w-0')}>
         {/* On a narrow screen there is no room: the overview says what the person is on. */}
         {isWide ? <NowBar compact={false} /> : null}
+        {isWide ? talk : <Tooltip label={t.topbar.talk}>{talk}</Tooltip>}
         {isWide ? <PickButton /> : null}
         {isWide ? capture : <Tooltip label={t.topbar.capture}>{capture}</Tooltip>}
       </div>

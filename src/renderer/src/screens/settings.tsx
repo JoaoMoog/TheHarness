@@ -462,6 +462,31 @@ function LocalAiPanel(): ReactNode {
   );
 }
 
+/** The Conversa: its questions read aloud, and an answer sent by itself when the person stops talking. */
+function ConversationPanel(): ReactNode {
+  const { api, snapshot } = useApp();
+  const ids = { read: useId(), send: useId() };
+  const settings = snapshot.settings;
+  const save = (patch: Partial<Settings['conversation']>): void => void api.saveSettings({ conversation: { ...settings.conversation, ...patch } });
+  const s = t.conversation.settings;
+  return (
+    <Panel aria-labelledby="conversation-settings-title" className="max-w-3xl divide-y divide-border">
+      <header className="px-5 pt-4 pb-3">
+        <h2 id="conversation-settings-title" className="font-heading text-base font-semibold">
+          {s.title}
+        </h2>
+        <p className="text-sm text-muted-foreground">{s.hint}</p>
+      </header>
+      <Row title={s.readAloud} hint={s.readAloudHint} titleId={ids.read}>
+        <Switch checked={settings.conversation.readAloud} onChange={(readAloud) => save({ readAloud })} labelledBy={ids.read} />
+      </Row>
+      <Row title={s.sendAlone} hint={s.sendAloneHint} titleId={ids.send}>
+        <Switch checked={settings.conversation.sendAlone} onChange={(sendAlone) => save({ sendAlone })} labelledBy={ids.send} />
+      </Row>
+    </Panel>
+  );
+}
+
 function GeneralSettings(): ReactNode {
   const { api, snapshot, features } = useApp();
   const [theme, setTheme] = useThemeChoice();
@@ -479,6 +504,7 @@ function GeneralSettings(): ReactNode {
       <CurrentTaskPanel />
       <BrainPanel />
       <LocalAiPanel />
+      <ConversationPanel />
       <VoiceTestCard />
       <CaptureTestCard />
       <Panel className="max-w-3xl divide-y divide-border">

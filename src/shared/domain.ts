@@ -911,6 +911,8 @@ export interface Settings {
   localAi: { search: boolean; gardener: boolean; voice: boolean };
   /** The Windows voice that reads aloud, by name; empty for the first Portuguese one on the computer. */
   speechVoice: string;
+  /** The Conversa: its questions read aloud, and an answer sent by itself when the person stops talking. */
+  conversation: { readAloud: boolean; sendAlone: boolean };
 }
 
 /* ------------------------------------------------------------- local AI */

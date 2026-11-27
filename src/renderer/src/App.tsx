@@ -13,6 +13,7 @@ import { navigate, useRoute } from '@/lib/router';
 import { AgentsScreen } from '@/screens/agents';
 import { BrainScreen } from '@/screens/brain';
 import { ConnectionsScreen } from '@/screens/connections';
+import { ConversationScreen } from '@/screens/conversation';
 import { InboxScreen } from '@/screens/inbox';
 import { OverviewScreen } from '@/screens/overview';
 import { PipelinesScreen } from '@/screens/pipelines';
@@ -43,6 +44,8 @@ function Screen({ route }: { route: Route }): ReactNode {
       return <ConnectionsScreen />;
     case 'settings':
       return <SettingsScreen />;
+    case 'conversation':
+      return <ConversationScreen />;
   }
 }
 

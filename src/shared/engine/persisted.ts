@@ -131,6 +131,7 @@ export const DEFAULT_SETTINGS: Settings = {
   learnFromMessages: true,
   localAi: { search: true, gardener: true, voice: true },
   speechVoice: '',
+  conversation: { readAloud: true, sendAlone: true },
 };
 
 export function emptyState(): PersistedState {
@@ -632,7 +633,14 @@ function settings(value: unknown): Settings {
     learnFromMessages: value['learnFromMessages'] !== false,
     localAi: localAiSettings(value['localAi']),
     speechVoice: text(value['speechVoice']).slice(0, 200),
+    conversation: conversationSettings(value['conversation']),
   };
+}
+
+/** The Conversa's two choices: each on unless the person turned it off. */
+function conversationSettings(value: unknown): Settings['conversation'] {
+  if (!isRecord(value)) return { ...DEFAULT_SETTINGS.conversation };
+  return { readAloud: value['readAloud'] !== false, sendAlone: value['sendAlone'] !== false };
 }
 
 /** Which parts of the local AI may work: each on unless the person turned it off. */

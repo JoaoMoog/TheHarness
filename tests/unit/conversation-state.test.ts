@@ -125,7 +125,9 @@ describe('a Conversa', () => {
     snapshot = applyUpdates(snapshot, currentTurn(snapshot)!.id, [{ kind: 'stopped', taskId: 't-101', text: 'Falta o teste.' }], 'ai', context(at(9, 35)));
     // What the data file keeps: the held note, but never the Conversa.
     const kept = toPersisted(snapshot);
-    expect(JSON.stringify(kept)).not.toContain('"conversation"');
+    expect(Object.keys(kept)).not.toContain('conversation');
+    // Not even the question asked: only the note it made, kept on its task.
+    expect(JSON.stringify(kept)).not.toContain('Vai começar por ele agora');
     expect(kept.tasks.find((each) => each.id === 't-101')?.stoppedAt).toMatchObject({ cardHeld: true });
     const reopened = releaseHeldNotes({ ...toSnapshot(kept), features: ALL_FEATURES });
     expect(find(reopened, 't-101').board?.notes?.[0]?.lines).toEqual([{ at: at(9, 35), note: 'Falta o teste.' }]);
