@@ -14,7 +14,16 @@ export interface Launched {
   dataDir: string;
   /** Everything the app has written on its terminal so far. */
   said: () => string;
+  /** What a page's Content-Security-Policy refused so far, in any of the app's windows, with the page's address. */
+  refused: () => string[];
 }
+
+/**
+ * How a window says its page's Content-Security-Policy refused something:
+ * Chromium's "… violates the following Content Security Policy directive …",
+ * and Electron's own warning about a policy that would let text run as code.
+ */
+const REFUSED_BY_THE_POLICY = /Content[ -]Security[ -]Policy/i;
 
 /**
  * Opens the built desktop app. `reader` picks how the stand-in screen reader
@@ -67,9 +76,26 @@ export async function launchApp(
   // An app that ends by itself in the middle of a test says how it ended.
   app.process().once('exit', (code, signal) => void written.push(`\n[the app ended: code ${code}, signal ${signal}]\n`));
 
+  // Every window is watched for what its page's policy refuses: the main one, the cover and the corner notice.
+  // Chromium says on the console what it kept out: a file, a style, a connection, a worker. Code it would not
+  // make from text (eval) it tells only its own tools; tests/desktop/csp.spec.ts checks that one.
+  // The main window may have loaded before the watch began; a test about its first load opens it again.
+  const refused: string[] = [];
+  const watched = new WeakSet<Page>();
+  const watch = (page: Page): void => {
+    if (watched.has(page)) return;
+    watched.add(page);
+    page.on('console', (message) => {
+      if (REFUSED_BY_THE_POLICY.test(message.text())) refused.push(`${page.url()}\n${message.text()}`);
+    });
+  };
+  app.on('window', watch);
+  for (const page of app.windows()) watch(page);
+
   const window = await app.firstWindow();
+  watch(window);
   await window.waitForSelector('h1');
-  return { app, window, dataDir, said: () => written.join('') };
+  return { app, window, dataDir, said: () => written.join(''), refused: () => [...refused] };
 }
 
 /** How long the app is given to leave when asked, before it is stopped. */
@@ -77,13 +103,18 @@ const LEAVE_MS = 10_000;
 
 /**
  * Closes the app at the end of a test, and fails the test when the app did
- * something no test should let pass: it would not leave when asked, or it
- * wrote down an error nobody expected (`unexpectedErrors: 'part of the test'`
- * is for the tests that cause one on purpose).
+ * something no test should let pass: it would not leave when asked, it wrote
+ * down an error nobody expected (`unexpectedErrors: 'part of the test'` is for
+ * the tests that cause one on purpose), or a page's Content-Security-Policy
+ * refused something (`refusedByThePolicy: 'part of the test'` is for the test
+ * that asks for what the policy forbids).
  */
 export async function closeApp(
   launched: Launched | null,
-  { unexpectedErrors = 'fail' }: { unexpectedErrors?: 'fail' | 'part of the test' } = {},
+  {
+    unexpectedErrors = 'fail',
+    refusedByThePolicy = 'fail',
+  }: { unexpectedErrors?: 'fail' | 'part of the test'; refusedByThePolicy?: 'fail' | 'part of the test' } = {},
 ): Promise<void> {
   if (!launched) return;
   // A test that failed is easier to understand with what the window showed when it did.
@@ -111,6 +142,10 @@ export async function closeApp(
   if (!left) throw new Error(`the app did not leave within ${LEAVE_MS} ms of being asked to, and was stopped\n${tail}`);
   if (unexpectedErrors === 'fail' && said.includes(UNEXPECTED_ERROR_MARK)) {
     throw new Error(`the app wrote down an error nobody expected\n${said.slice(said.indexOf(UNEXPECTED_ERROR_MARK)).slice(0, 4000)}`);
+  }
+  const refused = launched.refused();
+  if (refusedByThePolicy === 'fail' && refused.length > 0) {
+    throw new Error(`a page's Content-Security-Policy refused something\n${refused.join('\n\n').slice(0, 4000)}`);
   }
 }
 

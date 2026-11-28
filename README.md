@@ -857,6 +857,14 @@ Três ideias sustentam o resto:
   licença do shadcn/ui para a pasta `resources\licencas` do app instalado.
 - **A janela não tem acesso ao computador.** Ela roda isolada (`sandbox`,
   `contextIsolation`) e fala com o resto do app só pela ponte em `src/preload/`.
+- **Cada página diz o que pode carregar.** As três páginas da janela
+  (`src/renderer/*.html`) trazem uma Content-Security-Policy: só os scripts,
+  estilos e letras do próprio app, os prints (`harness-img:`) e imagens `data:`.
+  Nada de `eval`, WebAssembly, `blob:` ou endereço de fora, e a página não abre
+  conexão nenhuma. No `npm run dev`, e só nele, o `scripts/vite-csp.ts` libera a
+  conexão com o servidor local (a recarga automática) e o worker `blob:` com que
+  o Vite espera o servidor voltar. O `tests/unit/csp.test.ts` confere a regra, e
+  os testes do app de verdade falham se alguma página recusar alguma coisa.
 - **Pegar uma mensagem não instala nada no Teams.** O app cobre a tela com uma
   camada transparente, recebe um clique, tira o print e pergunta ao Windows o
   que há naquele ponto, pela mesma porta que os leitores de tela usam (UI
