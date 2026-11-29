@@ -7,6 +7,10 @@ Homologação e Produção sem erro, e deixa ver e rodar as pipelines.
 É um aplicativo de computador (Electron). A mesma interface também abre no
 navegador.
 
+**Para quem vai usar:** o [guia rápido](docs/guia.html) explica, em linguagem
+simples e com os prints das telas, para que o app serve, como funciona, o que
+configurar, como instalar e como testar. Abra o arquivo no navegador.
+
 ## Em que pé está
 
 O app está sendo feito em rodadas pequenas, cada uma para você testar.
@@ -817,6 +821,7 @@ tests/eval/     A Prova do Cérebro e a Prova da voz, com os modelos de verdade
 tests/ui/       Testes das telas, no navegador (com exemplo e sem conexão)
 tests/desktop/  Testes que abrem o app de verdade
 tests/win/      Testes que só rodam no Windows, com o leitor de verdade
+docs/           O guia rápido para quem vai usar (guia.html) e os prints das telas
 ```
 
 Três ideias sustentam o resto:
@@ -982,7 +987,11 @@ Três ideias sustentam o resto:
 ## O que havia aqui antes
 
 Este repositório foi recomeçado do zero. O TheHarness antigo e as outras pastas
-continuam no histórico do git e na branch `main`.
+continuam no histórico do git e na tag `arquivo/main-antes-do-app`. O que só
+existia em outras branches ficou nas tags `arquivo/feat-claude-code-target` (o
+Claude Code como terceiro alvo do TheHarness antigo) e
+`arquivo/ccr-eb78f92e-v2jlnn` (o motion graphics do app Aval). Hoje o
+repositório tem uma branch só, a `main`.
 
 Se o TheHarness antigo estiver ligado aos seus repositórios de trabalho, desfaça
 a ligação com a versão antiga antes de trocar: `node bin/harness.mjs unlink --all`.
