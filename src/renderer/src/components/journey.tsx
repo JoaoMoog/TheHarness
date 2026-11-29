@@ -6,7 +6,7 @@ import { buildRoute, currentStop } from '@shared/rules/route';
 import type { RouteDetail, RouteStep } from '@shared/rules/route';
 import { t } from '@/textos';
 
-/** The sentence that goes with a stop: why the task is still there. */
+/** A frase que acompanha uma parada: por que a tarefa ainda está ali. */
 export function routeDetailText(detail: RouteDetail, now: Date): string {
   switch (detail.kind) {
     case 'nothing-yet':
@@ -38,7 +38,7 @@ export function routeDetailText(detail: RouteDetail, now: Date): string {
   }
 }
 
-/** One line saying where the task is on its way: "Homologação · cliente testando". */
+/** Uma linha dizendo onde a tarefa está no caminho: "Homologação · cliente testando". */
 export function whereItIs(task: Task, now: Date): string {
   const route = buildRoute(task);
   const stop = currentStop(route);
@@ -56,8 +56,8 @@ function StopMark({ step }: { step: RouteStep }): ReactNode {
 }
 
 /**
- * The route to production drawn as a line with five stops. Green is done,
- * amber is waiting on something, red needs the person.
+ * O caminho até a produção, desenhado como uma linha com cinco paradas. Verde é
+ * feito, âmbar está esperando alguma coisa, vermelho precisa da pessoa.
  */
 export function RouteLine({ task, now }: { task: Task; now: Date }): ReactNode {
   const route = buildRoute(task);
@@ -85,7 +85,7 @@ export function RouteLine({ task, now }: { task: Task; now: Date }): ReactNode {
   );
 }
 
-/** The same route as five small dots, for cards and tables. */
+/** O mesmo caminho como cinco pontinhos, para cartões e tabelas. */
 export function RouteDots({ task, now }: { task: Task; now: Date }): ReactNode {
   const route = buildRoute(task);
   return (

@@ -12,7 +12,7 @@ export function RunStatusPill({ status }: { status: RunStatus }): ReactNode {
   return <Pill tone={RUN_TONE[status]}>{t.pipelines.status[status]}</Pill>;
 }
 
-/** How a pipeline works: its stages in order, each with its plain name. */
+/** Como uma pipeline funciona: as etapas em ordem, cada uma com o seu nome simples. */
 export function StageFlow({ stages }: { stages: readonly PipelineStage[] }): ReactNode {
   return (
     <ol className="flex flex-wrap items-stretch gap-y-2">
@@ -34,7 +34,7 @@ export function StageFlow({ stages }: { stages: readonly PipelineStage[] }): Rea
   );
 }
 
-/** One run as a strip of segments, one per stage. */
+/** Uma execução como uma faixa de segmentos, um por etapa. */
 export function StageBar({ pipeline, run }: { pipeline: Pipeline; run: PipelineRun }): ReactNode {
   const summary = pipeline.stages
     .map((stage) => `${stage.label}: ${t.pipelines.stageState[run.stages[stage.id] ?? 'skipped']}`)

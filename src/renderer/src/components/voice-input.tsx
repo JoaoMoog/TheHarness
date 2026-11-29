@@ -11,29 +11,29 @@ import type { Listening } from '@/lib/voice-capture';
 import { t } from '@/textos';
 
 /**
- * "Falar": opens the microphone only while "Ouvindo…" is on the screen,
- * stops when the person stops talking (or presses Parar or Esc), and hands
- * over what was said as text. Problems are said here, in plain words.
+ * "Falar": abre o microfone só enquanto "Ouvindo…" está na tela, para quando a
+ * pessoa para de falar (ou aperta Parar ou Esc) e entrega o que foi dito como
+ * texto. Os problemas são ditos aqui, em palavras simples.
  *
- * The microphone is let go if the window is hidden or the screen changes, and
- * whatever was being heard is dropped.
+ * O microfone é liberado se a janela é escondida ou a tela muda, e o que estava
+ * sendo ouvido é descartado.
  */
 
 type Stage = 'idle' | 'opening' | 'listening' | 'understanding';
 
 export interface VoiceInputProps {
-  /** What was said, as text, once understood. */
+  /** O que foi dito, como texto, depois de entendido. */
   onHeard(heard: { text: string; seconds: number }): void;
-  /** While the microphone or the voice is at work: the screen can hold its other buttons meanwhile. */
+  /** Enquanto o microfone ou a voz está trabalhando: a tela pode segurar os outros botões nesse meio-tempo. */
   onWorking?(working: boolean): void;
   disabled?: boolean;
-  /** The words on the button: "Falar" by default. */
+  /** As palavras no botão: "Falar", se nada for dito. */
   label?: string;
-  /** Starts listening by itself, a moment after it appears (the Conversa, after reading the question aloud). */
+  /** Começa a escutar sozinho, um instante depois de aparecer (a Conversa, depois de ler a pergunta em voz alta). */
   autoStart?: boolean;
 }
 
-/** How full the level bar is for a level: the room barely moves it, a voice fills half or more. */
+/** Quanto a barra de nível enche para um nível: o som da sala quase não a mexe, uma voz enche metade ou mais. */
 const levelPercent = (level: number): number => Math.round(Math.min(1, Math.sqrt(Math.max(0, level) / 0.25)) * 100);
 
 export function VoiceInput({ onHeard, onWorking, disabled = false, label = t.voice.talk, autoStart = false }: VoiceInputProps): ReactNode {
@@ -42,11 +42,11 @@ export function VoiceInput({ onHeard, onWorking, disabled = false, label = t.voi
   const [trouble, setTrouble] = useState<string | null>(null);
   const [level, setLevel] = useState(0);
   const listening = useRef<Listening | null>(null);
-  /** Set when what is being heard must be dropped: the window was hidden or the screen changed. */
+  /** Definido quando o que está sendo ouvido deve ser descartado: a janela foi escondida ou a tela mudou. */
   const dropped = useRef(false);
   const mounted = useRef(false);
   const working = stage !== 'idle';
-  // The latest callbacks, without starting the microphone over when the screen draws again.
+  // Os callbacks mais recentes, sem recomeçar o microfone quando a tela é desenhada de novo.
   const handlers = useRef({ onHeard, onWorking });
   handlers.current = { onHeard, onWorking };
 
@@ -60,7 +60,7 @@ export function VoiceInput({ onHeard, onWorking, disabled = false, label = t.voi
     };
   }, [api]);
 
-  // The moment after it appears, when asked to: the person opened the Conversa to talk.
+  // Logo depois de aparecer, quando pedido: a pessoa abriu a Conversa para falar.
   const startedAlone = useRef(false);
   useEffect(() => {
     if (!autoStart || disabled || startedAlone.current) return;
@@ -71,7 +71,7 @@ export function VoiceInput({ onHeard, onWorking, disabled = false, label = t.voi
     return () => clearTimeout(timer);
   }, [autoStart, disabled]);
 
-  /** Parar: stop listening and keep what was said, or stop turning it into text. */
+  /** Parar: para de escutar e fica com o que foi dito, ou para de transformar isso em texto. */
   function stop(): void {
     if (listening.current) listening.current.stop();
     else if (stage === 'understanding') void api.cancelTranscription();
@@ -100,7 +100,7 @@ export function VoiceInput({ onHeard, onWorking, disabled = false, label = t.voi
     };
   }, [working, api]);
 
-  /** Told right away, not after the next drawing: the screen may take this button away with what was heard. */
+  /** Avisado na hora, e não depois do próximo desenho: a tela pode tirar este botão junto com o que foi ouvido. */
   function end(problem: string | null): void {
     listening.current = null;
     handlers.current.onWorking?.(false);
@@ -204,8 +204,8 @@ export function VoiceInput({ onHeard, onWorking, disabled = false, label = t.voi
 }
 
 /**
- * Why the microphone did not open. A refusal from Windows can look like a
- * busy microphone to the page, so Windows is asked (in the app only).
+ * Por que o microfone não abriu. Uma recusa do Windows pode parecer, para a
+ * página, um microfone ocupado, então o Windows é consultado (só no app).
  */
 async function micTrouble(error: unknown): Promise<MicProblem> {
   const problem = error instanceof MicError ? error.problem : 'other';

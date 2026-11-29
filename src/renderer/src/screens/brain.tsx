@@ -15,17 +15,17 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 /**
- * The second brain: what the AI knows about the person's work. It fills
- * itself (the agents' changes are in "Aprendi esta semana", each with
- * Desfazer), asks the person only what it cannot decide ("Para conferir"),
- * and every note can be read, changed, removed or brought back. Only the
- * notes that match a request go with it to the AI.
+ * O Cérebro (segundo cérebro): o que a IA sabe sobre o trabalho da pessoa. Ele
+ * se preenche sozinho (as mudanças dos agentes estão em "Aprendi esta semana",
+ * cada uma com Desfazer), pergunta à pessoa só o que não consegue decidir
+ * ("Para conferir"), e toda nota pode ser lida, mudada, removida ou trazida de
+ * volta. Só as notas que combinam com um pedido vão com ele para a IA.
  */
 
 const KINDS: readonly NoteKind[] = ['where', 'how-it-works', 'how-to', 'careful', 'who', 'preference'];
 const shortOf = (text: string): string => (text.length > 60 ? `${text.slice(0, 57)}…` : text);
 
-/** A panel's title, with a line under it saying what it is for. */
+/** O título de um painel, com uma linha embaixo dizendo para que ele serve. */
 function Heading({ id, title, intro }: { id: string; title: string; intro: string }): ReactNode {
   return (
     <header className="border-b border-border px-5 pt-4 pb-3">
@@ -37,7 +37,7 @@ function Heading({ id, title, intro }: { id: string; title: string; intro: strin
   );
 }
 
-/* -------------------------------------------------------------- one note */
+/* -------------------------------------------------------------- uma nota */
 
 function NoteItem({ note }: { note: BrainNote }): ReactNode {
   const { api, snapshot, now, open, notify } = useApp();
@@ -111,9 +111,9 @@ function NoteItem({ note }: { note: BrainNote }): ReactNode {
   );
 }
 
-/* ------------------------------------------------------------- to settle */
+/* --------------------------------------------------------- para conferir */
 
-/** What the brain cannot decide by itself, a few at a time, each settled with one click. */
+/** O que o Cérebro não consegue decidir sozinho, poucos de cada vez, cada um resolvido com um clique. */
 function ReviewPanel(): ReactNode {
   const { api, snapshot, notify } = useApp();
   const titleId = useId();
@@ -178,12 +178,12 @@ function ReviewPanel(): ReactNode {
   );
 }
 
-/* ------------------------------------------------------ what it learned */
+/* --------------------------------------------------- o que ele aprendeu */
 
-/** The words of the note a change is about. */
+/** As palavras da nota de que trata uma mudança. */
 const wordsOf = (event: BrainEvent): string | undefined => event.after?.text ?? event.before?.text ?? event.text;
 
-/** What the agents did by themselves this week, each with Desfazer; what they left out, folded away. */
+/** O que os agentes fizeram sozinhos nesta semana, cada coisa com Desfazer; o que deixaram de fora, recolhido. */
 function LearnedPanel(): ReactNode {
   const { api, snapshot, now, notify } = useApp();
   const titleId = useId();
@@ -256,7 +256,7 @@ function LearnedPanel(): ReactNode {
   );
 }
 
-/* ------------------------------------------------------------- the notes */
+/* -------------------------------------------------------------- as notas */
 
 type Shelf = 'in-use' | 'resting';
 
@@ -377,7 +377,7 @@ export function BrainScreen(): ReactNode {
   );
 }
 
-/** Writes a note by hand, or changes one. */
+/** Escreve uma nota à mão, ou muda uma. */
 export function TeachDialog({ noteId, systemId }: { noteId?: string; systemId?: string }): ReactNode {
   const { api, snapshot, close, notify } = useApp();
   const formId = useId();

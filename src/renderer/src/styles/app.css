@@ -2,16 +2,16 @@
 @import 'tw-animate-css';
 
 /*
- * Layout: a calm control desk. A quiet rail on the left names the places, a
- * strip on top holds the context (which system, search, jot down a request),
- * and one reading column opens every screen with the summary before the detail.
- * A task's journey is drawn as a transit line with stops.
+ * Layout: uma mesa de controle calma. Um trilho discreto à esquerda dá nome aos
+ * lugares, uma faixa no topo guarda o contexto (qual sistema, busca, anotar um
+ * pedido), e uma coluna de leitura abre cada tela com o resumo antes do detalhe.
+ * O caminho de uma tarefa é desenhado como uma linha de metrô com paradas.
  *
- * Colour: a light, quiet surface in blue-tinted neutrals, with one strong
- * blue for what can be done (buttons, links, the place you are in, focus)
- * and a ramp of blues for charts. Navy text instead of black. Green, amber
- * and red are reserved for state and never used for decoration. The dark
- * theme sits on navy, not black.
+ * Cor: uma superfície clara e calma em neutros puxados para o azul, com um azul
+ * forte para o que dá para fazer (botões, links, o lugar onde você está, foco)
+ * e uma escala de azuis para gráficos. Texto azul-marinho em vez de preto.
+ * Verde, âmbar e vermelho ficam reservados para estado e nunca são usados como
+ * enfeite. O tema escuro fica sobre azul-marinho, não sobre preto.
  */
 
 :root {
@@ -70,8 +70,8 @@
   --gutter-end: max(16px, env(safe-area-inset-right, 0px));
 }
 
-/* The two dark blocks below must stay identical: the first follows the system,
-   the second lets an explicit choice win. tests/unit/shared.test.ts checks it. */
+/* Os dois blocos escuros abaixo precisam continuar idênticos: o primeiro segue o
+   sistema, o segundo deixa uma escolha explícita vencer. tests/unit/shared.test.ts confere. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
@@ -176,8 +176,8 @@
   --backdrop: rgb(2 6 14 / 0.65);
 }
 
-/* Only the app's own colours exist as utilities, so a screen cannot reach for
-   a literal colour that reads in one theme only. The names are shadcn/ui's. */
+/* Só as cores do próprio app existem como utilitários, para uma tela não poder
+   usar uma cor literal que só funciona num tema. Os nomes são os do shadcn/ui. */
 @theme {
   --color-*: initial;
 }
@@ -227,7 +227,7 @@
   --font-heading: 'Manrope Variable', 'Manrope', 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
 
-  /* Sizes beyond Tailwind's: a caption between xs and sm, and the screen title. */
+  /* Tamanhos além dos do Tailwind: uma legenda entre xs e sm, e o título da tela. */
   --text-caption: 0.8125rem;
   --text-caption--line-height: 1.25rem;
   --text-title: 1.625rem;
@@ -235,7 +235,7 @@
   --text-title--letter-spacing: -0.02em;
   --text-title--font-weight: 700;
 
-  /* Corners: 8px on cards and dialogs' parts, 6px on controls, 4px on the smallest things. */
+  /* Cantos: 8px nos cartões e nas partes dos diálogos, 6px nos controles, 4px nas coisas menores. */
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -247,8 +247,9 @@
 }
 
 /*
- * The page itself is styled outside any layer on purpose: a host page may
- * bring its own unlayered `body` rule, and a layered one would lose to it.
+ * A página em si é estilizada fora de qualquer camada de propósito: uma página
+ * hospedeira pode trazer a sua própria regra de `body` sem camada, e uma regra
+ * numa camada perderia para ela.
  */
 
 html,
@@ -269,9 +270,9 @@ body {
 }
 
 /*
- * The corner notice is a window with nothing in it but one card: the page is
- * see-through and only as tall as the card, with room around it for the
- * card's shadow (kept short, so it fits in the window).
+ * O aviso do canto é uma janela que só tem um cartão: a página é transparente
+ * e só tem a altura do cartão, com espaço em volta para a sombra dele (curta,
+ * para caber na janela).
  */
 .notice-page,
 .notice-page body,
@@ -292,8 +293,8 @@ body {
 }
 
 /*
- * Everything below lives in a cascade layer. Styles outside a layer would
- * silently beat every utility class, whatever the selector.
+ * Tudo daqui para baixo fica numa camada de cascata. Estilos fora de uma camada
+ * venceriam em silêncio todas as classes utilitárias, qualquer que fosse o seletor.
  */
 
 @layer base {
@@ -306,7 +307,7 @@ body {
     text-wrap: balance;
   }
 
-  /* Figures line up in columns wherever numbers are compared. */
+  /* Os algarismos se alinham em colunas onde quer que números sejam comparados. */
   :where(table, time, output, kbd, [data-slot='badge']) {
     font-variant-numeric: tabular-nums;
   }
@@ -322,24 +323,24 @@ body {
     color: var(--foreground);
   }
 
-  /* One focus outline everywhere, visible in both themes and never on mouse clicks. */
+  /* Um só contorno de foco em todo lugar, visível nos dois temas e nunca em cliques do mouse. */
   :where(a, button, input, select, textarea, summary, [tabindex], [role='tab'], [role='switch'], [role='checkbox']):focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
 
-  /* Fields draw the ring over their own edge, so it reads as one line, not two. */
+  /* Os campos desenham o anel sobre a própria borda, para ele parecer uma linha só, e não duas. */
   :where(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select):focus-visible {
     outline-offset: -1px;
   }
 
-  /* Links and disclosure lines have no corners of their own; the outline gets some. */
+  /* Links e linhas que abrem detalhes não têm cantos próprios; o contorno ganha alguns. */
   :where(a, summary):focus-visible {
     border-radius: 4px;
   }
 
-  /* A screen title receives focus only so assistive technology announces the
-     new screen; nobody acts on it, so it shows no ring. */
+  /* O título de uma tela recebe o foco só para as tecnologias assistivas
+     anunciarem a tela nova; ninguém age sobre ele, então ele não mostra anel. */
   [data-screen-title]:focus-visible {
     outline: none;
   }
@@ -368,7 +369,7 @@ body {
 }
 
 @layer components {
-  /* ----------------------------------------------------------- dialogs */
+  /* ---------------------------------------------------------- diálogos */
 
   dialog.sheet[open] {
     display: flex;
@@ -393,7 +394,7 @@ body {
     }
   }
 
-  /* -------------------------------------- navigation on narrow screens */
+  /* -------------------------------------- navegação em telas estreitas */
 
   .places[popover] {
     position: fixed;
@@ -416,7 +417,7 @@ body {
     background: var(--backdrop);
   }
 
-  /* ----------------------------------------- the route to production */
+  /* ---------------------------------------- o caminho até a produção */
 
   .route-frame {
     container-type: inline-size;
@@ -443,7 +444,7 @@ body {
     text-align: center;
   }
 
-  /* The track runs from the edge of one stop to the edge of the next. */
+  /* O trilho vai da borda de uma parada até a borda da próxima. */
   .route > li + li::before {
     content: '';
     position: absolute;
@@ -488,7 +489,7 @@ body {
     color: var(--card);
   }
 
-  /* Where five stops do not fit side by side, the line runs downwards instead. */
+  /* Onde cinco paradas não cabem lado a lado, a linha corre para baixo. */
   @container (max-width: 32rem) {
     .route:not([data-size='small']) {
       grid-auto-flow: row;
@@ -531,7 +532,7 @@ body {
     }
   }
 
-  /* A compact version for cards: stops only, no labels. */
+  /* Uma versão compacta para cartões: só as paradas, sem rótulos. */
   .route[data-size='small'] {
     --stop: 0.75rem;
     grid-auto-columns: max-content;
@@ -552,12 +553,12 @@ body {
     border-width: 1.5px;
   }
 
-  /* ------------------------------------------------------------ cards */
+  /* ---------------------------------------------------------- cartões */
 
   /*
-   * A card that opens something and also carries its own button. Only the
-   * title is a link; its hit area is stretched over the whole card, and the
-   * other controls sit above it so they keep working.
+   * Um cartão que abre alguma coisa e também tem o seu próprio botão. Só o
+   * título é um link; a área de clique dele se estende pelo cartão inteiro, e os
+   * outros controles ficam por cima dela para continuarem funcionando.
    */
   .card:has(a.card-link) {
     position: relative;
@@ -574,7 +575,7 @@ body {
     z-index: 1;
   }
 
-  /* Focus is drawn on the card, where the click lands, not on the title alone. */
+  /* O foco é desenhado no cartão, onde o clique cai, e não só no título. */
   .card a.card-link:focus-visible {
     outline: none;
   }
@@ -584,7 +585,7 @@ body {
     outline-offset: 2px;
   }
 
-  /* ------------------------------------------------- pipeline stages */
+  /* ---------------------------------------------- etapas da pipeline */
 
   .stage-bar {
     display: flex;
@@ -622,7 +623,7 @@ body {
     }
   }
 
-  /* ----------------------------------------------------------- meter */
+  /* --------------------------------------------------------- medidor */
 
   .meter {
     block-size: 8px;
@@ -638,9 +639,9 @@ body {
     background: var(--primary);
   }
 
-  /* --------------------------------------------------------- gutters */
+  /* --------------------------------------------------------- margens */
 
-  /* Text and controls keep clear of the screen edge, and of a phone's side bar. */
+  /* Texto e controles ficam longe da borda da tela e da barra lateral de um celular. */
   .gutter {
     padding-inline-start: var(--gutter-start);
     padding-inline-end: var(--gutter-end);
@@ -679,7 +680,7 @@ body {
   }
 }
 
-/* -------------------------------------------------------- screen change */
+/* -------------------------------------------------------- troca de tela */
 
 @media (prefers-reduced-motion: no-preference) {
   ::view-transition-old(root),
@@ -689,7 +690,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* Dialogs, menus and tooltips appear at once. */
+  /* Diálogos, menus e dicas aparecem na hora. */
   [data-state] {
     animation: none !important;
   }

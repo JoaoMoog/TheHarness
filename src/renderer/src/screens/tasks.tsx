@@ -37,7 +37,7 @@ export function DuePill({ dueOn, now }: { dueOn: string; now: Date }): ReactNode
   );
 }
 
-/** Marks a task that should jump the queue. */
+/** Marca uma tarefa que deve furar a fila. */
 export function UrgentMark(): ReactNode {
   return (
     <span className="inline-flex shrink-0 items-center gap-1 text-caption font-medium text-foreground">
@@ -47,7 +47,7 @@ export function UrgentMark(): ReactNode {
   );
 }
 
-/** Who asked, as initials; the full name is read out, and shown on the task's own screen. */
+/** Quem pediu, como iniciais; o nome completo é lido em voz alta e aparece na tela da própria tarefa. */
 function Requester({ name }: { name: string }): ReactNode {
   return (
     <span className="inline-flex shrink-0">
@@ -64,7 +64,7 @@ function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem
   const waiting = task.stage === 'todo';
   const pending = openPendingCount(snapshot, task.id);
   const labelled = task.cardId !== undefined || (showSystem && system !== undefined);
-  // A task that follows a card moves in Azure, until the app can move cards itself.
+  // Uma tarefa que acompanha um card anda no Azure, até o app conseguir mover cards sozinho.
   const followsAzure = task.card !== undefined && !features.cardsMove;
 
   const finished = (): void => notify(pending > 0 ? t.local.finishedWithPending(pending) : t.local.finished);
@@ -77,7 +77,7 @@ function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem
         'has-[.card-link:hover]:border-border-strong has-[.card-link:hover]:shadow-sm',
       )}
     >
-      {/* The line above the title is for the card number and the system. With neither, who asked sits beside the title. */}
+      {/* A linha acima do título é para o número do card e o sistema. Sem nenhum dos dois, quem pediu fica ao lado do título. */}
       {labelled ? (
         <header className="flex min-h-6 items-center gap-2">
           {task.cardId === undefined ? null : <Code className="shrink-0 whitespace-nowrap text-muted-foreground">{task.cardId}</Code>}
@@ -105,7 +105,7 @@ function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem
           <p className="text-caption leading-snug text-muted-foreground">{whereItIs(task, now)}</p>
         </div>
       ) : task.stoppedAt ? (
-        // With no way up to show, the card says the most useful thing it knows: where the person stopped.
+        // Sem caminho de subida para mostrar, o cartão diz a coisa mais útil que sabe: o "onde parei".
         <p className="line-clamp-3 text-caption leading-snug text-muted-foreground">“{task.stoppedAt.note}”</p>
       ) : null}
 
@@ -132,14 +132,14 @@ function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem
           {t.tasks.start}
         </Button>
       ) : features.pipelines ? null : (
-        // Without pipelines nothing else can tell that the task is over.
+        // Sem pipelines, nada mais consegue dizer que a tarefa acabou.
         <ConcludeButton task={task} size="sm" className="w-full" onDone={finished} />
       )}
     </article>
   );
 }
 
-/** A dot that tells the columns apart at a glance; the name still says which is which. */
+/** Um ponto que diferencia as colunas numa olhada; o nome continua dizendo qual é qual. */
 const STAGE_DOT: Record<Exclude<TaskStage, 'done'>, string> = {
   todo: 'border-[1.5px] border-input',
   doing: 'bg-primary',
@@ -189,7 +189,7 @@ function Column({
   );
 }
 
-/** "Atualizar cards": reads the person's cards from Azure now, instead of waiting for the next check. */
+/** "Atualizar cards": lê agora os cards da pessoa no Azure, em vez de esperar a próxima verificação. */
 function RefreshCards(): ReactNode {
   const { api, notify } = useApp();
   const [busy, setBusy] = useState(false);
@@ -202,7 +202,7 @@ function RefreshCards(): ReactNode {
       const arrived = api.getSnapshot().tasks.filter((task) => !before.has(task.id) && task.card?.arrivedAt).length;
       notify(arrived > 0 ? t.cards.newOnes(arrived) : t.cards.refreshed);
     } catch {
-      // What went wrong shows on the Azure connection.
+      // O que deu errado aparece na conexão do Azure.
     } finally {
       setBusy(false);
     }
@@ -222,7 +222,7 @@ export function TasksScreen(): ReactNode {
   const open = tasks.filter((task) => task.stage !== 'done');
   const limit = snapshot.settings.maxTasksInProgress;
   const stages = boardStages(features);
-  // A task somewhere on the way up, seen while that way cannot be shown, is still being done.
+  // Uma tarefa em algum ponto do caminho da subida, vista enquanto esse caminho não pode ser mostrado, ainda está sendo feita.
   const columnOf = (task: Task): TaskStage =>
     task.stage === 'done' || stages.includes(task.stage) ? task.stage : 'doing';
   const inStage = (stage: TaskStage): Task[] => tasks.filter((task) => columnOf(task) === stage).sort(byUrgency);
@@ -238,7 +238,7 @@ export function TasksScreen(): ReactNode {
         intro={
           <>
             {t.tasks.count(open.length)}
-            {/* When the cards were last read from Azure, where cards come in. */}
+            {/* Quando os cards foram lidos do Azure pela última vez, onde há cards. */}
             {features.cards && readAt ? <span className="block text-caption">{t.cards.checked(timeAgo(readAt, now))}</span> : null}
           </>
         }
@@ -261,7 +261,7 @@ export function TasksScreen(): ReactNode {
               ) : undefined
             }
             footer={
-              // What is still a loose request is the next thing to land in this column.
+              // O que ainda é um pedido solto é a próxima coisa a cair nesta coluna.
               stage === 'todo' && requests > 0 ? (
                 <a
                   href={hrefFor({ screen: 'inbox' })}

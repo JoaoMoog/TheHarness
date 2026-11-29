@@ -1,15 +1,15 @@
-"""Makes the tiny model the local-AI tests load: a real GGUF file that the
-engine (llama.cpp, through node-llama-cpp) accepts, small enough to keep in the
-repository (about 200 KB).
+"""Gera o modelo minúsculo que os testes da IA local carregam: um arquivo GGUF de
+verdade, que o motor (llama.cpp, pelo node-llama-cpp) aceita, pequeno o bastante
+para ficar no repositório (uns 200 KB).
 
-It knows nothing: its weights are random, from a fixed seed. The tests only
-check that it loads, that an answer held to a JSON format is valid JSON, and
-that an embedding has the right length; never what it says.
+Ele não sabe nada: os pesos são aleatórios, a partir de uma semente fixa. Os
+testes só conferem que ele carrega, que uma resposta presa a um formato JSON é um
+JSON válido e que um embedding tem o tamanho certo; nunca o que ele diz.
 
     python3 -m venv .venv-gguf && .venv-gguf/bin/pip install gguf==0.17.1 numpy
     .venv-gguf/bin/python -I scripts/make-tiny-gguf.py tests/fixtures/tiny.gguf
 
-Run again with the same versions, it writes the same bytes.
+Rodando de novo com as mesmas versões, ele grava os mesmos bytes.
 """
 
 import sys
@@ -23,8 +23,8 @@ FEED_FORWARD = 128
 HEADS = 4
 CONTEXT = 2048
 
-# The chat format of Qwen and of many small models (ChatML), so the engine
-# picks the same kind of chat wrapper it picks for the real models.
+# O formato de conversa do Qwen e de muitos modelos pequenos (ChatML), para que o
+# motor escolha o mesmo tipo de chat wrapper que escolhe para os modelos de verdade.
 CHATML = (
     "{% for message in messages %}"
     "{{'<|im_start|>' + message['role'] + '\n' + message['content'] + '<|im_end|>' + '\n'}}"
@@ -34,8 +34,9 @@ CHATML = (
 
 
 def vocabulary():
-    """SentencePiece pieces: unknown, start, end, the 256 bytes (so any text,
-    and any JSON, can be written), then the word-start mark and printable ASCII."""
+    """Peças do SentencePiece: desconhecido, início, fim, os 256 bytes (para dar
+    para escrever qualquer texto e qualquer JSON), depois a marca de início de
+    palavra e o ASCII imprimível."""
     tokens, scores, kinds = [], [], []
 
     def add(text, score, kind):
@@ -82,7 +83,7 @@ def main(path):
     writer.add_add_eos_token(False)
     writer.add_chat_template(CHATML)
 
-    # numpy shapes are the reverse of the engine's: (rows, columns) = (ne1, ne0).
+    # Os shapes do numpy são o contrário dos do motor: (rows, columns) = (ne1, ne0).
     def weights(name, rows, columns):
         writer.add_tensor(name, (rng.standard_normal((rows, columns)) * 0.02).astype(np.float16))
 

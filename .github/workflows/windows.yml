@@ -1,9 +1,9 @@
 name: windows
 
-# Builds the Windows installer and checks, on a real Windows desktop, the parts
-# that only exist there: the screen reader, the print and the installed program.
-# Windows machines cost more to run, so this only starts when something that
-# ends up inside the installer has changed.
+# Gera o instalador do Windows e confere, numa área de trabalho do Windows de
+# verdade, as partes que só existem lá: o leitor de tela, o print e o programa
+# instalado. Máquinas Windows custam mais para rodar, então isto só começa quando
+# muda algo que vai parar dentro do instalador.
 on:
   push:
     branches: [main, 'ccr-**']
@@ -46,9 +46,9 @@ jobs:
       - name: Build the screen reader
         run: npm run build:reader
       - run: npm run build
-      # The local AI's engine needs the Visual C++ runtime. It goes in next to the
-      # engine, so a computer without it (and a person without administrator
-      # rights to install it) still runs it.
+      # O motor da IA local precisa do runtime do Visual C++. Ele vai junto do
+      # motor, para que um computador sem ele (e uma pessoa sem permissão de
+      # administrador para instalá-lo) ainda consiga rodar o motor.
       - name: Copy the C++ runtime next to the local AI's engine
         shell: pwsh
         run: |
@@ -60,14 +60,14 @@ jobs:
           Get-ChildItem resources/vcruntime | ForEach-Object { '{0} {1}' -f $_.Name, $_.VersionInfo.FileVersion }
       - name: Build the installer
         run: npx electron-builder --win nsis --x64 --publish never
-      # The voice's check hears the test sentence with whisper.cpp's tiny model (43.5 MB,
-      # checked byte for byte). It is only for this check: the app never ships it.
+      # A verificação da voz ouve a frase de teste com o modelo minúsculo do whisper.cpp (43,5 MB,
+      # conferido byte a byte). Ele serve só para esta verificação: o app nunca o inclui.
       - name: Download the tiny speech model
         run: node scripts/voz-modelo-teste.mjs "${{ runner.temp }}/voz"
-      # The local AI's own process starts, loads its engine from outside the app
-      # archive with the C++ runtime next to it, and the tiny test model answers once.
-      # The voice's own process loads the speech engine from resources\voz and the
-      # tiny speech model turns the test sentence into text.
+      # O processo à parte da IA local sobe, carrega o motor de fora do pacote do app,
+      # com o runtime do C++ ao lado, e o modelo de teste minúsculo responde uma vez.
+      # O processo à parte da voz carrega o motor de voz de resources\voz, e o modelo
+      # de voz minúsculo transforma a frase de teste em texto.
       - name: The packaged program opens, with the AI library, the local AI and the voice inside
         shell: pwsh
         run: |
@@ -95,7 +95,7 @@ jobs:
           HARNESS_EXE: release/win-unpacked/Harness.exe
           HARNESS_LOCAL_AI_SELFTEST: ${{ github.workspace }}\tests\fixtures\tiny.gguf
           HARNESS_VOICE_SELFTEST: ${{ runner.temp }}\voz\ggml-tiny-q8_0.bin
-      # The AI engine (about 370 MB) is downloaded on first use, never shipped.
+      # O motor da IA (uns 370 MB) é baixado no primeiro uso, nunca vai no instalador.
       - name: The installer leaves the AI engine out
         shell: pwsh
         run: |
@@ -104,7 +104,7 @@ jobs:
           if ($outside -or $inside) { $outside; $inside; throw 'the AI engine is inside the installer' }
           $library = node node_modules/@electron/asar/bin/asar.js list release/win-unpacked/resources/app.asar | Select-String '@microsoft[\\/]copilot-sdk[\\/]dist[\\/]index.js'
           if (-not $library) { throw 'the AI library is missing from the installer' }
-          # The local AI's engine: the processor build only, outside the archive, with the C++ runtime.
+          # O motor da IA local: só a versão para o processador, fora do arquivo compactado, com o runtime do C++.
           $engine = 'release/win-unpacked/resources/app.asar.unpacked/node_modules/@node-llama-cpp/win-x64/bins/win-x64'
           foreach ($file in 'llama-addon.node', 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
             if (-not (Test-Path "$engine/$file")) { throw "the local AI's $file is missing from the installer" }
@@ -115,8 +115,8 @@ jobs:
           foreach ($notice in 'licencas-de-terceiros.md', 'shadcn-ui.txt', 'nodejs-whisper.txt', 'whisper.cpp.txt') {
             if (-not (Test-Path "release/win-unpacked/resources/licencas/$notice")) { throw "the licence file $notice is missing from the installer" }
           }
-          # The voice: only the speech engine's native file and the test sentence, outside the archive;
-          # whisper.cpp's sources and its build tool stay out.
+          # A voz: só o arquivo nativo do motor de fala e a frase de teste, fora do arquivo compactado;
+          # as fontes do whisper.cpp e a ferramenta que as compila ficam de fora.
           foreach ($file in 'nodejs_whisper.node', 'teste.wav', 'LEIA-ME.md') {
             if (-not (Test-Path "release/win-unpacked/resources/voz/$file")) { throw "the voice's $file is missing from the installer" }
           }
@@ -130,8 +130,8 @@ jobs:
           if-no-files-found: error
           retention-days: 5
 
-      # From here on: tests. The installer above is kept even when one of them fails.
-      # They run after a failure, but not after this run was cancelled by a newer one.
+      # Daqui em diante: testes. O instalador acima fica guardado mesmo quando um deles falha.
+      # Eles rodam depois de uma falha, mas não depois que esta execução foi cancelada por uma mais nova.
       - name: The reader reads a real window
         if: ${{ !cancelled() }}
         run: npm run test:reader

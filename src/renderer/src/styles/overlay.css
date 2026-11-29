@@ -1,7 +1,7 @@
 /*
- * The click-catching layer: a see-through window over the whole display.
- * It has its own few rules on purpose. The app's stylesheet paints the page
- * background, which here would hide the very thing the person wants to click.
+ * A camada de clique: uma janela transparente sobre a tela inteira. Ela tem
+ * poucas regras próprias de propósito. A folha de estilos do app pinta o fundo
+ * da página, o que aqui esconderia justamente o que a pessoa quer clicar.
  */
 
 html,
@@ -9,7 +9,7 @@ body {
   height: 100%;
   margin: 0;
   overflow: hidden;
-  /* A light veil says "the next click is mine" without hiding what is underneath. */
+  /* Um véu leve diz "o próximo clique é meu" sem esconder o que está embaixo. */
   background: rgb(11 27 51 / 0.16);
   cursor: crosshair;
   user-select: none;
@@ -75,7 +75,7 @@ body {
   display: none !important;
 }
 
-/* Each marked message: an outline in the app's blue, with a tick in its corner. */
+/* Cada mensagem marcada: um contorno no azul do app, com um visto no canto. */
 .mark {
   position: fixed;
   box-sizing: border-box;
@@ -103,7 +103,7 @@ body {
   box-shadow: 0 0 0 2px #fff;
 }
 
-/* While the app reads what was clicked: a small dashed ring where the click landed. */
+/* Enquanto o app lê o que foi clicado: um pequeno anel tracejado onde o clique caiu. */
 .mark.reading {
   border-style: dashed;
   border-radius: 50%;

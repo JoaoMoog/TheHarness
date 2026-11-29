@@ -1,10 +1,10 @@
-// Downloads the tiny speech model the checks on GitHub use to hear the test
-// sentence end to end (whisper.cpp's ggml-tiny-q8_0.bin, 43.5 MB, MIT), at a
-// fixed revision, and checks it byte for byte. The app never ships it.
+// Baixa o modelo de voz minúsculo que as verificações no GitHub usam para ouvir a
+// frase de teste de ponta a ponta (o ggml-tiny-q8_0.bin do whisper.cpp, 43,5 MB,
+// MIT), numa revisão fixa, e confere o arquivo byte a byte. O app nunca o inclui.
 //
 //   node scripts/voz-modelo-teste.mjs <folder>
 //
-// Prints the model's path. A file already there with the right sha256 is kept.
+// Mostra o caminho do modelo. Um arquivo que já esteja lá com o sha256 certo é mantido.
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, rename, rm, stat } from 'node:fs/promises';

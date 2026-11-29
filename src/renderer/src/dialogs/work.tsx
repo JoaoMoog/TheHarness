@@ -10,7 +10,7 @@ import { navigate } from '@/lib/router';
 import { t } from '@/textos';
 import { Checkbox } from '@/components/ui/checkbox';
 
-/* ------------------------------------------------------- starting a task */
+/* ---------------------------------------------------- começar uma tarefa */
 
 function StartForm({
   task,
@@ -105,7 +105,7 @@ function StartForm({
           value={branch}
           onChange={(event) => {
             setBranch(event.target.value);
-            // The browser shows this message if the name is one git would refuse.
+            // O navegador mostra esta mensagem se o nome for um que o git recusaria.
             event.target.setCustomValidity(isValidBranchName(event.target.value.trim()) ? '' : t.start.branchInvalid);
           }}
         />
@@ -148,7 +148,7 @@ export function StartDialog({ taskId }: { taskId: string }): ReactNode {
   const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
   const system = snapshot.systems.find((candidate) => candidate.id === task?.systemId);
   const repositories = snapshot.repositories.filter((repository) => system?.repositoryIds.includes(repository.id));
-  // With a single repository there is nothing to choose; otherwise the ones the AI said to change come ticked.
+  // Com um único repositório não há o que escolher; senão, os que a IA disse para mudar já vêm marcados.
   const [selected, setSelected] = useState<string[]>(() => {
     if (repositories.length === 1) return repositories.map((repository) => repository.id);
     const pointed = new Set(
@@ -158,7 +158,7 @@ export function StartDialog({ taskId }: { taskId: string }): ReactNode {
     );
     return repositories.filter((repository) => pointed.has(repository.name)).map((repository) => repository.id);
   });
-  // A window for a task that is not there would linger unseen; let it go.
+  // Uma janela de uma tarefa que não existe ficaria aberta sem ser vista; então ela fecha.
   useEffect(() => {
     if (!task) close();
   }, [task, close]);
@@ -173,7 +173,7 @@ export function StartDialog({ taskId }: { taskId: string }): ReactNode {
       width="lg"
       footer={
         <>
-          {/* Stays in the page flow so the buttons never move under the pointer. */}
+          {/* Fica no fluxo da página para os botões nunca mudarem de lugar sob o ponteiro. */}
           <p className={cx('mr-auto text-sm text-muted-foreground', !nothingChosen && 'invisible')} aria-hidden={!nothingChosen}>
             {t.start.pickOne}
           </p>

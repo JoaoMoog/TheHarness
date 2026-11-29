@@ -5,9 +5,9 @@ import { openCaptureFolder, startCaptureTest, useCaptureTest } from '@/lib/captu
 import { t } from '@/textos';
 
 /**
- * Lets the person check, on their own computer, that picking a message from
- * the screen works: it runs a real capture and shows what came back. Only the
- * installed app can do this, so the card is not drawn in a browser.
+ * Deixa a pessoa conferir, no próprio computador, que pegar uma mensagem da
+ * tela funciona: faz uma captura de verdade e mostra o que voltou. Só o app
+ * instalado consegue fazer isso, então o cartão não é desenhado no navegador.
  */
 export function CaptureTestCard(): ReactNode {
   const { status, running, result, cancelled } = useCaptureTest();
@@ -50,7 +50,7 @@ export function CaptureTestCard(): ReactNode {
         </p>
       ) : null}
 
-      {/* Always on the page, so what arrives is announced. */}
+      {/* Sempre na página, para o que chegar ser anunciado. */}
       <div aria-live="polite" className="flex flex-col gap-4 empty:hidden">
         {cancelled && !running ? <p className="text-sm text-muted-foreground">{c.cancelled}</p> : null}
 

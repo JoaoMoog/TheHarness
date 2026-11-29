@@ -17,7 +17,7 @@ interface Result {
   to: Route;
 }
 
-/** Lower case and without accents, so "homologacao" finds "Homologação". */
+/** Em minúsculas e sem acentos, para "homologacao" achar "Homologação". */
 function plain(text: string): string {
   return text
     .normalize('NFD')
@@ -75,11 +75,11 @@ function SearchBox(): ReactNode {
     wanted ? everything.filter((result) => plain(`${result.label} ${result.detail ?? ''}`).includes(wanted)) : everything
   ).slice(0, MAX_RESULTS);
 
-  // The first result is the one Enter opens, whatever was chosen before the list changed.
+  // O primeiro resultado é o que o Enter abre, seja qual for o escolhido antes de a lista mudar.
   const [chosen, setChosen] = useState('');
   const selected = results.some((result) => result.id === chosen) ? chosen : (results[0]?.id ?? '');
 
-  /** Closes the search first, so the new screen can take focus for its title. */
+  /** Fecha a busca antes, para a tela nova poder pôr o foco no título dela. */
   function go(result: Result): void {
     closeDialogThen(box.current, () => navigate(result.to));
   }

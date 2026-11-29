@@ -1,4 +1,4 @@
-/* Adapted from shadcn/ui (MIT, https://ui.shadcn.com): React 18 refs, the app's colours, one focus outline. */
+/* Adaptado do shadcn/ui (MIT, https://ui.shadcn.com): refs do React 18, as cores do app, um só contorno de foco. */
 import { X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { forwardRef } from 'react';
@@ -27,9 +27,10 @@ export const DialogOverlay = forwardRef<ElementRef<typeof DialogPrimitive.Overla
 );
 
 /**
- * The dialog's box, centred, with the close button last in the reading order
- * (so the first thing focused is the dialog's own field). It only animates
- * in: closing is immediate, so focus goes back to where it was at once.
+ * A caixa do diálogo, centralizada, com o botão de fechar por último na ordem de
+ * leitura (para que a primeira coisa a receber o foco seja o campo do próprio
+ * diálogo). Só tem animação ao entrar: fechar é imediato, para o foco voltar na
+ * hora para onde estava.
  */
 export const DialogContent = forwardRef<
   ElementRef<typeof DialogPrimitive.Content>,

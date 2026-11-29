@@ -14,13 +14,13 @@ import { CaptureToast, NOTICE_MS, UNDO_MS } from "@/components/capture-toast";
 import { FocusToast, chime } from "@/components/focus-toast";
 
 /**
- * The page inside the little window the installed app opens in a corner of
- * the screen right after a message is picked. The message is already safe in
- * the inbox; this follows what happens to it and offers the one click that
- * usually comes next, and then leaves.
+ * A página dentro da janelinha que o app instalado abre num canto da tela logo
+ * depois que uma mensagem é pega. A mensagem já está a salvo na Caixa de
+ * entrada; esta página acompanha o que acontece com ela, oferece o clique que
+ * costuma vir em seguida e depois vai embora.
  *
- * It knows nothing about the rest of the app: it shows what it is told and
- * says what the person chose.
+ * Ela não sabe nada do resto do app: mostra o que mandam mostrar e diz o que a
+ * pessoa escolheu.
  */
 
 const bridge = window.notice;
@@ -28,7 +28,7 @@ const bridge = window.notice;
 function Notice(): ReactNode {
   const [state, setState] = useState<NoticeState | null>(null);
   const [paused, setPaused] = useState(false);
-  /** The person filed it with a click: "undo" stays on offer only a short while. */
+  /** A pessoa fez virar pendência com um clique: o "Desfazer" fica disponível só por pouco tempo. */
   const [filed, setFiled] = useState(false);
   const box = useRef<HTMLDivElement>(null);
 
@@ -44,8 +44,8 @@ function Notice(): ReactNode {
     return stop;
   }, []);
 
-  // It leaves on its own, unless the person is on it, or the app is still reading the request.
-  // Each new stage (and the end of the reading of the code) gets its own time on show.
+  // Ele some sozinho, a não ser que a pessoa esteja em cima dele ou que o app ainda esteja lendo o pedido.
+  // Cada etapa nova (e o fim da leitura do código) ganha o seu próprio tempo na tela.
   const id = state?.id;
   const moment = state
     ? `${state.stage}:${state.prevalidation?.status ?? ""}`
@@ -61,13 +61,13 @@ function Notice(): ReactNode {
     return () => clearTimeout(timer);
   }, [id, moment, paused, working, quick]);
 
-  // A soft sound when a new notice shows up, if the person wants one.
+  // Um som suave quando um aviso novo aparece, se a pessoa quiser.
   const sound = state?.sound === true;
   useEffect(() => {
     if (id !== undefined && sound) chime();
   }, [id, sound]);
 
-  // The window is made to fit what is shown.
+  // A janela fica do tamanho do que é mostrado.
   useLayoutEffect(() => {
     const element = box.current;
     if (!element) return;
@@ -90,7 +90,7 @@ function Notice(): ReactNode {
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
     >
-      {/* One notice at a time: about the task the person is on, or about a message just picked. */}
+      {/* Um aviso por vez: sobre a tarefa atual ou sobre uma mensagem que acabou de ser pega. */}
       {state.stage === "focus" ? (
         <FocusToast
           key={state.id}

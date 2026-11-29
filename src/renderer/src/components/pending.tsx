@@ -13,8 +13,8 @@ import { t } from '@/textos';
 import { Checkbox } from '@/components/ui/checkbox';
 
 /**
- * Follow-ups ("pendências"): the adjustments somebody asked for along the way.
- * Each one is a tick box, so getting rid of it takes one click.
+ * Pendências: os ajustes que alguém pediu no meio do caminho. Cada uma é uma
+ * caixa de marcar, então se livrar dela leva um clique.
  */
 
 function PendingRow({
@@ -60,7 +60,7 @@ function PendingRow({
           </button>
         ) : null}
         {removable && !done ? (
-          // Not this task's after all: it goes back to the inbox, as the request it was.
+          // No fim, não era desta tarefa: volta para a Caixa de entrada, como o pedido que era.
           <button
             type="button"
             aria-label={t.pending.backToInbox(short)}
@@ -100,9 +100,9 @@ function PendingRow({
 const LIST = 'divide-y divide-border [&>li]:flex-wrap';
 
 /**
- * Every open follow-up of the tasks being shown. One that was just ticked
- * stays in place, struck through, until the person leaves the screen: a
- * slip of the finger is undone by clicking again.
+ * Todas as pendências abertas das tarefas mostradas. Uma que acabou de ser
+ * marcada fica no lugar, riscada, até a pessoa sair da tela: um clique errado
+ * se desfaz clicando de novo.
  */
 export function OpenPendingList({ systemId }: { systemId: string | null }): ReactNode {
   const { snapshot } = useApp();
@@ -128,7 +128,7 @@ export function OpenPendingList({ systemId }: { systemId: string | null }): Reac
   );
 }
 
-/** One task's follow-ups, with a field to write a new one. */
+/** As pendências de uma tarefa, com um campo para escrever uma nova. */
 export function TaskPendingList({ taskId, items }: { taskId: string; items: PendingItem[] }): ReactNode {
   const { api } = useApp();
   const [text, setText] = useState('');

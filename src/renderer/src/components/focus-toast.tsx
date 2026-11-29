@@ -4,9 +4,9 @@ import type { FocusAnswer, NoticeState } from '@shared/desktop';
 import { t } from '@/textos';
 
 /**
- * The corner notice about the task the person is on: the one they switched
- * to, the one to go back to after a meeting, or where to start. Nothing to
- * type: where the person stopped, the Conversa asks when they open it.
+ * O aviso do canto sobre a tarefa atual: a tarefa para a qual a pessoa trocou,
+ * a tarefa para voltar depois de uma reunião, ou por onde começar. Nada para
+ * digitar: o "onde parei", a Conversa pergunta quando a pessoa a abre.
  */
 export interface FocusToastProps {
   state: NoticeState;
@@ -25,11 +25,11 @@ export function FocusToast({ state, onAnswer, onOpenTask, onClose }: FocusToastP
 
   const heading = {
     switched: { icon: <Play aria-hidden className="size-4 shrink-0 text-success" />, text: t.focusNotice.switched(focus.task.title) },
-    // Only after a meeting: a reminder of what the person is on. Nothing to click: nothing stopped.
+    // Só depois de uma reunião: um lembrete da tarefa atual. Nada para clicar: nada parou.
     back: { icon: <CalendarCheck aria-hidden className="size-4 shrink-0 text-primary" />, text: t.focusNotice.meetingOverBack(focus.task.title) },
     suggest: { icon: <Compass aria-hidden className="size-4 shrink-0 text-primary" />, text: focus.afterMeeting ? t.focusNotice.meetingOverSuggest : t.now.suggestTitle },
   }[focus.kind];
-  // After a meeting: the time free now, and what arrived meanwhile.
+  // Depois de uma reunião: o tempo livre agora, e o que chegou enquanto isso.
   const afterMeeting =
     focus.free || focus.held ? (
       <div className="flex flex-col gap-1 text-sm">
@@ -103,7 +103,7 @@ export function FocusToast({ state, onAnswer, onOpenTask, onClose }: FocusToastP
   );
 }
 
-/** A soft two-note sound, made on the spot: nothing to download, nothing loud. */
+/** Um som suave de duas notas, feito na hora: nada para baixar, nada alto. */
 export function chime(): void {
   try {
     const context = new AudioContext();
@@ -126,6 +126,6 @@ export function chime(): void {
     }
     setTimeout(() => void context.close(), 1200);
   } catch {
-    // No sound here: the notice still shows.
+    // Sem som aqui: o aviso aparece mesmo assim.
   }
 }

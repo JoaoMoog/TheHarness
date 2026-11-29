@@ -2,9 +2,9 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 /**
- * The tests that need a Windows desktop and the built screen reader. They are
- * kept apart from `npm test` so that one runs everywhere and stays fast.
- * Run with `npm run test:reader` after `npm run build:reader`.
+ * Os testes que precisam de uma área de trabalho do Windows e do leitor de tela
+ * já gerado. Ficam separados do `npm test` para que esse rode em qualquer lugar e
+ * continue rápido. Rode com `npm run test:reader` depois de `npm run build:reader`.
  */
 export default defineConfig({
   resolve: {

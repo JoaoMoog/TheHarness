@@ -7,8 +7,8 @@ import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
 /**
- * Something wrong with the app itself, shown at the top of every screen until
- * the person has seen it: said plainly, with what the app did about it.
+ * Algo errado com o próprio app, mostrado no topo de todas as telas até a
+ * pessoa ver: dito com clareza, junto com o que o app fez a respeito.
  */
 
 const keyOf = (problem: AppProblem): string =>
@@ -18,13 +18,13 @@ const keyOf = (problem: AppProblem): string =>
       ? `${problem.kind}-${problem.files.join('|')}`
       : problem.kind;
 
-/** Losing data is said in red; the rest is a warning. */
+/** Perda de dados é dita em vermelho; o resto é um alerta. */
 const toneOf = (problem: AppProblem): Tone =>
   problem.kind === 'data-unreadable' || problem.kind === 'data-not-kept' || problem.kind === 'data-newer' ? 'danger' : 'warn';
 
 export function Problems(): ReactNode {
   const { snapshot } = useApp();
-  // Seen is seen, until the app is opened again or the problem comes back.
+  // O que foi visto está visto, até o app ser aberto de novo ou o problema voltar.
   const [seen, setSeen] = useState<string[]>([]);
   const shown = snapshot.problems.filter((problem) => !seen.includes(keyOf(problem)));
   if (shown.length === 0) return null;

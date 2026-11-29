@@ -2,18 +2,18 @@ import { useSyncExternalStore } from 'react';
 import type { CaptureStatus, CaptureTestResult } from '@shared/desktop';
 
 /**
- * The capture test: asking the desktop app to pick something from the screen
- * and keeping what came back. The answer can arrive while any screen is
- * showing (the shortcut works from other programs), so it is kept here, not
- * in the screen that displays it.
+ * O Teste de captura: pedir ao app de computador que pegue algo da tela e
+ * guardar o que voltou. A resposta pode chegar com qualquer tela aberta (o
+ * atalho funciona a partir de outros programas), por isso ela fica guardada
+ * aqui, e não na tela que a mostra.
  */
 
 export interface CaptureTestState {
-  /** `null` until the desktop app answered; stays `null` in a browser. */
+  /** `null` até o app de computador responder; continua `null` no navegador. */
   status: CaptureStatus | null;
   running: boolean;
   result: CaptureTestResult | null;
-  /** True when the last pick was given up on. */
+  /** Verdadeiro quando a pessoa desistiu da última vez que foi pegar algo. */
   cancelled: boolean;
 }
 
@@ -27,7 +27,7 @@ function set(patch: Partial<CaptureTestState>): void {
 
 let wired = false;
 
-/** Starts listening for captures. `onResult` runs when one arrives, so the app can show it. */
+/** Começa a esperar capturas. `onResult` roda quando chega uma, para o app poder mostrá-la. */
 export function wireCaptureTest(onResult: () => void): void {
   const capture = window.desktop?.capture;
   if (!capture || wired) return;
@@ -37,7 +37,7 @@ export function wireCaptureTest(onResult: () => void): void {
   capture.onResult((result) => {
     set(result ? { running: false, result, cancelled: false } : { running: false, cancelled: true });
     if (result) {
-      // The reader may have failed, or recovered, during this capture.
+      // O leitor pode ter falhado, ou voltado a funcionar, durante esta captura.
       refresh();
       onResult();
     }

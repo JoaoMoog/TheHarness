@@ -19,12 +19,12 @@ import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
 
 /**
- * The first screen, kept to what a glance can take in: jot something down,
- * what needs me now, what is still pending, what I am in the middle of.
- * Everything else has its own screen.
+ * A primeira tela, só com o que cabe numa olhada: anotar alguma coisa, o que
+ * precisa de mim agora, o que ainda está pendente, o que estou no meio de fazer.
+ * Todo o resto tem a sua própria tela.
  */
 
-/** How many lines "needs you now" shows before asking to see the rest: few, so the first ones count. */
+/** Quantas linhas o "Precisa de você agora" mostra antes de oferecer ver o resto: poucas, para as primeiras contarem. */
 const ATTENTION_AT_A_GLANCE = 3;
 
 function SectionHeader({ id, title, count, note }: { id: string; title: string; count?: number; note?: ReactNode }): ReactNode {
@@ -86,7 +86,7 @@ function Attention({ overview, snapshot, now }: { overview: Overview; snapshot: 
   const [showAll, setShowAll] = useState(false);
   const lines = overview.attention.flatMap((item) => {
     const line = attentionLine(item, snapshot, now);
-    // Late is something to deal with, not an alarm: red is for what broke.
+    // Atraso é algo para resolver, não um alarme: vermelho é para o que quebrou.
     return line ? [{ ...line, tone: item.kind === 'overdue' ? 'warn' : SEVERITY_TONE[item.severity] }] : [];
   });
   const shown = showAll ? lines : lines.slice(0, ATTENTION_AT_A_GLANCE);

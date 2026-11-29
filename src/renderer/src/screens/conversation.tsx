@@ -17,14 +17,14 @@ import type { Speaking } from '@/lib/speech';
 import { t } from '@/textos';
 
 /**
- * The Conversa: one question at a time, read aloud with the Windows voice;
- * the person answers by voice or typing; what was understood, and each
- * change with "Desfazer", shows under its answer. "Encerrar" sends what was
- * said about where they stopped to the cards.
+ * A Conversa: uma pergunta de cada vez, lida em voz alta com a voz do Windows;
+ * a pessoa responde falando ou digitando; o que foi entendido, e cada mudança
+ * com "Desfazer", aparece embaixo da resposta. "Encerrar" manda para os cards o
+ * que foi dito sobre o "onde parei".
  */
 
 const c = t.conversation;
-/** A heard answer goes by itself this long after the person stopped talking, unless they correct it. */
+/** Uma resposta ouvida vai sozinha este tempo depois de a pessoa parar de falar, a não ser que ela corrija. */
 const SEND_AFTER_S = 2;
 
 export function ConversationScreen(): ReactNode {
@@ -63,7 +63,7 @@ export function ConversationScreen(): ReactNode {
   );
 }
 
-/* ------------------------------------------------------------ the transcript */
+/* ------------------------------------------------------------- a transcrição */
 
 function Transcript({ conversation }: { conversation: Conversation }): ReactNode {
   const answered = conversation.turns.filter((turn) => turn.id !== conversation.current);
@@ -127,7 +127,7 @@ function Reading({ turn }: { turn: Turn }): ReactNode {
   }
 }
 
-/** One change, in words, with what can be done about it: "Desfazer", the click it waits for, or why it was not made. */
+/** Uma mudança, em palavras, com o que dá para fazer com ela: "Desfazer", o clique que ela espera, ou por que não foi feita. */
 function ChangeView({ change }: { change: ConversationChange }): ReactNode {
   const { api, snapshot } = useApp();
   const [busy, setBusy] = useState(false);
@@ -219,7 +219,7 @@ export function changeText(change: ConversationChange, snapshot: Snapshot): stri
   }
 }
 
-/** What a change waiting for the click says: the offer itself, with what it holds. */
+/** O que diz uma mudança que espera o clique: a própria oferta, com o que ela contém. */
 function proposalText(change: ConversationChange, snapshot: Snapshot): string {
   const update = change.update;
   if (update.kind === 'stopped' || update.kind === 'request') return `“${update.text}”`;
@@ -233,15 +233,15 @@ function offerLabel(change: ConversationChange, snapshot: Snapshot): string {
   return c.change.focus(titleOf(snapshot, 'taskId' in update ? update.taskId : ''));
 }
 
-/* ---------------------------------------------------------------- answering */
+/* ---------------------------------------------------------------- responder */
 
-/** The question on the screen, read aloud, and the ways to answer it. */
+/** A pergunta na tela, lida em voz alta, e os jeitos de respondê-la. */
 function Answer({ conversation }: { conversation: Conversation }): ReactNode {
   const { api, snapshot, now } = useApp();
   const current = conversation.turns.find((turn) => turn.id === conversation.current);
   const [ending, setEnding] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
-  // Each new question comes into view: it is at the end of the conversation so far.
+  // Cada pergunta nova entra na área visível: ela fica no fim da conversa até aqui.
   useEffect(() => {
     panel.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
   }, [conversation.current]);
@@ -292,7 +292,7 @@ function Question({ turn, inMeeting }: { turn: Turn; inMeeting: boolean }): Reac
   const settings = snapshot.settings;
   const voiceReady = Boolean(snapshot.localAi?.voice.model) && settings.localAi.voice;
 
-  // The question read aloud, with the Windows voice, unless the person turned it off or is in a meeting.
+  // A pergunta lida em voz alta, com a voz do Windows, a não ser que a pessoa tenha desligado isso ou esteja em reunião.
   useEffect(() => {
     let alive = true;
     if (!settings.conversation.readAloud || inMeeting) {
@@ -312,10 +312,10 @@ function Question({ turn, inMeeting }: { turn: Turn; inMeeting: boolean }): Reac
       alive = false;
       reading.current?.stop();
     };
-    // Read once, when the question appears.
+    // Lida uma vez, quando a pergunta aparece.
   }, [turn.id]);
 
-  // What was heard goes by itself in two seconds, unless the person corrects it.
+  // O que foi ouvido vai sozinho em dois segundos, a não ser que a pessoa corrija.
   useEffect(() => {
     if (countdown === null || heard === null) return;
     if (countdown <= 0) {
@@ -409,7 +409,7 @@ function Question({ turn, inMeeting }: { turn: Turn; inMeeting: boolean }): Reac
   );
 }
 
-/* ---------------------------------------------------------------- the end */
+/* ------------------------------------------------------------------ o fim */
 
 function Summary({ conversation }: { conversation: Conversation }): ReactNode {
   const { snapshot } = useApp();

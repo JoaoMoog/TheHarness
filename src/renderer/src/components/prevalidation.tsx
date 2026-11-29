@@ -12,16 +12,16 @@ import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
 
 /**
- * "Pré-validar com IA" on a task: the AI reads the request against the code
- * and says what it understood, where to change, what to ask. The person says
- * what is right and corrects what is not; every correction becomes a note in
- * the second brain, which the AI uses the next time.
+ * "Pré-validar com IA" numa tarefa: a IA lê o pedido comparando com o código e
+ * diz o que entendeu, onde mudar, o que perguntar. A pessoa diz o que está
+ * certo e corrige o que não está; cada correção vira uma nota no Cérebro, que a
+ * IA usa na próxima vez.
  */
 
 const SECTIONS: readonly FindingSection[] = ['where', 'changes', 'questions', 'risks'];
 const DEFAULT_CREDITS = 50;
 
-/** What the AI can read for a task of this system, or why it can read nothing. */
+/** O que a IA consegue ler para uma tarefa deste sistema, ou por que não consegue ler nada. */
 export function readableCode(systemId: string | undefined, snapshot: Snapshot): { names: string[]; why: string | null } {
   const system = snapshot.systems.find((candidate) => candidate.id === systemId);
   if (!system) return { names: [], why: t.auto.waiting.system };
@@ -32,7 +32,7 @@ export function readableCode(systemId: string | undefined, snapshot: Snapshot): 
   return { names, why: names.length === 0 ? t.prevalidation.problem['no-code'] : null };
 }
 
-/** A box to write in, under a finding: the correction, or the answer to a question. */
+/** Uma caixa para escrever, embaixo de um achado: a correção, ou a resposta a uma pergunta. */
 function WriteBox({
   label,
   hint,
@@ -190,7 +190,7 @@ function FindingItem({ task, finding }: { task: Task; finding: Finding }): React
   );
 }
 
-/** The questions still to ask, as one message to paste in Teams. */
+/** As perguntas que ainda faltam fazer, numa mensagem só para colar no Teams. */
 function questionsMessage(task: Task, run: Prevalidation): string {
   const open = run.findings.filter((finding) => finding.section === 'questions' && !finding.verdict);
   const hello = task.requestedBy ? `Oi, ${task.requestedBy.split(' ')[0]}! ` : '';

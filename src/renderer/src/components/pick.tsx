@@ -13,9 +13,9 @@ import { navigate } from '@/lib/router';
 import { t } from '@/textos';
 
 /**
- * Picking a message from the screen. The installed app does it for real, on
- * any window. Where the app cannot see the screen (the browser), the same
- * steps are shown with a made-up conversation, so the flow can be judged.
+ * Pegar uma mensagem da tela. O app instalado faz isso de verdade, em qualquer
+ * janela. Onde o app não consegue ver a tela (o navegador), os mesmos passos
+ * aparecem com uma conversa inventada, para dar para avaliar o fluxo.
  */
 
 export function PickButton({ compact = false, className }: { compact?: boolean; className?: string }): ReactNode {
@@ -34,25 +34,25 @@ export function PickButton({ compact = false, className }: { compact?: boolean; 
   );
 }
 
-/* ------------------------------------------------------- the corner notice */
+/* -------------------------------------------------------- o aviso do canto */
 
-/** Shows the notice for the request just picked (or written, with Automático on), and takes it away in time. */
+/** Mostra o aviso do pedido que acabou de ser pego (ou escrito, com o Automático ligado), e o tira na hora certa. */
 export function PickedNotice(): ReactNode {
   const { picked } = useApp();
-  // Keyed by the request: a second one while the first notice is still up starts from scratch.
+  // A key é o pedido: um segundo pedido, com o primeiro aviso ainda aberto, começa do zero.
   return picked ? <NoticeFor key={picked} requestId={picked} /> : null;
 }
 
-/** The same notice as in the corner of the screen, following the request wherever it goes. */
+/** O mesmo aviso do canto da tela, acompanhando o pedido aonde quer que ele vá. */
 function NoticeFor({ requestId }: { requestId: string }): ReactNode {
   const { api, snapshot, setPicked } = useApp();
   const [paused, setPaused] = useState(false);
-  /** The person filed it with a click: "undo" stays on offer only a short while. */
+  /** A pessoa fez virar pendência com um clique: o "Desfazer" fica disponível só por pouco tempo. */
   const [filed, setFiled] = useState(false);
   const state = noticeStateOf(snapshot, requestId);
   const dismiss = useCallback(() => setPicked(null), [setPicked]);
 
-  // Each new stage gets its own time on show; while the app is still reading the request, it stays.
+  // Cada etapa nova ganha o seu próprio tempo na tela; enquanto o app ainda está lendo o pedido, ele fica.
   const moment = state ? `${state.stage}:${state.prevalidation?.status ?? ''}` : '';
   const working = state?.stage === 'working';
   const quick = filed && state?.stage === 'follow-up';
@@ -62,7 +62,7 @@ function NoticeFor({ requestId }: { requestId: string }): ReactNode {
     return () => clearTimeout(timer);
   }, [paused, working, quick, moment, dismiss]);
 
-  // Discarded, or gone some other way: nothing is left to show.
+  // Descartado, ou sumido de outro jeito: não sobra nada para mostrar.
   const gone = state === null;
   useEffect(() => {
     if (gone) dismiss();
@@ -105,7 +105,7 @@ function NoticeFor({ requestId }: { requestId: string }): ReactNode {
   );
 }
 
-/* --------------------------------------------------------- the simulation */
+/* ------------------------------------------------------------ a simulação */
 
 const DEMO_MESSAGES = [
   { id: 1763992920001, from: 'Carlos Lima', time: '14:02', text: 'Na aprovação em lote, mostra também quantos pedidos falharam.' },
@@ -114,7 +114,7 @@ const DEMO_MESSAGES = [
   { id: 1763993700004, from: 'Rafael Nunes', time: '14:15', text: 'Subi a correção da conciliação para develop.' },
 ] as const;
 
-/** Breaks a sentence into lines that fit the little print. */
+/** Quebra uma frase em linhas que cabem no print pequeno. */
 function wrap(text: string, width = 52): string[] {
   const lines: string[] = [];
   for (const word of text.split(' ')) {
@@ -126,9 +126,9 @@ function wrap(text: string, width = 52): string[] {
 }
 
 /**
- * A made-up conversation to click on. The ids copy the ones Teams gives its
- * messages (`message-body-…`, `author-…`, `content-…`, `timestamp-…`), the
- * same ones the installed app looks for.
+ * Uma conversa inventada para clicar. Os ids copiam os que o Teams dá às
+ * mensagens dele (`message-body-…`, `author-…`, `content-…`, `timestamp-…`), os
+ * mesmos que o app instalado procura.
  */
 export function PickDemoDialog(): ReactNode {
   const { api, snapshot, close, setPicked, notify } = useApp();
@@ -142,7 +142,7 @@ export function PickDemoDialog(): ReactNode {
     });
   }
 
-  /** The marked messages become one request, as in the installed app; a message filed before is not filed again. */
+  /** As mensagens marcadas viram um pedido só, como no app instalado; uma mensagem já guardada antes não é guardada de novo. */
   async function finish(from: Element): Promise<void> {
     const chosen = DEMO_MESSAGES.filter((message) => marked.has(message.id));
     const fresh = chosen.filter((message) => !whereFiled(snapshot, String(message.id)));
@@ -181,7 +181,7 @@ export function PickDemoDialog(): ReactNode {
     >
       <div className="flex flex-col gap-4">
         {window.desktop ? (
-          // Inside the installed app the real thing is one screen away, still as a test.
+          // Dentro do app instalado, a coisa de verdade está a uma tela de distância, ainda como teste.
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md bg-muted px-4 py-3">
             <p className="min-w-0 flex-1 basis-64 text-sm text-muted-foreground">{t.pick.demoIntroDesktop}</p>
             <Button size="sm" onClick={(event) => closeDialogThen(event.currentTarget, () => navigate({ screen: 'settings' }))}>

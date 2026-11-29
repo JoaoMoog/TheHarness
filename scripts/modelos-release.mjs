@@ -1,12 +1,13 @@
-// The checked copy of the local AI's model files, for the networks where
-// huggingface.co is blocked: downloads each file of the catalog
-// (src/main/local-ai/modelos.json) at its pinned revision, checks every part
-// and the whole against the catalog's fingerprints (sha256), and writes the
-// parts (under 2 GiB each, GitHub's limit for a release file), SHA256SUMS and
-// LEIA-ME.md into a folder. Run by .github/workflows/modelos.yml.
+// A cópia conferida dos arquivos de modelo da IA local, para as redes onde o
+// huggingface.co é bloqueado: baixa cada arquivo do catálogo
+// (src/main/local-ai/modelos.json) na revisão fixada, confere cada parte e o
+// arquivo inteiro com as impressões digitais (sha256) do catálogo, e grava numa
+// pasta as partes (cada uma com menos de 2 GiB, o limite do GitHub para um
+// arquivo de release), o SHA256SUMS e o LEIA-ME.md. Rodado por
+// .github/workflows/modelos.yml.
 //
-//   node scripts/modelos-release.mjs <folder>          download, check, split
-//   node scripts/modelos-release.mjs --sums            print the SHA256SUMS the catalog expects
+//   node scripts/modelos-release.mjs <folder>          baixa, confere, divide
+//   node scripts/modelos-release.mjs --sums            mostra o SHA256SUMS que o catálogo espera
 import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -15,7 +16,7 @@ import { join } from 'node:path';
 
 const catalog = JSON.parse(await readFile(new URL('../src/main/local-ai/modelos.json', import.meta.url), 'utf8'));
 
-/** The names of a model's files in the release: its own name, or one per part. */
+/** Os nomes dos arquivos de um modelo na release: o nome dele, ou um por parte. */
 const partNames = (model) =>
   model.parts.length === 1 ? [model.file] : model.parts.map((_, index) => `${model.file}.parte-${index + 1}-de-${model.parts.length}`);
 
@@ -78,7 +79,7 @@ await writeFile(join(out, 'SHA256SUMS'), sums());
 
 const gb = (bytes) => `${(bytes / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} GB`;
 const purpose = { search: 'Busca por sentido', gardener: 'IA do jardineiro', voice: 'Voz (fala vira texto)' };
-/** Where each licence's text is, in the release. */
+/** Onde está o texto de cada licença, na release. */
 const LICENCE_FILES = { 'Apache-2.0': 'LICENSE-Apache-2.0.txt', MIT: 'LICENSE-MIT-whisper.txt' };
 const licences = [...new Set(catalog.models.map((model) => model.source.license))];
 const readme = [

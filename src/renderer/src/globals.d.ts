@@ -1,2 +1,2 @@
-/** Replaced at build time with the version in package.json. */
+/** Trocado, na hora do build, pela versão do package.json. */
 declare const __APP_VERSION__: string;

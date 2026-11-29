@@ -9,7 +9,7 @@ import { StartDialog } from './work';
 import { PasteVariablesDialog } from '@/screens/variables';
 import { TeachDialog } from '@/screens/brain';
 
-/** Shows the one overlay that is open, if any. */
+/** Mostra a camada que estiver aberta, se houver. */
 export function Overlays(): ReactNode {
   const { overlay } = useApp();
   if (!overlay) return null;

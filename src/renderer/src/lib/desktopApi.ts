@@ -3,19 +3,19 @@ import { DATA_METHODS } from '@shared/desktop';
 import type { DataBridge, DataMethod, Pictured } from '@shared/desktop';
 
 /**
- * The screens' side of the bridge to the desktop app: the same contract as
- * always, answered by the engine that lives next to the data file.
+ * O lado das telas na ponte com o app de computador: o mesmo contrato de
+ * sempre, respondido pelo motor que fica junto do arquivo de dados.
  *
- * Every answer brings the picture of the app as it was right after the
- * request, and the picture is put in place before the answer is handed over.
- * So when a screen hears "done", what it shows already includes it.
+ * Cada resposta traz o retrato do app como ele estava logo depois da chamada,
+ * e o retrato é posto no lugar antes de a resposta ser entregue. Assim, quando
+ * uma tela ouve "pronto", o que ela mostra já inclui a mudança.
  */
 export async function createDesktopApi(bridge: DataBridge): Promise<HarnessApi> {
   let { snapshot, revision } = await bridge.load();
   const listeners = new Set<() => void>();
 
   function take(picture: Pictured): void {
-    // Pictures can arrive out of order (an answer and a notice of the same change); only a later one counts.
+    // Os retratos podem chegar fora de ordem (uma resposta e um aviso da mesma mudança); só um mais novo conta.
     if (picture.revision <= revision) return;
     revision = picture.revision;
     snapshot = picture.snapshot;
@@ -43,7 +43,7 @@ export async function createDesktopApi(bridge: DataBridge): Promise<HarnessApi> 
 
   return {
     ...methods,
-    // Only where the app can keep secrets: the value goes, and the picture that comes back only says it is kept.
+    // Só onde o app consegue guardar segredos: o valor vai, e o retrato que volta só diz que ele está guardado.
     ...(setSecret
       ? {
           async setSecret(name: string, value: string | null): Promise<void> {

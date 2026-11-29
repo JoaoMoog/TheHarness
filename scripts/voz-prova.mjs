@@ -1,11 +1,11 @@
-// Brings the 20 spoken pt-BR sentences of the "Prova da voz" (tests/eval/voz.json)
-// into a folder: downloads the FLEURS pt_br dev archive at the pinned revision,
-// checks its fingerprint, takes out only the listed clips and checks each one.
+// Traz para uma pasta as 20 frases faladas em pt-BR da "Prova da voz" (tests/eval/voz.json):
+// baixa o pacote dev pt_br do FLEURS na revisão fixada, confere a impressão digital,
+// tira só as falas da lista e confere cada uma.
 //
 //   node scripts/voz-prova.mjs <folder>
 //
-// FLEURS is CC-BY-4.0 (Google, 2022). Nothing of it goes into the repository or
-// the app: the clips stay in the folder given.
+// O FLEURS é CC-BY-4.0 (Google, 2022). Nada dele entra no repositório nem no
+// app: as falas ficam na pasta indicada.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync } from 'node:fs';

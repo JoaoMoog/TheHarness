@@ -1,10 +1,10 @@
-/* Adapted from shadcn/ui (MIT, https://ui.shadcn.com): React 18 refs, the app's colours, one focus outline. */
+/* Adaptado do shadcn/ui (MIT, https://ui.shadcn.com): refs do React 18, as cores do app, um só contorno de foco. */
 import { Progress as ProgressPrimitive } from 'radix-ui';
 import { forwardRef } from 'react';
 import type { ComponentPropsWithoutRef, ElementRef } from 'react';
 import { cn } from '@/lib/utils';
 
-/** How far something got, out of `max` (100 unless said). */
+/** Até onde algo chegou, de um total de `max` (100, se nada for dito). */
 export const Progress = forwardRef<ElementRef<typeof ProgressPrimitive.Root>, ComponentPropsWithoutRef<typeof ProgressPrimitive.Root>>(
   function Progress({ className, value, max = 100, ...props }, ref) {
     const share = Math.max(0, Math.min(1, (value ?? 0) / (max || 1)));

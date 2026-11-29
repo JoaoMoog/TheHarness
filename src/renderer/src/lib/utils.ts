@@ -3,9 +3,10 @@ import type { ClassValue } from 'clsx';
 import { extendTailwindMerge } from 'tailwind-merge';
 
 /**
- * Joins class names, and lets a later class win over an earlier one of the
- * same kind (`cn('px-3', 'px-4')` is `px-4`). The app's own sizes, shadows
- * and fonts are named here, so they are not mistaken for colours and dropped.
+ * Junta nomes de classes e deixa uma classe posterior vencer uma anterior do
+ * mesmo tipo (`cn('px-3', 'px-4')` dá `px-4`). Os tamanhos, as sombras e as
+ * fontes do próprio app têm nome aqui, para não serem confundidos com cores e
+ * descartados.
  */
 const merge = extendTailwindMerge({
   extend: {

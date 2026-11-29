@@ -8,19 +8,19 @@ import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
 /**
- * Ajustes › Administração: what the app uses to connect, edited like the
- * variables of an `.env` file. "Conectar" fills these in; the person can
- * change any of them. Secrets go one way and never show again.
+ * Ajustes › Administração: o que o app usa para se conectar, editado como as
+ * variáveis de um arquivo `.env`. "Conectar" preenche essas variáveis; a pessoa
+ * pode mudar qualquer uma. Os segredos só vão, e nunca mais aparecem.
  */
 
 
-/** The name as written in a `.env` file, under the plain one. */
+/** O nome como escrito num arquivo `.env`, embaixo do nome simples. */
 function Name({ id, variable }: { id: string; variable: Variable }): ReactNode {
   return (
     <div className="min-w-0 flex-1 basis-72">
       <h3 id={id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.9375rem] font-semibold">
         {t.variables.label[variable.name] ?? variable.name}
-        {/* A secret says whether it is kept, further on; where it came from does not matter. */}
+        {/* Um segredo diz, mais adiante, se está guardado; de onde ele veio não importa. */}
         {variableDef(variable.name)?.secret ? null : <Pill tone="neutral">{t.variables.source[variable.source]}</Pill>}
       </h3>
       <p className="font-mono text-[0.75rem] text-muted-foreground">{variable.name}</p>
@@ -114,7 +114,7 @@ function SecretRow({ variable }: { variable: Variable }): ReactNode {
     event.preventDefault();
     if (!api.setSecret || !draft.trim()) return;
     const value = draft.trim();
-    // Gone from the screen at once, kept or not: it is never shown again.
+    // Some da tela na hora, guardado ou não: nunca mais é mostrado.
     setDraft('');
     setEditing(false);
     try {
@@ -229,7 +229,7 @@ export function VariablesPanel(): ReactNode {
   );
 }
 
-/** Takes a configuration a colleague copied, or a `.env` file. Secrets in it are left out. */
+/** Recebe uma configuração que um colega copiou, ou um arquivo `.env`. Os segredos que vierem nela ficam de fora. */
 export function PasteVariablesDialog(): ReactNode {
   const { api, close, notify } = useApp();
   const formId = useId();

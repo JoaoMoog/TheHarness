@@ -1,5 +1,5 @@
-// Runs the tests that open the desktop app. Builds it first, and on a Linux
-// machine without a screen gives it a virtual one of a known size.
+// Roda os testes que abrem o app de verdade. Gera o app antes e, numa máquina
+// Linux sem tela, dá a ele uma tela virtual de tamanho conhecido.
 import { spawnSync } from 'node:child_process';
 
 const run = (command, args) => {

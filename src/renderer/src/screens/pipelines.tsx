@@ -53,7 +53,7 @@ function PipelineList({ pipelines, selectedId }: { pipelines: Pipeline[]; select
   );
 }
 
-/** The table where the person gives each stage a plain name and an environment. */
+/** A tabela onde a pessoa dá a cada etapa um nome simples e um ambiente. */
 function Stages({ pipeline }: { pipeline: Pipeline }): ReactNode {
   const { api, notify } = useApp();
   const [draft, setDraft] = useState<PipelineStage[] | null>(null);
@@ -191,7 +191,7 @@ function Detail({ pipeline }: { pipeline: Pipeline }): ReactNode {
         </div>
       </Panel>
 
-      {/* The key restarts any half-finished edit when another pipeline is opened. */}
+      {/* A key recomeça qualquer edição pela metade quando outra pipeline é aberta. */}
       <Stages key={pipeline.id} pipeline={pipeline} />
 
       <Panel>

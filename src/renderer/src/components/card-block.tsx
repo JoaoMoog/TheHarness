@@ -7,13 +7,13 @@ import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
 /**
- * The task's card in Azure, already put together from what the task says,
- * and "Criar card": one click, nothing else to fill in. Nothing is written to
- * the client's Azure without that click. For a task made before its card
- * existed, "Ligar" follows that card instead.
+ * O card da tarefa no Azure, já montado a partir do que a tarefa diz, e
+ * "Criar card": um clique, nada mais para preencher. Nada é escrito no Azure do
+ * cliente sem esse clique. Para uma tarefa criada antes de o card dela existir,
+ * "Ligar" passa a acompanhar esse card.
  */
 
-/** What went wrong, in the person's words: what Azure said when it refused, or what to check. */
+/** O que deu errado, em palavras que a pessoa entende: o que o Azure disse quando recusou, ou o que conferir. */
 function problemOf(error: unknown, fallback: string): string {
   const message = String((error as Error)?.message ?? error);
   const refused = /card refused: (.*)$/s.exec(message)?.[1];
@@ -80,9 +80,9 @@ export function CardBlock({ task }: { task: Task }): ReactNode {
   const [unavailable, setUnavailable] = useState(false);
   const [creating, setCreating] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  // The card follows what the task says now: a correction shows in it.
+  // O card acompanha o que a tarefa diz agora: uma correção aparece nele.
   const said = JSON.stringify([task.title, task.summary, task.acceptance, task.systemId, task.priority]);
-  // A creation cut short: the app is making sure it is not made twice.
+  // Uma criação interrompida: o app está conferindo para o card não ser criado duas vezes.
   const checking = task.cardCreation !== undefined;
 
   useEffect(() => {
@@ -123,7 +123,7 @@ export function CardBlock({ task }: { task: Task }): ReactNode {
         title={t.cardBlock.title}
         id="task-card-title"
         action={
-          // Clicking while a creation is being checked is safe: the card is looked for before anything is created.
+          // Clicar enquanto uma criação está sendo conferida é seguro: o card é procurado antes de qualquer coisa ser criada.
           <Button size="sm" variant="primary" busy={creating} disabled={!preview} onClick={() => void create()}>
             {creating ? t.cardBlock.creating : t.cardBlock.create}
           </Button>

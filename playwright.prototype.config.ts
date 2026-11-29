@@ -1,8 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * Opens the finished prototype page, the one published for review, after
- * `npm run build:prototype`. Run with `npm run test:prototype`.
+ * Abre a página pronta do protótipo, a que é publicada para revisão, depois de
+ * `npm run build:prototype`. Rode com `npm run test:prototype`.
  */
 export default defineConfig({
   testDir: './tests/prototype',

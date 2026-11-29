@@ -1,4 +1,4 @@
-/* Adapted from shadcn/ui (MIT, https://ui.shadcn.com): React 18 refs, the app's colours, one focus outline. */
+/* Adaptado do shadcn/ui (MIT, https://ui.shadcn.com): refs do React 18, as cores do app, um só contorno de foco. */
 import { Tabs as TabsPrimitive } from 'radix-ui';
 import { forwardRef } from 'react';
 import type { ComponentPropsWithoutRef, ElementRef } from 'react';
@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 
 export const Tabs = TabsPrimitive.Root;
 
-/** Underlined tabs: quieter than a filled bar, and the place you are in stays obvious. */
+/** Abas sublinhadas: mais discretas que uma barra preenchida, e o lugar onde você está continua óbvio. */
 export const TabsList = forwardRef<ElementRef<typeof TabsPrimitive.List>, ComponentPropsWithoutRef<typeof TabsPrimitive.List>>(
   function TabsList({ className, ...props }, ref) {
     return <TabsPrimitive.List ref={ref} data-slot="tabs-list" className={cn('flex gap-1 border-b border-border', className)} {...props} />;

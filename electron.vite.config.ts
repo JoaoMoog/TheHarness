@@ -17,7 +17,7 @@ export default defineConfig({
     resolve: { alias },
     build: {
       rolldownOptions: {
-        // The app, and its own processes (Electron utility processes): the local AI's and the voice's.
+        // O app e os processos à parte dele (utility processes do Electron): o da IA local e o da voz.
         input: {
           index: at('./src/main/index.ts'),
           'local-ai-worker': at('./src/main/local-ai/worker.ts'),
@@ -29,8 +29,8 @@ export default defineConfig({
   preload: {
     resolve: { alias },
     build: {
-      // A sandboxed preload cannot be an ES module and cannot require packages,
-      // so it is emitted as one self-contained CommonJS file.
+      // Uma ponte em sandbox não pode ser um módulo ES nem dar require em pacotes,
+      // então ela sai como um único arquivo CommonJS, completo em si mesmo.
       externalizeDeps: false,
       rolldownOptions: {
         output: { format: 'cjs', entryFileNames: '[name].cjs' },
@@ -42,11 +42,11 @@ export default defineConfig({
     define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
     plugins: [react(), tailwindcss(), contentSecurityPolicy()],
     build: {
-      // The libraries and fonts inside the interface, with their licences; the installer carries it.
+      // As bibliotecas e fontes que vão na interface, com as licenças; o instalador leva esse arquivo.
       license: { fileName: 'licencas-de-terceiros.md' },
       rolldownOptions: {
-        // The app itself, the see-through page that catches one click on the screen,
-        // and the little notice shown in a corner right after.
+        // O próprio app, a página transparente que pega um clique na tela
+        // e o pequeno aviso que aparece num canto logo depois.
         input: {
           index: at('./src/renderer/index.html'),
           overlay: at('./src/renderer/overlay.html'),

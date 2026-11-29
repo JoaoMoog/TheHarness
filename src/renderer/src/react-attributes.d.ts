@@ -1,9 +1,9 @@
 import 'react';
 
 /**
- * The Popover attributes, which this version of React's types does not know.
- * They are written in lower case because React passes unknown lower-case
- * attributes straight to the page, which is exactly what is wanted here.
+ * Os atributos do Popover, que esta versão dos tipos do React não conhece.
+ * Estão em minúsculas porque o React passa atributos desconhecidos em
+ * minúsculas direto para a página, que é exatamente o que se quer aqui.
  */
 declare module 'react' {
   interface HTMLAttributes<T> {

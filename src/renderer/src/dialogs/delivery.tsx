@@ -24,7 +24,7 @@ import {
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
-/* ------------------------------------------------------------- going up */
+/* ------------------------------------------------------------- a subida */
 
 function checkText(check: Check): string {
   const c = t.promote.check;
@@ -92,7 +92,7 @@ function PromoteForm({
         {task.cardId === undefined ? null : <span className="text-sm text-muted-foreground">{t.common.card(task.cardId)}</span>}
       </p>
 
-      {/* Said, not enforced: the person decides whether what is pending can wait. */}
+      {/* Dito, não imposto: a pessoa decide se o que está pendente pode esperar. */}
       {openPending > 0 ? (
         <p className="flex items-start gap-2.5 rounded-md bg-warning-soft px-4 py-3">
           <ToneIcon tone="warn" className="mt-0.5" />
@@ -163,7 +163,7 @@ function PromoteForm({
         ) : null}
       </section>
 
-      {/* Stays in the page flow so the buttons below never move under the pointer. */}
+      {/* Fica no fluxo da página para os botões de baixo nunca mudarem de lugar sob o ponteiro. */}
       <p className={cx('text-sm text-destructive', allowed && 'invisible')} aria-hidden={allowed}>
         {t.promote.blocked}
       </p>
@@ -197,7 +197,7 @@ export function PromoteDialog({ taskId, environment }: { taskId: string; environ
   );
 }
 
-/* ------------------------------------------------------- running a pipeline */
+/* ------------------------------------------------------- rodar uma pipeline */
 
 function branchChoices(pipeline: Pipeline, tasks: readonly Task[], environments: Record<EnvironmentId, string>): string[] {
   const taskBranches = tasks

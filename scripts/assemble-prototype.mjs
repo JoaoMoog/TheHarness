@@ -1,12 +1,13 @@
-// Turns the prototype build (one script, one stylesheet) into the single page
-// that is published for review. The page host supplies the document skeleton,
-// so the output is page content only: title, styles, the mount point, scripts.
+// Transforma o build do protótipo (um script, uma folha de estilos) na página única
+// que é publicada para revisão. Quem hospeda a página fornece o esqueleto do
+// documento, então a saída é só o conteúdo da página: título, estilos, o ponto de
+// montagem, scripts.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const at = (path) => fileURLToPath(new URL(path, import.meta.url));
 
-// The page loads the same React the app is built against.
+// A página carrega o mesmo React usado no build do app.
 const REACT_VERSION = JSON.parse(readFileSync(at('../package.json'), 'utf8')).devDependencies.react;
 const CDN = 'https://cdnjs.cloudflare.com/ajax/libs';
 const FONTS =
@@ -15,9 +16,9 @@ const FONTS =
 const css = readFileSync(at('../dist-prototype/prototype.css'), 'utf8');
 const bundle = readFileSync(at('../dist-prototype/prototype.js'), 'utf8');
 
-// The page has nothing to load modules with: a library the bundler left as a
-// `require` call, or as a global other than React, would break the page only
-// once it is published. Stop here instead.
+// A página não tem com o que carregar módulos: uma biblioteca que o bundler
+// deixou como uma chamada a `require`, ou como uma global que não seja o React,
+// quebraria a página só depois de publicada. Melhor parar aqui.
 const PAGE_GLOBALS = new Set(['React', 'ReactDOM']);
 const problems = [];
 if (/(?<![\w$.])(?:__)?require\s*\(/.test(bundle)) problems.push('the script still asks for a module with require()');
@@ -33,7 +34,7 @@ if (problems.length > 0) {
   process.exit(1);
 }
 
-// An inline script ends at the first closing tag it contains, wherever it is.
+// Um script inline termina na primeira tag de fechamento que tiver, onde quer que ela esteja.
 const js = bundle.replaceAll('</script', '<\\/script');
 
 const page = `<title>Mesa de Controle Harness</title>
@@ -54,5 +55,5 @@ const output = at('../dist-prototype/mesa-de-controle-harness.html');
 writeFileSync(output, page);
 const size = Math.round(Buffer.byteLength(page) / 1024);
 console.log(`prototype: ${output} (${size} kB)`);
-// A page this size still opens quickly; much bigger usually means something heavy came in by accident.
+// Uma página deste tamanho ainda abre rápido; muito maior, em geral, é algo pesado que entrou sem querer.
 if (size > 700) console.warn(`prototype: ${size} kB is more than the usual 700 kB. Check what was added to the bundle.`);

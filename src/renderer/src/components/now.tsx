@@ -18,26 +18,26 @@ import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
 
 /**
- * The task the person is on, always in sight: in the top bar, at the top of
- * the overview and on the task itself. With none, the overview says where to
- * start: one task, why, and the first step. Nothing is timed: there is nothing
- * to pause, and nothing to click to go on. Where the person stopped comes
- * from the Conversa; nothing here asks for it.
+ * A tarefa atual, sempre à vista: na barra do topo, no alto da Visão geral e
+ * na própria tarefa. Sem nenhuma, a Visão geral diz por onde começar: uma
+ * tarefa, o motivo e o primeiro passo. Nada é cronometrado: não há nada para
+ * pausar, nem nada para clicar para continuar. O "onde parei" vem da Conversa;
+ * nada aqui pergunta isso.
  */
 
-/** The task the person is on. */
+/** A tarefa atual. */
 export function useNow(): { task?: Task } {
   const { snapshot } = useApp();
   const task = snapshot.focus ? snapshot.tasks.find((candidate) => candidate.id === snapshot.focus?.taskId) : undefined;
   return task ? { task } : {};
 }
 
-/** In the top bar: the task the person is on. */
+/** Na barra do topo: a tarefa atual. */
 export function NowBar({ compact }: { compact: boolean }): ReactNode {
   const { task } = useNow();
   if (!task) return null;
   return (
-    // As wide as what it says, up to a point: the title gives way first.
+    // Da largura do que diz, até um limite: o título é o primeiro a ceder.
     <div className="flex min-w-[8rem] max-w-[26rem] shrink items-center gap-1 rounded-md border border-border bg-accent px-3 text-accent-foreground">
       <span aria-hidden className="size-2 shrink-0 rounded-full bg-success" />
       <a href={hrefFor(taskRoute(task))} className="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 text-sm hover:underline">
@@ -48,7 +48,7 @@ export function NowBar({ compact }: { compact: boolean }): ReactNode {
   );
 }
 
-/** "Fazer agora": this task becomes the one the person is on. */
+/** "Fazer agora": esta tarefa vira a tarefa atual. */
 export function FocusButton({ task, className }: { task: Task; className?: string }): ReactNode {
   const { api } = useApp();
   return (
@@ -59,8 +59,8 @@ export function FocusButton({ task, className }: { task: Task; className?: strin
 }
 
 /**
- * "Concluir". A task whose card moves shows first where the card goes
- * ("Active" to "Resolved"), and concludes with the second click.
+ * "Concluir". Uma tarefa cujo card muda de estado mostra antes para onde o card
+ * vai ("Active" para "Resolved"), e conclui com o segundo clique.
  */
 export function ConcludeButton({ task, className, size, onDone }: { task: Task; className?: string; size?: 'sm'; onDone?: () => void }): ReactNode {
   const { api, features, notify } = useApp();
@@ -116,7 +116,7 @@ export function ConcludeButton({ task, className, size, onDone }: { task: Task; 
   );
 }
 
-/** On the task: whether the person is on it, and what is on its way to its card (or what Azure refused). */
+/** Na tarefa: se ela é a tarefa atual, e o que está a caminho do card dela (ou o que o Azure recusou). */
 export function FocusStrip({ task }: { task: Task }): ReactNode {
   const { snapshot } = useApp();
   const on = snapshot.focus?.taskId === task.id;
@@ -152,8 +152,8 @@ export function FocusStrip({ task }: { task: Task }): ReactNode {
 }
 
 /**
- * Where there is no corner window (the prototype), the notice about the task
- * the person is on shows in the corner of the page, and does what the window does.
+ * Onde não há janela de canto (o protótipo), o aviso sobre a tarefa atual
+ * aparece no canto da página e faz o que a janela faz.
  */
 export function FocusNoticeInPage(): ReactNode {
   const { api, snapshot, now, focusNotice, setFocusNotice } = useApp();
@@ -176,7 +176,7 @@ export function FocusNoticeInPage(): ReactNode {
       setFocusNotice(null);
     } else if (given.kind === 'another') {
       const skip = seed.kind === 'suggest' ? [...seed.skip, ...(state?.task ? [state.task.id] : [])] : [seed.taskId];
-      // After a meeting, the next suggestion still says so, and fits the time free now.
+      // Depois de uma reunião, a próxima sugestão continua dizendo isso, e cabe no tempo livre agora.
       const after = (seed.kind === 'back' || seed.kind === 'suggest') && seed.afterMeeting ? { afterMeeting: true, ...(seed.held ? { held: seed.held } : {}) } : {};
       const free = freeMinutes(snapshot, now);
       setFocusNotice({ kind: 'suggest', skip, ...(free === undefined ? {} : { freeMinutes: free }), ...after });
@@ -200,20 +200,20 @@ export function FocusNoticeInPage(): ReactNode {
   );
 }
 
-/** At the top of the overview: the task the person is on, or where to start. */
+/** No alto da Visão geral: a tarefa atual, ou por onde começar. */
 export function NowCard(): ReactNode {
   const { api, snapshot, features, now } = useApp();
   const { task } = useNow();
   const talk = useTalk();
   const [skip, setSkip] = useState<string[]>([]);
-  /** On a task, "Por onde começo?" shows a suggestion in the card; the task changes only with "Começar". */
+  /** Numa tarefa, "Por onde começo?" mostra uma sugestão no cartão; a tarefa só muda com "Começar". */
   const [choosing, setChoosing] = useState(false);
   const checkedOut = useMemo(() => tasksCheckedOut(snapshot.tasks, snapshot.repositories.map((repository) => repository.localBranch)), [snapshot.tasks, snapshot.repositories]);
-  // Until the next meeting, when the calendar is read; until the end of the day, when it is not.
+  // Até a próxima reunião, quando o calendário é lido; até o fim do dia, quando não é.
   const free = freeMinutes(snapshot, now);
   const calendar = features.calendar && snapshot.meetings !== undefined;
   const asking = !task || choosing;
-  // The task the person is on is not a suggestion: it is already theirs.
+  // A tarefa atual não é uma sugestão: ela já é da pessoa.
   const passed = task ? [...skip, task.id] : skip;
   const suggestion = asking ? suggestNext(snapshot, now, { skip: passed, checkedOut, ...(free === undefined ? {} : { freeMinutes: free }) }) : null;
   const suggested = suggestion ? snapshot.tasks.find((candidate) => candidate.id === suggestion.taskId) : undefined;

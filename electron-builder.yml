@@ -1,7 +1,7 @@
-# How the Windows installer is put together. Built on Windows by
-# .github/workflows/windows.yml; run locally with `npm run dist:win`.
+# Como o instalador do Windows é montado. Gerado no Windows por
+# .github/workflows/windows.yml; para rodar localmente, `npm run dist:win`.
 
-# The app's identity on Windows. Changing it later would install a second copy.
+# A identidade do app no Windows. Mudá-la depois instalaria uma segunda cópia.
 appId: dev.harness.desktop
 productName: Harness
 
@@ -9,18 +9,18 @@ directories:
   output: release
   buildResources: build
 
-# The interface and the main process are already bundled into out/. The
-# libraries the main process loads at run time (the AI's) come from
-# node_modules; the AI engine itself (about 370 MB) does not: it is downloaded
-# the first time the person connects Copilot (src/main/connect/motor.ts).
+# A interface e o processo principal já estão empacotados em out/. As
+# bibliotecas que o processo principal carrega durante a execução (as da IA)
+# vêm de node_modules; o motor da IA em si (uns 370 MB), não: ele é baixado na
+# primeira vez que a pessoa conecta o Copilot (src/main/connect/motor.ts).
 files:
   - out/**/*
   - package.json
   - '!**/node_modules/@microsoft/copilot-sdk-*/**'
-  # The local AI's engine (node-llama-cpp): only its build for the processor on
-  # Windows x64 goes in (about 35 MB). The builds for graphics cards (CUDA,
-  # Vulkan: over 500 MB) and for other systems stay out, and so do the engine's
-  # copy of its own source code and TypeScript, which nothing uses at run time.
+  # O motor da IA local (node-llama-cpp): entra só o build dele para o processador
+  # no Windows x64 (uns 35 MB). Os builds para placas de vídeo (CUDA, Vulkan: mais
+  # de 500 MB) e para outros sistemas ficam de fora, assim como a cópia que o motor
+  # traz do próprio código-fonte e o TypeScript, que nada usa durante a execução.
   - '!**/node_modules/@node-llama-cpp/win-x64-*/**'
   - '!**/node_modules/@node-llama-cpp/win-arm64/**'
   - '!**/node_modules/@node-llama-cpp/linux-*/**'
@@ -28,31 +28,31 @@ files:
   - '!**/node_modules/node-llama-cpp/llama/gitRelease.bundle'
   - '!**/node_modules/typescript/**'
   - '!**/node_modules/@typescript/**'
-  # The speech engine's package is only for development (a devDependency): its
-  # native file goes in by itself, below, without the package's sources.
+  # O pacote do motor de voz é só para o desenvolvimento (uma devDependency): o
+  # arquivo nativo dele entra sozinho, mais abaixo, sem o código-fonte do pacote.
   - '!**/node_modules/nodejs-whisper/**'
   - '!**/node_modules/cmake-js/**'
 
-# The engine's native files are loaded by the system from a real folder, so they
-# stay outside the app archive (in app.asar.unpacked).
+# Os arquivos nativos do motor são carregados pelo sistema a partir de uma pasta
+# de verdade, por isso ficam fora do pacote do app (em app.asar.unpacked).
 asarUnpack:
   - '**/node_modules/@node-llama-cpp/win-x64/**'
 
-# Read by other programs (the tray, helper tools), so they stay outside the app archive.
+# Lidos por outros programas (a bandeja, ferramentas auxiliares), por isso ficam fora do pacote do app.
 extraResources:
-  # The C++ runtime the local AI's engine needs, right next to it: a computer
-  # without it, where the person cannot install it, still runs the engine.
-  # Copied from Visual Studio by .github/workflows/windows.yml (not kept in the repository).
+  # O runtime do C++ de que o motor da IA local precisa, bem ao lado dele: um
+  # computador sem esse runtime, onde a pessoa não pode instalá-lo, ainda roda o motor.
+  # Copiado do Visual Studio por .github/workflows/windows.yml (não fica guardado no repositório).
   - from: resources/vcruntime
     to: app.asar.unpacked/node_modules/@node-llama-cpp/win-x64/bins/win-x64
     filter: ['*.dll']
   - from: resources/icons
     to: icons
-  # The Windows screen reader, built by native/reader/build.ps1 (it is not kept in the repository).
+  # O leitor de tela do Windows, gerado por native/reader/build.ps1 (não fica guardado no repositório).
   - from: resources/bin
     to: bin
-  # The voice: the speech engine's native file (whisper.cpp, through nodejs-whisper), a
-  # short spoken sentence for "Testar", and where both come from.
+  # A voz: o arquivo nativo do motor de voz (whisper.cpp, pelo nodejs-whisper), uma
+  # frase curta falada para o "Testar" e de onde os dois vêm.
   - from: node_modules/nodejs-whisper/prebuilds/win32-x64/default
     to: voz
     filter: ['nodejs_whisper.node']
@@ -62,8 +62,8 @@ extraResources:
     to: licencas/nodejs-whisper.txt
   - from: node_modules/nodejs-whisper/cpp/whisper.cpp/LICENSE
     to: licencas/whisper.cpp.txt
-  # What the interface is built with, and under which licences: the list made by
-  # the build, and the one for the shadcn/ui components copied into the code.
+  # Com o que a interface é feita, e sob quais licenças: a lista feita pelo build
+  # e a dos componentes do shadcn/ui copiados para o código.
   - from: out/renderer/licencas-de-terceiros.md
     to: licencas/licencas-de-terceiros.md
   - from: src/renderer/src/components/ui/LICENSE-shadcn.txt
@@ -79,7 +79,7 @@ win:
       arch:
         - x64
 
-# Installs for the current person only, so it needs no administrator.
+# Instala só para a pessoa atual, por isso não precisa de administrador.
 nsis:
   oneClick: true
   perMachine: false

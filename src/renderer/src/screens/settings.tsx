@@ -18,7 +18,7 @@ import type { ThemeChoice } from '@/lib/theme';
 import { t } from '@/textos';
 
 
-/** One adjustable thing: what it is on the left, the control on the right. */
+/** Uma coisa ajustável: o que ela é à esquerda, o controle à direita. */
 function Row({
   title,
   hint,
@@ -44,8 +44,8 @@ function Row({
 }
 
 /**
- * A shortcut and the way to change it: press "Trocar", then the new keys.
- * It is recorded from the button itself, so no field has to be typed into.
+ * Um atalho e o jeito de mudá-lo: aperte "Trocar" e depois as teclas novas.
+ * Ele é gravado pelo próprio botão, então não é preciso digitar em nenhum campo.
  */
 function Shortcut({ name, keys, onChange }: { name: string; keys: string; onChange: (keys: string) => void }): ReactNode {
   const [recording, setRecording] = useState(false);
@@ -60,7 +60,7 @@ function Shortcut({ name, keys, onChange }: { name: string; keys: string; onChan
     if (!recording || event.key === 'Tab') return;
     event.preventDefault();
     if (event.key === 'Escape') return stop();
-    // Still only Ctrl, Alt or Shift held down: the key itself comes next.
+    // Ainda só Ctrl, Alt ou Shift apertados: a tecla em si vem depois.
     if (['Control', 'Alt', 'Shift', 'Meta', 'AltGraph'].includes(event.key)) return;
     const pressed = shortcutFromPress(event);
     if (!pressed) return setRefused(true);
@@ -83,7 +83,7 @@ function Shortcut({ name, keys, onChange }: { name: string; keys: string; onChan
           {t.settings.change}
         </Button>
       </div>
-      {/* Always on the page, so what it says is read out when it changes. */}
+      {/* Sempre na página, para o que ele diz ser lido em voz alta quando muda. */}
       <p aria-live="polite" className="text-caption text-muted-foreground empty:hidden">
         {recording ? (refused ? t.settings.needsModifier : t.settings.recording) : null}
       </p>
@@ -106,7 +106,7 @@ const TABS: ReadonlyArray<{ id: Tab; label: string }> = [
   { id: 'admin', label: t.variables.tab },
 ];
 
-/** "Geral" for how the app behaves; "Administração" for what it uses to connect. */
+/** "Geral" para como o app se comporta; "Administração" para o que ele usa para se conectar. */
 export function SettingsScreen(): ReactNode {
   const [tab, setTab] = useState<Tab>('general');
 
@@ -133,8 +133,8 @@ export function SettingsScreen(): ReactNode {
 }
 
 /**
- * Automático: the switch, what it does, what it spent today and what leaves
- * the computer when it works. Off until the person turns it on.
+ * Automático: a chave, o que ele faz, o que gastou hoje e o que sai do
+ * computador quando ele trabalha. Desligado até a pessoa ligar.
  */
 function AutomaticPanel(): ReactNode {
   const { api, snapshot, features, now } = useApp();
@@ -183,30 +183,30 @@ function AutomaticPanel(): ReactNode {
   );
 }
 
-/** How long "Simular reunião" lasts. */
+/** Quanto tempo dura o "Simular reunião". */
 const PRETEND_MEETING_MS = 8000;
 
-/** What the app does by itself with the task the person is on. */
+/** O que o app faz sozinho com a tarefa atual. */
 function CurrentTaskPanel(): ReactNode {
   const { api, snapshot, features, setFocusNotice, notify } = useApp();
   const settings = snapshot.settings;
   const [day, setDay] = useState(settings.workday);
   const ids = { branch: useId(), notes: useId(), workday: useId(), meetings: useId(), sound: useId() };
   const save = (patch: Partial<Settings>): void => void api.saveSettings(patch);
-  /** The prototype pretends the person checked out the branch of a card still to do. */
+  /** O protótipo finge que a pessoa fez checkout da branch de um card ainda a fazer. */
   async function pretendSwitch(): Promise<void> {
     const next = snapshot.tasks.find((task) => task.stage === 'todo' && task.card && task.id !== snapshot.focus?.taskId);
     if (!next) return;
     await api.focusTask(next.id, 'branch');
     setFocusNotice({ kind: 'switched', taskId: next.id });
   }
-  /** The prototype pretends a meeting: it begins now, nothing asks anything, and it is over a few seconds later. */
+  /** O protótipo finge uma reunião: ela começa agora, nada pergunta nada, e ela acaba alguns segundos depois. */
   function pretendMeeting(): void {
     notify(t.settings.pretendMeetingOn(PRETEND_MEETING_MS / 1000));
     window.setTimeout(() => {
       const after = api.getSnapshot();
       const still = after.focus && after.tasks.find((task) => task.id === after.focus?.taskId && task.stage !== 'done');
-      // One notice arrived while the pretend meeting was on.
+      // Um aviso chegou durante a reunião de mentira.
       setFocusNotice(still ? { kind: 'back', taskId: still.id, afterMeeting: true, held: 1 } : { kind: 'suggest', skip: [], afterMeeting: true, held: 1 });
     }, PRETEND_MEETING_MS);
   }
@@ -270,7 +270,7 @@ function CurrentTaskPanel(): ReactNode {
   );
 }
 
-/** The second brain: whether it learns by itself, and whether from other people's messages too. */
+/** O Cérebro: se ele aprende sozinho, e se também com as mensagens de outras pessoas. */
 function BrainPanel(): ReactNode {
   const { api, snapshot, features } = useApp();
   const ids = { alone: useId(), messages: useId() };
@@ -300,7 +300,7 @@ function BrainPanel(): ReactNode {
   );
 }
 
-/** What one model of the local AI is: there or not, from where, and how its last "Testar" went. */
+/** Como está um modelo da IA local: se está lá ou não, de onde veio e como foi o último "Testar". */
 function localAiStatus(model: LocalAiModel): string {
   if (model.model?.from === 'variable') return t.settings.localAiFromVariable(model.model.name);
   if (model.model) return t.settings.localAiReady(model.model.name, sizeLabel(model.model.bytes));
@@ -318,7 +318,7 @@ function localAiTested(purpose: LocalAiPurpose, model: LocalAiModel): string | n
   return purpose === 'search' ? t.settings.localAiTested.search(seconds, speed) : t.settings.localAiTested.gardener(seconds, wordsPerSecond(speed));
 }
 
-/** What came of "Escolher arquivos", in a few lines. */
+/** O que resultou do "Escolher arquivos", em poucas linhas. */
 function choiceLines(choice: LocalAiChoice): string[] {
   const lines: string[] = [];
   if (choice.kept.length > 0) lines.push(t.settings.localAiChosen.kept(choice.kept));
@@ -329,8 +329,8 @@ function choiceLines(choice: LocalAiChoice): string[] {
 }
 
 /**
- * The local AI: its models, bringing their files in, and "Testar". Shown
- * even without Copilot: the voice works without it.
+ * A IA local: os modelos dela, trazer os arquivos deles e o "Testar". Aparece
+ * mesmo sem o Copilot: a voz funciona sem ele.
  */
 function LocalAiPanel(): ReactNode {
   const { api, snapshot, features, now } = useApp();
@@ -456,7 +456,7 @@ function LocalAiPanel(): ReactNode {
   );
 }
 
-/** The Conversa: its questions read aloud, and an answer sent by itself when the person stops talking. */
+/** A Conversa: as perguntas dela lidas em voz alta, e uma resposta enviada sozinha quando a pessoa para de falar. */
 function ConversationPanel(): ReactNode {
   const { api, snapshot } = useApp();
   const ids = { read: useId(), send: useId() };
@@ -477,7 +477,7 @@ function ConversationPanel(): ReactNode {
       <Row title={s.sendAlone} hint={s.sendAloneHint} titleId={ids.send}>
         <Switch checked={settings.conversation.sendAlone} onChange={(sendAlone) => save({ sendAlone })} labelledBy={ids.send} />
       </Row>
-      {/* Its key in the settings is still the pause shortcut's: the same keys, opening the Conversa now. */}
+      {/* A chave dele nas configurações ainda é a do atalho de pausa: as mesmas teclas, que agora abrem a Conversa. */}
       <Row title={s.shortcut} hint={s.shortcutHint}>
         <Shortcut name={s.shortcut} keys={settings.pauseShortcut} onChange={(pauseShortcut) => void api.saveSettings({ pauseShortcut })} />
       </Row>

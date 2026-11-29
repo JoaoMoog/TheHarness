@@ -57,7 +57,7 @@ const SETUP: Place[] = [
   { section: 'settings', label: t.nav.settings, icon: SlidersHorizontal },
 ];
 
-/** Three stops on a rising line: a change on its way up. */
+/** Três paradas numa linha que sobe: uma mudança subindo. */
 function Brand(): ReactNode {
   return (
     <span className="inline-flex items-center gap-2.5">
@@ -130,7 +130,7 @@ function Places({ route, onNavigate }: { route: Route; onNavigate?: () => void }
 
   return (
     <>
-      {/* A place that cannot work yet is not on the menu. */}
+      {/* Um lugar que ainda não pode funcionar não aparece no menu. */}
       <ul className="flex flex-col gap-0.5">{WORK.filter((place) => isScreenAvailable(place.section, features)).map(link)}</ul>
       <Separator className="my-3 bg-sidebar-border" />
       <ul className="flex flex-col gap-0.5">{SETUP.map(link)}</ul>
@@ -142,7 +142,7 @@ function ConnectionLights(): ReactNode {
   const { snapshot } = useApp();
   const lights = snapshot.connections.filter((connection) => connection.id === 'azure' || connection.id === 'copilot' || connection.id === 'calendar');
 
-  // With nothing to connect to yet, "not available" lines would only worry; say what is true instead.
+  // Sem nada para conectar ainda, linhas de "Ainda não disponível" só iam preocupar; melhor dizer o que é verdade.
   if (lights.every((connection) => connection.status === 'unavailable')) {
     return (
       <a
@@ -162,7 +162,7 @@ function ConnectionLights(): ReactNode {
     >
       {lights.map((connection) => (
         <span key={connection.id} className="flex items-center gap-2">
-          {/* Red only for what went wrong: a connection never made is not a problem. */}
+          {/* Vermelho só para o que deu errado: uma conexão que nunca foi feita não é um problema. */}
           <span
             aria-hidden
             className={cx(
@@ -199,7 +199,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
   const { snapshot, systemId, setSystemId, open } = useApp();
   const talk = useTalk();
   const [menuOpen, setMenuOpen] = useState(false);
-  /** Set when a place was chosen: the new screen takes focus for its title, not the Menu button. */
+  /** Definido quando um lugar foi escolhido: a tela nova põe o foco no título dela, e não no botão Menu. */
   const chose = useRef(false);
 
   const search = (
@@ -210,7 +210,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
       aria-keyshortcuts="Control+K"
       className={cx(
         'h-9 shrink-0 cursor-pointer items-center gap-2 rounded-md border border-border bg-background text-muted-foreground shadow-xs hover:border-border-strong hover:text-foreground',
-        // A full box only on a very wide screen: below that, the room goes to the task the person is on.
+        // Uma caixa completa só numa tela bem larga: abaixo disso, o espaço vai para a tarefa atual.
         isWide ? 'inline-flex w-9 justify-center 2xl:w-72 2xl:justify-start 2xl:px-3' : 'grid w-9 place-items-center',
       )}
     >
@@ -236,7 +236,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
     </Button>
   );
 
-  // The Conversa: opened here, on the "Agora" card, by the shortcut or from the tray; never by itself.
+  // A Conversa: aberta aqui, no cartão "Agora", pelo atalho ou pela bandeja; nunca sozinha.
   const talking = (
     <Button
       icon={<AudioLines aria-hidden className="size-4" />}
@@ -250,8 +250,8 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
 
   return (
     <header className="gutter flex h-16 shrink-0 items-center gap-3 border-b border-border bg-card">
-      {/* The navigation landmark stays on the page, holding the Menu button, so a
-          screen reader can jump to it; the places themselves open in a drawer. */}
+      {/* O landmark de navegação fica na página, com o botão Menu, para que um
+          leitor de tela possa pular para ele; os lugares em si abrem numa gaveta. */}
       {isWide ? null : (
         <nav aria-label={t.nav.label} className="flex shrink-0 items-center">
           <Sheet
@@ -288,7 +288,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
         </nav>
       )}
 
-      {/* With no systems registered there is nothing to choose between. */}
+      {/* Sem sistemas cadastrados, não há entre o que escolher. */}
       {snapshot.systems.length === 0 ? null : (
         <>
           <label htmlFor="system-filter" className="sr-only">
@@ -313,9 +313,9 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
 
       <Tooltip label={t.topbar.search}>{search}</Tooltip>
 
-      {/* Wide, the task on can shrink to fit; narrow, it is not here and the buttons keep their size. */}
+      {/* Na tela larga, a tarefa atual pode encolher para caber; na estreita, ela não está aqui e os botões mantêm o tamanho. */}
       <div className={cx('ml-auto flex items-center gap-2', isWide && 'min-w-0')}>
-        {/* On a narrow screen there is no room: the overview says what the person is on. */}
+        {/* Numa tela estreita não há espaço: a Visão geral diz qual é a tarefa atual. */}
         {isWide ? <NowBar compact={false} /> : null}
         {isWide ? talking : <Tooltip label={t.topbar.talk}>{talking}</Tooltip>}
         {isWide ? <PickButton /> : null}
@@ -325,7 +325,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
   );
 }
 
-/** The screen's corner: the notice for a message just picked, and short confirmations below it. */
+/** O canto da tela: o aviso de uma mensagem que acabou de ser pega, e confirmações curtas embaixo dele. */
 function Corner(): ReactNode {
   const { toasts } = useApp();
   return (
@@ -353,8 +353,8 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   const isWide = useMediaQuery('(min-width: 64rem)');
   const { captureShortcut, pauseShortcut: talkShortcut } = snapshot.settings;
 
-  // Pasting while no field is in focus means "note this down": the text goes
-  // straight into a new request, wherever in the app the person is.
+  // Colar sem nenhum campo com foco quer dizer "anota isto": o texto vai direto
+  // para um pedido novo, em qualquer lugar do app em que a pessoa esteja.
   useEffect(() => {
     const onPaste = (event: ClipboardEvent): void => {
       if (overlay) return;
@@ -369,15 +369,15 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
     return () => document.removeEventListener('paste', onPaste);
   }, [open, overlay]);
 
-  // "Anotar pedido" asked for from outside the window (the system-wide shortcut, the tray):
-  // open it, and say when it is closed again, so the app can go back to where it was.
-  // The Conversa, asked for the same way, opens on its own screen, and the app stays up.
+  // "Anotar pedido" chamado de fora da janela (o atalho que vale no sistema todo, a bandeja):
+  // abre e avisa quando fecha de novo, para o app poder voltar para onde estava.
+  // A Conversa, chamada do mesmo jeito, abre na própria tela, e o app continua aberto.
   const summoned = useRef(false);
   useEffect(
     () =>
       window.desktop?.onCommand((command) => {
         if (typeof command === 'object' && command.kind === 'open-task') {
-          // "Abrir tarefa" in the corner notice.
+          // "Abrir tarefa" no aviso do canto.
           const task = api.getSnapshot().tasks.find((candidate) => candidate.id === command.taskId);
           if (task) navigate(taskRoute(task));
           return;
@@ -404,7 +404,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         event.preventDefault();
         open({ kind: 'search' });
       } else if (matchesShortcut(event, captureShortcut)) {
-        // Inside the app the shortcuts already work; installed, they work from any window.
+        // Dentro do app os atalhos já funcionam; com o app instalado, funcionam de qualquer janela.
         event.preventDefault();
         open({ kind: 'capture' });
       } else if (matchesShortcut(event, talkShortcut)) {

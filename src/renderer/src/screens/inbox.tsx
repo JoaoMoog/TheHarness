@@ -9,10 +9,10 @@ import { useApp, useSystemFilter } from '@/lib/app';
 import { t } from '@/textos';
 
 /**
- * One request waiting in the inbox. "Virar tarefa" makes the task in one
- * click (the AI writes it, or simple rules when there is no AI) and the
- * notice follows it; nothing is asked. While the AI reads it, "Criar sem a
- * IA" stops waiting.
+ * Um pedido esperando na Caixa de entrada. "Virar tarefa" cria a tarefa com um
+ * clique (a IA escreve, ou regras simples quando não há IA) e o aviso a
+ * acompanha; nada é perguntado. Enquanto a IA lê o pedido, "Criar sem a IA"
+ * para de esperar.
  */
 function Request({ item }: { item: InboxItem }): ReactNode {
   const { api, snapshot, now, open, notify, setPicked } = useApp();
@@ -23,7 +23,7 @@ function Request({ item }: { item: InboxItem }): ReactNode {
   const reading = step === 'queued' || step === 'organizing';
 
   function makeTask(withoutAi = false): void {
-    // The notice in the corner follows it: being read, made into a task, with "Abrir tarefa".
+    // O aviso do canto acompanha o pedido: sendo lido, virando tarefa, com "Abrir tarefa".
     setPicked(item.id);
     void api.makeTask(item.id, withoutAi ? { withoutAi } : undefined);
   }
@@ -72,7 +72,7 @@ function Request({ item }: { item: InboxItem }): ReactNode {
         </button>
       ) : null}
 
-      {/* What the app is doing with it, or what it found: always on the page, so a change is announced. */}
+      {/* O que o app está fazendo com ele, ou o que achou: sempre na página, para uma mudança ser anunciada. */}
       <div aria-live="polite">
         {reading ? (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -91,7 +91,7 @@ function Request({ item }: { item: InboxItem }): ReactNode {
       </div>
 
       <footer className="flex flex-wrap items-center gap-2">
-        {/* Keyed, so one button never turns into the other on screen. */}
+        {/* Com key, para um botão nunca virar o outro na tela. */}
         {reading ? (
           <Button key="without-ai" onClick={() => makeTask(true)}>
             {t.inbox.withoutAi}

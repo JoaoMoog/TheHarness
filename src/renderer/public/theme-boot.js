@@ -1,12 +1,12 @@
-// Runs before the app loads, so a saved choice of light or dark never flashes
-// the other theme first. Kept tiny and dependency-free on purpose.
+// Roda antes de o app carregar, para que uma escolha guardada de claro ou escuro
+// nunca mostre o outro tema de relance. É pequeno e sem dependências de propósito.
 try {
   var choice = localStorage.getItem('harness-theme');
   if (choice === 'light' || choice === 'dark') {
     document.documentElement.setAttribute('data-theme', choice);
-    // Tells the app this value is the person's saved choice, not something a host page set.
+    // Diz ao app que este valor é a escolha guardada da pessoa, não algo que uma página hospedeira definiu.
     document.documentElement.setAttribute('data-theme-source', 'stored');
   }
 } catch (error) {
-  // Storage can be blocked; the page then follows the system theme.
+  // O armazenamento pode estar bloqueado; aí a página segue o tema do sistema.
 }

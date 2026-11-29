@@ -12,14 +12,14 @@ import { App } from './App';
 import { createDesktopApi } from './lib/desktopApi';
 
 /**
- * Who answers the screens:
+ * Quem responde às telas:
  *
- * - in the desktop app, the engine that lives next to the data file, over
- *   the bridge: the person's own requests, follow-ups and tasks;
- * - with "?dados=locais" in the address, the real app's engine, keeping
- *   things only while the page is open. It is how the screens of the real app
- *   are tried, and tested, without a desktop;
- * - otherwise, the made-up data of the prototype.
+ * - no app de computador, o motor que fica junto do arquivo de dados, pela
+ *   ponte: os pedidos, as pendências e as tarefas da própria pessoa;
+ * - com "?dados=locais" no endereço, o motor do app de verdade, guardando as
+ *   coisas só enquanto a página está aberta. É assim que as telas do app de
+ *   verdade são experimentadas, e testadas, sem o app de computador;
+ * - senão, os dados de exemplo do protótipo.
  */
 async function provider(): Promise<HarnessApi> {
   if (window.desktop) return createDesktopApi(window.desktop.data);

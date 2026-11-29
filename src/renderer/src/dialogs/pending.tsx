@@ -8,7 +8,7 @@ import { Modal, useDismiss } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
-/* ------------------------------------------- filing a request under a task */
+/* ----------------------------------- o pedido vira pendência de uma tarefa */
 
 function TaskChoices({ item }: { item: InboxItem }): ReactNode {
   const { api, snapshot, notify } = useApp();
@@ -63,7 +63,7 @@ function TaskChoices({ item }: { item: InboxItem }): ReactNode {
 
 export function AttachDialog({ inboxId }: { inboxId: string }): ReactNode {
   const { snapshot, close } = useApp();
-  // Once filed, the request leaves the inbox; keep showing it while the window closes.
+  // Depois que vira pendência, o pedido sai da Caixa de entrada; ele continua à mostra enquanto a janela fecha.
   const [item] = useState(() => snapshot.inbox.find((candidate) => candidate.id === inboxId));
   useEffect(() => {
     if (!item) close();
@@ -77,7 +77,7 @@ export function AttachDialog({ inboxId }: { inboxId: string }): ReactNode {
   );
 }
 
-/* ------------------------------------------------- the print, full size */
+/* --------------------------------------------- o print, em tamanho real */
 
 export function ImageDialog({ image, caption }: { image: CapturedImage; caption: string }): ReactNode {
   const { close } = useApp();

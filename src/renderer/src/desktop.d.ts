@@ -2,11 +2,11 @@ import type { DesktopBridge, NoticeBridge, OverlayBridge } from '@shared/desktop
 
 declare global {
   interface Window {
-    /** Present only inside the desktop app's main window. */
+    /** Existe só dentro da janela principal do app de computador. */
     desktop?: DesktopBridge;
-    /** Present only inside the click-catching layer. */
+    /** Existe só dentro da camada de clique. */
     overlay?: OverlayBridge;
-    /** Present only inside the little window that shows the message just picked. */
+    /** Existe só dentro da janelinha que mostra a mensagem que acabou de ser pega. */
     notice?: NoticeBridge;
   }
 }

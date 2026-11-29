@@ -1,4 +1,4 @@
-/* Adapted from shadcn/ui (MIT, https://ui.shadcn.com): React 18 refs, the app's colours, one focus outline. */
+/* Adaptado do shadcn/ui (MIT, https://ui.shadcn.com): refs do React 18, as cores do app, um só contorno de foco. */
 import { ChevronDown } from 'lucide-react';
 import { forwardRef } from 'react';
 import type { ComponentPropsWithoutRef } from 'react';
@@ -6,8 +6,8 @@ import { cn } from '@/lib/utils';
 import { inputClasses } from './input';
 
 /**
- * The system's own list, drawn like the other fields: keyboard, screen
- * readers and the Windows list all work as people expect.
+ * A lista do próprio sistema, desenhada como os outros campos: teclado, leitores
+ * de tela e a lista do Windows funcionam como as pessoas esperam.
  */
 export const NativeSelect = forwardRef<HTMLSelectElement, ComponentPropsWithoutRef<'select'> & { wrapperClassName?: string }>(
   function NativeSelect({ className, wrapperClassName, ...props }, ref) {

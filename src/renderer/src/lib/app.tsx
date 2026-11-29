@@ -7,14 +7,14 @@ import type { Features } from '@shared/rules/features';
 import { t } from '@shared/textos';
 import { navigate } from '@/lib/router';
 
-/** The one overlay that can be open at a time, and what it is about. */
+/** A única camada que pode estar aberta de cada vez, e do que ela trata. */
 export type Overlay =
-  /** `pasted` is text that came from the clipboard, to start the request from. */
+  /** `pasted` é o texto que veio da área de transferência, para começar o pedido por ele. */
   | { kind: 'capture'; pasted?: string }
   | { kind: 'search' }
   | { kind: 'attach'; inboxId: string }
   | { kind: 'image'; image: CapturedImage; caption: string }
-  /** The stand-in for picking from the screen, where the app cannot see it. */
+  /** Um "pegar da tela" de mentira, para onde o app não consegue ver a tela. */
   | { kind: 'pick-demo' }
   | { kind: 'start'; taskId: string }
   | { kind: 'promote'; taskId: string; environment: EnvironmentId }
@@ -30,11 +30,11 @@ export interface Toast {
 interface AppState {
   api: HarnessApi;
   snapshot: Snapshot;
-  /** What the app can do right now; see `rules/features`. */
+  /** O que o app consegue fazer agora; veja `rules/features`. */
   features: Features;
-  /** Refreshed every minute, so "há 5 min" does not go stale. */
+  /** Atualizado a cada minuto, para o "há 5 min" não ficar velho. */
   now: Date;
-  /** `null` shows every system. */
+  /** `null` mostra todos os sistemas. */
   systemId: string | null;
   setSystemId: (systemId: string | null) => void;
   overlay: Overlay | null;
@@ -42,10 +42,10 @@ interface AppState {
   close: () => void;
   toasts: Toast[];
   notify: (text: string) => void;
-  /** The request just picked from the screen, while its corner notice is up. */
+  /** O pedido que acabou de ser pego da tela, enquanto o aviso do canto dele está aberto. */
   picked: string | null;
   setPicked: (inboxId: string | null) => void;
-  /** Where there is no corner window (the prototype), the notice about the task on shows in the page. */
+  /** Onde não há janela de canto (o protótipo), o aviso sobre a tarefa atual aparece na página. */
   focusNotice: FocusSeed | null;
   setFocusNotice: (seed: FocusSeed | null) => void;
 }
@@ -109,9 +109,9 @@ export function useApp(): AppState {
 }
 
 /**
- * Starts a task, and it becomes the one the person is on. With the folders
- * connected there is something to choose (repositories, the branch), so a
- * window asks; without them, starting is just saying "I am on it now".
+ * Começa uma tarefa, e ela vira a tarefa atual. Com as pastas conectadas há o
+ * que escolher (repositórios, a branch), então uma janela pergunta; sem elas,
+ * começar é só dizer "estou nela agora".
  */
 export function useStartTask(): (task: Pick<Task, 'id'>) => void {
   const { api, snapshot, features, open, notify } = useApp();
@@ -133,8 +133,8 @@ export function useStartTask(): (task: Pick<Task, 'id'>) => void {
 }
 
 /**
- * "Conversar": the app goes to the Conversa, and one opens there. One already
- * open goes on where it was. It is only ever opened by the person.
+ * "Conversar": o app vai para a Conversa, e uma conversa se abre lá. Uma que já
+ * esteja aberta continua de onde estava. Ela só é aberta pela própria pessoa.
  */
 export function useTalk(): () => void {
   const { api } = useApp();
@@ -144,7 +144,7 @@ export function useTalk(): () => void {
   }, [api]);
 }
 
-/** True when a task, pipeline or request belongs to the system being shown. */
+/** Verdadeiro quando uma tarefa, pipeline ou pedido é do sistema que está sendo mostrado. */
 export function useSystemFilter(): (systemId: string | undefined) => boolean {
   const { systemId } = useApp();
   return useCallback((candidate) => systemId === null || candidate === systemId, [systemId]);

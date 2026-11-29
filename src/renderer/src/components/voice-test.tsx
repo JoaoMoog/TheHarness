@@ -14,11 +14,11 @@ import type { Speaking } from '@/lib/speech';
 import { t } from '@/textos';
 
 /**
- * "Teste de voz", in Ajustes: is the microphone heard, and how often does the
- * voice get the person's words wrong? "Testar microfone" turns one sentence
- * into text; "Prova da voz" has them read twelve and says how many words
- * came out wrong and how long each took. Nothing is kept: leaving the screen
- * forgets it all.
+ * "Teste de voz", em Ajustes: o microfone é ouvido, e com que frequência a voz
+ * erra as palavras da pessoa? "Testar microfone" transforma uma frase em texto;
+ * "Prova da voz" pede para a pessoa ler doze e diz quantas palavras saíram
+ * erradas e quanto tempo cada uma levou. Nada fica guardado: sair da tela
+ * esquece tudo.
  */
 export function VoiceTestCard(): ReactNode {
   const { snapshot } = useApp();
@@ -43,7 +43,7 @@ export function VoiceTestCard(): ReactNode {
   );
 }
 
-/** "Ouvir": the Windows voice that will read the questions, and which one. */
+/** "Ouvir": a voz do Windows que vai ler as perguntas, e qual é ela. */
 function ListenTest(): ReactNode {
   const { api, snapshot, now } = useApp();
   const [voices, setVoices] = useState<SpeechSynthesisVoice[] | null>(null);
@@ -130,7 +130,7 @@ function ListenTest(): ReactNode {
   );
 }
 
-/** One sentence, any sentence: what the voice understood, and how long it took. */
+/** Uma frase, qualquer frase: o que a voz entendeu, e quanto tempo levou. */
 function MicTest({ ready }: { ready: boolean }): ReactNode {
   const [heard, setHeard] = useState<{ text: string; seconds: number } | null>(null);
   const v = t.voiceTest;
@@ -161,7 +161,7 @@ type Proof =
   | { kind: 'reading'; sentences: string[]; answers: Array<ProofAnswer | null>; current: { heard: string; seconds: number } | null }
   | { kind: 'done'; sentences: string[]; answers: Array<ProofAnswer | null> };
 
-/** Twelve sentences, read aloud one by one; at the end, how many words came out wrong. */
+/** Doze frases, lidas em voz alta uma por uma; no fim, quantas palavras saíram erradas. */
 function ProofTest({ ready, model, tested }: { ready: boolean; model: string; tested: LocalAiTest | undefined }): ReactNode {
   const { snapshot, notify } = useApp();
   const [proof, setProof] = useState<Proof>({ kind: 'idle' });
@@ -169,7 +169,7 @@ function ProofTest({ ready, model, tested }: { ready: boolean; model: string; te
   const v = t.voiceTest;
 
   function begin(): void {
-    // The person's own names, never a meeting's: a system, a repository, the card of an open task.
+    // Os nomes da própria pessoa, nunca os de uma reunião: um sistema, um repositório, o card de uma tarefa aberta.
     const open = snapshot.tasks.filter((task) => task.stage !== 'done');
     const sentences = proofSentences({
       systems: snapshot.systems.map((system) => system.name),

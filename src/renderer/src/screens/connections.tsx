@@ -31,7 +31,7 @@ const STATUS_TONE: Record<ConnectionStatus, Tone> = {
   unavailable: 'neutral',
 };
 
-/** A repository of the person's systems that is not on this computer. */
+/** Um repositório dos sistemas da pessoa que não está neste computador. */
 function NotCloned(): ReactNode {
   return (
     <span className="inline-flex items-center gap-1 text-muted-foreground">
@@ -41,7 +41,7 @@ function NotCloned(): ReactNode {
   );
 }
 
-/** The top of every connection card: what it is, what it is for, and how it is. */
+/** O topo de todo cartão de conexão: o que ela é, para que serve e como está. */
 function CardHeader({ connection }: { connection: Connection }): ReactNode {
   const Icon = ICON[connection.id];
   return (
@@ -60,13 +60,13 @@ function CardHeader({ connection }: { connection: Connection }): ReactNode {
   );
 }
 
-/** What went wrong, said plainly, and what to do about it. */
+/** O que deu errado, dito com clareza, e o que fazer a respeito. */
 function Problem({ connection }: { connection: Connection }): ReactNode {
   const { api, notify, snapshot } = useApp();
   if (!connection.problem) return null;
   const kind = connection.problem.kind;
   const [title, todo] = t.connections.problem[kind];
-  // What only the company's IT can fix comes with the words to send them.
+  // O que só a TI da empresa pode consertar vem com as palavras para mandar a ela.
   const forIt = (t.connections.forIt as Partial<Record<typeof kind, (app: string) => string>>)[kind]?.(
     variableValue(snapshot.variables, 'M365_CLIENT_ID') ?? '',
   );
@@ -110,7 +110,7 @@ function Problem({ connection }: { connection: Connection }): ReactNode {
   );
 }
 
-/** The step "Conectar" is waiting on: a sign-in, a download, a code, a choice. */
+/** O passo que o "Conectar" está esperando: um login, um download, um código, uma escolha. */
 function Step({ connection }: { connection: Connection & { id: ConnectableId } }): ReactNode {
   const { api, notify } = useApp();
   const step = connection.step;
@@ -118,7 +118,7 @@ function Step({ connection }: { connection: Connection & { id: ConnectableId } }
     step?.kind === 'choose-projects' ? step.projects.filter((project) => project.chosen).map((project) => project.name) : [],
   );
   if (!step) return null;
-  // Microsoft's sign-in (the calendar) and GitHub's (Copilot) look the same, with their own words.
+  // O login da Microsoft (o calendário) e o do GitHub (o Copilot) têm a mesma cara, cada um com as suas palavras.
   const words = connection.id === 'calendar' ? t.connections.step.microsoft : t.connections.step;
   const cancel = (
     <Button size="sm" variant="ghost" onClick={() => void api.disconnect(connection.id)}>
@@ -237,7 +237,7 @@ function Step({ connection }: { connection: Connection & { id: ConnectableId } }
   );
 }
 
-/** Azure DevOps and GitHub Copilot: connected with a button. */
+/** Azure DevOps e GitHub Copilot: conectados com um botão. */
 function ConnectableCard({ connection }: { connection: Connection & { id: ConnectableId } }): ReactNode {
   const { api, snapshot, now, notify } = useApp();
   const [busy, setBusy] = useState<'connect' | 'test' | 'disconnect' | null>(null);
@@ -290,7 +290,7 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
             </p>
           ))}
         </div>
-        {/* With the AI there, the next step is to let it work alone. */}
+        {/* Com a IA lá, o próximo passo é deixar que ela trabalhe sozinha. */}
         {connection.id === 'copilot' && !snapshot.settings.automatic ? (
           <div className="flex flex-col items-start gap-2 rounded-md bg-accent p-3">
             <p className="text-sm text-accent-foreground">{t.connections.automaticOffer}</p>
@@ -379,7 +379,7 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
   );
 }
 
-/** Where the repositories are on this computer. */
+/** Onde os repositórios estão neste computador. */
 function RepositoriesCard({ connection }: { connection: Connection }): ReactNode {
   const { api, snapshot, now, notify } = useApp();
   const [busy, setBusy] = useState(false);
@@ -461,7 +461,7 @@ function TeamsCard({ connection }: { connection: Connection }): ReactNode {
   );
 }
 
-/** One of the "where does it live?" questions of a system. */
+/** Uma das perguntas de "onde ele fica?" de um sistema. */
 function Where({
   id,
   question,
@@ -477,7 +477,7 @@ function Where({
   onProject: (project: string) => void;
   children?: ReactNode;
 }): ReactNode {
-  // A project that is not on the list any more still shows, so nothing changes by itself.
+  // Um projeto que não está mais na lista continua aparecendo, para nada mudar sozinho.
   const options = project && !projects.includes(project) ? [project, ...projects] : projects;
   return (
     <div className="grid items-end gap-x-4 gap-y-3 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)]">
@@ -530,7 +530,7 @@ function RepositoryRow({ repository }: { repository: RepositoryDef }): ReactNode
           onChange={(event) => setDraft({ ...draft, baseBranch: event.target.value })}
         />
       </td>
-      {/* The branch of each environment is part of the way up to production, which needs pipelines. */}
+      {/* A branch de cada ambiente faz parte do caminho até a produção, que precisa de pipelines. */}
       {(features.pipelines ? ENVIRONMENT_ORDER : []).map((environment) => (
         <td key={environment} className="px-2 py-2.5">
           <TextInput
@@ -557,7 +557,7 @@ function SystemCard({ system }: { system: SystemDef }): ReactNode {
   const { api, snapshot, features, notify } = useApp();
   const [draft, setDraft] = useState(system);
   const aiId = useId();
-  // The AI switch is kept the moment it is flipped; only the rest waits for "Salvar".
+  // A chave da IA fica guardada no instante em que é virada; só o resto espera o "Salvar".
   const dirty = JSON.stringify({ ...draft, aiAllowed: system.aiAllowed }) !== JSON.stringify(system);
   const projects = snapshot.azureProjects;
   const withBoards = projects.filter((project) => project.boards.length > 0).map((project) => project.name);
@@ -693,7 +693,7 @@ function SystemCard({ system }: { system: SystemDef }): ReactNode {
 const isConnectable = (connection: Connection): connection is Connection & { id: ConnectableId } =>
   connection.id === 'azure' || connection.id === 'copilot' || connection.id === 'calendar';
 
-/** The order the cards come in: what to connect first, first. */
+/** A ordem em que os cartões aparecem: o que conectar primeiro vem primeiro. */
 const ORDER: readonly ConnectionId[] = ['azure', 'copilot', 'calendar', 'folders', 'teams'];
 
 export function ConnectionsScreen(): ReactNode {
@@ -715,7 +715,7 @@ export function ConnectionsScreen(): ReactNode {
         )}
       </ul>
 
-      {/* Saying where each system lives only makes sense once there is an Azure to look into. */}
+      {/* Dizer onde cada sistema fica só faz sentido quando já existe um Azure para olhar. */}
       {features.azure && snapshot.systems.length > 0 ? (
         <section className="flex flex-col gap-4 pt-2">
           <div>

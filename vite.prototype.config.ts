@@ -7,9 +7,10 @@ import { APP_VERSION } from './scripts/app-version';
 const at = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
 /**
- * Builds the interface as one script and one stylesheet for the shareable
- * prototype page. React comes from a CDN there, so it stays out of the bundle;
- * scripts/assemble-prototype.mjs turns the two files into the final page.
+ * Gera a interface como um script e uma folha de estilos para a página do
+ * protótipo, a que dá para compartilhar. Lá o React vem de uma CDN, então fica
+ * fora do bundle; scripts/assemble-prototype.mjs transforma os dois arquivos na
+ * página final.
  */
 export default defineConfig({
   root: at('./src/renderer'),

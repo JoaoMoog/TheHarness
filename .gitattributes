@@ -1,10 +1,10 @@
-# Windows batch files need Windows line endings; shell scripts need Linux ones.
+# Arquivos de lote do Windows precisam da quebra de linha do Windows; scripts de shell, da do Linux.
 *.cmd text eol=crlf
 *.bat text eol=crlf
 *.ps1 text eol=crlf
 tests/fixtures/fake-az/az text eol=lf
 *.sh text eol=lf
-# Model and sound files are bytes, never text.
+# Arquivos de modelo e de som são bytes, nunca texto.
 *.gguf binary
 *.bin binary
 *.wav binary

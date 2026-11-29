@@ -3,9 +3,9 @@ import type { OverlayState } from '@shared/desktop';
 import { t } from '@shared/textos';
 
 /**
- * The page inside the click-catching layer. It tells the app where the person
- * clicked, and that they are done or changed their mind. Picking messages, it
- * also shows each marked message, as the app reads it.
+ * A página dentro da camada de clique. Ela diz ao app onde a pessoa clicou, e
+ * que ela terminou ou mudou de ideia. Ao pegar mensagens, também mostra cada
+ * mensagem marcada, do jeito que o app a lê.
  */
 
 const bridge = window.overlay;
@@ -44,9 +44,9 @@ function show(state: OverlayState): void {
 
 bridge?.onState(show);
 
-// A full click, not just the press: the release must not fall through to the window underneath.
+// Um clique inteiro, não só o apertar: o soltar não pode cair na janela de baixo.
 window.addEventListener('click', (event) => {
-  // "Pronto" is not a message.
+  // "Pronto" não é uma mensagem.
   if (event.target instanceof Element && event.target.closest('#done')) return;
   bridge?.pick({ x: event.clientX, y: event.clientY });
 });

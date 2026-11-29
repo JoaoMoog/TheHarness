@@ -1,4 +1,4 @@
-/* Adapted from shadcn/ui (MIT, https://ui.shadcn.com): React 18 refs, the app's colours, one focus outline. */
+/* Adaptado do shadcn/ui (MIT, https://ui.shadcn.com): refs do React 18, as cores do app, um só contorno de foco. */
 import { cva } from 'class-variance-authority';
 import type { VariantProps } from 'class-variance-authority';
 import { Slot } from 'radix-ui';
@@ -6,7 +6,7 @@ import { forwardRef } from 'react';
 import type { ComponentPropsWithoutRef } from 'react';
 import { cn } from '@/lib/utils';
 
-/** Soft backgrounds with dark text: state is said with an icon and words, never by colour alone. */
+/** Fundos suaves com texto escuro: o estado é dito com um ícone e palavras, nunca só pela cor. */
 export const badgeVariants = cva(
   'inline-flex w-fit max-w-full shrink-0 items-center gap-1.5 overflow-hidden rounded-md border border-transparent px-2 py-0.5 text-caption font-medium whitespace-nowrap [&>svg]:pointer-events-none [&>svg]:size-3.5 [&>svg]:shrink-0',
   {

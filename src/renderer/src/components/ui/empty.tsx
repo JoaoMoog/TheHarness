@@ -1,8 +1,8 @@
-/* Adapted from shadcn/ui (MIT, https://ui.shadcn.com): React 18 refs, the app's colours, one focus outline. */
+/* Adaptado do shadcn/ui (MIT, https://ui.shadcn.com): refs do React 18, as cores do app, um só contorno de foco. */
 import type { ComponentPropsWithoutRef } from 'react';
 import { cn } from '@/lib/utils';
 
-/** Nothing here yet: an icon, one sentence and, when there is one, the action that fills it. */
+/** Nada aqui ainda: um ícone, uma frase e, quando houver, a ação que preenche o espaço. */
 export function Empty({ className, ...props }: ComponentPropsWithoutRef<'div'>) {
   return <div data-slot="empty" className={cn('flex flex-col items-center justify-center gap-3 px-6 py-10 text-center text-balance', className)} {...props} />;
 }

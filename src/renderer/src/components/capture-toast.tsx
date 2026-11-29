@@ -5,13 +5,13 @@ import type { NoticeState } from '@shared/desktop';
 import { t } from '@/textos';
 
 /**
- * The small notice shown right after a message is picked. It follows the
- * request: kept in the inbox, being read by Automático, filed under a task,
- * or made into one, with how the reading of its code is going. Each stage
- * offers the one click that usually comes next.
+ * O pequeno aviso que aparece logo depois que uma mensagem é pega. Ele acompanha
+ * o pedido: guardado na Caixa de entrada, sendo lido pelo Automático, virando
+ * pendência de uma tarefa ou virando uma tarefa, com o andamento da leitura do
+ * código dela. Cada etapa oferece o clique que costuma vir em seguida.
  *
- * It takes everything through props, so the same notice serves the page
- * (prototype) and the little window the installed app opens in the corner.
+ * Ele recebe tudo por props, então o mesmo aviso serve para a página
+ * (protótipo) e para a janelinha que o app instalado abre no canto.
  */
 export interface CaptureToastProps {
   state: NoticeState;
@@ -25,9 +25,9 @@ export interface CaptureToastProps {
   onOpenTask?: () => void;
 }
 
-/** How long the notice waits before leaving on its own. */
+/** Quanto tempo o aviso espera antes de ir embora sozinho. */
 export const NOTICE_MS = 8000;
-/** How long "undo" stays on offer after the person filed the message. */
+/** Quanto tempo o "Desfazer" fica disponível depois que a pessoa fez a mensagem virar pendência. */
 export const UNDO_MS = 4000;
 
 const QUIET_BUTTON = 'h-8 rounded-md px-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground';
@@ -35,7 +35,7 @@ const MAIN_BUTTON = 'h-8 rounded-md bg-primary px-3 text-sm font-medium text-pri
 const CHOICE_BUTTON =
   'truncate rounded-md border border-border-strong bg-card px-3 py-1.5 text-left text-sm font-medium hover:border-primary hover:bg-accent';
 
-/** One line for what was asked, when the print is all there is. */
+/** Uma linha para o que foi pedido, quando só existe o print. */
 function WriteIt({ onText }: { onText: (text: string) => void }): ReactNode {
   const [draft, setDraft] = useState('');
   function submit(event: FormEvent<HTMLFormElement>): void {
@@ -60,7 +60,7 @@ function WriteIt({ onText }: { onText: (text: string) => void }): ReactNode {
   );
 }
 
-/** A few choices, one click each: a task to file it under, or the system a task belongs to. */
+/** Algumas opções, um clique cada: a tarefa de que ele vira pendência, ou o sistema de uma tarefa. */
 function Choices({ label, choices, onChoose }: { label: string; choices: ReadonlyArray<{ id: string; name: string }>; onChoose: (id: string) => void }): ReactNode {
   return (
     <div role="group" aria-label={label} className="flex flex-col gap-1.5">
@@ -76,7 +76,7 @@ function Choices({ label, choices, onChoose }: { label: string; choices: Readonl
   );
 }
 
-/** How the reading of the task's code is going, in one line. */
+/** Como vai a leitura do código da tarefa, numa linha. */
 function Reading({ reading }: { reading: NonNullable<NoticeState['prevalidation']> }): ReactNode {
   const line = {
     queued: { icon: <Clock aria-hidden className="size-4 shrink-0 text-muted-foreground" />, text: t.notice.queued },
@@ -120,7 +120,7 @@ export function CaptureToast({ state, onText, onAttach, onKeep, onDiscard, onUnd
   }
 
   const { stage, task } = state;
-  // A notice about the task the person is on has its own card (`FocusToast`).
+  // Um aviso sobre a tarefa atual tem o seu próprio cartão (`FocusToast`).
   if (stage === 'focus') return null;
   const heading = {
     saved: { icon: <CircleCheck aria-hidden className="size-4 shrink-0 text-success" />, text: state.needsText ? t.pick.savedPrintOnly : t.pick.saved },
@@ -132,7 +132,7 @@ export function CaptureToast({ state, onText, onAttach, onKeep, onDiscard, onUnd
   }[stage];
   const asksForText = stage === 'saved' && state.needsText && onText;
   const canOpen = (stage === 'task' || stage === 'follow-up' || stage === 'card') && task && onOpenTask;
-  // A task (or a card) shows its system, how its code reading goes, and asks for the system when nobody knows it.
+  // Uma tarefa (ou um card) mostra o sistema, como vai a leitura do código, e pede o sistema quando ninguém sabe qual é.
   const aboutTask = stage === 'task' || stage === 'card';
 
   return (

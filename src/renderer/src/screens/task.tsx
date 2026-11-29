@@ -59,7 +59,7 @@ function AiNote(): ReactNode {
   );
 }
 
-/** The single next move on the task, with the button that does it. */
+/** O único próximo passo da tarefa, com o botão que o faz. */
 function NextStep({ task, action }: { task: Task; action: NextAction }): ReactNode {
   const { api, snapshot, now, open, notify } = useApp();
   const [busy, setBusy] = useState(false);
@@ -191,7 +191,7 @@ function NextStep({ task, action }: { task: Task; action: NextAction }): ReactNo
   }
 }
 
-/** The three places a task can be when nothing is connected to say more. */
+/** Os três lugares em que uma tarefa pode estar quando não há nada conectado para dizer mais. */
 const PLAIN_STAGES: ReadonlyArray<{ value: TaskStage; label: string }> = [
   { value: 'todo', label: t.stage.todo },
   { value: 'doing', label: t.stage.doing },
@@ -199,13 +199,13 @@ const PLAIN_STAGES: ReadonlyArray<{ value: TaskStage; label: string }> = [
 ];
 
 /**
- * Where the task is, said by the person. It stands in for the way up to
- * production while there is no Azure to tell where the task really is.
+ * Onde a tarefa está, dito pela pessoa. Faz as vezes do caminho até a produção
+ * enquanto não há um Azure para dizer onde a tarefa está de verdade.
  */
 function Progress({ task }: { task: Task }): ReactNode {
   const { api, snapshot, notify } = useApp();
   const start = useStartTask();
-  // A task that came from a connected time may be somewhere on the way up; here that is still "being done".
+  // Uma tarefa de quando havia conexão pode estar em algum ponto do caminho da subida; aqui isso ainda é "Fazendo".
   const stage: TaskStage = task.stage === 'todo' || task.stage === 'done' ? task.stage : 'doing';
 
   function move(next: TaskStage): void {
@@ -234,9 +234,9 @@ function Progress({ task }: { task: Task }): ReactNode {
 }
 
 /**
- * Where a task that follows a card is: the card's own state. Starting it
- * moves the card to "in progress"; "Concluir" shows where the card goes, and
- * moves it with the second click.
+ * Onde está uma tarefa que acompanha um card: o estado do próprio card.
+ * Começar a tarefa leva o card para "em andamento"; "Concluir" mostra para onde
+ * o card vai e o move com o segundo clique.
  */
 function CardProgress({ task }: { task: Task }): ReactNode {
   const { snapshot, features, notify } = useApp();
@@ -284,9 +284,9 @@ function Journey({ task }: { task: Task }): ReactNode {
 }
 
 /**
- * The note the person leaves for their future self. It is what makes an
- * interrupted task quick to pick up again. The Conversa asks for it; here it
- * is shown, and corrected with one click when it came out wrong.
+ * A nota que a pessoa deixa para ela mesma no futuro. É o que faz uma tarefa
+ * interrompida ser rápida de retomar. A Conversa pede essa nota; aqui ela
+ * aparece e é corrigida com um clique quando saiu errada.
  */
 function WhereIStopped({ task }: { task: Task }): ReactNode {
   const { api, features, now, notify } = useApp();
@@ -298,7 +298,7 @@ function WhereIStopped({ task }: { task: Task }): ReactNode {
   const fieldId = useId();
   const s = t.tasks.detail.stopped;
 
-  // Focus follows the person: into the field when it opens, back to the button when it closes.
+  // O foco acompanha a pessoa: vai para o campo quando ele abre, volta para o botão quando ele fecha.
   useEffect(() => {
     if (editing) {
       const element = field.current;
@@ -339,7 +339,7 @@ function WhereIStopped({ task }: { task: Task }): ReactNode {
     }
     if (event.key !== 'Enter' || event.shiftKey) return;
     event.preventDefault();
-    // While an input method is still composing a word, Enter belongs to it.
+    // Enquanto um método de entrada ainda está compondo uma palavra, o Enter é dele.
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     event.currentTarget.form?.requestSubmit();
   }
@@ -420,7 +420,7 @@ function Pending({ task }: { task: Task }): ReactNode {
   );
 }
 
-/** "Qual sistema?": a task nobody knows the system of asks, with one button for each. */
+/** "Qual sistema?": uma tarefa cujo sistema ninguém sabe pergunta, com um botão para cada sistema. */
 function WhichSystem({ task }: { task: Task }): ReactNode {
   const { api, snapshot } = useApp();
   if (task.systemId || task.stage === 'done' || snapshot.systems.length === 0) return null;
@@ -448,7 +448,7 @@ function Request({ task }: { task: Task }): ReactNode {
   const opener = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
 
-  // Back to "Corrigir" when the correction is saved or given up.
+  // Volta para o "Corrigir" quando a correção é salva ou abandonada.
   useEffect(() => {
     if (editing || !returnFocus.current) return;
     returnFocus.current = false;
@@ -466,7 +466,7 @@ function Request({ task }: { task: Task }): ReactNode {
         title={t.tasks.detail.whatWasAsked}
         id="task-asked-title"
         action={
-          // A card's text is Azure's: it is changed there.
+          // O texto de um card é do Azure: ele é mudado lá.
           editing || task.card ? null : (
             <Button ref={opener} size="sm" variant="ghost" icon={<PencilLine aria-hidden className="size-4" />} onClick={() => setEditing(true)}>
               {t.tasks.detail.fix}
@@ -500,9 +500,9 @@ function Request({ task }: { task: Task }): ReactNode {
 }
 
 /**
- * Where the task came from: the request as it arrived, with its prints, and
- * who wrote the task. While nothing was done with it, "Não era tarefa" sends
- * it back to the inbox, as it was.
+ * De onde a tarefa veio: o pedido como chegou, com os prints, e quem escreveu a
+ * tarefa. Enquanto nada foi feito com ela, "Não era tarefa" a manda de volta
+ * para a Caixa de entrada, como era.
  */
 function Origin({ task }: { task: Task }): ReactNode {
   const { api, snapshot, now, open, notify } = useApp();
@@ -682,7 +682,7 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
         eyebrow={
           <p className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
             {back}
-            {/* "No card yet" only means something where cards exist. */}
+            {/* "Sem card ainda" só quer dizer algo onde existem cards. */}
             {features.cards || task.cardId !== undefined ? (
               <span className="text-sm text-muted-foreground">
                 {task.cardId === undefined ? t.common.noCard : t.common.card(task.cardId)}
@@ -732,7 +732,7 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
           {features.writer ? <Documents task={task} /> : null}
         </div>
         <div className="flex min-w-0 flex-col gap-6">
-          {/* A card goes to a system's board: the system comes first. */}
+          {/* Um card vai para o quadro de um sistema: o sistema vem primeiro. */}
           {features.cardsCreate && task.cardId === undefined && task.stage !== 'done' && task.systemId ? <CardBlock task={task} /> : null}
           {features.review ? <Review task={task} /> : null}
           <History task={task} />

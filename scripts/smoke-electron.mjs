@@ -1,8 +1,8 @@
-// Opens the built desktop app hidden, checks that the interface rendered, and
-// exits with the app's verdict. Run `npm run build` first.
+// Abre escondido o app já gerado, confere que a interface foi desenhada e sai
+// com o veredito do app. Rode `npm run build` antes.
 //
-// With HARNESS_EXE set, it checks that packaged program instead of the build
-// in out/: the installer's contents, exactly as a person would get them.
+// Com HARNESS_EXE definido, confere esse programa empacotado em vez do build em
+// out/: o conteúdo do instalador, exatamente como a pessoa o receberia.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -16,15 +16,15 @@ if (packaged ? !existsSync(packaged) : !existsSync(new URL('../out/main/index.js
   process.exit(1);
 }
 
-/** The packaged program, or the Electron binary (downloaded on first use) running the build. */
+/** O programa empacotado, ou o binário do Electron (baixado no primeiro uso) rodando o build. */
 const electron = packaged ?? require('electron');
 
 const args = packaged ? ['--smoke'] : ['.', '--smoke'];
-// Chromium's sandbox cannot start as root or on most CI runners.
+// A sandbox do Chromium não sobe como root nem na maioria dos runners de CI.
 const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
 if (process.platform === 'linux' && (isRoot || process.env.CI)) args.push('--no-sandbox');
 
-// A Linux machine without a screen needs a virtual one.
+// Uma máquina Linux sem tela precisa de uma tela virtual.
 const needsDisplay = process.platform === 'linux' && !process.env.DISPLAY;
 const [command, commandArgs] = needsDisplay ? ['xvfb-run', ['-a', electron, ...args]] : [electron, args];
 

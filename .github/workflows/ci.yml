@@ -1,13 +1,13 @@
 name: ci
 
-# The working branches are listed so the checks run before anything reaches main.
+# As branches de trabalho estão listadas para as verificações rodarem antes de algo chegar à main.
 on:
   push:
     branches: [main, 'ccr-**']
   pull_request:
   workflow_dispatch:
 
-# A newer push makes the older run pointless.
+# Um push mais novo deixa sem sentido a execução mais antiga.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -50,10 +50,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      # The tiny speech model, only for the voice's check (43.5 MB, checked byte for byte).
+      # O modelo de voz minúsculo, só para a verificação da voz (43,5 MB, conferido byte a byte).
       - run: node scripts/voz-modelo-teste.mjs "${{ runner.temp }}/voz"
-      # With the local AI's process and the tiny test model answering once, and the
-      # voice's process hearing the test sentence with the tiny speech model.
+      # Com o processo da IA local e o modelo de teste minúsculo respondendo uma vez, e o
+      # processo da voz ouvindo a frase de teste com o modelo de voz minúsculo.
       - run: npm run smoke:electron
         env:
           HARNESS_LOCAL_AI_SELFTEST: ${{ github.workspace }}/tests/fixtures/tiny.gguf

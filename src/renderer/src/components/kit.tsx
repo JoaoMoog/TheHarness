@@ -18,16 +18,16 @@ import { Switch as UiSwitch } from './ui/switch';
 import { Textarea } from './ui/textarea';
 
 /**
- * The app's own building blocks, made of shadcn/ui parts (components/ui).
- * Screens use these: they keep the app's words for things ("Pill", "Panel",
- * "Modal") and its rules (state never told by colour alone, one focus
- * outline, dialogs that hand focus back before the next step starts).
+ * As peças do próprio app, feitas com partes do shadcn/ui (components/ui). As
+ * telas usam estas: elas guardam os nomes que o app dá às coisas ("Pill",
+ * "Panel", "Modal") e as regras dele (estado nunca dito só pela cor, um só
+ * contorno de foco, diálogos que devolvem o foco antes de o próximo passo começar).
  */
 
-/** Joins class names; a later class wins over an earlier one of the same kind. */
+/** Junta nomes de classes; uma classe posterior vence uma anterior do mesmo tipo. */
 export const cx = cn;
 
-/* ----------------------------------------------------------------- button */
+/* ------------------------------------------------------------------ botão */
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost';
 
@@ -35,7 +35,7 @@ interface ButtonProps extends Omit<UiButtonProps, 'variant' | 'size'> {
   variant?: ButtonVariant;
   size?: 'md' | 'sm';
   icon?: ReactNode;
-  /** Shows a spinner and blocks a second click while work is in flight. */
+  /** Mostra um spinner e bloqueia um segundo clique enquanto o trabalho está em andamento. */
   busy?: boolean;
 }
 
@@ -75,7 +75,7 @@ const TONE_MARK: Record<Tone, string> = {
   neutral: 'text-muted-foreground',
 };
 
-/** The mark that goes with a tone, so state is never told by colour alone. */
+/** A marca que acompanha um tom, para o estado nunca ser dito só pela cor. */
 export function ToneIcon({ tone, className }: { tone: Tone; className?: string }): ReactNode {
   const Icon = { ok: CircleCheck, warn: Clock, danger: TriangleAlert, info: Info, neutral: CircleAlert }[tone];
   return <Icon aria-hidden className={cx('size-4 shrink-0', TONE_MARK[tone], className)} />;
@@ -90,7 +90,7 @@ export function Pill({ tone, children, icon }: { tone: Tone; children: ReactNode
   );
 }
 
-/** A small label that names something (a system, a source), carrying no state. */
+/** Um pequeno rótulo que dá nome a algo (um sistema, uma fonte), sem carregar estado. */
 export function Tag({ children }: { children: ReactNode }): ReactNode {
   return (
     <Badge variant="outline" className="h-6 font-normal">
@@ -100,8 +100,8 @@ export function Tag({ children }: { children: ReactNode }): ReactNode {
 }
 
 /**
- * The initials of a person, as a small round mark. It is decoration: say the
- * name in text next to it, or in a visually hidden label.
+ * As iniciais de uma pessoa, como uma pequena marca redonda. É enfeite: diga o
+ * nome em texto ao lado, ou num rótulo escondido visualmente.
  */
 export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' }): ReactNode {
   return (
@@ -117,14 +117,14 @@ export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md'
   );
 }
 
-/** Branch names, card numbers and other things read letter by letter. */
+/** Nomes de branch, números de card e outras coisas lidas letra por letra. */
 export function Code({ children, className }: { children: ReactNode; className?: string }): ReactNode {
   return <span className={cx('font-mono text-caption [overflow-wrap:anywhere]', className)}>{children}</span>;
 }
 
-/* ------------------------------------------------------------------ panel */
+/* ----------------------------------------------------------------- painel */
 
-/** A card that is a section of the screen, named by its heading. */
+/** Um cartão que é uma seção da tela, com o nome dado pelo seu cabeçalho. */
 export function Panel({
   children,
   className,
@@ -164,7 +164,7 @@ export function EmptyNote({ children }: { children: ReactNode }): ReactNode {
   return <p className="px-5 pb-5 text-muted-foreground">{children}</p>;
 }
 
-/** More detail, shown on request: a line that opens what is below it. */
+/** Mais detalhe, mostrado quando pedido: uma linha que abre o que está embaixo dela. */
 export function Disclosure({ summary, children, className }: { summary: ReactNode; children: ReactNode; className?: string }): ReactNode {
   const [open, setOpen] = useState(false);
   return (
@@ -178,7 +178,7 @@ export function Disclosure({ summary, children, className }: { summary: ReactNod
   );
 }
 
-/* ----------------------------------------------------------- screen title */
+/* --------------------------------------------------------- título da tela */
 
 export function ScreenHeader({
   title,
@@ -195,7 +195,7 @@ export function ScreenHeader({
     <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
         {eyebrow}
-        {/* Focus lands here after a screen change; see lib/router.ts. */}
+        {/* O foco vem para cá depois de uma troca de tela; veja lib/router.ts. */}
         <h1 data-screen-title tabIndex={-1} className="font-heading text-title outline-none">
           {title}
         </h1>
@@ -206,7 +206,7 @@ export function ScreenHeader({
   );
 }
 
-/* ------------------------------------------------------------------ forms */
+/* ------------------------------------------------------------ formulários */
 
 export function Field({
   label,
@@ -219,7 +219,7 @@ export function Field({
   hint?: string;
   htmlFor: string;
   children: ReactNode;
-  /** Says so next to the label, so nobody stops to fill it in. */
+  /** Diz isso ao lado do rótulo, para ninguém parar para preencher. */
   optional?: boolean;
 }): ReactNode {
   return (
@@ -239,11 +239,11 @@ export function TextInput({ className, ...rest }: InputHTMLAttributes<HTMLInputE
 }
 
 interface TextAreaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
-  /** Grows with what is typed, up to a limit, instead of scrolling from the first line. */
+  /** Cresce com o que é digitado, até um limite, em vez de rolar desde a primeira linha. */
   grow?: boolean;
 }
 
-/* `lh` is one line of text; the extra accounts for the padding and the border. */
+/* `lh` é uma linha de texto; o que vem a mais é para o padding e a borda. */
 const GROWING = 'field-sizing-content resize-none max-h-[calc(12lh+1rem+2px)]';
 
 export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function TextArea(
@@ -254,7 +254,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function 
 });
 
 interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
-  /** Width and placement, for the box around the list (the list fills it). */
+  /** Largura e posição, para a caixa em volta da lista (a lista a preenche). */
   wrapperClassName?: string;
 }
 
@@ -281,8 +281,9 @@ export function Switch({
 }
 
 /**
- * A choice among a few options, all visible at once. Real radio buttons
- * underneath: arrow keys move the choice, and a click never empties it.
+ * Uma escolha entre poucas opções, todas à vista ao mesmo tempo. Por baixo,
+ * botões de rádio de verdade: as setas mudam a escolha, e um clique nunca a
+ * deixa vazia.
  */
 export function Segmented<T extends string>({
   label,
@@ -295,7 +296,7 @@ export function Segmented<T extends string>({
   value: T;
   options: ReadonlyArray<{ value: T; label: string; icon?: ReactNode }>;
   onChange: (value: T) => void;
-  /** `sm` sits in a toolbar, next to small buttons. */
+  /** `sm` fica numa barra de ferramentas, ao lado de botões pequenos. */
   size?: 'md' | 'sm';
 }): ReactNode {
   const name = useId();
@@ -333,18 +334,18 @@ export function Segmented<T extends string>({
   );
 }
 
-/* ----------------------------------------------------------------- dialog */
+/* ---------------------------------------------------------------- diálogo */
 
 interface ModalProps {
   title: string;
   onClose: () => void;
   children: ReactNode;
-  /** Buttons at the bottom; the primary one goes last. */
+  /** Botões embaixo; o principal vai por último. */
   footer?: ReactNode;
   width?: 'md' | 'lg';
   /**
-   * `command` is the quick search: high on the screen, the title only for
-   * screen readers, and the content edge to edge.
+   * `command` é a busca rápida: no alto da tela, o título só para leitores de
+   * tela, e o conteúdo de ponta a ponta.
    */
   variant?: 'default' | 'command';
 }
@@ -353,28 +354,29 @@ type Dismiss = (then?: () => void) => void;
 
 const DismissContext = createContext<Dismiss>(() => undefined);
 
-/** Each open dialog's way to close, found from any element inside it. */
+/** O jeito de fechar cada diálogo aberto, encontrado a partir de qualquer elemento dentro dele. */
 const dismissers = new WeakMap<Element, Dismiss>();
 
-/** Closes the dialog the caller is inside, the same way Esc would. */
+/** Fecha o diálogo em que quem chama está, do mesmo jeito que o Esc fecharia. */
 export function useDismiss(): () => void {
   const dismiss = useContext(DismissContext);
   return useCallback(() => dismiss(), [dismiss]);
 }
 
-/** How long a closing dialog may take to hand focus back before the app moves on anyway. */
+/** Quanto tempo um diálogo fechando pode levar para devolver o foco antes de o app seguir mesmo assim. */
 const CLOSE_FALLBACK_MS = 300;
 
 /**
- * A modal dialog (shadcn/ui on Radix): focus stays inside while it is open,
- * Esc and a click outside close it, and focus goes back to the button that
- * opened it. Only then does the app forget it and run the next step, so a
- * second dialog opened right after also knows where to send focus back.
- * Mark the control that should receive focus first with `data-autofocus`.
+ * Um diálogo modal (shadcn/ui sobre o Radix): o foco fica dentro enquanto ele
+ * está aberto, o Esc e um clique fora fecham o diálogo, e o foco volta para o
+ * botão que o abriu. Só então o app esquece o diálogo e roda o próximo passo,
+ * para que um segundo diálogo aberto logo depois também saiba para onde
+ * devolver o foco. Marque com `data-autofocus` o controle que deve receber o
+ * foco primeiro.
  */
 export function Modal({ title, onClose, children, footer, width = 'md', variant = 'default' }: ModalProps): ReactNode {
   const [open, setOpen] = useState(true);
-  // Whatever had focus when the dialog was asked for: the button that opened it, usually.
+  // O que estava com o foco quando o diálogo foi pedido: em geral, o botão que o abriu.
   const [opener] = useState(() => (typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null)));
   const content = useRef<HTMLDivElement | null>(null);
   const closing = useRef(false);
@@ -426,8 +428,8 @@ export function Modal({ title, onClose, children, footer, width = 'md', variant 
           event.preventDefault();
           first.focus();
         }}
-        // Closed by the person (or the app): focus goes back to the opener, and only then does the app move on.
-        // A dialog replaced by another one leaves focus alone: the new one has it.
+        // Fechado pela pessoa (ou pelo app): o foco volta para quem abriu, e só então o app segue em frente.
+        // Um diálogo trocado por outro não mexe no foco: o novo está com ele.
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           if (!closing.current) return;
@@ -458,8 +460,9 @@ export function Modal({ title, onClose, children, footer, width = 'md', variant 
 }
 
 /**
- * Closes the dialog around `element`, then runs `next` once it is really
- * closed and focus is back where it was. Outside a dialog, runs `next` now.
+ * Fecha o diálogo em volta de `element` e depois roda `next`, quando ele estiver
+ * fechado de verdade e o foco tiver voltado para onde estava. Fora de um
+ * diálogo, roda `next` na hora.
  */
 export function closeDialogThen(element: Element | null, next: () => void): void {
   const box = element?.closest('[data-slot="dialog-content"]');
@@ -469,9 +472,9 @@ export function closeDialogThen(element: Element | null, next: () => void): void
 }
 
 /**
- * Submits a form on behalf of a second button, saying what that button meant
- * ("save and then…"). The form's own submit button stays the only one, so
- * Enter in a field always does the plain thing.
+ * Envia um formulário em nome de um segundo botão, dizendo o que esse botão
+ * queria ("guardar e depois…"). O botão de envio do próprio formulário continua
+ * sendo o único, então o Enter num campo sempre faz a coisa simples.
  */
 export function submitWith(formId: string, intent: string): void {
   const form = document.getElementById(formId);
@@ -484,12 +487,12 @@ export function submitWith(formId: string, intent: string): void {
   }
 }
 
-/** What the button that submitted the form meant, if it said so with `submitWith`. */
+/** O que o botão que enviou o formulário queria, se ele disse isso com `submitWith`. */
 export function intentOf(event: FormEvent<HTMLFormElement>): string | undefined {
   return event.currentTarget.dataset.intent;
 }
 
-/** The "never mind" button of a dialog. */
+/** O botão de "deixa para lá" de um diálogo. */
 export function CancelButton(): ReactNode {
   const dismiss = useDismiss();
   return (

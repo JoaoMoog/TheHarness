@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 
 /**
- * Light, dark, or whatever the computer uses. The choice is written as
- * `data-theme` on the page root, which is all the stylesheet looks at; without
- * any script the page simply follows the system.
+ * Claro, escuro ou o que o computador usar. A escolha é escrita como
+ * `data-theme` na raiz da página, que é só o que a folha de estilos olha; sem
+ * nenhum script, a página simplesmente segue o sistema.
  */
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
@@ -11,8 +11,9 @@ export type ThemeChoice = 'system' | 'light' | 'dark';
 const STORAGE_KEY = 'harness-theme';
 
 /**
- * A host page may set `data-theme` itself before the app starts. "System"
- * means "go back to what was there", not "remove the attribute".
+ * Uma página hospedeira pode definir `data-theme` ela mesma antes de o app
+ * começar. "Do computador" quer dizer "voltar ao que estava lá", e não "tirar o
+ * atributo".
  */
 const initialAttribute =
   document.documentElement.getAttribute('data-theme-source') === 'stored'
@@ -44,7 +45,7 @@ function storeThemeChoice(choice: ThemeChoice): void {
     if (isExplicit(choice)) localStorage.setItem(STORAGE_KEY, choice);
     else localStorage.removeItem(STORAGE_KEY);
   } catch {
-    // Storage can be blocked; the theme still applies for this session.
+    // O armazenamento pode estar bloqueado; o tema ainda vale nesta sessão.
   }
 }
 
@@ -55,7 +56,7 @@ export function useThemeChoice(): [ThemeChoice, (choice: ThemeChoice) => void] {
     applyThemeChoice(choice);
   }, [choice]);
 
-  // Another window of the app may change the choice.
+  // Outra janela do app pode mudar a escolha.
   useEffect(() => {
     const onStorage = (event: StorageEvent): void => {
       if (event.key === STORAGE_KEY) setChoice(readThemeChoice());

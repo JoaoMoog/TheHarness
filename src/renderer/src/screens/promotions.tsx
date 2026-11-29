@@ -23,7 +23,7 @@ const STATUS_TONE: Record<PromotionStatus, Tone> = {
   live: 'ok',
 };
 
-/** What a task looks like in one environment. */
+/** Como uma tarefa aparece num ambiente. */
 function Cell({ task, environment, now }: { task: Task; environment: EnvironmentId; now: Date }): ReactNode {
   const promotion = task.promotions[environment];
 
@@ -102,7 +102,7 @@ function Board(): ReactNode {
       {tasks.length === 0 ? (
         <EmptyNote>{t.promotions.empty}</EmptyNote>
       ) : (
-        // A wide table scrolls inside its own frame; the page never scrolls sideways.
+        // Uma tabela larga rola dentro da própria moldura; a página nunca rola para o lado.
         <div tabIndex={0} role="region" aria-labelledby={headingId} className="relative overflow-x-auto pb-2">
           <Table className="min-w-[46rem] text-left">
             <TableHeader>

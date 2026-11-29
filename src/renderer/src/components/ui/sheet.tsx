@@ -1,4 +1,4 @@
-/* Adapted from shadcn/ui (MIT, https://ui.shadcn.com): React 18 refs, the app's colours, one focus outline. */
+/* Adaptado do shadcn/ui (MIT, https://ui.shadcn.com): refs do React 18, as cores do app, um só contorno de foco. */
 import { X } from 'lucide-react';
 import { Dialog as SheetPrimitive } from 'radix-ui';
 import { forwardRef } from 'react';
@@ -11,7 +11,7 @@ export const SheetTrigger = SheetPrimitive.Trigger;
 export const SheetClose = SheetPrimitive.Close;
 export const SheetTitle = SheetPrimitive.Title;
 
-/** A panel that slides in from the side of the screen: the menu on a phone. */
+/** Um painel que desliza da lateral da tela: o menu no celular. */
 export const SheetContent = forwardRef<
   ElementRef<typeof SheetPrimitive.Content>,
   ComponentPropsWithoutRef<typeof SheetPrimitive.Content> & { side?: 'left' | 'right' }

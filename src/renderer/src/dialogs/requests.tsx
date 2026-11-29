@@ -5,12 +5,12 @@ import { Button, CancelButton, Modal, submitWith } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
-/* ------------------------------------------------------ jotting it down */
+/* ------------------------------------------------------ anotar o pedido */
 
 /**
- * "Anotar pedido" in a window: only the text. "Virar tarefa" makes the task
- * right away; there is no form to fill in. Whatever is wrong is corrected on
- * the task itself.
+ * "Anotar pedido" numa janela: só o texto. "Virar tarefa" cria a tarefa na
+ * hora; não há formulário para preencher. O que estiver errado é corrigido na
+ * própria tarefa.
  */
 export function CaptureDialog({ pasted }: { pasted?: string }): ReactNode {
   const { close } = useApp();

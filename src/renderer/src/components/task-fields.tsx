@@ -8,9 +8,10 @@ import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
 /**
- * Correcting a task where it is, instead of in a window before it exists:
- * the AI (or the rules) wrote it, and the person fixes what is wrong. A
- * change to what was asked makes the AI's reading of the code out of date.
+ * Corrigir uma tarefa onde ela está, em vez de numa janela antes de ela
+ * existir: a IA (ou as regras) a escreveu, e a pessoa conserta o que está
+ * errado. Uma mudança no que foi pedido deixa desatualizada a leitura que a IA
+ * fez do código.
  */
 
 type Priority = 1 | 2 | 3;
@@ -64,7 +65,7 @@ export function TaskFields({ task, onDone }: { task: Task; onDone: () => void })
   return (
     <form onSubmit={save} onKeyDown={onKeyDown} className="flex flex-col gap-4 px-5 pb-5">
       <Field label={f.title} htmlFor={`${id}-title`}>
-        {/* "Corrigir" opened this: the first field takes the keyboard. */}
+        {/* Foi o "Corrigir" que abriu isto: o primeiro campo fica com o teclado. */}
         <TextInput id={`${id}-title`} autoFocus required value={title} onChange={(event) => setTitle(event.target.value)} />
       </Field>
       <Field label={f.summary} htmlFor={`${id}-summary`}>
@@ -94,7 +95,7 @@ export function TaskFields({ task, onDone }: { task: Task; onDone: () => void })
           </Field>
         )}
         <div className="flex min-w-0 flex-col items-start gap-1.5">
-          {/* The group names itself to assistive technology; this is the label people see. */}
+          {/* O grupo diz o próprio nome às tecnologias assistivas; este é o rótulo que as pessoas veem. */}
           <span aria-hidden className="text-sm font-medium">
             {f.priority}
           </span>

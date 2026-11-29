@@ -10,13 +10,13 @@ import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
 /**
- * Jotting down a request: the one thing that has to be effortless, because it
- * happens in the middle of something else. Only the text: pasting a message
- * copied from a chat says who asked, and the AI (or the person, on the task)
- * fills in the rest. "Virar tarefa" makes the task right away.
+ * Anotar um pedido: a única coisa que precisa ser sem esforço, porque acontece
+ * no meio de outra coisa. Só o texto: colar uma mensagem copiada de um chat diz
+ * quem pediu, e a IA (ou a pessoa, na tarefa) preenche o resto. "Virar tarefa"
+ * cria a tarefa na hora.
  *
- * The same form appears in two shapes: one quiet box at the top of a screen
- * (`QuickCapture`) and the "Anotar pedido" window (`CaptureFields`).
+ * O mesmo formulário aparece de dois jeitos: uma caixa discreta no topo de uma
+ * tela (`QuickCapture`) e a janela "Anotar pedido" (`CaptureFields`).
  */
 
 export const SOURCE_ICON: Record<InboxSource, LucideIcon> = {
@@ -26,12 +26,12 @@ export const SOURCE_ICON: Record<InboxSource, LucideIcon> = {
   conversation: AudioLines,
 };
 
-/** What the "Virar tarefa" button means when it submits the form. */
+/** O que o botão "Virar tarefa" quer dizer quando envia o formulário. */
 const THEN_CONVERT = 'convert';
 
 interface Capture {
   text: string;
-  /** Whose message was recognised in what was pasted, if any. */
+  /** De quem é a mensagem reconhecida no que foi colado, se houver. */
   recognized: string | undefined;
   field: RefObject<HTMLTextAreaElement>;
   setText: (text: string) => void;
@@ -45,7 +45,7 @@ function useCapture(pasted?: string): Capture {
   const start = useMemo(() => (pasted ? parsePastedRequest(pasted) : undefined), [pasted]);
 
   const [text, setText] = useState(start?.text ?? '');
-  // Who asked and where it came from are known only from a pasted message; nobody is asked to type them.
+  // Quem pediu e de onde veio só se sabe por uma mensagem colada; ninguém precisa digitar isso.
   const [from, setFrom] = useState(start?.from ?? '');
   const [source, setSource] = useState<InboxSource>(start?.source ?? 'other');
   const [recognized, setRecognized] = useState(start?.from);
@@ -53,22 +53,22 @@ function useCapture(pasted?: string): Capture {
   const field = useRef<HTMLTextAreaElement>(null);
   const saving = useRef(false);
 
-  // Text that arrived with the window is there to be added to, not replaced.
+  // O texto que chegou com a janela está lá para ser completado, e não trocado.
   useEffect(() => {
     const element = field.current;
     if (element && start) element.setSelectionRange(element.value.length, element.value.length);
   }, [start]);
 
-  /** Enter saves, as in a chat; Shift+Enter starts a new line. */
+  /** Enter guarda, como num chat; Shift+Enter começa uma linha nova. */
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
     if (event.key !== 'Enter' || event.shiftKey) return;
     event.preventDefault();
-    // While an input method is still composing a word, Enter belongs to it.
+    // Enquanto um método de entrada ainda está compondo uma palavra, o Enter é dele.
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     event.currentTarget.form?.requestSubmit();
   }
 
-  /** A message copied from a chat is tidied up; anything else is pasted as usual. */
+  /** Uma mensagem copiada de um chat é arrumada; qualquer outra coisa é colada como sempre. */
   function onPaste(event: ClipboardEvent<HTMLTextAreaElement>): void {
     const target = event.currentTarget;
     const replacesEverything = target.selectionStart === 0 && target.selectionEnd === target.value.length;
@@ -99,21 +99,21 @@ function useCapture(pasted?: string): Capture {
     if (saving.current) return;
     saving.current = true;
     try {
-      // The system chosen at the top of the app, if one is: the AI or the person can change it on the task.
+      // O sistema escolhido no topo do app, se houver um: a IA ou a pessoa pode mudá-lo na tarefa.
       const item = await api.addInboxItem({ text: request, from: from.trim() || undefined, source, systemId: systemId ?? undefined });
       clear();
       if (thenConvert) {
-        // The task is made right away; the notice follows it and offers to open it.
+        // A tarefa é criada na hora; o aviso a acompanha e oferece abri-la.
         closeDialogThen(form, () => {
           setPicked(item.id);
           void api.makeTask(item.id);
         });
         return;
       }
-      // With Automático on, the notice follows the request as it becomes a task; otherwise it says it is kept.
+      // Com o Automático ligado, o aviso acompanha o pedido enquanto ele vira tarefa; senão, diz que ele foi guardado.
       if (api.getSnapshot().settings.automatic) setPicked(item.id);
       else notify(t.capture.saved);
-      // In its own window the form goes away; on a screen it stays, ready for the next one.
+      // Na própria janela, o formulário some; numa tela, ele fica, pronto para o próximo.
       closeDialogThen(form, () => field.current?.focus());
     } finally {
       saving.current = false;
@@ -129,7 +129,7 @@ function useCapture(pasted?: string): Capture {
     text,
     recognized,
     field,
-    // Once the text is gone, so is the reason for saying whose it was.
+    // Quando o texto some, some também o motivo para dizer de quem ele era.
     setText: (value) => {
       setText(value);
       if (!value) {
@@ -145,7 +145,7 @@ function useCapture(pasted?: string): Capture {
 }
 
 function RecognizedNote({ capture, className }: { capture: Capture; className?: string }): ReactNode {
-  // Always on the page, so the announcement is heard when the words arrive.
+  // Sempre na página, para o anúncio ser ouvido quando as palavras chegarem.
   return (
     <p aria-live="polite" className={cx('text-caption text-muted-foreground', className)}>
       {capture.recognized ? t.capture.recognized(capture.recognized) : null}
@@ -153,7 +153,7 @@ function RecognizedNote({ capture, className }: { capture: Capture; className?: 
   );
 }
 
-/** The quiet box at the top of a screen: type or paste, press Enter, carry on. */
+/** A caixa discreta no topo de uma tela: digite ou cole, aperte Enter e siga em frente. */
 export function QuickCapture(): ReactNode {
   const capture = useCapture();
   const formId = useId();
@@ -190,7 +190,7 @@ export function QuickCapture(): ReactNode {
         onChange={(event) => capture.setText(event.target.value)}
         onKeyDown={capture.onKeyDown}
         onPaste={capture.onPaste}
-        // Grows with the text where the browser can; elsewhere it stays two lines and scrolls.
+        // Cresce com o texto onde o navegador consegue; nos outros, fica com duas linhas e rola.
         className={cx(
           'block w-full resize-none bg-transparent px-4 pt-2 pb-2.5 text-[1.0625rem] leading-normal',
           'field-sizing-content max-h-[calc(10lh+1.125rem)] min-h-[calc(2lh+1.125rem)]',
@@ -213,7 +213,7 @@ export function QuickCapture(): ReactNode {
   );
 }
 
-/** The same form with room to breathe, for the "Anotar pedido" window. */
+/** O mesmo formulário com espaço para respirar, para a janela "Anotar pedido". */
 export function CaptureFields({ formId, pasted }: { formId: string; pasted?: string }): ReactNode {
   const { snapshot } = useApp();
   const capture = useCapture(pasted);

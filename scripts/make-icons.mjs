@@ -1,8 +1,8 @@
-// Draws the app's icon files from the mark used in the interface. Run with
-// `npm run icons` after changing the mark; the results are committed.
+// Desenha os arquivos de ícone do app a partir da marca usada na interface. Rode
+// `npm run icons` depois de mudar a marca; os resultados entram no repositório.
 //
-// An .ico holds one picture per size. Small sizes are stored as plain bitmaps
-// and the largest as PNG: the layout every Windows tool understands.
+// Um .ico guarda uma imagem por tamanho. Os tamanhos pequenos ficam como bitmaps
+// simples e o maior como PNG: o formato que toda ferramenta do Windows entende.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
@@ -17,12 +17,12 @@ const MARK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28">
   <circle cx="21" cy="8.5" r="2.6" fill="#195ab4" stroke="#fff" stroke-width="2"/>
 </svg>`;
 
-/** A bitmap entry: 32-bit pixels bottom-up, followed by an (empty) transparency mask. */
+/** Uma entrada de bitmap: pixels de 32 bits, de baixo para cima, seguidos de uma máscara de transparência (vazia). */
 function bitmapEntry(size, rgba) {
   const header = Buffer.alloc(40);
   header.writeUInt32LE(40, 0);
   header.writeInt32LE(size, 4);
-  header.writeInt32LE(size * 2, 8); // colour rows plus mask rows
+  header.writeInt32LE(size * 2, 8); // linhas de cor mais linhas da máscara
   header.writeUInt16LE(1, 12);
   header.writeUInt16LE(32, 14);
   const pixels = Buffer.alloc(size * size * 4);
@@ -62,7 +62,7 @@ function ico(pictures) {
 const browser = await chromium.launch();
 const page = await browser.newPage();
 
-/** The mark drawn at one size: its pixels and the same picture as PNG. */
+/** A marca desenhada num tamanho: os pixels dela e a mesma imagem em PNG. */
 async function draw(size) {
   const result = await page.evaluate(
     async ([svg, side]) => {

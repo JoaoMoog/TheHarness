@@ -3,8 +3,8 @@ import { defineConfig, devices } from '@playwright/test';
 const PORT = 5184;
 
 /**
- * Interface tests run against the browser build of the app, which shows the
- * same screens as the desktop window with the made-up data.
+ * Os testes de tela rodam contra o build do app para navegador, que mostra as
+ * mesmas telas da janela do app no computador, com os dados de exemplo.
  */
 export default defineConfig({
   testDir: './tests/ui',

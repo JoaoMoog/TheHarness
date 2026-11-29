@@ -8,7 +8,7 @@ import { cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
-/** Today at a clock time ("18:00"). */
+/** Hoje, num horário ("18:00"). */
 function today(time: string, now: Date): number {
   const [hour = 0, minute = 0] = time.split(':').map(Number);
   return new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minute).getTime();
@@ -17,9 +17,9 @@ function today(time: string, now: Date): number {
 const hours = (meeting: Meeting): string => `${clock(new Date(meeting.start))}–${clock(new Date(meeting.end))}`;
 
 /**
- * The person's day, from the calendar: in a meeting until when, or free until
- * when and what comes then, and today's meetings on a strip from the start to
- * the end of the workday. Nothing when the calendar is not connected.
+ * O dia da pessoa, pelo calendário: em reunião até quando, ou livre até quando
+ * e o que vem depois, e as reuniões de hoje numa faixa do começo ao fim do
+ * horário de trabalho. Nada quando o calendário não está conectado.
  */
 export function Today({ className }: { className?: string }): ReactNode {
   const { snapshot, features, now } = useApp();
@@ -47,7 +47,7 @@ export function Today({ className }: { className?: string }): ReactNode {
         </p>
       ) : null}
       {blocks.length > 0 ? (
-        // The strip is for the eye; the same meetings are in the words around it.
+        // A faixa é para os olhos; as mesmas reuniões estão nas palavras em volta dela.
         <div aria-hidden className="flex flex-col gap-1">
           <div className="relative h-2 rounded-full bg-muted">
             {blocks.map(({ meeting: each, left, right }) => (

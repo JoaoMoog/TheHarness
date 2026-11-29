@@ -2,26 +2,26 @@ import { MOST_SECONDS, SAMPLE_RATE, listenStep, micProblemOf, startListening, tr
 import type { ListenStop, MicProblem } from '@shared/rules/voice';
 
 /**
- * The microphone, in the window: opens it, listens until the person stops
- * talking (or presses Parar), closes it, and hands the sound over as numbers
- * at 16,000 a second, one channel, without the silence around it. The sound
- * stays in memory: nothing is written anywhere.
+ * O microfone, na janela: abre o microfone, escuta até a pessoa parar de
+ * falar (ou apertar Parar), fecha e entrega o som como números, 16.000 por
+ * segundo, um canal, sem o silêncio em volta. O som fica na memória: nada é
+ * gravado em lugar nenhum.
  *
- * It needs nothing the page's security rules forbid: no worker, no
- * WebAssembly, no sound file. The recording is decoded and resampled by the
- * browser itself (an OfflineAudioContext at 16 kHz).
+ * Não precisa de nada que as regras de segurança da página proíbem: nenhum
+ * worker, nenhum WebAssembly, nenhum arquivo de som. A gravação é decodificada
+ * e reamostrada pelo próprio navegador (um OfflineAudioContext a 16 kHz).
  */
 
 export interface Recorded {
   samples: Float32Array;
-  /** Why listening ended: a pause after speech, nothing said, the one-minute limit, or Parar. */
+  /** Por que a escuta terminou: uma pausa depois da fala, nada dito, o limite de um minuto ou Parar. */
   why: ListenStop | 'stopped';
 }
 
 export interface Listening {
-  /** The sound, once listening ends. */
+  /** O som, quando a escuta termina. */
   done: Promise<Recorded>;
-  /** Parar: stop listening now, and keep what was said. */
+  /** Parar: para de escutar agora e fica com o que foi dito. */
   stop(): void;
 }
 
@@ -36,11 +36,11 @@ export class MicError extends Error {
 }
 
 export interface ListenOptions {
-  /** How loud the microphone is now, from 0 to 1, every 50 ms: for the level bar. */
+  /** O volume do microfone agora, de 0 a 1, a cada 50 ms: para a barra de nível. */
   onLevel?: (level: number) => void;
 }
 
-/** Opens the microphone (the promise ends when it is open) and listens. */
+/** Abre o microfone (a promise termina quando ele está aberto) e escuta. */
 export async function openMicrophone(options: ListenOptions = {}): Promise<Listening> {
   let stream: MediaStream;
   try {
@@ -59,7 +59,7 @@ export async function openMicrophone(options: ListenOptions = {}): Promise<Liste
     if (event.data.size > 0) pieces.push(event.data);
   });
 
-  // The level, to know when the person is done. Without it (no sound device for it), Parar and the limit still work.
+  // O nível, para saber quando a pessoa terminou. Sem ele (sem aparelho de som para isso), Parar e o limite ainda funcionam.
   let context: AudioContext | null = null;
   let analyser: AnalyserNode | null = null;
   try {
@@ -67,14 +67,14 @@ export async function openMicrophone(options: ListenOptions = {}): Promise<Liste
     analyser = context.createAnalyser();
     analyser.fftSize = 2048;
     context.createMediaStreamSource(stream).connect(analyser);
-    // A context that starts asleep hears nothing; the recording itself is not affected.
+    // Um contexto que começa dormindo não ouve nada; a gravação em si não é afetada.
     void context.resume().catch(() => undefined);
   } catch {
     context = null;
     analyser = null;
   }
 
-  // Listening ends once, with the first reason: a pause, nothing said, the limit or Parar.
+  // A escuta termina uma vez só, com o primeiro motivo: uma pausa, nada dito, o limite ou Parar.
   let finish: ((why: Recorded['why']) => void) | null = null;
   const ended = new Promise<Recorded['why']>((resolve) => {
     finish = resolve;
@@ -107,19 +107,19 @@ export async function openMicrophone(options: ListenOptions = {}): Promise<Liste
   const done = (async (): Promise<Recorded> => {
     const reason = await ended;
     window.clearInterval(timer);
-    // A recorder that already stopped by itself (the microphone was unplugged) has nothing more to give.
+    // Um gravador que já parou sozinho (o microfone foi desconectado) não tem mais nada para dar.
     if (recorder.state !== 'inactive') {
       const stopped = new Promise<void>((resolve) => recorder.addEventListener('stop', () => resolve(), { once: true }));
       recorder.stop();
       await stopped;
     }
-    // The microphone is let go at once: the Windows icon goes away.
+    // O microfone é liberado na hora: o ícone do Windows some.
     for (const track of stream.getTracks()) track.stop();
     await context?.close().catch(() => undefined);
-    // Even when the level said nothing was said, the recording decides: a level that never moved hides no speech.
+    // Mesmo quando o nível disse que nada foi dito, quem decide é a gravação: um nível que nunca se mexeu não esconde fala.
     if (pieces.length === 0) return { samples: new Float32Array(0), why: reason };
     const recording = new Blob(pieces, { type: recorder.mimeType });
-    // Decoded at 16 kHz by the browser itself; a microphone that gave two channels is mixed into one.
+    // Decodificado a 16 kHz pelo próprio navegador; um microfone que deu dois canais é misturado num só.
     const decoded = await new OfflineAudioContext(1, 1, SAMPLE_RATE).decodeAudioData(await recording.arrayBuffer());
     const samples = trimSilence(mixedDown(decoded), SAMPLE_RATE);
     const most = MOST_SECONDS * SAMPLE_RATE;
@@ -140,9 +140,9 @@ function mixedDown(sound: AudioBuffer): Float32Array {
 }
 
 /**
- * The prototype's microphone: there is none, so it "listens" for a moment,
- * with a level that moves, and hands over a second of silence. The pretend
- * voice answers the same sentence whatever it gets.
+ * O microfone do protótipo: não existe, então ele "escuta" por um instante,
+ * com um nível que se mexe, e entrega um segundo de silêncio. A voz de mentira
+ * responde a mesma frase, receba o que receber.
  */
 export async function openPretendMicrophone(options: ListenOptions = {}): Promise<Listening> {
   let stopNow: () => void = () => undefined;

@@ -52,14 +52,14 @@ function Screen({ route }: { route: Route }): ReactNode {
 function Root(): ReactNode {
   const asked = useRoute();
   const { features } = useApp();
-  // An address for a place that needs a connection (an old link, a typed address) leads home instead.
+  // O endereço de um lugar que precisa de conexão (um link antigo, um endereço digitado) leva ao início.
   const available = isScreenAvailable(asked.screen, features);
   const route = available ? asked : HOME;
   useEffect(() => {
     if (!available) navigate(HOME);
   }, [available]);
 
-  // In the desktop app, what was just picked from the screen is shown where it can be checked.
+  // No app de computador, o que acabou de ser pego da tela aparece onde dá para conferir.
   useEffect(() => wireCaptureTest(() => navigate({ screen: 'settings' })), []);
   return (
     <>

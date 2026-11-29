@@ -8,9 +8,9 @@ import { contentSecurityPolicy } from './scripts/vite-csp';
 const at = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
 /**
- * The same interface the desktop window shows, served to a plain browser.
- * It is what the interface tests run against, and the fallback when the
- * desktop shell cannot be installed.
+ * A mesma interface que a janela do app mostra, servida para um navegador comum.
+ * É contra ela que os testes de tela rodam, e é a alternativa quando a versão de
+ * computador não pode ser instalada.
  */
 export default defineConfig({
   root: at('./src/renderer'),

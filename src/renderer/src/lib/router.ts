@@ -6,7 +6,7 @@ import type { Route } from '@shared/routes';
 export function navigate(route: Route): void {
   const hash = hashFor(route);
   if (window.location.hash !== hash) window.location.hash = hash;
-  // Already there: nothing will change, so put focus somewhere sensible now.
+  // Já está lá: nada vai mudar, então põe o foco agora num lugar que faça sentido.
   else focusScreenTitle();
 }
 
@@ -16,18 +16,18 @@ export function hrefFor(route: Route): string {
 
 const prefersReducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** How long a screen change waits for the window to be drawn before it happens without the animation. */
+/** Quanto tempo a troca de tela espera a janela ser desenhada antes de acontecer sem a animação. */
 const NO_DRAWING_MS = 300;
 
 /**
- * After the screen changes, focus moves to its title. Without this, keyboard
- * and screen-reader users are left on a control that no longer exists.
+ * Depois que a tela muda, o foco vai para o título dela. Sem isso, quem usa
+ * teclado ou leitor de tela fica num controle que não existe mais.
  */
 function focusScreenTitle(): void {
   document.querySelector<HTMLElement>('[data-screen-title]')?.focus({ preventScroll: true });
 }
 
-/** A new screen starts at its top, not where the last one was scrolled to. */
+/** Uma tela nova começa do topo, e não onde a anterior estava rolada. */
 function scrollScreenToTop(): void {
   document.querySelector<HTMLElement>('[data-screen-scroller]')?.scrollTo({ top: 0 });
 }
@@ -43,7 +43,7 @@ export function useRoute(): Route {
         scrollScreenToTop();
       };
 
-      // Once, whichever comes first: the transition, or the wait for it running out.
+      // Uma vez só, o que vier primeiro: a transição, ou o fim da espera por ela.
       let applied = false;
       const applyOnce = (): void => {
         if (applied) return;
@@ -57,9 +57,9 @@ export function useRoute(): Route {
         return;
       }
       const transition = document.startViewTransition(applyOnce);
-      // The transition starts at the window's next drawing. A window the system is not drawing at
-      // the moment (covered, minimized, still coming up) would leave the address changed and the
-      // screen as it was: past a moment, the screen changes without the animation.
+      // A transição começa no próximo desenho da janela. Uma janela que o sistema não está desenhando
+      // no momento (coberta, minimizada, ainda abrindo) deixaria o endereço mudado e a tela como
+      // estava: passado um instante, a tela muda sem a animação.
       const late = window.setTimeout(() => {
         if (applied) return;
         transition.skipTransition();

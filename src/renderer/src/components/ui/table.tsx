@@ -1,8 +1,8 @@
-/* Adapted from shadcn/ui (MIT, https://ui.shadcn.com): React 18 refs, the app's colours, one focus outline. */
+/* Adaptado do shadcn/ui (MIT, https://ui.shadcn.com): refs do React 18, as cores do app, um só contorno de foco. */
 import type { ComponentPropsWithoutRef } from 'react';
 import { cn } from '@/lib/utils';
 
-/** The table itself; the scrolling region around it is the caller's, with its own name. */
+/** A tabela em si; a região com rolagem em volta dela fica com quem a usa, com nome próprio. */
 export function Table({ className, ...props }: ComponentPropsWithoutRef<'table'>) {
   return <table data-slot="table" className={cn('w-full caption-bottom border-collapse text-sm', className)} {...props} />;
 }

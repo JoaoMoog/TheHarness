@@ -1,14 +1,15 @@
 name: modelos
 
-# A checked copy of the local AI's model files, published as a release of this
-# repository, for the networks where huggingface.co is blocked (the bank's
-# among them). The files, their revisions and fingerprints come from
-# src/main/local-ai/modelos.json; scripts/modelos-release.mjs downloads, checks
-# and splits them (parts under 2 GiB, GitHub's limit for a release file).
+# Uma cópia conferida dos arquivos de modelo da IA local, publicada como release
+# deste repositório, para as redes onde o huggingface.co é bloqueado (a do banco
+# entre elas). Os arquivos, as revisões e as impressões digitais vêm de
+# src/main/local-ai/modelos.json; scripts/modelos-release.mjs baixa, confere e
+# divide os arquivos (partes com menos de 2 GiB, o limite do GitHub para um
+# arquivo de release).
 #
-# It runs when the catalog changes, and does nothing when the published copy
-# already matches it. The repository is private: downloading the files needs
-# the person logged in to GitHub.
+# Roda quando o catálogo muda e não faz nada quando a cópia publicada já bate
+# com ele. O repositório é privado: para baixar os arquivos, a pessoa precisa
+# estar logada no GitHub.
 on:
   push:
     branches: [main, 'ccr-**']
