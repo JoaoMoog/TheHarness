@@ -33,7 +33,7 @@ export function Problems(): ReactNode {
     problem.kind === 'shortcut-taken'
       ? t.problems.shortcutTaken(
           t.problems.shortcutName[problem.shortcut],
-          { pick: snapshot.settings.pickShortcut, capture: snapshot.settings.captureShortcut, pause: snapshot.settings.pauseShortcut }[problem.shortcut],
+          { capture: snapshot.settings.captureShortcut, pause: snapshot.settings.pauseShortcut }[problem.shortcut],
         )
       : problem.kind === 'brain-unreadable'
         ? t.problems.brainUnreadable(problem.files)

@@ -113,13 +113,16 @@ describe('a Conversa, só com as regras', () => {
   it('"sim" para o card novo começa a tarefa e leva o card para "Active"; "Desfazer" traz o card de volta', async () => {
     const { engine, azure, settle, current } = await open(new Date(2026, 10, 25, 9, 30));
     await engine.startConversation();
+    // O check-in abre perguntando o que tem de novo.
+    expect(current()?.question.kind).toBe('news');
+    await engine.skipQuestion();
     expect(current()?.question).toMatchObject({ kind: 'new-card', taskId: 't-102' });
 
     await engine.answerConversation('Sim, pode começar', 'voice');
     await settle();
     expect(engine.getSnapshot().focus?.taskId).toBe('t-102');
     expect(azure.log).toEqual(['change 102@1 State=Active']);
-    expect(current()?.question.kind).toBe('news');
+    expect(current()).toBeUndefined();
 
     const start = engine.getSnapshot().conversation?.changes.find((change) => change.update.kind === 'focus');
     await engine.undoConversationChange(start!.id);
@@ -133,26 +136,27 @@ describe('a Conversa, só com as regras', () => {
     const { engine, azure, settle, current, at } = await open(new Date(2026, 10, 25, 14, 0));
     await engine.focusTask('t-101');
     await engine.startConversation();
-    expect(current()?.question).toMatchObject({ kind: 'stopped', taskId: 't-101' });
-
-    // Sem IA: a resposta sobre onde a pessoa parou fica guardada como foi dita.
-    await engine.answerConversation('Parei na validação do valor, falta subir para homologação.', 'voice');
-    await settle();
-    const story = engine.getSnapshot().tasks.find((each) => each.id === 't-101')!;
-    expect(story.stoppedAt).toMatchObject({ note: 'Parei na validação do valor, falta subir para homologação.', cardHeld: true });
-    expect(azure.log.filter((line) => line.startsWith('comment'))).toEqual([]);
-    expect(engine.getSnapshot().conversation?.turns[0]?.reading).toBe('no-ai');
-
-    // O card que chegou também aparece; "Pular" o deixa para lá.
-    expect(current()?.question).toMatchObject({ kind: 'new-card', taskId: 't-102' });
-    await engine.skipQuestion();
-    // Outra coisa que as regras não sabem encaixar sem a IA é oferecida, com um clique.
+    // Sem a IA, o que há de novo, que as regras não sabem escrever como tarefa, é oferecido como pedido, com um clique.
     expect(current()?.question.kind).toBe('news');
     await engine.answerConversation('A Marina pediu para mudar o filtro do relatório até sexta.', 'typed');
     const offered = engine.getSnapshot().conversation?.changes.at(-1);
     expect(offered).toMatchObject({ state: 'proposed', update: { kind: 'request', text: 'A Marina pediu para mudar o filtro do relatório até sexta.' } });
     await engine.acceptConversationChange(offered!.id);
     expect(engine.getSnapshot().inbox[0]).toMatchObject({ source: 'conversation' });
+
+    expect(current()?.question).toMatchObject({ kind: 'stopped', taskId: 't-101' });
+    // Sem IA: a resposta sobre onde a pessoa parou fica guardada como foi dita.
+    await engine.answerConversation('Parei na validação do valor, falta subir para homologação.', 'voice');
+    await settle();
+    const story = engine.getSnapshot().tasks.find((each) => each.id === 't-101')!;
+    expect(story.stoppedAt).toMatchObject({ note: 'Parei na validação do valor, falta subir para homologação.', cardHeld: true });
+    expect(azure.log.filter((line) => line.startsWith('comment'))).toEqual([]);
+    expect(engine.getSnapshot().conversation?.turns[1]?.reading).toBe('no-ai');
+
+    // O card que chegou também aparece; "Pular" o deixa para lá.
+    expect(current()?.question).toMatchObject({ kind: 'new-card', taskId: 't-102' });
+    await engine.skipQuestion();
+    expect(current()).toBeUndefined();
 
     at(14, 10);
     await engine.endConversation();
@@ -163,14 +167,15 @@ describe('a Conversa, só com as regras', () => {
     expect(engine.getSnapshot().conversation?.endedAt).toBeDefined();
   });
 
-  it('"nada" na última pergunta encerra as perguntas, sem mudar nada', async () => {
+  it('"nada" no que tem de novo segue para as outras perguntas, sem mudar nada e sem a IA', async () => {
     const { engine, current } = await open(new Date(2026, 10, 25, 17, 30));
     await engine.startConversation();
-    while (current() && current()?.question.kind !== 'news') await engine.skipQuestion();
+    expect(current()?.question.kind).toBe('news');
     await engine.answerConversation('Nada, obrigado.', 'voice');
-    expect(current()).toBeUndefined();
+    expect(current()?.question.kind).not.toBe('news');
     expect(engine.getSnapshot().conversation?.changes).toEqual([]);
-    expect(engine.getSnapshot().conversation?.turns.at(-1)?.reading).toBe('rules');
+    expect(engine.getSnapshot().conversation?.turns[0]?.reading).toBe('rules');
+    while (current()) await engine.skipQuestion();
     await engine.endConversation();
     // Uma Conversa nova pode começar.
     await engine.startConversation();
@@ -214,7 +219,7 @@ describe('a Conversa, com a IA lendo as respostas abertas', () => {
     return { engine, sent, settle, current };
   }
 
-  const item = (fields: Record<string, unknown>) => ({ taskId: null, pendingId: null, text: null, from: null, systemId: null, dueOn: null, priority: null, noteKind: null, ...fields });
+  const item = (fields: Record<string, unknown>) => ({ taskId: null, title: null, acceptance: null, start: null, pendingId: null, text: null, from: null, systemId: null, dueOn: null, priority: null, noteKind: null, ...fields });
 
   it('aplica o que a IA entendeu, diz isso e conta os créditos dela no mês e na Conversa', async () => {
     const { engine, sent, settle, current } = await withAi(() => ({
@@ -228,12 +233,13 @@ describe('a Conversa, com a IA lendo as respostas abertas', () => {
       ask: null,
     }));
     await engine.startConversation();
+    await engine.skipQuestion();
     expect(current()?.question).toMatchObject({ kind: 'stopped', taskId: 't-101' });
     await engine.answerConversation('Parei na validação do valor, e a Marina pediu um filtro por data no relatório.', 'voice');
     await settle();
 
     const conversation = engine.getSnapshot().conversation!;
-    expect(conversation.turns[0]).toMatchObject({ reading: 'done', heard: 'Você parou na validação e a Marina pediu um filtro novo.' });
+    expect(conversation.turns[1]).toMatchObject({ reading: 'done', heard: 'Você parou na validação e a Marina pediu um filtro novo.' });
     expect(conversation.changes.map((change) => [change.update.kind, change.state, change.by, change.refused])).toEqual([
       ['stopped', 'applied', 'ai', undefined],
       ['request', 'applied', 'ai', undefined],
@@ -247,29 +253,70 @@ describe('a Conversa, com a IA lendo as respostas abertas', () => {
     expect(sent[0]).toMatchObject({ question: { kind: 'stopped', taskId: 't-101' }, openTasks: [{ id: 't-101', current: true }, { id: 't-7', current: false }] });
   });
 
+  it('como um Product Owner: cria a tarefa contada no check-in, pergunta o que falta sobre ela e completa; Desfazer tira a tarefa', async () => {
+    const { engine, sent, settle, current } = await withAi((input) =>
+      input.question.kind === 'news'
+        ? {
+            heard: 'Você começou o filtro por data que a Marina pediu.',
+            updates: [item({ kind: 'task', title: 'Criar filtro por data no relatório', text: 'O relatório interno precisa filtrar por data.', acceptance: [], from: 'Marina', dueOn: '2026-11-27', priority: 1, start: true })],
+            ask: 'O que precisa funcionar para o filtro estar pronto?',
+          }
+        : {
+            heard: 'Você disse o que precisa ficar pronto.',
+            updates: [item({ kind: 'details', taskId: input.question.taskId, acceptance: ['Filtra por data de início e fim', 'Funciona no PDF'] })],
+            ask: null,
+          },
+    );
+    await engine.startConversation();
+    await engine.answerConversation('Comecei hoje um filtro por data no relatório, a Marina pediu para sexta, é urgente.', 'voice');
+    await settle();
+
+    const created = engine.getSnapshot().tasks.find((each) => each.title === 'Criar filtro por data no relatório')!;
+    expect(created).toMatchObject({ requestedBy: 'Marina', dueOn: '2026-11-27', priority: 1, stage: 'doing', origin: { draftBy: 'ai', automatic: false, request: { source: 'conversation' } } });
+    expect(engine.getSnapshot().focus?.taskId).toBe(created.id);
+    // A Caixa de entrada não fica com nada: virou tarefa direto.
+    expect(engine.getSnapshot().inbox).toEqual([]);
+
+    // A pergunta de volta é sobre a tarefa nova; ela vem depois da pergunta que já estava na tela.
+    while (current()?.question.kind !== 'follow-up') await engine.skipQuestion();
+    expect(current()?.question).toMatchObject({ text: 'O que precisa funcionar para o filtro estar pronto?', taskId: created.id });
+    await engine.answerConversation('Filtrar por início e fim, e sair no PDF também.', 'voice');
+    await settle();
+    expect(engine.getSnapshot().tasks.find((each) => each.id === created.id)?.acceptance).toEqual(['Filtra por data de início e fim', 'Funciona no PDF']);
+    expect(sent.at(-1)?.openTasks.find((each) => each.id === created.id)).toMatchObject({ acceptance: [] });
+
+    // Desfazer a tarefa: ela some, e a pessoa volta para a tarefa em que estava.
+    const made = engine.getSnapshot().conversation!.changes.find((change) => change.update.kind === 'task')!;
+    const details = engine.getSnapshot().conversation!.changes.find((change) => change.update.kind === 'details')!;
+    await engine.undoConversationChange(details.id);
+    expect(engine.getSnapshot().tasks.find((each) => each.id === created.id)?.acceptance).toEqual([]);
+    await engine.undoConversationChange(made.id);
+    expect(engine.getSnapshot().tasks.some((each) => each.id === created.id)).toBe(false);
+    expect(engine.getSnapshot().focus?.taskId).toBe('t-101');
+  });
+
   it('quando a IA não consegue responder, as regras guardam onde a pessoa parou', async () => {
     const { engine, settle } = await withAi(() => ({}), { fail: true });
     await engine.startConversation();
+    await engine.skipQuestion();
     await engine.answerConversation('Parei no rodapé do PDF.', 'typed');
     await settle();
     const conversation = engine.getSnapshot().conversation!;
-    expect(conversation.turns[0]?.reading).toBe('failed');
+    expect(conversation.turns[1]?.reading).toBe('failed');
     expect(engine.getSnapshot().tasks.find((each) => each.id === 't-101')?.stoppedAt).toMatchObject({ note: 'Parei no rodapé do PDF.', cardHeld: true });
   });
 
   it('a pergunta de volta da IA é feita em seguida; um "não" sozinho nunca vai para a IA', async () => {
     const { engine, sent, settle, current } = await withAi(() => ({ heard: 'Não ficou claro.', updates: [], ask: 'De qual tarefa você fala?' }));
     await engine.startConversation();
+    await engine.skipQuestion();
     await engine.answerConversation('Terminei aquela parte.', 'voice');
     await settle();
     // A próxima pergunta já estava na tela enquanto a IA lia: a pergunta de volta vem logo depois dela.
     expect(current()?.question.kind).toBe('pending');
-    await engine.skipQuestion();
-    expect(current()?.question).toMatchObject({ kind: 'follow-up', text: 'De qual tarefa você fala?' });
-    await engine.skipQuestion();
-    while (current() && current()?.question.kind !== 'news') await engine.skipQuestion();
     await engine.answerConversation('Não.', 'voice');
     await settle();
+    expect(current()?.question).toMatchObject({ kind: 'follow-up', text: 'De qual tarefa você fala?' });
     expect(sent).toHaveLength(1);
   });
 });

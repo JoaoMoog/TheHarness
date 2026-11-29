@@ -1,6 +1,6 @@
 import {
   ArrowUpFromLine,
-  AudioLines,
+  ClipboardCheck,
   Brain,
   CircleCheck,
   HardDrive,
@@ -22,7 +22,7 @@ import { isScreenAvailable } from '@shared/rules/features';
 import { matchesShortcut } from '@shared/rules/shortcut';
 import { sectionOf, taskRoute } from '@shared/routes';
 import type { Route, ScreenId } from '@shared/routes';
-import { PickButton, PickedNotice } from '@/components/pick';
+import { PickedNotice } from '@/components/picked-notice';
 import { Problems } from '@/components/problems';
 import { Button, Select, cx } from '@/components/kit';
 import { Kbd } from '@/components/ui/kbd';
@@ -239,7 +239,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
   // A Conversa: aberta aqui, no cartão "Agora", pelo atalho ou pela bandeja; nunca sozinha.
   const talking = (
     <Button
-      icon={<AudioLines aria-hidden className="size-4" />}
+      icon={<ClipboardCheck aria-hidden className="size-4" />}
       onClick={talk}
       aria-label={t.topbar.talk}
       className={isWide ? undefined : 'w-9 px-0'}
@@ -318,7 +318,6 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
         {/* Numa tela estreita não há espaço: a Visão geral diz qual é a tarefa atual. */}
         {isWide ? <NowBar compact={false} /> : null}
         {isWide ? talking : <Tooltip label={t.topbar.talk}>{talking}</Tooltip>}
-        {isWide ? <PickButton /> : null}
         {isWide ? capture : <Tooltip label={t.topbar.capture}>{capture}</Tooltip>}
       </div>
     </header>

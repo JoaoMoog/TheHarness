@@ -1,4 +1,4 @@
-import { AudioLines, CircleCheck, Compass, LoaderCircle, Play, RefreshCw, TriangleAlert } from 'lucide-react';
+import { ClipboardCheck, CircleCheck, Compass, LoaderCircle, Play, RefreshCw, TriangleAlert } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { FocusAnswer } from '@shared/desktop';
@@ -275,7 +275,7 @@ export function NowCard(): ReactNode {
             <Button variant="ghost" icon={<Compass aria-hidden className="size-4" />} aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
               {t.now.suggestTitle}
             </Button>
-            <Button icon={<AudioLines aria-hidden className="size-4" />} onClick={talk}>
+            <Button icon={<ClipboardCheck aria-hidden className="size-4" />} onClick={talk}>
               {t.now.talk}
             </Button>
           </div>

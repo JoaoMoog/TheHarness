@@ -1,4 +1,4 @@
-import { AudioLines, ExternalLink, Send, SkipForward, Undo2 } from 'lucide-react';
+import { ClipboardCheck, ExternalLink, Send, SkipForward, Undo2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { Snapshot } from '@shared/api';
@@ -17,7 +17,7 @@ import type { Speaking } from '@/lib/speech';
 import { t } from '@/textos';
 
 /**
- * A Conversa: uma pergunta de cada vez, lida em voz alta com a voz do Windows;
+ * O check-in: uma pergunta de cada vez, lida em voz alta (pela voz neural local, ou a do Windows);
  * a pessoa responde falando ou digitando; o que foi entendido, e cada mudança
  * com "Desfazer", aparece embaixo da resposta. "Encerrar" manda para os cards o
  * que foi dito sobre o "onde parei".
@@ -49,7 +49,7 @@ export function ConversationScreen(): ReactNode {
         intro={c.hint}
         actions={
           open ? null : (
-            <Button variant="primary" busy={starting} icon={<AudioLines aria-hidden className="size-4" />} onClick={() => void start()}>
+            <Button variant="primary" busy={starting} icon={<ClipboardCheck aria-hidden className="size-4" />} onClick={() => void start()}>
               {conversation ? c.again : c.start}
             </Button>
           )
@@ -206,6 +206,12 @@ export function changeText(change: ConversationChange, snapshot: Snapshot): stri
       return said.pendingDone(snapshot.pending.find((item) => item.id === update.pendingId)?.text ?? '');
     case 'request':
       return said.request(update.text, update.from);
+    case 'task':
+      return said.task(update.title, update.from, update.start);
+    case 'details': {
+      const parts = (['summary', 'acceptance', 'requestedBy', 'systemId'] as const).filter((part) => update[part] !== undefined).map((part) => said.detailParts[part]);
+      return said.details(titleOf(snapshot, update.taskId), parts);
+    }
     case 'due':
       return said.due(titleOf(snapshot, update.taskId), update.dueOn ? dayLabel(parseLocalDate(update.dueOn), new Date()) : null);
     case 'priority':

@@ -49,7 +49,6 @@ export default defineConfig({
         // e o pequeno aviso que aparece num canto logo depois.
         input: {
           index: at('./src/renderer/index.html'),
-          overlay: at('./src/renderer/overlay.html'),
           notice: at('./src/renderer/notice.html'),
         },
       },

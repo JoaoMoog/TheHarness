@@ -15,7 +15,6 @@ export type Overlay =
   | { kind: 'attach'; inboxId: string }
   | { kind: 'image'; image: CapturedImage; caption: string }
   /** Um "pegar da tela" de mentira, para onde o app não consegue ver a tela. */
-  | { kind: 'pick-demo' }
   | { kind: 'start'; taskId: string }
   | { kind: 'promote'; taskId: string; environment: EnvironmentId }
   | { kind: 'run'; pipelineId: string; taskId?: string; environment?: EnvironmentId }

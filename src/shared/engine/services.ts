@@ -341,7 +341,19 @@ export interface ConversationInput {
   /** O que a IA entendeu antes na mesma Conversa (no máximo cinco). */
   earlier: string[];
   /** No máximo trinta: a tarefa atual vem primeiro. */
-  openTasks: Array<{ id: string; title: string; stage: TaskStage; cardId: number | null; requestedBy: string | null; systemId: string | null; current: boolean }>;
+  openTasks: Array<{
+    id: string;
+    title: string;
+    stage: TaskStage;
+    cardId: number | null;
+    requestedBy: string | null;
+    systemId: string | null;
+    current: boolean;
+    dueOn: string | null;
+    /** A descrição, curta: o Product Owner vê o que ainda falta. */
+    summary: string;
+    acceptance: string[];
+  }>;
   /** No máximo vinte pendências abertas. */
   pending: Array<{ id: string; taskId: string; text: string }>;
   systems: Array<{ id: string; name: string }>;

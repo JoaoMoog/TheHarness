@@ -6,7 +6,6 @@ import { timeAgo } from '@shared/format/dates';
 import { aiPaused, automaticBudget } from '@shared/rules/auto';
 import { LOCAL_AI_FILES_PAGE, memoryToWork, sizeLabel, wordsPerSecond } from '@shared/rules/local-ai';
 import { shortcutFromPress } from '@shared/rules/shortcut';
-import { CaptureTestCard } from '@/components/capture-test';
 import { VoiceTestCard } from '@/components/voice-test';
 import { Button, Disclosure, Panel, ScreenHeader, Segmented, Switch, TextInput } from '@/components/kit';
 import { Progress } from '@/components/ui/progress';
@@ -504,7 +503,6 @@ function GeneralSettings(): ReactNode {
       <LocalAiPanel />
       <ConversationPanel />
       <VoiceTestCard />
-      <CaptureTestCard />
       <Panel className="max-w-3xl divide-y divide-border">
         <Row title={t.settings.appearance} hint={t.settings.themeHint}>
           <Segmented label={t.settings.appearance} value={theme} options={THEMES} onChange={setTheme} />
@@ -512,10 +510,6 @@ function GeneralSettings(): ReactNode {
 
         <Row title={t.settings.capture} hint={t.settings.captureHint}>
           <Shortcut name={t.settings.capture} keys={settings.captureShortcut} onChange={(captureShortcut) => save({ captureShortcut })} />
-        </Row>
-
-        <Row title={t.settings.pick} hint={t.settings.pickHint}>
-          <Shortcut name={t.settings.pick} keys={settings.pickShortcut} onChange={(pickShortcut) => save({ pickShortcut })} />
         </Row>
 
         <Row title={t.settings.startup} hint={t.settings.startupHint} titleId={startupId}>
