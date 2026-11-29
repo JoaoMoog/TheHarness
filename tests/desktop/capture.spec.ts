@@ -8,7 +8,7 @@ import { moveMouseTo, openFakeChat } from '../fixtures/fake-chat';
 import { closeApp, coloursOf, launchApp, pngSize } from './app';
 import type { Launched } from './app';
 
-/** The reader built for Windows (npm run build:reader); only there can a real window be read. */
+/** O leitor gerado para o Windows (npm run build:reader); só lá dá para ler uma janela de verdade. */
 const REAL_READER = join(process.cwd(), 'resources', 'bin', 'harness-reader.exe');
 const canReadForReal = process.platform === 'win32' && existsSync(REAL_READER);
 
@@ -18,7 +18,7 @@ test.afterEach(async () => {
   await closeApp(launched);
 });
 
-/** Opens the settings screen and starts a pick; returns the see-through page that waits for the click. */
+/** Abre a tela de Ajustes e começa uma captura; devolve a página transparente que espera o clique. */
 async function startPicking({ app, window }: Launched): Promise<Page> {
   await window.evaluate(() => {
     location.hash = '#ajustes';
@@ -32,14 +32,14 @@ async function startPicking({ app, window }: Launched): Promise<Page> {
 }
 
 /**
- * Clicks on the cover. The click closes the very page it lands on, so the
- * answer to "did the click go through?" may never come back; that is fine.
+ * Clica na camada. O clique fecha a própria página onde cai, então a resposta
+ * para "o clique passou?" pode nunca voltar; tudo bem.
  */
 async function clickCover(overlay: Page, x: number, y: number): Promise<void> {
   await overlay.mouse.click(x, y).catch(() => undefined);
 }
 
-/** One element of a reading, as kept on disk. */
+/** Um elemento de uma leitura, como fica guardado no disco. */
 interface Seen {
   id: string;
   rect: [number, number, number, number] | null;
@@ -61,7 +61,7 @@ async function captureFolders(dataDir: string): Promise<string[]> {
 
 const result = (window: Page) => window.getByRole('region', { name: 'O que eu peguei' });
 
-/** The size of the screen the app is on, and of the picture the app takes of it. */
+/** O tamanho da tela em que o app está e o da imagem que o app tira dela. */
 async function screenOf({ app }: Launched): Promise<{ display: { width: number; height: number }; bitmap: { width: number; height: number } }> {
   const { width, height, scale } = await app.evaluate(({ screen }) => {
     const display = screen.getPrimaryDisplay();
@@ -70,14 +70,14 @@ async function screenOf({ app }: Launched): Promise<{ display: { width: number; 
   return { display: { width, height }, bitmap: { width: Math.round(width * scale), height: Math.round(height * scale) } };
 }
 
-test('the app opens on its first screen, away from any real data', async () => {
+test('o app abre na primeira tela, longe de qualquer dado de verdade', async () => {
   launched = await launchApp();
   await expect(launched.window.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
   expect(await launched.window.evaluate(() => Boolean(window.desktop?.isDesktop))).toBe(true);
   expect(await captureFolders(launched.dataDir)).toEqual([]);
 });
 
-test('a click on the screen is kept as a print and as text, and shown back', async () => {
+test('um clique na tela fica guardado como print e como texto, e é mostrado de volta', async () => {
   launched = await launchApp('ok');
   const { window, dataDir } = launched;
   const overlay = await startPicking(launched);
@@ -88,21 +88,21 @@ test('a click on the screen is kept as a print and as text, and shown back', asy
   await expect(result(window)).toContainText('No extrato em PDF, o total precisa vir em negrito.');
   await expect(result(window)).toContainText('ms-teams');
   await expect(result(window).getByRole('img', { name: 'Print do que foi pego' })).toBeVisible();
-  // The see-through layer is gone.
+  // A camada transparente sumiu.
   expect(launched.app.windows()).toHaveLength(1);
 
   const [folder, ...others] = await captureFolders(dataDir);
   expect(others).toEqual([]);
   const at = (name: string): string => join(dataDir, 'dados', 'diagnostico', folder!, name);
 
-  // The print is cut around the message the reader measured: the author's line and the text,
-  // which the stand-in reader places at 100,100 with 400x60 on a 1280x800 monitor, plus a margin.
+  // O print é recortado em volta da mensagem que o leitor mediu: a linha do autor e o texto,
+  // que o leitor de mentira põe em 100,100 com 400x60 num monitor de 1280x800, mais uma margem.
   const { bitmap } = await screenOf(launched);
   const cut = cropForElement([100, 100, 400, 60], { x: 0, y: 0, w: 1280, h: 800 }, bitmap);
   expect(cut).not.toBeNull();
   expect(pngSize(await readFile(at('captura.png')))).toEqual({ width: cut!.width, height: cut!.height });
 
-  // The reading on disk says how the other program is built, but not what was written in it.
+  // A leitura no disco diz como o outro programa é montado, mas não o que estava escrito nele.
   const report = await readFile(at('leitura.json'), 'utf8');
   expect(report).not.toContain('Marina');
   expect(report).not.toContain('negrito');
@@ -111,10 +111,10 @@ test('a click on the screen is kept as a print and as text, and shown back', asy
   expect(await readFile(at('LEIA-ME.txt'), 'utf8')).toContain('leitura.json');
 });
 
-test('Esc gives up without keeping anything', async () => {
+test('Esc desiste sem guardar nada', async () => {
   launched = await launchApp('ok');
   const overlay = await startPicking(launched);
-  // The key closes the page it is typed into, so the press may not get to report back.
+  // A tecla fecha a página em que foi apertada, então o aperto pode não chegar a dar retorno.
   await overlay.keyboard.press('Escape').catch(() => undefined);
 
   await expect(launched.window.getByText('Captura cancelada.')).toBeVisible();
@@ -123,10 +123,10 @@ test('Esc gives up without keeping anything', async () => {
   expect(await captureFolders(launched.dataDir)).toEqual([]);
 });
 
-test('asking again while the screen is covered takes the cover away', async () => {
+test('pedir de novo com a tela coberta tira a camada', async () => {
   launched = await launchApp('ok');
   await startPicking(launched);
-  // What the shortcut does when pressed a second time.
+  // O que o atalho faz quando apertado uma segunda vez.
   await launched.window.evaluate(() => window.desktop?.capture.start());
 
   await expect(launched.window.getByText('Captura cancelada.')).toBeVisible();
@@ -134,7 +134,7 @@ test('asking again while the screen is covered takes the cover away', async () =
   expect(await captureFolders(launched.dataDir)).toEqual([]);
 });
 
-test('without a reader the print is still kept, cut around the click', async () => {
+test('sem leitor o print fica guardado mesmo assim, recortado em volta do clique', async () => {
   launched = await launchApp(null);
   const { window, dataDir } = launched;
   await window.evaluate(() => {
@@ -154,7 +154,7 @@ test('without a reader the print is still kept, cut around the click', async () 
   expect(pngSize(png)).toEqual({ width: cut!.width, height: cut!.height });
 });
 
-test('a reader that hangs is cut short and the print is still kept', async () => {
+test('um leitor que trava é interrompido e o print fica guardado mesmo assim', async () => {
   launched = await launchApp('slow');
   const overlay = await startPicking(launched);
   await clickCover(overlay, 640, 400);
@@ -163,11 +163,11 @@ test('a reader that hangs is cut short and the print is still kept', async () =>
   await expect(result(launched.window).getByRole('img', { name: 'Print do que foi pego' })).toBeVisible();
 });
 
-test('on Windows, a message in another program is read for real, from the click to the print', async () => {
-  test.skip(!canReadForReal, 'needs Windows and the reader built with "npm run build:reader"');
+test('no Windows, uma mensagem em outro programa é lida de verdade, do clique ao print', async () => {
+  test.skip(!canReadForReal, 'precisa do Windows e do leitor gerado com "npm run build:reader"');
   test.setTimeout(120_000);
 
-  // Another program showing a conversation the way Teams does, in the same browser engine.
+  // Outro programa mostrando uma conversa do jeito do Teams, com o mesmo motor de navegador.
   const chat = await openFakeChat();
   try {
     launched = await launchApp('real');
@@ -178,7 +178,7 @@ test('on Windows, a message in another program is read for real, from the click 
     await expect(window.getByRole('heading', { name: 'Teste de captura' })).toBeVisible();
     await expect(window.getByText('Neste computador o Harness guarda só o print.')).toHaveCount(0);
 
-    // The person's mouse is on the message, and the click lands on that same spot of the cover.
+    // O mouse da pessoa está sobre a mensagem, e o clique cai nesse mesmo ponto da camada.
     moveMouseTo(chat.point);
     const overlay = await startPicking(launched);
     await clickCover(overlay, chat.dip.x - chat.display.x, chat.dip.y - chat.display.y);
@@ -187,9 +187,9 @@ test('on Windows, a message in another program is read for real, from the click 
     const [folder] = await captureFolders(dataDir);
     const at = (name: string): string => join(dataDir, 'dados', 'diagnostico', folder!, name);
     const written = await readFile(at('leitura.json'), 'utf8');
-    // Shown in the workflow's log: how a real window answered, with what was written in it taken out.
+    // Mostrado no log do workflow: como uma janela de verdade respondeu, sem o que estava escrito nela.
     console.log(`leitura.json: ${JSON.stringify(JSON.parse(written)).slice(0, 12_000)}`);
-    // And kept by the workflow, with the print, next to the reader's own samples.
+    // E guardado pelo workflow, com o print, ao lado das amostras do próprio leitor.
     await cp(join(dataDir, 'dados', 'diagnostico', folder!), join(process.cwd(), 'test-results', 'windows-capture'), { recursive: true });
 
     await expect(result(window)).toContainText('Reconheci uma mensagem de conversa.');
@@ -197,7 +197,7 @@ test('on Windows, a message in another program is read for real, from the click 
     await expect(result(window)).toContainText('No extrato em PDF, o total precisa vir em negrito.');
     await expect(result(window)).toContainText('Conversa de teste');
 
-    // The print is the message itself, not the default box around the click.
+    // O print é a própria mensagem, não a caixa padrão em volta do clique.
     const report = JSON.parse(written) as {
       cut: { x: number; y: number; width: number; height: number };
       understoodAs: string;
@@ -207,8 +207,8 @@ test('on Windows, a message in another program is read for real, from the click 
     const png = await readFile(at('captura.png'));
     expect(pngSize(png)).toEqual({ width: report.cut.width, height: report.cut.height });
 
-    // And it shows the other window as it is: the app's own cover was gone before the picture was taken.
-    // The fake conversation is light grey with white messages; under the cover both would come out darker.
+    // E mostra a outra janela como ela é: a camada do próprio app já tinha sumido antes de a imagem ser tirada.
+    // A conversa de mentira é cinza-clara com mensagens brancas; sob a camada, as duas sairiam mais escuras.
     const [bodyX, bodyY] = find(report.reading.subtree, 'message-body-1001')!.rect!;
     const colors = await coloursOf(window, png, [
       { x: 3, y: 3 },
@@ -223,7 +223,7 @@ test('on Windows, a message in another program is read for real, from the click 
     expect(chat.point.x).toBeLessThan(report.cut.x + report.cut.width);
     expect(chat.point.y).toBeGreaterThanOrEqual(report.cut.y);
     expect(chat.point.y).toBeLessThan(report.cut.y + report.cut.height);
-    // What is kept on disk says how the window is built, not what was written in it.
+    // O que fica guardado no disco diz como a janela é montada, não o que estava escrito nela.
     expect(written).not.toContain('Marina');
     expect(written).toContain('message-body-1001');
   } finally {

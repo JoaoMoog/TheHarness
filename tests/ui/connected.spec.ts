@@ -2,27 +2,27 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 /**
- * The design of connecting Azure DevOps and GitHub Copilot, the values in
- * Ajustes › Administração, the pre-validation and the second brain, as the
- * prototype shows them (the same code as the app, with stand-ins outside).
+ * O desenho da conexão com o Azure DevOps e o GitHub Copilot, os valores em
+ * Ajustes › Administração, a pré-validação e o Cérebro, como o protótipo os
+ * mostra (o mesmo código do app, com serviços de mentira do lado de fora).
  */
 
 const card = (page: Page, name: string) => page.getByRole('listitem').filter({ has: page.getByRole('heading', { level: 2, name, exact: true }) });
 
-test.describe('connecting with a button', () => {
-  test('Azure DevOps signs in, asks which projects, and finds the repositories on the computer', async ({ page }) => {
+test.describe('conectar com um botão', () => {
+  test('o Azure DevOps faz login, pergunta quais projetos e acha os repositórios no computador', async ({ page }) => {
     await page.goto('/#conexoes');
     const azure = card(page, 'Azure DevOps');
     await expect(azure).toContainText('Conectado como voce@empresa.com.br pelo Azure CLI');
     await azure.getByRole('button', { name: 'Desconectar' }).click();
     await expect(azure.getByText('Desconectado')).toBeVisible();
 
-    // The address it had is still there; connecting again goes through the Microsoft sign-in.
+    // O endereço que ele tinha continua lá; conectar de novo passa pelo login da Microsoft.
     await expect(azure.getByLabel('Endereço da organização')).toHaveValue('https://dev.azure.com/empresa');
     await azure.getByRole('button', { name: 'Conectar' }).click();
     await expect(azure.getByText('Termine o login da Microsoft na janela que abriu, ou no navegador.')).toBeVisible();
 
-    // The projects already in use come ticked; a new one is ticked by the person.
+    // Os projetos já em uso vêm marcados; um novo é marcado pela pessoa.
     const projects = azure.getByRole('group', { name: 'Em quais projetos você trabalha? Cada um vira um sistema.' });
     await expect(projects.getByRole('checkbox', { name: 'Pagamentos MM' })).toBeChecked();
     await expect(projects.getByRole('checkbox', { name: 'Pagamentos MM' })).toBeDisabled();
@@ -35,21 +35,21 @@ test.describe('connecting with a button', () => {
     await expect(repositories).toContainText('repositórios no computador');
   });
 
-  test('GitHub Copilot fetches its engine once, signs in on GitHub, and can be tested', async ({ page }) => {
+  test('o GitHub Copilot baixa o motor uma vez, faz login no GitHub e pode ser testado', async ({ page }) => {
     await page.goto('/#conexoes');
     const copilot = card(page, 'GitHub Copilot');
     await expect(copilot).toContainText('312 créditos de IA usados este mês');
     await copilot.getByRole('button', { name: 'Testar IA' }).click();
     await expect(page.getByRole('status')).toContainText('O Copilot respondeu. A IA está liberada para você.');
 
-    // GitHub's own sign-in, in the browser.
+    // O login do próprio GitHub, no navegador.
     await copilot.getByRole('button', { name: 'Desconectar' }).click();
     await copilot.getByRole('button', { name: 'Conectar' }).click();
     await expect(copilot.getByRole('progressbar')).toBeVisible();
     await expect(copilot.getByText('Termine o login do GitHub no navegador que abriu. Depois volte para cá.')).toBeVisible({ timeout: 10_000 });
     await expect(copilot).toContainText('Conectado como voce-empresa com a sua conta do GitHub', { timeout: 10_000 });
 
-    // Or a code to type there, when the browser cannot come back to the app. The engine is not fetched again.
+    // Ou um código para digitar lá, quando o navegador não consegue voltar para o app. O motor não é baixado de novo.
     await copilot.getByRole('button', { name: 'Desconectar' }).click();
     await copilot.getByRole('button', { name: 'Conectar' }).click();
     await copilot.getByRole('button', { name: 'Usar um código' }).click();
@@ -59,7 +59,7 @@ test.describe('connecting with a button', () => {
     await expect(copilot).toContainText('Conectado como voce-empresa com o código do GitHub', { timeout: 10_000 });
   });
 
-  test("the Microsoft 365 calendar signs in with the IT's app, in the browser or with a code", async ({ page }) => {
+  test("o calendário do Microsoft 365 faz login com o aplicativo da TI, pelo navegador ou com um código", async ({ page }) => {
     await page.goto('/#conexoes');
     const calendar = card(page, 'Microsoft 365');
     await expect(calendar).toContainText('Conectado como voce@empresa.com.br pelo navegador');
@@ -67,7 +67,7 @@ test.describe('connecting with a button', () => {
     await calendar.getByRole('button', { name: 'Desconectar' }).click();
     await expect(calendar.getByText('Desconectado')).toBeVisible();
 
-    // Without the ID of the app the IT registered, the card asks for it.
+    // Sem o ID do aplicativo que a TI registrou, o card pede esse ID.
     const appId = calendar.getByLabel('ID do aplicativo');
     await appId.fill('');
     await calendar.getByRole('button', { name: 'Conectar' }).click();
@@ -82,7 +82,7 @@ test.describe('connecting with a button', () => {
     await expect(calendar).toContainText('Conectado como voce@empresa.com.br com um código da Microsoft', { timeout: 10_000 });
   });
 
-  test('each system says whether the AI may read its code', async ({ page }) => {
+  test('cada sistema diz se a IA pode ler o código dele', async ({ page }) => {
     await page.goto('/#conexoes');
     const system = page.getByRole('region', { name: 'Approver' });
     const allowed = system.getByRole('switch', { name: 'A IA pode ler o código deste sistema' });
@@ -90,7 +90,7 @@ test.describe('connecting with a button', () => {
     await allowed.click();
     await expect(allowed).toHaveAttribute('aria-checked', 'false');
 
-    // A task of that system can no longer be sent to the AI, and says why.
+    // Uma tarefa desse sistema não pode mais ir para a IA, e diz por quê.
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Tarefas' }).click();
     await page.getByRole('link', { name: 'Filtro por centro de custo' }).click();
     const panel = page.getByRole('region', { name: 'Pré-validação' });
@@ -99,7 +99,7 @@ test.describe('connecting with a button', () => {
 });
 
 test.describe('Ajustes › Administração', () => {
-  test('edits the values like a .env file, checks them, and keeps tokens one way', async ({ page }) => {
+  test('edita os valores como um arquivo .env, confere os valores e guarda os tokens num sentido só', async ({ page }) => {
     await page.goto('/#ajustes');
     await page.getByRole('tab', { name: 'Administração' }).click();
     const panel = page.getByRole('tabpanel', { name: 'Administração' });
@@ -115,7 +115,7 @@ test.describe('Ajustes › Administração', () => {
     await expect(page.getByRole('status')).toContainText('Endereço da organização salvo.');
     await expect(org).toHaveValue('https://dev.azure.com/outraempresa');
 
-    // A token goes in once and never shows again.
+    // Um token entra uma vez e nunca mais aparece.
     await panel.getByRole('button', { name: 'Trocar: Token pessoal do Azure DevOps' }).click();
     const token = panel.getByRole('textbox', { name: /Token pessoal do Azure DevOps/ });
     await expect(token).toHaveAttribute('type', 'password');
@@ -125,7 +125,7 @@ test.describe('Ajustes › Administração', () => {
     await expect(page.getByText('um-token-de-mentira')).toHaveCount(0);
     await expect(page.locator('input[value="um-token-de-mentira"]')).toHaveCount(0);
 
-    // A colleague's configuration: what is known is applied, tokens are left out.
+    // A configuração de um colega: o que é conhecido é aplicado, os tokens ficam de fora.
     await panel.getByRole('button', { name: 'Colar configuração' }).click();
     const paste = page.getByRole('dialog', { name: 'Colar configuração' });
     await paste.getByLabel('Configuração').fill('AZURE_DEVOPS_ORG=https://dev.azure.com/empresa\nCOPILOT_GITHUB_TOKEN=ghp_nada\nCOPILOT_LIMITE_CREDITOS=35\n');
@@ -135,8 +135,8 @@ test.describe('Ajustes › Administração', () => {
   });
 });
 
-test.describe('the pre-validation and the second brain', () => {
-  test('shows what the AI found, and a correction becomes a note in the brain', async ({ page }) => {
+test.describe('a pré-validação e o Cérebro', () => {
+  test('mostra o que a IA achou, e uma correção vira nota no Cérebro', async ({ page }) => {
     await page.goto('/#tarefa-5133');
     const panel = page.getByRole('region', { name: 'Pré-validação' });
     await expect(panel).toContainText('Na lista de pedidos do Approver, incluir um filtro por centro de custo');
@@ -145,7 +145,7 @@ test.describe('the pre-validation and the second brain', () => {
     const where = panel.getByRole('region', { name: 'Onde mexer' });
     await expect(where.getByText('Corrigido')).toBeVisible();
 
-    // The person says the AI got one wrong, and writes what it is.
+    // A pessoa diz que a IA errou um, e escreve o que é.
     const controller = where.getByRole('listitem').filter({ hasText: 'PedidosController.cs' });
     await controller.getByRole('button', { name: 'Não é isso' }).click();
     await controller.getByLabel('O que é, então?').fill('A consulta da lista fica no PedidosQuery.cs, não no controller.');
@@ -153,7 +153,7 @@ test.describe('the pre-validation and the second brain', () => {
     await expect(controller).toContainText('A consulta da lista fica no PedidosQuery.cs, não no controller.');
     await expect(controller.getByRole('link', { name: 'Guardado no cérebro.' })).toBeVisible();
 
-    // Questions are copied to ask in Teams; an answer also teaches the brain.
+    // As dúvidas são copiadas para perguntar no Teams; uma resposta também ensina o Cérebro.
     const questions = panel.getByRole('region', { name: 'Dúvidas para quem pediu' });
     await expect(questions.getByRole('button', { name: 'Copiar as dúvidas' })).toBeVisible();
     const many = questions.getByRole('listitem').filter({ hasText: 'mais de um centro de custo' });
@@ -168,9 +168,9 @@ test.describe('the pre-validation and the second brain', () => {
     await expect(page.getByRole('listitem').filter({ hasText: 'Sim, pode escolher vários.' })).toBeVisible();
   });
 
-  test('a new card is pre-validated with one click, and the result is on the task', async ({ page }) => {
+  test('um card novo é pré-validado com um clique, e o resultado fica na tarefa', async ({ page }) => {
     await page.goto('/');
-    // Three lines at a glance; the card that came in is further down.
+    // Três linhas de relance; o card que chegou está mais abaixo.
     await page.getByRole('button', { name: /Ver mais/ }).click();
     await page.getByRole('link', { name: /Aviso de pagamento recusado/ }).click();
     const panel = page.getByRole('region', { name: 'Pré-validação' });
@@ -182,7 +182,7 @@ test.describe('the pre-validation and the second brain', () => {
     await expect(panel).toContainText(/Usou \d+ coisas? do Cérebro/);
   });
 
-  test('the brain is searched, taught by hand, and a note can be changed or forgotten', async ({ page }) => {
+  test('no Cérebro dá para buscar e ensinar à mão, e uma nota pode ser mudada ou esquecida', async ({ page }) => {
     await page.goto('/#cerebro');
     await expect(page.getByText('9 notas')).toBeVisible();
     await page.getByRole('searchbox', { name: 'Buscar nas notas' }).fill('pdf');
@@ -207,9 +207,9 @@ test.describe('the pre-validation and the second brain', () => {
     await expect(page.getByText('9 notas')).toBeVisible();
   });
 
-  test('the brain shows what it learned this week, asks only what it cannot decide, and keeps what it archived', async ({ page }) => {
+  test('o Cérebro mostra o que aprendeu na semana, só pergunta o que não consegue decidir e guarda o que arquivou', async ({ page }) => {
     await page.goto('/#cerebro');
-    // Two notes disagree, and the new one came from someone else: the person settles it with one click.
+    // Duas notas discordam, e a nova veio de outra pessoa: a pessoa resolve com um clique.
     const review = page.getByRole('region', { name: 'Para conferir' });
     await expect(review).toContainText('Os PDFs do Portal agora são gerados no portal-web.');
     await expect(review).toContainText('A outra diz: “No Portal, todo PDF');
@@ -217,18 +217,18 @@ test.describe('the pre-validation and the second brain', () => {
     await expect(page.getByRole('status')).toContainText('Pronto: o Cérebro já sabe.');
     await expect(page.getByRole('region', { name: 'Para conferir' })).toHaveCount(0);
 
-    // What the agents did by themselves, each with Desfazer; what they left out, folded away.
+    // O que os agentes fizeram sozinhos, cada um com Desfazer; o que deixaram de fora, recolhido.
     const learned = page.getByRole('region', { name: 'Aprendi esta semana' });
     await expect(learned).toContainText('Aprendi com a mensagem de Marina Duarte.');
     await learned.getByRole('button', { name: /^Desfazer: O total do relatório/ }).click();
     await expect(page.getByRole('status')).toContainText('Desfeito.');
-    // Undone: the note it had learned is gone, and so are its words.
+    // Desfeito: a nota que ele tinha aprendido sumiu, e as palavras dela também.
     await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: 'é calculado de novo no portal-web' })).toHaveCount(0);
     await expect(page.getByText('7 notas')).toBeVisible();
     await learned.getByText('2 coisas que não guardei').click();
     await expect(learned).toContainText('Hoje a homologação está mais lenta que o normal.');
 
-    // Archived, not lost: it can come back.
+    // Arquivada, não perdida: ela pode voltar.
     await page.getByRole('tab', { name: 'Arquivadas' }).click();
     await page.getByRole('button', { name: /^Trazer de volta: O Approver usava uma fila do RabbitMQ/ }).click();
     await expect(page.getByRole('status')).toContainText('A nota voltou a ser usada.');
@@ -236,7 +236,7 @@ test.describe('the pre-validation and the second brain', () => {
     await expect(page.getByRole('button', { name: /^Editar: O Approver usava uma fila do RabbitMQ/ })).toBeVisible();
   });
 
-  test('"Virar tarefa" makes the task and reads its code in one click, and Copilot offers to do it alone', async ({ page }) => {
+  test('"Virar tarefa" cria a tarefa e lê o código dela com um clique, e o Copilot se oferece para fazer isso sozinho', async ({ page }) => {
     await page.goto('/#caixa-de-entrada');
     const request = page.getByRole('listitem').filter({ hasText: 'Carlos Lima' });
     await request.getByRole('button', { name: 'Virar tarefa' }).click();
@@ -245,14 +245,14 @@ test.describe('the pre-validation and the second brain', () => {
     await expect(notice).toContainText('Tarefa criada', { timeout: 10_000 });
     await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
 
-    // A click reads the code at once: nothing to tick, no window.
+    // Um clique lê o código na hora: nada para marcar, nenhuma janela.
     const prevalidation = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Pré-validação' }) });
     await expect(prevalidation.getByRole('heading', { level: 3, name: 'O que entendi' })).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Pedido original' }) })).toContainText(
       'A IA escreveu esta tarefa a partir do pedido.',
     );
 
-    // With the AI there, the next step is offered where it was connected.
+    // Com a IA lá, o próximo passo é oferecido onde ela foi conectada.
     await page.getByRole('navigation').getByRole('link', { name: 'Conexões' }).click();
     await page.getByRole('button', { name: 'Ligar o Automático' }).click();
     await expect(page.getByRole('status')).toContainText('Automático ligado.');
@@ -262,9 +262,9 @@ test.describe('the pre-validation and the second brain', () => {
   });
 });
 
-test.describe('your cards in Azure', () => {
-  test('"Atualizar cards" brings in a card assigned to you, whose text is Azure’s', async ({ page }) => {
-    // Midday in São Paulo: "five minutes ago" is still today (a few minutes after midnight it reads "ontem").
+test.describe('seus cards no Azure', () => {
+  test('"Atualizar cards" traz um card atribuído a você, cujo texto é o do Azure', async ({ page }) => {
+    // Meio-dia em São Paulo: "há cinco minutos" ainda é hoje (alguns minutos depois da meia-noite, aparece "ontem").
     await page.clock.install({ time: new Date('2026-11-25T15:00:00Z') });
     await page.goto('/#tarefas');
     await expect(page.getByText(/Seus cards do Azure, conferidos há 5 min/)).toBeVisible();
@@ -281,15 +281,15 @@ test.describe('your cards in Azure', () => {
     await expect(asked).toContainText('O financeiro quer abrir o extrato no Excel.');
     await expect(asked.getByRole('button', { name: 'Corrigir' })).toHaveCount(0);
 
-    // Asking again brings nothing new.
+    // Pedir de novo não traz nada novo.
     await page.getByRole('navigation').getByRole('link', { name: 'Tarefas' }).click();
     await page.getByRole('button', { name: 'Atualizar cards' }).click();
     await expect(page.getByRole('status')).toContainText('Cards atualizados.');
   });
 });
 
-test.describe('the local AI', () => {
-  test('its files are chosen, checked and kept; "Testar" says how fast each model is; a model can be deleted', async ({ page }) => {
+test.describe('a IA local', () => {
+  test('os arquivos dela são escolhidos, conferidos e guardados; "Testar" diz a velocidade de cada modelo; um modelo pode ser apagado', async ({ page }) => {
     await page.goto('/#ajustes');
     const panel = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'IA local', exact: true }) });
     await expect(panel.getByText('Pronta: Qwen3-Embedding 0.6B, 639 MB.')).toBeVisible();
@@ -302,18 +302,18 @@ test.describe('the local AI', () => {
     await expect(panel.getByText('Pronto: Qwen3.5 4B.')).toBeVisible();
     await expect(panel.getByText('Pronta: Qwen3.5 4B, 2,7 GB.')).toBeVisible();
     await expect(panel.getByRole('switch', { name: 'IA do jardineiro' })).toBeChecked();
-    // What it needs to work, said once its model is here.
+    // Do que ela precisa para trabalhar, dito assim que o modelo dela está aqui.
     await expect(panel.getByText('Trabalha com o computador parado há 5 minutos, na tomada, fora de reunião e com 4,4 GB de memória livre.')).toBeVisible();
 
     await panel.getByRole('button', { name: 'Testar' }).click();
     await expect(panel.getByText('Carregou em 1,2 s e lê 9 textos por segundo.')).toBeVisible();
     await expect(panel.getByText('Carregou em 2,4 s e escreve cerca de 1,7 palavras por segundo.')).toBeVisible();
 
-    // The prototype does now what the app does by itself while the computer rests.
+    // O protótipo faz agora o que o app faz sozinho enquanto o computador descansa.
     await panel.getByRole('button', { name: 'Simular uma rodada da IA local' }).click();
     await expect(panel.getByText('Última vez agora: olhou 4 pares de notas e mudou 2 notas (veja no Cérebro).')).toBeVisible();
 
-    // Turned off, it stays on the computer and does nothing.
+    // Desligada, ela fica no computador e não faz nada.
     await panel.getByRole('switch', { name: 'IA do jardineiro' }).click();
     await expect(panel.getByRole('switch', { name: 'IA do jardineiro' })).not.toBeChecked();
 
@@ -321,7 +321,7 @@ test.describe('the local AI', () => {
     await expect(panel.getByText('Falta o arquivo.')).toBeVisible();
   });
 
-  test('what a round of the local AI did shows in the Cérebro, said so, with its reason and Desfazer', async ({ page }) => {
+  test('o que uma rodada da IA local fez aparece no Cérebro, avisado, com o motivo e Desfazer', async ({ page }) => {
     await page.goto('/#ajustes');
     const panel = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'IA local', exact: true }) });
     await panel.getByRole('button', { name: 'Escolher arquivos' }).click();
@@ -334,7 +334,7 @@ test.describe('the local AI', () => {
     const same = learned.getByRole('listitem').filter({ hasText: 'A IA local viu que esta nota dizia o mesmo que outra' });
     await expect(same.getByText('IA local', { exact: true })).toBeVisible();
     await expect(same).toContainText('Motivo: As duas dizem o mesmo, com outras palavras.');
-    // A conflict waiting for the person gets what the local AI saw.
+    // Um conflito à espera da pessoa ganha o que a IA local viu.
     await expect(page.getByRole('region', { name: 'Para conferir' })).toContainText('A IA local diz: Uma diz onde era; a outra diz onde ficou agora.');
 
     await same.getByRole('button', { name: /^Desfazer/ }).click();

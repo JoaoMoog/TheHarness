@@ -6,11 +6,11 @@ import { closeApp, launchApp, soundFilesIn } from './app';
 import type { Launched } from './app';
 
 /**
- * The voice in the real app: "Testar microfone" opens the microphone (a
- * pretend one, playing resources/voz/teste.wav), stops when the sentence
- * ends, and the voice's own process (with a stand-in engine) turns the sound
- * into text. The page may have the microphone, only for sound; the camera is
- * refused; and no sound is written anywhere.
+ * A voz no app de verdade: "Testar microfone" abre o microfone (um de mentira,
+ * que toca resources/voz/teste.wav), para quando a frase acaba, e o processo à
+ * parte da voz (com um motor de mentira) transforma o som em texto. A página
+ * pode usar o microfone, só para som; a câmera é recusada; e nenhum som é
+ * gravado em lugar nenhum.
  */
 
 let launched: Launched | null = null;
@@ -23,12 +23,12 @@ test.afterEach(async () => {
 
 const CLIP = join(import.meta.dirname, '..', '..', 'resources', 'voz', 'teste.wav');
 
-test('"Testar microfone": what was said becomes text, the camera is refused, and no sound is kept', async () => {
+test('"Testar microfone": o que foi dito vira texto, a câmera é recusada e nenhum som fica guardado', async () => {
   test.setTimeout(90_000);
   const started = Date.now();
   const dataDir = await mkdtemp(join(tmpdir(), 'harness-test-'));
   await mkdir(join(dataDir, 'dados'), { recursive: true });
-  // A speech model's file, as far as the app can tell (it starts as one): the stand-in engine does the hearing.
+  // Um arquivo de modelo de voz, até onde o app consegue saber (começa como um): quem ouve é o motor de mentira.
   const model = join(dataDir, 'ggml-voz-teste.bin');
   await writeFile(model, Buffer.concat([Buffer.from('lmgg'), Buffer.alloc(1024)]));
   await writeFile(
@@ -65,17 +65,17 @@ test('"Testar microfone": what was said becomes text, the camera is refused, and
   await expect(mic.getByText('Ouvindo…')).toBeVisible();
   await expect(mic.getByRole('meter', { name: 'Volume do microfone' })).toBeVisible();
 
-  // The sentence plays for 5.6 s; listening stops after the pause that follows, and the sound goes as numbers.
+  // A frase toca por 5,6 s; a escuta para depois da pausa que vem em seguida, e o som vai como números.
   const heard = mic.getByText(/^Parei na validação do valor\. Ouvi \d+\.\d segundos a 16000 por segundo/);
   await expect(heard).toBeVisible({ timeout: 30_000 });
   const seconds = Number((await heard.textContent())?.match(/Ouvi (\d+\.\d) segundos/)?.[1]);
-  // Without the silence around it: less than the whole clip and the pause, more than nothing.
+  // Sem o silêncio em volta: menos do que o áudio inteiro com a pausa, mais do que nada.
   expect(seconds).toBeGreaterThan(3);
   expect(seconds).toBeLessThan(7.5);
   await expect(mic.getByText(/^Virou texto em/)).toBeVisible();
   await expect(mic.getByText('Ouvindo…')).toHaveCount(0);
 
-  // The page may have the microphone for sound, and nothing else.
+  // A página pode usar o microfone para som, e nada mais.
   const asked = await window.evaluate(async () => {
     const ask = (constraints: MediaStreamConstraints): Promise<string> =>
       navigator.mediaDevices.getUserMedia(constraints).then(
@@ -89,7 +89,7 @@ test('"Testar microfone": what was said becomes text, the camera is refused, and
   });
   expect(asked).toEqual({ camera: 'NotAllowedError', both: 'NotAllowedError', sound: 'granted' });
 
-  // Nothing heard was written: not in the app's folder, not in the temporary folder.
+  // Nada do que foi ouvido foi gravado: nem na pasta do app, nem na pasta temporária.
   expect(await soundFilesIn(dataDir, started)).toEqual([]);
   expect(await soundFilesIn(tmpdir(), started)).toEqual([]);
 });

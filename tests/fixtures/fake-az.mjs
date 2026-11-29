@@ -1,12 +1,12 @@
-// A stand-in for the Azure CLI (`az`), for the tests. It knows the two
-// commands the app runs, `account get-access-token` and `login`, and keeps
-// whether the "person" signed in in a folder given by FAKE_AZ_DIR.
+// Um Azure CLI (`az`) de mentira, para os testes. Ele conhece os dois comandos
+// que o app roda, `account get-access-token` e `login`, e guarda se a "pessoa"
+// fez login numa pasta dada por FAKE_AZ_DIR.
 //
-//   FAKE_AZ_DIR      where it keeps its state; every call is written to calls.log
-//   FAKE_AZ_LOGIN    "ok" (default), "blocked" (Conditional Access), "cancel"
-//   FAKE_AZ_DELAY_MS how long `login` takes, as if the person were typing
+//   FAKE_AZ_DIR      onde ele guarda o estado; cada chamada é escrita em calls.log
+//   FAKE_AZ_LOGIN    "ok" (padrão), "blocked" (Conditional Access), "cancel"
+//   FAKE_AZ_DELAY_MS quanto tempo o `login` leva, como se a pessoa estivesse digitando
 //
-// Started through tests/fixtures/fake-az/az (Linux) or az.cmd (Windows).
+// Chamado por tests/fixtures/fake-az/az (Linux) ou az.cmd (Windows).
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 

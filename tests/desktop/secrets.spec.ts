@@ -6,9 +6,9 @@ import { closeApp, launchApp } from './app';
 import type { Launched } from './app';
 
 /**
- * A token typed in Ajustes › Administração is kept encrypted, goes one way,
- * and is found nowhere else: not on the screen, not in the picture the
- * window holds, not in any file the app writes.
+ * Um token digitado em Ajustes › Administração fica guardado cifrado, vai num
+ * sentido só e não aparece em nenhum outro lugar: nem na tela, nem no retrato
+ * que a janela guarda, nem em arquivo algum que o app grava.
  */
 
 let launched: Launched | null = null;
@@ -19,7 +19,7 @@ test.afterEach(async () => {
   await closeApp(closing);
 });
 
-/** Made up, in the shape of an Azure DevOps token. It opens nothing. */
+/** Inventado, no formato de um token do Azure DevOps. Não abre nada. */
 const TOKEN = 'qrstuvwxyz234567abcdefghijklmnopqrstuvwxyz234567abcd';
 
 async function openAdministration(window: Page): Promise<void> {
@@ -29,7 +29,7 @@ async function openAdministration(window: Page): Promise<void> {
   await window.getByRole('tab', { name: 'Administração' }).click();
 }
 
-/** Every file under a folder, with what it holds. */
+/** Todos os arquivos dentro de uma pasta, com o que cada um contém. */
 async function everyFile(dir: string): Promise<Array<{ path: string; text: string }>> {
   const found: Array<{ path: string; text: string }> = [];
   for (const entry of await readdir(dir, { withFileTypes: true, recursive: true })) {
@@ -40,7 +40,7 @@ async function everyFile(dir: string): Promise<Array<{ path: string; text: strin
   return found;
 }
 
-test('a token is kept encrypted and is written nowhere in plain text', async () => {
+test('um token fica guardado cifrado e não é gravado em texto puro em lugar nenhum', async () => {
   launched = await launchApp('ok');
   const { dataDir } = launched;
   let window = launched.window;
@@ -54,13 +54,13 @@ test('a token is kept encrypted and is written nowhere in plain text', async () 
   await expect(window.getByText('Token pessoal do Azure DevOps guardado, cifrado.')).toBeVisible();
   await expect(row.getByText('Guardado, cifrado')).toBeVisible();
 
-  // Not on the screen, and not in what the window was told.
+  // Nem na tela, nem no que foi passado para a janela.
   expect(await window.content()).not.toContain(TOKEN);
   const picture = await window.evaluate(async () => JSON.stringify(await (window as unknown as { desktop: { data: { load(): Promise<unknown> } } }).desktop.data.load()));
   expect(picture).not.toContain(TOKEN);
   expect(picture).toContain('"name":"AZURE_DEVOPS_PAT","set":true');
 
-  // A value that is not secret, so there is a data file to look into.
+  // Um valor que não é segredo, para haver um arquivo de dados onde procurar.
   const org = window.getByRole('textbox', { name: 'Endereço da organização' });
   await org.fill('empresa-exemplo');
   await org.press('Enter');
@@ -71,31 +71,31 @@ test('a token is kept encrypted and is written nowhere in plain text', async () 
   expect(files.map((file) => file.path).some((path) => path.endsWith(join('dados', 'segredos.json')))).toBe(true);
   expect(files.map((file) => file.path).some((path) => path.endsWith(join('dados', 'state.json')))).toBe(true);
   for (const file of files) expect(file.text, file.path).not.toContain(TOKEN);
-  // The encrypted file names what it keeps, and only that.
+  // O arquivo cifrado diz o nome do que guarda, e só isso.
   const kept = JSON.parse(await readFile(join(dataDir, 'dados', 'segredos.json'), 'utf8')) as { secrets: Record<string, string> };
   expect(Object.keys(kept.secrets)).toEqual(['AZURE_DEVOPS_PAT']);
 
-  // The next start knows it is kept, without showing it.
+  // A abertura seguinte sabe que ele está guardado, sem mostrá-lo.
   launched = await launchApp('ok', { dataDir });
   window = launched.window;
   await openAdministration(window);
   const again = window.getByRole('group', { name: /Token pessoal do Azure DevOps/ });
   await expect(again.getByText('Guardado, cifrado')).toBeVisible();
 
-  // And Apagar forgets it.
+  // E Apagar o esquece.
   await again.getByRole('button', { name: 'Apagar: Token pessoal do Azure DevOps' }).click();
   await expect(again.getByText('Não guardado')).toBeVisible();
   const after = JSON.parse(await readFile(join(dataDir, 'dados', 'segredos.json'), 'utf8')) as { secrets: Record<string, string> };
   expect(after.secrets).toEqual({});
 });
 
-test('the screens cannot ask for a secret back', async () => {
+test('as telas não conseguem pedir um segredo de volta', async () => {
   launched = await launchApp('ok');
   const { window } = launched;
-  // Only "keep" and "forget" exist on the window's side; there is no way to read one.
+  // Do lado da janela só existem "guardar" e "esquecer"; não há como ler um segredo.
   const bridge = await window.evaluate(() => Object.keys((window as unknown as { desktop: { data: object } }).desktop.data).sort());
   expect(bridge).toEqual(['call', 'load', 'onChanged', 'openBrainFolder', 'saveDiagnostics', 'setSecret']);
-  // Asking through the data channel is refused, whatever the name.
+  // Pedir pelo canal de dados é recusado, seja qual for o nome.
   const refused = await window.evaluate(async () => {
     try {
       await (window as unknown as { desktop: { data: { call(method: string, args: unknown[]): Promise<unknown> } } }).desktop.data.call('getSecret', ['AZURE_DEVOPS_PAT']);

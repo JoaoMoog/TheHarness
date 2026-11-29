@@ -10,15 +10,15 @@ import type { PairRelation } from '../../src/shared/rules/brain-ai';
 import { bm25 } from '../../src/shared/rules/brain-search';
 
 /**
- * "Prova do Cérebro": the local AI's real models against a fixed set of
- * Portuguese notes, to choose the gardener's model and the search's
- * thresholds before they are switched on in the app. It needs the model files:
+ * "Prova do Cérebro": os modelos de verdade da IA local contra um conjunto fixo
+ * de notas em português, para escolher o modelo do jardineiro e os limites da
+ * busca antes de ligá-los no app. Precisa dos arquivos dos modelos:
  *
- *   MODELOS_DIR=<folder with the catalog's files> npm run prova
+ *   MODELOS_DIR=<pasta com os arquivos do catálogo> npm run prova
  *
- * Optional: PROVA_NUCLEOS (cores, 2 by default: half of a 4-core laptop),
- * PROVA_MODELOS (names, e.g. "Qwen3.5 4B"), PROVA_SAIDA (a file for the report).
- * Without MODELOS_DIR it does nothing.
+ * Opcional: PROVA_NUCLEOS (núcleos, 2 por padrão: metade de um notebook de 4
+ * núcleos), PROVA_MODELOS (nomes, ex.: "Qwen3.5 4B"), PROVA_SAIDA (um arquivo
+ * para o relatório). Sem MODELOS_DIR, não faz nada.
  */
 
 const DIR = process.env['MODELOS_DIR'];
@@ -50,7 +50,7 @@ afterAll(async () => {
 });
 
 describe.skipIf(!DIR)('Prova do Cérebro', () => {
-  it('the gardener judges pairs of notes', async () => {
+  it('o jardineiro julga pares de notas', async () => {
     const pairs = JSON.parse(await readFile(here('pares.json'), 'utf8')) as Pair[];
     const models = CATALOG.models.filter(
       (model) => model.purpose === 'gardener' && existsSync(join(DIR!, model.file)) && (!ONLY || ONLY.includes(model.name)),
@@ -112,7 +112,7 @@ describe.skipIf(!DIR)('Prova do Cérebro', () => {
     }
   }, 3 * 60 * 60_000);
 
-  it('the search finds notes by meaning', async () => {
+  it('a busca acha notas pelo sentido', async () => {
     const search = JSON.parse(await readFile(here('busca.json'), 'utf8')) as Search;
     const model = CATALOG.models.find((each) => each.purpose === 'search' && existsSync(join(DIR!, each.file)));
     expect(model).toBeDefined();
@@ -142,7 +142,7 @@ describe.skipIf(!DIR)('Prova do Cérebro', () => {
     const words = (index: number): number[] =>
       bm25(search.notes, (note) => stemsOf(note.text), stemsOf(search.queries[index]!.text)).map((each) => each.score);
     const meaning = (index: number): number[] => noteVectors.map((vector) => cosine(queryVectors[index]!, vector));
-    /** As C4 combines them: the better of the words (scaled to the best match) and the meaning above the limit. */
+    /** Como o C4 junta os dois: o maior entre as palavras (em proporção ao melhor resultado) e o sentido acima do limite. */
     const together = (index: number, limit: number): number[] => {
       const lexical = words(index);
       const best = Math.max(...lexical, 0.001);

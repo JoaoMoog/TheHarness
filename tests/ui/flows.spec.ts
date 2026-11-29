@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Locator } from '@playwright/test';
 
-/** Pastes text the way Ctrl+V would, onto whatever `target` is. */
+/** Cola texto do jeito que o Ctrl+V faria, no que quer que `target` seja. */
 async function paste(target: Locator, text: string): Promise<void> {
   await target.evaluate((element, value) => {
     const data = new DataTransfer();
@@ -12,8 +12,8 @@ async function paste(target: Locator, text: string): Promise<void> {
 
 const FROM_TEAMS = '[10:32] Paula Reis\nBom dia!\n[10:33] Paula Reis\nO botão de pagar precisa dizer “Pagar agora”.';
 
-test.describe('requests', () => {
-  test('typing in the box on the first screen and pressing Enter saves the request', async ({ page }) => {
+test.describe('pedidos', () => {
+  test('digitar na caixa da primeira tela e apertar Enter guarda o pedido', async ({ page }) => {
     await page.goto('/');
     const box = page.getByRole('textbox', { name: 'Anotar pedido' });
     await box.fill('Incluir o CNPJ no cabeçalho do extrato.');
@@ -23,13 +23,13 @@ test.describe('requests', () => {
 
     await box.press('Enter');
     await expect(page.getByRole('status')).toContainText('Pedido guardado na caixa de entrada.');
-    // The box is empty and still in focus, ready for the next request.
+    // A caixa fica vazia e ainda com o foco, pronta para o próximo pedido.
     await expect(box).toHaveValue('');
     await expect(box).toBeFocused();
     await expect(page.getByRole('link', { name: /esperando virar tarefa/ })).toContainText('4 pedidos');
   });
 
-  test('Enter on an empty box saves nothing', async ({ page }) => {
+  test('Enter numa caixa vazia não guarda nada', async ({ page }) => {
     await page.goto('/#caixa-de-entrada');
     const box = page.getByRole('textbox', { name: 'Anotar pedido' });
     await box.press('Enter');
@@ -38,7 +38,7 @@ test.describe('requests', () => {
     expect(await box.evaluate((element: HTMLTextAreaElement) => element.validity.valueMissing)).toBe(true);
   });
 
-  test('a message pasted from Teams says who asked, with no field to fill in', async ({ page }) => {
+  test('uma mensagem colada do Teams diz quem pediu, sem campo nenhum para preencher', async ({ page }) => {
     await page.goto('/#caixa-de-entrada');
     const box = page.getByRole('textbox', { name: 'Anotar pedido' });
     await box.focus();
@@ -46,7 +46,7 @@ test.describe('requests', () => {
 
     await expect(box).toHaveValue('Bom dia!\nO botão de pagar precisa dizer “Pagar agora”.');
     await expect(page.getByText('Reconheci a mensagem: quem pediu foi Paula Reis.')).toBeVisible();
-    // Only the text: who asked, where it came from and the system are not asked for.
+    // Só o texto: quem pediu, de onde veio e o sistema não são perguntados.
     await expect(page.getByRole('main').getByLabel('Quem pediu')).toHaveCount(0);
     await expect(page.getByRole('main').getByRole('radio')).toHaveCount(0);
 
@@ -57,7 +57,7 @@ test.describe('requests', () => {
     await expect(page.getByText('[10:32]')).toHaveCount(0);
   });
 
-  test('pasting with no field in focus opens the window already filled in', async ({ page }) => {
+  test('colar sem nenhum campo com foco abre a janela já preenchida', async ({ page }) => {
     await page.goto('/#tarefas');
     await expect(page.getByRole('heading', { level: 1, name: 'Tarefas' })).toBeVisible();
     await paste(page.locator('body'), FROM_TEAMS);
@@ -67,12 +67,12 @@ test.describe('requests', () => {
     await expect(dialog.getByLabel('O que pediram')).toHaveValue('Bom dia!\nO botão de pagar precisa dizer “Pagar agora”.');
     await expect(dialog).toContainText('Reconheci a mensagem: quem pediu foi Paula Reis.');
 
-    // Pasting again while the window is open goes to the field, not to a second window.
+    // Colar de novo com a janela aberta vai para o campo, não para uma segunda janela.
     await paste(page.locator('body'), 'outra coisa');
     await expect(page.getByRole('dialog')).toHaveCount(1);
   });
 
-  test('the shortcut opens the window, and the text is all it asks for', async ({ page }) => {
+  test('o atalho abre a janela, e o texto é tudo o que ela pede', async ({ page }) => {
     await page.goto('/#tarefas');
     await expect(page.getByRole('heading', { level: 1, name: 'Tarefas' })).toBeVisible();
     await page.keyboard.press('Control+Alt+a');
@@ -87,7 +87,7 @@ test.describe('requests', () => {
     await expect(saved).toContainText('Anotação');
   });
 
-  test('a request jotted down lands in the inbox', async ({ page }) => {
+  test('um pedido anotado vai parar na Caixa de entrada', async ({ page }) => {
     await page.goto('/');
     const opener = page.getByRole('button', { name: 'Anotar pedido' });
     await opener.click();
@@ -106,7 +106,7 @@ test.describe('requests', () => {
     await expect(page.getByRole('navigation').getByText('4 pedidos novos')).toBeAttached();
   });
 
-  test('a request needs nothing but its text', async ({ page }) => {
+  test('um pedido só precisa do texto', async ({ page }) => {
     await page.goto('/#caixa-de-entrada');
     await page.getByRole('button', { name: 'Anotar pedido' }).click();
     const dialog = page.getByRole('dialog', { name: 'Anotar pedido' });
@@ -118,7 +118,7 @@ test.describe('requests', () => {
     await expect(saved).toContainText('Anotação');
   });
 
-  test('Esc closes the dialog without saving and returns focus', async ({ page }) => {
+  test('Esc fecha a janela sem guardar e devolve o foco', async ({ page }) => {
     await page.goto('/#caixa-de-entrada');
     const opener = page.getByRole('button', { name: 'Anotar pedido' });
     await opener.click();
@@ -130,11 +130,11 @@ test.describe('requests', () => {
     await expect(page.getByText('Rascunho que não deve ficar')).toHaveCount(0);
   });
 
-  test('"Virar tarefa" makes the task in one click, and "Criar sem a IA" does not wait for it', async ({ page }) => {
+  test('"Virar tarefa" cria a tarefa com um clique, e "Criar sem a IA" não espera pela IA', async ({ page }) => {
     await page.goto('/#caixa-de-entrada');
     const request = page.getByRole('listitem').filter({ hasText: 'Reunião de alinhamento' });
     await request.getByRole('button', { name: 'Virar tarefa' }).click();
-    // No window: the AI reads it, and the request says so.
+    // Nenhuma janela: a IA o lê, e o pedido diz isso.
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(request).toContainText('Entendendo o pedido…');
     await request.getByRole('button', { name: 'Criar sem a IA' }).click();
@@ -144,13 +144,13 @@ test.describe('requests', () => {
     await expect(page.getByText('Reunião de alinhamento')).toHaveCount(0);
     await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Cliente pediu para exportar a lista de pagamentos pendentes em Excel' })).toBeVisible();
-    // It says how it was written, and keeps the request it came from.
+    // Ela diz como foi escrita e guarda o pedido de onde veio.
     const origin = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Pedido original' }) });
     await expect(origin).toContainText('Tarefa escrita com regras simples, sem a IA.');
     await expect(origin).toContainText('Cliente pediu para exportar a lista de pagamentos pendentes em Excel.');
   });
 
-  test('a task is corrected where it is, and "Não era tarefa" sends it back to the inbox', async ({ page }) => {
+  test('uma tarefa é corrigida onde está, e "Não era tarefa" a manda de volta para a Caixa de entrada', async ({ page }) => {
     await page.goto('/#caixa-de-entrada');
     await page.getByRole('listitem').filter({ hasText: 'Carlos Lima' }).getByRole('button', { name: 'Virar tarefa' }).click();
     const notice = page.getByRole('region', { name: 'Mensagem que você acabou de pegar' });
@@ -171,20 +171,20 @@ test.describe('requests', () => {
     await expect(page.getByText('Vence amanhã')).toBeVisible();
     await expect(fix).toBeFocused();
 
-    // Esc gives up a correction.
+    // Esc desiste de uma correção.
     await fix.click();
     await asked.getByLabel('Título').fill('rascunho');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('heading', { level: 1, name: 'Histórico de aprovações na tela do aprovador' })).toBeVisible();
 
-    // Nothing was done with it yet: it can go back to being a request.
+    // Nada foi feito com ela ainda: ela pode voltar a ser um pedido.
     await page.getByRole('button', { name: 'Não era tarefa' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Caixa de entrada' })).toBeVisible();
     await expect(page.getByRole('status')).toContainText('O pedido voltou para a Caixa de entrada.');
     await expect(page.getByRole('listitem').filter({ hasText: 'Carlos Lima' })).toContainText('Precisamos que o aprovador veja o histórico');
   });
 
-  test('the card is ready on the task and goes to Azure with one click', async ({ page }) => {
+  test('o card fica pronto na tarefa e vai para o Azure com um clique', async ({ page }) => {
     await page.goto('/#caixa-de-entrada');
     await page.getByRole('listitem').filter({ hasText: 'Marina Duarte' }).getByRole('button', { name: 'Virar tarefa' }).click();
     const notice = page.getByRole('region', { name: 'Mensagem que você acabou de pegar' });
@@ -193,7 +193,7 @@ test.describe('requests', () => {
 
     const card = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Card no Azure' }) });
     await expect(card).toContainText('User Story no quadro Pagamentos, projeto Gestão de Demandas.');
-    // Nothing went to Azure yet.
+    // Nada foi para o Azure ainda.
     await expect(page.getByText('Sem card ainda')).toBeVisible();
     await card.getByRole('button', { name: 'Criar card' }).click();
 
@@ -207,8 +207,8 @@ test.describe('requests', () => {
   });
 });
 
-test.describe('picking up a task', () => {
-  test('from a note to a card to work, without leaving the first screen', async ({ page }) => {
+test.describe('começar uma tarefa', () => {
+  test('de uma anotação a um card e ao trabalho, sem sair da primeira tela', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('textbox', { name: 'Anotar pedido' }).fill('Oi! Incluir o CNPJ no cabeçalho do extrato. É para a auditoria.');
     await page.getByRole('main').getByRole('button', { name: 'Virar tarefa' }).click();
@@ -217,7 +217,7 @@ test.describe('picking up a task', () => {
     await expect(notice).toContainText('Tarefa criada: Incluir o CNPJ no cabeçalho do extrato', { timeout: 10_000 });
     await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
 
-    // What the AI got wrong is corrected right there.
+    // O que a IA errou é corrigido ali mesmo.
     const asked = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'O que foi pedido' }) });
     await asked.getByRole('button', { name: 'Corrigir' }).click();
     await asked.getByText('Urgente', { exact: true }).click();
@@ -244,19 +244,19 @@ test.describe('picking up a task', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
-  test('a task is started from the board, with the branch the person wants', async ({ page }) => {
+  test('uma tarefa é começada pelo quadro, com a branch que a pessoa quiser', async ({ page }) => {
     await page.goto('/#tarefas');
     await page.getByRole('region', { name: 'A fazer' }).getByRole('button', { name: 'Começar: Filtro por centro de custo' }).click();
 
     const dialog = page.getByRole('dialog', { name: 'Começar tarefa' });
     await expect(dialog.getByText('Você já tem 4 tarefas em andamento. Seu limite é 3.')).toBeVisible();
-    // The repositories the pre-validation said to change come ticked.
+    // Os repositórios que a pré-validação mandou mudar vêm marcados.
     await expect(dialog.getByRole('checkbox', { name: /approver-web/ })).toBeChecked();
     await expect(dialog.getByRole('checkbox', { name: /approver-api/ })).toBeChecked();
     await dialog.getByRole('checkbox', { name: /approver-api/ }).uncheck();
     await expect(dialog.getByText('Crio a branch em approver-web.')).toBeVisible();
 
-    // A name git would refuse does not get past the form.
+    // Um nome que o git recusaria não passa do formulário.
     const branch = dialog.getByLabel('Nome da branch');
     await expect(branch).toHaveValue('feature/5133-filtro-centro-custo');
     await branch.fill('minha branch');
@@ -276,7 +276,7 @@ test.describe('picking up a task', () => {
     await expect(page.getByRole('region', { name: 'Fazendo' }).getByRole('link', { name: 'Filtro por centro de custo' })).toBeVisible();
   });
 
-  test('closing the start window gives focus back to the card that opened it', async ({ page }) => {
+  test('fechar a janela de começar devolve o foco ao card que a abriu', async ({ page }) => {
     await page.goto('/#tarefas');
     const start = page.getByRole('button', { name: 'Começar: Aviso de pagamento recusado' });
     await start.click();
@@ -285,14 +285,14 @@ test.describe('picking up a task', () => {
     await expect(start).toBeFocused();
   });
 
-  test('a card on the board opens the task wherever it is clicked', async ({ page }) => {
+  test('um card no quadro abre a tarefa onde quer que seja clicado', async ({ page }) => {
     await page.goto('/#tarefas');
     const card = page.getByRole('article').filter({ hasText: 'Aprovação em lote' });
     await card.click({ position: { x: 12, y: 12 } });
     await expect(page.getByRole('heading', { level: 1, name: 'Aprovação em lote' })).toBeVisible();
   });
 
-  test('where I stopped is corrected on the task and found on the first screen; without one, the Conversa asks for it', async ({ page }) => {
+  test('"onde parei" é corrigido na tarefa e aparece na primeira tela; sem ele, a Conversa pergunta', async ({ page }) => {
     await page.goto('/#tarefa-4521');
     const fix = page.getByRole('button', { name: 'Corrigir onde parei' });
     await fix.click();
@@ -306,7 +306,7 @@ test.describe('picking up a task', () => {
     await expect(page.getByText('“Subi para homologação. Falta avisar a Marina.”')).toBeVisible();
     await expect(fix).toBeFocused();
 
-    // Esc gives up the change.
+    // Esc desiste da mudança.
     await fix.click();
     await page.getByLabel('Onde parei', { exact: true }).fill('rascunho');
     await page.keyboard.press('Escape');
@@ -316,7 +316,7 @@ test.describe('picking up a task', () => {
     await page.getByRole('navigation').getByRole('link', { name: 'Visão geral' }).click();
     await expect(page.getByText('“Subi para homologação. Falta avisar a Marina.”')).toBeVisible();
 
-    // A task begun without one: nothing to write here.
+    // Uma tarefa começada sem ele: nada para escrever aqui.
     await page.goto('/#tarefa-4533');
     await page.getByRole('button', { name: 'Fazer agora: Aviso de pagamento recusado' }).click();
     await expect(page.getByText('Ainda sem "onde parei". A Conversa pergunta.')).toBeVisible();
@@ -324,8 +324,8 @@ test.describe('picking up a task', () => {
   });
 });
 
-test.describe('going up', () => {
-  test('a clean task passes every check and opens its pull requests', async ({ page }) => {
+test.describe('subidas', () => {
+  test('uma tarefa limpa passa em todas as conferências e abre os pull requests dela', async ({ page }) => {
     await page.goto('/#tarefa-4521');
     await page.getByRole('button', { name: 'Subir para Homologação' }).click();
 
@@ -341,7 +341,7 @@ test.describe('going up', () => {
     await expect(page.getByRole('list', { name: 'Caminho até produção' })).toContainText('Pull Request aberto, esperando aprovação');
   });
 
-  test('a promotion can be booked for later instead', async ({ page }) => {
+  test('em vez disso, uma subida pode ser marcada para depois', async ({ page }) => {
     await page.goto('/#tarefa-4521');
     await page.getByRole('button', { name: 'Subir para Homologação' }).click();
     const dialog = page.getByRole('dialog');
@@ -353,7 +353,7 @@ test.describe('going up', () => {
     await expect(page.getByRole('status')).toContainText('Subida marcada para 15/01 09:30.');
   });
 
-  test('production is refused until the client approves homologation', async ({ page }) => {
+  test('produção é recusada até o cliente aprovar em homologação', async ({ page }) => {
     await page.goto('/#subidas');
     const booked = page.getByRole('listitem').filter({ hasText: 'Extrato em PDF' });
     await booked.getByRole('button', { name: 'Subir agora' }).click();
@@ -364,12 +364,12 @@ test.describe('going up', () => {
     await expect(dialog.getByText('Resolva os itens em vermelho para poder subir.')).toBeVisible();
   });
 
-  test('a branch carrying someone else’s changes is called out on the task', async ({ page }) => {
+  test('uma branch que leva mudanças de outra pessoa é apontada na tarefa', async ({ page }) => {
     await page.goto('/#tarefa-4498');
     await expect(page.getByText('Esta branch contém 3 alterações de outra tarefa (de Rafael Nunes).')).toBeVisible();
   });
 
-  test('the client’s answer moves the task to "ready for production"', async ({ page }) => {
+  test('a resposta do cliente leva a tarefa para "pronta para produção"', async ({ page }) => {
     await page.goto('/#tarefa-4467');
     await page.getByRole('button', { name: 'Cliente aprovou' }).click();
 
@@ -380,7 +380,7 @@ test.describe('going up', () => {
 });
 
 test.describe('pipelines', () => {
-  test('running a pipeline says in plain words what will happen', async ({ page }) => {
+  test('rodar uma pipeline diz com palavras simples o que vai acontecer', async ({ page }) => {
     await page.goto('/#pipeline-portal-api');
     await page.getByRole('button', { name: 'Rodar' }).click();
 
@@ -396,7 +396,7 @@ test.describe('pipelines', () => {
     await expect(dialog.getByText('Isto publica em Produção.')).toBeVisible();
   });
 
-  test('a task waiting for its pipeline is published when the run finishes', async ({ page }) => {
+  test('uma tarefa esperando a pipeline dela é publicada quando a execução termina', async ({ page }) => {
     await page.goto('/#tarefa-4540');
     await page.getByRole('button', { name: 'Rodar pipeline de Desenvolvimento' }).click();
 
@@ -409,7 +409,7 @@ test.describe('pipelines', () => {
     await expect(page.getByRole('button', { name: 'Subir para Homologação' })).toBeVisible();
   });
 
-  test('a stage can be given a plain name', async ({ page }) => {
+  test('uma etapa pode ganhar um nome simples', async ({ page }) => {
     await page.goto('/#pipeline-portal-web');
     await page.getByRole('button', { name: 'Editar etapas' }).click();
     await page.getByLabel('Nome simples: UnitTests').fill('Rodar os testes');
@@ -420,8 +420,8 @@ test.describe('pipelines', () => {
   });
 });
 
-test.describe('setup', () => {
-  test('a repository can change the branch its tasks start from', async ({ page }) => {
+test.describe('configuração', () => {
+  test('um repositório pode mudar a branch de onde as tarefas dele começam', async ({ page }) => {
     await page.goto('/#conexoes');
     const base = page.getByLabel('Branch de origem: portal-api');
     await expect(base).toHaveValue('main');
@@ -434,16 +434,16 @@ test.describe('setup', () => {
     await expect(row.getByRole('button', { name: 'Salvar' })).toBeDisabled();
   });
 
-  test('cards, code and pipelines can each point to a different project', async ({ page }) => {
+  test('cards, código e pipelines podem apontar cada um para um projeto diferente', async ({ page }) => {
     await page.goto('/#conexoes');
-    // The innermost section with that heading is the system's own card.
+    // A seção mais interna com esse título é o card do próprio sistema.
     const system = page.locator('section').filter({ has: page.getByRole('heading', { level: 3, name: 'Approver' }) }).last();
     await expect(system.getByLabel('Projeto').first()).toHaveValue('Gestão de Demandas');
     await expect(system.getByLabel('Quadro')).toHaveValue('Approver');
     await expect(system.getByLabel('Projeto').nth(1)).toHaveValue('Approver');
   });
 
-  test('the chosen theme is applied and remembered', async ({ page }) => {
+  test('o tema escolhido é aplicado e lembrado', async ({ page }) => {
     await page.goto('/#ajustes');
     await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.+/);
 
@@ -458,31 +458,31 @@ test.describe('setup', () => {
     await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.+/);
   });
 
-  test('a shortcut is changed by pressing the new keys, and a plain key is refused', async ({ page }) => {
+  test('um atalho é trocado apertando as teclas novas, e uma tecla sozinha é recusada', async ({ page }) => {
     await page.goto('/#ajustes');
     const change = page.getByRole('button', { name: 'Trocar: Atalho para pegar mensagem' });
     await expect(page.getByText('Ctrl + Alt + P', { exact: true })).toBeVisible();
 
     await change.click();
     await expect(page.getByText('Aperte a nova combinação… (Esc cancela)')).toBeVisible();
-    // A letter alone would be taken away from everything else typed on this computer.
+    // Uma letra sozinha seria tirada de tudo o mais que se digita neste computador.
     await page.keyboard.press('m');
     await expect(page.getByText('Use Ctrl ou Alt junto com uma letra, um número ou F1 a F12.')).toBeVisible();
     await page.keyboard.press('Control+Alt+m');
     await expect(page.getByText('Ctrl + Alt + M', { exact: true })).toBeVisible();
     await expect(page.getByText('Ctrl + Alt + P', { exact: true })).toHaveCount(0);
 
-    // Esc leaves it as it was.
+    // Esc deixa como estava.
     await change.click();
     await page.keyboard.press('Escape');
     await expect(page.getByText('Aperte a nova combinação')).toHaveCount(0);
     await expect(page.getByText('Ctrl + Alt + M', { exact: true })).toBeVisible();
 
-    // The button that picks a message now says the new keys.
+    // O botão que pega uma mensagem agora mostra as teclas novas.
     await expect(page.getByRole('button', { name: 'Pegar mensagem', exact: true })).toHaveAttribute('title', 'Ctrl + Alt + M');
   });
 
-  test('the limit of tasks at once changes what the first screen warns about', async ({ page }) => {
+  test('o limite de tarefas ao mesmo tempo muda o que a primeira tela avisa', async ({ page }) => {
     await page.goto('/#ajustes');
     await page.getByRole('button', { name: 'Aumentar' }).click();
     await expect(page.locator('output')).toHaveText('4');

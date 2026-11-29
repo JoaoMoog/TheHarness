@@ -13,7 +13,7 @@ const SCREENS = [
   { hash: 'ajustes', title: 'Ajustes' },
 ] as const;
 
-/** Collects anything the page reports as broken while a test runs. */
+/** Junta tudo o que a página relata como quebrado enquanto um teste roda. */
 function watchForErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('console', (message) => {
@@ -28,11 +28,11 @@ async function sidewaysOverflow(page: Page): Promise<number> {
 }
 
 for (const scheme of ['light', 'dark'] as const) {
-  test.describe(`every screen, ${scheme} theme`, () => {
+  test.describe(`todas as telas, tema ${scheme}`, () => {
     test.use({ colorScheme: scheme });
 
     for (const screen of SCREENS) {
-      test(`${screen.hash} opens cleanly`, async ({ page }) => {
+      test(`${screen.hash} abre sem problemas`, async ({ page }) => {
         const errors = watchForErrors(page);
         await page.goto(`/#${screen.hash}`);
 
@@ -43,7 +43,7 @@ for (const scheme of ['light', 'dark'] as const) {
       });
     }
 
-    test('the page background follows the theme', async ({ page }) => {
+    test('o fundo da página acompanha o tema', async ({ page }) => {
       await page.goto('/');
       const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
       expect(background).toBe(scheme === 'dark' ? 'rgb(10, 20, 36)' : 'rgb(244, 246, 250)');
@@ -51,9 +51,9 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-test.describe('getting around', () => {
-  test('the screen changes even when the window is not being drawn, as behind another one', async ({ page }) => {
-    // A screen transition that never gets a drawing to start from: it never calls back.
+test.describe('andar pelo app', () => {
+  test('a tela muda mesmo quando a janela não está sendo desenhada, como atrás de outra', async ({ page }) => {
+    // Uma transição de tela que nunca recebe um desenho para começar: ela nunca chama o callback.
     await page.addInitScript(() => {
       const never = new Promise<void>(() => undefined);
       Object.defineProperty(document, 'startViewTransition', {
@@ -68,7 +68,7 @@ test.describe('getting around', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Tarefas' })).toBeVisible();
   });
 
-  test('the menu marks the current place and moves focus to the new title', async ({ page }) => {
+  test('o menu marca o lugar atual e move o foco para o novo título', async ({ page }) => {
     await page.goto('/');
     const nav = page.getByRole('navigation', { name: 'Lugares do app' });
     await expect(nav.getByRole('link', { name: 'Visão geral' })).toHaveAttribute('aria-current', 'page');
@@ -81,7 +81,7 @@ test.describe('getting around', () => {
     await expect(page).toHaveURL(/#pipelines$/);
   });
 
-  test('a new screen opens at its top, not where the last one was scrolled to', async ({ page }) => {
+  test('uma tela nova abre no topo, não onde a anterior estava rolada', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
     const main = page.getByRole('main');
@@ -93,20 +93,20 @@ test.describe('getting around', () => {
     expect(await main.evaluate((element) => element.scrollTop)).toBe(0);
   });
 
-  test('a task stays under "Tarefas" in the menu', async ({ page }) => {
+  test('uma tarefa fica sob "Tarefas" no menu', async ({ page }) => {
     await page.goto('/#tarefa-4467');
     await expect(page.getByRole('heading', { level: 1, name: 'Extrato em PDF' })).toBeVisible();
     await expect(page.getByRole('navigation').getByRole('link', { name: 'Tarefas' })).toHaveAttribute('aria-current', 'page');
   });
 
-  test('an address that does not exist opens the first screen', async ({ page }) => {
+  test('um endereço que não existe abre a primeira tela', async ({ page }) => {
     await page.goto('/#nao-existe');
     await expect(page.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
   });
 
-  test('search finds a task without accents and opens it', async ({ page }) => {
+  test('a busca acha uma tarefa sem acentos e a abre', async ({ page }) => {
     await page.goto('/');
-    // The shortcut is wired once the first screen is on the page.
+    // O atalho é ligado assim que a primeira tela está na página.
     await expect(page.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
     await page.keyboard.press('Control+k');
     const search = page.getByRole('combobox', { name: 'Buscar' });
@@ -120,7 +120,7 @@ test.describe('getting around', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
-  test('choosing a system narrows every list to it', async ({ page }) => {
+  test('escolher um sistema restringe todas as listas a ele', async ({ page }) => {
     await page.goto('/#tarefas');
     await expect(page.getByRole('link', { name: /Extrato em PDF/ })).toBeVisible();
 
@@ -134,10 +134,10 @@ test.describe('getting around', () => {
   });
 });
 
-test.describe('on a narrow screen', () => {
+test.describe('numa tela estreita', () => {
   test.use({ viewport: { width: 400, height: 800 } });
 
-  test('the places move into a menu and nothing scrolls sideways', async ({ page }) => {
+  test('os lugares vão para um menu e nada rola para o lado', async ({ page }) => {
     const errors = watchForErrors(page);
     for (const screen of SCREENS) {
       await page.goto(`/#${screen.hash}`);
@@ -148,7 +148,7 @@ test.describe('on a narrow screen', () => {
     await page.goto('/');
     const places = page.locator('#places');
     await expect(places).toBeHidden();
-    // The navigation landmark is still there, holding the Menu button.
+    // A região de navegação continua lá, com o botão Menu.
     const menu = page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('button', { name: 'Menu' });
     await expect(menu).toBeVisible();
     await menu.click();

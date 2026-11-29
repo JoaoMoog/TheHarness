@@ -1,3 +1,3 @@
 @echo off
-rem The stand-in Azure CLI for the tests, on Windows.
+rem O Azure CLI de mentira para os testes, no Windows.
 node "%~dp0..\fake-az.mjs" %*

@@ -2,15 +2,15 @@ import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-// @ts-expect-error: a plain JavaScript stand-in, shared with the unit tests.
+// @ts-expect-error: um substituto em JavaScript puro, compartilhado com os testes de unidade.
 import { FAKE_CLIENT_ID, FAKE_M365_ACCOUNT, graphEvent, startFakeM365 } from '../fixtures/fake-m365.mjs';
 import { closeApp, keptState, launchApp } from './app';
 
 /**
- * The Microsoft 365 calendar, in the real app: signing in with the app the
- * company's IT registered (Microsoft's sign-in is a stand-in, and the
- * "browser" is the test), then a meeting that asks nothing (nothing stops:
- * nothing is timed), and its end, which reminds the person what they are on.
+ * O calendário do Microsoft 365, no app de verdade: o login com o aplicativo que
+ * a TI da empresa registrou (o login da Microsoft é de mentira, e o "navegador" é
+ * o teste), depois uma reunião que não pergunta nada (nada para: nada é
+ * cronometrado) e o fim dela, que lembra a pessoa da tarefa em que ela está.
  */
 
 const NEW_TASK = { summary: '', acceptance: [], priority: 2, repositories: [], review: { status: 'none' }, clientValidation: 'not-sent', documents: [], history: [] };
@@ -23,7 +23,7 @@ interface FakeM365 {
   close(): Promise<void>;
 }
 
-test('the calendar signs in with the IT\'s app; a meeting asks nothing, and its end reminds the person what they are on', async () => {
+test('o calendário faz login com o aplicativo da TI; uma reunião não pergunta nada, e o fim dela lembra a pessoa da tarefa em que está', async () => {
   const fake = (await startFakeM365({ pending: 0 })) as FakeM365;
   const dataDir = await mkdtemp(join(tmpdir(), 'harness-test-'));
   await mkdir(join(dataDir, 'dados'), { recursive: true });
@@ -32,7 +32,7 @@ test('the calendar signs in with the IT\'s app; a meeting asks nothing, and its 
     join(dataDir, 'dados', 'state.json'),
     JSON.stringify({
       version: 4,
-      // Where the person stopped, said in an earlier Conversa.
+      // Onde a pessoa parou, dito numa Conversa anterior.
       tasks: [{ id: 't-101', title: 'Limite do PIX por horário', stage: 'doing', lastActivityAt: now, ...NEW_TASK, stoppedAt: { note: 'Falta o teste do limite da noite.', at: now } }],
       inbox: [],
       pending: [],
@@ -51,7 +51,7 @@ test('the calendar signs in with the IT\'s app; a meeting asks nothing, and its 
   try {
     const { app, window } = launched;
 
-    // "Conectar": the app opens Microsoft's sign-in in the browser. Here the test is the browser.
+    // "Conectar": o app abre o login da Microsoft no navegador. Aqui, o navegador é o teste.
     await window.evaluate(() => {
       location.hash = '#conexoes';
     });
@@ -61,23 +61,23 @@ test('the calendar signs in with the IT\'s app; a meeting asks nothing, and its 
     const opened = join(dataDir, 'dados', 'enderecos-abertos.log');
     await expect.poll(async () => (await readFile(opened, 'utf8').catch(() => '')).includes('/oauth2/v2.0/authorize?'), { timeout: 10_000 }).toBe(true);
     const signIn = (await readFile(opened, 'utf8')).trim().split('\n').at(-1) ?? '';
-    // Microsoft's page sends the browser back to the app, on this computer, with a code that works once.
+    // A página da Microsoft devolve o navegador ao app, neste computador, com um código que só vale uma vez.
     const page = await fetch(signIn);
     expect(await page.text()).toContain('Pronto');
     await expect(calendar).toContainText(`Conectado como ${FAKE_M365_ACCOUNT} pelo navegador`, { timeout: 10_000 });
 
-    // What is kept on disk: the connection, never the sign-in itself (that is in the encrypted secrets).
+    // O que fica guardado no disco: a conexão, nunca o login em si (esse fica nos segredos cifrados).
     await expect.poll(async () => (await keptState(dataDir)).connections.find((connection) => connection.id === 'calendar')).toMatchObject({ connected: true, method: 'm365' });
     expect(await readFile(join(dataDir, 'dados', 'state.json'), 'utf8')).not.toContain('fake-refresh');
 
-    // The person is on a task.
+    // A pessoa está numa tarefa.
     await window.evaluate(() => {
       location.hash = '#tarefa-t-101';
     });
     await window.getByRole('button', { name: 'Fazer agora: Limite do PIX por horário' }).click();
     await expect.poll(async () => (await keptState(dataDir)).focus?.taskId).toBe('t-101');
 
-    // A meeting a few seconds from now; "Testar" reads the calendar again.
+    // Uma reunião daqui a alguns segundos; "Testar" lê o calendário de novo.
     const start = Date.now() + 5000;
     fake.setMeetings([graphEvent({ id: 'm-1', subject: 'Daily do time', start: new Date(start).toISOString(), end: new Date(start + 6000).toISOString() })]);
     await window.evaluate(() => {
@@ -86,8 +86,8 @@ test('the calendar signs in with the IT\'s app; a meeting asks nothing, and its 
     await calendar.getByRole('button', { name: 'Testar' }).click();
     await expect(window.getByRole('status')).toContainText('Microsoft 365: conexão funcionando.');
 
-    // The meeting begins: nothing shows, nothing asks, and nothing stops (nothing is timed).
-    // The corner shows up only once it is over, to remind the person what they are on and where they stopped. Nothing to click.
+    // A reunião começa: nada aparece, nada pergunta e nada para (nada é cronometrado).
+    // O canto só aparece quando ela acaba, para lembrar a pessoa da tarefa em que está e de onde parou. Nada para clicar.
     const appearing = app.waitForEvent('window', { timeout: 25_000 });
     const notice = await appearing;
     expect(Date.now()).toBeGreaterThanOrEqual(start + 6000 - 1000);

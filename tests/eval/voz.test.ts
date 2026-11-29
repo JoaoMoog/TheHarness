@@ -7,16 +7,16 @@ import { openWhisper } from '../../src/main/voice/whisper';
 import { SAMPLE_RATE, cleanTranscript, readWav, wordErrorRate } from '../../src/shared/rules/voice';
 
 /**
- * "Prova da voz": the speech model against 20 spoken pt-BR sentences (FLEURS,
- * CC-BY-4.0), to choose the model before it goes into the app. It needs the
- * clips and the model files:
+ * "Prova da voz": o modelo de voz contra 20 frases faladas em pt-BR (FLEURS,
+ * CC-BY-4.0), para escolher o modelo antes de ele entrar no app. Precisa das
+ * falas e dos arquivos dos modelos:
  *
- *   node scripts/voz-prova.mjs <clips folder>
- *   VOZ_DIR=<clips folder> MODELOS_DIR=<models folder> npm run prova:voz
+ *   node scripts/voz-prova.mjs <pasta das falas>
+ *   VOZ_DIR=<pasta das falas> MODELOS_DIR=<pasta dos modelos> npm run prova:voz
  *
- * Optional: PROVA_NUCLEOS ("2,4" by default), PROVA_MODELOS (file names,
- * comma-separated), PROVA_SAIDA (a file for the report). Without VOZ_DIR and
- * MODELOS_DIR it does nothing.
+ * Opcional: PROVA_NUCLEOS ("2,4" por padrão), PROVA_MODELOS (nomes de arquivo,
+ * separados por vírgula), PROVA_SAIDA (um arquivo para o relatório). Sem VOZ_DIR
+ * e MODELOS_DIR, não faz nada.
  */
 
 const CLIPS = process.env['VOZ_DIR'];
@@ -45,7 +45,7 @@ afterAll(async () => {
 });
 
 describe.skipIf(!CLIPS || !MODELS)('Prova da voz', () => {
-  it('each model hears the 20 sentences, on 2 and 4 cores', async () => {
+  it('cada modelo ouve as 20 frases, com 2 e 4 núcleos', async () => {
     const list = JSON.parse(await readFile(join(import.meta.dirname, 'voz.json'), 'utf8')) as { source: { attribution: string; note: string }; clips: Clip[] };
     report.push(`Falas: ${list.clips.length} (${fixed(list.clips.reduce((sum, clip) => sum + clip.seconds, 0))} s). ${list.source.attribution}. ${list.source.note}`, '');
     const sounds = await Promise.all(list.clips.map(async (clip) => ({ clip, sound: readWav(new Uint8Array(await readFile(join(CLIPS!, clip.file)))) })));

@@ -1,12 +1,12 @@
-// A stand-in for Azure DevOps, for the tests: an organization with a few
-// projects, teams and repositories, all made up. It answers the calls the app
-// makes, the way Azure DevOps does, including its odd parts: a token it does
-// not accept comes back as an HTML page with status 203, a list can come in
-// pages, and a busy server asks the app to wait.
+// Um Azure DevOps de mentira, para os testes: uma organização com alguns
+// projetos, times e repositórios, todos inventados. Ele responde às chamadas que
+// o app faz do jeito que o Azure DevOps responde, inclusive nas partes estranhas:
+// um token que ele não aceita volta como uma página HTML com status 203, uma
+// lista pode vir em páginas, e um servidor ocupado pede para o app esperar.
 //
-// Used two ways: imported by unit tests (`startFakeAzure`), and run on its own
-// by the desktop tests (`node tests/fixtures/fake-azure.mjs`), where it prints
-// the address it listens on as its first line.
+// Usado de dois jeitos: importado pelos testes de unidade (`startFakeAzure`) e
+// rodado sozinho pelos testes do app de verdade (`node tests/fixtures/fake-azure.mjs`),
+// e aí ele escreve, como primeira linha, o endereço em que escuta.
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
 
@@ -44,7 +44,7 @@ function repository(id, project, name, defaultBranch = 'refs/heads/main') {
   };
 }
 
-/** The cards assigned to the person signed in. 103 was deleted after the query found it. */
+/** Os cards atribuídos à pessoa com login feito. O 103 foi apagado depois que a consulta o achou. */
 const CARDS = [
   {
     id: 101,
@@ -80,10 +80,10 @@ const CARDS = [
   },
 ];
 
-/** The types whose cards have hours: here a bug has them, a story does not. */
+/** Os tipos cujos cards têm horas: aqui um bug tem, uma story não. */
 const WITH_HOURS = new Set(['Bug']);
 
-/** What each state of a card type means, as each project's process says. */
+/** O que cada estado de um tipo de card significa, como diz o processo de cada projeto. */
 const STATES = {
   'User Story': [
     { name: 'New', category: 'Proposed' },
@@ -107,21 +107,21 @@ const REPOSITORIES = [
 ];
 
 /**
- * Starts the server. `busyOnce` makes the first request to a path answer 429
- * with Retry-After; `page` is how many projects go in one page.
+ * Liga o servidor. `busyOnce` faz o primeiro pedido a um caminho responder 429
+ * com Retry-After; `page` é quantos projetos vão numa página.
  */
 export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedTokens } = {}) {
   const calls = [];
   const busy = new Set(busyOnce);
-  /** Cards created through this stand-in, numbered from 201. */
+  /** Cards criados por este Azure de mentira, numerados a partir de 201. */
   const created = [];
-  /** This server's own copy of the cards: what the app changes stays here. */
+  /** A cópia dos cards deste servidor: o que o app muda fica aqui. */
   const cards = structuredClone(CARDS);
-  /** Comments on cards, by card number. */
+  /** Comentários nos cards, pelo número do card. */
   const comments = new Map();
   let commentNumber = 500;
   const cardById = (id) => [...cards, ...created].find((candidate) => candidate.id === Number(id));
-  /** Someone else changes a card in Azure: its revision goes up. */
+  /** Outra pessoa muda um card no Azure: a revisão dele sobe. */
   const touch = (id) => {
     const card = cardById(id);
     if (card) card.rev += 1;
@@ -171,7 +171,7 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
 
     const accepted = isAccepted(request.headers.authorization);
     if (accepted === 'none') {
-      // Who the organization belongs to is said even to a stranger: that is how the app finds the directory.
+      // De quem é a organização é dito até para um estranho: é assim que o app acha o diretório.
       json(401, { message: 'TF400813: The user is not authorized to access this resource.' }, {
         'X-VSS-ResourceTenant': FAKE_TENANT,
         'WWW-Authenticate': `Bearer authorization_uri=https://login.microsoftonline.com/${FAKE_TENANT}, Basic realm="https://dev.azure.com/"`,
@@ -215,11 +215,11 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
       json(200, { count: REPOSITORIES.length, value: REPOSITORIES });
       return;
     }
-    // The person's cards in a project: only ids, as Azure DevOps answers a query.
+    // Os cards da pessoa num projeto: só os ids, como o Azure DevOps responde a uma consulta.
     if (request.method === 'POST' && parts.length === 5 && parts.slice(2).join('/') === '_apis/wit/wiql') {
       const project = parts[1];
       const query = JSON.parse(body || '{}').query ?? '';
-      // Cards the person created with a title: to find one whose creation was cut short.
+      // Cards que a pessoa criou com um título: para achar um cuja criação foi interrompida.
       if (query.includes('[System.CreatedBy] = @Me')) {
         const title = /\[System\.Title\] = '((?:[^']|'')*)'/.exec(query)?.[1]?.replace(/''/g, "'");
         const ids = created.filter((card) => card.fields['System.TeamProject'] === project && card.fields['System.Title'] === title).map((card) => card.id);
@@ -232,18 +232,18 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
     }
     if (key === '_apis/wit/workitems' && request.method === 'GET') {
       const ids = (url.searchParams.get('ids') ?? '').split(',').map(Number);
-      // errorPolicy=omit: a card that is gone comes back as null.
+      // errorPolicy=omit: um card que não existe mais volta como null.
       json(200, { count: ids.length, value: ids.map((id) => cards.find((card) => card.id === id) ?? null) });
       return;
     }
-    // One card, by its number.
+    // Um card, pelo número.
     if (request.method === 'GET' && parts.length === 5 && parts.slice(1, 4).join('/') === '_apis/wit/workitems') {
       const card = cardById(parts[4]);
       if (card) json(200, card);
       else json(404, { message: `TF401232: Work item ${parts[4]} does not exist.` });
       return;
     }
-    // A change to a card, only if nobody changed it since it was read ("test" on its revision), within its type's states.
+    // Uma mudança num card, só se ninguém o mudou desde que foi lido ("test" na revisão), dentro dos estados do tipo dele.
     if (request.method === 'PATCH' && parts.length === 5 && parts.slice(1, 4).join('/') === '_apis/wit/workitems') {
       const card = cardById(parts[4]);
       if (!card) {
@@ -274,13 +274,13 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
       json(200, card);
       return;
     }
-    // The fields a card type has: whether it has hours.
+    // Os campos de um tipo de card: se ele tem horas.
     if (parts.length === 7 && parts.slice(2, 5).join('/') === '_apis/wit/workitemtypes' && parts[6] === 'fields') {
       const names = ['System.Title', 'System.State', ...(WITH_HOURS.has(parts[5]) ? ['Microsoft.VSTS.Scheduling.CompletedWork', 'Microsoft.VSTS.Scheduling.RemainingWork'] : [])];
       json(200, { count: names.length, value: names.map((referenceName) => ({ referenceName })) });
       return;
     }
-    // Comments on a card: the latest first; a new one; one changed.
+    // Comentários num card: os mais recentes primeiro; um novo; um alterado.
     if (parts.length >= 7 && parts.slice(2, 5).join('/').toLowerCase() === '_apis/wit/workitems' && parts[6] === 'comments') {
       const id = Number(parts[5]);
       const list = comments.get(id) ?? [];
@@ -306,7 +306,7 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
         return;
       }
     }
-    // Where a team's new cards go: its area, and the type its backlog adds.
+    // Para onde vão os cards novos de um time: a área dele e o tipo que o backlog dele adiciona.
     if (parts.length === 7 && parts.slice(3).join('/') === '_apis/work/teamsettings/teamfieldvalues') {
       json(200, { field: { referenceName: 'System.AreaPath' }, defaultValue: `${parts[1]}\\${parts[2]}`, values: [{ value: `${parts[1]}\\${parts[2]}`, includeChildren: true }] });
       return;
@@ -315,7 +315,7 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
       json(200, { requirementBacklog: { name: 'Stories', defaultWorkItemType: { name: 'User Story' }, workItemTypes: [{ name: 'User Story' }] } });
       return;
     }
-    // A new card. "validateOnly" only says whether it would be taken; a title with "RECUSAR" is refused, as a rule would.
+    // Um card novo. "validateOnly" só diz se ele seria aceito; um título com "RECUSAR" é recusado, como faria uma regra.
     if (request.method === 'POST' && parts.length === 6 && parts.slice(2, 5).join('/') === '_apis/wit/workitems' && parts[5].startsWith('$')) {
       const changes = JSON.parse(body || '[]');
       const value = (path) => changes.find((change) => change.path === path)?.value;
@@ -369,7 +369,7 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
   });
 }
 
-// Run on its own: listen, say where, and stay up until stopped.
+// Rodado sozinho: escuta, diz onde e fica no ar até ser parado.
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const fake = await startFakeAzure({ port: Number(process.env.FAKE_AZURE_PORT ?? 0) });
   console.log(fake.org);

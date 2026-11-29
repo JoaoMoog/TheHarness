@@ -1,10 +1,11 @@
 import type { ReadReply, UiNode } from '@shared/capture/protocol';
 
 /**
- * A reading shaped like what Microsoft Teams exposes, built from what public
- * tools that read Teams rely on: every message is a group with id
- * `message-body-<n>`, and its author, text and time carry the same number.
- * It is a stand-in until readings from a real Teams are added next to it.
+ * Uma leitura no formato do que o Microsoft Teams expõe, montada a partir do que
+ * as ferramentas públicas que leem o Teams usam: cada mensagem é um grupo com o
+ * id `message-body-<n>`, e o autor, o texto e a hora dela levam o mesmo número.
+ * É uma leitura de mentira até que leituras de um Teams de verdade sejam
+ * adicionadas ao lado dela.
  */
 
 const node = (type: string, id: string, name: string, rect: UiNode['rect'], children?: UiNode[]): UiNode => ({
@@ -32,7 +33,7 @@ const LIST = node('List', 'chat-pane-list', 'Mensagens da conversa', [400, 120, 
 
 const withoutChildren = ({ children: _children, ...rest }: UiNode): UiNode => rest;
 
-/** A click on the text of the first message. */
+/** Um clique no texto da primeira mensagem. */
 export function teamsReading(overrides: Partial<ReadReply> = {}): ReadReply {
   const body = FIRST.children![2]!;
   const content = body.children![0]!;
@@ -52,7 +53,7 @@ export function teamsReading(overrides: Partial<ReadReply> = {}): ReadReply {
   };
 }
 
-/** The same conversation when the reader climbed too far and returned the whole list. */
+/** A mesma conversa quando o leitor subiu demais e devolveu a lista inteira. */
 export function teamsListReading(point: { x: number; y: number }): ReadReply {
   return teamsReading({ point, path: [withoutChildren(LIST)], anchorIndex: -1, subtree: LIST });
 }

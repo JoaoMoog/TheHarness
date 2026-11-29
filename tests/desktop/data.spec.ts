@@ -7,8 +7,8 @@ import { closeApp, launchApp } from './app';
 import type { Launched } from './app';
 
 /**
- * The person's own data in the installed app: kept in a file on the computer,
- * there again the next time the app opens, and never silently lost.
+ * Os dados da própria pessoa no app instalado: guardados num arquivo no
+ * computador, de volta na próxima vez que o app abre e nunca perdidos em silêncio.
  */
 
 let launched: Launched | null = null;
@@ -19,17 +19,17 @@ test.afterEach(async () => {
   await closeApp(closing);
 });
 
-test('what is noted is still there after the app is closed and opened again', async () => {
+test('o que foi anotado continua lá depois de fechar e abrir o app de novo', async () => {
   launched = await launchApp('ok');
   const { dataDir } = launched;
   let window = launched.window;
 
-  // The person's own app: empty, and nothing made up.
+  // O app da própria pessoa: vazio, e nada inventado.
   await expect(window.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
   await expect(window.getByText('Dados de exemplo')).toHaveCount(0);
   await expect(window.getByText('Nada precisando de você agora.')).toBeVisible();
 
-  // A message pasted from Teams (who asked comes with it), turned into a task with one click, and started.
+  // Uma mensagem colada do Teams (quem pediu vem junto), que vira tarefa com um clique e é começada.
   const box = window.getByRole('main').getByRole('textbox', { name: 'Anotar pedido' });
   await box.focus();
   await box.evaluate((element) => {
@@ -47,10 +47,10 @@ test('what is noted is still there after the app is closed and opened again', as
   });
   await window.getByRole('button', { name: 'Começar: No extrato em PDF, o total precisa vir em negrito' }).click();
   await window.getByRole('article').getByRole('link').click();
-  // Nothing asks where the person stopped: the Conversa does, when they open it.
+  // Nada pergunta onde a pessoa parou: quem pergunta é a Conversa, quando a pessoa a abre.
   await expect(window.getByText('Ainda sem "onde parei". A Conversa pergunta.')).toBeVisible();
 
-  // Closing the app leaves it all in the file.
+  // Fechar o app deixa tudo no arquivo.
   await launched.app.close();
   const file = JSON.parse(await readFile(join(dataDir, 'dados', 'state.json'), 'utf8')) as ReturnType<typeof emptyState>;
   expect(file.version).toBe(STATE_VERSION);
@@ -58,17 +58,17 @@ test('what is noted is still there after the app is closed and opened again', as
   expect(file.tasks[0]).toMatchObject({ stage: 'doing', requestedBy: 'Marina Duarte' });
   expect(file.focus?.taskId).toBe(file.tasks[0]?.id);
 
-  // And the next start finds it.
+  // E a abertura seguinte encontra tudo.
   launched = await launchApp('ok', { dataDir });
   window = launched.window;
   const doing = window.locator('section').filter({ has: window.getByRole('heading', { level: 2, name: 'Fazendo' }) });
   await expect(doing.getByRole('heading', { level: 3 })).toHaveText(['No extrato em PDF, o total precisa vir em negrito']);
-  // Still the one the person is on (the top bar has no room for it in a narrow window; the overview always does).
+  // Ainda é a tarefa atual (numa janela estreita, a barra de cima não tem espaço para ela; a Visão geral sempre tem).
   const now = window.locator('section').filter({ has: window.getByRole('heading', { level: 2, name: 'Agora' }) });
   await expect(now.getByRole('link', { name: 'No extrato em PDF, o total precisa vir em negrito' })).toBeVisible();
 });
 
-test('a data file that cannot be read is set aside, and the app opens from the copy before it and says so', async () => {
+test('um arquivo de dados que não dá para ler é posto de lado, e o app abre pela cópia anterior e avisa', async () => {
   const dataDir = await mkdtemp(join(tmpdir(), 'harness-test-'));
   const dir = join(dataDir, 'dados');
   await mkdir(dir, { recursive: true });
@@ -82,7 +82,7 @@ test('a data file that cannot be read is set aside, and the app opens from the c
   await expect(notice).toContainText('Não consegui ler seus dados e abri a cópia mais recente que estava boa.');
   await expect(window.getByRole('main').getByRole('link', { name: '1 pedido esperando virar tarefa' })).toBeVisible();
 
-  // The file that could not be read is still there, untouched, under another name.
+  // O arquivo que não deu para ler continua lá, intacto, com outro nome.
   const aside = (await readdir(dir)).filter((name) => name.startsWith('state.unreadable-'));
   expect(aside).toHaveLength(1);
   expect(await readFile(join(dir, aside[0]!), 'utf8')).toBe('{"version": 1, "inbox": [{"id": "in-2", "te');

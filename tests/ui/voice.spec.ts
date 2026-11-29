@@ -2,10 +2,10 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 /**
- * "Teste de voz" in the prototype, which runs the same screens as the app
- * with a pretend microphone and voice: "Testar microfone" shows what was
- * understood, "Prova da voz" counts the words heard wrong, and "Ouvir" reads
- * a question with a Windows voice, never one that would send the text away.
+ * "Teste de voz" no protótipo, que roda as mesmas telas do app com microfone e
+ * voz de mentira: "Testar microfone" mostra o que foi entendido, "Prova da voz"
+ * conta as palavras ouvidas errado, e "Ouvir" lê uma pergunta com uma voz do
+ * Windows, nunca com uma que mandaria o texto para fora.
  */
 
 const HEARD = 'Parei na validação do valor, falta subir para homologação.';
@@ -14,7 +14,7 @@ const card = (page: Page) => page.locator('section').filter({ has: page.getByRol
 const part = (page: Page, title: string) =>
   card(page).locator('section').filter({ has: page.getByRole('heading', { level: 3, name: title, exact: true }) });
 
-test('"Testar microfone" listens, then shows what the voice understood and how long it took', async ({ page }) => {
+test('"Testar microfone" escuta e depois mostra o que a voz entendeu e quanto tempo levou', async ({ page }) => {
   await page.goto('/#ajustes');
   const mic = part(page, 'Testar microfone');
   await mic.getByRole('button', { name: 'Falar' }).click();
@@ -25,13 +25,13 @@ test('"Testar microfone" listens, then shows what the voice understood and how l
   await expect(mic.getByText('Ouvindo…')).toHaveCount(0);
 });
 
-test('"Parar" ends listening, and Esc too', async ({ page }) => {
+test('"Parar" encerra a escuta, e o Esc também', async ({ page }) => {
   await page.goto('/#ajustes');
   const mic = part(page, 'Testar microfone');
   await mic.getByRole('button', { name: 'Falar' }).click();
   await expect(mic.getByText('Ouvindo…')).toBeVisible();
   await page.keyboard.press('Escape');
-  // What was said so far goes on to become text.
+  // O que foi dito até ali segue e vira texto.
   await expect(mic.getByText(HEARD)).toBeVisible({ timeout: 10_000 });
 
   await mic.getByRole('button', { name: 'Falar' }).click();
@@ -39,7 +39,7 @@ test('"Parar" ends listening, and Esc too', async ({ page }) => {
   await expect(mic.getByRole('button', { name: 'Falar' })).toBeVisible({ timeout: 10_000 });
 });
 
-test('"Prova da voz": sentences with the person\'s own names, the words heard wrong, and a result to copy', async ({ page, context }) => {
+test('"Prova da voz": frases com os nomes da própria pessoa, as palavras ouvidas errado e um resultado para copiar', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/#ajustes');
   const proof = part(page, 'Prova da voz');
@@ -47,12 +47,12 @@ test('"Prova da voz": sentences with the person\'s own names, the words heard wr
   await expect(proof.getByText('Frase 1 de 12')).toBeVisible();
   await expect(proof.getByText('Parei na validação do valor, falta subir para homologação.', { exact: true })).toBeVisible();
 
-  // The pretend voice hears the first sentence just right.
+  // A voz de mentira ouve a primeira frase certinho.
   await proof.getByRole('button', { name: 'Falar' }).click();
   await expect(proof.getByText('Nenhuma palavra errada.', { exact: false })).toBeVisible({ timeout: 10_000 });
   await proof.getByRole('button', { name: 'Próxima frase' }).click();
 
-  // The second it gets wrong: it always hears the same sentence.
+  // A segunda ela erra: ela sempre ouve a mesma frase.
   await expect(proof.getByText('Frase 2 de 12')).toBeVisible();
   await proof.getByRole('button', { name: 'Falar' }).click();
   await expect(proof.getByText(/\d+ palavras erradas\./)).toBeVisible({ timeout: 10_000 });
@@ -61,7 +61,7 @@ test('"Prova da voz": sentences with the person\'s own names, the words heard wr
   await proof.getByRole('button', { name: 'Pular esta' }).click();
   await expect(proof.getByText('Frase 3 de 12')).toBeVisible();
 
-  // The sentences carry the person's own system, repository and card, and never a meeting's name.
+  // As frases trazem o sistema, o repositório e o card da própria pessoa, e nunca o nome de uma reunião.
   const sentences: string[] = [];
   for (let at = 3; at <= 12; at++) {
     await expect(proof.getByText(`Frase ${at} de 12`)).toBeVisible();
@@ -81,8 +81,8 @@ test('"Prova da voz": sentences with the person\'s own names, the words heard wr
   expect(copied).toContain('12. Pulada.');
 });
 
-test('"Ouvir" reads a question with a Portuguese voice of this computer, never one that sends the text away', async ({ page }) => {
-  // A stand-in for the Windows voices: Maria speaks here; the "online" one would send the text away.
+test('"Ouvir" lê uma pergunta com uma voz em português deste computador, nunca com uma que manda o texto para fora', async ({ page }) => {
+  // Vozes do Windows de mentira: a Maria fala aqui; a "online" mandaria o texto para fora.
   await page.addInitScript(() => {
     const spoken: string[] = [];
     const voices = [
@@ -126,14 +126,14 @@ test('"Ouvir" reads a question with a Portuguese voice of this computer, never o
     'Microsoft Maria - Portuguese (Brazil): Oi! Onde você parou na tarefa do relatório de estornos?',
   ]);
 
-  // The choice is kept.
+  // A escolha fica guardada.
   await choice.selectOption('Microsoft Helia - Portuguese (Portugal)');
   await listen.getByRole('button', { name: 'Ouvir' }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken.length)).toBe(2);
   expect(await page.evaluate(() => (window as unknown as { spoken: string[] }).spoken[1])).toMatch(/^Microsoft Helia/);
 });
 
-test('with no Portuguese voice on the computer, the questions are only written, and nothing breaks', async ({ page }) => {
+test('sem voz em português no computador, as perguntas aparecem só escritas, e nada quebra', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'speechSynthesis', {
       value: { getVoices: () => [], speak() {}, cancel() {}, addEventListener() {}, removeEventListener() {} },

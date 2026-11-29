@@ -1,11 +1,11 @@
-// A tiny Electron app for the Windows tests: it shows the fake conversation in
-// a window at a known place and prints where the first message is on the
-// screen. The test that opened it closes it.
+// Um app Electron minúsculo para os testes do Windows: ele mostra a conversa de
+// mentira numa janela num lugar conhecido e escreve onde a primeira mensagem
+// está na tela. O teste que o abriu é quem o fecha.
 const { app, BrowserWindow, screen } = require('electron');
 const { join } = require('node:path');
 
-// Whatever goes wrong is said on the output, so the test fails with a reason
-// instead of waiting (and no error box is left open on the screen).
+// O que der errado é dito na saída, para o teste falhar com um motivo em vez
+// de ficar esperando (e nenhuma caixa de erro fica aberta na tela).
 const fail = (error) => {
   console.log(JSON.stringify({ error: String((error && error.stack) || error) }));
   app.exit(1);
@@ -13,12 +13,12 @@ const fail = (error) => {
 process.on('uncaughtException', fail);
 process.on('unhandledRejection', fail);
 
-// The net under the test: nobody should find this window still open.
-// (Standard input cannot be used for that: a windowed program on Windows has none.)
+// A rede de proteção do teste: ninguém deveria encontrar esta janela ainda aberta.
+// (A entrada padrão não serve para isso: um programa com janela no Windows não tem uma.)
 setTimeout(() => app.exit(0), 240_000);
 
-// Teams shows its conversations in Edge's engine, which always describes its
-// contents through UI Automation. Asked for here too, so both behave alike.
+// O Teams mostra as conversas no motor do Edge, que sempre descreve o conteúdo
+// pela UI Automation. Aqui isso também é pedido, para os dois se comportarem igual.
 app.commandLine.appendSwitch('enable-features', 'UiaProvider');
 
 app
@@ -28,7 +28,7 @@ app
     await window.loadFile(join(__dirname, '..', 'fixtures', 'fake-chat.html'));
     window.show();
     window.focus();
-    // Let the window reach the screen before measuring.
+    // Deixa a janela chegar à tela antes de medir.
     await new Promise((resolve) => setTimeout(resolve, 800));
 
     const inPage = await window.webContents.executeJavaScript(
@@ -37,7 +37,7 @@ app
     const content = window.getContentBounds();
     const display = screen.getDisplayMatching(content);
     const scale = display.scaleFactor;
-    // In the units windows use, and in the screen's own pixels (what the reader speaks).
+    // Na unidade que as janelas usam e nos pixels da própria tela (a medida que o leitor usa).
     const dip = { x: Math.round(content.x + inPage.x), y: Math.round(content.y + inPage.y) };
     const point = { x: Math.round(dip.x * scale), y: Math.round(dip.y * scale) };
     console.log(JSON.stringify({ ready: true, point, dip, scale, display: display.bounds, pid: process.pid }));

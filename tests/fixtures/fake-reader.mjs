@@ -1,15 +1,15 @@
-// A stand-in for the Windows screen reader. It speaks the same line-by-line
-// protocol but looks at no screen: it "sees" a chat message made up here.
-// FAKE_READER picks how it behaves, to rehearse what can go wrong:
-//   ok (default)  answers properly, always with the same message
-//   many          answers properly, one message and then another, in turns
-//   slow          never answers a read
-//   garbage       answers with something that is not JSON
-//   crash         dies at the first command
-//   blind         starts, but says it cannot see other windows
-//   mute          never says hello
-// FAKE_READER_MONITOR is the size of the screen it pretends to look at, and
-// FAKE_READER_SCALE multiplies every position, as on a screen with zoom.
+// Um leitor de tela do Windows de mentira. Ele fala o mesmo protocolo, linha a
+// linha, mas não olha tela nenhuma: ele "vê" uma mensagem de chat inventada aqui.
+// FAKE_READER escolhe como ele se comporta, para ensaiar o que pode dar errado:
+//   ok (padrão)   responde direito, sempre com a mesma mensagem
+//   many          responde direito, uma mensagem e depois outra, alternando
+//   slow          nunca responde a uma leitura
+//   garbage       responde com algo que não é JSON
+//   crash         morre no primeiro comando
+//   blind         abre, mas diz que não consegue ver outras janelas
+//   mute          nunca diz hello
+// FAKE_READER_MONITOR é o tamanho da tela que ele finge olhar, e
+// FAKE_READER_SCALE multiplica cada posição, como numa tela com zoom.
 import { createInterface } from 'node:readline';
 
 const mode = process.env.FAKE_READER ?? 'ok';
@@ -19,7 +19,7 @@ const say = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
 const scale = Number(process.env.FAKE_READER_SCALE ?? 1);
 const at = (...rect) => rect.map((value) => value * scale);
 
-/** What the reader says about a chat message whose author line starts `top` pixels down the screen. */
+/** O que o leitor diz sobre uma mensagem de chat cuja linha do autor começa a `top` pixels do alto da tela. */
 function messageAt(n, who, when, said, top) {
   const text = { type: 'Text', id: '', cls: '', name: said, rect: at(112, top + 32, 360, 20) };
   const content = { type: 'Group', id: `content-${n}`, cls: 'fui-ChatMessage__content', name: '', rect: at(112, top + 32, 380, 24) };

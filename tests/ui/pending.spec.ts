@@ -4,21 +4,21 @@ import type { Page } from '@playwright/test';
 const section = (page: Page, title: string) =>
   page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: title, exact: true }) });
 
-test.describe('the first screen at a glance', () => {
-  test('shows what needs me now, what is pending and what I am doing, and nothing else', async ({ page }) => {
+test.describe('a primeira tela de relance', () => {
+  test('mostra o que precisa de mim agora, o que está pendente e o que estou fazendo, e nada mais', async ({ page }) => {
     await page.goto('/');
-    // First the task the person is on; then what needs them, what is pending, what is in hand.
+    // Primeiro a tarefa em que a pessoa está; depois o que precisa dela, o que está pendente, o que está em mãos.
     await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Agora', 'Precisa de você agora', 'Pendências', 'Fazendo']);
 
-    // What blocks a delivery comes first; what is booked for today next.
+    // O que bloqueia uma entrega vem primeiro; o que está marcado para hoje, em seguida.
     const attention = section(page, 'Precisa de você agora');
-    // Three at a glance: few, so the first ones count.
+    // Três de relance: poucos, para os primeiros contarem.
     await expect(attention.getByRole('link')).toHaveCount(3);
     await expect(attention.getByRole('link').nth(0)).toContainText('approver-web');
     await expect(attention.getByRole('link').nth(2)).toContainText(/Subida para Homologação marcada para hoje às \d\d:\d\d/);
     await attention.getByRole('button', { name: 'Ver mais 5' }).click();
     await expect(attention.getByRole('link')).toHaveCount(8);
-    // A card that just came in from Azure, and a question the AI left to ask.
+    // Um card que acabou de chegar do Azure, e uma dúvida que a IA deixou para perguntar.
     await expect(attention.getByRole('link', { name: /Aviso de pagamento recusado/ })).toContainText('Card novo chegou do Azure');
     await expect(attention.getByRole('link', { name: /Filtro por centro de custo/ })).toContainText(
       '1 dúvida da pré-validação para perguntar a Carlos Lima',
@@ -36,14 +36,14 @@ test.describe('the first screen at a glance', () => {
     await expect(doing.getByRole('link', { name: '2 tarefas esperando para começar' })).toBeVisible();
   });
 
-  test('a follow-up is ticked off in one click, and a slip is undone the same way', async ({ page }) => {
+  test('uma pendência é marcada como feita com um clique, e um engano se desfaz do mesmo jeito', async ({ page }) => {
     await page.goto('/');
     const pending = section(page, 'Pendências');
     await expect(pending.getByRole('checkbox')).toHaveCount(4);
 
     const logo = pending.getByRole('checkbox', { name: 'Logo da empresa maior no cabeçalho do PDF.' });
     await logo.check();
-    // It stays where it was, struck through, so the click can be taken back.
+    // Ela fica onde estava, riscada, para o clique poder ser desfeito.
     await expect(logo).toBeChecked();
     await expect(pending.getByRole('heading', { level: 2 }).locator('..')).toContainText('3');
     await logo.uncheck();
@@ -54,14 +54,14 @@ test.describe('the first screen at a glance', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Extrato em PDF' })).toBeVisible();
     await expect(section(page, 'Pendências').getByRole('checkbox', { name: 'Logo da empresa maior' })).toBeChecked();
 
-    // Back on the first screen, what is done no longer asks for anything.
+    // De volta à primeira tela, o que está feito não pede mais nada.
     await page.getByRole('navigation').getByRole('link', { name: 'Visão geral' }).click();
     await expect(section(page, 'Pendências').getByRole('checkbox')).toHaveCount(3);
   });
 });
 
-test.describe('follow-ups of a task', () => {
-  test('one is written with Enter and removed with a click', async ({ page }) => {
+test.describe('pendências de uma tarefa', () => {
+  test('uma é escrita com Enter e removida com um clique', async ({ page }) => {
     await page.goto('/#tarefa-5120');
     const pending = section(page, 'Pendências');
     await expect(pending.getByRole('checkbox')).toHaveCount(1);
@@ -74,18 +74,18 @@ test.describe('follow-ups of a task', () => {
     await pending.getByRole('button', { name: 'Remover: Mostrar o total selecionado antes de aprovar' }).click();
     await expect(pending.getByRole('checkbox')).toHaveCount(1);
 
-    // The board counts what is open.
+    // O quadro conta o que está aberto.
     await page.getByRole('navigation').getByRole('link', { name: 'Tarefas' }).click();
     await expect(page.getByRole('article').filter({ hasText: 'Aprovação em lote' })).toContainText('1 pendência');
   });
 
-  test('a request in the inbox can be filed under a task', async ({ page }) => {
+  test('um pedido da Caixa de entrada pode virar pendência de uma tarefa', async ({ page }) => {
     await page.goto('/#caixa-de-entrada');
     const request = page.getByRole('listitem').filter({ hasText: 'Carlos Lima' });
     await request.getByRole('button', { name: 'É pendência de…' }).click();
 
     const dialog = page.getByRole('dialog', { name: 'É pendência de qual tarefa?' });
-    // The tasks this person asked for come first (the dialog's close button is the last thing in it).
+    // As tarefas que essa pessoa pediu vêm primeiro (o botão de fechar da janela é a última coisa nela).
     await expect(dialog.getByRole('button').first()).toContainText('Aprovação em lote');
     await expect(dialog.getByRole('button').last()).toHaveAccessibleName('Fechar');
     await dialog.getByRole('button', { name: /Aprovação em lote/ }).click();
@@ -98,7 +98,7 @@ test.describe('follow-ups of a task', () => {
     await expect(section(page, 'Pendências').getByRole('checkbox', { name: /histórico de quem já aprovou/ })).toBeVisible();
   });
 
-  test('going up says when something is still pending, without stopping it', async ({ page }) => {
+  test('subir avisa quando algo ainda está pendente, sem impedir a subida', async ({ page }) => {
     await page.goto('/#tarefa-4521');
     await page.getByRole('button', { name: 'Subir para Homologação' }).click();
     const dialog = page.getByRole('dialog', { name: 'Subir para Homologação' });
@@ -106,7 +106,7 @@ test.describe('follow-ups of a task', () => {
     await expect(dialog.getByRole('button', { name: 'Abrir Pull Request' })).toBeEnabled();
   });
 
-  test('the print of a picked message opens full size and closes back to where it was', async ({ page }) => {
+  test('o print de uma mensagem pega abre em tamanho cheio e fecha voltando para onde estava', async ({ page }) => {
     await page.goto('/#tarefa-4521');
     const print = page.getByRole('button', { name: /^Print da mensagem: No aviso de limite/ });
     await print.click();
@@ -117,7 +117,7 @@ test.describe('follow-ups of a task', () => {
   });
 });
 
-test.describe('picking a message (simulated where the app cannot see the screen)', () => {
+test.describe('pegar uma mensagem (simulado onde o app não consegue ver a tela)', () => {
   const notice = (page: Page) => page.getByRole('region', { name: 'Mensagem que você acabou de pegar' });
 
   async function pickTheTotalMessage(page: Page): Promise<void> {
@@ -130,13 +130,13 @@ test.describe('picking a message (simulated where the app cannot see the screen)
     await expect(dialog).toHaveCount(0);
   }
 
-  test('one click files it under a task, and the click can be undone', async ({ page }) => {
+  test('um clique a coloca numa tarefa, e o clique pode ser desfeito', async ({ page }) => {
     await pickTheTotalMessage(page);
     await expect(notice(page)).toContainText('Guardado na Caixa de entrada');
     await expect(notice(page)).toContainText('Marina Duarte: No extrato em PDF, o total precisa vir em negrito.');
     await expect(page.getByRole('link', { name: /esperando virar tarefa/ })).toContainText('4 pedidos');
 
-    // The tasks this person asked for are offered first.
+    // As tarefas que essa pessoa pediu são oferecidas primeiro.
     const offers = notice(page).getByRole('group', { name: 'É pendência de:' }).getByRole('button');
     await expect(offers).toHaveText([
       'Limite do PIX por horário',
@@ -156,7 +156,7 @@ test.describe('picking a message (simulated where the app cannot see the screen)
     await expect(section(page, 'Pendências').getByRole('checkbox')).toHaveCount(4);
   });
 
-  test('ignoring the notice loses nothing: the message waits in the inbox, with its print', async ({ page }) => {
+  test('ignorar o aviso não perde nada: a mensagem espera na Caixa de entrada, com o print', async ({ page }) => {
     await page.clock.install();
     await pickTheTotalMessage(page);
     await expect(notice(page)).toBeVisible();
@@ -169,11 +169,11 @@ test.describe('picking a message (simulated where the app cannot see the screen)
     await expect(saved.getByRole('button', { name: /^Print da mensagem/ })).toBeVisible();
   });
 
-  test('a second message picked while the first notice is still up gets a notice of its own', async ({ page }) => {
+  test('uma segunda mensagem pega enquanto o primeiro aviso ainda está na tela ganha um aviso só dela', async ({ page }) => {
     await pickTheTotalMessage(page);
     await notice(page).getByRole('group', { name: 'É pendência de:' }).getByRole('button', { name: 'Extrato em PDF' }).click();
     await expect(notice(page)).toContainText('Virou pendência de “Extrato em PDF”.');
-    // The mouse rests on the notice, so it stays up.
+    // O mouse fica parado sobre o aviso, então ele continua na tela.
     await notice(page).hover();
 
     await page.getByRole('button', { name: 'Pegar mensagem' }).click();
@@ -185,11 +185,11 @@ test.describe('picking a message (simulated where the app cannot see the screen)
     await expect(notice(page).getByRole('button', { name: 'Desfazer' })).toHaveCount(0);
     await notice(page).getByRole('button', { name: 'Só guardar' }).click();
     await expect(notice(page)).toHaveCount(0);
-    // The first one stayed filed where it was put.
+    // A primeira continuou guardada onde foi colocada.
     await expect(section(page, 'Pendências').getByRole('checkbox', { name: 'No extrato em PDF, o total precisa vir em negrito.' })).toBeVisible();
   });
 
-  test('several messages marked one by one become one request, and a second click takes one back', async ({ page }) => {
+  test('várias mensagens marcadas uma a uma viram um pedido só, e um segundo clique desmarca uma', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Pegar mensagem' }).click();
     const dialog = page.getByRole('dialog', { name: 'Pegar mensagem' });
@@ -208,12 +208,12 @@ test.describe('picking a message (simulated where the app cannot see the screen)
     await expect(dialog).toContainText('2 mensagens marcadas');
     await done.click();
 
-    // In the order of the conversation, whatever order they were clicked in.
+    // Na ordem da conversa, seja qual for a ordem em que foram clicadas.
     await expect(notice(page)).toContainText('Marina Duarte: No extrato em PDF, o total precisa vir em negrito. E consegue colocar a data de emissão no rodapé?');
     await expect(notice(page)).toContainText('2 mensagens');
     await notice(page).getByRole('button', { name: 'Só guardar' }).click();
 
-    // The same messages again file nothing new.
+    // As mesmas mensagens de novo não guardam nada novo.
     await page.getByRole('button', { name: 'Pegar mensagem' }).click();
     await total.click();
     await done.click();
@@ -221,7 +221,7 @@ test.describe('picking a message (simulated where the app cannot see the screen)
     await expect(page.getByRole('link', { name: /esperando virar tarefa/ })).toContainText('4 pedidos');
   });
 
-  test('"Descartar" throws it away', async ({ page }) => {
+  test('"Descartar" joga fora', async ({ page }) => {
     await pickTheTotalMessage(page);
     await notice(page).getByRole('button', { name: 'Descartar' }).click();
     await expect(notice(page)).toHaveCount(0);

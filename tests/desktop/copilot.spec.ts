@@ -6,10 +6,10 @@ import { closeApp, launchApp } from './app';
 import type { Launched } from './app';
 
 /**
- * "Conectar" on GitHub Copilot in the real app, with the real AI engine (the
- * one npm installed for this computer). Nobody signs in here: the test checks
- * that the engine starts inside the app, that GitHub's own sign-in page is
- * what opens, and that "Cancelar" leaves everything as it was.
+ * "Conectar" no GitHub Copilot no app de verdade, com o motor de IA de verdade (o
+ * que o npm instalou para este computador). Ninguém faz login aqui: o teste
+ * confere que o motor abre dentro do app, que o que abre é a página de login do
+ * próprio GitHub e que "Cancelar" deixa tudo como estava.
  */
 
 const kind = `${process.platform}-${process.arch}`;
@@ -23,9 +23,9 @@ test.afterEach(async () => {
   await closeApp(closing);
 });
 
-test.skip(!existsSync(RUNTIME), 'the AI engine for this computer is not installed');
+test.skip(!existsSync(RUNTIME), 'o motor de IA para este computador não está instalado');
 
-test("Conectar starts the AI engine and opens GitHub's own sign-in; Cancelar stops it", async () => {
+test("Conectar liga o motor de IA e abre o login do próprio GitHub; Cancelar o desliga", async () => {
   launched = await launchApp('ok', { env: { HARNESS_COPILOT_RUNTIME: RUNTIME } });
   const { window, dataDir } = launched;
   await window.evaluate(() => {
@@ -35,13 +35,13 @@ test("Conectar starts the AI engine and opens GitHub's own sign-in; Cancelar sto
   await expect(card.getByText('Desconectado')).toBeVisible();
   await card.getByRole('button', { name: 'Conectar' }).click();
 
-  // Nobody is signed in on this computer: GitHub's sign-in opens in the browser, and the card waits.
+  // Ninguém tem login feito neste computador: o login do GitHub abre no navegador, e o card espera.
   await expect(card.getByText('Termine o login do GitHub no navegador que abriu. Depois volte para cá.')).toBeVisible({ timeout: 20_000 });
   await expect(card.getByRole('button', { name: 'Usar um código' })).toBeVisible();
   const opened = (await readFile(join(dataDir, 'dados', 'enderecos-abertos.log'), 'utf8')).trim().split('\n');
   expect(opened).toHaveLength(1);
   expect(opened[0]).toMatch(/^https:\/\/github\.com\/login\/oauth\/authorize\?/);
-  // The sign-in comes back to this computer only.
+  // O login volta só para este computador.
   expect(new URL(opened[0]!).searchParams.get('redirect_uri')).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/callback$/);
 
   await card.getByRole('button', { name: 'Cancelar' }).click();

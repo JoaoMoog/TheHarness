@@ -12,13 +12,13 @@ import { openFakeChat } from '../fixtures/fake-chat';
 import type { FakeChat } from '../fixtures/fake-chat';
 
 /**
- * The real Windows reader against a real window. It only runs where there is
- * a Windows desktop and the reader has been built (native/reader/build.ps1),
- * which in practice means the Windows job on GitHub.
+ * O leitor de verdade do Windows contra uma janela de verdade. Só roda onde há
+ * uma área de trabalho do Windows e o leitor foi gerado (native/reader/build.ps1),
+ * o que na prática quer dizer o job do Windows no GitHub.
  *
- * The window shows a conversation built the way Teams builds its own, inside
- * the same browser engine Teams uses, so this proves the whole path: waking
- * the window, finding the element under a point, and understanding it.
+ * A janela mostra uma conversa montada do jeito que o Teams monta as dele, dentro
+ * do mesmo motor de navegador que o Teams usa, então isto prova o caminho todo:
+ * acordar a janela, achar o elemento sob um ponto e entendê-lo.
  */
 
 const at = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
@@ -35,7 +35,7 @@ afterAll(() => {
   }
 });
 
-/** One command to the reader program itself, without the app's client in between. */
+/** Um comando para o próprio programa do leitor, sem o cliente do app no meio. */
 function askReader(command: Record<string, unknown>): Promise<Record<string, unknown>[]> {
   const child = spawn(READER, [], { stdio: ['pipe', 'pipe', 'pipe'] });
   children.push(child);
@@ -55,14 +55,14 @@ function askReader(command: Record<string, unknown>): Promise<Record<string, unk
   });
 }
 
-/** Kept by the workflow and shown in its log: a real reading to look at when a test fails, and to use as a sample. */
+/** Guardada pelo workflow e mostrada no log: uma leitura de verdade para ver quando um teste falha e usar de amostra. */
 function keep(name: string, reply: Record<string, unknown> | undefined): void {
   mkdirSync(at('../../test-results'), { recursive: true });
   writeFileSync(at(`../../test-results/${name}`), `${JSON.stringify(reply, null, 1)}\n`);
   console.log(`${name}: ${JSON.stringify(reply).slice(0, 12_000)}`);
 }
 
-/** The reply is a reading of the fake conversation's first message, and the app understands it. */
+/** A resposta é uma leitura da primeira mensagem da conversa de mentira, e o app a entende. */
 function expectTheMessage(reply: Record<string, unknown> | undefined, where: FakeChat): void {
   expect(reply).toMatchObject({ ok: true });
   const reading = reply as unknown as ReadReply;
@@ -73,7 +73,7 @@ function expectTheMessage(reply: Record<string, unknown> | undefined, where: Fak
 
   const message = parseReading(reading);
   expect(message).toMatchObject({ how: 'message', from: 'Marina Duarte', text: 'No extrato em PDF, o total precisa vir em negrito.' });
-  // The rectangle is on the screen, around the point that was asked about.
+  // O retângulo está na tela, em volta do ponto que foi perguntado.
   const [x, y, width, height] = message.rect!;
   expect(where.point.x).toBeGreaterThanOrEqual(x);
   expect(where.point.x).toBeLessThan(x + width);
@@ -81,26 +81,26 @@ function expectTheMessage(reply: Record<string, unknown> | undefined, where: Fak
   expect(where.point.y).toBeLessThan(y + height);
 }
 
-describe.skipIf(!canRun)('the Windows screen reader', () => {
-  it('says hello, and that it can see other windows', async () => {
+describe.skipIf(!canRun)('o leitor de tela do Windows', () => {
+  it('manda o hello e diz que consegue ver outras janelas', async () => {
     const [hello, reply] = await askReader({ cmd: 'nonsense' });
     expect(hello).toMatchObject({ hello: 1, protocol: 1, uia: true });
     expect(reply).toMatchObject({ id: 1, ok: false, error: 'exception' });
   });
 
-  it('reads a window that was never asked to describe itself: it asks, waits and reads', async () => {
+  it('lê uma janela que nunca foi chamada a se descrever: pede, espera e lê', async () => {
     chat = await openFakeChat();
     const [, reply] = await askReader({ cmd: 'read', at: chat.point, skipPids: [], ...READ_DEFAULTS, budgetMs: 6000 });
     keep('reader-cold.json', reply);
     expectTheMessage(reply, chat);
   }, 120_000);
 
-  it('gets a window ready ahead of time, and then reads it', async () => {
-    // A new window, which has described nothing yet.
+  it('prepara uma janela antes e depois a lê', async () => {
+    // Uma janela nova, que ainda não descreveu nada.
     chat?.close();
     chat = await openFakeChat();
 
-    // Told to look through that window, it finds whatever is behind it, and leaves the window alone.
+    // Mandado olhar através dessa janela, ele acha o que estiver atrás dela e deixa a janela em paz.
     const [, behind] = await askReader({ cmd: 'wake', at: chat.point, skipPids: [chat.pid] });
     console.log(`wake behind: ${JSON.stringify(behind)}`);
     expect(behind).toMatchObject({ ok: true });
@@ -116,11 +116,11 @@ describe.skipIf(!canRun)('the Windows screen reader', () => {
     expectTheMessage(reply, chat);
   }, 120_000);
 
-  it('answers through the app\'s own client the same way', async () => {
+  it('responde do mesmo jeito pelo cliente do próprio app', async () => {
     const reader = new ScreenReader({ command: READER, args: [] });
     try {
       expect(await reader.start()).toMatchObject({ uia: true });
-      // Whatever is under the mouse on this machine: the point is that an answer comes back.
+      // O que estiver sob o mouse nesta máquina: o que importa é que uma resposta volte.
       const reading = await reader.read([]);
       expect(reading).toHaveProperty('ok');
     } finally {

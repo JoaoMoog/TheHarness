@@ -4,10 +4,10 @@ import { closeApp, keptState, launchApp } from './app';
 import type { Launched } from './app';
 
 /**
- * The app as something that stays around: closing its window leaves it
- * running (so the shortcuts keep working), and it comes up when called.
- * The tray itself needs a real desktop; what is tested here is what the tray
- * and the shortcuts lead to.
+ * O app como algo que fica por perto: fechar a janela o deixa rodando (para os
+ * atalhos continuarem funcionando), e ele aparece quando chamado. A bandeja em
+ * si precisa de uma área de trabalho de verdade; o que se testa aqui é aonde a
+ * bandeja e os atalhos levam.
  */
 
 let launched: Launched | null = null;
@@ -21,17 +21,17 @@ test.afterEach(async () => {
 const visible = (app: ElectronApplication): Promise<boolean> =>
   app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((window) => window.isVisible()));
 
-/** How many windows the app has, as the app itself counts them: its own, the cover, the corner notice. */
+/** Quantas janelas o app tem, contadas pelo próprio app: a dele, a camada, o aviso do canto. */
 const windowsOpen = (app: ElectronApplication): Promise<number> =>
   app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
 
 /**
- * What starting the app a second time does, with the arguments given.
+ * O que abrir o app uma segunda vez faz, com os argumentos dados.
  *
- * It is done in a turn of the app's own, as the system does it. Done straight
- * from the test's call, the app would be opening and closing windows from
- * inside its debugger, and now and then that brings Electron down or leaves it
- * frozen (about 1 time in 20, here), which has nothing to do with the app.
+ * É feito numa rodada do próprio app, como o sistema faz. Feito direto da
+ * chamada do teste, o app estaria abrindo e fechando janelas de dentro do
+ * depurador dele, e de vez em quando isso derruba o Electron ou o deixa travado
+ * (cerca de 1 vez em 20, aqui), o que não tem nada a ver com o app.
  */
 const openAgain = (app: ElectronApplication, ...argv: string[]): Promise<void> =>
   app.evaluate(
@@ -45,7 +45,7 @@ const openAgain = (app: ElectronApplication, ...argv: string[]): Promise<void> =
     argv,
   );
 
-/** What the X of the window does. In a turn of the app's own, for the same reason. */
+/** O que o X da janela faz. Numa rodada do próprio app, pelo mesmo motivo. */
 const closeItsWindow = (app: ElectronApplication): Promise<void> =>
   app.evaluate(
     ({ BrowserWindow }) =>
@@ -57,35 +57,35 @@ const closeItsWindow = (app: ElectronApplication): Promise<void> =>
       }),
   );
 
-/** The app, running as it does when it has a place next to the clock, with its window on the screen. */
+/** O app rodando como roda quando tem um lugar ao lado do relógio, com a janela na tela. */
 async function launchInBackgroundMode(): Promise<Launched> {
   const started = await launchApp('ok', { env: { HARNESS_TEST_BACKGROUND: '1' } });
   await expect(started.window.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
-  // A person closes a window they can see: wait until it is really on the screen.
+  // Uma pessoa fecha uma janela que consegue ver: espere até ela estar mesmo na tela.
   await expect.poll(() => visible(started.app)).toBe(true);
   return started;
 }
 
-test('closing the window leaves the app running, and opening it again brings the window back', async () => {
+test('fechar a janela deixa o app rodando, e abrir de novo traz a janela de volta', async () => {
   launched = await launchInBackgroundMode();
   const { app, window } = launched;
 
   await closeItsWindow(app);
   await expect.poll(() => visible(app)).toBe(false);
-  // Still the same page, with what was on it.
+  // Ainda a mesma página, com o que havia nela.
   await expect(window.getByRole('heading', { level: 1, name: 'Visão geral' })).toHaveCount(1);
 
   await openAgain(app);
   await expect.poll(() => visible(app)).toBe(true);
 });
 
-test('called to note a request while tucked away, the app takes the note and goes back to where it was', async () => {
+test('chamado para anotar um pedido enquanto está escondido, o app anota e volta para onde estava', async () => {
   launched = await launchInBackgroundMode();
   const { app, window, dataDir } = launched;
   await closeItsWindow(app);
   await expect.poll(() => visible(app)).toBe(false);
 
-  // What the system-wide shortcut, the tray and the taskbar menu all lead to.
+  // Aonde levam o atalho que vale no sistema todo, a bandeja e o menu da barra de tarefas.
   await openAgain(app, '--anotar');
   await expect.poll(() => visible(app)).toBe(true);
   const dialog = window.getByRole('dialog', { name: 'Anotar pedido' });
@@ -93,13 +93,13 @@ test('called to note a request while tucked away, the app takes the note and goe
   await dialog.getByRole('textbox', { name: 'O que pediram' }).fill('Trocar o texto do botão de pagar.');
   await dialog.getByRole('textbox', { name: 'O que pediram' }).press('Enter');
 
-  // The note is kept, and the app is out of the way again.
+  // A anotação fica guardada, e o app sai do caminho de novo.
   await expect(dialog).toBeHidden();
   await expect.poll(() => visible(app)).toBe(false);
-  // The file is written a moment after the screen has changed: the read waits for it.
+  // O arquivo é gravado um instante depois de a tela mudar: a leitura espera por ele.
   await expect.poll(async () => (await keptState(dataDir)).inbox.map((item) => item.text)).toEqual(['Trocar o texto do botão de pagar.']);
 
-  // Called while it was already on the screen, it stays there afterwards.
+  // Chamado quando já estava na tela, ele continua lá depois.
   await openAgain(app);
   await openAgain(app, '--anotar');
   await expect(dialog).toBeVisible();
@@ -108,7 +108,7 @@ test('called to note a request while tucked away, the app takes the note and goe
   expect(await visible(app)).toBe(true);
 });
 
-test('asked to pick from outside, it covers the screen for the messages to be clicked', async () => {
+test('quando pedem de fora para pegar mensagens, ele cobre a tela para elas serem clicadas', async () => {
   launched = await launchInBackgroundMode();
   const { app } = launched;
 
@@ -116,29 +116,29 @@ test('asked to pick from outside, it covers the screen for the messages to be cl
   await openAgain(app, '--pegar');
   const overlay = await cover;
   await expect(overlay.getByText('Clique nas mensagens do pedido')).toBeVisible();
-  // Asking again with nothing marked takes the cover away, as pressing the shortcut twice does.
+  // Pedir de novo sem nada marcado tira a camada, como faz apertar o atalho duas vezes.
   await openAgain(app, '--pegar');
   await expect.poll(() => app.windows().length).toBe(1);
 });
 
-test('asked twice in a row, before the cover is even drawn, nothing is left on the screen', async () => {
+test('chamado duas vezes seguidas, antes mesmo de a camada ser desenhada, nada fica na tela', async () => {
   launched = await launchInBackgroundMode();
   const { app } = launched;
 
-  // As when the shortcut is held down a moment too long: the second asking comes with the first.
-  // (The app itself is asked how many windows it has: the cover may come and go before the test hears of it.)
+  // Como quando o atalho fica apertado um instante a mais: a segunda chamada vem junto com a primeira.
+  // (Quem diz quantas janelas há é o próprio app: a camada pode ir e vir antes de o teste saber dela.)
   await openAgain(app, '--pegar');
   await openAgain(app, '--pegar');
   await expect.poll(() => windowsOpen(app)).toBe(1);
 
-  // And the next asking covers the screen as if nothing had happened, and the one after uncovers it.
+  // E a chamada seguinte cobre a tela como se nada tivesse acontecido, e a outra depois dela a descobre.
   await openAgain(app, '--pegar');
   await expect.poll(() => windowsOpen(app)).toBe(2);
   await openAgain(app, '--pegar');
   await expect.poll(() => windowsOpen(app)).toBe(1);
 });
 
-test('asked to leave while the screen is covered, the app leaves', async () => {
+test('quando pedem para sair com a tela coberta, o app sai', async () => {
   launched = await launchInBackgroundMode();
   const { app } = launched;
 
@@ -146,19 +146,19 @@ test('asked to leave while the screen is covered, the app leaves', async () => {
   await openAgain(app, '--pegar');
   await expect((await cover).getByText('Clique nas mensagens do pedido')).toBeVisible();
 
-  // Closing fails the test when the app is still there some seconds after being asked to leave.
+  // Fechar reprova o teste se o app ainda estiver lá alguns segundos depois de pedirem que saia.
   const closing = launched;
   launched = null;
   await closeApp(closing);
 });
 
-test('a window put away before it was first drawn stays away', async () => {
-  // No waiting for the window to show: it is closed as early as the page can be reached.
+test('uma janela escondida antes do primeiro desenho continua escondida', async () => {
+  // Sem esperar a janela aparecer: ela é fechada assim que dá para alcançar a página.
   launched = await launchApp('ok', { env: { HARNESS_TEST_BACKGROUND: '1' } });
   const { app, window } = launched;
   await closeItsWindow(app);
   await expect(window.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
-  // Long enough for a late first drawing to have brought it back, if it were going to.
+  // Tempo bastante para um primeiro desenho atrasado tê-la trazido de volta, se isso fosse acontecer.
   await window.waitForTimeout(1500);
   expect(await visible(app)).toBe(false);
 });

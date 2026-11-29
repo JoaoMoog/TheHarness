@@ -5,9 +5,9 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 /**
- * The prototype is one page: the whole interface inline, React from a CDN.
- * Here the CDN answers with the same React files from node_modules, so the
- * test runs offline and opens exactly the page that is published.
+ * O protótipo é uma página só: a interface inteira embutida, o React vindo de uma
+ * CDN. Aqui a CDN responde com os mesmos arquivos do React de node_modules, então
+ * o teste roda sem internet e abre exatamente a página que é publicada.
  */
 
 const PAGE = pathToFileURL(join(process.cwd(), 'dist-prototype', 'mesa-de-controle-harness.html')).href;
@@ -30,11 +30,11 @@ async function openPrototype(page: Page): Promise<string[]> {
     if (!file) return route.abort();
     await route.fulfill({ body: await readFile(join(process.cwd(), file)), contentType: 'application/javascript' });
   });
-  // The fonts come from Google on the published page; without them the page falls back to system letters.
+  // Na página publicada, as letras vêm do Google; sem elas, a página usa as letras do sistema.
   await page.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ body: '', contentType: 'text/css' }));
   await page.goto(PAGE);
   await expect(page.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
-  // React, and nothing else, comes from outside the page.
+  // O React, e nada mais, vem de fora da página.
   expect(asked.map((url) => url.replace(/^.*\/libs\//, '')).sort()).toEqual([
     expect.stringMatching(/^react-dom\/18\.3\.1\/umd\/react-dom\.production\.min\.js$/),
     expect.stringMatching(/^react\/18\.3\.1\/umd\/react\.production\.min\.js$/),
@@ -42,10 +42,10 @@ async function openPrototype(page: Page): Promise<string[]> {
   return errors;
 }
 
-test('the published page opens, finds, opens a window and closes it with Esc', async ({ page }) => {
+test('a página publicada abre, busca, abre uma janela e a fecha com Esc', async ({ page }) => {
   const errors = await openPrototype(page);
 
-  // Search, on cmdk.
+  // A busca, feita com o cmdk.
   await page.keyboard.press('Control+k');
   const search = page.getByRole('combobox', { name: 'Buscar' });
   await expect(search).toBeFocused();
@@ -54,7 +54,7 @@ test('the published page opens, finds, opens a window and closes it with Esc', a
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  // A window, on Radix: focus goes in, Esc closes it and focus comes back.
+  // Uma janela, feita com o Radix: o foco entra, o Esc a fecha e o foco volta.
   const note = page.getByRole('banner').getByRole('button', { name: 'Anotar pedido' });
   await note.click();
   const dialog = page.getByRole('dialog', { name: 'Anotar pedido' });
@@ -64,14 +64,14 @@ test('the published page opens, finds, opens a window and closes it with Esc', a
   await expect(dialog).toHaveCount(0);
   await expect(note).toBeFocused();
 
-  // Moving around the menu.
+  // Andando pelo menu.
   await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Tarefas' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Tarefas' })).toBeVisible();
 
   expect(errors).toEqual([]);
 });
 
-test('the published page follows a dark computer', async ({ page }) => {
+test('a página publicada acompanha um computador no tema escuro', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   const errors = await openPrototype(page);
   const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);

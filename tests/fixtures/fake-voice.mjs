@@ -1,12 +1,12 @@
-// A stand-in for the voice's process (src/main/voice/worker.ts), for the
-// client's tests: started with child_process.fork (serialization 'advanced',
-// so typed arrays arrive as they are), it speaks the same protocol. What it
-// does depends on what it is asked:
-//   - FAKE_VOICE_SILENT=1: never answers hello;
-//   - a model path with "broken" in it: answers "bad-file";
-//   - sound of 7 samples: never answers; of 13 samples: stops at once;
-//   - sound that is not a Float32Array: answers "bad-audio";
-//   - two transcriptions at the same time: answers the second with "overlap".
+// Um processo da voz de mentira (src/main/voice/worker.ts), para os testes do
+// cliente: aberto com child_process.fork (serialization 'advanced', para os
+// typed arrays chegarem como são), ele fala o mesmo protocolo. O que ele faz
+// depende do que é pedido:
+//   - FAKE_VOICE_SILENT=1: nunca responde ao hello;
+//   - um caminho de modelo com "broken": responde "bad-file";
+//   - som de 7 amostras: nunca responde; de 13 amostras: para na hora;
+//   - som que não é um Float32Array: responde "bad-audio";
+//   - duas transcrições ao mesmo tempo: responde à segunda com "overlap".
 
 let busy = 0;
 let model = null;

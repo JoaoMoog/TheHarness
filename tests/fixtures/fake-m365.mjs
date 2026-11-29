@@ -1,12 +1,12 @@
-// A stand-in for Microsoft's sign-in and for Microsoft Graph's calendar, for
-// the tests. It behaves the way they do where the app depends on it: the
-// browser sign-in sends the browser back to the app's own address with a code
-// that works once and only with the right secret (PKCE); the code sign-in
-// says "not yet" a few times; a renewal hands out a new renewable sign-in;
-// Graph hands meetings out in pages, in UTC without a zone, and sometimes asks
-// to wait. Everything in it is made up.
+// Um login da Microsoft e um calendário do Microsoft Graph de mentira, para os
+// testes. Ele se comporta como eles onde o app depende disso: o login pelo
+// navegador manda o navegador de volta para o endereço do próprio app com um
+// código que só vale uma vez e só com o segredo certo (PKCE); o login por código
+// diz "ainda não" algumas vezes; uma renovação entrega um novo login renovável;
+// o Graph entrega as reuniões em páginas, em UTC sem fuso, e às vezes pede para
+// esperar. Tudo nele é inventado.
 //
-// Imported by the unit tests and by the desktop tests (`startFakeM365`).
+// Importado pelos testes de unidade e pelos testes do app de verdade (`startFakeM365`).
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 
@@ -15,26 +15,26 @@ export const FAKE_M365_ACCOUNT = 'voce@empresa.example';
 export const FAKE_USER_CODE = 'HKQ7M2XP';
 
 const base64url = (value) => Buffer.from(value).toString('base64url');
-/** A token shaped like Microsoft's (three parts), signed with nothing: the app only reads its middle. */
+/** Um token no formato do da Microsoft (três partes), sem assinatura nenhuma: o app só lê o meio dele. */
 const tokenOf = (claims) => `${base64url(JSON.stringify({ alg: 'none', typ: 'JWT' }))}.${base64url(JSON.stringify(claims))}.${randomBytes(8).toString('base64url')}`;
 
-/** Graph's way of writing a moment when asked for UTC: no zone, seven decimals. */
+/** O jeito do Graph de escrever um instante quando pedem UTC: sem fuso, sete casas decimais. */
 const graphMoment = (iso) => ({ dateTime: `${iso.replace(/Z$/, '').replace(/\.\d{3}$/, '')}.0000000`, timeZone: 'UTC' });
 
-/** A meeting as Graph hands it out, from a short description. */
+/** Uma reunião como o Graph a entrega, a partir de uma descrição curta. */
 export function graphEvent({ id, subject, start, end, showAs = 'busy', isAllDay = false, isCancelled = false, response = 'accepted' }) {
   return { id, subject, start: graphMoment(start), end: graphMoment(end), showAs, isAllDay, isCancelled, responseStatus: { response, time: '0001-01-01T00:00:00Z' } };
 }
 
 /**
- * Starts the stand-in.
+ * Liga o serviço de mentira.
  *
- * - `scopes`: what the app the IT registered may do (`Calendars.ReadBasic`, say).
- * - `meetings`: Graph's events (see `graphEvent`); `pageSize` cuts them in pages.
- * - `authorizeError`: the browser sign-in comes back with this error ({ error, error_description }).
- * - `tokenError`: the token answer is this refusal ({ status, body }).
- * - `pending`: how many times the code sign-in says "not yet" before it is done.
- * - `waitOnce`: Graph asks to wait (429) the first time it is asked.
+ * - `scopes`: o que o aplicativo registrado pela TI pode fazer (`Calendars.ReadBasic`, por exemplo).
+ * - `meetings`: os eventos do Graph (veja `graphEvent`); `pageSize` os divide em páginas.
+ * - `authorizeError`: o login pelo navegador volta com este erro ({ error, error_description }).
+ * - `tokenError`: a resposta do token é esta recusa ({ status, body }).
+ * - `pending`: quantas vezes o login por código diz "ainda não" antes de terminar.
+ * - `waitOnce`: o Graph pede para esperar (429) na primeira vez que é chamado.
  */
 export async function startFakeM365(options = {}) {
   const scopes = options.scopes ?? 'Calendars.ReadBasic User.Read';
@@ -46,7 +46,7 @@ export async function startFakeM365(options = {}) {
   const devices = new Map();
   const refreshTokens = new Set();
   const accessTokens = new Set();
-  /** What the app asked, for the tests to check: where and how, never a secret. */
+  /** O que o app pediu, para os testes conferirem: onde e como, nunca um segredo. */
   const requests = [];
 
   function issue(response) {
@@ -87,12 +87,12 @@ export async function startFakeM365(options = {}) {
     const url = new URL(request.url ?? '/', 'http://localhost');
     const path = url.pathname;
 
-    // The browser sign-in: never handled by the app itself, only by the "browser" in the tests.
+    // O login pelo navegador: nunca tratado pelo próprio app, só pelo "navegador" dos testes.
     if (request.method === 'GET' && /\/oauth2\/v2\.0\/authorize$/.test(path)) {
       const params = url.searchParams;
       requests.push({ what: 'authorize', clientId: params.get('client_id'), redirectUri: params.get('redirect_uri'), method: params.get('code_challenge_method') });
       if (params.get('client_id') !== FAKE_CLIENT_ID) {
-        // Microsoft shows its own error page and never goes back to the app.
+        // A Microsoft mostra a própria página de erro e nunca volta para o app.
         response.writeHead(400, { 'Content-Type': 'text/html' }).end('<p>AADSTS700016: Application not found in the directory.</p>');
         return;
       }
@@ -182,19 +182,19 @@ export async function startFakeM365(options = {}) {
   const origin = `http://127.0.0.1:${server.address().port}`;
   const fake = {
     origin,
-    /** Microsoft's sign-in, as the app is told to find it. */
+    /** Onde o app é mandado procurar o login da Microsoft. */
     authority: origin,
-    /** Microsoft Graph, as the app is told to find it. */
+    /** Onde o app é mandado procurar o Microsoft Graph. */
     graph: `${origin}/v1.0`,
     requests,
     setMeetings(next) {
       meetings = next;
     },
-    /** Every key handed out stops working (it was taken back, or it expired). */
+    /** Toda chave entregue para de funcionar (foi tomada de volta ou venceu). */
     expireAccess() {
       accessTokens.clear();
     },
-    /** Every renewable sign-in stops working (the person changed the password, say). */
+    /** Todo login renovável para de funcionar (a pessoa trocou a senha, por exemplo). */
     revoke() {
       refreshTokens.clear();
     },

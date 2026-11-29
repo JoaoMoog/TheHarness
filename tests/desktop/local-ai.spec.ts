@@ -7,10 +7,10 @@ import { closeApp, launchApp } from './app';
 import type { Launched } from './app';
 
 /**
- * The local AI in the real app: the person chooses its files, the app
- * recognizes and checks them and keeps them in a folder of its own, and
- * "Testar" loads each model in the local AI's own process. The tiny test
- * model (tests/fixtures/tiny.gguf) stands in for both real ones.
+ * A IA local no app de verdade: a pessoa escolhe os arquivos dela, o app os
+ * reconhece, confere e guarda numa pasta só para ela, e "Testar" carrega cada
+ * modelo no processo à parte da IA local. O modelo minúsculo de teste
+ * (tests/fixtures/tiny.gguf) faz o papel dos dois de verdade.
  */
 
 let launched: Launched | null = null;
@@ -23,12 +23,12 @@ test.afterEach(async () => {
 
 const TINY = join(import.meta.dirname, '..', 'fixtures', 'tiny.gguf');
 
-test('the person chooses the local AI files, the app checks and keeps them, and "Testar" runs each model', async () => {
+test('a pessoa escolhe os arquivos da IA local, o app os confere e guarda, e "Testar" roda cada modelo', async () => {
   test.setTimeout(120_000);
   const dataDir = await mkdtemp(join(tmpdir(), 'harness-test-'));
   await mkdir(join(dataDir, 'dados'), { recursive: true });
   const now = new Date().toISOString();
-  // The Copilot connected (a pretend AI answers), so the Cérebro and its settings show.
+  // O Copilot conectado (responde uma IA de mentira), para o Cérebro e os ajustes dele aparecerem.
   await writeFile(
     join(dataDir, 'dados', 'state.json'),
     JSON.stringify({
@@ -46,10 +46,10 @@ test('the person chooses the local AI files, the app checks and keeps them, and 
       aiUsage: { month: now.slice(0, 7), used: 0 },
     }),
   );
-  // A catalog where the tiny model is both the search's and the gardener's.
+  // Um catálogo em que o modelo minúsculo é tanto o da busca quanto o do jardineiro.
   const bytes = await readFile(TINY);
   const sha256 = createHash('sha256').update(bytes).digest('hex');
-  // The tiny model writes about one token per character: the gardener's question needs room.
+  // O modelo minúsculo escreve cerca de um token por caractere: a pergunta do jardineiro precisa de espaço.
   const entry = (id: string, purpose: string, name: string) => ({
     id,
     purpose,
@@ -73,14 +73,14 @@ test('the person chooses the local AI files, the app checks and keeps them, and 
     location.hash = '#ajustes';
   });
   const panel = window.locator('section').filter({ has: window.getByRole('heading', { name: 'IA local', exact: true }) });
-  // The voice's, the search's and the gardener's.
+  // O da voz, o da busca e o do jardineiro.
   await expect(panel.getByText('Falta o arquivo.')).toHaveCount(3);
 
   await panel.getByRole('button', { name: 'Escolher arquivos' }).click();
   await expect(panel.getByText('Pronto: Tiny busca e Tiny jardineiro.')).toBeVisible({ timeout: 20_000 });
   await expect(panel.getByText(/^Pronta: Tiny busca, /)).toBeVisible();
   await expect(panel.getByText(/^Pronta: Tiny jardineiro, /)).toBeVisible();
-  // Kept in the local AI's own folder, checked, outside "dados".
+  // Guardados na pasta da própria IA local, conferidos, fora de "dados".
   expect((await readdir(join(dataDir, 'ia-local'))).sort()).toEqual([
     'tiny-busca.gguf',
     'tiny-busca.gguf.conferido',
@@ -88,7 +88,7 @@ test('the person chooses the local AI files, the app checks and keeps them, and 
     'tiny-jardineiro.gguf.conferido',
   ]);
 
-  // The real engine, in its own process, loads each model and measures it.
+  // O motor de verdade, no processo à parte, carrega cada modelo e o mede.
   await panel.getByRole('button', { name: 'Testar' }).click();
   await expect(panel.getByText(/lê .+ textos por segundo/)).toBeVisible({ timeout: 90_000 });
   await expect(panel.getByText(/escreve cerca de .+ palavras por segundo/)).toBeVisible();

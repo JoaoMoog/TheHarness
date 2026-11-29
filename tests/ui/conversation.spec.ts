@@ -2,14 +2,13 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 /**
- * The Conversa in the prototype, with a pretend microphone, voice and
- * Windows voice: the person opens it, each question is read aloud, the
- * answer heard goes by itself two seconds after they stop talking (or is
- * corrected first), each change shows with "Desfazer", and "Encerrar" shows
- * what changed.
+ * A Conversa no protótipo, com microfone, voz e voz do Windows de mentira: a
+ * pessoa a abre, cada pergunta é lida em voz alta, a resposta ouvida vai sozinha
+ * dois segundos depois de a pessoa parar de falar (ou é corrigida antes), cada
+ * mudança aparece com "Desfazer", e "Encerrar" mostra o que mudou.
  */
 
-/** A Windows voice that speaks at once, and remembers what it read. */
+/** Uma voz do Windows que fala na hora e lembra o que leu. */
 async function readsAloud(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const spoken: string[] = [];
@@ -41,7 +40,7 @@ async function readsAloud(page: Page): Promise<void> {
   });
 }
 
-/** Thursday, 27 November 2026, 09:40 in São Paulo: the morning's questions. */
+/** Quinta-feira, 27 de novembro de 2026, 09:40 em São Paulo: as perguntas da manhã. */
 async function morning(page: Page): Promise<void> {
   await page.clock.install({ time: new Date('2026-11-27T12:40:00Z') });
   await page.clock.resume();
@@ -49,7 +48,7 @@ async function morning(page: Page): Promise<void> {
 
 const question = (page: Page) => page.locator('#conversation-question');
 
-test('opened from the top bar: the question is read aloud, the answer heard goes by itself, and "Desfazer" takes it back', async ({ page }) => {
+test('aberta pela barra de cima: a pergunta é lida em voz alta, a resposta ouvida vai sozinha, e "Desfazer" volta atrás', async ({ page }) => {
   await readsAloud(page);
   await morning(page);
   await page.goto('/#visao-geral');
@@ -58,12 +57,12 @@ test('opened from the top bar: the question is read aloud, the answer heard goes
   await expect(question(page)).toHaveText(/^Chegou o card \d+, ".+"\. Vai começar por ele agora\?/);
   await expect.poll(() => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken.length)).toBe(1);
 
-  // It listens by itself after reading; the pretend voice "hears" a "sim".
+  // Ela escuta sozinha depois de ler; a voz de mentira "ouve" um "sim".
   await expect(page.getByText('Você disse')).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText('Sim, pode começar por ele agora.', { exact: true })).toBeVisible();
   await expect(page.getByText(/^Vai em \d s\.$/)).toBeVisible();
 
-  // Two seconds later it went, and the rules understood it: the task started, the card was seen.
+  // Dois segundos depois ela foi, e as regras a entenderam: a tarefa começou, o card foi visto.
   const started = page.getByText(/^Agora você está em ".+"\.$/);
   await expect(started).toBeVisible({ timeout: 6_000 });
   await expect(page.getByText(/^O card de ".+" foi visto\.$/)).toBeVisible();
@@ -75,14 +74,14 @@ test('opened from the top bar: the question is read aloud, the answer heard goes
   await expect(row.getByRole('button', { name: 'Desfazer' })).toHaveCount(0);
 });
 
-test('"Corrigir" stops the sending; a typed answer, "Pular" and "Encerrar" end with what changed', async ({ page }) => {
+test('"Corrigir" para o envio; uma resposta digitada, "Pular" e "Encerrar" terminam com o que mudou', async ({ page }) => {
   await readsAloud(page);
   await morning(page);
   await page.goto('/#conversa');
   await page.getByRole('main').getByRole('button', { name: 'Conversar' }).click();
   await expect(page.getByText('Você disse')).toBeVisible({ timeout: 10_000 });
   await page.getByRole('button', { name: 'Corrigir' }).click();
-  // What was heard is in the field, to change before it goes.
+  // O que foi ouvido está no campo, para mudar antes de ir.
   const field = page.getByLabel('Ou digite a resposta');
   await expect(field).toHaveValue('Sim, pode começar por ele agora.');
   await field.fill('Agora não.');
@@ -91,7 +90,7 @@ test('"Corrigir" stops the sending; a typed answer, "Pular" and "Encerrar" end w
   await expect(page.getByText(/^O card de ".+" foi visto\.$/)).toBeVisible();
   await expect(page.getByText(/^Agora você está em/)).toHaveCount(0);
 
-  // The rest is skipped, up to the last question.
+  // O resto é pulado, até a última pergunta.
   for (let turn = 0; turn < 5 && (await question(page).textContent()) !== 'Mais alguma coisa? Algum pedido novo?'; turn++) {
     await page.getByRole('button', { name: 'Pular' }).click();
   }
@@ -107,7 +106,7 @@ test('"Corrigir" stops the sending; a typed answer, "Pular" and "Encerrar" end w
   await expect(page.getByRole('button', { name: 'Conversar de novo' })).toBeVisible();
 });
 
-test('with "Enviar sozinho" off, what was heard waits in the field for "Enviar"', async ({ page }) => {
+test('com "Enviar sozinho" desligado, o que foi ouvido espera no campo pelo "Enviar"', async ({ page }) => {
   await readsAloud(page);
   await morning(page);
   await page.goto('/#ajustes');

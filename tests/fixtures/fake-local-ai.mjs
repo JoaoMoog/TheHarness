@@ -1,12 +1,12 @@
-// A stand-in for the local AI's process (src/main/local-ai/worker.ts), for the
-// client's tests: started with child_process.fork, it speaks the same protocol
-// over the IPC channel. What it does depends on what it is asked:
-//   - FAKE_LOCAL_AI_SILENT=1: never answers hello;
-//   - a model path with "broken" in it: answers "bad-file";
-//   - the prompt "slow": never answers;
-//   - the prompt "crash": stops at once;
-//   - two questions at the same time: answers the second with "overlap";
-//   - a question about two notes (the gardener's): "same", counting how many were asked.
+// Um processo da IA local de mentira (src/main/local-ai/worker.ts), para os
+// testes do cliente: aberto com child_process.fork, ele fala o mesmo protocolo
+// pelo canal de IPC. O que ele faz depende do que é pedido:
+//   - FAKE_LOCAL_AI_SILENT=1: nunca responde ao hello;
+//   - um caminho de modelo com "broken": responde "bad-file";
+//   - o prompt "slow": nunca responde;
+//   - o prompt "crash": para na hora;
+//   - duas perguntas ao mesmo tempo: responde à segunda com "overlap";
+//   - uma pergunta sobre duas notas (a do jardineiro): "same", contando quantas foram feitas.
 
 let busy = 0;
 let pairsAsked = 0;

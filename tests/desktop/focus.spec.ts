@@ -2,14 +2,14 @@ import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-// @ts-expect-error: a plain JavaScript stand-in, shared with the unit tests.
+// @ts-expect-error: um substituto em JavaScript puro, compartilhado com os testes de unidade.
 import { startFakeAzure } from '../fixtures/fake-azure.mjs';
 import { closeApp, keptState, launchApp } from './app';
 
 /**
- * The task the person is on follows the branch they check out: switching to
- * `feature/101-…` makes the card 101's task the one, with its clock running.
- * The clone here is only git's own files, which is all the app reads.
+ * A tarefa em que a pessoa está segue a branch em que ela faz checkout: trocar
+ * para `feature/101-…` faz da tarefa do card 101 a atual, com o relógio correndo.
+ * O clone aqui são só os arquivos do próprio git, que é tudo o que o app lê.
  */
 
 const NEW_TASK = { summary: '', acceptance: [], priority: 2, repositories: [], review: { status: 'none' }, clientValidation: 'not-sent', documents: [], history: [] };
@@ -49,7 +49,7 @@ const FAKE_AZ = resolve(process.platform === 'win32' ? 'tests/fixtures/fake-az/a
 
 const checkout = (clone: string, branch: string): Promise<void> => writeFile(join(clone, '.git', 'HEAD'), `ref: refs/heads/${branch}\n`);
 
-test('checking out a task\'s branch makes it the one the person is on, and starts it', async () => {
+test('fazer checkout da branch de uma tarefa a torna a tarefa atual e a começa', async () => {
   const { dataDir, clone } = await withClone();
   const launched = await launchApp('ok', { dataDir, env: { HARNESS_BRANCH_LOOK_MS: '400' } });
   try {
@@ -60,25 +60,25 @@ test('checking out a task\'s branch makes it the one the person is on, and start
     expect(kept.tasks.find((task) => task.id === 't-101')?.stage).toBe('doing');
     expect(kept.repositories[0]?.localBranch).toBe('feature/101-limite-pix');
 
-    // Another task's branch: the second one is on now. Nothing is timed on either.
+    // A branch de outra tarefa: agora a atual é a segunda. Nada é cronometrado em nenhuma das duas.
     await checkout(clone, 'bugfix/102');
     await expect.poll(async () => (await keptState(dataDir)).focus?.taskId, { timeout: 8000 }).toBe('t-102');
     expect((await keptState(dataDir)).tasks.find((task) => task.id === 't-101')).not.toHaveProperty('time');
 
-    // A branch of no task changes nothing.
+    // Uma branch que não é de nenhuma tarefa não muda nada.
     await checkout(clone, 'develop');
     await expect.poll(async () => (await keptState(dataDir)).repositories[0]?.localBranch, { timeout: 8000 }).toBe('develop');
     expect((await keptState(dataDir)).focus?.taskId).toBe('t-102');
   } finally {
     await closeApp(launched);
   }
-  // Closing keeps the task the person is on: there is no clock to stop.
+  // Fechar mantém a tarefa atual: não há relógio para parar.
   const closed = await keptState(dataDir);
   expect(closed.focus?.taskId).toBe('t-102');
   expect(closed).not.toHaveProperty('paused');
 });
 
-test('opening the app on a task\'s branch moves nothing, and the person can turn following off', async () => {
+test('abrir o app na branch de uma tarefa não muda nada, e a pessoa pode deixar de seguir a branch', async () => {
   const { dataDir, clone } = await withClone({ followBranch: false }, 'ref: refs/heads/feature/101-limite-pix\n');
   const launched = await launchApp('ok', { dataDir, env: { HARNESS_BRANCH_LOOK_MS: '400' } });
   try {
@@ -92,7 +92,7 @@ test('opening the app on a task\'s branch moves nothing, and the person can turn
   }
 });
 
-test('the card follows: the branch moves it to Active, "onde parei" becomes its comment, and its hours are left alone', async () => {
+test('o card acompanha: a branch o leva para Active, "onde parei" vira comentário dele, e as horas dele ficam como estão', async () => {
   const fake = (await startFakeAzure()) as {
     org: string;
     calls: Array<{ method: string; path: string; body?: string }>;
@@ -101,13 +101,13 @@ test('the card follows: the branch moves it to Active, "onde parei" becomes its 
     close(): Promise<void>;
   };
   const { dataDir, clone } = await withClone();
-  // The stand-in Azure CLI is signed in already.
+  // O Azure CLI de mentira já está com o login feito.
   const azDir = await mkdtemp(join(tmpdir(), 'fake-az-'));
   await writeFile(join(azDir, 'signed-in'), '');
   const statePath = join(dataDir, 'dados', 'state.json');
   const state = JSON.parse(await readFile(statePath, 'utf8'));
   state.tasks = [
-    // Where the person stopped, said in an earlier Conversa (yesterday's comment went then).
+    // Onde a pessoa parou, dito numa Conversa anterior (o comentário de ontem foi naquela hora).
     {
       id: 't-102',
       cardId: 102,
@@ -118,7 +118,7 @@ test('the card follows: the branch moves it to Active, "onde parei" becomes its 
       stoppedAt: { note: 'Comecei pela consulta.', at: new Date(Date.now() - 86_400_000).toISOString() },
       card: { url: `${fake.org}/Pagamentos/_workitems/edit/102`, state: 'New', category: 'proposed', type: 'Bug', rev: 1 },
     },
-    // A task of the person's own, on a branch the app made for it.
+    // Uma tarefa da própria pessoa, numa branch que o app criou para ela.
     { id: 't-local', title: 'Ajuste do rodapé', stage: 'doing', lastActivityAt: new Date().toISOString(), ...NEW_TASK, repositories: [{ repositoryId: 'portal-api', branch: 'feature/ajuste-rodape', unsentChanges: 0, changedFiles: 0 }] },
   ];
   state.systems = [{ id: 'pagamentos', name: 'Pagamentos', cards: { azureProject: 'Pagamentos', board: 'Pagamentos Team' }, code: { azureProject: 'Pagamentos' }, pipelines: { azureProject: 'Pagamentos' }, repositoryIds: ['portal-api'], pipelineIds: [], aiAllowed: false }];
@@ -133,7 +133,7 @@ test('the card follows: the branch moves it to Active, "onde parei" becomes its 
   const card = (): { rev: number; fields: Record<string, unknown> } => fake.cards.find((each) => each.id === 102)!;
   try {
     const { app, window } = launched;
-    // The corner says what the person is on now, and that the card moved: "Desfazer" stays on offer.
+    // O canto diz em que tarefa a pessoa está agora e que o card mudou: "Desfazer" continua disponível.
     const appearing = app.waitForEvent('window');
     await checkout(clone, 'bugfix/102-extrato');
     await expect.poll(() => card().fields['System.State'], { timeout: 10_000 }).toBe('Active');
@@ -142,7 +142,7 @@ test('the card follows: the branch moves it to Active, "onde parei" becomes its 
     await expect(corner).toContainText('O card 102 foi para Active.');
     await expect(corner.getByRole('button', { name: 'Desfazer' })).toBeVisible();
 
-    // Where the person stopped, corrected on the task, goes to the card as the day's comment.
+    // Onde a pessoa parou, corrigido na tarefa, vai para o card como o comentário do dia.
     const correct = async (note: string): Promise<void> => {
       await window.evaluate(() => {
         location.hash = '#tarefa-102';
@@ -155,19 +155,19 @@ test('the card follows: the branch moves it to Active, "onde parei" becomes its 
     await correct('Achei a consulta lenta; falta o índice.');
     await expect.poll(() => fake.comments.get(102)?.map((comment) => comment.text).join(' ') ?? '', { timeout: 10_000 }).toContain('Achei a consulta lenta; falta o índice.');
 
-    // The person moves to another task's branch: the corner says so, and asks nothing.
+    // A pessoa passa para a branch de outra tarefa: o canto diz isso e não pergunta nada.
     await checkout(clone, 'feature/ajuste-rodape');
     await expect(corner).toContainText('Agora: Ajuste do rodapé');
     await expect(corner.getByRole('textbox')).toHaveCount(0);
 
     await correct('Índice criado; falta medir de novo.');
     await expect.poll(async () => (await keptState(dataDir)).tasks.find((each) => each.id === 't-102')?.stoppedAt?.note, { timeout: 8000 }).toBe('Índice criado; falta medir de novo.');
-    // The same comment of the day, changed: not a second one.
+    // O mesmo comentário do dia, alterado: não um segundo.
     await expect.poll(() => fake.comments.get(102)?.at(-1)?.text ?? '', { timeout: 10_000 }).toContain('Índice criado; falta medir de novo.');
     expect(fake.comments.get(102)).toHaveLength(1);
 
 
-    // "Concluir" says first where the card goes (a bug here has no "Resolved": it closes), and moves it with the second click.
+    // "Concluir" diz primeiro para onde o card vai (aqui um bug não tem "Resolved": ele fecha), e o move no segundo clique.
     await window.evaluate(() => {
       location.hash = '#tarefa-102';
     });
@@ -178,7 +178,7 @@ test('the card follows: the branch moves it to Active, "onde parei" becomes its 
     await expect.poll(() => card().fields['System.State'], { timeout: 10_000 }).toBe('Closed');
     await expect.poll(async () => (await keptState(dataDir)).tasks.find((each) => each.id === 't-102')?.stage, { timeout: 8000 }).toBe('done');
 
-    // Each change went only if the card was still as read, and none touched its hours: nothing is timed.
+    // Cada mudança só foi se o card ainda estava como foi lido, e nenhuma mexeu nas horas dele: nada é cronometrado.
     const changes = fake.calls.filter((call) => call.method === 'PATCH' && call.path.endsWith('/workitems/102'));
     expect(changes.length).toBeGreaterThanOrEqual(2);
     expect(changes.every((call) => JSON.parse(call.body ?? '[]')[0]?.op === 'test')).toBe(true);

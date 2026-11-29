@@ -5,22 +5,23 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 
 /**
- * The fake conversation in a window of its own, for the tests that need a
- * real window on a real Windows desktop: a separate small program
- * (tests/win/fake-chat-main.cjs) showing tests/fixtures/fake-chat.html.
+ * A conversa de mentira numa janela só dela, para os testes que precisam de uma
+ * janela de verdade numa área de trabalho de verdade do Windows: um programa
+ * pequeno à parte (tests/win/fake-chat-main.cjs) que mostra
+ * tests/fixtures/fake-chat.html.
  *
- * Paths are taken from the repository's root, where every test runner starts.
+ * Os caminhos partem da raiz do repositório, onde todo executor de testes começa.
  */
 
 export interface FakeChat {
-  /** The first message, in the screen's own pixels (what the reader speaks). */
+  /** A primeira mensagem, nos pixels da própria tela (a medida que o leitor usa). */
   point: { x: number; y: number };
-  /** The same place in the units windows use. */
+  /** O mesmo lugar, na unidade que as janelas usam. */
   dip: { x: number; y: number };
   scale: number;
-  /** The display the window is on, in the units windows use. */
+  /** O monitor em que a janela está, na unidade que as janelas usam. */
   display: { x: number; y: number; width: number; height: number };
-  /** The process the window belongs to. */
+  /** O processo dono da janela. */
   pid: number;
   close(): void;
 }
@@ -30,7 +31,7 @@ const OPEN_MS = 60_000;
 export function openFakeChat(): Promise<FakeChat> {
   const root = process.cwd();
   const electron = createRequire(join(root, 'package.json'))('electron') as unknown as string;
-  // Chromium's own sandbox cannot start as root or on most CI machines running Linux.
+  // O sandbox do próprio Chromium não abre como root nem na maioria das máquinas de CI com Linux.
   const flags = process.platform === 'linux' ? ['--no-sandbox'] : [];
   const child: ChildProcess = spawn(electron, [join(root, 'tests', 'win', 'fake-chat-main.cjs'), ...flags], {
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -38,7 +39,7 @@ export function openFakeChat(): Promise<FakeChat> {
   const close = (): void => void child.kill();
 
   return new Promise((resolve, reject) => {
-    // Everything the window's program said, for when it does not open.
+    // Tudo o que o programa da janela disse, para quando ela não abre.
     const said: string[] = [];
     const giveUp = (why: string): void => {
       clearTimeout(timer);
@@ -62,9 +63,9 @@ export function openFakeChat(): Promise<FakeChat> {
 }
 
 /**
- * Puts the real mouse somewhere on the screen (Windows only). A click made by
- * a test inside one of the app's pages does not move it, and the reader looks
- * at where the mouse really is.
+ * Põe o mouse de verdade em algum ponto da tela (só no Windows). Um clique feito
+ * por um teste dentro de uma das páginas do app não o move, e o leitor olha para
+ * onde o mouse está de fato.
  */
 export function moveMouseTo(point: { x: number; y: number }): void {
   const script = [

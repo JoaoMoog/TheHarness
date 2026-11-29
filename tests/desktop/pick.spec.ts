@@ -8,15 +8,15 @@ import { moveMouseTo, openFakeChat } from '../fixtures/fake-chat';
 import { closeApp, coloursOf, keptState, launchApp } from './app';
 import type { Launched } from './app';
 
-/** The reader built for Windows (npm run build:reader); only there can a real window be read. */
+/** O leitor gerado para o Windows (npm run build:reader); só lá dá para ler uma janela de verdade. */
 const canReadForReal = process.platform === 'win32' && existsSync(join(process.cwd(), 'resources', 'bin', 'harness-reader.exe'));
 
 /**
- * Picking messages for real: the person clicks the messages of a request on
- * the screen, each one is marked, and Enter makes them one request with their
- * prints. A small notice shows up in the corner, and one more click files it
- * under a task. (The reader here is the stand-in, which "sees" made-up
- * messages; the real one is tested on Windows.)
+ * Pegar mensagens de verdade: a pessoa clica nas mensagens de um pedido na
+ * tela, cada uma fica marcada, e o Enter as transforma num pedido só, com os
+ * prints. Um aviso pequeno aparece no canto, e mais um clique o coloca numa
+ * tarefa. (Aqui o leitor é o de mentira, que "vê" mensagens inventadas; o de
+ * verdade é testado no Windows.)
  */
 
 let launched: Launched | null = null;
@@ -27,7 +27,7 @@ test.afterEach(async () => {
   await closeApp(closing);
 });
 
-/** A data folder where the person already has one task in hand. */
+/** Uma pasta de dados em que a pessoa já tem uma tarefa em mãos. */
 async function withATaskInHand(): Promise<string> {
   const dataDir = await mkdtemp(join(tmpdir(), 'harness-test-'));
   await mkdir(join(dataDir, 'dados'), { recursive: true });
@@ -43,8 +43,8 @@ async function withATaskInHand(): Promise<string> {
 }
 
 /**
- * A data folder with Automático on, the Copilot connected (a pretend AI
- * answers, with HARNESS_FAKE_AI) and one system whose code the AI may read.
+ * Uma pasta de dados com o Automático ligado, o Copilot conectado (responde
+ * uma IA de mentira, com HARNESS_FAKE_AI) e um sistema cujo código a IA pode ler.
  */
 async function withAutomatic(): Promise<string> {
   const dataDir = await mkdtemp(join(tmpdir(), 'harness-test-'));
@@ -75,7 +75,7 @@ async function withAutomatic(): Promise<string> {
   return dataDir;
 }
 
-/** Asks to pick from the app's own button and hands back the cover. */
+/** Pede para pegar pelo botão do próprio app e devolve a camada. */
 async function cover({ app, window }: Launched): Promise<Page> {
   const opening = app.waitForEvent('window');
   await window.getByRole('button', { name: 'Pegar mensagem' }).click();
@@ -84,24 +84,24 @@ async function cover({ app, window }: Launched): Promise<Page> {
   return overlay;
 }
 
-/** Clicks a message on the cover (in the cover's own coordinates) and waits for it to be marked. */
+/** Clica numa mensagem na camada (nas coordenadas da própria camada) e espera ela ficar marcada. */
 async function mark(overlay: Page, point: { x: number; y: number }, marked: number): Promise<void> {
   await overlay.mouse.click(point.x, point.y);
   await expect(overlay.locator('.mark:not(.reading)')).toHaveCount(marked);
   await expect(overlay.locator('#count')).toHaveText(marked === 1 ? '1 mensagem marcada' : `${marked} mensagens marcadas`);
 }
 
-/** Enter on the cover: the marked messages become one request. Hands back the notice in the corner. */
+/** Enter na camada: as mensagens marcadas viram um pedido só. Devolve o aviso do canto. */
 async function finish({ app, window }: Launched, overlay: Page): Promise<Page> {
-  // The notice is a window of its own the first time, and the same one after that.
+  // O aviso é uma janela própria na primeira vez, e a mesma janela depois disso.
   const known = app.windows().filter((page) => page !== overlay && page !== window);
   const appearing = known.length > 0 ? Promise.resolve(known[0]!) : app.waitForEvent('window');
-  // Enter closes the page it is pressed on, so its answer may never come back.
+  // O Enter fecha a página em que é apertado, então a resposta dele pode nunca voltar.
   await overlay.keyboard.press('Enter').catch(() => undefined);
   return appearing;
 }
 
-/** Picks one message: the cover, one click, Enter. */
+/** Pega uma mensagem: a camada, um clique, Enter. */
 async function pick(launched: Launched, point = { x: 300, y: 140 }): Promise<Page> {
   const overlay = await cover(launched);
   await mark(overlay, point, 1);
@@ -110,7 +110,7 @@ async function pick(launched: Launched, point = { x: 300, y: 140 }): Promise<Pag
 
 const noticeOf = (page: Page) => page.getByRole('region', { name: 'Mensagem que você acabou de pegar' });
 
-test('a message picked from the screen is kept with its print, and one click in the corner files it under a task', async () => {
+test('uma mensagem pega da tela fica guardada com o print, e um clique no canto a coloca numa tarefa', async () => {
   const dataDir = await withATaskInHand();
   launched = await launchApp('ok', { dataDir });
   const { window } = launched;
@@ -119,15 +119,15 @@ test('a message picked from the screen is kept with its print, and one click in 
   const notice = noticeOf(corner);
   await expect(notice).toContainText('Guardado na Caixa de entrada');
   await expect(notice).toContainText('Marina Duarte: No extrato em PDF, o total precisa vir em negrito.');
-  // The print is a file of the app's own, shown to the window under its own scheme.
+  // O print é um arquivo do próprio app, mostrado à janela por um esquema de endereço só dele.
   const print = notice.locator('img');
   await expect(print).toHaveAttribute('src', /^harness-img:\/\/anexos\/[a-z0-9]+\.png$/);
   await expect.poll(() => print.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
 
-  // It is already in the inbox, whatever happens next.
+  // Já está na Caixa de entrada, aconteça o que acontecer depois.
   await expect(window.getByRole('main').getByRole('link', { name: '1 pedido esperando virar tarefa' })).toBeVisible();
 
-  // The task in hand is on offer; one click files the message under it.
+  // A tarefa em mãos é oferecida; um clique coloca a mensagem nela.
   await notice.getByRole('button', { name: 'Extrato em PDF' }).click();
   await expect(notice).toContainText('Virou pendência de “Extrato em PDF”.');
   const pending = window.locator('section').filter({ has: window.getByRole('heading', { level: 2, name: 'Pendências' }) });
@@ -137,44 +137,44 @@ test('a message picked from the screen is kept with its print, and one click in 
   expect(followUp).toMatchObject({ taskId: 't-1', from: 'Marina Duarte', source: 'teams', messageIds: ['1763993400002'] });
   expect(await readdir(join(dataDir, 'dados', 'anexos'))).toHaveLength(1);
 
-  // A slip is taken back from the same notice: the message is a request again.
+  // Um engano se desfaz no mesmo aviso: a mensagem volta a ser um pedido.
   await notice.getByRole('button', { name: 'Desfazer' }).click();
   await expect(notice).toContainText('Guardado na Caixa de entrada');
   await expect(window.getByRole('main').getByRole('link', { name: '1 pedido esperando virar tarefa' })).toBeVisible();
 
-  // Discarding it takes the print away too.
+  // Descartar leva o print junto.
   await notice.getByRole('button', { name: 'Descartar' }).click();
   await expect(window.getByRole('main').getByRole('link', { name: /esperando virar tarefa/ })).toHaveCount(0);
   await expect.poll(() => readdir(join(dataDir, 'dados', 'anexos')), { timeout: 10_000 }).toEqual([]);
   await expect.poll(async () => (await keptState(dataDir)).inbox).toEqual([]);
 });
 
-test('with Automático on, the corner follows the message until its code is read, and each next step is one click', async () => {
+test('com o Automático ligado, o canto acompanha a mensagem até o código ser lido, e cada passo seguinte é um clique', async () => {
   const dataDir = await withAutomatic();
   launched = await launchApp('ok', { dataDir, env: { HARNESS_FAKE_AI: '1' } });
   const { window } = launched;
 
   const notice = noticeOf(await pick(launched));
-  // Read, made a task with its print, and its code read: no click.
+  // Lida, virou tarefa com o print, e o código dela foi lido: nenhum clique.
   await expect(notice).toContainText(/Tarefa criada: No extrato em PDF, o total precisa vir em negrito/, { timeout: 15_000 });
   await expect(notice).toContainText('Portal de Pagamentos MM');
   await notice.hover();
   await expect(notice).toContainText('Pré-validação pronta', { timeout: 15_000 });
-  // The screen says it first; the data file gets it with the next save.
+  // A tela diz primeiro; o arquivo de dados recebe isso na próxima gravação.
   await expect.poll(async () => (await keptState(dataDir)).tasks.map((each) => each.prevalidation?.status)).toEqual(['done']);
   const [task] = (await keptState(dataDir)).tasks;
   expect(task).toMatchObject({ systemId: 'portal', origin: { automatic: true, draftBy: 'ai', request: { from: 'Marina Duarte', messageIds: ['1763993400002'] } } });
   expect(task!.origin!.request.images).toHaveLength(1);
   expect(task!.prevalidation).toMatchObject({ status: 'done', automatic: true });
 
-  // "Desfazer": the task goes away; the message is a request again, and its print stays.
+  // "Desfazer": a tarefa some; a mensagem volta a ser um pedido, e o print fica.
   await notice.getByRole('button', { name: 'Desfazer' }).click();
   await expect(notice).toContainText('Guardado na Caixa de entrada');
   await expect.poll(async () => (await keptState(dataDir)).tasks).toEqual([]);
   await expect.poll(async () => (await keptState(dataDir)).inbox).toHaveLength(1);
   await expect.poll(() => readdir(join(dataDir, 'dados', 'anexos')), { timeout: 5000 }).toHaveLength(1);
 
-  // "Virar tarefa" and "Abrir tarefa": two clicks to be looking at the task.
+  // "Virar tarefa" e "Abrir tarefa": dois cliques até estar olhando a tarefa.
   await notice.getByRole('button', { name: 'Virar tarefa' }).click();
   await expect(notice).toContainText('Tarefa criada', { timeout: 15_000 });
   await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
@@ -182,26 +182,26 @@ test('with Automático on, the corner follows the message until its code is read
   await expect(notice).toHaveCount(0);
 });
 
-test('when Automático finishes reading the code while the person is elsewhere, the corner says so', async () => {
+test('quando o Automático termina de ler o código com a pessoa em outro lugar, o canto avisa', async () => {
   const dataDir = await withAutomatic();
-  // Slow enough to close the notice while the code is still being read.
+  // Lento o bastante para fechar o aviso enquanto o código ainda está sendo lido.
   launched = await launchApp('ok', { dataDir, env: { HARNESS_FAKE_AI: '1', HARNESS_FAKE_AI_MS: '1500' } });
   const { app } = launched;
 
   const corner = await pick(launched);
   await expect(noticeOf(corner)).toContainText('Tarefa criada', { timeout: 15_000 });
   await expect(noticeOf(corner)).not.toContainText('Pré-validação pronta');
-  // The person closes it and goes back to what they were doing: the app's window is not in front.
+  // A pessoa o fecha e volta ao que estava fazendo: a janela do app não está na frente.
   await noticeOf(corner).getByRole('button', { name: 'Fechar' }).click();
   await expect(noticeOf(corner)).toHaveCount(0);
-  // (The notice is a "Harness" window too: the app's own is the big one.)
+  // (O aviso também é uma janela "Harness": a do app é a grande.)
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((each) => each.getBounds().width > 500)?.hide());
 
   await expect(noticeOf(corner)).toContainText('Pré-validação pronta', { timeout: 20_000 });
   await expect(noticeOf(corner).getByRole('button', { name: 'Abrir tarefa' })).toBeVisible();
 });
 
-test('closing the app while the code is being read leaves it said as cut short, and it is not read again without a click', async () => {
+test('fechar o app enquanto o código é lido deixa registrado que foi interrompido, e ele não é lido de novo sem um clique', async () => {
   const dataDir = await withAutomatic();
   const slow = { HARNESS_FAKE_AI: '1', HARNESS_FAKE_AI_MS: '3000' };
   launched = await launchApp('ok', { dataDir, env: slow });
@@ -213,19 +213,19 @@ test('closing the app while the code is being read leaves it said as cut short, 
 
   launched = await launchApp('ok', { dataDir, env: slow });
   await expect.poll(async () => (await keptState(dataDir)).tasks[0]?.prevalidation?.status).toBe('interrupted');
-  // Nothing starts it again on its own.
+  // Nada recomeça a leitura sozinho.
   await new Promise((resolve) => setTimeout(resolve, 1500));
   expect((await keptState(dataDir)).tasks[0]?.prevalidation?.status).toBe('interrupted');
 });
 
-test('a second message takes the place of the first in the corner, and both are kept', async () => {
-  // The stand-in sees one message, then another.
+test('uma segunda mensagem toma o lugar da primeira no canto, e as duas ficam guardadas', async () => {
+  // O leitor de mentira vê uma mensagem, depois outra.
   launched = await launchApp('many');
   const { window, dataDir } = launched;
 
   const corner = await pick(launched);
   await expect(noticeOf(corner)).toContainText('Guardado na Caixa de entrada');
-  // With no task in hand there is nothing to file it under: it is kept, discarded, or made a task.
+  // Sem tarefa em mãos, não há onde colocá-la: ela é guardada, descartada ou vira tarefa.
   await expect(noticeOf(corner).getByRole('button')).toHaveText(['', 'Descartar', 'Só guardar', 'Virar tarefa']);
 
   const again = await pick(launched);
@@ -237,7 +237,7 @@ test('a second message takes the place of the first in the corner, and both are 
   expect(await readdir(join(dataDir, 'dados', 'anexos'))).toHaveLength(2);
 });
 
-test('several messages clicked one by one become one request, with a print of each', async () => {
+test('várias mensagens clicadas uma a uma viram um pedido só, com um print de cada', async () => {
   launched = await launchApp('many');
   const { dataDir } = launched;
 
@@ -250,7 +250,7 @@ test('several messages clicked one by one become one request, with a print of ea
 
   await expect.poll(async () => (await keptState(dataDir)).inbox).toHaveLength(1);
   const [request] = (await keptState(dataDir)).inbox;
-  // In reading order, whoever asked first, and the other person with their name.
+  // Na ordem de leitura, quem pediu primeiro, e a outra pessoa com o nome dela.
   expect(request).toMatchObject({
     from: 'Marina Duarte',
     text: 'No extrato em PDF, o total precisa vir em negrito.\nCarlos Lima: Na aprovação em lote, mostra também quantos pedidos falharam.',
@@ -261,7 +261,7 @@ test('several messages clicked one by one become one request, with a print of ea
   expect(await readdir(join(dataDir, 'dados', 'anexos'))).toHaveLength(2);
 });
 
-test('a click on a mark takes the message back, and Esc keeps nothing', async () => {
+test('um clique numa marca desmarca a mensagem, e Esc não guarda nada', async () => {
   launched = await launchApp('ok');
   const { dataDir } = launched;
 
@@ -277,13 +277,13 @@ test('a click on a mark takes the message back, and Esc keeps nothing', async ()
   const closing = overlay.waitForEvent('close');
   await overlay.keyboard.press('Escape').catch(() => undefined);
   await closing;
-  // Nothing was kept (with no change, the data file is not even written), and no notice came up.
+  // Nada foi guardado (sem mudança, o arquivo de dados nem é gravado), e nenhum aviso apareceu.
   await expect(launched.window.getByRole('main').getByRole('link', { name: /esperando virar tarefa/ })).toHaveCount(0);
   expect(existsSync(join(dataDir, 'dados', 'state.json')) ? (await keptState(dataDir)).inbox : []).toEqual([]);
   expect(launched.app.windows()).toHaveLength(1);
 });
 
-test('the same message picked again is not filed twice: the notice says where it is', async () => {
+test('a mesma mensagem pega de novo não é guardada duas vezes: o aviso diz onde ela está', async () => {
   launched = await launchApp('ok');
   const { dataDir } = launched;
 
@@ -296,7 +296,7 @@ test('the same message picked again is not filed twice: the notice says where it
   await expect.poll(async () => (await keptState(dataDir)).inbox).toHaveLength(1);
 });
 
-test('walking away with messages marked keeps them, once the cover has waited long enough', async () => {
+test('sair de perto com mensagens marcadas as guarda, depois que a camada espera o bastante', async () => {
   launched = await launchApp('ok', { env: { HARNESS_PICK_IDLE_MS: '1500' } });
   const { app, window, dataDir } = launched;
 
@@ -307,7 +307,7 @@ test('walking away with messages marked keeps them, once the cover has waited lo
   await expect.poll(async () => (await keptState(dataDir)).inbox).toHaveLength(1);
 });
 
-test('where the text cannot be read, the print is kept and the notice asks for one line', async () => {
+test('onde não dá para ler o texto, o print fica guardado e o aviso pede uma linha', async () => {
   launched = await launchApp(null);
   const { window, dataDir } = launched;
 
@@ -328,18 +328,18 @@ test('where the text cannot be read, the print is kept and the notice asks for o
   await expect.poll(async () => (await keptState(dataDir)).inbox[0]?.text).toBe('Trocar o texto do botão de pagar.');
 });
 
-test('on Windows, a message in another program becomes a request, with who wrote it and a clean print', async () => {
-  test.skip(!canReadForReal, 'needs Windows and the reader built with "npm run build:reader"');
+test('no Windows, uma mensagem em outro programa vira um pedido, com quem a escreveu e um print limpo', async () => {
+  test.skip(!canReadForReal, 'precisa do Windows e do leitor gerado com "npm run build:reader"');
   test.setTimeout(120_000);
 
-  // Another program showing a conversation the way Teams does, in the same browser engine.
+  // Outro programa mostrando uma conversa do jeito do Teams, com o mesmo motor de navegador.
   const chat = await openFakeChat();
   try {
     launched = await launchApp('real');
     const { app, window, dataDir } = launched;
     await expect(window.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
 
-    // The person's mouse is on the message, and the click lands on that same spot of the cover.
+    // O mouse da pessoa está sobre a mensagem, e o clique cai nesse mesmo ponto da camada.
     moveMouseTo(chat.point);
     const corner = await pick(launched, { x: chat.dip.x - chat.display.x, y: chat.dip.y - chat.display.y });
     const notice = noticeOf(corner);
@@ -349,14 +349,14 @@ test('on Windows, a message in another program becomes a request, with who wrote
     const [request] = (await keptState(dataDir)).inbox;
     expect(request).toMatchObject({ from: 'Marina Duarte', text: 'No extrato em PDF, o total precisa vir em negrito.' });
 
-    // The print is the conversation as it is: neither the cover nor the notice is in the picture.
+    // O print é a conversa como ela é: nem a camada nem o aviso aparecem na imagem.
     const [name] = await readdir(join(dataDir, 'dados', 'anexos'));
     const png = await readFile(join(dataDir, 'dados', 'anexos', name!));
     const [page] = await coloursOf(window, png, [{ x: 3, y: 3 }]);
     console.log(`colour at the corner of the print: ${JSON.stringify(page)}; notice at ${JSON.stringify(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((each) => each.getBounds())))}`);
     for (const channel of page!) expect(Math.abs(channel - 245)).toBeLessThanOrEqual(4);
 
-    // The app stepped aside for the click and is back where the person left it.
+    // O app saiu da frente para o clique e voltou para onde a pessoa o deixou.
     await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((each) => each.isVisible() && !each.isMinimized() && each.getTitle() === 'Harness' && each.getBounds().width > 500))).toBe(true);
   } finally {
     chat.close();
