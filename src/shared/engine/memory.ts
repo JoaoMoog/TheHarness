@@ -3,13 +3,13 @@ import type { PersistedState } from './persisted';
 import type { Store } from './engine';
 
 /**
- * A store that keeps things only while the page is open. The browser version
- * of the app uses it, and so do the tests.
+ * Um armazenamento que guarda as coisas só enquanto a página está aberta. A
+ * versão do app no navegador o usa, e os testes também.
  */
 export interface MemoryStore extends Store {
-  /** What was last kept. */
+  /** O que foi guardado por último. */
   readonly state: PersistedState;
-  /** How many times something was kept. */
+  /** Quantas vezes algo foi guardado. */
   readonly saves: number;
 }
 

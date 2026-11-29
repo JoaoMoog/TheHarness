@@ -2,10 +2,10 @@ import { redactText } from '@shared/capture/redact';
 import { redact } from './secrets';
 
 /**
- * A short memory of what the connections did (the last few hundred calls to
- * Azure DevOps, to the Azure CLI and to the AI engine), for "Gerar
- * diagnóstico". Kept only in memory, and already without anything personal:
- * tokens are taken out, and names, e-mails and addresses become x and 9.
+ * Uma memória curta do que as conexões fizeram (as últimas centenas de chamadas
+ * ao Azure DevOps, ao Azure CLI e ao motor da IA), para o "Gerar diagnóstico".
+ * Guardada só na memória, e já sem nada pessoal: os tokens são tirados, e
+ * nomes, e-mails e endereços viram x e 9.
  */
 
 export interface JournalEntry {
@@ -17,11 +17,11 @@ export interface JournalEntry {
 const MAX = 300;
 const entries: JournalEntry[] = [];
 
-/** Words of Azure DevOps' own addresses: they say what was asked, and nothing about whom. */
+/** Palavras dos próprios endereços do Azure DevOps: dizem o que foi pedido, e nada sobre quem. */
 const API_WORDS = new Set(['_apis', 'connectiondata', 'projects', 'teams', 'git', 'repositories', 'wit', 'wiql', 'workitemsbatch', 'workitems', 'pipelines', 'build', 'definitions', 'profile', 'profiles', 'me', 'accounts']);
 const KEPT_QUERY = new Set(['api-version', '$top', '$mine', 'includeallurls', 'continuationtoken']);
 
-/** An address with the organization, projects and repositories turned into x and 9. */
+/** Um endereço com a organização, os projetos e os repositórios trocados por x e 9. */
 export function maskUrl(address: string): string {
   try {
     const url = new URL(address);
@@ -40,9 +40,9 @@ export function maskUrl(address: string): string {
 }
 
 /**
- * A message from Azure, the CLI or the AI, without tokens, and with e-mails,
- * addresses and quoted names turned into x and 9. Error codes (AADSTS50076,
- * TF400813) and the words around them stay: they are what explains the problem.
+ * Uma mensagem do Azure, do CLI ou da IA, sem tokens, e com e-mails, endereços
+ * e nomes entre aspas trocados por x e 9. Os códigos de erro (AADSTS50076,
+ * TF400813) e as palavras em volta ficam: são eles que explicam o problema.
  */
 export function maskMessage(text: string): string {
   return redact(text)
@@ -53,7 +53,7 @@ export function maskMessage(text: string): string {
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, (guid) => redactText(guid));
 }
 
-/** Writes down one thing a connection did. Texts are masked here, before they are kept. */
+/** Anota uma coisa que uma conexão fez. Os textos são mascarados aqui, antes de serem guardados. */
 export function note(what: string, detail: Record<string, unknown> = {}): void {
   const masked: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(detail)) masked[key] = typeof value === 'string' ? maskMessage(value) : value;

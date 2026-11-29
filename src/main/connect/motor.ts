@@ -10,12 +10,12 @@ import type { Fetch } from './http';
 import { extractTgz } from './tar';
 
 /**
- * The engine behind the AI: the same program GitHub's Copilot CLI runs on,
- * published by Microsoft on the npm registry, one package per kind of
- * computer. It is too big to ship inside the installer (about 370 MB), so it
- * is fetched the first time the person clicks "Conectar", and only used once
- * its checksum is exactly the one pinned here, copied from package-lock.json
- * (a test makes sure the two agree).
+ * O motor por trás da IA: o mesmo programa em que o Copilot CLI do GitHub
+ * roda, publicado pela Microsoft no registro do npm, um pacote para cada tipo
+ * de computador. Ele é grande demais para ir dentro do instalador (uns 370 MB),
+ * então é baixado na primeira vez que a pessoa clica em "Conectar", e só é
+ * usado quando o checksum dele é exatamente o fixado aqui, copiado do
+ * package-lock.json (um teste garante que os dois batem).
  */
 
 export const MOTOR_VERSION = '2.0.2';
@@ -25,7 +25,7 @@ interface Pin {
   integrity: string;
 }
 
-/** From package-lock.json. tests/unit/motor.test.ts fails if they ever differ. */
+/** Do package-lock.json. O tests/unit/motor.test.ts falha se um dia eles ficarem diferentes. */
 export const MOTOR_PINS: Readonly<Record<string, Pin>> = {
   'win32-x64': {
     tarball: 'https://registry.npmjs.org/@microsoft/copilot-sdk-win32-x64/-/copilot-sdk-win32-x64-2.0.2.tgz',
@@ -53,22 +53,22 @@ export const MOTOR_PINS: Readonly<Record<string, Pin>> = {
   },
 };
 
-/** "win32-x64" and so on: the kind of computer, as the packages are named. */
+/** "win32-x64" e assim por diante: o tipo de computador, como os pacotes são nomeados. */
 export const machine = (platform: NodeJS.Platform = process.platform, arch: string = process.arch): string => `${platform}-${arch}`;
 
 const runtimeFile = (platform: NodeJS.Platform): string => (platform === 'win32' ? 'copilot-runtime.exe' : 'copilot-runtime');
 
-/** Written next to the engine once it was checked and unpacked; an engine without it is not used. */
+/** Gravado ao lado do motor depois que ele foi conferido e descompactado; um motor sem isso não é usado. */
 const VERIFIED = '.conferido';
 
 export interface MotorPlace {
-  /** Where downloaded engines are kept: one folder per version and kind of computer. */
+  /** Onde ficam guardados os motores baixados: uma pasta por versão e tipo de computador. */
   cacheDir: string;
   platform?: NodeJS.Platform;
   arch?: string;
 }
 
-/** The engine the person pointed at in Ajustes › Administração (COPILOT_MOTOR): the program, or its folder. */
+/** O motor que a pessoa apontou em Ajustes › Administração (COPILOT_MOTOR): o programa, ou a pasta dele. */
 async function pointed(path: string, platform: NodeJS.Platform): Promise<string> {
   const found = await stat(path).catch(() => null);
   if (found?.isDirectory()) {
@@ -80,7 +80,7 @@ async function pointed(path: string, platform: NodeJS.Platform): Promise<string>
   throw new ConnectError('engine-blocked', `COPILOT_MOTOR does not point at an engine: ${path}`);
 }
 
-/** The engine npm installed next to the app while it is being developed. Never there in the installed app. */
+/** O motor que o npm instalou ao lado do app durante o desenvolvimento. Nunca está lá no app instalado. */
 function besideTheApp(platform: NodeJS.Platform, arch: string): string | null {
   try {
     const require = createRequire(import.meta.url);
@@ -92,11 +92,11 @@ function besideTheApp(platform: NodeJS.Platform, arch: string): string | null {
   }
 }
 
-/** The folder a verified download of this version lives in. */
+/** A pasta em que fica um download conferido desta versão. */
 export const downloadedDir = ({ cacheDir, platform = process.platform, arch = process.arch }: MotorPlace): string =>
   join(cacheDir, MOTOR_VERSION, machine(platform, arch));
 
-/** An engine that is already here, or null when it must be downloaded. */
+/** Um motor que já está aqui, ou null quando é preciso baixar. */
 export async function motorHere(
   place: MotorPlace & { variable?: string; env?: NodeJS.ProcessEnv; lookBesideApp?: boolean },
 ): Promise<string | null> {
@@ -116,14 +116,14 @@ export async function motorHere(
 
 export interface DownloadOptions extends MotorPlace {
   fetch: Fetch;
-  /** 0 to 100, as the download goes. */
+  /** De 0 a 100, conforme o download avança. */
   onProgress?: (percent: number) => void;
   signal?: AbortSignal;
-  /** Only for tests: what to fetch and what it must hash to. */
+  /** Só para os testes: o que baixar e qual hash isso precisa dar. */
   pin?: Pin;
 }
 
-/** Downloads the engine, checks it, unpacks it, and says where the program is. */
+/** Baixa o motor, confere, descompacta e diz onde está o programa. */
 export async function downloadMotor(options: DownloadOptions): Promise<string> {
   const platform = options.platform ?? process.platform;
   const arch = options.arch ?? process.arch;
@@ -147,7 +147,7 @@ export async function downloadMotor(options: DownloadOptions): Promise<string> {
     }
     if (!response.ok || !response.body) throw new ConnectError('engine-download-failed', `the registry answered ${response.status}`);
 
-    // To the disk, hashed on the way, with the progress said now and then.
+    // Para o disco, com o hash calculado no caminho e o progresso dito de tempos em tempos.
     const total = Number(response.headers.get('content-length')) || 0;
     const hash = createHash('sha512');
     let received = 0;
@@ -176,7 +176,7 @@ export async function downloadMotor(options: DownloadOptions): Promise<string> {
     if (!files.includes(runtimeFile(platform))) throw new ConnectError('engine-download-failed', 'the package has no engine in it');
     await writeFile(join(unpacking, VERIFIED), `${pin.integrity}\n`);
 
-    // In its place in a single step; an older, broken attempt goes first.
+    // No lugar, num passo só; uma tentativa anterior, quebrada, sai antes.
     await rm(folder, { recursive: true, force: true });
     await rename(unpacking, folder);
     options.onProgress?.(100);
@@ -187,7 +187,7 @@ export async function downloadMotor(options: DownloadOptions): Promise<string> {
   }
 }
 
-/** The sha512 of a file, as npm writes it. */
+/** O sha512 de um arquivo, do jeito que o npm escreve. */
 export async function integrityOf(file: string): Promise<string> {
   const hash = createHash('sha512');
   for await (const chunk of createReadStream(file)) hash.update(chunk as Buffer);

@@ -8,22 +8,22 @@ import { CONVERSATION_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, conversatio
 import { readGuard } from './read-guard';
 
 /**
- * GitHub Copilot, through the engine the Copilot CLI runs on (Microsoft's
- * Copilot SDK). The engine runs as a program of its own, next to the app,
- * with a folder of its own; it keeps the GitHub sign-in in Windows' own
- * credential store, never in the app's files.
+ * GitHub Copilot, pelo motor em que o Copilot CLI roda (o Copilot SDK da
+ * Microsoft). O motor roda como um programa à parte, ao lado do app, com uma
+ * pasta só dele; ele guarda o login do GitHub no Gerenciador de Credenciais do
+ * próprio Windows, nunca nos arquivos do app.
  *
- * Signing in, in this order: the token kept in Ajustes › Administração; the
- * sign-in the person already has (the GitHub CLI, or an earlier "Conectar");
- * otherwise GitHub's own sign-in in the browser, or a code to type there.
+ * O login, nesta ordem: o token guardado em Ajustes › Administração; o login
+ * que a pessoa já tem (o GitHub CLI, ou um "Conectar" anterior); senão o login
+ * do próprio GitHub no navegador, ou um código para digitar lá.
  *
- * Every session the app opens to ask something can do nothing but answer:
- * no tools, no commands, no files, no memory, no instructions read from
- * anywhere. The pre-validation's session can also look at files, search
- * them and list them, only inside the task's repositories (`read-guard`).
+ * Toda sessão que o app abre para perguntar algo só pode responder: sem
+ * ferramentas, sem comandos, sem arquivos, sem memória, sem instruções lidas
+ * de lugar nenhum. A sessão da pré-validação também pode olhar arquivos,
+ * buscar neles e listá-los, só dentro dos repositórios da tarefa (`read-guard`).
  */
 
-/* ------------------------------------------------- the parts of the SDK used */
+/* --------------------------------------------------- as partes do SDK usadas */
 
 export type LoginStep =
   | { kind: 'open-url'; url: string }
@@ -52,7 +52,7 @@ export interface SessionLike {
   on(type: 'tool.execution_start', handler: (event: { data: { toolName: string; arguments?: unknown; mcpServerName?: string } }) => void): () => void;
   on(type: 'session_limits_exhausted.requested', handler: (event: { data: { requestId: string } }) => void): () => void;
   sendAndWait(options: { prompt: string; responseSchema?: Record<string, unknown> }, timeout?: number): Promise<{ data?: { content?: string } } | undefined>;
-  /** Stops what the session is doing: waiting for an answer does not. */
+  /** Para o que a sessão está fazendo, coisa que esperar a resposta não faz. */
   abort(): Promise<void>;
   disconnect(): Promise<void>;
 }
@@ -67,11 +67,11 @@ export interface ClientLike {
 }
 
 export interface ClientSettings {
-  /** The engine program. */
+  /** O programa do motor. */
   path: string;
-  /** The engine's own folder (its COPILOT_HOME). */
+  /** A pasta do próprio motor (o COPILOT_HOME dele). */
   home: string;
-  /** The environment it runs with: the person's, without any token in it. */
+  /** O ambiente em que ele roda: o da pessoa, sem nenhum token. */
   env: Record<string, string>;
   token?: string;
   resolveProxy?: (url: string) => Promise<string | undefined>;
@@ -80,7 +80,7 @@ export interface ClientSettings {
 
 export type ClientMaker = (settings: ClientSettings) => Promise<ClientLike>;
 
-/** The real one: the SDK, loaded only when the AI is first used. */
+/** O de verdade: o SDK, carregado só quando a IA é usada pela primeira vez. */
 export const makeSdkClient: ClientMaker = async (settings) => {
   const { CopilotClient, RuntimeConnection } = await import('@microsoft/copilot-sdk');
   const client = new CopilotClient({
@@ -99,14 +99,14 @@ export const makeSdkClient: ClientMaker = async (settings) => {
   return client as unknown as ClientLike;
 };
 
-/* ------------------------------------------------------------------ rules */
+/* ----------------------------------------------------------------- regras */
 
-/** Variables that carry a GitHub token: the engine must not pick one up from the person's own environment. */
+/** Variáveis que levam um token do GitHub: o motor não pode pegar um do ambiente da própria pessoa. */
 const TOKEN_VARIABLES = ['GH_TOKEN', 'GITHUB_TOKEN', 'COPILOT_GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN', 'COPILOT_SDK_AUTH_TOKEN'];
-/** Variables that would change how the engine itself starts. */
+/** Variáveis que mudariam o jeito como o próprio motor inicia. */
 const STARTUP_VARIABLES = ['NODE_OPTIONS', 'ELECTRON_RUN_AS_NODE', 'COPILOT_HOME', 'COPILOT_CLI_PATH'];
 
-/** The environment the engine runs with. */
+/** O ambiente em que o motor roda. */
 export function engineEnv(env: NodeJS.ProcessEnv, githubHost?: string): Record<string, string> {
   const clean: Record<string, string> = {};
   for (const [name, value] of Object.entries(env)) {
@@ -119,7 +119,7 @@ export function engineEnv(env: NodeJS.ProcessEnv, githubHost?: string): Record<s
   return clean;
 }
 
-/** What went wrong, as the person is told: the company's rule, a missing licence, the network. */
+/** O que deu errado, do jeito que é dito à pessoa: a regra da empresa, a falta de licença, a rede. */
 export function copilotProblem(error: unknown): ConnectError {
   if (error instanceof ConnectError) return error;
   const message = String((error as Error)?.message ?? error);
@@ -130,14 +130,14 @@ export function copilotProblem(error: unknown): ConnectError {
   return new ConnectError('unexpected', message.slice(0, 300));
 }
 
-/** How the engine got in, in the app's words. */
+/** Como o motor entrou, nas palavras do app. */
 export function methodOf(authType: string | undefined, hasToken: boolean): ConnectionMethod {
   if (hasToken || authType === 'token' || authType === 'env' || authType === 'api-key' || authType === 'copilot-api-token') return 'token';
   if (authType === 'gh-cli') return 'gh';
   return 'github';
 }
 
-/** The safest session there is: it can only answer. */
+/** A sessão mais segura que existe: ela só pode responder. */
 export function quietSession(workingDirectory: string): Record<string, unknown> {
   return {
     workingDirectory,
@@ -154,12 +154,12 @@ export function quietSession(workingDirectory: string): Record<string, unknown> 
   };
 }
 
-/** What a pre-validation may use: look at a file, search inside files, list files by name. Nothing that writes or runs. */
+/** O que a pré-validação pode usar: ver um arquivo, buscar em arquivos, listar arquivos pelo nome. Nada que grave ou rode. */
 export const READ_TOOLS: readonly string[] = ['view', 'grep', 'glob'];
 
 /**
- * The session a pre-validation reads in: the safest one, plus the three read
- * tools, the other repositories, and the guard every read goes through.
+ * A sessão em que uma pré-validação lê: a mais segura, mais as três ferramentas
+ * de leitura, os outros repositórios e o guarda por onde passa toda leitura.
  */
 export function readOnlySession(
   roots: readonly string[],
@@ -169,18 +169,18 @@ export function readOnlySession(
   return {
     ...quietSession(first),
     ...(options.model && options.model !== 'auto' ? { model: options.model } : {}),
-    // Nothing on the computer tells the session how to behave: no config files read from the folders.
+    // Nada no computador diz à sessão como se comportar: nenhum arquivo de configuração é lido das pastas.
     enableConfigDiscovery: false,
     tools: { availableTools: READ_TOOLS.map((name) => `builtin:${name}`) },
     filesystem: { additionalDirectories: others },
-    // No helper agents: they would bring tools of their own.
+    // Sem agentes ajudantes: eles trariam ferramentas próprias.
     agents: { localDiscoveryOnly: true, includedBuiltinAgents: [] },
     permissions: { onRequest: options.onRequest },
     execution: { limits: { maxAiCredits: Math.max(MIN_CREDITS, options.maxCredits) } },
   };
 }
 
-/** "Lendo portal-api/src/Pedidos…": what is being read, said with the repository's name, never a full path. */
+/** "Lendo portal-api/src/Pedidos…": o que está sendo lido, dito com o nome do repositório, nunca um caminho completo. */
 export function readingNow(args: unknown, roots: readonly string[], names: readonly string[]): string {
   const record = typeof args === 'object' && args !== null ? (args as Record<string, unknown>) : {};
   const given = ['path', 'file', 'filePath', 'directory', 'dir', 'cwd'].map((key) => record[key]).find((value): value is string => typeof value === 'string');
@@ -196,7 +196,7 @@ export function readingNow(args: unknown, roots: readonly string[], names: reado
   return 'Lendo o código…';
 }
 
-/** The answer "Testar IA" asks for: it proves the model answered, and costs almost nothing. */
+/** A resposta que o "Testar IA" pede: prova que o modelo respondeu e quase não custa nada. */
 const TEST_SCHEMA = {
   type: 'object',
   properties: { ok: { type: 'boolean' } },
@@ -204,39 +204,39 @@ const TEST_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-/** The engine refuses a lower ceiling. */
+/** O motor recusa um teto menor. */
 const MIN_CREDITS = 30;
 const LOGIN_TIMEOUT_MS = 10 * 60_000;
 const TEST_TIMEOUT_MS = 90_000;
-/** Reading one request; the engine's own wait, a little longer than the one in `engine/connected`. */
+/** Ler um pedido; a espera do próprio motor, um pouco maior que a de `engine/connected`. */
 const ORGANIZE_TIMEOUT_MS = 100_000;
-/** Reading a task's code; a little longer than the engine's own limit of six minutes, which stops it first. */
+/** Ler o código de uma tarefa; um pouco mais que o limite de seis minutos do próprio motor, que para antes. */
 const PREVALIDATION_TIMEOUT_MS = 390_000;
 
 const stopped = (): Error => Object.assign(new Error('stopped'), { name: 'AbortError' });
 
-/* ---------------------------------------------------------------- service */
+/* ---------------------------------------------------------------- serviço */
 
 export interface CopilotOptions {
-  /** Where the engine is; downloads it (saying how far it got) when it is not here yet. */
+  /** Onde está o motor; baixa-o (dizendo até onde chegou) quando ele ainda não está aqui. */
   motor(step: StepReporter, signal: AbortSignal): Promise<string>;
-  /** The engine's own folder. */
+  /** A pasta do próprio motor. */
   home: string;
   token(): string | undefined;
   githubHost(): string | undefined;
   model(): string | undefined;
-  /** Opens GitHub's sign-in page in the person's browser. */
+  /** Abre a página de login do GitHub no navegador da pessoa. */
   openUrl(url: string): void;
   resolveProxy?: (url: string) => Promise<string | undefined>;
   proxyLogin?: () => { username: string; password: string } | undefined;
   env?: NodeJS.ProcessEnv;
   makeClient?: ClientMaker;
-  /** Told what happened, for the diagnostics. Never a token, an address with a code, or what the AI read. */
+  /** Fica sabendo o que aconteceu, para o diagnóstico. Nunca um token, um endereço com código ou o que a IA leu. */
   note?: (what: string, detail?: Record<string, unknown>) => void;
 }
 
 export interface CopilotService extends AiService {
-  /** Stops the engine: the app is closing. */
+  /** Para o motor: o app está fechando. */
   dispose(): Promise<void>;
 }
 
@@ -245,7 +245,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
   const note = options.note ?? (() => undefined);
   let current: { key: string; client: ClientLike } | null = null;
 
-  /** The engine running with what the variables say now; started again when they changed. */
+  /** O motor rodando com o que as variáveis dizem agora; iniciado de novo quando elas mudaram. */
   async function clientFor(path: string): Promise<ClientLike> {
     const token = options.token();
     const host = options.githubHost();
@@ -267,7 +267,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
     } catch (error) {
       note('copilot engine did not start', { error: String((error as Error)?.message ?? error) });
       await client.stop().catch(() => undefined);
-      // It would not even start: an antivirus, a company rule, a damaged download.
+      // Nem chegou a iniciar: um antivírus, uma regra da empresa, um download corrompido.
       throw new ConnectError('engine-blocked', String((error as Error)?.message ?? error).slice(0, 300));
     }
     current = { key, client };
@@ -280,31 +280,31 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
     await running?.client.stop().catch(() => undefined);
   }
 
-  /** A session that can only answer, in an empty folder of the engine's own. */
+  /** Uma sessão que só pode responder, numa pasta vazia do próprio motor. */
   async function quiet(client: ClientLike, extra: Record<string, unknown> = {}): Promise<SessionLike> {
     const folder = join(options.home, 'vazio');
     await mkdir(folder, { recursive: true });
     return client.createSession({ ...quietSession(folder), ...extra });
   }
 
-  /** GitHub's own sign-in: a page in the browser, or a code to type there. */
+  /** O login do próprio GitHub: uma página no navegador, ou um código para digitar lá. */
   async function logIn(client: ClientLike, step: StepReporter, signal: AbortSignal, deviceCode: boolean): Promise<void> {
     const session = await quiet(client);
     const host = options.githubHost();
     const login = session.rpc.accounts.login;
     let flowId: string | null = null;
-    // Stopped by the person, or given up on after a while: either way GitHub is told, and nothing waits any longer.
+    // Parado pela pessoa, ou abandonado depois de um tempo: nos dois casos o GitHub fica sabendo, e nada espera mais.
     const stopped = AbortSignal.any([signal, AbortSignal.timeout(LOGIN_TIMEOUT_MS)]);
     const onStop = (): void => {
       if (flowId) void login.cancel({ flowId }).catch(() => undefined);
     };
     stopped.addEventListener('abort', onStop, { once: true });
-    /** Waits for the engine, unless the sign-in is stopped first. */
+    /** Espera o motor, a não ser que o login seja parado antes. */
     const until = <T>(work: Promise<T>): Promise<T> =>
       new Promise<T>((resolve, reject) => {
         const quit = (): void => reject(signal.aborted ? Object.assign(new Error('stopped'), { name: 'AbortError' }) : new ConnectError('github-login-failed', 'the sign-in took too long'));
         if (stopped.aborted) {
-          // What the engine answers afterwards no longer matters, but it must not go unanswered.
+          // O que o motor responder depois não importa mais, mas a resposta não pode ficar sem quem a receba.
           work.catch(() => undefined);
           return quit();
         }
@@ -353,7 +353,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
               next = await advance(accounts[0].selectionId);
               break;
             }
-            // Windows' credential store was not there to keep the sign-in, and the app will not keep it in plain text.
+            // O Gerenciador de Credenciais do Windows não estava lá para guardar o login, e o app não o guarda em texto puro.
             throw new ConnectError('github-login-failed', status);
           }
           case 'error':
@@ -371,9 +371,9 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
   }
 
   /**
-   * The engine running and signed in, without asking the person anything:
-   * after the app opens again, "Testar IA" starts it by itself. A sign-in
-   * that is gone is said as such, so "Conectar de novo" is what is offered.
+   * O motor rodando e com login feito, sem perguntar nada à pessoa: depois
+   * que o app abre de novo, o "Testar IA" o inicia sozinho. Um login que se
+   * perdeu é dito como tal, para que o oferecido seja "Conectar de novo".
    */
   async function ready(): Promise<ClientLike> {
     if (current) return current.client;
@@ -385,7 +385,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
     return client;
   }
 
-  /** Signed in is not enough: the person needs a Copilot licence, and the company must allow the CLI. */
+  /** Ter feito login não basta: a pessoa precisa de uma licença do Copilot, e a empresa precisa liberar o CLI. */
   async function checkAllowed(client: ClientLike): Promise<void> {
     let models: Awaited<ReturnType<ClientLike['listModels']>>;
     try {
@@ -397,9 +397,9 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
   }
 
   /**
-   * One question with a strict answer, in a quiet session with no tools: the
-   * organizer's and the Conversa's. What was asked and answered stays out of
-   * the diagnostics; only the credits and the model are noted.
+   * Uma pergunta com resposta estrita, numa sessão quieta e sem ferramentas: a
+   * do organizador e a da Conversa. O que foi perguntado e respondido fica fora
+   * do diagnóstico; só os créditos e o modelo são anotados.
    */
   async function quietAnswer(
     ask: { prompt: string; schema: unknown; model: string; what: 'organize' | 'conversation' },
@@ -423,18 +423,18 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
       credits += (event.data.copilotUsage?.totalNanoAiu ?? 0) / 1e9;
       if (event.data.model) used = event.data.model;
     });
-    // Waiting for the answer does not stop the work: the session itself is told to stop.
+    // Deixar de esperar a resposta não para o trabalho: a própria sessão recebe a ordem de parar.
     const onStop = (): void => void session.abort().catch(() => undefined);
     signal.addEventListener('abort', onStop, { once: true });
     try {
-      // Cancelled while the session was being made: nothing is sent, and the session is told to stop all the same.
+      // Cancelado enquanto a sessão era criada: nada é enviado, e a sessão recebe a ordem de parar mesmo assim.
       if (signal.aborted) {
         onStop();
         throw stopped();
       }
       const answer = await session.sendAndWait({ prompt: ask.prompt, responseSchema: ask.schema as Record<string, unknown> }, ORGANIZE_TIMEOUT_MS);
       if (signal.aborted) throw stopped();
-      // What was said and what the AI answered stay out of the diagnostics.
+      // O que foi dito e o que a IA respondeu ficam fora do diagnóstico.
       note(ask.what === 'organize' ? 'copilot organized a request' : 'copilot read an answer of the Conversa', { model: used || 'auto', credits });
       return { answer: answer?.data?.content ?? '', credits, model: used || 'auto' };
     } catch (error) {
@@ -460,7 +460,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
         let status = await client.getAuthStatus();
         note('copilot sign-in status', { signedIn: status.isAuthenticated, authType: status.authType ?? '', message: status.statusMessage ?? '' });
         if (!status.isAuthenticated) {
-          // A token that does not get in is the token's problem; asking for a sign-in would not fix it.
+          // Um token que não entra é problema do token; pedir um login não resolveria.
           if (options.token()) throw new ConnectError('token-invalid', status.statusMessage?.slice(0, 300));
           await logIn(client, step, signal, Boolean(deviceCode));
           status = await client.getAuthStatus();
@@ -525,7 +525,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
 
     async prevalidate(input: PrevalidationInput, progress, signal) {
       if (signal.aborted) throw stopped();
-      // The folders as they really are on disk; one that is gone means there is no code to read.
+      // As pastas como de fato estão no disco; uma que sumiu quer dizer que não há código para ler.
       const roots: string[] = [];
       for (const repository of input.repositories) {
         const real = await realpath(repository.path).catch(() => null);
@@ -564,7 +564,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
           if (event.data.model) used = event.data.model;
         }),
         session.on('tool.execution_start', (event) => {
-          // Only the three read tools were offered; anything else means the session is not what it should be.
+          // Só as três ferramentas de leitura foram oferecidas; qualquer outra indica que a sessão não é o que deveria ser.
           if (!READ_TOOLS.includes(event.data.toolName) || event.data.mcpServerName) {
             outOfBounds = true;
             note('copilot used a tool it was not given', { tool: event.data.toolName });
@@ -574,7 +574,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
           progress(readingNow(event.data.arguments, roots, names));
         }),
         session.on('session_limits_exhausted.requested', (event) => {
-          // The ceiling is the person's: it is never raised from here.
+          // O teto é da pessoa: nunca é aumentado daqui.
           overLimit = true;
           void session.rpc.ui?.handlePendingSessionLimitsExhausted({ requestId: event.data.requestId, response: { action: 'cancel' } }).catch(() => undefined);
         }),
@@ -595,7 +595,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
         if (overLimit) throw new PrevalidationError('over-limit', undefined, credits);
         const read = readPrevalidationAnswer(answer?.data?.content ?? '', input);
         if (!read) throw new PrevalidationError('unreadable-answer', undefined, credits);
-        // What the code says and what the AI answered stay out of the diagnostics.
+        // O que o código diz e o que a IA respondeu ficam fora do diagnóstico.
         note('copilot pre-validated a task', { model: used || 'auto', credits, findings: read.findings.length });
         return { ...read, credits, model: used || 'auto' };
       } catch (error) {
@@ -615,7 +615,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
     },
 
     async signOut() {
-      // The sign-in stays in Windows' credential store, for the next "Conectar"; the engine stops.
+      // O login fica no Gerenciador de Credenciais do Windows, para o próximo "Conectar"; o motor para.
       await stop();
     },
 

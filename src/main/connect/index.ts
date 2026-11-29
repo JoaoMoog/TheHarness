@@ -31,15 +31,15 @@ import { forkVoice } from '../voice/utility';
 import type { Secrets } from './secrets';
 
 /**
- * The real Azure DevOps, repositories and AI, as the engine asks for them.
+ * O Azure DevOps, os repositórios e a IA de verdade, do jeito que o motor os pede.
  *
- * Requests go through a session of their own, which follows the proxy and
- * the certificates Windows knows. When the person keeps a proxy in
- * Ajustes › Administração (HTTPS_PROXY), that one is used instead, with its
- * user and password answered here, never written down.
+ * Os pedidos passam por uma sessão só deles, que segue o proxy e os
+ * certificados que o Windows conhece. Quando a pessoa guarda um proxy em
+ * Ajustes › Administração (HTTPS_PROXY), é ele que é usado, com o usuário e a
+ * senha dele respondidos aqui, nunca anotados.
  */
 
-/** The proxy kept in Ajustes › Administração, split into what Chromium takes and the sign-in it may need. */
+/** O proxy guardado em Ajustes › Administração, separado no que o Chromium aceita e no login de que ele pode precisar. */
 function proxyOf(value: string | undefined): { rules: string; username?: string; password?: string } | null {
   if (!value) return null;
   try {
@@ -53,36 +53,36 @@ function proxyOf(value: string | undefined): { rules: string; username?: string;
   }
 }
 
-/** Started services that must stop when the app closes. */
+/** Serviços iniciados que precisam parar quando o app fecha. */
 let copilot: CopilotService | null = null;
 
 /**
- * Under test, with HARNESS_FAKE_AI=1, a pretend AI answers instead of
- * GitHub's, so the flows that need one can be followed without an account.
+ * Nos testes, com HARNESS_FAKE_AI=1, uma IA de mentira responde no lugar da
+ * do GitHub, para dar para seguir sem conta os fluxos que precisam de uma.
  */
 const isTest = process.env['HARNESS_TEST'] === '1';
 const pretendAi = isTest && process.env['HARNESS_FAKE_AI'] === '1';
-/** And with HARNESS_FAKE_LOCAL_AI=1, a pretend local AI with both models, instead of the real one. */
+/** E com HARNESS_FAKE_LOCAL_AI=1, uma IA local de mentira com os dois modelos, no lugar da de verdade. */
 const pretendLocalAi = isTest && process.env['HARNESS_FAKE_LOCAL_AI'] === '1';
 /**
- * And with HARNESS_FAKE_VOICE_ENGINE=1, the voice's real process with a
- * stand-in engine, which answers HARNESS_FAKE_VOICE_TEXT and how much sound it got.
+ * E com HARNESS_FAKE_VOICE_ENGINE=1, o processo de verdade da voz com um motor
+ * de mentira, que responde HARNESS_FAKE_VOICE_TEXT e quanto som recebeu.
  */
 const pretendVoiceEngine = isTest && process.env['HARNESS_FAKE_VOICE_ENGINE'] === '1';
 
-/** Each part of the local AI's file, as Administração names it. */
+/** Cada parte do arquivo da IA local, com o nome que a Administração dá a ela. */
 const LOCAL_AI_VARIABLE: Readonly<Record<LocalAiPurpose, string>> = { search: 'IA_LOCAL_BUSCA', gardener: 'IA_LOCAL_MODELO', voice: 'IA_LOCAL_VOZ' };
 
-/** Where the app's own files are: installed, or in the repository while developing. */
+/** Onde ficam os arquivos do próprio app: instalado, ou no repositório durante o desenvolvimento. */
 const appFiles = () => ({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, appPath: app.getAppPath() });
-/** The tests point Microsoft's sign-in and Graph at stand-ins on this computer. */
+/** Os testes apontam o login da Microsoft e o Graph para versões de mentira neste computador. */
 const m365Authority = (isTest && process.env['HARNESS_M365_AUTHORITY']) || undefined;
 const graphUrl = (isTest && process.env['HARNESS_GRAPH_URL']) || undefined;
 
-/** Stops the AI engine; call when the app is closing. */
+/** Para o motor da IA; chame quando o app estiver fechando. */
 export const stopServices = (): Promise<void> => copilot?.dispose() ?? Promise.resolve();
 
-/** A value from Ajustes › Administração, as it is now. */
+/** Um valor de Ajustes › Administração, como está agora. */
 const variable = (name: string): string | undefined => {
   try {
     return variableValue(data().getSnapshot().variables, name);
@@ -92,9 +92,10 @@ const variable = (name: string): string | undefined => {
 };
 
 /**
- * The local AI's files, chosen by the person in the system's window. Under
- * test, HARNESS_PICK_FILES (a JSON list of paths) stands in for the window,
- * and HARNESS_LOCAL_AI_CATALOG for the catalog (the tests' tiny model).
+ * Os arquivos da IA local, escolhidos pela pessoa na janela do sistema
+ * operacional. Nos testes, HARNESS_PICK_FILES (uma lista JSON de caminhos) faz
+ * o papel da janela, e HARNESS_LOCAL_AI_CATALOG o do catálogo (o modelo
+ * minúsculo dos testes).
  */
 async function pickModelFiles(): Promise<string[]> {
   const given = isTest ? process.env['HARNESS_PICK_FILES'] : undefined;
@@ -114,7 +115,7 @@ function testCatalog(): ModelCatalog | undefined {
   return path ? (JSON.parse(readFileSync(path, 'utf8')) as ModelCatalog) : undefined;
 }
 
-/** Under test no browser opens: the address is written down for the test to read. */
+/** Nos testes, nenhum navegador abre: o endereço é anotado para o teste ler. */
 async function openInBrowser(url: string): Promise<void> {
   if (process.env['HARNESS_TEST'] === '1') {
     await mkdir(dataDir(), { recursive: true });
@@ -128,7 +129,7 @@ export function createServices(secrets: Secrets | null): Services {
   const connect = session.fromPartition('conexoes');
   let proxyApplied: string | undefined;
 
-  /** Puts the kept proxy in place before a request, when it changed. */
+  /** Põe o proxy guardado em uso antes de um pedido, quando ele mudou. */
   async function followProxy(): Promise<void> {
     const kept = secrets?.get('HTTPS_PROXY');
     if (kept === proxyApplied) return;
@@ -137,7 +138,7 @@ export function createServices(secrets: Secrets | null): Services {
     await connect.setProxy(proxy ? { proxyRules: proxy.rules } : { mode: 'system' });
   }
 
-  // A proxy that asks who is there gets the user and password kept with it.
+  // Um proxy que pergunta quem está aí recebe o usuário e a senha guardados com ele.
   app.on('login', (event, _webContents, details, authInfo, callback) => {
     const proxy = proxyOf(secrets?.get('HTTPS_PROXY'));
     if (!authInfo.isProxy || !proxy?.username) return;
@@ -155,7 +156,7 @@ export function createServices(secrets: Secrets | null): Services {
     onResponse: ({ url, status, error, ms }) => note('azure devops', { url: maskUrl(url), ...(status ? { status } : {}), ...(error ? { error } : {}), ms }),
   });
 
-  /** The Azure CLI, with what it did written down: the command, how it ended and its last words. Never what it printed. */
+  /** O Azure CLI, com o que ele fez anotado: o comando, como terminou e as últimas palavras dele. Nunca o que ele imprimiu. */
   const runNoted: Runner = async (command, args, runOptions) => {
     const started = Date.now();
     try {
@@ -181,7 +182,7 @@ export function createServices(secrets: Secrets | null): Services {
     githubHost: () => variable('GITHUB_HOST'),
     model: () => variable('COPILOT_MODELO'),
     openUrl: (url) => void openInBrowser(url).catch(() => undefined),
-    // The engine asks the app which proxy to use: the one kept in Administração, or the one Windows uses.
+    // O motor pergunta ao app qual proxy usar: o guardado em Administração, ou o que o Windows usa.
     async resolveProxy(url) {
       const kept = proxyOf(secrets?.get('HTTPS_PROXY'));
       if (kept) return `PROXY ${kept.rules.replace(/^[a-z]+:\/\//, '')}`;
@@ -221,7 +222,7 @@ export function createServices(secrets: Secrets | null): Services {
       },
       note: ({ url, ...rest }) => note('microsoft 365', { url: maskUrl(String(url)), ...rest }),
     }),
-    // The local AI: its files in a folder of their own, its models in a process of their own.
+    // A IA local: os arquivos numa pasta só deles, os modelos num processo à parte.
     localAi: pretendLocalAi
       ? createFakeServices({ delayMs: 50, projects: () => [], localAi: { search: true, gardener: true } }).localAi
       : createLocalAiService({
@@ -229,11 +230,11 @@ export function createServices(secrets: Secrets | null): Services {
           variable: (purpose) => variable(LOCAL_AI_VARIABLE[purpose]),
           pickFiles: pickModelFiles,
           fork: () => forkLocalAi(),
-          // Made from the notes, next to them; never in the backups, and made again when missing.
+          // Feito a partir das notas, ao lado delas; nunca nas cópias de segurança, e refeito quando falta.
           vectorsFile: () => join(dataDir(), 'cerebro', '.indice', 'vetores.json'),
           catalog: testCatalog(),
         }),
-    // The voice: the speech model is one of the local AI's files; it runs in a process of its own.
+    // A voz: o modelo de voz é um dos arquivos da IA local; ela roda num processo à parte.
     voice: createVoiceService({
       async model() {
         const here = await modelHere('voice', { dir: localAiDir(), variable: variable(LOCAL_AI_VARIABLE.voice), catalog: testCatalog() });
@@ -248,7 +249,7 @@ export function createServices(secrets: Secrets | null): Services {
       testClip: () => voiceResource('teste.wav', appFiles()),
       threads: voiceThreads(cpus().length),
     }),
-    // HARNESS_FAKE_AI_MS: how long each pretend step takes, for a test that needs time in between.
+    // HARNESS_FAKE_AI_MS: quanto tempo leva cada passo de mentira, para um teste que precisa de tempo entre eles.
     ai: pretendAi ? createFakeServices({ delayMs: Number(process.env['HARNESS_FAKE_AI_MS']) || 300, projects: () => [] }).ai : copilot,
   };
 }

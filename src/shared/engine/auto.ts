@@ -17,17 +17,16 @@ import { ConnectError, isAbort } from './services';
 import type { OrganizeAnswer, Services } from './services';
 
 /**
- * Automático: what arrives becomes a task with no click. A request is read by
- * the AI (or by simple rules, when the AI is not there or the day's credits
- * are spent), becomes a task, and the task's code is read when it can be.
- * "Virar tarefa" does exactly the same with one click, whether Automático is
- * on or not.
+ * Automático: o que chega vira tarefa sem nenhum clique. Um pedido é lido pela
+ * IA (ou por regras simples, quando a IA não está lá ou os créditos do dia
+ * acabaram), vira tarefa, e o código da tarefa é lido quando dá. "Virar tarefa"
+ * faz exatamente o mesmo com um clique, com o Automático ligado ou não.
  *
- * Two lines, one thing at a time in each: reading requests (seconds), and
- * reading the code of tasks Automático made (minutes), so a long reading
- * never holds up the next request. Every answer is checked against the
- * picture as it is when it arrives: what was discarded, filed or changed in
- * the meantime is left as the person left it.
+ * Duas filas, uma coisa por vez em cada: ler pedidos (segundos) e ler o código
+ * das tarefas que o Automático criou (minutos), para que uma leitura longa nunca
+ * segure o próximo pedido. Toda resposta é conferida com o retrato do jeito que
+ * ele está quando ela chega: o que foi descartado, virou pendência ou mudou
+ * nesse meio-tempo fica como a pessoa deixou.
  */
 
 export interface AutoHost {
@@ -35,41 +34,41 @@ export interface AutoHost {
   write(next: Snapshot): void;
   context(): ChangeContext;
   services: Services;
-  /** The pre-validation: Automático starts it and waits for it to end. */
+  /** A pré-validação: o Automático a inicia e espera que ela termine. */
   connected: Pick<ConnectedActions, 'beginPrevalidation' | 'cancelPrevalidation'>;
 }
 
 export type AutoActions = Pick<HarnessApi, 'makeTask' | 'undoTask' | 'editTask'> & {
-  /** A request arrived: picked from the screen, pasted or written. Automático takes it, when it is on. */
+  /** Chegou um pedido: pego da tela, colado ou escrito. O Automático o pega, quando está ligado. */
   received(inboxId: string): void;
-  /** A request changed: one that only had a print and now has words can be taken. `before` is how it was. */
+  /** Um pedido mudou: um que só tinha um print e agora tem palavras pode ser pego. `before` é como ele era. */
   edited(inboxId: string, before: InboxItem | undefined): void;
-  /** Cards that just arrived from Azure, as tasks: with Automático on, their code is read too. */
+  /** Cards que acabaram de chegar do Azure, como tarefas: com o Automático ligado, o código deles também é lido. */
   cardsArrived(taskIds: string[]): void;
-  /** Connections or settings changed: what was waiting may go on now. */
+  /** As conexões ou os ajustes mudaram: o que estava esperando pode seguir agora. */
   kick(): void;
-  /** At start: picks up what was in line when the app closed. */
+  /** Na abertura: retoma o que estava na fila quando o app fechou. */
   resume(): void;
   dispose(): void;
 };
 
-/** Why a reading was stopped when the person chose "Criar sem a IA" while it went on. */
+/** Por que uma leitura foi parada quando a pessoa escolheu "Criar sem a IA" no meio dela. */
 const TOOK_OVER = 'took-over';
 
 export function autoActions(host: AutoHost): AutoActions {
   const { read, write, services } = host;
   const now = (): Date => new Date(host.context().now);
   let disposed = false;
-  /** The request Automático is reading now, and how to stop that reading. */
+  /** O pedido que o Automático está lendo agora, e como parar essa leitura. */
   let organizing: { inboxId: string; controller: AbortController; done: Promise<Task | null> } | null = null;
-  /** Requests being read because the person clicked "Virar tarefa": a click does not wait in line. */
+  /** Pedidos sendo lidos porque a pessoa clicou em "Virar tarefa": um clique não espera na fila. */
   const clicked = new Map<string, { controller: AbortController; done: Promise<Task | null> }>();
-  /** The task whose code Automático is reading now. */
+  /** A tarefa cujo código o Automático está lendo agora. */
   let reading: string | null = null;
 
   /**
-   * What the message said that is worth remembering goes to the second
-   * brain's judge, saying who said it, when the person allows it.
+   * O que a mensagem disse que vale a pena lembrar vai para o juiz do Cérebro,
+   * dizendo quem disse, quando a pessoa permite.
    */
   function learnFromMessage(organized: Organized | null, from: { by?: string; taskId: string; systemId?: string }): void {
     const ideas = organized && organized.kind !== 'not-a-request' ? organized.remember : undefined;
@@ -80,15 +79,15 @@ export function autoActions(host: AutoHost): AutoActions {
 
   const requestOf = (inboxId: string): InboxItem | undefined => read().inbox.find((item) => item.id === inboxId);
   const taskOf = (taskId: string): Task | undefined => read().tasks.find((task) => task.id === taskId);
-  /** The AI can be asked now: there is a service, Copilot is connected and nothing is wrong with it. */
+  /** Dá para perguntar à IA agora: há um serviço, o Copilot está conectado e não há nada de errado com ele. */
   const aiReady = (snapshot: Snapshot): boolean => Boolean(services.ai) && snapshot.features.organize;
 
-  /* ---------------------------------------------------- reading requests */
+  /* ------------------------------------------------------- lendo pedidos */
 
   /**
-   * Asks the AI about a request. `organized` is `null` when the AI was not
-   * asked, could not answer, or was stopped; `paused` when what stopped it is
-   * the connection, which the person has to fix.
+   * Pergunta à IA sobre um pedido. `organized` é `null` quando a IA não foi
+   * perguntada, não conseguiu responder ou foi parada; `paused`, quando o que a
+   * parou foi a conexão, que a pessoa precisa consertar.
    */
   async function askAi(
     item: InboxItem,
@@ -96,7 +95,7 @@ export function autoActions(host: AutoHost): AutoActions {
     signal: AbortSignal,
   ): Promise<{ organized: Organized | null; credits: number; paused?: boolean }> {
     const snapshot = read();
-    // Automático spends only what fits in the day; a click is the person asking.
+    // O Automático só gasta o que cabe no dia; um clique é a própria pessoa pedindo.
     if (!services.ai || !aiReady(snapshot) || (automatic && !canAfford(snapshot, ORGANIZE_CREDITS, now()))) return { organized: null, credits: 0 };
     let answered: OrganizeAnswer;
     try {
@@ -105,7 +104,7 @@ export function autoActions(host: AutoHost): AutoActions {
     } catch (error) {
       if (signal.aborted || isAbort(error)) return { organized: null, credits: 0 };
       if (error instanceof ConnectError && CONNECTION_PROBLEMS.has(error.kind)) {
-        // The connection shows what is wrong; until it is fixed, the features that need it stay off.
+        // A conexão mostra o que está errado; até isso ser consertado, os recursos que precisam dela ficam desligados.
         const current = connected.connectionOf(read(), 'copilot');
         write(
           connected.patchConnection(read(), 'copilot', {
@@ -117,7 +116,7 @@ export function autoActions(host: AutoHost): AutoActions {
         );
         return { organized: null, credits: 0, paused: true };
       }
-      // No network, or it took too long: the simple rules write the task.
+      // Sem rede, ou demorou demais: as regras simples escrevem a tarefa.
       return { organized: null, credits: 0 };
     }
     const latest = read();
@@ -125,7 +124,7 @@ export function autoActions(host: AutoHost): AutoActions {
     return { organized: readOrganizeAnswer(answered.answer, latest, still, now()), credits: answered.credits };
   }
 
-  /** Adds what reading a request cost: to the month, and to the day when Automático did it. */
+  /** Soma o que custou ler um pedido: ao mês, e ao dia quando foi o Automático. */
   function spend(credits: number, automatic: boolean): void {
     if (credits <= 0) return;
     const snapshot = read();
@@ -134,9 +133,9 @@ export function autoActions(host: AutoHost): AutoActions {
   }
 
   /**
-   * Turns one request into a task (or files it, or leaves it, when Automático
-   * found it is not new work). Never throws: a request it cannot handle stays
-   * in the inbox, saying why.
+   * Transforma um pedido em tarefa (ou o põe como pendência, ou o deixa, quando
+   * o Automático viu que não é trabalho novo). Nunca lança erro: um pedido que
+   * ele não consegue tratar fica na Caixa de entrada, dizendo por quê.
    */
   async function handle(inboxId: string, controller: AbortController, { withoutAi = false }: { withoutAi?: boolean } = {}): Promise<Task | null> {
     const item = requestOf(inboxId);
@@ -144,20 +143,20 @@ export function autoActions(host: AutoHost): AutoActions {
     const byAutomatic = item.auto?.trigger !== 'click';
     write(auto.markOrganizing(read(), inboxId, host.context().now));
 
-    // A draft kept from before (a task that was undone, with what the person corrected) is used as it is: the AI is not asked again.
+    // Um rascunho guardado de antes (uma tarefa desfeita, com o que a pessoa corrigiu) é usado como está: a IA não é perguntada de novo.
     const { organized, credits, paused } =
       withoutAi || item.suggestion ? { organized: null, credits: 0 } : await askAi(item, byAutomatic, controller.signal);
     spend(credits, byAutomatic);
     if (disposed) return null;
-    // "Criar sem a IA" while the AI was still reading it: from here on it is the person's click.
+    // "Criar sem a IA" enquanto a IA ainda o lia: daqui em diante é o clique da pessoa.
     const tookOver = controller.signal.aborted && controller.signal.reason === TOOK_OVER;
     const automatic = byAutomatic && !tookOver;
     const latest = read();
     const still = latest.inbox.find((candidate) => candidate.id === inboxId);
-    // Discarded, or filed by hand, while it was being read.
+    // Descartado, ou posto como pendência à mão, enquanto era lido.
     if (!still) return null;
     if (automatic && paused) {
-      // The connection needs the person: the request waits for the AI to come back, instead of the simple rules.
+      // A conexão precisa da pessoa: o pedido espera a IA voltar, em vez de ir para as regras simples.
       write(auto.backInLine(latest, inboxId, host.context().now));
       return null;
     }
@@ -167,7 +166,7 @@ export function autoActions(host: AutoHost): AutoActions {
       return null;
     }
     if (automatic && organized?.kind === 'follow-up' && latest.tasks.some((task) => task.id === organized.taskId)) {
-      // It belongs to a task under way: it is filed under it, as the person would have.
+      // Ele é de uma tarefa em andamento: vira pendência dela, como a pessoa teria feito.
       const filed = change.attachRequestToTask(auto.setRequestStep(latest, inboxId, undefined), inboxId, organized.taskId, host.context());
       write(filed.snapshot);
       learnFromMessage(organized, { by: still.from, taskId: organized.taskId, systemId: taskOf(organized.taskId)?.systemId });
@@ -188,12 +187,12 @@ export function autoActions(host: AutoHost): AutoActions {
     );
     write(made.snapshot);
     learnFromMessage(organized, { by: made.result.requestedBy ?? still.from, taskId: made.result.id, systemId: made.result.systemId });
-    // Without the AI, its code is read only when the person asks.
+    // Sem a IA, o código dela só é lido quando a pessoa pede.
     if (!withoutAi && !tookOver) readCodeOf(made.result.id, automatic);
     return taskOf(made.result.id) ?? made.result;
   }
 
-  /** The next request in Automático's line, oldest first. */
+  /** O próximo pedido na fila do Automático, os mais antigos primeiro. */
   function organizeNext(): void {
     const snapshot = read();
     if (disposed || organizing || !snapshot.settings.automatic || aiPaused(snapshot)) return;
@@ -210,22 +209,22 @@ export function autoActions(host: AutoHost): AutoActions {
     });
   }
 
-  /* ------------------------------------------------- reading the code */
+  /* --------------------------------------------------- lendo o código */
 
-  /** No code can be read at all: the AI is not connected, or the repositories on this computer are not. */
+  /** Não dá para ler código nenhum: a IA não está conectada, ou os repositórios deste computador não estão. */
   const unreadable = (snapshot: Snapshot): 'ai-off' | 'no-code' | undefined =>
     !services.ai || !snapshot.features.organize ? 'ai-off' : !snapshot.features.prevalidate ? 'no-code' : undefined;
 
   /**
-   * After a task is made: its code is read when nothing stops it. A click
-   * starts it at once; Automático puts it in its own line, within the day's
-   * credits. What stops it is said on the task.
+   * Depois que uma tarefa é criada: o código dela é lido quando nada impede. Um
+   * clique começa na hora; o Automático a põe na fila dele, dentro dos créditos
+   * do dia. O que impede é dito na tarefa.
    */
   function readCodeOf(taskId: string, automatic: boolean): void {
     const snapshot = read();
     const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
     if (!task) return;
-    // While the connection is being fixed, Automático's reading waits in line for it.
+    // Enquanto a conexão é consertada, a leitura do Automático espera por ela na fila.
     const waitsForAi = automatic && aiPaused(snapshot);
     const blocker = waitsForAi ? prevalidationBlocker(snapshot, task.systemId) : unreadable(snapshot) ?? prevalidationBlocker(snapshot, task.systemId);
     if (blocker) {
@@ -237,7 +236,7 @@ export function autoActions(host: AutoHost): AutoActions {
       host.connected.beginPrevalidation(taskId);
       return;
     }
-    // Turned off while the request was being read: the code waits for the person's click.
+    // Desligado enquanto o pedido era lido: o código espera o clique da pessoa.
     if (!snapshot.settings.automatic) {
       write(auto.noteWaiting(snapshot, taskId, undefined));
       return;
@@ -251,7 +250,7 @@ export function autoActions(host: AutoHost): AutoActions {
     prevalidateNext();
   }
 
-  /** The next task waiting in Automático's line to have its code read, oldest first. */
+  /** A próxima tarefa esperando na fila do Automático para ter o código lido, as mais antigas primeiro. */
   function prevalidateNext(): void {
     const snapshot = read();
     if (disposed || reading || !snapshot.settings.automatic || aiPaused(snapshot)) return;
@@ -259,7 +258,7 @@ export function autoActions(host: AutoHost): AutoActions {
       .filter((task) => task.prevalidation?.status === 'queued')
       .sort((a, b) => (a.prevalidation?.startedAt ?? '').localeCompare(b.prevalidation?.startedAt ?? ''))[0];
     if (!next) return;
-    // Checked again: the AI or the code may be gone, or the day spent, since it got in line.
+    // Conferido de novo: desde que ela entrou na fila, a IA ou o código podem ter sumido, ou os créditos do dia, acabado.
     const waiting = unreadable(snapshot) ?? (canAfford(snapshot, runCeiling(snapshot), now()) ? undefined : 'daily-limit');
     if (waiting) {
       write(auto.noteWaiting(connected.endQueuedPrevalidation(snapshot, next.id), next.id, waiting));
@@ -279,10 +278,10 @@ export function autoActions(host: AutoHost): AutoActions {
     });
   }
 
-  /* ------------------------------------------------------------ actions */
+  /* -------------------------------------------------------------- ações */
 
   function kick(): void {
-    // Turned off: what only waited in line is let go; what started goes on to the end.
+    // Desligado: o que só esperava na fila é liberado; o que já começou vai até o fim.
     if (!read().settings.automatic) {
       write(auto.dropQueue(read()));
       return;
@@ -295,7 +294,7 @@ export function autoActions(host: AutoHost): AutoActions {
     received(inboxId) {
       const snapshot = read();
       const item = snapshot.inbox.find((candidate) => candidate.id === inboxId);
-      // Only with Automático on; a print with no words waits for the person to say what it is.
+      // Só com o Automático ligado; um print sem palavras espera a pessoa dizer o que é.
       if (!item || !snapshot.settings.automatic || item.text === t.pick.noText) return;
       write(auto.queueRequest(snapshot, inboxId, 'auto', host.context().now));
       organizeNext();
@@ -303,7 +302,7 @@ export function autoActions(host: AutoHost): AutoActions {
 
     edited(inboxId, before) {
       const item = requestOf(inboxId);
-      // Only words given to a print that had none: a correction to a request already read is just a correction.
+      // Só palavras dadas a um print que não tinha nenhuma: a correção de um pedido já lido é só uma correção.
       if (!item || item.auto || before?.text !== t.pick.noText || item.text === t.pick.noText || !read().settings.automatic) return;
       write(auto.queueRequest(read(), inboxId, 'auto', host.context().now));
       organizeNext();
@@ -312,7 +311,7 @@ export function autoActions(host: AutoHost): AutoActions {
     async makeTask(inboxId, options = {}) {
       const running = organizing?.inboxId === inboxId ? organizing : clicked.get(inboxId);
       if (running) {
-        // Already being read: "Criar sem a IA" stops the reading and the rules write it; otherwise its task is the answer.
+        // Já está sendo lido: "Criar sem a IA" para a leitura e as regras o escrevem; senão, a tarefa dele é a resposta.
         if (!options.withoutAi) return running.done;
         running.controller.abort(TOOK_OVER);
         const made = await running.done;
@@ -322,7 +321,7 @@ export function autoActions(host: AutoHost): AutoActions {
       }
       if (!requestOf(inboxId)) return null;
       write(auto.queueRequest(read(), inboxId, 'click', host.context().now));
-      // A click does not wait in Automático's line.
+      // Um clique não espera na fila do Automático.
       const controller = new AbortController();
       const done = handle(inboxId, controller, { withoutAi: options.withoutAi }).finally(() => clicked.delete(inboxId));
       clicked.set(inboxId, { controller, done });
@@ -341,11 +340,11 @@ export function autoActions(host: AutoHost): AutoActions {
       const before = taskOf(taskId);
       if (!before) throw new Error(`Unknown task "${taskId}".`);
       write(auto.editTask(read(), taskId, patch, host.context()));
-      // A task the AI drafted, put under another system: requests like it are of that system.
+      // Uma tarefa que a IA rascunhou, posta em outro sistema: pedidos parecidos com ela são desse sistema.
       const after = taskOf(taskId);
       const idea = after && read().settings.learnAlone ? brain.ideaFromEdit(read(), before, after) : null;
       if (idea) write(brain.learnAll(read(), [idea], host.context()));
-      // The system that was missing: its code can be read now (the person asked, by choosing it).
+      // O sistema que faltava: agora o código pode ser lido (a pessoa pediu, ao escolhê-lo).
       if (patch.systemId && !before.systemId && !before.prevalidation) readCodeOf(taskId, false);
     },
 

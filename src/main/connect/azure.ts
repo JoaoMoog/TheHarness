@@ -6,30 +6,31 @@ import type { AzCli } from './az';
 import type { Http } from './http';
 
 /**
- * Azure DevOps: who is signed in, the projects, boards and repositories the
- * person can see, and their cards. The only writes are on the person's own
- * cards: creating one with "Criar card", and its state, hours and an "onde
- * parei" comment, each sent once and only if the card is still as it was read.
+ * Azure DevOps: a conta que entrou, os projetos, quadros e repositórios que a
+ * pessoa vê, e os cards dela. O app só escreve nos cards da própria pessoa:
+ * cria um com "Criar card" e muda o estado, as horas e um comentário de "onde
+ * parei", cada coisa enviada uma vez e só se o card ainda estiver como foi lido.
  *
- * Two ways in, chosen by what is kept in Ajustes › Administração: a personal
- * token (PAT), when one is kept; otherwise the Azure CLI, which signs in with
- * the client's own Microsoft rules and hands out a token for an hour.
+ * Duas formas de entrar, escolhidas pelo que está guardado em Ajustes ›
+ * Administração: um token pessoal (PAT), quando há um guardado; senão o Azure
+ * CLI, que entra com as regras de Microsoft do próprio cliente e entrega um
+ * token que vale por uma hora.
  */
 
 const API = 'api-version=7.1';
-/** Comments on cards are still a preview in Azure DevOps' interface. */
+/** Os comentários em cards ainda estão em preview na interface do Azure DevOps. */
 const COMMENTS_API = 'api-version=7.1-preview.4';
-/** The zero directory is what an organization of personal Microsoft accounts answers: the Azure CLI cannot sign in there. */
+/** O diretório zero é o que responde uma organização de contas pessoais da Microsoft: o Azure CLI não consegue entrar nele. */
 const NO_TENANT = '00000000-0000-0000-0000-000000000000';
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
-/** A token is asked for again this long before it runs out. */
+/** O token é pedido de novo este tanto de tempo antes de vencer. */
 const RENEW_BEFORE_MS = 5 * 60_000;
 
 export interface AzureServiceOptions {
   http: Http;
-  /** The Azure CLI on this computer, or null when there is none. Looked for each time: it may be installed while the app runs. */
+  /** O Azure CLI deste computador, ou null quando não há. Procurado a cada vez: pode ser instalado com o app aberto. */
   az: () => AzCli | null;
-  /** The personal token kept in Ajustes › Administração, when there is one. */
+  /** O token pessoal guardado em Ajustes › Administração, quando há um. */
   pat: () => string | undefined;
 }
 
@@ -68,7 +69,7 @@ interface WorkItemEntry {
   fields?: Record<string, unknown>;
 }
 
-/** The fields of a card the app shows; Azure is asked for these only. */
+/** Os campos do card que o app mostra; só estes são pedidos ao Azure. */
 const CARD_FIELDS = [
   'System.Id',
   'System.TeamProject',
@@ -83,13 +84,13 @@ const CARD_FIELDS = [
   'System.ChangedDate',
 ];
 
-/** The person's cards in a project, changed in the last 90 days: the newest first. */
+/** Os cards da pessoa num projeto, mudados nos últimos 90 dias: os mais recentes primeiro. */
 const MY_CARDS =
   'SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.AssignedTo] = @Me AND [System.ChangedDate] >= @Today - 90 ORDER BY [System.ChangedDate] DESC';
 
-/** Azure reads at most this many cards in one request. */
+/** O Azure lê no máximo este tanto de cards num pedido só. */
 const CARDS_PER_READ = 200;
-/** Azure's names for where a state is in a card's life. */
+/** Os nomes que o Azure dá para o ponto da vida do card em que um estado fica. */
 const CATEGORIES: Readonly<Record<string, CardCategory>> = {
   Proposed: 'proposed',
   InProgress: 'in-progress',
@@ -100,17 +101,17 @@ const CATEGORIES: Readonly<Record<string, CardCategory>> = {
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
-/** The organization's address without a slash at the end. */
+/** O endereço da organização sem a barra no fim. */
 const base = (org: string): string => org.replace(/\/+$/, '');
 
-/** Who is signed in, as Azure DevOps shows them: their e-mail when it says, else their name. */
+/** A conta que entrou, como o Azure DevOps a mostra: o e-mail, quando ele diz, senão o nome. */
 function accountOf(data: ConnectionData): string {
   const user = data.authenticatedUser;
   return user?.properties?.Account?.$value || user?.providerDisplayName || '';
 }
 
 export function createAzureService({ http, az, pat }: AzureServiceOptions): AzureService {
-  /** The states of each card type, per project, in Azure's order: read once, they rarely change. */
+  /** Os estados de cada tipo de card, por projeto, na ordem do Azure: lidos uma vez, quase nunca mudam. */
   const states = new Map<string, Promise<CardState[]>>();
 
   function statesIn(at: string, project: string, type: string, authorization: string, signal?: AbortSignal): Promise<CardState[]> {
@@ -124,7 +125,7 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
         })
         .then(({ data }) => (data.value ?? []).flatMap((entry) => (entry.name && entry.category && CATEGORIES[entry.category] ? [{ name: entry.name, category: CATEGORIES[entry.category]! }] : [])))
         .catch(() => {
-          // Asked again next time.
+          // Pede de novo na próxima vez.
           states.delete(key);
           return [] as CardState[];
         });
@@ -133,12 +134,12 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
     return known;
   }
 
-  /** Where a state is in the card's life. One the app cannot read counts as open: it is never taken for done. */
+  /** Em que ponto da vida do card fica um estado. Um que o app não reconhece conta como aberto: nunca passa por concluído. */
   async function categoryOf(at: string, project: string, type: string, state: string, authorization: string, signal?: AbortSignal): Promise<CardCategory> {
     return (await statesIn(at, project, type, authorization, signal)).find((known) => known.name === state)?.category ?? 'in-progress';
   }
 
-  /** The card's revision and state right now. */
+  /** A revisão e o estado do card neste momento. */
   async function cardNowAt(at: string, id: number, authorization: string): Promise<CardNow> {
     const { data } = await http.json<WorkItemEntry>(`${at}/_apis/wit/workitems/${id}?fields=System.TeamProject,System.WorkItemType,System.State&${API}`, {
       auth: authorization,
@@ -152,10 +153,10 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
     };
   }
 
-  /** What a refusal says, without the status in front. */
+  /** O que uma recusa diz, sem o status na frente. */
   const said = (error: ConnectError): string => (error.detail ?? '').replace(/^\d{3}\s*/, '').trim();
 
-  /** A card as the app keeps it, from what Azure answered. */
+  /** Um card do jeito que o app guarda, a partir do que o Azure respondeu. */
   async function cardOf(at: string, entry: WorkItemEntry, authorization: string, signal?: AbortSignal): Promise<AzureCard> {
     const fields = entry.fields ?? {};
     const project = text(fields['System.TeamProject']);
@@ -181,12 +182,12 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
     };
   }
 
-  /** Where each team's new cards go: read once. */
+  /** Para onde vão os cards novos de cada time: lido uma vez. */
   const targets = new Map<string, Promise<CardTarget>>();
 
-  /** The person's own cards in a project matching a query: only their numbers. */
+  /** Os cards da própria pessoa num projeto que batem com uma consulta: só os números. */
   async function idsOf(at: string, project: string, query: string, authorization: string, signal?: AbortSignal): Promise<number[]> {
-    // A query is a read, even sent by POST: it may be asked again when Azure is busy.
+    // Uma consulta é uma leitura, mesmo enviada por POST: pode ser pedida de novo quando o Azure está ocupado.
     const { data } = await http.json<{ workItems?: Array<{ id?: number }> }>(`${at}/${encodeURIComponent(project)}/_apis/wit/wiql?$top=500&${API}`, {
       auth: authorization,
       signal,
@@ -197,11 +198,11 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
     return (data.workItems ?? []).flatMap((item) => (typeof item.id === 'number' ? [item.id] : []));
   }
 
-  /** The CLI's token while it lasts, and the directory it is for. */
+  /** O token do CLI enquanto dura, e o diretório para o qual ele vale. */
   let cached: { token: string; expiresAt: number; tenant?: string } | null = null;
   let tenantInUse: string | undefined;
 
-  /** The directory an organization belongs to, asked without signing in. */
+  /** O diretório a que uma organização pertence, perguntado sem entrar. */
   async function tenantOf(org: string, signal: AbortSignal): Promise<string | undefined> {
     const headers = await http.peek(`${base(org)}/_apis/connectionData`, signal);
     if (!headers) return undefined;
@@ -211,7 +212,7 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
     return tenant && tenant !== NO_TENANT ? tenant : undefined;
   }
 
-  /** The Authorization header for the next request: the PAT, or a token from the CLI that is still good. */
+  /** O cabeçalho Authorization do próximo pedido: o PAT, ou um token do CLI que ainda vale. */
   async function auth(signal?: AbortSignal): Promise<string> {
     const token = pat();
     if (token) return `Basic ${Buffer.from(`:${token}`).toString('base64')}`;
@@ -221,7 +222,7 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
     try {
       cached = await cli.token(tenantInUse, signal);
     } catch (error) {
-      // The CLI's own sign-in ran out: "Conectar" again opens it.
+      // O login do próprio CLI venceu: "Conectar" de novo o abre.
       if (error instanceof NeedsLoginError) throw new ConnectError('az-login-failed', error.detail);
       throw error;
     }
@@ -239,7 +240,7 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
     const tenant = tenantId ?? (await tenantOf(org, signal));
     tenantInUse = tenant;
     try {
-      // Signed in already (on the command line, or the last time): nothing to ask the person.
+      // Já entrou (na linha de comando, ou da última vez): nada a pedir à pessoa.
       cached = await cli.token(tenant, signal);
     } catch (error) {
       if (!(error instanceof NeedsLoginError)) throw error;
@@ -265,7 +266,7 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
         return { account: accountOf(data), method: usesPat ? 'pat' : 'az', org: base(org), ...(tenant ? { tenantId: tenant } : {}) };
       } catch (error) {
         if (isAbort(error)) throw error;
-        // Signed in to Microsoft, but Azure DevOps said no: this account does not belong to this organization.
+        // Entrou na Microsoft, mas o Azure DevOps disse não: esta conta não pertence a esta organização.
         if (!usesPat && error instanceof ConnectError && error.kind === 'token-invalid') throw new ConnectError('no-access', error.detail);
         throw error;
       }
@@ -277,7 +278,7 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
       const authorization = await auth(signal);
       const [projects, teams, repositories] = await Promise.all([
         http.all<ProjectEntry>(`${at}/_apis/projects?${API}&$top=500`, { auth: authorization, signal }),
-        // The teams the person is in: a project's board is a team's backlog.
+        // Os times de que a pessoa faz parte: o quadro de um projeto é o backlog de um time.
         http.all<TeamEntry>(`${at}/_apis/teams?$mine=true&$top=1000&api-version=7.1-preview.3`, { auth: authorization, signal }).catch(() => [] as TeamEntry[]),
         http.all<RepositoryEntry>(`${at}/_apis/git/repositories?includeAllUrls=true&${API}`, { auth: authorization, signal }),
       ]);
@@ -326,7 +327,7 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
           { auth: authorization, signal },
         );
         for (const entry of data.value ?? []) {
-          // A card deleted in the meantime comes back empty.
+          // Um card apagado nesse meio-tempo volta vazio.
           if (entry?.fields) cards.push(await cardOf(at, entry, authorization, signal));
         }
       }
@@ -357,12 +358,12 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
           ]);
           const requirements = backlog.data.requirementBacklog;
           return {
-            // The type the team's backlog adds: User Story, Product Backlog Item, Requirement...
+            // O tipo que o backlog do time adiciona: User Story, Product Backlog Item, Requirement...
             type: requirements?.defaultWorkItemType?.name ?? requirements?.workItemTypes?.[0]?.name ?? 'User Story',
             areaPath: area.data.defaultValue || project,
           };
         })();
-        // A failure is asked again next time.
+        // Se falhar, pede de novo na próxima vez.
         target.catch(() => targets.delete(key));
         targets.set(key, target);
       }
@@ -381,11 +382,11 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
           method: 'POST',
           body: fields,
           contentType: 'application/json-patch+json',
-          // Only asking whether it would take it can be asked again; a creation never is.
+          // Só a pergunta se ele aceitaria pode ser repetida; uma criação, nunca.
           repeat: options.validateOnly ? 'read' : 'change',
         }));
       } catch (error) {
-        // Azure's rules said no: what it said goes to the person.
+        // As regras do Azure disseram não: o que ele disse vai para a pessoa.
         if (error instanceof ConnectError && error.kind === 'unexpected' && error.detail?.startsWith('400')) throw new CardRefusedError(error.detail.slice(4).trim());
         throw error;
       }
@@ -428,10 +429,10 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
         ({ data: changed } = await http.json<WorkItemEntry>(`${at}/_apis/wit/workitems/${id}?${API}`, {
           auth: authorization,
           method: 'PATCH',
-          // Only if nobody changed the card since it was read: nothing is overwritten.
+          // Só se ninguém mudou o card desde que foi lido: nada é sobrescrito.
           body: [{ op: 'test', path: '/rev', value: rev }, ...changes],
           contentType: 'application/json-patch+json',
-          // A change is never sent twice: one that may have happened is checked first.
+          // Uma mudança nunca é enviada duas vezes: uma que pode ter acontecido é conferida antes.
           repeat: 'change',
         }));
       } catch (error) {
@@ -439,7 +440,7 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
         const status = error.detail?.slice(0, 3);
         if (status === '409' || status === '412') throw new CardChangedError();
         if (status === '400') {
-          // A revision that no longer matches also says 400: the card itself tells which it was.
+          // Uma revisão que não bate mais também dá 400: o próprio card diz qual dos dois foi.
           const now = await cardNowAt(at, id, authorization);
           if (now.rev !== rev) throw new CardChangedError();
           throw new CardRefusedError(said(error));
@@ -482,7 +483,7 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
     },
 
     async signOut() {
-      // Only the app forgets. The person stays signed in to the Azure CLI, for their own use.
+      // Só o app esquece. A pessoa continua com o login no Azure CLI, para uso próprio.
       cached = null;
     },
   };

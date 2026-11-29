@@ -26,24 +26,25 @@ import type { Services } from './services';
 export { NotAvailableError } from './services';
 
 /**
- * The real app's answer to the contract the screens speak: the person's own
- * requests, follow-ups and tasks, kept wherever the `Store` keeps them.
+ * A resposta do app de verdade ao contrato que as telas falam: os pedidos, as
+ * pendências e as tarefas da própria pessoa, guardados onde quer que o `Store`
+ * os guarde.
  *
- * It runs the same in the desktop app (the store is a file on the computer)
- * and in a browser (the store is memory), so every screen can be tested
- * against it without a desktop.
+ * Ele roda igual no app de computador (o armazenamento é um arquivo no
+ * computador) e num navegador (o armazenamento é a memória), para que toda tela
+ * possa ser testada com ele sem o app de computador.
  *
- * What needs a connection that does not exist yet (cards in Azure, branches,
- * pipelines, the AI) is refused here. The screens do not offer those things
- * while they are unavailable; see `rules/features`.
+ * O que precisa de uma conexão que ainda não existe (cards no Azure, branches,
+ * pipelines, a IA) é recusado aqui. As telas não oferecem essas coisas enquanto
+ * elas não estão disponíveis; veja `rules/features`.
  */
 
-/** Where the engine keeps what must survive until tomorrow. */
+/** Onde o motor guarda o que precisa sobreviver até amanhã. */
 export interface Store {
   /**
-   * What was kept, already in today's shape, and anything that went wrong
-   * reading it. `readOnly` when the file belongs to a newer version of the
-   * app: then nothing is ever written back.
+   * O que foi guardado, já no formato de hoje, e tudo o que deu errado ao ler.
+   * `readOnly` quando o arquivo é de uma versão mais nova do app: aí nada é
+   * gravado de volta, nunca.
    */
   load(): Promise<{ state: PersistedState; problems: AppProblem[]; readOnly?: boolean }>;
   save(state: PersistedState): Promise<void>;
@@ -52,45 +53,45 @@ export interface Store {
 export interface EngineOptions {
   store: Store;
   now?: () => Date;
-  /** A new id, never used before, starting with `prefix`. */
+  /** Um id novo, nunca usado antes, começando com `prefix`. */
   newId?: (prefix: string) => string;
-  /** Called when keeping the data fails, so the person can be told. */
+  /** Chamado quando guardar os dados falha, para a pessoa ficar sabendo. */
   onSaveFailed?: (error: unknown) => void;
-  /** Azure, the repositories and the AI. Without them, what needs them is refused. */
+  /** O Azure, os repositórios e a IA. Sem eles, o que precisa deles é recusado. */
   services?: Services;
-  /** The names of the secrets the desktop app keeps. The engine never sees their values. */
+  /** Os nomes dos segredos que o app de computador guarda. O motor nunca vê os valores. */
   secretsKept?: Iterable<string>;
-  /** Where the second brain is kept: its notes and its journal. Without one, it is kept in memory. */
+  /** Onde o Cérebro fica guardado: as notas e o diário. Sem isso, ele fica na memória. */
   brain?: BrainStore;
 }
 
 export interface Engine extends HarnessApi {
-  /** Resolves when everything changed so far is safely kept. */
+  /** Resolve quando tudo o que mudou até agora está guardado em segurança. */
   flush(): Promise<void>;
-  /** Shows, or stops showing, something wrong with the app itself. */
+  /** Mostra, ou para de mostrar, algo errado no próprio app. */
   setProblem(problem: AppProblem, present: boolean): void;
-  /** Says whether a secret is kept, after the desktop app kept or forgot it. */
+  /** Diz se um segredo está guardado, depois que o app de computador o guardou ou esqueceu. */
   setSecretPresence(name: string, kept: boolean): void;
-  /** Stops everything under way: the app is closing. */
+  /** Para tudo o que está em andamento: o app está fechando. */
   dispose(): void;
   /**
-   * The gardener, while the computer is idle: checks that the files the
-   * notes name are still there, lifts, archives and merges notes, takes old
-   * words out of the journal and writes the folder's pages again. With
-   * `localAi` (the app says when the local AI may work), it also turns notes
-   * into vectors and has the gardener's model look at pairs of notes; the
-   * `signal` stops that at once.
+   * O jardineiro, enquanto o computador está parado: confere se os arquivos que
+   * as notas citam ainda estão lá, promove, arquiva e junta notas, tira palavras
+   * antigas do diário e escreve de novo as páginas da pasta. Com `localAi` (o
+   * app diz quando a IA local pode trabalhar), ele também transforma notas em
+   * vetores e faz o modelo do jardineiro olhar pares de notas; o `signal` para
+   * isso na hora.
    */
   tendBrain(options?: { signal?: AbortSignal; localAi?: boolean }): Promise<void>;
 }
 
-/** How long one idle round of the local AI may take, when nothing else stops it; the rest waits for the next one. */
+/** Quanto pode levar uma rodada da IA local com o computador parado, se nada a parar antes; o resto espera a próxima. */
 const ROUND_TIMEOUT_MS = 30 * 60_000;
 
-/** The journal keeps what notes said for this long, so a change can be undone; after that, only what happened. */
+/** O diário guarda o que as notas diziam por este tempo, para dar para desfazer uma mudança; depois, só o que aconteceu. */
 const JOURNAL_WORDS_DAYS = 30;
 
-/** The parts of the picture that are kept on disk: a change to any of them is written. */
+/** As partes do retrato que ficam guardadas no disco: uma mudança em qualquer uma delas é gravada. */
 const KEPT = [
   'tasks',
   'inbox',
@@ -108,7 +109,7 @@ const KEPT = [
 
 let idSequence = 0;
 
-/** Short, sortable by time, and safe in an address: lower-case letters and digits. */
+/** Curto, ordenável pelo tempo e seguro num endereço: letras minúsculas e dígitos. */
 function defaultNewId(prefix: string): string {
   idSequence = (idSequence + 1) % 1296;
   const random = Math.floor(Math.random() * 1296);
@@ -124,7 +125,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
 
   const loaded = await store.load();
   const services = options.services ?? {};
-  // A connection is offered only where there is a service to make it.
+  // Uma conexão só é oferecida onde há um serviço para fazê-la.
   const available = new Set<ConnectionId>([
     ...(services.azure ? (['azure'] as const) : []),
     ...(services.ai ? (['copilot'] as const) : []),
@@ -133,18 +134,18 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   ]);
   const fail = (error: unknown): void => options.onSaveFailed?.(error);
 
-  // The second brain: its notes are files of their own, with their counts kept with the rest of the data.
+  // O Cérebro: as notas são arquivos próprios, e as contagens delas ficam guardadas com o resto dos dados.
   const brain = options.brain ?? createMemoryBrainStore();
   const nothing: BrainLoaded = { notes: [], journal: [], unreadable: [] };
   const brainLoaded = await brain.load(logSince(now().toISOString())).catch((error: unknown) => (fail(error), nothing));
   const oldNotes = loaded.state.oldBrain ?? [];
   let notes: BrainNote[] = brainLoaded.notes.map((file) => withCounts(file, loaded.state.brainStats[file.id]));
-  /** Notes that are still to move to their own files: until they do, the data file keeps them. */
+  /** Notas que ainda precisam ir para os próprios arquivos: até isso acontecer, o arquivo de dados as guarda. */
   let notMoved: BrainNote[] | undefined;
-  /** The notes moved to their own files just now: the data file lets them go at once. */
+  /** As notas foram para os próprios arquivos agora há pouco: o arquivo de dados as solta na hora. */
   let moved = false;
   if (brainLoaded.notes.length === 0 && oldNotes.length > 0) {
-    // Before 0.9.0 the notes were kept with the rest of the data. They move to their own files, once.
+    // Antes da 0.9.0 as notas ficavam guardadas com o resto dos dados. Elas vão para os próprios arquivos, uma vez só.
     notes = oldNotes;
     if (!loaded.readOnly) {
       await brain
@@ -161,11 +162,11 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     { ...toSnapshot(loaded.state, loaded.problems, available, now(), options.secretsKept), brain: notes, brainLog: brainLoaded.journal },
     brainLoaded.unreadable,
   );
-  /** What a newer version of the app wrote at the top of the file: written back as it was. */
+  /** O que uma versão mais nova do app escreveu no topo do arquivo: gravado de volta como estava. */
   const extra = notMoved ? { ...loaded.state.extra, brain: notMoved } : loaded.state.extra;
   const listeners = new Set<() => void>();
 
-  /* Keeping: one write at a time, and the last picture always wins. */
+  /* Guardar: uma gravação de cada vez, e o último retrato sempre ganha. */
   let saving: Promise<void> = Promise.resolve();
   let queued = false;
 
@@ -173,7 +174,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     if (queued || loaded.readOnly) return;
     queued = true;
     saving = saving.then(async () => {
-      // Whatever changed up to this moment goes in this write.
+      // O que mudou até este momento vai nesta gravação.
       queued = false;
       try {
         await store.save({ ...toPersisted(snapshot, now()), ...(extra ? { extra } : {}) });
@@ -184,9 +185,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   }
 
   /**
-   * What changed in the second brain is written in the same line as the rest:
-   * the notes that changed (one whose file says the same is left alone), the
-   * ones that are gone, and the new lines of the journal.
+   * O que mudou no Cérebro é gravado na mesma fila que o resto: as notas que
+   * mudaram (uma cujo arquivo diz o mesmo fica como está), as que se foram e as
+   * linhas novas do diário.
    */
   function keepBrain(before: Snapshot, next: Snapshot): void {
     if (loaded.readOnly) return;
@@ -210,13 +211,13 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   function update(changed: Snapshot): void {
     if (changed === snapshot) return;
     const before = snapshot;
-    // What the app can do follows what is connected.
+    // O que o app consegue fazer acompanha o que está conectado.
     const next = changed.connections === before.connections ? changed : { ...changed, features: featuresOf(changed.connections) };
     snapshot = next;
     if (before.brain !== next.brain || before.brainLog !== next.brainLog) keepBrain(before, next);
     if (KEPT.some((key) => before[key] !== next[key])) keep();
     for (const listener of listeners) listener();
-    // Turned on, or a connection came back: what waits in Automático's line may go on.
+    // Ligado, ou uma conexão voltou: o que espera na fila do Automático pode seguir.
     if (next.features !== before.features || next.settings.automatic !== before.settings.automatic) queueMicrotask(() => automatic?.kick());
   }
 
@@ -227,7 +228,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     return changed.result;
   }
 
-  /** The variables that point at the local AI's models. */
+  /** As variáveis que apontam para os modelos da IA local. */
   const LOCAL_AI_VARIABLES: ReadonlySet<string> = new Set(VARIABLES.filter((variable) => variable.group === 'local-ai').map((variable) => variable.name));
 
   const refuse = (what: string) => async (): Promise<never> => {
@@ -235,9 +236,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   };
 
   if (moved) keep();
-  // Nothing is running when the app starts: a pre-validation left "running" was cut short when it closed. The file says so too.
+  // Nada roda quando o app abre: uma pré-validação que ficou "rodando" foi interrompida quando ele fechou. O arquivo diz isso também.
   update(interruptAll(snapshot, context()));
-  // A stretch of work still under way was cut short too: it ends when it was last seen, not now.
+  // Um período de trabalho ainda aberto também foi interrompido: termina quando foi visto por último, não agora.
   update(recoverFocus(snapshot, context()));
 
   const connected = connectedActions({ read: () => snapshot, write: update, context, services });
@@ -250,21 +251,21 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     arrived: (taskIds) => automatic.cardsArrived(taskIds),
     kept: () => saving,
   });
-  // The local AI: its files and "Testar". What is on the computer is read right after the
-  // engine is handed over: a file pointed at in Administração is read through the engine.
+  // A IA local: os arquivos dela e o "Testar". O que está no computador é lido logo depois
+  // de o motor ser entregue: um arquivo apontado em Administração é lido pelo motor.
   const localAi = localAiActions({ read: () => snapshot, write: update, services });
-  // The voice: what the person says, as text (its model is one of the local AI's files).
+  // A voz: o que a pessoa diz, como texto (o modelo dela é um dos arquivos da IA local).
   const voice = voiceActions({ services });
   let firstLook: ReturnType<typeof setTimeout> | undefined;
   if (services.localAi) {
     update({ ...snapshot, localAi: { search: {}, gardener: {}, voice: {} } });
     firstLook = setTimeout(() => void localAi.refresh().catch(fail), 0);
   }
-  // What the app writes on the person's cards: their state, hours and "onde parei".
+  // O que o app escreve nos cards da pessoa: o estado, as horas e o "onde parei".
   const board = boardActions({ read: () => snapshot, write: update, context, services, kept: () => saving });
-  /** Whatever waits for a card goes now; what cannot, waits for the next time. */
+  /** O que estiver esperando por um card vai agora; o que não puder espera a próxima vez. */
   const sendToCards = (): void => void board.send();
-  // The Conversa: the questions of the day, the answers understood, each change with "Desfazer".
+  // A Conversa: as perguntas do dia, as respostas entendidas, cada mudança com "Desfazer".
   const conversation = conversationActions({
     read: () => snapshot,
     write: update,
@@ -275,13 +276,13 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     undoTask: (taskId) => automatic.undoTask(taskId),
     undoCardMove: (taskId) => board.undoCardMove(taskId),
   });
-  // The app closed in the middle of a Conversa: what was said about where the person stopped reaches the cards now.
+  // O app fechou no meio de uma Conversa: o que foi dito sobre onde a pessoa parou chega aos cards agora.
   update(change.releaseHeldNotes(snapshot));
-  // Notes the person changes in the brain's folder, in an editor, are theirs: the app takes them in.
+  // As notas que a pessoa muda na pasta do Cérebro, num editor, são dela: o app as aceita.
   const stopWatching = loaded.readOnly ? undefined : brain.watch?.((outside) => update(brainFromOutside(snapshot, outside, context())));
-  // What was in Automático's line when the app closed goes on; what was cut short is said so.
+  // O que estava na fila do Automático quando o app fechou continua; o que foi interrompido é dito como tal.
   automatic.resume();
-  // What waited for a card when the app closed goes now.
+  // O que esperava por um card quando o app fechou vai agora.
   sendToCards();
 
   return {
@@ -306,7 +307,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       update(change.discardInboxItem(snapshot, id));
     },
     async convertInboxItem(id, draft) {
-      // No card: the task lives on this computer.
+      // Sem card: a tarefa vive neste computador.
       return apply(change.convertInboxItem(snapshot, id, draft, context()));
     },
 
@@ -330,7 +331,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       update(change.moveTask(snapshot, taskId, stage, context()));
     },
     async startTask(input) {
-      // Without the folders connection there are no branches to create: starting is saying "I am on it".
+      // Sem a conexão das pastas não há branches para criar: começar é dizer "estou nela".
       update(change.startTask(snapshot, { ...input, repositoryIds: [] }, context()));
     },
     async saveStoppedNote(taskId, note) {
@@ -385,7 +386,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     undoConversationChange: conversation.undoConversationChange,
     acceptConversationChange: conversation.acceptConversationChange,
     endConversation: conversation.endConversation,
-    // A model pointed at in Administração (IA_LOCAL_MODELO, IA_LOCAL_BUSCA) counts at once, without opening the app again.
+    // Um modelo apontado em Administração (IA_LOCAL_MODELO, IA_LOCAL_BUSCA) vale na hora, sem abrir o app de novo.
     async setVariable(name, value) {
       await connected.setVariable(name, value);
       if (services.localAi && LOCAL_AI_VARIABLES.has(name)) await localAi.refresh().catch(fail);
@@ -395,11 +396,11 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       if (services.localAi) await localAi.refresh().catch(fail);
       return imported;
     },
-    // Each reading of the cards is also when what waits for them goes.
+    // Cada leitura dos cards também é a hora em que vai o que espera por eles.
     refreshCards: () => cards.refreshCards().finally(sendToCards),
 
     async flush() {
-      // A change made while a write is under way queues another one; wait until none is left.
+      // Uma mudança feita durante uma gravação põe outra na fila; espera até não sobrar nenhuma.
       for (;;) {
         const seen = saving;
         await seen;
@@ -433,7 +434,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
         try {
           await localAiRound({ read: () => snapshot, write: update, services, context, now }, thinking);
         } finally {
-          // The round is over: the process and its memory go now.
+          // A rodada acabou: o processo e a memória dele vão embora agora.
           services.localAi.release();
         }
       }
@@ -441,7 +442,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       saving = saving.then(async () => {
         try {
           await brain.compact?.(before);
-          // The pages say what the notes say now: a system renamed, a note in use again.
+          // As páginas dizem o que as notas dizem agora: um sistema renomeado, uma nota em uso de novo.
           await brain.save({ notes: [], removed: [], events: [], pages: brainPages(snapshot) });
         } catch (error) {
           fail(error);

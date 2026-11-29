@@ -5,27 +5,27 @@ import type { ConnectionProblemKind } from '@shared/domain';
 import { ConnectError } from '@shared/engine/services';
 
 /**
- * Signing in to Azure DevOps through the Azure CLI (`az`), the way the person
- * already does on the command line: the Microsoft sign-in with the client's
- * own rules (MFA, Conditional Access), and the CLI's own token cache. The app
- * only asks the CLI for a token for Azure DevOps, which lasts about an hour.
+ * Entrar no Azure DevOps pelo Azure CLI (`az`), do jeito que a pessoa já faz na
+ * linha de comando: o login da Microsoft com as regras do próprio cliente (MFA,
+ * Conditional Access) e o cache de tokens do próprio CLI. O app só pede ao CLI
+ * um token para o Azure DevOps, que dura cerca de uma hora.
  *
- * What the CLI prints is never written anywhere: it holds the token.
+ * O que o CLI imprime nunca é escrito em lugar nenhum: ali está o token.
  */
 
-/** Azure DevOps, as Microsoft Entra knows it. */
+/** O Azure DevOps, do jeito que o Microsoft Entra o conhece. */
 export const AZURE_DEVOPS_RESOURCE = '499b84ac-1321-427f-aa17-267ca6975798';
 
-/** How the CLI is started on this computer. */
+/** Como o CLI é iniciado neste computador. */
 export type AzCommand =
-  /** The CLI's own Python, which is what `az.cmd` runs: no command window, and a process that stops when told. */
+  /** O Python do próprio CLI, que é o que o `az.cmd` roda: sem janela de comando, e um processo que para quando mandam. */
   | { kind: 'python'; python: string }
-  /** A `.cmd` that is not the usual install: through `cmd.exe`. */
+  /** Um `.cmd` que não é a instalação de sempre: pelo `cmd.exe`. */
   | { kind: 'cmd'; path: string }
-  /** Linux and macOS, and stand-ins in tests. */
+  /** Linux e macOS, e os CLIs de mentira nos testes. */
   | { kind: 'direct'; path: string };
 
-/** Where the Azure CLI is, or null when this computer does not have it. */
+/** Onde está o Azure CLI, ou null quando este computador não tem. */
 export function findAz(env: NodeJS.ProcessEnv = process.env, exists: (path: string) => boolean = existsSync): AzCommand | null {
   const override = env['HARNESS_AZ'];
   if (override) return commandFor(override, exists);
@@ -34,7 +34,7 @@ export function findAz(env: NodeJS.ProcessEnv = process.env, exists: (path: stri
   const names = windows ? ['az.cmd'] : ['az'];
   const folders = (env['PATH'] ?? env['Path'] ?? '').split(delimiter).filter(Boolean);
   if (windows) {
-    // An app started from the Start menu may have an older PATH than a new terminal: look where the installers put it too.
+    // Um app aberto pelo menu Iniciar pode ter um PATH mais antigo que um terminal novo: procura também onde os instaladores o põem.
     for (const base of [env['ProgramFiles'], env['ProgramFiles(x86)'], env['LOCALAPPDATA'] && join(env['LOCALAPPDATA'], 'Programs')]) {
       if (base) folders.push(join(base, 'Microsoft SDKs', 'Azure', 'CLI2', 'wbin'));
     }
@@ -52,7 +52,7 @@ export function findAz(env: NodeJS.ProcessEnv = process.env, exists: (path: stri
 
 function commandFor(path: string, exists: (path: string) => boolean): AzCommand {
   if (!/\.(cmd|bat)$/i.test(path)) return { kind: 'direct', path };
-  // The installer puts az.cmd in "wbin" and its Python one folder up.
+  // O instalador põe o az.cmd em "wbin" e o Python dele uma pasta acima.
   const python = join(dirname(path), '..', 'python.exe');
   return exists(python) ? { kind: 'python', python } : { kind: 'cmd', path };
 }
@@ -65,12 +65,12 @@ export interface Ran {
 
 export type Runner = (command: AzCommand, args: readonly string[], options: { signal?: AbortSignal; timeoutMs: number }) => Promise<Ran>;
 
-/** Only plain words go to the CLI: they end up on a `cmd.exe` line when it is started that way. */
+/** Só palavras simples vão para o CLI: elas acabam numa linha do `cmd.exe` quando ele é iniciado desse jeito. */
 const SAFE = /^[A-Za-z0-9._:/=-]+$/;
-/** Enough for any answer the CLI gives; more would be a fault. */
+/** Basta para qualquer resposta que o CLI dá; mais que isso seria defeito. */
 const MAX_OUTPUT = 1024 * 1024;
 
-/** The environment the CLI runs with: the person's own, quieter, and in UTF-8. Never a secret of the app's. */
+/** O ambiente em que o CLI roda: o da própria pessoa, mais quieto e em UTF-8. Nunca um segredo do app. */
 function azEnv(command: AzCommand): NodeJS.ProcessEnv {
   return {
     ...process.env,
@@ -82,7 +82,7 @@ function azEnv(command: AzCommand): NodeJS.ProcessEnv {
   };
 }
 
-/** Starts the CLI and waits for it, stopping it (and what it started) when asked or when it takes too long. */
+/** Inicia o CLI e espera por ele, parando-o (e o que ele iniciou) quando pedem ou quando demora demais. */
 export const runAz: Runner = (command, args, { signal, timeoutMs }) =>
   new Promise<Ran>((resolve, reject) => {
     if (args.some((arg) => !SAFE.test(arg))) {
@@ -118,7 +118,7 @@ export const runAz: Runner = (command, args, { signal, timeoutMs }) =>
       if (stopped || child.exitCode !== null) return;
       stopped = why;
       if (process.platform === 'win32' && child.pid) {
-        // cmd.exe and the Python it started go together.
+        // O cmd.exe e o Python que ele iniciou vão juntos.
         spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('error', () => child.kill());
       } else {
         child.kill();
@@ -142,12 +142,12 @@ export const runAz: Runner = (command, args, { signal, timeoutMs }) =>
     });
   });
 
-/** What an error from the CLI means: sign in again, or one of the problems the person is told about. */
+/** O que um erro do CLI quer dizer: entrar de novo, ou um dos problemas de que a pessoa é avisada. */
 export function azProblem(stderr: string): 'needs-login' | ConnectionProblemKind {
   const text = stderr;
-  // Blocked on purpose by the client's rules: signing in again would not help.
+  // Bloqueado de propósito pelas regras do cliente: entrar de novo não ajudaria.
   if (/AADSTS53\d{3}|AADSTS530\d{3}|Conditional Access|AADSTS65001|AADSTS7000112/i.test(text)) return 'blocked-by-company';
-  // The account does not belong to that directory, or the directory does not exist.
+  // A conta não pertence àquele diretório, ou o diretório não existe.
   if (/AADSTS50020|AADSTS50034|AADSTS90072|AADSTS90002|AADSTS900023|AADSTS50128|AADSTS50059/i.test(text)) return 'no-access';
   if (/az login|AADSTS50076|AADSTS50079|AADSTS50078|AADSTS50158|AADSTS700082|AADSTS70043|AADSTS50173|AADSTS50133|AADSTS50132|AADSTS700084|AADSTS50005|AADSTS50097|interaction_required|refresh token|re-?authenticate|No subscriptions? found|not logged in|TokenExpired|expired/i.test(text)) {
     return 'needs-login';
@@ -157,7 +157,7 @@ export function azProblem(stderr: string): 'needs-login' | ConnectionProblemKind
   return 'az-login-failed';
 }
 
-/** The last line the CLI wrote, short, for the diagnostics. Never stdout: that is where tokens are. */
+/** A última linha que o CLI escreveu, curta, para o diagnóstico. Nunca o stdout: é lá que ficam os tokens. */
 const lastWords = (stderr: string): string =>
   stderr
     .split(/\r?\n/)
@@ -169,15 +169,15 @@ const lastWords = (stderr: string): string =>
 
 export interface AzToken {
   token: string;
-  /** Milliseconds since 1970. */
+  /** Milissegundos desde 1970. */
   expiresAt: number;
   tenant?: string;
 }
 
 export interface AzCli {
-  /** A token for Azure DevOps from the CLI's cache. Throws `needs-login` when the person must sign in. */
+  /** Um token para o Azure DevOps, do cache do CLI. Lança `needs-login` quando a pessoa precisa entrar. */
   token(tenant: string | undefined, signal?: AbortSignal): Promise<AzToken>;
-  /** Opens the Microsoft sign-in (a browser or a Windows window) and waits until the person finishes. */
+  /** Abre o login da Microsoft (um navegador ou uma janela do Windows) e espera até a pessoa terminar. */
   login(tenant: string | undefined, signal?: AbortSignal): Promise<void>;
 }
 
@@ -189,7 +189,7 @@ export class NeedsLoginError extends Error {
 }
 
 const TOKEN_TIMEOUT_MS = 60_000;
-/** The person may take a while to find their phone for the MFA. */
+/** A pessoa pode demorar a achar o celular para o MFA. */
 const LOGIN_TIMEOUT_MS = 10 * 60_000;
 
 export function createAzCli({ command, run = runAz }: { command: AzCommand; run?: Runner }): AzCli {

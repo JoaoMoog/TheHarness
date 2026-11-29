@@ -20,11 +20,11 @@ import type { ChangeContext } from '../state/transitions';
 import type { Services } from './services';
 
 /**
- * The Conversa, as the screens use it. The person opens it; the app asks one
- * question at a time; each answer is understood by the rules ("sim", "não",
- * "nada") and, when it takes more, by the AI. Every change shows with
- * "Desfazer" while the Conversa is open; what was said about where the person
- * stopped reaches the cards when it ends.
+ * A Conversa, do jeito que as telas a usam. A pessoa abre; o app faz uma
+ * pergunta por vez; cada resposta é entendida pelas regras ("sim", "não",
+ * "nada") e, quando precisa de mais, pela IA. Toda mudança aparece com
+ * "Desfazer" enquanto a Conversa está aberta; o que foi dito sobre onde a
+ * pessoa parou chega aos cards quando ela termina.
  */
 
 export type ConversationActions = Pick<
@@ -39,38 +39,38 @@ export interface ConversationHost {
   write(next: Snapshot): void;
   context(): ChangeContext;
   services: Services;
-  /** Whatever waits for the cards goes now: a move to "em andamento", the comments held until the end. */
+  /** O que espera pelos cards vai agora: uma movimentação para "em andamento", os comentários retidos até o fim. */
   sendToCards(): void;
-  /** A request said in the Conversa went to the inbox: Automático takes it, when it is on. */
+  /** Um pedido dito na Conversa foi para a Caixa de entrada: o Automático o pega, quando está ligado. */
   received(inboxId: string): void;
-  /** Puts back in the inbox a request that already became a task (Automático's "Desfazer"). */
+  /** Põe de volta na Caixa de entrada um pedido que já virou tarefa (o "Desfazer" do Automático). */
   undoTask(taskId: string): Promise<void>;
-  /** Takes back a card's move in Azure ("Desfazer" on the card). */
+  /** Desfaz a movimentação de um card no Azure ("Desfazer" no card). */
   undoCardMove(taskId: string): Promise<void>;
 }
 
-/** Fifteen minutes with nothing said: the Conversa ends by itself. */
+/** Quinze minutos sem nada dito: a Conversa termina sozinha. */
 const IDLE_MS = 15 * 60_000;
-/** "Encerrar" gives the answers still being read this long. */
+/** "Encerrar" dá este tempo às respostas que ainda estão sendo lidas. */
 const LAST_READING_MS = 60_000;
-/** One answer read by the AI, at most this long. */
+/** Uma resposta lida pela IA, no máximo por este tempo. */
 const READING_MS = 90_000;
 
 export function conversationActions(host: ConversationHost): ConversationActions {
   const { read, write, services } = host;
   let idle: ReturnType<typeof setTimeout> | undefined;
 
-  /* -------------------------------------------- the AI reads open answers */
+  /* ----------------------------------------- a IA lê as respostas abertas */
 
-  /** Answers waiting for the AI, in the order they were given: one is read at a time. */
+  /** Respostas esperando a IA, na ordem em que foram dadas: uma é lida por vez. */
   const line: string[] = [];
   let reading: Promise<void> | null = null;
   let stopReading: AbortController | null = null;
 
-  /** The GitHub Copilot is connected, answers, and the service can read a Conversa. */
+  /** O GitHub Copilot está conectado, responde, e o serviço sabe ler uma Conversa. */
   const aiReady = (snapshot: Snapshot): boolean => Boolean(services.ai?.interpretAnswer) && snapshot.features.organize && !aiPaused(snapshot);
 
-  /** Puts an answer in line for the AI; false when there is no AI to read it. */
+  /** Põe uma resposta na fila da IA; false quando não há IA para lê-la. */
   function readWithAi(turnId: string): boolean {
     if (!aiReady(read())) return false;
     line.push(turnId);
@@ -82,7 +82,7 @@ export function conversationActions(host: ConversationHost): ConversationActions
     return true;
   }
 
-  /** Without the AI after all (it failed, or it was stopped): the rules keep what they can and offer the rest. */
+  /** Sem a IA, afinal (ela falhou, ou foi parada): as regras ficam com o que conseguem e oferecem o resto. */
   function byRules(snapshot: Snapshot, turnId: string, context: ChangeContext): Snapshot {
     const turn = snapshot.conversation?.turns.find((each) => each.id === turnId);
     if (!turn?.answer) return snapshot;
@@ -98,7 +98,7 @@ export function conversationActions(host: ConversationHost): ConversationActions
     const turn = conversation?.turns.find((each) => each.id === turnId);
     if (!conversation || conversation.endedAt || !turn?.answer || !services.ai?.interpretAnswer) return;
     write(setReading(before, turnId, 'reading'));
-    // What the rules already did with this answer, so the AI does not do it twice.
+    // O que as regras já fizeram com esta resposta, para a IA não fazer de novo.
     const done = conversation.changes.filter((change) => change.turnId === turnId && change.state === 'applied').map((change) => JSON.stringify(change.update));
     const controller = new AbortController();
     stopReading = controller;
@@ -107,7 +107,7 @@ export function conversationActions(host: ConversationHost): ConversationActions
       const answered = await services.ai.interpretAnswer(input, AbortSignal.any([controller.signal, AbortSignal.timeout(READING_MS)]));
       const context = host.context();
       let latest = read();
-      // The credits count in the month and in the Conversa, never in Automático's day.
+      // Os créditos contam no mês e na Conversa, nunca no dia do Automático.
       if (answered.credits > 0) latest = addConversationCredits({ ...latest, aiUsage: { ...latest.aiUsage, used: latest.aiUsage.used + Math.ceil(answered.credits) } }, answered.credits);
       const open = latest.tasks.filter((task) => task.stage !== 'done');
       const understood = readConversationAnswer(answered.answer, {
@@ -120,14 +120,14 @@ export function conversationActions(host: ConversationHost): ConversationActions
       if (understood.ask) next = followUp(next, turnId, understood.ask, context);
       settle(before, askNext(next, context));
     } catch {
-      // Stopped by "Encerrar", no answer in time, or the connection's trouble: the rules keep what they can.
+      // Parado pelo "Encerrar", sem resposta a tempo, ou problema na conexão: as regras ficam com o que conseguem.
       settle(before, byRules(read(), turnId, host.context()));
     } finally {
       if (stopReading === controller) stopReading = null;
     }
   }
 
-  /** "Encerrar" waits for the answers still being read, at most this long; then what is left is read by the rules. */
+  /** "Encerrar" espera as respostas ainda em leitura, no máximo este tempo; depois, o que sobrou é lido pelas regras. */
   async function readingsDone(ms: number): Promise<void> {
     if (!reading) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -148,7 +148,7 @@ export function conversationActions(host: ConversationHost): ConversationActions
     (idle as { unref?: () => void }).unref?.();
   }
 
-  /** The requests a change just put in the inbox: Automático takes them. */
+  /** Os pedidos que uma mudança acabou de pôr na Caixa de entrada: o Automático os pega. */
   function newRequests(before: readonly ConversationChange[], after: Snapshot): string[] {
     const known = new Set(before.filter((change) => change.state === 'applied' || change.state === 'accepted').map((change) => change.id));
     return (after.conversation?.changes ?? [])
@@ -182,7 +182,7 @@ export function conversationActions(host: ConversationHost): ConversationActions
       }
       write(openConversation(before, host.context()));
       touch();
-      // The voice's model loads ahead: the first answer comes faster.
+      // O modelo de voz carrega antes: a primeira resposta vem mais rápido.
       void host.services.voice?.warm(new AbortController().signal).catch(() => undefined);
     },
 
@@ -200,7 +200,7 @@ export function conversationActions(host: ConversationHost): ConversationActions
       } else {
         next = setReading(next, turn.id, 'waiting');
         write(next);
-        // With an AI, it reads the answer in its turn; without one, the rules keep what they can and offer the rest.
+        // Com uma IA, ela lê a resposta na vez dela; sem nenhuma, as regras ficam com o que conseguem e oferecem o resto.
         if (readWithAi(turn.id)) {
           settle(before, askNext(read(), host.context()));
           return;
@@ -224,12 +224,12 @@ export function conversationActions(host: ConversationHost): ConversationActions
       if (!change?.undo || !canUndoChange(read(), changeId)) return;
       touch();
       const undo = change.undo;
-      // A request that already became a task goes back to the inbox first, then away.
+      // Um pedido que já virou tarefa volta primeiro para a Caixa de entrada, e depois sai.
       if (undo.kind === 'request') {
         const task = read().tasks.find((each) => each.origin?.request.id === undo.inboxId);
         if (task) await host.undoTask(task.id);
       }
-      // A card already moved in Azure: its move is taken back there too.
+      // Um card já movido no Azure: a movimentação é desfeita lá também.
       const movedInAzure = undo.kind === 'focus' && undo.cardMoved ? read().tasks.find((each) => each.id === undo.taskId)?.board?.moved : undefined;
       write(undoChange(read(), changeId, host.context()));
       if (movedInAzure && undo.kind === 'focus') await host.undoCardMove(undo.taskId);

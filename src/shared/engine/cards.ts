@@ -10,9 +10,9 @@ import { CardRefusedError, ConnectError, NotAvailableError } from './services';
 import type { AzureService, CardTarget, CreatedCard, Services } from './services';
 
 /**
- * The person's cards: read from Azure DevOps (every few minutes by the
- * desktop app, or when the person asks) and kept as tasks; and a task's card,
- * created with one click. Nothing is written to Azure but that card.
+ * Os cards da pessoa: lidos do Azure DevOps (a cada poucos minutos pelo app de
+ * computador, ou quando a pessoa pede) e guardados como tarefas; e o card de
+ * uma tarefa, criado com um clique. Nada é escrito no Azure além desse card.
  */
 
 export interface CardsHost {
@@ -20,16 +20,16 @@ export interface CardsHost {
   write(next: Snapshot): void;
   context(): ChangeContext;
   services: Services;
-  /** Cards that just arrived, as tasks: Automático reads their code when it is on. */
+  /** Cards que acabaram de chegar, como tarefas: o Automático lê o código deles quando está ligado. */
   arrived(taskIds: string[]): void;
-  /** Resolves when what was changed so far is on the disk: a card creation is written down before Azure is asked. */
+  /** Resolve quando o que mudou até agora está no disco: a criação de um card é anotada antes de o Azure ser chamado. */
   kept(): Promise<void>;
 }
 
-/** Problems that are the Azure connection's: Conexões shows them, with what to do. */
+/** Problemas que são da conexão com o Azure: Conexões os mostra, com o que fazer. */
 const CONNECTION_PROBLEMS: ReadonlySet<ConnectError['kind']> = new Set(['token-invalid', 'no-access', 'az-login-failed', 'az-missing']);
 
-/** Said when a card is already on another task. */
+/** Dito quando um card já está em outra tarefa. */
 export class CardTakenError extends Error {
   constructor(readonly title: string) {
     super(`card already on "${title}"`);
@@ -41,9 +41,9 @@ export type CardActions = Pick<HarnessApi, 'refreshCards' | 'previewCard' | 'cre
 
 export function cardActions(host: CardsHost): CardActions {
   const { read, write, services } = host;
-  /** One reading at a time: a second ask waits for the one under way. */
+  /** Uma leitura de cada vez: um segundo pedido espera a que está em andamento. */
   let reading: Promise<void> | null = null;
-  /** One creation per task at a time: a second click waits for the first. */
+  /** Uma criação por tarefa de cada vez: um segundo clique espera o primeiro. */
   const creating = new Map<string, Promise<void>>();
 
   const need = (): AzureService => {
@@ -55,7 +55,7 @@ export function cardActions(host: CardsHost): CardActions {
     write({ ...snapshot, tasks: snapshot.tasks.map((task) => (task.id === taskId ? change(task) : task)) });
   };
 
-  /** A problem that is the connection's shows on it. */
+  /** Um problema que é da conexão aparece nela. */
   function connectionProblem(error: unknown): void {
     if (!(error instanceof ConnectError) || !CONNECTION_PROBLEMS.has(error.kind)) return;
     const current = connected.connectionOf(read(), 'azure');
@@ -69,7 +69,7 @@ export function cardActions(host: CardsHost): CardActions {
     );
   }
 
-  /** Where a task's card goes: the organization, the system's project and board, and who it is for. */
+  /** Para onde vai o card de uma tarefa: a organização, o projeto e o quadro do sistema, e para quem ele é. */
   function whereOf(taskId: string): { org: string; project: string; board: string; task: Task; account?: string } {
     const snapshot = read();
     const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
@@ -81,7 +81,7 @@ export function cardActions(host: CardsHost): CardActions {
     return { org, project: system.cards.azureProject, board: system.cards.board, task, ...(account ? { account } : {}) };
   }
 
-  /** The created (or found) card goes on the task, which stops waiting for it. */
+  /** O card criado (ou encontrado) vai para a tarefa, que para de esperar por ele. */
   function link(taskId: string, card: CreatedCard, type: string): void {
     const now = host.context().now;
     changeTask(taskId, (task) => {
@@ -103,10 +103,10 @@ export function cardActions(host: CardsHost): CardActions {
     });
 
   /**
-   * A creation that may have happened (the network fell, the app closed): the
-   * card is looked for, and linked when it is there. Not there: the creation
-   * is forgotten, and "Criar card" can be clicked again. `false` when Azure
-   * could not even be asked: it is looked for again later.
+   * Uma criação que pode ter acontecido (a rede caiu, o app fechou): o card é
+   * procurado, e ligado à tarefa quando está lá. Não está: a criação é
+   * esquecida, e dá para clicar em "Criar card" de novo. `false` quando nem deu
+   * para perguntar ao Azure: ele é procurado de novo mais tarde.
    */
   async function settleCreation(taskId: string): Promise<boolean> {
     const azure = need();
@@ -139,7 +139,7 @@ export function cardActions(host: CardsHost): CardActions {
     const projects = cardProjects(snapshot);
     if (!snapshot.features.cards || !org || projects.length === 0) return;
 
-    // A creation cut short last time is settled first, so its card is not brought in as a stranger.
+    // Uma criação interrompida da última vez é resolvida antes, para que o card dela não entre como um estranho.
     for (const task of snapshot.tasks.filter((candidate) => candidate.cardCreation && candidate.cardId === undefined)) await settleCreation(task.id);
 
     let cards;
@@ -152,10 +152,10 @@ export function cardActions(host: CardsHost): CardActions {
 
     const latest = read();
     const context = host.context();
-    // The first reading brings the cards in quietly: a whole board does not "arrive" at once.
+    // A primeira leitura traz os cards em silêncio: um quadro inteiro não "chega" de uma vez.
     const quiet = !connected.connectionOf(latest, 'azure')?.cardsReadAt;
     const applied = applyCards(latest, cards, context, { quiet });
-    // A reading that worked says the connection works, and when the cards were read.
+    // Uma leitura que deu certo diz que a conexão funciona, e quando os cards foram lidos.
     const azureNow = connected.connectionOf(applied.snapshot, 'azure');
     write(connected.patchConnection(applied.snapshot, 'azure', { status: azureNow?.status ?? 'connected', checkedAt: context.now, cardsReadAt: context.now }));
     if (applied.arrived.length > 0) host.arrived(applied.arrived);
@@ -174,17 +174,17 @@ export function cardActions(host: CardsHost): CardActions {
     const azure = need();
     const { org, project, board, task, account } = whereOf(taskId);
     if (task.cardId !== undefined) return;
-    // Cut short before: look for it first, so it is never made twice.
+    // Interrompida antes: procura primeiro, para nunca criar duas vezes.
     if (task.cardCreation) {
       if (!(await settleCreation(taskId))) throw new ConnectError('offline');
       if (read().tasks.find((candidate) => candidate.id === taskId)?.cardId !== undefined) return;
     }
     const target = await targetOf(org, project, board);
     const fields = cardFieldsOf(task, target, account);
-    // Azure says first whether it would take it; nothing is created by this.
+    // O Azure diz antes se aceitaria; isto não cria nada.
     await azure.createCard(org, project, target.type, fields, { validateOnly: true });
 
-    // Written down before Azure is asked: a creation cut short is looked for, never made twice.
+    // Anotado antes de o Azure ser chamado: uma criação interrompida é procurada, nunca feita duas vezes.
     changeTask(taskId, (current) => ({ ...current, cardCreation: { startedAt: host.context().now, project, title: task.title } }));
     await host.kept();
     let created;
@@ -195,7 +195,7 @@ export function cardActions(host: CardsHost): CardActions {
         forgetCreation(taskId);
         throw error;
       }
-      // It may have been created: it is looked for now, and again at the next reading if Azure cannot be asked.
+      // Pode ter sido criado: é procurado agora, e de novo na próxima leitura se não der para perguntar ao Azure.
       if (await settleCreation(taskId).catch(() => false)) {
         if (read().tasks.find((candidate) => candidate.id === taskId)?.cardId !== undefined) return;
       }
@@ -214,7 +214,7 @@ export function cardActions(host: CardsHost): CardActions {
     },
 
     async previewCard(taskId): Promise<CardPreview> {
-      // Without Azure, there is no card to show.
+      // Sem o Azure, não há card para mostrar.
       need();
       const { org, project, board, task, account } = whereOf(taskId);
       const target = await targetOf(org, project, board);
@@ -238,7 +238,7 @@ export function cardActions(host: CardsHost): CardActions {
       const other = snapshot.tasks.find((task) => task.cardId === cardId && task.id !== taskId);
       if (other) throw new CardTakenError(other.title);
       const card = await azure.card(org, cardId);
-      // From now on the task follows the card: what Azure says comes in, as for any card.
+      // Daqui em diante a tarefa segue o card: o que o Azure diz entra, como em qualquer card.
       changeTask(taskId, (task) => {
         const { card: _none, cardCreation: _gone, ...rest } = task;
         return { ...rest, cardId };

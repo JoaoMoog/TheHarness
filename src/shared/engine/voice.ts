@@ -4,15 +4,15 @@ import { NotAvailableError } from './services';
 import type { Services } from './services';
 
 /**
- * The voice, as the screens use it: what the person said, as text. The work
- * is the service's (the voice's own process in the app, a stand-in in the
- * prototype); here the sound is checked before it goes, and the text cleaned
- * of what the speech model makes up on silence.
+ * A voz, do jeito que as telas a usam: o que a pessoa disse, como texto. O
+ * trabalho é do serviço (o processo da própria voz no app, um de mentira no
+ * protótipo); aqui o som é conferido antes de ir, e o texto é limpo do que o
+ * modelo de voz inventa no silêncio.
  */
 
 export type VoiceActions = Pick<HarnessApi, 'transcribe' | 'cancelTranscription'>;
 
-/** The sound as the model can hear it: numbers, at most a minute, none broken. */
+/** O som do jeito que o modelo consegue ouvir: números, no máximo um minuto, nenhum quebrado. */
 export function checkSound(samples: unknown): Float32Array {
   if (!(samples instanceof Float32Array)) throw new Error('The sound must come as numbers (a Float32Array).');
   if (samples.length === 0 || samples.length > MOST_SECONDS * SAMPLE_RATE) throw new Error(`The sound is ${samples.length} samples long.`);
@@ -21,7 +21,7 @@ export function checkSound(samples: unknown): Float32Array {
 }
 
 export function voiceActions(host: { services: Services }): VoiceActions {
-  /** The transcription under way: one at a time, and the person can stop it. */
+  /** A transcrição em andamento: uma de cada vez, e a pessoa pode pará-la. */
   let working: AbortController | null = null;
 
   return {
@@ -37,7 +37,7 @@ export function voiceActions(host: { services: Services }): VoiceActions {
         if ('problem' in heard) return heard;
         return { text: cleanTranscript(heard.text), seconds: Math.round(heard.seconds * 10) / 10 };
       } catch {
-        // A service that broke its promise to answer with the reason: said as the engine stopping.
+        // Um serviço que quebrou a promessa de responder com o motivo: dito como o motor tendo parado.
         return { problem: controller.signal.aborted ? 'stopped' : 'crashed' };
       } finally {
         if (working === controller) working = null;

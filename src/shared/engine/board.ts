@@ -13,11 +13,11 @@ import { CardChangedError, CardRefusedError, ConnectError } from './services';
 import type { AzureService, CardNow, Services } from './services';
 
 /**
- * What the app writes on the person's own card, and nothing else: its state
- * when a task starts (and when the person concludes it, with one click), and
- * "onde parei" as one comment a day. Each change is written
- * down on the task before Azure is asked, sent once, and only if the card is
- * still as it was read: a change cut short is finished later, never twice.
+ * O que o app escreve no card da própria pessoa, e nada mais: o estado dele
+ * quando uma tarefa começa (e quando a pessoa a conclui, com um clique), e o
+ * "onde parei" como um comentário por dia. Cada mudança é anotada na tarefa
+ * antes de o Azure ser chamado, enviada uma vez, e só se o card ainda estiver
+ * como foi lido: uma mudança interrompida é terminada depois, nunca duas vezes.
  */
 
 export interface BoardHost {
@@ -25,27 +25,27 @@ export interface BoardHost {
   write(next: Snapshot): void;
   context(): ChangeContext;
   services: Services;
-  /** Resolves when what was changed so far is on the disk. */
+  /** Resolve quando o que mudou até agora está no disco. */
   kept(): Promise<void>;
 }
 
-/** A refusal is not asked again for this long: the same "no" would come back. */
+/** Depois de uma recusa, não se pede de novo por este tempo: o mesmo "não" voltaria. */
 const REFUSED_WAIT_MS = 6 * 3_600_000;
-/** Problems that are the Azure connection's: Conexões shows them, with what to do. */
+/** Problemas que são da conexão com o Azure: Conexões os mostra, com o que fazer. */
 const CONNECTION_PROBLEMS: ReadonlySet<ConnectError['kind']> = new Set(['token-invalid', 'no-access', 'az-login-failed', 'az-missing']);
 
-/** How concluding moves the task's card, shown before. `null`: the task has no card to move. */
+/** Como concluir move o card da tarefa, mostrado antes. `null`: a tarefa não tem card para mover. */
 export interface ConcludePreview {
   from: string;
   to: string;
 }
 
 export type BoardActions = Pick<HarnessApi, 'concludeTask' | 'undoCardMove' | 'previewConclude'> & {
-  /** Sends what waits for the card of a task, or of every task. Never throws: what fails waits for the next time. */
+  /** Envia o que espera pelo card de uma tarefa, ou de todas. Nunca lança erro: o que falha espera a próxima vez. */
   send(taskId?: string): Promise<void>;
 };
 
-/** Whether the task still has something for its card. */
+/** Se a tarefa ainda tem algo para o card dela. */
 function waiting(task: Task, settings: Snapshot['settings']): boolean {
   const board = task.board;
   if (!board || task.cardId === undefined || !task.card) return false;
@@ -54,7 +54,7 @@ function waiting(task: Task, settings: Snapshot['settings']): boolean {
 
 export function boardActions(host: BoardHost): BoardActions {
   const { read, write, services } = host;
-  /** One sending per task at a time: a second ask waits for it, then looks again. */
+  /** Um envio por tarefa de cada vez: um segundo pedido espera por ele e depois olha de novo. */
   const sending = new Map<string, Promise<void>>();
   const again = new Set<string>();
 
@@ -65,14 +65,14 @@ export function boardActions(host: BoardHost): BoardActions {
   const taskOf = (taskId: string): Task | undefined => read().tasks.find((task) => task.id === taskId);
   const orgOf = (): string | undefined => variableValue(read().variables, 'AZURE_DEVOPS_ORG');
 
-  /** A problem that is the connection's shows on it. */
+  /** Um problema que é da conexão aparece nela. */
   function connectionProblem(error: unknown): void {
     if (!(error instanceof ConnectError) || !CONNECTION_PROBLEMS.has(error.kind)) return;
     const current = connected.connectionOf(read(), 'azure');
     write(connected.patchConnection(read(), 'azure', { status: 'attention', account: current?.account, detail: current?.detail ?? '', problem: { kind: error.kind, detail: error.detail } }));
   }
 
-  /** What Azure refused stays on the task, in its words, and is not asked again for a while. */
+  /** O que o Azure recusou fica na tarefa, nas palavras dele, e não é pedido de novo por um tempo. */
   function refused(taskId: string, what: 'move' | 'note', said: string): void {
     const at = host.context().now;
     changeTask(taskId, (task) => withBoard(task, (board) => ({ ...board, problem: { what, said, at } })));
@@ -82,7 +82,7 @@ export function boardActions(host: BoardHost): BoardActions {
   const clearProblem = (task: Task, what: 'move' | 'note'): Task =>
     task.board?.problem?.what === what ? withBoard(task, ({ problem: _gone, ...rest }) => rest) : task;
 
-  /** The card as Azure has it now goes on the task: its state, revision and where it is. */
+  /** O card como está agora no Azure vai para a tarefa: o estado, a revisão e onde ele está. */
   const followCard = (task: Task, now: CardNow): Task =>
     task.card ? { ...task, card: { ...task.card, state: now.state, category: now.category, rev: now.rev } } : task;
 
@@ -96,7 +96,7 @@ export function boardActions(host: BoardHost): BoardActions {
     const to = move.state ?? stateFor(await azure.statesOf(org, project, task.card.type), 'start');
     const drop = (current: Task): Task => withBoard(current, ({ move: _sent, ...rest }) => rest);
     if (!to) {
-      // A type with no "in progress" state: there is nowhere to move it.
+      // Um tipo sem estado "em andamento": não há para onde movê-lo.
       changeTask(taskId, drop);
       return;
     }
@@ -107,7 +107,7 @@ export function boardActions(host: BoardHost): BoardActions {
       let rev = current.card.rev;
       if (rev === undefined || attempt > 0) {
         const now = await azure.cardNow(org, task.cardId);
-        // Someone moved it already, as far as it was going: nothing to send.
+        // Alguém já o moveu até onde ele ia: nada para enviar.
         if (now.state === to || goal.includes(now.category)) {
           changeTask(taskId, (latest) => drop(followCard(latest, now)));
           return;
@@ -122,7 +122,7 @@ export function boardActions(host: BoardHost): BoardActions {
             ...clearProblem(drop(followCard(latest, now)), 'move'),
             history: [{ at, text: t.board.moved(task.cardId ?? 0, to) }, ...latest.history],
           };
-          // Started: "Desfazer" can take it back. Concluded: the task is done once the card says so.
+          // Começada: "Desfazer" pode voltá-lo. Concluída: a tarefa termina quando o card diz que terminou.
           if (move.why === 'start') return withBoard(moved, (board) => ({ ...board, moved: { from: move.from, to, at } }));
           const settled = withBoard(moved, ({ moved: _gone, ...rest }) => rest);
           return move.why === 'done' ? { ...settled, stage: stageOfCard(now.category) } : settled;
@@ -149,7 +149,7 @@ export function boardActions(host: BoardHost): BoardActions {
     for (const note of task.board?.notes ?? []) {
       if (note.sent >= note.lines.length) continue;
       let id = note.id;
-      // Made before but not written down (the app closed in between): the app's own comment of the day is found.
+      // Criado antes mas não anotado (o app fechou no meio): o comentário do dia do próprio app é encontrado.
       if (id === undefined) id = (await azure.comments(org, project, cardId)).find((comment) => isNoteOf(note.day, comment.text))?.id;
       let saved: number;
       try {
@@ -172,7 +172,7 @@ export function boardActions(host: BoardHost): BoardActions {
         ),
       );
     }
-    // Days fully on the card, before today, are not kept any more.
+    // Dias que já estão inteiros no card, antes de hoje, deixam de ser guardados.
     const today = toLocalDateString(new Date(host.context().now));
     changeTask(taskId, (current) =>
       withBoard(current, (board) => {
@@ -193,7 +193,7 @@ export function boardActions(host: BoardHost): BoardActions {
       await sendMove(azure, org, taskId);
       await sendNotes(azure, org, taskId);
     } catch (error) {
-      // What could not be sent waits for the next time; a connection problem shows on the connection.
+      // O que não deu para enviar espera a próxima vez; um problema de conexão aparece na conexão.
       connectionProblem(error);
     }
   }
@@ -214,7 +214,7 @@ export function boardActions(host: BoardHost): BoardActions {
     return started;
   }
 
-  /** How concluding the task moves its card. */
+  /** Como concluir a tarefa move o card dela. */
   async function preview(taskId: string): Promise<ConcludePreview | null> {
     const snapshot = read();
     const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
@@ -237,16 +237,16 @@ export function boardActions(host: BoardHost): BoardActions {
     async concludeTask(taskId) {
       const task = taskOf(taskId);
       if (!task) throw new Error(`Unknown task "${taskId}".`);
-      // A card that moves is asked first where it goes; Azure out of reach says so, and nothing changes.
+      // Um card que se move: antes se pergunta para onde ele vai; sem acesso ao Azure, isso é dito e nada muda.
       const shown = task.card && read().features.cardsMove ? await preview(taskId) : null;
       const context = host.context();
       if (!shown) {
-        // No card to move (or it is there already): done here.
+        // Nenhum card para mover (ou ele já está lá): concluída aqui.
         write(moveTask(read(), taskId, 'done', context));
         return;
       }
       const stopped = endFocusOn(read(), taskId, context);
-      // The card moves as shown; the task is done once Azure took it.
+      // O card se move como mostrado; a tarefa fica concluída quando o Azure aceitar.
       write({
         ...stopped,
         tasks: stopped.tasks.map((each) => (each.id === taskId ? withBoard(each, (board) => ({ ...board, move: { why: 'done', from: shown.from, state: shown.to, at: context.now } })) : each)),
@@ -259,7 +259,7 @@ export function boardActions(host: BoardHost): BoardActions {
       const moved = task?.board?.moved;
       if (!task?.card || !moved || task.card.state !== moved.to) return;
       const context = host.context();
-      // "Not this one": the task is no longer the one the person is on, and its card goes back.
+      // "Não é esta": a tarefa deixa de ser a tarefa atual, e o card dela volta.
       write(endFocusOn(read(), taskId, context));
       changeTask(taskId, (current) => withBoard(current, ({ moved: _undone, ...rest }) => ({ ...rest, move: { why: 'undo', from: moved.to, state: moved.from, at: context.now } })));
       await send(taskId);

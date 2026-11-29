@@ -13,15 +13,16 @@ import { ConnectError, NotAvailableError, PrevalidationError, isAbort } from './
 import type { AzureDiscovery, AzureSignIn, RememberIdea, Services } from './services';
 
 /**
- * How "Conectar", the pre-validation and the second brain work, written once
- * for the sample and for the real app. Whoever hosts it gives it the picture
- * of the app (to read and to replace) and the services; the desktop app hands
- * it the real ones, the prototype and the tests hand it stand-ins.
+ * Como o "Conectar", a pré-validação e o Cérebro funcionam, escrito uma vez só
+ * para a versão de exemplo e para o app de verdade. Quem o hospeda entrega o
+ * retrato do app (para ler e para substituir) e os serviços; o app de
+ * computador entrega os de verdade, o protótipo e os testes entregam os de
+ * mentira.
  *
- * Long work (a sign-in that waits for the person, an AI reading code for
- * minutes) shows its progress in the picture, can be stopped, and never
- * writes over something newer: a pre-validation only lands on the task if it
- * is still the task's latest.
+ * Um trabalho longo (um login que espera a pessoa, uma IA lendo código por
+ * minutos) mostra o progresso no retrato, pode ser parado e nunca sobrescreve
+ * algo mais novo: uma pré-validação só vai para a tarefa se ainda for a mais
+ * recente da tarefa.
  */
 
 export interface ConnectedHost {
@@ -29,9 +30,9 @@ export interface ConnectedHost {
   write(next: Snapshot): void;
   context(): ChangeContext;
   services: Services;
-  /** How often what the AI is reading is written to the picture. */
+  /** De quanto em quanto tempo o que a IA está lendo é escrito no retrato. */
   progressEveryMs?: number;
-  /** How long a pre-validation may take before it is stopped. */
+  /** Quanto tempo uma pré-validação pode levar antes de ser parada. */
   prevalidationTimeoutMs?: number;
 }
 
@@ -57,18 +58,19 @@ export type ConnectedActions = Pick<
   | 'refreshMeetings'
 > & {
   /**
-   * Starts reading a task's code. What it hands back settles when the reading
-   * ends, however it ends; Automático waits on it to start the next one.
+   * Começa a ler o código de uma tarefa. O que ela devolve se resolve quando a
+   * leitura termina, de qualquer jeito que termine; o Automático espera isso
+   * para começar a próxima.
    */
   beginPrevalidation(taskId: string, options?: { automatic?: boolean }): { done: Promise<void> };
-  /** Stops everything under way: the app is closing. Pre-validations are kept as "interrupted". */
+  /** Para tudo o que está em andamento: o app está fechando. As pré-validações ficam guardadas como "interrompidas". */
   dispose(): void;
 };
 
 const PROGRESS_EVERY_MS = 700;
-/** Reading one request is quick; past this the AI is not waited for. */
+/** Ler um pedido é rápido; passado este tempo, a IA não é mais esperada. */
 export const ORGANIZE_TIMEOUT_MS = 90_000;
-/** Problems that are the Copilot connection's, not this one request's: the person has something to fix. */
+/** Problemas que são da conexão com o Copilot, não deste pedido: a pessoa tem algo a consertar. */
 export const CONNECTION_PROBLEMS: ReadonlySet<ConnectError['kind']> = new Set([
   'copilot-policy',
   'copilot-no-seat',
@@ -79,7 +81,7 @@ export const CONNECTION_PROBLEMS: ReadonlySet<ConnectError['kind']> = new Set([
 const PREVALIDATION_TIMEOUT_MS = 6 * 60_000;
 const DEFAULT_CREDITS = 50;
 
-/** What the AI is told about a task, as one text, to notice when it changed while being read. */
+/** O que é dito à IA sobre uma tarefa, como um texto só, para perceber quando ela mudou durante a leitura. */
 const askedOf = (task: Task): string => JSON.stringify([task.title, task.summary, task.acceptance]);
 
 export function connectedActions(host: ConnectedHost): ConnectedActions {
@@ -89,11 +91,11 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
   const progressEveryMs = host.progressEveryMs ?? PROGRESS_EVERY_MS;
   const timeoutMs = host.prevalidationTimeoutMs ?? PREVALIDATION_TIMEOUT_MS;
 
-  /** A "Conectar" under way, per connection. */
+  /** Um "Conectar" em andamento, por conexão. */
   const connecting = new Map<ConnectableId, AbortController>();
-  /** Pre-validations under way, per task. */
+  /** Pré-validações em andamento, por tarefa. */
   const runs = new Map<string, { runId: string; controller: AbortController }>();
-  /** What Azure showed, kept while the person chooses projects. */
+  /** O que o Azure mostrou, guardado enquanto a pessoa escolhe os projetos. */
   let found: { signedIn: AzureSignIn; discovery: AzureDiscovery } | null = null;
   let disposed = false;
 
@@ -105,7 +107,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
   const problemOf = (error: unknown): { kind: ConnectError['kind']; detail?: string } =>
     error instanceof ConnectError ? { kind: error.kind, detail: error.detail } : { kind: 'unexpected', detail: String((error as Error)?.message ?? error) };
 
-  /** Starts a "Conectar", stopping one that was already under way for the same connection. */
+  /** Começa um "Conectar", parando um que já estava em andamento para a mesma conexão. */
   function begin(id: ConnectableId): AbortSignal {
     connecting.get(id)?.abort();
     const controller = new AbortController();
@@ -126,7 +128,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
   async function connectAzure(input?: ConnectInput): Promise<void> {
     const azure = need(services.azure, 'connect');
 
-    // The answer to "which projects do you work on?"
+    // A resposta a "em quais projetos você trabalha?"
     if (input?.projects) {
       if (!found) return;
       const { signedIn, discovery } = found;
@@ -228,9 +230,9 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     }
   }
 
-  /* ------------------------------------------------- Microsoft 365 calendar */
+  /* -------------------------------------------- calendário do Microsoft 365 */
 
-  /** The connection needs the person again: a sign-in that expired, a permission the IT took back. */
+  /** A conexão precisa da pessoa de novo: um login que venceu, uma permissão que a TI tirou. */
   const calendarProblem = (error: unknown): boolean => error instanceof ConnectError && error.kind.startsWith('m365-');
 
   async function connectCalendar(input?: ConnectInput): Promise<void> {
@@ -267,7 +269,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     }
   }
 
-  /** From the start of today to the end of the day after tomorrow, in the computer's own time. */
+  /** Do começo de hoje até o fim de depois de amanhã, no horário do próprio computador. */
   function meetingsWindow(now: Date): { from: string; to: string } {
     const from = new Date(now);
     from.setHours(0, 0, 0, 0);
@@ -276,7 +278,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     return { from: from.toISOString(), to: to.toISOString() };
   }
 
-  /** Reads the meetings, and says what went wrong to whoever asked. Only one reading at a time. */
+  /** Lê as reuniões, e diz o que deu errado a quem pediu. Só uma leitura de cada vez. */
   let reading: Promise<void> | null = null;
   function readMeetings(): Promise<void> {
     const calendar = need(services.calendar, 'refreshMeetings');
@@ -285,7 +287,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
         const items = await calendar.meetings(meetingsWindow(new Date(host.context().now)));
         write({ ...read(), meetings: { readAt: host.context().now, items } });
       } catch (error) {
-        // What only the person can fix turns the card to "needs attention"; a network that comes and goes does not.
+        // O que só a pessoa pode consertar põe o cartão em "precisa de atenção"; uma rede que vai e volta, não.
         if (calendarProblem(error)) {
           const current = connected.connectionOf(read(), 'calendar');
           write(connected.patchConnection(read(), 'calendar', { status: 'attention', account: current?.account, detail: current?.detail ?? '', problem: problemOf(error) }));
@@ -298,13 +300,13 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     return reading;
   }
 
-  /** The meetings, read again when the calendar is connected. What was read before stays when this one fails. */
+  /** As reuniões, lidas de novo quando o calendário está conectado. O que foi lido antes fica quando esta leitura falha. */
   async function refreshMeetings(): Promise<void> {
     if (!services.calendar || connected.connectionOf(read(), 'calendar')?.status !== 'connected') return;
     await readMeetings().catch(() => undefined);
   }
 
-  /* -------------------------------------------------------- repositories */
+  /* -------------------------------------------------------- repositórios */
 
   async function findRepositories(): Promise<void> {
     const repos = need(services.repos, 'findRepositories');
@@ -312,7 +314,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     const { searched, found: clones } = await repos.find({ folder });
     const { snapshot, result: linked } = connected.linkClones(read(), clones);
     write(snapshot);
-    // The folder where the clones were found becomes the one to look in next time, unless the person chose one.
+    // A pasta onde os clones foram achados vira a pasta da próxima busca, a não ser que a pessoa tenha escolhido uma.
     if (!folder && linked > 0) {
       const root = searched.find((candidate) => clones.some((clone) => clone.path.toLowerCase().startsWith(candidate.toLowerCase())));
       if (root) write(connected.setVariables(read(), { PASTA_REPOSITORIOS: root }, 'connect'));
@@ -326,7 +328,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     );
   }
 
-  /* ------------------------------------------------------- pre-validation */
+  /* -------------------------------------------------------- pré-validação */
 
   function beginPrevalidation(taskId: string, { automatic = false }: { automatic?: boolean } = {}): { done: Promise<void> } {
     const ai = need(services.ai, 'prevalidateTask');
@@ -366,11 +368,11 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     }
 
     const followUps = snapshot.pending.filter((item) => item.taskId === taskId).map((item) => item.text);
-    // The librarian: the system's summary, the notes the request is about, and finished tasks like it.
+    // O bibliotecário: o resumo do sistema, as notas sobre o assunto do pedido e tarefas terminadas parecidas com ele.
     const text = [task.title, task.summary, ...task.acceptance, ...followUps].join('\n');
     const summary = systemSummary(snapshot.brain, system.id);
     const inSummary = new Set(summary.map((note) => note.id));
-    // The notes the request is about, by its words and, with the local AI, by its meaning.
+    // As notas sobre o assunto do pedido, pelas palavras dele e, com a IA local, pelo sentido.
     const matching = (meaning: ReadonlyMap<string, number> | undefined): BrainNote[] =>
       pickNotes(snapshot.brain, {
         systemId: system.id,
@@ -393,7 +395,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       controller.abort();
     }, timeoutMs);
 
-    // The work goes on after this returns; the task shows where it is.
+    // O trabalho continua depois que isto retorna; a tarefa mostra em que pé ele está.
     const done = meaningFor(snapshot, services, text)
       .then((meaning) => stillThere([...summary, ...matching(meaning)], repositories))
       .then((notes) =>
@@ -434,7 +436,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
         await learnFromCode(taskId, answer.remember);
       })
       .catch((error: unknown) => {
-        // What the AI spent before it stopped is spent all the same, and Automático's counts for the day.
+        // O que a IA gastou antes de parar conta como gasto mesmo assim, e o gasto do Automático conta para o dia.
         if (error instanceof PrevalidationError && error.credits > 0) {
           const now = read();
           const spent = { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(error.credits) };
@@ -458,8 +460,8 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
   }
 
   /**
-   * A note that names a file goes to the AI only if the file is still in the
-   * repository: one that is gone waits for the person, and does not go.
+   * Uma nota que cita um arquivo só vai para a IA se o arquivo ainda estiver no
+   * repositório: uma cujo arquivo sumiu espera a pessoa, e não vai.
    */
   async function stillThere(notes: readonly BrainNote[], repositories: readonly RepositoryDef[]): Promise<BrainNote[]> {
     const check = services.repos?.pathExists;
@@ -479,9 +481,9 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
   }
 
   /**
-   * What the AI found worth remembering in the code goes to the second
-   * brain's judge. An idea that names a file is kept only if the file is
-   * there: a note must point at something real.
+   * O que a IA achou que vale lembrar no código vai para o juiz do Cérebro. Uma
+   * ideia que cita um arquivo só fica se o arquivo estiver lá: uma nota precisa
+   * apontar para algo real.
    */
   async function learnFromCode(taskId: string, ideas: readonly RememberIdea[]): Promise<void> {
     const snapshot = read();
@@ -495,7 +497,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       const found = repository?.localPath && path && services.repos?.pathExists ? await services.repos.pathExists(repository.localPath, path).catch(() => true) : true;
       (found ? there : missing).push(candidate);
     }
-    // Judged against the brain as it is now: something else may have changed it while the files were looked at.
+    // Julgado contra o Cérebro como está agora: outra coisa pode tê-lo mudado enquanto os arquivos eram conferidos.
     const latest = missing.reduce((next, candidate) => brain.discarded(next, candidate, 'no-file', host.context()), read());
     write(brain.learnAll(latest, there, host.context()));
   }
@@ -504,7 +506,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     beginPrevalidation(taskId);
   }
 
-  /* -------------------------------------------------------------- actions */
+  /* ---------------------------------------------------------------- ações */
 
   return {
     async connect(id, input) {
@@ -521,7 +523,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       const service = id === 'azure' ? services.azure : id === 'calendar' ? services.calendar : services.ai;
       await service?.signOut().catch(() => undefined);
       write(connected.patchConnection(read(), id, { status: 'disconnected', detail: '' }));
-      // Without the calendar, its meetings are not kept, not even in memory.
+      // Sem o calendário, as reuniões dele não ficam guardadas, nem na memória.
       if (id === 'calendar' && read().meetings) write({ ...read(), meetings: undefined });
     },
 
@@ -583,7 +585,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     async cancelPrevalidation(taskId) {
       const running = runs.get(taskId);
       if (running) return running.controller.abort();
-      // One only waiting in Automático's line never started: it is simply called off.
+      // Uma que só esperava na fila do Automático nunca começou: é simplesmente cancelada.
       const task = read().tasks.find((candidate) => candidate.id === taskId);
       if (task?.prevalidation?.status === 'queued') write(connected.endQueuedPrevalidation(read(), taskId));
     },
@@ -623,7 +625,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       disposed = true;
       for (const controller of connecting.values()) controller.abort();
       connecting.clear();
-      // Said at once, so the last save before the app leaves has it: what was being read was cut short.
+      // Dito na hora, para a última gravação antes de o app sair já ter isso: o que estava sendo lido foi interrompido.
       write(connected.interruptAll(read(), host.context()));
       for (const { controller } of runs.values()) controller.abort();
     },

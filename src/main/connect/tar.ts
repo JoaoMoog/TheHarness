@@ -4,9 +4,9 @@ import { dirname, join, normalize, sep } from 'node:path';
 import { createGunzip } from 'node:zlib';
 
 /**
- * Takes some files out of a `.tgz` the way npm packs them (ustar, with the
- * long-name extensions), without loading it all into memory. Only regular
- * files under `prefix` come out, and nothing may land outside `into`.
+ * Tira alguns arquivos de um `.tgz` do jeito que o npm empacota (ustar, com as
+ * extensões para nomes longos), sem carregar tudo na memória. Só saem arquivos
+ * comuns que estão em `prefix`, e nada pode parar fora de `into`.
  */
 
 const BLOCK = 512;
@@ -22,7 +22,7 @@ const octal = (block: Buffer, start: number, length: number): number => {
   return value ? Number.parseInt(value, 8) : 0;
 };
 
-/** The `path=` and `size=` a pax header gives for the next entry. */
+/** O `path=` e o `size=` que um cabeçalho pax dá para a próxima entrada. */
 function paxRecords(data: Buffer): Record<string, string> {
   const records: Record<string, string> = {};
   let at = 0;
@@ -48,16 +48,16 @@ interface Entry {
 }
 
 export interface Extracted {
-  /** Paths written, relative to `into`. */
+  /** Caminhos gravados, relativos a `into`. */
   files: string[];
 }
 
-/** Extracts the regular files under `prefix` (e.g. "package/prebuilds/win32-x64/") into `into`, without the prefix. */
+/** Extrai os arquivos comuns que estão em `prefix` (ex.: "package/prebuilds/win32-x64/") para `into`, sem o prefixo. */
 export async function extractTgz(file: string, prefix: string, into: string): Promise<Extracted> {
   const files: string[] = [];
   const root = normalize(into);
   let pending: Buffer = Buffer.alloc(0);
-  /** The entry being read: where its bytes go, and how many are left (with the padding to the next block). */
+  /** A entrada sendo lida: para onde vão os bytes dela, e quantos faltam (com o preenchimento até o próximo bloco). */
   let entry: Entry | null = null;
   let nextName: string | null = null;
   let nextSize: number | null = null;

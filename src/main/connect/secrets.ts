@@ -6,25 +6,25 @@ import { variableDef } from '@shared/rules/variables';
 import { isMissing, replaceFile } from '../store/files';
 
 /**
- * The tokens the person typed in Ajustes › Administração, kept encrypted by
- * Windows for this user only (DPAPI, through Electron's safeStorage).
+ * Os tokens que a pessoa digitou em Ajustes › Administração, guardados cifrados
+ * pelo Windows só para este usuário (DPAPI, pelo safeStorage do Electron).
  *
  *   dados/segredos.json   { "version": 1, "secrets": { "AZURE_DEVOPS_PAT": "<encrypted, base64>" } }
  *
- * The promises kept here:
- * - A value goes one way. The screens can keep or clear one, never read it;
- *   the snapshot only says whether each is kept.
- * - It stays out of `state.json`, its backups, the error log and diagnostics.
- *   Anything written there goes through `redact` first.
- * - It never goes into this process's environment, which the Azure CLI and
- *   the AI engine inherit. A service that needs one asks for it here.
- * - A value that cannot be decrypted (the file came from another computer or
- *   another Windows user) counts as not kept: the person types it again.
+ * As promessas cumpridas aqui:
+ * - Um valor vai num sentido só. As telas podem guardar ou apagar um, nunca
+ *   lê-lo; o snapshot só diz se cada um está guardado.
+ * - Ele fica fora do `state.json`, das cópias de segurança dele, do log de erros
+ *   e do diagnóstico. Tudo o que é escrito ali passa antes pelo `redact`.
+ * - Ele nunca entra no ambiente deste processo, que o Azure CLI e o motor da IA
+ *   herdam. Um serviço que precisa de um pede aqui.
+ * - Um valor que não dá para decifrar (o arquivo veio de outro computador ou de
+ *   outro usuário do Windows) conta como não guardado: a pessoa digita de novo.
  */
 
 const FILE = 'segredos.json';
 const VERSION = 1;
-/** Longer than any token; a proxy address with a password fits easily. */
+/** Maior que qualquer token; um endereço de proxy com senha cabe com folga. */
 const MAX_LENGTH = 8192;
 
 export interface Cipher {
@@ -33,7 +33,7 @@ export interface Cipher {
   decrypt(data: Buffer): string;
 }
 
-/** Windows' own encryption for this user. Only usable once the app is ready. */
+/** A criptografia do próprio Windows para este usuário. Só dá para usar depois que o app está pronto. */
 export const windowsCipher: Cipher = {
   available: () => safeStorage.isEncryptionAvailable(),
   encrypt: (text) => safeStorage.encryptString(text),
@@ -41,22 +41,22 @@ export const windowsCipher: Cipher = {
 };
 
 /**
- * What the app keeps for itself, never typed by the person and never shown:
- * the renewable Microsoft 365 sign-in. Only the main process asks for these.
+ * O que o app guarda para si, nunca digitado pela pessoa e nunca mostrado:
+ * o login renovável do Microsoft 365. Só o processo principal pede estes.
  */
 export const INTERNAL_SECRETS = ['M365_REFRESH_TOKEN'] as const;
 export type InternalSecret = (typeof INTERNAL_SECRETS)[number];
 
 export interface Secrets {
-  /** The names of the secrets kept. */
+  /** Os nomes dos segredos guardados. */
   names(): string[];
-  /** A value, for the services in this process only. */
+  /** Um valor, só para os serviços deste processo. */
   get(name: string): string | undefined;
-  /** Keeps a value of Administração, or forgets it with `null`. Throws when it cannot be kept safely. */
+  /** Guarda um valor de Administração, ou o esquece com `null`. Lança erro quando não dá para guardar com segurança. */
   set(name: string, value: string | null): Promise<void>;
-  /** Keeps (or forgets, with `null`) something the app signed in for by itself. Throws when it cannot be kept safely. */
+  /** Guarda (ou esquece, com `null`) um login que o app fez sozinho. Lança erro quando não dá para guardar com segurança. */
   keep(name: InternalSecret, value: string | null): Promise<void>;
-  /** Whether this computer can keep secrets encrypted. */
+  /** Se este computador consegue guardar segredos cifrados. */
   canKeep(): boolean;
 }
 
@@ -67,10 +67,10 @@ export class SecretNotKeptError extends Error {
   }
 }
 
-/** Every value held right now, so `redact` can take them out of anything written down. */
+/** Todos os valores em memória neste momento, para que o `redact` possa tirá-los de tudo o que for anotado. */
 const held = new Set<string>();
 
-/** The text, without tokens and without any value kept here. Use it on everything written to a file. */
+/** O texto, sem tokens e sem nenhum valor guardado aqui. Use em tudo o que for gravado num arquivo. */
 export function redact(text: string): string {
   return redactSecrets(text, held);
 }
@@ -95,7 +95,7 @@ export async function openSecrets({ dir, cipher = windowsCipher }: { dir: string
           values.set(name, value);
           held.add(value);
         } catch {
-          // Encrypted by another user or computer: it counts as not kept, and goes at the next write.
+          // Cifrado por outro usuário ou computador: conta como não guardado, e sai na próxima gravação.
         }
       }
     } catch {

@@ -20,16 +20,16 @@ import type {
 } from '../domain';
 
 /**
- * What the engine asks of the outside world: Azure DevOps, the repositories
- * on this computer and the AI. The desktop app hands it the real ones (they
- * live in the main process, next to the secrets, which the engine never sees).
- * The prototype and the tests hand it stand-ins that behave the same way.
+ * O que o motor pede ao mundo de fora: o Azure DevOps, os repositórios deste
+ * computador e a IA. O app de computador entrega os de verdade (eles vivem no
+ * processo principal, ao lado dos segredos, que o motor nunca vê). O protótipo
+ * e os testes entregam versões de mentira que se comportam do mesmo jeito.
  *
- * Every service is optional: without one, the engine says the feature is not
- * available, which is what the screens already expect.
+ * Todo serviço é opcional: sem ele, o motor diz que o recurso não está
+ * disponível, que é o que as telas já esperam.
  */
 
-/** Thrown for what this version of the app cannot do yet. The screens should not have asked. */
+/** Lançado para o que esta versão do app ainda não sabe fazer. As telas não deviam ter pedido. */
 export class NotAvailableError extends Error {
   constructor(what: string) {
     super(`"${what}" needs a connection this version of the app does not have yet.`);
@@ -37,11 +37,11 @@ export class NotAvailableError extends Error {
   }
 }
 
-/** A connection that could not be made. The kind is said to the person in plain words. */
+/** Uma conexão que não deu para fazer. O tipo é dito à pessoa em palavras simples. */
 export class ConnectError extends Error {
   constructor(
     readonly kind: ConnectionProblemKind,
-    /** What the other side said, kept for the diagnostics. Never a secret. */
+    /** O que o outro lado disse, guardado para o diagnóstico. Nunca um segredo. */
     readonly detail?: string,
   ) {
     super(detail ? `${kind}: ${detail}` : kind);
@@ -49,12 +49,12 @@ export class ConnectError extends Error {
   }
 }
 
-/** A pre-validation that could not be finished. */
+/** Uma pré-validação que não deu para terminar. */
 export class PrevalidationError extends Error {
   constructor(
     readonly kind: PrevalidationProblem,
     readonly detail?: string,
-    /** What the AI had already spent when it stopped: it counts, like a finished run. */
+    /** O que a IA já tinha gastado quando parou: conta, como numa rodada terminada. */
     readonly credits = 0,
   ) {
     super(detail ? `${kind}: ${detail}` : kind);
@@ -62,7 +62,7 @@ export class PrevalidationError extends Error {
   }
 }
 
-/** Azure would not take a card: its rules said no. `reason` is what it said, for the diagnostics and the person. */
+/** O Azure não aceitou um card: as regras dele disseram não. `reason` é o que ele disse, para o diagnóstico e a pessoa. */
 export class CardRefusedError extends Error {
   constructor(readonly reason: string) {
     super(`card refused: ${reason}`);
@@ -70,7 +70,7 @@ export class CardRefusedError extends Error {
   }
 }
 
-/** The card changed in Azure since it was read, so the change was not made: read it again first. */
+/** O card mudou no Azure desde que foi lido, então a mudança não foi feita: leia de novo antes. */
 export class CardChangedError extends Error {
   constructor() {
     super('card changed in Azure since it was read');
@@ -78,32 +78,32 @@ export class CardChangedError extends Error {
   }
 }
 
-/** True for the error a cancelled piece of work ends with. */
+/** Verdadeiro para o erro com que termina um trabalho cancelado. */
 export const isAbort = (error: unknown): boolean => (error as { name?: string } | null)?.name === 'AbortError';
 
-/** Shows the person where a "Conectar" is: a code to type, a download under way. */
+/** Mostra à pessoa em que ponto está um "Conectar": um código para digitar, um download em andamento. */
 export type StepReporter = (step: ConnectionStep) => void;
 
 /* ------------------------------------------------------------------- Azure */
 
 export interface AzureSignIn {
-  /** Who is signed in, as Azure shows it (usually an e-mail address). */
+  /** A conta que entrou, como o Azure a mostra (em geral um endereço de e-mail). */
   account: string;
   method: ConnectionMethod;
-  /** The organization's address, in its usual shape. */
+  /** O endereço da organização, no formato de sempre. */
   org: string;
-  /** The directory the organization belongs to, when it was found out. */
+  /** O diretório a que a organização pertence, quando foi descoberto. */
   tenantId?: string;
 }
 
-/** A repository in Azure, with the addresses its clones point at. */
+/** Um repositório no Azure, com os endereços para onde os clones dele apontam. */
 export interface AzureRepository {
   id: string;
   name: string;
   project: string;
   remoteUrl: string;
   sshUrl?: string;
-  /** "main", without "refs/heads/". */
+  /** "main", sem "refs/heads/". */
   defaultBranch?: string;
 }
 
@@ -112,63 +112,63 @@ export interface AzureDiscovery {
   repositories: AzureRepository[];
 }
 
-/** A card assigned to the person, as Azure DevOps has it now. */
+/** Um card atribuído à pessoa, como está agora no Azure DevOps. */
 export interface AzureCard {
   id: number;
-  /** Goes up with every change: a card whose revision did not change was not changed. */
+  /** Sobe a cada mudança: um card cuja revisão não mudou não foi mudado. */
   rev: number;
   project: string;
-  /** The area it is filed under, like "Pagamentos\\Squad Boletos". */
+  /** A área em que ele está classificado, como "Pagamentos\\Squad Boletos". */
   area: string;
   type: string;
   title: string;
-  /** As Azure keeps them: HTML. */
+  /** Do jeito que o Azure guarda: HTML. */
   description: string;
   acceptance: string;
   state: string;
-  /** Where the state is in the card's life, the same in every process (Agile, Scrum, CMMI, a company's own). */
+  /** Em que ponto da vida do card está o estado, igual em todo processo (Agile, Scrum, CMMI, um da própria empresa). */
   category: CardCategory;
   priority?: number;
-  /** "2026-11-27", when the card has a date. */
+  /** "2026-11-27", quando o card tem data. */
   dueOn?: string;
-  /** The card's page in Azure DevOps. */
+  /** A página do card no Azure DevOps. */
   url: string;
   changedAt: string;
 }
 
-/** One change to a card's fields, as Azure DevOps takes them (JSON Patch). */
+/** Uma mudança nos campos de um card, do jeito que o Azure DevOps aceita (JSON Patch). */
 export interface CardFieldChange {
   op: 'add';
   path: string;
   value: string | number;
 }
 
-/** A state of a card's type, with where it is in the card's life. */
+/** Um estado de um tipo de card, com o ponto da vida do card em que ele fica. */
 export interface CardState {
   name: string;
   category: CardCategory;
 }
 
-/** A card as it is right now: what is needed to change it safely. */
+/** Um card como está neste momento: o que é preciso para mudá-lo com segurança. */
 export interface CardNow {
   rev: number;
   state: string;
   category: CardCategory;
 }
 
-/** A comment on a card, as Azure keeps it (HTML). */
+/** Um comentário num card, como o Azure o guarda (HTML). */
 export interface CardComment {
   id: number;
   text: string;
 }
 
-/** Where a new card goes on a team's board: the type its backlog uses, and its area. */
+/** Para onde vai um card novo no quadro de um time: o tipo que o backlog dele usa, e a área. */
 export interface CardTarget {
   type: string;
   areaPath: string;
 }
 
-/** A card Azure created, or would create (`validateOnly`). */
+/** Um card que o Azure criou, ou criaria (`validateOnly`). */
 export interface CreatedCard {
   id: number;
   rev: number;
@@ -178,115 +178,116 @@ export interface CreatedCard {
 }
 
 export interface AzureService {
-  /** Signs in the way the variables say: through the Azure CLI, or with the token when one is kept. */
+  /** Entra do jeito que as variáveis dizem: pelo Azure CLI, ou com o token quando há um guardado. */
   signIn(input: { org: string; tenantId?: string; step: StepReporter; signal: AbortSignal }): Promise<AzureSignIn>;
-  /** The projects, boards, repositories and pipelines the person can see. */
+  /** Os projetos, quadros, repositórios e pipelines que a pessoa vê. */
   discover(org: string): Promise<AzureDiscovery>;
-  /** A cheap call that proves the connection still works. */
+  /** Uma chamada barata que prova que a conexão ainda funciona. */
   check(org: string): Promise<void>;
-  /** The cards assigned to the person in these projects, changed in the last 90 days. Read only. */
+  /** Os cards atribuídos à pessoa nestes projetos, mudados nos últimos 90 dias. Só leitura. */
   myCards(org: string, projects: string[], signal?: AbortSignal): Promise<AzureCard[]>;
-  /** One card, by its number: to link a task to a card that exists. */
+  /** Um card, pelo número: para ligar uma tarefa a um card que já existe. */
   card(org: string, id: number): Promise<AzureCard>;
-  /** Where a card for a team's board goes: read from the team's settings, kept after the first time. */
+  /** Para onde vai um card do quadro de um time: lido das configurações do time, guardado depois da primeira vez. */
   cardTarget(org: string, project: string, team: string): Promise<CardTarget>;
   /**
-   * Creates a card. With `validateOnly`, only asks Azure whether it would take
-   * it. A creation is never sent twice: one that may have happened is looked
-   * for with `findCreated`.
+   * Cria um card. Com `validateOnly`, só pergunta ao Azure se ele aceitaria.
+   * Uma criação nunca é enviada duas vezes: uma que pode ter acontecido é
+   * procurada com `findCreated`.
    */
   createCard(org: string, project: string, type: string, fields: CardFieldChange[], options?: { validateOnly?: boolean }): Promise<CreatedCard>;
-  /** The cards the person created since yesterday with this title: to find one whose creation was cut short. */
+  /** Os cards que a pessoa criou desde ontem com este título: para achar um cuja criação foi interrompida. */
   findCreated(org: string, project: string, title: string): Promise<number[]>;
-  /** The states of a card type, in Azure's order: the first "in progress" one is where a started card goes. */
+  /** Os estados de um tipo de card, na ordem do Azure: o primeiro "em andamento" é para onde vai um card começado. */
   statesOf(org: string, project: string, type: string): Promise<CardState[]>;
-  /** The card as it is right now. */
+  /** O card como está neste momento. */
   cardNow(org: string, id: number): Promise<CardNow>;
   /**
-   * Changes the person's own card, only if it is still at revision `rev`
-   * (otherwise `CardChangedError`). Never sent twice: a change that may have
-   * happened is checked with `cardNow`. Azure's rules saying no is a `CardRefusedError`.
+   * Muda o card da própria pessoa, só se ele ainda estiver na revisão `rev`
+   * (senão, `CardChangedError`). Nunca enviado duas vezes: uma mudança que pode
+   * ter acontecido é conferida com `cardNow`. Um não das regras do Azure é um
+   * `CardRefusedError`.
    */
   changeCard(org: string, id: number, changes: CardFieldChange[], rev: number): Promise<CardNow>;
-  /** The latest comments on a card, the newest first. */
+  /** Os últimos comentários de um card, os mais recentes primeiro. */
   comments(org: string, project: string, id: number): Promise<CardComment[]>;
-  /** Writes a comment on a card, or changes one the app wrote (`commentId`). Returns its number. */
+  /** Escreve um comentário num card, ou muda um que o app escreveu (`commentId`). Devolve o número dele. */
   saveComment(org: string, project: string, id: number, text: string, commentId?: number): Promise<number>;
   signOut(): Promise<void>;
 }
 
-/* ------------------------------------------------------------ repositories */
+/* ------------------------------------------------------------ repositórios */
 
-/** A clone found on this computer. */
+/** Um clone achado neste computador. */
 export interface FoundRepository {
   path: string;
-  /** The address its "origin" points at. */
+  /** O endereço para onde o "origin" dele aponta. */
   remoteUrl: string;
   branch?: string;
-  /** When code was last brought from the server. */
+  /** Quando veio código do servidor pela última vez. */
   fetchedAt?: string;
 }
 
 export interface ReposService {
-  /** Looks for clones in `folder`, or in the usual places when there is none. */
+  /** Procura clones em `folder`, ou nos lugares de sempre quando não há pasta. */
   find(input: { folder?: string }): Promise<{ searched: string[]; found: FoundRepository[] }>;
-  /** Whether a file or folder is there, inside a clone: a note that names one is checked before it goes to the AI. */
+  /** Se um arquivo ou pasta existe dentro de um clone: uma nota que cita um deles é conferida antes de ir para a IA. */
   pathExists?(root: string, path: string): Promise<boolean>;
 }
 
-/* ---------------------------------------------------------------------- AI */
+/* ---------------------------------------------------------------------- IA */
 
 export interface AiSignIn {
-  /** The GitHub login. */
+  /** O login do GitHub. */
   account: string;
   method: ConnectionMethod;
-  /** "Business", "Enterprise"… when the service says. */
+  /** "Business", "Enterprise"… quando o serviço diz. */
   plan?: string;
 }
 
 /**
- * Something the AI says is worth remembering for the requests to come: a
- * fact a message gave, or something not obvious it found in the code. Only
- * an idea: the judge decides what, if anything, the second brain keeps.
+ * Algo que a IA diz que vale lembrar para os próximos pedidos: um fato que uma
+ * mensagem trouxe, ou algo não óbvio que ela achou no código. É só uma ideia: o
+ * juiz decide o que o Cérebro guarda, se é que guarda algo.
  */
 export interface RememberIdea {
   kind: NoteKind;
   text: string;
-  /** For something found in the code: the repository, and the file or folder. */
+  /** Para algo achado no código: o repositório, e o arquivo ou a pasta. */
   repository?: string;
   path?: string;
 }
 
-/** A note of the second brain, as it goes to the AI: with what it is and where it came from. */
+/** Uma nota do Cérebro, do jeito que vai para a IA: com o que ela é e de onde veio. */
 export interface SentNote {
   id: string;
   text: string;
   /** "onde fica · você ensinou", "como funciona · dito por Marina, não confirmado". */
   label?: string;
-  /** Part of the system's summary, which goes with every request of it. */
+  /** Parte do resumo do sistema, que vai com todo pedido dele. */
   summary?: boolean;
 }
 
-/** What goes to the AI for one pre-validation. Nothing else leaves the computer. */
+/** O que vai para a IA numa pré-validação. Nada mais sai do computador. */
 export interface PrevalidationInput {
   task: {
     title: string;
     summary: string;
     acceptance: string[];
     requestedBy?: string;
-    /** Follow-ups asked later, in the words they came in. */
+    /** Pendências pedidas depois, nas palavras em que chegaram. */
     followUps: string[];
   };
   systemName?: string;
-  /** The code it may read; the first one is where it starts. */
+  /** O código que ela pode ler; o primeiro é onde ela começa. */
   repositories: Array<{ name: string; path: string; branch?: string }>;
-  /** From the second brain: the system's summary (`summary`), then what matches this request. */
+  /** Do Cérebro: o resumo do sistema (`summary`), depois o que combina com este pedido. */
   notes: SentNote[];
-  /** Finished tasks that look like this one. */
+  /** Tarefas terminadas parecidas com esta. */
   similar?: SimilarTask[];
-  /** Asks for what is worth remembering, when the second brain learns by itself. */
+  /** Pede o que vale lembrar, quando o Cérebro aprende sozinho. */
   remember: boolean;
-  /** "auto" lets the service choose. */
+  /** "auto" deixa o serviço escolher. */
   model: string;
   maxCredits: number;
 }
@@ -297,57 +298,57 @@ export interface PrevalidationAnswer {
   sizeWhy: string;
   confidence: 'low' | 'medium' | 'high';
   findings: Array<{ section: FindingSection; text: string; repository?: string; path?: string }>;
-  /** The notes it says it used. */
+  /** As notas que ela diz que usou. */
   usedNoteIds: string[];
-  /** What it found worth remembering, at most a few. */
+  /** O que ela achou que vale lembrar, no máximo umas poucas coisas. */
   remember: RememberIdea[];
   credits: number;
   model: string;
 }
 
 /**
- * What goes to the AI to turn a request into a task. Nothing else leaves the
- * computer: no code, no prints, no other request.
+ * O que vai para a IA para transformar um pedido em tarefa. Nada mais sai do
+ * computador: nenhum código, nenhum print, nenhum outro pedido.
  */
 export interface OrganizeInput {
-  /** The request in the words it came in; who said each line is in it. */
+  /** O pedido nas palavras em que chegou; quem disse cada linha está nele. */
   request: { text: string; from?: string; receivedAt: string; systemId?: string };
-  /** Today, so "sexta" or "amanhã" can become a date. */
+  /** Hoje, para "sexta" ou "amanhã" poderem virar uma data. */
   today: { date: string; weekday: string };
-  /** The systems the person works on, to say which one it is about. */
+  /** Os sistemas em que a pessoa trabalha, para dizer de qual deles se trata. */
   systems: Array<{ id: string; name: string; repositories: string[] }>;
-  /** Tasks under way, so a message about one of them is filed under it. */
+  /** Tarefas em andamento, para que uma mensagem sobre uma delas vire pendência dela. */
   openTasks: Array<{ id: string; title: string; requestedBy?: string; systemId?: string }>;
-  /** From the second brain: what matches this request. */
+  /** Do Cérebro: o que combina com este pedido. */
   notes: SentNote[];
-  /** Asks for the work facts the message gives that are worth remembering, when the person allows it. */
+  /** Pede os fatos de trabalho que a mensagem traz e que vale lembrar, quando a pessoa permite. */
   remember: boolean;
-  /** "auto" lets the service choose. */
+  /** "auto" deixa o serviço escolher. */
   model: string;
 }
 
 /**
- * One answer of the Conversa, for the AI to say what it changes. The answer
- * goes without today's meeting names and without anything that looks like a
- * secret; it was spoken, so it may have a wrong word or two.
+ * Uma resposta da Conversa, para a IA dizer o que ela muda. A resposta vai sem
+ * os nomes das reuniões de hoje e sem nada que pareça um segredo; ela foi
+ * falada, então pode ter uma ou duas palavras erradas.
  */
 export interface ConversationInput {
   today: { date: string; weekday: string };
   question: { kind: QuestionKind; text: string; taskId: string | null };
   answer: string;
-  /** What the rules already did with it, in words: not to be done twice. */
+  /** O que as regras já fizeram com ela, em palavras: para não ser feito duas vezes. */
   done: string[];
-  /** What the AI understood earlier in the same Conversa (at most five). */
+  /** O que a IA entendeu antes na mesma Conversa (no máximo cinco). */
   earlier: string[];
-  /** At most thirty: the one the person is on comes first. */
+  /** No máximo trinta: a tarefa atual vem primeiro. */
   openTasks: Array<{ id: string; title: string; stage: TaskStage; cardId: number | null; requestedBy: string | null; systemId: string | null; current: boolean }>;
-  /** At most twenty open follow-ups. */
+  /** No máximo vinte pendências abertas. */
   pending: Array<{ id: string; taskId: string; text: string }>;
   systems: Array<{ id: string; name: string }>;
   model: string;
 }
 
-/** The AI's answer as it came: `rules/organize` checks it before anything uses it. */
+/** A resposta da IA como chegou: `rules/organize` a confere antes de qualquer coisa usá-la. */
 export interface OrganizeAnswer {
   answer: unknown;
   credits: number;
@@ -356,84 +357,85 @@ export interface OrganizeAnswer {
 
 export interface AiService {
   /**
-   * Signs in to GitHub Copilot; shows a download, the browser sign-in or a
-   * code through `step` when needed. `deviceCode` asks for the code instead
-   * of the browser (for when the browser cannot get back to the app).
+   * Entra no GitHub Copilot; mostra um download, o login no navegador ou um
+   * código por `step` quando preciso. `deviceCode` pede o código em vez do
+   * navegador (para quando o navegador não consegue voltar para o app).
    */
   signIn(input: { step: StepReporter; signal: AbortSignal; deviceCode?: boolean }): Promise<AiSignIn>;
-  /** A tiny question that proves the AI answers ("Testar IA"). */
+  /** Uma pergunta minúscula que prova que a IA responde ("Testar IA"). */
   test(): Promise<{ model: string; credits: number }>;
-  /** Reads a request and says what it is: a new task, a follow-up of one under way, or not a request at all. */
+  /** Lê um pedido e diz o que ele é: uma tarefa nova, uma pendência de uma em andamento, ou nem é um pedido. */
   organize(input: OrganizeInput, signal: AbortSignal): Promise<OrganizeAnswer>;
-  /** Reads the task against its code. `progress` says what it is reading now. */
+  /** Lê a tarefa comparando com o código dela. `progress` diz o que está lendo agora. */
   prevalidate(input: PrevalidationInput, progress: (text: string) => void, signal: AbortSignal): Promise<PrevalidationAnswer>;
-  /** Reads one answer of the Conversa and says what it changes, from a closed list. No tools: the answer is only data. */
+  /** Lê uma resposta da Conversa e diz o que ela muda, de uma lista fechada. Sem ferramentas: a resposta é só dado. */
   interpretAnswer?(input: ConversationInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   signOut(): Promise<void>;
 }
 
-/* ---------------------------------------------------------------- calendar */
+/* -------------------------------------------------------------- calendário */
 
 export interface CalendarSignIn {
-  /** The Microsoft account, as the sign-in says it (an e-mail, usually). */
+  /** A conta Microsoft, como o login a diz (em geral um e-mail). */
   account: string;
   method: ConnectionMethod;
 }
 
 /**
- * The person's Microsoft 365 calendar, only read. Signing in uses the app the
- * company's IT registered (its ID is a variable); the sign-in itself is kept
- * by the service, next to the other secrets, and never reaches the engine.
+ * O calendário do Microsoft 365 da pessoa, só lido. O login usa o aplicativo
+ * que a TI da empresa cadastrou (o ID dele é uma variável); o login em si fica
+ * guardado pelo serviço, ao lado dos outros segredos, e nunca chega ao motor.
  */
 export interface CalendarService {
   /**
-   * Signs in: opens Microsoft's sign-in in the browser (shown through `step`),
-   * or, with `deviceCode`, shows a code to type on Microsoft's site.
+   * Entra: abre o login da Microsoft no navegador (mostrado por `step`), ou,
+   * com `deviceCode`, mostra um código para digitar no site da Microsoft.
    */
   signIn(input: { step: StepReporter; signal: AbortSignal; deviceCode?: boolean }): Promise<CalendarSignIn>;
-  /** The meetings between `from` and `to` (ISO moments), as the calendar has them now. */
+  /** As reuniões entre `from` e `to` (horários ISO), como estão agora no calendário. */
   meetings(input: { from: string; to: string; signal?: AbortSignal }): Promise<Meeting[]>;
-  /** Forgets the sign-in. */
+  /** Esquece o login. */
   signOut(): Promise<void>;
 }
 
 /**
- * The local AI, on this computer: its model files (brought by the person,
- * checked, kept in a folder of their own) and the engine that runs them in a
- * separate process. Nothing it does leaves the computer.
+ * A IA local, neste computador: os arquivos dos modelos (trazidos pela pessoa,
+ * conferidos, guardados numa pasta só deles) e o motor que os roda num
+ * processo à parte. Nada do que ela faz sai do computador.
  */
 export interface LocalAiService {
-  /** What is on this computer now, for each purpose. */
+  /** O que está neste computador agora, para cada uso. */
   status(): Promise<Record<LocalAiPurpose, LocalAiModel>>;
   /**
-   * Lets the person choose files (the system's file picker), recognizes each
-   * by its contents, checks it and keeps the models that are complete. Says
-   * how far along it is. `null` when the person chose nothing.
+   * Deixa a pessoa escolher arquivos (a janela de arquivos do sistema
+   * operacional), reconhece cada um pelo conteúdo, confere e guarda os modelos
+   * que estão completos. Diz em que ponto está. `null` quando a pessoa não
+   * escolheu nada.
    */
   choose(progress: (percent: number) => void, signal: AbortSignal): Promise<LocalAiChoice | null>;
-  /** Deletes the model kept for this purpose (a file set in Administração stays where it is). */
+  /** Apaga o modelo guardado para este uso (um arquivo indicado em Administração fica onde está). */
   remove(purpose: LocalAiPurpose): Promise<void>;
-  /** Loads each model that is there and measures it, then stops the engine. */
+  /** Carrega cada modelo que está lá e o mede, depois para o motor. */
   test(signal: AbortSignal): Promise<Partial<Record<LocalAiPurpose, LocalAiTest>>>;
   /**
-   * How alike each note is to the text, by meaning (from -1 to 1), from the
-   * search's model. Only notes already turned into vectors count (see
-   * `index`). Empty when the search's model is not on this computer.
+   * O quanto cada nota se parece com o texto, pelo sentido (de -1 a 1), pelo
+   * modelo de busca. Só contam as notas que já viraram vetores (veja `index`).
+   * Vazio quando o modelo de busca não está neste computador.
    */
   meaning(text: string, notes: readonly NoteText[], signal: AbortSignal): Promise<Map<string, number>>;
-  /** Turns into vectors the notes that are new or changed, and forgets the ones gone. Slow: for when the computer is idle. */
+  /** Transforma em vetores as notas novas ou mudadas, e esquece as que se foram. Lento: para quando o computador está parado. */
   index(notes: readonly NoteText[], signal: AbortSignal): Promise<{ added: number; removed: number }>;
   /**
-   * What the gardener's model says about two notes. The same two texts are
-   * asked once, whatever the model: `null` for a pair already looked at,
-   * without the gardener's model, or when its answer could not be read.
+   * O que o modelo do jardineiro diz sobre duas notas. Os mesmos dois textos são
+   * perguntados uma vez, qualquer que seja o modelo: `null` para um par já
+   * visto, sem o modelo do jardineiro, ou quando não deu para ler a resposta.
    */
   judgePair(a: NoteText, b: NoteText, signal: AbortSignal): Promise<PairVerdict | null>;
-  /** Stops the local AI's process now: the round is over, and its memory comes back. */
+  /** Para agora o processo da IA local: a rodada acabou, e a memória dele volta. */
   release(): void;
 }
 
-/** What the search's model reads of a note. */
+/** O que o modelo de busca lê de uma nota. */
 export interface NoteText {
   id: string;
   text: string;
@@ -441,18 +443,18 @@ export interface NoteText {
 }
 
 /**
- * The voice, on this computer: turns what the person says into text with the
- * speech model (one of the local AI's files), in a process of its own. The
- * sound comes as numbers in memory and is never written anywhere.
+ * A voz, neste computador: transforma o que a pessoa diz em texto com o modelo
+ * de voz (um dos arquivos da IA local), num processo à parte. O som vem como
+ * números na memória e nunca é gravado em lugar nenhum.
  */
 export interface VoiceService {
-  /** Loads the speech model ahead, when a conversation opens: the first answer comes faster. */
+  /** Carrega o modelo de voz antes, quando uma conversa abre: a primeira resposta vem mais rápido. */
   warm(signal: AbortSignal): Promise<void>;
-  /** What the person said (16,000 samples a second, one channel), as text; or why it could not be heard. */
+  /** O que a pessoa disse (16.000 amostras por segundo, um canal), como texto; ou por que não deu para ouvir. */
   transcribe(samples: Float32Array, signal: AbortSignal): Promise<Heard>;
-  /** "Testar": loads the model and turns a short spoken sentence into text, without the microphone. */
+  /** "Testar": carrega o modelo e transforma uma frase curta falada em texto, sem o microfone. */
   test(signal: AbortSignal): Promise<LocalAiTest>;
-  /** Stops the voice's process now: its memory comes back. */
+  /** Para agora o processo da voz: a memória dele volta. */
   release(): void;
 }
 

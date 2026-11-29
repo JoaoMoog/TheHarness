@@ -8,10 +8,10 @@ import { NotAvailableError, isAbort } from './services';
 import type { LocalAiService, Services } from './services';
 
 /**
- * The local AI, as the screens see it: what is on this computer, bringing its
- * files in ("Escolher arquivos"), freeing the disk, and "Testar". Written once
- * for the app and the prototype; the work itself is the service's (the main
- * process in the app, a stand-in in the prototype).
+ * A IA local, do jeito que as telas a veem: o que está neste computador, trazer
+ * os arquivos dela ("Escolher arquivos"), liberar o disco e o "Testar". Escrito
+ * uma vez só para o app e o protótipo; o trabalho em si é do serviço (o
+ * processo principal no app, um de mentira no protótipo).
  */
 
 export interface LocalAiHost {
@@ -21,7 +21,7 @@ export interface LocalAiHost {
 }
 
 export type LocalAiActions = Pick<HarnessApi, 'chooseLocalAiFiles' | 'cancelLocalAi' | 'removeLocalAi' | 'testLocalAi'> & {
-  /** Reads again what is on this computer: when the app starts, and after a change. */
+  /** Lê de novo o que está neste computador: quando o app abre, e depois de uma mudança. */
   refresh(): Promise<void>;
 };
 
@@ -33,11 +33,11 @@ export interface LocalAiRoundHost extends LocalAiHost {
 }
 
 /**
- * One round of the local AI while the computer rests: the notes new or
- * changed since the last time become vectors (the search by meaning), then
- * the gardener's model looks at pairs of notes, and each answer is applied
- * as it comes, each one with Desfazer. The signal stops it at once (the
- * person came back). Written once for the app and the prototype.
+ * Uma rodada da IA local enquanto o computador descansa: as notas novas ou
+ * mudadas desde a última vez viram vetores (a busca pelo sentido), depois o
+ * modelo do jardineiro olha pares de notas, e cada resposta é aplicada assim
+ * que chega, cada uma com Desfazer. O sinal a para na hora (a pessoa voltou).
+ * Escrito uma vez só para o app e o protótipo.
  */
 export async function localAiRound(host: LocalAiRoundHost, signal: AbortSignal): Promise<void> {
   const { read, write, services } = host;
@@ -45,7 +45,7 @@ export async function localAiRound(host: LocalAiRoundHost, signal: AbortSignal):
   if (!service) return;
   if (meaningOn(read(), services)) {
     const active = read().brain.filter((note) => note.status === 'active').map(noteText);
-    // What is not done now is done the next time the computer is idle.
+    // O que não for feito agora é feito na próxima vez que o computador ficar parado.
     await service.index(active, signal).catch(() => undefined);
   }
   if (!gardenerOn(read(), services)) return;
@@ -63,7 +63,7 @@ export async function localAiRound(host: LocalAiRoundHost, signal: AbortSignal):
       round.changed += 1;
     }
   } finally {
-    // Ajustes says when it last worked, and what came of it.
+    // Ajustes diz quando ela trabalhou pela última vez, e o que saiu disso.
     const snapshot = read();
     write({ ...snapshot, localAi: { ...(snapshot.localAi ?? NOTHING), lastRound: round } });
   }
@@ -71,7 +71,7 @@ export async function localAiRound(host: LocalAiRoundHost, signal: AbortSignal):
 
 export function localAiActions(host: LocalAiHost): LocalAiActions {
   const { read, write, services } = host;
-  /** The check or the "Testar" under way: one at a time, and either can be stopped. */
+  /** A conferência ou o "Testar" em andamento: um de cada vez, e qualquer um pode ser parado. */
   let working: AbortController | null = null;
 
   const need = (): LocalAiService => {
@@ -96,7 +96,7 @@ export function localAiActions(host: LocalAiHost): LocalAiActions {
     }));
   }
 
-  /** Runs one piece of work at a time; stopping it is not an error. */
+  /** Roda um trabalho de cada vez; pará-lo não é um erro. */
   async function alone(work: (signal: AbortSignal) => Promise<void>): Promise<void> {
     if (working) return;
     const controller = new AbortController();
@@ -143,7 +143,7 @@ export function localAiActions(host: LocalAiHost): LocalAiActions {
         change((state) => ({ ...state, testing: true }));
         try {
           const tests = await service.test(signal);
-          // The voice has a process of its own: measured after the others, when its model is there.
+          // A voz tem um processo à parte: medida depois dos outros, quando o modelo dela está lá.
           const voice = read().localAi?.voice.model && services.voice ? await services.voice.test(signal) : undefined;
           change((state) => ({
             ...state,
@@ -159,7 +159,7 @@ export function localAiActions(host: LocalAiHost): LocalAiActions {
   };
 }
 
-/** The last "Testar" stays with its model, as long as that same model is still there. */
+/** O último "Testar" fica com o modelo dele, enquanto esse mesmo modelo ainda estiver lá. */
 function keepTest(before: LocalAiModel, now: LocalAiModel): LocalAiModel {
   const same = before.model && now.model && before.model.name === now.model.name && before.model.bytes === now.model.bytes;
   return same && before.test && !now.test ? { ...now, test: before.test } : now;

@@ -5,28 +5,28 @@ import type { FoundRepository, ReposService } from '@shared/engine/services';
 import { branchOf, gitDirOf, originOf } from '@shared/rules/git-files';
 
 /**
- * Finds the clones on this computer: in the folder the person named in
- * Ajustes › Administração, or else in the places people usually keep them.
- * Only a few levels deep and for a few seconds: a whole disk is not searched.
- * Git itself is not needed; its files are read directly.
+ * Acha os clones neste computador: na pasta que a pessoa indicou em
+ * Ajustes › Administração, ou então nos lugares onde as pessoas costumam
+ * guardá-los. Só alguns níveis abaixo e por alguns segundos: um disco inteiro
+ * não é vasculhado. O Git em si não é preciso; os arquivos dele são lidos direto.
  */
 
-/** Folders that never hold clones worth finding, and can be huge. */
+/** Pastas que nunca têm clones que valha a pena achar, e podem ser enormes. */
 const SKIP = new Set(['node_modules', 'bin', 'obj', 'dist', 'build', 'out', 'target', 'packages', 'vendor', 'appdata', '$recycle.bin', 'windows', 'program files', 'program files (x86)']);
 
 export interface ReposOptions {
-  /** The person's own folder. */
+  /** A pasta da própria pessoa. */
   home?: string;
   platform?: NodeJS.Platform;
-  /** How deep below a folder to look. */
+  /** Quantos níveis abaixo de uma pasta procurar. */
   depth?: number;
-  /** How long a search may take, in all. */
+  /** Quanto tempo uma busca pode levar, no total. */
   timeLimitMs?: number;
-  /** How many folders a search may open, in all. */
+  /** Quantas pastas uma busca pode abrir, no total. */
   folderLimit?: number;
 }
 
-/** Where people usually keep their clones. Only the ones that exist are searched. */
+/** Onde as pessoas costumam guardar os clones. Só os lugares que existem são vasculhados. */
 export function usualPlaces(home: string, platform: NodeJS.Platform): string[] {
   const inHome = ['source/repos', 'source', 'repos', 'git', 'src', 'dev', 'projects', 'Projetos', 'code', 'Documents/GitHub'].map((path) => join(home, path));
   return platform === 'win32' ? [...inHome, 'C:\\src', 'C:\\dev', 'C:\\git', 'C:\\repos', 'C:\\projetos', 'D:\\src', 'D:\\repos', 'D:\\git'] : inHome;
@@ -34,7 +34,7 @@ export function usualPlaces(home: string, platform: NodeJS.Platform): string[] {
 
 const isFolder = (path: string): Promise<boolean> => stat(path).then((found) => found.isDirectory(), () => false);
 
-/** What a clone's own files say, or null when the folder is not a clone with a remote. */
+/** O que os próprios arquivos de um clone dizem, ou null quando a pasta não é um clone com remote. */
 async function readClone(folder: string): Promise<FoundRepository | null> {
   const dotGit = join(folder, '.git');
   const found = await stat(dotGit).catch(() => null);
@@ -42,12 +42,12 @@ async function readClone(folder: string): Promise<FoundRepository | null> {
 
   let gitDir = dotGit;
   if (found.isFile()) {
-    // A worktree or a submodule: the .git file says where the real folder is.
+    // Um worktree ou um submódulo: o arquivo .git diz onde está a pasta de verdade.
     const pointed = gitDirOf(await readFile(dotGit, 'utf8').catch(() => ''));
     if (!pointed) return null;
     gitDir = isAbsolute(pointed) ? pointed : resolve(folder, pointed);
   }
-  // A worktree shares its config with the clone it came from.
+  // Um worktree divide a config com o clone de onde veio.
   const common = await readFile(join(gitDir, 'commondir'), 'utf8').then(
     (text) => resolve(gitDir, text.trim()),
     () => gitDir,
@@ -56,7 +56,7 @@ async function readClone(folder: string): Promise<FoundRepository | null> {
   const remoteUrl = originOf(await readFile(join(common, 'config'), 'utf8').catch(() => ''));
   if (!remoteUrl) return null;
   const branch = branchOf(await readFile(join(gitDir, 'HEAD'), 'utf8').catch(() => ''));
-  // The last time code came from the server: when FETCH_HEAD was written.
+  // A última vez que veio código do servidor: quando o FETCH_HEAD foi gravado.
   const fetched = (await stat(join(common, 'FETCH_HEAD')).catch(() => null)) ?? (await stat(join(gitDir, 'FETCH_HEAD')).catch(() => null));
   return {
     path: folder,
@@ -84,7 +84,7 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       const found: FoundRepository[] = [];
       const seen = new Set<string>();
 
-      // Breadth first, so the time limit cuts the deepest folders, not whole places.
+      // Primeiro em largura, para que o limite de tempo corte as pastas mais fundas, não lugares inteiros.
       let level: string[] = [...searched];
       for (let depth = 0; depth <= maxDepth && level.length > 0; depth++) {
         const next: string[] = [];
@@ -97,7 +97,7 @@ export function createReposService(options: ReposOptions = {}): ReposService {
           const clone = await readClone(current);
           if (clone) {
             found.push(clone);
-            // Nothing worth finding inside a clone.
+            // Nada que valha a pena achar dentro de um clone.
             continue;
           }
           if (depth === maxDepth) continue;
@@ -113,7 +113,7 @@ export function createReposService(options: ReposOptions = {}): ReposService {
     },
 
     async pathExists(root, path) {
-      // Only a plain path inside the clone: nothing that climbs out of it, nothing absolute.
+      // Só um caminho simples dentro do clone: nada que suba para fora dele, nada absoluto.
       if (!path || isAbsolute(path) || /^[a-z]:/i.test(path) || path.split(/[\\/]/).includes('..')) return false;
       const full = resolve(root, path);
       const inside = resolve(root);

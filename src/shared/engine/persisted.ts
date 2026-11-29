@@ -44,17 +44,17 @@ import type { KeptValue } from '../rules/variables';
 import { TASK_STAGE_ORDER } from '../domain';
 
 /**
- * What the app keeps between one day and the next: only what the person
- * made. Everything else on the screen (connections, pipelines, what the
- * agents did) is rebuilt when the app opens.
+ * O que o app guarda de um dia para o outro: só o que a pessoa fez. Todo o
+ * resto na tela (conexões, pipelines, o que os agentes fizeram) é refeito
+ * quando o app abre.
  *
- * The shape on disk has a version. When it changes, `migrate` learns one
- * more step, and old files keep opening.
+ * O formato no disco tem uma versão. Quando ele muda, o `migrate` aprende mais
+ * um passo, e os arquivos antigos continuam abrindo.
  */
 
 export const STATE_VERSION = 5;
 
-/** What is kept of a connection: never a secret, only what the screen shows about it. */
+/** O que fica guardado de uma conexão: nunca um segredo, só o que a tela mostra sobre ela. */
 export interface KeptConnection {
   id: Extract<ConnectionId, 'azure' | 'copilot' | 'calendar' | 'folders'>;
   connected: boolean;
@@ -73,38 +73,39 @@ export interface PersistedState {
   systems: SystemDef[];
   repositories: RepositoryDef[];
   settings: Settings;
-  /** Ajustes › Administração: values that are not secret. Secrets are kept elsewhere, encrypted. */
+  /** Ajustes › Administração: valores que não são segredo. Os segredos ficam guardados em outro lugar, cifrados. */
   variables: Record<string, KeptValue>;
   /**
-   * The counts of each note of the second brain that change all the time.
-   * The notes themselves are kept on their own, one file each (`BrainStore`).
+   * As contagens de cada nota do Cérebro que mudam o tempo todo. As notas em si
+   * ficam guardadas à parte, um arquivo para cada (`BrainStore`).
    */
   brainStats: Record<string, NoteStats>;
-  /** The notes as files before 0.9.0 kept them, inside this file. Read once, to move them out; never written. */
+  /** As notas como eram guardadas antes da 0.9.0, dentro deste arquivo. Lidas uma vez, para sair daqui; nunca gravadas. */
   oldBrain?: BrainNote[];
-  /** What Azure showed the last time, so the systems can be set up offline. */
+  /** O que o Azure mostrou da última vez, para dar para configurar os sistemas sem conexão. */
   azureProjects: AzureProject[];
   connections: KeptConnection[];
-  /** AI credits used, counted by month ("2026-11"); and what Automático spent on its last day. */
+  /** Créditos de IA usados, contados por mês ("2026-11"); e o que o Automático gastou no último dia dele. */
   aiUsage: { month: string; used: number; automatic?: AiUsage['automatic'] };
-  /** The task the person is on. Kept so a stretch cut short by a closing app ends where it was last seen. */
+  /** A tarefa atual. Guardada para que um período cortado pelo app fechando termine onde foi visto por último. */
   focus?: Focus;
-  /** The task the person stepped away from. */
+  /** A tarefa de que a pessoa se afastou. */
   /**
-   * Keys a newer version of the app wrote and this one does not know. They
-   * are written back as they were, so going back and forth loses nothing.
+   * Chaves que uma versão mais nova do app escreveu e que esta não conhece. Elas
+   * são gravadas de volta como estavam, para que ir e voltar de versão não perca
+   * nada.
    */
   extra?: Record<string, unknown>;
 }
 
 /**
- * What the app keeps about a note on the side, never its words: how many
- * requests it went with, when it was last found to hold, and the notes kept
- * apart from it.
+ * O que o app guarda à parte sobre uma nota, nunca as palavras dela: com
+ * quantos pedidos ela foi, quando se viu pela última vez que ela ainda vale e
+ * as notas mantidas separadas dela.
  */
 export type NoteStats = Pick<BrainNote, 'uses' | 'lastUsedAt' | 'checkedAt' | 'goodUses' | 'apart'>;
 
-/** Thrown for a data file written by a newer version of the app: it opens only to be read. */
+/** Lançado para um arquivo de dados gravado por uma versão mais nova do app: ele abre só para leitura. */
 export class NewerVersionError extends Error {
   constructor(readonly version: number) {
     super(`This data file was written by a newer version of the app (${version}).`);
@@ -112,7 +113,7 @@ export class NewerVersionError extends Error {
   }
 }
 
-/** The month credits are counted in. */
+/** O mês em que os créditos são contados. */
 export const monthOf = (date: Date): string => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -151,7 +152,7 @@ export function emptyState(): PersistedState {
   };
 }
 
-/* ------------------------------------------------------------ reading files */
+/* ----------------------------------------------------------- lendo arquivos */
 
 type Loose = Record<string, unknown>;
 
@@ -171,12 +172,12 @@ function images(value: unknown): InboxItem['images'] {
   return kept.length > 0 ? kept : undefined;
 }
 
-/** Drops the keys whose value is `undefined`, so what is read back equals what was written. */
+/** Tira as chaves cujo valor é `undefined`, para que o que é lido de volta seja igual ao que foi gravado. */
 function compact<T extends object>(value: T): T {
   return Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as T;
 }
 
-/** What the organizer suggested for a request, when it has read it. */
+/** O que o organizador sugeriu para um pedido, quando já o leu. */
 function draft(value: unknown): TaskDraft | undefined {
   if (!isRecord(value) || typeof value['title'] !== 'string') return undefined;
   const given = value['priority'];
@@ -211,7 +212,7 @@ function request(entry: unknown): InboxItem[] {
 
 const AUTO_STEPS: readonly InboxAuto['step'][] = ['queued', 'organizing', 'not-a-request', 'failed'];
 
-/** Where the app was with a request it was turning into a task by itself. */
+/** Em que ponto o app estava com um pedido que transformava em tarefa sozinho. */
 function inboxAuto(value: unknown): InboxAuto | undefined {
   if (!isRecord(value)) return undefined;
   const step = oneOf(value['step'], AUTO_STEPS);
@@ -227,7 +228,7 @@ function inboxAuto(value: unknown): InboxAuto | undefined {
 
 const WAITS: readonly PrevalidationWait[] = ['system', 'not-allowed', 'no-code', 'daily-limit', 'ai-off'];
 
-/** The request a task came from, with its prints. Without the request there is no origin to keep. */
+/** O pedido de onde uma tarefa veio, com os prints dele. Sem o pedido, não há origem para guardar. */
 function origin(value: unknown): TaskOrigin | undefined {
   if (!isRecord(value)) return undefined;
   const kept = value['request'];
@@ -273,7 +274,7 @@ const NOT_STARTED = { status: 'not-started' } as const;
 const oneOf = <T extends string>(value: unknown, options: readonly T[]): T | undefined =>
   options.includes(value as T) ? (value as T) : undefined;
 const strings = (value: unknown): string[] => list(value).filter((entry): entry is string => typeof entry === 'string');
-/** A list of names that is left out altogether when there is nothing in it. */
+/** Uma lista de nomes que fica de fora por completo quando não tem nada. */
 const someStrings = (value: unknown): string[] | undefined => {
   const kept = strings(value).filter(Boolean);
   return kept.length > 0 ? kept : undefined;
@@ -308,7 +309,7 @@ function cardNote(value: unknown): CardNote[] {
   return [compact({ day: value['day'], id: number(value['id']), lines, sent: Math.min(lines.length, Math.max(0, Math.trunc(number(value['sent']) ?? 0))) })];
 }
 
-/** What still has to reach the task's card, and what already did. Anything unreadable is left out. */
+/** O que ainda precisa chegar ao card da tarefa, e o que já chegou. O que não dá para ler fica de fora. */
 function cardSync(value: unknown): CardSync | undefined {
   if (!isRecord(value)) return undefined;
   const move = value['move'];
@@ -427,9 +428,9 @@ function noteReview(value: unknown): NoteReview | undefined {
 }
 
 /**
- * A note from before 0.9.0 said where it came from with `from`: a correction,
- * or the answer to a question, made on a finding. The finding, when it is
- * still there, tells which one, and what the note is about.
+ * Uma nota de antes da 0.9.0 dizia de onde veio com `from`: uma correção, ou a
+ * resposta a uma pergunta, feita sobre um achado. O achado, quando ainda está
+ * lá, diz qual dos dois, e sobre o que é a nota.
  */
 function oldOrigin(value: unknown, tasks: readonly Task[]): { source: NoteSource; kind: NoteKind } | undefined {
   if (!isRecord(value) || typeof value['taskId'] !== 'string') return undefined;
@@ -473,7 +474,7 @@ function note(value: unknown, tasks: readonly Task[]): BrainNote[] {
       paths: strings(value['paths']),
       source,
       trust: oneOf(value['trust'], NOTE_TRUSTS) ?? TRUST_OF_SOURCE[source.kind],
-      // Waiting for the person needs a reason; without one, the note is simply in use.
+      // Esperar a pessoa precisa de um motivo; sem ele, a nota simplesmente está em uso.
       status: status === 'review' && !review ? 'active' : status,
       review: status === 'review' ? review : undefined,
       replacedBy: optionalText(value['replacedBy']),
@@ -489,7 +490,7 @@ function note(value: unknown, tasks: readonly Task[]): BrainNote[] {
   ];
 }
 
-/** The counts kept for each note; a note never used has none. */
+/** As contagens guardadas de cada nota; uma nota nunca usada não tem nenhuma. */
 function brainStats(value: unknown): Record<string, NoteStats> {
   if (!isRecord(value)) return {};
   const kept: Record<string, NoteStats> = {};
@@ -507,12 +508,12 @@ function brainStats(value: unknown): Record<string, NoteStats> {
   return kept;
 }
 
-/** What is worth keeping about each note: a note never used, never checked and kept apart from none needs nothing. */
+/** O que vale guardar sobre cada nota: uma nota nunca usada, nunca conferida e separada de nenhuma não precisa de nada. */
 export function statsOf(notes: readonly BrainNote[]): Record<string, NoteStats> {
   const ids = new Set(notes.map((note) => note.id));
   const kept: Record<string, NoteStats> = {};
   for (const note of notes) {
-    // A note that is gone is no longer kept apart from anything.
+    // Uma nota que se foi deixa de ser mantida separada de qualquer outra.
     const apart = note.apart?.filter((id) => ids.has(id));
     if (!note.uses && !note.lastUsedAt && !note.checkedAt && !note.goodUses && !apart?.length) continue;
     kept[note.id] = compact<NoteStats>({
@@ -553,7 +554,7 @@ function keptConnection(value: unknown): KeptConnection[] {
   ];
 }
 
-/** Only the variables the app knows, and never a secret, even if one was written here by mistake. */
+/** Só as variáveis que o app conhece, e nunca um segredo, mesmo que um tenha sido escrito aqui por engano. */
 function keptVariables(value: unknown): Record<string, KeptValue> {
   if (!isRecord(value)) return {};
   const kept: Record<string, KeptValue> = {};
@@ -588,12 +589,12 @@ function task(entry: unknown): Task[] {
           ? {
               note: stopped['note'],
               at: text(stopped['at'], new Date(0).toISOString()),
-              // Said in a Conversa the app closed in the middle of: it reaches the card when the app opens again.
+              // Dito numa Conversa que o app fechou no meio: chega ao card quando o app abrir de novo.
               ...(stopped['cardHeld'] === true ? { cardHeld: true as const } : {}),
             }
           : undefined,
       lastActivityAt: text(entry['lastActivityAt'], new Date(0).toISOString()),
-      // What only connections can fill in is kept as it was written, when it is there.
+      // O que só as conexões podem preencher fica guardado como foi escrito, quando está lá.
       repositories: Array.isArray(known.repositories) ? known.repositories : [],
       review: isRecord(known.review) ? known.review : { status: 'none' },
       promotions: isRecord(known.promotions) ? known.promotions : { dev: NOT_STARTED, hml: NOT_STARTED, prod: NOT_STARTED },
@@ -623,7 +624,7 @@ function settings(value: unknown): Settings {
     maxTasksInProgress: Number.isInteger(limit) && limit >= 1 && limit <= 20 ? limit : DEFAULT_SETTINGS.maxTasksInProgress,
     tasksFolder: text(value['tasksFolder']),
     automatic: value['automatic'] === true,
-    // On unless the person turned them off.
+    // Ligados, a não ser que a pessoa os tenha desligado.
     followBranch: value['followBranch'] !== false,
     cardNotes: value['cardNotes'] !== false,
     sound: value['sound'] === true,
@@ -637,13 +638,13 @@ function settings(value: unknown): Settings {
   };
 }
 
-/** The Conversa's two choices: each on unless the person turned it off. */
+/** As duas escolhas da Conversa: cada uma ligada, a não ser que a pessoa a tenha desligado. */
 function conversationSettings(value: unknown): Settings['conversation'] {
   if (!isRecord(value)) return { ...DEFAULT_SETTINGS.conversation };
   return { readAloud: value['readAloud'] !== false, sendAlone: value['sendAlone'] !== false };
 }
 
-/** Which parts of the local AI may work: each on unless the person turned it off. */
+/** Quais partes da IA local podem trabalhar: cada uma ligada, a não ser que a pessoa a tenha desligado. */
 function localAiSettings(value: unknown): Settings['localAi'] {
   if (!isRecord(value)) return { ...DEFAULT_SETTINGS.localAi };
   return { search: value['search'] !== false, gardener: value['gardener'] !== false, voice: value['voice'] !== false };
@@ -651,7 +652,7 @@ function localAiSettings(value: unknown): Settings['localAi'] {
 
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-/** The working day, as two times of day; anything else is the usual day. */
+/** O horário de trabalho, como duas horas do dia; qualquer outra coisa vira o horário de sempre. */
 function workday(value: unknown): Settings['workday'] {
   if (!isRecord(value)) return { ...DEFAULT_SETTINGS.workday };
   const start = text(value['start']);
@@ -661,7 +662,7 @@ function workday(value: unknown): Settings['workday'] {
 
 const HOWS = ['click', 'branch'] as const;
 
-/** The task the person was on, when it is still there. */
+/** A tarefa em que a pessoa estava, quando ela ainda existe. */
 function focus(value: unknown, taskIds: ReadonlySet<string>): Focus | undefined {
   if (!isRecord(value) || typeof value['taskId'] !== 'string' || !taskIds.has(value['taskId']) || typeof value['since'] !== 'string') return undefined;
   return { taskId: value['taskId'], since: value['since'], how: oneOf(value['how'], HOWS) ?? 'click' };
@@ -685,11 +686,11 @@ function system(entry: unknown): SystemDef[] {
 }
 
 /**
- * Turns whatever was read from disk into today's shape. It forgives what it
- * can (a missing list, an entry cut short) and throws only when the file is
- * not the app's at all, or was written by a newer version of the app.
+ * Transforma o que foi lido do disco no formato de hoje. Perdoa o que dá (uma
+ * lista que falta, uma entrada pela metade) e só lança erro quando o arquivo
+ * nem é do app, ou foi gravado por uma versão mais nova do app.
  */
-/** The keys this version writes; anything else at the top of the file belongs to a newer version. */
+/** As chaves que esta versão grava; qualquer outra no topo do arquivo é de uma versão mais nova. */
 const KNOWN_KEYS = new Set([
   'version',
   'tasks',
@@ -699,14 +700,14 @@ const KNOWN_KEYS = new Set([
   'repositories',
   'settings',
   'variables',
-  // Until 0.8.x the notes of the second brain were kept here; they are read once, to move them to their own files.
+  // Até a 0.8.x as notas do Cérebro ficavam guardadas aqui; elas são lidas uma vez, para irem para os próprios arquivos.
   'brain',
   'brainStats',
   'azureProjects',
   'connections',
   'aiUsage',
   'focus',
-  // 0.7.0 to 0.8.0 kept a task the person paused; there is no pausing any more: it is read and left out.
+  // Da 0.7.0 à 0.8.0 ficava guardada uma tarefa que a pessoa pausou; não existe mais pausa: ela é lida e deixada de fora.
   'paused',
 ]);
 
@@ -718,10 +719,10 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
   }
   if (version > STATE_VERSION && !allowNewer) throw new NewerVersionError(version);
 
-  // Version 1 had no variables, notes, connections or credits: they start empty, which is what the readers below do.
-  // Version 2 had no origin on tasks, no automatic steps on requests and no Automático: absent, they read as off.
-  // Version 3 had no time on tasks, nothing waiting for the card and no task "right now": absent, they read as none.
-  // Version 4 kept the notes of the second brain in this file; from version 5 they are files of their own.
+  // A versão 1 não tinha variáveis, notas, conexões nem créditos: começam vazios, que é o que as leituras abaixo fazem.
+  // A versão 2 não tinha origem nas tarefas, passos automáticos nos pedidos nem Automático: ausentes, são lidos como desligados.
+  // A versão 3 não tinha tempo nas tarefas, nada esperando o card nem tarefa "agora": ausentes, são lidos como nenhum.
+  // A versão 4 guardava as notas do Cérebro neste arquivo; a partir da versão 5 elas são arquivos próprios.
   const extra = Object.fromEntries(Object.entries(raw).filter(([key]) => !KNOWN_KEYS.has(key)));
   const usage = raw['aiUsage'];
   const tasks = list(raw['tasks']).flatMap(task);
@@ -730,7 +731,7 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     version: STATE_VERSION,
     tasks,
     inbox: list(raw['inbox']).flatMap(request),
-    // A follow-up whose task is gone has nowhere to be shown.
+    // Uma pendência cuja tarefa sumiu não tem onde aparecer.
     pending: list(raw['pending'])
       .flatMap(followUp)
       .filter((entry) => taskIds.has(entry.taskId)),
@@ -739,7 +740,7 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     settings: settings(raw['settings']),
     variables: keptVariables(raw['variables']),
     brainStats: brainStats(raw['brainStats']),
-    // Notes kept in this file: from before 0.9.0, or ones that could not be moved out yet.
+    // Notas guardadas neste arquivo: de antes da 0.9.0, ou as que ainda não deu para tirar daqui.
     ...present('oldBrain', nonEmpty(list(raw['brain']).flatMap((entry) => note(entry, tasks)))),
     azureProjects: list(raw['azureProjects']).flatMap(azureProject),
     connections: list(raw['connections']).flatMap(keptConnection),
@@ -753,20 +754,20 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
 
 const nonEmpty = <T>(items: T[]): T[] | undefined => (items.length > 0 ? items : undefined);
 
-/** `{ key: value }`, or nothing at all when there is no value: what is read back equals what was written. */
+/** `{ key: value }`, ou nada quando não há valor: o que é lido de volta é igual ao que foi gravado. */
 function present<K extends string, V>(key: K, value: V | undefined): Partial<Record<K, V>> {
   return value === undefined ? {} : ({ [key]: value } as Record<K, V>);
 }
 
-/** What Automático spent, on the day it spent it. */
+/** O que o Automático gastou, no dia em que gastou. */
 function automaticUsage(value: unknown): AiUsage['automatic'] {
   if (!isRecord(value) || typeof value['day'] !== 'string') return undefined;
   return { day: value['day'], used: Math.max(0, number(value['used']) ?? 0) };
 }
 
-/* ------------------------------------------------------------- the picture */
+/* --------------------------------------------------------------- o retrato */
 
-/** Until connections exist, this is what the app says about each of them. */
+/** Enquanto as conexões não existem, é isto que o app diz sobre cada uma delas. */
 export const LOCAL_CONNECTIONS: Connection[] = [
   { id: 'copilot', status: 'unavailable', detail: '' },
   { id: 'azure', status: 'unavailable', detail: '' },
@@ -776,9 +777,9 @@ export const LOCAL_CONNECTIONS: Connection[] = [
 ];
 
 /**
- * The connections as the screen shows them. Only the ones this app can make
- * (`available`) are anything but "not available yet"; those start as they
- * were last time, and are checked again once the app is up.
+ * As conexões do jeito que a tela as mostra. Só as que este app consegue fazer
+ * (`available`) são algo além de "ainda não disponível"; essas começam como
+ * estavam da última vez, e são conferidas de novo assim que o app está de pé.
  */
 export function connectionsOf(kept: readonly KeptConnection[], available: ReadonlySet<ConnectionId>): Connection[] {
   return LOCAL_CONNECTIONS.map((connection): Connection => {
@@ -796,13 +797,13 @@ export function connectionsOf(kept: readonly KeptConnection[], available: Readon
   });
 }
 
-/** The full picture the screens read, from what is kept and what is known right now. */
+/** O retrato completo que as telas leem, a partir do que está guardado e do que se sabe agora. */
 export function toSnapshot(
   state: PersistedState,
   problems: AppProblem[] = [],
   available: ReadonlySet<ConnectionId> = new Set(),
   now: Date = new Date(),
-  /** The names of the secrets kept elsewhere; only whether each is kept reaches the picture. */
+  /** Os nomes dos segredos guardados em outro lugar; ao retrato só chega se cada um está guardado. */
   secretsKept: Iterable<string> = [],
 ): Snapshot {
   const connections = connectionsOf(state.connections, available);
@@ -820,7 +821,7 @@ export function toSnapshot(
     aiUsage: compact({
       used: state.aiUsage.month === monthOf(now) ? state.aiUsage.used : 0,
       allowance: 0,
-      // Kept with its day: the rules count it only for today (`rules/usage`).
+      // Guardado com o dia dele: as regras só o contam para hoje (`rules/usage`).
       automatic: state.aiUsage.automatic,
     }),
     connections,
@@ -828,7 +829,7 @@ export function toSnapshot(
     azureProjects: state.azureProjects,
     settings: state.settings,
     variables: variablesOf(state.variables, secrets),
-    // The notes themselves are not in this file: whoever reads them from their own files puts them here (see the engine).
+    // As notas em si não estão neste arquivo: quem as lê dos próprios arquivos as põe aqui (veja o motor).
     brain: state.oldBrain ?? [],
     brainLog: [],
     problems,
@@ -836,7 +837,7 @@ export function toSnapshot(
   };
 }
 
-/** What of a picture is worth keeping. Secrets are not in the picture, so they never reach the file. */
+/** O que de um retrato vale guardar. Os segredos não estão no retrato, então nunca chegam ao arquivo. */
 export function toPersisted(snapshot: Snapshot, now: Date = new Date()): PersistedState {
   const variables: Record<string, KeptValue> = {};
   for (const variable of snapshot.variables) {

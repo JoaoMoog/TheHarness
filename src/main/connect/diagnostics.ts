@@ -11,10 +11,10 @@ import { journal, maskMessage, maskUrl } from './journal';
 import { MOTOR_VERSION, motorHere } from './motor';
 
 /**
- * "Gerar diagnóstico" on a connection that needs attention: what Azure
- * DevOps, the Azure CLI and the AI engine answered, in a folder the person
- * can send. No token goes in it, and every name (people, the organization,
- * projects, repositories, folders) becomes x and 9.
+ * "Gerar diagnóstico" numa conexão que precisa de atenção: o que o Azure
+ * DevOps, o Azure CLI e o motor da IA responderam, numa pasta que a pessoa
+ * pode enviar. Nenhum token vai nela, e todo nome (pessoas, a organização,
+ * projetos, repositórios, pastas) vira x e 9.
  */
 
 const KEEP = 10;
@@ -22,12 +22,12 @@ const two = (value: number): string => String(value).padStart(2, '0');
 const stamp = (now: Date): string =>
   `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}_${two(now.getHours())}-${two(now.getMinutes())}-${two(now.getSeconds())}`;
 
-/** A value from Administração, as it may leave the computer. */
+/** Um valor de Administração, do jeito que ele pode sair do computador. */
 function maskedValue(name: string, value: string): string {
   const def = variableDef(name);
   if (!def || def.secret) return '';
   if (def.kind === 'org' || def.kind === 'url') return maskUrl(value);
-  // Numbers and the model's name say nothing about anyone.
+  // Números e o nome do modelo não dizem nada sobre ninguém.
   if (def.kind === 'number' || name === 'COPILOT_MODELO') return value;
   return redactText(value);
 }
@@ -73,7 +73,7 @@ export async function writeConnectionDiagnostics(snapshot: Snapshot, now = new D
   await writeFile(join(folder, 'conexoes.json'), `${JSON.stringify(report, null, 2)}\n`, 'utf8');
   await writeFile(join(folder, 'LEIA-ME.txt'), `${t.connections.diagnosticsReadme}\n`, 'utf8');
 
-  // Only the latest few are kept.
+  // Só os mais recentes ficam guardados.
   const folders = (await readdir(root, { withFileTypes: true }))
     .filter((entry) => entry.isDirectory() && entry.name.startsWith('conexoes_'))
     .map((entry) => entry.name)
@@ -82,7 +82,7 @@ export async function writeConnectionDiagnostics(snapshot: Snapshot, now = new D
   return folder;
 }
 
-/** Writes the diagnostics and shows the folder; under test the folder is not opened. */
+/** Grava o diagnóstico e mostra a pasta; nos testes, a pasta não é aberta. */
 export async function saveConnectionDiagnostics(snapshot: Snapshot): Promise<string> {
   const folder = await writeConnectionDiagnostics(snapshot);
   if (process.env['HARNESS_TEST'] !== '1') await shell.openPath(folder);
