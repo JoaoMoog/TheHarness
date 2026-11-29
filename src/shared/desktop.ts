@@ -128,6 +128,13 @@ export interface WindowBridge {
   onMaximized(listener: (maximized: boolean) => void): () => void;
 }
 
+/** A voz neural que lê as perguntas, no próprio computador. Sem ela, a tela usa as vozes do Windows. */
+export interface SpeechBridge {
+  available(): Promise<boolean>;
+  /** O som de um texto, como números; null quando a voz neural não está aqui ou falhou. */
+  say(text: string): Promise<{ samples: Float32Array; sampleRate: number } | null>;
+}
+
 /** Algo pedido ao app de fora da janela dele: um atalho que vale no sistema todo, ou a bandeja. */
 /** "capture": abre "Anotar pedido". "talk": abre o check-in. `open-task`: mostra uma tarefa, pedida pelo aviso do canto. */
 export type AppCommand = 'capture' | 'talk' | { kind: 'open-task'; taskId: string };
@@ -143,6 +150,7 @@ export interface DesktopBridge {
   readonly isDesktop: true;
   readonly platform: string;
   readonly window: WindowBridge;
+  readonly speech: SpeechBridge;
   readonly data: DataBridge;
   /** Se o Windows deixa o app usar o microfone: perguntado quando ele não abriu, para dizer por quê. */
   micAccess(): Promise<MicAccess>;
@@ -266,6 +274,8 @@ export const CHANNELS = {
   windowClose: 'window:close',
   windowIsMaximized: 'window:is-maximized',
   windowMaximized: 'window:maximized',
+  speechAvailable: 'speech:available',
+  speechSay: 'speech:say',
   noticeShow: 'notice:show',
   noticeReady: 'notice:ready',
   noticeAttach: 'notice:attach',

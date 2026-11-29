@@ -59,7 +59,7 @@ test.afterEach(async () => {
 });
 
 test('as telas principais abrem sem nada recusado, e eval, WebAssembly e workers blob: são recusados', async () => {
-  launched = await launchApp('ok', { dataDir: await withEveryMainScreen(), env: { HARNESS_FAKE_AI: '1' } });
+  launched = await launchApp({ dataDir: await withEveryMainScreen(), env: { HARNESS_FAKE_AI: '1' } });
   const { window } = launched;
   // Algumas recusas (eval, WebAssembly) o Chromium só conta às próprias ferramentas: da próxima carga em
   // diante, a janela também diz cada uma no console, onde a vigia sobre as janelas ouve.

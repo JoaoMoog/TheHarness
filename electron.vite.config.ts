@@ -17,11 +17,12 @@ export default defineConfig({
     resolve: { alias },
     build: {
       rolldownOptions: {
-        // O app e os processos à parte dele (utility processes do Electron): o da IA local e o da voz.
+        // O app e os processos à parte dele (utility processes do Electron): o da IA local, o da voz e o da leitura.
         input: {
           index: at('./src/main/index.ts'),
           'local-ai-worker': at('./src/main/local-ai/worker.ts'),
           'voice-worker': at('./src/main/voice/worker.ts'),
+          'reading-worker': at('./src/main/reading/worker.ts'),
         },
       },
     },

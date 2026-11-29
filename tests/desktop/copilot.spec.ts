@@ -26,7 +26,7 @@ test.afterEach(async () => {
 test.skip(!existsSync(RUNTIME), 'o motor de IA para este computador não está instalado');
 
 test("Conectar liga o motor de IA e abre o login do próprio GitHub; Cancelar o desliga", async () => {
-  launched = await launchApp('ok', { env: { HARNESS_COPILOT_RUNTIME: RUNTIME } });
+  launched = await launchApp({ env: { HARNESS_COPILOT_RUNTIME: RUNTIME } });
   const { window, dataDir } = launched;
   await window.evaluate(() => {
     location.hash = '#conexoes';

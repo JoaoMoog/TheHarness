@@ -32,6 +32,8 @@ files:
   # arquivo nativo dele entra sozinho, mais abaixo, sem o código-fonte do pacote.
   - '!**/node_modules/nodejs-whisper/**'
   - '!**/node_modules/cmake-js/**'
+  # O mesmo para a voz que lê as perguntas (sherpa-onnx): os arquivos nativos entram mais abaixo.
+  - '!**/node_modules/sherpa-onnx-*/**'
 
 # Os arquivos nativos do motor são carregados pelo sistema a partir de uma pasta
 # de verdade, por isso ficam fora do pacote do app (em app.asar.unpacked).
@@ -48,9 +50,6 @@ extraResources:
     filter: ['*.dll']
   - from: resources/icons
     to: icons
-  # O leitor de tela do Windows, gerado por native/reader/build.ps1 (não fica guardado no repositório).
-  - from: resources/bin
-    to: bin
   # A voz: o arquivo nativo do motor de voz (whisper.cpp, pelo nodejs-whisper), uma
   # frase curta falada para o "Testar" e de onde os dois vêm.
   - from: node_modules/nodejs-whisper/prebuilds/win32-x64/default
@@ -58,6 +57,15 @@ extraResources:
     filter: ['nodejs_whisper.node']
   - from: resources/voz
     to: voz
+  # A voz que lê as perguntas do check-in: o motor (sherpa-onnx, com o onnxruntime) e a
+  # voz neural "faber" do Piper, baixada e conferida por scripts/voz-leitura.mjs.
+  - from: node_modules/sherpa-onnx-win-x64
+    to: leitura
+    filter: ['*.node', '*.dll']
+  - from: resources/leitura/voz
+    to: leitura/voz
+  - from: resources/leitura-licencas.txt
+    to: licencas/leitura.txt
   - from: node_modules/nodejs-whisper/LICENSE
     to: licencas/nodejs-whisper.txt
   - from: node_modules/nodejs-whisper/cpp/whisper.cpp/LICENSE

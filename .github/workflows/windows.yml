@@ -1,7 +1,7 @@
 name: windows
 
 # Gera o instalador do Windows e confere, numa área de trabalho do Windows de
-# verdade, as partes que só existem lá: o leitor de tela, o print e o programa
+# verdade, as partes que só existem lá: a voz, os segredos e o programa
 # instalado. Máquinas Windows custam mais para rodar, então isto só começa quando
 # muda algo que vai parar dentro do instalador.
 on:
@@ -9,11 +9,9 @@ on:
     branches: [main, 'ccr-**']
     paths:
       - 'src/**'
-      - 'native/**'
       - 'resources/**'
       - 'build/**'
       - 'scripts/**'
-      - 'tests/win/**'
       - 'tests/desktop/**'
       - 'tests/fixtures/**'
       - 'package.json'
@@ -21,7 +19,6 @@ on:
       - 'electron-builder.yml'
       - 'electron.vite.config.ts'
       - 'playwright.desktop.config.ts'
-      - 'vitest.win.config.ts'
       - '.github/workflows/windows.yml'
   workflow_dispatch:
 
@@ -43,9 +40,10 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - name: Build the screen reader
-        run: npm run build:reader
       - run: npm run build
+      # A voz neural que lê as perguntas do check-in (Piper "faber", 63 MB, conferida byte a byte).
+      - name: Download the reading voice
+        run: node scripts/voz-leitura.mjs
       # O motor da IA local precisa do runtime do Visual C++. Ele vai junto do
       # motor, para que um computador sem ele (e uma pessoa sem permissão de
       # administrador para instalá-lo) ainda consiga rodar o motor.
@@ -112,13 +110,17 @@ jobs:
           $extra = Get-ChildItem -Recurse release/win-unpacked -Include 'ggml-cuda*', 'ggml-vulkan*', 'gitRelease.bundle', 'tsc.exe' -ErrorAction SilentlyContinue
           $packed = node node_modules/@electron/asar/bin/asar.js list release/win-unpacked/resources/app.asar | Select-String 'gitRelease\.bundle|@node-llama-cpp[\\/]win-x64-|[\\/]typescript[\\/]'
           if ($extra -or $packed) { $extra; $packed; throw 'parts of the local AI engine that are never used are inside the installer' }
-          foreach ($notice in 'licencas-de-terceiros.md', 'shadcn-ui.txt', 'nodejs-whisper.txt', 'whisper.cpp.txt') {
+          foreach ($notice in 'licencas-de-terceiros.md', 'shadcn-ui.txt', 'nodejs-whisper.txt', 'whisper.cpp.txt', 'leitura.txt') {
             if (-not (Test-Path "release/win-unpacked/resources/licencas/$notice")) { throw "the licence file $notice is missing from the installer" }
           }
           # A voz: só o arquivo nativo do motor de fala e a frase de teste, fora do arquivo compactado;
           # as fontes do whisper.cpp e a ferramenta que as compila ficam de fora.
           foreach ($file in 'nodejs_whisper.node', 'teste.wav', 'LEIA-ME.md') {
             if (-not (Test-Path "release/win-unpacked/resources/voz/$file")) { throw "the voice's $file is missing from the installer" }
+          }
+          # A voz que lê: o motor e a voz neural, fora do arquivo compactado.
+          foreach ($file in 'sherpa-onnx.node', 'onnxruntime.dll', 'sherpa-onnx-c-api.dll', 'voz/pt_BR-faber-medium.onnx', 'voz/espeak-ng-data/pt_dict') {
+            if (-not (Test-Path "release/win-unpacked/resources/leitura/$file")) { throw "the reading voice's $file is missing from the installer" }
           }
           $voiceSources = node node_modules/@electron/asar/bin/asar.js list release/win-unpacked/resources/app.asar | Select-String '[\\/]node_modules[\\/](nodejs-whisper|cmake-js)[\\/]'
           if ($voiceSources) { $voiceSources | Select-Object -First 5; throw "the voice's sources or build tool are inside the installer" }
@@ -132,10 +134,7 @@ jobs:
 
       # Daqui em diante: testes. O instalador acima fica guardado mesmo quando um deles falha.
       # Eles rodam depois de uma falha, mas não depois que esta execução foi cancelada por uma mais nova.
-      - name: The reader reads a real window
-        if: ${{ !cancelled() }}
-        run: npm run test:reader
-      - name: The app picks from the screen, keeps tokens encrypted and connects to stand-ins
+      - name: The app keeps tokens encrypted and connects to stand-ins
         if: ${{ !cancelled() }}
         run: npm run test:desktop
       - name: Rules on Windows

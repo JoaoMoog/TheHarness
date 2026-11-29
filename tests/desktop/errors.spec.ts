@@ -24,7 +24,7 @@ const errorLog = (dataDir: string): Promise<string> =>
   readFile(join(dataDir, 'dados', 'diagnostico', 'erros.log'), 'utf8').catch(() => '');
 
 test('um erro que ninguém capturou é registrado e avisado, e o app continua funcionando', async () => {
-  launched = await launchApp('ok');
+  launched = await launchApp();
   const { app, window, dataDir } = launched;
 
   await app.evaluate(() => {
@@ -52,7 +52,7 @@ test('um erro que ninguém capturou é registrado e avisado, e o app continua fu
 });
 
 test('uma promise que falhou sem ninguém esperando por ela é registrada, e a pessoa não é incomodada', async () => {
-  launched = await launchApp('ok');
+  launched = await launchApp();
   const { app, window, dataDir } = launched;
 
   await app.evaluate(() => {

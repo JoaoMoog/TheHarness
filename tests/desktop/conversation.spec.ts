@@ -107,7 +107,7 @@ test('a Conversa por voz: "sim" começa o card novo, onde a pessoa parou chega a
     }),
   );
 
-  launched = await launchApp('ok', {
+  launched = await launchApp({
     dataDir,
     env: {
       HARNESS_AZ: FAKE_AZ,

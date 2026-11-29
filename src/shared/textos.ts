@@ -79,6 +79,14 @@ export const t = {
     talk: 'Check-in',
   },
 
+  windowControls: {
+    label: 'Janela',
+    minimize: 'Minimizar',
+    maximize: 'Maximizar',
+    restore: 'Restaurar',
+    close: 'Fechar',
+  },
+
   search: {
     title: 'Buscar',
     placeholder: 'Nome de uma tarefa, pipeline ou tela',
@@ -1456,15 +1464,16 @@ export const t = {
     proofKept: 'Nada fica guardado: nem o áudio, nem o texto. Ao sair desta tela, o resultado some.',
     listen: 'Ouvir',
     listenTitle: 'A voz que lê as perguntas',
-    listenHint: 'É a voz do Windows, neste computador: o texto não sai daqui. Ela fica quieta durante as reuniões.',
-    listenLooking: 'Procurando as vozes do Windows…',
+    listenHint: 'A voz neural roda neste computador, sem rede: o texto não sai daqui. As vozes do Windows também aparecem. Ela fica quieta durante as reuniões.',
+    neuralVoice: 'Faber (voz neural, deste computador)',
+    listenLooking: 'Procurando as vozes…',
     listenNone:
       'Nenhuma voz em português no Windows: as perguntas aparecem só escritas. Para ter uma, adicione em Configurações › Hora e idioma › Fala › Adicionar vozes, e abra o Harness de novo.',
     listenVoice: 'Voz',
     listenStop: 'Parar',
     listenSample: 'Oi! Onde você parou na tarefa do relatório de estornos?',
     listenMeeting: 'Em reunião agora: a voz fica quieta até ela acabar.',
-    listenFailed: 'A voz do Windows não conseguiu ler. Tente outra voz.',
+    listenFailed: 'A voz não conseguiu ler. Tente outra voz.',
     report: {
       title: (version: string) => `Prova da voz, Harness ${version}`,
       model: (name: string) => `Modelo: ${name}`,

@@ -54,6 +54,10 @@ if (role === 'notice') {
     },
     commandDone: (command) => ipcRenderer.send(CHANNELS.appCommandDone, command),
     micAccess: () => ipcRenderer.invoke(CHANNELS.micAccess),
+    speech: {
+      available: () => ipcRenderer.invoke(CHANNELS.speechAvailable),
+      say: (text) => ipcRenderer.invoke(CHANNELS.speechSay, String(text)),
+    },
     window: {
       minimize: () => ipcRenderer.send(CHANNELS.windowMinimize),
       toggleMaximize: () => ipcRenderer.send(CHANNELS.windowToggleMaximize),

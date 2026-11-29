@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { app, BrowserWindow, ipcMain, nativeTheme, safeStorage, shell } from 'electron';
 import { CHANNELS } from '@shared/desktop';
@@ -17,6 +18,8 @@ import { tendWhenIdle } from './brain';
 import { checkLocalAi } from './local-ai/smoke';
 import { voiceAddonPath, voiceResource } from './voice/addon';
 import { checkVoice } from './voice/smoke';
+import { createReadingService, readingFiles } from './reading/service';
+import type { ReadingService } from './reading/service';
 import { answerMicAccess, guardPermissions } from './permissions';
 import { followBranches } from './branches';
 import { configureDataLocation } from './paths';
@@ -57,7 +60,15 @@ let saidStillHere = false;
  */
 let firstShowPending = true;
 
+/** O ícone da janela e da barra de tarefas (o instalador põe o mesmo no programa). */
+function windowIcon(): string | undefined {
+  const name = process.platform === 'win32' ? 'icon.ico' : 'icon.png';
+  const candidates = [join(process.resourcesPath, 'icons', name), join(app.getAppPath(), 'resources', 'icons', name)];
+  return candidates.find((candidate) => existsSync(candidate));
+}
+
 function createMainWindow(): BrowserWindow {
+  const icon = windowIcon();
   const window = new BrowserWindow({
     width: 1360,
     height: 860,
@@ -65,6 +76,10 @@ function createMainWindow(): BrowserWindow {
     minHeight: 560,
     show: false,
     title: 'Harness',
+    ...(icon ? { icon } : {}),
+    // Sem a barra de título do Windows: a barra de cima é do próprio app (shell.tsx), com minimizar,
+    // maximizar e fechar. A borda, a sombra e o arrastar para os cantos da tela continuam do sistema.
+    titleBarStyle: 'hidden',
     autoHideMenuBar: true,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#0A1424' : '#F4F6FA',
     webPreferences: {
@@ -171,11 +186,18 @@ async function runSmokeCheck(window: BrowserWindow): Promise<void> {
   const voice = await checkVoice({ addon: voiceAddonPath(where), testClip: voiceResource('teste.wav', where) });
   if (!voice.ok) console.error('smoke: the voice did not start', voice.problem);
 
+  // A voz que lê as perguntas: instalada, ela precisa falar; no desenvolvimento, só se os arquivos dela estiverem aqui.
+  const present = readingFiles(where) !== null;
+  const said = present ? await reading?.say('Oi! O que tem de novo?') : null;
+  const readingOk = present ? Boolean(said && said.samples.length > 0) : !app.isPackaged;
+  if (!readingOk) console.error('smoke: the reading voice did not speak');
+
   clearTimeout(timeout);
-  console.log(`smoke: ${JSON.stringify({ ...result, ai, localAi: localAi.ok, voice: voice.ok })}`);
+  console.log(`smoke: ${JSON.stringify({ ...result, ai, localAi: localAi.ok, voice: voice.ok, reading: readingOk })}`);
   console.log(`smoke-local-ai: ${JSON.stringify(localAi)}`);
   console.log(`smoke-voice: ${JSON.stringify(voice)}`);
-  app.exit(result.ok && result.desktop && ai && localAi.ok && voice.ok ? 0 : 1);
+  console.log(`smoke-reading: ${JSON.stringify({ present, samples: said?.samples.length ?? 0, sampleRate: said?.sampleRate ?? 0 })}`);
+  app.exit(result.ok && result.desktop && ai && localAi.ok && voice.ok && readingOk ? 0 : 1);
 }
 
 /* ------------------------------------------------ a janela, quando é chamada */
@@ -279,6 +301,46 @@ function keepShortcutsInStep(window: BrowserWindow): void {
   keepShortcutsAlive();
 }
 
+/**
+ * A barra de cima do app faz o que a moldura do Windows fazia: minimizar,
+ * maximizar (ou voltar) e fechar. Fechar passa pelo mesmo caminho do X: com a
+ * bandeja, a janela só se esconde.
+ */
+function wireWindowControls(window: BrowserWindow): void {
+  const fromMainWindow = (event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boolean =>
+    !window.isDestroyed() && event.sender.id === window.webContents.id;
+  ipcMain.on(CHANNELS.windowMinimize, (event) => {
+    if (fromMainWindow(event)) window.minimize();
+  });
+  ipcMain.on(CHANNELS.windowToggleMaximize, (event) => {
+    if (!fromMainWindow(event)) return;
+    if (window.isMaximized()) window.unmaximize();
+    else window.maximize();
+  });
+  ipcMain.on(CHANNELS.windowClose, (event) => {
+    if (fromMainWindow(event)) window.close();
+  });
+  ipcMain.handle(CHANNELS.windowIsMaximized, (event) => fromMainWindow(event) && window.isMaximized());
+  const tell = (): void => {
+    if (!window.isDestroyed()) window.webContents.send(CHANNELS.windowMaximized, window.isMaximized());
+  };
+  window.on('maximize', tell);
+  window.on('unmaximize', tell);
+}
+
+let reading: ReadingService | null = null;
+
+/** A voz neural que lê as perguntas: só a janela principal pede, e só texto entra. */
+function wireReading(window: BrowserWindow): void {
+  reading = createReadingService(readingFiles({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, appPath: app.getAppPath() }));
+  const fromMainWindow = (event: Electron.IpcMainInvokeEvent): boolean => !window.isDestroyed() && event.sender.id === window.webContents.id;
+  ipcMain.handle(CHANNELS.speechAvailable, (event) => fromMainWindow(event) && Boolean(reading?.available()));
+  ipcMain.handle(CHANNELS.speechSay, async (event, text: unknown) => {
+    if (!fromMainWindow(event) || typeof text !== 'string' || !reading) return null;
+    return reading.say(text);
+  });
+}
+
 /** Iniciar com o computador é escolha da pessoa, guardada nos ajustes. Só um app instalado consegue fazer isso. */
 function keepLoginItemInStep(): void {
   if (!app.isPackaged || process.platform !== 'win32') return;
@@ -377,6 +439,8 @@ if (!app.requestSingleInstanceLock()) {
     const window = createMainWindow();
     mainWindow = window;
     wireData(window);
+    wireWindowControls(window);
+    wireReading(window);
     followAutomatic({
       // "Abrir tarefa" no canto: o app aparece naquela tarefa, e fica.
       open: (taskId) => {
@@ -463,6 +527,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('will-quit', () => {
     void stopServices();
+    reading?.stop();
     releaseShortcuts();
     closeNotice();
     removeTray();

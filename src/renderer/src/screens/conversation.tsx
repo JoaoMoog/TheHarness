@@ -12,7 +12,7 @@ import { ConcludeButton } from '@/components/now';
 import { Spinner } from '@/components/ui/spinner';
 import { VoiceInput } from '@/components/voice-input';
 import { useApp } from '@/lib/app';
-import { chosenVoice, localPtVoices, speak } from '@/lib/speech';
+import { chosenReadingVoice, read, readingVoices } from '@/lib/speech';
 import type { Speaking } from '@/lib/speech';
 import { t } from '@/textos';
 
@@ -298,18 +298,18 @@ function Question({ turn, inMeeting }: { turn: Turn; inMeeting: boolean }): Reac
   const settings = snapshot.settings;
   const voiceReady = Boolean(snapshot.localAi?.voice.model) && settings.localAi.voice;
 
-  // A pergunta lida em voz alta, com a voz do Windows, a não ser que a pessoa tenha desligado isso ou esteja em reunião.
+  // A pergunta lida em voz alta (pela voz neural, ou a do Windows), a não ser que a pessoa tenha desligado isso ou esteja em reunião.
   useEffect(() => {
     let alive = true;
     if (!settings.conversation.readAloud || inMeeting) {
       setSpeaking(false);
       return;
     }
-    void localPtVoices().then(async (voices) => {
-      const voice = chosenVoice(voices, settings.speechVoice);
+    void readingVoices().then(async (voices) => {
+      const voice = chosenReadingVoice(voices, settings.speechVoice);
       if (!alive) return;
       if (!voice) return setSpeaking(false);
-      const said = speak(turn.question.text, voice);
+      const said = read(turn.question.text, voice, voices);
       reading.current = said;
       await said.done;
       if (alive) setSpeaking(false);

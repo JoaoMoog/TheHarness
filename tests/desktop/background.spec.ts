@@ -59,7 +59,7 @@ const closeItsWindow = (app: ElectronApplication): Promise<void> =>
 
 /** O app rodando como roda quando tem um lugar ao lado do relógio, com a janela na tela. */
 async function launchInBackgroundMode(): Promise<Launched> {
-  const started = await launchApp('ok', { env: { HARNESS_TEST_BACKGROUND: '1' } });
+  const started = await launchApp({ env: { HARNESS_TEST_BACKGROUND: '1' } });
   await expect(started.window.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
   // Uma pessoa fecha uma janela que consegue ver: espere até ela estar mesmo na tela.
   await expect.poll(() => visible(started.app)).toBe(true);
@@ -154,7 +154,7 @@ test('quando pedem para sair com a tela coberta, o app sai', async () => {
 
 test('uma janela escondida antes do primeiro desenho continua escondida', async () => {
   // Sem esperar a janela aparecer: ela é fechada assim que dá para alcançar a página.
-  launched = await launchApp('ok', { env: { HARNESS_TEST_BACKGROUND: '1' } });
+  launched = await launchApp({ env: { HARNESS_TEST_BACKGROUND: '1' } });
   const { app, window } = launched;
   await closeItsWindow(app);
   await expect(window.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
