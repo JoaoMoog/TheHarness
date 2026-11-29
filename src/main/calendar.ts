@@ -4,15 +4,15 @@ import { meetingAt, nextChange, stretchAt } from '@shared/rules/calendar';
 import { data } from './data';
 
 /**
- * Keeps the person's meetings fresh, once the Microsoft 365 calendar is
- * connected: it is read every ten minutes, and right after the computer
- * wakes up. Reading only: nothing here writes to the calendar. The meetings
- * stay in memory; the engine says when the calendar needs the person again.
+ * Mantém as reuniões da pessoa em dia, depois que o calendário do Microsoft 365
+ * é conectado: ele é lido a cada dez minutos e logo depois que o computador
+ * acorda. Só leitura: nada aqui escreve no calendário. As reuniões ficam na
+ * memória; o motor diz quando o calendário precisa da pessoa de novo.
  */
 
 const isTest = process.env['HARNESS_TEST'] === '1';
 const EVERY_MS = (isTest && Number(process.env['HARNESS_CALENDAR_READ_MS'])) || 10 * 60_000;
-/** The first reading, a moment after the app opens: the window comes first. */
+/** A primeira leitura, um pouco depois que o app abre: a janela vem antes. */
 const FIRST_AFTER_MS = isTest ? 500 : 10_000;
 
 export function keepMeetingsFresh(): () => void {
@@ -26,9 +26,9 @@ export function keepMeetingsFresh(): () => void {
 
   async function read(): Promise<void> {
     timer = null;
-    // Asleep: the network may not be there. Waking up reads again.
+    // Dormindo: a rede pode não estar lá. Ao acordar, lê de novo.
     if (asleep) return;
-    // Offline, or the calendar is not connected: the engine reads nothing, and the next look is the usual one.
+    // Sem rede, ou o calendário não está conectado: o motor não lê nada, e a próxima olhada é a de sempre.
     if (net.isOnline()) await data().refreshMeetings().catch(() => undefined);
     schedule(EVERY_MS);
   }
@@ -56,22 +56,22 @@ export function keepMeetingsFresh(): () => void {
   };
 }
 
-/** A timer is never set further than this: the computer's clock can jump (sleep, a new time zone). */
+/** Um timer nunca é marcado para mais longe que isto: o relógio do computador pode pular (sono, outro fuso). */
 const LOOK_AT_LEAST_EVERY_MS = 30 * 60_000;
-/** How long the end of a meeting waits for the person to be back at the computer. */
+/** Quanto tempo o fim de uma reunião espera a pessoa voltar ao computador. */
 const WAIT_FOR_PERSON_MS = 3 * 60 * 60_000;
 
 export interface MeetingEvents {
-  /** A stretch of meetings began; `meeting` is the one under way. */
+  /** Começou uma sequência de reuniões; `meeting` é a que está acontecendo. */
   started(meeting: Meeting): void;
-  /** The stretch ended. */
+  /** A sequência acabou. */
   ended(): void;
 }
 
 /**
- * Says when the person goes into a stretch of meetings and when they come out
- * of it: at each start and end, after every reading of the calendar, and on
- * waking up. Opening the app in the middle of a meeting counts as going in.
+ * Diz quando a pessoa entra numa sequência de reuniões e quando sai dela: a
+ * cada começo e fim, depois de cada leitura do calendário e ao acordar. Abrir
+ * o app no meio de uma reunião conta como entrar.
  */
 export function followMeetings(events: MeetingEvents): () => void {
   let timer: NodeJS.Timeout | null = null;
@@ -122,9 +122,9 @@ export function followMeetings(events: MeetingEvents): () => void {
 }
 
 /**
- * Runs `then` once the person is at the computer: now, or as soon as they
- * unlock it or use it again (a meeting ends while they are still in the
- * meeting room, say). Gives up after a few hours.
+ * Roda `then` quando a pessoa estiver no computador: agora, ou assim que ela
+ * o desbloquear ou voltar a usá-lo (uma reunião acaba enquanto ela ainda está
+ * na sala de reunião, por exemplo). Desiste depois de algumas horas.
  */
 export function whenAtTheComputer(then: () => void): void {
   const here = (): boolean => {

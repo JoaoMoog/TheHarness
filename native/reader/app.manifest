@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Tells Windows two things about the reader:
-  - it needs no special permission (it runs as the person, like the app);
-  - it understands screens with different zoom levels, so the positions it
-    reads are the real pixels of each monitor.
+  Diz ao Windows duas coisas sobre o leitor:
+  - ele não precisa de nenhuma permissão especial (roda como a pessoa, assim como o app);
+  - ele entende telas com níveis de zoom diferentes, então as posições que ele
+    lê são os pixels reais de cada monitor.
 -->
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1" xmlns:asmv3="urn:schemas-microsoft-com:asm.v3">
   <assemblyIdentity version="0.1.0.0" name="Harness.Reader" />
@@ -16,7 +16,7 @@
   </trustInfo>
   <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
     <application>
-      <!-- Windows 10 and 11 -->
+      <!-- Windows 10 e 11 -->
       <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}" />
     </application>
   </compatibility>

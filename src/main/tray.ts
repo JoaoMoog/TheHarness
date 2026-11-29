@@ -4,9 +4,9 @@ import { Menu, Tray, app, nativeImage } from 'electron';
 import { t } from '@shared/textos';
 
 /**
- * The app's place next to the clock. With it there, closing the window does
- * not end the app: the shortcuts keep working, and the window is one click
- * away. Leaving for real is "Sair", here.
+ * O lugar do app ao lado do relógio. Com ele ali, fechar a janela não encerra o
+ * app: os atalhos continuam funcionando, e a janela fica a um clique. Sair de
+ * verdade é o "Sair", aqui.
  */
 
 export interface TrayActions {
@@ -14,13 +14,13 @@ export interface TrayActions {
   capture: () => void;
   pick: () => void;
   quit: () => void;
-  /** The shortcuts as they are now, to show beside the actions. `pause` is the one that opens the Conversa. */
+  /** Os atalhos como estão agora, para mostrar ao lado das ações. `pause` é o que abre a Conversa. */
   shortcuts: () => { capture: string; pick: string; pause: string };
-  /** The task the person is on. */
+  /** A tarefa atual. */
   now: () => { title: string } | null;
-  /** Opens the app on the Conversa. */
+  /** Abre o app na Conversa. */
   talk: () => void;
-  /** Opens the app where it says where to start. */
+  /** Abre o app onde ele diz por onde começar. */
   suggest: () => void;
 }
 
@@ -32,7 +32,7 @@ function iconPath(): string | null {
 
 let tray: Tray | null = null;
 
-/** Puts the app next to the clock. `null` where the system has no such place, or it could not be done. */
+/** Põe o app ao lado do relógio. `null` onde o sistema não tem esse lugar, ou quando não deu para fazer isso. */
 export function createTray(actions: TrayActions): Tray | null {
   const icon = iconPath();
   if (!icon) return null;
@@ -63,18 +63,18 @@ export function createTray(actions: TrayActions): Tray | null {
     ]);
   };
   tray.on('click', actions.open);
-  // Built when asked for, so the shortcuts shown are the current ones.
+  // Montado quando pedido, para que os atalhos mostrados sejam os atuais.
   tray.on('right-click', () => tray?.popUpContextMenu(menu()));
   if (process.platform !== 'win32') tray.setContextMenu(menu());
   return tray;
 }
 
-/** What the icon says under the mouse: the task the person is on, when there is one. */
+/** O que o ícone diz com o mouse em cima: a tarefa atual, quando houver uma. */
 export function setTrayTitle(title: string | null): void {
   tray?.setToolTip(title === null ? t.appName : t.tray.tooltipNow(title));
 }
 
-/** Says, once, that the app is still there after its window was closed. */
+/** Diz, uma vez, que o app continua ali depois que a janela dele foi fechada. */
 export function sayStillHere(pickShortcut: string): void {
   if (!tray || process.platform !== 'win32') return;
   tray.displayBalloon({ title: t.tray.stillHereTitle, content: t.tray.stillHere(pickShortcut), iconType: 'info' });

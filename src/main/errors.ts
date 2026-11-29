@@ -5,25 +5,25 @@ import { redact } from './connect/secrets';
 import { diagnosticsDir } from './paths';
 
 /**
- * An error nobody caught must not stop the app.
+ * Um erro que ninguém pegou não pode parar o app.
  *
- * Left alone, the system answers such an error with a box of technical text,
- * and while that box is open the app does nothing at all: no shortcut, no
- * window, no leaving. Here the error is written down instead (on the terminal
- * and in a file in the diagnostics folder), the person is told in plain words,
- * and the app carries on.
+ * Se ninguém fizer nada, o sistema responde a um erro assim com uma caixa de
+ * texto técnico, e enquanto essa caixa está aberta o app não faz nada: nem
+ * atalho, nem janela, nem sair. Aqui, em vez disso, o erro é registrado (no
+ * terminal e num arquivo na pasta de diagnóstico), a pessoa fica sabendo em
+ * palavras simples, e o app segue em frente.
  *
- * A promise that failed with nobody waiting for it never stopped the app; it
- * was only mentioned on the terminal. It is written down in the same file, so
- * it can be looked into, and the person is left alone.
+ * Uma promise que falhou sem ninguém esperando por ela nunca parou o app; só
+ * era mencionada no terminal. Ela é registrada no mesmo arquivo, para que possa
+ * ser investigada, e a pessoa não é incomodada.
  */
 
 const FILE = 'erros.log';
 const FILE_BEFORE = 'erros-anteriores.log';
-/** The file starts over when it gets this big; the one before it is kept, once. */
+/** O arquivo recomeça quando chega a este tamanho; o anterior é guardado, uma vez. */
 const MAX_BYTES = 256 * 1024;
 
-/** What was thrown, as text: with the trace when there is one, and never with a token in it. */
+/** O que foi lançado, como texto: com o stack trace, quando houver, e nunca com um token dentro. */
 const describe = (thrown: unknown): string =>
   redact(thrown instanceof Error ? (thrown.stack ?? `${thrown.name}: ${thrown.message}`) : String(thrown));
 
@@ -40,19 +40,19 @@ async function write(entry: string): Promise<void> {
 }
 
 export interface ErrorPolicy {
-  /** Tells the person, in the app's own way, that something went wrong. */
+  /** Conta à pessoa, do jeito do próprio app, que algo deu errado. */
   tell: () => void;
-  /** Called once an error that would have stopped the app is written down, when the app should not carry on (a self-check run, for one). */
+  /** Chamado depois que um erro que teria parado o app é registrado, quando o app não deve seguir (numa autoverificação, por exemplo). */
   giveUp?: () => void;
 }
 
-/** Call once, as early as the folders are known. */
+/** Chame uma vez, assim que as pastas forem conhecidas. */
 export function keepGoingAfterErrors({ tell, giveUp }: ErrorPolicy): void {
-  // One after the other, so two errors in a row do not write over each other.
+  // Um depois do outro, para que dois erros seguidos não escrevam um por cima do outro.
   let writing: Promise<void> = Promise.resolve();
 
   const record = (what: string, thrown: unknown, wouldHaveStoppedTheApp: boolean): void => {
-    // Nothing in here may throw: that would be an error about an error, without end.
+    // Nada aqui dentro pode lançar erro: seria um erro sobre um erro, sem fim.
     try {
       const text = describe(thrown);
       console.error(`${UNEXPECTED_ERROR_MARK} (${what})\n${text}`);
@@ -61,7 +61,7 @@ export function keepGoingAfterErrors({ tell, giveUp }: ErrorPolicy): void {
       if (giveUp) void writing.then(giveUp);
       tell();
     } catch {
-      // Said on the terminal if it got that far; there is nothing more to do about it here.
+      // Dito no terminal, se chegou até lá; não há mais nada a fazer sobre isso aqui.
     }
   };
 

@@ -16,25 +16,25 @@ import { dataDir } from './paths';
 import { createJsonStore } from './store/jsonStore';
 
 /**
- * The person's data, on this side of the bridge: the engine that keeps it in
- * a file, and the two questions a window may ask about it ("what is there?"
- * and "do this"). Every answer carries the picture as it was right after, so
- * a window never shows something older than what it was just told.
+ * Os dados da pessoa, deste lado da ponte: o motor que os guarda num arquivo,
+ * e as duas perguntas que uma janela pode fazer sobre eles ("o que tem aí?" e
+ * "faça isto"). Cada resposta leva o retrato de como ficou logo depois, para
+ * que uma janela nunca mostre algo mais antigo do que acabou de ouvir.
  */
 
 let engine: Engine | null = null;
 
-/** The second brain's folder, beside the data file. */
+/** A pasta do Cérebro, ao lado do arquivo de dados. */
 const brainDir = (): string => join(dataDir(), 'cerebro');
 let secrets: Secrets | null = null;
 let revision = 0;
 
 export interface OpenDataOptions {
-  /** Azure, the repositories and the AI, made once the secrets they may need are open. */
+  /** O Azure, os repositórios e a IA, criados depois que os segredos de que podem precisar estão abertos. */
   services?: (secrets: Secrets | null) => Services;
 }
 
-/** Opens the data file and the secrets. Call once, before any window exists. */
+/** Abre o arquivo de dados e os segredos. Chame uma vez, antes de existir qualquer janela. */
 export async function openData(options: OpenDataOptions = {}): Promise<Engine> {
   const onSaveFailed = (error: unknown): void => {
     console.error('could not keep the data', error);
@@ -47,11 +47,11 @@ export async function openData(options: OpenDataOptions = {}): Promise<Engine> {
   const services = options.services?.(secrets);
   const secretsKept = secrets?.names() ?? [];
   try {
-    // The second brain is a folder of its own, beside the data file: one Markdown file per note, and a journal.
+    // O Cérebro é uma pasta só dele, ao lado do arquivo de dados: um arquivo Markdown por nota, e um diário.
     const brain = createBrainFolder({ dir: brainDir(), backups: join(dataDir(), 'backups') });
     engine = await createEngine({ store: createJsonStore({ dir: dataDir() }), brain, onSaveFailed, services, secretsKept });
   } catch (error) {
-    // The folder cannot even be opened. The app still works, and says that nothing will be kept.
+    // Nem dá para abrir a pasta. O app ainda funciona, e avisa que nada será guardado.
     console.error('could not open the data', error);
     engine = await createEngine({ store: createMemoryStore(), services, secretsKept });
     engine.setProblem({ kind: 'data-not-kept' }, true);
@@ -59,7 +59,7 @@ export async function openData(options: OpenDataOptions = {}): Promise<Engine> {
   return engine;
 }
 
-/** The engine, for the parts of the app that change the data themselves (a capture, for one). */
+/** O motor, para as partes do app que mudam os dados elas mesmas (uma captura, por exemplo). */
 export function data(): Engine {
   if (!engine) throw new Error('The data was asked for before it was opened.');
   return engine;
@@ -68,8 +68,8 @@ export function data(): Engine {
 const picture = (): Pictured => ({ revision, snapshot: data().getSnapshot() });
 
 /**
- * `extras` are requests the app answers itself instead of the engine: things
- * that touch the computer, like picking from the screen.
+ * `extras` são pedidos que o próprio app responde em vez do motor: coisas que
+ * mexem no computador, como pegar algo da tela.
  */
 export function wireData(window: BrowserWindow, extras: Partial<Record<DataMethod, () => void>> = {}): void {
   const fromMainWindow = (event: Electron.IpcMainInvokeEvent): boolean =>
@@ -82,7 +82,7 @@ export function wireData(window: BrowserWindow, extras: Partial<Record<DataMetho
     if (!DATA_METHODS.includes(method) || !Array.isArray(args)) throw new Error(`Unknown request "${String(method)}".`);
     const extra = extras[method];
     if (extra) {
-      // Started, not waited for: a pick ends when the person clicks, which may be a while.
+      // Iniciado, sem esperar: uma captura acaba quando a pessoa clica, o que pode demorar.
       extra();
       return { result: undefined, ...picture() };
     }
@@ -92,7 +92,7 @@ export function wireData(window: BrowserWindow, extras: Partial<Record<DataMetho
     return { result, ...picture() };
   });
 
-  // A secret comes in and is kept; only whether it is kept goes back.
+  // Um segredo chega e é guardado; só volta a informação de se ele está guardado.
   ipcMain.handle(CHANNELS.secretSet, async (event, name: unknown, value: unknown): Promise<Pictured> => {
     if (!fromMainWindow(event)) throw new Error('Not allowed from this window.');
     if (typeof name !== 'string' || (value !== null && typeof value !== 'string')) throw new Error('Not a secret.');
@@ -104,7 +104,7 @@ export function wireData(window: BrowserWindow, extras: Partial<Record<DataMetho
 
   ipcMain.handle(CHANNELS.brainFolderOpen, async (event): Promise<void> => {
     if (!fromMainWindow(event)) throw new Error('Not allowed from this window.');
-    // Under test the folder is not opened on the screen: the test looks at the files itself.
+    // Em teste, a pasta não é aberta na tela: o próprio teste olha os arquivos.
     if (process.env['HARNESS_TEST'] !== '1') await shell.openPath(brainDir());
   });
 
@@ -113,15 +113,15 @@ export function wireData(window: BrowserWindow, extras: Partial<Record<DataMetho
     await saveConnectionDiagnostics(data().getSnapshot());
   });
 
-  // Whatever changes the data, a window that is open hears about it.
+  // Seja o que for que mude os dados, uma janela aberta fica sabendo.
   data().subscribe(() => {
     revision += 1;
     if (!window.isDestroyed()) window.webContents.send(CHANNELS.dataChanged, picture());
   });
 }
 
-/** Shows a problem with the app to the person. Safe at any time: before the data is open there is nobody to tell yet. */
+/** Mostra à pessoa um problema do app. Seguro a qualquer hora: antes de os dados abrirem, ainda não há a quem contar. */
 export const sayProblem = (problem: AppProblem): void => engine?.setProblem(problem, true);
 
-/** Resolves when everything changed so far is on the disk. */
+/** Resolve quando tudo o que mudou até agora está no disco. */
 export const dataKept = (): Promise<void> => engine?.flush() ?? Promise.resolve();

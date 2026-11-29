@@ -12,11 +12,11 @@ import type {
 } from '@shared/desktop';
 
 /**
- * The only door between a window and the computer. It stays small on purpose,
- * and each kind of window gets only what it needs: the main window works with
- * the person's data and can ask for a capture; the click-catching layer can
- * only report clicks and show its marks; the corner notice can only act on the
- * one message it shows.
+ * A única porta entre uma janela e o computador. Ela fica pequena de propósito,
+ * e cada tipo de janela recebe só o que precisa: a janela principal trabalha com
+ * os dados da pessoa e pode pedir uma captura; a camada de clique só pode
+ * informar cliques e mostrar as marcas dela; o aviso do canto só pode agir sobre
+ * a única mensagem que mostra.
  */
 
 const role = process.argv.find((argument) => argument.startsWith(ROLE_ARGUMENT))?.slice(ROLE_ARGUMENT.length) ?? 'main';

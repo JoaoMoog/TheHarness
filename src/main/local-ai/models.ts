@@ -6,16 +6,16 @@ import type { LocalAiChoice, LocalAiPurpose } from '@shared/domain';
 import catalogFile from './modelos.json';
 
 /**
- * The local AI's model files: which ones the app knows (the catalog, with the
- * size and the fingerprint, sha256, of each file and of each part), how files
- * the person chose are recognized, checked and kept, and where a usable model
- * is.
+ * Os arquivos de modelo da IA local: quais o app conhece (o catálogo, com o
+ * tamanho e a impressão digital, sha256, de cada arquivo e de cada parte), como
+ * os arquivos que a pessoa escolheu são reconhecidos, conferidos e guardados, e
+ * onde está um modelo que dá para usar.
  *
- * huggingface.co is blocked on some networks (the bank's among them), so the
- * person may bring the files from elsewhere: a copy published on GitHub, in
- * parts of under 2 GB, or a file the IT team left in a folder (Administração).
- * A file is recognized by its contents, never by its name: a browser may well
- * rename what it downloads.
+ * O huggingface.co é bloqueado em algumas redes (a do banco entre elas), então a
+ * pessoa pode trazer os arquivos de outro lugar: uma cópia publicada no GitHub,
+ * em partes de menos de 2 GB, ou um arquivo que a equipe de TI deixou numa pasta
+ * (Administração). Um arquivo é reconhecido pelo conteúdo, nunca pelo nome: um
+ * navegador pode muito bem renomear o que baixa.
  */
 
 export interface ModelPart {
@@ -26,37 +26,37 @@ export interface ModelPart {
 export interface ModelPin {
   id: string;
   purpose: LocalAiPurpose;
-  /** How the person sees it, e.g. "Qwen3.5 4B". */
+  /** Como a pessoa o vê, por exemplo "Qwen3.5 4B". */
   name: string;
-  /** The file's name in the local AI's folder (and on huggingface.co). */
+  /** O nome do arquivo na pasta da IA local (e no huggingface.co). */
   file: string;
   bytes: number;
   sha256: string;
-  /** The parts it is published in, in order. A file small enough is one part: itself. */
+  /** As partes em que ele é publicado, em ordem. Um arquivo pequeno o bastante é uma parte só: ele mesmo. */
   parts: ModelPart[];
-  /** How much text the model reads at once, here. */
+  /** Quanto texto o modelo lê de uma vez, aqui. */
   contextSize: number;
   source: { repo: string; revision: string; license: string };
 }
 
 export interface ModelCatalog {
-  /** The size of every part but the last (GitHub takes files of up to 2 GiB). */
+  /** O tamanho de cada parte menos a última (o GitHub aceita arquivos de até 2 GiB). */
   partBytes: number;
   models: ModelPin[];
 }
 
 export const CATALOG = catalogFile as ModelCatalog;
 
-/** A model, once checked, is kept with this mark next to it: the mark holds its sha256. */
+/** Um modelo, depois de conferido, fica guardado com esta marca ao lado: a marca guarda o sha256 dele. */
 const CHECKED = '.conferido';
-/** Kept free on the disk after a copy. */
+/** O que fica livre no disco depois de uma cópia. */
 const SPARE_BYTES = 256 * 1024 * 1024;
-/** Read in large pieces: a model is a few GB. */
+/** Lido em pedaços grandes: um modelo tem alguns GB. */
 const CHUNK = 1024 * 1024;
 
-/* ------------------------------------------------------------ where it is */
+/* ---------------------------------------------------------- onde ele está */
 
-/** Where a usable model is, for one purpose. */
+/** Onde está um modelo que dá para usar, para um fim. */
 export type ModelHere =
   | { from: 'chosen'; path: string; pin: ModelPin }
   | { from: 'variable'; path: string; bytes: number }
@@ -64,8 +64,8 @@ export type ModelHere =
   | null;
 
 /**
- * The model to use for this purpose: the file Administração points to (used
- * as it is, like COPILOT_MOTOR), or else one checked and kept in the folder.
+ * O modelo a usar para este fim: o arquivo que a Administração aponta (usado
+ * como está, como o COPILOT_MOTOR), ou então um conferido e guardado na pasta.
  */
 export async function modelHere(
   purpose: LocalAiPurpose,
@@ -84,10 +84,10 @@ export async function modelHere(
   return null;
 }
 
-/** How each kind of model file starts: "GGUF" for llama.cpp's, "lmgg" (ggml's number, little-endian) for whisper.cpp's. */
+/** Como começa cada tipo de arquivo de modelo: "GGUF" nos do llama.cpp, "lmgg" (o número do ggml, little-endian) nos do whisper.cpp. */
 const FILE_START: Readonly<Record<LocalAiPurpose, string>> = { search: 'GGUF', gardener: 'GGUF', voice: 'lmgg' };
 
-/** The size of a model file, or null when it is missing or is not a model for this purpose. */
+/** O tamanho de um arquivo de modelo, ou null quando ele falta ou não é um modelo para este fim. */
 async function modelFileBytes(path: string, purpose: LocalAiPurpose): Promise<number | null> {
   try {
     const handle = await open(path, 'r');
@@ -104,7 +104,7 @@ async function modelFileBytes(path: string, purpose: LocalAiPurpose): Promise<nu
   }
 }
 
-/** True when the file is there, with its size and the mark of the check. */
+/** Verdadeiro quando o arquivo está lá, com o tamanho dele e a marca da conferência. */
 async function kept(path: string, pin: ModelPin): Promise<boolean> {
   try {
     const [info, mark] = await Promise.all([stat(path), readFile(path + CHECKED, 'utf8')]);
@@ -114,7 +114,7 @@ async function kept(path: string, pin: ModelPin): Promise<boolean> {
   }
 }
 
-/** Takes away the models of this purpose kept in the folder (and their marks). */
+/** Tira os modelos deste fim guardados na pasta (e as marcas deles). */
 export async function removeModels(purpose: LocalAiPurpose, options: { dir: string; catalog?: ModelCatalog }): Promise<void> {
   for (const pin of (options.catalog ?? CATALOG).models) {
     if (pin.purpose !== purpose) continue;
@@ -124,20 +124,20 @@ export async function removeModels(purpose: LocalAiPurpose, options: { dir: stri
   }
 }
 
-/* ------------------------------------------------------ bringing files in */
+/* -------------------------------------------------------- trazer arquivos */
 
 export interface ImportOptions {
   dir: string;
   catalog?: ModelCatalog;
-  /** How far along the check and copy is, from 0 to 100. */
+  /** Em que ponto estão a conferência e a cópia, de 0 a 100. */
   onProgress?: (percent: number) => void;
   signal?: AbortSignal;
-  /** Free bytes on the disk where `dir` is; the tests make it small. */
+  /** Bytes livres no disco onde `dir` está; os testes deixam isso pequeno. */
   freeBytes?: (dir: string) => Promise<number>;
   now?: () => Date;
 }
 
-/** A place a chosen file may fill: a whole model, or one of its parts. */
+/** Um lugar que um arquivo escolhido pode ocupar: um modelo inteiro, ou uma das partes dele. */
 interface Slot {
   pin: ModelPin;
   index: number;
@@ -145,31 +145,31 @@ interface Slot {
   sha256: string;
 }
 
-/** The index of a slot that is a whole model, not one of its parts. */
+/** O índice de um lugar que é um modelo inteiro, não uma das partes dele. */
 const WHOLE = -1;
 
 interface Plan {
   pin: ModelPin;
-  /** The files to read, in order: the whole file, or each part. */
+  /** Os arquivos a ler, em ordem: o arquivo inteiro, ou cada parte. */
   sources: string[];
 }
 
 /**
- * Recognizes the chosen files, checks each one against the catalog while
- * copying it (parts joined, in order) into the local AI's folder, and keeps
- * the models that came out right. A file that is none of the local AI's is
- * named back, and so is a missing part. Choosing again a model already kept
- * costs nothing.
+ * Reconhece os arquivos escolhidos, confere cada um contra o catálogo enquanto
+ * o copia (partes juntadas, em ordem) para a pasta da IA local, e guarda os
+ * modelos que saíram certos. Um arquivo que não é de nenhum modelo da IA local
+ * volta citado pelo nome, e uma parte que falta também. Escolher de novo um
+ * modelo já guardado não custa nada.
  *
- * Only one model of the gardener is kept at a time: keeping a new one lets
- * the one there go.
+ * Só um modelo do jardineiro fica guardado por vez: guardar um novo descarta o
+ * que estava lá.
  */
 export async function importModelFiles(paths: readonly string[], options: ImportOptions): Promise<LocalAiChoice> {
   const catalog = options.catalog ?? CATALOG;
   const choice: LocalAiChoice = { at: (options.now?.() ?? new Date()).toISOString(), kept: [], unknown: [], incomplete: [] };
 
-  // Where each chosen file may go: a whole model, or one part of one. The size says it at
-  // once; only when two places have the same size does the file's fingerprint decide.
+  // Onde cada arquivo escolhido pode ir: um modelo inteiro, ou uma parte de um. O tamanho diz
+  // isso na hora; só quando dois lugares têm o mesmo tamanho a impressão digital do arquivo decide.
   const slots: Slot[] = catalog.models.flatMap((pin) => [
     { pin, index: WHOLE, bytes: pin.bytes, sha256: pin.sha256 },
     ...(pin.parts.length > 1 ? pin.parts.map((part, index) => ({ pin, index, bytes: part.bytes, sha256: part.sha256 })) : []),
@@ -221,7 +221,7 @@ export async function importModelFiles(paths: readonly string[], options: Import
     }
     plans.push({ pin, sources: pin.parts.map((_, index) => found.get(index)!) });
   }
-  // One model per purpose: when both gardeners were chosen, the bigger one stays.
+  // Um modelo por fim: quando os dois jardineiros foram escolhidos, o maior fica.
   const chosen = plans
     .sort((a, b) => b.pin.bytes - a.pin.bytes)
     .filter((plan, index, all) => all.findIndex((other) => other.pin.purpose === plan.pin.purpose) === index);
@@ -252,7 +252,7 @@ export async function importModelFiles(paths: readonly string[], options: Import
       choice.unknown.push(basename(wrong));
       continue;
     }
-    // The other gardener, if any, goes: one is enough, and each is a few GB.
+    // O outro jardineiro, se houver, sai: um basta, e cada um tem alguns GB.
     for (const other of catalog.models) {
       if (other.purpose !== plan.pin.purpose || other.id === plan.pin.id) continue;
       await rm(join(options.dir, other.file) + CHECKED, { force: true });
@@ -265,9 +265,9 @@ export async function importModelFiles(paths: readonly string[], options: Import
 }
 
 /**
- * Copies the sources into a file of their own in `dir`, checking each part
- * and the whole on the way. Returns the source that turned out not to be what
- * its size suggested, or null when everything checked out and the model is kept.
+ * Copia as fontes para um arquivo só delas em `dir`, conferindo cada parte e o
+ * todo no caminho. Devolve a fonte que se revelou não ser o que o tamanho dela
+ * sugeria, ou null quando tudo conferiu e o modelo está guardado.
  */
 async function copyChecked(plan: Plan, dir: string, progress: (bytes: number) => void, signal?: AbortSignal): Promise<string | null> {
   const { pin } = plan;

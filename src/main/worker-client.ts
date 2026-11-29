@@ -1,18 +1,18 @@
 /**
- * Talks to one of the app's own processes: the local AI's, the voice's. The
- * process is started on the first request and stopped by `stop()`: when the
- * work is done, when it takes too long, and when the work is cancelled.
- * Stopping the process is the only way to cut a native engine short
- * mid-work, and the way its memory comes back.
+ * Conversa com um dos processos à parte do app: o da IA local, o da voz. O
+ * processo é iniciado no primeiro pedido e parado por `stop()`: quando o
+ * trabalho termina, quando demora demais e quando o trabalho é cancelado.
+ * Parar o processo é o único jeito de interromper um motor nativo no meio do
+ * trabalho, e é assim que a memória dele volta.
  *
- * Requests go one at a time, in the order they came, each with its own time
- * limit. How the process is started is given from outside: an Electron
- * utility process in the app, a plain Node child in the tests.
+ * Os pedidos vão um por vez, na ordem em que chegaram, cada um com o seu limite
+ * de tempo. Como o processo é iniciado vem de fora: um utility process do
+ * Electron no app, um processo filho simples do Node nos testes.
  */
 
-/** A started process, seen from here. */
+/** Um processo iniciado, visto daqui. */
 export interface WorkerHandle {
-  /** A request, with the number its reply will carry. */
+  /** Um pedido, com o número que a resposta dele vai levar. */
   post(message: object): void;
   onMessage(listener: (message: unknown) => void): void;
   onExit(listener: (code: number | null) => void): void;
@@ -21,25 +21,25 @@ export interface WorkerHandle {
 
 export type ForkWorker = () => WorkerHandle;
 
-/** The three ways the client itself ends a request, in the process's own words. */
+/** Os três jeitos de o próprio cliente encerrar um pedido, nas palavras do próprio processo. */
 export interface ClientProblems<P extends string> {
-  /** The app stopped it: the work was cancelled. */
+  /** O app o parou: o trabalho foi cancelado. */
   stopped: P;
-  /** The process stopped on its own. */
+  /** O processo parou sozinho. */
   crashed: P;
-  /** It took too long and was stopped. */
+  /** Demorou demais e foi parado. */
   timeout: P;
 }
 
 export interface WorkerClientOptions<Req extends { kind: string }, P extends string> {
   fork: ForkWorker;
-  /** The request that opens the talk with a new process. */
+  /** O pedido que abre a conversa com um processo novo. */
   hello: Req;
   timeoutOf(request: Req): number;
   problems: ClientProblems<P>;
-  /** What every failure becomes, so callers see one kind of error. */
+  /** O que toda falha vira, para que quem chama veja um só tipo de erro. */
   error(problem: P, detail?: string): Error;
-  /** How the process is named in the diagnostics: "the local AI's process". */
+  /** Como o processo é chamado no diagnóstico: "the local AI's process". */
   name: string;
 }
 
@@ -66,17 +66,17 @@ export class WorkerClient<Req extends { kind: string }, P extends string> {
 
   constructor(private readonly options: WorkerClientOptions<Req, P>) {}
 
-  /** True while the process is running. */
+  /** Verdadeiro enquanto o processo está rodando. */
   get running(): boolean {
     return this.worker !== null;
   }
 
-  /** What went wrong last, for the diagnostics. */
+  /** O que deu errado por último, para o diagnóstico. */
   get problem(): string {
     return this.lastProblem;
   }
 
-  /** Starts the process if it is not running, and waits for it to say hello. */
+  /** Inicia o processo se ele não estiver rodando, e espera ele dizer olá. */
   start(): Promise<unknown> {
     if (this.greeting) return this.greeting;
     const worker = this.spawn();
@@ -89,8 +89,8 @@ export class WorkerClient<Req extends { kind: string }, P extends string> {
   }
 
   /**
-   * One request at a time, in the order they came. Cancelling a request that
-   * is running stops the process; one still waiting its turn just leaves.
+   * Um pedido por vez, na ordem em que chegaram. Cancelar um pedido que está
+   * rodando para o processo; um que ainda espera a vez só sai da fila.
    */
   request(request: Req, signal?: AbortSignal): Promise<unknown> {
     const run = async (): Promise<unknown> => {
@@ -107,7 +107,7 @@ export class WorkerClient<Req extends { kind: string }, P extends string> {
     return next;
   }
 
-  /** Stops the process. Whatever was waiting for it fails with `problem`. */
+  /** Para o processo. O que estava esperando por ele falha com `problem`. */
   stop(problem: P = this.options.problems.stopped): void {
     const worker = this.worker;
     this.worker = null;
@@ -118,10 +118,10 @@ export class WorkerClient<Req extends { kind: string }, P extends string> {
     worker?.kill();
   }
 
-  /** A request came back well: what the process now holds can be noted down. */
+  /** Um pedido voltou bem: dá para registrar o que o processo agora guarda. */
   protected answered(_request: Req, _result: unknown): void {}
 
-  /** The process is gone, and whatever it held with it. */
+  /** O processo se foi, e tudo o que ele guardava foi junto. */
   protected stopped(): void {}
 
   private spawn(): WorkerHandle {

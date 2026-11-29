@@ -8,13 +8,13 @@ import { imagesInUse } from '@shared/rules/images';
 import { dataDir } from './paths';
 
 /**
- * The prints of what was picked from the screen. Each one is a file in the
- * app's own folder, shown to the windows under a scheme of its own, so a
- * window can show a print and still read nothing else from the disk.
+ * Os prints do que foi pego da tela. Cada um é um arquivo na pasta do próprio
+ * app, mostrado às janelas por um esquema de URL só dele, para que uma janela
+ * possa mostrar um print sem ler mais nada do disco.
  *
- * A print lives as long as something refers to it: a request, a follow-up,
- * or the request a task came from. Discarding a request, or removing a
- * follow-up, deletes its print too.
+ * Um print vive enquanto algo se refere a ele: um pedido, uma pendência, ou o
+ * pedido de onde veio uma tarefa. Descartar um pedido, ou remover uma
+ * pendência, apaga o print dele também.
  */
 
 export const IMAGE_SCHEME = 'harness-img';
@@ -23,12 +23,12 @@ const NAME = /^[a-z0-9-]{1,80}\.png$/;
 
 export const imagesDir = (): string => join(dataDir(), FOLDER);
 
-/** Call before the app is ready. */
+/** Chame antes de o app ficar pronto. */
 export function registerImageScheme(): void {
   protocol.registerSchemesAsPrivileged([{ scheme: IMAGE_SCHEME, privileges: { secure: true } }]);
 }
 
-/** Call once the app is ready: only the app's own prints are served, by name. */
+/** Chame quando o app estiver pronto: só os prints do próprio app são servidos, pelo nome. */
 export function serveImages(): void {
   protocol.handle(IMAGE_SCHEME, (request) => {
     const url = new URL(request.url);
@@ -38,13 +38,14 @@ export function serveImages(): void {
   });
 }
 
-/** Prints being written right now: nothing refers to them yet, and they must not be swept away. */
+/** Prints sendo escritos agora: nada se refere a eles ainda, e eles não podem ser varridos. */
 const arriving = new Set<string>();
 let sequence = 0;
 
 /**
- * Keeps a print and hands back what an image element needs to show it.
- * `settle` is called when the request that refers to it exists (or never will).
+ * Guarda um print e devolve o que um elemento de imagem precisa para mostrá-lo.
+ * `settle` é chamado quando o pedido que se refere a ele passa a existir (ou
+ * quando ele nunca vai existir).
  */
 export async function keepImage(
   png: Buffer,
@@ -63,7 +64,7 @@ const nameOf = (src: string): string | null => {
   return src.startsWith(prefix) ? src.slice(prefix.length) : null;
 };
 
-/** Deletes the prints nothing refers to any more. */
+/** Apaga os prints a que nada mais se refere. */
 export async function sweepImages(snapshot: Pick<Snapshot, 'inbox' | 'pending' | 'tasks'>): Promise<void> {
   const used = new Set<string>();
   for (const src of imagesInUse(snapshot)) {
@@ -74,7 +75,7 @@ export async function sweepImages(snapshot: Pick<Snapshot, 'inbox' | 'pending' |
   await Promise.all(
     files
       .filter((name) => NAME.test(name) && !used.has(name) && !arriving.has(name))
-      // On Windows a file that something is still reading cannot be deleted; a few tries, a moment apart, get past that.
+      // No Windows não dá para apagar um arquivo que algo ainda lê; algumas tentativas, com um instante entre elas, resolvem.
       .map((name) => rm(join(imagesDir(), name), { force: true, maxRetries: 5, retryDelay: 200 })),
   );
 }

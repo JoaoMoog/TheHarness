@@ -30,36 +30,37 @@ import { configureDataLocation, diagnosticsDir } from './paths';
 import { keepShortcutsAlive, registerShortcut, releaseShortcuts, unregisterShortcut } from './shortcuts';
 import { createTray, removeTray, sayStillHere, setTrayTitle } from './tray';
 
-/** `--smoke` opens the window hidden, checks that the interface rendered, and exits. */
+/** `--smoke` abre a janela escondida, confere que a interface foi desenhada e sai. */
 const isSmokeRun = process.argv.includes('--smoke');
 
-/** Under test the app keeps to itself: no system-wide shortcuts, nothing registered with the system. */
+/** Em teste, o app fica na dele: sem atalhos globais, nada registrado no sistema. */
 const isTestRun = process.env['HARNESS_TEST'] === '1';
 
-/** Under test, HARNESS_FAKE_MIC (a WAV file) stands in for the microphone: Chromium plays it as if it were heard. */
+/** Em teste, HARNESS_FAKE_MIC (um arquivo WAV) faz as vezes de microfone: o Chromium o toca como se o ouvisse. */
 const fakeMic = isTestRun ? process.env['HARNESS_FAKE_MIC'] : undefined;
 if (fakeMic) {
   app.commandLine.appendSwitch('use-fake-device-for-media-stream');
   app.commandLine.appendSwitch('use-file-for-fake-audio-capture', `${fakeMic}%noloop`);
 }
 
-/** The app's identity on Windows; the same value as `appId` in electron-builder.yml. */
+/** A identidade do app no Windows; o mesmo valor de `appId` em electron-builder.yml. */
 const APP_ID = 'dev.harness.desktop';
 
-/** `--hidden` starts the app next to the clock without showing its window: how it starts with the computer. */
+/** `--hidden` inicia o app ao lado do relógio sem mostrar a janela: é assim que ele inicia com o computador. */
 const startsHidden = process.argv.includes('--hidden');
-/** The window, the AI library and the local AI's process (with its self-test, the tiny model answering once). */
+/** A janela, a biblioteca da IA e o processo da IA local (com o autoteste dela: o modelo minúsculo responde uma vez). */
 const SMOKE_TIMEOUT_MS = 90_000;
 
-/** True when closing the window leaves the app running next to the clock. */
+/** Verdadeiro quando fechar a janela deixa o app rodando ao lado do relógio. */
 let staysInBackground = process.env['HARNESS_TEST_BACKGROUND'] === '1';
-/** True once the person asked to leave for real. */
+/** Verdadeiro depois que a pessoa pediu para sair de verdade. */
 let leaving = false;
 let saidStillHere = false;
 /**
- * True until the window was shown, or put away, for the first time. The first
- * showing waits for the page to be drawn, which can come after the person (or
- * a shortcut) already decided where the window should be; that decision wins.
+ * Verdadeiro até a janela ser mostrada, ou guardada, pela primeira vez. A
+ * primeira exibição espera a página ser desenhada, o que pode acontecer depois
+ * que a pessoa (ou um atalho) já decidiu onde a janela deve ficar; essa decisão
+ * vence.
  */
 let firstShowPending = true;
 
@@ -84,10 +85,10 @@ function createMainWindow(): BrowserWindow {
   window.once('ready-to-show', () => {
     if (!firstShowPending) return;
     firstShowPending = false;
-    // Started with the computer, it waits next to the clock; if there is no such place, it shows itself.
+    // Iniciado com o computador, ele espera ao lado do relógio; se não houver esse lugar, ele se mostra.
     if (!isSmokeRun && !(startsHidden && staysInBackground)) window.show();
   });
-  // Closing the window is not leaving: the shortcuts keep working, and the window is one click away.
+  // Fechar a janela não é sair: os atalhos continuam funcionando, e a janela fica a um clique.
   window.on('close', (event) => {
     if (leaving || !staysInBackground) return;
     event.preventDefault();
@@ -98,14 +99,14 @@ function createMainWindow(): BrowserWindow {
       sayStillHere(data().getSnapshot().settings.pickShortcut);
     }
   });
-  // The cover and the corner notice are windows too; they go when the app's own window goes.
+  // A camada e o aviso do canto também são janelas; eles vão embora quando a janela do próprio app vai.
   window.on('closed', () => {
     cancelPicking();
     closeNotice();
   });
 
-  // The window shows this app and nothing else: links to the outside open in
-  // the browser, and in-window navigation away from the app is refused.
+  // A janela mostra este app e nada mais: links para fora abrem no navegador, e a
+  // navegação dentro da janela para fora do app é recusada.
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) void shell.openExternal(url).catch(() => undefined);
     return { action: 'deny' };
@@ -136,7 +137,7 @@ async function runSmokeCheck(window: BrowserWindow): Promise<void> {
 
   await new Promise<void>((resolve) => window.webContents.once('did-finish-load', () => resolve()));
 
-  // React mounts right after load; poll briefly instead of guessing a delay.
+  // O React monta logo depois do carregamento; consulta por pouco tempo em vez de chutar uma espera.
   const probe = `new Promise((resolve) => {
     const started = Date.now();
     const check = () => {
@@ -160,7 +161,7 @@ async function runSmokeCheck(window: BrowserWindow): Promise<void> {
     desktop: boolean;
   };
 
-  // The AI library is loaded only when the AI is first used; here it must load, as packaged.
+  // A biblioteca da IA só carrega no primeiro uso da IA; aqui ela precisa carregar, como empacotada.
   const ai = await import('@microsoft/copilot-sdk').then(
     () => true,
     (error: unknown) => {
@@ -169,11 +170,11 @@ async function runSmokeCheck(window: BrowserWindow): Promise<void> {
     },
   );
 
-  // The local AI's own process starts and its engine loads, as packaged (its files stay outside the archive).
+  // O processo à parte da IA local inicia e o motor dela carrega, como empacotado (os arquivos ficam fora do arquivo compactado).
   const localAi = await checkLocalAi();
   if (!localAi.ok) console.error('smoke: the local AI did not start', localAi.problem);
 
-  // The voice's own process starts and the speech engine's native file loads, as packaged.
+  // O processo à parte da voz inicia e o arquivo nativo do motor de voz carrega, como empacotado.
   const where = { packaged: app.isPackaged, resourcesPath: process.resourcesPath, appPath: app.getAppPath() };
   const voice = await checkVoice({ addon: voiceAddonPath(where), testClip: voiceResource('teste.wav', where) });
   if (!voice.ok) console.error('smoke: the voice did not start', voice.problem);
@@ -185,7 +186,7 @@ async function runSmokeCheck(window: BrowserWindow): Promise<void> {
   app.exit(result.ok && result.desktop && ai && localAi.ok && voice.ok ? 0 : 1);
 }
 
-/* ----------------------------------------------- the window, when called for */
+/* ------------------------------------------------ a janela, quando é chamada */
 
 function bringUp(window: BrowserWindow): void {
   firstShowPending = false;
@@ -194,13 +195,13 @@ function bringUp(window: BrowserWindow): void {
   window.focus();
 }
 
-/** Where the window was when a shortcut called it, so it can go back there afterwards. */
+/** Onde a janela estava quando um atalho a chamou, para ela poder voltar para lá depois. */
 let calledFrom: 'hidden' | 'minimized' | null = null;
 
 /**
- * Brings the app up to do one thing asked from outside its window: a
- * shortcut, or the tray. "Anotar pedido" goes back to where the person was
- * once it is closed; the Conversa stays, to show what changed.
+ * Traz o app para a frente para fazer uma coisa pedida de fora da janela dele:
+ * um atalho, ou a bandeja. "Anotar pedido" volta para onde a pessoa estava
+ * quando é fechado; a Conversa fica, para mostrar o que mudou.
  */
 function summon(window: BrowserWindow, command: AppCommand): void {
   if (window.isDestroyed()) return;
@@ -209,25 +210,24 @@ function summon(window: BrowserWindow, command: AppCommand): void {
   window.webContents.send(CHANNELS.appCommand, command);
 }
 
-/* ------------------------------------------------- picking from the screen */
+/* ------------------------------------------------------ pegar algo da tela */
 
-/** The system-wide shortcuts as registered now, and whether the system gave them to the app. */
+/** Os atalhos globais como estão registrados agora, e se o sistema os deu ao app. */
 const shortcuts = {
   capture: { keys: '', registered: false },
   pick: { keys: '', registered: false },
   pause: { keys: '', registered: false },
 };
 
-/** A meeting begins: the notices wait, without a sound, until it is over. Nothing asks the person anything. */
+/** Uma reunião começa: os avisos esperam, sem som, até ela acabar. Nada pergunta coisa alguma à pessoa. */
 function meetingStarted(): void {
   quietNotices(true);
 }
 
 /**
- * The meetings are over: once the person is at the computer, the corner
- * reminds them of the task they are on and where they stopped (nothing to
- * click), or suggests one that fits the time free now, and says how many
- * notices waited.
+ * As reuniões acabaram: quando a pessoa estiver no computador, o canto lembra a
+ * tarefa atual e o "onde parei" (nada para clicar), ou sugere uma tarefa que
+ * caiba no tempo livre de agora, e diz quantos avisos esperaram.
  */
 function meetingEnded(): void {
   const held = quietNotices(false);
@@ -239,7 +239,7 @@ function meetingEnded(): void {
       showFocus({ kind: 'back', taskId: on.id, ...after });
       return;
     }
-    // Outside the workday there is nothing to suggest.
+    // Fora do horário de trabalho não há nada para sugerir.
     const free = freeMinutes(snapshot, new Date());
     if (free === undefined) return;
     const checkedOut = [...tasksCheckedOut(snapshot.tasks, snapshot.repositories.map((repository) => repository.localBranch))];
@@ -247,16 +247,16 @@ function meetingEnded(): void {
   });
 }
 
-/** "Por onde começo?" in the corner, without opening the app. */
+/** "Por onde começo?" no canto, sem abrir o app. */
 function suggestNow(): void {
   const snapshot = data().getSnapshot();
-  // Until the next meeting, when the calendar is read; until the end of the day, when it is not.
+  // Até a próxima reunião, quando o calendário é lido; até o fim do dia, quando não é.
   const free = freeMinutes(snapshot, new Date());
   const checkedOut = [...tasksCheckedOut(snapshot.tasks, snapshot.repositories.map((repository) => repository.localBranch))];
   showFocus({ kind: 'suggest', skip: [], checkedOut, ...(free === undefined ? {} : { freeMinutes: free }) });
 }
 
-/** The task the person is on, for the tray. */
+/** A tarefa atual, para a bandeja. */
 function nowForTray(): { title: string } | null {
   const snapshot = data().getSnapshot();
   const on = snapshot.focus && snapshot.tasks.find((task) => task.id === snapshot.focus?.taskId);
@@ -264,12 +264,12 @@ function nowForTray(): { title: string } | null {
 }
 let lastCaptureFolder: string | null = null;
 
-/** What a pick is for: `file` keeps it as a request; `test` only shows what was read. */
+/** Para que serve uma captura: `file` a guarda como pedido; `test` só mostra o que foi lido. */
 type PickPurpose = 'file' | 'test';
 
 /**
- * What was picked becomes one request, with a print of each message, and the
- * corner notice offers the next step. A message filed before is not filed twice.
+ * O que foi pego vira um pedido, com um print de cada mensagem, e o aviso do
+ * canto oferece o próximo passo. Uma mensagem já anotada não é anotada duas vezes.
  */
 async function file(picks: Picked[]): Promise<void> {
   const last = picks.at(-1);
@@ -289,7 +289,7 @@ async function file(picks: Picked[]): Promise<void> {
   );
   const combined = combinePieces(ordered.map(({ picked, messageId, at }) => ({ text: picked.test.text, from: picked.test.from, messageId, at })));
   const prints = ordered.flatMap(({ picked }) => (picked.png && picked.size ? [{ png: picked.png, size: picked.size }] : []));
-  // Neither a word nor a picture: there is nothing to keep.
+  // Nem uma palavra nem uma imagem: não há nada para guardar.
   if (!combined.text && prints.length === 0) return;
   const kept = await Promise.all(prints.map((print) => keepImage(print.png, print.size)));
   try {
@@ -306,7 +306,7 @@ async function file(picks: Picked[]): Promise<void> {
   }
 }
 
-/** Where messages picked before already are, said in the corner notice. */
+/** Onde já estão as mensagens pegas antes, dito no aviso do canto. */
 function alreadyFiled(snapshot: Snapshot, where: FiledAt, count: number): string {
   const titleOf = (taskId: string): string => snapshot.tasks.find((task) => task.id === taskId)?.title ?? '';
   switch (where.kind) {
@@ -320,12 +320,12 @@ function alreadyFiled(snapshot: Snapshot, where: FiledAt, count: number): string
 }
 
 /**
- * Runs one pick. When the app's own window is what the person is looking at,
- * it steps aside first (what they want to click is behind it) and comes back
- * after. A window that is merely open somewhere is left alone.
+ * Faz uma captura. Quando a pessoa está olhando a janela do próprio app, a
+ * janela sai da frente antes (o que a pessoa quer clicar está atrás dela) e
+ * volta depois. Uma janela que só está aberta em algum lugar fica como está.
  */
 async function runPick(window: BrowserWindow, purpose: PickPurpose): Promise<void> {
-  // Asked a second time, with the screen covered, it ends the pick under way: with what is marked, or nothing.
+  // Pedida uma segunda vez, com a tela coberta, encerra a captura em andamento: com o que está marcado, ou nada.
   if (stopPicking()) return;
   const inTheWay = window.isVisible() && !window.isMinimized() && window.isFocused();
   if (inTheWay) window.minimize();
@@ -346,7 +346,7 @@ async function runPick(window: BrowserWindow, purpose: PickPurpose): Promise<voi
   if (picked) lastCaptureFolder = picked.test.folder;
 
   if (purpose === 'test') {
-    // The result is shown in the app, so the app comes to the front. A pick given up on leaves things as they were.
+    // O resultado aparece no app, então o app vem para a frente. Uma captura abandonada deixa tudo como estava.
     if (picked || inTheWay) {
       if (window.isMinimized()) window.restore();
       window.show();
@@ -355,12 +355,12 @@ async function runPick(window: BrowserWindow, purpose: PickPurpose): Promise<voi
     window.webContents.send(CHANNELS.captureResult, picked?.test ?? null);
     return;
   }
-  // Back to where the person was: in the app if they started from it, otherwise wherever they are.
+  // De volta para onde a pessoa estava: no app, se ela começou por ele; senão, onde quer que ela esteja.
   if (inTheWay && window.isMinimized()) window.restore();
 }
 
 function wireCapture(window: BrowserWindow): void {
-  // Only the main window may ask; the click-catching layers have their own, narrower channel.
+  // Só a janela principal pode pedir; as camadas de clique têm um canal próprio, mais restrito.
   const fromMainWindow = (event: Electron.IpcMainInvokeEvent): boolean =>
     !window.isDestroyed() && event.sender.id === window.webContents.id;
 
@@ -386,14 +386,14 @@ function wireCapture(window: BrowserWindow): void {
 }
 
 /**
- * Keeps the two system-wide shortcuts in step with what the settings say.
- * When the system refuses one (another program has it), the person is told.
+ * Mantém os dois atalhos globais de acordo com o que os ajustes dizem. Quando o
+ * sistema recusa um (outro programa já o usa), a pessoa fica sabendo.
  */
 function keepShortcutsInStep(window: BrowserWindow): void {
   const actions = {
     capture: (): void => summon(window, 'capture'),
     pick: (): void => void runPick(window, 'file'),
-    // The pause shortcut keeps its name in the settings; it opens the Conversa.
+    // O atalho de pausa mantém o nome nos ajustes; ele abre a Conversa.
     pause: (): void => summon(window, 'talk'),
   };
   const sync = (): void => {
@@ -412,7 +412,7 @@ function keepShortcutsInStep(window: BrowserWindow): void {
   keepShortcutsAlive();
 }
 
-/** Starting with the computer is the person's choice, kept in the settings. Only an installed app can do it. */
+/** Iniciar com o computador é escolha da pessoa, guardada nos ajustes. Só um app instalado consegue fazer isso. */
 function keepLoginItemInStep(): void {
   if (!app.isPackaged || process.platform !== 'win32') return;
   let applied: boolean | null = null;
@@ -426,7 +426,7 @@ function keepLoginItemInStep(): void {
   data().subscribe(sync);
 }
 
-/** A print nobody refers to any more is deleted, a moment after the change that orphaned it. */
+/** Um print a que ninguém mais se refere é apagado, um instante depois da mudança que o deixou órfão. */
 function keepImagesTidy(): void {
   let timer: NodeJS.Timeout | null = null;
   const sweep = (): void => {
@@ -438,15 +438,15 @@ function keepImagesTidy(): void {
 }
 
 configureDataLocation();
-// On Linux, tests have no keyring to keep secrets in; they use Chromium's fixed key, which is only for tests.
+// No Linux, os testes não têm um chaveiro para guardar segredos; usam a chave fixa do Chromium, só para testes.
 if (isTestRun && process.platform === 'linux') app.commandLine.appendSwitch('password-store', 'basic');
-// From here on, an error nobody caught is written down and said to the person, instead of stopping the app.
+// Daqui em diante, um erro que ninguém pegou é registrado e contado à pessoa, em vez de parar o app.
 keepGoingAfterErrors({
   tell: () => sayProblem({ kind: 'app-error' }),
-  // A self-check that met an error has failed, whatever else it saw.
+  // Uma autoverificação que encontrou um erro falhou, seja o que for que ela tenha visto além disso.
   ...(isSmokeRun ? { giveUp: () => app.exit(1) } : {}),
 });
-/** Under test: one round of the gardener with the local AI, as soon as the app knows its models. */
+/** Em teste: uma rodada do jardineiro com a IA local, assim que o app conhece os modelos dela. */
 async function thinkNowForTest(): Promise<void> {
   for (let tries = 0; tries < 100 && !data().getSnapshot().localAi?.gardener.model; tries++) {
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -460,9 +460,9 @@ app.setAppUserModelId(APP_ID);
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  // Opening the app again while it is running (from the Start menu, say) brings its window up.
-  // Opened with "--anotar" or "--pegar", it goes straight to that: the taskbar menu uses these,
-  // and so can anything else that is able to start a program.
+  // Abrir o app de novo enquanto ele roda (pelo menu Iniciar, por exemplo) traz a janela dele para a
+  // frente. Aberto com "--anotar" ou "--pegar", ele vai direto para isso: o menu da barra de tarefas
+  // usa esses argumentos, e também pode usá-los qualquer outra coisa capaz de iniciar um programa.
   let mainWindow: BrowserWindow | null = null;
   app.on('second-instance', (_event, argv) => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -473,8 +473,8 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(async () => {
     if (isTestRun && process.platform === 'linux') safeStorage.setUsePlainTextEncryption(true);
-    // The data is read before anything is shown, so the first screen is already the person's own.
-    // The microphone only for the main window, and only for sound; nothing else the pages may ask for.
+    // Os dados são lidos antes de qualquer coisa aparecer, para que a primeira tela já seja a da pessoa.
+    // O microfone só para a janela principal, e só para som; nada mais que as páginas possam pedir.
     const isMainWindow = (contents: Electron.WebContents | null): boolean =>
       contents !== null && mainWindow !== null && !mainWindow.isDestroyed() && contents.id === mainWindow.webContents.id;
     guardPermissions(isMainWindow);
@@ -497,7 +497,7 @@ if (!app.requestSingleInstanceLock()) {
         suggest: suggestNow,
       });
       staysInBackground = tray !== null;
-      // Under the mouse, the icon says what the person is on.
+      // Com o mouse em cima, o ícone diz qual é a tarefa atual.
       let title: string | null = null;
       const sayTitle = (): void => {
         const now = nowForTray();
@@ -513,7 +513,7 @@ if (!app.requestSingleInstanceLock()) {
     wireData(window, { pickFromScreen: () => void runPick(window, 'file') });
     wireCapture(window);
     followAutomatic({
-      // "Abrir tarefa" in the corner: the app comes up on that task, and stays.
+      // "Abrir tarefa" no canto: o app aparece naquela tarefa, e fica.
       open: (taskId) => {
         if (window.isDestroyed()) return;
         calledFrom = null;
@@ -524,7 +524,7 @@ if (!app.requestSingleInstanceLock()) {
     });
     ipcMain.on(CHANNELS.appCommandDone, (event) => {
       if (window.isDestroyed() || event.sender.id !== window.webContents.id) return;
-      // What the shortcut opened is closed: the app goes back to where it was, and so does the person.
+      // O que o atalho abriu foi fechado: o app volta para onde estava, e a pessoa também.
       if (calledFrom === 'hidden') window.hide();
       else if (calledFrom === 'minimized') window.minimize();
       calledFrom = null;
@@ -532,13 +532,13 @@ if (!app.requestSingleInstanceLock()) {
     if (!isSmokeRun && !isTestRun) {
       keepShortcutsInStep(window);
       keepLoginItemInStep();
-      // The person's cards, every few minutes: a test asks for them itself.
+      // Os cards da pessoa, a cada poucos minutos: um teste os pede por conta própria.
       keepCardsFresh();
-      // The person's meetings, every ten minutes, once the calendar is connected.
+      // As reuniões da pessoa, a cada dez minutos, depois que o calendário é conectado.
       keepMeetingsFresh();
-      // The second brain's gardener, while the computer rests: at most once an hour.
+      // O jardineiro do Cérebro, enquanto o computador descansa: no máximo uma vez por hora.
       tendWhenIdle();
-      // The two things done most often, one right-click away on the taskbar.
+      // As duas coisas mais feitas, a um clique com o botão direito na barra de tarefas.
       if (app.isPackaged && process.platform === 'win32') {
         const task = (argument: string, title: string): Electron.Task => ({
           program: process.execPath,
@@ -551,13 +551,13 @@ if (!app.requestSingleInstanceLock()) {
         app.setUserTasks([task('--anotar', t.tray.capture), task('--pegar', t.tray.pick)]);
       }
     } else if (isTestRun && process.env['HARNESS_LOCAL_AI_NOW'] === '1') {
-      // A test does not wait for the computer to rest: one round with the local AI, once its models are known.
+      // Um teste não espera o computador descansar: uma rodada com a IA local, assim que os modelos forem conhecidos.
       void thinkNowForTest();
     }
     if (!isSmokeRun) {
-      // Checking out a task's branch makes it the one the person is on; the corner says so.
+      // Fazer checkout da branch de uma tarefa a torna a tarefa atual; o canto avisa.
       followBranches({ switched: (taskId) => showFocus({ kind: 'switched', taskId }) });
-      // Meetings: while one is on the notices wait, and its end reminds the person what they are on.
+      // Reuniões: enquanto uma acontece, os avisos esperam, e o fim dela lembra a pessoa da tarefa atual.
       followMeetings({ started: meetingStarted, ended: meetingEnded });
     }
     if (isSmokeRun) void runSmokeCheck(window);
@@ -571,23 +571,23 @@ if (!app.requestSingleInstanceLock()) {
     if (process.platform !== 'darwin') app.quit();
   });
 
-  // Nothing typed in the last instant is lost: the app leaves only when it is on the disk.
+  // Nada digitado no último instante se perde: o app só sai quando tudo está no disco.
   let kept = false;
   let stopped = false;
   app.on('before-quit', (event) => {
     leaving = true;
     if (kept) return;
     event.preventDefault();
-    // What the AI is doing stops; a reading of code cut short says so when the app opens again.
+    // O que a IA está fazendo para; uma leitura de código interrompida avisa quando o app abrir de novo.
     if (!stopped) {
       stopped = true;
       try {
         data().dispose();
       } catch {
-        // The data never opened: there is nothing under way.
+        // Os dados nunca abriram: não há nada em andamento.
       }
     }
-    // Kept or not, the app leaves: a disk that cannot be written must not keep it open for ever.
+    // Guardado ou não, o app sai: um disco em que não dá para escrever não pode mantê-lo aberto para sempre.
     void dataKept()
       .catch(() => undefined)
       .then(() => {

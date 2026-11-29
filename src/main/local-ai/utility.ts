@@ -5,12 +5,13 @@ import type { WorkerHandle } from './client';
 import { halfTheCores } from './llama';
 
 /**
- * Starts the local AI's process as an Electron utility process: the way
- * Electron runs Node code apart from the window. It shows up by name in the
- * Task Manager, and needs no special switch on the app.
+ * Inicia o processo da IA local como um processo à parte do Electron (utility
+ * process): o jeito de o Electron rodar código Node fora da janela. Ele aparece
+ * pelo nome no Gerenciador de Tarefas, e não precisa de nenhuma opção especial
+ * no app.
  */
 
-/** The process's entry, built next to the app's own (electron.vite.config.ts). */
+/** A entrada do processo, gerada ao lado da do próprio app (electron.vite.config.ts). */
 export function localAiWorkerPath(): string {
   return join(import.meta.dirname, 'local-ai-worker.js');
 }
@@ -19,15 +20,15 @@ export function forkLocalAi(options: { threads?: number; onOutput?: (text: strin
   const child = utilityProcess.fork(localAiWorkerPath(), [`--threads=${options.threads ?? halfTheCores()}`], {
     serviceName: 'Harness IA local',
     stdio: 'pipe',
-    // The same clean environment as the Copilot engine: no tokens, nothing that changes how it starts.
+    // O mesmo ambiente limpo do motor do Copilot: sem tokens, nada que mude o jeito como ele inicia.
     env: engineEnv(process.env),
   });
-  // Nothing is done with what it writes, but an unread pipe would stall it.
+  // Nada é feito com o que ele escreve, mas um pipe sem leitura o travaria.
   const heard = (chunk: Buffer): void => options.onOutput?.(chunk.toString('utf8').slice(0, 2000));
   child.stdout?.on('data', heard);
   child.stderr?.on('data', heard);
 
-  // A message sent before the process is up would be lost.
+  // Uma mensagem mandada antes de o processo estar de pé se perderia.
   const up = new Promise<void>((resolve) => child.once('spawn', () => resolve()));
   return {
     post: (message) => {

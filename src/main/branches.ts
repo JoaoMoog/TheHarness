@@ -8,16 +8,16 @@ import { branchOf, gitDirOf } from '@shared/rules/git-files';
 import { data } from './data';
 
 /**
- * Follows the branch checked out in each of the person's clones. Switching
- * to a branch that belongs to a task (its card number is in the name) makes
- * that task the one they are on. Only a switch counts: opening the app moves
- * nothing. Git's own files are watched; a look every half minute catches what
- * the watching misses (some disks and sync tools do not tell).
+ * Acompanha a branch em uso em cada clone da pessoa. Trocar para uma branch
+ * que pertence a uma tarefa (o número do card está no nome) faz dessa tarefa a
+ * tarefa atual. Só a troca conta: abrir o app não muda nada. Os próprios
+ * arquivos do Git são vigiados; uma olhada a cada meio minuto pega o que a
+ * vigia deixa passar (alguns discos e ferramentas de sincronização não avisam).
  */
 
 const isTest = process.env['HARNESS_TEST'] === '1';
 const LOOK_EVERY_MS = (isTest && Number(process.env['HARNESS_BRANCH_LOOK_MS'])) || 30_000;
-/** Git writes HEAD in two steps; the branch is read once it has settled. */
+/** O Git escreve o HEAD em dois passos; a branch é lida depois que ele se assenta. */
 const SETTLE_MS = isTest ? 50 : 500;
 
 interface Followed {
@@ -27,7 +27,7 @@ interface Followed {
   settling?: ReturnType<typeof setTimeout>;
 }
 
-/** The clone's real git folder: `.git` itself, or where a worktree's `.git` file points. */
+/** A pasta git real do clone: o próprio `.git`, ou para onde aponta o arquivo `.git` de uma worktree. */
 async function gitFolderOf(folder: string): Promise<string | null> {
   const dotGit = join(folder, '.git');
   const found = await stat(dotGit).catch(() => null);
@@ -40,16 +40,16 @@ async function gitFolderOf(folder: string): Promise<string | null> {
 const branchIn = async (gitDir: string): Promise<string | undefined> => branchOf(await readFile(join(gitDir, 'HEAD'), 'utf8').catch(() => ''));
 
 export interface BranchOptions {
-  /** The person switched to a task's branch: `taskId` is on now. */
+  /** A pessoa trocou para a branch de uma tarefa: agora `taskId` é a tarefa atual. */
   switched?: (taskId: string) => void;
 }
 
-/** Starts following. Returns what stops it. */
+/** Começa a acompanhar. Devolve o que para o acompanhamento. */
 export function followBranches(options: BranchOptions = {}): () => void {
   const followed = new Map<string, Followed>();
   let stopped = false;
 
-  /** The repository the app knows at this folder, with the branch it saw now. */
+  /** O repositório que o app conhece nesta pasta, com a branch que acabou de ver. */
   const remember = (folder: string, branch: string | undefined): void => {
     const repository = data().getSnapshot().repositories.find((each) => each.localPath === folder);
     if (!repository || repository.localBranch === branch) return;
@@ -80,7 +80,7 @@ export function followBranches(options: BranchOptions = {}): () => void {
     entry.settling = setTimeout(() => void look(folder), SETTLE_MS);
   };
 
-  /** Follows the clones the app knows now: new ones from what they are on (no switch), gone ones no more. */
+  /** Acompanha os clones conhecidos agora: os novos a partir da branch atual (sem troca); os sumidos, não mais. */
   let syncing: Promise<void> = Promise.resolve();
   const sync = (): void => {
     syncing = syncing.then(async () => {
@@ -102,7 +102,7 @@ export function followBranches(options: BranchOptions = {}): () => void {
           });
           entry.watcher.on('error', () => entry.watcher?.close());
         } catch {
-          // Some folders cannot be watched; the look every half minute still sees them.
+          // Algumas pastas não podem ser vigiadas; a olhada a cada meio minuto continua a vê-las.
         }
         followed.set(folder, entry);
         remember(folder, entry.branch);

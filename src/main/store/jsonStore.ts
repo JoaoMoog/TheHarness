@@ -7,24 +7,25 @@ import type { PersistedState } from '@shared/engine/persisted';
 import { isMissing, patiently, writeToDisk } from './files';
 
 /**
- * Keeps the person's data in one file on this computer.
+ * Guarda os dados da pessoa num arquivo neste computador.
  *
- *   state.json                      what the app knows now
- *   state.json.bak                  what it knew before the last change
- *   backups/state-2026-11-25.json   how each day started (the latest few)
- *   state.unreadable-….json         a file the app could not read, set aside untouched
+ *   state.json                      o que o app sabe agora
+ *   state.json.bak                  o que ele sabia antes da última mudança
+ *   backups/state-2026-11-25.json   como cada dia começou (só os últimos)
+ *   state.unreadable-….json         um arquivo que o app não conseguiu ler, posto de lado intacto
  *
- * Two promises are kept here. A file is never left half-written: the new
- * contents go to a temporary file first and take the place of the old one in
- * a single step. And a file the app cannot read is never written over: it is
- * set aside, and the app carries on from the most recent copy that is good.
+ * Duas promessas são cumpridas aqui. Um arquivo nunca fica escrito pela metade:
+ * o conteúdo novo vai primeiro para um arquivo temporário e toma o lugar do
+ * antigo num passo só. E um arquivo que o app não consegue ler nunca é
+ * sobrescrito: ele é posto de lado, e o app segue a partir da cópia boa mais
+ * recente.
  */
 
 const FILE = 'state.json';
 const BACKUP_DAYS = 14;
 
 export interface JsonStoreOptions {
-  /** The folder the files live in. Created when missing. */
+  /** A pasta onde os arquivos ficam. É criada se não existir. */
   dir: string;
   now?: () => Date;
 }
@@ -34,7 +35,7 @@ const dayOf = (date: Date): string => `${date.getFullYear()}-${two(date.getMonth
 const stampOf = (date: Date): string =>
   `${dayOf(date)}_${two(date.getHours())}-${two(date.getMinutes())}-${two(date.getSeconds())}`;
 
-/** What a file holds, in today's shape. `null` when there is no such file; throws when it cannot be understood. */
+/** O que um arquivo guarda, no formato de hoje. `null` quando ele não existe; lança erro quando não dá para entendê-lo. */
 async function read(path: string, options: { allowNewer?: boolean } = {}): Promise<PersistedState | null> {
   let text: string;
   try {
@@ -51,7 +52,7 @@ export function createJsonStore({ dir, now = () => new Date() }: JsonStoreOption
   const previous = `${file}.bak`;
   const backups = join(dir, 'backups');
 
-  /** Good copies, newest first: the one from before the last change, then one per day. */
+  /** As cópias boas, das mais novas para as mais antigas: a de antes da última mudança, depois uma por dia. */
   async function copies(): Promise<string[]> {
     const days = (await readdir(backups).catch(() => [] as string[]))
       .filter((name) => /^state-\d{4}-\d{2}-\d{2}\.json$/.test(name))
@@ -66,13 +67,13 @@ export function createJsonStore({ dir, now = () => new Date() }: JsonStoreOption
         const state = await read(copy);
         if (state) return state;
       } catch {
-        // This copy is no good either; try an older one.
+        // Esta cópia também não serve; tenta uma mais antiga.
       }
     }
     return null;
   }
 
-  /** Once a day, how the day started is kept; older days than the latest few are let go. */
+  /** Uma vez por dia, guarda como o dia começou; os dias além dos últimos são descartados. */
   async function keepToday(): Promise<void> {
     await mkdir(backups, { recursive: true });
     const today = join(backups, `state-${dayOf(now())}.json`);
@@ -92,12 +93,12 @@ export function createJsonStore({ dir, now = () => new Date() }: JsonStoreOption
       try {
         state = await read(file);
       } catch (error) {
-        // A newer app's file is opened only to be read: it is not this version's to change, or to set aside.
+        // O arquivo de um app mais novo só é aberto para leitura: não cabe a esta versão mudá-lo, nem pô-lo de lado.
         if (error instanceof NewerVersionError) {
           const newer = await read(file, { allowNewer: true }).catch(() => null);
           return { state: newer ?? emptyState(), problems: [{ kind: 'data-newer' }], readOnly: true };
         }
-        // Not readable: out of the way it goes, exactly as it is, and never written over.
+        // Ilegível: ele sai do caminho, exatamente como está, e nunca é sobrescrito.
         await patiently(() => rename(file, join(dir, `state.unreadable-${stampOf(now())}.json`))).catch(() => undefined);
         state = await restore();
         problems.push({ kind: state ? 'data-restored' : 'data-unreadable' });
@@ -109,7 +110,7 @@ export function createJsonStore({ dir, now = () => new Date() }: JsonStoreOption
         return { state, problems };
       }
 
-      // No file at all. A first start has no copies either; anything else means the file went missing.
+      // Nenhum arquivo. Na primeira partida também não há cópias; fora isso, quer dizer que o arquivo sumiu.
       const copy = await restore();
       if (copy) problems.push({ kind: 'data-restored' });
       return { state: copy ?? emptyState(), problems };
@@ -118,9 +119,9 @@ export function createJsonStore({ dir, now = () => new Date() }: JsonStoreOption
     async save(state) {
       await mkdir(dir, { recursive: true });
       const temporary = `${file}.tmp`;
-      // Keys only a newer version knows go back to the top of the file, where it left them.
+      // Chaves que só uma versão mais nova conhece voltam para o topo do arquivo, onde ela as deixou.
       const { extra, ...known } = state;
-      // On the disk for real before it takes the old file's place.
+      // No disco de verdade antes de tomar o lugar do arquivo antigo.
       await writeToDisk(temporary, `${JSON.stringify({ ...extra, ...known }, null, 2)}\n`);
       await patiently(() => copyFile(file, previous)).catch((error: unknown) => {
         if (!isMissing(error)) throw error;

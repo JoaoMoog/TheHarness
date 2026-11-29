@@ -1,6 +1,6 @@
-# Builds the screen reader with the C# compiler that ships with Windows, so
-# no tools need to be installed. The result goes to resources/bin, from where
-# the installer picks it up.
+# Gera o leitor de tela com o compilador de C# que vem com o Windows, para que
+# nenhuma ferramenta precise ser instalada. O resultado vai para resources/bin,
+# de onde o instalador o pega.
 #
 #   powershell -File native/reader/build.ps1
 

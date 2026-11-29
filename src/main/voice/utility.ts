@@ -4,20 +4,20 @@ import { engineEnv } from '../connect/copilot';
 import type { WorkerHandle } from '../worker-client';
 
 /**
- * Starts the voice's process as an Electron utility process, the way
- * Electron runs Node code apart from the window. It shows up by name in the
- * Task Manager.
+ * Inicia o processo da voz como um processo à parte do Electron (utility
+ * process), o jeito de o Electron rodar código Node fora da janela. Ele aparece
+ * pelo nome no Gerenciador de Tarefas.
  */
 
-/** The process's entry, built next to the app's own (electron.vite.config.ts). */
+/** A entrada do processo, gerada ao lado da do próprio app (electron.vite.config.ts). */
 export function voiceWorkerPath(): string {
   return join(import.meta.dirname, 'voice-worker.js');
 }
 
 export interface ForkVoiceOptions {
-  /** The engine's native file (addon.ts). */
+  /** O arquivo nativo do motor (addon.ts). */
   addon: string;
-  /** Under test: a stand-in engine that answers this text. */
+  /** Em teste: um motor de mentira que responde este texto. */
   fakeText?: string;
   onOutput?: (text: string) => void;
 }
@@ -27,15 +27,15 @@ export function forkVoice(options: ForkVoiceOptions): WorkerHandle {
   const child = utilityProcess.fork(voiceWorkerPath(), args, {
     serviceName: 'Harness voz',
     stdio: 'pipe',
-    // The same clean environment as the Copilot engine: no tokens, nothing that changes how it starts.
+    // O mesmo ambiente limpo do motor do Copilot: sem tokens, nada que mude o jeito como ele inicia.
     env: engineEnv(process.env),
   });
-  // Nothing is done with what it writes, but an unread pipe would stall it.
+  // Nada é feito com o que ele escreve, mas um pipe sem leitura o travaria.
   const heard = (chunk: Buffer): void => options.onOutput?.(chunk.toString('utf8').slice(0, 2000));
   child.stdout?.on('data', heard);
   child.stderr?.on('data', heard);
 
-  // A message sent before the process is up would be lost.
+  // Uma mensagem mandada antes de o processo estar de pé se perderia.
   const up = new Promise<void>((resolve) => child.once('spawn', () => resolve()));
   return {
     post: (message) => {

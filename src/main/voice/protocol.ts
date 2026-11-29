@@ -1,9 +1,9 @@
 /**
- * What the app and the voice's own process say to each other.
+ * O que o app e o processo à parte da voz dizem um ao outro.
  *
- * The process runs the speech model (whisper.cpp) away from the window, with
- * a few cores and only while a conversation needs it. The sound comes as
- * numbers in memory and goes back as text: it is never written to the disk.
+ * O processo roda o modelo de voz (whisper.cpp) longe da janela, com alguns
+ * núcleos e só enquanto uma conversa precisa dele. O som chega como números na
+ * memória e volta como texto: ele nunca é escrito no disco.
  */
 
 export type VoiceRequest =
@@ -12,34 +12,34 @@ export type VoiceRequest =
   | { kind: 'transcribe'; samples: Float32Array; language: 'pt'; threads: number }
   | { kind: 'unload' };
 
-/** Why a request failed, in a few words the app turns into plain words for the person. */
+/** Por que um pedido falhou, em poucas palavras que o app transforma em palavras simples para a pessoa. */
 export type VoiceProblem =
-  /** The engine's native file did not load: missing, blocked by the antivirus, or a processor it cannot run on. */
+  /** O arquivo nativo do motor não carregou: falta, o antivírus o bloqueou, ou ele não roda neste processador. */
   | 'missing-runtime'
-  /** Not enough memory for the model. */
+  /** Não há memória suficiente para o modelo. */
   | 'no-memory'
-  /** The model file is missing or is not a speech model. */
+  /** O arquivo de modelo falta ou não é um modelo de voz. */
   | 'bad-file'
-  /** Sound for a model that is not loaded. */
+  /** Som para um modelo que não está carregado. */
   | 'not-loaded'
-  /** The sound is not something the model can hear (too long, broken). */
+  /** O som não é algo que o modelo consiga ouvir (longo demais, quebrado). */
   | 'bad-audio'
-  /** The process stopped on its own. */
+  /** O processo parou sozinho. */
   | 'crashed'
-  /** It took too long and was stopped. */
+  /** Demorou demais e foi parado. */
   | 'timeout'
-  /** The app stopped it: the work was cancelled. */
+  /** O app o parou: o trabalho foi cancelado. */
   | 'stopped';
 
 export interface VoiceHello {
-  /** Which engine: "whisper.cpp". */
+  /** Qual motor: "whisper.cpp". */
   engine: string;
-  /** Where the engine's native file was loaded from. */
+  /** De onde o arquivo nativo do motor foi carregado. */
   loadedFrom: string[];
 }
 
 export interface VoiceLoadedReply {
-  /** How long loading took, in seconds. */
+  /** Quanto tempo levou para carregar, em segundos. */
   seconds: number;
 }
 
@@ -58,7 +58,7 @@ export type VoiceResultOf<R extends VoiceRequest> = R extends { kind: 'hello' }
       ? TranscribedReply
       : null;
 
-/** A request on its way to the process, with the number its reply will carry. */
+/** Um pedido a caminho do processo, com o número que a resposta dele vai levar. */
 export type VoiceEnvelope = { id: number } & VoiceRequest;
 
 export type VoiceReply = { id: number; ok: true; result: unknown } | { id: number; ok: false; problem: VoiceProblem; detail?: string };

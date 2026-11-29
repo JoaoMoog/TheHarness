@@ -2,9 +2,9 @@ import { globalShortcut, powerMonitor } from 'electron';
 import { toAccelerator } from '@shared/rules/shortcut';
 
 /**
- * Shortcuts that work from any window. The system gives each one to a single
- * program, and says nothing when another already has it, so the answer is
- * kept and shown to the person.
+ * Atalhos que funcionam em qualquer janela. O sistema dá cada um a um único
+ * programa, e não diz nada quando outro já o tem, então a resposta fica
+ * guardada e é mostrada à pessoa.
  */
 
 interface Registered {
@@ -23,7 +23,7 @@ function tryRegister({ accelerator, action }: Registered): boolean {
   }
 }
 
-/** Registers `keys` ("Ctrl + Alt + P"). False when it is not valid or another program has it. */
+/** Registra `keys` ("Ctrl + Alt + P"). Falso quando não é válido ou outro programa já o tem. */
 export function registerShortcut(keys: string, action: () => void): boolean {
   const accelerator = toAccelerator(keys);
   if (!accelerator) return false;
@@ -32,7 +32,7 @@ export function registerShortcut(keys: string, action: () => void): boolean {
   return tryRegister(entry);
 }
 
-/** Gives a shortcut back to the system. */
+/** Devolve um atalho ao sistema. */
 export function unregisterShortcut(keys: string): void {
   const accelerator = toAccelerator(keys);
   if (!accelerator) return;
@@ -40,7 +40,7 @@ export function unregisterShortcut(keys: string): void {
   if (globalShortcut.isRegistered(accelerator)) globalShortcut.unregister(accelerator);
 }
 
-/** Some systems drop shortcuts while asleep or locked; ask again on the way back. */
+/** Alguns sistemas perdem os atalhos enquanto dormem ou ficam bloqueados; pede de novo na volta. */
 export function keepShortcutsAlive(): void {
   const again = (): void => {
     for (const entry of wanted.values()) tryRegister(entry);

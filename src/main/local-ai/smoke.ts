@@ -3,10 +3,11 @@ import type { AnswerSchema } from './protocol';
 import { forkLocalAi } from './utility';
 
 /**
- * The start-up check of the local AI, for `--smoke`: the process starts and
- * the engine's own files load, as packaged. With HARNESS_LOCAL_AI_SELFTEST
- * pointing to a model file (the tests' tiny one), it also answers one question
- * in JSON and turns one text into a vector.
+ * A verificação de partida da IA local, para o `--smoke`: o processo inicia e os
+ * próprios arquivos do motor carregam, como empacotados. Com
+ * HARNESS_LOCAL_AI_SELFTEST apontando para um arquivo de modelo (o minúsculo dos
+ * testes), ela também responde uma pergunta em JSON e transforma um texto em
+ * vetor.
  */
 
 const SELFTEST_SCHEMA: AnswerSchema = {
@@ -17,7 +18,7 @@ const SELFTEST_SCHEMA: AnswerSchema = {
 export interface LocalAiCheck {
   ok: boolean;
   engine?: string;
-  /** Where the engine's native files were loaded from. */
+  /** De onde os arquivos nativos do motor foram carregados. */
   loadedFrom?: string[];
   selftest?: { answer: unknown; vector: number };
   problem?: string;

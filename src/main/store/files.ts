@@ -1,17 +1,17 @@
 import { open, rename } from 'node:fs/promises';
 
-/** Small promises about files that more than one part of the app keeps. */
+/** Pequenas promessas sobre arquivos que mais de uma parte do app cumpre. */
 
 export const isMissing = (error: unknown): boolean => (error as NodeJS.ErrnoException | null)?.code === 'ENOENT';
 
 const isBusy = (error: unknown): boolean =>
   ['EPERM', 'EBUSY', 'EACCES'].includes((error as NodeJS.ErrnoException | null)?.code ?? '');
 
-/** Another program (an antivirus, a backup) may hold a file for a moment; wait this often, this many times. */
+/** Outro programa (antivírus, cópia de segurança) pode prender o arquivo um instante: espera tanto, tantas vezes. */
 const RETRY_MS = 60;
 const RETRIES = 15;
 
-/** Does `work`, trying again for a moment while another program holds the file. */
+/** Faz `work`, tentando de novo por um momento enquanto outro programa prende o arquivo. */
 export async function patiently<T>(work: () => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
@@ -23,7 +23,7 @@ export async function patiently<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-/** Writes `text` to a file that is on the disk for real when this resolves. */
+/** Escreve `text` num arquivo que está no disco de verdade quando isto resolve. */
 export async function writeToDisk(path: string, text: string, mode?: number): Promise<void> {
   const handle = await open(path, 'w', mode);
   try {
@@ -34,7 +34,7 @@ export async function writeToDisk(path: string, text: string, mode?: number): Pr
   }
 }
 
-/** Replaces a file in a single step: it is never seen half-written. */
+/** Troca um arquivo num passo só: ele nunca é visto pela metade. */
 export async function replaceFile(path: string, text: string, mode?: number): Promise<void> {
   const temporary = `${path}.tmp`;
   await writeToDisk(temporary, text, mode);

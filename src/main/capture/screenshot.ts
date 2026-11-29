@@ -3,7 +3,7 @@ import type { Display, NativeImage } from 'electron';
 
 const CAPTURE_MS = 2500;
 
-/** A picture of one whole display, at the display's real resolution. */
+/** Um print de um monitor inteiro, na resolução real do monitor. */
 export async function captureDisplay(display: Display): Promise<NativeImage | null> {
   const thumbnailSize = {
     width: Math.round(display.size.width * display.scaleFactor),
@@ -15,7 +15,7 @@ export async function captureDisplay(display: Display): Promise<NativeImage | nu
   );
   if (!sources || sources.length === 0) return null;
 
-  // Each source says which display it is; where it does not, their order is the displays' order.
+  // Cada fonte diz de qual monitor ela é; onde não diz, a ordem delas é a ordem dos monitores.
   const index = screen.getAllDisplays().findIndex((candidate) => candidate.id === display.id);
   const source = sources.find((candidate) => candidate.display_id === String(display.id)) ?? sources[index] ?? sources[0];
   return source && !source.thumbnail.isEmpty() ? source.thumbnail : null;

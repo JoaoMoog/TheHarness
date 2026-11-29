@@ -3,16 +3,16 @@ import type { ForkWorker } from '../worker-client';
 import type { LocalAiHello, LocalAiProblem, LlamaPurpose, LocalAiRequest, ResultOf } from './protocol';
 
 /**
- * Talks to the local AI's own process (worker.ts), through the app's
- * process client (../worker-client.ts): started on the first request, and
- * stopped when the work is done, when it takes too long, and when the work is
- * cancelled (the person came back). Stopping the process is the only way to
- * cut a model short mid-answer, and the way its memory comes back.
+ * Conversa com o processo à parte da IA local (worker.ts), pelo cliente de
+ * processos do app (../worker-client.ts): ele inicia no primeiro pedido e é
+ * parado quando o trabalho termina, quando demora demais e quando o trabalho é
+ * cancelado (a pessoa voltou). Parar o processo é o único jeito de interromper
+ * um modelo no meio de uma resposta, e é assim que a memória dele volta.
  */
 
 export type { ForkWorker, WorkerHandle } from '../worker-client';
 
-/** How long each kind of request may take before the process is stopped. */
+/** Quanto tempo cada tipo de pedido pode levar antes de o processo ser parado. */
 export interface LocalAiTimings {
   helloMs: number;
   loadMs: number;
@@ -22,9 +22,9 @@ export interface LocalAiTimings {
 }
 
 const TIMINGS: LocalAiTimings = {
-  // The first start loads the engine, and the antivirus may want to look at its files first.
+  // A primeira partida carrega o motor, e o antivírus pode querer olhar os arquivos dele antes.
   helloMs: 60_000,
-  // A model of a few GB read from a slow disk.
+  // Um modelo de alguns GB lido de um disco lento.
   loadMs: 300_000,
   unloadMs: 30_000,
   embedMs: 120_000,
@@ -71,7 +71,7 @@ export class LocalAiClient extends WorkerClient<LocalAiRequest, LocalAiProblem> 
     });
   }
 
-  /** The model file loaded for this purpose, while the process lives. */
+  /** O arquivo de modelo carregado para este fim, enquanto o processo vive. */
   loaded(purpose: LlamaPurpose): string | undefined {
     return this.models.get(purpose);
   }

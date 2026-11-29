@@ -11,44 +11,43 @@ import { data } from '../data';
 import { loadPage } from '../pages';
 
 /**
- * The little window in a corner of the screen, right after a message was
- * picked. It follows the request while it is up (being read, made into a
- * task, its code read), it does not take the keyboard away from the program
- * the person is in, it is left out of screen sharing (it shows a piece of a
- * conversation), and it can only act on the one request it is showing.
+ * A janela pequena num canto da tela, logo depois que a pessoa pega uma
+ * mensagem. Ela acompanha o pedido enquanto está à mostra (sendo lido, virando
+ * tarefa, com o código lido), não tira o teclado do programa em que a pessoa
+ * está, fica de fora do compartilhamento de tela (mostra um pedaço de uma
+ * conversa) e só pode agir sobre o único pedido que está mostrando.
  */
 
-/** Wide enough for the card and the room its shadow needs. */
+/** Larga o bastante para o card e para o espaço de que a sombra dele precisa. */
 const WIDTH = 384;
-/** Distance from the edges of the screen's usable area. */
+/** Distância das bordas da área útil da tela. */
 const MARGIN = 4;
-/** At most one new picture for the notice in this long: the AI's progress can change many times a second. */
+/** No máximo uma imagem nova do aviso neste intervalo: o progresso da IA pode mudar várias vezes por segundo. */
 const PUSH_EVERY_MS = 200;
 
 let window: BrowserWindow | null = null;
 let listening = false;
 let pageReady = false;
 /**
- * The message on show, and which screen its corner is on; or, alone, where
- * messages picked again already are; or what is said about the task the
- * person is on.
+ * A mensagem à mostra, e em que tela fica o canto dela; ou apenas onde já
+ * estão as mensagens pegas de novo; ou o que se diz sobre a tarefa atual.
  */
 let shown: { id: string; display: Display; already?: string; focus?: FocusSeed } | null = null;
 
-/** What opens the app on a task; the app's window is not this file's to know. */
+/** O que abre o app numa tarefa; a janela do app não é assunto deste arquivo. */
 let openTask: (taskId: string) => void = () => undefined;
 let pushTimer: NodeJS.Timeout | null = null;
 let lastPush = 0;
 
 /**
- * While the person is in a meeting, what arrives by itself (a new card, a
- * reading Automático finished) waits, and no notice makes a sound. At the
- * end, how many waited is said once.
+ * Enquanto a pessoa está em reunião, o que chega sozinho (um card novo, uma
+ * leitura que o Automático terminou) espera, e nenhum aviso faz som. No fim,
+ * o app diz uma vez só quantos esperaram.
  */
 let quiet = false;
 let held = 0;
 
-/** A meeting begins (`true`) or ends (`false`). Ending says how many notices waited. */
+/** Uma reunião começa (`true`) ou acaba (`false`). Ao acabar, diz quantos avisos esperaram. */
 export function quietNotices(on: boolean): number {
   quiet = on;
   const waited = held;
@@ -65,7 +64,7 @@ function stateNow(): NoticeState | null {
   return state ? { ...state, sound } : null;
 }
 
-/** Something changed in the data: the notice shows it, a moment later at most. */
+/** Algo mudou nos dados: o aviso mostra a mudança, no máximo um instante depois. */
 function pushSoon(): void {
   if (!shown || pushTimer) return;
   pushTimer = setTimeout(
@@ -95,7 +94,7 @@ export function hideNotice(): void {
   if (pageReady) window.webContents.send(CHANNELS.noticeShow, null);
 }
 
-/** Puts the window in the bottom right corner of the screen the click was on, tall enough for its card. */
+/** Põe a janela no canto inferior direito da tela onde foi o clique, alta o bastante para o card. */
 function place(height: number): void {
   if (!window || window.isDestroyed() || !shown) return;
   const area = shown.display.workArea;
@@ -106,7 +105,7 @@ function place(height: number): void {
     width: WIDTH,
     height: tall,
   });
-  // Shown without taking the keyboard: the person is still typing somewhere else.
+  // Aparece sem tomar o teclado: a pessoa ainda está digitando em outro lugar.
   if (!window.isVisible()) window.showInactive();
 }
 
@@ -114,13 +113,13 @@ function listen(): void {
   if (listening) return;
   listening = true;
 
-  /** Only the notice itself may speak here, and only about the message it is showing. */
+  /** Só o próprio aviso pode falar aqui, e só sobre a mensagem que está mostrando. */
   const mine = (event: Electron.IpcMainEvent): string | null =>
     window && !window.isDestroyed() && event.sender.id === window.webContents.id && shown ? shown.id : null;
   /**
-   * `evenWhenAlready`: also while it only says where messages picked again
-   * are, when nothing can be acted on. What it acts on is what the app sees
-   * now, never what the page says.
+   * `evenWhenAlready`: também enquanto ele só diz onde estão as mensagens
+   * pegas de novo, quando não há nada sobre o que agir. O que vale para agir é
+   * o que o app vê agora, nunca o que a página diz.
    */
   const act = (
     channel: string,
@@ -134,7 +133,7 @@ function listen(): void {
     });
   };
 
-  // The notice follows the request while it is up.
+  // O aviso acompanha o pedido enquanto está à mostra.
   data().subscribe(pushSoon);
 
   ipcMain.on(CHANNELS.noticeReady, (event) => {
@@ -178,7 +177,7 @@ function listen(): void {
     await data().editInboxItem(id, { text: String(text) });
     push();
   });
-  // About the task the person is on: what is acted on is what the app sees now, never what the page says.
+  // Sobre a tarefa atual: o que vale para agir é o que o app vê agora, nunca o que a página diz.
   act(CHANNELS.noticeFocus, async (_id, argument, state) => {
     const seed = shown?.focus;
     const answer = argument as FocusAnswer | null;
@@ -190,7 +189,7 @@ function listen(): void {
       await data().focusTask(state.task.id);
       hideNotice();
     } else if (answer.kind === 'another' && shown) {
-      // Something else: the next suggestion, past this one, in the time free now.
+      // Outra coisa: a próxima sugestão, depois desta, no tempo livre de agora.
       const skip = seed.kind === 'suggest' ? [...seed.skip, ...(state?.task ? [state.task.id] : [])] : [seed.taskId];
       const free = freeMinutes(data().getSnapshot(), new Date());
       const after = (seed.kind === 'back' || seed.kind === 'suggest') && seed.afterMeeting ? { afterMeeting: true, ...(seed.held ? { held: seed.held } : {}) } : {};
@@ -201,7 +200,7 @@ function listen(): void {
   });
 }
 
-/** Shows a notice about the task the person is on, in the corner of the screen the mouse is on. */
+/** Mostra um aviso sobre a tarefa atual, no canto da tela em que o mouse está. */
 export function showFocus(seed: FocusSeed): void {
   show({ id: `focus-${seed.kind}-${Date.now()}`, display: screen.getDisplayNearestPoint(screen.getCursorScreenPoint()), focus: seed });
 }
@@ -227,7 +226,7 @@ function create(): BrowserWindow {
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
       additionalArguments: [`${ROLE_ARGUMENT}notice`],
-      // The soft sound, when the person turned it on, plays without a click first.
+      // O som suave, quando a pessoa o ligou, toca sem precisar de um clique antes.
       autoplayPolicy: 'no-user-gesture-required',
       contextIsolation: true,
       sandbox: true,
@@ -235,7 +234,7 @@ function create(): BrowserWindow {
     },
   });
   created.setAlwaysOnTop(true, 'pop-up-menu');
-  // A piece of a conversation is on show: keep it out of screen sharing and of prints.
+  // Há um pedaço de conversa à mostra: ele fica fora do compartilhamento de tela e dos prints.
   created.setContentProtection(true);
   created.on('closed', () => {
     if (window === created) {
@@ -247,22 +246,22 @@ function create(): BrowserWindow {
   return created;
 }
 
-/** Shows the notice for a message that was just filed as a request. A newer message takes the place of an older one. */
+/** Mostra o aviso de uma mensagem que acabou de ser anotada como pedido. Uma mais nova toma o lugar da mais antiga. */
 export function showNotice(inboxId: string, display: Display): void {
   show({ id: inboxId, display });
 }
 
 /**
- * Sets how the notice opens a task, and has it come back, on the screen the
- * mouse is on, when Automático finishes reading a task's code while the
- * person is not looking at the app.
+ * Define como o aviso abre uma tarefa e o faz voltar, na tela em que o mouse
+ * está, quando o Automático termina de ler o código de uma tarefa enquanto a
+ * pessoa não está olhando o app.
  */
 export function followAutomatic({ open, looking }: { open: (taskId: string) => void; looking: () => boolean }): void {
   openTask = open;
   let before: Snapshot = data().getSnapshot();
   data().subscribe(() => {
     const after = data().getSnapshot();
-    // A card that just came in, or a reading of code Automático finished.
+    // Um card que acabou de chegar, ou uma leitura de código que o Automático terminou.
     const read = [...cardsArrived(before, after), ...readByAutomatic(before, after)];
     before = after;
     const last = read.at(-1);
@@ -275,7 +274,7 @@ export function followAutomatic({ open, looking }: { open: (taskId: string) => v
   });
 }
 
-/** Says where messages picked again already are. Nothing new was kept, so there is nothing to act on. */
+/** Diz onde já estão as mensagens pegas de novo. Nada novo foi guardado, então não há sobre o que agir. */
 export function showAlready(sentence: string, display: Display): void {
   show({ id: '', display, already: sentence });
 }

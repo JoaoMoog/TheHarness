@@ -2,14 +2,14 @@ import { join } from 'node:path';
 import { app } from 'electron';
 
 /**
- * Where the app keeps its things on this computer.
+ * Onde o app guarda as coisas dele neste computador.
  *
- * On Windows everything goes under the "Local" application-data folder, not
- * the roaming one: what is kept includes prints of conversations, and a
- * roaming profile would copy those to the company's servers.
+ * No Windows, tudo vai para a pasta de dados de aplicativos "Local", não para a
+ * roaming: o que fica guardado inclui prints de conversas, e um perfil roaming
+ * copiaria esses prints para os servidores da empresa.
  *
- * `HARNESS_DATA_DIR` moves it all somewhere else; the tests use it so they
- * never touch a person's real data.
+ * `HARNESS_DATA_DIR` muda tudo para outro lugar; os testes o usam para nunca
+ * tocar nos dados de verdade de uma pessoa.
  */
 
 function base(): string {
@@ -19,7 +19,7 @@ function base(): string {
   return process.platform === 'win32' && local ? join(local, 'Harness') : app.getPath('userData');
 }
 
-/** Call before the app is ready: the browser part of the app keeps its files here too. */
+/** Chame antes de o app ficar pronto: a parte de navegador do app também guarda os arquivos dela aqui. */
 export function configureDataLocation(): void {
   if (process.env['HARNESS_DATA_DIR'] || process.platform === 'win32') {
     app.setPath('userData', join(base(), 'perfil'));
@@ -29,17 +29,17 @@ export function configureDataLocation(): void {
 export const dataDir = (): string => join(base(), 'dados');
 
 /**
- * Where the AI engine is kept once downloaded. Not in "dados": it is a
- * program, about 370 MB, and nothing in it is the person's.
+ * Onde o motor da IA fica guardado depois de baixado. Não em "dados": ele é um
+ * programa, de uns 370 MB, e nada nele é da pessoa.
  */
 export const motorDir = (): string => join(base(), 'motor', 'copilot');
 
 /**
- * Where the local AI's model files are kept, once checked. Not in "dados"
- * either: they are big (up to 3.4 GB), never the person's, and stay out of the
- * backups.
+ * Onde os arquivos de modelo da IA local ficam guardados, depois de conferidos.
+ * Também não em "dados": eles são grandes (até 3,4 GB), nunca são da pessoa, e
+ * ficam fora das cópias de segurança.
  */
 export const localAiDir = (): string => join(base(), 'ia-local');
 
-/** One folder per capture, kept so a problem can be looked into afterwards. */
+/** Uma pasta por captura, guardada para que um problema possa ser investigado depois. */
 export const diagnosticsDir = (): string => join(dataDir(), 'diagnostico');

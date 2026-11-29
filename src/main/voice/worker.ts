@@ -5,26 +5,27 @@ import type { VoiceEnvelope, VoiceProblem, VoiceReply } from './protocol';
 import { openWhisper } from './whisper';
 
 /**
- * The voice's own process: an Electron utility process the app starts when a
- * conversation needs to hear the person, and stops a little after.
+ * O processo à parte da voz: um utility process do Electron que o app inicia
+ * quando uma conversa precisa ouvir a pessoa, e para um pouco depois.
  *
- * The person is waiting for the text, so it is not idle work: it runs just
- * below normal priority, enough for the window to stay smooth. It answers one
- * request at a time. The sound arrives as numbers in memory and is never
- * written anywhere.
+ * A pessoa está esperando o texto, então não é trabalho para quando o
+ * computador está ocioso: ele roda um pouco abaixo da prioridade normal, o
+ * bastante para a janela continuar fluida. Responde um pedido por vez. O som
+ * chega como números na memória e nunca é escrito em lugar nenhum.
  */
 
 try {
   setPriority(0, constants.priority.PRIORITY_BELOW_NORMAL);
 } catch {
-  // Not allowed here: it still runs, just as a normal program.
+  // Não é permitido aqui: ele roda mesmo assim, como um programa normal.
 }
 
 const argument = (name: string): string | undefined => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
 const addonPath = argument('addon') ?? '';
 /**
- * The tests' stand-in engine: it hears nothing, and says how much sound it
- * got. Several answers, split by "|", come one per hearing; the last stays.
+ * O motor de mentira dos testes: ele não ouve nada, e diz quanto som recebeu.
+ * Várias respostas, separadas por "|", saem uma a cada vez que ele ouve; a
+ * última fica.
  */
 const fakeText = argument('fake-text');
 
@@ -98,7 +99,7 @@ function run(request: VoiceEnvelope): unknown {
   }
 }
 
-/** The sound as the model hears it: numbers, at most a minute, none of them broken. */
+/** O som como o modelo o ouve: números, no máximo um minuto, nenhum deles quebrado. */
 function soundOf(value: unknown): Float32Array {
   const samples = value instanceof Float32Array ? value : ArrayBuffer.isView(value) ? new Float32Array(value.buffer.slice(0)) : null;
   if (!samples) throw new Problem('bad-audio', 'The sound did not arrive as numbers.');
@@ -107,7 +108,7 @@ function soundOf(value: unknown): Float32Array {
   return samples;
 }
 
-/** Where the engine's native file was loaded from, for the start-up check. */
+/** De onde o arquivo nativo do motor foi carregado, para a verificação de partida. */
 function loadedFrom(): string[] {
   const report = process.report?.getReport() as { sharedObjects?: string[] } | undefined;
   return (report?.sharedObjects ?? []).filter((path) => /nodejs_whisper\.node|msvcp140|vcruntime140/i.test(path));
@@ -129,7 +130,7 @@ function fakeEngine(said: string): VoiceEngine {
       for (const sample of samples) sum += Math.abs(sample);
       const audioSeconds = samples.length / SAMPLE_RATE;
       const text = answers[Math.min(heard++, answers.length - 1)] ?? '';
-      // How much sound came, said in words: a note in parentheses would be cleaned away with what models make up.
+      // Quanto som chegou, dito em palavras: uma observação entre parênteses seria limpa junto com o que os modelos inventam.
       return { text: `${text} Ouvi ${audioSeconds.toFixed(1)} segundos a ${SAMPLE_RATE} por segundo, soma ${sum.toFixed(2)}.`, seconds: 0.01, audioSeconds };
     },
     unload() {

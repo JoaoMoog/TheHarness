@@ -4,16 +4,16 @@ import { VoiceClient } from './client';
 import { forkVoice } from './utility';
 
 /**
- * The start-up check of the voice, for `--smoke`: its process starts and the
- * engine's native file loads, as packaged. With HARNESS_VOICE_SELFTEST
- * pointing to a speech model (CI uses the tiny one), it also turns the test
- * clip into text.
+ * A verificação de partida da voz, para o `--smoke`: o processo dela inicia e o
+ * arquivo nativo do motor carrega, como empacotado. Com HARNESS_VOICE_SELFTEST
+ * apontando para um modelo de voz (o CI usa o minúsculo), ela também transforma
+ * o áudio de teste em texto.
  */
 
 export interface VoiceCheck {
   ok: boolean;
   engine?: string;
-  /** Where the engine's native file was loaded from. */
+  /** De onde o arquivo nativo do motor foi carregado. */
   loadedFrom?: string[];
   selftest?: { text: string; seconds: number; audioSeconds: number; systemInfo?: string };
   problem?: string;

@@ -3,20 +3,21 @@ import type { ChatWrapper, Llama, LlamaChatSession, LlamaContextSequence, LlamaE
 import type { AnswerSchema, Answered, LocalAiHello, LocalAiProblem, LlamaPurpose, Loaded } from './protocol';
 
 /**
- * The model itself, through node-llama-cpp (llama.cpp): load a model file, turn
- * texts into vectors, answer one question in a fixed JSON shape. It runs inside
- * the local AI's own process (worker.ts); the tests load it directly.
+ * O modelo em si, pelo node-llama-cpp (llama.cpp): carregar um arquivo de
+ * modelo, transformar textos em vetores, responder uma pergunta num formato JSON
+ * fixo. Roda dentro do processo à parte da IA local (worker.ts); os testes o
+ * carregam direto.
  *
- * Only the processor is used (no graphics card): it behaves the same on every
- * computer, and never fights the person's screen for the graphics card.
+ * Só o processador é usado (nada de placa de vídeo): ele se comporta igual em
+ * todo computador, e nunca disputa a placa de vídeo com a tela da pessoa.
  */
 
 type Library = typeof import('node-llama-cpp');
 
-/** A grammar made from a JSON schema, which also reads and checks the answer. */
+/** Uma gramática feita a partir de um JSON schema, que também lê e confere a resposta. */
 type JsonGrammar = LlamaGrammar & { parse(json: string): unknown };
 
-/** A failure with the reason the app needs to explain it. */
+/** Uma falha com o motivo de que o app precisa para explicá-la. */
 export class WorkError extends Error {
   constructor(
     readonly problem: LocalAiProblem,
@@ -36,12 +37,12 @@ export interface LlamaWork {
   dispose(): Promise<void>;
 }
 
-/** Half the cores, so the computer stays usable while it thinks. */
+/** Metade dos núcleos, para o computador continuar usável enquanto pensa. */
 export function halfTheCores(): number {
   return Math.max(1, Math.floor(availableParallelism() / 2));
 }
 
-/** The engine's own files and the C++ runtime they need, as the system loaded them. */
+/** Os próprios arquivos do motor e o runtime de C++ de que eles precisam, como o sistema os carregou. */
 const ENGINE_FILES = /llama-addon\.node|ggml|llama[.-]|msvcp140|vcruntime140/i;
 
 interface Gardener {
@@ -66,7 +67,7 @@ export function openLlama(options: { threads?: number } = {}): LlamaWork {
   let gardener: Gardener | null = null;
   let search: Search | null = null;
   const grammars = new Map<string, JsonGrammar>();
-  /** The engine's last words, kept to explain a failure. */
+  /** As últimas palavras do motor, guardadas para explicar uma falha. */
   let lastLog = '';
 
   const lib = (): Promise<Library> => (library ??= import('node-llama-cpp'));
@@ -136,7 +137,7 @@ export function openLlama(options: { threads?: number } = {}): LlamaWork {
         } else {
           const context = await model.createContext({ contextSize, threads, sequences: 1 });
           const chatWrapper = loaded.resolveChatWrapper(model, {
-            // Answers come straight in the asked shape: no "thinking out loud" first.
+            // As respostas vêm direto no formato pedido: sem "pensar em voz alta" antes.
             customWrapperSettings: { qwen: { thoughts: 'discourage' }, gemma4: { reasoning: false } },
           });
           gardener = { model, path: modelPath, sequence: context.getSequence(), session: loaded.LlamaChatSession, chatWrapper: chatWrapper ?? 'auto' };
@@ -155,7 +156,7 @@ export function openLlama(options: { threads?: number } = {}): LlamaWork {
       if (!current) throw new WorkError('not-loaded', 'the search model is not loaded');
       const vectors: number[][] = [];
       for (const text of texts) {
-        // Longer than the model reads at once: the start is what counts.
+        // Mais longo do que o modelo lê de uma vez: o que conta é o começo.
         const tokens = current.model.tokenize(text).slice(0, current.limit);
         const embedding = await current.context.getEmbeddingFor(tokens);
         vectors.push(normalized(embedding.vector));
@@ -171,11 +172,11 @@ export function openLlama(options: { threads?: number } = {}): LlamaWork {
       const key = JSON.stringify(schema);
       let grammar = grammars.get(key);
       if (!grammar) {
-        // The schema comes from this app's own code; the engine's types want it spelled out at compile time.
+        // O schema vem do próprio código deste app; os tipos do motor o querem explícito em tempo de compilação.
         grammar = (await engine.createGrammarForJsonSchema(schema as never)) as unknown as JsonGrammar;
         grammars.set(key, grammar);
       }
-      // Each question starts from nothing: no earlier question can steer this one.
+      // Cada pergunta começa do zero: nenhuma pergunta anterior pode influenciar esta.
       const session = new current.session({
         contextSequence: current.sequence,
         chatWrapper: current.chatWrapper,
@@ -204,10 +205,11 @@ export function openLlama(options: { threads?: number } = {}): LlamaWork {
 }
 
 /**
- * The answer as JSON. The grammar already held its shape; the engine's own
- * check counts some characters twice (an emoji is two in JavaScript) and would
- * refuse a good answer over a length limit, so lengths are left to whoever
- * asked. An answer cut short by its limit of tokens is not JSON at all.
+ * A resposta como JSON. A gramática já garantiu o formato; a conferência do
+ * próprio motor conta alguns caracteres duas vezes (um emoji vale dois em
+ * JavaScript) e recusaria uma resposta boa por causa de um limite de tamanho,
+ * então os tamanhos ficam por conta de quem perguntou. Uma resposta cortada
+ * pelo limite de tokens nem chega a ser JSON.
  */
 function readAnswer(grammar: JsonGrammar, text: string): unknown {
   try {
@@ -221,7 +223,7 @@ function readAnswer(grammar: JsonGrammar, text: string): unknown {
   }
 }
 
-/** A vector of length 1, so comparing two of them is a plain dot product. */
+/** Um vetor de comprimento 1, para que comparar dois deles seja um simples produto escalar. */
 export function normalized(vector: readonly number[]): number[] {
   let sum = 0;
   for (const value of vector) sum += value * value;

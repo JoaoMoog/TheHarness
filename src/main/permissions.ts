@@ -6,16 +6,16 @@ import { CHANNELS } from '@shared/desktop';
 import type { MicAccess } from '@shared/desktop';
 
 /**
- * What the app's pages may ask the computer for. Only the microphone, only
- * for sound, only in the main window (the Conversa and the voice's tests),
- * and writing to the clipboard (the "Copiar" buttons). Everything else is
- * refused: camera, screen, location, notifications, devices.
+ * O que as páginas do app podem pedir ao computador. Só o microfone, só para
+ * som, só na janela principal (a Conversa e os testes da voz), e escrever na
+ * área de transferência (os botões "Copiar"). Todo o resto é recusado: câmera,
+ * tela, localização, notificações, dispositivos.
  *
- * Chromium's own speech recognition would send the sound to Google: it is
- * blocked at the door, even though the app never uses it.
+ * O reconhecimento de fala do próprio Chromium mandaria o som para o Google:
+ * ele é barrado na porta, mesmo que o app nunca o use.
  */
 
-/** True for the app's own pages: the built files, or the local server while developing. */
+/** Verdadeiro para as páginas do próprio app: os arquivos gerados, ou o servidor local no desenvolvimento. */
 export function isOwnPage(url: string): boolean {
   if (!url) return false;
   const dev = process.env['ELECTRON_RENDERER_URL'];
@@ -44,7 +44,7 @@ export function guardPermissions(isMainWindow: (contents: WebContents | null) =>
   own.webRequest.onBeforeRequest({ urls: ['*://*.google.com/speech-api/*', '*://speech.googleapis.com/*'] }, (_details, callback) => callback({ cancel: true }));
 }
 
-/** What Windows says about the microphone, for the main window only: it tells "blocked" apart from "busy". */
+/** O que o Windows diz sobre o microfone, só para a janela principal: separa "bloqueado" de "ocupado". */
 export function answerMicAccess(isMainWindow: (contents: WebContents | null) => boolean): void {
   ipcMain.handle(CHANNELS.micAccess, (event): MicAccess => {
     if (!isMainWindow(event.sender)) return 'unknown';

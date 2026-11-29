@@ -1,17 +1,18 @@
-// The Harness screen reader.
+// O leitor de tela do Harness.
 //
-// A small program the desktop app runs when the person wants to pick something
-// from the screen. It looks at whatever is under the mouse in another window,
-// through UI Automation (the same door screen readers use), and reports what
-// it found. It interprets nothing: the app decides what is a message, who
-// wrote it and what it says (src/shared/capture/parse.ts).
+// Um programa pequeno que o app de computador roda quando a pessoa quer pegar
+// algo da tela. Ele olha o que estiver sob o mouse em outra janela, pela UI
+// Automation (a mesma porta que os leitores de tela usam), e conta o que achou.
+// Não interpreta nada: o app decide o que é uma mensagem, quem a escreveu e o
+// que ela diz (src/shared/capture/parse.ts).
 //
-// It reads commands from standard input and writes answers to standard
-// output, one line of JSON each. The messages are described in
-// src/shared/capture/protocol.ts. Coordinates are physical pixels.
+// Lê comandos da entrada padrão e escreve respostas na saída padrão, uma linha
+// de JSON cada. As mensagens estão descritas em src/shared/capture/protocol.ts.
+// As coordenadas são em pixels físicos.
 //
-// Written for the compiler that ships with Windows (.NET Framework 4, C# 5),
-// so it builds on any Windows machine with no tools installed. See build.ps1.
+// Escrito para o compilador que vem com o Windows (.NET Framework 4, C# 5), e
+// por isso compila em qualquer máquina Windows sem nenhuma ferramenta instalada.
+// Veja build.ps1.
 
 using System;
 using System.Collections.Generic;
@@ -122,24 +123,24 @@ namespace Harness
         private const int WsExLayered = 0x80000;
         private const int DwmwaCloaked = 14;
 
-        /// <summary>The window every browser-based program shows its page in.</summary>
+        /// <summary>A janela em que todo programa feito sobre um navegador mostra a sua página.</summary>
         private const string WebContentClass = "Chrome_RenderWidgetHostHWND";
 
-        /// <summary>A window that was just asked to describe itself is not asked again this soon.</summary>
+        /// <summary>Uma janela que acabou de receber o pedido de se descrever não recebe outro tão cedo.</summary>
         private const int WakeAgainMs = 4000;
 
         private static IntPtr lastWoken = IntPtr.Zero;
         private static readonly Stopwatch SinceWoken = new Stopwatch();
 
-        /// <summary>How far up from the clicked element the way to its window is followed.</summary>
+        /// <summary>Até onde se segue o caminho do elemento clicado para cima, até a janela dele.</summary>
         private const int MaxChain = 100;
 
-        /// <summary>Describing what was found may take this long; past it, what is missing is left out.</summary>
+        /// <summary>Descrever o que foi achado pode levar este tempo; depois, o que falta fica de fora.</summary>
         private const int TreeBudgetMs = 1200;
 
         private static readonly Stopwatch TreeClock = new Stopwatch();
 
-        /// <summary>A message is never taller than this share of its window; a list of messages is.</summary>
+        /// <summary>Uma mensagem nunca é mais alta que esta fração da janela; uma lista de mensagens é.</summary>
         private const double MessageShare = 0.6;
 
         private static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
@@ -200,7 +201,7 @@ namespace Harness
             return 0;
         }
 
-        /* ------------------------------------------------------------ talking */
+        /* ----------------------------------------------------------- conversa */
 
         private static Dictionary<string, object> Hello()
         {
@@ -211,7 +212,7 @@ namespace Harness
             hello["os"] = Environment.OSVersion.Version.ToString();
             try
             {
-                // Touching the desktop's own element proves the door is open on this computer.
+                // Tocar no elemento da própria área de trabalho prova que a porta está aberta neste computador.
                 hello["uia"] = AutomationElement.RootElement != null;
             }
             catch (Exception error)
@@ -224,8 +225,8 @@ namespace Harness
         }
 
         /// <summary>
-        /// Writes one line of JSON. Everything outside plain ASCII is written as
-        /// an escape, so no setting of the console can garble an accent.
+        /// Escreve uma linha de JSON. Tudo o que fica fora do ASCII simples é escrito
+        /// como sequência de escape, para que nenhum ajuste do console estrague um acento.
         /// </summary>
         private static void Say(Dictionary<string, object> message)
         {
@@ -285,7 +286,7 @@ namespace Harness
             }
         }
 
-        /// <summary>The point a command is about: the one it gives, or where the mouse is.</summary>
+        /// <summary>O ponto de que um comando trata: o que ele informa, ou onde o mouse está.</summary>
         private static Native.POINT PointOf(Dictionary<string, object> command)
         {
             Native.POINT point;
@@ -322,7 +323,7 @@ namespace Harness
                         }
                         catch (Exception)
                         {
-                            // Not a number: not a process.
+                            // Não é um número: não é um processo.
                         }
                     }
                 }
@@ -331,7 +332,7 @@ namespace Harness
             return pids;
         }
 
-        /* ------------------------------------------------------------ windows */
+        /* ------------------------------------------------------------ janelas */
 
         private static string ClassOf(IntPtr window)
         {
@@ -391,16 +392,16 @@ namespace Harness
         }
 
         /// <summary>
-        /// The window a click at this point would land on, looking through the
-        /// windows of the processes given (the app's own cover is one) and
-        /// through windows that are not really there: hidden, minimized,
-        /// cloaked, or made to let clicks pass.
+        /// A janela em que um clique neste ponto cairia, olhando através das
+        /// janelas dos processos informados (a camada do próprio app é uma delas)
+        /// e das janelas que não estão de fato ali: escondidas, minimizadas,
+        /// encobertas ou feitas para deixar os cliques passarem.
         /// </summary>
         private static IntPtr TopWindowAt(Native.POINT point, HashSet<uint> skip)
         {
             IntPtr found = IntPtr.Zero;
 
-            // Windows are listed from the one in front to the one at the back.
+            // As janelas vêm listadas da que está na frente para a que está no fundo.
             Native.EnumWindows(
                 delegate(IntPtr window, IntPtr parameter)
                 {
@@ -434,7 +435,7 @@ namespace Harness
             return ClassOf(window).StartsWith("Chrome_", StringComparison.Ordinal);
         }
 
-        /// <summary>The browser page under the point in this window, if the window shows one there.</summary>
+        /// <summary>A página de navegador sob o ponto nesta janela, se a janela mostra uma ali.</summary>
         private static IntPtr WebContentAt(IntPtr root, Native.POINT point)
         {
             IntPtr found = IntPtr.Zero;
@@ -464,12 +465,12 @@ namespace Harness
         }
 
         /// <summary>
-        /// Programs built on a browser (Teams among them) only describe their
-        /// contents when something asks. This asks: the old way, with a message
-        /// every such program answers, and the new way, by looking at the
-        /// content through UI Automation. Building the description takes the
-        /// program a moment, so this is called before the person clicks.
-        /// Other programs already describe themselves and are left alone.
+        /// Programas feitos sobre um navegador (o Teams entre eles) só descrevem o
+        /// que têm quando alguém pede. Isto pede: do jeito antigo, com uma mensagem
+        /// que todo programa assim responde, e do jeito novo, olhando o conteúdo
+        /// pela UI Automation. Montar a descrição leva um momento para o programa,
+        /// por isso isto é chamado antes de a pessoa clicar.
+        /// Os outros programas já se descrevem sozinhos e não são incomodados.
         /// </summary>
         private static int WakeWindow(IntPtr root)
         {
@@ -490,7 +491,7 @@ namespace Harness
                 delegate(IntPtr child, IntPtr parameter)
                 {
                     seen++;
-                    // A page that is not showing (another tab, another chat) is not asked.
+                    // Uma página que não está à mostra (outra aba, outra conversa) não recebe o pedido.
                     if (Native.IsWindowVisible(child) && IsBrowserWindow(child))
                     {
                         windows.Add(child);
@@ -510,7 +511,7 @@ namespace Harness
             {
                 try
                 {
-                    // Asking for a name is what makes the program start describing its contents.
+                    // É pedir um nome que faz o programa começar a descrever o que tem.
                     AutomationElement element = AutomationElement.FromHandle(window);
                     NodeOf(element, 0);
                     AutomationElement child = TreeWalker.RawViewWalker.GetFirstChild(element);
@@ -521,7 +522,7 @@ namespace Harness
                 }
                 catch (Exception)
                 {
-                    // A window that will not answer is simply not woken.
+                    // Uma janela que não responde simplesmente não é acordada.
                 }
             }
 
@@ -529,9 +530,9 @@ namespace Harness
         }
 
         /// <summary>
-        /// Gets the window under the point ready to be read. The app calls this
-        /// again and again while the person aims, with its own cover on top, so
-        /// the cover is looked through and a window is only asked once in a while.
+        /// Deixa a janela sob o ponto pronta para ser lida. O app chama isto várias
+        /// vezes enquanto a pessoa mira, com a própria camada por cima; por isso se
+        /// olha através da camada, e uma janela só recebe o pedido de vez em quando.
         /// </summary>
         private static Dictionary<string, object> Wake(Dictionary<string, object> command)
         {
@@ -554,7 +555,7 @@ namespace Harness
             return reply;
         }
 
-        /* ----------------------------------------------------------- elements */
+        /* ---------------------------------------------------------- elementos */
 
         private static string Try(Func<string> read)
         {
@@ -578,7 +579,7 @@ namespace Harness
             return Try(delegate { return element.Current.ControlType.ProgrammaticName.Replace("ControlType.", ""); });
         }
 
-        /// <summary>The element's rectangle as x, y, width, height; null when it has none.</summary>
+        /// <summary>O retângulo do elemento como x, y, largura, altura; null quando ele não tem um.</summary>
         private static object RectOf(AutomationElement element)
         {
             try
@@ -621,7 +622,7 @@ namespace Harness
             return node;
         }
 
-        /// <summary>The element and everything inside it, within the limits given.</summary>
+        /// <summary>O elemento e tudo o que há dentro dele, respeitando os limites informados.</summary>
         private static Dictionary<string, object> TreeOf(
             AutomationElement element, int nameMax, int depthLeft, ref int nodesLeft, ref bool truncated)
         {
@@ -651,7 +652,7 @@ namespace Harness
             }
             catch (Exception)
             {
-                // The other program changed what is on screen while it was being read.
+                // O outro programa mudou o que está na tela enquanto ela era lida.
                 truncated = true;
             }
 
@@ -663,7 +664,7 @@ namespace Harness
             return node;
         }
 
-        /// <summary>From the element under the mouse up to its window.</summary>
+        /// <summary>Do elemento sob o mouse até a janela dele.</summary>
         private static List<AutomationElement> ChainOf(AutomationElement element)
         {
             List<AutomationElement> chain = new List<AutomationElement>();
@@ -695,10 +696,10 @@ namespace Harness
         }
 
         /// <summary>
-        /// How far inside a browser page the answer came from: -1 when it came
-        /// from outside (the frame around the page answered), 0 when the page's
-        /// own window answered, 1 when only the page as a whole did, and 2 when
-        /// something in the page did.
+        /// De quão fundo numa página de navegador veio a resposta: -1 quando veio
+        /// de fora (respondeu a moldura em volta da página), 0 quando respondeu a
+        /// própria janela da página, 1 quando só a página como um todo respondeu,
+        /// e 2 quando algo dentro da página respondeu.
         /// </summary>
         private static int DepthInWebContent(List<AutomationElement> chain)
         {
@@ -706,7 +707,7 @@ namespace Harness
             {
                 AutomationElement element = chain[index];
 
-                // A page is a document: anything found below one is inside the page.
+                // Uma página é um documento: o que for achado abaixo de um está dentro da página.
                 if (TypeOf(element) == "Document")
                 {
                     return index == 0 ? 1 : 2;
@@ -721,7 +722,7 @@ namespace Harness
             return -1;
         }
 
-        /* --------------------------------------------------------------- read */
+        /* ------------------------------------------------------------ leitura */
 
         private static Dictionary<string, object> Read(Dictionary<string, object> command)
         {
@@ -743,7 +744,7 @@ namespace Harness
             string detail = "";
             int attempts = 0;
             bool woke = false;
-            // -2: the point is not over a browser page. Otherwise, see DepthInWebContent.
+            // -2: o ponto não está sobre uma página de navegador. Fora isso, veja DepthInWebContent.
             int webDepth = -2;
 
             while (true)
@@ -754,7 +755,7 @@ namespace Harness
 
                 if (root != IntPtr.Zero && skip.Contains(ProcessOf(root)))
                 {
-                    // The app's own cover is still on the screen; it leaves in a moment.
+                    // A camada do próprio app ainda está na tela; ela sai num instante.
                     failure = "own-window";
                     chain = null;
                     retry = true;
@@ -779,16 +780,16 @@ namespace Harness
                         webDepth = -2;
                         if (anchorIndex < 0 && chain.Count > 0 && WebContentAt(root, point) != IntPtr.Zero)
                         {
-                            // Over a browser page, the answer has to come from inside the page.
+                            // Sobre uma página de navegador, a resposta tem de vir de dentro da página.
                             webDepth = DepthInWebContent(chain);
                             if (webDepth <= 0)
                             {
-                                // The frame answered: the program has not described the page yet.
+                                // Respondeu a moldura: o programa ainda não descreveu a página.
                                 retry = true;
                             }
                             else if (webDepth == 1)
                             {
-                                // Only the page as a whole: it may still be filling in. Worth a shorter wait.
+                                // Só a página inteira: ainda pode estar se preenchendo. Vale uma espera menor.
                                 retry = clock.ElapsedMilliseconds < budget / 2;
                             }
                         }
@@ -825,10 +826,10 @@ namespace Harness
             bool hasWindowRect = Native.GetWindowRect(root, out windowRect);
             double windowHeight = hasWindowRect ? windowRect.Bottom - windowRect.Top : 0;
 
-            // What is returned in full: the message and what is around it (who wrote it sits
-            // beside the text, not inside it). In a browser page with no message in sight, the
-            // same few steps up are taken, so an unknown kind of message can be studied later.
-            // Anywhere else, just what was clicked.
+            // O que volta inteiro: a mensagem e o que está em volta dela (quem a escreveu fica ao
+            // lado do texto, não dentro dele). Numa página de navegador sem mensagem à vista, o
+            // leitor sobe os mesmos poucos passos, para que um tipo desconhecido de mensagem possa
+            // ser estudado depois. Em qualquer outro lugar, só o que foi clicado.
             bool inPage = anchorIndex < 0 && webDepth >= 2;
             int start = Math.Max(anchorIndex, 0);
             AutomationElement top = chain[start];
@@ -926,7 +927,7 @@ namespace Harness
                 }
                 catch (Exception)
                 {
-                    // Older Windows: the scale stays unknown, the rectangle is still right.
+                    // Windows mais antigo: a escala fica desconhecida, o retângulo continua certo.
                 }
 
                 Dictionary<string, object> result = new Dictionary<string, object>();

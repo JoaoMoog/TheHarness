@@ -1,21 +1,21 @@
 /**
- * What the voice's process does with the speech model: load it, turn sound
- * into text, let it go. One implementation (whisper.cpp, in whisper.ts); the
- * tests use a stand-in.
+ * O que o processo da voz faz com o modelo de voz: carregá-lo, transformar som
+ * em texto, soltá-lo. Uma implementação (whisper.cpp, em whisper.ts); os testes
+ * usam um motor de mentira.
  */
 
 export interface VoiceLoaded {
-  /** How long loading took, in seconds. */
+  /** Quanto tempo levou para carregar, em segundos. */
   seconds: number;
 }
 
 export interface Transcribed {
   text: string;
-  /** How long turning the sound into text took, in seconds. */
+  /** Quanto tempo levou para transformar o som em texto, em segundos. */
   seconds: number;
-  /** How long the sound was, in seconds. */
+  /** Quanto tempo durava o som, em segundos. */
   audioSeconds: number;
-  /** What the engine says about the processor (AVX2 and the like), for the diagnostics. */
+  /** O que o motor diz sobre o processador (AVX2 e afins), para o diagnóstico. */
   systemInfo?: string;
 }
 
@@ -25,10 +25,10 @@ export interface TranscribeOptions {
 }
 
 export interface VoiceEngine {
-  /** Which engine this is. */
+  /** Qual motor é este. */
   readonly name: string;
   load(modelPath: string): VoiceLoaded;
-  /** Synchronous: it holds the process until done, so it runs in a process of its own. */
+  /** Síncrono: segura o processo até terminar, por isso roda num processo à parte. */
   transcribe(samples: Float32Array, options: TranscribeOptions): Transcribed;
   unload(): void;
 }

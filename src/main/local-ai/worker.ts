@@ -3,19 +3,20 @@ import { WorkError, halfTheCores, openLlama } from './llama';
 import type { Envelope, LocalAiProblem, Reply } from './protocol';
 
 /**
- * The local AI's own process: an Electron utility process the app starts when
- * there is work, and stops when it is done or when the person comes back.
+ * O processo à parte da IA local: um utility process do Electron que o app
+ * inicia quando há trabalho, e para quando o trabalho acaba ou quando a pessoa
+ * volta.
  *
- * It runs at the lowest priority and with half the cores, so whatever the
- * person is doing always comes first. It answers one request at a time, in
- * the order they came.
+ * Ele roda na prioridade mais baixa e com metade dos núcleos, para que o que a
+ * pessoa estiver fazendo venha sempre primeiro. Responde um pedido por vez, na
+ * ordem em que chegaram.
  */
 
 try {
-  // "Idle" on Windows, nice 19 elsewhere: only the processor time nobody else wants.
+  // "Idle" no Windows, nice 19 nos outros: só o tempo de processador que ninguém mais quer.
   setPriority(0, constants.priority.PRIORITY_LOW);
 } catch {
-  // Not allowed here: it still runs, just as a normal program.
+  // Não é permitido aqui: ele roda mesmo assim, como um programa normal.
 }
 
 const threads = Number(process.argv.find((arg) => arg.startsWith('--threads='))?.slice('--threads='.length)) || halfTheCores();

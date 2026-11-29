@@ -6,50 +6,50 @@ import type { OverlayMark, OverlayState } from '@shared/desktop';
 import { loadPage } from '../pages';
 
 /**
- * The click-catching layer: every display is covered by a see-through window,
- * so clicks on whatever is underneath come to the app instead of the other
- * program. It waits for one click (the capture test), or lets the person mark
- * several messages and say when they are done.
+ * A camada de clique: cada monitor é coberto por uma janela transparente, para
+ * que os cliques no que estiver embaixo venham para o app em vez de irem para o
+ * outro programa. Ela espera um clique (o teste de captura), ou deixa a pessoa
+ * marcar várias mensagens e dizer quando terminou.
  */
 
 /**
- * Someone who started picking and walked away should not find the screen
- * still covered. Every click starts the wait again. Tests make it short.
+ * Quem começou a pegar mensagens e saiu não deve encontrar a tela ainda
+ * coberta. Cada clique recomeça a espera. Os testes a deixam curta.
  */
 const IDLE_MS = (process.env['HARNESS_TEST'] === '1' && Number(process.env['HARNESS_PICK_IDLE_MS'])) || 30_000;
-/** Time for a hidden cover to really leave the screen before a picture is taken. */
+/** Tempo para uma camada escondida sair de fato da tela antes de o print ser tirado. */
 export const SETTLE_MS = 60;
 
 const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 export interface PickedPoint {
   display: Display;
-  /** Where the click landed inside that display, in the units windows use. */
+  /** Onde o clique caiu dentro desse monitor, nas unidades que as janelas usam. */
   inDisplay: { x: number; y: number };
 }
 
-/** What the person did on the cover. */
+/** O que a pessoa fez na camada. */
 export interface CoverEvents {
   click(point: PickedPoint): void;
-  /** Enter, or "Pronto". */
+  /** Enter, ou "Pronto". */
   done(): void;
-  /** Esc, or a right click. */
+  /** Esc, ou um clique com o botão direito. */
   cancel(): void;
-  /** The shortcut was pressed again while the cover was up. */
+  /** O atalho foi apertado de novo enquanto a camada estava na tela. */
   stop(): void;
-  /** Nothing happened for a while. */
+  /** Nada aconteceu por um tempo. */
   idle(): void;
 }
 
 export interface Cover {
-  /** The marks to draw, each on its own display. */
+  /** As marcas a desenhar, cada uma no seu monitor. */
   setMarks(marks: ReadonlyArray<OverlayMark & { displayId: number }>): void;
   /**
-   * Lets clicks, and the screen reader, through the cover while `work` runs.
-   * The cover stays on the screen, with the keyboard, and out of any print.
+   * Deixa os cliques, e o leitor de tela, passarem pela camada enquanto `work`
+   * roda. A camada continua na tela, com o teclado, e fora de qualquer print.
    */
   seeThrough<T>(work: () => Promise<T>): Promise<T>;
-  /** Takes the cover off the screen while `work` runs, and puts it back with the keyboard. */
+  /** Tira a camada da tela enquanto `work` roda, e a põe de volta com o teclado. */
   hideFor<T>(work: () => Promise<T>): Promise<T>;
   close(): void;
 }
@@ -85,34 +85,34 @@ function createLayer(display: Display): BrowserWindow {
     },
   });
   layer.setAlwaysOnTop(true, 'screen-saver');
-  // The cover is never part of a print, even while it is on the screen (Windows 10 2004 and later),
-  // and whoever is watching a shared screen does not see it either.
+  // A camada nunca sai num print, mesmo enquanto está na tela (Windows 10 2004 em diante), e
+  // quem assiste a uma tela compartilhada também não a vê.
   layer.setContentProtection(true);
   layer.once('ready-to-show', () => {
     layer.show();
-    // Said twice on purpose: a window created on a display with another zoom can come out the wrong size.
+    // Dito duas vezes de propósito: uma janela criada num monitor com outro zoom pode sair do tamanho errado.
     layer.setBounds(display.bounds);
   });
   loadPage(layer, 'overlay.html');
   return layer;
 }
 
-/** The pick under way, if there is one. */
+/** A captura em andamento, se houver uma. */
 let current: { stop(): void; cancel(): void } | null = null;
 
-/** Ends the pick under way as the shortcut pressed again does. Says whether there was one. */
+/** Encerra a captura em andamento, como faz o atalho apertado de novo. Diz se havia uma. */
 export function stopPick(): boolean {
   if (!current) return false;
   current.stop();
   return true;
 }
 
-/** Gives up on the pick under way, as Esc does: nothing is kept. */
+/** Desiste da captura em andamento, como faz o Esc: nada é guardado. */
 export function cancelPick(): void {
   current?.cancel();
 }
 
-/** Covers every display. The events say what the person does until `close`. */
+/** Cobre todos os monitores. Os eventos dizem o que a pessoa faz até `close`. */
 export function coverScreens(many: boolean, events: CoverEvents): Cover {
   const layers = new Map<number, Layer>();
   for (const display of screen.getAllDisplays()) {
@@ -141,7 +141,7 @@ export function coverScreens(many: boolean, events: CoverEvents): Cover {
     timer = setTimeout(() => events.idle(), IDLE_MS);
   };
 
-  // Only the layers themselves may say where the click was.
+  // Só as próprias camadas podem dizer onde foi o clique.
   const onPick = (event: Electron.IpcMainEvent, point: { x: number; y: number }): void => {
     const layer = layers.get(event.sender.id);
     if (!layer || closed) return;
@@ -158,7 +158,7 @@ export function coverScreens(many: boolean, events: CoverEvents): Cover {
   ipcMain.on(CHANNELS.overlayDone, onDone);
   ipcMain.on(CHANNELS.overlayCancel, onCancel);
 
-  /** The keyboard goes back to the layer the mouse is on, so Enter and Esc keep working. */
+  /** O teclado volta para a camada em que o mouse está, para que Enter e Esc continuem funcionando. */
   const takeKeyboard = (): void => {
     const under = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     const layer = [...layers.values()].find((candidate) => candidate.display.id === under.id);
@@ -206,7 +206,7 @@ export function coverScreens(many: boolean, events: CoverEvents): Cover {
   return cover;
 }
 
-/** Covers the screen and waits for one click. `null` when the person gave up. */
+/** Cobre a tela e espera um clique. `null` quando a pessoa desistiu. */
 export function pickPoint(): Promise<PickedPoint | null> {
   return new Promise((resolve) => {
     const finish = (picked: PickedPoint | null): void => {

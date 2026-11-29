@@ -1,15 +1,15 @@
 import { join } from 'node:path';
 import type { BrowserWindow } from 'electron';
 
-/** Set while developing: the pages come from a local server that reloads them as they change. */
+/** Definido durante o desenvolvimento: as páginas vêm de um servidor local que as recarrega quando mudam. */
 const rendererDevUrl = process.env['ELECTRON_RENDERER_URL'];
 
 /**
- * Puts one of the app's own pages into a window.
+ * Coloca uma das páginas do próprio app numa janela.
  *
- * A window closed while its page was still loading is not an error: the cover
- * of the screen goes away the moment the person changes their mind, loaded or
- * not. Anything else that keeps a page from loading is said on the terminal.
+ * Uma janela fechada enquanto a página ainda carregava não é um erro: a camada
+ * sobre a tela some no instante em que a pessoa muda de ideia, carregada ou
+ * não. Qualquer outra coisa que impeça a página de carregar é dita no terminal.
  */
 export function loadPage(window: BrowserWindow, page: 'index.html' | 'overlay.html' | 'notice.html'): void {
   const loading = rendererDevUrl

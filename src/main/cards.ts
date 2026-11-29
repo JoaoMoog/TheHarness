@@ -2,16 +2,16 @@ import { net, powerMonitor } from 'electron';
 import { data } from './data';
 
 /**
- * Keeps the person's cards fresh: they are read from Azure every few
- * minutes while the computer is in use, right after it wakes up or is
- * unlocked, and less often after a reading failed (the connection shows
- * why). Reading only: nothing here writes to Azure.
+ * Mantém os cards da pessoa em dia: eles são lidos do Azure a cada poucos
+ * minutos enquanto o computador está em uso, logo depois que ele acorda ou é
+ * desbloqueado, e com menos frequência depois que uma leitura falhou (a
+ * conexão mostra o motivo). Só leitura: nada aqui escreve no Azure.
  */
 
 const EVERY_MS = 5 * 60_000;
-/** The first reading, a moment after the app opens: the window comes first. */
+/** A primeira leitura, um pouco depois que o app abre: a janela vem antes. */
 const FIRST_AFTER_MS = 15_000;
-/** After failures, the wait doubles up to this. */
+/** Depois de falhas, a espera dobra até chegar a isto. */
 const AT_MOST_MS = 30 * 60_000;
 
 export function keepCardsFresh(): () => void {
@@ -26,7 +26,7 @@ export function keepCardsFresh(): () => void {
 
   async function read(): Promise<void> {
     timer = null;
-    // Asleep or locked: nobody is looking, and the network may not be there. Waking up reads again.
+    // Dormindo ou bloqueado: ninguém está olhando, e a rede pode não estar lá. Ao acordar, lê de novo.
     if (asleep) return;
     if (!net.isOnline()) return schedule(EVERY_MS);
     try {

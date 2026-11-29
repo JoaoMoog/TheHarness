@@ -3,12 +3,12 @@ import type { ForkWorker } from '../worker-client';
 import type { VoiceHello, VoiceProblem, VoiceRequest, VoiceResultOf } from './protocol';
 
 /**
- * Talks to the voice's own process (worker.ts), through the app's process
- * client: started on the first request, stopped when the conversation is
- * over, when it takes too long, and when the person cancels.
+ * Conversa com o processo à parte da voz (worker.ts), pelo cliente de processos
+ * do app: ele inicia no primeiro pedido e é parado quando a conversa acaba,
+ * quando demora demais e quando a pessoa cancela.
  */
 
-/** How long each kind of request may take before the process is stopped. */
+/** Quanto tempo cada tipo de pedido pode levar antes de o processo ser parado. */
 export interface VoiceTimings {
   helloMs: number;
   loadMs: number;
@@ -17,10 +17,10 @@ export interface VoiceTimings {
 }
 
 const TIMINGS: VoiceTimings = {
-  // The first start loads the engine, and the antivirus may want to look at its file first.
+  // A primeira partida carrega o motor, e o antivírus pode querer olhar o arquivo dele antes.
   helloMs: 60_000,
   loadMs: 60_000,
-  // A minute of speech on a slow processor, with room to spare.
+  // Um minuto de fala num processador lento, com folga.
   transcribeMs: 120_000,
   unloadMs: 10_000,
 };
@@ -63,7 +63,7 @@ export class VoiceClient extends WorkerClient<VoiceRequest, VoiceProblem> {
     });
   }
 
-  /** The model file loaded, while the process lives. */
+  /** O arquivo de modelo carregado, enquanto o processo vive. */
   get loadedModel(): string | undefined {
     return this.model;
   }

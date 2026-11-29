@@ -7,12 +7,12 @@ import { t } from '@shared/textos';
 import { diagnosticsDir } from '../paths';
 
 /**
- * Keeps what a capture produced, so that when the text comes out wrong the
- * cause can be found. The reading is stored with what people wrote taken
- * out; the print is the only file that shows the real conversation.
+ * Guarda o que uma captura produziu, para que, quando o texto sair errado, dê
+ * para achar a causa. A leitura é guardada sem o que as pessoas escreveram; o
+ * print é o único arquivo que mostra a conversa de verdade.
  */
 
-/** Old captures are of no use once newer ones exist. */
+/** Capturas antigas não servem para nada quando já existem outras mais novas. */
 const KEEP = 20;
 
 const two = (value: number): string => String(value).padStart(2, '0');
@@ -28,11 +28,11 @@ export interface DiagnosticsInput {
   now: Date;
   png: Buffer | null;
   reading: Reading | null;
-  /** Anything else worth knowing: which screen, how long it took, what went wrong. */
+  /** O que mais valer a pena saber: qual tela, quanto tempo levou, o que deu errado. */
   facts: Record<string, unknown>;
 }
 
-/** Writes one capture's files and returns the folder they are in. */
+/** Escreve os arquivos de uma captura e devolve a pasta onde eles estão. */
 export async function writeDiagnostics({ now, png, reading, facts }: DiagnosticsInput): Promise<string> {
   const root = diagnosticsDir();
   const folder = join(root, folderName(now));
@@ -49,7 +49,7 @@ export async function writeDiagnostics({ now, png, reading, facts }: Diagnostics
   await writeFile(join(folder, 'LEIA-ME.txt'), `${t.pick.diagnosticsReadme}\n`, 'utf8');
   if (png) await writeFile(join(folder, 'captura.png'), png);
 
-  // Folder names sort by date, so the oldest come first.
+  // Os nomes das pastas seguem a ordem das datas, então as mais antigas vêm primeiro.
   const folders = (await readdir(root, { withFileTypes: true }))
     .filter((entry) => entry.isDirectory() && /^\d{4}-\d{2}-\d{2}_/.test(entry.name))
     .map((entry) => entry.name)

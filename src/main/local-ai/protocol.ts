@@ -1,20 +1,20 @@
 /**
- * What the app and the local AI's own process say to each other.
+ * O que o app e o processo à parte da IA local dizem um ao outro.
  *
- * The process runs the model (node-llama-cpp, which is llama.cpp) away from the
- * window: at the lowest priority, with half the cores, and only while it is
- * needed. Stopping it is how its memory comes back, and how a long answer is
- * cut short when the person comes back to the computer.
+ * O processo roda o modelo (node-llama-cpp, que é o llama.cpp) longe da janela:
+ * na prioridade mais baixa, com metade dos núcleos, e só enquanto é preciso.
+ * Pará-lo é como a memória dele volta, e como uma resposta longa é interrompida
+ * quando a pessoa volta ao computador.
  */
 
-/** The two models this process runs: one finds notes by meaning, the other judges pairs of notes for the gardener. The voice has a process of its own (../voice). */
+/** Os dois modelos que este processo roda: um acha notas pelo sentido, o outro julga pares de notas para o jardineiro. A voz tem um processo à parte (../voice). */
 export type LlamaPurpose = 'search' | 'gardener';
 
 /**
- * A JSON schema in the subset the engine turns into a grammar, so the answer
- * always has this shape: `enum`, `const`, `oneOf`, string `minLength`/`maxLength`,
- * list `minItems`/`maxItems`. Every property is always written (`required` is
- * not read), and the model never sees the `description`s.
+ * Um JSON schema no subconjunto que o motor transforma em gramática, para que a
+ * resposta tenha sempre este formato: `enum`, `const`, `oneOf`, `minLength`/`maxLength`
+ * de texto, `minItems`/`maxItems` de lista. Toda propriedade é sempre escrita
+ * (`required` não é lido), e o modelo nunca vê as `description`s.
  */
 export type AnswerSchema = Record<string, unknown>;
 
@@ -25,48 +25,48 @@ export type LocalAiRequest =
   | { kind: 'embed'; texts: string[] }
   | { kind: 'ask'; system: string; prompt: string; schema: AnswerSchema; maxTokens: number };
 
-/** Why a request failed, in a few words the app can turn into plain words for the person. */
+/** Por que um pedido falhou, em poucas palavras que o app pode transformar em palavras simples para a pessoa. */
 export type LocalAiProblem =
-  /** The engine's own files did not load: missing, blocked by the antivirus, or the C++ runtime is missing. */
+  /** Os próprios arquivos do motor não carregaram: faltam, o antivírus os bloqueou, ou falta o runtime de C++. */
   | 'missing-runtime'
-  /** Not enough memory for the model. */
+  /** Não há memória suficiente para o modelo. */
   | 'no-memory'
-  /** The model file is missing or is not a model the engine can read. */
+  /** O arquivo de modelo falta ou não é um modelo que o motor consegue ler. */
   | 'bad-file'
-  /** A question for a model that is not loaded. */
+  /** Uma pergunta para um modelo que não está carregado. */
   | 'not-loaded'
-  /** The process stopped on its own. */
+  /** O processo parou sozinho. */
   | 'crashed'
-  /** The process took too long and was stopped. */
+  /** O processo demorou demais e foi parado. */
   | 'timeout'
-  /** The app stopped it: the person came back, or the work was cancelled. */
+  /** O app o parou: a pessoa voltou, ou o trabalho foi cancelado. */
   | 'stopped';
 
 export interface LocalAiHello {
-  /** The node-llama-cpp version. */
+  /** A versão do node-llama-cpp. */
   engine: string;
-  /** How many cores it may use. */
+  /** Quantos núcleos ele pode usar. */
   threads: number;
-  /** Where the engine's own files were loaded from: its native part and the C++ runtime next to it. */
+  /** De onde os próprios arquivos do motor foram carregados: a parte nativa dele e o runtime de C++ ao lado. */
   loadedFrom: string[];
 }
 
 export interface Loaded {
   purpose: LlamaPurpose;
-  /** How long loading took. */
+  /** Quanto tempo levou para carregar. */
   seconds: number;
   contextSize: number;
 }
 
 export interface Embedded {
-  /** One vector per text, in the same order, each of length 1. */
+  /** Um vetor por texto, na mesma ordem, cada um de comprimento 1. */
   vectors: number[][];
 }
 
 export interface Answered {
-  /** The answer, already read as JSON and checked against the schema. */
+  /** A resposta, já lida como JSON e conferida contra o schema. */
   answer: unknown;
-  /** How many pieces of text (tokens) the answer took, and how long. */
+  /** Quantos pedaços de texto (tokens) a resposta levou, e quanto tempo. */
   tokens: number;
   seconds: number;
 }
@@ -81,7 +81,7 @@ export type ResultOf<R extends LocalAiRequest> = R extends { kind: 'hello' }
         ? Answered
         : null;
 
-/** A request on its way to the process, with the number its reply will carry. */
+/** Um pedido a caminho do processo, com o número que a resposta dele vai levar. */
 export type Envelope = { id: number } & LocalAiRequest;
 
 export type Reply = { id: number; ok: true; result: unknown } | { id: number; ok: false; problem: LocalAiProblem; detail?: string };

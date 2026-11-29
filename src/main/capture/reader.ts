@@ -4,7 +4,7 @@ import { app } from 'electron';
 import { ScreenReader } from './reader-client';
 import type { ReaderLaunch } from './reader-client';
 
-/** Where the reader is. `HARNESS_READER` (a JSON list) points the tests at a stand-in; an empty list means none. */
+/** Onde está o leitor. `HARNESS_READER` (lista JSON) leva os testes a um leitor de mentira; lista vazia é nenhum. */
 function findReader(): ReaderLaunch | null {
   const override = process.env['HARNESS_READER'];
   if (override) {

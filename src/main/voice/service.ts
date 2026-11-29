@@ -7,32 +7,32 @@ import type { ForkWorker } from '../worker-client';
 import { VoiceClient, VoiceError } from './client';
 
 /**
- * The voice in the main process: finds the speech model, keeps its process up
- * while a conversation goes on (loading takes a second or two), and lets it
- * go a little after. Nothing it hears is written anywhere.
+ * A voz no processo principal: acha o modelo de voz, mantém o processo dele de
+ * pé enquanto uma conversa continua (carregar leva um ou dois segundos), e o
+ * solta um pouco depois. Nada do que ela ouve é escrito em lugar nenhum.
  */
 
 export interface VoiceServiceOptions {
-  /** The speech model to use, as the local AI's files have it; null when there is none. */
+  /** O modelo de voz a usar, como os arquivos da IA local o têm; null quando não há nenhum. */
   model: () => Promise<{ path: string; bytes: number } | null>;
   fork: ForkWorker;
-  /** The short spoken sentence of "Testar" (resources/voz/teste.wav). */
+  /** A frase curta falada do "Testar" (resources/voz/teste.wav). */
   testClip: () => string;
-  /** Cores for turning speech into text. */
+  /** Núcleos para transformar fala em texto. */
   threads?: number;
-  /** How long the process stays up with nothing to hear. */
+  /** Quanto tempo o processo fica de pé sem nada para ouvir. */
   idleMs?: number;
-  /** Free memory, in bytes (the system's, by default). */
+  /** Memória livre, em bytes (a do sistema, por padrão). */
   freeBytes?: () => number;
   now?: () => Date;
 }
 
-/** Two minutes with nothing to hear, and the process (and its memory) goes. */
+/** Dois minutos sem nada para ouvir, e o processo (e a memória dele) vai embora. */
 const IDLE_MS = 2 * 60_000;
-/** Memory left for everything else while the model is loaded. */
+/** Memória que sobra para todo o resto enquanto o modelo está carregado. */
 const SPARE_BYTES = 1024 ** 3;
 
-/** Half the cores, from 2 to 4: the person is waiting, but the window must stay smooth. */
+/** Metade dos núcleos, de 2 a 4: a pessoa está esperando, mas a janela precisa continuar fluida. */
 export function voiceThreads(cores: number): number {
   return Math.max(2, Math.min(4, Math.floor(cores / 2)));
 }
@@ -49,7 +49,7 @@ export function createVoiceService(options: VoiceServiceOptions): VoiceService {
     idle.unref?.();
   }
 
-  /** The model loaded, once: the conversation's answers come one after another. Null when there is no speech model here. */
+  /** O modelo carregado, uma vez: as respostas da conversa vêm uma atrás da outra. Null quando não há modelo de voz aqui. */
   async function ready(signal: AbortSignal): Promise<{ seconds: number } | null> {
     const model = await options.model();
     if (!model) return null;
@@ -82,7 +82,7 @@ export function createVoiceService(options: VoiceServiceOptions): VoiceService {
       const stop = (): void => client.stop();
       signal.addEventListener('abort', stop, { once: true });
       try {
-        // Loaded afresh, so the time it takes is measured too.
+        // Carregado do zero, para que o tempo que isso leva também seja medido.
         client.stop();
         const loaded = await ready(signal);
         if (!loaded) return { at, ok: false, problem: 'bad-file' };
@@ -107,12 +107,12 @@ export function createVoiceService(options: VoiceServiceOptions): VoiceService {
 
 const rounded = (value: number): number => Math.round(value * 10) / 10;
 
-/** Why what was said did not become text. */
+/** Por que o que foi dito não virou texto. */
 function heardProblemOf(error: unknown): HeardProblem {
   return error instanceof VoiceError && error.problem === 'stopped' ? 'stopped' : problemOf(error);
 }
 
-/** What went wrong, in the few words the screens know. */
+/** O que deu errado, nas poucas palavras que as telas conhecem. */
 function problemOf(error: unknown): LocalAiEngineProblem {
   if (!(error instanceof VoiceError)) return 'crashed';
   switch (error.problem) {

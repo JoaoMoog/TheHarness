@@ -10,31 +10,31 @@ import { fileNameOf, noteFromFile, noteToFile } from '@shared/rules/brain-file';
 import { isMissing, patiently, replaceFile } from './store/files';
 
 /**
- * The second brain on this computer, in a folder a person can open:
+ * O Cérebro (o segundo cérebro) neste computador, numa pasta que a pessoa pode abrir:
  *
- *   cerebro/LEIA-ME.md                 what the folder is, and the notes in use (the app writes it)
- *   cerebro/notas/nt-…-limite-pix.md   one note per file: a header, then the note
- *   cerebro/diario/2026-11.jsonl       what changed, one JSON line per change, one file per month
- *   backups/cerebro-2026-11-25.jsonl   every note as the day started (the latest few days)
+ *   cerebro/LEIA-ME.md                 o que é a pasta e as notas em uso (o app escreve este arquivo)
+ *   cerebro/notas/nt-…-limite-pix.md   uma nota por arquivo: um cabeçalho e depois a nota
+ *   cerebro/diario/2026-11.jsonl       o que mudou, uma linha JSON por mudança, um arquivo por mês
+ *   backups/cerebro-2026-11-25.jsonl   todas as notas como estavam no começo do dia (só os últimos dias)
  *
- * The person may change the notes in any editor: the app hears it and takes
- * the change in, and does not write the file again just to tidy it. A file
- * the app cannot read is left alone and never written over, until the person
- * fixes it or removes it.
+ * A pessoa pode mudar as notas em qualquer editor: o app percebe a mudança e a
+ * incorpora, e não escreve o arquivo de novo só para arrumá-lo. Um arquivo que
+ * o app não consegue ler fica como está e nunca é sobrescrito, até a pessoa
+ * consertá-lo ou apagá-lo.
  */
 
 const NOTES = 'notas';
 const JOURNAL = 'diario';
 const BACKUP_DAYS = 14;
-/** A file being saved in an editor changes a few times in a row: the app looks once it is quiet. */
+/** Um arquivo sendo salvo num editor muda algumas vezes seguidas: o app olha quando ele sossega. */
 const SETTLE_MS = 800;
-/** The folder is looked at again this often anyway: a watcher can miss a change. */
+/** De qualquer jeito, a pasta é olhada de novo neste intervalo: quem vigia a pasta pode perder uma mudança. */
 const LOOK_AGAIN_MS = 30_000;
 
 export interface BrainFolderOptions {
-  /** The brain's folder. Created when missing. */
+  /** A pasta do Cérebro. É criada se não existir. */
   dir: string;
-  /** Where the copy of each day goes. */
+  /** Onde fica a cópia de cada dia. */
   backups: string;
   now?: () => Date;
   settleMs?: number;
@@ -42,11 +42,11 @@ export interface BrainFolderOptions {
 }
 
 interface Known {
-  /** The file's name, inside "notas". */
+  /** O nome do arquivo, dentro de "notas". */
   name: string;
-  /** What the file says, as the app last wrote or read it. */
+  /** O que o arquivo diz, como o app o escreveu ou leu da última vez. */
   hash: string;
-  /** What the app would write for the note the file holds: equal means the note did not change. */
+  /** O que o app escreveria para a nota que o arquivo guarda: se for igual, a nota não mudou. */
   same: string;
 }
 
@@ -66,19 +66,19 @@ export function createBrainFolder(options: BrainFolderOptions): BrainStore {
   const journalDir = join(options.dir, JOURNAL);
   const now = options.now ?? (() => new Date());
 
-  /** Each note's file, by the note's id. */
+  /** O arquivo de cada nota, pelo id da nota. */
   const files = new Map<string, Known>();
-  /** The note in each file, by the file's name. */
+  /** A nota em cada arquivo, pelo nome do arquivo. */
   const ids = new Map<string, string>();
-  /** Every note as it is now: the copy of each day is made from it. */
+  /** Todas as notas como estão agora: a cópia de cada dia sai daqui. */
   const current = new Map<string, BrainNoteFile>();
-  /** Files the app could not read, with what they said: a change to one is noticed. */
+  /** Arquivos que o app não conseguiu ler, com o que diziam: uma mudança num deles é percebida. */
   const unreadable = new Map<string, string>();
-  /** The pages the app wrote, as it wrote them. */
+  /** As páginas que o app escreveu, do jeito que as escreveu. */
   const pages = new Map<string, string>();
   let backedUp = '';
 
-  /** One thing at a time: a save and a look at the folder never cross. */
+  /** Uma coisa por vez: salvar e olhar a pasta nunca se cruzam. */
   let line: Promise<unknown> = Promise.resolve();
   function inLine<T>(work: () => Promise<T>): Promise<T> {
     const next = line.then(work, work);
@@ -86,7 +86,7 @@ export function createBrainFolder(options: BrainFolderOptions): BrainStore {
     return next;
   }
 
-  /** An id no other note has, for a file that copied another one's. */
+  /** Um id que nenhuma outra nota tem, para um arquivo que copiou o de outra. */
   function freshId(id: string, taken: ReadonlySet<string>): string {
     for (let count = 2; ; count++) {
       const candidate = `${id}-${count}`;
@@ -110,9 +110,9 @@ export function createBrainFolder(options: BrainFolderOptions): BrainStore {
   }
 
   /**
-   * Looks at every note's file: what is new or changed since the app last
-   * knew it, what is gone, and what cannot be read. A file moved or renamed
-   * keeps its note.
+   * Olha o arquivo de cada nota: o que é novo ou mudou desde a última vez que o
+   * app o viu, o que sumiu e o que não dá para ler. Um arquivo movido ou
+   * renomeado continua com a sua nota.
    */
   async function look(): Promise<BrainOutside> {
     const names = (await readdir(notesDir).catch(() => [] as string[])).filter(isNoteFile).sort();
@@ -148,11 +148,11 @@ export function createBrainFolder(options: BrainFolderOptions): BrainStore {
       unreadable.delete(name);
       let note = read.note;
       if (gone.has(note.id)) {
-        // The same note under another name.
+        // A mesma nota com outro nome.
         gone.delete(note.id);
       } else {
         const owner = files.get(note.id)?.name;
-        // Two files with one id: a note copied by hand. The copy becomes a note of its own.
+        // Dois arquivos com o mesmo id: uma nota copiada à mão. A cópia vira uma nota à parte.
         if (seen.has(note.id) || (owner !== undefined && owner !== name && present.has(owner))) note = { ...note, id: freshId(note.id, seen) };
       }
       seen.add(note.id);
@@ -163,7 +163,7 @@ export function createBrainFolder(options: BrainFolderOptions): BrainStore {
     return { notes: changed, removed: [...gone], unreadable: [...unreadable.keys()].sort() };
   }
 
-  /** The journal's lines from `since` on, newest first. A line that cannot be read is skipped. */
+  /** As linhas do diário a partir de `since`, das mais novas para as mais antigas. Uma linha ilegível é pulada. */
   async function readJournal(since: string): Promise<BrainEvent[]> {
     const months = (await readdir(journalDir).catch(() => [] as string[]))
       .filter((name) => /^\d{4}-\d{2}\.jsonl$/.test(name) && name.slice(0, 7) >= since.slice(0, 7))
@@ -177,7 +177,7 @@ export function createBrainFolder(options: BrainFolderOptions): BrainStore {
           const event: unknown = JSON.parse(line);
           if (isEvent(event) && event.at >= since) events.push(event);
         } catch {
-          // A line cut short (the computer went off while writing it): the rest is still good.
+          // Uma linha cortada (o computador desligou enquanto ela era escrita): o resto continua bom.
         }
       }
     }
@@ -191,7 +191,7 @@ export function createBrainFolder(options: BrainFolderOptions): BrainStore {
     for (const [month, lines] of byMonth) await patiently(() => appendFile(join(journalDir, `${month}.jsonl`), `${lines.join('\n')}\n`, 'utf8'));
   }
 
-  /** Takes the words out of the journal's lines that `drop` points at: what happened stays, what notes said does not. */
+  /** Tira as palavras das linhas do diário que `drop` aponta: o que aconteceu fica, o que as notas diziam sai. */
   async function withoutWordsWhere(drop: (event: BrainEvent) => boolean, months: string[]): Promise<void> {
     for (const month of months) {
       const path = join(journalDir, month);
@@ -215,12 +215,12 @@ export function createBrainFolder(options: BrainFolderOptions): BrainStore {
   const journalMonths = async (): Promise<string[]> =>
     (await readdir(journalDir).catch(() => [] as string[])).filter((name) => /^\d{4}-\d{2}\.jsonl$/.test(name));
 
-  /** Takes these notes' words out of the journal. */
+  /** Tira do diário as palavras destas notas. */
   async function forgetInJournal(gone: ReadonlySet<string>): Promise<void> {
     await withoutWordsWhere((event) => Boolean(event.noteId && gone.has(event.noteId)), await journalMonths());
   }
 
-  /** Once a day, every note as the day started; older days than the latest few are let go. */
+  /** Uma vez por dia, todas as notas como estavam no começo do dia; os dias além dos últimos são descartados. */
   async function keepToday(): Promise<void> {
     const today = dayOf(now());
     if (backedUp === today || current.size === 0) return;
@@ -256,9 +256,9 @@ export function createBrainFolder(options: BrainFolderOptions): BrainStore {
             continue;
           }
           let name = known?.name ?? fileNameOf(note);
-          // A file with that name that holds another note (made by hand): this one goes beside it.
+          // Um arquivo com esse nome que guarda outra nota (feito à mão): esta vai para o lado dele.
           if (!known && ids.has(name)) name = fileNameOf({ id: `${note.id}-${hashOf(note.id).slice(0, 6)}`, text: note.text });
-          // A file the app could not read is never written over.
+          // Um arquivo que o app não conseguiu ler nunca é sobrescrito.
           if (unreadable.has(name)) continue;
           await replaceFile(join(notesDir, name), text);
           know(note, name, text);
@@ -316,7 +316,7 @@ export function createBrainFolder(options: BrainFolderOptions): BrainStore {
         watcher = watchFolder(notesDir, soon);
         watcher.on('error', () => undefined);
       } catch {
-        // No watcher on this folder: looking again every so often covers it.
+        // Não há como vigiar esta pasta: olhar de novo de tempos em tempos dá conta.
       }
       const again = setInterval(lookNow, options.lookAgainMs ?? LOOK_AGAIN_MS);
       return () => {

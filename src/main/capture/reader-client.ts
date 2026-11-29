@@ -5,13 +5,13 @@ import { READ_DEFAULTS } from '@shared/capture/protocol';
 import type { ErrorReply, ReaderHello, Reading } from '@shared/capture/protocol';
 
 /**
- * Talks to the screen reader: a small separate program that looks at what is
- * under the mouse in another window. It only exists for Windows. When it is
- * missing, blocked or slow, every method here still answers, so a capture
- * always finishes (with the print, and without the text).
+ * Conversa com o leitor de tela: um programa pequeno e separado que olha o que
+ * está sob o mouse em outra janela. Ele só existe para Windows. Quando ele
+ * falta, está bloqueado ou lento, todos os métodos daqui ainda respondem, para
+ * que uma captura sempre termine (com o print, e sem o texto).
  */
 
-/** How long each step may take before the reader is given up on. */
+/** Quanto tempo cada passo pode levar antes de o app desistir do leitor. */
 export interface ReaderTimings {
   helloMs: number;
   wakeMs: number;
@@ -19,14 +19,14 @@ export interface ReaderTimings {
 }
 
 /**
- * The first start after the computer is turned on can take seconds (the system checks a program
- * it has not seen yet). A read may use the whole of `READ_DEFAULTS.budgetMs` and still needs
- * time to report back.
+ * A primeira partida depois que o computador é ligado pode levar segundos (o sistema operacional
+ * confere um programa que ainda não viu). Uma leitura pode usar todo o `READ_DEFAULTS.budgetMs` e
+ * ainda precisa de tempo para dar a resposta.
  */
 const TIMINGS: ReaderTimings = { helloMs: 8000, wakeMs: 3000, readMs: READ_DEFAULTS.budgetMs + 2500 };
-/** A reader that did not start is not tried again for this long, so a blocked one does not slow every capture. */
+/** Um leitor que não iniciou só é tentado de novo depois deste tempo, para um bloqueado não atrasar toda captura. */
 const RETRY_START_MS = 30_000;
-/** A reader that sends nonsense is not trusted with more. */
+/** Um leitor que manda bobagem não ganha confiança para mais que isto. */
 const MAX_LINE = 1_000_000;
 
 export interface ReaderLaunch {
@@ -43,12 +43,12 @@ export class ScreenReader {
   private sequence = 0;
   private lastError = '';
   private waking = false;
-  /** When a failed start may be tried again. */
+  /** Quando uma partida que falhou pode ser tentada de novo. */
   private notBefore = 0;
 
   private readonly timings: ReaderTimings;
 
-  /** `launch` is the program to run, or `null` where there is none. */
+  /** `launch` é o programa a rodar, ou `null` onde não há nenhum. */
   constructor(
     private readonly launch: ReaderLaunch | null,
     timings: Partial<ReaderTimings> = {},
@@ -56,17 +56,17 @@ export class ScreenReader {
     this.timings = { ...TIMINGS, ...timings };
   }
 
-  /** True when there is a reader to try. It may still turn out to be blocked. */
+  /** Verdadeiro quando há um leitor para tentar. Ele ainda pode se revelar bloqueado. */
   get installed(): boolean {
     return this.launch !== null;
   }
 
-  /** Why the last attempt failed, for the diagnostics. */
+  /** Por que a última tentativa falhou, para o diagnóstico. */
   get problem(): string {
     return this.lastError;
   }
 
-  /** Starts the reader if it is not running, and waits for it to say hello. */
+  /** Inicia o leitor se ele não estiver rodando, e espera ele dizer olá. */
   start(): Promise<ReaderHello | null> {
     if (!this.launch) return Promise.resolve(null);
     if (this.child && this.starting) return this.starting;
@@ -103,9 +103,9 @@ export class ScreenReader {
         this.lastError = error.message;
         settle(null);
       });
-      // A reader that dies takes its pipes with it, and a question that was on its way fails.
-      // That failure is answered where the question was asked. Without someone listening here,
-      // it would also be thrown at nobody, which stops the whole app.
+      // Um leitor que morre leva os pipes junto, e uma pergunta que estava a caminho falha.
+      // Essa falha é respondida onde a pergunta foi feita. Sem alguém escutando aqui, ela também
+      // seria lançada para ninguém, o que derruba o app inteiro.
       const noted = (error: Error): void => {
         this.lastError = error.message;
       };
@@ -116,7 +116,7 @@ export class ScreenReader {
         if (this.child === child) this.forget();
         settle(null);
       });
-      // Nothing is done with what it writes there, but an unread pipe would stall it.
+      // Nada é feito com o que ele escreve ali, mas um pipe sem leitura o travaria.
       child.stderr.on('data', (chunk: Buffer) => {
         this.lastError = chunk.toString('utf8').slice(0, 500);
       });
@@ -148,7 +148,7 @@ export class ScreenReader {
     return this.starting;
   }
 
-  /** Sends one command and waits for its answer. A reader that takes too long is stopped. */
+  /** Manda um comando e espera a resposta. Um leitor que demora demais é parado. */
   private async ask<T>(command: Record<string, unknown>, timeoutMs: number): Promise<T | ErrorReply> {
     const hello = await this.start();
     const child = this.child;
@@ -176,10 +176,11 @@ export class ScreenReader {
   }
 
   /**
-   * Asks the window under the mouse to get its contents ready to be read.
-   * Chat apps built on a browser only do that when asked, and it takes a
-   * moment, so this is called while the person aims. `skipPids` are the
-   * app's own windows, which by then cover the screen and are looked through.
+   * Pede à janela sob o mouse que deixe o seu conteúdo pronto para ser lido.
+   * Apps de chat feitos sobre um navegador só fazem isso quando alguém pede, e
+   * leva um momento, por isso isto é chamado enquanto a pessoa mira. `skipPids`
+   * são as janelas do próprio app, que nessa hora cobrem a tela, e o leitor
+   * olha através delas.
    */
   async wake(skipPids: number[] = []): Promise<void> {
     if (this.waking) return;
@@ -191,7 +192,7 @@ export class ScreenReader {
     }
   }
 
-  /** What is under the mouse right now. */
+  /** O que está sob o mouse agora mesmo. */
   read(skipPids: number[]): Promise<Reading> {
     return this.ask<Reading>({ cmd: 'read', at: 'cursor', skipPids, ...READ_DEFAULTS }, this.timings.readMs);
   }
