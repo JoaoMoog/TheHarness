@@ -1,38 +1,39 @@
 /**
- * The words the whole app is built on. Screens, rules and (later) the engine
- * share these types, so a change here is a change everywhere at once.
+ * As palavras sobre as quais o app inteiro é construído. Telas, regras e (mais
+ * tarde) o motor compartilham estes tipos, então uma mudança aqui é uma mudança
+ * em todo lugar ao mesmo tempo.
  */
 
-/* ------------------------------------------------------------ environments */
+/* --------------------------------------------------------------- ambientes */
 
 export type EnvironmentId = 'dev' | 'hml' | 'prod';
 
-/** The order a change travels in. Never reorder: rules rely on it. */
+/** A ordem que uma mudança percorre. Nunca mude a ordem: as regras dependem dela. */
 export const ENVIRONMENT_ORDER: readonly EnvironmentId[] = ['dev', 'hml', 'prod'];
 
-/* ----------------------------------------------------------------- systems */
+/* ---------------------------------------------------------------- sistemas */
 
-/** One repository on the computer and where its branches lead. */
+/** Um repositório no computador e para onde as branches dele levam. */
 export interface RepositoryDef {
   id: string;
   name: string;
   azureProject: string;
-  /** Where it is cloned on this computer; empty while it is not. */
+  /** Onde ele está clonado neste computador; vazio enquanto não estiver. */
   localPath: string;
-  /** The branch checked out there, as last seen. */
+  /** A branch em uso lá, como foi vista da última vez. */
   localBranch?: string;
-  /** When the code there was last brought from the server (git fetch or pull). */
+  /** Quando o código de lá foi trazido do servidor pela última vez (git fetch ou pull). */
   fetchedAt?: string;
-  /** The address of the repository in Azure, used to recognize its clones. */
+  /** O endereço do repositório no Azure, usado para reconhecer os clones dele. */
   remoteUrl?: string;
-  /** The branch a task branch is created from. */
+  /** A branch a partir da qual a branch de uma tarefa é criada. */
   baseBranch: string;
   environmentBranches: Record<EnvironmentId, string>;
 }
 
 /**
- * A product the person works on (for example a payments portal). Its cards,
- * its code and its pipelines may each live in a different Azure project.
+ * Um produto em que a pessoa trabalha (por exemplo, um portal de pagamentos). Os
+ * cards, o código e as pipelines dele podem estar cada um num projeto diferente do Azure.
  */
 export interface SystemDef {
   id: string;
@@ -42,11 +43,11 @@ export interface SystemDef {
   pipelines: { azureProject: string };
   repositoryIds: string[];
   pipelineIds: string[];
-  /** Whether the AI may read this system's code. Off until the person says so: a client's contract may forbid it. */
+  /** Se a IA pode ler o código deste sistema. Desligado até a pessoa permitir: o contrato de um cliente pode proibir. */
   aiAllowed: boolean;
 }
 
-/* ------------------------------------------------------------------- tasks */
+/* ----------------------------------------------------------------- tarefas */
 
 export type TaskStage = 'todo' | 'doing' | 'homologation' | 'ready' | 'done';
 
@@ -74,14 +75,14 @@ export type ClientValidation = 'not-sent' | 'waiting' | 'approved' | 'rejected';
 export interface TaskRepository {
   repositoryId: string;
   branch: string;
-  /** Saved on the computer but not yet sent to the server. */
+  /** Gravadas no computador, mas ainda não enviadas ao servidor. */
   unsentChanges: number;
   changedFiles: number;
 }
 
 export interface Promotion {
   status: PromotionStatus;
-  /** ISO date-time, present when the person booked a time for it. */
+  /** Data e hora ISO, presente quando a pessoa marcou um horário para ela. */
   scheduledFor?: string;
   pullRequestId?: number;
   updatedAt?: string;
@@ -103,24 +104,24 @@ export interface HistoryEntry {
 
 export interface Task {
   id: string;
-  /** The card number in Azure Boards. Absent while the task only exists on this computer. */
+  /** O número do card no Azure Boards. Ausente enquanto a tarefa só existe neste computador. */
   cardId?: number;
   title: string;
-  /** Absent when the person has not said which system it belongs to. */
+  /** Ausente quando a pessoa não disse a qual sistema ela pertence. */
   systemId?: string;
-  /** Who asked for it, when that was written down. */
+  /** Quem pediu, quando isso foi anotado. */
   requestedBy?: string;
-  /** Plain-language description, as written on the card. */
+  /** A descrição em linguagem simples, como está escrita no card. */
   summary: string;
   acceptance: string[];
-  /** 1 is the most urgent. */
+  /** 1 é a mais urgente. */
   priority: 1 | 2 | 3;
-  /** ISO date (no time). */
+  /** Data ISO (sem hora). */
   dueOn?: string;
   stage: TaskStage;
   /**
-   * Where the person stopped. `cardHeld`: said in a Conversa still open, its
-   * comment on the card waits for the Conversa to end (so "Desfazer" is exact).
+   * Onde a pessoa parou. `cardHeld`: dito numa Conversa ainda aberta, o comentário
+   * dele no card espera a Conversa terminar (assim o "Desfazer" é exato).
    */
   stoppedAt?: { note: string; at: string; cardHeld?: true };
   lastActivityAt: string;
@@ -129,75 +130,75 @@ export interface Task {
   promotions: Record<EnvironmentId, Promotion>;
   clientValidation: ClientValidation;
   clientValidationSince?: string;
-  /** Changes that belong to someone else's task and ended up in this branch. */
+  /** Mudanças que pertencem à tarefa de outra pessoa e acabaram nesta branch. */
   mixedChanges?: { count: number; author: string };
   documents: TaskDocument[];
   history: HistoryEntry[];
-  /** The card in Azure, as last read. Present when the task follows a card. */
+  /** O card no Azure, como foi lido da última vez. Presente quando a tarefa segue um card. */
   card?: CardInfo;
   /**
-   * A card being created for the task: written down before Azure is asked,
-   * so a creation cut short (the app closed, the network fell) is looked for
-   * and linked, never made twice.
+   * Um card sendo criado para a tarefa: anotado antes de pedir ao Azure, para
+   * que uma criação interrompida (o app fechou, a rede caiu) seja procurada e
+   * ligada, nunca feita duas vezes.
    */
   cardCreation?: { startedAt: string; project: string; title: string };
-  /** What the AI found when it read the request against the code. */
+  /** O que a IA achou quando leu o pedido comparando com o código. */
   prevalidation?: Prevalidation;
-  /** The request the task came from, and how it was made. Absent for tasks older than 0.5.0 and for cards. */
+  /** O pedido de onde a tarefa veio, e como ela foi feita. Ausente nas tarefas anteriores à 0.5.0 e nos cards. */
   origin?: TaskOrigin;
-  /** What still has to reach the task's card in Azure, and what already did. */
+  /** O que ainda precisa chegar ao card da tarefa no Azure, e o que já chegou. */
   board?: CardSync;
 }
 
-/* -------------------------------------------------------------- right now */
+/* ------------------------------------------------------------------ agora */
 
-/** How a task became the one the person is on: a click, or the branch they checked out. */
+/** Como uma tarefa virou aquela em que a pessoa está: um clique, ou a branch em que ela fez checkout. */
 export type FocusHow = 'click' | 'branch';
 
 /**
- * The one task the person is on. Nothing is timed: it only says what the
- * person is doing, so the app (and the card) can keep up without a click.
+ * A única tarefa em que a pessoa está. Nada é cronometrado: isto só diz o que a
+ * pessoa está fazendo, para o app (e o card) acompanharem sem um clique.
  */
 export interface Focus {
   taskId: string;
-  /** When it became the one. */
+  /** Quando ela passou a ser a atual. */
   since: string;
   how: FocusHow;
 }
 
 /**
- * What the app writes on the person's own card, written down before it is
- * sent: a change cut short (the app closed, the network fell) is finished
- * later, and never made twice.
+ * O que o app escreve no card da própria pessoa, anotado antes de ser enviado:
+ * uma mudança interrompida (o app fechou, a rede caiu) é terminada depois, e
+ * nunca feita duas vezes.
  */
 export interface CardSync {
-  /** A change of state still to be made. `state` is absent when starting: the card's own "in progress" state is used. */
+  /** Uma mudança de estado por fazer. `state` fica ausente ao começar: vale o estado "em andamento" do próprio card. */
   move?: { why: 'start' | 'done' | 'undo'; from: string; state?: string; at: string };
-  /** The last state the app set by itself, so "Desfazer" can take it back while the card is still there. */
+  /** O último estado que o app definiu sozinho, para o "Desfazer" voltar atrás enquanto o card ainda estiver lá. */
   moved?: { from: string; to: string; at: string };
-  /** "Onde parei" as comments on the card: one a day, the latest days only. */
+  /** "Onde parei" como comentários no card: um por dia, só dos últimos dias. */
   notes?: CardNote[];
-  /** The last time Azure refused, in its own words. Cleared when the same thing works. */
+  /** A última vez que o Azure recusou, nas palavras dele. Some quando a mesma coisa dá certo. */
   problem?: { what: 'move' | 'note'; said: string; at: string };
 }
 
-/** One day of "onde parei" on the card: a single comment, made once and then changed. */
+/** Um dia de "onde parei" no card: um único comentário, feito uma vez e depois alterado. */
 export interface CardNote {
-  /** The local day, "2026-11-25". */
+  /** O dia local, "2026-11-25". */
   day: string;
-  /** The comment's number in Azure, once it exists. */
+  /** O número do comentário no Azure, depois que ele existe. */
   id?: number;
   lines: Array<{ at: string; note: string }>;
-  /** How many of the lines the comment on the card already shows. */
+  /** Quantas das linhas o comentário no card já mostra. */
   sent: number;
 }
 
-/** Why a pre-validation did not start on its own, said on the task until it does. */
+/** Por que uma pré-validação não começou sozinha, dito na tarefa até ela começar. */
 export type PrevalidationWait = 'system' | 'not-allowed' | 'no-code' | 'daily-limit' | 'ai-off';
 
 /**
- * Where a task came from. The request is kept as it was, with its prints, so
- * they stay with the task and "Desfazer" can put the request back exactly.
+ * De onde uma tarefa veio. O pedido é guardado como estava, com os prints, para
+ * que eles fiquem com a tarefa e o "Desfazer" possa devolver o pedido exatamente.
  */
 export interface TaskOrigin {
   request: {
@@ -208,41 +209,41 @@ export interface TaskOrigin {
     receivedAt: string;
     systemId?: string;
     images?: CapturedImage[];
-    /** The chat messages it was made of, so the same message is not filed twice. */
+    /** As mensagens do chat de que ele foi feito, para a mesma mensagem não ser registrada duas vezes. */
     messageIds?: string[];
   };
-  /** Who wrote the title, description and the rest: the AI, simple rules, or the person. */
+  /** Quem escreveu o título, a descrição e o resto: a IA, regras simples ou a pessoa. */
   draftBy: 'ai' | 'rules' | 'person';
-  /** Made by Automático, with no click. */
+  /** Feita pelo Automático, sem clique. */
   automatic: boolean;
   createdAt: string;
   waiting?: PrevalidationWait;
 }
 
-/** Where a card is, whatever its process calls the state. */
+/** Onde um card está, seja qual for o nome que o processo dele dá ao estado. */
 export type CardCategory = 'proposed' | 'in-progress' | 'resolved' | 'completed' | 'removed';
 
 export interface CardInfo {
   url: string;
-  /** The state's name, as Azure shows it ("Active", "Em andamento"…). */
+  /** O nome do estado, como o Azure mostra ("Active", "Em andamento"…). */
   state: string;
   category: CardCategory;
   /** "User Story", "Product Backlog Item", "Bug"… */
   type: string;
-  /** Azure's revision number, to notice a change. */
+  /** O número de revisão do Azure, para perceber uma mudança. */
   rev?: number;
-  /** When the card first came in; present until the person has seen it. */
+  /** Quando o card chegou pela primeira vez; presente até a pessoa vê-lo. */
   arrivedAt?: string;
 }
 
-/* ------------------------------------------------------------------- inbox */
+/* -------------------------------------------------------- Caixa de entrada */
 
-/** Where a request came from. `conversation`: said in a Conversa (an older version reads it as `other`). */
+/** De onde um pedido veio. `conversation`: dito numa Conversa (uma versão mais antiga lê isso como `other`). */
 export type InboxSource = 'teams' | 'meeting' | 'other' | 'conversation';
 
 /**
- * The piece of the screen a request was picked from. `src` is something an
- * image element can show: a file served by the app, or a data URL in the sample.
+ * O pedaço da tela de onde um pedido foi pego. `src` é algo que um elemento de imagem
+ * consegue mostrar: um arquivo servido pelo app, ou uma data URL nos dados de exemplo.
  */
 export interface CapturedImage {
   src: string;
@@ -256,47 +257,47 @@ export interface TaskDraft {
   acceptance: string[];
   systemId?: string;
   dueOn?: string;
-  /** 1 is the most urgent. Left out, the task is created as normal priority. */
+  /** 1 é a mais urgente. Se ficar de fora, a tarefa é criada com prioridade normal. */
   priority?: 1 | 2 | 3;
 }
 
 export interface InboxItem {
   id: string;
   text: string;
-  /** Who asked. Optional, so a request can be jotted down in a hurry. */
+  /** Quem pediu. Opcional, para um pedido poder ser anotado às pressas. */
   from?: string;
   source: InboxSource;
   receivedAt: string;
   systemId?: string;
-  /** Filled in when the organizer agent has already read the request. */
+  /** Preenchido quando o agente organizador já leu o pedido. */
   suggestion?: TaskDraft;
-  /** Present when the request was picked from the screen. */
+  /** Presente quando o pedido foi pego da tela. */
   images?: CapturedImage[];
-  /** The chat messages it was made of, when the reader recognized them. */
+  /** As mensagens do chat de que ele foi feito, quando o leitor as reconheceu. */
   messageIds?: string[];
-  /** Present while the app is turning it into a task, or when it decided not to. */
+  /** Presente enquanto o app o transforma numa tarefa, ou quando decidiu não fazer isso. */
   auto?: InboxAuto;
 }
 
-/** Where the app is with a request it is turning into a task by itself. */
+/** Em que pé o app está com um pedido que ele está transformando sozinho numa tarefa. */
 export type InboxAutoStep = 'queued' | 'organizing' | 'not-a-request' | 'failed';
 
 export interface InboxAuto {
   step: InboxAutoStep;
-  /** `click`: the person asked for a task. `auto`: Automático took it on its own. */
+  /** `click`: a pessoa pediu uma tarefa. `auto`: o Automático pegou o pedido por conta própria. */
   trigger: 'auto' | 'click';
-  /** In plain words: why it is not a request, or what went wrong. */
+  /** Em palavras simples: por que não é um pedido, ou o que deu errado. */
   why?: string;
   attempts: number;
   at: string;
 }
 
-/* ---------------------------------------------------------------- follow-ups */
+/* ---------------------------------------------------------------- pendências */
 
 /**
- * Something still to do on a task ("pendência"): usually an adjustment
- * somebody asked for while the task was already under way. It starts life as
- * a request and keeps the same id, so moving it back is an exact undo.
+ * Algo que ainda falta fazer numa tarefa ("pendência"): em geral, um ajuste que
+ * alguém pediu quando a tarefa já estava em andamento. Ela nasce como pedido e
+ * mantém o mesmo id, então levá-la de volta é um desfazer exato.
  */
 export interface PendingItem {
   id: string;
@@ -306,42 +307,42 @@ export interface PendingItem {
   source: InboxSource;
   createdAt: string;
   images?: CapturedImage[];
-  /** The chat messages it was made of, so the same message is not filed twice. */
+  /** As mensagens do chat de que ela foi feita, para a mesma mensagem não ser registrada duas vezes. */
   messageIds?: string[];
-  /** Present once the person ticked it off. */
+  /** Presente depois que a pessoa a marcou como feita. */
   doneAt?: string;
 }
 
-/* ------------------------------------------------------------ conversation */
+/* ---------------------------------------------------------------- Conversa */
 
 /**
- * What a question of the Conversa is about. The app's rules choose them, by
- * the time of the day; only a follow-up comes from the AI.
+ * Sobre o que é uma pergunta da Conversa. As regras do app escolhem as perguntas,
+ * pelo horário do dia; só a pergunta de volta vem da IA.
  */
 export type QuestionKind =
-  /** A card that just arrived: start with it? */
+  /** Um card que acabou de chegar: começar por ele? */
   | 'new-card'
-  /** "Por onde começo?": start with this task? */
+  /** "Por onde começo?": começar por esta tarefa? */
   | 'start'
-  /** A task due today: how is it going? */
+  /** Uma tarefa com prazo para hoje: como está indo? */
   | 'due'
-  /** Questions from the pre-validation, still to send to whoever asked. */
+  /** Perguntas da pré-validação, ainda por enviar a quem pediu. */
   | 'questions'
-  /** The open follow-ups of a task: was any of them solved? */
+  /** As pendências abertas de uma tarefa: alguma delas foi resolvida? */
   | 'pending'
-  /** Where the person stopped on a task. */
+  /** Onde a pessoa parou numa tarefa. */
   | 'stopped'
-  /** Always the last one: anything else, a new request? */
+  /** Sempre a última: mais alguma coisa, um pedido novo? */
   | 'news'
-  /** The AI's question back, when something essential was missing. */
+  /** A pergunta de volta da IA, quando faltou algo essencial. */
   | 'follow-up';
 
 export interface Question {
   id: string;
   kind: QuestionKind;
-  /** Only task titles and card numbers: never a meeting's name. */
+  /** Só títulos de tarefas e números de cards: nunca o nome de uma reunião. */
   text: string;
-  /** "Sim" or "não" are enough, or it takes words. */
+  /** Basta "sim" ou "não", ou a resposta precisa de palavras. */
   expects: 'yes-no' | 'text';
   taskId?: string;
   pendingIds?: string[];
@@ -349,12 +350,12 @@ export interface Question {
 }
 
 /**
- * How an answer is being understood: by the rules alone, waiting its turn for
- * the AI, being read by it, done, failed, or with no AI to read it.
+ * Como uma resposta está sendo entendida: só pelas regras, esperando a vez na IA,
+ * sendo lida por ela, pronta, com falha, ou sem IA para lê-la.
  */
 export type TurnReading = 'rules' | 'waiting' | 'reading' | 'done' | 'failed' | 'no-ai';
 
-/** One question and what the person said, by voice or typed. */
+/** Uma pergunta e o que a pessoa disse, por voz ou digitando. */
 export interface Turn {
   id: string;
   question: Question;
@@ -363,11 +364,11 @@ export interface Turn {
   /** "Pular". */
   skipped?: true;
   reading?: TurnReading;
-  /** What the AI understood, in one short sentence ("Entendi: …"). */
+  /** O que a IA entendeu, numa frase curta ("Entendi: …"). */
   heard?: string;
 }
 
-/** One change the Conversa can make, from a closed list. */
+/** Uma mudança que a Conversa pode fazer, de uma lista fechada. */
 export type ConversationUpdate =
   | { kind: 'stopped'; taskId: string; text: string }
   | { kind: 'focus'; taskId: string }
@@ -383,24 +384,24 @@ export type ConversationUpdate =
 
 export type ConversationUpdateKind = ConversationUpdate['kind'];
 
-/** Why the app did not make a change the Conversa asked for. Said in plain words, with "Abrir no Azure" when the card owns it. */
+/** Por que o app não fez uma mudança pedida pela Conversa. Dito em palavras simples, com "Abrir no Azure" quando o card manda. */
 export type ChangeRefusal =
-  /** The task is done, or no longer exists. */
+  /** A tarefa está feita, ou não existe mais. */
   | 'task-gone'
-  /** The follow-up is not one of the task's. */
+  /** A pendência não é desta tarefa. */
   | 'unknown-pending'
-  /** Due date and urgency of a task with a card are the card's, in Azure. */
+  /** O prazo e a urgência de uma tarefa com card são do card, no Azure. */
   | 'card-owns-it'
-  /** The same request is already in the inbox. */
+  /** O mesmo pedido já está na Caixa de entrada. */
   | 'already-there'
-  /** Nothing to do: it is already so. */
+  /** Nada a fazer: já está assim. */
   | 'nothing-to-do'
-  /** The second brain's judge would not keep it. */
+  /** O juiz do segundo cérebro não quis guardar. */
   | 'judge'
-  /** More changes than one answer can make. */
+  /** Mais mudanças do que uma resposta pode fazer. */
   | 'too-many';
 
-/** What it takes to put a change back, while the Conversa is open. */
+/** O que é preciso para desfazer uma mudança, enquanto a Conversa está aberta. */
 export type ChangeUndo =
   | { kind: 'stopped'; taskId: string; before?: { note: string; at: string }; written: string }
   | { kind: 'focus'; before?: Focus; taskId: string; stageBefore: TaskStage; cardMoved: boolean }
@@ -417,9 +418,9 @@ export interface ConversationChange {
   id: string;
   turnId: string;
   update: ConversationUpdate;
-  /** Understood by the rules ("sim" to a new card) or by the AI. */
+  /** Entendida pelas regras ("sim" a um card novo) ou pela IA. */
   by: 'rules' | 'ai';
-  /** Made; waiting for the person's click (concluding); clicked; refused; or undone. */
+  /** Feita; esperando o clique da pessoa (ao concluir); clicada; recusada; ou desfeita. */
   state: 'applied' | 'proposed' | 'accepted' | 'refused' | 'undone';
   refused?: ChangeRefusal;
   undo?: ChangeUndo;
@@ -427,32 +428,32 @@ export interface ConversationChange {
 }
 
 /**
- * A Conversa the person opened. Kept only in memory: never in the data file,
- * the diagnostics or the error log. What it changed is kept where it belongs
- * (the task, the follow-ups, the inbox, the second brain).
+ * Uma Conversa que a pessoa abriu. Guardada só na memória: nunca no arquivo de
+ * dados, no diagnóstico ou no log de erros. O que ela mudou fica guardado onde
+ * deve ficar (a tarefa, as pendências, a Caixa de entrada, o segundo cérebro).
  */
 export interface Conversation {
   id: string;
   startedAt: string;
   turns: Turn[];
-  /** The turn on the screen, while a question waits for its answer. */
+  /** A rodada que está na tela, enquanto uma pergunta espera a resposta. */
   current?: string;
-  /** Questions still to ask, in order. */
+  /** As perguntas que ainda faltam fazer, em ordem. */
   next: Question[];
   changes: ConversationChange[];
-  /** AI credits the Conversa used. They count in the month, never in Automático's day. */
+  /** Os créditos de IA que a Conversa usou. Eles contam no mês, nunca no dia do Automático. */
   credits: number;
   endedAt?: string;
 }
 
-/* ---------------------------------------------------------- pre-validation */
+/* ----------------------------------------------------------- pré-validação */
 
-/** Where a finding goes on the screen. */
+/** Onde um achado fica na tela. */
 export type FindingSection = 'where' | 'changes' | 'questions' | 'risks';
 
 /**
- * What the person said about a finding. `wrong` and `answered` carry the
- * person's own words, which become a note in the second brain.
+ * O que a pessoa disse sobre um achado. `wrong` e `answered` levam as palavras
+ * da própria pessoa, que viram uma nota no segundo cérebro.
  */
 export type FindingVerdict =
   | { kind: 'right' }
@@ -464,18 +465,18 @@ export interface Finding {
   id: string;
   section: FindingSection;
   text: string;
-  /** For "where": the repository and the file or folder. */
+  /** Para "where": o repositório e o arquivo ou a pasta. */
   repository?: string;
   path?: string;
   verdict?: FindingVerdict;
-  /** The note the person's words became. */
+  /** A nota que as palavras da pessoa viraram. */
   noteId?: string;
 }
 
-/** `queued`: Automático will start it when the one before it is done. */
+/** `queued`: o Automático vai começá-la quando a anterior terminar. */
 export type PrevalidationStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled' | 'interrupted' | 'stale';
 
-/** Why a pre-validation did not finish. Said in plain words. */
+/** Por que uma pré-validação não terminou. Dito em palavras simples. */
 export type PrevalidationProblem =
   | 'not-allowed'
   | 'no-code'
@@ -487,144 +488,144 @@ export type PrevalidationProblem =
   | 'unexpected';
 
 export interface Prevalidation {
-  /** The run this result belongs to; a newer run replaces it. */
+  /** A execução a que este resultado pertence; uma execução mais nova o substitui. */
   runId: string;
   status: PrevalidationStatus;
   startedAt: string;
   finishedAt?: string;
-  /** While running: what it is reading now. */
+  /** Durante a execução: o que ela está lendo agora. */
   progress?: string;
   understanding?: string;
   size?: 'small' | 'medium' | 'large';
   sizeWhy?: string;
   confidence?: 'low' | 'medium' | 'high';
   findings: Finding[];
-  /** The notes from the second brain that went with the request. */
+  /** As notas do segundo cérebro que foram junto com o pedido. */
   usedNoteIds: string[];
-  /** Finished tasks like this one that went with the request. */
+  /** As tarefas terminadas parecidas com esta que foram junto com o pedido. */
   similarTaskIds?: string[];
-  /** AI credits it used. */
+  /** Os créditos de IA que ela usou. */
   credits?: number;
   model?: string;
-  /** Which code was read: the branch, and when it was last brought from the server. */
+  /** Qual código foi lido: a branch, e quando ela foi trazida do servidor pela última vez. */
   codeRead: Array<{ repository: string; branch: string; fetchedAt?: string }>;
   problem?: PrevalidationProblem;
-  /** Started by Automático; its credits count against the daily limit. */
+  /** Começada pelo Automático; os créditos dela contam no limite do dia. */
   automatic?: boolean;
 }
 
-/* ------------------------------------------------------------ second brain */
+/* --------------------------------------------------------- segundo cérebro */
 
-/** What a note says. */
+/** O que uma nota diz. */
 export type NoteKind =
-  /** Where to change things for a kind of request: a repository, a file, a folder. */
+  /** Onde mexer para um tipo de pedido: um repositório, um arquivo, uma pasta. */
   | 'where'
-  /** A rule of the system or of the business. */
+  /** Uma regra do sistema ou do negócio. */
   | 'how-it-works'
-  /** How to test, release, or ask for something. */
+  /** Como testar, liberar ou pedir alguma coisa. */
   | 'how-to'
-  /** A known trap. */
+  /** Uma armadilha conhecida. */
   | 'careful'
-  /** Who takes care of what. Only about work. */
+  /** Quem cuida do quê. Só sobre trabalho. */
   | 'who'
-  /** How the person, or the client, likes things done. */
+  /** Como a pessoa, ou o cliente, gosta que as coisas sejam feitas. */
   | 'preference';
 
 /**
- * Where a note came from. How far it can be trusted depends on this, never on
- * how sure its words sound.
+ * De onde uma nota veio. O quanto dá para confiar nela depende disso, nunca de
+ * quão seguras as palavras dela parecem.
  */
 export type NoteSourceKind =
-  /** Written by hand in the app ("Ensinar algo novo"). */
+  /** Escrita à mão no app ("Ensinar algo novo"). */
   | 'taught'
-  /** "Não é isso" on a finding of a pre-validation. */
+  /** "Não é isso" num achado de uma pré-validação. */
   | 'correction'
-  /** The answer to one of the AI's questions. */
+  /** A resposta a uma das perguntas da IA. */
   | 'answer'
-  /** The person changed what the AI drafted: the system of a task, who asked for it. */
+  /** A pessoa mudou o que a IA rascunhou: o sistema de uma tarefa, quem pediu. */
   | 'edit'
-  /** The person wrote or changed the note's file, outside the app. */
+  /** A pessoa escreveu ou mudou o arquivo da nota, fora do app. */
   | 'file'
-  /** The AI found it while reading the code. */
+  /** A IA achou isso lendo o código. */
   | 'code'
-  /** Someone else said it in a message. */
+  /** Outra pessoa disse isso numa mensagem. */
   | 'message'
-  /** The person said it in a Conversa (spoken or typed): the microphone may have caught someone else. */
+  /** A pessoa disse isso numa Conversa (falando ou digitando): o microfone pode ter pegado outra pessoa. */
   | 'conversation';
 
 export interface NoteSource {
   kind: NoteSourceKind;
-  /** Who said it, for a note that came in a message. */
+  /** Quem disse, para uma nota que veio numa mensagem. */
   by?: string;
-  /** The task it came from. */
+  /** A tarefa de onde ela veio. */
   taskId?: string;
   findingId?: string;
-  /** What the AI had said, for a note that corrects it. */
+  /** O que a IA tinha dito, para uma nota que a corrige. */
   said?: string;
 }
 
-/** How far a note can be trusted: never more than its source allows, until the person confirms it. */
+/** O quanto dá para confiar numa nota: nunca mais do que a origem dela permite, até a pessoa confirmá-la. */
 export type NoteTrust = 'high' | 'medium' | 'low';
 
 /**
- * Only an `active` note goes with requests. `review` waits for the person (two
- * notes disagree, or a file it names is gone); `archived` was not used for a
- * long time; `replaced` gave its place to a newer note. None is lost.
+ * Só uma nota `active` vai junto com os pedidos. `review` espera pela pessoa (duas
+ * notas discordam, ou um arquivo que ela cita sumiu); `archived` não foi usada por
+ * muito tempo; `replaced` cedeu o lugar a uma nota mais nova. Nenhuma se perde.
  */
 export type NoteStatus = 'active' | 'review' | 'archived' | 'replaced';
 
-/** Why a note waits for the person. */
+/** Por que uma nota espera pela pessoa. */
 /**
- * Why a note waits for the person: it disagrees with another (and, when the
- * local AI looked at both, its reason in its own words), or a file it names is
- * gone.
+ * Por que uma nota espera pela pessoa: ela discorda de outra (e, quando a IA
+ * local olhou as duas, o motivo dela, nas próprias palavras), ou um arquivo que
+ * ela cita sumiu.
  */
 export type NoteReview = { why: 'conflict'; with: string; ai?: string } | { why: 'missing-path'; path: string };
 
 /**
- * Something the second brain knows: taught by the person, corrected by them,
- * found by the AI in the code, or said by someone in a message. Kept on this
- * computer; only the notes that match a request go with it to the AI.
+ * Algo que o segundo cérebro sabe: ensinado pela pessoa, corrigido por ela,
+ * achado pela IA no código, ou dito por alguém numa mensagem. Guardado neste
+ * computador; só as notas que combinam com um pedido vão com ele para a IA.
  */
 export interface BrainNote {
   id: string;
   text: string;
   kind: NoteKind;
   systemId?: string;
-  /** Repositories the note is about (ids of `RepositoryDef`). */
+  /** Os repositórios de que a nota trata (ids de `RepositoryDef`). */
   repositoryIds: string[];
-  /** Files or folders the note is about, relative to the repository. */
+  /** Os arquivos ou pastas de que a nota trata, relativos ao repositório. */
   paths: string[];
   source: NoteSource;
   trust: NoteTrust;
   status: NoteStatus;
   review?: NoteReview;
-  /** The note that took this one's place. */
+  /** A nota que tomou o lugar desta. */
   replacedBy?: string;
   createdAt: string;
   updatedAt: string;
-  /** What the note's file says that the app does not use: written back as it was. */
+  /** O que o arquivo da nota diz e o app não usa: escrito de volta como estava. */
   extra?: Record<string, string>;
-  /* What follows changes all the time: it is kept with the app's data, not in the note's file. */
-  /** How many requests it went with. */
+  /* O que vem a seguir muda o tempo todo: fica guardado com os dados do app, não no arquivo da nota. */
+  /** Com quantos pedidos ela foi junto. */
   uses: number;
   lastUsedAt?: string;
-  /** The last time it was found to still hold: its files are there, or it went with a request nobody corrected. */
+  /** A última vez em que se viu que ela ainda vale: os arquivos estão lá, ou ela foi com um pedido que ninguém corrigiu. */
   checkedAt?: string;
-  /** Uses in a row nobody corrected, for a note not yet trusted: three of them lift it. */
+  /** Usos seguidos que ninguém corrigiu, para uma nota que ainda não tem confiança: três deles a fazem subir. */
   goodUses?: number;
   /**
-   * Notes kept apart from this one (by id): the person undid what the gardener
-   * did to the two, or said both hold. The gardener never makes them one again,
-   * nor sets them against each other.
+   * As notas mantidas separadas desta (por id): a pessoa desfez o que o jardineiro
+   * fez com as duas, ou disse que as duas valem. O jardineiro nunca mais as junta
+   * numa só, nem as põe uma contra a outra.
    */
   apart?: string[];
 }
 
-/** What of a note goes in its file: everything but what the app keeps about it on the side. */
+/** O que de uma nota vai no arquivo dela: tudo, menos o que o app guarda sobre ela à parte. */
 export type BrainNoteFile = Omit<BrainNote, 'uses' | 'lastUsedAt' | 'checkedAt' | 'goodUses' | 'apart'>;
 
-/** What happened to a note. */
+/** O que aconteceu com uma nota. */
 export type BrainAction =
   | 'added'
   | 'merged'
@@ -639,32 +640,32 @@ export type BrainAction =
   | 'discarded'
   | 'undone';
 
-/** Who changed the second brain: the person, or one of its agents. */
+/** Quem mudou o segundo cérebro: a pessoa, ou um dos agentes dele. */
 export type BrainActor = 'person' | 'collector' | 'judge' | 'librarian' | 'gardener';
 
 /**
- * One line of the second brain's journal: what changed, who changed it and
- * why. Changes made together share a `group` and are undone together.
+ * Uma linha do diário do segundo cérebro: o que mudou, quem mudou e por quê.
+ * As mudanças feitas juntas têm o mesmo `group` e são desfeitas juntas.
  */
 export interface BrainEvent {
   id: string;
   at: string;
   action: BrainAction;
   by: BrainActor;
-  /** Why, in plain words. */
+  /** O porquê, em palavras simples. */
   why: string;
   group?: string;
   noteId?: string;
-  /** The note before and after the change, to undo it. Left out after 30 days, and when the note is removed. */
+  /** A nota antes e depois da mudança, para desfazê-la. Fica de fora depois de 30 dias, e quando a nota é removida. */
   before?: BrainNoteFile;
   after?: BrainNoteFile;
-  /** What was not kept, for an idea the judge discarded. */
+  /** O que não foi guardado, para uma ideia que o juiz descartou. */
   text?: string;
-  /** For an undo: the change it undid (its group, or its id). */
+  /** Para um desfazer: a mudança que ele desfez (o grupo ou o id dela). */
   undoes?: string;
-  /** Decided by the local AI (the gardener's model), not by the rules. */
+  /** Decidido pela IA local (o modelo do jardineiro), não pelas regras. */
   ai?: true;
-  /** The local AI's reason, in its own words. */
+  /** O motivo da IA local, nas palavras dela. */
   reason?: string;
 }
 
@@ -674,9 +675,9 @@ export type StageKind = 'build' | 'test' | 'deploy';
 
 export interface PipelineStage {
   id: string;
-  /** The name as written in the pipeline definition. */
+  /** O nome como está escrito na definição da pipeline. */
   technicalName: string;
-  /** The plain-language name the person gave it. */
+  /** O nome em linguagem simples que a pessoa deu a ela. */
   label: string;
   kind: StageKind;
   environment?: EnvironmentId;
@@ -689,7 +690,7 @@ export interface Pipeline {
   repositoryId: string;
   azureProject: string;
   stages: PipelineStage[];
-  /** How the pipeline works, in plain language. */
+  /** Como a pipeline funciona, em linguagem simples. */
   explanation: string;
 }
 
@@ -700,7 +701,7 @@ export interface PipelineRun {
   id: string;
   pipelineId: string;
   branch: string;
-  /** The last stage the person asked for; everything after it is skipped. */
+  /** A última etapa que a pessoa pediu; tudo o que vem depois dela é pulado. */
   upToStageId: string;
   startedAt: string;
   startedBy: string;
@@ -709,7 +710,7 @@ export interface PipelineRun {
   taskId?: string;
 }
 
-/* ------------------------------------------------------------------ agents */
+/* ----------------------------------------------------------------- agentes */
 
 export type AgentId =
   | 'organizer'
@@ -728,42 +729,42 @@ export interface AgentActivity {
 }
 
 export interface AiUsage {
-  /** Requests used in the current month. */
+  /** Os pedidos usados no mês atual. */
   used: number;
   allowance: number;
-  /** Credits Automático spent on the day it last worked ("2026-11-25"); a new day starts again from zero. */
+  /** Os créditos que o Automático gastou no último dia em que trabalhou ("2026-11-25"); um dia novo recomeça do zero. */
   automatic?: { day: string; used: number };
 }
 
-/* ------------------------------------------------------------- connections */
+/* ---------------------------------------------------------------- conexões */
 
 export type ConnectionId = 'copilot' | 'azure' | 'calendar' | 'folders' | 'teams';
-/** The connections the person connects with a button. */
+/** As conexões que a pessoa conecta com um botão. */
 export type ConnectableId = 'azure' | 'copilot' | 'calendar';
 /**
- * `connecting` while "Conectar" is under way; `unavailable` is a connection
- * this version of the app does not offer yet.
+ * `connecting` enquanto o "Conectar" está em andamento; `unavailable` é uma
+ * conexão que esta versão do app ainda não oferece.
  */
 export type ConnectionStatus = 'connected' | 'connecting' | 'attention' | 'disconnected' | 'manual' | 'unavailable';
 
-/** How the app got in. */
+/** Como o app entrou. */
 export type ConnectionMethod = 'az' | 'pat' | 'gh' | 'device' | 'token' | 'github' | 'm365' | 'm365-code';
 
-/** Where "Conectar" is, when the person has something to see or do. */
+/** Em que ponto está o "Conectar", quando a pessoa tem algo para ver ou fazer. */
 export type ConnectionStep =
   | { kind: 'starting' }
-  /** The engine behind the AI is being fetched; it only happens once. */
+  /** O motor por trás da IA está sendo baixado; isso só acontece uma vez. */
   | { kind: 'downloading'; percent: number }
-  /** The Microsoft sign-in is open, in the browser or in a Windows window. */
+  /** O login da Microsoft está aberto, no navegador ou numa janela do Windows. */
   | { kind: 'waiting-login' }
-  /** A sign-in (GitHub's, or Microsoft's for the calendar) is open in the browser; `url` opens it again. */
+  /** Um login (o do GitHub, ou o da Microsoft para o calendário) está aberto no navegador; `url` o abre de novo. */
   | { kind: 'waiting-browser'; url: string }
-  /** A code to type on the GitHub (or Microsoft) site. */
+  /** Um código para digitar no site do GitHub (ou da Microsoft). */
   | { kind: 'device-code'; code: string; url: string }
-  /** Which Azure projects the person works on; the ones already in use come ticked. */
+  /** Em quais projetos do Azure a pessoa trabalha; os que já estão em uso vêm marcados. */
   | { kind: 'choose-projects'; projects: Array<{ name: string; chosen: boolean }> };
 
-/** Why a connection needs attention. Each one is said in plain words with what to do. */
+/** Por que uma conexão precisa de atenção. Cada motivo é dito em palavras simples, com o que fazer. */
 export type ConnectionProblemKind =
   | 'org-missing'
   | 'az-missing'
@@ -777,21 +778,21 @@ export type ConnectionProblemKind =
   | 'github-login-failed'
   | 'copilot-policy'
   | 'copilot-no-seat'
-  /** Microsoft 365: the ID of the app the company's IT registered is not there yet. */
+  /** Microsoft 365: o ID do app que a TI da empresa registrou ainda não está lá. */
   | 'm365-app-id-missing'
-  /** The company's IT has not approved the app yet (AADSTS65001, 90094). */
+  /** A TI da empresa ainda não aprovou o app (AADSTS65001, 90094). */
   | 'm365-consent'
-  /** Microsoft does not know the app in the company's directory (AADSTS700016). */
+  /** A Microsoft não conhece o app no diretório da empresa (AADSTS700016). */
   | 'm365-app-unknown'
-  /** The company's access rules turned the sign-in down (AADSTS53003): another computer or network, say. */
+  /** As regras de acesso da empresa recusaram o login (AADSTS53003): outro computador ou outra rede, por exemplo. */
   | 'm365-blocked'
-  /** The app was registered as a web app, not a desktop one (AADSTS7000218). */
+  /** O app foi registrado como app web, não como app de computador (AADSTS7000218). */
   | 'm365-public-client'
-  /** The app may not read the calendar: neither Calendars.ReadBasic nor Calendars.Read. */
+  /** O app não tem permissão para ler o calendário: nem Calendars.ReadBasic nem Calendars.Read. */
   | 'm365-no-calendar'
-  /** The sign-in expired or was taken back: sign in again. */
+  /** O login expirou ou foi revogado: é preciso entrar de novo. */
   | 'm365-login-again'
-  /** The sign-in did not finish (closed, turned down, too long). */
+  /** O login não terminou (fechado, recusado, demorou demais). */
   | 'm365-login-failed'
   | 'unexpected';
 
@@ -801,25 +802,25 @@ export interface Connection {
   account?: string;
   detail: string;
   method?: ConnectionMethod;
-  /** Present while "Conectar" is under way. */
+  /** Presente enquanto o "Conectar" está em andamento. */
   step?: ConnectionStep;
-  /** Present when the connection needs attention. `detail` is what the other side said, for the diagnostics. */
+  /** Presente quando a conexão precisa de atenção. `detail` é o que o outro lado disse, para o diagnóstico. */
   problem?: { kind: ConnectionProblemKind; detail?: string };
-  /** When the connection last worked. */
+  /** Quando a conexão funcionou pela última vez. */
   checkedAt?: string;
-  /** Azure: when the person's cards were last read. Absent until the first time, which brings them in quietly. */
+  /** Azure: quando os cards da pessoa foram lidos pela última vez. Ausente até a primeira vez, que os traz sem alarde. */
   cardsReadAt?: string;
 }
 
-/* ---------------------------------------------------------------- meetings */
+/* ---------------------------------------------------------------- reuniões */
 
-/** How the person shows during a meeting, as the calendar says. */
+/** Como a pessoa aparece durante uma reunião, segundo o calendário. */
 export type MeetingShowAs = 'free' | 'tentative' | 'busy' | 'oof' | 'elsewhere' | 'unknown';
 
 /**
- * One meeting in the person's Microsoft 365 calendar. The calendar is only
- * read. The subject stays on this computer: it never goes to the AI, and it
- * is not written to the data file.
+ * Uma reunião no calendário do Microsoft 365 da pessoa. O calendário só é lido.
+ * O assunto fica neste computador: nunca vai para a IA e não é escrito no
+ * arquivo de dados.
  */
 export interface Meeting {
   id: string;
@@ -829,17 +830,17 @@ export interface Meeting {
   showAs: MeetingShowAs;
   allDay: boolean;
   cancelled: boolean;
-  /** The person said no to it. */
+  /** A pessoa recusou. */
   declined: boolean;
 }
 
-/** The person's meetings, from the start of today to the end of the day after tomorrow, as last read. */
+/** As reuniões da pessoa, do começo de hoje ao fim de depois de amanhã, como foram lidas da última vez. */
 export interface Meetings {
   readAt: string;
   items: Meeting[];
 }
 
-/** A project the signed-in person can see in Azure DevOps. */
+/** Um projeto que a pessoa conectada consegue ver no Azure DevOps. */
 export interface AzureProject {
   name: string;
   boards: string[];
@@ -847,149 +848,149 @@ export interface AzureProject {
   pipelines: string[];
 }
 
-/* --------------------------------------------------------------- variables */
+/* --------------------------------------------------------------- variáveis */
 
 /**
- * One value the app uses to connect, shown in Ajustes › Administração. What
- * each one means is in `rules/variables`.
+ * Um valor que o app usa para se conectar, mostrado em Ajustes › Administração.
+ * O que cada um quer dizer está em `rules/variables`.
  */
 export interface Variable {
   name: string;
-  /** Absent for secrets: once kept, they never come back to the screen. */
+  /** Ausente nos segredos: depois de guardados, eles nunca voltam para a tela. */
   value?: string;
   set: boolean;
-  /** Who gave the value: the person, the "Conectar" button, or nobody (the default). */
+  /** Quem deu o valor: a pessoa, o botão "Conectar" ou ninguém (o padrão). */
   source: 'you' | 'connect' | 'default';
 }
 
-/* ---------------------------------------------------------------- settings */
+/* ----------------------------------------------------------------- ajustes */
 
-/** Something wrong with the app itself that the person should know about. */
+/** Algo errado com o próprio app que a pessoa precisa saber. */
 export type AppProblem =
   | { kind: 'shortcut-taken'; shortcut: 'capture' | 'pick' | 'pause' }
-  /** The data file could not be read; an earlier copy was used, so the latest changes may be missing. */
+  /** Não deu para ler o arquivo de dados; foi usada uma cópia anterior, então as últimas mudanças podem faltar. */
   | { kind: 'data-restored' }
-  /** The data file could not be read and there was no copy; the app started empty. The file was set aside. */
+  /** Não deu para ler o arquivo de dados e não havia cópia; o app começou vazio. O arquivo foi posto de lado. */
   | { kind: 'data-unreadable' }
-  /** Writing the data file is failing: what is on the screen may not be there tomorrow. */
+  /** A gravação do arquivo de dados está falhando: o que está na tela pode não estar lá amanhã. */
   | { kind: 'data-not-kept' }
-  /** The data file was written by a newer version of the app: it was opened only to be read, and nothing is written. */
+  /** O arquivo de dados foi escrito por uma versão mais nova do app: foi aberto só para leitura, e nada é escrito. */
   | { kind: 'data-newer' }
   | { kind: 'reader-blocked' }
-  /** The AI engine would not start on this computer (antivirus, company rules). */
+  /** O motor da IA não quis iniciar neste computador (antivírus, regras da empresa). */
   | { kind: 'ai-blocked' }
-  /** Files in the second brain's folder the app could not read: they are left alone, never written over. */
+  /** Arquivos na pasta do segundo cérebro que o app não conseguiu ler: ficam como estão, nunca são sobrescritos. */
   | { kind: 'brain-unreadable'; files: string[] }
-  /** An error nobody expected happened inside the app. It was written down and the app carried on. */
+  /** Aconteceu dentro do app um erro que ninguém esperava. Ele foi anotado e o app seguiu em frente. */
   | { kind: 'app-error' };
 
 export interface Settings {
-  /** Opens "Anotar pedido" from any window. */
+  /** Abre "Anotar pedido" de qualquer janela. */
   captureShortcut: string;
-  /** Starts picking a message from the screen. */
+  /** Começa a pegar uma mensagem da tela. */
   pickShortcut: string;
   startWithSystem: boolean;
   maxTasksInProgress: number;
   tasksFolder: string;
-  /** Automático: what arrives becomes a task, pre-validated when it can be, with no click. Off until the person turns it on. */
+  /** Automático: o que chega vira tarefa, pré-validada quando dá, sem clique. Desligado até a pessoa ligar. */
   automatic: boolean;
-  /** The task the person is on follows the branch they check out. */
+  /** A tarefa em que a pessoa está acompanha a branch em que ela faz checkout. */
   followBranch: boolean;
-  /** "Onde parei" becomes a comment on the task's card, one a day. */
+  /** "Onde parei" vira um comentário no card da tarefa, um por dia. */
   cardNotes: boolean;
-  /** A soft sound when the corner notice shows up. Off until the person turns it on. */
+  /** Um som suave quando o aviso do canto aparece. Desligado até a pessoa ligar. */
   sound: boolean;
-  /** Asks where the person stopped on the task they are on ("Fui chamado"), from any window. Nothing stops. */
+  /** Pergunta onde a pessoa parou na tarefa em que está ("Fui chamado"), de qualquer janela. Nada para. */
   pauseShortcut: string;
-  /** When the person's working day starts and ends, as "09:00" and "18:00". */
+  /** Quando o dia de trabalho da pessoa começa e termina, como "09:00" e "18:00". */
   workday: { start: string; end: string };
-  /** The second brain fills itself: from what the person changes, the code the AI reads and finished tasks. */
+  /** O segundo cérebro se preenche sozinho: com o que a pessoa muda, o código que a IA lê e as tarefas terminadas. */
   learnAlone: boolean;
-  /** The second brain also keeps work facts from other people's messages, saying who said them. */
+  /** O segundo cérebro também guarda fatos de trabalho das mensagens de outras pessoas, dizendo quem disse. */
   learnFromMessages: boolean;
-  /** Which parts of the local AI may work, once their files are on this computer. */
+  /** Quais partes da IA local podem trabalhar, depois que os arquivos delas estão neste computador. */
   localAi: { search: boolean; gardener: boolean; voice: boolean };
-  /** The Windows voice that reads aloud, by name; empty for the first Portuguese one on the computer. */
+  /** A voz do Windows que lê em voz alta, pelo nome; vazio para a primeira voz em português do computador. */
   speechVoice: string;
-  /** The Conversa: its questions read aloud, and an answer sent by itself when the person stops talking. */
+  /** A Conversa: as perguntas lidas em voz alta, e a resposta enviada sozinha quando a pessoa para de falar. */
   conversation: { readAloud: boolean; sendAlone: boolean };
 }
 
-/* ------------------------------------------------------------- local AI */
+/* ------------------------------------------------------------- IA local */
 
 /**
- * The local AI: models that run on this computer, free, and send nothing
- * anywhere. One finds notes by meaning (`search`); one judges pairs of notes
- * for the gardener (`gardener`); one turns what the person says into text
- * (`voice`).
+ * A IA local: modelos que rodam neste computador, de graça, e não mandam nada
+ * para lugar nenhum. Um acha notas pelo sentido (`search`); um julga pares de
+ * notas para o jardineiro (`gardener`); um transforma em texto o que a pessoa
+ * diz (`voice`).
  */
 export type LocalAiPurpose = 'search' | 'gardener' | 'voice';
 
-/** Why the local AI's engine could not do what it was asked. */
+/** Por que o motor da IA local não conseguiu fazer o que foi pedido. */
 export type LocalAiEngineProblem = 'missing-runtime' | 'no-memory' | 'bad-file' | 'crashed' | 'timeout';
 
-/** Why what was said did not become text: no speech model here, the engine's trouble, or it was stopped. */
+/** Por que o que foi dito não virou texto: não há modelo de voz aqui, o motor teve um problema, ou foi interrompido. */
 export type HeardProblem = LocalAiEngineProblem | 'no-model' | 'stopped';
 
-/** What the person said, as text, and how long that took; or why it could not be heard. */
+/** O que a pessoa disse, como texto, e quanto tempo isso levou; ou por que não deu para ouvir. */
 export type Heard = { text: string; seconds: number } | { problem: HeardProblem };
 
-/** The last "Testar" of one model: how long it took to load, and how fast it works. */
+/** O último "Testar" de um modelo: quanto tempo levou para carregar, e com que velocidade ele trabalha. */
 export interface LocalAiTest {
   at: string;
   ok: boolean;
   loadSeconds?: number;
   /**
-   * Pieces of text (tokens) written per second by the gardener's model; texts
-   * read per second by the search's; seconds of speech turned into text per
-   * second by the voice's.
+   * Pedaços de texto (tokens) escritos por segundo pelo modelo do jardineiro;
+   * textos lidos por segundo pelo da busca; segundos de fala transformados em
+   * texto por segundo pelo da voz.
    */
   perSecond?: number;
-  /** The voice's model: how long one short answer took to become text, in seconds. */
+  /** O modelo de voz: quanto tempo uma resposta curta levou para virar texto, em segundos. */
   answerSeconds?: number;
   problem?: LocalAiEngineProblem;
 }
 
 export interface LocalAiModel {
-  /** The model in place: its name and size, and whether it was chosen here or set in Administração. */
+  /** O modelo instalado: o nome e o tamanho dele, e se foi escolhido aqui ou definido em Administração. */
   model?: { name: string; bytes: number; from: 'chosen' | 'variable' };
-  /** Administração points to a file that is missing, or is not a model: its path. */
+  /** Administração aponta para um arquivo que não existe, ou que não é um modelo: o caminho dele. */
   badVariable?: string;
   test?: LocalAiTest;
 }
 
-/** What came of "Escolher arquivos". */
+/** O que resultou de "Escolher arquivos". */
 export interface LocalAiChoice {
   at: string;
-  /** The models now in place. */
+  /** Os modelos instalados agora. */
   kept: string[];
-  /** Chosen files that are none of the local AI's, by name. */
+  /** Os arquivos escolhidos que não são da IA local, pelo nome. */
   unknown: string[];
-  /** Models with parts still missing: which parts (from 1), of how many. */
+  /** Os modelos com partes ainda faltando: quais partes (a partir de 1), de quantas. */
   incomplete: Array<{ model: string; missing: number[]; of: number }>;
-  /** Not enough free space on the disk: how much the copy needs and how much there is, in bytes. */
+  /** Não há espaço livre suficiente no disco: quanto a cópia precisa e quanto há, em bytes. */
   noSpace?: { needed: number; free: number };
 }
 
-/** The local AI, as the screens show it. Kept only in memory: the files on the disk are what count. */
+/** A IA local, como as telas a mostram. Guardada só na memória: o que conta são os arquivos no disco. */
 export interface LocalAiState {
   search: LocalAiModel;
   gardener: LocalAiModel;
   voice: LocalAiModel;
-  /** While chosen files are checked and copied: how far along, from 0 to 100. */
+  /** Enquanto os arquivos escolhidos são conferidos e copiados: o andamento, de 0 a 100. */
   checking?: number;
-  /** While "Testar" runs. */
+  /** Enquanto o "Testar" roda. */
   testing?: boolean;
-  /** What came of the last "Escolher arquivos", until the next one. */
+  /** O que resultou do último "Escolher arquivos", até o próximo. */
   chosen?: LocalAiChoice;
-  /** The last time the gardener's model worked, since the app opened. */
+  /** A última vez que o modelo do jardineiro trabalhou, desde que o app abriu. */
   lastRound?: LocalAiRound;
 }
 
 export interface LocalAiRound {
   at: string;
-  /** Pairs of notes it looked at for the first time. */
+  /** Os pares de notas que ele olhou pela primeira vez. */
   looked: number;
-  /** Of those, the ones that changed something (each one can be undone). */
+  /** Desses, os que mudaram alguma coisa (cada um pode ser desfeito). */
   changed: number;
 }

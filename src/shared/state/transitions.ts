@@ -16,14 +16,14 @@ import { noteForCard } from './board';
 import { endFocusOn } from './focus';
 
 /**
- * Every change a person makes to their own data, as a plain function from one
- * picture of the app to the next. The sample and the real app both go through
- * here, so a rule is written, and tested, once.
+ * Cada mudança que uma pessoa faz nos próprios dados, como uma função simples que
+ * leva de um retrato do app ao próximo. O exemplo e o app de verdade passam os
+ * dois por aqui, então uma regra é escrita, e testada, uma vez só.
  *
- * Nothing in this file talks to the outside: no Azure, no git, no AI.
+ * Nada neste arquivo fala com o lado de fora: nada de Azure, de git ou de IA.
  */
 
-/** What a change needs from the outside world: the time and a fresh id. */
+/** O que uma mudança precisa do mundo lá fora: a hora e um id novo. */
 export interface ChangeContext {
   now: string;
   newId: (prefix: string) => string;
@@ -57,23 +57,23 @@ function changeTask(snapshot: Snapshot, taskId: string, change: (task: Task) => 
   return { ...snapshot, tasks: snapshot.tasks.map((task) => (task.id === taskId ? change(task) : task)) };
 }
 
-/** A line in the task's history. It records what happened; it does not count as working on the task. */
+/** Uma linha no histórico da tarefa. Ela registra o que aconteceu; não conta como trabalho na tarefa. */
 const noted = (task: Task, text: string, now: string): Task => ({
   ...task,
   history: [{ at: now, text }, ...task.history],
 });
 
-/** A line in the history for something the person did on the task itself. */
+/** Uma linha no histórico para algo que a pessoa fez na própria tarefa. */
 const worked = (task: Task, text: string, now: string): Task => ({ ...noted(task, text, now), lastActivityAt: now });
 
-/* ---------------------------------------------------------------- requests */
+/* ----------------------------------------------------------------- pedidos */
 
 export function addInboxItem(snapshot: Snapshot, input: NewInboxItem, context: ChangeContext): Changed<InboxItem> {
   const item: InboxItem = { id: context.newId('in'), receivedAt: context.now, ...input };
   return { snapshot: { ...snapshot, inbox: [item, ...snapshot.inbox] }, result: item };
 }
 
-/** Corrects a request. An empty text is not a correction, and an empty name means nobody was named. */
+/** Corrige um pedido. Um texto vazio não é uma correção, e um nome vazio quer dizer que ninguém foi citado. */
 export function editInboxItem(snapshot: Snapshot, inboxId: string, patch: InboxItemPatch): Snapshot {
   requireRequest(snapshot, inboxId);
   return {
@@ -93,8 +93,8 @@ export function discardInboxItem(snapshot: Snapshot, inboxId: string): Snapshot 
 }
 
 /**
- * A request becomes a task. `cardId` is given when a card was created for it;
- * without one the task lives on this computer only, for now.
+ * Um pedido vira uma tarefa. `cardId` vem quando um card foi criado para ela; sem
+ * ele, a tarefa só existe neste computador, por enquanto.
  */
 export function convertInboxItem(
   snapshot: Snapshot,
@@ -115,7 +115,7 @@ export function convertInboxItem(
   };
 }
 
-/** The request as it was, kept on the task it became: its prints stay, and "Desfazer" can put it back exactly. */
+/** O pedido como estava, guardado na tarefa que ele virou: os prints dele ficam, e o "Desfazer" pode devolvê-lo exatamente. */
 export function originOf(item: InboxItem, how: Pick<TaskOrigin, 'draftBy' | 'automatic'>, now: string): TaskOrigin {
   return {
     request: {
@@ -133,7 +133,7 @@ export function originOf(item: InboxItem, how: Pick<TaskOrigin, 'draftBy' | 'aut
   };
 }
 
-/** A new task from a request and what it should say. */
+/** Uma tarefa nova a partir de um pedido e do que ela deve dizer. */
 function taskFrom(item: InboxItem, draft: TaskDraft, context: ChangeContext, card?: { cardId: number }): Omit<Task, 'history'> {
   return {
     id: card ? `t-${card.cardId}` : context.newId('t'),
@@ -155,9 +155,9 @@ function taskFrom(item: InboxItem, draft: TaskDraft, context: ChangeContext, car
   };
 }
 
-/* --------------------------------------------------------------- follow-ups */
+/* --------------------------------------------------------------- pendências */
 
-/** The request leaves the inbox and becomes something to do on the task. It keeps its id. */
+/** O pedido sai da Caixa de entrada e vira algo a fazer na tarefa. Ele mantém o id. */
 export function attachRequestToTask(
   snapshot: Snapshot,
   inboxId: string,
@@ -186,7 +186,7 @@ export function attachRequestToTask(
   };
 }
 
-/** The undo of `attachRequestToTask`: back to the inbox, as it was. */
+/** O desfazer de `attachRequestToTask`: de volta para a Caixa de entrada, como estava. */
 export function detachPending(snapshot: Snapshot, pendingId: string): Changed<InboxItem> {
   const pending = requirePending(snapshot, pendingId);
   const task = snapshot.tasks.find((candidate) => candidate.id === pending.taskId);
@@ -237,11 +237,11 @@ export function removePending(snapshot: Snapshot, pendingId: string): Snapshot {
   return { ...snapshot, pending: snapshot.pending.filter((item) => item.id !== pendingId) };
 }
 
-/* -------------------------------------------------------------------- tasks */
+/* ------------------------------------------------------------------ tarefas */
 
-/** Moves a task by hand, for when nothing is connected to say where it is. */
+/** Move uma tarefa à mão, para quando nada está conectado para dizer onde ela está. */
 export function moveTask(snapshot: Snapshot, taskId: string, stage: TaskStage, context: ChangeContext): Snapshot {
-  // A finished task is no longer the one the person is on: its time stops here.
+  // Uma tarefa terminada deixa de ser aquela em que a pessoa está: o tempo dela para aqui.
   const before = stage === 'done' ? endFocusOn(snapshot, taskId, context) : snapshot;
   return changeTask(before, taskId, (task) =>
     task.stage === stage ? task : worked({ ...task, stage }, t.history.moved(t.stage[stage]), context.now),
@@ -268,11 +268,11 @@ export function startTask(snapshot: Snapshot, input: StartTaskInput, context: Ch
   );
 }
 
-/** Where the person stopped. On a card task it also joins today's comment on the card, when the person wants that. */
+/** Onde a pessoa parou. Numa tarefa com card, isso também entra no comentário de hoje no card, quando a pessoa quer. */
 /**
- * "Onde parei". With `holdCard` (a Conversa), the comment on the card waits
- * until the Conversa ends; a correction while one is still waiting waits too,
- * and takes its place.
+ * "Onde parei". Com `holdCard` (uma Conversa), o comentário no card espera até a
+ * Conversa terminar; uma correção feita enquanto um ainda espera também espera,
+ * e toma o lugar dele.
  */
 export function saveStoppedNote(snapshot: Snapshot, taskId: string, note: string, context: ChangeContext, options: { holdCard?: boolean } = {}): Snapshot {
   return changeTask(snapshot, taskId, (task) => {
@@ -283,14 +283,14 @@ export function saveStoppedNote(snapshot: Snapshot, taskId: string, note: string
   });
 }
 
-/** A Conversa is open: what it says about where the person stopped waits for its end to reach the cards. */
+/** Uma Conversa está aberta: o que ela diz sobre onde a pessoa parou espera o fim dela para chegar aos cards. */
 export const conversationOpen = (snapshot: Pick<Snapshot, 'conversation'>): boolean => Boolean(snapshot.conversation && !snapshot.conversation.endedAt);
 
 /**
- * The comments held back while a Conversa was open go to their cards, each
- * with the time it was said; a task whose note changed since keeps the new
- * one. Called when the Conversa ends, and when the app opens (it may have
- * closed in the middle of one).
+ * Os comentários segurados enquanto uma Conversa estava aberta vão para os cards
+ * deles, cada um com a hora em que foi dito; uma tarefa cuja nota mudou desde
+ * então fica com a nova. Chamada quando a Conversa termina, e quando o app abre
+ * (ele pode ter fechado no meio de uma).
  */
 export function releaseHeldNotes(snapshot: Snapshot): Snapshot {
   if (!snapshot.tasks.some((task) => task.stoppedAt?.cardHeld)) return snapshot;
@@ -306,7 +306,7 @@ export function releaseHeldNotes(snapshot: Snapshot): Snapshot {
   };
 }
 
-/* ----------------------------------------------------------------- settings */
+/* ------------------------------------------------------------------ ajustes */
 
 export function saveSettings(snapshot: Snapshot, patch: Partial<Settings>): Snapshot {
   return { ...snapshot, settings: { ...snapshot.settings, ...patch } };

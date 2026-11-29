@@ -1,8 +1,9 @@
 import type { CapturedImage } from '../domain';
 
 /**
- * A drawing that stands in for the piece of screen a message was picked from:
- * who wrote it, when, and the first lines. The real app stores a real print.
+ * Um desenho que faz as vezes do pedaço de tela de onde uma mensagem foi pega:
+ * quem escreveu, quando, e as primeiras linhas. O app de verdade guarda um print
+ * de verdade.
  */
 export function messagePicture(name: string, time: string, lines: string[]): CapturedImage {
   const escape = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');

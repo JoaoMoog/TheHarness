@@ -19,25 +19,25 @@ import { suggestTitle } from '../rules/request';
 import { sampleMeetings } from './meetings';
 
 /**
- * Stand-ins for Azure DevOps, the computer's repositories and the AI. They
- * behave like the real ones (they take a moment, they show a code to type,
- * they say what they are reading) but reach nothing outside: the prototype
- * uses them to show how "Conectar" and the pre-validation feel, and the tests
- * use them to check the flows without an account anywhere.
+ * O Azure DevOps, os repositórios do computador e a IA, de mentira. Eles se
+ * comportam como os de verdade (levam um instante, mostram um código para
+ * digitar, dizem o que estão lendo), mas não alcançam nada lá fora: o protótipo
+ * os usa para mostrar como são o "Conectar" e a pré-validação, e os testes os
+ * usam para conferir os fluxos sem conta em lugar nenhum.
  */
 
 export interface FakeServicesOptions {
-  /** How long each pretend step takes. Tests set it to zero. */
+  /** Quanto tempo leva cada passo de mentira. Os testes põem isso em zero. */
   delayMs?: number;
-  /** The projects "Azure" shows. */
+  /** Os projetos que o "Azure" mostra. */
   projects: () => AzureProject[];
-  /** What goes wrong, to rehearse it. */
+  /** O que dá errado, para ensaiar. */
   fail?: { azure?: ConnectError['kind']; ai?: ConnectError['kind']; calendar?: ConnectError['kind'] };
-  /** The folder the "computer" keeps its clones in. */
+  /** A pasta onde o "computador" guarda os clones. */
   folder?: string;
-  /** Repositories that are not cloned on the "computer". */
+  /** Os repositórios que não estão clonados no "computador". */
   notCloned?: string[];
-  /** The local AI's models already on the "computer" (the search's and the voice's, unless said otherwise). */
+  /** Os modelos da IA local que já estão no "computador" (o da busca e o da voz, salvo se for dito outra coisa). */
   localAi?: { search?: boolean; gardener?: boolean; voice?: boolean };
 }
 
@@ -59,7 +59,7 @@ function abortable(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
-/** Where a repository would point at in the pretend organization. */
+/** Para onde um repositório apontaria na organização de mentira. */
 export const fakeRemote = (project: string, repo: string): string =>
   `${FAKE_ORG}/${encodeURIComponent(project)}/_git/${encodeURIComponent(repo)}`;
 
@@ -74,7 +74,7 @@ const slug = (text: string): string =>
 
 const lowerFirst = (text: string): string => (text ? text[0]!.toLowerCase() + text.slice(1) : text);
 
-/** A pretend reading of the code: plausible, and built only from what the request says. */
+/** Uma leitura de mentira do código: plausível, e feita só com o que o pedido diz. */
 export function pretendAnswer(input: PrevalidationInput): PrevalidationAnswer {
   const [first, second] = input.repositories;
   const topic = slug(input.task.title) || 'mudanca';
@@ -87,7 +87,7 @@ export function pretendAnswer(input: PrevalidationInput): PrevalidationAnswer {
   findings.push({ section: 'questions', text: 'Tem data combinada com o cliente para testar em homologação?' });
   findings.push({ section: 'risks', text: 'Confira se há testes automáticos nesta parte antes de mudar.' });
   return {
-    // A sentence that already ends ("?", "!") gets no full stop after it.
+    // Uma frase que já termina ("?", "!") não ganha ponto final depois.
     understanding: `Entendi que ${lowerFirst(input.task.summary.trim().replace(/\.$/, ''))}${/[?!…]$/.test(input.task.summary.trim()) ? '' : '.'}`,
     size: input.task.acceptance.length > 2 || input.repositories.length > 2 ? 'large' : input.repositories.length > 1 ? 'medium' : 'small',
     sizeWhy:
@@ -97,7 +97,7 @@ export function pretendAnswer(input: PrevalidationInput): PrevalidationAnswer {
     confidence: input.notes.length > 0 ? 'high' : 'medium',
     findings,
     usedNoteIds: input.notes.map((note) => note.id),
-    // Something found reading the code, worth remembering for the next requests of this system.
+    // Algo achado lendo o código, que vale lembrar nos próximos pedidos deste sistema.
     remember:
       input.remember && first
         ? [{ kind: 'where', text: `O código de “${input.task.title}” fica no ${first.name}, na pasta src/${topic}.`, repository: first.name, path: `src/${topic}` }]
@@ -107,19 +107,19 @@ export function pretendAnswer(input: PrevalidationInput): PrevalidationAnswer {
   };
 }
 
-/** How a sentence that states a work fact sounds, to the pretend organizer. */
+/** Como soa uma frase que afirma um fato de trabalho, para o organizador de mentira. */
 const FACT = /\b(cai as|roda as|roda toda|fica no|fica na|cuida d|e responsavel|e a dona|e o dono|vem do|vem da|e gerado|e gerada|e feito|e feita)\b/;
 
-/** Words that, alone, only thank or agree: not work to do. */
+/** Palavras que, sozinhas, só agradecem ou concordam: não são trabalho a fazer. */
 const THANKS: ReadonlySet<string> = new Set(['ok', 'okay', 'obrigado', 'obrigada', 'valeu', 'beleza', 'blz', 'show', 'perfeito', 'combinado', 'certo', 'top', 'otimo', 'muito', 'bom', 'dia', 'tarde', 'noite']);
 
-/** Words that carry meaning in a title or a request: four letters or more, and not "para" or "como". */
+/** Palavras que têm sentido num título ou num pedido: quatro letras ou mais, e que não sejam "para" ou "como". */
 const meaningful = (text: string): string[] => plainWords(text).filter((word) => word.length > 3 && !SMALL_WORDS.has(word));
 
 /**
- * A pretend organizer: plain rules that answer the way the AI is asked to.
- * Thanks are not a request; a message from the person who asked for a task
- * under way, with two of its words, is a follow-up of it; anything else is new.
+ * Um organizador de mentira: regras simples que respondem do jeito que se pede
+ * à IA. Agradecimento não é pedido; uma mensagem de quem pediu uma tarefa em
+ * andamento, com duas palavras dela, é uma pendência dessa tarefa; o resto é novo.
  */
 export function pretendOrganize(input: OrganizeInput): Record<string, unknown> {
   const text = input.request.text.trim();
@@ -128,7 +128,7 @@ export function pretendOrganize(input: OrganizeInput): Record<string, unknown> {
   if (words.length > 0 && words.length <= 6 && words.every((word) => THANKS.has(word))) {
     return { ...blank, kind: 'not-a-request', why: 'É só um agradecimento.' };
   }
-  // Work facts the message gives: a sentence that says how something works, or who takes care of what.
+  // Os fatos de trabalho que a mensagem traz: uma frase que diz como algo funciona, ou quem cuida do quê.
   const remember = input.remember
     ? text
         .split(/(?<=[.!?])\s+|\n+/)
@@ -160,9 +160,9 @@ export function createFakeServices(options: FakeServicesOptions): Services {
   let engineHere = false;
   const folder = options.folder ?? 'D:\\projetos';
   const notCloned = new Set(options.notCloned ?? []);
-  /** Cards the pretend Azure created, to number the next one. */
+  /** Os cards que o Azure de mentira criou, para numerar o próximo. */
   let created = 0;
-  /** The pretend board: an Agile process, like most clients'. */
+  /** O board de mentira: um processo Agile, como o da maioria dos clientes. */
   const STATES: CardState[] = [
     { name: 'New', category: 'proposed' },
     { name: 'Active', category: 'in-progress' },
@@ -170,7 +170,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
     { name: 'Closed', category: 'completed' },
     { name: 'Removed', category: 'removed' },
   ];
-  /** What changed on each pretend card; a card never touched is new and empty. */
+  /** O que mudou em cada card de mentira; um card em que ninguém mexeu é novo e vazio. */
   const cards = new Map<number, CardNow>();
   const comments = new Map<number, CardComment[]>();
   const now = (id: number): CardNow => cards.get(id) ?? { rev: 1, state: 'New', category: 'proposed' };
@@ -202,7 +202,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         await abortable(delay * 0.6);
         if (options.fail?.azure) throw new ConnectError(options.fail.azure, 'pretend failure');
       },
-      // The sample's cards are already its tasks: Azure "has" one more, assigned since the last reading.
+      // Os cards do exemplo já são as tarefas dele: o Azure "tem" mais um, atribuído desde a última leitura.
       async myCards() {
         await abortable(delay);
         return [
@@ -261,7 +261,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         await abortable(delay / 3);
         return now(id);
       },
-      // The pretend card takes any change: there is nobody else to have changed it.
+      // O card de mentira aceita qualquer mudança: não há mais ninguém que possa tê-lo mudado.
       async changeCard(_org, id, changes) {
         await abortable(delay / 3);
         let card = { ...now(id), rev: now(id).rev + 1 };
@@ -309,7 +309,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
 
     ai: {
       async signIn({ step, signal, deviceCode }) {
-        // The engine comes once; after that it is already here.
+        // O motor vem uma vez; depois disso, ele já está aqui.
         if (!engineHere) {
           for (const percent of [0, 35, 70, 100]) {
             step({ kind: 'downloading', percent });
@@ -320,7 +320,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         if (deviceCode) {
           step({ kind: 'device-code', code: 'B7F4-29QK', url: 'https://github.com/login/device' });
         } else {
-          // The real app opens GitHub's sign-in in the browser; the prototype only pretends to.
+          // O app de verdade abre o login do GitHub no navegador; o protótipo só finge.
           step({ kind: 'waiting-browser', url: 'https://github.com/login' });
         }
         await abortable(delay * 3, signal);
@@ -360,7 +360,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
     calendar: {
       async signIn({ step, signal, deviceCode }) {
         if (deviceCode) step({ kind: 'device-code', code: 'GQ7H2KXM', url: 'https://microsoft.com/devicelogin' });
-        // The real app opens Microsoft's sign-in in the browser; the prototype only pretends to.
+        // O app de verdade abre o login da Microsoft no navegador; o protótipo só finge.
         else step({ kind: 'waiting-browser', url: 'https://login.microsoftonline.com' });
         await abortable(delay * 2.5, signal);
         if (options.fail?.calendar) throw new ConnectError(options.fail.calendar, 'pretend failure');
@@ -376,12 +376,12 @@ export function createFakeServices(options: FakeServicesOptions): Services {
   };
 }
 
-/** What the pretend voice "hears": always the same answer, a moment later. */
+/** O que a voz de mentira "ouve": sempre a mesma resposta, um instante depois. */
 export const PRETEND_HEARD = 'Parei na validação do valor, falta subir para homologação.';
 
 /**
- * What the prototype "hears" in a Conversa, for each kind of question: there
- * is no microphone, so the answer is a likely one.
+ * O que o protótipo "ouve" numa Conversa, para cada tipo de pergunta: não há
+ * microfone, então a resposta é uma provável.
  */
 export const PRETEND_ANSWERS: Readonly<Record<QuestionKind, string>> = {
   'new-card': 'Sim, pode começar por ele agora.',
@@ -395,9 +395,9 @@ export const PRETEND_ANSWERS: Readonly<Record<QuestionKind, string>> = {
 };
 
 /**
- * The AI reading an answer of the Conversa, pretending: what a likely answer
- * to each kind of question changes, from the closed list. Who asked comes
- * from "<Nome> pediu …".
+ * A IA lendo uma resposta da Conversa, de mentira: o que uma resposta provável
+ * a cada tipo de pergunta muda, da lista fechada. Quem pediu vem de
+ * "<Nome> pediu …".
  */
 export function pretendInterpret(input: ConversationInput): { heard: string; updates: Array<Record<string, unknown>>; ask: string | null } {
   const item = (fields: Record<string, unknown>): Record<string, unknown> => ({
@@ -438,9 +438,9 @@ export function pretendInterpret(input: ConversationInput): { heard: string; upd
 }
 
 /**
- * The voice, pretending: there is no microphone or speech model in the
- * prototype, so whatever was "said", it hears the same answer. "Testar"
- * answers with the numbers measured on a 4-core computer.
+ * A voz, de mentira: não há microfone nem modelo de voz no protótipo, então,
+ * seja o que for que se "disse", ela ouve a mesma resposta. O "Testar" responde
+ * com os números medidos num computador de 4 núcleos.
  */
 function pretendVoice(delay: number): VoiceService {
   return {
@@ -458,15 +458,15 @@ function pretendVoice(delay: number): VoiceService {
 }
 
 /**
- * The local AI, pretending: the search's and the voice's models are already
- * on the computer, and the gardener's comes in with "Escolher arquivos".
- * "Testar" answers with the numbers measured on a 4-core computer.
+ * A IA local, de mentira: os modelos da busca e da voz já estão no computador,
+ * e o do jardineiro chega com "Escolher arquivos". O "Testar" responde com os
+ * números medidos num computador de 4 núcleos.
  */
 const PRETEND_SEARCH = { name: 'Qwen3-Embedding 0.6B', bytes: 639_150_592, from: 'chosen' as const };
 const PRETEND_GARDENER = { name: 'Qwen3.5 4B', bytes: 2_740_937_888, from: 'chosen' as const };
 const PRETEND_VOICE = { name: 'Whisper small', bytes: 264_464_607, from: 'chosen' as const };
 
-/** What the pretend local AI has when the prototype opens: the search's and the voice's models, not the gardener's. */
+/** O que a IA local de mentira tem quando o protótipo abre: os modelos da busca e da voz, não o do jardineiro. */
 export const PRETEND_LOCAL_AI: LocalAiState = { search: { model: PRETEND_SEARCH }, gardener: {}, voice: { model: PRETEND_VOICE } };
 
 function pretendLocalAi(delay: number, ready: FakeServicesOptions['localAi'] = {}): LocalAiService {
@@ -493,15 +493,15 @@ function pretendLocalAi(delay: number, ready: FakeServicesOptions['localAi'] = {
     async remove(purpose) {
       here[purpose] = false;
     },
-    // The prototype has no model to compare by meaning: its notes are found by their words.
+    // O protótipo não tem modelo para comparar pelo sentido: as notas dele são achadas pelas palavras.
     async meaning() {
       return new Map();
     },
     async index(notes) {
       return { added: here.search ? notes.length : 0, removed: 0 };
     },
-    // The gardener's model, pretending: notes that share most of their words say the same;
-    // with "agora" in one of them, the newer says otherwise.
+    // O modelo do jardineiro, de mentira: notas com a maioria das palavras em comum dizem o mesmo;
+    // com "agora" numa delas, a mais nova diz outra coisa.
     async judgePair(a, b) {
       if (!here.gardener) return null;
       const words = (text: string): Set<string> => new Set(stemsOf(text).filter((stem) => stem.length > 2));

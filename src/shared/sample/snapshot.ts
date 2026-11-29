@@ -23,9 +23,9 @@ import { messagePicture } from './picture';
 import { sampleMeetings } from './meetings';
 
 /**
- * Made-up data for the prototype. Everything is dated relative to "now", so
- * the screens always look like a normal working day, whenever they are opened.
- * Names of people and projects are invented.
+ * Dados inventados para o protótipo. Tudo tem data relativa a "agora", para as
+ * telas sempre parecerem um dia normal de trabalho, seja quando for que abram.
+ * Os nomes de pessoas e projetos são inventados.
  */
 
 const PORTAL = 'portal';
@@ -43,7 +43,7 @@ function day(now: Date, dayOffset: number): string {
   return toLocalDateString(new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset));
 }
 
-/** A time later today, so a "today" promotion is never already in the past. */
+/** Um horário mais tarde hoje, para que uma subida de "hoje" nunca esteja no passado. */
 function laterToday(now: Date): string {
   const hour = Math.min(Math.max(now.getHours() + 2, 14), 23);
   return moment(now, 0, hour);
@@ -69,7 +69,7 @@ function repository(
   };
 }
 
-/** What the person already taught the AI in the sample. */
+/** O que a pessoa já ensinou à IA no exemplo. */
 function sampleBrain(now: Date): BrainNote[] {
   return [
     {
@@ -135,7 +135,7 @@ function sampleBrain(now: Date): BrainNote[] {
       uses: 1,
       lastUsedAt: moment(now, -2, 11, 0),
     },
-    // What the brain learned by itself this week.
+    // O que o cérebro aprendeu sozinho esta semana.
     {
       id: 'nt-5',
       text: 'A homologação do Portal cai às 22h para o backup do banco.',
@@ -196,7 +196,7 @@ function sampleBrain(now: Date): BrainNote[] {
       updatedAt: minutesAgo(now, 180),
       uses: 0,
     },
-    // The same as nt-5, said by someone else: the local AI makes them one ("Simular uma rodada da IA local").
+    // O mesmo que nt-5, dito por outra pessoa: a IA local junta as duas numa só ("Simular uma rodada da IA local").
     {
       id: 'nt-10',
       text: 'A homologação do Portal fica fora do ar às 22h, por causa do backup do banco.',
@@ -229,7 +229,7 @@ function sampleBrain(now: Date): BrainNote[] {
   ];
 }
 
-/** The journal of the week: what the brain learned, joined, archived and left out by itself. */
+/** O diário da semana: o que o cérebro aprendeu, juntou, arquivou e deixou de fora sozinho. */
 function sampleBrainLog(now: Date, notes: readonly BrainNote[]): BrainEvent[] {
   const file = (id: string): BrainNoteFile => fileOf(notes.find((note) => note.id === id)!);
   const archived = file('nt-9');
@@ -253,12 +253,12 @@ function sampleBrainLog(now: Date, notes: readonly BrainNote[]): BrainEvent[] {
   ];
 }
 
-/** A card that came in from Azure a moment ago. */
+/** Um card que chegou do Azure agora há pouco. */
 const EXTRA_CARD: Partial<Record<string, (now: Date) => Partial<CardInfo>>> = {
   't-4533': (now) => ({ arrivedAt: minutesAgo(now, 25) }),
 };
 
-/** A task the AI already read, with what the person said about it. */
+/** Uma tarefa que a IA já leu, com o que a pessoa disse sobre ela. */
 const EXTRA: Partial<Record<string, (now: Date) => Partial<Task>>> = {
   't-5133': (now) => ({
     prevalidation: {
@@ -321,7 +321,7 @@ const EXTRA: Partial<Record<string, (now: Date) => Partial<Task>>> = {
   }),
 };
 
-/** The card a sample task follows, in the state its column means. */
+/** O card que uma tarefa do exemplo segue, no estado que a coluna dela indica. */
 export function cardOf(cardId: number, stage: Task['stage']): CardInfo {
   const [state, category] = (
     {
@@ -421,7 +421,7 @@ function promotions(overrides: Partial<Record<EnvironmentId, Promotion>>): Recor
   return { dev: NOT_STARTED, hml: NOT_STARTED, prod: NOT_STARTED, ...overrides };
 }
 
-/** A task as written below: its branches are named by the app's rule, not by hand. */
+/** Uma tarefa como está escrita abaixo: os nomes das branches dela vêm da regra do app, não são escritos à mão. */
 type TaskSeed = Omit<Task, 'repositories'> & { repositories: Array<Omit<Task['repositories'][number], 'branch'>> };
 
 function buildTasks(now: Date): Task[] {
@@ -979,14 +979,14 @@ export function buildSampleSnapshot(now: Date): Snapshot {
         AZURE_TENANT_ID: { value: 'a1b2c3d4-0000-4000-8000-00000000c0de', source: 'connect' },
         PASTA_REPOSITORIOS: { value: 'D:\\projetos', source: 'connect' },
         COPILOT_LIMITE_CREDITOS: { value: '40', source: 'you' },
-        // The app the company's IT registered for the calendar, as the person pasted it.
+        // O app que a TI da empresa registrou para o calendário, como a pessoa o colou.
         M365_CLIENT_ID: { value: '7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f', source: 'you' },
       },
       new Set(),
     ),
     brain: sampleBrain(now),
     brainLog: sampleBrainLog(now, sampleBrain(now)),
-    // On it for 40 minutes, since the meeting before.
+    // Nela há 40 minutos, desde a reunião anterior.
     focus: { taskId: 't-4521', since: minutesAgo(now, 40), how: 'branch' },
     meetings: { readAt: minutesAgo(now, 4), items: sampleMeetings(now) },
   };

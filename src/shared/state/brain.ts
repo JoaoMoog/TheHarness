@@ -16,20 +16,19 @@ import { changeTask } from './connected';
 import type { ChangeContext, Changed } from './transitions';
 
 /**
- * The changes to the second brain, and its journal. Every change says who
- * made it (the person, or one of the agents) and why, and keeps the note as
- * it was, so it can be undone; a note that is removed takes its words out of
- * the journal too.
+ * As mudanças no segundo cérebro, e o diário dele. Cada mudança diz quem a fez
+ * (a pessoa, ou um dos agentes) e por quê, e guarda a nota como ela estava, para
+ * poder ser desfeita; uma nota removida também tira as palavras dela do diário.
  */
 
-/** How long the journal stays on the screen: what the second brain learned this week, and how to undo it. */
+/** Por quanto tempo o diário fica na tela: o que o segundo cérebro aprendeu nesta semana, e como desfazer. */
 export const LOG_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The oldest moment the screen still shows. */
+/** O momento mais antigo que a tela ainda mostra. */
 export const logSince = (now: string): string => new Date(new Date(now).getTime() - LOG_DAYS * DAY_MS).toISOString();
 
-/** A line of the journal. */
+/** Uma linha do diário. */
 export function brainEvent(
   context: ChangeContext,
   action: BrainAction,
@@ -40,34 +39,34 @@ export function brainEvent(
   return compact({ id: context.newId('be'), at: context.now, action, by, why, ...extra });
 }
 
-/** Adds lines to the journal on the screen, newest first, letting go of the ones older than a week. */
+/** Põe linhas no diário da tela, as mais novas primeiro, largando as que têm mais de uma semana. */
 export function logged(snapshot: Snapshot, events: readonly BrainEvent[], now: string): Snapshot {
   if (events.length === 0) return snapshot;
   const since = logSince(now);
   return { ...snapshot, brainLog: [...events, ...snapshot.brainLog].filter((event) => event.at >= since).sort(newestFirst) };
 }
 
-/** The journal on the screen without a note's words: it was removed. */
+/** O diário da tela sem as palavras de uma nota: ela foi removida. */
 export function forgetWords(log: readonly BrainEvent[], noteId: string): BrainEvent[] {
   return log.map((event) => (event.noteId === noteId && (event.before || event.after || event.text) ? withoutWords(event) : event));
 }
 
-/** A note from its file, with the counts it already had. */
+/** Uma nota a partir do arquivo dela, com as contagens que ela já tinha. */
 export function withCounts(file: BrainNoteFile, had?: Partial<Pick<BrainNote, 'uses' | 'lastUsedAt' | 'checkedAt' | 'goodUses' | 'apart'>>): BrainNote {
   return compact<BrainNote>({ ...file, uses: had?.uses ?? 0, lastUsedAt: had?.lastUsedAt, checkedAt: had?.checkedAt, goodUses: had?.goodUses, apart: had?.apart });
 }
 
 const sameFile = (a: BrainNote, b: BrainNoteFile): boolean => JSON.stringify(fileOf(a)) === JSON.stringify(b);
 
-/** Puts a note in the brain, in the place of the one with its id if there is one. */
+/** Põe uma nota no cérebro, no lugar da que tem o mesmo id, se houver uma. */
 export function putNote(snapshot: Snapshot, note: BrainNote): Snapshot {
   const had = snapshot.brain.some((each) => each.id === note.id);
   return { ...snapshot, brain: had ? snapshot.brain.map((each) => (each.id === note.id ? note : each)) : [note, ...snapshot.brain] };
 }
 
 /**
- * Forgets a note: its file goes, and its words leave the journal. The
- * finding it came from keeps what the person said, without the link.
+ * Esquece uma nota: o arquivo dela vai embora, e as palavras dela saem do diário.
+ * O achado de onde ela veio guarda o que a pessoa disse, sem a ligação.
  */
 export function removeNote(snapshot: Snapshot, noteId: string): Snapshot {
   if (!snapshot.brain.some((note) => note.id === noteId)) return snapshot;
@@ -89,20 +88,20 @@ export function removeNote(snapshot: Snapshot, noteId: string): Snapshot {
   };
 }
 
-/** The person removes a note in the app. */
+/** A pessoa remove uma nota no app. */
 export function forgetNote(snapshot: Snapshot, noteId: string, context: ChangeContext, why: string = t.brain.log.removed): Snapshot {
   if (!snapshot.brain.some((note) => note.id === noteId)) return snapshot;
   return logged(removeNote(snapshot, noteId), [brainEvent(context, 'removed', 'person', why, { noteId })], context.now);
 }
 
-/** The words a verdict brings, which become a note. */
+/** As palavras que um veredito traz, que viram uma nota. */
 const wordsOf = (verdict: FindingVerdict | null): string | null =>
   verdict?.kind === 'wrong' ? verdict.correction.trim() : verdict?.kind === 'answered' ? verdict.answer.trim() : null;
 
 /**
- * What the person says about a finding. A correction, or the answer to one of
- * the AI's questions, becomes a note (or changes the note it already became);
- * anything else takes that note back.
+ * O que a pessoa diz sobre um achado. Uma correção, ou a resposta a uma das
+ * perguntas da IA, vira uma nota (ou muda a nota que ela já virou); qualquer
+ * outra coisa desfaz essa nota.
  */
 export function judgeFinding(
   snapshot: Snapshot,
@@ -162,9 +161,9 @@ export function judgeFinding(
 }
 
 /**
- * What a verdict on a finding says about the notes that went with the
- * request. "Está certo" confirms them. "Não é isso" stops the ones not yet
- * trusted from counting this use as a good one: they start counting again.
+ * O que um veredito sobre um achado diz das notas que foram junto com o pedido.
+ * "Está certo" as confirma. "Não é isso" impede que as que ainda não têm
+ * confiança contem este uso como bom: elas começam a contar de novo.
  */
 function weighUsedNotes(snapshot: Snapshot, usedNoteIds: readonly string[], verdict: FindingVerdict | null, context: ChangeContext): Snapshot {
   if (usedNoteIds.length === 0 || (verdict?.kind !== 'right' && verdict?.kind !== 'wrong')) return snapshot;
@@ -179,13 +178,13 @@ function weighUsedNotes(snapshot: Snapshot, usedNoteIds: readonly string[], verd
   };
 }
 
-/** The person writes a note, or changes one. */
+/** A pessoa escreve uma nota, ou muda uma. */
 export function saveNote(snapshot: Snapshot, input: NoteInput, context: ChangeContext): Changed<BrainNote> {
   const text = input.text.trim();
   if (!text) throw new Error('A note needs some text.');
   const existing = input.id ? snapshot.brain.find((note) => note.id === input.id) : undefined;
   if (input.id && !existing) throw new Error(`Unknown note "${input.id}".`);
-  // Whatever a note said before, the person who writes it vouches for it now; a note that waited for them is settled.
+  // Seja o que for que a nota dizia antes, quem a escreve agora responde por ela; uma nota que esperava pela pessoa fica resolvida.
   const note: BrainNote = existing
     ? compact({
         ...existing,
@@ -219,7 +218,7 @@ export function saveNote(snapshot: Snapshot, input: NoteInput, context: ChangeCo
   return { snapshot: logged(putNote(snapshot, note), [event], context.now), result: note };
 }
 
-/** Says which files of the brain's folder cannot be read, or stops saying it. */
+/** Diz quais arquivos da pasta do cérebro não podem ser lidos, ou para de dizer. */
 export function withUnreadable(snapshot: Snapshot, files: readonly string[]): Snapshot {
   const others = snapshot.problems.filter((problem) => problem.kind !== 'brain-unreadable');
   const problems = files.length > 0 ? [...others, { kind: 'brain-unreadable' as const, files: [...files].sort() }] : others;
@@ -227,8 +226,8 @@ export function withUnreadable(snapshot: Snapshot, files: readonly string[]): Sn
 }
 
 /**
- * What the person changed in the brain's folder, outside the app. It is
- * theirs: the file says what the note is now.
+ * O que a pessoa mudou na pasta do cérebro, fora do app. É da pessoa: o arquivo
+ * diz o que a nota é agora.
  */
 export function brainFromOutside(snapshot: Snapshot, outside: BrainOutside, context: ChangeContext): Snapshot {
   let next = snapshot;
@@ -251,17 +250,17 @@ export function brainFromOutside(snapshot: Snapshot, outside: BrainOutside, cont
   return withUnreadable(logged(next, events, context.now), outside.unreadable);
 }
 
-/* ------------------------------------------------------------ the judge */
+/* --------------------------------------------------------------- o juiz */
 
-/** Where an idea came from, as "Aprendi com …" says it. */
+/** De onde uma ideia veio, do jeito que o "Aprendi com …" diz. */
 function fromWords(source: NoteSource): string {
   return source.kind === 'message' ? t.brain.from.message(source.by) : t.brain.from[source.kind];
 }
 
-/** What a discarded idea said: kept in the journal only when it holds nothing that must never be kept. */
+/** O que uma ideia descartada dizia: fica no diário só quando não tem nada que nunca pode ser guardado. */
 const SAFE_TO_SHOW: ReadonlySet<DiscardReason> = new Set(['today', 'vague', 'long', 'no-file']);
 
-/** A note made from an idea the judge let in. */
+/** Uma nota feita de uma ideia que o juiz deixou entrar. */
 function noteFrom(candidate: Candidate, kind: NoteKind, trust: NoteTrust, context: ChangeContext, extra: Partial<BrainNote> = {}): BrainNote {
   return compact<BrainNote>({
     id: context.newId('nt'),
@@ -282,7 +281,7 @@ function noteFrom(candidate: Candidate, kind: NoteKind, trust: NoteTrust, contex
 
 const union = (a: readonly string[], b: readonly string[]): string[] => [...new Set([...a, ...b])];
 
-/** An idea that is not kept, said in the journal: why, and what it said only when that is safe to show. */
+/** Uma ideia que não é guardada, dita no diário: por quê, e o que ela dizia só quando é seguro mostrar. */
 export function discarded(snapshot: Snapshot, candidate: Candidate, why: DiscardReason, context: ChangeContext): Snapshot {
   const event = brainEvent(context, 'discarded', 'judge', t.brain.log.discarded[why], {
     text: SAFE_TO_SHOW.has(why) ? candidate.text.trim() : undefined,
@@ -291,10 +290,9 @@ export function discarded(snapshot: Snapshot, candidate: Candidate, why: Discard
 }
 
 /**
- * An idea of something worth remembering goes to the judge, and the second
- * brain changes as the judge decides. Every decision is written in the
- * journal, the ones that keep nothing too, so the person can see what the
- * brain left out and why.
+ * Uma ideia de algo que vale lembrar vai para o juiz, e o segundo cérebro muda
+ * como o juiz decidir. Cada decisão é escrita no diário, inclusive as que não
+ * guardam nada, para a pessoa poder ver o que o cérebro deixou de fora e por quê.
  */
 export function learn(snapshot: Snapshot, candidate: Candidate, context: ChangeContext): Changed<BrainNote | undefined> {
   const judgement = judge(candidate, snapshot.brain);
@@ -339,12 +337,12 @@ export function learn(snapshot: Snapshot, candidate: Candidate, context: ChangeC
   }
 }
 
-/* ------------------------------------------------------------- undoing */
+/* ------------------------------------------------------------ desfazer */
 
-/** The changes made together with this one: undone together. */
+/** As mudanças feitas junto com esta: desfeitas juntas. */
 const groupOf = (event: BrainEvent): string => event.group ?? event.id;
 
-/** Whether a change can still be undone: it changed a note, nothing changed that note after it, and it was not undone already. */
+/** Se uma mudança ainda pode ser desfeita: ela mudou uma nota, nada mudou essa nota depois dela, e ela ainda não foi desfeita. */
 export function canUndo(log: readonly BrainEvent[], event: BrainEvent): boolean {
   if (event.action === 'discarded' || event.action === 'reinforced' || event.action === 'undone' || event.action === 'removed') return false;
   if (!event.noteId || (!event.before && !event.after)) return false;
@@ -352,13 +350,13 @@ export function canUndo(log: readonly BrainEvent[], event: BrainEvent): boolean 
   if (log.some((other) => other.action === 'undone' && other.undoes === group)) return false;
   const members = new Set(log.filter((other) => groupOf(other) === group).map((other) => other.id));
   const touched = new Set(log.filter((other) => members.has(other.id)).map((other) => other.noteId));
-  // A later change to the same notes would be lost: then it is not offered.
+  // Uma mudança posterior nas mesmas notas se perderia: então o desfazer não é oferecido.
   return !log.some((other) => !members.has(other.id) && other.noteId && touched.has(other.noteId) && other.at > event.at && other.action !== 'undone');
 }
 
 /**
- * Undoes a change of the journal, and the ones made with it: each note goes
- * back to what it was before (a note that was added goes away).
+ * Desfaz uma mudança do diário, e as feitas junto com ela: cada nota volta a ser
+ * o que era antes (uma nota que foi acrescentada some).
  */
 export function undoBrain(snapshot: Snapshot, eventId: string, context: ChangeContext): Snapshot {
   const event = snapshot.brainLog.find((candidate) => candidate.id === eventId);
@@ -372,8 +370,8 @@ export function undoBrain(snapshot: Snapshot, eventId: string, context: ChangeCo
     if (member.before) next = putNote(next, withCounts(member.before, now));
     else if (member.after) next = removeNote(next, member.noteId);
   }
-  // What an agent did and the person undid is not done again: the two notes are kept apart,
-  // and a note brought back from the archived ones counts as checked now.
+  // O que um agente fez e a pessoa desfez não é feito de novo: as duas notas ficam separadas,
+  // e uma nota trazida de volta das arquivadas conta como conferida agora.
   for (const member of members) {
     if (!member.noteId || member.by === 'person') continue;
     const other = otherOf(member);
@@ -383,42 +381,42 @@ export function undoBrain(snapshot: Snapshot, eventId: string, context: ChangeCo
   return logged(next, [brainEvent(context, 'undone', 'person', t.brain.log.undone, { undoes: group, noteId: event.noteId })], context.now);
 }
 
-/** The other note a change was about: the one this note gave its place to, or disagreed with. */
+/** A outra nota de que uma mudança tratava: aquela a quem esta nota cedeu o lugar, ou de quem discordou. */
 function otherOf(event: BrainEvent): string | undefined {
   const conflict = (file: BrainNoteFile | undefined): string | undefined => (file?.review?.why === 'conflict' ? file.review.with : undefined);
   return event.after?.replacedBy ?? conflict(event.after) ?? event.before?.replacedBy ?? conflict(event.before);
 }
 
-/** A note changed in place, its counts and all; nothing when it is gone. */
+/** Uma nota mudada no lugar, com contagens e tudo; nada, quando ela sumiu. */
 function touched(snapshot: Snapshot, noteId: string, change: (note: BrainNote) => BrainNote): Snapshot {
   const note = snapshot.brain.find((each) => each.id === noteId);
   return note ? putNote(snapshot, change(note)) : snapshot;
 }
 
-/** Two notes the gardener leaves alone from now on: it never makes them one, nor sets them against each other. */
+/** Duas notas que o jardineiro deixa em paz daqui em diante: ele nunca as junta numa só, nem as põe uma contra a outra. */
 export function keptApart(snapshot: Snapshot, a: string, b: string): Snapshot {
   if (a === b) return snapshot;
   const apart = (note: BrainNote, other: string): BrainNote => (note.apart?.includes(other) ? note : { ...note, apart: [...(note.apart ?? []), other] });
   return touched(touched(snapshot, a, (note) => apart(note, b)), b, (note) => apart(note, a));
 }
 
-/** True when the person keeps the two notes apart. */
+/** Verdadeiro quando a pessoa mantém as duas notas separadas. */
 const areApart = (a: BrainNote, b: BrainNote): boolean => Boolean(a.apart?.includes(b.id) || b.apart?.includes(a.id));
 
-/* ------------------------------------------------------------ the collector */
+/* ---------------------------------------------------------------- o coletor */
 
-/** Several ideas, one after the other: each is judged against what the brain knows by then. */
+/** Várias ideias, uma depois da outra: cada uma é julgada contra o que o cérebro sabe até ali. */
 export function learnAll(snapshot: Snapshot, candidates: readonly Candidate[], context: ChangeContext): Snapshot {
   return candidates.reduce((next, candidate) => learn(next, candidate, context).snapshot, snapshot);
 }
 
-/** The ideas a message brought, as the organizer read them: someone else said them. */
+/** As ideias que uma mensagem trouxe, como o organizador as leu: foi outra pessoa que as disse. */
 export function ideasFromMessage(ideas: readonly RememberIdea[], from: { by?: string; taskId?: string; systemId?: string }): Candidate[] {
   const source: NoteSource = compact({ kind: 'message' as const, by: from.by?.trim() || undefined, taskId: from.taskId });
   return ideas.map((idea) => ({ kind: idea.kind, text: idea.text, systemId: from.systemId, repositoryIds: [], paths: [], source }));
 }
 
-/** The ideas the AI had while reading a task's code: about its system, and the repository and file they name. */
+/** As ideias que a IA teve lendo o código de uma tarefa: sobre o sistema dela, e o repositório e o arquivo que elas citam. */
 export function ideasFromCode(snapshot: Snapshot, task: Task, ideas: readonly RememberIdea[]): Candidate[] {
   return ideas.map((idea) => {
     const repository = idea.repository
@@ -436,9 +434,9 @@ export function ideasFromCode(snapshot: Snapshot, task: Task, ideas: readonly Re
 }
 
 /**
- * The person put a task the AI drafted under another system: requests like
- * it, from the same person, are of that system. `null` when the change
- * teaches nothing.
+ * A pessoa pôs em outro sistema uma tarefa que a IA rascunhou: os pedidos
+ * parecidos, da mesma pessoa, são desse sistema. `null` quando a mudança não
+ * ensina nada.
  */
 export function ideaFromEdit(snapshot: Snapshot, before: Task, after: Task): Candidate | null {
   if (before.origin?.draftBy !== 'ai' || !after.systemId || after.systemId === before.systemId) return null;
@@ -455,11 +453,11 @@ export function ideaFromEdit(snapshot: Snapshot, before: Task, after: Task): Can
   };
 }
 
-/* ------------------------------------------------- what waits for the person */
+/* -------------------------------------------------- o que espera pela pessoa */
 
 /**
- * The person settles a note waiting for them. Whatever they keep, they vouch
- * for: it is trusted, and checked now.
+ * A pessoa resolve uma nota que espera por ela. O que ela guardar, ela garante:
+ * a nota passa a ter confiança e conta como conferida agora.
  */
 export function resolveReview(snapshot: Snapshot, noteId: string, choice: ReviewChoice, context: ChangeContext): Snapshot {
   const note = snapshot.brain.find((each) => each.id === noteId);
@@ -490,7 +488,7 @@ export function resolveReview(snapshot: Snapshot, noteId: string, choice: Review
   });
   let next = putNote(snapshot, kept);
   const events = [first];
-  // Both hold: the gardener does not set them against each other again.
+  // As duas valem: o jardineiro não as põe mais uma contra a outra.
   if (choice === 'both' && other) next = keptApart(next, noteId, other.id);
   if (choice === 'keep' && other && other.status !== 'replaced') {
     const replaced: BrainNote = { ...other, status: 'replaced', replacedBy: noteId, updatedAt: context.now };
@@ -501,7 +499,7 @@ export function resolveReview(snapshot: Snapshot, noteId: string, choice: Review
   return logged(next, events, context.now);
 }
 
-/** The person brings a note that was archived, or replaced, back into use. */
+/** A pessoa traz de volta ao uso uma nota que foi arquivada, ou substituída. */
 export function restoreNote(snapshot: Snapshot, noteId: string, context: ChangeContext): Snapshot {
   const note = snapshot.brain.find((each) => each.id === noteId);
   if (!note || (note.status !== 'archived' && note.status !== 'replaced')) return snapshot;
@@ -510,9 +508,9 @@ export function restoreNote(snapshot: Snapshot, noteId: string, context: ChangeC
   return logged(putNote(snapshot, back), [event], context.now);
 }
 
-/* ------------------------------------------------------------ the librarian */
+/* ---------------------------------------------------------- o bibliotecário */
 
-/** A note names a file that is not in the repository any more: it waits for the person, and does not go to the AI. */
+/** Uma nota cita um arquivo que não está mais no repositório: ela espera pela pessoa e não vai para a IA. */
 export function markMissing(snapshot: Snapshot, noteId: string, path: string, context: ChangeContext, by: BrainActor = 'librarian'): Snapshot {
   const note = snapshot.brain.find((each) => each.id === noteId);
   if (!note || note.status !== 'active') return snapshot;
@@ -521,29 +519,30 @@ export function markMissing(snapshot: Snapshot, noteId: string, path: string, co
   return logged(putNote(snapshot, waiting), [event], context.now);
 }
 
-/* ------------------------------------------------------------- the gardener */
+/* ------------------------------------------------------------- o jardineiro */
 
-/** A note nobody used nor confirmed for this long goes to the archived ones; one the person wrote lasts longer. */
+/** Uma nota que ninguém usou nem confirmou por este tempo vai para as arquivadas; uma que a pessoa escreveu dura mais. */
 export const ARCHIVE_DAYS = 90;
 export const ARCHIVE_DAYS_OWN = 180;
-/** Good uses in a row that lift a note someone else said to "medium". */
+/** Os usos bons seguidos que fazem subir para "medium" uma nota dita por outra pessoa. */
 export const PROMOTE_AFTER = 3;
 const OWN: ReadonlySet<NoteSource['kind']> = new Set(['taught', 'correction', 'answer', 'edit', 'file']);
 
-/** The last moment a note was used, confirmed or changed. */
+/** O último momento em que uma nota foi usada, confirmada ou mudada. */
 const lastAlive = (note: BrainNote): string => [note.lastUsedAt, note.checkedAt, note.updatedAt, note.createdAt].filter(Boolean).sort().at(-1)!;
 
-/** Between two notes that say the same, the one to keep: the more trusted, then the more used, then the newer. */
+/** Entre duas notas que dizem o mesmo, a que fica: a de mais confiança, depois a mais usada, depois a mais nova. */
 function better(a: BrainNote, b: BrainNote): BrainNote {
   const trust = { high: 2, medium: 1, low: 0 } as const;
   return trust[a.trust] !== trust[b.trust] ? (trust[a.trust] > trust[b.trust] ? a : b) : a.uses !== b.uses ? (a.uses > b.uses ? a : b) : a.updatedAt >= b.updatedAt ? a : b;
 }
 
 /**
- * What the gardener does, with rules only, while the computer is idle: a note
- * someone else said that did well three times is trusted a little more; a
- * note nobody used for months goes to the archived ones; two notes that say
- * the same become one. Every change goes to the journal, and can be undone.
+ * O que o jardineiro faz, só com regras, enquanto o computador está parado: uma
+ * nota dita por outra pessoa que se saiu bem três vezes ganha um pouco mais de
+ * confiança; uma nota que ninguém usou por meses vai para as arquivadas; duas
+ * notas que dizem o mesmo viram uma só. Cada mudança vai para o diário, e pode
+ * ser desfeita.
  */
 export function tendNotes(snapshot: Snapshot, context: ChangeContext): Snapshot {
   const now = new Date(context.now).getTime();
@@ -582,38 +581,38 @@ export function tendNotes(snapshot: Snapshot, context: ChangeContext): Snapshot 
   return logged(next, events, context.now);
 }
 
-/** Notes that still hold: their files are there. They count as checked now. */
+/** As notas que ainda valem: os arquivos delas estão lá. Elas contam como conferidas agora. */
 export function checked(snapshot: Snapshot, noteIds: readonly string[], context: ChangeContext): Snapshot {
   if (noteIds.length === 0) return snapshot;
   const ids = new Set(noteIds);
   return { ...snapshot, brain: snapshot.brain.map((note) => (ids.has(note.id) ? { ...note, checkedAt: context.now } : note)) };
 }
 
-/* ------------------------------------------- the gardener, with the local AI */
+/* ---------------------------------------------- o jardineiro, com a IA local */
 
-/** Of two notes, the one to doubt: the less trusted, or the newer when they are trusted alike. */
+/** De duas notas, aquela de que duvidar: a de menos confiança, ou a mais nova quando a confiança é igual. */
 function lessTrusted(a: BrainNote, b: BrainNote): BrainNote {
   if (TRUST_ORDER[a.trust] !== TRUST_ORDER[b.trust]) return TRUST_ORDER[a.trust] < TRUST_ORDER[b.trust] ? a : b;
   return a.updatedAt >= b.updatedAt ? a : b;
 }
 
 /**
- * What the gardener's model said about two notes, applied with the same care
- * as the rules, and nothing the person cannot undo:
- * - "same": the weaker of the two gives its place to the other;
- * - "contradicts": the less trusted waits for the person, with the model's
- *   reason; for a conflict already waiting, only the reason is added;
- * - "refines": the less trusted is rewritten as the two together, only if the
- *   text says nothing they did not (`faithful`), never one the person trusts
- *   most, and keeping the lower trust; the other one, if trusted no more,
- *   gives its place to it;
- * - "compatible" or "unrelated", about a note the rules replaced: it comes back.
- * An answer about notes that changed while the model thought is let go.
+ * O que o modelo do jardineiro disse sobre duas notas, aplicado com o mesmo
+ * cuidado das regras, e nada que a pessoa não possa desfazer:
+ * - "same": a mais fraca das duas cede o lugar à outra;
+ * - "contradicts": a de menos confiança espera pela pessoa, com o motivo do
+ *   modelo; para um conflito que já está esperando, só o motivo é acrescentado;
+ * - "refines": a de menos confiança é reescrita como as duas juntas, só se o
+ *   texto não disser nada que elas não diziam (`faithful`), nunca uma em que a
+ *   pessoa confia mais, e mantendo a confiança mais baixa; a outra, se não tiver
+ *   mais confiança, cede o lugar a ela;
+ * - "compatible" ou "unrelated", sobre uma nota que as regras substituíram: ela volta.
+ * Uma resposta sobre notas que mudaram enquanto o modelo pensava é descartada.
  */
 export function applyPairVerdict(snapshot: Snapshot, pair: PairToCheck, verdict: PairVerdict, context: ChangeContext): Snapshot {
   const a = snapshot.brain.find((note) => note.id === pair.a.id);
   const b = snapshot.brain.find((note) => note.id === pair.b.id);
-  // The notes changed while the model thought, or the person settled them: the answer is about something else now.
+  // As notas mudaram enquanto o modelo pensava, ou a pessoa as resolveu: agora a resposta é sobre outra coisa.
   if (!a || !b || a.text !== pair.a.text || b.text !== pair.b.text || areApart(a, b)) return snapshot;
   const ai = { ai: true as const, ...(verdict.why ? { reason: verdict.why } : {}) };
   const events: BrainEvent[] = [];
@@ -655,14 +654,14 @@ export function applyPairVerdict(snapshot: Snapshot, pair: PairToCheck, verdict:
       if (TRUST_ORDER[other.trust] <= TRUST_ORDER[target.trust]) {
         change(other, { ...other, status: 'replaced', replacedBy: target.id, updatedAt: context.now }, 'replaced', t.brain.log.ai.refinedInto);
       } else {
-        // The other stays, trusted more: the two are never made one, or what only this note said would go.
+        // A outra fica, com mais confiança: as duas nunca viram uma só, senão o que só esta nota dizia iria embora.
         next = keptApart(next, target.id, other.id);
       }
       break;
     }
     case 'compatible':
     case 'unrelated': {
-      // The rules took one for the other; the model says they are two things.
+      // As regras confundiram uma com a outra; o modelo diz que são duas coisas.
       if (pair.why !== 'replaced') break;
       const replaced = a.status === 'replaced' ? a : b.status === 'replaced' ? b : undefined;
       if (!replaced) break;
@@ -671,7 +670,7 @@ export function applyPairVerdict(snapshot: Snapshot, pair: PairToCheck, verdict:
       break;
     }
   }
-  // One answer, one thing to undo.
+  // Uma resposta, uma coisa só para desfazer.
   const group = events.length > 1 ? events[0]!.id : undefined;
   return logged(next, group ? events.map((event) => ({ ...event, group })) : events, context.now);
 }

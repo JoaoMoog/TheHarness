@@ -6,28 +6,28 @@ import { t } from '../textos';
 import type { ChangeContext } from './transitions';
 
 /**
- * What a reading of the person's cards changes. Azure owns what a card says
- * (title, description, criteria, priority, date, state); the Harness owns the
- * rest of the task (where the person stopped, follow-ups, pre-validation,
- * notes), which a reading never touches.
+ * O que uma leitura dos cards da pessoa muda. O Azure é dono do que um card diz
+ * (título, descrição, critérios, prioridade, data, estado); o Harness é dono do
+ * resto da tarefa (onde a pessoa parou, pendências, pré-validação, notas), em
+ * que uma leitura nunca mexe.
  */
 
 export interface AppliedCards {
   snapshot: Snapshot;
-  /** The tasks of cards that just arrived, when it was not the first reading. */
+  /** As tarefas dos cards que acabaram de chegar, quando não foi a primeira leitura. */
   arrived: string[];
 }
 
-/** What the AI read depends on what was asked: a change there makes its reading out of date. */
+/** O que a IA leu depende do que foi pedido: uma mudança ali deixa a leitura dela desatualizada. */
 const askedOf = (task: Pick<Task, 'title' | 'summary' | 'acceptance' | 'systemId'>): string =>
   JSON.stringify([task.title, task.summary, task.acceptance, task.systemId]);
 
 /**
- * Applies a reading of the person's cards. A card not seen before becomes a
- * task (quietly the first time, so a whole board does not "arrive" at once;
- * a card already closed is not brought in). A card whose revision changed is
- * brought up to date. A card that left the list (reassigned, or older than
- * the reading goes back) deletes nothing.
+ * Aplica uma leitura dos cards da pessoa. Um card nunca visto vira uma tarefa
+ * (sem alarde na primeira vez, para um board inteiro não "chegar" de uma vez;
+ * um card já fechado não é trazido). Um card cuja revisão mudou é atualizado.
+ * Um card que saiu da lista (passado para outra pessoa, ou mais antigo do que o
+ * alcance da leitura) não apaga nada.
  */
 export function applyCards(snapshot: Snapshot, cards: readonly AzureCard[], context: ChangeContext, { quiet }: { quiet: boolean }): AppliedCards {
   let tasks = snapshot.tasks;
@@ -62,7 +62,7 @@ export function applyCards(snapshot: Snapshot, cards: readonly AzureCard[], cont
       continue;
     }
 
-    // Done before the app ever saw it: not work to bring in.
+    // Feito antes de o app chegar a vê-lo: não é trabalho para trazer.
     if (stageOfCard(card.category) === 'done') continue;
     const system = systemOfCard(snapshot.systems, card);
     const task: Task = {

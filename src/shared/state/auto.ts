@@ -5,9 +5,9 @@ import { originOf } from './transitions';
 import type { ChangeContext, Changed } from './transitions';
 
 /**
- * The changes Automático makes, as plain functions from one picture of the
- * app to the next, like every other change (see `transitions`). Whoever does
- * the slow part (asking the AI) is in `engine/auto`.
+ * As mudanças que o Automático faz, como funções simples que levam de um retrato
+ * do app ao próximo, como todas as outras mudanças (veja `transitions`). Quem faz
+ * a parte lenta (perguntar à IA) está em `engine/auto`.
  */
 
 function changeRequest(snapshot: Snapshot, inboxId: string, change: (item: InboxItem) => InboxItem): Snapshot {
@@ -18,7 +18,7 @@ function changeTask(snapshot: Snapshot, taskId: string, change: (task: Task) => 
   return { ...snapshot, tasks: snapshot.tasks.map((task) => (task.id === taskId ? change(task) : task)) };
 }
 
-/** Where the app is with a request. */
+/** Em que pé o app está com um pedido. */
 export function setRequestStep(snapshot: Snapshot, inboxId: string, auto: InboxAuto | undefined): Snapshot {
   return changeRequest(snapshot, inboxId, (item) => {
     const { auto: _was, ...without } = item;
@@ -26,12 +26,12 @@ export function setRequestStep(snapshot: Snapshot, inboxId: string, auto: InboxA
   });
 }
 
-/** A request waits in line to be turned into a task. */
+/** Um pedido espera na fila para virar tarefa. */
 export function queueRequest(snapshot: Snapshot, inboxId: string, trigger: InboxAuto['trigger'], now: string): Snapshot {
   return setRequestStep(snapshot, inboxId, { step: 'queued', trigger, attempts: 0, at: now });
 }
 
-/** A request whose reading was cut short by a problem with the connection waits in line again; that try does not count. */
+/** Um pedido cuja leitura foi interrompida por um problema na conexão volta a esperar na fila; essa tentativa não conta. */
 export function backInLine(snapshot: Snapshot, inboxId: string, now: string): Snapshot {
   return changeRequest(snapshot, inboxId, (item) => ({
     ...item,
@@ -40,9 +40,9 @@ export function backInLine(snapshot: Snapshot, inboxId: string, now: string): Sn
 }
 
 /**
- * Automático was turned off: what only waited in its line is let go. The
- * requests stay in the inbox for the person; the tasks keep their "Pré-validar".
- * What had already started goes on to the end.
+ * O Automático foi desligado: o que só esperava na fila dele é liberado. Os
+ * pedidos ficam na Caixa de entrada para a pessoa; as tarefas ficam com o
+ * "Pré-validar" delas. O que já tinha começado vai até o fim.
  */
 export function dropQueue(snapshot: Snapshot): Snapshot {
   const waits = (item: InboxItem): boolean => item.auto?.step === 'queued';
@@ -62,7 +62,7 @@ export function dropQueue(snapshot: Snapshot): Snapshot {
   };
 }
 
-/** The AI starts reading the request. */
+/** A IA começa a ler o pedido. */
 export function markOrganizing(snapshot: Snapshot, inboxId: string, now: string): Snapshot {
   return changeRequest(snapshot, inboxId, (item) => ({
     ...item,
@@ -70,7 +70,7 @@ export function markOrganizing(snapshot: Snapshot, inboxId: string, now: string)
   }));
 }
 
-/** The request stays in the inbox, with what the app found: it is not a request, or it could not be understood. */
+/** O pedido fica na Caixa de entrada, com o que o app descobriu: não é um pedido, ou não deu para entendê-lo. */
 export function markLeft(snapshot: Snapshot, inboxId: string, step: 'not-a-request' | 'failed', why: string, now: string): Snapshot {
   return changeRequest(snapshot, inboxId, (item) => ({
     ...item,
@@ -79,8 +79,8 @@ export function markLeft(snapshot: Snapshot, inboxId: string, step: 'not-a-reque
 }
 
 /**
- * A request becomes a task, written from `draft`, keeping where it came
- * from. The request leaves the inbox; its prints go with the task.
+ * Um pedido vira uma tarefa, escrita a partir de `draft`, guardando de onde ele
+ * veio. O pedido sai da Caixa de entrada; os prints dele vão com a tarefa.
  */
 export function createTaskFromRequest(
   snapshot: Snapshot,
@@ -117,7 +117,7 @@ export function createTaskFromRequest(
   };
 }
 
-/** Why the task's code was not read on its own; `undefined` when nothing stops it any more. */
+/** Por que o código da tarefa não foi lido sozinho; `undefined` quando nada mais impede a leitura. */
 export function noteWaiting(snapshot: Snapshot, taskId: string, waiting: PrevalidationWait | undefined): Snapshot {
   return changeTask(snapshot, taskId, (task) => {
     if (!task.origin || task.origin.waiting === waiting) return task;
@@ -127,9 +127,9 @@ export function noteWaiting(snapshot: Snapshot, taskId: string, waiting: Prevali
 }
 
 /**
- * The exact undo of making a task from a request: the task goes away and the
- * request comes back to the inbox as it was, with what the task said kept as
- * its draft, so nothing the person wrote is lost.
+ * O desfazer exato de fazer uma tarefa a partir de um pedido: a tarefa some e o
+ * pedido volta para a Caixa de entrada como estava, com o que a tarefa dizia
+ * guardado como rascunho, para nada do que a pessoa escreveu se perder.
  */
 export function returnTaskToInbox(snapshot: Snapshot, taskId: string): Changed<InboxItem> {
   const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
@@ -164,9 +164,9 @@ export function returnTaskToInbox(snapshot: Snapshot, taskId: string): Changed<I
 }
 
 /**
- * After the app opens again: a request Automático was reading goes back in
- * line (twice is enough: then it is left for the person); one the person had
- * asked for with a click is left for them to ask again.
+ * Depois que o app abre de novo: um pedido que o Automático estava lendo volta
+ * para a fila (duas vezes bastam: depois fica para a pessoa); um que a pessoa
+ * tinha pedido com um clique fica para ela pedir de novo.
  */
 export function resumeAfterRestart(snapshot: Snapshot, now: string): Snapshot {
   const underWay = (item: InboxItem): boolean => item.auto?.step === 'organizing' || (item.auto?.step === 'queued' && item.auto.trigger === 'click');
@@ -187,8 +187,9 @@ export function resumeAfterRestart(snapshot: Snapshot, now: string): Snapshot {
 }
 
 /**
- * The person corrects a task. A pre-validation already done no longer matches
- * a task whose title, description, acceptance or system changed: it says so.
+ * A pessoa corrige uma tarefa. Uma pré-validação já feita não combina mais com
+ * uma tarefa cujo título, descrição, critérios de aceite ou sistema mudaram: ela
+ * diz isso.
  */
 export function editTask(snapshot: Snapshot, taskId: string, patch: TaskPatch, context: ChangeContext): Snapshot {
   return changeTask(snapshot, taskId, (task) => {
@@ -209,7 +210,7 @@ export function editTask(snapshot: Snapshot, taskId: string, patch: TaskPatch, c
       if (patch.requestedBy.trim()) next.requestedBy = patch.requestedBy.trim();
       else delete next.requestedBy;
     }
-    // What the AI read depends on what was asked, and on which system's code it read.
+    // O que a IA leu depende do que foi pedido, e de qual sistema era o código que ela leu.
     const asked = (candidate: Task): string => JSON.stringify([candidate.title, candidate.summary, candidate.acceptance, candidate.systemId]);
     if (next.prevalidation?.status === 'done' && asked(next) !== asked(task)) next.prevalidation = { ...next.prevalidation, status: 'stale' };
     return next;

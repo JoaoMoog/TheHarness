@@ -5,20 +5,20 @@ import { withBoard } from './board';
 import type { ChangeContext } from './transitions';
 
 /**
- * The task the person is on right now, as plain changes to the picture.
- * Nothing is timed: it only says what the person is doing, so the app (and the
- * task's card) can keep up without a click.
+ * A tarefa em que a pessoa está agora, como mudanças simples no retrato. Nada é
+ * cronometrado: isto só diz o que a pessoa está fazendo, para o app (e o card da
+ * tarefa) acompanharem sem um clique.
  */
 
-/** The picture without the task the person is on. The key stays, with nothing in it: a picture merged over the last one (as the sample does) loses it too. */
+/** O retrato sem a tarefa em que a pessoa está. A chave fica, vazia: um retrato mesclado sobre o anterior (como faz o exemplo) também a perde. */
 function withoutFocus(snapshot: Snapshot): Snapshot {
   return snapshot.focus === undefined ? snapshot : { ...snapshot, focus: undefined };
 }
 
 /**
- * "Fazer agora", or the branch the person checked out: the task they are on
- * from now. A task still to do is started; its card, when it is still at the
- * start of its board, is set to move to "in progress".
+ * "Fazer agora", ou a branch em que a pessoa fez checkout: a partir de agora, é a
+ * tarefa em que ela está. Uma tarefa ainda por fazer é começada; o card dela,
+ * quando ainda está no começo do board, fica marcado para ir para "em andamento".
  */
 export function focusTask(snapshot: Snapshot, taskId: string, how: FocusHow, context: ChangeContext): Snapshot {
   const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
@@ -42,12 +42,12 @@ export function focusTask(snapshot: Snapshot, taskId: string, how: FocusHow, con
   };
 }
 
-/** The task is finished: it is no longer the one the person is on. */
+/** A tarefa terminou: ela deixa de ser aquela em que a pessoa está. */
 export function endFocusOn(snapshot: Snapshot, taskId: string, _context?: ChangeContext): Snapshot {
   return snapshot.focus?.taskId === taskId ? withoutFocus(snapshot) : snapshot;
 }
 
-/** When the app opens, the task the person was on is still the one, unless it is gone or finished. */
+/** Quando o app abre, a tarefa em que a pessoa estava continua sendo a atual, a não ser que tenha sumido ou terminado. */
 export function recoverFocus(snapshot: Snapshot, _context?: ChangeContext): Snapshot {
   const focus = snapshot.focus;
   if (!focus) return snapshot;

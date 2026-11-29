@@ -2,14 +2,14 @@ import type { Task } from './domain';
 import { taskRef } from './rules/naming';
 
 /**
- * The app's places and how each one is written in the address. Names are plain
- * words with hyphens only, so they survive every host the interface runs in.
+ * Os lugares do app e como cada um é escrito no endereço. Os nomes são palavras
+ * simples, só com hífens, para sobreviverem a qualquer ambiente onde a interface rode.
  */
 
 export type Route =
   | { screen: 'overview' }
   | { screen: 'tasks' }
-  /** `ref` is the card number when the task has one, else the task's own id. */
+  /** `ref` é o número do card quando a tarefa tem um; se não, o id da própria tarefa. */
   | { screen: 'task'; ref: string }
   | { screen: 'inbox' }
   | { screen: 'promotions' }
@@ -62,12 +62,12 @@ export function parseHash(hash: string): Route {
   return match ? { screen: match } : HOME;
 }
 
-/** Where a task's own screen is. */
+/** Onde fica a tela da própria tarefa. */
 export function taskRoute(task: Pick<Task, 'id' | 'cardId'>): Route {
   return { screen: 'task', ref: taskRef(task) };
 }
 
-/** The menu entry a route belongs to: a task lives under "tasks". */
+/** A entrada do menu a que uma rota pertence: uma tarefa fica dentro de "tasks". */
 export function sectionOf(route: Route): Exclude<ScreenId, 'task'> {
   return route.screen === 'task' ? 'tasks' : route.screen;
 }

@@ -20,23 +20,24 @@ import { PRETEND_ANSWERS, PRETEND_LOCAL_AI, createFakeServices } from './fake-se
 import { buildSampleSnapshot, cardOf } from './snapshot';
 import { t } from '../textos';
 
-/** The sample can do everything: what it shows depends only on what is connected in it. */
+/** O exemplo pode fazer tudo: o que ele mostra só depende do que está conectado nele. */
 const EVERYTHING = new Proxy({} as Record<FeatureId, boolean>, { get: () => true });
 
 export interface SampleApiOptions {
   now?: () => Date;
-  /** How long the pretend work takes. Tests set these to zero. */
+  /** Quanto tempo leva o trabalho de mentira. Os testes põem estes valores em zero. */
   agentDelayMs?: number;
   stageDelayMs?: number;
 }
 
 /**
- * Answers the app's contract from memory, so the prototype reacts to clicks
- * the way the real app will: nothing here reaches Azure, git or the AI.
+ * Responde ao contrato do app a partir da memória, para o protótipo reagir aos
+ * cliques do jeito que o app de verdade vai reagir: nada aqui chega ao Azure, ao
+ * git ou à IA.
  *
- * What a person does to their own data goes through `state/transitions`, the
- * same functions the real app uses. What would need the outside world (a card
- * number, a review, a pipeline) is pretended here.
+ * O que uma pessoa faz com os próprios dados passa por `state/transitions`, as
+ * mesmas funções que o app de verdade usa. O que precisaria do mundo lá fora (um
+ * número de card, uma revisão, uma pipeline) é de mentira aqui.
  */
 export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
   const now = options.now ?? (() => new Date());
@@ -55,14 +56,14 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     const before = snapshot;
     const next = { ...snapshot, ...patch };
     snapshot = patch.connections ? { ...next, features: featuresOf(next.connections, EVERYTHING) } : next;
-    // Here what the organizer writes also shows on the Agentes screen.
+    // Aqui, o que o organizador escreve também aparece na tela Agentes.
     if (snapshot.tasks !== before.tasks) {
       const known = new Set(before.tasks.map((task) => task.id));
       const written = snapshot.tasks.filter((task) => !known.has(task.id) && task.origin?.draftBy === 'ai');
       if (written.length > 0) snapshot = { ...snapshot, agentActivity: [...written.map(organizerDid), ...snapshot.agentActivity] };
     }
     for (const listener of listeners) listener();
-    // Turned on, or a connection came back: what waits in Automático's line may go on.
+    // Ligado, ou uma conexão voltou: o que espera na fila do Automático pode seguir.
     if (snapshot.settings.automatic !== before.settings.automatic || snapshot.features.organize !== before.features.organize) {
       queueMicrotask(() => automatic.kick());
     }
@@ -70,7 +71,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
 
   const context = (): ChangeContext => ({ now: stamp(), newId: nextId });
 
-  // Connecting, the pre-validation, the second brain and Automático run the same code as the real app, with stand-ins outside.
+  // Conectar, pré-validação, segundo cérebro e Automático rodam o mesmo código do app de verdade, com o lado de fora de mentira.
   const services = createFakeServices({ delayMs: options.agentDelayMs ?? 900, projects: () => snapshot.azureProjects });
   const { dispose: _stop, ...connected } = connectedActions({
     read: () => snapshot,
@@ -80,27 +81,27 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     progressEveryMs: 0,
   });
   const automatic = autoActions({ read: () => snapshot, write: (next) => update(next), context, services, connected });
-  // Cards come in the same way as in the app, from the pretend Azure.
+  // Os cards chegam do mesmo jeito que no app, vindos do Azure de mentira.
   const cards = cardActions({
     read: () => snapshot,
     write: (next) => update(next),
     context,
     services,
     arrived: (taskIds) => automatic.cardsArrived(taskIds),
-    // The sample keeps nothing on disk.
+    // O exemplo não guarda nada no disco.
     kept: async () => undefined,
   });
 
-  // The local AI, pretending: its files and "Testar" behave as in the app.
+  // A IA local, de mentira: os arquivos dela e o "Testar" se comportam como no app.
   const localAi = localAiActions({ read: () => snapshot, write: (next) => update(next), services });
-  // Known from the start: nothing changes the picture until something happens.
+  // Conhecida desde o começo: nada muda o retrato até alguma coisa acontecer.
   snapshot = { ...snapshot, localAi: PRETEND_LOCAL_AI };
 
-  // The pretend card takes the same writes as a real one: its state, hours and "onde parei".
+  // O card de mentira recebe as mesmas escritas que um de verdade: o estado, as horas e o "onde parei".
   const board = boardActions({ read: () => snapshot, write: (next) => update(next), context, services, kept: async () => undefined });
   const sendToCards = (): void => void board.send();
   const voice = voiceActions({ services });
-  // The Conversa runs the same code as the app, with the pretend voice and AI.
+  // A Conversa roda o mesmo código do app, com a voz e a IA de mentira.
   const { dispose: _end, ...conversation } = conversationActions({
     read: () => snapshot,
     write: (next) => update(next),
@@ -112,13 +113,13 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     undoCardMove: (taskId) => board.undoCardMove(taskId),
   });
 
-  /** What the organizer did, for the Agentes screen. */
+  /** O que o organizador fez, para a tela Agentes. */
   function organizerDid(task: Task): AgentActivity {
     const whose = task.requestedBy ? `o pedido de ${task.requestedBy}` : 'um pedido';
     return { id: nextId('act'), agentId: 'organizer', at: stamp(), summary: `Leu ${whose} e escreveu a tarefa “${task.title}”.`, outcome: 'ok' };
   }
 
-  /** How the task's card would look in Azure: the same rule as the app, with the board's area for a target. */
+  /** Como o card da tarefa ficaria no Azure: a mesma regra do app, com a área do board como destino. */
   function previewOf(task: Pick<Task, 'title' | 'summary' | 'acceptance' | 'systemId' | 'priority'>): CardPreview {
     const system = snapshot.systems.find((candidate) => candidate.id === task.systemId) ?? snapshot.systems[0];
     const project = system?.cards.azureProject ?? '';
@@ -127,7 +128,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     return cardPreviewOf(task, { type: 'User Story', areaPath: `${project}\\${board}` }, account, { project, board });
   }
 
-  /** Takes the next picture of the app from a transition and hands back what it made. */
+  /** Pega o próximo retrato do app a partir de uma transição e devolve o que ela produziu. */
   function apply<T>(changed: Changed<T>): T {
     update(changed.snapshot);
     return changed.result;
@@ -197,14 +198,14 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     removeLocalAi: localAi.removeLocalAi,
     testLocalAi: localAi.testLocalAi,
     ...voice,
-    // In a Conversa, the prototype "hears" a likely answer to the question on the screen.
+    // Numa Conversa, o protótipo "ouve" uma resposta provável para a pergunta da tela.
     async transcribe(samples) {
       const kind = currentTurn(snapshot)?.question.kind;
       const heard = await voice.transcribe(samples);
       return kind && !('problem' in heard) ? { ...heard, text: PRETEND_ANSWERS[kind] } : heard;
     },
     ...conversation,
-    // The app does this by itself while the computer rests; the prototype, when asked.
+    // O app faz isso sozinho enquanto o computador descansa; o protótipo, quando alguém pede.
     async pretendLocalAiRound() {
       await localAiRound({ read: () => snapshot, write: (next) => update(next), services, context, now }, AbortSignal.timeout(60_000));
     },
@@ -235,7 +236,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     },
 
     async convertInboxItem(id, draft) {
-      // The sample pretends Azure answered with the next card number.
+      // O exemplo finge que o Azure respondeu com o próximo número de card.
       const cardId = Math.max(0, ...snapshot.tasks.map((task) => task.cardId ?? 0)) + 1;
       const task = apply(change.convertInboxItem(snapshot, id, draft, context(), { cardId }));
       const withCard: Task = { ...task, card: cardOf(cardId, task.stage) };
@@ -391,7 +392,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     linkCard: cards.linkCard,
 
     async setSecret(name, value) {
-      // The sample keeps nothing: it only notes that a value was given.
+      // O exemplo não guarda nada: só anota que um valor foi dado.
       update(setSecretPresence(snapshot, name, value !== null && value.trim() !== ''));
     },
 
@@ -406,7 +407,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
       const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
       if (!task || task.cardId !== undefined) return;
       await wait(agentDelayMs / 3);
-      // The sample pretends Azure answered with the next card number.
+      // O exemplo finge que o Azure respondeu com o próximo número de card.
       const cardId = Math.max(0, ...snapshot.tasks.map((each) => each.cardId ?? 0)) + 1;
       updateTask(taskId, (current) => ({
         ...current,

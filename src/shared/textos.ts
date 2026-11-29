@@ -23,17 +23,17 @@ import type { VariableGroup, VariableProblem } from './rules/variables';
 import type { MicProblem } from './rules/voice';
 
 /**
- * Every word the app shows, in one place, so the language can be reviewed and
- * kept simple without hunting through the screens.
+ * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
+ * revisada e mantida simples sem caçar pelas telas.
  *
- * House rules: short sentences, everyday words, buttons say what happens.
- * Words developers use daily (branch, PR, pipeline, commit) stay; internal
- * jargon does not.
+ * Regras da casa: frases curtas, palavras do dia a dia, botões dizem o que
+ * acontece. Palavras que desenvolvedores usam todo dia (branch, PR, pipeline,
+ * commit) ficam; jargão interno, não.
  */
 
 const plural = (count: number, one: string, many: string): string => (count === 1 ? one : many);
 
-/** 2,5 and 12: one decimal at most, the Brazilian way. */
+/** 2,5 e 12: no máximo uma casa decimal, do jeito brasileiro. */
 const decimal = (value: number): string => value.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 
 export const t = {
@@ -184,7 +184,7 @@ export const t = {
     },
   },
 
-  /** The task the person is on, and where to start when there is none. */
+  /** A tarefa em que a pessoa está, e por onde começar quando não há nenhuma. */
   now: {
     title: 'Agora',
     on: 'Agora',
@@ -208,7 +208,7 @@ export const t = {
     },
   },
 
-  /** The person's day, from the Microsoft 365 calendar. */
+  /** O dia da pessoa, pelo calendário do Microsoft 365. */
   calendar: {
     freeUntil: (time: string, left: string) => `Livre até ${time} (${left})`,
     then: (subject: string) => `depois: ${subject}`,
@@ -218,7 +218,7 @@ export const t = {
     untitled: 'Reunião sem título',
   },
 
-  /** Why a task is the one to start, in pieces that join into a sentence. */
+  /** Por que uma tarefa é a que deve ser começada, em pedaços que se juntam numa frase. */
   next: {
     reason: {
       promotion: (time: string) => `a subida é hoje às ${time}`,
@@ -241,7 +241,7 @@ export const t = {
     },
   },
 
-  /** The corner notice about the task the person is on. */
+  /** O aviso do canto sobre a tarefa em que a pessoa está. */
   focusNotice: {
     switched: (title: string) => `Agora: ${title}`,
     moved: (cardId: number, to: string) => `O card ${cardId} foi para ${to}.`,
@@ -253,7 +253,7 @@ export const t = {
     other: 'Outra coisa',
   },
 
-  /** "Concluir", with the card it moves shown first. */
+  /** "Concluir", com o card que ele move mostrado antes. */
   conclude: {
     button: 'Concluir',
     named: (title: string) => `Concluir: ${title}`,
@@ -290,7 +290,7 @@ export const t = {
 
   auto: {
     notARequest: 'Não parece um pedido de trabalho.',
-    /** Why a task's code was not read on its own, said on the task until it is. */
+    /** Por que o código de uma tarefa não foi lido sozinho, dito na tarefa até ele ser lido. */
     waiting: {
       system: 'Diga qual é o sistema para a IA ler o código.',
       'not-allowed': 'A IA ainda não pode ler o código deste sistema. Libere em Conexões, no sistema.',
@@ -303,7 +303,7 @@ export const t = {
     failed: 'Não deu para entender este pedido agora. Clique em "Virar tarefa" para tentar de novo.',
     edited: 'Tarefa editada.',
   },
-  /** The notice that follows a request just picked: in the corner of the screen, or inside the app. */
+  /** O aviso que acompanha um pedido que acabou de ser pego: no canto da tela, ou dentro do app. */
   notice: {
     working: 'Entendendo o pedido…',
     notARequest: 'Não parece um pedido',
@@ -481,7 +481,7 @@ export const t = {
     },
   },
 
-  /** Lines the app writes in a task's history. */
+  /** As linhas que o app escreve no histórico de uma tarefa. */
   history: {
     cardCreated: (from: string | undefined) =>
       from ? `Card criado a partir de um pedido de ${from}.` : 'Card criado.',
@@ -505,7 +505,7 @@ export const t = {
     intro: 'Tudo o que te pediram e ainda não virou tarefa.',
     count: (count: number) => plural(count, '1 pedido', `${count} pedidos`),
     source: { teams: 'Teams', meeting: 'Reunião', other: 'Outro', conversation: 'Conversa' } satisfies Record<InboxSource, string>,
-    /** What a request is called when nobody wrote down who asked. */
+    /** Como um pedido é chamado quando ninguém anotou quem pediu. */
     unnamed: {
       teams: 'Mensagem do Teams',
       meeting: 'Pedido de reunião',
@@ -535,7 +535,7 @@ export const t = {
     hint: (shortcut: string) => `No app instalado, ${shortcut} abre esta janela de qualquer lugar.`,
   },
 
-  /** Correcting a task on its own screen ("Corrigir"). */
+  /** Corrigir uma tarefa na tela dela ("Corrigir"). */
   taskFields: {
     title: 'Título',
     summary: 'Descrição',
@@ -556,7 +556,7 @@ export const t = {
     saved: 'Tarefa corrigida.',
     stale: 'A pré-validação ficou desatualizada: o pedido mudou. Pré-valide de novo quando quiser.',
   },
-  /** The task's card in Azure: ready on the task, created with one click. */
+  /** O card da tarefa no Azure: pronto na tarefa, criado com um clique. */
   cardBlock: {
     title: 'Card no Azure',
     intro: 'O card já está montado com o que a tarefa diz. Nada vai para o Azure até você clicar em "Criar card".',
@@ -803,7 +803,7 @@ export const t = {
       alreadySystem: 'já em uso',
       continue: 'Continuar',
       noProjects: 'Marque pelo menos um projeto.',
-      /** The same steps, for Microsoft's sign-in (the calendar). */
+      /** Os mesmos passos, para o login da Microsoft (o calendário). */
       microsoft: {
         waitingBrowser: 'Termine o login da Microsoft no navegador que abriu. Depois volte para cá.',
         useCodeHint: 'Se o navegador mostrar um erro (como AADSTS50011) ou não voltar para o app, entre com um código.',
@@ -883,7 +883,7 @@ export const t = {
       ],
       unexpected: ['Algo deu errado ao conectar.', 'Tente de novo. Se continuar, gere o diagnóstico e me mande.'],
     } satisfies Record<ConnectionProblemKind, readonly [string, string]>,
-    /** What to send the company's IT, for the problems only they can fix. `app` is the ID of the app they registered. */
+    /** O que mandar para a TI da empresa, nos problemas que só ela pode resolver. `app` é o ID do app que ela registrou. */
     forIt: {
       'm365-consent': (app: string) =>
         `O aplicativo do Harness (Application ID ${app}) precisa de consentimento de administrador no Microsoft Entra para as permissões delegadas do Microsoft Graph Calendars.ReadBasic (ou Calendars.Read) e offline_access. O login devolveu AADSTS65001.`,
@@ -946,8 +946,8 @@ export const t = {
     saved: (name: string) => `${name} salvo.`,
   },
 
-  /** The app's menu next to the clock. */
-  /** What the app writes on the person's card, as the task's history says it. */
+  /** O menu do app ao lado do relógio. */
+  /** O que o app escreve no card da pessoa, do jeito que o histórico da tarefa diz. */
   board: {
     moved: (cardId: number, state: string) => `O card ${cardId} foi para ${state}.`,
   },
@@ -966,7 +966,7 @@ export const t = {
       `Ele fica aqui, ao lado do relógio. ${pickShortcut} continua pegando mensagens. Para fechar de vez, clique no ícone com o botão direito e escolha Sair.`,
   },
 
-  /** Something wrong with the app itself, said plainly, with what was done about it. */
+  /** Algo errado com o próprio app, dito com clareza, com o que foi feito a respeito. */
   problems: {
     label: 'Avisos do app',
     dismiss: 'Entendi',
@@ -993,7 +993,7 @@ export const t = {
     shortcutName: { capture: 'Anotar pedido', pick: 'Pegar mensagem', pause: 'Conversar' },
   },
 
-  /** Words for the app while nothing is connected: everything stays on this computer. */
+  /** As palavras do app enquanto nada está conectado: tudo fica neste computador. */
   local: {
     keptHere: 'Tudo guardado neste computador',
     progress: 'Andamento',
@@ -1017,7 +1017,7 @@ export const t = {
     } satisfies Record<ConnectionId, string>,
   },
 
-  /** Ajustes › Administração: what the app uses to connect, like an `.env` file. */
+  /** Ajustes › Administração: o que o app usa para se conectar, como um arquivo `.env`. */
   variables: {
     tab: 'Administração',
     generalTab: 'Geral',
@@ -1107,7 +1107,7 @@ export const t = {
       }.`,
   },
 
-  /** "Pré-validar com IA": the AI reads the request against the code. */
+  /** "Pré-validar com IA": a IA lê o pedido comparando com o código. */
   prevalidation: {
     queued: 'Na fila do Automático: começa quando a anterior terminar.',
     title: 'Pré-validação',
@@ -1176,7 +1176,7 @@ export const t = {
     history: { done: 'A IA pré-validou a tarefa.' },
   },
 
-  /** The second brain: what the person taught the AI. */
+  /** O segundo cérebro: o que a pessoa ensinou à IA. */
   brain: {
     title: 'Cérebro',
     intro:
@@ -1214,7 +1214,7 @@ export const t = {
       remove: 'Apagar',
       more: (count: number) => plural(count, 'E mais 1 depois desta.', `E mais ${count} depois destas.`),
       done: 'Pronto: o Cérebro já sabe.',
-      /** Why the local AI says the two notes disagree. */
+      /** Por que a IA local diz que as duas notas discordam. */
       ai: (why: string) => `A IA local diz: ${why}`,
     },
     learned: {
@@ -1225,7 +1225,7 @@ export const t = {
       undone: 'Desfeito.',
       more: (count: number) => `Ver mais (${count})`,
       discarded: (count: number) => plural(count, '1 coisa que não guardei', `${count} coisas que não guardei`),
-      /** The mark on what the local AI did, and its reason. */
+      /** A marca no que a IA local fez, e o motivo dela. */
       byAi: 'IA local',
       reason: (why: string) => `Motivo: ${why}`,
     },
@@ -1247,7 +1247,7 @@ export const t = {
     said: (text: string) => `A IA tinha dito: “${text}”`,
     uses: (count: number) => (count === 0 ? 'Ainda não usada' : plural(count, 'Usada 1 vez', `Usada ${count} vezes`)),
     count: (count: number) => plural(count, '1 nota', `${count} notas`),
-    /** What each note says, by kind. */
+    /** O que cada nota diz, por tipo. */
     kinds: {
       where: 'Onde fica',
       'how-it-works': 'Como funciona',
@@ -1256,7 +1256,7 @@ export const t = {
       who: 'Quem é quem',
       preference: 'Preferência',
     },
-    /** The page the app writes at the top of the brain's folder, for whoever opens it. */
+    /** A página que o app escreve no topo da pasta do cérebro, para quem abrir a pasta. */
     readme: {
       title: 'Cérebro do Harness',
       intro: 'Esta pasta é o segundo cérebro do Harness: o que ele aprendeu com você, com o código e com as mensagens.',
@@ -1278,7 +1278,7 @@ export const t = {
       summary: 'Resumo que vai junto com todo pedido deste sistema:',
       systemAll: (count: number) => `Todas as notas em uso (${count})`,
     },
-    /** Why each change to the second brain was made, as the journal says it. */
+    /** Por que cada mudança no segundo cérebro foi feita, do jeito que o diário diz. */
     log: {
       taught: 'Você ensinou.',
       corrected: 'Você corrigiu a IA.',
@@ -1322,7 +1322,7 @@ export const t = {
         'no-file': 'Não guardei: o arquivo que ela cita não existe no repositório.',
       },
     },
-    /** Where a note came from, as it is said to the AI next to the note. */
+    /** De onde uma nota veio, do jeito que isso é dito à IA ao lado da nota. */
     labels: {
       taught: 'você ensinou',
       correction: 'sua correção',
@@ -1334,12 +1334,12 @@ export const t = {
       said: (by?: string) => (by ? `dito por ${by}` : 'dito numa mensagem'),
       saidUnconfirmed: (by?: string) => (by ? `dito por ${by}, não confirmado` : 'dito numa mensagem, não confirmado'),
     },
-    /** What a change of system on a task the AI drafted teaches. */
+    /** O que ensina uma troca de sistema numa tarefa que a IA rascunhou. */
     learnedSystem: {
       from: (by: string, title: string, system: string) => `Pedidos de ${by} como “${title}” são do ${system}.`,
       plain: (title: string, system: string) => `Pedidos como “${title}” são do ${system}.`,
     },
-    /** Where a note came from, as "Aprendi com …" says it. */
+    /** De onde uma nota veio, do jeito que o "Aprendi com …" diz. */
     from: {
       taught: 'você',
       correction: 'a sua correção',
@@ -1352,7 +1352,7 @@ export const t = {
     },
   },
 
-  /** Cards that come from Azure Boards. */
+  /** Os cards que vêm do Azure Boards. */
   cards: {
     arrived: 'Card novo',
     open: 'Abrir no Azure',
@@ -1399,7 +1399,7 @@ export const t = {
   },
 
   conversation: {
-    /** The questions, read aloud: only task titles and card numbers, never a meeting's name. */
+    /** As perguntas, lidas em voz alta: só títulos de tarefas e números de cards, nunca o nome de uma reunião. */
     ask: {
       newCard: (card: number, title: string) => `Chegou o card ${card}, "${title}". Vai começar por ele agora? Se sim, o card vai para "em andamento".`,
       start: (title: string, why: string) => `Que tal começar por "${title}"? ${why} Vai começar por ela?`,

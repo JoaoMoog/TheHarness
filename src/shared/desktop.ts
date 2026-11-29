@@ -2,18 +2,18 @@ import type { HarnessApi, Snapshot } from './api';
 import type { PrevalidationWait } from './domain';
 
 /**
- * What the desktop shell offers the interface, and nothing more: the interface
- * never receives Node or Electron objects. Absent in a plain browser.
+ * O que a casca do app de computador oferece à interface, e nada mais: a interface
+ * nunca recebe objetos do Node ou do Electron. Não existe num navegador comum.
  */
 
-/* --------------------------------------------------------- the person's data */
+/* -------------------------------------------------------- os dados da pessoa */
 
-/** What the screens may ask the app to do with the person's data: the contract, minus reading it. */
-/** Secrets do not travel this way: they have a one-way channel of their own. */
-/** Nor does what only the prototype pretends. */
+/** O que as telas podem pedir ao app para fazer com os dados da pessoa: o contrato, menos a leitura. */
+/** Os segredos não passam por aqui: eles têm um canal só de ida, só deles. */
+/** Nem o que só o protótipo finge fazer. */
 export type DataMethod = Exclude<keyof HarnessApi, 'getSnapshot' | 'subscribe' | 'setSecret' | 'saveDiagnostics' | 'openBrainFolder' | 'pretendLocalAiRound'>;
 
-/** Written out, so the app can refuse anything that is not on the list. */
+/** Escrita por extenso, para o app poder recusar tudo o que não estiver na lista. */
 const LISTED_METHODS = [
   'addInboxItem',
   'editInboxItem',
@@ -82,17 +82,17 @@ const LISTED_METHODS = [
 
 export const DATA_METHODS: readonly DataMethod[] = LISTED_METHODS;
 
-/** Does not compile, and names the method, when one on the contract is missing from the list above. */
+/** Não compila, e diz o nome do método, quando um método do contrato falta na lista acima. */
 type ListsEvery<Missing extends never> = Missing;
 export type EveryDataMethodListed = ListsEvery<Exclude<DataMethod, (typeof LISTED_METHODS)[number]>>;
 
-/** The picture of the app at some moment. A higher `revision` is a later picture. */
+/** O retrato do app num certo momento. Uma `revision` maior é um retrato mais recente. */
 export interface Pictured {
   revision: number;
   snapshot: Snapshot;
 }
 
-/** The answer to one request, with the picture as it was right after. */
+/** A resposta a um pedido, com o retrato como ficou logo depois. */
 export interface DataReply extends Pictured {
   result: unknown;
 }
@@ -101,61 +101,61 @@ export interface DataBridge {
   load(): Promise<Pictured>;
   call(method: DataMethod, args: unknown[]): Promise<DataReply>;
   /**
-   * Keeps a secret, or forgets it with `null`. One way only: the answer is
-   * the picture (which says the secret is kept), never the value.
+   * Guarda um segredo, ou o esquece com `null`. Só de ida: a resposta é o
+   * retrato (que diz que o segredo está guardado), nunca o valor.
    */
   setSecret?(name: string, value: string | null): Promise<Pictured>;
-  /** Writes the connections' diagnostics and shows the folder. */
+  /** Grava o diagnóstico das conexões e mostra a pasta. */
   saveDiagnostics?(): Promise<void>;
-  /** Opens the second brain's folder. */
+  /** Abre a pasta do segundo cérebro. */
   openBrainFolder?(): Promise<void>;
-  /** Tells when the picture changed for a reason other than this window's own request. */
+  /** Avisa quando o retrato mudou por outro motivo que não um pedido desta própria janela. */
   onChanged(listener: (picture: Pictured) => void): () => void;
 }
 
-/* -------------------------------------------------- picking from the screen */
+/* ------------------------------------------------------- pegar algo da tela */
 
-/** What came out of picking something from the screen, shown back to the person. */
+/** O que saiu de pegar algo da tela, mostrado de volta à pessoa. */
 export interface CaptureTestResult {
   at: string;
-  /** How it was understood: a chat message, something else with a name, or not at all. */
+  /** Como foi entendido: uma mensagem do chat, outra coisa com nome, ou nada. */
   how: 'message' | 'named' | 'nothing';
   text: string;
   from?: string;
-  /** The cut of the screen, when a print could be taken. */
+  /** O recorte da tela, quando deu para tirar um print. */
   image?: { src: string; width: number; height: number };
-  /** The window it was picked from. */
+  /** A janela de onde foi pego. */
   window?: { title: string; process: string };
-  /** Whether the text reader answered, and if not, why. */
+  /** Se o leitor de texto respondeu e, se não, por quê. */
   reader: 'ok' | 'unavailable' | 'timeout' | 'failed';
   ms: number;
-  /** Where the files of this capture were written. */
+  /** Onde os arquivos desta captura foram gravados. */
   folder: string;
 }
 
 export interface CaptureStatus {
-  /** Whether this computer can read text from other windows: yes, there is no reader, or it did not start. */
+  /** Se este computador consegue ler o texto de outras janelas: sim, não há leitor, ou ele não iniciou. */
   reader: 'ready' | 'unavailable' | 'blocked';
   shortcut: { keys: string; registered: boolean };
 }
 
 export interface CaptureBridge {
   status(): Promise<CaptureStatus>;
-  /** Starts picking. The answer arrives through `onResult`. */
+  /** Começa a pegar. A resposta chega por `onResult`. */
   start(): Promise<void>;
-  /** `null` means the person gave up (Esc). Returns the function that stops listening. */
+  /** `null` quer dizer que a pessoa desistiu (Esc). Devolve a função que para de escutar. */
   onResult(listener: (result: CaptureTestResult | null) => void): () => void;
   openFolder(): Promise<void>;
 }
 
-/** Something asked of the app from outside its window: a system-wide shortcut, or the tray. */
-/** "capture": open "Anotar pedido". "talk": open the Conversa. `open-task`: show a task, asked from the corner notice. */
+/** Algo pedido ao app de fora da janela dele: um atalho que vale no sistema todo, ou a bandeja. */
+/** "capture": abre "Anotar pedido". "talk": abre a Conversa. `open-task`: mostra uma tarefa, pedida pelo aviso do canto. */
 export type AppCommand = 'capture' | 'talk' | { kind: 'open-task'; taskId: string };
 
 /**
- * What Windows says about the microphone for desktop programs (Configurações ›
- * Privacidade › Microfone): `denied` when it is off for them. Elsewhere, and
- * on older Windows, `unknown`.
+ * O que o Windows diz sobre o microfone para os aplicativos da área de trabalho
+ * (Configurações › Privacidade › Microfone): `denied` quando ele está desligado
+ * para eles. Em outros sistemas, e em versões mais antigas do Windows, `unknown`.
  */
 export type MicAccess = 'granted' | 'denied' | 'restricted' | 'not-determined' | 'unknown';
 
@@ -164,115 +164,115 @@ export interface DesktopBridge {
   readonly platform: string;
   readonly capture: CaptureBridge;
   readonly data: DataBridge;
-  /** Whether Windows lets the app use the microphone: asked when it would not open, to say why. */
+  /** Se o Windows deixa o app usar o microfone: perguntado quando ele não abriu, para dizer por quê. */
   micAccess(): Promise<MicAccess>;
-  /** Returns the function that stops listening. */
+  /** Devolve a função que para de escutar. */
   onCommand(listener: (command: AppCommand) => void): () => void;
-  /** What a command opened was closed again, so the app can go back to where it was. */
+  /** O que um comando abriu foi fechado de novo, para o app poder voltar para onde estava. */
   commandDone(command: AppCommand): void;
 }
 
-/* --------------------------------------------------------- the corner notice */
+/* ---------------------------------------------------------- o aviso do canto */
 
 /**
- * Where the request the notice shows is now. It follows the request:
- * `working` while Automático reads it, then `task`, `follow-up` or
- * `not-a-request`; `saved` while it waits in the inbox for the person;
- * `already` when everything picked had been filed before.
+ * Onde está agora o pedido que o aviso mostra. Ele acompanha o pedido:
+ * `working` enquanto o Automático o lê, depois `task`, `follow-up` ou
+ * `not-a-request`; `saved` enquanto ele espera a pessoa na Caixa de entrada;
+ * `already` quando tudo o que foi pego já tinha sido registrado antes.
  */
 export type NoticeStage = 'saved' | 'working' | 'not-a-request' | 'follow-up' | 'task' | 'card' | 'already' | 'focus';
 
 /**
- * A notice about the task the person is on: the one they switched to, what
- * they are on once a meeting ended, or the one to start. Nothing is timed, so
- * nothing asks for a click to go on; and nothing asks where the person
- * stopped: the Conversa does, when they open it.
+ * Um aviso sobre a tarefa em que a pessoa está: aquela para a qual ela trocou,
+ * a que ela está fazendo quando uma reunião acaba, ou a que deve começar. Nada
+ * é cronometrado, então nada pede um clique para continuar; e nada pergunta onde
+ * a pessoa parou: quem pergunta é a Conversa, quando a pessoa a abre.
  */
 export interface FocusNoticeState {
   kind: 'switched' | 'back' | 'suggest';
-  /** The task on now (switched, back), or suggested. */
+  /** A tarefa atual (switched, back), ou a sugerida. */
   task: { id: string; title: string };
-  /** back: where the person stopped last time, to start from. */
+  /** back: onde a pessoa parou da última vez, para começar dali. */
   note?: string;
-  /** switched: the card moved by itself; "Desfazer" takes it back while it is still there. */
+  /** switched: o card se moveu sozinho; "Desfazer" o leva de volta enquanto ele ainda estiver lá. */
   moved?: { cardId: number; from: string; to: string };
-  /** suggest: why, and what to do first, already in words. */
+  /** suggest: o porquê e o que fazer primeiro, já em palavras. */
   why?: string;
   firstStep?: string;
-  /** back and suggest: a meeting just ended. */
+  /** back e suggest: uma reunião acabou de terminar. */
   afterMeeting?: boolean;
-  /** After a meeting: the time free now, in words ("Livre até 15:00 (50 min)"). */
+  /** Depois de uma reunião: o tempo livre agora, em palavras ("Livre até 15:00 (50 min)"). */
   free?: string;
-  /** After a meeting: what arrived during it and waited, in words. */
+  /** Depois de uma reunião: o que chegou durante ela e ficou esperando, em palavras. */
   held?: string;
 }
 
-/** What the person answered on a notice about the task they are on. */
+/** O que a pessoa respondeu num aviso sobre a tarefa em que está. */
 export type FocusAnswer =
   | { kind: 'undo-move' }
   | { kind: 'start' }
   | { kind: 'another' };
 
-/** What the little window in the corner (and the notice inside the app) shows about a request just picked. */
+/** O que a janelinha do canto (e o aviso dentro do app) mostra sobre um pedido que acabou de ser pego. */
 export interface NoticeState {
-  /** The request the notice is about. It keeps this id as a follow-up, and as the origin of a task. */
+  /** O pedido de que o aviso trata. Ele mantém este id como pendência, e como origem de uma tarefa. */
   id: string;
   stage: NoticeStage;
   text: string;
   from?: string;
   image?: { src: string; width: number; height: number };
-  /** How many messages the request was made of, when more than one were picked. */
+  /** De quantas mensagens o pedido foi feito, quando mais de uma foi pega. */
   count?: number;
-  /** `saved`: tasks to file it under, most likely first. */
+  /** `saved`: as tarefas onde ele pode entrar, as mais prováveis primeiro. */
   tasks: Array<{ id: string; title: string }>;
-  /** `saved`: no text could be read, so the notice asks for a line. */
+  /** `saved`: não deu para ler nenhum texto, então o aviso pede uma linha. */
   needsText: boolean;
-  /** `not-a-request`, or `saved` after Automático could not read it: why, in a sentence. */
+  /** `not-a-request`, ou `saved` depois que o Automático não conseguiu lê-lo: o porquê, numa frase. */
   why?: string;
-  /** `follow-up`, `task` and `card`: the task it is part of now. */
+  /** `follow-up`, `task` e `card`: a tarefa de que ele faz parte agora. */
   task?: { id: string; title: string; system?: string };
-  /** `task`: the systems to choose from, when nobody knows which one it is. */
+  /** `task`: os sistemas para escolher, quando ninguém sabe qual é. */
   systems?: Array<{ id: string; name: string }>;
-  /** `task`: where the reading of its code is. `ended`: it stopped before the end. */
+  /** `task`: em que pé está a leitura do código dela. `ended`: parou antes do fim. */
   prevalidation?: { status: 'queued' | 'running' | 'done' | 'ended'; questions: number; askTo?: string };
-  /** `task`: what stops its code from being read. */
+  /** `task`: o que impede o código dela de ser lido. */
   waiting?: PrevalidationWait;
-  /** `follow-up` and `task`: "Desfazer" can still take it back to the inbox. */
+  /** `follow-up` e `task`: "Desfazer" ainda pode levá-lo de volta para a Caixa de entrada. */
   canUndo: boolean;
-  /** `already`: where the messages picked again are, in a sentence. Nothing new was kept. */
+  /** `already`: onde estão as mensagens pegas de novo, numa frase. Nada novo foi guardado. */
   already?: string;
-  /** `focus`: what the notice says about the task the person is on. */
+  /** `focus`: o que o aviso diz sobre a tarefa em que a pessoa está. */
   focus?: FocusNoticeState;
-  /** A soft sound when it shows up: the person turned it on. */
+  /** Um som suave quando ele aparece: a pessoa ligou isso. */
   sound?: boolean;
 }
 
-/** What the corner notice can say to the app. Each one is about the message it is showing. */
+/** O que o aviso do canto pode dizer ao app. Cada coisa se refere à mensagem que ele está mostrando. */
 export interface NoticeBridge {
-  /** `null` means there is nothing to show any more. Returns the function that stops listening. */
+  /** `null` quer dizer que não há mais nada para mostrar. Devolve a função que para de escutar. */
   onShow(listener: (state: NoticeState | null) => void): () => void;
-  /** The page is up and listening. */
+  /** A página já carregou e está escutando. */
   ready(): void;
   attach(taskId: string): void;
-  /** Takes it back: out of the task it was filed under, or the task the app made of it. */
+  /** Volta atrás: tira o pedido da tarefa onde ele foi colocado, ou desfaz a tarefa que o app fez com ele. */
   undo(): void;
-  /** Turns the request into a task, the same as "Virar tarefa". */
+  /** Transforma o pedido numa tarefa, igual a "Virar tarefa". */
   makeTask(): void;
-  /** Says which system the task made of it belongs to. */
+  /** Diz a qual sistema pertence a tarefa feita a partir dele. */
   chooseSystem(systemId: string): void;
-  /** Opens the app on the task. */
+  /** Abre o app na tarefa. */
   openTask(): void;
-  /** Leaves the message in the inbox and closes the notice. */
+  /** Deixa a mensagem na Caixa de entrada e fecha o aviso. */
   keep(): void;
-  /** An answer about the task the person is on. */
+  /** Uma resposta sobre a tarefa em que a pessoa está. */
   focus(answer: FocusAnswer): void;
   discard(): void;
   setText(text: string): void;
-  /** How tall the notice is now, so the window fits it. */
+  /** A altura do aviso agora, para a janela se ajustar a ele. */
   resize(height: number): void;
 }
 
-/** A message marked on the cover, in the cover's own coordinates. `reading` while its text is being read. */
+/** Uma mensagem marcada na camada, nas coordenadas da própria camada. `reading` enquanto o texto dela é lido. */
 export interface OverlayMark {
   id: string;
   x: number;
@@ -282,23 +282,23 @@ export interface OverlayMark {
   reading: boolean;
 }
 
-/** What the cover shows: waiting for one click, or marking several messages. */
+/** O que a camada mostra: esperando um clique, ou marcando várias mensagens. */
 export interface OverlayState {
   many: boolean;
-  /** The marks on this layer's display. */
+  /** As marcas no monitor desta camada. */
   marks: OverlayMark[];
-  /** Messages marked on every display. */
+  /** As mensagens marcadas em todos os monitores. */
   count: number;
 }
 
-/** What the click-catching layer can say to the app, and hear from it. */
+/** O que a camada de clique pode dizer ao app, e ouvir dele. */
 export interface OverlayBridge {
-  /** A click, in the layer's own coordinates. */
+  /** Um clique, nas coordenadas da própria camada. */
   pick(point: { x: number; y: number }): void;
-  /** Done marking: the marked messages become one request. */
+  /** Fim da marcação: as mensagens marcadas viram um pedido só. */
   done(): void;
   cancel(): void;
-  /** Returns the function that stops listening. */
+  /** Devolve a função que para de escutar. */
   onState(listener: (state: OverlayState) => void): () => void;
 }
 
@@ -334,11 +334,11 @@ export const CHANNELS = {
   micAccess: 'mic:access',
 } as const;
 
-/** Passed to a window so its bridge knows which one it is: the app, the cover or the notice. */
+/** Passado a uma janela para a ponte dela saber qual é: o app, a camada ou o aviso. */
 export const ROLE_ARGUMENT = '--harness-role=';
 
 /**
- * How an error nobody caught starts on the app's terminal. The app writes it
- * down and carries on (src/main/errors.ts); the tests look for this line.
+ * Como começa, no terminal do app, um erro que ninguém tratou. O app o anota e
+ * segue em frente (src/main/errors.ts); os testes procuram esta linha.
  */
 export const UNEXPECTED_ERROR_MARK = 'harness: unexpected error';

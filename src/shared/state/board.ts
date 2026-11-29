@@ -2,22 +2,22 @@ import type { CardNote, CardSync, Task } from '../domain';
 import { toLocalDateString } from '../rules/time';
 
 /**
- * What the app has to write on the person's card, as plain changes to the
- * task. Writing it is `engine/board`'s job; here it is only written down, so a
- * change cut short is finished later and never made twice.
+ * O que o app precisa escrever no card da pessoa, como mudanças simples na
+ * tarefa. Escrever é trabalho do `engine/board`; aqui isso só é anotado, para
+ * uma mudança interrompida ser terminada depois e nunca feita duas vezes.
  */
 
-/** How many days of "onde parei" comments are kept until they reach the card. */
+/** Quantos dias de comentários de "onde parei" ficam guardados até chegarem ao card. */
 export const NOTES_KEPT_DAYS = 3;
 
-/** The task with its card sync changed; an empty sync goes away. */
+/** A tarefa com a sincronização do card mudada; uma sincronização vazia some. */
 export function withBoard(task: Task, change: (board: CardSync) => CardSync): Task {
   const next = change(task.board ?? {});
   const { board: _was, ...without } = task;
   return Object.keys(next).length === 0 ? without : { ...task, board: next };
 }
 
-/** "Onde parei" joins today's comment on the card. The same words twice in a row are one line. */
+/** "Onde parei" entra no comentário de hoje no card. As mesmas palavras duas vezes seguidas viram uma linha só. */
 export function noteForCard(task: Task, note: string, now: string): Task {
   const day = toLocalDateString(new Date(now));
   return withBoard(task, (board) => {

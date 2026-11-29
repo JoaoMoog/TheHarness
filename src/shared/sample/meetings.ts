@@ -1,13 +1,13 @@
 import type { Meeting } from '../domain';
 
 /**
- * A pretend calendar for the sample and the prototype, around the moment it
- * is opened: two meetings already over, the next one in a little under an
- * hour, one later, one the person said no to, and tomorrow's first.
- * Whenever someone looks, there is free time to show and a meeting coming.
+ * Um calendário de mentira para o exemplo e o protótipo, em torno do momento em
+ * que ele é aberto: duas reuniões que já acabaram, a próxima daqui a um pouco
+ * menos de uma hora, uma mais tarde, uma que a pessoa recusou, e a primeira de
+ * amanhã. Sempre que alguém olha, há tempo livre para mostrar e uma reunião chegando.
  */
 
-/** The meeting "Simular reunião" pretends begins. */
+/** A reunião que o "Simular reunião" finge que começa. */
 export const PRETEND_MEETING = 'Daily do time';
 
 const MINUTE = 60_000;

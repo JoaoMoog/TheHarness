@@ -19,15 +19,15 @@ import { t } from '../textos';
 import type { ChangeContext, Changed } from './transitions';
 
 /**
- * The changes that come with connections: what "Conectar" found, the values
- * of Ajustes › Administração, the systems, what the AI said about a task and
- * what the person taught it. Plain functions from one picture of the app to
- * the next, shared by the sample and the real app, like `transitions`.
+ * As mudanças que vêm com as conexões: o que o "Conectar" achou, os valores de
+ * Ajustes › Administração, os sistemas, o que a IA disse sobre uma tarefa e o
+ * que a pessoa ensinou a ela. Funções simples que levam de um retrato do app ao
+ * próximo, compartilhadas pelo exemplo e pelo app de verdade, como `transitions`.
  */
 
-/* ------------------------------------------------------------- connections */
+/* ---------------------------------------------------------------- conexões */
 
-/** Changes one connection. Leaving `step` or `problem` out of the patch clears them. */
+/** Muda uma conexão. Deixar `step` ou `problem` fora do patch apaga esses campos. */
 export function patchConnection(
   snapshot: Snapshot,
   id: ConnectionId,
@@ -44,9 +44,9 @@ export function patchConnection(
 export const connectionOf = (snapshot: Snapshot, id: ConnectionId): Connection | undefined =>
   snapshot.connections.find((connection) => connection.id === id);
 
-/* --------------------------------------------------------------- variables */
+/* --------------------------------------------------------------- variáveis */
 
-/** What was given for the variables that are not secret, and the secrets that are set. */
+/** O que foi dado para as variáveis que não são segredo, e os segredos que estão definidos. */
 function keptOf(snapshot: Snapshot): { kept: Record<string, KeptValue>; secrets: Set<string> } {
   const kept: Record<string, KeptValue> = {};
   const secrets = new Set<string>();
@@ -61,8 +61,8 @@ function keptOf(snapshot: Snapshot): { kept: Record<string, KeptValue>; secrets:
 }
 
 /**
- * Keeps values that are not secret; `null` goes back to the default. What
- * "Conectar" finds never writes over what the person typed.
+ * Guarda valores que não são segredo; `null` volta ao padrão. O que o "Conectar"
+ * acha nunca sobrescreve o que a pessoa digitou.
  */
 export function setVariables(snapshot: Snapshot, values: Readonly<Record<string, string | null>>, source: 'you' | 'connect'): Snapshot {
   const { kept, secrets } = keptOf(snapshot);
@@ -74,7 +74,7 @@ export function setVariables(snapshot: Snapshot, values: Readonly<Record<string,
   return { ...snapshot, variables: variablesOf(kept, secrets) };
 }
 
-/** Says whether a secret is kept. Its value never comes here. */
+/** Diz se um segredo está guardado. O valor dele nunca vem para cá. */
 export function setSecretPresence(snapshot: Snapshot, name: string, set: boolean): Snapshot {
   const { kept, secrets } = keptOf(snapshot);
   if (set) secrets.add(name);
@@ -82,9 +82,9 @@ export function setSecretPresence(snapshot: Snapshot, name: string, set: boolean
   return { ...snapshot, variables: variablesOf(kept, secrets) };
 }
 
-/* ----------------------------------------------------------------- systems */
+/* ---------------------------------------------------------------- sistemas */
 
-/** A short id, unique among those taken. */
+/** Um id curto, único entre os já usados. */
 function freshId(base: string, taken: ReadonlySet<string>): string {
   const root = slugify(base) || 'item';
   if (!taken.has(root)) return root;
@@ -92,14 +92,14 @@ function freshId(base: string, taken: ReadonlySet<string>): string {
 }
 
 /**
- * Keeps what "Conectar" found in Azure, and makes a system of each project
- * the person said they work on. A project that already is a system is left
- * as the person set it up.
+ * Guarda o que o "Conectar" achou no Azure, e faz um sistema de cada projeto em
+ * que a pessoa disse que trabalha. Um projeto que já é um sistema fica como a
+ * pessoa o configurou.
  */
 export function chooseProjects(snapshot: Snapshot, discovery: AzureDiscovery, chosen: readonly string[]): Snapshot {
   const inUse = new Set(snapshot.systems.flatMap((system) => [system.cards.azureProject, system.code.azureProject]));
 
-  // Every repository of a chosen project is known, with the address its clones point at.
+  // Todo repositório de um projeto escolhido fica conhecido, com o endereço para onde os clones dele apontam.
   const repositories: RepositoryDef[] = [...snapshot.repositories];
   const taken = new Set(repositories.map((repository) => repository.id));
   const idOf = new Map<string, string>();
@@ -153,13 +153,13 @@ export function chooseProjects(snapshot: Snapshot, discovery: AzureDiscovery, ch
 }
 
 export function removeSystem(snapshot: Snapshot, systemId: string): Snapshot {
-  // Tasks, notes and repositories stay: they are the person's, and the system may come back.
+  // Tarefas, notas e repositórios ficam: são da pessoa, e o sistema pode voltar.
   return { ...snapshot, systems: snapshot.systems.filter((system) => system.id !== systemId) };
 }
 
 /**
- * Notes where each repository is cloned on this computer. A repository whose
- * clone is gone loses its folder; nothing else changes.
+ * Anota onde cada repositório está clonado neste computador. Um repositório cujo
+ * clone sumiu perde a pasta; nada mais muda.
  */
 export function linkClones(snapshot: Snapshot, found: readonly FoundRepository[]): Changed<number> {
   let linked = 0;
@@ -172,14 +172,14 @@ export function linkClones(snapshot: Snapshot, found: readonly FoundRepository[]
   return { snapshot: { ...snapshot, repositories }, result: linked };
 }
 
-/* ---------------------------------------------------------- pre-validation */
+/* ----------------------------------------------------------- pré-validação */
 
 export function changeTask(snapshot: Snapshot, taskId: string, change: (task: Task) => Task): Snapshot {
   if (!snapshot.tasks.some((task) => task.id === taskId)) return snapshot;
   return { ...snapshot, tasks: snapshot.tasks.map((task) => (task.id === taskId ? change(task) : task)) };
 }
 
-/** Changes the task's pre-validation, only while it is still the run given. */
+/** Muda a pré-validação da tarefa, só enquanto ela ainda é a execução indicada. */
 function changeRun(snapshot: Snapshot, taskId: string, runId: string, change: (run: Prevalidation, task: Task) => Task): Snapshot {
   return changeTask(snapshot, taskId, (task) => (task.prevalidation?.runId === runId ? change(task.prevalidation, task) : task));
 }
@@ -200,8 +200,8 @@ export function prevalidationProgress(snapshot: Snapshot, taskId: string, runId:
 }
 
 /**
- * Puts the AI's answer on the task, if the run is still the task's latest.
- * `stale` when the request changed while it was being read.
+ * Põe a resposta da IA na tarefa, se a execução ainda for a mais recente dela.
+ * `stale` quando o pedido mudou enquanto era lido.
  */
 export function finishPrevalidation(
   snapshot: Snapshot,
@@ -210,7 +210,7 @@ export function finishPrevalidation(
   answer: PrevalidationAnswer,
   stale: boolean,
   context: ChangeContext,
-  /** Finished tasks like this one that went with the request. */
+  /** As tarefas terminadas parecidas com esta que foram junto com o pedido. */
   similarTaskIds: readonly string[] = [],
 ): Snapshot {
   const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
@@ -241,18 +241,18 @@ export function finishPrevalidation(
   const spent = { ...next.aiUsage, used: next.aiUsage.used + Math.ceil(answer.credits) };
   return {
     ...next,
-    // A use counts as a good one for a note not trusted yet, until someone says "Não é isso" on this run.
+    // Um uso conta como bom para uma nota que ainda não tem confiança, até alguém dizer "Não é isso" nesta execução.
     brain: next.brain.map((note) =>
       used.includes(note.id)
         ? { ...note, uses: note.uses + 1, lastUsedAt: context.now, ...(note.trust === 'high' ? {} : { goodUses: (note.goodUses ?? 0) + 1 }) }
         : note,
     ),
-    // What Automático spends also counts against its limit for the day.
+    // O que o Automático gasta também conta no limite do dia dele.
     aiUsage: task.prevalidation.automatic ? withAutomaticCredits(spent, answer.credits, new Date(context.now)) : spent,
   };
 }
 
-/** A run that ended without an answer: it failed, was cancelled, or the app closed. */
+/** Uma execução que terminou sem resposta: falhou, foi cancelada, ou o app fechou. */
 export function endPrevalidation(
   snapshot: Snapshot,
   taskId: string,
@@ -266,7 +266,7 @@ export function endPrevalidation(
   );
 }
 
-/** A run that was only waiting in Automático's line, called off before it started: it never ran, so nothing of it stays. */
+/** Uma execução que só esperava na fila do Automático, cancelada antes de começar: ela nunca rodou, então nada dela fica. */
 export function endQueuedPrevalidation(snapshot: Snapshot, taskId: string): Snapshot {
   return changeTask(snapshot, taskId, (task) => {
     if (task.prevalidation?.status !== 'queued') return task;
@@ -275,7 +275,7 @@ export function endQueuedPrevalidation(snapshot: Snapshot, taskId: string): Snap
   });
 }
 
-/** A task waits in Automático's line to have its code read: no credits are spent until it starts. */
+/** Uma tarefa espera na fila do Automático para ter o código lido: nenhum crédito é gasto até ela começar. */
 export function queuePrevalidation(snapshot: Snapshot, taskId: string, run: Pick<Prevalidation, 'runId' | 'startedAt'>): Snapshot {
   return changeTask(snapshot, taskId, (task) => ({
     ...task,
@@ -283,7 +283,7 @@ export function queuePrevalidation(snapshot: Snapshot, taskId: string, run: Pick
   }));
 }
 
-/** Every run still marked as running becomes "interrupted": nothing is running when the app starts. */
+/** Toda execução ainda marcada como em andamento vira "interrupted": nada está rodando quando o app começa. */
 export function interruptAll(snapshot: Snapshot, context: ChangeContext): Snapshot {
   if (!snapshot.tasks.some((task) => task.prevalidation?.status === 'running')) return snapshot;
   return {
@@ -298,7 +298,7 @@ export function interruptAll(snapshot: Snapshot, context: ChangeContext): Snapsh
 
 /* ------------------------------------------------------------------- cards */
 
-/** The person saw a card that just arrived. */
+/** A pessoa viu um card que acabou de chegar. */
 export function seenCard(snapshot: Snapshot, taskId: string): Snapshot {
   return changeTask(snapshot, taskId, (task) => (task.card?.arrivedAt ? { ...task, card: { ...task.card, arrivedAt: undefined } } : task));
 }

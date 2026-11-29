@@ -12,12 +12,12 @@ import { addInboxItem, addPending, releaseHeldNotes, removePending, saveStoppedN
 import type { ChangeContext } from './transitions';
 
 /**
- * The Conversa as plain changes to the picture: open it, ask one question at
- * a time, take the answer, make each change (from the closed list, checked
- * by the rules) with what it takes to undo it, and close it.
+ * A Conversa como mudanças simples no retrato: abrir, fazer uma pergunta de
+ * cada vez, receber a resposta, fazer cada mudança (da lista fechada, conferida
+ * pelas regras) com o que é preciso para desfazê-la, e fechar.
  *
- * Nothing here talks to the outside: the engine reads the answers with the
- * AI, sends what reaches the cards, and undoes a card's move in Azure.
+ * Nada aqui fala com o lado de fora: o motor lê as respostas com a IA, envia o
+ * que chega aos cards e desfaz o movimento de um card no Azure.
  */
 
 const conversationOf = (snapshot: Snapshot): Conversation | undefined =>
@@ -25,13 +25,13 @@ const conversationOf = (snapshot: Snapshot): Conversation | undefined =>
 
 const withConversation = (snapshot: Snapshot, conversation: Conversation): Snapshot => ({ ...snapshot, conversation });
 
-/** The turn waiting for an answer, if any. */
+/** A rodada que espera uma resposta, se houver. */
 export function currentTurn(snapshot: Snapshot): Turn | undefined {
   const conversation = conversationOf(snapshot);
   return conversation?.current ? conversation.turns.find((turn) => turn.id === conversation.current) : undefined;
 }
 
-/** A new Conversa, with the questions of this time of the day, and the first one asked. One at a time. */
+/** Uma Conversa nova, com as perguntas deste horário do dia, e a primeira já feita. Uma de cada vez. */
 export function openConversation(snapshot: Snapshot, context: ChangeContext): Snapshot {
   if (conversationOf(snapshot)) return snapshot;
   const conversation: Conversation = {
@@ -45,7 +45,7 @@ export function openConversation(snapshot: Snapshot, context: ChangeContext): Sn
   return askNext(withConversation(snapshot, conversation), context);
 }
 
-/** The next question that still makes sense: what it was about may have changed while the Conversa went on. */
+/** A próxima pergunta que ainda faz sentido: o assunto dela pode ter mudado enquanto a Conversa seguia. */
 export function askNext(snapshot: Snapshot, context: ChangeContext): Snapshot {
   const conversation = conversationOf(snapshot);
   if (!conversation || currentTurn(snapshot)) return snapshot;
@@ -66,7 +66,7 @@ function changeTurn(snapshot: Snapshot, turnId: string, change: (turn: Turn) => 
   return withConversation(snapshot, { ...conversation, turns: conversation.turns.map((turn) => (turn.id === turnId ? change(turn) : turn)) });
 }
 
-/** The answer to the question on the screen: the turn is no longer current (the next one is asked by the caller). */
+/** A resposta à pergunta da tela: a rodada deixa de ser a atual (quem chamou faz a próxima pergunta). */
 export function answerCurrent(snapshot: Snapshot, text: string, by: 'voice' | 'typed', context: ChangeContext): { snapshot: Snapshot; turn: Turn | null } {
   const conversation = conversationOf(snapshot);
   const turn = currentTurn(snapshot);
@@ -80,7 +80,7 @@ export function answerCurrent(snapshot: Snapshot, text: string, by: 'voice' | 't
   };
 }
 
-/** "Pular": the question stays unanswered, and the next one comes. */
+/** "Pular": a pergunta fica sem resposta, e vem a próxima. */
 export function skipCurrent(snapshot: Snapshot, context: ChangeContext): Snapshot {
   const conversation = conversationOf(snapshot);
   const turn = currentTurn(snapshot);
@@ -90,18 +90,18 @@ export function skipCurrent(snapshot: Snapshot, context: ChangeContext): Snapsho
   return askNext(skipped, context);
 }
 
-/** How an answer is being understood, and, once the AI read it, what it understood. */
+/** Como uma resposta está sendo entendida e, depois que a IA a leu, o que ela entendeu. */
 export function setReading(snapshot: Snapshot, turnId: string, reading: TurnReading, heard?: string): Snapshot {
   return changeTurn(snapshot, turnId, (turn) => ({ ...turn, reading, ...(heard ? { heard } : {}) }));
 }
 
-/** Credits the AI used for the Conversa: they count in the month, never in Automático's day. */
+/** Os créditos que a IA usou na Conversa: eles contam no mês, nunca no dia do Automático. */
 export function addConversationCredits(snapshot: Snapshot, credits: number): Snapshot {
   const conversation = conversationOf(snapshot);
   return conversation && credits > 0 ? withConversation(snapshot, { ...conversation, credits: conversation.credits + credits }) : snapshot;
 }
 
-/** The AI's question back, asked next; at most two in a Conversa. */
+/** A pergunta de volta da IA, feita em seguida; no máximo duas numa Conversa. */
 export function followUp(snapshot: Snapshot, turnId: string, text: string, context: ChangeContext): Snapshot {
   const conversation = conversationOf(snapshot);
   const turn = conversation?.turns.find((each) => each.id === turnId);
@@ -116,18 +116,18 @@ export function followUp(snapshot: Snapshot, turnId: string, text: string, conte
     expects: 'text',
     ...(turn.question.taskId ? { taskId: turn.question.taskId } : {}),
   };
-  // Right after the questions back already waiting, in the order they came.
+  // Logo depois das perguntas de volta que já estão esperando, na ordem em que vieram.
   const waiting = conversation.next.findIndex((each) => each.kind !== 'follow-up');
   const at = waiting === -1 ? conversation.next.length : waiting;
   const next = [...conversation.next.slice(0, at), question, ...conversation.next.slice(at)];
   return askNext(withConversation(snapshot, { ...conversation, next }), context);
 }
 
-/* --------------------------------------------------------------- changes */
+/* -------------------------------------------------------------- mudanças */
 
 const taskOf = (snapshot: Snapshot, taskId: string): Task | undefined => snapshot.tasks.find((task) => task.id === taskId);
 
-/** Makes one change and says what it takes to undo it; `refused` when the second brain's judge would not keep it. */
+/** Faz uma mudança e diz o que é preciso para desfazê-la; `refused` quando o juiz do segundo cérebro não quis guardá-la. */
 function make(snapshot: Snapshot, update: ConversationUpdate, context: ChangeContext): { snapshot: Snapshot; undo?: ChangeUndo; refused?: 'judge' } {
   switch (update.kind) {
     case 'stopped': {
@@ -194,15 +194,16 @@ function make(snapshot: Snapshot, update: ConversationUpdate, context: ChangeCon
       return { snapshot: seenCard(snapshot, update.taskId), undo: { kind: 'seen-card', taskId: update.taskId, arrivedAt } };
     }
     case 'conclude':
-      // Concluding is always the person's click, with the card's preview: never made here.
+      // Concluir é sempre um clique da pessoa, com a prévia do card: nunca é feito aqui.
       return { snapshot };
   }
 }
 
 /**
- * The changes understood from one answer, each checked by the rules: made
- * (with what it takes to undo it), waiting for a click (concluding, or what
- * was offered without the AI), or refused, saying why. At most six.
+ * As mudanças entendidas a partir de uma resposta, cada uma conferida pelas
+ * regras: feita (com o que é preciso para desfazê-la), esperando um clique
+ * (concluir, ou o que foi oferecido sem a IA), ou recusada, dizendo por quê.
+ * No máximo seis.
  */
 export function applyUpdates(
   snapshot: Snapshot,
@@ -246,9 +247,9 @@ function markChange(snapshot: Snapshot, changeId: string, change: (each: Convers
 }
 
 /**
- * "Começar", "Virar pedido", "Guardar como onde parou": a change that waited
- * for the person's click is made now, if the rules still allow it.
- * Concluding is not made here: the screen does it with the card's preview.
+ * "Começar", "Virar pedido", "Guardar como onde parou": uma mudança que esperava
+ * o clique da pessoa é feita agora, se as regras ainda deixarem. Concluir não é
+ * feito aqui: a tela faz isso com a prévia do card.
  */
 export function acceptChange(snapshot: Snapshot, changeId: string, context: ChangeContext): Snapshot {
   const conversation = conversationOf(snapshot);
@@ -264,9 +265,9 @@ export function acceptChange(snapshot: Snapshot, changeId: string, context: Chan
 }
 
 /**
- * Whether a change can still be undone: the Conversa is open, and nothing
- * changed what it changed since (the note, the date, the follow-up, the task
- * the person is on). A move of the card in Azure is the engine's to check.
+ * Se uma mudança ainda pode ser desfeita: a Conversa está aberta, e nada mudou
+ * desde então o que ela mudou (a nota, a data, a pendência, a tarefa em que a
+ * pessoa está). Um movimento do card no Azure é o motor que confere.
  */
 export function canUndoChange(snapshot: Snapshot, changeId: string): boolean {
   const change = changeOf(snapshot, changeId);
@@ -284,7 +285,7 @@ export function canUndoChange(snapshot: Snapshot, changeId: string): boolean {
     case 'pending-done':
       return Boolean(snapshot.pending.find((each) => each.id === undo.pendingId)?.doneAt);
     case 'request': {
-      // Still in the inbox, with nothing being done with it; or already a task Automático can put back.
+      // Ainda na Caixa de entrada, sem nada sendo feito com ele; ou já uma tarefa que o Automático consegue devolver.
       const item = snapshot.inbox.find((each) => each.id === undo.inboxId);
       if (item) return waitsForPerson(item);
       const task = snapshot.tasks.find((each) => each.origin?.request.id === undo.inboxId);
@@ -310,7 +311,7 @@ export function canUndoChange(snapshot: Snapshot, changeId: string): boolean {
   }
 }
 
-/** "Desfazer": puts back what the change changed, while nothing changed it since. */
+/** "Desfazer": volta o que a mudança mudou, enquanto nada mexeu nisso desde então. */
 export function undoChange(snapshot: Snapshot, changeId: string, context: ChangeContext): Snapshot {
   const change = changeOf(snapshot, changeId);
   if (!change?.undo || !canUndoChange(snapshot, changeId)) return snapshot;
@@ -323,7 +324,7 @@ export function undoChange(snapshot: Snapshot, changeId: string, context: Change
         tasks: next.tasks.map((task) => {
           if (task.id !== undo.taskId) return task;
           const { stoppedAt: _said, ...without } = task;
-          // Nothing reached the card: the comment was held for the end of the Conversa.
+          // Nada chegou ao card: o comentário ficou guardado para o fim da Conversa.
           return undo.before ? { ...without, stoppedAt: undo.before } : without;
         }),
       };
@@ -334,7 +335,7 @@ export function undoChange(snapshot: Snapshot, changeId: string, context: Change
         focus: undo.before,
         tasks: next.tasks.map((task) => {
           if (task.id !== undo.taskId) return task;
-          // A move of the card still waiting to be sent is simply dropped; one already made is the engine's to take back.
+          // Um movimento do card que ainda espera para ser enviado é só descartado; um que já foi feito, o motor desfaz.
           const waiting = undo.cardMoved && task.board?.move?.why === 'start';
           const unmoved = waiting ? withBoard(task, ({ move: _move, ...board }) => board) : task;
           return undo.stageBefore === 'todo' && unmoved.stage === 'doing' ? { ...unmoved, stage: 'todo' } : unmoved;
@@ -348,7 +349,7 @@ export function undoChange(snapshot: Snapshot, changeId: string, context: Change
       next = setPendingDone(next, undo.pendingId, false, context);
       break;
     case 'request':
-      // A request that already became a task is put back in the inbox by the engine first (Automático's "Desfazer").
+      // Um pedido que já virou tarefa é devolvido antes à Caixa de entrada pelo motor (o "Desfazer" do Automático).
       if (!next.inbox.some((item) => item.id === undo.inboxId)) return next;
       next = { ...next, inbox: next.inbox.filter((item) => item.id !== undo.inboxId) };
       break;
@@ -375,8 +376,8 @@ export function undoChange(snapshot: Snapshot, changeId: string, context: Change
 }
 
 /**
- * The Conversa ends: what it said about where the person stopped goes to the
- * cards now, once. It stays in memory, ended, for its summary.
+ * A Conversa termina: o que ela disse sobre onde a pessoa parou vai agora para
+ * os cards, uma vez só. Ela fica na memória, encerrada, para o resumo.
  */
 export function closeConversation(snapshot: Snapshot, context: ChangeContext): Snapshot {
   const conversation = conversationOf(snapshot);

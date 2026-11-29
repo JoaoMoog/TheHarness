@@ -34,15 +34,15 @@ import type {
 } from './domain';
 import type { Features } from './rules/features';
 
-/** Everything the screens read, as one consistent picture. */
+/** Tudo o que as telas leem, como um retrato coerente. */
 export interface Snapshot {
-  /** True while the app shows made-up data instead of the person's own. */
+  /** Verdadeiro enquanto o app mostra dados inventados em vez dos da pessoa. */
   isSampleData: boolean;
   systems: SystemDef[];
   repositories: RepositoryDef[];
   tasks: Task[];
   inbox: InboxItem[];
-  /** Follow-ups of every task, open and done. */
+  /** As pendências de todas as tarefas, abertas e feitas. */
   pending: PendingItem[];
   pipelines: Pipeline[];
   runs: PipelineRun[];
@@ -51,23 +51,23 @@ export interface Snapshot {
   connections: Connection[];
   azureProjects: AzureProject[];
   settings: Settings;
-  /** Ajustes › Administração: what the app uses to connect. Secrets only say whether they are set. */
+  /** Ajustes › Administração: o que o app usa para se conectar. Os segredos só dizem se estão definidos. */
   variables: Variable[];
-  /** The second brain: what the person taught the AI, and what it learned by itself. */
+  /** O segundo cérebro: o que a pessoa ensinou à IA e o que ela aprendeu sozinha. */
   brain: BrainNote[];
-  /** What changed in the second brain in the last days, newest first: what it learned, and how to undo it. */
+  /** O que mudou no segundo cérebro nos últimos dias, os mais novos primeiro: o que ele aprendeu e como desfazer. */
   brainLog: BrainEvent[];
-  /** Usually empty. What is here is shown until it is fixed. */
+  /** Em geral, vazio. O que estiver aqui aparece até ser resolvido. */
   problems: AppProblem[];
-  /** What the app can do right now; see `rules/features`. */
+  /** O que o app consegue fazer agora; veja `rules/features`. */
   features: Features;
-  /** The task the person is on right now, when there is one. */
+  /** A tarefa em que a pessoa está agora, quando há uma. */
   focus?: Focus;
-  /** The person's meetings, once the Microsoft 365 calendar is connected and read. Kept only in memory. */
+  /** As reuniões da pessoa, depois que o calendário do Microsoft 365 é conectado e lido. Só ficam na memória. */
   meetings?: Meetings;
-  /** The local AI, where this app can have one (the desktop app, and the prototype pretending). */
+  /** A IA local, onde este app pode ter uma (o app de computador, e o protótipo, de mentira). */
   localAi?: LocalAiState;
-  /** The Conversa open now, or the last one, for its summary. Kept only in memory: never in the data file. */
+  /** A Conversa aberta agora, ou a última, para o resumo. Fica só na memória: nunca no arquivo de dados. */
   conversation?: Conversation;
 }
 
@@ -77,11 +77,11 @@ export interface NewInboxItem {
   source: InboxSource;
   systemId?: string;
   images?: CapturedImage[];
-  /** The chat messages it was made of, when the reader recognized them. */
+  /** As mensagens do chat de que ele foi feito, quando o leitor as reconheceu. */
   messageIds?: string[];
 }
 
-/** A correction to a task, made on the task itself. An empty value clears what it is about. */
+/** Uma correção numa tarefa, feita na própria tarefa. Um valor vazio apaga aquilo a que ele se refere. */
 export interface TaskPatch {
   title?: string;
   summary?: string;
@@ -112,247 +112,248 @@ export interface RunPipelineInput {
 
 export interface StartTaskInput {
   taskId: string;
-  /** The repositories this task changes; each one gets the task's branch. */
+  /** Os repositórios que esta tarefa muda; cada um recebe a branch da tarefa. */
   repositoryIds: string[];
-  /** The branch to create, the same name in every repository. */
+  /** A branch a criar, com o mesmo nome em todos os repositórios. */
   branch: string;
 }
 
 export interface ConnectInput {
-  /** The organization's address, typed in the Azure card. */
+  /** O endereço da organização, digitado no card do Azure. */
   org?: string;
-  /** The answer to "which projects do you work on?" */
+  /** A resposta a "Em quais projetos você trabalha?" */
   projects?: string[];
-  /** Copilot and Microsoft 365: sign in with a code typed on the site, instead of in the browser. */
+  /** Copilot e Microsoft 365: entrar com um código digitado no site, em vez de entrar pelo navegador. */
   deviceCode?: boolean;
-  /** Microsoft 365: the ID of the app the company's IT registered, typed in the card. */
+  /** Microsoft 365: o ID do app que a TI da empresa registrou, digitado no card. */
   clientId?: string;
 }
 
-/** How the person settles a note waiting for them. */
+/** Como a pessoa resolve uma nota que espera por ela. */
 export type ReviewChoice = 'keep' | 'drop' | 'both';
 
 export interface NoteInput {
-  /** Present to change a note that exists. */
+  /** Presente para mudar uma nota que já existe. */
   id?: string;
   text: string;
-  /** What the note says; a new note without one says how something works. */
+  /** O que a nota diz; uma nota nova sem isso diz como algo funciona. */
   kind?: NoteKind;
   systemId?: string;
   repositoryIds?: string[];
   paths?: string[];
 }
 
-/** How the card will look in Azure, shown before it is created. */
+/** Como o card vai ficar no Azure, mostrado antes de ser criado. */
 export interface CardPreview {
   project: string;
   board: string;
   type: string;
-  /** What the card will say, field by field, with the names Azure shows. */
+  /** O que o card vai dizer, campo por campo, com os nomes que o Azure mostra. */
   fields: Array<{ label: string; value: string }>;
-  /** The exact change sent to Azure, for whoever wants to see it. */
+  /** A mudança exata enviada ao Azure, para quem quiser ver. */
   technical: string;
 }
 
 export interface ImportedConfiguration {
   applied: number;
-  /** Names left out: unknown, secret, or with a value that does not fit. */
+  /** Os nomes deixados de fora: desconhecidos, secretos ou com um valor que não serve. */
   skipped: string[];
 }
 
 export interface PromoteInput {
   taskId: string;
   environment: EnvironmentId;
-  /** ISO date-time. When present the promotion is only booked. */
+  /** Data e hora ISO. Quando presente, a subida só fica agendada. */
   scheduledFor?: string;
 }
 
 /**
- * The single contract between the screens and whatever feeds them. The
- * prototype answers it from memory; the engine will answer it over IPC.
- * The screens never know which one they are talking to.
+ * O único contrato entre as telas e quem quer que as alimente. O protótipo
+ * responde a ele a partir da memória; o motor vai responder por IPC. As telas
+ * nunca sabem com qual dos dois estão falando.
  */
 export interface HarnessApi {
-  /** Must return the same object until something changes. */
+  /** Precisa devolver o mesmo objeto até alguma coisa mudar. */
   getSnapshot(): Snapshot;
   subscribe(listener: () => void): () => void;
 
   addInboxItem(input: NewInboxItem): Promise<InboxItem>;
-  /** Corrects what a request says or who asked, for when it was picked from the screen without its text. */
+  /** Corrige o que um pedido diz ou quem pediu, para quando ele foi pego da tela sem o texto. */
   editInboxItem(id: string, patch: InboxItemPatch): Promise<void>;
   discardInboxItem(id: string): Promise<void>;
-  /** A request becomes a task written by the person, from `draft`. */
+  /** Um pedido vira uma tarefa escrita pela pessoa, a partir de `draft`. */
   convertInboxItem(id: string, draft: TaskDraft): Promise<Task>;
   /**
-   * "Virar tarefa": the AI writes the task from the request (simple rules with
-   * `withoutAi`, or when the AI is not there), and the task's code is read
-   * when it can be. `null` when the request is gone.
+   * "Virar tarefa": a IA escreve a tarefa a partir do pedido (com regras simples
+   * quando há `withoutAi` ou quando não há IA), e o código da tarefa é lido
+   * quando dá. `null` quando o pedido sumiu.
    */
   makeTask(inboxId: string, options?: { withoutAi?: boolean }): Promise<Task | null>;
-  /** "Desfazer" on a task the app made: it goes away, and the request comes back to the inbox as it was. */
+  /** "Desfazer" numa tarefa que o app fez: ela some, e o pedido volta para a Caixa de entrada como estava. */
   undoTask(taskId: string): Promise<void>;
-  /** A correction made on the task itself. */
+  /** Uma correção feita na própria tarefa. */
   editTask(taskId: string, patch: TaskPatch): Promise<void>;
 
-  /** Files a request under a task as something still to do there. */
+  /** Põe um pedido dentro de uma tarefa, como algo que ainda falta fazer nela. */
   attachRequestToTask(inboxId: string, taskId: string): Promise<PendingItem>;
-  /** The exact undo of `attachRequestToTask`: the follow-up goes back to the inbox. */
+  /** O desfazer exato de `attachRequestToTask`: a pendência volta para a Caixa de entrada. */
   detachPending(pendingId: string): Promise<InboxItem>;
   addPending(taskId: string, input: NewPendingItem): Promise<PendingItem>;
   setPendingDone(pendingId: string, done: boolean): Promise<void>;
   removePending(pendingId: string): Promise<void>;
 
-  /** Moves a task by hand, for when nothing is connected to tell where it is. */
+  /** Move uma tarefa à mão, para quando nada está conectado para dizer onde ela está. */
   moveTask(taskId: string, stage: TaskStage): Promise<void>;
-  /** Creates the task's branch in each repository and its folder on the computer. */
+  /** Cria a branch da tarefa em cada repositório e a pasta dela no computador. */
   startTask(input: StartTaskInput): Promise<void>;
-  /** Records where the person stopped, so the task can be picked up again later. */
+  /** Guarda onde a pessoa parou, para a tarefa poder ser retomada depois. */
   saveStoppedNote(taskId: string, note: string): Promise<void>;
 
-  /* The task the person is on right now. */
+  /* A tarefa em que a pessoa está agora. */
 
-  /** "Fazer agora": the task the person is on from now. Nothing is timed. */
+  /** "Fazer agora": a partir de agora, é a tarefa em que a pessoa está. Nada é cronometrado. */
   focusTask(taskId: string, how?: FocusHow): Promise<void>;
-  /** How "Concluir" moves the task's card ("Active" to "Resolved"), shown before. `null` when there is no card to move. */
+  /** Como "Concluir" move o card da tarefa ("Active" para "Resolved"), mostrado antes. `null` se não há card a mover. */
   previewConclude(taskId: string): Promise<{ from: string; to: string } | null>;
-  /** "Concluir": the task is done. Its card moves as shown, and the task follows once Azure took it. */
+  /** "Concluir": a tarefa está feita. O card se move como mostrado, e a tarefa vai junto quando o Azure aceita. */
   concludeTask(taskId: string): Promise<void>;
-  /** "Desfazer" after the card moved by itself: it goes back, and the task is no longer the one the person is on. */
+  /** "Desfazer" depois que o card se moveu sozinho: ele volta, e a tarefa deixa de ser aquela em que a pessoa está. */
   undoCardMove(taskId: string): Promise<void>;
   requestReview(taskId: string): Promise<void>;
   promote(input: PromoteInput): Promise<void>;
-  /** Asks the writer agent for the client's test script and marks it as sent. */
+  /** Pede ao agente redator o roteiro de teste do cliente e o marca como enviado. */
   sendTestScript(taskId: string): Promise<void>;
   recordClientValidation(taskId: string, result: 'approved' | 'rejected'): Promise<void>;
 
   runPipeline(input: RunPipelineInput): Promise<PipelineRun>;
-  /** Stores the plain names and environments the person gave to a pipeline's stages. */
+  /** Guarda os nomes simples e os ambientes que a pessoa deu às etapas de uma pipeline. */
   savePipelineStages(pipelineId: string, stages: PipelineStage[]): Promise<void>;
 
   saveSystem(system: SystemDef): Promise<void>;
   saveRepository(repository: RepositoryDef): Promise<void>;
   saveSettings(patch: Partial<Settings>): Promise<void>;
 
-  /* Connections. What "Conectar" is doing shows in the connection's `step`; a problem, in its `problem`. */
+  /* Conexões. O que o "Conectar" está fazendo aparece no `step` da conexão; um problema, no `problem` dela. */
 
-  /** Starts "Conectar", or answers the step it is waiting on. */
+  /** Começa o "Conectar", ou responde à etapa que ele está esperando. */
   connect(id: ConnectableId, input?: ConnectInput): Promise<void>;
-  /** Stops a "Conectar" under way, or ends a connection. What was set up (systems, notes) stays. */
+  /** Para um "Conectar" em andamento, ou encerra uma conexão. O que foi configurado (sistemas, notas) fica. */
   disconnect(id: ConnectableId): Promise<void>;
-  /** Proves the connection works: a cheap call to Azure; a tiny question to the AI ("Testar IA"). */
+  /** Prova que a conexão funciona: uma chamada barata ao Azure; uma pergunta pequenininha à IA ("Testar IA"). */
   testConnection(id: ConnectableId): Promise<void>;
-  /** Looks for the repositories on this computer again. */
+  /** Procura de novo os repositórios neste computador. */
   findRepositories(): Promise<void>;
   /**
-   * Writes down what Azure and the AI answered, without secrets and with the
-   * words replaced by x and 9, and opens the folder. Only in the desktop app.
+   * Anota o que o Azure e a IA responderam, sem segredos e com as palavras
+   * trocadas por x e 9, e abre a pasta. Só no app de computador.
    */
   saveDiagnostics?(): Promise<void>;
-  /** Opens the second brain's folder, where each note is a Markdown file. Only in the desktop app. */
+  /** Abre a pasta do segundo cérebro, onde cada nota é um arquivo Markdown. Só no app de computador. */
   openBrainFolder?(): Promise<void>;
   /**
-   * One round of the local AI now, without waiting for the computer to rest.
-   * Only in the prototype: the app does it by itself while the computer rests.
+   * Uma rodada da IA local agora, sem esperar o computador descansar.
+   * Só no protótipo: o app faz isso sozinho enquanto o computador descansa.
    */
   pretendLocalAiRound?(): Promise<void>;
   removeSystem(id: string): Promise<void>;
 
   /* Ajustes › Administração. */
 
-  /** Keeps a value that is not secret; `null` goes back to the default. */
+  /** Guarda um valor que não é segredo; `null` volta ao padrão. */
   setVariable(name: string, value: string | null): Promise<void>;
   /**
-   * Keeps a secret. The value goes one way: it never comes back in the
-   * snapshot. Only where secrets can be kept safely (the desktop app).
+   * Guarda um segredo. O valor só vai, não volta: ele nunca aparece no
+   * snapshot. Só onde os segredos podem ser guardados com segurança (o app de computador).
    */
   setSecret?(name: string, value: string | null): Promise<void>;
-  /** The configuration to hand to a colleague, without secrets. */
+  /** A configuração para passar a um colega, sem segredos. */
   exportVariables(): Promise<string>;
   importVariables(text: string): Promise<ImportedConfiguration>;
 
-  /* Pre-validation and the second brain. */
+  /* A pré-validação e o segundo cérebro. */
 
-  /** Starts the AI reading the task's request against its code. Returns at once; the result shows on the task. */
+  /** Põe a IA para ler o pedido da tarefa comparando com o código. Volta na hora; o resultado aparece na tarefa. */
   prevalidateTask(taskId: string): Promise<void>;
   cancelPrevalidation(taskId: string): Promise<void>;
-  /** What the person says about a finding. A correction or an answer becomes a note; `null` takes it back. */
+  /** O que a pessoa diz sobre um achado. Uma correção ou uma resposta vira nota; `null` volta atrás. */
   judgeFinding(taskId: string, findingId: string, verdict: FindingVerdict | null): Promise<void>;
   saveNote(input: NoteInput): Promise<BrainNote>;
   removeNote(id: string): Promise<void>;
-  /** Undoes a change of the second brain (and the ones made with it): each note goes back to what it was. */
+  /** Desfaz uma mudança do segundo cérebro (e as feitas junto com ela): cada nota volta a ser o que era. */
   undoBrainEvent(eventId: string): Promise<void>;
   /**
-   * Settles a note waiting for the person. For one that disagrees with
-   * another: `keep` it (the other gives it its place), `drop` it, or keep
-   * `both`. For one whose file is gone: `keep` it without the file, or `drop` it.
+   * Resolve uma nota que espera pela pessoa. Para uma que discorda de outra:
+   * `keep` fica com ela (a outra lhe cede o lugar), `drop` a descarta, ou `both`
+   * fica com as duas. Para uma cujo arquivo sumiu: `keep` fica com ela sem o
+   * arquivo, ou `drop` a descarta.
    */
   resolveReview(noteId: string, choice: ReviewChoice): Promise<void>;
-  /** Brings a note that was archived, or replaced, back into use. */
+  /** Traz de volta ao uso uma nota que foi arquivada, ou substituída. */
   restoreNote(noteId: string): Promise<void>;
 
-  /* The local AI. */
+  /* A IA local. */
 
   /**
-   * "Escolher arquivos": the person chooses the local AI's files; each is
-   * recognized by its contents, checked and kept. Progress and the outcome
-   * show in `localAi`.
+   * "Escolher arquivos": a pessoa escolhe os arquivos da IA local; cada um é
+   * reconhecido pelo conteúdo, conferido e guardado. O andamento e o resultado
+   * aparecem em `localAi`.
    */
   chooseLocalAiFiles(): Promise<void>;
-  /** Stops a check or a "Testar" under way. */
+  /** Para uma conferência ou um "Testar" em andamento. */
   cancelLocalAi(): Promise<void>;
-  /** Deletes the model kept for this purpose, to free the disk. */
+  /** Apaga o modelo guardado para este uso, para liberar o disco. */
   removeLocalAi(purpose: LocalAiPurpose): Promise<void>;
-  /** "Testar": loads each model that is there and says how long it took and how fast it works. */
+  /** "Testar": carrega cada modelo que estiver lá e diz quanto tempo levou e com que velocidade ele trabalha. */
   testLocalAi(): Promise<void>;
 
-  /* The voice: what the person said, as text, on this computer. */
+  /* A voz: o que a pessoa disse, como texto, neste computador. */
 
   /**
-   * Turns what the person said (16,000 samples a second, one channel, at most
-   * a minute) into text, with the voice's model. The sound is never kept.
-   * When it cannot, the answer says why, in a few words the screens know.
+   * Transforma em texto o que a pessoa disse (16.000 amostras por segundo, um
+   * canal, no máximo um minuto), com o modelo de voz. O som nunca é guardado.
+   * Quando não consegue, a resposta diz por quê, em poucas palavras que as telas conhecem.
    */
   transcribe(samples: Float32Array): Promise<Heard>;
-  /** Stops the transcription under way. */
+  /** Para a transcrição em andamento. */
   cancelTranscription(): Promise<void>;
 
-  /* The Conversa: questions about the day, the cards and the tasks, answered by voice or typed. */
+  /* A Conversa: perguntas sobre o dia, os cards e as tarefas, respondidas por voz ou digitadas. */
 
-  /** Opens a Conversa: the questions of this time of the day, one at a time. The voice's model loads ahead. */
+  /** Abre uma Conversa: as perguntas deste horário do dia, uma de cada vez. O modelo de voz carrega antes. */
   startConversation(): Promise<void>;
-  /** The answer to the question on the screen, said or typed. The next question comes at once. */
+  /** A resposta à pergunta da tela, falada ou digitada. A próxima pergunta vem na hora. */
   answerConversation(text: string, by: 'voice' | 'typed'): Promise<void>;
-  /** "Pular": the next question. */
+  /** "Pular": a próxima pergunta. */
   skipQuestion(): Promise<void>;
-  /** "Desfazer" one change the Conversa made, while it is open and nothing changed it since. */
+  /** "Desfazer" uma mudança que a Conversa fez, enquanto ela está aberta e nada mudou essa mudança desde então. */
   undoConversationChange(changeId: string): Promise<void>;
-  /** The click a change waited for: "Começar", "Virar pedido", "Guardar como onde parou". */
+  /** O clique que uma mudança esperava: "Começar", "Virar pedido", "Guardar como onde parou". */
   acceptConversationChange(changeId: string): Promise<void>;
-  /** "Encerrar": the answers still being read get a minute, and what was said reaches the cards. */
+  /** "Encerrar": as respostas que ainda estão sendo lidas ganham um minuto, e o que foi dito chega aos cards. */
   endConversation(): Promise<void>;
 
   /* Cards. */
 
-  /** Reads the person's cards from Azure now, instead of waiting for the next check. */
+  /** Lê agora os cards da pessoa no Azure, em vez de esperar a próxima verificação. */
   refreshCards(): Promise<void>;
 
-  /* Meetings. */
+  /* Reuniões. */
 
-  /** Reads the person's meetings from the Microsoft 365 calendar now. The calendar is only read. */
+  /** Lê agora as reuniões da pessoa no calendário do Microsoft 365. O calendário só é lido. */
   refreshMeetings(): Promise<void>;
-  /** The person saw a card that just arrived. */
+  /** A pessoa viu um card que acabou de chegar. */
   seenCard(taskId: string): Promise<void>;
-  /** How the task's card will look in Azure, shown on the task before it is created. */
+  /** Como o card da tarefa vai ficar no Azure, mostrado na tarefa antes de ser criado. */
   previewCard(taskId: string): Promise<CardPreview>;
-  /** "Criar card": one click, the card the task shows. Nothing is written to Azure without it. */
+  /** "Criar card": um clique, e o card que a tarefa mostra é criado. Nada é escrito no Azure sem ele. */
   createCard(taskId: string): Promise<void>;
-  /** "Ligar a um card": a task made before its card existed follows that card from now on. */
+  /** "Ligar a um card": uma tarefa feita antes de o card existir passa a seguir esse card. */
   linkCard(taskId: string, cardId: number): Promise<void>;
 
   /**
-   * Lets the person click something on the screen and files it as a request.
-   * Only exists where the app can see the screen; without it the interface
-   * shows a simulation instead.
+   * Deixa a pessoa clicar em algo na tela e registra isso como um pedido.
+   * Só existe onde o app consegue ver a tela; sem isso, a interface mostra
+   * uma simulação no lugar.
    */
   pickFromScreen?(): Promise<void>;
 }
