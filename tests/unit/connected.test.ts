@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Snapshot } from '@shared/api';
 import type { BrainNote } from '@shared/domain';
 import { connectedActions } from '@shared/engine/connected';
@@ -208,6 +208,10 @@ describe('"Conectar"', () => {
   });
 
   it('conecta o calendário do Microsoft 365 com o app da TI, lê as reuniões e as esquece ao desconectar', async () => {
+    // O calendário de mentira monta as reuniões em volta da hora de agora, e o app as procura no dia do
+    // teste (NOW). Sem isto, o teste só passava nos dias perto de 25/11/2026.
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+    onTestFinished(() => void vi.useRealTimers());
     const app = host(fakes());
     const calendar = () => app.get().connections.find((connection) => connection.id === 'calendar');
     await app.actions.connect('calendar');
