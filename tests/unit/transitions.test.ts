@@ -14,20 +14,20 @@ function context(): ChangeContext {
 
 const start = (): Snapshot => buildSampleSnapshot(NOW);
 
-describe('requests', () => {
-  it('files a new request at the top of the inbox without touching the rest', () => {
+describe('pedidos', () => {
+  it('põe um pedido novo no topo da Caixa de entrada sem mexer no resto', () => {
     const before = start();
     const { snapshot, result } = change.addInboxItem(before, { text: 'Trocar o texto do botão.', source: 'other' }, context());
 
     expect(result).toEqual({ id: 'in-x1', receivedAt: LATER, text: 'Trocar o texto do botão.', source: 'other' });
     expect(snapshot.inbox[0]).toBe(result);
     expect(snapshot.inbox).toHaveLength(before.inbox.length + 1);
-    // The picture before the change is left as it was.
+    // O retrato de antes da mudança fica como estava.
     expect(before.inbox).toHaveLength(3);
     expect(snapshot.tasks).toBe(before.tasks);
   });
 
-  it('turns a request into a task that lives on this computer until it has a card', () => {
+  it('transforma um pedido numa tarefa que vive neste computador até ganhar um card', () => {
     const draft = { title: 'Histórico de aprovações', summary: 'Ver quem já aprovou.', acceptance: [], priority: 1 as const };
     const { snapshot, result } = change.convertInboxItem(start(), 'in-2', draft, context());
 
@@ -38,7 +38,7 @@ describe('requests', () => {
     expect(snapshot.tasks[0]).toBe(result);
   });
 
-  it('keeps the request on the task it became, with its prints and messages, exactly as it was', () => {
+  it('guarda o pedido na tarefa em que ele virou, com os prints e as mensagens, exatamente como era', () => {
     const before = start();
     const picked = change.addInboxItem(
       before,
@@ -71,21 +71,21 @@ describe('requests', () => {
     });
   });
 
-  it('names the task after its card when one was created for it', () => {
+  it('dá à tarefa o nome do card quando um foi criado para ela', () => {
     const draft = { title: 'Histórico de aprovações', summary: '', acceptance: [] };
     const { result } = change.convertInboxItem(start(), 'in-2', draft, context(), { cardId: 5200 });
     expect(result).toMatchObject({ id: 't-5200', cardId: 5200 });
     expect(result.history[0]?.text).toBe('Card criado a partir de um pedido de Carlos Lima.');
   });
 
-  it('refuses a request that is not there', () => {
+  it('recusa um pedido que não existe', () => {
     const draft = { title: 'x', summary: '', acceptance: [] };
     expect(() => change.convertInboxItem(start(), 'missing', draft, context())).toThrow(/Unknown request/);
   });
 });
 
-describe('follow-ups', () => {
-  it('moves a request under a task and back, keeping its id', () => {
+describe('pendências', () => {
+  it('passa um pedido para uma tarefa e de volta, mantendo o id', () => {
     const before = start();
     const attached = change.attachRequestToTask(before, 'in-1', 't-4521', context());
 
@@ -94,7 +94,7 @@ describe('follow-ups', () => {
     expect(attached.result.createdAt).toBe(before.inbox[0]!.receivedAt);
     expect(attached.snapshot.inbox.some((item) => item.id === 'in-1')).toBe(false);
     expect(attached.snapshot.pending[0]).toBe(attached.result);
-    // Writing it down is noted on the task, but does not count as working on it.
+    // Anotar fica registrado na tarefa, mas não conta como trabalhar nela.
     const task = attached.snapshot.tasks.find((candidate) => candidate.id === 't-4521')!;
     expect(task.history[0]?.text).toBe('Nova pendência anotada.');
     expect(task.lastActivityAt).toBe(before.tasks.find((candidate) => candidate.id === 't-4521')!.lastActivityAt);
@@ -105,7 +105,7 @@ describe('follow-ups', () => {
     expect(undone.snapshot.pending).toHaveLength(before.pending.length);
   });
 
-  it('adds one by hand, ticks it off and unticks it', () => {
+  it('adiciona uma à mão, marca como feita e desmarca', () => {
     const added = change.addPending(start(), 't-5120', { text: 'Conferir o lote grande.', source: 'other' }, context());
     expect(added.result).toEqual({ id: 'pe-x1', taskId: 't-5120', createdAt: LATER, text: 'Conferir o lote grande.', source: 'other' });
 
@@ -118,7 +118,7 @@ describe('follow-ups', () => {
     expect(change.removePending(reopened, 'pe-x1').pending.some((item) => item.id === 'pe-x1')).toBe(false);
   });
 
-  it('refuses a task or a follow-up that is not there', () => {
+  it('recusa uma tarefa ou uma pendência que não existe', () => {
     expect(() => change.attachRequestToTask(start(), 'in-1', 'missing', context())).toThrow(/Unknown task/);
     expect(() => change.addPending(start(), 'missing', { text: 'x', source: 'other' }, context())).toThrow(/Unknown task/);
     expect(() => change.setPendingDone(start(), 'missing', true, context())).toThrow(/Unknown follow-up/);
@@ -126,21 +126,21 @@ describe('follow-ups', () => {
   });
 });
 
-describe('tasks', () => {
-  it('moves a task by hand and writes it in the history', () => {
+describe('tarefas', () => {
+  it('move uma tarefa à mão e registra isso no histórico', () => {
     const moved = change.moveTask(start(), 't-5133', 'doing', context());
     const task = moved.tasks.find((candidate) => candidate.id === 't-5133')!;
     expect(task).toMatchObject({ stage: 'doing', lastActivityAt: LATER });
     expect(task.history[0]).toEqual({ at: LATER, text: 'Movida para “Fazendo”.' });
   });
 
-  it('does nothing when the task is already there', () => {
+  it('não faz nada quando a tarefa já está lá', () => {
     const before = start();
     const same = change.moveTask(before, 't-5133', 'todo', context());
     expect(same.tasks.find((candidate) => candidate.id === 't-5133')).toBe(before.tasks.find((candidate) => candidate.id === 't-5133'));
   });
 
-  it('starts a task with its repositories, or with none when no folder is connected', () => {
+  it('começa uma tarefa com os repositórios dela, ou sem nenhum quando não há pasta conectada', () => {
     const withRepositories = change.startTask(
       start(),
       { taskId: 't-5133', repositoryIds: ['approver-api', 'approver-web'], branch: 'feature/5133-filtro-centro-custo' },
@@ -155,7 +155,7 @@ describe('tasks', () => {
     expect(plain.tasks.find((candidate) => candidate.id === 't-5133')!.history[0]?.text).toBe('Tarefa iniciada.');
   });
 
-  it('keeps the note of where the person stopped', () => {
+  it('guarda a nota de onde a pessoa parou', () => {
     const noted = change.saveStoppedNote(start(), 't-5120', 'Falta o teste do lote grande.', context());
     const task = noted.tasks.find((candidate) => candidate.id === 't-5120')!;
     expect(task.stoppedAt).toEqual({ note: 'Falta o teste do lote grande.', at: LATER });
@@ -163,14 +163,14 @@ describe('tasks', () => {
   });
 });
 
-describe('settings', () => {
-  it('changes only what was asked', () => {
+describe('ajustes', () => {
+  it('muda só o que foi pedido', () => {
     const before = start();
     const after = change.saveSettings(before, { maxTasksInProgress: 5 });
     expect(after.settings).toEqual({ ...before.settings, maxTasksInProgress: 5 });
   });
 
-  it('adds a system it does not know and replaces one it does', () => {
+  it('adiciona um sistema que não conhece e substitui um que conhece', () => {
     const before = start();
     const [portal] = before.systems;
     const renamed = change.saveSystem(before, { ...portal!, name: 'Portal' });

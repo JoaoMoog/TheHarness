@@ -9,10 +9,10 @@ import { CardRefusedError, ConnectError } from '@shared/engine/services';
 import type { AzureCard, AzureService } from '@shared/engine/services';
 import { createFakeServices } from '@shared/sample/fake-services';
 
-/** Azure keeps a card's text as HTML; the app shows it as plain text. */
+/** O Azure guarda o texto do card em HTML; o app mostra como texto simples. */
 
-describe('what a card says, in plain text', () => {
-  it('keeps paragraphs and line breaks, and drops tags, styles and entities', () => {
+describe('o que um card diz, em texto simples', () => {
+  it('mantém parágrafos e quebras de linha, e tira tags, estilos e entidades', () => {
     expect(textOfHtml('<div>O juro do boleto vencido está <b>errado</b>.</div><div><br></div><div>Ver&nbsp;a planilha &amp; o contrato.</div>')).toBe(
       'O juro do boleto vencido está errado.\n\nVer a planilha & o contrato.',
     );
@@ -20,7 +20,7 @@ describe('what a card says, in plain text', () => {
     expect(textOfHtml('')).toBe('');
   });
 
-  it('reads the criteria as one per line, from a list or from lines', () => {
+  it('lê os critérios um por linha, vindos de uma lista ou de linhas', () => {
     expect(acceptanceOf('<ul><li>O juro bate com a planilha.</li><li>O total desconta os estornos.</li></ul>')).toEqual([
       'O juro bate com a planilha.',
       'O total desconta os estornos.',
@@ -30,20 +30,20 @@ describe('what a card says, in plain text', () => {
   });
 });
 
-describe('where a card goes', () => {
+describe('para onde vai um card', () => {
   const sample = buildSampleSnapshot(new Date(2026, 10, 25, 9, 30));
 
-  it('goes to the system whose cards are in its project, and by the board its area is named after when several are', () => {
+  it('vai para o sistema cujos cards ficam naquele projeto e, quando há vários, pelo quadro que dá nome à área', () => {
     expect(systemOfCard(sample.systems, { project: 'Gestão de Demandas', area: 'Gestão de Demandas\\Approver' })?.id).toBe('approver');
     expect(systemOfCard(sample.systems, { project: 'Gestão de Demandas', area: 'Gestão de Demandas\\Pagamentos' })?.id).toBe('portal');
     expect(systemOfCard(sample.systems, { project: 'Outro', area: 'Outro' })).toBeUndefined();
   });
 
-  it('puts the task where the card is, and Azure’s four priorities in the app’s three', () => {
+  it('põe a tarefa onde o card está, e encaixa as quatro prioridades do Azure nas três do app', () => {
     expect([stageOfCard('proposed'), stageOfCard('in-progress'), stageOfCard('resolved'), stageOfCard('completed'), stageOfCard('removed')]).toEqual([
       'todo',
       'doing',
-      // The person's part is done: it waits for someone else.
+      // A parte da pessoa está feita: espera por outra pessoa.
       'done',
       'done',
       'done',
@@ -52,7 +52,7 @@ describe('where a card goes', () => {
   });
 });
 
-/* ------------------------------------------------------- reading them in */
+/* ----------------------------------------------------- trazendo os cards */
 
 const NOW = new Date(2026, 10, 25, 9, 30);
 
@@ -72,7 +72,7 @@ const card = (id: number, extra: Partial<AzureCard> = {}): AzureCard => ({
   ...extra,
 });
 
-/** The app on the sample data, with Azure answering `cards` (changed by the test between readings). */
+/** O app com os dados de exemplo e o Azure respondendo `cards` (o teste muda entre as leituras). */
 async function withCards(cards: { list: AzureCard[]; fail?: ConnectError }, { firstTime = false, automatic = false } = {}) {
   const state = toPersisted(buildSampleSnapshot(NOW), NOW);
   state.settings = { ...state.settings, automatic };
@@ -96,8 +96,8 @@ async function withCards(cards: { list: AzureCard[]; fail?: ConnectError }, { fi
   });
 }
 
-describe('the person’s cards, read from Azure', () => {
-  it('come in quietly the first time; after that, a new one is said to have arrived', async () => {
+describe('os cards da pessoa, lidos do Azure', () => {
+  it('entram sem alarde na primeira vez; depois, um card novo vem marcado como recém-chegado', async () => {
     const cards = { list: [card(7001)] };
     const engine = await withCards(cards, { firstTime: true });
     await engine.refreshCards();
@@ -114,7 +114,7 @@ describe('the person’s cards, read from Azure', () => {
     expect(engine.getSnapshot().tasks.filter((task) => task.cardId === 7001)).toHaveLength(1);
   });
 
-  it('follow their card by its revision: what Azure says changes, what is the person’s stays', async () => {
+  it('acompanham o card pela revisão: o que o Azure diz muda, o que é da pessoa fica', async () => {
     const cards = { list: [card(7001)] };
     const engine = await withCards(cards);
     await engine.refreshCards();
@@ -127,12 +127,12 @@ describe('the person’s cards, read from Azure', () => {
     expect(changed).toMatchObject({ title: 'Card 7001 (mudou)', stage: 'doing', priority: 1, dueOn: '2026-11-27', stoppedAt: { note: 'Falta o teste.' } });
     expect(changed.history[0]?.text).toBe('No Azure, o card foi para “Active”.');
 
-    // The same revision again changes nothing.
+    // A mesma revisão de novo não muda nada.
     const before = engine.getSnapshot();
     await engine.refreshCards();
     expect(engine.getSnapshot().tasks).toEqual(before.tasks);
 
-    // Closed in Azure: done here too. Gone from the list: nothing is deleted.
+    // Fechado no Azure: concluído aqui também. Sumiu da lista: nada é apagado.
     cards.list = [card(7001, { rev: 3, state: 'Closed', category: 'completed' })];
     await engine.refreshCards();
     expect(engine.getSnapshot().tasks.find((candidate) => candidate.id === task.id)?.stage).toBe('done');
@@ -141,13 +141,13 @@ describe('the person’s cards, read from Azure', () => {
     expect(engine.getSnapshot().tasks.some((candidate) => candidate.id === task.id)).toBe(true);
   });
 
-  it('a card already closed is not brought in', async () => {
+  it('um card já fechado não é trazido', async () => {
     const engine = await withCards({ list: [card(7003, { state: 'Closed', category: 'completed' })] });
     await engine.refreshCards();
     expect(engine.getSnapshot().tasks.some((task) => task.cardId === 7003)).toBe(false);
   });
 
-  it('with Automático on, a card that arrives has its code read', async () => {
+  it('com o Automático ligado, um card que chega tem o código lido', async () => {
     const engine = await withCards({ list: [card(7004, { title: 'Extrato em CSV' })] }, { automatic: true });
     await engine.refreshCards();
     const task = () => engine.getSnapshot().tasks.find((candidate) => candidate.cardId === 7004);
@@ -160,7 +160,7 @@ describe('the person’s cards, read from Azure', () => {
     expect(task()?.prevalidation?.automatic).toBe(true);
   });
 
-  it('a problem with the Azure connection shows on it, and nothing changes', async () => {
+  it('um problema na conexão com o Azure aparece nela, e nada muda', async () => {
     const engine = await withCards({ list: [], fail: new ConnectError('token-invalid', '401') });
     const tasks = engine.getSnapshot().tasks;
     await expect(engine.refreshCards()).rejects.toMatchObject({ kind: 'token-invalid' });
@@ -172,7 +172,7 @@ describe('the person’s cards, read from Azure', () => {
 /* --------------------------------------------------------------- "Criar card" */
 
 describe('"Criar card"', () => {
-  /** The sample app with one task of its own (no card yet), and Azure as the test says. */
+  /** O app de exemplo com uma tarefa própria (ainda sem card), e o Azure como o teste mandar. */
   async function withAzure(script: Partial<AzureService>) {
     const state = toPersisted(buildSampleSnapshot(NOW), NOW);
     const store = createMemoryStore(state);
@@ -188,7 +188,7 @@ describe('"Criar card"', () => {
     return { engine, store, task, taskNow: () => engine.getSnapshot().tasks.find((candidate) => candidate.id === task.id)! };
   }
 
-  it('asks Azure first whether it would take it, writes the creation down before, and puts the card on the task', async () => {
+  it('pergunta primeiro ao Azure se ele aceitaria, anota a criação antes de fazê-la e põe o card na tarefa', async () => {
     const asked: string[] = [];
     let keptBefore: unknown;
     const { engine, store, task, taskNow } = await withAzure({
@@ -205,24 +205,24 @@ describe('"Criar card"', () => {
 
     await engine.createCard(task.id);
     expect(asked).toEqual(['validate Gestão de Demandas User Story', 'create Gestão de Demandas User Story']);
-    // On the disk before Azure was asked: a creation cut short can be found.
+    // No disco antes de o Azure ser chamado: uma criação interrompida pode ser encontrada.
     expect(keptBefore).toMatchObject({ project: 'Gestão de Demandas', title: task.title });
     expect(taskNow()).toMatchObject({ cardId: 7100, card: { state: 'New', category: 'proposed', type: 'User Story' } });
     expect(taskNow().cardCreation).toBeUndefined();
     expect(taskNow().history[0]?.text).toBe('Card 7100 criado no Azure.');
 
-    // A second click creates nothing more.
+    // Um segundo clique não cria mais nada.
     await engine.createCard(task.id);
     expect(asked).toHaveLength(2);
   });
 
-  it('a creation cut short is looked for, and the card Azure made is linked: it is never made twice', async () => {
+  it('uma criação interrompida é procurada, e o card que o Azure criou é ligado: ele nunca é criado duas vezes', async () => {
     let created = 0;
     const { engine, task, taskNow } = await withAzure({
       createCard: async (_org, _project, _type, _fields, options = {}) => {
         if (options.validateOnly) return { id: 0, rev: 0, url: '', state: 'New', category: 'proposed' };
         created += 1;
-        // Azure made it, and then the connection fell before it could say so.
+        // O Azure criou o card, e então a conexão caiu antes que ele pudesse avisar.
         throw new ConnectError('offline', 'connection reset');
       },
       findCreated: async (_org, _project, title) => (title === task.title && created > 0 ? [7200] : []),
@@ -234,7 +234,7 @@ describe('"Criar card"', () => {
     expect(taskNow().cardCreation).toBeUndefined();
   });
 
-  it('what Azure refuses is said in its own words, and nothing is left waiting', async () => {
+  it('o que o Azure recusa é dito com as palavras dele, e nada fica esperando', async () => {
     const { engine, task, taskNow } = await withAzure({
       createCard: async () => {
         throw new CardRefusedError('TF401320: Rule Error for field Area Path.');
@@ -245,13 +245,13 @@ describe('"Criar card"', () => {
     expect(taskNow().cardCreation).toBeUndefined();
   });
 
-  it('"Ligar a um card": the task follows that card from now on; a card already on another task is not taken', async () => {
+  it('"Ligar a um card": a tarefa passa a acompanhar aquele card; um card já ligado a outra tarefa é recusado', async () => {
     const { engine, task, taskNow } = await withAzure({
       card: async (_org, id) => card(id, { title: 'O card de verdade', state: 'Active', category: 'in-progress', rev: 4 }),
     });
     await engine.linkCard(task.id, 7300);
     expect(taskNow()).toMatchObject({ cardId: 7300, title: 'O card de verdade', stage: 'doing', card: { rev: 4 } });
-    // t-4521 is the sample's card 4521.
+    // t-4521 é o card 4521 do exemplo.
     await expect(engine.linkCard(task.id, 4521)).rejects.toMatchObject({ title: 'Limite do PIX por horário' });
   });
 });

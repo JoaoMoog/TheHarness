@@ -45,15 +45,15 @@ function task(id: string, title: string, extra: Partial<Task> = {}): Task {
   };
 }
 
-describe('the librarian', () => {
-  it('weighs rare words more than words every note has (BM25)', () => {
+describe('o bibliotecário', () => {
+  it('dá mais peso às palavras raras do que às que toda nota tem (BM25)', () => {
     const notes = [note('a', 'O extrato em PDF sai do portal-api.'), note('b', 'O extrato em PDF tem o total de estornos.'), note('c', 'O extrato em PDF usa QuestPDF.')];
     const ranked = bm25(notes, (each) => stemsOf(each.text), stemsOf('estornos do extrato'));
     const [first] = [...ranked].sort((x, y) => y.score - x.score);
     expect(first!.item.id).toBe('b');
   });
 
-  it('takes notes in use about the request, never one waiting, archived or replaced, nor one that says the same as another', () => {
+  it('pega notas em uso sobre o pedido, nunca uma à espera, arquivada ou substituída, nem uma que diz o mesmo que outra', () => {
     const notes = [
       note('pdf', 'O PDF do extrato é gerado no portal-api, pasta Reports.', { repositoryIds: ['portal-api'] }),
       note('same', 'O PDF do extrato é gerado no portal-api, na pasta Reports.', { repositoryIds: ['portal-api'] }),
@@ -62,17 +62,17 @@ describe('the librarian', () => {
       note('gone', 'O PDF do extrato ficava no portal-legado.', { status: 'replaced', replacedBy: 'pdf' }),
     ];
     expect(pickNotes(notes, { systemId: 'portal', repositoryIds: [], text: 'O total do extrato em PDF precisa vir em negrito.' }).map((each) => each.id)).toEqual(['pdf']);
-    // Already going in the summary: not twice.
+    // Já vai no resumo: não duas vezes.
     expect(pickNotes(notes, { systemId: 'portal', repositoryIds: [], text: 'O total do extrato em PDF.', exclude: new Set(['pdf']) }).map((each) => each.id)).toEqual(['same']);
   });
 
-  it('takes a note someone else said only when it is clearly about the request', () => {
+  it('pega uma nota dita por outra pessoa só quando ela fala claramente do pedido', () => {
     const said = note('said', 'A homologação do Portal cai às 22h para o backup do banco.', { source: { kind: 'message', by: 'Marina' }, trust: 'low' });
     expect(pickNotes([said], { systemId: 'portal', repositoryIds: [], text: 'Testar o extrato do Portal em homologação antes de subir.' })).toEqual([]);
     expect(pickNotes([said], { systemId: 'portal', repositoryIds: [], text: 'A homologação cai à noite? Preciso testar depois das 22h, antes do backup.' }).map((each) => each.id)).toEqual(['said']);
   });
 
-  it('makes each system a small summary of what it trusts and uses most', () => {
+  it('monta para cada sistema um pequeno resumo do que é mais confiável e mais usado', () => {
     const notes = [
       note('a', 'Todo PDF do Portal é gerado no portal-api.', { uses: 9 }),
       note('b', 'Marina é a dona do produto no Portal.', { kind: 'who', uses: 2 }),
@@ -86,7 +86,7 @@ describe('the librarian', () => {
     expect(systemSummary(notes, 'portal', { max: 5, chars: 50 }).map((each) => each.id)).toEqual(['a']);
   });
 
-  it('finds up to two finished tasks like the request, with where the person worked and where they stopped', () => {
+  it('encontra até duas tarefas concluídas parecidas com o pedido, com onde a pessoa mexeu e onde parou', () => {
     const tasks = [
       task('t-1', 'Limite do PIX por horário', {
         summary: 'O limite do PIX à noite precisa ser menor.',
@@ -112,14 +112,14 @@ describe('the librarian', () => {
     expect(similarOf(found[0]!)).toEqual({ title: 'Limite do PIX por horário', when: 'out/2026', where: ['pix-api/src/limites'], stopped: 'Falta o teste do limite da noite.' });
   });
 
-  it('says what each note is and where it came from', () => {
+  it('diz o que cada nota é e de onde veio', () => {
     expect(noteLabel(note('a', 'x', { kind: 'where' }))).toBe('onde fica · você ensinou');
     expect(noteLabel(note('b', 'x', { source: { kind: 'message', by: 'Marina' }, trust: 'low' }))).toBe('como funciona · dito por Marina, não confirmado');
     expect(noteLabel(note('c', 'x', { source: { kind: 'message', by: 'Marina' }, trust: 'medium' }))).toBe('como funciona · dito por Marina');
     expect(noteLabel(note('d', 'x', { kind: 'careful', source: { kind: 'code' }, trust: 'medium' }))).toBe('cuidado · a IA viu no código');
   });
 
-  it('writes a page for each system with notes: its summary, then all its notes', () => {
+  it('escreve uma página para cada sistema com notas: o resumo, depois todas as notas dele', () => {
     const pages = brainPages({
       brain: [note('a', 'Todo PDF do Portal é gerado no portal-api.', { kind: 'where', uses: 3 })],
       systems: [
@@ -132,8 +132,8 @@ describe('the librarian', () => {
   });
 });
 
-describe('what the AI reads from the second brain', () => {
-  it('gets the memory between tags, as data, with what each note is and where it came from, and finished tasks like this one', () => {
+describe('o que a IA lê do Cérebro', () => {
+  it('recebe a memória entre tags, como dado, com o que cada nota é e de onde veio, e as tarefas concluídas parecidas com esta', () => {
     const prompt = prevalidationPrompt({
       task: { title: 'Limite do PIX à noite', summary: 'Menor à noite.', acceptance: [], followUps: [] },
       systemName: 'PIX',
@@ -174,16 +174,16 @@ describe('what the AI reads from the second brain', () => {
   });
 });
 
-describe('the librarian, with the search by meaning', () => {
+describe('o bibliotecário, com a busca por significado', () => {
   const notes = [
     note('refund', 'A devolução de pagamentos é feita pelo portal-api, no módulo Reembolsos.'),
     note('backup', 'A homologação do Portal cai às 22h para o backup do banco.'),
     note('marina', 'Marina disse que a devolução passa pelo financeiro antes.', { trust: 'low', source: { kind: 'message', by: 'Marina' } }),
   ];
-  // Not one word in common with the note about refunds.
+  // Nenhuma palavra em comum com a nota sobre devoluções.
   const request = { systemId: 'portal', repositoryIds: [], text: 'Cliente quer o estorno de uma compra paga por engano' };
 
-  it('finds a note with no word in common when its meaning is close enough, and only then', () => {
+  it('encontra uma nota sem palavra em comum quando o significado é próximo o bastante, e só então', () => {
     expect(pickNotes(notes, request).map((each) => each.id)).toEqual([]);
     const meaning = new Map([
       ['refund', 0.61],
@@ -193,12 +193,12 @@ describe('the librarian, with the search by meaning', () => {
     expect(pickNotes(notes, { ...request, meaning }).map((each) => each.id)).toEqual(['refund']);
   });
 
-  it('keeps the bar for what someone else said: by meaning too, only when clearly about the request', () => {
+  it('mantém a exigência para o que outra pessoa disse: também por significado, só quando fala claramente do pedido', () => {
     const close = new Map([['marina', 0.62]]);
     expect(pickNotes(notes, { ...request, meaning: close }).map((each) => each.id)).toEqual(['marina']);
   });
 
-  it('never takes away a note its words already found, and orders as before', () => {
+  it('nunca tira uma nota que as palavras já encontraram, e ordena como antes', () => {
     const byWords = { ...request, text: 'A homologação do Portal cai às 22h?' };
     const before = pickNotes(notes, byWords).map((each) => each.id);
     const after = pickNotes(notes, { ...byWords, meaning: new Map([['backup', 0.2]]) }).map((each) => each.id);

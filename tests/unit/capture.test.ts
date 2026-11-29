@@ -8,32 +8,32 @@ import { whereFiled } from '@shared/rules/request';
 import { buildSampleSnapshot } from '@shared/sample/snapshot';
 import { teamsListReading, teamsReading } from '../fixtures/teams-reading';
 
-describe('understanding what was clicked', () => {
-  it('reads a chat message: who wrote it, what it says and where it is', () => {
+describe('entendendo o que foi clicado', () => {
+  it('lê uma mensagem de chat: quem escreveu, o que diz e onde está', () => {
     expect(parseReading(teamsReading())).toEqual({
       text: 'No extrato em PDF, o total precisa vir em negrito.',
       from: 'Marina Duarte',
-      // Author line and text together, so the print shows who said it.
+      // A linha do autor e o texto juntos, para que o print mostre quem disse.
       rect: [470, 304, 900, 66],
       how: 'message',
-      // The number the chat gave the message: picking it again is recognized.
+      // O número que o chat deu à mensagem: pegá-la de novo é reconhecido.
       messageId: '1763993400002',
     });
   });
 
-  it('picks the message under the mouse when several came back', () => {
+  it('pega a mensagem que está sob o mouse quando vieram várias', () => {
     expect(parseReading(teamsListReading({ x: 600, y: 430 })).text).toBe('E consegue colocar a data de emissão no rodapé?');
     expect(parseReading(teamsListReading({ x: 600, y: 340 })).text).toBe('No extrato em PDF, o total precisa vir em negrito.');
   });
 
-  it('knows the message when the click landed on the name of who wrote it', () => {
+  it('reconhece a mensagem quando o clique caiu no nome de quem a escreveu', () => {
     const reading = teamsReading();
     const author = reading.subtree!.children![0]!;
     const clicked = parseReading({ ...reading, point: { x: 500, y: 310 }, path: [author, ...reading.path.slice(3)], anchorIndex: 0 });
     expect(clicked).toMatchObject({ from: 'Marina Duarte', text: 'No extrato em PDF, o total precisa vir em negrito.' });
   });
 
-  it('falls back to the whole name of the message when its text part is missing', () => {
+  it('usa o nome inteiro da mensagem quando falta a parte do texto', () => {
     const reading = teamsReading();
     const strip = (node: UiNode): UiNode => ({
       ...node,
@@ -44,8 +44,8 @@ describe('understanding what was clicked', () => {
     expect(parsed.text).toContain('o total precisa vir em negrito');
   });
 
-  it('finds who wrote it and the text when the message is one element with loose text inside', () => {
-    // Some pages give only the message an id: its spoken name runs who, what and when together.
+  it('encontra quem escreveu e o texto quando a mensagem é um elemento só, com texto solto dentro', () => {
+    // Algumas páginas dão id só à mensagem: o nome falado dela junta quem, o quê e quando.
     const said = 'No extrato em PDF, o total precisa vir em negrito.';
     const text: UiNode = { type: 'Text', id: '', cls: '', name: said, rect: [482, 332, 700, 20] };
     const body: UiNode = {
@@ -60,7 +60,7 @@ describe('understanding what was clicked', () => {
     const reading: ReadReply = { ...teamsReading(), path: [text, bodyAlone], anchorIndex: 1, subtree: body };
     expect(parseReading(reading)).toEqual({ text: said, from: 'Marina Duarte', rect: [470, 326, 900, 44], how: 'message', messageId: '1001' });
 
-    // A spoken name that does not start with somebody leaves the author open instead of guessing.
+    // Um nome falado que não começa com alguém deixa o autor em aberto, em vez de chutar.
     const nameless: UiNode = { ...body, name: said };
     expect(parseReading({ ...reading, subtree: nameless, path: [text, { ...bodyAlone, name: said }] })).toEqual({
       text: said,
@@ -70,7 +70,7 @@ describe('understanding what was clicked', () => {
     });
   });
 
-  it('takes the name of whatever else was clicked, as long as it is not half the screen', () => {
+  it('pega o nome de qualquer outra coisa clicada, desde que não seja metade da tela', () => {
     const paragraph: UiNode = { type: 'Text', id: '', cls: '', name: '  Trocar o texto do botão.\r\n', rect: [100, 200, 400, 20] };
     const page: UiNode = { type: 'Document', id: '', cls: '', name: 'Uma página inteira', rect: [0, 0, 1920, 1000] };
     const base: ReadReply = { ...teamsReading(), anchorIndex: -1, subtree: null };
@@ -80,59 +80,59 @@ describe('understanding what was clicked', () => {
       rect: [100, 200, 400, 20],
       how: 'named',
     });
-    // On a big screen, a small window's own title is still not something somebody wrote.
+    // Numa tela grande, o título de uma janela pequena continua não sendo algo que alguém escreveu.
     const title: UiNode = { type: 'Pane', id: '', cls: 'RootView', name: 'Conversa | Programa', rect: [48, 71, 884, 521] };
     const small = { cls: 'Chrome_WidgetWin_1', title: 'Conversa | Programa', process: 'programa', rect: [40, 40, 900, 560] as [number, number, number, number] };
     const big = { x: 0, y: 0, w: 3840, h: 2160, scale: 1 };
     expect(parseReading({ ...base, monitor: big, window: small, path: [{ ...paragraph, name: '' }, title] })).toEqual({ text: '', how: 'nothing' });
     expect(parseReading({ ...base, monitor: big, window: small, path: [paragraph, title] }).how).toBe('named');
 
-    // Nothing small has a name: the page's own name is not what the person meant.
+    // Nada pequeno tem nome: o nome da própria página não é o que a pessoa quis dizer.
     const unnamed: UiNode = { ...paragraph, name: '' };
     expect(parseReading({ ...base, path: [unnamed, page] })).toEqual({ text: '', how: 'nothing' });
     expect(parseReading({ ...base, path: [] })).toEqual({ text: '', how: 'nothing' });
   });
 });
 
-describe('where to cut the print', () => {
+describe('onde recortar o print', () => {
   const fullHd = { width: 1920, height: 1080 };
 
-  it('cuts the measured element with a little room around it', () => {
+  it('recorta o elemento medido com uma pequena folga em volta', () => {
     expect(cropForElement([470, 304, 900, 66], { x: 0, y: 0, w: 1920, h: 1080 }, fullHd)).toEqual({ x: 460, y: 294, width: 920, height: 86 });
   });
 
-  it('lands on the same spot on a second monitor and under zoom', () => {
-    // A monitor to the right of the first: its own origin is taken off.
+  it('cai no mesmo lugar num segundo monitor e com zoom', () => {
+    // Um monitor à direita do primeiro: a origem dele é descontada.
     expect(cropForElement([2390, 304, 900, 66], { x: 1920, y: 0, w: 1920, h: 1080 }, fullHd)).toEqual({ x: 460, y: 294, width: 920, height: 86 });
-    // The picture came out at half the monitor's resolution.
+    // A imagem saiu com metade da resolução do monitor.
     expect(cropForElement([470, 304, 900, 66], { x: 0, y: 0, w: 1920, h: 1080 }, { width: 960, height: 540 })).toEqual({ x: 230, y: 147, width: 460, height: 43 });
   });
 
-  it('never cuts outside the picture, and refuses what is not there', () => {
+  it('nunca recorta fora da imagem, e recusa o que não está nela', () => {
     expect(cropForElement([-50, 1040, 400, 200], { x: 0, y: 0, w: 1920, h: 1080 }, fullHd)).toEqual({ x: 0, y: 1030, width: 360, height: 50 });
     expect(cropForElement([3000, 304, 900, 66], { x: 0, y: 0, w: 1920, h: 1080 }, fullHd)).toBeNull();
     expect(cropForElement([0, 0, 10, 10], { x: 0, y: 0, w: 0, h: 0 }, fullHd)).toBeNull();
   });
 
-  it('cuts a box around the click when nothing could be measured', () => {
+  it('recorta uma caixa em volta do clique quando nada pôde ser medido', () => {
     expect(cropAroundPoint({ x: 960, y: 540 }, fullHd, fullHd)).toEqual({ x: 580, y: 410, ...DEFAULT_BOX });
-    // Near a corner the box slides to stay whole.
+    // Perto de um canto, a caixa desliza para ficar inteira.
     expect(cropAroundPoint({ x: 5, y: 5 }, fullHd, fullHd)).toEqual({ x: 0, y: 0, ...DEFAULT_BOX });
     expect(cropAroundPoint({ x: 1915, y: 1075 }, fullHd, fullHd)).toEqual({ x: 1160, y: 820, ...DEFAULT_BOX });
-    // At 150% zoom the picture has more pixels than the display has units.
+    // Com zoom de 150%, a imagem tem mais pixels do que a tela tem unidades.
     expect(cropAroundPoint({ x: 640, y: 360 }, { width: 1280, height: 720 }, fullHd)).toEqual({ x: 390, y: 345, width: 1140, height: 390 });
   });
 });
 
-describe('marking picked messages on the cover', () => {
+describe('marcando na camada as mensagens pegas', () => {
   const fullHd = { width: 1920, height: 1080 };
 
-  it('marks the message where it is, in the units the cover is measured in', () => {
+  it('marca a mensagem onde ela está, nas unidades em que a camada é medida', () => {
     expect(markForElement([470, 304, 900, 66], { x: 0, y: 0, w: 1920, h: 1080 }, fullHd)).toEqual({ x: 466, y: 300, width: 908, height: 74 });
   });
 
-  it('lands on the same message on a second monitor and at 150% zoom', () => {
-    // The reader measures in the monitor's own pixels; the cover in the units windows use.
+  it('cai na mesma mensagem num segundo monitor e com zoom de 150%', () => {
+    // O leitor mede nos pixels do próprio monitor; a camada, nas unidades que as janelas usam.
     expect(markForElement([2390, 304, 900, 66], { x: 1920, y: 0, w: 1920, h: 1080 }, fullHd)).toEqual({ x: 466, y: 300, width: 908, height: 74 });
     expect(markForElement([705, 456, 900, 99], { x: 0, y: 0, w: 1920, h: 1080 }, { width: 1280, height: 720 })).toEqual({
       x: 466,
@@ -142,26 +142,26 @@ describe('marking picked messages on the cover', () => {
     });
   });
 
-  it('marks the box the print is cut from when nothing could be read', () => {
+  it('marca a caixa de onde o print é recortado quando nada pôde ser lido', () => {
     expect(markAroundPoint({ x: 960, y: 540 }, fullHd)).toEqual({ x: 580, y: 410, ...DEFAULT_BOX });
     expect(markAroundPoint({ x: 5, y: 5 }, { width: 1280, height: 720 })).toEqual({ x: 0, y: 0, ...DEFAULT_BOX });
   });
 });
 
-describe('several messages, one request', () => {
+describe('várias mensagens, um pedido', () => {
   const at = (top: number, left = 100, display = 0) => ({ display, top, left });
 
-  it('puts them in reading order, whatever order they were clicked in', () => {
+  it('põe as mensagens na ordem de leitura, seja qual for a ordem em que foram clicadas', () => {
     const picked = [
       { text: 'E a data no rodapé?', from: 'Marina Duarte', messageId: '3', at: at(400) },
       { text: 'O total precisa vir em negrito.', from: 'Marina Duarte', messageId: '2', at: at(300) },
-      // On a display to the left of the others: it is read first.
+      // Numa tela à esquerda das outras: é lida primeiro.
       { text: 'Bom dia!', from: 'Marina Duarte', messageId: '1', at: at(900, 100, -1920) },
     ];
     expect(inReadingOrder(picked).map((piece) => piece.messageId)).toEqual(['1', '2', '3']);
   });
 
-  it('writes them as a copied chat: who asked first, without a name; others with theirs', () => {
+  it('escreve as mensagens como um chat copiado: quem pediu primeiro, sem nome; os outros, com o nome', () => {
     expect(
       combinePieces([
         { text: 'No extrato em PDF, o total precisa vir em negrito.', from: 'Marina Duarte', messageId: '2', at: at(300) },
@@ -175,7 +175,7 @@ describe('several messages, one request', () => {
     });
   });
 
-  it('counts a message picked twice once, and keeps a print with no words out of the text', () => {
+  it('conta uma vez só uma mensagem pega duas vezes, e deixa fora do texto um print sem palavras', () => {
     expect(
       combinePieces([
         { text: 'O total precisa vir em negrito.', from: 'Marina Duarte', messageId: '2', at: at(300) },
@@ -186,7 +186,7 @@ describe('several messages, one request', () => {
     expect(combinePieces([{ text: '', at: at(1) }])).toEqual({ text: '', messageIds: [] });
   });
 
-  it('knows where a message picked before went: the inbox, a follow-up, or a task', () => {
+  it('sabe para onde foi uma mensagem pega antes: a Caixa de entrada, uma pendência ou uma tarefa', () => {
     const sample = buildSampleSnapshot(new Date(2026, 10, 25, 9, 30));
     const snapshot = {
       inbox: [{ ...sample.inbox[0]!, messageIds: ['10'] }],
@@ -205,12 +205,12 @@ describe('several messages, one request', () => {
   });
 });
 
-describe('a reading that is safe to send', () => {
-  it('keeps the shape of the words and nothing of what they say', () => {
+describe('uma leitura que pode ser enviada com segurança', () => {
+  it('mantém a forma das palavras e nada do que elas dizem', () => {
     expect(redactText('Marina Duarte: o total é R$ 1.250,00 — às 14:10!')).toBe('Xxxxxx Xxxxxx: x xxxxx x X$ 9.999,99 — xx 99:99!');
   });
 
-  it('hides names and titles but keeps ids, classes and positions', () => {
+  it('esconde nomes e títulos, mas mantém ids, classes e posições', () => {
     const original = teamsReading();
     const redacted = redactReading(original);
     const json = JSON.stringify(redacted);
@@ -221,9 +221,9 @@ describe('a reading that is safe to send', () => {
     expect(json).toContain('fui-ChatMessage');
     expect(redacted.window).toMatchObject({ cls: 'TeamsWebView', process: 'ms-teams', title: 'Xxxxxx Xxxxxx | Xxxxxxxxx Xxxxx' });
     expect(redacted.subtree?.children?.[0]).toMatchObject({ id: 'author-1763993400002', name: 'Xxxxxx Xxxxxx', rect: [470, 304, 110, 18] });
-    // What was read is still understood the same way, so a problem can be reproduced from it.
+    // O que foi lido continua sendo entendido igual, para que um problema possa ser reproduzido com ele.
     expect(parseReading(redacted)).toMatchObject({ how: 'message', from: 'Xxxxxx Xxxxxx', rect: parseReading(original).rect });
-    // The original is left alone.
+    // O original fica intacto.
     expect(original.window?.title).toBe('Marina Duarte | Microsoft Teams');
   });
 });

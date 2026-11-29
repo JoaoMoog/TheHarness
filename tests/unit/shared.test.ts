@@ -6,11 +6,11 @@ import { dayAndTime, dayLabel, dueInfo, longDate, timeAgo, toDateTimeInputValue 
 import { HOME, hashFor, parseHash, sectionOf } from '@shared/routes';
 import type { Route } from '@shared/routes';
 
-/** Wednesday, 25 November 2026, 09:30 local time. */
+/** Quarta-feira, 25 de novembro de 2026, 09:30 no horário local. */
 const NOW = new Date(2026, 10, 25, 9, 30);
 const at = (dayOffset: number, hour: number, minute = 0): Date => new Date(2026, 10, 25 + dayOffset, hour, minute);
 
-describe('places and their addresses', () => {
+describe('os lugares e os endereços deles', () => {
   const routes: Route[] = [
     { screen: 'overview' },
     { screen: 'tasks' },
@@ -25,20 +25,20 @@ describe('places and their addresses', () => {
     { screen: 'settings' },
   ];
 
-  it('reads back every address it writes', () => {
+  it('lê de volta todo endereço que escreve', () => {
     for (const route of routes) expect(parseHash(hashFor(route))).toEqual(route);
   });
 
-  it('writes plain names: letters, digits and hyphens only', () => {
+  it('escreve nomes simples: só letras, dígitos e hífens', () => {
     for (const route of routes) expect(hashFor(route)).toMatch(/^#[a-z0-9-]+$/);
   });
 
-  it('avoids the names the prototype host keeps for itself', () => {
+  it('evita os nomes que o host do protótipo reserva para si', () => {
     const reserved = /^#(settings|sidebar|customize|upgrade|downloads|comment-.*)$/;
     for (const route of routes) expect(hashFor(route)).not.toMatch(reserved);
   });
 
-  it('falls back to a sensible place for an address it does not know', () => {
+  it('cai num lugar razoável quando não conhece o endereço', () => {
     expect(parseHash('')).toEqual(HOME);
     expect(parseHash('#nao-existe')).toEqual(HOME);
     expect(parseHash('#tarefa-')).toEqual({ screen: 'tasks' });
@@ -46,14 +46,14 @@ describe('places and their addresses', () => {
     expect(parseHash('#pipeline-')).toEqual({ screen: 'pipelines' });
   });
 
-  it('files a task under the tasks section', () => {
+  it('põe uma tarefa na seção de tarefas', () => {
     expect(sectionOf({ screen: 'task', ref: '1' })).toBe('tasks');
     expect(sectionOf({ screen: 'agents' })).toBe('agents');
   });
 });
 
-describe('dates the way people say them', () => {
-  it('names nearby days and falls back to the date', () => {
+describe('datas do jeito que as pessoas falam', () => {
+  it('dá nome aos dias próximos e, para os outros, usa a data', () => {
     expect(dayLabel(at(0, 23), NOW)).toBe('hoje');
     expect(dayLabel(at(1, 0, 5), NOW)).toBe('amanhã');
     expect(dayLabel(at(-1, 8), NOW)).toBe('ontem');
@@ -63,12 +63,12 @@ describe('dates the way people say them', () => {
     expect(dayLabel(at(10, 10), NOW)).toBe('05/12');
   });
 
-  it('joins day and time', () => {
+  it('junta o dia e a hora', () => {
     expect(dayAndTime(at(0, 14).toISOString(), NOW)).toBe('Hoje 14:00');
     expect(dayAndTime(at(2, 10).toISOString(), NOW)).toBe('Sexta 10:00');
   });
 
-  it('says how long ago something happened', () => {
+  it('diz há quanto tempo algo aconteceu', () => {
     expect(timeAgo(at(0, 9, 30).toISOString(), NOW)).toBe('agora');
     expect(timeAgo(at(0, 8, 50).toISOString(), NOW)).toBe('há 40 min');
     expect(timeAgo(at(0, 7, 0).toISOString(), NOW)).toBe('há 2 h');
@@ -77,8 +77,8 @@ describe('dates the way people say them', () => {
     expect(timeAgo(at(-30, 12).toISOString(), NOW)).toBe('26/10');
   });
 
-  it('grades a due date by how close it is', () => {
-    // Late is something to deal with, not an alarm: the same amber, and the day it was.
+  it('classifica um prazo pela proximidade', () => {
+    // Atrasado é algo para resolver, não um alarme: o mesmo âmbar, e o dia que era.
     expect(dueInfo('2026-11-24', NOW)).toMatchObject({ days: -1, tone: 'warning', day: 'ontem' });
     expect(dueInfo('2026-11-23', NOW)).toMatchObject({ days: -2, day: 'segunda' });
     expect(dueInfo('2026-11-25', NOW)).toMatchObject({ days: 0, tone: 'warning', day: 'hoje' });
@@ -86,16 +86,16 @@ describe('dates the way people say them', () => {
     expect(dueInfo('2026-11-27', NOW)).toMatchObject({ days: 2, tone: 'neutral', day: 'sexta' });
   });
 
-  it('writes the long date and the form value', () => {
+  it('escreve a data por extenso e o valor do formulário', () => {
     expect(longDate(NOW)).toBe('Quarta-feira, 25 de novembro');
     expect(toDateTimeInputValue(at(1, 10))).toBe('2026-11-26T10:00');
   });
 });
 
-describe('theme colours', () => {
+describe('as cores do tema', () => {
   const css = readFileSync(fileURLToPath(new URL('../../src/renderer/src/styles/app.css', import.meta.url)), 'utf8');
 
-  /** The `--name: value` pairs declared inside the block that follows `selector`. */
+  /** Os pares `--name: value` declarados dentro do bloco que vem depois de `selector`. */
   function declarations(selector: string): Record<string, string> {
     const start = css.indexOf(selector);
     expect(start, `selector ${selector} not found`).toBeGreaterThan(-1);
@@ -108,16 +108,16 @@ describe('theme colours', () => {
   const followsSystem = declarations(":root:not([data-theme='light'])");
   const chosenDark = declarations(":root[data-theme='dark']");
 
-  it('keeps the two dark blocks identical', () => {
+  it('mantém iguais os dois blocos escuros', () => {
     expect(followsSystem).toEqual(chosenDark);
     expect(chosenDark['color-scheme']).toBe('dark');
   });
 
-  it('defines every dark colour in the light theme first', () => {
+  it('define antes no tema claro toda cor do tema escuro', () => {
     for (const name of Object.keys(chosenDark)) expect(light, `${name} has no light value`).toHaveProperty(name);
   });
 
-  /** Relative luminance of `#rrggbb`, as WCAG defines it. */
+  /** Luminância relativa de `#rrggbb`, como a WCAG a define. */
   function luminance(hex: string): number {
     const channel = (at: number): number => {
       const value = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
@@ -131,7 +131,7 @@ describe('theme colours', () => {
     return (light + 0.05) / (dark + 0.05);
   }
 
-  /** Text on its backgrounds needs 4.5:1; borders of fields and the focus ring need 3:1. */
+  /** Texto sobre os fundos dele precisa de 4.5:1; bordas de campos e o anel de foco precisam de 3:1. */
   const TEXT: Array<[string, string]> = [
     ['--foreground', '--background'],
     ['--foreground', '--card'],
@@ -179,7 +179,7 @@ describe('theme colours', () => {
     ['light', light],
     ['dark', chosenDark],
   ] as const) {
-    it(`reads well in the ${theme} theme (WCAG AA)`, () => {
+    it(`lê bem no tema ${theme} (WCAG AA)`, () => {
       const failing: string[] = [];
       for (const [pairs, minimum] of [
         [TEXT, 4.5],
@@ -194,15 +194,15 @@ describe('theme colours', () => {
     });
   }
 
-  it('paints the desktop window in the page background while it loads', () => {
+  it('pinta a janela do app com o fundo da página enquanto ela carrega', () => {
     const main = readFileSync(fileURLToPath(new URL('../../src/main/index.ts', import.meta.url)), 'utf8');
     const [, dark, lightColour] = /shouldUseDarkColors \? '(#[0-9a-fA-F]{6})' : '(#[0-9a-fA-F]{6})'/.exec(main) ?? [];
     expect(dark?.toLowerCase()).toBe(chosenDark['--background']);
     expect(lightColour?.toLowerCase()).toBe(light['--background']);
   });
 
-  it('uses only colours the theme defines', () => {
-    // Every other colour utility, `text-white` included, produces no CSS at all: the theme starts from nothing.
+  it('usa só as cores que o tema define', () => {
+    // Qualquer outro utilitário de cor, `text-white` inclusive, não gera CSS nenhum: o tema começa do zero.
     const defined = new Set([...css.matchAll(/--color-([\w-]+):/g)].map((match) => match[1]!));
     for (const keyword of ['transparent', 'current', 'inherit']) defined.add(keyword);
     const ARBITRARY = String.raw`\[.*\]`;

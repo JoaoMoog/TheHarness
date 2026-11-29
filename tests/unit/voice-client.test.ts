@@ -9,9 +9,9 @@ import type { VoiceServiceOptions } from '../../src/main/voice/service';
 import type { ForkWorker } from '../../src/main/worker-client';
 
 /**
- * The voice's process, seen from the app: started on the first request, one
- * request at a time, stopped when it takes too long, when the person cancels
- * and when it falls over. The stand-in is tests/fixtures/fake-voice.mjs.
+ * O processo da voz, visto pelo app: iniciado no primeiro pedido, um pedido
+ * por vez, interrompido quando demora demais, quando a pessoa cancela e quando
+ * ele cai. O de mentira é tests/fixtures/fake-voice.mjs.
  */
 
 const FAKE = join(import.meta.dirname, '..', 'fixtures', 'fake-voice.mjs');
@@ -24,7 +24,7 @@ afterEach(() => {
 const forkFake =
   (env: NodeJS.ProcessEnv = {}): ForkWorker =>
   () => {
-    // 'advanced' keeps typed arrays typed, as Electron's utility process does.
+    // 'advanced' mantém os arrays tipados, como faz o processo à parte do Electron.
     const child = fork(FAKE, [], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'], serialization: 'advanced', env: { ...process.env, ...env } });
     children.push(child);
     return {
@@ -53,8 +53,8 @@ const problemOf = async (promise: Promise<unknown>): Promise<string> => {
   }
 };
 
-describe("the voice's process", () => {
-  it('says hello, loads a model and turns sound into text, the sound arriving whole', async () => {
+describe('o processo da voz', () => {
+  it('diz olá, carrega um modelo e transforma som em texto, com o som chegando inteiro', async () => {
     const client = new VoiceClient(forkFake());
     expect(await client.start()).toEqual({ engine: 'fake', loadedFrom: [] });
     await client.request({ kind: 'load', modelPath: '/modelos/ggml-small-q8_0.bin' });
@@ -66,7 +66,7 @@ describe("the voice's process", () => {
     expect(client.loadedModel).toBeUndefined();
   });
 
-  it('one request at a time, in order', async () => {
+  it('um pedido por vez, em ordem', async () => {
     const client = new VoiceClient(forkFake());
     await client.request({ kind: 'load', modelPath: 'small.bin' });
     const both = await Promise.all([
@@ -76,12 +76,12 @@ describe("the voice's process", () => {
     expect(both.map((each) => each.text.split(',')[0])).toEqual(['ouvi 100 amostras', 'ouvi 200 amostras']);
   });
 
-  it('a model file that is not one says so', async () => {
+  it('um arquivo de modelo que não é modelo diz isso', async () => {
     const client = new VoiceClient(forkFake());
     expect(await problemOf(client.request({ kind: 'load', modelPath: '/modelos/broken.bin' }))).toBe('bad-file');
   });
 
-  it('stops the process when it takes too long, when cancelled, and when it falls over', async () => {
+  it('interrompe o processo quando demora demais, quando é cancelado e quando ele cai', async () => {
     const slow = new VoiceClient(forkFake(), { transcribeMs: 300 });
     await slow.request({ kind: 'load', modelPath: 'small.bin' });
     expect(await problemOf(slow.request({ kind: 'transcribe', samples: sound(7), language: 'pt', threads: 2 }))).toBe('timeout');
@@ -101,20 +101,20 @@ describe("the voice's process", () => {
     expect(fallen.problem).toContain("the voice's process stopped by itself");
   });
 
-  it('a process that never says hello is given up on', async () => {
+  it('um processo que nunca diz olá é abandonado', async () => {
     const client = new VoiceClient(forkFake({ FAKE_VOICE_SILENT: '1' }), { helloMs: 300 });
     expect(await problemOf(client.start())).toBe('timeout');
     expect(client.running).toBe(false);
   });
 });
 
-describe('the voice in the app', () => {
+describe('a voz no app', () => {
   const TEST_CLIP = join(import.meta.dirname, '..', '..', 'resources', 'voz', 'teste.wav');
   const MODEL = { path: '/modelos/ggml-small-q8_0.bin', bytes: 264_464_607 };
   const service = (options: Partial<VoiceServiceOptions> = {}): VoiceService =>
     createVoiceService({ model: async () => MODEL, fork: forkFake(), testClip: () => TEST_CLIP, freeBytes: () => 8e9, ...options });
 
-  it('turns what was said into text, loading the model once', async () => {
+  it('transforma o que foi dito em texto, carregando o modelo uma vez só', async () => {
     const voice = service();
     const signal = new AbortController().signal;
     const first = await voice.transcribe(sound(16_000), signal);
@@ -123,7 +123,7 @@ describe('the voice in the app', () => {
     voice.release();
   });
 
-  it('says why, instead of failing: no speech model, not enough memory, stopped by the person', async () => {
+  it('diz o motivo, em vez de falhar: sem modelo de voz, sem memória suficiente, interrompido pela pessoa', async () => {
     const signal = new AbortController().signal;
     expect(await service({ model: async () => null }).transcribe(sound(100), signal)).toEqual({ problem: 'no-model' });
     expect(await service({ freeBytes: () => 1e9 }).transcribe(sound(100), signal)).toEqual({ problem: 'no-memory' });
@@ -136,14 +136,14 @@ describe('the voice in the app', () => {
     voice.release();
   });
 
-  it('"Testar" loads the model afresh and hears the test sentence, without the microphone', async () => {
+  it('"Testar" carrega o modelo do zero e ouve a frase de teste, sem o microfone', async () => {
     const result = await service().test(new AbortController().signal);
     expect(result).toMatchObject({ ok: true });
     expect(result.loadSeconds).toBeGreaterThanOrEqual(0);
     expect(result.answerSeconds).toBeGreaterThanOrEqual(0);
   });
 
-  it('lets the process go after a while with nothing to hear', async () => {
+  it('libera o processo depois de um tempo sem nada para ouvir', async () => {
     let started = 0;
     const counting: ForkWorker = () => {
       started += 1;

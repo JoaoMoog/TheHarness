@@ -42,8 +42,8 @@ function note(id: string, text: string, extra: Partial<BrainNote> = {}): BrainNo
 const picture = (brain: BrainNote[]): Snapshot => ({ ...toSnapshot(emptyState()), brain });
 const states = (snapshot: Snapshot): Array<[string, string, string]> => snapshot.brain.map((each) => [each.id, each.status, each.trust]);
 
-describe('the gardener, with rules', () => {
-  it('trusts a little more a note someone else said that went well three times', () => {
+describe('o jardineiro, com regras', () => {
+  it('confia um pouco mais numa nota dita por outra pessoa que deu certo três vezes', () => {
     const said = note('said', 'A homologação cai às 22h para o backup.', { source: { kind: 'message', by: 'Marina' }, trust: 'low', goodUses: 3 });
     const fresh = note('fresh', 'O lote noturno roda às 23h.', { source: { kind: 'message', by: 'Marina' }, trust: 'low', goodUses: 2 });
     const tended = tendNotes(picture([said, fresh]), context());
@@ -55,7 +55,7 @@ describe('the gardener, with rules', () => {
     expect(tended.brainLog[0]).toMatchObject({ action: 'reinforced', by: 'gardener', noteId: 'said' });
   });
 
-  it('archives what nobody used for months, later for what the person wrote, and never what is in use', () => {
+  it('arquiva o que ninguém usou por meses, mais tarde no caso do que a pessoa escreveu, e nunca o que está em uso', () => {
     const notes = [
       note('code-old', 'O cálculo antigo ficava no portal-api.', { source: { kind: 'code' }, trust: 'medium', createdAt: daysAgo(100), updatedAt: daysAgo(100) }),
       note('own-old', 'Marina é a dona do produto.', { createdAt: daysAgo(100), updatedAt: daysAgo(100) }),
@@ -72,7 +72,7 @@ describe('the gardener, with rules', () => {
     expect(tended.brainLog.find((event) => event.noteId === 'code-old')?.why).toBe('Ninguém usou nem confirmou em 90 dias: foi para as arquivadas.');
   });
 
-  it('makes one note of two that say the same, keeping the more trusted, and it can be undone', () => {
+  it('faz uma nota só de duas que dizem o mesmo, mantendo a mais confiável, e dá para desfazer', () => {
     const notes = [
       note('a', 'Todo PDF do Portal é gerado no portal-api, na pasta Reports.', { source: { kind: 'code' }, trust: 'medium', uses: 9 }),
       note('b', 'Todo PDF do Portal é gerado no portal-api, pasta Reports.'),
@@ -91,8 +91,8 @@ describe('the gardener, with rules', () => {
   });
 });
 
-describe('the gardener, in the app', () => {
-  it('checks the files the notes name, tends the notes, takes old words out of the journal and writes the pages', async () => {
+describe('o jardineiro, no app', () => {
+  it('confere os arquivos que as notas citam, cuida das notas, tira as palavras antigas do diário e escreve as páginas', async () => {
     const old: BrainEvent = { id: 'be-old', at: daysAgo(40), action: 'added', by: 'person', why: 'Você ensinou.', noteId: 'nt-1', after: fileOf(note('nt-1', 'Palavras antigas.')) };
     const brain = createMemoryBrainStore({
       notes: [
@@ -120,7 +120,7 @@ describe('the gardener, in the app', () => {
     expect(brain.pages.get('sistemas/portal.md')).toContain('Os limites ficam em src/limites.');
   });
 
-  it('takes the words out of the journal files older than a month', async () => {
+  it('tira dos arquivos do diário as palavras com mais de um mês', async () => {
     const dir = join(await mkdtemp(join(tmpdir(), 'cerebro-')), 'cerebro');
     const folder = createBrainFolder({ dir, backups: join(dir, '..', 'backups'), now: () => NOW });
     await folder.load(AT);
@@ -134,7 +134,7 @@ describe('the gardener, in the app', () => {
     expect(all).toContain('"id":"be-1"');
   });
 
-  it('runs only while the computer is idle, and at most once in a while', async () => {
+  it('roda só enquanto o computador está ocioso, e no máximo de tempos em tempos', async () => {
     vi.useFakeTimers();
     try {
       let idle = 0;

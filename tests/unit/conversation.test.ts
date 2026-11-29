@@ -19,11 +19,11 @@ import {
 } from '@shared/rules/conversation';
 
 /**
- * The Conversa's rules, without the AI: the questions of the day, "sim" and
- * "não", what goes to the AI, and what a change it proposes may do.
+ * As regras da Conversa, sem a IA: as perguntas do dia, "sim" e "não", o que
+ * vai para a IA e o que uma mudança proposta por ela pode fazer.
  */
 
-/** Wednesday, 25 November 2026; the working day goes from 09:00 to 18:00. */
+/** Quarta-feira, 25 de novembro de 2026; o horário vai das 09:00 às 18:00. */
 const at = (hour: number, minute = 0): Date => new Date(2026, 10, 25, hour, minute);
 const MORNING = at(9, 30);
 const MIDDAY = at(14);
@@ -67,8 +67,8 @@ function picture(tasks: Task[], extra: Partial<Picture> = {}): Picture {
 const kinds = (agenda: readonly Question[]) => agenda.map((question) => `${question.kind}${question.taskId ? `:${question.taskId}` : ''}`);
 const focusOn = (taskId: string) => ({ taskId, since: at(8).toISOString(), how: 'click' as const });
 
-describe('the questions of the day', () => {
-  it('splits the working day into the morning, the middle and the end', () => {
+describe('as perguntas do dia', () => {
+  it('divide o dia de trabalho em manhã, meio do dia e fim do dia', () => {
     const workday = { start: '09:00', end: '18:00' };
     expect(dayPartOf(workday, at(7))).toBe('morning');
     expect(dayPartOf(workday, at(10, 59))).toBe('morning');
@@ -78,7 +78,7 @@ describe('the questions of the day', () => {
     expect(dayPartOf(workday, at(22))).toBe('evening');
   });
 
-  it('in the morning: the cards that arrived, what is due today, the questions not sent, and always "Mais alguma coisa?" last', () => {
+  it('de manhã: os cards que chegaram, o que vence hoje, as dúvidas não enviadas e sempre "Mais alguma coisa?" por último', () => {
     const tasks = [
       task('card', { cardId: 4521, title: 'Limite do PIX', card: { url: 'u', state: 'New', category: 'proposed', type: 'User Story', rev: 1, arrivedAt: at(8, 50).toISOString() } }),
       task('hoje', { dueOn: '2026-11-25' }),
@@ -92,20 +92,20 @@ describe('the questions of the day', () => {
     expect(agenda.at(-1)?.text).toBe('Mais alguma coisa? Algum pedido novo?');
   });
 
-  it('in the morning, with no new card: where to start, with the reason', () => {
+  it('de manhã, sem card novo: por onde começar, com o motivo', () => {
     const agenda = agendaOf(picture([task('a'), task('urgente', { priority: 1 })]), MORNING);
     expect(kinds(agenda)).toEqual(['start:urgente', 'news']);
     expect(agenda[0]?.text).toBe('Que tal começar por "Tarefa urgente"? É urgente. Vai começar por ela?');
   });
 
-  it('in the middle of the day: where the person stopped on the task they are on, and its follow-ups', () => {
+  it('no meio do dia: onde a pessoa parou na tarefa atual, e as pendências dela', () => {
     const tasks = [task('agora', { stage: 'doing' }), task('hoje', { dueOn: '2026-11-25' })];
     const agenda = agendaOf(picture(tasks, { focus: focusOn('agora'), pending: [pending('p1', 'agora', 'Pedir acesso ao banco de homologação')] }), MIDDAY);
     expect(kinds(agenda)).toEqual(['stopped:agora', 'pending:agora', 'due:hoje', 'news']);
     expect(agenda[1]).toMatchObject({ expects: 'yes-no', pendingIds: ['p1'], text: 'Em "Tarefa agora", a pendência "Pedir acesso ao banco de homologação" foi resolvida?' });
   });
 
-  it('at the end of the day: where the person stopped on each task touched today, the current one first', () => {
+  it('no fim do dia: onde a pessoa parou em cada tarefa mexida hoje, a atual primeiro', () => {
     const tasks = [
       task('ontem', { stage: 'doing', lastActivityAt: at(8).toISOString().replace('25T', '24T') }),
       task('mexida', { stage: 'doing', lastActivityAt: at(15).toISOString() }),
@@ -119,7 +119,7 @@ describe('the questions of the day', () => {
     expect(agenda[2]).toMatchObject({ expects: 'text', text: '"Tarefa agora" tem 2 pendências: "Um" e "Dois". Alguma foi resolvida?' });
   });
 
-  it('never more than five questions', () => {
+  it('nunca mais de cinco perguntas', () => {
     const tasks = Array.from({ length: 8 }, (_, index) =>
       task(`t${index}`, { stage: 'doing', lastActivityAt: at(15).toISOString(), cardId: 100 + index, card: { url: 'u', state: 'New', category: 'proposed', type: 'Bug', rev: 1, arrivedAt: at(8).toISOString() } }),
     );
@@ -127,7 +127,7 @@ describe('the questions of the day', () => {
     expect(agendaOf(picture(tasks, { focus: focusOn('t0') }), EVENING).length).toBeLessThanOrEqual(MOST_QUESTIONS);
   });
 
-  it('a question whose subject changed during the Conversa is skipped', () => {
+  it('uma pergunta cujo assunto mudou durante a Conversa é pulada', () => {
     const tasks = [task('a', { prevalidation: questions('Uma dúvida?') })];
     const [question] = agendaOf(picture(tasks), MORNING);
     expect(question?.kind).toBe('questions');
@@ -140,8 +140,8 @@ describe('the questions of the day', () => {
   });
 });
 
-describe('"sim" and "não"', () => {
-  it('in everyday words, and whether anything else was said', () => {
+describe('"sim" e "não"', () => {
+  it('em palavras do dia a dia, e se mais alguma coisa foi dita', () => {
     expect(yesOrNo('Sim')).toEqual({ answer: 'yes', alone: true });
     expect(yesOrNo('Pode, vou começar por esse agora.')).toEqual({ answer: 'yes', alone: true });
     expect(yesOrNo('Já mandei sim')).toEqual({ answer: 'yes', alone: true });
@@ -157,14 +157,14 @@ describe('"sim" and "não"', () => {
     expect(yesOrNo('')).toBeNull();
   });
 
-  it('"sim" to a new card starts it and marks it seen; "não" only marks it seen; on their own, no AI', () => {
+  it('"sim" para um card novo começa a tarefa e marca o card como visto; "não" só marca como visto; sozinhos, sem IA', () => {
     const question: Question = { id: 'q', kind: 'new-card', text: '', expects: 'yes-no', taskId: 'card' };
     expect(rulesRead(question, 'sim')).toEqual({ updates: [{ kind: 'focus', taskId: 'card' }, { kind: 'seen-card', taskId: 'card' }], ai: false });
     expect(rulesRead(question, 'agora não')).toEqual({ updates: [{ kind: 'seen-card', taskId: 'card' }], ai: false });
     expect(rulesRead(question, 'sim, e a Marina pediu um filtro novo')).toMatchObject({ ai: true });
   });
 
-  it('"sim" to the questions marks them sent; "sim" to a single follow-up solves it; to several, the AI says which', () => {
+  it('"sim" para as dúvidas as marca como enviadas; "sim" para uma pendência única a resolve; para várias, a IA diz qual', () => {
     expect(rulesRead({ id: 'q', kind: 'questions', text: '', expects: 'yes-no', taskId: 'a', findingIds: ['f1', 'f2'] }, 'já mandei')).toEqual({
       updates: [{ kind: 'questions-sent', taskId: 'a', findingIds: ['f1', 'f2'] }],
       ai: false,
@@ -176,14 +176,14 @@ describe('"sim" and "não"', () => {
     expect(rulesRead({ id: 'q', kind: 'pending', text: '', expects: 'text', taskId: 'a', pendingIds: ['p1', 'p2'] }, 'sim')).toEqual({ updates: [], ai: true });
   });
 
-  it('"nada" to "Mais alguma coisa?" ends it, with no AI; anything else goes to the AI', () => {
+  it('"nada" em "Mais alguma coisa?" encerra, sem IA; qualquer outra coisa vai para a IA', () => {
     const news: Question = { id: 'news', kind: 'news', text: '', expects: 'text' };
     expect(rulesRead(news, 'Nada, obrigado.')).toEqual({ updates: [], ai: false });
     expect(rulesRead(news, 'A Marina pediu para mudar o filtro do relatório até sexta')).toEqual({ updates: [], ai: true });
     expect(rulesRead({ id: 's', kind: 'stopped', text: '', expects: 'text', taskId: 'a' }, 'Parei na validação do valor')).toEqual({ updates: [], ai: true });
   });
 
-  it('without the AI: where the person stopped is kept; anything else is offered, with a click', () => {
+  it('sem a IA: onde a pessoa parou fica guardado; qualquer outra coisa é oferecida, com um clique', () => {
     expect(withoutAi({ id: 's', kind: 'stopped', text: '', expects: 'text', taskId: 'a' }, ' Parei na validação ')).toEqual({
       apply: [{ kind: 'stopped', taskId: 'a', text: 'Parei na validação' }],
     });
@@ -198,7 +198,7 @@ describe('"sim" and "não"', () => {
   });
 });
 
-describe('what goes to the AI', () => {
+describe('o que vai para a IA', () => {
   const meeting = (subject: string, start: Date, extra: Partial<Meeting> = {}): Meeting => ({
     id: subject,
     subject,
@@ -211,25 +211,25 @@ describe('what goes to the AI', () => {
     ...extra,
   });
 
-  it("never today's meeting names, whatever the accents and capitals, nor anything that looks like a secret", () => {
+  it('nunca os nomes das reuniões de hoje, com qualquer acento ou maiúscula, nem nada que pareça segredo', () => {
     const meetings = [
       meeting('Revisão do orçamento Acme', at(10)),
       meeting('Daily', at(9, 15), { cancelled: true }),
-      // Friday's, not today's.
+      // É da sexta, não de hoje.
       meeting('Planejamento trimestral', new Date(2026, 10, 27, 10)),
     ];
     const said = 'Depois da revisao do ORÇAMENTO acme e da daily, voltei. Token ghp_abcdefghijklmnopqrstuvwxyz0123456789 no planejamento trimestral.';
     const sent = withoutMeetingNames(said, meetings, MIDDAY);
     expect(sent).toContain(`Depois da ${MEETING_MARK} e da ${MEETING_MARK}, voltei.`);
     expect(sent).not.toMatch(/orçamento|orcamento|daily|ghp_/i);
-    // Only today's: another day's meeting is not today's business.
+    // Só as de hoje: a reunião de outro dia não é assunto de hoje.
     expect(sent).toContain('planejamento trimestral');
-    // A word that only contains a meeting's name stays.
+    // Uma palavra que só contém o nome de uma reunião fica.
     expect(withoutMeetingNames('A dailymotion caiu', meetings, MIDDAY)).toBe('A dailymotion caiu');
   });
 });
 
-describe('what a change from the AI may do', () => {
+describe('o que uma mudança vinda da IA pode fazer', () => {
   const withCard = task('card', { cardId: 4521, card: { url: 'u', state: 'Active', category: 'in-progress', type: 'User Story', rev: 3 } });
   const snapshot = (extra: Partial<Picture> = {}) =>
     picture([task('a', { dueOn: '2026-11-27' }), withCard, task('feita', { stage: 'done' })], {
@@ -237,7 +237,7 @@ describe('what a change from the AI may do', () => {
       ...extra,
     });
 
-  it('makes what the rules allow, asks a click to conclude, and never touches what is the card\'s', () => {
+  it('faz o que as regras permitem, pede um clique para concluir e nunca mexe no que é do card', () => {
     expect(planUpdate({ kind: 'stopped', taskId: 'a', text: 'Parei no teste' }, snapshot())).toEqual({ state: 'apply' });
     expect(planUpdate({ kind: 'focus', taskId: 'a' }, snapshot())).toEqual({ state: 'apply' });
     expect(planUpdate({ kind: 'conclude', taskId: 'a' }, snapshot())).toEqual({ state: 'propose' });
@@ -252,7 +252,7 @@ describe('what a change from the AI may do', () => {
     expect(planUpdate({ kind: 'priority', taskId: 'card', priority: 1 }, snapshot())).toEqual({ state: 'refuse', refused: 'card-owns-it' });
   });
 
-  it('refuses what no longer exists, what is already so, and the same request twice', () => {
+  it('recusa o que não existe mais, o que já está assim e o mesmo pedido duas vezes', () => {
     expect(planUpdate({ kind: 'stopped', taskId: 'feita', text: 'x' }, snapshot())).toEqual({ state: 'refuse', refused: 'task-gone' });
     expect(planUpdate({ kind: 'focus', taskId: 'sumiu' }, snapshot())).toEqual({ state: 'refuse', refused: 'task-gone' });
     expect(planUpdate({ kind: 'focus', taskId: 'a' }, snapshot({ focus: focusOn('a') }))).toEqual({ state: 'refuse', refused: 'nothing-to-do' });
@@ -269,10 +269,10 @@ describe('what a change from the AI may do', () => {
   });
 });
 
-describe("the AI's answer, read the tolerant way", () => {
+describe('a resposta da IA, lida com tolerância', () => {
   const known = { taskIds: new Set(['a', 'b']), pendingIds: new Set(['p1']), systemIds: new Set(['portal']) };
 
-  it('keeps only changes from the closed list, about what exists', () => {
+  it('mantém só mudanças da lista fechada, sobre o que existe', () => {
     const read = readConversationAnswer(
       {
         heard: 'Você parou na validação e pediu um filtro novo.',
@@ -304,20 +304,20 @@ describe("the AI's answer, read the tolerant way", () => {
     ]);
   });
 
-  it('at most six changes; nothing at all from an answer that is not one', () => {
+  it('no máximo seis mudanças; nada de uma resposta que não é resposta', () => {
     const many = Array.from({ length: 10 }, (_, index) => ({ kind: 'pending-add', taskId: 'a', text: `Pendência ${index}` }));
     expect(readConversationAnswer({ heard: 'x', updates: many, ask: null }, known).updates).toHaveLength(MOST_UPDATES);
     expect(readConversationAnswer('nada disso', known)).toEqual({ heard: '', updates: [], ask: null });
     expect(readConversationAnswer({ heard: 'x', updates: [], ask: 'Em qual tarefa?' }, known).ask).toBe('Em qual tarefa?');
-    // The screen puts "Entendi:" in front itself.
+    // A própria tela põe "Entendi:" na frente.
     expect(readConversationAnswer({ heard: 'Entendi, nada a mudar.', updates: [], ask: null }, known).heard).toBe('Nada a mudar.');
     expect(readConversationAnswer({ heard: 'Entendi: você parou na validação.', updates: [], ask: null }, known).heard).toBe('Você parou na validação.');
     expect(readConversationAnswer({ heard: 'Entendimento parcial.', updates: [], ask: null }, known).heard).toBe('Entendimento parcial.');
   });
 });
 
-describe('what one answer sends to the AI', () => {
-  it("the answer without today's meeting names, the tasks by id and title (the current one first), and nothing else", () => {
+describe('o que uma resposta envia para a IA', () => {
+  it('a resposta sem os nomes das reuniões de hoje, as tarefas por id e título (a atual primeiro), e nada mais', () => {
     const tasks = [task('a', { stage: 'doing', lastActivityAt: at(9).toISOString() }), task('agora', { stage: 'doing', cardId: 4521 }), task('feita', { stage: 'done' })];
     const meetings: Meeting[] = [
       { id: 'm1', subject: 'Comitê de Crédito Sigiloso', start: at(10).toISOString(), end: at(11).toISOString(), showAs: 'busy', allDay: false, cancelled: false, declined: false },

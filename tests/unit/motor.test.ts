@@ -8,7 +8,7 @@ import { gzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MOTOR_PINS, downloadMotor, downloadedDir, machine, motorHere } from '../../src/main/connect/motor';
 
-/* ------------------------------------------------- a package, made by hand */
+/* -------------------------------------------------- um pacote, feito à mão */
 
 function header(name: string, size: number, kind = '0', mode = 0o755): Buffer {
   const block = Buffer.alloc(512);
@@ -30,7 +30,7 @@ function header(name: string, size: number, kind = '0', mode = 0o755): Buffer {
 
 const padded = (data: Buffer): Buffer => Buffer.concat([data, Buffer.alloc((512 - (data.length % 512)) % 512)]);
 
-/** A pax record, "<length> path=<value>\n", where the length counts itself. */
+/** Um registro pax, "<length> path=<value>\n", em que o tamanho conta a si mesmo. */
 function paxRecord(key: string, value: string): string {
   const body = ` ${key}=${value}\n`;
   let length = body.length + 1;
@@ -55,7 +55,7 @@ function tgz(files: Array<{ name: string; data: Buffer; longName?: boolean }>): 
 
 const integrity = (data: Buffer): string => `sha512-${createHash('sha512').update(data).digest('base64')}`;
 
-/* --------------------------------------------------------- a registry here */
+/* --------------------------------------------------------- um registro aqui */
 
 const servers: Server[] = [];
 afterEach(async () => {
@@ -65,7 +65,7 @@ afterEach(async () => {
 async function serve(body: Buffer, { delayMs = 0 } = {}): Promise<string> {
   const server = createServer((_request, response) => {
     response.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': String(body.length) });
-    // In two halves, so there is progress to see (and a moment to stop it).
+    // Em duas metades, para haver progresso para ver (e um momento para interromper).
     response.write(body.subarray(0, body.length >> 1));
     setTimeout(() => response.end(body.subarray(body.length >> 1)), delayMs);
   });
@@ -78,8 +78,8 @@ async function serve(body: Buffer, { delayMs = 0 } = {}): Promise<string> {
 const fetcher = (url: string, init?: RequestInit): Promise<Response> => fetch(url, init);
 const HERE = machine('linux', 'x64');
 
-describe('the AI engine, fetched on demand', () => {
-  it('is pinned to exactly what package-lock.json says', async () => {
+describe('o motor da IA, baixado quando preciso', () => {
+  it('está fixado exatamente no que o package-lock.json diz', async () => {
     const lock = JSON.parse(await readFile('package-lock.json', 'utf8')) as { packages: Record<string, { resolved?: string; integrity?: string }> };
     for (const [kind, pin] of Object.entries(MOTOR_PINS)) {
       const locked = lock.packages[`node_modules/@microsoft/copilot-sdk-${kind}`];
@@ -90,7 +90,7 @@ describe('the AI engine, fetched on demand', () => {
     expect(Object.values(MOTOR_PINS).every((pin) => pin.tarball.endsWith(`-${sdk.version}.tgz`))).toBe(true);
   });
 
-  it('downloads, checks, unpacks only the engine, and is found there afterwards', async () => {
+  it('baixa, confere, desempacota só o motor, e é encontrado lá depois', async () => {
     const cacheDir = await mkdtemp(join(tmpdir(), 'motor-'));
     const program = Buffer.from('#!/bin/sh\necho motor\n');
     const big = Buffer.alloc(300_000, 7);
@@ -106,19 +106,19 @@ describe('the AI engine, fetched on demand', () => {
     const path = await downloadMotor({ cacheDir, platform: 'linux', arch: 'x64', fetch: fetcher, pin: { tarball: url, integrity: integrity(archive) }, onProgress: (percent) => progress.push(percent) });
     expect(path).toBe(join(downloadedDir({ cacheDir, platform: 'linux', arch: 'x64' }), 'copilot-runtime'));
     expect(await readFile(path)).toEqual(program);
-    // Runnable where that is a property of the file.
+    // Executável onde isso é uma propriedade do arquivo.
     if (process.platform !== 'win32') expect((await stat(path)).mode & 0o111).not.toBe(0);
     const unpacked = (await readdir(join(cacheDir, '2.0.2', HERE))).sort();
     expect(unpacked).toEqual(['.conferido', `${'a-very-long-name-'.repeat(8)}runtime.node`, 'copilot-runtime']);
     expect((await readFile(join(cacheDir, '2.0.2', HERE, unpacked[1]!))).equals(big)).toBe(true);
     expect(progress.at(-1)).toBe(100);
-    // Marked as checked, with what it was checked against.
+    // Marcado como conferido, com aquilo contra o que foi conferido.
     expect((await readFile(join(cacheDir, '2.0.2', HERE, '.conferido'), 'utf8')).trim()).toBe(integrity(archive));
-    // Nothing left lying around.
+    // Nada fica largado por aí.
     expect((await readdir(join(cacheDir, '2.0.2'))).filter((name) => name.startsWith('.'))).toEqual([]);
   });
 
-  it('refuses a file that is not exactly the expected one, and keeps nothing of it', async () => {
+  it('recusa um arquivo que não é exatamente o esperado, e não guarda nada dele', async () => {
     const cacheDir = await mkdtemp(join(tmpdir(), 'motor-'));
     const archive = tgz([{ name: `package/prebuilds/${HERE}/copilot-runtime`, data: Buffer.from('changed on the way') }]);
     const url = await serve(archive);
@@ -126,11 +126,11 @@ describe('the AI engine, fetched on demand', () => {
       downloadMotor({ cacheDir, platform: 'linux', arch: 'x64', fetch: fetcher, pin: { tarball: url, integrity: integrity(Buffer.from('the real one')) } }),
     ).rejects.toMatchObject({ kind: 'engine-download-failed' });
     expect(await readdir(join(cacheDir, '2.0.2'))).toEqual([]);
-    // And what is not verified is never used.
+    // E o que não foi verificado nunca é usado.
     expect(await motorHere({ cacheDir, platform: 'linux', arch: 'x64', env: {}, lookBesideApp: false })).toBeNull();
   });
 
-  it('stops when asked, and keeps nothing', async () => {
+  it('para quando pedem, e não guarda nada', async () => {
     const cacheDir = await mkdtemp(join(tmpdir(), 'motor-'));
     const archive = tgz([{ name: `package/prebuilds/${HERE}/copilot-runtime`, data: Buffer.alloc(200_000, 1) }]);
     const url = await serve(archive, { delayMs: 2000 });
@@ -141,14 +141,14 @@ describe('the AI engine, fetched on demand', () => {
     expect(await readdir(join(cacheDir, '2.0.2'))).toEqual([]);
   });
 
-  it('uses the engine the person pointed at, or the one the tests give, before any download', async () => {
+  it('usa o motor que a pessoa indicou, ou o que os testes fornecem, antes de qualquer download', async () => {
     const folder = await mkdtemp(join(tmpdir(), 'motor-'));
     await expect(motorHere({ cacheDir: folder, variable: join(folder, 'missing.exe'), env: {} })).rejects.toMatchObject({ kind: 'engine-blocked' });
     expect(await motorHere({ cacheDir: folder, platform: 'win32', arch: 'x64', env: { HARNESS_COPILOT_RUNTIME: '/x/copilot-runtime' } })).toBe('/x/copilot-runtime');
   });
 
-  // Only on request: it downloads the real engine (about 100 MB) from the npm registry.
-  it.runIf(process.env['REAL_MOTOR'] === '1')('downloads the real engine for this computer', async () => {
+  // Só quando pedido: baixa o motor de verdade (cerca de 100 MB) do registro do npm.
+  it.runIf(process.env['REAL_MOTOR'] === '1')('baixa o motor de verdade para este computador', async () => {
     const cacheDir = await mkdtemp(join(tmpdir(), 'motor-real-'));
     const path = await downloadMotor({ cacheDir, fetch: fetcher });
     expect((await stat(path)).size).toBeGreaterThan(100_000);

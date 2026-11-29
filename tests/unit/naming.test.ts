@@ -14,25 +14,25 @@ import { matchesShortcut, shortcutFromPress, toAccelerator } from '@shared/rules
 import type { KeyPress } from '@shared/rules/shortcut';
 import { buildSampleSnapshot } from '@shared/sample/snapshot';
 
-describe('names the app gives', () => {
-  it('writes a title as lower-case words joined by hyphens, without accents or small words', () => {
+describe('os nomes que o app dá', () => {
+  it('escreve um título como palavras minúsculas ligadas por hífen, sem acentos nem palavras pequenas', () => {
     expect(slugify('Limite do PIX por horário')).toBe('limite-pix-horario');
     expect(slugify('Erro ao gerar a 2ª via de boleto')).toBe('erro-gerar-2a-via-boleto');
     expect(slugify('  Aprovação   em lote!!  ')).toBe('aprovacao-lote');
   });
 
-  it('keeps the small words when they are all there is', () => {
+  it('mantém as palavras pequenas quando só há elas', () => {
     expect(slugify('De para')).toBe('de-para');
   });
 
-  it('stops at whole words when the title is long', () => {
+  it('para em palavras inteiras quando o título é longo', () => {
     const slug = slugify('Relatório mensal de pagamentos não mostra os estornos do período anterior');
     expect(slug).toBe('relatorio-mensal-pagamentos-nao-mostra');
     expect(slug.length).toBeLessThanOrEqual(40);
     expect(slugify('Pneumoultramicroscopicossilicovulcanoconiotico')).toHaveLength(40);
   });
 
-  it('builds the branch and the folder from the card number and the title', () => {
+  it('monta a branch e a pasta a partir do número do card e do título', () => {
     expect(taskSlug(5133, 'Filtro por centro de custo')).toBe('5133-filtro-centro-custo');
     expect(taskBranchName(5133, 'Filtro por centro de custo')).toBe('feature/5133-filtro-centro-custo');
     expect(taskBranchName(77, '???')).toBe('feature/77');
@@ -40,13 +40,13 @@ describe('names the app gives', () => {
     expect(taskFolderPath('/home/dev/tarefas/', 5133, 'Filtro')).toBe('/home/dev/tarefas/5133-filtro');
   });
 
-  it('names a task that has no card yet by its words alone', () => {
+  it('dá nome a uma tarefa ainda sem card só pelas palavras dela', () => {
     expect(taskSlug(undefined, 'Filtro por centro de custo')).toBe('filtro-centro-custo');
     expect(taskBranchName(undefined, 'Filtro por centro de custo')).toBe('feature/filtro-centro-custo');
     expect(taskBranchName(undefined, '???')).toBe('feature/tarefa');
   });
 
-  it('addresses a task by its card number, or by its own id until it has one', () => {
+  it('identifica uma tarefa pelo número do card, ou pelo próprio id enquanto não tiver card', () => {
     const withCard = { id: 't-4521', cardId: 4521 };
     const local = { id: 't-k3x9' };
     expect(taskRef(withCard)).toBe('4521');
@@ -55,12 +55,12 @@ describe('names the app gives', () => {
     const tasks = [withCard, local];
     expect(findTask(tasks, '4521')).toBe(withCard);
     expect(findTask(tasks, 't-k3x9')).toBe(local);
-    // A link written before the task had a card keeps working afterwards.
+    // Um link escrito antes de a tarefa ter card continua funcionando depois.
     expect(findTask(tasks, 't-4521')).toBe(withCard);
     expect(findTask(tasks, '9999')).toBeUndefined();
   });
 
-  it('names every sample branch by the same rule', () => {
+  it('dá nome a toda branch do exemplo pela mesma regra', () => {
     for (const task of buildSampleSnapshot(new Date(2026, 10, 25, 9, 30)).tasks) {
       for (const repository of task.repositories) {
         expect(repository.branch).toBe(taskBranchName(task.cardId, task.title));
@@ -69,7 +69,7 @@ describe('names the app gives', () => {
     }
   });
 
-  it('knows a branch name git would refuse', () => {
+  it('reconhece um nome de branch que o git recusaria', () => {
     for (const good of ['feature/5133-filtro', 'bugfix/4498', 'hotfix/v1.2', 'main', 'Feature_X']) {
       expect(isValidBranchName(good), good).toBe(true);
     }
@@ -78,7 +78,7 @@ describe('names the app gives', () => {
     }
   });
 
-  it('stands for a person with two letters', () => {
+  it('representa uma pessoa com duas letras', () => {
     expect(initials('Marina Duarte')).toBe('MD');
     expect(initials('Equipe de conciliação')).toBe('EC');
     expect(initials('Carlos Lima (gestor)')).toBe('CL');
@@ -88,18 +88,18 @@ describe('names the app gives', () => {
   });
 });
 
-describe('what to pick up first', () => {
+describe('o que pegar primeiro', () => {
   const snapshot = buildSampleSnapshot(new Date(2026, 10, 25, 9, 30));
   const cards = (stage: string): Array<number | undefined> =>
     snapshot.tasks.filter((task) => task.stage === stage).sort(byUrgency).map((task) => task.cardId);
 
-  it('puts urgent ahead of normal, then the nearest due date, then the oldest card', () => {
-    // 4521 and 4498 are urgent (4521 has a date); then 4540 (due in 5 days) and 5120 (due in 8).
+  it('põe o urgente antes do normal, depois o prazo mais próximo, depois o card mais antigo', () => {
+    // 4521 e 4498 são urgentes (4521 tem data); depois 4540 (vence em 5 dias) e 5120 (vence em 8).
     expect(cards('doing')).toEqual([4521, 4498, 4540, 5120]);
     expect(cards('todo')).toEqual([5133, 4533]);
   });
 
-  it('keeps tasks without a card in a stable order, after the ones that have it', () => {
+  it('mantém as tarefas sem card numa ordem estável, depois das que têm card', () => {
     const [first] = snapshot.tasks;
     const local = (id: string) => ({ ...first!, id, cardId: undefined, priority: 2 as const, dueOn: undefined });
     const sorted = [local('t-b'), { ...first!, priority: 2 as const, dueOn: undefined }, local('t-a')].sort(byUrgency);
@@ -107,7 +107,7 @@ describe('what to pick up first', () => {
   });
 });
 
-describe('keyboard shortcuts as people read them', () => {
+describe('atalhos de teclado como as pessoas os leem', () => {
   const press = (key: string, modifiers: Partial<KeyPress> = {}): KeyPress => ({
     key,
     ctrlKey: false,
@@ -117,34 +117,34 @@ describe('keyboard shortcuts as people read them', () => {
     ...modifiers,
   });
 
-  it('matches the written shortcut, whatever the case of the key', () => {
+  it('reconhece o atalho escrito, seja a tecla maiúscula ou minúscula', () => {
     expect(matchesShortcut(press('n', { ctrlKey: true, altKey: true }), 'Ctrl + Alt + N')).toBe(true);
     expect(matchesShortcut(press('N', { ctrlKey: true, altKey: true }), 'ctrl+alt+n')).toBe(true);
     expect(matchesShortcut(press(' ', { ctrlKey: true, shiftKey: true }), 'Ctrl + Shift + Espaço')).toBe(true);
   });
 
-  it('needs exactly the written modifiers', () => {
+  it('exige exatamente os modificadores escritos', () => {
     expect(matchesShortcut(press('n', { ctrlKey: true }), 'Ctrl + Alt + N')).toBe(false);
     expect(matchesShortcut(press('n', { ctrlKey: true, altKey: true, shiftKey: true }), 'Ctrl + Alt + N')).toBe(false);
     expect(matchesShortcut(press('m', { ctrlKey: true, altKey: true }), 'Ctrl + Alt + N')).toBe(false);
   });
 
-  it('never matches a shortcut with no key', () => {
+  it('nunca reconhece um atalho sem tecla', () => {
     expect(matchesShortcut(press('Control', { ctrlKey: true }), 'Ctrl')).toBe(false);
     expect(matchesShortcut(press('n'), '')).toBe(false);
   });
 
-  it('writes down the shortcut a key press spells, ready to be registered', () => {
+  it('escreve o atalho que um toque de teclas forma, pronto para ser registrado', () => {
     expect(shortcutFromPress(press('m', { ctrlKey: true, altKey: true }))).toBe('Ctrl + Alt + M');
     expect(shortcutFromPress(press('7', { altKey: true, shiftKey: true }))).toBe('Alt + Shift + 7');
     expect(shortcutFromPress(press('F9', { ctrlKey: true }))).toBe('Ctrl + F9');
-    // What it writes is what matches the same press later, and what the system accepts.
+    // O que ele escreve é o que reconhece o mesmo toque depois, e o que o sistema aceita.
     const written = shortcutFromPress(press('m', { ctrlKey: true, altKey: true }))!;
     expect(matchesShortcut(press('m', { ctrlKey: true, altKey: true }), written)).toBe(true);
     expect(toAccelerator(written)).toBe('Control+Alt+M');
   });
 
-  it('does not take a plain key, or keys that are only held', () => {
+  it('não aceita uma tecla sozinha, nem teclas que só ficam apertadas', () => {
     expect(shortcutFromPress(press('m'))).toBeNull();
     expect(shortcutFromPress(press('M', { shiftKey: true }))).toBeNull();
     expect(shortcutFromPress(press('Control', { ctrlKey: true }))).toBeNull();

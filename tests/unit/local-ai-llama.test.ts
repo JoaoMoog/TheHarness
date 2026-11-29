@@ -7,14 +7,14 @@ import { WorkError, normalized, openLlama } from '../../src/main/local-ai/llama'
 import type { LlamaWork } from '../../src/main/local-ai/llama';
 
 /**
- * The local AI's engine, for real: node-llama-cpp's native part on this
- * machine (Linux here, Windows on the Windows run), with the tiny model made by
- * scripts/make-tiny-gguf.py. Its weights are random, so these tests check the
- * shape of what comes back, never what it says.
+ * O motor da IA local, de verdade: a parte nativa do node-llama-cpp nesta
+ * máquina (Linux aqui, Windows na rodada do Windows), com o modelo minúsculo
+ * feito por scripts/make-tiny-gguf.py. Os pesos dele são aleatórios, então
+ * estes testes conferem a forma do que volta, nunca o que ele diz.
  */
 
 const TINY = join(import.meta.dirname, '..', 'fixtures', 'tiny.gguf');
-/** Regenerating the tiny model on purpose changes this; by accident, the test says so. */
+/** Gerar o modelo minúsculo de novo de propósito muda isto; por acidente, o teste avisa. */
 const TINY_SHA256 = 'eddb8b702549501a21833f6a8ffa87093a6df1eaca51730db1e325e21e561ea7';
 
 const RELATION = {
@@ -35,20 +35,20 @@ afterAll(async () => {
   await work.dispose();
 });
 
-describe('the local AI engine', () => {
-  it('uses the tiny model the repository keeps', async () => {
+describe('o motor da IA local', () => {
+  it('usa o modelo minúsculo guardado no repositório', async () => {
     const bytes = await readFile(TINY);
     expect(createHash('sha256').update(bytes).digest('hex')).toBe(TINY_SHA256);
   });
 
-  it('starts, and says which version and where its native files came from', async () => {
+  it('inicia, e diz qual é a versão e de onde vieram os arquivos nativos', async () => {
     const hello = await work.hello();
     expect(hello.engine).toBe('3.22.4');
     expect(hello.threads).toBe(2);
     expect(hello.loadedFrom.some((file) => file.includes('llama-addon.node'))).toBe(true);
   }, 60_000);
 
-  it('answers in the asked JSON shape, and each question starts from nothing', async () => {
+  it('responde no formato de JSON pedido, e cada pergunta começa do zero', async () => {
     const loaded = await work.load('gardener', TINY, 1024);
     expect(loaded).toMatchObject({ purpose: 'gardener', contextSize: 1024 });
     for (const prompt of ['Nota A: cai às 22h. Nota B: para às 22h.', 'Outra pergunta, sem nada da anterior.']) {
@@ -58,11 +58,11 @@ describe('the local AI engine', () => {
       expect(typeof answer.sure).toBe('boolean');
       expect(asked.tokens).toBeGreaterThan(0);
     }
-    // Loading the same file again does nothing.
+    // Carregar o mesmo arquivo de novo não faz nada.
     expect((await work.load('gardener', TINY, 1024)).seconds).toBe(0);
   }, 60_000);
 
-  it('turns texts into vectors of length 1, in order', async () => {
+  it('transforma textos em vetores de comprimento 1, em ordem', async () => {
     await work.load('search', TINY, 512);
     const vectors = await work.embed(['Todo PDF do Portal é gerado no portal-api.', 'A homologação cai às 22h.', 'x'.repeat(5000)]);
     expect(vectors).toHaveLength(3);
@@ -73,7 +73,7 @@ describe('the local AI engine', () => {
     }
   }, 60_000);
 
-  it('says the model is not loaded, and that a file is not a model', async () => {
+  it('diz que o modelo não está carregado, e que um arquivo não é modelo', async () => {
     await work.unload('gardener');
     await expect(work.ask({ system: '', prompt: 'oi', schema: RELATION, maxTokens: 8 })).rejects.toMatchObject({ problem: 'not-loaded' });
     await work.unload('search');
@@ -87,8 +87,8 @@ describe('the local AI engine', () => {
   }, 60_000);
 });
 
-describe('vectors', () => {
-  it('have length 1, and a zero vector stays zero', () => {
+describe('vetores', () => {
+  it('têm comprimento 1, e um vetor zero continua zero', () => {
     expect(normalized([3, 4])).toEqual([0.6, 0.8]);
     expect(normalized([0, 0])).toEqual([0, 0]);
   });

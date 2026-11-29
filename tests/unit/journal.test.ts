@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
-// The journal takes kept secrets out through the secrets module, which needs Electron only to encrypt.
+// O diário retira os segredos guardados usando o módulo de segredos, que só precisa do Electron para cifrar.
 vi.mock('electron', () => ({ safeStorage: {} }));
 
 const { journal, maskMessage, maskUrl, note } = await import('../../src/main/connect/journal');
 
-describe('what the diagnostics keep of a connection', () => {
-  it("keeps the shape of an Azure DevOps address, and none of the client's names", () => {
+describe('o que o diagnóstico guarda de uma conexão', () => {
+  it('mantém a forma de um endereço do Azure DevOps, e nenhum dos nomes do cliente', () => {
     expect(maskUrl('https://dev.azure.com/banco-cliente/Portal%20Pagamentos/_apis/git/repositories?includeAllUrls=true&api-version=7.1')).toBe(
       'https://dev.azure.com/xxxxx-xxxxxxx/Xxxxxx Xxxxxxxxxx/_apis/git/repositories?includeAllUrls=true&api-version=7.1',
     );
@@ -14,7 +14,7 @@ describe('what the diagnostics keep of a connection', () => {
     expect(maskUrl('http://127.0.0.1:4100/empresa-exemplo/_apis/connectionData')).toBe('http://127.0.0.1:4100/xxxxxxx-xxxxxxx/_apis/connectionData');
   });
 
-  it('keeps error codes and what they say, and hides people, names and tokens', () => {
+  it('mantém os códigos de erro e o que eles dizem, e esconde pessoas, nomes e tokens', () => {
     const said = maskMessage(
       "AADSTS50020: User account 'ana.souza@banco.com.br' from identity provider 'live.com' does not exist in tenant 'Banco SA' and cannot access the application. Trace ID: 3f2a9c1e-5b7d-4e8f-9a0b-1c2d3e4f5a6b Bearer eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJhdWQiOiI0OTliODRhYyJ9.c2lnbmF0dXJl",
     );
@@ -24,7 +24,7 @@ describe('what the diagnostics keep of a connection', () => {
     expect(said).toContain('Bearer [segredo]');
   });
 
-  it('masks what is noted as it is noted, and keeps only the latest', () => {
+  it('mascara o que é anotado na hora em que é anotado, e guarda só os mais recentes', () => {
     for (let index = 0; index < 305; index++) note('azure devops', { url: 'https://dev.azure.com/banco/_apis/projects', status: 200 });
     note('azure cli', { said: "ERROR: Please run 'az login' to setup account." });
     const kept = journal();

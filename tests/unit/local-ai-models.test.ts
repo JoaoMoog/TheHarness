@@ -7,13 +7,13 @@ import { CATALOG, importModelFiles, modelHere, removeModels } from '../../src/ma
 import type { ModelCatalog, ModelPin } from '../../src/main/local-ai/models';
 
 /**
- * Bringing the local AI's files in: recognized by their contents, checked
- * while copied, parts joined in order, and the problems named back.
+ * Trazendo os arquivos da IA local: reconhecidos pelo conteúdo, conferidos
+ * enquanto são copiados, as partes juntadas em ordem e os problemas informados.
  */
 
 const sha = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('hex');
 
-/** Made-up "models": a GGUF header and some bytes, small enough for a test. */
+/** "Modelos" inventados: um cabeçalho GGUF e alguns bytes, pequenos o bastante para um teste. */
 function bytesOf(seed: number, size: number): Buffer {
   const bytes = Buffer.alloc(size);
   bytes.write('GGUF', 0, 'latin1');
@@ -64,28 +64,28 @@ async function files(folder: string, named: Record<string, Buffer>): Promise<str
 
 const options = (dir: string) => ({ dir, catalog: CATALOG_FOR_TESTS, freeBytes: async () => 1e12 });
 
-describe('the local AI catalog', () => {
-  it('pins each real file: its size, its fingerprint, and parts that add up to it', () => {
-    // One model for each: the "Prova do Cérebro" left the gardener's smaller one out, and the
-    // "Prova da voz" the bigger speech model (tests/eval).
+describe('o catálogo da IA local', () => {
+  it('fixa cada arquivo real: o tamanho, a impressão digital e as partes que somam o todo', () => {
+    // Um modelo para cada uso: a "Prova do Cérebro" deixou de fora o menor do jardineiro, e a
+    // "Prova da voz", o modelo de voz maior (tests/eval).
     expect(CATALOG.models.map((model) => model.purpose)).toEqual(['voice', 'search', 'gardener']);
     for (const model of CATALOG.models) {
       expect(model.sha256).toMatch(/^[0-9a-f]{64}$/);
       expect(model.source.revision).toMatch(/^[0-9a-f]{40}$/);
-      // Qwen's under Apache 2.0; whisper.cpp's speech model under MIT.
+      // Os do Qwen sob Apache 2.0; o modelo de voz do whisper.cpp sob MIT.
       expect(model.source.license).toBe(model.purpose === 'voice' ? 'MIT' : 'Apache-2.0');
       expect(model.parts.reduce((sum, part) => sum + part.bytes, 0)).toBe(model.bytes);
-      // GitHub takes files of up to 2 GiB.
+      // O GitHub aceita arquivos de até 2 GiB.
       for (const part of model.parts) expect(part.bytes).toBeLessThan(2 ** 31);
       model.parts.slice(0, -1).forEach((part) => expect(part.bytes).toBe(CATALOG.partBytes));
     }
   });
 });
 
-describe('bringing the local AI files in', () => {
-  it('recognizes files by their contents, whatever their names, joins the parts in order and keeps them', async () => {
+describe('trazendo os arquivos da IA local', () => {
+  it('reconhece os arquivos pelo conteúdo, seja qual for o nome, junta as partes em ordem e os guarda', async () => {
     const { from, dir } = await folders();
-    // Out of order, and renamed the way a browser does.
+    // Fora de ordem, e renomeados do jeito que um navegador faz.
     const chosen = await files(from, {
       'parte (2).bin': BIG_PARTS[2]!,
       'qualquer-nome.gguf': SEARCH,
@@ -100,18 +100,18 @@ describe('bringing the local AI files in', () => {
     expect(await readFile(join(dir, 'busca.gguf'))).toEqual(SEARCH);
     expect(progress.at(-1)).toBe(100);
     expect(progress).toEqual([...progress].sort((a, b) => a - b));
-    // Nothing half-copied is left behind.
+    // Nada copiado pela metade fica para trás.
     expect((await readdir(dir)).sort()).toEqual(['busca.gguf', 'busca.gguf.conferido', 'grande.gguf', 'grande.gguf.conferido']);
 
     expect(await modelHere('gardener', options(dir))).toMatchObject({ from: 'chosen', path: join(dir, 'grande.gguf') });
     expect(await modelHere('search', options(dir))).toMatchObject({ from: 'chosen', path: join(dir, 'busca.gguf') });
 
-    // Choosing them again costs nothing.
+    // Escolher de novo não custa nada.
     const again = await importModelFiles(chosen, options(dir));
     expect(again.kept).toEqual(['Grande', 'Busca']);
   });
 
-  it('names what is not a local AI file, and the parts still missing', async () => {
+  it('aponta o que não é arquivo da IA local, e as partes que ainda faltam', async () => {
     const { from, dir } = await folders();
     const chosen = await files(from, { 'foto.png': Buffer.from('não é modelo'), 'grande-1': BIG_PARTS[0]!, 'grande-3': BIG_PARTS[2]! });
     const choice = await importModelFiles(chosen, options(dir));
@@ -119,7 +119,7 @@ describe('bringing the local AI files in', () => {
     expect(await modelHere('gardener', options(dir))).toBeNull();
   });
 
-  it('a file of the right size but other contents is named, and nothing of it is kept', async () => {
+  it('um arquivo do tamanho certo mas com outro conteúdo é apontado, e nada dele é guardado', async () => {
     const { from, dir } = await folders();
     const fake = Buffer.from(SMALL);
     fake[100] = (fake[100]! + 1) % 256;
@@ -129,7 +129,7 @@ describe('bringing the local AI files in', () => {
     expect(await readdir(dir)).toEqual([]);
   });
 
-  it('keeps one gardener: the bigger one when both come, and a new one lets the old one go', async () => {
+  it('guarda um jardineiro só: o maior quando vêm os dois, e um novo faz o antigo sair', async () => {
     const { from, dir } = await folders();
     const both = await files(from, { 'p.gguf': SMALL, 'g1': BIG_PARTS[0]!, 'g2': BIG_PARTS[1]!, 'g3': BIG_PARTS[2]! });
     expect((await importModelFiles(both, options(dir))).kept).toEqual(['Grande']);
@@ -143,7 +143,7 @@ describe('bringing the local AI files in', () => {
     expect(await readdir(dir)).toEqual([]);
   });
 
-  it('says when the disk has no room, before copying anything', async () => {
+  it('avisa quando falta espaço no disco, antes de copiar qualquer coisa', async () => {
     const { from, dir } = await folders();
     const chosen = await files(from, { 'p.gguf': SMALL });
     const choice = await importModelFiles(chosen, { ...options(dir), freeBytes: async () => 1000 });
@@ -152,7 +152,7 @@ describe('bringing the local AI files in', () => {
     expect(await readdir(dir)).toEqual([]);
   });
 
-  it('stops when cancelled, and keeps nothing half-copied', async () => {
+  it('para quando é cancelado, e não guarda nada copiado pela metade', async () => {
     const { from, dir } = await folders();
     const chosen = await files(from, { 'p.gguf': SMALL });
     const stop = new AbortController();
@@ -161,7 +161,7 @@ describe('bringing the local AI files in', () => {
     expect(await readdir(dir)).toEqual([]);
   });
 
-  it('a file set in Administração is used as it is, if it is a model; if not, says so', async () => {
+  it('um arquivo definido em Administração é usado como está, se for um modelo; se não for, avisa', async () => {
     const { from, dir } = await folders();
     const [model, other] = await files(from, { 'meu-modelo.gguf': SMALL, 'texto.txt': Buffer.from('oi') });
     expect(await modelHere('gardener', { ...options(dir), variable: `"${model}"` })).toEqual({ from: 'variable', path: model, bytes: SMALL.length });
@@ -169,7 +169,7 @@ describe('bringing the local AI files in', () => {
     expect(await modelHere('search', { ...options(dir), variable: join(from, 'sumiu.gguf') })).toMatchObject({ from: 'bad-variable' });
   });
 
-  it("the voice's model is whisper.cpp's kind of file, not llama.cpp's, and the other way round", async () => {
+  it('o modelo de voz é o tipo de arquivo do whisper.cpp, não o do llama.cpp, e vice-versa', async () => {
     const { from, dir } = await folders();
     const speech = Buffer.concat([Buffer.from('lmgg', 'latin1'), Buffer.alloc(64, 7)]);
     const [voice, gguf] = await files(from, { 'ggml-small-q8_0.bin': speech, 'meu-modelo.gguf': SMALL });

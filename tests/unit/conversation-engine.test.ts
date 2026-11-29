@@ -8,9 +8,9 @@ import { ConnectError } from '@shared/engine/services';
 import type { AiService, AzureService, CardComment, CardFieldChange, CardNow, CardState, ConversationInput } from '@shared/engine/services';
 
 /**
- * The Conversa in the engine, with a pretend Azure and no AI: the rules alone
- * understand "sim", "não" and "nada", where the person stopped is kept, and
- * its comment reaches the card exactly once, when the Conversa ends.
+ * A Conversa no motor, com um Azure de mentira e sem IA: só as regras
+ * entendem "sim", "não" e "nada", o ponto onde a pessoa parou fica guardado,
+ * e o comentário dele chega ao card uma única vez, quando a Conversa termina.
  */
 
 const ORG = 'https://dev.azure.com/empresa';
@@ -42,7 +42,7 @@ function task(id: string, cardId: number, state: string, category: 'proposed' | 
   };
 }
 
-/** Azure as the test plays it: two cards and a call log. */
+/** O Azure como o teste o encena: dois cards e um log das chamadas. */
 function scriptedAzure() {
   const cards = new Map<number, CardNow>([
     [102, { rev: 1, state: 'New', category: 'proposed' }],
@@ -83,7 +83,7 @@ function scriptedAzure() {
   return { azure, log };
 }
 
-/** The app with Azure connected: a card that just arrived (102), and the story the person is on (101). */
+/** O app com o Azure conectado: um card que acabou de chegar (102) e a história em que a pessoa está (101). */
 async function open(start: Date) {
   let clock = start;
   let id = 0;
@@ -109,8 +109,8 @@ async function open(start: Date) {
   return { engine, azure, settle, current, at: (hour: number, minute = 0) => (clock = new Date(2026, 10, 25, hour, minute)) };
 }
 
-describe('the Conversa, with the rules alone', () => {
-  it('"sim" to the new card starts it and moves the card to "Active"; "Desfazer" takes the card back', async () => {
+describe('a Conversa, só com as regras', () => {
+  it('"sim" para o card novo começa a tarefa e leva o card para "Active"; "Desfazer" traz o card de volta', async () => {
     const { engine, azure, settle, current } = await open(new Date(2026, 10, 25, 9, 30));
     await engine.startConversation();
     expect(current()?.question).toMatchObject({ kind: 'new-card', taskId: 't-102' });
@@ -129,13 +129,13 @@ describe('the Conversa, with the rules alone', () => {
     expect(engine.getSnapshot().conversation?.changes.find((change) => change.id === start!.id)?.state).toBe('undone');
   });
 
-  it('where the person stopped is kept at once, and reaches the card exactly once, when the Conversa ends', async () => {
+  it('onde a pessoa parou fica guardado na hora, e chega ao card uma única vez, quando a Conversa termina', async () => {
     const { engine, azure, settle, current, at } = await open(new Date(2026, 10, 25, 14, 0));
     await engine.focusTask('t-101');
     await engine.startConversation();
     expect(current()?.question).toMatchObject({ kind: 'stopped', taskId: 't-101' });
 
-    // No AI: the answer about where the person stopped is kept as it was said.
+    // Sem IA: a resposta sobre onde a pessoa parou fica guardada como foi dita.
     await engine.answerConversation('Parei na validação do valor, falta subir para homologação.', 'voice');
     await settle();
     const story = engine.getSnapshot().tasks.find((each) => each.id === 't-101')!;
@@ -143,10 +143,10 @@ describe('the Conversa, with the rules alone', () => {
     expect(azure.log.filter((line) => line.startsWith('comment'))).toEqual([]);
     expect(engine.getSnapshot().conversation?.turns[0]?.reading).toBe('no-ai');
 
-    // The card that arrived comes up too; "Pular" leaves it.
+    // O card que chegou também aparece; "Pular" o deixa para lá.
     expect(current()?.question).toMatchObject({ kind: 'new-card', taskId: 't-102' });
     await engine.skipQuestion();
-    // Something else the rules cannot place without the AI is offered, with a click.
+    // Outra coisa que as regras não sabem encaixar sem a IA é oferecida, com um clique.
     expect(current()?.question.kind).toBe('news');
     await engine.answerConversation('A Marina pediu para mudar o filtro do relatório até sexta.', 'typed');
     const offered = engine.getSnapshot().conversation?.changes.at(-1);
@@ -163,7 +163,7 @@ describe('the Conversa, with the rules alone', () => {
     expect(engine.getSnapshot().conversation?.endedAt).toBeDefined();
   });
 
-  it('"nada" to the last question ends the questions, with nothing changed', async () => {
+  it('"nada" na última pergunta encerra as perguntas, sem mudar nada', async () => {
     const { engine, current } = await open(new Date(2026, 10, 25, 17, 30));
     await engine.startConversation();
     while (current() && current()?.question.kind !== 'news') await engine.skipQuestion();
@@ -172,14 +172,14 @@ describe('the Conversa, with the rules alone', () => {
     expect(engine.getSnapshot().conversation?.changes).toEqual([]);
     expect(engine.getSnapshot().conversation?.turns.at(-1)?.reading).toBe('rules');
     await engine.endConversation();
-    // A new Conversa can start.
+    // Uma Conversa nova pode começar.
     await engine.startConversation();
     expect(engine.getSnapshot().conversation?.endedAt).toBeUndefined();
   });
 });
 
-describe('the Conversa, with the AI reading the open answers', () => {
-  /** The app with the GitHub Copilot connected and a scripted AI; a meeting today called "Revisão Acme". */
+describe('a Conversa, com a IA lendo as respostas abertas', () => {
+  /** O app com o GitHub Copilot conectado e uma IA de mentira; uma reunião hoje chamada "Revisão Acme". */
   async function withAi(answer: (input: ConversationInput) => unknown, extra: { fail?: boolean } = {}) {
     let id = 0;
     const sent: ConversationInput[] = [];
@@ -216,7 +216,7 @@ describe('the Conversa, with the AI reading the open answers', () => {
 
   const item = (fields: Record<string, unknown>) => ({ taskId: null, pendingId: null, text: null, from: null, systemId: null, dueOn: null, priority: null, noteKind: null, ...fields });
 
-  it('applies what the AI understood, says it, and counts its credits in the month and in the Conversa', async () => {
+  it('aplica o que a IA entendeu, diz isso e conta os créditos dela no mês e na Conversa', async () => {
     const { engine, sent, settle, current } = await withAi(() => ({
       heard: 'Você parou na validação e a Marina pediu um filtro novo.',
       updates: [
@@ -243,11 +243,11 @@ describe('the Conversa, with the AI reading the open answers', () => {
     expect(conversation.credits).toBeCloseTo(0.4);
     expect(engine.getSnapshot().aiUsage.used).toBe(1);
     expect(engine.getSnapshot().aiUsage.automatic).toBeUndefined();
-    // What went: the question, the answer, the open tasks by id and title, the one the person is on first.
+    // O que foi: a pergunta, a resposta, as tarefas abertas por id e título, a tarefa atual primeiro.
     expect(sent[0]).toMatchObject({ question: { kind: 'stopped', taskId: 't-101' }, openTasks: [{ id: 't-101', current: true }, { id: 't-7', current: false }] });
   });
 
-  it('when the AI cannot answer, the rules keep where the person stopped', async () => {
+  it('quando a IA não consegue responder, as regras guardam onde a pessoa parou', async () => {
     const { engine, settle } = await withAi(() => ({}), { fail: true });
     await engine.startConversation();
     await engine.answerConversation('Parei no rodapé do PDF.', 'typed');
@@ -257,12 +257,12 @@ describe('the Conversa, with the AI reading the open answers', () => {
     expect(engine.getSnapshot().tasks.find((each) => each.id === 't-101')?.stoppedAt).toMatchObject({ note: 'Parei no rodapé do PDF.', cardHeld: true });
   });
 
-  it("the AI's question back is asked next; a \"não\" on its own never goes to the AI", async () => {
+  it('a pergunta de volta da IA é feita em seguida; um "não" sozinho nunca vai para a IA', async () => {
     const { engine, sent, settle, current } = await withAi(() => ({ heard: 'Não ficou claro.', updates: [], ask: 'De qual tarefa você fala?' }));
     await engine.startConversation();
     await engine.answerConversation('Terminei aquela parte.', 'voice');
     await settle();
-    // The next question was already on the screen while the AI read: the question back comes right after it.
+    // A próxima pergunta já estava na tela enquanto a IA lia: a pergunta de volta vem logo depois dela.
     expect(current()?.question.kind).toBe('pending');
     await engine.skipQuestion();
     expect(current()?.question).toMatchObject({ kind: 'follow-up', text: 'De qual tarefa você fala?' });

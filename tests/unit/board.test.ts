@@ -44,7 +44,7 @@ function task(id: string, cardId: number, type: string, state: string, category:
   };
 }
 
-/** Azure as the test plays it: two cards, a call log, and what goes wrong on purpose. */
+/** O Azure como o teste o encena: dois cards, um log das chamadas e o que dá errado de propósito. */
 function scriptedAzure() {
   const cards = new Map<number, CardNow & { type: string }>([
     [102, { rev: 1, state: 'New', category: 'proposed', type: 'Bug' }],
@@ -95,7 +95,7 @@ function scriptedAzure() {
   return { azure, cards, comments, log, fail };
 }
 
-/** The app with Azure connected, a bug still new (102) and a story under way (101). */
+/** O app com o Azure conectado, um bug ainda novo (102) e uma história em andamento (101). */
 async function open(azure: Partial<AzureService>, extra: { settings?: Partial<PersistedState['settings']>; tasks?: Task[] } = {}) {
   let clock = new Date(2026, 10, 25, 9, 0);
   const state: PersistedState = {
@@ -113,7 +113,7 @@ async function open(azure: Partial<AzureService>, extra: { settings?: Partial<Pe
     services: { azure: azure as AzureService },
   });
   const taskOf = (id: string): Task => engine.getSnapshot().tasks.find((each) => each.id === id)!;
-  /** Lets the sending that a call started finish. */
+  /** Deixa terminar o envio que uma chamada começou. */
   const settle = async (): Promise<void> => {
     for (let round = 0; round < 20; round++) await Promise.resolve();
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -121,8 +121,8 @@ async function open(azure: Partial<AzureService>, extra: { settings?: Partial<Pe
   return { engine, store, taskOf, settle, at: (hour: number, minute = 0) => (clock = new Date(2026, 10, 25, hour, minute)) };
 }
 
-describe('the card follows the person: starting', () => {
-  it('moves a new card to its first "in progress" state, only if it is still as read, and "Desfazer" takes it back', async () => {
+describe('o card acompanha a pessoa: começar', () => {
+  it('leva um card novo ao primeiro estado "in progress", só se ele ainda estiver como foi lido, e "Desfazer" o traz de volta', async () => {
     const azure = scriptedAzure();
     const { engine, taskOf, settle } = await open(azure.azure);
     await engine.focusTask('t-102', 'branch');
@@ -138,11 +138,11 @@ describe('the card follows the person: starting', () => {
     expect(azure.log).toContain('change 102@2 State=New');
     expect(taskOf('t-102').card?.state).toBe('New');
     expect(taskOf('t-102').board?.moved).toBeUndefined();
-    // "Not this one": the task is no longer the one the person is on.
+    // "Esta não": a tarefa deixa de ser a tarefa atual.
     expect(engine.getSnapshot().focus).toBeUndefined();
   });
 
-  it('leaves alone a card already under way', async () => {
+  it('não mexe num card que já está em andamento', async () => {
     const azure = scriptedAzure();
     const { engine, settle } = await open(azure.azure);
     await engine.focusTask('t-101');
@@ -150,7 +150,7 @@ describe('the card follows the person: starting', () => {
     expect(azure.log.filter((line) => line.startsWith('change'))).toEqual([]);
   });
 
-  it('reads the card again when it changed meanwhile, and sends nothing when someone moved it already', async () => {
+  it('lê o card de novo quando ele mudou nesse meio-tempo, e não envia nada quando alguém já o moveu', async () => {
     const azure = scriptedAzure();
     azure.cards.get(102)!.rev = 5;
     const { engine, taskOf, settle } = await open(azure.azure);
@@ -169,7 +169,7 @@ describe('the card follows the person: starting', () => {
     expect(second.taskOf('t-102').card).toMatchObject({ state: 'Active', rev: 3 });
   });
 
-  it('keeps Azure’s "no" on the task, in its words, and does not ask again soon', async () => {
+  it('guarda na tarefa o "não" do Azure, com as palavras dele, e não pede de novo tão cedo', async () => {
     const azure = scriptedAzure();
     azure.fail.change = [new CardRefusedError('TF401320: Rule Error for field Remaining Work. Error code: Required.')];
     const { engine, taskOf, settle } = await open(azure.azure);
@@ -179,7 +179,7 @@ describe('the card follows the person: starting', () => {
     expect(taskOf('t-102').board?.move).toBeUndefined();
   });
 
-  it('keeps what could not go out (no network) and sends it at the next reading', async () => {
+  it('guarda o que não pôde sair (sem rede) e envia na próxima leitura', async () => {
     const azure = scriptedAzure();
     azure.fail.change = [new ConnectError('offline')];
     const { engine, taskOf, settle } = await open(azure.azure, { tasks: [task('t-102', 102, 'Bug', 'New', 'proposed', 'todo')] });
@@ -192,8 +192,8 @@ describe('the card follows the person: starting', () => {
   });
 });
 
-describe('the card follows the person: no hours', () => {
-  it('never writes the card\'s hours: the app does not time anything', async () => {
+describe('o card acompanha a pessoa: sem horas', () => {
+  it('nunca escreve as horas do card: o app não cronometra nada', async () => {
     const azure = scriptedAzure();
     const { engine, settle, at } = await open(azure.azure);
     await engine.focusTask('t-102');
@@ -206,8 +206,8 @@ describe('the card follows the person: no hours', () => {
   });
 });
 
-describe('the card follows the person: "onde parei"', () => {
-  it('is one comment a day: made once, then changed', async () => {
+describe('o card acompanha a pessoa: "onde parei"', () => {
+  it('é um comentário por dia: criado uma vez, depois alterado', async () => {
     const azure = scriptedAzure();
     const { engine, taskOf, settle, at } = await open(azure.azure);
     await engine.saveStoppedNote('t-101', 'Falta o teste da noite.');
@@ -223,7 +223,7 @@ describe('the card follows the person: "onde parei"', () => {
     expect(taskOf('t-101').board?.notes).toEqual([expect.objectContaining({ id: 701, sent: 2 })]);
   });
 
-  it('finds its own comment after a cut, instead of writing another', async () => {
+  it('encontra o próprio comentário depois de uma interrupção, em vez de escrever outro', async () => {
     const azure = scriptedAzure();
     azure.comments.set(101, [{ id: 650, text: '<p><b>Onde parei, 25/11</b> <i>(anotado no Harness)</i></p><ul><li>10:00 — Começo.</li></ul>' }]);
     const cut = task('t-101', 101, 'User Story', 'Active', 'in-progress', 'doing');
@@ -236,12 +236,12 @@ describe('the card follows the person: "onde parei"', () => {
 });
 
 describe('"Concluir"', () => {
-  it('shows where the card goes, and the task is done once Azure took it', async () => {
+  it('mostra para onde o card vai, e a tarefa fica concluída assim que o Azure aceita', async () => {
     const azure = scriptedAzure();
     const { engine, taskOf, settle } = await open(azure.azure);
     await engine.focusTask('t-101');
     expect(await engine.previewConclude('t-101')).toEqual({ from: 'Active', to: 'Resolved' });
-    // A type with no "resolved" state is closed.
+    // Um tipo sem estado "resolved" é fechado.
     expect(await engine.previewConclude('t-102')).toEqual({ from: 'New', to: 'Closed' });
     await engine.concludeTask('t-101');
     await settle();
@@ -250,7 +250,7 @@ describe('"Concluir"', () => {
     expect(engine.getSnapshot().focus).toBeUndefined();
   });
 
-  it('is done here for a task without a card, and says so when Azure cannot be reached', async () => {
+  it('conclui aqui mesmo uma tarefa sem card, e avisa quando não dá para chegar ao Azure', async () => {
     const azure = scriptedAzure();
     const local = { ...task('t-1', 0, 'Bug', '', 'proposed', 'doing') };
     delete local.card;
@@ -267,8 +267,8 @@ describe('"Concluir"', () => {
   });
 });
 
-describe('nothing reaches Azure', () => {
-  it('without Azure connected: the task starts, its card stays as it is', async () => {
+describe('nada chega ao Azure', () => {
+  it('sem o Azure conectado: a tarefa começa, e o card fica como está', async () => {
     const azure = scriptedAzure();
     const engine = await createEngine({
       store: createMemoryStore({ ...emptyState(), tasks: [task('t-102', 102, 'Bug', 'New', 'proposed', 'todo')] }),

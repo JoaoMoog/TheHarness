@@ -10,14 +10,14 @@ import { buildSampleSnapshot } from '@shared/sample/snapshot';
 
 const NOW = new Date(2026, 10, 25, 9, 30);
 
-/** An engine over memory, with ids and a clock that do not depend on the day the test runs. */
+/** Um motor sobre a memória, com ids e um relógio que não dependem do dia em que o teste roda. */
 async function open(store: Store = createMemoryStore()): Promise<Engine> {
   let sequence = 0;
   return createEngine({ store, now: () => NOW, newId: (prefix) => `${prefix}-n${++sequence}` });
 }
 
-describe('the real app, with nothing connected', () => {
-  it('opens empty, as the person\'s own data and not the sample', async () => {
+describe('o app de verdade, sem nada conectado', () => {
+  it('abre vazio, com os dados da própria pessoa e não os de exemplo', async () => {
     const engine = await open();
     const snapshot = engine.getSnapshot();
     expect(snapshot.isSampleData).toBe(false);
@@ -28,7 +28,7 @@ describe('the real app, with nothing connected', () => {
     expect(snapshot.connections.every((connection) => connection.status !== 'connected')).toBe(true);
   });
 
-  it('keeps a request, turns it into a task, takes a follow-up and remembers where the person stopped', async () => {
+  it('guarda um pedido, transforma em tarefa, recebe uma pendência e lembra onde a pessoa parou', async () => {
     const store = createMemoryStore();
     const engine = await open(store);
     let seen = 0;
@@ -48,19 +48,19 @@ describe('the real app, with nothing connected', () => {
     const { tasks, inbox, pending } = engine.getSnapshot();
     expect(inbox).toEqual([]);
     expect(tasks[0]).toMatchObject({ stage: 'doing', stoppedAt: { note: 'Falta revisar o texto em inglês.' } });
-    // No folders connection: starting creates no branch, whatever was asked.
+    // Sem a conexão com as pastas: começar não cria branch, seja o que for que se pediu.
     expect(tasks[0]!.repositories).toEqual([]);
     expect(pending[0]).toMatchObject({ id: later.id, taskId: task.id, doneAt: NOW.toISOString() });
     expect(seen).toBeGreaterThanOrEqual(7);
 
-    // And all of it is what a new start of the app finds.
+    // E tudo isso é o que o app encontra ao abrir de novo.
     await engine.flush();
     const again = await open(store);
     expect(again.getSnapshot().tasks).toEqual(tasks);
     expect(again.getSnapshot().pending).toEqual(pending);
   });
 
-  it('undoes "it is a follow-up" exactly: the request is back in the inbox as it was', async () => {
+  it('desfaz "É pendência de…" com exatidão: o pedido volta para a Caixa de entrada como estava', async () => {
     const engine = await open();
     const first = await engine.addInboxItem({ text: 'Primeiro pedido.', source: 'other' });
     const task = await engine.convertInboxItem(first.id, { title: 'Primeiro', summary: '', acceptance: [] });
@@ -73,17 +73,17 @@ describe('the real app, with nothing connected', () => {
     expect(engine.getSnapshot().pending).toEqual([]);
   });
 
-  it('refuses what needs a connection, and says which', async () => {
+  it('recusa o que precisa de uma conexão, e diz qual', async () => {
     const engine = await open();
     await expect(engine.promote({ taskId: 't-1', environment: 'hml' })).rejects.toBeInstanceOf(NotAvailableError);
     await expect(engine.requestReview('t-1')).rejects.toThrow(/requestReview/);
-    // Cards need Azure.
+    // Cards precisam do Azure.
     await expect(engine.previewCard('t-1')).rejects.toBeInstanceOf(NotAvailableError);
     await expect(engine.createCard('t-1')).rejects.toBeInstanceOf(NotAvailableError);
     await expect(engine.runPipeline({ pipelineId: 'p', branch: 'b', upToStageId: 's' })).rejects.toBeInstanceOf(NotAvailableError);
   });
 
-  it('writes once for a burst of changes, never two writes at the same time, and the last picture wins', async () => {
+  it('escreve uma vez para uma rajada de mudanças, nunca duas escritas ao mesmo tempo, e o último retrato vence', async () => {
     let running = 0;
     let most = 0;
     const kept: number[] = [];
@@ -105,7 +105,7 @@ describe('the real app, with nothing connected', () => {
     expect(kept.length).toBeLessThan(20);
   });
 
-  it('tells the person when keeping fails, and keeps working', async () => {
+  it('avisa a pessoa quando não consegue guardar, e continua funcionando', async () => {
     const failures: unknown[] = [];
     const broken: Store = {
       load: async () => ({ state: emptyState(), problems: [] }),
@@ -120,7 +120,7 @@ describe('the real app, with nothing connected', () => {
     expect(engine.getSnapshot().inbox).toHaveLength(1);
   });
 
-  it('shows a problem with the app until it is gone, without writing anything for it', async () => {
+  it('mostra um problema do app até ele sumir, sem escrever nada por causa dele', async () => {
     const store: MemoryStore = createMemoryStore();
     const engine = await open(store);
     engine.setProblem({ kind: 'shortcut-taken', shortcut: 'pick' }, true);
@@ -132,19 +132,19 @@ describe('the real app, with nothing connected', () => {
     expect(store.saves).toBe(0);
   });
 
-  it('starts with what the store found wrong when reading', async () => {
+  it('começa com o que o armazenamento achou de errado ao ler', async () => {
     const store: Store = { load: async () => ({ state: emptyState(), problems: [{ kind: 'data-restored' }] }), save: async () => undefined };
     expect((await open(store)).getSnapshot().problems).toEqual([{ kind: 'data-restored' }]);
   });
 });
 
-describe('what is kept on disk', () => {
-  it('reads back exactly what it wrote', () => {
+describe('o que fica guardado no disco', () => {
+  it('lê de volta exatamente o que escreveu', () => {
     const sample = toPersisted(buildSampleSnapshot(NOW));
     expect(migrate(JSON.parse(JSON.stringify(sample)))).toEqual(sample);
   });
 
-  it('forgives what is missing or cut short, and drops what makes no sense', () => {
+  it('perdoa o que falta ou veio cortado, e descarta o que não faz sentido', () => {
     const state = migrate({
       version: 1,
       tasks: [{ id: 't-1', title: 'Só o título' }, { id: 't-2' }, 'lixo', null],
@@ -175,7 +175,7 @@ describe('what is kept on disk', () => {
     expect(state.systems).toEqual([]);
   });
 
-  it('keeps where a task came from, what the app was doing with a request, and Automático', () => {
+  it('guarda de onde veio uma tarefa, o que o app estava fazendo com um pedido, e o Automático', () => {
     const sample = buildSampleSnapshot(NOW);
     const picture = {
       ...sample,
@@ -210,7 +210,7 @@ describe('what is kept on disk', () => {
     expect(back.tasks[0]!.origin).toEqual(picture.tasks[0]!.origin);
   });
 
-  it('opens a file from 0.4 with Automático off and nothing under way', () => {
+  it('abre um arquivo da 0.4 com o Automático desligado e nada em andamento', () => {
     const state = migrate({
       version: 2,
       tasks: [{ id: 't-1', title: 'Antiga' }],
@@ -225,7 +225,7 @@ describe('what is kept on disk', () => {
     expect(state.aiUsage).toEqual({ month: '2026-11', used: 12 });
   });
 
-  it('drops an origin without its request, and a step it does not know', () => {
+  it('descarta uma origem sem o pedido dela, e um passo que não conhece', () => {
     const state = migrate({
       version: 3,
       tasks: [
@@ -248,7 +248,7 @@ describe('what is kept on disk', () => {
     expect(state.inbox[1]!.auto).toEqual({ step: 'queued', trigger: 'click', attempts: 0, at: new Date(0).toISOString() });
   });
 
-  it('keeps the prints of requests, follow-ups and of the requests tasks came from', () => {
+  it('guarda os prints dos pedidos, das pendências e dos pedidos de onde vieram as tarefas', () => {
     const sample = buildSampleSnapshot(NOW);
     const image = (name: string) => [{ src: `harness-img://anexos/${name}.png`, width: 1, height: 1 }];
     const used = imagesInUse({
@@ -262,14 +262,14 @@ describe('what is kept on disk', () => {
     expect([...used].sort()).toEqual(['harness-img://anexos/pedido.png', 'harness-img://anexos/pendencia.png', 'harness-img://anexos/tarefa.png']);
   });
 
-  it('refuses a file that is not its own, or that a newer app wrote', () => {
+  it('recusa um arquivo que não é dele, ou que um app mais novo escreveu', () => {
     expect(() => migrate(null)).toThrow();
     expect(() => migrate([1, 2, 3])).toThrow();
     expect(() => migrate({ tasks: [] })).toThrow(/not a Harness data file/);
     expect(() => migrate({ version: STATE_VERSION + 1, tasks: [] })).toThrow(/newer version/);
   });
 
-  it('describes a start with nothing connected: no pipelines, no agents, Teams by copy and paste', () => {
+  it('descreve um começo sem nada conectado: sem pipelines, sem agentes, Teams por copiar e colar', () => {
     const snapshot = toSnapshot(emptyState());
     expect(snapshot.pipelines).toEqual([]);
     expect(snapshot.connections.find((connection) => connection.id === 'teams')?.status).toBe('manual');

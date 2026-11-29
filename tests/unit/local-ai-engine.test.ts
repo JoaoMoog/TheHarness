@@ -10,9 +10,9 @@ import { meaningFor } from '../../src/shared/engine/meaning';
 import type { LocalAiService, VoiceService } from '../../src/shared/engine/services';
 
 /**
- * The local AI as the screens see it, with a scripted service in place of the
- * main process: what is on the computer, "Escolher arquivos" with its
- * progress, stopping, freeing the disk and "Testar".
+ * A IA local como as telas a veem, com um serviço de mentira no lugar do
+ * processo principal: o que está no computador, "Escolher arquivos" com o
+ * progresso, parar, liberar o disco e "Testar".
  */
 
 const READY: LocalAiModel = { model: { name: 'Qwen3.5 4B', bytes: 2_740_937_888, from: 'chosen' } };
@@ -68,8 +68,8 @@ function scripted(overrides: Partial<LocalAiService> = {}): LocalAiService & { h
   };
 }
 
-describe('the local AI, as the screens see it', () => {
-  it('shows what is on the computer, the progress of a choice and what came of it', async () => {
+describe('a IA local, como as telas a veem', () => {
+  it('mostra o que está no computador, o progresso de uma escolha e o que saiu dela', async () => {
     const service = scripted();
     const { actions, now, seen } = host(service);
     await actions.refresh();
@@ -82,7 +82,7 @@ describe('the local AI, as the screens see it', () => {
     expect(now().localAi?.gardener).toEqual(READY);
   });
 
-  it('keeps the last "Testar" with its model, and forgets it when the model goes', async () => {
+  it('guarda o último "Testar" com o modelo, e o esquece quando o modelo sai', async () => {
     const service = scripted();
     service.here.gardener = READY;
     const { actions, now } = host(service);
@@ -99,7 +99,7 @@ describe('the local AI, as the screens see it', () => {
     expect(now().localAi?.search.test).toMatchObject({ perSecond: 9 });
   });
 
-  it('"Testar" also measures the voice, in its own process, once its model is there', async () => {
+  it('"Testar" também mede a voz, no processo à parte dela, quando o modelo dela está lá', async () => {
     const service = scripted();
     const tested: string[] = [];
     const voice: VoiceService = {
@@ -116,7 +116,7 @@ describe('the local AI, as the screens see it', () => {
     const { actions, now } = host(service, voice);
     await actions.refresh();
     await actions.testLocalAi();
-    // No speech model yet: nothing to measure.
+    // Ainda sem modelo de voz: nada para medir.
     expect(tested).toEqual([]);
     expect(now().localAi?.voice.test).toBeUndefined();
 
@@ -125,12 +125,12 @@ describe('the local AI, as the screens see it', () => {
     await actions.testLocalAi();
     expect(tested).toEqual(['voice']);
     expect(now().localAi?.voice.test).toMatchObject({ ok: true, loadSeconds: 0.4, answerSeconds: 3.1 });
-    // And it stays with its model, as the others' do.
+    // E o teste fica junto do modelo dele, como os dos outros.
     await actions.refresh();
     expect(now().localAi?.voice.test).toMatchObject({ answerSeconds: 3.1 });
   });
 
-  it('"Parar" stops a choice under way, and nothing is said to have failed', async () => {
+  it('"Parar" interrompe uma escolha em andamento, e nada aparece como falha', async () => {
     const service = scripted({
       async choose(progress, signal) {
         progress(5);
@@ -144,7 +144,7 @@ describe('the local AI, as the screens see it', () => {
     const choosing = actions.chooseLocalAiFiles();
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(now().localAi?.checking).toBe(5);
-    // One thing at a time: a "Testar" asked meanwhile does nothing.
+    // Uma coisa de cada vez: um "Testar" pedido nesse meio-tempo não faz nada.
     await actions.testLocalAi();
     expect(now().localAi?.testing).toBeUndefined();
     await actions.cancelLocalAi();
@@ -153,14 +153,14 @@ describe('the local AI, as the screens see it', () => {
     expect(now().localAi?.chosen).toBeUndefined();
   });
 
-  it('closing the window without choosing leaves the last outcome as it was', async () => {
+  it('fechar a janela sem escolher deixa o último resultado como estava', async () => {
     const service = scripted({ choose: async () => null });
     const { actions, now } = host(service);
     await actions.chooseLocalAiFiles();
     expect(now().localAi?.chosen).toBeUndefined();
   });
 
-  it('without a local AI in this app, the methods say so', async () => {
+  it('sem uma IA local neste app, os métodos dizem isso', async () => {
     const actions = localAiActions({ read: () => toSnapshot(emptyState()), write: () => undefined, services: {} });
     await actions.refresh();
     await expect(actions.chooseLocalAiFiles()).rejects.toThrow(/localAi/);
@@ -168,7 +168,7 @@ describe('the local AI, as the screens see it', () => {
   });
 });
 
-describe('the search by meaning, for the librarian', () => {
+describe('a busca por significado, para o bibliotecário', () => {
   const note = (id: string, status: BrainNote['status'] = 'active'): BrainNote => ({
     id,
     text: `nota ${id}`,
@@ -193,7 +193,7 @@ describe('the search by meaning, for the librarian', () => {
     };
   }
 
-  it('asks only when it is on, with its model here, and only about notes in use', async () => {
+  it('pergunta só quando está ligada, com o modelo dela aqui, e só sobre notas em uso', async () => {
     const asked: string[][] = [];
     const service = scripted({
       async meaning(_text, notes) {
@@ -208,7 +208,7 @@ describe('the search by meaning, for the librarian', () => {
     expect(asked).toEqual([['a']]);
   });
 
-  it('a model that fails, or finds nothing, leaves the words to do the search alone', async () => {
+  it('um modelo que falha, ou não encontra nada, deixa as palavras fazerem a busca sozinhas', async () => {
     const failing = scripted({
       async meaning() {
         throw new Error('crashed');
@@ -219,10 +219,10 @@ describe('the search by meaning, for the librarian', () => {
   });
 });
 
-describe('a model pointed at in Administração', () => {
-  it('is seen when the app opens: what is on the computer is read once the engine is there', async () => {
+describe('um modelo indicado em Administração', () => {
+  it('aparece quando o app abre: o que está no computador é lido assim que o motor está lá', async () => {
     let opened = false;
-    // As in the app, where the file Administração points to is read through the engine itself.
+    // Como no app, em que o arquivo indicado em Administração é lido pelo próprio motor.
     const service = scripted({
       async status() {
         return opened ? { search: SEARCH, gardener: READY, voice: {} } : { search: {}, gardener: {}, voice: {} };
@@ -234,12 +234,12 @@ describe('a model pointed at in Administração', () => {
     engine.dispose();
   });
 
-  it('counts at once, without opening the app again', async () => {
+  it('vale na hora, sem abrir o app de novo', async () => {
     const service = scripted();
     const engine = await createEngine({ store: createMemoryStore(emptyState()), brain: createMemoryBrainStore(), services: { localAi: service } });
     await expect.poll(() => engine.getSnapshot().localAi?.search.model?.name).toBe(SEARCH.model?.name);
     expect(engine.getSnapshot().localAi?.gardener.model).toBeUndefined();
-    // The IT team left the gardener's model in a folder, and said where.
+    // A equipe de TI deixou o modelo do jardineiro numa pasta, e disse onde.
     service.here.gardener = READY;
     await engine.setVariable('IA_LOCAL_MODELO', '/modelos/Qwen3.5-4B-Q4_K_M.gguf');
     expect(engine.getSnapshot().localAi?.gardener.model?.name).toBe(READY.model?.name);

@@ -7,8 +7,8 @@ import type { ForkWorker } from '../../src/main/local-ai/client';
 import type { LocalAiHello } from '../../src/main/local-ai/protocol';
 
 /**
- * The app's side of the local AI's process, against a stand-in process
- * (tests/fixtures/fake-local-ai.mjs) that speaks the same protocol.
+ * O lado do app no processo da IA local, contra um processo de mentira
+ * (tests/fixtures/fake-local-ai.mjs) que fala o mesmo protocolo.
  */
 
 const FAKE = join(import.meta.dirname, '..', 'fixtures', 'fake-local-ai.mjs');
@@ -44,8 +44,8 @@ const exited = (child: ChildProcess): Promise<void> =>
 
 type FakeHello = LocalAiHello & { pid: number };
 
-describe('the local AI client', () => {
-  it('starts the process once, and passes requests and answers through', async () => {
+describe('o cliente da IA local', () => {
+  it('inicia o processo uma vez só, e repassa os pedidos e as respostas', async () => {
     const client = new LocalAiClient(forkFake());
     const hello = (await client.start()) as FakeHello;
     expect(hello.engine).toBe('fake');
@@ -62,7 +62,7 @@ describe('the local AI client', () => {
     client.stop();
   });
 
-  it('sends one request at a time, in order', async () => {
+  it('envia um pedido por vez, em ordem', async () => {
     const client = new LocalAiClient(forkFake());
     const answers = await Promise.all(
       ['um', 'dois', 'três'].map((prompt) => client.request({ kind: 'ask', system: '', prompt, schema: {}, maxTokens: 8 })),
@@ -71,14 +71,14 @@ describe('the local AI client', () => {
     client.stop();
   });
 
-  it('stops a process that takes too long, and starts a new one for the next request', async () => {
+  it('para um processo que demora demais, e inicia um novo para o próximo pedido', async () => {
     const client = new LocalAiClient(forkFake(), { askMs: 300 });
     await client.request({ kind: 'load', purpose: 'gardener', modelPath: '/modelos/ia.gguf', contextSize: 1024 });
     const first = children[0]!;
     await expect(client.request({ kind: 'ask', system: '', prompt: 'slow', schema: {}, maxTokens: 8 })).rejects.toMatchObject({ problem: 'timeout' });
     await exited(first);
     expect(client.running).toBe(false);
-    // The model went with the process: whoever asks next loads it again.
+    // O modelo foi junto com o processo: quem pedir em seguida carrega de novo.
     expect(client.loaded('gardener')).toBeUndefined();
 
     const asked = await client.request({ kind: 'ask', system: '', prompt: 'de novo', schema: {}, maxTokens: 8 });
@@ -87,7 +87,7 @@ describe('the local AI client', () => {
     client.stop();
   });
 
-  it('cancelling stops the running request with its process; a waiting one just leaves', async () => {
+  it('cancelar para o pedido em andamento junto com o processo; um que esperava só sai da fila', async () => {
     const client = new LocalAiClient(forkFake());
     await client.start();
     const first = children[0]!;
@@ -105,7 +105,7 @@ describe('the local AI client', () => {
     expect(client.running).toBe(false);
   });
 
-  it('a process that stops by itself fails what was waiting, and the next request starts a new one', async () => {
+  it('um processo que para sozinho faz falhar o que esperava, e o próximo pedido inicia um novo', async () => {
     const client = new LocalAiClient(forkFake());
     await expect(client.request({ kind: 'ask', system: '', prompt: 'crash', schema: {}, maxTokens: 8 })).rejects.toMatchObject({ problem: 'crashed' });
     expect(client.problem).toMatch(/stopped by itself/);
@@ -114,7 +114,7 @@ describe('the local AI client', () => {
     client.stop();
   });
 
-  it('passes on the reason the process gives, and gives up on one that never says hello', async () => {
+  it('repassa o motivo que o processo dá, e desiste de um que nunca diz olá', async () => {
     const client = new LocalAiClient(forkFake());
     await expect(
       client.request({ kind: 'load', purpose: 'gardener', modelPath: '/modelos/broken.gguf', contextSize: 1024 }),

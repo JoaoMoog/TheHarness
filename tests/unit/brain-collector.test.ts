@@ -12,8 +12,9 @@ import { buildSampleSnapshot } from '@shared/sample/snapshot';
 import { resolveReview, restoreNote } from '@shared/state/brain';
 
 /**
- * The collector: the second brain filling itself from what happens, with the
- * code the real app runs and a pretend AI. Wednesday, 25 November 2026, 9:30.
+ * O coletor: o Cérebro se preenchendo sozinho com o que acontece, com o
+ * código que o app de verdade roda e uma IA de mentira. Quarta-feira,
+ * 25 de novembro de 2026, 9:30.
  */
 
 const NOW = new Date(2026, 10, 25, 9, 30);
@@ -36,21 +37,21 @@ const until = async (check: () => boolean, ms = 3000): Promise<void> => {
 async function open({ before, ai }: { before?: (state: PersistedState) => void; ai?: (ai: AiService) => AiService } = {}): Promise<Engine> {
   const state = toPersisted(buildSampleSnapshot(NOW), NOW);
   state.settings = { ...state.settings, automatic: true };
-  // The sample's notes, kept the way the app keeps them before it moves them to their own files.
+  // As notas do exemplo, guardadas do jeito que o app as guarda antes de passá-las para arquivos próprios.
   state.oldBrain = buildSampleSnapshot(NOW).brain;
   before?.(state);
   const fakes = createFakeServices({ delayMs: 0, projects: () => PROJECTS });
   const services: Services = { ...fakes, ai: ai ? ai(fakes.ai!) : fakes.ai };
   let sequence = 0;
-  // Never one of the sample's own ids (nt-1, nt-2…), as in the app.
+  // Nunca um dos ids do próprio exemplo (nt-1, nt-2…), como no app.
   return createEngine({ store: createMemoryStore(state), now: () => NOW, newId: (prefix) => `${prefix}-new-${++sequence}`, services });
 }
 
 const taskFrom = (engine: Engine, inboxId: string): Task | undefined => engine.getSnapshot().tasks.find((task) => task.origin?.request.id === inboxId);
 const learned = (engine: Engine): BrainNote[] => engine.getSnapshot().brain.filter((note) => note.id.startsWith('nt-new-'));
 
-describe('the collector', () => {
-  it('keeps a work fact a message gave, saying who said it, trusted little', async () => {
+describe('o coletor', () => {
+  it('guarda um fato de trabalho que veio numa mensagem, dizendo quem disse, com pouca confiança', async () => {
     const engine = await open();
     const item = await engine.addInboxItem(MESSAGE);
     await until(() => taskFrom(engine, item.id)?.prevalidation?.status === 'done');
@@ -70,12 +71,12 @@ describe('the collector', () => {
     });
   });
 
-  it('keeps nothing from messages when the person says not to, and nothing at all when learning is off', async () => {
+  it('não guarda nada das mensagens quando a pessoa pede que não, e nada de nada quando o aprendizado está desligado', async () => {
     const quiet = await open({ before: (state) => (state.settings = { ...state.settings, learnFromMessages: false }) });
     const item = await quiet.addInboxItem(MESSAGE);
     await until(() => taskFrom(quiet, item.id)?.prevalidation?.status === 'done');
     expect(learned(quiet).filter((note) => note.source.kind === 'message')).toEqual([]);
-    // What the code taught is still kept.
+    // O que o código ensinou continua guardado.
     expect(learned(quiet).filter((note) => note.source.kind === 'code')).toHaveLength(1);
 
     const off = await open({ before: (state) => (state.settings = { ...state.settings, learnAlone: false }) });
@@ -84,7 +85,7 @@ describe('the collector', () => {
     expect(learned(off)).toEqual([]);
   });
 
-  it('keeps what the AI found in the code, with its repository and file, and leaves out a file that is not there', async () => {
+  it('guarda o que a IA encontrou no código, com o repositório e o arquivo, e deixa de fora um arquivo que não existe', async () => {
     const engine = await open({
       ai: (ai) => ({
         ...ai,
@@ -112,7 +113,7 @@ describe('the collector', () => {
     });
   });
 
-  it('learns which system requests like this one are, when the person moves a task the AI drafted', async () => {
+  it('aprende de que sistema são pedidos como este quando a pessoa muda o sistema de uma tarefa que a IA rascunhou', async () => {
     const engine = await open();
     const item = await engine.addInboxItem({ ...MESSAGE, text: 'Aprovação de compras acima de 10 mil travou.', systemId: undefined });
     await until(() => taskFrom(engine, item.id)?.origin?.draftBy === 'ai');
@@ -125,13 +126,13 @@ describe('the collector', () => {
       systemId: other.id,
       trust: 'high',
     });
-    // A title change teaches nothing.
+    // Uma mudança de título não ensina nada.
     const before = engine.getSnapshot().brain.length;
     await engine.editTask(task.id, { title: 'Aprovação travada' });
     expect(engine.getSnapshot().brain).toHaveLength(before);
   });
 
-  it('counts a use as good until someone says "Não é isso", and "Está certo" checks the notes used', async () => {
+  it('conta um uso como bom até alguém dizer "Não é isso", e "Está certo" confirma as notas usadas', async () => {
     const engine = await open({
       before: (state) => {
         state.oldBrain = [
@@ -167,8 +168,8 @@ describe('the collector', () => {
   });
 });
 
-describe('the librarian, in the app', () => {
-  it('sends the system summary and the notes about the request, and holds back a note whose file is gone', async () => {
+describe('o bibliotecário, no app', () => {
+  it('envia o resumo do sistema e as notas sobre o pedido, e segura uma nota cujo arquivo sumiu', async () => {
     const sent: PrevalidationInput[] = [];
     const engine = await open({
       before: (state) => {
@@ -201,7 +202,7 @@ describe('the librarian, in the app', () => {
     await engine.prevalidateTask('t-4533');
     await until(() => engine.getSnapshot().tasks.find((task) => task.id === 't-4533')?.prevalidation?.status === 'done');
     const input = sent[0]!;
-    // The most trusted first; the note someone else said, not confirmed, never goes in the summary.
+    // As mais confiáveis primeiro; a nota que outra pessoa disse, sem confirmação, nunca entra no resumo.
     expect(input.notes.filter((note) => note.summary).map((note) => note.id)).toEqual(['nt-2', 'nt-4', 'nt-6']);
     expect(input.notes.find((note) => note.id === 'nt-2')?.label).toBe('onde fica · você ensinou');
     expect(input.notes.map((note) => note.id)).not.toContain('nt-gone');
@@ -210,7 +211,7 @@ describe('the librarian, in the app', () => {
   });
 });
 
-describe('what waits for the person', () => {
+describe('o que espera pela pessoa', () => {
   const at = NOW.toISOString();
   const context = () => ({ now: at, newId: (prefix: string) => `${prefix}-x` });
   const note = (id: string, extra: Partial<BrainNote> = {}): BrainNote => ({
@@ -232,7 +233,7 @@ describe('what waits for the person', () => {
     picture([note('nt-new', { status: 'review', review: { why: 'conflict', with: 'nt-old' }, trust: 'low', source: { kind: 'message', by: 'Marina' } }), note('nt-old')]);
   const statusOf = (snapshot: Snapshot): Array<[string, string, string]> => snapshot.brain.map((each) => [each.id, each.status, each.trust]);
 
-  it('settles a disagreement the way the person says', () => {
+  it('resolve uma divergência do jeito que a pessoa diz', () => {
     expect(statusOf(resolveReview(conflict(), 'nt-new', 'keep', context()))).toEqual([
       ['nt-new', 'active', 'high'],
       ['nt-old', 'replaced', 'high'],
@@ -244,14 +245,14 @@ describe('what waits for the person', () => {
     ]);
   });
 
-  it('keeps a note whose file is gone without that file, or lets it go', () => {
+  it('guarda sem aquele arquivo uma nota cujo arquivo sumiu, ou a descarta', () => {
     const gone = picture([note('nt-1', { paths: ['src/a.ts', 'src/b.ts'], status: 'review', review: { why: 'missing-path', path: 'src/a.ts' } })]);
     expect(resolveReview(gone, 'nt-1', 'keep', context()).brain[0]).toMatchObject({ status: 'active', paths: ['src/b.ts'], checkedAt: at });
     expect(resolveReview(gone, 'nt-1', 'keep', context()).brain[0]).not.toHaveProperty('review');
     expect(resolveReview(gone, 'nt-1', 'drop', context()).brain).toEqual([]);
   });
 
-  it('brings an archived or replaced note back into use', () => {
+  it('volta a usar uma nota arquivada ou substituída', () => {
     const resting = picture([note('nt-1', { status: 'archived' }), note('nt-2', { status: 'replaced', replacedBy: 'nt-3' })]);
     expect(restoreNote(resting, 'nt-1', context()).brain[0]).toMatchObject({ status: 'active', checkedAt: at });
     const back = restoreNote(resting, 'nt-2', context()).brain[1]!;

@@ -24,8 +24,8 @@ const until = async (check: () => boolean, ms = 2000): Promise<void> => {
   }
 };
 
-describe('the values in Ajustes › Administração', () => {
-  it('takes the organization however it is written, and refuses what is not an address', () => {
+describe('os valores em Ajustes › Administração', () => {
+  it('aceita a organização escrita de qualquer jeito, e recusa o que não é endereço', () => {
     for (const given of ['empresa', 'https://dev.azure.com/empresa', 'dev.azure.com/Empresa/', 'https://empresa.visualstudio.com', 'https://dev.azure.com/empresa/Projeto/_git/repo']) {
       expect(checkVariable('AZURE_DEVOPS_ORG', given)).toEqual({ value: 'https://dev.azure.com/empresa' });
     }
@@ -34,14 +34,14 @@ describe('the values in Ajustes › Administração', () => {
     expect(checkVariable('AZURE_TENANT_ID', 'A1B2C3D4-0000-4000-8000-00000000C0DE')).toEqual({ value: 'a1b2c3d4-0000-4000-8000-00000000c0de' });
     expect(checkVariable('AZURE_TENANT_ID', 'banco')).toEqual({ problem: 'not-an-id' });
     expect(checkVariable('COPILOT_LIMITE_CREDITOS', '0')).toEqual({ problem: 'not-a-number' });
-    // The AI engine refuses a ceiling under 30 credits.
+    // O motor da IA recusa um teto abaixo de 30 créditos.
     expect(checkVariable('COPILOT_LIMITE_CREDITOS', '29')).toEqual({ problem: 'not-a-number' });
     expect(checkVariable('COPILOT_LIMITE_CREDITOS', '30')).toEqual({ value: '30' });
     expect(checkVariable('AZURE_DEVOPS_PAT', 'abc')).toEqual({ problem: 'secret' });
     expect(checkVariable('QUALQUER_COISA', 'x')).toEqual({ problem: 'unknown' });
   });
 
-  it('copies only what was given and is not secret, and pastes only what it knows', () => {
+  it('copia só o que foi informado e não é segredo, e cola só o que conhece', () => {
     const variables = variablesOf(
       { AZURE_DEVOPS_ORG: { value: 'https://dev.azure.com/empresa', source: 'connect' }, COPILOT_LIMITE_CREDITOS: { value: '40', source: 'you' } },
       new Set(['AZURE_DEVOPS_PAT']),
@@ -61,7 +61,7 @@ describe('the values in Ajustes › Administração', () => {
     expect(pasted.skipped).toEqual(['AZURE_DEVOPS_PAT', 'NAO_EXISTE', 'AZURE_TENANT_ID']);
   });
 
-  it('never keeps a secret in the data file, even one written there by hand', () => {
+  it('nunca guarda um segredo no arquivo de dados, nem um escrito lá à mão', () => {
     const snapshot = connected.setSecretPresence(toSnapshot(emptyState()), 'AZURE_DEVOPS_PAT', true);
     const kept = toPersisted(snapshot);
     expect(JSON.stringify(kept)).not.toContain('AZURE_DEVOPS_PAT');
@@ -70,8 +70,8 @@ describe('the values in Ajustes › Administração', () => {
   });
 });
 
-describe('recognizing a clone on this computer', () => {
-  it('reads every way the same repository is written', () => {
+describe('reconhecendo um clone neste computador', () => {
+  it('entende todos os jeitos de escrever o mesmo repositório', () => {
     const same = [
       'https://dev.azure.com/empresa/Pagamentos%20MM/_git/portal-api',
       'https://empresa@dev.azure.com/empresa/Pagamentos MM/_git/portal-api',
@@ -83,14 +83,14 @@ describe('recognizing a clone on this computer', () => {
     for (const address of same) expect(repositoryKey(address)).toEqual({ org: 'empresa', project: 'pagamentos mm', repo: 'portal-api' });
     expect(sameRepository(same[0]!, same[4]!)).toBe(true);
     expect(sameRepository(same[0]!, 'https://dev.azure.com/empresa/Pagamentos%20MM/_git/portal-web')).toBe(false);
-    // The short form, where the repository has the project's name.
+    // A forma curta, em que o repositório tem o nome do projeto.
     expect(sameRepository('https://dev.azure.com/empresa/_git/Approver', 'https://dev.azure.com/empresa/Approver/_git/Approver')).toBe(true);
     expect(repositoryKey('https://github.com/empresa/portal-api')).toBeNull();
     expect(organizationOf(same[3]!)).toBe('https://dev.azure.com/empresa');
   });
 });
 
-describe('what goes with a request to the AI', () => {
+describe('o que vai junto com um pedido para a IA', () => {
   const note = (id: string, text: string, extra: Partial<BrainNote> = {}): BrainNote => ({
     id,
     text,
@@ -106,7 +106,7 @@ describe('what goes with a request to the AI', () => {
     ...extra,
   });
 
-  it("takes the notes about the same system and the same words, never another system's", () => {
+  it('pega as notas sobre o mesmo sistema e com as mesmas palavras, nunca as de outro sistema', () => {
     const notes = [
       note('pdf', 'O PDF do extrato é gerado no portal-api, pasta Reports.', { systemId: 'portal', repositoryIds: ['portal-api'] }),
       note('people', 'Marina é a dona do produto no Portal.'),
@@ -115,12 +115,12 @@ describe('what goes with a request to the AI', () => {
     ];
     const chosen = pickNotes(notes, { systemId: 'portal', repositoryIds: ['portal-api'], text: 'No extrato em PDF, o total precisa vir em negrito.' });
     expect(chosen.map((each) => each.id)).toEqual(['pdf']);
-    // A note for every system counts when its words match.
+    // Uma nota que vale para todo sistema conta quando as palavras combinam.
     const withPeople = pickNotes(notes, { systemId: 'portal', repositoryIds: [], text: 'A Marina pediu: dona do produto quer o total em negrito.' });
     expect(withPeople.map((each) => each.id)).toContain('people');
   });
 
-  it('keeps within the limits, the most useful first', () => {
+  it('fica dentro dos limites, as mais úteis primeiro', () => {
     const many = Array.from({ length: 12 }, (_, index) => note(`n${index}`, `Extrato em PDF: detalhe ${index}.`, { systemId: 'portal', uses: index }));
     const chosen = pickNotes(many, { systemId: 'portal', repositoryIds: [], text: 'Extrato em PDF' }, { max: 3, chars: 10_000 });
     expect(chosen.map((each) => each.id)).toEqual(['n11', 'n10', 'n9']);
@@ -128,7 +128,7 @@ describe('what goes with a request to the AI', () => {
   });
 });
 
-/** A fresh picture with Azure, the AI and the repositories available, and a host to drive the flows. */
+/** Um retrato novo com o Azure, a IA e os repositórios disponíveis, e um ambiente para conduzir os fluxos. */
 function host(services: Services, start?: Snapshot, options: { timeoutMs?: number } = {}) {
   let snapshot = start ?? toSnapshot(emptyState(), [], new Set(['azure', 'copilot', 'calendar', 'folders']), NOW);
   let sequence = 0;
@@ -137,7 +137,7 @@ function host(services: Services, start?: Snapshot, options: { timeoutMs?: numbe
     write: (next) => {
       snapshot = next;
     },
-    // Never one of the sample's own ids (nt-1, nt-2…), as in the app.
+    // Nunca um dos ids do próprio exemplo (nt-1, nt-2…), como no app.
     context: () => ({ now: NOW.toISOString(), newId: (prefix) => `${prefix}-new-${++sequence}` }),
     services,
     progressEveryMs: 0,
@@ -150,7 +150,7 @@ const fakes = (extra: Partial<Parameters<typeof createFakeServices>[0]> = {}): S
   createFakeServices({ delayMs: 0, projects: () => PROJECTS, notCloned: ['portal-conciliacao'], ...extra });
 
 describe('"Conectar"', () => {
-  it('asks for the organization when there is none, and goes through sign-in and projects when there is', async () => {
+  it('pede a organização quando não há nenhuma, e passa pelo login e pelos projetos quando há', async () => {
     const app = host(fakes());
     await app.actions.connect('azure');
     expect(app.get().connections.find((connection) => connection.id === 'azure')).toMatchObject({ status: 'attention', problem: { kind: 'org-missing' } });
@@ -159,7 +159,7 @@ describe('"Conectar"', () => {
     const azure = app.get().connections.find((connection) => connection.id === 'azure');
     expect(azure).toMatchObject({ status: 'connecting', account: 'voce@empresa.com.br', method: 'az' });
     expect(azure?.step).toMatchObject({ kind: 'choose-projects' });
-    // What the person typed is theirs; what the button found is the button's.
+    // O que a pessoa digitou é dela; o que o botão encontrou é do botão.
     expect(app.get().variables.find((variable) => variable.name === 'AZURE_DEVOPS_ORG')).toMatchObject({ value: 'https://dev.azure.com/empresa', source: 'you' });
     expect(app.get().variables.find((variable) => variable.name === 'AZURE_TENANT_ID')).toMatchObject({ source: 'connect' });
 
@@ -168,7 +168,7 @@ describe('"Conectar"', () => {
     expect(after.connections.find((connection) => connection.id === 'azure')).toMatchObject({ status: 'connected', detail: 'dev.azure.com/empresa' });
     expect(after.systems).toHaveLength(1);
     expect(after.systems[0]).toMatchObject({ name: 'Pagamentos MM', aiAllowed: false, cards: { azureProject: 'Pagamentos MM', board: 'Pagamentos MM' } });
-    // The repositories were looked for on the computer: all but the one that is not cloned.
+    // Os repositórios foram procurados no computador: todos, menos o que não está clonado.
     const repositories = after.repositories.filter((repository) => after.systems[0]!.repositoryIds.includes(repository.id));
     expect(repositories.map((repository) => [repository.name, Boolean(repository.localPath)])).toEqual([
       ['portal-api', true],
@@ -179,7 +179,7 @@ describe('"Conectar"', () => {
     expect(after.connections.find((connection) => connection.id === 'folders')).toMatchObject({ status: 'connected' });
     expect(variableValue(after.variables, 'PASTA_REPOSITORIOS')).toBe('D:\\projetos');
 
-    // Connecting again leaves the system as the person set it up.
+    // Conectar de novo deixa o sistema como a pessoa o configurou.
     app.set(connected.setVariables(app.get(), {}, 'you'));
     await app.actions.connect('azure');
     expect(app.get().connections.find((connection) => connection.id === 'azure')?.step).toMatchObject({
@@ -188,7 +188,7 @@ describe('"Conectar"', () => {
     });
   });
 
-  it("shows GitHub's sign-in, or a code when asked for one, and says plainly what went wrong", async () => {
+  it('mostra o login do GitHub, ou um código quando pedem, e diz com clareza o que deu errado', async () => {
     const app = host(createFakeServices({ delayMs: 20, projects: () => PROJECTS }));
     const copilot = () => app.get().connections.find((connection) => connection.id === 'copilot');
     const connecting = app.actions.connect('copilot');
@@ -207,7 +207,7 @@ describe('"Conectar"', () => {
     expect(blocked.get().connections.find((connection) => connection.id === 'copilot')).toMatchObject({ status: 'attention', problem: { kind: 'copilot-policy' } });
   });
 
-  it("connects the Microsoft 365 calendar with the IT's app, reads the meetings, and forgets them on disconnect", async () => {
+  it('conecta o calendário do Microsoft 365 com o app da TI, lê as reuniões e as esquece ao desconectar', async () => {
     const app = host(fakes());
     const calendar = () => app.get().connections.find((connection) => connection.id === 'calendar');
     await app.actions.connect('calendar');
@@ -219,7 +219,7 @@ describe('"Conectar"', () => {
     expect(calendar()).toMatchObject({ status: 'connected', account: 'voce@empresa.com.br', method: 'm365' });
     expect(app.get().variables.find((variable) => variable.name === 'M365_CLIENT_ID')).toMatchObject({ value: '7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f', source: 'you' });
     expect(app.get().meetings?.items.map((meeting) => meeting.subject)).toContain('Refinamento do backlog');
-    // The calendar connection is kept; its meetings never are.
+    // A conexão com o calendário fica guardada; as reuniões, nunca.
     const kept = toPersisted(app.get());
     expect(kept.connections).toContainEqual(expect.objectContaining({ id: 'calendar', connected: true, method: 'm365' }));
     expect(JSON.stringify(kept)).not.toContain('Refinamento');
@@ -229,7 +229,7 @@ describe('"Conectar"', () => {
     expect(app.get().meetings).toBeUndefined();
   });
 
-  it('asks for a new sign-in when the calendar stops taking the old one, and keeps what it had read', async () => {
+  it('pede um login novo quando o calendário deixa de aceitar o antigo, e mantém o que já tinha lido', async () => {
     const services = fakes();
     let refuse = false;
     const app = host({
@@ -248,12 +248,12 @@ describe('"Conectar"', () => {
     await app.actions.refreshMeetings();
     expect(app.get().connections.find((connection) => connection.id === 'calendar')).toMatchObject({ status: 'attention', problem: { kind: 'm365-login-again' } });
     expect(app.get().meetings).toBe(read);
-    // While it needs the person, nothing more is asked of Microsoft.
+    // Enquanto precisa da pessoa, nada mais é pedido à Microsoft.
     await app.actions.refreshMeetings();
     expect(app.get().meetings).toBe(read);
   });
 
-  it('stops a sign-in when asked, and leaves nothing half done', async () => {
+  it('interrompe um login quando pedem, e não deixa nada pela metade', async () => {
     const app = host(createFakeServices({ delayMs: 200, projects: () => PROJECTS }));
     const connecting = app.actions.connect('azure', { org: 'empresa' });
     await until(() => app.get().connections.find((connection) => connection.id === 'azure')?.step?.kind === 'waiting-login');
@@ -264,10 +264,10 @@ describe('"Conectar"', () => {
   });
 });
 
-describe('the pre-validation and the second brain', () => {
+describe('a pré-validação e o Cérebro', () => {
   const sample = (): Snapshot => buildSampleSnapshot(NOW);
 
-  it('reads only what the person allowed, and says why when it cannot', async () => {
+  it('lê só o que a pessoa permitiu, e diz por quê quando não pode', async () => {
     const start = sample();
     const blocked = { ...start, systems: start.systems.map((system) => ({ ...system, aiAllowed: false })) };
     const app = host(fakes(), blocked);
@@ -275,7 +275,7 @@ describe('the pre-validation and the second brain', () => {
     expect(app.get().tasks.find((task) => task.id === 't-4533')?.prevalidation).toMatchObject({ status: 'failed', problem: 'not-allowed' });
   });
 
-  it('puts the answer on the task, with the notes it used and what it cost', async () => {
+  it('põe a resposta na tarefa, com as notas que usou e o que custou', async () => {
     const app = host(fakes(), sample());
     const usedBefore = app.get().aiUsage.used;
     await app.actions.prevalidateTask('t-4533');
@@ -285,7 +285,7 @@ describe('the pre-validation and the second brain', () => {
     const run = app.get().tasks.find((task) => task.id === 't-4533')!.prevalidation!;
     expect(run.findings.map((finding) => finding.section)).toEqual(expect.arrayContaining(['where', 'changes', 'questions', 'risks']));
     expect(run.codeRead.map((code) => code.repository)).toEqual(['portal-api', 'portal-web', 'portal-conciliacao']);
-    // The note about the nightly return file matches "pagamento recusado"; the one about another system does not go.
+    // A nota sobre o arquivo de retorno noturno combina com "pagamento recusado"; a de outro sistema não vai.
     expect(run.usedNoteIds).toContain('nt-4');
     expect(run.usedNoteIds).not.toContain('nt-1');
     expect(app.get().brain.find((note) => note.id === 'nt-4')?.uses).toBe(2);
@@ -293,7 +293,7 @@ describe('the pre-validation and the second brain', () => {
     expect(app.get().tasks.find((task) => task.id === 't-4533')?.history[0]?.text).toBe('A IA pré-validou a tarefa.');
   });
 
-  it('turns a correction into a note, and the next pre-validation takes it along', async () => {
+  it('transforma uma correção em nota, e a próxima pré-validação a leva junto', async () => {
     const app = host(fakes(), sample());
     await app.actions.prevalidateTask('t-4533');
     await until(() => app.get().tasks.find((task) => task.id === 't-4533')?.prevalidation?.status === 'done');
@@ -319,7 +319,7 @@ describe('the pre-validation and the second brain', () => {
     await until(() => app.get().tasks.find((task) => task.id === 't-4533')?.prevalidation?.status === 'done');
     expect(app.get().tasks.find((task) => task.id === 't-4533')!.prevalidation!.usedNoteIds).toContain(note.id);
 
-    // Taking a correction back forgets the note.
+    // Retirar uma correção esquece a nota.
     const again = app.get().tasks.find((task) => task.id === 't-4533')!.prevalidation!.findings.find((finding) => finding.section === 'questions')!;
     await app.actions.judgeFinding('t-4533', again.id, { kind: 'answered', answer: 'Só para quem tem agendamento.' });
     const answer = app.get().brain[0]!;
@@ -328,7 +328,7 @@ describe('the pre-validation and the second brain', () => {
     expect(app.get().brain.some((each) => each.id === answer.id)).toBe(false);
   });
 
-  it('can be cancelled, gives up when it takes too long, and says when the request changed meanwhile', async () => {
+  it('pode ser cancelada, desiste quando demora demais e avisa quando o pedido mudou nesse meio-tempo', async () => {
     const slow = host(createFakeServices({ delayMs: 40, projects: () => PROJECTS }), sample());
     await slow.actions.prevalidateTask('t-4533');
     await slow.actions.cancelPrevalidation('t-4533');
@@ -351,7 +351,7 @@ describe('the pre-validation and the second brain', () => {
     await until(() => closing.get().tasks.find((task) => task.id === 't-4533')?.prevalidation?.status === 'interrupted');
   });
 
-  it('opens with nothing running: a pre-validation cut short by closing the app is said to be interrupted', async () => {
+  it('abre sem nada rodando: uma pré-validação cortada pelo fechamento do app aparece como interrompida', async () => {
     const running = { ...toPersisted(sample()) };
     running.tasks = running.tasks.map((task) =>
       task.id === 't-4533' ? { ...task, prevalidation: { runId: 'pv-x', status: 'running', startedAt: NOW.toISOString(), findings: [], usedNoteIds: [], codeRead: [] } } : task,
@@ -360,7 +360,7 @@ describe('the pre-validation and the second brain', () => {
     expect(engine.getSnapshot().tasks.find((task) => task.id === 't-4533')?.prevalidation?.status).toBe('interrupted');
   });
 
-  it('turns a failure from the AI into plain words', async () => {
+  it('transforma uma falha da IA em palavras simples', async () => {
     const policy: AiService = {
       ...createFakeServices({ delayMs: 0, projects: () => PROJECTS }).ai!,
       prevalidate: async () => {
@@ -373,7 +373,7 @@ describe('the pre-validation and the second brain', () => {
     expect(app.get().tasks.find((task) => task.id === 't-4533')?.prevalidation?.problem).toBe('policy');
   });
 
-  it('counts what the AI spent before it stopped at its ceiling', async () => {
+  it('conta o que a IA gastou antes de parar no teto', async () => {
     const ceiling: AiService = {
       ...createFakeServices({ delayMs: 0, projects: () => PROJECTS }).ai!,
       prevalidate: async () => {

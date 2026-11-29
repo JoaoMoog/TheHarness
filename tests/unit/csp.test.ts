@@ -7,12 +7,12 @@ import { IMAGE_SCHEME } from '../../src/main/images';
 vi.mock('electron', () => ({ app: {}, net: {}, protocol: {} }));
 
 /**
- * What each page of the app may load (its Content-Security-Policy), written
- * in the page itself: the app's own files, its prints and data: images.
- * Nothing that turns text into code (eval, WebAssembly), no blob:, nothing
- * from anywhere else, and no connections. On the dev server, and only there,
- * the policy also lets in Vite's own client: its connection and its blob:
- * worker.
+ * O que cada página do app pode carregar (a Content-Security-Policy dela),
+ * escrito na própria página: os arquivos do próprio app, os prints e as
+ * imagens data:. Nada que transforme texto em código (eval, WebAssembly),
+ * nada de blob:, nada de nenhum outro lugar e nenhuma conexão. No servidor
+ * de desenvolvimento, e só lá, a política também deixa entrar o cliente do
+ * próprio Vite: a conexão dele e o worker blob: dele.
  */
 
 const RENDERER = fileURLToPath(new URL('../../src/renderer/', import.meta.url));
@@ -23,12 +23,12 @@ const read = (page: string): string => readFileSync(`${RENDERER}${page}`, 'utf8'
 
 const POLICY_TAG = /<meta\b[^>]*\bhttp-equiv=["']Content-Security-Policy["'][^>]*>/gi;
 
-/** Every Content-Security-Policy a page declares. */
+/** Toda Content-Security-Policy que uma página declara. */
 function policiesIn(html: string): string[] {
   return [...html.matchAll(POLICY_TAG)].map((tag) => /\bcontent="([^"]*)"/.exec(tag[0])?.[1] ?? '');
 }
 
-/** The one policy a page declares. */
+/** A única política que uma página declara. */
 function policyOf(html: string): string {
   const [policy] = policiesIn(html);
   if (policy === undefined) throw new Error('no Content-Security-Policy');
@@ -59,12 +59,12 @@ const THE_POLICY: Directives = {
   'form-action': ["'none'"],
 };
 
-/** Where each source may appear. Whatever the expected policy says, everything stays the app's own. */
+/** Onde cada origem pode aparecer. Seja qual for a política esperada, tudo continua sendo do próprio app. */
 function allowedIn(directive: string, source: string, devServer: boolean): boolean {
   if (source === "'self'" || source === "'none'") return true;
   if (source === "'unsafe-inline'") return directive === 'style-src';
   if (source === 'data:' || source === `${IMAGE_SCHEME}:`) return directive === 'img-src';
-  // Vite's client waits for the dev server from a blob: worker; only there.
+  // O cliente do Vite espera o servidor de desenvolvimento num worker blob:; só lá.
   if (source === 'blob:') return devServer && directive === 'worker-src';
   return false;
 }
@@ -76,8 +76,8 @@ function expectOnlyTheAppsOwn(directives: Directives, { devServer = false } = {}
   expect(strays).toEqual([]);
 }
 
-describe('the pages’ Content-Security-Policy', () => {
-  it('is in each of the three pages, once, before anything it governs', () => {
+describe('a Content-Security-Policy das páginas', () => {
+  it('está em cada uma das três páginas, uma vez, antes de tudo o que ela rege', () => {
     expect(PAGES).toEqual(['index.html', 'notice.html', 'overlay.html']);
     for (const page of PAGES) {
       const html = read(page);
@@ -88,11 +88,11 @@ describe('the pages’ Content-Security-Policy', () => {
     }
   });
 
-  it('is the same on every page', () => {
+  it('é a mesma em todas as páginas', () => {
     for (const page of PAGES) expect(directivesOf(policyOf(read(page))), page).toEqual(THE_POLICY);
   });
 
-  it('never lets text become code, nor anything in from a blob: or from another place', () => {
+  it('nunca deixa texto virar código, nem deixa entrar nada de um blob: ou de outro lugar', () => {
     for (const page of PAGES) {
       const policy = policyOf(read(page));
       expect(policy, page).not.toMatch(/'unsafe-eval'|'wasm-unsafe-eval'|'unsafe-hashes'|blob:|\*/);
@@ -101,8 +101,8 @@ describe('the pages’ Content-Security-Policy', () => {
   });
 });
 
-describe('on the dev server', () => {
-  it('lets in Vite’s own client, and nothing else', () => {
+describe('no servidor de desenvolvimento', () => {
+  it('deixa entrar o cliente do próprio Vite, e nada mais', () => {
     for (const page of PAGES) {
       const served = policiesIn(forDevServer(read(page), page));
       expect(served, page).toHaveLength(1);
@@ -113,13 +113,13 @@ describe('on the dev server', () => {
     }
   });
 
-  it('changes the policy and nothing else in the page', () => {
+  it('muda a política e nada mais na página', () => {
     const html = read('index.html');
     const served = forDevServer(html, 'index.html');
     expect(served.replace(policyOf(served), '')).toBe(html.replace(policyOf(html), ''));
   });
 
-  it('refuses a page whose policy does not shut the connections and the workers', () => {
+  it('recusa uma página cuja política não fecha as conexões e os workers', () => {
     const html = read('index.html');
     expect(() => forDevServer(html.replace("connect-src 'none'; ", ''), 'index.html')).toThrow(/connect-src 'none'/);
     expect(() => forDevServer(html.replace("worker-src 'none'; ", ''), 'index.html')).toThrow(/worker-src 'none'/);
@@ -127,13 +127,13 @@ describe('on the dev server', () => {
   });
 });
 
-describe('the fonts', () => {
-  it('always become files of their own, so font-src needs only the app’s files', () => {
-    // The two smallest subsets the pages load, under the 4 KiB Vite would otherwise inline as data: URLs.
+describe('as fontes', () => {
+  it('sempre viram arquivos próprios, para que a font-src só precise dos arquivos do app', () => {
+    // Os dois menores subconjuntos das páginas, abaixo dos 4 KiB que o Vite embutiria como URLs data:.
     expect(keepFontsAsFiles('/app/node_modules/@fontsource-variable/manrope/files/manrope-cyrillic-ext-wght-normal.woff2')).toBe(false);
     expect(keepFontsAsFiles('/app/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-cyrillic-ext-wght-normal.woff2')).toBe(false);
     expect(keepFontsAsFiles('/app/fonts/Letra.TTF')).toBe(false);
-    // Anything else is left to Vite.
+    // O resto fica por conta do Vite.
     expect(keepFontsAsFiles('/app/src/renderer/src/assets/icon.png')).toBeUndefined();
   });
 });

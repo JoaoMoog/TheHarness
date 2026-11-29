@@ -28,8 +28,8 @@ const tasks = [
   task('t-local', { repositories: [{ repositoryId: 'portal-api', branch: 'feature/ajuste-rodape', unsentChanges: 0, changedFiles: 0 }] }),
 ];
 
-describe('the task a branch belongs to', () => {
-  it('reads the card numbers in a branch name, and only those', () => {
+describe('a tarefa a que uma branch pertence', () => {
+  it('lê os números de card no nome de uma branch, e só eles', () => {
     expect(cardNumbersIn('feature/4521-limite-pix')).toEqual([4521]);
     expect(cardNumbersIn('bugfix/AB#4498')).toEqual([4498]);
     expect(cardNumbersIn('users/ana/4521-ajuste')).toEqual([4521]);
@@ -37,19 +37,19 @@ describe('the task a branch belongs to', () => {
     expect(cardNumbersIn('hotfix/12345678')).toEqual([]);
   });
 
-  it('finds the task by its card number, or by the branch the app made for it', () => {
+  it('encontra a tarefa pelo número do card, ou pela branch que o app criou para ela', () => {
     expect(taskOfBranch(tasks, 'feature/4521-limite-pix')).toBe('t-4521');
     expect(taskOfBranch(tasks, 'bugfix/AB#4498')).toBe('t-4498');
     expect(taskOfBranch(tasks, 'feature/ajuste-rodape')).toBe('t-local');
   });
 
-  it('moves nothing on a guess: no card, two cards, or a finished task', () => {
+  it('não move nada no chute: sem card, com dois cards ou com uma tarefa concluída', () => {
     expect(taskOfBranch(tasks, 'develop')).toBeUndefined();
     expect(taskOfBranch(tasks, 'feature/4521-e-4498')).toBeUndefined();
     expect(taskOfBranch(tasks, 'feature/101-pronta')).toBeUndefined();
   });
 
-  it('says which tasks have their branch checked out right now', () => {
+  it('diz quais tarefas estão com a branch em checkout agora', () => {
     expect([...tasksCheckedOut(tasks, ['feature/4521-x', undefined, 'main', 'feature/ajuste-rodape'])]).toEqual(['t-4521', 't-local']);
   });
 });

@@ -3,7 +3,7 @@ import type { ConnectionStep } from '@shared/domain';
 import { ConnectError } from '@shared/engine/services';
 import type { CalendarService } from '@shared/engine/services';
 import { createM365Service, m365Problem, mayReadCalendar, meetingOf } from '../../src/main/connect/m365';
-// @ts-expect-error: a plain JavaScript stand-in.
+// @ts-expect-error: um substituto em JavaScript puro.
 import { FAKE_CLIENT_ID, FAKE_M365_ACCOUNT, FAKE_USER_CODE, graphEvent, startFakeM365 } from '../fixtures/fake-m365.mjs';
 
 interface FakeM365 {
@@ -33,7 +33,7 @@ async function setUp(fakeOptions: Record<string, unknown> = {}, clientId: string
     graph: fake.graph,
     clientId: () => clientId,
     tenant: () => undefined,
-    // The "browser": goes to Microsoft's page, which sends it back to the app's own address.
+    // O "navegador": vai à página da Microsoft, que o manda de volta ao endereço do próprio app.
     openUrl: (url) => {
       void fetch(url)
         .then((response) => response.text())
@@ -73,8 +73,8 @@ const events = [
   graphEvent({ id: 'c', subject: 'Apresentação', start: `${DAY}T17:00:00.000Z`, end: `${DAY}T17:30:00.000Z`, response: 'declined' }),
 ];
 
-describe('Microsoft 365 sign-in', () => {
-  it('signs in in the browser, with a one-off secret, coming back to this computer', async () => {
+describe('login do Microsoft 365', () => {
+  it('faz login no navegador, com um segredo de uso único, voltando para este computador', async () => {
     const { fake, service, kept, browser } = await setUp();
     const { seen, step } = steps();
     const signedIn = await service.signIn({ step, signal: new AbortController().signal });
@@ -89,7 +89,7 @@ describe('Microsoft 365 sign-in', () => {
     await expect.poll(() => browser.pages.join('')).toContain('Pronto');
   });
 
-  it('signs in with a code typed on Microsoft\'s site, asking again until it is done', async () => {
+  it('faz login com um código digitado no site da Microsoft, perguntando de novo até terminar', async () => {
     const { service, kept, waits } = await setUp({ pending: 2 });
     const { seen, step } = steps();
     const signedIn = await service.signIn({ step, signal: new AbortController().signal, deviceCode: true });
@@ -100,7 +100,7 @@ describe('Microsoft 365 sign-in', () => {
     expect(kept.value).toBeTruthy();
   });
 
-  it('says in plain words what the IT has to fix', async () => {
+  it('diz em palavras simples o que a TI precisa consertar', async () => {
     const consent = await setUp({ authorizeError: { error: 'consent_required', error_description: 'AADSTS65001: The user or administrator has not consented.' } });
     expect(await problemOf(consent.service.signIn({ step: () => undefined, signal: new AbortController().signal }))).toBe('m365-consent');
 
@@ -114,13 +114,13 @@ describe('Microsoft 365 sign-in', () => {
     expect(await problemOf(missing.service.signIn({ step: () => undefined, signal: new AbortController().signal }))).toBe('m365-app-id-missing');
   });
 
-  it('does not keep a sign-in that cannot read the calendar', async () => {
+  it('não guarda um login que não consegue ler o calendário', async () => {
     const { service, kept } = await setUp({ scopes: 'User.Read' });
     expect(await problemOf(service.signIn({ step: () => undefined, signal: new AbortController().signal, deviceCode: true }))).toBe('m365-no-calendar');
     expect(kept.value).toBeUndefined();
   });
 
-  it('stops waiting for the browser when the person cancels', async () => {
+  it('para de esperar o navegador quando a pessoa cancela', async () => {
     const fake = (await startFakeM365()) as FakeM365;
     open.push(fake);
     const service = createM365Service({
@@ -142,13 +142,13 @@ describe('Microsoft 365 sign-in', () => {
     await expect.poll(() => port).toBeGreaterThan(0);
     controller.abort();
     await expect(signingIn).rejects.toBeTruthy();
-    // The one-off address is closed again.
+    // O endereço de uso único é fechado de novo.
     await expect(fetch(`http://127.0.0.1:${port}/?state=x`)).rejects.toBeTruthy();
   });
 });
 
-describe('reading the meetings', () => {
-  it('reads every page, waits when Graph asks to, and keeps only what the app needs', async () => {
+describe('lendo as reuniões', () => {
+  it('lê todas as páginas, espera quando o Graph pede e guarda só o que o app precisa', async () => {
     const { fake, service } = await setUp({ meetings: events, pageSize: 2, waitOnce: true, pending: 0 });
     await service.signIn({ step: () => undefined, signal: new AbortController().signal, deviceCode: true });
     const meetings = await service.meetings({ from: `${DAY}T03:00:00.000Z`, to: '2026-11-28T03:00:00.000Z' });
@@ -167,19 +167,19 @@ describe('reading the meetings', () => {
     expect(meetings[1]?.showAs).toBe('tentative');
     expect(meetings[2]?.declined).toBe(true);
     const views = fake.requests.filter((each) => each.what === 'calendarView');
-    expect(views).toHaveLength(3); // asked to wait once, then two pages
+    expect(views).toHaveLength(3); // pediu para esperar uma vez, depois duas páginas
     expect(views[0]?.prefer).toBe('outlook.timezone="UTC"');
     expect(views[0]?.start).toBe(`${DAY}T03:00:00.000Z`);
   });
 
-  it('renews the key by itself when it stops working, and asks for a new sign-in when that is gone', async () => {
+  it('renova a chave sozinho quando ela para de funcionar, e pede um login novo quando isso acaba', async () => {
     const { fake, service, kept } = await setUp({ meetings: events, pending: 0 });
     await service.signIn({ step: () => undefined, signal: new AbortController().signal, deviceCode: true });
     const first = kept.value;
 
     fake.expireAccess();
     expect(await service.meetings({ from: `${DAY}T03:00:00.000Z`, to: '2026-11-28T03:00:00.000Z' })).toHaveLength(3);
-    expect(kept.value).not.toBe(first); // the renewable sign-in is handed out anew each time
+    expect(kept.value).not.toBe(first); // o login renovável é entregue de novo a cada vez
 
     fake.expireAccess();
     fake.revoke();
@@ -188,8 +188,8 @@ describe('reading the meetings', () => {
   });
 });
 
-describe('what Microsoft says, in the app\'s words', () => {
-  it('names the problem from the AADSTS number or the OAuth word', () => {
+describe('o que a Microsoft diz, com as palavras do app', () => {
+  it('dá nome ao problema pelo número AADSTS ou pela palavra do OAuth', () => {
     expect(m365Problem({ error: 'invalid_request', error_codes: [90094] })).toBe('m365-consent');
     expect(m365Problem({ error: 'unauthorized_client', error_description: 'AADSTS700016: Application with identifier was not found.' })).toBe('m365-app-unknown');
     expect(m365Problem({ error: 'interaction_required', error_description: 'AADSTS53003: Access has been blocked by Conditional Access policies.' })).toBe('m365-blocked');
@@ -198,7 +198,7 @@ describe('what Microsoft says, in the app\'s words', () => {
     expect(m365Problem({ error: 'server_error' })).toBe('unexpected');
   });
 
-  it('reads the meetings Graph writes, and leaves out what it cannot read', () => {
+  it('lê as reuniões que o Graph escreve, e deixa de fora o que não consegue ler', () => {
     expect(meetingOf({ id: 'x', subject: ' Daily ', start: { dateTime: '2026-11-25T12:30:00.0000000', timeZone: 'UTC' }, end: { dateTime: '2026-11-25T12:45:00.0000000', timeZone: 'UTC' }, showAs: 'workingElsewhere', isAllDay: false })).toMatchObject({
       subject: 'Daily',
       start: '2026-11-25T12:30:00.000Z',
@@ -208,7 +208,7 @@ describe('what Microsoft says, in the app\'s words', () => {
     expect(meetingOf({ id: 'z', start: { dateTime: '2026-11-25T13:00:00' }, end: { dateTime: '2026-11-25T12:00:00' } })).toBeNull();
   });
 
-  it('knows whether the sign-in may read the calendar', () => {
+  it('sabe se o login pode ler o calendário', () => {
     expect(mayReadCalendar({ scope: 'https://graph.microsoft.com/Calendars.Read openid profile' })).toBe(true);
     expect(mayReadCalendar({ scope: 'https://graph.microsoft.com/User.Read openid' })).toBe(false);
     expect(mayReadCalendar({ scope: 'openid profile offline_access' })).toBe(true);

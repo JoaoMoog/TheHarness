@@ -8,14 +8,14 @@ import { buildSampleSnapshot } from '@shared/sample/snapshot';
 const everything = Object.fromEntries(Object.keys(NO_FEATURES).map((id) => [id, true])) as Record<FeatureId, boolean>;
 const connected = (...ids: Connection['id'][]): Connection[] => ids.map((id) => ({ id, status: 'connected', detail: '' }));
 
-describe('what the app offers', () => {
-  it('shows the whole design in the sample, and nothing that needs a connection in a fresh app', () => {
+describe('o que o app oferece', () => {
+  it('mostra no exemplo tudo o que foi desenhado, e nada que precise de conexão num app novo', () => {
     expect(buildSampleSnapshot(new Date(2026, 10, 25)).features).toEqual(ALL_FEATURES);
     expect(toSnapshot(emptyState()).features).toEqual(NO_FEATURES);
   });
 
-  it('turns a feature on only when what it needs is connected and the app knows how to do it', () => {
-    // Connected: this version reads Azure and the person's cards (and moves them), finds the clones, and lets the AI organize requests and read the code.
+  it('liga um recurso só quando o que ele precisa está conectado e o app sabe fazê-lo', () => {
+    // Conectado: esta versão lê o Azure e os cards da pessoa (e os move), encontra os clones e deixa a IA organizar pedidos e ler o código.
     expect(featuresOf(connected('azure', 'copilot', 'folders'))).toEqual({
       ...NO_FEATURES,
       azure: true,
@@ -29,15 +29,15 @@ describe('what the app offers', () => {
       cardsMove: true,
     });
     expect(featuresOf([], IMPLEMENTED)).toEqual(NO_FEATURES);
-    // Implemented, and connected: on.
+    // Feito e conectado: ligado.
     expect(featuresOf(connected('copilot', 'folders'), everything)).toMatchObject({ ai: true, prevalidate: true, azure: false, cards: false });
-    // The AI reading the code needs the code on this computer too.
+    // A IA lendo o código precisa também do código neste computador.
     expect(featuresOf(connected('copilot'), everything)).toMatchObject({ ai: true, prevalidate: false, review: false });
-    // A connection that needs attention is not a connection.
+    // Uma conexão que precisa de atenção não é conexão.
     expect(featuresOf([{ id: 'azure', status: 'attention' }], everything).azure).toBe(false);
   });
 
-  it('keeps the places that need pipelines or agents away until they work', () => {
+  it('deixa de fora os lugares que precisam de pipelines ou agentes até eles funcionarem', () => {
     expect(isScreenAvailable('promotions', NO_FEATURES)).toBe(false);
     expect(isScreenAvailable('pipelines', NO_FEATURES)).toBe(false);
     expect(isScreenAvailable('agents', { ...NO_FEATURES, ai: true })).toBe(false);

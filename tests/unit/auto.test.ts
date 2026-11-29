@@ -16,9 +16,9 @@ import * as auto from '@shared/state/auto';
 import { t } from '@shared/textos';
 
 /**
- * Automático: what arrives becomes a task with no click, with the same code
- * the real app runs, a pretend AI and data kept in memory. Wednesday,
- * 25 November 2026, 9:30.
+ * Automático: o que chega vira tarefa sem nenhum clique, com o mesmo código
+ * que o app de verdade roda, uma IA de mentira e dados guardados na memória.
+ * Quarta-feira, 25 de novembro de 2026, 9:30.
  */
 
 const NOW = new Date(2026, 10, 25, 9, 30);
@@ -39,12 +39,12 @@ const until = async (check: () => boolean, ms = 3000): Promise<void> => {
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
 };
-/** Long enough for anything that would happen to have happened. */
+/** Tempo bastante para que tudo o que fosse acontecer já tenha acontecido. */
 const settle = (ms = 40): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 type Ai = AiService;
 
-/** An AI that counts what it is asked, and how many readings it does at the same time. */
+/** Uma IA que conta o que lhe pedem e quantas leituras faz ao mesmo tempo. */
 function counted(ai: Ai) {
   const count = { organize: 0, prevalidate: 0, organizing: 0, reading: 0, mostOrganizing: 0, mostReading: 0 };
   const wrapped: Ai = {
@@ -73,15 +73,15 @@ function counted(ai: Ai) {
 
 interface Start {
   automatic?: boolean;
-  /** How long each pretend step of the AI takes. */
+  /** Quanto tempo leva cada passo de mentira da IA. */
   delayMs?: number;
-  /** Changes the AI; `null` for none at all. */
+  /** Muda a IA; `null` para nenhuma. */
   ai?: ((ai: Ai) => Ai) | null;
-  /** Changes what was on disk before the app opened. */
+  /** Muda o que estava no disco antes de o app abrir. */
   before?: (state: PersistedState) => void;
 }
 
-/** The app opening on the sample data, with Automático on unless said. */
+/** O app abrindo com os dados de exemplo, com o Automático ligado, a não ser que se diga outra coisa. */
 async function open({ automatic = true, delayMs = 0, ai, before }: Start = {}): Promise<Engine> {
   const state = toPersisted(buildSampleSnapshot(NOW), NOW);
   state.settings = { ...state.settings, automatic };
@@ -96,8 +96,8 @@ const taskFrom = (engine: Engine, inboxId: string): Task | undefined => engine.g
 const requestOf = (engine: Engine, inboxId: string): InboxItem | undefined => engine.getSnapshot().inbox.find((item) => item.id === inboxId);
 const statusOf = (engine: Engine, taskId: string): string | undefined => engine.getSnapshot().tasks.find((task) => task.id === taskId)?.prevalidation?.status;
 
-describe('Automático, off', () => {
-  it('does nothing: what arrives waits in the inbox, and the AI is not asked', async () => {
+describe('Automático, desligado', () => {
+  it('não faz nada: o que chega espera na Caixa de entrada, e a IA não é consultada', async () => {
     const { count, ai } = counted(createFakeServices({ delayMs: 0, projects: () => PROJECTS }).ai!);
     const engine = await open({ automatic: false, ai: () => ai });
     const item = await engine.addInboxItem({ ...REQUEST, images: [PRINT] });
@@ -108,8 +108,8 @@ describe('Automático, off', () => {
   });
 });
 
-describe('Automático, on', () => {
-  it('turns a new request into a task the AI wrote, keeps its prints, and reads its code', async () => {
+describe('Automático, ligado', () => {
+  it('transforma um pedido novo numa tarefa escrita pela IA, guarda os prints e lê o código dela', async () => {
     const engine = await open();
     const seen = new Set<string>();
     engine.subscribe(() => {
@@ -129,18 +129,18 @@ describe('Automático, on', () => {
       origin: { draftBy: 'ai', automatic: true, request: { id: item.id, text: REQUEST.text, images: [PRINT], messageIds: ['1001', '1002'] } },
     });
     expect(task.origin?.waiting).toBeUndefined();
-    // The newest first: the first thing that happened to it is at the end.
+    // O mais novo primeiro: a primeira coisa que aconteceu com ela fica no fim.
     expect(task.history.at(-1)?.text).toBe(t.auto.createdBy('Marina Duarte'));
-    // It waited in line before it was read, and Automático's reading is marked as such.
+    // Ela esperou na fila antes de ser lida, e a leitura do Automático fica marcada como tal.
     expect([...seen]).toEqual(expect.arrayContaining(['queued', 'running', 'done']));
     expect(task.prevalidation).toMatchObject({ automatic: true, status: 'done' });
-    // Reading the request (under a credit) and the code count for the day, and for the month.
+    // A leitura do pedido (menos de um crédito) e a do código contam para o dia e para o mês.
     const spent = 1 + task.prevalidation!.credits!;
     expect(snapshot.aiUsage.automatic).toEqual({ day: TODAY, used: spent });
     expect(snapshot.aiUsage.used).toBe(buildSampleSnapshot(NOW).aiUsage.used + spent);
   });
 
-  it('files a message about a task under way as a follow-up of it', async () => {
+  it('arquiva uma mensagem sobre uma tarefa em andamento como pendência dela', async () => {
     const engine = await open();
     const item = await engine.addInboxItem({ text: 'Na aprovação em lote, o botão precisa pedir confirmação antes.', from: 'Carlos Lima', source: 'teams' });
     await until(() => engine.getSnapshot().pending.some((pending) => pending.id === item.id));
@@ -149,7 +149,7 @@ describe('Automático, on', () => {
     expect(taskFrom(engine, item.id)).toBeUndefined();
   });
 
-  it('leaves what is not a request in the inbox, saying why', async () => {
+  it('deixa na Caixa de entrada o que não é pedido, dizendo por quê', async () => {
     const engine = await open();
     const item = await engine.addInboxItem({ text: 'Obrigado!', from: 'Marina Duarte', source: 'teams' });
     await until(() => requestOf(engine, item.id)?.auto?.step === 'not-a-request');
@@ -157,7 +157,7 @@ describe('Automático, on', () => {
     expect(taskFrom(engine, item.id)).toBeUndefined();
   });
 
-  it('writes the task with simple rules when the AI cannot answer, or is not there', async () => {
+  it('escreve a tarefa com regras simples quando a IA não consegue responder, ou quando não há IA', async () => {
     const offline = await open({
       ai: (ai) => ({
         ...ai,
@@ -174,12 +174,12 @@ describe('Automático, on', () => {
     const without = await open({ ai: null });
     const alone = await without.addInboxItem(REQUEST);
     await until(() => Boolean(taskFrom(without, alone.id)));
-    // Without the AI, nobody reads the code; the task says so.
+    // Sem a IA, ninguém lê o código; a tarefa diz isso.
     expect(taskFrom(without, alone.id)).toMatchObject({ origin: { draftBy: 'rules', waiting: 'ai-off' } });
     expect(taskFrom(without, alone.id)?.prevalidation).toBeUndefined();
   });
 
-  it('pauses when the Copilot connection needs the person, and goes on when it is back', async () => {
+  it('pausa quando a conexão com o Copilot precisa da pessoa, e continua quando ela volta', async () => {
     let refuse = true;
     const engine = await open({
       ai: (ai) => ({
@@ -193,11 +193,11 @@ describe('Automático, on', () => {
     const item = await engine.addInboxItem(REQUEST);
     await until(() => engine.getSnapshot().connections.find((connection) => connection.id === 'copilot')?.status === 'attention');
     await settle();
-    // The request waits for the AI, instead of being written with the simple rules.
+    // O pedido espera pela IA, em vez de ser escrito com as regras simples.
     expect(requestOf(engine, item.id)?.auto).toMatchObject({ step: 'queued', attempts: 0 });
     expect(taskFrom(engine, item.id)).toBeUndefined();
     expect(aiPaused(engine.getSnapshot())).toBe(true);
-    // What arrives in the meantime waits too.
+    // O que chega nesse meio-tempo também espera.
     const second = await engine.addInboxItem({ ...REQUEST, text: 'O extrato em PDF não abre no celular.' });
     await settle();
     expect(requestOf(engine, second.id)?.auto?.step).toBe('queued');
@@ -208,7 +208,7 @@ describe('Automático, on', () => {
     expect(taskFrom(engine, item.id)?.origin?.draftBy).toBe('ai');
   });
 
-  it('reads one request at a time, and the code of one task at a time', async () => {
+  it('lê um pedido por vez, e o código de uma tarefa por vez', async () => {
     const tracked = counted(createFakeServices({ delayMs: 15, projects: () => PROJECTS }).ai!);
     const engine = await open({
       delayMs: 15,
@@ -224,13 +224,13 @@ describe('Automático, on', () => {
     );
     await until(() => items.every((item) => taskFrom(engine, item.id)?.prevalidation?.status === 'done'), 8000);
     expect(tracked.count).toMatchObject({ organize: 3, prevalidate: 3, mostOrganizing: 1, mostReading: 1 });
-    // Oldest first.
+    // O mais antigo primeiro.
     const order = items.map((item) => taskFrom(engine, item.id)!.prevalidation!.finishedAt!);
     expect([...order].sort()).toEqual(order);
   });
 
-  it("keeps to the day's limit: the code waits for a click, and past it the rules write the task", async () => {
-    // 40 left: enough to read a request (30), not to read code (50).
+  it('respeita o limite do dia: o código espera um clique, e passado o limite as regras escrevem a tarefa', async () => {
+    // Sobram 40: dá para ler um pedido (30), não para ler código (50).
     const tight = await open({
       before: (state) => {
         state.variables = { ...state.variables, COPILOT_LIMITE_DIA: { value: '60', source: 'you' } };
@@ -243,7 +243,7 @@ describe('Automático, on', () => {
     expect(taskFrom(tight, item.id)).toMatchObject({ origin: { draftBy: 'ai', waiting: 'daily-limit' } });
     expect(taskFrom(tight, item.id)?.prevalidation).toBeUndefined();
 
-    // 25 left: not even reading a request fits.
+    // Sobram 25: não cabe nem a leitura de um pedido.
     const spent = await open({
       before: (state) => {
         state.aiUsage = { ...state.aiUsage, automatic: { day: TODAY, used: 75 } };
@@ -254,13 +254,13 @@ describe('Automático, on', () => {
     expect(taskFrom(spent, late.id)).toMatchObject({ origin: { draftBy: 'rules', waiting: 'daily-limit' } });
     expect(spent.getSnapshot().aiUsage.automatic).toEqual({ day: TODAY, used: 75 });
 
-    // A click is the person asking: it does not count against Automático's day.
+    // Um clique é a pessoa pedindo: não conta no dia do Automático.
     const clicked = await spent.makeTask('in-2');
     expect(clicked?.origin).toMatchObject({ draftBy: 'ai', automatic: false });
     await until(() => statusOf(spent, clicked!.id) === 'done');
     expect(spent.getSnapshot().aiUsage.automatic).toEqual({ day: TODAY, used: 75 });
 
-    // Yesterday's spending is yesterday's.
+    // O gasto de ontem fica com ontem.
     const nextDay = await open({
       before: (state) => {
         state.aiUsage = { ...state.aiUsage, automatic: { day: '2026-11-24', used: 100 } };
@@ -270,7 +270,7 @@ describe('Automático, on', () => {
     await until(() => statusOf(nextDay, taskFrom(nextDay, fresh.id)?.id ?? '') === 'done');
   });
 
-  it('when it is turned off, lets go of what only waited in line; what started goes on', async () => {
+  it('quando é desligado, solta o que só esperava na fila; o que já começou continua', async () => {
     const engine = await open({ delayMs: 20 });
     const first = await engine.addInboxItem(REQUEST);
     const second = await engine.addInboxItem({ ...REQUEST, text: 'O boleto sai com a data errada.' });
@@ -279,7 +279,7 @@ describe('Automático, on', () => {
     await settle();
     expect(requestOf(engine, second.id)?.auto).toBeUndefined();
     await until(() => Boolean(taskFrom(engine, first.id)));
-    // The task it was making is made, but its code waits for the person.
+    // A tarefa que ele estava criando fica pronta, mas o código dela espera pela pessoa.
     await settle(80);
     expect(taskFrom(engine, first.id)?.prevalidation).toBeUndefined();
     expect(requestOf(engine, second.id)?.auto).toBeUndefined();
@@ -287,10 +287,10 @@ describe('Automático, on', () => {
   });
 });
 
-describe('after the app opens again', () => {
+describe('depois que o app abre de novo', () => {
   const at = NOW.toISOString();
 
-  it('picks up what was in line, gives up on what failed twice, and never repeats what the person had asked for', async () => {
+  it('retoma o que estava na fila, desiste do que falhou duas vezes e nunca repete o que a pessoa tinha pedido', async () => {
     const { count, ai } = counted(createFakeServices({ delayMs: 0, projects: () => PROJECTS }).ai!);
     const engine = await open({
       ai: () => ai,
@@ -312,11 +312,11 @@ describe('after the app opens again', () => {
     expect(taskFrom(engine, 'in-3')?.origin).toMatchObject({ automatic: true, draftBy: 'ai' });
     expect(requestOf(engine, 'in-2')?.auto).toMatchObject({ step: 'failed', why: t.auto.failed });
     expect(requestOf(engine, 'in-1')?.auto).toBeUndefined();
-    // Only the one in line was read again.
+    // Só o que estava na fila foi lido de novo.
     expect(count.organize).toBe(1);
   });
 
-  it('with Automático off, nothing waits in line', async () => {
+  it('com o Automático desligado, nada espera na fila', async () => {
     const engine = await open({
       automatic: false,
       before: (state) => {
@@ -334,19 +334,19 @@ describe('after the app opens again', () => {
   });
 });
 
-describe('"Virar tarefa", one click', () => {
-  it('writes the task with the AI and reads its code at once, with Automático off too', async () => {
+describe('"Virar tarefa", um clique', () => {
+  it('escreve a tarefa com a IA e lê o código dela na hora, também com o Automático desligado', async () => {
     const engine = await open({ automatic: false });
     const task = await engine.makeTask('in-2');
     expect(task).toMatchObject({ systemId: 'approver', requestedBy: 'Carlos Lima', origin: { draftBy: 'ai', automatic: false } });
     expect(requestOf(engine, 'in-2')).toBeUndefined();
-    // A click does not wait in Automático's line.
+    // Um clique não espera na fila do Automático.
     expect(statusOf(engine, task!.id)).toBe('running');
     await until(() => statusOf(engine, task!.id) === 'done');
     expect(engine.getSnapshot().tasks.find((each) => each.id === task!.id)?.prevalidation?.automatic).toBeUndefined();
   });
 
-  it('"Criar sem a IA" uses what the person wrote, or simple rules, and leaves the code alone', async () => {
+  it('"Criar sem a IA" usa o que a pessoa escreveu, ou regras simples, e deixa o código de lado', async () => {
     const { count, ai } = counted(createFakeServices({ delayMs: 0, projects: () => PROJECTS }).ai!);
     const engine = await open({ automatic: false, ai: () => ai });
     const drafted = await engine.makeTask('in-1', { withoutAi: true });
@@ -358,7 +358,7 @@ describe('"Virar tarefa", one click', () => {
     expect(drafted?.prevalidation).toBeUndefined();
   });
 
-  it('on a request Automático is reading, waits for that task, or takes over with "Criar sem a IA"', async () => {
+  it('num pedido que o Automático está lendo, espera por aquela tarefa, ou assume com "Criar sem a IA"', async () => {
     const engine = await open({ delayMs: 30 });
     const item = await engine.addInboxItem(REQUEST);
     await until(() => requestOf(engine, item.id)?.auto?.step === 'organizing');
@@ -376,7 +376,7 @@ describe('"Virar tarefa", one click', () => {
 });
 
 describe('"Desfazer"', () => {
-  it('sends the task back to the inbox as the request it was, keeping what the task said', async () => {
+  it('devolve a tarefa à Caixa de entrada como o pedido que era, guardando o que a tarefa dizia', async () => {
     const engine = await open({ delayMs: 20 });
     const item = await engine.addInboxItem({ ...REQUEST, images: [PRINT], messageIds: ['1001'] });
     await until(() => statusOf(engine, taskFrom(engine, item.id)?.id ?? '') === 'running');
@@ -387,12 +387,12 @@ describe('"Desfazer"', () => {
     expect(engine.getSnapshot().tasks.some((each) => each.id === task.id)).toBe(false);
     expect(back).toMatchObject({ text: REQUEST.text, from: 'Marina Duarte', images: [PRINT], messageIds: ['1001'], suggestion: { title: task.title } });
     expect(back.auto).toBeUndefined();
-    // Its reading was called off with it: nothing comes back to life.
+    // A leitura dela foi cancelada junto: nada volta à vida.
     await settle(80);
     expect(taskFrom(engine, item.id)).toBeUndefined();
   });
 
-  it('keeps what the person corrected: made into a task again, it comes back as it was, without asking the AI', async () => {
+  it('guarda o que a pessoa corrigiu: ao virar tarefa de novo, volta como estava, sem consultar a IA', async () => {
     const tracked = counted(createFakeServices({ delayMs: 0, projects: () => PROJECTS }).ai!);
     const engine = await open({ automatic: false, ai: () => tracked.ai });
     const task = (await engine.makeTask('in-2'))!;
@@ -406,7 +406,7 @@ describe('"Desfazer"', () => {
     expect(tracked.count.organize).toBe(asked);
   });
 
-  it('is refused once the person did something with the task', async () => {
+  it('é recusado depois que a pessoa fez algo com a tarefa', async () => {
     const engine = await open({ automatic: false });
     const started = (await engine.makeTask('in-1', { withoutAi: true }))!;
     await engine.moveTask(started.id, 'doing');
@@ -418,7 +418,7 @@ describe('"Desfazer"', () => {
     await engine.undoTask(followed.id);
     expect(engine.getSnapshot().tasks.some((task) => task.id === followed.id)).toBe(true);
 
-    // The rule itself: an answer to what the AI found is the person's too.
+    // A regra em si: uma resposta ao que a IA encontrou também é coisa da pessoa.
     const judged: Task = { ...started, stage: 'todo', prevalidation: { runId: 'pv', status: 'done', startedAt: NOW.toISOString(), findings: [{ id: 'f', section: 'questions', text: '?', verdict: { kind: 'right' } }], usedNoteIds: [], codeRead: [] } };
     expect(canUndo({ pending: [] }, judged)).toBe(false);
     expect(canUndo({ pending: [] }, { ...judged, prevalidation: undefined })).toBe(true);
@@ -426,8 +426,8 @@ describe('"Desfazer"', () => {
   });
 });
 
-describe('what changed or went away meanwhile', () => {
-  it('a request discarded while the AI reads it does not become a task', async () => {
+describe('o que mudou ou sumiu nesse meio-tempo', () => {
+  it('um pedido descartado enquanto a IA o lê não vira tarefa', async () => {
     const engine = await open({ delayMs: 30 });
     const item = await engine.addInboxItem(REQUEST);
     await until(() => requestOf(engine, item.id)?.auto?.step === 'organizing');
@@ -436,14 +436,14 @@ describe('what changed or went away meanwhile', () => {
     expect(taskFrom(engine, item.id)).toBeUndefined();
   });
 
-  it('a request or task that is not there is answered calmly', async () => {
+  it('um pedido ou uma tarefa que não existe é tratado com calma', async () => {
     const engine = await open();
     expect(await engine.makeTask('nada')).toBeNull();
     await expect(engine.undoTask('nada')).resolves.toBeUndefined();
     await expect(engine.editTask('nada', { title: 'x' })).rejects.toThrow();
   });
 
-  it('closing the app in the middle leaves the request to be read again next time', async () => {
+  it('fechar o app no meio deixa o pedido para ser lido de novo na próxima vez', async () => {
     const engine = await open({ delayMs: 30 });
     const item = await engine.addInboxItem(REQUEST);
     await until(() => requestOf(engine, item.id)?.auto?.step === 'organizing');
@@ -454,7 +454,7 @@ describe('what changed or went away meanwhile', () => {
     expect(auto.resumeAfterRestart(engine.getSnapshot(), NOW.toISOString()).inbox.find((each) => each.id === item.id)?.auto?.step).toBe('queued');
   });
 
-  it('a print given words is read; a correction to a request already there is just a correction', async () => {
+  it('um print que ganha texto é lido; uma correção num pedido que já estava lá é só uma correção', async () => {
     const engine = await open();
     const print = await engine.addInboxItem({ text: t.pick.noText, source: 'teams', images: [PRINT] });
     await settle();
@@ -468,8 +468,8 @@ describe('what changed or went away meanwhile', () => {
   });
 });
 
-describe('correcting a task', () => {
-  it('a new title makes what the AI found out of date; the priority does not', async () => {
+describe('corrigindo uma tarefa', () => {
+  it('um título novo desatualiza o que a IA encontrou; a prioridade, não', async () => {
     const engine = await open({ automatic: false });
     const task = (await engine.makeTask('in-2'))!;
     await until(() => statusOf(engine, task.id) === 'done');
@@ -486,7 +486,7 @@ describe('correcting a task', () => {
     expect(engine.getSnapshot().tasks.find((each) => each.id === task.id)?.dueOn).toBeUndefined();
   });
 
-  it('choosing the system of a task that waited for one has its code read', async () => {
+  it('escolher o sistema de uma tarefa que esperava por um faz o código dela ser lido', async () => {
     const engine = await open({
       ai: (ai) => ({
         ...ai,
@@ -507,10 +507,10 @@ describe('correcting a task', () => {
   });
 });
 
-describe('the rules of Automático', () => {
+describe('as regras do Automático', () => {
   const sample: Snapshot = buildSampleSnapshot(NOW);
 
-  it('counts the day, and holds back a whole run before it starts', () => {
+  it('conta o dia, e segura uma execução inteira antes de ela começar', () => {
     const usage = { ...sample.aiUsage, automatic: { day: TODAY, used: 55 } };
     expect(automaticBudget({ ...sample, aiUsage: usage }, NOW)).toEqual({ limit: 100, used: 55, left: 45 });
     expect(canAfford({ ...sample, aiUsage: usage }, 30, NOW)).toBe(true);
@@ -518,15 +518,15 @@ describe('the rules of Automático', () => {
     expect(automaticBudget({ ...sample, aiUsage: { ...usage, automatic: { day: '2026-11-24', used: 99 } } }, NOW).left).toBe(100);
   });
 
-  it('says what stops the code from being read, in the order the person would fix it', () => {
+  it('diz o que impede o código de ser lido, na ordem em que a pessoa resolveria', () => {
     expect(prevalidationBlocker(sample, undefined)).toBe('system');
     expect(prevalidationBlocker({ ...sample, systems: sample.systems.map((system) => ({ ...system, aiAllowed: false })) }, 'portal')).toBe('not-allowed');
-    // Not cloned on this computer: no folder.
+    // Não clonado neste computador: sem pasta.
     expect(prevalidationBlocker({ ...sample, repositories: sample.repositories.map((repository) => ({ ...repository, localPath: '' })) }, 'portal')).toBe('no-code');
     expect(prevalidationBlocker(sample, 'portal')).toBeUndefined();
   });
 
-  it('lets go of the line exactly: requests stay, tasks keep their button', () => {
+  it('solta a fila com exatidão: os pedidos ficam, as tarefas mantêm o botão', () => {
     const at = NOW.toISOString();
     const lined = auto.queueRequest(sample, 'in-2', 'auto', at);
     const withRun: Snapshot = {
@@ -542,8 +542,8 @@ describe('the rules of Automático', () => {
   });
 });
 
-describe('"Virar tarefa" clicked twice, or followed by "Criar sem a IA"', () => {
-  it('reads the request once, and "Criar sem a IA" takes over a click still being read', async () => {
+describe('"Virar tarefa" clicado duas vezes, ou seguido de "Criar sem a IA"', () => {
+  it('lê o pedido uma vez só, e "Criar sem a IA" assume um clique que ainda está sendo lido', async () => {
     const tracked = counted(createFakeServices({ delayMs: 30, projects: () => PROJECTS }).ai!);
     const engine = await open({ automatic: false, delayMs: 30, ai: () => tracked.ai });
     const [one, two] = await Promise.all([engine.makeTask('in-2'), engine.makeTask('in-2')]);
@@ -560,7 +560,7 @@ describe('"Virar tarefa" clicked twice, or followed by "Criar sem a IA"', () => 
     expect(taskFrom(engine, 'in-3')?.prevalidation).toBeUndefined();
   });
 
-  it('with a click, a problem with the connection shows on Copilot, and the task is written all the same', async () => {
+  it('com um clique, um problema na conexão aparece no Copilot, e a tarefa é escrita mesmo assim', async () => {
     const engine = await open({
       automatic: false,
       ai: (ai) => ({
@@ -574,7 +574,7 @@ describe('"Virar tarefa" clicked twice, or followed by "Criar sem a IA"', () => 
     expect(task?.origin?.draftBy).toBe('rules');
     expect(engine.getSnapshot().connections.find((connection) => connection.id === 'copilot')).toMatchObject({ status: 'attention', problem: { kind: 'copilot-policy' } });
 
-    // No network is not the connection's fault: only the draft comes from the rules.
+    // Falta de rede não é culpa da conexão: só o rascunho vem das regras.
     const offline = await open({
       automatic: false,
       ai: (ai) => ({
@@ -589,7 +589,7 @@ describe('"Virar tarefa" clicked twice, or followed by "Criar sem a IA"', () => 
     expect(offline.getSnapshot().connections.find((connection) => connection.id === 'copilot')).toEqual(copilot);
   });
 
-  it('with a click, what the AI thinks is not a request becomes a task all the same, and its cost counts for the month only', async () => {
+  it('com um clique, o que a IA acha que não é pedido vira tarefa mesmo assim, e o custo conta só para o mês', async () => {
     const engine = await open({ automatic: false });
     const thanks = await engine.addInboxItem({ text: 'Obrigado!', from: 'Paula Reis', source: 'teams' });
     const before = engine.getSnapshot().aiUsage.used;

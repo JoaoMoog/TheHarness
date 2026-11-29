@@ -33,8 +33,8 @@ const read = (contents: string, name = 'nt-mif3ab12-limite.md'): BrainNoteFile =
   return result.note;
 };
 
-describe('a note as a Markdown file', () => {
-  it('writes a header a person can read, and reads back the same note, without the counts', () => {
+describe('uma nota como arquivo Markdown', () => {
+  it('escreve um cabeçalho que uma pessoa consegue ler, e lê de volta a mesma nota, sem as contagens', () => {
     const written = noteToFile(fileOf(note()));
     expect(written).toBe(
       [
@@ -61,7 +61,7 @@ describe('a note as a Markdown file', () => {
     expect(read(written)).toEqual(fileOf(note()));
   });
 
-  it('keeps what needs quotes, a note waiting for the person, and what the app does not know', () => {
+  it('guarda o que precisa de aspas, uma nota à espera da pessoa e o que o app não conhece', () => {
     const odd = fileOf(
       note({
         kind: 'how-it-works',
@@ -89,7 +89,7 @@ describe('a note as a Markdown file', () => {
     expect(read(noteToFile(replaced))).toEqual(replaced);
   });
 
-  it('reads a header typed by a person: accents, capitals, lists by line, comments, Windows line ends', () => {
+  it('lê um cabeçalho digitado por uma pessoa: acentos, maiúsculas, listas uma por linha, comentários, fins de linha do Windows', () => {
     const typed = [
       '﻿---',
       'Tipo: Como fazer',
@@ -122,7 +122,7 @@ describe('a note as a Markdown file', () => {
     });
   });
 
-  it('takes a file without a header as a note the person wrote, named after the file', () => {
+  it('trata um arquivo sem cabeçalho como uma nota que a pessoa escreveu, com o nome do arquivo', () => {
     expect(read('A homologação do Portal cai às 22h para backup.\n', 'Homologação à noite.md')).toEqual({
       id: 'nt-homologacao-noite',
       text: 'A homologação do Portal cai às 22h para backup.',
@@ -137,27 +137,27 @@ describe('a note as a Markdown file', () => {
     });
   });
 
-  it('does not read a broken header or a file with no words, so the app never writes over them', () => {
+  it('não lê um cabeçalho quebrado nem um arquivo sem palavras, para que o app nunca escreva por cima deles', () => {
     expect(noteFromFile('---\ntipo: cuidado\nSem fim do cabeçalho\n', 'x.md', FILE_TIME)).toEqual({ problem: 'header' });
     expect(noteFromFile('---\ntipo: cuidado\n---\n', 'x.md', FILE_TIME)).toEqual({ problem: 'empty' });
     expect(noteFromFile('---\ntipo cuidado sem dois pontos\n---\nTexto.', 'x.md', FILE_TIME)).toEqual({ problem: 'header' });
     expect(noteFromFile('   \n', 'x.md', FILE_TIME)).toEqual({ problem: 'empty' });
   });
 
-  it('settles a note waiting without a reason, and words it does not know', () => {
+  it('resolve uma nota à espera sem motivo, e as palavras que não conhece', () => {
     const settled = read('---\nid: nt-1\nestado: para conferir\ntipo: algo novo\nconfianca: altíssima\nfonte: mensagem\n---\nTexto.\n');
     expect(settled).toMatchObject({ status: 'active', kind: 'how-it-works', trust: 'low', source: { kind: 'message' } });
     expect(settled).not.toHaveProperty('review');
   });
 
-  it('names the file after the id and the first words of the note', () => {
+  it('dá ao arquivo o nome do id e das primeiras palavras da nota', () => {
     expect(fileNameOf(note())).toBe('nt-mif3ab12-limite-pix-noite-fica-src-limites.md');
     expect(fileNameOf({ id: 'nt-a/b', text: '!!!' })).toBe('nt-a-b.md');
   });
 });
 
-describe('notes from before 0.9.0', () => {
-  it('learn what they are from the finding they came from', () => {
+describe('notas de antes da 0.9.0', () => {
+  it('descobrem o que são pelo achado de onde vieram', () => {
     const finding = (id: string, section: string, verdict: unknown) => ({ id, section, text: 'A IA disse.', verdict });
     const state = migrate({
       version: 4,

@@ -7,7 +7,7 @@ import { NeedsLoginError, azProblem, createAzCli, findAz, runAz } from '../../sr
 import type { AzCli, AzCommand, Ran, Runner } from '../../src/main/connect/az';
 import { createAzureService } from '../../src/main/connect/azure';
 import { createHttp } from '../../src/main/connect/http';
-// @ts-expect-error: a plain JavaScript stand-in, shared with the desktop tests.
+// @ts-expect-error: um substituto em JavaScript puro, compartilhado com os testes do app de verdade.
 import { FAKE_ACCOUNT, FAKE_PAT, FAKE_TENANT, startFakeAzure } from '../fixtures/fake-azure.mjs';
 
 interface FakeAzure {
@@ -30,7 +30,7 @@ async function fakeAzure(options: Record<string, unknown> = {}): Promise<FakeAzu
 
 const http = createHttp({ fetch: (url, init) => fetch(url, init), sleep: async () => undefined });
 
-/** A CLI that is signed in already, or that asks for a sign-in first. */
+/** Um CLI com o login já feito, ou que pede o login primeiro. */
 function scriptedCli(state: { signedIn: boolean; token?: string }): AzCli & { asked: string[] } {
   const asked: string[] = [];
   return {
@@ -49,8 +49,8 @@ function scriptedCli(state: { signedIn: boolean; token?: string }): AzCli & { as
 
 const never = new AbortController().signal;
 
-describe('Azure DevOps, read only', () => {
-  it('signs in with a personal token, and finds projects, boards and repositories', async () => {
+describe('Azure DevOps, só leitura', () => {
+  it('entra com um token pessoal e encontra projetos, quadros e repositórios', async () => {
     const fake = await fakeAzure({ busyOnce: ['_apis/git/repositories'] });
     const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
     const steps: ConnectionStep[] = [];
@@ -60,13 +60,13 @@ describe('Azure DevOps, read only', () => {
     expect(steps).toEqual([]);
 
     const { projects, repositories } = await azure.discover(fake.org);
-    // Sorted, without the project being deleted; a board is a team the person is in.
+    // Em ordem, sem o projeto que está sendo apagado; um quadro é um time de que a pessoa faz parte.
     expect(projects).toEqual([
       { name: 'Aprovações', boards: ['Aprovações Team'], repositories: ['aprovacoes'], pipelines: [] },
       { name: 'Legado', boards: [], repositories: [], pipelines: [] },
       { name: 'Pagamentos', boards: ['Pagamentos Team', 'Squad Boletos'], repositories: ['pagamentos-api', 'pagamentos-web'], pipelines: [] },
     ]);
-    // A disabled repository is left out; the branch loses "refs/heads/".
+    // Um repositório desativado fica de fora; a branch perde o "refs/heads/".
     expect(repositories.map((repository) => [repository.name, repository.project, repository.defaultBranch])).toEqual([
       ['pagamentos-api', 'Pagamentos', 'main'],
       ['pagamentos-web', 'Pagamentos', 'develop'],
@@ -74,18 +74,18 @@ describe('Azure DevOps, read only', () => {
     ]);
     expect(repositories[0]!.remoteUrl).toBe('https://empresa-exemplo@dev.azure.com/empresa-exemplo/Pagamentos/_git/pagamentos-api');
 
-    // The projects came in two pages, and the busy server was given the moment it asked for.
+    // Os projetos vieram em duas páginas, e o servidor ocupado ganhou o tempo que pediu.
     expect(fake.calls.filter((call) => call.path.endsWith('/_apis/projects')).map((call) => new URLSearchParams(call.query).get('continuationToken'))).toEqual([null, '2']);
     expect(fake.calls.filter((call) => call.path.endsWith('/_apis/git/repositories'))).toHaveLength(2);
   });
 
-  it('says plainly when the personal token is not accepted', async () => {
+  it('diz com clareza quando o token pessoal não é aceito', async () => {
     const fake = await fakeAzure();
     const azure = createAzureService({ http, az: () => null, pat: () => 'not-the-token-not-the-token-not-the-token-not-the-t' });
     await expect(azure.signIn({ org: fake.org, step: () => undefined, signal: never })).rejects.toMatchObject({ kind: 'token-invalid' });
   });
 
-  it('uses the sign-in the Azure CLI already has, for the directory the organization belongs to', async () => {
+  it('usa o login que o Azure CLI já tem, no diretório a que a organização pertence', async () => {
     const fake = await fakeAzure();
     const cli = scriptedCli({ signedIn: true });
     const azure = createAzureService({ http, az: () => cli, pat: () => undefined });
@@ -93,15 +93,15 @@ describe('Azure DevOps, read only', () => {
 
     const signedIn = await azure.signIn({ org: fake.org, step: (step) => steps.push(step), signal: never });
     expect(signedIn).toEqual({ account: FAKE_ACCOUNT, method: 'az', org: fake.org, tenantId: FAKE_TENANT });
-    // Nothing for the person to do: no sign-in window.
+    // Nada para a pessoa fazer: nenhuma janela de login.
     expect(steps).toEqual([]);
     expect(cli.asked).toEqual([`token ${FAKE_TENANT}`]);
-    // The directory was asked for without a token, and nothing else was.
+    // O diretório foi pedido sem token, e nada mais foi.
     expect(fake.calls[0]).toMatchObject({ path: '/empresa-exemplo/_apis/connectionData', auth: null });
     expect(fake.calls.slice(1).every((call) => call.auth === 'Bearer')).toBe(true);
   });
 
-  it('opens the Microsoft sign-in only when the Azure CLI needs it', async () => {
+  it('abre o login da Microsoft só quando o Azure CLI precisa', async () => {
     const fake = await fakeAzure();
     const cli = scriptedCli({ signedIn: false });
     const azure = createAzureService({ http, az: () => cli, pat: () => undefined });
@@ -109,11 +109,11 @@ describe('Azure DevOps, read only', () => {
 
     await azure.signIn({ org: fake.org, tenantId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', step: (step) => steps.push(step), signal: never });
     expect(steps).toEqual([{ kind: 'waiting-login' }]);
-    // A directory the person typed wins over the one the organization says.
+    // Um diretório que a pessoa digitou vale mais que o que a organização diz.
     expect(cli.asked).toEqual(['token aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', 'login aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', 'token aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee']);
   });
 
-  it('tells apart a computer without the Azure CLI, an account outside the organization and a wrong address', async () => {
+  it('distingue um computador sem o Azure CLI, uma conta de fora da organização e um endereço errado', async () => {
     const fake = await fakeAzure({ acceptedTokens: ['the-right-one'] });
     const missing = createAzureService({ http, az: () => null, pat: () => undefined });
     await expect(missing.signIn({ org: fake.org, step: () => undefined, signal: never })).rejects.toMatchObject({ kind: 'az-missing' });
@@ -125,11 +125,11 @@ describe('Azure DevOps, read only', () => {
     await expect(wrong.signIn({ org: `${fake.origin}/outra-empresa`, step: () => undefined, signal: never })).rejects.toMatchObject({ kind: 'no-access' });
   });
 
-  it('reads the cards assigned to the person: a query per project, then the cards, with where each state is', async () => {
+  it('lê os cards atribuídos à pessoa: uma consulta por projeto, depois os cards, com onde fica cada estado', async () => {
     const fake = await fakeAzure();
     const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
     const cards = await azure.myCards(fake.org, ['Pagamentos', 'Aprovações']);
-    // 103 was deleted after the query found it: it is simply not there.
+    // O 103 foi apagado depois que a consulta o encontrou: ele simplesmente não está lá.
     expect(cards.map((card) => [card.id, card.title, card.state, card.category])).toEqual([
       [101, 'Boleto com juros errados', 'Active', 'in-progress'],
       [102, 'Tela de extrato lenta', 'New', 'proposed'],
@@ -145,21 +145,21 @@ describe('Azure DevOps, read only', () => {
       ['POST', 'Aprovações'],
     ]);
     expect(JSON.parse(queries[0]!.body!).query).toMatch(/\[System\.AssignedTo\] = @Me/);
-    // What a state means is read once per type of card.
+    // O que um estado significa é lido uma vez por tipo de card.
     expect(fake.calls.filter((call) => call.path.endsWith('/states'))).toHaveLength(2);
     await azure.myCards(fake.org, ['Pagamentos']);
     expect(fake.calls.filter((call) => call.path.endsWith('/states'))).toHaveLength(2);
   });
 
-  it('says "offline" when nothing answers', async () => {
+  it('diz "offline" quando nada responde', async () => {
     const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
-    // A port nothing listens on.
+    // Uma porta em que nada escuta.
     await expect(azure.signIn({ org: 'http://127.0.0.1:9/empresa-exemplo', step: () => undefined, signal: never })).rejects.toMatchObject({ kind: 'offline' });
   });
 });
 
-describe('the Azure CLI', () => {
-  it('reads what its errors mean', () => {
+describe('o Azure CLI', () => {
+  it('entende o que os erros dele querem dizer', () => {
     expect(azProblem("ERROR: Please run 'az login' to setup account.")).toBe('needs-login');
     expect(azProblem('AADSTS50076: Due to a configuration change made by your administrator, you must use multi-factor authentication.')).toBe('needs-login');
     expect(azProblem('AADSTS700082: The refresh token has expired due to inactivity.')).toBe('needs-login');
@@ -169,7 +169,7 @@ describe('the Azure CLI', () => {
     expect(azProblem('User canceled the authentication.')).toBe('az-login-failed');
   });
 
-  it('turns the token answer into a token and when it runs out', async () => {
+  it('transforma a resposta do token num token e na hora em que ele vence', async () => {
     const answers: Ran[] = [
       { code: 0, stdout: JSON.stringify({ accessToken: 'abc', expires_on: 2000000000, tenant: FAKE_TENANT, tokenType: 'Bearer' }), stderr: '' },
       { code: 1, stdout: '', stderr: "ERROR: Please run 'az login' to setup account." },
@@ -188,7 +188,7 @@ describe('the Azure CLI', () => {
     await expect(cli.token(undefined)).rejects.toMatchObject({ kind: 'blocked-by-company' });
   });
 
-  it('is found where HARNESS_AZ says, and a .cmd runs through its own Python when there is one', () => {
+  it('é encontrado onde o HARNESS_AZ diz, e um .cmd roda pelo próprio Python quando há um', () => {
     expect(findAz({ HARNESS_AZ: '/opt/az/bin/az' })).toEqual({ kind: 'direct', path: '/opt/az/bin/az' });
     const withPython = findAz({ HARNESS_AZ: 'C:\\CLI2\\wbin\\az.cmd' }, (path) => path.endsWith('python.exe'));
     expect(withPython?.kind).toBe('python');
@@ -196,7 +196,7 @@ describe('the Azure CLI', () => {
     expect(findAz({ PATH: '/nowhere' }, () => false)).toBeNull();
   });
 
-  it.skipIf(process.platform === 'win32')('runs the real program: signs in, hands out a token, and stops when asked', async () => {
+  it.skipIf(process.platform === 'win32')('roda o programa de verdade: faz login, entrega um token e para quando pedem', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'fake-az-'));
     process.env['FAKE_AZ_DIR'] = dir;
     try {
@@ -209,7 +209,7 @@ describe('the Azure CLI', () => {
       const calls = (await readFile(join(dir, 'calls.log'), 'utf8')).trim().split('\n').map((line) => JSON.parse(line) as string[]);
       expect(calls.map((call) => call.slice(0, 2).join(' '))).toEqual(['account get-access-token', 'login --tenant', 'account get-access-token']);
 
-      // A sign-in the person gives up on is stopped, and says so.
+      // Um login de que a pessoa desiste é interrompido, e diz isso.
       process.env['FAKE_AZ_DELAY_MS'] = '5000';
       await writeFile(join(dir, 'signed-in'), '').catch(() => undefined);
       const controller = new AbortController();
@@ -217,7 +217,7 @@ describe('the Azure CLI', () => {
       setTimeout(() => controller.abort(), 100);
       await expect(login).rejects.toMatchObject({ name: 'AbortError' });
 
-      // Only plain words go to the program.
+      // Só palavras simples vão para o programa.
       await expect(runAz(command, ['login', '&& echo oops'], { timeoutMs: 1000 })).rejects.toThrow('refused');
     } finally {
       delete process.env['FAKE_AZ_DIR'];
@@ -226,8 +226,8 @@ describe('the Azure CLI', () => {
   });
 });
 
-describe('asking Azure again when it is busy', () => {
-  /** A fetch that answers these statuses in turn, and notes what it was asked. */
+describe('pedir de novo ao Azure quando ele está ocupado', () => {
+  /** Um fetch que responde estes status um de cada vez e anota o que lhe pediram. */
   function scripted(statuses: number[]) {
     const seen: Array<{ method: string; type: string | null; body: string | null }> = [];
     let next = 0;
@@ -240,7 +240,7 @@ describe('asking Azure again when it is busy', () => {
     return { seen, http: createHttp({ fetch, sleep: async () => undefined }) };
   }
 
-  it('asks a read again on 429 and 503, whether it is a GET or a query sent by POST', async () => {
+  it('repete uma leitura em 429 e 503, seja um GET ou uma consulta enviada por POST', async () => {
     const get = scripted([503, 429, 200]);
     expect((await get.http.json<{ ok: boolean }>('https://x/_apis/a')).data.ok).toBe(true);
     expect(get.seen).toHaveLength(3);
@@ -251,7 +251,7 @@ describe('asking Azure again when it is busy', () => {
     expect(query.seen[0]).toMatchObject({ type: 'application/json', body: '{"query":"SELECT [System.Id] FROM WorkItems"}' });
   });
 
-  it('never sends a change twice after a 503: it may have been done', async () => {
+  it('nunca envia uma mudança duas vezes depois de um 503: ela pode ter sido feita', async () => {
     const card = scripted([503, 200]);
     await expect(
       card.http.json('https://x/_apis/wit/workitems/$User%20Story', { method: 'POST', body: [{ op: 'add', path: '/fields/System.Title', value: 'T' }], contentType: 'application/json-patch+json' }),
@@ -259,20 +259,20 @@ describe('asking Azure again when it is busy', () => {
     expect(card.seen).toHaveLength(1);
     expect(card.seen[0]?.type).toBe('application/json-patch+json');
 
-    // 429 says it was not done: that one is asked again.
+    // O 429 diz que ela não foi feita: essa é pedida de novo.
     const busy = scripted([429, 200]);
     await busy.http.json('https://x/_apis/wit/workitems/$Bug', { method: 'POST', body: [] });
     expect(busy.seen).toHaveLength(2);
   });
 });
 
-describe('creating a card in Azure', () => {
-  it('goes to the team’s area, only after Azure said it would take it; one it made is found by its title', async () => {
+describe('criando um card no Azure', () => {
+  it('vai para a área do time, só depois que o Azure disse que aceitaria; um card que ele criou é encontrado pelo título', async () => {
     const fake = await fakeAzure();
     const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
     const target = await azure.cardTarget(fake.org, 'Pagamentos', 'Squad Boletos');
     expect(target).toEqual({ type: 'User Story', areaPath: 'Pagamentos\\Squad Boletos' });
-    // Read once per team.
+    // Lido uma vez por time.
     await azure.cardTarget(fake.org, 'Pagamentos', 'Squad Boletos');
     expect(fake.calls.filter((call) => call.path.endsWith('/teamfieldvalues'))).toHaveLength(1);
 
@@ -294,7 +294,7 @@ describe('creating a card in Azure', () => {
     expect(await azure.card(fake.org, 201)).toMatchObject({ id: 201, title: 'Juros do boleto', area: 'Pagamentos\\Squad Boletos' });
   });
 
-  it('says in Azure’s own words what its rules refused', async () => {
+  it('diz com as palavras do próprio Azure o que as regras dele recusaram', async () => {
     const fake = await fakeAzure();
     const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
     await expect(azure.createCard(fake.org, 'Pagamentos', 'User Story', [{ op: 'add', path: '/fields/System.Title', value: 'RECUSAR' }])).rejects.toMatchObject({
@@ -304,8 +304,8 @@ describe('creating a card in Azure', () => {
   });
 });
 
-describe('changing the person’s own card', () => {
-  it('knows each type’s states in order', async () => {
+describe('mudando o card da própria pessoa', () => {
+  it('sabe os estados de cada tipo, em ordem', async () => {
     const fake = await fakeAzure();
     const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
     expect((await azure.statesOf(fake.org, 'Pagamentos', 'User Story')).map((state) => `${state.name}:${state.category}`)).toEqual([
@@ -317,7 +317,7 @@ describe('changing the person’s own card', () => {
     ]);
   });
 
-  it('changes a card only if it is still as it was read, and never sends a change twice', async () => {
+  it('muda um card só se ele ainda estiver como foi lido, e nunca envia uma mudança duas vezes', async () => {
     const fake = await fakeAzure();
     const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
     expect(await azure.cardNow(fake.org, 102)).toEqual({ rev: 1, state: 'New', category: 'proposed' });
@@ -331,16 +331,16 @@ describe('changing the person’s own card', () => {
       { op: 'add', path: '/fields/System.State', value: 'Active' },
     ]);
 
-    // Someone changed it in the meantime: nothing is overwritten.
+    // Alguém mudou o card nesse meio-tempo: nada é sobrescrito.
     await expect(azure.changeCard(fake.org, 102, [{ op: 'add', path: '/fields/System.State', value: 'Closed' }], 1)).rejects.toMatchObject({ name: 'CardChangedError' });
-    // A state the type does not have is Azure's rule saying no, in its words.
+    // Um estado que o tipo não tem é a regra do Azure dizendo não, com as palavras dele.
     await expect(azure.changeCard(fake.org, 102, [{ op: 'add', path: '/fields/System.State', value: 'Resolved' }], 2)).rejects.toMatchObject({
       name: 'CardRefusedError',
       reason: expect.stringContaining('TF401347'),
     });
   });
 
-  it('writes a comment, and changes the one it wrote', async () => {
+  it('escreve um comentário, e muda o que escreveu', async () => {
     const fake = await fakeAzure();
     const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
     const id = await azure.saveComment(fake.org, 'Pagamentos', 101, '<p>Primeira</p>');

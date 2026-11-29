@@ -12,7 +12,7 @@ const AT = NOW.toISOString();
 let sequence = 0;
 const newId = (prefix: string): string => `${prefix}-${++sequence}`;
 
-/** A data file from 0.8.x, with two notes inside it. */
+/** Um arquivo de dados da 0.8.x, com duas notas dentro. */
 function fromBefore() {
   return migrate({
     version: 4,
@@ -37,8 +37,8 @@ const file = (id: string, text: string): BrainNoteFile => ({
   updatedAt: AT,
 });
 
-describe('the second brain, kept by the engine', () => {
-  it('moves the notes kept before 0.9.0 to their own files, once, and the data file lets them go', async () => {
+describe('o Cérebro, guardado pelo motor', () => {
+  it('passa as notas guardadas antes da 0.9.0 para arquivos próprios, uma vez só, e o arquivo de dados as solta', async () => {
     const store = createMemoryStore(fromBefore());
     const brain = createMemoryBrainStore();
     const engine = await createEngine({ store, brain, now: () => NOW, newId });
@@ -55,13 +55,13 @@ describe('the second brain, kept by the engine', () => {
     expect(JSON.stringify(store.state)).not.toContain('Todo PDF');
     expect(store.state.brainStats).toEqual({ 'nt-1': { uses: 3, lastUsedAt: AT } });
 
-    // Opened again: the notes come from their files, with their counts from the data file.
+    // Aberto de novo: as notas vêm dos arquivos delas, com as contagens vindas do arquivo de dados.
     const again = await createEngine({ store, brain, now: () => NOW, newId });
     expect(again.getSnapshot().brain.find((note) => note.id === 'nt-1')).toMatchObject({ uses: 3, lastUsedAt: AT, kind: 'how-it-works' });
     expect(brain.saves).toBe(1);
   });
 
-  it('keeps the notes in the data file while they cannot be moved to their own files', async () => {
+  it('mantém as notas no arquivo de dados enquanto elas não podem ir para arquivos próprios', async () => {
     const store = createMemoryStore(fromBefore());
     const failing: BrainStore = { load: async () => ({ notes: [], journal: [], unreadable: [] }), save: async () => Promise.reject(new Error('disco cheio')) };
     const onSaveFailed = vi.fn();
@@ -70,12 +70,12 @@ describe('the second brain, kept by the engine', () => {
     await engine.saveSettings({ sound: true });
     await engine.flush();
     expect(onSaveFailed).toHaveBeenCalled();
-    // Written back where they were, so the next start can move them.
+    // Escritas de volta onde estavam, para que a próxima abertura possa passá-las.
     const next = migrate(JSON.parse(JSON.stringify({ ...store.state, ...store.state.extra })));
     expect(next.oldBrain?.map((note) => note.id)).toEqual(['nt-1', 'nt-2']);
   });
 
-  it('writes what the person teaches, and forgets for real what they remove', async () => {
+  it('escreve o que a pessoa ensina, e esquece de verdade o que ela remove', async () => {
     const brain = createMemoryBrainStore();
     const engine = await createEngine({ store: createMemoryStore(), brain, now: () => NOW, newId });
     const taught = await engine.saveNote({ text: 'A homologação cai às 22h.', kind: 'how-it-works' });
@@ -92,7 +92,7 @@ describe('the second brain, kept by the engine', () => {
     expect(brain.journal.map((event) => event.action)).toEqual(['added', 'removed']);
   });
 
-  it('takes in what the person changed in the folder, and says which files it cannot read', async () => {
+  it('incorpora o que a pessoa mudou na pasta, e diz quais arquivos não consegue ler', async () => {
     const memory = createMemoryBrainStore({ notes: [file('nt-1', 'Versão do app.'), file('nt-2', 'Vai ser apagada.')] });
     let hear: ((outside: BrainOutside) => void) | undefined;
     const brain: BrainStore = { load: memory.load, save: memory.save, watch: (listener) => ((hear = listener), () => (hear = undefined)) };
@@ -112,7 +112,7 @@ describe('the second brain, kept by the engine', () => {
       ]),
     );
     expect(picture.problems).toEqual([{ kind: 'brain-unreadable', files: ['quebrada.md'] }]);
-    // The same file heard again changes nothing; once it is fixed, the warning goes.
+    // O mesmo arquivo ouvido de novo não muda nada; depois de consertado, o aviso some.
     hear!({ notes: [file('nt-1', 'Versão do editor.')], removed: [], unreadable: [] });
     expect(engine.getSnapshot().brainLog).toHaveLength(3);
     expect(engine.getSnapshot().problems).toEqual([]);
@@ -120,7 +120,7 @@ describe('the second brain, kept by the engine', () => {
     expect(hear).toBeUndefined();
   });
 
-  it('writes nothing in the brain for a data file of a newer version', async () => {
+  it('não escreve nada no Cérebro com um arquivo de dados de versão mais nova', async () => {
     const store: Store = { load: async () => ({ state: emptyState(), problems: [{ kind: 'data-newer' }], readOnly: true }), save: async () => undefined };
     const brain = createMemoryBrainStore();
     const engine = await createEngine({ store, brain, now: () => NOW, newId });

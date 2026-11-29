@@ -9,8 +9,8 @@ const input = {
   notes: [{ id: 'nt-1', text: 'Todo PDF é gerado no portal-api.' }],
 };
 
-describe('checking what the AI found in the code', () => {
-  it('keeps what makes sense, and drops what points anywhere it was not given', () => {
+describe('conferindo o que a IA encontrou no código', () => {
+  it('mantém o que faz sentido, e descarta o que aponta para lugares que ela não recebeu', () => {
     const answer = {
       understanding: 'O extrato em PDF precisa mostrar o total.',
       size: 'small',
@@ -36,12 +36,12 @@ describe('checking what the AI found in the code', () => {
       { section: 'where', text: 'Fora do repositório.', repository: 'portal-web' },
       { section: 'changes', text: 'Somar as linhas e mostrar no rodapé.' },
       { section: 'questions', text: 'O total inclui os estornos?' },
-      // A secret read in the code never reaches the screen.
+      // Um segredo lido no código nunca chega à tela.
       { section: 'risks', text: 'O teste usa a senha password=[segredo] do banco de testes.' },
     ]);
   });
 
-  it('is unsure when it does not say, and gives up on an answer with nothing understood', () => {
+  it('fica com pouca certeza quando ela não diz, e desiste de uma resposta em que nada foi entendido', () => {
     expect(readPrevalidationAnswer({ understanding: 'Entendi.', findings: 'muitas' }, input)).toEqual({
       understanding: 'Entendi.',
       size: 'medium',
@@ -55,7 +55,7 @@ describe('checking what the AI found in the code', () => {
     expect(readPrevalidationAnswer('Não consegui ler o código.', input)).toBeNull();
   });
 
-  it('reads what it found worth remembering as ideas: a few, of kinds the app knows, about repositories it was given', () => {
+  it('lê o que ela achou que vale lembrar como ideias: poucas, de tipos que o app conhece, sobre repositórios que ela recebeu', () => {
     const read = readPrevalidationAnswer(
       {
         understanding: 'Entendi.',
@@ -78,7 +78,7 @@ describe('checking what the AI found in the code', () => {
     ]);
   });
 
-  it('takes only plain paths inside a repository', () => {
+  it('aceita só caminhos simples dentro de um repositório', () => {
     expect(plainRepositoryPath('./src/a.cs')).toBe('src/a.cs');
     expect(plainRepositoryPath('src\\a.cs')).toBe('src/a.cs');
     for (const path of ['/etc/passwd', 'C:\\Windows\\win.ini', 'c:/x', 'src/../../x', '..', '', 'a\u0000b', 7]) {

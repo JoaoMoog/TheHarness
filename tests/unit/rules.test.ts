@@ -51,32 +51,32 @@ const pipeline: Pipeline = {
   ],
 };
 
-describe('time', () => {
-  it('counts calendar days, not 24-hour blocks', () => {
+describe('tempo', () => {
+  it('conta dias do calendário, não blocos de 24 horas', () => {
     const lateEvening = new Date(2026, 10, 20, 23, 50);
     const earlyMorning = new Date(2026, 10, 21, 0, 10);
     expect(calendarDaysBetween(lateEvening, earlyMorning)).toBe(1);
     expect(calendarDaysBetween(earlyMorning, lateEvening)).toBe(-1);
   });
 
-  it('reads a date-only value as a local day', () => {
+  it('lê um valor só de data como um dia local', () => {
     const parsed = parseLocalDate('2026-11-27');
     expect([parsed.getFullYear(), parsed.getMonth(), parsed.getDate()]).toEqual([2026, 10, 27]);
     expect(toLocalDateString(parsed)).toBe('2026-11-27');
   });
 });
 
-describe('route to production', () => {
-  it('always has the same five stops, in order', () => {
+describe('o caminho até a produção', () => {
+  it('tem sempre as mesmas cinco paradas, em ordem', () => {
     expect(buildRoute(task()).map((step) => step.id)).toEqual(['code', 'review', 'dev', 'hml', 'prod']);
   });
 
-  it('keeps the code stop open while changes are not sent', () => {
+  it('mantém aberta a parada do código enquanto as mudanças não são enviadas', () => {
     const route = buildRoute(task({ repositories: [{ repositoryId: 'api', branch: 'f', unsentChanges: 3, changedFiles: 4 }] }));
     expect(route[0]).toEqual({ id: 'code', state: 'current', detail: { kind: 'unsent-changes', count: 3 } });
   });
 
-  it('keeps the code stop open while a started task has nothing written yet', () => {
+  it('mantém aberta a parada do código enquanto uma tarefa começada ainda não tem nada escrito', () => {
     const justStarted = task({
       review: { status: 'none' },
       repositories: [{ repositoryId: 'api', branch: 'f', unsentChanges: 0, changedFiles: 0 }],
@@ -84,16 +84,16 @@ describe('route to production', () => {
     const route = buildRoute(justStarted);
     expect(route[0]).toEqual({ id: 'code', state: 'current', detail: { kind: 'nothing-yet' } });
     expect(currentStop(route)?.id).toBe('code');
-    // A task not started at all has not reached the first stop.
+    // Uma tarefa que nem começou não chegou à primeira parada.
     expect(buildRoute(task({ stage: 'todo', repositories: [] }))[0]).toEqual({ id: 'code', state: 'pending' });
   });
 
-  it('flags a review made before the latest changes as a problem', () => {
+  it('marca como problema uma revisão feita antes das últimas mudanças', () => {
     const route = buildRoute(task({ review: { status: 'outdated' } }));
     expect(route[1]).toEqual({ id: 'review', state: 'problem', detail: { kind: 'review-outdated' } });
   });
 
-  it('treats homologation as finished only after the client approves', () => {
+  it('só dá a homologação por terminada depois que o cliente aprova', () => {
     const live = { dev: { status: 'live' as const }, hml: { status: 'live' as const }, prod: { status: 'not-started' as const } };
     const waiting = buildRoute(task({ promotions: live, clientValidation: 'waiting' }));
     const approved = buildRoute(task({ promotions: live, clientValidation: 'approved' }));
@@ -105,17 +105,17 @@ describe('route to production', () => {
     expect(currentStop(approved)?.id).toBe('prod');
   });
 
-  it('reports the furthest environment already live', () => {
+  it('informa o ambiente mais adiante que já está no ar', () => {
     expect(furthestLiveEnvironment(task())).toBeUndefined();
     const promotions = { dev: { status: 'live' as const }, hml: { status: 'live' as const }, prod: { status: 'pr-open' as const } };
     expect(furthestLiveEnvironment(task({ promotions }))).toBe('hml');
   });
 });
 
-describe('next action', () => {
-  it('walks a task from start to production one move at a time', () => {
+describe('a próxima ação', () => {
+  it('leva uma tarefa do começo até a produção, um passo por vez', () => {
     expect(nextAction(task({ stage: 'todo' }))).toEqual({ kind: 'start' });
-    // Just started: there is nothing to review yet, so the move is to write the code.
+    // Recém-começada: ainda não há nada para revisar, então o passo é escrever o código.
     expect(
       nextAction(
         task({
@@ -137,7 +137,7 @@ describe('next action', () => {
     expect(nextAction(task({ promotions: prOpen }))).toEqual({ kind: 'wait', environment: 'dev' });
   });
 
-  it('does not offer production before the client approves homologation', () => {
+  it('não oferece a produção antes de o cliente aprovar a homologação', () => {
     const promotions = { dev: { status: 'live' as const }, hml: { status: 'live' as const }, prod: { status: 'not-started' as const } };
     expect(nextAction(task({ promotions, clientValidation: 'not-sent' }))).toEqual({ kind: 'write-test-script' });
     expect(nextAction(task({ promotions, clientValidation: 'waiting' }))).toEqual({ kind: 'wait-client' });
@@ -145,49 +145,49 @@ describe('next action', () => {
   });
 });
 
-describe('checks before going up', () => {
-  it('passes a clean task going to homologation', () => {
+describe('as conferências antes de subir', () => {
+  it('aprova uma tarefa limpa indo para a homologação', () => {
     const checks = promotionChecks(task(), 'hml');
     expect(checks.map((check) => check.id)).toEqual(['all-sent', 'review-current', 'no-mixed-changes']);
     expect(allChecksPassed(checks)).toBe(true);
   });
 
-  it('stops a branch that carries someone else’s changes', () => {
+  it('barra uma branch que carrega mudanças de outra pessoa', () => {
     const checks = promotionChecks(task({ mixedChanges: { count: 3, author: 'Rafael' } }), 'dev');
     expect(checks.find((check) => check.id === 'no-mixed-changes')).toMatchObject({ passed: false, count: 3, author: 'Rafael' });
     expect(allChecksPassed(checks)).toBe(false);
   });
 
-  it('only lets production through after homologation is live and approved', () => {
+  it('só libera a produção depois que a homologação está no ar e aprovada', () => {
     const live = { dev: { status: 'live' as const }, hml: { status: 'live' as const }, prod: { status: 'not-started' as const } };
     const clientCheck = (candidate: Task): boolean | undefined =>
       promotionChecks(candidate, 'prod').find((check) => check.id === 'client-approved')?.passed;
 
     expect(clientCheck(task({ promotions: live, clientValidation: 'approved' }))).toBe(true);
     expect(clientCheck(task({ promotions: live, clientValidation: 'waiting' }))).toBe(false);
-    // Approval recorded but homologation not live: still not allowed.
+    // Aprovação registrada, mas a homologação não está no ar: ainda não pode.
     expect(clientCheck(task({ clientValidation: 'approved' }))).toBe(false);
   });
 });
 
-describe('pipeline runs', () => {
-  it('splits the stages at the one the person picked', () => {
+describe('execuções de pipeline', () => {
+  it('divide as etapas na que a pessoa escolheu', () => {
     expect(stagesUpTo(pipeline, 'dev').map((stage) => stage.id)).toEqual(['build', 'test', 'dev']);
     expect(stagesSkipped(pipeline, 'dev').map((stage) => stage.id)).toEqual(['hml', 'prod']);
     expect(stagesSkipped(pipeline, 'prod')).toEqual([]);
   });
 
-  it('knows which environment a run reaches', () => {
+  it('sabe a que ambiente uma execução chega', () => {
     expect(environmentReached(pipeline, 'test')).toBeUndefined();
     expect(environmentReached(pipeline, 'hml')).toBe('hml');
     expect(stageForEnvironment(pipeline, 'prod')?.id).toBe('prod');
   });
 
-  it('refuses a stage that is not in the pipeline', () => {
+  it('recusa uma etapa que não está no pipeline', () => {
     expect(() => stagesUpTo(pipeline, 'missing')).toThrow(/not part of pipeline/);
   });
 
-  it('runs stage by stage and finishes at the chosen one', () => {
+  it('roda etapa por etapa e termina na escolhida', () => {
     let run: PipelineRun = {
       id: 'run',
       pipelineId: 'api',
@@ -207,7 +207,7 @@ describe('pipeline runs', () => {
     run = advanceRun(advanceRun(run, pipeline), pipeline);
     expect(run.status).toBe('succeeded');
     expect(run.stages).toEqual({ build: 'done', test: 'done', dev: 'done', hml: 'skipped', prod: 'skipped' });
-    // A finished run does not change again.
+    // Uma execução terminada não muda mais.
     expect(advanceRun(run, pipeline)).toBe(run);
   });
 });

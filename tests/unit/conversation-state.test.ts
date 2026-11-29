@@ -20,11 +20,11 @@ import {
 import { releaseHeldNotes, saveStoppedNote } from '@shared/state/transitions';
 
 /**
- * The Conversa as changes to the picture: one question at a time, each change
- * made with its "Desfazer", and the card's comment held until the end.
+ * A Conversa como mudanças no retrato: uma pergunta por vez, cada mudança
+ * feita com o seu "Desfazer", e o comentário do card segurado até o fim.
  */
 
-/** Wednesday, 25 November 2026. */
+/** Quarta-feira, 25 de novembro de 2026. */
 const at = (hour: number, minute = 0): string => new Date(2026, 10, 25, hour, minute).toISOString();
 let sequence = 0;
 const context = (now: string) => ({ now, newId: (prefix: string) => `${prefix}-${++sequence}` });
@@ -50,7 +50,7 @@ function task(id: string, extra: Partial<Task> = {}): Task {
 
 const newCard = { url: 'https://dev.azure.com/x/_workitems/edit/101', state: 'New', category: 'proposed' as const, type: 'User Story', rev: 3, arrivedAt: at(8, 50) };
 
-/** Azure connected: a card that just arrived, a local task the person is on, and one of its follow-ups. */
+/** Azure conectado: um card recém-chegado, uma tarefa local em que a pessoa está e uma pendência dela. */
 function picture(extra: Partial<Snapshot> = {}): Snapshot {
   return {
     ...toSnapshot(emptyState()),
@@ -64,7 +64,7 @@ function picture(extra: Partial<Snapshot> = {}): Snapshot {
 const find = (snapshot: Snapshot, id: string): Task => snapshot.tasks.find((each) => each.id === id)!;
 const changes = (snapshot: Snapshot): ConversationChange[] => snapshot.conversation?.changes ?? [];
 
-/** Answers the question on the screen and makes what the rules understood, as the engine does. */
+/** Responde à pergunta da tela e faz o que as regras entenderam, como o motor faz. */
 function answer(snapshot: Snapshot, text: string, now = at(9, 40)): Snapshot {
   const answered = answerCurrent(snapshot, text, 'voice', context(now));
   if (!answered.turn) throw new Error('no question to answer');
@@ -73,14 +73,14 @@ function answer(snapshot: Snapshot, text: string, now = at(9, 40)): Snapshot {
 }
 
 describe('a Conversa', () => {
-  it('opens with the questions of the hour, one at a time, and only one Conversa at a time', () => {
+  it('abre com as perguntas da hora, uma por vez, e só uma Conversa de cada vez', () => {
     const opened = openConversation(picture(), context(at(9, 30)));
     expect(opened.conversation?.next.map((question) => question.kind)).toEqual(['news']);
     expect(currentTurn(opened)?.question).toMatchObject({ kind: 'new-card', taskId: 't-101' });
     expect(openConversation(opened, context(at(9, 31)))).toBe(opened);
   });
 
-  it('"sim" to the new card starts it (the card waits to move to "em andamento") and marks it seen, each with Desfazer', () => {
+  it('"sim" para o card novo começa a tarefa (o card espera para ir para "em andamento") e o marca como visto, cada um com Desfazer', () => {
     const after = answer(openConversation(picture(), context(at(9, 30))), 'Sim, pode começar');
     expect(after.focus?.taskId).toBe('t-101');
     expect(find(after, 't-101')).toMatchObject({ stage: 'doing', board: { move: { why: 'start' } } });
@@ -89,7 +89,7 @@ describe('a Conversa', () => {
       ['focus', 'applied', 'rules'],
       ['seen-card', 'applied', 'rules'],
     ]);
-    // The next question is asked.
+    // A próxima pergunta é feita.
     expect(currentTurn(after)?.question.kind).toBe('news');
 
     const [focus, seen] = changes(after);
@@ -100,14 +100,14 @@ describe('a Conversa', () => {
     expect(changes(undone).map((change) => change.state)).toEqual(['undone', 'undone']);
   });
 
-  it('where the person stopped is kept at once, and its comment reaches the card only when the Conversa ends, once', () => {
+  it('onde a pessoa parou fica guardado na hora, e o comentário só chega ao card quando a Conversa termina, uma vez', () => {
     let snapshot = openConversation(picture(), context(at(9, 30)));
     const turnId = currentTurn(snapshot)!.id;
     snapshot = applyUpdates(snapshot, turnId, [{ kind: 'stopped', taskId: 't-101', text: 'Parei na validação do valor.' }], 'ai', context(at(9, 35)));
     expect(find(snapshot, 't-101').stoppedAt).toEqual({ note: 'Parei na validação do valor.', at: at(9, 35), cardHeld: true });
     expect(find(snapshot, 't-101').board?.notes).toBeUndefined();
 
-    // A correction on the task while the Conversa is open waits too, and takes its place.
+    // Uma correção na tarefa com a Conversa aberta também espera, e fica no lugar.
     snapshot = saveStoppedNote(snapshot, 't-101', 'Parei na validação do valor da noite.', context(at(9, 37)));
     expect(find(snapshot, 't-101').stoppedAt).toMatchObject({ cardHeld: true });
     expect(find(snapshot, 't-101').board?.notes).toBeUndefined();
@@ -116,24 +116,24 @@ describe('a Conversa', () => {
     expect(closed.conversation?.endedAt).toBe(at(9, 50));
     expect(find(closed, 't-101').stoppedAt).toEqual({ note: 'Parei na validação do valor da noite.', at: at(9, 37) });
     expect(find(closed, 't-101').board?.notes).toEqual([{ day: '2026-11-25', lines: [{ at: at(9, 37), note: 'Parei na validação do valor da noite.' }], sent: 0 }]);
-    // Released once: nothing more goes after that.
+    // Liberado uma vez: nada mais vai depois disso.
     expect(releaseHeldNotes(closed)).toBe(closed);
   });
 
-  it('when the app closed in the middle of a Conversa, what was held reaches the card when it opens again', () => {
+  it('quando o app fechou no meio de uma Conversa, o que estava segurado chega ao card quando ele abre de novo', () => {
     let snapshot = openConversation(picture(), context(at(9, 30)));
     snapshot = applyUpdates(snapshot, currentTurn(snapshot)!.id, [{ kind: 'stopped', taskId: 't-101', text: 'Falta o teste.' }], 'ai', context(at(9, 35)));
-    // What the data file keeps: the held note, but never the Conversa.
+    // O que o arquivo de dados guarda: a nota segurada, mas nunca a Conversa.
     const kept = toPersisted(snapshot);
     expect(Object.keys(kept)).not.toContain('conversation');
-    // Not even the question asked: only the note it made, kept on its task.
+    // Nem a pergunta feita: só a nota que ela gerou, guardada na tarefa.
     expect(JSON.stringify(kept)).not.toContain('Vai começar por ele agora');
     expect(kept.tasks.find((each) => each.id === 't-101')?.stoppedAt).toMatchObject({ cardHeld: true });
     const reopened = releaseHeldNotes({ ...toSnapshot(kept), features: ALL_FEATURES });
     expect(find(reopened, 't-101').board?.notes?.[0]?.lines).toEqual([{ at: at(9, 35), note: 'Falta o teste.' }]);
   });
 
-  it('"Desfazer" puts back where the person stopped, and is not offered once something changed it again', () => {
+  it('"Desfazer" devolve onde a pessoa tinha parado, e não é oferecido depois que algo mudou isso de novo', () => {
     const before = picture({ tasks: [task('t-local', { stage: 'doing', stoppedAt: { note: 'Antes.', at: at(8) } })] });
     let snapshot = openConversation(before, context(at(14)));
     snapshot = applyUpdates(snapshot, currentTurn(snapshot)!.id, [{ kind: 'stopped', taskId: 't-local', text: 'Depois.' }], 'ai', context(at(14, 5)));
@@ -146,7 +146,7 @@ describe('a Conversa', () => {
     expect(undoChange(changedAgain, change.id, context(at(14, 8)))).toBe(changedAgain);
   });
 
-  it("never changes the due date or urgency of a task with a card: they are the card's", () => {
+  it('nunca muda o prazo nem a urgência de uma tarefa com card: eles são do card', () => {
     let snapshot = openConversation(picture(), context(at(9, 30)));
     const turnId = currentTurn(snapshot)!.id;
     snapshot = applyUpdates(
@@ -169,7 +169,7 @@ describe('a Conversa', () => {
     expect(find(undone, 't-local').priority).toBe(2);
   });
 
-  it('a new request goes to the inbox, said in the Conversa; follow-ups, new and solved, come and go with Desfazer', () => {
+  it('um pedido novo vai para a Caixa de entrada, dito na Conversa; pendências, novas e resolvidas, vêm e vão com Desfazer', () => {
     let snapshot = openConversation(picture(), context(at(9, 30)));
     const turnId = currentTurn(snapshot)!.id;
     snapshot = applyUpdates(
@@ -193,7 +193,7 @@ describe('a Conversa', () => {
     expect(undone.pending).toEqual([{ id: 'p1', taskId: 't-local', text: 'Pedir acesso', source: 'teams', createdAt: at(8) }]);
   });
 
-  it('something to remember goes through the second brain\'s judge, said in a Conversa, trusted halfway', () => {
+  it('algo para lembrar passa pelo juiz do Cérebro, dito numa Conversa, com confiança média', () => {
     let snapshot = openConversation(picture(), context(at(9, 30)));
     const turnId = currentTurn(snapshot)!.id;
     snapshot = applyUpdates(
@@ -216,7 +216,7 @@ describe('a Conversa', () => {
     expect(undone.brain).toEqual([]);
   });
 
-  it('concluding always waits for the click; what was offered without the AI is made when clicked', () => {
+  it('concluir sempre espera o clique; o que foi oferecido sem a IA é feito quando clicado', () => {
     let snapshot = openConversation(picture(), context(at(9, 30)));
     const turnId = currentTurn(snapshot)!.id;
     snapshot = applyUpdates(snapshot, turnId, [{ kind: 'conclude', taskId: 't-local' }], 'ai', context(at(9, 35)));
@@ -232,7 +232,7 @@ describe('a Conversa', () => {
     expect(changes(accepted)[1]).toMatchObject({ state: 'accepted', undo: { kind: 'request' } });
   });
 
-  it('"Pular" moves on; the AI asks back at most twice; a question whose subject changed is skipped', () => {
+  it('"Pular" segue em frente; a IA pergunta de volta no máximo duas vezes; uma pergunta cujo assunto mudou é pulada', () => {
     let snapshot = openConversation(picture(), context(at(9, 30)));
     const first = currentTurn(snapshot)!;
     snapshot = followUp(snapshot, first.id, 'Em qual tarefa?', context(at(9, 31)));
@@ -244,7 +244,7 @@ describe('a Conversa', () => {
     expect(snapshot.conversation?.turns[0]).toMatchObject({ skipped: true });
     expect(currentTurn(snapshot)?.question.text).toBe('Em qual tarefa?');
 
-    // The new card was started some other way meanwhile: its question is no longer asked.
+    // O card novo foi começado de outro jeito nesse meio-tempo: a pergunta dele não é mais feita.
     let other = openConversation(picture({ tasks: [task('t-101', { cardId: 101, card: newCard }), task('t-2', { cardId: 102, card: { ...newCard, url: 'u2' } })] }), context(at(9, 30)));
     expect(currentTurn(other)?.question.taskId).toBe('t-101');
     other = { ...other, tasks: other.tasks.map((each) => (each.id === 't-2' ? { ...each, stage: 'done' as const } : each)) };
@@ -252,7 +252,7 @@ describe('a Conversa', () => {
     expect(currentTurn(other)?.question.kind).toBe('news');
   });
 
-  it('ends with nothing left to ask; the ended Conversa stays for its summary, and a new one can open', () => {
+  it('termina quando não sobra nada para perguntar; a Conversa encerrada fica para o resumo, e uma nova pode abrir', () => {
     let snapshot = openConversation(picture({ tasks: [] }), context(at(14)));
     expect(currentTurn(snapshot)?.question.kind).toBe('news');
     snapshot = answer(snapshot, 'Nada, obrigado.', at(14, 1));

@@ -4,7 +4,7 @@ import type { Prevalidation, Task } from '@shared/domain';
 import { DEFAULT_SETTINGS } from '@shared/engine/persisted';
 import { firstStepOf, minutesLeftToday, suggestNext, suggestions } from '@shared/rules/next';
 
-/** Wednesday, 25 November 2026, 10:00. */
+/** Quarta-feira, 25 de novembro de 2026, 10:00. */
 const NOW = new Date(2026, 10, 25, 10, 0);
 const NOT_STARTED = { status: 'not-started' } as const;
 
@@ -38,7 +38,7 @@ function picture(tasks: Task[], extra: Partial<Snapshot> = {}): Pick<Snapshot, '
 const first = (snapshot: ReturnType<typeof picture>, options = {}) => suggestNext(snapshot, NOW, options);
 
 describe('"Por onde começo?"', () => {
-  it('puts first what has a time today, then what is late or due, urgent tasks before the rest', () => {
+  it('põe primeiro o que tem horário hoje, depois o que está atrasado ou vencendo, com as urgentes antes das outras', () => {
     const tasks = [
       task('qualquer'),
       task('vence-amanha', { dueOn: '2026-11-26' }),
@@ -49,27 +49,27 @@ describe('"Por onde começo?"', () => {
     expect(suggestions(picture(tasks), NOW).map((each) => each.taskId)).toEqual(['subida', 'urgente-hoje', 'atrasada', 'vence-amanha', 'qualquer']);
     expect(first(picture(tasks))?.reasons).toEqual([{ kind: 'promotion', at: new Date(2026, 10, 25, 14, 0).toISOString() }]);
     expect(suggestions(picture(tasks), NOW)[1]?.reasons).toEqual([{ kind: 'due', days: 0 }, { kind: 'urgent' }]);
-    // A promotion already gone by is not a reason any more.
+    // Uma subida que já passou não é mais motivo.
     const late = [task('subida', { promotions: { dev: NOT_STARTED, hml: { status: 'scheduled', scheduledFor: new Date(2026, 10, 25, 8, 0).toISOString() }, prod: NOT_STARTED } }), task('outra', { priority: 1 })];
     expect(first(picture(late))?.taskId).toBe('outra');
   });
 
-  it('prefers picking up what is under way, above all where the person stopped or its branch is open', () => {
+  it('prefere retomar o que está em andamento, principalmente onde a pessoa parou ou com a branch aberta', () => {
     const tasks = [task('nova'), task('comecada', { stage: 'doing' }), task('com-nota', { stage: 'doing', stoppedAt: { note: 'Falta o teste.', at: NOW.toISOString() } })];
     expect(suggestions(picture(tasks), NOW).map((each) => each.taskId)).toEqual(['com-nota', 'comecada', 'nova']);
     expect(first(picture(tasks), { checkedOut: new Set(['comecada']) })?.reasons).toEqual([{ kind: 'branch' }, { kind: 'started' }]);
   });
 
-  it('asks to finish one before starting another when the person is at their limit', () => {
+  it('pede para terminar uma antes de começar outra quando a pessoa está no limite', () => {
     const tasks = [task('urgente-nova', { priority: 1 }), task('a', { stage: 'doing' }), task('b', { stage: 'doing' }), task('c', { stage: 'doing' })];
     const best = first(picture(tasks));
     expect(best?.taskId).toBe('a');
     expect(best?.reasons).toEqual([{ kind: 'started' }, { kind: 'finish-first' }]);
-    // Below the limit, the urgent new task comes first.
+    // Abaixo do limite, a tarefa nova urgente vem primeiro.
     expect(first(picture(tasks.slice(0, 3)))?.taskId).toBe('urgente-nova');
   });
 
-  it('fits the task to the time there is: small things in a short gap, not a large one', () => {
+  it('encaixa a tarefa no tempo que há: coisas pequenas num intervalo curto, não uma grande', () => {
     const tasks = [
       task('grande', { priority: 1, prevalidation: run({ size: 'large' }) }),
       task('pequena', { prevalidation: run({ size: 'small' }) }),
@@ -82,7 +82,7 @@ describe('"Por onde começo?"', () => {
     expect(short[1]?.reasons).toEqual([{ kind: 'fits', minutes: 20 }]);
   });
 
-  it('passes over what the person skipped, the task they are on, and what is not theirs to do now', () => {
+  it('pula o que a pessoa pulou, a tarefa atual e o que não cabe a ela fazer agora', () => {
     const tasks = [task('a', { priority: 1 }), task('b'), task('c', { stage: 'homologation' }), task('d', { stage: 'done' })];
     expect(first(picture(tasks), { skip: ['a'] })?.taskId).toBe('b');
     expect(first(picture(tasks, { focus: { taskId: 'a', since: NOW.toISOString(), how: 'click' } }))?.taskId).toBe('b');
@@ -90,7 +90,7 @@ describe('"Por onde começo?"', () => {
     expect(first(picture([task('so-ela')]))?.reasons).toEqual([{ kind: 'next-in-line' }]);
   });
 
-  it('says what to do first, from what the task already says', () => {
+  it('diz o que fazer primeiro, a partir do que a tarefa já diz', () => {
     expect(firstStepOf(task('t', { stoppedAt: { note: 'Falta o índice.', at: NOW.toISOString() }, acceptance: ['Funciona.'] }))).toEqual({ kind: 'stopped', text: 'Falta o índice.' });
     expect(
       firstStepOf(task('t', { requestedBy: 'Carlos Lima', prevalidation: run({ findings: [{ id: 'q', section: 'questions', text: '?' }, { id: 'w', section: 'where', text: 'Aqui.', repository: 'portal-api', path: 'src/Pix.cs' }] }) })),
@@ -104,7 +104,7 @@ describe('"Por onde começo?"', () => {
     expect(firstStepOf(task('t'))).toBeUndefined();
   });
 
-  it('knows how much of the working day is left', () => {
+  it('sabe quanto falta do dia de trabalho', () => {
     const day = { start: '09:00', end: '18:00' };
     expect(minutesLeftToday(day, NOW)).toBe(480);
     expect(minutesLeftToday(day, new Date(2026, 10, 25, 17, 40))).toBe(20);

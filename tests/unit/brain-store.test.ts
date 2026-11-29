@@ -44,7 +44,7 @@ async function folder(now = new Date(2026, 10, 25, 9, 0)) {
   return { dir, backups, notes: join(dir, 'notas'), make };
 }
 
-/** Waits for the next thing the folder hears. */
+/** Espera a próxima coisa que a pasta ouvir. */
 function heard(store: BrainStore): { next: () => Promise<BrainOutside>; stop: () => void } {
   const queue: BrainOutside[] = [];
   let wake: (() => void) | null = null;
@@ -68,8 +68,8 @@ function heard(store: BrainStore): { next: () => Promise<BrainOutside>; stop: ()
   };
 }
 
-describe('the second brain in a folder', () => {
-  it('writes one Markdown file per note, the journal by month and the index, and reads them back', async () => {
+describe('o Cérebro numa pasta', () => {
+  it('escreve um arquivo Markdown por nota, o diário por mês e o índice, e lê tudo de volta', async () => {
     const { dir, notes, make } = await folder();
     const store = make();
     expect(await store.load('2026-11-18T00:00:00.000Z')).toEqual({ notes: [], journal: [], unreadable: [] });
@@ -89,20 +89,20 @@ describe('the second brain in a folder', () => {
     const again = await make().load('2026-11-18T00:00:00.000Z');
     expect(again.notes.map((each) => each.id).sort()).toEqual(['nt-a1', 'nt-b2']);
     expect(again.notes.find((each) => each.id === 'nt-a1')).toEqual(pdf);
-    // Only what is recent enough to show; a line cut short is skipped.
+    // Só o que é recente o bastante para mostrar; uma linha cortada no meio é pulada.
     await writeFile(join(dir, 'diario', '2026-11.jsonl'), `${await readFile(join(dir, 'diario', '2026-11.jsonl'), 'utf8')}{"id":"be-3","at":"2026-11-2`);
     expect((await make().load('2026-11-18T00:00:00.000Z')).journal.map((each) => each.id)).toEqual(['be-2']);
     expect((await make().load('2026-10-01T00:00:00.000Z')).journal.map((each) => each.id)).toEqual(['be-2', 'be-1']);
   });
 
-  it('does not write a note again when only its counts changed, nor tidy a file the person wrote', async () => {
+  it('não escreve uma nota de novo quando só as contagens mudaram, nem arruma um arquivo que a pessoa escreveu', async () => {
     const { notes, make } = await folder();
     const store = make();
     await store.load(AT);
     const pdf = note('nt-a1', 'Todo PDF é gerado no portal-api.');
     await store.save({ notes: [pdf], removed: [], events: [] });
     const name = (await readdir(notes))[0]!;
-    // The person rewrites the header their way: same note, other words.
+    // A pessoa reescreve o cabeçalho do jeito dela: mesma nota, outras palavras.
     const theirs = '---\nId: nt-a1\nTipo: Como funciona\nConfiança: Alta\nFonte: Ensinada\nEstado: Ativa\nCriada: 2026-11-25T13:40:00.000Z\n---\nTodo PDF é gerado no portal-api.\n';
     const listening = heard(store);
     await writeFile(join(notes, name), theirs);
@@ -113,7 +113,7 @@ describe('the second brain in a folder', () => {
     expect(await readFile(join(notes, name), 'utf8')).toBe(theirs);
   });
 
-  it('hears notes changed, added, copied, renamed and removed outside the app', async () => {
+  it('ouve notas mudadas, adicionadas, copiadas, renomeadas e removidas fora do app', async () => {
     const { notes, make } = await folder();
     const store = make();
     await store.load(AT);
@@ -128,11 +128,11 @@ describe('the second brain in a folder', () => {
     const added = (await listening.next()).notes;
     expect(added).toMatchObject([{ id: 'nt-ideia-solta', text: 'A homologação cai às 22h.', source: { kind: 'file' } }]);
 
-    // A copy of a note keeps the original's id in its header: it becomes a note of its own.
+    // Uma cópia de uma nota mantém no cabeçalho o id da original: ela vira uma nota própria.
     await writeFile(join(notes, 'copia.md'), await readFile(join(notes, second!), 'utf8'));
     expect((await listening.next()).notes.map((each) => each.id)).toEqual(['nt-b2-2']);
 
-    // A note moved to another name is the same note.
+    // Uma nota que mudou de nome é a mesma nota.
     await rename(join(notes, first!), join(notes, 'renomeada.md'));
     const moved = await listening.next();
     expect(moved.removed).toEqual([]);
@@ -143,7 +143,7 @@ describe('the second brain in a folder', () => {
     listening.stop();
   });
 
-  it('leaves a file it cannot read alone, and takes it back once it is fixed', async () => {
+  it('não mexe num arquivo que não consegue ler, e o retoma depois que ele é consertado', async () => {
     const { notes, make } = await folder();
     const store = make();
     await store.load(AT);
@@ -154,7 +154,7 @@ describe('the second brain in a folder', () => {
     const broken = '---\ntipo: cuidado\nsem fechar o cabeçalho\n';
     await writeFile(join(notes, name), broken);
     expect(await listening.next()).toEqual({ notes: [], removed: [], unreadable: [name] });
-    // The app changes the note meanwhile: the file it cannot read is not written over.
+    // O app muda a nota nesse meio-tempo: o arquivo que ele não consegue ler não é sobrescrito.
     await store.save({ notes: [note('nt-a1', 'Uma nota mudada no app.')], removed: [], events: [] });
     expect(await readFile(join(notes, name), 'utf8')).toBe(broken);
 
@@ -164,7 +164,7 @@ describe('the second brain in a folder', () => {
     expect((await make().load(AT)).unreadable).toEqual([]);
   });
 
-  it('removes a note for real: its file goes, and its words leave the journal', async () => {
+  it('remove uma nota de verdade: o arquivo vai embora, e as palavras dela saem do diário', async () => {
     const { dir, notes, make } = await folder();
     const store = make();
     await store.load(AT);
@@ -177,11 +177,11 @@ describe('the second brain in a folder', () => {
     expect(journal.trim().split('\n').map((line) => (JSON.parse(line) as BrainEvent).id)).toEqual(['be-1', 'be-2', 'be-3']);
   });
 
-  it('keeps a copy of every note as each day started, the latest 14 days', async () => {
+  it('guarda uma cópia de todas as notas como estavam no começo de cada dia, nos últimos 14 dias', async () => {
     const { backups, make } = await folder(new Date(2026, 10, 25, 9, 0));
     const store = make();
     await store.load(AT);
-    // An empty brain has nothing to copy.
+    // Um Cérebro vazio não tem nada para copiar.
     expect(await readdir(backups).catch(() => [])).toEqual([]);
     await store.save({ notes: [note('nt-a1', 'Uma nota.')], removed: [], events: [] });
     expect(await readdir(backups)).toEqual(['cerebro-2026-11-25.jsonl']);
@@ -193,7 +193,7 @@ describe('the second brain in a folder', () => {
     const kept = (await readdir(backups)).filter((name) => name.startsWith('cerebro-')).sort();
     expect(kept).toHaveLength(14);
     expect(kept.at(-1)).toBe('cerebro-2026-11-26.jsonl');
-    // The data file's own copies are not the brain's to let go.
+    // Não cabe ao Cérebro descartar as cópias do próprio arquivo de dados.
     expect(await readdir(backups)).toContain('state-2026-10-01.json');
   });
 });

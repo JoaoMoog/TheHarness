@@ -9,9 +9,9 @@ import { createLocalAiService } from '../../src/main/local-ai/service';
 import type { NoteText } from '../../src/shared/engine/services';
 
 /**
- * The search by meaning in the main process, against the stand-in process
- * (tests/fixtures/fake-local-ai.mjs): notes become vectors once, again only
- * when their text changes, and are forgotten when they go.
+ * A busca por significado no processo principal, contra o processo de mentira
+ * (tests/fixtures/fake-local-ai.mjs): as notas viram vetores uma vez, de novo
+ * só quando o texto muda, e são esquecidas quando saem.
  */
 
 const FAKE = join(import.meta.dirname, '..', 'fixtures', 'fake-local-ai.mjs');
@@ -68,8 +68,8 @@ async function setUp(model: string | null = 'busca.gguf') {
 
 const signal = (): AbortSignal => AbortSignal.timeout(20_000);
 
-describe('the search by meaning, in the main process', () => {
-  it('turns notes into vectors once, again only when they change, and forgets the ones gone', async () => {
+describe('a busca por significado, no processo principal', () => {
+  it('transforma as notas em vetores uma vez, de novo só quando mudam, e esquece as que saíram', async () => {
     const { service, kept } = await setUp();
     expect(await service.index(NOTES, signal())).toEqual({ added: 3, removed: 0 });
     expect(Object.keys((await kept()).items).sort()).toEqual(['a', 'b', 'c']);
@@ -81,7 +81,7 @@ describe('the search by meaning, in the main process', () => {
     expect(Object.keys((await kept()).items).sort()).toEqual(['a', 'b']);
   });
 
-  it('says how alike each note is to a request, only for notes already turned into vectors and unchanged since', async () => {
+  it('diz o quanto cada nota se parece com um pedido, só para notas já transformadas em vetores e sem mudança desde então', async () => {
     const { service } = await setUp();
     expect(await service.meaning('estorno', NOTES, signal())).toEqual(new Map());
     await service.index(NOTES.slice(0, 2), signal());
@@ -90,7 +90,7 @@ describe('the search by meaning, in the main process', () => {
     expect(Number.isFinite(found.get('b'))).toBe(true);
   });
 
-  it('starts over when the model changes, and does nothing without one', async () => {
+  it('recomeça quando o modelo muda, e não faz nada sem modelo', async () => {
     const { root, service, point } = await setUp();
     await service.index(NOTES, signal());
     const other = join(root, 'outro.gguf');
@@ -105,8 +105,8 @@ describe('the search by meaning, in the main process', () => {
   });
 });
 
-describe("the gardener's model, in the main process", () => {
-  it('asks about two texts once, in either order and whatever the model, and keeps no word of them', async () => {
+describe('o modelo do jardineiro, no processo principal', () => {
+  it('pergunta uma vez só sobre dois textos, seja qual for a ordem e o modelo, e não guarda nenhuma palavra deles', async () => {
     const root = await mkdtemp(join(tmpdir(), 'harness-jardineiro-'));
     const model = async (name: string): Promise<string> => {
       const path = join(root, name);
@@ -128,10 +128,10 @@ describe("the gardener's model, in the main process", () => {
     expect(await service.judgePair(b, a, signal())).toBeNull();
     pointed = await model('outro-jardineiro.gguf');
     expect(await service.judgePair(a, b, signal())).toBeNull();
-    // Only fingerprints of the texts are kept.
+    // Só as impressões digitais dos textos ficam guardadas.
     const kept = await readFile(join(brainIndex, 'pares.json'), 'utf8');
     expect(kept).not.toMatch(/devolução|homologação|portal/);
-    // A text that changed is a new pair.
+    // Um texto que mudou forma um par novo.
     expect(await service.judgePair({ ...a, text: 'A devolução de pagamentos agora é feita pelo portal-web.' }, b, signal())).toMatchObject({ relation: 'same' });
     service.release();
   });

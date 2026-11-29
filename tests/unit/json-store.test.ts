@@ -26,14 +26,14 @@ const withRequest = (text: string): PersistedState => ({
 
 const texts = (state: PersistedState): string[] => state.inbox.map((item) => item.text);
 
-describe('the file the app keeps its data in', () => {
-  it('starts empty, with nothing wrong, where there has never been a file', async () => {
+describe('o arquivo em que o app guarda os dados', () => {
+  it('começa vazio, sem nada errado, onde nunca houve arquivo', async () => {
     const dir = join(await folder(), 'not', 'there', 'yet');
     const loaded = await createJsonStore({ dir }).load();
     expect(loaded).toEqual({ state: emptyState(), problems: [] });
   });
 
-  it('gives back what was kept, and holds on to the version before the last change', async () => {
+  it('devolve o que foi guardado, e mantém a versão de antes da última mudança', async () => {
     const dir = await folder();
     const store = createJsonStore({ dir });
     await store.save(withRequest('um'));
@@ -41,12 +41,12 @@ describe('the file the app keeps its data in', () => {
 
     expect(texts((await createJsonStore({ dir }).load()).state)).toEqual(['dois']);
     expect(JSON.parse(await readFile(join(dir, 'state.json.bak'), 'utf8')).inbox[0].text).toBe('um');
-    // Nothing temporary is left behind, and what is written can be read by a person.
+    // Nada temporário fica para trás, e o que é escrito pode ser lido por uma pessoa.
     expect((await readdir(dir)).sort()).toEqual(['backups', 'state.json', 'state.json.bak']);
     expect(await readFile(join(dir, 'state.json'), 'utf8')).toContain(`\n  "version": ${STATE_VERSION},\n`);
   });
 
-  it('sets a file it cannot read aside, untouched, and carries on from the version before', async () => {
+  it('deixa de lado, intacto, um arquivo que não consegue ler, e continua a partir da versão anterior', async () => {
     const dir = await folder();
     const store = createJsonStore({ dir, now: () => new Date(2026, 10, 25, 9, 30, 5) });
     await store.save(withRequest('um'));
@@ -58,13 +58,13 @@ describe('the file the app keeps its data in', () => {
     expect(texts(loaded.state)).toEqual(['um']);
     expect(await readFile(join(dir, 'state.unreadable-2026-11-25_09-30-05.json'), 'utf8')).toBe('{"version": 1, "inbox": [{"id": "in-x", "te');
 
-    // The next change is written as usual, and the bad file is still there, as it was.
+    // A próxima mudança é escrita como sempre, e o arquivo ruim continua lá, como estava.
     await store.save(withRequest('três'));
     expect(texts((await store.load()).state)).toEqual(['três']);
     expect((await readdir(dir)).filter((name) => name.startsWith('state.unreadable'))).toHaveLength(1);
   });
 
-  it('opens data from a newer version of the app only to read it, and leaves the file as it was', async () => {
+  it('abre os dados de uma versão mais nova do app só para ler, e deixa o arquivo como estava', async () => {
     const dir = await folder();
     const newer = JSON.stringify({
       version: STATE_VERSION + 1,
@@ -74,7 +74,7 @@ describe('the file the app keeps its data in', () => {
     await writeFile(join(dir, 'state.json'), newer);
 
     const loaded = await createJsonStore({ dir }).load();
-    // What can be read is shown, the person is told, and nothing is set aside as broken.
+    // O que dá para ler é mostrado, a pessoa é avisada, e nada é deixado de lado como quebrado.
     expect(loaded.readOnly).toBe(true);
     expect(loaded.problems).toEqual([{ kind: 'data-newer' }]);
     expect(texts(loaded.state)).toEqual(['De uma versão mais nova.']);
@@ -82,7 +82,7 @@ describe('the file the app keeps its data in', () => {
     expect((await readdir(dir)).filter((name) => name.startsWith('state.unreadable'))).toEqual([]);
   });
 
-  it('writes back what a newer version of the app added, where it was', async () => {
+  it('escreve de volta o que uma versão mais nova do app acrescentou, onde estava', async () => {
     const dir = await folder();
     const store = createJsonStore({ dir });
     await store.save({ ...withRequest('um'), extra: { somethingNew: { kept: true } } });
@@ -92,7 +92,7 @@ describe('the file the app keeps its data in', () => {
     expect((await store.load()).state.extra).toEqual({ somethingNew: { kept: true } });
   });
 
-  it('keeps how each day started, falls back on it, and lets old days go', async () => {
+  it('guarda como cada dia começou, recorre a isso, e descarta os dias antigos', async () => {
     const dir = await folder();
     let today = new Date(2026, 10, 1, 9, 0);
     const store = createJsonStore({ dir, now: () => today });
@@ -107,7 +107,7 @@ describe('the file the app keeps its data in', () => {
     expect(days[0]).toBe('state-2026-11-07.json');
     expect(days.at(-1)).toBe('state-2026-11-20.json');
 
-    // Both the file and the version before it are gone: the latest day's start is what is left.
+    // O arquivo e a versão anterior sumiram: o que sobra é o começo do dia mais recente.
     await rm(join(dir, 'state.json'));
     await rm(join(dir, 'state.json.bak'));
     const loaded = await store.load();
@@ -115,7 +115,7 @@ describe('the file the app keeps its data in', () => {
     expect(texts(loaded.state)).toEqual(['dia 19']);
   });
 
-  it('skips copies that are no good either', async () => {
+  it('pula as cópias que também não prestam', async () => {
     const dir = await folder();
     await mkdir(join(dir, 'backups'));
     await writeFile(join(dir, 'state.json'), 'isto não é JSON');
@@ -128,7 +128,7 @@ describe('the file the app keeps its data in', () => {
     expect(texts(loaded.state)).toEqual(['de anteontem']);
   });
 
-  it('is what the real app keeps its requests in, from one start to the next', async () => {
+  it('é onde o app de verdade guarda os pedidos, de uma abertura para a outra', async () => {
     const dir = await folder();
     const first = await createEngine({ store: createJsonStore({ dir }) });
     await first.addInboxItem({ text: 'Trocar o texto do botão.', from: 'Paula Reis', source: 'teams' });

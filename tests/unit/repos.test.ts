@@ -8,7 +8,7 @@ import { createReposService, usualPlaces } from '../../src/main/connect/repos';
 
 const AZURE = 'https://empresa-exemplo@dev.azure.com/empresa-exemplo/Pagamentos/_git/pagamentos-api';
 
-/** A folder that looks like a clone to anyone reading its files. */
+/** Uma pasta que parece um clone para quem lê os arquivos dela. */
 async function clone(folder: string, { remote = AZURE, branch = 'main', fetchedAt }: { remote?: string | null; branch?: string; fetchedAt?: Date } = {}): Promise<void> {
   const git = join(folder, '.git');
   await mkdir(git, { recursive: true });
@@ -21,28 +21,28 @@ async function clone(folder: string, { remote = AZURE, branch = 'main', fetchedA
   }
 }
 
-describe("a clone's own files", () => {
-  it('say where origin points, even with other remotes around', () => {
+describe('os arquivos do próprio clone', () => {
+  it('dizem para onde o origin aponta, mesmo com outros remotes por perto', () => {
     const config = '[core]\n\tbare = false\n[remote "upstream"]\n\turl = https://dev.azure.com/a/b/_git/c\n[remote "origin"]\n  url = "git@ssh.dev.azure.com:v3/org/Proj/repo"\n';
     expect(originOf(config)).toBe('git@ssh.dev.azure.com:v3/org/Proj/repo');
     expect(originOf('[remote "fork"]\n\turl = https://x/y\n')).toBe('https://x/y');
     expect(originOf('[core]\n')).toBeUndefined();
   });
 
-  it('say which branch is checked out, and where a worktree keeps its git folder', () => {
+  it('dizem qual branch está em checkout, e onde um worktree guarda a pasta git dele', () => {
     expect(branchOf('ref: refs/heads/feature/123-extrato\n')).toBe('feature/123-extrato');
     expect(branchOf('3f2a9c1e5b7d4e8f9a0b1c2d3e4f5a6b7c8d9e0f\n')).toBeUndefined();
     expect(gitDirOf('gitdir: ../main/.git/worktrees/hotfix\n')).toBe('../main/.git/worktrees/hotfix');
   });
 });
 
-describe('finding clones on this computer', () => {
-  it('finds clones a few levels down, with their branch and when code last came from the server', async () => {
+describe('encontrando clones neste computador', () => {
+  it('encontra clones alguns níveis abaixo, com a branch deles e quando o código veio do servidor pela última vez', async () => {
     const root = await mkdtemp(join(tmpdir(), 'repos-'));
     const fetchedAt = new Date('2026-11-20T10:00:00Z');
     await clone(join(root, 'pagamentos-api'), { branch: 'develop', fetchedAt });
     await clone(join(root, 'cliente', 'aprovacoes'), { remote: 'https://dev.azure.com/empresa-exemplo/Aprova%C3%A7%C3%B5es/_git/aprovacoes' });
-    // Not found: no remote, too deep, inside node_modules, or hidden.
+    // Não encontrados: sem remote, fundo demais, dentro de node_modules ou escondidos.
     await clone(join(root, 'rascunho'), { remote: null });
     await clone(join(root, 'a', 'b', 'c', 'fundo-demais'));
     await clone(join(root, 'site', 'node_modules', 'pacote'));
@@ -53,11 +53,11 @@ describe('finding clones on this computer', () => {
     expect(found.map((repository) => repository.path).sort()).toEqual([join(root, 'cliente', 'aprovacoes'), join(root, 'pagamentos-api')]);
     const api = found.find((repository) => repository.path.endsWith('pagamentos-api'))!;
     expect(api).toEqual({ path: join(root, 'pagamentos-api'), remoteUrl: AZURE, branch: 'develop', fetchedAt: fetchedAt.toISOString() });
-    // The address is recognized as the repository Azure lists, whatever its spelling.
+    // O endereço é reconhecido como o repositório que o Azure lista, seja qual for a grafia.
     expect(sameRepository(api.remoteUrl, 'https://dev.azure.com/empresa-exemplo/Pagamentos/_git/pagamentos-api')).toBe(true);
   });
 
-  it('follows a worktree to the clone it came from', async () => {
+  it('segue um worktree até o clone de onde ele veio', async () => {
     const root = await mkdtemp(join(tmpdir(), 'repos-'));
     await clone(join(root, 'main'));
     const worktreeGit = join(root, 'main', '.git', 'worktrees', 'hotfix');
@@ -72,12 +72,12 @@ describe('finding clones on this computer', () => {
     expect(hotfix).toMatchObject({ remoteUrl: AZURE, branch: 'hotfix/boleto' });
   });
 
-  it('looks only where something exists, and stops at its limits', async () => {
+  it('procura só onde existe algo, e para nos limites', async () => {
     const home = await mkdtemp(join(tmpdir(), 'home-'));
     await clone(join(home, 'source', 'repos', 'pagamentos-api'));
     const { searched, found } = await createReposService({ home, platform: 'linux' }).find({});
     expect(searched).toEqual([join(home, 'source/repos'), join(home, 'source')]);
-    // Found once, even though two places lead to it.
+    // Encontrado uma vez só, mesmo que dois lugares levem até ele.
     expect(found).toHaveLength(1);
 
     const limited = await createReposService({ folderLimit: 1 }).find({ folder: home });
