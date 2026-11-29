@@ -3,16 +3,16 @@ import { t } from '../textos';
 import { stemsOf } from './brain';
 
 /**
- * The librarian: chooses, from the second brain, what goes with a request to
- * the AI. Always a small summary of the system (the notes it trusts and uses
- * most), then the notes the request is about, found by their words (BM25,
- * the same measure SQLite and Lucene use, over the stems of the words), by
- * the repositories they name, and by how far they can be trusted. And up to
- * two finished tasks that look like this one, with where the person worked
- * and where they stopped.
+ * O bibliotecário: escolhe, do Cérebro, o que vai junto com um pedido para a
+ * IA. Sempre um pequeno resumo do sistema (as notas dele mais confiáveis e mais
+ * usadas), depois as notas de que o pedido trata, achadas pelas palavras delas
+ * (BM25, a mesma medida que o SQLite e o Lucene usam, sobre os radicais das
+ * palavras), pelos repositórios que elas citam e pelo quanto se pode confiar
+ * nelas. E até duas tarefas terminadas parecidas com esta, com onde a pessoa
+ * trabalhou e onde ela parou.
  *
- * Only notes in use go: one waiting for the person, archived or replaced
- * never does. A note someone else said needs to be clearly about the request.
+ * Só vão notas em uso: uma que espera pela pessoa, arquivada ou substituída
+ * nunca vai. Uma nota dita por outra pessoa precisa tratar claramente do pedido.
  */
 
 const K1 = 1.2;
@@ -23,7 +23,7 @@ export interface Ranked<T> {
   score: number;
 }
 
-/** BM25: how much each document has to do with the query, by the stems they share, the rarer the stem the more. */
+/** BM25: quanto cada documento tem a ver com a consulta, pelos radicais em comum (quanto mais raro, mais conta). */
 export function bm25<T>(documents: readonly T[], stemsOfDocument: (document: T) => readonly string[], query: readonly string[]): Ranked<T>[] {
   const prepared = documents.map((document) => {
     const counts = new Map<string, number>();
@@ -48,56 +48,57 @@ export function bm25<T>(documents: readonly T[], stemsOfDocument: (document: T) 
   });
 }
 
-/** What a request is about, for the notes to be chosen. */
+/** Do que um pedido trata, para escolher as notas. */
 export interface NoteContext {
   systemId?: string;
   repositoryIds: readonly string[];
-  /** What the request says: title, description, follow-ups, who asked. */
+  /** O que o pedido diz: título, descrição, pendências, quem pediu. */
   text: string;
-  /** Notes already going with it (the system's summary): not chosen twice. */
+  /** Notas que já vão junto com ele (o resumo do sistema): não são escolhidas duas vezes. */
   exclude?: ReadonlySet<string>;
-  /** How alike each note is to the request by meaning, from the local AI, when it is on. */
+  /** O quanto cada nota se parece com o pedido pelo sentido, segundo a IA local, quando ela está ligada. */
   meaning?: ReadonlyMap<string, number>;
 }
 
 export interface NoteLimits {
   max: number;
-  /** All the notes together, so a long one does not crowd out the rest. */
+  /** Todas as notas juntas, para uma nota longa não tirar o espaço das outras. */
   chars: number;
 }
 
 export const NOTE_LIMITS: NoteLimits = { max: 8, chars: 4000 };
 
 /**
- * A note is about a request when it shares at least two stems with it, or a
- * rare one (a BM25 score this high); a match this strong counts in full.
- * Sharing four stems counts in full too: a word every note has carries
- * little in BM25, but a note with all the request's words is still about it.
+ * Uma nota trata de um pedido quando tem pelo menos dois radicais em comum com
+ * ele, ou um raro (uma pontuação BM25 deste tamanho); uma correspondência forte
+ * assim conta por inteiro. Ter quatro radicais em comum também conta por
+ * inteiro: uma palavra que toda nota tem pesa pouco no BM25, mas uma nota com
+ * todas as palavras do pedido ainda trata dele.
  */
 const SOME_MATCH = 0.8;
 const STRONG_MATCH = 3;
 const FEW_SHARED = 2;
 const MANY_SHARED = 4;
-/** Someone else's words go only when they are clearly about the request. */
+/** As palavras de outra pessoa só vão quando tratam claramente do pedido. */
 const CLEARLY = 0.5;
 /**
- * From this likeness on, a note is about the request by meaning alone, even
- * with no word in common ("estorno" and "devolução"). Measured in the "Prova
- * do Cérebro" (tests/eval): 73% of the right notes are above it, and 1% of the
- * others.
+ * A partir desta semelhança, uma nota trata do pedido só pelo sentido, mesmo
+ * sem nenhuma palavra em comum ("estorno" e "devolução"). Medido na "Prova
+ * do Cérebro" (tests/eval): 73% das notas certas ficam acima dele, e 1% das
+ * outras.
  */
 export const ABOUT_BY_MEANING = 0.5;
-/** How much a note found by meaning weighs, like a share of words: from 0.4 at the limit to 1 well above it. */
+/** Quanto pesa uma nota achada pelo sentido, como uma fração de palavras: de 0.4 no limite até 1 bem acima dele. */
 function wordsByMeaning(likeness: number): number {
   return likeness < ABOUT_BY_MEANING ? 0 : 0.4 + 0.6 * Math.min(1, (likeness - ABOUT_BY_MEANING) / 0.25);
 }
 const TRUST_POINTS: Readonly<Record<NoteTrust, number>> = { high: 1, medium: 0.5, low: 0 };
-/** Two notes this alike say the same: only the first goes. */
+/** Duas notas parecidas assim dizem o mesmo: só a primeira vai. */
 const ALIKE = 0.8;
 
 const noteStems = (note: BrainNote): string[] => stemsOf(`${note.text} ${note.paths.join(' ')}`);
 
-/** Two notes that say the same thing, in about the same words. */
+/** Duas notas que dizem a mesma coisa, com mais ou menos as mesmas palavras. */
 export function sayTheSame(a: BrainNote, b: BrainNote): boolean {
   return alike(a, b);
 }
@@ -110,11 +111,11 @@ function alike(a: BrainNote, b: BrainNote): boolean {
   return shared / (left.size + right.size - shared || 1) >= ALIKE;
 }
 
-/** Notes in use, about the request's system or about none. */
+/** Notas em uso, sobre o sistema do pedido ou sobre nenhum. */
 const usable = (note: BrainNote, systemId: string | undefined): boolean =>
   note.status === 'active' && !(note.systemId && systemId && note.systemId !== systemId);
 
-/** Picks, in order, what fits the limits, leaving out what says the same as a note already picked. */
+/** Escolhe, em ordem, o que cabe nos limites, deixando de fora o que diz o mesmo que uma nota já escolhida. */
 function within(notes: readonly BrainNote[], limits: NoteLimits): BrainNote[] {
   const chosen: BrainNote[] = [];
   let chars = 0;
@@ -128,7 +129,7 @@ function within(notes: readonly BrainNote[], limits: NoteLimits): BrainNote[] {
   return chosen;
 }
 
-/** The notes that go with a request: the ones about it, the most useful first, within the limits. */
+/** As notas que vão junto com um pedido: as que tratam dele, as mais úteis primeiro, dentro dos limites. */
 export function pickNotes(notes: readonly BrainNote[], context: NoteContext, limits: NoteLimits = NOTE_LIMITS): BrainNote[] {
   const candidates = notes.filter((note) => usable(note, context.systemId) && !context.exclude?.has(note.id));
   const query = stemsOf(context.text);
@@ -139,7 +140,7 @@ export function pickNotes(notes: readonly BrainNote[], context: NoteContext, lim
     const shared = new Set(noteStems(note).filter((stem) => asked.has(stem))).size;
     const about = score >= SOME_MATCH || shared >= FEW_SHARED;
     const byWords = about ? 0.5 * Math.min(1, score / best) + 0.5 * Math.min(1, shared / Math.min(asked.size, MANY_SHARED)) : 0;
-    // The meaning only finds more: a note about the request by its words keeps what its words give.
+    // O sentido só acha mais: uma nota que trata do pedido pelas palavras fica com o que as palavras dão.
     const words = Math.max(byWords, wordsByMeaning(context.meaning?.get(note.id) ?? 0));
     const repositories = note.repositoryIds.filter((id) => context.repositoryIds.includes(id)).length;
     if (words === 0 && repositories === 0) return [];
@@ -159,12 +160,12 @@ export function pickNotes(notes: readonly BrainNote[], context: NoteContext, lim
   );
 }
 
-/** A system's summary: what goes with every request of it. Small, and only what is trusted. */
+/** O resumo de um sistema: o que vai junto com todo pedido dele. Pequeno, e só com o que é confiável. */
 export const SUMMARY_LIMITS: NoteLimits = { max: 5, chars: 800 };
 
 const lastSeen = (note: BrainNote): string => [note.checkedAt, note.lastUsedAt, note.updatedAt].filter(Boolean).sort().at(-1) ?? '';
 
-/** The notes of a system it trusts and uses most: its summary, which goes with every request of that system. */
+/** As notas mais confiáveis e mais usadas de um sistema: o resumo dele, que vai com todo pedido desse sistema. */
 export function systemSummary(notes: readonly BrainNote[], systemId: string | undefined, limits: NoteLimits = SUMMARY_LIMITS): BrainNote[] {
   if (!systemId) return [];
   const trusted = notes.filter((note) => note.systemId === systemId && note.status === 'active' && note.trust !== 'low');
@@ -175,7 +176,7 @@ export function systemSummary(notes: readonly BrainNote[], systemId: string | un
   return within(trusted, limits);
 }
 
-/** How a note introduces itself to the AI: what it is, and where it came from. */
+/** Como uma nota se apresenta para a IA: o que ela é, e de onde veio. */
 export function noteLabel(note: BrainNote): string {
   const kind = t.brain.kinds[note.kind].toLowerCase();
   const source = note.source;
@@ -188,27 +189,27 @@ export function noteLabel(note: BrainNote): string {
   return `${kind} · ${from}`;
 }
 
-/* --------------------------------------------------------- similar tasks */
+/* --------------------------------------------------------- tarefas parecidas */
 
-/** A finished task that looks like the one at hand, as it goes to the AI. */
+/** Uma tarefa terminada parecida com a do momento, do jeito que vai para a IA. */
 export interface SimilarTask {
   title: string;
-  /** When it was finished, as "nov/2026". */
+  /** Quando foi terminada, como "nov/2026". */
   when: string;
-  /** Where the person worked: repository and path. */
+  /** Onde a pessoa trabalhou: repositório e caminho. */
   where: string[];
-  /** The last "onde parei". */
+  /** O último "onde parei". */
   stopped?: string;
 }
 
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'] as const;
-/** A finished task must share at least this much with the request to be like it. */
+/** Uma tarefa terminada precisa ter pelo menos isto em comum com o pedido para ser parecida com ele. */
 const LOOKS_ALIKE = 1.5;
 const MOST_SIMILAR = 2;
 
 const taskStems = (task: Task): string[] => stemsOf(`${task.title} ${task.summary} ${task.acceptance.join(' ')}`);
 
-/** What of a finished task goes to the AI: where it worked (what the person did not say was wrong), and where they stopped. */
+/** O que vai para a IA de uma tarefa terminada: onde se trabalhou (o que a pessoa não disse estar errado) e onde ela parou. */
 export function similarOf(task: Task): SimilarTask {
   const where = (task.prevalidation?.findings ?? [])
     .filter((finding) => finding.section === 'where' && finding.repository && finding.verdict?.kind !== 'wrong')
@@ -220,7 +221,7 @@ export function similarOf(task: Task): SimilarTask {
   return similar;
 }
 
-/** Up to two finished tasks like the request, of the same system: what the person learned doing them. */
+/** Até duas tarefas terminadas parecidas com o pedido, do mesmo sistema: o que a pessoa aprendeu fazendo. */
 export function similarTasks(tasks: readonly Task[], context: { systemId?: string; text: string; exclude?: string }): Task[] {
   const done = tasks.filter(
     (task) => task.stage === 'done' && task.id !== context.exclude && (!context.systemId || !task.systemId || task.systemId === context.systemId),

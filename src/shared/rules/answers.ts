@@ -1,18 +1,18 @@
 /**
- * Small tools for reading what the AI answered: the answer comes as text and
- * is never trusted as it comes. Shared by the organizer and the pre-validation.
+ * Pequenas ferramentas para ler o que a IA respondeu: a resposta vem como texto
+ * e nunca é aceita do jeito que vem. Usadas pelo organizador e pela pré-validação.
  */
 
 export type Loose = Record<string, unknown>;
 
 export const isRecord = (value: unknown): value is Loose => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** Drops the keys whose value is `undefined`. */
+/** Tira as chaves cujo valor é `undefined`. */
 export function compact<T extends object>(value: T): T {
   return Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as T;
 }
 
-/** The JSON in an answer, even with words around it. `null` when there is none. */
+/** O JSON de uma resposta, mesmo com palavras em volta. `null` quando não há nenhum. */
 export function jsonIn(text: string): unknown {
   try {
     return JSON.parse(text);
@@ -28,10 +28,10 @@ export function jsonIn(text: string): unknown {
   }
 }
 
-/** Text the person will read: no control characters, no surrounding space, never longer than `max`, cut at a word. */
+/** Texto para a pessoa ler: sem caracteres de controle nem espaço nas pontas, no máximo `max`, cortado numa palavra. */
 export function cleanText(value: unknown, max: number, { oneLine = false }: { oneLine?: boolean } = {}): string {
   if (typeof value !== 'string') return '';
-  // Control characters out; line breaks stay where several lines make sense.
+  // Caracteres de controle saem; as quebras de linha ficam onde várias linhas fazem sentido.
   const kept = Array.from(value)
     .map((char) => {
       const code = char.charCodeAt(0);
@@ -48,7 +48,7 @@ export function cleanText(value: unknown, max: number, { oneLine = false }: { on
 
 const MAX_PATH = 300;
 
-/** A path inside a repository, with forward slashes. Anything that could point outside it is dropped. */
+/** Um caminho dentro de um repositório, com barras (/). O que puder apontar para fora dele é descartado. */
 export function plainRepositoryPath(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const path = value
@@ -57,7 +57,7 @@ export function plainRepositoryPath(value: unknown): string | undefined {
     .replace(/\/{2,}/g, '/')
     .replace(/^\.\//, '');
   if (!path || path.length > MAX_PATH) return undefined;
-  // Absolute, with a drive letter, or going up a folder: not a path inside the repository.
+  // Absoluto, com letra de unidade ou subindo uma pasta: não é um caminho dentro do repositório.
   if (path.startsWith('/') || /^[a-z]:/i.test(path) || path.split('/').includes('..')) return undefined;
   if (/[\u0000-\u001f]/.test(path)) return undefined;
   return path;

@@ -1,6 +1,6 @@
 /**
- * Keyboard shortcuts written the way people read them ("Ctrl + Alt + N"),
- * and whether a key press is that shortcut.
+ * Atalhos de teclado escritos do jeito que as pessoas leem ("Ctrl + Alt + N"),
+ * e se uma tecla apertada é esse atalho.
  */
 
 export interface KeyPress {
@@ -36,9 +36,9 @@ const ACCELERATOR_MODIFIERS: Record<string, string> = {
 const ACCELERATOR_KEYS: Record<string, string> = { espaço: 'Space', espaco: 'Space', space: 'Space', enter: 'Enter' };
 
 /**
- * The same shortcut in the form the operating system registers:
- * "Ctrl + Alt + P" → "Control+Alt+P". `null` when it has no key, or a key
- * that cannot be a system-wide shortcut.
+ * O mesmo atalho no formato que o sistema operacional registra:
+ * "Ctrl + Alt + P" → "Control+Alt+P". `null` quando não tem tecla, ou tem uma
+ * tecla que não pode ser um atalho do sistema inteiro.
  */
 export function toAccelerator(shortcut: string): string | null {
   const parts = shortcut
@@ -52,14 +52,15 @@ export function toAccelerator(shortcut: string): string | null {
   const named = ACCELERATOR_KEYS[key] ?? (/^[a-z0-9]$/.test(key) || /^f([1-9]|1\d|2[0-4])$/.test(key) ? key.toUpperCase() : null);
   if (!named) return null;
   const modifiers = [...new Set(parts.filter((part) => part in ACCELERATOR_MODIFIERS).map((part) => ACCELERATOR_MODIFIERS[part]!))];
-  // A bare key would be taken away from every other program.
+  // Uma tecla sozinha seria tirada de todos os outros programas.
   return modifiers.length > 0 ? [...modifiers, named].join('+') : null;
 }
 
 /**
- * The shortcut a key press spells, the way people read it ("Ctrl + Alt + P").
- * `null` while it is not one yet: only modifiers held, or a key with no Ctrl
- * or Alt (which would take a plain letter away from every other program).
+ * O atalho que uma tecla apertada forma, do jeito que as pessoas leem
+ * ("Ctrl + Alt + P"). `null` enquanto ainda não é um: só modificadores
+ * apertados, ou uma tecla sem Ctrl nem Alt (que tiraria uma letra simples de
+ * todos os outros programas).
  */
 export function shortcutFromPress(press: KeyPress): string | null {
   const key = press.key.length === 1 ? press.key.toUpperCase() : /^F([1-9]|1\d|2[0-4])$/.test(press.key) ? press.key : null;

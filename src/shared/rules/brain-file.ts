@@ -3,10 +3,10 @@ import { TRUST_OF_SOURCE } from './brain';
 import { plainWords, slugify } from './naming';
 
 /**
- * A note of the second brain as a Markdown file: a header with what the app
- * needs to know about the note, then the note itself. People can open it and
- * change it in any editor (VS Code, Obsidian, the Notepad); the app reads it
- * back.
+ * Uma nota do Cérebro como arquivo Markdown: um cabeçalho com o que o app
+ * precisa saber sobre a nota, e depois a própria nota. As pessoas podem abri-lo
+ * e mudá-lo em qualquer editor (VS Code, Obsidian, o Bloco de Notas); o app o
+ * lê de volta.
  *
  *   ---
  *   id: nt-k3f9
@@ -24,12 +24,13 @@ import { plainWords, slugify } from './naming';
  *
  *   Todo PDF do Portal é gerado no portal-api, na pasta Reports.
  *
- * The header is a small part of YAML: `chave: valor`, lists as `[a, b]` or as
- * lines that start with "-", and text in quotes when it needs them. Its words
- * are Portuguese, for the person who opens the file, and are understood typed
- * any way ("Confiança: Média" too). What the app does not know is written
- * back as it was. The counts that change all the time (uses, the last check)
- * are not in the file: they live with the app's data.
+ * O cabeçalho é um pedaço pequeno de YAML: `chave: valor`, listas como `[a, b]`
+ * ou como linhas que começam com "-", e texto entre aspas quando precisa. As
+ * palavras dele são em português, para a pessoa que abre o arquivo, e são
+ * entendidas escritas de qualquer jeito ("Confiança: Média" também). O que o
+ * app não conhece é escrito de volta como estava. As contagens que mudam o
+ * tempo todo (usos, a última conferência) não ficam no arquivo: ficam com os
+ * dados do app.
  */
 
 const KIND_WORDS: Readonly<Record<NoteKind, string>> = {
@@ -63,7 +64,7 @@ const STATUS_WORDS: Readonly<Record<NoteStatus, string>> = {
 
 const REVIEW_WORDS: Readonly<Record<NoteReview['why'], string>> = { conflict: 'conflito', 'missing-path': 'arquivo-sumiu' };
 
-/** The header's words, in the order they are written. */
+/** As palavras do cabeçalho, na ordem em que são escritas. */
 const KEY = {
   id: 'id',
   kind: 'tipo',
@@ -88,10 +89,10 @@ const KEY = {
 
 const KNOWN_KEYS: ReadonlySet<string> = new Set(Object.values(KEY));
 
-/** A word as the app compares it: lower case, without accents, words joined by "-". */
+/** Uma palavra do jeito que o app compara: minúscula, sem acentos, palavras unidas por "-". */
 const plain = (text: string): string => plainWords(text).join('-');
 
-/** The other way round: from a word in the file to what it means. The app's own names are understood too. */
+/** O inverso: de uma palavra no arquivo para o que ela significa. Os nomes do próprio app também são entendidos. */
 function reader<T extends string>(words: Readonly<Record<T, string>>): (value: string | undefined) => T | undefined {
   const known = new Map<string, T>();
   for (const [meaning, word] of Object.entries(words) as Array<[T, string]>) {
@@ -107,9 +108,9 @@ const readTrust = reader(TRUST_WORDS);
 const readStatus = reader(STATUS_WORDS);
 const readReview = reader(REVIEW_WORDS);
 
-/* ----------------------------------------------------------------- writing */
+/* ----------------------------------------------------------------- escrita */
 
-/** A value as the header writes it: as it is when it can be, in quotes when it must. */
+/** Um valor do jeito que o cabeçalho o escreve: como está quando dá, entre aspas quando precisa. */
 function scalar(value: string, inList = false): string {
   const risky =
     value === '' ||
@@ -123,7 +124,7 @@ function scalar(value: string, inList = false): string {
   return risky ? JSON.stringify(value) : value;
 }
 
-/** What goes in the note's file: the header, then the note. */
+/** O que vai no arquivo da nota: o cabeçalho, e depois a nota. */
 export function noteToFile(note: BrainNoteFile): string {
   const lines = ['---'];
   const put = (key: string, value: string | undefined): void => {
@@ -158,27 +159,27 @@ export function noteToFile(note: BrainNoteFile): string {
   return lines.join('\n');
 }
 
-/** The file's name: the note's id, then its first words, so the folder reads in the order the notes came. */
+/** O nome do arquivo: o id da nota e suas primeiras palavras, para a pasta ficar na ordem de chegada das notas. */
 export function fileNameOf(note: Pick<BrainNote, 'id' | 'text'>): string {
   const id = note.id.replace(/[^A-Za-z0-9_-]+/g, '-');
   const words = slugify(note.text);
   return words ? `${id}-${words}.md` : `${id}.md`;
 }
 
-/** What of a note goes in its file. */
+/** O que de uma nota vai no arquivo dela. */
 export function fileOf(note: BrainNote): BrainNoteFile {
   const { uses: _uses, lastUsedAt: _lastUsedAt, checkedAt: _checkedAt, goodUses: _goodUses, apart: _apart, ...file } = note;
   return file;
 }
 
-/* ----------------------------------------------------------------- reading */
+/* ----------------------------------------------------------------- leitura */
 
-/** Why a file could not be read: its header is broken, or it has no note at all. */
+/** Por que um arquivo não pôde ser lido: o cabeçalho está quebrado, ou não há nota nenhuma. */
 export type NoteFileProblem = 'header' | 'empty';
 
 export type ReadNoteFile = { note: BrainNoteFile } | { problem: NoteFileProblem };
 
-/** One value of the header, read: in quotes or not, as a list or not. */
+/** Um valor do cabeçalho, lido: entre aspas ou não, como lista ou não. */
 function value(raw: string): string {
   const text = raw.trim();
   if (text.startsWith('"') && text.endsWith('"') && text.length >= 2) {
@@ -186,7 +187,7 @@ function value(raw: string): string {
       const read: unknown = JSON.parse(text);
       if (typeof read === 'string') return read;
     } catch {
-      // Not quite JSON: what is between the quotes is close enough.
+      // Não é bem JSON: o que está entre as aspas já serve.
     }
     return text.slice(1, -1);
   }
@@ -195,7 +196,7 @@ function value(raw: string): string {
   return (comment >= 0 ? text.slice(0, comment) : text).trim();
 }
 
-/** The items of `[a, "b, c"]`, minding the quotes. */
+/** Os itens de `[a, "b, c"]`, respeitando as aspas. */
 function inlineList(raw: string): string[] {
   const inside = raw.trim().slice(1, -1);
   const items: string[] = [];
@@ -221,11 +222,11 @@ function inlineList(raw: string): string[] {
 
 interface Header {
   values: Map<string, string | string[]>;
-  /** What the app does not use, as it was written. */
+  /** O que o app não usa, como foi escrito. */
   extra: Record<string, string>;
 }
 
-/** The header's lines, read; `null` when one of them is not a header line at all. */
+/** As linhas do cabeçalho, lidas; `null` quando uma delas nem é uma linha de cabeçalho. */
 function header(lines: readonly string[]): Header | null {
   const values = new Map<string, string | string[]>();
   const extra: Record<string, string> = {};
@@ -238,7 +239,7 @@ function header(lines: readonly string[]): Header | null {
     const raw = match[2] ?? '';
     const key = plain(written);
     if (!raw.trim()) {
-      // A list written one item per line.
+      // Uma lista escrita com um item por linha.
       const items: string[] = [];
       let rawLines = '';
       while (index + 1 < lines.length && /^\s*-(\s|$)/.test(lines[index + 1]!)) {
@@ -257,7 +258,7 @@ function header(lines: readonly string[]): Header | null {
   return { values, extra };
 }
 
-/** A date the header gave, in the app's form; `undefined` when it is not a date. */
+/** Uma data que veio no cabeçalho, no formato do app; `undefined` quando não é uma data. */
 function date(text: string | undefined): string | undefined {
   if (!text) return undefined;
   const time = new Date(text);
@@ -265,10 +266,10 @@ function date(text: string | undefined): string | undefined {
 }
 
 /**
- * A note from its file. A file without a header is a note too: the person
- * wrote it, so it is trusted, and its name gives it an id. A broken header,
- * or a file with no words, is not read: the app keeps what it had, and never
- * writes over such a file.
+ * Uma nota a partir do arquivo dela. Um arquivo sem cabeçalho também é uma
+ * nota: foi a pessoa que escreveu, então é confiável, e o nome do arquivo dá a
+ * ela um id. Um cabeçalho quebrado, ou um arquivo sem palavras, não é lido: o
+ * app fica com o que tinha, e nunca escreve por cima de um arquivo assim.
  */
 export function noteFromFile(contents: string, fileName: string, fileTime: string): ReadNoteFile {
   const text = contents.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
@@ -315,13 +316,13 @@ export function noteFromFile(contents: string, fileName: string, fileTime: strin
     const path = one(KEY.reviewPath);
     const ai = one(KEY.reviewAi);
     review = why === 'conflict' && other ? { why, with: other, ...(ai ? { ai } : {}) } : why === 'missing-path' && path ? { why, path } : undefined;
-    // Waiting for the person needs a reason; without one, the note is simply in use.
+    // Esperar pela pessoa precisa de um motivo; sem motivo, a nota simplesmente está em uso.
     if (!review) status = 'active';
   }
 
   const createdAt = date(one(KEY.created)) ?? fileTime;
   const note: BrainNoteFile = {
-    // A file the app wrote starts with the note's id; a file the person made gets one from its name.
+    // Um arquivo que o app escreveu começa com o id da nota; um arquivo que a pessoa criou ganha um id pelo nome.
     id: one(KEY.id) ?? /^(nt-[a-z0-9]+)(?:-|$)/i.exec(stem)?.[1] ?? `nt-${slugify(stem) || 'sem-nome'}`,
     text: words,
     kind: readKind(one(KEY.kind)) ?? 'how-it-works',

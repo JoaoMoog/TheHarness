@@ -1,7 +1,7 @@
 /**
- * Where to cut the print of the screen. All inputs are plain numbers, so the
- * arithmetic that has to be right on screens of any size and zoom is tested
- * without a screen.
+ * Onde cortar o print da tela. Todas as entradas são números simples, então a
+ * conta que precisa dar certo em telas de qualquer tamanho e zoom é testada
+ * sem uma tela.
  */
 
 export interface PixelRect {
@@ -16,9 +16,9 @@ export interface Size {
   height: number;
 }
 
-/** Breathing room around the message, in the screen's own pixels. */
+/** Folga em volta da mensagem, nos pixels da própria tela. */
 const PADDING = 10;
-/** What is cut when nothing could be read: a box this big around the click, in screen units. */
+/** O corte quando nada pôde ser lido: uma caixa deste tamanho em volta do clique, em unidades da tela. */
 export const DEFAULT_BOX: Size = { width: 760, height: 260 };
 
 function clip(rect: PixelRect, bitmap: Size): PixelRect | null {
@@ -30,9 +30,9 @@ function clip(rect: PixelRect, bitmap: Size): PixelRect | null {
 }
 
 /**
- * The cut for an element the reader measured. `rect` and `monitor` are both
- * in the same units (physical pixels), so only the size of the picture taken
- * of that monitor is needed to land on the right spot, whatever the zoom.
+ * O corte para um elemento que o leitor mediu. `rect` e `monitor` estão nas
+ * mesmas unidades (pixels físicos), então basta o tamanho da imagem tirada
+ * daquele monitor para cair no lugar certo, seja qual for o zoom.
  */
 export function cropForElement(
   rect: readonly [number, number, number, number],
@@ -52,12 +52,12 @@ export function cropForElement(
   );
 }
 
-/** Room between a message and the mark drawn around it, in the units windows use. */
+/** Espaço entre uma mensagem e a marca desenhada em volta dela, nas unidades que as janelas usam. */
 const MARK_PADDING = 4;
 
 /**
- * Where to draw the mark of a picked message on the cover, in the cover's own
- * units: inside its display, measured the way the app's windows are.
+ * Onde desenhar a marca de uma mensagem pega na camada, nas unidades da própria
+ * camada: dentro do monitor dela, com as medidas que as janelas do app usam.
  */
 export function markForElement(
   rect: readonly [number, number, number, number],
@@ -77,22 +77,22 @@ export function markForElement(
   );
 }
 
-/** The mark when only the click is known: the box the print is cut from. */
+/** A marca quando só se sabe o clique: a caixa de onde o print é cortado. */
 export function markAroundPoint(point: { x: number; y: number }, display: Size, box: Size = DEFAULT_BOX): PixelRect | null {
   return cropAroundPoint(point, display, display, box);
 }
 
 /**
- * The cut when only the click is known. `point` is where the click landed
- * inside the display, and `display` that display's size, both in the units
- * the app's windows use.
+ * O corte quando só se sabe o clique. `point` é onde o clique caiu dentro do
+ * monitor, e `display` é o tamanho desse monitor, os dois nas unidades que as
+ * janelas do app usam.
  */
 export function cropAroundPoint(point: { x: number; y: number }, display: Size, bitmap: Size, box: Size = DEFAULT_BOX): PixelRect | null {
   if (display.width <= 0 || display.height <= 0) return null;
   const scale = bitmap.width / display.width;
   const width = Math.min(box.width, display.width);
   const height = Math.min(box.height, display.height);
-  // Keep the whole box on the screen: near an edge it slides instead of shrinking.
+  // A caixa fica inteira na tela: perto de uma borda, ela desliza em vez de encolher.
   const left = Math.min(Math.max(0, point.x - width / 2), display.width - width);
   const top = Math.min(Math.max(0, point.y - height / 2), display.height - height);
   return clip({ x: left * scale, y: top * scale, width: width * scale, height: height * scale }, bitmap);

@@ -7,10 +7,11 @@ export { plainRepositoryPath } from './answers';
 import { redactSecrets } from './redact';
 
 /**
- * What the AI answered after reading a task's code, checked before anything
- * shows it: a repository it names must be one it was given, a path must be a
- * plain path inside it, a note must be one it was sent, and anything that
- * looks like a secret it may have read in the code is taken out.
+ * O que a IA respondeu depois de ler o código de uma tarefa, conferido antes
+ * que algo o mostre: um repositório que ela cita precisa ser um dos que ela
+ * recebeu, um caminho precisa ser um caminho simples dentro dele, uma nota
+ * precisa ser uma das que foram enviadas a ela, e tudo o que parece um segredo
+ * que ela possa ter lido no código é tirado.
  */
 
 const MAX_UNDERSTANDING = 1500;
@@ -25,7 +26,7 @@ const CONFIDENCES = ['low', 'medium', 'high'] as const;
 const oneOf = <T extends string>(value: unknown, options: readonly T[]): T | undefined =>
   options.includes(value as T) ? (value as T) : undefined;
 
-/** The answer, checked; `null` when it cannot be read at all. Credits and model come from the session, not from the answer. */
+/** A resposta, conferida; `null` quando não dá para lê-la de jeito nenhum. Créditos e modelo vêm da sessão, não da resposta. */
 export function readPrevalidationAnswer(
   raw: unknown,
   input: Pick<PrevalidationInput, 'repositories' | 'notes'>,
@@ -53,7 +54,7 @@ export function readPrevalidationAnswer(
     understanding,
     size: oneOf(answer['size'], SIZES) ?? 'medium',
     sizeWhy: said(answer['sizeWhy'], MAX_WHY),
-    // Not saying how sure it is counts as not very sure.
+    // Não dizer o quanto tem certeza conta como pouca certeza.
     confidence: oneOf(answer['confidence'], CONFIDENCES) ?? 'low',
     findings,
     usedNoteIds: (Array.isArray(answer['usedNoteIds']) ? answer['usedNoteIds'] : []).filter(

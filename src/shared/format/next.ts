@@ -3,7 +3,7 @@ import { parseLocalDate } from '../rules/time';
 import { t } from '../textos';
 import { dayAndTime, whenWas } from './dates';
 
-/** One reason, in a few lower-case words. */
+/** Um motivo, em poucas palavras minúsculas. */
 export function reasonText(reason: Reason, now: Date): string {
   const r = t.next.reason;
   switch (reason.kind) {
@@ -32,14 +32,14 @@ export function reasonText(reason: Reason, now: Date): string {
   }
 }
 
-/** The reasons as one sentence: "Vence amanhã e você já começou." */
+/** Os motivos numa frase só: "Vence amanhã e você já começou." */
 export function whyText(reasons: readonly Reason[], now: Date): string {
   const parts = reasons.map((reason) => reasonText(reason, now));
   const sentence = new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(parts);
   return sentence ? `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}.` : '';
 }
 
-/** What to do first, as a sentence. */
+/** O que fazer primeiro, numa frase. */
 export function firstStepText(step: FirstStep): string {
   const f = t.next.firstStep;
   switch (step.kind) {

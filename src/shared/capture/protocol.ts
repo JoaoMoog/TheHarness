@@ -1,23 +1,23 @@
 /**
- * What the app and its screen reader say to each other. The reader is a small
- * separate program (Windows only) that looks at whatever is under the mouse
- * through the same door screen readers use, and reports what it found. It
- * interprets nothing: every decision is made on this side, where it is tested.
+ * O que o app e o leitor dele dizem um ao outro. O leitor é um programa pequeno
+ * e separado (só no Windows) que olha o que estiver sob o mouse pela mesma porta
+ * que os leitores de tela usam, e conta o que achou. Ele não interpreta nada:
+ * toda decisão é tomada deste lado, onde é testada.
  *
- * Each message is one line of JSON. Coordinates are physical pixels.
+ * Cada mensagem é uma linha de JSON. As coordenadas são pixels físicos.
  */
 
-/** One element of another program's interface, as the reader saw it. */
+/** Um elemento da interface de outro programa, do jeito que o leitor o viu. */
 export interface UiNode {
-  /** The kind of element: "Group", "Text", "Hyperlink"… */
+  /** O tipo de elemento: "Group", "Text", "Hyperlink"… */
   type: string;
-  /** For web content, the element's `id` attribute. */
+  /** Em conteúdo web, o atributo `id` do elemento. */
   id: string;
-  /** For web content, the element's `class` attribute. */
+  /** Em conteúdo web, o atributo `class` do elemento. */
   cls: string;
-  /** The name a screen reader would speak. */
+  /** O nome que um leitor de tela falaria. */
   name: string;
-  /** x, y, width, height. */
+  /** x, y, largura, altura. */
   rect: [number, number, number, number] | null;
   children?: UiNode[];
 }
@@ -32,7 +32,7 @@ export interface MonitorInfo {
   y: number;
   w: number;
   h: number;
-  /** 1 at 100%, 1.25 at 125%… */
+  /** 1 em 100%, 1.25 em 125%… */
   scale: number;
 }
 
@@ -43,38 +43,38 @@ export interface WindowInfo {
   rect: [number, number, number, number] | null;
 }
 
-/** The first line the reader writes when it starts. */
+/** A primeira linha que o leitor escreve quando começa. */
 export interface ReaderHello {
   hello: 1;
   protocol: number;
   reader: string;
   os: string;
-  /** False when the accessibility door is closed to it on this computer. */
+  /** False quando a porta da acessibilidade está fechada para ele neste computador. */
   uia: boolean;
   error?: string;
 }
 
-/** Gets the window under the mouse ready to be read. Sent again and again while the person aims. */
+/** Deixa a janela sob o mouse pronta para ser lida. É enviado várias vezes enquanto a pessoa mira. */
 export interface WakeRequest {
   cmd: 'wake';
   at: 'cursor' | ScreenPoint;
-  /** The app's own windows (its cover is on top of everything by then), to be looked through. */
+  /** As janelas do próprio app (a camada dele já cobre tudo nessa hora), para o leitor olhar através delas. */
   skipPids: number[];
 }
 
 export interface ReadRequest {
   cmd: 'read';
-  /** "cursor" lets the reader ask Windows where the mouse is, in its own units. */
+  /** "cursor" deixa o leitor perguntar ao Windows onde está o mouse, nas unidades dele. */
   at: 'cursor' | ScreenPoint;
-  /** Windows that belong to the app itself and must be looked through. */
+  /** Janelas que são do próprio app: o leitor precisa olhar através delas. */
   skipPids: number[];
-  /** Which element ids mark a chat message. */
+  /** Quais ids de elemento marcam uma mensagem do chat. */
   anchor: string;
   climbMax: number;
   maxNodes: number;
   maxDepth: number;
   nameMax: number;
-  /** A program may still be building what it exposes; keep trying this long. */
+  /** Um programa pode ainda estar montando o que expõe; continue tentando por este tempo. */
   budgetMs: number;
   everyMs: number;
 }
@@ -85,21 +85,21 @@ export interface ReadReply {
   point: ScreenPoint;
   monitor: MonitorInfo | null;
   window: WindowInfo | null;
-  /** From the element under the mouse up to its window. */
+  /** Do elemento sob o mouse até a janela dele. */
   path: UiNode[];
-  /** Where in `path` the first chat-message id is, or -1. */
+  /** Onde está, em `path`, o primeiro id de mensagem do chat, ou -1. */
   anchorIndex: number;
-  /** The message and what is around it when one was found; otherwise what was under the mouse. */
+  /** A mensagem e o que há em volta dela, quando uma foi achada; senão, o que estava sob o mouse. */
   subtree: UiNode | null;
-  /** True when `subtree` was cut short by the limits asked for. */
+  /** True quando `subtree` foi cortado antes pelos limites pedidos. */
   truncated?: boolean;
   /**
-   * With no message found over a browser page: how far inside the page the answer came from
-   * (-1 the frame around it, 0 the page's own window, 1 the page as a whole, 2 something in it).
-   * -2 when that was not looked at.
+   * Sem nenhuma mensagem achada sobre uma página do navegador: de quão fundo na página veio a resposta
+   * (-1 a moldura em volta dela, 0 a própria janela da página, 1 a página inteira, 2 algo dentro dela).
+   * -2 quando isso não foi olhado.
    */
   webDepth?: number;
-  /** True when the reader had to ask the window to describe itself during this read. */
+  /** True quando o leitor teve que pedir à janela que se descrevesse durante esta leitura. */
   woke?: boolean;
   attempts: number;
   ms: number;
@@ -116,9 +116,9 @@ export interface ErrorReply {
 export type Reading = ReadReply | ErrorReply;
 
 /**
- * Ids Microsoft Teams gives the parts of a message. They are not a promise
- * from Microsoft, so they live here, in one place, next to the tests that use
- * real samples.
+ * Ids que o Microsoft Teams dá às partes de uma mensagem. Eles não são uma
+ * promessa da Microsoft, então ficam aqui, num lugar só, junto dos testes que
+ * usam amostras reais.
  */
 export const TEAMS_IDS = {
   body: 'message-body-',
@@ -133,8 +133,8 @@ export const READ_DEFAULTS: Omit<ReadRequest, 'cmd' | 'at' | 'skipPids'> = {
   maxNodes: 400,
   maxDepth: 10,
   nameMax: 4000,
-  // Only spent on a browser-based program that has not described its contents yet
-  // (the first pick after it opened); everything else answers at once.
+  // Só é gasto num programa feito sobre um navegador que ainda não descreveu o seu conteúdo
+  // (a primeira mensagem pega depois que ele abriu); todo o resto responde na hora.
   budgetMs: 3000,
   everyMs: 150,
 };

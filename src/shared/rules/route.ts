@@ -2,8 +2,8 @@ import { ENVIRONMENT_ORDER } from '../domain';
 import type { EnvironmentId, Task } from '../domain';
 
 /**
- * The route to production: the fixed stops every task passes through, and
- * where this task is on it. Screens draw it; they never decide it.
+ * O caminho até a produção: as paradas fixas por onde toda tarefa passa, e onde
+ * esta tarefa está nele. As telas o desenham; nunca o decidem.
  */
 
 export type RouteStepId = 'code' | 'review' | EnvironmentId;
@@ -42,7 +42,7 @@ function codeStep(task: Task): RouteStep {
   if (task.stage === 'todo') return { id: 'code', state: 'pending' };
   const count = unsentChanges(task);
   if (count > 0) return { id: 'code', state: 'current', detail: { kind: 'unsent-changes', count } };
-  // Started, but nothing written yet: the code is not "ready", it is being written.
+  // Começada, mas nada escrito ainda: o código não está "pronto", está sendo escrito.
   if (changedFiles(task) === 0) return { id: 'code', state: 'current', detail: { kind: 'nothing-yet' } };
   return { id: 'code', state: 'done' };
 }
@@ -78,7 +78,7 @@ function environmentStep(task: Task, environment: EnvironmentId): RouteStep {
     case 'pipeline-failed':
       return { id: environment, state: 'problem', detail: { kind: 'pipeline-failed' } };
     case 'live':
-      // Homologation is only finished when the client says so.
+      // A homologação só termina quando o cliente diz que terminou.
       if (environment !== 'hml') return { id: environment, state: 'done' };
       switch (task.clientValidation) {
         case 'approved':
@@ -101,19 +101,20 @@ export function buildRoute(task: Task): RouteStep[] {
   ];
 }
 
-/** The stop that best says where the task is: the first one not finished. */
+/** A parada que melhor diz onde a tarefa está: a primeira que não terminou. */
 export function currentStop(route: readonly RouteStep[]): RouteStep | undefined {
   return route.find((step) => step.state !== 'done');
 }
 
-/** The furthest environment where the change is already running. */
+/** O ambiente mais adiante onde a mudança já está rodando. */
 export function furthestLiveEnvironment(task: Task): EnvironmentId | undefined {
   return [...ENVIRONMENT_ORDER].reverse().find((environment) => task.promotions[environment].status === 'live');
 }
 
 /**
- * The one thing worth doing next on a task. It drives the main button of the
- * task screen, so the person never has to work out the next move.
+ * A única coisa que vale fazer a seguir numa tarefa. Ela comanda o botão
+ * principal da tela da tarefa, para a pessoa nunca ter que descobrir o próximo
+ * passo.
  */
 export type NextAction =
   | { kind: 'start' }

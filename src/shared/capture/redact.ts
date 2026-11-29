@@ -1,10 +1,10 @@
 import type { ReadReply, UiNode } from './protocol';
 
 /**
- * A reading with what people wrote taken out, so it can be sent for
- * troubleshooting without sending the conversation. Letters become "x" (or
- * "X"), digits become "9"; spaces, punctuation and line breaks stay, and so do
- * the ids, classes and positions that say how the other program is built.
+ * Uma leitura sem o que as pessoas escreveram, para poder ser enviada na hora
+ * de investigar um problema sem enviar a conversa. Letras viram "x" (ou "X"),
+ * dígitos viram "9"; espaços, pontuação e quebras de linha ficam, e também os
+ * ids, as classes e as posições que dizem como o outro programa é montado.
  */
 
 export function redactText(text: string): string {

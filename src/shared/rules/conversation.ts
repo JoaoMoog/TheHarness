@@ -12,26 +12,26 @@ import { redactSecrets } from './redact';
 import { isSameDay, toLocalDateString } from './time';
 
 /**
- * The Conversa's rules, without the AI: which questions to ask at this time
- * of the day, what "sim" and "não" mean, what goes to the AI (never a
- * meeting's name), and what a change the AI proposes may do.
+ * As regras da Conversa, sem a IA: que perguntas fazer a esta hora do dia, o
+ * que "sim" e "não" querem dizer, o que vai para a IA (nunca o nome de uma
+ * reunião), e o que uma mudança proposta pela IA pode fazer.
  *
- * The questions carry only task titles and card numbers. A "sim" or a "não"
- * on its own is understood here, without spending credits.
+ * As perguntas levam só títulos de tarefas e números de cards. Um "sim" ou um
+ * "não" sozinho é entendido aqui, sem gastar créditos.
  */
 
-/** At most this many questions in one Conversa, the last one always "Mais alguma coisa?". */
+/** No máximo esta quantidade de perguntas numa Conversa, a última sempre "Mais alguma coisa?". */
 export const MOST_QUESTIONS = 5;
-/** At most this many questions back from the AI. */
+/** No máximo esta quantidade de perguntas de volta da IA. */
 export const MOST_FOLLOW_UPS = 2;
-/** At most this many changes from one answer. */
+/** No máximo esta quantidade de mudanças a partir de uma resposta. */
 export const MOST_UPDATES = 6;
 
 type Asked = Pick<Snapshot, 'tasks' | 'pending' | 'settings' | 'focus'>;
 
-/* ------------------------------------------------------------ the agenda */
+/* ------------------------------------------------------------ a pauta */
 
-/** The part of the working day: the first two hours, the last hour and a half, or the rest. */
+/** A parte do dia de trabalho: as duas primeiras horas, a última hora e meia, ou o resto. */
 export type DayPart = 'morning' | 'midday' | 'evening';
 
 const minutesOf = (clock: string): number => {
@@ -46,7 +46,7 @@ export function dayPartOf(workday: { start: string; end: string }, now: Date): D
   return 'midday';
 }
 
-/** The pre-validation's questions the person has not sent yet. */
+/** As perguntas da pré-validação que a pessoa ainda não enviou. */
 function unsentQuestions(task: Task): string[] {
   const run = task.prevalidation;
   if (!run || (run.status !== 'done' && run.status !== 'stale')) return [];
@@ -56,7 +56,7 @@ function unsentQuestions(task: Task): string[] {
 const openPending = (snapshot: Pick<Snapshot, 'pending'>, taskId: string) =>
   snapshot.pending.filter((item) => item.taskId === taskId && !item.doneAt);
 
-/** A short piece of a longer text, for a question read aloud. */
+/** Um pedaço curto de um texto maior, para uma pergunta lida em voz alta. */
 const short = (text: string, most = 60): string => {
   const clean = text.replace(/\s+/g, ' ').trim();
   return clean.length <= most ? clean : `${clean.slice(0, most - 1).trimEnd()}…`;
@@ -110,21 +110,21 @@ function startQuestion(snapshot: Asked, now: Date): Question | null {
   return { id: `start:${task.id}`, kind: 'start', text: ask.start(task.title, whyText(suggestion.reasons, now)), expects: 'yes-no', taskId: task.id };
 }
 
-/** The last question, always: anything else, a new request? */
+/** A última pergunta, sempre: mais alguma coisa, algum pedido novo? */
 export function newsQuestion(): Question {
   return { id: 'news', kind: 'news', text: ask.news, expects: 'text' };
 }
 
 /**
- * The questions of a Conversa the person opened, in order, at most five:
+ * As perguntas de uma Conversa que a pessoa abriu, em ordem, no máximo cinco:
  *
- * - in the morning, the cards that arrived, what is due today, the
- *   pre-validation's questions not sent yet, and where to start;
- * - at the end of the day, where the person stopped on each task touched
- *   today, and the follow-ups of the one they are on;
- * - in between, where they stopped on the one they are on, its follow-ups,
- *   and what is due today (or where to start, when they are on none);
- * - always last, "Mais alguma coisa? Algum pedido novo?".
+ * - de manhã, os cards que chegaram, o que vence hoje, as perguntas da
+ *   pré-validação ainda não enviadas, e por onde começar;
+ * - no fim do dia, onde a pessoa parou em cada tarefa mexida hoje, e as
+ *   pendências da tarefa atual;
+ * - no meio do dia, onde ela parou na tarefa atual, as pendências dela, e o
+ *   que vence hoje (ou por onde começar, quando não está em nenhuma);
+ * - sempre por último, "Mais alguma coisa? Algum pedido novo?".
  */
 export function agendaOf(snapshot: Asked, now: Date): Question[] {
   const open = snapshot.tasks.filter((task) => task.stage !== 'done');
@@ -152,7 +152,7 @@ export function agendaOf(snapshot: Asked, now: Date): Question[] {
           break;
         }
       }
-      // Where to start, unless a new card already asked it.
+      // Por onde começar, a não ser que um card novo já tenha perguntado isso.
       if (newCards.length === 0) add(startQuestion(snapshot, now));
       break;
     case 'evening': {
@@ -176,7 +176,7 @@ export function agendaOf(snapshot: Asked, now: Date): Question[] {
   return [...asked.slice(0, MOST_QUESTIONS - 1), newsQuestion()];
 }
 
-/** Whether a question still makes sense: what it is about may have changed while the Conversa went on. */
+/** Se uma pergunta ainda faz sentido: o assunto dela pode ter mudado enquanto a Conversa andava. */
 export function stillAskable(question: Question, snapshot: Pick<Snapshot, 'tasks' | 'pending' | 'focus'>): boolean {
   if (question.kind === 'news' || question.kind === 'follow-up') return true;
   const task = question.taskId ? snapshot.tasks.find((each) => each.id === question.taskId) : undefined;
@@ -199,12 +199,12 @@ export function stillAskable(question: Question, snapshot: Pick<Snapshot, 'tasks
   }
 }
 
-/* ------------------------------------------------------- "sim" and "não" */
+/* ------------------------------------------------------- "sim" e "não" */
 
 const NO = ['ainda nao', 'agora nao', 'por enquanto nao', 'nao', 'nada', 'nenhum', 'nenhuma', 'depois', 'negativo', 'nem'];
 const YES = ['com certeza', 'pode ser', 'sim', 'isso', 'claro', 'pode', 'vou', 'vamos', 'bora', 'ja', 'aham', 'uhum', 'beleza', 'ok', 'certo', 'positivo', 'manda', 'mandei', 'resolvi', 'resolvida', 'resolvido', 'feito', 'feita', 'fechou'];
 const UNSURE = ['nao sei', 'sei la', 'talvez', 'acho que'];
-/** Words that add nothing to a "sim" or a "não": with only these around it, the answer is understood by the rules alone. */
+/** Palavras que não somam nada a um "sim" ou "não": com só estas em volta, as regras sozinhas entendem a resposta. */
 const FILLER = new Set([
   ...YES.flatMap((phrase) => phrase.split(' ')),
   ...NO.flatMap((phrase) => phrase.split(' ')),
@@ -215,11 +215,11 @@ const FILLER = new Set([
 
 export interface YesOrNo {
   answer: 'yes' | 'no';
-  /** Nothing else was said: no need for the AI. */
+  /** Nada mais foi dito: não precisa da IA. */
   alone: boolean;
 }
 
-/** "Sim", "não", or neither ("não sei", or an answer that is about something else). */
+/** "Sim", "não", ou nenhum dos dois ("não sei", ou uma resposta sobre outra coisa). */
 export function yesOrNo(text: string): YesOrNo | null {
   const words = plainWords(text);
   const phrase = words.join(' ');
@@ -230,17 +230,17 @@ export function yesOrNo(text: string): YesOrNo | null {
   return { answer, alone: words.every((word) => FILLER.has(word)) };
 }
 
-/** What the rules understood of an answer, and whether the AI still has to read it. */
+/** O que as regras entenderam de uma resposta, e se a IA ainda precisa lê-la. */
 export interface RulesReading {
   updates: ConversationUpdate[];
   ai: boolean;
 }
 
 /**
- * What the rules do with an answer, before (or without) the AI. A "sim" to
- * a new card starts it and marks the card as seen; a "sim" to the
- * pre-validation's questions marks them sent; a "sim" to a single follow-up
- * solves it; a "não" or a "nada" on its own changes nothing and calls no AI.
+ * O que as regras fazem com uma resposta, antes da IA (ou sem ela). Um "sim" a
+ * um card novo começa esse card e o marca como visto; um "sim" às perguntas da
+ * pré-validação as marca como enviadas; um "sim" a uma única pendência a
+ * resolve; um "não" ou um "nada" sozinho não muda nada e não chama a IA.
  */
 export function rulesRead(question: Question, answer: string): RulesReading {
   const said = yesOrNo(answer);
@@ -258,20 +258,20 @@ export function rulesRead(question: Question, answer: string): RulesReading {
     case 'pending': {
       const [only, ...more] = question.pendingIds ?? [];
       if (said.answer === 'yes' && only && more.length === 0) return { updates: [{ kind: 'pending-done', pendingId: only }], ai };
-      // "Sim" to several: which ones takes the AI.
+      // "Sim" para várias: saber quais fica para a IA.
       return { updates: [], ai: said.answer === 'yes' || ai };
     }
     default:
-      // "Nada", "não": nothing to change. A "sim" on its own says nothing either.
+      // "Nada", "não": nada a mudar. Um "sim" sozinho também não diz nada.
       return { updates: [], ai };
   }
 }
 
 /**
- * Without the AI (the GitHub Copilot not connected, or not answering): an
- * answer about where the person stopped becomes their "onde parei"; any
- * other answer is offered, with a click, as "onde parei" of its task, or as
- * a new request.
+ * Sem a IA (o GitHub Copilot não conectado, ou sem responder): uma resposta
+ * sobre onde a pessoa parou vira o "onde parei" dela; qualquer outra resposta
+ * é oferecida, com um clique, como "onde parei" da tarefa dela, ou como um
+ * pedido novo.
  */
 export function withoutAi(question: Question, answer: string): { apply: ConversationUpdate[]; offer?: ConversationUpdate } {
   const text = answer.trim();
@@ -281,13 +281,13 @@ export function withoutAi(question: Question, answer: string): { apply: Conversa
   return { apply: [], offer: { kind: 'request', text } };
 }
 
-/* -------------------------------------------------- what goes to the AI */
+/* -------------------------------------------------- o que vai para a IA */
 
 export const MEETING_MARK = '[reunião]';
 
 const ACCENTED: Readonly<Record<string, string>> = { a: 'aáàâãä', e: 'eéèêë', i: 'iíìîï', o: 'oóòôõö', u: 'uúùûü', c: 'cç', n: 'nñ' };
 
-/** A pattern for a name, whatever its accents, its capitals and the spaces in it. */
+/** Um padrão para um nome, sejam quais forem os acentos, as maiúsculas e os espaços dele. */
 function loosely(name: string): RegExp {
   let pattern = '';
   for (const char of name.normalize('NFC')) {
@@ -303,9 +303,9 @@ function loosely(name: string): RegExp {
 }
 
 /**
- * The answer as it may go to the AI: the names of today's meetings (all of
- * them, even the cancelled ones) are swapped for "[reunião]", and anything
- * that looks like a secret is taken out.
+ * A resposta do jeito que pode ir para a IA: os nomes das reuniões de hoje
+ * (todas, até as canceladas) são trocados por "[reunião]", e tudo o que parece
+ * um segredo é tirado.
  */
 export function withoutMeetingNames(text: string, meetings: readonly Meeting[], now: Date, secrets: Iterable<string> = []): string {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -320,17 +320,17 @@ export function withoutMeetingNames(text: string, meetings: readonly Meeting[], 
   return redactSecrets(out, secrets);
 }
 
-/* ------------------------------------------------- what the AI may change */
+/* ------------------------------------------------- o que a IA pode mudar */
 
-/** What the app does with one change: makes it, asks for the person's click, or refuses it, saying why. */
+/** O que o app faz com uma mudança: faz, pede o clique da pessoa, ou recusa, dizendo por quê. */
 export type UpdatePlan = { state: 'apply' } | { state: 'propose' } | { state: 'refuse'; refused: ChangeRefusal };
 
 const sameText = (a: string, b: string): boolean => plainWords(a).join(' ') === plainWords(b).join(' ');
 
 /**
- * Checks a change against the app as it is now. Concluding always waits for
- * the person's click, with the card's preview. Due date and urgency of a
- * task with a card are the card's, in Azure: refused, with "Abrir no Azure".
+ * Confere uma mudança com o app como ele está agora. Concluir sempre espera o
+ * clique da pessoa, com a prévia do card. O prazo e a urgência de uma tarefa
+ * com card são do card, no Azure: recusados, com "Abrir no Azure".
  */
 export function planUpdate(update: ConversationUpdate, snapshot: Pick<Snapshot, 'tasks' | 'pending' | 'inbox' | 'focus'>, earlier: readonly ConversationChange[] = []): UpdatePlan {
   const taskOf = (taskId: string): Task | undefined => snapshot.tasks.find((task) => task.id === taskId && task.stage !== 'done');
@@ -380,14 +380,14 @@ export function planUpdate(update: ConversationUpdate, snapshot: Pick<Snapshot, 
   }
 }
 
-/* -------------------------------------------------- what the AI answered */
+/* -------------------------------------------------- o que a IA respondeu */
 
-/** What the AI made of one answer, read the tolerant way. */
+/** O que a IA entendeu de uma resposta, lido do jeito tolerante. */
 export interface ConversationAnswer {
-  /** "Entendi: …", one short sentence. */
+  /** "Entendi: …", uma frase curta. */
   heard: string;
   updates: ConversationUpdate[];
-  /** A question back, only when something essential was missing. */
+  /** Uma pergunta de volta, só quando faltou algo essencial. */
   ask: string | null;
 }
 
@@ -397,9 +397,9 @@ const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const textOf = (value: unknown, most = 400): string => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, most) : '');
 
 /**
- * Reads the AI's answer against what exists: unknown tasks, follow-ups and
- * systems are left out (never guessed), and so is anything not on the
- * closed list. At most six changes.
+ * Lê a resposta da IA comparando com o que existe: tarefas, pendências e
+ * sistemas desconhecidos ficam de fora (nunca são adivinhados), e também tudo
+ * o que não está na lista fechada. No máximo seis mudanças.
  */
 export function readConversationAnswer(
   raw: unknown,
@@ -450,27 +450,26 @@ export function readConversationAnswer(
     if (updates.length >= MOST_UPDATES) break;
   }
   const askBack = textOf(answer['ask'], 200);
-  // The screen says "Entendi: …" itself: an answer that starts with it would say it twice.
+  // A própria tela diz "Entendi: …": uma resposta que começa com isso diria duas vezes.
   const heard = textOf(answer['heard'], 200).replace(/^entendi\b[\s:,.;-]*/i, '');
   return { heard: heard.charAt(0).toUpperCase() + heard.slice(1), updates, ask: askBack || null };
 }
 
-/* ------------------------------------------------ what the AI is given */
+/* ------------------------------------------------ o que a IA recebe */
 
-/** At most this many open tasks and follow-ups go to the AI. */
+/** No máximo esta quantidade de tarefas abertas e pendências vai para a IA. */
 const MOST_TASKS = 30;
 const MOST_PENDING = 20;
-/** The answer, at most this long: a spoken answer is a few sentences. */
+/** A resposta, no máximo deste tamanho: uma resposta falada tem poucas frases. */
 const MOST_ANSWER = 2000;
 
 const ISO = (date: Date): string => toLocalDateString(date);
 
 /**
- * What one answer of the Conversa sends to the AI: the question, the answer
- * without today's meeting names or secrets, what the rules already did, what
- * was understood earlier, and the open tasks and follow-ups by id and title
- * (the one the person is on first). Nothing from the second brain, and no
- * meeting at all.
+ * O que uma resposta da Conversa manda para a IA: a pergunta, a resposta sem
+ * os nomes das reuniões de hoje nem segredos, o que as regras já fizeram, o
+ * que foi entendido antes, e as tarefas abertas e pendências por id e título
+ * (a tarefa atual primeiro). Nada do Cérebro, e nenhuma reunião.
  */
 export function conversationInputOf(
   snapshot: Pick<Snapshot, 'tasks' | 'pending' | 'systems' | 'focus' | 'meetings' | 'variables' | 'conversation'>,

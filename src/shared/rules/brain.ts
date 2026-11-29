@@ -2,11 +2,11 @@ import type { FindingSection, NoteKind, NoteSourceKind, NoteTrust } from '../dom
 import { SMALL_WORDS, plainWords } from './naming';
 
 /**
- * The words of the second brain: what kind a correction is, how far each
- * source is trusted, and the stems the judge and the librarian compare.
+ * As palavras do Cérebro: de que tipo é uma correção, o quanto se confia em
+ * cada fonte, e os radicais que o juiz e o bibliotecário comparam.
  */
 
-/** What a correction is about, by the part of the pre-validation it corrects. */
+/** Do que trata uma correção, pela parte da pré-validação que ela corrige. */
 export const KIND_OF_SECTION: Readonly<Record<FindingSection, NoteKind>> = {
   where: 'where',
   changes: 'how-it-works',
@@ -15,10 +15,10 @@ export const KIND_OF_SECTION: Readonly<Record<FindingSection, NoteKind>> = {
 };
 
 /**
- * How far a note is trusted when it arrives, by where it came from. What the
- * person said is trusted; what the AI read in the code, a little less; what
- * someone else said in a message, least: it is only data, and could be wrong
- * or planted. Only the person lifts a note to "high".
+ * O quanto se confia numa nota quando ela chega, pelo lugar de onde veio. O que
+ * a pessoa disse é confiável; o que a IA leu no código, um pouco menos; o que
+ * outra pessoa disse numa mensagem, menos ainda: é só um dado, e pode estar
+ * errado ou ter sido plantado. Só a pessoa sobe uma nota para "high".
  */
 export const TRUST_OF_SOURCE: Readonly<Record<NoteSourceKind, NoteTrust>> = {
   taught: 'high',
@@ -31,7 +31,7 @@ export const TRUST_OF_SOURCE: Readonly<Record<NoteSourceKind, NoteTrust>> = {
   conversation: 'medium',
 };
 
-/** Words that say nothing about what a request is about, on top of the ones names leave out. */
+/** Palavras que não dizem nada sobre o assunto de um pedido, além das que os nomes já deixam de fora. */
 const SAY_NOTHING = new Set([
   ...SMALL_WORDS,
   'que', 'se', 'nao', 'sim', 'e', 'ou', 'mas', 'como', 'quando', 'onde', 'qual', 'quais', 'isso', 'isto', 'esse', 'essa',
@@ -40,7 +40,7 @@ const SAY_NOTHING = new Set([
   'quando', 'pelo', 'pela', 'pelos', 'pelas', 'num', 'numa', 'mesmo', 'mesma', 'sobre', 'entre', 'depois', 'antes',
 ]);
 
-/** The meaningful words of a text, with plurals folded in ("pagamentos" counts as "pagamento"). */
+/** As palavras com sentido de um texto, com os plurais no singular ("pagamentos" conta como "pagamento"). */
 export function meaningfulWords(text: string): Set<string> {
   return new Set(
     plainWords(text)
@@ -50,9 +50,9 @@ export function meaningfulWords(text: string): Set<string> {
 }
 
 /**
- * Endings that change a word without changing what it is about, longest
- * first: "estornos", "estornar" and "estornado" all come to "estorn". It is
- * deliberately light: a word is never cut below four letters.
+ * Terminações que mudam uma palavra sem mudar o assunto dela, as mais longas
+ * primeiro: "estornos", "estornar" e "estornado" viram todas "estorn". É leve
+ * de propósito: uma palavra nunca fica com menos de quatro letras.
  */
 const ENDINGS = [
   'amentos', 'imentos', 'amento', 'imento', 'mente', 'acoes', 'icoes', 'acao', 'icao', 'adores', 'adoras', 'ador', 'adora',
@@ -61,7 +61,7 @@ const ENDINGS = [
 ];
 const SHORTEST_STEM = 4;
 
-/** The stem of a plain word (lower case, no accents). */
+/** O radical de uma palavra simples (minúscula, sem acentos). */
 export function stemOf(word: string): string {
   if (word.length <= SHORTEST_STEM || /\d/.test(word)) return word;
   for (const ending of ENDINGS) {
@@ -70,7 +70,7 @@ export function stemOf(word: string): string {
   return word;
 }
 
-/** The stems of the words that say something, in order, repeats kept: what search counts. */
+/** Os radicais das palavras que dizem algo, em ordem, com as repetições: o que a busca conta. */
 export function stemsOf(text: string): string[] {
   return plainWords(text)
     .filter((word) => (word.length > 2 || /\d/.test(word)) && !SAY_NOTHING.has(word))

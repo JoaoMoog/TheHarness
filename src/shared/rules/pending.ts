@@ -2,15 +2,15 @@ import type { Snapshot } from '../api';
 import type { PendingItem, Task } from '../domain';
 
 /**
- * Follow-ups ("pendências"): what is still open, in which order to show it,
- * and which tasks to offer when something new arrives.
+ * Pendências: o que ainda está aberto, em que ordem mostrar, e quais tarefas
+ * oferecer quando chega algo novo.
  */
 
 const newestFirst = (a: PendingItem, b: PendingItem): number => b.createdAt.localeCompare(a.createdAt);
 
 /**
- * Everything still to do across the tasks being shown, newest first. A
- * follow-up of a finished task no longer asks for anything.
+ * Tudo o que ainda falta fazer nas tarefas mostradas, o mais novo primeiro. Uma
+ * pendência de uma tarefa terminada não pede mais nada.
  */
 export function openPending(snapshot: Pick<Snapshot, 'pending' | 'tasks'>, systemId: string | null): PendingItem[] {
   const tasks = new Map(snapshot.tasks.map((task) => [task.id, task]));
@@ -22,7 +22,7 @@ export function openPending(snapshot: Pick<Snapshot, 'pending' | 'tasks'>, syste
     .sort(newestFirst);
 }
 
-/** One task's follow-ups: what is open first, then what was ticked off, latest first. */
+/** As pendências de uma tarefa: primeiro as abertas, depois as já feitas, as mais recentes primeiro. */
 export function pendingOf(snapshot: Pick<Snapshot, 'pending'>, taskId: string): PendingItem[] {
   const mine = snapshot.pending.filter((item) => item.taskId === taskId);
   const open = mine.filter((item) => item.doneAt === undefined).sort(newestFirst);
@@ -40,8 +40,9 @@ const sameName = (a: string | undefined, b: string | undefined): boolean =>
   a !== undefined && b !== undefined && a.trim().toLocaleLowerCase('pt-BR') === b.trim().toLocaleLowerCase('pt-BR');
 
 /**
- * The tasks worth offering when a message was just picked: the ones in hand,
- * with those the same person asked for first, then the most recently touched.
+ * As tarefas que vale oferecer quando uma mensagem acabou de ser pega: as que
+ * estão em mãos, primeiro as que a mesma pessoa pediu, depois as mexidas mais
+ * recentemente.
  */
 export function tasksToOffer(snapshot: Pick<Snapshot, 'tasks'>, from: string | undefined, limit = 4): Task[] {
   return snapshot.tasks

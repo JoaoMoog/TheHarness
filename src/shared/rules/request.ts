@@ -2,12 +2,12 @@ import type { Snapshot } from '../api';
 import type { InboxSource } from '../domain';
 
 /**
- * Making sense of a request as it arrives: who asked, what was asked, and a
- * first title for the card. Nothing here uses AI; these are plain rules, so
- * the same text always gives the same answer.
+ * Entender um pedido quando ele chega: quem pediu, o que foi pedido, e um
+ * primeiro título para o card. Nada aqui usa IA; são regras simples, então o
+ * mesmo texto sempre dá a mesma resposta.
  */
 
-/* ------------------------------------------------------- pasted messages */
+/* ------------------------------------------------------- mensagens coladas */
 
 export interface ParsedRequest {
   text: string;
@@ -15,13 +15,13 @@ export interface ParsedRequest {
   source?: InboxSource;
 }
 
-/** One to five capitalised words, allowing "da", "de", "do", "dos" between them. */
+/** De uma a cinco palavras com inicial maiúscula, aceitando "da", "de", "do", "dos" entre elas. */
 const NAME = String.raw`\p{Lu}[\p{L}'.-]*(?:[ \t]+(?:d[aeo]s?[ \t]+)?\p{Lu}[\p{L}'.-]*){0,4}`;
 
 /**
- * The line a chat puts in front of a copied message: a time between brackets,
- * then who wrote it. The message follows on the same line after a colon, or on
- * the next lines.
+ * A linha que um chat põe na frente de uma mensagem copiada: uma hora entre
+ * colchetes, depois quem escreveu. A mensagem vem na mesma linha depois de dois
+ * pontos, ou nas linhas seguintes.
  *
  *   [10:32] Marina Duarte
  *   [22/11 10:32] Marina Duarte (Convidado)
@@ -38,12 +38,12 @@ interface ChatMessage {
 }
 
 /**
- * Reads text copied from a chat. The time stamps go away, the first person
- * becomes "who asked" and their messages become the request. What somebody
- * else said in between stays, with their name in front, so nothing is lost.
+ * Lê texto copiado de um chat. As marcas de hora somem, a primeira pessoa vira
+ * "quem pediu" e as mensagens dela viram o pedido. O que outra pessoa disse no
+ * meio fica, com o nome dela na frente, para nada se perder.
  *
- * Recognition is best effort: text that does not look like a copied chat is
- * returned exactly as it came.
+ * O reconhecimento é feito no melhor esforço: um texto que não parece um chat
+ * copiado volta exatamente como veio.
  */
 export function parsePastedRequest(raw: string): ParsedRequest {
   const text = raw.replace(/\r\n?/g, '\n').trim();
@@ -56,7 +56,7 @@ export function parsePastedRequest(raw: string): ParsedRequest {
       continue;
     }
     const current = messages.at(-1);
-    // Text before the first header means this is not a plain copy of a chat.
+    // Texto antes do primeiro cabeçalho quer dizer que isto não é uma cópia simples de um chat.
     if (!current) return { text };
     current.lines.push(line);
   }
@@ -73,19 +73,19 @@ export function parsePastedRequest(raw: string): ParsedRequest {
     .filter(Boolean)
     .join('\n');
 
-  // A header with nothing after it is not a request yet; keep what was pasted.
+  // Um cabeçalho sem nada depois ainda não é um pedido; fica o que foi colado.
   return body ? { text: body, from: first.from, source: 'teams' } : { text };
 }
 
-/* ------------------------------------------------ the same message again */
+/* ------------------------------------------------ a mesma mensagem de novo */
 
-/** Where a chat message already went: still a request, a follow-up of a task, or a task. */
+/** Para onde uma mensagem do chat já foi: ainda é um pedido, uma pendência de uma tarefa, ou uma tarefa. */
 export type FiledAt =
   | { kind: 'request'; id: string }
   | { kind: 'pending'; id: string; taskId: string }
   | { kind: 'task'; taskId: string };
 
-/** Where a message picked before ended up, so picking it again files nothing twice. */
+/** Onde foi parar uma mensagem pega antes, para que pegá-la de novo não registre nada duas vezes. */
 export function whereFiled(snapshot: Pick<Snapshot, 'inbox' | 'pending' | 'tasks'>, messageId: string): FiledAt | undefined {
   const request = snapshot.inbox.find((item) => item.messageIds?.includes(messageId));
   if (request) return { kind: 'request', id: request.id };
@@ -95,18 +95,18 @@ export function whereFiled(snapshot: Pick<Snapshot, 'inbox' | 'pending' | 'tasks
   return task ? { kind: 'task', taskId: task.id } : undefined;
 }
 
-/* ----------------------------------------------------------- card titles */
+/* ----------------------------------------------------------- títulos de card */
 
 const MAX_TITLE = 72;
 
 const GREETINGS = ['bom dia', 'boa tarde', 'boa noite', 'tudo bem', 'tudo bom', 'e aí', 'e ai', 'olá', 'ola', 'opa', 'oie', 'oii', 'oi'];
-/** Who a hello may be addressed to besides a name. */
+/** Para quem um cumprimento pode ser dirigido, além de um nome. */
 const EVERYONE = new Set(['pessoal', 'time', 'galera', 'gente', 'turma']);
 
 interface Greeting {
-  /** What comes after the hello. */
+  /** O que vem depois do cumprimento. */
   rest: string;
-  /** True for "Oi, …" and "Oi! …": the hello is set apart from what follows. */
+  /** True para "Oi, …" e "Oi! …": o cumprimento fica separado do que vem depois. */
   setApart: boolean;
 }
 
@@ -121,7 +121,7 @@ function greetingOf(sentence: string): Greeting | null {
   return null;
 }
 
-/** "Oi!", "Bom dia, Marina", "Olá pessoal": a hello and, at most, who it is for. */
+/** "Oi!", "Bom dia, Marina", "Olá pessoal": um cumprimento e, no máximo, para quem ele é. */
 function isOnlyGreeting(sentence: string): boolean {
   const greeting = greetingOf(sentence);
   if (!greeting) return false;
@@ -130,8 +130,8 @@ function isOnlyGreeting(sentence: string): boolean {
 }
 
 /**
- * A first title for the card, taken from the request itself: its first
- * sentence, without the hello and without running too long.
+ * Um primeiro título para o card, tirado do próprio pedido: a primeira frase
+ * dele, sem o cumprimento e sem ficar longa demais.
  */
 export function suggestTitle(text: string): string {
   const sentences = text
@@ -146,16 +146,16 @@ export function suggestTitle(text: string): string {
   const capitalised = title.charAt(0).toUpperCase() + title.slice(1);
   if (capitalised.length <= MAX_TITLE) return capitalised;
 
-  // Cut at a word, never in the middle of one.
+  // Corta numa palavra, nunca no meio de uma.
   const cut = capitalised.slice(0, MAX_TITLE + 1);
   return cut.slice(0, Math.max(cut.lastIndexOf(' '), 1)).replace(/[ ,;:–-]+$/, '');
 }
 
-/* ------------------------------------------------------------- who asked */
+/* ------------------------------------------------------------- quem pediu */
 
 /**
- * The people who asked for something lately, most recent first, so the next
- * request from one of them is a single click.
+ * As pessoas que pediram algo há pouco, a mais recente primeiro, para o próximo
+ * pedido de uma delas ser um clique só.
  */
 export function recentRequesters(snapshot: Pick<Snapshot, 'inbox' | 'tasks'>, limit = 4): string[] {
   const mentions = [

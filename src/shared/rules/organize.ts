@@ -12,30 +12,30 @@ import { dayOf } from './usage';
 import { variableValue } from './variables';
 
 /**
- * Turning a request into a task: what the AI is told, how what it answers is
- * checked before anything uses it, and the draft simple rules make when the
- * AI is not there. Nothing here talks to the AI.
+ * Transformar um pedido em tarefa: o que se diz à IA, como o que ela responde é
+ * conferido antes que algo o use, e o rascunho que as regras simples fazem
+ * quando a IA não está lá. Nada aqui fala com a IA.
  */
 
-/** A pasted conversation can be long; this much is plenty to understand a request. */
+/** Uma conversa colada pode ser longa; isto já basta para entender um pedido. */
 const MAX_REQUEST = 8000;
-/** Tasks the AI is shown, the most recently worked on first. */
+/** Tarefas mostradas à IA, as mexidas mais recentemente primeiro. */
 const MAX_OPEN_TASKS = 30;
 const MAX_TITLE = 120;
 const MAX_SUMMARY = 2000;
 const MAX_ACCEPTANCE = 8;
 const MAX_LINE = 300;
 const MAX_NAME = 80;
-/** A deadline further away than this is not believed. */
+/** Um prazo mais longe do que isto não é aceito. */
 const MAX_DAYS_AHEAD = 366;
 
-/** What a request turned out to be. */
+/** O que um pedido acabou sendo. */
 export type Organized =
   | { kind: 'new'; draft: TaskDraft; requestedBy?: string; remember?: RememberIdea[] }
   | { kind: 'follow-up'; taskId: string; remember?: RememberIdea[] }
   | { kind: 'not-a-request'; why: string };
 
-/** The tasks a message can belong to: any that is not finished, the most recently worked on first. */
+/** As tarefas a que uma mensagem pode pertencer: qualquer uma não terminada, as mexidas mais recentemente primeiro. */
 function openTasks(snapshot: Pick<Snapshot, 'tasks'>) {
   return snapshot.tasks
     .filter((task) => task.stage !== 'done')
@@ -43,17 +43,17 @@ function openTasks(snapshot: Pick<Snapshot, 'tasks'>) {
     .slice(0, MAX_OPEN_TASKS);
 }
 
-/** What a request says, for the notes about it to be found: its words, and who asked. */
+/** O que um pedido diz, para achar as notas sobre ele: as palavras dele, e quem pediu. */
 export function organizeTextOf(item: InboxItem): string {
   return [item.text, item.from].filter(Boolean).join('\n');
 }
 
 /**
- * Everything the AI is told about one request. `meaning` says how alike each
- * note is to the request, when the local AI's search is on.
+ * Tudo o que se diz à IA sobre um pedido. `meaning` diz o quanto cada nota se
+ * parece com o pedido, quando a busca da IA local está ligada.
  */
 export function organizeInputOf(snapshot: Snapshot, item: InboxItem, now: Date, meaning?: ReadonlyMap<string, number>): OrganizeInput {
-  // Who asked counts too: what the person taught about them (who takes care of what) goes along.
+  // Quem pediu também conta: o que a pessoa ensinou sobre quem pediu (quem cuida do quê) vai junto.
   const notes = pickNotes(snapshot.brain, { systemId: item.systemId, repositoryIds: [], text: organizeTextOf(item), ...(meaning ? { meaning } : {}) });
   return {
     request: compact({ text: item.text.slice(0, MAX_REQUEST), from: item.from, receivedAt: item.receivedAt, systemId: item.systemId }),
@@ -65,17 +65,17 @@ export function organizeInputOf(snapshot: Snapshot, item: InboxItem, now: Date, 
     })),
     openTasks: openTasks(snapshot).map((task) => compact({ id: task.id, title: task.title, requestedBy: task.requestedBy, systemId: task.systemId })),
     notes: notes.map((note) => ({ id: note.id, text: note.text, label: noteLabel(note) })),
-    // Facts from someone else's message are kept only when the person allows it.
+    // Fatos da mensagem de outra pessoa só são guardados quando a pessoa permite.
     remember: snapshot.settings.learnAlone && snapshot.settings.learnFromMessages,
     model: variableValue(snapshot.variables, 'COPILOT_MODELO') ?? 'auto',
   };
 }
 
-/* ----------------------------------------------------------- the answer */
+/* ----------------------------------------------------------- a resposta */
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/** A deadline the AI gave, believed only if it is a real day from today on, and not too far away. */
+/** Um prazo que a IA deu, aceito só se for um dia que existe, de hoje em diante, e não muito longe. */
 function believableDay(value: unknown, now: Date): string | undefined {
   if (typeof value !== 'string') return undefined;
   const parts = ISO_DAY.exec(value.trim());
@@ -88,9 +88,9 @@ function believableDay(value: unknown, now: Date): string | undefined {
 }
 
 /**
- * What the AI answered, checked against what the app knows. A task or a
- * system it made up is not believed; what is missing comes from the rules.
- * `null` when the answer cannot be read at all.
+ * O que a IA respondeu, conferido com o que o app sabe. Uma tarefa ou um
+ * sistema que ela inventou não é aceito; o que falta vem das regras. `null`
+ * quando a resposta não pode ser lida de jeito nenhum.
  */
 export function readOrganizeAnswer(raw: unknown, snapshot: Snapshot, item: InboxItem, now: Date): Organized | null {
   const answer = typeof raw === 'string' ? jsonIn(raw) : raw;
@@ -102,7 +102,7 @@ export function readOrganizeAnswer(raw: unknown, snapshot: Snapshot, item: Inbox
   if (kind === 'follow-up') {
     const task = openTasks(snapshot).find((candidate) => candidate.id === answer['taskId']);
     if (task) return compact({ kind: 'follow-up' as const, taskId: task.id, remember: remember.length > 0 ? remember : undefined });
-    // A task it made up, or one already finished: the request is new work.
+    // Uma tarefa que ela inventou, ou uma já terminada: o pedido é trabalho novo.
   } else if (kind !== 'new') {
     return null;
   }
@@ -125,7 +125,7 @@ export function readOrganizeAnswer(raw: unknown, snapshot: Snapshot, item: Inbox
       acceptance,
       systemId: system?.id ?? rules.systemId,
       priority: priority === 1 || priority === 2 || priority === 3 ? priority : rules.priority,
-      // No deadline is an answer too; only one that cannot be believed is replaced by what the rules find.
+      // Não ter prazo também é resposta; só um prazo inaceitável é trocado pelo que as regras acham.
       dueOn: answer['dueOn'] === null || answer['dueOn'] === undefined ? undefined : (believableDay(answer['dueOn'], now) ?? rules.dueOn),
     }),
     requestedBy,
@@ -133,9 +133,9 @@ export function readOrganizeAnswer(raw: unknown, snapshot: Snapshot, item: Inbox
   });
 }
 
-/* ------------------------------------------------------------ the rules */
+/* ------------------------------------------------------------ as regras */
 
-/** The system a request names, when exactly one fits: by its name, or by one of its repositories. */
+/** O sistema que um pedido cita, quando exatamente um serve: pelo nome dele, ou por um dos repositórios dele. */
 function systemNamedIn(text: string, snapshot: Pick<Snapshot, 'systems' | 'repositories'>): string | undefined {
   const said = ` ${plainWords(text).join(' ')} `;
   const named = snapshot.systems.filter((system) => {
@@ -149,9 +149,9 @@ function systemNamedIn(text: string, snapshot: Pick<Snapshot, 'systems' | 'repos
 }
 
 /**
- * The draft plain rules make, when the AI is not there or is not to be used:
- * the first sentence as the title, the request as the description, the system
- * when it is clear, and the deadline and urgency the words give.
+ * O rascunho que as regras simples fazem, quando a IA não está lá ou não deve
+ * ser usada: a primeira frase como título, o pedido como descrição, o sistema
+ * quando está claro, e o prazo e a urgência que as palavras dão.
  */
 export function rulesDraft(item: InboxItem, snapshot: Pick<Snapshot, 'systems' | 'repositories'>, now: Date): TaskDraft {
   const only = snapshot.systems.length === 1 ? snapshot.systems[0]!.id : undefined;

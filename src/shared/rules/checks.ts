@@ -2,8 +2,9 @@ import type { EnvironmentId, ReviewStatus, Task } from '../domain';
 import { unsentChanges } from './route';
 
 /**
- * What is verified before a change goes up to an environment. Every check
- * answers one plain question, so the screen can show a clear yes or no.
+ * O que é conferido antes de uma mudança subir para um ambiente. Cada
+ * verificação responde a uma pergunta simples, para a tela poder mostrar um sim
+ * ou um não claro.
  */
 
 export type Check =
@@ -24,7 +25,7 @@ export function promotionChecks(task: Task, environment: EnvironmentId): Check[]
       author: task.mixedChanges?.author,
     },
   ];
-  // Production only receives what the client has already approved in homologation.
+  // A produção só recebe o que o cliente já aprovou em homologação.
   if (environment === 'prod') {
     checks.push({
       id: 'client-approved',

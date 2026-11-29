@@ -1,9 +1,9 @@
 /**
- * Reads the few things the app needs from a clone's own files, without
- * running git: where "origin" points, and which branch is checked out.
+ * Lê as poucas coisas de que o app precisa direto dos arquivos de um clone, sem
+ * rodar o git: para onde o "origin" aponta, e qual branch está em checkout.
  */
 
-/** The address a clone's "origin" points at (or its only remote's), from `.git/config`. */
+/** O endereço para onde o "origin" de um clone aponta (ou o do único remote dele), lido de `.git/config`. */
 export function originOf(config: string): string | undefined {
   const remotes = new Map<string, string>();
   let current: string | null = null;
@@ -26,12 +26,12 @@ export function originOf(config: string): string | undefined {
   return remotes.get('origin') ?? (remotes.size === 1 ? [...remotes.values()][0] : undefined);
 }
 
-/** The branch checked out, from `.git/HEAD`; nothing when the clone is not on a branch. */
+/** A branch em checkout, lida de `.git/HEAD`; nada quando o clone não está numa branch. */
 export function branchOf(head: string): string | undefined {
   return /^ref:\s*refs\/heads\/(.+)$/m.exec(head.trim())?.[1]?.trim();
 }
 
-/** Where the real git folder is, from the `.git` file of a worktree or a submodule. */
+/** Onde fica a pasta de verdade do git, lida do arquivo `.git` de um worktree ou de um submódulo. */
 export function gitDirOf(dotGit: string): string | undefined {
   return /^gitdir:\s*(.+)$/m.exec(dotGit.trim())?.[1]?.trim();
 }

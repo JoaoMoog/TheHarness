@@ -5,16 +5,17 @@ import { automaticUsedToday } from './usage';
 import { variableValue } from './variables';
 
 /**
- * The rules of Automático, the part of the app that turns what arrives into
- * tasks with no click: when it may spend, what stops a task's code from being
- * read, and when what it did can still be undone. Plain rules, tested alone.
+ * As regras do Automático, a parte do app que transforma o que chega em
+ * tarefas sem nenhum clique: quando ele pode gastar, o que impede que o código
+ * de uma tarefa seja lido, e quando o que ele fez ainda pode ser desfeito.
+ * Regras simples, testadas sozinhas.
  */
 
-/** What Automático may spend in a day when nobody said otherwise (COPILOT_LIMITE_DIA). */
+/** O que o Automático pode gastar num dia quando ninguém disse outra coisa (COPILOT_LIMITE_DIA). */
 export const DEFAULT_DAILY_CREDITS = 100;
-/** The most one pre-validation may spend when nobody said otherwise (COPILOT_LIMITE_CREDITOS). */
+/** O máximo que uma pré-validação pode gastar quando ninguém disse outra coisa (COPILOT_LIMITE_CREDITOS). */
 export const DEFAULT_RUN_CREDITS = 50;
-/** What reading one request may spend at most: the engine's lowest ceiling. */
+/** O máximo que a leitura de um pedido pode gastar: o teto mais baixo do motor. */
 export const ORGANIZE_CREDITS = 30;
 
 const numberOf = (snapshot: Pick<Snapshot, 'variables'>, name: string, fallback: number): number => {
@@ -22,24 +23,24 @@ const numberOf = (snapshot: Pick<Snapshot, 'variables'>, name: string, fallback:
   return Number.isFinite(value) && value > 0 ? value : fallback;
 };
 
-/** Today's budget: the limit, what was spent, and what is left. */
+/** O orçamento de hoje: o limite, o que foi gasto e o que sobra. */
 export function automaticBudget(snapshot: Pick<Snapshot, 'variables' | 'aiUsage'>, now: Date): { limit: number; used: number; left: number } {
   const limit = numberOf(snapshot, 'COPILOT_LIMITE_DIA', DEFAULT_DAILY_CREDITS);
   const used = automaticUsedToday(snapshot.aiUsage, now);
   return { limit, used, left: Math.max(0, limit - used) };
 }
 
-/** The most one pre-validation may spend: what is held back from the day's budget before it starts. */
+/** O máximo que uma pré-validação pode gastar: o que é reservado do orçamento do dia antes de ela começar. */
 export const runCeiling = (snapshot: Pick<Snapshot, 'variables'>): number => numberOf(snapshot, 'COPILOT_LIMITE_CREDITOS', DEFAULT_RUN_CREDITS);
 
-/** Whether Automático can afford this step now: the whole ceiling must fit in what is left today. */
+/** Se o Automático pode bancar este passo agora: o teto inteiro precisa caber no que sobra hoje. */
 export const canAfford = (snapshot: Pick<Snapshot, 'variables' | 'aiUsage'>, ceiling: number, now: Date): boolean =>
   automaticBudget(snapshot, now).left >= ceiling;
 
 /**
- * What stops a task's code from being read, in the order the person would
- * fix it: which system it is, whether the AI may read that system, whether
- * its code is on this computer. `undefined` when nothing does.
+ * O que impede que o código de uma tarefa seja lido, na ordem em que a pessoa
+ * resolveria: qual é o sistema, se a IA pode ler esse sistema, se o código dele
+ * está neste computador. `undefined` quando nada impede.
  */
 export function prevalidationBlocker(snapshot: Pick<Snapshot, 'systems' | 'repositories'>, systemId: string | undefined): PrevalidationWait | undefined {
   const system = snapshot.systems.find((candidate) => candidate.id === systemId);
@@ -49,7 +50,7 @@ export function prevalidationBlocker(snapshot: Pick<Snapshot, 'systems' | 'repos
   return cloned ? undefined : 'no-code';
 }
 
-/** The repositories of a system whose code is on this computer: what a pre-validation would read. */
+/** Os repositórios de um sistema cujo código está neste computador: o que uma pré-validação leria. */
 export function readableRepositories(snapshot: Pick<Snapshot, 'systems' | 'repositories'>, systemId: string | undefined): string[] {
   const system = snapshot.systems.find((candidate) => candidate.id === systemId);
   if (!system) return [];
@@ -57,24 +58,24 @@ export function readableRepositories(snapshot: Pick<Snapshot, 'systems' | 'repos
 }
 
 /**
- * The Copilot connection has a problem the person is fixing (or is being
- * connected again): Automático waits instead of writing tasks with the simple
- * rules, so they are written by the AI once it is back.
+ * A conexão com o Copilot tem um problema que a pessoa está resolvendo (ou está
+ * sendo conectada de novo): o Automático espera em vez de escrever tarefas com
+ * as regras simples, para que elas sejam escritas pela IA quando ela voltar.
  */
 export function aiPaused(snapshot: Pick<Snapshot, 'connections'>): boolean {
   const copilot = snapshot.connections.find((connection) => connection.id === 'copilot');
   return copilot?.status === 'attention' || copilot?.status === 'connecting';
 }
 
-/** Why the code cannot be read, said in plain words; `null` when it can. */
+/** Por que o código não pode ser lido, em palavras simples; `null` quando pode. */
 export function blockerText(wait: PrevalidationWait | undefined): string | null {
   return wait ? t.auto.waiting[wait] : null;
 }
 
 /**
- * Whether a task the app made from a request can still go back to the inbox,
- * as if nothing happened: nobody started it, it has no card, nothing was
- * filed under it, and nobody judged what the AI found.
+ * Se uma tarefa que o app fez a partir de um pedido ainda pode voltar para a
+ * Caixa de entrada como se nada tivesse acontecido: ninguém a começou, ela não
+ * tem card, nada foi registrado nela, e ninguém julgou o que a IA achou.
  */
 export function canUndo(snapshot: Pick<Snapshot, 'pending'>, task: Task): boolean {
   if (!task.origin) return false;
@@ -83,5 +84,5 @@ export function canUndo(snapshot: Pick<Snapshot, 'pending'>, task: Task): boolea
   return !task.prevalidation?.findings.some((finding) => finding.verdict);
 }
 
-/** A request that waits for the person, not for the app: nothing is being done with it. */
+/** Um pedido que espera pela pessoa, não pelo app: nada está sendo feito com ele. */
 export const waitsForPerson = (item: InboxItem): boolean => item.auto?.step !== 'queued' && item.auto?.step !== 'organizing';

@@ -5,16 +5,16 @@ import { t } from '../textos';
 import { systemSummary } from './brain-search';
 
 /**
- * The pages the app writes in the brain's folder for whoever opens it: what
- * the folder is, and every note in use, by system. They say nothing that
- * changes by itself (no counts of uses, no dates), so they are written again
- * only when the notes change.
+ * As páginas que o app escreve na pasta do Cérebro para quem abrir: o que é a
+ * pasta, e todas as notas em uso, por sistema. Elas não dizem nada que mude
+ * sozinho (nada de contagem de usos, nada de datas), então só são escritas de
+ * novo quando as notas mudam.
  */
 
 const KIND_ORDER: readonly NoteKind[] = ['where', 'how-it-works', 'how-to', 'careful', 'who', 'preference'];
 const LONGEST = 140;
 
-/** The note's first line, short. */
+/** A primeira linha da nota, curta. */
 function line(note: BrainNote): string {
   const first = note.text.split('\n').find((each) => each.trim())?.trim() ?? '';
   const short = first.length > LONGEST ? `${first.slice(0, LONGEST - 1).trimEnd()}…` : first;
@@ -62,7 +62,7 @@ function readme(snapshot: Pick<Snapshot, 'brain' | 'systems'>): string {
   return lines.join('\n');
 }
 
-/** A system's page: its summary, which goes with every request of it, then all its notes in use. */
+/** A página de um sistema: o resumo, que vai com todo pedido do sistema, e depois todas as notas dele em uso. */
 function systemPage(snapshot: Pick<Snapshot, 'brain' | 'systems'>, systemId: string, name: string): string {
   const words = t.brain.readme;
   const active = snapshot.brain.filter((note) => note.status === 'active' && note.systemId === systemId).sort(byKind);

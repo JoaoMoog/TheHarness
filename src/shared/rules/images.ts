@@ -1,8 +1,9 @@
 import type { Snapshot } from '../api';
 
 /**
- * The prints something still refers to: a request in the inbox, a follow-up,
- * or the request a task came from. Every other print can be deleted.
+ * Os prints a que algo ainda se refere: um pedido na Caixa de entrada, uma
+ * pendência, ou o pedido de onde uma tarefa veio. Qualquer outro print pode
+ * ser apagado.
  */
 export function imagesInUse(snapshot: Pick<Snapshot, 'inbox' | 'pending' | 'tasks'>): Set<string> {
   const used = new Set<string>();

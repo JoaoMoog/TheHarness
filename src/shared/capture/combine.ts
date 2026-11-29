@@ -1,30 +1,30 @@
 /**
- * Several messages picked one after another become one request. They are put
- * in reading order, a message picked twice counts once, and they are written
- * the way a copied chat is read (see `parsePastedRequest`): the person who
- * asked speaks without a name; anybody else keeps theirs in front.
+ * Várias mensagens pegas uma depois da outra viram um pedido só. Elas ficam na
+ * ordem de leitura, uma mensagem pega duas vezes conta uma vez só, e são escritas
+ * do jeito que se lê um chat copiado (veja `parsePastedRequest`): a pessoa que
+ * pediu fala sem nome; qualquer outra pessoa mantém o próprio nome na frente.
  */
 
 export interface PickedPiece {
-  /** Empty when nothing could be read there; its print still counts. */
+  /** Vazio quando não deu para ler nada ali; o print dele conta mesmo assim. */
   text: string;
   from?: string;
   messageId?: string;
-  /** Where it was: the left edge of its display, then its top and left inside it. */
+  /** Onde estava: a borda esquerda do monitor dele, depois o topo e a esquerda dentro do monitor. */
   at: { display: number; top: number; left: number };
 }
 
 export interface CombinedPieces {
   text: string;
-  /** Who asked: the first person to speak in the picked messages. */
+  /** Quem pediu: a primeira pessoa que fala nas mensagens pegas. */
   from?: string;
-  /** The chat's numbers for the messages, once each. */
+  /** Os números que o chat dá às mensagens, uma vez cada. */
   messageIds: string[];
 }
 
 const sameName = (a: string, b: string): boolean => a.trim().toLocaleLowerCase('pt-BR') === b.trim().toLocaleLowerCase('pt-BR');
 
-/** The pieces in reading order, each chat message once. */
+/** Os pedaços na ordem de leitura, cada mensagem do chat uma vez só. */
 export function inReadingOrder<T extends Pick<PickedPiece, 'messageId' | 'at'>>(pieces: readonly T[]): T[] {
   const seen = new Set<string>();
   return [...pieces]

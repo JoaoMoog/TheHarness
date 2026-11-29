@@ -5,32 +5,32 @@ import { openPendingCount } from './pending';
 import { calendarDaysBetween, isSameDay, parseLocalDate } from './time';
 
 /**
- * "Por onde começo?": one task to do now, why, in plain words, and the first
- * step. The same rule answers on the overview, in the tray and in the corner
- * notice. It only suggests; the person decides. "Outra sugestão" passes over
- * a task and asks again.
+ * "Por onde começo?": uma tarefa para fazer agora, por quê, em palavras
+ * simples, e o primeiro passo. A mesma regra responde na Visão geral, na
+ * bandeja e no aviso do canto. Ela só sugere; quem decide é a pessoa. "Outra
+ * sugestão" pula uma tarefa e pergunta de novo.
  */
 
 export type Reason =
-  /** A promotion booked for today, at that time. */
+  /** Uma subida marcada para hoje, nesse horário. */
   | { kind: 'promotion'; at: string }
-  /** The due date went by; it was that day. */
+  /** O prazo passou; era nesse dia. */
   | { kind: 'overdue'; dueOn: string }
-  /** Due today (0), tomorrow (1) or in a few days. */
+  /** Vence hoje (0), amanhã (1) ou em poucos dias. */
   | { kind: 'due'; days: number }
   | { kind: 'urgent' }
-  /** Already under way: picking it up is easier than starting another. */
+  /** Já está em andamento: retomar é mais fácil do que começar outra. */
   | { kind: 'started' }
-  /** Its branch is open on the computer right now. */
+  /** A branch dela está aberta no computador agora. */
   | { kind: 'branch' }
   | { kind: 'pending'; count: number }
-  /** Questions from the pre-validation, still to send to whoever asked. */
+  /** Perguntas da pré-validação, ainda para enviar a quem pediu. */
   | { kind: 'questions'; count: number; to?: string }
-  /** A small task, and little time before the next thing. */
+  /** Uma tarefa pequena, e pouco tempo antes da próxima coisa. */
   | { kind: 'fits'; minutes: number }
-  /** As many tasks in hand as the person's limit: finishing one comes first. */
+  /** Tantas tarefas em mãos quanto o limite da pessoa: terminar uma vem primeiro. */
   | { kind: 'finish-first' }
-  /** Nothing stands out: it is the next one in line. */
+  /** Nada se destaca: é a próxima da fila. */
   | { kind: 'next-in-line' };
 
 export type FirstStep =
@@ -41,29 +41,29 @@ export type FirstStep =
 
 export interface Suggestion {
   taskId: string;
-  /** The two strongest reasons, the strongest first. */
+  /** Os dois motivos mais fortes, o mais forte primeiro. */
   reasons: Reason[];
   firstStep?: FirstStep;
   score: number;
 }
 
 export interface NextOptions {
-  /** Tasks passed over with "Outra sugestão". */
+  /** Tarefas puladas com "Outra sugestão". */
   skip?: readonly string[];
-  /** Minutes free from now, until the next meeting or the end of the day; unknown when absent. */
+  /** Minutos livres a partir de agora, até a próxima reunião ou o fim do dia; desconhecido quando não vem. */
   freeMinutes?: number;
-  /** Tasks whose branch is checked out on the computer now. */
+  /** Tarefas cuja branch está em checkout no computador agora. */
   checkedOut?: ReadonlySet<string>;
 }
 
-/** Questions of the pre-validation the person has not dealt with yet. */
+/** Perguntas da pré-validação que a pessoa ainda não resolveu. */
 function questionsOf(task: Task): number {
   const run = task.prevalidation;
   if (!run || (run.status !== 'done' && run.status !== 'stale')) return 0;
   return run.findings.filter((finding) => finding.section === 'questions' && !finding.verdict).length;
 }
 
-/** What to do first, from what the task already says. */
+/** O que fazer primeiro, a partir do que a tarefa já diz. */
 export function firstStepOf(task: Task): FirstStep | undefined {
   if (task.stoppedAt?.note) return { kind: 'stopped', text: task.stoppedAt.note };
   const questions = questionsOf(task);
@@ -77,7 +77,7 @@ export function firstStepOf(task: Task): FirstStep | undefined {
   return criterion ? { kind: 'criterion', text: criterion } : undefined;
 }
 
-/** Minutes from `now` until the end of the working day; nothing outside it. */
+/** Minutos de `now` até o fim do dia de trabalho; nada fora dele. */
 export function minutesLeftToday(workday: { start: string; end: string }, now: Date): number | undefined {
   const at = (clock: string): Date => {
     const [hour = 0, minute = 0] = clock.split(':').map(Number);
@@ -89,7 +89,7 @@ export function minutesLeftToday(workday: { start: string; end: string }, now: D
   return Math.round((end.getTime() - now.getTime()) / 60_000);
 }
 
-/** Every task worth doing now, best first. */
+/** Todas as tarefas que vale fazer agora, a melhor primeiro. */
 export function suggestions(snapshot: Pick<Snapshot, 'tasks' | 'pending' | 'settings' | 'focus'>, now: Date, options: NextOptions = {}): Suggestion[] {
   const skip = new Set(options.skip ?? []);
   const free = options.freeMinutes;
@@ -131,7 +131,7 @@ export function suggestions(snapshot: Pick<Snapshot, 'tasks' | 'pending' | 'sett
       if (questions > 0) add({ kind: 'questions', count: questions, ...(task.requestedBy ? { to: task.requestedBy } : {}) }, free !== undefined && free < 30 ? 120 : 40);
 
       const size = task.prevalidation?.size;
-      // With questions to send first, the next minutes are for asking, whatever the task's size.
+      // Com perguntas para enviar antes, os próximos minutos são para perguntar, seja qual for o tamanho da tarefa.
       if (free !== undefined && questions === 0) {
         if (size === 'small' && free < 45) add({ kind: 'fits', minutes: free }, 80);
         if (size === 'large' && free < 60) add({ kind: 'fits', minutes: free }, -150);
@@ -153,7 +153,7 @@ export function suggestions(snapshot: Pick<Snapshot, 'tasks' | 'pending' | 'sett
     .map(({ task: _task, ...suggestion }) => suggestion);
 }
 
-/** The one task to do now, or nothing when there is nothing to do. */
+/** A tarefa para fazer agora, ou nada quando não há nada para fazer. */
 export function suggestNext(snapshot: Pick<Snapshot, 'tasks' | 'pending' | 'settings' | 'focus'>, now: Date, options: NextOptions = {}): Suggestion | null {
   return suggestions(snapshot, now, options)[0] ?? null;
 }

@@ -2,52 +2,52 @@ import type { Connection, ConnectionId, TaskStage } from '../domain';
 import type { ScreenId } from '../routes';
 
 /**
- * What the app can do right now. A feature is on only when it works for real:
- * what it needs is connected, and this version of the app knows how to do it.
- * The screens ask here before offering anything, so nothing is shown that
- * cannot work. With nothing connected the app is still useful: requests,
- * follow-ups, simple tasks and "where I stopped" need only this computer.
+ * O que o app consegue fazer agora. Um recurso só fica ligado quando funciona
+ * de verdade: o que ele precisa está conectado, e esta versão do app sabe
+ * fazer. As telas perguntam aqui antes de oferecer qualquer coisa, para não
+ * mostrar nada que não funcione. Sem nada conectado o app continua útil:
+ * pedidos, pendências, tarefas simples e "onde parei" só precisam deste
+ * computador.
  *
- * Whoever answers the screens publishes these in the snapshot: the sample
- * turns everything on (it shows the whole design), the real app only what it
- * has.
+ * Quem responde às telas publica isto no snapshot: os dados de exemplo ligam
+ * tudo (eles mostram o design inteiro), o app de verdade só o que ele tem.
  */
 export interface Features {
-  /** Azure DevOps is connected: its projects, boards and repositories are known. */
+  /** O Azure DevOps está conectado: os projetos, quadros e repositórios dele são conhecidos. */
   azure: boolean;
-  /** Tasks follow cards in Azure Boards: number, state and a link to open it. */
+  /** As tarefas seguem os cards do Azure Boards: número, estado e um link para abrir o card. */
   cards: boolean;
-  /** "Virar tarefa" creates the card in Azure. */
+  /** "Virar tarefa" cria o card no Azure. */
   cardsCreate: boolean;
-  /** Starting, finishing or moving a task moves its card in Azure. Without it, a task with a card follows Azure. */
+  /** Começar, terminar ou mover uma tarefa move o card dela no Azure. Sem isso, uma tarefa com card segue o Azure. */
   cardsMove: boolean;
-  /** The repositories are on this computer and linked to Azure's. */
+  /** Os repositórios estão neste computador e ligados aos do Azure. */
   repos: boolean;
-  /** Each task gets its branch and its folder, and opens in the editor. */
+  /** Cada tarefa ganha a sua branch e a sua pasta, e abre no editor. */
   branches: boolean;
-  /** Pull Requests, pipelines and the way up to production. */
+  /** Pull Requests, pipelines e a subida até a produção. */
   pipelines: boolean;
-  /** GitHub Copilot is connected. */
+  /** O GitHub Copilot está conectado. */
   ai: boolean;
-  /** "Pré-validar com IA": the AI reads the task's repositories and says what it found. */
+  /** "Pré-validar com IA": a IA lê os repositórios da tarefa e diz o que achou. */
   prevalidate: boolean;
-  /** The second brain: what the person taught the AI. */
+  /** O Cérebro: o que a pessoa ensinou à IA. */
   brain: boolean;
-  /** The organizer fills the card in from a loose request. */
+  /** O organizador preenche o card a partir de um pedido solto. */
   organize: boolean;
-  /** The code reviewer, on the task's screen. */
+  /** O revisor de código, na tela da tarefa. */
   review: boolean;
-  /** The writer: the client's test script and messages. */
+  /** O redator: o roteiro de testes do cliente e as mensagens. */
   writer: boolean;
-  /** The agents' own screen. */
+  /** A tela própria dos agentes. */
   agents: boolean;
-  /** The person's meetings, from the Microsoft 365 calendar: free time, and the task paused while in one. */
+  /** As reuniões da pessoa, do calendário do Microsoft 365: o tempo livre, e a tarefa pausada durante uma. */
   calendar: boolean;
 }
 
 export type FeatureId = keyof Features;
 
-/** What each feature needs connected. */
+/** O que cada recurso precisa ter conectado. */
 const NEEDS: Record<FeatureId, readonly ConnectionId[]> = {
   azure: ['azure'],
   cards: ['azure'],
@@ -71,36 +71,36 @@ const FEATURE_IDS = Object.keys(NEEDS) as FeatureId[];
 const every = (on: boolean): Features =>
   Object.fromEntries(FEATURE_IDS.map((id) => [id, on])) as unknown as Features;
 
-/** Everything on: the sample, which shows the whole design. */
+/** Tudo ligado: os dados de exemplo, que mostram o design inteiro. */
 export const ALL_FEATURES: Features = every(true);
 
-/** Everything off: nothing connected. */
+/** Tudo desligado: nada conectado. */
 export const NO_FEATURES: Features = every(false);
 
 /**
- * What this version of the app really does, once its connection is there.
- * A feature joins this list in the same change that makes it work.
+ * O que esta versão do app faz de verdade, quando a conexão dele existe.
+ * Um recurso entra nesta lista na mesma mudança que o faz funcionar.
  */
 export const IMPLEMENTED: Readonly<Record<FeatureId, boolean>> = {
   ...every(false),
-  // 0.4.0: connecting for real. Azure is read only; the AI is signed in and tested.
+  // 0.4.0: conexão de verdade. O Azure só é lido; com a IA, o login é feito e testado.
   azure: true,
   repos: true,
   ai: true,
-  // 0.5.0: the AI reads requests and drafts the task, and reads the task's code, only reading; corrections become notes.
+  // 0.5.0: a IA lê pedidos e faz um rascunho da tarefa, e lê o código da tarefa, só lendo; as correções viram notas.
   organize: true,
   prevalidate: true,
   brain: true,
-  // 0.6.0: the person's cards come in from Azure; a task's card is created with one click.
+  // 0.6.0: os cards da pessoa chegam do Azure; o card de uma tarefa é criado com um clique.
   cards: true,
   cardsCreate: true,
-  // 0.7.0: starting a task moves its card to "in progress"; concluding, with one click, to resolved.
+  // 0.7.0: começar uma tarefa move o card dela para "in progress"; concluir, com um clique, para resolvido.
   cardsMove: true,
-  // 0.8.0: the Microsoft 365 calendar, only read: meetings pause the task, and the free time shapes the suggestion.
+  // 0.8.0: o calendário do Microsoft 365, só lido: as reuniões pausam a tarefa, e o tempo livre molda a sugestão.
   calendar: true,
 };
 
-/** The features that are on, given the connections and what is implemented. */
+/** Os recursos que estão ligados, dadas as conexões e o que está implementado. */
 export function featuresOf(
   connections: readonly Pick<Connection, 'id' | 'status'>[],
   implemented: Readonly<Record<FeatureId, boolean>> = IMPLEMENTED,
@@ -112,7 +112,7 @@ export function featuresOf(
   ) as unknown as Features;
 }
 
-/** Screens that only make sense with some feature on. Every other screen is always there. */
+/** Telas que só fazem sentido com algum recurso ligado. Todas as outras telas estão sempre lá. */
 const SCREEN_NEEDS: Partial<Record<ScreenId, FeatureId>> = {
   promotions: 'pipelines',
   pipelines: 'pipelines',
@@ -120,16 +120,16 @@ const SCREEN_NEEDS: Partial<Record<ScreenId, FeatureId>> = {
   brain: 'brain',
 };
 
-/** Whether a screen has anything to show right now. */
+/** Se uma tela tem algo para mostrar agora. */
 export function isScreenAvailable(screen: ScreenId, features: Features): boolean {
   const need = SCREEN_NEEDS[screen];
   return need === undefined || features[need];
 }
 
 /**
- * The columns a task goes through. Homologation and "ready for production"
- * are places on the way up, which only exists with pipelines; without them a
- * task is to do, being done, or done.
+ * As colunas por onde uma tarefa passa. Homologação e "Pronta para produção"
+ * são lugares na subida, que só existe com pipelines; sem eles, uma tarefa
+ * está a fazer, sendo feita ou feita.
  */
 export function boardStages(features: Pick<Features, 'pipelines'>): Array<Exclude<TaskStage, 'done'>> {
   return features.pipelines ? ['todo', 'doing', 'homologation', 'ready'] : ['todo', 'doing'];

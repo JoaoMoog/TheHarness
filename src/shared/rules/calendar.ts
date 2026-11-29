@@ -3,14 +3,15 @@ import type { Meeting } from '../domain';
 import { minutesLeftToday } from './next';
 
 /**
- * The person's day, from the meetings in the calendar: whether they are in
- * one now, until when they are free, and what comes next.
+ * O dia da pessoa, a partir das reuniões do calendário: se ela está numa
+ * agora, até quando está livre, e o que vem depois.
  *
- * A meeting takes the person's time unless they show as free in it, it was
- * cancelled, they said no, or it lasts the whole day (a holiday, a day off).
- * "Maybe" counts: the time is taken until the person says otherwise.
- * Meetings one right after the other (five minutes apart or less) are one
- * stretch: nobody picks a task up for the minutes in between.
+ * Uma reunião ocupa o tempo da pessoa, a não ser que ela apareça como livre
+ * nela, que a reunião tenha sido cancelada, que ela tenha recusado, ou que dure
+ * o dia inteiro (um feriado, uma folga). "Talvez" conta: o tempo fica ocupado
+ * até a pessoa dizer outra coisa. Reuniões uma logo depois da outra (com cinco
+ * minutos ou menos entre elas) são um bloco só: ninguém pega uma tarefa para os
+ * minutos no meio.
  */
 
 const MINUTE = 60_000;
@@ -21,7 +22,7 @@ export interface Workday {
   end: string;
 }
 
-/** Meetings close together, as one stretch of time taken. */
+/** Reuniões próximas, como um bloco só de tempo ocupado. */
 export interface Stretch {
   start: Date;
   end: Date;
@@ -29,10 +30,10 @@ export interface Stretch {
 }
 
 export interface FreeTime {
-  /** Free until then: the next meeting, or the end of the workday. */
+  /** Livre até esse momento: a próxima reunião, ou o fim do horário de trabalho. */
   until: Date;
   minutes: number;
-  /** The meeting that ends the free time, when one does. */
+  /** A reunião que encerra o tempo livre, quando há uma. */
   meeting?: Meeting;
 }
 
@@ -40,12 +41,12 @@ export function takesTime(meeting: Meeting): boolean {
   return !meeting.allDay && !meeting.cancelled && !meeting.declined && meeting.showAs !== 'free';
 }
 
-/** The meetings that take time, in the order they happen. */
+/** As reuniões que ocupam tempo, na ordem em que acontecem. */
 export function busyMeetings(meetings: readonly Meeting[]): Meeting[] {
   return meetings.filter(takesTime).sort((a, b) => Date.parse(a.start) - Date.parse(b.start) || Date.parse(a.end) - Date.parse(b.end));
 }
 
-/** The meetings as stretches of time taken, in order. */
+/** As reuniões como blocos de tempo ocupado, em ordem. */
 export function stretchesOf(meetings: readonly Meeting[]): Stretch[] {
   const stretches: Stretch[] = [];
   for (const meeting of busyMeetings(meetings)) {
@@ -62,13 +63,13 @@ export function stretchesOf(meetings: readonly Meeting[]): Stretch[] {
   return stretches;
 }
 
-/** The stretch of meetings the person is in at `now`. */
+/** O bloco de reuniões em que a pessoa está em `now`. */
 export function stretchAt(meetings: readonly Meeting[], now: Date): Stretch | undefined {
   const at = now.getTime();
   return stretchesOf(meetings).find((stretch) => stretch.start.getTime() <= at && at < stretch.end.getTime());
 }
 
-/** The meeting under way at `now`; in the minutes between two close meetings, the one about to start. */
+/** A reunião em andamento em `now`; nos minutos entre duas reuniões próximas, a que está para começar. */
 export function meetingAt(meetings: readonly Meeting[], now: Date): Meeting | undefined {
   const stretch = stretchAt(meetings, now);
   if (!stretch) return undefined;
@@ -77,19 +78,19 @@ export function meetingAt(meetings: readonly Meeting[], now: Date): Meeting | un
   return under.at(-1) ?? stretch.meetings.find((meeting) => Date.parse(meeting.start) > at);
 }
 
-/** The next meeting that starts after `now`. */
+/** A próxima reunião que começa depois de `now`. */
 export function nextMeeting(meetings: readonly Meeting[], now: Date): Meeting | undefined {
   const at = now.getTime();
   return busyMeetings(meetings).find((meeting) => Date.parse(meeting.start) > at);
 }
 
-/** Today at a clock time ("18:00"), in the computer's own time. */
+/** Hoje num horário do relógio ("18:00"), na hora do próprio computador. */
 function clockToday(clock: string, now: Date): Date {
   const [hour = 0, minute = 0] = clock.split(':').map(Number);
   return new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minute);
 }
 
-/** The time free from now, inside the workday. Nothing during a meeting, or outside the workday. */
+/** O tempo livre a partir de agora, dentro do horário de trabalho. Nada durante uma reunião, ou fora do horário. */
 export function freeNow(meetings: readonly Meeting[], now: Date, workday: Workday): FreeTime | null {
   if (minutesLeftToday(workday, now) === undefined || stretchAt(meetings, now)) return null;
   const dayEnd = clockToday(workday.end, now);
@@ -103,23 +104,23 @@ export function freeNow(meetings: readonly Meeting[], now: Date, workday: Workda
 }
 
 /**
- * Minutes free from now, for "Por onde começo?": until the next meeting when
- * the calendar is read, until the end of the workday when it is not. Nothing
- * during a meeting or outside the workday.
+ * Minutos livres a partir de agora, para "Por onde começo?": até a próxima
+ * reunião quando o calendário é lido, até o fim do horário de trabalho quando
+ * não é. Nada durante uma reunião ou fora do horário de trabalho.
  */
 export function freeMinutes(snapshot: Pick<Snapshot, 'meetings' | 'settings'>, now: Date): number | undefined {
   if (!snapshot.meetings) return minutesLeftToday(snapshot.settings.workday, now);
   return freeNow(snapshot.meetings.items, now, snapshot.settings.workday)?.minutes;
 }
 
-/** Today's meetings that take time, in order. */
+/** As reuniões de hoje que ocupam tempo, em ordem. */
 export function meetingsToday(meetings: readonly Meeting[], now: Date): Meeting[] {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
   return busyMeetings(meetings).filter((meeting) => Date.parse(meeting.end) > start && Date.parse(meeting.start) < end);
 }
 
-/** The next moment something changes (a stretch starts or ends), after `now`: when to look again. */
+/** O próximo momento em que algo muda (um bloco começa ou termina), depois de `now`: quando olhar de novo. */
 export function nextChange(meetings: readonly Meeting[], now: Date): Date | undefined {
   const at = now.getTime();
   const moments = stretchesOf(meetings)

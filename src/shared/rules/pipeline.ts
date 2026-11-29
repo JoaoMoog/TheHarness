@@ -1,8 +1,9 @@
 import type { EnvironmentId, Pipeline, PipelineRun, PipelineStage, StageRunState } from '../domain';
 
 /**
- * A pipeline is run "up to" a stage the person picks. These rules turn that
- * choice into what runs, what is skipped and which environment is reached.
+ * Uma pipeline roda "até" uma etapa que a pessoa escolhe. Estas regras
+ * transformam essa escolha no que roda, no que é pulado e em qual ambiente é
+ * alcançado.
  */
 
 function indexOfStage(pipeline: Pipeline, stageId: string): number {
@@ -15,12 +16,12 @@ export function stagesUpTo(pipeline: Pipeline, upToStageId: string): PipelineSta
   return pipeline.stages.slice(0, indexOfStage(pipeline, upToStageId) + 1);
 }
 
-/** The stages left out of a run that stops at `upToStageId`. */
+/** As etapas deixadas de fora de uma execução que para em `upToStageId`. */
 export function stagesSkipped(pipeline: Pipeline, upToStageId: string): PipelineStage[] {
   return pipeline.stages.slice(indexOfStage(pipeline, upToStageId) + 1);
 }
 
-/** The last environment a run that stops at `upToStageId` publishes to. */
+/** O último ambiente onde uma execução que para em `upToStageId` publica. */
 export function environmentReached(pipeline: Pipeline, upToStageId: string): EnvironmentId | undefined {
   return stagesUpTo(pipeline, upToStageId)
     .map((stage) => stage.environment)
@@ -28,7 +29,7 @@ export function environmentReached(pipeline: Pipeline, upToStageId: string): Env
     .at(-1);
 }
 
-/** The stage that publishes to an environment, used as the default "up to". */
+/** A etapa que publica num ambiente, usada como o "até" padrão. */
 export function stageForEnvironment(pipeline: Pipeline, environment: EnvironmentId): PipelineStage | undefined {
   return pipeline.stages.find((stage) => stage.environment === environment);
 }
@@ -43,7 +44,7 @@ export function initialStageStates(pipeline: Pipeline, upToStageId: string): Rec
   );
 }
 
-/** Moves a running run one stage forward: the running stage finishes, the next one starts. */
+/** Avança uma etapa numa execução em andamento: a etapa em andamento termina, a próxima começa. */
 export function advanceRun(run: PipelineRun, pipeline: Pipeline): PipelineRun {
   if (run.status !== 'running') return run;
   const stages = { ...run.stages };

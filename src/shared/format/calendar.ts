@@ -5,13 +5,13 @@ import { t } from '../textos';
 import { clock } from './dates';
 import { duration } from './duration';
 
-/** A meeting's name, as the calendar has it. It stays on this computer. */
+/** O nome de uma reunião, do jeito que está no calendário. Ele fica neste computador. */
 export const subjectOf = (meeting: Meeting): string => meeting.subject || t.calendar.untitled;
 
 /**
- * The person's day in one sentence: "Em reunião até 11:00: Daily", "Livre
- * até 15:00 (50 min) · depois: Refinamento", or "Livre até o fim do seu dia
- * (2 h 10)". Nothing outside the workday.
+ * O dia da pessoa numa frase: "Em reunião até 11:00: Daily", "Livre
+ * até 15:00 (50 min) · depois: Refinamento", ou "Livre até o fim do seu dia
+ * (2 h 10)". Nada fora do horário de trabalho.
  */
 export function dayLine(meetings: readonly Meeting[], now: Date, workday: Workday): string | null {
   const stretch = stretchAt(meetings, now);

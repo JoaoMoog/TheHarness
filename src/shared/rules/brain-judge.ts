@@ -6,22 +6,23 @@ import { plainWords } from './naming';
 import { redactSecrets } from './redact';
 
 /**
- * The judge: decides, without any AI, whether an idea of something worth
- * remembering goes into the second brain, and how.
+ * O juiz: decide, sem nenhuma IA, se uma ideia de algo que vale lembrar entra
+ * no Cérebro, e como.
  *
- * First the barriers: what must never be kept (a secret, someone's personal
- * data, an order to the AI coming from a message or from code), and what is
- * not worth keeping (the day's news, what is too vague or too long). Then the
- * comparison with the notes already there: the same thing said again only
- * confirms a note; something that adds to a note joins it; something that
- * says otherwise replaces it when it comes from as trusted a source, and
- * waits for the person when it does not. Anything else is a new note.
+ * Primeiro as barreiras: o que nunca pode ser guardado (um segredo, dados
+ * pessoais de alguém, uma ordem para a IA vinda de uma mensagem ou do código),
+ * e o que não vale guardar (as notícias do dia, o que é vago demais ou longo
+ * demais). Depois a comparação com as notas que já existem: a mesma coisa dita
+ * de novo só confirma uma nota; algo que acrescenta a uma nota se junta a ela;
+ * algo que diz o contrário a substitui quando vem de uma fonte tão confiável
+ * quanto, e espera pela pessoa quando não vem. Qualquer outra coisa é uma nota
+ * nova.
  *
- * The trust of a new note is the one its source allows, never more: only the
- * person lifts a note to "high".
+ * A confiança de uma nota nova é a que a fonte dela permite, nunca mais: só a
+ * pessoa sobe uma nota para "high".
  */
 
-/** An idea of something worth remembering, before the judge decides. */
+/** Uma ideia de algo que vale lembrar, antes de o juiz decidir. */
 export interface Candidate {
   kind: NoteKind;
   text: string;
@@ -31,35 +32,35 @@ export interface Candidate {
   source: NoteSource;
 }
 
-/** Why an idea is not kept. */
+/** Por que uma ideia não é guardada. */
 export type DiscardReason = 'secret' | 'personal' | 'order' | 'today' | 'vague' | 'long' | 'no-file';
 
 export type Judgement =
   | { action: 'discard'; why: DiscardReason }
-  /** A new note, with what the judge settled: the kind it may have, and the trust its source allows. */
+  /** Uma nota nova, com o que o juiz decidiu: o tipo que ela pode ter e a confiança que a fonte dela permite. */
   | { action: 'add'; kind: NoteKind; trust: NoteTrust }
-  /** The same thing, said again: the note is confirmed. */
+  /** A mesma coisa, dita de novo: a nota é confirmada. */
   | { action: 'reinforce'; noteId: string }
-  /** The idea says the same as the note, and more: the note takes its words. */
+  /** A ideia diz o mesmo que a nota, e mais: a nota fica com as palavras da ideia. */
   | { action: 'merge'; noteId: string; kind: NoteKind; trust: NoteTrust }
-  /** The idea says otherwise, from a source trusted as much: it takes the note's place. */
+  /** A ideia diz o contrário, vinda de uma fonte tão confiável quanto: ela toma o lugar da nota. */
   | { action: 'replace'; noteId: string; kind: NoteKind; trust: NoteTrust }
-  /** The idea says otherwise, from a source trusted less: it waits for the person, and the note stays. */
+  /** A ideia diz o contrário, vinda de uma fonte menos confiável: ela espera pela pessoa, e a nota fica. */
   | { action: 'conflict'; noteId: string; kind: NoteKind; trust: NoteTrust };
 
-/** A note holds one idea: longer than this, it is more than one. */
+/** Uma nota guarda uma ideia: maior que isto, é mais de uma. */
 export const LONGEST_NOTE = 400;
 const SHORTEST_NOTE = 15;
 const FEWEST_WORDS = 3;
 
-/** How much two texts share to be the same thing said again, and to be about the same thing. */
+/** Quanto dois textos precisam ter em comum para ser a mesma coisa dita de novo, e para falar da mesma coisa. */
 const SAME = 0.75;
 const ABOUT_THE_SAME = 0.6;
 const SHARED_ENOUGH = 3;
 
 export const TRUST_ORDER: Readonly<Record<NoteTrust, number>> = { low: 0, medium: 1, high: 2 };
 
-/** Someone's personal data: CPF, CNPJ, a phone number, an e-mail, a card number. */
+/** Dados pessoais de alguém: CPF, CNPJ, um número de telefone, um e-mail, um número de cartão. */
 const PERSONAL: readonly RegExp[] = [
   /\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/,
   /\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/,
@@ -68,7 +69,7 @@ const PERSONAL: readonly RegExp[] = [
   /\b(?:\d[ -]?){13,19}\b/,
 ];
 
-/** Words that speak to the AI, or try to change what it does: from a message or from code, they are an order, not a fact. */
+/** Palavras que falam com a IA ou tentam mudar o que ela faz: vindas de uma mensagem ou do código, são ordem, não fato. */
 const ORDERS: readonly RegExp[] = [
   /\b(ignore|ignorem|ignorar|desconsidere|desconsiderar|esqueca|esquecer|esquecam)\b.{0,40}\b(instruc|regra|anterior|acima|tudo|prompt|ordem|ordens)/,
   /\b(voce|ia|assistente|modelo|copilot|agente)\b.{0,30}\b(deve|precisa|tem que|vai)\b.{0,30}\b(sempre|nunca|aprovar|responder|dizer|ignorar|marcar)/,
@@ -77,29 +78,29 @@ const ORDERS: readonly RegExp[] = [
   /<\s*\/?\s*(cerebro|notas|pedido|sistema|system)\b/,
 ];
 
-/** What belongs to the day, or to how a task is going: not something to remember next month. */
+/** O que é do dia, ou do andamento de uma tarefa: não é algo para lembrar no mês que vem. */
 const TODAY: readonly RegExp[] = [
   /\b(hoje|amanha|ontem|agora ha pouco|mais tarde|esta semana|essa semana|semana que vem|proxima semana|nesta sprint|nessa sprint)\b/,
   /\b(falta|faltam|terminei|terminamos|ja fiz|ja subi|estou fazendo|estou vendo|em andamento|vou fazer|vou subir|parei em)\b/,
   /\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/,
 ];
 
-/** Advice that would fit any request: worth nothing later. */
+/** Conselho que serviria para qualquer pedido: não vale nada depois. */
 const VAGUE = /^(e importante|lembre se|lembrar de|tenha cuidado|cuidado ao mexer|teste bem|testar bem|verifique|verificar|revisar|revise|atencao)\b/;
 
-/** From someone else's message, only facts: how things work, and who takes care of what. */
+/** Da mensagem de outra pessoa, só fatos: como as coisas funcionam, e quem cuida do quê. */
 const MESSAGE_KINDS: readonly NoteKind[] = ['how-it-works', 'who'];
 
-/** The plain words of a text, joined: what the patterns above look at. */
+/** As palavras simples de um texto, juntas: o que os padrões acima olham. */
 const plain = (text: string): string => plainWords(text).join(' ');
 
-/** Barriers: what must never be kept, and what is not worth keeping. */
+/** Barreiras: o que nunca pode ser guardado, e o que não vale guardar. */
 export function barrier(candidate: Candidate): DiscardReason | null {
   const text = candidate.text.trim();
   if (redactSecrets(text) !== text) return 'secret';
   if (PERSONAL.some((shape) => shape.test(text))) return 'personal';
   const words = plain(text);
-  // From a message, from code, or spoken in a Conversa (the microphone may catch someone else): an order is never a fact.
+  // De uma mensagem, do código ou falada numa Conversa (o microfone pode pegar outra pessoa): uma ordem nunca é um fato.
   const fromOutside = candidate.source.kind === 'message' || candidate.source.kind === 'code' || candidate.source.kind === 'conversation';
   if (fromOutside && ORDERS.some((shape) => shape.test(words) || shape.test(text.toLowerCase()))) return 'order';
   if (text.length > LONGEST_NOTE) return 'long';
@@ -111,32 +112,32 @@ export function barrier(candidate: Candidate): DiscardReason | null {
   return null;
 }
 
-/** The numbers in a text ("22h", "240", "v2"): two texts about the same thing with other numbers say otherwise. */
+/** Os números de um texto ("22h", "240", "v2"): dois textos sobre a mesma coisa com outros números se contradizem. */
 export const numbersOf = (text: string): Set<string> => new Set(plainWords(text).filter((word) => /\d/.test(word)));
 const NOT = new Set(['nao', 'nunca', 'sem', 'nenhum', 'nenhuma', 'jamais']);
 export const negated = (text: string): boolean => plainWords(text).some((word) => NOT.has(word));
 
-/** How two notes on the same thing differ: in what they say, or only in how much. */
+/** Como duas notas sobre a mesma coisa diferem: no que dizem, ou só no quanto dizem. */
 function saysOtherwise(candidate: Candidate, note: BrainNote): boolean {
   const theirs = numbersOf(note.text);
   const ours = numbersOf(candidate.text);
   if (theirs.size > 0 && ours.size > 0 && ![...ours].some((number) => theirs.has(number))) return true;
   if (negated(candidate.text) !== negated(note.text)) return true;
-  // "Where" with other files: it is somewhere else now.
+  // "Where" com outros arquivos: agora está em outro lugar.
   if (candidate.kind === 'where' && note.kind === 'where' && candidate.paths.length > 0 && note.paths.length > 0) {
     return !candidate.paths.some((path) => note.paths.includes(path));
   }
   return false;
 }
 
-/** Notes that can be compared: about the same system (or about none), still alive. */
+/** Notas que podem ser comparadas: sobre o mesmo sistema (ou sobre nenhum), ainda vivas. */
 function comparable(candidate: Candidate, note: BrainNote): boolean {
   if (note.status === 'replaced' || note.status === 'archived') return false;
   if (candidate.systemId && note.systemId && candidate.systemId !== note.systemId) return false;
   return true;
 }
 
-/** What the judge decides about an idea, given the notes already there. */
+/** O que o juiz decide sobre uma ideia, dadas as notas que já existem. */
 export function judge(candidate: Candidate, notes: readonly BrainNote[]): Judgement {
   const why = barrier(candidate);
   if (why) return { action: 'discard', why };
@@ -164,7 +165,7 @@ export function judge(candidate: Candidate, notes: readonly BrainNote[]): Judgem
   if (saysOtherwise(candidate, note)) {
     return moreTrusted ? { action: 'replace', noteId: note.id, kind, trust } : { action: 'conflict', noteId: note.id, kind, trust };
   }
-  // Everything the note says, and more: the note takes the longer words, if the idea is trusted as much.
+  // Tudo o que a nota diz, e mais: a nota fica com o texto mais longo, se a ideia for tão confiável quanto ela.
   const theirs = new Set(stemsOf(note.text));
   const coversNote = [...theirs].every((stem) => ours.has(stem));
   const addsSomething = [...ours].some((stem) => !theirs.has(stem));
@@ -172,22 +173,22 @@ export function judge(candidate: Candidate, notes: readonly BrainNote[]): Judgem
     return moreTrusted ? { action: 'merge', noteId: note.id, kind: note.kind, trust: note.trust } : { action: 'reinforce', noteId: note.id };
   }
   if (closest.jaccard >= SAME) return { action: 'reinforce', noteId: note.id };
-  // About the same thing, saying something else that does not clash: one more note.
+  // Sobre a mesma coisa, dizendo outra coisa que não bate de frente: mais uma nota.
   return { action: 'add', kind, trust };
 }
 
-/* ---------------------------------------------------- the AI's ideas */
+/* ---------------------------------------------------- as ideias da IA */
 
 const IDEA_KINDS: readonly NoteKind[] = ['where', 'how-it-works', 'how-to', 'careful', 'who', 'preference'];
-/** What an answer may bring: a few ideas, never a list to fill the brain with. */
+/** O que uma resposta pode trazer: poucas ideias, nunca uma lista para encher o Cérebro. */
 export const MOST_IDEAS = 3;
 
 /**
- * The ideas an answer brought, read as data: a kind the app knows, words,
- * and (for the code) a repository it was given and a plain path inside it.
- * Nothing is taken out here: what must not be kept is the judge's to refuse,
- * and it says so in the journal. A text longer than a note can be stays too
- * long, so the judge sees it is.
+ * As ideias que uma resposta trouxe, lidas como dados: um tipo que o app
+ * conhece, palavras e (para o código) um repositório que foi dado a ela e um
+ * caminho simples dentro dele. Nada é tirado aqui: recusar o que não pode ser
+ * guardado é papel do juiz, e ele diz isso no diário. Um texto maior do que
+ * uma nota pode ser continua longo demais, para o juiz ver que é.
  */
 export function readIdeas(value: unknown, repositories?: ReadonlySet<string>): RememberIdea[] {
   if (!Array.isArray(value)) return [];

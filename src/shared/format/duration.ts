@@ -1,4 +1,4 @@
-/** Time spent, the way people say it: "menos de 1 min", "40 min", "1 h", "1 h 05". */
+/** Tempo gasto, do jeito que as pessoas falam: "menos de 1 min", "40 min", "1 h", "1 h 05". */
 export function duration(minutes: number): string {
   const whole = Math.floor(minutes + 1e-9);
   if (whole < 1) return 'menos de 1 min';

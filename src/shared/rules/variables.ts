@@ -1,13 +1,13 @@
 import type { Variable } from '../domain';
 
 /**
- * The values the app uses to connect, shown in Ajustes › Administração like
- * the variables of an `.env` file. The "Conectar" buttons fill in what they
- * find; the person can change any of them by hand.
+ * Os valores que o app usa para se conectar, mostrados em Ajustes › Administração
+ * como as variáveis de um arquivo `.env`. Os botões "Conectar" preenchem o que
+ * acham; a pessoa pode mudar qualquer um deles à mão.
  *
- * Secrets (tokens, a proxy that may carry a password) go one way: they are
- * kept encrypted by the desktop app and never come back to the screen, to a
- * copied configuration or to a diagnostic.
+ * Segredos (tokens, um proxy que pode levar uma senha) vão num sentido só: são
+ * guardados cifrados pelo app de computador e nunca voltam para a tela, para uma
+ * configuração copiada ou para um diagnóstico.
  */
 
 export type VariableKind = 'url' | 'org' | 'guid' | 'folder' | 'file' | 'text' | 'number' | 'secret';
@@ -18,11 +18,11 @@ export interface VariableDef {
   group: VariableGroup;
   kind: VariableKind;
   secret: boolean;
-  /** Used while nobody gave a value. */
+  /** Usado enquanto ninguém deu um valor. */
   fallback?: string;
-  /** What a value looks like, shown in the empty field. */
+  /** Como é um valor, mostrado no campo vazio. */
   example?: string;
-  /** For numbers: the smallest one accepted. */
+  /** Para números: o menor aceito. */
   min?: number;
 }
 
@@ -34,14 +34,14 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'COPILOT_GITHUB_TOKEN', group: 'copilot', kind: 'secret', secret: true },
   { name: 'COPILOT_MOTOR', group: 'copilot', kind: 'file', secret: false, example: 'C:\\copilot\\copilot-runtime.exe' },
   { name: 'COPILOT_MODELO', group: 'copilot', kind: 'text', secret: false, fallback: 'auto' },
-  // The AI engine refuses a ceiling under 30 credits.
+  // O motor da IA recusa um teto abaixo de 30 créditos.
   { name: 'COPILOT_LIMITE_CREDITOS', group: 'copilot', kind: 'number', secret: false, fallback: '50', min: 30 },
-  // What Automático may spend in a day: about what a Copilot Business seat gives per working day (1,900 a month).
+  // O que o Automático pode gastar num dia: cerca do que uma licença Copilot Business dá por dia útil (1.900 por mês).
   { name: 'COPILOT_LIMITE_DIA', group: 'copilot', kind: 'number', secret: false, fallback: '100', min: 30 },
   { name: 'GITHUB_HOST', group: 'copilot', kind: 'url', secret: false, example: 'https://empresa.ghe.com' },
-  // The app the company's IT registered for Harness to read the calendar. The directory is AZURE_TENANT_ID's.
+  // O app que a TI da empresa registrou para o Harness ler o calendário. O diretório é o de AZURE_TENANT_ID.
   { name: 'M365_CLIENT_ID', group: 'microsoft', kind: 'guid', secret: false, example: '00000000-0000-0000-0000-000000000000' },
-  // The local AI's model files, where the IT team left them (used as they are, without a copy).
+  // Os arquivos de modelo da IA local, onde a equipe de TI os deixou (usados como estão, sem cópia).
   { name: 'IA_LOCAL_MODELO', group: 'local-ai', kind: 'file', secret: false, example: 'C:\\modelos\\Qwen3.5-4B-Q4_K_M.gguf' },
   { name: 'IA_LOCAL_BUSCA', group: 'local-ai', kind: 'file', secret: false, example: 'C:\\modelos\\Qwen3-Embedding-0.6B-Q8_0.gguf' },
   { name: 'IA_LOCAL_VOZ', group: 'local-ai', kind: 'file', secret: false, example: 'C:\\modelos\\ggml-small-q8_0.bin' },
@@ -56,15 +56,15 @@ export function variableDef(name: string): VariableDef | undefined {
   return BY_NAME.get(name);
 }
 
-/** What was given for a variable that is not secret, and by whom. */
+/** O que foi dado para uma variável que não é segredo, e por quem. */
 export interface KeptValue {
   value: string;
   source: 'you' | 'connect';
 }
 
 /**
- * The list the screen shows: every variable, with its value (or that a secret
- * is set), and where the value came from.
+ * A lista que a tela mostra: todas as variáveis, com o valor (ou só que o
+ * segredo está definido), e de onde o valor veio.
  */
 export function variablesOf(kept: Readonly<Record<string, KeptValue>>, secretsSet: ReadonlySet<string>): Variable[] {
   return VARIABLES.map((def): Variable => {
@@ -77,7 +77,7 @@ export function variablesOf(kept: Readonly<Record<string, KeptValue>>, secretsSe
   });
 }
 
-/** The value in use for a variable that is not secret: what was given, or its fallback. */
+/** O valor em uso para uma variável que não é segredo: o que foi dado, ou o valor padrão dela. */
 export function variableValue(variables: readonly Variable[], name: string): string | undefined {
   const found = variables.find((variable) => variable.name === name);
   return found?.value ?? variableDef(name)?.fallback;
@@ -86,24 +86,24 @@ export function variableValue(variables: readonly Variable[], name: string): str
 export type VariableProblem = 'unknown' | 'secret' | 'empty' | 'not-an-address' | 'not-an-id' | 'not-a-number';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** An organization's own name: letters, digits and hyphens, as Azure DevOps allows. */
+/** O nome próprio de uma organização: letras, dígitos e hífens, como o Azure DevOps permite. */
 const ORG_NAME = /^[a-z0-9][a-z0-9-]{0,49}$/i;
 
-/** Addresses the app may talk to. Plain http only on this computer, for tests. */
+/** Endereços com que o app pode falar. http simples só neste computador, para testes. */
 function address(value: string): URL | null {
   try {
     const url = new URL(value);
     if (url.protocol === 'https:') return url;
     if (url.protocol === 'http:' && (url.hostname === '127.0.0.1' || url.hostname === 'localhost')) return url;
   } catch {
-    // Not an address at all.
+    // Nem é um endereço.
   }
   return null;
 }
 
 /**
- * The organization's address, however it was written: the address from the
- * browser, the old `empresa.visualstudio.com`, or just the name.
+ * O endereço da organização, do jeito que tiver sido escrito: o endereço do
+ * navegador, o antigo `empresa.visualstudio.com`, ou só o nome.
  */
 export function organizationUrl(value: string): string | null {
   const given = value.trim().replace(/\/+$/, '');
@@ -115,13 +115,13 @@ export function organizationUrl(value: string): string | null {
   if (host === 'dev.azure.com') return first && ORG_NAME.test(first) ? `https://dev.azure.com/${first.toLowerCase()}` : null;
   const old = /^([a-z0-9][a-z0-9-]*)\.visualstudio\.com$/.exec(host);
   if (old) return `https://dev.azure.com/${old[1]}`;
-  // Anything else (a stand-in server in tests, a proxy in front of Azure DevOps Server) is kept as written.
+  // O resto (um servidor de mentira nos testes, um proxy na frente do Azure DevOps Server) fica como foi escrito.
   return first ? `${url.origin}/${first}` : null;
 }
 
 /**
- * Checks a value the person typed and puts it in its usual shape. Secrets are
- * not checked here: they go straight to the desktop app.
+ * Confere um valor que a pessoa digitou e o põe no formato de costume. Segredos
+ * não são conferidos aqui: vão direto para o app de computador.
  */
 export function checkVariable(name: string, raw: string): { value: string } | { problem: VariableProblem } {
   const def = variableDef(name);
@@ -152,9 +152,9 @@ export function checkVariable(name: string, raw: string): { value: string } | { 
 const HEADER = '# Harness: configuração de conexão (sem tokens)';
 
 /**
- * The configuration to hand to a colleague: only variables that are not
- * secret and that somebody gave a value to. Built from the list of what may
- * leave, never from "everything but the secrets".
+ * A configuração para passar a um colega: só as variáveis que não são segredo
+ * e a que alguém deu um valor. Montada a partir da lista do que pode sair,
+ * nunca de "tudo menos os segredos".
  */
 export function exportVariables(variables: readonly Variable[]): string {
   const lines = VARIABLES.filter((def) => !def.secret).flatMap((def) => {
@@ -165,13 +165,13 @@ export function exportVariables(variables: readonly Variable[]): string {
 }
 
 export interface ImportedVariables {
-  /** Checked and in their usual shape, ready to keep. */
+  /** Conferidos e no formato de costume, prontos para guardar. */
   values: Record<string, string>;
-  /** Names that were left out: unknown, secret, or with a value that does not fit. */
+  /** Nomes que ficaram de fora: desconhecidos, segredos, ou com um valor que não serve. */
   skipped: string[];
 }
 
-/** Reads a configuration somebody copied (or a `.env` file). Secrets in it are left out. */
+/** Lê uma configuração que alguém copiou (ou um arquivo `.env`). Os segredos que houver nela ficam de fora. */
 export function importVariables(text: string): ImportedVariables {
   const values: Record<string, string> = {};
   const skipped: string[] = [];

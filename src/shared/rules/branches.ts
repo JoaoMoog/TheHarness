@@ -1,18 +1,18 @@
 import type { Task } from '../domain';
 
 /**
- * Which task a branch belongs to. The card number in its name says it
- * ("feature/4521-limite-pix", "bugfix/AB#4521", "users/ana/4521-ajuste"), or
- * the branch is the one the app made for the task. Only one task may match:
- * two is a guess, and a guess never moves anything.
+ * De qual tarefa é uma branch. O número do card no nome dela diz
+ * ("feature/4521-limite-pix", "bugfix/AB#4521", "users/ana/4521-ajuste"), ou
+ * a branch é a que o app criou para a tarefa. Só uma tarefa pode bater: duas
+ * já é um palpite, e um palpite nunca mexe em nada.
  */
 
-/** The numbers in a branch's name that can be a card's: 3 to 7 digits, on their own. */
+/** Os números no nome de uma branch que podem ser de um card: de 3 a 7 dígitos, sozinhos. */
 export function cardNumbersIn(branch: string): number[] {
   return [...branch.matchAll(/(?<!\d)(\d{3,7})(?!\d)/g)].map((match) => Number(match[1]));
 }
 
-/** The task a branch belongs to, among those not finished; nothing when it is not exactly one. */
+/** A tarefa de uma branch, entre as que não terminaram; nada quando não é exatamente uma. */
 export function taskOfBranch(tasks: readonly Task[], branch: string): string | undefined {
   const open = tasks.filter((task) => task.stage !== 'done');
   const own = open.filter((task) => task.repositories.some((repository) => repository.branch === branch));
@@ -23,7 +23,7 @@ export function taskOfBranch(tasks: readonly Task[], branch: string): string | u
   return carded.length === 1 ? carded[0]?.id : undefined;
 }
 
-/** The tasks whose branch is checked out in one of the person's clones right now. */
+/** As tarefas cuja branch está em checkout agora num dos clones da pessoa. */
 export function tasksCheckedOut(tasks: readonly Task[], branches: readonly (string | undefined)[]): Set<string> {
   const found = new Set<string>();
   for (const branch of branches) {

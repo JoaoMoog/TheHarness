@@ -5,8 +5,9 @@ import { openPending } from './pending';
 import { calendarDaysBetween, isSameDay, parseLocalDate } from './time';
 
 /**
- * The first screen answers, at a glance: what needs me now, what is still
- * pending, and what I am in the middle of. This file decides the answers.
+ * A primeira tela responde, num relance: o que precisa de mim agora, o que
+ * ainda está pendente, e o que estou no meio de fazer. Este arquivo decide as
+ * respostas.
  */
 
 export const STALLED_AFTER_DAYS = 3;
@@ -32,25 +33,25 @@ export interface UpcomingPromotion {
   at: string;
 }
 
-/** A task in hand, with the note left for picking it up again. */
+/** Uma tarefa em mãos, com a nota deixada para retomá-la. */
 export interface DoingItem {
   taskId: string;
   note?: string;
-  /** When the note was written, or when the task was last touched. */
+  /** Quando a nota foi escrita, ou quando a tarefa foi mexida pela última vez. */
   at: string;
 }
 
 export interface Overview {
   attention: AttentionItem[];
-  /** Follow-ups still open, newest first. */
+  /** Pendências ainda abertas, as mais novas primeiro. */
   pending: PendingItem[];
-  /** Tasks being worked on, most recently touched first. */
+  /** Tarefas em andamento, as mexidas mais recentemente primeiro. */
   doing: DoingItem[];
-  /** True when more tasks are in hand than the person set as their limit. */
+  /** True quando há mais tarefas em mãos do que o limite que a pessoa definiu. */
   overLimit: boolean;
-  /** Requests still in the inbox. */
+  /** Pedidos ainda na Caixa de entrada. */
   newRequests: number;
-  /** Tasks not started yet. */
+  /** Tarefas ainda não começadas. */
   toStart: number;
 }
 
@@ -86,7 +87,7 @@ function taskAttention(task: Task, now: Date): AttentionItem[] {
   return items;
 }
 
-/** Only the latest run of each pipeline counts: an old failure that was fixed is not news. */
+/** Só a última execução de cada pipeline conta: uma falha antiga que foi corrigida não é novidade. */
 function failedPipelines(runs: readonly PipelineRun[]): AttentionItem[] {
   const latest = new Map<string, PipelineRun>();
   for (const run of runs) {
@@ -98,7 +99,7 @@ function failedPipelines(runs: readonly PipelineRun[]): AttentionItem[] {
     .map((run) => ({ kind: 'pipeline-failed', severity: 'danger', pipelineId: run.pipelineId, runId: run.id }));
 }
 
-/** What blocks a delivery comes first, then what is booked for today, then what is merely late. */
+/** O que bloqueia uma entrega vem primeiro, depois o que está marcado para hoje, depois o que só está atrasado. */
 function attentionWeight(item: AttentionItem): number {
   const days = 'days' in item ? item.days : 0;
   if (item.severity === 'danger') return 2000 + days;
@@ -106,7 +107,7 @@ function attentionWeight(item: AttentionItem): number {
   return days;
 }
 
-/** Promotions the person booked, soonest first. */
+/** Subidas que a pessoa marcou, as mais próximas primeiro. */
 export function upcomingPromotions(snapshot: Pick<Snapshot, 'tasks'>, systemId: string | null): UpcomingPromotion[] {
   return snapshot.tasks
     .filter((task) => systemId === null || task.systemId === systemId)
@@ -145,7 +146,7 @@ export function buildOverview(snapshot: Snapshot, now: Date, systemId: string | 
     pending: openPending(snapshot, systemId),
     doing,
     overLimit: doing.length > snapshot.settings.maxTasksInProgress,
-    // A request nobody has filed under a system yet belongs to every view.
+    // Um pedido que ninguém pôs ainda num sistema pertence a todas as visões.
     newRequests: snapshot.inbox.filter((item) => item.systemId === undefined || inSystem(item.systemId)).length,
     toStart: tasks.filter((task) => task.stage === 'todo').length,
   };

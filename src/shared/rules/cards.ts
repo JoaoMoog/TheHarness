@@ -4,15 +4,15 @@ import type { AzureCard, CardFieldChange, CardState, CardTarget } from '../engin
 import { redactSecrets } from './redact';
 
 /**
- * The person's cards in Azure DevOps, as the app shows them: Azure keeps a
- * card's text as HTML, and the app shows plain text. Azure owns what the card
- * says (title, description, criteria, state); the Harness owns what is the
- * person's (where they stopped, follow-ups, pre-validation, notes).
+ * Os cards da pessoa no Azure DevOps, do jeito que o app os mostra: o Azure
+ * guarda o texto de um card como HTML, e o app mostra texto simples. O que o
+ * card diz (título, descrição, critérios, estado) é do Azure; o que é da pessoa
+ * (onde ela parou, pendências, pré-validação, notas) é do Harness.
  */
 
 const ENTITIES: Readonly<Record<string, string>> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
-/** Plain text from Azure's HTML: paragraphs and line breaks kept, tags and styles gone. */
+/** Texto simples a partir do HTML do Azure: parágrafos e quebras de linha ficam, tags e estilos saem. */
 export function textOfHtml(html: string): string {
   return html
     .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, '')
@@ -32,7 +32,7 @@ export function textOfHtml(html: string): string {
     .trim();
 }
 
-/** A card's acceptance criteria, one per line: the items of a list, or the lines of the text. */
+/** Os critérios de aceite de um card, um por linha: os itens de uma lista, ou as linhas do texto. */
 export function acceptanceOf(html: string): string[] {
   return textOfHtml(html)
     .split('\n')
@@ -41,8 +41,8 @@ export function acceptanceOf(html: string): string[] {
 }
 
 /**
- * The system a card belongs to: the one whose cards are in that project. When
- * more than one is, the one whose board (team) the card's area is named after.
+ * O sistema de um card: aquele cujos cards estão naquele projeto. Quando há
+ * mais de um, aquele cujo quadro (time) dá nome à área do card.
  */
 export function systemOfCard(systems: readonly SystemDef[], card: Pick<AzureCard, 'project' | 'area'>): SystemDef | undefined {
   const inProject = systems.filter((system) => system.cards.azureProject === card.project);
@@ -52,9 +52,9 @@ export function systemOfCard(systems: readonly SystemDef[], card: Pick<AzureCard
 }
 
 /**
- * Where a task stands, from where its card is: Azure says, the board follows.
- * A resolved card is the person's part done ("Concluir" puts it there): it
- * waits for someone else, and comes back when it is reopened.
+ * Em que pé está uma tarefa, pelo lugar onde o card dela está: o Azure diz, e o
+ * quadro segue. Um card resolvido é a parte da pessoa feita ("Concluir" o põe
+ * ali): ele espera por outra pessoa, e volta quando é reaberto.
  */
 export function stageOfCard(category: CardCategory): TaskStage {
   switch (category) {
@@ -69,7 +69,7 @@ export function stageOfCard(category: CardCategory): TaskStage {
   }
 }
 
-/** The project a card is in, from its address ("…/Gest%C3%A3o/_workitems/edit/101"). */
+/** O projeto em que um card está, pelo endereço dele ("…/Gest%C3%A3o/_workitems/edit/101"). */
 export function projectOfCard(url: string): string | undefined {
   const match = /\/([^/]+)\/_workitems\/edit\/\d+/.exec(url);
   if (!match?.[1]) return undefined;
@@ -81,50 +81,50 @@ export function projectOfCard(url: string): string | undefined {
 }
 
 /**
- * The state a card moves to. Starting: the first "in progress" state of its
- * type. Concluding: the first "resolved" one, or the first "completed" where
- * the type has no resolved state.
+ * O estado para onde um card vai. Ao começar: o primeiro estado "in progress"
+ * do tipo dele. Ao concluir: o primeiro "resolved", ou o primeiro "completed"
+ * quando o tipo não tem estado resolvido.
  */
 export function stateFor(states: readonly CardState[], why: 'start' | 'done'): string | undefined {
   const first = (category: CardCategory): string | undefined => states.find((state) => state.category === category)?.name;
   return why === 'start' ? first('in-progress') : (first('resolved') ?? first('completed'));
 }
 
-/* ----------------------------------------------------- "onde parei" on the card */
+/* ----------------------------------------------------- "onde parei" no card */
 
 const dayMonth = (day: string): string => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 const clockOf = (iso: string): string => new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
-/** How the app's comment of a day starts: the app finds its own comment by it. */
+/** Como começa o comentário do app de um dia: é por ele que o app acha o próprio comentário. */
 export const noteMark = (day: string): string => `Onde parei, ${dayMonth(day)}`;
 const NOTE_SIGN = '(anotado no Harness)';
 
-/** The day's "onde parei" comment, as Azure keeps comments: HTML, each line with its time. Secrets never go. */
+/** O comentário "onde parei" do dia, no formato dos comentários do Azure: HTML, cada linha com a hora. Segredos nunca vão. */
 export function cardNoteText(note: Pick<CardNote, 'day' | 'lines'>): string {
   const lines = note.lines.map((line) => `<li>${clockOf(line.at)} — ${escapeHtml(redactSecrets(line.note))}</li>`).join('');
   return `<p><b>${escapeHtml(noteMark(note.day))}</b> <i>${NOTE_SIGN}</i></p><ul>${lines}</ul>`;
 }
 
-/** Whether a comment on the card is the app's own for that day. */
+/** Se um comentário no card é o do próprio app para aquele dia. */
 export function isNoteOf(day: string, commentHtml: string): boolean {
   const plain = textOfHtml(commentHtml);
   return plain.includes(noteMark(day)) && plain.includes(NOTE_SIGN);
 }
 
-/** Azure's priority (1 to 4) in the app's three. */
+/** A prioridade do Azure (1 a 4) nas três do app. */
 export const priorityOfCard = (priority: number | undefined): 1 | 2 | 3 => (priority === 1 ? 1 : priority === 2 || priority === undefined ? 2 : 3);
 
-/** What the task keeps of its card. */
+/** O que a tarefa guarda do card dela. */
 export function cardInfoOf(card: AzureCard, arrivedAt?: string): CardInfo {
   return { url: card.url, state: card.state, category: card.category, type: card.type, rev: card.rev, ...(arrivedAt ? { arrivedAt } : {}) };
 }
 
-/** The projects whose cards are read: those of the systems the person set up. */
+/** Os projetos cujos cards são lidos: os dos sistemas que a pessoa configurou. */
 export function cardProjects(snapshot: Pick<Snapshot, 'systems'>): string[] {
   return [...new Set(snapshot.systems.map((system) => system.cards.azureProject).filter(Boolean))];
 }
 
-/* ------------------------------------------------------------ a new card */
+/* ------------------------------------------------------------ um card novo */
 
 const escapeHtml = (value: string): string => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -132,7 +132,7 @@ const PRIORITY_LABEL: Readonly<Record<1 | 2 | 3, string>> = { 1: '1 (urgente)', 
 
 type CardText = Pick<Task, 'title' | 'summary' | 'acceptance' | 'priority'>;
 
-/** What a new card says, as Azure takes it: the task's words, its priority, the person it is for and the team's area. */
+/** O que um card novo diz, no formato do Azure: o texto da tarefa, a prioridade, a pessoa para quem é e a área do time. */
 export function cardFieldsOf(task: CardText, target: CardTarget, assignedTo: string | undefined): CardFieldChange[] {
   const description = task.summary
     .split('\n')
@@ -150,7 +150,7 @@ export function cardFieldsOf(task: CardText, target: CardTarget, assignedTo: str
   ];
 }
 
-/** How the card will look in Azure, field by field, with the names Azure shows; the exact change for whoever wants to see it. */
+/** Como o card vai ficar no Azure, campo por campo, com os nomes que o Azure mostra; e a mudança exata para quem quiser ver. */
 export function cardPreviewOf(task: CardText, target: CardTarget, assignedTo: string | undefined, where: { project: string; board: string }): CardPreview {
   return {
     project: where.project,

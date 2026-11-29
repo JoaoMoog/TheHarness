@@ -2,23 +2,23 @@ import { TEAMS_IDS } from './protocol';
 import type { ReadReply, ScreenPoint, UiNode } from './protocol';
 
 /**
- * Makes sense of what the screen reader saw: which message was clicked, who
- * wrote it and what it says. Chat messages are recognised by the ids of their
- * parts, never by words, so the language of the other program does not matter.
+ * Entende o que o leitor viu: qual mensagem foi clicada, quem a escreveu e o
+ * que ela diz. As mensagens do chat são reconhecidas pelos ids das suas partes,
+ * nunca por palavras, então o idioma do outro programa não importa.
  */
 
 export interface PickedMessage {
   text: string;
   from?: string;
-  /** Where the message is on the screen, to cut the print there. */
+  /** Onde a mensagem está na tela, para cortar o print ali. */
   rect?: [number, number, number, number];
-  /** How it was understood: a chat message, anything with a name, or nothing at all. */
+  /** Como foi entendida: uma mensagem do chat, qualquer coisa com nome, ou nada. */
   how: 'message' | 'named' | 'nothing';
-  /** For a chat message: the number the chat gave it, the same on every part of it. */
+  /** Numa mensagem do chat: o número que o chat deu a ela, o mesmo em todas as partes dela. */
   messageId?: string;
 }
 
-/** Above this share of its window (or of the screen), a named element is a whole panel, not something somebody wrote. */
+/** Acima desta fração da janela (ou da tela), um elemento com nome é um painel inteiro, não algo que alguém escreveu. */
 const TOO_BIG = 0.5;
 
 function flatten(node: UiNode, into: UiNode[] = []): UiNode[] {
@@ -39,7 +39,7 @@ const clean = (text: string): string =>
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 
-/** What an element says: its own name, or what the pieces of text inside it say. */
+/** O que um elemento diz: o próprio nome, ou o que dizem os pedaços de texto dentro dele. */
 function spoken(node: UiNode): string {
   if (node.name.trim()) return clean(node.name);
   const pieces: string[] = [];
@@ -50,7 +50,7 @@ function spoken(node: UiNode): string {
   return clean(pieces.join('\n'));
 }
 
-/** The pieces of text inside an element, in order, leaving out the parts given (and what is inside them). */
+/** Os pedaços de texto dentro de um elemento, em ordem, sem as partes dadas (e o que há dentro delas). */
 function textInside(node: UiNode, except: Array<UiNode | undefined>): string {
   const pieces: string[] = [];
   const visit = (inner: UiNode): void => {
@@ -64,8 +64,8 @@ function textInside(node: UiNode, except: Array<UiNode | undefined>): string {
 }
 
 /**
- * Who wrote it, when the author is not an element of its own: what a screen
- * reader says for the whole message starts with the name, then the text.
+ * Quem escreveu, quando o autor não é um elemento à parte: o que um leitor de
+ * tela diz para a mensagem inteira começa pelo nome, e depois vem o texto.
  */
 function authorSpokenBefore(body: UiNode | undefined, text: string): string | undefined {
   const firstLine = text.split('\n')[0] ?? '';
@@ -91,7 +91,7 @@ function union(rects: Array<UiNode['rect']>): [number, number, number, number] |
   return [left, top, right - left, bottom - top];
 }
 
-/** The number at the end of a message part's id, shared by all the parts of one message. */
+/** O número no fim do id de uma parte da mensagem, o mesmo em todas as partes de uma mensagem. */
 function messageIdOf(id: string): string | undefined {
   for (const prefix of Object.values(TEAMS_IDS)) {
     if (id.startsWith(prefix) && id.length > prefix.length) return id.slice(prefix.length);
@@ -102,7 +102,7 @@ function messageIdOf(id: string): string | undefined {
 function chatMessage(reading: ReadReply): PickedMessage | undefined {
   const nodes = [...(reading.subtree ? flatten(reading.subtree) : []), ...reading.path];
 
-  // The clicked element's own way up says which message it is; fall back to the one under the mouse.
+  // O caminho para cima do próprio elemento clicado diz qual mensagem é; senão, vale a que está sob o mouse.
   const fromPath = reading.path.map((node) => messageIdOf(node.id)).find((id) => id !== undefined);
   const bodies = nodes.filter((node) => node.id.startsWith(TEAMS_IDS.body));
   const underMouse = bodies.find((node) => contains(node.rect, reading.point));
@@ -116,8 +116,8 @@ function chatMessage(reading: ReadReply): PickedMessage | undefined {
 
   const timestamp = part(TEAMS_IDS.timestamp);
 
-  // The text is its own part. Where it is not, it is what is written inside the message,
-  // which says more than the message's spoken name (that one mixes in who and when).
+  // O texto tem uma parte só dele. Onde não tem, ele é o que está escrito dentro da mensagem,
+  // que diz mais que o nome falado da mensagem (esse mistura quem e quando).
   const text = content ? spoken(content) : body ? textInside(body, [author, timestamp]) || spoken(body) : '';
   if (!text) return undefined;
 
@@ -131,11 +131,11 @@ function chatMessage(reading: ReadReply): PickedMessage | undefined {
   };
 }
 
-/** Anything else with a name: a line in a document, a cell, a paragraph on a page. */
+/** Qualquer outra coisa com nome: uma linha num documento, uma célula, um parágrafo numa página. */
 function namedElement(reading: ReadReply): PickedMessage | undefined {
   const screen = reading.monitor ? reading.monitor.w * reading.monitor.h : Number.POSITIVE_INFINITY;
   const frame = reading.window?.rect ? reading.window.rect[2] * reading.window.rect[3] : Number.POSITIVE_INFINITY;
-  // On a big screen a small window is still a whole window: its title is not what the person meant.
+  // Numa tela grande, uma janela pequena ainda é uma janela inteira: o título dela não é o que a pessoa queria.
   const limit = Math.min(screen, frame) * TOO_BIG;
   for (const node of reading.path) {
     const text = clean(node.name);

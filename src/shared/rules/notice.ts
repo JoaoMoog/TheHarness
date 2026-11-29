@@ -9,19 +9,20 @@ import { suggestNext } from './next';
 import { tasksToOffer } from './pending';
 
 /**
- * What the notice says about a request just picked, wherever it went since:
- * still in the inbox, being read by Automático, filed under a task, or made
- * into one, with how far the reading of its code got. One rule for the little
- * window in the corner and for the notice inside the app.
+ * O que o aviso diz sobre um pedido que acabou de ser pego, para onde quer que
+ * ele tenha ido depois: ainda na Caixa de entrada, sendo lido pelo Automático,
+ * registrado numa tarefa, ou transformado numa, e até onde chegou a leitura do
+ * código dela. Uma regra só para a janelinha do canto e para o aviso dentro do
+ * app.
  */
 
-/** How many messages a request was made of, when more than one. */
+/** De quantas mensagens um pedido foi feito, quando é mais de uma. */
 function countOf(images: CapturedImage[] | undefined, messageIds: string[] | undefined): number | undefined {
   const count = Math.max(images?.length ?? 0, messageIds?.length ?? 0);
   return count > 1 ? count : undefined;
 }
 
-/** Where the reading of a task's code is, in the few words the notice has room for. */
+/** Em que ponto está a leitura do código de uma tarefa, nas poucas palavras que cabem no aviso. */
 function readingOf(task: Task): NoticeState['prevalidation'] {
   const run = task.prevalidation;
   if (!run) return undefined;
@@ -30,7 +31,7 @@ function readingOf(task: Task): NoticeState['prevalidation'] {
   return { status, questions, ...(task.requestedBy ? { askTo: task.requestedBy } : {}) };
 }
 
-/** `null` when the request is gone: discarded, or its task removed. */
+/** `null` quando o pedido sumiu: descartado, ou com a tarefa dele removida. */
 export function noticeStateOf(snapshot: Snapshot, requestId: string): NoticeState | null {
   const request = snapshot.inbox.find((item) => item.id === requestId);
   if (request) {
@@ -67,12 +68,12 @@ export function noticeStateOf(snapshot: Snapshot, requestId: string): NoticeStat
       tasks: [],
       needsText: false,
       task: task ? { id: task.id, title: task.title } : undefined,
-      // Filing it is undone exactly, while it is still open.
+      // O registro dela se desfaz por inteiro, enquanto ela ainda está aberta.
       canUndo: !followUp.doneAt,
     };
   }
 
-  // A card that came from Azure: the notice is about its task.
+  // Um card que veio do Azure: o aviso é sobre a tarefa dele.
   const fromCard = snapshot.tasks.find((candidate) => candidate.id === requestId && candidate.card && !candidate.origin);
   if (fromCard) {
     const cardSystem = snapshot.systems.find((candidate) => candidate.id === fromCard.systemId);
@@ -112,9 +113,9 @@ export function noticeStateOf(snapshot: Snapshot, requestId: string): NoticeStat
 }
 
 /**
- * The requests whose task just had its code read by Automático, from one
- * picture of the app to the next: the notice comes back for them when the
- * person is not looking at the app.
+ * Os pedidos cuja tarefa acabou de ter o código lido pelo Automático, de um
+ * snapshot do app para o seguinte: o aviso volta para eles quando a pessoa não
+ * está olhando o app.
  */
 export function readByAutomatic(before: Pick<Snapshot, 'tasks'>, after: Pick<Snapshot, 'tasks'>): string[] {
   if (before.tasks === after.tasks) return [];
@@ -122,7 +123,7 @@ export function readByAutomatic(before: Pick<Snapshot, 'tasks'>, after: Pick<Sna
   return after.tasks.flatMap((task) => {
     const run = task.prevalidation;
     if (!run?.automatic || run.status !== 'done') return [];
-    // What the notice is about: the request a task came from, or the task of a card.
+    // Sobre o que é o aviso: o pedido de onde uma tarefa veio, ou a tarefa de um card.
     const about = task.origin?.request.id ?? (task.card ? task.id : undefined);
     if (about === undefined) return [];
     const earlier = was.get(task.id);
@@ -130,25 +131,25 @@ export function readByAutomatic(before: Pick<Snapshot, 'tasks'>, after: Pick<Sna
   });
 }
 
-/** The tasks of cards that just arrived from Azure: the notice says so when the person is not looking. */
+/** As tarefas de cards que acabaram de chegar do Azure: o aviso conta isso quando a pessoa não está olhando. */
 export function cardsArrived(before: Pick<Snapshot, 'tasks'>, after: Pick<Snapshot, 'tasks'>): string[] {
   if (before.tasks === after.tasks) return [];
   const known = new Set(before.tasks.map((task) => task.id));
   return after.tasks.filter((task) => !known.has(task.id) && task.card?.arrivedAt).map((task) => task.id);
 }
 
-/* --------------------------------------------- the task the person is on */
+/* --------------------------------------------- a tarefa atual */
 
-/** What a notice about the task the person is on is about; what it says is worked out from the data each time. */
+/** Sobre o que é um aviso a respeito da tarefa atual; o que ele diz é calculado a partir dos dados a cada vez. */
 export type FocusSeed =
-  /** The person switched to `taskId` (by its branch). */
+  /** A pessoa trocou para `taskId` (pela branch dela). */
   | { kind: 'switched'; taskId: string }
-  /** After a meeting: what the person is on. `held` notices waited during the meeting. */
+  /** Depois de uma reunião: a tarefa atual. `held` avisos ficaram esperando durante a reunião. */
   | { kind: 'back'; taskId: string; afterMeeting?: boolean; held?: number }
-  /** Where to start: the best task now, past the ones skipped. */
+  /** Por onde começar: a melhor tarefa agora, fora as que foram puladas. */
   | { kind: 'suggest'; skip: string[]; freeMinutes?: number; checkedOut?: string[]; afterMeeting?: boolean; held?: number };
 
-/** After a meeting: the time free now, and what waited, in words. */
+/** Depois de uma reunião: o tempo livre agora, e o que ficou esperando, em palavras. */
 function afterMeeting(snapshot: Snapshot, seed: FocusSeed, now: Date): Partial<FocusNoticeState> {
   if ((seed.kind !== 'back' && seed.kind !== 'suggest') || !seed.afterMeeting) return {};
   const free = snapshot.meetings ? dayLine(snapshot.meetings.items, now, snapshot.settings.workday) : null;
@@ -165,7 +166,7 @@ const plainNotice = (id: string, task: { id: string; title: string }): Omit<Noti
   task: { id: task.id, title: task.title },
 });
 
-/** The notice about the task the person is on; `null` when there is nothing left to say. */
+/** O aviso sobre a tarefa atual; `null` quando não sobra nada para dizer. */
 export function focusNoticeOf(snapshot: Snapshot, seed: FocusSeed, now: Date): NoticeState | null {
   if (seed.kind === 'suggest') {
     const suggestion = suggestNext(snapshot, now, { skip: seed.skip, ...(seed.freeMinutes === undefined ? {} : { freeMinutes: seed.freeMinutes }), ...(seed.checkedOut ? { checkedOut: new Set(seed.checkedOut) } : {}) });

@@ -1,23 +1,23 @@
 /**
- * The voice, as plain rules: how spoken answers are measured ("Prova da
- * voz"), cleaned of what the speech model makes up on silence, and read from
- * a WAV file. Nothing here touches a microphone or a model; the screens, the
- * engine and the tests use the same functions.
+ * A voz, como regras simples: como as respostas faladas são medidas ("Prova da
+ * voz"), limpas do que o modelo de voz inventa no silêncio, e lidas de um
+ * arquivo WAV. Nada aqui mexe num microfone ou num modelo; as telas, o motor e
+ * os testes usam as mesmas funções.
  */
 
-/** The speech model hears 16,000 samples a second, one channel. */
+/** O modelo de voz ouve 16.000 amostras por segundo, num canal só. */
 export const SAMPLE_RATE = 16_000;
-/** An answer is at most this long: longer is cut. */
+/** Uma resposta tem no máximo esta duração: o que passar disso é cortado. */
 export const MOST_SECONDS = 60;
 
-/* ------------------------------------------------------- numbers in words */
+/* ------------------------------------------------------- números por extenso */
 
 const UNITS = ['zero', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove'];
 const TEENS = ['dez', 'onze', 'doze', 'treze', 'catorze', 'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove'];
 const TENS = ['', '', 'vinte', 'trinta', 'quarenta', 'cinquenta', 'sessenta', 'setenta', 'oitenta', 'noventa'];
 const HUNDREDS = ['', 'cento', 'duzentos', 'trezentos', 'quatrocentos', 'quinhentos', 'seiscentos', 'setecentos', 'oitocentos', 'novecentos'];
 
-/** 0 to 999, as spoken. */
+/** De 0 a 999, como se fala. */
 function belowThousand(n: number): string {
   if (n === 100) return 'cem';
   const parts: string[] = [];
@@ -36,9 +36,9 @@ function belowThousand(n: number): string {
 }
 
 /**
- * A whole number as it is said in Brazilian Portuguese, up to 999,999:
- * 4521 is "quatro mil quinhentos e vinte e um". Bigger numbers are said digit
- * by digit, which is good enough for comparing what was said.
+ * Um número inteiro como se fala no português do Brasil, até 999.999:
+ * 4521 é "quatro mil quinhentos e vinte e um". Números maiores são ditos
+ * dígito por dígito, o que basta para comparar o que foi dito.
  */
 export function numberInWords(n: number): string {
   if (!Number.isInteger(n) || n < 0) return String(n);
@@ -48,29 +48,30 @@ export function numberInWords(n: number): string {
   const rest = n % 1000;
   const head = thousands === 1 ? 'mil' : `${belowThousand(thousands)} mil`;
   if (rest === 0) return head;
-  // "mil e cinco", "mil e duzentos"; but "mil duzentos e cinquenta".
+  // "mil e cinco", "mil e duzentos"; mas "mil duzentos e cinquenta".
   const joined = rest < 100 || rest % 100 === 0;
   return `${head}${joined ? ' e ' : ' '}${belowThousand(rest)}`;
 }
 
-/* ------------------------------------------------- comparing what was said */
+/* ------------------------------------------------- comparar o que foi dito */
 
-/** Words said two ways that mean the same. */
+/** Palavras ditas de dois jeitos que querem dizer o mesmo. */
 const SAME_WORD: Readonly<Record<string, string>> = { quatorze: 'catorze' };
 
 /**
- * The words of a text as they are compared: lower case, without punctuation,
- * with numbers spelled out ("4521", "4.521" and "quatro mil quinhentos e vinte
- * e um" are the same), so a test counts what was heard, not how it was written.
+ * As palavras de um texto do jeito que são comparadas: minúsculas, sem
+ * pontuação, com os números por extenso ("4521", "4.521" e "quatro mil
+ * quinhentos e vinte e um" são iguais), para um teste contar o que foi ouvido,
+ * não como foi escrito.
  */
 export function normalizeForWer(text: string): string[] {
   const spelled = text
     .normalize('NFC')
     .toLowerCase()
     .replace(/%/g, ' por cento')
-    // 4.521 and 1.000.000: dots between groups of three digits are thousands.
+    // 4.521 e 1.000.000: pontos entre grupos de três dígitos separam milhares.
     .replace(/\d{1,3}(?:\.\d{3})+(?!\d)/g, (match) => match.replace(/\./g, ''))
-    // 3,5: a decimal comma.
+    // 3,5: uma vírgula decimal.
     .replace(/(\d+),(\d+)/g, (_, whole: string, part: string) => `${whole} vírgula ${part}`)
     .replace(/\d+/g, (digits) => ` ${numberInWords(Number(digits))} `);
   return spelled
@@ -80,7 +81,7 @@ export function normalizeForWer(text: string): string[] {
     .map((word) => SAME_WORD[word] ?? word);
 }
 
-/** Edit distance between two lists of words. */
+/** Distância de edição entre duas listas de palavras. */
 function wordDistance(a: readonly string[], b: readonly string[]): number {
   let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
   for (let i = 1; i <= a.length; i++) {
@@ -94,8 +95,8 @@ function wordDistance(a: readonly string[], b: readonly string[]): number {
 }
 
 /**
- * How many words were heard wrong, as a share of what was said (the "word
- * error rate"): missing, extra and swapped words all count.
+ * Quantas palavras foram ouvidas errado, como fração do que foi dito (a "word
+ * error rate"): palavras faltando, sobrando e trocadas, todas contam.
  */
 export function wordErrorRate(reference: string, heard: string): number {
   const { errors, words } = wordErrors(reference, heard);
@@ -103,17 +104,18 @@ export function wordErrorRate(reference: string, heard: string): number {
   return errors / words;
 }
 
-/** The words heard wrong, and how many were said: added up over many answers, they give the rate of them all. */
+/** As palavras ouvidas errado, e quantas foram ditas: somadas em muitas respostas, dão a taxa de todas elas. */
 export function wordErrors(reference: string, heard: string): { errors: number; words: number } {
   const said = normalizeForWer(reference);
   return { errors: wordDistance(said, normalizeForWer(heard)), words: said.length };
 }
 
-/* ------------------------------------------------------ cleaning what was heard */
+/* ------------------------------------------------------ limpar o que foi ouvido */
 
 /**
- * What speech models write on silence or noise in Portuguese: subtitle
- * credits and sign-offs they learned from videos. Removed wherever they appear.
+ * O que os modelos de voz escrevem em português no silêncio ou no barulho:
+ * créditos de legenda e despedidas que aprenderam com vídeos. Tirados onde quer
+ * que apareçam.
  */
 const MADE_UP: readonly RegExp[] = [
   /legendas?\s+(?:pela|por|da|de)\s+[^.!?\n]*(?:amara\.org|comunidade)[^.!?\n]*[.!?]?/giu,
@@ -124,7 +126,7 @@ const MADE_UP: readonly RegExp[] = [
   /\bsubt[ií]tulos?\s+(?:realizados|por)\b[^.!?\n]*[.!?]?/giu,
 ];
 
-/** A run of the same few words said over and over: kept once. */
+/** Uma sequência das mesmas poucas palavras ditas várias vezes: fica uma vez só. */
 function withoutLoops(text: string): string {
   const words = text.split(/\s+/).filter(Boolean);
   const kept: string[] = [];
@@ -150,9 +152,9 @@ function withoutLoops(text: string): string {
 }
 
 /**
- * What was heard, ready to be shown: without notes such as "[Música]" or
- * "(risos)", without the subtitle credits models make up on silence, and
- * without loops. Empty when nothing was really said.
+ * O que foi ouvido, pronto para mostrar: sem anotações como "[Música]" ou
+ * "(risos)", sem os créditos de legenda que os modelos inventam no silêncio, e
+ * sem loops. Vazio quando nada foi dito de verdade.
  */
 export function cleanTranscript(text: string): string {
   let clean = text.replace(/\[[^\]]{0,40}\]|\([^)]{0,40}\)|[♪♫]/gu, ' ');
@@ -161,34 +163,34 @@ export function cleanTranscript(text: string): string {
   return /[\p{L}\p{N}]/u.test(clean) ? clean.replace(/^[\s.,;:!?-]+/u, '') : '';
 }
 
-/* ---------------------------------------------------- when to stop listening */
+/* ---------------------------------------------------- quando parar de ouvir */
 
 /**
- * How the microphone decides the person is done: it learns the room's noise
- * in the first moment, counts as speech what is clearly louder than that, and
- * stops after a pause once something was said, after a while with nothing
- * said, or at the limit.
+ * Como o microfone decide que a pessoa terminou: ele aprende o barulho da sala
+ * no primeiro instante, conta como fala o que é claramente mais alto que isso,
+ * e para depois de uma pausa quando algo já foi dito, depois de um tempo sem
+ * nada dito, ou no limite.
  */
 export const LISTEN = {
-  /** The first moment, to learn the room's noise. */
+  /** O primeiro instante, para aprender o barulho da sala. */
   learnMs: 300,
-  /** Louder than this many times the noise is speech... */
+  /** O que passar deste múltiplo do barulho é fala... */
   over: 3,
-  /** ...and never quieter than this (a silent room). */
+  /** ...e nunca mais baixo que isto (uma sala em silêncio). */
   least: 0.01,
-  /** Speech this long counts (a click does not). */
+  /** Fala com esta duração conta (um clique não). */
   speechMs: 150,
-  /** A pause this long after speech: the person is done. */
+  /** Uma pausa com esta duração depois da fala: a pessoa terminou. */
   pauseMs: 1500,
-  /** Nothing said for this long: nobody is talking. */
+  /** Nada dito por este tempo: ninguém está falando. */
   nothingMs: 8000,
 } as const;
 
 export interface ListenState {
-  /** The room's noise, learned in the first moment. */
+  /** O barulho da sala, aprendido no primeiro instante. */
   noise: number;
   heard: number;
-  /** When the current loud stretch started, and when speech was last heard. */
+  /** Quando começou o trecho alto atual, e quando a fala foi ouvida pela última vez. */
   loudSince: number | null;
   lastSpeech: number | null;
   spoke: boolean;
@@ -198,7 +200,7 @@ export type ListenStop = 'pause' | 'nothing' | 'limit';
 
 export const startListening = (): ListenState => ({ noise: 0, heard: 0, loudSince: null, lastSpeech: null, spoke: false });
 
-/** One look at how loud the microphone is (its RMS, from 0 to 1), some milliseconds after it opened. */
+/** Uma olhada em quão alto está o microfone (o RMS dele, de 0 a 1), alguns milissegundos depois de ele abrir. */
 export function listenStep(state: ListenState, level: number, elapsedMs: number): { state: ListenState; stop?: ListenStop } {
   if (elapsedMs >= MOST_SECONDS * 1000) return { state, stop: 'limit' };
   if (elapsedMs < LISTEN.learnMs) {
@@ -219,7 +221,7 @@ export function listenStep(state: ListenState, level: number, elapsedMs: number)
   return { state: next };
 }
 
-/** The loudness of each 20 ms piece of the sound. */
+/** O volume de cada pedaço de 20 ms do som. */
 function frameLevels(samples: Float32Array, rate: number): { levels: number[]; size: number } {
   const size = Math.max(1, Math.round(rate / 50));
   const levels: number[] = [];
@@ -233,8 +235,9 @@ function frameLevels(samples: Float32Array, rate: number): { levels: number[]; s
 }
 
 /**
- * What counts as speech in this sound: clearly louder than its quietest tenth
- * (the room), but never so high that a sound that is all speech counts as none.
+ * O que conta como fala neste som: claramente mais alto que o décimo mais
+ * baixo dele (a sala), mas nunca tão alto que um som que é todo fala conte como
+ * nenhuma.
  */
 function speechLevel(levels: readonly number[]): number {
   const sorted = [...levels].sort((a, b) => a - b);
@@ -243,7 +246,7 @@ function speechLevel(levels: readonly number[]): number {
   return Math.max(LISTEN.least, Math.min(quiet * LISTEN.over, peak * 0.3));
 }
 
-/** The sound without the silence before and after what was said (a quarter of a second is kept around it). */
+/** O som sem o silêncio antes e depois do que foi dito (fica um quarto de segundo em volta). */
 export function trimSilence(samples: Float32Array, rate: number): Float32Array {
   const { levels, size } = frameLevels(samples, rate);
   const level = speechLevel(levels);
@@ -255,16 +258,16 @@ export function trimSilence(samples: Float32Array, rate: number): Float32Array {
   return samples.slice(Math.max(0, first * size - pad), Math.min(samples.length, (last + 1) * size + pad));
 }
 
-/** How many seconds of the sound are speech. */
+/** Quantos segundos do som são fala. */
 export function voicedSeconds(samples: Float32Array, rate: number): number {
   const { levels, size } = frameLevels(samples, rate);
   const level = speechLevel(levels);
   return (levels.filter((each) => each > level).length * size) / rate;
 }
 
-/* --------------------------------------------------------------- WAV files */
+/* --------------------------------------------------------------- arquivos WAV */
 
-/** A WAV file's sound, one channel, as numbers between -1 and 1. */
+/** O som de um arquivo WAV, num canal só, como números entre -1 e 1. */
 export interface WavSound {
   samples: Float32Array;
   rate: number;
@@ -275,8 +278,8 @@ const FLOAT = 3;
 const EXTENSIBLE = 0xfffe;
 
 /**
- * Reads a WAV file: 16-bit whole numbers or 32-bit floats, one channel or
- * more (mixed down to one). Throws on anything else.
+ * Lê um arquivo WAV: inteiros de 16 bits ou floats de 32 bits, um canal ou
+ * mais (misturados num só). Lança erro com qualquer outra coisa.
  */
 export function readWav(bytes: Uint8Array): WavSound {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -296,7 +299,7 @@ export function readWav(bytes: Uint8Array): WavSound {
       channels = view.getUint16(body + 2, true);
       rate = view.getUint32(body + 4, true);
       bits = view.getUint16(body + 14, true);
-      // WAVE_FORMAT_EXTENSIBLE says the real format in its sub-format.
+      // WAVE_FORMAT_EXTENSIBLE diz o formato de verdade no subformato dele.
       if (format === EXTENSIBLE && size >= 26) format = view.getUint16(body + 24, true);
     } else if (id === 'data') {
       data = bytes.subarray(body, Math.min(body + size, bytes.byteLength));
@@ -320,7 +323,7 @@ export function readWav(bytes: Uint8Array): WavSound {
   return { samples, rate };
 }
 
-/** A WAV file of 16-bit sound, one channel: for tests and the "Prova da voz" fixtures. */
+/** Um arquivo WAV de som de 16 bits, num canal só: para os testes e as fixtures da "Prova da voz". */
 export function writeWav(samples: Float32Array, rate: number): Uint8Array {
   const bytes = new Uint8Array(44 + samples.length * 2);
   const view = new DataView(bytes.buffer);
@@ -342,12 +345,12 @@ export function writeWav(samples: Float32Array, rate: number): Uint8Array {
   return bytes;
 }
 
-/* ------------------------------------------------------ the microphone's trouble */
+/* ------------------------------------------------------ os problemas do microfone */
 
-/** Why the microphone did not open, in the few words the screens know. */
+/** Por que o microfone não abriu, nas poucas palavras que as telas conhecem. */
 export type MicProblem = 'blocked' | 'missing' | 'busy' | 'other';
 
-/** The browser's error, as one of those: refused, no microphone, or in use by another program. */
+/** O erro do navegador, como uma dessas: recusado, sem microfone, ou em uso por outro programa. */
 export function micProblemOf(error: unknown): MicProblem {
   const name = (error as { name?: unknown } | null)?.name;
   if (name === 'NotAllowedError' || name === 'SecurityError') return 'blocked';
@@ -358,7 +361,7 @@ export function micProblemOf(error: unknown): MicProblem {
 
 /* ----------------------------------------------------------- "Prova da voz" */
 
-/** The person's own names, for the sentences of the test: never a meeting's. */
+/** Os nomes da própria pessoa, para as frases do teste: nunca o de uma reunião. */
 export interface ProofNames {
   systems: readonly string[];
   repositories: readonly string[];
@@ -372,10 +375,10 @@ interface ProofName {
 }
 
 /**
- * The sentences, as the person will answer in a conversation: where they
- * stopped, yes and no, someone's request, dates, numbers. Three carry their
- * own system, repository and card number, the words a speech model gets wrong
- * most.
+ * As frases, do jeito que a pessoa vai responder numa conversa: onde parou,
+ * sim e não, o pedido de alguém, datas, números. Três levam o sistema, o
+ * repositório e o número de card da própria pessoa, as palavras que um modelo
+ * de voz mais erra.
  */
 const PROOF: ReadonlyArray<string | ((name: ProofName) => string)> = [
   'Parei na validação do valor, falta subir para homologação.',
@@ -394,10 +397,10 @@ const PROOF: ReadonlyArray<string | ((name: ProofName) => string)> = [
 
 export const PROOF_SIZE = PROOF.length;
 
-/** For someone with no systems, repositories or cards yet. */
+/** Para quem ainda não tem sistemas, repositórios nem cards. */
 const PROOF_FALLBACK: ProofName = { system: 'sistema de pagamentos', repository: 'pix-api', card: 4521 };
 
-/** A name a person can say: letters in it, and not too long. */
+/** Um nome que uma pessoa consegue falar: com letras, e não muito longo. */
 const sayable = (name: string): boolean => /\p{L}/u.test(name) && name.trim().length <= 40;
 
 export function proofSentences(names: ProofNames): string[] {
@@ -409,7 +412,7 @@ export function proofSentences(names: ProofNames): string[] {
   return PROOF.map((sentence) => (typeof sentence === 'string' ? sentence : sentence(name)));
 }
 
-/** One sentence of the test: what was on the screen, what the voice heard, and how long it took. */
+/** Uma frase do teste: o que estava na tela, o que a voz ouviu, e quanto tempo levou. */
 export interface ProofAnswer {
   said: string;
   heard: string;
@@ -417,11 +420,11 @@ export interface ProofAnswer {
 }
 
 export interface ProofScore {
-  /** Words heard wrong, as a share of all the words said. */
+  /** Palavras ouvidas errado, como fração de todas as palavras ditas. */
   wer: number;
   errors: number;
   words: number;
-  /** How long an answer took to become text: the middle one, and the slowest. */
+  /** Quanto tempo uma resposta levou para virar texto: a do meio, e a mais lenta. */
   middleSeconds: number;
   slowestSeconds: number;
 }

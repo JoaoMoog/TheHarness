@@ -1,37 +1,38 @@
 /**
- * Takes secrets out of a text before it is written anywhere: an error log, a
- * diagnostic, a problem shown on a connection. What looks like a token is
- * replaced, and so is any value the app knows to be secret.
+ * Tira os segredos de um texto antes que ele seja escrito em algum lugar: um
+ * log de erro, um diagnóstico, um problema mostrado numa conexão. O que parece
+ * um token é trocado, e também qualquer valor que o app sabe que é segredo.
  *
- * It errs on the side of hiding: a long run of letters that only looks like
- * a token is hidden too. Nothing that matters for finding a problem is lost.
+ * Na dúvida, esconde: uma sequência longa de letras que só parece um token
+ * também é escondida. Nada que importe para achar um problema se perde.
  */
 
 const HIDDEN = '[segredo]';
 
-/** Shapes tokens come in. Each one is long enough not to catch ordinary words. */
+/** Os formatos em que os tokens vêm. Cada um é longo o bastante para não pegar palavras comuns. */
 const SHAPES: readonly RegExp[] = [
-  // A signed token from Microsoft Entra (three parts, the first two starting with "eyJ").
+  // Um token assinado do Microsoft Entra (três partes, as duas primeiras começando com "eyJ").
   /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+/g,
-  // GitHub: gho_, ghp_, ghu_, ghs_, ghr_ and the fine-grained github_pat_.
+  // GitHub: gho_, ghp_, ghu_, ghs_, ghr_ e o github_pat_ dos tokens fine-grained.
   /\bgh[opsur]_[A-Za-z0-9]{20,}\b/g,
   /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
-  // Azure DevOps: the new 84-character token, and the old 52-character one.
+  // Azure DevOps: o token novo, de 84 caracteres, e o antigo, de 52.
   /\b[A-Za-z0-9]{76}AZDO[A-Za-z0-9]{4}\b/g,
   /\b[a-z2-7]{52}\b/g,
-  // Whatever follows a word that says "here is a credential".
+  // O que vier depois de uma palavra que diz "aqui vai uma credencial".
   /\b(Bearer|Basic|token)\s+[A-Za-z0-9._~+/=-]{12,}/gi,
   /\b((?:access_?token|refresh_?token|id_?token|password|passwd|pwd|secret|client_secret|token)["']?\s*[:=]\s*["']?)[^\s"',;&}]{6,}/gi,
-  // A password inside an address: https://user:password@proxy.
+  // Uma senha dentro de um endereço: https://user:password@proxy.
   /(\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@]+:)[^\s@/]+@/gi,
 ];
 
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * The text with every token-looking piece and every known secret replaced.
- * `known` are values the app holds as secrets; very short ones are ignored,
- * since hiding every "a" would make the text useless and they protect nothing.
+ * O texto com todo pedaço que parece token e todo segredo conhecido trocados.
+ * `known` são valores que o app guarda como segredos; os muito curtos são
+ * ignorados, porque esconder cada "a" deixaria o texto inútil, e eles não
+ * protegem nada.
  */
 export function redactSecrets(text: string, known: Iterable<string> = []): string {
   let out = text;
@@ -47,7 +48,7 @@ export function redactSecrets(text: string, known: Iterable<string> = []): strin
   return out;
 }
 
-/** "Bearer abc…" stays "Bearer [segredo]", so the text still says what kind of credential was there. */
+/** "Bearer abc…" vira "Bearer [segredo]", para o texto ainda dizer que tipo de credencial havia ali. */
 function keepWord(match: string): string {
   const word = /^(Bearer|Basic|token)\s+/i.exec(match);
   return word ? `${word[0]}${HIDDEN}` : HIDDEN;
