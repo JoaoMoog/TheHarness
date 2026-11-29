@@ -241,7 +241,7 @@ test.describe('a pré-validação e o Cérebro', () => {
     const request = page.getByRole('listitem').filter({ hasText: 'Carlos Lima' });
     await request.getByRole('button', { name: 'Virar tarefa' }).click();
     await expect(request).toContainText('Entendendo o pedido…');
-    const notice = page.getByRole('region', { name: 'Mensagem que você acabou de pegar' });
+    const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
     await expect(notice).toContainText('Tarefa criada', { timeout: 10_000 });
     await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
 

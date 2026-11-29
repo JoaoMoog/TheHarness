@@ -60,7 +60,7 @@ export function WindowControls({ className }: { className?: string }): ReactNode
         type="button"
         aria-label={w.close}
         title={w.close}
-        className={cx(button, 'hover:bg-[#c42b1c] hover:text-white')}
+        className={cx(button, 'hover:bg-destructive hover:text-destructive-foreground')}
         onClick={() => controls.close()}
       >
         <svg aria-hidden viewBox="0 0 10 10" className="size-2.5" stroke="currentColor" strokeWidth="1">

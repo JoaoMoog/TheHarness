@@ -58,6 +58,8 @@ function Shortcut({ name, keys, onChange }: { name: string; keys: string; onChan
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>): void {
     if (!recording || event.key === 'Tab') return;
     event.preventDefault();
+    // A combinação sendo gravada não deve fazer o que o atalho antigo ou o novo fazem.
+    event.stopPropagation();
     if (event.key === 'Escape') return stop();
     // Ainda só Ctrl, Alt ou Shift apertados: a tecla em si vem depois.
     if (['Control', 'Alt', 'Shift', 'Meta', 'AltGraph'].includes(event.key)) return;

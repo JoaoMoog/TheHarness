@@ -21,7 +21,7 @@ test.afterEach(async () => {
 const visible = (app: ElectronApplication): Promise<boolean> =>
   app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((window) => window.isVisible()));
 
-/** Quantas janelas o app tem, contadas pelo próprio app: a dele, a camada, o aviso do canto. */
+/** Quantas janelas o app tem, contadas pelo próprio app: a dele e o aviso do canto. */
 const windowsOpen = (app: ElectronApplication): Promise<number> =>
   app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
 
@@ -108,48 +108,17 @@ test('chamado para anotar um pedido enquanto está escondido, o app anota e volt
   expect(await visible(app)).toBe(true);
 });
 
-test('quando pedem de fora para pegar mensagens, ele cobre a tela para elas serem clicadas', async () => {
+test('chamado de fora para o check-in, mesmo escondido, ele volta direto para o check-in', async () => {
   launched = await launchInBackgroundMode();
-  const { app } = launched;
+  const { app, window } = launched;
 
-  const cover = app.waitForEvent('window');
-  await openAgain(app, '--pegar');
-  const overlay = await cover;
-  await expect(overlay.getByText('Clique nas mensagens do pedido')).toBeVisible();
-  // Pedir de novo sem nada marcado tira a camada, como faz apertar o atalho duas vezes.
-  await openAgain(app, '--pegar');
-  await expect.poll(() => app.windows().length).toBe(1);
-});
-
-test('chamado duas vezes seguidas, antes mesmo de a camada ser desenhada, nada fica na tela', async () => {
-  launched = await launchInBackgroundMode();
-  const { app } = launched;
-
-  // Como quando o atalho fica apertado um instante a mais: a segunda chamada vem junto com a primeira.
-  // (Quem diz quantas janelas há é o próprio app: a camada pode ir e vir antes de o teste saber dela.)
-  await openAgain(app, '--pegar');
-  await openAgain(app, '--pegar');
-  await expect.poll(() => windowsOpen(app)).toBe(1);
-
-  // E a chamada seguinte cobre a tela como se nada tivesse acontecido, e a outra depois dela a descobre.
-  await openAgain(app, '--pegar');
-  await expect.poll(() => windowsOpen(app)).toBe(2);
-  await openAgain(app, '--pegar');
-  await expect.poll(() => windowsOpen(app)).toBe(1);
-});
-
-test('quando pedem para sair com a tela coberta, o app sai', async () => {
-  launched = await launchInBackgroundMode();
-  const { app } = launched;
-
-  const cover = app.waitForEvent('window');
-  await openAgain(app, '--pegar');
-  await expect((await cover).getByText('Clique nas mensagens do pedido')).toBeVisible();
-
-  // Fechar reprova o teste se o app ainda estiver lá alguns segundos depois de pedirem que saia.
-  const closing = launched;
-  launched = null;
-  await closeApp(closing);
+  await closeItsWindow(app);
+  await expect.poll(() => visible(app)).toBe(false);
+  await openAgain(app, '--check-in');
+  await expect.poll(() => visible(app)).toBe(true);
+  await expect(window).toHaveURL(/#conversa$/);
+  // Nenhuma camada cobre a tela: o app não lê mais as mensagens da tela.
+  expect(await windowsOpen(app)).toBe(1);
 });
 
 test('uma janela escondida antes do primeiro desenho continua escondida', async () => {

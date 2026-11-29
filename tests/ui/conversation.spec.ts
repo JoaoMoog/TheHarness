@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 /**
- * A Conversa no protótipo, com microfone, voz e voz do Windows de mentira: a
- * pessoa a abre, cada pergunta é lida em voz alta, a resposta ouvida vai sozinha
+ * O check-in no protótipo, com microfone, voz e voz do Windows de mentira: a
+ * pessoa o abre, a primeira pergunta é o que tem de novo, cada pergunta é lida em voz alta, a resposta ouvida vai sozinha
  * dois segundos depois de a pessoa parar de falar (ou é corrigida antes), cada
  * mudança aparece com "Desfazer", e "Encerrar" mostra o que mudou.
  */
@@ -52,10 +52,14 @@ test('aberta pela barra de cima: a pergunta é lida em voz alta, a resposta ouvi
   await readsAloud(page);
   await morning(page);
   await page.goto('/#visao-geral');
-  await page.getByRole('banner').getByRole('button', { name: 'Conversar' }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'Check-in' }).click();
   await expect(page).toHaveURL(/#conversa$/);
-  await expect(question(page)).toHaveText(/^Chegou o card \d+, ".+"\. Vai começar por ele agora\?/);
+  // Como com um Product Owner, primeiro o que tem de novo; aqui não há nada.
+  await expect(question(page)).toHaveText('O que tem de novo? Me conta as tarefas que chegaram ou que você começou.');
   await expect.poll(() => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken.length)).toBe(1);
+  await page.getByRole('button', { name: 'Pular' }).click();
+  await expect(question(page)).toHaveText(/^Chegou o card \d+, ".+"\. Vai começar por ele agora\?/);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken.length)).toBe(2);
 
   // Ela escuta sozinha depois de ler; a voz de mentira "ouve" um "sim".
   await expect(page.getByText('Você disse')).toBeVisible({ timeout: 10_000 });
@@ -78,7 +82,10 @@ test('"Corrigir" para o envio; uma resposta digitada, "Pular" e "Encerrar" termi
   await readsAloud(page);
   await morning(page);
   await page.goto('/#conversa');
-  await page.getByRole('main').getByRole('button', { name: 'Conversar' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Fazer check-in' }).click();
+  await expect(question(page)).toHaveText('O que tem de novo? Me conta as tarefas que chegaram ou que você começou.');
+  await page.getByRole('button', { name: 'Pular' }).click();
+  await expect(question(page)).toHaveText(/^Chegou o card/);
   await expect(page.getByText('Você disse')).toBeVisible({ timeout: 10_000 });
   await page.getByRole('button', { name: 'Corrigir' }).click();
   // O que foi ouvido está no campo, para mudar antes de ir.
@@ -90,31 +97,31 @@ test('"Corrigir" para o envio; uma resposta digitada, "Pular" e "Encerrar" termi
   await expect(page.getByText(/^O card de ".+" foi visto\.$/)).toBeVisible();
   await expect(page.getByText(/^Agora você está em/)).toHaveCount(0);
 
-  // O resto é pulado, até a última pergunta.
-  for (let turn = 0; turn < 5 && (await question(page).textContent()) !== 'Mais alguma coisa? Algum pedido novo?'; turn++) {
+  // O resto é pulado, até não sobrar pergunta.
+  const done = page.getByText(/^Era isso\./);
+  for (let turn = 0; turn < 5 && !(await done.isVisible()); turn++) {
     await page.getByRole('button', { name: 'Pular' }).click();
   }
-  await expect(question(page)).toHaveText('Mais alguma coisa? Algum pedido novo?');
-  await page.getByRole('button', { name: 'Pular' }).click();
-  await expect(page.getByText(/^Era isso\./)).toBeVisible();
+  await expect(done).toBeVisible();
 
   await page.getByRole('button', { name: 'Encerrar' }).click();
-  const summary = page.getByRole('region', { name: 'O que a Conversa mudou' });
+  const summary = page.getByRole('region', { name: 'O que o check-in mudou' });
   await expect(summary).toBeVisible();
   await expect(summary.getByRole('listitem')).toHaveCount(1);
   await expect(summary).toContainText('Não usou créditos de IA.');
-  await expect(page.getByRole('button', { name: 'Conversar de novo' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Novo check-in' })).toBeVisible();
 });
 
 test('com "Enviar sozinho" desligado, o que foi ouvido espera no campo pelo "Enviar"', async ({ page }) => {
   await readsAloud(page);
   await morning(page);
   await page.goto('/#ajustes');
-  const panel = page.getByRole('region', { name: 'Conversa' });
+  const panel = page.getByRole('region', { name: 'Check-in' });
   await panel.getByRole('switch', { name: 'Enviar sozinho quando eu parar de falar' }).click();
   await expect(panel.getByRole('switch', { name: 'Enviar sozinho quando eu parar de falar' })).not.toBeChecked();
 
-  await page.getByRole('banner').getByRole('button', { name: 'Conversar' }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'Check-in' }).click();
+  await page.getByRole('button', { name: 'Pular' }).click();
   await expect(page.getByLabel('Ou digite a resposta')).toHaveValue('Sim, pode começar por ele agora.', { timeout: 10_000 });
   await expect(page.getByText(/^Agora você está em/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Enviar' }).click();

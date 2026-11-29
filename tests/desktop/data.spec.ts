@@ -47,8 +47,8 @@ test('o que foi anotado continua lá depois de fechar e abrir o app de novo', as
   });
   await window.getByRole('button', { name: 'Começar: No extrato em PDF, o total precisa vir em negrito' }).click();
   await window.getByRole('article').getByRole('link').click();
-  // Nada pergunta onde a pessoa parou: quem pergunta é a Conversa, quando a pessoa a abre.
-  await expect(window.getByText('Ainda sem "onde parei". A Conversa pergunta.')).toBeVisible();
+  // Nada pergunta onde a pessoa parou: quem pergunta é o check-in, quando a pessoa a abre.
+  await expect(window.getByText('Ainda sem "onde parei". O check-in pergunta.')).toBeVisible();
 
   // Fechar o app deixa tudo no arquivo.
   await launched.app.close();

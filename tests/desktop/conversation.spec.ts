@@ -8,15 +8,16 @@ import { closeApp, keptState, launchApp, soundFilesIn } from './app';
 import type { Launched } from './app';
 
 /**
- * A Conversa no app de verdade, do microfone ao card. Um microfone de mentira
+ * O check-in no app de verdade, do microfone ao card. Um microfone de mentira
  * toca uma frase, o processo à parte da voz (com um motor de mentira) transforma
  * cada escuta na resposta seguinte da lista abaixo, as regras entendem o "sim",
- * um GitHub Copilot de mentira entende o resto, e o Azure também é de mentira. O
+ * um GitHub Copilot de mentira entende o resto, e o Azure também é de mentira.
+ * Primeiro o que tem de novo (aqui, nada). O
  * "sim" a um card novo começa por ele e move o card; onde a pessoa parou, dito
  * em voz alta, vai para a tarefa na hora, mas só chega ao card dela quando a
- * Conversa acaba, uma vez só; "Desfazer" desfaz uma mudança, no Azure também.
+ * check-in acaba, uma vez só; "Desfazer" desfaz uma mudança, no Azure também.
  * Nada do que foi ouvido é gravado em lugar nenhum, e o arquivo de dados nunca
- * guarda a Conversa.
+ * guarda o check-in.
  */
 
 let launched: Launched | null = null;
@@ -42,13 +43,14 @@ const CLIP = join(import.meta.dirname, '..', '..', 'resources', 'voz', 'teste.wa
 const FAKE_AZ = resolve(process.platform === 'win32' ? 'tests/fixtures/fake-az/az.cmd' : 'tests/fixtures/fake-az/az');
 const NEW_TASK = { summary: '', acceptance: [], priority: 2, repositories: [], review: { status: 'none' }, clientValidation: 'not-sent', documents: [], history: [] };
 
-/** O que a voz de mentira ouve, uma fala por resposta: o "sim" ao card novo, depois onde a pessoa parou. */
-const SAID = ['Sim, pode começar.', 'Parei na validação do juro, falta comparar com a planilha.'];
+/** O que a voz de mentira ouve, uma fala por resposta: nada de novo, o "sim" ao card novo, depois onde a pessoa parou. */
+const SAID = ['Nada de novo hoje.', 'Sim, pode começar.', 'Parei na validação do juro, falta comparar com a planilha.'];
+const ASKED = SAID.slice(1);
 
 const hhmm = (minutes: number): string => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 const localDay = (date: Date): string => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
-test('a Conversa por voz: "sim" começa o card novo, onde a pessoa parou chega ao card uma vez, no fim; "Desfazer" desfaz no Azure também', async () => {
+test('o check-in por voz: primeiro o que tem de novo; "sim" começa o card novo, onde a pessoa parou chega ao card uma vez, no fim; "Desfazer" desfaz no Azure também', async () => {
   test.setTimeout(150_000);
   const started = Date.now();
   fake = (await startFakeAzure()) as FakeAzure;
@@ -62,7 +64,7 @@ test('a Conversa por voz: "sim" começa o card novo, onde a pessoa parou chega a
   const model = join(dataDir, 'ggml-voz-teste.bin');
   await writeFile(model, Buffer.concat([Buffer.from('lmgg'), Buffer.alloc(1024)]));
 
-  // O horário de trabalho começou há uma hora, então a Conversa faz as perguntas da manhã: o card que chegou, o que vence hoje.
+  // O horário de trabalho começou há uma hora, então o check-in faz as perguntas da manhã: o card que chegou, o que vence hoje.
   const now = new Date();
   const minutes = now.getHours() * 60 + now.getMinutes();
   const at = now.toISOString();
@@ -122,13 +124,17 @@ test('a Conversa por voz: "sim" começa o card novo, onde a pessoa parou chega a
   const card = (id: number): Record<string, unknown> => azure.cards.find((each) => each.id === id)!.fields;
   const question = window.locator('#conversation-question');
 
-  // Só a pessoa a abre.
-  await window.getByRole('banner').getByRole('button', { name: 'Conversar' }).click();
+  // Só a pessoa o abre, e a primeira pergunta é o que tem de novo.
+  await window.getByRole('banner').getByRole('button', { name: 'Check-in' }).click();
+  await expect(question).toHaveText('O que tem de novo? Me conta as tarefas que chegaram ou que você começou.');
+
+  // Nada de novo: nada muda, e o check-in segue para as perguntas da manhã.
+  await expect(window.getByRole('blockquote')).toContainText(SAID[0]!, { timeout: 45_000 });
   await expect(question).toHaveText('Chegou o card 102, "Tela de extrato lenta". Vai começar por ele agora? Se sim, o card vai para "em andamento".');
 
   // Ela escuta sozinha; o que foi ouvido vai dois segundos depois de a pessoa parar de falar.
   await expect(window.getByText('Ouvindo…')).toBeVisible({ timeout: 15_000 });
-  await expect(window.getByRole('blockquote')).toContainText(SAID[0]!, { timeout: 30_000 });
+  await expect(window.getByRole('blockquote').last()).toContainText(ASKED[0]!, { timeout: 30_000 });
   // As regras entendem o "sim": a tarefa vira a atual, e o card dela vai para Active.
   const startedTask = window.getByText('Agora você está em "Tela de extrato lenta".', { exact: true });
   await expect(startedTask).toBeVisible({ timeout: 10_000 });
@@ -136,12 +142,10 @@ test('a Conversa por voz: "sim" começa o card novo, onde a pessoa parou chega a
 
   // Onde a pessoa parou, dito em voz alta, é entendido pela IA: a tarefa já tem isso; o card dela ainda não.
   await expect(question).toHaveText('"Boleto com juros errados" vence hoje. Como está?', { timeout: 15_000 });
-  await expect(window.getByText(`Onde parei em "Boleto com juros errados": ${SAID[1]}`, { exact: false })).toBeVisible({ timeout: 45_000 });
-  await expect(question).toHaveText('Mais alguma coisa? Algum pedido novo?');
-  await window.getByRole('button', { name: 'Pular' }).click();
+  await expect(window.getByText(`Onde parei em "Boleto com juros errados": ${ASKED[1]}`, { exact: false })).toBeVisible({ timeout: 45_000 });
   await expect(question).toHaveText(/^Era isso\./);
   const held = (await keptState(dataDir)).tasks.find((task) => task.id === 't-101')?.stoppedAt;
-  expect(held?.note.startsWith(SAID[1]!)).toBe(true);
+  expect(held?.note.startsWith(ASKED[1]!)).toBe(true);
   expect(held?.cardHeld).toBe(true);
   expect(azure.calls.filter((call) => call.path.includes('/comments') && call.method !== 'GET')).toEqual([]);
 
@@ -154,24 +158,24 @@ test('a Conversa por voz: "sim" começa o card novo, onde a pessoa parou chega a
 
   // "Encerrar": o que mudou, os créditos usados, e onde a pessoa parou vai para o card, uma vez.
   await window.getByRole('button', { name: 'Encerrar' }).click();
-  const summary = window.getByRole('region', { name: 'O que a Conversa mudou' });
+  const summary = window.getByRole('region', { name: 'O que o check-in mudou' });
   await expect(summary).toBeVisible({ timeout: 70_000 });
-  await expect(summary).toContainText(/Usou 0,8 créditos de IA/);
+  await expect(summary).toContainText(/Usou 1,2 créditos de IA/);
   await expect.poll(() => azure.comments.get(101)?.length ?? 0, { timeout: 10_000 }).toBe(1);
-  expect(azure.comments.get(101)?.[0]?.text).toContain(SAID[1]);
+  expect(azure.comments.get(101)?.[0]?.text).toContain(ASKED[1]);
   expect(azure.comments.get(102)).toBeUndefined();
 
   // Nada fica mais retido (o arquivo é gravado um instante depois de a tela mudar), e os
   // créditos contam no mês, nunca no dia do Automático.
   await expect.poll(async () => (await keptState(dataDir)).tasks.find((task) => task.id === 't-101')?.stoppedAt?.cardHeld, { timeout: 10_000 }).toBeUndefined();
   const kept = await keptState(dataDir);
-  expect(kept.aiUsage.used).toBe(2);
+  expect(kept.aiUsage.used).toBe(3);
   expect(kept.aiUsage.automatic?.used ?? 0).toBe(0);
 
-  // O arquivo de dados guarda onde a pessoa parou, como parte da tarefa; nunca a Conversa em si.
+  // O arquivo de dados guarda onde a pessoa parou, como parte da tarefa; nunca o check-in em si.
   const raw = await readFile(join(dataDir, 'dados', 'state.json'), 'utf8');
   expect(Object.keys(JSON.parse(raw) as object)).not.toContain('conversation');
-  for (const piece of ['Chegou o card', 'vence hoje. Como está', 'Mais alguma coisa', SAID[0]!, 'Entendi']) expect(raw).not.toContain(piece);
+  for (const piece of ['Chegou o card', 'vence hoje. Como está', 'O que tem de novo', ASKED[0]!, 'Entendi']) expect(raw).not.toContain(piece);
 
   // Nada do que foi ouvido foi gravado: nem na pasta do app, nem na pasta temporária.
   expect(await soundFilesIn(dataDir, started)).toEqual([]);
