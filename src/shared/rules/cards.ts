@@ -7,7 +7,7 @@ import { redactSecrets } from './redact';
  * Os cards da pessoa no Azure DevOps, do jeito que o app os mostra: o Azure
  * guarda o texto de um card como HTML, e o app mostra texto simples. O que o
  * card diz (título, descrição, critérios, estado) é do Azure; o que é da pessoa
- * (onde ela parou, pendências, pré-validação, notas) é do Harness.
+ * (onde ela parou, pendências, pré-validação, notas) é do mharness.
  */
 
 const ENTITIES: Readonly<Record<string, string>> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
@@ -97,7 +97,9 @@ const clockOf = (iso: string): string => new Intl.DateTimeFormat('pt-BR', { hour
 
 /** Como começa o comentário do app de um dia: é por ele que o app acha o próprio comentário. */
 export const noteMark = (day: string): string => `Onde parei, ${dayMonth(day)}`;
-const NOTE_SIGN = '(anotado no Harness)';
+const NOTE_SIGN = '(anotado no mharness)';
+/** A marca dos comentários feitos antes do nome mharness: um comentário do dia de antes ainda é reconhecido. */
+const OLD_NOTE_SIGN = '(anotado no Harness)';
 
 /** O comentário "onde parei" do dia, no formato dos comentários do Azure: HTML, cada linha com a hora. Segredos nunca vão. */
 export function cardNoteText(note: Pick<CardNote, 'day' | 'lines'>): string {
@@ -108,7 +110,7 @@ export function cardNoteText(note: Pick<CardNote, 'day' | 'lines'>): string {
 /** Se um comentário no card é o do próprio app para aquele dia. */
 export function isNoteOf(day: string, commentHtml: string): boolean {
   const plain = textOfHtml(commentHtml);
-  return plain.includes(noteMark(day)) && plain.includes(NOTE_SIGN);
+  return plain.includes(noteMark(day)) && (plain.includes(NOTE_SIGN) || plain.includes(OLD_NOTE_SIGN));
 }
 
 /** A prioridade do Azure (1 a 4) nas três do app. */

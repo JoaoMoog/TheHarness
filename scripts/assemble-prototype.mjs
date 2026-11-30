@@ -37,7 +37,7 @@ if (problems.length > 0) {
 // Um script inline termina na primeira tag de fechamento que tiver, onde quer que ela esteja.
 const js = bundle.replaceAll('</script', '<\\/script');
 
-const page = `<title>Mesa de Controle Harness</title>
+const page = `<title>Mesa de Controle mharness</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="${FONTS}">
 <style>

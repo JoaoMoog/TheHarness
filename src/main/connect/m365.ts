@@ -199,9 +199,9 @@ function accountOf(answer: TokenAnswer): string {
 /** A página que o navegador mostra quando o login volta para o app. */
 function pageOf(done: boolean): string {
   const [title, text] = done
-    ? ['Pronto', 'O Harness já pode ler o seu calendário. Pode fechar esta aba e voltar para o app.']
-    : ['O login não terminou', 'Volte para o Harness para ver o que aconteceu.'];
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Harness</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;color:#0B1B33"><h1 style="font-size:1.5rem">${title}</h1><p>${text}</p></body></html>`;
+    ? ['Pronto', 'O mharness já pode ler o seu calendário. Pode fechar esta aba e voltar para o app.']
+    : ['O login não terminou', 'Volte para o mharness para ver o que aconteceu.'];
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>mharness</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;color:#0B1B33"><h1 style="font-size:1.5rem">${title}</h1><p>${text}</p></body></html>`;
 }
 
 /** Um endereço de uso único neste computador para o login voltar. Os dois loopbacks: "localhost" pode ser qualquer um deles. */

@@ -75,7 +75,7 @@ function createMainWindow(): BrowserWindow {
     minWidth: 400,
     minHeight: 560,
     show: false,
-    title: 'Harness',
+    title: 'mharness',
     ...(icon ? { icon } : {}),
     // Sem a barra de título do Windows: a barra de cima é do próprio app (shell.tsx), com minimizar,
     // maximizar e fechar. A borda, a sombra e o arrastar para os cantos da tela continuam do sistema.
