@@ -7,7 +7,7 @@ name: windows
 on:
   push:
     branches: [main, 'ccr-**']
-    # Uma etiqueta "v0.13.0" publica o instalador numa versão do GitHub (o último passo).
+    # A main com uma versão nova (ou uma etiqueta "v0.13.0") publica o instalador numa versão do GitHub.
     tags: ['v*']
     paths:
       - 'src/**'
@@ -177,16 +177,22 @@ jobs:
 
       # Numa etiqueta "v…", o instalador vai para uma versão do GitHub, com as notas
       # da seção do README. A versão no package.json precisa ser a da etiqueta.
+      # Publica o instalador numa versão do GitHub quando a main (ou uma etiqueta "v...")
+      # chega com um número de versão que ainda não foi publicado. Subir a versão no
+      # package.json e mesclar na main basta; a etiqueta é criada aqui.
       - name: Publish the installer as a GitHub release
-        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
         shell: pwsh
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "the tag $env:GITHUB_REF_NAME does not match package.json ($version)" }
+          $tag = "v$version"
+          if ($env:GITHUB_REF -like 'refs/tags/*' -and $tag -ne $env:GITHUB_REF_NAME) { throw "the tag $env:GITHUB_REF_NAME does not match package.json ($version)" }
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) { Write-Host "$tag is already published"; $global:LASTEXITCODE = 0; exit 0 }
           $exe = Get-ChildItem release/mharness-Setup-*.exe | Select-Object -First 1
           $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
           $notes = "Instalador do mharness $version para Windows.`n`nSHA-256 de $($exe.Name): ``$hash``"
-          gh release create $env:GITHUB_REF_NAME $exe.FullName --title "mharness $version" --notes $notes
+          gh release create $tag $exe.FullName --target $env:GITHUB_SHA --title "mharness $version" --notes $notes
           if ($LASTEXITCODE -ne 0) { throw 'the release was not created' }
         env:
           GH_TOKEN: ${{ github.token }}
