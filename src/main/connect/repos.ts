@@ -54,6 +54,19 @@ export function fixProblem(stderr: string, otherwise: 'no-base' | 'push-failed')
   return new FixError(otherwise, said);
 }
 
+/**
+ * Dois remotes que são a mesma pasta neste computador. No Windows, o Git guarda
+ * o caminho com barras dobradas no config, e letras maiúsculas e minúsculas
+ * não fazem diferença.
+ */
+export function sameLocalRemote(a: string, b: string, platform: NodeJS.Platform = process.platform): boolean {
+  const plain = (path: string): string => {
+    const slashes = path.replace(/\\+/g, '/').replace(/\/+$/, '');
+    return platform === 'win32' ? slashes.toLowerCase() : slashes;
+  };
+  return a === b || plain(a) === plain(b);
+}
+
 /** Onde as pessoas costumam guardar os clones. Só os lugares que existem são vasculhados. */
 export function usualPlaces(home: string, platform: NodeJS.Platform): string[] {
   const inHome = ['source/repos', 'source', 'repos', 'git', 'src', 'dev', 'projects', 'Projetos', 'code', 'Documents/GitHub'].map((path) => join(home, path));
@@ -164,7 +177,7 @@ export function createReposService(options: ReposOptions = {}): ReposService {
 
       // Uma pasta com o mesmo nome que já é este repositório é só reconhecida; uma que é outra coisa fica como está.
       const same = (there: FoundRepository | null): there is FoundRepository =>
-        Boolean(there && (there.remoteUrl === remoteUrl || sameRepository(there.remoteUrl, remoteUrl)));
+        Boolean(there && (sameLocalRemote(there.remoteUrl, remoteUrl, platform) || sameRepository(there.remoteUrl, remoteUrl)));
       let target = join(base, name);
       if (await isFolder(target)) {
         const there = await readClone(target);

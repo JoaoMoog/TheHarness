@@ -165,7 +165,10 @@ jobs:
           $voiceSources = node node_modules/@electron/asar/bin/asar.js list release/win-unpacked/resources/app.asar | Select-String '[\\/]node_modules[\\/](nodejs-whisper|cmake-js)[\\/]'
           if ($voiceSources) { $voiceSources | Select-Object -First 5; throw "the voice's sources or build tool are inside the installer" }
           Get-ChildItem release/mharness-Setup-*.exe | ForEach-Object { '{0}: {1:N1} MB' -f $_.Name, ($_.Length / 1MB) }
+      # A cota de armazenamento de artifacts da conta pode estar cheia: isso não
+      # impede a versão de ser publicada abaixo, nem os testes.
       - uses: actions/upload-artifact@v7
+        continue-on-error: true
         with:
           name: mharness-Windows
           path: release/mharness-Setup-*.exe
@@ -198,6 +201,7 @@ jobs:
         run: npm test
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
+        continue-on-error: true
         with:
           name: windows-test-results
           path: test-results/

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { branchOf, gitDirOf, originOf } from '@shared/rules/git-files';
 import { sameRepository } from '@shared/rules/azure-urls';
 import { findGit, patHeader, runGit } from '../../src/main/connect/git';
-import { cloneProblem, createReposService, usualPlaces } from '../../src/main/connect/repos';
+import { cloneProblem, createReposService, sameLocalRemote, usualPlaces } from '../../src/main/connect/repos';
 
 const AZURE = 'https://empresa-exemplo@dev.azure.com/empresa-exemplo/Pagamentos/_git/pagamentos-api';
 
@@ -104,6 +104,13 @@ describe('clonar pelo app', () => {
     expect(found.branch).toBe('main');
     const again = await service.clone!({ remoteUrl: origin, name: 'pagamentos-api', project: 'Pagamentos', folder: into });
     expect(again.path).toBe(found.path);
+  });
+
+  it('um remote que é uma pasta deste computador é reconhecido do jeito que o Git o guardou', () => {
+    expect(sameLocalRemote('C:/Users/RUNNER~1/Temp/x/origem/api', 'C:\\Users\\RUNNER~1\\Temp\\x\\origem\\api', 'win32')).toBe(true);
+    expect(sameLocalRemote('c:/users/a/api/', 'C:\\Users\\A\\api', 'win32')).toBe(true);
+    expect(sameLocalRemote('/home/a/Api', '/home/a/api', 'linux')).toBe(false);
+    expect(sameLocalRemote('/home/a/api/', '/home/a/api', 'linux')).toBe(true);
   });
 
   it('sem o Git, diz isso; e entende o que o Git respondeu', async () => {
@@ -240,5 +247,6 @@ describe('a branch de release', () => {
     const conflicted = await service.buildRelease!({ path: mine, name: 'release/2026-11-30-2100', prod: 'main', hml: 'homologation', base: 'develop', tasks: [{ taskId: 't-e', branch: 'fix/e' }] });
     expect(conflicted).toMatchObject({ pushed: false, conflict: { taskId: 't-e', commit: { subject: 'E: ajuste na tela de C' }, files: ['c.txt'] } });
     expect((await runGit(git, ['rev-parse', '--verify', '--quiet', 'refs/heads/release/2026-11-30-2100'], { cwd: origin })).code).not.toBe(0);
-  });
+    // O Git no Windows é bem mais lento para criar tantos commits e worktrees.
+  }, 120_000);
 });
