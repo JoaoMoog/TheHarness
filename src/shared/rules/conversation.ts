@@ -5,11 +5,11 @@ import { whyText } from '../format/next';
 import { t } from '../textos';
 import { jsonIn } from './answers';
 import { WEEKDAY_NAMES } from './due';
-import { variableValue } from './variables';
 import { plainWords } from './naming';
 import { suggestNext } from './next';
 import { redactSecrets } from './redact';
 import { isSameDay, toLocalDateString } from './time';
+import { modelFor } from './ai-provider';
 
 /**
  * As regras da Conversa, sem a IA: que perguntas fazer a esta hora do dia, o
@@ -472,7 +472,7 @@ const ISO = (date: Date): string => toLocalDateString(date);
  * (a tarefa atual primeiro). Nada do Cérebro, e nenhuma reunião.
  */
 export function conversationInputOf(
-  snapshot: Pick<Snapshot, 'tasks' | 'pending' | 'systems' | 'focus' | 'meetings' | 'variables' | 'conversation'>,
+  snapshot: Pick<Snapshot, 'tasks' | 'pending' | 'systems' | 'focus' | 'meetings' | 'variables' | 'conversation'> & Partial<Pick<Snapshot, 'connections'>>,
   turn: Turn,
   now: Date,
   done: readonly string[],
@@ -507,6 +507,6 @@ export function conversationInputOf(
       .slice(0, MOST_PENDING)
       .map((item) => ({ id: item.id, taskId: item.taskId, text: short(item.text, 160) })),
     systems: snapshot.systems.map((system) => ({ id: system.id, name: system.name })),
-    model: variableValue(snapshot.variables, 'COPILOT_MODELO') ?? 'auto',
+    model: modelFor(snapshot),
   };
 }

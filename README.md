@@ -94,6 +94,46 @@ aviso pede uma linha dizendo o que foi pedido.
 5. **Sem texto.** Pegue algo que não é mensagem (uma imagem, por exemplo). O
    app deve guardar o print e pedir uma linha.
 
+## AWS Bedrock
+
+**O Claude, pela conta da AWS da empresa, como IA do app.** Ele faz tudo o que
+o GitHub Copilot faz: escreve a tarefa a partir de um pedido, pré-valida lendo
+o código (só lendo) e entende as respostas da Conversa. Você pode usar só o
+Copilot, só o Bedrock, ou os dois.
+
+- **Conectar.** Em Conexões, no cartão **AWS Bedrock**: a região (us-east-1,
+  sa-east-1…), o perfil do AWS CLI (opcional, inclusive de login único: rode
+  `aws sso login --profile nome` antes) ou uma chave do Bedrock (opcional, fica
+  cifrada), e o modelo. **Conectar** faz uma pergunta minúscula para conferir.
+- **Como o app entra na AWS**, nesta ordem: a chave do Bedrock; as chaves de
+  acesso do IAM (em Administração, cifradas); o perfil escolhido; e, sem nada
+  disso, o que a AWS já usa neste computador.
+- **O modelo.** O padrão é `anthropic.claude-opus-5-5`. Se a conta ainda não tem
+  acesso a ele, use `anthropic.claude-sonnet-5`, liberado para toda conta. A
+  conta precisa da permissão `bedrock-mantle:CreateInference`.
+- **As duas conectadas.** O app usa uma só: o Copilot, a não ser que você
+  clique em **Usar esta IA** no cartão do Bedrock (ou escolha em Administração,
+  `IA_PROVEDOR`). Se a escolhida cair, a outra continua.
+- **Os créditos** seguem a mesma conta (1 crédito = US$ 0,01), estimados pelo
+  preço de cada modelo. O limite por pré-validação e o limite do dia valem
+  igual.
+- **O que vai para a AWS** é o mesmo que vai para o Copilot. A pré-validação
+  usa as mesmas três ferramentas de leitura (ver, buscar, listar), presas aos
+  repositórios da tarefa. Os pedidos passam pelo proxy e pelos certificados do
+  Windows, como os do Azure.
+
+### Roteiro de teste do Bedrock
+
+1. Em Conexões, no cartão **AWS Bedrock**, preencha a região e o perfil (ou a
+   chave) e clique em **Conectar**. Deve aparecer "Conectado", com o modelo e
+   a região.
+2. **Testar IA.** Se der "não pode usar este modelo", troque para
+   `anthropic.claude-sonnet-5` e conecte de novo.
+3. Com o Copilot também conectado, **Usar esta IA** no Bedrock. Pré-valide uma
+   tarefa e confira o resultado.
+4. **Me conte** quanto tempo a pré-validação levou e quantos créditos gastou,
+   comparado ao Copilot.
+
 ## Automático (0.5.0)
 
 Com o **Automático** ligado (Ajustes → Geral, ou **Ligar o Automático** no

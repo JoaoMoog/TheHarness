@@ -127,6 +127,10 @@ export interface ConnectInput {
   deviceCode?: boolean;
   /** Microsoft 365: o ID do app que a TI da empresa registrou, digitado no card. */
   clientId?: string;
+  /** AWS Bedrock: a região, o perfil do AWS CLI e o modelo, digitados no card. Vazio apaga. */
+  region?: string;
+  profile?: string;
+  model?: string;
 }
 
 /** Como a pessoa resolve uma nota que espera por ela. */

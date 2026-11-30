@@ -1,0 +1,229 @@
+import { mkdir, mkdtemp, realpath, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import type { ConnectionStep } from '@shared/domain';
+import { ConnectError, PrevalidationError } from '@shared/engine/services';
+import type { OrganizeInput, PrevalidationInput } from '@shared/engine/services';
+import { bedrockProblem, createBedrockService, creditsOf, methodOf, modelName } from '../../src/main/connect/bedrock';
+import type { BedrockSettings, MessageLike, MessagesLike } from '../../src/main/connect/bedrock';
+import { createCodeTools, globToRegExp } from '../../src/main/connect/code-tools';
+
+const SETTINGS: BedrockSettings = { region: 'us-east-1', model: 'anthropic.claude-opus-5-5', profile: 'empresa-dev' };
+
+/** Um Bedrock de mentira: responde em ordem o que o teste mandou, e guarda o que foi pedido. */
+function scripted(replies: Array<MessageLike | Error>) {
+  const asked: Array<Record<string, unknown>> = [];
+  const used: BedrockSettings[] = [];
+  const client: MessagesLike = {
+    async create(body) {
+      // O pedido como estava naquela hora: a lista de mensagens continua crescendo depois.
+      asked.push(JSON.parse(JSON.stringify(body)) as Record<string, unknown>);
+      const next = replies.shift();
+      if (!next) throw new Error('no more replies');
+      if (next instanceof Error) throw next;
+      return next;
+    },
+  };
+  const service = createBedrockService({
+    settings: () => SETTINGS,
+    makeClient: (settings) => {
+      used.push(settings);
+      return client;
+    },
+  });
+  return { service, asked, used };
+}
+
+const text = (value: string, usage = { input_tokens: 1000, output_tokens: 100 }): MessageLike => ({
+  stop_reason: 'end_turn',
+  content: [{ type: 'text', text: value }],
+  usage,
+});
+
+const ANSWER = JSON.stringify({
+  understanding: 'Mudar o limite do PIX noturno.',
+  size: 'small',
+  sizeWhy: 'Um arquivo só.',
+  confidence: 'high',
+  findings: [{ section: 'where', text: 'O limite fica no serviço de limites.', repository: 'portal-api', path: 'src/Limites.cs' }],
+  usedNoteIds: [],
+  remember: [],
+});
+
+async function repository(): Promise<{ root: string; outside: string }> {
+  const base = await realpath(await mkdtemp(join(tmpdir(), 'bedrock-')));
+  const root = join(base, 'portal-api');
+  await mkdir(join(root, 'src'), { recursive: true });
+  await mkdir(join(root, 'node_modules', 'lixo'), { recursive: true });
+  await writeFile(join(root, 'src', 'Limites.cs'), 'class Limites {\n  decimal Noturno = 1000m;\n}\n');
+  await writeFile(join(root, 'node_modules', 'lixo', 'Limites.cs'), 'decimal Noturno = 0;');
+  const outside = join(base, 'segredos.txt');
+  await writeFile(outside, 'senha=123');
+  return { root, outside };
+}
+
+function prevalidationInput(root: string): PrevalidationInput {
+  return {
+    task: { title: 'Limite do PIX', summary: 'Aumentar o limite noturno.', acceptance: [], followUps: [] },
+    repositories: [{ name: 'portal-api', path: root }],
+    notes: [],
+    remember: false,
+    model: 'auto',
+    maxCredits: 50,
+  };
+}
+
+describe('créditos do Bedrock', () => {
+  it('cobra pelo preço do modelo, 1 crédito por centavo de dólar', () => {
+    // 1 milhão de tokens de entrada no Opus 5.5 custa US$ 4: 400 créditos.
+    expect(creditsOf('anthropic.claude-opus-5-5', { input_tokens: 1_000_000, output_tokens: 0 })).toBeCloseTo(400);
+    expect(creditsOf('anthropic.claude-sonnet-5', { input_tokens: 0, output_tokens: 1_000_000 })).toBeCloseTo(1000);
+    // O que vem do cache custa um décimo.
+    expect(creditsOf('anthropic.claude-opus-5-5', { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 1_000_000 })).toBeCloseTo(40);
+  });
+
+  it('diz o nome do modelo e como entrou', () => {
+    expect(modelName('anthropic.claude-opus-5-5')).toBe('Claude Opus 5.5');
+    expect(modelName('anthropic.claude-sonnet-5')).toBe('Claude Sonnet 5');
+    expect(methodOf({ region: 'x', model: 'y', apiKey: 'k' })).toBe('aws-api-key');
+    expect(methodOf({ region: 'x', model: 'y', accessKeyId: 'a', secretAccessKey: 'b' })).toBe('aws-keys');
+    expect(methodOf({ region: 'x', model: 'y' })).toBe('aws-profile');
+  });
+});
+
+describe('problemas do Bedrock', () => {
+  it('separa a entrada na AWS, o acesso ao modelo e a rede', () => {
+    expect(bedrockProblem(Object.assign(new Error('no'), { status: 401 })).kind).toBe('aws-credentials');
+    expect(bedrockProblem(Object.assign(new Error('The security token included in the request is expired'), { status: 403 })).kind).toBe('aws-credentials');
+    expect(bedrockProblem(Object.assign(new Error('not authorized to perform bedrock-mantle:CreateInference'), { status: 403 })).kind).toBe('bedrock-no-access');
+    expect(bedrockProblem(Object.assign(new Error('model not found'), { status: 404 })).kind).toBe('bedrock-model');
+    expect(bedrockProblem(Object.assign(new Error('Could not load credentials from any providers'), { name: 'CredentialsProviderError' })).kind).toBe('aws-credentials');
+    expect(bedrockProblem(new Error('getaddrinfo ENOTFOUND bedrock-mantle.us-east-1.api.aws')).kind).toBe('offline');
+  });
+});
+
+describe('Bedrock como IA do app', () => {
+  it('entra com um pedido pequeno e diz o modelo e a região', async () => {
+    const { service } = scripted([text('{"ok": true}')]);
+    const steps: ConnectionStep[] = [];
+    const signedIn = await service.signIn({ step: (step) => steps.push(step), signal: new AbortController().signal });
+    expect(signedIn).toEqual({ account: 'empresa-dev (us-east-1)', method: 'aws-profile', detail: 'Claude Opus 5.5 · us-east-1' });
+    expect(steps).toEqual([{ kind: 'starting' }]);
+  });
+
+  it('uma entrada recusada vira um problema que a pessoa sabe consertar', async () => {
+    const { service } = scripted([Object.assign(new Error('expired'), { status: 401 })]);
+    await expect(service.signIn({ step: () => undefined, signal: new AbortController().signal })).rejects.toMatchObject({ kind: 'aws-credentials' });
+  });
+
+  it('organiza um pedido com resposta estrita, no modelo de Administração', async () => {
+    const { service, asked } = scripted([text('{"kind":"not-a-request"}')]);
+    const input = { model: 'auto' } as unknown as OrganizeInput;
+    const answer = await service.organize({ ...input, request: { text: 'Obrigado!', receivedAt: '2026-11-30T10:00:00Z' }, today: { date: '2026-11-30', weekday: 'segunda' }, systems: [], openTasks: [], notes: [], remember: false }, new AbortController().signal);
+    expect(answer.answer).toBe('{"kind":"not-a-request"}');
+    expect(answer.model).toBe('anthropic.claude-opus-5-5');
+    expect(asked[0]?.['model']).toBe('anthropic.claude-opus-5-5');
+    expect((asked[0]?.['output_config'] as { format: { type: string } }).format.type).toBe('json_schema');
+    // Sem ferramentas: um pedido é só dado.
+    expect(asked[0]?.['tools']).toBeUndefined();
+  });
+
+  it('pré-valida lendo o código com as ferramentas de leitura', async () => {
+    const { root } = await repository();
+    const { service, asked } = scripted([
+      {
+        stop_reason: 'tool_use',
+        content: [{ type: 'tool_use', id: 't1', name: 'view', input: { path: 'src/Limites.cs' } }],
+        usage: { input_tokens: 2000, output_tokens: 50 },
+      },
+      text(ANSWER),
+    ]);
+    const progress: string[] = [];
+    const answer = await service.prevalidate(prevalidationInput(root), (said) => progress.push(said), new AbortController().signal);
+    expect(answer.understanding).toBe('Mudar o limite do PIX noturno.');
+    expect(answer.findings[0]).toMatchObject({ section: 'where', repository: 'portal-api', path: 'src/Limites.cs' });
+    expect(answer.credits).toBeGreaterThan(0);
+    expect(progress).toEqual(['Lendo portal-api/src/Limites.cs…']);
+    // A IA recebeu o arquivo de verdade, com o número das linhas.
+    const second = asked[1]?.['messages'] as Array<{ role: string; content: unknown }>;
+    const results = second.at(-1)?.content as Array<{ type: string; content: string; is_error?: boolean }>;
+    expect(results[0]?.content).toContain('2\t  decimal Noturno = 1000m;');
+    expect(results[0]?.is_error).toBeUndefined();
+    // Só as três ferramentas de leitura são oferecidas.
+    expect((asked[0]?.['tools'] as Array<{ name: string }>).map((tool) => tool.name)).toEqual(['view', 'grep', 'glob']);
+  });
+
+  it('nunca lê fora dos repositórios da tarefa', async () => {
+    const { root, outside } = await repository();
+    const { service, asked } = scripted([
+      { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1', name: 'view', input: { path: outside } }], usage: { input_tokens: 10, output_tokens: 10 } },
+      { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't2', name: 'view', input: { path: '../segredos.txt' } }], usage: { input_tokens: 10, output_tokens: 10 } },
+      text(ANSWER),
+    ]);
+    await service.prevalidate(prevalidationInput(root), () => undefined, new AbortController().signal);
+    for (const index of [1, 2]) {
+      const messages = asked[index]?.['messages'] as Array<{ content: unknown }>;
+      const result = (messages.at(-1)?.content as Array<{ content: string; is_error?: boolean }>)[0];
+      expect(result?.is_error).toBe(true);
+      expect(result?.content).not.toContain('senha');
+    }
+  });
+
+  it('para quando a leitura passa do teto de créditos', async () => {
+    const { root } = await repository();
+    const { service } = scripted([
+      { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1', name: 'glob', input: { pattern: '**/*.cs' } }], usage: { input_tokens: 200_000, output_tokens: 0 } },
+    ]);
+    const input = { ...prevalidationInput(root), maxCredits: 30 };
+    const failure = await service.prevalidate(input, () => undefined, new AbortController().signal).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(PrevalidationError);
+    expect(failure).toMatchObject({ kind: 'over-limit' });
+    expect((failure as PrevalidationError).credits).toBeCloseTo(80);
+  });
+
+  it('uma resposta que não é o JSON pedido não vira pré-validação', async () => {
+    const { root } = await repository();
+    const { service } = scripted([text('Não sei.')]);
+    await expect(service.prevalidate(prevalidationInput(root), () => undefined, new AbortController().signal)).rejects.toMatchObject({ kind: 'unreadable-answer' });
+  });
+
+  it('uma falha de rede no meio diz que estava sem rede', async () => {
+    const { root } = await repository();
+    const { service } = scripted([new Error('fetch failed: ECONNRESET')]);
+    await expect(service.prevalidate(prevalidationInput(root), () => undefined, new AbortController().signal)).rejects.toBeInstanceOf(ConnectError);
+  });
+});
+
+describe('ferramentas de leitura', () => {
+  it('acha arquivos pelo nome e texto dentro deles, sem olhar as dependências', async () => {
+    const { root } = await repository();
+    const tools = await createCodeTools([root]);
+    const listed = await tools.run('glob', { pattern: '**/*.cs' });
+    expect(listed.text).toContain('portal-api/src/Limites.cs');
+    expect(listed.text).not.toContain('node_modules');
+    const found = await tools.run('grep', { pattern: 'noturno', glob: '*.cs' });
+    expect(found.text).toMatch(/portal-api\/src\/Limites\.cs:2: decimal Noturno = 1000m;/);
+    expect(found.text).not.toContain('node_modules');
+    const folder = await tools.run('view', { path: '.' });
+    expect(folder.text.split('\n')).toEqual(['src/']);
+  });
+
+  it('não segue um link que leva para fora', async () => {
+    const { root, outside } = await repository();
+    await symlink(outside, join(root, 'src', 'atalho.txt')).catch(() => undefined);
+    const tools = await createCodeTools([root]);
+    const seen = await tools.run('view', { path: 'src/atalho.txt' });
+    expect(seen.text).not.toContain('senha');
+    const found = await tools.run('grep', { pattern: 'senha' });
+    expect(found.text).toBe('Nada encontrado.');
+  });
+
+  it('entende os padrões de sempre', () => {
+    expect(globToRegExp('**/*.cs').test('src/a/Limites.cs')).toBe(true);
+    expect(globToRegExp('**/*.cs').test('Limites.cs')).toBe(true);
+    expect(globToRegExp('*.cs').test('src/Limites.cs')).toBe(true);
+    expect(globToRegExp('src/*.cs').test('src/a/Limites.cs')).toBe(false);
+    expect(globToRegExp('src/**').test('src/a/b.ts')).toBe(true);
+  });
+});

@@ -1,5 +1,6 @@
 import type { AzureProject, LocalAiState, QuestionKind } from '../domain';
 import type {
+  AiService,
   AzureRepository,
   CardComment,
   CardNow,
@@ -32,7 +33,7 @@ export interface FakeServicesOptions {
   /** Os projetos que o "Azure" mostra. */
   projects: () => AzureProject[];
   /** O que dá errado, para ensaiar. */
-  fail?: { azure?: ConnectError['kind']; ai?: ConnectError['kind']; calendar?: ConnectError['kind'] };
+  fail?: { azure?: ConnectError['kind']; ai?: ConnectError['kind']; bedrock?: ConnectError['kind']; calendar?: ConnectError['kind'] };
   /** A pasta onde o "computador" guarda os clones. */
   folder?: string;
   /** Os repositórios que não estão clonados no "computador". */
@@ -186,7 +187,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       })),
     );
 
-  return {
+  const made: Services = {
     azure: {
       async signIn({ org, step, signal }) {
         step({ kind: 'waiting-login' });
@@ -373,6 +374,47 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       },
       async signOut() {},
     },
+  };
+  return { ...made, bedrock: pretendBedrock(made.ai!, delay, options.fail?.bedrock) };
+}
+
+/**
+ * O Claude no Bedrock, de mentira: faz o mesmo que o Copilot de mentira, sem
+ * download nem navegador; a entrada na AWS é só conferida.
+ */
+function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['kind']): AiService {
+  const failing = (): void => {
+    if (fail) throw new ConnectError(fail, 'pretend failure');
+  };
+  // As do Copilot de mentira como são agora: o Bedrock é outro serviço, mesmo que faça o mesmo.
+  const organize = copilot.organize.bind(copilot);
+  const interpret = copilot.interpretAnswer!.bind(copilot);
+  const prevalidate = copilot.prevalidate.bind(copilot);
+  return {
+    async signIn({ step, signal }) {
+      step({ kind: 'starting' });
+      await abortable(delay * 1.5, signal);
+      failing();
+      return { account: 'empresa-dev (us-east-1)', method: 'aws-profile', detail: 'Claude Opus 5.5 · us-east-1' };
+    },
+    async test() {
+      await abortable(delay);
+      failing();
+      return { model: 'anthropic.claude-opus-5-5', credits: 0.1 };
+    },
+    async organize(input, signal) {
+      failing();
+      return organize(input, signal);
+    },
+    async interpretAnswer(input, signal) {
+      failing();
+      return interpret(input, signal);
+    },
+    async prevalidate(input, progress, signal) {
+      failing();
+      return prevalidate(input, progress, signal);
+    },
+    async signOut() {},
   };
 }
 

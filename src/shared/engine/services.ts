@@ -238,11 +238,13 @@ export interface ReposService {
 /* ---------------------------------------------------------------------- IA */
 
 export interface AiSignIn {
-  /** O login do GitHub. */
+  /** O login do GitHub; no Bedrock, a conta e o papel da AWS. */
   account: string;
   method: ConnectionMethod;
   /** "Business", "Enterprise"… quando o serviço diz. */
   plan?: string;
+  /** O que mostrar no cartão, quando não é um plano: no Bedrock, o modelo e a região. */
+  detail?: string;
 }
 
 /**
@@ -461,7 +463,10 @@ export interface VoiceService {
 export interface Services {
   azure?: AzureService;
   repos?: ReposService;
+  /** O GitHub Copilot. */
   ai?: AiService;
+  /** O Claude no AWS Bedrock: faz o mesmo que o Copilot, pela conta da AWS da empresa. */
+  bedrock?: AiService;
   calendar?: CalendarService;
   localAi?: LocalAiService;
   voice?: VoiceService;

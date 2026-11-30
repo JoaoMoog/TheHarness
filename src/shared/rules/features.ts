@@ -27,7 +27,7 @@ export interface Features {
   branches: boolean;
   /** Pull Requests, pipelines e a subida até a produção. */
   pipelines: boolean;
-  /** O GitHub Copilot está conectado. */
+  /** Uma IA está conectada: o GitHub Copilot ou o Claude no AWS Bedrock. */
   ai: boolean;
   /** "Pré-validar com IA": a IA lê os repositórios da tarefa e diz o que achou. */
   prevalidate: boolean;
@@ -47,8 +47,11 @@ export interface Features {
 
 export type FeatureId = keyof Features;
 
+/** Uma conexão, ou `ai`: qualquer uma das IAs (o GitHub Copilot ou o AWS Bedrock). */
+type Need = Exclude<ConnectionId, 'copilot' | 'bedrock'> | 'ai';
+
 /** O que cada recurso precisa ter conectado. */
-const NEEDS: Record<FeatureId, readonly ConnectionId[]> = {
+const NEEDS: Record<FeatureId, readonly Need[]> = {
   azure: ['azure'],
   cards: ['azure'],
   cardsCreate: ['azure'],
@@ -56,13 +59,13 @@ const NEEDS: Record<FeatureId, readonly ConnectionId[]> = {
   repos: ['folders'],
   branches: ['folders'],
   pipelines: ['azure'],
-  ai: ['copilot'],
-  prevalidate: ['copilot', 'folders'],
-  brain: ['copilot'],
-  organize: ['copilot'],
-  review: ['copilot', 'folders'],
-  writer: ['copilot'],
-  agents: ['copilot'],
+  ai: ['ai'],
+  prevalidate: ['ai', 'folders'],
+  brain: ['ai'],
+  organize: ['ai'],
+  review: ['ai', 'folders'],
+  writer: ['ai'],
+  agents: ['ai'],
   calendar: ['calendar'],
 };
 
@@ -105,8 +108,10 @@ export function featuresOf(
   connections: readonly Pick<Connection, 'id' | 'status'>[],
   implemented: Readonly<Record<FeatureId, boolean>> = IMPLEMENTED,
 ): Features {
-  const connected = (id: ConnectionId): boolean =>
-    connections.some((connection) => connection.id === id && connection.status === 'connected');
+  const connected = (need: Need): boolean =>
+    need === 'ai'
+      ? connections.some((connection) => (connection.id === 'copilot' || connection.id === 'bedrock') && connection.status === 'connected')
+      : connections.some((connection) => connection.id === need && connection.status === 'connected');
   return Object.fromEntries(
     FEATURE_IDS.map((id) => [id, implemented[id] && NEEDS[id].every(connected)]),
   ) as unknown as Features;

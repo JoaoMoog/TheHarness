@@ -738,9 +738,11 @@ export interface AiUsage {
 
 /* ---------------------------------------------------------------- conexões */
 
-export type ConnectionId = 'copilot' | 'azure' | 'calendar' | 'folders' | 'teams';
+export type ConnectionId = 'copilot' | 'bedrock' | 'azure' | 'calendar' | 'folders' | 'teams';
 /** As conexões que a pessoa conecta com um botão. */
-export type ConnectableId = 'azure' | 'copilot' | 'calendar';
+export type ConnectableId = 'azure' | 'copilot' | 'bedrock' | 'calendar';
+/** Quem pode ser a IA do app: o GitHub Copilot ou o Claude no AWS Bedrock. */
+export type AiProviderId = 'copilot' | 'bedrock';
 /**
  * `connecting` enquanto o "Conectar" está em andamento; `unavailable` é uma
  * conexão que esta versão do app ainda não oferece.
@@ -748,7 +750,7 @@ export type ConnectableId = 'azure' | 'copilot' | 'calendar';
 export type ConnectionStatus = 'connected' | 'connecting' | 'attention' | 'disconnected' | 'manual' | 'unavailable';
 
 /** Como o app entrou. */
-export type ConnectionMethod = 'az' | 'pat' | 'gh' | 'device' | 'token' | 'github' | 'm365' | 'm365-code';
+export type ConnectionMethod = 'az' | 'pat' | 'gh' | 'device' | 'token' | 'github' | 'm365' | 'm365-code' | 'aws-profile' | 'aws-keys' | 'aws-api-key';
 
 /** Em que ponto está o "Conectar", quando a pessoa tem algo para ver ou fazer. */
 export type ConnectionStep =
@@ -794,6 +796,12 @@ export type ConnectionProblemKind =
   | 'm365-login-again'
   /** O login não terminou (fechado, recusado, demorou demais). */
   | 'm365-login-failed'
+  /** AWS: nenhuma credencial achada, ou a que foi achada não entra (perfil, chaves ou chave do Bedrock). */
+  | 'aws-credentials'
+  /** AWS: a conta entrou, mas não pode usar aquele modelo do Bedrock (acesso ao modelo ou permissão do IAM). */
+  | 'bedrock-no-access'
+  /** AWS: a região ou o modelo escolhido não existe no Bedrock. */
+  | 'bedrock-model'
   | 'unexpected';
 
 export interface Connection {

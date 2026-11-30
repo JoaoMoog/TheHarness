@@ -1,11 +1,15 @@
-import { CalendarDays, Copy, Folder, MessagesSquare, Plug, RefreshCw, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
+import { CalendarDays, Cloud, Copy, Folder, MessagesSquare, Plug, RefreshCw, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { ENVIRONMENT_ORDER } from '@shared/domain';
 import type { ConnectableId, Connection, ConnectionId, ConnectionStatus, RepositoryDef, SystemDef } from '@shared/domain';
 import { timeAgo } from '@shared/format/dates';
+import { activeAi, isAiProvider } from '@shared/rules/ai-provider';
 import { variableValue } from '@shared/rules/variables';
+
+/** Em Administração: qual das IAs o app usa quando as duas estão conectadas. */
+const AI_CHOICE = 'IA_PROVEDOR';
 import { Button, Code, Disclosure, Field, Panel, Pill, ScreenHeader, Select, Switch, TextInput, cx } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { useApp } from '@/lib/app';
@@ -16,6 +20,7 @@ import { Table, TableBody, TableHeader, TableRow } from '@/components/ui/table';
 
 const ICON: Record<ConnectionId, LucideIcon> = {
   copilot: Sparkles,
+  bedrock: Cloud,
   azure: Plug,
   calendar: CalendarDays,
   folders: Folder,
@@ -245,9 +250,33 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
   const [org, setOrg] = useState(() => variableValue(snapshot.variables, 'AZURE_DEVOPS_ORG') ?? '');
   const clientIdId = useId();
   const [clientId, setClientId] = useState(() => variableValue(snapshot.variables, 'M365_CLIENT_ID') ?? '');
+  const regionId = useId();
+  const [region, setRegion] = useState(() => variableValue(snapshot.variables, 'AWS_REGION') ?? '');
+  const profileId = useId();
+  const [profile, setProfile] = useState(() => variableValue(snapshot.variables, 'AWS_PROFILE') ?? '');
+  const modelId = useId();
+  const [model, setModel] = useState(() => variableValue(snapshot.variables, 'BEDROCK_MODELO') ?? '');
+  const apiKeyId = useId();
+  const [apiKey, setApiKey] = useState('');
   const name = t.connections.name[connection.id];
   const isAzure = connection.id === 'azure';
   const isCalendar = connection.id === 'calendar';
+  const isBedrock = connection.id === 'bedrock';
+  const isAi = isAiProvider(connection.id);
+  // Com as duas IAs conectadas, só uma trabalha: a que o app usa agora.
+  const inUse = activeAi(snapshot);
+  const otherAi = connection.id === 'copilot' ? 'bedrock' : 'copilot';
+  const otherConnected = snapshot.connections.some((candidate) => candidate.id === otherAi && candidate.status === 'connected');
+
+  async function connectBedrock(): Promise<void> {
+    // A chave vai cifrada para o app de computador antes de entrar; ela nunca volta para a tela.
+    if (apiKey.trim() && api.setSecret) {
+      await api.setSecret('AWS_BEARER_TOKEN_BEDROCK', apiKey.trim());
+      setApiKey('');
+      notify(t.connections.awsApiKeyKept);
+    }
+    await api.connect('bedrock', { region, profile, model });
+  }
 
   async function run(kind: 'connect' | 'test' | 'disconnect', work: () => Promise<void>): Promise<void> {
     setBusy(kind);
@@ -261,7 +290,8 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
   async function test(): Promise<void> {
     await run('test', () => api.testConnection(connection.id));
     const after = api.getSnapshot().connections.find((candidate) => candidate.id === connection.id);
-    if (after?.status === 'connected') notify(connection.id === 'copilot' ? t.connections.testAiOk : t.connections.testOk(name));
+    if (after?.status === 'connected')
+      notify(connection.id === 'copilot' ? t.connections.testAiOk : isBedrock ? t.connections.testBedrockOk : t.connections.testOk(name));
   }
 
   const lines: string[] = [];
@@ -270,7 +300,8 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
       lines.push(`${t.connections.connectedAs(connection.account)}${connection.method ? ` ${t.connections.method[connection.method]}` : ''}`);
     }
     if (connection.detail) lines.push(connection.detail);
-    if (connection.id === 'copilot' && snapshot.aiUsage.used > 0) lines.push(t.connections.usedThisMonth(snapshot.aiUsage.used));
+    if (isAi && otherConnected) lines.push(inUse === connection.id ? t.connections.aiInUse : t.connections.aiNotInUse(t.connections.name[otherAi]));
+    if (isAi && inUse === connection.id && snapshot.aiUsage.used > 0) lines.push(t.connections.usedThisMonth(snapshot.aiUsage.used));
     if (isCalendar) lines.push(t.connections.calendarReadOnly);
     if (connection.checkedAt) lines.push(t.connections.checked(timeAgo(connection.checkedAt, now)));
   }
@@ -291,7 +322,7 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
           ))}
         </div>
         {/* Com a IA lá, o próximo passo é deixar que ela trabalhe sozinha. */}
-        {connection.id === 'copilot' && !snapshot.settings.automatic ? (
+        {isAi && inUse === connection.id && !snapshot.settings.automatic ? (
           <div className="flex flex-col items-start gap-2 rounded-md bg-accent p-3">
             <p className="text-sm text-accent-foreground">{t.connections.automaticOffer}</p>
             <Button
@@ -305,8 +336,17 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
         ) : null}
         <div className="flex flex-wrap gap-2">
           <Button size="sm" busy={busy === 'test'} onClick={() => void test()}>
-            {busy === 'test' ? t.connections.testing : connection.id === 'copilot' ? t.connections.testAi : t.connections.test}
+            {busy === 'test' ? t.connections.testing : isAi ? t.connections.testAi : t.connections.test}
           </Button>
+          {isAi && inUse !== connection.id ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => void api.setVariable(AI_CHOICE, connection.id).then(() => notify(t.connections.usingAi(name)))}
+            >
+              {t.connections.useThisAi}
+            </Button>
+          ) : null}
           {isAzure ? (
             <Button size="sm" variant="ghost" onClick={() => void api.connect('azure')}>
               {t.connections.addSystems}
@@ -334,7 +374,9 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
         className="flex flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
-          void run('connect', () => api.connect(connection.id, isAzure ? { org } : isCalendar ? { clientId } : undefined));
+          void run('connect', () =>
+            isBedrock ? connectBedrock() : api.connect(connection.id, isAzure ? { org } : isCalendar ? { clientId } : undefined),
+          );
         }}
       >
         <Problem connection={connection} />
@@ -349,6 +391,52 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
               onChange={(event) => setOrg(event.target.value)}
             />
           </Field>
+        ) : null}
+        {isBedrock ? (
+          <>
+            <Field label={t.connections.awsRegion} hint={t.connections.awsRegionHint} htmlFor={regionId}>
+              <TextInput
+                id={regionId}
+                value={region}
+                placeholder="us-east-1"
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(event) => setRegion(event.target.value)}
+              />
+            </Field>
+            <Field label={t.connections.awsProfile} hint={t.connections.awsProfileHint} htmlFor={profileId}>
+              <TextInput
+                id={profileId}
+                value={profile}
+                placeholder="empresa-dev"
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(event) => setProfile(event.target.value)}
+              />
+            </Field>
+            {api.setSecret ? (
+              <Field label={t.connections.awsApiKey} hint={t.connections.awsApiKeyHint} htmlFor={apiKeyId}>
+                <TextInput
+                  id={apiKeyId}
+                  type="password"
+                  value={apiKey}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={(event) => setApiKey(event.target.value)}
+                />
+              </Field>
+            ) : null}
+            <Field label={t.connections.bedrockModel} hint={t.connections.bedrockModelHint} htmlFor={modelId}>
+              <TextInput
+                id={modelId}
+                value={model}
+                placeholder="anthropic.claude-opus-5-5"
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(event) => setModel(event.target.value)}
+              />
+            </Field>
+          </>
         ) : null}
         {isCalendar ? (
           <Field label={t.connections.clientId} hint={t.connections.clientIdHint} htmlFor={clientIdId}>
@@ -691,10 +779,10 @@ function SystemCard({ system }: { system: SystemDef }): ReactNode {
 }
 
 const isConnectable = (connection: Connection): connection is Connection & { id: ConnectableId } =>
-  connection.id === 'azure' || connection.id === 'copilot' || connection.id === 'calendar';
+  connection.id === 'azure' || connection.id === 'copilot' || connection.id === 'bedrock' || connection.id === 'calendar';
 
 /** A ordem em que os cartões aparecem: o que conectar primeiro vem primeiro. */
-const ORDER: readonly ConnectionId[] = ['azure', 'copilot', 'calendar', 'folders', 'teams'];
+const ORDER: readonly ConnectionId[] = ['azure', 'copilot', 'bedrock', 'calendar', 'folders', 'teams'];
 
 export function ConnectionsScreen(): ReactNode {
   const { snapshot, features } = useApp();

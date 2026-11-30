@@ -1,0 +1,333 @@
+import { realpath } from 'node:fs/promises';
+import Anthropic from '@anthropic-ai/sdk';
+import { AnthropicBedrockMantle } from '@anthropic-ai/bedrock-sdk';
+import type { ConnectionMethod } from '@shared/domain';
+import { ConnectError, PrevalidationError, isAbort } from '@shared/engine/services';
+import type { AiService, AiSignIn, PrevalidationInput } from '@shared/engine/services';
+import { readPrevalidationAnswer } from '@shared/rules/prevalidation';
+import { CODE_TOOLS, createCodeTools } from './code-tools';
+import { CONVERSATION_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, conversationPrompt, organizePrompt, prevalidationPrompt } from './prompts';
+
+/**
+ * O Claude no AWS Bedrock (o endpoint bedrock-mantle, com a mesma API de
+ * mensagens da Anthropic), como a segunda IA do app. Faz o mesmo que o
+ * Copilot: organizar um pedido, ler uma resposta da Conversa e pré-validar
+ * uma tarefa lendo o código, só lendo.
+ *
+ * A entrada, nesta ordem: a chave do Bedrock guardada (cifrada) pelo app; as
+ * chaves de acesso do IAM guardadas pelo app; o perfil do AWS CLI escolhido
+ * (inclusive de login único); e, sem nada disso, o que a AWS já usa neste
+ * computador. Os pedidos passam pela mesma sessão de rede do resto do app,
+ * que segue o proxy e os certificados que o Windows conhece.
+ *
+ * Os créditos seguem a mesma conta do Copilot (1 crédito = US$ 0,01), com o
+ * preço por milhão de tokens de cada modelo; é uma estimativa, para o limite
+ * do dia funcionar igual com as duas IAs.
+ */
+
+export interface BedrockSettings {
+  region: string;
+  model: string;
+  profile?: string;
+  apiKey?: string;
+  accessKeyId?: string;
+  secretAccessKey?: string;
+  sessionToken?: string;
+}
+
+/** A parte do cliente da Anthropic que o app usa; os testes passam uma de mentira. */
+export interface MessagesLike {
+  create(body: Record<string, unknown>, options?: { signal?: AbortSignal; timeout?: number }): Promise<MessageLike>;
+}
+
+export interface MessageLike {
+  model?: string;
+  stop_reason: string | null;
+  content: Array<{ type: string; text?: string; id?: string; name?: string; input?: unknown }>;
+  usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null };
+}
+
+export type BedrockClientMaker = (settings: BedrockSettings) => MessagesLike;
+
+export interface BedrockOptions {
+  settings(): BedrockSettings;
+  /** O fetch da sessão de rede do app (o proxy e os certificados do Windows). */
+  fetch?: typeof fetch;
+  makeClient?: BedrockClientMaker;
+  /** Fica sabendo o que aconteceu, para o diagnóstico. Nunca uma chave, o que foi perguntado ou o que a IA leu. */
+  note?: (what: string, detail?: Record<string, unknown>) => void;
+}
+
+export const DEFAULT_BEDROCK_MODEL = 'anthropic.claude-opus-5-5';
+
+const TEST_TIMEOUT_MS = 90_000;
+const ORGANIZE_TIMEOUT_MS = 100_000;
+/** Cada passo da leitura do código; a leitura toda tem o limite de seis minutos do app. */
+const STEP_TIMEOUT_MS = 180_000;
+/** Quantas vezes a IA pode pedir uma ferramenta numa pré-validação. */
+const MAX_TURNS = 40;
+
+/** Preço de cada modelo no Bedrock, em US$ por milhão de tokens (entrada, saída). */
+const PRICES: ReadonlyArray<[RegExp, number, number]> = [
+  [/opus-5-5/, 4, 20],
+  [/opus-(5|4-[5-8])/, 5, 25],
+  [/sonnet/, 2, 10],
+  [/haiku-5-5/, 0.1, 0.5],
+  [/haiku/, 1, 5],
+  [/fable|mythos/, 10, 50],
+];
+
+/** Quanto custou uma resposta, em créditos (centavos de dólar). */
+export function creditsOf(model: string, usage: MessageLike['usage']): number {
+  const [, input, output] = PRICES.find(([pattern]) => pattern.test(model)) ?? [/./, 5, 25];
+  const fresh = usage?.input_tokens ?? 0;
+  const read = usage?.cache_read_input_tokens ?? 0;
+  const written = usage?.cache_creation_input_tokens ?? 0;
+  const dollars = ((fresh + read * 0.1 + written * 1.25) * input + (usage?.output_tokens ?? 0) * output) / 1e6;
+  return dollars * 100;
+}
+
+/** O esforço só vai para os modelos que o aceitam; os mais antigos recusariam o pedido. */
+const takesEffort = (model: string): boolean => /(opus|sonnet|haiku)-5|fable|mythos|opus-4-[678]|sonnet-4-6/.test(model);
+
+/** Como o app entrou na AWS, nas palavras dele. */
+export function methodOf(settings: BedrockSettings): ConnectionMethod {
+  if (settings.apiKey) return 'aws-api-key';
+  if (settings.accessKeyId && settings.secretAccessKey) return 'aws-keys';
+  return 'aws-profile';
+}
+
+/** O que deu errado, do jeito que é dito à pessoa: a entrada na AWS, o acesso ao modelo, a rede. */
+export function bedrockProblem(error: unknown): ConnectError {
+  if (error instanceof ConnectError) return error;
+  const message = String((error as Error)?.message ?? error).slice(0, 300);
+  const status = (error as { status?: number } | null)?.status;
+  const name = String((error as { name?: string } | null)?.name ?? '');
+  if (error instanceof Anthropic.APIConnectionError && !(error instanceof Anthropic.APIConnectionTimeoutError)) return new ConnectError('offline', message);
+  if (status === 401) return new ConnectError('aws-credentials', message);
+  if (status === 403) {
+    // Uma assinatura que não confere é a entrada; o resto é acesso ao modelo (o IAM ou o acesso no Bedrock).
+    if (/signature|security token|credential|expired/i.test(message)) return new ConnectError('aws-credentials', message);
+    return new ConnectError('bedrock-no-access', message);
+  }
+  if (status === 404 || (status === 400 && /model/i.test(message))) return new ConnectError('bedrock-model', message);
+  if (/CredentialsProviderError|Could not load credentials|credential|SSO|token (has )?expired|profile/i.test(`${name} ${message}`)) {
+    return new ConnectError('aws-credentials', message);
+  }
+  if (/ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|network|proxy|certificate|socket|fetch failed/i.test(message)) return new ConnectError('offline', message);
+  return new ConnectError('unexpected', message);
+}
+
+/** O cliente de verdade: o Claude in Amazon Bedrock, com a região e a entrada de agora. */
+export function makeMantleClient(settings: BedrockSettings, fetchHere?: typeof fetch): MessagesLike {
+  const client = new AnthropicBedrockMantle({
+    awsRegion: settings.region,
+    ...(settings.apiKey ? { apiKey: settings.apiKey } : {}),
+    ...(settings.accessKeyId && settings.secretAccessKey
+      ? { awsAccessKey: settings.accessKeyId, awsSecretAccessKey: settings.secretAccessKey, awsSessionToken: settings.sessionToken ?? null }
+      : {}),
+    ...(settings.profile ? { awsProfile: settings.profile } : {}),
+    ...(fetchHere ? { fetch: fetchHere as never } : {}),
+    maxRetries: 2,
+  });
+  return client.messages as unknown as MessagesLike;
+}
+
+const stopped = (): Error => Object.assign(new Error('stopped'), { name: 'AbortError' });
+
+/** O texto de uma resposta, juntando os blocos de texto. */
+const textOf = (message: MessageLike): string =>
+  message.content
+    .filter((block) => block.type === 'text')
+    .map((block) => block.text ?? '')
+    .join('');
+
+/** "anthropic.claude-opus-5-5" vira "Claude Opus 5.5". */
+export function modelName(model: string): string {
+  const match = /claude-([a-z]+)-(\d+)(?:-(\d+))?/.exec(model);
+  if (!match) return model;
+  const [, family = '', major, minor] = match;
+  return `Claude ${family.charAt(0).toUpperCase()}${family.slice(1)} ${major}${minor ? `.${minor}` : ''}`;
+}
+
+export function createBedrockService(options: BedrockOptions): AiService {
+  const note = options.note ?? (() => undefined);
+  const make = options.makeClient ?? ((settings) => makeMantleClient(settings, options.fetch));
+
+  /** As configurações de agora, com o modelo de cada pedido quando ele diz um. */
+  const current = (model?: string): BedrockSettings => {
+    const settings = options.settings();
+    const chosen = model && model !== 'auto' ? model : settings.model || DEFAULT_BEDROCK_MODEL;
+    return { ...settings, model: chosen };
+  };
+
+  /** Uma pergunta sem ferramentas, com resposta estrita: o teste, o organizador e a Conversa. */
+  async function strict(
+    ask: { prompt: string; schema: unknown; model?: string; what: string; timeout: number; maxTokens: number },
+    signal: AbortSignal,
+  ): Promise<{ answer: string; credits: number; model: string }> {
+    if (signal.aborted) throw stopped();
+    const settings = current(ask.model);
+    const client = make(settings);
+    try {
+      const message = await client.create(
+        {
+          model: settings.model,
+          max_tokens: ask.maxTokens,
+          messages: [{ role: 'user', content: ask.prompt }],
+          output_config: { format: { type: 'json_schema', schema: ask.schema }, ...(takesEffort(settings.model) ? { effort: 'low' } : {}) },
+        },
+        { signal, timeout: ask.timeout },
+      );
+      if (signal.aborted) throw stopped();
+      const credits = creditsOf(settings.model, message.usage);
+      if (message.stop_reason === 'refusal') throw new ConnectError('unexpected', 'the model declined to answer');
+      // O que foi perguntado e respondido fica fora do diagnóstico.
+      note(`bedrock ${ask.what}`, { model: settings.model, credits: Math.round(credits * 100) / 100 });
+      return { answer: textOf(message), credits, model: settings.model };
+    } catch (error) {
+      if (signal.aborted || isAbort(error)) throw stopped();
+      const problem = bedrockProblem(error);
+      note(`bedrock ${ask.what} failed`, { kind: problem.kind, message: problem.detail ?? '' });
+      throw problem;
+    }
+  }
+
+  async function test(): Promise<{ model: string; credits: number }> {
+    const asked = await strict(
+      {
+        prompt: 'Teste de conexão. Responda apenas com {"ok": true}.',
+        schema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'], additionalProperties: false },
+        what: 'test',
+        timeout: TEST_TIMEOUT_MS,
+        maxTokens: 1024,
+      },
+      AbortSignal.timeout(TEST_TIMEOUT_MS),
+    );
+    if (!/"ok"\s*:\s*true/.test(asked.answer)) throw new ConnectError('unexpected', 'the answer was not the one asked for');
+    return { model: asked.model, credits: asked.credits };
+  }
+
+  return {
+    async signIn({ step, signal }): Promise<AiSignIn> {
+      step({ kind: 'starting' });
+      if (signal.aborted) throw stopped();
+      const settings = current();
+      const answered = await test();
+      if (signal.aborted) throw stopped();
+      return {
+        account: settings.profile ? `${settings.profile} (${settings.region})` : settings.region,
+        method: methodOf(settings),
+        detail: `${modelName(answered.model)} · ${settings.region}`,
+      };
+    },
+
+    test,
+
+    async organize(input, signal) {
+      const asked = await strict(
+        { prompt: organizePrompt(input), schema: ORGANIZE_SCHEMA, model: input.model, what: 'organized a request', timeout: ORGANIZE_TIMEOUT_MS, maxTokens: 8000 },
+        signal,
+      );
+      return { answer: asked.answer, credits: asked.credits, model: asked.model };
+    },
+
+    async interpretAnswer(input, signal) {
+      const asked = await strict(
+        { prompt: conversationPrompt(input), schema: CONVERSATION_SCHEMA, model: input.model, what: 'read an answer of the Conversa', timeout: ORGANIZE_TIMEOUT_MS, maxTokens: 8000 },
+        signal,
+      );
+      return { answer: asked.answer, credits: asked.credits, model: asked.model };
+    },
+
+    async prevalidate(input: PrevalidationInput, progress, signal) {
+      if (signal.aborted) throw stopped();
+      const roots: string[] = [];
+      for (const repository of input.repositories) {
+        const real = await realpath(repository.path).catch(() => null);
+        if (!real) throw new PrevalidationError('no-code', repository.name);
+        roots.push(real);
+      }
+      if (roots.length === 0) throw new PrevalidationError('no-code');
+
+      const settings = current(input.model);
+      const client = make(settings);
+      const tools = await createCodeTools(roots, { signal });
+      const names = input.repositories.map((repository) => repository.name);
+      const messages: Array<Record<string, unknown>> = [{ role: 'user', content: prevalidationPrompt(input) }];
+      let credits = 0;
+
+      try {
+        for (let turn = 0; turn < MAX_TURNS; turn++) {
+          if (signal.aborted) throw stopped();
+          const message = await client.create(
+            {
+              model: settings.model,
+              max_tokens: 16000,
+              // O que já foi lido fica em cache entre um passo e outro: cada passo só paga o que é novo.
+              cache_control: { type: 'ephemeral' },
+              system:
+                'Você só tem três ferramentas, todas de leitura: view, grep e glob. Use-as para ler o código antes de responder. Quando terminar de ler, responda só com o JSON pedido.',
+              tools: CODE_TOOLS,
+              messages,
+              output_config: {
+                format: { type: 'json_schema', schema: PREVALIDATION_SCHEMA },
+                ...(takesEffort(settings.model) ? { effort: 'medium' } : {}),
+              },
+            },
+            { signal, timeout: STEP_TIMEOUT_MS },
+          );
+          credits += creditsOf(settings.model, message.usage);
+          // O teto é da pessoa: passou dele, a leitura para.
+          if (credits > input.maxCredits) throw new PrevalidationError('over-limit', undefined, credits);
+          if (message.stop_reason === 'refusal') throw new PrevalidationError('unreadable-answer', 'declined', credits);
+
+          const calls = message.content.filter((block) => block.type === 'tool_use');
+          if (message.stop_reason !== 'tool_use' || calls.length === 0) {
+            const read = readPrevalidationAnswer(textOf(message), input);
+            if (!read) throw new PrevalidationError('unreadable-answer', undefined, credits);
+            note('bedrock pre-validated a task', { model: settings.model, credits: Math.round(credits * 100) / 100, findings: read.findings.length, turns: turn + 1 });
+            return { ...read, credits, model: settings.model };
+          }
+
+          messages.push({ role: 'assistant', content: message.content });
+          const results = [];
+          for (const call of calls) {
+            const ran = await tools.run(call.name ?? '', call.input);
+            if (ran.path) progress(readingLabel(ran.path, roots, names));
+            else progress('Lendo o código…');
+            if (ran.isError) note('bedrock read refused', { tool: call.name ?? '' });
+            results.push({ type: 'tool_result', tool_use_id: call.id, content: ran.text, ...(ran.isError ? { is_error: true } : {}) });
+          }
+          // Todas as respostas das ferramentas vão juntas, numa mensagem só.
+          messages.push({ role: 'user', content: results });
+        }
+        throw new PrevalidationError('over-limit', 'too many steps', credits);
+      } catch (error) {
+        if (signal.aborted || isAbort(error)) throw stopped();
+        if (error instanceof PrevalidationError) throw error.credits === credits ? error : new PrevalidationError(error.kind, error.detail, credits);
+        const problem = bedrockProblem(error);
+        note('bedrock pre-validation failed', { kind: problem.kind, message: problem.detail ?? '' });
+        if (credits > 0) throw new PrevalidationError(problem.kind === 'offline' ? 'offline' : 'unexpected', problem.detail, credits);
+        throw problem;
+      }
+    },
+
+    async signOut() {
+      // Nada fica aberto: cada pedido entra de novo com o que está guardado.
+    },
+  };
+}
+
+/** "Lendo portal-api/src/Pedidos…": o repositório e o começo do caminho, nunca o caminho completo do computador. */
+function readingLabel(path: string, roots: readonly string[], names: readonly string[]): string {
+  const normal = path.replace(/\\/g, '/');
+  for (const [index, root] of roots.entries()) {
+    const base = root.replace(/\\/g, '/').replace(/\/+$/, '');
+    if (normal === base || normal.startsWith(`${base}/`)) {
+      const inside = normal.slice(base.length + 1).split('/').slice(0, 3).join('/');
+      return `Lendo ${names[index] ?? 'o código'}${inside ? `/${inside}` : ''}…`;
+    }
+  }
+  return 'Lendo o código…';
+}

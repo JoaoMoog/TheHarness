@@ -129,6 +129,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const available = new Set<ConnectionId>([
     ...(services.azure ? (['azure'] as const) : []),
     ...(services.ai ? (['copilot'] as const) : []),
+    ...(services.bedrock ? (['bedrock'] as const) : []),
     ...(services.calendar ? (['calendar'] as const) : []),
     ...(services.repos ? (['folders'] as const) : []),
   ]);

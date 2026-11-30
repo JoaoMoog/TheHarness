@@ -59,6 +59,26 @@ test.describe('conectar com um botão', () => {
     await expect(copilot).toContainText('Conectado como voce-empresa com o código do GitHub', { timeout: 10_000 });
   });
 
+  test('o AWS Bedrock entra com a região e o perfil, e vira a IA do app com um clique', async ({ page }) => {
+    await page.goto('/#conexoes');
+    const bedrock = card(page, 'AWS Bedrock');
+    await expect(bedrock.getByText('Desconectado')).toBeVisible();
+    await bedrock.getByLabel('Região da AWS').fill('sa-east-1');
+    await bedrock.getByLabel('Perfil da AWS (opcional)').fill('empresa-dev');
+    await bedrock.getByRole('button', { name: 'Conectar' }).click();
+    await expect(bedrock).toContainText('Claude Opus 5.5 · us-east-1', { timeout: 10_000 });
+    await expect(bedrock).toContainText('com o perfil da AWS');
+
+    // Com as duas conectadas, só uma trabalha; o Copilot continua até a pessoa escolher.
+    await expect(bedrock).toContainText('Conectado, mas o app está usando o GitHub Copilot.');
+    await bedrock.getByRole('button', { name: 'Usar esta IA' }).click();
+    await expect(page.getByRole('status')).toContainText('Agora o app usa o AWS Bedrock.');
+    await expect(bedrock).toContainText('É a IA que o app está usando.');
+    await expect(card(page, 'GitHub Copilot')).toContainText('Conectado, mas o app está usando o AWS Bedrock.');
+    await bedrock.getByRole('button', { name: 'Testar IA' }).click();
+    await expect(page.getByRole('status')).toContainText('O Claude no Bedrock respondeu.');
+  });
+
   test("o calendário do Microsoft 365 faz login com o aplicativo da TI, pelo navegador ou com um código", async ({ page }) => {
     await page.goto('/#conexoes');
     const calendar = card(page, 'Microsoft 365');
@@ -103,7 +123,7 @@ test.describe('Ajustes › Administração', () => {
     await page.goto('/#ajustes');
     await page.getByRole('tab', { name: 'Administração' }).click();
     const panel = page.getByRole('tabpanel', { name: 'Administração' });
-    await expect(panel.getByRole('heading', { level: 2 })).toHaveText(['Variáveis', 'Azure DevOps', 'Repositórios', 'GitHub Copilot', 'Microsoft 365', 'IA local', 'Rede']);
+    await expect(panel.getByRole('heading', { level: 2 })).toHaveText(['Variáveis', 'Azure DevOps', 'Repositórios', 'Inteligência artificial', 'GitHub Copilot', 'AWS Bedrock', 'Microsoft 365', 'IA local', 'Rede']);
 
     const org = panel.getByRole('textbox', { name: /Endereço da organização/ });
     await expect(org).toHaveValue('https://dev.azure.com/empresa');

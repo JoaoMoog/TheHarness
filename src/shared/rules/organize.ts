@@ -9,7 +9,7 @@ import { WEEKDAY_NAMES, dueFromText, priorityFromText } from './due';
 import { plainWords } from './naming';
 import { suggestTitle } from './request';
 import { dayOf } from './usage';
-import { variableValue } from './variables';
+import { modelFor } from './ai-provider';
 
 /**
  * Transformar um pedido em tarefa: o que se diz à IA, como o que ela responde é
@@ -67,7 +67,7 @@ export function organizeInputOf(snapshot: Snapshot, item: InboxItem, now: Date, 
     notes: notes.map((note) => ({ id: note.id, text: note.text, label: noteLabel(note) })),
     // Fatos da mensagem de outra pessoa só são guardados quando a pessoa permite.
     remember: snapshot.settings.learnAlone && snapshot.settings.learnFromMessages,
-    model: variableValue(snapshot.variables, 'COPILOT_MODELO') ?? 'auto',
+    model: modelFor(snapshot),
   };
 }
 

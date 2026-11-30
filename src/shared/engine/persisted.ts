@@ -56,7 +56,7 @@ export const STATE_VERSION = 5;
 
 /** O que fica guardado de uma conexão: nunca um segredo, só o que a tela mostra sobre ela. */
 export interface KeptConnection {
-  id: Extract<ConnectionId, 'azure' | 'copilot' | 'calendar' | 'folders'>;
+  id: Extract<ConnectionId, 'azure' | 'copilot' | 'bedrock' | 'calendar' | 'folders'>;
   connected: boolean;
   account?: string;
   method?: ConnectionMethod;
@@ -534,8 +534,8 @@ function azureProject(value: unknown): AzureProject[] {
   ];
 }
 
-const METHODS: readonly ConnectionMethod[] = ['az', 'pat', 'gh', 'device', 'token', 'github', 'm365', 'm365-code'];
-const KEPT_CONNECTIONS = ['azure', 'copilot', 'calendar', 'folders'] as const;
+const METHODS: readonly ConnectionMethod[] = ['az', 'pat', 'gh', 'device', 'token', 'github', 'm365', 'm365-code', 'aws-profile', 'aws-keys', 'aws-api-key'];
+const KEPT_CONNECTIONS = ['azure', 'copilot', 'bedrock', 'calendar', 'folders'] as const;
 
 function keptConnection(value: unknown): KeptConnection[] {
   if (!isRecord(value)) return [];
@@ -770,6 +770,7 @@ function automaticUsage(value: unknown): AiUsage['automatic'] {
 /** Enquanto as conexões não existem, é isto que o app diz sobre cada uma delas. */
 export const LOCAL_CONNECTIONS: Connection[] = [
   { id: 'copilot', status: 'unavailable', detail: '' },
+  { id: 'bedrock', status: 'unavailable', detail: '' },
   { id: 'azure', status: 'unavailable', detail: '' },
   { id: 'calendar', status: 'unavailable', detail: '' },
   { id: 'folders', status: 'unavailable', detail: '' },
@@ -858,7 +859,7 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     brainStats: statsOf(snapshot.brain),
     azureProjects: snapshot.azureProjects,
     connections: snapshot.connections.flatMap((connection): KeptConnection[] =>
-      connection.id === 'azure' || connection.id === 'copilot' || connection.id === 'calendar' || connection.id === 'folders'
+      connection.id === 'azure' || connection.id === 'copilot' || connection.id === 'bedrock' || connection.id === 'calendar' || connection.id === 'folders'
         ? connection.status === 'unavailable'
           ? []
           : [

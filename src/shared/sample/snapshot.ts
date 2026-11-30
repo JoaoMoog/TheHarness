@@ -923,6 +923,7 @@ export function buildSampleSnapshot(now: Date): Snapshot {
     aiUsage: { used: 312, allowance: 1900 },
     connections: [
       { id: 'copilot', status: 'connected', account: 'voce-empresa', method: 'gh', detail: 'Plano Business', checkedAt: minutesAgo(now, 50) },
+      { id: 'bedrock', status: 'disconnected', detail: '' },
       {
         id: 'azure',
         status: 'connected',
