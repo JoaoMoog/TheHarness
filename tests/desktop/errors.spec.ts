@@ -35,7 +35,7 @@ test('um erro que ninguém capturou é registrado e avisado, e o app continua fu
 
   // Avisado com palavras simples, no alto da tela.
   const notice = window.getByRole('alert');
-  await expect(notice).toContainText('Aconteceu um erro inesperado dentro do Harness.');
+  await expect(notice).toContainText('Aconteceu um erro inesperado dentro do mharness.');
   // Registrado onde um problema pode ser investigado depois.
   await expect.poll(() => errorLog(dataDir)).toContain('thrown at nobody, by a test');
   expect(launched.said()).toContain('harness: unexpected error (uncaught exception)');

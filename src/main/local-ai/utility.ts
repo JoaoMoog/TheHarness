@@ -18,7 +18,7 @@ export function localAiWorkerPath(): string {
 
 export function forkLocalAi(options: { threads?: number; onOutput?: (text: string) => void } = {}): WorkerHandle {
   const child = utilityProcess.fork(localAiWorkerPath(), [`--threads=${options.threads ?? halfTheCores()}`], {
-    serviceName: 'Harness IA local',
+    serviceName: 'mharness IA local',
     stdio: 'pipe',
     // O mesmo ambiente limpo do motor do Copilot: sem tokens, nada que mude o jeito como ele inicia.
     env: engineEnv(process.env),

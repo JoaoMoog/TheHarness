@@ -54,7 +54,7 @@ export const VARIABLES: readonly VariableDef[] = [
   // A voz do Amazon Polly que lê as perguntas do check-in, com a mesma entrada na AWS; a região, se for outra.
   { name: 'POLLY_VOZ', group: 'aws', kind: 'text', secret: false, fallback: 'Camila' },
   { name: 'POLLY_REGIAO', group: 'aws', kind: 'region', secret: false, example: 'us-east-1' },
-  // O app que a TI da empresa registrou para o Harness ler o calendário. O diretório é o de AZURE_TENANT_ID.
+  // O app que a TI da empresa registrou para o mharness ler o calendário. O diretório é o de AZURE_TENANT_ID.
   { name: 'M365_CLIENT_ID', group: 'microsoft', kind: 'guid', secret: false, example: '00000000-0000-0000-0000-000000000000' },
   // Os arquivos de modelo da IA local, onde a equipe de TI os deixou (usados como estão, sem cópia).
   { name: 'IA_LOCAL_MODELO', group: 'local-ai', kind: 'file', secret: false, example: 'C:\\modelos\\Qwen3.5-4B-Q4_K_M.gguf' },
@@ -174,7 +174,7 @@ export function checkVariable(name: string, raw: string): { value: string } | { 
   }
 }
 
-const HEADER = '# Harness: configuração de conexão (sem tokens)';
+const HEADER = '# mharness: configuração de conexão (sem tokens)';
 
 /**
  * A configuração para passar a um colega: só as variáveis que não são segredo

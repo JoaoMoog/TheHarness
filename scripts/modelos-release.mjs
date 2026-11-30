@@ -83,7 +83,7 @@ const purpose = { search: 'Busca por sentido', gardener: 'IA do jardineiro', voi
 const LICENCE_FILES = { 'Apache-2.0': 'LICENSE-Apache-2.0.txt', MIT: 'LICENSE-MIT-whisper.txt' };
 const licences = [...new Set(catalog.models.map((model) => model.source.license))];
 const readme = [
-  '# IA local do Harness: arquivos conferidos',
+  '# IA local do mharness: arquivos conferidos',
   '',
   'Cópia dos arquivos da IA local, para redes em que o huggingface.co é bloqueado.',
   'Cada arquivo foi baixado do huggingface.co na revisão fixada, e conferido pela impressão digital (sha256).',
@@ -91,7 +91,7 @@ const readme = [
   '## Como usar',
   '',
   '1. Baixe os arquivos do que você quer usar. Do modelo dividido em partes, baixe todas.',
-  '2. No Harness, em Ajustes › Geral › IA local, clique em "Escolher arquivos" e marque todos de uma vez.',
+  '2. No mharness, em Ajustes › Geral › IA local, clique em "Escolher arquivos" e marque todos de uma vez.',
   '3. O app reconhece cada arquivo pelo conteúdo, confere, junta as partes e guarda.',
   '',
   '## Arquivos',

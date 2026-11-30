@@ -1,4 +1,8 @@
-# Harness
+# mharness
+
+Antes chamado **Harness**. Desde a 0.13.0, o nome é mharness. A pasta de dados
+continua a mesma (`%LOCALAPPDATA%\Harness`), e instalar por cima da versão
+anterior mantém tudo.
 
 Uma mesa de controle para quem toca várias tarefas ao mesmo tempo: anota o que
 foi pedido, mostra onde cada tarefa parou, ajuda a subir para Desenvolvimento,
@@ -34,7 +38,8 @@ O app está sendo feito em rodadas pequenas, cada uma para você testar.
 | 11 · Teste de voz (0.10.1) | A voz entende o que você fala, no próprio computador (Whisper), sem mandar o áudio para fora. Em Ajustes: Testar, Testar microfone, Prova da voz e Ouvir. É o primeiro passo da Conversa | para testar |
 | 12 · Conversa (0.11.0) | Um agente que pergunta sobre o dia, os cards e as tarefas, só quando você chama; você responde falando ou digitando, e ele atualiza tudo, com o GitHub Copilot e com Desfazer em cada coisa. Sai o "Anotar onde parei" | para testar |
 | 13 · Check-in (0.12.0) | A Conversa vira **Check-in**, que fala como um Product Owner: você conta as tarefas novas, ele cria cada uma e pergunta o que falta. Sai o "Pegar mensagem" (copie e cole, ou conte no check-in). Voz neural que lê as perguntas sem soar robótica, barra de título própria e ícone novo | para testar |
-| Depois | Branches, pipelines, subidas, homologação, VS Code | a fazer |
+| 14 · mharness (0.13.0) | Novo nome. AWS Bedrock ao lado do Copilot; clonar repositórios do Azure; agentes "Validar com IA" e "Pode iniciar"; subida para dev e homologação; Subida para produção só com os commits das tarefas; voz do Polly. Instalador publicado em Releases, pronto para ser assinado | para testar |
+| Depois | VS Code | a fazer |
 
 O app instalado trabalha com **os seus dados**, guardados no seu computador. Ele
 só fala com o Azure DevOps, com o GitHub Copilot e com o Microsoft 365 depois que
@@ -50,14 +55,45 @@ dessas telas está no protótipo, com dados de exemplo.
 
 Não precisa compilar nada nem ser administrador.
 
-1. No GitHub, abra **Actions → windows** e entre na execução mais recente (o
-   instalador sai mesmo quando algum teste falha).
-2. No fim da página, em **Artifacts**, baixe **Harness-Windows** e abra o `.zip`.
-3. Rode o `Harness-Setup-….exe`. O instalador não é assinado, então o Windows
-   mostra "O Windows protegeu o computador": clique em **Mais informações** e
-   depois em **Executar assim mesmo**.
+1. No GitHub, abra **Releases** e baixe o `mharness-Setup-….exe` da versão mais
+   nova. Para uma versão de teste entre duas versões: **Actions → windows**, a
+   execução mais recente, e em **Artifacts** baixe **mharness-Windows**.
+2. Rode o instalador. Enquanto ele não for assinado, o Windows mostra "O Windows
+   protegeu o computador": clique em **Mais informações** e depois em
+   **Executar assim mesmo**.
 
-Instalar por cima de uma versão anterior mantém os seus dados.
+Instalar por cima de uma versão anterior (do Harness também) mantém os seus dados.
+
+### Publicar uma versão
+
+1. Suba a `version` no `package.json` (e no `package-lock.json`).
+2. Crie a etiqueta e envie: `git tag v0.13.0 && git push origin v0.13.0`.
+3. O workflow **windows** monta o instalador, assina quando há certificado e o
+   publica em **Releases**, com o SHA-256 nas notas.
+
+### Assinatura do instalador
+
+O workflow assina sozinho assim que um certificado estiver configurado no
+GitHub (Settings › Secrets and variables › Actions). Sem certificado, o
+instalador sai sem assinatura, como antes. O passo "Is the installer signed?"
+mostra o resultado.
+
+- **Azure Artifact Signing** (antes Trusted Signing). Configure:
+  - secrets: `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` e `AZURE_CLIENT_SECRET`, de
+    um app registration com o papel *Artifact Signing Certificate Profile
+    Signer* na conta de assinatura;
+  - variables: `SIGNING_ENDPOINT` (por exemplo
+    `https://eus.codesigning.azure.net`), `SIGNING_ACCOUNT` (o nome da conta),
+    `SIGNING_PROFILE` (o perfil de certificado) e `SIGNING_PUBLISHER` (o nome
+    que aparece no certificado).
+- **Um arquivo de certificado (.pfx)**: os secrets `WIN_CSC_LINK` (o arquivo
+  em base64) e `WIN_CSC_KEY_PASSWORD`. Certificados OV e EV emitidos desde
+  junho de 2023 ficam num token ou numa nuvem do emissor e não saem como
+  `.pfx`. Esse caminho serve só para um certificado que ainda saia como arquivo.
+
+Assinar tira o "editor desconhecido", mas o SmartScreen ainda pode avisar nas
+primeiras semanas, até o certificado ganhar reputação (isso vale para OV e EV
+desde 2024).
 Se a sua empresa bloquear o instalador, dá para abrir pelo código (veja abaixo).
 
 ## Como usar

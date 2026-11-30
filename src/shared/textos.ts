@@ -41,7 +41,7 @@ const plural = (count: number, one: string, many: string): string => (count === 
 const decimal = (value: number): string => value.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 
 export const t = {
-  appName: 'Harness',
+  appName: 'mharness',
 
   common: {
     cancel: 'Cancelar',
@@ -849,7 +849,7 @@ export const t = {
     org: 'Endereço da organização',
     orgHint: 'Como aparece no navegador: https://dev.azure.com/empresa',
     clientId: 'ID do aplicativo',
-    clientIdHint: 'O ID que a TI cadastrou para o Harness ler o seu calendário (Application ID).',
+    clientIdHint: 'O ID que a TI cadastrou para o mharness ler o seu calendário (Application ID).',
     calendarReadOnly: 'O app só lê o calendário. O nome das reuniões fica neste computador e não vai para a IA.',
     step: {
       starting: 'Começando…',
@@ -920,7 +920,7 @@ export const t = {
       ],
       'm365-app-id-missing': [
         'Falta o ID do aplicativo.',
-        'Cole o ID do aplicativo que a TI cadastrou para o Harness (Application ID, também chamado de client ID).',
+        'Cole o ID do aplicativo que a TI cadastrou para o mharness (Application ID, também chamado de client ID).',
       ],
       'm365-consent': ['A TI ainda não aprovou este aplicativo.', 'Peça à TI a aprovação de administrador. A mensagem abaixo diz o que falta.'],
       'm365-app-unknown': [
@@ -961,15 +961,15 @@ export const t = {
     /** O que mandar para a TI da empresa, nos problemas que só ela pode resolver. `app` é o ID do app que ela registrou. */
     forIt: {
       'm365-consent': (app: string) =>
-        `O aplicativo do Harness (Application ID ${app}) precisa de consentimento de administrador no Microsoft Entra para as permissões delegadas do Microsoft Graph Calendars.ReadBasic (ou Calendars.Read) e offline_access. O login devolveu AADSTS65001.`,
+        `O aplicativo do mharness (Application ID ${app}) precisa de consentimento de administrador no Microsoft Entra para as permissões delegadas do Microsoft Graph Calendars.ReadBasic (ou Calendars.Read) e offline_access. O login devolveu AADSTS65001.`,
       'm365-app-unknown': (app: string) =>
-        `O login devolveu AADSTS700016: o aplicativo ${app} não foi encontrado no diretório. Podem confirmar o Application (client) ID e o Directory (tenant) ID do aplicativo do Harness?`,
+        `O login devolveu AADSTS700016: o aplicativo ${app} não foi encontrado no diretório. Podem confirmar o Application (client) ID e o Directory (tenant) ID do aplicativo do mharness?`,
       'm365-blocked': (app: string) =>
-        `O login no aplicativo ${app} (Harness) devolveu AADSTS53003, de uma regra de acesso condicional. Podem ver se ele pode ser usado neste computador e nesta rede?`,
+        `O login no aplicativo ${app} (mharness) devolveu AADSTS53003, de uma regra de acesso condicional. Podem ver se ele pode ser usado neste computador e nesta rede?`,
       'm365-public-client': (app: string) =>
         `O login devolveu AADSTS7000218. No cadastro do aplicativo ${app}, em Authentication: adicionar a plataforma "Mobile and desktop applications" com o endereço http://localhost e ligar "Allow public client flows".`,
       'm365-no-calendar': (app: string) =>
-        `O aplicativo ${app} (Harness) entrou, mas sem permissão de calendário. Falta a permissão delegada do Microsoft Graph Calendars.ReadBasic (ou Calendars.Read), com consentimento de administrador.`,
+        `O aplicativo ${app} (mharness) entrou, mas sem permissão de calendário. Falta a permissão delegada do Microsoft Graph Calendars.ReadBasic (ou Calendars.Read), com consentimento de administrador.`,
     } satisfies Partial<Record<ConnectionProblemKind, (app: string) => string>>,
     forItTitle: 'Mensagem para a TI',
     copyForIt: 'Copiar mensagem para a TI',
@@ -978,7 +978,7 @@ export const t = {
     diagnosticsDemo: 'No app instalado, este botão guarda o diagnóstico numa pasta, sem tokens e sem o conteúdo.',
     diagnosticsSaved: 'Diagnóstico guardado. A pasta abriu: envie o arquivo conexoes.json.',
     diagnosticsReadme: [
-      'Diagnóstico das conexões do Harness.',
+      'Diagnóstico das conexões do mharness.',
       '',
       'conexoes.json  O que o Azure DevOps, o Azure CLI e o motor do Copilot',
       '               responderam nas últimas tentativas. Não tem tokens. Nomes',
@@ -1041,14 +1041,14 @@ export const t = {
   },
 
   tray: {
-    open: 'Abrir o Harness',
+    open: 'Abrir o mharness',
     capture: 'Anotar pedido',
     quit: 'Sair',
     now: (title: string) => `Agora: ${title}`,
     talk: 'Check-in',
     suggest: 'Por onde começo?',
-    tooltipNow: (title: string) => `Harness · Agora: ${title}`,
-    stillHereTitle: 'O Harness continua aberto',
+    tooltipNow: (title: string) => `mharness · Agora: ${title}`,
+    stillHereTitle: 'O mharness continua aberto',
     stillHere: (captureShortcut: string) =>
       `Ele fica aqui, ao lado do relógio. ${captureShortcut} continua anotando pedidos. Para fechar de vez, clique no ícone com o botão direito e escolha Sair.`,
   },
@@ -1063,13 +1063,13 @@ export const t = {
       'data-unreadable':
         'Não consegui ler seus dados e não achei nenhuma cópia. O app começou vazio. O arquivo antigo foi guardado, sem alteração, na pasta de dados.',
       'data-newer':
-        'Seus dados foram gravados por uma versão mais nova do Harness. Abri só para ler: nada do que você fizer agora será guardado. Instale a versão mais nova para voltar ao normal.',
+        'Seus dados foram gravados por uma versão mais nova do mharness. Abri só para ler: nada do que você fizer agora será guardado. Instale a versão mais nova para voltar ao normal.',
       'data-not-kept':
         'Não estou conseguindo guardar no disco. O que você anotar agora pode não estar aqui amanhã. Confira o espaço livre e se a pasta de dados pode ser escrita.',
       'ai-blocked':
         'O motor da IA não abriu neste computador; pode ser o antivírus ou uma regra da empresa. A pré-validação fica parada até isso ser resolvido.',
       'app-error':
-        'Aconteceu um erro inesperado dentro do Harness. Ele continua aberto, mas a última coisa que você fez pode não ter dado certo: confira e, se precisar, faça de novo. Os detalhes ficaram anotados na pasta do diagnóstico.',
+        'Aconteceu um erro inesperado dentro do mharness. Ele continua aberto, mas a última coisa que você fez pode não ter dado certo: confira e, se precisar, faça de novo. Os detalhes ficaram anotados na pasta do diagnóstico.',
     },
     brainUnreadable: (files: readonly string[]) =>
       `Não consegui ler ${files.length === 1 ? `a nota ${files[0]}` : `${files.length} notas (${files.join(', ')})`} na pasta do Cérebro. Elas ficam como estão até você consertar o cabeçalho ou apagar o arquivo.`,
@@ -1174,7 +1174,7 @@ export const t = {
         'Máximo de créditos de IA que o app gasta sozinho por dia, com o Automático ligado. O que você pede com um clique não conta.',
       GITHUB_HOST: 'Só se a empresa usa o GitHub com domínio próprio (ghe.com).',
       M365_CLIENT_ID:
-        'O ID do aplicativo que a TI cadastrou para o Harness ler o seu calendário (Application ID). O diretório é o mesmo do Azure (AZURE_TENANT_ID); sem ele, vale a sua conta da empresa.',
+        'O ID do aplicativo que a TI cadastrou para o mharness ler o seu calendário (Application ID). O diretório é o mesmo do Azure (AZURE_TENANT_ID); sem ele, vale a sua conta da empresa.',
       IA_LOCAL_MODELO:
         'Só se a TI deixou o modelo numa pasta: o caminho do arquivo .gguf. O app usa o arquivo onde ele está, sem copiar. Sem isto, use "Escolher arquivos" em Ajustes › Geral.',
       IA_LOCAL_BUSCA: 'Como o de cima, para o modelo da busca por sentido.',
@@ -1482,13 +1482,13 @@ export const t = {
     },
     /** A página que o app escreve no topo da pasta do cérebro, para quem abrir a pasta. */
     readme: {
-      title: 'Cérebro do Harness',
-      intro: 'Esta pasta é o segundo cérebro do Harness: o que ele aprendeu com você, com o código e com as mensagens.',
+      title: 'Cérebro do mharness',
+      intro: 'Esta pasta é o segundo cérebro do mharness: o que ele aprendeu com você, com o código e com as mensagens.',
       rules: [
-        'Cada nota é um arquivo `.md` na pasta `notas`. Abra e mude em qualquer editor: o Harness percebe.',
+        'Cada nota é um arquivo `.md` na pasta `notas`. Abra e mude em qualquer editor: o mharness percebe.',
         'Apagar o arquivo apaga a nota.',
         'A pasta `diario` guarda o que o Cérebro aprendeu, juntou, arquivou ou descartou, e por quê.',
-        'Este arquivo é refeito pelo Harness: o que for mudado aqui se perde.',
+        'Este arquivo é refeito pelo mharness: o que for mudado aqui se perde.',
       ],
       active: (count: number) => `Em uso (${count})`,
       everySystem: 'Vale para todos',
@@ -1607,14 +1607,14 @@ export const t = {
     took: (seconds: number) => `Virou texto em ${decimal(seconds)} s.`,
     mic: {
       blocked:
-        'O Windows não deixa o Harness usar o microfone. Libere em Configurações › Privacidade › Microfone, em "Permitir que aplicativos da área de trabalho acessem o microfone". Se a empresa bloqueou, peça à TI.',
+        'O Windows não deixa o mharness usar o microfone. Libere em Configurações › Privacidade › Microfone, em "Permitir que aplicativos da área de trabalho acessem o microfone". Se a empresa bloqueou, peça à TI.',
       missing: 'Nenhum microfone encontrado. Ligue um fone com microfone e tente de novo.',
       busy: 'O microfone não abriu: outro programa pode estar usando (o Teams numa chamada, por exemplo). Feche e tente de novo.',
       other: 'O microfone não abriu. Tente de novo; se repetir, me conte.',
     } satisfies Record<MicProblem, string>,
     problem: {
       'no-model': 'Falta o arquivo da voz. Traga em Ajustes › IA local.',
-      'missing-runtime': 'O motor da voz não abriu neste computador. O antivírus pode ter bloqueado: peça à TI para liberar o Harness.',
+      'missing-runtime': 'O motor da voz não abriu neste computador. O antivírus pode ter bloqueado: peça à TI para liberar o mharness.',
       'no-memory': 'Falta memória livre para a voz. Feche alguns programas e tente de novo.',
       'bad-file': 'O arquivo da voz não abriu. Escolha os arquivos de novo em Ajustes › IA local.',
       crashed: 'A voz parou no meio. Tente de novo; se repetir, me conte.',
@@ -1754,14 +1754,14 @@ export const t = {
       pollyVoice: 'Amazon Polly (a mais natural, pela AWS)',
     listenLooking: 'Procurando as vozes…',
     listenNone:
-      'Nenhuma voz em português no Windows: as perguntas aparecem só escritas. Para ter uma, adicione em Configurações › Hora e idioma › Fala › Adicionar vozes, e abra o Harness de novo.',
+      'Nenhuma voz em português no Windows: as perguntas aparecem só escritas. Para ter uma, adicione em Configurações › Hora e idioma › Fala › Adicionar vozes, e abra o mharness de novo.',
     listenVoice: 'Voz',
     listenStop: 'Parar',
     listenSample: 'Oi! Onde você parou na tarefa do relatório de estornos?',
     listenMeeting: 'Em reunião agora: a voz fica quieta até ela acabar.',
     listenFailed: 'A voz não conseguiu ler. Tente outra voz.',
     report: {
-      title: (version: string) => `Prova da voz, Harness ${version}`,
+      title: (version: string) => `Prova da voz, mharness ${version}`,
       model: (name: string) => `Modelo: ${name}`,
       cores: (cores: number) => `Núcleos do processador: ${cores || 'não informado'}`,
       result: (percent: number, errors: number, words: number) => `Errou ${decimal(percent)}% das palavras (${errors} de ${words}).`,
@@ -1894,7 +1894,7 @@ export const t = {
       voice: (seconds: number, answer: number) =>
         `Carregou em ${seconds.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s; uma resposta curta virou texto em ${answer.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s.`,
       problem: {
-        'missing-runtime': 'O motor da IA local não abriu neste computador. O antivírus pode ter bloqueado: peça à TI para liberar o Harness.',
+        'missing-runtime': 'O motor da IA local não abriu neste computador. O antivírus pode ter bloqueado: peça à TI para liberar o mharness.',
         'no-memory': 'Falta memória livre para este modelo. Feche alguns programas e teste de novo.',
         'bad-file': 'O arquivo do modelo não abriu. Escolha os arquivos de novo.',
         crashed: 'O motor da IA local parou no meio. Teste de novo; se repetir, me conte.',
