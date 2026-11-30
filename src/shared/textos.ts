@@ -471,6 +471,7 @@ export const t = {
       clientApproved: 'Cliente aprovou',
       clientRejected: 'Cliente reprovou',
       waitClient: 'Esperando o retorno do cliente. Quando ele responder, registre aqui.',
+      release: 'Aprovada em homologação. Produção sobe pela Subida, com o de acordo do cliente e só os commits desta tarefa.',
       waitPullRequest: (environment: string) => `Esperando a aprovação do Pull Request de ${environment}.`,
       waitPipeline: (environment: string) => `A pipeline de ${environment} está rodando.`,
       done: 'Esta tarefa já está em produção.',
@@ -1260,6 +1261,30 @@ export const t = {
         .join(' '),
     similarTask: (title: string) => `Tarefa parecida: ${title}`,
     history: { done: 'A IA pré-validou a tarefa.' },
+  },
+
+  /** A subida de uma tarefa pelos ambientes, no Azure de verdade. */
+  promotionWork: {
+    startedBy: 'O app',
+    noBranch: 'A tarefa ainda não tem uma branch em nenhum repositório. Use "Pode iniciar" ou comece a tarefa.',
+    noEnvironmentBranch: (repository: string, environment: string) =>
+      `O repositório ${repository} não tem a branch de ${environment}. Diga qual é em Conexões, no sistema.`,
+    noPipeline: (repositories: string, environment: string) =>
+      `Não achei uma pipeline com deploy em ${environment} para ${repositories}. Diga em Pipelines qual stage publica em ${environment}.`,
+    abandoned: 'O pull request foi abandonado no Azure DevOps.',
+    prDescription: (title: string, environment: string) => `Leva "${title}" para ${environment}.\n\nAberto pelo mharness. Junta sozinho quando as regras do repositório deixarem.`,
+    history: {
+      scheduled: (environment: string) => `Subida para ${environment} agendada.`,
+      prOpen: (environment: string) => `Pull request para ${environment} aberto; ele junta sozinho quando aprovado.`,
+      merged: (environment: string) => `O pull request para ${environment} entrou.`,
+      pipelineStarted: (environment: string) => `A pipeline começou a subir para ${environment}.`,
+      pipelineFailed: (environment: string) => `A pipeline para ${environment} falhou.`,
+      live: (environment: string) => `No ar em ${environment}.`,
+      failed: (environment: string) => `Não deu para abrir o pull request para ${environment}.`,
+      abandoned: (environment: string) => `O pull request para ${environment} foi abandonado.`,
+      clientApproved: 'O cliente aprovou em homologação.',
+      clientRejected: 'O cliente pediu ajustes em homologação.',
+    },
   },
 
   /** Os agentes de uma tarefa: "Validar com IA" e "Pode iniciar". */

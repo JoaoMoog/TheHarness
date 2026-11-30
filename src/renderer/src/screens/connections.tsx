@@ -663,7 +663,7 @@ function RepositoryRow({ repository }: { repository: RepositoryDef }): ReactNode
         />
       </td>
       {/* A branch de cada ambiente faz parte do caminho até a produção, que precisa de pipelines. */}
-      {(features.pipelines ? ENVIRONMENT_ORDER : []).map((environment) => (
+      {(features.pipelines || features.promote ? ENVIRONMENT_ORDER : []).map((environment) => (
         <td key={environment} className="px-2 py-2.5">
           <TextInput
             id={`${environment}-${repository.id}`}
@@ -775,7 +775,7 @@ function SystemCard({ system }: { system: SystemDef }): ReactNode {
           <p className="pb-2.5 text-sm text-muted-foreground">{t.connections.repositoriesChosen(system.repositoryIds.length)}</p>
         </Where>
 
-        {features.pipelines ? (
+        {features.pipelines || features.promote ? (
           <Where
             id={`pipelines-project-${system.id}`}
             question={t.connections.wherePipelines}
@@ -790,7 +790,7 @@ function SystemCard({ system }: { system: SystemDef }): ReactNode {
 
       {repositories.length > 0 ? (
         <div tabIndex={0} role="region" aria-labelledby={tableId} className="relative overflow-x-auto border-t border-border pb-2">
-          <Table className={features.pipelines ? 'min-w-[50rem]' : 'min-w-[32rem]'}>
+          <Table className={features.pipelines || features.promote ? 'min-w-[50rem]' : 'min-w-[32rem]'}>
             <caption id={tableId} className="sr-only">
               {t.connections.repository}: {system.name}
             </caption>
@@ -802,7 +802,7 @@ function SystemCard({ system }: { system: SystemDef }): ReactNode {
                 <th scope="col" className="px-2 py-2.5 font-medium" title={t.connections.baseBranchHint}>
                   {t.connections.baseBranch}
                 </th>
-                {(features.pipelines ? ENVIRONMENT_ORDER : []).map((environment) => (
+                {(features.pipelines || features.promote ? ENVIRONMENT_ORDER : []).map((environment) => (
                   <th key={environment} scope="col" className="px-2 py-2.5 font-medium">
                     {t.connections.environmentBranch(t.environment[environment])}
                   </th>

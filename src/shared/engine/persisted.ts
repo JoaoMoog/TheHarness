@@ -3,6 +3,7 @@ import type {
   AiUsage,
   AppProblem,
   AzureProject,
+  Pipeline,
   BrainNote,
   CardCategory,
   CardInfo,
@@ -89,6 +90,8 @@ export interface PersistedState {
   aiUsage: { month: string; used: number; automatic?: AiUsage['automatic'] };
   /** A tarefa atual. Guardada para que um período cortado pelo app fechando termine onde foi visto por último. */
   focus?: Focus;
+  /** As pipelines do Azure que o app achou, com os nomes e ambientes que a pessoa deu aos stages. */
+  pipelines?: Pipeline[];
   /** A tarefa de que a pessoa se afastou. */
   /**
    * Chaves que uma versão mais nova do app escreveu e que esta não conhece. Elas
@@ -707,6 +710,7 @@ const KNOWN_KEYS = new Set([
   'connections',
   'aiUsage',
   'focus',
+  'pipelines',
   // Da 0.7.0 à 0.8.0 ficava guardada uma tarefa que a pessoa pausou; não existe mais pausa: ela é lida e deixada de fora.
   'paused',
 ]);
@@ -748,6 +752,14 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
       ? compact({ month: text(usage['month']), used: number(usage['used']) ?? 0, automatic: automaticUsage(usage['automatic']) })
       : { month: '', used: 0 },
     ...present('focus', focus(raw['focus'], taskIds)),
+    ...present(
+      'pipelines',
+      nonEmpty(
+        list(raw['pipelines']).filter(
+          (entry): entry is Pipeline => isRecord(entry) && typeof entry['id'] === 'string' && typeof entry['azureId'] === 'number' && Array.isArray(entry['stages']),
+        ),
+      ),
+    ),
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
 }
@@ -816,7 +828,7 @@ export function toSnapshot(
     tasks: state.tasks,
     inbox: state.inbox,
     pending: state.pending,
-    pipelines: [],
+    pipelines: state.pipelines ?? [],
     runs: [],
     agentActivity: [],
     aiUsage: compact({
@@ -877,5 +889,6 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     ),
     aiUsage: compact({ month: monthOf(now), used: snapshot.aiUsage.used, automatic: snapshot.aiUsage.automatic }),
     ...present('focus', snapshot.focus),
+    ...present('pipelines', nonEmpty(snapshot.pipelines.filter((pipeline) => pipeline.azureId !== undefined))),
   };
 }

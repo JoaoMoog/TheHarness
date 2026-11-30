@@ -30,6 +30,7 @@ describe('o que o app oferece', () => {
       cardsMove: true,
       fix: true,
       agents: true,
+      promote: true,
     });
     expect(featuresOf([], IMPLEMENTED)).toEqual(NO_FEATURES);
     // Feito e conectado: ligado.

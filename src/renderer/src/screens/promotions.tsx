@@ -4,7 +4,7 @@ import { ENVIRONMENT_ORDER } from '@shared/domain';
 import type { EnvironmentId, PromotionStatus, Task } from '@shared/domain';
 import { dayAndTime } from '@shared/format/dates';
 import { upcomingPromotions } from '@shared/rules/overview';
-import { nextAction } from '@shared/rules/route';
+import { nextAction, routeOptionsOf } from '@shared/rules/route';
 import { taskRoute } from '@shared/routes';
 import { Button, Code, EmptyNote, Panel, PanelHeader, Pill, ScreenHeader } from '@/components/kit';
 import type { Tone } from '@/components/kit';
@@ -91,8 +91,9 @@ function Agenda(): ReactNode {
 }
 
 function Board(): ReactNode {
-  const { snapshot, now, open } = useApp();
+  const { snapshot, now, open, features } = useApp();
   const inSystem = useSystemFilter();
+  const route = routeOptionsOf(features, snapshot.isSampleData);
   const tasks = snapshot.tasks.filter((task) => inSystem(task.systemId) && task.stage !== 'todo' && task.stage !== 'done');
   const headingId = 'promotions-table';
 
@@ -120,7 +121,7 @@ function Board(): ReactNode {
             </TableHeader>
             <TableBody>
               {tasks.map((task) => {
-                const action = nextAction(task);
+                const action = nextAction(task, route);
                 return (
                   <TableRow key={task.id} className="align-top">
                     <th scope="row" className="px-5 py-3.5 font-normal">

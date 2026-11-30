@@ -36,6 +36,10 @@ export interface FakeServicesOptions {
   fail?: { azure?: ConnectError['kind']; ai?: ConnectError['kind']; bedrock?: ConnectError['kind']; calendar?: ConnectError['kind']; clone?: CloneError['kind']; fix?: FixError['kind'] };
   /** A IA de mentira não muda nada ao corrigir: "Pode iniciar" termina sem mudanças. */
   fixChangesNothing?: boolean;
+  /** O que os pull requests de mentira dizem quando conferidos (o padrão: juntados). */
+  pullRequestStatus?: 'active' | 'completed' | 'abandoned';
+  /** A execução de pipeline de mentira falha. */
+  pipelineFails?: boolean;
   /** A pasta onde o "computador" guarda os clones. */
   folder?: string;
   /** Os repositórios que não estão clonados no "computador". */
@@ -166,6 +170,15 @@ export function createFakeServices(options: FakeServicesOptions): Services {
   const pullRequests = new Map<string, number>();
   /** As pastas das correções de mentira e o que a IA de mentira "mudou" em cada uma. */
   const worktrees = new Map<string, string[]>();
+  /** As execuções de pipeline de mentira: o que foi pulado e quantas vezes foram conferidas. */
+  const pipelineRuns = new Map<number, { skipped: string[]; checks: number }>();
+  const FAKE_STAGES = [
+    { name: 'Build' },
+    { name: 'Testes', displayName: 'Testes automatizados' },
+    { name: 'DeployDev', displayName: 'Deploy DEV' },
+    { name: 'DeployHml', displayName: 'Deploy Homologação' },
+    { name: 'DeployPrd', displayName: 'Deploy Produção' },
+  ];
   /** Os cards que o Azure de mentira criou, para numerar o próximo. */
   let created = 0;
   /** O board de mentira: um processo Agile, como o da maioria dos clientes. */
@@ -282,6 +295,46 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       },
       async comments(_org, _project, id) {
         return [...(comments.get(id) ?? [])].reverse();
+      },
+      async branches(_org, _project, repository) {
+        await abortable(delay / 4);
+        return [repository.startsWith('approver') ? 'master' : 'main', 'develop', 'homologation', 'feature/x'];
+      },
+      async pullRequestStatus() {
+        await abortable(delay / 4);
+        return options.pullRequestStatus ?? 'completed';
+      },
+      async pipelines(_org, project) {
+        await abortable(delay / 3);
+        return repositories()
+          .filter((repository) => repository.project === project)
+          .map((repository, index) => ({ id: 700 + index, name: `${repository.name}-ci`, project, repositoryId: repository.id, repository: repository.name }));
+      },
+      async pipelineStages() {
+        await abortable(delay / 4);
+        return FAKE_STAGES;
+      },
+      async runPipeline(org, project, _pipelineId, input) {
+        await abortable(delay / 3);
+        const id = 5000 + pipelineRuns.size + 1;
+        pipelineRuns.set(id, { skipped: [...input.stagesToSkip], checks: 0 });
+        return { id, url: `https://dev.azure.com/${org}/${encodeURIComponent(project)}/_build/results?buildId=${id}` };
+      },
+      async pipelineRun(org, project, runId) {
+        await abortable(delay / 4);
+        const run = pipelineRuns.get(runId) ?? { skipped: [], checks: 0 };
+        run.checks++;
+        // Na primeira conferida ainda está rodando; na segunda, terminou.
+        const finished = run.checks > 1;
+        const failed = finished && options.pipelineFails;
+        const stages = Object.fromEntries(
+          FAKE_STAGES.map((stage) => [stage.name, run.skipped.includes(stage.name) ? 'skipped' : finished ? (failed && stage.name !== 'Build' ? 'failed' : 'done') : 'running'] as const),
+        );
+        return {
+          status: finished ? (failed ? 'failed' : 'succeeded') : 'running',
+          stages,
+          url: `https://dev.azure.com/${org}/${encodeURIComponent(project)}/_build/results?buildId=${runId}`,
+        };
       },
       async createPullRequest(org, project, repository, input) {
         await abortable(delay / 2);

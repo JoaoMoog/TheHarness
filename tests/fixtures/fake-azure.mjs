@@ -115,6 +115,9 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
   const busy = new Set(busyOnce);
   /** Cards criados por este Azure de mentira, numerados a partir de 201. */
   const created = [];
+  /** Os pull requests e as execuções de pipeline deste servidor. */
+  const pullRequests = [];
+  const builds = [];
   /** A cópia dos cards deste servidor: o que o app muda fica aqui. */
   const cards = structuredClone(CARDS);
   /** Comentários nos cards, pelo número do card. */
@@ -213,6 +216,83 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
     }
     if (key === '_apis/git/repositories') {
       json(200, { count: REPOSITORIES.length, value: REPOSITORIES });
+      return;
+    }
+    // Os repositórios de um projeto.
+    if (parts.length === 5 && parts.slice(2).join('/') === '_apis/git/repositories' && request.method === 'GET') {
+      json(200, { value: REPOSITORIES.filter((repository) => repository.project.name === parts[1]) });
+      return;
+    }
+    // Pull requests: procurar, abrir, ligar o "juntar sozinho" e conferir.
+    if (parts.length >= 7 && parts[2] === '_apis' && parts[3] === 'git' && parts[4] === 'repositories' && parts[6] === 'pullrequests') {
+      const repository = parts[5];
+      const id = parts[7] ? Number(parts[7]) : undefined;
+      if (request.method === 'GET' && id === undefined) {
+        const source = url.searchParams.get('searchCriteria.sourceRefName');
+        const target = url.searchParams.get('searchCriteria.targetRefName');
+        json(200, { value: pullRequests.filter((pr) => pr.repo === repository && pr.sourceRefName === source && pr.targetRefName === target && pr.status === 'active') });
+        return;
+      }
+      if (request.method === 'POST') {
+        const asked = JSON.parse(body || '{}');
+        const pr = { ...asked, repo: repository, pullRequestId: 300 + pullRequests.length + 1, status: 'active', repository: { webUrl: `${url.origin}/${FAKE_ORG}/${parts[1]}/_git/${repository}` } };
+        pullRequests.push(pr);
+        json(201, pr);
+        return;
+      }
+      const pr = pullRequests.find((candidate) => candidate.pullRequestId === id);
+      if (!pr) {
+        json(404, { message: 'TF401180: The requested pull request was not found.' });
+        return;
+      }
+      if (request.method === 'PATCH') Object.assign(pr, JSON.parse(body || '{}'));
+      // Com o "juntar sozinho" ligado, ele entra na conferida seguinte.
+      if (request.method === 'GET' && pr.autoCompleteSetBy) pr.status = 'completed';
+      json(200, pr);
+      return;
+    }
+    // Pipelines: a lista, cada uma, a prévia do YAML e uma execução.
+    if (parts.length >= 4 && parts[2] === '_apis' && parts[3] === 'pipelines') {
+      const id = parts[4] ? Number(parts[4]) : undefined;
+      const project = parts[1];
+      const mine = REPOSITORIES.filter((repository) => repository.project.name === project && !repository.isDisabled);
+      if (id === undefined) {
+        json(200, { value: mine.map((repository, index) => ({ id: 40 + index, name: `${repository.name}-ci` })) });
+        return;
+      }
+      const repository = mine[id - 40];
+      if (parts[5] === 'preview') {
+        json(200, { finalYaml: 'stages:\n- stage: Build\n- stage: DeployDev\n  displayName: Deploy DEV\n- stage: DeployPrd\n  displayName: Deploy Produção\n' });
+        return;
+      }
+      if (parts[5] === 'runs' && request.method === 'POST') {
+        const build = { id: 900 + builds.length + 1, asked: JSON.parse(body || '{}'), checks: 0 };
+        builds.push(build);
+        json(200, { id: build.id, _links: { web: { href: `${url.origin}/${FAKE_ORG}/${project}/_build/results?buildId=${build.id}` } } });
+        return;
+      }
+      json(200, { id, name: `${repository?.name}-ci`, configuration: { type: 'yaml', path: 'azure-pipelines.yml', repository: { id: repository?.id, type: 'azureReposGit' } } });
+      return;
+    }
+    if (parts.length >= 6 && parts[2] === '_apis' && parts[3] === 'build' && parts[4] === 'builds') {
+      const build = builds.find((candidate) => candidate.id === Number(parts[5]));
+      if (!build) {
+        json(404, { message: 'Build not found.' });
+        return;
+      }
+      if (parts[6] === 'timeline') {
+        const skipped = build.asked.stagesToSkip ?? [];
+        json(200, {
+          records: ['Build', 'DeployDev', 'DeployPrd'].map((name) => ({
+            type: 'Stage',
+            identifier: name,
+            state: 'completed',
+            result: skipped.includes(name) ? 'skipped' : 'succeeded',
+          })),
+        });
+        return;
+      }
+      json(200, { id: build.id, status: 'completed', result: 'succeeded', _links: { web: { href: `${url.origin}/b/${build.id}` } } });
       return;
     }
     // Os cards da pessoa num projeto: só os ids, como o Azure DevOps responde a uma consulta.

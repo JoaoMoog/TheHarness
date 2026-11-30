@@ -18,6 +18,7 @@ import type {
   NoteKind,
   PrevalidationProblem,
   QuestionKind,
+  StageRunState,
   TaskStage,
 } from '../domain';
 
@@ -107,6 +108,24 @@ export interface AzureRepository {
   sshUrl?: string;
   /** "main", sem "refs/heads/". */
   defaultBranch?: string;
+}
+
+export interface AzurePipeline {
+  id: number;
+  name: string;
+  project: string;
+  /** O repositório de onde vem a definição YAML (o id do Azure); ausente numa pipeline que não é YAML. */
+  repositoryId?: string;
+  /** O nome desse repositório. */
+  repository?: string;
+}
+
+/** Uma execução de pipeline, como o Azure diz agora. */
+export interface AzureRunState {
+  status: 'running' | 'succeeded' | 'failed';
+  /** Cada stage, pelo nome técnico. */
+  stages: Record<string, StageRunState>;
+  url: string;
 }
 
 export interface AzureDiscovery {
@@ -224,8 +243,20 @@ export interface AzureService {
     org: string,
     project: string,
     repository: string,
-    input: { source: string; target: string; title: string; description: string; workItemId?: number },
+    input: { source: string; target: string; title: string; description: string; workItemId?: number; autoComplete?: boolean },
   ): Promise<{ id: number; url: string }>;
+  /** As branches de um repositório, sem "refs/heads/". */
+  branches?(org: string, project: string, repository: string): Promise<string[]>;
+  /** Em que pé está um pull request: aberto, juntado ou abandonado. */
+  pullRequestStatus?(org: string, project: string, repository: string, id: number): Promise<'active' | 'completed' | 'abandoned'>;
+  /** As pipelines de um projeto e o repositório de cada uma. */
+  pipelines?(org: string, project: string, signal?: AbortSignal): Promise<AzurePipeline[]>;
+  /** Os stages de uma pipeline YAML, como a definição dela os diz para esta branch. */
+  pipelineStages?(org: string, project: string, pipelineId: number, branch: string): Promise<Array<{ name: string; displayName?: string }>>;
+  /** Roda uma pipeline numa branch, pulando os stages indicados. */
+  runPipeline?(org: string, project: string, pipelineId: number, input: { branch: string; stagesToSkip: string[] }): Promise<{ id: number; url: string }>;
+  /** Como está uma execução, stage por stage. */
+  pipelineRun?(org: string, project: string, runId: number): Promise<AzureRunState>;
   signOut(): Promise<void>;
 }
 

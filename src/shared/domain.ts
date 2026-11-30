@@ -86,6 +86,12 @@ export interface Promotion {
   scheduledFor?: string;
   pullRequestId?: number;
   updatedAt?: string;
+  /** Os pull requests desta subida, um por repositório da tarefa. */
+  pullRequests?: Array<{ repository: string; id: number; url: string; done?: boolean }>;
+  /** As execuções de pipeline que esta subida começou, uma por repositório. */
+  runIds?: string[];
+  /** O que deu errado, nas palavras do Azure, para a tela e o diagnóstico. */
+  problem?: string;
 }
 
 export type DocumentKind = 'test-script' | 'client-message' | 'database-package';
@@ -750,6 +756,8 @@ export interface PipelineStage {
 
 export interface Pipeline {
   id: string;
+  /** O número da pipeline no Azure DevOps; ausente nas de exemplo. */
+  azureId?: number;
   name: string;
   systemId: string;
   repositoryId: string;
@@ -773,6 +781,9 @@ export interface PipelineRun {
   status: RunStatus;
   stages: Record<string, StageRunState>;
   taskId?: string;
+  /** O número da execução no Azure DevOps e a página dela. */
+  azureRunId?: number;
+  url?: string;
 }
 
 /* ----------------------------------------------------------------- agentes */

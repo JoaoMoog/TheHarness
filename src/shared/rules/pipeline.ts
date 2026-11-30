@@ -1,4 +1,4 @@
-import type { EnvironmentId, Pipeline, PipelineRun, PipelineStage, StageRunState } from '../domain';
+import type { EnvironmentId, Pipeline, PipelineRun, PipelineStage, RunStatus, StageRunState } from '../domain';
 
 /**
  * Uma pipeline roda "até" uma etapa que a pessoa escolhe. Estas regras
@@ -63,5 +63,111 @@ export function runProgress(run: PipelineRun, pipeline: Pipeline): { done: numbe
   return {
     done: planned.filter((stage) => run.stages[stage.id] === 'done').length,
     total: planned.length,
+  };
+}
+
+/* ---------------------------------------------- pipelines do Azure (YAML) */
+
+/** Os stages de uma pipeline YAML, na ordem: o nome técnico e o nome de exibição, quando há. */
+export function stagesInYaml(yaml: string): Array<{ name: string; displayName?: string }> {
+  const lines = yaml.split(/\r?\n/);
+  const found: Array<{ name: string; displayName?: string }> = [];
+  let current: { name: string; displayName?: string; indent: number } | null = null;
+  for (const line of lines) {
+    const item = /^(\s*)-\s+stage:\s*['"]?([^'"#\s]+)['"]?\s*(?:#.*)?$/.exec(line);
+    if (item) {
+      if (current) found.push(current.displayName ? { name: current.name, displayName: current.displayName } : { name: current.name });
+      current = { name: item[2]!, indent: item[1]!.length };
+      continue;
+    }
+    if (!current) continue;
+    const indent = /^(\s*)/.exec(line)![1]!.length;
+    // Um item no mesmo nível (ou acima) que não é stage encerra o stage atual.
+    if (line.trim() && indent <= current.indent) {
+      found.push(current.displayName ? { name: current.name, displayName: current.displayName } : { name: current.name });
+      current = null;
+      continue;
+    }
+    const named = /^\s+displayName:\s*['"]?(.*?)['"]?\s*$/.exec(line);
+    if (named && indent === current.indent + 2 && !current.displayName) current.displayName = named[1];
+  }
+  if (current) found.push(current.displayName ? { name: current.name, displayName: current.displayName } : { name: current.name });
+  return found;
+}
+
+const ENVIRONMENT_WORDS: ReadonlyArray<[EnvironmentId, RegExp]> = [
+  ['prod', /(^|[^a-z])(prd|prod|production|producao|produção)([^a-z]|$)/i],
+  ['hml', /(^|[^a-z])(hml|hom|homolog\w*|staging|stg|uat|qa)([^a-z]|$)/i],
+  ['dev', /(^|[^a-z])(dev|desenv\w*|develop\w*)([^a-z]|$)/i],
+];
+
+/** O que um stage parece ser, pelo nome: build, teste ou deploy, e em qual ambiente. A pessoa pode corrigir em Pipelines. */
+export function guessStage(stage: { name: string; displayName?: string }): Pick<PipelineStage, 'kind' | 'environment'> {
+  const text = `${stage.name} ${stage.displayName ?? ''}`.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_.-]/g, ' ');
+  const environment = ENVIRONMENT_WORDS.find(([, words]) => words.test(text))?.[0];
+  if (/deploy|release|publica|implanta|subida|rollout/i.test(text) || environment) return environment ? { kind: 'deploy', environment } : { kind: 'deploy' };
+  if (/test|qualidade|sonar|scan|lint|check/i.test(text)) return { kind: 'test' };
+  return { kind: 'build' };
+}
+
+/**
+ * Os stages a pular para chegar a um ambiente: tudo o que vem depois do deploy
+ * nele. Com `onlyBuildAndDeploy` (desenvolvimento), também os testes e os
+ * deploys em outros ambientes antes dele: só o build e o deploy. Sem um deploy
+ * no ambiente, `null`: não há o que rodar.
+ */
+export function stagesToSkipFor(pipeline: Pipeline, environment: EnvironmentId, options: { onlyBuildAndDeploy?: boolean } = {}): string[] | null {
+  const deploy = stageForEnvironment(pipeline, environment);
+  if (!deploy) return null;
+  const after = stagesSkipped(pipeline, deploy.id);
+  const before = options.onlyBuildAndDeploy
+    ? stagesUpTo(pipeline, deploy.id).filter((stage) => stage.id !== deploy.id && (stage.kind === 'test' || (stage.kind === 'deploy' && stage.environment !== environment)))
+    : [];
+  return [...before, ...after].map((stage) => stage.technicalName);
+}
+
+/** Uma execução do Azure (o build e a linha do tempo dele) no formato do app. */
+export function runStateOf(
+  build: { status?: string; result?: string; _links?: { web?: { href?: string } } },
+  records: ReadonlyArray<{ type?: string; identifier?: string; name?: string; state?: string; result?: string }>,
+  fallbackUrl: string,
+): { status: RunStatus; stages: Record<string, StageRunState>; url: string } {
+  const stages: Record<string, StageRunState> = {};
+  for (const record of records) {
+    if (record.type !== 'Stage') continue;
+    const name = record.identifier ?? record.name;
+    if (!name) continue;
+    stages[name] =
+      record.state === 'completed'
+        ? record.result === 'skipped'
+          ? 'skipped'
+          : record.result === 'succeeded' || record.result === 'succeededWithIssues'
+            ? 'done'
+            : 'failed'
+        : record.state === 'inProgress'
+          ? 'running'
+          : 'waiting';
+  }
+  const status: RunStatus =
+    build.status !== 'completed' ? 'running' : build.result === 'succeeded' || build.result === 'partiallySucceeded' ? 'succeeded' : 'failed';
+  return { status, stages, url: build._links?.web?.href ?? fallbackUrl };
+}
+
+/**
+ * As branches de cada ambiente, adivinhadas pelos nomes das branches do
+ * repositório: develop/dev, homolog/hml/staging, e a padrão para produção.
+ * Uma que já foi dita pela pessoa fica como está.
+ */
+export function guessEnvironmentBranches(
+  names: readonly string[],
+  defaultBranch: string,
+  current: Readonly<Record<EnvironmentId, string>>,
+): Record<EnvironmentId, string> {
+  const pick = (patterns: readonly RegExp[]): string =>
+    patterns.map((pattern) => names.find((name) => pattern.test(name))).find((name): name is string => Boolean(name)) ?? '';
+  return {
+    dev: current.dev || pick([/^develop$/i, /^dev$/i, /^development$/i, /^desenvolvimento$/i]),
+    hml: current.hml || pick([/^homolog(acao|ação|ation)?$/i, /^hml$/i, /^hom$/i, /^staging$/i, /^release$/i, /^uat$/i]),
+    prod: current.prod || pick([/^main$/i, /^master$/i, /^producao$/i, /^prod(uction)?$/i]) || defaultBranch,
   };
 }

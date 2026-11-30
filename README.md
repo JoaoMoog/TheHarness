@@ -134,6 +134,43 @@ Copilot, só o Bedrock, ou os dois.
 4. **Me conte** quanto tempo a pré-validação levou e quantos créditos gastou,
    comparado ao Copilot.
 
+## Subida para desenvolvimento e homologação
+
+Depois que a tarefa tem código numa branch (por exemplo, pelo "Pode iniciar"),
+o próximo passo dela passa a ser subir. Tudo pelo Azure DevOps, sem a pessoa
+abrir o Azure:
+
+- **Desenvolvimento:** o app abre um pull request da branch da tarefa para a
+  branch de dev, ligado ao card e com o **juntar sozinho** ligado: ele entra
+  assim que as regras do repositório (aprovação, build) deixarem. Juntado, o app
+  roda a pipeline na branch de dev **só com o build e o deploy em dev** (os
+  testes e os outros ambientes ficam pulados).
+- **Homologação:** o mesmo para a branch de homologação, e a pipeline roda **o
+  fluxo todo** até o deploy em homologação, testes inclusive. Depois, "O
+  cliente aprovou" ou "Pediu ajustes" na tarefa.
+- **Produção** sobe pela Subida (release), com o de acordo do cliente e só os
+  commits da tarefa: é a próxima etapa.
+- **Agendar:** uma subida agendada começa sozinha na hora marcada.
+- **Sozinho:** a cada minuto o app confere os pull requests e as execuções; a
+  tarefa mostra em que pé está, e o histórico conta cada passo. A cada seis
+  horas ele procura as pipelines dos sistemas de novo.
+- **O que o app adivinha, e você pode corrigir:** as branches de cada ambiente
+  (develop/dev, homolog/hml/staging, main/master), em Conexões, no sistema; e o
+  que cada stage da pipeline YAML faz (build, teste, deploy em qual ambiente),
+  pelo nome, em Pipelines.
+
+### Roteiro de teste da subida
+
+1. Abra Conexões › o sistema: confira as branches de Desenvolvimento,
+   Homologação e Produção que o app achou.
+2. Abra Pipelines: confira se cada stage está com o ambiente certo.
+3. Numa tarefa com uma correção, clique em **Subir para Desenvolvimento**.
+   Confira o pull request no Azure (com o juntar sozinho ligado) e aprove.
+4. Em até um minuto depois de juntar, a pipeline deve começar só com o build e
+   o deploy em dev, e a tarefa ficar "No ar" quando terminar.
+5. **Me conte** os nomes dos stages das pipelines de vocês e se algum foi
+   adivinhado errado.
+
 ## Agentes da tarefa: "Validar com IA" e "Pode iniciar"
 
 Na tela da tarefa, abaixo da pré-validação, ficam os dois agentes que vêm

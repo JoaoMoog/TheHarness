@@ -25,8 +25,10 @@ export interface Features {
   repos: boolean;
   /** Cada tarefa ganha a sua branch e a sua pasta, e abre no editor. */
   branches: boolean;
-  /** Pull Requests, pipelines e a subida até a produção. */
+  /** Pull Requests, pipelines e a subida até a produção, com as colunas de homologação no quadro. */
   pipelines: boolean;
+  /** A subida de uma tarefa para desenvolvimento e homologação por pull request e pipeline, e as telas Subidas e Pipelines. */
+  promote: boolean;
   /** Uma IA está conectada: o GitHub Copilot ou o Claude no AWS Bedrock. */
   ai: boolean;
   /** "Pré-validar com IA": a IA lê os repositórios da tarefa e diz o que achou. */
@@ -61,6 +63,7 @@ const NEEDS: Record<FeatureId, readonly Need[]> = {
   repos: ['folders'],
   branches: ['folders'],
   pipelines: ['azure'],
+  promote: ['azure'],
   ai: ['ai'],
   prevalidate: ['ai', 'folders'],
   brain: ['ai'],
@@ -107,6 +110,8 @@ export const IMPLEMENTED: Readonly<Record<FeatureId, boolean>> = {
   // mharness: "Validar com IA" e "Pode iniciar" na tarefa, e a aba Agentes com o que cada um faz.
   fix: true,
   agents: true,
+  // mharness: a subida para desenvolvimento e homologação por pull request e pipeline, conferida a cada minuto.
+  promote: true,
 };
 
 /** Os recursos que estão ligados, dadas as conexões e o que está implementado. */
@@ -125,8 +130,8 @@ export function featuresOf(
 
 /** Telas que só fazem sentido com algum recurso ligado. Todas as outras telas estão sempre lá. */
 const SCREEN_NEEDS: Partial<Record<ScreenId, FeatureId>> = {
-  promotions: 'pipelines',
-  pipelines: 'pipelines',
+  promotions: 'promote',
+  pipelines: 'promote',
   agents: 'agents',
   brain: 'brain',
 };
