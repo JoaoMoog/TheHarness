@@ -332,7 +332,7 @@ export type QuestionKind =
   | 'pending'
   /** Onde a pessoa parou numa tarefa. */
   | 'stopped'
-  /** Sempre a última: mais alguma coisa, um pedido novo? */
+  /** A primeira do check-in: o que há de novo, que tarefas chegaram ou começaram? */
   | 'news'
   /** A pergunta de volta da IA, quando faltou algo essencial. */
   | 'follow-up';
@@ -376,6 +376,23 @@ export type ConversationUpdate =
   | { kind: 'pending-add'; taskId: string; text: string }
   | { kind: 'pending-done'; pendingId: string }
   | { kind: 'request'; text: string; from?: string; systemId?: string }
+  /**
+   * Uma tarefa nova, dita no check-in: o app a cria na hora, escrita pela IA
+   * como um Product Owner escreveria. `start`: a pessoa já está fazendo.
+   */
+  | {
+      kind: 'task';
+      title: string;
+      summary: string;
+      acceptance: string[];
+      from?: string;
+      systemId?: string;
+      dueOn?: string;
+      priority?: 1 | 2 | 3;
+      start?: boolean;
+    }
+  /** O que faltava numa tarefa (descrição, critérios de pronto, quem pediu, sistema), coletado no check-in. */
+  | { kind: 'details'; taskId: string; summary?: string; acceptance?: string[]; requestedBy?: string; systemId?: string }
   | { kind: 'due'; taskId: string; dueOn: string | null }
   | { kind: 'priority'; taskId: string; priority: 1 | 2 | 3 }
   | { kind: 'remember'; text: string; systemId?: string; noteKind: NoteKind }
@@ -383,6 +400,14 @@ export type ConversationUpdate =
   | { kind: 'seen-card'; taskId: string };
 
 export type ConversationUpdateKind = ConversationUpdate['kind'];
+
+/** Os campos de uma tarefa que o check-in completa, como estavam e como ficaram. */
+export interface TaskDetails {
+  summary: string;
+  acceptance: string[];
+  requestedBy?: string;
+  systemId?: string;
+}
 
 /** Por que o app não fez uma mudança pedida pela Conversa. Dito em palavras simples, com "Abrir no Azure" quando o card manda. */
 export type ChangeRefusal =
@@ -408,6 +433,8 @@ export type ChangeUndo =
   | { kind: 'pending-add'; pendingId: string }
   | { kind: 'pending-done'; pendingId: string }
   | { kind: 'request'; inboxId: string }
+  | { kind: 'task'; taskId: string; started: boolean; focusBefore?: Focus }
+  | { kind: 'details'; taskId: string; before: TaskDetails; written: TaskDetails }
   | { kind: 'due'; taskId: string; before: string | null; written: string | null }
   | { kind: 'priority'; taskId: string; before: 1 | 2 | 3; written: 1 | 2 | 3 }
   | { kind: 'remember'; eventIds: string[] }
@@ -875,7 +902,7 @@ export interface Variable {
 
 /** Algo errado com o próprio app que a pessoa precisa saber. */
 export type AppProblem =
-  | { kind: 'shortcut-taken'; shortcut: 'capture' | 'pick' | 'pause' }
+  | { kind: 'shortcut-taken'; shortcut: 'capture' | 'pause' }
   /** Não deu para ler o arquivo de dados; foi usada uma cópia anterior, então as últimas mudanças podem faltar. */
   | { kind: 'data-restored' }
   /** Não deu para ler o arquivo de dados e não havia cópia; o app começou vazio. O arquivo foi posto de lado. */
@@ -884,7 +911,6 @@ export type AppProblem =
   | { kind: 'data-not-kept' }
   /** O arquivo de dados foi escrito por uma versão mais nova do app: foi aberto só para leitura, e nada é escrito. */
   | { kind: 'data-newer' }
-  | { kind: 'reader-blocked' }
   /** O motor da IA não quis iniciar neste computador (antivírus, regras da empresa). */
   | { kind: 'ai-blocked' }
   /** Arquivos na pasta do segundo cérebro que o app não conseguiu ler: ficam como estão, nunca são sobrescritos. */
@@ -895,8 +921,6 @@ export type AppProblem =
 export interface Settings {
   /** Abre "Anotar pedido" de qualquer janela. */
   captureShortcut: string;
-  /** Começa a pegar uma mensagem da tela. */
-  pickShortcut: string;
   startWithSystem: boolean;
   maxTasksInProgress: number;
   tasksFolder: string;

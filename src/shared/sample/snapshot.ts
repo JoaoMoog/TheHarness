@@ -958,7 +958,6 @@ export function buildSampleSnapshot(now: Date): Snapshot {
     features: ALL_FEATURES,
     settings: {
       captureShortcut: 'Ctrl + Alt + A',
-      pickShortcut: 'Ctrl + Alt + P',
       startWithSystem: true,
       maxTasksInProgress: 3,
       tasksFolder: 'D:\\tarefas',

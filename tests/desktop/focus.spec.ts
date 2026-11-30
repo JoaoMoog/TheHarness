@@ -51,7 +51,7 @@ const checkout = (clone: string, branch: string): Promise<void> => writeFile(joi
 
 test('fazer checkout da branch de uma tarefa a torna a tarefa atual e a começa', async () => {
   const { dataDir, clone } = await withClone();
-  const launched = await launchApp('ok', { dataDir, env: { HARNESS_BRANCH_LOOK_MS: '400' } });
+  const launched = await launchApp({ dataDir, env: { HARNESS_BRANCH_LOOK_MS: '400' } });
   try {
     await checkout(clone, 'feature/101-limite-pix');
     await expect.poll(async () => (await keptState(dataDir)).focus?.taskId, { timeout: 8000 }).toBe('t-101');
@@ -80,7 +80,7 @@ test('fazer checkout da branch de uma tarefa a torna a tarefa atual e a começa'
 
 test('abrir o app na branch de uma tarefa não muda nada, e a pessoa pode deixar de seguir a branch', async () => {
   const { dataDir, clone } = await withClone({ followBranch: false }, 'ref: refs/heads/feature/101-limite-pix\n');
-  const launched = await launchApp('ok', { dataDir, env: { HARNESS_BRANCH_LOOK_MS: '400' } });
+  const launched = await launchApp({ dataDir, env: { HARNESS_BRANCH_LOOK_MS: '400' } });
   try {
     await expect.poll(async () => (await keptState(dataDir)).repositories[0]?.localBranch, { timeout: 8000 }).toBe('feature/101-limite-pix');
     expect((await keptState(dataDir)).focus).toBeUndefined();
@@ -126,7 +126,7 @@ test('o card acompanha: a branch o leva para Active, "onde parei" vira comentár
   state.connections.push({ id: 'azure', connected: true, account: 'ana.souza@cliente.example', method: 'az', checkedAt: new Date().toISOString() });
   await writeFile(statePath, JSON.stringify(state));
 
-  const launched = await launchApp('ok', {
+  const launched = await launchApp({
     dataDir,
     env: { HARNESS_BRANCH_LOOK_MS: '400', HARNESS_AZ: FAKE_AZ, FAKE_AZ_DIR: azDir },
   });

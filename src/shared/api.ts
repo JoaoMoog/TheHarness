@@ -353,11 +353,4 @@ export interface HarnessApi {
   createCard(taskId: string): Promise<void>;
   /** "Ligar a um card": uma tarefa feita antes de o card existir passa a seguir esse card. */
   linkCard(taskId: string, cardId: number): Promise<void>;
-
-  /**
-   * Deixa a pessoa clicar em algo na tela e registra isso como um pedido.
-   * Só existe onde o app consegue ver a tela; sem isso, a interface mostra
-   * uma simulação no lugar.
-   */
-  pickFromScreen?(): Promise<void>;
 }

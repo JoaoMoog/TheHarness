@@ -20,7 +20,7 @@ test.afterEach(async () => {
 });
 
 test('o que foi anotado continua lá depois de fechar e abrir o app de novo', async () => {
-  launched = await launchApp('ok');
+  launched = await launchApp();
   const { dataDir } = launched;
   let window = launched.window;
 
@@ -47,8 +47,8 @@ test('o que foi anotado continua lá depois de fechar e abrir o app de novo', as
   });
   await window.getByRole('button', { name: 'Começar: No extrato em PDF, o total precisa vir em negrito' }).click();
   await window.getByRole('article').getByRole('link').click();
-  // Nada pergunta onde a pessoa parou: quem pergunta é a Conversa, quando a pessoa a abre.
-  await expect(window.getByText('Ainda sem "onde parei". A Conversa pergunta.')).toBeVisible();
+  // Nada pergunta onde a pessoa parou: quem pergunta é o check-in, quando a pessoa a abre.
+  await expect(window.getByText('Ainda sem "onde parei". O check-in pergunta.')).toBeVisible();
 
   // Fechar o app deixa tudo no arquivo.
   await launched.app.close();
@@ -59,7 +59,7 @@ test('o que foi anotado continua lá depois de fechar e abrir o app de novo', as
   expect(file.focus?.taskId).toBe(file.tasks[0]?.id);
 
   // E a abertura seguinte encontra tudo.
-  launched = await launchApp('ok', { dataDir });
+  launched = await launchApp({ dataDir });
   window = launched.window;
   const doing = window.locator('section').filter({ has: window.getByRole('heading', { level: 2, name: 'Fazendo' }) });
   await expect(doing.getByRole('heading', { level: 3 })).toHaveText(['No extrato em PDF, o total precisa vir em negrito']);
@@ -76,7 +76,7 @@ test('um arquivo de dados que não dá para ler é posto de lado, e o app abre p
   await writeFile(join(dir, 'state.json.bak'), JSON.stringify(before));
   await writeFile(join(dir, 'state.json'), '{"version": 1, "inbox": [{"id": "in-2", "te');
 
-  launched = await launchApp('ok', { dataDir });
+  launched = await launchApp({ dataDir });
   const { window } = launched;
   const notice = window.getByRole('alert');
   await expect(notice).toContainText('Não consegui ler seus dados e abri a cópia mais recente que estava boa.');

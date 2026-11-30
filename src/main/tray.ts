@@ -12,13 +12,12 @@ import { t } from '@shared/textos';
 export interface TrayActions {
   open: () => void;
   capture: () => void;
-  pick: () => void;
   quit: () => void;
-  /** Os atalhos como estão agora, para mostrar ao lado das ações. `pause` é o que abre a Conversa. */
-  shortcuts: () => { capture: string; pick: string; pause: string };
+  /** Os atalhos como estão agora, para mostrar ao lado das ações. `pause` é o que abre o check-in. */
+  shortcuts: () => { capture: string; pause: string };
   /** A tarefa atual. */
   now: () => { title: string } | null;
-  /** Abre o app na Conversa. */
+  /** Abre o app no check-in. */
   talk: () => void;
   /** Abre o app onde ele diz por onde começar. */
   suggest: () => void;
@@ -57,7 +56,6 @@ export function createTray(actions: TrayActions): Tray | null {
       ...task,
       { type: 'separator' },
       { label: `${t.tray.capture}\t${keys.capture}`, click: actions.capture },
-      { label: `${t.tray.pick}\t${keys.pick}`, click: actions.pick },
       { type: 'separator' },
       { label: t.tray.quit, click: actions.quit },
     ]);
@@ -75,9 +73,9 @@ export function setTrayTitle(title: string | null): void {
 }
 
 /** Diz, uma vez, que o app continua ali depois que a janela dele foi fechada. */
-export function sayStillHere(pickShortcut: string): void {
+export function sayStillHere(captureShortcut: string): void {
   if (!tray || process.platform !== 'win32') return;
-  tray.displayBalloon({ title: t.tray.stillHereTitle, content: t.tray.stillHere(pickShortcut), iconType: 'info' });
+  tray.displayBalloon({ title: t.tray.stillHereTitle, content: t.tray.stillHere(captureShortcut), iconType: 'info' });
 }
 
 export function removeTray(): void {

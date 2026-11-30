@@ -444,6 +444,9 @@ export const PRETEND_ANSWERS: Readonly<Record<QuestionKind, string>> = {
 export function pretendInterpret(input: ConversationInput): { heard: string; updates: Array<Record<string, unknown>>; ask: string | null } {
   const item = (fields: Record<string, unknown>): Record<string, unknown> => ({
     taskId: null,
+    title: null,
+    acceptance: null,
+    start: null,
     pendingId: null,
     text: null,
     from: null,
@@ -458,8 +461,21 @@ export function pretendInterpret(input: ConversationInput): { heard: string; upd
   const asked = /^(?:a |o )?([A-ZÁÉÍÓÚÂÊÔÃÕÇ][\p{L}]+(?: [A-ZÁÉÍÓÚÂÊÔÃÕÇ][\p{L}]+)?) pediu (?:para )?(.+)$/u.exec(answer.replace(/\.$/, ''));
   if (asked) {
     const [, from = '', what = ''] = asked;
-    const request = `${what.charAt(0).toUpperCase()}${what.slice(1)}.`;
-    return { heard: `Você contou um pedido novo de ${from}: ${what}.`, updates: [item({ kind: 'request', text: request, from })], ask: null };
+    const title = `${what.charAt(0).toUpperCase()}${what.slice(1)}`;
+    return {
+      heard: `Você contou uma tarefa nova, pedida por ${from}: ${what}.`,
+      updates: [item({ kind: 'task', title, text: `${title}, como ${from} pediu.`, acceptance: [], from })],
+      ask: `Para "${title}" ficar pronto, o que precisa funcionar?`,
+    };
+  }
+  // O Product Owner completando uma tarefa sem critérios de pronto: a resposta vira o critério.
+  const lacking = input.question.kind === 'follow-up' ? input.openTasks.find((each) => each.id === task && each.cardId === null && each.acceptance.length === 0) : undefined;
+  if (lacking) {
+    return {
+      heard: `Você disse o que precisa ficar pronto em "${lacking.title}".`,
+      updates: [item({ kind: 'details', taskId: lacking.id, acceptance: [answer.replace(/\.$/, '')] })],
+      ask: null,
+    };
   }
   switch (input.question.kind) {
     case 'stopped':

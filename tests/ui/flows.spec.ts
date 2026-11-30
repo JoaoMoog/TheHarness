@@ -139,7 +139,7 @@ test.describe('pedidos', () => {
     await expect(request).toContainText('Entendendo o pedido…');
     await request.getByRole('button', { name: 'Criar sem a IA' }).click();
 
-    const notice = page.getByRole('region', { name: 'Mensagem que você acabou de pegar' });
+    const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
     await expect(notice).toContainText('Tarefa criada: Cliente pediu para exportar a lista de pagamentos pendentes em Excel');
     await expect(page.getByText('Reunião de alinhamento')).toHaveCount(0);
     await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
@@ -153,7 +153,7 @@ test.describe('pedidos', () => {
   test('uma tarefa é corrigida onde está, e "Não era tarefa" a manda de volta para a Caixa de entrada', async ({ page }) => {
     await page.goto('/#caixa-de-entrada');
     await page.getByRole('listitem').filter({ hasText: 'Carlos Lima' }).getByRole('button', { name: 'Virar tarefa' }).click();
-    const notice = page.getByRole('region', { name: 'Mensagem que você acabou de pegar' });
+    const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
     await expect(notice).toContainText('Tarefa criada', { timeout: 10_000 });
     await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
 
@@ -187,7 +187,7 @@ test.describe('pedidos', () => {
   test('o card fica pronto na tarefa e vai para o Azure com um clique', async ({ page }) => {
     await page.goto('/#caixa-de-entrada');
     await page.getByRole('listitem').filter({ hasText: 'Marina Duarte' }).getByRole('button', { name: 'Virar tarefa' }).click();
-    const notice = page.getByRole('region', { name: 'Mensagem que você acabou de pegar' });
+    const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
     await expect(notice).toContainText('Tarefa criada', { timeout: 10_000 });
     await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
 
@@ -213,7 +213,7 @@ test.describe('começar uma tarefa', () => {
     await page.getByRole('textbox', { name: 'Anotar pedido' }).fill('Oi! Incluir o CNPJ no cabeçalho do extrato. É para a auditoria.');
     await page.getByRole('main').getByRole('button', { name: 'Virar tarefa' }).click();
 
-    const notice = page.getByRole('region', { name: 'Mensagem que você acabou de pegar' });
+    const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
     await expect(notice).toContainText('Tarefa criada: Incluir o CNPJ no cabeçalho do extrato', { timeout: 10_000 });
     await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
 
@@ -292,7 +292,7 @@ test.describe('começar uma tarefa', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Aprovação em lote' })).toBeVisible();
   });
 
-  test('"onde parei" é corrigido na tarefa e aparece na primeira tela; sem ele, a Conversa pergunta', async ({ page }) => {
+  test('"onde parei" é corrigido na tarefa e aparece na primeira tela; sem ele, o check-in pergunta', async ({ page }) => {
     await page.goto('/#tarefa-4521');
     const fix = page.getByRole('button', { name: 'Corrigir onde parei' });
     await fix.click();
@@ -319,7 +319,7 @@ test.describe('começar uma tarefa', () => {
     // Uma tarefa começada sem ele: nada para escrever aqui.
     await page.goto('/#tarefa-4533');
     await page.getByRole('button', { name: 'Fazer agora: Aviso de pagamento recusado' }).click();
-    await expect(page.getByText('Ainda sem "onde parei". A Conversa pergunta.')).toBeVisible();
+    await expect(page.getByText('Ainda sem "onde parei". O check-in pergunta.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Corrigir onde parei' })).toHaveCount(0);
   });
 });
@@ -460,8 +460,8 @@ test.describe('configuração', () => {
 
   test('um atalho é trocado apertando as teclas novas, e uma tecla sozinha é recusada', async ({ page }) => {
     await page.goto('/#ajustes');
-    const change = page.getByRole('button', { name: 'Trocar: Atalho para pegar mensagem' });
-    await expect(page.getByText('Ctrl + Alt + P', { exact: true })).toBeVisible();
+    const change = page.getByRole('button', { name: 'Trocar: Atalho para anotar pedido' });
+    await expect(page.getByText('Ctrl + Alt + A', { exact: true })).toBeVisible();
 
     await change.click();
     await expect(page.getByText('Aperte a nova combinação… (Esc cancela)')).toBeVisible();
@@ -470,7 +470,7 @@ test.describe('configuração', () => {
     await expect(page.getByText('Use Ctrl ou Alt junto com uma letra, um número ou F1 a F12.')).toBeVisible();
     await page.keyboard.press('Control+Alt+m');
     await expect(page.getByText('Ctrl + Alt + M', { exact: true })).toBeVisible();
-    await expect(page.getByText('Ctrl + Alt + P', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Ctrl + Alt + A', { exact: true })).toHaveCount(0);
 
     // Esc deixa como estava.
     await change.click();
@@ -478,8 +478,10 @@ test.describe('configuração', () => {
     await expect(page.getByText('Aperte a nova combinação')).toHaveCount(0);
     await expect(page.getByText('Ctrl + Alt + M', { exact: true })).toBeVisible();
 
-    // O botão que pega uma mensagem agora mostra as teclas novas.
-    await expect(page.getByRole('button', { name: 'Pegar mensagem', exact: true })).toHaveAttribute('title', 'Ctrl + Alt + M');
+    // O atalho novo abre o "Anotar pedido".
+    await page.getByRole('navigation').getByRole('link', { name: 'Visão geral' }).click();
+    await page.keyboard.press('Control+Alt+m');
+    await expect(page.getByRole('dialog', { name: 'Anotar pedido' })).toBeVisible();
   });
 
   test('o limite de tarefas ao mesmo tempo muda o que a primeira tela avisa', async ({ page }) => {

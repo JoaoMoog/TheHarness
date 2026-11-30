@@ -41,7 +41,7 @@ async function everyFile(dir: string): Promise<Array<{ path: string; text: strin
 }
 
 test('um token fica guardado cifrado e não é gravado em texto puro em lugar nenhum', async () => {
-  launched = await launchApp('ok');
+  launched = await launchApp();
   const { dataDir } = launched;
   let window = launched.window;
   await openAdministration(window);
@@ -76,7 +76,7 @@ test('um token fica guardado cifrado e não é gravado em texto puro em lugar ne
   expect(Object.keys(kept.secrets)).toEqual(['AZURE_DEVOPS_PAT']);
 
   // A abertura seguinte sabe que ele está guardado, sem mostrá-lo.
-  launched = await launchApp('ok', { dataDir });
+  launched = await launchApp({ dataDir });
   window = launched.window;
   await openAdministration(window);
   const again = window.getByRole('group', { name: /Token pessoal do Azure DevOps/ });
@@ -90,7 +90,7 @@ test('um token fica guardado cifrado e não é gravado em texto puro em lugar ne
 });
 
 test('as telas não conseguem pedir um segredo de volta', async () => {
-  launched = await launchApp('ok');
+  launched = await launchApp();
   const { window } = launched;
   // Do lado da janela só existem "guardar" e "esquecer"; não há como ler um segredo.
   const bridge = await window.evaluate(() => Object.keys((window as unknown as { desktop: { data: object } }).desktop.data).sort());

@@ -8,7 +8,6 @@ import { Shell } from '@/components/shell';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Overlays } from '@/dialogs';
 import { AppProvider, useApp } from '@/lib/app';
-import { wireCaptureTest } from '@/lib/capture-test';
 import { navigate, useRoute } from '@/lib/router';
 import { AgentsScreen } from '@/screens/agents';
 import { BrainScreen } from '@/screens/brain';
@@ -60,7 +59,6 @@ function Root(): ReactNode {
   }, [available]);
 
   // No app de computador, o que acabou de ser pego da tela aparece onde dá para conferir.
-  useEffect(() => wireCaptureTest(() => navigate({ screen: 'settings' })), []);
   return (
     <>
       <Shell route={route}>

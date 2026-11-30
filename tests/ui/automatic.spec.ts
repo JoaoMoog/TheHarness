@@ -43,17 +43,16 @@ test('ligado em Ajustes, um pedido escrito vira uma tarefa cujo código a IA lê
   await expect(section(page, 'Automático')).toContainText(/Hoje: \d+ de 100 créditos/);
 });
 
-test('o aviso acompanha uma mensagem pega: entendida, virou tarefa, código lido; desfazer e refazer são um clique cada', async ({ page }) => {
+test('o aviso acompanha um pedido anotado: entendido, virou tarefa, código lido; desfazer e refazer são um clique cada', async ({ page }) => {
   await page.goto('/#ajustes');
   await page.getByRole('switch', { name: 'Automático' }).click();
   await page.getByRole('navigation').getByRole('link', { name: 'Visão geral' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
-  await page.getByRole('button', { name: 'Pegar mensagem', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Pegar mensagem' });
-  await dialog.getByRole('button', { name: /^Marcar a mensagem de Marina Duarte: No extrato em PDF/ }).click();
-  await dialog.getByRole('button', { name: 'Pronto' }).click();
+  const box = page.getByRole('textbox', { name: 'Anotar pedido' });
+  await box.fill('No extrato em PDF, o total precisa vir em negrito.');
+  await box.press('Enter');
 
-  const notice = page.getByRole('region', { name: 'Mensagem que você acabou de pegar' });
+  const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
   await expect(notice).toContainText('Entendendo o pedido…');
   await expect(notice).toContainText(/Tarefa criada: No extrato em PDF, o total precisa vir em negrito/, { timeout: 10_000 });
   await expect(notice).toContainText('Portal de Pagamentos MM');
@@ -61,10 +60,9 @@ test('o aviso acompanha uma mensagem pega: entendida, virou tarefa, código lido
   await notice.hover();
   await expect(notice).toContainText('Pré-validação pronta', { timeout: 20_000 });
 
-  // Um engano: a tarefa some, e a mensagem volta para a Caixa de entrada com o print.
+  // Um engano: a tarefa some, e o pedido volta para a Caixa de entrada.
   await notice.getByRole('button', { name: 'Desfazer' }).click();
   await expect(notice).toContainText('Guardado na Caixa de entrada');
-  await expect(notice.locator('img')).toHaveCount(1);
   // Um clique a faz virar tarefa de novo, e outro a abre.
   await notice.getByRole('button', { name: 'Virar tarefa' }).click();
   await expect(notice).toContainText('Tarefa criada', { timeout: 10_000 });
@@ -80,7 +78,7 @@ test('um pedido escrito com o Automático ligado recebe o mesmo aviso, não só 
   const box = page.getByRole('textbox', { name: 'Anotar pedido' });
   await box.fill('Obrigado!');
   await box.press('Enter');
-  const notice = page.getByRole('region', { name: 'Mensagem que você acabou de pegar' });
+  const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
   await expect(notice).toContainText('Entendendo o pedido…');
   await expect(notice).toContainText('Não parece um pedido', { timeout: 10_000 });
   await expect(notice).toContainText('É só um agradecimento.');

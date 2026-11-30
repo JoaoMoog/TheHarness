@@ -54,7 +54,7 @@ test.describe('o app sem nada conectado', () => {
     // O primeiro pedido vira tarefa na hora, escrita com regras simples: nenhuma janela pergunta nada.
     await page.getByRole('listitem').filter({ hasText: 'total precisa vir em negrito' }).getByRole('button', { name: 'Virar tarefa' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    const notice = page.getByRole('region', { name: 'Mensagem que você acabou de pegar' });
+    const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
     await expect(notice).toContainText('Tarefa criada: No extrato em PDF, o total precisa vir em negrito');
     await notice.getByRole('button', { name: 'Fechar' }).click();
 

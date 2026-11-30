@@ -94,10 +94,10 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
   <div class="wrap">
     <h2>Como funciona</h2>
     <ol class="steps">
-      <li><h3>Pegue a mensagem</h3><p>No Teams, aperte <kbd>Ctrl + Alt + P</kbd>, clique nas mensagens do pedido e aperte <kbd>Enter</kbd>. O app guarda o texto e um print de cada uma.</p></li>
-      <li><h3>Vira um pedido</h3><p>O pedido vai para a Caixa de entrada, e um aviso aparece no canto da tela. Se for coisa de uma tarefa que já existe, um clique no aviso o transforma em pendência dela.</p></li>
+      <li><h3>Cole a mensagem</h3><p>No Teams, copie a mensagem do pedido, aperte <kbd>Ctrl + Alt + A</kbd> e cole. O app já sabe quem pediu.</p></li>
+      <li><h3>Vira um pedido</h3><p>O pedido vai para a Caixa de entrada. Se for coisa de uma tarefa que já existe, <b>É pendência de…</b> o transforma em pendência dela.</p></li>
       <li><h3>Vira uma tarefa</h3><p>Em <b>Virar tarefa</b>, a IA escreve o título, o sistema e o prazo. Com o <b>Automático</b> ligado, isso acontece sozinho.</p></li>
-      <li><h3>Converse</h3><p>Em <b>Conversar</b> (<kbd>Ctrl + Alt + O</kbd>), o app pergunta onde você parou e o que mudou. Você responde falando ou digitando.</p></li>
+      <li><h3>Faça o check-in</h3><p>Em <b>Check-in</b> (<kbd>Ctrl + Alt + O</kbd>), conte as tarefas novas como contaria para o seu Product Owner. O app cria cada uma, pergunta o que falta e depois onde você parou. Você responde falando ou digitando.</p></li>
     </ol>
   </div>
 </section>
@@ -106,9 +106,9 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
   <div class="wrap">
     <h2>Para que serve</h2>
     <ul class="why">
-      <li><b>Não perder nenhum pedido.</b> O que chega pelo Teams vira um pedido, com o print da mensagem.</li>
+      <li><b>Não perder nenhum pedido.</b> O que chega pelo Teams vira um pedido, colado ou contado no check-in.</li>
       <li><b>Saber o que fazer agora.</b> A tarefa atual fica sempre à vista, e "Por onde começo?" sugere a próxima.</li>
-      <li><b>Lembrar onde parou.</b> A Conversa pergunta, e o app guarda o "onde parei" de cada tarefa.</li>
+      <li><b>Lembrar onde parou.</b> O check-in pergunta, e o app guarda o "onde parei" de cada tarefa.</li>
       <li><b>Escrever menos.</b> A IA monta a tarefa a partir da mensagem e lê o código do sistema, quando você deixa.</li>
       <li><b>Cards do Azure em dia.</b> Começar e concluir uma tarefa atualizam o card, sem abrir o Azure.</li>
       <li><b>Respeitar as reuniões.</b> Com o calendário conectado, os avisos esperam a reunião acabar.</li>
@@ -123,7 +123,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
       <figure><img src="prints/2-tarefas.webp" width="2720" height="1720" loading="lazy" alt="A tela Tarefas, com as colunas A fazer e Fazendo e um cartão para cada tarefa."><figcaption><b>Tarefas.</b> O quadro com o que está para fazer e o que está em andamento. Cada cartão mostra o card, quem pediu, o prazo e as pendências.</figcaption></figure>
       <figure><img src="prints/3-tarefa.webp" width="2720" height="1720" loading="lazy" alt="Uma tarefa aberta, com onde você parou, as pendências e o histórico."><figcaption><b>Uma tarefa.</b> Onde você parou, as pendências e o histórico. Tudo pode ser corrigido ali mesmo.</figcaption></figure>
       <figure><img src="prints/4-caixa-de-entrada.webp" width="2720" height="1720" loading="lazy" alt="A Caixa de entrada, com os pedidos que ainda não viraram tarefa."><figcaption><b>Caixa de entrada.</b> Tudo o que pediram e ainda não virou tarefa, com <b>Virar tarefa</b>, <b>É pendência de…</b> e <b>Descartar</b>.</figcaption></figure>
-      <figure><img src="prints/5-conversa.webp" width="2720" height="1720" loading="lazy" alt="A Conversa mostrando uma pergunta sobre um card novo e um campo para responder."><figcaption><b>Conversa.</b> Uma pergunta por vez sobre o seu dia, os cards e as tarefas. Cada mudança que ela faz tem <b>Desfazer</b>.</figcaption></figure>
+      <figure><img src="prints/5-conversa.webp" width="2720" height="1720" loading="lazy" alt="O check-in mostrando uma pergunta sobre um card novo e um campo para responder."><figcaption><b>Check-in.</b> Primeiro o que tem de novo, depois uma pergunta por vez sobre o seu dia, os cards e as tarefas. Cada mudança que ele faz tem <b>Desfazer</b>.</figcaption></figure>
       <figure><img src="prints/6-cerebro.webp" width="2720" height="1720" loading="lazy" alt="O Cérebro, com uma nota para conferir e a lista de notas em uso."><figcaption><b>Cérebro.</b> O que a IA aprendeu sobre o seu trabalho. Você confere, corrige ou apaga cada nota.</figcaption></figure>
       <figure><img src="prints/7-conexoes.webp" width="2720" height="1720" loading="lazy" alt="A tela Conexões, com os cartões do Azure DevOps, do GitHub Copilot, do Microsoft 365 e das pastas do computador."><figcaption><b>Conexões.</b> Onde você liga o Copilot, o Azure DevOps, o calendário e as pastas dos repositórios.</figcaption></figure>
       <figure><img src="prints/8-ajustes.webp" width="2720" height="1720" loading="lazy" alt="A tela Ajustes, com o Automático, a tarefa atual, o seu horário, as reuniões e o som dos avisos."><figcaption><b>Ajustes.</b> O Automático, o seu horário, os atalhos e o tema. Em <b>Administração</b> ficam os valores avançados.</figcaption></figure>
@@ -141,7 +141,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
       <table class="stack">
         <thead><tr><th>Conexão</th><th>Para quê</th><th>O que precisa</th></tr></thead>
         <tbody>
-          <tr><td data-l="Conexão">GitHub Copilot <span class="tag">comece por aqui</span></td><td data-l="Para quê">A IA: escrever a tarefa, ler o código e entender a Conversa.</td><td data-l="O que precisa">A licença do Copilot da empresa, com a política <b>Copilot CLI</b> ligada. Clique em <b>Conectar</b> e depois em <b>Testar IA</b>.</td></tr>
+          <tr><td data-l="Conexão">GitHub Copilot <span class="tag">comece por aqui</span></td><td data-l="Para quê">A IA: escrever a tarefa, ler o código e entender o check-in.</td><td data-l="O que precisa">A licença do Copilot da empresa, com a política <b>Copilot CLI</b> ligada. Clique em <b>Conectar</b> e depois em <b>Testar IA</b>.</td></tr>
           <tr><td data-l="Conexão">Azure DevOps</td><td data-l="Para quê">Seus cards viram tarefas, e o card acompanha o que você faz.</td><td data-l="O que precisa">O Azure CLI instalado (ou um token pessoal). Cole o endereço da organização e clique em <b>Conectar</b>.</td></tr>
           <tr><td data-l="Conexão">Microsoft 365</td><td data-l="Para quê">As reuniões do dia: os avisos esperam, e no fim o app lembra em que tarefa você está.</td><td data-l="O que precisa">Um aplicativo cadastrado pela TI para ler o calendário. Cole o ID do aplicativo e clique em <b>Conectar</b>.</td></tr>
           <tr><td data-l="Conexão">Pastas do computador</td><td data-l="Para quê">Liga os repositórios do seu computador aos do Azure.</td><td data-l="O que precisa">Nada: o app procura sozinho. Se precisar, indique a pasta em Ajustes › Administração.</td></tr>
@@ -167,10 +167,10 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
       <h2>Teste em 10 minutos</h2>
       <ol class="list">
         <li>Em <b>Conexões</b>, conecte o GitHub Copilot e clique em <b>Testar IA</b>.</li>
-        <li>No Teams, aperte <kbd>Ctrl + Alt + P</kbd>, clique numa mensagem com um pedido e aperte <kbd>Enter</kbd>.</li>
-        <li>No aviso do canto, clique em <b>Virar tarefa</b>. Confira o título, o sistema e o prazo, e use <b>Corrigir</b> no que estiver errado.</li>
+        <li>No Teams, copie uma mensagem com um pedido, aperte <kbd>Ctrl + Alt + A</kbd>, cole e clique em <b>Virar tarefa</b>.</li>
+        <li>Abra a tarefa nova. Confira o título, o sistema e o prazo, e use <b>Corrigir</b> no que estiver errado.</li>
         <li>No quadro de Tarefas, clique em <b>Começar</b>. A tarefa aparece como "Agora".</li>
-        <li>Clique em <b>Conversar</b>, responda uma pergunta e depois clique em <b>Encerrar</b>.</li>
+        <li>Clique em <b>Check-in</b>, conte uma tarefa nova, responda o que ele perguntar e depois clique em <b>Encerrar</b>.</li>
         <li>Feche a janela e abra de novo pelo ícone ao lado do relógio: tudo continua lá.</li>
       </ol>
     </div>
@@ -182,9 +182,8 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <div>
       <h2>Atalhos</h2>
       <dl class="keys">
-        <dt><kbd>Ctrl + Alt + P</kbd></dt><dd>Pegar mensagem, de qualquer programa</dd>
-        <dt><kbd>Ctrl + Alt + A</kbd></dt><dd>Anotar um pedido</dd>
-        <dt><kbd>Ctrl + Alt + O</kbd></dt><dd>Conversar</dd>
+        <dt><kbd>Ctrl + Alt + A</kbd></dt><dd>Anotar um pedido (cole a mensagem copiada), de qualquer programa</dd>
+        <dt><kbd>Ctrl + Alt + O</kbd></dt><dd>Check-in</dd>
         <dt><kbd>Ctrl + K</kbd></dt><dd>Buscar, dentro do app</dd>
       </dl>
       <p class="note" style="margin-top:16px">Dá para trocar os atalhos em Ajustes.</p>
@@ -208,7 +207,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <ul class="list">
       <li><b>O app sumiu depois de fechar a janela.</b> Ele continua ao lado do relógio, e os atalhos continuam valendo. Para sair de verdade, clique com o botão direito no ícone e escolha <b>Sair</b>.</li>
       <li><b>Uma conexão está em "Precisa de atenção".</b> O cartão diz o que falta e para quem pedir. <b>Gerar diagnóstico</b> cria uma pasta que pode ser enviada, sem tokens.</li>
-      <li><b>O app não leu o texto da mensagem.</b> Ele guarda o print, e o aviso pede uma linha dizendo o que foi pedido.</li>
+      <li><b>A voz do check-in está robótica.</b> A voz Faber não abriu, e o app leu com a do Windows. Em Ajustes › Geral › Teste de voz, <b>Ouvir</b> diz qual voz está sendo usada.</li>
       <li><b>Apareceu um erro inesperado.</b> O app avisa e continua funcionando. Os detalhes ficam em <code>dados\diagnostico\erros.log</code>.</li>
     </ul>
   </div>

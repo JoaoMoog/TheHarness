@@ -1,4 +1,4 @@
-import { AudioLines, ExternalLink, Send, SkipForward, Undo2 } from 'lucide-react';
+import { ClipboardCheck, ExternalLink, Send, SkipForward, Undo2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { Snapshot } from '@shared/api';
@@ -12,12 +12,12 @@ import { ConcludeButton } from '@/components/now';
 import { Spinner } from '@/components/ui/spinner';
 import { VoiceInput } from '@/components/voice-input';
 import { useApp } from '@/lib/app';
-import { chosenVoice, localPtVoices, speak } from '@/lib/speech';
+import { chosenReadingVoice, read, readingVoices } from '@/lib/speech';
 import type { Speaking } from '@/lib/speech';
 import { t } from '@/textos';
 
 /**
- * A Conversa: uma pergunta de cada vez, lida em voz alta com a voz do Windows;
+ * O check-in: uma pergunta de cada vez, lida em voz alta (pela voz neural local, ou a do Windows);
  * a pessoa responde falando ou digitando; o que foi entendido, e cada mudança
  * com "Desfazer", aparece embaixo da resposta. "Encerrar" manda para os cards o
  * que foi dito sobre o "onde parei".
@@ -49,7 +49,7 @@ export function ConversationScreen(): ReactNode {
         intro={c.hint}
         actions={
           open ? null : (
-            <Button variant="primary" busy={starting} icon={<AudioLines aria-hidden className="size-4" />} onClick={() => void start()}>
+            <Button variant="primary" busy={starting} icon={<ClipboardCheck aria-hidden className="size-4" />} onClick={() => void start()}>
               {conversation ? c.again : c.start}
             </Button>
           )
@@ -206,6 +206,12 @@ export function changeText(change: ConversationChange, snapshot: Snapshot): stri
       return said.pendingDone(snapshot.pending.find((item) => item.id === update.pendingId)?.text ?? '');
     case 'request':
       return said.request(update.text, update.from);
+    case 'task':
+      return said.task(update.title, update.from, update.start);
+    case 'details': {
+      const parts = (['summary', 'acceptance', 'requestedBy', 'systemId'] as const).filter((part) => update[part] !== undefined).map((part) => said.detailParts[part]);
+      return said.details(titleOf(snapshot, update.taskId), parts);
+    }
     case 'due':
       return said.due(titleOf(snapshot, update.taskId), update.dueOn ? dayLabel(parseLocalDate(update.dueOn), new Date()) : null);
     case 'priority':
@@ -292,18 +298,18 @@ function Question({ turn, inMeeting }: { turn: Turn; inMeeting: boolean }): Reac
   const settings = snapshot.settings;
   const voiceReady = Boolean(snapshot.localAi?.voice.model) && settings.localAi.voice;
 
-  // A pergunta lida em voz alta, com a voz do Windows, a não ser que a pessoa tenha desligado isso ou esteja em reunião.
+  // A pergunta lida em voz alta (pela voz neural, ou a do Windows), a não ser que a pessoa tenha desligado isso ou esteja em reunião.
   useEffect(() => {
     let alive = true;
     if (!settings.conversation.readAloud || inMeeting) {
       setSpeaking(false);
       return;
     }
-    void localPtVoices().then(async (voices) => {
-      const voice = chosenVoice(voices, settings.speechVoice);
+    void readingVoices().then(async (voices) => {
+      const voice = chosenReadingVoice(voices, settings.speechVoice);
       if (!alive) return;
       if (!voice) return setSpeaking(false);
-      const said = speak(turn.question.text, voice);
+      const said = read(turn.question.text, voice, voices);
       reading.current = said;
       await said.done;
       if (alive) setSpeaking(false);

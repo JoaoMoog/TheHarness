@@ -77,8 +77,8 @@ function expectOnlyTheAppsOwn(directives: Directives, { devServer = false } = {}
 }
 
 describe('a Content-Security-Policy das páginas', () => {
-  it('está em cada uma das três páginas, uma vez, antes de tudo o que ela rege', () => {
-    expect(PAGES).toEqual(['index.html', 'notice.html', 'overlay.html']);
+  it('está em cada uma das duas páginas, uma vez, antes de tudo o que ela rege', () => {
+    expect(PAGES).toEqual(['index.html', 'notice.html']);
     for (const page of PAGES) {
       const html = read(page);
       expect(policiesIn(html), page).toHaveLength(1);

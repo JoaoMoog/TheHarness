@@ -54,7 +54,7 @@ test('Conectar faz login pelo Azure CLI, acha os projetos e cada um dos escolhid
   fake = (await startFakeAzure()) as FakeAzure;
   const azDir = await mkdtemp(join(tmpdir(), 'fake-az-'));
   const folder = await clones();
-  launched = await launchApp('ok', { env: { HARNESS_AZ: FAKE_AZ, FAKE_AZ_DIR: azDir, FAKE_AZ_DELAY_MS: '600' } });
+  launched = await launchApp({ env: { HARNESS_AZ: FAKE_AZ, FAKE_AZ_DIR: azDir, FAKE_AZ_DELAY_MS: '600' } });
   const { dataDir } = launched;
   let window = launched.window;
 
@@ -133,7 +133,7 @@ test('Conectar faz login pelo Azure CLI, acha os projetos e cada um dos escolhid
 
   // Na abertura seguinte, está tudo onde estava.
   await launched.app.close();
-  launched = await launchApp('ok', { dataDir, env: { HARNESS_AZ: FAKE_AZ, FAKE_AZ_DIR: azDir } });
+  launched = await launchApp({ dataDir, env: { HARNESS_AZ: FAKE_AZ, FAKE_AZ_DIR: azDir } });
   window = launched.window;
   await go(window, '#conexoes');
   await expect(window.getByRole('listitem').filter({ has: window.getByRole('heading', { name: 'Azure DevOps' }) }).getByText(`Conectado como ${FAKE_ACCOUNT} pelo Azure CLI`)).toBeVisible();
@@ -142,7 +142,7 @@ test('Conectar faz login pelo Azure CLI, acha os projetos e cada um dos escolhid
 test('um login que o cliente bloqueia diz isso com palavras simples', async () => {
   fake = (await startFakeAzure()) as FakeAzure;
   const azDir = await mkdtemp(join(tmpdir(), 'fake-az-'));
-  launched = await launchApp('ok', { env: { HARNESS_AZ: FAKE_AZ, FAKE_AZ_DIR: azDir, FAKE_AZ_LOGIN: 'blocked' } });
+  launched = await launchApp({ env: { HARNESS_AZ: FAKE_AZ, FAKE_AZ_DIR: azDir, FAKE_AZ_LOGIN: 'blocked' } });
   const { window } = launched;
   await go(window, '#conexoes');
   const card = window.getByRole('listitem').filter({ has: window.getByRole('heading', { name: 'Azure DevOps' }) });
@@ -168,7 +168,7 @@ test('um login que o cliente bloqueia diz isso com palavras simples', async () =
 
 test('sem o Azure CLI, o card diz o que instalar', async () => {
   fake = (await startFakeAzure()) as FakeAzure;
-  launched = await launchApp('ok', { env: { HARNESS_AZ: join(tmpdir(), 'no-such-az') } });
+  launched = await launchApp({ env: { HARNESS_AZ: join(tmpdir(), 'no-such-az') } });
   const { window } = launched;
   await go(window, '#conexoes');
   const card = window.getByRole('listitem').filter({ has: window.getByRole('heading', { name: 'Azure DevOps' }) });

@@ -1,7 +1,7 @@
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { app, shell } from 'electron';
-import { redactText } from '@shared/capture/redact';
+import { redactText } from '@shared/rules/redact';
 import type { Snapshot } from '@shared/api';
 import { variableDef } from '@shared/rules/variables';
 import { t } from '@shared/textos';

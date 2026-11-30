@@ -1,6 +1,6 @@
 import {
   ArrowUpFromLine,
-  AudioLines,
+  ClipboardCheck,
   Brain,
   CircleCheck,
   HardDrive,
@@ -22,7 +22,8 @@ import { isScreenAvailable } from '@shared/rules/features';
 import { matchesShortcut } from '@shared/rules/shortcut';
 import { sectionOf, taskRoute } from '@shared/routes';
 import type { Route, ScreenId } from '@shared/routes';
-import { PickButton, PickedNotice } from '@/components/pick';
+import { PickedNotice } from '@/components/picked-notice';
+import { WindowControls, hasOwnTitleBar } from '@/components/window-controls';
 import { Problems } from '@/components/problems';
 import { Button, Select, cx } from '@/components/kit';
 import { Kbd } from '@/components/ui/kbd';
@@ -57,16 +58,23 @@ const SETUP: Place[] = [
   { section: 'settings', label: t.nav.settings, icon: SlidersHorizontal },
 ];
 
-/** Três paradas numa linha que sobe: uma mudança subindo. */
+/** O ícone do app: um H cuja barra sobe, com a tarefa em andamento no meio. */
 function Brand(): ReactNode {
   return (
     <span className="inline-flex items-center gap-2.5">
-      <svg aria-hidden viewBox="0 0 28 28" className="size-7">
-        <rect width="28" height="28" rx="8" fill="var(--primary)" />
-        <path d="M7 19.5 L14 14 L21 8.5" stroke="var(--primary-foreground)" strokeWidth="2" strokeLinecap="round" fill="none" />
-        <circle cx="7" cy="19.5" r="2.6" fill="var(--primary-foreground)" />
-        <circle cx="14" cy="14" r="2.6" fill="var(--primary-foreground)" />
-        <circle cx="21" cy="8.5" r="2.6" fill="var(--primary)" stroke="var(--primary-foreground)" strokeWidth="2" />
+      <svg aria-hidden viewBox="0 0 64 64" className="size-7">
+        <defs>
+          <linearGradient id="brand-bg" x1="10" y1="2" x2="54" y2="62" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="#3D8BFD" />
+            <stop offset="0.5" stopColor="#195AB4" />
+            <stop offset="1" stopColor="#0A2557" />
+          </linearGradient>
+        </defs>
+        <rect width="64" height="64" rx="15" fill="url(#brand-bg)" />
+        <rect x="14" y="15" width="7.5" height="34" rx="3.75" fill="#FFFFFF" />
+        <rect x="42.5" y="15" width="7.5" height="34" rx="3.75" fill="#FFFFFF" />
+        <path d="M17.75 40 L46.25 25" stroke="#FFFFFF" strokeWidth="4.5" strokeLinecap="round" />
+        <circle cx="32" cy="32.5" r="5" fill="#FFC857" stroke="#174FA0" strokeWidth="2.5" />
       </svg>
       <span className="font-heading text-[1.1875rem] leading-none font-bold tracking-[-0.02em] text-foreground">{t.appName}</span>
     </span>
@@ -203,6 +211,7 @@ function SampleNotice(): ReactNode {
 }
 
 function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode {
+  const ownTitleBar = hasOwnTitleBar();
   const { snapshot, systemId, setSystemId, open } = useApp();
   const talk = useTalk();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -243,10 +252,10 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
     </Button>
   );
 
-  // A Conversa: aberta aqui, no cartão "Agora", pelo atalho ou pela bandeja; nunca sozinha.
+  // O check-in: aberto aqui, no cartão "Agora", pelo atalho ou pela bandeja; nunca sozinho.
   const talking = (
     <Button
-      icon={<AudioLines aria-hidden className="size-4" />}
+      icon={<ClipboardCheck aria-hidden className="size-4" />}
       onClick={talk}
       aria-label={t.topbar.talk}
       className={isWide ? undefined : 'w-9 px-0'}
@@ -256,7 +265,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
   );
 
   return (
-    <header className="gutter flex h-16 shrink-0 items-center gap-3 border-b border-border bg-card">
+    <header className={cx('gutter flex h-16 shrink-0 items-center gap-3 border-b border-border bg-card', ownTitleBar && 'window-drag pr-0')}>
       {/* O landmark de navegação fica na página, com o botão Menu, para que um
           leitor de tela possa pular para ele; os lugares em si abrem numa gaveta. */}
       {isWide ? null : (
@@ -325,9 +334,10 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
         {/* Numa tela estreita não há espaço: a Visão geral diz qual é a tarefa atual. */}
         {isWide ? <NowBar compact={false} /> : null}
         {isWide ? talking : <Tooltip label={t.topbar.talk}>{talking}</Tooltip>}
-        {isWide ? <PickButton /> : null}
         {isWide ? capture : <Tooltip label={t.topbar.capture}>{capture}</Tooltip>}
       </div>
+      {/* No app de computador, a barra de cima é a da janela: minimizar, maximizar e fechar ficam no canto. */}
+      {ownTitleBar ? <WindowControls className="ml-1" /> : null}
     </header>
   );
 }
@@ -355,6 +365,7 @@ function Corner(): ReactNode {
 }
 
 export function Shell({ route, children }: { route: Route; children: ReactNode }): ReactNode {
+  const ownTitleBar = hasOwnTitleBar();
   const { api, open, overlay, snapshot } = useApp();
   const talk = useTalk();
   const isWide = useMediaQuery('(min-width: 64rem)');
@@ -427,9 +438,11 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
     <div className={cx('grid h-full', isWide && 'grid-cols-[16rem_minmax(0,1fr)]')}>
       {isWide ? (
         <aside className="flex min-h-0 flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
-          <a href={hrefFor({ screen: 'overview' })} className="flex h-16 shrink-0 items-center border-b border-sidebar-border px-6">
-            <Brand />
-          </a>
+          <div className={cx('flex h-16 shrink-0 items-center border-b border-sidebar-border px-6', ownTitleBar && 'window-drag')}>
+            <a href={hrefFor({ screen: 'overview' })} className="inline-flex">
+              <Brand />
+            </a>
+          </div>
           <nav aria-label={t.nav.label} className="flex-1 px-3 py-4">
             <Places route={route} />
           </nav>

@@ -47,7 +47,7 @@ test('o calendário faz login com o aplicativo da TI; uma reunião não pergunta
     }),
   );
 
-  const launched = await launchApp('ok', { dataDir, env: { HARNESS_M365_AUTHORITY: fake.authority, HARNESS_GRAPH_URL: fake.graph } });
+  const launched = await launchApp({ dataDir, env: { HARNESS_M365_AUTHORITY: fake.authority, HARNESS_GRAPH_URL: fake.graph } });
   try {
     const { app, window } = launched;
 

@@ -78,31 +78,31 @@ describe('as perguntas do dia', () => {
     expect(dayPartOf(workday, at(22))).toBe('evening');
   });
 
-  it('de manhã: os cards que chegaram, o que vence hoje, as dúvidas não enviadas e sempre "Mais alguma coisa?" por último', () => {
+  it('de manhã: sempre "O que tem de novo?" primeiro, depois os cards que chegaram, o que vence hoje e as dúvidas não enviadas', () => {
     const tasks = [
       task('card', { cardId: 4521, title: 'Limite do PIX', card: { url: 'u', state: 'New', category: 'proposed', type: 'User Story', rev: 1, arrivedAt: at(8, 50).toISOString() } }),
       task('hoje', { dueOn: '2026-11-25' }),
       task('duvidas', { requestedBy: 'Marina', prevalidation: questions('O filtro vale para estornos?', 'Qual o limite?') }),
     ];
     const agenda = agendaOf(picture(tasks), MORNING);
-    expect(kinds(agenda)).toEqual(['new-card:card', 'due:hoje', 'questions:duvidas', 'news']);
-    expect(agenda[0]?.text).toBe('Chegou o card 4521, "Limite do PIX". Vai começar por ele agora? Se sim, o card vai para "em andamento".');
-    expect(agenda[0]?.expects).toBe('yes-no');
-    expect(agenda[2]).toMatchObject({ text: 'A pré-validação de "Tarefa duvidas" deixou 2 dúvidas para Marina. Você já mandou?', findingIds: ['f1', 'f2'] });
-    expect(agenda.at(-1)?.text).toBe('Mais alguma coisa? Algum pedido novo?');
+    expect(kinds(agenda)).toEqual(['news', 'new-card:card', 'due:hoje', 'questions:duvidas']);
+    expect(agenda[1]?.text).toBe('Chegou o card 4521, "Limite do PIX". Vai começar por ele agora? Se sim, o card vai para "em andamento".');
+    expect(agenda[1]?.expects).toBe('yes-no');
+    expect(agenda[3]).toMatchObject({ text: 'A pré-validação de "Tarefa duvidas" deixou 2 dúvidas para Marina. Você já mandou?', findingIds: ['f1', 'f2'] });
+    expect(agenda[0]?.text).toBe('O que tem de novo? Me conta as tarefas que chegaram ou que você começou.');
   });
 
   it('de manhã, sem card novo: por onde começar, com o motivo', () => {
     const agenda = agendaOf(picture([task('a'), task('urgente', { priority: 1 })]), MORNING);
-    expect(kinds(agenda)).toEqual(['start:urgente', 'news']);
-    expect(agenda[0]?.text).toBe('Que tal começar por "Tarefa urgente"? É urgente. Vai começar por ela?');
+    expect(kinds(agenda)).toEqual(['news', 'start:urgente']);
+    expect(agenda[1]?.text).toBe('Que tal começar por "Tarefa urgente"? É urgente. Vai começar por ela?');
   });
 
   it('no meio do dia: onde a pessoa parou na tarefa atual, e as pendências dela', () => {
     const tasks = [task('agora', { stage: 'doing' }), task('hoje', { dueOn: '2026-11-25' })];
     const agenda = agendaOf(picture(tasks, { focus: focusOn('agora'), pending: [pending('p1', 'agora', 'Pedir acesso ao banco de homologação')] }), MIDDAY);
-    expect(kinds(agenda)).toEqual(['stopped:agora', 'pending:agora', 'due:hoje', 'news']);
-    expect(agenda[1]).toMatchObject({ expects: 'yes-no', pendingIds: ['p1'], text: 'Em "Tarefa agora", a pendência "Pedir acesso ao banco de homologação" foi resolvida?' });
+    expect(kinds(agenda)).toEqual(['news', 'stopped:agora', 'pending:agora', 'due:hoje']);
+    expect(agenda[2]).toMatchObject({ expects: 'yes-no', pendingIds: ['p1'], text: 'Em "Tarefa agora", a pendência "Pedir acesso ao banco de homologação" foi resolvida?' });
   });
 
   it('no fim do dia: onde a pessoa parou em cada tarefa mexida hoje, a atual primeiro', () => {
@@ -115,8 +115,8 @@ describe('as perguntas do dia', () => {
       picture(tasks, { focus: focusOn('agora'), pending: [pending('p1', 'agora', 'Um'), pending('p2', 'agora', 'Dois')] }),
       EVENING,
     );
-    expect(kinds(agenda)).toEqual(['stopped:agora', 'stopped:mexida', 'pending:agora', 'news']);
-    expect(agenda[2]).toMatchObject({ expects: 'text', text: '"Tarefa agora" tem 2 pendências: "Um" e "Dois". Alguma foi resolvida?' });
+    expect(kinds(agenda)).toEqual(['news', 'stopped:agora', 'stopped:mexida', 'pending:agora']);
+    expect(agenda[3]).toMatchObject({ expects: 'text', text: '"Tarefa agora" tem 2 pendências: "Um" e "Dois". Alguma foi resolvida?' });
   });
 
   it('nunca mais de cinco perguntas', () => {
@@ -129,7 +129,7 @@ describe('as perguntas do dia', () => {
 
   it('uma pergunta cujo assunto mudou durante a Conversa é pulada', () => {
     const tasks = [task('a', { prevalidation: questions('Uma dúvida?') })];
-    const [question] = agendaOf(picture(tasks), MORNING);
+    const [, question] = agendaOf(picture(tasks), MORNING);
     expect(question?.kind).toBe('questions');
     if (!question) return;
     expect(stillAskable(question, picture(tasks))).toBe(true);
@@ -252,6 +252,20 @@ describe('o que uma mudança vinda da IA pode fazer', () => {
     expect(planUpdate({ kind: 'priority', taskId: 'card', priority: 1 }, snapshot())).toEqual({ state: 'refuse', refused: 'card-owns-it' });
   });
 
+  it('uma tarefa nova não repete uma que já existe; o que falta só se completa em tarefa sem card', () => {
+    const fresh = { kind: 'task' as const, title: 'Criar filtro', summary: '', acceptance: [] };
+    expect(planUpdate(fresh, snapshot())).toEqual({ state: 'apply' });
+    expect(planUpdate({ ...fresh, title: 'tarefa A' }, snapshot())).toEqual({ state: 'refuse', refused: 'already-there' });
+    expect(planUpdate({ ...fresh, title: 'Tarefa feita' }, snapshot())).toEqual({ state: 'apply' });
+    const earlier: ConversationChange[] = [{ id: 'c1', turnId: 't1', update: fresh, by: 'ai', state: 'applied', at: at(9).toISOString() }];
+    expect(planUpdate({ ...fresh, title: 'criar FILTRO.' }, snapshot(), earlier)).toEqual({ state: 'refuse', refused: 'already-there' });
+
+    expect(planUpdate({ kind: 'details', taskId: 'a', acceptance: ['Sai no PDF'] }, snapshot())).toEqual({ state: 'apply' });
+    expect(planUpdate({ kind: 'details', taskId: 'a', acceptance: [] }, snapshot())).toEqual({ state: 'refuse', refused: 'nothing-to-do' });
+    expect(planUpdate({ kind: 'details', taskId: 'card', acceptance: ['x'] }, snapshot())).toEqual({ state: 'refuse', refused: 'card-owns-it' });
+    expect(planUpdate({ kind: 'details', taskId: 'feita', acceptance: ['x'] }, snapshot())).toEqual({ state: 'refuse', refused: 'task-gone' });
+  });
+
   it('recusa o que não existe mais, o que já está assim e o mesmo pedido duas vezes', () => {
     expect(planUpdate({ kind: 'stopped', taskId: 'feita', text: 'x' }, snapshot())).toEqual({ state: 'refuse', refused: 'task-gone' });
     expect(planUpdate({ kind: 'focus', taskId: 'sumiu' }, snapshot())).toEqual({ state: 'refuse', refused: 'task-gone' });
@@ -302,6 +316,30 @@ describe('a resposta da IA, lida com tolerância', () => {
       { kind: 'due', taskId: 'b', dueOn: '2026-11-30' },
       { kind: 'remember', text: 'A homologação cai às 22h', noteKind: 'how-it-works' },
     ]);
+  });
+
+  it('uma tarefa nova e o que falta numa tarefa, como um Product Owner escreveria; nada inventado', () => {
+    const read = readConversationAnswer(
+      {
+        heard: 'Você começou o filtro.',
+        updates: [
+          { kind: 'task', title: '  Criar filtro por data ', text: 'O relatório filtra por data.', acceptance: ['Filtra por início e fim', '', 7], from: 'Marina', systemId: 'portal', dueOn: '2026-11-27', priority: 1, start: true },
+          { kind: 'task', title: 'Outra', text: null, acceptance: null, from: null, systemId: 'inventado', dueOn: 'sexta', priority: 9, start: 'sim' },
+          { kind: 'task', title: '', text: 'Sem título' },
+          { kind: 'details', taskId: 'a', text: null, acceptance: ['Sai no PDF'], from: 'Pedro', systemId: null },
+          { kind: 'details', taskId: 'a', text: null, acceptance: null, from: null, systemId: null },
+          { kind: 'details', taskId: 'inventada', text: 'x' },
+        ],
+        ask: 'Para quando é?',
+      },
+      known,
+    );
+    expect(read.updates).toEqual([
+      { kind: 'task', title: 'Criar filtro por data', summary: 'O relatório filtra por data.', acceptance: ['Filtra por início e fim'], from: 'Marina', systemId: 'portal', dueOn: '2026-11-27', priority: 1, start: true },
+      { kind: 'task', title: 'Outra', summary: '', acceptance: [] },
+      { kind: 'details', taskId: 'a', acceptance: ['Sai no PDF'], requestedBy: 'Pedro' },
+    ]);
+    expect(read.ask).toBe('Para quando é?');
   });
 
   it('no máximo seis mudanças; nada de uma resposta que não é resposta', () => {

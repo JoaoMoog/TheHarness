@@ -33,6 +33,7 @@ O app está sendo feito em rodadas pequenas, cada uma para você testar.
 | 10 · IA local (0.10.0) | Uma IA que roda no computador, de graça e sem rede: o Cérebro acha notas pelo sentido ("estorno" acha "devolução"), e o jardineiro compara notas parecidas com o computador parado. Os arquivos vêm de uma cópia conferida no GitHub, porque o huggingface.co é bloqueado no banco | para testar |
 | 11 · Teste de voz (0.10.1) | A voz entende o que você fala, no próprio computador (Whisper), sem mandar o áudio para fora. Em Ajustes: Testar, Testar microfone, Prova da voz e Ouvir. É o primeiro passo da Conversa | para testar |
 | 12 · Conversa (0.11.0) | Um agente que pergunta sobre o dia, os cards e as tarefas, só quando você chama; você responde falando ou digitando, e ele atualiza tudo, com o GitHub Copilot e com Desfazer em cada coisa. Sai o "Anotar onde parei" | para testar |
+| 13 · Check-in (0.12.0) | A Conversa vira **Check-in**, que fala como um Product Owner: você conta as tarefas novas, ele cria cada uma e pergunta o que falta. Sai o "Pegar mensagem" (copie e cole, ou conte no check-in). Voz neural que lê as perguntas sem soar robótica, barra de título própria e ícone novo | para testar |
 | Depois | Branches, pipelines, subidas, homologação, VS Code | a fazer |
 
 O app instalado trabalha com **os seus dados**, guardados no seu computador. Ele
@@ -40,8 +41,8 @@ só fala com o Azure DevOps, com o GitHub Copilot e com o Microsoft 365 depois q
 você conecta. No Azure, ele lê; nos seus cards, escreve o estado ao começar e o
 "onde parei", e cria um card quando você clica em **Criar card**. Do Microsoft
 365, só lê o seu calendário. A IA local roda no seu computador e não manda nada
-para fora; o áudio do microfone também não sai dele e não é guardado. A
-Conversa só começa quando você chama. O app não conta o tempo das tarefas. O que ainda não
+para fora; o áudio do microfone também não sai dele e não é guardado. O
+check-in só começa quando você chama. O app não conta o tempo das tarefas. O que ainda não
 funciona de verdade (branches, pipelines, subidas) não aparece nele; o desenho
 dessas telas está no protótipo, com dados de exemplo.
 
@@ -63,36 +64,82 @@ Se a sua empresa bloquear o instalador, dá para abrir pelo código (veja abaixo
 
 | Para | Faça |
 |---|---|
-| Guardar uma mensagem do Teams | `Ctrl + Alt + P` (ou **Pegar mensagem**), clique nas mensagens do pedido (cada uma fica marcada; clicar de novo desmarca) e aperte **Enter**. Vira um pedido só, com o print de cada uma. |
-| Transformar em pendência | No aviso que aparece no canto, clique na tarefa. Dá para desfazer ali mesmo. |
-| Anotar um pedido | `Ctrl + Alt + A` de qualquer janela, ou escreva na caixa da primeira tela. Só o texto: colar uma mensagem copiada do Teams já diz quem pediu. |
+| Guardar uma mensagem do Teams | Copie a mensagem no Teams e cole com `Ctrl + Alt + A` (de qualquer janela) ou na caixa da primeira tela. Colar uma mensagem copiada do Teams já diz quem pediu. Ou conte no **Check-in**. |
+| Transformar em pendência | Na Caixa de entrada, **É pendência de…**, ou no aviso do canto (com o Automático ligado), clique na tarefa. Dá para desfazer ali mesmo. |
 | Criar uma tarefa | **Virar tarefa**: no aviso, na Caixa de entrada ou ao anotar. Um clique, sem formulário: a IA escreve a tarefa (ou regras simples, sem IA). Com o **Automático** ligado, nem isso. |
 | Corrigir uma tarefa | Na própria tarefa, **Corrigir**. Se nunca foi tarefa, **Não era tarefa** devolve o pedido à Caixa de entrada. |
 | Dizer em que pé está | **Começar** e **Concluir** no quadro, ou "Andamento" dentro da tarefa. |
-| Não perder o fio | **Conversar** (no topo, no cartão "Agora", na bandeja ou `Ctrl + Alt + O`): o app pergunta onde você parou e o resto do dia, e você responde falando ou digitando. Na tarefa, **Corrigir**. Aparece na primeira tela. |
+| Contar o que tem de novo e não perder o fio | **Check-in** (no topo, no cartão "Agora", na bandeja ou `Ctrl + Alt + O`): você conta as tarefas que chegaram, o app cria cada uma e pergunta o que falta; depois pergunta onde você parou e o resto do dia. Responda falando ou digitando. Na tarefa, **Corrigir**. |
 
 Fechar a janela **não encerra o app**: ele continua ao lado do relógio, e os
 atalhos continuam valendo. Para encerrar de verdade, clique no ícone com o botão
 direito e escolha **Sair**. Em Ajustes dá para trocar os atalhos e pedir que o
 app abra junto com o Windows.
 
-Se o app não conseguir ler o texto de uma mensagem, ele guarda o print e o
-aviso pede uma linha dizendo o que foi pedido.
-
 ### Roteiro de teste
 
-1. **Pegar e virar pendência.** Crie uma tarefa e comece. No Teams, aperte
-   `Ctrl + Alt + P`, clique em uma mensagem e, no aviso do canto, clique na
-   tarefa. Confira a pendência na primeira tela, com o print.
+1. **Colar e virar pendência.** Crie uma tarefa e comece. No Teams, copie uma
+   mensagem, aperte `Ctrl + Alt + A` e cole. Na Caixa de entrada, **É pendência
+   de…** e escolha a tarefa. Confira a pendência na primeira tela.
 2. **Fechar e abrir.** Feche a janela, use o atalho de novo (deve funcionar),
    depois saia pelo ícone ao lado do relógio e abra o app outra vez. Tudo deve
    estar lá.
-3. **Segundo monitor.** Repita o passo 1 com o Teams no outro monitor. O print
-   deve sair recortado na mensagem certa, e o aviso no canto daquele monitor.
-4. **Compartilhando a tela.** Em uma reunião de teste, compartilhe a tela e
-   pegue uma mensagem. Quem assiste não deve ver nem o escurecido nem o aviso.
-5. **Sem texto.** Pegue algo que não é mensagem (uma imagem, por exemplo). O
-   app deve guardar o print e pedir uma linha.
+
+## Check-in, voz e janela (0.12.0)
+
+**O check-in fala como um Product Owner.** O botão **Conversar** virou
+**Check-in**, e a primeira pergunta agora é "O que tem de novo? Me conta as
+tarefas que chegaram ou que você começou." Você conta do seu jeito ("A Marina
+pediu um filtro por data no extrato, já comecei"), e ele:
+
+- **cria uma tarefa para cada coisa** que você contou, com quem pediu, o
+  sistema, o prazo e a urgência que deu para entender. Se você disse que já
+  começou, ela vira a tarefa atual;
+- **pergunta o que falta**, uma coisa por vez, até 4 perguntas de volta: o que
+  precisa ficar pronto (os critérios de pronto), para quando é, quem pediu e de
+  que sistema é. A resposta completa a tarefa que ele acabou de criar;
+- depois segue com as perguntas de sempre (cards novos, o que vence hoje, onde
+  você parou).
+
+Cada tarefa criada e cada detalhe completado tem **Desfazer** enquanto o
+check-in está aberto. Uma coisa vaga ("ver aquilo do relatório") continua indo
+para a Caixa de entrada como pedido. Uma tarefa que já existe com o mesmo nome
+não é criada de novo. Para entender as respostas abertas, o check-in usa o
+GitHub Copilot, como a Conversa usava; sem ele, as regras simples continuam
+valendo.
+
+**Sai o "Pegar mensagem".** O app não lê mais a tela do Teams: não há mais o
+atalho `Ctrl + Alt + P`, a camada escurecida, o leitor de tela nem o "Teste de
+captura". Para trazer uma mensagem, copie e cole em **Anotar pedido**
+(`Ctrl + Alt + A`), ou conte no check-in. Os pedidos e os prints que já estavam
+guardados continuam lá.
+
+**Uma voz que não soa robótica.** As perguntas agora são lidas pela voz
+**Faber**, uma voz neural em português do Brasil (Piper, pelo sherpa-onnx). Ela
+roda no próprio computador, sem internet e sem mandar nada para fora, e vem
+dentro do instalador (ele fica uns 80 MB maior). Em Ajustes › Geral ›
+Teste de voz, **Ouvir** mostra a voz Faber primeiro e as vozes do Windows
+depois; a escolhida é a que o check-in usa. Se a voz neural não abrir, o app lê
+com a voz do Windows, como antes.
+
+**A janela é do app.** A barra de cima do Windows saiu: o topo do app é a barra
+da janela, com minimizar, maximizar e fechar no canto, e dá para arrastar a
+janela por ele (dois cliques maximizam). **Ícone novo** na janela, na barra de
+tarefas, no instalador e ao lado do relógio.
+
+### Roteiro de teste da 0.12.0
+
+1. **Instale por cima da 0.11.0.** Seus dados continuam lá.
+2. **A janela.** Arraste pelo topo, maximize com dois cliques e use os três
+   botões do canto. Confira o ícone na barra de tarefas e ao lado do relógio.
+3. **A voz.** Em Ajustes › Geral › Teste de voz, **Ouvir** com a voz Faber, e
+   compare com uma do Windows.
+4. **Check-in.** Clique em **Check-in** e conte duas tarefas novas numa
+   resposta só, com quem pediu. Responda o que ele perguntar de volta. Confira
+   as duas no quadro, com os critérios de pronto preenchidos.
+5. **Desfazer.** Desfaça uma tarefa criada e confira que ela sumiu do quadro.
+6. **Me conte** se ele criou tarefas demais ou de menos, se alguma pergunta de
+   volta não fez sentido, e o que achou da voz.
 
 ## AWS Bedrock
 
@@ -206,7 +253,7 @@ tarefas; você responde falando (ou digitando), e ele atualiza tudo, com o
 GitHub Copilot que o app já tem. Sai o "Anotar onde parei": ninguém para para
 digitar onde parou.
 
-- **Só quando você chama.** Pelo botão **Conversar** no topo do app ou no
+- **Só quando você chama.** Pelo botão **Conversar** (na 0.12.0, **Check-in**) no topo do app ou no
   cartão "Agora", pelo item **Conversar** da bandeja, ou com `Ctrl + Alt + O`
   (o mesmo atalho de antes, que agora abre a Conversa). Ela nunca começa
   sozinha.
@@ -219,7 +266,8 @@ digitar onde parou.
     o que vence hoje;
   - **no fim do dia** (na última 1 h 30): onde você parou em cada tarefa que
     mexeu hoje e as pendências da tarefa atual;
-  - **sempre por último:** "Mais alguma coisa? Algum pedido novo?".
+  - **sempre por último:** "Mais alguma coisa? Algum pedido novo?" (na
+    0.12.0, "O que tem de novo?" passou a ser a primeira).
 - **Como você responde.** O app lê a pergunta com a voz do Windows e começa a
   ouvir ("Ouvindo…"). Quando você para de falar, o texto aparece e vai sozinho
   em 2 segundos; nesse tempo dá para **Corrigir**. Também dá para digitar,
@@ -711,24 +759,6 @@ Pactual, só a paleta e o estilo.
    Começar, a busca (Ctrl K).
 4. Me conte o que ficou estranho, difícil de ler ou fora do lugar.
 
-## Teste de captura
-
-Em **Ajustes → Teste de captura**, o botão **Testar agora** faz uma captura que
-só mostra o resultado (não guarda nada na Caixa de entrada) e deixa uma pasta
-com o diagnóstico:
-
-| Arquivo | O que tem |
-|---|---|
-| `captura.png` | O print recortado. É o único arquivo que mostra a conversa. |
-| `leitura.json` | Como a janela está montada por dentro. O que estava escrito sai trocado: letras viram `x`, números viram `9`. |
-| `LEIA-ME.txt` | Esta explicação. |
-
-Se o texto veio errado ou vazio, o `leitura.json` é o que permite acertar.
-
-A primeira captura depois de abrir o Teams pode levar até uns 3 segundos: é o
-tempo de o Teams descrever o que está na tela. As seguintes são imediatas.
-`Esc`, ou o atalho de novo, desiste de uma captura.
-
 ## Onde ficam os dados
 
 Tudo em `%LOCALAPPDATA%\Harness`, no seu computador.
@@ -744,7 +774,7 @@ Tudo em `%LOCALAPPDATA%\Harness`, no seu computador.
 | `dados\segredos.json` | Os tokens e o login do Microsoft 365, cifrados pelo Windows para o seu usuário. |
 | `dados\anexos\` | Os prints. Descartar um pedido apaga o print dele. |
 | `dados\copilot\` | A pasta de trabalho do motor do Copilot. O login do GitHub fica no Gerenciador de Credenciais do Windows. |
-| `dados\diagnostico\` | Os 20 testes de captura mais recentes, os 10 diagnósticos de conexão e, se houver, o `erros.log`. |
+| `dados\diagnostico\` | Os 10 diagnósticos de conexão e, se houver, o `erros.log`. (Os testes de captura de versões anteriores podem ser apagados.) |
 | `motor\copilot\` | O motor do Copilot baixado (uns 370 MB). Pode apagar: ele é baixado de novo no próximo Conectar. |
 | `ia-local\` | Os arquivos da IA local e da voz, conferidos (uns 3,6 GB com todos). **Apagar**, em Ajustes, tira cada um. |
 | `dados\cerebro\.indice\` | Feito a partir das notas, e refeito se faltar: os vetores da busca por sentido e quais pares de notas a IA local já olhou (só a impressão digital dos textos, sem as palavras). |
@@ -778,8 +808,9 @@ download, `npm run dev:web` funciona do mesmo jeito. No navegador o app mostra
 os dados de exemplo; com `?dados=locais` no endereço, mostra o app de verdade
 sem conexão (o que você anotar some ao fechar a página).
 
-No Windows, para o app conseguir ler o texto das mensagens, gere antes o leitor:
-`npm run build:reader` (usa o compilador que já vem no Windows).
+Para o check-in ler as perguntas com a voz neural, baixe a voz uma vez:
+`npm run voz:leitura` (uns 64 MB, conferidos, em `resources/leitura/voz/`). Sem
+ela, o app lê com a voz do Windows.
 
 ## Comandos
 
@@ -793,19 +824,18 @@ No Windows, para o app conseguir ler o texto das mensagens, gere antes o leitor:
 | `npm run typecheck` | Confere os tipos |
 | `npm test` | Testa as regras (Vitest) |
 | `npm run test:ui` | Testa as telas no navegador (Playwright) |
-| `npm run test:desktop` | Abre o app de verdade e testa captura, tokens e conexões (Playwright + Electron) |
+| `npm run test:desktop` | Abre o app de verdade e testa dados, tokens, conexões e o check-in (Playwright + Electron) |
 | `npm run smoke:electron` | Abre o app gerado, confere que a tela apareceu e fecha |
 | `npm run prova` | A Prova do Cérebro, com os modelos da IA local de verdade: `MODELOS_DIR` aponta para a pasta dos arquivos |
 | `npm run prova:voz` | A Prova da voz: 20 falas do FLEURS (baixadas por `node scripts/voz-prova.mjs <pasta>`, em `VOZ_DIR`) com os modelos do Whisper em `MODELOS_DIR` |
 | `npm run build:prototype` | Gera a página única do protótipo em `dist-prototype/` |
 | `npm run test:prototype` | Abre a página pronta do protótipo, com o React servido daqui no lugar da CDN |
-| `npm run build:reader` | Só no Windows: compila o leitor de tela em `resources/bin/` |
-| `npm run test:reader` | Só no Windows: o leitor de verdade contra uma janela de verdade |
+| `npm run voz:leitura` | Baixa e confere a voz neural que lê as perguntas, em `resources/leitura/voz/` |
 | `npm run dist:win` | Só no Windows: gera o instalador em `release/` |
 
 O GitHub roda dois conjuntos a cada envio: `ci` (Linux: tudo o que não precisa
-de Windows) e `windows` (gera o instalador, abre o programa instalado e testa o
-leitor num Windows de verdade).
+de Windows) e `windows` (gera o instalador, com a voz neural dentro, e abre o programa instalado num
+Windows de verdade).
 
 ## Como o código está organizado
 
@@ -820,9 +850,7 @@ src/shared/     O que telas e app têm em comum (roda no navegador e no computad
   engine/         o app de verdade: responde o contrato e guarda os dados onde
                   o armazenamento guardar; formato do arquivo e leitura que perdoa;
                   o Automático (auto.ts), a pré-validação (connected.ts) e a
-                  Conversa (conversation.ts)
-  capture/        entender o que foi clicado na tela: quem escreveu, o texto,
-                  onde recortar o print, e como tirar o conteúdo do diagnóstico
+                  check-in (conversation.ts)
   format/         datas do jeito que se fala ("hoje 14:00", "há 4 dias")
   sample/         dados de exemplo e um fornecedor em memória (o protótipo)
 src/renderer/   As telas (React)
@@ -830,8 +858,7 @@ src/renderer/   As telas (React)
   src/components/ peças usadas em mais de uma tela
   src/screens/    uma tela por arquivo
   src/dialogs/    anotar pedido, começar tarefa, subir, rodar pipeline, buscar
-  overlay.html    a camada transparente que recebe o clique da captura
-  notice.html     o aviso que aparece no canto depois do clique
+  notice.html     o aviso que aparece no canto da tela
 src/main/       O lado do computador (Electron)
   data.ts         os dados da pessoa e a ponte com as telas
   store/          o arquivo de dados: escrita segura, cópias, recuperação
@@ -852,15 +879,13 @@ src/main/       O lado do computador (Electron)
                   só para som, e só na janela principal
   images.ts       os prints guardados
   tray.ts         o ícone ao lado do relógio
-  capture/        a captura: camada de clique, print, conversa com o leitor,
-                  aviso no canto, diagnóstico
+  reading/        a voz que lê as perguntas: o processo à parte com a voz
+                  neural (Piper, pelo sherpa-onnx), que devolve o som pronto
 src/preload/    A única ponte entre cada janela e o computador
-native/reader/  O leitor de tela do Windows (C#), um programa pequeno à parte
 tests/unit/     Testes das regras, do motor e do arquivo de dados
 tests/eval/     A Prova do Cérebro e a Prova da voz, com os modelos de verdade
 tests/ui/       Testes das telas, no navegador (com exemplo e sem conexão)
 tests/desktop/  Testes que abrem o app de verdade
-tests/win/      Testes que só rodam no Windows, com o leitor de verdade
 docs/           O guia rápido para quem vai usar (guia.html) e os prints das telas
 ```
 
@@ -902,7 +927,7 @@ Três ideias sustentam o resto:
   licença do shadcn/ui para a pasta `resources\licencas` do app instalado.
 - **A janela não tem acesso ao computador.** Ela roda isolada (`sandbox`,
   `contextIsolation`) e fala com o resto do app só pela ponte em `src/preload/`.
-- **Cada página diz o que pode carregar.** As três páginas da janela
+- **Cada página diz o que pode carregar.** As duas páginas da janela
   (`src/renderer/*.html`) trazem uma Content-Security-Policy: só os scripts,
   estilos e letras do próprio app, os prints (`harness-img:`) e imagens `data:`.
   Nada de `eval`, WebAssembly, `blob:` ou endereço de fora, e a página não abre
@@ -910,14 +935,6 @@ Três ideias sustentam o resto:
   conexão com o servidor local (a recarga automática) e o worker `blob:` com que
   o Vite espera o servidor voltar. O `tests/unit/csp.test.ts` confere a regra, e
   os testes do app de verdade falham se alguma página recusar alguma coisa.
-- **Pegar uma mensagem não instala nada no Teams.** O app cobre a tela com uma
-  camada transparente, recebe um clique, tira o print e pergunta ao Windows o
-  que há naquele ponto, pela mesma porta que os leitores de tela usam (UI
-  Automation). Quem pergunta é o `harness-reader.exe`, um programa pequeno em
-  C# compilado junto com o instalador. Ele só relata o que viu; quem entende o
-  que é uma mensagem é o TypeScript em `src/shared/capture/`, onde isso é testado.
-- **O print é o que não pode faltar; o texto é um bônus.** Se o leitor estiver
-  ausente, bloqueado ou lento, a captura termina do mesmo jeito, só com o print.
 - **A IA local é o node-llama-cpp** (MIT), num `utilityProcess` do Electron à
   parte, com prioridade baixa e metade dos núcleos, só na parte de processador
   (sem placa de vídeo). O instalador leva só os binários do Windows x64 e as
@@ -942,23 +959,36 @@ Três ideias sustentam o resto:
   valer. A Conversa vive só na memória do motor: nunca vai para o arquivo de
   dados, para os diagnósticos nem para o `erros.log`. O comentário do "onde
   parei" espera o fim (`stoppedAt.cardHeld`); se o app fechar no meio, ele vai
-  na próxima vez que o app abrir.
+  na próxima vez que o app abrir. No check-in, a IA pode criar uma tarefa
+  (`task`) ou completar uma que ela acabou de criar (`details`); as regras
+  recusam uma tarefa repetida e não mexem no que é do card.
+- **A voz que lê é o Piper, pelo sherpa-onnx** (Apache-2.0), num
+  `utilityProcess` só dela, que sai da memória depois de 2 minutos parado. A
+  voz "Faber" (pt-BR, MIT) vem conferida pelo `scripts/voz-leitura.mjs` e vai
+  no instalador, com os dados de pronúncia do espeak-ng (GPL-3, um arquivo de
+  dados à parte, só o português). O som volta pela ponte como números e toca
+  com o `AudioContext`; sem ela, a janela usa a voz do Windows. As licenças
+  ficam em `licencas\leitura.txt` no app instalado.
+- **A janela não tem a barra do Windows** (`titleBarStyle: 'hidden'`). O topo
+  do app é a área de arrastar (`.window-drag`), e os botões do canto pedem ao
+  computador para minimizar, maximizar e fechar, pela mesma ponte do resto.
 
 ## Regras que o app segue
 
 1. Anotar um pedido só exige o texto. Colar uma mensagem copiada do chat já diz
    quem pediu; o resto a IA escreve, e você corrige na própria tarefa.
-2. Uma mensagem pega da tela entra na Caixa de entrada na hora. Virar pendência
+2. Um pedido colado ou contado entra na Caixa de entrada na hora. Virar pendência
    de uma tarefa é uma mudança de lugar, que pode ser desfeita.
 3. Pendência aberta não impede subir nem concluir a tarefa, mas o app avisa.
 4. Sem Azure conectado, é você quem move a tarefa entre A fazer, Fazendo e
    Concluída.
-5. Toda captura guarda o print. O texto é um bônus.
+5. O app não lê a tela: uma mensagem chega copiada e colada, ou contada no
+   check-in.
 6. Uma tarefa é um card, com uma pasta no computador e os repositórios daquela
    tarefa já na branch certa. Ao começar, você escolhe os repositórios e pode
    trocar o nome da branch que o app sugere.
-7. O app guarda onde você parou em cada tarefa. Quem pergunta é a Conversa,
-   quando você a abre; nenhum aviso pede para anotar.
+7. O app guarda onde você parou em cada tarefa. Quem pergunta é o check-in,
+   quando você o abre; nenhum aviso pede para anotar.
 8. Para chegar a um ambiente: Pull Request, depois a pipeline, que você roda
    escolhendo a branch e até qual etapa vai.
 9. Antes de subir, o app confere: tudo enviado, revisão em dia, nenhuma mudança
