@@ -67,9 +67,10 @@ Instalar por cima de uma versão anterior (do Harness também) mantém os seus d
 ### Publicar uma versão
 
 1. Suba a `version` no `package.json` (e no `package-lock.json`).
-2. Crie a etiqueta e envie: `git tag v0.13.0 && git push origin v0.13.0`.
-3. O workflow **windows** monta o instalador, assina quando há certificado e o
-   publica em **Releases**, com o SHA-256 nas notas.
+2. Mescle na `main`. O workflow **windows** monta o instalador, assina quando há
+   certificado e, se essa versão ainda não foi publicada, cria a etiqueta
+   `v<versão>` e publica em **Releases**, com o SHA-256 nas notas.
+   (Enviar a etiqueta `v<versão>` à mão também funciona.)
 
 ### Assinatura do instalador
 
