@@ -43,7 +43,7 @@ test('as notas viram arquivos Markdown que a pessoa pode mudar e apagar, e o arq
       aiUsage: { month: now.slice(0, 7), used: 0 },
     }),
   );
-  launched = await launchApp('ok', { dataDir, env: { HARNESS_FAKE_AI: '1' } });
+  launched = await launchApp({ dataDir, env: { HARNESS_FAKE_AI: '1' } });
   const { window } = launched;
   const brainDir = join(dataDir, 'dados', 'cerebro');
   const notesDir = join(brainDir, 'notas');
@@ -124,7 +124,7 @@ test('a IA local cuida das notas enquanto o computador descansa: cada mudanÃ§a Ã
     }),
   );
   // Uma IA local de mentira, com os dois modelos, e uma rodada assim que o app abre (sem esperar o computador descansar).
-  launched = await launchApp('ok', { dataDir, env: { HARNESS_FAKE_AI: '1', HARNESS_FAKE_LOCAL_AI: '1', HARNESS_LOCAL_AI_NOW: '1' } });
+  launched = await launchApp({ dataDir, env: { HARNESS_FAKE_AI: '1', HARNESS_FAKE_LOCAL_AI: '1', HARNESS_LOCAL_AI_NOW: '1' } });
   const { window } = launched;
   await window.evaluate(() => {
     location.hash = '#cerebro';

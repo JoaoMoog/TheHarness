@@ -1,7 +1,11 @@
-import { readFile, readdir, stat } from 'node:fs/promises';
+import { mkdir, readFile, readdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { isAbsolute, join, resolve, sep } from 'node:path';
-import type { FoundRepository, ReposService } from '@shared/engine/services';
+import { basename, isAbsolute, join, resolve, sep } from 'node:path';
+import { CloneError, FixError } from '@shared/engine/services';
+import type { FoundRepository, ReleaseBuildResult, ReposService } from '@shared/engine/services';
+import type { CommitRef } from '@shared/domain';
+import { sameRepository } from '@shared/rules/azure-urls';
+import { patHeader, runGit } from './git';
 import { branchOf, gitDirOf, originOf } from '@shared/rules/git-files';
 
 /**
@@ -24,6 +28,30 @@ export interface ReposOptions {
   timeLimitMs?: number;
   /** Quantas pastas uma busca pode abrir, no total. */
   folderLimit?: number;
+  /** O Git deste computador, para clonar; null quando não há. */
+  git?: () => string | null;
+  /** O token pessoal do Azure DevOps, quando a pessoa guardou um. */
+  pat?: () => string | undefined;
+  /** O proxy de Administração, quando há um. */
+  proxy?: () => string | undefined;
+  /** Onde ficam as pastas das correções (worktrees do Git), fora dos clones da pessoa. */
+  worktrees?: string;
+}
+
+/** O que o Git disse, do jeito que a tela sabe dizer. O texto dele não sai do computador inteiro: só o começo, para o diagnóstico. */
+export function cloneProblem(stderr: string): CloneError {
+  const said = stderr.trim().split(/\r?\n/).slice(-2).join(' ').slice(0, 300);
+  if (/authentication failed|could not read username|terminal prompts disabled|\b40[13]\b|access denied|not authorized/i.test(stderr)) return new CloneError('auth', said);
+  if (/could not resolve host|unable to access|timed out|proxy|connection (refused|reset)|ssl|certificate/i.test(stderr)) return new CloneError('offline', said);
+  return new CloneError('unexpected', said);
+}
+
+/** O que o Git disse ao falar com o servidor, numa correção. */
+export function fixProblem(stderr: string, otherwise: 'no-base' | 'push-failed'): FixError {
+  const said = stderr.trim().split(/\r?\n/).slice(-2).join(' ').slice(0, 300);
+  if (/could not resolve host|unable to access|timed out|connection (refused|reset)/i.test(stderr)) return new FixError('offline', said);
+  if (otherwise === 'no-base' && !/couldn't find remote ref|not our ref|invalid refspec/i.test(stderr)) return new FixError('unexpected', said);
+  return new FixError(otherwise, said);
 }
 
 /** Onde as pessoas costumam guardar os clones. Só os lugares que existem são vasculhados. */
@@ -72,6 +100,12 @@ export function createReposService(options: ReposOptions = {}): ReposService {
   const maxDepth = options.depth ?? 3;
   const timeLimitMs = options.timeLimitMs ?? 5000;
   const folderLimit = options.folderLimit ?? 5000;
+  /** O token no cabeçalho e o proxy, para o que fala com o servidor. Nunca na URL nem no .git/config. */
+  const remoteConfig = (): Record<string, string> => {
+    const pat = options.pat?.();
+    const proxy = options.proxy?.();
+    return { ...(pat ? patHeader(pat) : {}), ...(proxy ? { 'http.proxy': proxy } : {}) };
+  };
 
   return {
     async find({ folder }) {
@@ -110,6 +144,174 @@ export function createReposService(options: ReposOptions = {}): ReposService {
         level = next;
       }
       return { searched, found };
+    },
+
+    async clone({ remoteUrl, name, project, folder, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new CloneError('git-missing');
+      // Onde clonar: a pasta escolhida, o primeiro lugar de sempre que existe, ou source\repos.
+      let base = folder;
+      if (!base) {
+        for (const candidate of usualPlaces(home, platform)) {
+          if (await isFolder(candidate)) {
+            base = candidate;
+            break;
+          }
+        }
+      }
+      base ??= join(home, 'source', 'repos');
+      await mkdir(base, { recursive: true });
+
+      // Uma pasta com o mesmo nome que já é este repositório é só reconhecida; uma que é outra coisa fica como está.
+      const same = (there: FoundRepository | null): there is FoundRepository =>
+        Boolean(there && (there.remoteUrl === remoteUrl || sameRepository(there.remoteUrl, remoteUrl)));
+      let target = join(base, name);
+      if (await isFolder(target)) {
+        const there = await readClone(target);
+        if (same(there)) return there;
+        target = join(base, project, name);
+        if (await isFolder(target)) {
+          const inProject = await readClone(target);
+          if (same(inProject)) return inProject;
+          throw new CloneError('exists', target);
+        }
+        await mkdir(join(base, project), { recursive: true });
+      }
+
+      const pat = options.pat?.();
+      const proxy = options.proxy?.();
+      const ran = await runGit(git, ['clone', '--quiet', remoteUrl, target], {
+        signal,
+        timeoutMs: 30 * 60_000,
+        config: { ...(pat ? patHeader(pat) : {}), ...(proxy ? { 'http.proxy': proxy } : {}) },
+      }).catch((error: unknown) => {
+        throw new CloneError('unexpected', String((error as Error)?.message ?? error).slice(0, 300));
+      });
+      if (ran.code !== 0) throw cloneProblem(ran.stderr);
+      const cloned = await readClone(target);
+      if (!cloned) throw new CloneError('unexpected', 'the clone has no origin');
+      return cloned;
+    },
+
+    async prepareFix({ path, base, branch, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const remote = remoteConfig();
+      // A base como está no servidor agora, não como estava no último pull da pessoa.
+      const fetched = await runGit(git, ['fetch', '--quiet', 'origin', base], { cwd: path, signal, timeoutMs: 10 * 60_000, config: remote });
+      if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+      const folder = join(options.worktrees ?? join(home, '.mharness', 'worktrees'), `${basename(path)}-${branch.replace(/[^\w.-]+/g, '-')}`);
+      // Uma pasta de antes, para esta mesma branch, é continuada: o que a IA já mudou nela fica.
+      if (await stat(join(folder, '.git')).then(() => true, () => false)) return { worktree: folder };
+      await mkdir(join(folder, '..'), { recursive: true });
+      const added = await runGit(git, ['worktree', 'add', '--quiet', '--no-track', '-B', branch, folder, `origin/${base}`], { cwd: path, signal });
+      if (added.code !== 0) throw new FixError('unexpected', added.stderr.trim().slice(0, 300));
+      return { worktree: folder };
+    },
+
+    async publishFix({ worktree, branch, message, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const run = async (args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd: worktree, signal, config, timeoutMs: 10 * 60_000 });
+      const added = await run(['add', '-A']);
+      if (added.code !== 0) throw new FixError('unexpected', added.stderr.trim().slice(0, 300));
+      const listed = await run(['diff', '--cached', '--name-only']);
+      const changedFiles = listed.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      if (changedFiles.length === 0) return { changedFiles };
+      // O commit é da pessoa, com o nome que o Git dela já usa; sem um, o do app.
+      const named = (await run(['config', 'user.email'])).stdout.trim();
+      const identity: Record<string, string> = named ? {} : { 'user.name': 'mharness', 'user.email': 'mharness@localhost' };
+      const committed = await run(['commit', '--quiet', '--no-verify', '-m', message], identity);
+      if (committed.code !== 0) throw new FixError('unexpected', committed.stderr.trim().slice(0, 300));
+      const pushed = await run(['push', '--quiet', '-u', 'origin', `HEAD:refs/heads/${branch}`], remoteConfig());
+      if (pushed.code !== 0) throw fixProblem(pushed.stderr, 'push-failed');
+      return { changedFiles };
+    },
+
+    async buildRelease({ path, name, prod, hml, base, tasks, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd: path, signal, config, timeoutMs: 10 * 60_000 });
+      const lines = (out: string): string[] => out.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+
+      // Tudo como está no servidor agora: produção, homologação, a base e a branch de cada tarefa.
+      const wanted = [...new Set([prod, base, ...(hml ? [hml] : []), ...tasks.map((task) => task.branch)])];
+      const fetched = await inRepo(['fetch', '--quiet', 'origin', ...wanted.map((branch) => `+refs/heads/${branch}:refs/remotes/origin/${branch}`)], remoteConfig());
+      if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+
+      const folder = join(options.worktrees ?? join(home, '.mharness', 'worktrees'), `${basename(path)}-${name.replace(/[^\w.-]+/g, '-')}`);
+      // Uma release é sempre montada do zero, a partir de produção como está agora.
+      if (await stat(folder).then(() => true, () => false)) await inRepo(['worktree', 'remove', '--force', folder]);
+      await inRepo(['worktree', 'prune']);
+      await mkdir(join(folder, '..'), { recursive: true });
+      const added = await inRepo(['worktree', 'add', '--quiet', '--no-track', '-B', name, folder, `origin/${prod}`]);
+      if (added.code !== 0) throw new FixError('unexpected', added.stderr.trim().slice(0, 300));
+      const inRelease = async (args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd: folder, signal, config, timeoutMs: 10 * 60_000 });
+      const named = (await inRelease(['config', 'user.email'])).stdout.trim();
+      const identity: Record<string, string> = named ? {} : { 'user.name': 'mharness', 'user.email': 'mharness@localhost' };
+
+      async function subject(sha: string): Promise<CommitRef> {
+        const shown = await inRepo(['log', '-1', '--format=%s', sha]);
+        return { sha, subject: shown.stdout.trim() };
+      }
+
+      /** De onde a branch da tarefa saiu da base, mesmo depois de ela ter entrado na base. */
+      async function forkPoint(branch: string): Promise<string | null> {
+        const merges = lines((await inRepo(['rev-list', '--first-parent', '--ancestry-path', '--merges', `origin/${branch}..origin/${base}`])).stdout);
+        const before = merges.length > 0 ? `${merges[merges.length - 1]}^1` : `origin/${base}`;
+        const found = await inRepo(['merge-base', `origin/${branch}`, before]);
+        return found.code === 0 ? found.stdout.trim() || null : null;
+      }
+
+      /**
+       * Os commits da tarefa que ainda não estão em produção (nem iguais a um
+       * que está), dos mais velhos aos mais novos. Só os da linha da própria
+       * branch: o que veio de um merge de outra branch nela não é da tarefa.
+       */
+      async function commitsOf(branch: string): Promise<string[]> {
+        const fork = await forkPoint(branch);
+        const own = lines((await inRepo(['rev-list', '--first-parent', '--no-merges', '--reverse', `origin/${branch}`, ...(fork ? [`^${fork}`] : []), `^origin/${prod}`])).stdout);
+        const cherry = lines((await inRepo(['cherry', `origin/${prod}`, `origin/${branch}`, ...(fork ? [fork] : [])])).stdout);
+        const missing = new Set(cherry.filter((line) => line.startsWith('+ ')).map((line) => line.slice(2).trim()));
+        return own.filter((sha) => missing.has(sha));
+      }
+
+      const picked: ReleaseBuildResult['picked'] = [];
+      for (const task of tasks) {
+        const commits: CommitRef[] = [];
+        for (const sha of await commitsOf(task.branch)) {
+          const commit = await subject(sha);
+          const applied = await inRelease(['cherry-pick', '-x', '--allow-empty', '--keep-redundant-commits', sha], identity);
+          if (applied.code !== 0) {
+            const files = lines((await inRelease(['diff', '--name-only', '--diff-filter=U'])).stdout);
+            await inRelease(['cherry-pick', '--abort']);
+            picked.push({ taskId: task.taskId, commits });
+            return { picked, leftOut: [], conflict: { taskId: task.taskId, commit, files }, pushed: false };
+          }
+          commits.push(commit);
+        }
+        picked.push({ taskId: task.taskId, commits });
+      }
+
+      // O que está em homologação e não sobe agora: de outras tarefas, que esperam a vez delas.
+      const taken = new Set(picked.flatMap((entry) => entry.commits.map((commit) => commit.sha)));
+      const subjects = new Set(picked.flatMap((entry) => entry.commits.map((commit) => commit.subject)));
+      const leftOut: CommitRef[] = [];
+      if (hml) {
+        const waiting = lines((await inRepo(['cherry', `origin/${prod}`, `origin/${hml}`])).stdout)
+          .filter((line) => line.startsWith('+ '))
+          .map((line) => line.slice(2).trim());
+        const merges = new Set(lines((await inRepo(['rev-list', '--merges', `origin/${hml}`, `^origin/${prod}`])).stdout));
+        for (const sha of waiting.filter((each) => !taken.has(each) && !merges.has(each)).slice(-50)) {
+          const commit = await subject(sha);
+          if (!subjects.has(commit.subject)) leftOut.push(commit);
+        }
+      }
+
+      if (taken.size === 0) return { picked, leftOut, pushed: false };
+      const pushed = await inRelease(['push', '--quiet', '--force', 'origin', `HEAD:refs/heads/${name}`], remoteConfig());
+      if (pushed.code !== 0) throw fixProblem(pushed.stderr, 'push-failed');
+      return { picked, leftOut, pushed: true };
     },
 
     async pathExists(root, path) {

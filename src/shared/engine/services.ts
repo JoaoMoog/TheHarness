@@ -3,10 +3,13 @@ import type { SimilarTask } from '../rules/brain-search';
 import type {
   AzureProject,
   CardCategory,
+  CloneProblem,
+  CommitRef,
   ConnectionMethod,
   ConnectionProblemKind,
   ConnectionStep,
   FindingSection,
+  FixProblem,
   Heard,
   LocalAiChoice,
   LocalAiModel,
@@ -16,6 +19,7 @@ import type {
   NoteKind,
   PrevalidationProblem,
   QuestionKind,
+  StageRunState,
   TaskStage,
 } from '../domain';
 
@@ -105,6 +109,24 @@ export interface AzureRepository {
   sshUrl?: string;
   /** "main", sem "refs/heads/". */
   defaultBranch?: string;
+}
+
+export interface AzurePipeline {
+  id: number;
+  name: string;
+  project: string;
+  /** O repositório de onde vem a definição YAML (o id do Azure); ausente numa pipeline que não é YAML. */
+  repositoryId?: string;
+  /** O nome desse repositório. */
+  repository?: string;
+}
+
+/** Uma execução de pipeline, como o Azure diz agora. */
+export interface AzureRunState {
+  status: 'running' | 'succeeded' | 'failed';
+  /** Cada stage, pelo nome técnico. */
+  stages: Record<string, StageRunState>;
+  url: string;
 }
 
 export interface AzureDiscovery {
@@ -213,6 +235,29 @@ export interface AzureService {
   comments(org: string, project: string, id: number): Promise<CardComment[]>;
   /** Escreve um comentário num card, ou muda um que o app escreveu (`commentId`). Devolve o número dele. */
   saveComment(org: string, project: string, id: number, text: string, commentId?: number): Promise<number>;
+  /**
+   * Abre um pull request de `source` para `target` num repositório, ligado ao
+   * card (`workItemId`). Um que já está aberto para as mesmas branches é só
+   * devolvido: nunca dois.
+   */
+  createPullRequest?(
+    org: string,
+    project: string,
+    repository: string,
+    input: { source: string; target: string; title: string; description: string; workItemId?: number; workItemIds?: number[]; autoComplete?: boolean },
+  ): Promise<{ id: number; url: string }>;
+  /** As branches de um repositório, sem "refs/heads/". */
+  branches?(org: string, project: string, repository: string): Promise<string[]>;
+  /** Em que pé está um pull request: aberto, juntado ou abandonado. */
+  pullRequestStatus?(org: string, project: string, repository: string, id: number): Promise<'active' | 'completed' | 'abandoned'>;
+  /** As pipelines de um projeto e o repositório de cada uma. */
+  pipelines?(org: string, project: string, signal?: AbortSignal): Promise<AzurePipeline[]>;
+  /** Os stages de uma pipeline YAML, como a definição dela os diz para esta branch. */
+  pipelineStages?(org: string, project: string, pipelineId: number, branch: string): Promise<Array<{ name: string; displayName?: string }>>;
+  /** Roda uma pipeline numa branch, pulando os stages indicados. */
+  runPipeline?(org: string, project: string, pipelineId: number, input: { branch: string; stagesToSkip: string[] }): Promise<{ id: number; url: string }>;
+  /** Como está uma execução, stage por stage. */
+  pipelineRun?(org: string, project: string, runId: number): Promise<AzureRunState>;
   signOut(): Promise<void>;
 }
 
@@ -228,21 +273,85 @@ export interface FoundRepository {
   fetchedAt?: string;
 }
 
+export class CloneError extends Error {
+  constructor(
+    readonly kind: CloneProblem,
+    readonly detail?: string,
+  ) {
+    super(detail ? `${kind}: ${detail}` : kind);
+    this.name = 'CloneError';
+  }
+}
+
 export interface ReposService {
   /** Procura clones em `folder`, ou nos lugares de sempre quando não há pasta. */
   find(input: { folder?: string }): Promise<{ searched: string[]; found: FoundRepository[] }>;
+  /**
+   * Clona um repositório do Azure em `folder` (ou no primeiro lugar de sempre
+   * que existe), numa pasta com o nome dele. Um clone que já está lá é só
+   * reconhecido.
+   */
+  clone?(input: { remoteUrl: string; name: string; project: string; folder?: string; signal?: AbortSignal }): Promise<FoundRepository>;
   /** Se um arquivo ou pasta existe dentro de um clone: uma nota que cita um deles é conferida antes de ir para a IA. */
   pathExists?(root: string, path: string): Promise<boolean>;
+  /**
+   * Prepara uma branch nova para a correção de uma tarefa, a partir de `base`
+   * como está no servidor, numa pasta à parte (um worktree do Git): o clone da
+   * pessoa, e o que ela tem aberto nele, ficam como estão.
+   */
+  prepareFix?(input: { path: string; base: string; branch: string; signal?: AbortSignal }): Promise<{ worktree: string }>;
+  /** Grava tudo o que mudou no worktree num commit e o envia. Devolve os arquivos que mudaram (nenhum: nada foi enviado). */
+  publishFix?(input: { worktree: string; branch: string; message: string; signal?: AbortSignal }): Promise<{ changedFiles: string[] }>;
+  /**
+   * Monta a branch de release `name` a partir de produção (`prod`), numa pasta
+   * à parte, com só os commits de cada tarefa (os que ainda não estão em
+   * produção), na ordem dada, e a envia. Um commit que não entra limpo para
+   * tudo: nada é enviado, e o conflito volta. `leftOut` é o que está em
+   * homologação (`hml`) e fica de fora.
+   */
+  buildRelease?(input: ReleaseBuildInput): Promise<ReleaseBuildResult>;
+}
+
+export interface ReleaseBuildInput {
+  path: string;
+  name: string;
+  prod: string;
+  hml?: string;
+  /** A branch onde o trabalho novo começa, para achar de onde cada tarefa saiu. */
+  base: string;
+  tasks: Array<{ taskId: string; branch: string }>;
+  signal?: AbortSignal;
+}
+
+export interface ReleaseBuildResult {
+  picked: Array<{ taskId: string; commits: CommitRef[] }>;
+  leftOut: CommitRef[];
+  conflict?: { taskId: string; commit: CommitRef; files: string[] };
+  /** Falso quando nada foi enviado: um conflito, ou nenhum commit para subir. */
+  pushed: boolean;
+}
+
+/** Por que preparar ou enviar a branch de uma correção não deu certo. */
+export class FixError extends Error {
+  constructor(
+    readonly kind: Extract<FixProblem, 'git-missing' | 'no-base' | 'push-failed' | 'pr-failed' | 'offline' | 'unexpected'>,
+    readonly detail?: string,
+  ) {
+    super(detail ? `${kind}: ${detail}` : kind);
+    this.name = 'FixError';
+  }
 }
 
 /* ---------------------------------------------------------------------- IA */
 
 export interface AiSignIn {
-  /** O login do GitHub. */
+  /** O login do GitHub; no Bedrock, a conta e o papel da AWS. */
   account: string;
   method: ConnectionMethod;
   /** "Business", "Enterprise"… quando o serviço diz. */
   plan?: string;
+  /** O que mostrar no cartão, quando não é um plano: no Bedrock, o modelo e a região. */
+  detail?: string;
 }
 
 /**
@@ -306,6 +415,38 @@ export interface PrevalidationAnswer {
   model: string;
 }
 
+/** O que a pré-validação já achou, para o agente seguinte não começar do zero. */
+export interface PriorReading {
+  understanding?: string;
+  findings: Array<{ section: FindingSection; text: string; repository?: string; path?: string }>;
+}
+
+export interface ReproduceInput extends Omit<PrevalidationInput, 'remember' | 'similar'> {
+  prevalidation?: PriorReading;
+}
+
+export interface ReproduceAnswer {
+  verdict: 'reproduced' | 'not-reproduced' | 'unclear';
+  explanation: string;
+  steps: string[];
+  where: Array<{ repository?: string; path?: string; line?: number; text: string }>;
+  credits: number;
+  model: string;
+}
+
+export interface FixInput extends Omit<PrevalidationInput, 'remember' | 'similar'> {
+  prevalidation?: PriorReading;
+  reproduction?: { verdict: string; explanation: string; where: Array<{ repository?: string; path?: string; text: string }> };
+}
+
+export interface FixAnswer {
+  summary: string;
+  /** O que a pessoa deve conferir antes de aprovar. */
+  check: string[];
+  credits: number;
+  model: string;
+}
+
 /**
  * O que vai para a IA para transformar um pedido em tarefa. Nada mais sai do
  * computador: nenhum código, nenhum print, nenhum outro pedido.
@@ -341,7 +482,19 @@ export interface ConversationInput {
   /** O que a IA entendeu antes na mesma Conversa (no máximo cinco). */
   earlier: string[];
   /** No máximo trinta: a tarefa atual vem primeiro. */
-  openTasks: Array<{ id: string; title: string; stage: TaskStage; cardId: number | null; requestedBy: string | null; systemId: string | null; current: boolean }>;
+  openTasks: Array<{
+    id: string;
+    title: string;
+    stage: TaskStage;
+    cardId: number | null;
+    requestedBy: string | null;
+    systemId: string | null;
+    current: boolean;
+    dueOn: string | null;
+    /** A descrição, curta: o Product Owner vê o que ainda falta. */
+    summary: string;
+    acceptance: string[];
+  }>;
   /** No máximo vinte pendências abertas. */
   pending: Array<{ id: string; taskId: string; text: string }>;
   systems: Array<{ id: string; name: string }>;
@@ -370,6 +523,10 @@ export interface AiService {
   prevalidate(input: PrevalidationInput, progress: (text: string) => void, signal: AbortSignal): Promise<PrevalidationAnswer>;
   /** Lê uma resposta da Conversa e diz o que ela muda, de uma lista fechada. Sem ferramentas: a resposta é só dado. */
   interpretAnswer?(input: ConversationInput, signal: AbortSignal): Promise<OrganizeAnswer>;
+  /** "Validar com IA": segue o cenário da tarefa pelo código, só lendo, e diz se ele acontece. */
+  reproduce?(input: ReproduceInput, progress: (text: string) => void, signal: AbortSignal): Promise<ReproduceAnswer>;
+  /** "Pode iniciar": corrige a tarefa mudando arquivos, só dentro das pastas dadas (as branches da correção). */
+  fix?(input: FixInput, progress: (text: string) => void, signal: AbortSignal): Promise<FixAnswer>;
   signOut(): Promise<void>;
 }
 
@@ -461,7 +618,10 @@ export interface VoiceService {
 export interface Services {
   azure?: AzureService;
   repos?: ReposService;
+  /** O GitHub Copilot. */
   ai?: AiService;
+  /** O Claude no AWS Bedrock: faz o mesmo que o Copilot, pela conta da AWS da empresa. */
+  bedrock?: AiService;
   calendar?: CalendarService;
   localAi?: LocalAiService;
   voice?: VoiceService;

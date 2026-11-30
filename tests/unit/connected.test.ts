@@ -9,6 +9,7 @@ import { ConnectError, PrevalidationError } from '@shared/engine/services';
 import type { AiService, Services } from '@shared/engine/services';
 import { organizationOf, repositoryKey, sameRepository } from '@shared/rules/azure-urls';
 import { pickNotes } from '@shared/rules/brain-search';
+import { featuresOf } from '@shared/rules/features';
 import { checkVariable, exportVariables, importVariables, variableValue, variablesOf } from '@shared/rules/variables';
 import { createFakeServices } from '@shared/sample/fake-services';
 import { buildSampleSnapshot } from '@shared/sample/snapshot';
@@ -188,6 +189,30 @@ describe('"Conectar"', () => {
     });
   });
 
+  it('clona os repositórios que faltam e já os liga ao sistema', async () => {
+    const app = host(fakes());
+    await app.actions.connect('azure', { org: 'empresa' });
+    await app.actions.connect('azure', { projects: ['Pagamentos MM'] });
+    const result = await app.actions.cloneRepositories();
+    expect(result).toEqual({ cloned: ['portal-conciliacao'], failed: [] });
+    const clone = app.get().repositories.find((repository) => repository.name === 'portal-conciliacao');
+    expect(clone?.localPath).toBe('D:\\projetos\\pagamentos-mm\\portal-conciliacao');
+    // Clonar de novo não faz nada: já está no computador.
+    expect(await app.actions.cloneRepositories()).toEqual({ cloned: [], failed: [] });
+  });
+
+  it('sem o Git, tenta uma vez só e diz que todos ficaram por isso', async () => {
+    const services = fakes({ notCloned: ['portal-conciliacao', 'portal-web'], fail: { clone: 'git-missing' } });
+    const tried = vi.spyOn(services.repos!, 'clone');
+    const app = host(services);
+    await app.actions.connect('azure', { org: 'empresa' });
+    await app.actions.connect('azure', { projects: ['Pagamentos MM'] });
+    const result = await app.actions.cloneRepositories();
+    expect(tried).toHaveBeenCalledTimes(1);
+    expect(result.cloned).toEqual([]);
+    expect(result.failed.map((failure) => failure.problem)).toEqual(['git-missing', 'git-missing']);
+  });
+
   it('mostra o login do GitHub, ou um código quando pedem, e diz com clareza o que deu errado', async () => {
     const app = host(createFakeServices({ delayMs: 20, projects: () => PROJECTS }));
     const copilot = () => app.get().connections.find((connection) => connection.id === 'copilot');
@@ -205,6 +230,42 @@ describe('"Conectar"', () => {
     const blocked = host(fakes({ fail: { ai: 'copilot-policy' } }));
     await blocked.actions.connect('copilot');
     expect(blocked.get().connections.find((connection) => connection.id === 'copilot')).toMatchObject({ status: 'attention', problem: { kind: 'copilot-policy' } });
+  });
+
+  it('conecta o Bedrock com a região, o perfil e o modelo digitados, e diz o que a AWS recusou', async () => {
+    const app = host(fakes());
+    const bedrock = () => app.get().connections.find((connection) => connection.id === 'bedrock');
+    await app.actions.connect('bedrock', { region: 'SA-EAST-1', profile: 'empresa-dev', model: 'anthropic.claude-sonnet-5' });
+    expect(bedrock()).toMatchObject({ status: 'connected', method: 'aws-profile', detail: 'Claude Opus 5.5 · us-east-1' });
+    expect(variableValue(app.get().variables, 'AWS_REGION')).toBe('sa-east-1');
+    expect(variableValue(app.get().variables, 'AWS_PROFILE')).toBe('empresa-dev');
+    expect(variableValue(app.get().variables, 'BEDROCK_MODELO')).toBe('anthropic.claude-sonnet-5');
+    // Um campo apagado volta ao padrão.
+    await app.actions.connect('bedrock', { profile: '' });
+    expect(variableValue(app.get().variables, 'AWS_PROFILE')).toBeUndefined();
+
+    const refused = host(fakes({ fail: { bedrock: 'aws-credentials' } }));
+    await refused.actions.connect('bedrock');
+    expect(refused.get().connections.find((connection) => connection.id === 'bedrock')).toMatchObject({ status: 'attention', problem: { kind: 'aws-credentials' } });
+  });
+
+  it('com só o Bedrock conectado, é ele quem lê o código', async () => {
+    const services = fakes();
+    const copilot = vi.spyOn(services.ai!, 'prevalidate');
+    const bedrock = vi.spyOn(services.bedrock!, 'prevalidate');
+    const start = buildSampleSnapshot(NOW);
+    const onlyBedrock = {
+      ...start,
+      connections: start.connections.map((connection) =>
+        connection.id === 'copilot' ? { ...connection, status: 'disconnected' as const } : connection.id === 'bedrock' ? { ...connection, status: 'connected' as const } : connection,
+      ),
+    };
+    const app = host(services, { ...onlyBedrock, features: featuresOf(onlyBedrock.connections) });
+    await app.actions.prevalidateTask('t-4533');
+    await until(() => app.get().tasks.find((task) => task.id === 't-4533')?.prevalidation?.status === 'done');
+    expect(bedrock).toHaveBeenCalledTimes(1);
+    expect(copilot).not.toHaveBeenCalled();
+    expect(bedrock.mock.calls[0]?.[0].model).toBe('anthropic.claude-opus-5-5');
   });
 
   it('conecta o calendário do Microsoft 365 com o app da TI, lê as reuniões e as esquece ao desconectar', async () => {

@@ -1,5 +1,6 @@
-import type { ConnectInput, HarnessApi, ImportedConfiguration, Snapshot } from '../api';
+import type { ClonedRepositories, ConnectInput, HarnessApi, ImportedConfiguration, Snapshot } from '../api';
 import type { BrainNote, ConnectableId, ConnectionStep, PrevalidationProblem, RepositoryDef, Task } from '../domain';
+import { modelFor } from '../rules/ai-provider';
 import { noteLabel, pickNotes, similarOf, similarTasks, systemSummary } from '../rules/brain-search';
 import type { Candidate } from '../rules/brain-judge';
 import { withAutomaticCredits } from '../rules/usage';
@@ -8,8 +9,9 @@ import * as brain from '../state/brain';
 import * as connected from '../state/connected';
 import type { ChangeContext } from '../state/transitions';
 import { t } from '../textos';
+import { aiOf, serviceOf } from './ai';
 import { meaningFor } from './meaning';
-import { ConnectError, NotAvailableError, PrevalidationError, isAbort } from './services';
+import { CloneError, ConnectError, NotAvailableError, PrevalidationError, isAbort } from './services';
 import type { AzureDiscovery, AzureSignIn, RememberIdea, Services } from './services';
 
 /**
@@ -42,6 +44,7 @@ export type ConnectedActions = Pick<
   | 'disconnect'
   | 'testConnection'
   | 'findRepositories'
+  | 'cloneRepositories'
   | 'removeSystem'
   | 'setVariable'
   | 'exportVariables'
@@ -77,6 +80,9 @@ export const CONNECTION_PROBLEMS: ReadonlySet<ConnectError['kind']> = new Set([
   'token-invalid',
   'github-login-failed',
   'engine-blocked',
+  'aws-credentials',
+  'bedrock-no-access',
+  'bedrock-model',
 ]);
 const PREVALIDATION_TIMEOUT_MS = 6 * 60_000;
 const DEFAULT_CREDITS = 50;
@@ -206,27 +212,45 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
 
   /* ------------------------------------------------------------- Copilot */
 
-  async function connectCopilot(input?: ConnectInput): Promise<void> {
-    const ai = need(services.ai, 'connect');
-    const signal = begin('copilot');
-    write(connected.patchConnection(read(), 'copilot', { status: 'connecting', step: { kind: 'starting' }, detail: '' }));
+  async function connectAi(id: 'copilot' | 'bedrock', input?: ConnectInput): Promise<void> {
+    const ai = need(serviceOf(services, id), 'connect');
+    // O que foi digitado no cartão do Bedrock vale antes de entrar: a região, o perfil e o modelo.
+    if (id === 'bedrock') {
+      const given: Record<string, string | null> = {};
+      for (const [name, value] of [
+        ['AWS_REGION', input?.region],
+        ['AWS_PROFILE', input?.profile],
+        ['BEDROCK_MODELO', input?.model],
+      ] as const) {
+        if (value === undefined) continue;
+        if (!value.trim()) {
+          given[name] = null;
+          continue;
+        }
+        const checked = checkVariable(name, value);
+        if ('value' in checked) given[name] = checked.value;
+      }
+      if (Object.keys(given).length > 0) write(connected.setVariables(read(), given, 'you'));
+    }
+    const signal = begin(id);
+    write(connected.patchConnection(read(), id, { status: 'connecting', step: { kind: 'starting' }, detail: '' }));
     try {
-      const signedIn = await ai.signIn({ step: stepper('copilot', signal), signal, deviceCode: input?.deviceCode });
+      const signedIn = await ai.signIn({ step: stepper(id, signal), signal, deviceCode: input?.deviceCode });
       if (signal.aborted) return;
       write(
-        connected.patchConnection(read(), 'copilot', {
+        connected.patchConnection(read(), id, {
           status: 'connected',
           account: signedIn.account,
           method: signedIn.method,
-          detail: signedIn.plan ? t.connections.plan(signedIn.plan) : '',
+          detail: signedIn.detail ?? (signedIn.plan ? t.connections.plan(signedIn.plan) : ''),
           checkedAt: host.context().now,
         }),
       );
     } catch (error) {
       if (signal.aborted || isAbort(error)) return;
-      write(connected.patchConnection(read(), 'copilot', { status: 'attention', detail: '', problem: problemOf(error) }));
+      write(connected.patchConnection(read(), id, { status: 'attention', detail: '', problem: problemOf(error) }));
     } finally {
-      if (connecting.get('copilot')?.signal === signal) connecting.delete('copilot');
+      if (connecting.get(id)?.signal === signal) connecting.delete(id);
     }
   }
 
@@ -328,11 +352,61 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     );
   }
 
+  /** Um "Clonar" por vez: dois clones na mesma pasta brigariam. */
+  let cloning: Promise<ClonedRepositories> | null = null;
+
+  async function cloneRepositories(repositoryIds?: string[]): Promise<ClonedRepositories> {
+    const repos = need(services.repos, 'cloneRepositories');
+    if (!repos.clone) throw new NotAvailableError('cloneRepositories');
+    const clone = repos.clone.bind(repos);
+    if (cloning) await cloning.catch(() => undefined);
+    cloning = (async () => {
+      const snapshot = read();
+      const inSystems = new Set(snapshot.systems.flatMap((system) => system.repositoryIds));
+      const wanted = snapshot.repositories.filter(
+        (repository) =>
+          !repository.localPath && repository.remoteUrl && (repositoryIds ? repositoryIds.includes(repository.id) : inSystems.has(repository.id)),
+      );
+      const folder = variableValue(snapshot.variables, 'PASTA_REPOSITORIOS');
+      const result: ClonedRepositories = { cloned: [], failed: [] };
+      for (const repository of wanted) {
+        try {
+          const found = await clone({ remoteUrl: repository.remoteUrl!, name: repository.name, project: repository.azureProject, folder });
+          write(connected.linkClone(read(), repository.id, found));
+          result.cloned.push(repository.name);
+          // Sem pasta escolhida, a pasta onde o primeiro clone foi parar vira a pasta dos repositórios.
+          if (!variableValue(read().variables, 'PASTA_REPOSITORIOS')) {
+            const parent = found.path.replace(/[\\/][^\\/]+$/, '');
+            write(connected.setVariables(read(), { PASTA_REPOSITORIOS: parent }, 'connect'));
+          }
+        } catch (error) {
+          result.failed.push({ name: repository.name, problem: error instanceof CloneError ? error.kind : 'unexpected' });
+          // Sem o Git, nenhum outro vai dar certo.
+          if (error instanceof CloneError && error.kind === 'git-missing') {
+            for (const rest of wanted.slice(wanted.indexOf(repository) + 1)) result.failed.push({ name: rest.name, problem: 'git-missing' });
+            break;
+          }
+        }
+      }
+      if (result.cloned.length > 0) {
+        const folders = connected.connectionOf(read(), 'folders');
+        write(connected.patchConnection(read(), 'folders', { ...folders, status: 'connected', detail: folders?.detail ?? '', checkedAt: host.context().now }));
+      }
+      return result;
+    })();
+    try {
+      return await cloning;
+    } finally {
+      cloning = null;
+    }
+  }
+
   /* -------------------------------------------------------- pré-validação */
 
   function beginPrevalidation(taskId: string, { automatic = false }: { automatic?: boolean } = {}): { done: Promise<void> } {
-    const ai = need(services.ai, 'prevalidateTask');
     const snapshot = read();
+    const chosen = aiOf(services, snapshot);
+    const ai = need(chosen?.service, 'prevalidateTask');
     const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
     if (!task) throw new Error(`Unknown task "${taskId}".`);
     const system = snapshot.systems.find((candidate) => candidate.id === task.systemId);
@@ -407,7 +481,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
             notes: notes.map((note) => ({ id: note.id, text: note.text, label: noteLabel(note), ...(inSummary.has(note.id) ? { summary: true } : {}) })),
             ...(similar.length > 0 ? { similar } : {}),
             remember: snapshot.settings.learnAlone,
-            model: variableValue(snapshot.variables, 'COPILOT_MODELO') ?? 'auto',
+            model: modelFor(snapshot),
             maxCredits: credits,
           },
           (progress) => {
@@ -512,7 +586,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     async connect(id, input) {
       if (id === 'azure') await connectAzure(input);
       else if (id === 'calendar') await connectCalendar(input);
-      else await connectCopilot(input);
+      else await connectAi(id, input);
     },
 
     async disconnect(id) {
@@ -520,7 +594,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       under?.abort();
       connecting.delete(id);
       if (id === 'azure') found = null;
-      const service = id === 'azure' ? services.azure : id === 'calendar' ? services.calendar : services.ai;
+      const service = id === 'azure' ? services.azure : id === 'calendar' ? services.calendar : serviceOf(services, id);
       await service?.signOut().catch(() => undefined);
       write(connected.patchConnection(read(), id, { status: 'disconnected', detail: '' }));
       // Sem o calendário, as reuniões dele não ficam guardadas, nem na memória.
@@ -540,9 +614,9 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
           const current = connected.connectionOf(read(), 'calendar');
           write(connected.patchConnection(read(), 'calendar', { ...current, status: 'connected', checkedAt: host.context().now }));
         } else {
-          const answered = await need(services.ai, 'testConnection').test();
-          const current = connected.connectionOf(read(), 'copilot');
-          const next = connected.patchConnection(read(), 'copilot', { ...current, status: 'connected', checkedAt: host.context().now });
+          const answered = await need(serviceOf(services, id), 'testConnection').test();
+          const current = connected.connectionOf(read(), id);
+          const next = connected.patchConnection(read(), id, { ...current, status: 'connected', checkedAt: host.context().now });
           write({ ...next, aiUsage: { ...next.aiUsage, used: next.aiUsage.used + Math.ceil(answered.credits) } });
         }
       } catch (error) {
@@ -553,6 +627,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     },
 
     findRepositories,
+    cloneRepositories,
     beginPrevalidation,
     refreshMeetings,
 

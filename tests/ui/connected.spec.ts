@@ -33,6 +33,12 @@ test.describe('conectar com um botão', () => {
     await expect(page.getByRole('heading', { level: 3, name: 'Testes Internos' })).toBeVisible();
     const repositories = card(page, 'Pastas do computador');
     await expect(repositories).toContainText('repositórios no computador');
+
+    // O repositório do projeto novo não está no computador: um botão clona e já liga ao sistema.
+    await expect(repositories).toContainText('falta clonar 1');
+    await repositories.getByRole('button', { name: 'Clonar o que falta' }).click();
+    await expect(page.getByRole('status')).toContainText('Clonei 1 repositório.', { timeout: 10_000 });
+    await expect(repositories.getByRole('button', { name: 'Clonar o que falta' })).toHaveCount(0);
   });
 
   test('o GitHub Copilot baixa o motor uma vez, faz login no GitHub e pode ser testado', async ({ page }) => {
@@ -57,6 +63,26 @@ test.describe('conectar com um botão', () => {
     await expect(copilot.getByRole('progressbar')).toHaveCount(0);
     await expect(copilot.getByRole('button', { name: 'Copiar código e abrir o GitHub' })).toBeVisible();
     await expect(copilot).toContainText('Conectado como voce-empresa com o código do GitHub', { timeout: 10_000 });
+  });
+
+  test('o AWS Bedrock entra com a região e o perfil, e vira a IA do app com um clique', async ({ page }) => {
+    await page.goto('/#conexoes');
+    const bedrock = card(page, 'AWS Bedrock');
+    await expect(bedrock.getByText('Desconectado')).toBeVisible();
+    await bedrock.getByLabel('Região da AWS').fill('sa-east-1');
+    await bedrock.getByLabel('Perfil da AWS (opcional)').fill('empresa-dev');
+    await bedrock.getByRole('button', { name: 'Conectar' }).click();
+    await expect(bedrock).toContainText('Claude Opus 5.5 · us-east-1', { timeout: 10_000 });
+    await expect(bedrock).toContainText('com o perfil da AWS');
+
+    // Com as duas conectadas, só uma trabalha; o Copilot continua até a pessoa escolher.
+    await expect(bedrock).toContainText('Conectado, mas o app está usando o GitHub Copilot.');
+    await bedrock.getByRole('button', { name: 'Usar esta IA' }).click();
+    await expect(page.getByRole('status')).toContainText('Agora o app usa o AWS Bedrock.');
+    await expect(bedrock).toContainText('É a IA que o app está usando.');
+    await expect(card(page, 'GitHub Copilot')).toContainText('Conectado, mas o app está usando o AWS Bedrock.');
+    await bedrock.getByRole('button', { name: 'Testar IA' }).click();
+    await expect(page.getByRole('status')).toContainText('O Claude no Bedrock respondeu.');
   });
 
   test("o calendário do Microsoft 365 faz login com o aplicativo da TI, pelo navegador ou com um código", async ({ page }) => {
@@ -103,7 +129,7 @@ test.describe('Ajustes › Administração', () => {
     await page.goto('/#ajustes');
     await page.getByRole('tab', { name: 'Administração' }).click();
     const panel = page.getByRole('tabpanel', { name: 'Administração' });
-    await expect(panel.getByRole('heading', { level: 2 })).toHaveText(['Variáveis', 'Azure DevOps', 'Repositórios', 'GitHub Copilot', 'Microsoft 365', 'IA local', 'Rede']);
+    await expect(panel.getByRole('heading', { level: 2 })).toHaveText(['Variáveis', 'Azure DevOps', 'Repositórios', 'Inteligência artificial', 'GitHub Copilot', 'AWS Bedrock', 'Microsoft 365', 'IA local', 'Rede']);
 
     const org = panel.getByRole('textbox', { name: /Endereço da organização/ });
     await expect(org).toHaveValue('https://dev.azure.com/empresa');
@@ -241,7 +267,7 @@ test.describe('a pré-validação e o Cérebro', () => {
     const request = page.getByRole('listitem').filter({ hasText: 'Carlos Lima' });
     await request.getByRole('button', { name: 'Virar tarefa' }).click();
     await expect(request).toContainText('Entendendo o pedido…');
-    const notice = page.getByRole('region', { name: 'Mensagem que você acabou de pegar' });
+    const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
     await expect(notice).toContainText('Tarefa criada', { timeout: 10_000 });
     await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
 
@@ -259,6 +285,29 @@ test.describe('a pré-validação e o Cérebro', () => {
     await expect(page.getByRole('button', { name: 'Ligar o Automático' })).toHaveCount(0);
     await page.getByRole('navigation').getByRole('link', { name: 'Ajustes' }).click();
     await expect(page.getByRole('switch', { name: 'Automático' })).toBeChecked();
+  });
+});
+
+test.describe('os agentes da tarefa', () => {
+  test('"Validar com IA" diz se o cenário acontece; "Pode iniciar" corrige numa branch e abre o pull request', async ({ page }) => {
+    await page.goto('/#tarefa-4521');
+    const panel = page.getByRole('region', { name: 'Agentes da tarefa' });
+    await expect(panel).toContainText('fix/4521-');
+
+    await panel.getByRole('button', { name: 'Validar com IA' }).click();
+    await expect(panel.getByText('O cenário acontece no código')).toBeVisible({ timeout: 15_000 });
+    await expect(panel.getByRole('heading', { name: 'Como ver acontecer' })).toBeVisible();
+    await expect(panel).toContainText('portal-api/src/Pedidos/Validacao.cs:42');
+
+    await panel.getByRole('button', { name: 'Pode iniciar' }).click();
+    await expect(panel.getByRole('link', { name: 'Abrir o pull request de portal-api' })).toBeVisible({ timeout: 20_000 });
+    await expect(panel).toContainText('2 arquivos mudaram');
+    await expect(panel.getByRole('heading', { name: 'Confira antes de aprovar' })).toBeVisible();
+
+    // A aba Agentes conta o que eles fizeram.
+    await page.goto('/#agentes');
+    await expect(page.getByRole('heading', { level: 2, name: 'Corretor' })).toBeVisible();
+    await expect(page.getByText(/Corrigiu “Limite do PIX por horário” na branch fix\/4521-/)).toBeVisible();
   });
 });
 

@@ -1,39 +1,17 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { CHANNELS, ROLE_ARGUMENT } from '@shared/desktop';
-import type {
-  AppCommand,
-  CaptureTestResult,
-  DesktopBridge,
-  NoticeBridge,
-  NoticeState,
-  OverlayBridge,
-  OverlayState,
-  Pictured,
-} from '@shared/desktop';
+import type { AppCommand, DesktopBridge, NoticeBridge, NoticeState, Pictured } from '@shared/desktop';
 
 /**
  * A única porta entre uma janela e o computador. Ela fica pequena de propósito,
  * e cada tipo de janela recebe só o que precisa: a janela principal trabalha com
- * os dados da pessoa e pode pedir uma captura; a camada de clique só pode
- * informar cliques e mostrar as marcas dela; o aviso do canto só pode agir sobre
- * a única mensagem que mostra.
+ * os dados da pessoa e com a própria janela (a barra de cima é do app); o aviso
+ * do canto só pode agir sobre a única mensagem que mostra.
  */
 
 const role = process.argv.find((argument) => argument.startsWith(ROLE_ARGUMENT))?.slice(ROLE_ARGUMENT.length) ?? 'main';
 
-if (role === 'overlay') {
-  const overlay: OverlayBridge = {
-    pick: (point) => ipcRenderer.send(CHANNELS.overlayPick, { x: Number(point.x), y: Number(point.y) }),
-    done: () => ipcRenderer.send(CHANNELS.overlayDone),
-    cancel: () => ipcRenderer.send(CHANNELS.overlayCancel),
-    onState(listener) {
-      const handler = (_event: unknown, state: OverlayState): void => listener(state);
-      ipcRenderer.on(CHANNELS.overlayState, handler);
-      return () => ipcRenderer.removeListener(CHANNELS.overlayState, handler);
-    },
-  };
-  contextBridge.exposeInMainWorld('overlay', overlay);
-} else if (role === 'notice') {
+if (role === 'notice') {
   const notice: NoticeBridge = {
     onShow(listener) {
       const handler = (_event: unknown, state: NoticeState | null): void => listener(state);
@@ -76,14 +54,19 @@ if (role === 'overlay') {
     },
     commandDone: (command) => ipcRenderer.send(CHANNELS.appCommandDone, command),
     micAccess: () => ipcRenderer.invoke(CHANNELS.micAccess),
-    capture: {
-      status: () => ipcRenderer.invoke(CHANNELS.captureStatus),
-      start: () => ipcRenderer.invoke(CHANNELS.captureStart),
-      openFolder: () => ipcRenderer.invoke(CHANNELS.captureOpenFolder),
-      onResult(listener) {
-        const handler = (_event: unknown, result: CaptureTestResult | null): void => listener(result);
-        ipcRenderer.on(CHANNELS.captureResult, handler);
-        return () => ipcRenderer.removeListener(CHANNELS.captureResult, handler);
+    speech: {
+      available: () => ipcRenderer.invoke(CHANNELS.speechAvailable),
+      say: (text, voice) => ipcRenderer.invoke(CHANNELS.speechSay, String(text), voice === 'polly' ? 'polly' : 'faber'),
+    },
+    window: {
+      minimize: () => ipcRenderer.send(CHANNELS.windowMinimize),
+      toggleMaximize: () => ipcRenderer.send(CHANNELS.windowToggleMaximize),
+      close: () => ipcRenderer.send(CHANNELS.windowClose),
+      isMaximized: () => ipcRenderer.invoke(CHANNELS.windowIsMaximized),
+      onMaximized(listener) {
+        const handler = (_event: unknown, maximized: boolean): void => listener(Boolean(maximized));
+        ipcRenderer.on(CHANNELS.windowMaximized, handler);
+        return () => ipcRenderer.removeListener(CHANNELS.windowMaximized, handler);
       },
     },
   };

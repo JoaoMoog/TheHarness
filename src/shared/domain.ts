@@ -86,6 +86,12 @@ export interface Promotion {
   scheduledFor?: string;
   pullRequestId?: number;
   updatedAt?: string;
+  /** Os pull requests desta subida, um por repositório da tarefa. */
+  pullRequests?: Array<{ repository: string; id: number; url: string; done?: boolean }>;
+  /** As execuções de pipeline que esta subida começou, uma por repositório. */
+  runIds?: string[];
+  /** O que deu errado, nas palavras do Azure, para a tela e o diagnóstico. */
+  problem?: string;
 }
 
 export type DocumentKind = 'test-script' | 'client-message' | 'database-package';
@@ -144,6 +150,12 @@ export interface Task {
   cardCreation?: { startedAt: string; project: string; title: string };
   /** O que a IA achou quando leu o pedido comparando com o código. */
   prevalidation?: Prevalidation;
+  /** "Validar com IA": o cenário seguido pelo código. */
+  reproduction?: Reproduction;
+  /** "Pode iniciar": a correção numa branch própria e o pull request dela. */
+  fix?: FixWork;
+  /** O de acordo para produção: do cliente (pelo Teams) ou uma autorização do dev, com a evidência. */
+  consent?: ReleaseConsent;
   /** O pedido de onde a tarefa veio, e como ela foi feita. Ausente nas tarefas anteriores à 0.5.0 e nos cards. */
   origin?: TaskOrigin;
   /** O que ainda precisa chegar ao card da tarefa no Azure, e o que já chegou. */
@@ -332,7 +344,7 @@ export type QuestionKind =
   | 'pending'
   /** Onde a pessoa parou numa tarefa. */
   | 'stopped'
-  /** Sempre a última: mais alguma coisa, um pedido novo? */
+  /** A primeira do check-in: o que há de novo, que tarefas chegaram ou começaram? */
   | 'news'
   /** A pergunta de volta da IA, quando faltou algo essencial. */
   | 'follow-up';
@@ -376,6 +388,23 @@ export type ConversationUpdate =
   | { kind: 'pending-add'; taskId: string; text: string }
   | { kind: 'pending-done'; pendingId: string }
   | { kind: 'request'; text: string; from?: string; systemId?: string }
+  /**
+   * Uma tarefa nova, dita no check-in: o app a cria na hora, escrita pela IA
+   * como um Product Owner escreveria. `start`: a pessoa já está fazendo.
+   */
+  | {
+      kind: 'task';
+      title: string;
+      summary: string;
+      acceptance: string[];
+      from?: string;
+      systemId?: string;
+      dueOn?: string;
+      priority?: 1 | 2 | 3;
+      start?: boolean;
+    }
+  /** O que faltava numa tarefa (descrição, critérios de pronto, quem pediu, sistema), coletado no check-in. */
+  | { kind: 'details'; taskId: string; summary?: string; acceptance?: string[]; requestedBy?: string; systemId?: string }
   | { kind: 'due'; taskId: string; dueOn: string | null }
   | { kind: 'priority'; taskId: string; priority: 1 | 2 | 3 }
   | { kind: 'remember'; text: string; systemId?: string; noteKind: NoteKind }
@@ -383,6 +412,14 @@ export type ConversationUpdate =
   | { kind: 'seen-card'; taskId: string };
 
 export type ConversationUpdateKind = ConversationUpdate['kind'];
+
+/** Os campos de uma tarefa que o check-in completa, como estavam e como ficaram. */
+export interface TaskDetails {
+  summary: string;
+  acceptance: string[];
+  requestedBy?: string;
+  systemId?: string;
+}
 
 /** Por que o app não fez uma mudança pedida pela Conversa. Dito em palavras simples, com "Abrir no Azure" quando o card manda. */
 export type ChangeRefusal =
@@ -408,6 +445,8 @@ export type ChangeUndo =
   | { kind: 'pending-add'; pendingId: string }
   | { kind: 'pending-done'; pendingId: string }
   | { kind: 'request'; inboxId: string }
+  | { kind: 'task'; taskId: string; started: boolean; focusBefore?: Focus }
+  | { kind: 'details'; taskId: string; before: TaskDetails; written: TaskDetails }
   | { kind: 'due'; taskId: string; before: string | null; written: string | null }
   | { kind: 'priority'; taskId: string; before: 1 | 2 | 3; written: 1 | 2 | 3 }
   | { kind: 'remember'; eventIds: string[] }
@@ -512,6 +551,134 @@ export interface Prevalidation {
   problem?: PrevalidationProblem;
   /** Começada pelo Automático; os créditos dela contam no limite do dia. */
   automatic?: boolean;
+}
+
+/* ------------------------------------------------- agentes de uma tarefa */
+
+/** Como terminou o trabalho de um agente numa tarefa. */
+export type AgentWorkStatus = 'running' | 'done' | 'failed' | 'cancelled' | 'interrupted';
+
+/** Por que o agente que corrige não terminou. Os da leitura, mais os do Git e do Azure. */
+export type FixProblem =
+  | PrevalidationProblem
+  | 'git-missing'
+  | 'no-base'
+  | 'no-changes'
+  | 'push-failed'
+  | 'pr-failed';
+
+/** "Validar com IA": a IA segue o cenário da tarefa pelo código e diz se ele acontece, e onde. */
+export interface Reproduction {
+  runId: string;
+  status: AgentWorkStatus;
+  startedAt: string;
+  finishedAt?: string;
+  progress?: string;
+  /** `reproduced`: o código faz o que a tarefa descreve; `not-reproduced`: não faz; `unclear`: falta algo para dizer. */
+  verdict?: 'reproduced' | 'not-reproduced' | 'unclear';
+  explanation?: string;
+  /** Os passos para ver o cenário acontecer, como uma pessoa os faria. */
+  steps?: string[];
+  /** Onde, no código, o cenário acontece. */
+  where?: Array<{ repository?: string; path?: string; line?: number; text: string }>;
+  credits?: number;
+  model?: string;
+  problem?: PrevalidationProblem;
+}
+
+/** Uma branch com a correção, num repositório, e o pull request dela. */
+export interface FixBranch {
+  repository: string;
+  branch: string;
+  base: string;
+  changedFiles: string[];
+  pullRequest?: { id: number; url: string };
+}
+
+/** "Pode iniciar": a IA corrige numa branch própria, o app grava, envia e abre o pull request. */
+export interface FixWork {
+  runId: string;
+  status: AgentWorkStatus;
+  startedAt: string;
+  finishedAt?: string;
+  progress?: string;
+  /** O que a IA diz que mudou, em palavras simples. */
+  summary?: string;
+  /** O que a pessoa deve conferir antes de aprovar. */
+  check?: string[];
+  branches: FixBranch[];
+  credits?: number;
+  model?: string;
+  problem?: FixProblem;
+  /** O que deu errado, nas palavras do Git ou do Azure, para o diagnóstico. */
+  detail?: string;
+}
+
+/* ------------------------------------------------------------- a Subida */
+
+/** Quem deu o de acordo para a tarefa ir para produção. */
+export type ConsentKind = 'client' | 'developer';
+
+export interface ReleaseConsent {
+  kind: ConsentKind;
+  /** Quem disse: o nome do cliente, ou do dev que autorizou. */
+  by: string;
+  /** A conversa colada do Teams, ou o motivo da autorização. */
+  evidence: string;
+  at: string;
+  /** O comentário com a evidência no card, depois que ele existe. */
+  commentId?: number;
+}
+
+export type ReleaseStatus =
+  | 'scheduled'
+  | 'preparing'
+  /** Um commit de uma tarefa não entra limpo sobre produção: a pessoa decide. */
+  | 'conflict'
+  | 'pr-open'
+  /** Juntado em produção, mas sem uma pipeline que diga como publicar lá. */
+  | 'waiting-pipeline'
+  | 'pipeline-running'
+  | 'pipeline-failed'
+  | 'live'
+  | 'failed'
+  | 'canceled';
+
+/** Um commit, do jeito que a tela mostra. */
+export interface CommitRef {
+  sha: string;
+  subject: string;
+}
+
+/** A branch de release de um repositório: produção + só os commits das tarefas da Subida. */
+export interface ReleaseBranch {
+  repository: string;
+  branch: string;
+  /** A branch de produção de onde ela saiu. */
+  base: string;
+  /** Os commits que entraram, por tarefa, na ordem em que entraram. */
+  picked: Array<{ taskId: string; commits: CommitRef[] }>;
+  /** O que está em homologação e não em produção, mas fica de fora desta Subida (de outras tarefas). */
+  leftOut: CommitRef[];
+  /** A tarefa e o commit que não entraram limpos, e os arquivos em conflito. */
+  conflict?: { taskId: string; commit: CommitRef; files: string[] };
+  pullRequest?: { id: number; url: string; done?: boolean };
+}
+
+/** Uma Subida para produção: algumas tarefas aprovadas, numa branch de release por repositório. */
+export interface Release {
+  id: string;
+  /** O nome da branch, "release/2026-11-30-1400". */
+  name: string;
+  createdAt: string;
+  scheduledFor?: string;
+  status: ReleaseStatus;
+  taskIds: string[];
+  branches: ReleaseBranch[];
+  runIds?: string[];
+  /** O que deu errado, nas palavras do Git ou do Azure. */
+  problem?: string;
+  updatedAt?: string;
 }
 
 /* --------------------------------------------------------- segundo cérebro */
@@ -685,6 +852,8 @@ export interface PipelineStage {
 
 export interface Pipeline {
   id: string;
+  /** O número da pipeline no Azure DevOps; ausente nas de exemplo. */
+  azureId?: number;
   name: string;
   systemId: string;
   repositoryId: string;
@@ -708,16 +877,22 @@ export interface PipelineRun {
   status: RunStatus;
   stages: Record<string, StageRunState>;
   taskId?: string;
+  /** O número da execução no Azure DevOps e a página dela. */
+  azureRunId?: number;
+  url?: string;
 }
 
 /* ----------------------------------------------------------------- agentes */
 
 export type AgentId =
   | 'organizer'
+  | 'prevalidator'
   | 'code-reviewer'
   | 'release-reviewer'
   | 'pipeline-explainer'
-  | 'writer';
+  | 'writer'
+  | 'reproducer'
+  | 'fixer';
 
 export interface AgentActivity {
   id: string;
@@ -738,9 +913,13 @@ export interface AiUsage {
 
 /* ---------------------------------------------------------------- conexões */
 
-export type ConnectionId = 'copilot' | 'azure' | 'calendar' | 'folders' | 'teams';
+export type ConnectionId = 'copilot' | 'bedrock' | 'azure' | 'calendar' | 'folders' | 'teams';
 /** As conexões que a pessoa conecta com um botão. */
-export type ConnectableId = 'azure' | 'copilot' | 'calendar';
+export type ConnectableId = 'azure' | 'copilot' | 'bedrock' | 'calendar';
+/** Por que um clone não deu certo, em palavras que a tela sabe dizer. */
+export type CloneProblem = 'git-missing' | 'auth' | 'offline' | 'exists' | 'unexpected';
+/** Quem pode ser a IA do app: o GitHub Copilot ou o Claude no AWS Bedrock. */
+export type AiProviderId = 'copilot' | 'bedrock';
 /**
  * `connecting` enquanto o "Conectar" está em andamento; `unavailable` é uma
  * conexão que esta versão do app ainda não oferece.
@@ -748,7 +927,7 @@ export type ConnectableId = 'azure' | 'copilot' | 'calendar';
 export type ConnectionStatus = 'connected' | 'connecting' | 'attention' | 'disconnected' | 'manual' | 'unavailable';
 
 /** Como o app entrou. */
-export type ConnectionMethod = 'az' | 'pat' | 'gh' | 'device' | 'token' | 'github' | 'm365' | 'm365-code';
+export type ConnectionMethod = 'az' | 'pat' | 'gh' | 'device' | 'token' | 'github' | 'm365' | 'm365-code' | 'aws-profile' | 'aws-keys' | 'aws-api-key';
 
 /** Em que ponto está o "Conectar", quando a pessoa tem algo para ver ou fazer. */
 export type ConnectionStep =
@@ -794,6 +973,12 @@ export type ConnectionProblemKind =
   | 'm365-login-again'
   /** O login não terminou (fechado, recusado, demorou demais). */
   | 'm365-login-failed'
+  /** AWS: nenhuma credencial achada, ou a que foi achada não entra (perfil, chaves ou chave do Bedrock). */
+  | 'aws-credentials'
+  /** AWS: a conta entrou, mas não pode usar aquele modelo do Bedrock (acesso ao modelo ou permissão do IAM). */
+  | 'bedrock-no-access'
+  /** AWS: a região ou o modelo escolhido não existe no Bedrock. */
+  | 'bedrock-model'
   | 'unexpected';
 
 export interface Connection {
@@ -867,7 +1052,7 @@ export interface Variable {
 
 /** Algo errado com o próprio app que a pessoa precisa saber. */
 export type AppProblem =
-  | { kind: 'shortcut-taken'; shortcut: 'capture' | 'pick' | 'pause' }
+  | { kind: 'shortcut-taken'; shortcut: 'capture' | 'pause' }
   /** Não deu para ler o arquivo de dados; foi usada uma cópia anterior, então as últimas mudanças podem faltar. */
   | { kind: 'data-restored' }
   /** Não deu para ler o arquivo de dados e não havia cópia; o app começou vazio. O arquivo foi posto de lado. */
@@ -876,7 +1061,6 @@ export type AppProblem =
   | { kind: 'data-not-kept' }
   /** O arquivo de dados foi escrito por uma versão mais nova do app: foi aberto só para leitura, e nada é escrito. */
   | { kind: 'data-newer' }
-  | { kind: 'reader-blocked' }
   /** O motor da IA não quis iniciar neste computador (antivírus, regras da empresa). */
   | { kind: 'ai-blocked' }
   /** Arquivos na pasta do segundo cérebro que o app não conseguiu ler: ficam como estão, nunca são sobrescritos. */
@@ -887,8 +1071,6 @@ export type AppProblem =
 export interface Settings {
   /** Abre "Anotar pedido" de qualquer janela. */
   captureShortcut: string;
-  /** Começa a pegar uma mensagem da tela. */
-  pickShortcut: string;
   startWithSystem: boolean;
   maxTasksInProgress: number;
   tasksFolder: string;

@@ -369,6 +369,18 @@ body {
 }
 
 @layer components {
+  /* ------------------------------------------- a barra de cima é da janela */
+
+  /* No app de computador não há barra de título do Windows: arrastar a barra de
+     cima (ou o canto da marca) move a janela, e dois cliques maximizam. O que é
+     clicável dentro dela continua clicável. */
+  .window-drag {
+    -webkit-app-region: drag;
+  }
+  .window-drag :is(button, a, input, select, textarea, label, [role='button'], [role='combobox'], [tabindex]) {
+    -webkit-app-region: no-drag;
+  }
+
   /* ---------------------------------------------------------- diálogos */
 
   dialog.sheet[open] {

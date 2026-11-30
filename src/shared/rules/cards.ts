@@ -126,7 +126,7 @@ export function cardProjects(snapshot: Pick<Snapshot, 'systems'>): string[] {
 
 /* ------------------------------------------------------------ um card novo */
 
-const escapeHtml = (value: string): string => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const escapeHtml = (value: string): string => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const PRIORITY_LABEL: Readonly<Record<1 | 2 | 3, string>> = { 1: '1 (urgente)', 2: '2 (normal)', 3: '3 (pode esperar)' };
 

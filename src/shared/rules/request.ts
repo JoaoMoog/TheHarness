@@ -77,24 +77,6 @@ export function parsePastedRequest(raw: string): ParsedRequest {
   return body ? { text: body, from: first.from, source: 'teams' } : { text };
 }
 
-/* ------------------------------------------------ a mesma mensagem de novo */
-
-/** Para onde uma mensagem do chat já foi: ainda é um pedido, uma pendência de uma tarefa, ou uma tarefa. */
-export type FiledAt =
-  | { kind: 'request'; id: string }
-  | { kind: 'pending'; id: string; taskId: string }
-  | { kind: 'task'; taskId: string };
-
-/** Onde foi parar uma mensagem pega antes, para que pegá-la de novo não registre nada duas vezes. */
-export function whereFiled(snapshot: Pick<Snapshot, 'inbox' | 'pending' | 'tasks'>, messageId: string): FiledAt | undefined {
-  const request = snapshot.inbox.find((item) => item.messageIds?.includes(messageId));
-  if (request) return { kind: 'request', id: request.id };
-  const followUp = snapshot.pending.find((item) => item.messageIds?.includes(messageId));
-  if (followUp) return { kind: 'pending', id: followUp.id, taskId: followUp.taskId };
-  const task = snapshot.tasks.find((candidate) => candidate.origin?.request.messageIds?.includes(messageId));
-  return task ? { kind: 'task', taskId: task.id } : undefined;
-}
-
 /* ----------------------------------------------------------- títulos de card */
 
 const MAX_TITLE = 72;

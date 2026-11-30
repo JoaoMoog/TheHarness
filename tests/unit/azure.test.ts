@@ -352,3 +352,42 @@ describe('mudando o card da própria pessoa', () => {
     expect(posts[0]?.query).toContain('api-version=7.1-preview.4');
   });
 });
+
+describe('Azure DevOps: pull requests e pipelines', () => {
+  it('abre o pull request ligado ao card, liga o "juntar sozinho" e nunca abre dois', async () => {
+    const fake = await fakeAzure();
+    const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
+    const input = { source: 'fix/101-20261125', target: 'develop', title: '#101 Boleto', description: 'Corrige.', workItemId: 101, autoComplete: true };
+    const pr = await azure.createPullRequest!(fake.org, 'Pagamentos', 'pagamentos-api', input);
+    expect(pr.url).toMatch(new RegExp(`/Pagamentos/_git/pagamentos-api/pullrequest/${pr.id}$`));
+    const opened = fake.calls.find((call) => call.method === 'POST' && call.path.endsWith('/pullrequests'));
+    expect(JSON.parse(opened!.body!)).toMatchObject({ sourceRefName: 'refs/heads/fix/101-20261125', targetRefName: 'refs/heads/develop', workItemRefs: [{ id: '101' }] });
+    const auto = fake.calls.find((call) => call.method === 'PATCH' && call.path.endsWith(`/pullrequests/${pr.id}`));
+    expect(JSON.parse(auto!.body!)).toMatchObject({ autoCompleteSetBy: { id: 'u-1' }, completionOptions: { deleteSourceBranch: false } });
+    // De novo: o mesmo.
+    expect((await azure.createPullRequest!(fake.org, 'Pagamentos', 'pagamentos-api', input)).id).toBe(pr.id);
+    expect(fake.calls.filter((call) => call.method === 'POST' && call.path.endsWith('/pullrequests'))).toHaveLength(1);
+    // Com o "juntar sozinho", ele entra.
+    expect(await azure.pullRequestStatus!(fake.org, 'Pagamentos', 'pagamentos-api', pr.id)).toBe('completed');
+  });
+
+  it('acha as pipelines com o repositório de cada uma, lê os stages e roda pulando o que foi pedido', async () => {
+    const fake = await fakeAzure();
+    const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
+    const pipelines = await azure.pipelines!(fake.org, 'Pagamentos');
+    expect(pipelines.map((each) => [each.name, each.repository])).toEqual([
+      ['pagamentos-api-ci', 'pagamentos-api'],
+      ['pagamentos-web-ci', 'pagamentos-web'],
+    ]);
+    const stages = await azure.pipelineStages!(fake.org, 'Pagamentos', pipelines[0]!.id, 'develop');
+    expect(stages).toEqual([{ name: 'Build' }, { name: 'DeployDev', displayName: 'Deploy DEV' }, { name: 'DeployPrd', displayName: 'Deploy Produção' }]);
+    const preview = fake.calls.find((call) => call.path.endsWith('/preview'));
+    expect(JSON.parse(preview!.body!)).toEqual({ previewRun: true, resources: { repositories: { self: { refName: 'refs/heads/develop' } } } });
+
+    const run = await azure.runPipeline!(fake.org, 'Pagamentos', pipelines[0]!.id, { branch: 'develop', stagesToSkip: ['DeployPrd'] });
+    const asked = fake.calls.find((call) => call.method === 'POST' && call.path.endsWith('/runs'));
+    expect(JSON.parse(asked!.body!)).toEqual({ resources: { repositories: { self: { refName: 'refs/heads/develop' } } }, stagesToSkip: ['DeployPrd'] });
+    const state = await azure.pipelineRun!(fake.org, 'Pagamentos', run.id);
+    expect(state).toMatchObject({ status: 'succeeded', stages: { Build: 'done', DeployDev: 'done', DeployPrd: 'skipped' } });
+  });
+});

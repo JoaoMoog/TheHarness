@@ -5,11 +5,11 @@ import { whyText } from '../format/next';
 import { t } from '../textos';
 import { jsonIn } from './answers';
 import { WEEKDAY_NAMES } from './due';
-import { variableValue } from './variables';
 import { plainWords } from './naming';
 import { suggestNext } from './next';
 import { redactSecrets } from './redact';
 import { isSameDay, toLocalDateString } from './time';
+import { modelFor } from './ai-provider';
 
 /**
  * As regras da Conversa, sem a IA: que perguntas fazer a esta hora do dia, o
@@ -20,10 +20,10 @@ import { isSameDay, toLocalDateString } from './time';
  * "não" sozinho é entendido aqui, sem gastar créditos.
  */
 
-/** No máximo esta quantidade de perguntas numa Conversa, a última sempre "Mais alguma coisa?". */
+/** No máximo esta quantidade de perguntas num check-in, a primeira sempre "O que tem de novo?". */
 export const MOST_QUESTIONS = 5;
-/** No máximo esta quantidade de perguntas de volta da IA. */
-export const MOST_FOLLOW_UPS = 2;
+/** No máximo esta quantidade de perguntas de volta da IA: as de um Product Owner completando uma tarefa nova. */
+export const MOST_FOLLOW_UPS = 4;
 /** No máximo esta quantidade de mudanças a partir de uma resposta. */
 export const MOST_UPDATES = 6;
 
@@ -110,7 +110,7 @@ function startQuestion(snapshot: Asked, now: Date): Question | null {
   return { id: `start:${task.id}`, kind: 'start', text: ask.start(task.title, whyText(suggestion.reasons, now)), expects: 'yes-no', taskId: task.id };
 }
 
-/** A última pergunta, sempre: mais alguma coisa, algum pedido novo? */
+/** A primeira pergunta, sempre: o que há de novo, que tarefas chegaram ou começaram? */
 export function newsQuestion(): Question {
   return { id: 'news', kind: 'news', text: ask.news, expects: 'text' };
 }
@@ -124,7 +124,8 @@ export function newsQuestion(): Question {
  *   pendências da tarefa atual;
  * - no meio do dia, onde ela parou na tarefa atual, as pendências dela, e o
  *   que vence hoje (ou por onde começar, quando não está em nenhuma);
- * - sempre por último, "Mais alguma coisa? Algum pedido novo?".
+ * - sempre primeiro, "O que tem de novo?": as tarefas que chegaram ou que a
+ *   pessoa começou, que o check-in cria na hora.
  */
 export function agendaOf(snapshot: Asked, now: Date): Question[] {
   const open = snapshot.tasks.filter((task) => task.stage !== 'done');
@@ -173,7 +174,7 @@ export function agendaOf(snapshot: Asked, now: Date): Question[] {
       for (const task of newCards.slice(0, 1)) add(newCardQuestion(task));
       break;
   }
-  return [...asked.slice(0, MOST_QUESTIONS - 1), newsQuestion()];
+  return [newsQuestion(), ...asked.slice(0, MOST_QUESTIONS - 1)];
 }
 
 /** Se uma pergunta ainda faz sentido: o assunto dela pode ter mudado enquanto a Conversa andava. */
@@ -356,6 +357,24 @@ export function planUpdate(update: ConversationUpdate, snapshot: Pick<Snapshot, 
         earlier.some((change) => change.state !== 'undone' && change.update.kind === 'request' && sameText(change.update.text, update.text));
       return twice ? refuse('already-there') : { state: 'apply' };
     }
+    case 'task': {
+      if (!update.title.trim()) return refuse('nothing-to-do');
+      const twice =
+        snapshot.tasks.some((task) => task.stage !== 'done' && sameText(task.title, update.title)) ||
+        earlier.some((change) => change.state !== 'undone' && change.update.kind === 'task' && sameText(change.update.title, update.title));
+      return twice ? refuse('already-there') : { state: 'apply' };
+    }
+    case 'details': {
+      const task = taskOf(update.taskId);
+      if (!task) return refuse('task-gone');
+      if (task.cardId) return refuse('card-owns-it');
+      const same =
+        (update.summary === undefined || sameText(update.summary, task.summary)) &&
+        (update.acceptance === undefined || sameText(update.acceptance.join(' '), task.acceptance.join(' '))) &&
+        (update.requestedBy === undefined || sameText(update.requestedBy, task.requestedBy ?? '')) &&
+        (update.systemId === undefined || update.systemId === task.systemId);
+      return same ? refuse('nothing-to-do') : { state: 'apply' };
+    }
     case 'due':
     case 'priority': {
       const task = taskOf(update.taskId);
@@ -394,6 +413,13 @@ export interface ConversationAnswer {
 const NOTE_KINDS: readonly NoteKind[] = ['where', 'how-it-works', 'how-to', 'careful', 'who', 'preference'];
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Os critérios de pronto: no máximo seis linhas curtas. */
+const linesOf = (value: unknown): string[] =>
+  (Array.isArray(value) ? value : [])
+    .map((line) => (typeof line === 'string' ? line.replace(/\s+/g, ' ').trim().slice(0, 200) : ''))
+    .filter(Boolean)
+    .slice(0, 6);
+
 const textOf = (value: unknown, most = 400): string => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, most) : '');
 
 /**
@@ -429,6 +455,38 @@ export function readConversationAnswer(
       case 'request': {
         const from = textOf(item['from'], 80);
         if (text) updates.push({ kind: 'request', text, ...(from ? { from } : {}), ...(systemId ? { systemId } : {}) });
+        break;
+      }
+      case 'task': {
+        const title = textOf(item['title'], 120);
+        const from = textOf(item['from'], 80);
+        const acceptance = linesOf(item['acceptance']);
+        const dueOn = typeof item['dueOn'] === 'string' && ISO_DAY.test(item['dueOn']) ? item['dueOn'] : undefined;
+        const priority = item['priority'] === 1 || item['priority'] === 2 || item['priority'] === 3 ? item['priority'] : undefined;
+        if (title)
+          updates.push({
+            kind: 'task',
+            title,
+            summary: text,
+            acceptance,
+            ...(from ? { from } : {}),
+            ...(systemId ? { systemId } : {}),
+            ...(dueOn ? { dueOn } : {}),
+            ...(priority ? { priority } : {}),
+            ...(item['start'] === true ? { start: true } : {}),
+          });
+        break;
+      }
+      case 'details': {
+        const from = textOf(item['from'], 80);
+        const acceptance = Array.isArray(item['acceptance']) ? linesOf(item['acceptance']) : undefined;
+        const details = {
+          ...(text ? { summary: text } : {}),
+          ...(acceptance && acceptance.length > 0 ? { acceptance } : {}),
+          ...(from ? { requestedBy: from } : {}),
+          ...(systemId ? { systemId } : {}),
+        };
+        if (taskId && Object.keys(details).length > 0) updates.push({ kind: 'details', taskId, ...details });
         break;
       }
       case 'due': {
@@ -472,7 +530,7 @@ const ISO = (date: Date): string => toLocalDateString(date);
  * (a tarefa atual primeiro). Nada do Cérebro, e nenhuma reunião.
  */
 export function conversationInputOf(
-  snapshot: Pick<Snapshot, 'tasks' | 'pending' | 'systems' | 'focus' | 'meetings' | 'variables' | 'conversation'>,
+  snapshot: Pick<Snapshot, 'tasks' | 'pending' | 'systems' | 'focus' | 'meetings' | 'variables' | 'conversation'> & Partial<Pick<Snapshot, 'connections'>>,
   turn: Turn,
   now: Date,
   done: readonly string[],
@@ -501,12 +559,15 @@ export function conversationInputOf(
       requestedBy: task.requestedBy ?? null,
       systemId: task.systemId ?? null,
       current: task.id === current,
+      dueOn: task.dueOn ?? null,
+      summary: short(task.summary, 200),
+      acceptance: task.acceptance.slice(0, 6),
     })),
     pending: snapshot.pending
       .filter((item) => !item.doneAt && openIds.has(item.taskId))
       .slice(0, MOST_PENDING)
       .map((item) => ({ id: item.id, taskId: item.taskId, text: short(item.text, 160) })),
     systems: snapshot.systems.map((system) => ({ id: system.id, name: system.name })),
-    model: variableValue(snapshot.variables, 'COPILOT_MODELO') ?? 'auto',
+    model: modelFor(snapshot),
   };
 }

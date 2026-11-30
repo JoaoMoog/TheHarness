@@ -1,7 +1,7 @@
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { app, shell } from 'electron';
-import { redactText } from '@shared/capture/redact';
+import { redactText } from '@shared/rules/redact';
 import type { Snapshot } from '@shared/api';
 import { variableDef } from '@shared/rules/variables';
 import { t } from '@shared/textos';
@@ -27,8 +27,8 @@ function maskedValue(name: string, value: string): string {
   const def = variableDef(name);
   if (!def || def.secret) return '';
   if (def.kind === 'org' || def.kind === 'url') return maskUrl(value);
-  // Números e o nome do modelo não dizem nada sobre ninguém.
-  if (def.kind === 'number' || name === 'COPILOT_MODELO') return value;
+  // Números, o nome do modelo, a região e a IA escolhida não dizem nada sobre ninguém.
+  if (def.kind === 'number' || def.kind === 'choice' || def.kind === 'region' || name === 'COPILOT_MODELO' || name === 'BEDROCK_MODELO') return value;
   return redactText(value);
 }
 

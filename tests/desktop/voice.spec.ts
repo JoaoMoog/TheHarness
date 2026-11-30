@@ -48,7 +48,7 @@ test('"Testar microfone": o que foi dito vira texto, a câmera é recusada e nen
     }),
   );
 
-  launched = await launchApp('ok', {
+  launched = await launchApp({
     dataDir,
     env: { HARNESS_FAKE_MIC: CLIP, HARNESS_FAKE_VOICE_ENGINE: '1', HARNESS_FAKE_VOICE_TEXT: 'Parei na validação do valor.' },
   });

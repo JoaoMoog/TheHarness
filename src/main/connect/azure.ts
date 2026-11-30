@@ -1,6 +1,7 @@
 import type { AzureProject, CardCategory } from '@shared/domain';
 import { CardChangedError, CardRefusedError, ConnectError, isAbort } from '@shared/engine/services';
-import type { AzureCard, AzureDiscovery, AzureRepository, AzureService, AzureSignIn, CardNow, CardState, CardTarget, StepReporter } from '@shared/engine/services';
+import type { AzureCard, AzureDiscovery, AzurePipeline, AzureRepository, AzureService, AzureSignIn, CardNow, CardState, CardTarget, StepReporter } from '@shared/engine/services';
+import { runStateOf, stagesInYaml } from '@shared/rules/pipeline';
 import { NeedsLoginError } from './az';
 import type { AzCli } from './az';
 import type { Http } from './http';
@@ -36,6 +37,7 @@ export interface AzureServiceOptions {
 
 interface ConnectionData {
   authenticatedUser?: {
+    id?: string;
     providerDisplayName?: string;
     properties?: { Account?: { $value?: string } };
   };
@@ -465,6 +467,124 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
       return (data.comments ?? []).flatMap((comment) => (typeof comment.id === 'number' ? [{ id: comment.id, text: text(comment.text) }] : []));
     },
 
+    async createPullRequest(org, project, repository, input) {
+      const at = `${base(org)}/${encodeURIComponent(project)}/_apis/git/repositories/${encodeURIComponent(repository)}/pullrequests`;
+      const source = `refs/heads/${input.source}`;
+      const target = `refs/heads/${input.target}`;
+      type Pr = { pullRequestId?: number; repository?: { webUrl?: string } };
+      const urlOf = (pr: Pr): { id: number; url: string } => {
+        const id = pr.pullRequestId ?? 0;
+        const web = pr.repository?.webUrl ?? `${base(org)}/${encodeURIComponent(project)}/_git/${encodeURIComponent(repository)}`;
+        return { id, url: `${web}/pullrequest/${id}` };
+      };
+      // Um que já está aberto para estas branches é o mesmo: nunca dois.
+      const open = await http.json<{ value?: Pr[] }>(
+        `${at}?searchCriteria.sourceRefName=${encodeURIComponent(source)}&searchCriteria.targetRefName=${encodeURIComponent(target)}&searchCriteria.status=active&${API}`,
+        { auth: await auth() },
+      );
+      const already = open.data.value?.find((pr) => typeof pr.pullRequestId === 'number');
+      if (already) return urlOf(already);
+      const { data } = await http.json<Pr>(`${at}?${API}`, {
+        auth: await auth(),
+        method: 'POST',
+        body: {
+          sourceRefName: source,
+          targetRefName: target,
+          title: input.title,
+          description: input.description.slice(0, 4000),
+          ...workItemRefsOf(input),
+        },
+        repeat: 'change',
+      });
+      const created = urlOf(data);
+      // Juntar sozinho quando as regras do repositório (aprovações, build) deixarem: a pessoa não precisa voltar para clicar.
+      if (input.autoComplete && created.id) {
+        const me = (await connectionData(org)).authenticatedUser?.id;
+        if (me) {
+          await http
+            .json(`${at}/${created.id}?${API}`, {
+              auth: await auth(),
+              method: 'PATCH',
+              body: { autoCompleteSetBy: { id: me }, completionOptions: { mergeStrategy: 'noFastForward', deleteSourceBranch: false, transitionWorkItems: false } },
+              repeat: 'change',
+            })
+            .catch(() => undefined);
+        }
+      }
+      return created;
+    },
+
+    async branches(org, project, repository) {
+      const list = await http.all<{ name?: string }>(
+        `${base(org)}/${encodeURIComponent(project)}/_apis/git/repositories/${encodeURIComponent(repository)}/refs?filter=heads/&${API}`,
+        { auth: await auth() },
+      );
+      return list.flatMap((ref) => (ref.name?.startsWith('refs/heads/') ? [ref.name.slice('refs/heads/'.length)] : []));
+    },
+
+    async pullRequestStatus(org, project, repository, id) {
+      const { data } = await http.json<{ status?: string }>(
+        `${base(org)}/${encodeURIComponent(project)}/_apis/git/repositories/${encodeURIComponent(repository)}/pullrequests/${id}?${API}`,
+        { auth: await auth() },
+      );
+      return data.status === 'completed' ? 'completed' : data.status === 'abandoned' ? 'abandoned' : 'active';
+    },
+
+    async pipelines(org, project, signal) {
+      const at = `${base(org)}/${encodeURIComponent(project)}/_apis/pipelines`;
+      const authorization = await auth(signal);
+      const list = await http.all<{ id: number; name: string }>(`${at}?${API}&$top=500`, { auth: authorization, signal });
+      // O nome de cada repositório do projeto: a pipeline só diz o id do dela.
+      const repositories = await http
+        .all<{ id: string; name: string }>(`${base(org)}/${encodeURIComponent(project)}/_apis/git/repositories?${API}`, { auth: authorization, signal })
+        .catch(() => [] as Array<{ id: string; name: string }>);
+      const found: AzurePipeline[] = [];
+      for (const each of list) {
+        const { data } = await http
+          .json<{ configuration?: { type?: string; repository?: { id?: string; type?: string } } }>(`${at}/${each.id}?${API}`, { auth: authorization, signal })
+          .catch(() => ({ data: {} as { configuration?: { type?: string; repository?: { id?: string; type?: string } } } }));
+        const repository = data.configuration?.type === 'yaml' ? data.configuration.repository?.id : undefined;
+        const named = repositories.find((candidate) => candidate.id === repository)?.name;
+        found.push({ id: each.id, name: each.name, project, ...(repository ? { repositoryId: repository } : {}), ...(named ? { repository: named } : {}) });
+      }
+      return found;
+    },
+
+    async pipelineStages(org, project, pipelineId, branch) {
+      const { data } = await http.json<{ finalYaml?: string }>(`${base(org)}/${encodeURIComponent(project)}/_apis/pipelines/${pipelineId}/preview?${API}`, {
+        auth: await auth(),
+        method: 'POST',
+        body: { previewRun: true, resources: { repositories: { self: { refName: `refs/heads/${branch}` } } } },
+      });
+      return stagesInYaml(data.finalYaml ?? '');
+    },
+
+    async runPipeline(org, project, pipelineId, input) {
+      const { data } = await http.json<{ id?: number; _links?: { web?: { href?: string } } }>(
+        `${base(org)}/${encodeURIComponent(project)}/_apis/pipelines/${pipelineId}/runs?${API}`,
+        {
+          auth: await auth(),
+          method: 'POST',
+          body: { resources: { repositories: { self: { refName: `refs/heads/${input.branch}` } } }, stagesToSkip: input.stagesToSkip },
+          repeat: 'change',
+        },
+      );
+      const id = data.id ?? 0;
+      return { id, url: data._links?.web?.href ?? `${base(org)}/${encodeURIComponent(project)}/_build/results?buildId=${id}` };
+    },
+
+    async pipelineRun(org, project, runId) {
+      const at = `${base(org)}/${encodeURIComponent(project)}/_apis/build/builds/${runId}`;
+      const authorization = await auth();
+      const [{ data: build }, { data: timeline }] = await Promise.all([
+        http.json<{ status?: string; result?: string; _links?: { web?: { href?: string } } }>(`${at}?${API}`, { auth: authorization }),
+        http
+          .json<{ records?: Array<{ type?: string; identifier?: string; name?: string; state?: string; result?: string }> }>(`${at}/timeline?${API}`, { auth: authorization })
+          .catch(() => ({ data: { records: [] } })),
+      ]);
+      return runStateOf(build, timeline.records ?? [], `${base(org)}/${encodeURIComponent(project)}/_build/results?buildId=${runId}`);
+    },
+
     async saveComment(org, project, id, commentText, commentId) {
       const at = base(org);
       const where = `${at}/${encodeURIComponent(project)}/_apis/wit/workItems/${id}/comments${commentId === undefined ? '' : `/${commentId}`}?${COMMENTS_API}`;
@@ -487,4 +607,10 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
       cached = null;
     },
   };
+}
+
+/** Os cards ligados a um pull request: um só, ou os de todas as tarefas de uma Subida. */
+function workItemRefsOf(input: { workItemId?: number; workItemIds?: number[] }): { workItemRefs?: Array<{ id: string }> } {
+  const ids = [...new Set([...(input.workItemId ? [input.workItemId] : []), ...(input.workItemIds ?? [])])];
+  return ids.length > 0 ? { workItemRefs: ids.map((id) => ({ id: String(id) })) } : {};
 }

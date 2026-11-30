@@ -14,10 +14,10 @@ export type Overlay =
   | { kind: 'search' }
   | { kind: 'attach'; inboxId: string }
   | { kind: 'image'; image: CapturedImage; caption: string }
-  /** Um "pegar da tela" de mentira, para onde o app não consegue ver a tela. */
-  | { kind: 'pick-demo' }
   | { kind: 'start'; taskId: string }
   | { kind: 'promote'; taskId: string; environment: EnvironmentId }
+  | { kind: 'consent'; taskId: string }
+  | { kind: 'release'; taskIds: string[] }
   | { kind: 'run'; pipelineId: string; taskId?: string; environment?: EnvironmentId }
   | { kind: 'paste-variables' }
   | { kind: 'teach'; noteId?: string; systemId?: string };
@@ -133,8 +133,8 @@ export function useStartTask(): (task: Pick<Task, 'id'>) => void {
 }
 
 /**
- * "Conversar": o app vai para a Conversa, e uma conversa se abre lá. Uma que já
- * esteja aberta continua de onde estava. Ela só é aberta pela própria pessoa.
+ * "Check-in": o app vai para a tela do check-in, e um check-in se abre lá. Um que já
+ * esteja aberto continua de onde estava. Ele só é aberto pela própria pessoa.
  */
 export function useTalk(): () => void {
   const { api } = useApp();

@@ -1,6 +1,10 @@
 import type { CardPreview, HarnessApi, PromoteInput, RunPipelineInput, Snapshot } from '../api';
 import type { AgentActivity, AgentId, PipelineRun, Promotion, Task } from '../domain';
 import { autoActions } from '../engine/auto';
+import { agentActions } from '../engine/agents';
+import { promotionActions } from '../engine/promotion';
+import { releaseActions } from '../engine/release';
+import { RELEASE_ACTIVE } from '../rules/release';
 import { boardActions } from '../engine/board';
 import { localAiActions, localAiRound } from '../engine/local-ai';
 import { voiceActions } from '../engine/voice';
@@ -72,7 +76,8 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
   const context = (): ChangeContext => ({ now: stamp(), newId: nextId });
 
   // Conectar, pré-validação, segundo cérebro e Automático rodam o mesmo código do app de verdade, com o lado de fora de mentira.
-  const services = createFakeServices({ delayMs: options.agentDelayMs ?? 900, projects: () => snapshot.azureProjects });
+  // "experimentos" (Testes Internos) não está no computador: dá para ver o "Clonar".
+  const services = createFakeServices({ delayMs: options.agentDelayMs ?? 900, projects: () => snapshot.azureProjects, notCloned: ['experimentos'] });
   const { dispose: _stop, ...connected } = connectedActions({
     read: () => snapshot,
     write: (next) => update(next),
@@ -99,7 +104,28 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
 
   // O card de mentira recebe as mesmas escritas que um de verdade: o estado, as horas e o "onde parei".
   const board = boardActions({ read: () => snapshot, write: (next) => update(next), context, services, kept: async () => undefined });
+  // "Validar com IA" e "Pode iniciar", com a IA, o Git e o Azure de mentira.
+  const agents = agentActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const sendToCards = (): void => void board.send();
+  // A Subida para produção roda o mesmo código do app: o Git e o Azure é que são de mentira.
+  const { refreshRun } = promotionActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const release = releaseActions({ read: () => snapshot, write: (next) => update(next), context, services, refreshRun });
+  let pumping = false;
+  /** Confere as Subidas em andamento até todas pararem num lugar (no ar, falha, conflito ou agendada). */
+  async function pumpReleases(): Promise<void> {
+    if (pumping) return;
+    pumping = true;
+    try {
+      const moving = (): boolean => snapshot.releases.some((each) => RELEASE_ACTIVE.includes(each.status) && each.status !== 'scheduled' && each.status !== 'conflict' && each.status !== 'waiting-pipeline');
+      for (let round = 0; round < 20 && moving(); round += 1) {
+        await release.settled();
+        await wait(stageDelayMs);
+        await release.tick();
+      }
+    } finally {
+      pumping = false;
+    }
+  }
   const voice = voiceActions({ services });
   // A Conversa roda o mesmo código do app, com a voz e a IA de mentira.
   const { dispose: _end, ...conversation } = conversationActions({
@@ -329,6 +355,16 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
       recordAgentWork('writer', 'Escreveu o roteiro de teste e a mensagem para o cliente.', taskId);
     },
 
+    recordConsent: release.recordConsent,
+
+    async createRelease(input) {
+      const created = await release.createRelease(input);
+      void pumpReleases();
+      return created;
+    },
+
+    cancelRelease: release.cancelRelease,
+
     async recordClientValidation(taskId, result) {
       updateTask(taskId, (task) =>
         withHistory(
@@ -387,6 +423,9 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     },
 
     ...connected,
+    validateWithAi: agents.validateWithAi,
+    startFix: agents.startFix,
+    stopAgentWork: agents.stopAgentWork,
 
     refreshCards: () => cards.refreshCards().finally(sendToCards),
     linkCard: cards.linkCard,

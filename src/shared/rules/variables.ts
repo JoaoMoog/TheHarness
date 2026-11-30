@@ -10,8 +10,8 @@ import type { Variable } from '../domain';
  * configuração copiada ou para um diagnóstico.
  */
 
-export type VariableKind = 'url' | 'org' | 'guid' | 'folder' | 'file' | 'text' | 'number' | 'secret';
-export type VariableGroup = 'azure' | 'repos' | 'copilot' | 'microsoft' | 'local-ai' | 'network';
+export type VariableKind = 'url' | 'org' | 'guid' | 'folder' | 'file' | 'text' | 'number' | 'secret' | 'choice' | 'region';
+export type VariableGroup = 'azure' | 'repos' | 'ai' | 'copilot' | 'aws' | 'microsoft' | 'local-ai' | 'network';
 
 export interface VariableDef {
   name: string;
@@ -24,6 +24,8 @@ export interface VariableDef {
   example?: string;
   /** Para números: o menor aceito. */
   min?: number;
+  /** Para uma escolha: os valores aceitos. */
+  options?: readonly string[];
 }
 
 export const VARIABLES: readonly VariableDef[] = [
@@ -31,6 +33,8 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'AZURE_TENANT_ID', group: 'azure', kind: 'guid', secret: false, example: '00000000-0000-0000-0000-000000000000' },
   { name: 'AZURE_DEVOPS_PAT', group: 'azure', kind: 'secret', secret: true },
   { name: 'PASTA_REPOSITORIOS', group: 'repos', kind: 'folder', secret: false, example: 'C:\\src' },
+  // Qual IA o app usa quando as duas estão conectadas; "auto" fica com a que estiver conectada, o Copilot primeiro.
+  { name: 'IA_PROVEDOR', group: 'ai', kind: 'choice', secret: false, fallback: 'auto', options: ['auto', 'copilot', 'bedrock'] },
   { name: 'COPILOT_GITHUB_TOKEN', group: 'copilot', kind: 'secret', secret: true },
   { name: 'COPILOT_MOTOR', group: 'copilot', kind: 'file', secret: false, example: 'C:\\copilot\\copilot-runtime.exe' },
   { name: 'COPILOT_MODELO', group: 'copilot', kind: 'text', secret: false, fallback: 'auto' },
@@ -39,6 +43,17 @@ export const VARIABLES: readonly VariableDef[] = [
   // O que o Automático pode gastar num dia: cerca do que uma licença Copilot Business dá por dia útil (1.900 por mês).
   { name: 'COPILOT_LIMITE_DIA', group: 'copilot', kind: 'number', secret: false, fallback: '100', min: 30 },
   { name: 'GITHUB_HOST', group: 'copilot', kind: 'url', secret: false, example: 'https://empresa.ghe.com' },
+  // O Claude no AWS Bedrock (bedrock-mantle). Sem chave nem perfil, vale o que a AWS já tem neste computador (o AWS CLI, as variáveis do sistema).
+  { name: 'AWS_REGION', group: 'aws', kind: 'region', secret: false, fallback: 'us-east-1', example: 'sa-east-1' },
+  { name: 'AWS_PROFILE', group: 'aws', kind: 'text', secret: false, example: 'empresa-dev' },
+  { name: 'AWS_BEARER_TOKEN_BEDROCK', group: 'aws', kind: 'secret', secret: true },
+  { name: 'AWS_ACCESS_KEY_ID', group: 'aws', kind: 'secret', secret: true },
+  { name: 'AWS_SECRET_ACCESS_KEY', group: 'aws', kind: 'secret', secret: true },
+  { name: 'AWS_SESSION_TOKEN', group: 'aws', kind: 'secret', secret: true },
+  { name: 'BEDROCK_MODELO', group: 'aws', kind: 'text', secret: false, fallback: 'anthropic.claude-opus-5-5' },
+  // A voz do Amazon Polly que lê as perguntas do check-in, com a mesma entrada na AWS; a região, se for outra.
+  { name: 'POLLY_VOZ', group: 'aws', kind: 'text', secret: false, fallback: 'Camila' },
+  { name: 'POLLY_REGIAO', group: 'aws', kind: 'region', secret: false, example: 'us-east-1' },
   // O app que a TI da empresa registrou para o Harness ler o calendário. O diretório é o de AZURE_TENANT_ID.
   { name: 'M365_CLIENT_ID', group: 'microsoft', kind: 'guid', secret: false, example: '00000000-0000-0000-0000-000000000000' },
   // Os arquivos de modelo da IA local, onde a equipe de TI os deixou (usados como estão, sem cópia).
@@ -48,7 +63,7 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'HTTPS_PROXY', group: 'network', kind: 'secret', secret: true },
 ];
 
-export const VARIABLE_GROUPS: readonly VariableGroup[] = ['azure', 'repos', 'copilot', 'microsoft', 'local-ai', 'network'];
+export const VARIABLE_GROUPS: readonly VariableGroup[] = ['azure', 'repos', 'ai', 'copilot', 'aws', 'microsoft', 'local-ai', 'network'];
 
 const BY_NAME = new Map(VARIABLES.map((variable) => [variable.name, variable]));
 
@@ -83,9 +98,11 @@ export function variableValue(variables: readonly Variable[], name: string): str
   return found?.value ?? variableDef(name)?.fallback;
 }
 
-export type VariableProblem = 'unknown' | 'secret' | 'empty' | 'not-an-address' | 'not-an-id' | 'not-a-number';
+export type VariableProblem = 'unknown' | 'secret' | 'empty' | 'not-an-address' | 'not-an-id' | 'not-a-number' | 'not-an-option' | 'not-a-region';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Uma região da AWS: "us-east-1", "sa-east-1", "eu-central-2". */
+const AWS_REGION = /^[a-z]{2}(?:-gov)?-[a-z]+-\d$/;
 /** O nome próprio de uma organização: letras, dígitos e hífens, como o Azure DevOps permite. */
 const ORG_NAME = /^[a-z0-9][a-z0-9-]{0,49}$/i;
 
@@ -143,6 +160,14 @@ export function checkVariable(name: string, raw: string): { value: string } | { 
     case 'number': {
       const number = Number(value);
       return Number.isInteger(number) && number >= (def.min ?? 1) && number <= 10_000 ? { value: String(number) } : { problem: 'not-a-number' };
+    }
+    case 'choice': {
+      const chosen = value.toLowerCase();
+      return def.options?.includes(chosen) ? { value: chosen } : { problem: 'not-an-option' };
+    }
+    case 'region': {
+      const region = value.toLowerCase();
+      return AWS_REGION.test(region) ? { value: region } : { problem: 'not-a-region' };
     }
     default:
       return { value };

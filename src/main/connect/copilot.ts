@@ -3,7 +3,10 @@ import { isAbsolute, join, relative } from 'node:path';
 import type { ConnectionMethod } from '@shared/domain';
 import { ConnectError, PrevalidationError, isAbort } from '@shared/engine/services';
 import type { AiService, AiSignIn, PrevalidationInput, StepReporter } from '@shared/engine/services';
+import { readFixAnswer, readReproduceAnswer } from '@shared/rules/agents';
 import { readPrevalidationAnswer } from '@shared/rules/prevalidation';
+import { FIX_SCHEMA, REPRODUCE_SCHEMA, fixPrompt, reproducePrompt } from './agent-prompts';
+import { WRITE_TOOLS, createCodeTools } from './code-tools';
 import { CONVERSATION_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, conversationPrompt, organizePrompt, prevalidationPrompt } from './prompts';
 import { readGuard } from './read-guard';
 
@@ -212,6 +215,8 @@ const TEST_TIMEOUT_MS = 90_000;
 const ORGANIZE_TIMEOUT_MS = 100_000;
 /** Ler o código de uma tarefa; um pouco mais que o limite de seis minutos do próprio motor, que para antes. */
 const PREVALIDATION_TIMEOUT_MS = 390_000;
+/** Corrigir leva mais que ler: o app espera até quinze minutos. */
+const FIX_TIMEOUT_MS = 15 * 60_000;
 
 const stopped = (): Error => Object.assign(new Error('stopped'), { name: 'AbortError' });
 
@@ -450,6 +455,134 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
     }
   }
 
+  /**
+   * A IA trabalhando no código, numa sessão presa às pastas dadas: as três
+   * ferramentas de leitura e, com `writable`, as duas de escrita do app (que
+   * só valem dentro das pastas da correção).
+   */
+  async function codeSession<T>(
+    job: {
+      input: { repositories: Array<{ name: string; path: string }>; model: string; maxCredits: number };
+      prompt: string;
+      schema: unknown;
+      read: (text: string) => T | null;
+      what: string;
+      writable?: boolean;
+    },
+    progress: (text: string) => void,
+    signal: AbortSignal,
+  ): Promise<{ answer: T; credits: number; model: string }> {
+    const { input } = job;
+    const names = input.repositories.map((repository) => repository.name);
+    if (signal.aborted) throw stopped();
+    // As pastas como de fato estão no disco; uma que sumiu quer dizer que não há código para ler.
+    const roots: string[] = [];
+    for (const repository of input.repositories) {
+      const real = await realpath(repository.path).catch(() => null);
+      if (!real) throw new PrevalidationError('no-code', repository.name);
+      roots.push(real);
+    }
+    if (roots.length === 0) throw new PrevalidationError('no-code');
+
+    const client = await ready();
+    const guard = await readGuard(roots);
+    let session: SessionLike;
+    try {
+      const writer = job.writable ? await createCodeTools(roots, { signal, writable: true }) : null;
+      const options = readOnlySession(roots, {
+        model: input.model,
+        maxCredits: input.maxCredits,
+        onRequest: async (request) => {
+          const decision = await guard(request);
+          if (decision.kind === 'reject') note('copilot read refused', { why: decision.feedback });
+          return decision;
+        },
+      });
+      if (writer) {
+        const tools = options['tools'] as { availableTools: string[] };
+        options['tools'] = {
+          availableTools: [...tools.availableTools, ...WRITE_TOOLS.map((tool) => `custom:${tool.name}`)],
+          // As de escrita são do app: o próprio app confere cada caminho antes de mudar algo.
+          definitions: WRITE_TOOLS.map((tool) => ({
+            name: tool.name,
+            description: tool.description,
+            parameters: tool.input_schema,
+            skipPermission: true,
+            defer: 'never',
+            handler: async (args: unknown) => {
+              const ran = await writer.run(tool.name, args);
+              if (ran.path) progress(readingNow({ path: ran.path }, roots, names).replace(/^Lendo/, 'Mudando'));
+              return ran.text;
+            },
+          })),
+        };
+      }
+      session = await client.createSession(options);
+    } catch (error) {
+      throw copilotProblem(error);
+    }
+
+    let credits = 0;
+    const allowedTools = job.writable ? [...READ_TOOLS, ...WRITE_TOOLS.map((tool) => tool.name)] : READ_TOOLS;
+    let used = input.model && input.model !== 'auto' ? input.model : '';
+    let outOfBounds = false;
+    let overLimit = false;
+    const stopListening = [
+      session.on('assistant.usage', (event) => {
+        credits += (event.data.copilotUsage?.totalNanoAiu ?? 0) / 1e9;
+        if (event.data.model) used = event.data.model;
+      }),
+      session.on('tool.execution_start', (event) => {
+        // Só as ferramentas oferecidas (as de leitura, e as de escrita do app ao corrigir); qualquer outra indica que a sessão não é o que deveria ser.
+        if (!allowedTools.includes(event.data.toolName) || event.data.mcpServerName) {
+          outOfBounds = true;
+          note('copilot used a tool it was not given', { tool: event.data.toolName });
+          void session.abort().catch(() => undefined);
+          return;
+        }
+        if (!allowedTools.slice(READ_TOOLS.length).includes(event.data.toolName)) progress(readingNow(event.data.arguments, roots, names));
+      }),
+      session.on('session_limits_exhausted.requested', (event) => {
+        // O teto é da pessoa: nunca é aumentado daqui.
+        overLimit = true;
+        void session.rpc.ui?.handlePendingSessionLimitsExhausted({ requestId: event.data.requestId, response: { action: 'cancel' } }).catch(() => undefined);
+      }),
+    ];
+    const onStop = (): void => void session.abort().catch(() => undefined);
+    signal.addEventListener('abort', onStop, { once: true });
+    try {
+      if (signal.aborted) {
+        onStop();
+        throw stopped();
+      }
+      const answer = await session.sendAndWait(
+        { prompt: job.prompt, responseSchema: job.schema as Record<string, unknown> },
+        job.writable ? FIX_TIMEOUT_MS : PREVALIDATION_TIMEOUT_MS,
+      );
+      if (signal.aborted) throw stopped();
+      if (outOfBounds) throw new PrevalidationError('policy', 'a tool that was not offered', credits);
+      if (overLimit) throw new PrevalidationError('over-limit', undefined, credits);
+      const read = job.read(answer?.data?.content ?? '');
+      if (!read) throw new PrevalidationError('unreadable-answer', undefined, credits);
+      // O que o código diz e o que a IA respondeu ficam fora do diagnóstico.
+      note(`copilot ${job.what}`, { model: used || 'auto', credits });
+      return { answer: read, credits, model: used || 'auto' };
+    } catch (error) {
+      if (signal.aborted || isAbort(error)) throw stopped();
+      if (error instanceof PrevalidationError) throw error.credits === credits ? error : new PrevalidationError(error.kind, error.detail, credits);
+      if (outOfBounds) throw new PrevalidationError('policy', 'a tool that was not offered', credits);
+      if (overLimit) throw new PrevalidationError('over-limit', undefined, credits);
+      const problem = copilotProblem(error);
+      note(`copilot failed: ${job.what}`, { kind: problem.kind, message: problem.detail ?? '' });
+      throw problem;
+    } finally {
+      signal.removeEventListener('abort', onStop);
+      for (const off of stopListening) off();
+      await session.disconnect().catch(() => undefined);
+      await client.deleteSession?.(session.sessionId).catch(() => undefined);
+    }
+  }
+
   return {
     async signIn({ step, signal, deviceCode }): Promise<AiSignIn> {
       try {
@@ -524,94 +657,31 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
     },
 
     async prevalidate(input: PrevalidationInput, progress, signal) {
-      if (signal.aborted) throw stopped();
-      // As pastas como de fato estão no disco; uma que sumiu quer dizer que não há código para ler.
-      const roots: string[] = [];
-      for (const repository of input.repositories) {
-        const real = await realpath(repository.path).catch(() => null);
-        if (!real) throw new PrevalidationError('no-code', repository.name);
-        roots.push(real);
-      }
-      if (roots.length === 0) throw new PrevalidationError('no-code');
+      const ran = await codeSession(
+        { input, prompt: prevalidationPrompt(input), schema: PREVALIDATION_SCHEMA, read: (text) => readPrevalidationAnswer(text, input), what: 'pre-validated a task' },
+        progress,
+        signal,
+      );
+      return { ...ran.answer, credits: ran.credits, model: ran.model };
+    },
 
-      const client = await ready();
-      const guard = await readGuard(roots);
-      let session: SessionLike;
-      try {
-        session = await client.createSession(
-          readOnlySession(roots, {
-            model: input.model,
-            maxCredits: input.maxCredits,
-            onRequest: async (request) => {
-              const decision = await guard(request);
-              if (decision.kind === 'reject') note('copilot read refused', { why: decision.feedback });
-              return decision;
-            },
-          }),
-        );
-      } catch (error) {
-        throw copilotProblem(error);
-      }
-
-      let credits = 0;
-      let used = input.model && input.model !== 'auto' ? input.model : '';
-      let outOfBounds = false;
-      let overLimit = false;
+    async reproduce(input, progress, signal) {
       const names = input.repositories.map((repository) => repository.name);
-      const stopListening = [
-        session.on('assistant.usage', (event) => {
-          credits += (event.data.copilotUsage?.totalNanoAiu ?? 0) / 1e9;
-          if (event.data.model) used = event.data.model;
-        }),
-        session.on('tool.execution_start', (event) => {
-          // Só as três ferramentas de leitura foram oferecidas; qualquer outra indica que a sessão não é o que deveria ser.
-          if (!READ_TOOLS.includes(event.data.toolName) || event.data.mcpServerName) {
-            outOfBounds = true;
-            note('copilot used a tool it was not given', { tool: event.data.toolName });
-            void session.abort().catch(() => undefined);
-            return;
-          }
-          progress(readingNow(event.data.arguments, roots, names));
-        }),
-        session.on('session_limits_exhausted.requested', (event) => {
-          // O teto é da pessoa: nunca é aumentado daqui.
-          overLimit = true;
-          void session.rpc.ui?.handlePendingSessionLimitsExhausted({ requestId: event.data.requestId, response: { action: 'cancel' } }).catch(() => undefined);
-        }),
-      ];
-      const onStop = (): void => void session.abort().catch(() => undefined);
-      signal.addEventListener('abort', onStop, { once: true });
-      try {
-        if (signal.aborted) {
-          onStop();
-          throw stopped();
-        }
-        const answer = await session.sendAndWait(
-          { prompt: prevalidationPrompt(input), responseSchema: PREVALIDATION_SCHEMA as unknown as Record<string, unknown> },
-          PREVALIDATION_TIMEOUT_MS,
-        );
-        if (signal.aborted) throw stopped();
-        if (outOfBounds) throw new PrevalidationError('policy', 'a tool that was not offered', credits);
-        if (overLimit) throw new PrevalidationError('over-limit', undefined, credits);
-        const read = readPrevalidationAnswer(answer?.data?.content ?? '', input);
-        if (!read) throw new PrevalidationError('unreadable-answer', undefined, credits);
-        // O que o código diz e o que a IA respondeu ficam fora do diagnóstico.
-        note('copilot pre-validated a task', { model: used || 'auto', credits, findings: read.findings.length });
-        return { ...read, credits, model: used || 'auto' };
-      } catch (error) {
-        if (signal.aborted || isAbort(error)) throw stopped();
-        if (error instanceof PrevalidationError) throw error.credits === credits ? error : new PrevalidationError(error.kind, error.detail, credits);
-        if (outOfBounds) throw new PrevalidationError('policy', 'a tool that was not offered', credits);
-        if (overLimit) throw new PrevalidationError('over-limit', undefined, credits);
-        const problem = copilotProblem(error);
-        note('copilot pre-validation failed', { kind: problem.kind, message: problem.detail ?? '' });
-        throw problem;
-      } finally {
-        signal.removeEventListener('abort', onStop);
-        for (const off of stopListening) off();
-        await session.disconnect().catch(() => undefined);
-        await client.deleteSession?.(session.sessionId).catch(() => undefined);
-      }
+      const ran = await codeSession(
+        { input, prompt: reproducePrompt(input), schema: REPRODUCE_SCHEMA, read: (text) => readReproduceAnswer(text, names), what: 'reproduced a task' },
+        progress,
+        signal,
+      );
+      return { ...ran.answer, credits: ran.credits, model: ran.model };
+    },
+
+    async fix(input, progress, signal) {
+      const ran = await codeSession(
+        { input, prompt: fixPrompt(input), schema: FIX_SCHEMA, read: (text) => readFixAnswer(text), what: 'fixed a task', writable: true },
+        progress,
+        signal,
+      );
+      return { ...ran.answer, credits: ran.credits, model: ran.model };
     },
 
     async signOut() {

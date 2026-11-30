@@ -1,20 +1,23 @@
 import { Check, Database, ExternalLink, FileText, FolderOpen, GitBranch, MessageSquareText, PencilLine, Sparkles, Undo2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
+import { ENVIRONMENT_ORDER } from '@shared/domain';
 import type { DocumentKind, Task, TaskStage } from '@shared/domain';
 import { dayAndTime, timeAgo } from '@shared/format/dates';
 import { canUndo } from '@shared/rules/auto';
 import { findTask } from '@shared/rules/naming';
 import { pendingOf } from '@shared/rules/pending';
 import { stageForEnvironment } from '@shared/rules/pipeline';
+import { RELEASE_ACTIVE } from '@shared/rules/release';
 import { suggestTitle } from '@shared/rules/request';
-import { nextAction } from '@shared/rules/route';
+import { nextAction, routeOptionsOf } from '@shared/rules/route';
 import type { NextAction } from '@shared/rules/route';
 import { CardBlock } from '@/components/card-block';
 import { SOURCE_ICON } from '@/components/capture';
 import { RouteLine } from '@/components/journey';
 import { TaskPendingList } from '@/components/pending';
 import { PrevalidationPanel } from '@/components/prevalidation';
+import { TaskAgentsPanel } from '@/components/task-agents';
 import { TaskFields } from '@/components/task-fields';
 import {
   Avatar,
@@ -186,6 +189,38 @@ function NextStep({ task, action }: { task: Task; action: NextAction }): ReactNo
       const environment = t.environment[action.environment];
       return <p className="text-muted-foreground">{running ? a.waitPipeline(environment) : a.waitPullRequest(environment)}</p>;
     }
+    case 'release': {
+      const r = t.release.task;
+      const release = (snapshot.releases ?? []).find((each) => each.taskIds.includes(task.id) && RELEASE_ACTIVE.includes(each.status));
+      if (release) {
+        return (
+          <>
+            <p className="text-muted-foreground">{r.inRelease(t.release.status[release.status])}</p>
+            <Button onClick={() => navigate({ screen: 'promotions' })}>{r.openReleases}</Button>
+          </>
+        );
+      }
+      return task.consent ? (
+        <>
+          <p className="text-muted-foreground">{r.ready(task.consent.by)}</p>
+          <span className="flex flex-wrap items-center gap-3">
+            <Button variant="ghost" onClick={() => open({ kind: 'consent', taskId: task.id })}>
+              {t.release.changeConsent}
+            </Button>
+            <Button variant="primary" onClick={() => navigate({ screen: 'promotions' })}>
+              {r.openReleases}
+            </Button>
+          </span>
+        </>
+      ) : (
+        <>
+          <p className="text-muted-foreground">{r.needsConsent}</p>
+          <Button variant="primary" onClick={() => open({ kind: 'consent', taskId: task.id })}>
+            {t.release.recordConsent}
+          </Button>
+        </>
+      );
+    }
     case 'none':
       return <p className="text-muted-foreground">{a.done}</p>;
   }
@@ -259,8 +294,16 @@ function CardProgress({ task }: { task: Task }): ReactNode {
   );
 }
 
+/** Uma tarefa com código pronto numa branch, ou já subindo: o caminho até a produção vale para ela. */
+function onRoute(task: Task): boolean {
+  return (
+    task.repositories.some((entry) => entry.branch && entry.changedFiles > 0) ||
+    ENVIRONMENT_ORDER.some((environment) => task.promotions[environment].status !== 'not-started')
+  );
+}
+
 function Journey({ task }: { task: Task }): ReactNode {
-  const { now } = useApp();
+  const { now, features } = useApp();
   return (
     <Panel>
       <PanelHeader title={t.route.title} />
@@ -276,7 +319,7 @@ function Journey({ task }: { task: Task }): ReactNode {
       <div className="flex flex-col gap-1.5 border-t border-border px-5 py-4">
         <h3 className="text-sm font-semibold">{t.tasks.detail.nextStep}</h3>
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          <NextStep task={task} action={nextAction(task)} />
+          <NextStep task={task} action={nextAction(task, routeOptionsOf(features))} />
         </div>
       </div>
     </Panel>
@@ -721,8 +764,9 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
       <WhichSystem task={task} />
       <FocusStrip task={task} />
       <WhereIStopped task={task} />
-      {features.pipelines ? <Journey task={task} /> : task.card ? <CardProgress task={task} /> : <Progress task={task} />}
+      {features.pipelines || (features.promote && onRoute(task)) ? <Journey task={task} /> : task.card ? <CardProgress task={task} /> : <Progress task={task} />}
       {features.prevalidate ? <PrevalidationPanel task={task} /> : null}
+      {features.prevalidate ? <TaskAgentsPanel task={task} /> : null}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-6">
           <Pending task={task} />

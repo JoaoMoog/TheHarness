@@ -1,0 +1,21 @@
+A voz que lê as perguntas do check-in, e de onde vêm as partes dela.
+
+Motor: sherpa-onnx (k2-fsa), Apache License 2.0
+  https://github.com/k2-fsa/sherpa-onnx
+  Arquivos: sherpa-onnx.node, sherpa-onnx-c-api.dll, sherpa-onnx-cxx-api.dll
+  (pacote npm sherpa-onnx-win-x64 1.13.8)
+
+ONNX Runtime (Microsoft), MIT License
+  https://github.com/microsoft/onnxruntime
+  Arquivos: onnxruntime.dll, onnxruntime_providers_shared.dll
+
+Voz: Piper, voz "faber" (pt_BR, qualidade média), MIT License
+  https://github.com/OHF-Voice/piper1-gpl
+  Dados da voz: https://github.com/OHF-Voice/voice-datasets (CC0)
+  Cópia usada: vits-piper-pt_BR-faber-medium, das releases do sherpa-onnx
+  Arquivos: voz/pt_BR-faber-medium.onnx, voz/tokens.txt, voz/MODEL_CARD
+
+Pronúncia: espeak-ng, GNU General Public License v3 ou posterior
+  https://github.com/espeak-ng/espeak-ng
+  O motor usa o espeak-ng para transformar o texto em fonemas; só os dados do
+  português vão junto (voz/espeak-ng-data). O código-fonte está no endereço acima.

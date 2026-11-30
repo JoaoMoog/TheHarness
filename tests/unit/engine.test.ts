@@ -123,10 +123,10 @@ describe('o app de verdade, sem nada conectado', () => {
   it('mostra um problema do app até ele sumir, sem escrever nada por causa dele', async () => {
     const store: MemoryStore = createMemoryStore();
     const engine = await open(store);
-    engine.setProblem({ kind: 'shortcut-taken', shortcut: 'pick' }, true);
-    engine.setProblem({ kind: 'shortcut-taken', shortcut: 'pick' }, true);
-    expect(engine.getSnapshot().problems).toEqual([{ kind: 'shortcut-taken', shortcut: 'pick' }]);
-    engine.setProblem({ kind: 'shortcut-taken', shortcut: 'pick' }, false);
+    engine.setProblem({ kind: 'shortcut-taken', shortcut: 'capture' }, true);
+    engine.setProblem({ kind: 'shortcut-taken', shortcut: 'capture' }, true);
+    expect(engine.getSnapshot().problems).toEqual([{ kind: 'shortcut-taken', shortcut: 'capture' }]);
+    engine.setProblem({ kind: 'shortcut-taken', shortcut: 'capture' }, false);
     expect(engine.getSnapshot().problems).toEqual([]);
     await engine.flush();
     expect(store.saves).toBe(0);
@@ -153,7 +153,7 @@ describe('o que fica guardado no disco', () => {
         { id: 'pe-1', taskId: 't-1', text: 'Da tarefa que existe' },
         { id: 'pe-2', taskId: 't-9', text: 'De uma tarefa que sumiu' },
       ],
-      settings: { maxTasksInProgress: 400, pickShortcut: 'Ctrl + Alt + M' },
+      settings: { maxTasksInProgress: 400, captureShortcut: 'Ctrl + Alt + M' },
     });
 
     expect(state.tasks).toHaveLength(1);
@@ -171,7 +171,7 @@ describe('o que fica guardado no disco', () => {
       { id: 'in-1', text: 'Pedido', source: 'other', receivedAt: new Date(0).toISOString(), images: [{ src: 'a.png', width: 40, height: 0 }] },
     ]);
     expect(state.pending.map((item) => item.id)).toEqual(['pe-1']);
-    expect(state.settings).toEqual({ ...DEFAULT_SETTINGS, pickShortcut: 'Ctrl + Alt + M' });
+    expect(state.settings).toEqual({ ...DEFAULT_SETTINGS, captureShortcut: 'Ctrl + Alt + M' });
     expect(state.systems).toEqual([]);
   });
 

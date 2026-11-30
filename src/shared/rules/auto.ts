@@ -3,6 +3,7 @@ import type { InboxItem, PrevalidationWait, Task } from '../domain';
 import { t } from '../textos';
 import { automaticUsedToday } from './usage';
 import { variableValue } from './variables';
+import { aiTarget } from './ai-provider';
 
 /**
  * As regras do Automático, a parte do app que transforma o que chega em
@@ -58,13 +59,14 @@ export function readableRepositories(snapshot: Pick<Snapshot, 'systems' | 'repos
 }
 
 /**
- * A conexão com o Copilot tem um problema que a pessoa está resolvendo (ou está
+ * A conexão com a IA em uso (o Copilot ou o Bedrock) tem um problema que a pessoa está resolvendo (ou está
  * sendo conectada de novo): o Automático espera em vez de escrever tarefas com
  * as regras simples, para que elas sejam escritas pela IA quando ela voltar.
  */
-export function aiPaused(snapshot: Pick<Snapshot, 'connections'>): boolean {
-  const copilot = snapshot.connections.find((connection) => connection.id === 'copilot');
-  return copilot?.status === 'attention' || copilot?.status === 'connecting';
+export function aiPaused(snapshot: Pick<Snapshot, 'connections' | 'variables'>): boolean {
+  const id = aiTarget(snapshot);
+  const ai = snapshot.connections.find((connection) => connection.id === id);
+  return ai?.status === 'attention' || ai?.status === 'connecting';
 }
 
 /** Por que o código não pode ser lido, em palavras simples; `null` quando pode. */

@@ -54,7 +54,7 @@ test.describe('o app sem nada conectado', () => {
     // O primeiro pedido vira tarefa na hora, escrita com regras simples: nenhuma janela pergunta nada.
     await page.getByRole('listitem').filter({ hasText: 'total precisa vir em negrito' }).getByRole('button', { name: 'Virar tarefa' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    const notice = page.getByRole('region', { name: 'Mensagem que você acabou de pegar' });
+    const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
     await expect(notice).toContainText('Tarefa criada: No extrato em PDF, o total precisa vir em negrito');
     await notice.getByRole('button', { name: 'Fechar' }).click();
 
@@ -120,8 +120,8 @@ test.describe('o app sem nada conectado', () => {
   test('diz o que cada conexão vai trazer, sem oferecer testar o que não está lá', async ({ page }) => {
     await page.goto(`${LOCAL}#conexoes`);
     await expect(page.getByText('Por enquanto o app funciona sozinho')).toBeVisible();
-    // Azure DevOps, GitHub Copilot, Microsoft 365 e as pastas do computador.
-    await expect(page.getByText('Ainda não disponível')).toHaveCount(4);
+    // Azure DevOps, GitHub Copilot, AWS Bedrock, Microsoft 365 e as pastas do computador.
+    await expect(page.getByText('Ainda não disponível')).toHaveCount(5);
     await expect(page.getByText('Vai ler as suas reuniões, para pausar a tarefa e saber quanto tempo livre você tem.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Testar' })).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 2, name: 'Sistemas' })).toHaveCount(0);

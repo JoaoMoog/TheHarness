@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 
 /**
  * "Agora": a tarefa em que a pessoa está, sempre à vista, com onde ela parou
- * (quem pergunta isso é a Conversa: nada aqui pergunta); "Conversar" está a um
+ * (quem pergunta isso é o check-in: nada aqui pergunta); "Check-in" está a um
  * clique, e "Por onde começo?" sugere uma tarefa, no card, sem sair da atual.
  * Nada é cronometrado.
  */
@@ -11,17 +11,17 @@ import type { Page } from '@playwright/test';
 const nowCard = (page: Page) => page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: /^(Agora|Por onde começo\?)$/ }) });
 
 test.describe('a tarefa em que a pessoa está', () => {
-  test('aparece na Visão geral e na barra de cima, com onde a pessoa parou; "Conversar" abre a Conversa', async ({ page }) => {
+  test('aparece na Visão geral e na barra de cima, com onde a pessoa parou; "Check-in" abre o check-in', async ({ page }) => {
     await page.goto('/');
     const card = nowCard(page);
     await expect(card.getByRole('link', { name: 'Limite do PIX por horário' })).toBeVisible();
     await expect(page.getByRole('banner').getByRole('link', { name: /Agora: Limite do PIX por horário/ })).toBeVisible();
-    // Nada é cronometrado, e nada pede uma linha: onde a pessoa parou vem da Conversa.
+    // Nada é cronometrado, e nada pede uma linha: onde a pessoa parou vem do check-in.
     await expect(card).not.toContainText(/Hoje \d|no total/);
     await expect(card).toContainText('Onde parei: Validação do valor pronta. Falta subir para homologação e avisar a Marina.');
     await expect(page.getByRole('button', { name: /Anotar onde parei/ })).toHaveCount(0);
 
-    await card.getByRole('button', { name: 'Conversar' }).click();
+    await card.getByRole('button', { name: 'Check-in' }).click();
     await expect(page).toHaveURL(/#conversa$/);
     await expect(page.locator('#conversation-question')).toBeVisible();
   });
@@ -88,18 +88,18 @@ test.describe('a tarefa em que a pessoa está', () => {
     await expect(corner.getByRole('button', { name: 'Voltar' })).toHaveCount(0);
   });
 
-  test('Ajustes diz o que o app faz sozinho com a tarefa atual e guarda a escolha; o atalho abre a Conversa', async ({ page }) => {
+  test('Ajustes diz o que o app faz sozinho com a tarefa atual e guarda a escolha; o atalho abre o check-in', async ({ page }) => {
     await page.goto('/#ajustes');
     const panel = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Tarefa atual' }) });
     await expect(panel.getByRole('switch', { name: 'Seguir a branch' })).toBeChecked();
     await expect(panel.getByRole('switch', { name: 'Som nos avisos' })).not.toBeChecked();
     await panel.getByRole('switch', { name: 'Som nos avisos' }).click();
     await expect(panel.getByRole('switch', { name: 'Som nos avisos' })).toBeChecked();
-    // O atalho que perguntava onde a pessoa parou agora abre a Conversa, e é configurado lá.
+    // O atalho que perguntava onde a pessoa parou agora abre o check-in, e é configurado lá.
     await expect(panel.getByText('Ctrl + Alt + O')).toHaveCount(0);
-    const conversa = page.getByRole('region', { name: 'Conversa' });
-    await expect(conversa.getByText('Atalho para conversar')).toBeVisible();
-    await expect(conversa.getByText('Ctrl + Alt + O')).toBeVisible();
+    const checkIn = page.getByRole('region', { name: 'Check-in' });
+    await expect(checkIn.getByText('Atalho do check-in')).toBeVisible();
+    await expect(checkIn.getByText('Ctrl + Alt + O')).toBeVisible();
     await page.keyboard.press('Control+Alt+KeyO');
     await expect(page).toHaveURL(/#conversa$/);
   });
