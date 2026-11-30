@@ -56,7 +56,7 @@ if (role === 'notice') {
     micAccess: () => ipcRenderer.invoke(CHANNELS.micAccess),
     speech: {
       available: () => ipcRenderer.invoke(CHANNELS.speechAvailable),
-      say: (text) => ipcRenderer.invoke(CHANNELS.speechSay, String(text)),
+      say: (text, voice) => ipcRenderer.invoke(CHANNELS.speechSay, String(text), voice === 'polly' ? 'polly' : 'faber'),
     },
     window: {
       minimize: () => ipcRenderer.send(CHANNELS.windowMinimize),

@@ -136,10 +136,14 @@ export interface WindowBridge {
 }
 
 /** A voz neural que lê as perguntas, no próprio computador. Sem ela, a tela usa as vozes do Windows. */
+/** As vozes que soam como gente: a Faber, neste computador, e a do Amazon Polly, pela AWS. */
+export type NeuralVoiceId = 'faber' | 'polly';
+
 export interface SpeechBridge {
-  available(): Promise<boolean>;
-  /** O som de um texto, como números; null quando a voz neural não está aqui ou falhou. */
-  say(text: string): Promise<{ samples: Float32Array; sampleRate: number } | null>;
+  /** Quais delas dá para usar agora (a do Polly, quando a AWS do app assina pedidos). */
+  available(): Promise<Record<NeuralVoiceId, boolean>>;
+  /** O som de um texto, como números; null quando a voz não está aqui ou falhou. */
+  say(text: string, voice: NeuralVoiceId): Promise<{ samples: Float32Array; sampleRate: number } | null>;
 }
 
 /** Algo pedido ao app de fora da janela dele: um atalho que vale no sistema todo, ou a bandeja. */
