@@ -33,6 +33,12 @@ test.describe('conectar com um botão', () => {
     await expect(page.getByRole('heading', { level: 3, name: 'Testes Internos' })).toBeVisible();
     const repositories = card(page, 'Pastas do computador');
     await expect(repositories).toContainText('repositórios no computador');
+
+    // O repositório do projeto novo não está no computador: um botão clona e já liga ao sistema.
+    await expect(repositories).toContainText('falta clonar 1');
+    await repositories.getByRole('button', { name: 'Clonar o que falta' }).click();
+    await expect(page.getByRole('status')).toContainText('Clonei 1 repositório.', { timeout: 10_000 });
+    await expect(repositories.getByRole('button', { name: 'Clonar o que falta' })).toHaveCount(0);
   });
 
   test('o GitHub Copilot baixa o motor uma vez, faz login no GitHub e pode ser testado', async ({ page }) => {

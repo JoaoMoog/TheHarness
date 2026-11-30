@@ -134,6 +134,32 @@ Copilot, só o Bedrock, ou os dois.
 4. **Me conte** quanto tempo a pré-validação levou e quantos créditos gastou,
    comparado ao Copilot.
 
+## Clonar repositórios do Azure
+
+Os repositórios dos seus sistemas que ainda não estão no computador aparecem
+em Conexões › **Pastas do computador** com "Falta clonar". Um botão clona todos
+os que faltam, ou um só pelo **Clonar** ao lado dele. Cada clone já fica ligado
+ao sistema, sem procurar de novo.
+
+- **Onde.** Na pasta de `PASTA_REPOSITORIOS`. Sem ela, no primeiro lugar de
+  sempre que existe (`source\repos`, `C:\src`, `D:\repos`...); essa pasta
+  passa a ser a dos repositórios. Uma pasta com o mesmo nome que já é o
+  repositório só é reconhecida; uma que é outra coisa fica intacta, e o clone
+  vai para `<pasta>\<projeto>\<nome>`.
+- **Como.** Com o Git do computador, usando o mesmo token do Azure DevOps
+  (`AZURE_DEVOPS_PAT`, no cabeçalho, nunca na URL nem no `.git/config`) e o
+  proxy de `HTTPS_PROXY`. Sem o Git, o app diz isso uma vez e não tenta os
+  outros.
+
+### Roteiro de teste do clone
+
+1. Em Conexões › Azure DevOps, **Conectar** e marque um projeto cujo código
+   você ainda não tem.
+2. Em **Pastas do computador**, clique em **Clonar os N que faltam**. Deve
+   aparecer "Clonei N repositórios." e o repositório com a branch dele.
+3. **Me conte** se a pasta escolhida foi a esperada, e o erro exato se algum
+   não clonou.
+
 ## Automático (0.5.0)
 
 Com o **Automático** ligado (Ajustes → Geral, ou **Ligar o Automático** no

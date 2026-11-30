@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { branchOf, gitDirOf, originOf } from '@shared/rules/git-files';
 import { sameRepository } from '@shared/rules/azure-urls';
-import { createReposService, usualPlaces } from '../../src/main/connect/repos';
+import { findGit, patHeader, runGit } from '../../src/main/connect/git';
+import { cloneProblem, createReposService, usualPlaces } from '../../src/main/connect/repos';
 
 const AZURE = 'https://empresa-exemplo@dev.azure.com/empresa-exemplo/Pagamentos/_git/pagamentos-api';
 
@@ -83,5 +84,34 @@ describe('encontrando clones neste computador', () => {
     const limited = await createReposService({ folderLimit: 1 }).find({ folder: home });
     expect(limited.found).toEqual([]);
     expect(usualPlaces('C:\\Users\\ana', 'win32')).toContain('C:\\src');
+  });
+});
+
+describe('clonar pelo app', () => {
+  it('clona com o Git de verdade dentro da pasta do projeto, e reconhece o clone na segunda vez', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'harness-clone-'));
+    const origin = join(root, 'origem', 'pagamentos-api');
+    await mkdir(origin, { recursive: true });
+    const git = findGit();
+    if (!git) return;
+    for (const args of [['init', '--quiet', '-b', 'main'], ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '--quiet', '--allow-empty', '-m', 'primeiro']]) {
+      expect((await runGit(git, args, { cwd: origin })).code).toBe(0);
+    }
+    const service = createReposService({ home: root, git: () => git });
+    const into = join(root, 'repos');
+    const found = await service.clone!({ remoteUrl: origin, name: 'pagamentos-api', project: 'Pagamentos', folder: into });
+    expect(found.path).toBe(join(into, 'pagamentos-api'));
+    expect(found.branch).toBe('main');
+    const again = await service.clone!({ remoteUrl: origin, name: 'pagamentos-api', project: 'Pagamentos', folder: into });
+    expect(again.path).toBe(found.path);
+  });
+
+  it('sem o Git, diz isso; e entende o que o Git respondeu', async () => {
+    await expect(createReposService({ git: () => null }).clone!({ remoteUrl: AZURE, name: 'x', project: 'P' })).rejects.toMatchObject({ kind: 'git-missing' });
+    expect(cloneProblem("fatal: Authentication failed for 'https://dev.azure.com/x'").kind).toBe('auth');
+    expect(cloneProblem('fatal: could not read Username for https://dev.azure.com: terminal prompts disabled').kind).toBe('auth');
+    expect(cloneProblem('fatal: unable to access: Could not resolve host: dev.azure.com').kind).toBe('offline');
+    expect(cloneProblem('fatal: something else').kind).toBe('unexpected');
+    expect(patHeader('abc')).toEqual({ 'http.extraHeader': `Authorization: Basic ${Buffer.from(':abc').toString('base64')}` });
   });
 });

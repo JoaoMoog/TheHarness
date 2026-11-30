@@ -25,6 +25,7 @@ import { createHttp } from './http';
 import { createM365Service } from './m365';
 import { maskUrl, note } from './journal';
 import { downloadMotor, motorHere } from './motor';
+import { findGit } from './git';
 import { createReposService } from './repos';
 import { voiceAddonPath, voiceResource } from '../voice/addon';
 import { createVoiceService, voiceThreads } from '../voice/service';
@@ -206,7 +207,11 @@ export function createServices(secrets: Secrets | null): Services {
       },
       pat: () => secrets?.get('AZURE_DEVOPS_PAT'),
     }),
-    repos: createReposService(),
+    repos: createReposService({
+      git: () => findGit(),
+      pat: () => secrets?.get('AZURE_DEVOPS_PAT'),
+      proxy: () => secrets?.get('HTTPS_PROXY'),
+    }),
     calendar: createM365Service({
       fetch: fetchHere,
       authority: m365Authority,

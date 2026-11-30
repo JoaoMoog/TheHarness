@@ -172,6 +172,16 @@ export function linkClones(snapshot: Snapshot, found: readonly FoundRepository[]
   return { snapshot: { ...snapshot, repositories }, result: linked };
 }
 
+/** Um repositório acabou de ser clonado: ele passa a apontar para o clone. */
+export function linkClone(snapshot: Snapshot, repositoryId: string, clone: FoundRepository): Snapshot {
+  return {
+    ...snapshot,
+    repositories: snapshot.repositories.map((repository) =>
+      repository.id === repositoryId ? { ...repository, localPath: clone.path, localBranch: clone.branch, fetchedAt: clone.fetchedAt } : repository,
+    ),
+  };
+}
+
 /* ----------------------------------------------------------- pré-validação */
 
 export function changeTask(snapshot: Snapshot, taskId: string, change: (task: Task) => Task): Snapshot {

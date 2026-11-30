@@ -72,7 +72,8 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
   const context = (): ChangeContext => ({ now: stamp(), newId: nextId });
 
   // Conectar, pré-validação, segundo cérebro e Automático rodam o mesmo código do app de verdade, com o lado de fora de mentira.
-  const services = createFakeServices({ delayMs: options.agentDelayMs ?? 900, projects: () => snapshot.azureProjects });
+  // "experimentos" (Testes Internos) não está no computador: dá para ver o "Clonar".
+  const services = createFakeServices({ delayMs: options.agentDelayMs ?? 900, projects: () => snapshot.azureProjects, notCloned: ['experimentos'] });
   const { dispose: _stop, ...connected } = connectedActions({
     read: () => snapshot,
     write: (next) => update(next),

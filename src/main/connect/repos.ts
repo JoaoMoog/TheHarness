@@ -1,7 +1,10 @@
-import { readFile, readdir, stat } from 'node:fs/promises';
+import { mkdir, readFile, readdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve, sep } from 'node:path';
+import { CloneError } from '@shared/engine/services';
 import type { FoundRepository, ReposService } from '@shared/engine/services';
+import { sameRepository } from '@shared/rules/azure-urls';
+import { patHeader, runGit } from './git';
 import { branchOf, gitDirOf, originOf } from '@shared/rules/git-files';
 
 /**
@@ -24,6 +27,20 @@ export interface ReposOptions {
   timeLimitMs?: number;
   /** Quantas pastas uma busca pode abrir, no total. */
   folderLimit?: number;
+  /** O Git deste computador, para clonar; null quando não há. */
+  git?: () => string | null;
+  /** O token pessoal do Azure DevOps, quando a pessoa guardou um. */
+  pat?: () => string | undefined;
+  /** O proxy de Administração, quando há um. */
+  proxy?: () => string | undefined;
+}
+
+/** O que o Git disse, do jeito que a tela sabe dizer. O texto dele não sai do computador inteiro: só o começo, para o diagnóstico. */
+export function cloneProblem(stderr: string): CloneError {
+  const said = stderr.trim().split(/\r?\n/).slice(-2).join(' ').slice(0, 300);
+  if (/authentication failed|could not read username|terminal prompts disabled|\b40[13]\b|access denied|not authorized/i.test(stderr)) return new CloneError('auth', said);
+  if (/could not resolve host|unable to access|timed out|proxy|connection (refused|reset)|ssl|certificate/i.test(stderr)) return new CloneError('offline', said);
+  return new CloneError('unexpected', said);
 }
 
 /** Onde as pessoas costumam guardar os clones. Só os lugares que existem são vasculhados. */
@@ -110,6 +127,53 @@ export function createReposService(options: ReposOptions = {}): ReposService {
         level = next;
       }
       return { searched, found };
+    },
+
+    async clone({ remoteUrl, name, project, folder, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new CloneError('git-missing');
+      // Onde clonar: a pasta escolhida, o primeiro lugar de sempre que existe, ou source\repos.
+      let base = folder;
+      if (!base) {
+        for (const candidate of usualPlaces(home, platform)) {
+          if (await isFolder(candidate)) {
+            base = candidate;
+            break;
+          }
+        }
+      }
+      base ??= join(home, 'source', 'repos');
+      await mkdir(base, { recursive: true });
+
+      // Uma pasta com o mesmo nome que já é este repositório é só reconhecida; uma que é outra coisa fica como está.
+      const same = (there: FoundRepository | null): there is FoundRepository =>
+        Boolean(there && (there.remoteUrl === remoteUrl || sameRepository(there.remoteUrl, remoteUrl)));
+      let target = join(base, name);
+      if (await isFolder(target)) {
+        const there = await readClone(target);
+        if (same(there)) return there;
+        target = join(base, project, name);
+        if (await isFolder(target)) {
+          const inProject = await readClone(target);
+          if (same(inProject)) return inProject;
+          throw new CloneError('exists', target);
+        }
+        await mkdir(join(base, project), { recursive: true });
+      }
+
+      const pat = options.pat?.();
+      const proxy = options.proxy?.();
+      const ran = await runGit(git, ['clone', '--quiet', remoteUrl, target], {
+        signal,
+        timeoutMs: 30 * 60_000,
+        config: { ...(pat ? patHeader(pat) : {}), ...(proxy ? { 'http.proxy': proxy } : {}) },
+      }).catch((error: unknown) => {
+        throw new CloneError('unexpected', String((error as Error)?.message ?? error).slice(0, 300));
+      });
+      if (ran.code !== 0) throw cloneProblem(ran.stderr);
+      const cloned = await readClone(target);
+      if (!cloned) throw new CloneError('unexpected', 'the clone has no origin');
+      return cloned;
     },
 
     async pathExists(root, path) {

@@ -1,4 +1,4 @@
-import { CalendarDays, Cloud, Copy, Folder, MessagesSquare, Plug, RefreshCw, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
+import { CalendarDays, Cloud, Copy, Download, Folder, MessagesSquare, Plug, RefreshCw, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
@@ -476,6 +476,24 @@ function RepositoriesCard({ connection }: { connection: Connection }): ReactNode
   const repositories = snapshot.repositories.filter((repository) => inSystems.has(repository.id));
   const cloned = repositories.filter((repository) => repository.localPath);
   const missing = repositories.length - cloned.length;
+  const clonable = repositories.filter((repository) => !repository.localPath && repository.remoteUrl);
+  const [cloning, setCloning] = useState<string | null>(null);
+
+  async function clone(repositoryIds?: string[]): Promise<void> {
+    setCloning(repositoryIds?.[0] ?? 'all');
+    try {
+      const result = await api.cloneRepositories(repositoryIds);
+      const texts = t.connections.repositories;
+      const first = result.failed[0];
+      if (first) {
+        notify(`${result.cloned.length > 0 ? `${texts.cloned(result.cloned.length)} ` : ''}${texts.cloneFailed(first.name, texts.cloneProblem[first.problem])}`);
+      } else {
+        notify(result.cloned.length > 0 ? texts.cloned(result.cloned.length) : texts.nothingToClone);
+      }
+    } finally {
+      setCloning(null);
+    }
+  }
 
   async function findAgain(): Promise<void> {
     setBusy(true);
@@ -515,14 +533,40 @@ function RepositoriesCard({ connection }: { connection: Connection }): ReactNode
                       {repository.fetchedAt ? ` · ${t.connections.repositories.fetched(timeAgo(repository.fetchedAt, now))}` : ''}
                     </span>
                   ) : (
-                    <NotCloned />
+                    <>
+                      <NotCloned />
+                      {repository.remoteUrl ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          busy={cloning === repository.id}
+                          disabled={cloning !== null}
+                          aria-label={t.connections.repositories.cloneOne(repository.name)}
+                          onClick={() => void clone([repository.id])}
+                        >
+                          {t.connections.repositories.clone}
+                        </Button>
+                      ) : null}
+                    </>
                   )}
                 </li>
               ))}
             </ul>
           </Disclosure>
         ) : null}
-        <div>
+        <div className="flex flex-wrap gap-2">
+          {clonable.length > 0 ? (
+            <Button
+              size="sm"
+              variant="primary"
+              busy={cloning === 'all'}
+              disabled={cloning !== null}
+              icon={<Download aria-hidden className="size-4" />}
+              onClick={() => void clone()}
+            >
+              {t.connections.repositories.cloneMissing(clonable.length)}
+            </Button>
+          ) : null}
           <Button size="sm" busy={busy} icon={<RefreshCw aria-hidden className="size-4" />} onClick={() => void findAgain()}>
             {t.connections.repositories.findAgain}
           </Button>

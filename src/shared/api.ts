@@ -6,6 +6,7 @@ import type {
   BrainEvent,
   BrainNote,
   CapturedImage,
+  CloneProblem,
   ConnectableId,
   Connection,
   Conversation,
@@ -116,6 +117,12 @@ export interface StartTaskInput {
   repositoryIds: string[];
   /** A branch a criar, com o mesmo nome em todos os repositórios. */
   branch: string;
+}
+
+/** O que "Clonar" fez: os nomes clonados, e os que não deram, com o motivo. */
+export interface ClonedRepositories {
+  cloned: string[];
+  failed: Array<{ name: string; problem: CloneProblem }>;
 }
 
 export interface ConnectInput {
@@ -247,6 +254,12 @@ export interface HarnessApi {
   testConnection(id: ConnectableId): Promise<void>;
   /** Procura de novo os repositórios neste computador. */
   findRepositories(): Promise<void>;
+  /**
+   * Clona do Azure os repositórios dos sistemas que ainda não estão neste
+   * computador (ou só os indicados), na pasta dos repositórios, e já os liga
+   * aos sistemas. Diz o que clonou e o que não deu, com o motivo.
+   */
+  cloneRepositories(repositoryIds?: string[]): Promise<ClonedRepositories>;
   /**
    * Anota o que o Azure e a IA responderam, sem segredos e com as palavras
    * trocadas por x e 9, e abre a pasta. Só no app de computador.

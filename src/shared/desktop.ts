@@ -48,6 +48,7 @@ const LISTED_METHODS = [
   'disconnect',
   'testConnection',
   'findRepositories',
+  'cloneRepositories',
   'removeSystem',
   'setVariable',
   'exportVariables',

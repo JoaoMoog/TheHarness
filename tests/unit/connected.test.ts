@@ -189,6 +189,30 @@ describe('"Conectar"', () => {
     });
   });
 
+  it('clona os repositórios que faltam e já os liga ao sistema', async () => {
+    const app = host(fakes());
+    await app.actions.connect('azure', { org: 'empresa' });
+    await app.actions.connect('azure', { projects: ['Pagamentos MM'] });
+    const result = await app.actions.cloneRepositories();
+    expect(result).toEqual({ cloned: ['portal-conciliacao'], failed: [] });
+    const clone = app.get().repositories.find((repository) => repository.name === 'portal-conciliacao');
+    expect(clone?.localPath).toBe('D:\\projetos\\pagamentos-mm\\portal-conciliacao');
+    // Clonar de novo não faz nada: já está no computador.
+    expect(await app.actions.cloneRepositories()).toEqual({ cloned: [], failed: [] });
+  });
+
+  it('sem o Git, tenta uma vez só e diz que todos ficaram por isso', async () => {
+    const services = fakes({ notCloned: ['portal-conciliacao', 'portal-web'], fail: { clone: 'git-missing' } });
+    const tried = vi.spyOn(services.repos!, 'clone');
+    const app = host(services);
+    await app.actions.connect('azure', { org: 'empresa' });
+    await app.actions.connect('azure', { projects: ['Pagamentos MM'] });
+    const result = await app.actions.cloneRepositories();
+    expect(tried).toHaveBeenCalledTimes(1);
+    expect(result.cloned).toEqual([]);
+    expect(result.failed.map((failure) => failure.problem)).toEqual(['git-missing', 'git-missing']);
+  });
+
   it('mostra o login do GitHub, ou um código quando pedem, e diz com clareza o que deu errado', async () => {
     const app = host(createFakeServices({ delayMs: 20, projects: () => PROJECTS }));
     const copilot = () => app.get().connections.find((connection) => connection.id === 'copilot');

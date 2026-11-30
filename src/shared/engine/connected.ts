@@ -1,4 +1,4 @@
-import type { ConnectInput, HarnessApi, ImportedConfiguration, Snapshot } from '../api';
+import type { ClonedRepositories, ConnectInput, HarnessApi, ImportedConfiguration, Snapshot } from '../api';
 import type { BrainNote, ConnectableId, ConnectionStep, PrevalidationProblem, RepositoryDef, Task } from '../domain';
 import { modelFor } from '../rules/ai-provider';
 import { noteLabel, pickNotes, similarOf, similarTasks, systemSummary } from '../rules/brain-search';
@@ -11,7 +11,7 @@ import type { ChangeContext } from '../state/transitions';
 import { t } from '../textos';
 import { aiOf, serviceOf } from './ai';
 import { meaningFor } from './meaning';
-import { ConnectError, NotAvailableError, PrevalidationError, isAbort } from './services';
+import { CloneError, ConnectError, NotAvailableError, PrevalidationError, isAbort } from './services';
 import type { AzureDiscovery, AzureSignIn, RememberIdea, Services } from './services';
 
 /**
@@ -44,6 +44,7 @@ export type ConnectedActions = Pick<
   | 'disconnect'
   | 'testConnection'
   | 'findRepositories'
+  | 'cloneRepositories'
   | 'removeSystem'
   | 'setVariable'
   | 'exportVariables'
@@ -351,6 +352,55 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     );
   }
 
+  /** Um "Clonar" por vez: dois clones na mesma pasta brigariam. */
+  let cloning: Promise<ClonedRepositories> | null = null;
+
+  async function cloneRepositories(repositoryIds?: string[]): Promise<ClonedRepositories> {
+    const repos = need(services.repos, 'cloneRepositories');
+    if (!repos.clone) throw new NotAvailableError('cloneRepositories');
+    const clone = repos.clone.bind(repos);
+    if (cloning) await cloning.catch(() => undefined);
+    cloning = (async () => {
+      const snapshot = read();
+      const inSystems = new Set(snapshot.systems.flatMap((system) => system.repositoryIds));
+      const wanted = snapshot.repositories.filter(
+        (repository) =>
+          !repository.localPath && repository.remoteUrl && (repositoryIds ? repositoryIds.includes(repository.id) : inSystems.has(repository.id)),
+      );
+      const folder = variableValue(snapshot.variables, 'PASTA_REPOSITORIOS');
+      const result: ClonedRepositories = { cloned: [], failed: [] };
+      for (const repository of wanted) {
+        try {
+          const found = await clone({ remoteUrl: repository.remoteUrl!, name: repository.name, project: repository.azureProject, folder });
+          write(connected.linkClone(read(), repository.id, found));
+          result.cloned.push(repository.name);
+          // Sem pasta escolhida, a pasta onde o primeiro clone foi parar vira a pasta dos repositórios.
+          if (!variableValue(read().variables, 'PASTA_REPOSITORIOS')) {
+            const parent = found.path.replace(/[\\/][^\\/]+$/, '');
+            write(connected.setVariables(read(), { PASTA_REPOSITORIOS: parent }, 'connect'));
+          }
+        } catch (error) {
+          result.failed.push({ name: repository.name, problem: error instanceof CloneError ? error.kind : 'unexpected' });
+          // Sem o Git, nenhum outro vai dar certo.
+          if (error instanceof CloneError && error.kind === 'git-missing') {
+            for (const rest of wanted.slice(wanted.indexOf(repository) + 1)) result.failed.push({ name: rest.name, problem: 'git-missing' });
+            break;
+          }
+        }
+      }
+      if (result.cloned.length > 0) {
+        const folders = connected.connectionOf(read(), 'folders');
+        write(connected.patchConnection(read(), 'folders', { ...folders, status: 'connected', detail: folders?.detail ?? '', checkedAt: host.context().now }));
+      }
+      return result;
+    })();
+    try {
+      return await cloning;
+    } finally {
+      cloning = null;
+    }
+  }
+
   /* -------------------------------------------------------- pré-validação */
 
   function beginPrevalidation(taskId: string, { automatic = false }: { automatic?: boolean } = {}): { done: Promise<void> } {
@@ -577,6 +627,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     },
 
     findRepositories,
+    cloneRepositories,
     beginPrevalidation,
     refreshMeetings,
 

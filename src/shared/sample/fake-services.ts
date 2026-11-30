@@ -13,7 +13,7 @@ import type {
   Services,
   VoiceService,
 } from '../engine/services';
-import { ConnectError } from '../engine/services';
+import { CloneError, ConnectError } from '../engine/services';
 import { stemsOf } from '../rules/brain';
 import { SMALL_WORDS, plainWords } from '../rules/naming';
 import { suggestTitle } from '../rules/request';
@@ -33,7 +33,7 @@ export interface FakeServicesOptions {
   /** Os projetos que o "Azure" mostra. */
   projects: () => AzureProject[];
   /** O que dá errado, para ensaiar. */
-  fail?: { azure?: ConnectError['kind']; ai?: ConnectError['kind']; bedrock?: ConnectError['kind']; calendar?: ConnectError['kind'] };
+  fail?: { azure?: ConnectError['kind']; ai?: ConnectError['kind']; bedrock?: ConnectError['kind']; calendar?: ConnectError['kind']; clone?: CloneError['kind'] };
   /** A pasta onde o "computador" guarda os clones. */
   folder?: string;
   /** Os repositórios que não estão clonados no "computador". */
@@ -305,6 +305,13 @@ export function createFakeServices(options: FakeServicesOptions): Services {
               fetchedAt: new Date(Date.now() - 26 * 3600_000).toISOString(),
             })),
         };
+      },
+      async clone({ remoteUrl, name, project, folder: into, signal }) {
+        await abortable(delay * 1.5, signal);
+        if (options.fail?.clone) throw new CloneError(options.fail.clone, 'pretend failure');
+        // Clonado, ele passa a ser achado como os outros.
+        notCloned.delete(name);
+        return { path: `${into ?? folder}\\${slug(project)}\\${name}`, remoteUrl, branch: 'main', fetchedAt: new Date().toISOString() };
       },
     },
 

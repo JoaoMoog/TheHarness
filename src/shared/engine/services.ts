@@ -3,6 +3,7 @@ import type { SimilarTask } from '../rules/brain-search';
 import type {
   AzureProject,
   CardCategory,
+  CloneProblem,
   ConnectionMethod,
   ConnectionProblemKind,
   ConnectionStep,
@@ -228,9 +229,25 @@ export interface FoundRepository {
   fetchedAt?: string;
 }
 
+export class CloneError extends Error {
+  constructor(
+    readonly kind: CloneProblem,
+    readonly detail?: string,
+  ) {
+    super(detail ? `${kind}: ${detail}` : kind);
+    this.name = 'CloneError';
+  }
+}
+
 export interface ReposService {
   /** Procura clones em `folder`, ou nos lugares de sempre quando não há pasta. */
   find(input: { folder?: string }): Promise<{ searched: string[]; found: FoundRepository[] }>;
+  /**
+   * Clona um repositório do Azure em `folder` (ou no primeiro lugar de sempre
+   * que existe), numa pasta com o nome dele. Um clone que já está lá é só
+   * reconhecido.
+   */
+  clone?(input: { remoteUrl: string; name: string; project: string; folder?: string; signal?: AbortSignal }): Promise<FoundRepository>;
   /** Se um arquivo ou pasta existe dentro de um clone: uma nota que cita um deles é conferida antes de ir para a IA. */
   pathExists?(root: string, path: string): Promise<boolean>;
 }

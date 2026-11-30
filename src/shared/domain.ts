@@ -741,6 +741,8 @@ export interface AiUsage {
 export type ConnectionId = 'copilot' | 'bedrock' | 'azure' | 'calendar' | 'folders' | 'teams';
 /** As conexões que a pessoa conecta com um botão. */
 export type ConnectableId = 'azure' | 'copilot' | 'bedrock' | 'calendar';
+/** Por que um clone não deu certo, em palavras que a tela sabe dizer. */
+export type CloneProblem = 'git-missing' | 'auth' | 'offline' | 'exists' | 'unexpected';
 /** Quem pode ser a IA do app: o GitHub Copilot ou o Claude no AWS Bedrock. */
 export type AiProviderId = 'copilot' | 'bedrock';
 /**
