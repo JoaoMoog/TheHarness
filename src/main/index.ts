@@ -10,7 +10,7 @@ import { followMeetings, keepMeetingsFresh, whenAtTheComputer } from './calendar
 import { keepCardsFresh } from './cards';
 import { closeNotice, followAutomatic, quietNotices, showFocus } from './capture/notice';
 import { data, dataKept, openData, sayProblem, wireData } from './data';
-import { createServices, stopServices } from './connect';
+import { createServices, pollyVoice, stopServices } from './connect';
 import { keepGoingAfterErrors } from './errors';
 import { registerImageScheme, serveImages, sweepImages } from './images';
 import { loadPage } from './pages';
@@ -334,10 +334,14 @@ let reading: ReadingService | null = null;
 function wireReading(window: BrowserWindow): void {
   reading = createReadingService(readingFiles({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, appPath: app.getAppPath() }));
   const fromMainWindow = (event: Electron.IpcMainInvokeEvent): boolean => !window.isDestroyed() && event.sender.id === window.webContents.id;
-  ipcMain.handle(CHANNELS.speechAvailable, (event) => fromMainWindow(event) && Boolean(reading?.available()));
-  ipcMain.handle(CHANNELS.speechSay, async (event, text: unknown) => {
-    if (!fromMainWindow(event) || typeof text !== 'string' || !reading) return null;
-    return reading.say(text);
+  ipcMain.handle(CHANNELS.speechAvailable, (event) => ({
+    faber: fromMainWindow(event) && Boolean(reading?.available()),
+    polly: fromMainWindow(event) && Boolean(pollyVoice()?.available()),
+  }));
+  ipcMain.handle(CHANNELS.speechSay, async (event, text: unknown, voice: unknown) => {
+    if (!fromMainWindow(event) || typeof text !== 'string') return null;
+    if (voice === 'polly') return (await pollyVoice()?.say(text)) ?? null;
+    return reading ? reading.say(text) : null;
   });
 }
 

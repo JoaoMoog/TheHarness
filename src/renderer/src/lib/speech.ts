@@ -1,14 +1,16 @@
+import type { NeuralVoiceId } from '@shared/desktop';
 import { t } from '@/textos';
 
 /**
- * A voz que lê em voz alta. No app de computador, a primeira é uma voz neural
- * (Piper, a "faber", em português do Brasil) que roda neste computador, num
- * processo à parte: soa como uma pessoa lendo, não como a voz robótica do
- * Windows. Depois dela, e quando ela não está aqui, as vozes em português que
- * vêm com o Windows (Maria, Daniel, Francisca…). Uma voz que mandaria o texto
- * para fora para ser falado (`localService` false, como as vozes "online" de
- * alguns navegadores) nunca é usada. Durante uma reunião ela fica quieta: as
- * telas conferem antes de chamá-la.
+ * A voz que lê em voz alta. No app de computador, com a AWS conectada, a
+ * primeira é a do Amazon Polly (Camila, por padrão), a mais natural: o texto
+ * da pergunta vai para a AWS e o som volta, sem ser guardado. Depois dela, a
+ * Faber, uma voz neural (Piper) que roda neste computador, sem rede. Por
+ * último, as vozes em português que vêm com o Windows (Maria, Daniel…). Se a
+ * escolhida falha, a seguinte lê no lugar dela. Uma voz do navegador que
+ * mandaria o texto para fora (`localService` false) nunca é usada: o único
+ * envio é o do Polly, pela entrada na AWS que a pessoa conectou. Durante uma
+ * reunião ela fica quieta: as telas conferem antes de chamá-la.
  */
 
 /** Português, do Brasil ou de outro lugar: "pt-BR", "pt_PT", "pt". */
@@ -95,22 +97,26 @@ export function stopSpeaking(): void {
 
 /** Como a voz neural é guardada em Ajustes (o nome de uma voz do Windows nunca começa assim). */
 export const NEURAL_VOICE = 'harness:faber';
+export const POLLY_VOICE = 'harness:polly';
 
-/** Uma voz que lê: a neural deste app, ou uma do Windows. */
+/** Uma voz que lê: uma das neurais (a do Polly ou a Faber), ou uma do Windows. */
 export interface ReadingVoice {
   id: string;
   label: string;
   neural: boolean;
+  /** Qual voz neural: a do Polly, pela AWS, ou a Faber, neste computador. */
+  engine?: NeuralVoiceId;
   system?: SpeechSynthesisVoice;
 }
 
-/** As vozes que podem ler as perguntas: a neural primeiro (quando está aqui), depois as do Windows. */
+/** As vozes que podem ler as perguntas: a do Polly (com a AWS), a Faber, depois as do Windows. */
 export async function readingVoices(): Promise<ReadingVoice[]> {
   const speech = typeof window !== 'undefined' ? window.desktop?.speech : undefined;
-  const neural = speech ? await speech.available().catch(() => false) : false;
+  const here = speech ? await speech.available().catch(() => ({ faber: false, polly: false })) : { faber: false, polly: false };
   const system = await localPtVoices();
   return [
-    ...(neural ? [{ id: NEURAL_VOICE, label: t.voiceTest.neuralVoice, neural: true }] : []),
+    ...(here.polly ? [{ id: POLLY_VOICE, label: t.voiceTest.pollyVoice, neural: true, engine: 'polly' as const }] : []),
+    ...(here.faber ? [{ id: NEURAL_VOICE, label: t.voiceTest.neuralVoice, neural: true, engine: 'faber' as const }] : []),
     ...system.map((voice) => ({ id: voice.name, label: voiceLabel(voice), neural: false, system: voice })),
   ];
 }
@@ -123,7 +129,7 @@ export function chosenReadingVoice(voices: readonly ReadingVoice[], id: string):
 let playing: { stop(): void } | null = null;
 
 /** Lê com a voz neural: o som é feito no processo à parte e tocado aqui. */
-function speakNeural(text: string): Speaking {
+function speakNeural(text: string, engine: NeuralVoiceId): Speaking {
   synthesis()?.cancel();
   playing?.stop();
   let stopped = false;
@@ -145,7 +151,7 @@ function speakNeural(text: string): Speaking {
   const done = new Promise<'ended' | 'stopped' | 'failed'>((resolve) => {
     finish = resolve;
     void (async () => {
-      const said = await window.desktop?.speech.say(text).catch(() => null);
+      const said = await window.desktop?.speech.say(text, engine).catch(() => null);
       if (stopped) return;
       if (!said || said.samples.length === 0) return resolve('failed');
       try {
@@ -168,20 +174,39 @@ function speakNeural(text: string): Speaking {
   return { done, stop: handle.stop };
 }
 
+/** Lê com uma voz só, sem tentar outra. */
+function readWith(text: string, voice: ReadingVoice): Speaking {
+  if (voice.neural) return speakNeural(text, voice.engine ?? 'faber');
+  return voice.system ? speak(text, voice.system) : { done: Promise.resolve('failed'), stop: () => undefined };
+}
+
 /**
- * Lê um texto com a voz escolhida. Se a voz neural falhar neste computador, a
- * primeira voz do Windows lê no lugar dela: a pergunta nunca fica sem ser lida.
+ * Lê um texto com a voz escolhida. Se ela falhar (a AWS fora do ar, a Faber
+ * que não abriu), a seguinte lê no lugar dela: o Polly, a Faber, a primeira do
+ * Windows. A pergunta nunca fica sem ser lida.
  */
 export function read(text: string, voice: ReadingVoice, voices: readonly ReadingVoice[] = []): Speaking {
-  if (!voice.neural) return voice.system ? speak(text, voice.system) : { done: Promise.resolve('failed'), stop: () => undefined };
-  const neural = speakNeural(text);
-  const fallback = voices.find((each) => !each.neural && each.system);
-  if (!fallback?.system) return neural;
-  let current: Speaking = neural;
-  const done = neural.done.then((how) => {
-    if (how !== 'failed') return how;
-    current = speak(text, fallback.system as SpeechSynthesisVoice);
-    return current.done;
-  });
-  return { done, stop: () => current.stop() };
+  const after = voices.slice(voices.indexOf(voice) + 1);
+  const next = [
+    ...after.filter((each) => each.neural),
+    ...[...after, ...voices].filter((each) => !each.neural && each.system).slice(0, 1),
+  ].filter((each, index, all) => each !== voice && all.indexOf(each) === index);
+  let current: Speaking = readWith(text, voice);
+  let stopped = false;
+  const done = (async (): Promise<'ended' | 'stopped' | 'failed'> => {
+    let how = await current.done;
+    for (const other of next) {
+      if (how !== 'failed' || stopped) break;
+      current = readWith(text, other);
+      how = await current.done;
+    }
+    return how;
+  })();
+  return {
+    done,
+    stop: () => {
+      stopped = true;
+      current.stop();
+    },
+  };
 }

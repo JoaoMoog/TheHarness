@@ -26,6 +26,8 @@ import { createM365Service } from './m365';
 import { maskUrl, note } from './journal';
 import { downloadMotor, motorHere } from './motor';
 import { createReposService } from './repos';
+import { DEFAULT_POLLY_VOICE, createPollyVoice } from '../reading/polly';
+import type { PollyVoice } from '../reading/polly';
 import { voiceAddonPath, voiceResource } from '../voice/addon';
 import { createVoiceService, voiceThreads } from '../voice/service';
 import { forkVoice } from '../voice/utility';
@@ -56,6 +58,10 @@ function proxyOf(value: string | undefined): { rules: string; username?: string;
 
 /** Serviços iniciados que precisam parar quando o app fecha. */
 let copilot: CopilotService | null = null;
+let polly: PollyVoice | null = null;
+
+/** A voz do Amazon Polly, pela entrada na AWS do app; null antes de os serviços existirem. */
+export const pollyVoice = (): PollyVoice | null => polly;
 
 /**
  * Nos testes, com HARNESS_FAKE_AI=1, uma IA de mentira responde no lugar da
@@ -152,6 +158,27 @@ export function createServices(secrets: Secrets | null): Services {
     await followProxy();
     return connect.fetch(url, init);
   };
+  // A voz do check-in pela AWS: a mesma entrada do Bedrock, na região dele (ou na POLLY_REGIAO).
+  polly = createPollyVoice({
+    settings: () => ({
+      region: variable('POLLY_REGIAO') ?? variable('AWS_REGION') ?? 'us-east-1',
+      voice: variable('POLLY_VOZ') ?? DEFAULT_POLLY_VOICE,
+      profile: variable('AWS_PROFILE'),
+      accessKeyId: secrets?.get('AWS_ACCESS_KEY_ID'),
+      secretAccessKey: secrets?.get('AWS_SECRET_ACCESS_KEY'),
+      sessionToken: secrets?.get('AWS_SESSION_TOKEN'),
+      bedrockKeyOnly: Boolean(secrets?.get('AWS_BEARER_TOKEN_BEDROCK')),
+    }),
+    connected: () => {
+      try {
+        return data().getSnapshot().connections.some((each) => each.id === 'bedrock' && each.status === 'connected');
+      } catch {
+        return false;
+      }
+    },
+    fetch: fetchHere as typeof fetch,
+    note: (what, detail) => note(what, detail),
+  });
   const http = createHttp({
     fetch: fetchHere,
     onResponse: ({ url, status, error, ms }) => note('azure devops', { url: maskUrl(url), ...(status ? { status } : {}), ...(error ? { error } : {}), ms }),

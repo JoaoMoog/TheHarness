@@ -122,6 +122,15 @@ Teste de voz, **Ouvir** mostra a voz Faber primeiro e as vozes do Windows
 depois; a escolhida é a que o check-in usa. Se a voz neural não abrir, o app lê
 com a voz do Windows, como antes.
 
+**A voz mais natural é a do Amazon Polly.** Com a AWS conectada (a mesma
+entrada do Bedrock: chaves de acesso do IAM ou um perfil do AWS CLI; a chave só
+do Bedrock não serve para o Polly), as perguntas são lidas pela voz **Camila**
+do Polly, a generativa onde ela existe e a neural nos outros lugares. O texto
+da pergunta vai para a AWS e o som volta, sem ser guardado. Em Administração,
+`POLLY_VOZ` troca a voz (Camila, Vitória ou Thiago) e `POLLY_REGIAO` a região,
+se for outra que a do Bedrock. Sem a AWS, ou se ela falhar, quem lê é a Faber;
+sem ela, a voz do Windows. O IAM precisa permitir `polly:SynthesizeSpeech`.
+
 **A janela é do app.** A barra de cima do Windows saiu: o topo do app é a barra
 da janela, com minimizar, maximizar e fechar no canto, e dá para arrastar a
 janela por ele (dois cliques maximizam). **Ícone novo** na janela, na barra de

@@ -1021,6 +1021,8 @@ export const t = {
       AWS_SECRET_ACCESS_KEY: 'Chave de acesso (segredo)',
       AWS_SESSION_TOKEN: 'Token de sessão da AWS',
       BEDROCK_MODELO: 'Modelo do Bedrock',
+      POLLY_VOZ: 'Voz do Amazon Polly',
+      POLLY_REGIAO: 'Região do Amazon Polly',
       COPILOT_GITHUB_TOKEN: 'Token do GitHub para o Copilot',
       COPILOT_MOTOR: 'Motor do Copilot',
       COPILOT_MODELO: 'Modelo de IA',
@@ -1048,6 +1050,9 @@ export const t = {
       AWS_SECRET_ACCESS_KEY: 'O segredo da chave de acesso acima.',
       AWS_SESSION_TOKEN: 'Só para chaves temporárias (as que começam com ASIA).',
       BEDROCK_MODELO: 'O ID do modelo no Bedrock. anthropic.claude-opus-5-5 é o mais capaz; anthropic.claude-sonnet-5 é liberado para toda conta.',
+      POLLY_VOZ:
+        'A voz que lê as perguntas do check-in quando a AWS está conectada: Camila, Vitória ou Thiago. Usa a mesma entrada do Bedrock (as chaves de acesso ou o perfil; a chave só do Bedrock não serve).',
+      POLLY_REGIAO: 'Só se o Polly da empresa estiver em outra região que a do Bedrock.',
       COPILOT_GITHUB_TOKEN: 'Só se o botão Conectar não conseguir entrar. Um token do GitHub com a permissão "Copilot Requests".',
       COPILOT_MOTOR: 'Só se a rede bloquear o download: o caminho de um motor do Copilot já instalado.',
       COPILOT_MODELO: 'Com "auto", o Copilot escolhe o modelo. "Testar IA" mostra os modelos que a consultoria liberou.',
@@ -1435,7 +1440,8 @@ export const t = {
       credits === 0
         ? 'Não usou créditos de IA.'
         : `Usou ${decimal(credits)} ${credits === 1 ? 'crédito' : 'créditos'} de IA (contam no mês, não no limite do dia do Automático).`,
-    privacy: 'O áudio não sai do computador e não é guardado. Para o GitHub Copilot vai só o texto das respostas, sem o nome das reuniões.',
+    privacy:
+      'O áudio não sai do computador e não é guardado. Para a IA vai só o texto das respostas, sem o nome das reuniões. Com a voz do Amazon Polly, o texto das perguntas vai para a AWS para ser lido.',
     voiceOff: 'Responda digitando. Para responder falando, traga o arquivo da voz em Ajustes › IA local.',
     undo: 'Desfazer',
     undone: 'Desfeito.',
@@ -1517,8 +1523,10 @@ export const t = {
     proofKept: 'Nada fica guardado: nem o áudio, nem o texto. Ao sair desta tela, o resultado some.',
     listen: 'Ouvir',
     listenTitle: 'A voz que lê as perguntas',
-    listenHint: 'A voz neural roda neste computador, sem rede: o texto não sai daqui. As vozes do Windows também aparecem. Ela fica quieta durante as reuniões.',
+    listenHint:
+      'Com a AWS conectada, a primeira é a do Amazon Polly, a mais natural: o texto da pergunta vai para a AWS para virar som. A Faber roda neste computador, sem rede, e lê quando a AWS não está. As vozes do Windows também aparecem. Ela fica quieta durante as reuniões.',
     neuralVoice: 'Faber (voz neural, deste computador)',
+      pollyVoice: 'Amazon Polly (a mais natural, pela AWS)',
     listenLooking: 'Procurando as vozes…',
     listenNone:
       'Nenhuma voz em português no Windows: as perguntas aparecem só escritas. Para ter uma, adicione em Configurações › Hora e idioma › Fala › Adicionar vozes, e abra o Harness de novo.',

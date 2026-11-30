@@ -51,6 +51,9 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'AWS_SECRET_ACCESS_KEY', group: 'aws', kind: 'secret', secret: true },
   { name: 'AWS_SESSION_TOKEN', group: 'aws', kind: 'secret', secret: true },
   { name: 'BEDROCK_MODELO', group: 'aws', kind: 'text', secret: false, fallback: 'anthropic.claude-opus-5-5' },
+  // A voz do Amazon Polly que lê as perguntas do check-in, com a mesma entrada na AWS; a região, se for outra.
+  { name: 'POLLY_VOZ', group: 'aws', kind: 'text', secret: false, fallback: 'Camila' },
+  { name: 'POLLY_REGIAO', group: 'aws', kind: 'region', secret: false, example: 'us-east-1' },
   // O app que a TI da empresa registrou para o Harness ler o calendário. O diretório é o de AZURE_TENANT_ID.
   { name: 'M365_CLIENT_ID', group: 'microsoft', kind: 'guid', secret: false, example: '00000000-0000-0000-0000-000000000000' },
   // Os arquivos de modelo da IA local, onde a equipe de TI os deixou (usados como estão, sem cópia).
