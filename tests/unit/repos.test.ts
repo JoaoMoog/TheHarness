@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { branchOf, gitDirOf, originOf } from '@shared/rules/git-files';
 import { sameRepository } from '@shared/rules/azure-urls';
-import { createReposService, usualPlaces } from '../../src/main/connect/repos';
+import { findGit, patHeader, runGit } from '../../src/main/connect/git';
+import { cloneProblem, createReposService, usualPlaces } from '../../src/main/connect/repos';
 
 const AZURE = 'https://empresa-exemplo@dev.azure.com/empresa-exemplo/Pagamentos/_git/pagamentos-api';
 
@@ -83,5 +84,161 @@ describe('encontrando clones neste computador', () => {
     const limited = await createReposService({ folderLimit: 1 }).find({ folder: home });
     expect(limited.found).toEqual([]);
     expect(usualPlaces('C:\\Users\\ana', 'win32')).toContain('C:\\src');
+  });
+});
+
+describe('clonar pelo app', () => {
+  it('clona com o Git de verdade dentro da pasta do projeto, e reconhece o clone na segunda vez', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'harness-clone-'));
+    const origin = join(root, 'origem', 'pagamentos-api');
+    await mkdir(origin, { recursive: true });
+    const git = findGit();
+    if (!git) return;
+    for (const args of [['init', '--quiet', '-b', 'main'], ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '--quiet', '--allow-empty', '-m', 'primeiro']]) {
+      expect((await runGit(git, args, { cwd: origin })).code).toBe(0);
+    }
+    const service = createReposService({ home: root, git: () => git });
+    const into = join(root, 'repos');
+    const found = await service.clone!({ remoteUrl: origin, name: 'pagamentos-api', project: 'Pagamentos', folder: into });
+    expect(found.path).toBe(join(into, 'pagamentos-api'));
+    expect(found.branch).toBe('main');
+    const again = await service.clone!({ remoteUrl: origin, name: 'pagamentos-api', project: 'Pagamentos', folder: into });
+    expect(again.path).toBe(found.path);
+  });
+
+  it('sem o Git, diz isso; e entende o que o Git respondeu', async () => {
+    await expect(createReposService({ git: () => null }).clone!({ remoteUrl: AZURE, name: 'x', project: 'P' })).rejects.toMatchObject({ kind: 'git-missing' });
+    expect(cloneProblem("fatal: Authentication failed for 'https://dev.azure.com/x'").kind).toBe('auth');
+    expect(cloneProblem('fatal: could not read Username for https://dev.azure.com: terminal prompts disabled').kind).toBe('auth');
+    expect(cloneProblem('fatal: unable to access: Could not resolve host: dev.azure.com').kind).toBe('offline');
+    expect(cloneProblem('fatal: something else').kind).toBe('unexpected');
+    expect(patHeader('abc')).toEqual({ 'http.extraHeader': `Authorization: Basic ${Buffer.from(':abc').toString('base64')}` });
+  });
+});
+
+describe('a branch da correção', () => {
+  it('nasce da base no servidor numa pasta à parte, grava e envia só o que mudou, sem tocar no clone da pessoa', async () => {
+    const git = findGit();
+    if (!git) return;
+    const root = await mkdtemp(join(tmpdir(), 'harness-fix-'));
+    const origin = join(root, 'origem.git');
+    const mine = join(root, 'meu', 'portal-api');
+    const run = async (args: string[], cwd?: string) => {
+      const ran = await runGit(git, ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd });
+      expect(ran.code, ran.stderr).toBe(0);
+      return ran;
+    };
+    await run(['init', '--quiet', '--bare', '-b', 'main', origin]);
+    await mkdir(mine, { recursive: true });
+    await run(['clone', '--quiet', origin, mine]);
+    await writeFile(join(mine, 'Limites.cs'), 'decimal Noturno = 1000m;\n');
+    await run(['add', '-A'], mine);
+    await run(['commit', '--quiet', '-m', 'primeiro'], mine);
+    await run(['push', '--quiet', 'origin', 'HEAD:main'], mine);
+    // A pessoa está no meio de outra coisa no clone dela.
+    await writeFile(join(mine, 'rascunho.txt'), 'meu trabalho');
+
+    const service = createReposService({ home: root, git: () => git, worktrees: join(root, 'correcoes') });
+    const { worktree } = await service.prepareFix!({ path: mine, base: 'main', branch: 'fix/4521-20261125' });
+    expect(worktree).toBe(join(root, 'correcoes', 'portal-api-fix-4521-20261125'));
+    // Nada a enviar ainda.
+    expect(await service.publishFix!({ worktree, branch: 'fix/4521-20261125', message: '#4521 Limite' })).toEqual({ changedFiles: [] });
+
+    await writeFile(join(worktree, 'Limites.cs'), 'decimal Noturno = 2000m;\n');
+    const sent = await service.publishFix!({ worktree, branch: 'fix/4521-20261125', message: '#4521 Limite do PIX\n\nSubi o limite.' });
+    expect(sent.changedFiles).toEqual(['Limites.cs']);
+    const onServer = await run(['show', 'fix/4521-20261125:Limites.cs'], origin);
+    expect(onServer.stdout).toContain('2000m');
+    const subject = await run(['log', '-1', '--format=%s', 'fix/4521-20261125'], origin);
+    expect(subject.stdout.trim()).toBe('#4521 Limite do PIX');
+    // O clone da pessoa continua como ela deixou.
+    expect((await run(['status', '--porcelain'], mine)).stdout).toContain('rascunho.txt');
+    expect((await run(['rev-parse', '--abbrev-ref', 'HEAD'], mine)).stdout.trim()).toBe('main');
+
+    // Continuar a mesma correção usa a mesma pasta.
+    expect((await service.prepareFix!({ path: mine, base: 'main', branch: 'fix/4521-20261125' })).worktree).toBe(worktree);
+    // Uma base que não existe no servidor é dita como tal.
+    await expect(service.prepareFix!({ path: mine, base: 'nao-existe', branch: 'fix/x' })).rejects.toMatchObject({ kind: 'no-base' });
+  });
+});
+
+describe('a branch de release', () => {
+  it('sai de produção e leva só os commits da tarefa, mesmo com outras tarefas em homologação e merges no meio', async () => {
+    const git = findGit();
+    if (!git) return;
+    const root = await mkdtemp(join(tmpdir(), 'harness-release-'));
+    const origin = join(root, 'origem.git');
+    const mine = join(root, 'meu', 'portal-api');
+    const run = async (args: string[], cwd?: string) => {
+      const ran = await runGit(git, ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd });
+      expect(ran.code, ran.stderr).toBe(0);
+      return ran;
+    };
+    const commit = async (file: string, text: string, message: string) => {
+      await writeFile(join(mine, file), text);
+      await run(['add', '-A'], mine);
+      await run(['commit', '--quiet', '-m', message], mine);
+    };
+    const merge = async (branch: string, into: string) => {
+      await run(['checkout', '--quiet', into], mine);
+      await run(['merge', '--quiet', '--no-ff', '--no-edit', branch], mine);
+    };
+    await run(['init', '--quiet', '--bare', '-b', 'main', origin]);
+    await mkdir(mine, { recursive: true });
+    await run(['clone', '--quiet', origin, mine]);
+    await commit('app.txt', 'v1\n', 'produção');
+    await run(['branch', 'develop'], mine);
+    await run(['branch', 'homologation'], mine);
+
+    // Tarefa B, de outra pessoa: entra em develop e homologação, não em produção.
+    await run(['checkout', '--quiet', '-b', 'fix/b', 'develop'], mine);
+    await commit('b.txt', 'b\n', 'B: relatório');
+    await merge('fix/b', 'develop');
+    await merge('fix/b', 'homologation');
+    // Tarefa A: um commit, a develop trazida para dentro dela (com o de B), e outro commit.
+    await run(['checkout', '--quiet', '-b', 'fix/a', 'main'], mine);
+    await commit('a.txt', 'a1\n', 'A: limite');
+    await run(['merge', '--quiet', '--no-ff', '--no-edit', 'develop'], mine);
+    await commit('a.txt', 'a1\na2\n', 'A: texto do aviso');
+    await merge('fix/a', 'develop');
+    await merge('fix/a', 'homologation');
+    // Tarefa C: só em homologação; e E, que mexe num arquivo que só C criou.
+    await run(['checkout', '--quiet', '-b', 'fix/c', 'develop'], mine);
+    await commit('c.txt', 'c\n', 'C: nova tela');
+    await merge('fix/c', 'develop');
+    await merge('fix/c', 'homologation');
+    await run(['checkout', '--quiet', '-b', 'fix/e', 'develop'], mine);
+    await commit('c.txt', 'c\ne\n', 'E: ajuste na tela de C');
+    await run(['checkout', '--quiet', 'main'], mine);
+    await run(['push', '--quiet', 'origin', 'main', 'develop', 'homologation', 'fix/a', 'fix/b', 'fix/c', 'fix/e'], mine);
+
+    const service = createReposService({ home: root, git: () => git, worktrees: join(root, 'correcoes') });
+    const built = await service.buildRelease!({
+      path: mine,
+      name: 'release/2026-11-30-2000',
+      prod: 'main',
+      hml: 'homologation',
+      base: 'develop',
+      tasks: [{ taskId: 't-a', branch: 'fix/a' }],
+    });
+    expect(built.pushed).toBe(true);
+    expect(built.conflict).toBeUndefined();
+    expect(built.picked).toEqual([{ taskId: 't-a', commits: [expect.objectContaining({ subject: 'A: limite' }), expect.objectContaining({ subject: 'A: texto do aviso' })] }]);
+    expect(built.leftOut.map((each) => each.subject).sort()).toEqual(['B: relatório', 'C: nova tela']);
+    // No servidor: produção + A, e nada de B nem de C.
+    const files = (await run(['ls-tree', '--name-only', 'release/2026-11-30-2000'], origin)).stdout.split('\n').filter(Boolean).sort();
+    expect(files).toEqual(['a.txt', 'app.txt']);
+    expect((await run(['show', 'release/2026-11-30-2000:a.txt'], origin)).stdout).toBe('a1\na2\n');
+    // O clone da pessoa não saiu de onde estava.
+    expect((await run(['rev-parse', '--abbrev-ref', 'HEAD'], mine)).stdout.trim()).toBe('main');
+
+    // Montar de novo começa do zero, a partir de produção como está agora.
+    const again = await service.buildRelease!({ path: mine, name: 'release/2026-11-30-2000', prod: 'main', hml: 'homologation', base: 'develop', tasks: [{ taskId: 't-a', branch: 'fix/a' }] });
+    expect(again.picked[0]?.commits).toHaveLength(2);
+
+    // E depende de C, que não está em produção: não entra limpo, e nada é enviado.
+    const conflicted = await service.buildRelease!({ path: mine, name: 'release/2026-11-30-2100', prod: 'main', hml: 'homologation', base: 'develop', tasks: [{ taskId: 't-e', branch: 'fix/e' }] });
+    expect(conflicted).toMatchObject({ pushed: false, conflict: { taskId: 't-e', commit: { subject: 'E: ajuste na tela de C' }, files: ['c.txt'] } });
+    expect((await runGit(git, ['rev-parse', '--verify', '--quiet', 'refs/heads/release/2026-11-30-2100'], { cwd: origin })).code).not.toBe(0);
   });
 });

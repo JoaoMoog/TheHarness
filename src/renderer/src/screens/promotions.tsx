@@ -1,12 +1,15 @@
 import { CalendarClock } from 'lucide-react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { ENVIRONMENT_ORDER } from '@shared/domain';
-import type { EnvironmentId, PromotionStatus, Task } from '@shared/domain';
+import type { EnvironmentId, PromotionStatus, Release, ReleaseStatus, Task } from '@shared/domain';
+import { RELEASE_CANCELABLE, releaseCandidates, releaseCounts } from '@shared/rules/release';
 import { dayAndTime } from '@shared/format/dates';
 import { upcomingPromotions } from '@shared/rules/overview';
-import { nextAction } from '@shared/rules/route';
+import { nextAction, routeOptionsOf } from '@shared/rules/route';
 import { taskRoute } from '@shared/routes';
-import { Button, Code, EmptyNote, Panel, PanelHeader, Pill, ScreenHeader } from '@/components/kit';
+import { Button, Code, Disclosure, EmptyNote, Panel, PanelHeader, Pill, ScreenHeader } from '@/components/kit';
+import { Checkbox } from '@/components/ui/checkbox';
 import type { Tone } from '@/components/kit';
 import { useApp, useSystemFilter } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
@@ -59,7 +62,7 @@ function Cell({ task, environment, now }: { task: Task; environment: Environment
 }
 
 function Agenda(): ReactNode {
-  const { snapshot, now, systemId, open } = useApp();
+  const { snapshot, now, systemId, open, features } = useApp();
   const upcoming = upcomingPromotions(snapshot, systemId);
   return (
     <Panel>
@@ -78,9 +81,11 @@ function Agenda(): ReactNode {
                   <span className="truncate font-medium group-hover:underline">{task.title}</span>
                   <span className="text-sm text-muted-foreground">→ {t.environment[item.environment]}</span>
                 </a>
-                <Button size="sm" onClick={() => open({ kind: 'promote', taskId: task.id, environment: item.environment })}>
-                  {t.promotions.promoteNow}
-                </Button>
+                {item.environment === 'prod' && features.release ? null : (
+                  <Button size="sm" onClick={() => open({ kind: 'promote', taskId: task.id, environment: item.environment })}>
+                    {t.promotions.promoteNow}
+                  </Button>
+                )}
               </li>
             );
           })}
@@ -91,8 +96,9 @@ function Agenda(): ReactNode {
 }
 
 function Board(): ReactNode {
-  const { snapshot, now, open } = useApp();
+  const { snapshot, now, open, features } = useApp();
   const inSystem = useSystemFilter();
+  const route = routeOptionsOf(features);
   const tasks = snapshot.tasks.filter((task) => inSystem(task.systemId) && task.stage !== 'todo' && task.stage !== 'done');
   const headingId = 'promotions-table';
 
@@ -120,7 +126,7 @@ function Board(): ReactNode {
             </TableHeader>
             <TableBody>
               {tasks.map((task) => {
-                const action = nextAction(task);
+                const action = nextAction(task, route);
                 return (
                   <TableRow key={task.id} className="align-top">
                     <th scope="row" className="px-5 py-3.5 font-normal">
@@ -155,11 +161,198 @@ function Board(): ReactNode {
   );
 }
 
+const RELEASE_TONE: Record<ReleaseStatus, Tone> = {
+  scheduled: 'neutral',
+  preparing: 'info',
+  conflict: 'danger',
+  'pr-open': 'warn',
+  'waiting-pipeline': 'warn',
+  'pipeline-running': 'info',
+  'pipeline-failed': 'danger',
+  live: 'ok',
+  failed: 'danger',
+  canceled: 'neutral',
+};
+
+/** O que pode subir para produção, com o de acordo de cada uma, para montar a Subida. */
+function ReleaseCandidates(): ReactNode {
+  const { snapshot, systemId, open } = useApp();
+  const candidates = releaseCandidates(snapshot, systemId);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const r = t.release;
+  const ready = candidates.filter((candidate) => !candidate.blocked).map((candidate) => candidate.task.id);
+  const picked = chosen.filter((id) => ready.includes(id));
+
+  return (
+    <Panel>
+      <PanelHeader title={r.title} />
+      <p className="px-5 pb-3 text-muted-foreground">{r.intro}</p>
+      {candidates.length === 0 ? (
+        <EmptyNote>{r.empty}</EmptyNote>
+      ) : (
+        <>
+          <ul className="divide-y divide-border border-t border-border">
+            {candidates.map(({ task, blocked }) => {
+              const id = `release-pick-${task.id}`;
+              return (
+                <li key={task.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
+                  <Checkbox
+                    id={id}
+                    aria-label={r.choose(task.title)}
+                    disabled={Boolean(blocked)}
+                    checked={picked.includes(task.id)}
+                    onCheckedChange={(on) => setChosen((current) => (on === true ? [...current, task.id] : current.filter((each) => each !== task.id)))}
+                  />
+                  <a href={hrefFor(taskRoute(task))} className="group flex min-w-0 flex-1 basis-56 flex-col">
+                    <span className="truncate font-medium group-hover:underline">{task.title}</span>
+                    {task.cardId === undefined ? null : <Code className="text-muted-foreground">{task.cardId}</Code>}
+                  </a>
+                  <span className="flex flex-wrap items-center gap-2">
+                    {blocked === 'in-release' ? (
+                      <Pill tone="info">{r.inRelease}</Pill>
+                    ) : blocked === 'no-branch' ? (
+                      <Pill tone="warn">{r.noBranch}</Pill>
+                    ) : task.consent ? (
+                      <Pill tone="ok">{r.consentBy(task.consent.kind, task.consent.by)}</Pill>
+                    ) : (
+                      <Pill tone="warn">{r.noConsent}</Pill>
+                    )}
+                    {blocked === 'in-release' || blocked === 'no-branch' ? null : (
+                      <Button size="sm" variant={task.consent ? 'ghost' : 'secondary'} onClick={() => open({ kind: 'consent', taskId: task.id })}>
+                        {task.consent ? r.changeConsent : r.recordConsent}
+                      </Button>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="flex justify-end px-5 py-3">
+            <Button variant="primary" disabled={picked.length === 0} onClick={() => open({ kind: 'release', taskIds: picked })}>
+              {r.build(picked.length)}
+            </Button>
+          </div>
+        </>
+      )}
+    </Panel>
+  );
+}
+
+function ReleaseItem({ release }: { release: Release }): ReactNode {
+  const { api, snapshot, now, notify } = useApp();
+  const r = t.release;
+  const counts = releaseCounts(release);
+  const titles = release.taskIds.map((id) => snapshot.tasks.find((task) => task.id === id)?.title ?? id);
+  const leftOut = release.branches.flatMap((branch) => branch.leftOut.map((commit) => ({ ...commit, repository: branch.repository })));
+  return (
+    <li className="flex flex-col gap-2 px-5 py-3.5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <Code>{release.name}</Code>
+        <Pill tone={RELEASE_TONE[release.status]}>{r.status[release.status]}</Pill>
+        {release.status === 'scheduled' && release.scheduledFor ? (
+          <span className="text-sm text-muted-foreground">{r.scheduledFor(dayAndTime(release.scheduledFor, now).toLowerCase())}</span>
+        ) : null}
+        <span className="flex-1" />
+        {RELEASE_CANCELABLE.includes(release.status) ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={async () => {
+              await api.cancelRelease(release.id);
+              notify(r.canceled);
+            }}
+          >
+            {r.cancel}
+          </Button>
+        ) : null}
+      </div>
+      <p className="text-sm">{titles.join(' · ')}</p>
+      {release.branches.length > 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {r.picked(counts.picked)}. {counts.leftOut > 0 ? `${r.leftOut(counts.leftOut)}.` : r.nothingLeftOut}
+        </p>
+      ) : null}
+      {release.problem ? <p className="text-sm text-destructive">{release.problem}</p> : null}
+      {release.branches.some((branch) => branch.pullRequest) ? (
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          {release.branches.flatMap((branch) =>
+            branch.pullRequest ? [
+              <li key={branch.repository}>
+                <a href={branch.pullRequest.url} target="_blank" rel="noreferrer" className="underline">
+                  {r.pullRequest(branch.repository)}
+                </a>
+              </li>,
+            ] : [],
+          )}
+        </ul>
+      ) : null}
+      {counts.picked > 0 || leftOut.length > 0 ? (
+        <Disclosure summary={r.seeCommits}>
+          <div className="flex flex-col gap-3 pt-2 text-sm">
+            {release.branches.map((branch) => (
+              <div key={branch.repository} className="flex flex-col gap-1">
+                <span className="font-medium">{branch.repository}</span>
+                <ul className="flex flex-col gap-0.5">
+                  {branch.picked.flatMap((entry) =>
+                    entry.commits.map((commit) => (
+                      <li key={commit.sha} className="flex gap-2">
+                        <Code className="text-muted-foreground">{commit.sha.slice(0, 8)}</Code>
+                        <span>{commit.subject}</span>
+                      </li>
+                    )),
+                  )}
+                </ul>
+              </div>
+            ))}
+            {leftOut.length > 0 ? (
+              <div className="flex flex-col gap-1">
+                <span className="font-medium">{r.leftOutTitle}</span>
+                <ul className="flex flex-col gap-0.5 text-muted-foreground">
+                  {leftOut.map((commit) => (
+                    <li key={`${commit.repository}-${commit.sha}`} className="flex gap-2">
+                      <Code>{commit.sha.slice(0, 8)}</Code>
+                      <span>
+                        {commit.subject} ({commit.repository})
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        </Disclosure>
+      ) : null}
+    </li>
+  );
+}
+
+function Releases(): ReactNode {
+  const { snapshot } = useApp();
+  const releases = (snapshot.releases ?? []).slice(0, 10);
+  return (
+    <Panel>
+      <PanelHeader title={t.release.releases} />
+      {releases.length === 0 ? (
+        <EmptyNote>{t.release.noReleases}</EmptyNote>
+      ) : (
+        <ul className="divide-y divide-border pb-2">
+          {releases.map((release) => (
+            <ReleaseItem key={release.id} release={release} />
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
 export function PromotionsScreen(): ReactNode {
+  const { features } = useApp();
   return (
     <>
       <ScreenHeader title={t.promotions.title} intro={t.promotions.intro} />
       <Agenda />
+      {features.release ? <ReleaseCandidates /> : null}
+      {features.release ? <Releases /> : null}
       <Board />
     </>
   );

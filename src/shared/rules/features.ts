@@ -25,9 +25,13 @@ export interface Features {
   repos: boolean;
   /** Cada tarefa ganha a sua branch e a sua pasta, e abre no editor. */
   branches: boolean;
-  /** Pull Requests, pipelines e a subida até a produção. */
+  /** Pull Requests, pipelines e a subida até a produção, com as colunas de homologação no quadro. */
   pipelines: boolean;
-  /** O GitHub Copilot está conectado. */
+  /** A subida de uma tarefa para desenvolvimento e homologação por pull request e pipeline, e as telas Subidas e Pipelines. */
+  promote: boolean;
+  /** A Subida para produção: o de acordo com evidência, a branch de release com só os commits das tarefas, agendada ou agora. */
+  release: boolean;
+  /** Uma IA está conectada: o GitHub Copilot ou o Claude no AWS Bedrock. */
   ai: boolean;
   /** "Pré-validar com IA": a IA lê os repositórios da tarefa e diz o que achou. */
   prevalidate: boolean;
@@ -39,6 +43,8 @@ export interface Features {
   review: boolean;
   /** O redator: o roteiro de testes do cliente e as mensagens. */
   writer: boolean;
+  /** "Pode iniciar": a IA corrige numa branch própria, e o app envia e abre o pull request. */
+  fix: boolean;
   /** A tela própria dos agentes. */
   agents: boolean;
   /** As reuniões da pessoa, do calendário do Microsoft 365: o tempo livre, e a tarefa pausada durante uma. */
@@ -47,8 +53,11 @@ export interface Features {
 
 export type FeatureId = keyof Features;
 
+/** Uma conexão, ou `ai`: qualquer uma das IAs (o GitHub Copilot ou o AWS Bedrock). */
+type Need = Exclude<ConnectionId, 'copilot' | 'bedrock'> | 'ai';
+
 /** O que cada recurso precisa ter conectado. */
-const NEEDS: Record<FeatureId, readonly ConnectionId[]> = {
+const NEEDS: Record<FeatureId, readonly Need[]> = {
   azure: ['azure'],
   cards: ['azure'],
   cardsCreate: ['azure'],
@@ -56,13 +65,16 @@ const NEEDS: Record<FeatureId, readonly ConnectionId[]> = {
   repos: ['folders'],
   branches: ['folders'],
   pipelines: ['azure'],
-  ai: ['copilot'],
-  prevalidate: ['copilot', 'folders'],
-  brain: ['copilot'],
-  organize: ['copilot'],
-  review: ['copilot', 'folders'],
-  writer: ['copilot'],
-  agents: ['copilot'],
+  promote: ['azure'],
+  release: ['azure', 'folders'],
+  ai: ['ai'],
+  prevalidate: ['ai', 'folders'],
+  brain: ['ai'],
+  organize: ['ai'],
+  review: ['ai', 'folders'],
+  writer: ['ai'],
+  fix: ['ai', 'folders'],
+  agents: ['ai'],
   calendar: ['calendar'],
 };
 
@@ -98,6 +110,13 @@ export const IMPLEMENTED: Readonly<Record<FeatureId, boolean>> = {
   cardsMove: true,
   // 0.8.0: o calendário do Microsoft 365, só lido: as reuniões pausam a tarefa, e o tempo livre molda a sugestão.
   calendar: true,
+  // mharness: "Validar com IA" e "Pode iniciar" na tarefa, e a aba Agentes com o que cada um faz.
+  fix: true,
+  agents: true,
+  // mharness: a subida para desenvolvimento e homologação por pull request e pipeline, conferida a cada minuto.
+  promote: true,
+  // mharness: a Subida para produção, com o de acordo no card e só os commits das tarefas, numa branch de release.
+  release: true,
 };
 
 /** Os recursos que estão ligados, dadas as conexões e o que está implementado. */
@@ -105,8 +124,10 @@ export function featuresOf(
   connections: readonly Pick<Connection, 'id' | 'status'>[],
   implemented: Readonly<Record<FeatureId, boolean>> = IMPLEMENTED,
 ): Features {
-  const connected = (id: ConnectionId): boolean =>
-    connections.some((connection) => connection.id === id && connection.status === 'connected');
+  const connected = (need: Need): boolean =>
+    need === 'ai'
+      ? connections.some((connection) => (connection.id === 'copilot' || connection.id === 'bedrock') && connection.status === 'connected')
+      : connections.some((connection) => connection.id === need && connection.status === 'connected');
   return Object.fromEntries(
     FEATURE_IDS.map((id) => [id, implemented[id] && NEEDS[id].every(connected)]),
   ) as unknown as Features;
@@ -114,8 +135,8 @@ export function featuresOf(
 
 /** Telas que só fazem sentido com algum recurso ligado. Todas as outras telas estão sempre lá. */
 const SCREEN_NEEDS: Partial<Record<ScreenId, FeatureId>> = {
-  promotions: 'pipelines',
-  pipelines: 'pipelines',
+  promotions: 'promote',
+  pipelines: 'promote',
   agents: 'agents',
   brain: 'brain',
 };

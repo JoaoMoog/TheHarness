@@ -15,7 +15,8 @@ describe('o que o app oferece', () => {
   });
 
   it('liga um recurso só quando o que ele precisa está conectado e o app sabe fazê-lo', () => {
-    // Conectado: esta versão lê o Azure e os cards da pessoa (e os move), encontra os clones e deixa a IA organizar pedidos e ler o código.
+    // Conectado: esta versão lê o Azure e os cards da pessoa (e os move), encontra os clones e deixa a IA organizar pedidos, ler o código,
+    // validar o cenário e corrigir numa branch; a aba Agentes mostra o que cada um faz.
     expect(featuresOf(connected('azure', 'copilot', 'folders'))).toEqual({
       ...NO_FEATURES,
       azure: true,
@@ -27,6 +28,10 @@ describe('o que o app oferece', () => {
       cards: true,
       cardsCreate: true,
       cardsMove: true,
+      fix: true,
+      agents: true,
+      promote: true,
+      release: true,
     });
     expect(featuresOf([], IMPLEMENTED)).toEqual(NO_FEATURES);
     // Feito e conectado: ligado.

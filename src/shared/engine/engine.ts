@@ -13,6 +13,9 @@ import type { ChangeContext, Changed } from '../state/transitions';
 import { autoActions } from './auto';
 import { createMemoryBrainStore } from './brain-store';
 import type { BrainLoaded, BrainStore } from './brain-store';
+import { agentActions } from './agents';
+import { promotionActions } from './promotion';
+import { releaseActions } from './release';
 import { boardActions } from './board';
 import { cardActions } from './cards';
 import { connectedActions } from './connected';
@@ -87,6 +90,10 @@ export interface Engine extends HarnessApi {
 
 /** Quanto pode levar uma rodada da IA local com o computador parado, se nada a parar antes; o resto espera a próxima. */
 const ROUND_TIMEOUT_MS = 30 * 60_000;
+/** De quanto em quanto tempo as subidas em andamento são conferidas no Azure. */
+const PROMOTIONS_EVERY_MS = 60_000;
+/** De quanto em quanto tempo as pipelines dos sistemas são procuradas de novo. */
+const PIPELINES_EVERY_MS = 6 * 3_600_000;
 
 /** O diário guarda o que as notas diziam por este tempo, para dar para desfazer uma mudança; depois, só o que aconteceu. */
 const JOURNAL_WORDS_DAYS = 30;
@@ -129,6 +136,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const available = new Set<ConnectionId>([
     ...(services.azure ? (['azure'] as const) : []),
     ...(services.ai ? (['copilot'] as const) : []),
+    ...(services.bedrock ? (['bedrock'] as const) : []),
     ...(services.calendar ? (['calendar'] as const) : []),
     ...(services.repos ? (['folders'] as const) : []),
   ]);
@@ -242,6 +250,26 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   update(recoverFocus(snapshot, context()));
 
   const connected = connectedActions({ read: () => snapshot, write: update, context, services });
+  // "Validar com IA" e "Pode iniciar".
+  const agents = agentActions({ read: () => snapshot, write: update, context, services });
+  // A subida pelos ambientes: os pull requests, as pipelines e o que está agendado.
+  const promotion = promotionActions({ read: () => snapshot, write: update, context, services });
+  // A Subida para produção: o de acordo, a branch de release, o pull request e a pipeline.
+  const release = releaseActions({ read: () => snapshot, write: update, context, services, refreshRun: promotion.refreshRun });
+  let pipelinesFoundAt = 0;
+  const azureConnected = (): boolean => snapshot.connections.some((connection) => connection.id === 'azure' && connection.status === 'connected');
+  /** Uma conferida: as pipelines (de vez em quando), as subidas agendadas, os pull requests e as execuções. */
+  const checkPromotions = async (): Promise<void> => {
+    if (!azureConnected()) return;
+    if (Date.now() - pipelinesFoundAt > PIPELINES_EVERY_MS) {
+      pipelinesFoundAt = Date.now();
+      await promotion.findPipelines().catch(() => undefined);
+    }
+    await promotion.tick().catch(() => undefined);
+    await release.tick().catch(() => undefined);
+  };
+  const promotionTimer = services.azure ? setInterval(() => void checkPromotions(), PROMOTIONS_EVERY_MS) : undefined;
+  const firstPromotionCheck = services.azure ? setTimeout(() => void checkPromotions(), 5_000) : undefined;
   const automatic = autoActions({ read: () => snapshot, write: update, context, services, connected });
   const cards = cardActions({
     read: () => snapshot,
@@ -346,12 +374,18 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     concludeTask: board.concludeTask,
     undoCardMove: board.undoCardMove,
     requestReview: refuse('requestReview'),
-    promote: refuse('promote'),
+    async promote(input) {
+      await promotion.promote(input);
+      void promotion.tick().catch(() => undefined);
+    },
     sendTestScript: refuse('sendTestScript'),
-    recordClientValidation: refuse('recordClientValidation'),
+    recordClientValidation: promotion.recordClientValidation,
+    recordConsent: release.recordConsent,
+    createRelease: release.createRelease,
+    cancelRelease: release.cancelRelease,
 
-    runPipeline: refuse('runPipeline'),
-    savePipelineStages: refuse('savePipelineStages'),
+    runPipeline: promotion.runPipeline,
+    savePipelineStages: promotion.savePipelineStages,
 
     async saveSystem(system) {
       update(change.saveSystem(snapshot, system));
@@ -364,6 +398,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     },
 
     ...connected,
+    validateWithAi: agents.validateWithAi,
+    startFix: agents.startFix,
+    stopAgentWork: agents.stopAgentWork,
     makeTask: automatic.makeTask,
     undoTask: automatic.undoTask,
     editTask: automatic.editTask,
@@ -372,6 +409,11 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       stopWatching?.();
       automatic.dispose();
       connected.dispose();
+      agents.dispose();
+      promotion.dispose();
+      release.dispose();
+      clearInterval(promotionTimer);
+      clearTimeout(firstPromotionCheck);
       conversation.dispose();
     },
     ...cards,

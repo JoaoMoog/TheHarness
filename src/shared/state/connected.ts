@@ -172,6 +172,16 @@ export function linkClones(snapshot: Snapshot, found: readonly FoundRepository[]
   return { snapshot: { ...snapshot, repositories }, result: linked };
 }
 
+/** Um repositório acabou de ser clonado: ele passa a apontar para o clone. */
+export function linkClone(snapshot: Snapshot, repositoryId: string, clone: FoundRepository): Snapshot {
+  return {
+    ...snapshot,
+    repositories: snapshot.repositories.map((repository) =>
+      repository.id === repositoryId ? { ...repository, localPath: clone.path, localBranch: clone.branch, fetchedAt: clone.fetchedAt } : repository,
+    ),
+  };
+}
+
 /* ----------------------------------------------------------- pré-validação */
 
 export function changeTask(snapshot: Snapshot, taskId: string, change: (task: Task) => Task): Snapshot {
@@ -285,15 +295,28 @@ export function queuePrevalidation(snapshot: Snapshot, taskId: string, run: Pick
 
 /** Toda execução ainda marcada como em andamento vira "interrupted": nada está rodando quando o app começa. */
 export function interruptAll(snapshot: Snapshot, context: ChangeContext): Snapshot {
-  if (!snapshot.tasks.some((task) => task.prevalidation?.status === 'running')) return snapshot;
+  const running = (task: Task): boolean =>
+    task.prevalidation?.status === 'running' || task.reproduction?.status === 'running' || task.fix?.status === 'running';
+  if (!snapshot.tasks.some(running)) return snapshot;
+  const stop = <T extends { status: string; progress?: string; finishedAt?: string }>(run: T | undefined): T | undefined =>
+    run?.status === 'running' ? { ...run, status: 'interrupted', progress: undefined, finishedAt: context.now } : run;
   return {
     ...snapshot,
     tasks: snapshot.tasks.map((task) =>
-      task.prevalidation?.status === 'running'
-        ? { ...task, prevalidation: { ...task.prevalidation, status: 'interrupted', progress: undefined, finishedAt: context.now } }
+      running(task)
+        ? compactTask({ ...task, prevalidation: stop(task.prevalidation), reproduction: stop(task.reproduction), fix: stop(task.fix) })
         : task,
     ),
   };
+}
+
+/** Sem chaves vazias: uma tarefa que nunca teve um agente continua sem o campo. */
+function compactTask(task: Task): Task {
+  const next = { ...task };
+  if (!next.prevalidation) delete next.prevalidation;
+  if (!next.reproduction) delete next.reproduction;
+  if (!next.fix) delete next.fix;
+  return next;
 }
 
 /* ------------------------------------------------------------------- cards */

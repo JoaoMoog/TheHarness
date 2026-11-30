@@ -6,6 +6,8 @@ import type {
   BrainEvent,
   BrainNote,
   CapturedImage,
+  CloneProblem,
+  ConsentKind,
   ConnectableId,
   Connection,
   Conversation,
@@ -24,6 +26,7 @@ import type {
   Pipeline,
   PipelineRun,
   PipelineStage,
+  Release,
   RepositoryDef,
   Settings,
   SystemDef,
@@ -46,6 +49,8 @@ export interface Snapshot {
   pending: PendingItem[];
   pipelines: Pipeline[];
   runs: PipelineRun[];
+  /** As Subidas para produção, as mais novas primeiro. */
+  releases: Release[];
   agentActivity: AgentActivity[];
   aiUsage: AiUsage;
   connections: Connection[];
@@ -118,6 +123,12 @@ export interface StartTaskInput {
   branch: string;
 }
 
+/** O que "Clonar" fez: os nomes clonados, e os que não deram, com o motivo. */
+export interface ClonedRepositories {
+  cloned: string[];
+  failed: Array<{ name: string; problem: CloneProblem }>;
+}
+
 export interface ConnectInput {
   /** O endereço da organização, digitado no card do Azure. */
   org?: string;
@@ -127,6 +138,10 @@ export interface ConnectInput {
   deviceCode?: boolean;
   /** Microsoft 365: o ID do app que a TI da empresa registrou, digitado no card. */
   clientId?: string;
+  /** AWS Bedrock: a região, o perfil do AWS CLI e o modelo, digitados no card. Vazio apaga. */
+  region?: string;
+  profile?: string;
+  model?: string;
 }
 
 /** Como a pessoa resolve uma nota que espera por ela. */
@@ -164,6 +179,21 @@ export interface PromoteInput {
   taskId: string;
   environment: EnvironmentId;
   /** Data e hora ISO. Quando presente, a subida só fica agendada. */
+  scheduledFor?: string;
+}
+
+export interface ConsentInput {
+  taskId: string;
+  kind: ConsentKind;
+  /** O cliente que deu o de acordo, ou o dev que autorizou. */
+  by: string;
+  /** A conversa colada do Teams, ou o motivo da autorização. */
+  evidence: string;
+}
+
+export interface ReleaseInput {
+  taskIds: string[];
+  /** Data e hora ISO. Quando presente, a Subida só fica agendada. */
   scheduledFor?: string;
 }
 
@@ -224,6 +254,12 @@ export interface HarnessApi {
   /** Pede ao agente redator o roteiro de teste do cliente e o marca como enviado. */
   sendTestScript(taskId: string): Promise<void>;
   recordClientValidation(taskId: string, result: 'approved' | 'rejected'): Promise<void>;
+  /** Guarda o de acordo para produção, com a evidência, e o escreve como comentário no card. */
+  recordConsent(input: ConsentInput): Promise<void>;
+  /** Monta a Subida para produção: uma branch de release por repositório, com só os commits destas tarefas. */
+  createRelease(input: ReleaseInput): Promise<Release>;
+  /** Desiste de uma Subida que ainda não entrou: agendada, em conflito ou que falhou. */
+  cancelRelease(releaseId: string): Promise<void>;
 
   runPipeline(input: RunPipelineInput): Promise<PipelineRun>;
   /** Guarda os nomes simples e os ambientes que a pessoa deu às etapas de uma pipeline. */
@@ -243,6 +279,12 @@ export interface HarnessApi {
   testConnection(id: ConnectableId): Promise<void>;
   /** Procura de novo os repositórios neste computador. */
   findRepositories(): Promise<void>;
+  /**
+   * Clona do Azure os repositórios dos sistemas que ainda não estão neste
+   * computador (ou só os indicados), na pasta dos repositórios, e já os liga
+   * aos sistemas. Diz o que clonou e o que não deu, com o motivo.
+   */
+  cloneRepositories(repositoryIds?: string[]): Promise<ClonedRepositories>;
   /**
    * Anota o que o Azure e a IA responderam, sem segredos e com as palavras
    * trocadas por x e 9, e abre a pasta. Só no app de computador.
@@ -275,6 +317,12 @@ export interface HarnessApi {
   /** Põe a IA para ler o pedido da tarefa comparando com o código. Volta na hora; o resultado aparece na tarefa. */
   prevalidateTask(taskId: string): Promise<void>;
   cancelPrevalidation(taskId: string): Promise<void>;
+  /** "Validar com IA": a IA segue o cenário da tarefa pelo código, só lendo, e diz se ele acontece. */
+  validateWithAi(taskId: string): Promise<void>;
+  /** "Pode iniciar": a IA corrige numa branch fix/ nova, o app grava, envia e abre o pull request ligado ao card. */
+  startFix(taskId: string): Promise<void>;
+  /** Para o agente que está trabalhando na tarefa. */
+  stopAgentWork(taskId: string, work: 'reproduction' | 'fix'): Promise<void>;
   /** O que a pessoa diz sobre um achado. Uma correção ou uma resposta vira nota; `null` volta atrás. */
   judgeFinding(taskId: string, findingId: string, verdict: FindingVerdict | null): Promise<void>;
   saveNote(input: NoteInput): Promise<BrainNote>;

@@ -1,8 +1,11 @@
 import type { Snapshot } from '../api';
 import type {
+  Release,
+  ReleaseConsent,
   AiUsage,
   AppProblem,
   AzureProject,
+  Pipeline,
   BrainNote,
   CardCategory,
   CardInfo,
@@ -56,7 +59,7 @@ export const STATE_VERSION = 5;
 
 /** O que fica guardado de uma conexão: nunca um segredo, só o que a tela mostra sobre ela. */
 export interface KeptConnection {
-  id: Extract<ConnectionId, 'azure' | 'copilot' | 'calendar' | 'folders'>;
+  id: Extract<ConnectionId, 'azure' | 'copilot' | 'bedrock' | 'calendar' | 'folders'>;
   connected: boolean;
   account?: string;
   method?: ConnectionMethod;
@@ -89,6 +92,10 @@ export interface PersistedState {
   aiUsage: { month: string; used: number; automatic?: AiUsage['automatic'] };
   /** A tarefa atual. Guardada para que um período cortado pelo app fechando termine onde foi visto por último. */
   focus?: Focus;
+  /** As pipelines do Azure que o app achou, com os nomes e ambientes que a pessoa deu aos stages. */
+  pipelines?: Pipeline[];
+  /** As Subidas para produção: as que estão andando e as últimas que terminaram. */
+  releases?: Release[];
   /** A tarefa de que a pessoa se afastou. */
   /**
    * Chaves que uma versão mais nova do app escreveu e que esta não conhece. Elas
@@ -533,8 +540,8 @@ function azureProject(value: unknown): AzureProject[] {
   ];
 }
 
-const METHODS: readonly ConnectionMethod[] = ['az', 'pat', 'gh', 'device', 'token', 'github', 'm365', 'm365-code'];
-const KEPT_CONNECTIONS = ['azure', 'copilot', 'calendar', 'folders'] as const;
+const METHODS: readonly ConnectionMethod[] = ['az', 'pat', 'gh', 'device', 'token', 'github', 'm365', 'm365-code', 'aws-profile', 'aws-keys', 'aws-api-key'];
+const KEPT_CONNECTIONS = ['azure', 'copilot', 'bedrock', 'calendar', 'folders'] as const;
 
 function keptConnection(value: unknown): KeptConnection[] {
   if (!isRecord(value)) return [];
@@ -609,8 +616,25 @@ function task(entry: unknown): Task[] {
       prevalidation: prevalidation(entry['prevalidation']),
       origin: origin(entry['origin']),
       board: cardSync(entry['board']),
+      consent: consent(entry['consent']),
     } satisfies Task),
   ];
+}
+
+function consent(value: unknown): ReleaseConsent | undefined {
+  if (!isRecord(value) || (value['kind'] !== 'client' && value['kind'] !== 'developer') || typeof value['evidence'] !== 'string') return undefined;
+  return compact({
+    kind: value['kind'] as ReleaseConsent['kind'],
+    by: text(value['by']),
+    evidence: value['evidence'],
+    at: text(value['at'], new Date(0).toISOString()),
+    commentId: typeof value['commentId'] === 'number' ? value['commentId'] : undefined,
+  });
+}
+
+function release(value: unknown): Release[] {
+  if (!isRecord(value) || typeof value['id'] !== 'string' || typeof value['status'] !== 'string' || !Array.isArray(value['taskIds'])) return [];
+  return [{ ...(value as unknown as Release), branches: Array.isArray(value['branches']) ? (value['branches'] as Release['branches']) : [] }];
 }
 
 function settings(value: unknown): Settings {
@@ -705,6 +729,8 @@ const KNOWN_KEYS = new Set([
   'connections',
   'aiUsage',
   'focus',
+  'pipelines',
+  'releases',
   // Da 0.7.0 à 0.8.0 ficava guardada uma tarefa que a pessoa pausou; não existe mais pausa: ela é lida e deixada de fora.
   'paused',
 ]);
@@ -746,6 +772,15 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
       ? compact({ month: text(usage['month']), used: number(usage['used']) ?? 0, automatic: automaticUsage(usage['automatic']) })
       : { month: '', used: 0 },
     ...present('focus', focus(raw['focus'], taskIds)),
+    ...present(
+      'pipelines',
+      nonEmpty(
+        list(raw['pipelines']).filter(
+          (entry): entry is Pipeline => isRecord(entry) && typeof entry['id'] === 'string' && typeof entry['azureId'] === 'number' && Array.isArray(entry['stages']),
+        ),
+      ),
+    ),
+    ...present('releases', nonEmpty(list(raw['releases']).flatMap(release))),
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
 }
@@ -768,6 +803,7 @@ function automaticUsage(value: unknown): AiUsage['automatic'] {
 /** Enquanto as conexões não existem, é isto que o app diz sobre cada uma delas. */
 export const LOCAL_CONNECTIONS: Connection[] = [
   { id: 'copilot', status: 'unavailable', detail: '' },
+  { id: 'bedrock', status: 'unavailable', detail: '' },
   { id: 'azure', status: 'unavailable', detail: '' },
   { id: 'calendar', status: 'unavailable', detail: '' },
   { id: 'folders', status: 'unavailable', detail: '' },
@@ -813,7 +849,8 @@ export function toSnapshot(
     tasks: state.tasks,
     inbox: state.inbox,
     pending: state.pending,
-    pipelines: [],
+    pipelines: state.pipelines ?? [],
+    releases: state.releases ?? [],
     runs: [],
     agentActivity: [],
     aiUsage: compact({
@@ -856,7 +893,7 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     brainStats: statsOf(snapshot.brain),
     azureProjects: snapshot.azureProjects,
     connections: snapshot.connections.flatMap((connection): KeptConnection[] =>
-      connection.id === 'azure' || connection.id === 'copilot' || connection.id === 'calendar' || connection.id === 'folders'
+      connection.id === 'azure' || connection.id === 'copilot' || connection.id === 'bedrock' || connection.id === 'calendar' || connection.id === 'folders'
         ? connection.status === 'unavailable'
           ? []
           : [
@@ -874,5 +911,8 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     ),
     aiUsage: compact({ month: monthOf(now), used: snapshot.aiUsage.used, automatic: snapshot.aiUsage.automatic }),
     ...present('focus', snapshot.focus),
+    ...present('pipelines', nonEmpty(snapshot.pipelines.filter((pipeline) => pipeline.azureId !== undefined))),
+    // As que terminaram há tempo saem do arquivo: ficam as 20 mais novas.
+    ...present('releases', nonEmpty((snapshot.releases ?? []).slice(0, 20))),
   };
 }

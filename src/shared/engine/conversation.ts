@@ -18,6 +18,7 @@ import {
 } from '../state/conversation';
 import type { ChangeContext } from '../state/transitions';
 import type { Services } from './services';
+import { aiOf } from './ai';
 
 /**
  * A Conversa, do jeito que as telas a usam. A pessoa abre; o app faz uma
@@ -67,8 +68,8 @@ export function conversationActions(host: ConversationHost): ConversationActions
   let reading: Promise<void> | null = null;
   let stopReading: AbortController | null = null;
 
-  /** O GitHub Copilot está conectado, responde, e o serviço sabe ler uma Conversa. */
-  const aiReady = (snapshot: Snapshot): boolean => Boolean(services.ai?.interpretAnswer) && snapshot.features.organize && !aiPaused(snapshot);
+  /** A IA em uso está conectada, responde, e o serviço sabe ler uma Conversa. */
+  const aiReady = (snapshot: Snapshot): boolean => Boolean(aiOf(services, snapshot)?.service.interpretAnswer) && snapshot.features.organize && !aiPaused(snapshot);
 
   /** Põe uma resposta na fila da IA; false quando não há IA para lê-la. */
   function readWithAi(turnId: string): boolean {
@@ -96,7 +97,8 @@ export function conversationActions(host: ConversationHost): ConversationActions
     const before = read();
     const conversation = before.conversation;
     const turn = conversation?.turns.find((each) => each.id === turnId);
-    if (!conversation || conversation.endedAt || !turn?.answer || !services.ai?.interpretAnswer) return;
+    const ai = aiOf(services, before)?.service;
+    if (!conversation || conversation.endedAt || !turn?.answer || !ai?.interpretAnswer) return;
     write(setReading(before, turnId, 'reading'));
     // O que as regras já fizeram com esta resposta, para a IA não fazer de novo.
     const done = conversation.changes.filter((change) => change.turnId === turnId && change.state === 'applied').map((change) => JSON.stringify(change.update));
@@ -104,7 +106,7 @@ export function conversationActions(host: ConversationHost): ConversationActions
     stopReading = controller;
     try {
       const input = conversationInputOf(read(), turn, new Date(host.context().now), done);
-      const answered = await services.ai.interpretAnswer(input, AbortSignal.any([controller.signal, AbortSignal.timeout(READING_MS)]));
+      const answered = await ai.interpretAnswer(input, AbortSignal.any([controller.signal, AbortSignal.timeout(READING_MS)]));
       const context = host.context();
       let latest = read();
       // Os créditos contam no mês e na Conversa, nunca no dia do Automático.

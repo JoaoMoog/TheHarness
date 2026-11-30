@@ -1,0 +1,210 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { Snapshot } from '@shared/api';
+import type { Task } from '@shared/domain';
+import { migrate, toPersisted, toSnapshot } from '@shared/engine/persisted';
+import { promotionActions } from '@shared/engine/promotion';
+import { releaseActions } from '@shared/engine/release';
+import type { Services } from '@shared/engine/services';
+import { consentCommentText, releaseCandidates, releaseName } from '@shared/rules/release';
+import { nextAction } from '@shared/rules/route';
+import { createFakeServices } from '@shared/sample/fake-services';
+import { buildSampleSnapshot } from '@shared/sample/snapshot';
+import { t } from '@shared/textos';
+
+const NOW = new Date(2026, 10, 25, 9, 30);
+const ORG = 'https://dev.azure.com/empresa';
+
+/** A tarefa 4521 no ar em homologação, esperando produção, sem de acordo ainda. */
+function inHomologation(snapshot: Snapshot): Snapshot {
+  return {
+    ...snapshot,
+    releases: [],
+    tasks: snapshot.tasks.map((task) =>
+      task.id === 't-4521'
+        ? {
+            ...task,
+            stage: 'homologation' as const,
+            clientValidation: 'waiting' as const,
+            consent: undefined,
+            repositories: [{ repositoryId: 'portal-api', branch: 'fix/4521-20261125', unsentChanges: 0, changedFiles: 2 }],
+            promotions: { dev: { status: 'live' as const }, hml: { status: 'live' as const }, prod: { status: 'not-started' as const } },
+          }
+        : task,
+    ),
+  };
+}
+
+function host(services: Services, start: Snapshot = inHomologation(buildSampleSnapshot(NOW))) {
+  let snapshot = start;
+  let clock = NOW;
+  const base = {
+    read: () => snapshot,
+    write: (next: Snapshot) => {
+      snapshot = next;
+    },
+    context: () => ({ now: clock.toISOString(), newId: (prefix: string) => `${prefix}-new` }),
+    services,
+  };
+  const promotion = promotionActions(base);
+  const actions = releaseActions({ ...base, refreshRun: promotion.refreshRun });
+  return {
+    actions,
+    promotion,
+    get: () => snapshot,
+    task: (id = 't-4521'): Task => snapshot.tasks.find((task) => task.id === id)!,
+    release: () => snapshot.releases[0]!,
+    at: (when: Date) => {
+      clock = when;
+    },
+  };
+}
+
+const fakes = (extra: Partial<Parameters<typeof createFakeServices>[0]> = {}): Services =>
+  createFakeServices({ delayMs: 0, projects: () => buildSampleSnapshot(NOW).azureProjects, ...extra });
+
+const CLIENT = { taskId: 't-4521', kind: 'client' as const, by: 'Marina Duarte', evidence: '[10:42] Marina Duarte: testei em homologação, pode subir <hoje>.' };
+
+describe('o de acordo para produção', () => {
+  it('do cliente: fica na tarefa e vira um comentário no card, com a conversa do Teams', async () => {
+    const services = fakes();
+    const comment = vi.spyOn(services.azure!, 'saveComment');
+    const app = host(services);
+    expect(releaseCandidates(app.get()).find((each) => each.task.id === 't-4521')?.blocked).toBe('needs-consent');
+
+    await app.actions.recordConsent(CLIENT);
+    expect(app.task()).toMatchObject({ consent: { kind: 'client', by: 'Marina Duarte', commentId: expect.any(Number) }, clientValidation: 'approved', stage: 'ready' });
+    const [org, , cardId, text] = comment.mock.calls[0]!;
+    expect([org, cardId]).toEqual([ORG, 4521]);
+    expect(text).toContain('De acordo do cliente para produção');
+    expect(text).toContain('pode subir &lt;hoje&gt;');
+    expect(releaseCandidates(app.get()).find((each) => each.task.id === 't-4521')?.blocked).toBeUndefined();
+  });
+
+  it('do dev: uma autorização com o motivo, sem mudar o que o cliente disse', async () => {
+    const app = host(fakes());
+    await app.actions.recordConsent({ taskId: 't-4521', kind: 'developer', by: 'João', evidence: 'Correção urgente combinada com o gestor.' });
+    expect(app.task()).toMatchObject({ consent: { kind: 'developer', by: 'João' }, clientValidation: 'waiting' });
+    expect(app.task().history[0]?.text).toBe(t.releaseWork.history.consent('developer', 'João'));
+  });
+
+  it('sem quem deu ou sem evidência, não vale', async () => {
+    const app = host(fakes());
+    await expect(app.actions.recordConsent({ ...CLIENT, evidence: '  ' })).rejects.toThrow();
+    await expect(app.actions.recordConsent({ ...CLIENT, by: '' })).rejects.toThrow();
+    expect(app.task().consent).toBeUndefined();
+  });
+
+  it('o comentário nunca leva um segredo colado junto', () => {
+    const text = consentCommentText({ kind: 'client', by: 'Marina', evidence: 'ok, pode subir. token: ghp_abcdefghijklmnopqrstuvwxyz0123456789' }, t.releaseWork.comment);
+    expect(text).not.toContain('ghp_abcdefghijklmnopqrstuvwxyz0123456789');
+  });
+});
+
+describe('a Subida para produção', () => {
+  it('monta a branch de release com só os commits da tarefa, abre o pull request e publica com o fluxo completo', async () => {
+    const services = fakes();
+    const build = vi.spyOn(services.repos!, 'buildRelease');
+    const created = vi.spyOn(services.azure!, 'createPullRequest');
+    const run = vi.spyOn(services.azure!, 'runPipeline');
+    const app = host(services);
+    await app.promotion.findPipelines();
+    await expect(app.actions.createRelease({ taskIds: ['t-4521'] })).rejects.toThrow(/needs-consent/);
+    await app.actions.recordConsent(CLIENT);
+
+    const release = await app.actions.createRelease({ taskIds: ['t-4521'] });
+    expect(release).toMatchObject({ name: 'release/2026-11-25-0930', status: 'preparing' });
+    await app.actions.settled();
+    expect(build).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'release/2026-11-25-0930', prod: 'main', hml: 'homologation', tasks: [{ taskId: 't-4521', branch: 'fix/4521-20261125' }] }),
+    );
+    expect(created).toHaveBeenCalledWith(ORG, 'Pagamentos MM', 'portal-api', expect.objectContaining({ source: 'release/2026-11-25-0930', target: 'main', workItemIds: [4521], autoComplete: true }));
+    expect(app.release()).toMatchObject({ status: 'pr-open', branches: [{ repository: 'portal-api', leftOut: [expect.anything()], pullRequest: { id: expect.any(Number) } }] });
+    expect(app.release().branches[0]?.picked[0]?.commits).toHaveLength(2);
+    expect(app.task().promotions.prod.status).toBe('pr-open');
+    // Numa Subida, ela não entra em outra.
+    expect(releaseCandidates(app.get()).find((each) => each.task.id === 't-4521')?.blocked).toBe('in-release');
+
+    // O pull request entrou: a pipeline roda build e testes até produção, sem os deploys de dev e homologação.
+    await app.actions.tick();
+    expect(run).toHaveBeenCalledWith(ORG, 'Pagamentos MM', expect.any(Number), { branch: 'main', stagesToSkip: ['DeployDev', 'DeployHml'] });
+    expect(app.release().status).toBe('pipeline-running');
+    await app.actions.tick();
+    await app.actions.tick();
+    expect(app.release().status).toBe('live');
+    expect(app.task()).toMatchObject({ stage: 'done', promotions: { prod: { status: 'live' } } });
+    expect(nextAction(app.task())).toEqual({ kind: 'none' });
+  });
+
+  it('agendada, só começa na hora marcada', async () => {
+    const services = fakes();
+    const build = vi.spyOn(services.repos!, 'buildRelease');
+    const app = host(services);
+    await app.actions.recordConsent(CLIENT);
+    const tonight = new Date(2026, 10, 25, 20, 0);
+    const release = await app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: tonight.toISOString() });
+    expect(release).toMatchObject({ name: 'release/2026-11-25-2000', status: 'scheduled' });
+    expect(app.task().promotions.prod).toMatchObject({ status: 'scheduled', scheduledFor: tonight.toISOString() });
+    await app.actions.tick();
+    expect(build).not.toHaveBeenCalled();
+    app.at(new Date(2026, 10, 25, 20, 1));
+    await app.actions.tick();
+    expect(build).toHaveBeenCalledOnce();
+    expect(app.release().status).toBe('pr-open');
+  });
+
+  it('um commit que não entra limpo para tudo: nada sobe, e dá para cancelar e tentar sem ela', async () => {
+    const services = fakes({ releaseConflictOn: 't-4521' });
+    const created = vi.spyOn(services.azure!, 'createPullRequest');
+    const app = host(services);
+    await app.actions.recordConsent(CLIENT);
+    await app.actions.createRelease({ taskIds: ['t-4521'] });
+    await app.actions.settled();
+    expect(created).not.toHaveBeenCalled();
+    expect(app.release()).toMatchObject({ status: 'conflict', branches: [{ conflict: { taskId: 't-4521', files: ['src/Pagamentos/Boleto.cs'] } }] });
+    expect(app.release().problem).toContain('Boleto.cs');
+    expect(releaseCandidates(app.get()).find((each) => each.task.id === 't-4521')?.blocked).toBe('in-release');
+
+    await app.actions.cancelRelease(app.release().id);
+    expect(app.release().status).toBe('canceled');
+    expect(app.task().promotions.prod.status).toBe('not-started');
+    expect(releaseCandidates(app.get()).find((each) => each.task.id === 't-4521')?.blocked).toBeUndefined();
+  });
+
+  it('um pull request abandonado para a Subida', async () => {
+    const app = host(fakes({ pullRequestStatus: 'abandoned' }));
+    await app.actions.recordConsent(CLIENT);
+    await app.actions.createRelease({ taskIds: ['t-4521'] });
+    await app.actions.settled();
+    await app.actions.tick();
+    expect(app.release()).toMatchObject({ status: 'failed', problem: t.promotionWork.abandoned });
+    expect(app.task().promotions.prod.status).toBe('not-started');
+  });
+
+  it('sem o Git, a Subida não começa', async () => {
+    const services = fakes();
+    delete (services.repos as { buildRelease?: unknown }).buildRelease;
+    const app = host(services);
+    await app.actions.recordConsent(CLIENT);
+    await expect(app.actions.createRelease({ taskIds: ['t-4521'] })).rejects.toThrow();
+  });
+
+  it('o nome da branch é a hora local, e dois na mesma hora não se confundem', async () => {
+    expect(releaseName(new Date(2026, 0, 5, 7, 3))).toBe('release/2026-01-05-0703');
+    const app = host(fakes());
+    await app.actions.recordConsent(CLIENT);
+    const first = await app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: new Date(2026, 10, 26, 8, 0).toISOString() });
+    await app.actions.cancelRelease(first.id);
+    const second = await app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: new Date(2026, 10, 26, 8, 0).toISOString() });
+    expect(second.name).toBe('release/2026-11-26-0800-2');
+  });
+
+  it('a Subida e o de acordo ficam guardados no arquivo de dados', async () => {
+    const app = host(fakes());
+    await app.actions.recordConsent(CLIENT);
+    await app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: new Date(2026, 10, 26, 8, 0).toISOString() });
+    const kept = migrate(JSON.parse(JSON.stringify(toPersisted({ ...app.get(), isSampleData: false }, NOW))));
+    const back = toSnapshot(kept, [], new Set(), NOW);
+    expect(back.releases).toEqual(app.get().releases);
+    expect(back.tasks.find((task) => task.id === 't-4521')?.consent).toEqual(app.task().consent);
+  });
+});

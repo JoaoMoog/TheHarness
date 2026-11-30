@@ -141,6 +141,191 @@ tarefas, no instalador e ao lado do relógio.
 6. **Me conte** se ele criou tarefas demais ou de menos, se alguma pergunta de
    volta não fez sentido, e o que achou da voz.
 
+## AWS Bedrock
+
+**O Claude, pela conta da AWS da empresa, como IA do app.** Ele faz tudo o que
+o GitHub Copilot faz: escreve a tarefa a partir de um pedido, pré-valida lendo
+o código (só lendo) e entende as respostas da Conversa. Você pode usar só o
+Copilot, só o Bedrock, ou os dois.
+
+- **Conectar.** Em Conexões, no cartão **AWS Bedrock**: a região (us-east-1,
+  sa-east-1…), o perfil do AWS CLI (opcional, inclusive de login único: rode
+  `aws sso login --profile nome` antes) ou uma chave do Bedrock (opcional, fica
+  cifrada), e o modelo. **Conectar** faz uma pergunta minúscula para conferir.
+- **Como o app entra na AWS**, nesta ordem: a chave do Bedrock; as chaves de
+  acesso do IAM (em Administração, cifradas); o perfil escolhido; e, sem nada
+  disso, o que a AWS já usa neste computador.
+- **O modelo.** O padrão é `anthropic.claude-opus-5-5`. Se a conta ainda não tem
+  acesso a ele, use `anthropic.claude-sonnet-5`, liberado para toda conta. A
+  conta precisa da permissão `bedrock-mantle:CreateInference`.
+- **As duas conectadas.** O app usa uma só: o Copilot, a não ser que você
+  clique em **Usar esta IA** no cartão do Bedrock (ou escolha em Administração,
+  `IA_PROVEDOR`). Se a escolhida cair, a outra continua.
+- **Os créditos** seguem a mesma conta (1 crédito = US$ 0,01), estimados pelo
+  preço de cada modelo. O limite por pré-validação e o limite do dia valem
+  igual.
+- **O que vai para a AWS** é o mesmo que vai para o Copilot. A pré-validação
+  usa as mesmas três ferramentas de leitura (ver, buscar, listar), presas aos
+  repositórios da tarefa. Os pedidos passam pelo proxy e pelos certificados do
+  Windows, como os do Azure.
+
+### Roteiro de teste do Bedrock
+
+1. Em Conexões, no cartão **AWS Bedrock**, preencha a região e o perfil (ou a
+   chave) e clique em **Conectar**. Deve aparecer "Conectado", com o modelo e
+   a região.
+2. **Testar IA.** Se der "não pode usar este modelo", troque para
+   `anthropic.claude-sonnet-5` e conecte de novo.
+3. Com o Copilot também conectado, **Usar esta IA** no Bedrock. Pré-valide uma
+   tarefa e confira o resultado.
+4. **Me conte** quanto tempo a pré-validação levou e quantos créditos gastou,
+   comparado ao Copilot.
+
+## Subida para desenvolvimento e homologação
+
+Depois que a tarefa tem código numa branch (por exemplo, pelo "Pode iniciar"),
+o próximo passo dela passa a ser subir. Tudo pelo Azure DevOps, sem a pessoa
+abrir o Azure:
+
+- **Desenvolvimento:** o app abre um pull request da branch da tarefa para a
+  branch de dev, ligado ao card e com o **juntar sozinho** ligado: ele entra
+  assim que as regras do repositório (aprovação, build) deixarem. Juntado, o app
+  roda a pipeline na branch de dev **só com o build e o deploy em dev** (os
+  testes e os outros ambientes ficam pulados).
+- **Homologação:** o mesmo para a branch de homologação, e a pipeline roda **o
+  fluxo todo** até o deploy em homologação, testes inclusive. Depois, "O
+  cliente aprovou" ou "Pediu ajustes" na tarefa.
+- **Produção** sobe pela Subida (release), com o de acordo do cliente e só os
+  commits da tarefa: veja abaixo.
+- **Agendar:** uma subida agendada começa sozinha na hora marcada.
+- **Sozinho:** a cada minuto o app confere os pull requests e as execuções; a
+  tarefa mostra em que pé está, e o histórico conta cada passo. A cada seis
+  horas ele procura as pipelines dos sistemas de novo.
+- **O que o app adivinha, e você pode corrigir:** as branches de cada ambiente
+  (develop/dev, homolog/hml/staging, main/master), em Conexões, no sistema; e o
+  que cada stage da pipeline YAML faz (build, teste, deploy em qual ambiente),
+  pelo nome, em Pipelines.
+
+### Roteiro de teste da subida
+
+1. Abra Conexões › o sistema: confira as branches de Desenvolvimento,
+   Homologação e Produção que o app achou.
+2. Abra Pipelines: confira se cada stage está com o ambiente certo.
+3. Numa tarefa com uma correção, clique em **Subir para Desenvolvimento**.
+   Confira o pull request no Azure (com o juntar sozinho ligado) e aprove.
+4. Em até um minuto depois de juntar, a pipeline deve começar só com o build e
+   o deploy em dev, e a tarefa ficar "No ar" quando terminar.
+5. **Me conte** os nomes dos stages das pipelines de vocês e se algum foi
+   adivinhado errado.
+
+## Subida para produção (release seletivo)
+
+Produção nunca recebe homologação inteira: só as tarefas que você escolhe, cada
+uma com um de acordo registrado. Em **Subidas**:
+
+- **De acordo:** em cada tarefa no ar em homologação, **Registrar de acordo**.
+  Ou o cliente, colando a conversa do Teams em que ele aprova; ou você mesmo
+  autoriza, dizendo por quê (uma correção urgente, por exemplo). O de acordo
+  fica na tarefa e vira um **comentário no card**, com quem deu e a evidência
+  (segredos colados junto são tirados).
+- **Montar a Subida:** marque as tarefas e clique em **Montar Subida**. Para
+  cada repositório, o app cria `release/AAAA-MM-DD-HHmm` **a partir da branch
+  de produção**, numa pasta à parte (o seu clone não muda), e leva **só os
+  commits de cada tarefa**, um por um (cherry-pick). Os commits de uma tarefa
+  são os da linha da própria branch desde que ela saiu da base; o que entrou
+  nela por um merge de outra branch não conta, e o que já está em produção é
+  pulado.
+- **O que fica de fora:** a Subida diz quantos commits de homologação ficam de
+  fora (de outras tarefas) e quais são, em **Ver os commits**.
+- **Conflito:** se um commit não entra limpo sobre produção (por exemplo, ele
+  depende de outra tarefa que ainda não subiu), nada é enviado: a Subida diz a
+  tarefa, o commit e os arquivos. Cancele e monte sem ela.
+- **Pull request e pipeline:** o app abre o pull request da release para
+  produção, ligado a todos os cards, com o juntar sozinho. Juntado, a pipeline
+  roda o fluxo todo (build e testes) até o deploy em produção, sem os deploys
+  de dev e homologação. No ar, a tarefa vai para Concluída.
+- **Agendar:** "Marcar para depois" monta a Subida sozinha na hora marcada (por
+  exemplo, à noite), com produção como estiver naquela hora.
+- **Revisor de subida:** a aba Agentes mostra o que ele separou em cada Subida.
+
+### Roteiro de teste da Subida
+
+1. Numa tarefa no ar em homologação, abra Subidas e clique em **Registrar de
+   acordo**. Cole uma mensagem do Teams e confira o comentário no card.
+2. Marque a tarefa e clique em **Montar Subida** › **Montar agora**.
+3. No Azure, confira a branch `release/...`: ela deve ter produção mais só os
+   commits da tarefa. Confira a lista do que ficou de fora em **Ver os
+   commits**.
+4. Aprove o pull request para produção. Em até um minuto depois de juntar, a
+   pipeline deve rodar até o deploy em produção.
+5. **Me conte** se algum commit que era da tarefa ficou de fora, ou se entrou
+   algum que não era.
+
+## Agentes da tarefa: "Validar com IA" e "Pode iniciar"
+
+Na tela da tarefa, abaixo da pré-validação, ficam os dois agentes que vêm
+depois dela. A aba **Agentes** mostra todos, o que cada um faz e o que fizeram
+por último.
+
+- **Validar com IA.** A IA segue o cenário da tarefa pelo código, só lendo, e
+  diz se ele acontece ("O cenário acontece no código", "O código já faz o que a
+  tarefa pede" ou "Falta informação"), os passos para ver acontecer e onde, no
+  código, ele acontece.
+- **Pode iniciar.** O app cria a branch `fix/<card>-<AAAAMMDD>` a partir da
+  branch de origem de cada repositório, como está no servidor, numa pasta à
+  parte (um worktree do Git em `correcoes`, dentro da pasta `dados` do app): o clone da
+  pessoa e o que ela tem aberto nele não mudam. A IA corrige ali, só com
+  ferramentas para ler e mudar arquivos dentro dessa pasta (nada de rodar
+  comandos). O app grava um commit `#<card> <título>`, envia a branch e abre o
+  pull request para a branch de dev do repositório, ligado ao card. Você revisa
+  e aprova no Azure DevOps: o app nunca aprova nem junta.
+- **Só o que precisa.** A correção mexe nos repositórios que a pré-validação e
+  a validação citaram; um repositório em que nada mudou fica sem branch e sem
+  pull request. Se a IA não mudar nada, o porquê dela fica na tarefa.
+- **Os dois funcionam com o Copilot e com o Bedrock.** O teto de créditos da
+  correção é três vezes o da pré-validação (`COPILOT_LIMITE_CREDITOS`).
+- **Envio.** Com o token do Azure DevOps (`AZURE_DEVOPS_PAT`) no cabeçalho;
+  sem ele, com o login que o Git do computador já usa (o Git Credential Manager
+  do Git para Windows).
+
+### Roteiro de teste dos agentes
+
+1. Numa tarefa pré-validada de um sistema com a IA liberada, clique em
+   **Validar com IA**. Confira se o veredito, os passos e os arquivos fazem
+   sentido.
+2. Clique em **Pode iniciar**. Deve aparecer a branch, quantos arquivos
+   mudaram e **Abrir o pull request**. Abra e confira o diff e o card ligado.
+3. Confira que o seu clone continua na branch em que estava, com o que você
+   tinha aberto.
+4. **Me conte** quanto tempo e quantos créditos cada um gastou, e se a
+   correção fez só o que a tarefa pedia.
+
+## Clonar repositórios do Azure
+
+Os repositórios dos seus sistemas que ainda não estão no computador aparecem
+em Conexões › **Pastas do computador** com "Falta clonar". Um botão clona todos
+os que faltam, ou um só pelo **Clonar** ao lado dele. Cada clone já fica ligado
+ao sistema, sem procurar de novo.
+
+- **Onde.** Na pasta de `PASTA_REPOSITORIOS`. Sem ela, no primeiro lugar de
+  sempre que existe (`source\repos`, `C:\src`, `D:\repos`...); essa pasta
+  passa a ser a dos repositórios. Uma pasta com o mesmo nome que já é o
+  repositório só é reconhecida; uma que é outra coisa fica intacta, e o clone
+  vai para `<pasta>\<projeto>\<nome>`.
+- **Como.** Com o Git do computador, usando o mesmo token do Azure DevOps
+  (`AZURE_DEVOPS_PAT`, no cabeçalho, nunca na URL nem no `.git/config`) e o
+  proxy de `HTTPS_PROXY`. Sem o Git, o app diz isso uma vez e não tenta os
+  outros.
+
+### Roteiro de teste do clone
+
+1. Em Conexões › Azure DevOps, **Conectar** e marque um projeto cujo código
+   você ainda não tem.
+2. Em **Pastas do computador**, clique em **Clonar os N que faltam**. Deve
+   aparecer "Clonei N repositórios." e o repositório com a branch dele.
+3. **Me conte** se a pasta escolhida foi a esperada, e o erro exato se algum
+   não clonou.
+
 ## Automático (0.5.0)
 
 Com o **Automático** ligado (Ajustes → Geral, ou **Ligar o Automático** no

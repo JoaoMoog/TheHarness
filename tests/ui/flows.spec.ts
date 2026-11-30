@@ -353,15 +353,19 @@ test.describe('subidas', () => {
     await expect(page.getByRole('status')).toContainText('Subida marcada para 15/01 09:30.');
   });
 
-  test('produção é recusada até o cliente aprovar em homologação', async ({ page }) => {
-    await page.goto('/#subidas');
-    const booked = page.getByRole('listitem').filter({ hasText: 'Extrato em PDF' });
-    await booked.getByRole('button', { name: 'Subir agora' }).click();
+  test('produção pede o de acordo do cliente, colado do Teams, e o registra no card', async ({ page }) => {
+    await page.goto('/#tarefa-4467');
+    await expect(page.getByText('Falta o de acordo do cliente, ou a sua autorização, para subir para produção.')).toBeVisible();
+    await page.getByRole('button', { name: 'Registrar de acordo' }).click();
 
-    const dialog = page.getByRole('dialog', { name: 'Subir para Produção' });
-    await expect(dialog.getByText('O cliente ainda não aprovou em homologação.')).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Abrir Pull Request' })).toBeDisabled();
-    await expect(dialog.getByText('Resolva os itens em vermelho para poder subir.')).toBeVisible();
+    const dialog = page.getByRole('dialog', { name: 'De acordo para produção' });
+    await expect(dialog.getByRole('button', { name: 'Registrar' })).toBeDisabled();
+    await dialog.getByLabel('Nome do cliente').fill('Marina Duarte');
+    await dialog.getByLabel('Cole a conversa do Teams').fill('[10:42] Marina Duarte: testei o extrato em homologação, pode subir.');
+    await dialog.getByRole('button', { name: 'Registrar' }).click();
+
+    await expect(page.getByRole('status')).toContainText('De acordo registrado no card.');
+    await expect(page.getByText('Pronta para produção, com o de acordo de Marina Duarte.')).toBeVisible();
   });
 
   test('uma branch que leva mudanças de outra pessoa é apontada na tarefa', async ({ page }) => {
@@ -369,13 +373,30 @@ test.describe('subidas', () => {
     await expect(page.getByText('Esta branch contém 3 alterações de outra tarefa (de Rafael Nunes).')).toBeVisible();
   });
 
-  test('a resposta do cliente leva a tarefa para "pronta para produção"', async ({ page }) => {
-    await page.goto('/#tarefa-4467');
-    await page.getByRole('button', { name: 'Cliente aprovou' }).click();
+  test('a Subida leva só as tarefas com de acordo, numa branch de release, e diz o que fica de fora', async ({ page }) => {
+    await page.goto('/#subidas');
+    const pick = page.getByRole('checkbox', { name: 'Incluir “Extrato em PDF”' });
+    await expect(pick).toBeDisabled();
+    await page.getByRole('listitem').filter({ has: pick }).getByRole('button', { name: 'Registrar de acordo' }).click();
+    const consent = page.getByRole('dialog', { name: 'De acordo para produção' });
+    await consent.getByText('Eu autorizo').click();
+    await consent.getByLabel('Seu nome').fill('João');
+    await consent.getByLabel('Por que pode subir').fill('Correção urgente combinada com o gestor.');
+    await consent.getByRole('button', { name: 'Registrar' }).click();
+    await expect(page.getByText('Autorizado por João')).toBeVisible();
 
-    await expect(page.getByRole('status')).toContainText('Aprovação do cliente registrada.');
-    await expect(page.getByRole('list', { name: 'Caminho até produção' })).toContainText('Cliente aprovou');
-    await expect(page.getByRole('button', { name: 'Subir para Produção' })).toBeVisible();
+    await pick.check();
+    await page.getByRole('button', { name: 'Montar Subida com 1 tarefa' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Montar Subida para produção' });
+    await expect(dialog.getByText(/^release\/\d{4}-\d{2}-\d{2}-\d{4}$/)).toBeVisible();
+    await dialog.getByRole('button', { name: 'Montar agora' }).click();
+    await expect(page.getByRole('status')).toContainText('Montando a Subida.');
+
+    const releases = page.getByRole('listitem').filter({ hasText: /^release\// });
+    await expect(releases.first()).toContainText('No ar em produção', { timeout: 30_000 });
+    await expect(releases.first()).toContainText('4 commits sobem. 2 commits de homologação ficam de fora.');
+    await releases.first().getByText('Ver os commits').click();
+    await expect(releases.first()).toContainText('Ajuste no relatório de outra tarefa');
   });
 });
 

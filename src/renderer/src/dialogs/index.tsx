@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useApp } from '@/lib/app';
 import { PromoteDialog, RunDialog } from './delivery';
+import { ConsentDialog, ReleaseDialog } from './release';
 import { AttachDialog, ImageDialog } from './pending';
 import { CaptureDialog } from './requests';
 import { SearchDialog } from './search';
@@ -26,6 +27,10 @@ export function Overlays(): ReactNode {
       return <StartDialog key={overlay.taskId} taskId={overlay.taskId} />;
     case 'promote':
       return <PromoteDialog taskId={overlay.taskId} environment={overlay.environment} />;
+    case 'consent':
+      return <ConsentDialog key={overlay.taskId} taskId={overlay.taskId} />;
+    case 'release':
+      return <ReleaseDialog taskIds={overlay.taskIds} />;
     case 'run':
       return <RunDialog pipelineId={overlay.pipelineId} taskId={overlay.taskId} environment={overlay.environment} />;
     case 'paste-variables':

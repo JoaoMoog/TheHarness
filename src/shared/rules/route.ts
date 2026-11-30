@@ -126,24 +126,46 @@ export type NextAction =
   | { kind: 'write-test-script' }
   | { kind: 'wait-client' }
   | { kind: 'wait'; environment: EnvironmentId }
+  /** Produção sobe pela Subida (release), com o de acordo do cliente. */
+  | { kind: 'release' }
   | { kind: 'none' };
 
-export function nextAction(task: Task): NextAction {
+/**
+ * O que o app sabe fazer nesta versão. Sem o revisor, a revisão é a do pull
+ * request no Azure; sem o redator, o roteiro de teste é da pessoa; com a
+ * Subida, produção é com ela.
+ */
+export interface RouteOptions {
+  review?: boolean;
+  writer?: boolean;
+  releaseForProd?: boolean;
+}
+
+/** As opções do caminho a partir do que está ligado: o exemplo mostra o desenho inteiro, o app o que ele faz. */
+export function routeOptionsOf(features: { review: boolean; writer: boolean; release: boolean }): RouteOptions {
+  return { review: features.review, writer: features.writer, releaseForProd: features.release };
+}
+
+export function nextAction(task: Task, options: RouteOptions = {}): NextAction {
+  const { review = true, writer = true, releaseForProd = false } = options;
   if (task.stage === 'done') return { kind: 'none' };
   if (task.stage === 'todo') return { kind: 'start' };
 
   const count = unsentChanges(task);
   if (count > 0) return { kind: 'send-changes', count };
   if (changedFiles(task) === 0) return { kind: 'code' };
-  if (task.review.status !== 'approved') return { kind: 'request-review' };
+  if (review && task.review.status !== 'approved') return { kind: 'request-review' };
 
   for (const environment of ENVIRONMENT_ORDER) {
     const { status } = task.promotions[environment];
     if (status === 'live') {
-      if (environment === 'hml' && task.clientValidation === 'not-sent') return { kind: 'write-test-script' };
+      // Com a Subida, o de acordo (do cliente ou do dev) é pedido nela.
+      if (environment === 'hml' && releaseForProd) continue;
+      if (environment === 'hml' && task.clientValidation === 'not-sent' && writer) return { kind: 'write-test-script' };
       if (environment === 'hml' && task.clientValidation !== 'approved') return { kind: 'wait-client' };
       continue;
     }
+    if (environment === 'prod' && releaseForProd) return { kind: 'release' };
     if (status === 'not-started' || status === 'scheduled') return { kind: 'promote', environment };
     if (status === 'waiting-pipeline' || status === 'pipeline-failed') return { kind: 'run-pipeline', environment };
     return { kind: 'wait', environment };

@@ -15,6 +15,7 @@ import type { ConnectedActions } from './connected';
 import { meaningFor } from './meaning';
 import { ConnectError, isAbort } from './services';
 import type { OrganizeAnswer, Services } from './services';
+import { aiOf } from './ai';
 
 /**
  * Automático: o que chega vira tarefa sem nenhum clique. Um pedido é lido pela
@@ -80,7 +81,7 @@ export function autoActions(host: AutoHost): AutoActions {
   const requestOf = (inboxId: string): InboxItem | undefined => read().inbox.find((item) => item.id === inboxId);
   const taskOf = (taskId: string): Task | undefined => read().tasks.find((task) => task.id === taskId);
   /** Dá para perguntar à IA agora: há um serviço, o Copilot está conectado e não há nada de errado com ele. */
-  const aiReady = (snapshot: Snapshot): boolean => Boolean(services.ai) && snapshot.features.organize;
+  const aiReady = (snapshot: Snapshot): boolean => Boolean(aiOf(services, snapshot)) && snapshot.features.organize;
 
   /* ------------------------------------------------------- lendo pedidos */
 
@@ -96,18 +97,19 @@ export function autoActions(host: AutoHost): AutoActions {
   ): Promise<{ organized: Organized | null; credits: number; paused?: boolean }> {
     const snapshot = read();
     // O Automático só gasta o que cabe no dia; um clique é a própria pessoa pedindo.
-    if (!services.ai || !aiReady(snapshot) || (automatic && !canAfford(snapshot, ORGANIZE_CREDITS, now()))) return { organized: null, credits: 0 };
+    const ai = aiOf(services, snapshot);
+    if (!ai || !aiReady(snapshot) || (automatic && !canAfford(snapshot, ORGANIZE_CREDITS, now()))) return { organized: null, credits: 0 };
     let answered: OrganizeAnswer;
     try {
       const meaning = await meaningFor(snapshot, services, organizeTextOf(item));
-      answered = await services.ai.organize(organizeInputOf(snapshot, item, now(), meaning), AbortSignal.any([signal, AbortSignal.timeout(ORGANIZE_TIMEOUT_MS)]));
+      answered = await ai.service.organize(organizeInputOf(snapshot, item, now(), meaning), AbortSignal.any([signal, AbortSignal.timeout(ORGANIZE_TIMEOUT_MS)]));
     } catch (error) {
       if (signal.aborted || isAbort(error)) return { organized: null, credits: 0 };
       if (error instanceof ConnectError && CONNECTION_PROBLEMS.has(error.kind)) {
         // A conexão mostra o que está errado; até isso ser consertado, os recursos que precisam dela ficam desligados.
-        const current = connected.connectionOf(read(), 'copilot');
+        const current = connected.connectionOf(read(), ai.id);
         write(
-          connected.patchConnection(read(), 'copilot', {
+          connected.patchConnection(read(), ai.id, {
             status: 'attention',
             account: current?.account,
             detail: current?.detail ?? '',
@@ -213,7 +215,7 @@ export function autoActions(host: AutoHost): AutoActions {
 
   /** Não dá para ler código nenhum: a IA não está conectada, ou os repositórios deste computador não estão. */
   const unreadable = (snapshot: Snapshot): 'ai-off' | 'no-code' | undefined =>
-    !services.ai || !snapshot.features.organize ? 'ai-off' : !snapshot.features.prevalidate ? 'no-code' : undefined;
+    !aiOf(services, snapshot) || !snapshot.features.organize ? 'ai-off' : !snapshot.features.prevalidate ? 'no-code' : undefined;
 
   /**
    * Depois que uma tarefa é criada: o código dela é lido quando nada impede. Um

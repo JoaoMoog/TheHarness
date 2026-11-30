@@ -16,6 +16,8 @@ export type Overlay =
   | { kind: 'image'; image: CapturedImage; caption: string }
   | { kind: 'start'; taskId: string }
   | { kind: 'promote'; taskId: string; environment: EnvironmentId }
+  | { kind: 'consent'; taskId: string }
+  | { kind: 'release'; taskIds: string[] }
   | { kind: 'run'; pipelineId: string; taskId?: string; environment?: EnvironmentId }
   | { kind: 'paste-variables' }
   | { kind: 'teach'; noteId?: string; systemId?: string };

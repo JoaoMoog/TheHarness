@@ -148,7 +148,14 @@ function Places({ route, onNavigate }: { route: Route; onNavigate?: () => void }
 
 function ConnectionLights(): ReactNode {
   const { snapshot } = useApp();
-  const lights = snapshot.connections.filter((connection) => connection.id === 'azure' || connection.id === 'copilot' || connection.id === 'calendar');
+  // As duas IAs são uma escolha: a que ficou de fora não acende uma luz de "desconectado" ao lado da que trabalha.
+  const aiConnected = snapshot.connections.some((connection) => (connection.id === 'copilot' || connection.id === 'bedrock') && connection.status === 'connected');
+  const lights = snapshot.connections.filter(
+    (connection) =>
+      connection.id === 'azure' ||
+      connection.id === 'calendar' ||
+      ((connection.id === 'copilot' || connection.id === 'bedrock') && !(aiConnected && connection.status !== 'connected' && connection.status !== 'attention')),
+  );
 
   // Sem nada para conectar ainda, linhas de "Ainda não disponível" só iam preocupar; melhor dizer o que é verdade.
   if (lights.every((connection) => connection.status === 'unavailable')) {
