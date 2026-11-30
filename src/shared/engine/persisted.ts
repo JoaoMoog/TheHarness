@@ -118,7 +118,6 @@ export const monthOf = (date: Date): string => `${date.getFullYear()}-${String(d
 
 export const DEFAULT_SETTINGS: Settings = {
   captureShortcut: 'Ctrl + Alt + A',
-  pickShortcut: 'Ctrl + Alt + P',
   startWithSystem: false,
   maxTasksInProgress: 3,
   tasksFolder: '',
@@ -619,7 +618,6 @@ function settings(value: unknown): Settings {
   const limit = Number(value['maxTasksInProgress']);
   return {
     captureShortcut: text(value['captureShortcut'], DEFAULT_SETTINGS.captureShortcut),
-    pickShortcut: text(value['pickShortcut'], DEFAULT_SETTINGS.pickShortcut),
     startWithSystem: value['startWithSystem'] === true,
     maxTasksInProgress: Number.isInteger(limit) && limit >= 1 && limit <= 20 ? limit : DEFAULT_SETTINGS.maxTasksInProgress,
     tasksFolder: text(value['tasksFolder']),

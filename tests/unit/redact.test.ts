@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { redactSecrets } from '@shared/rules/redact';
+import { redactSecrets, redactText } from '@shared/rules/redact';
 
 /* Valores inventados no formato dos tokens de verdade. Nenhum deles funciona em lugar nenhum. */
 const JWT = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJhdWQiOiI0OTliODRhYyIsImlzcyI6Imh0dHBzIn0.c2lnbmF0dXJlLW1hZGUtdXA';
@@ -39,5 +39,11 @@ describe('tirando os segredos de um texto', () => {
     const text = 'AADSTS50076: Due to a configuration change made by your administrator, you must use multi-factor authentication.';
     expect(redactSecrets(text)).toBe(text);
     expect(redactSecrets('Portal de Pagamentos (MM) · main · 3 dias', ['ab'])).toBe('Portal de Pagamentos (MM) · main · 3 dias');
+  });
+});
+
+describe('um texto que pode ser enviado com segurança', () => {
+  it('mantém a forma das palavras e nada do que elas dizem', () => {
+    expect(redactText('Marina Duarte: o total é R$ 1.250,00 — às 14:10!')).toBe('Xxxxxx Xxxxxx: x xxxxx x X$ 9.999,99 — xx 99:99!');
   });
 });

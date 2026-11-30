@@ -53,3 +53,15 @@ function keepWord(match: string): string {
   const word = /^(Bearer|Basic|token)\s+/i.exec(match);
   return word ? `${word[0]}${HIDDEN}` : HIDDEN;
 }
+
+/**
+ * Um texto sem o que diz, para poder ser enviado na hora de investigar um
+ * problema: letras viram "x" (ou "X"), dígitos viram "9"; espaços, pontuação e
+ * quebras de linha ficam.
+ */
+export function redactText(text: string): string {
+  return text.replace(/[\p{L}\p{N}]/gu, (character) => {
+    if (/\p{N}/u.test(character)) return '9';
+    return /\p{Lu}/u.test(character) ? 'X' : 'x';
+  });
+}

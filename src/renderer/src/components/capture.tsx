@@ -5,7 +5,6 @@ import type { ClipboardEvent, FormEvent, KeyboardEvent, ReactNode, RefObject } f
 import type { InboxSource } from '@shared/domain';
 import { parsePastedRequest } from '@shared/rules/request';
 import { Button, Field, TextArea, closeDialogThen, cx, intentOf, submitWith } from '@/components/kit';
-import { PickButton } from '@/components/pick';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
@@ -176,7 +175,6 @@ export function QuickCapture(): ReactNode {
         </label>
         <span className="flex items-center gap-3">
           <span className="text-caption text-muted-foreground max-lg:hidden">{t.capture.keys}</span>
-          <PickButton compact className="lg:hidden" />
         </span>
       </div>
 

@@ -1,32 +1,28 @@
-import { mkdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { app, BrowserWindow, ipcMain, nativeTheme, safeStorage, shell } from 'electron';
-import type { Snapshot } from '@shared/api';
-import { combinePieces, inReadingOrder } from '@shared/capture/combine';
 import { CHANNELS } from '@shared/desktop';
-import type { AppCommand, CaptureStatus } from '@shared/desktop';
-import { whereFiled } from '@shared/rules/request';
-import type { FiledAt } from '@shared/rules/request';
+import type { AppCommand } from '@shared/desktop';
 import { tasksCheckedOut } from '@shared/rules/branches';
 import { freeMinutes } from '@shared/rules/calendar';
 import { t } from '@shared/textos';
 import { followMeetings, keepMeetingsFresh, whenAtTheComputer } from './calendar';
 import { keepCardsFresh } from './cards';
-import { closeNotice, followAutomatic, quietNotices, showAlready, showFocus, showNotice } from './capture/notice';
-import { cancelPicking, pickMessages, pickOnce, readerState, stopPicking, stopReader, warmUpReader } from './capture/pick';
-import type { Picked } from './capture/pick';
+import { closeNotice, followAutomatic, quietNotices, showFocus } from './capture/notice';
 import { data, dataKept, openData, sayProblem, wireData } from './data';
 import { createServices, stopServices } from './connect';
 import { keepGoingAfterErrors } from './errors';
-import { keepImage, registerImageScheme, serveImages, sweepImages } from './images';
+import { registerImageScheme, serveImages, sweepImages } from './images';
 import { loadPage } from './pages';
 import { tendWhenIdle } from './brain';
 import { checkLocalAi } from './local-ai/smoke';
 import { voiceAddonPath, voiceResource } from './voice/addon';
 import { checkVoice } from './voice/smoke';
+import { createReadingService, readingFiles } from './reading/service';
+import type { ReadingService } from './reading/service';
 import { answerMicAccess, guardPermissions } from './permissions';
 import { followBranches } from './branches';
-import { configureDataLocation, diagnosticsDir } from './paths';
+import { configureDataLocation } from './paths';
 import { keepShortcutsAlive, registerShortcut, releaseShortcuts, unregisterShortcut } from './shortcuts';
 import { createTray, removeTray, sayStillHere, setTrayTitle } from './tray';
 
@@ -64,7 +60,15 @@ let saidStillHere = false;
  */
 let firstShowPending = true;
 
+/** O ícone da janela e da barra de tarefas (o instalador põe o mesmo no programa). */
+function windowIcon(): string | undefined {
+  const name = process.platform === 'win32' ? 'icon.ico' : 'icon.png';
+  const candidates = [join(process.resourcesPath, 'icons', name), join(app.getAppPath(), 'resources', 'icons', name)];
+  return candidates.find((candidate) => existsSync(candidate));
+}
+
 function createMainWindow(): BrowserWindow {
+  const icon = windowIcon();
   const window = new BrowserWindow({
     width: 1360,
     height: 860,
@@ -72,6 +76,10 @@ function createMainWindow(): BrowserWindow {
     minHeight: 560,
     show: false,
     title: 'Harness',
+    ...(icon ? { icon } : {}),
+    // Sem a barra de título do Windows: a barra de cima é do próprio app (shell.tsx), com minimizar,
+    // maximizar e fechar. A borda, a sombra e o arrastar para os cantos da tela continuam do sistema.
+    titleBarStyle: 'hidden',
     autoHideMenuBar: true,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#0A1424' : '#F4F6FA',
     webPreferences: {
@@ -96,12 +104,11 @@ function createMainWindow(): BrowserWindow {
     window.hide();
     if (!saidStillHere) {
       saidStillHere = true;
-      sayStillHere(data().getSnapshot().settings.pickShortcut);
+      sayStillHere(data().getSnapshot().settings.captureShortcut);
     }
   });
-  // A camada e o aviso do canto também são janelas; eles vão embora quando a janela do próprio app vai.
+  // O aviso do canto também é uma janela; ele vai embora quando a janela do próprio app vai.
   window.on('closed', () => {
-    cancelPicking();
     closeNotice();
   });
 
@@ -179,11 +186,18 @@ async function runSmokeCheck(window: BrowserWindow): Promise<void> {
   const voice = await checkVoice({ addon: voiceAddonPath(where), testClip: voiceResource('teste.wav', where) });
   if (!voice.ok) console.error('smoke: the voice did not start', voice.problem);
 
+  // A voz que lê as perguntas: instalada, ela precisa falar; no desenvolvimento, só se os arquivos dela estiverem aqui.
+  const present = readingFiles(where) !== null;
+  const said = present ? await reading?.say('Oi! O que tem de novo?') : null;
+  const readingOk = present ? Boolean(said && said.samples.length > 0) : !app.isPackaged;
+  if (!readingOk) console.error('smoke: the reading voice did not speak');
+
   clearTimeout(timeout);
-  console.log(`smoke: ${JSON.stringify({ ...result, ai, localAi: localAi.ok, voice: voice.ok })}`);
+  console.log(`smoke: ${JSON.stringify({ ...result, ai, localAi: localAi.ok, voice: voice.ok, reading: readingOk })}`);
   console.log(`smoke-local-ai: ${JSON.stringify(localAi)}`);
   console.log(`smoke-voice: ${JSON.stringify(voice)}`);
-  app.exit(result.ok && result.desktop && ai && localAi.ok && voice.ok ? 0 : 1);
+  console.log(`smoke-reading: ${JSON.stringify({ present, samples: said?.samples.length ?? 0, sampleRate: said?.sampleRate ?? 0 })}`);
+  app.exit(result.ok && result.desktop && ai && localAi.ok && voice.ok && readingOk ? 0 : 1);
 }
 
 /* ------------------------------------------------ a janela, quando é chamada */
@@ -210,12 +224,11 @@ function summon(window: BrowserWindow, command: AppCommand): void {
   window.webContents.send(CHANNELS.appCommand, command);
 }
 
-/* ------------------------------------------------------ pegar algo da tela */
+/* ------------------------------------------------------- atalhos e avisos */
 
 /** Os atalhos globais como estão registrados agora, e se o sistema os deu ao app. */
 const shortcuts = {
   capture: { keys: '', registered: false },
-  pick: { keys: '', registered: false },
   pause: { keys: '', registered: false },
 };
 
@@ -262,129 +275,6 @@ function nowForTray(): { title: string } | null {
   const on = snapshot.focus && snapshot.tasks.find((task) => task.id === snapshot.focus?.taskId);
   return on ? { title: on.title } : null;
 }
-let lastCaptureFolder: string | null = null;
-
-/** Para que serve uma captura: `file` a guarda como pedido; `test` só mostra o que foi lido. */
-type PickPurpose = 'file' | 'test';
-
-/**
- * O que foi pego vira um pedido, com um print de cada mensagem, e o aviso do
- * canto oferece o próximo passo. Uma mensagem já anotada não é anotada duas vezes.
- */
-async function file(picks: Picked[]): Promise<void> {
-  const last = picks.at(-1);
-  if (!last) return;
-  const snapshot = data().getSnapshot();
-  const filedBefore = (picked: Picked): FiledAt | undefined =>
-    picked.messageId === undefined ? undefined : whereFiled(snapshot, picked.messageId);
-  const fresh = picks.filter((picked) => !filedBefore(picked));
-  if (fresh.length === 0) {
-    const where = filedBefore(picks[0]!);
-    if (where) showAlready(alreadyFiled(snapshot, where, picks.length), last.display);
-    return;
-  }
-
-  const ordered = inReadingOrder(
-    fresh.map((picked) => ({ picked, messageId: picked.messageId, at: { display: picked.display.bounds.x, top: picked.mark.y, left: picked.mark.x } })),
-  );
-  const combined = combinePieces(ordered.map(({ picked, messageId, at }) => ({ text: picked.test.text, from: picked.test.from, messageId, at })));
-  const prints = ordered.flatMap(({ picked }) => (picked.png && picked.size ? [{ png: picked.png, size: picked.size }] : []));
-  // Nem uma palavra nem uma imagem: não há nada para guardar.
-  if (!combined.text && prints.length === 0) return;
-  const kept = await Promise.all(prints.map((print) => keepImage(print.png, print.size)));
-  try {
-    const request = await data().addInboxItem({
-      text: combined.text || t.pick.noText,
-      from: combined.from,
-      source: ordered.some(({ picked }) => picked.fromTeams) ? 'teams' : 'other',
-      images: kept.length > 0 ? kept.map((each) => each.image) : undefined,
-      messageIds: combined.messageIds.length > 0 ? combined.messageIds : undefined,
-    });
-    showNotice(request.id, last.display);
-  } finally {
-    for (const each of kept) each.settle();
-  }
-}
-
-/** Onde já estão as mensagens pegas antes, dito no aviso do canto. */
-function alreadyFiled(snapshot: Snapshot, where: FiledAt, count: number): string {
-  const titleOf = (taskId: string): string => snapshot.tasks.find((task) => task.id === taskId)?.title ?? '';
-  switch (where.kind) {
-    case 'request':
-      return t.pick.alreadyRequest(count);
-    case 'pending':
-      return t.pick.alreadyPending(count, titleOf(where.taskId));
-    case 'task':
-      return t.pick.alreadyTask(count, titleOf(where.taskId));
-  }
-}
-
-/**
- * Faz uma captura. Quando a pessoa está olhando a janela do próprio app, a
- * janela sai da frente antes (o que a pessoa quer clicar está atrás dela) e
- * volta depois. Uma janela que só está aberta em algum lugar fica como está.
- */
-async function runPick(window: BrowserWindow, purpose: PickPurpose): Promise<void> {
-  // Pedida uma segunda vez, com a tela coberta, encerra a captura em andamento: com o que está marcado, ou nada.
-  if (stopPicking()) return;
-  const inTheWay = window.isVisible() && !window.isMinimized() && window.isFocused();
-  if (inTheWay) window.minimize();
-
-  let picked: Picked | null = null;
-  try {
-    if (purpose === 'test') {
-      picked = await pickOnce({ keepPrintForDiagnosis: true });
-    } else {
-      const picks = await pickMessages();
-      picked = picks?.at(-1) ?? null;
-      if (picks) await file(picks);
-    }
-  } catch (error) {
-    console.error('capture failed', error);
-  }
-  if (window.isDestroyed()) return;
-  if (picked) lastCaptureFolder = picked.test.folder;
-
-  if (purpose === 'test') {
-    // O resultado aparece no app, então o app vem para a frente. Uma captura abandonada deixa tudo como estava.
-    if (picked || inTheWay) {
-      if (window.isMinimized()) window.restore();
-      window.show();
-      if (picked) window.focus();
-    }
-    window.webContents.send(CHANNELS.captureResult, picked?.test ?? null);
-    return;
-  }
-  // De volta para onde a pessoa estava: no app, se ela começou por ele; senão, onde quer que ela esteja.
-  if (inTheWay && window.isMinimized()) window.restore();
-}
-
-function wireCapture(window: BrowserWindow): void {
-  // Só a janela principal pode pedir; as camadas de clique têm um canal próprio, mais restrito.
-  const fromMainWindow = (event: Electron.IpcMainInvokeEvent): boolean =>
-    !window.isDestroyed() && event.sender.id === window.webContents.id;
-
-  ipcMain.handle(CHANNELS.captureStatus, async (event): Promise<CaptureStatus | null> =>
-    fromMainWindow(event)
-      ? {
-          reader: await readerState(),
-          shortcut: { keys: data().getSnapshot().settings.pickShortcut, registered: shortcuts.pick.registered },
-        }
-      : null,
-  );
-  ipcMain.handle(CHANNELS.captureStart, (event) => {
-    if (fromMainWindow(event)) void runPick(window, 'test');
-  });
-  ipcMain.handle(CHANNELS.captureOpenFolder, async (event) => {
-    if (!fromMainWindow(event)) return;
-    const folder = lastCaptureFolder ?? diagnosticsDir();
-    await mkdir(folder, { recursive: true });
-    await shell.openPath(folder);
-  });
-
-  if (!isSmokeRun) warmUpReader();
-}
-
 /**
  * Mantém os dois atalhos globais de acordo com o que os ajustes dizem. Quando o
  * sistema recusa um (outro programa já o usa), a pessoa fica sabendo.
@@ -392,14 +282,13 @@ function wireCapture(window: BrowserWindow): void {
 function keepShortcutsInStep(window: BrowserWindow): void {
   const actions = {
     capture: (): void => summon(window, 'capture'),
-    pick: (): void => void runPick(window, 'file'),
-    // O atalho de pausa mantém o nome nos ajustes; ele abre a Conversa.
+    // O atalho de pausa mantém o nome nos ajustes; ele abre o check-in.
     pause: (): void => summon(window, 'talk'),
   };
   const sync = (): void => {
-    const { captureShortcut, pickShortcut, pauseShortcut } = data().getSnapshot().settings;
-    const wanted = { capture: captureShortcut, pick: pickShortcut, pause: pauseShortcut };
-    for (const name of ['capture', 'pick', 'pause'] as const) {
+    const { captureShortcut, pauseShortcut } = data().getSnapshot().settings;
+    const wanted = { capture: captureShortcut, pause: pauseShortcut };
+    for (const name of ['capture', 'pause'] as const) {
       const held = shortcuts[name];
       if (held.keys === wanted[name]) continue;
       if (held.keys) unregisterShortcut(held.keys);
@@ -410,6 +299,46 @@ function keepShortcutsInStep(window: BrowserWindow): void {
   sync();
   data().subscribe(sync);
   keepShortcutsAlive();
+}
+
+/**
+ * A barra de cima do app faz o que a moldura do Windows fazia: minimizar,
+ * maximizar (ou voltar) e fechar. Fechar passa pelo mesmo caminho do X: com a
+ * bandeja, a janela só se esconde.
+ */
+function wireWindowControls(window: BrowserWindow): void {
+  const fromMainWindow = (event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boolean =>
+    !window.isDestroyed() && event.sender.id === window.webContents.id;
+  ipcMain.on(CHANNELS.windowMinimize, (event) => {
+    if (fromMainWindow(event)) window.minimize();
+  });
+  ipcMain.on(CHANNELS.windowToggleMaximize, (event) => {
+    if (!fromMainWindow(event)) return;
+    if (window.isMaximized()) window.unmaximize();
+    else window.maximize();
+  });
+  ipcMain.on(CHANNELS.windowClose, (event) => {
+    if (fromMainWindow(event)) window.close();
+  });
+  ipcMain.handle(CHANNELS.windowIsMaximized, (event) => fromMainWindow(event) && window.isMaximized());
+  const tell = (): void => {
+    if (!window.isDestroyed()) window.webContents.send(CHANNELS.windowMaximized, window.isMaximized());
+  };
+  window.on('maximize', tell);
+  window.on('unmaximize', tell);
+}
+
+let reading: ReadingService | null = null;
+
+/** A voz neural que lê as perguntas: só a janela principal pede, e só texto entra. */
+function wireReading(window: BrowserWindow): void {
+  reading = createReadingService(readingFiles({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, appPath: app.getAppPath() }));
+  const fromMainWindow = (event: Electron.IpcMainInvokeEvent): boolean => !window.isDestroyed() && event.sender.id === window.webContents.id;
+  ipcMain.handle(CHANNELS.speechAvailable, (event) => fromMainWindow(event) && Boolean(reading?.available()));
+  ipcMain.handle(CHANNELS.speechSay, async (event, text: unknown) => {
+    if (!fromMainWindow(event) || typeof text !== 'string' || !reading) return null;
+    return reading.say(text);
+  });
 }
 
 /** Iniciar com o computador é escolha da pessoa, guardada nos ajustes. Só um app instalado consegue fazer isso. */
@@ -461,13 +390,13 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   // Abrir o app de novo enquanto ele roda (pelo menu Iniciar, por exemplo) traz a janela dele para a
-  // frente. Aberto com "--anotar" ou "--pegar", ele vai direto para isso: o menu da barra de tarefas
+  // frente. Aberto com "--anotar" ou "--check-in", ele vai direto para isso: o menu da barra de tarefas
   // usa esses argumentos, e também pode usá-los qualquer outra coisa capaz de iniciar um programa.
   let mainWindow: BrowserWindow | null = null;
   app.on('second-instance', (_event, argv) => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     if (argv.includes('--anotar')) summon(mainWindow, 'capture');
-    else if (argv.includes('--pegar')) void runPick(mainWindow, 'file');
+    else if (argv.includes('--check-in')) summon(mainWindow, 'talk');
     else bringUp(mainWindow);
   });
 
@@ -486,11 +415,10 @@ if (!app.requestSingleInstanceLock()) {
       const tray = createTray({
         open: () => mainWindow && bringUp(mainWindow),
         capture: () => mainWindow && summon(mainWindow, 'capture'),
-        pick: () => mainWindow && void runPick(mainWindow, 'file'),
         quit: () => app.quit(),
         shortcuts: () => {
-          const { captureShortcut, pickShortcut, pauseShortcut } = data().getSnapshot().settings;
-          return { capture: captureShortcut, pick: pickShortcut, pause: pauseShortcut };
+          const { captureShortcut, pauseShortcut } = data().getSnapshot().settings;
+          return { capture: captureShortcut, pause: pauseShortcut };
         },
         now: nowForTray,
         talk: () => mainWindow && summon(mainWindow, 'talk'),
@@ -510,8 +438,9 @@ if (!app.requestSingleInstanceLock()) {
 
     const window = createMainWindow();
     mainWindow = window;
-    wireData(window, { pickFromScreen: () => void runPick(window, 'file') });
-    wireCapture(window);
+    wireData(window);
+    wireWindowControls(window);
+    wireReading(window);
     followAutomatic({
       // "Abrir tarefa" no canto: o app aparece naquela tarefa, e fica.
       open: (taskId) => {
@@ -548,7 +477,7 @@ if (!app.requestSingleInstanceLock()) {
           iconPath: process.execPath,
           iconIndex: 0,
         });
-        app.setUserTasks([task('--anotar', t.tray.capture), task('--pegar', t.tray.pick)]);
+        app.setUserTasks([task('--anotar', t.tray.capture), task('--check-in', t.tray.talk)]);
       }
     } else if (isTestRun && process.env['HARNESS_LOCAL_AI_NOW'] === '1') {
       // Um teste não espera o computador descansar: uma rodada com a IA local, assim que os modelos forem conhecidos.
@@ -598,8 +527,8 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('will-quit', () => {
     void stopServices();
+    reading?.stop();
     releaseShortcuts();
-    stopReader();
     closeNotice();
     removeTray();
   });

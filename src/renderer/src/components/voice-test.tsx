@@ -9,7 +9,8 @@ import { Button, Disclosure, Panel, Select } from '@/components/kit';
 import { Progress } from '@/components/ui/progress';
 import { VoiceInput } from '@/components/voice-input';
 import { useApp } from '@/lib/app';
-import { chosenVoice, localPtVoices, speak, voiceLabel } from '@/lib/speech';
+import { chosenReadingVoice, read, readingVoices } from '@/lib/speech';
+import type { ReadingVoice } from '@/lib/speech';
 import type { Speaking } from '@/lib/speech';
 import { t } from '@/textos';
 
@@ -43,10 +44,10 @@ export function VoiceTestCard(): ReactNode {
   );
 }
 
-/** "Ouvir": a voz do Windows que vai ler as perguntas, e qual é ela. */
+/** "Ouvir": a voz que vai ler as perguntas (a neural deste app, ou uma do Windows), e qual é ela. */
 function ListenTest(): ReactNode {
   const { api, snapshot, now } = useApp();
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[] | null>(null);
+  const [voices, setVoices] = useState<ReadingVoice[] | null>(null);
   const [speaking, setSpeaking] = useState(false);
   const [failed, setFailed] = useState(false);
   const current = useRef<Speaking | null>(null);
@@ -55,7 +56,7 @@ function ListenTest(): ReactNode {
 
   useEffect(() => {
     let alive = true;
-    void localPtVoices().then((found) => alive && setVoices(found));
+    void readingVoices().then((found) => alive && setVoices(found));
     return () => {
       alive = false;
       current.current?.stop();
@@ -63,13 +64,13 @@ function ListenTest(): ReactNode {
   }, []);
 
   const inMeeting = Boolean(meetingAt(snapshot.meetings?.items ?? [], now));
-  const voice = voices ? chosenVoice(voices, snapshot.settings.speechVoice) : undefined;
+  const voice = voices ? chosenReadingVoice(voices, snapshot.settings.speechVoice) : undefined;
 
   async function listen(): Promise<void> {
     if (!voice || inMeeting) return;
     setFailed(false);
     setSpeaking(true);
-    const reading = speak(v.listenSample, voice);
+    const reading = read(v.listenSample, voice, voices ?? []);
     current.current = reading;
     const how = await reading.done;
     if (current.current !== reading) return;
@@ -98,18 +99,18 @@ function ListenTest(): ReactNode {
               <Select
                 id={selectId}
                 wrapperClassName="w-64"
-                value={voice.name}
+                value={voice.id}
                 onChange={(event) => void api.saveSettings({ speechVoice: event.target.value })}
               >
                 {voices.map((each) => (
-                  <option key={each.voiceURI || each.name} value={each.name}>
-                    {voiceLabel(each)}
+                  <option key={each.id} value={each.id}>
+                    {each.label}
                   </option>
                 ))}
               </Select>
             </div>
           ) : (
-            <p className="text-sm">{voiceLabel(voice)}</p>
+            <p className="text-sm">{voice.label}</p>
           )}
           {speaking ? (
             <Button icon={<Square aria-hidden className="size-4" />} onClick={() => current.current?.stop()}>

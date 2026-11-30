@@ -43,7 +43,6 @@ const LISTED_METHODS = [
   'saveSystem',
   'saveRepository',
   'saveSettings',
-  'pickFromScreen',
   'connect',
   'disconnect',
   'testConnection',
@@ -113,43 +112,31 @@ export interface DataBridge {
   onChanged(listener: (picture: Pictured) => void): () => void;
 }
 
-/* ------------------------------------------------------- pegar algo da tela */
+/* ----------------------------------------------------------------- a janela */
 
-/** O que saiu de pegar algo da tela, mostrado de volta à pessoa. */
-export interface CaptureTestResult {
-  at: string;
-  /** Como foi entendido: uma mensagem do chat, outra coisa com nome, ou nada. */
-  how: 'message' | 'named' | 'nothing';
-  text: string;
-  from?: string;
-  /** O recorte da tela, quando deu para tirar um print. */
-  image?: { src: string; width: number; height: number };
-  /** A janela de onde foi pego. */
-  window?: { title: string; process: string };
-  /** Se o leitor de texto respondeu e, se não, por quê. */
-  reader: 'ok' | 'unavailable' | 'timeout' | 'failed';
-  ms: number;
-  /** Onde os arquivos desta captura foram gravados. */
-  folder: string;
+/**
+ * A janela não tem a moldura do Windows: a barra de cima é do próprio app, com
+ * minimizar, maximizar e fechar. Fechar faz o mesmo que o X do Windows fazia.
+ */
+export interface WindowBridge {
+  minimize(): void;
+  /** Maximiza, ou volta ao tamanho de antes. */
+  toggleMaximize(): void;
+  close(): void;
+  isMaximized(): Promise<boolean>;
+  /** Devolve a função que para de escutar. */
+  onMaximized(listener: (maximized: boolean) => void): () => void;
 }
 
-export interface CaptureStatus {
-  /** Se este computador consegue ler o texto de outras janelas: sim, não há leitor, ou ele não iniciou. */
-  reader: 'ready' | 'unavailable' | 'blocked';
-  shortcut: { keys: string; registered: boolean };
-}
-
-export interface CaptureBridge {
-  status(): Promise<CaptureStatus>;
-  /** Começa a pegar. A resposta chega por `onResult`. */
-  start(): Promise<void>;
-  /** `null` quer dizer que a pessoa desistiu (Esc). Devolve a função que para de escutar. */
-  onResult(listener: (result: CaptureTestResult | null) => void): () => void;
-  openFolder(): Promise<void>;
+/** A voz neural que lê as perguntas, no próprio computador. Sem ela, a tela usa as vozes do Windows. */
+export interface SpeechBridge {
+  available(): Promise<boolean>;
+  /** O som de um texto, como números; null quando a voz neural não está aqui ou falhou. */
+  say(text: string): Promise<{ samples: Float32Array; sampleRate: number } | null>;
 }
 
 /** Algo pedido ao app de fora da janela dele: um atalho que vale no sistema todo, ou a bandeja. */
-/** "capture": abre "Anotar pedido". "talk": abre a Conversa. `open-task`: mostra uma tarefa, pedida pelo aviso do canto. */
+/** "capture": abre "Anotar pedido". "talk": abre o check-in. `open-task`: mostra uma tarefa, pedida pelo aviso do canto. */
 export type AppCommand = 'capture' | 'talk' | { kind: 'open-task'; taskId: string };
 
 /**
@@ -162,7 +149,8 @@ export type MicAccess = 'granted' | 'denied' | 'restricted' | 'not-determined' |
 export interface DesktopBridge {
   readonly isDesktop: true;
   readonly platform: string;
-  readonly capture: CaptureBridge;
+  readonly window: WindowBridge;
+  readonly speech: SpeechBridge;
   readonly data: DataBridge;
   /** Se o Windows deixa o app usar o microfone: perguntado quando ele não abriu, para dizer por quê. */
   micAccess(): Promise<MicAccess>;
@@ -272,36 +260,6 @@ export interface NoticeBridge {
   resize(height: number): void;
 }
 
-/** Uma mensagem marcada na camada, nas coordenadas da própria camada. `reading` enquanto o texto dela é lido. */
-export interface OverlayMark {
-  id: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  reading: boolean;
-}
-
-/** O que a camada mostra: esperando um clique, ou marcando várias mensagens. */
-export interface OverlayState {
-  many: boolean;
-  /** As marcas no monitor desta camada. */
-  marks: OverlayMark[];
-  /** As mensagens marcadas em todos os monitores. */
-  count: number;
-}
-
-/** O que a camada de clique pode dizer ao app, e ouvir dele. */
-export interface OverlayBridge {
-  /** Um clique, nas coordenadas da própria camada. */
-  pick(point: { x: number; y: number }): void;
-  /** Fim da marcação: as mensagens marcadas viram um pedido só. */
-  done(): void;
-  cancel(): void;
-  /** Devolve a função que para de escutar. */
-  onState(listener: (state: OverlayState) => void): () => void;
-}
-
 export const CHANNELS = {
   dataLoad: 'data:load',
   dataCall: 'data:call',
@@ -311,14 +269,13 @@ export const CHANNELS = {
   brainFolderOpen: 'brain:open-folder',
   appCommand: 'app:command',
   appCommandDone: 'app:command-done',
-  captureStatus: 'capture:status',
-  captureStart: 'capture:start',
-  captureResult: 'capture:result',
-  captureOpenFolder: 'capture:open-folder',
-  overlayPick: 'overlay:pick',
-  overlayDone: 'overlay:done',
-  overlayCancel: 'overlay:cancel',
-  overlayState: 'overlay:state',
+  windowMinimize: 'window:minimize',
+  windowToggleMaximize: 'window:toggle-maximize',
+  windowClose: 'window:close',
+  windowIsMaximized: 'window:is-maximized',
+  windowMaximized: 'window:maximized',
+  speechAvailable: 'speech:available',
+  speechSay: 'speech:say',
   noticeShow: 'notice:show',
   noticeReady: 'notice:ready',
   noticeAttach: 'notice:attach',
@@ -334,7 +291,7 @@ export const CHANNELS = {
   micAccess: 'mic:access',
 } as const;
 
-/** Passado a uma janela para a ponte dela saber qual é: o app, a camada ou o aviso. */
+/** Passado a uma janela para a ponte dela saber qual é: o app ou o aviso. */
 export const ROLE_ARGUMENT = '--harness-role=';
 
 /**

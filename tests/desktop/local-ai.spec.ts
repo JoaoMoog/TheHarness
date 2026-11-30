@@ -64,7 +64,7 @@ test('a pessoa escolhe os arquivos da IA local, o app os confere e guarda, e "Te
   const catalog = join(dataDir, 'catalogo.json');
   await writeFile(catalog, JSON.stringify({ partBytes: 1_900_000_000, models: [entry('tiny-busca', 'search', 'Tiny busca'), entry('tiny-jardineiro', 'gardener', 'Tiny jardineiro')] }));
 
-  launched = await launchApp('ok', {
+  launched = await launchApp({
     dataDir,
     env: { HARNESS_FAKE_AI: '1', HARNESS_LOCAL_AI_CATALOG: catalog, HARNESS_PICK_FILES: JSON.stringify([TINY]) },
   });

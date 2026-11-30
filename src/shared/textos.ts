@@ -76,7 +76,15 @@ export const t = {
     allSystems: 'Todos os sistemas',
     search: 'Buscar',
     capture: 'Anotar pedido',
-    talk: 'Conversar',
+    talk: 'Check-in',
+  },
+
+  windowControls: {
+    label: 'Janela',
+    minimize: 'Minimizar',
+    maximize: 'Maximizar',
+    restore: 'Restaurar',
+    close: 'Fechar',
   },
 
   search: {
@@ -189,7 +197,7 @@ export const t = {
     title: 'Agora',
     on: 'Agora',
     writing: 'Enviando ao Azure…',
-    talk: 'Conversar',
+    talk: 'Check-in',
     focus: 'Fazer agora',
     focusNamed: (title: string) => `Fazer agora: ${title}`,
     isOn: 'Você está nesta tarefa agora.',
@@ -321,18 +329,9 @@ export const t = {
     makeTask: 'Virar tarefa',
   },
   pick: {
-    button: 'Pegar mensagem',
-    demoTitle: 'Pegar mensagem',
-    demoIntro:
-      'Isto é uma simulação. No app instalado, você aperta o atalho e clica direto na mensagem, no Teams ou em qualquer janela.',
-    demoIntroDesktop:
-      'Isto ainda é uma simulação, com uma conversa de exemplo. Pegar de verdade, em qualquer janela, está em teste neste computador.',
-    demoOpenTest: 'Abrir o teste de captura',
-    demoHint: 'Clique nas mensagens do pedido e depois em Pronto.',
-    demoChat: 'Conversa de exemplo',
-    demoPick: (from: string) => `Marcar a mensagem de ${from}`,
     saved: 'Guardado na Caixa de entrada',
     savedPrintOnly: 'Guardei o print. Não consegui ler o texto.',
+    /** O texto dos pedidos antigos que vieram só com o print, de quando o app ainda lia a tela. */
     noText: 'Mensagem pega da tela',
     writeIt: 'O que foi pedido?',
     writeItPlaceholder: 'Escreva em uma linha e aperte Enter',
@@ -340,63 +339,8 @@ export const t = {
     keep: 'Só guardar',
     discard: 'Descartar',
     undo: 'Desfazer',
-    region: 'Mensagem que você acabou de pegar',
-    overlayHint: 'Clique na mensagem que você quer guardar',
-    overlayCancel: 'Esc ou o atalho de novo cancela',
-    overlayHintMany: 'Clique nas mensagens do pedido',
-    overlayMarked: (count: number) =>
-      count === 0 ? 'Nenhuma marcada' : count === 1 ? '1 mensagem marcada' : `${count} mensagens marcadas`,
-    overlayDone: 'Pronto',
-    overlayKeys: 'Enter termina · Esc cancela',
+    region: 'Pedido que você acabou de anotar',
     messages: (count: number) => `${count} mensagens`,
-    alreadyRequest: (count: number) => (count > 1 ? 'Essas mensagens já estão' : 'Essa mensagem já está') + ' na Caixa de entrada.',
-    alreadyPending: (count: number, title: string) => `${count > 1 ? 'Essas mensagens já são' : 'Essa mensagem já é'} pendência de “${title}”.`,
-    alreadyTask: (count: number, title: string) => `${count > 1 ? 'Essas mensagens já viraram' : 'Essa mensagem já virou'} a tarefa “${title}”.`,
-    diagnosticsReadme: [
-      'Arquivos de uma captura do Harness.',
-      '',
-      'leitura.json  O que o Windows informou sobre o lugar onde você clicou.',
-      '              O texto das mensagens foi trocado: letras viraram "x" e',
-      '              números viraram "9". Pode enviar.',
-      '',
-      'captura.png   O print do pedaço da tela. Mostra a conversa de verdade.',
-      '              Envie só se puder.',
-    ].join('\n'),
-  },
-
-  captureTest: {
-    title: 'Teste de captura',
-    intro:
-      'Confira o que o Harness consegue ler neste computador. Aperte o botão e clique em uma mensagem do Teams. O teste só mostra o resultado; não guarda nada na Caixa de entrada.',
-    start: 'Testar agora',
-    shortcut: (keys: string) => `Para pegar de verdade, de qualquer janela: ${keys}`,
-    shortcutTaken: (keys: string) => `O atalho ${keys} já está em uso por outro programa. Use o botão.`,
-    readerMissing: 'Neste computador o Harness guarda só o print. A leitura do texto funciona no Windows.',
-    readerNotFound: 'Neste computador o Harness guarda só o print. O leitor de texto não foi encontrado.',
-    readerBlocked:
-      'Neste computador o Harness guarda só o print. O leitor de texto não abriu; pode ser um bloqueio do antivírus ou da empresa.',
-    cancelled: 'Captura cancelada.',
-    result: 'O que eu peguei',
-    how: {
-      message: 'Reconheci uma mensagem de conversa.',
-      named: 'Reconheci um texto.',
-      nothing: 'Não consegui ler o texto. O print foi guardado.',
-    },
-    readerProblem: {
-      ok: '',
-      unavailable: 'A leitura do texto não está disponível neste computador.',
-      timeout: 'A leitura demorou demais e foi interrompida.',
-      failed: 'A leitura do texto falhou.',
-    },
-    from: 'Quem escreveu',
-    text: 'Texto',
-    window: 'Janela',
-    took: (ms: number) => `Levou ${ms} ms`,
-    print: 'Print do que foi pego',
-    noPrint: 'Não consegui tirar o print.',
-    openFolder: 'Abrir pasta do diagnóstico',
-    sendHint:
-      'Se o texto veio errado ou vazio, me envie o arquivo leitura.json dessa pasta. Ele não contém o texto das mensagens.',
   },
 
   tasks: {
@@ -420,7 +364,7 @@ export const t = {
       notFound: 'Esta tarefa não existe mais.',
       whereIStopped: 'Onde parei',
       stopped: {
-        none: 'Ainda sem "onde parei". A Conversa pergunta.',
+        none: 'Ainda sem "onde parei". O check-in pergunta.',
         fix: 'Corrigir',
         fixNamed: 'Corrigir onde parei',
         placeholder: 'Ex.: Tela pronta. Falta tratar o erro de limite.',
@@ -504,13 +448,13 @@ export const t = {
     title: 'Caixa de entrada',
     intro: 'Tudo o que te pediram e ainda não virou tarefa.',
     count: (count: number) => plural(count, '1 pedido', `${count} pedidos`),
-    source: { teams: 'Teams', meeting: 'Reunião', other: 'Outro', conversation: 'Conversa' } satisfies Record<InboxSource, string>,
+    source: { teams: 'Teams', meeting: 'Reunião', other: 'Outro', conversation: 'Check-in' } satisfies Record<InboxSource, string>,
     /** Como um pedido é chamado quando ninguém anotou quem pediu. */
     unnamed: {
       teams: 'Mensagem do Teams',
       meeting: 'Pedido de reunião',
       other: 'Anotação',
-      conversation: 'Pedido dito na Conversa',
+      conversation: 'Pedido dito no check-in',
     } satisfies Record<InboxSource, string>,
     convert: 'Virar tarefa',
     working: 'Entendendo o pedido…',
@@ -955,15 +899,14 @@ export const t = {
   tray: {
     open: 'Abrir o Harness',
     capture: 'Anotar pedido',
-    pick: 'Pegar mensagem',
     quit: 'Sair',
     now: (title: string) => `Agora: ${title}`,
-    talk: 'Conversar',
+    talk: 'Check-in',
     suggest: 'Por onde começo?',
     tooltipNow: (title: string) => `Harness · Agora: ${title}`,
     stillHereTitle: 'O Harness continua aberto',
-    stillHere: (pickShortcut: string) =>
-      `Ele fica aqui, ao lado do relógio. ${pickShortcut} continua pegando mensagens. Para fechar de vez, clique no ícone com o botão direito e escolha Sair.`,
+    stillHere: (captureShortcut: string) =>
+      `Ele fica aqui, ao lado do relógio. ${captureShortcut} continua anotando pedidos. Para fechar de vez, clique no ícone com o botão direito e escolha Sair.`,
   },
 
   /** Algo errado com o próprio app, dito com clareza, com o que foi feito a respeito. */
@@ -979,8 +922,6 @@ export const t = {
         'Seus dados foram gravados por uma versão mais nova do Harness. Abri só para ler: nada do que você fizer agora será guardado. Instale a versão mais nova para voltar ao normal.',
       'data-not-kept':
         'Não estou conseguindo guardar no disco. O que você anotar agora pode não estar aqui amanhã. Confira o espaço livre e se a pasta de dados pode ser escrita.',
-      'reader-blocked':
-        'O leitor de texto não abriu neste computador; pode ser um bloqueio do antivírus ou da empresa. Ao pegar uma mensagem, o Harness guarda só o print.',
       'ai-blocked':
         'O motor da IA não abriu neste computador; pode ser o antivírus ou uma regra da empresa. A pré-validação fica parada até isso ser resolvido.',
       'app-error':
@@ -990,7 +931,7 @@ export const t = {
       `Não consegui ler ${files.length === 1 ? `a nota ${files[0]}` : `${files.length} notas (${files.join(', ')})`} na pasta do Cérebro. Elas ficam como estão até você consertar o cabeçalho ou apagar o arquivo.`,
     shortcutTaken: (name: string, keys: string) =>
       `O atalho ${keys} (${name}) já está em uso por outro programa. Use o botão do app.`,
-    shortcutName: { capture: 'Anotar pedido', pick: 'Pegar mensagem', pause: 'Conversar' },
+    shortcutName: { capture: 'Anotar pedido', pause: 'Check-in' },
   },
 
   /** As palavras do app enquanto nada está conectado: tudo fica neste computador. */
@@ -1007,7 +948,7 @@ export const t = {
       'Seus pedidos, pendências e tarefas ficam neste computador. O app só fala com o Azure DevOps e com o GitHub Copilot depois que você conecta, e a IA só recebe algo quando você pede, ou sozinha com o Automático ligado.',
     connectionsIntro: 'Por enquanto o app funciona sozinho, sem conectar em nada. As conexões chegam nas próximas versões.',
     teamsDetail:
-      'Dois jeitos de trazer um pedido: copiar a mensagem e colar no app, ou apertar “Pegar mensagem” e clicar nela.',
+      'Dois jeitos de trazer um pedido: copiar a mensagem e colar no app, ou contar no check-in.',
     comingSoon: {
       copilot: 'Vai organizar pedidos, revisar código e escrever para o cliente.',
       azure: 'Vai criar e mover cards, abrir Pull Requests e rodar pipelines.',
@@ -1330,7 +1271,7 @@ export const t = {
       edit: 'sua mudança',
       file: 'você escreveu',
       code: 'a IA viu no código',
-      conversation: 'você disse numa Conversa',
+      conversation: 'você disse num check-in',
       said: (by?: string) => (by ? `dito por ${by}` : 'dito numa mensagem'),
       saidUnconfirmed: (by?: string) => (by ? `dito por ${by}, não confirmado` : 'dito numa mensagem, não confirmado'),
     },
@@ -1348,7 +1289,7 @@ export const t = {
       file: 'o arquivo que você escreveu',
       code: 'a IA lendo o código',
       message: (by?: string) => (by ? `a mensagem de ${by}` : 'uma mensagem'),
-      conversation: 'a Conversa',
+      conversation: 'o check-in',
     },
   },
 
@@ -1410,12 +1351,12 @@ export const t = {
       pendingMany: (title: string, items: readonly string[], count: number) =>
         `"${title}" tem ${count} pendências: ${new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(items.map((item) => `"${item}"`))}${count > items.length ? ' e outras' : ''}. Alguma foi resolvida?`,
       stopped: (title: string) => `Onde você parou em "${title}"?`,
-      news: 'Mais alguma coisa? Algum pedido novo?',
+      news: 'O que tem de novo? Me conta as tarefas que chegaram ou que você começou.',
     },
-    title: 'Conversa',
-    hint: 'Uma pergunta por vez sobre o seu dia, os cards e as tarefas. Responda falando ou digitando: o app atualiza tudo, e cada mudança tem Desfazer.',
-    start: 'Conversar',
-    again: 'Conversar de novo',
+    title: 'Check-in',
+    hint: 'Conte o que tem de novo, como contaria para o seu Product Owner: as tarefas que chegaram, as que você começou, onde parou. O app cria as tarefas, pergunta o que falta e atualiza o resto; cada mudança tem Desfazer.',
+    start: 'Fazer check-in',
+    again: 'Novo check-in',
     you: 'Você',
     byVoice: 'falado',
     typed: 'digitado',
@@ -1434,8 +1375,8 @@ export const t = {
     correct: 'Corrigir',
     done: 'Era isso. Encerre quando quiser: o que você disse sobre onde parou vai para os cards.',
     ending: 'Encerrando: esperando a IA terminar de entender…',
-    ended: 'Conversa encerrada.',
-    summary: 'O que a Conversa mudou',
+    ended: 'Check-in encerrado.',
+    summary: 'O que o check-in mudou',
     nothingChanged: 'Nada mudou.',
     credits: (credits: number) =>
       credits === 0
@@ -1453,6 +1394,11 @@ export const t = {
       pendingAdd: (title: string, text: string) => `Pendência nova em "${title}": ${text}`,
       pendingDone: (text: string) => `Pendência resolvida: ${text}`,
       request: (text: string, from?: string) => `Pedido novo na Caixa de entrada${from ? `, de ${from}` : ''}: ${text}`,
+      task: (title: string, from?: string, started?: boolean) =>
+        `Tarefa nova${from ? `, pedida por ${from}` : ''}: "${title}"${started ? '. Agora você está nela.' : '.'}`,
+      details: (title: string, what: readonly string[]) =>
+        `Completei "${title}": ${new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(what)}.`,
+      detailParts: { summary: 'a descrição', acceptance: 'o que precisa ficar pronto', requestedBy: 'quem pediu', systemId: 'o sistema' },
       due: (title: string, day: string | null) => (day ? `Prazo de "${title}": ${day}.` : `"${title}" ficou sem prazo.`),
       priority: (title: string, priority: 1 | 2 | 3) => `Urgência de "${title}": ${priority === 1 ? 'alta' : priority === 2 ? 'normal' : 'baixa'}.`,
       remember: (text: string) => `Para lembrar: ${text}`,
@@ -1468,20 +1414,20 @@ export const t = {
       'task-gone': 'Não mudei: a tarefa já foi concluída ou não existe.',
       'unknown-pending': 'Não mudei: essa pendência não é da tarefa.',
       'card-owns-it': 'Não mudei: prazo e urgência são do card. Mude no Azure.',
-      'already-there': 'Não mudei: esse pedido já está na Caixa de entrada.',
+      'already-there': 'Não mudei: isso já está nas tarefas ou na Caixa de entrada.',
       'nothing-to-do': 'Já estava assim.',
       judge: 'O Cérebro não guardou: parece ordem, segredo, dado pessoal ou coisa só de hoje.',
       'too-many': 'Não mudei: mudanças demais numa resposta só.',
     } satisfies Record<ChangeRefusal, string>,
     settings: {
-      title: 'Conversa',
-      hint: 'Como a Conversa fala com você e ouve o que você responde.',
+      title: 'Check-in',
+      hint: 'Como o check-in fala com você e ouve o que você responde.',
       readAloud: 'Ler as perguntas em voz alta',
-      readAloudHint: 'Com a voz do Windows, neste computador. Fica quieta durante as reuniões.',
+      readAloudHint: 'Com uma voz neural que roda neste computador (ou a do Windows, enquanto ela não foi baixada). Fica quieta durante as reuniões.',
       sendAlone: 'Enviar sozinho quando eu parar de falar',
       sendAloneHint: 'A resposta vai 2 segundos depois que você para de falar. Nesse tempo, dá para corrigir.',
-      shortcut: 'Atalho para conversar',
-      shortcutHint: 'Abre a Conversa de qualquer janela.',
+      shortcut: 'Atalho do check-in',
+      shortcutHint: 'Abre o check-in de qualquer janela.',
     },
   },
 
@@ -1518,15 +1464,16 @@ export const t = {
     proofKept: 'Nada fica guardado: nem o áudio, nem o texto. Ao sair desta tela, o resultado some.',
     listen: 'Ouvir',
     listenTitle: 'A voz que lê as perguntas',
-    listenHint: 'É a voz do Windows, neste computador: o texto não sai daqui. Ela fica quieta durante as reuniões.',
-    listenLooking: 'Procurando as vozes do Windows…',
+    listenHint: 'A voz neural roda neste computador, sem rede: o texto não sai daqui. As vozes do Windows também aparecem. Ela fica quieta durante as reuniões.',
+    neuralVoice: 'Faber (voz neural, deste computador)',
+    listenLooking: 'Procurando as vozes…',
     listenNone:
       'Nenhuma voz em português no Windows: as perguntas aparecem só escritas. Para ter uma, adicione em Configurações › Hora e idioma › Fala › Adicionar vozes, e abra o Harness de novo.',
     listenVoice: 'Voz',
     listenStop: 'Parar',
     listenSample: 'Oi! Onde você parou na tarefa do relatório de estornos?',
     listenMeeting: 'Em reunião agora: a voz fica quieta até ela acabar.',
-    listenFailed: 'A voz do Windows não conseguiu ler. Tente outra voz.',
+    listenFailed: 'A voz não conseguiu ler. Tente outra voz.',
     report: {
       title: (version: string) => `Prova da voz, Harness ${version}`,
       model: (name: string) => `Modelo: ${name}`,
@@ -1547,8 +1494,6 @@ export const t = {
     themeHint: 'Do computador segue o tema claro ou escuro do Windows.',
     capture: 'Atalho para anotar pedido',
     captureHint: 'Com o app instalado, funciona de qualquer janela.',
-    pick: 'Atalho para pegar mensagem',
-    pickHint: 'Aperte e clique na mensagem, no Teams ou em qualquer janela.',
     startup: 'Iniciar com o Windows',
     startupHint: 'O app abre ao lado do relógio quando você liga o computador, pronto para o atalho.',
     change: 'Trocar',

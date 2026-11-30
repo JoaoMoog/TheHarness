@@ -1,4 +1,4 @@
-import { redactText } from '@shared/capture/redact';
+import { redactText } from '@shared/rules/redact';
 import { redact } from './secrets';
 
 /**

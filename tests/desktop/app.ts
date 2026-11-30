@@ -25,33 +25,16 @@ export interface Launched {
  */
 const REFUSED_BY_THE_POLICY = /Content[ -]Security[ -]Policy/i;
 
-/**
- * Abre o app de computador já gerado. `reader` escolhe como o leitor de tela de
- * mentira se comporta (veja tests/fixtures/fake-reader.mjs); `null` roda sem
- * leitor nenhum, como num computador onde ele falta; `'real'` deixa o app achar
- * o leitor gerado para o Windows, como faz um app instalado.
- */
-export async function launchApp(
-  reader: string | null = 'ok',
-  options: { dataDir?: string; env?: Record<string, string> } = {},
-): Promise<Launched> {
+/** Abre o app de computador já gerado, numa pasta de dados nova (a não ser que o teste diga qual). */
+export async function launchApp(options: { dataDir?: string; env?: Record<string, string> } = {}): Promise<Launched> {
   // Uma pasta nova a cada vez, a não ser que o teste seja sobre o que fica de uma abertura para a outra.
   const dataDir = options.dataDir ?? (await mkdtemp(join(tmpdir(), 'harness-test-')));
   const env: Record<string, string> = {
     ...(process.env as Record<string, string>),
     HARNESS_TEST: '1',
     HARNESS_DATA_DIR: dataDir,
-    FAKE_READER_MONITOR: '1280x800',
     ...options.env,
   };
-  delete env['HARNESS_READER'];
-  if (reader === null) {
-    // Uma lista vazia: nenhum leitor, mesmo onde um já foi gerado.
-    env['HARNESS_READER'] = '[]';
-  } else if (reader !== 'real') {
-    env['HARNESS_READER'] = JSON.stringify([process.execPath, 'tests/fixtures/fake-reader.mjs']);
-    env['FAKE_READER'] = reader;
-  }
 
   const app = await electron.launch({
     args: [

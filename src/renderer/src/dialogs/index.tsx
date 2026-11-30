@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { useApp } from '@/lib/app';
-import { PickDemoDialog } from '@/components/pick';
 import { PromoteDialog, RunDialog } from './delivery';
 import { AttachDialog, ImageDialog } from './pending';
 import { CaptureDialog } from './requests';
@@ -23,8 +22,6 @@ export function Overlays(): ReactNode {
       return <AttachDialog key={overlay.inboxId} inboxId={overlay.inboxId} />;
     case 'image':
       return <ImageDialog image={overlay.image} caption={overlay.caption} />;
-    case 'pick-demo':
-      return <PickDemoDialog />;
     case 'start':
       return <StartDialog key={overlay.taskId} taskId={overlay.taskId} />;
     case 'promote':

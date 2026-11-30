@@ -9,12 +9,25 @@ import { chromium } from '@playwright/test';
 
 const at = (path) => fileURLToPath(new URL(path, import.meta.url));
 
-const MARK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28">
-  <rect width="28" height="28" rx="7" fill="#195ab4"/>
-  <path d="M7 19.5 L14 14 L21 8.5" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"/>
-  <circle cx="7" cy="19.5" r="2.6" fill="#fff"/>
-  <circle cx="14" cy="14" r="2.6" fill="#fff"/>
-  <circle cx="21" cy="8.5" r="2.6" fill="#195ab4" stroke="#fff" stroke-width="2"/>
+/** Um H cuja barra sobe, com a tarefa em andamento no meio: o app acompanha o trabalho subindo. */
+const MARK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="10" y1="2" x2="54" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3D8BFD"/>
+      <stop offset="0.5" stop-color="#195AB4"/>
+      <stop offset="1" stop-color="#0A2557"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.25"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#bg)"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="14.25" fill="url(#shine)" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1.5"/>
+  <rect x="14" y="15" width="7.5" height="34" rx="3.75" fill="#FFFFFF"/>
+  <rect x="42.5" y="15" width="7.5" height="34" rx="3.75" fill="#FFFFFF"/>
+  <path d="M17.75 40 L46.25 25" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+  <circle cx="32" cy="32.5" r="5" fill="#FFC857" stroke="#174FA0" stroke-width="2.5"/>
 </svg>`;
 
 /** Uma entrada de bitmap: pixels de 32 bits, de baixo para cima, seguidos de uma máscara de transparência (vazia). */
@@ -99,4 +112,6 @@ writeFileSync(at('../build/icon.ico'), ico([16, 24, 32, 48, 64, 128, 256].map((s
 writeFileSync(at('../build/icon.png'), drawn.get(512).png);
 writeFileSync(at('../resources/icons/tray.ico'), ico([16, 20, 24, 32, 40, 48].map((size) => entry(drawn.get(size)))));
 writeFileSync(at('../resources/icons/icon.png'), drawn.get(256).png);
-console.log('icons: build/icon.ico, build/icon.png, resources/icons/tray.ico, resources/icons/icon.png');
+// O ícone da janela e da barra de tarefas, no app de computador.
+writeFileSync(at('../resources/icons/icon.ico'), ico([16, 20, 24, 32, 40, 48, 64, 256].map((size) => entry(drawn.get(size)))));
+console.log('icons: build/icon.ico, build/icon.png, resources/icons/tray.ico, resources/icons/icon.ico, resources/icons/icon.png');

@@ -1,9 +1,10 @@
 import type { Snapshot } from '../api';
-import type { ChangeUndo, Conversation, ConversationChange, ConversationUpdate, Question, Task, Turn, TurnReading } from '../domain';
+import type { ChangeUndo, Conversation, ConversationChange, ConversationUpdate, Question, Task, TaskDetails, Turn, TurnReading } from '../domain';
 import type { Candidate } from '../rules/brain-judge';
 import { canUndo as canUndoTask, waitsForPerson } from '../rules/auto';
 import { MOST_FOLLOW_UPS, MOST_UPDATES, agendaOf, planUpdate, stillAskable } from '../rules/conversation';
-import { editTask } from './auto';
+import { createTaskFromRequest, editTask } from './auto';
+import { changeTask } from './connected';
 import { withBoard } from './board';
 import { canUndo, judgeFinding, learn, undoBrain } from './brain';
 import { seenCard } from './connected';
@@ -101,7 +102,7 @@ export function addConversationCredits(snapshot: Snapshot, credits: number): Sna
   return conversation && credits > 0 ? withConversation(snapshot, { ...conversation, credits: conversation.credits + credits }) : snapshot;
 }
 
-/** A pergunta de volta da IA, feita em seguida; no máximo duas numa Conversa. */
+/** A pergunta de volta da IA, feita em seguida; no máximo quatro num check-in. */
 export function followUp(snapshot: Snapshot, turnId: string, text: string, context: ChangeContext): Snapshot {
   const conversation = conversationOf(snapshot);
   const turn = conversation?.turns.find((each) => each.id === turnId);
@@ -109,12 +110,15 @@ export function followUp(snapshot: Snapshot, turnId: string, text: string, conte
   if (!conversation || !turn || !said) return snapshot;
   const asked = [...conversation.turns.map((each) => each.question), ...conversation.next].filter((question) => question.kind === 'follow-up').length;
   if (asked >= MOST_FOLLOW_UPS) return snapshot;
+  // Uma tarefa que esta resposta acabou de criar: a pergunta de volta é sobre ela (o Product Owner completando o que falta).
+  const created = [...conversation.changes].reverse().find((change) => change.turnId === turnId && change.state === 'applied' && change.undo?.kind === 'task');
+  const taskId = created?.undo?.kind === 'task' ? created.undo.taskId : turn.question.taskId;
   const question: Question = {
     id: context.newId('fq'),
     kind: 'follow-up',
     text: said,
     expects: 'text',
-    ...(turn.question.taskId ? { taskId: turn.question.taskId } : {}),
+    ...(taskId ? { taskId } : {}),
   };
   // Logo depois das perguntas de volta que já estão esperando, na ordem em que vieram.
   const waiting = conversation.next.findIndex((each) => each.kind !== 'follow-up');
@@ -126,6 +130,18 @@ export function followUp(snapshot: Snapshot, turnId: string, text: string, conte
 /* -------------------------------------------------------------- mudanças */
 
 const taskOf = (snapshot: Snapshot, taskId: string): Task | undefined => snapshot.tasks.find((task) => task.id === taskId);
+
+/** O que o check-in pode completar numa tarefa, como está agora. */
+function detailsOf(task: Task): TaskDetails {
+  return {
+    summary: task.summary,
+    acceptance: [...task.acceptance],
+    ...(task.requestedBy ? { requestedBy: task.requestedBy } : {}),
+    ...(task.systemId ? { systemId: task.systemId } : {}),
+  };
+}
+
+const sameDetails = (a: TaskDetails, b: TaskDetails): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /** Faz uma mudança e diz o que é preciso para desfazê-la; `refused` quando o juiz do segundo cérebro não quis guardá-la. */
 function make(snapshot: Snapshot, update: ConversationUpdate, context: ChangeContext): { snapshot: Snapshot; undo?: ChangeUndo; refused?: 'judge' } {
@@ -157,6 +173,52 @@ function make(snapshot: Snapshot, update: ConversationUpdate, context: ChangeCon
     case 'request': {
       const added = addInboxItem(snapshot, { text: update.text, source: 'conversation', ...(update.from ? { from: update.from } : {}), ...(update.systemId ? { systemId: update.systemId } : {}) }, context);
       return { snapshot: added.snapshot, undo: { kind: 'request', inboxId: added.result.id } };
+    }
+    case 'task': {
+      const said = update.summary.trim() || update.title;
+      const asked = addInboxItem(
+        snapshot,
+        { text: said, source: 'conversation', ...(update.from ? { from: update.from } : {}), ...(update.systemId ? { systemId: update.systemId } : {}) },
+        context,
+      );
+      const created = createTaskFromRequest(
+        asked.snapshot,
+        asked.result.id,
+        {
+          title: update.title,
+          summary: update.summary,
+          acceptance: update.acceptance,
+          ...(update.systemId ? { systemId: update.systemId } : {}),
+          ...(update.priority ? { priority: update.priority } : {}),
+          ...(update.dueOn ? { dueOn: update.dueOn } : {}),
+        },
+        { automatic: false, draftBy: 'ai', ...(update.from ? { requestedBy: update.from } : {}) },
+        context,
+      );
+      const taskId = created.result.id;
+      const next = update.start ? focusTask(created.snapshot, taskId, 'click', context) : created.snapshot;
+      return {
+        snapshot: next,
+        undo: { kind: 'task', taskId, started: Boolean(update.start), ...(update.start && snapshot.focus ? { focusBefore: snapshot.focus } : {}) },
+      };
+    }
+    case 'details': {
+      const task = taskOf(snapshot, update.taskId);
+      if (!task) return { snapshot };
+      const before = detailsOf(task);
+      const next = editTask(
+        snapshot,
+        update.taskId,
+        {
+          ...(update.summary !== undefined ? { summary: update.summary } : {}),
+          ...(update.acceptance !== undefined ? { acceptance: update.acceptance } : {}),
+          ...(update.systemId !== undefined ? { systemId: update.systemId } : {}),
+          ...(update.requestedBy !== undefined ? { requestedBy: update.requestedBy } : {}),
+        },
+        context,
+      );
+      const after = taskOf(next, update.taskId);
+      return { snapshot: next, undo: { kind: 'details', taskId: update.taskId, before, written: after ? detailsOf(after) : before } };
     }
     case 'due': {
       const before = taskOf(snapshot, update.taskId)?.dueOn ?? null;
@@ -291,6 +353,17 @@ export function canUndoChange(snapshot: Snapshot, changeId: string): boolean {
       const task = snapshot.tasks.find((each) => each.origin?.request.id === undo.inboxId);
       return Boolean(task && canUndoTask(snapshot, task));
     }
+    case 'task': {
+      // A tarefa criada ainda é só o que o check-in escreveu: sem card, sem pendências, sem nada andado além de começar.
+      const task = taskOf(snapshot, undo.taskId);
+      if (!task || task.card || task.cardId !== undefined) return false;
+      if (snapshot.pending.some((item) => item.taskId === task.id)) return false;
+      return task.stage === 'todo' || (undo.started && task.stage === 'doing');
+    }
+    case 'details': {
+      const task = taskOf(snapshot, undo.taskId);
+      return Boolean(task && sameDetails(detailsOf(task), undo.written));
+    }
     case 'due':
       return (taskOf(snapshot, undo.taskId)?.dueOn ?? null) === undo.written;
     case 'priority':
@@ -352,6 +425,18 @@ export function undoChange(snapshot: Snapshot, changeId: string, context: Change
       // Um pedido que já virou tarefa é devolvido antes à Caixa de entrada pelo motor (o "Desfazer" do Automático).
       if (!next.inbox.some((item) => item.id === undo.inboxId)) return next;
       next = { ...next, inbox: next.inbox.filter((item) => item.id !== undo.inboxId) };
+      break;
+    case 'task': {
+      const focus = next.focus?.taskId === undo.taskId ? undo.focusBefore : next.focus;
+      const { focus: _was, ...rest } = next;
+      next = { ...rest, ...(focus ? { focus } : {}), tasks: next.tasks.filter((task) => task.id !== undo.taskId) };
+      break;
+    }
+    case 'details':
+      next = changeTask(next, undo.taskId, (task) => {
+        const { requestedBy: _r, systemId: _s, ...without } = task;
+        return { ...without, ...undo.before, acceptance: [...undo.before.acceptance] };
+      });
       break;
     case 'due':
       next = editTask(next, undo.taskId, { dueOn: undo.before }, context);

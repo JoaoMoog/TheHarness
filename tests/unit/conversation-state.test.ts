@@ -75,13 +75,14 @@ function answer(snapshot: Snapshot, text: string, now = at(9, 40)): Snapshot {
 describe('a Conversa', () => {
   it('abre com as perguntas da hora, uma por vez, e só uma Conversa de cada vez', () => {
     const opened = openConversation(picture(), context(at(9, 30)));
-    expect(opened.conversation?.next.map((question) => question.kind)).toEqual(['news']);
-    expect(currentTurn(opened)?.question).toMatchObject({ kind: 'new-card', taskId: 't-101' });
+    // Primeiro, sempre, o que tem de novo; depois, as perguntas da hora.
+    expect(currentTurn(opened)?.question.kind).toBe('news');
+    expect(opened.conversation?.next).toMatchObject([{ kind: 'new-card', taskId: 't-101' }]);
     expect(openConversation(opened, context(at(9, 31)))).toBe(opened);
   });
 
   it('"sim" para o card novo começa a tarefa (o card espera para ir para "em andamento") e o marca como visto, cada um com Desfazer', () => {
-    const after = answer(openConversation(picture(), context(at(9, 30))), 'Sim, pode começar');
+    const after = answer(skipCurrent(openConversation(picture(), context(at(9, 30))), context(at(9, 30))), 'Sim, pode começar');
     expect(after.focus?.taskId).toBe('t-101');
     expect(find(after, 't-101')).toMatchObject({ stage: 'doing', board: { move: { why: 'start' } } });
     expect(find(after, 't-101').card?.arrivedAt).toBeUndefined();
@@ -89,8 +90,8 @@ describe('a Conversa', () => {
       ['focus', 'applied', 'rules'],
       ['seen-card', 'applied', 'rules'],
     ]);
-    // A próxima pergunta é feita.
-    expect(currentTurn(after)?.question.kind).toBe('news');
+    // Não sobrou pergunta.
+    expect(currentTurn(after)).toBeUndefined();
 
     const [focus, seen] = changes(after);
     const undone = undoChange(undoChange(after, focus!.id, context(at(9, 41))), seen!.id, context(at(9, 41)));
@@ -232,13 +233,12 @@ describe('a Conversa', () => {
     expect(changes(accepted)[1]).toMatchObject({ state: 'accepted', undo: { kind: 'request' } });
   });
 
-  it('"Pular" segue em frente; a IA pergunta de volta no máximo duas vezes; uma pergunta cujo assunto mudou é pulada', () => {
+  it('"Pular" segue em frente; a IA pergunta de volta no máximo quatro vezes; uma pergunta cujo assunto mudou é pulada', () => {
     let snapshot = openConversation(picture(), context(at(9, 30)));
     const first = currentTurn(snapshot)!;
-    snapshot = followUp(snapshot, first.id, 'Em qual tarefa?', context(at(9, 31)));
-    snapshot = followUp(snapshot, first.id, 'E o prazo?', context(at(9, 31)));
-    snapshot = followUp(snapshot, first.id, 'Mais uma?', context(at(9, 31)));
-    expect(snapshot.conversation?.next.map((question) => question.text)).toEqual(['Em qual tarefa?', 'E o prazo?', 'Mais alguma coisa? Algum pedido novo?']);
+    for (const text of ['Em qual tarefa?', 'E o prazo?', 'Quem pediu?', 'O que precisa ficar pronto?', 'Mais uma?']) snapshot = followUp(snapshot, first.id, text, context(at(9, 31)));
+    expect(snapshot.conversation?.next.map((question) => question.kind)).toEqual(['follow-up', 'follow-up', 'follow-up', 'follow-up', 'new-card']);
+    expect(snapshot.conversation?.next.map((question) => question.text).slice(0, 4)).toEqual(['Em qual tarefa?', 'E o prazo?', 'Quem pediu?', 'O que precisa ficar pronto?']);
 
     snapshot = skipCurrent(snapshot, context(at(9, 32)));
     expect(snapshot.conversation?.turns[0]).toMatchObject({ skipped: true });
@@ -246,10 +246,11 @@ describe('a Conversa', () => {
 
     // O card novo foi começado de outro jeito nesse meio-tempo: a pergunta dele não é mais feita.
     let other = openConversation(picture({ tasks: [task('t-101', { cardId: 101, card: newCard }), task('t-2', { cardId: 102, card: { ...newCard, url: 'u2' } })] }), context(at(9, 30)));
+    other = skipCurrent(other, context(at(9, 30)));
     expect(currentTurn(other)?.question.taskId).toBe('t-101');
     other = { ...other, tasks: other.tasks.map((each) => (each.id === 't-2' ? { ...each, stage: 'done' as const } : each)) };
     other = skipCurrent(other, context(at(9, 31)));
-    expect(currentTurn(other)?.question.kind).toBe('news');
+    expect(currentTurn(other)).toBeUndefined();
   });
 
   it('termina quando não sobra nada para perguntar; a Conversa encerrada fica para o resumo, e uma nova pode abrir', () => {
