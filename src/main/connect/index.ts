@@ -211,6 +211,7 @@ export function createServices(secrets: Secrets | null): Services {
       git: () => findGit(),
       pat: () => secrets?.get('AZURE_DEVOPS_PAT'),
       proxy: () => secrets?.get('HTTPS_PROXY'),
+      worktrees: join(dataDir(), 'correcoes'),
     }),
     calendar: createM365Service({
       fetch: fetchHere,

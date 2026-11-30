@@ -13,7 +13,7 @@ import type {
   Services,
   VoiceService,
 } from '../engine/services';
-import { CloneError, ConnectError } from '../engine/services';
+import { CloneError, ConnectError, FixError } from '../engine/services';
 import { stemsOf } from '../rules/brain';
 import { SMALL_WORDS, plainWords } from '../rules/naming';
 import { suggestTitle } from '../rules/request';
@@ -33,7 +33,9 @@ export interface FakeServicesOptions {
   /** Os projetos que o "Azure" mostra. */
   projects: () => AzureProject[];
   /** O que dá errado, para ensaiar. */
-  fail?: { azure?: ConnectError['kind']; ai?: ConnectError['kind']; bedrock?: ConnectError['kind']; calendar?: ConnectError['kind']; clone?: CloneError['kind'] };
+  fail?: { azure?: ConnectError['kind']; ai?: ConnectError['kind']; bedrock?: ConnectError['kind']; calendar?: ConnectError['kind']; clone?: CloneError['kind']; fix?: FixError['kind'] };
+  /** A IA de mentira não muda nada ao corrigir: "Pode iniciar" termina sem mudanças. */
+  fixChangesNothing?: boolean;
   /** A pasta onde o "computador" guarda os clones. */
   folder?: string;
   /** Os repositórios que não estão clonados no "computador". */
@@ -161,6 +163,9 @@ export function createFakeServices(options: FakeServicesOptions): Services {
   let engineHere = false;
   const folder = options.folder ?? 'D:\\projetos';
   const notCloned = new Set(options.notCloned ?? []);
+  const pullRequests = new Map<string, number>();
+  /** As pastas das correções de mentira e o que a IA de mentira "mudou" em cada uma. */
+  const worktrees = new Map<string, string[]>();
   /** Os cards que o Azure de mentira criou, para numerar o próximo. */
   let created = 0;
   /** O board de mentira: um processo Agile, como o da maioria dos clientes. */
@@ -278,6 +283,13 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       async comments(_org, _project, id) {
         return [...(comments.get(id) ?? [])].reverse();
       },
+      async createPullRequest(org, project, repository, input) {
+        await abortable(delay / 2);
+        const key = `${repository}:${input.source}:${input.target}`;
+        const id = pullRequests.get(key) ?? 4100 + pullRequests.size + 1;
+        pullRequests.set(key, id);
+        return { id, url: `https://dev.azure.com/${org}/${encodeURIComponent(project)}/_git/${repository}/pullrequest/${id}` };
+      },
       async saveComment(_org, _project, id, text, commentId) {
         await abortable(delay / 3);
         const list = comments.get(id) ?? [];
@@ -312,6 +324,18 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         // Clonado, ele passa a ser achado como os outros.
         notCloned.delete(name);
         return { path: `${into ?? folder}\\${slug(project)}\\${name}`, remoteUrl, branch: 'main', fetchedAt: new Date().toISOString() };
+      },
+      async prepareFix({ path, branch, signal }) {
+        await abortable(delay * 0.6, signal);
+        if (options.fail?.fix === 'git-missing' || options.fail?.fix === 'no-base') throw new FixError(options.fail.fix, 'pretend failure');
+        const worktree = `${path}-${branch.replace(/[^\w.-]+/g, '-')}`;
+        if (!worktrees.has(worktree)) worktrees.set(worktree, []);
+        return { worktree };
+      },
+      async publishFix({ worktree, signal }) {
+        await abortable(delay * 0.6, signal);
+        if (options.fail?.fix === 'push-failed') throw new FixError('push-failed', 'pretend failure');
+        return { changedFiles: worktrees.get(worktree) ?? [] };
       },
     },
 
@@ -361,6 +385,42 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         await abortable(delay * 0.6, signal);
         return pretendAnswer(input);
       },
+      async reproduce(input, progress, signal) {
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        const first = input.repositories[0]?.name;
+        for (const place of ['/src', '/src/Pedidos']) {
+          progress(`Lendo ${first ?? 'o código'}${place}…`);
+          await abortable(delay * 0.5, signal);
+        }
+        return {
+          verdict: 'reproduced',
+          explanation: `Segui "${input.task.title}" pelo código: o valor é conferido antes de considerar o desconto, então o caso do pedido cai no erro.`,
+          steps: ['Entre no portal com um usuário de teste.', 'Abra um pedido com desconto.', 'Confirme o pagamento e veja a mensagem de erro.'],
+          where: first ? [{ repository: first, path: 'src/Pedidos/Validacao.cs', line: 42, text: 'A conferência do valor ignora o desconto.' }] : [],
+          credits: 1.8,
+          model: input.model,
+        };
+      },
+      async fix(input, progress, signal) {
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        for (const repository of input.repositories) {
+          progress(`Lendo ${repository.name}/src…`);
+          await abortable(delay * 0.5, signal);
+          progress(`Mudando ${repository.name}/src/Pedidos…`);
+          await abortable(delay * 0.5, signal);
+        }
+        // Só o primeiro repositório "muda": os outros ficam sem pull request.
+        const first = input.repositories[0];
+        if (first && !options.fixChangesNothing) worktrees.set(first.path, ['src/Pedidos/Validacao.cs', 'tests/Pedidos/ValidacaoTests.cs']);
+        return {
+          summary: options.fixChangesNothing
+            ? 'Não mudei nada: o pedido não diz qual deve ser o valor mínimo depois do desconto.'
+            : 'A conferência do valor passou a considerar o desconto antes de comparar com o mínimo. Um teste cobre o pedido com desconto.',
+          check: options.fixChangesNothing ? [] : ['Um pedido com desconto passa.', 'Um pedido abaixo do mínimo continua bloqueado.'],
+          credits: 6.5,
+          model: input.model,
+        };
+      },
       async signOut() {},
     },
     localAi: pretendLocalAi(delay, options.localAi),
@@ -397,6 +457,8 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
   const organize = copilot.organize.bind(copilot);
   const interpret = copilot.interpretAnswer!.bind(copilot);
   const prevalidate = copilot.prevalidate.bind(copilot);
+  const reproduce = copilot.reproduce!.bind(copilot);
+  const fix = copilot.fix!.bind(copilot);
   return {
     async signIn({ step, signal }) {
       step({ kind: 'starting' });
@@ -420,6 +482,14 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
     async prevalidate(input, progress, signal) {
       failing();
       return prevalidate(input, progress, signal);
+    },
+    async reproduce(input, progress, signal) {
+      failing();
+      return reproduce(input, progress, signal);
+    },
+    async fix(input, progress, signal) {
+      failing();
+      return fix(input, progress, signal);
     },
     async signOut() {},
   };

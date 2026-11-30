@@ -288,6 +288,29 @@ test.describe('a pré-validação e o Cérebro', () => {
   });
 });
 
+test.describe('os agentes da tarefa', () => {
+  test('"Validar com IA" diz se o cenário acontece; "Pode iniciar" corrige numa branch e abre o pull request', async ({ page }) => {
+    await page.goto('/#tarefa-4521');
+    const panel = page.getByRole('region', { name: 'Agentes da tarefa' });
+    await expect(panel).toContainText('fix/4521-');
+
+    await panel.getByRole('button', { name: 'Validar com IA' }).click();
+    await expect(panel.getByText('O cenário acontece no código')).toBeVisible({ timeout: 15_000 });
+    await expect(panel.getByRole('heading', { name: 'Como ver acontecer' })).toBeVisible();
+    await expect(panel).toContainText('portal-api/src/Pedidos/Validacao.cs:42');
+
+    await panel.getByRole('button', { name: 'Pode iniciar' }).click();
+    await expect(panel.getByRole('link', { name: 'Abrir o pull request de portal-api' })).toBeVisible({ timeout: 20_000 });
+    await expect(panel).toContainText('2 arquivos mudaram');
+    await expect(panel.getByRole('heading', { name: 'Confira antes de aprovar' })).toBeVisible();
+
+    // A aba Agentes conta o que eles fizeram.
+    await page.goto('/#agentes');
+    await expect(page.getByRole('heading', { level: 2, name: 'Corretor' })).toBeVisible();
+    await expect(page.getByText(/Corrigiu “Limite do PIX por horário” na branch fix\/4521-/)).toBeVisible();
+  });
+});
+
 test.describe('seus cards no Azure', () => {
   test('"Atualizar cards" traz um card atribuído a você, cujo texto é o do Azure', async ({ page }) => {
     // Meio-dia em São Paulo: "há cinco minutos" ainda é hoje (alguns minutos depois da meia-noite, aparece "ontem").

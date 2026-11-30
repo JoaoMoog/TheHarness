@@ -39,6 +39,8 @@ export interface Features {
   review: boolean;
   /** O redator: o roteiro de testes do cliente e as mensagens. */
   writer: boolean;
+  /** "Pode iniciar": a IA corrige numa branch própria, e o app envia e abre o pull request. */
+  fix: boolean;
   /** A tela própria dos agentes. */
   agents: boolean;
   /** As reuniões da pessoa, do calendário do Microsoft 365: o tempo livre, e a tarefa pausada durante uma. */
@@ -65,6 +67,7 @@ const NEEDS: Record<FeatureId, readonly Need[]> = {
   organize: ['ai'],
   review: ['ai', 'folders'],
   writer: ['ai'],
+  fix: ['ai', 'folders'],
   agents: ['ai'],
   calendar: ['calendar'],
 };
@@ -101,6 +104,9 @@ export const IMPLEMENTED: Readonly<Record<FeatureId, boolean>> = {
   cardsMove: true,
   // 0.8.0: o calendário do Microsoft 365, só lido: as reuniões pausam a tarefa, e o tempo livre molda a sugestão.
   calendar: true,
+  // mharness: "Validar com IA" e "Pode iniciar" na tarefa, e a aba Agentes com o que cada um faz.
+  fix: true,
+  agents: true,
 };
 
 /** Os recursos que estão ligados, dadas as conexões e o que está implementado. */

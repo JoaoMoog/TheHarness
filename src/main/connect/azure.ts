@@ -465,6 +465,38 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
       return (data.comments ?? []).flatMap((comment) => (typeof comment.id === 'number' ? [{ id: comment.id, text: text(comment.text) }] : []));
     },
 
+    async createPullRequest(org, project, repository, input) {
+      const at = `${base(org)}/${encodeURIComponent(project)}/_apis/git/repositories/${encodeURIComponent(repository)}/pullrequests`;
+      const source = `refs/heads/${input.source}`;
+      const target = `refs/heads/${input.target}`;
+      type Pr = { pullRequestId?: number; repository?: { webUrl?: string } };
+      const urlOf = (pr: Pr): { id: number; url: string } => {
+        const id = pr.pullRequestId ?? 0;
+        const web = pr.repository?.webUrl ?? `${base(org)}/${encodeURIComponent(project)}/_git/${encodeURIComponent(repository)}`;
+        return { id, url: `${web}/pullrequest/${id}` };
+      };
+      // Um que já está aberto para estas branches é o mesmo: nunca dois.
+      const open = await http.json<{ value?: Pr[] }>(
+        `${at}?searchCriteria.sourceRefName=${encodeURIComponent(source)}&searchCriteria.targetRefName=${encodeURIComponent(target)}&searchCriteria.status=active&${API}`,
+        { auth: await auth() },
+      );
+      const already = open.data.value?.find((pr) => typeof pr.pullRequestId === 'number');
+      if (already) return urlOf(already);
+      const { data } = await http.json<Pr>(`${at}?${API}`, {
+        auth: await auth(),
+        method: 'POST',
+        body: {
+          sourceRefName: source,
+          targetRefName: target,
+          title: input.title,
+          description: input.description.slice(0, 4000),
+          ...(input.workItemId ? { workItemRefs: [{ id: String(input.workItemId) }] } : {}),
+        },
+        repeat: 'change',
+      });
+      return urlOf(data);
+    },
+
     async saveComment(org, project, id, commentText, commentId) {
       const at = base(org);
       const where = `${at}/${encodeURIComponent(project)}/_apis/wit/workItems/${id}/comments${commentId === undefined ? '' : `/${commentId}`}?${COMMENTS_API}`;

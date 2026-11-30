@@ -134,6 +134,45 @@ Copilot, só o Bedrock, ou os dois.
 4. **Me conte** quanto tempo a pré-validação levou e quantos créditos gastou,
    comparado ao Copilot.
 
+## Agentes da tarefa: "Validar com IA" e "Pode iniciar"
+
+Na tela da tarefa, abaixo da pré-validação, ficam os dois agentes que vêm
+depois dela. A aba **Agentes** mostra todos, o que cada um faz e o que fizeram
+por último.
+
+- **Validar com IA.** A IA segue o cenário da tarefa pelo código, só lendo, e
+  diz se ele acontece ("O cenário acontece no código", "O código já faz o que a
+  tarefa pede" ou "Falta informação"), os passos para ver acontecer e onde, no
+  código, ele acontece.
+- **Pode iniciar.** O app cria a branch `fix/<card>-<AAAAMMDD>` a partir da
+  branch de origem de cada repositório, como está no servidor, numa pasta à
+  parte (um worktree do Git em `correcoes`, dentro da pasta `dados` do app): o clone da
+  pessoa e o que ela tem aberto nele não mudam. A IA corrige ali, só com
+  ferramentas para ler e mudar arquivos dentro dessa pasta (nada de rodar
+  comandos). O app grava um commit `#<card> <título>`, envia a branch e abre o
+  pull request para a branch de dev do repositório, ligado ao card. Você revisa
+  e aprova no Azure DevOps: o app nunca aprova nem junta.
+- **Só o que precisa.** A correção mexe nos repositórios que a pré-validação e
+  a validação citaram; um repositório em que nada mudou fica sem branch e sem
+  pull request. Se a IA não mudar nada, o porquê dela fica na tarefa.
+- **Os dois funcionam com o Copilot e com o Bedrock.** O teto de créditos da
+  correção é três vezes o da pré-validação (`COPILOT_LIMITE_CREDITOS`).
+- **Envio.** Com o token do Azure DevOps (`AZURE_DEVOPS_PAT`) no cabeçalho;
+  sem ele, com o login que o Git do computador já usa (o Git Credential Manager
+  do Git para Windows).
+
+### Roteiro de teste dos agentes
+
+1. Numa tarefa pré-validada de um sistema com a IA liberada, clique em
+   **Validar com IA**. Confira se o veredito, os passos e os arquivos fazem
+   sentido.
+2. Clique em **Pode iniciar**. Deve aparecer a branch, quantos arquivos
+   mudaram e **Abrir o pull request**. Abra e confira o diff e o card ligado.
+3. Confira que o seu clone continua na branch em que estava, com o que você
+   tinha aberto.
+4. **Me conte** quanto tempo e quantos créditos cada um gastou, e se a
+   correção fez só o que a tarefa pedia.
+
 ## Clonar repositórios do Azure
 
 Os repositórios dos seus sistemas que ainda não estão no computador aparecem

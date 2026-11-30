@@ -144,6 +144,10 @@ export interface Task {
   cardCreation?: { startedAt: string; project: string; title: string };
   /** O que a IA achou quando leu o pedido comparando com o código. */
   prevalidation?: Prevalidation;
+  /** "Validar com IA": o cenário seguido pelo código. */
+  reproduction?: Reproduction;
+  /** "Pode iniciar": a correção numa branch própria e o pull request dela. */
+  fix?: FixWork;
   /** O pedido de onde a tarefa veio, e como ela foi feita. Ausente nas tarefas anteriores à 0.5.0 e nos cards. */
   origin?: TaskOrigin;
   /** O que ainda precisa chegar ao card da tarefa no Azure, e o que já chegou. */
@@ -514,6 +518,67 @@ export interface Prevalidation {
   automatic?: boolean;
 }
 
+/* ------------------------------------------------- agentes de uma tarefa */
+
+/** Como terminou o trabalho de um agente numa tarefa. */
+export type AgentWorkStatus = 'running' | 'done' | 'failed' | 'cancelled' | 'interrupted';
+
+/** Por que o agente que corrige não terminou. Os da leitura, mais os do Git e do Azure. */
+export type FixProblem =
+  | PrevalidationProblem
+  | 'git-missing'
+  | 'no-base'
+  | 'no-changes'
+  | 'push-failed'
+  | 'pr-failed';
+
+/** "Validar com IA": a IA segue o cenário da tarefa pelo código e diz se ele acontece, e onde. */
+export interface Reproduction {
+  runId: string;
+  status: AgentWorkStatus;
+  startedAt: string;
+  finishedAt?: string;
+  progress?: string;
+  /** `reproduced`: o código faz o que a tarefa descreve; `not-reproduced`: não faz; `unclear`: falta algo para dizer. */
+  verdict?: 'reproduced' | 'not-reproduced' | 'unclear';
+  explanation?: string;
+  /** Os passos para ver o cenário acontecer, como uma pessoa os faria. */
+  steps?: string[];
+  /** Onde, no código, o cenário acontece. */
+  where?: Array<{ repository?: string; path?: string; line?: number; text: string }>;
+  credits?: number;
+  model?: string;
+  problem?: PrevalidationProblem;
+}
+
+/** Uma branch com a correção, num repositório, e o pull request dela. */
+export interface FixBranch {
+  repository: string;
+  branch: string;
+  base: string;
+  changedFiles: string[];
+  pullRequest?: { id: number; url: string };
+}
+
+/** "Pode iniciar": a IA corrige numa branch própria, o app grava, envia e abre o pull request. */
+export interface FixWork {
+  runId: string;
+  status: AgentWorkStatus;
+  startedAt: string;
+  finishedAt?: string;
+  progress?: string;
+  /** O que a IA diz que mudou, em palavras simples. */
+  summary?: string;
+  /** O que a pessoa deve conferir antes de aprovar. */
+  check?: string[];
+  branches: FixBranch[];
+  credits?: number;
+  model?: string;
+  problem?: FixProblem;
+  /** O que deu errado, nas palavras do Git ou do Azure, para o diagnóstico. */
+  detail?: string;
+}
+
 /* --------------------------------------------------------- segundo cérebro */
 
 /** O que uma nota diz. */
@@ -714,10 +779,13 @@ export interface PipelineRun {
 
 export type AgentId =
   | 'organizer'
+  | 'prevalidator'
   | 'code-reviewer'
   | 'release-reviewer'
   | 'pipeline-explainer'
-  | 'writer';
+  | 'writer'
+  | 'reproducer'
+  | 'fixer';
 
 export interface AgentActivity {
   id: string;

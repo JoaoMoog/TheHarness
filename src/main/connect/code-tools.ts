@@ -1,5 +1,5 @@
-import { open, readdir, stat } from 'node:fs/promises';
-import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { mkdir, open, readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { readGuard } from './read-guard';
 
 /**
@@ -59,6 +59,41 @@ export const CODE_TOOLS = [
 
 export type CodeToolName = (typeof CODE_TOOLS)[number]['name'];
 
+/**
+ * As duas ferramentas que mudam arquivos, só para o agente que corrige: elas
+ * só valem dentro das pastas da correção (branches à parte, nunca o clone da
+ * pessoa) e nunca dentro do .git.
+ */
+export const WRITE_TOOLS = [
+  {
+    name: 'edit_file',
+    description:
+      'Troca um trecho de um arquivo por outro. old_text precisa aparecer exatamente uma vez no arquivo, com os mesmos espaços; leia o arquivo com view antes.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string' },
+        old_text: { type: 'string', description: 'O trecho como está hoje, copiado do arquivo.' },
+        new_text: { type: 'string', description: 'O trecho como deve ficar.' },
+      },
+      required: ['path', 'old_text', 'new_text'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'create_file',
+    description: 'Cria um arquivo novo com este conteúdo. Para mudar um arquivo que já existe, use edit_file.',
+    input_schema: {
+      type: 'object',
+      properties: { path: { type: 'string' }, content: { type: 'string' } },
+      required: ['path', 'content'],
+      additionalProperties: false,
+    },
+  },
+] as const;
+
+const MAX_WRITE_BYTES = 512 * 1024;
+
 /** Pastas que nunca valem a leitura: dependências, saídas de build, o próprio git. */
 const SKIPPED = new Set(['.git', 'node_modules', 'bin', 'obj', 'dist', 'out', 'build', '.vs', '.idea', 'packages', 'target', '.next', 'coverage']);
 const MAX_FILE_BYTES = 256 * 1024;
@@ -88,10 +123,12 @@ export function globToRegExp(pattern: string): RegExp {
 
 export interface CodeTools {
   /** Roda uma ferramenta e devolve o texto que a IA vai ler; um pedido fora do lugar volta como erro, nunca como exceção. */
-  run(name: string, input: unknown): Promise<{ text: string; isError: boolean; path?: string }>;
+  run(name: string, input: unknown): Promise<{ text: string; isError: boolean; path?: string; wrote?: boolean }>;
+  /** Os arquivos que as ferramentas de escrita mudaram, como caminhos completos. */
+  changed(): string[];
 }
 
-export async function createCodeTools(roots: readonly string[], options: { signal?: AbortSignal } = {}): Promise<CodeTools> {
+export async function createCodeTools(roots: readonly string[], options: { signal?: AbortSignal; writable?: boolean } = {}): Promise<CodeTools> {
   const guard = await readGuard(roots);
   const first = roots[0] ?? '';
   const where = (given: unknown): string => (typeof given === 'string' && given ? (isAbsolute(given) ? given : resolve(first, given)) : '');
@@ -140,6 +177,16 @@ export async function createCodeTools(roots: readonly string[], options: { signa
       await handle.close();
     }
   }
+
+  const changed = new Set<string>();
+  /** Escrever: só dentro das pastas, nunca no .git. */
+  const writable = async (path: string): Promise<string | null> => {
+    if (!options.writable) return 'Nesta tarefa só é permitido ler arquivos.';
+    const refused = await allowed(path);
+    if (refused) return refused;
+    if (path.split(/[\\/]/).some((part) => part.toLowerCase() === '.git')) return 'O .git não é mudado à mão.';
+    return null;
+  };
 
   const bases = (given: unknown): string[] => (typeof given === 'string' && given ? [where(given)] : [...roots]);
 
@@ -208,10 +255,42 @@ export async function createCodeTools(roots: readonly string[], options: { signa
           return { text: found.length > 0 ? found.join('\n') : 'Nada encontrado.', isError: false };
         }
 
-        return { text: `A ferramenta "${name}" não existe. Use view, grep ou glob.`, isError: true };
+        if (name === 'edit_file' || name === 'create_file') {
+          const path = where(args['path']);
+          if (!path) return { text: 'Diga o caminho.', isError: true };
+          const refused = await writable(path);
+          if (refused) return { text: refused, isError: true };
+          if (name === 'create_file') {
+            const content = typeof args['content'] === 'string' ? args['content'] : '';
+            if (Buffer.byteLength(content) > MAX_WRITE_BYTES) return { text: 'Conteúdo grande demais para um arquivo de código.', isError: true };
+            if (await stat(path).then(() => true, () => false)) return { text: 'Esse arquivo já existe: use edit_file.', isError: true, path: shown(path) };
+            await mkdir(dirname(path), { recursive: true });
+            await writeFile(path, content, 'utf8');
+            changed.add(path);
+            return { text: 'Arquivo criado.', isError: false, path: shown(path), wrote: true };
+          }
+          const oldText = typeof args['old_text'] === 'string' ? args['old_text'] : '';
+          const newText = typeof args['new_text'] === 'string' ? args['new_text'] : '';
+          if (!oldText) return { text: 'Diga o trecho que vai ser trocado (old_text).', isError: true };
+          const before = await readFile(path, 'utf8').catch(() => null);
+          if (before === null) return { text: 'Esse arquivo não existe: use create_file.', isError: true, path: shown(path) };
+          // O arquivo pode usar \r\n; o trecho que a IA copiou do view vem com \n.
+          const crlf = before.includes('\r\n');
+          const find = crlf ? oldText.replace(/\r?\n/g, '\r\n') : oldText;
+          const put = crlf ? newText.replace(/\r?\n/g, '\r\n') : newText;
+          const first = before.indexOf(find);
+          if (first < 0) return { text: 'Esse trecho não está no arquivo. Leia de novo com view e copie exatamente.', isError: true, path: shown(path) };
+          if (before.indexOf(find, first + find.length) >= 0) return { text: 'Esse trecho aparece mais de uma vez: inclua mais linhas em volta.', isError: true, path: shown(path) };
+          await writeFile(path, before.slice(0, first) + put + before.slice(first + find.length), 'utf8');
+          changed.add(path);
+          return { text: 'Arquivo mudado.', isError: false, path: shown(path), wrote: true };
+        }
+
+        return { text: `A ferramenta "${name}" não existe. Use ${options.writable ? 'view, grep, glob, edit_file ou create_file' : 'view, grep ou glob'}.`, isError: true };
       } catch (error) {
-        return { text: `Não deu para ler: ${String((error as Error)?.message ?? error).slice(0, 200)}`, isError: true };
+        return { text: `Não deu: ${String((error as Error)?.message ?? error).slice(0, 200)}`, isError: true };
       }
     },
+    changed: () => [...changed],
   };
 }

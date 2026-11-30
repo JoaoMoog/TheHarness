@@ -4,8 +4,10 @@ import { AnthropicBedrockMantle } from '@anthropic-ai/bedrock-sdk';
 import type { ConnectionMethod } from '@shared/domain';
 import { ConnectError, PrevalidationError, isAbort } from '@shared/engine/services';
 import type { AiService, AiSignIn, PrevalidationInput } from '@shared/engine/services';
+import { readFixAnswer, readReproduceAnswer } from '@shared/rules/agents';
 import { readPrevalidationAnswer } from '@shared/rules/prevalidation';
-import { CODE_TOOLS, createCodeTools } from './code-tools';
+import { CODE_TOOLS, WRITE_TOOLS, createCodeTools } from './code-tools';
+import { FIX_SCHEMA, REPRODUCE_SCHEMA, fixPrompt, reproducePrompt } from './agent-prompts';
 import { CONVERSATION_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, conversationPrompt, organizePrompt, prevalidationPrompt } from './prompts';
 
 /**
@@ -66,6 +68,8 @@ const ORGANIZE_TIMEOUT_MS = 100_000;
 const STEP_TIMEOUT_MS = 180_000;
 /** Quantas vezes a IA pode pedir uma ferramenta numa pré-validação. */
 const MAX_TURNS = 40;
+/** Corrigir pede mais passos: ler, mudar e conferir. */
+const MAX_FIX_TURNS = 80;
 
 /** Preço de cada modelo no Bedrock, em US$ por milhão de tokens (entrada, saída). */
 const PRICES: ReadonlyArray<[RegExp, number, number]> = [
@@ -208,6 +212,96 @@ export function createBedrockService(options: BedrockOptions): AiService {
     return { model: asked.model, credits: asked.credits };
   }
 
+  /**
+   * A IA trabalhando no código: pede uma ferramenta, o app a roda (presa às
+   * pastas dadas), e assim até ela responder com o JSON pedido. Com
+   * `writable`, as duas ferramentas de escrita entram também.
+   */
+  async function codeLoop<T>(
+    job: {
+      input: { repositories: Array<{ name: string; path: string }>; model: string; maxCredits: number };
+      prompt: string;
+      schema: unknown;
+      system: string;
+      read: (text: string) => T | null;
+      what: string;
+      writable?: boolean;
+    },
+    progress: (text: string) => void,
+    signal: AbortSignal,
+  ): Promise<{ answer: T; credits: number; model: string }> {
+    if (signal.aborted) throw stopped();
+    const { input } = job;
+    const roots: string[] = [];
+    for (const repository of input.repositories) {
+      const real = await realpath(repository.path).catch(() => null);
+      if (!real) throw new PrevalidationError('no-code', repository.name);
+      roots.push(real);
+    }
+    if (roots.length === 0) throw new PrevalidationError('no-code');
+
+    const settings = current(input.model);
+    const client = make(settings);
+    const tools = await createCodeTools(roots, { signal, writable: job.writable });
+    const names = input.repositories.map((repository) => repository.name);
+    const messages: Array<Record<string, unknown>> = [{ role: 'user', content: job.prompt }];
+    let credits = 0;
+
+    try {
+      for (let turn = 0; turn < (job.writable ? MAX_FIX_TURNS : MAX_TURNS); turn++) {
+        if (signal.aborted) throw stopped();
+        const message = await client.create(
+          {
+            model: settings.model,
+            max_tokens: job.writable ? 32000 : 16000,
+            // O que já foi lido fica em cache entre um passo e outro: cada passo só paga o que é novo.
+            cache_control: { type: 'ephemeral' },
+            system: job.system,
+            tools: job.writable ? [...CODE_TOOLS, ...WRITE_TOOLS] : CODE_TOOLS,
+            messages,
+            output_config: {
+              format: { type: 'json_schema', schema: job.schema },
+              ...(takesEffort(settings.model) ? { effort: job.writable ? 'high' : 'medium' } : {}),
+            },
+          },
+          { signal, timeout: STEP_TIMEOUT_MS },
+        );
+        credits += creditsOf(settings.model, message.usage);
+        // O teto é da pessoa: passou dele, o trabalho para.
+        if (credits > input.maxCredits) throw new PrevalidationError('over-limit', undefined, credits);
+        if (message.stop_reason === 'refusal') throw new PrevalidationError('unreadable-answer', 'declined', credits);
+
+        const calls = message.content.filter((block) => block.type === 'tool_use');
+        if (message.stop_reason !== 'tool_use' || calls.length === 0) {
+          const read = job.read(textOf(message));
+          if (!read) throw new PrevalidationError('unreadable-answer', undefined, credits);
+          note(`bedrock ${job.what}`, { model: settings.model, credits: Math.round(credits * 100) / 100, turns: turn + 1, changed: tools.changed().length });
+          return { answer: read, credits, model: settings.model };
+        }
+
+        messages.push({ role: 'assistant', content: message.content });
+        const results = [];
+        for (const call of calls) {
+          const ran = await tools.run(call.name ?? '', call.input);
+          const label = ran.path ? readingLabel(ran.path, roots, names) : 'Lendo o código…';
+          progress(ran.wrote ? label.replace(/^Lendo/, 'Mudando') : label);
+          if (ran.isError) note('bedrock tool refused', { tool: call.name ?? '' });
+          results.push({ type: 'tool_result', tool_use_id: call.id, content: ran.text, ...(ran.isError ? { is_error: true } : {}) });
+        }
+        // Todas as respostas das ferramentas vão juntas, numa mensagem só.
+        messages.push({ role: 'user', content: results });
+      }
+      throw new PrevalidationError('over-limit', 'too many steps', credits);
+    } catch (error) {
+      if (signal.aborted || isAbort(error)) throw stopped();
+      if (error instanceof PrevalidationError) throw error.credits === credits ? error : new PrevalidationError(error.kind, error.detail, credits);
+      const problem = bedrockProblem(error);
+      note(`bedrock failed: ${job.what}`, { kind: problem.kind, message: problem.detail ?? '' });
+      if (credits > 0) throw new PrevalidationError(problem.kind === 'offline' ? 'offline' : 'unexpected', problem.detail, credits);
+      throw problem;
+    }
+  }
+
   return {
     async signIn({ step, signal }): Promise<AiSignIn> {
       step({ kind: 'starting' });
@@ -241,76 +335,56 @@ export function createBedrockService(options: BedrockOptions): AiService {
     },
 
     async prevalidate(input: PrevalidationInput, progress, signal) {
-      if (signal.aborted) throw stopped();
-      const roots: string[] = [];
-      for (const repository of input.repositories) {
-        const real = await realpath(repository.path).catch(() => null);
-        if (!real) throw new PrevalidationError('no-code', repository.name);
-        roots.push(real);
-      }
-      if (roots.length === 0) throw new PrevalidationError('no-code');
+      const ran = await codeLoop(
+        {
+          input,
+          prompt: prevalidationPrompt(input),
+          schema: PREVALIDATION_SCHEMA,
+          system:
+            'Você só tem três ferramentas, todas de leitura: view, grep e glob. Use-as para ler o código antes de responder. Quando terminar de ler, responda só com o JSON pedido.',
+          read: (text) => readPrevalidationAnswer(text, input),
+          what: 'pre-validated a task',
+        },
+        progress,
+        signal,
+      );
+      return { ...ran.answer, credits: ran.credits, model: ran.model };
+    },
 
-      const settings = current(input.model);
-      const client = make(settings);
-      const tools = await createCodeTools(roots, { signal });
+    async reproduce(input, progress, signal) {
       const names = input.repositories.map((repository) => repository.name);
-      const messages: Array<Record<string, unknown>> = [{ role: 'user', content: prevalidationPrompt(input) }];
-      let credits = 0;
+      const ran = await codeLoop(
+        {
+          input,
+          prompt: reproducePrompt(input),
+          schema: REPRODUCE_SCHEMA,
+          system:
+            'Você só tem três ferramentas, todas de leitura: view, grep e glob. Siga o cenário pelo código antes de responder. Quando terminar, responda só com o JSON pedido.',
+          read: (text) => readReproduceAnswer(text, names),
+          what: 'reproduced a task',
+        },
+        progress,
+        signal,
+      );
+      return { ...ran.answer, credits: ran.credits, model: ran.model };
+    },
 
-      try {
-        for (let turn = 0; turn < MAX_TURNS; turn++) {
-          if (signal.aborted) throw stopped();
-          const message = await client.create(
-            {
-              model: settings.model,
-              max_tokens: 16000,
-              // O que já foi lido fica em cache entre um passo e outro: cada passo só paga o que é novo.
-              cache_control: { type: 'ephemeral' },
-              system:
-                'Você só tem três ferramentas, todas de leitura: view, grep e glob. Use-as para ler o código antes de responder. Quando terminar de ler, responda só com o JSON pedido.',
-              tools: CODE_TOOLS,
-              messages,
-              output_config: {
-                format: { type: 'json_schema', schema: PREVALIDATION_SCHEMA },
-                ...(takesEffort(settings.model) ? { effort: 'medium' } : {}),
-              },
-            },
-            { signal, timeout: STEP_TIMEOUT_MS },
-          );
-          credits += creditsOf(settings.model, message.usage);
-          // O teto é da pessoa: passou dele, a leitura para.
-          if (credits > input.maxCredits) throw new PrevalidationError('over-limit', undefined, credits);
-          if (message.stop_reason === 'refusal') throw new PrevalidationError('unreadable-answer', 'declined', credits);
-
-          const calls = message.content.filter((block) => block.type === 'tool_use');
-          if (message.stop_reason !== 'tool_use' || calls.length === 0) {
-            const read = readPrevalidationAnswer(textOf(message), input);
-            if (!read) throw new PrevalidationError('unreadable-answer', undefined, credits);
-            note('bedrock pre-validated a task', { model: settings.model, credits: Math.round(credits * 100) / 100, findings: read.findings.length, turns: turn + 1 });
-            return { ...read, credits, model: settings.model };
-          }
-
-          messages.push({ role: 'assistant', content: message.content });
-          const results = [];
-          for (const call of calls) {
-            const ran = await tools.run(call.name ?? '', call.input);
-            if (ran.path) progress(readingLabel(ran.path, roots, names));
-            else progress('Lendo o código…');
-            if (ran.isError) note('bedrock read refused', { tool: call.name ?? '' });
-            results.push({ type: 'tool_result', tool_use_id: call.id, content: ran.text, ...(ran.isError ? { is_error: true } : {}) });
-          }
-          // Todas as respostas das ferramentas vão juntas, numa mensagem só.
-          messages.push({ role: 'user', content: results });
-        }
-        throw new PrevalidationError('over-limit', 'too many steps', credits);
-      } catch (error) {
-        if (signal.aborted || isAbort(error)) throw stopped();
-        if (error instanceof PrevalidationError) throw error.credits === credits ? error : new PrevalidationError(error.kind, error.detail, credits);
-        const problem = bedrockProblem(error);
-        note('bedrock pre-validation failed', { kind: problem.kind, message: problem.detail ?? '' });
-        if (credits > 0) throw new PrevalidationError(problem.kind === 'offline' ? 'offline' : 'unexpected', problem.detail, credits);
-        throw problem;
-      }
+    async fix(input, progress, signal) {
+      const ran = await codeLoop(
+        {
+          input,
+          prompt: fixPrompt(input),
+          schema: FIX_SCHEMA,
+          system:
+            'Ferramentas: view, grep e glob para ler; edit_file e create_file para mudar arquivos, só dentro das pastas da correção. Leia antes de mudar. Quando terminar, responda só com o JSON pedido.',
+          read: (text) => readFixAnswer(text),
+          what: 'fixed a task',
+          writable: true,
+        },
+        progress,
+        signal,
+      );
+      return { ...ran.answer, credits: ran.credits, model: ran.model };
     },
 
     async signOut() {

@@ -115,3 +115,49 @@ describe('clonar pelo app', () => {
     expect(patHeader('abc')).toEqual({ 'http.extraHeader': `Authorization: Basic ${Buffer.from(':abc').toString('base64')}` });
   });
 });
+
+describe('a branch da correção', () => {
+  it('nasce da base no servidor numa pasta à parte, grava e envia só o que mudou, sem tocar no clone da pessoa', async () => {
+    const git = findGit();
+    if (!git) return;
+    const root = await mkdtemp(join(tmpdir(), 'harness-fix-'));
+    const origin = join(root, 'origem.git');
+    const mine = join(root, 'meu', 'portal-api');
+    const run = async (args: string[], cwd?: string) => {
+      const ran = await runGit(git, ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd });
+      expect(ran.code, ran.stderr).toBe(0);
+      return ran;
+    };
+    await run(['init', '--quiet', '--bare', '-b', 'main', origin]);
+    await mkdir(mine, { recursive: true });
+    await run(['clone', '--quiet', origin, mine]);
+    await writeFile(join(mine, 'Limites.cs'), 'decimal Noturno = 1000m;\n');
+    await run(['add', '-A'], mine);
+    await run(['commit', '--quiet', '-m', 'primeiro'], mine);
+    await run(['push', '--quiet', 'origin', 'HEAD:main'], mine);
+    // A pessoa está no meio de outra coisa no clone dela.
+    await writeFile(join(mine, 'rascunho.txt'), 'meu trabalho');
+
+    const service = createReposService({ home: root, git: () => git, worktrees: join(root, 'correcoes') });
+    const { worktree } = await service.prepareFix!({ path: mine, base: 'main', branch: 'fix/4521-20261125' });
+    expect(worktree).toBe(join(root, 'correcoes', 'portal-api-fix-4521-20261125'));
+    // Nada a enviar ainda.
+    expect(await service.publishFix!({ worktree, branch: 'fix/4521-20261125', message: '#4521 Limite' })).toEqual({ changedFiles: [] });
+
+    await writeFile(join(worktree, 'Limites.cs'), 'decimal Noturno = 2000m;\n');
+    const sent = await service.publishFix!({ worktree, branch: 'fix/4521-20261125', message: '#4521 Limite do PIX\n\nSubi o limite.' });
+    expect(sent.changedFiles).toEqual(['Limites.cs']);
+    const onServer = await run(['show', 'fix/4521-20261125:Limites.cs'], origin);
+    expect(onServer.stdout).toContain('2000m');
+    const subject = await run(['log', '-1', '--format=%s', 'fix/4521-20261125'], origin);
+    expect(subject.stdout.trim()).toBe('#4521 Limite do PIX');
+    // O clone da pessoa continua como ela deixou.
+    expect((await run(['status', '--porcelain'], mine)).stdout).toContain('rascunho.txt');
+    expect((await run(['rev-parse', '--abbrev-ref', 'HEAD'], mine)).stdout.trim()).toBe('main');
+
+    // Continuar a mesma correção usa a mesma pasta.
+    expect((await service.prepareFix!({ path: mine, base: 'main', branch: 'fix/4521-20261125' })).worktree).toBe(worktree);
+    // Uma base que não existe no servidor é dita como tal.
+    await expect(service.prepareFix!({ path: mine, base: 'nao-existe', branch: 'fix/x' })).rejects.toMatchObject({ kind: 'no-base' });
+  });
+});

@@ -1,7 +1,7 @@
 import { mkdir, readFile, readdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { isAbsolute, join, resolve, sep } from 'node:path';
-import { CloneError } from '@shared/engine/services';
+import { basename, isAbsolute, join, resolve, sep } from 'node:path';
+import { CloneError, FixError } from '@shared/engine/services';
 import type { FoundRepository, ReposService } from '@shared/engine/services';
 import { sameRepository } from '@shared/rules/azure-urls';
 import { patHeader, runGit } from './git';
@@ -33,6 +33,8 @@ export interface ReposOptions {
   pat?: () => string | undefined;
   /** O proxy de Administração, quando há um. */
   proxy?: () => string | undefined;
+  /** Onde ficam as pastas das correções (worktrees do Git), fora dos clones da pessoa. */
+  worktrees?: string;
 }
 
 /** O que o Git disse, do jeito que a tela sabe dizer. O texto dele não sai do computador inteiro: só o começo, para o diagnóstico. */
@@ -41,6 +43,14 @@ export function cloneProblem(stderr: string): CloneError {
   if (/authentication failed|could not read username|terminal prompts disabled|\b40[13]\b|access denied|not authorized/i.test(stderr)) return new CloneError('auth', said);
   if (/could not resolve host|unable to access|timed out|proxy|connection (refused|reset)|ssl|certificate/i.test(stderr)) return new CloneError('offline', said);
   return new CloneError('unexpected', said);
+}
+
+/** O que o Git disse ao falar com o servidor, numa correção. */
+export function fixProblem(stderr: string, otherwise: 'no-base' | 'push-failed'): FixError {
+  const said = stderr.trim().split(/\r?\n/).slice(-2).join(' ').slice(0, 300);
+  if (/could not resolve host|unable to access|timed out|connection (refused|reset)/i.test(stderr)) return new FixError('offline', said);
+  if (otherwise === 'no-base' && !/couldn't find remote ref|not our ref|invalid refspec/i.test(stderr)) return new FixError('unexpected', said);
+  return new FixError(otherwise, said);
 }
 
 /** Onde as pessoas costumam guardar os clones. Só os lugares que existem são vasculhados. */
@@ -89,6 +99,12 @@ export function createReposService(options: ReposOptions = {}): ReposService {
   const maxDepth = options.depth ?? 3;
   const timeLimitMs = options.timeLimitMs ?? 5000;
   const folderLimit = options.folderLimit ?? 5000;
+  /** O token no cabeçalho e o proxy, para o que fala com o servidor. Nunca na URL nem no .git/config. */
+  const remoteConfig = (): Record<string, string> => {
+    const pat = options.pat?.();
+    const proxy = options.proxy?.();
+    return { ...(pat ? patHeader(pat) : {}), ...(proxy ? { 'http.proxy': proxy } : {}) };
+  };
 
   return {
     async find({ folder }) {
@@ -174,6 +190,41 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       const cloned = await readClone(target);
       if (!cloned) throw new CloneError('unexpected', 'the clone has no origin');
       return cloned;
+    },
+
+    async prepareFix({ path, base, branch, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const remote = remoteConfig();
+      // A base como está no servidor agora, não como estava no último pull da pessoa.
+      const fetched = await runGit(git, ['fetch', '--quiet', 'origin', base], { cwd: path, signal, timeoutMs: 10 * 60_000, config: remote });
+      if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+      const folder = join(options.worktrees ?? join(home, '.mharness', 'worktrees'), `${basename(path)}-${branch.replace(/[^\w.-]+/g, '-')}`);
+      // Uma pasta de antes, para esta mesma branch, é continuada: o que a IA já mudou nela fica.
+      if (await stat(join(folder, '.git')).then(() => true, () => false)) return { worktree: folder };
+      await mkdir(join(folder, '..'), { recursive: true });
+      const added = await runGit(git, ['worktree', 'add', '--quiet', '--no-track', '-B', branch, folder, `origin/${base}`], { cwd: path, signal });
+      if (added.code !== 0) throw new FixError('unexpected', added.stderr.trim().slice(0, 300));
+      return { worktree: folder };
+    },
+
+    async publishFix({ worktree, branch, message, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const run = async (args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd: worktree, signal, config, timeoutMs: 10 * 60_000 });
+      const added = await run(['add', '-A']);
+      if (added.code !== 0) throw new FixError('unexpected', added.stderr.trim().slice(0, 300));
+      const listed = await run(['diff', '--cached', '--name-only']);
+      const changedFiles = listed.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      if (changedFiles.length === 0) return { changedFiles };
+      // O commit é da pessoa, com o nome que o Git dela já usa; sem um, o do app.
+      const named = (await run(['config', 'user.email'])).stdout.trim();
+      const identity: Record<string, string> = named ? {} : { 'user.name': 'mharness', 'user.email': 'mharness@localhost' };
+      const committed = await run(['commit', '--quiet', '--no-verify', '-m', message], identity);
+      if (committed.code !== 0) throw new FixError('unexpected', committed.stderr.trim().slice(0, 300));
+      const pushed = await run(['push', '--quiet', '-u', 'origin', `HEAD:refs/heads/${branch}`], remoteConfig());
+      if (pushed.code !== 0) throw fixProblem(pushed.stderr, 'push-failed');
+      return { changedFiles };
     },
 
     async pathExists(root, path) {

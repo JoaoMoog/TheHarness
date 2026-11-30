@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -225,5 +225,44 @@ describe('ferramentas de leitura', () => {
     expect(globToRegExp('*.cs').test('src/Limites.cs')).toBe(true);
     expect(globToRegExp('src/*.cs').test('src/a/Limites.cs')).toBe(false);
     expect(globToRegExp('src/**').test('src/a/b.ts')).toBe(true);
+  });
+});
+
+describe('o agente que corrige', () => {
+  it('muda arquivos só dentro da pasta da correção, nunca fora nem no .git, e só quando pode escrever', async () => {
+    const { root, outside } = await repository();
+    await mkdir(join(root, '.git'), { recursive: true });
+    const reading = await createCodeTools([root]);
+    expect((await reading.run('create_file', { path: 'src/Novo.cs', content: 'x' })).isError).toBe(true);
+
+    const tools = await createCodeTools([root], { writable: true });
+    const edited = await tools.run('edit_file', { path: 'src/Limites.cs', old_text: 'decimal Noturno = 1000m;', new_text: 'decimal Noturno = 2000m;' });
+    expect(edited).toMatchObject({ isError: false, wrote: true });
+    expect(await readFile(join(root, 'src', 'Limites.cs'), 'utf8')).toContain('2000m');
+    expect((await tools.run('edit_file', { path: 'src/Limites.cs', old_text: 'não está lá', new_text: 'x' })).isError).toBe(true);
+    expect((await tools.run('create_file', { path: 'src/Limites.cs', content: 'x' })).isError).toBe(true);
+    expect((await tools.run('create_file', { path: 'tests/LimitesTests.cs', content: 'class T {}' })).isError).toBe(false);
+    expect((await tools.run('create_file', { path: outside + '.novo', content: 'x' })).isError).toBe(true);
+    expect((await tools.run('create_file', { path: '../fora.txt', content: 'x' })).isError).toBe(true);
+    expect((await tools.run('create_file', { path: '.git/hooks/pre-commit', content: 'x' })).isError).toBe(true);
+    expect(tools.changed().map((path) => path.slice(root.length + 1).replace(/\\/g, '/')).sort()).toEqual(['src/Limites.cs', 'tests/LimitesTests.cs']);
+  });
+
+  it('a IA do Bedrock recebe as ferramentas de escrita e responde o resumo', async () => {
+    const { root } = await repository();
+    const { service, asked } = scripted([
+      {
+        stop_reason: 'tool_use',
+        content: [{ type: 'tool_use', id: 't1', name: 'edit_file', input: { path: 'src/Limites.cs', old_text: '1000m', new_text: '1500m' } }],
+        usage: { input_tokens: 2000, output_tokens: 50 },
+      },
+      text(JSON.stringify({ summary: 'Subi o limite noturno.', check: ['Um PIX de 1.200 à noite passa.'] })),
+    ]);
+    const progress: string[] = [];
+    const answer = await service.fix!({ ...prevalidationInput(root), remember: undefined } as never, (said) => progress.push(said), new AbortController().signal);
+    expect(answer).toMatchObject({ summary: 'Subi o limite noturno.', check: ['Um PIX de 1.200 à noite passa.'] });
+    expect((asked[0]?.['tools'] as Array<{ name: string }>).map((tool) => tool.name)).toEqual(['view', 'grep', 'glob', 'edit_file', 'create_file']);
+    expect(progress).toContain('Mudando portal-api/src/Limites.cs…');
+    expect(await readFile(join(root, 'src', 'Limites.cs'), 'utf8')).toContain('1500m');
   });
 });

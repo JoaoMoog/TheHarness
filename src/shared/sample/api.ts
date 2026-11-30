@@ -1,6 +1,7 @@
 import type { CardPreview, HarnessApi, PromoteInput, RunPipelineInput, Snapshot } from '../api';
 import type { AgentActivity, AgentId, PipelineRun, Promotion, Task } from '../domain';
 import { autoActions } from '../engine/auto';
+import { agentActions } from '../engine/agents';
 import { boardActions } from '../engine/board';
 import { localAiActions, localAiRound } from '../engine/local-ai';
 import { voiceActions } from '../engine/voice';
@@ -100,6 +101,8 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
 
   // O card de mentira recebe as mesmas escritas que um de verdade: o estado, as horas e o "onde parei".
   const board = boardActions({ read: () => snapshot, write: (next) => update(next), context, services, kept: async () => undefined });
+  // "Validar com IA" e "Pode iniciar", com a IA, o Git e o Azure de mentira.
+  const agents = agentActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const sendToCards = (): void => void board.send();
   const voice = voiceActions({ services });
   // A Conversa roda o mesmo código do app, com a voz e a IA de mentira.
@@ -388,6 +391,9 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     },
 
     ...connected,
+    validateWithAi: agents.validateWithAi,
+    startFix: agents.startFix,
+    stopAgentWork: agents.stopAgentWork,
 
     refreshCards: () => cards.refreshCards().finally(sendToCards),
     linkCard: cards.linkCard,

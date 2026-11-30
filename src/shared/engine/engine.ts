@@ -13,6 +13,7 @@ import type { ChangeContext, Changed } from '../state/transitions';
 import { autoActions } from './auto';
 import { createMemoryBrainStore } from './brain-store';
 import type { BrainLoaded, BrainStore } from './brain-store';
+import { agentActions } from './agents';
 import { boardActions } from './board';
 import { cardActions } from './cards';
 import { connectedActions } from './connected';
@@ -243,6 +244,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   update(recoverFocus(snapshot, context()));
 
   const connected = connectedActions({ read: () => snapshot, write: update, context, services });
+  // "Validar com IA" e "Pode iniciar".
+  const agents = agentActions({ read: () => snapshot, write: update, context, services });
   const automatic = autoActions({ read: () => snapshot, write: update, context, services, connected });
   const cards = cardActions({
     read: () => snapshot,
@@ -365,6 +368,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     },
 
     ...connected,
+    validateWithAi: agents.validateWithAi,
+    startFix: agents.startFix,
+    stopAgentWork: agents.stopAgentWork,
     makeTask: automatic.makeTask,
     undoTask: automatic.undoTask,
     editTask: automatic.editTask,
@@ -373,6 +379,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       stopWatching?.();
       automatic.dispose();
       connected.dispose();
+      agents.dispose();
       conversation.dispose();
     },
     ...cards,

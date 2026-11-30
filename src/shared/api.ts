@@ -292,6 +292,12 @@ export interface HarnessApi {
   /** Põe a IA para ler o pedido da tarefa comparando com o código. Volta na hora; o resultado aparece na tarefa. */
   prevalidateTask(taskId: string): Promise<void>;
   cancelPrevalidation(taskId: string): Promise<void>;
+  /** "Validar com IA": a IA segue o cenário da tarefa pelo código, só lendo, e diz se ele acontece. */
+  validateWithAi(taskId: string): Promise<void>;
+  /** "Pode iniciar": a IA corrige numa branch fix/ nova, o app grava, envia e abre o pull request ligado ao card. */
+  startFix(taskId: string): Promise<void>;
+  /** Para o agente que está trabalhando na tarefa. */
+  stopAgentWork(taskId: string, work: 'reproduction' | 'fix'): Promise<void>;
   /** O que a pessoa diz sobre um achado. Uma correção ou uma resposta vira nota; `null` volta atrás. */
   judgeFinding(taskId: string, findingId: string, verdict: FindingVerdict | null): Promise<void>;
   saveNote(input: NoteInput): Promise<BrainNote>;

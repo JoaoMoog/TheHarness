@@ -1,7 +1,10 @@
-import { ListChecks, PenLine, ScanSearch, ShieldCheck, Workflow } from 'lucide-react';
+import { FileSearch, FlaskConical, ListChecks, PenLine, ScanSearch, ShieldCheck, Workflow, Wrench } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { AgentId } from '@shared/domain';
+import { activityOf } from '@shared/rules/agents';
+import { IMPLEMENTED } from '@shared/rules/features';
+import type { FeatureId } from '@shared/rules/features';
 import { timeAgo } from '@shared/format/dates';
 import { taskRoute } from '@shared/routes';
 import { Panel, PanelHeader, Pill, ScreenHeader } from '@/components/kit';
@@ -10,12 +13,16 @@ import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
 import { Progress } from '@/components/ui/progress';
 
-const AGENTS: ReadonlyArray<{ id: AgentId; icon: LucideIcon }> = [
-  { id: 'organizer', icon: ListChecks },
-  { id: 'code-reviewer', icon: ScanSearch },
-  { id: 'release-reviewer', icon: ShieldCheck },
-  { id: 'pipeline-explainer', icon: Workflow },
-  { id: 'writer', icon: PenLine },
+/** Os agentes, na ordem em que trabalham numa tarefa, e o recurso de que cada um depende. */
+const AGENTS: ReadonlyArray<{ id: AgentId; icon: LucideIcon; feature: FeatureId }> = [
+  { id: 'organizer', icon: ListChecks, feature: 'organize' },
+  { id: 'prevalidator', icon: FileSearch, feature: 'prevalidate' },
+  { id: 'reproducer', icon: FlaskConical, feature: 'prevalidate' },
+  { id: 'fixer', icon: Wrench, feature: 'fix' },
+  { id: 'code-reviewer', icon: ScanSearch, feature: 'review' },
+  { id: 'release-reviewer', icon: ShieldCheck, feature: 'pipelines' },
+  { id: 'pipeline-explainer', icon: Workflow, feature: 'pipelines' },
+  { id: 'writer', icon: PenLine, feature: 'writer' },
 ];
 
 function Usage(): ReactNode {
@@ -44,10 +51,13 @@ function Usage(): ReactNode {
 function Team(): ReactNode {
   return (
     <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {AGENTS.map(({ id, icon: Icon }) => (
+      {AGENTS.map(({ id, icon: Icon, feature }) => (
         <li key={id} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5">
-          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-primary">
-            <Icon aria-hidden className="size-5" />
+          <span className="flex items-start justify-between gap-2">
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-primary">
+              <Icon aria-hidden className="size-5" />
+            </span>
+            {IMPLEMENTED[feature] ? null : <Pill tone="neutral">{t.agents.soon}</Pill>}
           </span>
           <h2 className="text-base font-semibold">{t.agents.names[id]}</h2>
           <p className="flex-1 text-muted-foreground">{t.agents.does[id]}</p>
@@ -63,11 +73,13 @@ function Team(): ReactNode {
 
 function Activity(): ReactNode {
   const { snapshot, now } = useApp();
+  const activities = activityOf(snapshot);
   return (
     <Panel>
       <PanelHeader title={t.agents.activity} />
+      {activities.length === 0 ? <p className="px-5 pb-5 text-sm text-muted-foreground">{t.agents.noActivity}</p> : null}
       <ul className="divide-y divide-border pb-2">
-        {snapshot.agentActivity.map((activity) => {
+        {activities.map((activity) => {
           const task = snapshot.tasks.find((candidate) => candidate.id === activity.taskId);
           return (
             <li key={activity.id} className="flex flex-wrap items-start gap-x-4 gap-y-1 px-5 py-3">
