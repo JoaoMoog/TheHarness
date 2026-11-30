@@ -4,6 +4,7 @@ import type {
   AzureProject,
   CardCategory,
   CloneProblem,
+  CommitRef,
   ConnectionMethod,
   ConnectionProblemKind,
   ConnectionStep,
@@ -243,7 +244,7 @@ export interface AzureService {
     org: string,
     project: string,
     repository: string,
-    input: { source: string; target: string; title: string; description: string; workItemId?: number; autoComplete?: boolean },
+    input: { source: string; target: string; title: string; description: string; workItemId?: number; workItemIds?: number[]; autoComplete?: boolean },
   ): Promise<{ id: number; url: string }>;
   /** As branches de um repositório, sem "refs/heads/". */
   branches?(org: string, project: string, repository: string): Promise<string[]>;
@@ -301,6 +302,33 @@ export interface ReposService {
   prepareFix?(input: { path: string; base: string; branch: string; signal?: AbortSignal }): Promise<{ worktree: string }>;
   /** Grava tudo o que mudou no worktree num commit e o envia. Devolve os arquivos que mudaram (nenhum: nada foi enviado). */
   publishFix?(input: { worktree: string; branch: string; message: string; signal?: AbortSignal }): Promise<{ changedFiles: string[] }>;
+  /**
+   * Monta a branch de release `name` a partir de produção (`prod`), numa pasta
+   * à parte, com só os commits de cada tarefa (os que ainda não estão em
+   * produção), na ordem dada, e a envia. Um commit que não entra limpo para
+   * tudo: nada é enviado, e o conflito volta. `leftOut` é o que está em
+   * homologação (`hml`) e fica de fora.
+   */
+  buildRelease?(input: ReleaseBuildInput): Promise<ReleaseBuildResult>;
+}
+
+export interface ReleaseBuildInput {
+  path: string;
+  name: string;
+  prod: string;
+  hml?: string;
+  /** A branch onde o trabalho novo começa, para achar de onde cada tarefa saiu. */
+  base: string;
+  tasks: Array<{ taskId: string; branch: string }>;
+  signal?: AbortSignal;
+}
+
+export interface ReleaseBuildResult {
+  picked: Array<{ taskId: string; commits: CommitRef[] }>;
+  leftOut: CommitRef[];
+  conflict?: { taskId: string; commit: CommitRef; files: string[] };
+  /** Falso quando nada foi enviado: um conflito, ou nenhum commit para subir. */
+  pushed: boolean;
 }
 
 /** Por que preparar ou enviar a branch de uma correção não deu certo. */

@@ -142,8 +142,8 @@ export interface RouteOptions {
 }
 
 /** As opções do caminho a partir do que está ligado: o exemplo mostra o desenho inteiro, o app o que ele faz. */
-export function routeOptionsOf(features: { review: boolean; writer: boolean }, isSampleData: boolean): RouteOptions {
-  return { review: features.review, writer: features.writer, releaseForProd: !isSampleData };
+export function routeOptionsOf(features: { review: boolean; writer: boolean; release: boolean }): RouteOptions {
+  return { review: features.review, writer: features.writer, releaseForProd: features.release };
 }
 
 export function nextAction(task: Task, options: RouteOptions = {}): NextAction {
@@ -159,6 +159,8 @@ export function nextAction(task: Task, options: RouteOptions = {}): NextAction {
   for (const environment of ENVIRONMENT_ORDER) {
     const { status } = task.promotions[environment];
     if (status === 'live') {
+      // Com a Subida, o de acordo (do cliente ou do dev) é pedido nela.
+      if (environment === 'hml' && releaseForProd) continue;
       if (environment === 'hml' && task.clientValidation === 'not-sent' && writer) return { kind: 'write-test-script' };
       if (environment === 'hml' && task.clientValidation !== 'approved') return { kind: 'wait-client' };
       continue;

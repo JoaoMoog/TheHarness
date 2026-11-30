@@ -141,8 +141,9 @@ describe('o caminho da tarefa no app de verdade', () => {
     expect(nextAction(task)).toEqual({ kind: 'request-review' });
     expect(nextAction(task, real)).toEqual({ kind: 'promote', environment: 'dev' });
     const inHml = { ...task, promotions: { dev: { status: 'live' as const }, hml: { status: 'live' as const }, prod: { status: 'not-started' as const } } };
-    expect(nextAction(inHml, real)).toEqual({ kind: 'wait-client' });
-    expect(nextAction({ ...inHml, clientValidation: 'approved' }, real)).toEqual({ kind: 'release' });
+    // O de acordo (do cliente ou do dev) é pedido na própria Subida.
+    expect(nextAction(inHml, real)).toEqual({ kind: 'release' });
+    expect(nextAction(inHml, { ...real, releaseForProd: false })).toEqual({ kind: 'wait-client' });
   });
 });
 

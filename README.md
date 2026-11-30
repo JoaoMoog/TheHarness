@@ -149,7 +149,7 @@ abrir o Azure:
   fluxo todo** até o deploy em homologação, testes inclusive. Depois, "O
   cliente aprovou" ou "Pediu ajustes" na tarefa.
 - **Produção** sobe pela Subida (release), com o de acordo do cliente e só os
-  commits da tarefa: é a próxima etapa.
+  commits da tarefa: veja abaixo.
 - **Agendar:** uma subida agendada começa sozinha na hora marcada.
 - **Sozinho:** a cada minuto o app confere os pull requests e as execuções; a
   tarefa mostra em que pé está, e o histórico conta cada passo. A cada seis
@@ -170,6 +170,49 @@ abrir o Azure:
    o deploy em dev, e a tarefa ficar "No ar" quando terminar.
 5. **Me conte** os nomes dos stages das pipelines de vocês e se algum foi
    adivinhado errado.
+
+## Subida para produção (release seletivo)
+
+Produção nunca recebe homologação inteira: só as tarefas que você escolhe, cada
+uma com um de acordo registrado. Em **Subidas**:
+
+- **De acordo:** em cada tarefa no ar em homologação, **Registrar de acordo**.
+  Ou o cliente, colando a conversa do Teams em que ele aprova; ou você mesmo
+  autoriza, dizendo por quê (uma correção urgente, por exemplo). O de acordo
+  fica na tarefa e vira um **comentário no card**, com quem deu e a evidência
+  (segredos colados junto são tirados).
+- **Montar a Subida:** marque as tarefas e clique em **Montar Subida**. Para
+  cada repositório, o app cria `release/AAAA-MM-DD-HHmm` **a partir da branch
+  de produção**, numa pasta à parte (o seu clone não muda), e leva **só os
+  commits de cada tarefa**, um por um (cherry-pick). Os commits de uma tarefa
+  são os da linha da própria branch desde que ela saiu da base; o que entrou
+  nela por um merge de outra branch não conta, e o que já está em produção é
+  pulado.
+- **O que fica de fora:** a Subida diz quantos commits de homologação ficam de
+  fora (de outras tarefas) e quais são, em **Ver os commits**.
+- **Conflito:** se um commit não entra limpo sobre produção (por exemplo, ele
+  depende de outra tarefa que ainda não subiu), nada é enviado: a Subida diz a
+  tarefa, o commit e os arquivos. Cancele e monte sem ela.
+- **Pull request e pipeline:** o app abre o pull request da release para
+  produção, ligado a todos os cards, com o juntar sozinho. Juntado, a pipeline
+  roda o fluxo todo (build e testes) até o deploy em produção, sem os deploys
+  de dev e homologação. No ar, a tarefa vai para Concluída.
+- **Agendar:** "Marcar para depois" monta a Subida sozinha na hora marcada (por
+  exemplo, à noite), com produção como estiver naquela hora.
+- **Revisor de subida:** a aba Agentes mostra o que ele separou em cada Subida.
+
+### Roteiro de teste da Subida
+
+1. Numa tarefa no ar em homologação, abra Subidas e clique em **Registrar de
+   acordo**. Cole uma mensagem do Teams e confira o comentário no card.
+2. Marque a tarefa e clique em **Montar Subida** › **Montar agora**.
+3. No Azure, confira a branch `release/...`: ela deve ter produção mais só os
+   commits da tarefa. Confira a lista do que ficou de fora em **Ver os
+   commits**.
+4. Aprove o pull request para produção. Em até um minuto depois de juntar, a
+   pipeline deve rodar até o deploy em produção.
+5. **Me conte** se algum commit que era da tarefa ficou de fora, ou se entrou
+   algum que não era.
 
 ## Agentes da tarefa: "Validar com IA" e "Pode iniciar"
 

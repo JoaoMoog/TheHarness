@@ -116,13 +116,20 @@ export function guessStage(stage: { name: string; displayName?: string }): Pick<
  * deploys em outros ambientes antes dele: só o build e o deploy. Sem um deploy
  * no ambiente, `null`: não há o que rodar.
  */
-export function stagesToSkipFor(pipeline: Pipeline, environment: EnvironmentId, options: { onlyBuildAndDeploy?: boolean } = {}): string[] | null {
+export function stagesToSkipFor(
+  pipeline: Pipeline,
+  environment: EnvironmentId,
+  options: { onlyBuildAndDeploy?: boolean; skipOtherDeploys?: boolean } = {},
+): string[] | null {
   const deploy = stageForEnvironment(pipeline, environment);
   if (!deploy) return null;
   const after = stagesSkipped(pipeline, deploy.id);
-  const before = options.onlyBuildAndDeploy
-    ? stagesUpTo(pipeline, deploy.id).filter((stage) => stage.id !== deploy.id && (stage.kind === 'test' || (stage.kind === 'deploy' && stage.environment !== environment)))
-    : [];
+  const otherDeploy = (stage: PipelineStage): boolean => stage.kind === 'deploy' && stage.environment !== environment;
+  const before = stagesUpTo(pipeline, deploy.id).filter(
+    (stage) =>
+      stage.id !== deploy.id &&
+      ((options.onlyBuildAndDeploy && (stage.kind === 'test' || otherDeploy(stage))) || (options.skipOtherDeploys && otherDeploy(stage))),
+  );
   return [...before, ...after].map((stage) => stage.technicalName);
 }
 

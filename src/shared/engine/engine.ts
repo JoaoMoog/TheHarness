@@ -15,6 +15,7 @@ import { createMemoryBrainStore } from './brain-store';
 import type { BrainLoaded, BrainStore } from './brain-store';
 import { agentActions } from './agents';
 import { promotionActions } from './promotion';
+import { releaseActions } from './release';
 import { boardActions } from './board';
 import { cardActions } from './cards';
 import { connectedActions } from './connected';
@@ -253,6 +254,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const agents = agentActions({ read: () => snapshot, write: update, context, services });
   // A subida pelos ambientes: os pull requests, as pipelines e o que está agendado.
   const promotion = promotionActions({ read: () => snapshot, write: update, context, services });
+  // A Subida para produção: o de acordo, a branch de release, o pull request e a pipeline.
+  const release = releaseActions({ read: () => snapshot, write: update, context, services, refreshRun: promotion.refreshRun });
   let pipelinesFoundAt = 0;
   const azureConnected = (): boolean => snapshot.connections.some((connection) => connection.id === 'azure' && connection.status === 'connected');
   /** Uma conferida: as pipelines (de vez em quando), as subidas agendadas, os pull requests e as execuções. */
@@ -263,6 +266,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       await promotion.findPipelines().catch(() => undefined);
     }
     await promotion.tick().catch(() => undefined);
+    await release.tick().catch(() => undefined);
   };
   const promotionTimer = services.azure ? setInterval(() => void checkPromotions(), PROMOTIONS_EVERY_MS) : undefined;
   const firstPromotionCheck = services.azure ? setTimeout(() => void checkPromotions(), 5_000) : undefined;
@@ -376,6 +380,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     },
     sendTestScript: refuse('sendTestScript'),
     recordClientValidation: promotion.recordClientValidation,
+    recordConsent: release.recordConsent,
+    createRelease: release.createRelease,
+    cancelRelease: release.cancelRelease,
 
     runPipeline: promotion.runPipeline,
     savePipelineStages: promotion.savePipelineStages,
@@ -404,6 +411,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       connected.dispose();
       agents.dispose();
       promotion.dispose();
+      release.dispose();
       clearInterval(promotionTimer);
       clearTimeout(firstPromotionCheck);
       conversation.dispose();

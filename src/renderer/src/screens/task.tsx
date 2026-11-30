@@ -8,6 +8,7 @@ import { canUndo } from '@shared/rules/auto';
 import { findTask } from '@shared/rules/naming';
 import { pendingOf } from '@shared/rules/pending';
 import { stageForEnvironment } from '@shared/rules/pipeline';
+import { RELEASE_ACTIVE } from '@shared/rules/release';
 import { suggestTitle } from '@shared/rules/request';
 import { nextAction, routeOptionsOf } from '@shared/rules/route';
 import type { NextAction } from '@shared/rules/route';
@@ -188,8 +189,38 @@ function NextStep({ task, action }: { task: Task; action: NextAction }): ReactNo
       const environment = t.environment[action.environment];
       return <p className="text-muted-foreground">{running ? a.waitPipeline(environment) : a.waitPullRequest(environment)}</p>;
     }
-    case 'release':
-      return <p className="text-muted-foreground">{a.release}</p>;
+    case 'release': {
+      const r = t.release.task;
+      const release = (snapshot.releases ?? []).find((each) => each.taskIds.includes(task.id) && RELEASE_ACTIVE.includes(each.status));
+      if (release) {
+        return (
+          <>
+            <p className="text-muted-foreground">{r.inRelease(t.release.status[release.status])}</p>
+            <Button onClick={() => navigate({ screen: 'promotions' })}>{r.openReleases}</Button>
+          </>
+        );
+      }
+      return task.consent ? (
+        <>
+          <p className="text-muted-foreground">{r.ready(task.consent.by)}</p>
+          <span className="flex flex-wrap items-center gap-3">
+            <Button variant="ghost" onClick={() => open({ kind: 'consent', taskId: task.id })}>
+              {t.release.changeConsent}
+            </Button>
+            <Button variant="primary" onClick={() => navigate({ screen: 'promotions' })}>
+              {r.openReleases}
+            </Button>
+          </span>
+        </>
+      ) : (
+        <>
+          <p className="text-muted-foreground">{r.needsConsent}</p>
+          <Button variant="primary" onClick={() => open({ kind: 'consent', taskId: task.id })}>
+            {t.release.recordConsent}
+          </Button>
+        </>
+      );
+    }
     case 'none':
       return <p className="text-muted-foreground">{a.done}</p>;
   }
@@ -272,7 +303,7 @@ function onRoute(task: Task): boolean {
 }
 
 function Journey({ task }: { task: Task }): ReactNode {
-  const { now, features, snapshot } = useApp();
+  const { now, features } = useApp();
   return (
     <Panel>
       <PanelHeader title={t.route.title} />
@@ -288,7 +319,7 @@ function Journey({ task }: { task: Task }): ReactNode {
       <div className="flex flex-col gap-1.5 border-t border-border px-5 py-4">
         <h3 className="text-sm font-semibold">{t.tasks.detail.nextStep}</h3>
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          <NextStep task={task} action={nextAction(task, routeOptionsOf(features, snapshot.isSampleData))} />
+          <NextStep task={task} action={nextAction(task, routeOptionsOf(features))} />
         </div>
       </div>
     </Panel>

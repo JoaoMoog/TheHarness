@@ -7,6 +7,7 @@ import type {
   BrainNote,
   CapturedImage,
   CloneProblem,
+  ConsentKind,
   ConnectableId,
   Connection,
   Conversation,
@@ -25,6 +26,7 @@ import type {
   Pipeline,
   PipelineRun,
   PipelineStage,
+  Release,
   RepositoryDef,
   Settings,
   SystemDef,
@@ -47,6 +49,8 @@ export interface Snapshot {
   pending: PendingItem[];
   pipelines: Pipeline[];
   runs: PipelineRun[];
+  /** As Subidas para produção, as mais novas primeiro. */
+  releases: Release[];
   agentActivity: AgentActivity[];
   aiUsage: AiUsage;
   connections: Connection[];
@@ -178,6 +182,21 @@ export interface PromoteInput {
   scheduledFor?: string;
 }
 
+export interface ConsentInput {
+  taskId: string;
+  kind: ConsentKind;
+  /** O cliente que deu o de acordo, ou o dev que autorizou. */
+  by: string;
+  /** A conversa colada do Teams, ou o motivo da autorização. */
+  evidence: string;
+}
+
+export interface ReleaseInput {
+  taskIds: string[];
+  /** Data e hora ISO. Quando presente, a Subida só fica agendada. */
+  scheduledFor?: string;
+}
+
 /**
  * O único contrato entre as telas e quem quer que as alimente. O protótipo
  * responde a ele a partir da memória; o motor vai responder por IPC. As telas
@@ -235,6 +254,12 @@ export interface HarnessApi {
   /** Pede ao agente redator o roteiro de teste do cliente e o marca como enviado. */
   sendTestScript(taskId: string): Promise<void>;
   recordClientValidation(taskId: string, result: 'approved' | 'rejected'): Promise<void>;
+  /** Guarda o de acordo para produção, com a evidência, e o escreve como comentário no card. */
+  recordConsent(input: ConsentInput): Promise<void>;
+  /** Monta a Subida para produção: uma branch de release por repositório, com só os commits destas tarefas. */
+  createRelease(input: ReleaseInput): Promise<Release>;
+  /** Desiste de uma Subida que ainda não entrou: agendada, em conflito ou que falhou. */
+  cancelRelease(releaseId: string): Promise<void>;
 
   runPipeline(input: RunPipelineInput): Promise<PipelineRun>;
   /** Guarda os nomes simples e os ambientes que a pessoa deu às etapas de uma pipeline. */

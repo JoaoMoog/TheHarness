@@ -492,7 +492,7 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
           targetRefName: target,
           title: input.title,
           description: input.description.slice(0, 4000),
-          ...(input.workItemId ? { workItemRefs: [{ id: String(input.workItemId) }] } : {}),
+          ...workItemRefsOf(input),
         },
         repeat: 'change',
       });
@@ -607,4 +607,10 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
       cached = null;
     },
   };
+}
+
+/** Os cards ligados a um pull request: um só, ou os de todas as tarefas de uma Subida. */
+function workItemRefsOf(input: { workItemId?: number; workItemIds?: number[] }): { workItemRefs?: Array<{ id: string }> } {
+  const ids = [...new Set([...(input.workItemId ? [input.workItemId] : []), ...(input.workItemIds ?? [])])];
+  return ids.length > 0 ? { workItemRefs: ids.map((id) => ({ id: String(id) })) } : {};
 }

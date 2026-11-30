@@ -154,6 +154,8 @@ export interface Task {
   reproduction?: Reproduction;
   /** "Pode iniciar": a correção numa branch própria e o pull request dela. */
   fix?: FixWork;
+  /** O de acordo para produção: do cliente (pelo Teams) ou uma autorização do dev, com a evidência. */
+  consent?: ReleaseConsent;
   /** O pedido de onde a tarefa veio, e como ela foi feita. Ausente nas tarefas anteriores à 0.5.0 e nos cards. */
   origin?: TaskOrigin;
   /** O que ainda precisa chegar ao card da tarefa no Azure, e o que já chegou. */
@@ -583,6 +585,73 @@ export interface FixWork {
   problem?: FixProblem;
   /** O que deu errado, nas palavras do Git ou do Azure, para o diagnóstico. */
   detail?: string;
+}
+
+/* ------------------------------------------------------------- a Subida */
+
+/** Quem deu o de acordo para a tarefa ir para produção. */
+export type ConsentKind = 'client' | 'developer';
+
+export interface ReleaseConsent {
+  kind: ConsentKind;
+  /** Quem disse: o nome do cliente, ou do dev que autorizou. */
+  by: string;
+  /** A conversa colada do Teams, ou o motivo da autorização. */
+  evidence: string;
+  at: string;
+  /** O comentário com a evidência no card, depois que ele existe. */
+  commentId?: number;
+}
+
+export type ReleaseStatus =
+  | 'scheduled'
+  | 'preparing'
+  /** Um commit de uma tarefa não entra limpo sobre produção: a pessoa decide. */
+  | 'conflict'
+  | 'pr-open'
+  /** Juntado em produção, mas sem uma pipeline que diga como publicar lá. */
+  | 'waiting-pipeline'
+  | 'pipeline-running'
+  | 'pipeline-failed'
+  | 'live'
+  | 'failed'
+  | 'canceled';
+
+/** Um commit, do jeito que a tela mostra. */
+export interface CommitRef {
+  sha: string;
+  subject: string;
+}
+
+/** A branch de release de um repositório: produção + só os commits das tarefas da Subida. */
+export interface ReleaseBranch {
+  repository: string;
+  branch: string;
+  /** A branch de produção de onde ela saiu. */
+  base: string;
+  /** Os commits que entraram, por tarefa, na ordem em que entraram. */
+  picked: Array<{ taskId: string; commits: CommitRef[] }>;
+  /** O que está em homologação e não em produção, mas fica de fora desta Subida (de outras tarefas). */
+  leftOut: CommitRef[];
+  /** A tarefa e o commit que não entraram limpos, e os arquivos em conflito. */
+  conflict?: { taskId: string; commit: CommitRef; files: string[] };
+  pullRequest?: { id: number; url: string; done?: boolean };
+}
+
+/** Uma Subida para produção: algumas tarefas aprovadas, numa branch de release por repositório. */
+export interface Release {
+  id: string;
+  /** O nome da branch, "release/2026-11-30-1400". */
+  name: string;
+  createdAt: string;
+  scheduledFor?: string;
+  status: ReleaseStatus;
+  taskIds: string[];
+  branches: ReleaseBranch[];
+  runIds?: string[];
+  /** O que deu errado, nas palavras do Git ou do Azure. */
+  problem?: string;
+  updatedAt?: string;
 }
 
 /* --------------------------------------------------------- segundo cérebro */

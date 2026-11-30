@@ -2,7 +2,8 @@ import { mkdir, readFile, readdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, isAbsolute, join, resolve, sep } from 'node:path';
 import { CloneError, FixError } from '@shared/engine/services';
-import type { FoundRepository, ReposService } from '@shared/engine/services';
+import type { FoundRepository, ReleaseBuildResult, ReposService } from '@shared/engine/services';
+import type { CommitRef } from '@shared/domain';
 import { sameRepository } from '@shared/rules/azure-urls';
 import { patHeader, runGit } from './git';
 import { branchOf, gitDirOf, originOf } from '@shared/rules/git-files';
@@ -225,6 +226,92 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       const pushed = await run(['push', '--quiet', '-u', 'origin', `HEAD:refs/heads/${branch}`], remoteConfig());
       if (pushed.code !== 0) throw fixProblem(pushed.stderr, 'push-failed');
       return { changedFiles };
+    },
+
+    async buildRelease({ path, name, prod, hml, base, tasks, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd: path, signal, config, timeoutMs: 10 * 60_000 });
+      const lines = (out: string): string[] => out.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+
+      // Tudo como está no servidor agora: produção, homologação, a base e a branch de cada tarefa.
+      const wanted = [...new Set([prod, base, ...(hml ? [hml] : []), ...tasks.map((task) => task.branch)])];
+      const fetched = await inRepo(['fetch', '--quiet', 'origin', ...wanted.map((branch) => `+refs/heads/${branch}:refs/remotes/origin/${branch}`)], remoteConfig());
+      if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+
+      const folder = join(options.worktrees ?? join(home, '.mharness', 'worktrees'), `${basename(path)}-${name.replace(/[^\w.-]+/g, '-')}`);
+      // Uma release é sempre montada do zero, a partir de produção como está agora.
+      if (await stat(folder).then(() => true, () => false)) await inRepo(['worktree', 'remove', '--force', folder]);
+      await inRepo(['worktree', 'prune']);
+      await mkdir(join(folder, '..'), { recursive: true });
+      const added = await inRepo(['worktree', 'add', '--quiet', '--no-track', '-B', name, folder, `origin/${prod}`]);
+      if (added.code !== 0) throw new FixError('unexpected', added.stderr.trim().slice(0, 300));
+      const inRelease = async (args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd: folder, signal, config, timeoutMs: 10 * 60_000 });
+      const named = (await inRelease(['config', 'user.email'])).stdout.trim();
+      const identity: Record<string, string> = named ? {} : { 'user.name': 'mharness', 'user.email': 'mharness@localhost' };
+
+      async function subject(sha: string): Promise<CommitRef> {
+        const shown = await inRepo(['log', '-1', '--format=%s', sha]);
+        return { sha, subject: shown.stdout.trim() };
+      }
+
+      /** De onde a branch da tarefa saiu da base, mesmo depois de ela ter entrado na base. */
+      async function forkPoint(branch: string): Promise<string | null> {
+        const merges = lines((await inRepo(['rev-list', '--first-parent', '--ancestry-path', '--merges', `origin/${branch}..origin/${base}`])).stdout);
+        const before = merges.length > 0 ? `${merges[merges.length - 1]}^1` : `origin/${base}`;
+        const found = await inRepo(['merge-base', `origin/${branch}`, before]);
+        return found.code === 0 ? found.stdout.trim() || null : null;
+      }
+
+      /**
+       * Os commits da tarefa que ainda não estão em produção (nem iguais a um
+       * que está), dos mais velhos aos mais novos. Só os da linha da própria
+       * branch: o que veio de um merge de outra branch nela não é da tarefa.
+       */
+      async function commitsOf(branch: string): Promise<string[]> {
+        const fork = await forkPoint(branch);
+        const own = lines((await inRepo(['rev-list', '--first-parent', '--no-merges', '--reverse', `origin/${branch}`, ...(fork ? [`^${fork}`] : []), `^origin/${prod}`])).stdout);
+        const cherry = lines((await inRepo(['cherry', `origin/${prod}`, `origin/${branch}`, ...(fork ? [fork] : [])])).stdout);
+        const missing = new Set(cherry.filter((line) => line.startsWith('+ ')).map((line) => line.slice(2).trim()));
+        return own.filter((sha) => missing.has(sha));
+      }
+
+      const picked: ReleaseBuildResult['picked'] = [];
+      for (const task of tasks) {
+        const commits: CommitRef[] = [];
+        for (const sha of await commitsOf(task.branch)) {
+          const commit = await subject(sha);
+          const applied = await inRelease(['cherry-pick', '-x', '--allow-empty', '--keep-redundant-commits', sha], identity);
+          if (applied.code !== 0) {
+            const files = lines((await inRelease(['diff', '--name-only', '--diff-filter=U'])).stdout);
+            await inRelease(['cherry-pick', '--abort']);
+            picked.push({ taskId: task.taskId, commits });
+            return { picked, leftOut: [], conflict: { taskId: task.taskId, commit, files }, pushed: false };
+          }
+          commits.push(commit);
+        }
+        picked.push({ taskId: task.taskId, commits });
+      }
+
+      // O que está em homologação e não sobe agora: de outras tarefas, que esperam a vez delas.
+      const taken = new Set(picked.flatMap((entry) => entry.commits.map((commit) => commit.sha)));
+      const subjects = new Set(picked.flatMap((entry) => entry.commits.map((commit) => commit.subject)));
+      const leftOut: CommitRef[] = [];
+      if (hml) {
+        const waiting = lines((await inRepo(['cherry', `origin/${prod}`, `origin/${hml}`])).stdout)
+          .filter((line) => line.startsWith('+ '))
+          .map((line) => line.slice(2).trim());
+        const merges = new Set(lines((await inRepo(['rev-list', '--merges', `origin/${hml}`, `^origin/${prod}`])).stdout));
+        for (const sha of waiting.filter((each) => !taken.has(each) && !merges.has(each)).slice(-50)) {
+          const commit = await subject(sha);
+          if (!subjects.has(commit.subject)) leftOut.push(commit);
+        }
+      }
+
+      if (taken.size === 0) return { picked, leftOut, pushed: false };
+      const pushed = await inRelease(['push', '--quiet', '--force', 'origin', `HEAD:refs/heads/${name}`], remoteConfig());
+      if (pushed.code !== 0) throw fixProblem(pushed.stderr, 'push-failed');
+      return { picked, leftOut, pushed: true };
     },
 
     async pathExists(root, path) {

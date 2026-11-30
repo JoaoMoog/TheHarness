@@ -350,9 +350,13 @@ const QUALITY_STAGE: PipelineStage = {
   kind: 'test',
 };
 
+let pretendAzureId = 100;
+
 function pipeline(id: string, systemId: string, azureProject: string, stages = STANDARD_STAGES): Pipeline {
   return {
     id,
+    // O "Azure" de mentira roda qualquer uma: a Subida para produção vai até o fim no protótipo.
+    azureId: (pretendAzureId += 1),
     name: id,
     systemId,
     repositoryId: id,
@@ -824,6 +828,7 @@ export function buildSampleSnapshot(now: Date): Snapshot {
       pipeline('approver-api', APPROVER, 'Approver'),
       pipeline('approver-web', APPROVER, 'Approver'),
     ],
+    releases: [],
     runs: [
       {
         id: 'run-5',

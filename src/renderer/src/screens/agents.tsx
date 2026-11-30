@@ -20,7 +20,7 @@ const AGENTS: ReadonlyArray<{ id: AgentId; icon: LucideIcon; feature: FeatureId 
   { id: 'reproducer', icon: FlaskConical, feature: 'prevalidate' },
   { id: 'fixer', icon: Wrench, feature: 'fix' },
   { id: 'code-reviewer', icon: ScanSearch, feature: 'review' },
-  { id: 'release-reviewer', icon: ShieldCheck, feature: 'pipelines' },
+  { id: 'release-reviewer', icon: ShieldCheck, feature: 'release' },
   { id: 'pipeline-explainer', icon: Workflow, feature: 'pipelines' },
   { id: 'writer', icon: PenLine, feature: 'writer' },
 ];

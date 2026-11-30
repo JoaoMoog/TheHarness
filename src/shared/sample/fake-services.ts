@@ -40,6 +40,8 @@ export interface FakeServicesOptions {
   pullRequestStatus?: 'active' | 'completed' | 'abandoned';
   /** A execução de pipeline de mentira falha. */
   pipelineFails?: boolean;
+  /** A branch de release de mentira tem um conflito no primeiro commit desta tarefa. */
+  releaseConflictOn?: string;
   /** A pasta onde o "computador" guarda os clones. */
   folder?: string;
   /** Os repositórios que não estão clonados no "computador". */
@@ -389,6 +391,22 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         await abortable(delay * 0.6, signal);
         if (options.fail?.fix === 'push-failed') throw new FixError('push-failed', 'pretend failure');
         return { changedFiles: worktrees.get(worktree) ?? [] };
+      },
+      async buildRelease({ tasks, hml, signal }) {
+        await abortable(delay, signal);
+        if (options.fail?.fix === 'git-missing') throw new FixError('git-missing', 'pretend failure');
+        // Dois commits por tarefa, e um de outra tarefa que espera em homologação.
+        const picked: Array<{ taskId: string; commits: Array<{ sha: string; subject: string }> }> = [];
+        for (const [index, task] of tasks.entries()) {
+          const commits = [1, 2].map((n) => ({ sha: `${(index + 1) * 1000 + n}abcdef0123456789`.slice(0, 40), subject: `${task.branch}: parte ${n}` }));
+          if (options.releaseConflictOn === task.taskId) {
+            picked.push({ taskId: task.taskId, commits: [] });
+            return { picked, leftOut: [], conflict: { taskId: task.taskId, commit: commits[0]!, files: ['src/Pagamentos/Boleto.cs'] }, pushed: false };
+          }
+          picked.push({ taskId: task.taskId, commits });
+        }
+        const leftOut = hml ? [{ sha: '9999abcdef0123456789', subject: 'Ajuste no relatório de outra tarefa' }] : [];
+        return { picked, leftOut, pushed: true };
       },
     },
 

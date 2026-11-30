@@ -29,6 +29,8 @@ export interface Features {
   pipelines: boolean;
   /** A subida de uma tarefa para desenvolvimento e homologação por pull request e pipeline, e as telas Subidas e Pipelines. */
   promote: boolean;
+  /** A Subida para produção: o de acordo com evidência, a branch de release com só os commits das tarefas, agendada ou agora. */
+  release: boolean;
   /** Uma IA está conectada: o GitHub Copilot ou o Claude no AWS Bedrock. */
   ai: boolean;
   /** "Pré-validar com IA": a IA lê os repositórios da tarefa e diz o que achou. */
@@ -64,6 +66,7 @@ const NEEDS: Record<FeatureId, readonly Need[]> = {
   branches: ['folders'],
   pipelines: ['azure'],
   promote: ['azure'],
+  release: ['azure', 'folders'],
   ai: ['ai'],
   prevalidate: ['ai', 'folders'],
   brain: ['ai'],
@@ -112,6 +115,8 @@ export const IMPLEMENTED: Readonly<Record<FeatureId, boolean>> = {
   agents: true,
   // mharness: a subida para desenvolvimento e homologação por pull request e pipeline, conferida a cada minuto.
   promote: true,
+  // mharness: a Subida para produção, com o de acordo no card e só os commits das tarefas, numa branch de release.
+  release: true,
 };
 
 /** Os recursos que estão ligados, dadas as conexões e o que está implementado. */

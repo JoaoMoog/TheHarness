@@ -73,7 +73,7 @@ export function readFixAnswer(raw: unknown): Omit<FixAnswer, 'credits' | 'model'
 }
 
 /** O que os agentes fizeram nas tarefas, do mais novo para o mais antigo, junto com o que já estava anotado. */
-export function activityOf(snapshot: Pick<Snapshot, 'tasks' | 'agentActivity'>, max = 12): AgentActivity[] {
+export function activityOf(snapshot: Pick<Snapshot, 'tasks' | 'agentActivity'> & Partial<Pick<Snapshot, 'releases'>>, max = 12): AgentActivity[] {
   const derived = snapshot.tasks.flatMap((task): AgentActivity[] => {
     const out: AgentActivity[] = [];
     const run = task.prevalidation;
@@ -105,6 +105,23 @@ export function activityOf(snapshot: Pick<Snapshot, 'tasks' | 'agentActivity'>, 
     }
     return out;
   });
-  return [...snapshot.agentActivity, ...derived].sort((a, b) => b.at.localeCompare(a.at)).slice(0, max);
+  // O revisor de subida: o que ele separou para produção, e o que deixou de fora.
+  const releases = (snapshot.releases ?? []).flatMap((release): AgentActivity[] => {
+    if (release.branches.length === 0 || !release.updatedAt) return [];
+    const picked = release.branches.reduce((sum, branch) => sum + branch.picked.reduce((count, entry) => count + entry.commits.length, 0), 0);
+    const leftOut = release.branches.reduce((sum, branch) => sum + branch.leftOut.length, 0);
+    const conflict = release.status === 'conflict';
+    return [
+      {
+        id: `${release.id}-act`,
+        agentId: 'release-reviewer',
+        at: release.updatedAt,
+        taskId: release.taskIds[0],
+        summary: conflict ? t.agents.did.releaseConflict(release.name) : t.agents.did.release(release.name, picked, leftOut),
+        outcome: conflict ? 'attention' : 'ok',
+      },
+    ];
+  });
+  return [...snapshot.agentActivity, ...derived, ...releases].sort((a, b) => b.at.localeCompare(a.at)).slice(0, max);
 }
 

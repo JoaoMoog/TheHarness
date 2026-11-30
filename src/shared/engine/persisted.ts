@@ -1,5 +1,7 @@
 import type { Snapshot } from '../api';
 import type {
+  Release,
+  ReleaseConsent,
   AiUsage,
   AppProblem,
   AzureProject,
@@ -92,6 +94,8 @@ export interface PersistedState {
   focus?: Focus;
   /** As pipelines do Azure que o app achou, com os nomes e ambientes que a pessoa deu aos stages. */
   pipelines?: Pipeline[];
+  /** As Subidas para produção: as que estão andando e as últimas que terminaram. */
+  releases?: Release[];
   /** A tarefa de que a pessoa se afastou. */
   /**
    * Chaves que uma versão mais nova do app escreveu e que esta não conhece. Elas
@@ -613,8 +617,25 @@ function task(entry: unknown): Task[] {
       prevalidation: prevalidation(entry['prevalidation']),
       origin: origin(entry['origin']),
       board: cardSync(entry['board']),
+      consent: consent(entry['consent']),
     } satisfies Task),
   ];
+}
+
+function consent(value: unknown): ReleaseConsent | undefined {
+  if (!isRecord(value) || (value['kind'] !== 'client' && value['kind'] !== 'developer') || typeof value['evidence'] !== 'string') return undefined;
+  return compact({
+    kind: value['kind'] as ReleaseConsent['kind'],
+    by: text(value['by']),
+    evidence: value['evidence'],
+    at: text(value['at'], new Date(0).toISOString()),
+    commentId: typeof value['commentId'] === 'number' ? value['commentId'] : undefined,
+  });
+}
+
+function release(value: unknown): Release[] {
+  if (!isRecord(value) || typeof value['id'] !== 'string' || typeof value['status'] !== 'string' || !Array.isArray(value['taskIds'])) return [];
+  return [{ ...(value as unknown as Release), branches: Array.isArray(value['branches']) ? (value['branches'] as Release['branches']) : [] }];
 }
 
 function settings(value: unknown): Settings {
@@ -711,6 +732,7 @@ const KNOWN_KEYS = new Set([
   'aiUsage',
   'focus',
   'pipelines',
+  'releases',
   // Da 0.7.0 à 0.8.0 ficava guardada uma tarefa que a pessoa pausou; não existe mais pausa: ela é lida e deixada de fora.
   'paused',
 ]);
@@ -760,6 +782,7 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
         ),
       ),
     ),
+    ...present('releases', nonEmpty(list(raw['releases']).flatMap(release))),
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
 }
@@ -829,6 +852,7 @@ export function toSnapshot(
     inbox: state.inbox,
     pending: state.pending,
     pipelines: state.pipelines ?? [],
+    releases: state.releases ?? [],
     runs: [],
     agentActivity: [],
     aiUsage: compact({
@@ -890,5 +914,7 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     aiUsage: compact({ month: monthOf(now), used: snapshot.aiUsage.used, automatic: snapshot.aiUsage.automatic }),
     ...present('focus', snapshot.focus),
     ...present('pipelines', nonEmpty(snapshot.pipelines.filter((pipeline) => pipeline.azureId !== undefined))),
+    // As que terminaram há tempo saem do arquivo: ficam as 20 mais novas.
+    ...present('releases', nonEmpty((snapshot.releases ?? []).slice(0, 20))),
   };
 }

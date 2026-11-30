@@ -38,6 +38,8 @@ export type PromotionActions = Pick<HarnessApi, 'promote' | 'runPipeline' | 'sav
   findPipelines(): Promise<void>;
   /** Uma conferida: subidas agendadas, pull requests e execuções em andamento. */
   tick(): Promise<void>;
+  /** Atualiza uma execução com o que o Azure diz. */
+  refreshRun(runId: string): Promise<PipelineRun | undefined>;
   dispose(): void;
 };
 
@@ -357,6 +359,8 @@ export function promotionActions(host: PromotionHost): PromotionActions {
       }
       write({ ...read(), repositories, systems, pipelines: [...pipelines, ...read().pipelines.filter((pipeline) => pipeline.azureId === undefined && !pipelines.some((each) => each.id === pipeline.id))] });
     },
+
+    refreshRun,
 
     async tick() {
       if (ticking) return ticking;
