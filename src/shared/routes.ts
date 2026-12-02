@@ -13,6 +13,7 @@ export type Route =
   | { screen: 'task'; ref: string }
   | { screen: 'inbox' }
   | { screen: 'promotions' }
+  | { screen: 'environments' }
   | { screen: 'pipelines'; pipelineId?: string }
   | { screen: 'agents' }
   | { screen: 'brain' }
@@ -27,6 +28,7 @@ const NAMES = {
   tasks: 'tarefas',
   inbox: 'caixa-de-entrada',
   promotions: 'subidas',
+  environments: 'ambientes',
   pipelines: 'pipelines',
   agents: 'agentes',
   brain: 'cerebro',

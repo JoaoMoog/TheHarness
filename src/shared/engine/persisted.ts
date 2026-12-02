@@ -1,5 +1,6 @@
 import type { Snapshot } from '../api';
 import type {
+  AuditEntry,
   Release,
   ReleaseConsent,
   AiUsage,
@@ -40,6 +41,7 @@ import type {
   TaskOrigin,
   TaskStage,
 } from '../domain';
+import { AUDIT_KEEP, recoverAudit } from '../rules/audit';
 import { KIND_OF_SECTION, TRUST_OF_SOURCE } from '../rules/brain';
 import { featuresOf } from '../rules/features';
 import { variableDef, variablesOf } from '../rules/variables';
@@ -96,6 +98,8 @@ export interface PersistedState {
   pipelines?: Pipeline[];
   /** As Subidas para produção: as que estão andando e as últimas que terminaram. */
   releases?: Release[];
+  /** Quem subiu o quê, quando e com qual aprovação. Ausente nos arquivos de antes da 0.14.0: refeito a partir das tarefas. */
+  audit?: AuditEntry[];
   /** A tarefa de que a pessoa se afastou. */
   /**
    * Chaves que uma versão mais nova do app escreveu e que esta não conhece. Elas
@@ -762,6 +766,7 @@ const KNOWN_KEYS = new Set([
   'focus',
   'pipelines',
   'releases',
+  'audit',
   // Da 0.7.0 à 0.8.0 ficava guardada uma tarefa que a pessoa pausou; não existe mais pausa: ela é lida e deixada de fora.
   'paused',
 ]);
@@ -812,8 +817,28 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
       ),
     ),
     ...present('releases', nonEmpty(list(raw['releases']).flatMap(release))),
+    ...present('audit', Array.isArray(raw['audit']) ? list(raw['audit']).flatMap(auditEntry) : undefined),
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
+}
+
+const AUDIT_KINDS = new Set(['promotion', 'release', 'consent', 'client-validation']);
+const AUDIT_HOWS = new Set(['person', 'schedule', 'azure', 'recovered']);
+const AUDIT_ENVIRONMENTS = new Set(['dev', 'hml', 'prod']);
+
+/** Um registro do histórico, como foi gravado. Um que não dá para mostrar fica de fora. */
+function auditEntry(value: unknown): AuditEntry[] {
+  if (!isRecord(value)) return [];
+  const { id, at, kind, environment, status, how, tasks } = value;
+  if (typeof id !== 'string' || typeof at !== 'string' || typeof status !== 'string') return [];
+  if (!AUDIT_KINDS.has(kind as string) || !AUDIT_ENVIRONMENTS.has(environment as string) || !AUDIT_HOWS.has(how as string)) return [];
+  if (!Array.isArray(tasks)) return [];
+  return [
+    {
+      ...(value as unknown as AuditEntry),
+      tasks: tasks.filter((task): task is AuditEntry['tasks'][number] => isRecord(task) && typeof task['id'] === 'string' && typeof task['title'] === 'string'),
+    },
+  ];
 }
 
 const nonEmpty = <T>(items: T[]): T[] | undefined => (items.length > 0 ? items : undefined);
@@ -882,6 +907,8 @@ export function toSnapshot(
     pending: state.pending,
     pipelines: state.pipelines ?? [],
     releases: state.releases ?? [],
+    // Antes do histórico existir, o que as tarefas já dizem vira os primeiros registros.
+    audit: state.audit ?? recoverAudit({ tasks: state.tasks, repositories: state.repositories, runs: [] }),
     runs: [],
     agentActivity: [],
     aiUsage: compact({
@@ -945,5 +972,7 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     ...present('pipelines', nonEmpty(snapshot.pipelines.filter((pipeline) => pipeline.azureId !== undefined))),
     // As que terminaram há tempo saem do arquivo: ficam as 20 mais novas.
     ...present('releases', nonEmpty((snapshot.releases ?? []).slice(0, 20))),
+    // O histórico fica inteiro até o limite: os mais antigos saem primeiro.
+    audit: (snapshot.audit ?? []).slice(0, AUDIT_KEEP),
   };
 }

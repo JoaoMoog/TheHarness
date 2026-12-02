@@ -2,6 +2,7 @@ import type {
   AgentActivity,
   AiUsage,
   AppProblem,
+  AuditEntry,
   AzureProject,
   BrainEvent,
   BrainNote,
@@ -51,6 +52,8 @@ export interface Snapshot {
   runs: PipelineRun[];
   /** As Subidas para produção, as mais novas primeiro. */
   releases: Release[];
+  /** Quem subiu o quê, quando e com qual aprovação: os mais novos primeiro. */
+  audit: AuditEntry[];
   agentActivity: AgentActivity[];
   aiUsage: AiUsage;
   connections: Connection[];

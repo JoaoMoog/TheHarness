@@ -759,6 +759,72 @@ export interface ReleaseHealth {
   warnedAt?: string;
 }
 
+/* ------------------------------------------------------ histórico e auditoria */
+
+/** O que um registro do histórico conta. */
+export type AuditKind =
+  /** A subida de uma tarefa para Desenvolvimento ou Homologação mudou. */
+  | 'promotion'
+  /** Uma Subida para produção mudou. */
+  | 'release'
+  /** O de acordo para produção foi registrado ou trocado. */
+  | 'consent'
+  /** O cliente aprovou ou reprovou o teste em homologação. */
+  | 'client-validation';
+
+/**
+ * Quem fez acontecer: a própria pessoa (um clique), o horário que ela marcou, o
+ * Azure (um pull request juntado, uma pipeline que terminou) ou, nos registros
+ * de antes do histórico existir, o que as tarefas já diziam.
+ */
+export type AuditHow = 'person' | 'schedule' | 'azure' | 'recovered';
+
+/** Uma aprovação, como estava no momento do registro. */
+export interface AuditApproval {
+  kind: 'client' | 'developer' | 'client-validation' | 'pull-request';
+  /** Quem aprovou: o cliente, o dev que autorizou, ou as regras do repositório. */
+  by: string;
+  at?: string;
+  /** O começo da evidência (a conversa do Teams, o motivo). */
+  evidence?: string;
+  taskId?: string;
+}
+
+/** Uma tarefa num registro, com o título de quando aconteceu: a tarefa pode sumir depois. */
+export interface AuditTask {
+  id: string;
+  title: string;
+  cardId?: number;
+}
+
+/**
+ * Um registro do histórico: quem subiu o quê, para onde, quando e com qual
+ * aprovação. Só é acrescentado, nunca mudado.
+ */
+export interface AuditEntry {
+  id: string;
+  at: string;
+  kind: AuditKind;
+  environment: EnvironmentId;
+  /** O estado novo: de uma subida (`PromotionStatus`), de uma Subida (`ReleaseStatus`), ou `approved`/`rejected`/`recorded`. */
+  status: string;
+  /** O estado de antes, quando havia um. */
+  from?: string;
+  how: AuditHow;
+  /** A conta da pessoa no Azure, quando conectada. Ausente: quem usa este computador. */
+  by?: string;
+  systemId?: string;
+  tasks: AuditTask[];
+  /** O nome da Subida ("release/2026-11-30-1400"). */
+  release?: string;
+  repositories?: string[];
+  approvals?: AuditApproval[];
+  /** Os pull requests e as execuções de pipeline. */
+  links?: Array<{ label: string; url: string }>;
+  /** O que deu errado, nas palavras do Azure ou do Git. */
+  problem?: string;
+}
+
 /* --------------------------------------------------------- segundo cérebro */
 
 /** O que uma nota diz. */
