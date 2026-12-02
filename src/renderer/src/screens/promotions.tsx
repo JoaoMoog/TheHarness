@@ -10,6 +10,7 @@ import { nextAction, routeOptionsOf } from '@shared/rules/route';
 import { taskRoute } from '@shared/routes';
 import { Button, Code, Disclosure, EmptyNote, Panel, PanelHeader, Pill, ScreenHeader } from '@/components/kit';
 import { Checkbox } from '@/components/ui/checkbox';
+import { ReleaseHealthView } from '@/components/release-health';
 import type { Tone } from '@/components/kit';
 import { useApp, useSystemFilter } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
@@ -273,6 +274,7 @@ function ReleaseItem({ release }: { release: Release }): ReactNode {
         </p>
       ) : null}
       {release.problem ? <p className="text-sm text-destructive">{release.problem}</p> : null}
+      {release.health ? <ReleaseHealthView health={release.health} /> : null}
       {release.branches.some((branch) => branch.pullRequest) ? (
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {release.branches.flatMap((branch) =>

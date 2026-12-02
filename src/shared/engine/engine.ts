@@ -16,6 +16,7 @@ import type { BrainLoaded, BrainStore } from './brain-store';
 import { agentActions } from './agents';
 import { promotionActions } from './promotion';
 import { releaseActions } from './release';
+import { healthActions } from './health';
 import { boardActions } from './board';
 import { cardActions } from './cards';
 import { connectedActions } from './connected';
@@ -256,17 +257,24 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const promotion = promotionActions({ read: () => snapshot, write: update, context, services });
   // A Subida para produção: o de acordo, a branch de release, o pull request e a pipeline.
   const release = releaseActions({ read: () => snapshot, write: update, context, services, refreshRun: promotion.refreshRun });
+  // A saúde de produção depois de uma Subida: os alarmes e os logs da AWS, por uma janela.
+  const health = healthActions({ read: () => snapshot, write: update, context, services });
   let pipelinesFoundAt = 0;
   const azureConnected = (): boolean => snapshot.connections.some((connection) => connection.id === 'azure' && connection.status === 'connected');
   /** Uma conferida: as pipelines (de vez em quando), as subidas agendadas, os pull requests e as execuções. */
   const checkPromotions = async (): Promise<void> => {
-    if (!azureConnected()) return;
+    // A saúde de produção só precisa da AWS: segue olhando mesmo com o Azure fora.
+    if (!azureConnected()) {
+      await health.tick().catch(() => undefined);
+      return;
+    }
     if (Date.now() - pipelinesFoundAt > PIPELINES_EVERY_MS) {
       pipelinesFoundAt = Date.now();
       await promotion.findPipelines().catch(() => undefined);
     }
     await promotion.tick().catch(() => undefined);
     await release.tick().catch(() => undefined);
+    await health.tick().catch(() => undefined);
   };
   const promotionTimer = services.azure ? setInterval(() => void checkPromotions(), PROMOTIONS_EVERY_MS) : undefined;
   const firstPromotionCheck = services.azure ? setTimeout(() => void checkPromotions(), 5_000) : undefined;
@@ -412,6 +420,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       agents.dispose();
       promotion.dispose();
       release.dispose();
+      health.dispose();
       clearInterval(promotionTimer);
       clearTimeout(firstPromotionCheck);
       conversation.dispose();

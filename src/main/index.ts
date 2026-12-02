@@ -10,6 +10,7 @@ import { followMeetings, keepMeetingsFresh, whenAtTheComputer } from './calendar
 import { keepCardsFresh } from './cards';
 import { closeNotice, followAutomatic, quietNotices, showFocus } from './capture/notice';
 import { data, dataKept, openData, sayProblem, wireData } from './data';
+import { watchHealthNotices } from './health-notice';
 import { createServices, pollyVoice, stopServices } from './connect';
 import { keepGoingAfterErrors } from './errors';
 import { registerImageScheme, serveImages, sweepImages } from './images';
@@ -438,6 +439,8 @@ if (!app.requestSingleInstanceLock()) {
       };
       sayTitle();
       data().subscribe(sayTitle);
+      // Produção ruim depois de uma Subida: um aviso do sistema, que abre o app.
+      watchHealthNotices(() => mainWindow && bringUp(mainWindow));
     }
 
     const window = createMainWindow();

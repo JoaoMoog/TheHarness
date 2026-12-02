@@ -1103,6 +1103,53 @@ export const t = {
     } satisfies Record<ConnectionId, string>,
   },
 
+  /** A saúde de produção depois de uma Subida: os alarmes e os logs da AWS. */
+  health: {
+    title: 'Saúde de produção',
+    verdict: {
+      watching: 'Conferindo a saúde',
+      ok: 'Produção saudável',
+      attention: 'Produção pede atenção',
+      bad: 'Produção com problema',
+      unavailable: 'Saúde não conferida',
+    },
+    watching: (minutes: number, until: string) => `Olhando os alarmes e os logs da AWS por ${minutes} min depois da Subida, até ${until}.`,
+    finished: (minutes: number) => `Conferida nos ${minutes} min depois da Subida.`,
+    unavailable: 'A AWS não está conectada, então a saúde de produção não foi conferida. Conecte o Bedrock em Conexões com chaves de acesso ou um perfil (a chave só do Bedrock não serve).',
+    firstCheck: 'A primeira conferida sai em instantes.',
+    checked: (when: string, checks: number) => `Última conferida às ${when} (${plural(checks, '1 conferida', `${checks} conferidas`)}).`,
+    alarms: (watched: number) => plural(watched, '1 alarme olhado', `${watched} alarmes olhados`),
+    noAlarms: 'Nenhum alarme encontrado com o prefixo de SAUDE_ALARMES.',
+    noneFiring: 'nenhum em alarme',
+    firing: (name: string) => `${name} em alarme`,
+    firingBefore: 'já estava em alarme antes da Subida',
+    firedAfter: (names: string[]) => `Dispararam depois da Subida: ${names.join(', ')}.`,
+    errors: (count: number, group: string, more: boolean) => `${plural(count, '1 erro', `${count}${more ? '+' : ''} erros`)} em ${group}`,
+    noErrors: 'Nenhum erro nos logs desde a Subida.',
+    noLogs: 'Nenhum grupo de logs para olhar. Diga quais em Ajustes › Administração (SAUDE_LOGS).',
+    problem: (said: string) => `A última conferida não deu: ${said}`,
+    seeErrors: 'Ver os erros',
+    reasonAlarm: (name: string) => `o alarme ${name} disparou`,
+    reasonErrors: (count: number, group: string, more: boolean) => `${count}${more ? '+' : ''} erros em ${group}`,
+    history: {
+      started: (name: string, minutes: number) => `${name} no ar: conferindo a saúde de produção por ${minutes} min.`,
+      unavailable: (name: string) => `${name} no ar, mas a AWS não está conectada para conferir a saúde de produção.`,
+      bad: (name: string, why: string) => `Produção com problema depois de ${name}: ${why}.`,
+      done: (name: string, worst: 'ok' | 'attention' | 'bad' | undefined, minutes: number) =>
+        worst === 'ok'
+          ? `Produção saudável nos ${minutes} min depois de ${name}.`
+          : worst === 'attention'
+            ? `Produção pediu atenção nos ${minutes} min depois de ${name}: veja em Subidas.`
+            : worst === 'bad'
+              ? `Produção teve problema nos ${minutes} min depois de ${name}: veja em Subidas.`
+              : `Não deu para conferir a saúde de produção depois de ${name}.`,
+    },
+    notice: {
+      title: 'Produção com problema',
+      body: (name: string, why: string) => `Depois de ${name}: ${why}.`,
+    },
+  },
+
   /** Ajustes › Administração: o que o app usa para se conectar, como um arquivo `.env`. */
   variables: {
     tab: 'Administração',
@@ -1136,6 +1183,12 @@ export const t = {
       BEDROCK_MODELO: 'Modelo do Bedrock',
       POLLY_VOZ: 'Voz do Amazon Polly',
       POLLY_REGIAO: 'Região do Amazon Polly',
+      SAUDE_JANELA_MINUTOS: 'Saúde: minutos de conferida',
+      SAUDE_ALARMES: 'Saúde: alarmes do CloudWatch',
+      SAUDE_LOGS: 'Saúde: grupos de logs',
+      SAUDE_FILTRO_ERRO: 'Saúde: o que é erro',
+      SAUDE_LIMITE_ERROS: 'Saúde: limite de erros',
+      SAUDE_REGIAO: 'Saúde: região de produção',
       COPILOT_GITHUB_TOKEN: 'Token do GitHub para o Copilot',
       COPILOT_MOTOR: 'Motor do Copilot',
       COPILOT_MODELO: 'Modelo de IA',
@@ -1166,6 +1219,14 @@ export const t = {
       POLLY_VOZ:
         'A voz que lê as perguntas do check-in quando a AWS está conectada: Camila, Vitória ou Thiago. Usa a mesma entrada do Bedrock (as chaves de acesso ou o perfil; a chave só do Bedrock não serve).',
       POLLY_REGIAO: 'Só se o Polly da empresa estiver em outra região que a do Bedrock.',
+      SAUDE_JANELA_MINUTOS:
+        'Por quantos minutos, depois de uma Subida ficar no ar, o app olha os alarmes e os logs de produção na AWS. 0 desliga a conferida.',
+      SAUDE_ALARMES:
+        'O começo do nome dos alarmes de produção no CloudWatch, como prod-. Pode ter vários, separados por vírgula. Vazio: todos os alarmes da região.',
+      SAUDE_LOGS: 'Os grupos de logs de produção no CloudWatch Logs onde procurar erros, separados por vírgula.',
+      SAUDE_FILTRO_ERRO: 'O filtro do CloudWatch Logs que acha um erro. ?ERROR ?Exception pega uma linha com qualquer uma das palavras.',
+      SAUDE_LIMITE_ERROS: 'Mais erros do que isso nos logs, desde a Subida, é produção com problema. Menos é produção pedindo atenção.',
+      SAUDE_REGIAO: 'Só se produção estiver em outra região que a do Bedrock.',
       COPILOT_GITHUB_TOKEN: 'Só se o botão Conectar não conseguir entrar. Um token do GitHub com a permissão "Copilot Requests".',
       COPILOT_MOTOR: 'Só se a rede bloquear o download: o caminho de um motor do Copilot já instalado.',
       COPILOT_MODELO: 'Com "auto", o Copilot escolhe o modelo. "Testar IA" mostra os modelos que a consultoria liberou.',
