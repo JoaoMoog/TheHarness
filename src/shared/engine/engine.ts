@@ -2,6 +2,7 @@ import type { HarnessApi, Snapshot } from '../api';
 import type { AppProblem, BrainNote, ConnectionId } from '../domain';
 import { fileOf } from '../rules/brain-file';
 import { brainPages } from '../rules/brain-pages';
+import { withAudit } from '../rules/audit';
 import { featuresOf } from '../rules/features';
 import { VARIABLES } from '../rules/variables';
 import { brainFromOutside, checked, logSince, markMissing, tendNotes, withCounts, withUnreadable } from '../state/brain';
@@ -112,6 +113,7 @@ const KEPT = [
   'connections',
   'aiUsage',
   'focus',
+  'audit',
 ] as const satisfies ReadonlyArray<keyof Snapshot>;
 
 let idSequence = 0;
@@ -220,7 +222,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     if (changed === snapshot) return;
     const before = snapshot;
     // O que o app consegue fazer acompanha o que está conectado.
-    const next = changed.connections === before.connections ? changed : { ...changed, features: featuresOf(changed.connections) };
+    const withFeatures = changed.connections === before.connections ? changed : { ...changed, features: featuresOf(changed.connections) };
+    // Quem subiu o quê, quando e com qual aprovação: cada mudança de uma subida vira um registro do histórico.
+    const next = withAudit(before, withFeatures, context());
     snapshot = next;
     if (before.brain !== next.brain || before.brainLog !== next.brainLog) keepBrain(before, next);
     if (KEPT.some((key) => before[key] !== next[key])) keep();

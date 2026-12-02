@@ -13,6 +13,7 @@ import { cardActions } from '../engine/cards';
 import { cardPreviewOf } from '../rules/cards';
 import { connectedActions } from '../engine/connected';
 import { setSecretPresence } from '../state/connected';
+import { withAudit } from '../rules/audit';
 import { featuresOf } from '../rules/features';
 import type { FeatureId } from '../rules/features';
 import { advanceRun, environmentReached, initialStageStates } from '../rules/pipeline';
@@ -59,7 +60,8 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
   function update(patch: Partial<Snapshot>): void {
     const before = snapshot;
     const next = { ...snapshot, ...patch };
-    snapshot = patch.connections ? { ...next, features: featuresOf(next.connections, EVERYTHING) } : next;
+    // O histórico se escreve sozinho, como no app: cada mudança de uma subida vira um registro.
+    snapshot = withAudit(before, patch.connections ? { ...next, features: featuresOf(next.connections, EVERYTHING) } : next, context());
     // Aqui, o que o organizador escreve também aparece na tela Agentes.
     if (snapshot.tasks !== before.tasks) {
       const known = new Set(before.tasks.map((task) => task.id));
