@@ -705,6 +705,8 @@ export const t = {
       promotion: {
         scheduled: (where: string) => `Subida para ${where} agendada`,
         'pr-open': (where: string) => `Pull request para ${where} aberto`,
+        reviewing: (where: string) => `Pull request para ${where} aberto, IA revisando`,
+        'review-blocked': (where: string) => `Subida para ${where} segurada pela revisão da IA`,
         'waiting-pipeline': (where: string) => `Juntado em ${where}, falta a pipeline`,
         'pipeline-running': (where: string) => `Pipeline de ${where} começou`,
         'pipeline-failed': (where: string) => `Pipeline de ${where} falhou`,

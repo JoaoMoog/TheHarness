@@ -91,7 +91,11 @@ const dueBy = (scheduledFor: string | undefined, now: string): boolean => Boolea
 function promotionHow(from: Promotion | undefined, to: Promotion, now: string): AuditHow {
   if (to.status === 'scheduled') return 'person';
   // Marcada e já na hora: foi o agendamento. Antes da hora, a pessoa subiu agora.
-  if (to.status === 'pr-open') return from?.status === 'scheduled' && dueBy(from.scheduledFor, now) ? 'schedule' : 'person';
+  // A IA segurou e a pessoa pediu de novo, ou a pessoa subiu mesmo assim; a IA aprovou sozinha conta como do Azure.
+  if (to.status === 'reviewing' && from?.status === 'review-blocked') return 'person';
+  if (to.status === 'pr-open' && (from?.status === 'reviewing' || from?.status === 'review-blocked')) return to.aiReview?.overriddenAt ? 'person' : 'azure';
+  // Abrir o pull request (com ou sem a revisão da IA antes).
+  if (to.status === 'pr-open' || to.status === 'reviewing') return from?.status === 'scheduled' && dueBy(from.scheduledFor, now) ? 'schedule' : 'person';
   // Desmarcada pela pessoa; com um problema, foi o Azure que recusou ou abandonou.
   if (to.status === 'not-started') return to.problem ? 'azure' : 'person';
   return 'azure';
@@ -101,7 +105,10 @@ function promotionHow(from: Promotion | undefined, to: Promotion, now: string): 
 function releaseHow(from: Release | undefined, to: Release, now: string): AuditHow {
   if (!from) return 'person';
   if (to.status === 'canceled') return 'person';
-  if (from.status === 'scheduled' && to.status !== 'scheduled') return dueBy(from.scheduledFor, now) ? 'schedule' : 'person';
+  // Passou da hora com o app fechado: quem sobe depois é a pessoa.
+  if (from.status === 'missed' && to.status !== 'missed') return 'person';
+  // Marcada (ou já montada esperando a hora): na hora, foi o agendamento; antes, a pessoa.
+  if ((from.status === 'scheduled' || from.status === 'armed') && to.status !== from.status) return dueBy(from.scheduledFor, now) ? 'schedule' : 'person';
   if (from.status === 'conflict' && to.status === 'preparing') return 'person';
   return 'azure';
 }

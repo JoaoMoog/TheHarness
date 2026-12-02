@@ -271,6 +271,7 @@ export interface AzureService {
   schedulerRun?(org: string, project: string, runId: number): Promise<SchedulerRunState>;
   /** Cancela uma execução (do agendador) que ainda não terminou. */
   cancelRun?(org: string, project: string, runId: number): Promise<void>;
+  /**
    * Escreve um comentário num pull request, numa conversa nova (devolve o
    * número dela), ou responde numa que já existe (`threadId`) e muda o estado
    * dela. "active" pede atenção; "closed" é só informação; "wontFix" diz que

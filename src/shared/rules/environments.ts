@@ -9,7 +9,7 @@ import type { AuditEntry, EnvironmentId, PipelineRun, PromotionStatus, SystemDef
  */
 
 /** O que está a caminho de um ambiente: marcado, com o pull request aberto ou com a pipeline rodando. */
-export const MOVING: readonly PromotionStatus[] = ['scheduled', 'pr-open', 'waiting-pipeline', 'pipeline-running', 'pipeline-failed'];
+export const MOVING: readonly PromotionStatus[] = ['scheduled', 'reviewing', 'review-blocked', 'pr-open', 'waiting-pipeline', 'pipeline-running', 'pipeline-failed'];
 
 export interface EnvironmentBranch {
   repository: string;

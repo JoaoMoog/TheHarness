@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Snapshot } from '@shared/api';
-import type { AuditEntry, Task } from '@shared/domain';
+import type { AuditEntry, Promotion, Task } from '@shared/domain';
 import { migrate, toPersisted, toSnapshot } from '@shared/engine/persisted';
 import { promotionActions } from '@shared/engine/promotion';
 import { releaseActions } from '@shared/engine/release';
 import type { Services } from '@shared/engine/services';
-import { auditCsv, filterAudit, recoverAudit, withAudit } from '@shared/rules/audit';
+import { auditChanges, auditCsv, filterAudit, recoverAudit, withAudit } from '@shared/rules/audit';
 import { environmentsBoard } from '@shared/rules/environments';
 import { createFakeServices } from '@shared/sample/fake-services';
 import { buildSampleSnapshot } from '@shared/sample/snapshot';
@@ -71,7 +71,8 @@ describe('o histórico das subidas', () => {
 
     const steps = [...app.audit()].reverse().map((entry) => [entry.environment, entry.status, entry.how]);
     expect(steps).toEqual([
-      ['dev', 'pr-open', 'person'],
+      // Com a revisão da IA, o pull request abre e a IA revisa antes de juntar.
+      ['dev', 'reviewing', 'person'],
       ['dev', 'pipeline-running', 'azure'],
       ['dev', 'live', 'azure'],
     ]);
@@ -89,7 +90,7 @@ describe('o histórico das subidas', () => {
     app.at(new Date(2026, 10, 25, 18, 1));
     await app.promotion.tick();
     expect(app.audit().slice(0, 2).map((entry) => [entry.status, entry.how])).toEqual([
-      ['pr-open', 'schedule'],
+      ['reviewing', 'schedule'],
       ['scheduled', 'person'],
     ]);
   });
@@ -119,9 +120,13 @@ describe('o histórico das subidas', () => {
     const app = host(withTask(buildSampleSnapshot(NOW), { dev: { status: 'live' }, hml: { status: 'live' }, prod: { status: 'not-started' } }));
     await app.release.recordConsent({ taskId: 't-4521', kind: 'developer', by: 'João', evidence: 'Urgente.' });
     const release = await app.release.createRelease({ taskIds: ['t-4521'], scheduledFor: new Date(2026, 10, 26, 8, 0).toISOString() });
+    // A Subida agendada já monta a branch e abre o pull request, e espera a hora.
+    await app.release.settled();
     await app.release.cancelRelease(release.id);
-    expect(app.audit().slice(0, 2).map((entry) => [entry.status, entry.how])).toEqual([
+    expect(app.audit().slice(0, 4).map((entry) => [entry.status, entry.how])).toEqual([
       ['canceled', 'person'],
+      ['armed', 'azure'],
+      ['preparing', 'person'],
       ['scheduled', 'person'],
     ]);
   });
@@ -230,6 +235,21 @@ describe('quem fez', () => {
     const app = host(withTask(buildSampleSnapshot(NOW), { dev: { status: 'not-started' }, hml: { status: 'not-started' }, prod: { status: 'not-started' } }));
     await app.promotion.promote({ taskId: 't-4521', environment: 'dev', scheduledFor: new Date(2026, 10, 25, 18, 0).toISOString() });
     await app.promotion.promote({ taskId: 't-4521', environment: 'dev' });
-    expect(app.audit()[0]).toMatchObject({ status: 'pr-open', how: 'person', by: 'voce@empresa.com.br' });
+    expect(app.audit()[0]).toMatchObject({ status: 'reviewing', how: 'person', by: 'voce@empresa.com.br' });
+  });
+});
+
+describe('quem fez, com a revisão da IA', () => {
+  const task = (status: Promotion['status'], extra: Partial<Promotion> = {}) => {
+    const snapshot = withTask(buildSampleSnapshot(NOW), { dev: { status, ...extra }, hml: { status: 'not-started' }, prod: { status: 'not-started' } });
+    return snapshot;
+  };
+  const how = (from: Snapshot, to: Snapshot) =>
+    auditChanges(from, to, { now: NOW.toISOString(), newId: (prefix) => `${prefix}-1` }).map((entry) => [entry.status, entry.how]);
+
+  it('subir mesmo assim, com a IA segurando, é da pessoa; a IA liberar é do Azure', () => {
+    expect(how(task('review-blocked'), task('pr-open', { aiReview: { runId: 'rv', status: 'done', startedAt: NOW.toISOString(), findings: [], overriddenAt: NOW.toISOString() } }))).toEqual([['pr-open', 'person']]);
+    expect(how(task('reviewing'), task('pr-open'))).toEqual([['pr-open', 'azure']]);
+    expect(how(task('review-blocked'), task('reviewing'))).toEqual([['reviewing', 'person']]);
   });
 });

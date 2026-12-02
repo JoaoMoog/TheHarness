@@ -17,6 +17,8 @@ import { t } from '@/textos';
 
 const MOVING_TONE: Partial<Record<PromotionStatus, Tone>> = {
   scheduled: 'neutral',
+  reviewing: 'warn',
+  'review-blocked': 'danger',
   'pr-open': 'warn',
   'waiting-pipeline': 'warn',
   'pipeline-running': 'info',
