@@ -691,6 +691,8 @@ export interface Release {
   scheduler?: ReleaseSchedulerRun;
   /** Subiu num dia congelado: o motivo, e quem decidiu. */
   freezeOverride?: { reason: string; by: string; at: string };
+  /** Como produção ficou depois da Subida, pelo que a AWS diz (alarmes e logs). */
+  health?: ReleaseHealth;
 }
 
 export interface ReleaseSchedulerRun {
@@ -700,6 +702,61 @@ export interface ReleaseSchedulerRun {
   url: string;
   /** As pipelines que ele vai rodar, na ordem do plano: o índice volta nas etiquetas da execução. */
   pipelines: string[];
+}
+
+/* ------------------------------------------- a saúde de produção depois da Subida */
+
+/** Como produção está: tudo bem, algo para olhar, ou algo ruim. */
+export type HealthVerdict = 'ok' | 'attention' | 'bad';
+
+/** A conferida da saúde: acompanhando a janela, terminada, ou sem como conferir (a AWS não está conectada). */
+export type HealthStatus = 'watching' | 'done' | 'unavailable';
+
+/** Um alarme do CloudWatch em alarme. */
+export interface HealthAlarm {
+  name: string;
+  /** O motivo, nas palavras do CloudWatch. */
+  reason?: string;
+  /** Desde quando está em alarme. */
+  since?: string;
+}
+
+/** Os erros de um grupo de logs desde a Subida. */
+export interface HealthLogErrors {
+  group: string;
+  count: number;
+  /** Algumas linhas de exemplo, cortadas. */
+  samples: string[];
+  /** Há mais erros do que os contados (a conferida parou de contar). */
+  more?: boolean;
+}
+
+/** A saúde de produção numa janela depois de a Subida ficar no ar. */
+export interface ReleaseHealth {
+  status: HealthStatus;
+  /** Quando a Subida ficou no ar: os erros e alarmes contam a partir daqui. */
+  startedAt: string;
+  endsAt: string;
+  minutes: number;
+  /** A última conferida que deu certo. */
+  checkedAt?: string;
+  checks: number;
+  /** Como está agora, pela última conferida. */
+  verdict?: HealthVerdict;
+  /** O pior que se viu na janela. */
+  worst?: HealthVerdict;
+  /** Quantos alarmes estão sendo olhados. */
+  alarmsWatched?: number;
+  /** Os alarmes em alarme na última conferida. */
+  firing: HealthAlarm[];
+  /** Os alarmes que entraram em alarme depois da Subida, mesmo que já tenham voltado. */
+  firedAfter: string[];
+  /** Os erros nos logs desde a Subida. */
+  errors: HealthLogErrors[];
+  /** Por que a última conferida não deu, nas palavras da AWS. */
+  problem?: string;
+  /** Quando a pessoa foi avisada de que algo está ruim. */
+  warnedAt?: string;
 }
 
 /* --------------------------------------------------------- segundo cérebro */

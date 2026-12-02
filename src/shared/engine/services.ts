@@ -636,7 +636,31 @@ export interface VoiceService {
   release(): void;
 }
 
+/** Um alarme do CloudWatch, do jeito que a AWS diz. */
+export interface CloudWatchAlarm {
+  name: string;
+  state: 'OK' | 'ALARM' | 'INSUFFICIENT_DATA';
+  reason?: string;
+  /** Desde quando está neste estado. */
+  since?: string;
+}
+
+/**
+ * A saúde de produção pela AWS: os alarmes do CloudWatch e os erros nos logs,
+ * com a mesma entrada na AWS do Bedrock. Só lê.
+ */
+export interface HealthService {
+  /** Se dá para tentar: há uma entrada na AWS que assina pedidos. Não pergunta nada à rede. */
+  available(): boolean;
+  /** Os alarmes cujos nomes começam com um dos prefixos (todos, sem prefixo). */
+  alarms(prefixes: readonly string[]): Promise<CloudWatchAlarm[]>;
+  /** Quantos eventos de um grupo de logs batem com o filtro entre dois momentos, com alguns de exemplo. */
+  logErrors(input: { group: string; pattern: string; from: string; to: string }): Promise<{ count: number; samples: string[]; more: boolean }>;
+}
+
 export interface Services {
+  /** Os alarmes e os logs da AWS, para a saúde de produção depois da Subida. */
+  health?: HealthService;
   azure?: AzureService;
   repos?: ReposService;
   /** O GitHub Copilot. */
