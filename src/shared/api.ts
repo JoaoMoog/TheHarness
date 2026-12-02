@@ -191,6 +191,12 @@ export interface ConsentInput {
   evidence: string;
 }
 
+export interface RescheduleReleaseInput {
+  releaseId: string;
+  /** Data e hora ISO, no futuro. Sem ela, a Subida sobe agora. */
+  scheduledFor?: string;
+}
+
 export interface ReleaseInput {
   taskIds: string[];
   /** Data e hora ISO. Quando presente, a Subida só fica agendada. */
@@ -260,6 +266,8 @@ export interface HarnessApi {
   createRelease(input: ReleaseInput): Promise<Release>;
   /** Desiste de uma Subida que ainda não entrou: agendada, em conflito ou que falhou. */
   cancelRelease(releaseId: string): Promise<void>;
+  /** Muda a hora de uma Subida que espera (agendada ou perdida). Sem hora, ela sobe agora. */
+  rescheduleRelease(input: RescheduleReleaseInput): Promise<void>;
 
   runPipeline(input: RunPipelineInput): Promise<PipelineRun>;
   /** Guarda os nomes simples e os ambientes que a pessoa deu às etapas de uma pipeline. */

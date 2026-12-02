@@ -5,7 +5,7 @@ import { migrate, toPersisted, toSnapshot } from '@shared/engine/persisted';
 import { promotionActions } from '@shared/engine/promotion';
 import { releaseActions } from '@shared/engine/release';
 import type { Services } from '@shared/engine/services';
-import { consentCommentText, releaseCandidates, releaseName } from '@shared/rules/release';
+import { consentCommentText, isoToZoned, machineOutsideZone, releaseBeforeQuit, releaseCandidates, releaseKeepsAwake, releaseName, zonedToIso } from '@shared/rules/release';
 import { nextAction } from '@shared/rules/route';
 import { createFakeServices } from '@shared/sample/fake-services';
 import { buildSampleSnapshot } from '@shared/sample/snapshot';
@@ -55,6 +55,9 @@ function host(services: Services, start: Snapshot = inHomologation(buildSampleSn
     release: () => snapshot.releases[0]!,
     at: (when: Date) => {
       clock = when;
+    },
+    write: (next: Snapshot) => {
+      snapshot = next;
     },
   };
 }
@@ -135,21 +138,114 @@ describe('a Subida para produção', () => {
     expect(nextAction(app.task())).toEqual({ kind: 'none' });
   });
 
-  it('agendada, só começa na hora marcada', async () => {
-    const services = fakes();
+  it('agendada: monta já, abre o pull request sem juntar sozinho e só libera na hora marcada', async () => {
+    const services = fakes({ pullRequestStatus: 'active' });
     const build = vi.spyOn(services.repos!, 'buildRelease');
+    const created = vi.spyOn(services.azure!, 'createPullRequest');
+    const autoComplete = vi.spyOn(services.azure!, 'setAutoComplete');
     const app = host(services);
     await app.actions.recordConsent(CLIENT);
     const tonight = new Date(2026, 10, 25, 20, 0);
     const release = await app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: tonight.toISOString() });
     expect(release).toMatchObject({ name: 'release/2026-11-25-2000', status: 'scheduled' });
-    expect(app.task().promotions.prod).toMatchObject({ status: 'scheduled', scheduledFor: tonight.toISOString() });
+    await app.actions.settled();
+    // A branch é montada logo: um conflito aparece agora, com gente olhando.
+    expect(build).toHaveBeenCalledOnce();
+    expect(created).toHaveBeenCalledWith(ORG, 'Pagamentos MM', 'portal-api', expect.objectContaining({ autoComplete: false, description: expect.stringContaining('Agendada para') }));
+    expect(app.release()).toMatchObject({ status: 'armed', scheduledFor: tonight.toISOString() });
+    expect(app.task().promotions.prod).toMatchObject({ status: 'scheduled', scheduledFor: tonight.toISOString(), pullRequests: [expect.objectContaining({ repository: 'portal-api' })] });
+
     await app.actions.tick();
-    expect(build).not.toHaveBeenCalled();
+    expect(autoComplete).not.toHaveBeenCalled();
+    expect(app.release().status).toBe('armed');
+
     app.at(new Date(2026, 10, 25, 20, 1));
     await app.actions.tick();
-    expect(build).toHaveBeenCalledOnce();
+    expect(autoComplete).toHaveBeenCalledWith(ORG, 'Pagamentos MM', 'portal-api', expect.any(Number));
     expect(app.release().status).toBe('pr-open');
+    expect(app.task().promotions.prod.status).toBe('pr-open');
+    expect(build).toHaveBeenCalledOnce();
+  });
+
+  it('a hora passou com o app fechado: nada sobe sozinho; dá para subir agora', async () => {
+    const services = fakes({ pullRequestStatus: 'active' });
+    const autoComplete = vi.spyOn(services.azure!, 'setAutoComplete');
+    const app = host(services);
+    await app.actions.recordConsent(CLIENT);
+    await app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: new Date(2026, 10, 25, 20, 0).toISOString() });
+    await app.actions.settled();
+
+    // O app abre de novo na manhã seguinte.
+    app.at(new Date(2026, 10, 26, 8, 30));
+    await app.actions.tick();
+    expect(autoComplete).not.toHaveBeenCalled();
+    expect(app.release()).toMatchObject({ status: 'missed', problem: t.releaseWork.missed });
+    expect(releaseCandidates(app.get()).find((each) => each.task.id === 't-4521')?.blocked).toBe('in-release');
+
+    await app.actions.rescheduleRelease({ releaseId: app.release().id });
+    expect(autoComplete).toHaveBeenCalledOnce();
+    expect(app.release()).toMatchObject({ status: 'pr-open', scheduledFor: undefined });
+  });
+
+  it('dentro da tolerância, um atraso pequeno (o computador acordando) ainda sobe', async () => {
+    const services = fakes({ pullRequestStatus: 'active' });
+    const autoComplete = vi.spyOn(services.azure!, 'setAutoComplete');
+    const app = host(services);
+    await app.actions.recordConsent(CLIENT);
+    await app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: new Date(2026, 10, 25, 20, 0).toISOString() });
+    await app.actions.settled();
+    app.at(new Date(2026, 10, 25, 20, 25));
+    await app.actions.tick();
+    expect(autoComplete).toHaveBeenCalledOnce();
+    expect(app.release().status).toBe('pr-open');
+  });
+
+  it('muda o horário de uma Subida pronta, sem montar de novo; uma hora que passou não vale', async () => {
+    const services = fakes({ pullRequestStatus: 'active' });
+    const build = vi.spyOn(services.repos!, 'buildRelease');
+    const app = host(services);
+    await app.actions.recordConsent(CLIENT);
+    await expect(app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: new Date(2026, 10, 25, 9, 0).toISOString() })).rejects.toThrow(/later/);
+    await app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: new Date(2026, 10, 25, 20, 0).toISOString() });
+    await app.actions.settled();
+    const later = new Date(2026, 10, 26, 21, 0).toISOString();
+    await app.actions.rescheduleRelease({ releaseId: app.release().id, scheduledFor: later });
+    expect(app.release()).toMatchObject({ status: 'armed', scheduledFor: later });
+    expect(app.task().promotions.prod).toMatchObject({ status: 'scheduled', scheduledFor: later });
+    expect(build).toHaveBeenCalledOnce();
+    await expect(app.actions.rescheduleRelease({ releaseId: app.release().id, scheduledFor: new Date(2026, 10, 25, 9, 0).toISOString() })).rejects.toThrow(/later/);
+
+    // Na hora antiga, nada acontece.
+    app.at(new Date(2026, 10, 25, 20, 1));
+    await app.actions.tick();
+    expect(app.release().status).toBe('armed');
+  });
+
+  it('cancelar uma Subida pronta abandona o pull request que esperava a hora', async () => {
+    const services = fakes({ pullRequestStatus: 'active' });
+    const abandon = vi.spyOn(services.azure!, 'abandonPullRequest');
+    const app = host(services);
+    await app.actions.recordConsent(CLIENT);
+    await app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: new Date(2026, 10, 25, 20, 0).toISOString() });
+    await app.actions.settled();
+    await app.actions.cancelRelease(app.release().id);
+    expect(abandon).toHaveBeenCalledWith(ORG, 'Pagamentos MM', 'portal-api', expect.any(Number));
+    expect(app.release().status).toBe('canceled');
+    expect(app.task().promotions.prod).toMatchObject({ status: 'not-started' });
+    expect(releaseCandidates(app.get()).find((each) => each.task.id === 't-4521')?.blocked).toBeUndefined();
+  });
+
+  it('uma agendada de antes, ainda sem branch, é montada na próxima conferida', async () => {
+    const services = fakes();
+    const build = vi.spyOn(services.repos!, 'buildRelease');
+    const app = host(services);
+    await app.actions.recordConsent(CLIENT);
+    const old = { id: 'rel-old', name: 'release/2026-11-25-2000', createdAt: NOW.toISOString(), scheduledFor: new Date(2026, 10, 25, 20, 0).toISOString(), status: 'scheduled' as const, taskIds: ['t-4521'], branches: [] };
+    app.write({ ...app.get(), releases: [old] });
+    await app.actions.tick();
+    await app.actions.settled();
+    expect(build).toHaveBeenCalledOnce();
+    expect(app.release().status).toBe('armed');
   });
 
   it('um commit que não entra limpo para tudo: nada sobe, e dá para cancelar e tentar sem ela', async () => {
@@ -193,6 +289,7 @@ describe('a Subida para produção', () => {
     const app = host(fakes());
     await app.actions.recordConsent(CLIENT);
     const first = await app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: new Date(2026, 10, 26, 8, 0).toISOString() });
+    await app.actions.settled();
     await app.actions.cancelRelease(first.id);
     const second = await app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: new Date(2026, 10, 26, 8, 0).toISOString() });
     expect(second.name).toBe('release/2026-11-26-0800-2');
@@ -206,5 +303,28 @@ describe('a Subida para produção', () => {
     const back = toSnapshot(kept, [], new Set(), NOW);
     expect(back.releases).toEqual(app.get().releases);
     expect(back.tasks.find((task) => task.id === 't-4521')?.consent).toEqual(app.task().consent);
+  });
+});
+
+describe('a hora da Subida', () => {
+  it('é a de Brasília, esteja o computador onde estiver', () => {
+    expect(zonedToIso('2026-12-02T20:00')).toBe('2026-12-02T23:00:00.000Z');
+    expect(isoToZoned('2026-12-02T23:00:00.000Z')).toBe('2026-12-02T20:00');
+    expect(zonedToIso('2026-12-31T23:30')).toBe('2027-01-01T02:30:00.000Z');
+    expect(zonedToIso('nada')).toBeNull();
+    expect(typeof machineOutsideZone(new Date())).toBe('boolean');
+  });
+
+  it('o computador fica acordado perto da hora, e fechar o app pergunta antes', () => {
+    const at = new Date('2026-12-02T23:00:00.000Z');
+    const releases = [{ id: 'r', name: 'release/x', createdAt: '', scheduledFor: at.toISOString(), status: 'armed' as const, taskIds: [], branches: [] }];
+    const minutes = (n: number): Date => new Date(at.getTime() + n * 60_000);
+    expect(releaseKeepsAwake(releases, minutes(-180))).toBe(false);
+    expect(releaseKeepsAwake(releases, minutes(-60))).toBe(true);
+    expect(releaseKeepsAwake(releases, minutes(20))).toBe(true);
+    expect(releaseKeepsAwake(releases, minutes(45))).toBe(false);
+    expect(releaseBeforeQuit(releases, minutes(-600))?.id).toBe('r');
+    expect(releaseBeforeQuit(releases, minutes(-60 * 30))).toBeUndefined();
+    expect(releaseBeforeQuit([{ ...releases[0]!, status: 'canceled' as const }], minutes(-60))).toBeUndefined();
   });
 });

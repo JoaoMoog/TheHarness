@@ -631,8 +631,16 @@ export interface ReleaseConsent {
 }
 
 export type ReleaseStatus =
+  /** Marcada para uma hora; a branch de release ainda não foi montada. */
   | 'scheduled'
   | 'preparing'
+  /**
+   * Agendada e pronta: a branch de release foi montada e o pull request está
+   * aberto, sem juntar sozinho. Na hora marcada, o app liga o "juntar sozinho".
+   */
+  | 'armed'
+  /** A hora marcada passou com o app fechado (ou o computador dormindo): nada subiu, a pessoa decide. */
+  | 'missed'
   /** Um commit de uma tarefa não entra limpo sobre produção: a pessoa decide. */
   | 'conflict'
   | 'pr-open'

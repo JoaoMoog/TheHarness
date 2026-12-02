@@ -398,6 +398,45 @@ test.describe('subidas', () => {
     await releases.first().getByText('Ver os commits').click();
     await expect(releases.first()).toContainText('Ajuste no relatório de outra tarefa');
   });
+
+  test('a Subida para produção pode ser agendada: fica pronta, muda de horário e sobe agora', async ({ page }) => {
+    await page.goto('/#subidas');
+    const pick = page.getByRole('checkbox', { name: 'Incluir “Extrato em PDF”' });
+    await page.getByRole('listitem').filter({ has: pick }).getByRole('button', { name: 'Registrar de acordo' }).click();
+    const consent = page.getByRole('dialog', { name: 'De acordo para produção' });
+    await consent.getByText('Eu autorizo').click();
+    await consent.getByLabel('Seu nome').fill('João');
+    await consent.getByLabel('Por que pode subir').fill('Janela combinada com o cliente.');
+    await consent.getByRole('button', { name: 'Registrar' }).click();
+
+    await pick.check();
+    await page.getByRole('button', { name: 'Montar Subida com 1 tarefa' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Montar Subida para produção' });
+    await dialog.getByText('Marcar para depois').click();
+    await expect(dialog.getByText('Monto a branch de release agora', { exact: false })).toBeVisible();
+    await dialog.getByLabel('Dia e hora').fill('2020-01-15T20:00');
+    await expect(dialog.getByText('Escolha uma hora que ainda não passou.')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Agendar Subida' })).toBeDisabled();
+    await dialog.getByLabel('Dia e hora').fill('2030-01-15T20:00');
+    await expect(dialog.getByText('release/2030-01-15-2000')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Agendar Subida' }).click();
+    await expect(page.getByRole('status')).toContainText('Subida marcada para 15/01 20:00.');
+
+    const release = page.getByRole('listitem').filter({ hasText: /^release\/2030-01-15-2000/ });
+    await expect(release).toContainText('Pronta, esperando a hora', { timeout: 30_000 });
+    await expect(release).toContainText('Marcada para 15/01 20:00');
+    await expect(release.getByRole('link', { name: /Pull request em/ }).first()).toBeVisible();
+
+    await release.getByRole('button', { name: 'Mudar horário' }).click();
+    const reschedule = page.getByRole('dialog', { name: 'Mudar o horário da Subida' });
+    await reschedule.getByLabel('Dia e hora').fill('2030-01-16T21:30');
+    await reschedule.getByRole('button', { name: 'Salvar horário' }).click();
+    await expect(page.getByRole('status')).toContainText('Subida remarcada para 16/01 21:30.');
+    await expect(release).toContainText('Marcada para 16/01 21:30');
+
+    await release.getByRole('button', { name: 'Subir agora' }).click();
+    await expect(release).toContainText('No ar em produção', { timeout: 30_000 });
+  });
 });
 
 test.describe('pipelines', () => {

@@ -383,6 +383,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     recordConsent: release.recordConsent,
     createRelease: release.createRelease,
     cancelRelease: release.cancelRelease,
+    rescheduleRelease: release.rescheduleRelease,
 
     runPipeline: promotion.runPipeline,
     savePipelineStages: promotion.savePipelineStages,

@@ -2,7 +2,7 @@ import type { HarnessApi, Snapshot } from '../api';
 import type { PipelineRun, Promotion, Release, ReleaseBranch, ReleaseConsent, RepositoryDef } from '../domain';
 import { projectOfCard } from '../rules/cards';
 import { stageForEnvironment, stagesToSkipFor } from '../rules/pipeline';
-import { RELEASE_CANCELABLE, consentCommentText, releaseCandidates, releaseName } from '../rules/release';
+import { RELEASE_CANCELABLE, RELEASE_GRACE_MS, RELEASE_RESCHEDULABLE, consentCommentText, releaseCandidates, releaseName } from '../rules/release';
 import { variableValue } from '../rules/variables';
 import { changeTask } from '../state/connected';
 import type { ChangeContext } from '../state/transitions';
@@ -25,7 +25,12 @@ import type { AzureService, Services } from './services';
  *    fluxo todo (build e testes) até o deploy em produção, sem os deploys dos
  *    outros ambientes.
  *
- * Uma Subida agendada começa sozinha na hora marcada (`tick`).
+ * Uma Subida agendada é montada logo (o conflito aparece na hora, não de
+ * madrugada) e o pull request fica aberto sem juntar sozinho, para quem
+ * aprova aprovar com calma. Na hora marcada (`tick`), o app liga o "juntar
+ * sozinho": ele entra, e a pipeline publica. Se a hora passou com o app
+ * fechado há mais de `RELEASE_GRACE_MS`, nada sobe sozinho: a Subida fica
+ * perdida e a pessoa escolhe subir agora, outra hora ou cancelar.
  */
 
 export interface ReleaseHost {
@@ -37,7 +42,7 @@ export interface ReleaseHost {
   refreshRun(runId: string): Promise<PipelineRun | undefined>;
 }
 
-export type ReleaseActions = Pick<HarnessApi, 'recordConsent' | 'createRelease' | 'cancelRelease'> & {
+export type ReleaseActions = Pick<HarnessApi, 'recordConsent' | 'createRelease' | 'cancelRelease' | 'rescheduleRelease'> & {
   /** Uma conferida: Subidas agendadas, pull requests e execuções em andamento. */
   tick(): Promise<void>;
   /** Espera as Subidas que estão sendo montadas agora (para os testes). */
@@ -153,6 +158,9 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
 
     const tasks = release.taskIds.flatMap((taskId) => snapshot.tasks.filter((task) => task.id === taskId));
     const cards = tasks.flatMap((task) => (task.cardId === undefined ? [] : [task.cardId]));
+    // Agendada para depois: o pull request abre agora, mas só junta sozinho na hora marcada.
+    const scheduledFor = releaseOf(id)?.scheduledFor;
+    const waits = scheduledFor !== undefined && new Date(scheduledFor).getTime() > new Date(host.context().now).getTime();
     try {
       for (const branch of toOpen) {
         const repository = snapshot.repositories.find((candidate) => candidate.name === branch.repository)!;
@@ -160,9 +168,9 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
           source: release.name,
           target: branch.base,
           title: t.releaseWork.prTitle(release.name),
-          description: t.releaseWork.prDescription(tasks.map((task) => task.title), branch.leftOut.length),
+          description: t.releaseWork.prDescription(tasks.map((task) => task.title), branch.leftOut.length, waits ? scheduledFor : undefined),
           workItemIds: cards,
-          autoComplete: true,
+          autoComplete: !waits,
         });
         branch.pullRequest = pr;
       }
@@ -170,8 +178,41 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
       setRelease(id, { branches: [...branches] });
       return fail(id, said(error));
     }
+    const pullRequests = toOpen.map((branch) => ({ repository: branch.repository, ...branch.pullRequest! }));
+    if (waits) {
+      const armed = setRelease(id, { status: 'armed', branches: [...branches] });
+      if (armed) setProd(armed, { status: 'scheduled', scheduledFor, problem: undefined, pullRequests }, t.releaseWork.history.armed(release.name));
+      return;
+    }
     const opened = setRelease(id, { status: 'pr-open', branches: [...branches] });
-    if (opened) setProd(opened, { status: 'pr-open', scheduledFor: undefined, problem: undefined, pullRequests: toOpen.map((branch) => ({ repository: branch.repository, ...branch.pullRequest! })) }, t.releaseWork.history.prOpen(release.name));
+    if (opened) setProd(opened, { status: 'pr-open', scheduledFor: undefined, problem: undefined, pullRequests }, t.releaseWork.history.prOpen(release.name));
+  }
+
+  /** A hora chegou: o "juntar sozinho" de cada pull request da Subida. Juntado, a conferida segue como numa Subida de agora. */
+  async function letItMerge(id: string): Promise<void> {
+    const armed = releaseOf(id);
+    if (!armed) return;
+    const { org, azure } = needAzure('setAutoComplete');
+    const projectOf = (repository: string): string => read().repositories.find((each) => each.name === repository)?.azureProject ?? '';
+    for (const branch of armed.branches) {
+      const pr = branch.pullRequest;
+      if (!pr || pr.done) continue;
+      const status = azure.pullRequestStatus ? await azure.pullRequestStatus(org, projectOf(branch.repository), branch.repository, pr.id) : 'active';
+      if (status === 'abandoned') return fail(id, t.promotionWork.abandoned);
+      // Alguém já juntou à mão: a pipeline espera a hora marcada, que é agora.
+      if (status === 'active') await azure.setAutoComplete(org, projectOf(branch.repository), branch.repository, pr.id);
+    }
+    const opened = setRelease(id, { status: 'pr-open', problem: undefined });
+    if (opened) {
+      const pullRequests = opened.branches.flatMap((branch) => (branch.pullRequest ? [{ repository: branch.repository, ...branch.pullRequest }] : []));
+      setProd(opened, { status: 'pr-open', scheduledFor: undefined, problem: undefined, pullRequests }, t.releaseWork.history.released(opened.name));
+    }
+  }
+
+  /** A hora passou sem o app: nada sobe sozinho fora da hora. */
+  function miss(id: string): void {
+    const missed = setRelease(id, { status: 'missed', problem: t.releaseWork.missed });
+    if (missed) setProd(missed, { problem: t.releaseWork.missed }, t.releaseWork.history.missed(missed.name));
   }
 
   function startBuild(id: string): Promise<void> {
@@ -240,8 +281,15 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
       const release = releaseOf(id);
       if (!release) continue;
       try {
-        if (release.status === 'scheduled' && release.scheduledFor && new Date(release.scheduledFor).getTime() <= now) {
-          await startBuild(id);
+        const late = release.scheduledFor !== undefined && now > new Date(release.scheduledFor).getTime() + RELEASE_GRACE_MS;
+        const due = release.scheduledFor === undefined || now >= new Date(release.scheduledFor).getTime();
+        if (release.status === 'scheduled') {
+          // Ainda não montada (o app fechou no meio, ou veio de antes): monta agora, se ainda dá tempo.
+          if (late) miss(id);
+          else await startBuild(id);
+        } else if (release.status === 'armed') {
+          if (late) miss(id);
+          else if (due) await letItMerge(id);
         } else if (release.status === 'pr-open' && azure.pullRequestStatus) {
           const branches = release.branches.map((branch) => ({ ...branch, ...(branch.pullRequest ? { pullRequest: { ...branch.pullRequest } } : {}) }));
           let abandoned = false;
@@ -327,6 +375,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
         if (!candidate || candidate.blocked) throw new Error(`Task "${taskId}" cannot go to production now (${candidate?.blocked ?? 'not in homologation'}).`);
       }
       const now = host.context().now;
+      if (scheduledFor !== undefined && !(new Date(scheduledFor).getTime() > new Date(now).getTime())) throw new Error('A release can only be scheduled for later.');
       const taken = new Set((snapshot.releases ?? []).map((release) => release.name));
       const base = releaseName(new Date(scheduledFor ?? now));
       let name = base;
@@ -346,7 +395,8 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
         { status: 'scheduled', ...(scheduledFor ? { scheduledFor } : { scheduledFor: undefined }), problem: undefined, pullRequests: undefined, runIds: undefined },
         scheduledFor ? t.releaseWork.history.scheduled(name) : t.releaseWork.history.started(name),
       );
-      if (!scheduledFor) void startBuild(release.id);
+      // Agendada ou não, a branch é montada já: um conflito aparece agora, com gente olhando.
+      void startBuild(release.id);
       return release;
     },
 
@@ -355,7 +405,37 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
       if (!release) throw new Error(`Unknown release "${releaseId}".`);
       if (!RELEASE_CANCELABLE.includes(release.status)) throw new Error(`Release "${releaseId}" cannot be canceled now (${release.status}).`);
       const canceled = setRelease(releaseId, { status: 'canceled' });
-      if (canceled) setProd(canceled, { status: 'not-started', scheduledFor: undefined, problem: undefined }, t.releaseWork.history.canceled(release.name));
+      if (canceled) setProd(canceled, { status: 'not-started', scheduledFor: undefined, problem: undefined, pullRequests: undefined }, t.releaseWork.history.canceled(release.name));
+      // Um pull request que esperava a hora não fica aberto para produção sem dono.
+      const azure = services.azure;
+      const org = orgOf();
+      if (!azure?.abandonPullRequest || !org) return;
+      for (const branch of release.branches) {
+        const pr = branch.pullRequest;
+        if (!pr || pr.done) continue;
+        const project = read().repositories.find((repository) => repository.name === branch.repository)?.azureProject ?? '';
+        await azure.abandonPullRequest(org, project, branch.repository, pr.id).catch(() => undefined);
+      }
+    },
+
+    async rescheduleRelease({ releaseId, scheduledFor }) {
+      const release = releaseOf(releaseId);
+      if (!release) throw new Error(`Unknown release "${releaseId}".`);
+      if (!RELEASE_RESCHEDULABLE.includes(release.status)) throw new Error(`Release "${releaseId}" cannot be rescheduled now (${release.status}).`);
+      const now = host.context().now;
+      if (scheduledFor !== undefined && !(new Date(scheduledFor).getTime() > new Date(now).getTime())) throw new Error('A release can only be scheduled for later.');
+      const built = release.branches.some((branch) => branch.pullRequest);
+      if (scheduledFor !== undefined) {
+        const moved = setRelease(releaseId, { scheduledFor, status: built ? 'armed' : 'scheduled', problem: undefined });
+        if (moved) setProd(moved, { status: 'scheduled', scheduledFor, problem: undefined }, t.releaseWork.history.rescheduled(moved.name));
+        if (!built) void startBuild(releaseId);
+        return;
+      }
+      // Agora: sem hora marcada, ela segue como uma Subida de agora.
+      const moved = setRelease(releaseId, { scheduledFor: undefined, problem: undefined });
+      if (!moved) return;
+      if (built) await letItMerge(releaseId);
+      else void startBuild(releaseId);
     },
 
     async tick() {

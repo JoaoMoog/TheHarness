@@ -345,6 +345,12 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         pullRequests.set(key, id);
         return { id, url: `https://dev.azure.com/${org}/${encodeURIComponent(project)}/_git/${repository}/pullrequest/${id}` };
       },
+      async setAutoComplete() {
+        await abortable(delay / 4);
+      },
+      async abandonPullRequest() {
+        await abortable(delay / 4);
+      },
       async saveComment(_org, _project, id, text, commentId) {
         await abortable(delay / 3);
         const list = comments.get(id) ?? [];

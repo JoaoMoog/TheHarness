@@ -10,10 +10,99 @@ import { redactSecrets } from './redact';
  */
 
 /** As Subidas que ainda estão andando: uma tarefa numa delas não entra em outra. */
-export const RELEASE_ACTIVE: readonly ReleaseStatus[] = ['scheduled', 'preparing', 'conflict', 'pr-open', 'waiting-pipeline', 'pipeline-running', 'pipeline-failed'];
+export const RELEASE_ACTIVE: readonly ReleaseStatus[] = ['scheduled', 'preparing', 'armed', 'missed', 'conflict', 'pr-open', 'waiting-pipeline', 'pipeline-running', 'pipeline-failed'];
 
 /** As que a pessoa pode desistir: nada delas entrou em produção ainda. */
-export const RELEASE_CANCELABLE: readonly ReleaseStatus[] = ['scheduled', 'conflict', 'failed'];
+export const RELEASE_CANCELABLE: readonly ReleaseStatus[] = ['scheduled', 'armed', 'missed', 'conflict', 'failed'];
+
+/** As que esperam uma hora: dá para mudar o horário ou subir agora. */
+export const RELEASE_RESCHEDULABLE: readonly ReleaseStatus[] = ['scheduled', 'armed', 'missed'];
+
+/**
+ * Quanto tempo depois da hora marcada a Subida ainda começa sozinha. Passou
+ * disso (o app estava fechado, o computador dormia), ela não sobe no meio do
+ * expediente sem ninguém pedir: fica "perdida" e a pessoa decide.
+ */
+export const RELEASE_GRACE_MS = 30 * 60_000;
+
+/** O computador não dorme a partir de tanto tempo antes da hora marcada. */
+export const RELEASE_STAY_AWAKE_MS = 2 * 3600_000;
+
+/** O aviso de que uma Subida vai começar, tanto tempo antes. */
+export const RELEASE_HEADS_UP_MS = 15 * 60_000;
+
+/** Fechar o app pergunta antes quando há uma Subida marcada para as próximas horas. */
+export const RELEASE_QUIT_WARNING_MS = 24 * 3600_000;
+
+/** O fuso em que as pessoas marcam a hora. O Brasil não tem horário de verão desde 2019, mas o Intl sabe se voltar. */
+export const RELEASE_TIME_ZONE = 'America/Sao_Paulo';
+
+/** As Subidas que esperam a hora marcada, da mais próxima para a mais longe. */
+export function waitingReleases(releases: readonly Release[] | undefined): Release[] {
+  return (releases ?? [])
+    .filter((release) => (release.status === 'scheduled' || release.status === 'armed') && release.scheduledFor)
+    .sort((a, b) => new Date(a.scheduledFor!).getTime() - new Date(b.scheduledFor!).getTime());
+}
+
+/** Verdadeiro quando o computador deve ficar acordado por causa de uma Subida: perto da hora marcada, até a tolerância passar. */
+export function releaseKeepsAwake(releases: readonly Release[] | undefined, now: Date): boolean {
+  return waitingReleases(releases).some((release) => {
+    const at = new Date(release.scheduledFor!).getTime();
+    return now.getTime() >= at - RELEASE_STAY_AWAKE_MS && now.getTime() <= at + RELEASE_GRACE_MS;
+  });
+}
+
+/** A Subida marcada para as próximas horas, que não sobe se o app fechar. */
+export function releaseBeforeQuit(releases: readonly Release[] | undefined, now: Date, within = RELEASE_QUIT_WARNING_MS): Release | undefined {
+  return waitingReleases(releases).find((release) => {
+    const at = new Date(release.scheduledFor!).getTime();
+    return at + RELEASE_GRACE_MS >= now.getTime() && at - now.getTime() <= within;
+  });
+}
+
+/** O deslocamento de um fuso num instante, em minutos (São Paulo: -180). */
+function offsetMinutes(timeZone: string, at: Date): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(at);
+  const get = (type: string): number => Number(parts.find((part) => part.type === type)?.value ?? 0);
+  const asUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
+  return Math.round((asUtc - Math.floor(at.getTime() / 1000) * 1000) / 60_000);
+}
+
+/**
+ * "2026-12-02T20:00", como o campo de data e hora dá, no fuso de São Paulo,
+ * em ISO: a hora é a de Brasília, esteja o computador onde estiver.
+ */
+export function zonedToIso(local: string, timeZone = RELEASE_TIME_ZONE): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(local);
+  if (!match) return null;
+  const [, y, mo, d, h, mi] = match.map(Number) as [number, number, number, number, number, number];
+  const guess = Date.UTC(y, mo - 1, d, h, mi);
+  let at = guess - offsetMinutes(timeZone, new Date(guess)) * 60_000;
+  // Perto de uma troca de horário, o deslocamento certo é o do instante achado.
+  at = guess - offsetMinutes(timeZone, new Date(at)) * 60_000;
+  return new Date(at).toISOString();
+}
+
+/** O contrário: um instante, no formato do campo de data e hora, na hora de São Paulo. */
+export function isoToZoned(iso: string | Date, timeZone = RELEASE_TIME_ZONE): string {
+  const at = typeof iso === 'string' ? new Date(iso) : iso;
+  const shifted = new Date(at.getTime() + offsetMinutes(timeZone, at) * 60_000);
+  return shifted.toISOString().slice(0, 16);
+}
+
+/** Verdadeiro quando o computador está em outro fuso que o de São Paulo agora. */
+export function machineOutsideZone(now: Date, timeZone = RELEASE_TIME_ZONE): boolean {
+  return -now.getTimezoneOffset() !== offsetMinutes(timeZone, now);
+}
 
 const two = (value: number): string => String(value).padStart(2, '0');
 

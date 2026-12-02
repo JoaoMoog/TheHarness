@@ -250,6 +250,10 @@ export interface AzureService {
   branches?(org: string, project: string, repository: string): Promise<string[]>;
   /** Em que pé está um pull request: aberto, juntado ou abandonado. */
   pullRequestStatus?(org: string, project: string, repository: string, id: number): Promise<'active' | 'completed' | 'abandoned'>;
+  /** Liga o "juntar sozinho" de um pull request aberto: ele entra quando as regras do repositório deixarem. */
+  setAutoComplete?(org: string, project: string, repository: string, id: number): Promise<void>;
+  /** Abandona um pull request aberto (uma Subida agendada que foi cancelada). */
+  abandonPullRequest?(org: string, project: string, repository: string, id: number): Promise<void>;
   /** As pipelines de um projeto e o repositório de cada uma. */
   pipelines?(org: string, project: string, signal?: AbortSignal): Promise<AzurePipeline[]>;
   /** Os stages de uma pipeline YAML, como a definição dela os diz para esta branch. */

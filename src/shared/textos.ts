@@ -37,6 +37,10 @@ import type { MicProblem } from './rules/voice';
 
 const plural = (count: number, one: string, many: string): string => (count === 1 ? one : many);
 
+/** "02/12/2026 20:00 (horário de Brasília)": para textos que saem do app, como a descrição de um pull request. */
+const brasilia = (iso: string): string =>
+  `${new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)).replace(',', '')} (horário de Brasília)`;
+
 /** 2,5 e 12: no máximo uma casa decimal, do jeito brasileiro. */
 const decimal = (value: number): string => value.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 
@@ -664,6 +668,8 @@ export const t = {
     status: {
       scheduled: 'Agendada',
       preparing: 'Montando a branch',
+      armed: 'Pronta, esperando a hora',
+      missed: 'Passou da hora',
       conflict: 'Conflito',
       'pr-open': 'Pull request aberto',
       'waiting-pipeline': 'Esperando a pipeline',
@@ -682,6 +688,16 @@ export const t = {
     pullRequest: (repository: string) => `Pull request em ${repository}`,
     cancel: 'Cancelar Subida',
     canceled: 'Subida cancelada.',
+    reschedule: 'Mudar horário',
+    goNow: 'Subir agora',
+    wentNow: 'Subida liberada: o pull request junta assim que for aprovado.',
+    armedHint: 'A branch está montada e o pull request está aberto, sem juntar sozinho. Quem aprova pode aprovar antes; na hora marcada o mharness libera, e a pipeline publica.',
+    keepOpen: 'Deixe o mharness aberto (pode ficar ao lado do relógio) e o computador ligado na hora marcada.',
+    rescheduleDialog: {
+      title: 'Mudar o horário da Subida',
+      save: 'Salvar horário',
+      saved: (when: string) => `Subida remarcada para ${when}.`,
+    },
     dialog: {
       title: 'Montar Subida para produção',
       tasks: 'Tarefas',
@@ -695,6 +711,15 @@ export const t = {
       branch: 'Branch',
       confirmNow: 'Montar agora',
       confirmLater: 'Agendar Subida',
+      laterSteps: [
+        'Monto a branch de release agora: se algum commit não entrar limpo, você fica sabendo já, não na hora.',
+        'Abro o pull request para produção agora, sem juntar sozinho, para quem aprova aprovar com calma.',
+        'Na hora marcada, libero o pull request; ele junta (se já estiver aprovado) e a pipeline publica em produção.',
+        'Se o mharness estiver fechado e a hora passar de 30 minutos, nada sobe: eu aviso e você decide.',
+      ],
+      timeZone: 'Horário de Brasília',
+      otherZone: (zone: string) => `Este computador está em outro fuso (${zone}). A hora acima é a de Brasília.`,
+      past: 'Escolha uma hora que ainda não passou.',
       started: 'Montando a Subida. Acompanhe aqui.',
       scheduled: (when: string) => `Subida marcada para ${when}.`,
     },
@@ -1297,8 +1322,9 @@ export const t = {
     conflict: (task: string, repository: string, files: string[]) =>
       `Um commit de “${task}” não entra limpo sobre produção em ${repository}${files.length > 0 ? ` (${files.slice(0, 3).join(', ')}${files.length > 3 ? '…' : ''})` : ''}. Cancele e monte a Subida sem ela, ou resolva o conflito na branch da tarefa.`,
     prTitle: (name: string) => `Subida ${name} → Produção`,
-    prDescription: (titles: string[], leftOut: number) =>
+    prDescription: (titles: string[], leftOut: number, scheduledFor?: string) =>
       [
+        ...(scheduledFor ? [`**Agendada para ${brasilia(scheduledFor)}.** Pode aprovar antes; o mharness libera o "juntar sozinho" na hora marcada. Não complete à mão antes disso.`, ''] : []),
         'Leva para produção só os commits destas tarefas:',
         ...titles.map((title) => `- ${title}`),
         '',
@@ -1315,7 +1341,19 @@ export const t = {
       prOpen: (name: string) => `Subida ${name}: pull request para produção aberto; ele junta sozinho quando aprovado.`,
       failed: (name: string) => `A Subida ${name} não foi adiante.`,
       canceled: (name: string) => `Subida ${name} cancelada.`,
+      armed: (name: string) => `Subida ${name} montada; o pull request para produção espera a hora marcada.`,
+      released: (name: string) => `Subida ${name}: chegou a hora; o pull request para produção junta sozinho quando aprovado.`,
+      missed: (name: string) => `A hora da Subida ${name} passou com o mharness fechado; nada subiu.`,
+      rescheduled: (name: string) => `Subida ${name} remarcada.`,
     },
+    missed: 'A hora marcada passou com o mharness fechado ou o computador dormindo. Nada subiu: suba agora, marque outra hora ou cancele.',
+    headsUpTitle: 'Subida para produção daqui a pouco',
+    headsUp: (name: string, when: string) => `${name} sobe ${when}. Deixe o mharness aberto e o computador ligado.`,
+    missedTitle: 'Uma Subida para produção passou da hora',
+    quitTitle: 'Há uma Subida agendada',
+    quitMessage: (name: string, when: string) => `${name} está marcada para ${when}. Com o mharness fechado ela não sobe na hora (passados 30 minutos, fica esperando você decidir).`,
+    quitStay: 'Deixar aberto',
+    quitAnyway: 'Fechar mesmo assim',
   },
 
   /** A subida de uma tarefa pelos ambientes, no Azure de verdade. */
