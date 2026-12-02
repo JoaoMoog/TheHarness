@@ -602,6 +602,31 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
       await http.json(`${pullRequestsAt(org, project, repository)}/${id}?${API}`, { auth: await auth(), method: 'PATCH', body: { status: 'abandoned' }, repeat: 'change' });
     },
 
+    async pullRequestThread(org, project, repository, pullRequestId, input) {
+      const at = `${pullRequestsAt(org, project, repository)}/${pullRequestId}/threads`;
+      const content = input.text.slice(0, 150_000);
+      if (input.threadId === undefined) {
+        // Uma conversa nova no pull request, com o comentário e o estado dela.
+        const { data } = await http.json<{ id?: number }>(`${at}?${API}`, {
+          auth: await auth(),
+          method: 'POST',
+          body: { comments: [{ parentCommentId: 0, content, commentType: 1 }], status: input.status },
+          repeat: 'change',
+        });
+        if (typeof data.id !== 'number') throw new ConnectError('unexpected', 'the thread has no id');
+        return data.id;
+      }
+      // Numa que já existe: a resposta, e o estado novo.
+      await http.json(`${at}/${input.threadId}/comments?${API}`, {
+        auth: await auth(),
+        method: 'POST',
+        body: { parentCommentId: 1, content, commentType: 1 },
+        repeat: 'change',
+      });
+      await http.json(`${at}/${input.threadId}?${API}`, { auth: await auth(), method: 'PATCH', body: { status: input.status }, repeat: 'change' });
+      return input.threadId;
+    },
+
     async branches(org, project, repository) {
       const list = await http.all<{ name?: string }>(
         `${base(org)}/${encodeURIComponent(project)}/_apis/git/repositories/${encodeURIComponent(repository)}/refs?filter=heads/&${API}`,

@@ -44,6 +44,12 @@ function host(services: Services, start: Snapshot = fixed(buildSampleSnapshot(NO
   return { actions, get: () => snapshot, task: () => snapshot.tasks.find((task) => task.id === 't-4521')! };
 }
 
+/** Com a revisão da IA desligada em Administração. */
+const reviewOff = (snapshot: Snapshot): Snapshot => withReview(snapshot, 'desligada');
+function withReview(snapshot: Snapshot, value: string): Snapshot {
+  return { ...snapshot, variables: [...snapshot.variables.filter((variable) => variable.name !== 'REVISAO_IA'), { name: 'REVISAO_IA', value, set: true, source: 'you' }] };
+}
+
 const fakes = (extra: Partial<Parameters<typeof createFakeServices>[0]> = {}): Services =>
   createFakeServices({ delayMs: 0, projects: () => buildSampleSnapshot(NOW).azureProjects, ...extra });
 
@@ -69,7 +75,7 @@ describe('a subida para desenvolvimento e homologação', () => {
     const services = fakes();
     const run = vi.spyOn(services.azure!, 'runPipeline');
     const created = vi.spyOn(services.azure!, 'createPullRequest');
-    const app = host(services);
+    const app = host(services, reviewOff(fixed(buildSampleSnapshot(NOW))));
     await app.actions.findPipelines();
     await app.actions.promote({ taskId: 't-4521', environment: 'dev' });
     expect(created).toHaveBeenCalledWith('https://dev.azure.com/empresa', 'Pagamentos MM', 'portal-api', expect.objectContaining({ source: 'fix/4521-20261125', target: 'develop', autoComplete: true, workItemId: 4521 }));
@@ -107,6 +113,8 @@ describe('a subida para desenvolvimento e homologação', () => {
     expect(app.task().promotions.dev.status).toBe('scheduled');
     at = new Date(2026, 10, 25, 18, 1);
     await app.actions.tick();
+    expect(app.task().promotions.dev.status).toBe('reviewing');
+    await app.actions.idle();
     expect(app.task().promotions.dev.status).toBe('pr-open');
   });
 
@@ -214,5 +222,139 @@ describe('as regras das pipelines do Azure', () => {
       'u',
     );
     expect(state).toEqual({ status: 'failed', stages: { Build: 'done', Dev: 'failed', Prd: 'skipped' }, url: 'u' });
+  });
+});
+
+describe('a revisão da IA antes de juntar', () => {
+  it('o pull request abre sem juntar sozinho, a IA revisa, comenta no Azure e só então ele junta sozinho', async () => {
+    const services = fakes({ reviewVerdict: 'attention' });
+    const created = vi.spyOn(services.azure!, 'createPullRequest');
+    const autoComplete = vi.spyOn(services.azure!, 'setAutoComplete');
+    const thread = vi.spyOn(services.azure!, 'pullRequestThread');
+    const review = vi.spyOn(services.ai!, 'reviewChanges');
+    const checkout = vi.spyOn(services.repos!, 'reviewCheckout');
+    const app = host(services);
+    await app.actions.findPipelines();
+    await app.actions.promote({ taskId: 't-4521', environment: 'dev' });
+    expect(created).toHaveBeenCalledWith(expect.any(String), 'Pagamentos MM', 'portal-api', expect.objectContaining({ autoComplete: false }));
+    expect(app.task().promotions.dev.status).toBe('reviewing');
+    expect(app.task().promotions.dev.aiReview).toMatchObject({ status: 'running' });
+
+    await app.actions.idle();
+    expect(checkout).toHaveBeenCalledWith(expect.objectContaining({ source: 'fix/4521-20261125', target: 'develop' }));
+    expect(review.mock.calls[0]?.[0]).toMatchObject({
+      environment: 'Desenvolvimento',
+      repositories: [{ name: 'portal-api', branch: 'fix/4521-20261125', target: 'develop', files: expect.arrayContaining(['src/Pedidos/Validacao.cs']) }],
+    });
+    const [, project, repository, pullRequestId, comment] = thread.mock.calls[0]!;
+    expect([project, repository, pullRequestId]).toEqual(['Pagamentos MM', 'portal-api', app.task().promotions.dev.pullRequests?.[0]?.id]);
+    expect(comment.status).toBe('closed');
+    expect(comment.text).toContain('Revisão da IA: Pontos de atenção');
+    expect(comment.text).toContain('`src/Pedidos/Validacao.cs:41`');
+    expect(autoComplete).toHaveBeenCalledTimes(1);
+    expect(app.task().promotions.dev).toMatchObject({
+      status: 'pr-open',
+      aiReview: { status: 'done', verdict: 'attention', findings: [{ severity: 'warning' }], threads: [{ repository: 'portal-api', threadId: expect.any(Number) }] },
+    });
+    expect(app.task().history[0]?.text).toContain('pontos de atenção');
+    expect(app.get().aiUsage.used).toBeGreaterThan(0);
+
+    // Daqui em diante, a subida segue como sempre.
+    await app.actions.tick();
+    expect(app.task().promotions.dev.status).toBe('pipeline-running');
+  });
+
+  it('um problema sério segura o pull request até a pessoa decidir subir mesmo assim', async () => {
+    const services = fakes({ reviewVerdict: 'blocking', pullRequestStatus: 'active' });
+    const autoComplete = vi.spyOn(services.azure!, 'setAutoComplete');
+    const thread = vi.spyOn(services.azure!, 'pullRequestThread');
+    const app = host(services);
+    await app.actions.findPipelines();
+    await app.actions.promote({ taskId: 't-4521', environment: 'hml' });
+    await app.actions.idle();
+    expect(app.task().promotions.hml).toMatchObject({ status: 'review-blocked', aiReview: { verdict: 'blocking' } });
+    expect(thread.mock.calls[0]?.[4]).toMatchObject({ status: 'active' });
+    expect(autoComplete).not.toHaveBeenCalled();
+
+    // Segurado, ele continua segurado nas conferidas.
+    await app.actions.tick();
+    expect(app.task().promotions.hml.status).toBe('review-blocked');
+
+    await app.actions.promoteAnyway('t-4521', 'hml');
+    expect(autoComplete).toHaveBeenCalledTimes(1);
+    expect(thread).toHaveBeenLastCalledWith(expect.any(String), 'Pagamentos MM', 'portal-api', expect.any(Number), expect.objectContaining({ status: 'wontFix', threadId: expect.any(Number) }));
+    expect(app.task().promotions.hml).toMatchObject({ status: 'pr-open', aiReview: { overriddenAt: NOW.toISOString() } });
+    expect(app.task().history[0]?.text).toBe('Você mandou subir para Homologação mesmo com o que a IA achou.');
+  });
+
+  it('"avisar" só comenta: nem um problema sério segura o pull request', async () => {
+    const services = fakes({ reviewVerdict: 'blocking' });
+    const app = host(services, withReview(fixed(buildSampleSnapshot(NOW)), 'avisar'));
+    const thread = vi.spyOn(services.azure!, 'pullRequestThread');
+    await app.actions.findPipelines();
+    await app.actions.promote({ taskId: 't-4521', environment: 'dev' });
+    await app.actions.idle();
+    expect(app.task().promotions.dev).toMatchObject({ status: 'pr-open', aiReview: { verdict: 'blocking' } });
+    expect(thread.mock.calls[0]?.[4]).toMatchObject({ status: 'closed' });
+  });
+
+  it('revisada de novo depois da correção, a mesma subida segue', async () => {
+    let verdict: 'blocking' | 'approve' = 'blocking';
+    const services = fakes({ pullRequestStatus: 'active' });
+    const review = services.ai!.reviewChanges!.bind(services.ai);
+    services.ai!.reviewChanges = async (input, progress, signal) => ({ ...(await review(input, progress, signal)), verdict, findings: verdict === 'blocking' ? [{ severity: 'blocker', text: 'Quebra o boleto.' }] : [] });
+    const thread = vi.spyOn(services.azure!, 'pullRequestThread');
+    const app = host(services);
+    await app.actions.findPipelines();
+    await app.actions.promote({ taskId: 't-4521', environment: 'dev' });
+    await app.actions.idle();
+    expect(app.task().promotions.dev.status).toBe('review-blocked');
+    const first = app.task().promotions.dev.aiReview?.threads?.[0]?.threadId;
+
+    verdict = 'approve';
+    await app.actions.reviewPromotionAgain('t-4521', 'dev');
+    expect(app.task().promotions.dev.status).toBe('reviewing');
+    await app.actions.idle();
+    expect(app.task().promotions.dev).toMatchObject({ status: 'pr-open', aiReview: { verdict: 'approve' } });
+    // O comentário da revisão anterior fica fechado.
+    expect(thread).toHaveBeenCalledWith(expect.any(String), expect.any(String), 'portal-api', expect.any(Number), expect.objectContaining({ threadId: first, status: 'closed' }));
+  });
+
+  it('a revisão que não roda não segura a subida', async () => {
+    const services = fakes({ fail: { fix: 'no-base' } });
+    const autoComplete = vi.spyOn(services.azure!, 'setAutoComplete');
+    const app = host(services);
+    await app.actions.findPipelines();
+    await app.actions.promote({ taskId: 't-4521', environment: 'dev' });
+    await app.actions.idle();
+    expect(app.task().promotions.dev).toMatchObject({ status: 'pr-open', aiReview: { status: 'failed', problem: 'no-base' } });
+    expect(autoComplete).toHaveBeenCalled();
+  });
+
+  it('sem a IA liberada para o sistema, a subida segue como antes', async () => {
+    const services = fakes();
+    const created = vi.spyOn(services.azure!, 'createPullRequest');
+    const snapshot = fixed(buildSampleSnapshot(NOW));
+    const app = host(services, { ...snapshot, systems: snapshot.systems.map((system) => ({ ...system, aiAllowed: false })) });
+    await app.actions.findPipelines();
+    await app.actions.promote({ taskId: 't-4521', environment: 'dev' });
+    expect(created).toHaveBeenCalledWith(expect.any(String), expect.any(String), 'portal-api', expect.objectContaining({ autoComplete: true }));
+    expect(app.task().promotions.dev.status).toBe('pr-open');
+    expect(app.task().promotions.dev.aiReview).toBeUndefined();
+  });
+
+  it('uma revisão que parou com o app fechado recomeça na próxima conferida', async () => {
+    const services = fakes({ pullRequestStatus: 'active' });
+    const first = host(services);
+    await first.actions.findPipelines();
+    await first.actions.promote({ taskId: 't-4521', environment: 'dev' });
+    first.actions.dispose();
+    await first.actions.idle();
+    expect(first.task().promotions.dev).toMatchObject({ status: 'reviewing', aiReview: { status: 'running' } });
+
+    const again = host(services, first.get());
+    await again.actions.tick();
+    await again.actions.idle();
+    expect(again.task().promotions.dev).toMatchObject({ status: 'pr-open', aiReview: { status: 'done', verdict: 'approve' } });
   });
 });

@@ -371,6 +371,27 @@ describe('Azure DevOps: pull requests e pipelines', () => {
     expect(await azure.pullRequestStatus!(fake.org, 'Pagamentos', 'pagamentos-api', pr.id)).toBe('completed');
   });
 
+  it('abre sem juntar sozinho para a revisão da IA, comenta numa conversa do pull request e liga o "juntar sozinho" depois', async () => {
+    const fake = await fakeAzure();
+    const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
+    const pr = await azure.createPullRequest!(fake.org, 'Pagamentos', 'pagamentos-api', { source: 'fix/7', target: 'develop', title: '#7', description: 'x', autoComplete: false });
+    expect(fake.calls.some((call) => call.method === 'PATCH' && call.path.endsWith(`/pullrequests/${pr.id}`))).toBe(false);
+    expect(await azure.pullRequestStatus!(fake.org, 'Pagamentos', 'pagamentos-api', pr.id)).toBe('active');
+
+    const threadId = await azure.pullRequestThread!(fake.org, 'Pagamentos', 'pagamentos-api', pr.id, { text: '### ⛔ Revisão da IA', status: 'active' });
+    const opened = fake.calls.find((call) => call.method === 'POST' && call.path.endsWith(`/pullrequests/${pr.id}/threads`));
+    expect(JSON.parse(opened!.body!)).toEqual({ comments: [{ parentCommentId: 0, content: '### ⛔ Revisão da IA', commentType: 1 }], status: 'active' });
+
+    expect(await azure.pullRequestThread!(fake.org, 'Pagamentos', 'pagamentos-api', pr.id, { threadId, text: 'Sobe mesmo assim.', status: 'wontFix' })).toBe(threadId);
+    const reply = fake.calls.find((call) => call.method === 'POST' && call.path.endsWith(`/threads/${threadId}/comments`));
+    expect(JSON.parse(reply!.body!)).toMatchObject({ parentCommentId: 1, content: 'Sobe mesmo assim.' });
+    const status = fake.calls.find((call) => call.method === 'PATCH' && call.path.endsWith(`/threads/${threadId}`));
+    expect(JSON.parse(status!.body!)).toEqual({ status: 'wontFix' });
+
+    await azure.setAutoComplete!(fake.org, 'Pagamentos', 'pagamentos-api', pr.id);
+    expect(await azure.pullRequestStatus!(fake.org, 'Pagamentos', 'pagamentos-api', pr.id)).toBe('completed');
+  });
+
   it('acha as pipelines com o repositório de cada uma, lê os stages e roda pulando o que foi pedido', async () => {
     const fake = await fakeAzure();
     const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });

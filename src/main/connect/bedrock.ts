@@ -7,7 +7,8 @@ import type { AiService, AiSignIn, PrevalidationInput } from '@shared/engine/ser
 import { readFixAnswer, readReproduceAnswer } from '@shared/rules/agents';
 import { readPrevalidationAnswer } from '@shared/rules/prevalidation';
 import { CODE_TOOLS, WRITE_TOOLS, createCodeTools } from './code-tools';
-import { FIX_SCHEMA, REPRODUCE_SCHEMA, fixPrompt, reproducePrompt } from './agent-prompts';
+import { FIX_SCHEMA, REPRODUCE_SCHEMA, REVIEW_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt } from './agent-prompts';
+import { readReviewAnswer } from '@shared/rules/pr-review';
 import { CONVERSATION_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, conversationPrompt, organizePrompt, prevalidationPrompt } from './prompts';
 
 /**
@@ -380,6 +381,24 @@ export function createBedrockService(options: BedrockOptions): AiService {
           read: (text) => readFixAnswer(text),
           what: 'fixed a task',
           writable: true,
+        },
+        progress,
+        signal,
+      );
+      return { ...ran.answer, credits: ran.credits, model: ran.model };
+    },
+
+    async reviewChanges(input, progress, signal) {
+      const names = input.repositories.map((repository) => repository.name);
+      const ran = await codeLoop(
+        {
+          input,
+          prompt: reviewPrompt(input),
+          schema: REVIEW_SCHEMA,
+          system:
+            'Você só tem três ferramentas, todas de leitura: view, grep e glob. Leia o diff e o código em volta antes de concluir. Quando terminar, responda só com o JSON pedido.',
+          read: (text) => readReviewAnswer(text, names),
+          what: 'reviewed a pull request',
         },
         progress,
         signal,

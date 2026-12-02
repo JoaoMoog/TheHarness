@@ -5,7 +5,8 @@ import { ConnectError, PrevalidationError, isAbort } from '@shared/engine/servic
 import type { AiService, AiSignIn, PrevalidationInput, StepReporter } from '@shared/engine/services';
 import { readFixAnswer, readReproduceAnswer } from '@shared/rules/agents';
 import { readPrevalidationAnswer } from '@shared/rules/prevalidation';
-import { FIX_SCHEMA, REPRODUCE_SCHEMA, fixPrompt, reproducePrompt } from './agent-prompts';
+import { FIX_SCHEMA, REPRODUCE_SCHEMA, REVIEW_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt } from './agent-prompts';
+import { readReviewAnswer } from '@shared/rules/pr-review';
 import { WRITE_TOOLS, createCodeTools } from './code-tools';
 import { CONVERSATION_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, conversationPrompt, organizePrompt, prevalidationPrompt } from './prompts';
 import { readGuard } from './read-guard';
@@ -678,6 +679,16 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
     async fix(input, progress, signal) {
       const ran = await codeSession(
         { input, prompt: fixPrompt(input), schema: FIX_SCHEMA, read: (text) => readFixAnswer(text), what: 'fixed a task', writable: true },
+        progress,
+        signal,
+      );
+      return { ...ran.answer, credits: ran.credits, model: ran.model };
+    },
+
+    async reviewChanges(input, progress, signal) {
+      const names = input.repositories.map((repository) => repository.name);
+      const ran = await codeSession(
+        { input, prompt: reviewPrompt(input), schema: REVIEW_SCHEMA, read: (text) => readReviewAnswer(text, names), what: 'reviewed a pull request' },
         progress,
         signal,
       );

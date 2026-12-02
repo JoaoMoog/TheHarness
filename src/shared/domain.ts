@@ -64,11 +64,56 @@ export type ReviewStatus = 'none' | 'approved' | 'outdated' | 'changes-requested
 export type PromotionStatus =
   | 'not-started'
   | 'scheduled'
+  /** O pull request está aberto, sem juntar sozinho: a IA está revisando a mudança antes. */
+  | 'reviewing'
+  /** A revisão da IA achou algo que segura a subida: a pessoa corrige e pede de novo, ou sobe mesmo assim. */
+  | 'review-blocked'
   | 'pr-open'
   | 'waiting-pipeline'
   | 'pipeline-running'
   | 'pipeline-failed'
   | 'live';
+
+/** O que a revisão da IA diz da mudança, no todo. */
+export type AiReviewVerdict = 'approve' | 'attention' | 'blocking';
+export type AiReviewSeverity = 'blocker' | 'warning' | 'suggestion';
+
+export interface AiReviewFinding {
+  severity: AiReviewSeverity;
+  text: string;
+  repository?: string;
+  path?: string;
+  line?: number;
+}
+
+/**
+ * A revisão que a IA faz do pull request de uma subida, antes de ele juntar.
+ * O resultado vai como comentário no pull request do Azure DevOps e fica aqui
+ * para a tela.
+ */
+export interface PromotionReview {
+  /** Uma revisão mais nova substitui esta. */
+  runId: string;
+  status: 'running' | 'done' | 'failed';
+  startedAt: string;
+  finishedAt?: string;
+  /** O que a IA está lendo agora. */
+  progress?: string;
+  verdict?: AiReviewVerdict;
+  summary?: string;
+  findings: AiReviewFinding[];
+  /** Os arquivos que mudaram, por repositório. */
+  changedFiles?: number;
+  credits?: number;
+  model?: string;
+  problem?: FixProblem;
+  /** O que o Git, o Azure ou a IA disseram, quando não deu. */
+  detail?: string;
+  /** Os comentários escritos no Azure, um por pull request. */
+  threads?: Array<{ repository: string; pullRequestId: number; threadId: number }>;
+  /** A pessoa mandou subir mesmo com o que a revisão achou. */
+  overriddenAt?: string;
+}
 
 export type ClientValidation = 'not-sent' | 'waiting' | 'approved' | 'rejected';
 
@@ -92,6 +137,8 @@ export interface Promotion {
   runIds?: string[];
   /** O que deu errado, nas palavras do Azure, para a tela e o diagnóstico. */
   problem?: string;
+  /** A revisão da IA do pull request desta subida. */
+  aiReview?: PromotionReview;
 }
 
 export type DocumentKind = 'test-script' | 'client-message' | 'database-package';

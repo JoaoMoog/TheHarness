@@ -271,6 +271,18 @@ export interface AzureService {
   schedulerRun?(org: string, project: string, runId: number): Promise<SchedulerRunState>;
   /** Cancela uma execução (do agendador) que ainda não terminou. */
   cancelRun?(org: string, project: string, runId: number): Promise<void>;
+   * Escreve um comentário num pull request, numa conversa nova (devolve o
+   * número dela), ou responde numa que já existe (`threadId`) e muda o estado
+   * dela. "active" pede atenção; "closed" é só informação; "wontFix" diz que
+   * a pessoa decidiu seguir assim.
+   */
+  pullRequestThread?(
+    org: string,
+    project: string,
+    repository: string,
+    pullRequestId: number,
+    input: { text: string; status: 'active' | 'closed' | 'wontFix'; threadId?: number },
+  ): Promise<number>;
   /** As pipelines de um projeto e o repositório de cada uma. */
   pipelines?(org: string, project: string, signal?: AbortSignal): Promise<AzurePipeline[]>;
   /** Os stages de uma pipeline YAML, como a definição dela os diz para esta branch. */
@@ -331,6 +343,23 @@ export interface ReposService {
    * homologação (`hml`) e fica de fora.
    */
   buildRelease?(input: ReleaseBuildInput): Promise<ReleaseBuildResult>;
+  /**
+   * Prepara a revisão de um pull request: traz `source` e `target` do
+   * servidor, deixa `source` numa pasta à parte (só para ler: o clone da
+   * pessoa fica como está) e devolve o que muda de `target` para `source`.
+   */
+  reviewCheckout?(input: { path: string; source: string; target: string; signal?: AbortSignal }): Promise<ReviewCheckout>;
+}
+
+export interface ReviewCheckout {
+  /** A pasta com o código de `source`, para a IA ler. */
+  worktree: string;
+  /** Os arquivos que mudaram, relativos ao repositório. */
+  files: string[];
+  /** O diff unificado, cortado em um tamanho que a IA lê de uma vez. */
+  diff: string;
+  /** Verdadeiro quando o diff foi cortado: o resto a IA lê pelos arquivos. */
+  truncated: boolean;
 }
 
 export interface ReleaseBuildInput {
@@ -460,6 +489,27 @@ export interface FixInput extends Omit<PrevalidationInput, 'remember' | 'similar
   reproduction?: { verdict: string; explanation: string; where: Array<{ repository?: string; path?: string; text: string }> };
 }
 
+/** O que vai para a IA na revisão do pull request de uma subida. */
+export interface ReviewInput {
+  task: PrevalidationInput['task'];
+  systemName?: string;
+  /** "Desenvolvimento", "Homologação": para onde a mudança vai. */
+  environment: string;
+  /** Cada repositório com a pasta do código que sobe, a branch e o que muda. */
+  repositories: Array<{ name: string; path: string; branch: string; target: string; files: string[]; diff: string; truncated: boolean }>;
+  notes: SentNote[];
+  model: string;
+  maxCredits: number;
+}
+
+export interface ReviewAnswer {
+  verdict: 'approve' | 'attention' | 'blocking';
+  summary: string;
+  findings: Array<{ severity: 'blocker' | 'warning' | 'suggestion'; text: string; repository?: string; path?: string; line?: number }>;
+  credits: number;
+  model: string;
+}
+
 export interface FixAnswer {
   summary: string;
   /** O que a pessoa deve conferir antes de aprovar. */
@@ -548,6 +598,8 @@ export interface AiService {
   reproduce?(input: ReproduceInput, progress: (text: string) => void, signal: AbortSignal): Promise<ReproduceAnswer>;
   /** "Pode iniciar": corrige a tarefa mudando arquivos, só dentro das pastas dadas (as branches da correção). */
   fix?(input: FixInput, progress: (text: string) => void, signal: AbortSignal): Promise<FixAnswer>;
+  /** Revisa o que um pull request muda, só lendo, antes de ele juntar. */
+  reviewChanges?(input: ReviewInput, progress: (text: string) => void, signal: AbortSignal): Promise<ReviewAnswer>;
   signOut(): Promise<void>;
 }
 

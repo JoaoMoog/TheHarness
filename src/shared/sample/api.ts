@@ -1,5 +1,5 @@
 import type { CardPreview, HarnessApi, PromoteInput, RunPipelineInput, Snapshot } from '../api';
-import type { AgentActivity, AgentId, PipelineRun, Promotion, Task } from '../domain';
+import type { AgentActivity, AgentId, PipelineRun, Promotion, PromotionReview, Task } from '../domain';
 import { autoActions } from '../engine/auto';
 import { agentActions } from '../engine/agents';
 import { promotionActions } from '../engine/promotion';
@@ -44,6 +44,25 @@ export interface SampleApiOptions {
  * mesmas funções que o app de verdade usa. O que precisaria do mundo lá fora (um
  * número de card, uma revisão, uma pipeline) é de mentira aqui.
  */
+/** A revisão da IA do exemplo: pontos de atenção, nada que segure a subida. */
+function sampleReview(at: string): PromotionReview {
+  return {
+    runId: `rv-${at}`,
+    status: 'done',
+    startedAt: at,
+    finishedAt: at,
+    verdict: 'attention',
+    summary: 'A mudança faz o que a tarefa pede: a conferência do valor passou a considerar o desconto. Vale cobrir o caso do desconto maior que o valor.',
+    findings: [
+      { severity: 'warning', repository: 'portal-api', path: 'src/Pedidos/Validacao.cs', line: 48, text: 'Um desconto maior que o valor deixa o total negativo e passa pela conferência.' },
+      { severity: 'suggestion', repository: 'portal-api', path: 'tests/Pedidos/ValidacaoTests.cs', text: 'Um teste para o desconto igual ao valor do pedido.' },
+    ],
+    changedFiles: 2,
+    credits: 2.4,
+    model: 'anthropic.claude-opus-5-5',
+  };
+}
+
 export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
   const now = options.now ?? (() => new Date());
   const agentDelayMs = options.agentDelayMs ?? 1400;
@@ -332,8 +351,26 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
         return;
       }
       const pullRequestId = 9900 + snapshot.tasks.length + ++sequence;
-      setPromotion(taskId, environment, { status: 'pr-open', pullRequestId, updatedAt: stamp() });
+      // O exemplo mostra a revisão da IA já feita, com pontos de atenção que não seguram a subida.
+      setPromotion(taskId, environment, { status: 'pr-open', pullRequestId, updatedAt: stamp(), aiReview: sampleReview(stamp()) });
       updateTask(taskId, (task) => withHistory(task, `Pull Request para ${where} aberto.`));
+    },
+
+    async promoteAnyway(taskId, environment) {
+      const current = findTask(taskId).promotions[environment];
+      if (current.status !== 'review-blocked') return;
+      setPromotion(taskId, environment, { ...current, status: 'pr-open', updatedAt: stamp(), ...(current.aiReview ? { aiReview: { ...current.aiReview, overriddenAt: stamp() } } : {}) });
+      updateTask(taskId, (task) => withHistory(task, t.prReview.history.overridden(t.environment[environment])));
+    },
+
+    async reviewPromotionAgain(taskId, environment) {
+      const current = findTask(taskId).promotions[environment];
+      if (!current.aiReview) return;
+      setPromotion(taskId, environment, { ...current, status: current.status === 'review-blocked' ? 'reviewing' : current.status, aiReview: { ...current.aiReview, status: 'running', progress: t.prReview.running } });
+      await wait(agentDelayMs);
+      const now = findTask(taskId).promotions[environment];
+      setPromotion(taskId, environment, { ...now, status: now.status === 'reviewing' ? 'pr-open' : now.status, aiReview: sampleReview(stamp()) });
+      recordAgentWork('code-reviewer', t.agents.did.reviewed(findTask(taskId).title, t.prReview.verdict.attention), taskId);
     },
 
     async sendTestScript(taskId) {

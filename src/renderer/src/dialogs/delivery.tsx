@@ -7,6 +7,8 @@ import { allChecksPassed, promotionChecks } from '@shared/rules/checks';
 import { openPendingCount } from '@shared/rules/pending';
 import type { Check } from '@shared/rules/checks';
 import { environmentReached, stageForEnvironment, stagesSkipped } from '@shared/rules/pipeline';
+import { reviewModeOf } from '@shared/rules/pr-review';
+import { variableValue } from '@shared/rules/variables';
 import {
   Button,
   CancelButton,
@@ -57,8 +59,9 @@ function PromoteForm({
   when: When;
   onWhen: (when: When) => void;
 }): ReactNode {
-  const { api, snapshot, now, notify } = useApp();
+  const { api, snapshot, now, notify, features } = useApp();
   const dismiss = useDismiss();
+  const reviewMode = reviewModeOf(variableValue(snapshot.variables, 'REVISAO_IA'));
   const checks = promotionChecks(task, environment);
   const allowed = allChecksPassed(checks);
   const environmentName = t.environment[environment];
@@ -132,6 +135,9 @@ function PromoteForm({
             </li>
           ))}
         </ul>
+        {features.ai && reviewMode !== 'desligada' && environment !== 'prod' ? (
+          <p className="mt-1 text-muted-foreground">{t.promote.aiReview(reviewMode === 'bloquear')}</p>
+        ) : null}
         <p className="mt-1 text-muted-foreground">{t.promote.cardUpdate}</p>
         <blockquote className="rounded-md border-l-[3px] border-border-strong bg-muted px-4 py-3">
           {t.promote.cardComment(environmentName)}

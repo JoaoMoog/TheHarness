@@ -233,7 +233,7 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
         json(200, { value: pullRequests.filter((pr) => pr.repo === repository && pr.sourceRefName === source && pr.targetRefName === target && pr.status === 'active') });
         return;
       }
-      if (request.method === 'POST') {
+      if (request.method === 'POST' && id === undefined) {
         const asked = JSON.parse(body || '{}');
         const pr = { ...asked, repo: repository, pullRequestId: 300 + pullRequests.length + 1, status: 'active', repository: { webUrl: `${url.origin}/${FAKE_ORG}/${parts[1]}/_git/${repository}` } };
         pullRequests.push(pr);
@@ -243,6 +243,27 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
       const pr = pullRequests.find((candidate) => candidate.pullRequestId === id);
       if (!pr) {
         json(404, { message: 'TF401180: The requested pull request was not found.' });
+        return;
+      }
+      // As conversas do pull request: uma nova, uma resposta, e o estado dela.
+      if (parts[8] === 'threads') {
+        pr.threads ??= [];
+        const threadId = parts[9] ? Number(parts[9]) : undefined;
+        const asked = JSON.parse(body || '{}');
+        if (request.method === 'POST' && threadId === undefined) {
+          const thread = { id: 70 + pr.threads.length + 1, status: asked.status, comments: asked.comments ?? [] };
+          pr.threads.push(thread);
+          json(200, thread);
+          return;
+        }
+        const thread = pr.threads.find((candidate) => candidate.id === threadId);
+        if (!thread) {
+          json(404, { message: 'thread not found' });
+          return;
+        }
+        if (request.method === 'POST' && parts[10] === 'comments') thread.comments.push(asked);
+        if (request.method === 'PATCH') Object.assign(thread, asked);
+        json(200, thread);
         return;
       }
       if (request.method === 'PATCH') Object.assign(pr, JSON.parse(body || '{}'));

@@ -7,6 +7,7 @@ import type { CommitRef } from '@shared/domain';
 import { sameRepository } from '@shared/rules/azure-urls';
 import { patHeader, runGit } from './git';
 import { branchOf, gitDirOf, originOf } from '@shared/rules/git-files';
+import { trimDiff } from '@shared/rules/pr-review';
 
 /**
  * Acha os clones neste computador: na pasta que a pessoa indicou em
@@ -239,6 +240,36 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       const pushed = await run(['push', '--quiet', '-u', 'origin', `HEAD:refs/heads/${branch}`], remoteConfig());
       if (pushed.code !== 0) throw fixProblem(pushed.stderr, 'push-failed');
       return { changedFiles };
+    },
+
+    async reviewCheckout({ path, source, target, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd: path, signal, config, timeoutMs: 10 * 60_000 });
+      // As duas branches como estão no servidor agora, não como estavam no último pull da pessoa.
+      const fetched = await inRepo(
+        ['fetch', '--quiet', 'origin', ...[...new Set([source, target])].map((branch) => `+refs/heads/${branch}:refs/remotes/origin/${branch}`)],
+        remoteConfig(),
+      );
+      if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+
+      // O código que sobe, numa pasta à parte, só para a IA ler: sempre do zero.
+      const folder = join(options.worktrees ?? join(home, '.mharness', 'worktrees'), `${basename(path)}-revisao-${source.replace(/[^\w.-]+/g, '-')}`);
+      if (await stat(folder).then(() => true, () => false)) await inRepo(['worktree', 'remove', '--force', folder]);
+      await inRepo(['worktree', 'prune']);
+      await mkdir(join(folder, '..'), { recursive: true });
+      const added = await inRepo(['worktree', 'add', '--quiet', '--detach', folder, `origin/${source}`]);
+      if (added.code !== 0) throw new FixError('unexpected', added.stderr.trim().slice(0, 300));
+
+      // O que o pull request muda: de onde a branch saiu do ambiente até ela (os três pontos), como o Azure mostra.
+      const range = `origin/${target}...origin/${source}`;
+      const names = await inRepo(['diff', '--name-only', '--no-renames', range]);
+      if (names.code !== 0) throw new FixError('unexpected', names.stderr.trim().slice(0, 300));
+      const files = names.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      const diffed = await inRepo(['diff', '--no-color', '--no-ext-diff', '-U5', range]);
+      if (diffed.code !== 0) throw new FixError('unexpected', diffed.stderr.trim().slice(0, 300));
+      const { diff, truncated } = trimDiff(diffed.stdout);
+      return { worktree: folder, files, diff, truncated };
     },
 
     async buildRelease({ path, name, prod, hml, base, tasks, signal }) {
