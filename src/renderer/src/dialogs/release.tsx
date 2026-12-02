@@ -3,6 +3,9 @@ import type { FormEvent, ReactNode } from 'react';
 import type { ConsentKind } from '@shared/domain';
 import { dayAndTime } from '@shared/format/dates';
 import { isoToZoned, machineOutsideZone, releaseName, zonedToIso } from '@shared/rules/release';
+import { freezeReason } from '@shared/rules/freeze';
+import { SCHEDULER_MAX_DAYS } from '@shared/rules/scheduler';
+import type { FreezeReason } from '@shared/rules/freeze';
 import { Button, CancelButton, Code, Field, Modal, Segmented, TextArea, TextInput } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
@@ -81,6 +84,34 @@ export function ConsentDialog({ taskId }: { taskId: string }): ReactNode {
 
 /* ------------------------------------------------------- a Subida */
 
+/** Por que o dia está congelado, nas palavras da tela. */
+export function freezeText(reason: FreezeReason): string {
+  const f = t.release.freeze;
+  if (reason.kind === 'weekday') return f.title(f.weekday(t.release.weekdays[reason.weekday] ?? ''));
+  if (reason.kind === 'date') return f.title(f.date(reason.date.split('-').reverse().join('/')));
+  return f.title(f.monthEnd(reason.days));
+}
+
+/** Num dia congelado: o aviso e o motivo para subir mesmo assim. Fora dele, nada. */
+function FreezeField({ id, reason, value, onChange }: { id: string; reason: FreezeReason | null; value: string; onChange: (value: string) => void }): ReactNode {
+  if (!reason) return null;
+  const f = t.release.freeze;
+  return (
+    <div className="flex flex-col gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-3">
+      <p className="text-sm font-medium text-destructive">{freezeText(reason)}</p>
+      <Field label={f.override} hint={f.overrideHint} htmlFor={id}>
+        <TextArea id={id} value={value} onChange={(event) => onChange(event.target.value)} />
+      </Field>
+    </div>
+  );
+}
+
+/** Quem sobe na hora marcada: o agendador no Azure (o app pode fechar) ou o próprio app. */
+function WhoGoesUp(): ReactNode {
+  const { snapshot } = useApp();
+  return <p className="text-sm text-muted-foreground">{snapshot.settings.releaseScheduler?.enabled ? t.release.onAzure : t.release.keepOpen}</p>;
+}
+
 type When = 'now' | 'later';
 
 /** Hoje às 20:00 em Brasília, ou amanhã, se já passou: o campo de data e hora começa aí. */
@@ -91,10 +122,12 @@ function tonight(now: Date): string {
   return `${isoToZoned(new Date(now.getTime() + 24 * 3600_000)).slice(0, 10)}T20:00`;
 }
 
-/** A hora escolhida, em ISO, quando ela ainda não passou; `null` quando não vale. */
+/** A hora escolhida, em ISO, quando ela ainda não passou e não está longe demais; `null` quando não vale. */
 function chosenTime(value: string, now: Date): string | null {
   const iso = zonedToIso(value);
-  return iso && new Date(iso).getTime() > now.getTime() ? iso : null;
+  if (!iso) return null;
+  const ms = new Date(iso).getTime() - now.getTime();
+  return ms > 0 && ms <= SCHEDULER_MAX_DAYS * 86_400_000 ? iso : null;
 }
 
 /** O campo da data e hora, sempre no horário de Brasília, e o aviso quando o computador está em outro fuso. */
@@ -103,7 +136,7 @@ function WhenField({ id, value, onChange, now }: { id: string; value: string; on
   const valid = chosenTime(value, now) !== null;
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return (
-    <Field label={`${t.promote.dateTime} (${d.timeZone})`} htmlFor={id} hint={valid ? (machineOutsideZone(now) ? d.otherZone(zone) : undefined) : d.past}>
+    <Field label={`${t.promote.dateTime} (${d.timeZone})`} htmlFor={id} hint={valid ? (machineOutsideZone(now) ? d.otherZone(zone) : undefined) : (zonedToIso(value) ?? '') > now.toISOString() ? d.tooFar(SCHEDULER_MAX_DAYS) : d.past}>
       <TextInput id={id} type="datetime-local" required className="max-w-64" value={value} min={isoToZoned(now)} onChange={(event) => onChange(event.target.value)} aria-invalid={!valid} />
     </Field>
   );
@@ -116,19 +149,23 @@ export function ReleaseDialog({ taskIds }: { taskIds: string[] }): ReactNode {
   const [busy, setBusy] = useState(false);
   const d = t.release.dialog;
   const tasks = taskIds.flatMap((id) => snapshot.tasks.filter((task) => task.id === id));
+  const [override, setOverride] = useState('');
   const scheduledFor = when === 'later' ? chosenTime(dateTime, now) : null;
   const name = releaseName(scheduledFor ? new Date(scheduledFor) : now);
+  const frozen = freezeReason(scheduledFor ?? now, snapshot.settings.releaseFreeze);
+  const blocked = (when === 'later' && !scheduledFor) || (frozen !== null && !override.trim());
+  const freezeOverride = frozen ? { freezeOverride: override.trim() } : {};
 
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();
-    if (when === 'later' && !scheduledFor) return;
+    if (blocked) return;
     setBusy(true);
     try {
       if (when === 'later' && scheduledFor) {
-        await api.createRelease({ taskIds, scheduledFor });
+        await api.createRelease({ taskIds, scheduledFor, ...freezeOverride });
         notify(d.scheduled(dayAndTime(scheduledFor, now).toLowerCase()));
       } else {
-        await api.createRelease({ taskIds });
+        await api.createRelease({ taskIds, ...freezeOverride });
         notify(d.started);
       }
       close();
@@ -145,7 +182,7 @@ export function ReleaseDialog({ taskIds }: { taskIds: string[] }): ReactNode {
       footer={
         <>
           <CancelButton />
-          <Button variant="primary" type="submit" form="release-form" busy={busy} disabled={tasks.length === 0 || (when === 'later' && !scheduledFor)} data-autofocus>
+          <Button variant="primary" type="submit" form="release-form" busy={busy} disabled={tasks.length === 0 || blocked} data-autofocus>
             {when === 'later' ? d.confirmLater : d.confirmNow}
           </Button>
         </>
@@ -189,9 +226,10 @@ export function ReleaseDialog({ taskIds }: { taskIds: string[] }): ReactNode {
           {when === 'later' ? (
             <>
               <WhenField id="release-when" value={dateTime} onChange={setDateTime} now={now} />
-              <p className="text-sm text-muted-foreground">{t.release.keepOpen}</p>
+              <WhoGoesUp />
             </>
           ) : null}
+          <FreezeField id="release-freeze" reason={frozen} value={override} onChange={setOverride} />
         </section>
       </form>
     </Modal>
@@ -205,16 +243,19 @@ export function RescheduleReleaseDialog({ releaseId }: { releaseId: string }): R
   const release = (snapshot.releases ?? []).find((each) => each.id === releaseId);
   const [dateTime, setDateTime] = useState(() => (release?.scheduledFor && new Date(release.scheduledFor).getTime() > now.getTime() ? isoToZoned(release.scheduledFor) : tonight(now)));
   const [busy, setBusy] = useState(false);
+  const [override, setOverride] = useState('');
   const r = t.release.rescheduleDialog;
   const scheduledFor = chosenTime(dateTime, now);
+  const frozen = scheduledFor ? freezeReason(scheduledFor, snapshot.settings.releaseFreeze) : null;
+  const blocked = !scheduledFor || (frozen !== null && !override.trim());
   if (!release) return null;
 
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();
-    if (!scheduledFor) return;
+    if (blocked || !scheduledFor) return;
     setBusy(true);
     try {
-      await api.rescheduleRelease({ releaseId, scheduledFor });
+      await api.rescheduleRelease({ releaseId, scheduledFor, ...(frozen ? { freezeOverride: override.trim() } : {}) });
       notify(r.saved(dayAndTime(scheduledFor, now).toLowerCase()));
       close();
     } finally {
@@ -229,7 +270,7 @@ export function RescheduleReleaseDialog({ releaseId }: { releaseId: string }): R
       footer={
         <>
           <CancelButton />
-          <Button variant="primary" type="submit" form="reschedule-form" busy={busy} disabled={!scheduledFor} data-autofocus>
+          <Button variant="primary" type="submit" form="reschedule-form" busy={busy} disabled={blocked} data-autofocus>
             {r.save}
           </Button>
         </>
@@ -240,7 +281,8 @@ export function RescheduleReleaseDialog({ releaseId }: { releaseId: string }): R
           <Code>{release.name}</Code>
         </p>
         <WhenField id="reschedule-when" value={dateTime} onChange={setDateTime} now={now} />
-        <p className="text-sm text-muted-foreground">{t.release.keepOpen}</p>
+        <WhoGoesUp />
+        <FreezeField id="reschedule-freeze" reason={frozen} value={override} onChange={setOverride} />
       </form>
     </Modal>
   );

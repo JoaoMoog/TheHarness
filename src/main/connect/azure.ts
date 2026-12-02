@@ -2,6 +2,7 @@ import type { AzureProject, CardCategory } from '@shared/domain';
 import { CardChangedError, CardRefusedError, ConnectError, isAbort } from '@shared/engine/services';
 import type { AzureCard, AzureDiscovery, AzurePipeline, AzureRepository, AzureService, AzureSignIn, CardNow, CardState, CardTarget, StepReporter } from '@shared/engine/services';
 import { runStateOf, stagesInYaml } from '@shared/rules/pipeline';
+import { SCHEDULER_NAME, SCHEDULER_PATH, SCHEDULER_VERSION_LINE, SCHEDULER_YAML } from '@shared/rules/scheduler-yaml';
 import { NeedsLoginError } from './az';
 import type { AzCli } from './az';
 import type { Http } from './http';
@@ -519,6 +520,82 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
 
     async setAutoComplete(org, project, repository, id) {
       await autoComplete(org, project, repository, id);
+    },
+
+    async ensureScheduler(org, project) {
+      const at = `${base(org)}/${encodeURIComponent(project)}`;
+      const authorization = await auth();
+      type Repo = { id: string; name: string };
+      const repositories = await http.all<Repo>(`${at}/_apis/git/repositories?${API}`, { auth: authorization });
+      let repository = repositories.find((each) => each.name.toLowerCase() === SCHEDULER_NAME);
+      if (!repository) {
+        const { data } = await http.json<Repo>(`${at}/_apis/git/repositories?${API}`, { auth: authorization, method: 'POST', body: { name: SCHEDULER_NAME }, repeat: 'change' });
+        repository = data;
+      }
+      const repoAt = `${at}/_apis/git/repositories/${repository.id}`;
+      // O arquivo da pipeline, na versão deste app: um de outra versão é reescrito.
+      const refs = await http.all<{ name?: string; objectId?: string }>(`${repoAt}/refs?filter=heads/main&${API}`, { auth: authorization });
+      const head = refs.find((ref) => ref.name === 'refs/heads/main');
+      let current: string | null = null;
+      if (head) {
+        current = await http
+          .json<{ content?: string }>(`${repoAt}/items?path=${encodeURIComponent(SCHEDULER_PATH)}&includeContent=true&$format=json&versionDescriptor.version=main&${API}`, { auth: authorization })
+          .then(({ data }) => data.content ?? null)
+          .catch(() => null);
+      }
+      if (current?.split(/\r?\n/)[0]?.trim() !== SCHEDULER_VERSION_LINE) {
+        await http.json(`${repoAt}/pushes?${API}`, {
+          auth: authorization,
+          method: 'POST',
+          body: {
+            refUpdates: [{ name: 'refs/heads/main', oldObjectId: head?.objectId ?? '0'.repeat(40) }],
+            commits: [
+              {
+                comment: `${SCHEDULER_NAME}: arquivo da versão atual do mharness`,
+                changes: [{ changeType: current === null ? 'add' : 'edit', item: { path: SCHEDULER_PATH }, newContent: { content: SCHEDULER_YAML, contentType: 'rawtext' } }],
+              },
+            ],
+          },
+          repeat: 'change',
+        });
+      }
+      const pipelines = await http.all<{ id: number; name: string }>(`${at}/_apis/pipelines?${API}&$top=500`, { auth: authorization });
+      const known = pipelines.find((each) => each.name === SCHEDULER_NAME);
+      if (known) return { pipelineId: known.id };
+      const { data } = await http.json<{ id?: number }>(`${at}/_apis/pipelines?${API}`, {
+        auth: authorization,
+        method: 'POST',
+        body: { name: SCHEDULER_NAME, folder: '\\', configuration: { type: 'yaml', path: SCHEDULER_PATH, repository: { id: repository.id, name: repository.name, type: 'azureReposGit' } } },
+        repeat: 'change',
+      });
+      if (typeof data.id !== 'number') throw new ConnectError('unexpected', 'the scheduler pipeline was not created');
+      return { pipelineId: data.id };
+    },
+
+    async queueScheduler(org, project, pipelineId, input) {
+      const { data } = await http.json<{ id?: number; _links?: { web?: { href?: string } } }>(`${base(org)}/${encodeURIComponent(project)}/_apis/pipelines/${pipelineId}/runs?${API}`, {
+        auth: await auth(),
+        method: 'POST',
+        body: {
+          resources: { repositories: { self: { refName: 'refs/heads/main' } } },
+          templateParameters: { delayMinutes: String(input.delayMinutes), plan: input.plan, pool: input.pool },
+        },
+        repeat: 'change',
+      });
+      const id = data.id ?? 0;
+      return { id, url: data._links?.web?.href ?? `${base(org)}/${encodeURIComponent(project)}/_build/results?buildId=${id}` };
+    },
+
+    async schedulerRun(org, project, runId) {
+      const { data } = await http.json<{ status?: string; result?: string; tags?: string[] }>(`${base(org)}/${encodeURIComponent(project)}/_apis/build/builds/${runId}?${API}`, {
+        auth: await auth(),
+      });
+      const state = data.status !== 'completed' ? 'waiting' : data.result === 'succeeded' ? 'succeeded' : data.result === 'canceled' ? 'canceled' : 'failed';
+      return { state, tags: data.tags ?? [], url: `${base(org)}/${encodeURIComponent(project)}/_build/results?buildId=${runId}` };
+    },
+
+    async cancelRun(org, project, runId) {
+      await http.json(`${base(org)}/${encodeURIComponent(project)}/_apis/build/builds/${runId}?${API}`, { auth: await auth(), method: 'PATCH', body: { status: 'cancelling' }, repeat: 'change' });
     },
 
     async abandonPullRequest(org, project, repository, id) {

@@ -1,6 +1,15 @@
 import { expect, test } from '@playwright/test';
 import type { Locator } from '@playwright/test';
 
+/** Um dia daqui a `days` dias (ou o primeiro com aquele dia da semana, 0 = domingo), em Brasília: "2026-12-12" e "12/12". */
+function daysAhead(days: number, weekday?: number): { day: string; short: string } {
+  const zoned = (at: Date): string => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(at);
+  let at = new Date(Date.now() + days * 86_400_000);
+  while (weekday !== undefined && new Date(`${zoned(at)}T12:00:00Z`).getUTCDay() !== weekday) at = new Date(at.getTime() + 86_400_000);
+  const day = zoned(at);
+  return { day, short: `${day.slice(8, 10)}/${day.slice(5, 7)}` };
+}
+
 /** Cola texto do jeito que o Ctrl+V faria, no que quer que `target` seja. */
 async function paste(target: Locator, text: string): Promise<void> {
   await target.evaluate((element, value) => {
@@ -417,25 +426,60 @@ test.describe('subidas', () => {
     await dialog.getByLabel('Dia e hora').fill('2020-01-15T20:00');
     await expect(dialog.getByText('Escolha uma hora que ainda não passou.')).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Agendar Subida' })).toBeDisabled();
-    await dialog.getByLabel('Dia e hora').fill('2030-01-15T20:00');
-    await expect(dialog.getByText('release/2030-01-15-2000')).toBeVisible();
+    await dialog.getByLabel('Dia e hora').fill('2099-01-15T20:00');
+    await expect(dialog.getByText('Dá para agendar até 29 dias à frente.')).toBeVisible();
+    const first = daysAhead(10);
+    await dialog.getByLabel('Dia e hora').fill(`${first.day}T20:00`);
+    await expect(dialog.getByText(`release/${first.day}-2000`)).toBeVisible();
     await dialog.getByRole('button', { name: 'Agendar Subida' }).click();
-    await expect(page.getByRole('status')).toContainText('Subida marcada para 15/01 20:00.');
+    await expect(page.getByRole('status')).toContainText(`Subida marcada para ${first.short} 20:00.`);
 
-    const release = page.getByRole('listitem').filter({ hasText: /^release\/2030-01-15-2000/ });
+    const release = page.getByRole('listitem').filter({ hasText: new RegExp(`^release/${first.day}-2000`) });
     await expect(release).toContainText('Pronta, esperando a hora', { timeout: 30_000 });
-    await expect(release).toContainText('Marcada para 15/01 20:00');
+    await expect(release).toContainText('o agendador no Azure DevOps libera o pull request');
+    await expect(release.getByRole('link', { name: 'Execução do agendador' })).toBeVisible();
+    await expect(release).toContainText(`Marcada para ${first.short} 20:00`);
     await expect(release.getByRole('link', { name: /Pull request em/ }).first()).toBeVisible();
 
     await release.getByRole('button', { name: 'Mudar horário' }).click();
     const reschedule = page.getByRole('dialog', { name: 'Mudar o horário da Subida' });
-    await reschedule.getByLabel('Dia e hora').fill('2030-01-16T21:30');
+    const second = daysAhead(11);
+    await reschedule.getByLabel('Dia e hora').fill(`${second.day}T21:30`);
     await reschedule.getByRole('button', { name: 'Salvar horário' }).click();
-    await expect(page.getByRole('status')).toContainText('Subida remarcada para 16/01 21:30.');
-    await expect(release).toContainText('Marcada para 16/01 21:30');
+    await expect(page.getByRole('status')).toContainText(`Subida remarcada para ${second.short} 21:30.`);
+    await expect(release).toContainText(`Marcada para ${second.short} 21:30`);
 
     await release.getByRole('button', { name: 'Subir agora' }).click();
     await expect(release).toContainText('No ar em produção', { timeout: 30_000 });
+  });
+
+  test('num dia congelado, a Subida pede um motivo para subir mesmo assim', async ({ page }) => {
+    await page.goto('/#ajustes');
+    const rules = page.locator('[aria-labelledby="release-rules-title"]');
+    await rules.getByLabel('sexta').check();
+    await rules.getByRole('button', { name: /Feriados nacionais de \d{4}/ }).first().click();
+    await expect(rules.getByRole('list', { name: 'Datas congeladas' })).toBeVisible();
+
+    await page.goto('/#subidas');
+    const pick = page.getByRole('checkbox', { name: 'Incluir “Extrato em PDF”' });
+    await page.getByRole('listitem').filter({ has: pick }).getByRole('button', { name: 'Registrar de acordo' }).click();
+    const consent = page.getByRole('dialog', { name: 'De acordo para produção' });
+    await consent.getByText('Eu autorizo').click();
+    await consent.getByLabel('Seu nome').fill('João');
+    await consent.getByLabel('Por que pode subir').fill('Pode subir.');
+    await consent.getByRole('button', { name: 'Registrar' }).click();
+    await pick.check();
+    await page.getByRole('button', { name: 'Montar Subida com 1 tarefa' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Montar Subida para produção' });
+    await dialog.getByText('Marcar para depois').click();
+    const friday = daysAhead(8, 5);
+    await dialog.getByLabel('Dia e hora').fill(`${friday.day}T20:00`);
+    await expect(dialog.getByText(/^Produção está congelada: /)).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Agendar Subida' })).toBeDisabled();
+    await dialog.getByLabel('Motivo para subir mesmo assim').fill('Correção urgente combinada com o gestor.');
+    await dialog.getByRole('button', { name: 'Agendar Subida' }).click();
+    const release = page.getByRole('listitem').filter({ hasText: new RegExp(`^release/${friday.day}-2000`) });
+    await expect(release).toContainText('Num dia congelado. Motivo: Correção urgente combinada com o gestor.');
   });
 });
 

@@ -5,6 +5,9 @@ import { migrate, toPersisted, toSnapshot } from '@shared/engine/persisted';
 import { promotionActions } from '@shared/engine/promotion';
 import { releaseActions } from '@shared/engine/release';
 import type { Services } from '@shared/engine/services';
+import { decodePlan } from '@shared/rules/scheduler';
+import { freezeReason, nationalHolidays } from '@shared/rules/freeze';
+import { FrozenError } from '@shared/engine/release';
 import { consentCommentText, isoToZoned, machineOutsideZone, releaseBeforeQuit, releaseCandidates, releaseKeepsAwake, releaseName, zonedToIso } from '@shared/rules/release';
 import { nextAction } from '@shared/rules/route';
 import { createFakeServices } from '@shared/sample/fake-services';
@@ -32,6 +35,11 @@ function inHomologation(snapshot: Snapshot): Snapshot {
         : task,
     ),
   };
+}
+
+/** Sem o agendador no Azure: a Subida agendada sobe pelo próprio app. */
+function onTheApp(snapshot: Snapshot): Snapshot {
+  return { ...snapshot, settings: { ...snapshot.settings, releaseScheduler: { ...snapshot.settings.releaseScheduler, enabled: false } } };
 }
 
 function host(services: Services, start: Snapshot = inHomologation(buildSampleSnapshot(NOW))) {
@@ -138,12 +146,12 @@ describe('a Subida para produção', () => {
     expect(nextAction(app.task())).toEqual({ kind: 'none' });
   });
 
-  it('agendada: monta já, abre o pull request sem juntar sozinho e só libera na hora marcada', async () => {
+  it('agendada pelo app (sem o agendador): monta já, abre o pull request sem juntar sozinho e só libera na hora marcada', async () => {
     const services = fakes({ pullRequestStatus: 'active' });
     const build = vi.spyOn(services.repos!, 'buildRelease');
     const created = vi.spyOn(services.azure!, 'createPullRequest');
     const autoComplete = vi.spyOn(services.azure!, 'setAutoComplete');
-    const app = host(services);
+    const app = host(services, onTheApp(inHomologation(buildSampleSnapshot(NOW))));
     await app.actions.recordConsent(CLIENT);
     const tonight = new Date(2026, 10, 25, 20, 0);
     const release = await app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: tonight.toISOString() });
@@ -170,7 +178,7 @@ describe('a Subida para produção', () => {
   it('a hora passou com o app fechado: nada sobe sozinho; dá para subir agora', async () => {
     const services = fakes({ pullRequestStatus: 'active' });
     const autoComplete = vi.spyOn(services.azure!, 'setAutoComplete');
-    const app = host(services);
+    const app = host(services, onTheApp(inHomologation(buildSampleSnapshot(NOW))));
     await app.actions.recordConsent(CLIENT);
     await app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: new Date(2026, 10, 25, 20, 0).toISOString() });
     await app.actions.settled();
@@ -190,7 +198,7 @@ describe('a Subida para produção', () => {
   it('dentro da tolerância, um atraso pequeno (o computador acordando) ainda sobe', async () => {
     const services = fakes({ pullRequestStatus: 'active' });
     const autoComplete = vi.spyOn(services.azure!, 'setAutoComplete');
-    const app = host(services);
+    const app = host(services, onTheApp(inHomologation(buildSampleSnapshot(NOW))));
     await app.actions.recordConsent(CLIENT);
     await app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: new Date(2026, 10, 25, 20, 0).toISOString() });
     await app.actions.settled();
@@ -326,5 +334,140 @@ describe('a hora da Subida', () => {
     expect(releaseBeforeQuit(releases, minutes(-600))?.id).toBe('r');
     expect(releaseBeforeQuit(releases, minutes(-60 * 30))).toBeUndefined();
     expect(releaseBeforeQuit([{ ...releases[0]!, status: 'canceled' as const }], minutes(-60))).toBeUndefined();
+  });
+});
+
+describe('o agendador no Azure DevOps', () => {
+  async function scheduled(services: Services, start = inHomologation(buildSampleSnapshot(NOW))) {
+    const app = host(services, start);
+    await app.promotion.findPipelines();
+    await app.actions.recordConsent(CLIENT);
+    await app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: new Date(2026, 10, 25, 20, 0).toISOString() });
+    await app.actions.settled();
+    return app;
+  }
+
+  it('recebe a Subida agendada: espera a hora no Azure e sobe sem o app; o app só acompanha', async () => {
+    const services = fakes({ pullRequestStatus: 'active' });
+    const ensure = vi.spyOn(services.azure!, 'ensureScheduler');
+    const queue = vi.spyOn(services.azure!, 'queueScheduler');
+    const autoComplete = vi.spyOn(services.azure!, 'setAutoComplete');
+    const app = await scheduled(services);
+
+    expect(ensure).toHaveBeenCalledWith(ORG, 'Pagamentos MM');
+    const [, project, pipelineId, input] = queue.mock.calls[0]!;
+    expect([project, pipelineId, input.delayMinutes, input.pool]).toEqual(['Pagamentos MM', 990, 630, '']);
+    const plan = decodePlan(input.plan);
+    expect(plan.deadline).toBe(new Date(2026, 10, 25, 20, 30).toISOString());
+    expect(plan.mergeWaitMinutes).toBe(60);
+    expect(plan.pullRequests).toEqual([{ project: 'Pagamentos MM', repository: 'portal-api', id: expect.any(Number) }]);
+    expect(plan.pipelines).toEqual([{ project: 'Pagamentos MM', id: expect.any(Number), branch: 'main', stagesToSkip: ['DeployDev', 'DeployHml'] }]);
+    expect(app.release()).toMatchObject({ status: 'armed', scheduler: { project: 'Pagamentos MM', pipelineId: 990, runId: expect.any(Number) } });
+    expect(app.task().history[0]?.text).toBe(t.releaseWork.history.handedOver(app.release().name));
+
+    // Na hora, com o app aberto ou não, quem libera é o agendador: o app não mexe.
+    app.at(new Date(2026, 10, 25, 23, 0));
+    await app.actions.tick();
+    expect(autoComplete).not.toHaveBeenCalled();
+    expect(app.release().status).toBe('armed');
+
+    // O agendador terminou: juntou e rodou a pipeline. O app pega a execução e acompanha até o fim.
+    vi.spyOn(services.azure!, 'schedulerRun').mockResolvedValue({ state: 'succeeded', tags: ['mharness:merged', 'mharness-run:0:5001', 'mharness:done'], url: 'x' });
+    await app.actions.tick();
+    expect(app.release()).toMatchObject({ status: 'pipeline-running', runIds: ['azr-5001'] });
+    expect(app.get().runs.find((run) => run.id === 'azr-5001')).toMatchObject({ azureRunId: 5001, branch: 'main', status: 'running' });
+    await app.actions.tick();
+    await app.actions.tick();
+    expect(app.release().status).toBe('live');
+    expect(app.task()).toMatchObject({ stage: 'done', promotions: { prod: { status: 'live' } } });
+  });
+
+  it('o que o agendador diz quando não sobe: tarde demais, sem aprovação, pull request abandonado', async () => {
+    for (const [tags, status] of [
+      [['mharness:late'], 'missed'],
+      [['mharness:not-merged'], 'pr-open'],
+      [['mharness:abandoned'], 'failed'],
+    ] as const) {
+      const services = fakes({ pullRequestStatus: 'active' });
+      const app = await scheduled(services);
+      vi.spyOn(services.azure!, 'schedulerRun').mockResolvedValue({ state: 'failed', tags: [...tags], url: 'x' });
+      await app.actions.tick();
+      expect(app.release().status).toBe(status);
+    }
+  });
+
+  it('sem permissão para criar o agendador, a Subida fica com o app e diz por quê', async () => {
+    const services = fakes({ pullRequestStatus: 'active', schedulerRefused: '403 sem permissão' });
+    const autoComplete = vi.spyOn(services.azure!, 'setAutoComplete');
+    const app = await scheduled(services);
+    expect(app.release()).toMatchObject({ status: 'armed', problem: t.releaseWork.schedulerFailed('403 sem permissão') });
+    expect(app.release().scheduler).toBeUndefined();
+    app.at(new Date(2026, 10, 25, 20, 1));
+    await app.actions.tick();
+    expect(autoComplete).toHaveBeenCalledOnce();
+  });
+
+  it('mudar o horário troca a execução no Azure; cancelar a para', async () => {
+    const services = fakes({ pullRequestStatus: 'active' });
+    const queue = vi.spyOn(services.azure!, 'queueScheduler');
+    const cancel = vi.spyOn(services.azure!, 'cancelRun');
+    const app = await scheduled(services);
+    const first = app.release().scheduler!.runId;
+    await app.actions.rescheduleRelease({ releaseId: app.release().id, scheduledFor: new Date(2026, 10, 26, 21, 0).toISOString() });
+    expect(cancel).toHaveBeenCalledWith(ORG, 'Pagamentos MM', first);
+    expect(queue).toHaveBeenCalledTimes(2);
+    expect(queue.mock.calls[1]![3].delayMinutes).toBe(36 * 60 - 30);
+    const second = app.release().scheduler!.runId;
+    expect(second).not.toBe(first);
+    await app.actions.cancelRelease(app.release().id);
+    expect(cancel).toHaveBeenLastCalledWith(ORG, 'Pagamentos MM', second);
+    expect(app.release()).toMatchObject({ status: 'canceled' });
+  });
+
+  it('não agenda para mais longe do que o Azure espera', async () => {
+    const app = host(fakes());
+    await app.actions.recordConsent(CLIENT);
+    await expect(app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: new Date(2026, 11, 30, 20, 0).toISOString() })).rejects.toThrow(/29 days/);
+  });
+});
+
+describe('o congelamento de produção', () => {
+  const rules = { weekdays: [5], monthEndDays: 2, dates: ['2026-12-24'] };
+
+  it('sextas, fim de mês e datas, no dia de Brasília', () => {
+    expect(freezeReason('2026-11-27T15:00:00.000Z', rules)).toEqual({ kind: 'weekday', weekday: 5 });
+    // Quinta 23:30 em Brasília é sexta em UTC: ainda é quinta.
+    expect(freezeReason('2026-11-27T02:30:00.000Z', rules)).toBeNull();
+    expect(freezeReason('2026-11-29T15:00:00.000Z', rules)).toEqual({ kind: 'month-end', days: 2 });
+    expect(freezeReason('2026-11-28T15:00:00.000Z', rules)).toBeNull();
+    expect(freezeReason('2026-12-24T15:00:00.000Z', rules)).toEqual({ kind: 'date', date: '2026-12-24' });
+    expect(freezeReason('2026-12-23T15:00:00.000Z', { weekdays: [], monthEndDays: 0, dates: [] })).toBeNull();
+  });
+
+  it('os feriados nacionais, com Carnaval, Sexta-feira Santa e Corpus Christi', () => {
+    const days = nationalHolidays(2026);
+    expect(days).toEqual(expect.arrayContaining(['2026-01-01', '2026-02-16', '2026-02-17', '2026-04-03', '2026-04-21', '2026-06-04', '2026-11-20', '2026-12-25']));
+    expect(nationalHolidays(2027)).toEqual(expect.arrayContaining(['2027-02-08', '2027-03-26', '2027-05-27']));
+  });
+
+  it('recusa subir ou agendar num dia congelado, a não ser com um motivo, que vai no pull request', async () => {
+    const services = fakes();
+    const created = vi.spyOn(services.azure!, 'createPullRequest');
+    const start = inHomologation(buildSampleSnapshot(NOW));
+    const app = host(services, { ...start, settings: { ...start.settings, releaseFreeze: rules } });
+    await app.actions.recordConsent(CLIENT);
+    const friday = new Date(2026, 10, 27, 20, 0).toISOString();
+    await expect(app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: friday })).rejects.toBeInstanceOf(FrozenError);
+    expect(app.get().releases).toHaveLength(0);
+
+    await app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: friday, freezeOverride: 'Correção urgente combinada com o gestor.' });
+    await app.actions.settled();
+    expect(app.release().freezeOverride).toMatchObject({ reason: 'Correção urgente combinada com o gestor.' });
+    expect(created.mock.calls[0]![3].description).toContain('Correção urgente combinada com o gestor.');
+
+    // Remarcar para outro dia congelado também pede o motivo; para um dia livre, não.
+    await expect(app.actions.rescheduleRelease({ releaseId: app.release().id, scheduledFor: new Date(2026, 10, 29, 20, 0).toISOString() })).rejects.toBeInstanceOf(FrozenError);
+    await app.actions.rescheduleRelease({ releaseId: app.release().id, scheduledFor: new Date(2026, 10, 26, 20, 0).toISOString() });
+    expect(app.release()).toMatchObject({ scheduledFor: new Date(2026, 10, 26, 20, 0).toISOString(), freezeOverride: undefined });
   });
 });

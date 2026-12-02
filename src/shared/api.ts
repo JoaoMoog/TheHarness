@@ -195,12 +195,16 @@ export interface RescheduleReleaseInput {
   releaseId: string;
   /** Data e hora ISO, no futuro. Sem ela, a Subida sobe agora. */
   scheduledFor?: string;
+  /** Num dia congelado, o motivo para subir mesmo assim; sem ele, a Subida é recusada. */
+  freezeOverride?: string;
 }
 
 export interface ReleaseInput {
   taskIds: string[];
   /** Data e hora ISO. Quando presente, a Subida só fica agendada. */
   scheduledFor?: string;
+  /** Num dia congelado, o motivo para subir mesmo assim; sem ele, a Subida é recusada. */
+  freezeOverride?: string;
 }
 
 /**

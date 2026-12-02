@@ -977,6 +977,8 @@ export function buildSampleSnapshot(now: Date): Snapshot {
       localAi: { search: true, gardener: true, voice: true },
       speechVoice: '',
       conversation: { readAloud: true, sendAlone: true },
+      releaseFreeze: { weekdays: [], monthEndDays: 0, dates: [] },
+      releaseScheduler: { enabled: true, project: '', pool: '', mergeWaitMinutes: 60 },
     },
     variables: variablesOf(
       {

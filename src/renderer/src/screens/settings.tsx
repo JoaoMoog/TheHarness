@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useApp } from '@/lib/app';
 import { useThemeChoice } from '@/lib/theme';
 import { VariablesPanel } from './variables';
+import { ReleaseRulesPanel } from './release-rules';
 import type { ThemeChoice } from '@/lib/theme';
 import { t } from '@/textos';
 
@@ -504,6 +505,7 @@ function GeneralSettings(): ReactNode {
       <BrainPanel />
       <LocalAiPanel />
       <ConversationPanel />
+      {features.release ? <ReleaseRulesPanel /> : null}
       <VoiceTestCard />
       <Panel className="max-w-3xl divide-y divide-border">
         <Row title={t.settings.appearance} hint={t.settings.themeHint}>

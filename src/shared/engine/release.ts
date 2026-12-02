@@ -1,5 +1,8 @@
 import type { HarnessApi, Snapshot } from '../api';
-import type { PipelineRun, Promotion, Release, ReleaseBranch, ReleaseConsent, RepositoryDef } from '../domain';
+import type { Pipeline, PipelineRun, Promotion, Release, ReleaseBranch, ReleaseConsent, ReleaseSchedulerRun, RepositoryDef } from '../domain';
+import type { SchedulerPlan } from '../rules/scheduler';
+import { SCHEDULER_MAX_DAYS, delayMinutes, encodePlan, schedulerOutcome } from '../rules/scheduler';
+import { dayInZone, freezeReason } from '../rules/freeze';
 import { projectOfCard } from '../rules/cards';
 import { stageForEnvironment, stagesToSkipFor } from '../rules/pipeline';
 import { RELEASE_CANCELABLE, RELEASE_GRACE_MS, RELEASE_RESCHEDULABLE, consentCommentText, releaseCandidates, releaseName } from '../rules/release';
@@ -65,6 +68,25 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
   }
 
   const releaseOf = (id: string): Release | undefined => (read().releases ?? []).find((release) => release.id === id);
+
+  /**
+   * Um dia congelado recusa a Subida, a não ser que venha o motivo para subir
+   * mesmo assim: ele fica guardado na Subida, com quem decidiu.
+   */
+  function frozen(at: string, override: string | undefined): Release['freezeOverride'] {
+    const reason = freezeReason(at, read().settings.releaseFreeze);
+    if (!reason) return undefined;
+    if (!override?.trim()) throw new FrozenError(dayInZone(at));
+    const by = read().connections.find((connection) => connection.id === 'azure')?.account ?? '';
+    return { reason: override.trim(), by, at: host.context().now };
+  }
+
+  /** Uma hora para agendar: no futuro, e dentro do que o agendador no Azure aguenta. */
+  function laterOk(scheduledFor: string): void {
+    const ms = new Date(scheduledFor).getTime() - new Date(host.context().now).getTime();
+    if (!(ms > 0)) throw new Error('A release can only be scheduled for later.');
+    if (ms > SCHEDULER_MAX_DAYS * 86_400_000) throw new Error(`A release can be scheduled at most ${SCHEDULER_MAX_DAYS} days ahead.`);
+  }
 
   function setRelease(id: string, patch: Partial<Release>): Release | undefined {
     const now = host.context().now;
@@ -168,7 +190,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
           source: release.name,
           target: branch.base,
           title: t.releaseWork.prTitle(release.name),
-          description: t.releaseWork.prDescription(tasks.map((task) => task.title), branch.leftOut.length, waits ? scheduledFor : undefined),
+          description: t.releaseWork.prDescription(tasks.map((task) => task.title), branch.leftOut.length, waits ? scheduledFor : undefined, releaseOf(id)?.freezeOverride),
           workItemIds: cards,
           autoComplete: !waits,
         });
@@ -182,6 +204,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
     if (waits) {
       const armed = setRelease(id, { status: 'armed', branches: [...branches] });
       if (armed) setProd(armed, { status: 'scheduled', scheduledFor, problem: undefined, pullRequests }, t.releaseWork.history.armed(release.name));
+      await handOver(id);
       return;
     }
     const opened = setRelease(id, { status: 'pr-open', branches: [...branches] });
@@ -225,39 +248,43 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
     return started;
   }
 
-  /** Os pull requests entraram: a pipeline de cada repositório roda o fluxo todo até produção. */
-  async function startPipelines(release: Release): Promise<void> {
-    const { org, azure } = needAzure('runPipeline');
+  /** A pipeline de produção de cada repositório da Subida, e os repositórios sem uma. */
+  function prodPipelines(release: Release): { each: Array<{ branch: ReleaseBranch; pipeline: Pipeline; deployId: string; skip: string[] }>; without: string[] } {
     const snapshot = read();
-    const runIds: string[] = [];
+    const each: Array<{ branch: ReleaseBranch; pipeline: Pipeline; deployId: string; skip: string[] }> = [];
     const without: string[] = [];
-    for (const branch of release.branches.filter((each) => each.pullRequest)) {
+    for (const branch of release.branches.filter((candidate) => candidate.pullRequest)) {
       const repository = snapshot.repositories.find((candidate) => candidate.name === branch.repository);
       const pipeline = repository ? snapshot.pipelines.find((candidate) => candidate.repositoryId === repository.id && candidate.azureId !== undefined) : undefined;
       const deploy = pipeline ? stageForEnvironment(pipeline, 'prod') : undefined;
       const skip = pipeline ? stagesToSkipFor(pipeline, 'prod', { skipOtherDeploys: true }) : null;
-      if (!pipeline || !deploy || !skip) {
-        without.push(branch.repository);
-        continue;
-      }
-      const run = await azure.runPipeline(org, pipeline.azureProject, pipeline.azureId!, { branch: branch.base, stagesToSkip: skip });
-      const id = `azr-${run.id}`;
+      if (!pipeline || !deploy || !skip) without.push(branch.repository);
+      else each.push({ branch, pipeline, deployId: deploy.id, skip });
+    }
+    return { each, without };
+  }
+
+  /** As execuções que começaram (pelo app ou pelo agendador) ficam com a Subida, e ela passa a publicar. */
+  function recordRuns(release: Release, started: Array<{ pipeline: Pipeline; branch: string; deployId: string; skip: string[]; runId: number; url: string }>, without: string[]): void {
+    const runIds: string[] = [];
+    for (const each of started) {
+      const id = `azr-${each.runId}`;
       runIds.push(id);
-      const started: PipelineRun = {
+      const run: PipelineRun = {
         id,
-        pipelineId: pipeline.id,
-        branch: branch.base,
-        upToStageId: deploy.id,
+        pipelineId: each.pipeline.id,
+        branch: each.branch,
+        upToStageId: each.deployId,
         startedAt: host.context().now,
         startedBy: t.promotionWork.startedBy,
         status: 'running',
-        stages: Object.fromEntries(pipeline.stages.map((stage) => [stage.id, skip.includes(stage.technicalName) ? 'skipped' : 'waiting'] as const)),
+        stages: Object.fromEntries(each.pipeline.stages.map((stage) => [stage.id, each.skip.includes(stage.technicalName) ? 'skipped' : 'waiting'] as const)),
         // A execução fica com a primeira tarefa: a conferida das subidas comuns não a pega duas vezes.
         taskId: release.taskIds[0],
-        azureRunId: run.id,
-        url: run.url,
+        azureRunId: each.runId,
+        url: each.url,
       };
-      write({ ...read(), runs: [started, ...read().runs.filter((each) => each.id !== id)] });
+      write({ ...read(), runs: [run, ...read().runs.filter((candidate) => candidate.id !== id)] });
     }
     const where = t.environment.prod;
     if (runIds.length === 0) {
@@ -269,6 +296,106 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
     const problem = without.length > 0 ? t.promotionWork.noPipeline(without.join(', '), where) : undefined;
     const running = setRelease(release.id, { status: 'pipeline-running', runIds, problem });
     if (running) setProd(running, { status: 'pipeline-running', runIds, problem }, t.promotionWork.history.pipelineStarted(where));
+  }
+
+  /** Os pull requests entraram: a pipeline de cada repositório roda o fluxo todo até produção. */
+  async function startPipelines(release: Release): Promise<void> {
+    const { org, azure } = needAzure('runPipeline');
+    const { each, without } = prodPipelines(release);
+    const started = [];
+    for (const { branch, pipeline, deployId, skip } of each) {
+      const run = await azure.runPipeline(org, pipeline.azureProject, pipeline.azureId!, { branch: branch.base, stagesToSkip: skip });
+      started.push({ pipeline, branch: branch.base, deployId, skip, runId: run.id, url: run.url });
+    }
+    recordRuns(release, started, without);
+  }
+
+  /* ------------------------------------------------ o agendador no Azure */
+
+  const projectOfRepository = (repository: string): string => read().repositories.find((each) => each.name === repository)?.azureProject ?? '';
+
+  /**
+   * Entrega a Subida ao agendador no Azure DevOps: ele espera a hora num job
+   * sem agente e sobe sem o app. Sem ele (desligado, sem permissão), a Subida
+   * fica com o app, que precisa estar aberto na hora; o motivo fica escrito.
+   */
+  async function handOver(id: string): Promise<void> {
+    const release = releaseOf(id);
+    if (!release?.scheduledFor) return;
+    const settings = read().settings.releaseScheduler;
+    if (!settings?.enabled) return;
+    const azure = services.azure;
+    const org = orgOf();
+    if (!azure?.ensureScheduler || !azure.queueScheduler || !org) return;
+    const { each, without } = prodPipelines(release);
+    const project = settings.project.trim() || projectOfRepository(release.branches.find((branch) => branch.pullRequest)?.repository ?? '');
+    try {
+      if (!project) throw new Error(t.releaseWork.schedulerNoProject);
+      const { pipelineId } = await azure.ensureScheduler(org, project);
+      const plan: SchedulerPlan = {
+        deadline: new Date(new Date(release.scheduledFor).getTime() + RELEASE_GRACE_MS).toISOString(),
+        mergeWaitMinutes: settings.mergeWaitMinutes,
+        pullRequests: release.branches.flatMap((branch) =>
+          branch.pullRequest && !branch.pullRequest.done ? [{ project: projectOfRepository(branch.repository), repository: branch.repository, id: branch.pullRequest.id }] : [],
+        ),
+        pipelines: each.map(({ branch, pipeline, skip }) => ({ project: pipeline.azureProject, id: pipeline.azureId!, branch: branch.base, stagesToSkip: skip })),
+      };
+      const run = await azure.queueScheduler(org, project, pipelineId, { delayMinutes: delayMinutes(release.scheduledFor, host.context().now), plan: encodePlan(plan), pool: settings.pool.trim() });
+      const scheduler: ReleaseSchedulerRun = { project, pipelineId, runId: run.id, url: run.url, pipelines: each.map(({ pipeline }) => pipeline.id) };
+      const problem = without.length > 0 ? t.promotionWork.noPipeline(without.join(', '), t.environment.prod) : undefined;
+      const handed = setRelease(id, { scheduler, problem });
+      if (handed) setProd(handed, {}, t.releaseWork.history.handedOver(handed.name));
+    } catch (error) {
+      setRelease(id, { scheduler: undefined, problem: t.releaseWork.schedulerFailed(said(error)) });
+    }
+  }
+
+  /** Para a execução do agendador de uma Subida, quando há uma. */
+  async function takeBack(release: Release): Promise<void> {
+    const scheduler = release.scheduler;
+    const org = orgOf();
+    if (!scheduler || !org || !services.azure?.cancelRun) return;
+    await services.azure.cancelRun(org, scheduler.project, scheduler.runId).catch(() => undefined);
+    setRelease(release.id, { scheduler: undefined });
+  }
+
+  /** O que o agendador fez, quando ele terminou. */
+  async function followScheduler(release: Release): Promise<void> {
+    const scheduler = release.scheduler!;
+    const { org, azure } = needAzure('schedulerRun');
+    const run = await azure.schedulerRun(org, scheduler.project, scheduler.runId);
+    if (run.state === 'waiting') return;
+    const outcome = schedulerOutcome(run.tags);
+    const branches = release.branches.map((branch) => (branch.pullRequest ? { ...branch, pullRequest: { ...branch.pullRequest, done: true } } : branch));
+    if (outcome.kind === 'done' || outcome.kind === 'merged') {
+      const merged = setRelease(release.id, { branches, scheduledFor: undefined });
+      if (!merged) return;
+      setProd(merged, {}, t.promotionWork.history.merged(t.environment.prod));
+      const { each, without } = prodPipelines(merged);
+      const started = scheduler.pipelines.flatMap((pipelineId, index) => {
+        const found = each.find((candidate) => candidate.pipeline.id === pipelineId);
+        const runId = outcome.runs.get(index);
+        if (!found || runId === undefined) return [];
+        return [{ pipeline: found.pipeline, branch: found.branch.base, deployId: found.deployId, skip: found.skip, runId, url: `${scheduler.url.split('/_build/')[0]}/_build/results?buildId=${runId}` }];
+      });
+      // Juntou, mas uma pipeline não começou: o app a roda (a conferida de "pull request aberto" faz isso).
+      if (started.length < scheduler.pipelines.length) {
+        const opened = setRelease(release.id, { status: 'pr-open', problem: t.releaseWork.schedulerStopped });
+        if (opened) setProd(opened, { status: 'pr-open', scheduledFor: undefined });
+        return;
+      }
+      recordRuns(merged, started, without);
+      return;
+    }
+    if (outcome.kind === 'late' || (outcome.kind === 'unknown' && run.state === 'canceled')) {
+      setRelease(release.id, { scheduler: undefined });
+      return miss(release.id);
+    }
+    if (outcome.kind === 'abandoned') return fail(release.id, t.promotionWork.abandoned);
+    // Não entrou a tempo (falta aprovação), ou o agendador parou: o "juntar sozinho" já pode estar ligado; o app acompanha daqui.
+    const problem = outcome.kind === 'not-merged' ? t.releaseWork.schedulerNotMerged : t.releaseWork.schedulerStopped;
+    const opened = setRelease(release.id, { status: 'pr-open', scheduledFor: undefined, problem });
+    if (opened) setProd(opened, { status: 'pr-open', scheduledFor: undefined, problem });
   }
 
   async function checkOnce(): Promise<void> {
@@ -287,6 +414,9 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
           // Ainda não montada (o app fechou no meio, ou veio de antes): monta agora, se ainda dá tempo.
           if (late) miss(id);
           else await startBuild(id);
+        } else if (release.status === 'armed' && release.scheduler) {
+          // O agendador no Azure cuida da hora; o app só acompanha o que ele fez.
+          await followScheduler(release);
         } else if (release.status === 'armed') {
           if (late) miss(id);
           else if (due) await letItMerge(id);
@@ -363,7 +493,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
       }
     },
 
-    async createRelease({ taskIds, scheduledFor }) {
+    async createRelease({ taskIds, scheduledFor, freezeOverride }) {
       needAzure('createPullRequest');
       if (!services.repos?.buildRelease) throw new NotAvailableError('buildRelease');
       const snapshot = read();
@@ -375,7 +505,8 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
         if (!candidate || candidate.blocked) throw new Error(`Task "${taskId}" cannot go to production now (${candidate?.blocked ?? 'not in homologation'}).`);
       }
       const now = host.context().now;
-      if (scheduledFor !== undefined && !(new Date(scheduledFor).getTime() > new Date(now).getTime())) throw new Error('A release can only be scheduled for later.');
+      if (scheduledFor !== undefined) laterOk(scheduledFor);
+      const override = frozen(scheduledFor ?? now, freezeOverride);
       const taken = new Set((snapshot.releases ?? []).map((release) => release.name));
       const base = releaseName(new Date(scheduledFor ?? now));
       let name = base;
@@ -388,6 +519,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
         status: scheduledFor ? 'scheduled' : 'preparing',
         taskIds: chosen,
         branches: [],
+        ...(override ? { freezeOverride: override } : {}),
       };
       write({ ...read(), releases: [release, ...(read().releases ?? [])] });
       setProd(
@@ -404,6 +536,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
       const release = releaseOf(releaseId);
       if (!release) throw new Error(`Unknown release "${releaseId}".`);
       if (!RELEASE_CANCELABLE.includes(release.status)) throw new Error(`Release "${releaseId}" cannot be canceled now (${release.status}).`);
+      await takeBack(release);
       const canceled = setRelease(releaseId, { status: 'canceled' });
       if (canceled) setProd(canceled, { status: 'not-started', scheduledFor: undefined, problem: undefined, pullRequests: undefined }, t.releaseWork.history.canceled(release.name));
       // Um pull request que esperava a hora não fica aberto para produção sem dono.
@@ -418,21 +551,25 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
       }
     },
 
-    async rescheduleRelease({ releaseId, scheduledFor }) {
+    async rescheduleRelease({ releaseId, scheduledFor, freezeOverride }) {
       const release = releaseOf(releaseId);
       if (!release) throw new Error(`Unknown release "${releaseId}".`);
       if (!RELEASE_RESCHEDULABLE.includes(release.status)) throw new Error(`Release "${releaseId}" cannot be rescheduled now (${release.status}).`);
       const now = host.context().now;
-      if (scheduledFor !== undefined && !(new Date(scheduledFor).getTime() > new Date(now).getTime())) throw new Error('A release can only be scheduled for later.');
+      if (scheduledFor !== undefined) laterOk(scheduledFor);
+      const override = frozen(scheduledFor ?? now, freezeOverride);
+      // A execução que esperava a hora antiga sai; uma nova espera a hora nova.
+      await takeBack(release);
       const built = release.branches.some((branch) => branch.pullRequest);
       if (scheduledFor !== undefined) {
-        const moved = setRelease(releaseId, { scheduledFor, status: built ? 'armed' : 'scheduled', problem: undefined });
+        const moved = setRelease(releaseId, { scheduledFor, status: built ? 'armed' : 'scheduled', problem: undefined, freezeOverride: override });
         if (moved) setProd(moved, { status: 'scheduled', scheduledFor, problem: undefined }, t.releaseWork.history.rescheduled(moved.name));
-        if (!built) void startBuild(releaseId);
+        if (built) await handOver(releaseId);
+        else void startBuild(releaseId);
         return;
       }
       // Agora: sem hora marcada, ela segue como uma Subida de agora.
-      const moved = setRelease(releaseId, { scheduledFor: undefined, problem: undefined });
+      const moved = setRelease(releaseId, { scheduledFor: undefined, problem: undefined, freezeOverride: override });
       if (!moved) return;
       if (built) await letItMerge(releaseId);
       else void startBuild(releaseId);
@@ -454,6 +591,14 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
       disposed = true;
     },
   };
+}
+
+/** Produção está congelada naquele dia, e ninguém disse por que subir mesmo assim. */
+export class FrozenError extends Error {
+  constructor(readonly day: string) {
+    super(`Production is frozen on ${day}.`);
+    this.name = 'FrozenError';
+  }
 }
 
 function said(error: unknown): string {

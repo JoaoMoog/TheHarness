@@ -37,10 +37,13 @@ export const RELEASE_QUIT_WARNING_MS = 24 * 3600_000;
 /** O fuso em que as pessoas marcam a hora. O Brasil não tem horário de verão desde 2019, mas o Intl sabe se voltar. */
 export const RELEASE_TIME_ZONE = 'America/Sao_Paulo';
 
-/** As Subidas que esperam a hora marcada, da mais próxima para a mais longe. */
+/**
+ * As Subidas que esperam a hora marcada pelo próprio app, da mais próxima
+ * para a mais longe. As entregues ao agendador no Azure DevOps sobem sem ele.
+ */
 export function waitingReleases(releases: readonly Release[] | undefined): Release[] {
   return (releases ?? [])
-    .filter((release) => (release.status === 'scheduled' || release.status === 'armed') && release.scheduledFor)
+    .filter((release) => (release.status === 'scheduled' || release.status === 'armed') && release.scheduledFor && !release.scheduler)
     .sort((a, b) => new Date(a.scheduledFor!).getTime() - new Date(b.scheduledFor!).getTime());
 }
 

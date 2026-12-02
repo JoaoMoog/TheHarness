@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { ENVIRONMENT_ORDER } from '@shared/domain';
 import type { EnvironmentId, PromotionStatus, Release, ReleaseStatus, Task } from '@shared/domain';
 import { RELEASE_CANCELABLE, RELEASE_RESCHEDULABLE, releaseCandidates, releaseCounts } from '@shared/rules/release';
+import { freezeReason } from '@shared/rules/freeze';
 import { dayAndTime } from '@shared/format/dates';
 import { upcomingPromotions } from '@shared/rules/overview';
 import { nextAction, routeOptionsOf } from '@shared/rules/route';
@@ -246,6 +247,7 @@ function ReleaseItem({ release }: { release: Release }): ReactNode {
   const counts = releaseCounts(release);
   const titles = release.taskIds.map((id) => snapshot.tasks.find((task) => task.id === id)?.title ?? id);
   const leftOut = release.branches.flatMap((branch) => branch.leftOut.map((commit) => ({ ...commit, repository: branch.repository })));
+  const frozenNow = freezeReason(now, snapshot.settings.releaseFreeze) !== null;
   return (
     <li className="flex flex-col gap-2 px-5 py-3.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -263,6 +265,8 @@ function ReleaseItem({ release }: { release: Release }): ReactNode {
             <Button
               size="sm"
               variant="ghost"
+              // Hoje congelado: subir agora não vale; "Mudar horário" pede o motivo.
+              disabled={frozenNow}
               onClick={async () => {
                 await api.rescheduleRelease({ releaseId: release.id });
                 notify(r.wentNow);
@@ -286,7 +290,8 @@ function ReleaseItem({ release }: { release: Release }): ReactNode {
         ) : null}
       </div>
       <p className="text-sm">{titles.join(' · ')}</p>
-      {release.status === 'armed' ? <p className="text-sm text-muted-foreground">{r.armedHint}</p> : null}
+      {release.status === 'armed' ? <p className="text-sm text-muted-foreground">{release.scheduler ? r.armedOnAzure : r.armedHint}</p> : null}
+      {release.freezeOverride ? <p className="text-sm text-muted-foreground">{r.frozenOverride(release.freezeOverride.reason)}</p> : null}
       {release.branches.length > 0 ? (
         <p className="text-sm text-muted-foreground">
           {r.picked(counts.picked)}. {counts.leftOut > 0 ? `${r.leftOut(counts.leftOut)}.` : r.nothingLeftOut}
@@ -304,6 +309,13 @@ function ReleaseItem({ release }: { release: Release }): ReactNode {
               </li>,
             ] : [],
           )}
+          {release.scheduler ? (
+            <li>
+              <a href={release.scheduler.url} target="_blank" rel="noreferrer" className="underline">
+                {r.schedulerRun}
+              </a>
+            </li>
+          ) : null}
         </ul>
       ) : null}
       {counts.picked > 0 || leftOut.length > 0 ? (
