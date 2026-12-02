@@ -139,6 +139,8 @@ export const DEFAULT_SETTINGS: Settings = {
   localAi: { search: true, gardener: true, voice: true },
   speechVoice: '',
   conversation: { readAloud: true, sendAlone: true },
+  releaseFreeze: { weekdays: [], monthEndDays: 0, dates: [] },
+  releaseScheduler: { enabled: true, project: '', pool: '', mergeWaitMinutes: 60 },
 };
 
 export function emptyState(): PersistedState {
@@ -657,6 +659,35 @@ function settings(value: unknown): Settings {
     localAi: localAiSettings(value['localAi']),
     speechVoice: text(value['speechVoice']).slice(0, 200),
     conversation: conversationSettings(value['conversation']),
+    releaseFreeze: releaseFreeze(value['releaseFreeze']),
+    releaseScheduler: releaseScheduler(value['releaseScheduler']),
+  };
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** O congelamento de produção: só dias da semana, datas e um número de dias que valem. */
+export function releaseFreeze(value: unknown): Settings['releaseFreeze'] {
+  if (!isRecord(value)) return { weekdays: [], monthEndDays: 0, dates: [] };
+  const weekdays = Array.isArray(value['weekdays']) ? value['weekdays'].filter((day): day is number => Number.isInteger(day) && day >= 0 && day <= 6) : [];
+  const monthEnd = Number(value['monthEndDays']);
+  const dates = Array.isArray(value['dates']) ? value['dates'].filter((day): day is string => typeof day === 'string' && DAY.test(day)) : [];
+  return {
+    weekdays: [...new Set(weekdays)].sort(),
+    monthEndDays: Number.isInteger(monthEnd) && monthEnd >= 0 && monthEnd <= 10 ? monthEnd : 0,
+    dates: [...new Set(dates)].sort(),
+  };
+}
+
+function releaseScheduler(value: unknown): Settings['releaseScheduler'] {
+  const base = DEFAULT_SETTINGS.releaseScheduler;
+  if (!isRecord(value)) return { ...base };
+  const wait = Number(value['mergeWaitMinutes']);
+  return {
+    enabled: value['enabled'] !== false,
+    project: text(value['project']).slice(0, 200),
+    pool: text(value['pool']).slice(0, 200),
+    mergeWaitMinutes: Number.isInteger(wait) && wait >= 5 && wait <= 600 ? wait : base.mergeWaitMinutes,
   };
 }
 

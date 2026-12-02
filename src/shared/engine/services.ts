@@ -129,6 +129,12 @@ export interface AzureRunState {
   url: string;
 }
 
+export interface SchedulerRunState {
+  state: 'waiting' | 'succeeded' | 'failed' | 'canceled';
+  tags: string[];
+  url: string;
+}
+
 export interface AzureDiscovery {
   projects: AzureProject[];
   repositories: AzureRepository[];
@@ -250,6 +256,21 @@ export interface AzureService {
   branches?(org: string, project: string, repository: string): Promise<string[]>;
   /** Em que pé está um pull request: aberto, juntado ou abandonado. */
   pullRequestStatus?(org: string, project: string, repository: string, id: number): Promise<'active' | 'completed' | 'abandoned'>;
+  /** Liga o "juntar sozinho" de um pull request aberto: ele entra quando as regras do repositório deixarem. */
+  setAutoComplete?(org: string, project: string, repository: string, id: number): Promise<void>;
+  /** Abandona um pull request aberto (uma Subida agendada que foi cancelada). */
+  abandonPullRequest?(org: string, project: string, repository: string, id: number): Promise<void>;
+  /**
+   * Deixa a pipeline "mharness-agendador" pronta num projeto: o repositório, o
+   * arquivo na versão deste app e a pipeline. Cria o que falta.
+   */
+  ensureScheduler?(org: string, project: string): Promise<{ pipelineId: number }>;
+  /** Uma execução do agendador para uma Subida: espera `delayMinutes` e sobe pelo plano. */
+  queueScheduler?(org: string, project: string, pipelineId: number, input: { delayMinutes: number; plan: string; pool: string }): Promise<{ id: number; url: string }>;
+  /** Como está uma execução do agendador, e as etiquetas que ela deixou. */
+  schedulerRun?(org: string, project: string, runId: number): Promise<SchedulerRunState>;
+  /** Cancela uma execução (do agendador) que ainda não terminou. */
+  cancelRun?(org: string, project: string, runId: number): Promise<void>;
   /** As pipelines de um projeto e o repositório de cada uma. */
   pipelines?(org: string, project: string, signal?: AbortSignal): Promise<AzurePipeline[]>;
   /** Os stages de uma pipeline YAML, como a definição dela os diz para esta branch. */

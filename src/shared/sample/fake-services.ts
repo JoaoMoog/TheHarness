@@ -40,6 +40,8 @@ export interface FakeServicesOptions {
   pullRequestStatus?: 'active' | 'completed' | 'abandoned';
   /** A execução de pipeline de mentira falha. */
   pipelineFails?: boolean;
+  /** O agendador no Azure DevOps de mentira recusa ser criado, com esta mensagem. */
+  schedulerRefused?: string;
   /** A branch de release de mentira tem um conflito no primeiro commit desta tarefa. */
   releaseConflictOn?: string;
   /** A pasta onde o "computador" guarda os clones. */
@@ -174,6 +176,8 @@ export function createFakeServices(options: FakeServicesOptions): Services {
   const worktrees = new Map<string, string[]>();
   /** As execuções de pipeline de mentira: o que foi pulado e quantas vezes foram conferidas. */
   const pipelineRuns = new Map<number, { skipped: string[]; checks: number }>();
+  const schedulerRuns = new Set<number>();
+  let schedulerQueued = 0;
   const FAKE_STAGES = [
     { name: 'Build' },
     { name: 'Testes', displayName: 'Testes automatizados' },
@@ -324,7 +328,9 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       },
       async pipelineRun(org, project, runId) {
         await abortable(delay / 4);
+        // Uma execução que outro começou (o agendador) também é conhecida a partir da primeira conferida.
         const run = pipelineRuns.get(runId) ?? { skipped: [], checks: 0 };
+        pipelineRuns.set(runId, run);
         run.checks++;
         // Na primeira conferida ainda está rodando; na segunda, terminou.
         const finished = run.checks > 1;
@@ -344,6 +350,33 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         const id = pullRequests.get(key) ?? 4100 + pullRequests.size + 1;
         pullRequests.set(key, id);
         return { id, url: `https://dev.azure.com/${org}/${encodeURIComponent(project)}/_git/${repository}/pullrequest/${id}` };
+      },
+      async setAutoComplete() {
+        await abortable(delay / 4);
+      },
+      async abandonPullRequest() {
+        await abortable(delay / 4);
+      },
+      async ensureScheduler() {
+        await abortable(delay / 3);
+        if (options.schedulerRefused) throw new Error(options.schedulerRefused);
+        return { pipelineId: 990 };
+      },
+      async queueScheduler(org, project) {
+        await abortable(delay / 4);
+        schedulerQueued += 1;
+        const id = 7000 + schedulerQueued;
+        schedulerRuns.add(id);
+        return { id, url: `https://dev.azure.com/${org}/${encodeURIComponent(project)}/_build/results?buildId=${id}` };
+      },
+      async schedulerRun(org, project, runId) {
+        await abortable(delay / 4);
+        // O agendador de mentira espera para sempre: a hora dele nunca chega nos dados de exemplo.
+        return { state: 'waiting', tags: [], url: `https://dev.azure.com/${org}/${encodeURIComponent(project)}/_build/results?buildId=${runId}` };
+      },
+      async cancelRun(_org, _project, runId) {
+        await abortable(delay / 4);
+        schedulerRuns.delete(runId);
       },
       async saveComment(_org, _project, id, text, commentId) {
         await abortable(delay / 3);

@@ -37,6 +37,10 @@ import type { MicProblem } from './rules/voice';
 
 const plural = (count: number, one: string, many: string): string => (count === 1 ? one : many);
 
+/** "02/12/2026 20:00 (horário de Brasília)": para textos que saem do app, como a descrição de um pull request. */
+const brasilia = (iso: string): string =>
+  `${new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)).replace(',', '')} (horário de Brasília)`;
+
 /** 2,5 e 12: no máximo uma casa decimal, do jeito brasileiro. */
 const decimal = (value: number): string => value.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 
@@ -664,6 +668,8 @@ export const t = {
     status: {
       scheduled: 'Agendada',
       preparing: 'Montando a branch',
+      armed: 'Pronta, esperando a hora',
+      missed: 'Passou da hora',
       conflict: 'Conflito',
       'pr-open': 'Pull request aberto',
       'waiting-pipeline': 'Esperando a pipeline',
@@ -682,6 +688,62 @@ export const t = {
     pullRequest: (repository: string) => `Pull request em ${repository}`,
     cancel: 'Cancelar Subida',
     canceled: 'Subida cancelada.',
+    reschedule: 'Mudar horário',
+    goNow: 'Subir agora',
+    wentNow: 'Subida liberada: o pull request junta assim que for aprovado.',
+    armedHint: 'A branch está montada e o pull request está aberto, sem juntar sozinho. Quem aprova pode aprovar antes; na hora marcada o mharness libera, e a pipeline publica.',
+    armedOnAzure: 'A branch está montada e o pull request está aberto, sem juntar sozinho. Na hora marcada, o agendador no Azure DevOps libera o pull request e roda a pipeline de produção, com o mharness aberto ou não.',
+    schedulerRun: 'Execução do agendador',
+    keepOpen: 'Deixe o mharness aberto (pode ficar ao lado do relógio) e o computador ligado na hora marcada.',
+    onAzure: 'Na hora, quem sobe é o agendador no Azure DevOps: não precisa deixar o mharness aberto.',
+    frozenOverride: (reason: string) => `Num dia congelado. Motivo: ${reason}`,
+    freeze: {
+      title: (reason: string) => `Produção está congelada: ${reason}.`,
+      weekday: (day: string) => `${day} é dia de congelamento`,
+      date: (day: string) => `${day} está na lista de datas congeladas`,
+      monthEnd: (days: number) => (days === 1 ? 'é o último dia do mês' : `são os últimos ${days} dias do mês`),
+      override: 'Motivo para subir mesmo assim',
+      overrideHint: 'Por exemplo: correção urgente combinada com o gestor. Vai na descrição do pull request.',
+    },
+    weekdays: ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'],
+    weekdaysShort: ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'],
+    rules: {
+      title: 'Subidas para produção',
+      hint: 'Quando nada sobe para produção, e quem sobe na hora marcada.',
+      freezeTitle: 'Congelamento',
+      freezeHint: 'Nestes dias (de Brasília), nada sobe para produção nem é agendado, a não ser com um motivo escrito.',
+      weekdays: 'Dias da semana',
+      monthEnd: 'Fim de mês',
+      monthEndHint: 'Os últimos dias de cada mês, congelados. 0 desliga.',
+      dates: 'Datas congeladas',
+      datesHint: 'Feriados, viradas, datas do cliente.',
+      addDate: 'Acrescentar',
+      removeDate: (day: string) => `Tirar ${day}`,
+      holidays: (year: number) => `Feriados nacionais de ${year}`,
+      noDates: 'Nenhuma data.',
+      schedulerTitle: 'Agendador no Azure DevOps',
+      schedulerHint:
+        'Ligado, a Subida agendada é entregue a uma pipeline "mharness-agendador" no Azure DevOps: ela espera a hora sem ocupar agente, libera o pull request e roda a pipeline de produção, com o mharness fechado. Desligado, quem sobe é o mharness, que precisa estar aberto.',
+      project: 'Projeto do agendador',
+      projectHint: 'Vazio usa o projeto do repositório da Subida.',
+      pool: 'Pool de agentes',
+      poolHint: 'Vazio usa os agentes da Microsoft (ubuntu-latest). O agente precisa de Node 18 ou mais novo.',
+      mergeWait: 'Espera pela aprovação (minutos)',
+      mergeWaitHint: 'Depois da hora, quanto tempo o agendador espera o pull request entrar antes de deixar com o mharness.',
+      needs: 'O que o agendador precisa no Azure DevOps',
+      needsList: [
+        'Na primeira Subida agendada, o mharness cria o repositório e a pipeline "mharness-agendador" no projeto: quem está conectado precisa poder criar os dois.',
+        'A identidade de build do projeto (Build Service) precisa de "Contribuir com pull requests" nos repositórios e "Enfileirar builds" nas pipelines de produção.',
+        'Se o agendador ficar num projeto e os repositórios em outro, desligue "Limitar o escopo de autorização de trabalho ao projeto atual" nas configurações de pipelines do projeto do agendador.',
+        'Na primeira execução, o Azure pode pedir para autorizar a pipeline a usar o pool de agentes: é um clique em Permitir.',
+      ],
+      saved: 'Guardado.',
+    },
+    rescheduleDialog: {
+      title: 'Mudar o horário da Subida',
+      save: 'Salvar horário',
+      saved: (when: string) => `Subida remarcada para ${when}.`,
+    },
     dialog: {
       title: 'Montar Subida para produção',
       tasks: 'Tarefas',
@@ -695,6 +757,16 @@ export const t = {
       branch: 'Branch',
       confirmNow: 'Montar agora',
       confirmLater: 'Agendar Subida',
+      laterSteps: [
+        'Monto a branch de release agora: se algum commit não entrar limpo, você fica sabendo já, não na hora.',
+        'Abro o pull request para produção agora, sem juntar sozinho, para quem aprova aprovar com calma.',
+        'Na hora marcada, libero o pull request; ele junta (se já estiver aprovado) e a pipeline publica em produção.',
+        'Se a hora passar de 30 minutos sem a Subida começar, nada sobe: eu aviso e você decide.',
+      ],
+      timeZone: 'Horário de Brasília',
+      otherZone: (zone: string) => `Este computador está em outro fuso (${zone}). A hora acima é a de Brasília.`,
+      past: 'Escolha uma hora que ainda não passou.',
+      tooFar: (days: number) => `Dá para agendar até ${days} dias à frente.`,
       started: 'Montando a Subida. Acompanhe aqui.',
       scheduled: (when: string) => `Subida marcada para ${when}.`,
     },
@@ -1297,8 +1369,10 @@ export const t = {
     conflict: (task: string, repository: string, files: string[]) =>
       `Um commit de “${task}” não entra limpo sobre produção em ${repository}${files.length > 0 ? ` (${files.slice(0, 3).join(', ')}${files.length > 3 ? '…' : ''})` : ''}. Cancele e monte a Subida sem ela, ou resolva o conflito na branch da tarefa.`,
     prTitle: (name: string) => `Subida ${name} → Produção`,
-    prDescription: (titles: string[], leftOut: number) =>
+    prDescription: (titles: string[], leftOut: number, scheduledFor?: string, freezeOverride?: { reason: string; by: string }) =>
       [
+        ...(freezeOverride ? [`**Sobe num dia congelado.** Motivo${freezeOverride.by ? ` (${freezeOverride.by})` : ''}: ${freezeOverride.reason}`, ''] : []),
+        ...(scheduledFor ? [`**Agendada para ${brasilia(scheduledFor)}.** Pode aprovar antes; o mharness libera o "juntar sozinho" na hora marcada. Não complete à mão antes disso.`, ''] : []),
         'Leva para produção só os commits destas tarefas:',
         ...titles.map((title) => `- ${title}`),
         '',
@@ -1315,7 +1389,25 @@ export const t = {
       prOpen: (name: string) => `Subida ${name}: pull request para produção aberto; ele junta sozinho quando aprovado.`,
       failed: (name: string) => `A Subida ${name} não foi adiante.`,
       canceled: (name: string) => `Subida ${name} cancelada.`,
+      armed: (name: string) => `Subida ${name} montada; o pull request para produção espera a hora marcada.`,
+      released: (name: string) => `Subida ${name}: chegou a hora; o pull request para produção junta sozinho quando aprovado.`,
+      missed: (name: string) => `A hora da Subida ${name} passou com o mharness fechado; nada subiu.`,
+      rescheduled: (name: string) => `Subida ${name} remarcada.`,
+      handedOver: (name: string) => `Subida ${name} entregue ao agendador no Azure DevOps: sobe na hora, com o mharness aberto ou não.`,
     },
+    missed: 'A hora marcada passou sem a Subida começar (o mharness fechado, o computador dormindo, ou o agendador sem agente livre). Nada subiu: suba agora, marque outra hora ou cancele.',
+    schedulerNoProject: 'Não sei em que projeto do Azure DevOps criar o agendador. Escolha um em Ajustes, em Subidas para produção.',
+    schedulerFailed: (detail: string) =>
+      `Não deu para entregar a Subida ao agendador no Azure DevOps (${detail}). Ela sobe pelo mharness, que precisa estar aberto na hora. Veja em Ajustes, em Subidas para produção, o que o agendador precisa.`,
+    schedulerStopped: 'O agendador no Azure DevOps parou antes de terminar. O mharness segue daqui: os pull requests juntam quando aprovados, e ele roda a pipeline.',
+    schedulerNotMerged: 'Na hora marcada, os pull requests ainda não tinham sido aprovados. O "juntar sozinho" ficou ligado: quando entrarem, o mharness roda a pipeline.',
+    headsUpTitle: 'Subida para produção daqui a pouco',
+    headsUp: (name: string, when: string) => `${name} sobe ${when}. Deixe o mharness aberto e o computador ligado.`,
+    missedTitle: 'Uma Subida para produção passou da hora',
+    quitTitle: 'Há uma Subida agendada',
+    quitMessage: (name: string, when: string) => `${name} está marcada para ${when}. Com o mharness fechado ela não sobe na hora (passados 30 minutos, fica esperando você decidir).`,
+    quitStay: 'Deixar aberto',
+    quitAnyway: 'Fechar mesmo assim',
   },
 
   /** A subida de uma tarefa pelos ambientes, no Azure de verdade. */

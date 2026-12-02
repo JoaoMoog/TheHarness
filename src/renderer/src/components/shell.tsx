@@ -400,6 +400,11 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           if (task) navigate(taskRoute(task));
           return;
         }
+        if (typeof command === 'object' && command.kind === 'open-releases') {
+          // O aviso de uma Subida agendada: a tela de Subidas.
+          navigate({ screen: 'promotions' });
+          return;
+        }
         if (command === 'talk') {
           talk();
           return;

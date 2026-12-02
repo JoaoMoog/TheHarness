@@ -116,7 +116,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     if (pumping) return;
     pumping = true;
     try {
-      const moving = (): boolean => snapshot.releases.some((each) => RELEASE_ACTIVE.includes(each.status) && each.status !== 'scheduled' && each.status !== 'conflict' && each.status !== 'waiting-pipeline');
+      const moving = (): boolean => snapshot.releases.some((each) => RELEASE_ACTIVE.includes(each.status) && each.status !== 'scheduled' && each.status !== 'armed' && each.status !== 'missed' && each.status !== 'conflict' && each.status !== 'waiting-pipeline');
       for (let round = 0; round < 20 && moving(); round += 1) {
         await release.settled();
         await wait(stageDelayMs);
@@ -364,6 +364,11 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     },
 
     cancelRelease: release.cancelRelease,
+
+    async rescheduleRelease(input) {
+      await release.rescheduleRelease(input);
+      void pumpReleases();
+    },
 
     async recordClientValidation(taskId, result) {
       updateTask(taskId, (task) =>

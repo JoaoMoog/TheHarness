@@ -631,8 +631,16 @@ export interface ReleaseConsent {
 }
 
 export type ReleaseStatus =
+  /** Marcada para uma hora; a branch de release ainda não foi montada. */
   | 'scheduled'
   | 'preparing'
+  /**
+   * Agendada e pronta: a branch de release foi montada e o pull request está
+   * aberto, sem juntar sozinho. Na hora marcada, o app liga o "juntar sozinho".
+   */
+  | 'armed'
+  /** A hora marcada passou com o app fechado (ou o computador dormindo): nada subiu, a pessoa decide. */
+  | 'missed'
   /** Um commit de uma tarefa não entra limpo sobre produção: a pessoa decide. */
   | 'conflict'
   | 'pr-open'
@@ -679,6 +687,19 @@ export interface Release {
   /** O que deu errado, nas palavras do Git ou do Azure. */
   problem?: string;
   updatedAt?: string;
+  /** A execução do agendador no Azure DevOps que espera a hora e sobe, quando a Subida está agendada por ele. */
+  scheduler?: ReleaseSchedulerRun;
+  /** Subiu num dia congelado: o motivo, e quem decidiu. */
+  freezeOverride?: { reason: string; by: string; at: string };
+}
+
+export interface ReleaseSchedulerRun {
+  project: string;
+  pipelineId: number;
+  runId: number;
+  url: string;
+  /** As pipelines que ele vai rodar, na ordem do plano: o índice volta nas etiquetas da execução. */
+  pipelines: string[];
 }
 
 /* --------------------------------------------------------- segundo cérebro */
@@ -1096,6 +1117,31 @@ export interface Settings {
   speechVoice: string;
   /** A Conversa: as perguntas lidas em voz alta, e a resposta enviada sozinha quando a pessoa para de falar. */
   conversation: { readAloud: boolean; sendAlone: boolean };
+  /** Os dias em que nada sobe para produção, nem agendado. */
+  releaseFreeze: ReleaseFreeze;
+  /** O agendador no Azure DevOps: a pipeline que espera a hora marcada e sobe, sem o app aberto. */
+  releaseScheduler: ReleaseSchedulerSettings;
+}
+
+/** O congelamento de produção, nos dias de Brasília. */
+export interface ReleaseFreeze {
+  /** Dias da semana congelados: 0 é domingo, 5 é sexta. */
+  weekdays: number[];
+  /** Os últimos dias de cada mês, congelados (0 desliga). */
+  monthEndDays: number;
+  /** Datas congeladas, "AAAA-MM-DD": feriados, viradas, datas do cliente. */
+  dates: string[];
+}
+
+export interface ReleaseSchedulerSettings {
+  /** Ligado: a Subida agendada sobe pelo Azure DevOps, com o app fechado. Desligado: pelo app, que precisa estar aberto. */
+  enabled: boolean;
+  /** O projeto onde fica a pipeline "mharness-agendador"; vazio usa o projeto do primeiro repositório da Subida. */
+  project: string;
+  /** O pool de agentes do passo que sobe; vazio usa os agentes da Microsoft (ubuntu-latest). */
+  pool: string;
+  /** Quanto tempo, depois da hora, o agendador espera o pull request ser aprovado e entrar. */
+  mergeWaitMinutes: number;
 }
 
 /* ------------------------------------------------------------- IA local */
