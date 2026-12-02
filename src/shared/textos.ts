@@ -710,6 +710,9 @@ export const t = {
         live: 'No ar em produção',
         failed: 'Subida para produção não foi adiante',
         canceled: 'Subida para produção cancelada',
+        // Da Subida agendada (PR #13): o pull request já aberto esperando a hora, e a hora perdida com o app fechado.
+        armed: 'Subida para produção pronta, esperando a hora',
+        missed: 'Subida para produção perdeu a hora marcada',
       } as Record<string, string>,
       consent: 'De acordo para produção registrado',
       clientApproved: 'Cliente aprovou em homologação',
