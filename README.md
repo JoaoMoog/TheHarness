@@ -252,13 +252,38 @@ abrir o Azure:
   que cada stage da pipeline YAML faz (build, teste, deploy em qual ambiente),
   pelo nome, em Pipelines.
 
+### Revisão da IA antes de juntar
+
+Com uma IA conectada (Copilot ou Bedrock), o código do sistema neste computador
+e a IA liberada para ele, cada pull request de subida passa pela IA antes de
+juntar:
+
+1. O pull request abre **sem** o juntar sozinho. A tarefa mostra "IA revisando".
+2. O app traz a branch da tarefa e a do ambiente do servidor, deixa o código da
+   tarefa numa pasta à parte (o seu clone fica como está) e manda o diff para a
+   IA, que também lê o código em volta (só leitura).
+3. O resultado vira um **comentário no pull request** do Azure DevOps (veredito,
+   resumo e cada achado com arquivo e linha) e aparece na tela da tarefa, em
+   "Revisão da IA do pull request".
+4. "Pode subir" ou "Pontos de atenção": o app liga o juntar sozinho e a subida
+   segue como sempre. "Segura a subida" (um problema sério): o pull request fica
+   aberto, sem juntar sozinho, e o comentário fica ativo no Azure. Corrija na
+   branch da tarefa e clique em **Revisar de novo**, ou em **Subir mesmo assim**
+   (o comentário no Azure fica marcado como "não será corrigido").
+
+Em Administração, `REVISAO_IA` escolhe: `bloquear` (padrão, como acima),
+`avisar` (só comenta, nunca segura) ou `desligada`. Se a revisão não rodar (sem
+rede, limite de créditos), a subida segue sem ela e a tarefa diz por quê. O
+teto de créditos é o dobro de `COPILOT_LIMITE_CREDITOS`.
+
 ### Roteiro de teste da subida
 
 1. Abra Conexões › o sistema: confira as branches de Desenvolvimento,
    Homologação e Produção que o app achou.
 2. Abra Pipelines: confira se cada stage está com o ambiente certo.
 3. Numa tarefa com uma correção, clique em **Subir para Desenvolvimento**.
-   Confira o pull request no Azure (com o juntar sozinho ligado) e aprove.
+   Confira o comentário da revisão da IA no pull request do Azure (depois dele,
+   o juntar sozinho é ligado) e aprove.
 4. Em até um minuto depois de juntar, a pipeline deve começar só com o build e
    o deploy em dev, e a tarefa ficar "No ar" quando terminar.
 5. **Me conte** os nomes dos stages das pipelines de vocês e se algum foi

@@ -35,6 +35,8 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'PASTA_REPOSITORIOS', group: 'repos', kind: 'folder', secret: false, example: 'C:\\src' },
   // Qual IA o app usa quando as duas estão conectadas; "auto" fica com a que estiver conectada, o Copilot primeiro.
   { name: 'IA_PROVEDOR', group: 'ai', kind: 'choice', secret: false, fallback: 'auto', options: ['auto', 'copilot', 'bedrock'] },
+  // A revisão da IA do pull request de uma subida: "bloquear" segura um problema sério, "avisar" só comenta.
+  { name: 'REVISAO_IA', group: 'ai', kind: 'choice', secret: false, fallback: 'bloquear', options: ['bloquear', 'avisar', 'desligada'] },
   { name: 'COPILOT_GITHUB_TOKEN', group: 'copilot', kind: 'secret', secret: true },
   { name: 'COPILOT_MOTOR', group: 'copilot', kind: 'file', secret: false, example: 'C:\\copilot\\copilot-runtime.exe' },
   { name: 'COPILOT_MODELO', group: 'copilot', kind: 'text', secret: false, fallback: 'auto' },

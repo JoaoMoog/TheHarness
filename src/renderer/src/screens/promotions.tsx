@@ -19,6 +19,8 @@ import { Table, TableBody, TableHeader, TableRow } from '@/components/ui/table';
 const STATUS_TONE: Record<PromotionStatus, Tone> = {
   'not-started': 'neutral',
   scheduled: 'neutral',
+  reviewing: 'info',
+  'review-blocked': 'danger',
   'pr-open': 'warn',
   'waiting-pipeline': 'warn',
   'pipeline-running': 'info',
@@ -53,9 +55,16 @@ function Cell({ task, environment, now }: { task: Task; environment: Environment
         ]
       : null;
 
+  // O que a revisão da IA disse, enquanto o pull request está aberto.
+  const review =
+    promotion.aiReview?.status === 'done' && promotion.aiReview.verdict && (promotion.status === 'pr-open' || promotion.status === 'review-blocked')
+      ? `${t.prReview.commentTitle}: ${t.prReview.verdict[promotion.aiReview.verdict].toLowerCase()}`
+      : null;
+
   return (
     <span className="flex flex-col items-start gap-1">
       <Pill tone={STATUS_TONE[promotion.status]}>{t.promotionStatus[promotion.status]}</Pill>
+      {review ? <span className="text-caption text-muted-foreground">{review}</span> : null}
       {client ? <span className="text-caption text-muted-foreground">{client}</span> : null}
     </span>
   );

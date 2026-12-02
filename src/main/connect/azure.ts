@@ -236,6 +236,21 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
     return data;
   }
 
+  const pullRequestsAt = (org: string, project: string, repository: string): string =>
+    `${base(org)}/${encodeURIComponent(project)}/_apis/git/repositories/${encodeURIComponent(repository)}/pullrequests`;
+
+  /** Liga o "juntar sozinho" do pull request, em nome de quem está conectado. */
+  async function autoComplete(org: string, project: string, repository: string, id: number): Promise<void> {
+    const me = (await connectionData(org)).authenticatedUser?.id;
+    if (!me) throw new ConnectError('unexpected', 'no authenticated user');
+    await http.json(`${pullRequestsAt(org, project, repository)}/${id}?${API}`, {
+      auth: await auth(),
+      method: 'PATCH',
+      body: { autoCompleteSetBy: { id: me }, completionOptions: { mergeStrategy: 'noFastForward', deleteSourceBranch: false, transitionWorkItems: false } },
+      repeat: 'change',
+    });
+  }
+
   async function signInWithCli(org: string, tenantId: string | undefined, step: StepReporter, signal: AbortSignal): Promise<string | undefined> {
     const cli = az();
     if (!cli) throw new ConnectError('az-missing');
@@ -498,20 +513,41 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
       });
       const created = urlOf(data);
       // Juntar sozinho quando as regras do repositório (aprovações, build) deixarem: a pessoa não precisa voltar para clicar.
-      if (input.autoComplete && created.id) {
-        const me = (await connectionData(org)).authenticatedUser?.id;
-        if (me) {
-          await http
-            .json(`${at}/${created.id}?${API}`, {
-              auth: await auth(),
-              method: 'PATCH',
-              body: { autoCompleteSetBy: { id: me }, completionOptions: { mergeStrategy: 'noFastForward', deleteSourceBranch: false, transitionWorkItems: false } },
-              repeat: 'change',
-            })
-            .catch(() => undefined);
-        }
-      }
+      if (input.autoComplete && created.id) await autoComplete(org, project, repository, created.id).catch(() => undefined);
       return created;
+    },
+
+    async setAutoComplete(org, project, repository, id) {
+      await autoComplete(org, project, repository, id);
+    },
+
+    async abandonPullRequest(org, project, repository, id) {
+      await http.json(`${pullRequestsAt(org, project, repository)}/${id}?${API}`, { auth: await auth(), method: 'PATCH', body: { status: 'abandoned' }, repeat: 'change' });
+    },
+
+    async pullRequestThread(org, project, repository, pullRequestId, input) {
+      const at = `${pullRequestsAt(org, project, repository)}/${pullRequestId}/threads`;
+      const content = input.text.slice(0, 150_000);
+      if (input.threadId === undefined) {
+        // Uma conversa nova no pull request, com o comentário e o estado dela.
+        const { data } = await http.json<{ id?: number }>(`${at}?${API}`, {
+          auth: await auth(),
+          method: 'POST',
+          body: { comments: [{ parentCommentId: 0, content, commentType: 1 }], status: input.status },
+          repeat: 'change',
+        });
+        if (typeof data.id !== 'number') throw new ConnectError('unexpected', 'the thread has no id');
+        return data.id;
+      }
+      // Numa que já existe: a resposta, e o estado novo.
+      await http.json(`${at}/${input.threadId}/comments?${API}`, {
+        auth: await auth(),
+        method: 'POST',
+        body: { parentCommentId: 1, content, commentType: 1 },
+        repeat: 'change',
+      });
+      await http.json(`${at}/${input.threadId}?${API}`, { auth: await auth(), method: 'PATCH', body: { status: input.status }, repeat: 'change' });
+      return input.threadId;
     },
 
     async branches(org, project, repository) {

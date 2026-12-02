@@ -19,6 +19,10 @@ export function routeDetailText(detail: RouteDetail, now: Date): string {
       return t.route.reviewChangesRequested;
     case 'scheduled':
       return t.route.scheduled(dayAndTime(detail.at, now).toLowerCase());
+    case 'ai-reviewing':
+      return t.route.aiReviewing;
+    case 'ai-review-blocked':
+      return t.route.aiReviewBlocked;
     case 'pr-open':
       return t.route.prOpen;
     case 'waiting-pipeline':

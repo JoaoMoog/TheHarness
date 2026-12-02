@@ -1,5 +1,7 @@
 import type {
   AgentId,
+  AiReviewSeverity,
+  AiReviewVerdict,
   ChangeRefusal,
   CloneProblem,
   ConnectionId,
@@ -136,6 +138,8 @@ export const t = {
     reviewOutdated: 'O código mudou depois da revisão',
     reviewChangesRequested: 'A revisão pediu ajustes',
     scheduled: (when: string) => `Subida marcada para ${when}`,
+    aiReviewing: 'A IA está revisando o pull request',
+    aiReviewBlocked: 'A revisão da IA segurou o pull request',
     prOpen: 'Pull Request aberto, esperando aprovação',
     waitingPipeline: 'Pull Request aprovado. Falta rodar a pipeline',
     pipelineRunning: 'Pipeline rodando',
@@ -151,6 +155,8 @@ export const t = {
   promotionStatus: {
     'not-started': 'Ainda não subiu',
     scheduled: 'Marcada',
+    reviewing: 'IA revisando',
+    'review-blocked': 'Segurado pela IA',
     'pr-open': 'PR aberto',
     'waiting-pipeline': 'Falta rodar a pipeline',
     'pipeline-running': 'Pipeline rodando',
@@ -574,6 +580,8 @@ export const t = {
     },
     whatHappens: 'O que vai acontecer',
     pullRequests: (count: number) => plural(count, 'Abro 1 Pull Request:', `Abro ${count} Pull Requests:`),
+    aiReview: (holds: boolean) =>
+      `Antes de juntar, a IA revisa o que eles mudam e comenta no pull request.${holds ? ' Se ela achar um problema sério, o pull request espera você decidir.' : ''}`,
     cardUpdate: 'Atualizo o card com este comentário:',
     cardComment: (environment: string) =>
       `Subida para ${environment} solicitada. Assim que o Pull Request for aprovado, a publicação é feita e eu aviso por aqui.`,
@@ -739,6 +747,7 @@ export const t = {
       release: (name: string, picked: number, leftOut: number) =>
         `Montou ${name} só com os commits das tarefas (${plural(picked, '1 commit', `${picked} commits`)})${leftOut > 0 ? `; ${plural(leftOut, '1 de outra tarefa ficou', `${leftOut} de outras tarefas ficaram`)} de fora` : ''}.`,
       releaseConflict: (name: string) => `Parou ${name}: um commit não entra limpo sobre produção.`,
+      reviewed: (title: string, verdict: string) => `Revisou o pull request de “${title}”: ${verdict.toLowerCase()}.`,
     },
     names: {
       organizer: 'Organizador',
@@ -1127,6 +1136,7 @@ export const t = {
       AZURE_DEVOPS_PAT: 'Token pessoal do Azure DevOps',
       PASTA_REPOSITORIOS: 'Pasta dos repositórios',
       IA_PROVEDOR: 'Qual IA usar',
+      REVISAO_IA: 'Revisão da IA antes de subir',
       AWS_REGION: 'Região da AWS',
       AWS_PROFILE: 'Perfil da AWS',
       AWS_BEARER_TOKEN_BEDROCK: 'Chave do Bedrock',
@@ -1156,6 +1166,8 @@ export const t = {
       PASTA_REPOSITORIOS: 'Onde você clona os repositórios. Sem ela, o app procura nos lugares de costume.',
       IA_PROVEDOR:
         '"auto" usa a IA que estiver conectada (o Copilot primeiro); "copilot" ou "bedrock" fixam uma delas quando as duas estão conectadas.',
+      REVISAO_IA:
+        'Antes de um pull request de subida juntar, a IA lê o que ele muda e comenta no Azure DevOps. "bloquear" segura o pull request quando ela acha um problema sério (você decide se sobe mesmo assim); "avisar" só comenta; "desligada" não revisa.',
       AWS_REGION: 'A região do Bedrock da empresa, como us-east-1 ou sa-east-1.',
       AWS_PROFILE: 'Um perfil do AWS CLI (~/.aws/config), inclusive de login único. Vazio: as variáveis do sistema ou o perfil padrão.',
       AWS_BEARER_TOKEN_BEDROCK: 'Uma chave de API do Bedrock. Vale antes do perfil e das chaves de acesso.',
@@ -1339,6 +1351,57 @@ export const t = {
       abandoned: (environment: string) => `O pull request para ${environment} foi abandonado.`,
       clientApproved: 'O cliente aprovou em homologação.',
       clientRejected: 'O cliente pediu ajustes em homologação.',
+    },
+  },
+
+  /** A revisão da IA do pull request de uma subida, antes de ele juntar. */
+  prReview: {
+    title: 'Revisão da IA do pull request',
+    intro: 'Antes de juntar, a IA lê o que o pull request muda e comenta no Azure DevOps.',
+    commentTitle: 'Revisão da IA',
+    verdict: {
+      approve: 'Pode subir',
+      attention: 'Pontos de atenção',
+      blocking: 'Segura a subida',
+    } satisfies Record<AiReviewVerdict, string>,
+    severity: {
+      blocker: 'Bloqueia',
+      warning: 'Atenção',
+      suggestion: 'Sugestão',
+    } satisfies Record<AiReviewSeverity, string>,
+    findingsTitle: 'O que a IA achou',
+    noFindings: 'Nada a apontar.',
+    commentFooter: (environment: string, model: string | undefined, holds: boolean) =>
+      `Revisado pelo mharness${model ? ` (${model})` : ''} antes da subida para ${environment}. ${
+        holds ? 'O pull request não junta sozinho até alguém decidir.' : 'O pull request junta sozinho quando as regras do repositório deixarem.'
+      } A IA pode errar: confira antes de aprovar.`,
+    overrideComment: (who: string) => `${who} decidiu subir mesmo assim. O pull request vai juntar sozinho quando as regras do repositório deixarem.`,
+    who: 'O desenvolvedor da tarefa',
+    to: (environment: string) => `Subida para ${environment}`,
+    running: 'A IA está lendo a mudança…',
+    preparing: 'Trazendo as branches do servidor…',
+    files: (count: number) => plural(count, '1 arquivo mudou', `${count} arquivos mudaram`),
+    counts: (blockers: number, warnings: number, suggestions: number) =>
+      [blockers > 0 ? plural(blockers, '1 bloqueia', `${blockers} bloqueiam`) : '', warnings > 0 ? plural(warnings, '1 de atenção', `${warnings} de atenção`) : '', suggestions > 0 ? plural(suggestions, '1 sugestão', `${suggestions} sugestões`) : '']
+        .filter(Boolean)
+        .join(' · '),
+    held: 'O pull request está aberto, mas não junta sozinho. Corrija na branch da tarefa e peça a revisão de novo, ou suba mesmo assim.',
+    overridden: 'Você mandou subir mesmo assim.',
+    failed: 'A revisão não rodou; o pull request segue sem ela.',
+    stopped: 'A revisão parou antes de terminar.',
+    replaced: 'Esta revisão foi substituída por uma mais nova, logo abaixo.',
+    goAnyway: 'Subir mesmo assim',
+    reviewAgain: 'Revisar de novo',
+    wentAnyway: 'O pull request vai juntar sozinho.',
+    reviewingAgain: 'A IA está revisando de novo.',
+    openPr: (repository: string) => `Abrir o pull request de ${repository}`,
+    history: {
+      started: (environment: string) => `Pull request para ${environment} aberto; a IA está revisando antes de juntar.`,
+      approved: (environment: string) => `A IA revisou o pull request para ${environment}: pode subir. Ele junta sozinho quando aprovado.`,
+      attention: (environment: string) => `A IA revisou o pull request para ${environment} e deixou pontos de atenção. Ele junta sozinho quando aprovado.`,
+      blocked: (environment: string) => `A IA achou um problema sério no pull request para ${environment}: ele não junta sozinho.`,
+      failed: (environment: string) => `A revisão da IA do pull request para ${environment} não rodou; ele junta sozinho quando aprovado.`,
+      overridden: (environment: string) => `Você mandou subir para ${environment} mesmo com o que a IA achou.`,
     },
   },
 

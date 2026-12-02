@@ -251,6 +251,10 @@ export interface HarnessApi {
   undoCardMove(taskId: string): Promise<void>;
   requestReview(taskId: string): Promise<void>;
   promote(input: PromoteInput): Promise<void>;
+  /** A revisão da IA segurou o pull request de uma subida: a pessoa manda subir mesmo assim, e ele junta sozinho. */
+  promoteAnyway(taskId: string, environment: EnvironmentId): Promise<void>;
+  /** A IA revisa de novo o pull request de uma subida (depois de uma correção na branch da tarefa). */
+  reviewPromotionAgain(taskId: string, environment: EnvironmentId): Promise<void>;
   /** Pede ao agente redator o roteiro de teste do cliente e o marca como enviado. */
   sendTestScript(taskId: string): Promise<void>;
   recordClientValidation(taskId: string, result: 'approved' | 'rejected'): Promise<void>;

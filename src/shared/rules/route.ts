@@ -15,6 +15,8 @@ export type RouteDetail =
   | { kind: 'review-outdated' }
   | { kind: 'review-changes-requested' }
   | { kind: 'scheduled'; at: string }
+  | { kind: 'ai-reviewing' }
+  | { kind: 'ai-review-blocked' }
   | { kind: 'pr-open' }
   | { kind: 'waiting-pipeline' }
   | { kind: 'pipeline-running' }
@@ -69,6 +71,10 @@ function environmentStep(task: Task, environment: EnvironmentId): RouteStep {
       return promotion.scheduledFor
         ? { id: environment, state: 'pending', detail: { kind: 'scheduled', at: promotion.scheduledFor } }
         : { id: environment, state: 'pending' };
+    case 'reviewing':
+      return { id: environment, state: 'current', detail: { kind: 'ai-reviewing' } };
+    case 'review-blocked':
+      return { id: environment, state: 'problem', detail: { kind: 'ai-review-blocked' } };
     case 'pr-open':
       return { id: environment, state: 'current', detail: { kind: 'pr-open' } };
     case 'waiting-pipeline':

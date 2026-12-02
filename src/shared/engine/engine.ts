@@ -380,6 +380,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     },
     sendTestScript: refuse('sendTestScript'),
     recordClientValidation: promotion.recordClientValidation,
+    promoteAnyway: promotion.promoteAnyway,
+    reviewPromotionAgain: promotion.reviewPromotionAgain,
     recordConsent: release.recordConsent,
     createRelease: release.createRelease,
     cancelRelease: release.cancelRelease,

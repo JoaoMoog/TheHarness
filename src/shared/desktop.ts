@@ -38,6 +38,8 @@ const LISTED_METHODS = [
   'promote',
   'sendTestScript',
   'recordClientValidation',
+  'promoteAnyway',
+  'reviewPromotionAgain',
   'recordConsent',
   'createRelease',
   'cancelRelease',

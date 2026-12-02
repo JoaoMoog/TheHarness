@@ -339,6 +339,12 @@ test.describe('subidas', () => {
     await dialog.getByRole('button', { name: 'Abrir Pull Request' }).click();
     await expect(page.getByRole('status')).toContainText('Pull Request para Homologação aberto.');
     await expect(page.getByRole('list', { name: 'Caminho até produção' })).toContainText('Pull Request aberto, esperando aprovação');
+
+    // A IA revisou o pull request antes de juntar: o que ela achou fica na tarefa, com o link do pull request.
+    const review = page.getByRole('region', { name: 'Revisão da IA do pull request' });
+    await expect(review.getByRole('heading', { name: /Subida para Homologação/ })).toContainText('Pontos de atenção');
+    await expect(review.getByRole('list', { name: 'O que a IA achou' })).toContainText('Um desconto maior que o valor deixa o total negativo');
+    await expect(review.getByRole('button', { name: 'Revisar de novo' })).toBeVisible();
   });
 
   test('em vez disso, uma subida pode ser marcada para depois', async ({ page }) => {

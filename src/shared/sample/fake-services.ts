@@ -10,6 +10,7 @@ import type {
   OrganizeInput,
   PrevalidationAnswer,
   PrevalidationInput,
+  ReviewAnswer,
   Services,
   VoiceService,
 } from '../engine/services';
@@ -38,6 +39,8 @@ export interface FakeServicesOptions {
   fixChangesNothing?: boolean;
   /** O que os pull requests de mentira dizem quando conferidos (o padrão: juntados). */
   pullRequestStatus?: 'active' | 'completed' | 'abandoned';
+  /** O que a revisão da IA de mentira diz de um pull request (o padrão: pode subir). */
+  reviewVerdict?: 'approve' | 'attention' | 'blocking';
   /** A execução de pipeline de mentira falha. */
   pipelineFails?: boolean;
   /** A branch de release de mentira tem um conflito no primeiro commit desta tarefa. */
@@ -170,6 +173,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
   const folder = options.folder ?? 'D:\\projetos';
   const notCloned = new Set(options.notCloned ?? []);
   const pullRequests = new Map<string, number>();
+  let threads = 0;
   /** As pastas das correções de mentira e o que a IA de mentira "mudou" em cada uma. */
   const worktrees = new Map<string, string[]>();
   /** As execuções de pipeline de mentira: o que foi pulado e quantas vezes foram conferidas. */
@@ -345,6 +349,16 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         pullRequests.set(key, id);
         return { id, url: `https://dev.azure.com/${org}/${encodeURIComponent(project)}/_git/${repository}/pullrequest/${id}` };
       },
+      async setAutoComplete() {
+        await abortable(delay / 4);
+      },
+      async abandonPullRequest() {
+        await abortable(delay / 4);
+      },
+      async pullRequestThread(_org, _project, _repository, _pullRequestId, input) {
+        await abortable(delay / 4);
+        return input.threadId ?? 7000 + ++threads;
+      },
       async saveComment(_org, _project, id, text, commentId) {
         await abortable(delay / 3);
         const list = comments.get(id) ?? [];
@@ -391,6 +405,16 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         await abortable(delay * 0.6, signal);
         if (options.fail?.fix === 'push-failed') throw new FixError('push-failed', 'pretend failure');
         return { changedFiles: worktrees.get(worktree) ?? [] };
+      },
+      async reviewCheckout({ path, source, signal }) {
+        await abortable(delay * 0.5, signal);
+        if (options.fail?.fix === 'git-missing' || options.fail?.fix === 'no-base') throw new FixError(options.fail.fix, 'pretend failure');
+        return {
+          worktree: `${path}-review-${source.replace(/[^\w.-]+/g, '-')}`,
+          files: ['src/Pedidos/Validacao.cs', 'tests/Pedidos/ValidacaoTests.cs'],
+          diff: '--- a/src/Pedidos/Validacao.cs\n+++ b/src/Pedidos/Validacao.cs\n@@ -40,3 +40,3 @@\n-    if (valor < minimo)\n+    if (valor - desconto < minimo)\n',
+          truncated: false,
+        };
       },
       async buildRelease({ tasks, hml, signal }) {
         await abortable(delay, signal);
@@ -492,6 +516,28 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           model: input.model,
         };
       },
+      async reviewChanges(input, progress, signal) {
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        for (const repository of input.repositories) {
+          progress(`Lendo ${repository.name}/${repository.files[0] ?? 'src'}…`);
+          await abortable(delay * 0.5, signal);
+        }
+        const first = input.repositories[0]?.name;
+        const verdict = options.reviewVerdict ?? 'approve';
+        const findings: ReviewAnswer['findings'] =
+          verdict === 'blocking'
+            ? [{ severity: 'blocker', repository: first, path: 'src/Pedidos/Validacao.cs', line: 41, text: 'Um desconto maior que o valor deixa o total negativo e passa pela conferência.' }]
+            : verdict === 'attention'
+              ? [{ severity: 'warning', repository: first, path: 'src/Pedidos/Validacao.cs', line: 41, text: 'Falta um teste para o desconto igual ao valor.' }]
+              : [];
+        return {
+          verdict,
+          summary: `A mudança faz o que "${input.task.title}" pede: a conferência do valor considera o desconto.`,
+          findings,
+          credits: 2.1,
+          model: input.model,
+        };
+      },
       async signOut() {},
     },
     localAi: pretendLocalAi(delay, options.localAi),
@@ -530,6 +576,7 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
   const prevalidate = copilot.prevalidate.bind(copilot);
   const reproduce = copilot.reproduce!.bind(copilot);
   const fix = copilot.fix!.bind(copilot);
+  const reviewChanges = copilot.reviewChanges!.bind(copilot);
   return {
     async signIn({ step, signal }) {
       step({ kind: 'starting' });
@@ -561,6 +608,10 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
     async fix(input, progress, signal) {
       failing();
       return fix(input, progress, signal);
+    },
+    async reviewChanges(input, progress, signal) {
+      failing();
+      return reviewChanges(input, progress, signal);
     },
     async signOut() {},
   };
