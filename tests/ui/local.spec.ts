@@ -23,7 +23,7 @@ async function note(page: Page, text: string): Promise<void> {
 test.describe('o app sem nada conectado', () => {
   test('abre vazio, como o app da própria pessoa, e só oferece o que funciona neste computador', async ({ page }) => {
     await page.goto(LOCAL);
-    await expect(page.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
 
     // Nenhum dado inventado, e nenhum aviso dizendo que há.
     await expect(page.getByText('Dados de exemplo')).toHaveCount(0);
@@ -32,10 +32,10 @@ test.describe('o app sem nada conectado', () => {
 
     // Lugares que precisam de conexão não estão no menu, e os endereços deles levam ao início.
     const menu = page.getByRole('navigation', { name: 'Lugares do app' });
-    await expect(menu.getByRole('link')).toHaveText(['Visão geral', 'Tarefas', 'Caixa de entrada', 'Conexões', 'Ajustes']);
+    await expect(menu.getByRole('link')).toHaveText(['Hoje', 'Conexões', 'Ajustes']);
     await page.goto(`${LOCAL}#subidas`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
-    await expect(page).toHaveURL(/#visao-geral$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
+    await expect(page).toHaveURL(/#hoje$/);
 
     // Nada pergunta sobre sistemas enquanto não houver nenhum.
     await expect(page.getByLabel('Mostrar tarefas de')).toHaveCount(0);
@@ -46,13 +46,13 @@ test.describe('o app sem nada conectado', () => {
     await page.goto(LOCAL);
     await note(page, 'No extrato em PDF, o total precisa vir em negrito.');
     await note(page, 'E a data de emissão no rodapé.');
-    await page.getByRole('link', { name: '2 pedidos esperando virar tarefa' }).click();
+    // Os pedidos ficam na coluna Pedidos do quadro, na mesma tela.
 
     // Nada aqui oferece a IA: não há nenhuma conectada.
     await expect(page.getByText(/créditos/)).toHaveCount(0);
 
     // O primeiro pedido vira tarefa na hora, escrita com regras simples: nenhuma janela pergunta nada.
-    await page.getByRole('listitem').filter({ hasText: 'total precisa vir em negrito' }).getByRole('button', { name: 'Virar tarefa' }).click();
+    await page.getByRole('region', { name: 'Pedidos' }).getByRole('listitem').filter({ hasText: 'total precisa vir em negrito' }).getByRole('button', { name: 'Virar tarefa' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
     await expect(notice).toContainText('Tarefa criada: No extrato em PDF, o total precisa vir em negrito');
@@ -61,16 +61,15 @@ test.describe('o app sem nada conectado', () => {
     // O segundo é pendência dessa tarefa.
     await page.getByRole('button', { name: 'É pendência de…' }).click();
     await page.getByRole('dialog', { name: 'É pendência de qual tarefa?' }).getByRole('button').filter({ hasText: 'total precisa vir em negrito' }).click();
-    await expect(page.getByRole('heading', { level: 2, name: 'Nenhum pedido esperando' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Pedidos' })).toContainText('Nada esperando');
 
     // Começada pelo quadro: sem nada conectado, nenhuma janela pergunta sobre repositórios.
-    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Tarefas' }).click();
     await page.getByRole('button', { name: 'Começar: No extrato em PDF, o total precisa vir em negrito' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('status').getByText('Tarefa iniciada.')).toBeVisible();
 
     // O quadro tem as duas colunas em que uma tarefa pode estar sem pipelines, e o card diz o que está pendente.
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['A fazer', 'Fazendo']);
+    await expect(page.locator('section[aria-labelledby^="column-"] h2')).toHaveText(['Pedidos', 'A fazer', 'Fazendo']);
     const card = page.getByRole('article').filter({ hasText: 'total precisa vir em negrito' });
     await expect(card).toContainText('1 pendência');
     await expect(card.getByRole('button', { name: /^Concluir/ })).toBeVisible();
@@ -93,7 +92,7 @@ test.describe('o app sem nada conectado', () => {
 
     // E desfeito, se foi engano.
     await progress.getByText('Fazendo', { exact: true }).click();
-    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Visão geral' }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Hoje' }).click();
     await expect(section(page, 'Fazendo').getByRole('heading', { level: 3 })).toHaveText(['No extrato em PDF, o total precisa vir em negrito']);
     await expect(section(page, 'Pendências').getByRole('checkbox', { name: 'E a data de emissão no rodapé.' })).toBeVisible();
   });
@@ -101,11 +100,9 @@ test.describe('o app sem nada conectado', () => {
   test('uma tarefa esperando no quadro começa e termina com um clique cada', async ({ page }) => {
     await page.goto(LOCAL);
     await note(page, 'Trocar o texto do botão de pagar.');
-    await page.getByRole('main').getByRole('link', { name: '1 pedido esperando virar tarefa' }).click();
-    await page.getByRole('button', { name: 'Virar tarefa' }).last().click();
-    await expect(page.getByRole('heading', { level: 2, name: 'Nenhum pedido esperando' })).toBeVisible();
+    await page.getByRole('region', { name: 'Pedidos' }).getByRole('button', { name: 'Virar tarefa' }).click();
+    await expect(page.getByRole('region', { name: 'Pedidos' })).toContainText('Nada esperando');
 
-    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Tarefas' }).click();
     const todo = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'A fazer' }) });
     const doing = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Fazendo' }) });
     await todo.getByRole('button', { name: 'Começar: Trocar o texto do botão de pagar' }).click();

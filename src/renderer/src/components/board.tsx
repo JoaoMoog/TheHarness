@@ -1,16 +1,19 @@
-import { CalendarClock, ChevronRight, Flag, Inbox, ListChecks, RefreshCw } from 'lucide-react';
-import { useState } from 'react';
+import { CalendarClock, Flag, ListChecks, RefreshCw } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { Task, TaskStage } from '@shared/domain';
-import { dueInfo, timeAgo } from '@shared/format/dates';
+import type { InboxItem, Task, TaskStage } from '@shared/domain';
+import { dueInfo } from '@shared/format/dates';
 import type { DueInfo } from '@shared/format/dates';
 import { boardStages } from '@shared/rules/features';
 import { byUrgency } from '@shared/rules/order';
+import { buildOverview } from '@shared/rules/overview';
 import { openPendingCount } from '@shared/rules/pending';
 import { taskRoute } from '@shared/routes';
 import { RouteDots, whereItIs } from '@/components/journey';
-import { Avatar, Button, Code, Pill, ScreenHeader, Tag, ToneIcon, cx } from '@/components/kit';
+import { attentionLine, attentionTone, showsOnCard } from '@/components/attention';
+import { Avatar, Button, Code, Pill, Tag, ToneIcon, cx } from '@/components/kit';
 import type { Tone } from '@/components/kit';
+import { RequestCard } from '@/components/requests';
 import { useApp, useStartTask, useSystemFilter } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
@@ -57,7 +60,12 @@ function Requester({ name }: { name: string }): ReactNode {
   );
 }
 
-function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem: boolean }): ReactNode {
+interface Alert {
+  reason: string;
+  tone: Tone;
+}
+
+function TaskCard({ task, now, showSystem, alerts }: { task: Task; now: Date; showSystem: boolean; alerts: Alert[] }): ReactNode {
   const { snapshot, features, notify } = useApp();
   const start = useStartTask();
   const system = snapshot.systems.find((candidate) => candidate.id === task.systemId);
@@ -109,6 +117,18 @@ function TaskCard({ task, now, showSystem }: { task: Task; now: Date; showSystem
         <p className="line-clamp-3 text-caption leading-snug text-muted-foreground">“{task.stoppedAt.note}”</p>
       ) : null}
 
+      {/* O que precisa da pessoa nesta tarefa, no próprio cartão, por inteiro: a coluna é estreita para uma etiqueta. */}
+      {alerts.length > 0 ? (
+        <ul className="flex flex-col gap-1">
+          {alerts.map((alert) => (
+            <li key={alert.reason} className="flex items-start gap-1.5 text-caption leading-snug">
+              <ToneIcon tone={alert.tone} className="mt-px size-3.5 shrink-0" />
+              <span>{alert.reason}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
       {task.priority === 1 || task.dueOn || pending > 0 ? (
         <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
           {task.priority === 1 ? <UrgentMark /> : null}
@@ -148,41 +168,39 @@ const STAGE_DOT: Record<Exclude<TaskStage, 'done'>, string> = {
 };
 
 function Column({
-  stage,
-  tasks,
-  now,
-  showSystem,
+  id,
+  title,
+  dot,
+  count,
   note,
+  empty,
+  children,
   footer,
 }: {
-  stage: Exclude<TaskStage, 'done'>;
-  tasks: Task[];
-  now: Date;
-  showSystem: boolean;
+  id: string;
+  title: string;
+  dot: string;
+  count: number;
   note?: ReactNode;
+  empty: string;
+  children: ReactNode[];
   footer?: ReactNode;
 }): ReactNode {
-  const headingId = `column-${stage}`;
+  const headingId = `column-${id}`;
   return (
     <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-muted/60 p-3">
       <header className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 px-1">
-        <span aria-hidden className={cx('size-2.5 shrink-0 rounded-full', STAGE_DOT[stage])} />
+        <span aria-hidden className={cx('size-2.5 shrink-0 rounded-full', dot)} />
         <h2 id={headingId} className="font-heading text-[0.9375rem] font-semibold">
-          {t.stage[stage]}
+          {title}
         </h2>
-        <span className="inline-grid h-5 min-w-5 place-items-center rounded-md bg-card px-1.5 text-xs font-semibold text-muted-foreground tabular-nums">{tasks.length}</span>
+        <span className="inline-grid h-5 min-w-5 place-items-center rounded-md bg-card px-1.5 text-xs font-semibold text-muted-foreground tabular-nums">{count}</span>
         {note}
       </header>
-      {tasks.length === 0 ? (
-        <p className="px-1 pb-1 text-sm text-muted-foreground">{t.tasks.emptyColumn}</p>
+      {children.length === 0 ? (
+        <p className="px-1 pb-1 text-sm text-muted-foreground">{empty}</p>
       ) : (
-        <ul className="flex flex-col gap-2.5">
-          {tasks.map((task) => (
-            <li key={task.id}>
-              <TaskCard task={task} now={now} showSystem={showSystem} />
-            </li>
-          ))}
-        </ul>
+        <ul className="flex flex-col gap-2.5">{children}</ul>
       )}
       {footer}
     </section>
@@ -190,7 +208,7 @@ function Column({
 }
 
 /** "Atualizar cards": lê agora os cards da pessoa no Azure, em vez de esperar a próxima verificação. */
-function RefreshCards(): ReactNode {
+export function RefreshCards(): ReactNode {
   const { api, notify } = useApp();
   const [busy, setBusy] = useState(false);
 
@@ -215,11 +233,15 @@ function RefreshCards(): ReactNode {
   );
 }
 
-export function TasksScreen(): ReactNode {
+/**
+ * O caminho inteiro do trabalho, numa linha: os pedidos que ainda não viraram
+ * tarefa, e as tarefas de "A fazer" até "Pronta". Cada cartão mostra o que
+ * precisa da pessoa nele.
+ */
+export function Board(): ReactNode {
   const { snapshot, features, now, systemId } = useApp();
   const inSystem = useSystemFilter();
   const tasks = snapshot.tasks.filter((task) => inSystem(task.systemId));
-  const open = tasks.filter((task) => task.stage !== 'done');
   const limit = snapshot.settings.maxTasksInProgress;
   const stages = boardStages(features);
   // Uma tarefa em algum ponto do caminho da subida, vista enquanto esse caminho não pode ser mostrado, ainda está sendo feita.
@@ -228,61 +250,66 @@ export function TasksScreen(): ReactNode {
   const inStage = (stage: TaskStage): Task[] => tasks.filter((task) => columnOf(task) === stage).sort(byUrgency);
   const doing = inStage('doing');
   const done = inStage('done');
-  const requests = snapshot.inbox.filter((item) => item.systemId === undefined || inSystem(item.systemId)).length;
-  const readAt = snapshot.connections.find((connection) => connection.id === 'azure')?.cardsReadAt;
+  const requests: InboxItem[] = snapshot.inbox.filter((item) => item.systemId === undefined || inSystem(item.systemId));
+
+  const alerts = useMemo(() => {
+    const byTask = new Map<string, Alert[]>();
+    for (const item of buildOverview(snapshot, now, systemId).attention) {
+      if (item.kind === 'pipeline-failed' || !showsOnCard(item)) continue;
+      const line = attentionLine(item, snapshot, now);
+      if (!line) continue;
+      byTask.set(item.taskId, [...(byTask.get(item.taskId) ?? []), { reason: line.reason, tone: attentionTone(item) }]);
+    }
+    return byTask;
+  }, [snapshot, now, systemId]);
 
   return (
     <>
-      <ScreenHeader
-        title={t.tasks.title}
-        intro={
-          <>
-            {t.tasks.count(open.length)}
-            {/* Quando os cards foram lidos do Azure pela última vez, onde há cards. */}
-            {features.cards && readAt ? <span className="block text-caption">{t.cards.checked(timeAgo(readAt, now))}</span> : null}
-          </>
-        }
-        actions={features.cards ? <RefreshCards /> : undefined}
-      />
-      <div className={cx('grid items-start gap-4 md:grid-cols-2', stages.length > 2 && 'xl:grid-cols-4')}>
-        {stages.map((stage) => (
-          <Column
-            key={stage}
-            stage={stage}
-            tasks={stage === 'doing' ? doing : inStage(stage)}
-            now={now}
-            showSystem={systemId === null}
-            note={
-              stage === 'doing' && doing.length > limit ? (
-                <span className="inline-flex items-center gap-1 text-caption text-muted-foreground">
-                  <ToneIcon tone="warn" className="size-3.5" />
-                  {t.overview.overLimit(limit)}
-                </span>
-              ) : undefined
-            }
-            footer={
-              // O que ainda é um pedido solto é a próxima coisa a cair nesta coluna.
-              stage === 'todo' && requests > 0 ? (
-                <a
-                  href={hrefFor({ screen: 'inbox' })}
-                  className="flex items-center gap-2 rounded-md border border-dashed border-border-strong px-3.5 py-2.5 text-sm text-muted-foreground hover:border-input hover:text-foreground"
-                >
-                  <Inbox aria-hidden className="size-4 shrink-0" />
-                  <span className="min-w-0 flex-1">{t.tasks.inboxWaiting(requests)}</span>
-                  <ChevronRight aria-hidden className="size-4 shrink-0" />
-                </a>
-              ) : undefined
-            }
-          />
-        ))}
+      <div className={cx('grid items-start gap-4 md:grid-cols-2', stages.length > 2 ? 'xl:grid-cols-5' : 'xl:grid-cols-3')}>
+        <Column id="requests" title={t.inbox.title} dot="border-[1.5px] border-dashed border-input" count={requests.length} empty={t.inbox.empty}>
+          {requests.map((item) => (
+            <li key={item.id}>
+              <RequestCard item={item} compact />
+            </li>
+          ))}
+        </Column>
+        {stages.map((stage) => {
+          const list = stage === 'doing' ? doing : inStage(stage);
+          return (
+            <Column
+              key={stage}
+              id={stage}
+              title={t.stage[stage]}
+              dot={STAGE_DOT[stage]}
+              count={list.length}
+              empty={t.tasks.emptyColumn}
+              note={
+                stage === 'doing' && doing.length > limit ? (
+                  <span className="inline-flex items-center gap-1 text-caption text-muted-foreground">
+                    <ToneIcon tone="warn" className="size-3.5" />
+                    {t.overview.overLimit(limit)}
+                  </span>
+                ) : undefined
+              }
+            >
+              {list.map((task) => (
+                <li key={task.id}>
+                  <TaskCard task={task} now={now} showSystem={systemId === null} alerts={alerts.get(task.id) ?? []} />
+                </li>
+              ))}
+            </Column>
+          );
+        })}
       </div>
 
       {done.length > 0 ? (
-        <section aria-labelledby="column-done" className="flex flex-col gap-3">
-          <h2 id="column-done" className="text-[0.9375rem] font-semibold">
-            {t.stage.done} <span className="font-normal text-muted-foreground">{done.length}</span>
-          </h2>
-          <ul className="flex flex-col divide-y divide-border rounded-lg border border-border bg-card">
+        <details className="group flex flex-col gap-3">
+          <summary className="cursor-pointer text-[0.9375rem] font-semibold">
+            <h2 id="column-done" className="inline">
+              {t.stage.done} <span className="font-normal text-muted-foreground">{done.length}</span>
+            </h2>
+          </summary>
+          <ul className="mt-3 flex flex-col divide-y divide-border rounded-lg border border-border bg-card">
             {done.map((task) => (
               <li key={task.id}>
                 <a
@@ -298,7 +325,7 @@ export function TasksScreen(): ReactNode {
               </li>
             ))}
           </ul>
-        </section>
+        </details>
       ) : null}
     </>
   );

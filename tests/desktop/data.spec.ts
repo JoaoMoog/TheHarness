@@ -25,7 +25,7 @@ test('o que foi anotado continua lá depois de fechar e abrir o app de novo', as
   let window = launched.window;
 
   // O app da própria pessoa: vazio, e nada inventado.
-  await expect(window.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
+  await expect(window.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
   await expect(window.getByText('Dados de exemplo')).toHaveCount(0);
   await expect(window.getByText('Nada precisando de você agora.')).toBeVisible();
 
@@ -43,7 +43,7 @@ test('o que foi anotado continua lá depois de fechar e abrir o app de novo', as
   await window.getByRole('button', { name: 'Virar tarefa' }).last().click();
   await expect(window.getByRole('heading', { level: 2, name: 'Nenhum pedido esperando' })).toBeVisible();
   await window.evaluate(() => {
-    location.hash = '#tarefas';
+    location.hash = '#hoje';
   });
   await window.getByRole('button', { name: 'Começar: No extrato em PDF, o total precisa vir em negrito' }).click();
   await window.getByRole('article').getByRole('link').click();

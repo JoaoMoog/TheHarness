@@ -41,6 +41,7 @@ O app está sendo feito em rodadas pequenas, cada uma para você testar.
 | 14 · mharness (0.13.0) | Novo nome. AWS Bedrock ao lado do Copilot; clonar repositórios do Azure; agentes "Validar com IA" e "Pode iniciar"; subida para dev e homologação; Subida para produção só com os commits das tarefas; voz do Polly. Instalador publicado em Releases, pronto para ser assinado | para testar |
 | 15 · Subida agendada (0.14.0) | A Subida para produção agendada é montada na hora em que você agenda (conflito aparece já) e entregue a uma pipeline "mharness-agendador" no Azure DevOps, que espera a hora sem ocupar agente, libera o pull request e roda a pipeline de produção, com o mharness fechado. Mudar horário, Subir agora e Cancelar; hora de Brasília; até 29 dias à frente. Congelamento de produção em Ajustes (dias da semana, fim de mês, datas e feriados nacionais), com motivo escrito para subir mesmo assim. Sem o agendador, o próprio app sobe na hora (fica aberto, computador acordado, nada sobe se a hora passar) | para testar |
 | 16 · Login da Microsoft no Azure DevOps (0.14.1) | O Azure DevOps entra com a conta Microsoft da própria pessoa, pelo navegador, com as permissões dela, como a extensão do Azure: sem token pessoal (PAT) e sem Azure CLI. O login fica cifrado e é renovado sozinho; o git usa o mesmo login para clonar e enviar | para testar |
+| 17 · Hoje (0.15.0) | Visão geral, Tarefas e Caixa de entrada viram uma tela só, **Hoje**: a tarefa atual e anotar pedido no alto, "Precisa de você" e pendências logo abaixo, e o quadro com a coluna **Pedidos** antes de "A fazer". O que precisa de você numa tarefa aparece no próprio cartão. Links antigos abrem a Hoje | para testar |
 | Depois | VS Code | a fazer |
 
 O app instalado trabalha com **os seus dados**, guardados no seu computador. Ele
@@ -104,9 +105,9 @@ Se a sua empresa bloquear o instalador, dá para abrir pelo código (veja abaixo
 | Para | Faça |
 |---|---|
 | Guardar uma mensagem do Teams | Copie a mensagem no Teams e cole com `Ctrl + Alt + A` (de qualquer janela) ou na caixa da primeira tela. Colar uma mensagem copiada do Teams já diz quem pediu. Ou conte no **Check-in**. |
-| Transformar em pendência | Na Caixa de entrada, **É pendência de…**, ou no aviso do canto (com o Automático ligado), clique na tarefa. Dá para desfazer ali mesmo. |
-| Criar uma tarefa | **Virar tarefa**: no aviso, na Caixa de entrada ou ao anotar. Um clique, sem formulário: a IA escreve a tarefa (ou regras simples, sem IA). Com o **Automático** ligado, nem isso. |
-| Corrigir uma tarefa | Na própria tarefa, **Corrigir**. Se nunca foi tarefa, **Não era tarefa** devolve o pedido à Caixa de entrada. |
+| Transformar em pendência | Na coluna Pedidos da tela Hoje, **É pendência de…**, ou no aviso do canto (com o Automático ligado), clique na tarefa. Dá para desfazer ali mesmo. |
+| Criar uma tarefa | **Virar tarefa**: no aviso, na coluna Pedidos ou ao anotar. Um clique, sem formulário: a IA escreve a tarefa (ou regras simples, sem IA). Com o **Automático** ligado, nem isso. |
+| Corrigir uma tarefa | Na própria tarefa, **Corrigir**. Se nunca foi tarefa, **Não era tarefa** devolve o pedido à coluna Pedidos. |
 | Dizer em que pé está | **Começar** e **Concluir** no quadro, ou "Andamento" dentro da tarefa. |
 | Contar o que tem de novo e não perder o fio | **Check-in** (no topo, no cartão "Agora", na bandeja ou `Ctrl + Alt + O`): você conta as tarefas que chegaram, o app cria cada uma e pergunta o que falta; depois pergunta onde você parou e o resto do dia. Responda falando ou digitando. Na tarefa, **Corrigir**. |
 

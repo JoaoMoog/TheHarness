@@ -37,7 +37,7 @@ import {
 import type { Tone } from '@/components/kit';
 import { useApp, useStartTask } from '@/lib/app';
 import { hrefFor, navigate } from '@/lib/router';
-import { DuePill, UrgentMark } from '@/screens/tasks';
+import { DuePill, UrgentMark } from '@/components/board';
 import { t } from '@/textos';
 import { ConcludeButton, FocusStrip } from '@/components/now';
 
@@ -558,7 +558,7 @@ function Origin({ task }: { task: Task }): ReactNode {
 
   async function notATask(): Promise<void> {
     await api.undoTask(task.id);
-    navigate({ screen: 'inbox' });
+    navigate({ screen: 'overview' });
     notify(t.tasks.detail.backInInbox);
   }
 
@@ -709,7 +709,7 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
   }, [api, task?.id, arrived]);
 
   const back = (
-    <a href={hrefFor({ screen: 'tasks' })} className="text-sm font-medium text-primary hover:underline">
+    <a href={hrefFor({ screen: 'overview' })} className="text-sm font-medium text-primary hover:underline">
       ← {t.tasks.detail.back}
     </a>
   );

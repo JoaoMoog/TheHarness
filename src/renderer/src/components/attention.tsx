@@ -1,0 +1,68 @@
+import type { Snapshot } from '@shared/api';
+import { dayAndTime, whenWas } from '@shared/format/dates';
+import { parseLocalDate } from '@shared/rules/time';
+import type { AttentionItem } from '@shared/rules/overview';
+import { taskRoute } from '@shared/routes';
+import type { Route } from '@shared/routes';
+import type { Tone } from '@/components/kit';
+import { t } from '@/textos';
+
+/**
+ * O que um alerta diz numa linha: de quem é, o motivo e para onde leva. A faixa
+ * "Precisa de você" e as etiquetas dos cartões do quadro leem daqui.
+ */
+export function attentionLine(
+  item: AttentionItem,
+  snapshot: Snapshot,
+  now: Date,
+): { title: string; reason: string; to: Route } | null {
+  const a = t.overview.attention;
+  if (item.kind === 'pipeline-failed') {
+    const pipeline = snapshot.pipelines.find((candidate) => candidate.id === item.pipelineId);
+    return pipeline
+      ? { title: pipeline.name, reason: a.pipelineFailed, to: { screen: 'pipelines', pipelineId: pipeline.id } }
+      : null;
+  }
+  const task = snapshot.tasks.find((candidate) => candidate.id === item.taskId);
+  if (!task) return null;
+  const to = taskRoute(task);
+  switch (item.kind) {
+    case 'promotion-today': {
+      const time = dayAndTime(item.at, now).split(' ').at(-1) ?? '';
+      return { title: task.title, reason: a.promotionToday(t.environment[item.environment], time), to };
+    }
+    case 'overdue':
+      return { title: task.title, reason: a.overdue(task.dueOn ? whenWas(parseLocalDate(task.dueOn), now) : ''), to };
+    case 'due-soon':
+      return { title: task.title, reason: a.dueSoon(item.days), to };
+    case 'stalled':
+      return { title: task.title, reason: a.stalled(whenWas(new Date(task.lastActivityAt), now)), to };
+    case 'client-waiting':
+      return { title: task.title, reason: a.clientWaiting(item.days), to };
+    case 'client-rejected':
+      return { title: task.title, reason: a.clientRejected, to };
+    case 'review-outdated':
+      return { title: task.title, reason: a.reviewOutdated, to };
+    case 'mixed-changes':
+      return { title: task.title, reason: a.mixedChanges(item.count), to };
+    case 'new-card':
+      return { title: task.title, reason: a.newCard, to };
+    case 'prevalidation-questions':
+      return { title: task.title, reason: a.prevalidationQuestions(item.count, task.requestedBy), to };
+  }
+}
+
+const SEVERITY_TONE: Record<AttentionItem['severity'], Tone> = { danger: 'danger', today: 'info', warning: 'warn' };
+
+/** Atraso é algo para resolver, não um alarme: vermelho é para o que quebrou. */
+export function attentionTone(item: AttentionItem): Tone {
+  return item.kind === 'overdue' ? 'warn' : SEVERITY_TONE[item.severity];
+}
+
+/**
+ * Os alertas que o cartão do quadro mostra como etiqueta. O prazo e o card novo
+ * ficam de fora: o cartão já mostra os dois do seu jeito.
+ */
+export function showsOnCard(item: AttentionItem): boolean {
+  return item.kind !== 'overdue' && item.kind !== 'due-soon' && item.kind !== 'new-card' && item.kind !== 'pipeline-failed';
+}

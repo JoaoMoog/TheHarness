@@ -16,9 +16,7 @@ import type { Launched } from './app';
  */
 
 const SCREENS = [
-  { hash: 'visao-geral', title: 'Visão geral' },
-  { hash: 'tarefas', title: 'Tarefas' },
-  { hash: 'caixa-de-entrada', title: 'Caixa de entrada' },
+  { hash: 'hoje', title: 'Hoje' },
   { hash: 'cerebro', title: 'Cérebro' },
   { hash: 'conexoes', title: 'Conexões' },
   { hash: 'ajustes', title: 'Ajustes' },

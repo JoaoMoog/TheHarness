@@ -7,11 +7,10 @@ import { taskRef } from './rules/naming';
  */
 
 export type Route =
+  /** Hoje: a tarefa atual, o que precisa da pessoa, os pedidos e o quadro, numa tela só. */
   | { screen: 'overview' }
-  | { screen: 'tasks' }
   /** `ref` é o número do card quando a tarefa tem um; se não, o id da própria tarefa. */
   | { screen: 'task'; ref: string }
-  | { screen: 'inbox' }
   | { screen: 'promotions' }
   | { screen: 'environments' }
   | { screen: 'pipelines'; pipelineId?: string }
@@ -24,9 +23,7 @@ export type Route =
 export type ScreenId = Route['screen'];
 
 const NAMES = {
-  overview: 'visao-geral',
-  tasks: 'tarefas',
-  inbox: 'caixa-de-entrada',
+  overview: 'hoje',
   promotions: 'subidas',
   environments: 'ambientes',
   pipelines: 'pipelines',
@@ -36,6 +33,9 @@ const NAMES = {
   settings: 'ajustes',
   conversation: 'conversa',
 } as const;
+
+/** Endereços das telas que viraram a Hoje: um link antigo continua chegando lá. */
+const OLD_HOME = new Set(['visao-geral', 'tarefas', 'caixa-de-entrada']);
 
 const TASK_PREFIX = 'tarefa-';
 const PIPELINE_PREFIX = 'pipeline-';
@@ -53,13 +53,14 @@ export function parseHash(hash: string): Route {
 
   if (name.startsWith(TASK_PREFIX)) {
     const ref = name.slice(TASK_PREFIX.length);
-    return /^[a-z0-9][a-z0-9-]*$/.test(ref) ? { screen: 'task', ref } : { screen: 'tasks' };
+    return /^[a-z0-9][a-z0-9-]*$/.test(ref) ? { screen: 'task', ref } : HOME;
   }
   if (name.startsWith(PIPELINE_PREFIX)) {
     const pipelineId = name.slice(PIPELINE_PREFIX.length);
     return pipelineId ? { screen: 'pipelines', pipelineId } : { screen: 'pipelines' };
   }
 
+  if (OLD_HOME.has(name)) return HOME;
   const match = (Object.keys(NAMES) as Array<keyof typeof NAMES>).find((screen) => NAMES[screen] === name);
   return match ? { screen: match } : HOME;
 }
@@ -69,7 +70,7 @@ export function taskRoute(task: Pick<Task, 'id' | 'cardId'>): Route {
   return { screen: 'task', ref: taskRef(task) };
 }
 
-/** A entrada do menu a que uma rota pertence: uma tarefa fica dentro de "tasks". */
+/** A entrada do menu a que uma rota pertence: uma tarefa fica dentro de "Hoje". */
 export function sectionOf(route: Route): Exclude<ScreenId, 'task'> {
-  return route.screen === 'task' ? 'tasks' : route.screen;
+  return route.screen === 'task' ? 'overview' : route.screen;
 }

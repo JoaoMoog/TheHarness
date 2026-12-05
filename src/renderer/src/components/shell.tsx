@@ -5,7 +5,6 @@ import {
   Brain,
   CircleCheck,
   HardDrive,
-  Inbox,
   LayoutDashboard,
   Menu,
   NotebookPen,
@@ -13,13 +12,13 @@ import {
   Search,
   SlidersHorizontal,
   Sparkles,
-  SquareKanban,
   Workflow,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { isScreenAvailable } from '@shared/rules/features';
+import { buildOverview } from '@shared/rules/overview';
 import { matchesShortcut } from '@shared/rules/shortcut';
 import { sectionOf, taskRoute } from '@shared/routes';
 import type { Route, ScreenId } from '@shared/routes';
@@ -46,8 +45,6 @@ interface Place {
 
 const WORK: Place[] = [
   { section: 'overview', label: t.nav.overview, icon: LayoutDashboard },
-  { section: 'tasks', label: t.nav.tasks, icon: SquareKanban },
-  { section: 'inbox', label: t.nav.inbox, icon: Inbox },
   { section: 'promotions', label: t.nav.promotions, icon: ArrowUpFromLine },
   { section: 'environments', label: t.nav.environments, icon: Layers },
   { section: 'pipelines', label: t.nav.pipelines, icon: Workflow },
@@ -123,10 +120,12 @@ function PlaceLink({
 }
 
 function Places({ route, onNavigate }: { route: Route; onNavigate?: () => void }): ReactNode {
-  const { snapshot, features } = useApp();
+  const { snapshot, features, now, systemId } = useApp();
   const inSystem = useSystemFilter();
   const current = sectionOf(route);
-  const inboxCount = snapshot.inbox.filter((item) => item.systemId === undefined || inSystem(item.systemId)).length;
+  const requests = snapshot.inbox.filter((item) => item.systemId === undefined || inSystem(item.systemId)).length;
+  // O número em "Hoje": pedidos novos e o que quebrou. O resto espera a pessoa abrir a tela.
+  const urgent = useMemo(() => buildOverview(snapshot, now, systemId).attention.filter((item) => item.severity === 'danger').length, [snapshot, now, systemId]);
 
   const link = (place: Place): ReactNode => (
     <PlaceLink
@@ -134,7 +133,7 @@ function Places({ route, onNavigate }: { route: Route; onNavigate?: () => void }
       place={place}
       active={place.section === current}
       onNavigate={onNavigate}
-      badge={place.section === 'inbox' ? { count: inboxCount, label: t.nav.inboxCount(inboxCount) } : undefined}
+      badge={place.section === 'overview' ? { count: requests + urgent, label: t.nav.homeCount(requests, urgent) } : undefined}
     />
   );
 
