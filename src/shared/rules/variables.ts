@@ -48,6 +48,7 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'COPILOT_LIMITE_CREDITOS', group: 'copilot', kind: 'number', secret: false, fallback: '50', min: 30 },
   // O que o Automático pode gastar num dia: cerca do que uma licença Copilot Business dá por dia útil (1.900 por mês).
   { name: 'COPILOT_LIMITE_DIA', group: 'copilot', kind: 'number', secret: false, fallback: '100', min: 30 },
+  { name: 'GITHUB_ENTRADA', group: 'copilot', kind: 'choice', secret: false, fallback: 'github', options: ['github', 'ghe', 'entra'] },
   { name: 'GITHUB_HOST', group: 'copilot', kind: 'url', secret: false, example: 'https://empresa.ghe.com' },
   // O Claude no AWS Bedrock (bedrock-mantle). Sem chave nem perfil, vale o que a AWS já tem neste computador (o AWS CLI, as variáveis do sistema).
   { name: 'AWS_REGION', group: 'aws', kind: 'region', secret: false, fallback: 'us-east-1', example: 'sa-east-1' },

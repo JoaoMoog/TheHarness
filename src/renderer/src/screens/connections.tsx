@@ -10,6 +10,10 @@ import { variableValue } from '@shared/rules/variables';
 
 /** Em Administração: qual das IAs o app usa quando as duas estão conectadas. */
 const AI_CHOICE = 'IA_PROVEDOR';
+
+/** Como entrar no GitHub para o Copilot: github.com, o GitHub da empresa (ghe.com) ou a conta EMU pelo login da Microsoft. */
+type GithubLogin = 'github' | 'ghe' | 'entra';
+const GITHUB_LOGINS: readonly GithubLogin[] = ['github', 'ghe', 'entra'];
 import { Button, Code, Disclosure, Field, Panel, Pill, ScreenHeader, Select, Switch, TextInput, cx } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { useApp } from '@/lib/app';
@@ -258,6 +262,14 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
   const [model, setModel] = useState(() => variableValue(snapshot.variables, 'BEDROCK_MODELO') ?? '');
   const apiKeyId = useId();
   const [apiKey, setApiKey] = useState('');
+  const githubLoginId = useId();
+  const githubHostId = useId();
+  const [githubLogin, setGithubLogin] = useState<GithubLogin>(() => {
+    const said = variableValue(snapshot.variables, 'GITHUB_ENTRADA');
+    if (said === 'github' || said === 'ghe' || said === 'entra') return said;
+    return variableValue(snapshot.variables, 'GITHUB_HOST') ? 'ghe' : 'github';
+  });
+  const [githubHost, setGithubHost] = useState(() => variableValue(snapshot.variables, 'GITHUB_HOST') ?? '');
   const name = t.connections.name[connection.id];
   const isAzure = connection.id === 'azure';
   const isCalendar = connection.id === 'calendar';
@@ -375,11 +387,41 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
         onSubmit={(event) => {
           event.preventDefault();
           void run('connect', () =>
-            isBedrock ? connectBedrock() : api.connect(connection.id, isAzure ? { org } : isCalendar ? { clientId } : undefined),
+            isBedrock
+              ? connectBedrock()
+              : api.connect(
+                  connection.id,
+                  isAzure ? { org } : isCalendar ? { clientId } : connection.id === 'copilot' ? { githubLogin, ...(githubLogin === 'ghe' ? { githubHost } : {}) } : undefined,
+                ),
           );
         }}
       >
         <Problem connection={connection} />
+        {connection.id === 'copilot' ? (
+          <>
+            <Field label={t.connections.githubLogin} hint={t.connections.githubLoginHint[githubLogin]} htmlFor={githubLoginId}>
+              <Select id={githubLoginId} value={githubLogin} onChange={(event) => setGithubLogin(event.target.value as GithubLogin)}>
+                {GITHUB_LOGINS.map((option) => (
+                  <option key={option} value={option}>
+                    {t.connections.githubLoginOption[option]}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            {githubLogin === 'ghe' ? (
+              <Field label={t.connections.githubHost} htmlFor={githubHostId}>
+                <TextInput
+                  id={githubHostId}
+                  value={githubHost}
+                  placeholder="https://empresa.ghe.com"
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={(event) => setGithubHost(event.target.value)}
+                />
+              </Field>
+            ) : null}
+          </>
+        ) : null}
         {isAzure ? (
           <Field label={t.connections.org} hint={t.connections.orgHint} htmlFor={orgId}>
             <TextInput

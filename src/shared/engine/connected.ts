@@ -233,6 +233,19 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       }
       if (Object.keys(given).length > 0) write(connected.setVariables(read(), given, 'you'));
     }
+    // A conta do GitHub escolhida no cartão do Copilot: github.com, o GitHub da empresa (ghe.com) ou a EMU pelo login da Microsoft.
+    if (id === 'copilot' && input?.githubLogin) {
+      const given: Record<string, string | null> = { GITHUB_ENTRADA: input.githubLogin };
+      if (input.githubLogin === 'ghe') {
+        const checked = checkVariable('GITHUB_HOST', input.githubHost ?? '');
+        if (!('value' in checked)) {
+          write(connected.patchConnection(read(), id, { status: 'attention', detail: '', problem: { kind: 'github-host-missing' } }));
+          return;
+        }
+        given['GITHUB_HOST'] = checked.value;
+      }
+      write(connected.setVariables(read(), given, 'you'));
+    }
     const signal = begin(id);
     write(connected.patchConnection(read(), id, { status: 'connecting', step: { kind: 'starting' }, detail: '' }));
     try {

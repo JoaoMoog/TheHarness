@@ -142,6 +142,9 @@ export interface ConnectInput {
   projects?: string[];
   /** Copilot e Microsoft 365: entrar com um código digitado no site, em vez de entrar pelo navegador. */
   deviceCode?: boolean;
+  /** GitHub Copilot: qual conta (github.com, ghe.com ou EMU pelo login da Microsoft) e, com ghe.com, o endereço. */
+  githubLogin?: 'github' | 'ghe' | 'entra';
+  githubHost?: string;
   /** Microsoft 365: o ID do app que a TI da empresa registrou, digitado no card. */
   clientId?: string;
   /** AWS Bedrock: a região, o perfil do AWS CLI e o modelo, digitados no card. Vazio apaga. */

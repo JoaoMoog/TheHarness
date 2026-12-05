@@ -232,6 +232,19 @@ describe('"Conectar"', () => {
     expect(blocked.get().connections.find((connection) => connection.id === 'copilot')).toMatchObject({ status: 'attention', problem: { kind: 'copilot-policy' } });
   });
 
+  it('a conta do GitHub escolhida no cartão: o GitHub da empresa precisa do endereço, e a EMU entra pelo login da Microsoft', async () => {
+    const app = host(fakes());
+    const copilot = () => app.get().connections.find((connection) => connection.id === 'copilot');
+    await app.actions.connect('copilot', { githubLogin: 'ghe', githubHost: '' });
+    expect(copilot()).toMatchObject({ status: 'attention', problem: { kind: 'github-host-missing' } });
+    await app.actions.connect('copilot', { githubLogin: 'ghe', githubHost: 'https://empresa.ghe.com' });
+    expect(variableValue(app.get().variables, 'GITHUB_ENTRADA')).toBe('ghe');
+    expect(variableValue(app.get().variables, 'GITHUB_HOST')).toBe('https://empresa.ghe.com');
+    await app.actions.connect('copilot', { githubLogin: 'entra' });
+    expect(variableValue(app.get().variables, 'GITHUB_ENTRADA')).toBe('entra');
+    expect(copilot()?.status).toBe('connected');
+  });
+
   it('conecta o Bedrock com a região, o perfil e o modelo digitados, e diz o que a AWS recusou', async () => {
     const app = host(fakes());
     const bedrock = () => app.get().connections.find((connection) => connection.id === 'bedrock');

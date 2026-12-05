@@ -23,7 +23,7 @@ import { createEntraLogin } from './entra';
 import { createBedrockService } from './bedrock';
 import { createCloudWatchService } from './cloudwatch';
 import { createCopilotService } from './copilot';
-import type { CopilotService } from './copilot';
+import type { CopilotService, GithubLogin } from './copilot';
 import { createHttp } from './http';
 import { createM365Service } from './m365';
 import { maskUrl, note } from './journal';
@@ -204,6 +204,12 @@ export function createServices(secrets: Secrets | null): Services {
     }
   };
 
+  /** Como entrar no GitHub (Conexões › GitHub Copilot): github.com, o GitHub da empresa (ghe.com) ou a conta EMU pelo login da Microsoft. */
+  const githubLogin = (): GithubLogin => {
+    const said = variable('GITHUB_ENTRADA');
+    if (said === 'github' || said === 'ghe' || said === 'entra') return said;
+    return variable('GITHUB_HOST') ? 'ghe' : 'github';
+  };
   copilot = createCopilotService({
     async motor(step, signal) {
       const here = await motorHere({ cacheDir: motorDir(), variable: variable('COPILOT_MOTOR') });
@@ -213,7 +219,9 @@ export function createServices(secrets: Secrets | null): Services {
     },
     home: join(dataDir(), 'copilot'),
     token: () => secrets?.get('COPILOT_GITHUB_TOKEN'),
-    githubHost: () => variable('GITHUB_HOST'),
+    // Um domínio próprio só vale para o GitHub da empresa (ghe.com); antes de GITHUB_ENTRADA existir, tê-lo já dizia isso.
+    githubHost: () => (githubLogin() === 'ghe' ? variable('GITHUB_HOST') : undefined),
+    githubLogin,
     model: () => variable('COPILOT_MODELO'),
     openUrl: (url) => void openInBrowser(url).catch(() => undefined),
     // O motor pergunta ao app qual proxy usar: o guardado em Administração, ou o que o Windows usa.

@@ -63,6 +63,18 @@ test.describe('conectar com um botão', () => {
     await expect(copilot.getByRole('progressbar')).toHaveCount(0);
     await expect(copilot.getByRole('button', { name: 'Copiar código e abrir o GitHub' })).toBeVisible();
     await expect(copilot).toContainText('Conectado como voce-empresa com o código do GitHub', { timeout: 10_000 });
+
+    // Uma conta da empresa: o GitHub com domínio próprio pede o endereço; a EMU entra pelo login da Microsoft.
+    await copilot.getByRole('button', { name: 'Desconectar' }).click();
+    const account = copilot.getByRole('combobox', { name: 'Qual conta do GitHub' });
+    await account.selectOption({ label: 'GitHub da empresa com domínio próprio (.ghe.com)' });
+    await copilot.getByRole('button', { name: 'Conectar' }).click();
+    await expect(copilot).toContainText('Falta o endereço do GitHub da empresa.');
+    await account.selectOption({ label: 'Conta gerenciada pela empresa (EMU), com o login da Microsoft' });
+    await expect(copilot).toContainText('A empresa precisa ligar o GitHub ao Entra ID por OIDC');
+    await expect(copilot.getByRole('textbox', { name: 'Endereço do GitHub da empresa' })).toHaveCount(0);
+    await copilot.getByRole('button', { name: 'Conectar' }).click();
+    await expect(copilot).toContainText('Conectado como voce-empresa', { timeout: 10_000 });
   });
 
   test('o AWS Bedrock entra com a região e o perfil, e vira a IA do app com um clique', async ({ page }) => {
