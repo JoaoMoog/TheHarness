@@ -178,6 +178,8 @@ export function createFakeServices(options: FakeServicesOptions): Services {
   let threads = 0;
   /** As pastas das correções de mentira e o que a IA de mentira "mudou" em cada uma. */
   const worktrees = new Map<string, string[]>();
+  /** Branches que "Atualizar com a dev" já juntou. */
+  const updated = new Set<string>();
   /** As execuções de pipeline de mentira: o que foi pulado e quantas vezes foram conferidas. */
   const pipelineRuns = new Map<number, { skipped: string[]; checks: number }>();
   const schedulerRuns = new Set<number>();
@@ -493,6 +495,19 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           diff: '--- a/src/Pedidos/Validacao.cs\n+++ b/src/Pedidos/Validacao.cs\n@@ -40,3 +40,3 @@\n-    if (valor < minimo)\n+    if (valor - desconto < minimo)\n',
           truncated: false,
         };
+      },
+      // No exemplo, a branch do portal-api bate de frente com a develop; as outras só ficaram para trás.
+      async branchFreshness({ path, branch, signal }) {
+        await abortable(delay * 0.3, signal);
+        if (updated.has(`${path}#${branch}`)) return { behind: 0, conflicts: [] };
+        return /portal-api$/.test(path) ? { behind: 3, conflicts: ['src/Boletos/Juros.cs', 'src/Boletos/SegundaVia.cs'] } : { behind: 8, conflicts: [] };
+      },
+      async updateBranch({ path, branch, signal }) {
+        await abortable(delay * 0.6, signal);
+        if (/portal-api$/.test(path)) return { result: 'conflict', conflicts: ['src/Boletos/Juros.cs', 'src/Boletos/SegundaVia.cs'] };
+        if (updated.has(`${path}#${branch}`)) return { result: 'up-to-date', conflicts: [] };
+        updated.add(`${path}#${branch}`);
+        return { result: 'merged', conflicts: [] };
       },
       async buildRelease({ tasks, hml, signal }) {
         await abortable(delay, signal);

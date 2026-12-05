@@ -21,6 +21,7 @@ import { healthActions } from './health';
 import { boardActions } from './board';
 import { cardActions } from './cards';
 import { reviewRequestActions } from './review-requests';
+import { freshnessActions } from './freshness';
 import { connectedActions } from './connected';
 import { localAiActions, localAiRound } from './local-ai';
 import { voiceActions } from './voice';
@@ -266,6 +267,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const health = healthActions({ read: () => snapshot, write: update, context, services });
   // Os pull requests em que a pessoa é revisora: lidos a cada poucos minutos, e a IA resume os novos.
   const reviewRequests = reviewRequestActions({ read: () => snapshot, write: update, context, services });
+  // A branch de cada tarefa em andamento comparada com a de desenvolvimento.
+  const freshness = freshnessActions({ read: () => snapshot, write: update, context, services });
   let pipelinesFoundAt = 0;
   const azureConnected = (): boolean => snapshot.connections.some((connection) => connection.id === 'azure' && connection.status === 'connected');
   /** Uma conferida: as pipelines (de vez em quando), as subidas agendadas, os pull requests e as execuções. */
@@ -283,6 +286,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     await release.tick().catch(() => undefined);
     await health.tick().catch(() => undefined);
     await reviewRequests.refresh().catch(() => undefined);
+    await freshness.tick().catch(() => undefined);
   };
   const promotionTimer = services.azure ? setInterval(() => void checkPromotions(), PROMOTIONS_EVERY_MS) : undefined;
   const firstPromotionCheck = services.azure ? setTimeout(() => void checkPromotions(), 5_000) : undefined;
@@ -420,6 +424,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     validateWithAi: agents.validateWithAi,
     startFix: agents.startFix,
     reviewWithAi: reviewRequests.reviewWithAi,
+    updateTaskBranch: freshness.updateTaskBranch,
     stopAgentWork: agents.stopAgentWork,
     makeTask: automatic.makeTask,
     undoTask: automatic.undoTask,

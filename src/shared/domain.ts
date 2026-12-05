@@ -123,6 +123,19 @@ export interface TaskRepository {
   /** Gravadas no computador, mas ainda não enviadas ao servidor. */
   unsentChanges: number;
   changedFiles: number;
+  /** O quanto a branch está atrás da de desenvolvimento, e se juntar as duas daria conflito. */
+  freshness?: BranchFreshness;
+}
+
+/** A branch da tarefa comparada com a de desenvolvimento como está no servidor. */
+export interface BranchFreshness {
+  checkedAt: string;
+  /** A branch com que foi comparada (a de desenvolvimento do repositório). */
+  base: string;
+  /** Quantos commits da base a branch ainda não tem. */
+  behind: number;
+  /** Os arquivos que dariam conflito ao juntar a base na branch. */
+  conflicts: string[];
 }
 
 export interface Promotion {

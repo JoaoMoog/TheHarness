@@ -206,6 +206,20 @@ export const t = {
       reproductionUnclear: 'A IA não conseguiu dizer se o cenário acontece',
       aiReview: (environment: string, blocking: boolean) =>
         blocking ? `A revisão da IA segurou a subida para ${environment}` : `A revisão da IA pediu atenção na subida para ${environment}`,
+      branchBehind: (repository: string, base: string, behind: number, conflicts: number) =>
+        conflicts > 0
+          ? `${repository}: juntar com a ${base} vai dar conflito em ${plural(conflicts, '1 arquivo', `${conflicts} arquivos`)}`
+          : `${repository}: ${plural(behind, '1 commit', `${behind} commits`)} atrás da ${base}`,
+    },
+    /** Trazer a branch de desenvolvimento para a branch da tarefa, neste computador. */
+    branchUpdate: {
+      action: (base: string) => `Atualizar com a ${base}`,
+      working: 'Atualizando…',
+      merged: (repository: string, base: string) => `${repository}: a ${base} entrou na sua branch. Nada foi enviado ao servidor.`,
+      upToDate: (repository: string) => `${repository}: a branch já estava em dia.`,
+      conflict: (repository: string, files: string) => `${repository}: daria conflito em ${files}. Nada foi mexido; junte à mão.`,
+      dirty: (repository: string) => `${repository}: tem alteração sem commit na branch. Faça o commit e tente de novo.`,
+      failed: 'Não deu para atualizar a branch',
     },
     /** O que um agente está fazendo agora numa tarefa, no cartão do quadro. */
     agentNow: {
