@@ -2,7 +2,7 @@ import { Check, Clock, Copy, RefreshCw, Sparkles, Undo2, X } from 'lucide-react'
 import { useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { Snapshot } from '@shared/api';
-import type { Finding, FindingSection, Prevalidation, Task } from '@shared/domain';
+import type { CardDraft, Finding, FindingSection, Prevalidation, Task } from '@shared/domain';
 import { timeAgo } from '@shared/format/dates';
 import { taskRoute } from '@shared/routes';
 import { variableValue } from '@shared/rules/variables';
@@ -197,8 +197,75 @@ function questionsMessage(task: Task, run: Prevalidation): string {
   return `${hello}Sobre “${task.title}”:\n${open.map((finding, index) => `${index + 1}. ${finding.text}`).join('\n')}`;
 }
 
+/** "Card bem escrito": num card vago, os critérios e os passos de teste que a IA sugere, com um clique para usar. */
+function CardDraftSection({ task, draft }: { task: Task; draft: CardDraft }): ReactNode {
+  const { api, notify } = useApp();
+  const [busy, setBusy] = useState(false);
+  const w = t.cardWriting;
+  const onCard = task.card !== undefined && task.cardId !== undefined;
+  async function apply(): Promise<void> {
+    setBusy(true);
+    try {
+      await api.completeCard(task.id);
+      notify(onCard ? w.applied : w.appliedLocal);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section aria-label={w.title} className="border-t border-border px-5 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">{w.title}</h3>
+        {draft.appliedAt ? (
+          <Pill tone="ok">{onCard ? w.applied : w.appliedLocal}</Pill>
+        ) : (
+          <Button size="sm" variant="primary" busy={busy} onClick={() => void apply()}>
+            {onCard ? w.apply : w.applyLocal}
+          </Button>
+        )}
+      </div>
+      {!draft.appliedAt ? <p className="pt-1 text-sm text-muted-foreground">{w.vague}</p> : null}
+      {draft.acceptance.length > 0 ? (
+        <div className="pt-2">
+          <h4 className="text-sm font-medium">{w.acceptance}</h4>
+          <ul className="list-disc pl-5 text-sm">
+            {draft.acceptance.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {draft.testSteps.length > 0 ? (
+        <div className="pt-2">
+          <h4 className="text-sm font-medium">{w.howToTest}</h4>
+          <ol className="list-decimal pl-5 text-sm">
+            {draft.testSteps.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 function Result({ task, run }: { task: Task; run: Prevalidation }): ReactNode {
-  const { snapshot, now, notify } = useApp();
+  const { api, snapshot, now, notify } = useApp();
+  const [asking, setAsking] = useState(false);
+  const canAsk = run.cardDraft !== undefined && !run.cardDraft.askedAt && task.card !== undefined && task.cardId !== undefined;
+  async function askAuthor(): Promise<void> {
+    setAsking(true);
+    try {
+      await api.askCardAuthor(task.id);
+      notify(t.cardWriting.askedToast);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : String(error));
+    } finally {
+      setAsking(false);
+    }
+  }
   const used = snapshot.brain.filter((note) => run.usedNoteIds.includes(note.id));
   const similar = snapshot.tasks.filter((other) => run.similarTaskIds?.includes(other.id));
   const openQuestions = run.findings.filter((finding) => finding.section === 'questions' && !finding.verdict);
@@ -241,6 +308,7 @@ function Result({ task, run }: { task: Task; run: Prevalidation }): ReactNode {
           </div>
         ) : null}
       </div>
+      {run.cardDraft ? <CardDraftSection task={task} draft={run.cardDraft} /> : null}
       {SECTIONS.map((section) => {
         const findings = run.findings.filter((finding) => finding.section === section);
         if (findings.length === 0) return null;
@@ -250,9 +318,17 @@ function Result({ task, run }: { task: Task; run: Prevalidation }): ReactNode {
             <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-3.5">
               <h3 className="text-sm font-semibold">{title}</h3>
               {section === 'questions' && openQuestions.length > 0 ? (
-                <Button size="sm" variant="ghost" icon={<Copy aria-hidden className="size-4" />} onClick={() => void copyQuestions()}>
-                  {t.prevalidation.copyQuestions}
-                </Button>
+                <span className="flex flex-wrap gap-1">
+                  {canAsk ? (
+                    <Button size="sm" variant="secondary" busy={asking} onClick={() => void askAuthor()}>
+                      {t.cardWriting.ask}
+                    </Button>
+                  ) : null}
+                  {run.cardDraft?.askedAt ? <Pill tone="ok">{t.cardWriting.asked(task.requestedBy)}</Pill> : null}
+                  <Button size="sm" variant="ghost" icon={<Copy aria-hidden className="size-4" />} onClick={() => void copyQuestions()}>
+                    {t.prevalidation.copyQuestions}
+                  </Button>
+                </span>
               ) : null}
             </div>
             <ul className="divide-y divide-border">

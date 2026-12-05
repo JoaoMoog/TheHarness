@@ -231,6 +231,28 @@ export const t = {
     },
   },
 
+  /** "Card bem escrito": o que a IA sugere para um card vago. */
+  cardWriting: {
+    title: 'Card bem escrito',
+    vague: 'O card está vago. A IA sugere critérios de aceite e como testar:',
+    acceptance: 'Critérios de aceite sugeridos',
+    howToTest: 'Como testar',
+    apply: 'Usar no card',
+    applyLocal: 'Usar na tarefa',
+    applied: 'Critérios e passos de teste foram para o card.',
+    appliedLocal: 'Critérios de aceite foram para a tarefa.',
+    ask: 'Perguntar ao autor no card',
+    askedToast: 'Dúvidas enviadas como comentário no card.',
+    asked: (to?: string) => (to ? `Dúvidas perguntadas a ${to} no card.` : 'Dúvidas perguntadas no card.'),
+    askIntro: (to?: string) => `${to ? `${to}, para` : 'Para'} fazer este card do jeito certo, faltam estas respostas:`,
+    noCard: 'Esta tarefa ainda não tem card no Azure.',
+    history: {
+      applied: (cardId: number) => `Critérios de aceite e passos de teste sugeridos pela IA foram para o card ${cardId}.`,
+      appliedLocal: 'Critérios de aceite sugeridos pela IA foram para a tarefa.',
+      asked: (to?: string) => (to ? `Dúvidas do card perguntadas a ${to}, num comentário.` : 'Dúvidas do card perguntadas num comentário.'),
+    },
+  },
+
   /** Pull requests de outras pessoas em que você é revisor. */
   reviewRequests: {
     title: 'Para revisar',

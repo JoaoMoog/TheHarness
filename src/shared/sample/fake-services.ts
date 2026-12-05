@@ -121,6 +121,13 @@ export function pretendAnswer(input: PrevalidationInput): PrevalidationAnswer {
       input.remember && first
         ? [{ kind: 'where', text: `O código de “${input.task.title}” fica no ${first.name}, na pasta src/${topic}.`, repository: first.name, path: `src/${topic}` }]
         : [],
+    // Um card com poucos critérios de aceite é vago: ela sugere mais critérios e os passos de teste.
+    ...(input.task.acceptance.length < 3
+      ? {
+          acceptance: [`“${input.task.title}” funciona como o pedido descreve, na tela onde o problema aparece.`, 'O que já funcionava continua igual para os outros casos.', 'Uma mensagem clara aparece quando algo não pode ser feito.'],
+          testSteps: ['Entre no sistema com um usuário comum.', `Siga o caminho descrito no pedido até “${input.task.title}”.`, 'Confira que o resultado é o esperado e que nenhuma mensagem de erro aparece.'],
+        }
+      : {}),
     credits: Math.min(input.maxCredits, 18 + input.repositories.length * 7 + input.notes.length * 2),
     model: input.model === 'auto' ? 'auto' : input.model,
   };

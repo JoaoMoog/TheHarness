@@ -8,6 +8,7 @@ import { promotionActions } from '../engine/promotion';
 import { releaseActions } from '../engine/release';
 import { RELEASE_ACTIVE } from '../rules/release';
 import { boardActions } from '../engine/board';
+import { cardWritingActions } from '../engine/card-writing';
 import { localAiActions, localAiRound } from '../engine/local-ai';
 import { voiceActions } from '../engine/voice';
 import { conversationActions } from '../engine/conversation';
@@ -130,6 +131,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
   // "Validar com IA" e "Pode iniciar", com a IA, o Git e o Azure de mentira.
   const agents = agentActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const sendToCards = (): void => void board.send();
+  const cardWriting = cardWritingActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // A Subida para produção roda o mesmo código do app: o Git e o Azure é que são de mentira.
   const { refreshRun } = promotionActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // Os pull requests para revisar: "Revisar com a IA" roda o mesmo código do app, com o Git e a IA de mentira.
@@ -337,6 +339,8 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     previewConclude: board.previewConclude,
     concludeTask: board.concludeTask,
     undoCardMove: board.undoCardMove,
+    completeCard: cardWriting.completeCard,
+    askCardAuthor: cardWriting.askCardAuthor,
 
     async requestReview(taskId) {
       const files = findTask(taskId).repositories.reduce((total, repository) => total + repository.changedFiles, 0);

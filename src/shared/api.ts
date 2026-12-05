@@ -266,6 +266,10 @@ export interface HarnessApi {
   /** "Desfazer" depois que o card se moveu sozinho: ele volta, e a tarefa deixa de ser aquela em que a pessoa está. */
   undoCardMove(taskId: string): Promise<void>;
   requestReview(taskId: string): Promise<void>;
+  /** "Card bem escrito": os critérios de aceite sugeridos vão para a tarefa e para o card, com "Como testar" abaixo. */
+  completeCard(taskId: string): Promise<void>;
+  /** As dúvidas da pré-validação viram um comentário no card, para quem pediu. */
+  askCardAuthor(taskId: string): Promise<void>;
   promote(input: PromoteInput): Promise<void>;
   /** A revisão da IA segurou o pull request de uma subida: a pessoa manda subir mesmo assim, e ele junta sozinho. */
   promoteAnyway(taskId: string, environment: EnvironmentId): Promise<void>;

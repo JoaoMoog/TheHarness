@@ -35,6 +35,8 @@ const LISTED_METHODS = [
   'concludeTask',
   'undoCardMove',
   'requestReview',
+  'completeCard',
+  'askCardAuthor',
   'promote',
   'sendTestScript',
   'recordClientValidation',

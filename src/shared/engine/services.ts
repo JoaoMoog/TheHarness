@@ -493,6 +493,9 @@ export interface PrevalidationAnswer {
   usedNoteIds: string[];
   /** O que ela achou que vale lembrar, no máximo umas poucas coisas. */
   remember: RememberIdea[];
+  /** Num card vago: os critérios de aceite e os passos de teste que ela sugere. Vazios num card bem escrito. */
+  acceptance?: string[];
+  testSteps?: string[];
   credits: number;
   model: string;
 }
