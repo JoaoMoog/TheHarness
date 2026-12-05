@@ -2,6 +2,7 @@ import type {
   AgentActivity,
   AiUsage,
   AppProblem,
+  ReviewRequest,
   AuditEntry,
   AzureProject,
   BrainEvent,
@@ -55,6 +56,8 @@ export interface Snapshot {
   /** Quem subiu o quê, quando e com qual aprovação: os mais novos primeiro. */
   audit: AuditEntry[];
   agentActivity: AgentActivity[];
+  /** Os pull requests de outras pessoas em que você é revisor, lidos do Azure DevOps a cada poucos minutos. */
+  reviewRequests?: ReviewRequest[];
   aiUsage: AiUsage;
   connections: Connection[];
   azureProjects: AzureProject[];
@@ -340,6 +343,8 @@ export interface HarnessApi {
   validateWithAi(taskId: string): Promise<void>;
   /** "Pode iniciar": a IA corrige numa branch fix/ nova, o app grava, envia e abre o pull request ligado ao card. */
   startFix(taskId: string): Promise<void>;
+  /** "Revisar com a IA": a IA lê o que um pull request em que você é revisor muda e resume para você. Nada vai para o Azure. */
+  reviewWithAi(id: string): Promise<void>;
   /** Para o agente que está trabalhando na tarefa. */
   stopAgentWork(taskId: string, work: 'reproduction' | 'fix'): Promise<void>;
   /** O que a pessoa diz sobre um achado. Uma correção ou uma resposta vira nota; `null` volta atrás. */

@@ -1,16 +1,19 @@
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, ExternalLink, LoaderCircle, Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Snapshot } from '@shared/api';
+import type { AiReviewVerdict, ReviewRequest } from '@shared/domain';
 import { longDate, timeAgo } from '@shared/format/dates';
 import { buildOverview } from '@shared/rules/overview';
 import type { Overview } from '@shared/rules/overview';
+import { waitingReviews } from '@shared/rules/review-requests';
 import { attentionLine, attentionTone } from '@/components/attention';
 import { Board, RefreshCards } from '@/components/board';
 import { QuickCapture } from '@/components/capture';
 import { NowCard } from '@/components/now';
 import { OpenPendingList } from '@/components/pending';
-import { Button, EmptyNote, Panel, ScreenHeader, ToneIcon } from '@/components/kit';
+import { Button, Disclosure, EmptyNote, Panel, Pill, ScreenHeader, ToneIcon } from '@/components/kit';
+import type { Tone } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
@@ -89,6 +92,109 @@ function Pending({ overview, systemId }: { overview: Overview; systemId: string 
   );
 }
 
+const VERDICT_TONE: Record<AiReviewVerdict, Tone> = { approve: 'ok', attention: 'warn', blocking: 'danger' };
+
+/** Um pull request de um colega: o que muda, o que a IA achou, e os botões para revisar. */
+function ReviewItem({ request }: { request: ReviewRequest }): ReactNode {
+  const { api, features, now } = useApp();
+  const r = t.reviewRequests;
+  const ai = request.ai;
+  const outdated = ai?.status === 'done' && ai.commit !== undefined && request.commit !== undefined && ai.commit !== request.commit;
+  const canAsk = features.ai && ai?.status !== 'running';
+  return (
+    <article className="flex flex-col gap-2 px-5 py-3.5">
+      <header className="flex min-w-0 flex-col">
+        <h3 className="font-sans font-medium">
+          <a href={request.url} target="_blank" rel="noreferrer" className="hover:underline">
+            {request.title}
+          </a>
+        </h3>
+        <p className="text-caption text-muted-foreground">
+          {request.repository} · {r.by(request.author, timeAgo(request.createdAt, now))} · {r.branches(request.source, request.target)}
+        </p>
+      </header>
+      {request.vote === 'waiting' ? <p className="text-caption text-muted-foreground">{r.waitingAuthor}</p> : null}
+      {request.vote === 'suggestions' ? <p className="text-caption text-muted-foreground">{r.suggestions}</p> : null}
+      <div aria-live="polite" className="flex flex-col gap-1.5">
+        {ai?.status === 'running' ? (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <LoaderCircle aria-hidden className="size-4 animate-spin text-primary" />
+            {ai.progress ?? r.reading}
+          </p>
+        ) : ai?.status === 'done' && ai.verdict ? (
+          <>
+            <p>
+              <Pill tone={VERDICT_TONE[ai.verdict]}>{r.verdict[ai.verdict]}</Pill>
+            </p>
+            {ai.summary ? <p className="text-sm">{ai.summary}</p> : null}
+            {ai.findings && ai.findings.length > 0 ? (
+              <Disclosure summary={r.findings(ai.findings.length)}>
+                <ul className="flex flex-col gap-1.5">
+                  {ai.findings.map((finding) => (
+                    <li key={`${finding.path ?? ''}-${finding.text}`} className="flex items-start gap-1.5">
+                      <ToneIcon tone={finding.severity === 'blocker' ? 'danger' : finding.severity === 'warning' ? 'warn' : 'info'} className="mt-0.5 size-3.5 shrink-0" />
+                      <span>
+                        {finding.text}
+                        {finding.path ? <span className="block font-mono text-caption text-muted-foreground">{`${finding.path}${finding.line ? `:${finding.line}` : ''}`}</span> : null}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </Disclosure>
+            ) : null}
+            {outdated ? <p className="text-caption text-muted-foreground">{r.outdated}</p> : null}
+          </>
+        ) : ai?.status === 'failed' && ai.problem ? (
+          <p className="text-sm text-muted-foreground">{ai.problem}</p>
+        ) : null}
+      </div>
+      <footer className="flex flex-wrap items-center gap-2">
+        {canAsk && (!ai || ai.status === 'failed' || outdated) ? (
+          <Button size="sm" variant="primary" icon={<Sparkles aria-hidden className="size-4" />} aria-label={r.reviewNamed(request.title)} onClick={() => void api.reviewWithAi(request.id)}>
+            {r.review}
+          </Button>
+        ) : null}
+        {canAsk && ai?.status === 'done' && !outdated ? (
+          <Button size="sm" variant="ghost" onClick={() => void api.reviewWithAi(request.id)}>
+            {r.again}
+          </Button>
+        ) : null}
+        <a
+          href={request.url}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={r.openNamed(request.title)}
+          className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+        >
+          {r.open}
+          <ExternalLink aria-hidden className="size-3.5" />
+        </a>
+      </footer>
+    </article>
+  );
+}
+
+/** "Para revisar": os pull requests de colegas que esperam você, o mais antigo primeiro. */
+function Reviews({ snapshot, systemId }: { snapshot: Snapshot; systemId: string | null }): ReactNode {
+  const requests = waitingReviews(snapshot, systemId);
+  return (
+    <Panel aria-labelledby="reviews-title">
+      <SectionHeader id="reviews-title" title={t.reviewRequests.title} count={requests.length} />
+      {requests.length === 0 ? (
+        <EmptyNote>{t.reviewRequests.empty}</EmptyNote>
+      ) : (
+        <ul className="divide-y divide-border pb-2">
+          {requests.map((request) => (
+            <li key={request.id}>
+              <ReviewItem request={request} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
 export function OverviewScreen(): ReactNode {
   const { snapshot, features, now, systemId } = useApp();
   const overview = useMemo(() => buildOverview(snapshot, now, systemId), [snapshot, now, systemId]);
@@ -110,7 +216,11 @@ export function OverviewScreen(): ReactNode {
       <NowCard />
       <QuickCapture />
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        <Attention overview={overview} snapshot={snapshot} now={now} />
+        <div className="flex min-w-0 flex-col gap-6">
+          <Attention overview={overview} snapshot={snapshot} now={now} />
+          {/* Os pull requests de colegas só existem com o Azure conectado. */}
+          {features.azure ? <Reviews snapshot={snapshot} systemId={systemId} /> : null}
+        </div>
         <Pending overview={overview} systemId={systemId} />
       </div>
       <Board />

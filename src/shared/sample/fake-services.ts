@@ -348,6 +348,40 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           url: `https://dev.azure.com/${org}/${encodeURIComponent(project)}/_build/results?buildId=${runId}`,
         };
       },
+      async reviewRequests(org, projects) {
+        await abortable(delay / 4);
+        const at = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString();
+        const all = [
+          {
+            pullRequestId: 9821,
+            repository: 'portal-web',
+            project: 'Pagamentos MM',
+            title: 'Tela de comprovante com QR code',
+            description: 'Mostra o QR code do PIX no comprovante e permite compartilhar.',
+            author: 'Rafael Nunes',
+            createdAt: at(19 * 60),
+            url: `https://dev.azure.com/${org}/Pagamentos%20MM/_git/portal-web/pullrequest/9821`,
+            source: 'feature/comprovante-qrcode',
+            target: 'develop',
+            vote: 'none' as const,
+            commit: 'a1b2c3d',
+          },
+          {
+            pullRequestId: 4410,
+            repository: 'approver-api',
+            project: 'Approver',
+            title: 'Aprovação por alçada de valor',
+            author: 'Eduarda Costa',
+            createdAt: at(50),
+            url: `https://dev.azure.com/${org}/Approver/_git/approver-api/pullrequest/4410`,
+            source: 'feature/alcada-valor',
+            target: 'develop',
+            vote: 'none' as const,
+            commit: 'f9e8d7c',
+          },
+        ];
+        return all.filter((request) => projects.includes(request.project));
+      },
       async runFailureLog() {
         await abortable(delay / 4);
         return {

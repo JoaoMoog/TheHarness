@@ -11,6 +11,7 @@ test.describe('a primeira tela de relance', () => {
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
       'Agora',
       'Precisa de você',
+      'Para revisar',
       'Pendências',
       'Pedidos',
       'A fazer',
@@ -68,6 +69,25 @@ test.describe('a primeira tela de relance', () => {
     // De volta à primeira tela, o que está feito não pede mais nada.
     await page.getByRole('navigation').getByRole('link', { name: 'Hoje' }).click();
     await expect(section(page, 'Pendências').getByRole('checkbox')).toHaveCount(3);
+  });
+});
+
+test.describe('pull requests para revisar', () => {
+  test('a Hoje mostra os pull requests de colegas, o que a IA achou, e lê um novo com um clique', async ({ page }) => {
+    await page.goto('/');
+    const reviews = section(page, 'Para revisar');
+    await expect(reviews.getByRole('heading', { level: 3 })).toHaveText(['Tela de comprovante com QR code', 'Aprovação por alçada de valor']);
+
+    const read = reviews.getByRole('article').filter({ hasText: 'Tela de comprovante com QR code' });
+    await expect(read).toContainText('A IA pediu atenção');
+    await expect(read).toContainText('Rafael Nunes');
+    await read.getByRole('button', { name: '2 pontos para olhar' }).click();
+    await expect(read).toContainText('src/comprovante/Comprovante.tsx:58');
+    await expect(read.getByRole('link', { name: 'Abrir no Azure: Tela de comprovante com QR code' })).toHaveAttribute('href', /pullrequest\/9821$/);
+
+    const fresh = reviews.getByRole('article').filter({ hasText: 'Aprovação por alçada de valor' });
+    await fresh.getByRole('button', { name: 'Revisar com a IA: Aprovação por alçada de valor' }).click();
+    await expect(fresh.getByText(/^A IA (não achou problema|pediu atenção|achou um problema sério)$/)).toBeVisible({ timeout: 15_000 });
   });
 });
 

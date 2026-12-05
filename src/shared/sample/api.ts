@@ -1,6 +1,7 @@
 import type { CardPreview, HarnessApi, PromoteInput, RunPipelineInput, Snapshot } from '../api';
 import type { AgentActivity, AgentId, PipelineRun, Promotion, PromotionReview, Task } from '../domain';
 import { autoActions } from '../engine/auto';
+import { reviewRequestActions } from '../engine/review-requests';
 import { agentActions } from '../engine/agents';
 import { promotionActions } from '../engine/promotion';
 import { releaseActions } from '../engine/release';
@@ -130,6 +131,8 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
   const sendToCards = (): void => void board.send();
   // A Subida para produção roda o mesmo código do app: o Git e o Azure é que são de mentira.
   const { refreshRun } = promotionActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  // Os pull requests para revisar: "Revisar com a IA" roda o mesmo código do app, com o Git e a IA de mentira.
+  const reviewRequests = reviewRequestActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const release = releaseActions({ read: () => snapshot, write: (next) => update(next), context, services, refreshRun });
   let pumping = false;
   /** Confere as Subidas em andamento até todas pararem num lugar (no ar, falha, conflito ou agendada). */
@@ -469,6 +472,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     ...connected,
     validateWithAi: agents.validateWithAi,
     startFix: agents.startFix,
+    reviewWithAi: reviewRequests.reviewWithAi,
     stopAgentWork: agents.stopAgentWork,
 
     refreshCards: () => cards.refreshCards().finally(sendToCards),

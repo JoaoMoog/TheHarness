@@ -1,0 +1,86 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { Snapshot } from '@shared/api';
+import { reviewRequestActions } from '@shared/engine/review-requests';
+import type { Services } from '@shared/engine/services';
+import { reviewRequestId, reviewRequestProjects, waitingReviews } from '@shared/rules/review-requests';
+import { createFakeServices } from '@shared/sample/fake-services';
+import { buildSampleSnapshot } from '@shared/sample/snapshot';
+
+const NOW = new Date(2026, 10, 25, 9, 30);
+
+function host(services: Services, start: Snapshot) {
+  let snapshot = start;
+  const actions = reviewRequestActions({
+    read: () => snapshot,
+    write: (next) => {
+      snapshot = next;
+    },
+    context: () => ({ now: NOW.toISOString(), newId: (prefix) => `${prefix}-new` }),
+    services,
+  });
+  return { actions, get: () => snapshot };
+}
+
+const fakes = (): Services => createFakeServices({ delayMs: 0, projects: () => buildSampleSnapshot(NOW).azureProjects });
+const empty = (): Snapshot => ({ ...buildSampleSnapshot(NOW), reviewRequests: [] });
+
+describe('os pull requests para revisar', () => {
+  it('procura nos projetos do código e dá um id estável a cada pull request', () => {
+    const snapshot = buildSampleSnapshot(NOW);
+    expect(reviewRequestProjects(snapshot).sort()).toEqual(['Approver', 'Pagamentos MM']);
+    expect(reviewRequestId({ repository: 'portal-web', pullRequestId: 9821 })).toBe('portal-web#9821');
+  });
+
+  it('o que espera você vem do mais antigo para o mais novo; aprovado sai; o sistema escolhido filtra', () => {
+    const snapshot = buildSampleSnapshot(NOW);
+    expect(waitingReviews(snapshot, null).map((request) => request.id)).toEqual(['portal-web#9821', 'approver-api#4410']);
+    const approver = snapshot.systems.find((system) => system.name === 'Approver')!.id;
+    expect(waitingReviews(snapshot, approver).map((request) => request.id)).toEqual(['approver-api#4410']);
+    const approved = { ...snapshot, reviewRequests: snapshot.reviewRequests!.map((request) => ({ ...request, vote: 'approved' as const })) };
+    expect(waitingReviews(approved, null)).toEqual([]);
+  });
+
+  it('lê a lista do Azure e a IA resume sozinha os que ainda não leu, uma vez por commit', async () => {
+    const services = fakes();
+    const review = vi.spyOn(services.ai!, 'reviewChanges');
+    const app = host(services, empty());
+    await app.actions.refresh(true);
+    await app.actions.idle();
+    const requests = app.get().reviewRequests!;
+    expect(requests.map((request) => request.id).sort()).toEqual(['approver-api#4410', 'portal-web#9821']);
+    expect(requests.every((request) => request.ai?.status === 'done' && request.ai.summary)).toBe(true);
+    expect(review).toHaveBeenCalledTimes(2);
+    // O que a IA leu vai como a mudança do pull request: a branch dele contra a de destino.
+    expect(review.mock.calls[0]![0].repositories[0]).toMatchObject({ branch: expect.stringMatching(/^feature\//), target: 'develop' });
+
+    // Ler de novo a lista não pede de novo à IA: o commit é o mesmo.
+    await app.actions.refresh(true);
+    await app.actions.idle();
+    expect(review).toHaveBeenCalledTimes(2);
+  });
+
+  it('não lê sozinho com a revisão da IA desligada; "Revisar com a IA" lê quando a pessoa pede', async () => {
+    const services = fakes();
+    const start = empty();
+    const off = { ...start, variables: [...start.variables.filter((variable) => variable.name !== 'REVISAO_IA'), { name: 'REVISAO_IA', value: 'desligada', set: true, source: 'you' as const }] };
+    const app = host(services, off);
+    await app.actions.refresh(true);
+    await app.actions.idle();
+    expect(app.get().reviewRequests!.every((request) => request.ai === undefined)).toBe(true);
+    await app.actions.reviewWithAi('approver-api#4410');
+    await app.actions.idle();
+    expect(app.get().reviewRequests!.find((request) => request.id === 'approver-api#4410')?.ai).toMatchObject({ status: 'done', commit: 'f9e8d7c' });
+  });
+
+  it('sem o repositório neste computador, diz o que falta em vez de ler', async () => {
+    const start = empty();
+    const app = host(fakes(), { ...start, repositories: start.repositories.filter((repository) => repository.name !== 'approver-api') });
+    await app.actions.refresh(true);
+    await app.actions.idle();
+    await app.actions.reviewWithAi('approver-api#4410');
+    expect(app.get().reviewRequests!.find((request) => request.id === 'approver-api#4410')?.ai).toMatchObject({
+      status: 'failed',
+      problem: expect.stringContaining('não está neste computador'),
+    });
+  });
+});
