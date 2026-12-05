@@ -421,6 +421,14 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         pullRequests.set(key, id);
         return { id, url: `https://dev.azure.com/${org}/${encodeURIComponent(project)}/_git/${repository}/pullrequest/${id}` };
       },
+      async usualReviewers() {
+        await abortable(delay / 4);
+        return [
+          { id: 'u-ana', name: 'Ana Souza' },
+          { id: 'u-rafael', name: 'Rafael Nunes' },
+          { id: 'u-bia', name: 'Beatriz Lima' },
+        ];
+      },
       async setAutoComplete() {
         await abortable(delay / 4);
       },
@@ -583,6 +591,24 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
         return { answer: JSON.stringify(pretendInterpret(input)), credits: 0.4, model: input.model };
       },
+      async describePullRequest(input, signal) {
+        await abortable(delay * 0.5, signal);
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        return {
+          answer: JSON.stringify({
+            title: input.task.title,
+            description: [
+              '## O que muda',
+              ...input.files.slice(0, 4).map((file) => `- Ajuste em \`${file}\`.`),
+              '',
+              '## Como testar',
+              ...(input.task.acceptance.length > 0 ? input.task.acceptance.map((line) => `1. ${line}`) : ['1. Siga o cenário do card.']),
+            ].join('\n'),
+          }),
+          credits: 0.4,
+          model: input.model,
+        };
+      },
       async explainFailure(input, signal) {
         await abortable(delay * 0.5, signal);
         if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
@@ -702,6 +728,7 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
   const organize = copilot.organize.bind(copilot);
   const interpret = copilot.interpretAnswer!.bind(copilot);
   const explain = copilot.explainFailure!.bind(copilot);
+  const describe = copilot.describePullRequest!.bind(copilot);
   const prevalidate = copilot.prevalidate.bind(copilot);
   const reproduce = copilot.reproduce!.bind(copilot);
   const fix = copilot.fix!.bind(copilot);
@@ -729,6 +756,10 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
     async explainFailure(input, signal) {
       failing();
       return explain(input, signal);
+    },
+    async describePullRequest(input, signal) {
+      failing();
+      return describe(input, signal);
     },
     async prevalidate(input, progress, signal) {
       failing();

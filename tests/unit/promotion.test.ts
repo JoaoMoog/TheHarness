@@ -94,6 +94,47 @@ describe('a subida para desenvolvimento e homologação', () => {
     expect(app.get().runs.find((each) => each.id === runId)?.status).toBe('succeeded');
   });
 
+  it('o pull request para dev sai com o texto escrito pela IA a partir do diff, o card ligado e quem costuma revisar ali', async () => {
+    const services = fakes();
+    const created = vi.spyOn(services.azure!, 'createPullRequest');
+    const describe = vi.spyOn(services.ai!, 'describePullRequest');
+    const app = host(services, reviewOff(fixed(buildSampleSnapshot(NOW))));
+    await app.actions.findPipelines();
+    await app.actions.promote({ taskId: 't-4521', environment: 'dev' });
+    expect(describe).toHaveBeenCalledWith(
+      expect.objectContaining({ repository: 'portal-api', source: 'fix/4521-20261125', target: 'develop', files: expect.arrayContaining(['src/Pedidos/Validacao.cs']), diff: expect.stringContaining('desconto') }),
+      expect.anything(),
+    );
+    const input = created.mock.calls[0]![3];
+    const task = app.task();
+    expect(input.title).toBe(`#4521 ${task.title}`);
+    expect(input.description).toContain('## O que muda');
+    expect(input.description).toContain('Texto escrito pela IA');
+    expect(input).toMatchObject({ workItemId: 4521, reviewers: ['u-ana', 'u-rafael'] });
+    expect(task.history[0]?.text).toContain('Revisão sugerida a Ana Souza e Rafael Nunes.');
+
+    // Homologação continua com o texto simples, sem sugerir ninguém.
+    await app.actions.promote({ taskId: 't-4521', environment: 'hml' });
+    expect(created.mock.calls[1]![3]).not.toHaveProperty('reviewers');
+    expect(created.mock.calls[1]![3].title).toContain('→ Homologação');
+  });
+
+  it('sem a IA liberada, o pull request para dev leva o resumo e os critérios de aceite da tarefa', async () => {
+    const services = fakes();
+    const created = vi.spyOn(services.azure!, 'createPullRequest');
+    const describe = vi.spyOn(services.ai!, 'describePullRequest');
+    const snapshot = reviewOff(fixed(buildSampleSnapshot(NOW)));
+    const app = host(services, { ...snapshot, systems: snapshot.systems.map((system) => ({ ...system, aiAllowed: false })) });
+    await app.actions.findPipelines();
+    await app.actions.promote({ taskId: 't-4521', environment: 'dev' });
+    expect(describe).not.toHaveBeenCalled();
+    const input = created.mock.calls[0]![3];
+    const task = app.task();
+    expect(input.title).toBe(`#4521 ${task.title} → Desenvolvimento`);
+    expect(input.description).toContain('## Como testar');
+    expect(input.description).toContain(`- ${task.acceptance[0]}`);
+  });
+
   it('homologação roda o fluxo todo até o deploy nela, testes inclusive', async () => {
     const services = fakes();
     const run = vi.spyOn(services.azure!, 'runPipeline');

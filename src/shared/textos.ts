@@ -1681,9 +1681,12 @@ export const t = {
       `Não achei uma pipeline com deploy em ${environment} para ${repositories}. Diga em Pipelines qual stage publica em ${environment}.`,
     abandoned: 'O pull request foi abandonado no Azure DevOps.',
     prDescription: (title: string, environment: string) => `Leva "${title}" para ${environment}.\n\nAberto pelo mharness. Junta sozinho quando as regras do repositório deixarem.`,
+    prFooter: '_Aberto pelo mharness. Junta sozinho quando as regras do repositório deixarem._',
+    prFooterAi: '_Texto escrito pela IA a partir da tarefa e do que muda. Aberto pelo mharness._',
     history: {
       scheduled: (environment: string) => `Subida para ${environment} agendada.`,
       prOpen: (environment: string) => `Pull request para ${environment} aberto; ele junta sozinho quando aprovado.`,
+      reviewers: (names: string[]) => `Revisão sugerida a ${new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(names)}.`,
       merged: (environment: string) => `O pull request para ${environment} entrou.`,
       pipelineStarted: (environment: string) => `A pipeline começou a subir para ${environment}.`,
       pipelineFailed: (environment: string) => `A pipeline para ${environment} falhou.`,
