@@ -1613,6 +1613,11 @@ export const t = {
 
   /** A Subida para produção: o de acordo, a branch de release e o que fica de fora. */
   releaseWork: {
+    evidence: {
+      title: 'Em produção',
+      consent: (by: string, client: boolean) => (client ? `De acordo do cliente: ${by}.` : `Liberado por ${by}.`),
+      commits: 'Commits',
+    },
     noGit: 'O Git não foi encontrado neste computador. Instale o Git para montar a branch de release.',
     noAzure: 'Conecte o Azure DevOps para subir para produção.',
     notCloned: (repository: string) => `O repositório ${repository} não está clonado neste computador. Clone em Conexões, em Pastas do computador.`,
@@ -1636,6 +1641,8 @@ export const t = {
     history: {
       consent: (kind: 'client' | 'developer', by: string) => (kind === 'client' ? `De acordo do cliente registrado (${by}).` : `Autorização para produção registrada por ${by}.`),
       commentFailed: 'Não deu para escrever o de acordo no card; ele ficou guardado na tarefa.',
+      evidence: 'A evidência de produção foi para o card.',
+      evidenceFailed: 'Não deu para escrever a evidência de produção no card.',
       scheduled: (name: string) => `Subida ${name} agendada.`,
       started: (name: string) => `Subida ${name}: montando a branch de release.`,
       prOpen: (name: string) => `Subida ${name}: pull request para produção aberto; ele junta sozinho quando aprovado.`,

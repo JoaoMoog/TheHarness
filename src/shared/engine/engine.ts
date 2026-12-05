@@ -286,6 +286,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     await release.tick().catch(() => undefined);
     await health.tick().catch(() => undefined);
     await reviewRequests.refresh().catch(() => undefined);
+    // O que as subidas marcaram nos cards (juntado em dev, em produção) vai para o Azure.
+    await board.send();
     await freshness.tick().catch(() => undefined);
   };
   const promotionTimer = services.azure ? setInterval(() => void checkPromotions(), PROMOTIONS_EVERY_MS) : undefined;

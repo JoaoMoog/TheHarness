@@ -19,6 +19,7 @@ const STATES: Record<string, CardState[]> = {
   'User Story': [
     { name: 'New', category: 'proposed' },
     { name: 'Active', category: 'in-progress' },
+    { name: 'Em QA', category: 'in-progress' },
     { name: 'Resolved', category: 'resolved' },
     { name: 'Closed', category: 'completed' },
   ],
@@ -120,6 +121,23 @@ async function open(azure: Partial<AzureService>, extra: { settings?: Partial<Pe
   };
   return { engine, store, taskOf, settle, at: (hour: number, minute = 0) => (clock = new Date(2026, 10, 25, hour, minute)) };
 }
+
+describe('o card anda sozinho com a subida', () => {
+  it('juntado em dev, vai para a coluna de homologação do tipo dele; um tipo sem essa coluna fica onde está', async () => {
+    const azure = scriptedAzure();
+    const marked = (each: Task): Task => ({ ...each, board: { move: { why: 'homologation', from: each.card!.state, at: '2026-11-25T08:30:00.000Z' } } });
+    const { taskOf, settle } = await open(azure.azure, {
+      tasks: [marked(task('t-101', 101, 'User Story', 'Active', 'in-progress', 'doing')), marked(task('t-102', 102, 'Bug', 'New', 'proposed', 'doing'))],
+    });
+    await settle();
+    await settle();
+    expect(azure.log).toContain('change 101@1 State=Em QA');
+    expect(taskOf('t-101').card?.state).toBe('Em QA');
+    expect(taskOf('t-101').history[0]?.text).toBe('O card 101 foi para Em QA.');
+    expect(azure.log.filter((line) => line.startsWith('change 102'))).toEqual([]);
+    expect(taskOf('t-102').board?.move).toBeUndefined();
+  });
+});
 
 describe('o card acompanha a pessoa: começar', () => {
   it('leva um card novo ao primeiro estado "in progress", só se ele ainda estiver como foi lido, e "Desfazer" o traz de volta', async () => {

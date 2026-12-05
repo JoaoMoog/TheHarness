@@ -90,6 +90,35 @@ export function stateFor(states: readonly CardState[], why: 'start' | 'done'): s
   return why === 'start' ? first('in-progress') : (first('resolved') ?? first('completed'));
 }
 
+/**
+ * O estado de "homologação" de um tipo de card: o que a pessoa disse em
+ * CARD_ESTADO_HOMOLOGACAO, se o tipo tiver esse estado, ou o primeiro cujo
+ * nome diz isso (Homologação, QA, Em teste, Validação). Sem nenhum, o card
+ * fica onde está: o app não inventa uma coluna.
+ */
+export function homologationStateFor(states: readonly CardState[], configured?: string): string | undefined {
+  const wanted = configured?.trim().toLowerCase();
+  if (wanted) return states.find((state) => state.name.toLowerCase() === wanted)?.name;
+  return states.find((state) => state.category !== 'proposed' && state.category !== 'completed' && /homolog|\bqa\b|teste?|valida/i.test(state.name))?.name;
+}
+
+/** O comentário de evidência quando a tarefa chega em produção: a Subida, os pull requests e os commits que levaram ela. */
+export function releaseEvidenceText(input: {
+  release: string;
+  at: string;
+  pullRequests: Array<{ repository: string; url: string; commit?: string }>;
+  commits: string[];
+  consent?: { by: string; kind: 'client' | 'developer' };
+}, words: { title: string; consent: (by: string, client: boolean) => string; commits: string }): string {
+  const when = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }).format(new Date(input.at));
+  const prs = input.pullRequests
+    .map((pr) => `<li>${escapeHtml(pr.repository)}: <a href="${escapeHtml(pr.url)}">${escapeHtml(pr.url)}</a>${pr.commit ? ` (<code>${escapeHtml(pr.commit.slice(0, 8))}</code>)` : ''}</li>`)
+    .join('');
+  const commits = input.commits.length > 0 ? `<p>${escapeHtml(words.commits)}: ${input.commits.map((sha) => `<code>${escapeHtml(sha.slice(0, 8))}</code>`).join(', ')}</p>` : '';
+  const consent = input.consent ? `<p>${escapeHtml(words.consent(input.consent.by, input.consent.kind === 'client'))}</p>` : '';
+  return `<p><b>${escapeHtml(words.title)}</b> — ${escapeHtml(input.release)}, ${escapeHtml(when)} <i>(registrado no mharness)</i></p><ul>${prs}</ul>${commits}${consent}`;
+}
+
 /* ----------------------------------------------------- "onde parei" no card */
 
 const dayMonth = (day: string): string => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
