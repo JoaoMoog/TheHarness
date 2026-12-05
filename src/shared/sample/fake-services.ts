@@ -522,6 +522,15 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         updated.add(`${path}#${branch}`);
         return { result: 'merged', conflicts: [] };
       },
+      async pushBranch({ signal }) {
+        await abortable(delay * 0.5, signal);
+        return { uncommitted: 0 };
+      },
+      async runTests({ path, signal }) {
+        await abortable(delay * 0.8, signal);
+        const command = /api$/.test(path) ? 'dotnet test' : 'npm test';
+        return { status: 'passed', command, output: [command === 'dotnet test' ? 'Passed!  - Failed: 0, Passed: 48, Skipped: 0, Total: 48' : 'Tests  112 passed (112)'] };
+      },
       async buildRelease({ tasks, hml, signal }) {
         await abortable(delay, signal);
         if (options.fail?.fix === 'git-missing') throw new FixError('git-missing', 'pretend failure');

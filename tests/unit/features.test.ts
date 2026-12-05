@@ -32,6 +32,7 @@ describe('o que o app oferece', () => {
       agents: true,
       promote: true,
       release: true,
+      review: true,
     });
     expect(featuresOf([], IMPLEMENTED)).toEqual(NO_FEATURES);
     // Feito e conectado: ligado.

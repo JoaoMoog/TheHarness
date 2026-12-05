@@ -266,6 +266,8 @@ export interface HarnessApi {
   /** "Desfazer" depois que o card se moveu sozinho: ele volta, e a tarefa deixa de ser aquela em que a pessoa está. */
   undoCardMove(taskId: string): Promise<void>;
   requestReview(taskId: string): Promise<void>;
+  /** "Enviar alterações": os commits da branch da tarefa vão para o servidor. Devolve, por repositório, os arquivos que ficaram sem commit. */
+  sendTaskChanges(taskId: string): Promise<Array<{ repository: string; uncommitted: number }>>;
   promote(input: PromoteInput): Promise<void>;
   /** A revisão da IA segurou o pull request de uma subida: a pessoa manda subir mesmo assim, e ele junta sozinho. */
   promoteAnyway(taskId: string, environment: EnvironmentId): Promise<void>;

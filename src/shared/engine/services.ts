@@ -329,6 +329,16 @@ export class CloneError extends Error {
   }
 }
 
+/** O que os testes de um repositório disseram, rodados neste computador. */
+export interface LocalTestRun {
+  status: 'passed' | 'failed' | 'not-run';
+  command?: string;
+  /** Por que não rodou: a branch não está aberta no clone, ou o repositório não diz como testar. */
+  reason?: 'not-checked-out' | 'no-command' | 'timeout';
+  /** O fim do que os testes escreveram. */
+  output?: string[];
+}
+
 export interface ReposService {
   /** Procura clones em `folder`, ou nos lugares de sempre quando não há pasta. */
   find(input: { folder?: string }): Promise<{ searched: string[]; found: FoundRepository[] }>;
@@ -361,7 +371,21 @@ export interface ReposService {
    * servidor, deixa `source` numa pasta à parte (só para ler: o clone da
    * pessoa fica como está) e devolve o que muda de `target` para `source`.
    */
-  reviewCheckout?(input: { path: string; source: string; target: string; signal?: AbortSignal }): Promise<ReviewCheckout>;
+  reviewCheckout?(input: { path: string; source: string; target: string; signal?: AbortSignal; local?: boolean }): Promise<ReviewCheckout>;
+  /**
+   * Roda os testes do repositório no clone da pessoa, só com a branch da
+   * tarefa aberta nele (é ali que as dependências estão). O comando é o da
+   * pessoa (`command`) ou o que o repositório usa (npm test, dotnet test...).
+   */
+  runTests?(input: { path: string; branch: string; command?: string; signal?: AbortSignal }): Promise<LocalTestRun>;
+  /**
+   * O trabalho na branch, só olhando este computador (nada vai à rede): os
+   * arquivos que ela muda sobre a base e o que ainda não foi enviado
+   * (arquivos sem commit e commits que o servidor não tem).
+   */
+  /** Envia os commits da branch para o servidor (git push). Arquivos sem commit ficam: `uncommitted` diz quantos. */
+  pushBranch?(input: { path: string; branch: string; signal?: AbortSignal }): Promise<{ uncommitted: number }>;
+  branchWork?(input: { path: string; branch: string; base: string; signal?: AbortSignal }): Promise<{ changedFiles: number; unsent: number }>;
   /** Compara a branch com a base como está no servidor: quantos commits faltam e o que daria conflito. Não muda nada. */
   branchFreshness?(input: { path: string; branch: string; base: string; signal?: AbortSignal }): Promise<{ behind: number; conflicts: string[] }>;
   /**
