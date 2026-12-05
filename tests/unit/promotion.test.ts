@@ -4,6 +4,7 @@ import type { Pipeline } from '@shared/domain';
 import { promotionActions } from '@shared/engine/promotion';
 import type { Services } from '@shared/engine/services';
 import { guessEnvironmentBranches, guessStage, runStateOf, stagesInYaml, stagesToSkipFor } from '@shared/rules/pipeline';
+import { buildOverview } from '@shared/rules/overview';
 import { nextAction } from '@shared/rules/route';
 import { createFakeServices } from '@shared/sample/fake-services';
 import { buildSampleSnapshot } from '@shared/sample/snapshot';
@@ -92,6 +93,31 @@ describe('a subida para desenvolvimento e homologação', () => {
     expect(app.task().promotions.dev.status).toBe('live');
     expect(app.task().history[0]?.text).toBe('No ar em Desenvolvimento.');
     expect(app.get().runs.find((each) => each.id === runId)?.status).toBe('succeeded');
+  });
+
+  it('build de dev verde: com HML_AUTOMATICO=fazer, homologação começa sozinha; com "propor", a Hoje oferece', async () => {
+    const services = fakes();
+    const created = vi.spyOn(services.azure!, 'createPullRequest');
+    const base = reviewOff(fixed(buildSampleSnapshot(NOW)));
+    const doIt = host(services, { ...base, variables: [...base.variables, { name: 'HML_AUTOMATICO', value: 'fazer', set: true, source: 'you' }] });
+    await doIt.actions.findPipelines();
+    await doIt.actions.promote({ taskId: 't-4521', environment: 'dev' });
+    await doIt.actions.tick();
+    await doIt.actions.tick();
+    await doIt.actions.tick();
+    expect(doIt.task().promotions.dev.status).toBe('live');
+    expect(created).toHaveBeenLastCalledWith(expect.any(String), expect.any(String), 'portal-api', expect.objectContaining({ target: 'homologation' }));
+    expect(doIt.task().promotions.hml.status).not.toBe('not-started');
+    expect(doIt.task().history.map((entry) => entry.text)).toContain('O build de Desenvolvimento passou: subindo para Homologação sozinho (HML_AUTOMATICO=fazer).');
+
+    const propose = host(fakes(), base);
+    await propose.actions.findPipelines();
+    await propose.actions.promote({ taskId: 't-4521', environment: 'dev' });
+    await propose.actions.tick();
+    await propose.actions.tick();
+    await propose.actions.tick();
+    expect(propose.task().promotions.hml.status).toBe('not-started');
+    expect(buildOverview(propose.get(), NOW, null).attention).toContainEqual({ kind: 'homologation-ready', severity: 'today', taskId: 't-4521' });
   });
 
   it('homologação roda o fluxo todo até o deploy nela, testes inclusive', async () => {

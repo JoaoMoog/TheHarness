@@ -1,4 +1,4 @@
-import { CalendarClock, ExternalLink, Flag, GitMerge, ListChecks, LoaderCircle, RefreshCw } from 'lucide-react';
+import { ArrowUpRight, CalendarClock, ExternalLink, Flag, GitMerge, ListChecks, LoaderCircle, RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { InboxItem, Task, TaskStage } from '@shared/domain';
@@ -67,6 +67,8 @@ interface Alert {
   url?: string;
   /** A branch da tarefa está atrás desta e dá para juntar sem conflito: o cartão oferece "Atualizar com a dev". */
   updateFrom?: string;
+  /** Pronta para homologação: o cartão oferece subir, com a janela de sempre. */
+  promoteHml?: boolean;
 }
 
 /** O que um agente está fazendo agora nesta tarefa, se algum está. */
@@ -80,7 +82,7 @@ function agentNow(task: Task): string | null {
 }
 
 function TaskCard({ task, now, showSystem, alerts }: { task: Task; now: Date; showSystem: boolean; alerts: Alert[] }): ReactNode {
-  const { snapshot, features, notify } = useApp();
+  const { snapshot, features, notify, open } = useApp();
   const start = useStartTask();
   const system = snapshot.systems.find((candidate) => candidate.id === task.systemId);
   const waiting = task.stage === 'todo';
@@ -155,6 +157,13 @@ function TaskCard({ task, now, showSystem, alerts }: { task: Task; now: Date; sh
                   </a>
                 ) : null}
                 {alert.updateFrom ? <UpdateBranch taskId={task.id} base={alert.updateFrom} /> : null}
+                {alert.promoteHml ? (
+                  <span>
+                    <Button size="sm" variant="ghost" className="-ml-2" icon={<ArrowUpRight aria-hidden className="size-3.5" />} onClick={() => open({ kind: 'promote', taskId: task.id, environment: 'hml' })}>
+                      {t.tasks.action.promote(t.environment.hml)}
+                    </Button>
+                  </span>
+                ) : null}
               </span>
             </li>
           ))}
@@ -325,6 +334,7 @@ export function Board(): ReactNode {
       const alert: Alert = { reason: line.reason, tone: attentionTone(item) };
       if (item.kind === 'fix-ready' && item.url) alert.url = item.url;
       if (item.kind === 'branch-behind' && item.conflicts.length === 0) alert.updateFrom = item.base;
+      if (item.kind === 'homologation-ready') alert.promoteHml = true;
       byTask.set(item.taskId, [...(byTask.get(item.taskId) ?? []), alert]);
     }
     return byTask;
