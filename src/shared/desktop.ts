@@ -62,6 +62,7 @@ const LISTED_METHODS = [
   'cancelPrevalidation',
   'validateWithAi',
   'startFix',
+  'reviewWithAi',
   'stopAgentWork',
   'judgeFinding',
   'saveNote',

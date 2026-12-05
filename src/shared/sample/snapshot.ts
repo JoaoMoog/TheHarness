@@ -4,6 +4,7 @@ import type {
   AuditEntry,
   BrainEvent,
   BrainNote,
+  ReviewRequest,
   BrainNoteFile,
   CardInfo,
   EnvironmentId,
@@ -929,6 +930,7 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
         taskId: 't-4412',
       },
     ],
+    reviewRequests: sampleReviewRequests(now),
     agentActivity: [
       {
         id: 'act-5',
@@ -1041,4 +1043,50 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
     focus: { taskId: 't-4521', since: minutesAgo(now, 40), how: 'branch' },
     meetings: { readAt: minutesAgo(now, 4), items: sampleMeetings(now) },
   };
+}
+
+/** Os pull requests de colegas em que você é revisor, no exemplo: um já lido pela IA, outro esperando. */
+export function sampleReviewRequests(now: Date): ReviewRequest[] {
+  return [
+    {
+      id: 'portal-web#9821',
+      pullRequestId: 9821,
+      repository: 'portal-web',
+      project: 'Pagamentos MM',
+      title: 'Tela de comprovante com QR code',
+      description: 'Mostra o QR code do PIX no comprovante e permite compartilhar.',
+      author: 'Rafael Nunes',
+      createdAt: moment(now, -1, 14, 10),
+      url: 'https://dev.azure.com/empresa/Pagamentos%20MM/_git/portal-web/pullrequest/9821',
+      source: 'feature/comprovante-qrcode',
+      target: 'develop',
+      vote: 'none',
+      commit: 'a1b2c3d',
+      ai: {
+        status: 'done',
+        at: moment(now, -1, 14, 25),
+        commit: 'a1b2c3d',
+        verdict: 'attention',
+        summary: 'Adiciona o QR code ao comprovante e um botão de compartilhar. A mudança é pequena e segue o padrão das outras telas.',
+        findings: [
+          { severity: 'warning', text: 'O QR code é gerado de novo a cada render; vale guardar com useMemo.', repository: 'portal-web', path: 'src/comprovante/Comprovante.tsx', line: 58 },
+          { severity: 'suggestion', text: 'Falta um teste para o botão de compartilhar quando o navegador não tem Web Share.', repository: 'portal-web', path: 'src/comprovante/Comprovante.test.tsx' },
+        ],
+      },
+    },
+    {
+      id: 'approver-api#4410',
+      pullRequestId: 4410,
+      repository: 'approver-api',
+      project: 'Approver',
+      title: 'Aprovação por alçada de valor',
+      author: 'Eduarda Costa',
+      createdAt: minutesAgo(now, 50),
+      url: 'https://dev.azure.com/empresa/Approver/_git/approver-api/pullrequest/4410',
+      source: 'feature/alcada-valor',
+      target: 'develop',
+      vote: 'none',
+      commit: 'f9e8d7c',
+    },
+  ];
 }

@@ -1,4 +1,4 @@
-import type { AzureProject, CardCategory } from '@shared/domain';
+import type { AzureProject, CardCategory, ReviewRequest } from '@shared/domain';
 import { CardChangedError, CardRefusedError, ConnectError, isAbort } from '@shared/engine/services';
 import type { AzureCard, AzureDiscovery, AzurePipeline, AzureRepository, AzureService, AzureSignIn, CardNow, CardState, CardTarget, StepReporter } from '@shared/engine/services';
 import { runStateOf, stagesInYaml } from '@shared/rules/pipeline';
@@ -777,6 +777,52 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
           .catch(() => ({ data: { records: [] } })),
       ]);
       return runStateOf(build, timeline.records ?? [], `${base(org)}/${encodeURIComponent(project)}/_build/results?buildId=${runId}`);
+    },
+
+    async reviewRequests(org, projects, signal) {
+      const me = (await connectionData(org, signal)).authenticatedUser?.id;
+      if (!me) throw new ConnectError('unexpected', 'no authenticated user');
+      const authorization = await auth(signal);
+      type Entry = {
+        pullRequestId?: number;
+        title?: string;
+        description?: string;
+        creationDate?: string;
+        sourceRefName?: string;
+        targetRefName?: string;
+        isDraft?: boolean;
+        createdBy?: { id?: string; displayName?: string };
+        repository?: { name?: string };
+        lastMergeSourceCommit?: { commitId?: string };
+        reviewers?: Array<{ id?: string; vote?: number }>;
+      };
+      const found: Array<Omit<ReviewRequest, 'id' | 'ai'>> = [];
+      for (const project of [...new Set(projects)]) {
+        const entries: Entry[] = await http.all<Entry>(
+          `${base(org)}/${encodeURIComponent(project)}/_apis/git/pullrequests?searchCriteria.status=active&searchCriteria.reviewerId=${encodeURIComponent(me)}&${API}`,
+          { auth: authorization, signal },
+        );
+        for (const entry of entries) {
+          // Um rascunho ainda não pede revisão; um pull request da própria pessoa também não.
+          if (!entry.pullRequestId || !entry.repository?.name || entry.isDraft || entry.createdBy?.id === me) continue;
+          const vote = entry.reviewers?.find((reviewer) => reviewer.id === me)?.vote ?? 0;
+          found.push({
+            pullRequestId: entry.pullRequestId,
+            repository: entry.repository.name,
+            project,
+            title: entry.title ?? '',
+            ...(entry.description ? { description: entry.description.slice(0, 2000) } : {}),
+            author: entry.createdBy?.displayName ?? '',
+            createdAt: entry.creationDate ?? '',
+            url: `${base(org)}/${encodeURIComponent(project)}/_git/${encodeURIComponent(entry.repository.name)}/pullrequest/${entry.pullRequestId}`,
+            source: (entry.sourceRefName ?? '').replace(/^refs\/heads\//, ''),
+            target: (entry.targetRefName ?? '').replace(/^refs\/heads\//, ''),
+            vote: vote >= 10 ? 'approved' : vote > 0 ? 'suggestions' : vote <= -10 ? 'rejected' : vote < 0 ? 'waiting' : 'none',
+            ...(entry.lastMergeSourceCommit?.commitId ? { commit: entry.lastMergeSourceCommit.commitId } : {}),
+          });
+        }
+      }
+      return found;
     },
 
     async runFailureLog(org, project, runId) {

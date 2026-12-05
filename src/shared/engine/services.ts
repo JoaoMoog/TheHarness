@@ -10,6 +10,7 @@ import type {
   ConnectionStep,
   FindingSection,
   FixProblem,
+  ReviewRequest,
   Heard,
   LocalAiChoice,
   LocalAiModel,
@@ -299,6 +300,8 @@ export interface AzureService {
   runPipeline?(org: string, project: string, pipelineId: number, input: { branch: string; stagesToSkip: string[]; commit?: string }): Promise<{ id: number; url: string }>;
   /** Como está uma execução, stage por stage. */
   pipelineRun?(org: string, project: string, runId: number): Promise<AzureRunState>;
+  /** Os pull requests ativos, de outras pessoas, em que quem está conectado é revisor. */
+  reviewRequests?(org: string, projects: string[], signal?: AbortSignal): Promise<Array<Omit<ReviewRequest, 'id' | 'ai'>>>;
   /** O passo que falhou numa execução e o fim do log dele; null quando o Azure não diz qual foi. */
   runFailureLog?(org: string, project: string, runId: number): Promise<{ stage?: string; step: string; lines: string[] } | null>;
   signOut(): Promise<void>;

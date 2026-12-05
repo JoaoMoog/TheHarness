@@ -20,6 +20,7 @@ import { releaseActions } from './release';
 import { healthActions } from './health';
 import { boardActions } from './board';
 import { cardActions } from './cards';
+import { reviewRequestActions } from './review-requests';
 import { connectedActions } from './connected';
 import { localAiActions, localAiRound } from './local-ai';
 import { voiceActions } from './voice';
@@ -263,6 +264,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const release = releaseActions({ read: () => snapshot, write: update, context, services, refreshRun: promotion.refreshRun });
   // A saúde de produção depois de uma Subida: os alarmes e os logs da AWS, por uma janela.
   const health = healthActions({ read: () => snapshot, write: update, context, services });
+  // Os pull requests em que a pessoa é revisora: lidos a cada poucos minutos, e a IA resume os novos.
+  const reviewRequests = reviewRequestActions({ read: () => snapshot, write: update, context, services });
   let pipelinesFoundAt = 0;
   const azureConnected = (): boolean => snapshot.connections.some((connection) => connection.id === 'azure' && connection.status === 'connected');
   /** Uma conferida: as pipelines (de vez em quando), as subidas agendadas, os pull requests e as execuções. */
@@ -279,6 +282,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     await promotion.tick().catch(() => undefined);
     await release.tick().catch(() => undefined);
     await health.tick().catch(() => undefined);
+    await reviewRequests.refresh().catch(() => undefined);
   };
   const promotionTimer = services.azure ? setInterval(() => void checkPromotions(), PROMOTIONS_EVERY_MS) : undefined;
   const firstPromotionCheck = services.azure ? setTimeout(() => void checkPromotions(), 5_000) : undefined;
@@ -415,6 +419,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     ...connected,
     validateWithAi: agents.validateWithAi,
     startFix: agents.startFix,
+    reviewWithAi: reviewRequests.reviewWithAi,
     stopAgentWork: agents.stopAgentWork,
     makeTask: automatic.makeTask,
     undoTask: automatic.undoTask,
@@ -428,6 +433,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       promotion.dispose();
       release.dispose();
       health.dispose();
+      reviewRequests.dispose();
       clearInterval(promotionTimer);
       clearTimeout(firstPromotionCheck);
       conversation.dispose();
@@ -455,7 +461,11 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       return imported;
     },
     // Cada leitura dos cards também é a hora em que vai o que espera por eles.
-    refreshCards: () => cards.refreshCards().finally(sendToCards),
+    // Os pull requests para revisar são lidos junto, sem segurar a resposta: cada um aparece quando chega.
+    refreshCards: () => {
+      void reviewRequests.refresh(true);
+      return cards.refreshCards().finally(sendToCards);
+    },
 
     async flush() {
       // Uma mudança feita durante uma gravação põe outra na fila; espera até não sobrar nenhuma.

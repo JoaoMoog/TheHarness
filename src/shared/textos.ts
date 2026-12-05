@@ -217,6 +217,38 @@ export const t = {
     },
   },
 
+  /** Pull requests de outras pessoas em que você é revisor. */
+  reviewRequests: {
+    title: 'Para revisar',
+    empty: 'Nenhum pull request esperando a sua revisão.',
+    by: (author: string, ago: string) => `${author} · ${ago}`,
+    branches: (source: string, target: string) => `${source} → ${target}`,
+    reading: 'A IA está lendo o que muda…',
+    review: 'Revisar com a IA',
+    reviewNamed: (title: string) => `Revisar com a IA: ${title}`,
+    again: 'Ler de novo',
+    open: 'Abrir no Azure',
+    openNamed: (title: string) => `Abrir no Azure: ${title}`,
+    outdated: 'Chegou commit novo depois da leitura da IA.',
+    waitingAuthor: 'Você pediu ajustes',
+    suggestions: 'Você aprovou com sugestões',
+    findings: (count: number) => plural(count, '1 ponto para olhar', `${count} pontos para olhar`),
+    verdict: {
+      approve: 'A IA não achou problema',
+      attention: 'A IA pediu atenção',
+      blocking: 'A IA achou um problema sério',
+    } satisfies Record<AiReviewVerdict, string>,
+    problem: {
+      noCode: (repository: string) => `O repositório ${repository} não está neste computador. Clone em Conexões para a IA ler.`,
+      notAllowed: 'A IA não pode ler o código deste sistema. Libere em Conexões.',
+      gitMissing: 'O Git não foi encontrado neste computador.',
+      noBranch: 'Não deu para baixar as branches deste pull request.',
+      offline: 'Sem conexão com a IA agora.',
+      timeout: 'A IA demorou demais e foi parada.',
+      unexpected: 'A IA não conseguiu ler este pull request.',
+    },
+  },
+
   /** A tarefa em que a pessoa está, e por onde começar quando não há nenhuma. */
   now: {
     title: 'Agora',
