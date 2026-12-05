@@ -362,6 +362,13 @@ export interface ReposService {
    * pessoa fica como está) e devolve o que muda de `target` para `source`.
    */
   reviewCheckout?(input: { path: string; source: string; target: string; signal?: AbortSignal }): Promise<ReviewCheckout>;
+  /** Compara a branch com a base como está no servidor: quantos commits faltam e o que daria conflito. Não muda nada. */
+  branchFreshness?(input: { path: string; branch: string; base: string; signal?: AbortSignal }): Promise<{ behind: number; conflicts: string[] }>;
+  /**
+   * Junta a base na branch, só neste computador (nada é enviado). Com a branch
+   * aberta e arquivos mudados, ou com conflito, não muda nada e diz por quê.
+   */
+  updateBranch?(input: { path: string; branch: string; base: string; signal?: AbortSignal }): Promise<{ result: 'merged' | 'up-to-date' | 'conflict' | 'dirty'; conflicts: string[] }>;
 }
 
 export interface ReviewCheckout {

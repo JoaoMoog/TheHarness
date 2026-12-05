@@ -13,6 +13,8 @@ import { calendarDaysBetween, isSameDay, parseLocalDate } from './time';
 export const STALLED_AFTER_DAYS = 3;
 export const CLIENT_WAITING_AFTER_DAYS = 2;
 export const DUE_SOON_DAYS = 1;
+/** A partir de quantos commits atrás da branch de desenvolvimento a tarefa avisa. Menos que isso é o dia a dia. */
+export const BEHIND_AFTER_COMMITS = 5;
 
 export type AttentionItem =
   | { kind: 'pipeline-failed'; severity: 'danger'; pipelineId: string; runId: string }
@@ -33,7 +35,9 @@ export type AttentionItem =
   /** A IA seguiu o cenário e não conseguiu dizer se ele acontece. */
   | { kind: 'reproduction-unclear'; severity: 'warning'; taskId: string }
   /** A revisão da IA do pull request de uma subida achou algo: bloqueia (danger) ou pede atenção (warning). */
-  | { kind: 'ai-review'; severity: 'danger' | 'warning'; taskId: string; environment: EnvironmentId };
+  | { kind: 'ai-review'; severity: 'danger' | 'warning'; taskId: string; environment: EnvironmentId }
+  /** A branch da tarefa ficou para trás da de desenvolvimento; `conflicts` diz se juntar as duas daria conflito. */
+  | { kind: 'branch-behind'; severity: 'warning'; taskId: string; repository: string; base: string; behind: number; conflicts: string[] };
 
 export interface UpcomingPromotion {
   taskId: string;
@@ -63,7 +67,7 @@ export interface Overview {
   toStart: number;
 }
 
-function taskAttention(task: Task, now: Date): AttentionItem[] {
+function taskAttention(task: Task, now: Date, repositoryNames: ReadonlyMap<string, string>): AttentionItem[] {
   if (task.stage === 'done') return [];
   const items: AttentionItem[] = [];
   const taskId = task.id;
@@ -92,7 +96,27 @@ function taskAttention(task: Task, now: Date): AttentionItem[] {
     const count = run.findings.filter((finding) => finding.section === 'questions' && !finding.verdict).length;
     if (count > 0) items.push({ kind: 'prevalidation-questions', severity: 'warning', taskId, count });
   }
-  return [...items, ...agentAttention(task)];
+  return [...items, ...agentAttention(task), ...branchAttention(task, repositoryNames)];
+}
+
+/** A branch atrasada: com conflito sempre avisa; sem conflito, só depois de alguns commits. */
+function branchAttention(task: Task, repositoryNames: ReadonlyMap<string, string>): AttentionItem[] {
+  if (task.stage !== 'doing') return [];
+  return task.repositories.flatMap((entry): AttentionItem[] => {
+    const fresh = entry.freshness;
+    if (!fresh || (fresh.conflicts.length === 0 && fresh.behind < BEHIND_AFTER_COMMITS)) return [];
+    return [
+      {
+        kind: 'branch-behind',
+        severity: 'warning',
+        taskId: task.id,
+        repository: repositoryNames.get(entry.repositoryId) ?? entry.repositoryId,
+        base: fresh.base,
+        behind: fresh.behind,
+        conflicts: fresh.conflicts,
+      },
+    ];
+  });
 }
 
 /**
@@ -167,7 +191,8 @@ export function buildOverview(snapshot: Snapshot, now: Date, systemId: string | 
     .filter((promotion) => isSameDay(new Date(promotion.at), now))
     .map((promotion): AttentionItem => ({ kind: 'promotion-today', severity: 'today', ...promotion }));
 
-  const attention = [...failedPipelines(runs), ...today, ...tasks.flatMap((task) => taskAttention(task, now))].sort(
+  const repositoryNames = new Map(snapshot.repositories.map((repository) => [repository.id, repository.name]));
+  const attention = [...failedPipelines(runs), ...today, ...tasks.flatMap((task) => taskAttention(task, now, repositoryNames))].sort(
     (a, b) => attentionWeight(b) - attentionWeight(a),
   );
 

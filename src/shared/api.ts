@@ -343,6 +343,8 @@ export interface HarnessApi {
   validateWithAi(taskId: string): Promise<void>;
   /** "Pode iniciar": a IA corrige numa branch fix/ nova, o app grava, envia e abre o pull request ligado ao card. */
   startFix(taskId: string): Promise<void>;
+  /** "Atualizar com a dev": junta a branch de desenvolvimento na da tarefa, só neste computador. Diz o que aconteceu em cada repositório. */
+  updateTaskBranch(taskId: string): Promise<Array<{ repository: string; result: 'merged' | 'up-to-date' | 'conflict' | 'dirty'; conflicts: string[] }>>;
   /** "Revisar com a IA": a IA lê o que um pull request em que você é revisor muda e resume para você. Nada vai para o Azure. */
   reviewWithAi(id: string): Promise<void>;
   /** Para o agente que está trabalhando na tarefa. */

@@ -213,6 +213,66 @@ describe('a revisão de um pull request', () => {
   });
 });
 
+describe('a branch da tarefa atrás da de desenvolvimento', () => {
+  it('conta o que falta, acha o conflito sem mexer em nada, e atualiza só quando dá', async () => {
+    const git = findGit();
+    if (!git) return;
+    const root = await mkdtemp(join(tmpdir(), 'harness-fresh-'));
+    const origin = join(root, 'origem.git');
+    const mine = join(root, 'meu', 'portal-api');
+    const run = async (args: string[], cwd?: string) => {
+      const ran = await runGit(git, ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd });
+      expect(ran.code, ran.stderr).toBe(0);
+      return ran;
+    };
+    const commit = async (file: string, text: string, message: string) => {
+      await writeFile(join(mine, file), text);
+      await run(['add', '-A'], mine);
+      await run(['commit', '--quiet', '-m', message], mine);
+    };
+    await run(['init', '--quiet', '--bare', '-b', 'main', origin]);
+    await mkdir(mine, { recursive: true });
+    await run(['clone', '--quiet', origin, mine]);
+    await run(['config', 'user.name', 't'], mine);
+    await run(['config', 'user.email', 't@t'], mine);
+    await commit('Limites.cs', 'decimal Noturno = 1000m;\n', 'primeiro');
+    await run(['push', '--quiet', 'origin', 'HEAD:develop'], mine);
+    await run(['checkout', '--quiet', '-b', 'tarefa/4521'], mine);
+    await commit('Limites.cs', 'decimal Noturno = 2000m;\n', 'limite');
+    // Na develop, outra pessoa mexe em outro arquivo (dois commits).
+    await run(['checkout', '--quiet', 'develop'], mine);
+    await commit('Outro.cs', 'x\n', 'outra 1');
+    await commit('Outro.cs', 'y\n', 'outra 2');
+    await run(['push', '--quiet', 'origin', 'HEAD:develop'], mine);
+    await run(['reset', '--quiet', '--hard', 'HEAD~2'], mine);
+    await run(['checkout', '--quiet', 'tarefa/4521'], mine);
+
+    const service = createReposService({ home: root, git: () => git, worktrees: join(root, 'pastas') });
+    expect(await service.branchFreshness!({ path: mine, branch: 'tarefa/4521', base: 'develop' })).toEqual({ behind: 2, conflicts: [] });
+
+    // Com um arquivo mudado e a branch aberta, não mexe.
+    await writeFile(join(mine, 'Limites.cs'), 'rascunho\n');
+    expect((await service.updateBranch!({ path: mine, branch: 'tarefa/4521', base: 'develop' })).result).toBe('dirty');
+    await run(['checkout', '--quiet', '--', 'Limites.cs'], mine);
+
+    // Limpa, junta ali mesmo; de novo, já está em dia.
+    expect(await service.updateBranch!({ path: mine, branch: 'tarefa/4521', base: 'develop' })).toEqual({ result: 'merged', conflicts: [] });
+    expect(await readFile(join(mine, 'Outro.cs'), 'utf8')).toBe('y\n');
+    expect((await service.updateBranch!({ path: mine, branch: 'tarefa/4521', base: 'develop' })).result).toBe('up-to-date');
+
+    // Agora a develop muda a mesma linha: conflito, achado antes e sem estragar nada ao tentar.
+    await run(['checkout', '--quiet', '-b', 'outra', 'origin/develop'], mine);
+    await commit('Limites.cs', 'decimal Noturno = 500m;\n', 'conflita');
+    await run(['push', '--quiet', 'origin', 'HEAD:develop'], mine);
+    expect(await service.branchFreshness!({ path: mine, branch: 'tarefa/4521', base: 'develop' })).toEqual({ behind: 1, conflicts: ['Limites.cs'] });
+    // Fora da branch aberta, numa pasta à parte.
+    const tried = await service.updateBranch!({ path: mine, branch: 'tarefa/4521', base: 'develop' });
+    expect(tried).toEqual({ result: 'conflict', conflicts: ['Limites.cs'] });
+    expect((await run(['rev-parse', '--abbrev-ref', 'HEAD'], mine)).stdout.trim()).toBe('outra');
+    expect((await run(['show', 'tarefa/4521:Limites.cs'], mine)).stdout).toContain('2000m');
+  });
+});
+
 describe('a branch de release', () => {
   it('sai de produção e leva só os commits da tarefa, mesmo com outras tarefas em homologação e merges no meio', async () => {
     const git = findGit();

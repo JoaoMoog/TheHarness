@@ -545,6 +545,20 @@ test.describe('pipelines', () => {
     await expect(page.getByRole('region', { name: 'Agentes da tarefa' }).getByRole('link', { name: /Abrir o pull request de/ })).toBeVisible({ timeout: 20_000 });
   });
 
+  test('a branch que ficou para trás da develop é atualizada pelo cartão; a que daria conflito só avisa', async ({ page }) => {
+    await page.goto('/');
+    const doing = page.getByRole('region', { name: 'Fazendo' });
+    const behind = doing.getByRole('article').filter({ hasText: 'Arquivo de retorno processado duas vezes' });
+    await expect(behind).toContainText('portal-conciliacao: 8 commits atrás da develop');
+    await behind.getByRole('button', { name: 'Atualizar com a develop' }).click();
+    await expect(page.getByText('portal-conciliacao: a develop entrou na sua branch. Nada foi enviado ao servidor.')).toBeVisible();
+    await expect(behind).not.toContainText('commits atrás da develop');
+
+    const conflict = doing.getByRole('article').filter({ hasText: 'Erro ao gerar segunda via de boleto' });
+    await expect(conflict).toContainText('portal-api: juntar com a develop vai dar conflito em 2 arquivos');
+    await expect(conflict.getByRole('button', { name: /Atualizar com a/ })).toHaveCount(0);
+  });
+
   test('uma etapa pode ganhar um nome simples', async ({ page }) => {
     await page.goto('/#pipeline-portal-web');
     await page.getByRole('button', { name: 'Editar etapas' }).click();

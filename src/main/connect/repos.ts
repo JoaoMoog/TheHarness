@@ -240,6 +240,65 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       return { changedFiles };
     },
 
+    async branchFreshness({ path, branch, base, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd: path, signal, config, timeoutMs: 5 * 60_000 });
+      const fetched = await inRepo(['fetch', '--quiet', 'origin', `+refs/heads/${base}:refs/remotes/origin/${base}`], await remoteConfig(signal));
+      if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+      // A branch deste computador, que é onde a pessoa trabalha; sem ela, a do servidor.
+      const local = (await inRepo(['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`])).code === 0;
+      const ref = local ? branch : `origin/${branch}`;
+      if (!local) {
+        const remote = await inRepo(['fetch', '--quiet', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`], await remoteConfig(signal));
+        if (remote.code !== 0) throw fixProblem(remote.stderr, 'no-base');
+      }
+      const counted = await inRepo(['rev-list', '--count', `${ref}..origin/${base}`]);
+      if (counted.code !== 0) throw new FixError('unexpected', counted.stderr.trim().slice(0, 300));
+      const behind = Number(counted.stdout.trim()) || 0;
+      if (behind === 0) return { behind, conflicts: [] };
+      // O Git 2.38+ simula a junção sem tocar em nada; num mais antigo, o conflito fica para quando a pessoa atualizar.
+      const merged = await inRepo(['merge-tree', '--write-tree', '--name-only', '--no-messages', `origin/${base}`, ref]);
+      const conflicts = merged.code === 1 ? merged.stdout.split(/\r?\n/).slice(1).map((line) => line.trim()).filter(Boolean) : [];
+      return { behind, conflicts };
+    },
+
+    async updateBranch({ path, branch, base, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (cwd: string, args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd, signal, config, timeoutMs: 5 * 60_000 });
+      const fetched = await inRepo(path, ['fetch', '--quiet', 'origin', `+refs/heads/${base}:refs/remotes/origin/${base}`], await remoteConfig(signal));
+      if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+      const behind = Number((await inRepo(path, ['rev-list', '--count', `${branch}..origin/${base}`])).stdout.trim()) || 0;
+      if (behind === 0) return { result: 'up-to-date', conflicts: [] };
+
+      // Com a branch aberta, a junção é feita ali mesmo, mas só com nada mudado: o trabalho da pessoa não se mistura.
+      const open = (await inRepo(path, ['symbolic-ref', '--quiet', '--short', 'HEAD'])).stdout.trim() === branch;
+      let folder = path;
+      if (open) {
+        const status = await inRepo(path, ['status', '--porcelain', '--untracked-files=no']);
+        if (status.stdout.trim()) return { result: 'dirty', conflicts: [] };
+      } else {
+        folder = join(options.worktrees ?? join(home, '.mharness', 'worktrees'), `${basename(path)}-atualizar-${branch.replace(/[^\w.-]+/g, '-')}`);
+        if (await stat(folder).then(() => true, () => false)) await inRepo(path, ['worktree', 'remove', '--force', folder]);
+        await inRepo(path, ['worktree', 'prune']);
+        await mkdir(join(folder, '..'), { recursive: true });
+        const added = await inRepo(path, ['worktree', 'add', '--quiet', folder, branch]);
+        if (added.code !== 0) throw new FixError('unexpected', added.stderr.trim().slice(0, 300));
+      }
+      try {
+        const named = (await inRepo(folder, ['config', 'user.email'])).stdout.trim();
+        const identity: Record<string, string> = named ? {} : { 'user.name': 'mharness', 'user.email': 'mharness@localhost' };
+        const merged = await inRepo(folder, ['merge', '--no-edit', '--no-verify', `origin/${base}`], identity);
+        if (merged.code === 0) return { result: 'merged', conflicts: [] };
+        const listed = await inRepo(folder, ['diff', '--name-only', '--diff-filter=U']);
+        await inRepo(folder, ['merge', '--abort']);
+        return { result: 'conflict', conflicts: listed.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean) };
+      } finally {
+        if (!open) await inRepo(path, ['worktree', 'remove', '--force', folder]).catch(() => undefined);
+      }
+    },
+
     async reviewCheckout({ path, source, target, signal }) {
       const git = options.git?.() ?? null;
       if (!git) throw new FixError('git-missing');

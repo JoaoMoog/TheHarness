@@ -1,4 +1,4 @@
-import { CalendarClock, ExternalLink, Flag, ListChecks, LoaderCircle, RefreshCw } from 'lucide-react';
+import { CalendarClock, ExternalLink, Flag, GitMerge, ListChecks, LoaderCircle, RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { InboxItem, Task, TaskStage } from '@shared/domain';
@@ -65,6 +65,8 @@ interface Alert {
   tone: Tone;
   /** Um link para fora, como o pull request da correção da IA. */
   url?: string;
+  /** A branch da tarefa está atrás desta e dá para juntar sem conflito: o cartão oferece "Atualizar com a dev". */
+  updateFrom?: string;
 }
 
 /** O que um agente está fazendo agora nesta tarefa, se algum está. */
@@ -144,7 +146,7 @@ function TaskCard({ task, now, showSystem, alerts }: { task: Task; now: Date; sh
           {alerts.map((alert) => (
             <li key={alert.reason} className="flex items-start gap-1.5 text-caption leading-snug">
               <ToneIcon tone={alert.tone} className="mt-px size-3.5 shrink-0" />
-              <span className="flex flex-col gap-0.5">
+              <span className="flex min-w-0 flex-col items-start gap-0.5 [overflow-wrap:anywhere]">
                 {alert.reason}
                 {alert.url ? (
                   <a href={alert.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
@@ -152,6 +154,7 @@ function TaskCard({ task, now, showSystem, alerts }: { task: Task; now: Date; sh
                     <ExternalLink aria-hidden className="size-3" />
                   </a>
                 ) : null}
+                {alert.updateFrom ? <UpdateBranch taskId={task.id} base={alert.updateFrom} /> : null}
               </span>
             </li>
           ))}
@@ -236,6 +239,38 @@ function Column({
   );
 }
 
+/** "Atualizar com a dev": traz a branch de desenvolvimento para a da tarefa, só neste computador. */
+function UpdateBranch({ taskId, base }: { taskId: string; base: string }): ReactNode {
+  const { api, notify } = useApp();
+  const [busy, setBusy] = useState(false);
+  const u = t.overview.branchUpdate;
+
+  async function update(): Promise<void> {
+    setBusy(true);
+    try {
+      const results = await api.updateTaskBranch(taskId);
+      for (const done of results) {
+        if (done.result === 'merged') notify(u.merged(done.repository, base));
+        else if (done.result === 'up-to-date') notify(u.upToDate(done.repository));
+        else if (done.result === 'conflict') notify(u.conflict(done.repository, done.conflicts.join(', ')));
+        else notify(u.dirty(done.repository));
+      }
+    } catch {
+      notify(u.failed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <span className="max-w-full">
+      <Button size="sm" variant="ghost" busy={busy} icon={<GitMerge aria-hidden className="size-3.5" />} onClick={() => void update()} className="-ml-2 h-auto min-h-7 justify-start py-1 text-left whitespace-normal">
+        {busy ? u.working : u.action(base)}
+      </Button>
+    </span>
+  );
+}
+
 /** "Atualizar cards": lê agora os cards da pessoa no Azure, em vez de esperar a próxima verificação. */
 export function RefreshCards(): ReactNode {
   const { api, notify } = useApp();
@@ -287,7 +322,9 @@ export function Board(): ReactNode {
       if (item.kind === 'pipeline-failed' || !showsOnCard(item)) continue;
       const line = attentionLine(item, snapshot, now);
       if (!line) continue;
-      const alert: Alert = item.kind === 'fix-ready' && item.url ? { reason: line.reason, tone: attentionTone(item), url: item.url } : { reason: line.reason, tone: attentionTone(item) };
+      const alert: Alert = { reason: line.reason, tone: attentionTone(item) };
+      if (item.kind === 'fix-ready' && item.url) alert.url = item.url;
+      if (item.kind === 'branch-behind' && item.conflicts.length === 0) alert.updateFrom = item.base;
       byTask.set(item.taskId, [...(byTask.get(item.taskId) ?? []), alert]);
     }
     return byTask;

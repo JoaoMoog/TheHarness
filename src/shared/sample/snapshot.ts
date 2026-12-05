@@ -494,7 +494,12 @@ function buildTasks(now: Date): Task[] {
       },
       lastActivityAt: moment(now, -4, 17, 40),
       repositories: [
-        { repositoryId: 'portal-api', unsentChanges: 3, changedFiles: 5 },
+        {
+          repositoryId: 'portal-api',
+          unsentChanges: 3,
+          changedFiles: 5,
+          freshness: { checkedAt: moment(now, 0, 8, 30), base: 'develop', behind: 3, conflicts: ['src/Boletos/Juros.cs', 'src/Boletos/SegundaVia.cs'] },
+        },
       ],
       review: { status: 'none' },
       promotions: promotions({}),
@@ -523,7 +528,12 @@ function buildTasks(now: Date): Task[] {
       stoppedAt: { note: 'PR aprovado na develop. Falta rodar a pipeline.', at: moment(now, -1, 18, 5) },
       lastActivityAt: moment(now, -1, 18, 5),
       repositories: [
-        { repositoryId: 'portal-conciliacao', unsentChanges: 0, changedFiles: 3 },
+        {
+          repositoryId: 'portal-conciliacao',
+          unsentChanges: 0,
+          changedFiles: 3,
+          freshness: { checkedAt: moment(now, 0, 8, 30), base: 'develop', behind: 8, conflicts: [] },
+        },
       ],
       review: {
         status: 'approved',
