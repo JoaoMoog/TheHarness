@@ -177,6 +177,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
         tenantId: variableValue(read().variables, 'AZURE_TENANT_ID'),
         step: stepper('azure', signal),
         signal,
+        ...(input?.deviceCode ? { deviceCode: true } : {}),
       });
       if (signal.aborted) return;
       write(

@@ -69,7 +69,7 @@ export function runGit(git: string, args: readonly string[], options: GitOptions
   });
 }
 
-/** O cabeçalho que leva o token pessoal do Azure DevOps num comando só. */
-export function patHeader(pat: string): Record<string, string> {
-  return { 'http.extraHeader': `Authorization: Basic ${Buffer.from(`:${pat}`).toString('base64')}` };
+/** O cabeçalho que leva o login do Azure DevOps (Bearer do login da pessoa, ou Basic do token pessoal) num comando só. */
+export function authHeader(authorization: string): Record<string, string> {
+  return { 'http.extraHeader': `Authorization: ${authorization}` };
 }

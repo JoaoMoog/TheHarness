@@ -1003,6 +1003,7 @@ export const t = {
     cancel: 'Cancelar',
     plan: (name: string) => `Plano ${name}`,
     method: {
+      microsoft: 'com a sua conta Microsoft',
       az: 'pelo Azure CLI',
       pat: 'com token pessoal',
       gh: 'pelo GitHub CLI',
@@ -1341,6 +1342,8 @@ export const t = {
     label: {
       AZURE_DEVOPS_ORG: 'Endereço da organização',
       AZURE_TENANT_ID: 'Diretório da empresa (tenant)',
+      AZURE_DEVOPS_ENTRADA: 'Como entrar no Azure DevOps',
+      AZURE_DEVOPS_CLIENT_ID: 'Aplicativo do login da Microsoft',
       AZURE_DEVOPS_PAT: 'Token pessoal do Azure DevOps',
       PASTA_REPOSITORIOS: 'Pasta dos repositórios',
       IA_PROVEDOR: 'Qual IA usar',
@@ -1375,8 +1378,12 @@ export const t = {
     hint: {
       AZURE_DEVOPS_ORG: 'Como aparece no navegador: https://dev.azure.com/empresa.',
       AZURE_TENANT_ID: 'O app descobre sozinho pelo endereço. Só preencha se ele errar.',
+      AZURE_DEVOPS_ENTRADA:
+        '"microsoft" (padrão): o login da Microsoft no navegador, com a sua conta e as suas permissões, renovado sozinho. "az": o login do Azure CLI. "pat": o token pessoal abaixo.',
+      AZURE_DEVOPS_CLIENT_ID:
+        'Só se a TI pedir outro. Vazio: o aplicativo do Visual Studio, o mesmo que o Git Credential Manager usa para o Azure DevOps.',
       AZURE_DEVOPS_PAT:
-        'Só se o cliente bloquear o login pelo Azure CLI. Crie no Azure DevOps (Configurações do usuário › Tokens de acesso pessoal) com leitura de Code, Project e Build, e leitura e escrita de Work Items (o card acompanha você).',
+        'Só com "Como entrar" em "pat". Crie no Azure DevOps (Configurações do usuário › Tokens de acesso pessoal) com leitura e escrita de Work Items, leitura, escrita e gerência de Code, leitura e execução de Build e leitura de Project.',
       PASTA_REPOSITORIOS: 'Onde você clona os repositórios. Sem ela, o app procura nos lugares de costume.',
       IA_PROVEDOR:
         '"auto" usa a IA que estiver conectada (o Copilot primeiro); "copilot" ou "bedrock" fixam uma delas quando as duas estão conectadas.',
@@ -1440,6 +1447,8 @@ export const t = {
       'not-an-option': 'Use um dos valores aceitos: auto, copilot ou bedrock.',
       'not-a-region': 'Não parece uma região da AWS. Exemplo: us-east-1',
     } satisfies Record<VariableProblem, string>,
+    notAnOption: (options: readonly string[]) =>
+      `Use um dos valores aceitos: ${options.slice(0, -1).join(', ')}${options.length > 1 ? ' ou ' : ''}${options[options.length - 1] ?? ''}.`,
     copy: 'Copiar configuração',
     copied: 'Configuração copiada, sem os tokens.',
     paste: 'Colar configuração',

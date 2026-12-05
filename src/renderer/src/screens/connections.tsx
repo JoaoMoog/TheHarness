@@ -123,8 +123,8 @@ function Step({ connection }: { connection: Connection & { id: ConnectableId } }
     step?.kind === 'choose-projects' ? step.projects.filter((project) => project.chosen).map((project) => project.name) : [],
   );
   if (!step) return null;
-  // O login da Microsoft (o calendário) e o do GitHub (o Copilot) têm a mesma cara, cada um com as suas palavras.
-  const words = connection.id === 'calendar' ? t.connections.step.microsoft : t.connections.step;
+  // O login da Microsoft (o calendário e o Azure DevOps) e o do GitHub (o Copilot) têm a mesma cara, cada um com as suas palavras.
+  const words = connection.id === 'calendar' || connection.id === 'azure' ? t.connections.step.microsoft : t.connections.step;
   const cancel = (
     <Button size="sm" variant="ghost" onClick={() => void api.disconnect(connection.id)}>
       {t.connections.cancel}

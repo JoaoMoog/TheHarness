@@ -18,6 +18,8 @@ import { dataDir, localAiDir, motorDir } from '../paths';
 import { createAzCli, findAz, runAz } from './az';
 import type { Runner } from './az';
 import { createAzureService } from './azure';
+import type { AzureLogin } from './azure';
+import { createEntraLogin } from './entra';
 import { createBedrockService } from './bedrock';
 import { createCloudWatchService } from './cloudwatch';
 import { createCopilotService } from './copilot';
@@ -87,6 +89,8 @@ const appFiles = () => ({ packaged: app.isPackaged, resourcesPath: process.resou
 /** Os testes apontam o login da Microsoft e o Graph para versões de mentira neste computador. */
 const m365Authority = (isTest && process.env['HARNESS_M365_AUTHORITY']) || undefined;
 const graphUrl = (isTest && process.env['HARNESS_GRAPH_URL']) || undefined;
+/** E o login da Microsoft do Azure DevOps. */
+const entraAuthority = (isTest && process.env['HARNESS_ENTRA_AUTHORITY']) || undefined;
 
 /** Para o motor da IA; chame quando o app estiver fechando. */
 export const stopServices = (): Promise<void> => copilot?.dispose() ?? Promise.resolve();
@@ -235,6 +239,46 @@ export function createServices(secrets: Secrets | null): Services {
     }
   };
 
+  /** Como entrar no Azure DevOps. Nos testes com um Azure CLI de mentira (HARNESS_AZ), ele, a não ser que o teste escolha outra forma. */
+  const azureLogin = (): AzureLogin => {
+    const chosen = (() => {
+      try {
+        const given = data().getSnapshot().variables.find((each) => each.name === 'AZURE_DEVOPS_ENTRADA');
+        return given && given.source !== 'default' ? given.value : undefined;
+      } catch {
+        return undefined;
+      }
+    })();
+    if (!chosen && isTest && process.env['HARNESS_AZ']) return 'az';
+    const value = chosen ?? variable('AZURE_DEVOPS_ENTRADA');
+    return value === 'az' || value === 'pat' ? value : 'microsoft';
+  };
+
+  const azure = createAzureService({
+    http,
+    az: () => {
+      const command = findAz();
+      return command ? createAzCli({ command, run: runNoted }) : null;
+    },
+    pat: () => secrets?.get('AZURE_DEVOPS_PAT'),
+    login: azureLogin,
+    // O login da Microsoft da própria pessoa, como a extensão do Azure: o login renovável fica cifrado.
+    entra: createEntraLogin({
+      fetch: fetchHere,
+      authority: entraAuthority,
+      clientId: () => variable('AZURE_DEVOPS_CLIENT_ID'),
+      openUrl: (url) => void openInBrowser(url).catch(() => undefined),
+      kept: {
+        get: () => secrets?.get('AZURE_DEVOPS_LOGIN'),
+        async set(value) {
+          if (!secrets) throw new Error('Secrets cannot be kept on this computer.');
+          await secrets.keep('AZURE_DEVOPS_LOGIN', value);
+        },
+      },
+      note: ({ url, ...rest }) => note('azure devops login', { url: maskUrl(String(url)), ...rest }),
+    }),
+  });
+
   return {
     // A saúde de produção depois da Subida: os alarmes e os logs, com a mesma entrada na AWS (na SAUDE_REGIAO, se for outra).
     health: createCloudWatchService({
@@ -250,17 +294,10 @@ export function createServices(secrets: Secrets | null): Services {
       fetch: fetchHere as typeof fetch,
       note: (what, detail) => note(what, detail),
     }),
-    azure: createAzureService({
-      http,
-      az: () => {
-        const command = findAz();
-        return command ? createAzCli({ command, run: runNoted }) : null;
-      },
-      pat: () => secrets?.get('AZURE_DEVOPS_PAT'),
-    }),
+    azure,
     repos: createReposService({
       git: () => findGit(),
-      pat: () => secrets?.get('AZURE_DEVOPS_PAT'),
+      authorization: (signal) => azure.gitAuthorization(signal),
       proxy: () => secrets?.get('HTTPS_PROXY'),
       worktrees: join(dataDir(), 'correcoes'),
     }),

@@ -51,7 +51,8 @@ function PlainRow({ variable }: { variable: Variable }): ReactNode {
     }
     const checked = checkVariable(variable.name, draft);
     if ('problem' in checked) {
-      setProblem(t.variables.problem[checked.problem]);
+      const options = variableDef(variable.name)?.options;
+      setProblem(checked.problem === 'not-an-option' && options ? t.variables.notAnOption(options) : t.variables.problem[checked.problem]);
       return;
     }
     setProblem(null);

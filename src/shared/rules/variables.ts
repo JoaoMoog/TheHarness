@@ -31,6 +31,10 @@ export interface VariableDef {
 export const VARIABLES: readonly VariableDef[] = [
   { name: 'AZURE_DEVOPS_ORG', group: 'azure', kind: 'org', secret: false, example: 'https://dev.azure.com/empresa' },
   { name: 'AZURE_TENANT_ID', group: 'azure', kind: 'guid', secret: false, example: '00000000-0000-0000-0000-000000000000' },
+  // Como entrar no Azure DevOps: o login da Microsoft da própria pessoa (padrão), o Azure CLI ou um token pessoal.
+  { name: 'AZURE_DEVOPS_ENTRADA', group: 'azure', kind: 'choice', secret: false, fallback: 'microsoft', options: ['microsoft', 'az', 'pat'] },
+  // O aplicativo que pede o login da Microsoft: o do Visual Studio, a não ser que a TI diga outro.
+  { name: 'AZURE_DEVOPS_CLIENT_ID', group: 'azure', kind: 'guid', secret: false, example: '872cd9fa-d31f-45e0-9eab-6e460a02d1f1' },
   { name: 'AZURE_DEVOPS_PAT', group: 'azure', kind: 'secret', secret: true },
   { name: 'PASTA_REPOSITORIOS', group: 'repos', kind: 'folder', secret: false, example: 'C:\\src' },
   // Qual IA o app usa quando as duas estão conectadas; "auto" fica com a que estiver conectada, o Copilot primeiro.

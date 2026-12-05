@@ -5,6 +5,7 @@ import { runStateOf, stagesInYaml } from '@shared/rules/pipeline';
 import { SCHEDULER_NAME, SCHEDULER_PATH, SCHEDULER_VERSION_LINE, SCHEDULER_YAML } from '@shared/rules/scheduler-yaml';
 import { NeedsLoginError } from './az';
 import type { AzCli } from './az';
+import type { EntraLogin } from './entra';
 import type { Http } from './http';
 
 /**
@@ -13,10 +14,12 @@ import type { Http } from './http';
  * cria um com "Criar card" e muda o estado, as horas e um comentário de "onde
  * parei", cada coisa enviada uma vez e só se o card ainda estiver como foi lido.
  *
- * Duas formas de entrar, escolhidas pelo que está guardado em Ajustes ›
- * Administração: um token pessoal (PAT), quando há um guardado; senão o Azure
- * CLI, que entra com as regras de Microsoft do próprio cliente e entrega um
- * token que vale por uma hora.
+ * Três formas de entrar, escolhidas em Ajustes › Administração
+ * (AZURE_DEVOPS_ENTRADA): o login da Microsoft da própria pessoa no navegador,
+ * com as permissões dela (o padrão, como a extensão do Azure: veja entra.ts);
+ * o Azure CLI, que entra com as regras de Microsoft do próprio cliente; ou um
+ * token pessoal (PAT). Sem a escolha (os testes), o PAT quando há um guardado,
+ * senão o Azure CLI.
  */
 
 const API = 'api-version=7.1';
@@ -34,6 +37,19 @@ export interface AzureServiceOptions {
   az: () => AzCli | null;
   /** O token pessoal guardado em Ajustes › Administração, quando há um. */
   pat: () => string | undefined;
+  /** O login da Microsoft da própria pessoa, para a forma 'microsoft'. */
+  entra?: EntraLogin;
+  /** Como entrar. Sem isto: o PAT quando há um guardado, senão o Azure CLI. */
+  login?: () => AzureLogin;
+}
+
+/** As formas de entrar no Azure DevOps. */
+export type AzureLogin = 'microsoft' | 'az' | 'pat';
+
+/** O serviço do Azure DevOps, mais o cabeçalho que o git usa para falar com o Azure Repos. */
+export interface AzureServiceWithGit extends AzureService {
+  /** O cabeçalho Authorization para o git, ou nada quando o git deve usar o login que já tem (o Git Credential Manager). */
+  gitAuthorization(signal?: AbortSignal): Promise<string | undefined>;
 }
 
 interface ConnectionData {
@@ -113,7 +129,9 @@ function accountOf(data: ConnectionData): string {
   return user?.properties?.Account?.$value || user?.providerDisplayName || '';
 }
 
-export function createAzureService({ http, az, pat }: AzureServiceOptions): AzureService {
+export function createAzureService({ http, az, pat, entra, login }: AzureServiceOptions): AzureServiceWithGit {
+  const modeNow = (): AzureLogin => login?.() ?? (pat() ? 'pat' : 'az');
+
   /** Os estados de cada tipo de card, por projeto, na ordem do Azure: lidos uma vez, quase nunca mudam. */
   const states = new Map<string, Promise<CardState[]>>();
 
@@ -215,10 +233,18 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
     return tenant && tenant !== NO_TENANT ? tenant : undefined;
   }
 
-  /** O cabeçalho Authorization do próximo pedido: o PAT, ou um token do CLI que ainda vale. */
+  /** O cabeçalho Authorization do próximo pedido: o login da pessoa, o PAT, ou um token do CLI que ainda vale. */
   async function auth(signal?: AbortSignal): Promise<string> {
-    const token = pat();
-    if (token) return `Basic ${Buffer.from(`:${token}`).toString('base64')}`;
+    const mode = modeNow();
+    if (mode === 'microsoft') {
+      if (!entra) throw new ConnectError('unexpected', 'no Microsoft login here');
+      return `Bearer ${(await entra.token(signal)).token}`;
+    }
+    if (mode === 'pat') {
+      const token = pat();
+      if (!token) throw new ConnectError('token-invalid', 'no personal access token kept');
+      return `Basic ${Buffer.from(`:${token}`).toString('base64')}`;
+    }
     if (cached && cached.expiresAt - RENEW_BEFORE_MS > Date.now()) return `Bearer ${cached.token}`;
     const cli = az();
     if (!cli) throw new ConnectError('az-missing');
@@ -274,20 +300,49 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
     return tenant ?? cached?.tenant;
   }
 
+  /** O login da Microsoft da pessoa, no diretório da organização (nenhum, numa organização de contas pessoais). */
+  async function signInWithMicrosoft(org: string, tenantId: string | undefined, step: StepReporter, signal: AbortSignal, deviceCode?: boolean): Promise<string | undefined> {
+    if (!entra) throw new ConnectError('unexpected', 'no Microsoft login here');
+    const tenant = tenantId ?? (await tenantOf(org, signal));
+    await entra.signIn({ ...(tenant ? { tenant } : {}), step, signal, ...(deviceCode ? { deviceCode } : {}) });
+    return tenant;
+  }
+
   return {
-    async signIn({ org, tenantId, step, signal }): Promise<AzureSignIn> {
+    async signIn({ org, tenantId, step, signal, deviceCode }): Promise<AzureSignIn> {
       cached = null;
-      const usesPat = Boolean(pat());
-      const tenant = usesPat ? tenantId : await signInWithCli(org, tenantId, step, signal);
+      const mode = modeNow();
+      const tenant =
+        mode === 'pat'
+          ? tenantId
+          : mode === 'microsoft'
+            ? await signInWithMicrosoft(org, tenantId, step, signal, deviceCode)
+            : await signInWithCli(org, tenantId, step, signal);
       try {
         const data = await connectionData(org, signal);
-        return { account: accountOf(data), method: usesPat ? 'pat' : 'az', org: base(org), ...(tenant ? { tenantId: tenant } : {}) };
+        return { account: accountOf(data), method: mode, org: base(org), ...(tenant ? { tenantId: tenant } : {}) };
       } catch (error) {
         if (isAbort(error)) throw error;
         // Entrou na Microsoft, mas o Azure DevOps disse não: esta conta não pertence a esta organização.
-        if (!usesPat && error instanceof ConnectError && error.kind === 'token-invalid') throw new ConnectError('no-access', error.detail);
+        if (mode !== 'pat' && error instanceof ConnectError && error.kind === 'token-invalid') throw new ConnectError('no-access', error.detail);
         throw error;
       }
+    },
+
+    async gitAuthorization(signal) {
+      const mode = modeNow();
+      if (mode === 'pat') {
+        const token = pat();
+        return token ? `Basic ${Buffer.from(`:${token}`).toString('base64')}` : undefined;
+      }
+      // O login da pessoa, renovado sem abrir nada; sem ele (ou pelo Azure CLI), o git usa o que já tem.
+      if (mode === 'microsoft' && entra?.signedIn()) {
+        return entra
+          .token(signal)
+          .then(({ token }) => `Bearer ${token}`)
+          .catch(() => undefined);
+      }
+      return undefined;
     },
 
     async discover(org): Promise<AzureDiscovery> {
@@ -716,8 +771,9 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
     },
 
     async signOut() {
-      // Só o app esquece. A pessoa continua com o login no Azure CLI, para uso próprio.
+      // Só o app esquece. A pessoa continua com o login no Azure CLI, para uso próprio; o login da Microsoft do app é apagado.
       cached = null;
+      if (modeNow() === 'microsoft') await entra?.signOut();
     },
   };
 }
