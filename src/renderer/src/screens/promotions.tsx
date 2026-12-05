@@ -307,6 +307,24 @@ function ReleaseItem({ release }: { release: Release }): ReactNode {
           {r.picked(counts.picked)}. {counts.leftOut > 0 ? `${r.leftOut(counts.leftOut)}.` : r.nothingLeftOut}
         </p>
       ) : null}
+      {release.branches.some((branch) => branch.commit) ? (
+        <ul className="flex flex-col gap-0.5 text-sm" title={r.savedCommitHint}>
+          {release.branches.flatMap((branch) =>
+            branch.commit ? [
+              <li key={branch.repository} className="flex flex-wrap items-center gap-x-2">
+                <span className="text-muted-foreground">{r.savedCommit(branch.repository)}</span>
+                <Code>{branch.commit.slice(0, 8)}</Code>
+                {branch.pullRequest?.mergeCommit ? (
+                  <>
+                    <span className="text-muted-foreground">· {r.wentUp(branch.repository)}</span>
+                    <Code>{branch.pullRequest.mergeCommit.slice(0, 8)}</Code>
+                  </>
+                ) : null}
+              </li>,
+            ] : [],
+          )}
+        </ul>
+      ) : null}
       {release.problem ? <p className="text-sm text-destructive">{release.problem}</p> : null}
       {release.health ? <ReleaseHealthView health={release.health} /> : null}
       {release.branches.some((branch) => branch.pullRequest) ? (
@@ -336,14 +354,25 @@ function ReleaseItem({ release }: { release: Release }): ReactNode {
               <div key={branch.repository} className="flex flex-col gap-1">
                 <span className="font-medium">{branch.repository}</span>
                 <ul className="flex flex-col gap-0.5">
-                  {branch.picked.flatMap((entry) =>
-                    entry.commits.map((commit) => (
-                      <li key={commit.sha} className="flex gap-2">
-                        <Code className="text-muted-foreground">{commit.sha.slice(0, 8)}</Code>
-                        <span>{commit.subject}</span>
-                      </li>
-                    )),
-                  )}
+                  {branch.picked.flatMap((entry) => {
+                    const taskBranch = snapshot.tasks.find((task) => task.id === entry.taskId)?.repositories.find((each) => snapshot.repositories.find((repository) => repository.id === each.repositoryId)?.name === branch.repository)?.branch;
+                    return [
+                      ...(entry.head && taskBranch
+                        ? [
+                            <li key={`${entry.taskId}-head`} className="flex gap-2 text-muted-foreground">
+                              <span>{r.upTo(taskBranch)}</span>
+                              <Code>{entry.head.slice(0, 8)}</Code>
+                            </li>,
+                          ]
+                        : []),
+                      ...entry.commits.map((commit) => (
+                        <li key={commit.sha} className="flex gap-2">
+                          <Code className="text-muted-foreground">{commit.sha.slice(0, 8)}</Code>
+                          <span>{commit.subject}</span>
+                        </li>
+                      )),
+                    ];
+                  })}
                 </ul>
               </div>
             ))}

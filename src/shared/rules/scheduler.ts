@@ -8,8 +8,10 @@ export interface SchedulerPlan {
   deadline: string;
   /** Quanto tempo ele espera os pull requests entrarem depois da hora. */
   mergeWaitMinutes: number;
-  pullRequests: Array<{ project: string; repository: string; id: number }>;
-  pipelines: Array<{ project: string; id: number; branch: string; stagesToSkip: string[] }>;
+  /** `commit`: o commit guardado da branch de release; se ela estiver em outro, nada sobe. */
+  pullRequests: Array<{ project: string; repository: string; id: number; commit?: string }>;
+  /** `pullRequest`: o índice, em `pullRequests`, do que leva o repositório desta pipeline; ela roda no commit que ele criou. */
+  pipelines: Array<{ project: string; id: number; branch: string; stagesToSkip: string[]; pullRequest?: number }>;
 }
 
 /** O máximo de um job sem agente no Azure Pipelines é 30 dias: uma Subida agendada fica dentro disso, com folga. */
@@ -40,6 +42,8 @@ export type SchedulerOutcome =
   | { kind: 'done'; runs: Map<number, number> }
   | { kind: 'late' }
   | { kind: 'abandoned' }
+  /** A branch de release não estava mais no commit guardado: nada subiu. */
+  | { kind: 'moved' }
   | { kind: 'not-merged' }
   /** Juntou, mas não deu para rodar todas as pipelines. */
   | { kind: 'merged'; runs: Map<number, number> }
@@ -54,6 +58,7 @@ export function schedulerOutcome(tags: readonly string[]): SchedulerOutcome {
   if (tags.includes('mharness:done')) return { kind: 'done', runs };
   if (tags.includes('mharness:late')) return { kind: 'late' };
   if (tags.includes('mharness:abandoned')) return { kind: 'abandoned' };
+  if (tags.includes('mharness:moved')) return { kind: 'moved' };
   if (tags.includes('mharness:not-merged')) return { kind: 'not-merged' };
   if (tags.includes('mharness:merged')) return { kind: 'merged', runs };
   return { kind: 'unknown' };

@@ -781,6 +781,11 @@ export const t = {
     leftOut: (count: number) => plural(count, '1 commit de homologação fica de fora', `${count} commits de homologação ficam de fora`),
     nothingLeftOut: 'Nada de homologação fica de fora.',
     seeCommits: 'Ver os commits',
+    pinsNow: 'O commit fica guardado: na hora sobe exatamente ele, mesmo que a branch da tarefa receba outros commits depois.',
+    savedCommit: (repository: string) => `Commit guardado em ${repository}`,
+    savedCommitHint: 'Na hora marcada sobe exatamente este commit. Se a branch mudar, nada sobe.',
+    upTo: (branch: string) => `da branch ${branch}, até o commit`,
+    wentUp: (repository: string) => `Entrou em produção em ${repository}`,
     leftOutTitle: 'Ficam de fora (de outras tarefas)',
     pullRequest: (repository: string) => `Pull request em ${repository}`,
     cancel: 'Cancelar Subida',
@@ -1540,10 +1545,11 @@ export const t = {
     conflict: (task: string, repository: string, files: string[]) =>
       `Um commit de “${task}” não entra limpo sobre produção em ${repository}${files.length > 0 ? ` (${files.slice(0, 3).join(', ')}${files.length > 3 ? '…' : ''})` : ''}. Cancele e monte a Subida sem ela, ou resolva o conflito na branch da tarefa.`,
     prTitle: (name: string) => `Subida ${name} → Produção`,
-    prDescription: (titles: string[], leftOut: number, scheduledFor?: string, freezeOverride?: { reason: string; by: string }) =>
+    prDescription: (titles: string[], leftOut: number, scheduledFor?: string, freezeOverride?: { reason: string; by: string }, commit?: string) =>
       [
         ...(freezeOverride ? [`**Sobe num dia congelado.** Motivo${freezeOverride.by ? ` (${freezeOverride.by})` : ''}: ${freezeOverride.reason}`, ''] : []),
         ...(scheduledFor ? [`**Agendada para ${brasilia(scheduledFor)}.** Pode aprovar antes; o mharness libera o "juntar sozinho" na hora marcada. Não complete à mão antes disso.`, ''] : []),
+        ...(commit ? [`**Commit guardado: \`${commit.slice(0, 8)}\`.** Sobe exatamente ele. Se esta branch receber outro commit, o mharness não sobe nada.`, ''] : []),
         'Leva para produção só os commits destas tarefas:',
         ...titles.map((title) => `- ${title}`),
         '',
@@ -1566,6 +1572,10 @@ export const t = {
       rescheduled: (name: string) => `Subida ${name} remarcada.`,
       handedOver: (name: string) => `Subida ${name} entregue ao agendador no Azure DevOps: sobe na hora, com o mharness aberto ou não.`,
     },
+    moved: (branch: string, repository: string, saved: string, now: string) =>
+      `A branch ${branch} em ${repository} mudou depois do agendamento (guardado ${saved.slice(0, 8)}, agora ${now.slice(0, 8)}). Nada subiu. Cancele e monte a Subida de novo se a mudança deve ir junto.`,
+    movedOnAzure: (branch: string) =>
+      `A branch ${branch} mudou depois do agendamento, e o agendador no Azure DevOps não subiu nada. Veja a execução do agendador; monte a Subida de novo se a mudança deve ir junto.`,
     missed: 'A hora marcada passou sem a Subida começar (o mharness fechado, o computador dormindo, ou o agendador sem agente livre). Nada subiu: suba agora, marque outra hora ou cancele.',
     schedulerNoProject: 'Não sei em que projeto do Azure DevOps criar o agendador. Escolha um em Ajustes, em Subidas para produção.',
     schedulerFailed: (detail: string) =>

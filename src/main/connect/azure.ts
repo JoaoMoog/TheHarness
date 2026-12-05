@@ -577,6 +577,16 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       await autoComplete(org, project, repository, id);
     },
 
+    async clearAutoComplete(org, project, repository, id) {
+      // O Azure DevOps desliga o "juntar sozinho" com o id vazio em quem ligou.
+      await http.json(`${pullRequestsAt(org, project, repository)}/${id}?${API}`, {
+        auth: await auth(),
+        method: 'PATCH',
+        body: { autoCompleteSetBy: { id: '00000000-0000-0000-0000-000000000000' } },
+        repeat: 'change',
+      });
+    },
+
     async ensureScheduler(org, project) {
       const at = `${base(org)}/${encodeURIComponent(project)}`;
       const authorization = await auth();
@@ -690,6 +700,17 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       return list.flatMap((ref) => (ref.name?.startsWith('refs/heads/') ? [ref.name.slice('refs/heads/'.length)] : []));
     },
 
+    async pullRequestInfo(org, project, repository, id) {
+      const { data } = await http.json<{ status?: string; lastMergeSourceCommit?: { commitId?: string }; lastMergeCommit?: { commitId?: string } }>(
+        `${pullRequestsAt(org, project, repository)}/${id}?${API}`,
+        { auth: await auth() },
+      );
+      const status = data.status === 'completed' ? 'completed' : data.status === 'abandoned' ? 'abandoned' : 'active';
+      const sourceCommit = data.lastMergeSourceCommit?.commitId;
+      const mergeCommit = status === 'completed' ? data.lastMergeCommit?.commitId : undefined;
+      return { status, ...(sourceCommit ? { sourceCommit } : {}), ...(mergeCommit ? { mergeCommit } : {}) };
+    },
+
     async pullRequestStatus(org, project, repository, id) {
       const { data } = await http.json<{ status?: string }>(
         `${base(org)}/${encodeURIComponent(project)}/_apis/git/repositories/${encodeURIComponent(repository)}/pullrequests/${id}?${API}`,
@@ -733,7 +754,11 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
         {
           auth: await auth(),
           method: 'POST',
-          body: { resources: { repositories: { self: { refName: `refs/heads/${input.branch}` } } }, stagesToSkip: input.stagesToSkip },
+          // Com `commit`, roda exatamente nele (o que a Subida levou), e não na ponta da branch.
+          body: {
+            resources: { repositories: { self: { refName: `refs/heads/${input.branch}`, ...(input.commit ? { version: input.commit } : {}) } } },
+            stagesToSkip: input.stagesToSkip,
+          },
           repeat: 'change',
         },
       );

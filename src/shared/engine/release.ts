@@ -11,7 +11,7 @@ import { changeTask } from '../state/connected';
 import type { ChangeContext } from '../state/transitions';
 import { t } from '../textos';
 import { NotAvailableError } from './services';
-import type { AzureService, Services } from './services';
+import type { AzureService, PullRequestInfo, Services } from './services';
 
 /**
  * A Subida para produção, no Azure DevOps de verdade:
@@ -148,8 +148,14 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
     if (plans.length === 0) return fail(id, t.promotionWork.noBranch);
 
     const branches: ReleaseBranch[] = [];
-    for (const { repository, tasks } of plans) {
+    // Montada de novo (o app fechou no meio): sobe só até as pontas guardadas da primeira vez.
+    const pinned = new Map(release.branches.flatMap((branch) => branch.picked.flatMap((entry) => (entry.head ? [[`${branch.repository}\n${entry.taskId}`, entry.head] as const] : []))));
+    for (const { repository, tasks: planned } of plans) {
       if (disposed) return;
+      const tasks = planned.map((task) => {
+        const head = pinned.get(`${repository.name}\n${task.taskId}`);
+        return head ? { ...task, head } : task;
+      });
       const prod = repository.environmentBranches.prod;
       if (!prod) return fail(id, t.promotionWork.noEnvironmentBranch(repository.name, t.environment.prod));
       if (!repository.localPath) return fail(id, t.releaseWork.notCloned(repository.name));
@@ -162,7 +168,14 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
           base: repository.baseBranch,
           tasks,
         });
-        const branch: ReleaseBranch = { repository: repository.name, branch: release.name, base: prod, picked: built.picked, leftOut: built.leftOut };
+        const branch: ReleaseBranch = {
+          repository: repository.name,
+          branch: release.name,
+          base: prod,
+          picked: built.picked,
+          leftOut: built.leftOut,
+          ...(built.commit ? { commit: built.commit } : {}),
+        };
         if (built.conflict) {
           branches.push({ ...branch, conflict: built.conflict });
           const title = snapshot.tasks.find((task) => task.id === built.conflict?.taskId)?.title ?? '';
@@ -190,7 +203,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
           source: release.name,
           target: branch.base,
           title: t.releaseWork.prTitle(release.name),
-          description: t.releaseWork.prDescription(tasks.map((task) => task.title), branch.leftOut.length, waits ? scheduledFor : undefined, releaseOf(id)?.freezeOverride),
+          description: t.releaseWork.prDescription(tasks.map((task) => task.title), branch.leftOut.length, waits ? scheduledFor : undefined, releaseOf(id)?.freezeOverride, branch.commit),
           workItemIds: cards,
           autoComplete: !waits,
         });
@@ -211,19 +224,41 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
     if (opened) setProd(opened, { status: 'pr-open', scheduledFor: undefined, problem: undefined, pullRequests }, t.releaseWork.history.prOpen(release.name));
   }
 
+  /** Como está um pull request, com os commits quando o Azure diz. */
+  async function prInfo(org: string, azure: AzureService, project: string, repository: string, id: number): Promise<PullRequestInfo> {
+    if (azure.pullRequestInfo) return azure.pullRequestInfo(org, project, repository, id);
+    return { status: azure.pullRequestStatus ? await azure.pullRequestStatus(org, project, repository, id) : 'active' };
+  }
+
+  /** A branch de release não está mais no commit guardado: alguém mudou depois de agendar. */
+  const movedFrom = (branch: ReleaseBranch, info: PullRequestInfo): boolean =>
+    info.status === 'active' && branch.commit !== undefined && info.sourceCommit !== undefined && info.sourceCommit.toLowerCase() !== branch.commit.toLowerCase();
+
+  /** Nada sobe: o que está na branch não é o que foi guardado. O "juntar sozinho" sai, se estava ligado. */
+  async function refuseMoved(id: string, branch: ReleaseBranch, info: PullRequestInfo, org: string, azure: AzureService, project: string): Promise<void> {
+    if (branch.pullRequest && azure.clearAutoComplete) await azure.clearAutoComplete(org, project, branch.repository, branch.pullRequest.id).catch(() => undefined);
+    fail(id, t.releaseWork.moved(branch.branch, branch.repository, branch.commit ?? '', info.sourceCommit ?? ''));
+  }
+
   /** A hora chegou: o "juntar sozinho" de cada pull request da Subida. Juntado, a conferida segue como numa Subida de agora. */
   async function letItMerge(id: string): Promise<void> {
     const armed = releaseOf(id);
     if (!armed) return;
     const { org, azure } = needAzure('setAutoComplete');
     const projectOf = (repository: string): string => read().repositories.find((each) => each.name === repository)?.azureProject ?? '';
+    // Primeiro confere todos: a branch de cada repositório tem de estar no commit guardado, senão nenhum sobe.
+    const states: Array<{ branch: ReleaseBranch; info: PullRequestInfo }> = [];
     for (const branch of armed.branches) {
       const pr = branch.pullRequest;
       if (!pr || pr.done) continue;
-      const status = azure.pullRequestStatus ? await azure.pullRequestStatus(org, projectOf(branch.repository), branch.repository, pr.id) : 'active';
-      if (status === 'abandoned') return fail(id, t.promotionWork.abandoned);
+      const info = await prInfo(org, azure, projectOf(branch.repository), branch.repository, pr.id);
+      if (info.status === 'abandoned') return fail(id, t.promotionWork.abandoned);
+      if (movedFrom(branch, info)) return refuseMoved(id, branch, info, org, azure, projectOf(branch.repository));
+      states.push({ branch, info });
+    }
+    for (const { branch, info } of states) {
       // Alguém já juntou à mão: a pipeline espera a hora marcada, que é agora.
-      if (status === 'active') await azure.setAutoComplete(org, projectOf(branch.repository), branch.repository, pr.id);
+      if (info.status === 'active') await azure.setAutoComplete(org, projectOf(branch.repository), branch.repository, branch.pullRequest!.id);
     }
     const opened = setRelease(id, { status: 'pr-open', problem: undefined });
     if (opened) {
@@ -304,7 +339,9 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
     const { each, without } = prodPipelines(release);
     const started = [];
     for (const { branch, pipeline, deployId, skip } of each) {
-      const run = await azure.runPipeline(org, pipeline.azureProject, pipeline.azureId!, { branch: branch.base, stagesToSkip: skip });
+      // Roda no commit que o pull request criou em produção: é ele que sobe, mesmo que produção receba outro depois.
+      const commit = branch.pullRequest?.mergeCommit;
+      const run = await azure.runPipeline(org, pipeline.azureProject, pipeline.azureId!, { branch: branch.base, stagesToSkip: skip, ...(commit ? { commit } : {}) });
       started.push({ pipeline, branch: branch.base, deployId, skip, runId: run.id, url: run.url });
     }
     recordRuns(release, started, without);
@@ -332,13 +369,22 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
     try {
       if (!project) throw new Error(t.releaseWork.schedulerNoProject);
       const { pipelineId } = await azure.ensureScheduler(org, project);
+      const open = release.branches.filter((branch) => branch.pullRequest && !branch.pullRequest.done);
       const plan: SchedulerPlan = {
         deadline: new Date(new Date(release.scheduledFor).getTime() + RELEASE_GRACE_MS).toISOString(),
         mergeWaitMinutes: settings.mergeWaitMinutes,
-        pullRequests: release.branches.flatMap((branch) =>
-          branch.pullRequest && !branch.pullRequest.done ? [{ project: projectOfRepository(branch.repository), repository: branch.repository, id: branch.pullRequest.id }] : [],
-        ),
-        pipelines: each.map(({ branch, pipeline, skip }) => ({ project: pipeline.azureProject, id: pipeline.azureId!, branch: branch.base, stagesToSkip: skip })),
+        // Com o commit guardado de cada um: se a branch mudou, o agendador não sobe nada.
+        pullRequests: open.map((branch) => ({
+          project: projectOfRepository(branch.repository),
+          repository: branch.repository,
+          id: branch.pullRequest!.id,
+          ...(branch.commit ? { commit: branch.commit } : {}),
+        })),
+        // Cada pipeline roda no commit que o pull request do repositório dela criou em produção.
+        pipelines: each.map(({ branch, pipeline, skip }) => {
+          const pullRequest = open.findIndex((candidate) => candidate.repository === branch.repository);
+          return { project: pipeline.azureProject, id: pipeline.azureId!, branch: branch.base, stagesToSkip: skip, ...(pullRequest >= 0 ? { pullRequest } : {}) };
+        }),
       };
       const run = await azure.queueScheduler(org, project, pipelineId, { delayMinutes: delayMinutes(release.scheduledFor, host.context().now), plan: encodePlan(plan), pool: settings.pool.trim() });
       const scheduler: ReleaseSchedulerRun = { project, pipelineId, runId: run.id, url: run.url, pipelines: each.map(({ pipeline }) => pipeline.id) };
@@ -368,6 +414,12 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
     const outcome = schedulerOutcome(run.tags);
     const branches = release.branches.map((branch) => (branch.pullRequest ? { ...branch, pullRequest: { ...branch.pullRequest, done: true } } : branch));
     if (outcome.kind === 'done' || outcome.kind === 'merged') {
+      // O commit que cada pull request criou em produção, para a tela mostrar o que subiu.
+      for (const branch of branches) {
+        if (!branch.pullRequest || branch.pullRequest.mergeCommit) continue;
+        const info = await prInfo(org, azure, projectOfRepository(branch.repository), branch.repository, branch.pullRequest.id).catch(() => undefined);
+        if (info?.mergeCommit) branch.pullRequest.mergeCommit = info.mergeCommit;
+      }
       const merged = setRelease(release.id, { branches, scheduledFor: undefined });
       if (!merged) return;
       setProd(merged, {}, t.promotionWork.history.merged(t.environment.prod));
@@ -392,6 +444,11 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
       return miss(release.id);
     }
     if (outcome.kind === 'abandoned') return fail(release.id, t.promotionWork.abandoned);
+    if (outcome.kind === 'moved') {
+      setRelease(release.id, { scheduler: undefined });
+      const branch = release.branches.find((candidate) => candidate.pullRequest && candidate.commit) ?? release.branches[0]!;
+      return fail(release.id, t.releaseWork.movedOnAzure(branch.branch));
+    }
     // Não entrou a tempo (falta aprovação), ou o agendador parou: o "juntar sozinho" já pode estar ligado; o app acompanha daqui.
     const problem = outcome.kind === 'not-merged' ? t.releaseWork.schedulerNotMerged : t.releaseWork.schedulerStopped;
     const opened = setRelease(release.id, { status: 'pr-open', scheduledFor: undefined, problem });
@@ -420,18 +477,27 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
         } else if (release.status === 'armed') {
           if (late) miss(id);
           else if (due) await letItMerge(id);
-        } else if (release.status === 'pr-open' && azure.pullRequestStatus) {
+        } else if (release.status === 'pr-open' && (azure.pullRequestInfo || azure.pullRequestStatus)) {
           const branches = release.branches.map((branch) => ({ ...branch, ...(branch.pullRequest ? { pullRequest: { ...branch.pullRequest } } : {}) }));
           let abandoned = false;
+          let moved: { branch: ReleaseBranch; info: PullRequestInfo; project: string } | undefined;
           for (const branch of branches) {
             const pr = branch.pullRequest;
             if (!pr || pr.done) continue;
-            const project = read().repositories.find((repository) => repository.name === branch.repository)?.azureProject ?? '';
-            const status = await azure.pullRequestStatus(org, project, branch.repository, pr.id);
-            if (status === 'completed') pr.done = true;
-            if (status === 'abandoned') abandoned = true;
+            const project = projectOfRepository(branch.repository);
+            const info = await prInfo(org, azure, project, branch.repository, pr.id);
+            if (info.status === 'completed') {
+              pr.done = true;
+              if (info.mergeCommit) pr.mergeCommit = info.mergeCommit;
+            }
+            if (info.status === 'abandoned') abandoned = true;
+            // Ainda esperando aprovação, e a branch mudou: o "juntar sozinho" sai antes de levar o que não foi guardado.
+            if (movedFrom(branch, info)) moved ??= { branch, info, project };
           }
-          if (abandoned) {
+          if (moved) {
+            setRelease(id, { branches });
+            await refuseMoved(id, moved.branch, moved.info, org, azure, moved.project);
+          } else if (abandoned) {
             setRelease(id, { branches });
             fail(id, t.promotionWork.abandoned);
           } else if (branches.every((branch) => !branch.pullRequest || branch.pullRequest.done)) {
