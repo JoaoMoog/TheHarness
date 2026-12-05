@@ -348,6 +348,23 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           url: `https://dev.azure.com/${org}/${encodeURIComponent(project)}/_build/results?buildId=${runId}`,
         };
       },
+      async runFailureLog() {
+        await abortable(delay / 4);
+        return {
+          stage: 'Testes',
+          step: 'dotnet test',
+          lines: [
+            'Starting test execution, please wait...',
+            '  Failed ValidaLimiteNoturno [42 ms]',
+            '  Error Message:',
+            '   Assert.Equal() Failure: Expected: 1000, Actual: 500',
+            '  Stack Trace:',
+            '     at Pedidos.Tests.ValidacaoTests.ValidaLimiteNoturno() in /src/Pedidos.Tests/ValidacaoTests.cs:line 42',
+            'Failed!  - Failed:     1, Passed:    87, Skipped:     0, Total:    88',
+            '##[error]Error: The process \'/usr/bin/dotnet\' failed with exit code 1',
+          ],
+        };
+      },
       async createPullRequest(org, project, repository, input) {
         await abortable(delay / 2);
         const key = `${repository}:${input.source}:${input.target}`;
@@ -496,6 +513,20 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
         return { answer: JSON.stringify(pretendInterpret(input)), credits: 0.4, model: input.model };
       },
+      async explainFailure(input, signal) {
+        await abortable(delay * 0.5, signal);
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        const failed = input.log.find((line) => /Failed\s+\w/.test(line))?.trim().replace(/^Failed\s+/, '').replace(/\s*\[.*$/, '');
+        return {
+          answer: JSON.stringify({
+            summary: failed ? `O teste ${failed} falhou: esperava 1000 e veio 500` : 'Um passo da pipeline falhou',
+            cause: failed ? 'test' : 'unknown',
+            suggestion: failed ? `Confira o limite noturno em Validacao.cs; o teste ${failed} espera 1000.` : 'Abra o log no Azure DevOps.',
+          }),
+          credits: 0.3,
+          model: input.model,
+        };
+      },
       async prevalidate(input, progress, signal) {
         for (const repository of input.repositories) {
           for (const place of ['', '/src', '/tests']) {
@@ -600,6 +631,7 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
   // As do Copilot de mentira como são agora: o Bedrock é outro serviço, mesmo que faça o mesmo.
   const organize = copilot.organize.bind(copilot);
   const interpret = copilot.interpretAnswer!.bind(copilot);
+  const explain = copilot.explainFailure!.bind(copilot);
   const prevalidate = copilot.prevalidate.bind(copilot);
   const reproduce = copilot.reproduce!.bind(copilot);
   const fix = copilot.fix!.bind(copilot);
@@ -623,6 +655,10 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
     async interpretAnswer(input, signal) {
       failing();
       return interpret(input, signal);
+    },
+    async explainFailure(input, signal) {
+      failing();
+      return explain(input, signal);
     },
     async prevalidate(input, progress, signal) {
       failing();

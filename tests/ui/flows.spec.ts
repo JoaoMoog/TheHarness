@@ -522,6 +522,25 @@ test.describe('pipelines', () => {
     await expect(page.getByRole('button', { name: 'Subir para Homologação' })).toBeVisible();
   });
 
+  test('uma execução que falhou diz por quê, e a IA corrige a tarefa a partir do log', async ({ page }) => {
+    await page.goto('/');
+    // Na Hoje, a falha já vem explicada.
+    const attention = page.getByRole('region', { name: 'Precisa de você' });
+    await expect(attention.getByRole('link', { name: /approver-web/ })).toContainText('Falhou: O teste "aprova em lote só os pedidos selecionados" falhou');
+    await attention.getByRole('link', { name: /approver-web/ }).click();
+
+    const why = page.getByRole('region', { name: 'Por que quebrou' });
+    await expect(why).toContainText('Teste falhou');
+    await expect(why).toContainText('No passo “npm test”');
+    await expect(why).toContainText('Em AprovacaoLote.tsx');
+    await why.getByRole('button', { name: 'Ver o fim do log' }).click();
+    await expect(why).toContainText('expected [ \'P-101\'');
+
+    await why.getByRole('button', { name: 'Corrigir com a IA: Aprovação em lote' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Aprovação em lote' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Agentes da tarefa' }).getByRole('link', { name: /Abrir o pull request de/ })).toBeVisible({ timeout: 20_000 });
+  });
+
   test('uma etapa pode ganhar um nome simples', async ({ page }) => {
     await page.goto('/#pipeline-portal-web');
     await page.getByRole('button', { name: 'Editar etapas' }).click();

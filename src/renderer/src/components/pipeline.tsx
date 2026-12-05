@@ -1,9 +1,13 @@
-import { ChevronRight, GitBranch } from 'lucide-react';
+import { ChevronRight, GitBranch, LoaderCircle, Wrench } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Pipeline, PipelineRun, PipelineStage, RunStatus } from '@shared/domain';
 import { timeAgo } from '@shared/format/dates';
-import { Code, Pill, cx } from '@/components/kit';
+import { fixableFailure } from '@shared/rules/build-failure';
+import { taskRoute } from '@shared/routes';
+import { Button, Code, Disclosure, Pill, cx } from '@/components/kit';
 import type { Tone } from '@/components/kit';
+import { useApp } from '@/lib/app';
+import { navigate } from '@/lib/router';
 import { t } from '@/textos';
 
 const RUN_TONE: Record<RunStatus, Tone> = { running: 'info', succeeded: 'ok', failed: 'danger' };
@@ -80,6 +84,60 @@ export function RunRow({
       <div className="col-span-2">
         <StageBar pipeline={pipeline} run={run} />
       </div>
+      <RunFailure run={run} />
     </div>
+  );
+}
+
+/**
+ * "Por que quebrou": o que a IA leu no fim do log de uma execução que falhou,
+ * com "Corrigir com a IA" quando a falha é do código de uma tarefa.
+ */
+export function RunFailure({ run }: { run: PipelineRun }): ReactNode {
+  const { api, snapshot, features, notify } = useApp();
+  const failure = run.failure;
+  if (run.status !== 'failed' || !failure || failure.status === 'failed') return null;
+  const task = run.taskId ? snapshot.tasks.find((candidate) => candidate.id === run.taskId) : undefined;
+  const f = t.pipelines.failure;
+  const fixing = task?.fix?.status === 'running';
+
+  async function fix(): Promise<void> {
+    if (!task) return;
+    await api.startFix(task.id);
+    notify(t.agentWork.started);
+    navigate(taskRoute(task));
+  }
+
+  return (
+    <section aria-label={f.title} className="col-span-2 flex flex-col gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3.5 py-3">
+      {failure.status === 'running' ? (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
+          <LoaderCircle aria-hidden className="size-4 animate-spin text-primary" />
+          {f.reading}
+        </p>
+      ) : (
+        <>
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
+            <span className="font-semibold text-foreground">{f.title}</span>
+            {failure.cause ? <span>· {f.cause[failure.cause]}</span> : null}
+            {failure.step ? <span>· {f.step(failure.step)}</span> : null}
+          </p>
+          <p className="font-medium">{failure.summary}</p>
+          {failure.suggestion ? <p className="text-sm text-muted-foreground">{failure.suggestion}</p> : null}
+          <div className="flex flex-wrap items-center gap-3">
+            {task && features.fix && fixableFailure(run) ? (
+              <Button size="sm" variant="primary" busy={fixing} icon={<Wrench aria-hidden className="size-4" />} aria-label={f.fixNamed(task.title)} title={f.fixHint} onClick={() => void fix()}>
+                {f.fix}
+              </Button>
+            ) : null}
+            {failure.log && failure.log.length > 0 ? (
+              <Disclosure summary={f.log}>
+                <pre className="max-h-64 overflow-auto rounded-md bg-muted p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap">{failure.log.join('\n')}</pre>
+              </Disclosure>
+            ) : null}
+          </div>
+        </>
+      )}
+    </section>
   );
 }

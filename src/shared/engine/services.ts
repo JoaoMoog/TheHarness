@@ -292,6 +292,8 @@ export interface AzureService {
   runPipeline?(org: string, project: string, pipelineId: number, input: { branch: string; stagesToSkip: string[] }): Promise<{ id: number; url: string }>;
   /** Como está uma execução, stage por stage. */
   pipelineRun?(org: string, project: string, runId: number): Promise<AzureRunState>;
+  /** O passo que falhou numa execução e o fim do log dele; null quando o Azure não diz qual foi. */
+  runFailureLog?(org: string, project: string, runId: number): Promise<{ stage?: string; step: string; lines: string[] } | null>;
   signOut(): Promise<void>;
 }
 
@@ -488,6 +490,19 @@ export interface ReproduceAnswer {
 export interface FixInput extends Omit<PrevalidationInput, 'remember' | 'similar'> {
   prevalidation?: PriorReading;
   reproduction?: { verdict: string; explanation: string; where: Array<{ repository?: string; path?: string; text: string }> };
+  /** A pipeline da tarefa quebrou: o passo, o que a IA entendeu e o fim do log. A correção começa por aí. */
+  buildFailure?: { pipeline: string; step?: string; summary?: string; log: string[] };
+}
+
+/** "Por que o build quebrou": só o fim do log do passo que falhou, sem segredos, e o que a tarefa pede. Nenhum código vai junto. */
+export interface FailureInput {
+  pipeline: string;
+  branch: string;
+  stage?: string;
+  step?: string;
+  log: string[];
+  task?: { title: string; summary: string };
+  model: string;
 }
 
 /** O que vai para a IA na revisão do pull request de uma subida. */
@@ -595,6 +610,8 @@ export interface AiService {
   prevalidate(input: PrevalidationInput, progress: (text: string) => void, signal: AbortSignal): Promise<PrevalidationAnswer>;
   /** Lê uma resposta da Conversa e diz o que ela muda, de uma lista fechada. Sem ferramentas: a resposta é só dado. */
   interpretAnswer?(input: ConversationInput, signal: AbortSignal): Promise<OrganizeAnswer>;
+  /** Lê o fim do log de uma execução que falhou e diz, em palavras simples, o que quebrou. Sem ferramentas. */
+  explainFailure?(input: FailureInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** "Validar com IA": segue o cenário da tarefa pelo código, só lendo, e diz se ele acontece. */
   reproduce?(input: ReproduceInput, progress: (text: string) => void, signal: AbortSignal): Promise<ReproduceAnswer>;
   /** "Pode iniciar": corrige a tarefa mudando arquivos, só dentro das pastas dadas (as branches da correção). */

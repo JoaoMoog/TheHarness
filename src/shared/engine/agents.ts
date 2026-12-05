@@ -2,6 +2,7 @@ import type { HarnessApi, Snapshot } from '../api';
 import type { FixBranch, FixProblem, FixWork, PrevalidationProblem, RepositoryDef, Reproduction, SystemDef, Task } from '../domain';
 import { modelFor } from '../rules/ai-provider';
 import { fixBranchName, fixTitle } from '../rules/agents';
+import { latestFailureOf } from '../rules/build-failure';
 import { noteLabel, pickNotes, systemSummary } from '../rules/brain-search';
 import { variableValue } from '../rules/variables';
 import { changeTask } from '../state/connected';
@@ -286,6 +287,16 @@ export function agentActions(host: AgentsHost): AgentActions {
     const progress = every((text) =>
       write(changeFix(read(), taskId, runId, (current, latest) => (current.status === 'running' ? { ...latest, fix: { ...current, progress: text } } : latest))),
     );
+    // A pipeline da tarefa quebrou e a IA já explicou: a correção começa pelo que o log diz.
+    const failed = latestFailureOf(snapshot.runs, taskId);
+    const buildFailure = failed?.failure?.log
+      ? {
+          pipeline: snapshot.pipelines.find((pipeline) => pipeline.id === failed.pipelineId)?.name ?? failed.pipelineId,
+          ...(failed.failure.step ? { step: failed.failure.step } : {}),
+          ...(failed.failure.summary ? { summary: failed.failure.summary } : {}),
+          log: failed.failure.log,
+        }
+      : undefined;
     const reproduction =
       task.reproduction?.status === 'done' && task.reproduction.verdict && task.reproduction.explanation
         ? { verdict: task.reproduction.verdict, explanation: task.reproduction.explanation, where: task.reproduction.where ?? [] }
@@ -307,6 +318,7 @@ export function agentActions(host: AgentsHost): AgentActions {
           ...briefing(read(), task, system, targets),
           repositories: prepared.map((each) => ({ name: each.repository.name, path: each.worktree, branch })),
           ...(reproduction ? { reproduction } : {}),
+          ...(buildFailure ? { buildFailure } : {}),
           maxCredits: creditsOf(snapshot) * FIX_CREDITS_FACTOR,
         },
         progress,

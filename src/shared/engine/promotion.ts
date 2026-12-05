@@ -2,6 +2,7 @@ import type { HarnessApi, PromoteInput, Snapshot } from '../api';
 import type { EnvironmentId, FixProblem, Pipeline, PipelineRun, PipelineStage, Promotion, PromotionReview, RepositoryDef, Task } from '../domain';
 import { modelFor } from '../rules/ai-provider';
 import { fixTitle } from '../rules/agents';
+import { readFailureAnswer } from '../rules/build-failure';
 import { noteLabel, pickNotes, systemSummary } from '../rules/brain-search';
 import { guessEnvironmentBranches, guessStage, stageForEnvironment, stagesSkipped, stagesToSkipFor } from '../rules/pipeline';
 import { reviewComment, reviewHolds, reviewModeOf } from '../rules/pr-review';
@@ -65,6 +66,8 @@ const runIdOf = (azureRunId: number): string => `azr-${azureRunId}`;
 const azureRunOf = (runId: string): number | null => (/^azr-(\d+)$/.exec(runId) ? Number(runId.slice(4)) : null);
 
 const REVIEW_TIMEOUT_MS = 10 * 60_000;
+/** Ler o fim de um log é rápido: mais do que isto, a IA não está respondendo. */
+const EXPLAIN_TIMEOUT_MS = 2 * 60_000;
 const DEFAULT_CREDITS = 50;
 /** A revisão lê o diff e o código em volta: o teto é o da pré-validação vezes isto. */
 const REVIEW_CREDITS_FACTOR = 2;
@@ -478,7 +481,66 @@ export function promotionActions(host: PromotionHost): PromotionActions {
           url: state.url,
         };
     write({ ...read(), runs: [next, ...read().runs.filter((run) => run.id !== runId)] });
+    if (next.status === 'failed' && !next.failure) void explainFailure(runId, org, project, azureRunId);
     return next;
+  }
+
+  /* -------------------------------------------- por que o build quebrou */
+
+  const explaining = new Set<string>();
+
+  function setFailure(runId: string, failure: PipelineRun['failure']): void {
+    write({ ...read(), runs: read().runs.map((run) => (run.id === runId ? { ...run, failure } : run)) });
+  }
+
+  /**
+   * Uma execução que falhou: a IA lê o fim do log do passo que quebrou e diz o
+   * que foi, sozinha, sem ninguém pedir. Sem IA, ou sem o log, a execução fica
+   * como estava: a página do Azure continua lá.
+   */
+  async function explainFailure(runId: string, org: string, project: string, azureRunId: number): Promise<void> {
+    const snapshot = read();
+    const ai = aiOf(services, snapshot)?.service;
+    const azure = services.azure;
+    if (!ai?.explainFailure || !azure?.runFailureLog || explaining.has(runId)) return;
+    // O log pode ter trechos do código: só vai para a IA o de um sistema em que a pessoa deixou a IA ler.
+    const pipelineId = snapshot.runs.find((candidate) => candidate.id === runId)?.pipelineId;
+    const systemId = snapshot.pipelines.find((candidate) => candidate.id === pipelineId)?.systemId;
+    if (!snapshot.systems.find((candidate) => candidate.id === systemId)?.aiAllowed) return;
+    explaining.add(runId);
+    const at = host.context().now;
+    setFailure(runId, { status: 'running', at });
+    try {
+      const found = await azure.runFailureLog(org, project, azureRunId);
+      if (!found || found.lines.length === 0) {
+        setFailure(runId, { status: 'failed', at });
+        return;
+      }
+      const run = read().runs.find((candidate) => candidate.id === runId);
+      const pipeline = read().pipelines.find((candidate) => candidate.id === run?.pipelineId);
+      const task = run?.taskId ? read().tasks.find((candidate) => candidate.id === run.taskId) : undefined;
+      const asked = await ai.explainFailure(
+        {
+          pipeline: pipeline?.name ?? project,
+          branch: run?.branch ?? '',
+          ...(found.stage ? { stage: found.stage } : {}),
+          ...(found.step ? { step: found.step } : {}),
+          log: found.lines,
+          ...(task ? { task: { title: task.title, summary: task.summary } } : {}),
+          model: modelFor(snapshot),
+        },
+        AbortSignal.timeout(EXPLAIN_TIMEOUT_MS),
+      );
+      spend(asked.credits);
+      const answer = readFailureAnswer(asked.answer);
+      const base = { at: host.context().now, step: found.step, log: found.lines, credits: asked.credits, model: asked.model };
+      setFailure(runId, answer ? { status: 'done', ...base, ...answer } : { status: 'failed', ...base });
+    } catch {
+      // Sem a explicação, a falha continua à vista como antes: "A última execução falhou", com o link do Azure.
+      setFailure(runId, { status: 'failed', at: host.context().now });
+    } finally {
+      explaining.delete(runId);
+    }
   }
 
   async function checkOnce(): Promise<void> {

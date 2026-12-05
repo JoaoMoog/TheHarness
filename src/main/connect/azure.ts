@@ -3,6 +3,7 @@ import { CardChangedError, CardRefusedError, ConnectError, isAbort } from '@shar
 import type { AzureCard, AzureDiscovery, AzurePipeline, AzureRepository, AzureService, AzureSignIn, CardNow, CardState, CardTarget, StepReporter } from '@shared/engine/services';
 import { runStateOf, stagesInYaml } from '@shared/rules/pipeline';
 import { SCHEDULER_NAME, SCHEDULER_PATH, SCHEDULER_VERSION_LINE, SCHEDULER_YAML } from '@shared/rules/scheduler-yaml';
+import { LOG_TAIL_LINES, logTail } from '@shared/rules/build-failure';
 import { NeedsLoginError } from './az';
 import type { AzCli } from './az';
 import type { EntraLogin } from './entra';
@@ -751,6 +752,40 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
           .catch(() => ({ data: { records: [] } })),
       ]);
       return runStateOf(build, timeline.records ?? [], `${base(org)}/${encodeURIComponent(project)}/_build/results?buildId=${runId}`);
+    },
+
+    async runFailureLog(org, project, runId) {
+      const at = `${base(org)}/${encodeURIComponent(project)}/_apis/build/builds/${runId}`;
+      const authorization = await auth();
+      type TimelineRecord = {
+        id?: string;
+        parentId?: string;
+        type?: string;
+        name?: string;
+        result?: string;
+        log?: { id?: number };
+        issues?: Array<{ type?: string; message?: string }>;
+      };
+      const { data: timeline } = await http.json<{ records?: TimelineRecord[] }>(`${at}/timeline?${API}`, { auth: authorization });
+      const records = timeline.records ?? [];
+      // O primeiro passo que falhou e tem log; os passos que vêm depois dele costumam falhar por causa dele.
+      const failed = records.find((record) => record.type === 'Task' && record.result === 'failed' && record.log?.id !== undefined);
+      if (!failed?.log?.id) return null;
+      let stage: string | undefined;
+      for (let parent = records.find((record) => record.id === failed.parentId); parent; parent = records.find((record) => record.id === parent?.parentId)) {
+        if (parent.type === 'Stage') {
+          stage = parent.name;
+          break;
+        }
+      }
+      // Só o fim do log: o Azure diz quantas linhas ele tem, e o pedido começa perto do fim.
+      const { data: logs } = await http.json<{ value?: Array<{ id?: number; lineCount?: number }> }>(`${at}/logs?${API}`, { auth: authorization }).catch(() => ({ data: { value: [] } }));
+      const count = logs.value?.find((log) => log.id === failed.log?.id)?.lineCount ?? 0;
+      const start = Math.max(1, count - LOG_TAIL_LINES * 2);
+      const { data: log } = await http.json<{ value?: string[] }>(`${at}/logs/${failed.log.id}?startLine=${start}&${API}`, { auth: authorization });
+      const errors = (failed.issues ?? []).filter((issue) => issue.type === 'error' && issue.message).map((issue) => `##[error]${issue.message}`);
+      const lines = logTail([...(log.value ?? []), ...errors].join('\n'));
+      return { ...(stage ? { stage } : {}), step: failed.name ?? '', lines };
     },
 
     async saveComment(org, project, id, commentText, commentId) {

@@ -19,9 +19,11 @@ export function attentionLine(
   const a = t.overview.attention;
   if (item.kind === 'pipeline-failed') {
     const pipeline = snapshot.pipelines.find((candidate) => candidate.id === item.pipelineId);
-    return pipeline
-      ? { title: pipeline.name, reason: a.pipelineFailed, to: { screen: 'pipelines', pipelineId: pipeline.id } }
-      : null;
+    const failure = snapshot.runs.find((run) => run.id === item.runId)?.failure;
+    // O que a IA leu no log, quando já leu: a pessoa sabe o que quebrou sem abrir o Azure.
+    const reason =
+      failure?.status === 'done' && failure.summary ? a.pipelineFailedBecause(failure.summary) : failure?.status === 'running' ? a.pipelineFailedReading : a.pipelineFailed;
+    return pipeline ? { title: pipeline.name, reason, to: { screen: 'pipelines', pipelineId: pipeline.id } } : null;
   }
   const task = snapshot.tasks.find((candidate) => candidate.id === item.taskId);
   if (!task) return null;

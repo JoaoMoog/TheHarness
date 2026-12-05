@@ -107,7 +107,16 @@ export function fixPrompt(input: FixInput): string {
         '</validacao>',
       ]
     : [];
+  const failure = input.buildFailure
+    ? [
+        `<build-quebrado pipeline="${asData(input.buildFailure.pipeline)}"${input.buildFailure.step ? ` passo="${asData(input.buildFailure.step)}"` : ''}>`,
+        ...(input.buildFailure.summary ? [`Resumo: ${asData(input.buildFailure.summary)}`] : []),
+        ...input.buildFailure.log.map(asData),
+        '</build-quebrado>',
+      ]
+    : [];
   return [
+    ...(input.buildFailure ? ['A pipeline desta tarefa quebrou. Comece corrigindo o que o log abaixo mostra; o pedido diz o que o código deve continuar fazendo.'] : []),
     'Você é o desenvolvedor que corrige esta tarefa. Cada repositório abaixo já está numa branch nova, só desta tarefa: mude o código ali.',
     'Ferramentas: view, grep e glob para ler; edit_file e create_file para mudar. Não há como rodar comandos nem acessar a internet.',
     'Faça a menor mudança que resolve o pedido, no estilo do código que já existe. Não mexa no que o pedido não pede: nada de reformatar, renomear ou "melhorar" outras partes.',
@@ -123,6 +132,7 @@ export function fixPrompt(input: FixInput): string {
     '',
     ...requestOf(input),
     ...reproduction,
+    ...failure,
   ].join('\n');
 }
 

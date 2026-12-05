@@ -136,6 +136,25 @@ describe('a subida para desenvolvimento e homologação', () => {
     expect(failing.task().promotions.dev.status).toBe('pipeline-failed');
   });
 
+  it('uma execução que falhou é explicada pela IA sozinha, com o passo e o fim do log', async () => {
+    const services = fakes({ pipelineFails: true });
+    const explain = vi.spyOn(services.ai!, 'explainFailure');
+    const app = host(services, reviewOff(fixed(buildSampleSnapshot(NOW))));
+    await app.actions.findPipelines();
+    await app.actions.promote({ taskId: 't-4521', environment: 'dev' });
+    for (let index = 0; index < 3; index++) await app.actions.tick();
+    await vi.waitFor(() => expect(app.get().runs.find((run) => run.taskId === 't-4521' && run.status === 'failed')?.failure?.status).toBe('done'));
+    const run = app.get().runs.find((each) => each.taskId === 't-4521' && each.status === 'failed')!;
+    expect(run.failure).toMatchObject({ step: 'dotnet test', cause: 'test', summary: 'O teste ValidaLimiteNoturno falhou: esperava 1000 e veio 500' });
+    expect(run.failure?.log).toContain('   Assert.Equal() Failure: Expected: 1000, Actual: 500');
+    // Vai só o log e a tarefa: nenhum código.
+    expect(explain).toHaveBeenCalledTimes(1);
+    expect(explain.mock.calls[0]![0]).toMatchObject({ step: 'dotnet test', stage: 'Testes', task: { title: 'Limite do PIX por horário' } });
+    // Uma conferida a mais não pede de novo.
+    await app.actions.refreshRun(run.id);
+    expect(explain).toHaveBeenCalledTimes(1);
+  });
+
   it('produção não sobe por aqui: é a Subida, com o de acordo do cliente', async () => {
     const app = host(fakes());
     await expect(app.actions.promote({ taskId: 't-4521', environment: 'prod' })).rejects.toThrow();

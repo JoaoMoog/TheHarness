@@ -1071,6 +1071,28 @@ export interface PipelineRun {
   /** O número da execução no Azure DevOps e a página dela. */
   azureRunId?: number;
   url?: string;
+  /** Quando falhou: o que a IA leu no log e explica em palavras simples. */
+  failure?: PipelineFailure;
+}
+
+/** De onde veio a falha de uma execução, no entender da IA. */
+export type FailureCause = 'code' | 'test' | 'config' | 'infra' | 'flaky' | 'unknown';
+
+/** "Por que o build quebrou": a IA lê o fim do log do passo que falhou e explica. */
+export interface PipelineFailure {
+  status: 'running' | 'done' | 'failed';
+  at: string;
+  /** O passo que falhou, como o Azure o chama. */
+  step?: string;
+  /** O fim do log desse passo, sem segredos: vai junto quando a pessoa pede para a IA corrigir. */
+  log?: string[];
+  /** Uma frase: o que quebrou. */
+  summary?: string;
+  cause?: FailureCause;
+  /** O que fazer, em uma ou duas frases. */
+  suggestion?: string;
+  credits?: number;
+  model?: string;
 }
 
 /* ----------------------------------------------------------------- agentes */
