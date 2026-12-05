@@ -48,7 +48,7 @@ test.describe('a tarefa em que a pessoa está', () => {
     await strip.getByRole('button', { name: 'Fazer agora: Erro ao gerar segunda via de boleto' }).click();
     await expect(strip).toContainText('Você está nesta tarefa agora.');
     await expect(page.getByRole('banner').getByRole('link', { name: /Agora: Erro ao gerar segunda via de boleto/ })).toBeVisible();
-    await page.goto('/#tarefas');
+    await page.goto('/#hoje');
     await expect(page.getByRole('article').filter({ hasText: 'Erro ao gerar segunda via de boleto' })).toContainText('Agora');
   });
 

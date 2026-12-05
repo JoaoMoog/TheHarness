@@ -1,20 +1,21 @@
-import { Clock, Inbox, ListChecks, LoaderCircle } from 'lucide-react';
+import { Clock, ListChecks, LoaderCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { InboxItem } from '@shared/domain';
 import { timeAgo } from '@shared/format/dates';
 import { suggestTitle } from '@shared/rules/request';
-import { QuickCapture, SOURCE_ICON } from '@/components/capture';
-import { Avatar, Button, Panel, ScreenHeader, Tag } from '@/components/kit';
-import { useApp, useSystemFilter } from '@/lib/app';
+import { SOURCE_ICON } from '@/components/capture';
+import { Avatar, Button, Panel, Tag, cx } from '@/components/kit';
+import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
 /**
- * Um pedido esperando na Caixa de entrada. "Virar tarefa" cria a tarefa com um
+ * Um pedido esperando na coluna Pedidos do quadro. "Virar tarefa" cria a tarefa com um
  * clique (a IA escreve, ou regras simples quando não há IA) e o aviso a
  * acompanha; nada é perguntado. Enquanto a IA lê o pedido, "Criar sem a IA"
- * para de esperar.
+ * para de esperar. `compact` é o cartão do quadro: o texto longo é cortado e os
+ * botões ficam menores.
  */
-function Request({ item }: { item: InboxItem }): ReactNode {
+export function RequestCard({ item, compact = false }: { item: InboxItem; compact?: boolean }): ReactNode {
   const { api, snapshot, now, open, notify, setPicked } = useApp();
   const SourceIcon = SOURCE_ICON[item.source];
   const system = snapshot.systems.find((candidate) => candidate.id === item.systemId);
@@ -34,17 +35,17 @@ function Request({ item }: { item: InboxItem }): ReactNode {
   }
 
   return (
-    <Panel className="flex flex-col gap-4 p-5">
+    <Panel className={cx('flex flex-col', compact ? 'gap-2.5 rounded-md p-3.5' : 'gap-4 p-5')}>
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {item.from ? (
-          <Avatar name={item.from} />
+          <Avatar name={item.from} size={compact ? 'sm' : 'md'} />
         ) : (
           <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
             <SourceIcon className="size-4" />
           </span>
         )}
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="font-semibold">{item.from ?? t.inbox.unnamed[item.source]}</span>
+          <span className={cx('font-semibold', compact && 'truncate text-sm')}>{item.from ?? t.inbox.unnamed[item.source]}</span>
           <span className="inline-flex items-center gap-1.5 text-caption text-muted-foreground">
             {item.from ? (
               <>
@@ -55,10 +56,12 @@ function Request({ item }: { item: InboxItem }): ReactNode {
             {timeAgo(item.receivedAt, now)}
           </span>
         </span>
-        {system ? <Tag>{system.name}</Tag> : null}
+        {system && !compact ? <Tag>{system.name}</Tag> : null}
       </header>
 
-      <p className="text-[1.0625rem] leading-relaxed whitespace-pre-line">{item.text}</p>
+      <p className={cx('whitespace-pre-line', compact ? 'line-clamp-3 text-sm leading-snug' : 'text-[1.0625rem] leading-relaxed')} title={compact ? item.text : undefined}>
+        {item.text}
+      </p>
 
       {image ? (
         <button
@@ -90,58 +93,26 @@ function Request({ item }: { item: InboxItem }): ReactNode {
         ) : null}
       </div>
 
-      <footer className="flex flex-wrap items-center gap-2">
+      <footer className={cx('flex flex-wrap items-center', compact ? 'gap-1' : 'gap-2')}>
         {/* Com key, para um botão nunca virar o outro na tela. */}
         {reading ? (
-          <Button key="without-ai" onClick={() => makeTask(true)}>
+          <Button key="without-ai" size={compact ? 'sm' : 'md'} onClick={() => makeTask(true)}>
             {t.inbox.withoutAi}
           </Button>
         ) : (
           <>
-            <Button key="make" variant="primary" onClick={() => makeTask()}>
+            <Button key="make" variant="primary" size={compact ? 'sm' : 'md'} className={compact ? 'w-full' : undefined} onClick={() => makeTask()}>
               {t.inbox.convert}
             </Button>
-            <Button icon={<ListChecks aria-hidden className="size-4" />} onClick={() => open({ kind: 'attach', inboxId: item.id })}>
+            <Button variant={compact ? 'ghost' : 'secondary'} size={compact ? 'sm' : 'md'} icon={compact ? undefined : <ListChecks aria-hidden className="size-4" />} onClick={() => open({ kind: 'attach', inboxId: item.id })}>
               {t.pending.attach}
             </Button>
-            <Button variant="ghost" onClick={discard}>
+            <Button variant="ghost" size={compact ? 'sm' : 'md'} onClick={discard}>
               {t.inbox.discard}
             </Button>
           </>
         )}
       </footer>
     </Panel>
-  );
-}
-
-export function InboxScreen(): ReactNode {
-  const { snapshot } = useApp();
-  const inSystem = useSystemFilter();
-  const items = snapshot.inbox.filter((item) => item.systemId === undefined || inSystem(item.systemId));
-
-  return (
-    <>
-      <ScreenHeader title={t.inbox.title} intro={t.inbox.intro} />
-      <div className="flex max-w-3xl flex-col gap-4">
-        <QuickCapture />
-        {items.length === 0 ? (
-          <Panel className="flex flex-col items-center gap-2 px-6 py-12 text-center">
-            <span aria-hidden className="grid size-12 place-items-center rounded-full bg-muted text-muted-foreground">
-              <Inbox className="size-6" />
-            </span>
-            <h2 className="text-lg font-semibold">{t.inbox.emptyTitle}</h2>
-            <p className="max-w-sm text-muted-foreground">{t.inbox.emptyText}</p>
-          </Panel>
-        ) : (
-          <ul className="flex flex-col gap-4">
-            {items.map((item) => (
-              <li key={item.id}>
-                <Request item={item} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </>
   );
 }

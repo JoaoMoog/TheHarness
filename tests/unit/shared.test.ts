@@ -13,10 +13,8 @@ const at = (dayOffset: number, hour: number, minute = 0): Date => new Date(2026,
 describe('os lugares e os endereços deles', () => {
   const routes: Route[] = [
     { screen: 'overview' },
-    { screen: 'tasks' },
     { screen: 'task', ref: '4521' },
     { screen: 'task', ref: 't-k3x9' },
-    { screen: 'inbox' },
     { screen: 'promotions' },
     { screen: 'pipelines' },
     { screen: 'pipelines', pipelineId: 'portal-api' },
@@ -41,13 +39,17 @@ describe('os lugares e os endereços deles', () => {
   it('cai num lugar razoável quando não conhece o endereço', () => {
     expect(parseHash('')).toEqual(HOME);
     expect(parseHash('#nao-existe')).toEqual(HOME);
-    expect(parseHash('#tarefa-')).toEqual({ screen: 'tasks' });
-    expect(parseHash('#tarefa-Não!')).toEqual({ screen: 'tasks' });
+    expect(parseHash('#tarefa-')).toEqual(HOME);
+    expect(parseHash('#tarefa-Não!')).toEqual(HOME);
     expect(parseHash('#pipeline-')).toEqual({ screen: 'pipelines' });
   });
 
-  it('põe uma tarefa na seção de tarefas', () => {
-    expect(sectionOf({ screen: 'task', ref: '1' })).toBe('tasks');
+  it('leva os endereços das telas antigas para Hoje', () => {
+    for (const old of ['#visao-geral', '#tarefas', '#caixa-de-entrada']) expect(parseHash(old)).toEqual(HOME);
+  });
+
+  it('põe uma tarefa dentro de Hoje', () => {
+    expect(sectionOf({ screen: 'task', ref: '1' })).toBe('overview');
     expect(sectionOf({ screen: 'agents' })).toBe('agents');
   });
 });

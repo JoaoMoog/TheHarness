@@ -33,7 +33,7 @@ async function openPrototype(page: Page): Promise<string[]> {
   // Na página publicada, as letras vêm do Google; sem elas, a página usa as letras do sistema.
   await page.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ body: '', contentType: 'text/css' }));
   await page.goto(PAGE);
-  await expect(page.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
   // O React, e nada mais, vem de fora da página.
   expect(asked.map((url) => url.replace(/^.*\/libs\//, '')).sort()).toEqual([
     expect.stringMatching(/^react-dom\/18\.3\.1\/umd\/react-dom\.production\.min\.js$/),
@@ -65,8 +65,8 @@ test('a página publicada abre, busca, abre uma janela e a fecha com Esc', async
   await expect(note).toBeFocused();
 
   // Andando pelo menu.
-  await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Tarefas' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Tarefas' })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Hoje' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
 
   expect(errors).toEqual([]);
 });

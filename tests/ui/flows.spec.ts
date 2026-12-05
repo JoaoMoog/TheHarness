@@ -35,11 +35,12 @@ test.describe('pedidos', () => {
     // A caixa fica vazia e ainda com o foco, pronta para o próximo pedido.
     await expect(box).toHaveValue('');
     await expect(box).toBeFocused();
-    await expect(page.getByRole('link', { name: /esperando virar tarefa/ })).toContainText('4 pedidos');
+    await expect(page.getByRole('navigation').getByText('4 pedidos novos')).toBeAttached();
+    await expect(page.getByRole('region', { name: 'Pedidos' })).toContainText('Incluir o CNPJ no cabeçalho do extrato.');
   });
 
   test('Enter numa caixa vazia não guarda nada', async ({ page }) => {
-    await page.goto('/#caixa-de-entrada');
+    await page.goto('/#hoje');
     const box = page.getByRole('textbox', { name: 'Anotar pedido' });
     await box.press('Enter');
     await page.getByRole('main').getByRole('button', { name: 'Guardar pedido' }).click();
@@ -48,7 +49,7 @@ test.describe('pedidos', () => {
   });
 
   test('uma mensagem colada do Teams diz quem pediu, sem campo nenhum para preencher', async ({ page }) => {
-    await page.goto('/#caixa-de-entrada');
+    await page.goto('/#hoje');
     const box = page.getByRole('textbox', { name: 'Anotar pedido' });
     await box.focus();
     await paste(box, FROM_TEAMS);
@@ -60,15 +61,15 @@ test.describe('pedidos', () => {
     await expect(page.getByRole('main').getByRole('radio')).toHaveCount(0);
 
     await box.press('Enter');
-    const saved = page.getByRole('listitem').filter({ hasText: 'Paula Reis' });
+    const saved = page.getByRole('region', { name: 'Pedidos' }).getByRole('listitem').filter({ hasText: 'Paula Reis' });
     await expect(saved).toContainText('O botão de pagar precisa dizer “Pagar agora”.');
     await expect(saved).toContainText('Teams');
     await expect(page.getByText('[10:32]')).toHaveCount(0);
   });
 
   test('colar sem nenhum campo com foco abre a janela já preenchida', async ({ page }) => {
-    await page.goto('/#tarefas');
-    await expect(page.getByRole('heading', { level: 1, name: 'Tarefas' })).toBeVisible();
+    await page.goto('/#hoje');
+    await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
     await paste(page.locator('body'), FROM_TEAMS);
 
     const dialog = page.getByRole('dialog', { name: 'Anotar pedido' });
@@ -82,8 +83,8 @@ test.describe('pedidos', () => {
   });
 
   test('o atalho abre a janela, e o texto é tudo o que ela pede', async ({ page }) => {
-    await page.goto('/#tarefas');
-    await expect(page.getByRole('heading', { level: 1, name: 'Tarefas' })).toBeVisible();
+    await page.goto('/#hoje');
+    await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
     await page.keyboard.press('Control+Alt+a');
 
     const dialog = page.getByRole('dialog', { name: 'Anotar pedido' });
@@ -91,8 +92,8 @@ test.describe('pedidos', () => {
     await dialog.getByLabel('O que pediram').fill('Liberar o perfil de consulta para a auditoria.');
     await dialog.getByRole('button', { name: 'Guardar pedido' }).click();
 
-    await page.getByRole('navigation').getByRole('link', { name: /Caixa de entrada/ }).click();
-    const saved = page.getByRole('listitem').filter({ hasText: 'Liberar o perfil de consulta' });
+    await page.getByRole('navigation').getByRole('link', { name: /Hoje/ }).click();
+    const saved = page.getByRole('region', { name: 'Pedidos' }).getByRole('listitem').filter({ hasText: 'Liberar o perfil de consulta' });
     await expect(saved).toContainText('Anotação');
   });
 
@@ -110,25 +111,25 @@ test.describe('pedidos', () => {
     await expect(page.getByRole('status')).toContainText('Pedido guardado na caixa de entrada.');
     await expect(opener).toBeFocused();
 
-    await page.getByRole('navigation').getByRole('link', { name: /Caixa de entrada/ }).click();
+    await page.getByRole('navigation').getByRole('link', { name: /Hoje/ }).click();
     await expect(page.getByText('Trocar o texto do botão de pagar')).toBeVisible();
     await expect(page.getByRole('navigation').getByText('4 pedidos novos')).toBeAttached();
   });
 
   test('um pedido só precisa do texto', async ({ page }) => {
-    await page.goto('/#caixa-de-entrada');
+    await page.goto('/#hoje');
     await page.getByRole('button', { name: 'Anotar pedido' }).click();
     const dialog = page.getByRole('dialog', { name: 'Anotar pedido' });
     await dialog.getByLabel('O que pediram').fill('Ver por que o extrato demora para abrir.');
     await dialog.getByLabel('O que pediram').press('Enter');
 
     await expect(dialog).toHaveCount(0);
-    const saved = page.getByRole('listitem').filter({ hasText: 'Ver por que o extrato demora' });
+    const saved = page.getByRole('region', { name: 'Pedidos' }).getByRole('listitem').filter({ hasText: 'Ver por que o extrato demora' });
     await expect(saved).toContainText('Anotação');
   });
 
   test('Esc fecha a janela sem guardar e devolve o foco', async ({ page }) => {
-    await page.goto('/#caixa-de-entrada');
+    await page.goto('/#hoje');
     const opener = page.getByRole('button', { name: 'Anotar pedido' });
     await opener.click();
     await page.getByLabel('O que pediram').fill('Rascunho que não deve ficar');
@@ -140,8 +141,8 @@ test.describe('pedidos', () => {
   });
 
   test('"Virar tarefa" cria a tarefa com um clique, e "Criar sem a IA" não espera pela IA', async ({ page }) => {
-    await page.goto('/#caixa-de-entrada');
-    const request = page.getByRole('listitem').filter({ hasText: 'Reunião de alinhamento' });
+    await page.goto('/#hoje');
+    const request = page.getByRole('region', { name: 'Pedidos' }).getByRole('listitem').filter({ hasText: 'Reunião de alinhamento' });
     await request.getByRole('button', { name: 'Virar tarefa' }).click();
     // Nenhuma janela: a IA o lê, e o pedido diz isso.
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -150,7 +151,8 @@ test.describe('pedidos', () => {
 
     const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
     await expect(notice).toContainText('Tarefa criada: Cliente pediu para exportar a lista de pagamentos pendentes em Excel');
-    await expect(page.getByText('Reunião de alinhamento')).toHaveCount(0);
+    // O pedido sai da coluna Pedidos e a tarefa entra em "A fazer", com quem pediu.
+    await expect(page.getByRole('region', { name: 'Pedidos' }).getByText('Reunião de alinhamento')).toHaveCount(0);
     await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Cliente pediu para exportar a lista de pagamentos pendentes em Excel' })).toBeVisible();
     // Ela diz como foi escrita e guarda o pedido de onde veio.
@@ -160,8 +162,8 @@ test.describe('pedidos', () => {
   });
 
   test('uma tarefa é corrigida onde está, e "Não era tarefa" a manda de volta para a Caixa de entrada', async ({ page }) => {
-    await page.goto('/#caixa-de-entrada');
-    await page.getByRole('listitem').filter({ hasText: 'Carlos Lima' }).getByRole('button', { name: 'Virar tarefa' }).click();
+    await page.goto('/#hoje');
+    await page.getByRole('region', { name: 'Pedidos' }).getByRole('listitem').filter({ hasText: 'Carlos Lima' }).getByRole('button', { name: 'Virar tarefa' }).click();
     const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
     await expect(notice).toContainText('Tarefa criada', { timeout: 10_000 });
     await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
@@ -188,14 +190,14 @@ test.describe('pedidos', () => {
 
     // Nada foi feito com ela ainda: ela pode voltar a ser um pedido.
     await page.getByRole('button', { name: 'Não era tarefa' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Caixa de entrada' })).toBeVisible();
-    await expect(page.getByRole('status')).toContainText('O pedido voltou para a Caixa de entrada.');
-    await expect(page.getByRole('listitem').filter({ hasText: 'Carlos Lima' })).toContainText('Precisamos que o aprovador veja o histórico');
+    await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
+    await expect(page.getByRole('status')).toContainText('O pedido voltou para os Pedidos.');
+    await expect(page.getByRole('region', { name: 'Pedidos' }).getByRole('listitem').filter({ hasText: 'Carlos Lima' })).toContainText('Precisamos que o aprovador veja o histórico');
   });
 
   test('o card fica pronto na tarefa e vai para o Azure com um clique', async ({ page }) => {
-    await page.goto('/#caixa-de-entrada');
-    await page.getByRole('listitem').filter({ hasText: 'Marina Duarte' }).getByRole('button', { name: 'Virar tarefa' }).click();
+    await page.goto('/#hoje');
+    await page.getByRole('region', { name: 'Pedidos' }).getByRole('listitem').filter({ hasText: 'Marina Duarte' }).getByRole('button', { name: 'Virar tarefa' }).click();
     const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
     await expect(notice).toContainText('Tarefa criada', { timeout: 10_000 });
     await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
@@ -210,7 +212,7 @@ test.describe('pedidos', () => {
     await expect(page.getByText('Card 5134', { exact: true })).toBeVisible();
     await expect(card).toHaveCount(0);
 
-    await page.getByRole('navigation').getByRole('link', { name: 'Tarefas' }).click();
+    await page.getByRole('navigation').getByRole('link', { name: 'Hoje' }).click();
     const todo = page.getByRole('region', { name: 'A fazer' });
     await expect(todo.getByRole('link', { name: /Relatório mensal de pagamentos/ })).toBeVisible();
   });
@@ -220,7 +222,8 @@ test.describe('começar uma tarefa', () => {
   test('de uma anotação a um card e ao trabalho, sem sair da primeira tela', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('textbox', { name: 'Anotar pedido' }).fill('Oi! Incluir o CNPJ no cabeçalho do extrato. É para a auditoria.');
-    await page.getByRole('main').getByRole('button', { name: 'Virar tarefa' }).click();
+    // O primeiro "Virar tarefa" é o da caixa de anotar; os outros são dos pedidos do quadro.
+    await page.getByRole('main').getByRole('button', { name: 'Virar tarefa' }).first().click();
 
     const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
     await expect(notice).toContainText('Tarefa criada: Incluir o CNPJ no cabeçalho do extrato', { timeout: 10_000 });
@@ -254,7 +257,7 @@ test.describe('começar uma tarefa', () => {
   });
 
   test('uma tarefa é começada pelo quadro, com a branch que a pessoa quiser', async ({ page }) => {
-    await page.goto('/#tarefas');
+    await page.goto('/#hoje');
     await page.getByRole('region', { name: 'A fazer' }).getByRole('button', { name: 'Começar: Filtro por centro de custo' }).click();
 
     const dialog = page.getByRole('dialog', { name: 'Começar tarefa' });
@@ -281,12 +284,12 @@ test.describe('começar uma tarefa', () => {
     await expect(page.getByText('bugfix/5133-filtro')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Abrir no VS Code' })).toBeVisible();
 
-    await page.getByRole('navigation').getByRole('link', { name: 'Tarefas' }).click();
+    await page.getByRole('navigation').getByRole('link', { name: 'Hoje' }).click();
     await expect(page.getByRole('region', { name: 'Fazendo' }).getByRole('link', { name: 'Filtro por centro de custo' })).toBeVisible();
   });
 
   test('fechar a janela de começar devolve o foco ao card que a abriu', async ({ page }) => {
-    await page.goto('/#tarefas');
+    await page.goto('/#hoje');
     const start = page.getByRole('button', { name: 'Começar: Aviso de pagamento recusado' });
     await start.click();
     await expect(page.getByRole('dialog', { name: 'Começar tarefa' })).toContainText('Aviso de pagamento recusado');
@@ -295,7 +298,7 @@ test.describe('começar uma tarefa', () => {
   });
 
   test('um card no quadro abre a tarefa onde quer que seja clicado', async ({ page }) => {
-    await page.goto('/#tarefas');
+    await page.goto('/#hoje');
     const card = page.getByRole('article').filter({ hasText: 'Aprovação em lote' });
     await card.click({ position: { x: 12, y: 12 } });
     await expect(page.getByRole('heading', { level: 1, name: 'Aprovação em lote' })).toBeVisible();
@@ -322,7 +325,7 @@ test.describe('começar uma tarefa', () => {
     await expect(page.getByText('“Subi para homologação. Falta avisar a Marina.”')).toBeVisible();
     await expect(page.getByText('rascunho')).toHaveCount(0);
 
-    await page.getByRole('navigation').getByRole('link', { name: 'Visão geral' }).click();
+    await page.getByRole('navigation').getByRole('link', { name: 'Hoje' }).click();
     await expect(page.getByText('“Subi para homologação. Falta avisar a Marina.”')).toBeVisible();
 
     // Uma tarefa começada sem ele: nada para escrever aqui.
@@ -593,7 +596,7 @@ test.describe('configuração', () => {
     await expect(page.getByText('Ctrl + Alt + M', { exact: true })).toBeVisible();
 
     // O atalho novo abre o "Anotar pedido".
-    await page.getByRole('navigation').getByRole('link', { name: 'Visão geral' }).click();
+    await page.getByRole('navigation').getByRole('link', { name: 'Hoje' }).click();
     await page.keyboard.press('Control+Alt+m');
     await expect(page.getByRole('dialog', { name: 'Anotar pedido' })).toBeVisible();
   });
@@ -603,7 +606,7 @@ test.describe('configuração', () => {
     await page.getByRole('button', { name: 'Aumentar' }).click();
     await expect(page.locator('output')).toHaveText('4');
 
-    await page.getByRole('navigation').getByRole('link', { name: 'Visão geral' }).click();
+    await page.getByRole('navigation').getByRole('link', { name: 'Hoje' }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Fazendo' })).toBeVisible();
     await expect(page.getByText('Acima do seu limite')).toHaveCount(0);
   });

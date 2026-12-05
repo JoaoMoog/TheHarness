@@ -7,11 +7,21 @@ const section = (page: Page, title: string) =>
 test.describe('a primeira tela de relance', () => {
   test('mostra o que precisa de mim agora, o que está pendente e o que estou fazendo, e nada mais', async ({ page }) => {
     await page.goto('/');
-    // Primeiro a tarefa em que a pessoa está; depois o que precisa dela, o que está pendente, o que está em mãos.
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Agora', 'Precisa de você agora', 'Pendências', 'Fazendo']);
+    // Primeiro a tarefa em que a pessoa está; depois o que precisa dela e o que está pendente; embaixo, o quadro, dos pedidos ao que está pronto.
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      'Agora',
+      'Precisa de você',
+      'Pendências',
+      'Pedidos',
+      'A fazer',
+      'Fazendo',
+      'Em homologação',
+      'Pronta para produção',
+      /^Concluída/,
+    ]);
 
     // O que bloqueia uma entrega vem primeiro; o que está marcado para hoje, em seguida.
-    const attention = section(page, 'Precisa de você agora');
+    const attention = section(page, 'Precisa de você');
     // Três de relance: poucos, para os primeiros contarem.
     await expect(attention.getByRole('link')).toHaveCount(3);
     await expect(attention.getByRole('link').nth(0)).toContainText('approver-web');
@@ -26,14 +36,15 @@ test.describe('a primeira tela de relance', () => {
 
     const doing = section(page, 'Fazendo');
     await expect(doing.getByRole('heading', { level: 3 })).toHaveText([
-      'Limite do PIX por horário',
+      // O quadro põe primeiro o mais urgente; a tarefa atual diz "Agora".
+      /^Limite do PIX por horário/,
+      'Erro ao gerar segunda via de boleto',
       'Arquivo de retorno processado duas vezes',
       'Aprovação em lote',
-      'Erro ao gerar segunda via de boleto',
     ]);
-    await expect(doing).toContainText('“Validação do valor pronta. Falta subir para homologação e avisar a Marina.”');
     await expect(doing).toContainText('2 pendências');
-    await expect(doing.getByRole('link', { name: '2 tarefas esperando para começar' })).toBeVisible();
+    // O que precisa da pessoa numa tarefa também aparece no próprio cartão.
+    await expect(page.getByRole('region', { name: 'A fazer' }).getByRole('article').filter({ hasText: 'Filtro por centro de custo' })).toContainText('1 dúvida da pré-validação');
   });
 
   test('uma pendência é marcada como feita com um clique, e um engano se desfaz do mesmo jeito', async ({ page }) => {
@@ -55,7 +66,7 @@ test.describe('a primeira tela de relance', () => {
     await expect(section(page, 'Pendências').getByRole('checkbox', { name: 'Logo da empresa maior' })).toBeChecked();
 
     // De volta à primeira tela, o que está feito não pede mais nada.
-    await page.getByRole('navigation').getByRole('link', { name: 'Visão geral' }).click();
+    await page.getByRole('navigation').getByRole('link', { name: 'Hoje' }).click();
     await expect(section(page, 'Pendências').getByRole('checkbox')).toHaveCount(3);
   });
 });
@@ -75,13 +86,13 @@ test.describe('pendências de uma tarefa', () => {
     await expect(pending.getByRole('checkbox')).toHaveCount(1);
 
     // O quadro conta o que está aberto.
-    await page.getByRole('navigation').getByRole('link', { name: 'Tarefas' }).click();
+    await page.getByRole('navigation').getByRole('link', { name: 'Hoje' }).click();
     await expect(page.getByRole('article').filter({ hasText: 'Aprovação em lote' })).toContainText('1 pendência');
   });
 
   test('um pedido da Caixa de entrada pode virar pendência de uma tarefa', async ({ page }) => {
-    await page.goto('/#caixa-de-entrada');
-    const request = page.getByRole('listitem').filter({ hasText: 'Carlos Lima' });
+    await page.goto('/#hoje');
+    const request = page.getByRole('region', { name: 'Pedidos' }).getByRole('listitem').filter({ hasText: 'Carlos Lima' });
     await request.getByRole('button', { name: 'É pendência de…' }).click();
 
     const dialog = page.getByRole('dialog', { name: 'É pendência de qual tarefa?' });
@@ -91,7 +102,7 @@ test.describe('pendências de uma tarefa', () => {
     await dialog.getByRole('button', { name: /Aprovação em lote/ }).click();
 
     await expect(page.getByRole('status')).toContainText('Virou pendência de “Aprovação em lote”.');
-    await expect(page.getByRole('listitem').filter({ hasText: 'Carlos Lima' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Pedidos' }).getByRole('listitem').filter({ hasText: 'Carlos Lima' })).toHaveCount(0);
     await expect(page.getByRole('navigation').getByText('2 pedidos novos')).toBeAttached();
 
     await page.goto('/#tarefa-5120');

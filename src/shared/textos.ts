@@ -69,9 +69,7 @@ export const t = {
   nav: {
     label: 'Lugares do app',
     menu: 'Menu',
-    overview: 'Visão geral',
-    tasks: 'Tarefas',
-    inbox: 'Caixa de entrada',
+    overview: 'Hoje',
     promotions: 'Subidas',
     environments: 'Ambientes',
     pipelines: 'Pipelines',
@@ -79,7 +77,10 @@ export const t = {
     brain: 'Cérebro',
     connections: 'Conexões',
     settings: 'Ajustes',
-    inboxCount: (count: number) => plural(count, '1 pedido novo', `${count} pedidos novos`),
+    homeCount: (requests: number, urgent: number) =>
+      [requests > 0 ? plural(requests, '1 pedido novo', `${requests} pedidos novos`) : null, urgent > 0 ? plural(urgent, '1 coisa urgente', `${urgent} coisas urgentes`) : null]
+        .filter(Boolean)
+        .join(', '),
   },
 
   topbar: {
@@ -177,10 +178,10 @@ export const t = {
   } satisfies Record<ReviewStatus, string>,
 
   overview: {
-    title: 'Visão geral',
+    title: 'Hoje',
     overLimit: (limit: number) => `Acima do seu limite de ${limit}`,
     attention: {
-      title: 'Precisa de você agora',
+      title: 'Precisa de você',
       empty: 'Nada precisando de você agora.',
       more: (count: number) => plural(count, 'Ver mais 1', `Ver mais ${count}`),
       less: 'Ver menos',
@@ -197,13 +198,6 @@ export const t = {
       newCard: 'Card novo chegou do Azure',
       prevalidationQuestions: (count: number, name?: string) =>
         `${plural(count, '1 dúvida', `${count} dúvidas`)} da pré-validação para perguntar${name ? ` a ${name}` : ''}`,
-    },
-    doing: {
-      title: 'Fazendo',
-      empty: 'Nenhuma tarefa em andamento. Comece uma em Tarefas.',
-      noNote: 'Sem anotação de onde parou.',
-      toStart: (count: number) =>
-        plural(count, '1 tarefa esperando para começar', `${count} tarefas esperando para começar`),
     },
   },
 
@@ -298,9 +292,9 @@ export const t = {
     remove: (name: string) => `Remover: ${name}`,
     seePrint: 'Ver o print',
     printOf: (name: string) => `Print da mensagem: ${name}`,
-    backToInbox: (name: string) => `Voltar para a Caixa de entrada: ${name}`,
-    backToInboxShort: 'Voltar para a Caixa de entrada',
-    back: 'Voltou para a Caixa de entrada.',
+    backToInbox: (name: string) => `Voltar para os Pedidos: ${name}`,
+    backToInboxShort: 'Voltar para os Pedidos',
+    back: 'Voltou para os Pedidos.',
     attach: 'É pendência de…',
     attachTitle: 'É pendência de qual tarefa?',
     attachInHand: 'Em andamento',
@@ -344,7 +338,7 @@ export const t = {
     makeTask: 'Virar tarefa',
   },
   pick: {
-    saved: 'Guardado na Caixa de entrada',
+    saved: 'Guardado nos Pedidos',
     savedPrintOnly: 'Guardei o print. Não consegui ler o texto.',
     /** O texto dos pedidos antigos que vieram só com o print, de quando o app ainda lia a tela. */
     noText: 'Mensagem pega da tela',
@@ -375,7 +369,7 @@ export const t = {
       overdue: (day: string) => `O prazo era ${day}`,
     },
     detail: {
-      back: 'Tarefas',
+      back: 'Hoje',
       notFound: 'Esta tarefa não existe mais.',
       whereIStopped: 'Onde parei',
       stopped: {
@@ -384,7 +378,7 @@ export const t = {
         fixNamed: 'Corrigir onde parei',
         placeholder: 'Ex.: Tela pronta. Falta tratar o erro de limite.',
         save: 'Guardar',
-        saved: 'Corrigido. Aparece na Visão geral para você retomar.',
+        saved: 'Corrigido. Aparece em Hoje para você retomar.',
         keys: 'Enter guarda · Esc cancela',
       },
       whatWasAsked: 'O que foi pedido',
@@ -396,8 +390,8 @@ export const t = {
         person: 'Tarefa escrita a partir do seu rascunho.',
       } satisfies Record<'ai' | 'rules' | 'person', string>,
       notATask: 'Não era tarefa',
-      notATaskHint: 'A tarefa sai e o pedido volta para a Caixa de entrada, como estava.',
-      backInInbox: 'O pedido voltou para a Caixa de entrada.',
+      notATaskHint: 'A tarefa sai e o pedido volta para os Pedidos, como estava.',
+      backInInbox: 'O pedido voltou para os Pedidos.',
       whichSystem: 'Qual sistema?',
       whichSystemHint: 'A tarefa ainda não tem sistema. Escolha um para a IA ler o código certo.',
       acceptance: 'Como saber que está pronto',
@@ -461,8 +455,9 @@ export const t = {
   } satisfies Record<DocumentKind, string>,
 
   inbox: {
-    title: 'Caixa de entrada',
+    title: 'Pedidos',
     intro: 'Tudo o que te pediram e ainda não virou tarefa.',
+    empty: 'Nada esperando. Anote um pedido acima.',
     count: (count: number) => plural(count, '1 pedido', `${count} pedidos`),
     source: { teams: 'Teams', meeting: 'Reunião', other: 'Outro', conversation: 'Check-in' } satisfies Record<InboxSource, string>,
     /** Como um pedido é chamado quando ninguém anotou quem pediu. */
@@ -936,7 +931,7 @@ export const t = {
       fixer: 'Corrige numa branch nova, só desta tarefa, grava, envia e abre o pull request ligado ao card. Você revisa e aprova.',
     } satisfies Record<AgentId, string>,
     where: {
-      organizer: 'Na Caixa de entrada e ao virar tarefa',
+      organizer: 'Nos Pedidos e ao virar tarefa',
       prevalidator: 'Sozinho, com o Automático, ou em "Pré-validar com IA" na tarefa',
       'code-reviewer': 'Na tela da tarefa',
       'release-reviewer': 'Na Subida para produção',
@@ -2001,7 +1996,7 @@ export const t = {
       conclude: (title: string) => `Concluir "${title}"?`,
       pendingAdd: (title: string, text: string) => `Pendência nova em "${title}": ${text}`,
       pendingDone: (text: string) => `Pendência resolvida: ${text}`,
-      request: (text: string, from?: string) => `Pedido novo na Caixa de entrada${from ? `, de ${from}` : ''}: ${text}`,
+      request: (text: string, from?: string) => `Pedido novo em Pedidos${from ? `, de ${from}` : ''}: ${text}`,
       task: (title: string, from?: string, started?: boolean) =>
         `Tarefa nova${from ? `, pedida por ${from}` : ''}: "${title}"${started ? '. Agora você está nela.' : '.'}`,
       details: (title: string, what: readonly string[]) =>
@@ -2022,7 +2017,7 @@ export const t = {
       'task-gone': 'Não mudei: a tarefa já foi concluída ou não existe.',
       'unknown-pending': 'Não mudei: essa pendência não é da tarefa.',
       'card-owns-it': 'Não mudei: prazo e urgência são do card. Mude no Azure.',
-      'already-there': 'Não mudei: isso já está nas tarefas ou na Caixa de entrada.',
+      'already-there': 'Não mudei: isso já está nas tarefas ou nos Pedidos.',
       'nothing-to-do': 'Já estava assim.',
       judge: 'O Cérebro não guardou: parece ordem, segredo, dado pessoal ou coisa só de hoje.',
       'too-many': 'Não mudei: mudanças demais numa resposta só.',

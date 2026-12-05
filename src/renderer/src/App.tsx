@@ -13,25 +13,19 @@ import { AgentsScreen } from '@/screens/agents';
 import { BrainScreen } from '@/screens/brain';
 import { ConnectionsScreen } from '@/screens/connections';
 import { ConversationScreen } from '@/screens/conversation';
-import { InboxScreen } from '@/screens/inbox';
 import { OverviewScreen } from '@/screens/overview';
 import { PipelinesScreen } from '@/screens/pipelines';
 import { PromotionsScreen } from '@/screens/promotions';
 import { EnvironmentsScreen } from '@/screens/environments';
 import { SettingsScreen } from '@/screens/settings';
 import { TaskScreen } from '@/screens/task';
-import { TasksScreen } from '@/screens/tasks';
 
 function Screen({ route }: { route: Route }): ReactNode {
   switch (route.screen) {
     case 'overview':
       return <OverviewScreen />;
-    case 'tasks':
-      return <TasksScreen />;
     case 'task':
       return <TaskScreen taskRef={route.ref} />;
-    case 'inbox':
-      return <InboxScreen />;
     case 'promotions':
       return <PromotionsScreen />;
     case 'environments':

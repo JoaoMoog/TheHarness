@@ -2,10 +2,8 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 const SCREENS = [
-  { hash: 'visao-geral', title: 'Visão geral' },
-  { hash: 'tarefas', title: 'Tarefas' },
+  { hash: 'hoje', title: 'Hoje' },
   { hash: 'tarefa-4521', title: 'Limite do PIX por horário' },
-  { hash: 'caixa-de-entrada', title: 'Caixa de entrada' },
   { hash: 'subidas', title: 'Subidas' },
   { hash: 'ambientes', title: 'Ambientes' },
   { hash: 'pipelines', title: 'Pipelines' },
@@ -64,15 +62,15 @@ test.describe('andar pelo app', () => {
     });
     await page.goto('/');
     await page.evaluate(() => {
-      location.hash = '#tarefas';
+      location.hash = '#hoje';
     });
-    await expect(page.getByRole('heading', { level: 1, name: 'Tarefas' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
   });
 
   test('o menu marca o lugar atual e move o foco para o novo título', async ({ page }) => {
     await page.goto('/');
     const nav = page.getByRole('navigation', { name: 'Lugares do app' });
-    await expect(nav.getByRole('link', { name: 'Visão geral' })).toHaveAttribute('aria-current', 'page');
+    await expect(nav.getByRole('link', { name: 'Hoje' })).toHaveAttribute('aria-current', 'page');
 
     await nav.getByRole('link', { name: 'Pipelines' }).click();
     const title = page.getByRole('heading', { level: 1, name: 'Pipelines' });
@@ -84,7 +82,7 @@ test.describe('andar pelo app', () => {
 
   test('uma tela nova abre no topo, não onde a anterior estava rolada', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
     const main = page.getByRole('main');
     await main.evaluate((element) => element.scrollTo({ top: 500 }));
     await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
@@ -97,18 +95,18 @@ test.describe('andar pelo app', () => {
   test('uma tarefa fica sob "Tarefas" no menu', async ({ page }) => {
     await page.goto('/#tarefa-4467');
     await expect(page.getByRole('heading', { level: 1, name: 'Extrato em PDF' })).toBeVisible();
-    await expect(page.getByRole('navigation').getByRole('link', { name: 'Tarefas' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('navigation').getByRole('link', { name: 'Hoje' })).toHaveAttribute('aria-current', 'page');
   });
 
   test('um endereço que não existe abre a primeira tela', async ({ page }) => {
     await page.goto('/#nao-existe');
-    await expect(page.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
   });
 
   test('a busca acha uma tarefa sem acentos e a abre', async ({ page }) => {
     await page.goto('/');
     // O atalho é ligado assim que a primeira tela está na página.
-    await expect(page.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
     await page.keyboard.press('Control+k');
     const search = page.getByRole('combobox', { name: 'Buscar' });
     await expect(search).toBeFocused();
@@ -122,11 +120,11 @@ test.describe('andar pelo app', () => {
   });
 
   test('escolher um sistema restringe todas as listas a ele', async ({ page }) => {
-    await page.goto('/#tarefas');
-    await expect(page.getByRole('link', { name: /Extrato em PDF/ })).toBeVisible();
+    await page.goto('/#hoje');
+    await expect(page.getByRole('link', { name: /Extrato em PDF/ }).first()).toBeVisible();
 
     await page.getByLabel('Sistema').selectOption({ label: 'Approver' });
-    await expect(page.getByRole('link', { name: /Aprovação em lote/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Aprovação em lote/ }).first()).toBeVisible();
     await expect(page.getByRole('link', { name: /Extrato em PDF/ })).toHaveCount(0);
 
     await page.getByRole('navigation').getByRole('link', { name: 'Pipelines' }).click();

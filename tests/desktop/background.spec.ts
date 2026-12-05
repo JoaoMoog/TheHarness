@@ -60,7 +60,7 @@ const closeItsWindow = (app: ElectronApplication): Promise<void> =>
 /** O app rodando como roda quando tem um lugar ao lado do relógio, com a janela na tela. */
 async function launchInBackgroundMode(): Promise<Launched> {
   const started = await launchApp({ env: { HARNESS_TEST_BACKGROUND: '1' } });
-  await expect(started.window.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
+  await expect(started.window.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
   // Uma pessoa fecha uma janela que consegue ver: espere até ela estar mesmo na tela.
   await expect.poll(() => visible(started.app)).toBe(true);
   return started;
@@ -73,7 +73,7 @@ test('fechar a janela deixa o app rodando, e abrir de novo traz a janela de volt
   await closeItsWindow(app);
   await expect.poll(() => visible(app)).toBe(false);
   // Ainda a mesma página, com o que havia nela.
-  await expect(window.getByRole('heading', { level: 1, name: 'Visão geral' })).toHaveCount(1);
+  await expect(window.getByRole('heading', { level: 1, name: 'Hoje' })).toHaveCount(1);
 
   await openAgain(app);
   await expect.poll(() => visible(app)).toBe(true);
@@ -126,7 +126,7 @@ test('uma janela escondida antes do primeiro desenho continua escondida', async 
   launched = await launchApp({ env: { HARNESS_TEST_BACKGROUND: '1' } });
   const { app, window } = launched;
   await closeItsWindow(app);
-  await expect(window.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
+  await expect(window.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
   // Tempo bastante para um primeiro desenho atrasado tê-la trazido de volta, se isso fosse acontecer.
   await window.waitForTimeout(1500);
   expect(await visible(app)).toBe(false);
