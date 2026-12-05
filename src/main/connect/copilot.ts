@@ -8,7 +8,7 @@ import { readPrevalidationAnswer } from '@shared/rules/prevalidation';
 import { FIX_SCHEMA, REPRODUCE_SCHEMA, REVIEW_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt } from './agent-prompts';
 import { readReviewAnswer } from '@shared/rules/pr-review';
 import { WRITE_TOOLS, createCodeTools } from './code-tools';
-import { CONVERSATION_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, conversationPrompt, organizePrompt, prevalidationPrompt } from './prompts';
+import { CONVERSATION_SCHEMA, FAILURE_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, conversationPrompt, failurePrompt, organizePrompt, prevalidationPrompt } from './prompts';
 import { readGuard } from './read-guard';
 
 /**
@@ -408,7 +408,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
    * do diagnóstico; só os créditos e o modelo são anotados.
    */
   async function quietAnswer(
-    ask: { prompt: string; schema: unknown; model: string; what: 'organize' | 'conversation' },
+    ask: { prompt: string; schema: unknown; model: string; what: 'organize' | 'conversation' | 'explain a failed run' },
     signal: AbortSignal,
   ): Promise<{ answer: unknown; credits: number; model: string }> {
     if (signal.aborted) throw stopped();
@@ -441,12 +441,12 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
       const answer = await session.sendAndWait({ prompt: ask.prompt, responseSchema: ask.schema as Record<string, unknown> }, ORGANIZE_TIMEOUT_MS);
       if (signal.aborted) throw stopped();
       // O que foi dito e o que a IA respondeu ficam fora do diagnóstico.
-      note(ask.what === 'organize' ? 'copilot organized a request' : 'copilot read an answer of the Conversa', { model: used || 'auto', credits });
+      note(ask.what === 'organize' ? 'copilot organized a request' : ask.what === 'conversation' ? 'copilot read an answer of the Conversa' : 'copilot explained a failed run', { model: used || 'auto', credits });
       return { answer: answer?.data?.content ?? '', credits, model: used || 'auto' };
     } catch (error) {
       if (signal.aborted || isAbort(error)) throw stopped();
       const problem = copilotProblem(error);
-      note(ask.what === 'organize' ? 'copilot organize failed' : 'copilot conversation failed', { kind: problem.kind, message: problem.detail ?? '' });
+      note(ask.what === 'organize' ? 'copilot organize failed' : ask.what === 'conversation' ? 'copilot conversation failed' : 'copilot failure explanation failed', { kind: problem.kind, message: problem.detail ?? '' });
       throw problem;
     } finally {
       signal.removeEventListener('abort', onStop);
@@ -655,6 +655,10 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
 
     async interpretAnswer(input, signal) {
       return quietAnswer({ prompt: conversationPrompt(input), schema: CONVERSATION_SCHEMA, model: input.model, what: 'conversation' }, signal);
+    },
+
+    async explainFailure(input, signal) {
+      return quietAnswer({ prompt: failurePrompt(input), schema: FAILURE_SCHEMA, model: input.model, what: 'explain a failed run' }, signal);
     },
 
     async prevalidate(input: PrevalidationInput, progress, signal) {

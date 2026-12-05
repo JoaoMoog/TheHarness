@@ -9,6 +9,7 @@ import type {
   ConnectionProblemKind,
   ConnectionStatus,
   DocumentKind,
+  FailureCause,
   EnvironmentId,
   FindingSection,
   FixProblem,
@@ -186,6 +187,8 @@ export const t = {
       more: (count: number) => plural(count, 'Ver mais 1', `Ver mais ${count}`),
       less: 'Ver menos',
       pipelineFailed: 'A última execução falhou',
+      pipelineFailedReading: 'A última execução falhou. A IA está lendo o log…',
+      pipelineFailedBecause: (summary: string) => `Falhou: ${summary}`,
       promotionToday: (environment: string, time: string) => `Subida para ${environment} marcada para hoje às ${time}`,
       overdue: (day: string) => `O prazo era ${day}`,
       dueSoon: (days: number) => (days === 0 ? 'Vence hoje' : 'Vence amanhã'),
@@ -650,6 +653,24 @@ export const t = {
       failed: 'falhou',
       skipped: 'fora desta execução',
     } satisfies Record<StageRunState, string>,
+    /** "Por que o build quebrou": a IA leu o fim do log. */
+    failure: {
+      title: 'Por que quebrou',
+      reading: 'A IA está lendo o log…',
+      step: (step: string) => `No passo “${step}”`,
+      cause: {
+        code: 'Erro no código',
+        test: 'Teste falhou',
+        config: 'Configuração da pipeline',
+        infra: 'Infraestrutura',
+        flaky: 'Falha intermitente',
+        unknown: 'Causa não clara',
+      } satisfies Record<FailureCause, string>,
+      log: 'Ver o fim do log',
+      fix: 'Corrigir com a IA',
+      fixNamed: (title: string) => `Corrigir com a IA: ${title}`,
+      fixHint: 'A IA corrige numa branch nova, começando pelo que o log mostra, e abre o pull request.',
+    },
   },
 
   promotions: {
