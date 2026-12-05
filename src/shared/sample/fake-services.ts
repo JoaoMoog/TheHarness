@@ -589,6 +589,19 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           model: input.model,
         };
       },
+      async writeReleaseNotes(input, signal) {
+        await abortable(delay * 0.5, signal);
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        return {
+          answer: JSON.stringify({
+            headline: input.tasks.length === 1 ? 'Uma correção que quem usa vai notar.' : `${input.tasks.length} melhorias para quem usa o sistema.`,
+            items: input.tasks.map((task) => ({ card: task.cardId, text: `${task.title}: agora funciona como o combinado.` })),
+            attention: [],
+          }),
+          credits: 0.2,
+          model: input.model,
+        };
+      },
       async prevalidate(input, progress, signal) {
         for (const repository of input.repositories) {
           for (const place of ['', '/src', '/tests']) {
@@ -694,6 +707,7 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
   const organize = copilot.organize.bind(copilot);
   const interpret = copilot.interpretAnswer!.bind(copilot);
   const explain = copilot.explainFailure!.bind(copilot);
+  const notes = copilot.writeReleaseNotes!.bind(copilot);
   const prevalidate = copilot.prevalidate.bind(copilot);
   const reproduce = copilot.reproduce!.bind(copilot);
   const fix = copilot.fix!.bind(copilot);
@@ -721,6 +735,10 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
     async explainFailure(input, signal) {
       failing();
       return explain(input, signal);
+    },
+    async writeReleaseNotes(input, signal) {
+      failing();
+      return notes(input, signal);
     },
     async prevalidate(input, progress, signal) {
       failing();

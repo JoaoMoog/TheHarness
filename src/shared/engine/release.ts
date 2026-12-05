@@ -1,5 +1,8 @@
 import type { HarnessApi, Snapshot } from '../api';
-import type { Pipeline, PipelineRun, Promotion, Release, ReleaseBranch, ReleaseConsent, ReleaseSchedulerRun, RepositoryDef } from '../domain';
+import type { Pipeline, PipelineRun, Promotion, Release, ReleaseBranch, ReleaseConsent, ReleaseNotes, ReleaseSchedulerRun, RepositoryDef, Task } from '../domain';
+import { modelFor } from '../rules/ai-provider';
+import { NOTES_COMMITS_PER_TASK, plainReleaseNotes, readReleaseNotesAnswer } from '../rules/release-notes';
+import { aiOf } from './ai';
 import type { SchedulerPlan } from '../rules/scheduler';
 import { SCHEDULER_MAX_DAYS, delayMinutes, encodePlan, schedulerOutcome } from '../rules/scheduler';
 import { dayInZone, freezeReason } from '../rules/freeze';
@@ -11,7 +14,10 @@ import { changeTask } from '../state/connected';
 import type { ChangeContext } from '../state/transitions';
 import { t } from '../textos';
 import { NotAvailableError } from './services';
-import type { AzureService, PullRequestInfo, Services } from './services';
+import type { AzureService, PullRequestInfo, ReleaseNotesInput, Services } from './services';
+
+/** Quanto a IA tem para escrever as notas de versão: sem resposta, a Subida segue com a lista das tarefas. */
+const NOTES_TIMEOUT_MS = 90_000;
 
 /**
  * A Subida para produção, no Azure DevOps de verdade:
@@ -131,6 +137,41 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
     return plans;
   }
 
+  /**
+   * As notas de versão: a IA lê as tarefas e os assuntos dos commits (nunca o
+   * código) e escreve o que muda para quem usa. Sem IA, sem resposta a tempo
+   * ou com uma resposta que não vale, ficam as tarefas em lista. Montada de
+   * novo, uma Subida que já tem as notas da IA não pede outras.
+   */
+  async function writeNotes(release: Release, tasks: Task[], branches: ReleaseBranch[]): Promise<ReleaseNotes> {
+    if (release.notes?.by === 'ai') return release.notes;
+    const snapshot = read();
+    const input: ReleaseNotesInput = {
+      name: release.name,
+      tasks: tasks.map((task) => {
+        const system = snapshot.systems.find((candidate) => candidate.id === task.systemId);
+        // Os assuntos dos commits vêm do repositório: só vão de um sistema em que a pessoa deixou a IA ler.
+        const commits = system?.aiAllowed === false ? [] : branches.flatMap((branch) => branch.picked.filter((entry) => entry.taskId === task.id).flatMap((entry) => entry.commits.map((commit) => commit.subject)));
+        return { cardId: task.cardId ?? null, title: task.title, summary: task.summary, acceptance: task.acceptance, system: system?.name ?? null, commits: commits.slice(0, NOTES_COMMITS_PER_TASK) };
+      }),
+      model: modelFor(snapshot),
+    };
+    const plain = (): ReleaseNotes => ({ text: plainReleaseNotes(input), by: 'plain', at: host.context().now });
+    const ai = aiOf(services, snapshot)?.service;
+    if (!ai?.writeReleaseNotes) return plain();
+    try {
+      const asked = await ai.writeReleaseNotes(input, AbortSignal.timeout(NOTES_TIMEOUT_MS));
+      if (asked.credits > 0) {
+        const now = read();
+        write({ ...now, aiUsage: { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(asked.credits) } });
+      }
+      const text = readReleaseNotesAnswer(asked.answer, input);
+      return text ? { text, by: 'ai', at: host.context().now, model: asked.model, credits: asked.credits } : plain();
+    } catch {
+      return plain();
+    }
+  }
+
   async function build(id: string): Promise<void> {
     const release = setRelease(id, { status: 'preparing', problem: undefined });
     if (!release) return;
@@ -193,6 +234,9 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
 
     const tasks = release.taskIds.flatMap((taskId) => snapshot.tasks.filter((task) => task.id === taskId));
     const cards = tasks.flatMap((task) => (task.cardId === undefined ? [] : [task.cardId]));
+    const notes = await writeNotes(releaseOf(id) ?? release, tasks, toOpen);
+    if (disposed) return;
+    setRelease(id, { notes });
     // Agendada para depois: o pull request abre agora, mas só junta sozinho na hora marcada.
     const scheduledFor = releaseOf(id)?.scheduledFor;
     const waits = scheduledFor !== undefined && new Date(scheduledFor).getTime() > new Date(host.context().now).getTime();
@@ -203,7 +247,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
           source: release.name,
           target: branch.base,
           title: t.releaseWork.prTitle(release.name),
-          description: t.releaseWork.prDescription(tasks.map((task) => task.title), branch.leftOut.length, waits ? scheduledFor : undefined, releaseOf(id)?.freezeOverride, branch.commit),
+          description: `${t.releaseWork.prDescription(tasks.map((task) => task.title), branch.leftOut.length, waits ? scheduledFor : undefined, releaseOf(id)?.freezeOverride, branch.commit)}\n\n${t.releaseWork.notesInPr(notes.text, notes.by === 'ai')}`,
           workItemIds: cards,
           autoComplete: !waits,
         });

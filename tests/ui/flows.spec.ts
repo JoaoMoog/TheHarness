@@ -415,6 +415,12 @@ test.describe('subidas', () => {
     await expect(releases.first()).toContainText('4 commits sobem. 2 commits de homologação ficam de fora.');
     await releases.first().getByText('Ver os commits').click();
     await expect(releases.first()).toContainText('Ajuste no relatório de outra tarefa');
+
+    // As notas de versão, escritas pela IA, prontas para copiar.
+    await releases.first().getByText('Notas de versão, escritas pela IA').click();
+    await expect(releases.first()).toContainText('agora funciona como o combinado.');
+    await releases.first().getByRole('button', { name: 'Copiar as notas' }).click();
+    await expect(page.getByRole('status')).toContainText('Notas de versão copiadas.');
   });
 
   test('a Subida para produção pode ser agendada: fica pronta, muda de horário e sobe agora', async ({ page }) => {
