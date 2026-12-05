@@ -64,6 +64,7 @@ const LISTED_METHODS = [
   'startFix',
   'reviewWithAi',
   'updateTaskBranch',
+  'openTaskInEditor',
   'stopAgentWork',
   'judgeFinding',
   'saveNote',

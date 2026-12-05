@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 import { ENVIRONMENT_ORDER } from '@shared/domain';
 import type { DocumentKind, Task, TaskStage } from '@shared/domain';
+import type { HarnessApi } from '@shared/api';
 import { dayAndTime, timeAgo } from '@shared/format/dates';
 import { canUndo } from '@shared/rules/auto';
 import { findTask } from '@shared/rules/naming';
@@ -63,6 +64,13 @@ function AiNote(): ReactNode {
   );
 }
 
+/** "Abrir no VS Code": os repositórios da tarefa, no editor deste computador. */
+async function openEditor(api: HarnessApi, taskId: string, notify: (text: string) => void): Promise<void> {
+  const editor = await api.openTaskInEditor(taskId).catch(() => 'none' as const);
+  if (editor === 'folder') notify(t.common.openedFolder);
+  else if (editor === 'none') notify(t.common.noFolder);
+}
+
 /** O único próximo passo da tarefa, com o botão que o faz. */
 function NextStep({ task, action }: { task: Task; action: NextAction }): ReactNode {
   const { api, snapshot, now, open, notify } = useApp();
@@ -96,7 +104,7 @@ function NextStep({ task, action }: { task: Task; action: NextAction }): ReactNo
           <Button
             variant="primary"
             icon={<FolderOpen aria-hidden className="size-4" />}
-            onClick={() => notify(t.common.openInEditorHint)}
+            onClick={() => void openEditor(api, task.id, notify)}
           >
             {t.common.openInEditor}
           </Button>
@@ -437,7 +445,7 @@ function WhereIStopped({ task }: { task: Task }): ReactNode {
             {s.fix}
           </Button>
           {features.branches ? (
-            <Button icon={<FolderOpen aria-hidden className="size-4" />} onClick={() => notify(t.common.openInEditorHint)}>
+            <Button icon={<FolderOpen aria-hidden className="size-4" />} onClick={() => void openEditor(api, task.id, notify)}>
               {t.common.openInEditor}
             </Button>
           ) : null}
