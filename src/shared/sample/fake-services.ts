@@ -522,6 +522,9 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         updated.add(`${path}#${branch}`);
         return { result: 'merged', conflicts: [] };
       },
+      async prepareRevert({ signal }) {
+        await abortable(delay, signal);
+      },
       async buildRelease({ tasks, hml, signal }) {
         await abortable(delay, signal);
         if (options.fail?.fix === 'git-missing') throw new FixError('git-missing', 'pretend failure');

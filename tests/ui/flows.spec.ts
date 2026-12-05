@@ -415,6 +415,15 @@ test.describe('subidas', () => {
     await expect(releases.first()).toContainText('4 commits sobem. 2 commits de homologação ficam de fora.');
     await releases.first().getByText('Ver os commits').click();
     await expect(releases.first()).toContainText('Ajuste no relatório de outra tarefa');
+
+    // No ar, dá para reverter com um clique, depois de confirmar.
+    await releases.first().getByRole('button', { name: 'Reverter a Subida' }).click();
+    const confirm = releases.first().getByRole('alertdialog', { name: 'Reverter esta Subida?' });
+    await expect(confirm).toContainText('Nada muda antes disso.');
+    await confirm.getByRole('button', { name: 'Reverter', exact: true }).click();
+    await expect(releases.first()).toContainText('Revertida: produção voltou ao que era antes', { timeout: 30_000 });
+    await expect(releases.first().getByRole('link', { name: 'Reversão em portal-api' })).toBeVisible();
+    await expect(releases.first().getByRole('button', { name: 'Reverter a Subida' })).toHaveCount(0);
   });
 
   test('a Subida para produção pode ser agendada: fica pronta, muda de horário e sobe agora', async ({ page }) => {

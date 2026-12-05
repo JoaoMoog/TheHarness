@@ -362,6 +362,13 @@ export interface ReposService {
    * pessoa fica como está) e devolve o que muda de `target` para `source`.
    */
   reviewCheckout?(input: { path: string; source: string; target: string; signal?: AbortSignal }): Promise<ReviewCheckout>;
+  /**
+   * Prepara a reversão de uma Subida: uma branch nova a partir de produção
+   * (`base`, como está no servidor) com um commit que desfaz `commit` (o que
+   * o pull request da Subida criou), e a envia. Nada muda em produção até o
+   * pull request dela entrar.
+   */
+  prepareRevert?(input: { path: string; base: string; commit: string; branch: string; message: string; signal?: AbortSignal }): Promise<void>;
   /** Compara a branch com a base como está no servidor: quantos commits faltam e o que daria conflito. Não muda nada. */
   branchFreshness?(input: { path: string; branch: string; base: string; signal?: AbortSignal }): Promise<{ behind: number; conflicts: string[] }>;
   /**

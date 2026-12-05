@@ -266,6 +266,8 @@ export interface HarnessApi {
   /** "Desfazer" depois que o card se moveu sozinho: ele volta, e a tarefa deixa de ser aquela em que a pessoa está. */
   undoCardMove(taskId: string): Promise<void>;
   requestReview(taskId: string): Promise<void>;
+  /** "Reverter a Subida": abre, em cada repositório, um pull request para produção que desfaz o que ela levou, e sobe quando ele entrar. */
+  rollbackRelease(releaseId: string): Promise<void>;
   promote(input: PromoteInput): Promise<void>;
   /** A revisão da IA segurou o pull request de uma subida: a pessoa manda subir mesmo assim, e ele junta sozinho. */
   promoteAnyway(taskId: string, environment: EnvironmentId): Promise<void>;

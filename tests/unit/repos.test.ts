@@ -370,3 +370,41 @@ describe('a branch de release', () => {
     // O Git no Windows é bem mais lento para criar tantos commits e worktrees.
   }, 120_000);
 });
+
+describe('a reversão de uma Subida', () => {
+  it('desfaz o merge da Subida numa branch nova a partir de produção, sem mexer na pasta da pessoa', async () => {
+    const git = findGit();
+    if (!git) return;
+    const root = await mkdtemp(join(tmpdir(), 'harness-revert-'));
+    const origin = join(root, 'origem.git');
+    const mine = join(root, 'meu', 'portal-api');
+    const run = async (args: string[], cwd?: string) => {
+      const ran = await runGit(git, ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd });
+      expect(ran.code, ran.stderr).toBe(0);
+      return ran;
+    };
+    await run(['init', '--quiet', '--bare', '-b', 'main', origin]);
+    await mkdir(mine, { recursive: true });
+    await run(['clone', '--quiet', origin, mine]);
+    await writeFile(join(mine, 'app.txt'), 'v1\n');
+    await run(['add', '-A'], mine);
+    await run(['commit', '--quiet', '-m', 'produção'], mine);
+    await run(['checkout', '--quiet', '-b', 'release/x'], mine);
+    await writeFile(join(mine, 'app.txt'), 'v2\n');
+    await run(['commit', '--quiet', '-am', 'subida'], mine);
+    await run(['checkout', '--quiet', 'main'], mine);
+    await run(['merge', '--quiet', '--no-ff', '--no-edit', 'release/x'], mine);
+    await run(['push', '--quiet', 'origin', 'main'], mine);
+    const merged = (await run(['rev-parse', 'HEAD'], mine)).stdout.trim();
+
+    const service = createReposService({ home: root, git: () => git, worktrees: join(root, 'pastas') });
+    await service.prepareRevert!({ path: mine, base: 'main', commit: merged, branch: 'revert/x', message: 'Reverte a release/x (mharness)' });
+
+    const shown = await run(['show', 'revert/x:app.txt'], origin);
+    expect(shown.stdout).toBe('v1\n');
+    expect((await run(['log', '-1', '--format=%s', 'revert/x'], origin)).stdout.trim()).toBe('Reverte a release/x (mharness)');
+    // A pasta da pessoa continua onde estava, e a pasta de trabalho temporária sumiu.
+    expect((await run(['rev-parse', '--abbrev-ref', 'HEAD'], mine)).stdout.trim()).toBe('main');
+    expect((await run(['worktree', 'list'], mine)).stdout.trim().split('\n')).toHaveLength(1);
+  }, 60_000);
+});

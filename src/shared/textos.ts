@@ -231,6 +231,46 @@ export const t = {
     },
   },
 
+  /** Reverter uma Subida que piorou produção. */
+  rollback: {
+    action: 'Reverter a Subida',
+    confirmTitle: 'Reverter esta Subida?',
+    confirm: (name: string) =>
+      `Abro em cada repositório um pull request para produção que desfaz a ${name}. Ele junta sozinho quando as regras do repositório deixarem, e então a pipeline de produção roda de novo. Nada muda antes disso.`,
+    confirmButton: 'Reverter',
+    suggested: 'Produção piorou depois desta Subida. Dá para reverter com um clique.',
+    status: {
+      preparing: 'Preparando a reversão…',
+      'pr-open': 'Reversão aberta: esperando o pull request entrar',
+      'pipeline-running': 'Reversão juntada: subindo produção de novo',
+      done: 'Revertida: produção voltou ao que era antes',
+      failed: 'A reversão não foi adiante',
+    },
+    pullRequest: (repository: string) => `Reversão em ${repository}`,
+    title: (name: string) => `Reverte a ${name}`,
+    commit: (name: string) => `Reverte a ${name} (mharness)`,
+    description: (name: string, tasks: string[], bad: boolean) =>
+      [
+        `Desfaz o que a ${name} levou para produção.`,
+        ...(bad ? ['', 'A saúde de produção piorou depois dela (alarmes ou erros nos logs).'] : []),
+        '',
+        'Tarefas:',
+        ...tasks.map((title) => `- ${title}`),
+        '',
+        '_Aberto pelo mharness a pedido de quem subiu._',
+      ].join('\n'),
+    nothingToRevert: 'Esta Subida não tem o commit de produção guardado: reverta pelo Azure DevOps.',
+    abandoned: 'O pull request da reversão foi abandonado.',
+    pipelineFailed: 'A pipeline de produção falhou ao subir a reversão.',
+    history: {
+      opened: (name: string) => `Reversão da ${name} aberta: o pull request junta sozinho quando aprovado.`,
+      merged: (name: string) => `Reversão da ${name} juntada em produção.`,
+      done: (name: string) => `${name} revertida: produção voltou ao que era antes.`,
+      failed: (name: string) => `A reversão da ${name} não foi adiante.`,
+      abandoned: (name: string) => `O pull request da reversão da ${name} foi abandonado.`,
+    },
+  },
+
   /** Pull requests de outras pessoas em que você é revisor. */
   reviewRequests: {
     title: 'Para revisar',

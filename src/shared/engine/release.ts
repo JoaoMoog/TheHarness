@@ -1,5 +1,5 @@
 import type { HarnessApi, Snapshot } from '../api';
-import type { Pipeline, PipelineRun, Promotion, Release, ReleaseBranch, ReleaseConsent, ReleaseSchedulerRun, RepositoryDef } from '../domain';
+import type { Pipeline, PipelineRun, Promotion, Release, ReleaseBranch, ReleaseConsent, ReleaseRollback, ReleaseSchedulerRun, RepositoryDef } from '../domain';
 import type { SchedulerPlan } from '../rules/scheduler';
 import { SCHEDULER_MAX_DAYS, delayMinutes, encodePlan, schedulerOutcome } from '../rules/scheduler';
 import { dayInZone, freezeReason } from '../rules/freeze';
@@ -45,7 +45,7 @@ export interface ReleaseHost {
   refreshRun(runId: string): Promise<PipelineRun | undefined>;
 }
 
-export type ReleaseActions = Pick<HarnessApi, 'recordConsent' | 'createRelease' | 'cancelRelease' | 'rescheduleRelease'> & {
+export type ReleaseActions = Pick<HarnessApi, 'recordConsent' | 'createRelease' | 'cancelRelease' | 'rescheduleRelease' | 'rollbackRelease'> & {
   /** Uma conferida: Subidas agendadas, pull requests e execuções em andamento. */
   tick(): Promise<void>;
   /** Espera as Subidas que estão sendo montadas agora (para os testes). */
@@ -455,6 +455,59 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
     if (opened) setProd(opened, { status: 'pr-open', scheduledFor: undefined, problem });
   }
 
+  /* ------------------------------------------------------- a reversão */
+
+  function setRollback(id: string, patch: Partial<ReleaseRollback>, history?: string): void {
+    const release = releaseOf(id);
+    if (!release?.rollback) return;
+    const next = setRelease(id, { rollback: { ...release.rollback, ...patch } });
+    if (next && history) {
+      const at = host.context().now;
+      let snapshot = read();
+      for (const taskId of next.taskIds) snapshot = changeTask(snapshot, taskId, (task) => ({ ...task, history: [{ at, text: history }, ...task.history] }));
+      write(snapshot);
+    }
+  }
+
+  /** O pull request da reversão entrou: produção sobe de novo, no commit que ele criou, como a própria Subida subiu. */
+  async function followRollback(release: Release, org: string, azure: AzureService): Promise<void> {
+    const rollback = release.rollback;
+    if (!rollback) return;
+    if (rollback.status === 'pr-open') {
+      const branches = rollback.branches.map((branch) => ({ ...branch, ...(branch.pullRequest ? { pullRequest: { ...branch.pullRequest } } : {}) }));
+      let abandoned = false;
+      for (const branch of branches) {
+        const pr = branch.pullRequest;
+        if (!pr || pr.done) continue;
+        const info = await prInfo(org, azure, projectOfRepository(branch.repository), branch.repository, pr.id);
+        if (info.status === 'completed') {
+          pr.done = true;
+          if (info.mergeCommit) pr.mergeCommit = info.mergeCommit;
+        }
+        if (info.status === 'abandoned') abandoned = true;
+      }
+      if (abandoned) return setRollback(release.id, { branches, status: 'failed', problem: t.rollback.abandoned }, t.rollback.history.abandoned(release.name));
+      if (!branches.every((branch) => !branch.pullRequest || branch.pullRequest.done)) return setRollback(release.id, { branches });
+      setRollback(release.id, { branches }, t.rollback.history.merged(release.name));
+      const { each } = prodPipelines(release);
+      if (!azure.runPipeline || each.length === 0) return setRollback(release.id, { status: 'done' });
+      const runIds: string[] = [];
+      for (const { branch, pipeline, deployId, skip } of each) {
+        const commit = branches.find((candidate) => candidate.repository === branch.repository)?.pullRequest?.mergeCommit;
+        const run = await azure.runPipeline(org, pipeline.azureProject, pipeline.azureId!, { branch: branch.base, stagesToSkip: skip, ...(commit ? { commit } : {}) });
+        const id = `azr-${run.id}`;
+        runIds.push(id);
+        const started: PipelineRun = { id, pipelineId: pipeline.id, branch: branch.base, upToStageId: deployId, status: 'running', startedAt: host.context().now, startedBy: t.promotionWork.startedBy, taskId: release.taskIds[0], azureRunId: run.id, stages: Object.fromEntries(pipeline.stages.map((stage) => [stage.id, skip.includes(stage.technicalName) ? 'skipped' : 'waiting'] as const)), url: run.url };
+        write({ ...read(), runs: [started, ...read().runs.filter((each) => each.id !== id)] });
+      }
+      setRollback(release.id, { status: 'pipeline-running', runIds });
+    } else if (rollback.status === 'pipeline-running') {
+      const runs = await Promise.all((rollback.runIds ?? []).map(host.refreshRun));
+      if (runs.some((run) => run?.status === 'failed')) setRollback(release.id, { status: 'failed', problem: t.rollback.pipelineFailed }, t.rollback.history.failed(release.name));
+      else if (runs.length > 0 && runs.every((run) => run?.status === 'succeeded')) setRollback(release.id, { status: 'done' }, t.rollback.history.done(release.name));
+    }
+  }
+
   async function checkOnce(): Promise<void> {
     const azure = services.azure;
     const org = orgOf();
@@ -465,6 +518,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
       const release = releaseOf(id);
       if (!release) continue;
       try {
+        if (release.rollback && (release.rollback.status === 'pr-open' || release.rollback.status === 'pipeline-running')) await followRollback(release, org, azure);
         const late = release.scheduledFor !== undefined && now > new Date(release.scheduledFor).getTime() + RELEASE_GRACE_MS;
         const due = release.scheduledFor === undefined || now >= new Date(release.scheduledFor).getTime();
         if (release.status === 'scheduled') {
@@ -531,6 +585,42 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
   }
 
   return {
+    async rollbackRelease(releaseId) {
+      const release = releaseOf(releaseId);
+      if (!release) throw new Error(`Unknown release "${releaseId}".`);
+      if (release.status !== 'live') throw new Error('Only a release in production can be rolled back.');
+      if (release.rollback && release.rollback.status !== 'failed') return;
+      const { org, azure } = needAzure('createPullRequest');
+      const prepare = services.repos?.prepareRevert?.bind(services.repos);
+      if (!prepare) throw new NotAvailableError('rollbackRelease');
+      const went = release.branches.filter((branch) => branch.pullRequest?.mergeCommit);
+      const at = host.context().now;
+      const branches: ReleaseRollback['branches'] = went.map((branch) => ({ repository: branch.repository, branch: `revert/${release.name.replace(/^release\//, '')}`, base: branch.base }));
+      setRelease(releaseId, { rollback: { status: 'preparing', at, branches } });
+      try {
+        if (went.length === 0) throw new Error(t.rollback.nothingToRevert);
+        for (const [index, branch] of went.entries()) {
+          const repository = read().repositories.find((candidate) => candidate.name === branch.repository);
+          if (!repository?.localPath) throw new Error(t.releaseWork.notCloned(branch.repository));
+          const target = branches[index]!;
+          await prepare({ path: repository.localPath, base: branch.base, commit: branch.pullRequest!.mergeCommit!, branch: target.branch, message: t.rollback.commit(release.name) });
+          const tasks = read().tasks.filter((task) => release.taskIds.includes(task.id));
+          const pr = await azure.createPullRequest(org, repository.azureProject, repository.name, {
+            source: target.branch,
+            target: branch.base,
+            title: t.rollback.title(release.name),
+            description: t.rollback.description(release.name, tasks.map((task) => task.title), release.health?.worst === 'bad'),
+            workItemIds: tasks.flatMap((task) => (task.cardId ? [task.cardId] : [])),
+            autoComplete: true,
+          });
+          target.pullRequest = pr;
+        }
+        setRollback(releaseId, { status: 'pr-open', branches }, t.rollback.history.opened(release.name));
+      } catch (error) {
+        setRollback(releaseId, { status: 'failed', branches, problem: error instanceof Error ? error.message : String(error) }, t.rollback.history.failed(release.name));
+      }
+    },
+
     async recordConsent({ taskId, kind, by, evidence }) {
       if (!by.trim() || !evidence.trim()) throw new Error('A consent needs who gave it and the evidence.');
       const now = host.context().now;
