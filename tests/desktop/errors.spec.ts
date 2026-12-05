@@ -45,7 +45,7 @@ test('um erro que ninguém capturou é registrado e avisado, e o app continua fu
   const box = window.getByRole('main').getByRole('textbox', { name: 'Anotar pedido' });
   await box.fill('Trocar o texto do botão de pagar.');
   await box.press('Enter');
-  await expect(window.getByRole('main').getByRole('link', { name: '1 pedido esperando virar tarefa' })).toBeVisible();
+  await expect(window.getByRole('region', { name: 'Pedidos' })).toContainText('Trocar o texto do botão de pagar.');
 
   await notice.getByRole('button', { name: 'Entendi' }).click();
   await expect(window.getByRole('alert')).toHaveCount(0);
