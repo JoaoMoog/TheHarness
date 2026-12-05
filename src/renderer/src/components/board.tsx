@@ -1,4 +1,4 @@
-import { CalendarClock, Flag, ListChecks, RefreshCw } from 'lucide-react';
+import { CalendarClock, ExternalLink, Flag, ListChecks, LoaderCircle, RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { InboxItem, Task, TaskStage } from '@shared/domain';
@@ -63,6 +63,18 @@ function Requester({ name }: { name: string }): ReactNode {
 interface Alert {
   reason: string;
   tone: Tone;
+  /** Um link para fora, como o pull request da correção da IA. */
+  url?: string;
+}
+
+/** O que um agente está fazendo agora nesta tarefa, se algum está. */
+function agentNow(task: Task): string | null {
+  const n = t.overview.agentNow;
+  if (task.fix?.status === 'running') return n.fixing;
+  if (task.reproduction?.status === 'running') return n.reproducing;
+  if (task.prevalidation?.status === 'running' || task.prevalidation?.status === 'queued') return n.prevalidating;
+  if (Object.values(task.promotions).some((promotion) => promotion.aiReview?.status === 'running')) return n.reviewing;
+  return null;
 }
 
 function TaskCard({ task, now, showSystem, alerts }: { task: Task; now: Date; showSystem: boolean; alerts: Alert[] }): ReactNode {
@@ -77,6 +89,7 @@ function TaskCard({ task, now, showSystem, alerts }: { task: Task; now: Date; sh
 
   const finished = (): void => notify(pending > 0 ? t.local.finishedWithPending(pending) : t.local.finished);
   const on = snapshot.focus?.taskId === task.id;
+  const working = agentNow(task);
 
   return (
     <article
@@ -117,13 +130,29 @@ function TaskCard({ task, now, showSystem, alerts }: { task: Task; now: Date; sh
         <p className="line-clamp-3 text-caption leading-snug text-muted-foreground">“{task.stoppedAt.note}”</p>
       ) : null}
 
+      {/* Um agente trabalhando nesta tarefa agora: a pessoa vê sem abrir a tarefa. */}
+      {working ? (
+        <p className="flex items-center gap-1.5 text-caption text-primary" aria-live="polite">
+          <LoaderCircle aria-hidden className="size-3.5 shrink-0 animate-spin" />
+          {working}
+        </p>
+      ) : null}
+
       {/* O que precisa da pessoa nesta tarefa, no próprio cartão, por inteiro: a coluna é estreita para uma etiqueta. */}
       {alerts.length > 0 ? (
         <ul className="flex flex-col gap-1">
           {alerts.map((alert) => (
             <li key={alert.reason} className="flex items-start gap-1.5 text-caption leading-snug">
               <ToneIcon tone={alert.tone} className="mt-px size-3.5 shrink-0" />
-              <span>{alert.reason}</span>
+              <span className="flex flex-col gap-0.5">
+                {alert.reason}
+                {alert.url ? (
+                  <a href={alert.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+                    {t.overview.agentNow.openFix}
+                    <ExternalLink aria-hidden className="size-3" />
+                  </a>
+                ) : null}
+              </span>
             </li>
           ))}
         </ul>
@@ -258,7 +287,8 @@ export function Board(): ReactNode {
       if (item.kind === 'pipeline-failed' || !showsOnCard(item)) continue;
       const line = attentionLine(item, snapshot, now);
       if (!line) continue;
-      byTask.set(item.taskId, [...(byTask.get(item.taskId) ?? []), { reason: line.reason, tone: attentionTone(item) }]);
+      const alert: Alert = item.kind === 'fix-ready' && item.url ? { reason: line.reason, tone: attentionTone(item), url: item.url } : { reason: line.reason, tone: attentionTone(item) };
+      byTask.set(item.taskId, [...(byTask.get(item.taskId) ?? []), alert]);
     }
     return byTask;
   }, [snapshot, now, systemId]);

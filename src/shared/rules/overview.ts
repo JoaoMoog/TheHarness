@@ -1,6 +1,6 @@
 import type { Snapshot } from '../api';
 import { ENVIRONMENT_ORDER } from '../domain';
-import type { EnvironmentId, PendingItem, PipelineRun, Task } from '../domain';
+import type { EnvironmentId, PendingItem, PipelineRun, Promotion, Task } from '../domain';
 import { openPending } from './pending';
 import { calendarDaysBetween, isSameDay, parseLocalDate } from './time';
 
@@ -25,7 +25,15 @@ export type AttentionItem =
   | { kind: 'client-waiting'; severity: 'warning'; taskId: string; days: number }
   | { kind: 'review-outdated'; severity: 'warning'; taskId: string }
   | { kind: 'new-card'; severity: 'today'; taskId: string }
-  | { kind: 'prevalidation-questions'; severity: 'warning'; taskId: string; count: number };
+  | { kind: 'prevalidation-questions'; severity: 'warning'; taskId: string; count: number }
+  /** A IA terminou a correção e abriu o pull request: falta a pessoa revisar. */
+  | { kind: 'fix-ready'; severity: 'today'; taskId: string; url?: string }
+  /** A correção da IA não terminou. */
+  | { kind: 'fix-failed'; severity: 'warning'; taskId: string }
+  /** A IA seguiu o cenário e não conseguiu dizer se ele acontece. */
+  | { kind: 'reproduction-unclear'; severity: 'warning'; taskId: string }
+  /** A revisão da IA do pull request de uma subida achou algo: bloqueia (danger) ou pede atenção (warning). */
+  | { kind: 'ai-review'; severity: 'danger' | 'warning'; taskId: string; environment: EnvironmentId };
 
 export interface UpcomingPromotion {
   taskId: string;
@@ -83,6 +91,33 @@ function taskAttention(task: Task, now: Date): AttentionItem[] {
   if (run && (run.status === 'done' || run.status === 'stale')) {
     const count = run.findings.filter((finding) => finding.section === 'questions' && !finding.verdict).length;
     if (count > 0) items.push({ kind: 'prevalidation-questions', severity: 'warning', taskId, count });
+  }
+  return [...items, ...agentAttention(task)];
+}
+
+/**
+ * O que os agentes deixaram para a pessoa. A correção pronta pede revisão até
+ * a tarefa subir de novo depois dela: daí em diante, quem cuida é a subida.
+ */
+function agentAttention(task: Task): AttentionItem[] {
+  const items: AttentionItem[] = [];
+  const taskId = task.id;
+  const fix = task.fix;
+  const finished = fix?.finishedAt;
+  const climbedSince = finished !== undefined && Object.values(task.promotions).some((promotion) => promotion.updatedAt !== undefined && promotion.updatedAt > finished);
+  if (fix?.status === 'done' && !climbedSince) {
+    const url = fix.branches.find((branch) => branch.pullRequest)?.pullRequest?.url;
+    items.push(url ? { kind: 'fix-ready', severity: 'today', taskId, url } : { kind: 'fix-ready', severity: 'today', taskId });
+  }
+  if (fix?.status === 'failed') items.push({ kind: 'fix-failed', severity: 'warning', taskId });
+  if (task.reproduction?.status === 'done' && task.reproduction.verdict === 'unclear') {
+    items.push({ kind: 'reproduction-unclear', severity: 'warning', taskId });
+  }
+  for (const [environment, promotion] of Object.entries(task.promotions) as Array<[EnvironmentId, Promotion]>) {
+    const review = promotion.aiReview;
+    if (review?.status !== 'done' || review.overriddenAt || promotion.status === 'live') continue;
+    if (review.verdict === 'blocking') items.push({ kind: 'ai-review', severity: 'danger', taskId, environment });
+    else if (review.verdict === 'attention') items.push({ kind: 'ai-review', severity: 'warning', taskId, environment });
   }
   return items;
 }
