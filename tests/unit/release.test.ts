@@ -10,7 +10,7 @@ import { freezeReason, nationalHolidays } from '@shared/rules/freeze';
 import { FrozenError } from '@shared/engine/release';
 import { consentCommentText, isoToZoned, machineOutsideZone, releaseBeforeQuit, releaseCandidates, releaseKeepsAwake, releaseName, zonedToIso } from '@shared/rules/release';
 import { nextAction } from '@shared/rules/route';
-import { createFakeServices } from '@shared/sample/fake-services';
+import { FAKE_MERGE_COMMIT, FAKE_RELEASE_COMMIT, createFakeServices } from '@shared/sample/fake-services';
 import { buildSampleSnapshot } from '@shared/sample/snapshot';
 import { t } from '@shared/textos';
 
@@ -137,7 +137,9 @@ describe('a Subida para produção', () => {
 
     // O pull request entrou: a pipeline roda build e testes até produção, sem os deploys de dev e homologação.
     await app.actions.tick();
-    expect(run).toHaveBeenCalledWith(ORG, 'Pagamentos MM', expect.any(Number), { branch: 'main', stagesToSkip: ['DeployDev', 'DeployHml'] });
+    // No commit exato que o pull request criou em produção.
+    expect(run).toHaveBeenCalledWith(ORG, 'Pagamentos MM', expect.any(Number), { branch: 'main', stagesToSkip: ['DeployDev', 'DeployHml'], commit: FAKE_MERGE_COMMIT });
+    expect(app.release().branches[0]).toMatchObject({ commit: FAKE_RELEASE_COMMIT, pullRequest: { done: true, mergeCommit: FAKE_MERGE_COMMIT } });
     expect(app.release().status).toBe('pipeline-running');
     await app.actions.tick();
     await app.actions.tick();
@@ -173,6 +175,72 @@ describe('a Subida para produção', () => {
     expect(app.release().status).toBe('pr-open');
     expect(app.task().promotions.prod.status).toBe('pr-open');
     expect(build).toHaveBeenCalledOnce();
+  });
+
+  it('guarda o commit ao agendar e mostra no pull request; a branch da tarefa é guardada até a ponta de agora', async () => {
+    const services = fakes({ pullRequestStatus: 'active' });
+    const created = vi.spyOn(services.azure!, 'createPullRequest');
+    const app = host(services, onTheApp(inHomologation(buildSampleSnapshot(NOW))));
+    await app.actions.recordConsent(CLIENT);
+    await app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: new Date(2026, 10, 25, 20, 0).toISOString() });
+    await app.actions.settled();
+    const branch = app.release().branches[0]!;
+    expect(branch.commit).toBe(FAKE_RELEASE_COMMIT);
+    expect(branch.picked[0]?.head).toBe(branch.picked[0]?.commits.at(-1)?.sha);
+    expect(created.mock.calls[0]![3].description).toContain(`Commit guardado: \`${FAKE_RELEASE_COMMIT.slice(0, 8)}\``);
+  });
+
+  it('a branch de release mudou depois do agendamento: na hora, nada sobe e a tela diz por quê', async () => {
+    const services = fakes({ pullRequestStatus: 'active', releaseMovedTo: 'bad0000000000000000000000000000000000bad' });
+    const autoComplete = vi.spyOn(services.azure!, 'setAutoComplete');
+    const clear = vi.spyOn(services.azure!, 'clearAutoComplete');
+    const app = host(services, onTheApp(inHomologation(buildSampleSnapshot(NOW))));
+    await app.actions.recordConsent(CLIENT);
+    await app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: new Date(2026, 10, 25, 20, 0).toISOString() });
+    await app.actions.settled();
+
+    app.at(new Date(2026, 10, 25, 20, 1));
+    await app.actions.tick();
+    expect(autoComplete).not.toHaveBeenCalled();
+    expect(clear).toHaveBeenCalledOnce();
+    expect(app.release()).toMatchObject({ status: 'failed', problem: expect.stringContaining('mudou depois do agendamento') });
+    expect(app.release().problem).toContain(FAKE_RELEASE_COMMIT.slice(0, 8));
+    expect(app.task().promotions.prod).toMatchObject({ status: 'not-started' });
+  });
+
+  it('mudou enquanto o pull request esperava aprovação: o juntar sozinho sai antes de levar o que não foi guardado', async () => {
+    const options: Parameters<typeof createFakeServices>[0] = { delayMs: 0, projects: () => buildSampleSnapshot(NOW).azureProjects, pullRequestStatus: 'active' };
+    const services = createFakeServices(options);
+    const clear = vi.spyOn(services.azure!, 'clearAutoComplete');
+    const run = vi.spyOn(services.azure!, 'runPipeline');
+    const app = host(services);
+    await app.promotion.findPipelines();
+    await app.actions.recordConsent(CLIENT);
+    await app.actions.createRelease({ taskIds: ['t-4521'] });
+    await app.actions.settled();
+    expect(app.release().status).toBe('pr-open');
+
+    options.releaseMovedTo = 'bad0000000000000000000000000000000000bad';
+    await app.actions.tick();
+    expect(clear).toHaveBeenCalledOnce();
+    expect(run).not.toHaveBeenCalled();
+    expect(app.release().status).toBe('failed');
+  });
+
+  it('montada de novo (o app fechou no meio), sobe só até as pontas guardadas da primeira vez', async () => {
+    const services = fakes({ pullRequestStatus: 'active' });
+    const build = vi.spyOn(services.repos!, 'buildRelease');
+    const start = onTheApp(inHomologation(buildSampleSnapshot(NOW)));
+    const app = host(services, start);
+    await app.actions.recordConsent(CLIENT);
+    await app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: new Date(2026, 10, 25, 20, 0).toISOString() });
+    await app.actions.settled();
+    const head = app.release().branches[0]!.picked[0]!.head!;
+    // Como se o app tivesse fechado antes de abrir o pull request.
+    app.write({ ...app.get(), releases: app.get().releases!.map((release) => ({ ...release, status: 'scheduled' as const, branches: release.branches.map((branch) => ({ ...branch, pullRequest: undefined })) })) });
+    await app.actions.tick();
+    await app.actions.settled();
+    expect(build).toHaveBeenLastCalledWith(expect.objectContaining({ tasks: [{ taskId: 't-4521', branch: 'fix/4521-20261125', head }] }));
   });
 
   it('a hora passou com o app fechado: nada sobe sozinho; dá para subir agora', async () => {
@@ -360,8 +428,8 @@ describe('o agendador no Azure DevOps', () => {
     const plan = decodePlan(input.plan);
     expect(plan.deadline).toBe(new Date(2026, 10, 25, 20, 30).toISOString());
     expect(plan.mergeWaitMinutes).toBe(60);
-    expect(plan.pullRequests).toEqual([{ project: 'Pagamentos MM', repository: 'portal-api', id: expect.any(Number) }]);
-    expect(plan.pipelines).toEqual([{ project: 'Pagamentos MM', id: expect.any(Number), branch: 'main', stagesToSkip: ['DeployDev', 'DeployHml'] }]);
+    expect(plan.pullRequests).toEqual([{ project: 'Pagamentos MM', repository: 'portal-api', id: expect.any(Number), commit: FAKE_RELEASE_COMMIT }]);
+    expect(plan.pipelines).toEqual([{ project: 'Pagamentos MM', id: expect.any(Number), branch: 'main', stagesToSkip: ['DeployDev', 'DeployHml'], pullRequest: 0 }]);
     expect(app.release()).toMatchObject({ status: 'armed', scheduler: { project: 'Pagamentos MM', pipelineId: 990, runId: expect.any(Number) } });
     expect(app.task().history[0]?.text).toBe(t.releaseWork.history.handedOver(app.release().name));
 
@@ -387,6 +455,7 @@ describe('o agendador no Azure DevOps', () => {
       [['mharness:late'], 'missed'],
       [['mharness:not-merged'], 'pr-open'],
       [['mharness:abandoned'], 'failed'],
+      [['mharness:moved'], 'failed'],
     ] as const) {
       const services = fakes({ pullRequestStatus: 'active' });
       const app = await scheduled(services);

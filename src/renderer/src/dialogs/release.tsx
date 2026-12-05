@@ -107,9 +107,14 @@ function FreezeField({ id, reason, value, onChange }: { id: string; reason: Free
 }
 
 /** Quem sobe na hora marcada: o agendador no Azure (o app pode fechar) ou o próprio app. */
-function WhoGoesUp(): ReactNode {
+function WhoGoesUp({ pins = false }: { pins?: boolean }): ReactNode {
   const { snapshot } = useApp();
-  return <p className="text-sm text-muted-foreground">{snapshot.settings.releaseScheduler?.enabled ? t.release.onAzure : t.release.keepOpen}</p>;
+  return (
+    <p className="text-sm text-muted-foreground">
+      {pins ? `${t.release.pinsNow} ` : ''}
+      {snapshot.settings.releaseScheduler?.enabled ? t.release.onAzure : t.release.keepOpen}
+    </p>
+  );
 }
 
 type When = 'now' | 'later';
@@ -226,7 +231,7 @@ export function ReleaseDialog({ taskIds }: { taskIds: string[] }): ReactNode {
           {when === 'later' ? (
             <>
               <WhenField id="release-when" value={dateTime} onChange={setDateTime} now={now} />
-              <WhoGoesUp />
+              <WhoGoesUp pins />
             </>
           ) : null}
           <FreezeField id="release-freeze" reason={frozen} value={override} onChange={setOverride} />

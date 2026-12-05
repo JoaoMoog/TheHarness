@@ -274,7 +274,10 @@ describe('a branch de release', () => {
     });
     expect(built.pushed).toBe(true);
     expect(built.conflict).toBeUndefined();
-    expect(built.picked).toEqual([{ taskId: 't-a', commits: [expect.objectContaining({ subject: 'A: limite' }), expect.objectContaining({ subject: 'A: texto do aviso' })] }]);
+    const headOfA = (await run(['rev-parse', 'fix/a'], origin)).stdout.trim();
+    expect(built.picked).toEqual([{ taskId: 't-a', commits: [expect.objectContaining({ subject: 'A: limite' }), expect.objectContaining({ subject: 'A: texto do aviso' })], head: headOfA }]);
+    // O commit guardado é a ponta da branch de release no servidor.
+    expect(built.commit).toBe((await run(['rev-parse', 'release/2026-11-30-2000'], origin)).stdout.trim());
     expect(built.leftOut.map((each) => each.subject).sort()).toEqual(['B: relatório', 'C: nova tela']);
     // No servidor: produção + A, e nada de B nem de C.
     const files = (await run(['ls-tree', '--name-only', 'release/2026-11-30-2000'], origin)).stdout.split('\n').filter(Boolean).sort();
@@ -286,6 +289,19 @@ describe('a branch de release', () => {
     // Montar de novo começa do zero, a partir de produção como está agora.
     const again = await service.buildRelease!({ path: mine, name: 'release/2026-11-30-2000', prod: 'main', hml: 'homologation', base: 'develop', tasks: [{ taskId: 't-a', branch: 'fix/a' }] });
     expect(again.picked[0]?.commits).toHaveLength(2);
+
+    // A tarefa recebe outro commit depois do agendamento: montada de novo com a ponta guardada, ele fica de fora.
+    await run(['checkout', '--quiet', 'fix/a'], mine);
+    await commit('a.txt', 'a1\na2\na3\n', 'A: depois do agendamento');
+    await run(['checkout', '--quiet', 'main'], mine);
+    await run(['push', '--quiet', 'origin', 'fix/a'], mine);
+    const pinned = await service.buildRelease!({ path: mine, name: 'release/2026-11-30-2000', prod: 'main', hml: 'homologation', base: 'develop', tasks: [{ taskId: 't-a', branch: 'fix/a', head: headOfA }] });
+    expect(pinned.picked[0]).toMatchObject({ head: headOfA, commits: [{ subject: 'A: limite' }, { subject: 'A: texto do aviso' }] });
+    expect((await run(['show', 'release/2026-11-30-2000:a.txt'], origin)).stdout).toBe('a1\na2\n');
+    // Sem a ponta guardada, a montagem pega a branch como está agora (com o commit novo).
+    const fresh = await service.buildRelease!({ path: mine, name: 'release/2026-11-30-2200', prod: 'main', hml: 'homologation', base: 'develop', tasks: [{ taskId: 't-a', branch: 'fix/a' }] });
+    expect(fresh.picked[0]?.head).toBe((await run(['rev-parse', 'fix/a'], origin)).stdout.trim());
+    expect(fresh.picked[0]?.head).not.toBe(headOfA);
 
     // E depende de C, que não está em produção: não entra limpo, e nada é enviado.
     const conflicted = await service.buildRelease!({ path: mine, name: 'release/2026-11-30-2100', prod: 'main', hml: 'homologation', base: 'develop', tasks: [{ taskId: 't-e', branch: 'fix/e' }] });

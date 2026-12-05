@@ -39,6 +39,8 @@ export interface FakeServicesOptions {
   fixChangesNothing?: boolean;
   /** O que os pull requests de mentira dizem quando conferidos (o padrão: juntados). */
   pullRequestStatus?: 'active' | 'completed' | 'abandoned';
+  /** A branch de release recebeu outro commit depois de montada: o pull request leva este, e não o guardado. */
+  releaseMovedTo?: string;
   /** O que a revisão da IA de mentira diz de um pull request (o padrão: pode subir). */
   reviewVerdict?: 'approve' | 'attention' | 'blocking';
   /** A execução de pipeline de mentira falha. */
@@ -57,6 +59,9 @@ export interface FakeServicesOptions {
 
 export const FAKE_ORG = 'https://dev.azure.com/empresa';
 const FAKE_TENANT = 'a1b2c3d4-0000-4000-8000-00000000c0de';
+/** O commit da branch de release que a Subida de mentira guarda, e o que o pull request cria em produção. */
+export const FAKE_RELEASE_COMMIT = 'c0ffee0123456789abcdef0123456789abcdef01';
+export const FAKE_MERGE_COMMIT = 'a11ce0123456789abcdef0123456789abcdef0ff';
 
 function abortable(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -314,6 +319,14 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         await abortable(delay / 4);
         return options.pullRequestStatus ?? 'completed';
       },
+      async pullRequestInfo() {
+        await abortable(delay / 4);
+        const status = options.pullRequestStatus ?? 'completed';
+        return { status, sourceCommit: options.releaseMovedTo ?? FAKE_RELEASE_COMMIT, ...(status === 'completed' ? { mergeCommit: FAKE_MERGE_COMMIT } : {}) };
+      },
+      async clearAutoComplete() {
+        await abortable(delay / 4);
+      },
       async pipelines(_org, project) {
         await abortable(delay / 3);
         return repositories()
@@ -447,17 +460,17 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         await abortable(delay, signal);
         if (options.fail?.fix === 'git-missing') throw new FixError('git-missing', 'pretend failure');
         // Dois commits por tarefa, e um de outra tarefa que espera em homologação.
-        const picked: Array<{ taskId: string; commits: Array<{ sha: string; subject: string }> }> = [];
+        const picked: Array<{ taskId: string; commits: Array<{ sha: string; subject: string }>; head?: string }> = [];
         for (const [index, task] of tasks.entries()) {
           const commits = [1, 2].map((n) => ({ sha: `${(index + 1) * 1000 + n}abcdef0123456789`.slice(0, 40), subject: `${task.branch}: parte ${n}` }));
           if (options.releaseConflictOn === task.taskId) {
             picked.push({ taskId: task.taskId, commits: [] });
             return { picked, leftOut: [], conflict: { taskId: task.taskId, commit: commits[0]!, files: ['src/Pagamentos/Boleto.cs'] }, pushed: false };
           }
-          picked.push({ taskId: task.taskId, commits });
+          picked.push({ taskId: task.taskId, commits, head: task.head ?? commits[commits.length - 1]!.sha });
         }
         const leftOut = hml ? [{ sha: '9999abcdef0123456789', subject: 'Ajuste no relatório de outra tarefa' }] : [];
-        return { picked, leftOut, pushed: true };
+        return { picked, leftOut, pushed: true, commit: FAKE_RELEASE_COMMIT };
       },
     },
 

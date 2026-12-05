@@ -9,15 +9,17 @@
 export const SCHEDULER_NAME = 'mharness-agendador';
 export const SCHEDULER_PATH = '/azure-pipelines.yml';
 /** A primeira linha diz a versão: um arquivo de outra versão é reescrito. */
-export const SCHEDULER_VERSION_LINE = '# mharness-agendador v1';
+export const SCHEDULER_VERSION_LINE = '# mharness-agendador v2';
 
-export const SCHEDULER_YAML = `# mharness-agendador v1
+export const SCHEDULER_YAML = `# mharness-agendador v2
 # Criado pelo mharness. Não edite: o app reescreve este arquivo quando muda de versão.
 #
 # Cada Subida para produção agendada é uma execução desta pipeline:
 # 1. "Espera" é um job sem agente (pool: server): espera até a hora marcada sem ocupar máquina.
-# 2. "Sobe" liga o "juntar sozinho" dos pull requests da Subida, espera eles entrarem
-#    e roda a pipeline de produção de cada repositório, como o app faria. Precisa de
+# 2. "Sobe" confere que cada branch de release está no commit guardado ao agendar (se
+#    alguém mudou, nada sobe), liga o "juntar sozinho" dos pull requests, espera eles
+#    entrarem e roda a pipeline de produção de cada repositório no commit que entrou,
+#    como o app faria. Precisa de
 #    Node 18 ou mais novo no agente (os agentes da Microsoft já têm).
 trigger: none
 pr: none
@@ -93,9 +95,19 @@ jobs:
               if (Date.now() > Date.parse(plan.deadline)) return stop('mharness:late', 'A hora marcada passou (' + plan.deadline + '). Nada subiu.');
 
               const me = (await call('GET', org + '_apis/connectionData')).authenticatedUser.id;
+              // A branch de release ainda está no commit guardado ao agendar? Se alguém mudou, nada sobe.
+              const sourceOf = (state) => String((state.lastMergeSourceCommit && state.lastMergeSourceCommit.commitId) || '').toLowerCase();
+              const moved = (pr, state) => state.status === 'active' && pr.commit && sourceOf(state) && sourceOf(state) !== String(pr.commit).toLowerCase();
+              const movedText = (pr, state) => 'A branch do pull request ' + pr.id + ' em ' + pr.repository + ' mudou depois do agendamento (guardado ' + String(pr.commit).slice(0, 8) + ', agora ' + sourceOf(state).slice(0, 8) + '). Nada subiu.';
+              const states = [];
               for (const pr of plan.pullRequests) {
                 const state = await call('GET', prUrl(pr));
                 if (state.status === 'abandoned') return stop('mharness:abandoned', 'O pull request ' + pr.id + ' em ' + pr.repository + ' foi abandonado.');
+                if (moved(pr, state)) return stop('mharness:moved', movedText(pr, state));
+                states.push(state);
+              }
+              for (const [index, pr] of plan.pullRequests.entries()) {
+                const state = states[index];
                 if (state.status === 'active') {
                   await call('PATCH', prUrl(pr), {
                     autoCompleteSetBy: { id: me },
@@ -106,12 +118,19 @@ jobs:
               }
 
               const until = Date.now() + Number(plan.mergeWaitMinutes) * 60000;
+              const merged = [];
               for (;;) {
                 const open = [];
-                for (const pr of plan.pullRequests) {
+                for (const [index, pr] of plan.pullRequests.entries()) {
                   const state = await call('GET', prUrl(pr));
                   if (state.status === 'abandoned') return stop('mharness:abandoned', 'O pull request ' + pr.id + ' em ' + pr.repository + ' foi abandonado.');
-                  if (state.status !== 'completed') open.push(pr.repository + ' #' + pr.id);
+                  if (moved(pr, state)) {
+                    // Mudou enquanto esperava aprovação: o "juntar sozinho" sai antes de levar o que não foi guardado.
+                    await call('PATCH', prUrl(pr), { autoCompleteSetBy: { id: '00000000-0000-0000-0000-000000000000' } }).catch(() => undefined);
+                    return stop('mharness:moved', movedText(pr, state));
+                  }
+                  if (state.status === 'completed') merged[index] = (state.lastMergeCommit && state.lastMergeCommit.commitId) || '';
+                  else open.push(pr.repository + ' #' + pr.id);
                 }
                 if (open.length === 0) break;
                 if (Date.now() > until) {
@@ -123,8 +142,11 @@ jobs:
               await tag('mharness:merged');
 
               for (const [index, pipeline] of plan.pipelines.entries()) {
+                // No commit que o pull request criou em produção: é ele que sobe, mesmo que a branch receba outro depois.
+                const commit = pipeline.pullRequest === undefined ? '' : merged[pipeline.pullRequest] || '';
+                const self = commit ? { refName: 'refs/heads/' + pipeline.branch, version: commit } : { refName: 'refs/heads/' + pipeline.branch };
                 const run = await call('POST', org + esc(pipeline.project) + '/_apis/pipelines/' + pipeline.id + '/runs?' + api, {
-                  resources: { repositories: { self: { refName: 'refs/heads/' + pipeline.branch } } },
+                  resources: { repositories: { self } },
                   stagesToSkip: pipeline.stagesToSkip,
                 });
                 await tag('mharness-run:' + index + ':' + run.id);

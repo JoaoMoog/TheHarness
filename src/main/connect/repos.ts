@@ -298,10 +298,10 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       }
 
       /** De onde a branch da tarefa saiu da base, mesmo depois de ela ter entrado na base. */
-      async function forkPoint(branch: string): Promise<string | null> {
-        const merges = lines((await inRepo(['rev-list', '--first-parent', '--ancestry-path', '--merges', `origin/${branch}..origin/${base}`])).stdout);
+      async function forkPoint(tip: string): Promise<string | null> {
+        const merges = lines((await inRepo(['rev-list', '--first-parent', '--ancestry-path', '--merges', `${tip}..origin/${base}`])).stdout);
         const before = merges.length > 0 ? `${merges[merges.length - 1]}^1` : `origin/${base}`;
-        const found = await inRepo(['merge-base', `origin/${branch}`, before]);
+        const found = await inRepo(['merge-base', tip, before]);
         return found.code === 0 ? found.stdout.trim() || null : null;
       }
 
@@ -310,29 +310,46 @@ export function createReposService(options: ReposOptions = {}): ReposService {
        * que está), dos mais velhos aos mais novos. Só os da linha da própria
        * branch: o que veio de um merge de outra branch nela não é da tarefa.
        */
-      async function commitsOf(branch: string): Promise<string[]> {
-        const fork = await forkPoint(branch);
-        const own = lines((await inRepo(['rev-list', '--first-parent', '--no-merges', '--reverse', `origin/${branch}`, ...(fork ? [`^${fork}`] : []), `^origin/${prod}`])).stdout);
-        const cherry = lines((await inRepo(['cherry', `origin/${prod}`, `origin/${branch}`, ...(fork ? [fork] : [])])).stdout);
+      async function commitsOf(tip: string): Promise<string[]> {
+        const fork = await forkPoint(tip);
+        const own = lines((await inRepo(['rev-list', '--first-parent', '--no-merges', '--reverse', tip, ...(fork ? [`^${fork}`] : []), `^origin/${prod}`])).stdout);
+        const cherry = lines((await inRepo(['cherry', `origin/${prod}`, tip, ...(fork ? [fork] : [])])).stdout);
         const missing = new Set(cherry.filter((line) => line.startsWith('+ ')).map((line) => line.slice(2).trim()));
         return own.filter((sha) => missing.has(sha));
       }
 
       const picked: ReleaseBuildResult['picked'] = [];
+      /**
+       * A ponta da branch da tarefa que sobe: a guardada quando a Subida foi
+       * agendada (`head`), ou a de agora. Commits que chegaram depois ficam
+       * para a próxima Subida.
+       */
+      async function tipOf(task: { branch: string; head?: string }): Promise<string> {
+        if (task.head) {
+          const known = await inRepo(['cat-file', '-e', `${task.head}^{commit}`]);
+          if (known.code !== 0) throw new FixError('unexpected', `o commit guardado ${task.head.slice(0, 8)} da branch ${task.branch} não existe mais`);
+          return task.head;
+        }
+        const resolved = await inRepo(['rev-parse', '--verify', `origin/${task.branch}^{commit}`]);
+        if (resolved.code !== 0) throw fixProblem(resolved.stderr, 'no-base');
+        return resolved.stdout.trim();
+      }
+
       for (const task of tasks) {
         const commits: CommitRef[] = [];
-        for (const sha of await commitsOf(task.branch)) {
+        const head = await tipOf(task);
+        for (const sha of await commitsOf(head)) {
           const commit = await subject(sha);
           const applied = await inRelease(['cherry-pick', '-x', '--allow-empty', '--keep-redundant-commits', sha], identity);
           if (applied.code !== 0) {
             const files = lines((await inRelease(['diff', '--name-only', '--diff-filter=U'])).stdout);
             await inRelease(['cherry-pick', '--abort']);
-            picked.push({ taskId: task.taskId, commits });
+            picked.push({ taskId: task.taskId, commits, head });
             return { picked, leftOut: [], conflict: { taskId: task.taskId, commit, files }, pushed: false };
           }
           commits.push(commit);
         }
-        picked.push({ taskId: task.taskId, commits });
+        picked.push({ taskId: task.taskId, commits, head });
       }
 
       // O que está em homologação e não sobe agora: de outras tarefas, que esperam a vez delas.
@@ -351,9 +368,11 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       }
 
       if (taken.size === 0) return { picked, leftOut, pushed: false };
+      // O commit guardado: é exatamente ele que sobe na hora marcada.
+      const commit = (await inRelease(['rev-parse', 'HEAD'])).stdout.trim();
       const pushed = await inRelease(['push', '--quiet', '--force', 'origin', `HEAD:refs/heads/${name}`], await remoteConfig(signal));
       if (pushed.code !== 0) throw fixProblem(pushed.stderr, 'push-failed');
-      return { picked, leftOut, pushed: true };
+      return { picked, leftOut, pushed: true, commit };
     },
 
     async pathExists(root, path) {

@@ -429,6 +429,7 @@ test.describe('subidas', () => {
     const dialog = page.getByRole('dialog', { name: 'Montar Subida para produção' });
     await dialog.getByText('Marcar para depois').click();
     await expect(dialog.getByText('Monto a branch de release agora', { exact: false })).toBeVisible();
+    await expect(dialog.getByText('O commit fica guardado', { exact: false })).toBeVisible();
     await dialog.getByLabel('Dia e hora').fill('2020-01-15T20:00');
     await expect(dialog.getByText('Escolha uma hora que ainda não passou.')).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Agendar Subida' })).toBeDisabled();
@@ -446,6 +447,8 @@ test.describe('subidas', () => {
     await expect(release.getByRole('link', { name: 'Execução do agendador' })).toBeVisible();
     await expect(release).toContainText(`Marcada para ${first.short} 20:00`);
     await expect(release.getByRole('link', { name: /Pull request em/ }).first()).toBeVisible();
+    // O commit guardado aparece na Subida, e é ele que sobe.
+    await expect(release).toContainText(/Commit guardado em \S+\s*c0ffee01/);
 
     await release.getByRole('button', { name: 'Mudar horário' }).click();
     const reschedule = page.getByRole('dialog', { name: 'Mudar o horário da Subida' });
@@ -457,6 +460,7 @@ test.describe('subidas', () => {
 
     await release.getByRole('button', { name: 'Subir agora' }).click();
     await expect(release).toContainText('No ar em produção', { timeout: 30_000 });
+    await expect(release).toContainText(/Entrou em produção em \S+\s*a11ce012/);
   });
 
   test('num dia congelado, a Subida pede um motivo para subir mesmo assim', async ({ page }) => {

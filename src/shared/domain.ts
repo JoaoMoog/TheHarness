@@ -711,13 +711,23 @@ export interface ReleaseBranch {
   branch: string;
   /** A branch de produção de onde ela saiu. */
   base: string;
-  /** Os commits que entraram, por tarefa, na ordem em que entraram. */
-  picked: Array<{ taskId: string; commits: CommitRef[] }>;
+  /**
+   * Os commits que entraram, por tarefa, na ordem em que entraram. `head` é a
+   * ponta da branch da tarefa quando a Subida foi montada: ela sobe até ali,
+   * mesmo que a branch receba outros commits depois.
+   */
+  picked: Array<{ taskId: string; commits: CommitRef[]; head?: string }>;
+  /**
+   * O commit guardado: a ponta da branch de release quando ela foi montada. Na
+   * hora marcada, sobe exatamente ele; se a branch tiver mudado, nada sobe.
+   */
+  commit?: string;
   /** O que está em homologação e não em produção, mas fica de fora desta Subida (de outras tarefas). */
   leftOut: CommitRef[];
   /** A tarefa e o commit que não entraram limpos, e os arquivos em conflito. */
   conflict?: { taskId: string; commit: CommitRef; files: string[] };
-  pullRequest?: { id: number; url: string; done?: boolean };
+  /** `mergeCommit`: o commit que o pull request criou em produção, onde a pipeline roda. */
+  pullRequest?: { id: number; url: string; done?: boolean; mergeCommit?: string };
 }
 
 /** Uma Subida para produção: algumas tarefas aprovadas, numa branch de release por repositório. */

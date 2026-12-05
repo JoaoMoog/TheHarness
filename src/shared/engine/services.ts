@@ -256,6 +256,13 @@ export interface AzureService {
   branches?(org: string, project: string, repository: string): Promise<string[]>;
   /** Em que pé está um pull request: aberto, juntado ou abandonado. */
   pullRequestStatus?(org: string, project: string, repository: string, id: number): Promise<'active' | 'completed' | 'abandoned'>;
+  /**
+   * Como está um pull request: o estado, o commit da branch de origem agora e,
+   * juntado, o commit que ele criou no destino.
+   */
+  pullRequestInfo?(org: string, project: string, repository: string, id: number): Promise<PullRequestInfo>;
+  /** Desliga o "juntar sozinho" de um pull request (a branch de release mudou depois de agendada). */
+  clearAutoComplete?(org: string, project: string, repository: string, id: number): Promise<void>;
   /** Liga o "juntar sozinho" de um pull request aberto: ele entra quando as regras do repositório deixarem. */
   setAutoComplete?(org: string, project: string, repository: string, id: number): Promise<void>;
   /** Abandona um pull request aberto (uma Subida agendada que foi cancelada). */
@@ -288,8 +295,8 @@ export interface AzureService {
   pipelines?(org: string, project: string, signal?: AbortSignal): Promise<AzurePipeline[]>;
   /** Os stages de uma pipeline YAML, como a definição dela os diz para esta branch. */
   pipelineStages?(org: string, project: string, pipelineId: number, branch: string): Promise<Array<{ name: string; displayName?: string }>>;
-  /** Roda uma pipeline numa branch, pulando os stages indicados. */
-  runPipeline?(org: string, project: string, pipelineId: number, input: { branch: string; stagesToSkip: string[] }): Promise<{ id: number; url: string }>;
+  /** Roda uma pipeline numa branch (num commit exato dela, com `commit`), pulando os stages indicados. */
+  runPipeline?(org: string, project: string, pipelineId: number, input: { branch: string; stagesToSkip: string[]; commit?: string }): Promise<{ id: number; url: string }>;
   /** Como está uma execução, stage por stage. */
   pipelineRun?(org: string, project: string, runId: number): Promise<AzureRunState>;
   signOut(): Promise<void>;
@@ -363,6 +370,14 @@ export interface ReviewCheckout {
   truncated: boolean;
 }
 
+export interface PullRequestInfo {
+  status: 'active' | 'completed' | 'abandoned';
+  /** O commit da branch de origem que o pull request leva agora. */
+  sourceCommit?: string;
+  /** Juntado: o commit que ele criou na branch de destino. */
+  mergeCommit?: string;
+}
+
 export interface ReleaseBuildInput {
   path: string;
   name: string;
@@ -370,12 +385,16 @@ export interface ReleaseBuildInput {
   hml?: string;
   /** A branch onde o trabalho novo começa, para achar de onde cada tarefa saiu. */
   base: string;
-  tasks: Array<{ taskId: string; branch: string }>;
+  /** `head`: sobe só até este commit da branch (o guardado quando a Subida foi agendada). */
+  tasks: Array<{ taskId: string; branch: string; head?: string }>;
   signal?: AbortSignal;
 }
 
 export interface ReleaseBuildResult {
-  picked: Array<{ taskId: string; commits: CommitRef[] }>;
+  /** `head`: a ponta da branch da tarefa usada nesta montagem. */
+  picked: Array<{ taskId: string; commits: CommitRef[]; head?: string }>;
+  /** A ponta da branch de release enviada (quando `pushed`). */
+  commit?: string;
   leftOut: CommitRef[];
   conflict?: { taskId: string; commit: CommitRef; files: string[] };
   /** Falso quando nada foi enviado: um conflito, ou nenhum commit para subir. */

@@ -20,8 +20,12 @@ interface Call {
 let close: (() => void) | undefined;
 afterEach(() => close?.());
 
-/** Um Azure de mentira: os pull requests mudam de estado como `prs` disser. */
-async function fakeAzure(prs: Record<number, Array<'active' | 'completed' | 'abandoned'>>): Promise<{ url: string; calls: Call[] }> {
+const SAVED = 'c0ffee0123456789abcdef0123456789abcdef01';
+const MERGED = 'a11ce0123456789abcdef0123456789abcdef0ff';
+type PrState = 'active' | 'completed' | 'abandoned' | { status: 'active' | 'completed' | 'abandoned'; source: string };
+
+/** Um Azure de mentira: os pull requests mudam de estado (e de commit) como `prs` disser. */
+async function fakeAzure(prs: Record<number, PrState[]>): Promise<{ url: string; calls: Call[] }> {
   const calls: Call[] = [];
   const seen = new Map<number, number>();
   const server = createServer((request, response) => {
@@ -42,7 +46,9 @@ async function fakeAzure(prs: Record<number, Array<'active' | 'completed' | 'aba
         const states = prs[id] ?? ['active'];
         const index = seen.get(id) ?? 0;
         if (request.method === 'GET') seen.set(id, index + 1);
-        return send({ status: states[Math.min(index, states.length - 1)] });
+        const state = states[Math.min(index, states.length - 1)]!;
+        const { status, source } = typeof state === 'string' ? { status: state, source: SAVED } : state;
+        return send({ status, lastMergeSourceCommit: { commitId: source }, ...(status === 'completed' ? { lastMergeCommit: { commitId: MERGED } } : {}) });
       }
       if (/\/_apis\/pipelines\/\d+\/runs$/.test(path)) return send({ id: 8800 + calls.filter((call) => call.path.endsWith('/runs')).length });
       if (path.includes('/tags/')) return send([]);
@@ -78,8 +84,8 @@ function runScript(url: string, plan: SchedulerPlan): Promise<{ code: number | n
 const PLAN: SchedulerPlan = {
   deadline: new Date(Date.now() + 30 * 60_000).toISOString(),
   mergeWaitMinutes: 60,
-  pullRequests: [{ project: 'Pagamentos MM', repository: 'portal-api', id: 4101 }],
-  pipelines: [{ project: 'Pagamentos MM', id: 700, branch: 'main', stagesToSkip: ['DeployDev', 'DeployHml'] }],
+  pullRequests: [{ project: 'Pagamentos MM', repository: 'portal-api', id: 4101, commit: SAVED }],
+  pipelines: [{ project: 'Pagamentos MM', id: 700, branch: 'main', stagesToSkip: ['DeployDev', 'DeployHml'], pullRequest: 0 }],
 };
 
 const tagsOf = (calls: Call[]): string[] => calls.filter((call) => call.path.includes('/tags/')).map((call) => call.path.split('/tags/')[1]!);
@@ -98,7 +104,8 @@ describe('o passo "Sobe" do agendador', () => {
     const run = azure.calls.find((call) => call.method === 'POST');
     expect(run).toMatchObject({
       path: '/empresa/Pagamentos MM/_apis/pipelines/700/runs',
-      body: { resources: { repositories: { self: { refName: 'refs/heads/main' } } }, stagesToSkip: ['DeployDev', 'DeployHml'] },
+      // No commit exato que o pull request criou em produção.
+      body: { resources: { repositories: { self: { refName: 'refs/heads/main', version: MERGED } } }, stagesToSkip: ['DeployDev', 'DeployHml'] },
     });
     expect(tagsOf(azure.calls)).toEqual(['mharness:merged', 'mharness-run:0:8801', 'mharness:done']);
     expect(azure.calls.filter((call) => call.path.includes('/tags/')).every((call) => call.path.startsWith('/empresa/Boards Projeto/_apis/build/builds/42/'))).toBe(true);
@@ -121,6 +128,33 @@ describe('o passo "Sobe" do agendador', () => {
     expect(azure.calls.some((call) => call.method === 'PATCH')).toBe(true);
     expect(azure.calls.some((call) => call.method === 'POST')).toBe(false);
     expect(tagsOf(azure.calls)).toEqual(['mharness:not-merged']);
+  });
+
+  it('a branch de release não está no commit guardado: não liga nada e não sobe', async () => {
+    const azure = await fakeAzure({ 4101: [{ status: 'active', source: 'bad0000000000000000000000000000000000bad' }] });
+    const { code, out } = await runScript(azure.url, PLAN);
+    expect(code).toBe(1);
+    expect(out).toContain('mudou depois do agendamento');
+    expect(azure.calls.some((call) => call.method === 'PATCH' || call.method === 'POST')).toBe(false);
+    expect(tagsOf(azure.calls)).toEqual(['mharness:moved']);
+  });
+
+  it('mudou enquanto esperava aprovação: desliga o juntar sozinho e não roda a pipeline', async () => {
+    const azure = await fakeAzure({ 4101: ['active', 'active', { status: 'active', source: 'bad0000000000000000000000000000000000bad' }] });
+    const { code } = await runScript(azure.url, PLAN);
+    expect(code).toBe(1);
+    const patches = azure.calls.filter((call) => call.method === 'PATCH');
+    expect(patches.at(-1)).toMatchObject({ body: { autoCompleteSetBy: { id: '00000000-0000-0000-0000-000000000000' } } });
+    expect(azure.calls.some((call) => call.method === 'POST')).toBe(false);
+    expect(tagsOf(azure.calls)).toEqual(['mharness:moved']);
+  });
+
+  it('um plano de antes (sem commit guardado) segue como antes', async () => {
+    const azure = await fakeAzure({ 4101: ['active', 'completed'] });
+    const { code } = await runScript(azure.url, { ...PLAN, pullRequests: [{ project: 'Pagamentos MM', repository: 'portal-api', id: 4101 }], pipelines: [{ ...PLAN.pipelines[0]!, pullRequest: undefined }] });
+    expect(code).toBe(0);
+    expect(azure.calls.find((call) => call.method === 'POST')).toMatchObject({ body: { resources: { repositories: { self: { refName: 'refs/heads/main' } } } } });
+    expect(tagsOf(azure.calls)).toEqual(['mharness:merged', 'mharness-run:0:8801', 'mharness:done']);
   });
 
   it('um pull request abandonado para tudo', async () => {
