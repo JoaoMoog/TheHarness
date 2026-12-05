@@ -49,6 +49,14 @@ export function attentionLine(
       return { title: task.title, reason: a.newCard, to };
     case 'prevalidation-questions':
       return { title: task.title, reason: a.prevalidationQuestions(item.count, task.requestedBy), to };
+    case 'fix-ready':
+      return { title: task.title, reason: a.fixReady, to };
+    case 'fix-failed':
+      return { title: task.title, reason: a.fixFailed, to };
+    case 'reproduction-unclear':
+      return { title: task.title, reason: a.reproductionUnclear, to };
+    case 'ai-review':
+      return { title: task.title, reason: a.aiReview(t.environment[item.environment], item.severity === 'danger'), to };
   }
 }
 

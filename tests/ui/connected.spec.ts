@@ -304,6 +304,15 @@ test.describe('os agentes da tarefa', () => {
     await expect(panel).toContainText('2 arquivos mudaram');
     await expect(panel.getByRole('heading', { name: 'Confira antes de aprovar' })).toBeVisible();
 
+    // Na Hoje, o cartão da tarefa diz que a correção espera revisão, com o link do pull request.
+    await page.goto('/#hoje');
+    const card = page.getByRole('region', { name: 'Fazendo' }).getByRole('article').filter({ hasText: 'Limite do PIX por horário' });
+    await expect(card).toContainText('Correção da IA pronta: falta você revisar');
+    await expect(card.getByRole('link', { name: 'Abrir o pull request da correção' })).toBeVisible();
+    const attention = page.getByRole('region', { name: 'Precisa de você' });
+    await attention.getByRole('button', { name: /Ver mais/ }).click();
+    await expect(attention).toContainText('Correção da IA pronta');
+
     // A aba Agentes conta o que eles fizeram.
     await page.goto('/#agentes');
     await expect(page.getByRole('heading', { level: 2, name: 'Corretor' })).toBeVisible();

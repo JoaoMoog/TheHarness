@@ -253,3 +253,54 @@ describe('o comportamento do app de exemplo', () => {
     });
   });
 });
+
+describe('o que os agentes deixam para a pessoa', () => {
+  const base = buildSampleSnapshot(NOW);
+  const withTask = (id: string, change: (task: (typeof base.tasks)[number]) => (typeof base.tasks)[number]) => ({
+    ...base,
+    tasks: base.tasks.map((task) => (task.id === id ? change(task) : task)),
+  });
+  const kindsOf = (snapshot: typeof base, taskId: string) =>
+    buildOverview(snapshot, NOW, null).attention.filter((item) => 'taskId' in item && item.taskId === taskId);
+
+  it('pede revisão da correção pronta, com o link do pull request, até a tarefa subir de novo', () => {
+    const fixed = withTask('t-4533', (task) => ({
+      ...task,
+      fix: {
+        runId: 'r1',
+        status: 'done',
+        startedAt: '2026-11-25T08:00:00.000Z',
+        finishedAt: '2026-11-25T08:30:00.000Z',
+        branches: [{ repository: 'portal-api', branch: 'fix/4533-20261125', base: 'dev', changedFiles: ['a.cs'], pullRequest: { id: 1, url: 'https://dev.azure.com/pr/1' } }],
+      },
+    }));
+    expect(kindsOf(fixed, 't-4533')).toContainEqual({ kind: 'fix-ready', severity: 'today', taskId: 't-4533', url: 'https://dev.azure.com/pr/1' });
+
+    const climbed = withTask('t-4533', (task) => ({
+      ...fixed.tasks.find((candidate) => candidate.id === 't-4533')!,
+      promotions: { ...task.promotions, dev: { status: 'live', updatedAt: '2026-11-25T09:00:00.000Z' } },
+    }));
+    expect(kindsOf(climbed, 't-4533').map((item) => item.kind)).not.toContain('fix-ready');
+  });
+
+  it('avisa da correção que falhou e do cenário que a IA não soube dizer', () => {
+    const snapshot = withTask('t-4533', (task) => ({
+      ...task,
+      fix: { runId: 'r1', status: 'failed', startedAt: '2026-11-25T08:00:00.000Z', branches: [] },
+      reproduction: { runId: 'r2', status: 'done', startedAt: '2026-11-25T08:00:00.000Z', verdict: 'unclear' },
+    }));
+    expect(kindsOf(snapshot, 't-4533').map((item) => item.kind)).toEqual(expect.arrayContaining(['fix-failed', 'reproduction-unclear']));
+  });
+
+  it('a revisão da IA que segura a subida vem com o que quebrou; a que foi liberada pela pessoa some', () => {
+    const review = { runId: 'r3', status: 'done' as const, startedAt: '2026-11-25T08:00:00.000Z', verdict: 'blocking' as const, findings: [] };
+    const blocked = withTask('t-4533', (task) => ({ ...task, promotions: { ...task.promotions, hml: { status: 'review-blocked', aiReview: review } } }));
+    expect(kindsOf(blocked, 't-4533')).toContainEqual({ kind: 'ai-review', severity: 'danger', taskId: 't-4533', environment: 'hml' });
+
+    const overridden = withTask('t-4533', (task) => ({
+      ...task,
+      promotions: { ...task.promotions, hml: { status: 'pr-open', aiReview: { ...review, overriddenAt: '2026-11-25T09:00:00.000Z' } } },
+    }));
+    expect(kindsOf(overridden, 't-4533').map((item) => item.kind)).not.toContain('ai-review');
+  });
+});

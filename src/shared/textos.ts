@@ -198,6 +198,19 @@ export const t = {
       newCard: 'Card novo chegou do Azure',
       prevalidationQuestions: (count: number, name?: string) =>
         `${plural(count, '1 dúvida', `${count} dúvidas`)} da pré-validação para perguntar${name ? ` a ${name}` : ''}`,
+      fixReady: 'Correção da IA pronta: falta você revisar',
+      fixFailed: 'A correção da IA não terminou',
+      reproductionUnclear: 'A IA não conseguiu dizer se o cenário acontece',
+      aiReview: (environment: string, blocking: boolean) =>
+        blocking ? `A revisão da IA segurou a subida para ${environment}` : `A revisão da IA pediu atenção na subida para ${environment}`,
+    },
+    /** O que um agente está fazendo agora numa tarefa, no cartão do quadro. */
+    agentNow: {
+      prevalidating: 'A IA está lendo o código…',
+      reproducing: 'A IA está seguindo o cenário…',
+      fixing: 'A IA está corrigindo…',
+      reviewing: 'A IA está revisando o pull request…',
+      openFix: 'Abrir o pull request da correção',
     },
   },
 
