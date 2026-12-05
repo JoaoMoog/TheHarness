@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { branchOf, gitDirOf, originOf } from '@shared/rules/git-files';
 import { sameRepository } from '@shared/rules/azure-urls';
-import { findGit, patHeader, runGit } from '../../src/main/connect/git';
+import { authHeader, findGit, runGit } from '../../src/main/connect/git';
 import { cloneProblem, createReposService, sameLocalRemote, usualPlaces } from '../../src/main/connect/repos';
 
 const AZURE = 'https://empresa-exemplo@dev.azure.com/empresa-exemplo/Pagamentos/_git/pagamentos-api';
@@ -119,7 +119,7 @@ describe('clonar pelo app', () => {
     expect(cloneProblem('fatal: could not read Username for https://dev.azure.com: terminal prompts disabled').kind).toBe('auth');
     expect(cloneProblem('fatal: unable to access: Could not resolve host: dev.azure.com').kind).toBe('offline');
     expect(cloneProblem('fatal: something else').kind).toBe('unexpected');
-    expect(patHeader('abc')).toEqual({ 'http.extraHeader': `Authorization: Basic ${Buffer.from(':abc').toString('base64')}` });
+    expect(authHeader('Bearer abc')).toEqual({ 'http.extraHeader': 'Authorization: Bearer abc' });
   });
 });
 

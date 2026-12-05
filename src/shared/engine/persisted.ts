@@ -546,7 +546,7 @@ function azureProject(value: unknown): AzureProject[] {
   ];
 }
 
-const METHODS: readonly ConnectionMethod[] = ['az', 'pat', 'gh', 'device', 'token', 'github', 'm365', 'm365-code', 'aws-profile', 'aws-keys', 'aws-api-key'];
+const METHODS: readonly ConnectionMethod[] = ['microsoft', 'az', 'pat', 'gh', 'device', 'token', 'github', 'm365', 'm365-code', 'aws-profile', 'aws-keys', 'aws-api-key'];
 const KEPT_CONNECTIONS = ['azure', 'copilot', 'bedrock', 'calendar', 'folders'] as const;
 
 function keptConnection(value: unknown): KeptConnection[] {

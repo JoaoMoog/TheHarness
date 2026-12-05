@@ -5,7 +5,7 @@ import { CloneError, FixError } from '@shared/engine/services';
 import type { FoundRepository, ReleaseBuildResult, ReposService } from '@shared/engine/services';
 import type { CommitRef } from '@shared/domain';
 import { sameRepository } from '@shared/rules/azure-urls';
-import { patHeader, runGit } from './git';
+import { authHeader, runGit } from './git';
 import { branchOf, gitDirOf, originOf } from '@shared/rules/git-files';
 import { trimDiff } from '@shared/rules/pr-review';
 
@@ -31,8 +31,8 @@ export interface ReposOptions {
   folderLimit?: number;
   /** O Git deste computador, para clonar; null quando não há. */
   git?: () => string | null;
-  /** O token pessoal do Azure DevOps, quando a pessoa guardou um. */
-  pat?: () => string | undefined;
+  /** O cabeçalho Authorization para o Azure Repos (o login da pessoa ou o token pessoal), ou nada: o git usa o que já tem. */
+  authorization?: (signal?: AbortSignal) => Promise<string | undefined>;
   /** O proxy de Administração, quando há um. */
   proxy?: () => string | undefined;
   /** Onde ficam as pastas das correções (worktrees do Git), fora dos clones da pessoa. */
@@ -115,10 +115,10 @@ export function createReposService(options: ReposOptions = {}): ReposService {
   const timeLimitMs = options.timeLimitMs ?? 5000;
   const folderLimit = options.folderLimit ?? 5000;
   /** O token no cabeçalho e o proxy, para o que fala com o servidor. Nunca na URL nem no .git/config. */
-  const remoteConfig = (): Record<string, string> => {
-    const pat = options.pat?.();
+  const remoteConfig = async (signal?: AbortSignal): Promise<Record<string, string>> => {
+    const authorization = await options.authorization?.(signal);
     const proxy = options.proxy?.();
-    return { ...(pat ? patHeader(pat) : {}), ...(proxy ? { 'http.proxy': proxy } : {}) };
+    return { ...(authorization ? authHeader(authorization) : {}), ...(proxy ? { 'http.proxy': proxy } : {}) };
   };
 
   return {
@@ -192,12 +192,10 @@ export function createReposService(options: ReposOptions = {}): ReposService {
         await mkdir(join(base, project), { recursive: true });
       }
 
-      const pat = options.pat?.();
-      const proxy = options.proxy?.();
       const ran = await runGit(git, ['clone', '--quiet', remoteUrl, target], {
         signal,
         timeoutMs: 30 * 60_000,
-        config: { ...(pat ? patHeader(pat) : {}), ...(proxy ? { 'http.proxy': proxy } : {}) },
+        config: await remoteConfig(signal),
       }).catch((error: unknown) => {
         throw new CloneError('unexpected', String((error as Error)?.message ?? error).slice(0, 300));
       });
@@ -210,7 +208,7 @@ export function createReposService(options: ReposOptions = {}): ReposService {
     async prepareFix({ path, base, branch, signal }) {
       const git = options.git?.() ?? null;
       if (!git) throw new FixError('git-missing');
-      const remote = remoteConfig();
+      const remote = await remoteConfig(signal);
       // A base como está no servidor agora, não como estava no último pull da pessoa.
       const fetched = await runGit(git, ['fetch', '--quiet', 'origin', base], { cwd: path, signal, timeoutMs: 10 * 60_000, config: remote });
       if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
@@ -237,7 +235,7 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       const identity: Record<string, string> = named ? {} : { 'user.name': 'mharness', 'user.email': 'mharness@localhost' };
       const committed = await run(['commit', '--quiet', '--no-verify', '-m', message], identity);
       if (committed.code !== 0) throw new FixError('unexpected', committed.stderr.trim().slice(0, 300));
-      const pushed = await run(['push', '--quiet', '-u', 'origin', `HEAD:refs/heads/${branch}`], remoteConfig());
+      const pushed = await run(['push', '--quiet', '-u', 'origin', `HEAD:refs/heads/${branch}`], await remoteConfig(signal));
       if (pushed.code !== 0) throw fixProblem(pushed.stderr, 'push-failed');
       return { changedFiles };
     },
@@ -249,7 +247,7 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       // As duas branches como estão no servidor agora, não como estavam no último pull da pessoa.
       const fetched = await inRepo(
         ['fetch', '--quiet', 'origin', ...[...new Set([source, target])].map((branch) => `+refs/heads/${branch}:refs/remotes/origin/${branch}`)],
-        remoteConfig(),
+        await remoteConfig(signal),
       );
       if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
 
@@ -280,7 +278,7 @@ export function createReposService(options: ReposOptions = {}): ReposService {
 
       // Tudo como está no servidor agora: produção, homologação, a base e a branch de cada tarefa.
       const wanted = [...new Set([prod, base, ...(hml ? [hml] : []), ...tasks.map((task) => task.branch)])];
-      const fetched = await inRepo(['fetch', '--quiet', 'origin', ...wanted.map((branch) => `+refs/heads/${branch}:refs/remotes/origin/${branch}`)], remoteConfig());
+      const fetched = await inRepo(['fetch', '--quiet', 'origin', ...wanted.map((branch) => `+refs/heads/${branch}:refs/remotes/origin/${branch}`)], await remoteConfig(signal));
       if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
 
       const folder = join(options.worktrees ?? join(home, '.mharness', 'worktrees'), `${basename(path)}-${name.replace(/[^\w.-]+/g, '-')}`);
@@ -353,7 +351,7 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       }
 
       if (taken.size === 0) return { picked, leftOut, pushed: false };
-      const pushed = await inRelease(['push', '--quiet', '--force', 'origin', `HEAD:refs/heads/${name}`], remoteConfig());
+      const pushed = await inRelease(['push', '--quiet', '--force', 'origin', `HEAD:refs/heads/${name}`], await remoteConfig(signal));
       if (pushed.code !== 0) throw fixProblem(pushed.stderr, 'push-failed');
       return { picked, leftOut, pushed: true };
     },

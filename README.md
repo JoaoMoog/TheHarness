@@ -40,6 +40,7 @@ O app está sendo feito em rodadas pequenas, cada uma para você testar.
 | 13 · Check-in (0.12.0) | A Conversa vira **Check-in**, que fala como um Product Owner: você conta as tarefas novas, ele cria cada uma e pergunta o que falta. Sai o "Pegar mensagem" (copie e cole, ou conte no check-in). Voz neural que lê as perguntas sem soar robótica, barra de título própria e ícone novo | para testar |
 | 14 · mharness (0.13.0) | Novo nome. AWS Bedrock ao lado do Copilot; clonar repositórios do Azure; agentes "Validar com IA" e "Pode iniciar"; subida para dev e homologação; Subida para produção só com os commits das tarefas; voz do Polly. Instalador publicado em Releases, pronto para ser assinado | para testar |
 | 15 · Subida agendada (0.14.0) | A Subida para produção agendada é montada na hora em que você agenda (conflito aparece já) e entregue a uma pipeline "mharness-agendador" no Azure DevOps, que espera a hora sem ocupar agente, libera o pull request e roda a pipeline de produção, com o mharness fechado. Mudar horário, Subir agora e Cancelar; hora de Brasília; até 29 dias à frente. Congelamento de produção em Ajustes (dias da semana, fim de mês, datas e feriados nacionais), com motivo escrito para subir mesmo assim. Sem o agendador, o próprio app sobe na hora (fica aberto, computador acordado, nada sobe se a hora passar) | para testar |
+| 16 · Login da Microsoft no Azure DevOps (0.14.1) | O Azure DevOps entra com a conta Microsoft da própria pessoa, pelo navegador, com as permissões dela, como a extensão do Azure: sem token pessoal (PAT) e sem Azure CLI. O login fica cifrado e é renovado sozinho; o git usa o mesmo login para clonar e enviar | para testar |
 | Depois | VS Code | a fazer |
 
 O app instalado trabalha com **os seus dados**, guardados no seu computador. Ele
@@ -187,6 +188,45 @@ tarefas, no instalador e ao lado do relógio.
 5. **Desfazer.** Desfaça uma tarefa criada e confira que ela sumiu do quadro.
 6. **Me conte** se ele criou tarefas demais ou de menos, se alguma pergunta de
    volta não fez sentido, e o que achou da voz.
+
+## Login da Microsoft no Azure DevOps (0.14.1)
+
+**O Azure DevOps entra com a sua conta Microsoft, como a extensão do Azure e o
+Git Credential Manager.** Sem token pessoal (PAT) e sem Azure CLI.
+
+- **Conectar.** Em Conexões, no cartão Azure DevOps, cole o endereço da
+  organização e clique em **Conectar**. O navegador abre a página da Microsoft,
+  com o MFA e as regras da empresa; você entra com a sua conta e volta para o
+  app. Se o navegador não voltar, **Usar um código**.
+- **As permissões são as suas.** O app pede o Azure DevOps inteiro
+  (`499b84ac-1321-427f-aa17-267ca6975798/.default`), e o Azure DevOps deixa
+  fazer só o que a sua conta pode: ler os projetos, mexer nos seus cards, abrir
+  pull requests e rodar pipelines onde você tem acesso.
+- **O diretório.** O app descobre o diretório (tenant) da organização pelo
+  endereço dela e entra nele. Numa organização de contas pessoais da Microsoft
+  (sem diretório), entra por `organizations`, como o Git Credential Manager.
+- **O aplicativo do login** é o do Visual Studio
+  (`872cd9fa-d31f-45e0-9eab-6e460a02d1f1`), o mesmo que o Git Credential
+  Manager usa. Se a TI pedir outro, ele vai em `AZURE_DEVOPS_CLIENT_ID`.
+- **O que fica guardado:** o login renovável, cifrado pelo Windows, só para o
+  seu usuário. O token de acesso fica só na memória, vale cerca de uma hora e é
+  renovado sozinho. **Desconectar** apaga o login do app.
+- **O git** (clonar, enviar a branch da correção, montar a Subida) usa o mesmo
+  login, no cabeçalho de cada comando. Nada vai para a URL nem para o
+  `.git/config`.
+- **Outras formas:** em Administração, `AZURE_DEVOPS_ENTRADA` = `az` volta para
+  o Azure CLI, e `pat` usa um token pessoal.
+
+### Roteiro de teste do login da Microsoft
+
+1. Em Conexões › Azure DevOps, **Desconectar** (se estava conectado) e
+   **Conectar**. O navegador deve abrir a página da Microsoft.
+2. Entre com a sua conta. A aba diz "Pronto" e o cartão mostra a sua conta,
+   "com a sua conta Microsoft".
+3. Escolha os projetos. Em Tarefas, **Atualizar cards**.
+4. Feche e abra o app: o Azure DevOps continua conectado, sem pedir login.
+5. **Me conte** se a empresa bloqueou o login (o cartão diz "As regras da
+   empresa bloquearam este acesso") e o número AADSTS do diagnóstico.
 
 ## AWS Bedrock
 
@@ -908,7 +948,7 @@ Administração**, onde dá para corrigir à mão, como num arquivo `.env`.
 
 | Conexão | Como entra | O que precisa |
 |---|---|---|
-| Azure DevOps | Pelo **Azure CLI** (`az`): usa o login que você já tem; se precisar, abre o login da Microsoft com o MFA do cliente. O app descobre sozinho o diretório (tenant) pelo endereço da organização. | O Azure CLI instalado. Se o cliente bloquear o `az`, um token pessoal (PAT) em Administração, com leitura de Code, Project e Build, e **leitura e escrita** de Work Items (o card acompanha você). |
+| Azure DevOps | Pelo **login da Microsoft** no navegador (desde a 0.14.1): a sua conta, com o MFA e as regras da empresa, e as suas permissões no Azure DevOps. O app descobre sozinho o diretório (tenant) pelo endereço da organização. Em Administração, `AZURE_DEVOPS_ENTRADA` troca para o Azure CLI (`az`) ou um token pessoal (`pat`). | Nada. Veja "Login da Microsoft no Azure DevOps (0.14.1)". |
 | Repositórios | O app procura os clones na pasta de `PASTA_REPOSITORIOS` ou nos lugares de costume (`source\repos`, `C:\src`…) e liga cada um ao do Azure. | Nada. |
 | GitHub Copilot | Usa o login que você já tem (GitHub CLI ou um "Conectar" anterior). Senão, abre o login do GitHub no navegador; se o navegador não voltar para o app, **Usar um código**. Por último, um token em Administração. | Licença do Copilot da consultoria, com a política **Copilot CLI** ligada. |
 | Microsoft 365 | Com o aplicativo que a TI cadastrou (o ID vai em `M365_CLIENT_ID`): abre o login da Microsoft no navegador; se o navegador não voltar para o app, **Usar um código**. | O aplicativo cadastrado pela TI, com permissão de ler o calendário (veja "Reuniões (0.8.0)"). |

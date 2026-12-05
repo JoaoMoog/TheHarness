@@ -206,8 +206,8 @@ export interface CreatedCard {
 }
 
 export interface AzureService {
-  /** Entra do jeito que as variáveis dizem: pelo Azure CLI, ou com o token quando há um guardado. */
-  signIn(input: { org: string; tenantId?: string; step: StepReporter; signal: AbortSignal }): Promise<AzureSignIn>;
+  /** Entra do jeito que as variáveis dizem: o login da Microsoft da pessoa (com `deviceCode`, por um código), o Azure CLI ou o token pessoal. */
+  signIn(input: { org: string; tenantId?: string; step: StepReporter; signal: AbortSignal; deviceCode?: boolean }): Promise<AzureSignIn>;
   /** Os projetos, quadros, repositórios e pipelines que a pessoa vê. */
   discover(org: string): Promise<AzureDiscovery>;
   /** Uma chamada barata que prova que a conexão ainda funciona. */
