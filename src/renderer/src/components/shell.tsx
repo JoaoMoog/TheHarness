@@ -1,5 +1,6 @@
 import {
   ArrowUpFromLine,
+  Layers,
   ClipboardCheck,
   Brain,
   CircleCheck,
@@ -48,6 +49,7 @@ const WORK: Place[] = [
   { section: 'tasks', label: t.nav.tasks, icon: SquareKanban },
   { section: 'inbox', label: t.nav.inbox, icon: Inbox },
   { section: 'promotions', label: t.nav.promotions, icon: ArrowUpFromLine },
+  { section: 'environments', label: t.nav.environments, icon: Layers },
   { section: 'pipelines', label: t.nav.pipelines, icon: Workflow },
   { section: 'agents', label: t.nav.agents, icon: Sparkles },
   { section: 'brain', label: t.nav.brain, icon: Brain },
@@ -398,6 +400,11 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           // "Abrir tarefa" no aviso do canto.
           const task = api.getSnapshot().tasks.find((candidate) => candidate.id === command.taskId);
           if (task) navigate(taskRoute(task));
+          return;
+        }
+        if (typeof command === 'object' && command.kind === 'open-releases') {
+          // O aviso de uma Subida agendada: a tela de Subidas.
+          navigate({ screen: 'promotions' });
           return;
         }
         if (command === 'talk') {

@@ -2,6 +2,7 @@ import type {
   AgentActivity,
   AiUsage,
   AppProblem,
+  AuditEntry,
   AzureProject,
   BrainEvent,
   BrainNote,
@@ -51,6 +52,8 @@ export interface Snapshot {
   runs: PipelineRun[];
   /** As Subidas para produção, as mais novas primeiro. */
   releases: Release[];
+  /** Quem subiu o quê, quando e com qual aprovação: os mais novos primeiro. */
+  audit: AuditEntry[];
   agentActivity: AgentActivity[];
   aiUsage: AiUsage;
   connections: Connection[];
@@ -191,10 +194,20 @@ export interface ConsentInput {
   evidence: string;
 }
 
+export interface RescheduleReleaseInput {
+  releaseId: string;
+  /** Data e hora ISO, no futuro. Sem ela, a Subida sobe agora. */
+  scheduledFor?: string;
+  /** Num dia congelado, o motivo para subir mesmo assim; sem ele, a Subida é recusada. */
+  freezeOverride?: string;
+}
+
 export interface ReleaseInput {
   taskIds: string[];
   /** Data e hora ISO. Quando presente, a Subida só fica agendada. */
   scheduledFor?: string;
+  /** Num dia congelado, o motivo para subir mesmo assim; sem ele, a Subida é recusada. */
+  freezeOverride?: string;
 }
 
 /**
@@ -251,6 +264,10 @@ export interface HarnessApi {
   undoCardMove(taskId: string): Promise<void>;
   requestReview(taskId: string): Promise<void>;
   promote(input: PromoteInput): Promise<void>;
+  /** A revisão da IA segurou o pull request de uma subida: a pessoa manda subir mesmo assim, e ele junta sozinho. */
+  promoteAnyway(taskId: string, environment: EnvironmentId): Promise<void>;
+  /** A IA revisa de novo o pull request de uma subida (depois de uma correção na branch da tarefa). */
+  reviewPromotionAgain(taskId: string, environment: EnvironmentId): Promise<void>;
   /** Pede ao agente redator o roteiro de teste do cliente e o marca como enviado. */
   sendTestScript(taskId: string): Promise<void>;
   recordClientValidation(taskId: string, result: 'approved' | 'rejected'): Promise<void>;
@@ -260,6 +277,8 @@ export interface HarnessApi {
   createRelease(input: ReleaseInput): Promise<Release>;
   /** Desiste de uma Subida que ainda não entrou: agendada, em conflito ou que falhou. */
   cancelRelease(releaseId: string): Promise<void>;
+  /** Muda a hora de uma Subida que espera (agendada ou perdida). Sem hora, ela sobe agora. */
+  rescheduleRelease(input: RescheduleReleaseInput): Promise<void>;
 
   runPipeline(input: RunPipelineInput): Promise<PipelineRun>;
   /** Guarda os nomes simples e os ambientes que a pessoa deu às etapas de uma pipeline. */

@@ -64,11 +64,56 @@ export type ReviewStatus = 'none' | 'approved' | 'outdated' | 'changes-requested
 export type PromotionStatus =
   | 'not-started'
   | 'scheduled'
+  /** O pull request está aberto, sem juntar sozinho: a IA está revisando a mudança antes. */
+  | 'reviewing'
+  /** A revisão da IA achou algo que segura a subida: a pessoa corrige e pede de novo, ou sobe mesmo assim. */
+  | 'review-blocked'
   | 'pr-open'
   | 'waiting-pipeline'
   | 'pipeline-running'
   | 'pipeline-failed'
   | 'live';
+
+/** O que a revisão da IA diz da mudança, no todo. */
+export type AiReviewVerdict = 'approve' | 'attention' | 'blocking';
+export type AiReviewSeverity = 'blocker' | 'warning' | 'suggestion';
+
+export interface AiReviewFinding {
+  severity: AiReviewSeverity;
+  text: string;
+  repository?: string;
+  path?: string;
+  line?: number;
+}
+
+/**
+ * A revisão que a IA faz do pull request de uma subida, antes de ele juntar.
+ * O resultado vai como comentário no pull request do Azure DevOps e fica aqui
+ * para a tela.
+ */
+export interface PromotionReview {
+  /** Uma revisão mais nova substitui esta. */
+  runId: string;
+  status: 'running' | 'done' | 'failed';
+  startedAt: string;
+  finishedAt?: string;
+  /** O que a IA está lendo agora. */
+  progress?: string;
+  verdict?: AiReviewVerdict;
+  summary?: string;
+  findings: AiReviewFinding[];
+  /** Os arquivos que mudaram, por repositório. */
+  changedFiles?: number;
+  credits?: number;
+  model?: string;
+  problem?: FixProblem;
+  /** O que o Git, o Azure ou a IA disseram, quando não deu. */
+  detail?: string;
+  /** Os comentários escritos no Azure, um por pull request. */
+  threads?: Array<{ repository: string; pullRequestId: number; threadId: number }>;
+  /** A pessoa mandou subir mesmo com o que a revisão achou. */
+  overriddenAt?: string;
+}
 
 export type ClientValidation = 'not-sent' | 'waiting' | 'approved' | 'rejected';
 
@@ -92,6 +137,8 @@ export interface Promotion {
   runIds?: string[];
   /** O que deu errado, nas palavras do Azure, para a tela e o diagnóstico. */
   problem?: string;
+  /** A revisão da IA do pull request desta subida. */
+  aiReview?: PromotionReview;
 }
 
 export type DocumentKind = 'test-script' | 'client-message' | 'database-package';
@@ -631,8 +678,16 @@ export interface ReleaseConsent {
 }
 
 export type ReleaseStatus =
+  /** Marcada para uma hora; a branch de release ainda não foi montada. */
   | 'scheduled'
   | 'preparing'
+  /**
+   * Agendada e pronta: a branch de release foi montada e o pull request está
+   * aberto, sem juntar sozinho. Na hora marcada, o app liga o "juntar sozinho".
+   */
+  | 'armed'
+  /** A hora marcada passou com o app fechado (ou o computador dormindo): nada subiu, a pessoa decide. */
+  | 'missed'
   /** Um commit de uma tarefa não entra limpo sobre produção: a pessoa decide. */
   | 'conflict'
   | 'pr-open'
@@ -679,6 +734,142 @@ export interface Release {
   /** O que deu errado, nas palavras do Git ou do Azure. */
   problem?: string;
   updatedAt?: string;
+  /** A execução do agendador no Azure DevOps que espera a hora e sobe, quando a Subida está agendada por ele. */
+  scheduler?: ReleaseSchedulerRun;
+  /** Subiu num dia congelado: o motivo, e quem decidiu. */
+  freezeOverride?: { reason: string; by: string; at: string };
+  /** Como produção ficou depois da Subida, pelo que a AWS diz (alarmes e logs). */
+  health?: ReleaseHealth;
+}
+
+export interface ReleaseSchedulerRun {
+  project: string;
+  pipelineId: number;
+  runId: number;
+  url: string;
+  /** As pipelines que ele vai rodar, na ordem do plano: o índice volta nas etiquetas da execução. */
+  pipelines: string[];
+}
+
+/* ------------------------------------------- a saúde de produção depois da Subida */
+
+/** Como produção está: tudo bem, algo para olhar, ou algo ruim. */
+export type HealthVerdict = 'ok' | 'attention' | 'bad';
+
+/** A conferida da saúde: acompanhando a janela, terminada, ou sem como conferir (a AWS não está conectada). */
+export type HealthStatus = 'watching' | 'done' | 'unavailable';
+
+/** Um alarme do CloudWatch em alarme. */
+export interface HealthAlarm {
+  name: string;
+  /** O motivo, nas palavras do CloudWatch. */
+  reason?: string;
+  /** Desde quando está em alarme. */
+  since?: string;
+}
+
+/** Os erros de um grupo de logs desde a Subida. */
+export interface HealthLogErrors {
+  group: string;
+  count: number;
+  /** Algumas linhas de exemplo, cortadas. */
+  samples: string[];
+  /** Há mais erros do que os contados (a conferida parou de contar). */
+  more?: boolean;
+}
+
+/** A saúde de produção numa janela depois de a Subida ficar no ar. */
+export interface ReleaseHealth {
+  status: HealthStatus;
+  /** Quando a Subida ficou no ar: os erros e alarmes contam a partir daqui. */
+  startedAt: string;
+  endsAt: string;
+  minutes: number;
+  /** A última conferida que deu certo. */
+  checkedAt?: string;
+  checks: number;
+  /** Como está agora, pela última conferida. */
+  verdict?: HealthVerdict;
+  /** O pior que se viu na janela. */
+  worst?: HealthVerdict;
+  /** Quantos alarmes estão sendo olhados. */
+  alarmsWatched?: number;
+  /** Os alarmes em alarme na última conferida. */
+  firing: HealthAlarm[];
+  /** Os alarmes que entraram em alarme depois da Subida, mesmo que já tenham voltado. */
+  firedAfter: string[];
+  /** Os erros nos logs desde a Subida. */
+  errors: HealthLogErrors[];
+  /** Por que a última conferida não deu, nas palavras da AWS. */
+  problem?: string;
+  /** Quando a pessoa foi avisada de que algo está ruim. */
+  warnedAt?: string;
+}
+
+/* ------------------------------------------------------ histórico e auditoria */
+
+/** O que um registro do histórico conta. */
+export type AuditKind =
+  /** A subida de uma tarefa para Desenvolvimento ou Homologação mudou. */
+  | 'promotion'
+  /** Uma Subida para produção mudou. */
+  | 'release'
+  /** O de acordo para produção foi registrado ou trocado. */
+  | 'consent'
+  /** O cliente aprovou ou reprovou o teste em homologação. */
+  | 'client-validation';
+
+/**
+ * Quem fez acontecer: a própria pessoa (um clique), o horário que ela marcou, o
+ * Azure (um pull request juntado, uma pipeline que terminou) ou, nos registros
+ * de antes do histórico existir, o que as tarefas já diziam.
+ */
+export type AuditHow = 'person' | 'schedule' | 'azure' | 'recovered';
+
+/** Uma aprovação, como estava no momento do registro. */
+export interface AuditApproval {
+  kind: 'client' | 'developer' | 'client-validation' | 'pull-request';
+  /** Quem aprovou: o cliente, o dev que autorizou, ou as regras do repositório. */
+  by: string;
+  at?: string;
+  /** O começo da evidência (a conversa do Teams, o motivo). */
+  evidence?: string;
+  taskId?: string;
+}
+
+/** Uma tarefa num registro, com o título de quando aconteceu: a tarefa pode sumir depois. */
+export interface AuditTask {
+  id: string;
+  title: string;
+  cardId?: number;
+}
+
+/**
+ * Um registro do histórico: quem subiu o quê, para onde, quando e com qual
+ * aprovação. Só é acrescentado, nunca mudado.
+ */
+export interface AuditEntry {
+  id: string;
+  at: string;
+  kind: AuditKind;
+  environment: EnvironmentId;
+  /** O estado novo: de uma subida (`PromotionStatus`), de uma Subida (`ReleaseStatus`), ou `approved`/`rejected`/`recorded`. */
+  status: string;
+  /** O estado de antes, quando havia um. */
+  from?: string;
+  how: AuditHow;
+  /** A conta da pessoa no Azure, quando conectada. Ausente: quem usa este computador. */
+  by?: string;
+  systemId?: string;
+  tasks: AuditTask[];
+  /** O nome da Subida ("release/2026-11-30-1400"). */
+  release?: string;
+  repositories?: string[];
+  approvals?: AuditApproval[];
+  /** Os pull requests e as execuções de pipeline. */
+  links?: Array<{ label: string; url: string }>;
+  /** O que deu errado, nas palavras do Azure ou do Git. */
+  problem?: string;
 }
 
 /* --------------------------------------------------------- segundo cérebro */
@@ -1096,6 +1287,31 @@ export interface Settings {
   speechVoice: string;
   /** A Conversa: as perguntas lidas em voz alta, e a resposta enviada sozinha quando a pessoa para de falar. */
   conversation: { readAloud: boolean; sendAlone: boolean };
+  /** Os dias em que nada sobe para produção, nem agendado. */
+  releaseFreeze: ReleaseFreeze;
+  /** O agendador no Azure DevOps: a pipeline que espera a hora marcada e sobe, sem o app aberto. */
+  releaseScheduler: ReleaseSchedulerSettings;
+}
+
+/** O congelamento de produção, nos dias de Brasília. */
+export interface ReleaseFreeze {
+  /** Dias da semana congelados: 0 é domingo, 5 é sexta. */
+  weekdays: number[];
+  /** Os últimos dias de cada mês, congelados (0 desliga). */
+  monthEndDays: number;
+  /** Datas congeladas, "AAAA-MM-DD": feriados, viradas, datas do cliente. */
+  dates: string[];
+}
+
+export interface ReleaseSchedulerSettings {
+  /** Ligado: a Subida agendada sobe pelo Azure DevOps, com o app fechado. Desligado: pelo app, que precisa estar aberto. */
+  enabled: boolean;
+  /** O projeto onde fica a pipeline "mharness-agendador"; vazio usa o projeto do primeiro repositório da Subida. */
+  project: string;
+  /** O pool de agentes do passo que sobe; vazio usa os agentes da Microsoft (ubuntu-latest). */
+  pool: string;
+  /** Quanto tempo, depois da hora, o agendador espera o pull request ser aprovado e entrar. */
+  mergeWaitMinutes: number;
 }
 
 /* ------------------------------------------------------------- IA local */

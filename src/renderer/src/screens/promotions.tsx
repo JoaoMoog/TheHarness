@@ -3,13 +3,15 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { ENVIRONMENT_ORDER } from '@shared/domain';
 import type { EnvironmentId, PromotionStatus, Release, ReleaseStatus, Task } from '@shared/domain';
-import { RELEASE_CANCELABLE, releaseCandidates, releaseCounts } from '@shared/rules/release';
+import { RELEASE_CANCELABLE, RELEASE_RESCHEDULABLE, releaseCandidates, releaseCounts } from '@shared/rules/release';
+import { freezeReason } from '@shared/rules/freeze';
 import { dayAndTime } from '@shared/format/dates';
 import { upcomingPromotions } from '@shared/rules/overview';
 import { nextAction, routeOptionsOf } from '@shared/rules/route';
 import { taskRoute } from '@shared/routes';
 import { Button, Code, Disclosure, EmptyNote, Panel, PanelHeader, Pill, ScreenHeader } from '@/components/kit';
 import { Checkbox } from '@/components/ui/checkbox';
+import { ReleaseHealthView } from '@/components/release-health';
 import type { Tone } from '@/components/kit';
 import { useApp, useSystemFilter } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
@@ -19,6 +21,8 @@ import { Table, TableBody, TableHeader, TableRow } from '@/components/ui/table';
 const STATUS_TONE: Record<PromotionStatus, Tone> = {
   'not-started': 'neutral',
   scheduled: 'neutral',
+  reviewing: 'info',
+  'review-blocked': 'danger',
   'pr-open': 'warn',
   'waiting-pipeline': 'warn',
   'pipeline-running': 'info',
@@ -53,9 +57,16 @@ function Cell({ task, environment, now }: { task: Task; environment: Environment
         ]
       : null;
 
+  // O que a revisão da IA disse, enquanto o pull request está aberto.
+  const review =
+    promotion.aiReview?.status === 'done' && promotion.aiReview.verdict && (promotion.status === 'pr-open' || promotion.status === 'review-blocked')
+      ? `${t.prReview.commentTitle}: ${t.prReview.verdict[promotion.aiReview.verdict].toLowerCase()}`
+      : null;
+
   return (
     <span className="flex flex-col items-start gap-1">
       <Pill tone={STATUS_TONE[promotion.status]}>{t.promotionStatus[promotion.status]}</Pill>
+      {review ? <span className="text-caption text-muted-foreground">{review}</span> : null}
       {client ? <span className="text-caption text-muted-foreground">{client}</span> : null}
     </span>
   );
@@ -164,6 +175,8 @@ function Board(): ReactNode {
 const RELEASE_TONE: Record<ReleaseStatus, Tone> = {
   scheduled: 'neutral',
   preparing: 'info',
+  armed: 'info',
+  missed: 'warn',
   conflict: 'danger',
   'pr-open': 'warn',
   'waiting-pipeline': 'warn',
@@ -239,20 +252,40 @@ function ReleaseCandidates(): ReactNode {
 }
 
 function ReleaseItem({ release }: { release: Release }): ReactNode {
-  const { api, snapshot, now, notify } = useApp();
+  const { api, snapshot, now, notify, open } = useApp();
   const r = t.release;
   const counts = releaseCounts(release);
   const titles = release.taskIds.map((id) => snapshot.tasks.find((task) => task.id === id)?.title ?? id);
   const leftOut = release.branches.flatMap((branch) => branch.leftOut.map((commit) => ({ ...commit, repository: branch.repository })));
+  const frozenNow = freezeReason(now, snapshot.settings.releaseFreeze) !== null;
   return (
     <li className="flex flex-col gap-2 px-5 py-3.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <Code>{release.name}</Code>
         <Pill tone={RELEASE_TONE[release.status]}>{r.status[release.status]}</Pill>
-        {release.status === 'scheduled' && release.scheduledFor ? (
+        {(release.status === 'scheduled' || release.status === 'armed' || release.status === 'missed') && release.scheduledFor ? (
           <span className="text-sm text-muted-foreground">{r.scheduledFor(dayAndTime(release.scheduledFor, now).toLowerCase())}</span>
         ) : null}
         <span className="flex-1" />
+        {RELEASE_RESCHEDULABLE.includes(release.status) ? (
+          <>
+            <Button size="sm" variant="secondary" onClick={() => open({ kind: 'reschedule-release', releaseId: release.id })}>
+              {r.reschedule}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              // Hoje congelado: subir agora não vale; "Mudar horário" pede o motivo.
+              disabled={frozenNow}
+              onClick={async () => {
+                await api.rescheduleRelease({ releaseId: release.id });
+                notify(r.wentNow);
+              }}
+            >
+              {r.goNow}
+            </Button>
+          </>
+        ) : null}
         {RELEASE_CANCELABLE.includes(release.status) ? (
           <Button
             size="sm"
@@ -267,12 +300,15 @@ function ReleaseItem({ release }: { release: Release }): ReactNode {
         ) : null}
       </div>
       <p className="text-sm">{titles.join(' · ')}</p>
+      {release.status === 'armed' ? <p className="text-sm text-muted-foreground">{release.scheduler ? r.armedOnAzure : r.armedHint}</p> : null}
+      {release.freezeOverride ? <p className="text-sm text-muted-foreground">{r.frozenOverride(release.freezeOverride.reason)}</p> : null}
       {release.branches.length > 0 ? (
         <p className="text-sm text-muted-foreground">
           {r.picked(counts.picked)}. {counts.leftOut > 0 ? `${r.leftOut(counts.leftOut)}.` : r.nothingLeftOut}
         </p>
       ) : null}
       {release.problem ? <p className="text-sm text-destructive">{release.problem}</p> : null}
+      {release.health ? <ReleaseHealthView health={release.health} /> : null}
       {release.branches.some((branch) => branch.pullRequest) ? (
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {release.branches.flatMap((branch) =>
@@ -284,6 +320,13 @@ function ReleaseItem({ release }: { release: Release }): ReactNode {
               </li>,
             ] : [],
           )}
+          {release.scheduler ? (
+            <li>
+              <a href={release.scheduler.url} target="_blank" rel="noreferrer" className="underline">
+                {r.schedulerRun}
+              </a>
+            </li>
+          ) : null}
         </ul>
       ) : null}
       {counts.picked > 0 || leftOut.length > 0 ? (

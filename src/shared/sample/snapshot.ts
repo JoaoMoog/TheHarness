@@ -1,6 +1,7 @@
 import { ALL_FEATURES } from '../rules/features';
 import type { Snapshot } from '../api';
 import type {
+  AuditEntry,
   BrainEvent,
   BrainNote,
   BrainNoteFile,
@@ -15,6 +16,7 @@ import type {
   Task,
 } from '../domain';
 import { fileOf } from '../rules/brain-file';
+import { recoverAudit } from '../rules/audit';
 import { taskBranchName } from '../rules/naming';
 import { variablesOf } from '../rules/variables';
 import { fakeRemote } from './fake-services';
@@ -744,7 +746,29 @@ function buildTasks(now: Date): Task[] {
   });
 }
 
+/**
+ * O histórico de exemplo: para cada lugar onde uma tarefa está no ar, o pull
+ * request aberto pela pessoa e, um pouco depois, a pipeline que terminou.
+ */
+function sampleAudit(snapshot: Snapshot): AuditEntry[] {
+  const person = 'voce@empresa.com.br';
+  return recoverAudit(snapshot).flatMap((landed): AuditEntry[] => {
+    const opened = new Date(new Date(landed.at).getTime() - 40 * 60_000).toISOString();
+    const pr = 9600 + Math.abs([...landed.id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 300);
+    const links = [{ label: `PR ${pr} · ${landed.repositories?.[0] ?? ''}`, url: `https://dev.azure.com/empresa/_git/pr/${pr}` }];
+    return [
+      { ...landed, id: `${landed.id}-live`, how: 'azure', from: 'pipeline-running', links },
+      { ...landed, id: `${landed.id}-pr`, at: opened, status: 'pr-open', from: 'not-started', how: 'person', by: person, links, approvals: undefined },
+    ];
+  });
+}
+
 export function buildSampleSnapshot(now: Date): Snapshot {
+  const snapshot = buildSampleSnapshotWithoutAudit(now);
+  return { ...snapshot, audit: sampleAudit(snapshot) };
+}
+
+function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
   const done = (ids: string[]): Record<string, StageRunState> =>
     Object.fromEntries(ids.map((id): [string, StageRunState] => [id, 'done']));
 
@@ -829,6 +853,7 @@ export function buildSampleSnapshot(now: Date): Snapshot {
       pipeline('approver-web', APPROVER, 'Approver'),
     ],
     releases: [],
+    audit: [],
     runs: [
       {
         id: 'run-5',
@@ -977,6 +1002,8 @@ export function buildSampleSnapshot(now: Date): Snapshot {
       localAi: { search: true, gardener: true, voice: true },
       speechVoice: '',
       conversation: { readAloud: true, sendAlone: true },
+      releaseFreeze: { weekdays: [], monthEndDays: 0, dates: [] },
+      releaseScheduler: { enabled: true, project: '', pool: '', mergeWaitMinutes: 60 },
     },
     variables: variablesOf(
       {

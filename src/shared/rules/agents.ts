@@ -103,6 +103,19 @@ export function activityOf(snapshot: Pick<Snapshot, 'tasks' | 'agentActivity'> &
         outcome: fix.status === 'done' ? 'ok' : 'attention',
       });
     }
+    // O revisor de código: a revisão da IA do pull request de cada subida.
+    for (const promotion of Object.values(task.promotions)) {
+      const review = promotion.aiReview;
+      if (!review?.finishedAt || review.status !== 'done' || !review.verdict) continue;
+      out.push({
+        id: `${review.runId}-act`,
+        agentId: 'code-reviewer',
+        at: review.finishedAt,
+        taskId: task.id,
+        summary: t.agents.did.reviewed(task.title, t.prReview.verdict[review.verdict]),
+        outcome: review.verdict === 'approve' ? 'ok' : 'attention',
+      });
+    }
     return out;
   });
   // O revisor de subida: o que ele separou para produção, e o que deixou de fora.

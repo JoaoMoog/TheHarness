@@ -19,6 +19,7 @@ import { createAzCli, findAz, runAz } from './az';
 import type { Runner } from './az';
 import { createAzureService } from './azure';
 import { createBedrockService } from './bedrock';
+import { createCloudWatchService } from './cloudwatch';
 import { createCopilotService } from './copilot';
 import type { CopilotService } from './copilot';
 import { createHttp } from './http';
@@ -225,7 +226,30 @@ export function createServices(secrets: Secrets | null): Services {
     note,
   });
 
+  /** Se a AWS está conectada no app (pelo Bedrock). */
+  const awsConnected = (): boolean => {
+    try {
+      return data().getSnapshot().connections.some((each) => each.id === 'bedrock' && each.status === 'connected');
+    } catch {
+      return false;
+    }
+  };
+
   return {
+    // A saúde de produção depois da Subida: os alarmes e os logs, com a mesma entrada na AWS (na SAUDE_REGIAO, se for outra).
+    health: createCloudWatchService({
+      settings: () => ({
+        region: variable('SAUDE_REGIAO') ?? variable('AWS_REGION') ?? 'us-east-1',
+        profile: variable('AWS_PROFILE'),
+        accessKeyId: secrets?.get('AWS_ACCESS_KEY_ID'),
+        secretAccessKey: secrets?.get('AWS_SECRET_ACCESS_KEY'),
+        sessionToken: secrets?.get('AWS_SESSION_TOKEN'),
+        bedrockKeyOnly: Boolean(secrets?.get('AWS_BEARER_TOKEN_BEDROCK')),
+      }),
+      connected: awsConnected,
+      fetch: fetchHere as typeof fetch,
+      note: (what, detail) => note(what, detail),
+    }),
     azure: createAzureService({
       http,
       az: () => {

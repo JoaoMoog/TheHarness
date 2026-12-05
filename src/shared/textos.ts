@@ -1,5 +1,7 @@
 import type {
   AgentId,
+  AiReviewSeverity,
+  AiReviewVerdict,
   ChangeRefusal,
   CloneProblem,
   ConnectionId,
@@ -37,6 +39,10 @@ import type { MicProblem } from './rules/voice';
 
 const plural = (count: number, one: string, many: string): string => (count === 1 ? one : many);
 
+/** "02/12/2026 20:00 (horário de Brasília)": para textos que saem do app, como a descrição de um pull request. */
+const brasilia = (iso: string): string =>
+  `${new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)).replace(',', '')} (horário de Brasília)`;
+
 /** 2,5 e 12: no máximo uma casa decimal, do jeito brasileiro. */
 const decimal = (value: number): string => value.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 
@@ -67,6 +73,7 @@ export const t = {
     tasks: 'Tarefas',
     inbox: 'Caixa de entrada',
     promotions: 'Subidas',
+    environments: 'Ambientes',
     pipelines: 'Pipelines',
     agents: 'Agentes',
     brain: 'Cérebro',
@@ -136,6 +143,8 @@ export const t = {
     reviewOutdated: 'O código mudou depois da revisão',
     reviewChangesRequested: 'A revisão pediu ajustes',
     scheduled: (when: string) => `Subida marcada para ${when}`,
+    aiReviewing: 'A IA está revisando o pull request',
+    aiReviewBlocked: 'A revisão da IA segurou o pull request',
     prOpen: 'Pull Request aberto, esperando aprovação',
     waitingPipeline: 'Pull Request aprovado. Falta rodar a pipeline',
     pipelineRunning: 'Pipeline rodando',
@@ -151,6 +160,8 @@ export const t = {
   promotionStatus: {
     'not-started': 'Ainda não subiu',
     scheduled: 'Marcada',
+    reviewing: 'IA revisando',
+    'review-blocked': 'Segurado pela IA',
     'pr-open': 'PR aberto',
     'waiting-pipeline': 'Falta rodar a pipeline',
     'pipeline-running': 'Pipeline rodando',
@@ -574,6 +585,8 @@ export const t = {
     },
     whatHappens: 'O que vai acontecer',
     pullRequests: (count: number) => plural(count, 'Abro 1 Pull Request:', `Abro ${count} Pull Requests:`),
+    aiReview: (holds: boolean) =>
+      `Antes de juntar, a IA revisa o que eles mudam e comenta no pull request.${holds ? ' Se ela achar um problema sério, o pull request espera você decidir.' : ''}`,
     cardUpdate: 'Atualizo o card com este comentário:',
     cardComment: (environment: string) =>
       `Subida para ${environment} solicitada. Assim que o Pull Request for aprovado, a publicação é feita e eu aviso por aqui.`,
@@ -645,6 +658,94 @@ export const t = {
     clientRejected: 'Cliente reprovou',
   },
 
+  /** O painel de ambientes e o histórico das subidas. */
+  environments: {
+    title: 'Ambientes',
+    intro: 'O que está em cada ambiente, lado a lado, e quem subiu o quê, quando e com qual aprovação.',
+    side: 'Lado a lado',
+    noSystem: 'Sem sistema',
+    empty: 'Nenhum sistema configurado ainda. Configure os sistemas em Conexões para ver os ambientes aqui.',
+    lastLanding: (when: string) => `Última subida ${when}`,
+    neverLanded: 'Nada subiu ainda',
+    branch: 'Branch',
+    noBranch: 'sem branch definida',
+    live: (count: number) => plural(count, '1 tarefa no ar', `${count} tarefas no ar`),
+    nothingLive: 'Nenhuma tarefa no ar aqui.',
+    moving: 'Subindo agora',
+    waiting: (count: number, from: string) => plural(count, `1 tarefa no ar em ${from} esperando`, `${count} tarefas no ar em ${from} esperando`),
+    more: (count: number) => plural(count, 'e mais 1', `e mais ${count}`),
+    run: { running: 'Pipeline rodando', succeeded: 'Última pipeline ok', failed: 'Última pipeline falhou' } as const,
+    since: (when: string) => `desde ${when}`,
+  },
+
+  /** O histórico e a auditoria das subidas. */
+  audit: {
+    title: 'Histórico e auditoria',
+    intro: 'Cada passo de uma subida fica registrado aqui e não muda depois: o pull request, a pipeline, o de acordo e a aprovação do cliente.',
+    empty: 'Nada foi registrado ainda.',
+    emptyFiltered: 'Nada no histórico com esses filtros.',
+    environment: 'Ambiente',
+    all: 'Todos',
+    outcomes: 'Só o que chegou',
+    everything: 'Todos os passos',
+    show: 'Mostrar',
+    search: 'Procurar no histórico',
+    searchPlaceholder: 'Tarefa, card, Subida ou quem aprovou',
+    export: 'Exportar CSV',
+    exported: 'Histórico exportado.',
+    more: (count: number) => plural(count, 'Ver mais 1', `Ver mais ${count}`),
+    you: 'Você',
+    how: {
+      person: (by: string) => by,
+      schedule: (by: string) => `Agendado por ${by}`,
+      azure: 'Azure DevOps',
+      recovered: 'Recuperado das tarefas',
+    },
+    what: {
+      promotion: {
+        scheduled: (where: string) => `Subida para ${where} agendada`,
+        'pr-open': (where: string) => `Pull request para ${where} aberto`,
+        reviewing: (where: string) => `Pull request para ${where} aberto, IA revisando`,
+        'review-blocked': (where: string) => `Subida para ${where} segurada pela revisão da IA`,
+        'waiting-pipeline': (where: string) => `Juntado em ${where}, falta a pipeline`,
+        'pipeline-running': (where: string) => `Pipeline de ${where} começou`,
+        'pipeline-failed': (where: string) => `Pipeline de ${where} falhou`,
+        live: (where: string) => `No ar em ${where}`,
+        'not-started': (where: string) => `Subida para ${where} desfeita`,
+      } as Record<string, (where: string) => string>,
+      release: {
+        scheduled: 'Subida para produção agendada',
+        preparing: 'Montando a branch de release',
+        conflict: 'Conflito ao montar a release',
+        'pr-open': 'Pull request para produção aberto',
+        'waiting-pipeline': 'Juntado em produção, falta a pipeline',
+        'pipeline-running': 'Pipeline de produção começou',
+        'pipeline-failed': 'Pipeline de produção falhou',
+        live: 'No ar em produção',
+        failed: 'Subida para produção não foi adiante',
+        canceled: 'Subida para produção cancelada',
+        // Da Subida agendada (PR #13): o pull request já aberto esperando a hora, e a hora perdida com o app fechado.
+        armed: 'Subida para produção pronta, esperando a hora',
+        missed: 'Subida para produção perdeu a hora marcada',
+      } as Record<string, string>,
+      consent: 'De acordo para produção registrado',
+      clientApproved: 'Cliente aprovou em homologação',
+      clientRejected: 'Cliente reprovou em homologação',
+      other: (status: string, where: string) => `${where}: ${status}`,
+    },
+    approval: {
+      client: (by: string) => `De acordo do cliente: ${by}`,
+      developer: (by: string) => `Autorizado por ${by}`,
+      'client-validation': (by: string) => (by ? `Cliente aprovou o teste (${by})` : 'Cliente aprovou o teste'),
+      'pull-request': 'Pull request aprovado pelas regras do repositório',
+    },
+    approvals: 'Aprovação',
+    noApproval: 'Sem aprovação registrada',
+    by: 'Quem',
+    csvHeader: ['Quando', 'Ambiente', 'O que', 'Tarefas', 'Subida', 'Repositórios', 'Quem', 'Aprovação', 'Links', 'Problema'],
+    fileName: (day: string) => `mharness-historico-${day}.csv`,
+  },
+
   /** A Subida para produção, na tela Subidas e na tarefa. */
   release: {
     title: 'Subida para produção',
@@ -664,6 +765,8 @@ export const t = {
     status: {
       scheduled: 'Agendada',
       preparing: 'Montando a branch',
+      armed: 'Pronta, esperando a hora',
+      missed: 'Passou da hora',
       conflict: 'Conflito',
       'pr-open': 'Pull request aberto',
       'waiting-pipeline': 'Esperando a pipeline',
@@ -682,6 +785,62 @@ export const t = {
     pullRequest: (repository: string) => `Pull request em ${repository}`,
     cancel: 'Cancelar Subida',
     canceled: 'Subida cancelada.',
+    reschedule: 'Mudar horário',
+    goNow: 'Subir agora',
+    wentNow: 'Subida liberada: o pull request junta assim que for aprovado.',
+    armedHint: 'A branch está montada e o pull request está aberto, sem juntar sozinho. Quem aprova pode aprovar antes; na hora marcada o mharness libera, e a pipeline publica.',
+    armedOnAzure: 'A branch está montada e o pull request está aberto, sem juntar sozinho. Na hora marcada, o agendador no Azure DevOps libera o pull request e roda a pipeline de produção, com o mharness aberto ou não.',
+    schedulerRun: 'Execução do agendador',
+    keepOpen: 'Deixe o mharness aberto (pode ficar ao lado do relógio) e o computador ligado na hora marcada.',
+    onAzure: 'Na hora, quem sobe é o agendador no Azure DevOps: não precisa deixar o mharness aberto.',
+    frozenOverride: (reason: string) => `Num dia congelado. Motivo: ${reason}`,
+    freeze: {
+      title: (reason: string) => `Produção está congelada: ${reason}.`,
+      weekday: (day: string) => `${day} é dia de congelamento`,
+      date: (day: string) => `${day} está na lista de datas congeladas`,
+      monthEnd: (days: number) => (days === 1 ? 'é o último dia do mês' : `são os últimos ${days} dias do mês`),
+      override: 'Motivo para subir mesmo assim',
+      overrideHint: 'Por exemplo: correção urgente combinada com o gestor. Vai na descrição do pull request.',
+    },
+    weekdays: ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'],
+    weekdaysShort: ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'],
+    rules: {
+      title: 'Subidas para produção',
+      hint: 'Quando nada sobe para produção, e quem sobe na hora marcada.',
+      freezeTitle: 'Congelamento',
+      freezeHint: 'Nestes dias (de Brasília), nada sobe para produção nem é agendado, a não ser com um motivo escrito.',
+      weekdays: 'Dias da semana',
+      monthEnd: 'Fim de mês',
+      monthEndHint: 'Os últimos dias de cada mês, congelados. 0 desliga.',
+      dates: 'Datas congeladas',
+      datesHint: 'Feriados, viradas, datas do cliente.',
+      addDate: 'Acrescentar',
+      removeDate: (day: string) => `Tirar ${day}`,
+      holidays: (year: number) => `Feriados nacionais de ${year}`,
+      noDates: 'Nenhuma data.',
+      schedulerTitle: 'Agendador no Azure DevOps',
+      schedulerHint:
+        'Ligado, a Subida agendada é entregue a uma pipeline "mharness-agendador" no Azure DevOps: ela espera a hora sem ocupar agente, libera o pull request e roda a pipeline de produção, com o mharness fechado. Desligado, quem sobe é o mharness, que precisa estar aberto.',
+      project: 'Projeto do agendador',
+      projectHint: 'Vazio usa o projeto do repositório da Subida.',
+      pool: 'Pool de agentes',
+      poolHint: 'Vazio usa os agentes da Microsoft (ubuntu-latest). O agente precisa de Node 18 ou mais novo.',
+      mergeWait: 'Espera pela aprovação (minutos)',
+      mergeWaitHint: 'Depois da hora, quanto tempo o agendador espera o pull request entrar antes de deixar com o mharness.',
+      needs: 'O que o agendador precisa no Azure DevOps',
+      needsList: [
+        'Na primeira Subida agendada, o mharness cria o repositório e a pipeline "mharness-agendador" no projeto: quem está conectado precisa poder criar os dois.',
+        'A identidade de build do projeto (Build Service) precisa de "Contribuir com pull requests" nos repositórios e "Enfileirar builds" nas pipelines de produção.',
+        'Se o agendador ficar num projeto e os repositórios em outro, desligue "Limitar o escopo de autorização de trabalho ao projeto atual" nas configurações de pipelines do projeto do agendador.',
+        'Na primeira execução, o Azure pode pedir para autorizar a pipeline a usar o pool de agentes: é um clique em Permitir.',
+      ],
+      saved: 'Guardado.',
+    },
+    rescheduleDialog: {
+      title: 'Mudar o horário da Subida',
+      save: 'Salvar horário',
+      saved: (when: string) => `Subida remarcada para ${when}.`,
+    },
     dialog: {
       title: 'Montar Subida para produção',
       tasks: 'Tarefas',
@@ -695,6 +854,16 @@ export const t = {
       branch: 'Branch',
       confirmNow: 'Montar agora',
       confirmLater: 'Agendar Subida',
+      laterSteps: [
+        'Monto a branch de release agora: se algum commit não entrar limpo, você fica sabendo já, não na hora.',
+        'Abro o pull request para produção agora, sem juntar sozinho, para quem aprova aprovar com calma.',
+        'Na hora marcada, libero o pull request; ele junta (se já estiver aprovado) e a pipeline publica em produção.',
+        'Se a hora passar de 30 minutos sem a Subida começar, nada sobe: eu aviso e você decide.',
+      ],
+      timeZone: 'Horário de Brasília',
+      otherZone: (zone: string) => `Este computador está em outro fuso (${zone}). A hora acima é a de Brasília.`,
+      past: 'Escolha uma hora que ainda não passou.',
+      tooFar: (days: number) => `Dá para agendar até ${days} dias à frente.`,
       started: 'Montando a Subida. Acompanhe aqui.',
       scheduled: (when: string) => `Subida marcada para ${when}.`,
     },
@@ -739,6 +908,7 @@ export const t = {
       release: (name: string, picked: number, leftOut: number) =>
         `Montou ${name} só com os commits das tarefas (${plural(picked, '1 commit', `${picked} commits`)})${leftOut > 0 ? `; ${plural(leftOut, '1 de outra tarefa ficou', `${leftOut} de outras tarefas ficaram`)} de fora` : ''}.`,
       releaseConflict: (name: string) => `Parou ${name}: um commit não entra limpo sobre produção.`,
+      reviewed: (title: string, verdict: string) => `Revisou o pull request de “${title}”: ${verdict.toLowerCase()}.`,
     },
     names: {
       organizer: 'Organizador',
@@ -1103,6 +1273,53 @@ export const t = {
     } satisfies Record<ConnectionId, string>,
   },
 
+  /** A saúde de produção depois de uma Subida: os alarmes e os logs da AWS. */
+  health: {
+    title: 'Saúde de produção',
+    verdict: {
+      watching: 'Conferindo a saúde',
+      ok: 'Produção saudável',
+      attention: 'Produção pede atenção',
+      bad: 'Produção com problema',
+      unavailable: 'Saúde não conferida',
+    },
+    watching: (minutes: number, until: string) => `Olhando os alarmes e os logs da AWS por ${minutes} min depois da Subida, até ${until}.`,
+    finished: (minutes: number) => `Conferida nos ${minutes} min depois da Subida.`,
+    unavailable: 'A AWS não está conectada, então a saúde de produção não foi conferida. Conecte o Bedrock em Conexões com chaves de acesso ou um perfil (a chave só do Bedrock não serve).',
+    firstCheck: 'A primeira conferida sai em instantes.',
+    checked: (when: string, checks: number) => `Última conferida às ${when} (${plural(checks, '1 conferida', `${checks} conferidas`)}).`,
+    alarms: (watched: number) => plural(watched, '1 alarme olhado', `${watched} alarmes olhados`),
+    noAlarms: 'Nenhum alarme encontrado com o prefixo de SAUDE_ALARMES.',
+    noneFiring: 'nenhum em alarme',
+    firing: (name: string) => `${name} em alarme`,
+    firingBefore: 'já estava em alarme antes da Subida',
+    firedAfter: (names: string[]) => `Dispararam depois da Subida: ${names.join(', ')}.`,
+    errors: (count: number, group: string, more: boolean) => `${plural(count, '1 erro', `${count}${more ? '+' : ''} erros`)} em ${group}`,
+    noErrors: 'Nenhum erro nos logs desde a Subida.',
+    noLogs: 'Nenhum grupo de logs para olhar. Diga quais em Ajustes › Administração (SAUDE_LOGS).',
+    problem: (said: string) => `A última conferida não deu: ${said}`,
+    seeErrors: 'Ver os erros',
+    reasonAlarm: (name: string) => `o alarme ${name} disparou`,
+    reasonErrors: (count: number, group: string, more: boolean) => `${count}${more ? '+' : ''} erros em ${group}`,
+    history: {
+      started: (name: string, minutes: number) => `${name} no ar: conferindo a saúde de produção por ${minutes} min.`,
+      unavailable: (name: string) => `${name} no ar, mas a AWS não está conectada para conferir a saúde de produção.`,
+      bad: (name: string, why: string) => `Produção com problema depois de ${name}: ${why}.`,
+      done: (name: string, worst: 'ok' | 'attention' | 'bad' | undefined, minutes: number) =>
+        worst === 'ok'
+          ? `Produção saudável nos ${minutes} min depois de ${name}.`
+          : worst === 'attention'
+            ? `Produção pediu atenção nos ${minutes} min depois de ${name}: veja em Subidas.`
+            : worst === 'bad'
+              ? `Produção teve problema nos ${minutes} min depois de ${name}: veja em Subidas.`
+              : `Não deu para conferir a saúde de produção depois de ${name}.`,
+    },
+    notice: {
+      title: 'Produção com problema',
+      body: (name: string, why: string) => `Depois de ${name}: ${why}.`,
+    },
+  },
+
   /** Ajustes › Administração: o que o app usa para se conectar, como um arquivo `.env`. */
   variables: {
     tab: 'Administração',
@@ -1127,6 +1344,7 @@ export const t = {
       AZURE_DEVOPS_PAT: 'Token pessoal do Azure DevOps',
       PASTA_REPOSITORIOS: 'Pasta dos repositórios',
       IA_PROVEDOR: 'Qual IA usar',
+      REVISAO_IA: 'Revisão da IA antes de subir',
       AWS_REGION: 'Região da AWS',
       AWS_PROFILE: 'Perfil da AWS',
       AWS_BEARER_TOKEN_BEDROCK: 'Chave do Bedrock',
@@ -1136,6 +1354,12 @@ export const t = {
       BEDROCK_MODELO: 'Modelo do Bedrock',
       POLLY_VOZ: 'Voz do Amazon Polly',
       POLLY_REGIAO: 'Região do Amazon Polly',
+      SAUDE_JANELA_MINUTOS: 'Saúde: minutos de conferida',
+      SAUDE_ALARMES: 'Saúde: alarmes do CloudWatch',
+      SAUDE_LOGS: 'Saúde: grupos de logs',
+      SAUDE_FILTRO_ERRO: 'Saúde: o que é erro',
+      SAUDE_LIMITE_ERROS: 'Saúde: limite de erros',
+      SAUDE_REGIAO: 'Saúde: região de produção',
       COPILOT_GITHUB_TOKEN: 'Token do GitHub para o Copilot',
       COPILOT_MOTOR: 'Motor do Copilot',
       COPILOT_MODELO: 'Modelo de IA',
@@ -1156,6 +1380,8 @@ export const t = {
       PASTA_REPOSITORIOS: 'Onde você clona os repositórios. Sem ela, o app procura nos lugares de costume.',
       IA_PROVEDOR:
         '"auto" usa a IA que estiver conectada (o Copilot primeiro); "copilot" ou "bedrock" fixam uma delas quando as duas estão conectadas.',
+      REVISAO_IA:
+        'Antes de um pull request de subida juntar, a IA lê o que ele muda e comenta no Azure DevOps. "bloquear" segura o pull request quando ela acha um problema sério (você decide se sobe mesmo assim); "avisar" só comenta; "desligada" não revisa.',
       AWS_REGION: 'A região do Bedrock da empresa, como us-east-1 ou sa-east-1.',
       AWS_PROFILE: 'Um perfil do AWS CLI (~/.aws/config), inclusive de login único. Vazio: as variáveis do sistema ou o perfil padrão.',
       AWS_BEARER_TOKEN_BEDROCK: 'Uma chave de API do Bedrock. Vale antes do perfil e das chaves de acesso.',
@@ -1166,6 +1392,14 @@ export const t = {
       POLLY_VOZ:
         'A voz que lê as perguntas do check-in quando a AWS está conectada: Camila, Vitória ou Thiago. Usa a mesma entrada do Bedrock (as chaves de acesso ou o perfil; a chave só do Bedrock não serve).',
       POLLY_REGIAO: 'Só se o Polly da empresa estiver em outra região que a do Bedrock.',
+      SAUDE_JANELA_MINUTOS:
+        'Por quantos minutos, depois de uma Subida ficar no ar, o app olha os alarmes e os logs de produção na AWS. 0 desliga a conferida.',
+      SAUDE_ALARMES:
+        'O começo do nome dos alarmes de produção no CloudWatch, como prod-. Pode ter vários, separados por vírgula. Vazio: todos os alarmes da região.',
+      SAUDE_LOGS: 'Os grupos de logs de produção no CloudWatch Logs onde procurar erros, separados por vírgula.',
+      SAUDE_FILTRO_ERRO: 'O filtro do CloudWatch Logs que acha um erro. ?ERROR ?Exception pega uma linha com qualquer uma das palavras.',
+      SAUDE_LIMITE_ERROS: 'Mais erros do que isso nos logs, desde a Subida, é produção com problema. Menos é produção pedindo atenção.',
+      SAUDE_REGIAO: 'Só se produção estiver em outra região que a do Bedrock.',
       COPILOT_GITHUB_TOKEN: 'Só se o botão Conectar não conseguir entrar. Um token do GitHub com a permissão "Copilot Requests".',
       COPILOT_MOTOR: 'Só se a rede bloquear o download: o caminho de um motor do Copilot já instalado.',
       COPILOT_MODELO: 'Com "auto", o Copilot escolhe o modelo. "Testar IA" mostra os modelos que a consultoria liberou.',
@@ -1297,8 +1531,10 @@ export const t = {
     conflict: (task: string, repository: string, files: string[]) =>
       `Um commit de “${task}” não entra limpo sobre produção em ${repository}${files.length > 0 ? ` (${files.slice(0, 3).join(', ')}${files.length > 3 ? '…' : ''})` : ''}. Cancele e monte a Subida sem ela, ou resolva o conflito na branch da tarefa.`,
     prTitle: (name: string) => `Subida ${name} → Produção`,
-    prDescription: (titles: string[], leftOut: number) =>
+    prDescription: (titles: string[], leftOut: number, scheduledFor?: string, freezeOverride?: { reason: string; by: string }) =>
       [
+        ...(freezeOverride ? [`**Sobe num dia congelado.** Motivo${freezeOverride.by ? ` (${freezeOverride.by})` : ''}: ${freezeOverride.reason}`, ''] : []),
+        ...(scheduledFor ? [`**Agendada para ${brasilia(scheduledFor)}.** Pode aprovar antes; o mharness libera o "juntar sozinho" na hora marcada. Não complete à mão antes disso.`, ''] : []),
         'Leva para produção só os commits destas tarefas:',
         ...titles.map((title) => `- ${title}`),
         '',
@@ -1315,7 +1551,25 @@ export const t = {
       prOpen: (name: string) => `Subida ${name}: pull request para produção aberto; ele junta sozinho quando aprovado.`,
       failed: (name: string) => `A Subida ${name} não foi adiante.`,
       canceled: (name: string) => `Subida ${name} cancelada.`,
+      armed: (name: string) => `Subida ${name} montada; o pull request para produção espera a hora marcada.`,
+      released: (name: string) => `Subida ${name}: chegou a hora; o pull request para produção junta sozinho quando aprovado.`,
+      missed: (name: string) => `A hora da Subida ${name} passou com o mharness fechado; nada subiu.`,
+      rescheduled: (name: string) => `Subida ${name} remarcada.`,
+      handedOver: (name: string) => `Subida ${name} entregue ao agendador no Azure DevOps: sobe na hora, com o mharness aberto ou não.`,
     },
+    missed: 'A hora marcada passou sem a Subida começar (o mharness fechado, o computador dormindo, ou o agendador sem agente livre). Nada subiu: suba agora, marque outra hora ou cancele.',
+    schedulerNoProject: 'Não sei em que projeto do Azure DevOps criar o agendador. Escolha um em Ajustes, em Subidas para produção.',
+    schedulerFailed: (detail: string) =>
+      `Não deu para entregar a Subida ao agendador no Azure DevOps (${detail}). Ela sobe pelo mharness, que precisa estar aberto na hora. Veja em Ajustes, em Subidas para produção, o que o agendador precisa.`,
+    schedulerStopped: 'O agendador no Azure DevOps parou antes de terminar. O mharness segue daqui: os pull requests juntam quando aprovados, e ele roda a pipeline.',
+    schedulerNotMerged: 'Na hora marcada, os pull requests ainda não tinham sido aprovados. O "juntar sozinho" ficou ligado: quando entrarem, o mharness roda a pipeline.',
+    headsUpTitle: 'Subida para produção daqui a pouco',
+    headsUp: (name: string, when: string) => `${name} sobe ${when}. Deixe o mharness aberto e o computador ligado.`,
+    missedTitle: 'Uma Subida para produção passou da hora',
+    quitTitle: 'Há uma Subida agendada',
+    quitMessage: (name: string, when: string) => `${name} está marcada para ${when}. Com o mharness fechado ela não sobe na hora (passados 30 minutos, fica esperando você decidir).`,
+    quitStay: 'Deixar aberto',
+    quitAnyway: 'Fechar mesmo assim',
   },
 
   /** A subida de uma tarefa pelos ambientes, no Azure de verdade. */
@@ -1339,6 +1593,57 @@ export const t = {
       abandoned: (environment: string) => `O pull request para ${environment} foi abandonado.`,
       clientApproved: 'O cliente aprovou em homologação.',
       clientRejected: 'O cliente pediu ajustes em homologação.',
+    },
+  },
+
+  /** A revisão da IA do pull request de uma subida, antes de ele juntar. */
+  prReview: {
+    title: 'Revisão da IA do pull request',
+    intro: 'Antes de juntar, a IA lê o que o pull request muda e comenta no Azure DevOps.',
+    commentTitle: 'Revisão da IA',
+    verdict: {
+      approve: 'Pode subir',
+      attention: 'Pontos de atenção',
+      blocking: 'Segura a subida',
+    } satisfies Record<AiReviewVerdict, string>,
+    severity: {
+      blocker: 'Bloqueia',
+      warning: 'Atenção',
+      suggestion: 'Sugestão',
+    } satisfies Record<AiReviewSeverity, string>,
+    findingsTitle: 'O que a IA achou',
+    noFindings: 'Nada a apontar.',
+    commentFooter: (environment: string, model: string | undefined, holds: boolean) =>
+      `Revisado pelo mharness${model ? ` (${model})` : ''} antes da subida para ${environment}. ${
+        holds ? 'O pull request não junta sozinho até alguém decidir.' : 'O pull request junta sozinho quando as regras do repositório deixarem.'
+      } A IA pode errar: confira antes de aprovar.`,
+    overrideComment: (who: string) => `${who} decidiu subir mesmo assim. O pull request vai juntar sozinho quando as regras do repositório deixarem.`,
+    who: 'O desenvolvedor da tarefa',
+    to: (environment: string) => `Subida para ${environment}`,
+    running: 'A IA está lendo a mudança…',
+    preparing: 'Trazendo as branches do servidor…',
+    files: (count: number) => plural(count, '1 arquivo mudou', `${count} arquivos mudaram`),
+    counts: (blockers: number, warnings: number, suggestions: number) =>
+      [blockers > 0 ? plural(blockers, '1 bloqueia', `${blockers} bloqueiam`) : '', warnings > 0 ? plural(warnings, '1 de atenção', `${warnings} de atenção`) : '', suggestions > 0 ? plural(suggestions, '1 sugestão', `${suggestions} sugestões`) : '']
+        .filter(Boolean)
+        .join(' · '),
+    held: 'O pull request está aberto, mas não junta sozinho. Corrija na branch da tarefa e peça a revisão de novo, ou suba mesmo assim.',
+    overridden: 'Você mandou subir mesmo assim.',
+    failed: 'A revisão não rodou; o pull request segue sem ela.',
+    stopped: 'A revisão parou antes de terminar.',
+    replaced: 'Esta revisão foi substituída por uma mais nova, logo abaixo.',
+    goAnyway: 'Subir mesmo assim',
+    reviewAgain: 'Revisar de novo',
+    wentAnyway: 'O pull request vai juntar sozinho.',
+    reviewingAgain: 'A IA está revisando de novo.',
+    openPr: (repository: string) => `Abrir o pull request de ${repository}`,
+    history: {
+      started: (environment: string) => `Pull request para ${environment} aberto; a IA está revisando antes de juntar.`,
+      approved: (environment: string) => `A IA revisou o pull request para ${environment}: pode subir. Ele junta sozinho quando aprovado.`,
+      attention: (environment: string) => `A IA revisou o pull request para ${environment} e deixou pontos de atenção. Ele junta sozinho quando aprovado.`,
+      blocked: (environment: string) => `A IA achou um problema sério no pull request para ${environment}: ele não junta sozinho.`,
+      failed: (environment: string) => `A revisão da IA do pull request para ${environment} não rodou; ele junta sozinho quando aprovado.`,
+      overridden: (environment: string) => `Você mandou subir para ${environment} mesmo com o que a IA achou.`,
     },
   },
 

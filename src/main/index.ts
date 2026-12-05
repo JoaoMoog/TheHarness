@@ -10,6 +10,7 @@ import { followMeetings, keepMeetingsFresh, whenAtTheComputer } from './calendar
 import { keepCardsFresh } from './cards';
 import { closeNotice, followAutomatic, quietNotices, showFocus } from './capture/notice';
 import { data, dataKept, openData, sayProblem, wireData } from './data';
+import { watchHealthNotices } from './health-notice';
 import { createServices, pollyVoice, stopServices } from './connect';
 import { keepGoingAfterErrors } from './errors';
 import { registerImageScheme, serveImages, sweepImages } from './images';
@@ -25,6 +26,7 @@ import { followBranches } from './branches';
 import { configureDataLocation } from './paths';
 import { keepShortcutsAlive, registerShortcut, releaseShortcuts, unregisterShortcut } from './shortcuts';
 import { createTray, removeTray, sayStillHere, setTrayTitle } from './tray';
+import { mayQuit, stopWatchingReleases, watchScheduledReleases } from './releases';
 
 /** `--smoke` abre a janela escondida, confere que a interface foi desenhada e sai. */
 const isSmokeRun = process.argv.includes('--smoke');
@@ -98,7 +100,12 @@ function createMainWindow(): BrowserWindow {
   });
   // Fechar a janela não é sair: os atalhos continuam funcionando, e a janela fica a um clique.
   window.on('close', (event) => {
-    if (leaving || !staysInBackground) return;
+    if (leaving) return;
+    if (!staysInBackground) {
+      // Sem a bandeja, fechar a janela é sair: uma Subida marcada para as próximas horas pergunta antes.
+      if (!isTestRun && !isSmokeRun && !mayQuit(window)) event.preventDefault();
+      return;
+    }
     event.preventDefault();
     firstShowPending = false;
     window.hide();
@@ -419,7 +426,10 @@ if (!app.requestSingleInstanceLock()) {
       const tray = createTray({
         open: () => mainWindow && bringUp(mainWindow),
         capture: () => mainWindow && summon(mainWindow, 'capture'),
-        quit: () => app.quit(),
+        // Sair de verdade, com uma Subida marcada para as próximas horas, pergunta antes: com o app fechado ela não sobe.
+        quit: () => {
+          if (mayQuit(mainWindow)) app.quit();
+        },
         shortcuts: () => {
           const { captureShortcut, pauseShortcut } = data().getSnapshot().settings;
           return { capture: captureShortcut, pause: pauseShortcut };
@@ -438,6 +448,8 @@ if (!app.requestSingleInstanceLock()) {
       };
       sayTitle();
       data().subscribe(sayTitle);
+      // Produção ruim depois de uma Subida: um aviso do sistema, que abre o app.
+      watchHealthNotices(() => mainWindow && bringUp(mainWindow));
     }
 
     const window = createMainWindow();
@@ -467,6 +479,12 @@ if (!app.requestSingleInstanceLock()) {
       keepLoginItemInStep();
       // Os cards da pessoa, a cada poucos minutos: um teste os pede por conta própria.
       keepCardsFresh();
+      // As Subidas agendadas: o computador acordado perto da hora e os avisos.
+      watchScheduledReleases(() => {
+        if (window.isDestroyed()) return;
+        bringUp(window);
+        window.webContents.send(CHANNELS.appCommand, { kind: 'open-releases' } satisfies AppCommand);
+      });
       // As reuniões da pessoa, a cada dez minutos, depois que o calendário é conectado.
       keepMeetingsFresh();
       // O jardineiro do Cérebro, enquanto o computador descansa: no máximo uma vez por hora.
@@ -530,6 +548,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('will-quit', () => {
+    stopWatchingReleases();
     void stopServices();
     reading?.stop();
     releaseShortcuts();

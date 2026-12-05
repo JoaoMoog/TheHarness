@@ -7,6 +7,7 @@ const SCREENS = [
   { hash: 'tarefa-4521', title: 'Limite do PIX por horário' },
   { hash: 'caixa-de-entrada', title: 'Caixa de entrada' },
   { hash: 'subidas', title: 'Subidas' },
+  { hash: 'ambientes', title: 'Ambientes' },
   { hash: 'pipelines', title: 'Pipelines' },
   { hash: 'agentes', title: 'Agentes' },
   { hash: 'conexoes', title: 'Conexões' },

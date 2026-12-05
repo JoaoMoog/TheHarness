@@ -2,6 +2,7 @@ import type { AzureProject, CardCategory } from '@shared/domain';
 import { CardChangedError, CardRefusedError, ConnectError, isAbort } from '@shared/engine/services';
 import type { AzureCard, AzureDiscovery, AzurePipeline, AzureRepository, AzureService, AzureSignIn, CardNow, CardState, CardTarget, StepReporter } from '@shared/engine/services';
 import { runStateOf, stagesInYaml } from '@shared/rules/pipeline';
+import { SCHEDULER_NAME, SCHEDULER_PATH, SCHEDULER_VERSION_LINE, SCHEDULER_YAML } from '@shared/rules/scheduler-yaml';
 import { NeedsLoginError } from './az';
 import type { AzCli } from './az';
 import type { Http } from './http';
@@ -234,6 +235,21 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
   async function connectionData(org: string, signal?: AbortSignal): Promise<ConnectionData> {
     const { data } = await http.json<ConnectionData>(`${base(org)}/_apis/connectionData`, { auth: await auth(signal), signal });
     return data;
+  }
+
+  const pullRequestsAt = (org: string, project: string, repository: string): string =>
+    `${base(org)}/${encodeURIComponent(project)}/_apis/git/repositories/${encodeURIComponent(repository)}/pullrequests`;
+
+  /** Liga o "juntar sozinho" do pull request, em nome de quem está conectado. */
+  async function autoComplete(org: string, project: string, repository: string, id: number): Promise<void> {
+    const me = (await connectionData(org)).authenticatedUser?.id;
+    if (!me) throw new ConnectError('unexpected', 'no authenticated user');
+    await http.json(`${pullRequestsAt(org, project, repository)}/${id}?${API}`, {
+      auth: await auth(),
+      method: 'PATCH',
+      body: { autoCompleteSetBy: { id: me }, completionOptions: { mergeStrategy: 'noFastForward', deleteSourceBranch: false, transitionWorkItems: false } },
+      repeat: 'change',
+    });
   }
 
   async function signInWithCli(org: string, tenantId: string | undefined, step: StepReporter, signal: AbortSignal): Promise<string | undefined> {
@@ -498,20 +514,117 @@ export function createAzureService({ http, az, pat }: AzureServiceOptions): Azur
       });
       const created = urlOf(data);
       // Juntar sozinho quando as regras do repositório (aprovações, build) deixarem: a pessoa não precisa voltar para clicar.
-      if (input.autoComplete && created.id) {
-        const me = (await connectionData(org)).authenticatedUser?.id;
-        if (me) {
-          await http
-            .json(`${at}/${created.id}?${API}`, {
-              auth: await auth(),
-              method: 'PATCH',
-              body: { autoCompleteSetBy: { id: me }, completionOptions: { mergeStrategy: 'noFastForward', deleteSourceBranch: false, transitionWorkItems: false } },
-              repeat: 'change',
-            })
-            .catch(() => undefined);
-        }
-      }
+      if (input.autoComplete && created.id) await autoComplete(org, project, repository, created.id).catch(() => undefined);
       return created;
+    },
+
+    async setAutoComplete(org, project, repository, id) {
+      await autoComplete(org, project, repository, id);
+    },
+
+    async ensureScheduler(org, project) {
+      const at = `${base(org)}/${encodeURIComponent(project)}`;
+      const authorization = await auth();
+      type Repo = { id: string; name: string };
+      const repositories = await http.all<Repo>(`${at}/_apis/git/repositories?${API}`, { auth: authorization });
+      let repository = repositories.find((each) => each.name.toLowerCase() === SCHEDULER_NAME);
+      if (!repository) {
+        const { data } = await http.json<Repo>(`${at}/_apis/git/repositories?${API}`, { auth: authorization, method: 'POST', body: { name: SCHEDULER_NAME }, repeat: 'change' });
+        repository = data;
+      }
+      const repoAt = `${at}/_apis/git/repositories/${repository.id}`;
+      // O arquivo da pipeline, na versão deste app: um de outra versão é reescrito.
+      const refs = await http.all<{ name?: string; objectId?: string }>(`${repoAt}/refs?filter=heads/main&${API}`, { auth: authorization });
+      const head = refs.find((ref) => ref.name === 'refs/heads/main');
+      let current: string | null = null;
+      if (head) {
+        current = await http
+          .json<{ content?: string }>(`${repoAt}/items?path=${encodeURIComponent(SCHEDULER_PATH)}&includeContent=true&$format=json&versionDescriptor.version=main&${API}`, { auth: authorization })
+          .then(({ data }) => data.content ?? null)
+          .catch(() => null);
+      }
+      if (current?.split(/\r?\n/)[0]?.trim() !== SCHEDULER_VERSION_LINE) {
+        await http.json(`${repoAt}/pushes?${API}`, {
+          auth: authorization,
+          method: 'POST',
+          body: {
+            refUpdates: [{ name: 'refs/heads/main', oldObjectId: head?.objectId ?? '0'.repeat(40) }],
+            commits: [
+              {
+                comment: `${SCHEDULER_NAME}: arquivo da versão atual do mharness`,
+                changes: [{ changeType: current === null ? 'add' : 'edit', item: { path: SCHEDULER_PATH }, newContent: { content: SCHEDULER_YAML, contentType: 'rawtext' } }],
+              },
+            ],
+          },
+          repeat: 'change',
+        });
+      }
+      const pipelines = await http.all<{ id: number; name: string }>(`${at}/_apis/pipelines?${API}&$top=500`, { auth: authorization });
+      const known = pipelines.find((each) => each.name === SCHEDULER_NAME);
+      if (known) return { pipelineId: known.id };
+      const { data } = await http.json<{ id?: number }>(`${at}/_apis/pipelines?${API}`, {
+        auth: authorization,
+        method: 'POST',
+        body: { name: SCHEDULER_NAME, folder: '\\', configuration: { type: 'yaml', path: SCHEDULER_PATH, repository: { id: repository.id, name: repository.name, type: 'azureReposGit' } } },
+        repeat: 'change',
+      });
+      if (typeof data.id !== 'number') throw new ConnectError('unexpected', 'the scheduler pipeline was not created');
+      return { pipelineId: data.id };
+    },
+
+    async queueScheduler(org, project, pipelineId, input) {
+      const { data } = await http.json<{ id?: number; _links?: { web?: { href?: string } } }>(`${base(org)}/${encodeURIComponent(project)}/_apis/pipelines/${pipelineId}/runs?${API}`, {
+        auth: await auth(),
+        method: 'POST',
+        body: {
+          resources: { repositories: { self: { refName: 'refs/heads/main' } } },
+          templateParameters: { delayMinutes: String(input.delayMinutes), plan: input.plan, pool: input.pool },
+        },
+        repeat: 'change',
+      });
+      const id = data.id ?? 0;
+      return { id, url: data._links?.web?.href ?? `${base(org)}/${encodeURIComponent(project)}/_build/results?buildId=${id}` };
+    },
+
+    async schedulerRun(org, project, runId) {
+      const { data } = await http.json<{ status?: string; result?: string; tags?: string[] }>(`${base(org)}/${encodeURIComponent(project)}/_apis/build/builds/${runId}?${API}`, {
+        auth: await auth(),
+      });
+      const state = data.status !== 'completed' ? 'waiting' : data.result === 'succeeded' ? 'succeeded' : data.result === 'canceled' ? 'canceled' : 'failed';
+      return { state, tags: data.tags ?? [], url: `${base(org)}/${encodeURIComponent(project)}/_build/results?buildId=${runId}` };
+    },
+
+    async cancelRun(org, project, runId) {
+      await http.json(`${base(org)}/${encodeURIComponent(project)}/_apis/build/builds/${runId}?${API}`, { auth: await auth(), method: 'PATCH', body: { status: 'cancelling' }, repeat: 'change' });
+    },
+
+    async abandonPullRequest(org, project, repository, id) {
+      await http.json(`${pullRequestsAt(org, project, repository)}/${id}?${API}`, { auth: await auth(), method: 'PATCH', body: { status: 'abandoned' }, repeat: 'change' });
+    },
+
+    async pullRequestThread(org, project, repository, pullRequestId, input) {
+      const at = `${pullRequestsAt(org, project, repository)}/${pullRequestId}/threads`;
+      const content = input.text.slice(0, 150_000);
+      if (input.threadId === undefined) {
+        // Uma conversa nova no pull request, com o comentário e o estado dela.
+        const { data } = await http.json<{ id?: number }>(`${at}?${API}`, {
+          auth: await auth(),
+          method: 'POST',
+          body: { comments: [{ parentCommentId: 0, content, commentType: 1 }], status: input.status },
+          repeat: 'change',
+        });
+        if (typeof data.id !== 'number') throw new ConnectError('unexpected', 'the thread has no id');
+        return data.id;
+      }
+      // Numa que já existe: a resposta, e o estado novo.
+      await http.json(`${at}/${input.threadId}/comments?${API}`, {
+        auth: await auth(),
+        method: 'POST',
+        body: { parentCommentId: 1, content, commentType: 1 },
+        repeat: 'change',
+      });
+      await http.json(`${at}/${input.threadId}?${API}`, { auth: await auth(), method: 'PATCH', body: { status: input.status }, repeat: 'change' });
+      return input.threadId;
     },
 
     async branches(org, project, repository) {

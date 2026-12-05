@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -166,6 +166,50 @@ describe('a branch da correção', () => {
     expect((await service.prepareFix!({ path: mine, base: 'main', branch: 'fix/4521-20261125' })).worktree).toBe(worktree);
     // Uma base que não existe no servidor é dita como tal.
     await expect(service.prepareFix!({ path: mine, base: 'nao-existe', branch: 'fix/x' })).rejects.toMatchObject({ kind: 'no-base' });
+  });
+});
+
+describe('a revisão de um pull request', () => {
+  it('traz as branches do servidor, deixa a da tarefa numa pasta à parte e devolve só o que ela muda sobre o ambiente', async () => {
+    const git = findGit();
+    if (!git) return;
+    const root = await mkdtemp(join(tmpdir(), 'harness-review-'));
+    const origin = join(root, 'origem.git');
+    const mine = join(root, 'meu', 'portal-api');
+    const run = async (args: string[], cwd?: string) => {
+      const ran = await runGit(git, ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd });
+      expect(ran.code, ran.stderr).toBe(0);
+      return ran;
+    };
+    const commit = async (file: string, text: string, message: string) => {
+      await writeFile(join(mine, file), text);
+      await run(['add', '-A'], mine);
+      await run(['commit', '--quiet', '-m', message], mine);
+    };
+    await run(['init', '--quiet', '--bare', '-b', 'main', origin]);
+    await mkdir(mine, { recursive: true });
+    await run(['clone', '--quiet', origin, mine]);
+    await commit('Limites.cs', 'decimal Noturno = 1000m;\n', 'primeiro');
+    await run(['push', '--quiet', 'origin', 'HEAD:develop'], mine);
+    await run(['checkout', '--quiet', '-b', 'fix/4521'], mine);
+    await commit('Limites.cs', 'decimal Noturno = 2000m;\n', 'limite');
+    await run(['push', '--quiet', 'origin', 'HEAD:fix/4521'], mine);
+    // Depois que a tarefa saiu, develop andou com outra coisa: não é desta revisão.
+    await run(['checkout', '--quiet', 'develop'], mine);
+    await commit('Outro.cs', 'x\n', 'outra tarefa');
+    await run(['push', '--quiet', 'origin', 'HEAD:develop'], mine);
+
+    const service = createReposService({ home: root, git: () => git, worktrees: join(root, 'pastas') });
+    const checkout = await service.reviewCheckout!({ path: mine, source: 'fix/4521', target: 'develop' });
+    expect(checkout.files).toEqual(['Limites.cs']);
+    expect(checkout.diff).toContain('+decimal Noturno = 2000m;');
+    expect(checkout.truncated).toBe(false);
+    expect(checkout.worktree).toBe(join(root, 'pastas', 'portal-api-revisao-fix-4521'));
+    expect(await readFile(join(checkout.worktree, 'Limites.cs'), 'utf8')).toContain('2000m');
+    // O clone da pessoa fica onde estava; de novo, a pasta é refeita do zero.
+    expect((await run(['rev-parse', '--abbrev-ref', 'HEAD'], mine)).stdout.trim()).toBe('develop');
+    expect((await service.reviewCheckout!({ path: mine, source: 'fix/4521', target: 'develop' })).files).toEqual(['Limites.cs']);
+    await expect(service.reviewCheckout!({ path: mine, source: 'nao-existe', target: 'develop' })).rejects.toMatchObject({ kind: 'no-base' });
   });
 });
 

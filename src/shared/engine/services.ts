@@ -129,6 +129,12 @@ export interface AzureRunState {
   url: string;
 }
 
+export interface SchedulerRunState {
+  state: 'waiting' | 'succeeded' | 'failed' | 'canceled';
+  tags: string[];
+  url: string;
+}
+
 export interface AzureDiscovery {
   projects: AzureProject[];
   repositories: AzureRepository[];
@@ -250,6 +256,34 @@ export interface AzureService {
   branches?(org: string, project: string, repository: string): Promise<string[]>;
   /** Em que pé está um pull request: aberto, juntado ou abandonado. */
   pullRequestStatus?(org: string, project: string, repository: string, id: number): Promise<'active' | 'completed' | 'abandoned'>;
+  /** Liga o "juntar sozinho" de um pull request aberto: ele entra quando as regras do repositório deixarem. */
+  setAutoComplete?(org: string, project: string, repository: string, id: number): Promise<void>;
+  /** Abandona um pull request aberto (uma Subida agendada que foi cancelada). */
+  abandonPullRequest?(org: string, project: string, repository: string, id: number): Promise<void>;
+  /**
+   * Deixa a pipeline "mharness-agendador" pronta num projeto: o repositório, o
+   * arquivo na versão deste app e a pipeline. Cria o que falta.
+   */
+  ensureScheduler?(org: string, project: string): Promise<{ pipelineId: number }>;
+  /** Uma execução do agendador para uma Subida: espera `delayMinutes` e sobe pelo plano. */
+  queueScheduler?(org: string, project: string, pipelineId: number, input: { delayMinutes: number; plan: string; pool: string }): Promise<{ id: number; url: string }>;
+  /** Como está uma execução do agendador, e as etiquetas que ela deixou. */
+  schedulerRun?(org: string, project: string, runId: number): Promise<SchedulerRunState>;
+  /** Cancela uma execução (do agendador) que ainda não terminou. */
+  cancelRun?(org: string, project: string, runId: number): Promise<void>;
+  /**
+   * Escreve um comentário num pull request, numa conversa nova (devolve o
+   * número dela), ou responde numa que já existe (`threadId`) e muda o estado
+   * dela. "active" pede atenção; "closed" é só informação; "wontFix" diz que
+   * a pessoa decidiu seguir assim.
+   */
+  pullRequestThread?(
+    org: string,
+    project: string,
+    repository: string,
+    pullRequestId: number,
+    input: { text: string; status: 'active' | 'closed' | 'wontFix'; threadId?: number },
+  ): Promise<number>;
   /** As pipelines de um projeto e o repositório de cada uma. */
   pipelines?(org: string, project: string, signal?: AbortSignal): Promise<AzurePipeline[]>;
   /** Os stages de uma pipeline YAML, como a definição dela os diz para esta branch. */
@@ -310,6 +344,23 @@ export interface ReposService {
    * homologação (`hml`) e fica de fora.
    */
   buildRelease?(input: ReleaseBuildInput): Promise<ReleaseBuildResult>;
+  /**
+   * Prepara a revisão de um pull request: traz `source` e `target` do
+   * servidor, deixa `source` numa pasta à parte (só para ler: o clone da
+   * pessoa fica como está) e devolve o que muda de `target` para `source`.
+   */
+  reviewCheckout?(input: { path: string; source: string; target: string; signal?: AbortSignal }): Promise<ReviewCheckout>;
+}
+
+export interface ReviewCheckout {
+  /** A pasta com o código de `source`, para a IA ler. */
+  worktree: string;
+  /** Os arquivos que mudaram, relativos ao repositório. */
+  files: string[];
+  /** O diff unificado, cortado em um tamanho que a IA lê de uma vez. */
+  diff: string;
+  /** Verdadeiro quando o diff foi cortado: o resto a IA lê pelos arquivos. */
+  truncated: boolean;
 }
 
 export interface ReleaseBuildInput {
@@ -439,6 +490,27 @@ export interface FixInput extends Omit<PrevalidationInput, 'remember' | 'similar
   reproduction?: { verdict: string; explanation: string; where: Array<{ repository?: string; path?: string; text: string }> };
 }
 
+/** O que vai para a IA na revisão do pull request de uma subida. */
+export interface ReviewInput {
+  task: PrevalidationInput['task'];
+  systemName?: string;
+  /** "Desenvolvimento", "Homologação": para onde a mudança vai. */
+  environment: string;
+  /** Cada repositório com a pasta do código que sobe, a branch e o que muda. */
+  repositories: Array<{ name: string; path: string; branch: string; target: string; files: string[]; diff: string; truncated: boolean }>;
+  notes: SentNote[];
+  model: string;
+  maxCredits: number;
+}
+
+export interface ReviewAnswer {
+  verdict: 'approve' | 'attention' | 'blocking';
+  summary: string;
+  findings: Array<{ severity: 'blocker' | 'warning' | 'suggestion'; text: string; repository?: string; path?: string; line?: number }>;
+  credits: number;
+  model: string;
+}
+
 export interface FixAnswer {
   summary: string;
   /** O que a pessoa deve conferir antes de aprovar. */
@@ -527,6 +599,8 @@ export interface AiService {
   reproduce?(input: ReproduceInput, progress: (text: string) => void, signal: AbortSignal): Promise<ReproduceAnswer>;
   /** "Pode iniciar": corrige a tarefa mudando arquivos, só dentro das pastas dadas (as branches da correção). */
   fix?(input: FixInput, progress: (text: string) => void, signal: AbortSignal): Promise<FixAnswer>;
+  /** Revisa o que um pull request muda, só lendo, antes de ele juntar. */
+  reviewChanges?(input: ReviewInput, progress: (text: string) => void, signal: AbortSignal): Promise<ReviewAnswer>;
   signOut(): Promise<void>;
 }
 
@@ -615,7 +689,31 @@ export interface VoiceService {
   release(): void;
 }
 
+/** Um alarme do CloudWatch, do jeito que a AWS diz. */
+export interface CloudWatchAlarm {
+  name: string;
+  state: 'OK' | 'ALARM' | 'INSUFFICIENT_DATA';
+  reason?: string;
+  /** Desde quando está neste estado. */
+  since?: string;
+}
+
+/**
+ * A saúde de produção pela AWS: os alarmes do CloudWatch e os erros nos logs,
+ * com a mesma entrada na AWS do Bedrock. Só lê.
+ */
+export interface HealthService {
+  /** Se dá para tentar: há uma entrada na AWS que assina pedidos. Não pergunta nada à rede. */
+  available(): boolean;
+  /** Os alarmes cujos nomes começam com um dos prefixos (todos, sem prefixo). */
+  alarms(prefixes: readonly string[]): Promise<CloudWatchAlarm[]>;
+  /** Quantos eventos de um grupo de logs batem com o filtro entre dois momentos, com alguns de exemplo. */
+  logErrors(input: { group: string; pattern: string; from: string; to: string }): Promise<{ count: number; samples: string[]; more: boolean }>;
+}
+
 export interface Services {
+  /** Os alarmes e os logs da AWS, para a saúde de produção depois da Subida. */
+  health?: HealthService;
   azure?: AzureService;
   repos?: ReposService;
   /** O GitHub Copilot. */

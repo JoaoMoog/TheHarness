@@ -1,14 +1,19 @@
 import type { HarnessApi, PromoteInput, Snapshot } from '../api';
-import type { EnvironmentId, Pipeline, PipelineRun, PipelineStage, Promotion, RepositoryDef, Task } from '../domain';
+import type { EnvironmentId, FixProblem, Pipeline, PipelineRun, PipelineStage, Promotion, PromotionReview, RepositoryDef, Task } from '../domain';
+import { modelFor } from '../rules/ai-provider';
 import { fixTitle } from '../rules/agents';
+import { noteLabel, pickNotes, systemSummary } from '../rules/brain-search';
 import { guessEnvironmentBranches, guessStage, stageForEnvironment, stagesSkipped, stagesToSkipFor } from '../rules/pipeline';
+import { reviewComment, reviewHolds, reviewModeOf } from '../rules/pr-review';
+import type { ReviewMode } from '../rules/pr-review';
 import { variableValue } from '../rules/variables';
 import { changeTask } from '../state/connected';
 import * as change from '../state/transitions';
 import type { ChangeContext } from '../state/transitions';
 import { t } from '../textos';
-import { NotAvailableError } from './services';
-import type { AzureService, Services } from './services';
+import { aiOf } from './ai';
+import { ConnectError, FixError, NotAvailableError, PrevalidationError, isAbort } from './services';
+import type { AiService, AzureService, ReviewInput, Services } from './services';
 
 /**
  * A subida de uma tarefa pelos ambientes, no Azure DevOps de verdade:
@@ -21,6 +26,12 @@ import type { AzureService, Services } from './services';
  * - **Produção** é a Subida (release), com o de acordo do cliente: fica para
  *   ela, não para cá.
  *
+ * Antes de um pull request de subida juntar, a IA revisa o que ele muda
+ * (`REVISAO_IA`): o pull request abre sem juntar sozinho, a IA lê o diff e o
+ * código da branch, o resultado vai como comentário no Azure DevOps, e só
+ * então o "juntar sozinho" é ligado. Um problema sério segura o pull request
+ * até a pessoa corrigir e pedir de novo, ou mandar subir mesmo assim.
+ *
  * Uma subida agendada começa sozinha na hora marcada. O app confere de tempos
  * em tempos os pull requests e as execuções em andamento (`tick`), e cada
  * mudança vai para a tarefa e para a tela.
@@ -31,9 +42,15 @@ export interface PromotionHost {
   write(next: Snapshot): void;
   context(): ChangeContext;
   services: Services;
+  /** Quanto tempo a revisão da IA pode levar antes de ser parada. */
+  reviewTimeoutMs?: number;
 }
 
-export type PromotionActions = Pick<HarnessApi, 'promote' | 'runPipeline' | 'savePipelineStages' | 'recordClientValidation'> & {
+export type PromotionActions = Pick<HarnessApi, 'promote' | 'runPipeline' | 'savePipelineStages' | 'recordClientValidation' | 'promoteAnyway' | 'reviewPromotionAgain'> & {
+  /** Começa a revisão da IA do pull request de uma subida; resolve quando ela termina, de qualquer jeito. */
+  beginReview(taskId: string, environment: EnvironmentId): { done: Promise<void> };
+  /** Espera as revisões em andamento terminarem. */
+  idle(): Promise<void>;
   /** Acha as pipelines dos sistemas e as branches de cada ambiente dos repositórios. */
   findPipelines(): Promise<void>;
   /** Uma conferida: subidas agendadas, pull requests e execuções em andamento. */
@@ -47,10 +64,17 @@ export type PromotionActions = Pick<HarnessApi, 'promote' | 'runPipeline' | 'sav
 const runIdOf = (azureRunId: number): string => `azr-${azureRunId}`;
 const azureRunOf = (runId: string): number | null => (/^azr-(\d+)$/.exec(runId) ? Number(runId.slice(4)) : null);
 
+const REVIEW_TIMEOUT_MS = 10 * 60_000;
+const DEFAULT_CREDITS = 50;
+/** A revisão lê o diff e o código em volta: o teto é o da pré-validação vezes isto. */
+const REVIEW_CREDITS_FACTOR = 2;
+
 export function promotionActions(host: PromotionHost): PromotionActions {
   const { read, write, services } = host;
   let ticking: Promise<void> | null = null;
   let disposed = false;
+  const reviews = new Map<string, { runId: string; controller: AbortController; done: Promise<void> }>();
+  const reviewKey = (taskId: string, environment: EnvironmentId): string => `${taskId}:${environment}`;
 
   const orgOf = (): string | undefined => variableValue(read().variables, 'AZURE_DEVOPS_ORG');
   function needAzure<K extends keyof AzureService>(what: K): { org: string; azure: AzureService & Required<Pick<AzureService, K>> } {
@@ -98,6 +122,8 @@ export function promotionActions(host: PromotionHost): PromotionActions {
       return;
     }
 
+    // Com a revisão da IA, o pull request abre sem juntar sozinho: ela lê antes.
+    const reviewed = reviewerFor(snapshot, task) !== null;
     const pullRequests: NonNullable<Promotion['pullRequests']> = [];
     try {
       for (const { repository, branch } of sources) {
@@ -107,7 +133,7 @@ export function promotionActions(host: PromotionHost): PromotionActions {
           title: `${fixTitle(task)} → ${where}`,
           description: t.promotionWork.prDescription(task.title, where),
           ...(task.cardId ? { workItemId: task.cardId } : {}),
-          autoComplete: true,
+          autoComplete: !reviewed,
         });
         pullRequests.push({ repository: repository.name, ...pr });
       }
@@ -118,9 +144,252 @@ export function promotionActions(host: PromotionHost): PromotionActions {
     setPromotion(
       taskId,
       environment,
-      { status: 'pr-open', pullRequestId: pullRequests[0]?.id, pullRequests, scheduledFor: undefined, problem: undefined, runIds: undefined },
-      t.promotionWork.history.prOpen(where),
+      {
+        status: reviewed ? 'reviewing' : 'pr-open',
+        pullRequestId: pullRequests[0]?.id,
+        pullRequests,
+        scheduledFor: undefined,
+        problem: undefined,
+        runIds: undefined,
+        aiReview: undefined,
+      },
+      reviewed ? t.prReview.history.started(where) : t.promotionWork.history.prOpen(where),
     );
+    if (reviewed) beginReview(taskId, environment);
+  }
+
+  /* ------------------------------------------------- a revisão da IA */
+
+  /** O que a revisão precisa, ou null quando ela não vai rodar (desligada, sem IA, sem o código neste computador). */
+  function reviewerFor(snapshot: Snapshot, task: Task): { ai: AiService; mode: ReviewMode } | null {
+    const mode = reviewModeOf(variableValue(snapshot.variables, 'REVISAO_IA'));
+    if (mode === 'desligada') return null;
+    const ai = aiOf(services, snapshot)?.service;
+    if (!ai?.reviewChanges || !services.repos?.reviewCheckout || !services.azure?.setAutoComplete) return null;
+    const system = snapshot.systems.find((candidate) => candidate.id === task.systemId);
+    if (!system?.aiAllowed) return null;
+    const sources = taskRepositories(snapshot, task);
+    if (sources.length === 0 || sources.some(({ repository }) => !repository.localPath)) return null;
+    return { ai, mode };
+  }
+
+  function setReview(taskId: string, environment: EnvironmentId, runId: string, patch: Partial<PromotionReview>): void {
+    write(
+      changeTask(read(), taskId, (task) => {
+        const promotion = task.promotions[environment];
+        if (promotion.aiReview?.runId !== runId) return task;
+        return { ...task, promotions: { ...task.promotions, [environment]: { ...promotion, aiReview: { ...promotion.aiReview, ...patch } } } };
+      }),
+    );
+  }
+
+  const creditsOf = (snapshot: Snapshot): number => (Number(variableValue(snapshot.variables, 'COPILOT_LIMITE_CREDITOS')) || DEFAULT_CREDITS) * REVIEW_CREDITS_FACTOR;
+
+  function spend(credits: number): void {
+    if (credits <= 0) return;
+    const now = read();
+    write({ ...now, aiUsage: { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(credits) } });
+  }
+
+  function reviewProblem(error: unknown, timedOut: boolean): { problem: FixProblem; detail?: string } {
+    if (timedOut) return { problem: 'timeout' };
+    if (error instanceof FixError) return { problem: error.kind, ...(error.detail ? { detail: error.detail } : {}) };
+    if (error instanceof PrevalidationError) return { problem: error.kind, ...(error.detail ? { detail: error.detail } : {}) };
+    if (error instanceof ConnectError && error.kind === 'copilot-policy') return { problem: 'policy' };
+    if (error instanceof ConnectError && error.kind === 'offline') return { problem: 'offline' };
+    return { problem: 'unexpected', detail: said(error) };
+  }
+
+  /** Liga o "juntar sozinho" de cada pull request da subida. Devolve o que deu errado, se deu. */
+  async function letMerge(promotion: Promotion): Promise<string | undefined> {
+    const azure = services.azure;
+    const org = orgOf();
+    if (!azure?.setAutoComplete || !org) return undefined;
+    const project = (name: string): string => read().repositories.find((repository) => repository.name === name)?.azureProject ?? '';
+    let problem: string | undefined;
+    for (const pr of promotion.pullRequests ?? []) {
+      if (pr.done) continue;
+      await azure.setAutoComplete(org, project(pr.repository), pr.repository, pr.id).catch((error: unknown) => {
+        problem = said(error);
+      });
+    }
+    return problem;
+  }
+
+  /**
+   * A revisão: traz as branches, a IA lê o diff e o código, o resultado vira
+   * um comentário em cada pull request. Quando a subida está esperando por ela
+   * ('reviewing'), ela decide se o pull request junta sozinho.
+   */
+  function beginReview(taskId: string, environment: EnvironmentId): { done: Promise<void> } {
+    const key = reviewKey(taskId, environment);
+    reviews.get(key)?.controller.abort();
+    const snapshot = read();
+    const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
+    if (!task) throw new Error(`Unknown task "${taskId}".`);
+    const where = t.environment[environment];
+    const decides = task.promotions[environment].status === 'reviewing';
+    const reviewer = reviewerFor(snapshot, task);
+    const org = orgOf();
+    const azure = services.azure;
+    const repos = services.repos;
+    if (!reviewer || !org || !azure || !repos?.reviewCheckout) {
+      // Sem como revisar agora (a IA ou o código saíram): a subida segue sem revisão.
+      const done = (async () => {
+        if (!decides) return;
+        const promotion = read().tasks.find((candidate) => candidate.id === taskId)?.promotions[environment];
+        if (!promotion || promotion.status !== 'reviewing') return;
+        const problem = await letMerge(promotion);
+        setPromotion(taskId, environment, { status: 'pr-open', problem }, t.prReview.history.failed(where));
+      })();
+      return { done };
+    }
+    const reviewCheckout = repos.reviewCheckout.bind(repos);
+    const context = host.context();
+    const runId = context.newId('rv');
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, host.reviewTimeoutMs ?? REVIEW_TIMEOUT_MS);
+    const signal = controller.signal;
+    const previous = task.promotions[environment].aiReview;
+    const pullRequests = task.promotions[environment].pullRequests ?? [];
+    const system = snapshot.systems.find((candidate) => candidate.id === task.systemId);
+    write(
+      changeTask(read(), taskId, (current) => ({
+        ...current,
+        promotions: {
+          ...current.promotions,
+          [environment]: { ...current.promotions[environment], aiReview: { runId, status: 'running', startedAt: context.now, progress: t.prReview.preparing, findings: [] } },
+        },
+      })),
+    );
+    const stillMine = (): boolean => read().tasks.find((candidate) => candidate.id === taskId)?.promotions[environment].aiReview?.runId === runId;
+    const projectOf = (name: string): string => read().repositories.find((repository) => repository.name === name)?.azureProject ?? '';
+
+    const done = (async () => {
+      // A branch da tarefa e a do ambiente, como estão no servidor agora.
+      const inputs: ReviewInput['repositories'] = [];
+      for (const pr of pullRequests) {
+        const repository = snapshot.repositories.find((candidate) => candidate.name === pr.repository);
+        const branch = task.repositories.find((entry) => entry.repositoryId === repository?.id)?.branch;
+        if (!repository || !branch) continue;
+        const target = repository.environmentBranches[environment];
+        const checkout = await reviewCheckout({ path: repository.localPath, source: branch, target, signal });
+        inputs.push({ name: repository.name, path: checkout.worktree, branch, target, files: checkout.files, diff: checkout.diff, truncated: checkout.truncated });
+      }
+      if (inputs.length === 0) throw new PrevalidationError('no-code');
+      setReview(taskId, environment, runId, { progress: t.prReview.running, changedFiles: inputs.reduce((total, each) => total + each.files.length, 0) });
+
+      const followUps = snapshot.pending.filter((item) => item.taskId === task.id).map((item) => item.text);
+      const summaryNotes = system ? systemSummary(snapshot.brain, system.id) : [];
+      const inSummary = new Set(summaryNotes.map((note) => note.id));
+      const matching = system
+        ? pickNotes(snapshot.brain, {
+            systemId: system.id,
+            repositoryIds: snapshot.repositories.filter((repository) => inputs.some((each) => each.name === repository.name)).map((repository) => repository.id),
+            text: [task.title, task.summary, ...task.acceptance, ...followUps].join('\n'),
+            exclude: inSummary,
+          })
+        : [];
+      let last = 0;
+      const answer = await reviewer.ai.reviewChanges!(
+        {
+          task: { title: task.title, summary: task.summary, acceptance: task.acceptance, requestedBy: task.requestedBy, followUps },
+          ...(system ? { systemName: system.name } : {}),
+          environment: where,
+          repositories: inputs,
+          notes: [...summaryNotes, ...matching].map((note) => ({ id: note.id, text: note.text, label: noteLabel(note), ...(inSummary.has(note.id) ? { summary: true } : {}) })),
+          model: modelFor(snapshot),
+          maxCredits: creditsOf(snapshot),
+        },
+        (text) => {
+          const at = Date.now();
+          if (at - last < 700) return;
+          last = at;
+          setReview(taskId, environment, runId, { progress: text });
+        },
+        signal,
+      );
+      if (signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+      spend(answer.credits);
+      if (!stillMine()) return;
+      const holds = decides && reviewHolds(answer.verdict, reviewer.mode);
+      const result: Partial<PromotionReview> = {
+        status: 'done',
+        progress: undefined,
+        finishedAt: host.context().now,
+        verdict: answer.verdict,
+        summary: answer.summary,
+        findings: answer.findings,
+        credits: answer.credits,
+        model: answer.model,
+      };
+
+      // O comentário de cada pull request; o de uma revisão anterior fica fechado.
+      const threads: NonNullable<PromotionReview['threads']> = [];
+      let commentProblem: string | undefined;
+      if (azure.pullRequestThread) {
+        for (const pr of pullRequests) {
+          const old = previous?.threads?.find((thread) => thread.repository === pr.repository && thread.pullRequestId === pr.id);
+          try {
+            const threadId = await azure.pullRequestThread(org, projectOf(pr.repository), pr.repository, pr.id, {
+              text: reviewComment({ ...result, findings: answer.findings }, pr.repository, where, holds),
+              status: holds ? 'active' : 'closed',
+            });
+            threads.push({ repository: pr.repository, pullRequestId: pr.id, threadId });
+            if (old && old.threadId !== threadId && previous?.status === 'done') {
+              await azure
+                .pullRequestThread(org, projectOf(pr.repository), pr.repository, pr.id, { threadId: old.threadId, text: t.prReview.replaced, status: 'closed' })
+                .catch(() => undefined);
+            }
+          } catch (error) {
+            commentProblem = said(error);
+          }
+        }
+      }
+      setReview(taskId, environment, runId, { ...result, threads, ...(commentProblem ? { detail: commentProblem } : {}) });
+      if (!decides) return;
+
+      const promotion = read().tasks.find((candidate) => candidate.id === taskId)?.promotions[environment];
+      if (!promotion || promotion.status !== 'reviewing') return;
+      if (holds) {
+        setPromotion(taskId, environment, { status: 'review-blocked' }, t.prReview.history.blocked(where));
+        return;
+      }
+      const problem = await letMerge(promotion);
+      setPromotion(
+        taskId,
+        environment,
+        { status: 'pr-open', problem },
+        answer.verdict === 'approve' ? t.prReview.history.approved(where) : t.prReview.history.attention(where),
+      );
+    })()
+      .catch(async (error: unknown) => {
+        if (error instanceof PrevalidationError) spend(error.credits);
+        if (!timedOut && (signal.aborted || isAbort(error))) {
+          // Parada por uma revisão mais nova, pela pessoa ou pelo pull request que entrou antes: quem parou decide o resto.
+          // Com o app fechando, ela fica como estava e recomeça na próxima conferida.
+          if (!disposed && stillMine()) setReview(taskId, environment, runId, { status: 'failed', progress: undefined, finishedAt: host.context().now });
+          return;
+        }
+        if (!stillMine()) return;
+        setReview(taskId, environment, runId, { status: 'failed', progress: undefined, finishedAt: host.context().now, ...reviewProblem(error, timedOut) });
+        if (!decides) return;
+        // A revisão não rodou: a subida não fica parada por isso.
+        const promotion = read().tasks.find((candidate) => candidate.id === taskId)?.promotions[environment];
+        if (!promotion || promotion.status !== 'reviewing') return;
+        const problem = await letMerge(promotion);
+        setPromotion(taskId, environment, { status: 'pr-open', problem }, t.prReview.history.failed(where));
+      })
+      .finally(() => {
+        clearTimeout(timer);
+        if (reviews.get(key)?.runId === runId) reviews.delete(key);
+      });
+    reviews.set(key, { runId, controller, done });
+    return { done };
   }
 
   /** O pull request entrou: a pipeline de cada repositório roda até o ambiente. */
@@ -226,7 +495,10 @@ export function promotionActions(host: PromotionHost): PromotionActions {
         try {
           if (promotion.status === 'scheduled' && promotion.scheduledFor && new Date(promotion.scheduledFor).getTime() <= now) {
             await promoteNow(task.id, environment);
-          } else if (promotion.status === 'pr-open' && azure.pullRequestStatus) {
+          } else if (promotion.status === 'reviewing' && !reviews.has(reviewKey(task.id, environment))) {
+            // Uma revisão que parou com o app fechado recomeça.
+            beginReview(task.id, environment);
+          } else if ((promotion.status === 'pr-open' || promotion.status === 'reviewing' || promotion.status === 'review-blocked') && azure.pullRequestStatus) {
             const prs = [...(promotion.pullRequests ?? [])];
             const project = (name: string): string => read().repositories.find((repository) => repository.name === name)?.azureProject ?? '';
             let abandoned = false;
@@ -236,6 +508,7 @@ export function promotionActions(host: PromotionHost): PromotionActions {
               if (status === 'completed') pr.done = true;
               if (status === 'abandoned') abandoned = true;
             }
+            if (abandoned || prs.every((pr) => pr.done)) reviews.get(reviewKey(task.id, environment))?.controller.abort();
             if (abandoned) {
               setPromotion(task.id, environment, { status: 'not-started', pullRequests: prs, problem: t.promotionWork.abandoned }, t.promotionWork.history.abandoned(where));
             } else if (prs.length > 0 && prs.every((pr) => pr.done)) {
@@ -296,6 +569,47 @@ export function promotionActions(host: PromotionHost): PromotionActions {
       };
       write({ ...read(), runs: [run, ...read().runs] });
       return run;
+    },
+
+    async promoteAnyway(taskId, environment) {
+      const task = read().tasks.find((candidate) => candidate.id === taskId);
+      const promotion = task?.promotions[environment];
+      if (!task || !promotion || (promotion.status !== 'review-blocked' && promotion.status !== 'reviewing')) return;
+      reviews.get(reviewKey(taskId, environment))?.controller.abort();
+      const where = t.environment[environment];
+      const problem = await letMerge(promotion);
+      // A conversa que pedia atenção no Azure fica dizendo que a pessoa decidiu seguir.
+      const azure = services.azure;
+      const org = orgOf();
+      if (azure?.pullRequestThread && org) {
+        for (const thread of promotion.aiReview?.threads ?? []) {
+          const project = read().repositories.find((repository) => repository.name === thread.repository)?.azureProject ?? '';
+          await azure
+            .pullRequestThread(org, project, thread.repository, thread.pullRequestId, { threadId: thread.threadId, text: t.prReview.overrideComment(t.prReview.who), status: 'wontFix' })
+            .catch(() => undefined);
+        }
+      }
+      const now = host.context().now;
+      setPromotion(
+        taskId,
+        environment,
+        { status: 'pr-open', problem, ...(promotion.aiReview ? { aiReview: { ...promotion.aiReview, overriddenAt: now } } : {}) },
+        t.prReview.history.overridden(where),
+      );
+    },
+
+    async reviewPromotionAgain(taskId, environment) {
+      const promotion = read().tasks.find((candidate) => candidate.id === taskId)?.promotions[environment];
+      if (!promotion?.pullRequests?.length) return;
+      if (promotion.status === 'review-blocked') setPromotion(taskId, environment, { status: 'reviewing' });
+      else if (promotion.status !== 'reviewing' && promotion.status !== 'pr-open') return;
+      beginReview(taskId, environment);
+    },
+
+    beginReview,
+
+    async idle() {
+      while (reviews.size > 0) await Promise.all([...reviews.values()].map((each) => each.done));
     },
 
     async savePipelineStages(pipelineId, stages) {
@@ -372,6 +686,7 @@ export function promotionActions(host: PromotionHost): PromotionActions {
 
     dispose() {
       disposed = true;
+      for (const { controller } of reviews.values()) controller.abort();
     },
   };
 }

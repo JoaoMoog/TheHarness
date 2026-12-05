@@ -35,6 +35,8 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'PASTA_REPOSITORIOS', group: 'repos', kind: 'folder', secret: false, example: 'C:\\src' },
   // Qual IA o app usa quando as duas estão conectadas; "auto" fica com a que estiver conectada, o Copilot primeiro.
   { name: 'IA_PROVEDOR', group: 'ai', kind: 'choice', secret: false, fallback: 'auto', options: ['auto', 'copilot', 'bedrock'] },
+  // A revisão da IA do pull request de uma subida: "bloquear" segura um problema sério, "avisar" só comenta.
+  { name: 'REVISAO_IA', group: 'ai', kind: 'choice', secret: false, fallback: 'bloquear', options: ['bloquear', 'avisar', 'desligada'] },
   { name: 'COPILOT_GITHUB_TOKEN', group: 'copilot', kind: 'secret', secret: true },
   { name: 'COPILOT_MOTOR', group: 'copilot', kind: 'file', secret: false, example: 'C:\\copilot\\copilot-runtime.exe' },
   { name: 'COPILOT_MODELO', group: 'copilot', kind: 'text', secret: false, fallback: 'auto' },
@@ -54,6 +56,13 @@ export const VARIABLES: readonly VariableDef[] = [
   // A voz do Amazon Polly que lê as perguntas do check-in, com a mesma entrada na AWS; a região, se for outra.
   { name: 'POLLY_VOZ', group: 'aws', kind: 'text', secret: false, fallback: 'Camila' },
   { name: 'POLLY_REGIAO', group: 'aws', kind: 'region', secret: false, example: 'us-east-1' },
+  // A saúde de produção depois da Subida: por quanto tempo olhar (0 desliga), quais alarmes, quais logs e o que é erro.
+  { name: 'SAUDE_JANELA_MINUTOS', group: 'aws', kind: 'number', secret: false, fallback: '30', min: 0 },
+  { name: 'SAUDE_ALARMES', group: 'aws', kind: 'text', secret: false, example: 'prod-' },
+  { name: 'SAUDE_LOGS', group: 'aws', kind: 'text', secret: false, example: '/aws/lambda/api-prod, /ecs/portal-prod' },
+  { name: 'SAUDE_FILTRO_ERRO', group: 'aws', kind: 'text', secret: false, fallback: '?ERROR ?Error ?Exception' },
+  { name: 'SAUDE_LIMITE_ERROS', group: 'aws', kind: 'number', secret: false, fallback: '20', min: 1 },
+  { name: 'SAUDE_REGIAO', group: 'aws', kind: 'region', secret: false, example: 'sa-east-1' },
   // O app que a TI da empresa registrou para o mharness ler o calendário. O diretório é o de AZURE_TENANT_ID.
   { name: 'M365_CLIENT_ID', group: 'microsoft', kind: 'guid', secret: false, example: '00000000-0000-0000-0000-000000000000' },
   // Os arquivos de modelo da IA local, onde a equipe de TI os deixou (usados como estão, sem cópia).
