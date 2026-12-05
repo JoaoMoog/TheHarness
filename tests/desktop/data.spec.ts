@@ -39,12 +39,10 @@ test('o que foi anotado continua lá depois de fechar e abrir o app de novo', as
   });
   await expect(box).toHaveValue('No extrato em PDF, o total precisa vir em negrito.');
   await box.press('Enter');
-  await window.getByRole('main').getByRole('link', { name: '1 pedido esperando virar tarefa' }).click();
-  await window.getByRole('button', { name: 'Virar tarefa' }).last().click();
-  await expect(window.getByRole('heading', { level: 2, name: 'Nenhum pedido esperando' })).toBeVisible();
-  await window.evaluate(() => {
-    location.hash = '#hoje';
-  });
+  // O pedido entra na coluna Pedidos do quadro, na mesma tela, e vira tarefa ali.
+  const requests = window.getByRole('region', { name: 'Pedidos' });
+  await requests.getByRole('button', { name: 'Virar tarefa' }).click();
+  await expect(requests).toContainText('Nada esperando. Anote um pedido acima.');
   await window.getByRole('button', { name: 'Começar: No extrato em PDF, o total precisa vir em negrito' }).click();
   await window.getByRole('article').getByRole('link').click();
   // Nada pergunta onde a pessoa parou: quem pergunta é o check-in, quando a pessoa a abre.
@@ -62,8 +60,9 @@ test('o que foi anotado continua lá depois de fechar e abrir o app de novo', as
   launched = await launchApp({ dataDir });
   window = launched.window;
   const doing = window.locator('section').filter({ has: window.getByRole('heading', { level: 2, name: 'Fazendo' }) });
-  await expect(doing.getByRole('heading', { level: 3 })).toHaveText(['No extrato em PDF, o total precisa vir em negrito']);
-  // Ainda é a tarefa atual (numa janela estreita, a barra de cima não tem espaço para ela; a Visão geral sempre tem).
+  await expect(doing.getByRole('article')).toHaveCount(1);
+  await expect(doing.getByRole('article').getByRole('link', { name: 'No extrato em PDF, o total precisa vir em negrito' })).toBeVisible();
+  // Ainda é a tarefa atual (numa janela estreita, a barra de cima não tem espaço para ela; a Hoje sempre tem).
   const now = window.locator('section').filter({ has: window.getByRole('heading', { level: 2, name: 'Agora' }) });
   await expect(now.getByRole('link', { name: 'No extrato em PDF, o total precisa vir em negrito' })).toBeVisible();
 });
@@ -80,7 +79,7 @@ test('um arquivo de dados que não dá para ler é posto de lado, e o app abre p
   const { window } = launched;
   const notice = window.getByRole('alert');
   await expect(notice).toContainText('Não consegui ler seus dados e abri a cópia mais recente que estava boa.');
-  await expect(window.getByRole('main').getByRole('link', { name: '1 pedido esperando virar tarefa' })).toBeVisible();
+  await expect(window.getByRole('region', { name: 'Pedidos' })).toContainText('Pedido de antes do problema.');
 
   // O arquivo que não deu para ler continua lá, intacto, com outro nome.
   const aside = (await readdir(dir)).filter((name) => name.startsWith('state.unreadable-'));
