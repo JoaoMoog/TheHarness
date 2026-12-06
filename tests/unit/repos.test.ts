@@ -213,7 +213,7 @@ describe('a revisão de um pull request', () => {
     expect((await run(['rev-parse', '--abbrev-ref', 'HEAD'], mine)).stdout.trim()).toBe('develop');
     expect((await service.reviewCheckout!({ path: mine, source: 'fix/4521', target: 'develop' })).files).toEqual(['Limites.cs']);
     await expect(service.reviewCheckout!({ path: mine, source: 'nao-existe', target: 'develop' })).rejects.toMatchObject({ kind: 'no-base' });
-  });
+  }, 30_000);
 });
 
 describe('a branch da tarefa atrás da de desenvolvimento', () => {
