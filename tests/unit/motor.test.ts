@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
-import { MOTOR_PINS, downloadMotor, downloadedDir, machine, motorHere } from '../../src/main/adapters/ai/motor';
+import { MOTOR_PINS, MOTOR_VERSION, downloadMotor, downloadedDir, machine, motorHere } from '../../src/main/adapters/ai/motor';
 
 /* -------------------------------------------------- um pacote, feito à mão */
 
@@ -108,14 +108,14 @@ describe('o motor da IA, baixado quando preciso', () => {
     expect(await readFile(path)).toEqual(program);
     // Executável onde isso é uma propriedade do arquivo.
     if (process.platform !== 'win32') expect((await stat(path)).mode & 0o111).not.toBe(0);
-    const unpacked = (await readdir(join(cacheDir, '2.0.2', HERE))).sort();
+    const unpacked = (await readdir(join(cacheDir, MOTOR_VERSION, HERE))).sort();
     expect(unpacked).toEqual(['.conferido', `${'a-very-long-name-'.repeat(8)}runtime.node`, 'copilot-runtime']);
-    expect((await readFile(join(cacheDir, '2.0.2', HERE, unpacked[1]!))).equals(big)).toBe(true);
+    expect((await readFile(join(cacheDir, MOTOR_VERSION, HERE, unpacked[1]!))).equals(big)).toBe(true);
     expect(progress.at(-1)).toBe(100);
     // Marcado como conferido, com aquilo contra o que foi conferido.
-    expect((await readFile(join(cacheDir, '2.0.2', HERE, '.conferido'), 'utf8')).trim()).toBe(integrity(archive));
+    expect((await readFile(join(cacheDir, MOTOR_VERSION, HERE, '.conferido'), 'utf8')).trim()).toBe(integrity(archive));
     // Nada fica largado por aí.
-    expect((await readdir(join(cacheDir, '2.0.2'))).filter((name) => name.startsWith('.'))).toEqual([]);
+    expect((await readdir(join(cacheDir, MOTOR_VERSION))).filter((name) => name.startsWith('.'))).toEqual([]);
   });
 
   it('recusa um arquivo que não é exatamente o esperado, e não guarda nada dele', async () => {
@@ -125,7 +125,7 @@ describe('o motor da IA, baixado quando preciso', () => {
     await expect(
       downloadMotor({ cacheDir, platform: 'linux', arch: 'x64', fetch: fetcher, pin: { tarball: url, integrity: integrity(Buffer.from('the real one')) } }),
     ).rejects.toMatchObject({ kind: 'engine-download-failed' });
-    expect(await readdir(join(cacheDir, '2.0.2'))).toEqual([]);
+    expect(await readdir(join(cacheDir, MOTOR_VERSION))).toEqual([]);
     // E o que não foi verificado nunca é usado.
     expect(await motorHere({ cacheDir, platform: 'linux', arch: 'x64', env: {}, lookBesideApp: false })).toBeNull();
   });
@@ -138,7 +138,7 @@ describe('o motor da IA, baixado quando preciso', () => {
     const download = downloadMotor({ cacheDir, platform: 'linux', arch: 'x64', fetch: fetcher, signal: controller.signal, pin: { tarball: url, integrity: integrity(archive) } });
     setTimeout(() => controller.abort(), 100);
     await expect(download).rejects.toMatchObject({ name: 'AbortError' });
-    expect(await readdir(join(cacheDir, '2.0.2'))).toEqual([]);
+    expect(await readdir(join(cacheDir, MOTOR_VERSION))).toEqual([]);
   });
 
   it('usa o motor que a pessoa indicou, ou o que os testes fornecem, antes de qualquer download', async () => {

@@ -32,7 +32,7 @@ interface Capture {
   text: string;
   /** De quem é a mensagem reconhecida no que foi colado, se houver. */
   recognized: string | undefined;
-  field: RefObject<HTMLTextAreaElement>;
+  field: RefObject<HTMLTextAreaElement | null>;
   setText: (text: string) => void;
   onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
   onPaste: (event: ClipboardEvent<HTMLTextAreaElement>) => void;

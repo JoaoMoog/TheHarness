@@ -98,3 +98,18 @@ nsis:
   runAfterFinish: true
   deleteAppDataOnUninstall: false
   artifactName: mharness-Setup-${version}.${ext}
+
+# Travas do próprio Electron, gravadas no programa (https://www.electronjs.org/docs/latest/tutorial/fuses).
+# O programa não pode ser usado como um Node qualquer, não aceita --inspect, só
+# carrega o app de dentro do app.asar e confere que o app.asar não foi mexido.
+# NODE_OPTIONS continua valendo por causa do NODE_EXTRA_CA_CERTS, que a rede de
+# alguns bancos exige; e as páginas seguem abrindo de file://, como sempre.
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: true
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  loadBrowserProcessSpecificV8Snapshot: false
+  grantFileProtocolExtraPrivileges: true
