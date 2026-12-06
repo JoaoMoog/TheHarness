@@ -3,11 +3,14 @@ import type { AgentActivity, AgentId, PipelineRun, Promotion, PromotionReview, T
 import { autoActions } from '../engine/auto';
 import { reviewRequestActions } from '../engine/review-requests';
 import { freshnessActions } from '../engine/freshness';
+import { startActions } from '../engine/start';
+import { codeReviewActions } from '../engine/code-review';
 import { agentActions } from '../engine/agents';
 import { promotionActions } from '../engine/promotion';
 import { releaseActions } from '../engine/release';
 import { RELEASE_ACTIVE } from '../rules/release';
 import { boardActions } from '../engine/board';
+import { cardWritingActions } from '../engine/card-writing';
 import { localAiActions, localAiRound } from '../engine/local-ai';
 import { voiceActions } from '../engine/voice';
 import { conversationActions } from '../engine/conversation';
@@ -130,11 +133,14 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
   // "Validar com IA" e "Pode iniciar", com a IA, o Git e o Azure de mentira.
   const agents = agentActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const sendToCards = (): void => void board.send();
+  const cardWriting = cardWritingActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // A Subida para produção roda o mesmo código do app: o Git e o Azure é que são de mentira.
   const { refreshRun } = promotionActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // Os pull requests para revisar: "Revisar com a IA" roda o mesmo código do app, com o Git e a IA de mentira.
   const reviewRequests = reviewRequestActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const freshness = freshnessActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const start = startActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const codeReview = codeReviewActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const release = releaseActions({ read: () => snapshot, write: (next) => update(next), context, services, refreshRun });
   let pumping = false;
   /** Confere as Subidas em andamento até todas pararem num lugar (no ar, falha, conflito ou agendada). */
@@ -142,7 +148,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     if (pumping) return;
     pumping = true;
     try {
-      const moving = (): boolean => snapshot.releases.some((each) => RELEASE_ACTIVE.includes(each.status) && each.status !== 'scheduled' && each.status !== 'armed' && each.status !== 'missed' && each.status !== 'conflict' && each.status !== 'waiting-pipeline');
+      const moving = (): boolean => snapshot.releases.some((each) => RELEASE_ACTIVE.includes(each.status) && each.status !== 'scheduled' && each.status !== 'armed' && each.status !== 'missed' && each.status !== 'conflict' && each.status !== 'waiting-pipeline') || snapshot.releases.some((each) => each.rollback?.status === 'pr-open' || each.rollback?.status === 'pipeline-running');
       for (let round = 0; round < 20 && moving(); round += 1) {
         await release.settled();
         await wait(stageDelayMs);
@@ -320,9 +326,8 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
       update(change.moveTask(snapshot, taskId, stage, context()));
     },
 
-    async startTask(input) {
-      update(change.startTask(snapshot, input, context()));
-    },
+    startTask: start.startTask,
+    openTaskInEditor: start.openTaskInEditor,
 
     async saveStoppedNote(taskId, note) {
       update(change.saveStoppedNote(snapshot, taskId, note, context()));
@@ -337,16 +342,10 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     previewConclude: board.previewConclude,
     concludeTask: board.concludeTask,
     undoCardMove: board.undoCardMove,
+    completeCard: cardWriting.completeCard,
+    askCardAuthor: cardWriting.askCardAuthor,
 
-    async requestReview(taskId) {
-      const files = findTask(taskId).repositories.reduce((total, repository) => total + repository.changedFiles, 0);
-      await wait(agentDelayMs);
-      const summary = `Revisados ${files} arquivos. Nada que impeça a subida.`;
-      updateTask(taskId, (task) =>
-        withHistory({ ...task, review: { status: 'approved', at: stamp(), summary } }, 'Revisão concluída sem pendências.'),
-      );
-      recordAgentWork('code-reviewer', summary, taskId);
-    },
+    requestReview: codeReview.requestReview,
 
     async promote({ taskId, environment, scheduledFor }: PromoteInput) {
       const where = { dev: 'Desenvolvimento', hml: 'Homologação', prod: 'Produção' }[environment];
@@ -408,6 +407,11 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     },
 
     cancelRelease: release.cancelRelease,
+
+    async rollbackRelease(releaseId) {
+      await release.rollbackRelease(releaseId);
+      void pumpReleases();
+    },
 
     async rescheduleRelease(input) {
       await release.rescheduleRelease(input);
@@ -476,6 +480,12 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     startFix: agents.startFix,
     reviewWithAi: reviewRequests.reviewWithAi,
     updateTaskBranch: freshness.updateTaskBranch,
+    async sendTaskChanges(taskId) {
+      const sent = await freshness.sendTaskChanges(taskId);
+      // O exemplo não tem Git para contar de novo: o que foi enviado deixa de faltar.
+      updateTask(taskId, (task) => ({ ...task, repositories: task.repositories.map((entry) => ({ ...entry, unsentChanges: 0 })) }));
+      return sent;
+    },
     stopAgentWork: agents.stopAgentWork,
 
     refreshCards: () => cards.refreshCards().finally(sendToCards),

@@ -64,6 +64,8 @@ export const t = {
     sampleDataHint: 'Tudo o que aparece aqui é fictício.',
     openInEditor: 'Abrir no VS Code',
     openInEditorHint: 'No app instalado, este botão abre a pasta da tarefa no VS Code.',
+    openedFolder: 'O VS Code não foi achado: abri a pasta.',
+    noFolder: 'Esta tarefa ainda não tem um repositório neste computador.',
     requestedBy: (name: string) => `Pedido por ${name}`,
   },
 
@@ -206,6 +208,7 @@ export const t = {
       reproductionUnclear: 'A IA não conseguiu dizer se o cenário acontece',
       aiReview: (environment: string, blocking: boolean) =>
         blocking ? `A revisão da IA segurou a subida para ${environment}` : `A revisão da IA pediu atenção na subida para ${environment}`,
+      homologationReady: 'No ar em Desenvolvimento, build verde: pronta para subir para Homologação',
       branchBehind: (repository: string, base: string, behind: number, conflicts: number) =>
         conflicts > 0
           ? `${repository}: juntar com a ${base} vai dar conflito em ${plural(conflicts, '1 arquivo', `${conflicts} arquivos`)}`
@@ -228,6 +231,89 @@ export const t = {
       fixing: 'A IA está corrigindo…',
       reviewing: 'A IA está revisando o pull request…',
       openFix: 'Abrir o pull request da correção',
+    },
+  },
+
+  /** A revisão antes do pull request: a IA lê a branch, e os testes rodam neste computador. */
+  codeReview: {
+    testsPassed: 'Os testes passaram.',
+    testsFailed: (names: string[]) => `Os testes falharam em ${new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(names)}.`,
+    nothingToRead: 'Nada mudou em relação à branch de desenvolvimento.',
+    tests: 'Testes neste computador',
+    passed: 'Passaram',
+    failed: 'Falharam',
+    notRun: {
+      'not-checked-out': 'Não rodaram: abra a branch da tarefa no repositório para rodar.',
+      'no-command': 'Não rodaram: não achei como este repositório se testa. Diga o comando em TESTES_COMANDO, em Administração.',
+      timeout: 'Pararam: passaram de 10 minutos.',
+    },
+    findings: 'O que a IA achou',
+    showOutput: 'Ver o fim da saída',
+    history: {
+      approved: 'Revisão antes do PR: aprovada.',
+      changes: 'Revisão antes do PR: há o que corrigir antes de subir.',
+    },
+  },
+
+  /** Reverter uma Subida que piorou produção. */
+  rollback: {
+    action: 'Reverter a Subida',
+    confirmTitle: 'Reverter esta Subida?',
+    confirm: (name: string) =>
+      `Abro em cada repositório um pull request para produção que desfaz a ${name}. Ele junta sozinho quando as regras do repositório deixarem, e então a pipeline de produção roda de novo. Nada muda antes disso.`,
+    confirmButton: 'Reverter',
+    suggested: 'Produção piorou depois desta Subida. Dá para reverter com um clique.',
+    status: {
+      preparing: 'Preparando a reversão…',
+      'pr-open': 'Reversão aberta: esperando o pull request entrar',
+      'pipeline-running': 'Reversão juntada: subindo produção de novo',
+      done: 'Revertida: produção voltou ao que era antes',
+      failed: 'A reversão não foi adiante',
+    },
+    pullRequest: (repository: string) => `Reversão em ${repository}`,
+    title: (name: string) => `Reverte a ${name}`,
+    commit: (name: string) => `Reverte a ${name} (mharness)`,
+    description: (name: string, tasks: string[], bad: boolean) =>
+      [
+        `Desfaz o que a ${name} levou para produção.`,
+        ...(bad ? ['', 'A saúde de produção piorou depois dela (alarmes ou erros nos logs).'] : []),
+        '',
+        'Tarefas:',
+        ...tasks.map((title) => `- ${title}`),
+        '',
+        '_Aberto pelo mharness a pedido de quem subiu._',
+      ].join('\n'),
+    nothingToRevert: 'Esta Subida não tem o commit de produção guardado: reverta pelo Azure DevOps.',
+    abandoned: 'O pull request da reversão foi abandonado.',
+    pipelineFailed: 'A pipeline de produção falhou ao subir a reversão.',
+    history: {
+      opened: (name: string) => `Reversão da ${name} aberta: o pull request junta sozinho quando aprovado.`,
+      merged: (name: string) => `Reversão da ${name} juntada em produção.`,
+      done: (name: string) => `${name} revertida: produção voltou ao que era antes.`,
+      failed: (name: string) => `A reversão da ${name} não foi adiante.`,
+      abandoned: (name: string) => `O pull request da reversão da ${name} foi abandonado.`,
+    },
+  },
+
+  /** "Card bem escrito": o que a IA sugere para um card vago. */
+  cardWriting: {
+    title: 'Card bem escrito',
+    vague: 'O card está vago. A IA sugere critérios de aceite e como testar:',
+    acceptance: 'Critérios de aceite sugeridos',
+    howToTest: 'Como testar',
+    apply: 'Usar no card',
+    applyLocal: 'Usar na tarefa',
+    applied: 'Critérios e passos de teste foram para o card.',
+    appliedLocal: 'Critérios de aceite foram para a tarefa.',
+    ask: 'Perguntar ao autor no card',
+    askedToast: 'Dúvidas enviadas como comentário no card.',
+    asked: (to?: string) => (to ? `Dúvidas perguntadas a ${to} no card.` : 'Dúvidas perguntadas no card.'),
+    askIntro: (to?: string) => `${to ? `${to}, para` : 'Para'} fazer este card do jeito certo, faltam estas respostas:`,
+    noCard: 'Esta tarefa ainda não tem card no Azure.',
+    history: {
+      applied: (cardId: number) => `Critérios de aceite e passos de teste sugeridos pela IA foram para o card ${cardId}.`,
+      appliedLocal: 'Critérios de aceite sugeridos pela IA foram para a tarefa.',
+      asked: (to?: string) => (to ? `Dúvidas do card perguntadas a ${to}, num comentário.` : 'Dúvidas do card perguntadas num comentário.'),
     },
   },
 
@@ -489,8 +575,12 @@ export const t = {
       done: 'Esta tarefa já está em produção.',
     },
     toast: {
-      sent: 'No app instalado, isto envia as alterações da branch da tarefa.',
+      sent: 'Alterações enviadas para o servidor.',
+      uncommitted: (repositories: string[], count: number) =>
+        `${count === 1 ? '1 arquivo ficou' : `${count} arquivos ficaram`} sem commit em ${new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(repositories)}: faça o commit e envie de novo.`,
+      sendFailed: 'Não deu para enviar. Confira a conexão com o Azure e tente de novo.',
       reviewed: 'Revisão concluída.',
+      reviewFailed: 'Não deu para revisar agora. Tente de novo em instantes.',
       testScript: 'No app instalado, o Redator escreve o roteiro e a mensagem para o cliente.',
       clientApproved: 'Aprovação do cliente registrada. A tarefa está pronta para produção.',
       clientRejected: 'Reprovação registrada. A tarefa voltou para Fazendo.',
@@ -607,14 +697,17 @@ export const t = {
     whatHappens: 'O que vai acontecer',
     createsBranch: 'Crio a branch nos repositórios que você marcar.',
     createsBranchIn: 'Crio a branch em',
-    createsFolder: 'Monto a pasta da tarefa em',
-    opensEditor: 'e abro o VS Code nela.',
+    opensEditor: 'Abro o VS Code',
+    opensEditorIn: (names: string) => `Abro o VS Code em ${names}.`,
     movesCard: (column: string) => `Movo o card para “${column}”.`,
     overLimit: (doing: number, limit: number) =>
       `Você já tem ${plural(doing, '1 tarefa', `${doing} tarefas`)} em andamento. Seu limite é ${limit}.`,
     pickOne: 'Marque pelo menos um repositório.',
     confirm: 'Começar',
-    started: 'Tarefa iniciada. No app instalado, o VS Code abre na pasta da tarefa.',
+    started: (editor: 'vscode' | 'folder' | 'none') =>
+      editor === 'vscode' ? 'Tarefa iniciada: a branch está pronta e o VS Code abriu.' : editor === 'folder' ? 'Tarefa iniciada: a branch está pronta e a pasta abriu.' : 'Tarefa iniciada.',
+    keptChanges: (names: string) => `Em ${names} há arquivos mudados: criei a branch, e o checkout fica com você quando der.`,
+    failed: 'Não deu para criar a branch. Confira se o repositório está acessível e tente de novo.',
     startedPlain: 'Tarefa iniciada.',
     startedOverLimit: (doing: number, limit: number) =>
       `Tarefa iniciada. Agora são ${doing} em andamento; seu limite é ${limit}.`,
@@ -856,6 +949,10 @@ export const t = {
     leftOut: (count: number) => plural(count, '1 commit de homologação fica de fora', `${count} commits de homologação ficam de fora`),
     nothingLeftOut: 'Nada de homologação fica de fora.',
     seeCommits: 'Ver os commits',
+    notes: 'Notas de versão',
+    notesByAi: 'Notas de versão, escritas pela IA',
+    copyNotes: 'Copiar as notas',
+    notesCopied: 'Notas de versão copiadas. Cole no Teams ou no e-mail.',
     pinsNow: 'O commit fica guardado: na hora sobe exatamente ele, mesmo que a branch da tarefa receba outros commits depois.',
     savedCommit: (repository: string) => `Commit guardado em ${repository}`,
     savedCommitHint: 'Na hora marcada sobe exatamente este commit. Se a branch mudar, nada sobe.',
@@ -1631,6 +1728,11 @@ export const t = {
 
   /** A Subida para produção: o de acordo, a branch de release e o que fica de fora. */
   releaseWork: {
+    evidence: {
+      title: 'Em produção',
+      consent: (by: string, client: boolean) => (client ? `De acordo do cliente: ${by}.` : `Liberado por ${by}.`),
+      commits: 'Commits',
+    },
     noGit: 'O Git não foi encontrado neste computador. Instale o Git para montar a branch de release.',
     noAzure: 'Conecte o Azure DevOps para subir para produção.',
     notCloned: (repository: string) => `O repositório ${repository} não está clonado neste computador. Clone em Conexões, em Pastas do computador.`,
@@ -1650,10 +1752,13 @@ export const t = {
         '',
         'Montado pelo mharness a partir da branch de produção, com o de acordo registrado em cada card. Junta sozinho quando as regras do repositório deixarem.',
       ].join('\n'),
+    notesInPr: (text: string, ai: boolean) => ['---', '', `## Notas de versão${ai ? ' (escritas pela IA)' : ''}`, '', text].join('\n'),
     comment: { client: 'De acordo do cliente para produção', developer: 'Autorização do dev para produção' },
     history: {
       consent: (kind: 'client' | 'developer', by: string) => (kind === 'client' ? `De acordo do cliente registrado (${by}).` : `Autorização para produção registrada por ${by}.`),
       commentFailed: 'Não deu para escrever o de acordo no card; ele ficou guardado na tarefa.',
+      evidence: 'A evidência de produção foi para o card.',
+      evidenceFailed: 'Não deu para escrever a evidência de produção no card.',
       scheduled: (name: string) => `Subida ${name} agendada.`,
       started: (name: string) => `Subida ${name}: montando a branch de release.`,
       prOpen: (name: string) => `Subida ${name}: pull request para produção aberto; ele junta sozinho quando aprovado.`,
@@ -1694,13 +1799,17 @@ export const t = {
       `Não achei uma pipeline com deploy em ${environment} para ${repositories}. Diga em Pipelines qual stage publica em ${environment}.`,
     abandoned: 'O pull request foi abandonado no Azure DevOps.',
     prDescription: (title: string, environment: string) => `Leva "${title}" para ${environment}.\n\nAberto pelo mharness. Junta sozinho quando as regras do repositório deixarem.`,
+    prFooter: '_Aberto pelo mharness. Junta sozinho quando as regras do repositório deixarem._',
+    prFooterAi: '_Texto escrito pela IA a partir da tarefa e do que muda. Aberto pelo mharness._',
     history: {
       scheduled: (environment: string) => `Subida para ${environment} agendada.`,
       prOpen: (environment: string) => `Pull request para ${environment} aberto; ele junta sozinho quando aprovado.`,
+      reviewers: (names: string[]) => `Revisão sugerida a ${new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(names)}.`,
       merged: (environment: string) => `O pull request para ${environment} entrou.`,
       pipelineStarted: (environment: string) => `A pipeline começou a subir para ${environment}.`,
       pipelineFailed: (environment: string) => `A pipeline para ${environment} falhou.`,
       live: (environment: string) => `No ar em ${environment}.`,
+      autoHomologation: 'O build de Desenvolvimento passou: subindo para Homologação sozinho (HML_AUTOMATICO=fazer).',
       failed: (environment: string) => `Não deu para abrir o pull request para ${environment}.`,
       abandoned: (environment: string) => `O pull request para ${environment} foi abandonado.`,
       clientApproved: 'O cliente aprovou em homologação.',

@@ -1,17 +1,24 @@
 import type { HarnessApi, Snapshot } from '../api';
-import type { Pipeline, PipelineRun, Promotion, Release, ReleaseBranch, ReleaseConsent, ReleaseSchedulerRun, RepositoryDef } from '../domain';
+import type { Pipeline, PipelineRun, Promotion, Release, ReleaseBranch, ReleaseConsent, ReleaseNotes, ReleaseRollback, ReleaseSchedulerRun, RepositoryDef, Task } from '../domain';
+import { modelFor } from '../rules/ai-provider';
+import { NOTES_COMMITS_PER_TASK, plainReleaseNotes, readReleaseNotesAnswer } from '../rules/release-notes';
+import { aiOf } from './ai';
 import type { SchedulerPlan } from '../rules/scheduler';
 import { SCHEDULER_MAX_DAYS, delayMinutes, encodePlan, schedulerOutcome } from '../rules/scheduler';
 import { dayInZone, freezeReason } from '../rules/freeze';
-import { projectOfCard } from '../rules/cards';
+import { projectOfCard, releaseEvidenceText } from '../rules/cards';
 import { stageForEnvironment, stagesToSkipFor } from '../rules/pipeline';
 import { RELEASE_CANCELABLE, RELEASE_GRACE_MS, RELEASE_RESCHEDULABLE, consentCommentText, releaseCandidates, releaseName } from '../rules/release';
 import { variableValue } from '../rules/variables';
+import { withBoard } from '../state/board';
 import { changeTask } from '../state/connected';
 import type { ChangeContext } from '../state/transitions';
 import { t } from '../textos';
 import { NotAvailableError } from './services';
-import type { AzureService, PullRequestInfo, Services } from './services';
+import type { AzureService, PullRequestInfo, ReleaseNotesInput, Services } from './services';
+
+/** Quanto a IA tem para escrever as notas de versão: sem resposta, a Subida segue com a lista das tarefas. */
+const NOTES_TIMEOUT_MS = 90_000;
 
 /**
  * A Subida para produção, no Azure DevOps de verdade:
@@ -45,7 +52,7 @@ export interface ReleaseHost {
   refreshRun(runId: string): Promise<PipelineRun | undefined>;
 }
 
-export type ReleaseActions = Pick<HarnessApi, 'recordConsent' | 'createRelease' | 'cancelRelease' | 'rescheduleRelease'> & {
+export type ReleaseActions = Pick<HarnessApi, 'recordConsent' | 'createRelease' | 'cancelRelease' | 'rescheduleRelease' | 'rollbackRelease'> & {
   /** Uma conferida: Subidas agendadas, pull requests e execuções em andamento. */
   tick(): Promise<void>;
   /** Espera as Subidas que estão sendo montadas agora (para os testes). */
@@ -131,6 +138,41 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
     return plans;
   }
 
+  /**
+   * As notas de versão: a IA lê as tarefas e os assuntos dos commits (nunca o
+   * código) e escreve o que muda para quem usa. Sem IA, sem resposta a tempo
+   * ou com uma resposta que não vale, ficam as tarefas em lista. Montada de
+   * novo, uma Subida que já tem as notas da IA não pede outras.
+   */
+  async function writeNotes(release: Release, tasks: Task[], branches: ReleaseBranch[]): Promise<ReleaseNotes> {
+    if (release.notes?.by === 'ai') return release.notes;
+    const snapshot = read();
+    const input: ReleaseNotesInput = {
+      name: release.name,
+      tasks: tasks.map((task) => {
+        const system = snapshot.systems.find((candidate) => candidate.id === task.systemId);
+        // Os assuntos dos commits vêm do repositório: só vão de um sistema em que a pessoa deixou a IA ler.
+        const commits = system?.aiAllowed === false ? [] : branches.flatMap((branch) => branch.picked.filter((entry) => entry.taskId === task.id).flatMap((entry) => entry.commits.map((commit) => commit.subject)));
+        return { cardId: task.cardId ?? null, title: task.title, summary: task.summary, acceptance: task.acceptance, system: system?.name ?? null, commits: commits.slice(0, NOTES_COMMITS_PER_TASK) };
+      }),
+      model: modelFor(snapshot),
+    };
+    const plain = (): ReleaseNotes => ({ text: plainReleaseNotes(input), by: 'plain', at: host.context().now });
+    const ai = aiOf(services, snapshot)?.service;
+    if (!ai?.writeReleaseNotes) return plain();
+    try {
+      const asked = await ai.writeReleaseNotes(input, AbortSignal.timeout(NOTES_TIMEOUT_MS));
+      if (asked.credits > 0) {
+        const now = read();
+        write({ ...now, aiUsage: { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(asked.credits) } });
+      }
+      const text = readReleaseNotesAnswer(asked.answer, input);
+      return text ? { text, by: 'ai', at: host.context().now, model: asked.model, credits: asked.credits } : plain();
+    } catch {
+      return plain();
+    }
+  }
+
   async function build(id: string): Promise<void> {
     const release = setRelease(id, { status: 'preparing', problem: undefined });
     if (!release) return;
@@ -193,6 +235,9 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
 
     const tasks = release.taskIds.flatMap((taskId) => snapshot.tasks.filter((task) => task.id === taskId));
     const cards = tasks.flatMap((task) => (task.cardId === undefined ? [] : [task.cardId]));
+    const notes = await writeNotes(releaseOf(id) ?? release, tasks, toOpen);
+    if (disposed) return;
+    setRelease(id, { notes });
     // Agendada para depois: o pull request abre agora, mas só junta sozinho na hora marcada.
     const scheduledFor = releaseOf(id)?.scheduledFor;
     const waits = scheduledFor !== undefined && new Date(scheduledFor).getTime() > new Date(host.context().now).getTime();
@@ -203,7 +248,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
           source: release.name,
           target: branch.base,
           title: t.releaseWork.prTitle(release.name),
-          description: t.releaseWork.prDescription(tasks.map((task) => task.title), branch.leftOut.length, waits ? scheduledFor : undefined, releaseOf(id)?.freezeOverride, branch.commit),
+          description: `${t.releaseWork.prDescription(tasks.map((task) => task.title), branch.leftOut.length, waits ? scheduledFor : undefined, releaseOf(id)?.freezeOverride, branch.commit)}\n\n${t.releaseWork.notesInPr(notes.text, notes.by === 'ai')}`,
           workItemIds: cards,
           autoComplete: !waits,
         });
@@ -455,6 +500,59 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
     if (opened) setProd(opened, { status: 'pr-open', scheduledFor: undefined, problem });
   }
 
+  /* ------------------------------------------------------- a reversão */
+
+  function setRollback(id: string, patch: Partial<ReleaseRollback>, history?: string): void {
+    const release = releaseOf(id);
+    if (!release?.rollback) return;
+    const next = setRelease(id, { rollback: { ...release.rollback, ...patch } });
+    if (next && history) {
+      const at = host.context().now;
+      let snapshot = read();
+      for (const taskId of next.taskIds) snapshot = changeTask(snapshot, taskId, (task) => ({ ...task, history: [{ at, text: history }, ...task.history] }));
+      write(snapshot);
+    }
+  }
+
+  /** O pull request da reversão entrou: produção sobe de novo, no commit que ele criou, como a própria Subida subiu. */
+  async function followRollback(release: Release, org: string, azure: AzureService): Promise<void> {
+    const rollback = release.rollback;
+    if (!rollback) return;
+    if (rollback.status === 'pr-open') {
+      const branches = rollback.branches.map((branch) => ({ ...branch, ...(branch.pullRequest ? { pullRequest: { ...branch.pullRequest } } : {}) }));
+      let abandoned = false;
+      for (const branch of branches) {
+        const pr = branch.pullRequest;
+        if (!pr || pr.done) continue;
+        const info = await prInfo(org, azure, projectOfRepository(branch.repository), branch.repository, pr.id);
+        if (info.status === 'completed') {
+          pr.done = true;
+          if (info.mergeCommit) pr.mergeCommit = info.mergeCommit;
+        }
+        if (info.status === 'abandoned') abandoned = true;
+      }
+      if (abandoned) return setRollback(release.id, { branches, status: 'failed', problem: t.rollback.abandoned }, t.rollback.history.abandoned(release.name));
+      if (!branches.every((branch) => !branch.pullRequest || branch.pullRequest.done)) return setRollback(release.id, { branches });
+      setRollback(release.id, { branches }, t.rollback.history.merged(release.name));
+      const { each } = prodPipelines(release);
+      if (!azure.runPipeline || each.length === 0) return setRollback(release.id, { status: 'done' });
+      const runIds: string[] = [];
+      for (const { branch, pipeline, deployId, skip } of each) {
+        const commit = branches.find((candidate) => candidate.repository === branch.repository)?.pullRequest?.mergeCommit;
+        const run = await azure.runPipeline(org, pipeline.azureProject, pipeline.azureId!, { branch: branch.base, stagesToSkip: skip, ...(commit ? { commit } : {}) });
+        const id = `azr-${run.id}`;
+        runIds.push(id);
+        const started: PipelineRun = { id, pipelineId: pipeline.id, branch: branch.base, upToStageId: deployId, status: 'running', startedAt: host.context().now, startedBy: t.promotionWork.startedBy, taskId: release.taskIds[0], azureRunId: run.id, stages: Object.fromEntries(pipeline.stages.map((stage) => [stage.id, skip.includes(stage.technicalName) ? 'skipped' : 'waiting'] as const)), url: run.url };
+        write({ ...read(), runs: [started, ...read().runs.filter((each) => each.id !== id)] });
+      }
+      setRollback(release.id, { status: 'pipeline-running', runIds });
+    } else if (rollback.status === 'pipeline-running') {
+      const runs = await Promise.all((rollback.runIds ?? []).map(host.refreshRun));
+      if (runs.some((run) => run?.status === 'failed')) setRollback(release.id, { status: 'failed', problem: t.rollback.pipelineFailed }, t.rollback.history.failed(release.name));
+      else if (runs.length > 0 && runs.every((run) => run?.status === 'succeeded')) setRollback(release.id, { status: 'done' }, t.rollback.history.done(release.name));
+    }
+  }
+
   async function checkOnce(): Promise<void> {
     const azure = services.azure;
     const org = orgOf();
@@ -465,6 +563,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
       const release = releaseOf(id);
       if (!release) continue;
       try {
+        if (release.rollback && (release.rollback.status === 'pr-open' || release.rollback.status === 'pipeline-running')) await followRollback(release, org, azure);
         const late = release.scheduledFor !== undefined && now > new Date(release.scheduledFor).getTime() + RELEASE_GRACE_MS;
         const due = release.scheduledFor === undefined || now >= new Date(release.scheduledFor).getTime();
         if (release.status === 'scheduled') {
@@ -519,8 +618,19 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
             if (live) {
               setProd(live, { status: 'live', problem: undefined }, t.promotionWork.history.live(t.environment.prod));
               let next = read();
-              for (const taskId of live.taskIds) next = changeTask(next, taskId, (task) => ({ ...task, stage: 'done' }));
+              const moves = next.features.cardsMove;
+              for (const taskId of live.taskIds) {
+                next = changeTask(next, taskId, (task) => {
+                  const done: typeof task = { ...task, stage: 'done' };
+                  // Em produção: o card vai para resolvido sozinho, como se a pessoa tivesse concluído.
+                  const category = task.card?.category;
+                  return moves && task.card && !task.board?.move && category !== 'resolved' && category !== 'completed'
+                    ? withBoard(done, (board) => ({ ...board, move: { why: 'done', from: task.card?.state ?? '', at: host.context().now } }))
+                    : done;
+                });
+              }
               write(next);
+              await postEvidence(live);
             }
           }
         }
@@ -530,7 +640,75 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
     }
   }
 
+  /** A evidência de que cada tarefa chegou em produção, como comentário no card dela. Um que não der fica no histórico. */
+  async function postEvidence(release: Release): Promise<void> {
+    const azure = services.azure;
+    const org = orgOf();
+    if (!azure || !org) return;
+    for (const taskId of release.taskIds) {
+      const task = read().tasks.find((candidate) => candidate.id === taskId);
+      const project = task?.card ? projectOfCard(task.card.url) : undefined;
+      if (!task || !project || task.cardId === undefined) continue;
+      const text = releaseEvidenceText(
+        {
+          release: release.name,
+          at: host.context().now,
+          pullRequests: release.branches.flatMap((branch) =>
+            branch.pullRequest && branch.picked.some((entry) => entry.taskId === taskId)
+              ? [{ repository: branch.repository, url: branch.pullRequest.url, ...(branch.pullRequest.mergeCommit ? { commit: branch.pullRequest.mergeCommit } : {}) }]
+              : [],
+          ),
+          commits: release.branches.flatMap((branch) => branch.picked.filter((entry) => entry.taskId === taskId).flatMap((entry) => entry.commits.map((commit) => commit.sha))),
+          ...(task.consent ? { consent: { by: task.consent.by, kind: task.consent.kind } } : {}),
+        },
+        t.releaseWork.evidence,
+      );
+      try {
+        await azure.saveComment(org, project, task.cardId, text);
+        write(changeTask(read(), taskId, (current) => ({ ...current, history: [{ at: host.context().now, text: t.releaseWork.history.evidence }, ...current.history] })));
+      } catch {
+        write(changeTask(read(), taskId, (current) => ({ ...current, history: [{ at: host.context().now, text: t.releaseWork.history.evidenceFailed }, ...current.history] })));
+      }
+    }
+  }
+
   return {
+    async rollbackRelease(releaseId) {
+      const release = releaseOf(releaseId);
+      if (!release) throw new Error(`Unknown release "${releaseId}".`);
+      if (release.status !== 'live') throw new Error('Only a release in production can be rolled back.');
+      if (release.rollback && release.rollback.status !== 'failed') return;
+      const { org, azure } = needAzure('createPullRequest');
+      const prepare = services.repos?.prepareRevert?.bind(services.repos);
+      if (!prepare) throw new NotAvailableError('rollbackRelease');
+      const went = release.branches.filter((branch) => branch.pullRequest?.mergeCommit);
+      const at = host.context().now;
+      const branches: ReleaseRollback['branches'] = went.map((branch) => ({ repository: branch.repository, branch: `revert/${release.name.replace(/^release\//, '')}`, base: branch.base }));
+      setRelease(releaseId, { rollback: { status: 'preparing', at, branches } });
+      try {
+        if (went.length === 0) throw new Error(t.rollback.nothingToRevert);
+        for (const [index, branch] of went.entries()) {
+          const repository = read().repositories.find((candidate) => candidate.name === branch.repository);
+          if (!repository?.localPath) throw new Error(t.releaseWork.notCloned(branch.repository));
+          const target = branches[index]!;
+          await prepare({ path: repository.localPath, base: branch.base, commit: branch.pullRequest!.mergeCommit!, branch: target.branch, message: t.rollback.commit(release.name) });
+          const tasks = read().tasks.filter((task) => release.taskIds.includes(task.id));
+          const pr = await azure.createPullRequest(org, repository.azureProject, repository.name, {
+            source: target.branch,
+            target: branch.base,
+            title: t.rollback.title(release.name),
+            description: t.rollback.description(release.name, tasks.map((task) => task.title), release.health?.worst === 'bad'),
+            workItemIds: tasks.flatMap((task) => (task.cardId ? [task.cardId] : [])),
+            autoComplete: true,
+          });
+          target.pullRequest = pr;
+        }
+        setRollback(releaseId, { status: 'pr-open', branches }, t.rollback.history.opened(release.name));
+      } catch (error) {
+        setRollback(releaseId, { status: 'failed', branches, problem: error instanceof Error ? error.message : String(error) }, t.rollback.history.failed(release.name));
+      }
+    },
+
     async recordConsent({ taskId, kind, by, evidence }) {
       if (!by.trim() || !evidence.trim()) throw new Error('A consent needs who gave it and the evidence.');
       const now = host.context().now;

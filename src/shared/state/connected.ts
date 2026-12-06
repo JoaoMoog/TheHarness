@@ -244,6 +244,9 @@ export function finishPrevalidation(
       findings,
       usedNoteIds: used,
       ...(similarTaskIds.length > 0 ? { similarTaskIds: [...similarTaskIds] } : {}),
+      ...((answer.acceptance?.length ?? 0) > 0 || (answer.testSteps?.length ?? 0) > 0
+        ? { cardDraft: { acceptance: [...(answer.acceptance ?? [])], testSteps: [...(answer.testSteps ?? [])] } }
+        : {}),
       credits: answer.credits,
       model: answer.model,
     },

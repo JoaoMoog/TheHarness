@@ -273,6 +273,109 @@ describe('a branch da tarefa atrás da de desenvolvimento', () => {
   });
 });
 
+describe('começar a branch de uma tarefa', () => {
+  it('nasce da dev do servidor e faz o checkout; com arquivo mudado, cria e deixa o checkout; uma do servidor é continuada', async () => {
+    const git = findGit();
+    if (!git) return;
+    const root = await mkdtemp(join(tmpdir(), 'harness-start-'));
+    const origin = join(root, 'origem.git');
+    const mine = join(root, 'meu', 'portal-api');
+    const run = async (args: string[], cwd?: string) => {
+      const ran = await runGit(git, ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd });
+      expect(ran.code, ran.stderr).toBe(0);
+      return ran;
+    };
+    const commit = async (file: string, text: string, message: string) => {
+      await writeFile(join(mine, file), text);
+      await run(['add', '-A'], mine);
+      await run(['commit', '--quiet', '-m', message], mine);
+    };
+    await run(['init', '--quiet', '--bare', '-b', 'main', origin]);
+    await mkdir(mine, { recursive: true });
+    await run(['clone', '--quiet', origin, mine]);
+    await commit('A.cs', 'main\n', 'main');
+    await run(['push', '--quiet', 'origin', 'HEAD:main'], mine);
+    // A develop do servidor anda à frente do que este computador tem.
+    await commit('A.cs', 'dev\n', 'dev');
+    await run(['push', '--quiet', 'origin', 'HEAD:develop'], mine);
+    await run(['reset', '--quiet', '--hard', 'HEAD~1'], mine);
+    await run(['update-ref', '-d', 'refs/remotes/origin/develop'], mine);
+
+    const service = createReposService({ home: root, git: () => git });
+    expect(await service.startBranch!({ path: mine, branch: 'feature/4521-limite', base: 'develop' })).toEqual({ result: 'checked-out' });
+    expect((await run(['rev-parse', '--abbrev-ref', 'HEAD'], mine)).stdout.trim()).toBe('feature/4521-limite');
+    expect(await readFile(join(mine, 'A.cs'), 'utf8')).toBe('dev\n');
+    // De novo, já está nela.
+    expect(await service.startBranch!({ path: mine, branch: 'feature/4521-limite', base: 'develop' })).toEqual({ result: 'checked-out' });
+
+    // Arquivo mudado: a branch nasce, o checkout espera, e o arquivo continua como estava.
+    await writeFile(join(mine, 'A.cs'), 'rascunho\n');
+    expect(await service.startBranch!({ path: mine, branch: 'feature/4600-outra', base: 'develop' })).toEqual({ result: 'kept-changes' });
+    expect((await run(['rev-parse', '--abbrev-ref', 'HEAD'], mine)).stdout.trim()).toBe('feature/4521-limite');
+    expect(await readFile(join(mine, 'A.cs'), 'utf8')).toBe('rascunho\n');
+    expect((await run(['rev-parse', 'feature/4600-outra'], mine)).stdout.trim()).toBe((await run(['rev-parse', 'origin/develop'], mine)).stdout.trim());
+    await run(['checkout', '--quiet', '--', 'A.cs'], mine);
+
+    // Uma branch que alguém já começou no servidor é continuada, com o que ela tem.
+    await run(['checkout', '--quiet', '-b', 'tmp', 'origin/develop'], mine);
+    await commit('B.cs', 'colega\n', 'colega');
+    await run(['push', '--quiet', 'origin', 'HEAD:feature/4700-colega'], mine);
+    await run(['checkout', '--quiet', 'feature/4521-limite'], mine);
+    await run(['branch', '--quiet', '-D', 'tmp'], mine);
+    expect(await service.startBranch!({ path: mine, branch: 'feature/4700-colega', base: 'develop' })).toEqual({ result: 'checked-out' });
+    expect(await readFile(join(mine, 'B.cs'), 'utf8')).toBe('colega\n');
+  });
+});
+
+describe('o trabalho na branch, os testes e o envio', () => {
+  it('conta arquivos e o que falta enviar, roda os testes só com a branch aberta, revisa a branch local e envia', async () => {
+    const git = findGit();
+    if (!git) return;
+    const root = await mkdtemp(join(tmpdir(), 'harness-work-'));
+    const origin = join(root, 'origem.git');
+    const mine = join(root, 'meu', 'portal-api');
+    const run = async (args: string[], cwd?: string) => {
+      const ran = await runGit(git, ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd });
+      expect(ran.code, ran.stderr).toBe(0);
+      return ran;
+    };
+    await run(['init', '--quiet', '--bare', '-b', 'main', origin]);
+    await mkdir(mine, { recursive: true });
+    await run(['clone', '--quiet', origin, mine]);
+    await run(['config', 'user.name', 't'], mine);
+    await run(['config', 'user.email', 't@t'], mine);
+    await writeFile(join(mine, 'package.json'), JSON.stringify({ scripts: { test: 'node -e "process.exit(require(\'fs\').existsSync(\'quebra\') ? 1 : 0)"' } }));
+    await run(['add', '-A'], mine);
+    await run(['commit', '--quiet', '-m', 'base'], mine);
+    await run(['push', '--quiet', 'origin', 'HEAD:develop'], mine);
+    await run(['fetch', '--quiet', 'origin'], mine);
+    await run(['checkout', '--quiet', '-b', 'feature/1'], mine);
+    await writeFile(join(mine, 'A.cs'), 'a\n');
+    await run(['add', '-A'], mine);
+    await run(['commit', '--quiet', '-m', 'a'], mine);
+    await writeFile(join(mine, 'B.cs'), 'rascunho\n');
+
+    const service = createReposService({ home: root, git: () => git, worktrees: join(root, 'pastas') });
+    // Um arquivo com commit (ainda não enviado) e um sem commit.
+    expect(await service.branchWork!({ path: mine, branch: 'feature/1', base: 'develop' })).toEqual({ changedFiles: 2, unsent: 2 });
+
+    // A revisão lê a branch deste computador, sem ela estar no servidor.
+    const checkout = await service.reviewCheckout!({ path: mine, source: 'feature/1', target: 'develop', local: true });
+    expect(checkout.files).toEqual(['A.cs']);
+
+    // Os testes rodam no clone, com o comando do package.json.
+    expect(await service.runTests!({ path: mine, branch: 'feature/1' })).toMatchObject({ status: 'passed', command: 'npm test' });
+    await writeFile(join(mine, 'quebra'), 'x');
+    expect((await service.runTests!({ path: mine, branch: 'feature/1' })).status).toBe('failed');
+    expect(await service.runTests!({ path: mine, branch: 'outra' })).toEqual({ status: 'not-run', reason: 'not-checked-out' });
+
+    // Enviar leva o commit; os arquivos sem commit ficam e são contados.
+    expect(await service.pushBranch!({ path: mine, branch: 'feature/1' })).toEqual({ uncommitted: 2 });
+    expect((await run(['ls-remote', origin, 'refs/heads/feature/1'])).stdout).toContain('refs/heads/feature/1');
+    expect(await service.branchWork!({ path: mine, branch: 'feature/1', base: 'develop' })).toEqual({ changedFiles: 3, unsent: 2 });
+  });
+});
+
 describe('a branch de release', () => {
   it('sai de produção e leva só os commits da tarefa, mesmo com outras tarefas em homologação e merges no meio', async () => {
     const git = findGit();
@@ -369,4 +472,42 @@ describe('a branch de release', () => {
     expect((await runGit(git, ['rev-parse', '--verify', '--quiet', 'refs/heads/release/2026-11-30-2100'], { cwd: origin })).code).not.toBe(0);
     // O Git no Windows é bem mais lento para criar tantos commits e worktrees.
   }, 120_000);
+});
+
+describe('a reversão de uma Subida', () => {
+  it('desfaz o merge da Subida numa branch nova a partir de produção, sem mexer na pasta da pessoa', async () => {
+    const git = findGit();
+    if (!git) return;
+    const root = await mkdtemp(join(tmpdir(), 'harness-revert-'));
+    const origin = join(root, 'origem.git');
+    const mine = join(root, 'meu', 'portal-api');
+    const run = async (args: string[], cwd?: string) => {
+      const ran = await runGit(git, ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd });
+      expect(ran.code, ran.stderr).toBe(0);
+      return ran;
+    };
+    await run(['init', '--quiet', '--bare', '-b', 'main', origin]);
+    await mkdir(mine, { recursive: true });
+    await run(['clone', '--quiet', origin, mine]);
+    await writeFile(join(mine, 'app.txt'), 'v1\n');
+    await run(['add', '-A'], mine);
+    await run(['commit', '--quiet', '-m', 'produção'], mine);
+    await run(['checkout', '--quiet', '-b', 'release/x'], mine);
+    await writeFile(join(mine, 'app.txt'), 'v2\n');
+    await run(['commit', '--quiet', '-am', 'subida'], mine);
+    await run(['checkout', '--quiet', 'main'], mine);
+    await run(['merge', '--quiet', '--no-ff', '--no-edit', 'release/x'], mine);
+    await run(['push', '--quiet', 'origin', 'main'], mine);
+    const merged = (await run(['rev-parse', 'HEAD'], mine)).stdout.trim();
+
+    const service = createReposService({ home: root, git: () => git, worktrees: join(root, 'pastas') });
+    await service.prepareRevert!({ path: mine, base: 'main', commit: merged, branch: 'revert/x', message: 'Reverte a release/x (mharness)' });
+
+    const shown = await run(['show', 'revert/x:app.txt'], origin);
+    expect(shown.stdout).toBe('v1\n');
+    expect((await run(['log', '-1', '--format=%s', 'revert/x'], origin)).stdout.trim()).toBe('Reverte a release/x (mharness)');
+    // A pasta da pessoa continua onde estava, e a pasta de trabalho temporária sumiu.
+    expect((await run(['rev-parse', '--abbrev-ref', 'HEAD'], mine)).stdout.trim()).toBe('main');
+    expect((await run(['worktree', 'list'], mine)).stdout.trim().split('\n')).toHaveLength(1);
+  }, 60_000);
 });

@@ -411,6 +411,14 @@ function prevalidation(value: unknown): Prevalidation | undefined {
     problem: oneOf(value['problem'], RUN_PROBLEMS),
     automatic: value['automatic'] === true ? true : undefined,
     similarTaskIds: nonEmpty(strings(value['similarTaskIds'])),
+    cardDraft: isRecord(value['cardDraft'])
+      ? compact({
+          acceptance: strings(value['cardDraft']['acceptance']),
+          testSteps: strings(value['cardDraft']['testSteps']),
+          appliedAt: optionalText(value['cardDraft']['appliedAt']),
+          askedAt: optionalText(value['cardDraft']['askedAt']),
+        })
+      : undefined,
   });
 }
 

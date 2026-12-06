@@ -23,6 +23,16 @@ const SECTIONS: readonly FindingSection[] = ['where', 'changes', 'questions', 'r
 const SIZES = ['small', 'medium', 'large'] as const;
 const CONFIDENCES = ['low', 'medium', 'high'] as const;
 
+const MAX_LINE = 300;
+const MAX_LINES = 8;
+
+/** Uma lista de frases curtas da IA: sem vazias, sem segredos, no máximo umas poucas. */
+const lines = (value: unknown): string[] =>
+  (Array.isArray(value) ? value : [])
+    .map((line) => redactSecrets(cleanText(line, MAX_LINE, { oneLine: true })))
+    .filter(Boolean)
+    .slice(0, MAX_LINES);
+
 const oneOf = <T extends string>(value: unknown, options: readonly T[]): T | undefined =>
   options.includes(value as T) ? (value as T) : undefined;
 
@@ -61,5 +71,7 @@ export function readPrevalidationAnswer(
       (id): id is string => typeof id === 'string' && notes.has(id),
     ),
     remember: readIdeas(answer['remember'], repositories),
+    acceptance: lines(answer['suggestedAcceptance']),
+    testSteps: lines(answer['testSteps']),
   };
 }

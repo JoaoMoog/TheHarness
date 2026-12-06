@@ -218,6 +218,15 @@ test.describe('a pré-validação e o Cérebro', () => {
     await expect(panel).toContainText('Lendo portal-api');
     await expect(panel.getByRole('region', { name: 'Onde mexer' })).toBeVisible({ timeout: 15_000 });
     await expect(panel).toContainText(/Usou \d+ coisas? do Cérebro/);
+
+    // O card veio vago: a IA sugere critérios de aceite e como testar, e as dúvidas vão para o autor no card.
+    const draft = panel.getByRole('region', { name: 'Card bem escrito' });
+    await expect(draft).toContainText('Como testar');
+    await draft.getByRole('button', { name: 'Usar no card' }).click();
+    await expect(page.getByRole('status')).toContainText('Critérios e passos de teste foram para o card.');
+    await expect(draft.getByRole('button', { name: 'Usar no card' })).toHaveCount(0);
+    await panel.getByRole('button', { name: 'Perguntar ao autor no card' }).click();
+    await expect(page.getByRole('status')).toContainText('Dúvidas enviadas como comentário no card.');
   });
 
   test('no Cérebro dá para buscar e ensinar à mão, e uma nota pode ser mudada ou esquecida', async ({ page }) => {

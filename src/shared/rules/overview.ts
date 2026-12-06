@@ -1,6 +1,7 @@
 import type { Snapshot } from '../api';
 import { ENVIRONMENT_ORDER } from '../domain';
 import type { EnvironmentId, PendingItem, PipelineRun, Promotion, Task } from '../domain';
+import { autoPromoteModeOf, readyForHomologation } from './auto-promote';
 import { openPending } from './pending';
 import { calendarDaysBetween, isSameDay, parseLocalDate } from './time';
 
@@ -36,6 +37,8 @@ export type AttentionItem =
   | { kind: 'reproduction-unclear'; severity: 'warning'; taskId: string }
   /** A revisão da IA do pull request de uma subida achou algo: bloqueia (danger) ou pede atenção (warning). */
   | { kind: 'ai-review'; severity: 'danger' | 'warning'; taskId: string; environment: EnvironmentId }
+  /** No ar em dev com o build verde: pronta para subir para homologação, com um clique. */
+  | { kind: 'homologation-ready'; severity: 'today'; taskId: string }
   /** A branch da tarefa ficou para trás da de desenvolvimento; `conflicts` diz se juntar as duas daria conflito. */
   | { kind: 'branch-behind'; severity: 'warning'; taskId: string; repository: string; base: string; behind: number; conflicts: string[] };
 
@@ -67,7 +70,7 @@ export interface Overview {
   toStart: number;
 }
 
-function taskAttention(task: Task, now: Date, repositoryNames: ReadonlyMap<string, string>): AttentionItem[] {
+function taskAttention(task: Task, now: Date, repositoryNames: ReadonlyMap<string, string>, proposeHomologation: boolean): AttentionItem[] {
   if (task.stage === 'done') return [];
   const items: AttentionItem[] = [];
   const taskId = task.id;
@@ -96,6 +99,7 @@ function taskAttention(task: Task, now: Date, repositoryNames: ReadonlyMap<strin
     const count = run.findings.filter((finding) => finding.section === 'questions' && !finding.verdict).length;
     if (count > 0) items.push({ kind: 'prevalidation-questions', severity: 'warning', taskId, count });
   }
+  if (proposeHomologation && readyForHomologation(task)) items.push({ kind: 'homologation-ready', severity: 'today', taskId });
   return [...items, ...agentAttention(task), ...branchAttention(task, repositoryNames)];
 }
 
@@ -191,8 +195,9 @@ export function buildOverview(snapshot: Snapshot, now: Date, systemId: string | 
     .filter((promotion) => isSameDay(new Date(promotion.at), now))
     .map((promotion): AttentionItem => ({ kind: 'promotion-today', severity: 'today', ...promotion }));
 
+  const propose = snapshot.features.promote && autoPromoteModeOf(snapshot) === 'propor';
   const repositoryNames = new Map(snapshot.repositories.map((repository) => [repository.id, repository.name]));
-  const attention = [...failedPipelines(runs), ...today, ...tasks.flatMap((task) => taskAttention(task, now, repositoryNames))].sort(
+  const attention = [...failedPipelines(runs), ...today, ...tasks.flatMap((task) => taskAttention(task, now, repositoryNames, propose))].sort(
     (a, b) => attentionWeight(b) - attentionWeight(a),
   );
 
