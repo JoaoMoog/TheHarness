@@ -34,16 +34,39 @@ export type LoginStep =
   | { kind: 'input-required'; prompt: string }
   | { kind: 'awaiting' }
   | { kind: 'needs-interaction' }
-  | { kind: 'completed'; result: { status: string; login?: string; accounts?: Array<{ selectionId: string; login: string }> } }
+  | { kind: 'completed'; result: { status: string; login?: string; accounts?: LoginAccount[] } }
   | { kind: 'error'; message: string }
   | { kind: 'device-code'; userCode: string; verificationUri: string; expiresIn: number; interval: number };
+
+/** Uma conta oferecida para escolher no fim do login; o Microsoft 365 vem primeiro. */
+export interface LoginAccount {
+  selectionId: string;
+  login: string;
+  kind?: string;
+}
+
+/** Como a pessoa entra no GitHub: github.com (pessoal, ou da empresa com SSO), o GitHub da empresa com domínio próprio, ou a conta gerenciada (EMU) pelo login da Microsoft. */
+export type GithubLogin = 'github' | 'ghe' | 'entra';
+
+/**
+ * A conta do GitHub para escolher depois do login: a do GitHub (a EMU derivada
+ * do Entra, ou a do github.com/ghe.com), nunca a de inferência do Microsoft 365.
+ */
+export function pickAccount(accounts: readonly LoginAccount[]): LoginAccount | undefined {
+  return (
+    accounts.find((account) => account.kind === 'entraEmu') ??
+    accounts.find((account) => account.kind === 'gitHub' || account.kind === 'gitHubEnterpriseCloud') ??
+    accounts.find((account) => account.kind !== 'microsoft365Copilot' && account.kind !== 'entra') ??
+    accounts[0]
+  );
+}
 
 export interface SessionLike {
   readonly sessionId: string;
   rpc: {
     accounts: {
       login: {
-        begin(params: { kind: 'gitHub' | 'gitHubEnterpriseCloud'; method: 'web' | 'device-code' }): Promise<{ flowId: string; step: LoginStep }>;
+        begin(params: { kind: 'gitHub' | 'gitHubEnterpriseCloud' | 'entra'; method: 'web' | 'device-code' }): Promise<{ flowId: string; step: LoginStep }>;
         advance(params: { flowId: string; input?: string }): Promise<LoginStep>;
         cancel(params: { flowId: string }): Promise<void>;
       };
@@ -138,6 +161,7 @@ export function copilotProblem(error: unknown): ConnectError {
 export function methodOf(authType: string | undefined, hasToken: boolean): ConnectionMethod {
   if (hasToken || authType === 'token' || authType === 'env' || authType === 'api-key' || authType === 'copilot-api-token') return 'token';
   if (authType === 'gh-cli') return 'gh';
+  if (authType && /entra/i.test(authType)) return 'entra';
   return 'github';
 }
 
@@ -230,6 +254,8 @@ export interface CopilotOptions {
   home: string;
   token(): string | undefined;
   githubHost(): string | undefined;
+  /** Como entrar no GitHub; ausente vale 'ghe' com um domínio próprio, senão 'github'. */
+  githubLogin?(): GithubLogin | undefined;
   model(): string | undefined;
   /** Abre a página de login do GitHub no navegador da pessoa. */
   openUrl(url: string): void;
@@ -297,6 +323,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
   async function logIn(client: ClientLike, step: StepReporter, signal: AbortSignal, deviceCode: boolean): Promise<void> {
     const session = await quiet(client);
     const host = options.githubHost();
+    const how: GithubLogin = options.githubLogin?.() ?? (host ? 'ghe' : 'github');
     const login = session.rpc.accounts.login;
     let flowId: string | null = null;
     // Parado pela pessoa, ou abandonado depois de um tempo: nos dois casos o GitHub fica sabendo, e nada espera mais.
@@ -327,7 +354,10 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
         );
       });
     try {
-      const begun = await until(login.begin({ kind: host ? 'gitHubEnterpriseCloud' : 'gitHub', method: deviceCode ? 'device-code' : 'web' }));
+      // O login da Microsoft (EMU) abre o próprio navegador e não tem código para digitar.
+      const kind = how === 'entra' ? 'entra' : how === 'ghe' && host ? 'gitHubEnterpriseCloud' : 'gitHub';
+      note('github sign-in started', { kind });
+      const begun = await until(login.begin({ kind, method: deviceCode && kind !== 'entra' ? 'device-code' : 'web' }));
       flowId = begun.flowId;
       const advance = (input?: string): Promise<LoginStep> => until(login.advance({ flowId: begun.flowId, ...(input === undefined ? {} : { input }) }));
       let next: LoginStep = begun.step;
@@ -347,16 +377,21 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
           case 'input-required':
             next = await advance(host ? new URL(host).host : '');
             break;
-          case 'awaiting':
           case 'needs-interaction':
+            // O próprio motor abriu o login da Microsoft da empresa.
+            step({ kind: 'waiting-login' });
+            next = await advance();
+            break;
+          case 'awaiting':
             next = await advance();
             break;
           case 'completed': {
             const { status, accounts } = next.result;
             note('github sign-in ended', { status });
             if (status === 'completed') return;
-            if (status === 'needs-account-selection' && accounts?.[0]) {
-              next = await advance(accounts[0].selectionId);
+            const chosen = status === 'needs-account-selection' ? pickAccount(accounts ?? []) : undefined;
+            if (chosen) {
+              next = await advance(chosen.selectionId);
               break;
             }
             // O Gerenciador de Credenciais do Windows não estava lá para guardar o login, e o app não o guarda em texto puro.

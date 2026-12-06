@@ -1261,7 +1261,7 @@ export type AiProviderId = 'copilot' | 'bedrock';
 export type ConnectionStatus = 'connected' | 'connecting' | 'attention' | 'disconnected' | 'manual' | 'unavailable';
 
 /** Como o app entrou. */
-export type ConnectionMethod = 'microsoft' | 'az' | 'pat' | 'gh' | 'device' | 'token' | 'github' | 'm365' | 'm365-code' | 'aws-profile' | 'aws-keys' | 'aws-api-key';
+export type ConnectionMethod = 'microsoft' | 'az' | 'pat' | 'gh' | 'device' | 'token' | 'github' | 'entra' | 'm365' | 'm365-code' | 'aws-profile' | 'aws-keys' | 'aws-api-key';
 
 /** Em que ponto está o "Conectar", quando a pessoa tem algo para ver ou fazer. */
 export type ConnectionStep =
@@ -1280,6 +1280,7 @@ export type ConnectionStep =
 /** Por que uma conexão precisa de atenção. Cada motivo é dito em palavras simples, com o que fazer. */
 export type ConnectionProblemKind =
   | 'org-missing'
+  | 'github-host-missing'
   | 'az-missing'
   | 'az-login-failed'
   | 'blocked-by-company'
