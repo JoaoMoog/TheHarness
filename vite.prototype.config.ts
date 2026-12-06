@@ -8,9 +8,9 @@ const at = (path: string): string => fileURLToPath(new URL(path, import.meta.url
 
 /**
  * Gera a interface como um script e uma folha de estilos para a página do
- * protótipo, a que dá para compartilhar. Lá o React vem de uma CDN, então fica
- * fora do bundle; scripts/assemble-prototype.mjs transforma os dois arquivos na
- * página final.
+ * protótipo, a que dá para compartilhar. O React vai junto no script (o React 19
+ * não tem mais o build para CDN); scripts/assemble-prototype.mjs transforma os
+ * dois arquivos na página final.
  */
 export default defineConfig({
   root: at('./src/renderer'),
@@ -19,7 +19,6 @@ export default defineConfig({
     alias: {
       '@shared': at('./src/shared'),
       '@': at('./src/renderer/src'),
-      'react/jsx-runtime': at('./src/renderer/src/prototype/jsx-runtime.ts'),
     },
   },
   define: { 'process.env.NODE_ENV': JSON.stringify('production'), __APP_VERSION__: JSON.stringify(APP_VERSION) },
@@ -34,16 +33,6 @@ export default defineConfig({
       name: 'HarnessPrototype',
       fileName: () => 'prototype.js',
       cssFileName: 'prototype',
-    },
-    rolldownOptions: {
-      external: ['react', 'react-dom', 'react-dom/client'],
-      output: {
-        globals: {
-          react: 'React',
-          'react-dom': 'ReactDOM',
-          'react-dom/client': 'ReactDOM',
-        },
-      },
     },
   },
 });
