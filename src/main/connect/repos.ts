@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { mkdir, readFile, readdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, isAbsolute, join, resolve, sep } from 'node:path';
@@ -37,6 +38,62 @@ export interface ReposOptions {
   proxy?: () => string | undefined;
   /** Onde ficam as pastas das correções (worktrees do Git), fora dos clones da pessoa. */
   worktrees?: string;
+  /** Abre pastas no editor da pessoa. */
+  openEditor?: (paths: string[]) => Promise<'vscode' | 'folder'>;
+  /** Quanto os testes de um repositório podem levar. */
+  testTimeoutMs?: number;
+}
+
+/** Quantas linhas do fim da saída dos testes ficam guardadas. */
+const TEST_OUTPUT_LINES = 60;
+
+/** Como o repositório se testa, pelo que está na raiz dele; null quando não dá para saber. */
+export async function testCommandIn(path: string, platform: NodeJS.Platform = process.platform): Promise<string | null> {
+  const names = new Set(await readdir(path).catch(() => [] as string[]));
+  if (names.has('package.json')) {
+    const scripts = (JSON.parse(await readFile(join(path, 'package.json'), 'utf8').catch(() => '{}')) as { scripts?: Record<string, string> }).scripts ?? {};
+    const test = scripts['test'];
+    // O "test" que o npm init deixa só falha: não é um teste.
+    if (test && !/no test specified/.test(test)) return names.has('pnpm-lock.yaml') ? 'pnpm test' : names.has('yarn.lock') ? 'yarn test' : 'npm test';
+  }
+  if ([...names].some((name) => /\.(sln|csproj)$/i.test(name))) return 'dotnet test';
+  if (names.has('pom.xml')) return 'mvn -q test';
+  if (names.has('gradlew') || names.has('gradlew.bat')) return platform === 'win32' ? 'gradlew.bat test' : './gradlew test';
+  if (names.has('build.gradle') || names.has('build.gradle.kts')) return 'gradle test';
+  if (names.has('go.mod')) return 'go test ./...';
+  if (names.has('pytest.ini') || names.has('pyproject.toml') || names.has('setup.cfg')) return 'python -m pytest -q';
+  return null;
+}
+
+/** Roda um comando como a pessoa rodaria no terminal, na pasta dada, guardando só o fim da saída. */
+function runShell(command: string, cwd: string, signal: AbortSignal | undefined, timeoutMs: number): Promise<{ code: number | null; output: string; timedOut: boolean }> {
+  return new Promise((resolve) => {
+    const child = spawn(command, { cwd, shell: true, windowsHide: true, env: { ...process.env, CI: 'true' } });
+    let output = '';
+    let timedOut = false;
+    const keep = (chunk: Buffer): void => {
+      output = (output + chunk.toString('utf8')).slice(-64_000);
+    };
+    child.stdout?.on('data', keep);
+    child.stderr?.on('data', keep);
+    const stop = (): void => {
+      child.kill();
+    };
+    const timer = setTimeout(() => {
+      timedOut = true;
+      stop();
+    }, timeoutMs);
+    signal?.addEventListener('abort', stop, { once: true });
+    child.once('error', (error) => {
+      clearTimeout(timer);
+      resolve({ code: 1, output: `${output}\n${error.message}`, timedOut });
+    });
+    child.once('close', (code) => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', stop);
+      resolve({ code, output, timedOut });
+    });
+  });
 }
 
 /** O que o Git disse, do jeito que a tela sabe dizer. O texto dele não sai do computador inteiro: só o começo, para o diagnóstico. */
@@ -293,6 +350,39 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       return { behind, conflicts };
     },
 
+    async startBranch({ path, branch, base, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd: path, signal, config, timeoutMs: 5 * 60_000 });
+      const has = async (ref: string) => (await inRepo(['rev-parse', '--verify', '--quiet', ref])).code === 0;
+      if ((await inRepo(['symbolic-ref', '--quiet', '--short', 'HEAD'])).stdout.trim() === branch) return { result: 'checked-out' };
+
+      if (!(await has(`refs/heads/${branch}`))) {
+        // Uma branch que alguém já começou no servidor é continuada; senão, nasce da base como está lá.
+        const remote = await inRepo(['fetch', '--quiet', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`], await remoteConfig(signal));
+        if (remote.code === 0 && (await has(`refs/remotes/origin/${branch}`))) {
+          const made = await inRepo(['branch', '--quiet', '--track', branch, `origin/${branch}`]);
+          if (made.code !== 0) throw new FixError('unexpected', made.stderr.trim().slice(0, 300));
+        } else {
+          const fetched = await inRepo(['fetch', '--quiet', 'origin', `+refs/heads/${base}:refs/remotes/origin/${base}`], await remoteConfig(signal));
+          if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+          const made = await inRepo(['branch', '--quiet', '--no-track', branch, `origin/${base}`]);
+          if (made.code !== 0) throw new FixError('unexpected', made.stderr.trim().slice(0, 300));
+        }
+      }
+      // Arquivos mudados ficam onde estão: levá-los para a branch nova misturaria tarefas.
+      const status = await inRepo(['status', '--porcelain', '--untracked-files=no']);
+      if (status.stdout.trim()) return { result: 'kept-changes' };
+      const switched = await inRepo(['checkout', '--quiet', branch]);
+      if (switched.code !== 0) throw new FixError('unexpected', switched.stderr.trim().slice(0, 300));
+      return { result: 'checked-out' };
+    },
+
+    async openEditor(paths) {
+      if (!options.openEditor) throw new Error('No editor here.');
+      return options.openEditor(paths);
+    },
+
     async updateBranch({ path, branch, base, signal }) {
       const git = options.git?.() ?? null;
       if (!git) throw new FixError('git-missing');
@@ -329,13 +419,14 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       }
     },
 
-    async reviewCheckout({ path, source, target, signal }) {
+    async reviewCheckout({ path, source, target, signal, local = false }) {
       const git = options.git?.() ?? null;
       if (!git) throw new FixError('git-missing');
       const inRepo = async (args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd: path, signal, config, timeoutMs: 10 * 60_000 });
       // As duas branches como estão no servidor agora, não como estavam no último pull da pessoa.
+      // `local`: a branch da tarefa é a deste computador, antes de ser enviada; só o destino vem do servidor.
       const fetched = await inRepo(
-        ['fetch', '--quiet', 'origin', ...[...new Set([source, target])].map((branch) => `+refs/heads/${branch}:refs/remotes/origin/${branch}`)],
+        ['fetch', '--quiet', 'origin', ...[...new Set(local ? [target] : [source, target])].map((branch) => `+refs/heads/${branch}:refs/remotes/origin/${branch}`)],
         await remoteConfig(signal),
       );
       if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
@@ -345,11 +436,12 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       if (await stat(folder).then(() => true, () => false)) await inRepo(['worktree', 'remove', '--force', folder]);
       await inRepo(['worktree', 'prune']);
       await mkdir(join(folder, '..'), { recursive: true });
-      const added = await inRepo(['worktree', 'add', '--quiet', '--detach', folder, `origin/${source}`]);
+      const sourceRef = local ? `refs/heads/${source}` : `origin/${source}`;
+      const added = await inRepo(['worktree', 'add', '--quiet', '--detach', folder, sourceRef]);
       if (added.code !== 0) throw new FixError('unexpected', added.stderr.trim().slice(0, 300));
 
       // O que o pull request muda: de onde a branch saiu do ambiente até ela (os três pontos), como o Azure mostra.
-      const range = `origin/${target}...origin/${source}`;
+      const range = `origin/${target}...${sourceRef}`;
       const names = await inRepo(['diff', '--name-only', '--no-renames', range]);
       if (names.code !== 0) throw new FixError('unexpected', names.stderr.trim().slice(0, 300));
       const files = names.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
@@ -357,6 +449,47 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       if (diffed.code !== 0) throw new FixError('unexpected', diffed.stderr.trim().slice(0, 300));
       const { diff, truncated } = trimDiff(diffed.stdout);
       return { worktree: folder, files, diff, truncated };
+    },
+
+    async pushBranch({ path, branch, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd: path, signal, config, timeoutMs: 5 * 60_000 });
+      const pushed = await inRepo(['push', '--quiet', '-u', 'origin', `refs/heads/${branch}:refs/heads/${branch}`], await remoteConfig(signal));
+      if (pushed.code !== 0) throw fixProblem(pushed.stderr, 'push-failed');
+      const open = (await inRepo(['symbolic-ref', '--quiet', '--short', 'HEAD'])).stdout.trim() === branch;
+      const status = open ? (await inRepo(['status', '--porcelain', '--untracked-files=normal'])).stdout : '';
+      return { uncommitted: status.split(/\r?\n/).filter((line) => line.trim()).length };
+    },
+
+    async branchWork({ path, branch, base, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (args: string[]) => runGit(git, args, { cwd: path, signal, timeoutMs: 60_000 });
+      const has = async (ref: string) => (await inRepo(['rev-parse', '--verify', '--quiet', ref])).code === 0;
+      if (!(await has(`refs/heads/${branch}`))) return { changedFiles: 0, unsent: 0 };
+      const baseRef = (await has(`refs/remotes/origin/${base}`)) ? `origin/${base}` : base;
+      const open = (await inRepo(['symbolic-ref', '--quiet', '--short', 'HEAD'])).stdout.trim() === branch;
+      const lines = (text: string) => text.split(/\r?\n/).map((line) => line.trimEnd()).filter(Boolean);
+      // Com a branch aberta, o que está mudado e ainda sem commit também conta.
+      const dirty = open ? lines((await inRepo(['status', '--porcelain', '--untracked-files=normal'])).stdout).map((line) => line.slice(3)) : [];
+      const committed = lines((await inRepo(['diff', '--name-only', '--no-renames', `${baseRef}...${branch}`])).stdout);
+      const remote = (await has(`refs/remotes/origin/${branch}`)) ? `origin/${branch}` : baseRef;
+      const ahead = Number((await inRepo(['rev-list', '--count', `${remote}..${branch}`])).stdout.trim()) || 0;
+      return { changedFiles: new Set([...committed, ...dirty]).size, unsent: dirty.length + ahead };
+    },
+
+    async runTests({ path, branch, command, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const head = await runGit(git, ['symbolic-ref', '--quiet', '--short', 'HEAD'], { cwd: path, signal });
+      if (head.stdout.trim() !== branch) return { status: 'not-run', reason: 'not-checked-out' };
+      const chosen = command?.trim() || (await testCommandIn(path, platform));
+      if (!chosen) return { status: 'not-run', reason: 'no-command' };
+      const ran = await runShell(chosen, path, signal, options.testTimeoutMs ?? 10 * 60_000);
+      const output = ran.output.split(/\r?\n/).filter((line) => line.trim()).slice(-TEST_OUTPUT_LINES);
+      if (ran.timedOut) return { status: 'not-run', reason: 'timeout', command: chosen, output };
+      return { status: ran.code === 0 ? 'passed' : 'failed', command: chosen, output };
     },
 
     async buildRelease({ path, name, prod, hml, base, tasks, signal }) {

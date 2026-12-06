@@ -565,6 +565,8 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
           title: input.title,
           description: input.description.slice(0, 4000),
           ...workItemRefsOf(input),
+          // Revisores sugeridos entram como opcionais: as regras do repositório continuam decidindo quem é obrigatório.
+          ...(input.reviewers?.length ? { reviewers: input.reviewers.map((id) => ({ id, isRequired: false })) } : {}),
         },
         repeat: 'change',
       });
@@ -572,6 +574,25 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       // Juntar sozinho quando as regras do repositório (aprovações, build) deixarem: a pessoa não precisa voltar para clicar.
       if (input.autoComplete && created.id) await autoComplete(org, project, repository, created.id).catch(() => undefined);
       return created;
+    },
+
+    async usualReviewers(org, project, repository, signal) {
+      const me = (await connectionData(org, signal)).authenticatedUser?.id;
+      type Reviewer = { id?: string; displayName?: string; isContainer?: boolean };
+      const { data } = await http.json<{ value?: Array<{ createdBy?: { id?: string }; reviewers?: Reviewer[] }> }>(
+        `${base(org)}/${encodeURIComponent(project)}/_apis/git/repositories/${encodeURIComponent(repository)}/pullrequests?searchCriteria.status=completed&$top=30&${API}`,
+        { auth: await auth(signal), signal },
+      );
+      const counted = new Map<string, { id: string; name: string; count: number }>();
+      for (const pr of data.value ?? []) {
+        for (const reviewer of pr.reviewers ?? []) {
+          // Grupos (o time, os obrigatórios por regra) já entram pelas regras do repositório.
+          if (!reviewer.id || reviewer.isContainer || reviewer.id === me || reviewer.id === pr.createdBy?.id) continue;
+          const seen = counted.get(reviewer.id) ?? { id: reviewer.id, name: reviewer.displayName ?? '', count: 0 };
+          counted.set(reviewer.id, { ...seen, count: seen.count + 1 });
+        }
+      }
+      return [...counted.values()].sort((a, b) => b.count - a.count).map(({ id, name }) => ({ id, name }));
     },
 
     async setAutoComplete(org, project, repository, id) {

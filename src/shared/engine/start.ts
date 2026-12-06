@@ -1,0 +1,61 @@
+import type { HarnessApi, Snapshot, StartTaskInput, StartTaskResult } from '../api';
+import type { RepositoryDef } from '../domain';
+import { startBaseOf } from '../rules/naming';
+import * as change from '../state/transitions';
+import type { ChangeContext } from '../state/transitions';
+import type { Services } from './services';
+
+/**
+ * "Começar": a branch com o nome certo em cada repositório marcado, a partir
+ * da branch de desenvolvimento como está no servidor, o checkout feito e o
+ * VS Code aberto neles. O card vai para "em andamento" pelo foco, que a tela
+ * pede logo depois. Sem a conexão das pastas, começar é só dizer "estou nela".
+ */
+
+export interface StartHost {
+  read(): Snapshot;
+  write(next: Snapshot): void;
+  context(): ChangeContext;
+  services: Services;
+}
+
+export type StartActions = Pick<HarnessApi, 'startTask' | 'openTaskInEditor'>;
+
+
+export function startActions(host: StartHost): StartActions {
+  const { read, write, services } = host;
+  const repos = services.repos;
+
+  const clonesOf = (snapshot: Snapshot, ids: readonly string[]): RepositoryDef[] =>
+    ids.flatMap((id) => snapshot.repositories.filter((repository) => repository.id === id && repository.localPath));
+
+  async function open(paths: string[]): Promise<StartTaskResult['editor']> {
+    if (paths.length === 0 || !repos?.openEditor) return 'none';
+    return repos.openEditor(paths).catch(() => 'none' as const);
+  }
+
+  return {
+    async startTask(input: StartTaskInput) {
+      const branch = input.branch.trim();
+      const clones = repos?.startBranch && branch ? clonesOf(read(), input.repositoryIds) : [];
+      const keptChanges: string[] = [];
+      // Um repositório por vez: se o Git recusar um, o erro chega à tela e a tarefa ainda não começou.
+      for (const repository of clones) {
+        const { result } = await repos!.startBranch!({ path: repository.localPath, branch, base: startBaseOf(repository) });
+        if (result === 'kept-changes') keptChanges.push(repository.name);
+      }
+      // Sem a conexão das pastas não há branch criada: a tarefa só começa.
+      const repositoryIds = clones.map((repository) => repository.id);
+      write(change.startTask(read(), { ...input, branch, repositoryIds }, host.context()));
+      const editor = await open(clones.map((repository) => repository.localPath));
+      return { keptChanges, editor };
+    },
+
+    async openTaskInEditor(taskId) {
+      const snapshot = read();
+      const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
+      if (!task) throw new Error(`Unknown task "${taskId}".`);
+      return open(clonesOf(snapshot, task.repositories.map((entry) => entry.repositoryId)).map((repository) => repository.localPath));
+    },
+  };
+}

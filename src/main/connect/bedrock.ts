@@ -9,7 +9,7 @@ import { readPrevalidationAnswer } from '@shared/rules/prevalidation';
 import { CODE_TOOLS, WRITE_TOOLS, createCodeTools } from './code-tools';
 import { FIX_SCHEMA, REPRODUCE_SCHEMA, REVIEW_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt } from './agent-prompts';
 import { readReviewAnswer } from '@shared/rules/pr-review';
-import { CONVERSATION_SCHEMA, FAILURE_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, conversationPrompt, failurePrompt, organizePrompt, prevalidationPrompt } from './prompts';
+import { CONVERSATION_SCHEMA, FAILURE_SCHEMA, PULL_REQUEST_TEXT_SCHEMA, pullRequestTextPrompt, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, conversationPrompt, failurePrompt, organizePrompt, prevalidationPrompt } from './prompts';
 
 /**
  * O Claude no AWS Bedrock (o endpoint bedrock-mantle, com a mesma API de
@@ -338,6 +338,14 @@ export function createBedrockService(options: BedrockOptions): AiService {
     async explainFailure(input, signal) {
       const asked = await strict(
         { prompt: failurePrompt(input), schema: FAILURE_SCHEMA, model: input.model, what: 'explain a failed run', timeout: ORGANIZE_TIMEOUT_MS, maxTokens: 2000 },
+        signal,
+      );
+      return { answer: asked.answer, credits: asked.credits, model: asked.model };
+    },
+
+    async describePullRequest(input, signal) {
+      const asked = await strict(
+        { prompt: pullRequestTextPrompt(input), schema: PULL_REQUEST_TEXT_SCHEMA, model: input.model, what: 'describe a pull request', timeout: ORGANIZE_TIMEOUT_MS, maxTokens: 3000 },
         signal,
       );
       return { answer: asked.answer, credits: asked.credits, model: asked.model };
