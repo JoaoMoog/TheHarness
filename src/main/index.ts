@@ -21,12 +21,14 @@ import { voiceAddonPath, voiceResource } from './voice/addon';
 import { checkVoice } from './voice/smoke';
 import { createReadingService, readingFiles } from './reading/service';
 import type { ReadingService } from './reading/service';
-import { answerMicAccess, guardPermissions } from './permissions';
+import { answerMicAccess, guardPermissions, guardWindows } from './permissions';
 import { followBranches } from './branches';
 import { configureDataLocation } from './paths';
 import { keepShortcutsAlive, registerShortcut, releaseShortcuts, unregisterShortcut } from './shortcuts';
 import { createTray, removeTray, sayStillHere, setTrayTitle } from './tray';
 import { mayQuit, stopWatchingReleases, watchScheduledReleases } from './releases';
+
+guardWindows();
 
 /** `--smoke` abre a janela escondida, confere que a interface foi desenhada e sai. */
 const isSmokeRun = process.argv.includes('--smoke');

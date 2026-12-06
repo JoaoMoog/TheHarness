@@ -1,13 +1,11 @@
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 /**
- * O protótipo é uma página só: a interface inteira embutida, o React vindo de uma
- * CDN. Aqui a CDN responde com os mesmos arquivos do React de node_modules, então
- * o teste roda sem internet e abre exatamente a página que é publicada.
+ * O protótipo é uma página só: a interface inteira embutida, com o React junto.
+ * O teste abre exatamente a página que é publicada, sem internet.
  */
 
 const PAGE = pathToFileURL(join(process.cwd(), 'dist-prototype', 'mesa-de-controle-harness.html')).href;
@@ -18,27 +16,17 @@ async function openPrototype(page: Page): Promise<string[]> {
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
+  // Nada vem de fora da página, a não ser as letras (a rota registrada por último responde primeiro).
   const asked: string[] = [];
-  await page.route('https://cdnjs.cloudflare.com/**', async (route) => {
-    const url = route.request().url();
-    asked.push(url);
-    const file = url.endsWith('/umd/react-dom.production.min.js')
-      ? 'node_modules/react-dom/umd/react-dom.production.min.js'
-      : url.endsWith('/umd/react.production.min.js')
-        ? 'node_modules/react/umd/react.production.min.js'
-        : null;
-    if (!file) return route.abort();
-    await route.fulfill({ body: await readFile(join(process.cwd(), file)), contentType: 'application/javascript' });
+  await page.route(/^https?:\/\//, (route) => {
+    asked.push(route.request().url());
+    return route.abort();
   });
   // Na página publicada, as letras vêm do Google; sem elas, a página usa as letras do sistema.
   await page.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ body: '', contentType: 'text/css' }));
   await page.goto(PAGE);
   await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
-  // O React, e nada mais, vem de fora da página.
-  expect(asked.map((url) => url.replace(/^.*\/libs\//, '')).sort()).toEqual([
-    expect.stringMatching(/^react-dom\/18\.3\.1\/umd\/react-dom\.production\.min\.js$/),
-    expect.stringMatching(/^react\/18\.3\.1\/umd\/react\.production\.min\.js$/),
-  ]);
+  expect(asked).toEqual([]);
   return errors;
 }
 

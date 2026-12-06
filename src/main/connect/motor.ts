@@ -18,7 +18,7 @@ import { extractTgz } from './tar';
  * package-lock.json (um teste garante que os dois batem).
  */
 
-export const MOTOR_VERSION = '2.0.2';
+export const MOTOR_VERSION = '2.0.8';
 
 interface Pin {
   tarball: string;
@@ -28,28 +28,28 @@ interface Pin {
 /** Do package-lock.json. O tests/unit/motor.test.ts falha se um dia eles ficarem diferentes. */
 export const MOTOR_PINS: Readonly<Record<string, Pin>> = {
   'win32-x64': {
-    tarball: 'https://registry.npmjs.org/@microsoft/copilot-sdk-win32-x64/-/copilot-sdk-win32-x64-2.0.2.tgz',
-    integrity: 'sha512-OtP+qEdlZPK92CqQLwdOIKtqR2tIGw3mUjXeAV4nLVGpVpa83bEI1jJf1uq2rYMm9M/ZEZ+/Ow0Vrs8Kf8mqCg==',
+    tarball: 'https://registry.npmjs.org/@microsoft/copilot-sdk-win32-x64/-/copilot-sdk-win32-x64-2.0.8.tgz',
+    integrity: 'sha512-C9m/YBG3CqY+zB1CgtsXTJcQdY53V2yAzrxWWe2Pn2RbYqZZPCbQ3QD1tHa6s5P52sURUHGXO7YOR7XYfDWMsg==',
   },
   'win32-arm64': {
-    tarball: 'https://registry.npmjs.org/@microsoft/copilot-sdk-win32-arm64/-/copilot-sdk-win32-arm64-2.0.2.tgz',
-    integrity: 'sha512-V37d0s3hjIyvAu77+/zN5sCoUxRt8/8qPsC0ijEKHZB0Lgx+11Y29Dhxs+P4Ncp5q2i9lCuQ7fBlMyIPDppuCg==',
+    tarball: 'https://registry.npmjs.org/@microsoft/copilot-sdk-win32-arm64/-/copilot-sdk-win32-arm64-2.0.8.tgz',
+    integrity: 'sha512-7JUEpuWVQFs3Dfb9YxktxJJD8vEwybBKc3Qts+DxpBO26K8EUGJz0hxm3A+HTJ6UygadjUOVTN2dBJWM4TEJWw==',
   },
   'linux-x64': {
-    tarball: 'https://registry.npmjs.org/@microsoft/copilot-sdk-linux-x64/-/copilot-sdk-linux-x64-2.0.2.tgz',
-    integrity: 'sha512-L2ht3zEIdvUz9IPXc3RKQzXnmol/CxoXHlg9YM/09olVm4RzrUtWCNOFlDRhtp92bIkMLFdhHs+sFhZTrLrMJQ==',
+    tarball: 'https://registry.npmjs.org/@microsoft/copilot-sdk-linux-x64/-/copilot-sdk-linux-x64-2.0.8.tgz',
+    integrity: 'sha512-3U1x8GtDAPhioLD5EXYI2MMaC7uPB1mmlfU2MMpb9N7NqhqZkEV6a4aGFBF+yvT1oDOq8PrhfKhCAmPI+dux/g==',
   },
   'linux-arm64': {
-    tarball: 'https://registry.npmjs.org/@microsoft/copilot-sdk-linux-arm64/-/copilot-sdk-linux-arm64-2.0.2.tgz',
-    integrity: 'sha512-u5nfsYeq08lS5l3fzudMj8DRjRk+sfZKiIeehhI9cB0DUyaitD+/hRlNC1YkV85qRRG4DSXlBH9wQH+A8Wvkkw==',
+    tarball: 'https://registry.npmjs.org/@microsoft/copilot-sdk-linux-arm64/-/copilot-sdk-linux-arm64-2.0.8.tgz',
+    integrity: 'sha512-EN5dGfNfCu2nmPyAD4Paip1F5+xLUCdv9EKqab5AL09/nnMQdhtfc5zrf0VbikCpjsO8dMjpH7MuhilWdNpTdg==',
   },
   'darwin-x64': {
-    tarball: 'https://registry.npmjs.org/@microsoft/copilot-sdk-darwin-x64/-/copilot-sdk-darwin-x64-2.0.2.tgz',
-    integrity: 'sha512-XA1JYVMfBOXMHt4JSmWwsuQcKIwK8NOylgR4PV91qp325vhYFfk3fmh5iJNRZzj1+a/rZE6au0nBx0XD8bL/RQ==',
+    tarball: 'https://registry.npmjs.org/@microsoft/copilot-sdk-darwin-x64/-/copilot-sdk-darwin-x64-2.0.8.tgz',
+    integrity: 'sha512-NaMdpPTEikOJ2dLnuudqyyO+ebcMztFbHRHSvhgUOfed96IF1JZXeHFSPr1QOa2FZ3eGQHAKABKy5bka5CrDlw==',
   },
   'darwin-arm64': {
-    tarball: 'https://registry.npmjs.org/@microsoft/copilot-sdk-darwin-arm64/-/copilot-sdk-darwin-arm64-2.0.2.tgz',
-    integrity: 'sha512-PHRn9xehffm278PgrzSmglYx9+S1yRg9tsDBZZ06P8EGOqFzs3pXTSdi4d64FQXSlls4ixEVKuI/xDDMVjQmFg==',
+    tarball: 'https://registry.npmjs.org/@microsoft/copilot-sdk-darwin-arm64/-/copilot-sdk-darwin-arm64-2.0.8.tgz',
+    integrity: 'sha512-+F1XOGPKUPbGQDVgel9Dx1vzHMC3Y5g4XPv/qLM0Xb+WJcNTeoC/LnCvzkE26Bd2jDQwyP9LTkqFx+sXlJqEIQ==',
   },
 };
 

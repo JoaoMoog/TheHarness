@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ipcMain, session, systemPreferences } from 'electron';
+import { app, ipcMain, session, systemPreferences } from 'electron';
 import type { WebContents } from 'electron';
 import { CHANNELS } from '@shared/desktop';
 import type { MicAccess } from '@shared/desktop';
@@ -22,6 +22,22 @@ export function isOwnPage(url: string): boolean {
   if (dev && url.startsWith(dev)) return true;
   const pages = pathToFileURL(join(import.meta.dirname, '../renderer')).href;
   return url.startsWith(`${pages}/`);
+}
+
+/**
+ * Toda janela do app, a de agora e as que vierem: nenhuma abre outra janela,
+ * nenhuma navega para fora das páginas do app e nenhuma embute um <webview>.
+ * A janela principal ainda define as regras dela (os links para fora abrem no
+ * navegador); esta é a rede de segurança para o aviso do canto e o que vier.
+ */
+export function guardWindows(): void {
+  app.on('web-contents-created', (_event, contents) => {
+    contents.on('will-attach-webview', (event) => event.preventDefault());
+    contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    contents.on('will-navigate', (event, url) => {
+      if (!isOwnPage(url)) event.preventDefault();
+    });
+  });
 }
 
 export function guardPermissions(isMainWindow: (contents: WebContents | null) => boolean): void {
