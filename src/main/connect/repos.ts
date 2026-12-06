@@ -278,6 +278,36 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       return { worktree: folder };
     },
 
+    async prepareRevert({ path, base, commit, branch, message, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (cwd: string, args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd, signal, config, timeoutMs: 10 * 60_000 });
+      const fetched = await inRepo(path, ['fetch', '--quiet', 'origin', `+refs/heads/${base}:refs/remotes/origin/${base}`], await remoteConfig(signal));
+      if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+      const folder = join(options.worktrees ?? join(home, '.mharness', 'worktrees'), `${basename(path)}-${branch.replace(/[^\w.-]+/g, '-')}`);
+      if (await stat(folder).then(() => true, () => false)) await inRepo(path, ['worktree', 'remove', '--force', folder]);
+      await inRepo(path, ['worktree', 'prune']);
+      await mkdir(join(folder, '..'), { recursive: true });
+      const added = await inRepo(path, ['worktree', 'add', '--quiet', '--no-track', '-B', branch, folder, `origin/${base}`]);
+      if (added.code !== 0) throw new FixError('unexpected', added.stderr.trim().slice(0, 300));
+      try {
+        const named = (await inRepo(folder, ['config', 'user.email'])).stdout.trim();
+        const identity: Record<string, string> = named ? {} : { 'user.name': 'mharness', 'user.email': 'mharness@localhost' };
+        // Um merge (o pull request da Subida) é desfeito pelo lado de produção: -m 1.
+        const parents = (await inRepo(folder, ['rev-list', '--parents', '-n', '1', commit])).stdout.trim().split(/\s+/).length - 1;
+        const reverted = await inRepo(folder, ['revert', '--no-edit', ...(parents > 1 ? ['-m', '1'] : []), commit], identity);
+        if (reverted.code !== 0) {
+          await inRepo(folder, ['revert', '--abort']);
+          throw new FixError('unexpected', reverted.stderr.trim().slice(0, 300));
+        }
+        await inRepo(folder, ['commit', '--amend', '--quiet', '-m', message], identity);
+        const pushed = await inRepo(folder, ['push', '--quiet', '--force-with-lease', 'origin', `HEAD:refs/heads/${branch}`], await remoteConfig(signal));
+        if (pushed.code !== 0) throw fixProblem(pushed.stderr, 'push-failed');
+      } finally {
+        await inRepo(path, ['worktree', 'remove', '--force', folder]).catch(() => undefined);
+      }
+    },
+
     async publishFix({ worktree, branch, message, signal }) {
       const git = options.git?.() ?? null;
       if (!git) throw new FixError('git-missing');

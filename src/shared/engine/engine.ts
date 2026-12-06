@@ -400,6 +400,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     concludeTask: board.concludeTask,
     undoCardMove: board.undoCardMove,
     requestReview: codeReview.requestReview,
+    rollbackRelease: release.rollbackRelease,
     async promote(input) {
       await promotion.promote(input);
       void promotion.tick().catch(() => undefined);

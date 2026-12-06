@@ -36,6 +36,7 @@ const LISTED_METHODS = [
   'undoCardMove',
   'requestReview',
   'sendTaskChanges',
+  'rollbackRelease',
   'promote',
   'sendTestScript',
   'recordClientValidation',

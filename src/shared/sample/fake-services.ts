@@ -547,6 +547,9 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         const command = /api$/.test(path) ? 'dotnet test' : 'npm test';
         return { status: 'passed', command, output: [command === 'dotnet test' ? 'Passed!  - Failed: 0, Passed: 48, Skipped: 0, Total: 48' : 'Tests  112 passed (112)'] };
       },
+      async prepareRevert({ signal }) {
+        await abortable(delay, signal);
+      },
       async buildRelease({ tasks, hml, signal }) {
         await abortable(delay, signal);
         if (options.fail?.fix === 'git-missing') throw new FixError('git-missing', 'pretend failure');

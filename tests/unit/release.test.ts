@@ -548,3 +548,64 @@ describe('o congelamento de produção', () => {
     expect(app.release()).toMatchObject({ scheduledFor: new Date(2026, 10, 26, 20, 0).toISOString(), freezeOverride: undefined });
   });
 });
+
+describe('a reversão de uma Subida', () => {
+  async function live(services: Services) {
+    const app = host(services);
+    await app.promotion.findPipelines();
+    await app.actions.recordConsent(CLIENT);
+    await app.actions.createRelease({ taskIds: ['t-4521'] });
+    await app.actions.settled();
+    await app.actions.tick();
+    await app.actions.tick();
+    await app.actions.tick();
+    expect(app.release().status).toBe('live');
+    return app;
+  }
+
+  it('abre um pull request que desfaz o merge da Subida em produção e, quando ele entra, sobe produção de novo', async () => {
+    const services = fakes();
+    const app = await live(services);
+    const revert = vi.spyOn(services.repos!, 'prepareRevert');
+    const created = vi.spyOn(services.azure!, 'createPullRequest');
+    const run = vi.spyOn(services.azure!, 'runPipeline');
+
+    await app.actions.rollbackRelease(app.release().id);
+    expect(revert).toHaveBeenCalledWith(expect.objectContaining({ base: 'main', commit: FAKE_MERGE_COMMIT, branch: 'revert/2026-11-25-0930', message: t.rollback.commit('release/2026-11-25-0930') }));
+    expect(created).toHaveBeenCalledWith(ORG, 'Pagamentos MM', 'portal-api', expect.objectContaining({ source: 'revert/2026-11-25-0930', target: 'main', workItemIds: [4521], autoComplete: true }));
+    expect(app.release().rollback).toMatchObject({ status: 'pr-open', branches: [{ repository: 'portal-api', pullRequest: { id: expect.any(Number) } }] });
+    expect(app.task().history[0]?.text).toBe(t.rollback.history.opened('release/2026-11-25-0930'));
+    // Um segundo clique não abre outra reversão.
+    await app.actions.rollbackRelease(app.release().id);
+    expect(revert).toHaveBeenCalledTimes(1);
+
+    await app.actions.tick();
+    expect(run).toHaveBeenCalledWith(ORG, 'Pagamentos MM', expect.any(Number), { branch: 'main', stagesToSkip: ['DeployDev', 'DeployHml'], commit: FAKE_MERGE_COMMIT });
+    expect(app.release().rollback?.status).toBe('pipeline-running');
+    await app.actions.tick();
+    await app.actions.tick();
+    expect(app.release().rollback?.status).toBe('done');
+    expect(app.task().history[0]?.text).toBe(t.rollback.history.done('release/2026-11-25-0930'));
+  });
+
+  it('só reverte o que está em produção', async () => {
+    const app = host(fakes());
+    await app.actions.recordConsent(CLIENT);
+    await app.actions.createRelease({ taskIds: ['t-4521'] });
+    await app.actions.settled();
+    await expect(app.actions.rollbackRelease(app.release().id)).rejects.toThrow();
+    expect(app.release().rollback).toBeUndefined();
+  });
+
+  it('o pull request da reversão abandonado: a tela diz, e dá para tentar de novo', async () => {
+    const services = fakes();
+    const app = await live(services);
+    vi.spyOn(services.azure!, 'pullRequestInfo').mockResolvedValue({ status: 'abandoned', sourceCommit: FAKE_RELEASE_COMMIT });
+    await app.actions.rollbackRelease(app.release().id);
+    await app.actions.tick();
+    expect(app.release().rollback).toMatchObject({ status: 'failed', problem: t.rollback.abandoned });
+    vi.restoreAllMocks();
+    await app.actions.rollbackRelease(app.release().id);
+    expect(app.release().rollback?.status).toBe('pr-open');
+  });
+});

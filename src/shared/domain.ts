@@ -827,6 +827,16 @@ export interface Release {
   freezeOverride?: { reason: string; by: string; at: string };
   /** Como produção ficou depois da Subida, pelo que a AWS diz (alarmes e logs). */
   health?: ReleaseHealth;
+  /** A reversão da Subida, pedida pela pessoa: um pull request por repositório que desfaz o que ela levou. */
+  rollback?: ReleaseRollback;
+}
+
+export interface ReleaseRollback {
+  status: 'preparing' | 'pr-open' | 'pipeline-running' | 'done' | 'failed';
+  at: string;
+  branches: Array<{ repository: string; branch: string; base: string; pullRequest?: { id: number; url: string; done?: boolean; mergeCommit?: string } }>;
+  runIds?: string[];
+  problem?: string;
 }
 
 export interface ReleaseSchedulerRun {
