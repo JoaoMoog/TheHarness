@@ -2,9 +2,9 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { dayAndTime, dayLabel, dueInfo, longDate, timeAgo, toDateTimeInputValue } from '@shared/format/dates';
-import { HOME, hashFor, parseHash, sectionOf } from '@shared/routes';
-import type { Route } from '@shared/routes';
+import { dayAndTime, dayLabel, dueInfo, longDate, timeAgo, toDateTimeInputValue } from '@shared/presentation/format/dates';
+import { HOME, hashFor, parseHash, sectionOf } from '@shared/contracts/routes';
+import type { Route } from '@shared/contracts/routes';
 
 /** Quarta-feira, 25 de novembro de 2026, 09:30 no horário local. */
 const NOW = new Date(2026, 10, 25, 9, 30);

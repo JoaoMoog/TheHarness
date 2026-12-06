@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { Snapshot } from '@shared/api';
-import type { AuditEntry, Promotion, Task } from '@shared/domain';
-import { migrate, toPersisted, toSnapshot } from '@shared/engine/persisted';
-import { promotionActions } from '@shared/engine/promotion';
-import { releaseActions } from '@shared/engine/release';
-import type { Services } from '@shared/engine/services';
-import { auditChanges, auditCsv, filterAudit, recoverAudit, withAudit } from '@shared/rules/audit';
-import { environmentsBoard } from '@shared/rules/environments';
-import { createFakeServices } from '@shared/sample/fake-services';
-import { buildSampleSnapshot } from '@shared/sample/snapshot';
+import type { Snapshot } from '@shared/contracts/api';
+import type { AuditEntry, Promotion, Task } from '@shared/domain/model';
+import { migrate, toPersisted, toSnapshot } from '@shared/application/persisted';
+import { promotionActions } from '@shared/application/delivery/promotion';
+import { releaseActions } from '@shared/application/delivery/release';
+import type { Services } from '@shared/application/ports';
+import { auditChanges, auditCsv, filterAudit, recoverAudit, withAudit } from '@shared/domain/delivery/audit';
+import { environmentsBoard } from '@shared/domain/delivery/environments';
+import { createFakeServices } from '@shared/adapters/sample/fake-services';
+import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 
 const NOW = new Date(2026, 10, 25, 9, 30);
 

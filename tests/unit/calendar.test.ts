@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Meeting } from '@shared/domain';
-import { busyMeetings, freeMinutes, freeNow, meetingAt, meetingsToday, nextChange, nextMeeting, stretchAt } from '@shared/rules/calendar';
-import { buildSampleSnapshot } from '@shared/sample/snapshot';
+import type { Meeting } from '@shared/domain/model';
+import { busyMeetings, freeMinutes, freeNow, meetingAt, meetingsToday, nextChange, nextMeeting, stretchAt } from '@shared/domain/calendar/calendar';
+import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 
 /** Quarta-feira, 25 de novembro de 2026, no horário do próprio computador. */
 const at = (hour: number, minute = 0, day = 25): Date => new Date(2026, 10, day, hour, minute);

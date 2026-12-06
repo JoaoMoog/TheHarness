@@ -1,9 +1,9 @@
 import { CalendarClock } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { Meeting } from '@shared/domain';
-import { dayLine, subjectOf } from '@shared/format/calendar';
-import { clock } from '@shared/format/dates';
-import { meetingsToday } from '@shared/rules/calendar';
+import type { Meeting } from '@shared/domain/model';
+import { dayLine, subjectOf } from '@shared/presentation/format/calendar';
+import { clock } from '@shared/presentation/format/dates';
+import { meetingsToday } from '@shared/domain/calendar/calendar';
 import { cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';

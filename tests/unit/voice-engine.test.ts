@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { NotAvailableError } from '../../src/shared/engine/services';
-import type { VoiceService } from '../../src/shared/engine/services';
-import { checkSound, voiceActions } from '../../src/shared/engine/voice';
-import type { Heard } from '../../src/shared/domain';
+import { NotAvailableError } from '../../src/shared/application/ports';
+import type { VoiceService } from '../../src/shared/application/ports';
+import { checkSound, voiceActions } from '../../src/shared/application/checkin/voice';
+import type { Heard } from '../../src/shared/domain/model';
 
 /**
  * A voz, como as telas a usam: o som é conferido antes de ir, o texto volta

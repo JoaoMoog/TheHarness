@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import type { AppProblem } from '@shared/domain';
+import type { AppProblem } from '@shared/domain/model';
 import { Button, ToneIcon } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { useApp } from '@/lib/app';

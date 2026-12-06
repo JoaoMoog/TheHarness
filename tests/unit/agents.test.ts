@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { Snapshot } from '@shared/api';
-import { agentActions } from '@shared/engine/agents';
-import type { Services } from '@shared/engine/services';
-import { fixBranchName, fixTitle, readFixAnswer, readReproduceAnswer } from '@shared/rules/agents';
-import { variableValue } from '@shared/rules/variables';
-import { createFakeServices } from '@shared/sample/fake-services';
-import { buildSampleSnapshot } from '@shared/sample/snapshot';
-import { interruptAll } from '@shared/state/connected';
+import type { Snapshot } from '@shared/contracts/api';
+import { agentActions } from '@shared/application/ai/agents';
+import type { Services } from '@shared/application/ports';
+import { fixBranchName, fixTitle, readFixAnswer, readReproduceAnswer } from '@shared/domain/ai/agents';
+import { variableValue } from '@shared/domain/connections/variables';
+import { createFakeServices } from '@shared/adapters/sample/fake-services';
+import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
+import { interruptAll } from '@shared/domain/connections/connected-state';
 
 const NOW = new Date(2026, 10, 25, 9, 30);
 

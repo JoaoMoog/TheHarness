@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Snapshot } from '@shared/api';
-import type { Pipeline } from '@shared/domain';
-import { promotionActions } from '@shared/engine/promotion';
-import type { Services } from '@shared/engine/services';
-import { guessEnvironmentBranches, guessStage, runStateOf, stagesInYaml, stagesToSkipFor } from '@shared/rules/pipeline';
-import { buildOverview } from '@shared/rules/overview';
-import { nextAction } from '@shared/rules/route';
-import { createFakeServices } from '@shared/sample/fake-services';
-import { buildSampleSnapshot } from '@shared/sample/snapshot';
+import type { Snapshot } from '@shared/contracts/api';
+import type { Pipeline } from '@shared/domain/model';
+import { promotionActions } from '@shared/application/delivery/promotion';
+import type { Services } from '@shared/application/ports';
+import { guessEnvironmentBranches, guessStage, runStateOf, stagesInYaml, stagesToSkipFor } from '@shared/domain/delivery/pipeline';
+import { buildOverview } from '@shared/domain/tasks/overview';
+import { nextAction } from '@shared/domain/tasks/route';
+import { createFakeServices } from '@shared/adapters/sample/fake-services';
+import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 
 const NOW = new Date(2026, 10, 25, 9, 30);
 

@@ -1,12 +1,12 @@
 import { ClipboardCheck, ExternalLink, Send, SkipForward, Undo2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import type { Snapshot } from '@shared/api';
-import type { Conversation, ConversationChange, Task, Turn } from '@shared/domain';
-import { dayLabel } from '@shared/format/dates';
-import { meetingAt } from '@shared/rules/calendar';
-import { parseLocalDate } from '@shared/rules/time';
-import { canUndoChange } from '@shared/state/conversation';
+import type { Snapshot } from '@shared/contracts/api';
+import type { Conversation, ConversationChange, Task, Turn } from '@shared/domain/model';
+import { dayLabel } from '@shared/presentation/format/dates';
+import { meetingAt } from '@shared/domain/calendar/calendar';
+import { parseLocalDate } from '@shared/kernel/time';
+import { canUndoChange } from '@shared/domain/checkin/conversation-state';
 import { Button, Panel, ScreenHeader, TextArea, ToneIcon } from '@/components/kit';
 import { ConcludeButton } from '@/components/now';
 import { Spinner } from '@/components/ui/spinner';

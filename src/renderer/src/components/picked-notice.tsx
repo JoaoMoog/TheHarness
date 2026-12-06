@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { noticeStateOf } from '@shared/rules/notice';
-import { taskRoute } from '@shared/routes';
+import { noticeStateOf } from '@shared/domain/tasks/notice';
+import { taskRoute } from '@shared/contracts/routes';
 import { CaptureToast, NOTICE_MS, UNDO_MS } from '@/components/capture-toast';
 import { useApp } from '@/lib/app';
 import { navigate } from '@/lib/router';

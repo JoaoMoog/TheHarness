@@ -1,10 +1,10 @@
 import { ClipboardCopy, RotateCcw, Square, Volume2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { LocalAiTest } from '@shared/domain';
-import { meetingAt } from '@shared/rules/calendar';
-import { PROOF_SIZE, proofScore, proofSentences, wordErrors } from '@shared/rules/voice';
-import type { ProofAnswer } from '@shared/rules/voice';
+import type { LocalAiTest } from '@shared/domain/model';
+import { meetingAt } from '@shared/domain/calendar/calendar';
+import { PROOF_SIZE, proofScore, proofSentences, wordErrors } from '@shared/domain/checkin/voice';
+import type { ProofAnswer } from '@shared/domain/checkin/voice';
 import { Button, Disclosure, Panel, Select } from '@/components/kit';
 import { Progress } from '@/components/ui/progress';
 import { VoiceInput } from '@/components/voice-input';

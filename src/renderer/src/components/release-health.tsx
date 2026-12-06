@@ -1,8 +1,8 @@
 import { Activity } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { ReleaseHealth } from '@shared/domain';
-import { clock } from '@shared/format/dates';
-import { firedAfterStart, totalErrors } from '@shared/rules/health';
+import type { ReleaseHealth } from '@shared/domain/model';
+import { clock } from '@shared/presentation/format/dates';
+import { firedAfterStart, totalErrors } from '@shared/domain/delivery/health';
 import { Code, Disclosure, Pill } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { t } from '@/textos';

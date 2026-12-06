@@ -1,9 +1,9 @@
 import { ChevronRight, GitBranch, LoaderCircle, Wrench } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { Pipeline, PipelineRun, PipelineStage, RunStatus } from '@shared/domain';
-import { timeAgo } from '@shared/format/dates';
-import { fixableFailure } from '@shared/rules/build-failure';
-import { taskRoute } from '@shared/routes';
+import type { Pipeline, PipelineRun, PipelineStage, RunStatus } from '@shared/domain/model';
+import { timeAgo } from '@shared/presentation/format/dates';
+import { fixableFailure } from '@shared/domain/delivery/build-failure';
+import { taskRoute } from '@shared/contracts/routes';
 import { Button, Code, Disclosure, Pill, cx } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { useApp } from '@/lib/app';

@@ -1,0 +1,520 @@
+import type { CardPreview, HarnessApi, PromoteInput, RunPipelineInput, Snapshot } from '../../contracts/api';
+import type { AgentActivity, AgentId, PipelineRun, Promotion, PromotionReview, Task } from '../../domain/model';
+import { autoActions } from '../../application/tasks/auto';
+import { reviewRequestActions } from '../../application/review/review-requests';
+import { freshnessActions } from '../../application/tasks/freshness';
+import { startActions } from '../../application/tasks/start';
+import { codeReviewActions } from '../../application/review/code-review';
+import { agentActions } from '../../application/ai/agents';
+import { promotionActions } from '../../application/delivery/promotion';
+import { releaseActions } from '../../application/delivery/release';
+import { RELEASE_ACTIVE } from '../../domain/delivery/release';
+import { boardActions } from '../../application/tasks/board';
+import { cardWritingActions } from '../../application/tasks/card-writing';
+import { localAiActions, localAiRound } from '../../application/ai/local-ai';
+import { voiceActions } from '../../application/checkin/voice';
+import { conversationActions } from '../../application/checkin/conversation';
+import { cardActions } from '../../application/tasks/cards';
+import { cardPreviewOf } from '../../domain/tasks/cards';
+import { connectedActions } from '../../application/connections/connected';
+import { setSecretPresence } from '../../domain/connections/connected-state';
+import { withAudit } from '../../domain/delivery/audit';
+import { featuresOf } from '../../domain/connections/features';
+import type { FeatureId } from '../../domain/connections/features';
+import { advanceRun, environmentReached, initialStageStates } from '../../domain/delivery/pipeline';
+import { currentTurn } from '../../domain/checkin/conversation-state';
+import { focusTask } from '../../domain/tasks/focus-state';
+import * as change from '../../domain/tasks/transitions';
+import type { ChangeContext, Changed } from '../../domain/tasks/transitions';
+import { PRETEND_ANSWERS, PRETEND_LOCAL_AI, createFakeServices } from './fake-services';
+import { buildSampleSnapshot, cardOf } from './snapshot';
+import { t } from '../../presentation/textos';
+
+/** O exemplo pode fazer tudo: o que ele mostra só depende do que está conectado nele. */
+const EVERYTHING = new Proxy({} as Record<FeatureId, boolean>, { get: () => true });
+
+export interface SampleApiOptions {
+  now?: () => Date;
+  /** Quanto tempo leva o trabalho de mentira. Os testes põem estes valores em zero. */
+  agentDelayMs?: number;
+  stageDelayMs?: number;
+}
+
+/**
+ * Responde ao contrato do app a partir da memória, para o protótipo reagir aos
+ * cliques do jeito que o app de verdade vai reagir: nada aqui chega ao Azure, ao
+ * git ou à IA.
+ *
+ * O que uma pessoa faz com os próprios dados passa por `domain/tasks/transitions`, as
+ * mesmas funções que o app de verdade usa. O que precisaria do mundo lá fora (um
+ * número de card, uma revisão, uma pipeline) é de mentira aqui.
+ */
+/** A revisão da IA do exemplo: pontos de atenção, nada que segure a subida. */
+function sampleReview(at: string): PromotionReview {
+  return {
+    runId: `rv-${at}`,
+    status: 'done',
+    startedAt: at,
+    finishedAt: at,
+    verdict: 'attention',
+    summary: 'A mudança faz o que a tarefa pede: a conferência do valor passou a considerar o desconto. Vale cobrir o caso do desconto maior que o valor.',
+    findings: [
+      { severity: 'warning', repository: 'portal-api', path: 'src/Pedidos/Validacao.cs', line: 48, text: 'Um desconto maior que o valor deixa o total negativo e passa pela conferência.' },
+      { severity: 'suggestion', repository: 'portal-api', path: 'tests/Pedidos/ValidacaoTests.cs', text: 'Um teste para o desconto igual ao valor do pedido.' },
+    ],
+    changedFiles: 2,
+    credits: 2.4,
+    model: 'anthropic.claude-opus-5-5',
+  };
+}
+
+export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
+  const now = options.now ?? (() => new Date());
+  const agentDelayMs = options.agentDelayMs ?? 1400;
+  const stageDelayMs = options.stageDelayMs ?? 1600;
+
+  let snapshot: Snapshot = buildSampleSnapshot(now());
+  let sequence = 0;
+  const listeners = new Set<() => void>();
+
+  const nextId = (prefix: string): string => `${prefix}-new-${++sequence}`;
+  const stamp = (): string => now().toISOString();
+  const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+  function update(patch: Partial<Snapshot>): void {
+    const before = snapshot;
+    const next = { ...snapshot, ...patch };
+    // O histórico se escreve sozinho, como no app: cada mudança de uma subida vira um registro.
+    snapshot = withAudit(before, patch.connections ? { ...next, features: featuresOf(next.connections, EVERYTHING) } : next, context());
+    // Aqui, o que o organizador escreve também aparece na tela Agentes.
+    if (snapshot.tasks !== before.tasks) {
+      const known = new Set(before.tasks.map((task) => task.id));
+      const written = snapshot.tasks.filter((task) => !known.has(task.id) && task.origin?.draftBy === 'ai');
+      if (written.length > 0) snapshot = { ...snapshot, agentActivity: [...written.map(organizerDid), ...snapshot.agentActivity] };
+    }
+    for (const listener of listeners) listener();
+    // Ligado, ou uma conexão voltou: o que espera na fila do Automático pode seguir.
+    if (snapshot.settings.automatic !== before.settings.automatic || snapshot.features.organize !== before.features.organize) {
+      queueMicrotask(() => automatic.kick());
+    }
+  }
+
+  const context = (): ChangeContext => ({ now: stamp(), newId: nextId });
+
+  // Conectar, pré-validação, segundo cérebro e Automático rodam o mesmo código do app de verdade, com o lado de fora de mentira.
+  // "experimentos" (Testes Internos) não está no computador: dá para ver o "Clonar".
+  const services = createFakeServices({ delayMs: options.agentDelayMs ?? 900, projects: () => snapshot.azureProjects, notCloned: ['experimentos'] });
+  const { dispose: _stop, ...connected } = connectedActions({
+    read: () => snapshot,
+    write: (next) => update(next),
+    context,
+    services,
+    progressEveryMs: 0,
+  });
+  const automatic = autoActions({ read: () => snapshot, write: (next) => update(next), context, services, connected });
+  // Os cards chegam do mesmo jeito que no app, vindos do Azure de mentira.
+  const cards = cardActions({
+    read: () => snapshot,
+    write: (next) => update(next),
+    context,
+    services,
+    arrived: (taskIds) => automatic.cardsArrived(taskIds),
+    // O exemplo não guarda nada no disco.
+    kept: async () => undefined,
+  });
+
+  // A IA local, de mentira: os arquivos dela e o "Testar" se comportam como no app.
+  const localAi = localAiActions({ read: () => snapshot, write: (next) => update(next), services });
+  // Conhecida desde o começo: nada muda o retrato até alguma coisa acontecer.
+  snapshot = { ...snapshot, localAi: PRETEND_LOCAL_AI };
+
+  // O card de mentira recebe as mesmas escritas que um de verdade: o estado, as horas e o "onde parei".
+  const board = boardActions({ read: () => snapshot, write: (next) => update(next), context, services, kept: async () => undefined });
+  // "Validar com IA" e "Pode iniciar", com a IA, o Git e o Azure de mentira.
+  const agents = agentActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const sendToCards = (): void => void board.send();
+  const cardWriting = cardWritingActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  // A Subida para produção roda o mesmo código do app: o Git e o Azure é que são de mentira.
+  const { refreshRun } = promotionActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  // Os pull requests para revisar: "Revisar com a IA" roda o mesmo código do app, com o Git e a IA de mentira.
+  const reviewRequests = reviewRequestActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const freshness = freshnessActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const start = startActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const codeReview = codeReviewActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const release = releaseActions({ read: () => snapshot, write: (next) => update(next), context, services, refreshRun });
+  let pumping = false;
+  /** Confere as Subidas em andamento até todas pararem num lugar (no ar, falha, conflito ou agendada). */
+  async function pumpReleases(): Promise<void> {
+    if (pumping) return;
+    pumping = true;
+    try {
+      const moving = (): boolean => snapshot.releases.some((each) => RELEASE_ACTIVE.includes(each.status) && each.status !== 'scheduled' && each.status !== 'armed' && each.status !== 'missed' && each.status !== 'conflict' && each.status !== 'waiting-pipeline') || snapshot.releases.some((each) => each.rollback?.status === 'pr-open' || each.rollback?.status === 'pipeline-running');
+      for (let round = 0; round < 20 && moving(); round += 1) {
+        await release.settled();
+        await wait(stageDelayMs);
+        await release.tick();
+      }
+    } finally {
+      pumping = false;
+    }
+  }
+  const voice = voiceActions({ services });
+  // A Conversa roda o mesmo código do app, com a voz e a IA de mentira.
+  const { dispose: _end, ...conversation } = conversationActions({
+    read: () => snapshot,
+    write: (next) => update(next),
+    context,
+    services,
+    sendToCards,
+    received: (inboxId) => automatic.received(inboxId),
+    undoTask: (taskId) => automatic.undoTask(taskId),
+    undoCardMove: (taskId) => board.undoCardMove(taskId),
+  });
+
+  /** O que o organizador fez, para a tela Agentes. */
+  function organizerDid(task: Task): AgentActivity {
+    const whose = task.requestedBy ? `o pedido de ${task.requestedBy}` : 'um pedido';
+    return { id: nextId('act'), agentId: 'organizer', at: stamp(), summary: `Leu ${whose} e escreveu a tarefa “${task.title}”.`, outcome: 'ok' };
+  }
+
+  /** Como o card da tarefa ficaria no Azure: a mesma regra do app, com a área do board como destino. */
+  function previewOf(task: Pick<Task, 'title' | 'summary' | 'acceptance' | 'systemId' | 'priority'>): CardPreview {
+    const system = snapshot.systems.find((candidate) => candidate.id === task.systemId) ?? snapshot.systems[0];
+    const project = system?.cards.azureProject ?? '';
+    const board = system?.cards.board ?? '';
+    const account = snapshot.connections.find((connection) => connection.id === 'azure')?.account;
+    return cardPreviewOf(task, { type: 'User Story', areaPath: `${project}\\${board}` }, account, { project, board });
+  }
+
+  /** Pega o próximo retrato do app a partir de uma transição e devolve o que ela produziu. */
+  function apply<T>(changed: Changed<T>): T {
+    update(changed.snapshot);
+    return changed.result;
+  }
+
+  function updateTask(taskId: string, change: (task: Task) => Task): void {
+    update({ tasks: snapshot.tasks.map((task) => (task.id === taskId ? change(task) : task)) });
+  }
+
+  function findTask(taskId: string): Task {
+    const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
+    if (!task) throw new Error(`Unknown task "${taskId}".`);
+    return task;
+  }
+
+  const withHistory = (task: Task, text: string): Task => ({
+    ...task,
+    lastActivityAt: stamp(),
+    history: [{ at: stamp(), text }, ...task.history],
+  });
+
+  function recordAgentWork(agentId: AgentId, summary: string, taskId?: string, outcome: 'ok' | 'attention' = 'ok'): void {
+    const activity: AgentActivity = { id: nextId('act'), agentId, at: stamp(), summary, outcome, taskId };
+    update({
+      agentActivity: [activity, ...snapshot.agentActivity],
+      aiUsage: { ...snapshot.aiUsage, used: snapshot.aiUsage.used + 1 },
+    });
+  }
+
+  function setPromotion(taskId: string, environment: PromoteInput['environment'], promotion: Promotion): void {
+    updateTask(taskId, (task) => ({ ...task, promotions: { ...task.promotions, [environment]: promotion } }));
+  }
+
+  async function simulateRun(runId: string): Promise<void> {
+    for (;;) {
+      await wait(stageDelayMs);
+      const run = snapshot.runs.find((candidate) => candidate.id === runId);
+      const pipeline = run && snapshot.pipelines.find((candidate) => candidate.id === run.pipelineId);
+      if (!run || !pipeline || run.status !== 'running') return;
+
+      const advanced = advanceRun(run, pipeline);
+      update({ runs: snapshot.runs.map((candidate) => (candidate.id === runId ? advanced : candidate)) });
+      if (advanced.status !== 'succeeded') continue;
+
+      const environment = environmentReached(pipeline, advanced.upToStageId);
+      if (advanced.taskId && environment) {
+        updateTask(advanced.taskId, (task) => {
+          if (task.promotions[environment].status !== 'pipeline-running') return task;
+          const published: Task = {
+            ...task,
+            promotions: { ...task.promotions, [environment]: { ...task.promotions[environment], status: 'live', updatedAt: stamp() } },
+            stage: environment === 'hml' ? 'homologation' : environment === 'prod' ? 'done' : task.stage,
+          };
+          const where = { dev: 'Desenvolvimento', hml: 'Homologação', prod: 'Produção' }[environment];
+          return withHistory(published, `Publicado em ${where}.`);
+        });
+      }
+      return;
+    }
+  }
+
+  return {
+    getSnapshot: () => snapshot,
+
+    chooseLocalAiFiles: localAi.chooseLocalAiFiles,
+    cancelLocalAi: localAi.cancelLocalAi,
+    removeLocalAi: localAi.removeLocalAi,
+    testLocalAi: localAi.testLocalAi,
+    ...voice,
+    // Numa Conversa, o protótipo "ouve" uma resposta provável para a pergunta da tela.
+    async transcribe(samples) {
+      const kind = currentTurn(snapshot)?.question.kind;
+      const heard = await voice.transcribe(samples);
+      return kind && !('problem' in heard) ? { ...heard, text: PRETEND_ANSWERS[kind] } : heard;
+    },
+    ...conversation,
+    // O app faz isso sozinho enquanto o computador descansa; o protótipo, quando alguém pede.
+    async pretendLocalAiRound() {
+      await localAiRound({ read: () => snapshot, write: (next) => update(next), services, context, now }, AbortSignal.timeout(60_000));
+    },
+
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+
+    async addInboxItem(input) {
+      const item = apply(change.addInboxItem(snapshot, input, context()));
+      automatic.received(item.id);
+      return item;
+    },
+
+    async editInboxItem(id, patch) {
+      const before = snapshot.inbox.find((item) => item.id === id);
+      update(change.editInboxItem(snapshot, id, patch));
+      automatic.edited(id, before);
+    },
+
+    makeTask: automatic.makeTask,
+    undoTask: automatic.undoTask,
+    editTask: automatic.editTask,
+
+    async discardInboxItem(id) {
+      update(change.discardInboxItem(snapshot, id));
+    },
+
+    async convertInboxItem(id, draft) {
+      // O exemplo finge que o Azure respondeu com o próximo número de card.
+      const cardId = Math.max(0, ...snapshot.tasks.map((task) => task.cardId ?? 0)) + 1;
+      const task = apply(change.convertInboxItem(snapshot, id, draft, context(), { cardId }));
+      const withCard: Task = { ...task, card: cardOf(cardId, task.stage) };
+      updateTask(task.id, () => withCard);
+      return withCard;
+    },
+
+    async attachRequestToTask(inboxId, taskId) {
+      return apply(change.attachRequestToTask(snapshot, inboxId, taskId, context()));
+    },
+
+    async detachPending(pendingId) {
+      return apply(change.detachPending(snapshot, pendingId));
+    },
+
+    async addPending(taskId, input) {
+      return apply(change.addPending(snapshot, taskId, input, context()));
+    },
+
+    async setPendingDone(pendingId, done) {
+      update(change.setPendingDone(snapshot, pendingId, done, context()));
+    },
+
+    async removePending(pendingId) {
+      update(change.removePending(snapshot, pendingId));
+    },
+
+    async moveTask(taskId, stage) {
+      update(change.moveTask(snapshot, taskId, stage, context()));
+    },
+
+    startTask: start.startTask,
+    openTaskInEditor: start.openTaskInEditor,
+
+    async saveStoppedNote(taskId, note) {
+      update(change.saveStoppedNote(snapshot, taskId, note, context()));
+      sendToCards();
+    },
+
+    async focusTask(taskId, how = 'click') {
+      update(focusTask(snapshot, taskId, how, context()));
+      sendToCards();
+    },
+
+    previewConclude: board.previewConclude,
+    concludeTask: board.concludeTask,
+    undoCardMove: board.undoCardMove,
+    completeCard: cardWriting.completeCard,
+    askCardAuthor: cardWriting.askCardAuthor,
+
+    requestReview: codeReview.requestReview,
+
+    async promote({ taskId, environment, scheduledFor }: PromoteInput) {
+      const where = { dev: 'Desenvolvimento', hml: 'Homologação', prod: 'Produção' }[environment];
+      if (scheduledFor) {
+        setPromotion(taskId, environment, { status: 'scheduled', scheduledFor });
+        updateTask(taskId, (task) => withHistory(task, `Subida para ${where} agendada.`));
+        return;
+      }
+      const pullRequestId = 9900 + snapshot.tasks.length + ++sequence;
+      // O exemplo mostra a revisão da IA já feita, com pontos de atenção que não seguram a subida.
+      setPromotion(taskId, environment, { status: 'pr-open', pullRequestId, updatedAt: stamp(), aiReview: sampleReview(stamp()) });
+      updateTask(taskId, (task) => withHistory(task, `Pull Request para ${where} aberto.`));
+    },
+
+    async promoteAnyway(taskId, environment) {
+      const current = findTask(taskId).promotions[environment];
+      if (current.status !== 'review-blocked') return;
+      setPromotion(taskId, environment, { ...current, status: 'pr-open', updatedAt: stamp(), ...(current.aiReview ? { aiReview: { ...current.aiReview, overriddenAt: stamp() } } : {}) });
+      updateTask(taskId, (task) => withHistory(task, t.prReview.history.overridden(t.environment[environment])));
+    },
+
+    async reviewPromotionAgain(taskId, environment) {
+      const current = findTask(taskId).promotions[environment];
+      if (!current.aiReview) return;
+      setPromotion(taskId, environment, { ...current, status: current.status === 'review-blocked' ? 'reviewing' : current.status, aiReview: { ...current.aiReview, status: 'running', progress: t.prReview.running } });
+      await wait(agentDelayMs);
+      const now = findTask(taskId).promotions[environment];
+      setPromotion(taskId, environment, { ...now, status: now.status === 'reviewing' ? 'pr-open' : now.status, aiReview: sampleReview(stamp()) });
+      recordAgentWork('code-reviewer', t.agents.did.reviewed(findTask(taskId).title, t.prReview.verdict.attention), taskId);
+    },
+
+    async sendTestScript(taskId) {
+      const { title } = findTask(taskId);
+      await wait(agentDelayMs);
+      updateTask(taskId, (task) =>
+        withHistory(
+          {
+            ...task,
+            clientValidation: 'waiting',
+            clientValidationSince: stamp(),
+            documents: [
+              { id: nextId('doc'), kind: 'test-script', title: `Roteiro de teste — ${title}`, updatedAt: stamp() },
+              { id: nextId('doc'), kind: 'client-message', title: 'Mensagem para o grupo de homologação', updatedAt: stamp() },
+              ...task.documents,
+            ],
+          },
+          'Roteiro de teste enviado ao cliente.',
+        ),
+      );
+      recordAgentWork('writer', 'Escreveu o roteiro de teste e a mensagem para o cliente.', taskId);
+    },
+
+    recordConsent: release.recordConsent,
+
+    async createRelease(input) {
+      const created = await release.createRelease(input);
+      void pumpReleases();
+      return created;
+    },
+
+    cancelRelease: release.cancelRelease,
+
+    async rollbackRelease(releaseId) {
+      await release.rollbackRelease(releaseId);
+      void pumpReleases();
+    },
+
+    async rescheduleRelease(input) {
+      await release.rescheduleRelease(input);
+      void pumpReleases();
+    },
+
+    async recordClientValidation(taskId, result) {
+      updateTask(taskId, (task) =>
+        withHistory(
+          {
+            ...task,
+            clientValidation: result,
+            clientValidationSince: stamp(),
+            stage: result === 'approved' ? 'ready' : 'doing',
+          },
+          result === 'approved' ? 'Cliente aprovou o teste em homologação.' : 'Cliente reprovou o teste em homologação.',
+        ),
+      );
+    },
+
+    async runPipeline({ pipelineId, branch, upToStageId, taskId }: RunPipelineInput) {
+      const pipeline = snapshot.pipelines.find((candidate) => candidate.id === pipelineId);
+      if (!pipeline) throw new Error(`Unknown pipeline "${pipelineId}".`);
+      const run: PipelineRun = {
+        id: nextId('run'),
+        pipelineId,
+        branch,
+        upToStageId,
+        startedAt: stamp(),
+        startedBy: 'Você',
+        status: 'running',
+        stages: initialStageStates(pipeline, upToStageId),
+        taskId,
+      };
+      update({ runs: [run, ...snapshot.runs] });
+
+      const environment = environmentReached(pipeline, upToStageId);
+      if (taskId && environment) {
+        const current = findTask(taskId).promotions[environment];
+        if (current.status === 'waiting-pipeline' || current.status === 'pipeline-failed') {
+          setPromotion(taskId, environment, { ...current, status: 'pipeline-running', updatedAt: stamp() });
+        }
+      }
+      void simulateRun(run.id);
+      return run;
+    },
+
+    async savePipelineStages(pipelineId, stages) {
+      update(change.savePipelineStages(snapshot, pipelineId, stages));
+    },
+
+    async saveRepository(repository) {
+      update(change.saveRepository(snapshot, repository));
+    },
+
+    async saveSystem(system) {
+      update(change.saveSystem(snapshot, system));
+    },
+
+    async saveSettings(patch) {
+      update(change.saveSettings(snapshot, patch));
+    },
+
+    ...connected,
+    validateWithAi: agents.validateWithAi,
+    startFix: agents.startFix,
+    reviewWithAi: reviewRequests.reviewWithAi,
+    updateTaskBranch: freshness.updateTaskBranch,
+    async sendTaskChanges(taskId) {
+      const sent = await freshness.sendTaskChanges(taskId);
+      // O exemplo não tem Git para contar de novo: o que foi enviado deixa de faltar.
+      updateTask(taskId, (task) => ({ ...task, repositories: task.repositories.map((entry) => ({ ...entry, unsentChanges: 0 })) }));
+      return sent;
+    },
+    stopAgentWork: agents.stopAgentWork,
+
+    refreshCards: () => cards.refreshCards().finally(sendToCards),
+    linkCard: cards.linkCard,
+
+    async setSecret(name, value) {
+      // O exemplo não guarda nada: só anota que um valor foi dado.
+      update(setSecretPresence(snapshot, name, value !== null && value.trim() !== ''));
+    },
+
+    async previewCard(taskId) {
+      const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
+      if (!task) throw new Error(`Unknown task "${taskId}".`);
+      await wait(agentDelayMs / 3);
+      return previewOf(task);
+    },
+
+    async createCard(taskId) {
+      const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
+      if (!task || task.cardId !== undefined) return;
+      await wait(agentDelayMs / 3);
+      // O exemplo finge que o Azure respondeu com o próximo número de card.
+      const cardId = Math.max(0, ...snapshot.tasks.map((each) => each.cardId ?? 0)) + 1;
+      updateTask(taskId, (current) => ({
+        ...current,
+        cardId,
+        card: cardOf(cardId, current.stage),
+        history: [{ at: stamp(), text: t.cardBlock.created(cardId) }, ...current.history],
+      }));
+    },
+  };
+}

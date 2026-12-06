@@ -2,8 +2,8 @@ import { AudioLines, MessagesSquare, NotebookPen, StickyNote, Users } from 'luci
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ClipboardEvent, FormEvent, KeyboardEvent, ReactNode, RefObject } from 'react';
-import type { InboxSource } from '@shared/domain';
-import { parsePastedRequest } from '@shared/rules/request';
+import type { InboxSource } from '@shared/domain/model';
+import { parsePastedRequest } from '@shared/domain/tasks/request';
 import { Button, Field, TextArea, closeDialogThen, cx, intentOf, submitWith } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';

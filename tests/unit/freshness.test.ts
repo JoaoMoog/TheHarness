@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Snapshot } from '@shared/api';
-import { freshnessActions } from '@shared/engine/freshness';
-import type { Services } from '@shared/engine/services';
-import { BEHIND_AFTER_COMMITS, buildOverview } from '@shared/rules/overview';
-import { createFakeServices } from '@shared/sample/fake-services';
-import { buildSampleSnapshot } from '@shared/sample/snapshot';
+import type { Snapshot } from '@shared/contracts/api';
+import { freshnessActions } from '@shared/application/tasks/freshness';
+import type { Services } from '@shared/application/ports';
+import { BEHIND_AFTER_COMMITS, buildOverview } from '@shared/domain/tasks/overview';
+import { createFakeServices } from '@shared/adapters/sample/fake-services';
+import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 
 const NOW = new Date(2026, 10, 25, 9, 30);
 

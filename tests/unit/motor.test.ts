@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
-import { MOTOR_PINS, MOTOR_VERSION, downloadMotor, downloadedDir, machine, motorHere } from '../../src/main/connect/motor';
+import { MOTOR_PINS, MOTOR_VERSION, downloadMotor, downloadedDir, machine, motorHere } from '../../src/main/adapters/ai/motor';
 
 /* -------------------------------------------------- um pacote, feito à mão */
 

@@ -1,12 +1,12 @@
 import { FileSearch, FlaskConical, ListChecks, PenLine, ScanSearch, ShieldCheck, Workflow, Wrench } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { AgentId } from '@shared/domain';
-import { activityOf } from '@shared/rules/agents';
-import { IMPLEMENTED } from '@shared/rules/features';
-import type { FeatureId } from '@shared/rules/features';
-import { timeAgo } from '@shared/format/dates';
-import { taskRoute } from '@shared/routes';
+import type { AgentId } from '@shared/domain/model';
+import { activityOf } from '@shared/domain/ai/agents';
+import { IMPLEMENTED } from '@shared/domain/connections/features';
+import type { FeatureId } from '@shared/domain/connections/features';
+import { timeAgo } from '@shared/presentation/format/dates';
+import { taskRoute } from '@shared/contracts/routes';
 import { Panel, PanelHeader, Pill, ScreenHeader } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { Snapshot } from '@shared/api';
-import type { Prevalidation, Task } from '@shared/domain';
-import { focusNoticeOf, noticeStateOf, readByAutomatic } from '@shared/rules/notice';
-import { buildSampleSnapshot } from '@shared/sample/snapshot';
-import * as auto from '@shared/state/auto';
-import { t } from '@shared/textos';
+import type { Snapshot } from '@shared/contracts/api';
+import type { Prevalidation, Task } from '@shared/domain/model';
+import { focusNoticeOf, noticeStateOf, readByAutomatic } from '@shared/domain/tasks/notice';
+import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
+import * as auto from '@shared/domain/tasks/auto-state';
+import { t } from '@shared/presentation/textos';
 
 /**
  * O aviso acompanha o pedido para o qual foi aberto, aonde quer que ele vá:

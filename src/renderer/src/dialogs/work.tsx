@@ -1,9 +1,9 @@
 import { FolderOpen, GitBranch, SquareKanban } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import type { RepositoryDef, Task } from '@shared/domain';
-import { isValidBranchName, startBaseOf, taskBranchName } from '@shared/rules/naming';
-import { taskRoute } from '@shared/routes';
+import type { RepositoryDef, Task } from '@shared/domain/model';
+import { isValidBranchName, startBaseOf, taskBranchName } from '@shared/domain/tasks/naming';
+import { taskRoute } from '@shared/contracts/routes';
 import { Button, CancelButton, Code, Field, Modal, TextInput, ToneIcon, closeDialogThen, cx } from '@/components/kit';
 import { notifyStarted, useApp } from '@/lib/app';
 import { navigate } from '@/lib/router';

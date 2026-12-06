@@ -1,12 +1,12 @@
 import { ChevronRight, ExternalLink, LoaderCircle, Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { Snapshot } from '@shared/api';
-import type { AiReviewVerdict, ReviewRequest } from '@shared/domain';
-import { longDate, timeAgo } from '@shared/format/dates';
-import { buildOverview } from '@shared/rules/overview';
-import type { Overview } from '@shared/rules/overview';
-import { waitingReviews } from '@shared/rules/review-requests';
+import type { Snapshot } from '@shared/contracts/api';
+import type { AiReviewVerdict, ReviewRequest } from '@shared/domain/model';
+import { longDate, timeAgo } from '@shared/presentation/format/dates';
+import { buildOverview } from '@shared/domain/tasks/overview';
+import type { Overview } from '@shared/domain/tasks/overview';
+import { waitingReviews } from '@shared/domain/review/review-requests';
 import { attentionLine, attentionTone } from '@/components/attention';
 import { Board, RefreshCards } from '@/components/board';
 import { EnvironmentStrip } from '@/components/environment-strip';

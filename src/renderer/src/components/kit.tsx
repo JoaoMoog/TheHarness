@@ -1,7 +1,7 @@
 import { ChevronRight, CircleAlert, CircleCheck, Clock, Info, TriangleAlert } from 'lucide-react';
 import { createContext, forwardRef, useCallback, useContext, useId, useRef, useState } from 'react';
 import type { FormEvent, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
-import { initials } from '@shared/rules/naming';
+import { initials } from '@shared/domain/tasks/naming';
 import { cn } from '@/lib/utils';
 import { t } from '@/textos';
 import { Badge } from './ui/badge';

@@ -1,0 +1,985 @@
+import type { AzureProject, LocalAiState, QuestionKind } from '../../domain/model';
+import type {
+  AiService,
+  AzureRepository,
+  CardComment,
+  CardNow,
+  CardState,
+  LocalAiService,
+  ConversationInput,
+  OrganizeInput,
+  PrevalidationAnswer,
+  PrevalidationInput,
+  ReviewAnswer,
+  Services,
+  VoiceService,
+} from '../../application/ports';
+import { CloneError, ConnectError, FixError } from '../../application/ports';
+import { stemsOf } from '../../domain/brain/brain';
+import { SMALL_WORDS, plainWords } from '../../domain/tasks/naming';
+import { suggestTitle } from '../../domain/tasks/request';
+import { sampleMeetings } from './meetings';
+
+/**
+ * O Azure DevOps, os repositórios do computador e a IA, de mentira. Eles se
+ * comportam como os de verdade (levam um instante, mostram um código para
+ * digitar, dizem o que estão lendo), mas não alcançam nada lá fora: o protótipo
+ * os usa para mostrar como são o "Conectar" e a pré-validação, e os testes os
+ * usam para conferir os fluxos sem conta em lugar nenhum.
+ */
+
+export interface FakeServicesOptions {
+  /** Quanto tempo leva cada passo de mentira. Os testes põem isso em zero. */
+  delayMs?: number;
+  /** Os projetos que o "Azure" mostra. */
+  projects: () => AzureProject[];
+  /** O que dá errado, para ensaiar. */
+  fail?: { azure?: ConnectError['kind']; ai?: ConnectError['kind']; bedrock?: ConnectError['kind']; calendar?: ConnectError['kind']; clone?: CloneError['kind']; fix?: FixError['kind'] };
+  /** A IA de mentira não muda nada ao corrigir: "Pode iniciar" termina sem mudanças. */
+  fixChangesNothing?: boolean;
+  /** O que os pull requests de mentira dizem quando conferidos (o padrão: juntados). */
+  pullRequestStatus?: 'active' | 'completed' | 'abandoned';
+  /** A branch de release recebeu outro commit depois de montada: o pull request leva este, e não o guardado. */
+  releaseMovedTo?: string;
+  /** O que a revisão da IA de mentira diz de um pull request (o padrão: pode subir). */
+  reviewVerdict?: 'approve' | 'attention' | 'blocking';
+  /** A execução de pipeline de mentira falha. */
+  pipelineFails?: boolean;
+  /** O agendador no Azure DevOps de mentira recusa ser criado, com esta mensagem. */
+  schedulerRefused?: string;
+  /** A branch de release de mentira tem um conflito no primeiro commit desta tarefa. */
+  releaseConflictOn?: string;
+  /** A pasta onde o "computador" guarda os clones. */
+  folder?: string;
+  /** Os repositórios que não estão clonados no "computador". */
+  notCloned?: string[];
+  /** Os modelos da IA local que já estão no "computador" (o da busca e o da voz, salvo se for dito outra coisa). */
+  localAi?: { search?: boolean; gardener?: boolean; voice?: boolean };
+}
+
+export const FAKE_ORG = 'https://dev.azure.com/empresa';
+const FAKE_TENANT = 'a1b2c3d4-0000-4000-8000-00000000c0de';
+/** O commit da branch de release que a Subida de mentira guarda, e o que o pull request cria em produção. */
+export const FAKE_RELEASE_COMMIT = 'c0ffee0123456789abcdef0123456789abcdef01';
+export const FAKE_MERGE_COMMIT = 'a11ce0123456789abcdef0123456789abcdef0ff';
+
+function abortable(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer);
+        reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+      },
+      { once: true },
+    );
+  });
+}
+
+/** Para onde um repositório apontaria na organização de mentira. */
+export const fakeRemote = (project: string, repo: string): string =>
+  `${FAKE_ORG}/${encodeURIComponent(project)}/_git/${encodeURIComponent(repo)}`;
+
+const slug = (text: string): string =>
+  text
+    .normalize('NFKD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 32);
+
+const lowerFirst = (text: string): string => (text ? text[0]!.toLowerCase() + text.slice(1) : text);
+
+/** Uma leitura de mentira do código: plausível, e feita só com o que o pedido diz. */
+export function pretendAnswer(input: PrevalidationInput): PrevalidationAnswer {
+  const [first, second] = input.repositories;
+  const topic = slug(input.task.title) || 'mudanca';
+  const findings: PrevalidationAnswer['findings'] = [];
+  if (first) findings.push({ section: 'where', repository: first.name, path: `src/${topic}`, text: `É aqui que está o código de “${input.task.title}”.` });
+  if (second) findings.push({ section: 'where', repository: second.name, path: `src/${topic}`, text: 'A tela precisa mostrar o que mudou.' });
+  for (const item of input.task.acceptance.slice(0, 3)) findings.push({ section: 'changes', text: `Garantir que ${lowerFirst(item.replace(/\.$/, ''))}.` });
+  if (input.task.acceptance.length === 0) findings.push({ section: 'changes', text: `Ajustar o comportamento descrito: ${lowerFirst(input.task.summary)}` });
+  findings.push({ section: 'questions', text: 'Isso vale para todos os usuários, ou só para alguns perfis?' });
+  findings.push({ section: 'questions', text: 'Tem data combinada com o cliente para testar em homologação?' });
+  findings.push({ section: 'risks', text: 'Confira se há testes automáticos nesta parte antes de mudar.' });
+  return {
+    // Uma frase que já termina ("?", "!") não ganha ponto final depois.
+    understanding: `Entendi que ${lowerFirst(input.task.summary.trim().replace(/\.$/, ''))}${/[?!…]$/.test(input.task.summary.trim()) ? '' : '.'}`,
+    size: input.task.acceptance.length > 2 || input.repositories.length > 2 ? 'large' : input.repositories.length > 1 ? 'medium' : 'small',
+    sizeWhy:
+      input.repositories.length > 1
+        ? `Mexe em ${input.repositories.length} repositórios e não muda o banco de dados.`
+        : 'Mexe em um repositório só e não muda o banco de dados.',
+    confidence: input.notes.length > 0 ? 'high' : 'medium',
+    findings,
+    usedNoteIds: input.notes.map((note) => note.id),
+    // Algo achado lendo o código, que vale lembrar nos próximos pedidos deste sistema.
+    remember:
+      input.remember && first
+        ? [{ kind: 'where', text: `O código de “${input.task.title}” fica no ${first.name}, na pasta src/${topic}.`, repository: first.name, path: `src/${topic}` }]
+        : [],
+    // Um card com poucos critérios de aceite é vago: ela sugere mais critérios e os passos de teste.
+    ...(input.task.acceptance.length < 3
+      ? {
+          acceptance: [`“${input.task.title}” funciona como o pedido descreve, na tela onde o problema aparece.`, 'O que já funcionava continua igual para os outros casos.', 'Uma mensagem clara aparece quando algo não pode ser feito.'],
+          testSteps: ['Entre no sistema com um usuário comum.', `Siga o caminho descrito no pedido até “${input.task.title}”.`, 'Confira que o resultado é o esperado e que nenhuma mensagem de erro aparece.'],
+        }
+      : {}),
+    credits: Math.min(input.maxCredits, 18 + input.repositories.length * 7 + input.notes.length * 2),
+    model: input.model === 'auto' ? 'auto' : input.model,
+  };
+}
+
+/** Como soa uma frase que afirma um fato de trabalho, para o organizador de mentira. */
+const FACT = /\b(cai as|roda as|roda toda|fica no|fica na|cuida d|e responsavel|e a dona|e o dono|vem do|vem da|e gerado|e gerada|e feito|e feita)\b/;
+
+/** Palavras que, sozinhas, só agradecem ou concordam: não são trabalho a fazer. */
+const THANKS: ReadonlySet<string> = new Set(['ok', 'okay', 'obrigado', 'obrigada', 'valeu', 'beleza', 'blz', 'show', 'perfeito', 'combinado', 'certo', 'top', 'otimo', 'muito', 'bom', 'dia', 'tarde', 'noite']);
+
+/** Palavras que têm sentido num título ou num pedido: quatro letras ou mais, e que não sejam "para" ou "como". */
+const meaningful = (text: string): string[] => plainWords(text).filter((word) => word.length > 3 && !SMALL_WORDS.has(word));
+
+/**
+ * Um organizador de mentira: regras simples que respondem do jeito que se pede
+ * à IA. Agradecimento não é pedido; uma mensagem de quem pediu uma tarefa em
+ * andamento, com duas palavras dela, é uma pendência dessa tarefa; o resto é novo.
+ */
+export function pretendOrganize(input: OrganizeInput): Record<string, unknown> {
+  const text = input.request.text.trim();
+  const blank = { taskId: null, why: null, title: null, summary: null, acceptance: [], systemId: null, priority: null, dueOn: null, requestedBy: null, remember: [] };
+  const words = plainWords(text);
+  if (words.length > 0 && words.length <= 6 && words.every((word) => THANKS.has(word))) {
+    return { ...blank, kind: 'not-a-request', why: 'É só um agradecimento.' };
+  }
+  // Os fatos de trabalho que a mensagem traz: uma frase que diz como algo funciona, ou quem cuida do quê.
+  const remember = input.remember
+    ? text
+        .split(/(?<=[.!?])\s+|\n+/)
+        .map((sentence) => sentence.trim())
+        .filter((sentence) => FACT.test(plainWords(sentence).join(' ')))
+        .slice(0, 3)
+        .map((sentence) => ({ kind: /\b(cuida|responsavel|dona|dono)\b/.test(plainWords(sentence).join(' ')) ? 'who' : 'how-it-works', text: sentence }))
+    : [];
+  const said = new Set(meaningful(text));
+  const from = input.request.from?.trim().toLowerCase();
+  const followed = input.openTasks.find(
+    (task) => from && task.requestedBy?.trim().toLowerCase() === from && meaningful(task.title).filter((word) => said.has(word)).length >= 2,
+  );
+  if (followed) return { ...blank, kind: 'follow-up', taskId: followed.id, remember };
+  return {
+    ...blank,
+    remember,
+    kind: 'new',
+    title: suggestTitle(text),
+    summary: text,
+    acceptance: ['O pedido funciona como descrito.', 'O que já existia continua funcionando.'],
+    systemId: input.request.systemId ?? input.systems[0]?.id ?? null,
+    requestedBy: input.request.from ?? null,
+  };
+}
+
+export function createFakeServices(options: FakeServicesOptions): Services {
+  const delay = options.delayMs ?? 900;
+  let engineHere = false;
+  const folder = options.folder ?? 'D:\\projetos';
+  const notCloned = new Set(options.notCloned ?? []);
+  const pullRequests = new Map<string, number>();
+  let threads = 0;
+  /** As pastas das correções de mentira e o que a IA de mentira "mudou" em cada uma. */
+  const worktrees = new Map<string, string[]>();
+  /** Branches que "Atualizar com a dev" já juntou. */
+  const updated = new Set<string>();
+  /** As execuções de pipeline de mentira: o que foi pulado e quantas vezes foram conferidas. */
+  const pipelineRuns = new Map<number, { skipped: string[]; checks: number }>();
+  const schedulerRuns = new Set<number>();
+  let schedulerQueued = 0;
+  const FAKE_STAGES = [
+    { name: 'Build' },
+    { name: 'Testes', displayName: 'Testes automatizados' },
+    { name: 'DeployDev', displayName: 'Deploy DEV' },
+    { name: 'DeployHml', displayName: 'Deploy Homologação' },
+    { name: 'DeployPrd', displayName: 'Deploy Produção' },
+  ];
+  /** Os cards que o Azure de mentira criou, para numerar o próximo. */
+  let created = 0;
+  /** O board de mentira: um processo Agile, como o da maioria dos clientes. */
+  const STATES: CardState[] = [
+    { name: 'New', category: 'proposed' },
+    { name: 'Active', category: 'in-progress' },
+    { name: 'Resolved', category: 'resolved' },
+    { name: 'Closed', category: 'completed' },
+    { name: 'Removed', category: 'removed' },
+  ];
+  /** O que mudou em cada card de mentira; um card em que ninguém mexeu é novo e vazio. */
+  const cards = new Map<number, CardNow>();
+  const comments = new Map<number, CardComment[]>();
+  const now = (id: number): CardNow => cards.get(id) ?? { rev: 1, state: 'New', category: 'proposed' };
+
+  const repositories = (): AzureRepository[] =>
+    options.projects().flatMap((project) =>
+      project.repositories.map((name) => ({
+        id: `${slug(project.name)}-${name}`,
+        name,
+        project: project.name,
+        remoteUrl: fakeRemote(project.name, name),
+        defaultBranch: name.startsWith('approver') ? 'master' : 'main',
+      })),
+    );
+
+  const made: Services = {
+    azure: {
+      async signIn({ org, step, signal }) {
+        step({ kind: 'waiting-login' });
+        await abortable(delay * 1.6, signal);
+        if (options.fail?.azure) throw new ConnectError(options.fail.azure, 'pretend failure');
+        return { account: 'voce@empresa.com.br', method: 'az', org, tenantId: FAKE_TENANT };
+      },
+      async discover() {
+        await abortable(delay * 0.6);
+        return { projects: options.projects(), repositories: repositories() };
+      },
+      async check() {
+        await abortable(delay * 0.6);
+        if (options.fail?.azure) throw new ConnectError(options.fail.azure, 'pretend failure');
+      },
+      // Os cards do exemplo já são as tarefas dele: o Azure "tem" mais um, atribuído desde a última leitura.
+      async myCards() {
+        await abortable(delay);
+        return [
+          {
+            id: 5140,
+            rev: 1,
+            project: 'Gestão de Demandas',
+            area: 'Gestão de Demandas\\Pagamentos',
+            type: 'User Story',
+            title: 'Exportar o extrato em CSV',
+            description: '<div>O financeiro quer abrir o extrato no Excel.</div><div>Hoje só sai em PDF.</div>',
+            acceptance: '<ul><li>O extrato tem um botão "Baixar CSV".</li><li>As colunas são as mesmas do PDF.</li></ul>',
+            state: 'New',
+            category: 'proposed',
+            priority: 2,
+            url: 'https://dev.azure.com/empresa/Gest%C3%A3o%20de%20Demandas/_workitems/edit/5140',
+            changedAt: new Date().toISOString(),
+          },
+        ];
+      },
+      async card(_org, id) {
+        await abortable(delay);
+        return {
+          id,
+          rev: 1,
+          project: 'Gestão de Demandas',
+          area: 'Gestão de Demandas',
+          type: 'User Story',
+          title: `Card ${id}`,
+          description: '',
+          acceptance: '',
+          state: 'New',
+          category: 'proposed' as const,
+          url: `https://dev.azure.com/empresa/Gest%C3%A3o%20de%20Demandas/_workitems/edit/${id}`,
+          changedAt: new Date().toISOString(),
+        };
+      },
+      async cardTarget(_org, project, team) {
+        await abortable(delay);
+        return { type: 'User Story', areaPath: `${project}\\${team}` };
+      },
+      async createCard(_org, project, _type, _fields, options = {}) {
+        await abortable(delay);
+        created += options.validateOnly ? 0 : 1;
+        const id = options.validateOnly ? 0 : 5200 + created;
+        return { id, rev: 1, url: `https://dev.azure.com/empresa/${encodeURIComponent(project)}/_workitems/edit/${id}`, state: 'New', category: 'proposed' as const };
+      },
+      async findCreated() {
+        await abortable(delay);
+        return [];
+      },
+      async statesOf() {
+        return STATES;
+      },
+      async cardNow(_org, id) {
+        await abortable(delay / 3);
+        return now(id);
+      },
+      // O card de mentira aceita qualquer mudança: não há mais ninguém que possa tê-lo mudado.
+      async changeCard(_org, id, changes) {
+        await abortable(delay / 3);
+        let card = { ...now(id), rev: now(id).rev + 1 };
+        for (const change of changes) {
+          if (change.path === '/fields/System.State') {
+            const state = STATES.find((known) => known.name === change.value);
+            card = { ...card, state: String(change.value), category: state?.category ?? 'in-progress' };
+          }
+        }
+        cards.set(id, card);
+        return card;
+      },
+      async comments(_org, _project, id) {
+        return [...(comments.get(id) ?? [])].reverse();
+      },
+      async branches(_org, _project, repository) {
+        await abortable(delay / 4);
+        return [repository.startsWith('approver') ? 'master' : 'main', 'develop', 'homologation', 'feature/x'];
+      },
+      async pullRequestStatus() {
+        await abortable(delay / 4);
+        return options.pullRequestStatus ?? 'completed';
+      },
+      async pullRequestInfo() {
+        await abortable(delay / 4);
+        const status = options.pullRequestStatus ?? 'completed';
+        return { status, sourceCommit: options.releaseMovedTo ?? FAKE_RELEASE_COMMIT, ...(status === 'completed' ? { mergeCommit: FAKE_MERGE_COMMIT } : {}) };
+      },
+      async clearAutoComplete() {
+        await abortable(delay / 4);
+      },
+      async pipelines(_org, project) {
+        await abortable(delay / 3);
+        return repositories()
+          .filter((repository) => repository.project === project)
+          .map((repository, index) => ({ id: 700 + index, name: `${repository.name}-ci`, project, repositoryId: repository.id, repository: repository.name }));
+      },
+      async pipelineStages() {
+        await abortable(delay / 4);
+        return FAKE_STAGES;
+      },
+      async runPipeline(org, project, _pipelineId, input) {
+        await abortable(delay / 3);
+        const id = 5000 + pipelineRuns.size + 1;
+        pipelineRuns.set(id, { skipped: [...input.stagesToSkip], checks: 0 });
+        return { id, url: `https://dev.azure.com/${org}/${encodeURIComponent(project)}/_build/results?buildId=${id}` };
+      },
+      async pipelineRun(org, project, runId) {
+        await abortable(delay / 4);
+        // Uma execução que outro começou (o agendador) também é conhecida a partir da primeira conferida.
+        const run = pipelineRuns.get(runId) ?? { skipped: [], checks: 0 };
+        pipelineRuns.set(runId, run);
+        run.checks++;
+        // Na primeira conferida ainda está rodando; na segunda, terminou.
+        const finished = run.checks > 1;
+        const failed = finished && options.pipelineFails;
+        const stages = Object.fromEntries(
+          FAKE_STAGES.map((stage) => [stage.name, run.skipped.includes(stage.name) ? 'skipped' : finished ? (failed && stage.name !== 'Build' ? 'failed' : 'done') : 'running'] as const),
+        );
+        return {
+          status: finished ? (failed ? 'failed' : 'succeeded') : 'running',
+          stages,
+          url: `https://dev.azure.com/${org}/${encodeURIComponent(project)}/_build/results?buildId=${runId}`,
+        };
+      },
+      async reviewRequests(org, projects) {
+        await abortable(delay / 4);
+        const at = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString();
+        const all = [
+          {
+            pullRequestId: 9821,
+            repository: 'portal-web',
+            project: 'Pagamentos MM',
+            title: 'Tela de comprovante com QR code',
+            description: 'Mostra o QR code do PIX no comprovante e permite compartilhar.',
+            author: 'Rafael Nunes',
+            createdAt: at(19 * 60),
+            url: `https://dev.azure.com/${org}/Pagamentos%20MM/_git/portal-web/pullrequest/9821`,
+            source: 'feature/comprovante-qrcode',
+            target: 'develop',
+            vote: 'none' as const,
+            commit: 'a1b2c3d',
+          },
+          {
+            pullRequestId: 4410,
+            repository: 'approver-api',
+            project: 'Approver',
+            title: 'Aprovação por alçada de valor',
+            author: 'Eduarda Costa',
+            createdAt: at(50),
+            url: `https://dev.azure.com/${org}/Approver/_git/approver-api/pullrequest/4410`,
+            source: 'feature/alcada-valor',
+            target: 'develop',
+            vote: 'none' as const,
+            commit: 'f9e8d7c',
+          },
+        ];
+        return all.filter((request) => projects.includes(request.project));
+      },
+      async runFailureLog() {
+        await abortable(delay / 4);
+        return {
+          stage: 'Testes',
+          step: 'dotnet test',
+          lines: [
+            'Starting test execution, please wait...',
+            '  Failed ValidaLimiteNoturno [42 ms]',
+            '  Error Message:',
+            '   Assert.Equal() Failure: Expected: 1000, Actual: 500',
+            '  Stack Trace:',
+            '     at Pedidos.Tests.ValidacaoTests.ValidaLimiteNoturno() in /src/Pedidos.Tests/ValidacaoTests.cs:line 42',
+            'Failed!  - Failed:     1, Passed:    87, Skipped:     0, Total:    88',
+            '##[error]Error: The process \'/usr/bin/dotnet\' failed with exit code 1',
+          ],
+        };
+      },
+      async createPullRequest(org, project, repository, input) {
+        await abortable(delay / 2);
+        const key = `${repository}:${input.source}:${input.target}`;
+        const id = pullRequests.get(key) ?? 4100 + pullRequests.size + 1;
+        pullRequests.set(key, id);
+        return { id, url: `https://dev.azure.com/${org}/${encodeURIComponent(project)}/_git/${repository}/pullrequest/${id}` };
+      },
+      async usualReviewers() {
+        await abortable(delay / 4);
+        return [
+          { id: 'u-ana', name: 'Ana Souza' },
+          { id: 'u-rafael', name: 'Rafael Nunes' },
+          { id: 'u-bia', name: 'Beatriz Lima' },
+        ];
+      },
+      async setAutoComplete() {
+        await abortable(delay / 4);
+      },
+      async abandonPullRequest() {
+        await abortable(delay / 4);
+      },
+      async ensureScheduler() {
+        await abortable(delay / 3);
+        if (options.schedulerRefused) throw new Error(options.schedulerRefused);
+        return { pipelineId: 990 };
+      },
+      async queueScheduler(org, project) {
+        await abortable(delay / 4);
+        schedulerQueued += 1;
+        const id = 7000 + schedulerQueued;
+        schedulerRuns.add(id);
+        return { id, url: `https://dev.azure.com/${org}/${encodeURIComponent(project)}/_build/results?buildId=${id}` };
+      },
+      async schedulerRun(org, project, runId) {
+        await abortable(delay / 4);
+        // O agendador de mentira espera para sempre: a hora dele nunca chega nos dados de exemplo.
+        return { state: 'waiting', tags: [], url: `https://dev.azure.com/${org}/${encodeURIComponent(project)}/_build/results?buildId=${runId}` };
+      },
+      async cancelRun(_org, _project, runId) {
+        await abortable(delay / 4);
+        schedulerRuns.delete(runId);
+      },
+      async pullRequestThread(_org, _project, _repository, _pullRequestId, input) {
+        await abortable(delay / 4);
+        return input.threadId ?? 7000 + ++threads;
+      },
+      async saveComment(_org, _project, id, text, commentId) {
+        await abortable(delay / 3);
+        const list = comments.get(id) ?? [];
+        const commentNumber = commentId ?? 900 + list.length + 1;
+        comments.set(id, [...list.filter((comment) => comment.id !== commentNumber), { id: commentNumber, text }]);
+        return commentNumber;
+      },
+      async signOut() {},
+    },
+
+    repos: {
+      async pathExists(_root, path) {
+        return !/sumiu|apagado/i.test(path);
+      },
+      async find() {
+        await abortable(delay * 0.5);
+        return {
+          searched: [folder],
+          found: repositories()
+            .filter((repository) => !notCloned.has(repository.name))
+            .map((repository) => ({
+              path: `${folder}\\${slug(repository.project)}\\${repository.name}`,
+              remoteUrl: repository.remoteUrl,
+              branch: repository.defaultBranch,
+              fetchedAt: new Date(Date.now() - 26 * 3600_000).toISOString(),
+            })),
+        };
+      },
+      async clone({ remoteUrl, name, project, folder: into, signal }) {
+        await abortable(delay * 1.5, signal);
+        if (options.fail?.clone) throw new CloneError(options.fail.clone, 'pretend failure');
+        // Clonado, ele passa a ser achado como os outros.
+        notCloned.delete(name);
+        return { path: `${into ?? folder}\\${slug(project)}\\${name}`, remoteUrl, branch: 'main', fetchedAt: new Date().toISOString() };
+      },
+      async prepareFix({ path, branch, signal }) {
+        await abortable(delay * 0.6, signal);
+        if (options.fail?.fix === 'git-missing' || options.fail?.fix === 'no-base') throw new FixError(options.fail.fix, 'pretend failure');
+        const worktree = `${path}-${branch.replace(/[^\w.-]+/g, '-')}`;
+        if (!worktrees.has(worktree)) worktrees.set(worktree, []);
+        return { worktree };
+      },
+      async publishFix({ worktree, signal }) {
+        await abortable(delay * 0.6, signal);
+        if (options.fail?.fix === 'push-failed') throw new FixError('push-failed', 'pretend failure');
+        return { changedFiles: worktrees.get(worktree) ?? [] };
+      },
+      async reviewCheckout({ path, source, signal }) {
+        await abortable(delay * 0.5, signal);
+        if (options.fail?.fix === 'git-missing' || options.fail?.fix === 'no-base') throw new FixError(options.fail.fix, 'pretend failure');
+        return {
+          worktree: `${path}-review-${source.replace(/[^\w.-]+/g, '-')}`,
+          files: ['src/Pedidos/Validacao.cs', 'tests/Pedidos/ValidacaoTests.cs'],
+          diff: '--- a/src/Pedidos/Validacao.cs\n+++ b/src/Pedidos/Validacao.cs\n@@ -40,3 +40,3 @@\n-    if (valor < minimo)\n+    if (valor - desconto < minimo)\n',
+          truncated: false,
+        };
+      },
+      async startBranch({ signal }) {
+        await abortable(delay * 0.4, signal);
+        if (options.fail?.fix === 'git-missing') throw new FixError('git-missing', 'pretend failure');
+        return { result: 'checked-out' };
+      },
+      async openEditor() {
+        return 'vscode';
+      },
+      // No exemplo, a branch do portal-api bate de frente com a develop; as outras só ficaram para trás.
+      async branchFreshness({ path, branch, signal }) {
+        await abortable(delay * 0.3, signal);
+        if (updated.has(`${path}#${branch}`)) return { behind: 0, conflicts: [] };
+        return /portal-api$/.test(path) ? { behind: 3, conflicts: ['src/Boletos/Juros.cs', 'src/Boletos/SegundaVia.cs'] } : { behind: 8, conflicts: [] };
+      },
+      async updateBranch({ path, branch, signal }) {
+        await abortable(delay * 0.6, signal);
+        if (/portal-api$/.test(path)) return { result: 'conflict', conflicts: ['src/Boletos/Juros.cs', 'src/Boletos/SegundaVia.cs'] };
+        if (updated.has(`${path}#${branch}`)) return { result: 'up-to-date', conflicts: [] };
+        updated.add(`${path}#${branch}`);
+        return { result: 'merged', conflicts: [] };
+      },
+      async pushBranch({ signal }) {
+        await abortable(delay * 0.5, signal);
+        return { uncommitted: 0 };
+      },
+      async runTests({ path, signal }) {
+        await abortable(delay * 0.8, signal);
+        const command = /api$/.test(path) ? 'dotnet test' : 'npm test';
+        return { status: 'passed', command, output: [command === 'dotnet test' ? 'Passed!  - Failed: 0, Passed: 48, Skipped: 0, Total: 48' : 'Tests  112 passed (112)'] };
+      },
+      async prepareRevert({ signal }) {
+        await abortable(delay, signal);
+      },
+      async buildRelease({ tasks, hml, signal }) {
+        await abortable(delay, signal);
+        if (options.fail?.fix === 'git-missing') throw new FixError('git-missing', 'pretend failure');
+        // Dois commits por tarefa, e um de outra tarefa que espera em homologação.
+        const picked: Array<{ taskId: string; commits: Array<{ sha: string; subject: string }>; head?: string }> = [];
+        for (const [index, task] of tasks.entries()) {
+          const commits = [1, 2].map((n) => ({ sha: `${(index + 1) * 1000 + n}abcdef0123456789`.slice(0, 40), subject: `${task.branch}: parte ${n}` }));
+          if (options.releaseConflictOn === task.taskId) {
+            picked.push({ taskId: task.taskId, commits: [] });
+            return { picked, leftOut: [], conflict: { taskId: task.taskId, commit: commits[0]!, files: ['src/Pagamentos/Boleto.cs'] }, pushed: false };
+          }
+          picked.push({ taskId: task.taskId, commits, head: task.head ?? commits[commits.length - 1]!.sha });
+        }
+        const leftOut = hml ? [{ sha: '9999abcdef0123456789', subject: 'Ajuste no relatório de outra tarefa' }] : [];
+        return { picked, leftOut, pushed: true, commit: FAKE_RELEASE_COMMIT };
+      },
+    },
+
+    ai: {
+      async signIn({ step, signal, deviceCode }) {
+        // O motor vem uma vez; depois disso, ele já está aqui.
+        if (!engineHere) {
+          for (const percent of [0, 35, 70, 100]) {
+            step({ kind: 'downloading', percent });
+            await abortable(delay * 0.35, signal);
+          }
+          engineHere = true;
+        }
+        if (deviceCode) {
+          step({ kind: 'device-code', code: 'B7F4-29QK', url: 'https://github.com/login/device' });
+        } else {
+          // O app de verdade abre o login do GitHub no navegador; o protótipo só finge.
+          step({ kind: 'waiting-browser', url: 'https://github.com/login' });
+        }
+        await abortable(delay * 3, signal);
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        return { account: 'voce-empresa', method: deviceCode ? 'device' : 'github', plan: 'Business' };
+      },
+      async test() {
+        await abortable(delay);
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        return { model: 'auto', credits: 0.2 };
+      },
+      async organize(input, signal) {
+        await abortable(delay, signal);
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        return { answer: JSON.stringify(pretendOrganize(input)), credits: 0.6, model: input.model };
+      },
+      async interpretAnswer(input, signal) {
+        await abortable(delay * 0.8, signal);
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        return { answer: JSON.stringify(pretendInterpret(input)), credits: 0.4, model: input.model };
+      },
+      async describePullRequest(input, signal) {
+        await abortable(delay * 0.5, signal);
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        return {
+          answer: JSON.stringify({
+            title: input.task.title,
+            description: [
+              '## O que muda',
+              ...input.files.slice(0, 4).map((file) => `- Ajuste em \`${file}\`.`),
+              '',
+              '## Como testar',
+              ...(input.task.acceptance.length > 0 ? input.task.acceptance.map((line) => `1. ${line}`) : ['1. Siga o cenário do card.']),
+            ].join('\n'),
+          }),
+          credits: 0.4,
+          model: input.model,
+        };
+      },
+      async explainFailure(input, signal) {
+        await abortable(delay * 0.5, signal);
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        const failed = input.log.find((line) => /Failed\s+\w/.test(line))?.trim().replace(/^Failed\s+/, '').replace(/\s*\[.*$/, '');
+        return {
+          answer: JSON.stringify({
+            summary: failed ? `O teste ${failed} falhou: esperava 1000 e veio 500` : 'Um passo da pipeline falhou',
+            cause: failed ? 'test' : 'unknown',
+            suggestion: failed ? `Confira o limite noturno em Validacao.cs; o teste ${failed} espera 1000.` : 'Abra o log no Azure DevOps.',
+          }),
+          credits: 0.3,
+          model: input.model,
+        };
+      },
+      async writeReleaseNotes(input, signal) {
+        await abortable(delay * 0.5, signal);
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        return {
+          answer: JSON.stringify({
+            headline: input.tasks.length === 1 ? 'Uma correção que quem usa vai notar.' : `${input.tasks.length} melhorias para quem usa o sistema.`,
+            items: input.tasks.map((task) => ({ card: task.cardId, text: `${task.title}: agora funciona como o combinado.` })),
+            attention: [],
+          }),
+          credits: 0.2,
+          model: input.model,
+        };
+      },
+      async prevalidate(input, progress, signal) {
+        for (const repository of input.repositories) {
+          for (const place of ['', '/src', '/tests']) {
+            progress(`Lendo ${repository.name}${place}…`);
+            await abortable(delay * 0.5, signal);
+          }
+        }
+        progress('Escrevendo o que encontrou…');
+        await abortable(delay * 0.6, signal);
+        return pretendAnswer(input);
+      },
+      async reproduce(input, progress, signal) {
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        const first = input.repositories[0]?.name;
+        for (const place of ['/src', '/src/Pedidos']) {
+          progress(`Lendo ${first ?? 'o código'}${place}…`);
+          await abortable(delay * 0.5, signal);
+        }
+        return {
+          verdict: 'reproduced',
+          explanation: `Segui "${input.task.title}" pelo código: o valor é conferido antes de considerar o desconto, então o caso do pedido cai no erro.`,
+          steps: ['Entre no portal com um usuário de teste.', 'Abra um pedido com desconto.', 'Confirme o pagamento e veja a mensagem de erro.'],
+          where: first ? [{ repository: first, path: 'src/Pedidos/Validacao.cs', line: 42, text: 'A conferência do valor ignora o desconto.' }] : [],
+          credits: 1.8,
+          model: input.model,
+        };
+      },
+      async fix(input, progress, signal) {
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        for (const repository of input.repositories) {
+          progress(`Lendo ${repository.name}/src…`);
+          await abortable(delay * 0.5, signal);
+          progress(`Mudando ${repository.name}/src/Pedidos…`);
+          await abortable(delay * 0.5, signal);
+        }
+        // Só o primeiro repositório "muda": os outros ficam sem pull request.
+        const first = input.repositories[0];
+        if (first && !options.fixChangesNothing) worktrees.set(first.path, ['src/Pedidos/Validacao.cs', 'tests/Pedidos/ValidacaoTests.cs']);
+        return {
+          summary: options.fixChangesNothing
+            ? 'Não mudei nada: o pedido não diz qual deve ser o valor mínimo depois do desconto.'
+            : 'A conferência do valor passou a considerar o desconto antes de comparar com o mínimo. Um teste cobre o pedido com desconto.',
+          check: options.fixChangesNothing ? [] : ['Um pedido com desconto passa.', 'Um pedido abaixo do mínimo continua bloqueado.'],
+          credits: 6.5,
+          model: input.model,
+        };
+      },
+      async reviewChanges(input, progress, signal) {
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        for (const repository of input.repositories) {
+          progress(`Lendo ${repository.name}/${repository.files[0] ?? 'src'}…`);
+          await abortable(delay * 0.5, signal);
+        }
+        const first = input.repositories[0]?.name;
+        const verdict = options.reviewVerdict ?? 'approve';
+        const findings: ReviewAnswer['findings'] =
+          verdict === 'blocking'
+            ? [{ severity: 'blocker', repository: first, path: 'src/Pedidos/Validacao.cs', line: 41, text: 'Um desconto maior que o valor deixa o total negativo e passa pela conferência.' }]
+            : verdict === 'attention'
+              ? [{ severity: 'warning', repository: first, path: 'src/Pedidos/Validacao.cs', line: 41, text: 'Falta um teste para o desconto igual ao valor.' }]
+              : [];
+        return {
+          verdict,
+          summary: `A mudança faz o que "${input.task.title}" pede: a conferência do valor considera o desconto.`,
+          findings,
+          credits: 2.1,
+          model: input.model,
+        };
+      },
+      async signOut() {},
+    },
+    localAi: pretendLocalAi(delay, options.localAi),
+    voice: pretendVoice(delay),
+    calendar: {
+      async signIn({ step, signal, deviceCode }) {
+        if (deviceCode) step({ kind: 'device-code', code: 'GQ7H2KXM', url: 'https://microsoft.com/devicelogin' });
+        // O app de verdade abre o login da Microsoft no navegador; o protótipo só finge.
+        else step({ kind: 'waiting-browser', url: 'https://login.microsoftonline.com' });
+        await abortable(delay * 2.5, signal);
+        if (options.fail?.calendar) throw new ConnectError(options.fail.calendar, 'pretend failure');
+        return { account: 'voce@empresa.com.br', method: deviceCode ? 'm365-code' : 'm365' };
+      },
+      async meetings({ from, to, signal }) {
+        await abortable(delay * 0.5, signal);
+        if (options.fail?.calendar) throw new ConnectError(options.fail.calendar, 'pretend failure');
+        return sampleMeetings().filter((each) => each.end > from && each.start < to);
+      },
+      async signOut() {},
+    },
+  };
+  return { ...made, bedrock: pretendBedrock(made.ai!, delay, options.fail?.bedrock) };
+}
+
+/**
+ * O Claude no Bedrock, de mentira: faz o mesmo que o Copilot de mentira, sem
+ * download nem navegador; a entrada na AWS é só conferida.
+ */
+function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['kind']): AiService {
+  const failing = (): void => {
+    if (fail) throw new ConnectError(fail, 'pretend failure');
+  };
+  // As do Copilot de mentira como são agora: o Bedrock é outro serviço, mesmo que faça o mesmo.
+  const organize = copilot.organize.bind(copilot);
+  const interpret = copilot.interpretAnswer!.bind(copilot);
+  const explain = copilot.explainFailure!.bind(copilot);
+  const describe = copilot.describePullRequest!.bind(copilot);
+  const notes = copilot.writeReleaseNotes!.bind(copilot);
+  const prevalidate = copilot.prevalidate.bind(copilot);
+  const reproduce = copilot.reproduce!.bind(copilot);
+  const fix = copilot.fix!.bind(copilot);
+  const reviewChanges = copilot.reviewChanges!.bind(copilot);
+  return {
+    async signIn({ step, signal }) {
+      step({ kind: 'starting' });
+      await abortable(delay * 1.5, signal);
+      failing();
+      return { account: 'empresa-dev (us-east-1)', method: 'aws-profile', detail: 'Claude Opus 5.5 · us-east-1' };
+    },
+    async test() {
+      await abortable(delay);
+      failing();
+      return { model: 'anthropic.claude-opus-5-5', credits: 0.1 };
+    },
+    async organize(input, signal) {
+      failing();
+      return organize(input, signal);
+    },
+    async interpretAnswer(input, signal) {
+      failing();
+      return interpret(input, signal);
+    },
+    async explainFailure(input, signal) {
+      failing();
+      return explain(input, signal);
+    },
+    async describePullRequest(input, signal) {
+      failing();
+      return describe(input, signal);
+    },
+    async writeReleaseNotes(input, signal) {
+      failing();
+      return notes(input, signal);
+    },
+    async prevalidate(input, progress, signal) {
+      failing();
+      return prevalidate(input, progress, signal);
+    },
+    async reproduce(input, progress, signal) {
+      failing();
+      return reproduce(input, progress, signal);
+    },
+    async fix(input, progress, signal) {
+      failing();
+      return fix(input, progress, signal);
+    },
+    async reviewChanges(input, progress, signal) {
+      failing();
+      return reviewChanges(input, progress, signal);
+    },
+    async signOut() {},
+  };
+}
+
+/** O que a voz de mentira "ouve": sempre a mesma resposta, um instante depois. */
+export const PRETEND_HEARD = 'Parei na validação do valor, falta subir para homologação.';
+
+/**
+ * O que o protótipo "ouve" numa Conversa, para cada tipo de pergunta: não há
+ * microfone, então a resposta é uma provável.
+ */
+export const PRETEND_ANSWERS: Readonly<Record<QuestionKind, string>> = {
+  'new-card': 'Sim, pode começar por ele agora.',
+  start: 'Sim, vou começar por ela.',
+  due: 'Está quase: falta subir para homologação, deve sair hoje à tarde.',
+  questions: 'Já mandei hoje cedo.',
+  pending: 'Sim, já resolvi.',
+  stopped: PRETEND_HEARD,
+  news: 'A Marina pediu para mudar o filtro do relatório até sexta.',
+  'follow-up': 'É a tarefa do limite do PIX.',
+};
+
+/**
+ * A IA lendo uma resposta da Conversa, de mentira: o que uma resposta provável
+ * a cada tipo de pergunta muda, da lista fechada. Quem pediu vem de
+ * "<Nome> pediu …".
+ */
+export function pretendInterpret(input: ConversationInput): { heard: string; updates: Array<Record<string, unknown>>; ask: string | null } {
+  const item = (fields: Record<string, unknown>): Record<string, unknown> => ({
+    taskId: null,
+    title: null,
+    acceptance: null,
+    start: null,
+    pendingId: null,
+    text: null,
+    from: null,
+    systemId: null,
+    dueOn: null,
+    priority: null,
+    noteKind: null,
+    ...fields,
+  });
+  const answer = input.answer.trim();
+  const task = input.question.taskId ?? input.openTasks.find((each) => each.current)?.id ?? null;
+  const asked = /^(?:a |o )?([A-ZÁÉÍÓÚÂÊÔÃÕÇ][\p{L}]+(?: [A-ZÁÉÍÓÚÂÊÔÃÕÇ][\p{L}]+)?) pediu (?:para )?(.+)$/u.exec(answer.replace(/\.$/, ''));
+  if (asked) {
+    const [, from = '', what = ''] = asked;
+    const title = `${what.charAt(0).toUpperCase()}${what.slice(1)}`;
+    return {
+      heard: `Você contou uma tarefa nova, pedida por ${from}: ${what}.`,
+      updates: [item({ kind: 'task', title, text: `${title}, como ${from} pediu.`, acceptance: [], from })],
+      ask: `Para "${title}" ficar pronto, o que precisa funcionar?`,
+    };
+  }
+  // O Product Owner completando uma tarefa sem critérios de pronto: a resposta vira o critério.
+  const lacking = input.question.kind === 'follow-up' ? input.openTasks.find((each) => each.id === task && each.cardId === null && each.acceptance.length === 0) : undefined;
+  if (lacking) {
+    return {
+      heard: `Você disse o que precisa ficar pronto em "${lacking.title}".`,
+      updates: [item({ kind: 'details', taskId: lacking.id, acceptance: [answer.replace(/\.$/, '')] })],
+      ask: null,
+    };
+  }
+  switch (input.question.kind) {
+    case 'stopped':
+    case 'due':
+    case 'follow-up':
+      return task
+        ? { heard: `Você parou assim: ${answer.replace(/\.$/, '')}.`, updates: [item({ kind: 'stopped', taskId: task, text: answer })], ask: null }
+        : { heard: 'Não ficou claro de qual tarefa você fala.', updates: [], ask: 'De qual tarefa você está falando?' };
+    case 'pending': {
+      const first = input.pending.find((each) => each.taskId === task);
+      return first
+        ? { heard: `Você resolveu "${first.text}".`, updates: [item({ kind: 'pending-done', pendingId: first.id })], ask: null }
+        : { heard: 'Nada mudou nas pendências.', updates: [], ask: null };
+    }
+    default:
+      return { heard: input.done.length > 0 ? 'Nada além do que já mudou.' : 'Nada a mudar.', updates: [], ask: null };
+  }
+}
+
+/**
+ * A voz, de mentira: não há microfone nem modelo de voz no protótipo, então,
+ * seja o que for que se "disse", ela ouve a mesma resposta. O "Testar" responde
+ * com os números medidos num computador de 4 núcleos.
+ */
+function pretendVoice(delay: number): VoiceService {
+  return {
+    async warm() {},
+    async transcribe(_samples, signal) {
+      await abortable(delay * 0.7, signal);
+      return { text: PRETEND_HEARD, seconds: 2.9 };
+    },
+    async test(signal) {
+      await abortable(delay * 1.5, signal);
+      return { at: new Date().toISOString(), ok: true, loadSeconds: 0.8, answerSeconds: 2.9 };
+    },
+    release() {},
+  };
+}
+
+/**
+ * A IA local, de mentira: os modelos da busca e da voz já estão no computador,
+ * e o do jardineiro chega com "Escolher arquivos". O "Testar" responde com os
+ * números medidos num computador de 4 núcleos.
+ */
+const PRETEND_SEARCH = { name: 'Qwen3-Embedding 0.6B', bytes: 639_150_592, from: 'chosen' as const };
+const PRETEND_GARDENER = { name: 'Qwen3.5 4B', bytes: 2_740_937_888, from: 'chosen' as const };
+const PRETEND_VOICE = { name: 'Whisper small', bytes: 264_464_607, from: 'chosen' as const };
+
+/** O que a IA local de mentira tem quando o protótipo abre: os modelos da busca e da voz, não o do jardineiro. */
+export const PRETEND_LOCAL_AI: LocalAiState = { search: { model: PRETEND_SEARCH }, gardener: {}, voice: { model: PRETEND_VOICE } };
+
+function pretendLocalAi(delay: number, ready: FakeServicesOptions['localAi'] = {}): LocalAiService {
+  const SEARCH = PRETEND_SEARCH;
+  const GARDENER = PRETEND_GARDENER;
+  const VOICE = PRETEND_VOICE;
+  const here = { search: ready.search ?? true, gardener: ready.gardener ?? false, voice: ready.voice ?? true };
+  return {
+    async status() {
+      return {
+        search: here.search ? { model: SEARCH } : {},
+        gardener: here.gardener ? { model: GARDENER } : {},
+        voice: here.voice ? { model: VOICE } : {},
+      };
+    },
+    async choose(progress, signal) {
+      for (const percent of [0, 15, 35, 60, 85]) {
+        progress(percent);
+        await abortable(delay * 0.6, signal);
+      }
+      here.gardener = true;
+      return { at: new Date().toISOString(), kept: [GARDENER.name], unknown: [], incomplete: [] };
+    },
+    async remove(purpose) {
+      here[purpose] = false;
+    },
+    // O protótipo não tem modelo para comparar pelo sentido: as notas dele são achadas pelas palavras.
+    async meaning() {
+      return new Map();
+    },
+    async index(notes) {
+      return { added: here.search ? notes.length : 0, removed: 0 };
+    },
+    // O modelo do jardineiro, de mentira: notas com a maioria das palavras em comum dizem o mesmo;
+    // com "agora" numa delas, a mais nova diz outra coisa.
+    async judgePair(a, b) {
+      if (!here.gardener) return null;
+      const words = (text: string): Set<string> => new Set(stemsOf(text).filter((stem) => stem.length > 2));
+      const left = words(a.text);
+      const right = words(b.text);
+      const shared = [...left].filter((word) => right.has(word)).length / Math.max(1, Math.min(left.size, right.size));
+      if (shared >= 0.3 && /\bagora\b/i.test(`${a.text} ${b.text}`)) {
+        return { relation: 'contradicts', why: 'Uma diz onde era; a outra diz onde ficou agora.', text: '' };
+      }
+      if (shared >= 0.6) return { relation: 'same', why: 'As duas dizem o mesmo, com outras palavras.', text: '' };
+      return { relation: 'compatible', why: 'Falam do mesmo assunto, mas de coisas diferentes.', text: '' };
+    },
+    release() {},
+    async test(signal) {
+      await abortable(delay * 2, signal);
+      const at = new Date().toISOString();
+      return {
+        ...(here.search ? { search: { at, ok: true, loadSeconds: 1.2, perSecond: 9 } } : {}),
+        ...(here.gardener ? { gardener: { at, ok: true, loadSeconds: 2.4, perSecond: 2.6 } } : {}),
+      };
+    },
+  };
+}

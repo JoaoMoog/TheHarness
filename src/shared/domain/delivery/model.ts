@@ -1,0 +1,313 @@
+/** O modelo deste contexto: a Subida, a saúde de produção, o histórico e as pipelines. O resto do modelo está em `domain/model.ts`. */
+import type { EnvironmentId } from '../model';
+
+/* ------------------------------------------------------------- a Subida */
+
+/** Quem deu o de acordo para a tarefa ir para produção. */
+export type ConsentKind = 'client' | 'developer';
+
+export interface ReleaseConsent {
+  kind: ConsentKind;
+  /** Quem disse: o nome do cliente, ou do dev que autorizou. */
+  by: string;
+  /** A conversa colada do Teams, ou o motivo da autorização. */
+  evidence: string;
+  at: string;
+  /** O comentário com a evidência no card, depois que ele existe. */
+  commentId?: number;
+}
+
+export type ReleaseStatus =
+  /** Marcada para uma hora; a branch de release ainda não foi montada. */
+  | 'scheduled'
+  | 'preparing'
+  /**
+   * Agendada e pronta: a branch de release foi montada e o pull request está
+   * aberto, sem juntar sozinho. Na hora marcada, o app liga o "juntar sozinho".
+   */
+  | 'armed'
+  /** A hora marcada passou com o app fechado (ou o computador dormindo): nada subiu, a pessoa decide. */
+  | 'missed'
+  /** Um commit de uma tarefa não entra limpo sobre produção: a pessoa decide. */
+  | 'conflict'
+  | 'pr-open'
+  /** Juntado em produção, mas sem uma pipeline que diga como publicar lá. */
+  | 'waiting-pipeline'
+  | 'pipeline-running'
+  | 'pipeline-failed'
+  | 'live'
+  | 'failed'
+  | 'canceled';
+
+/** Um commit, do jeito que a tela mostra. */
+export interface CommitRef {
+  sha: string;
+  subject: string;
+}
+
+/** A branch de release de um repositório: produção + só os commits das tarefas da Subida. */
+export interface ReleaseBranch {
+  repository: string;
+  branch: string;
+  /** A branch de produção de onde ela saiu. */
+  base: string;
+  /**
+   * Os commits que entraram, por tarefa, na ordem em que entraram. `head` é a
+   * ponta da branch da tarefa quando a Subida foi montada: ela sobe até ali,
+   * mesmo que a branch receba outros commits depois.
+   */
+  picked: Array<{ taskId: string; commits: CommitRef[]; head?: string }>;
+  /**
+   * O commit guardado: a ponta da branch de release quando ela foi montada. Na
+   * hora marcada, sobe exatamente ele; se a branch tiver mudado, nada sobe.
+   */
+  commit?: string;
+  /** O que está em homologação e não em produção, mas fica de fora desta Subida (de outras tarefas). */
+  leftOut: CommitRef[];
+  /** A tarefa e o commit que não entraram limpos, e os arquivos em conflito. */
+  conflict?: { taskId: string; commit: CommitRef; files: string[] };
+  /** `mergeCommit`: o commit que o pull request criou em produção, onde a pipeline roda. */
+  pullRequest?: { id: number; url: string; done?: boolean; mergeCommit?: string };
+}
+
+/** Uma Subida para produção: algumas tarefas aprovadas, numa branch de release por repositório. */
+export interface Release {
+  id: string;
+  /** O nome da branch, "release/2026-11-30-1400". */
+  name: string;
+  createdAt: string;
+  scheduledFor?: string;
+  status: ReleaseStatus;
+  taskIds: string[];
+  branches: ReleaseBranch[];
+  runIds?: string[];
+  /** O que deu errado, nas palavras do Git ou do Azure. */
+  problem?: string;
+  updatedAt?: string;
+  /** A execução do agendador no Azure DevOps que espera a hora e sobe, quando a Subida está agendada por ele. */
+  scheduler?: ReleaseSchedulerRun;
+  /** Subiu num dia congelado: o motivo, e quem decidiu. */
+  freezeOverride?: { reason: string; by: string; at: string };
+  /** Como produção ficou depois da Subida, pelo que a AWS diz (alarmes e logs). */
+  health?: ReleaseHealth;
+  /** As notas de versão: o que muda para quem usa, escritas pela IA (ou a lista das tarefas, sem ela). */
+  notes?: ReleaseNotes;
+  /** A reversão da Subida, pedida pela pessoa: um pull request por repositório que desfaz o que ela levou. */
+  rollback?: ReleaseRollback;
+}
+
+export interface ReleaseRollback {
+  status: 'preparing' | 'pr-open' | 'pipeline-running' | 'done' | 'failed';
+  at: string;
+  branches: Array<{ repository: string; branch: string; base: string; pullRequest?: { id: number; url: string; done?: boolean; mergeCommit?: string } }>;
+  runIds?: string[];
+  problem?: string;
+}
+
+/** As notas de versão de uma Subida, em Markdown, prontas para colar no Teams ou no e-mail. */
+export interface ReleaseNotes {
+  text: string;
+  /** 'ai' quando a IA escreveu; 'plain' é a lista das tarefas, sem IA. */
+  by: 'ai' | 'plain';
+  at: string;
+  model?: string;
+  credits?: number;
+}
+
+export interface ReleaseSchedulerRun {
+  project: string;
+  pipelineId: number;
+  runId: number;
+  url: string;
+  /** As pipelines que ele vai rodar, na ordem do plano: o índice volta nas etiquetas da execução. */
+  pipelines: string[];
+}
+
+/* ------------------------------------------- a saúde de produção depois da Subida */
+
+/** Como produção está: tudo bem, algo para olhar, ou algo ruim. */
+export type HealthVerdict = 'ok' | 'attention' | 'bad';
+
+/** A conferida da saúde: acompanhando a janela, terminada, ou sem como conferir (a AWS não está conectada). */
+export type HealthStatus = 'watching' | 'done' | 'unavailable';
+
+/** Um alarme do CloudWatch em alarme. */
+export interface HealthAlarm {
+  name: string;
+  /** O motivo, nas palavras do CloudWatch. */
+  reason?: string;
+  /** Desde quando está em alarme. */
+  since?: string;
+}
+
+/** Os erros de um grupo de logs desde a Subida. */
+export interface HealthLogErrors {
+  group: string;
+  count: number;
+  /** Algumas linhas de exemplo, cortadas. */
+  samples: string[];
+  /** Há mais erros do que os contados (a conferida parou de contar). */
+  more?: boolean;
+}
+
+/** A saúde de produção numa janela depois de a Subida ficar no ar. */
+export interface ReleaseHealth {
+  status: HealthStatus;
+  /** Quando a Subida ficou no ar: os erros e alarmes contam a partir daqui. */
+  startedAt: string;
+  endsAt: string;
+  minutes: number;
+  /** A última conferida que deu certo. */
+  checkedAt?: string;
+  checks: number;
+  /** Como está agora, pela última conferida. */
+  verdict?: HealthVerdict;
+  /** O pior que se viu na janela. */
+  worst?: HealthVerdict;
+  /** Quantos alarmes estão sendo olhados. */
+  alarmsWatched?: number;
+  /** Os alarmes em alarme na última conferida. */
+  firing: HealthAlarm[];
+  /** Os alarmes que entraram em alarme depois da Subida, mesmo que já tenham voltado. */
+  firedAfter: string[];
+  /** Os erros nos logs desde a Subida. */
+  errors: HealthLogErrors[];
+  /** Por que a última conferida não deu, nas palavras da AWS. */
+  problem?: string;
+  /** Quando a pessoa foi avisada de que algo está ruim. */
+  warnedAt?: string;
+}
+
+/* ------------------------------------------------------ histórico e auditoria */
+
+/** O que um registro do histórico conta. */
+export type AuditKind =
+  /** A subida de uma tarefa para Desenvolvimento ou Homologação mudou. */
+  | 'promotion'
+  /** Uma Subida para produção mudou. */
+  | 'release'
+  /** O de acordo para produção foi registrado ou trocado. */
+  | 'consent'
+  /** O cliente aprovou ou reprovou o teste em homologação. */
+  | 'client-validation';
+
+/**
+ * Quem fez acontecer: a própria pessoa (um clique), o horário que ela marcou, o
+ * Azure (um pull request juntado, uma pipeline que terminou) ou, nos registros
+ * de antes do histórico existir, o que as tarefas já diziam.
+ */
+export type AuditHow = 'person' | 'schedule' | 'azure' | 'recovered';
+
+/** Uma aprovação, como estava no momento do registro. */
+export interface AuditApproval {
+  kind: 'client' | 'developer' | 'client-validation' | 'pull-request';
+  /** Quem aprovou: o cliente, o dev que autorizou, ou as regras do repositório. */
+  by: string;
+  at?: string;
+  /** O começo da evidência (a conversa do Teams, o motivo). */
+  evidence?: string;
+  taskId?: string;
+}
+
+/** Uma tarefa num registro, com o título de quando aconteceu: a tarefa pode sumir depois. */
+export interface AuditTask {
+  id: string;
+  title: string;
+  cardId?: number;
+}
+
+/**
+ * Um registro do histórico: quem subiu o quê, para onde, quando e com qual
+ * aprovação. Só é acrescentado, nunca mudado.
+ */
+export interface AuditEntry {
+  id: string;
+  at: string;
+  kind: AuditKind;
+  environment: EnvironmentId;
+  /** O estado novo: de uma subida (`PromotionStatus`), de uma Subida (`ReleaseStatus`), ou `approved`/`rejected`/`recorded`. */
+  status: string;
+  /** O estado de antes, quando havia um. */
+  from?: string;
+  how: AuditHow;
+  /** A conta da pessoa no Azure, quando conectada. Ausente: quem usa este computador. */
+  by?: string;
+  systemId?: string;
+  tasks: AuditTask[];
+  /** O nome da Subida ("release/2026-11-30-1400"). */
+  release?: string;
+  repositories?: string[];
+  approvals?: AuditApproval[];
+  /** Os pull requests e as execuções de pipeline. */
+  links?: Array<{ label: string; url: string }>;
+  /** O que deu errado, nas palavras do Azure ou do Git. */
+  problem?: string;
+}
+
+/* --------------------------------------------------------------- pipelines */
+
+export type StageKind = 'build' | 'test' | 'deploy';
+
+export interface PipelineStage {
+  id: string;
+  /** O nome como está escrito na definição da pipeline. */
+  technicalName: string;
+  /** O nome em linguagem simples que a pessoa deu a ela. */
+  label: string;
+  kind: StageKind;
+  environment?: EnvironmentId;
+}
+
+export interface Pipeline {
+  id: string;
+  /** O número da pipeline no Azure DevOps; ausente nas de exemplo. */
+  azureId?: number;
+  name: string;
+  systemId: string;
+  repositoryId: string;
+  azureProject: string;
+  stages: PipelineStage[];
+  /** Como a pipeline funciona, em linguagem simples. */
+  explanation: string;
+}
+
+export type StageRunState = 'done' | 'running' | 'waiting' | 'failed' | 'skipped';
+export type RunStatus = 'running' | 'succeeded' | 'failed';
+
+export interface PipelineRun {
+  id: string;
+  pipelineId: string;
+  branch: string;
+  /** A última etapa que a pessoa pediu; tudo o que vem depois dela é pulado. */
+  upToStageId: string;
+  startedAt: string;
+  startedBy: string;
+  status: RunStatus;
+  stages: Record<string, StageRunState>;
+  taskId?: string;
+  /** O número da execução no Azure DevOps e a página dela. */
+  azureRunId?: number;
+  url?: string;
+  /** Quando falhou: o que a IA leu no log e explica em palavras simples. */
+  failure?: PipelineFailure;
+}
+
+/** De onde veio a falha de uma execução, no entender da IA. */
+export type FailureCause = 'code' | 'test' | 'config' | 'infra' | 'flaky' | 'unknown';
+
+/** "Por que o build quebrou": a IA lê o fim do log do passo que falhou e explica. */
+export interface PipelineFailure {
+  status: 'running' | 'done' | 'failed';
+  at: string;
+  /** O passo que falhou, como o Azure o chama. */
+  step?: string;
+  /** O fim do log desse passo, sem segredos: vai junto quando a pessoa pede para a IA corrigir. */
+  log?: string[];
+  /** Uma frase: o que quebrou. */
+  summary?: string;
+  cause?: FailureCause;
+  /** O que fazer, em uma ou duas frases. */
+  suggestion?: string;
+  credits?: number;
+  model?: string;
+}

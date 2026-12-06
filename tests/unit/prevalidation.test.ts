@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { plainRepositoryPath, readPrevalidationAnswer } from '@shared/rules/prevalidation';
+import { plainRepositoryPath, readPrevalidationAnswer } from '@shared/domain/ai/prevalidation';
 
 const input = {
   repositories: [

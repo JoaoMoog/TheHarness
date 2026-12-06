@@ -1,5 +1,5 @@
-import { MOST_SECONDS, SAMPLE_RATE, listenStep, micProblemOf, startListening, trimSilence } from '@shared/rules/voice';
-import type { ListenStop, MicProblem } from '@shared/rules/voice';
+import { MOST_SECONDS, SAMPLE_RATE, listenStep, micProblemOf, startListening, trimSilence } from '@shared/domain/checkin/voice';
+import type { ListenStop, MicProblem } from '@shared/domain/checkin/voice';
 
 /**
  * O microfone, na janela: abre o microfone, escuta até a pessoa parar de

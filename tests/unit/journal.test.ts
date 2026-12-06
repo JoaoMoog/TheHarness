@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 // O diário retira os segredos guardados usando o módulo de segredos, que só precisa do Electron para cifrar.
 vi.mock('electron', () => ({ safeStorage: {} }));
 
-const { journal, maskMessage, maskUrl, note } = await import('../../src/main/connect/journal');
+const { journal, maskMessage, maskUrl, note } = await import('../../src/main/adapters/journal');
 
 describe('o que o diagnóstico guarda de uma conexão', () => {
   it('mantém a forma de um endereço do Azure DevOps, e nenhum dos nomes do cliente', () => {

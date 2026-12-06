@@ -1,8 +1,8 @@
 import { ExternalLink, FlaskConical, RefreshCw, Wrench } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { FixWork, Reproduction, Task } from '@shared/domain';
-import { timeAgo } from '@shared/format/dates';
-import { fixBranchName } from '@shared/rules/agents';
+import type { FixWork, Reproduction, Task } from '@shared/domain/model';
+import { timeAgo } from '@shared/presentation/format/dates';
+import { fixBranchName } from '@shared/domain/ai/agents';
 import { Button, Panel, PanelHeader, Pill } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { readableCode } from '@/components/prevalidation';

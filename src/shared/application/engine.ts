@@ -1,0 +1,550 @@
+import type { HarnessApi, Snapshot } from '../contracts/api';
+import type { AppProblem, BrainNote, ConnectionId } from '../domain/model';
+import { fileOf } from '../domain/brain/brain-file';
+import { brainPages } from '../domain/brain/brain-pages';
+import { withAudit } from '../domain/delivery/audit';
+import { featuresOf } from '../domain/connections/features';
+import { VARIABLES } from '../domain/connections/variables';
+import { brainFromOutside, checked, logSince, markMissing, tendNotes, withCounts, withUnreadable } from '../domain/brain/brain-state';
+import { interruptAll, setSecretPresence } from '../domain/connections/connected-state';
+import { focusTask, recoverFocus } from '../domain/tasks/focus-state';
+import * as change from '../domain/tasks/transitions';
+import { conversationActions } from './checkin/conversation';
+import type { ChangeContext, Changed } from '../domain/tasks/transitions';
+import { autoActions } from './tasks/auto';
+import { createMemoryBrainStore } from './brain/brain-store';
+import type { BrainLoaded, BrainStore } from './brain/brain-store';
+import { agentActions } from './ai/agents';
+import { promotionActions } from './delivery/promotion';
+import { releaseActions } from './delivery/release';
+import { healthActions } from './delivery/health';
+import { boardActions } from './tasks/board';
+import { cardWritingActions } from './tasks/card-writing';
+import { cardActions } from './tasks/cards';
+import { reviewRequestActions } from './review/review-requests';
+import { freshnessActions } from './tasks/freshness';
+import { startActions } from './tasks/start';
+import { codeReviewActions } from './review/code-review';
+import { connectedActions } from './connections/connected';
+import { localAiActions, localAiRound } from './ai/local-ai';
+import { voiceActions } from './checkin/voice';
+import { toPersisted, toSnapshot } from './persisted';
+import type { PersistedState } from './persisted';
+import { NotAvailableError } from './ports';
+import type { Services } from './ports';
+
+export { NotAvailableError } from './ports';
+
+/**
+ * A resposta do app de verdade ao contrato que as telas falam: os pedidos, as
+ * pendências e as tarefas da própria pessoa, guardados onde quer que o `Store`
+ * os guarde.
+ *
+ * Ele roda igual no app de computador (o armazenamento é um arquivo no
+ * computador) e num navegador (o armazenamento é a memória), para que toda tela
+ * possa ser testada com ele sem o app de computador.
+ *
+ * O que precisa de uma conexão que ainda não existe (cards no Azure, branches,
+ * pipelines, a IA) é recusado aqui. As telas não oferecem essas coisas enquanto
+ * elas não estão disponíveis; veja `domain/connections/features`.
+ */
+
+/** Onde o motor guarda o que precisa sobreviver até amanhã. */
+export interface Store {
+  /**
+   * O que foi guardado, já no formato de hoje, e tudo o que deu errado ao ler.
+   * `readOnly` quando o arquivo é de uma versão mais nova do app: aí nada é
+   * gravado de volta, nunca.
+   */
+  load(): Promise<{ state: PersistedState; problems: AppProblem[]; readOnly?: boolean }>;
+  save(state: PersistedState): Promise<void>;
+}
+
+export interface EngineOptions {
+  store: Store;
+  now?: () => Date;
+  /** Um id novo, nunca usado antes, começando com `prefix`. */
+  newId?: (prefix: string) => string;
+  /** Chamado quando guardar os dados falha, para a pessoa ficar sabendo. */
+  onSaveFailed?: (error: unknown) => void;
+  /** O Azure, os repositórios e a IA. Sem eles, o que precisa deles é recusado. */
+  services?: Services;
+  /** Os nomes dos segredos que o app de computador guarda. O motor nunca vê os valores. */
+  secretsKept?: Iterable<string>;
+  /** Onde o Cérebro fica guardado: as notas e o diário. Sem isso, ele fica na memória. */
+  brain?: BrainStore;
+}
+
+export interface Engine extends HarnessApi {
+  /** Resolve quando tudo o que mudou até agora está guardado em segurança. */
+  flush(): Promise<void>;
+  /** Mostra, ou para de mostrar, algo errado no próprio app. */
+  setProblem(problem: AppProblem, present: boolean): void;
+  /** Diz se um segredo está guardado, depois que o app de computador o guardou ou esqueceu. */
+  setSecretPresence(name: string, kept: boolean): void;
+  /** Para tudo o que está em andamento: o app está fechando. */
+  dispose(): void;
+  /**
+   * O jardineiro, enquanto o computador está parado: confere se os arquivos que
+   * as notas citam ainda estão lá, promove, arquiva e junta notas, tira palavras
+   * antigas do diário e escreve de novo as páginas da pasta. Com `localAi` (o
+   * app diz quando a IA local pode trabalhar), ele também transforma notas em
+   * vetores e faz o modelo do jardineiro olhar pares de notas; o `signal` para
+   * isso na hora.
+   */
+  tendBrain(options?: { signal?: AbortSignal; localAi?: boolean }): Promise<void>;
+}
+
+/** Quanto pode levar uma rodada da IA local com o computador parado, se nada a parar antes; o resto espera a próxima. */
+const ROUND_TIMEOUT_MS = 30 * 60_000;
+/** De quanto em quanto tempo as subidas em andamento são conferidas no Azure. */
+const PROMOTIONS_EVERY_MS = 60_000;
+/** De quanto em quanto tempo as pipelines dos sistemas são procuradas de novo. */
+const PIPELINES_EVERY_MS = 6 * 3_600_000;
+
+/** O diário guarda o que as notas diziam por este tempo, para dar para desfazer uma mudança; depois, só o que aconteceu. */
+const JOURNAL_WORDS_DAYS = 30;
+
+/** As partes do retrato que ficam guardadas no disco: uma mudança em qualquer uma delas é gravada. */
+const KEPT = [
+  'tasks',
+  'inbox',
+  'pending',
+  'systems',
+  'repositories',
+  'settings',
+  'variables',
+  'brain',
+  'azureProjects',
+  'connections',
+  'aiUsage',
+  'focus',
+  'audit',
+] as const satisfies ReadonlyArray<keyof Snapshot>;
+
+let idSequence = 0;
+
+/** Curto, ordenável pelo tempo e seguro num endereço: letras minúsculas e dígitos. */
+function defaultNewId(prefix: string): string {
+  idSequence = (idSequence + 1) % 1296;
+  const random = Math.floor(Math.random() * 1296);
+  return `${prefix}-${Date.now().toString(36)}${idSequence.toString(36).padStart(2, '0')}${random.toString(36).padStart(2, '0')}`;
+}
+
+const sameProblem = (a: AppProblem, b: AppProblem): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+export async function createEngine(options: EngineOptions): Promise<Engine> {
+  const { store } = options;
+  const now = options.now ?? (() => new Date());
+  const newId = options.newId ?? defaultNewId;
+
+  const loaded = await store.load();
+  const services = options.services ?? {};
+  // Uma conexão só é oferecida onde há um serviço para fazê-la.
+  const available = new Set<ConnectionId>([
+    ...(services.azure ? (['azure'] as const) : []),
+    ...(services.ai ? (['copilot'] as const) : []),
+    ...(services.bedrock ? (['bedrock'] as const) : []),
+    ...(services.calendar ? (['calendar'] as const) : []),
+    ...(services.repos ? (['folders'] as const) : []),
+  ]);
+  const fail = (error: unknown): void => options.onSaveFailed?.(error);
+
+  // O Cérebro: as notas são arquivos próprios, e as contagens delas ficam guardadas com o resto dos dados.
+  const brain = options.brain ?? createMemoryBrainStore();
+  const nothing: BrainLoaded = { notes: [], journal: [], unreadable: [] };
+  const brainLoaded = await brain.load(logSince(now().toISOString())).catch((error: unknown) => (fail(error), nothing));
+  const oldNotes = loaded.state.oldBrain ?? [];
+  let notes: BrainNote[] = brainLoaded.notes.map((file) => withCounts(file, loaded.state.brainStats[file.id]));
+  /** Notas que ainda precisam ir para os próprios arquivos: até isso acontecer, o arquivo de dados as guarda. */
+  let notMoved: BrainNote[] | undefined;
+  /** As notas foram para os próprios arquivos agora há pouco: o arquivo de dados as solta na hora. */
+  let moved = false;
+  if (brainLoaded.notes.length === 0 && oldNotes.length > 0) {
+    // Antes da 0.9.0 as notas ficavam guardadas com o resto dos dados. Elas vão para os próprios arquivos, uma vez só.
+    notes = oldNotes;
+    if (!loaded.readOnly) {
+      await brain
+        .save({ notes: oldNotes.map(fileOf), removed: [], events: [], pages: brainPages({ brain: oldNotes, systems: loaded.state.systems }) })
+        .then(() => (moved = true))
+        .catch((error: unknown) => {
+          fail(error);
+          notMoved = oldNotes;
+        });
+    }
+  }
+
+  let snapshot: Snapshot = withUnreadable(
+    { ...toSnapshot(loaded.state, loaded.problems, available, now(), options.secretsKept), brain: notes, brainLog: brainLoaded.journal },
+    brainLoaded.unreadable,
+  );
+  /** O que uma versão mais nova do app escreveu no topo do arquivo: gravado de volta como estava. */
+  const extra = notMoved ? { ...loaded.state.extra, brain: notMoved } : loaded.state.extra;
+  const listeners = new Set<() => void>();
+
+  /* Guardar: uma gravação de cada vez, e o último retrato sempre ganha. */
+  let saving: Promise<void> = Promise.resolve();
+  let queued = false;
+
+  function keep(): void {
+    if (queued || loaded.readOnly) return;
+    queued = true;
+    saving = saving.then(async () => {
+      // O que mudou até este momento vai nesta gravação.
+      queued = false;
+      try {
+        await store.save({ ...toPersisted(snapshot, now()), ...(extra ? { extra } : {}) });
+      } catch (error) {
+        fail(error);
+      }
+    });
+  }
+
+  /**
+   * O que mudou no Cérebro é gravado na mesma fila que o resto: as notas que
+   * mudaram (uma cujo arquivo diz o mesmo fica como está), as que se foram e as
+   * linhas novas do diário.
+   */
+  function keepBrain(before: Snapshot, next: Snapshot): void {
+    if (loaded.readOnly) return;
+    const was = new Map(before.brain.map((note) => [note.id, note]));
+    const changed = next.brain.filter((note) => was.get(note.id) !== note).map(fileOf);
+    const still = new Set(next.brain.map((note) => note.id));
+    const removed = before.brain.filter((note) => !still.has(note.id)).map((note) => note.id);
+    const seen = new Set(before.brainLog.map((event) => event.id));
+    const events = next.brainLog.filter((event) => !seen.has(event.id));
+    if (changed.length === 0 && removed.length === 0 && events.length === 0) return;
+    const pages = brainPages(next);
+    saving = saving.then(async () => {
+      try {
+        await brain.save({ notes: changed, removed, events, pages });
+      } catch (error) {
+        fail(error);
+      }
+    });
+  }
+
+  function update(changed: Snapshot): void {
+    if (changed === snapshot) return;
+    const before = snapshot;
+    // O que o app consegue fazer acompanha o que está conectado.
+    const withFeatures = changed.connections === before.connections ? changed : { ...changed, features: featuresOf(changed.connections) };
+    // Quem subiu o quê, quando e com qual aprovação: cada mudança de uma subida vira um registro do histórico.
+    const next = withAudit(before, withFeatures, context());
+    snapshot = next;
+    if (before.brain !== next.brain || before.brainLog !== next.brainLog) keepBrain(before, next);
+    if (KEPT.some((key) => before[key] !== next[key])) keep();
+    for (const listener of listeners) listener();
+    // Ligado, ou uma conexão voltou: o que espera na fila do Automático pode seguir.
+    if (next.features !== before.features || next.settings.automatic !== before.settings.automatic) queueMicrotask(() => automatic?.kick());
+  }
+
+  const context = (): ChangeContext => ({ now: now().toISOString(), newId });
+
+  function apply<T>(changed: Changed<T>): T {
+    update(changed.snapshot);
+    return changed.result;
+  }
+
+  /** As variáveis que apontam para os modelos da IA local. */
+  const LOCAL_AI_VARIABLES: ReadonlySet<string> = new Set(VARIABLES.filter((variable) => variable.group === 'local-ai').map((variable) => variable.name));
+
+  const refuse = (what: string) => async (): Promise<never> => {
+    throw new NotAvailableError(what);
+  };
+
+  if (moved) keep();
+  // Nada roda quando o app abre: uma pré-validação que ficou "rodando" foi interrompida quando ele fechou. O arquivo diz isso também.
+  update(interruptAll(snapshot, context()));
+  // Um período de trabalho ainda aberto também foi interrompido: termina quando foi visto por último, não agora.
+  update(recoverFocus(snapshot, context()));
+
+  const connected = connectedActions({ read: () => snapshot, write: update, context, services });
+  // "Validar com IA" e "Pode iniciar".
+  const agents = agentActions({ read: () => snapshot, write: update, context, services });
+  // A subida pelos ambientes: os pull requests, as pipelines e o que está agendado.
+  const promotion = promotionActions({ read: () => snapshot, write: update, context, services });
+  // A Subida para produção: o de acordo, a branch de release, o pull request e a pipeline.
+  const release = releaseActions({ read: () => snapshot, write: update, context, services, refreshRun: promotion.refreshRun });
+  // A saúde de produção depois de uma Subida: os alarmes e os logs da AWS, por uma janela.
+  const health = healthActions({ read: () => snapshot, write: update, context, services });
+  // Os pull requests em que a pessoa é revisora: lidos a cada poucos minutos, e a IA resume os novos.
+  const reviewRequests = reviewRequestActions({ read: () => snapshot, write: update, context, services });
+  // A branch de cada tarefa em andamento comparada com a de desenvolvimento.
+  const freshness = freshnessActions({ read: () => snapshot, write: update, context, services });
+  const start = startActions({ read: () => snapshot, write: update, context, services });
+  const codeReview = codeReviewActions({ read: () => snapshot, write: update, context, services });
+  let pipelinesFoundAt = 0;
+  const azureConnected = (): boolean => snapshot.connections.some((connection) => connection.id === 'azure' && connection.status === 'connected');
+  /** Uma conferida: as pipelines (de vez em quando), as subidas agendadas, os pull requests e as execuções. */
+  const checkPromotions = async (): Promise<void> => {
+    // O trabalho em cada branch é contado só neste computador: não depende do Azure.
+    await freshness.trackWork().catch(() => undefined);
+    // A saúde de produção só precisa da AWS: segue olhando mesmo com o Azure fora.
+    if (!azureConnected()) {
+      await health.tick().catch(() => undefined);
+      return;
+    }
+    if (Date.now() - pipelinesFoundAt > PIPELINES_EVERY_MS) {
+      pipelinesFoundAt = Date.now();
+      await promotion.findPipelines().catch(() => undefined);
+    }
+    await promotion.tick().catch(() => undefined);
+    await release.tick().catch(() => undefined);
+    await health.tick().catch(() => undefined);
+    await reviewRequests.refresh().catch(() => undefined);
+    // O que as subidas marcaram nos cards (juntado em dev, em produção) vai para o Azure.
+    await board.send();
+    await freshness.tick().catch(() => undefined);
+  };
+  const promotionTimer = services.azure ? setInterval(() => void checkPromotions(), PROMOTIONS_EVERY_MS) : undefined;
+  const firstPromotionCheck = services.azure ? setTimeout(() => void checkPromotions(), 5_000) : undefined;
+  const automatic = autoActions({ read: () => snapshot, write: update, context, services, connected });
+  const cards = cardActions({
+    read: () => snapshot,
+    write: update,
+    context,
+    services,
+    arrived: (taskIds) => automatic.cardsArrived(taskIds),
+    kept: () => saving,
+  });
+  // A IA local: os arquivos dela e o "Testar". O que está no computador é lido logo depois
+  // de o motor ser entregue: um arquivo apontado em Administração é lido pelo motor.
+  const localAi = localAiActions({ read: () => snapshot, write: update, services });
+  // A voz: o que a pessoa diz, como texto (o modelo dela é um dos arquivos da IA local).
+  const voice = voiceActions({ services });
+  let firstLook: ReturnType<typeof setTimeout> | undefined;
+  if (services.localAi) {
+    update({ ...snapshot, localAi: { search: {}, gardener: {}, voice: {} } });
+    firstLook = setTimeout(() => void localAi.refresh().catch(fail), 0);
+  }
+  // O que o app escreve nos cards da pessoa: o estado, as horas e o "onde parei".
+  const board = boardActions({ read: () => snapshot, write: update, context, services, kept: () => saving });
+  /** O que estiver esperando por um card vai agora; o que não puder espera a próxima vez. */
+  const sendToCards = (): void => void board.send();
+  const cardWriting = cardWritingActions({ read: () => snapshot, write: update, context, services });
+  // A Conversa: as perguntas do dia, as respostas entendidas, cada mudança com "Desfazer".
+  const conversation = conversationActions({
+    read: () => snapshot,
+    write: update,
+    context,
+    services,
+    sendToCards,
+    received: (inboxId) => automatic.received(inboxId),
+    undoTask: (taskId) => automatic.undoTask(taskId),
+    undoCardMove: (taskId) => board.undoCardMove(taskId),
+  });
+  // O app fechou no meio de uma Conversa: o que foi dito sobre onde a pessoa parou chega aos cards agora.
+  update(change.releaseHeldNotes(snapshot));
+  // As notas que a pessoa muda na pasta do Cérebro, num editor, são dela: o app as aceita.
+  const stopWatching = loaded.readOnly ? undefined : brain.watch?.((outside) => update(brainFromOutside(snapshot, outside, context())));
+  // O que estava na fila do Automático quando o app fechou continua; o que foi interrompido é dito como tal.
+  automatic.resume();
+  // O que esperava por um card quando o app fechou vai agora.
+  sendToCards();
+
+  return {
+    getSnapshot: () => snapshot,
+
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+
+    async addInboxItem(input) {
+      const item = apply(change.addInboxItem(snapshot, input, context()));
+      automatic.received(item.id);
+      return item;
+    },
+    async editInboxItem(id, patch) {
+      const before = snapshot.inbox.find((item) => item.id === id);
+      update(change.editInboxItem(snapshot, id, patch));
+      automatic.edited(id, before);
+    },
+    async discardInboxItem(id) {
+      update(change.discardInboxItem(snapshot, id));
+    },
+    async convertInboxItem(id, draft) {
+      // Sem card: a tarefa vive neste computador.
+      return apply(change.convertInboxItem(snapshot, id, draft, context()));
+    },
+
+    async attachRequestToTask(inboxId, taskId) {
+      return apply(change.attachRequestToTask(snapshot, inboxId, taskId, context()));
+    },
+    async detachPending(pendingId) {
+      return apply(change.detachPending(snapshot, pendingId));
+    },
+    async addPending(taskId, input) {
+      return apply(change.addPending(snapshot, taskId, input, context()));
+    },
+    async setPendingDone(pendingId, done) {
+      update(change.setPendingDone(snapshot, pendingId, done, context()));
+    },
+    async removePending(pendingId) {
+      update(change.removePending(snapshot, pendingId));
+    },
+
+    async moveTask(taskId, stage) {
+      update(change.moveTask(snapshot, taskId, stage, context()));
+    },
+    startTask: start.startTask,
+    openTaskInEditor: start.openTaskInEditor,
+    async saveStoppedNote(taskId, note) {
+      update(change.saveStoppedNote(snapshot, taskId, note, context()));
+      sendToCards();
+    },
+    async focusTask(taskId, how = 'click') {
+      update(focusTask(snapshot, taskId, how, context()));
+      sendToCards();
+    },
+    previewConclude: board.previewConclude,
+    concludeTask: board.concludeTask,
+    undoCardMove: board.undoCardMove,
+    requestReview: codeReview.requestReview,
+    rollbackRelease: release.rollbackRelease,
+    completeCard: cardWriting.completeCard,
+    askCardAuthor: cardWriting.askCardAuthor,
+    async promote(input) {
+      await promotion.promote(input);
+      void promotion.tick().catch(() => undefined);
+    },
+    sendTestScript: refuse('sendTestScript'),
+    recordClientValidation: promotion.recordClientValidation,
+    promoteAnyway: promotion.promoteAnyway,
+    reviewPromotionAgain: promotion.reviewPromotionAgain,
+    recordConsent: release.recordConsent,
+    createRelease: release.createRelease,
+    cancelRelease: release.cancelRelease,
+    rescheduleRelease: release.rescheduleRelease,
+
+    runPipeline: promotion.runPipeline,
+    savePipelineStages: promotion.savePipelineStages,
+
+    async saveSystem(system) {
+      update(change.saveSystem(snapshot, system));
+    },
+    async saveRepository(repository) {
+      update(change.saveRepository(snapshot, repository));
+    },
+    async saveSettings(patch) {
+      update(change.saveSettings(snapshot, patch));
+    },
+
+    ...connected,
+    validateWithAi: agents.validateWithAi,
+    startFix: agents.startFix,
+    reviewWithAi: reviewRequests.reviewWithAi,
+    updateTaskBranch: freshness.updateTaskBranch,
+    sendTaskChanges: freshness.sendTaskChanges,
+    stopAgentWork: agents.stopAgentWork,
+    makeTask: automatic.makeTask,
+    undoTask: automatic.undoTask,
+    editTask: automatic.editTask,
+    dispose() {
+      clearTimeout(firstLook);
+      stopWatching?.();
+      automatic.dispose();
+      connected.dispose();
+      agents.dispose();
+      promotion.dispose();
+      release.dispose();
+      health.dispose();
+      reviewRequests.dispose();
+      clearInterval(promotionTimer);
+      clearTimeout(firstPromotionCheck);
+      conversation.dispose();
+    },
+    ...cards,
+    chooseLocalAiFiles: localAi.chooseLocalAiFiles,
+    cancelLocalAi: localAi.cancelLocalAi,
+    removeLocalAi: localAi.removeLocalAi,
+    testLocalAi: localAi.testLocalAi,
+    ...voice,
+    startConversation: conversation.startConversation,
+    answerConversation: conversation.answerConversation,
+    skipQuestion: conversation.skipQuestion,
+    undoConversationChange: conversation.undoConversationChange,
+    acceptConversationChange: conversation.acceptConversationChange,
+    endConversation: conversation.endConversation,
+    // Um modelo apontado em Administração (IA_LOCAL_MODELO, IA_LOCAL_BUSCA) vale na hora, sem abrir o app de novo.
+    async setVariable(name, value) {
+      await connected.setVariable(name, value);
+      if (services.localAi && LOCAL_AI_VARIABLES.has(name)) await localAi.refresh().catch(fail);
+    },
+    async importVariables(text) {
+      const imported = await connected.importVariables(text);
+      if (services.localAi) await localAi.refresh().catch(fail);
+      return imported;
+    },
+    // Cada leitura dos cards também é a hora em que vai o que espera por eles.
+    // Os pull requests para revisar são lidos junto, sem segurar a resposta: cada um aparece quando chega.
+    refreshCards: () => {
+      void reviewRequests.refresh(true);
+      return cards.refreshCards().finally(sendToCards);
+    },
+
+    async flush() {
+      // Uma mudança feita durante uma gravação põe outra na fila; espera até não sobrar nenhuma.
+      for (;;) {
+        const seen = saving;
+        await seen;
+        if (seen === saving) return;
+      }
+    },
+
+    async tendBrain({ signal, localAi = false } = {}) {
+      if (loaded.readOnly) return;
+      const check = services.repos?.pathExists;
+      if (check) {
+        const holding: string[] = [];
+        for (const note of snapshot.brain) {
+          if (note.status !== 'active' || note.paths.length === 0) continue;
+          const roots = snapshot.repositories.filter((repository) => note.repositoryIds.includes(repository.id) && repository.localPath).map((each) => each.localPath);
+          if (roots.length === 0) continue;
+          let missing: string | undefined;
+          for (const path of note.paths) {
+            let found = false;
+            for (const root of roots) if (await check(root, path).catch(() => true)) found = true;
+            if (!found) missing ??= path;
+          }
+          if (missing) update(markMissing(snapshot, note.id, missing, context(), 'gardener'));
+          else holding.push(note.id);
+        }
+        update(checked(snapshot, holding, context()));
+      }
+      update(tendNotes(snapshot, context()));
+      if (localAi && services.localAi) {
+        const thinking = signal ?? AbortSignal.timeout(ROUND_TIMEOUT_MS);
+        try {
+          await localAiRound({ read: () => snapshot, write: update, services, context, now }, thinking);
+        } finally {
+          // A rodada acabou: o processo e a memória dele vão embora agora.
+          services.localAi.release();
+        }
+      }
+      const before = new Date(now().getTime() - JOURNAL_WORDS_DAYS * 24 * 60 * 60 * 1000).toISOString();
+      saving = saving.then(async () => {
+        try {
+          await brain.compact?.(before);
+          // As páginas dizem o que as notas dizem agora: um sistema renomeado, uma nota em uso de novo.
+          await brain.save({ notes: [], removed: [], events: [], pages: brainPages(snapshot) });
+        } catch (error) {
+          fail(error);
+        }
+      });
+      await saving;
+    },
+
+    setSecretPresence(name, kept) {
+      update(setSecretPresence(snapshot, name, kept));
+    },
+
+    setProblem(problem, present) {
+      const without = snapshot.problems.filter((candidate) => !sameProblem(candidate, problem));
+      const has = without.length !== snapshot.problems.length;
+      if (has === present) return;
+      update({ ...snapshot, problems: present ? [...without, problem] : without });
+    },
+  };
+}

@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import type { ConsentKind } from '@shared/domain';
-import { dayAndTime } from '@shared/format/dates';
-import { isoToZoned, machineOutsideZone, releaseName, zonedToIso } from '@shared/rules/release';
-import { freezeReason } from '@shared/rules/freeze';
-import { SCHEDULER_MAX_DAYS } from '@shared/rules/scheduler';
-import type { FreezeReason } from '@shared/rules/freeze';
+import type { ConsentKind } from '@shared/domain/model';
+import { dayAndTime } from '@shared/presentation/format/dates';
+import { isoToZoned, machineOutsideZone, releaseName, zonedToIso } from '@shared/domain/delivery/release';
+import { freezeReason } from '@shared/domain/delivery/freeze';
+import { SCHEDULER_MAX_DAYS } from '@shared/domain/delivery/scheduler';
+import type { FreezeReason } from '@shared/domain/delivery/freeze';
 import { Button, CancelButton, Code, Field, Modal, Segmented, TextArea, TextInput } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';

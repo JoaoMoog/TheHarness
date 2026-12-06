@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { InboxItem } from '@shared/domain';
-import { dueFromText, priorityFromText } from '@shared/rules/due';
-import { organizeInputOf, readOrganizeAnswer, rulesDraft } from '@shared/rules/organize';
-import { buildSampleSnapshot } from '@shared/sample/snapshot';
+import type { InboxItem } from '@shared/domain/model';
+import { dueFromText, priorityFromText } from '@shared/domain/tasks/due';
+import { organizeInputOf, readOrganizeAnswer, rulesDraft } from '@shared/domain/tasks/organize';
+import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 
 /** Uma quarta-feira. */
 const NOW = new Date(2026, 10, 25, 9, 30);

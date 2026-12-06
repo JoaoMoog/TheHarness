@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { acceptanceOf, priorityOfCard, stageOfCard, systemOfCard, textOfHtml } from '@shared/rules/cards';
-import { buildSampleSnapshot } from '@shared/sample/snapshot';
-import { createEngine } from '@shared/engine/engine';
-import { createMemoryStore } from '@shared/engine/memory';
-import { toPersisted } from '@shared/engine/persisted';
-import type { PersistedState } from '@shared/engine/persisted';
-import { CardRefusedError, ConnectError } from '@shared/engine/services';
-import type { AzureCard, AzureService } from '@shared/engine/services';
-import { createFakeServices } from '@shared/sample/fake-services';
+import { acceptanceOf, priorityOfCard, stageOfCard, systemOfCard, textOfHtml } from '@shared/domain/tasks/cards';
+import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
+import { createEngine } from '@shared/application/engine';
+import { createMemoryStore } from '@shared/application/memory-store';
+import { toPersisted } from '@shared/application/persisted';
+import type { PersistedState } from '@shared/application/persisted';
+import { CardRefusedError, ConnectError } from '@shared/application/ports';
+import type { AzureCard, AzureService } from '@shared/application/ports';
+import { createFakeServices } from '@shared/adapters/sample/fake-services';
 
 /** O Azure guarda o texto do card em HTML; o app mostra como texto simples. */
 

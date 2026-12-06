@@ -1,11 +1,11 @@
 import { Inbox, X } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import type { PendingItem } from '@shared/domain';
-import { timeAgo } from '@shared/format/dates';
-import { openPending } from '@shared/rules/pending';
-import { suggestTitle } from '@shared/rules/request';
-import { taskRoute } from '@shared/routes';
+import type { PendingItem } from '@shared/domain/model';
+import { timeAgo } from '@shared/presentation/format/dates';
+import { openPending } from '@shared/domain/tasks/pending';
+import { suggestTitle } from '@shared/domain/tasks/request';
+import { taskRoute } from '@shared/contracts/routes';
 import { Button, TextInput, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';

@@ -1,8 +1,8 @@
 import { Mic, Square } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { Heard } from '@shared/domain';
-import type { MicProblem } from '@shared/rules/voice';
+import type { Heard } from '@shared/domain/model';
+import type { MicProblem } from '@shared/domain/checkin/voice';
 import { Button, ToneIcon } from '@/components/kit';
 import { Spinner } from '@/components/ui/spinner';
 import { useApp } from '@/lib/app';

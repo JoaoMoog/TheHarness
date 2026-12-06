@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { redactSecrets, redactText } from '@shared/rules/redact';
+import { redactSecrets, redactText } from '@shared/kernel/redact';
 
 /* Valores inventados no formato dos tokens de verdade. Nenhum deles funciona em lugar nenhum. */
 const JWT = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJhdWQiOiI0OTliODRhYyIsImlzcyI6Imh0dHBzIn0.c2lnbmF0dXJlLW1hZGUtdXA';

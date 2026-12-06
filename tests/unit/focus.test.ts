@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { Snapshot } from '@shared/api';
-import type { Task } from '@shared/domain';
-import { STATE_VERSION, emptyState, migrate, toPersisted, toSnapshot } from '@shared/engine/persisted';
-import { ALL_FEATURES } from '@shared/rules/features';
-import { endFocusOn, focusTask, recoverFocus } from '@shared/state/focus';
-import { saveStoppedNote } from '@shared/state/transitions';
+import type { Snapshot } from '@shared/contracts/api';
+import type { Task } from '@shared/domain/model';
+import { STATE_VERSION, emptyState, migrate, toPersisted, toSnapshot } from '@shared/application/persisted';
+import { ALL_FEATURES } from '@shared/domain/connections/features';
+import { endFocusOn, focusTask, recoverFocus } from '@shared/domain/tasks/focus-state';
+import { saveStoppedNote } from '@shared/domain/tasks/transitions';
 
 const at = (hour: number, minute = 0, day = 25): string => new Date(2026, 10, day, hour, minute).toISOString();
 const context = (now: string) => ({ now, newId: (prefix: string) => `${prefix}-1` });
@@ -149,8 +149,8 @@ describe('guardado no disco (versão 4)', () => {
 
 describe('o motor, com a tarefa em que a pessoa está', () => {
   it('torna uma tarefa a atual, guarda onde a pessoa parou e mantém a tarefa atual quando o app fecha', async () => {
-    const { createEngine } = await import('@shared/engine/engine');
-    const { createMemoryStore } = await import('@shared/engine/memory');
+    const { createEngine } = await import('@shared/application/engine');
+    const { createMemoryStore } = await import('@shared/application/memory-store');
     const engine = await createEngine({ store: createMemoryStore(), now: () => new Date(2026, 10, 25, 9, 0), newId: (prefix) => `${prefix}-1` });
     const request = await engine.addInboxItem({ text: 'Trocar o texto do botão.', source: 'teams' });
     const made = await engine.convertInboxItem(request.id, { title: 'Texto do botão', summary: '', acceptance: [] });
@@ -169,8 +169,8 @@ describe('o motor, com a tarefa em que a pessoa está', () => {
   });
 
   it('solta uma tarefa que a pessoa conclui', async () => {
-    const { createEngine } = await import('@shared/engine/engine');
-    const { createMemoryStore } = await import('@shared/engine/memory');
+    const { createEngine } = await import('@shared/application/engine');
+    const { createMemoryStore } = await import('@shared/application/memory-store');
     const engine = await createEngine({ store: createMemoryStore(), now: () => new Date(2026, 10, 25, 9, 0), newId: (prefix) => `${prefix}-1` });
     const request = await engine.addInboxItem({ text: 'Pedido', source: 'teams' });
     const made = await engine.convertInboxItem(request.id, { title: 'Pedido', summary: '', acceptance: [] });

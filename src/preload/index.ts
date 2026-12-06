@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { CHANNELS, ROLE_ARGUMENT } from '@shared/desktop';
-import type { AppCommand, DesktopBridge, NoticeBridge, NoticeState, Pictured } from '@shared/desktop';
+import { CHANNELS, ROLE_ARGUMENT } from '@shared/contracts/desktop';
+import type { AppCommand, DesktopBridge, NoticeBridge, NoticeState, Pictured } from '@shared/contracts/desktop';
 
 /**
  * A única porta entre uma janela e o computador. Ela fica pequena de propósito,

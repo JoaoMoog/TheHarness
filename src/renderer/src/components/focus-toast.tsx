@@ -1,6 +1,6 @@
 import { CalendarCheck, Compass, Play, RefreshCw, Undo2, X } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { FocusAnswer, NoticeState } from '@shared/desktop';
+import type { FocusAnswer, NoticeState } from '@shared/contracts/desktop';
 import { t } from '@/textos';
 
 /**

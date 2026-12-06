@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Snapshot } from '@shared/api';
-import type { Task } from '@shared/domain';
-import { cardWritingActions } from '@shared/engine/card-writing';
-import { CardChangedError } from '@shared/engine/services';
-import type { AzureService, Services } from '@shared/engine/services';
-import { acceptanceFieldHtml, askAuthorHtml, mergedAcceptance } from '@shared/rules/card-writing';
-import { buildSampleSnapshot } from '@shared/sample/snapshot';
-import { t } from '@shared/textos';
+import type { Snapshot } from '@shared/contracts/api';
+import type { Task } from '@shared/domain/model';
+import { cardWritingActions } from '@shared/application/tasks/card-writing';
+import { CardChangedError } from '@shared/application/ports';
+import type { AzureService, Services } from '@shared/application/ports';
+import { acceptanceFieldHtml, askAuthorHtml, mergedAcceptance } from '@shared/domain/tasks/card-writing';
+import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
+import { t } from '@shared/presentation/textos';
 
 const NOW = new Date(2026, 11, 5, 10, 0);
 const ORG = 'https://dev.azure.com/empresa';

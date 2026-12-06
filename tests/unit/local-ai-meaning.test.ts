@@ -4,9 +4,9 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ForkWorker } from '../../src/main/local-ai/client';
-import { createLocalAiService } from '../../src/main/local-ai/service';
-import type { NoteText } from '../../src/shared/engine/services';
+import type { ForkWorker } from '../../src/main/workers/local-ai/client';
+import { createLocalAiService } from '../../src/main/workers/local-ai/service';
+import type { NoteText } from '../../src/shared/application/ports';
 
 /**
  * A busca por significado no processo principal, contra o processo de mentira

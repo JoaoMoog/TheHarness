@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { forDevServer, keepFontsAsFiles } from '../../scripts/vite-csp';
-import { IMAGE_SCHEME } from '../../src/main/images';
+import { IMAGE_SCHEME } from '../../src/main/platform/images';
 
 vi.mock('electron', () => ({ app: {}, net: {}, protocol: {} }));
 

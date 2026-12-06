@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildOverview, upcomingPromotions } from '@shared/rules/overview';
-import { openPending, openPendingCount, pendingOf, tasksToOffer } from '@shared/rules/pending';
-import { nextAction } from '@shared/rules/route';
-import { createSampleApi } from '@shared/sample/api';
-import { buildSampleSnapshot } from '@shared/sample/snapshot';
+import { buildOverview, upcomingPromotions } from '@shared/domain/tasks/overview';
+import { openPending, openPendingCount, pendingOf, tasksToOffer } from '@shared/domain/tasks/pending';
+import { nextAction } from '@shared/domain/tasks/route';
+import { createSampleApi } from '@shared/adapters/sample/api';
+import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 
 /** Uma manhã de quarta-feira fixa, para que "hoje", "ontem" e "em 2 dias" fiquem estáveis. */
 const NOW = new Date(2026, 10, 25, 9, 30);

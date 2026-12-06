@@ -1,7 +1,7 @@
 import { CircleCheck, Clock, Info, LoaderCircle, Sparkles, SquareKanban, TriangleAlert, X } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import type { NoticeState } from '@shared/desktop';
+import type { NoticeState } from '@shared/contracts/desktop';
 import { t } from '@/textos';
 
 /**

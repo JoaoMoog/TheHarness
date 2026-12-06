@@ -1,0 +1,69 @@
+import type {
+  AgentActivity,
+  AiUsage,
+  AppProblem,
+  AuditEntry,
+  AzureProject,
+  BrainEvent,
+  BrainNote,
+  Connection,
+  Conversation,
+  Focus,
+  InboxItem,
+  LocalAiState,
+  Meetings,
+  PendingItem,
+  Pipeline,
+  PipelineRun,
+  Release,
+  RepositoryDef,
+  ReviewRequest,
+  Settings,
+  SystemDef,
+  Task,
+  Variable,
+} from './model';
+import type { Features } from './connections/features';
+
+/** Tudo o que as telas leem, como um retrato coerente. */
+export interface Snapshot {
+  /** Verdadeiro enquanto o app mostra dados inventados em vez dos da pessoa. */
+  isSampleData: boolean;
+  systems: SystemDef[];
+  repositories: RepositoryDef[];
+  tasks: Task[];
+  inbox: InboxItem[];
+  /** As pendências de todas as tarefas, abertas e feitas. */
+  pending: PendingItem[];
+  pipelines: Pipeline[];
+  runs: PipelineRun[];
+  /** As Subidas para produção, as mais novas primeiro. */
+  releases: Release[];
+  /** Quem subiu o quê, quando e com qual aprovação: os mais novos primeiro. */
+  audit: AuditEntry[];
+  agentActivity: AgentActivity[];
+  /** Os pull requests de outras pessoas em que você é revisor, lidos do Azure DevOps a cada poucos minutos. */
+  reviewRequests?: ReviewRequest[];
+  aiUsage: AiUsage;
+  connections: Connection[];
+  azureProjects: AzureProject[];
+  settings: Settings;
+  /** Ajustes › Administração: o que o app usa para se conectar. Os segredos só dizem se estão definidos. */
+  variables: Variable[];
+  /** O segundo cérebro: o que a pessoa ensinou à IA e o que ela aprendeu sozinha. */
+  brain: BrainNote[];
+  /** O que mudou no segundo cérebro nos últimos dias, os mais novos primeiro: o que ele aprendeu e como desfazer. */
+  brainLog: BrainEvent[];
+  /** Em geral, vazio. O que estiver aqui aparece até ser resolvido. */
+  problems: AppProblem[];
+  /** O que o app consegue fazer agora; veja `domain/connections/features`. */
+  features: Features;
+  /** A tarefa em que a pessoa está agora, quando há uma. */
+  focus?: Focus;
+  /** As reuniões da pessoa, depois que o calendário do Microsoft 365 é conectado e lido. Só ficam na memória. */
+  meetings?: Meetings;
+  /** A IA local, onde este app pode ter uma (o app de computador, e o protótipo, de mentira). */
+  localAi?: LocalAiState;
+  /** A Conversa aberta agora, ou a última, para o resumo. Fica só na memória: nunca no arquivo de dados. */
+  conversation?: Conversation;
+}

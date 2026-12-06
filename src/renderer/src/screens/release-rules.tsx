@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { ReleaseFreeze, ReleaseSchedulerSettings } from '@shared/domain';
-import { dayInZone, nationalHolidays } from '@shared/rules/freeze';
+import type { ReleaseFreeze, ReleaseSchedulerSettings } from '@shared/domain/model';
+import { dayInZone, nationalHolidays } from '@shared/domain/delivery/freeze';
 import { Button, Disclosure, Panel, Select, Switch, TextInput } from '@/components/kit';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useApp } from '@/lib/app';

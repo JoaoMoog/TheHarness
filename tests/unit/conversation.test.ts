@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Snapshot } from '@shared/api';
-import type { ConversationChange, Finding, InboxItem, Meeting, PendingItem, Prevalidation, Question, Task } from '@shared/domain';
-import { DEFAULT_SETTINGS } from '@shared/engine/persisted';
+import type { Snapshot } from '@shared/contracts/api';
+import type { ConversationChange, Finding, InboxItem, Meeting, PendingItem, Prevalidation, Question, Task } from '@shared/domain/model';
+import { DEFAULT_SETTINGS } from '@shared/application/persisted';
 import {
   MEETING_MARK,
   MOST_QUESTIONS,
@@ -16,7 +16,7 @@ import {
   withoutAi,
   withoutMeetingNames,
   yesOrNo,
-} from '@shared/rules/conversation';
+} from '@shared/domain/checkin/conversation';
 
 /**
  * As regras da Conversa, sem a IA: as perguntas do dia, "sim" e "não", o que

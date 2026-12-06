@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron as electron, test } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
-import { UNEXPECTED_ERROR_MARK } from '../../src/shared/desktop';
-import type { PersistedState } from '../../src/shared/engine/persisted';
+import { UNEXPECTED_ERROR_MARK } from '../../src/shared/contracts/desktop';
+import type { PersistedState } from '../../src/shared/application/persisted';
 
 export interface Launched {
   app: ElectronApplication;

@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import type { Snapshot } from '@shared/api';
-import type { BrainNote, Task } from '@shared/domain';
-import { createEngine } from '@shared/engine/engine';
-import type { Engine } from '@shared/engine/engine';
-import { createMemoryStore } from '@shared/engine/memory';
-import { emptyState, toPersisted, toSnapshot } from '@shared/engine/persisted';
-import type { PersistedState } from '@shared/engine/persisted';
-import type { AiService, PrevalidationInput, Services } from '@shared/engine/services';
-import { createFakeServices } from '@shared/sample/fake-services';
-import { buildSampleSnapshot } from '@shared/sample/snapshot';
-import { resolveReview, restoreNote } from '@shared/state/brain';
+import type { Snapshot } from '@shared/contracts/api';
+import type { BrainNote, Task } from '@shared/domain/model';
+import { createEngine } from '@shared/application/engine';
+import type { Engine } from '@shared/application/engine';
+import { createMemoryStore } from '@shared/application/memory-store';
+import { emptyState, toPersisted, toSnapshot } from '@shared/application/persisted';
+import type { PersistedState } from '@shared/application/persisted';
+import type { AiService, PrevalidationInput, Services } from '@shared/application/ports';
+import { createFakeServices } from '@shared/adapters/sample/fake-services';
+import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
+import { resolveReview, restoreNote } from '@shared/domain/brain/brain-state';
 
 /**
  * O coletor: o Cérebro se preenchendo sozinho com o que acontece, com o

@@ -1097,74 +1097,75 @@ Windows de verdade).
 
 ## Como o código está organizado
 
+O código segue camadas, no estilo do DDD: o domínio no centro, sem saber de
+tela, de rede nem de Electron; os casos de uso em volta dele; e, por fora, quem
+fala com o mundo (o Azure, a AWS, o git, os arquivos). Quem pode usar quem é
+conferido por `tests/unit/architecture.test.ts`.
+
 ```
-src/shared/     O que telas e app têm em comum (roda no navegador e no computador)
-  domain.ts       as palavras do app: sistema, tarefa, pedido, pendência…
-  api.ts          o contrato entre as telas e quem fornece os dados
-  textos.ts       todos os textos do app, num arquivo só
-  rules/          regras puras: o que precisa de atenção, pendências, o que dá
-                  para fazer com o que está conectado, nomes de branch e de pasta
-  state/          o que muda quando você faz algo (anotar, virar pendência, começar…)
-  engine/         o app de verdade: responde o contrato e guarda os dados onde
-                  o armazenamento guardar; formato do arquivo e leitura que perdoa;
-                  o Automático (auto.ts), a pré-validação (connected.ts) e a
-                  check-in (conversation.ts)
-  format/         datas do jeito que se fala ("hoje 14:00", "há 4 dias")
-  sample/         dados de exemplo e um fornecedor em memória (o protótipo)
-src/renderer/   As telas (React)
-  src/styles/     cores e tipografia dos temas claro e escuro
-  src/components/ peças usadas em mais de uma tela
-  src/screens/    uma tela por arquivo
-  src/dialogs/    anotar pedido, começar tarefa, subir, rodar pipeline, buscar
-  notice.html     o aviso que aparece no canto da tela
-src/main/       O lado do computador (Electron)
-  data.ts         os dados da pessoa e a ponte com as telas
-  store/          o arquivo de dados: escrita segura, cópias, recuperação
-  connect/        as conexões de verdade: tokens cifrados, Azure DevOps (pelo
-                  Azure CLI ou token), repositórios do computador, o motor do
-                  Copilot (download conferido), o calendário do Microsoft 365
-                  e o diagnóstico
-  calendar.ts     as reuniões: ler o calendário e avisar quando começam e acabam
-  brain.ts        quando o jardineiro trabalha: computador parado, e, para a IA
-                  local, na tomada, fora de reunião e com memória livre
-  local-ai/       a IA local: o processo à parte com o motor (node-llama-cpp),
-                  a lista dos arquivos conferidos e o que ela responde ao app
-  voice/          a voz: o processo à parte com o Whisper (whisper.cpp), que
-                  recebe o som na memória e devolve o texto
-  worker-client.ts  o cliente dos processos à parte: um pedido por vez, tempo
-                  limite, e o processo parado ao cancelar ou ao cair
-  permissions.ts  o que as páginas podem pedir ao computador: só o microfone,
-                  só para som, e só na janela principal
-  images.ts       os prints guardados
-  tray.ts         o ícone ao lado do relógio
-  reading/        a voz que lê as perguntas: o processo à parte com a voz
-                  neural (Piper, pelo sherpa-onnx), que devolve o som pronto
-src/preload/    A única ponte entre cada janela e o computador
-tests/unit/     Testes das regras, do motor e do arquivo de dados
-tests/eval/     A Prova do Cérebro e a Prova da voz, com os modelos de verdade
-tests/ui/       Testes das telas, no navegador (com exemplo e sem conexão)
-tests/desktop/  Testes que abrem o app de verdade
-docs/           O guia rápido para quem vai usar (guia.html) e os prints das telas
+src/shared/       O que telas e app têm em comum (roda no navegador e no computador)
+  kernel/           utilidades sem dependência: datas locais, atalhos, tirar segredos de um texto
+  domain/           o modelo e as regras puras, um contexto por pasta
+    model.ts          o que é de todos (ambientes, sistemas, ajustes) e o modelo de cada contexto
+    snapshot.ts       o retrato do app que telas e regras leem
+    tasks/            tarefas, cards, pedidos, pendências, "por onde começo", o Automático
+    delivery/         branches, ambientes, promoção, Subida, agendador, congelamento, saúde, histórico
+    review/           revisão da IA antes do PR e pull requests para revisar
+    brain/            o segundo cérebro: notas, juiz, bibliotecário, diário
+    checkin/          o check-in (Conversa) e a voz
+    ai/               qual IA usar, pré-validação, agentes, IA local
+    connections/      conexões, variáveis, o que está disponível com o que está conectado
+    calendar/         reuniões e tempo livre
+  application/      os casos de uso (o motor), com as portas para o mundo de fora
+    engine.ts         responde o contrato e guarda os dados onde o armazenamento guardar
+    ports.ts          o que o motor pede ao mundo de fora (Azure, repositórios, IA…)
+    persisted.ts      o formato do arquivo de dados e a leitura que perdoa
+    <contexto>/       um caso de uso por arquivo, nos mesmos contextos do domínio
+  contracts/        o contrato entre as telas e quem fornece os dados (api.ts), a ponte com o computador e os endereços
+  presentation/     todos os textos do app (textos.ts) e as datas do jeito que se fala
+  adapters/sample/  dados de exemplo e imitações das portas (o protótipo e os testes)
+src/renderer/     As telas (React)
+  src/styles/       cores e tipografia dos temas claro e escuro
+  src/components/   peças usadas em mais de uma tela
+  src/screens/      uma tela por arquivo
+  src/dialogs/      anotar pedido, começar tarefa, subir, rodar pipeline, buscar
+  notice.html       o aviso que aparece no canto da tela
+src/main/         O lado do computador (Electron)
+  index.ts          onde tudo é montado e ligado
+  app/              os dados da pessoa e a ponte com as telas
+  adapters/         as portas de verdade: Azure DevOps (login da Microsoft, Azure CLI),
+                    git e repositórios, Copilot e Bedrock, CloudWatch, Microsoft 365,
+                    tokens cifrados, diagnóstico
+  persistence/      o arquivo de dados (escrita segura, cópias, recuperação) e a pasta do Cérebro
+  jobs/             o que roda de tempos em tempos: cards, branches, reuniões, Subidas agendadas, jardineiro
+  platform/         o que é do sistema: bandeja, atalhos, permissões, pastas, aviso do canto, prints, erros
+  workers/          os processos à parte: IA local (node-llama-cpp), voz (whisper.cpp) e leitura (sherpa-onnx)
+src/preload/      A única ponte entre cada janela e o computador
+tests/unit/       Testes das regras, do motor, do arquivo de dados e das camadas
+tests/eval/       A Prova do Cérebro e a Prova da voz, com os modelos de verdade
+tests/ui/         Testes das telas, no navegador (com exemplo e sem conexão)
+tests/desktop/    Testes que abrem o app de verdade
+docs/             O guia rápido para quem vai usar (guia.html) e os prints das telas
 ```
 
-Três ideias sustentam o resto:
+Algumas ideias sustentam o resto:
 
 - **As telas não sabem de onde vêm os dados.** Elas só conhecem o contrato em
-  `src/shared/api.ts`. No protótipo quem responde são os dados de exemplo; no
+  `src/shared/contracts/api.ts`. No protótipo quem responde são os dados de exemplo; no
   app instalado, o motor que guarda os dados em arquivo; no navegador com
   `?dados=locais`, o mesmo motor guardando em memória (é assim que as telas do
   app de verdade são testadas).
-- **As telas só oferecem o que funciona.** `rules/features.ts` diz o que dá
+- **As telas só oferecem o que funciona.** `domain/connections/features.ts` diz o que dá
   para fazer com o que está conectado e com o que esta versão já sabe fazer; o
   resto simplesmente não aparece.
 - **O motor do app não vê segredos.** Azure, repositórios e IA chegam a ele como
-  serviços (`engine/services.ts`): os de verdade moram em `src/main/connect/`,
+  serviços (`application/ports.ts`): os de verdade moram em `src/main/adapters/`,
   ao lado dos tokens; o protótipo e os testes usam imitações que se comportam
-  igual (`sample/fake-services.ts`, `tests/fixtures/`).
-- **As regras não dependem de tela.** O que decide se uma tarefa pode subir, ou
-  o que merece atenção, está em `src/shared/rules/` e é testado sozinho.
+  igual (`adapters/sample/fake-services.ts`, `tests/fixtures/`).
+- **As regras não dependem de tela nem de rede.** O que decide se uma tarefa pode subir, ou
+  o que merece atenção, está em `src/shared/domain/` e é testado sozinho.
 - **Os textos ficam juntos.** Para mudar uma palavra do app, o lugar é
-  `src/shared/textos.ts`.
+  `src/shared/presentation/textos.ts`.
 
 ## Notas técnicas
 
@@ -1210,8 +1211,8 @@ Três ideias sustentam o resto:
   `resources/voz/teste.wav`), um motor de mentira e, no GitHub, o modelo
   minúsculo do Whisper (`scripts/voz-modelo-teste.mjs`).
 - **A Conversa é regra antes de IA.** As perguntas, o "sim" e o "não" saem de
-  `src/shared/rules/conversation.ts`; o que muda, e como desfazer, de
-  `src/shared/state/conversation.ts`, com as mesmas funções do resto do app. O
+  `src/shared/domain/checkin/conversation.ts`; o que muda, e como desfazer, de
+  `src/shared/domain/checkin/conversation-state.ts`, com as mesmas funções do resto do app. O
   Copilot só escolhe numa lista fechada (`CONVERSATION_SCHEMA`, numa sessão sem
   ferramentas), e cada item passa de novo pelas regras (`planUpdate`) antes de
   valer. A Conversa vive só na memória do motor: nunca vai para o arquivo de

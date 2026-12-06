@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { NotAvailableError, createEngine } from '@shared/engine/engine';
-import type { Engine, Store } from '@shared/engine/engine';
-import { createMemoryStore } from '@shared/engine/memory';
-import type { MemoryStore } from '@shared/engine/memory';
-import { DEFAULT_SETTINGS, STATE_VERSION, emptyState, migrate, toPersisted, toSnapshot } from '@shared/engine/persisted';
-import { NO_FEATURES } from '@shared/rules/features';
-import { imagesInUse } from '@shared/rules/images';
-import { buildSampleSnapshot } from '@shared/sample/snapshot';
+import { NotAvailableError, createEngine } from '@shared/application/engine';
+import type { Engine, Store } from '@shared/application/engine';
+import { createMemoryStore } from '@shared/application/memory-store';
+import type { MemoryStore } from '@shared/application/memory-store';
+import { DEFAULT_SETTINGS, STATE_VERSION, emptyState, migrate, toPersisted, toSnapshot } from '@shared/application/persisted';
+import { NO_FEATURES } from '@shared/domain/connections/features';
+import { imagesInUse } from '@shared/domain/tasks/images';
+import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 
 const NOW = new Date(2026, 10, 25, 9, 30);
 

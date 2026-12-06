@@ -1,8 +1,8 @@
 import { Clock, ListChecks, LoaderCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { InboxItem } from '@shared/domain';
-import { timeAgo } from '@shared/format/dates';
-import { suggestTitle } from '@shared/rules/request';
+import type { InboxItem } from '@shared/domain/model';
+import { timeAgo } from '@shared/presentation/format/dates';
+import { suggestTitle } from '@shared/domain/tasks/request';
 import { SOURCE_ICON } from '@/components/capture';
 import { Avatar, Button, Panel, Tag, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';

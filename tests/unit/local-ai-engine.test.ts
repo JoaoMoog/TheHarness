@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { Snapshot } from '../../src/shared/api';
-import type { BrainNote, LocalAiChoice, LocalAiModel, LocalAiPurpose, LocalAiTest } from '../../src/shared/domain';
-import { createMemoryBrainStore } from '../../src/shared/engine/brain-store';
-import { createEngine } from '../../src/shared/engine/engine';
-import { createMemoryStore } from '../../src/shared/engine/memory';
-import { emptyState, toSnapshot } from '../../src/shared/engine/persisted';
-import { localAiActions } from '../../src/shared/engine/local-ai';
-import { meaningFor } from '../../src/shared/engine/meaning';
-import type { LocalAiService, VoiceService } from '../../src/shared/engine/services';
+import type { Snapshot } from '../../src/shared/contracts/api';
+import type { BrainNote, LocalAiChoice, LocalAiModel, LocalAiPurpose, LocalAiTest } from '../../src/shared/domain/model';
+import { createMemoryBrainStore } from '../../src/shared/application/brain/brain-store';
+import { createEngine } from '../../src/shared/application/engine';
+import { createMemoryStore } from '../../src/shared/application/memory-store';
+import { emptyState, toSnapshot } from '../../src/shared/application/persisted';
+import { localAiActions } from '../../src/shared/application/ai/local-ai';
+import { meaningFor } from '../../src/shared/application/brain/meaning';
+import type { LocalAiService, VoiceService } from '../../src/shared/application/ports';
 
 /**
  * A IA local como as telas a veem, com um serviço de mentira no lugar do

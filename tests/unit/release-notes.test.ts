@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { plainReleaseNotes, readReleaseNotesAnswer } from '@shared/rules/release-notes';
+import { plainReleaseNotes, readReleaseNotesAnswer } from '@shared/domain/delivery/release-notes';
 
 const INPUT = {
   name: 'release/2026-12-05-1400',

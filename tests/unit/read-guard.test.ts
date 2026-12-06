@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { readGuard } from '../../src/main/connect/read-guard';
+import { readGuard } from '../../src/main/adapters/ai/read-guard';
 
 /**
  * A IA pode ler dentro dos repositórios da tarefa e nada mais. Pastas e links

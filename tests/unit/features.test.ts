@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { Connection } from '@shared/domain';
-import { emptyState, toSnapshot } from '@shared/engine/persisted';
-import { ALL_FEATURES, IMPLEMENTED, NO_FEATURES, boardStages, featuresOf, isScreenAvailable } from '@shared/rules/features';
-import type { FeatureId } from '@shared/rules/features';
-import { buildSampleSnapshot } from '@shared/sample/snapshot';
+import type { Connection } from '@shared/domain/model';
+import { emptyState, toSnapshot } from '@shared/application/persisted';
+import { ALL_FEATURES, IMPLEMENTED, NO_FEATURES, boardStages, featuresOf, isScreenAvailable } from '@shared/domain/connections/features';
+import type { FeatureId } from '@shared/domain/connections/features';
+import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 
 const everything = Object.fromEntries(Object.keys(NO_FEATURES).map((id) => [id, true])) as Record<FeatureId, boolean>;
 const connected = (...ids: Connection['id'][]): Connection[] => ids.map((id) => ({ id, status: 'connected', detail: '' }));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readReviewAnswer, reviewComment, reviewHolds, reviewModeOf, trimDiff } from '@shared/rules/pr-review';
+import { readReviewAnswer, reviewComment, reviewHolds, reviewModeOf, trimDiff } from '@shared/domain/review/pr-review';
 
 describe('a revisão da IA antes de subir', () => {
   it('lê a resposta conferindo repositórios, caminhos e segredos, e nunca é mais branda que os achados', () => {

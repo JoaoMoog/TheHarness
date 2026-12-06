@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ConnectionStep } from '@shared/domain';
-import { ConnectError } from '@shared/engine/services';
-import { createAzureService } from '../../src/main/connect/azure';
-import { AZURE_DEVOPS_CLIENT_ID, AZURE_DEVOPS_SCOPE, createEntraLogin, entraProblem } from '../../src/main/connect/entra';
-import { createHttp } from '../../src/main/connect/http';
+import type { ConnectionStep } from '@shared/domain/model';
+import { ConnectError } from '@shared/application/ports';
+import { createAzureService } from '../../src/main/adapters/azure-devops/azure';
+import { AZURE_DEVOPS_CLIENT_ID, AZURE_DEVOPS_SCOPE, createEntraLogin, entraProblem } from '../../src/main/adapters/azure-devops/entra';
+import { createHttp } from '../../src/main/adapters/http';
 // @ts-expect-error: um substituto em JavaScript puro, compartilhado com os testes do app de verdade.
 import { FAKE_ACCOUNT, FAKE_TENANT, startFakeAzure } from '../fixtures/fake-azure.mjs';
 

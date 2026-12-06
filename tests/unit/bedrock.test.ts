@@ -2,12 +2,12 @@ import { mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from 'node:fs/
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { ConnectionStep } from '@shared/domain';
-import { ConnectError, PrevalidationError } from '@shared/engine/services';
-import type { OrganizeInput, PrevalidationInput } from '@shared/engine/services';
-import { bedrockProblem, createBedrockService, creditsOf, methodOf, modelName } from '../../src/main/connect/bedrock';
-import type { BedrockSettings, MessageLike, MessagesLike } from '../../src/main/connect/bedrock';
-import { createCodeTools, globToRegExp } from '../../src/main/connect/code-tools';
+import type { ConnectionStep } from '@shared/domain/model';
+import { ConnectError, PrevalidationError } from '@shared/application/ports';
+import type { OrganizeInput, PrevalidationInput } from '@shared/application/ports';
+import { bedrockProblem, createBedrockService, creditsOf, methodOf, modelName } from '../../src/main/adapters/ai/bedrock';
+import type { BedrockSettings, MessageLike, MessagesLike } from '../../src/main/adapters/ai/bedrock';
+import { createCodeTools, globToRegExp } from '../../src/main/adapters/ai/code-tools';
 
 const SETTINGS: BedrockSettings = { region: 'us-east-1', model: 'anthropic.claude-opus-5-5', profile: 'empresa-dev' };
 

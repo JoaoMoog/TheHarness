@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { Snapshot } from '@shared/api';
-import { buildSampleSnapshot } from '@shared/sample/snapshot';
-import * as change from '@shared/state/transitions';
-import type { ChangeContext } from '@shared/state/transitions';
+import type { Snapshot } from '@shared/contracts/api';
+import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
+import * as change from '@shared/domain/tasks/transitions';
+import type { ChangeContext } from '@shared/domain/tasks/transitions';
 
 const NOW = new Date(2026, 10, 25, 9, 30);
 const LATER = '2026-11-25T15:00:00.000Z';

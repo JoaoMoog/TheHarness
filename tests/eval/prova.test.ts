@@ -2,12 +2,12 @@ import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { openLlama } from '../../src/main/local-ai/llama';
-import { CATALOG } from '../../src/main/local-ai/models';
-import { stemsOf } from '../../src/shared/rules/brain';
-import { PAIR_RELATIONS, PAIR_SCHEMA, PAIR_SYSTEM, cosine, documentText, pairPrompt, queryText } from '../../src/shared/rules/brain-ai';
-import type { PairRelation } from '../../src/shared/rules/brain-ai';
-import { bm25 } from '../../src/shared/rules/brain-search';
+import { openLlama } from '../../src/main/workers/local-ai/llama';
+import { CATALOG } from '../../src/main/workers/local-ai/models';
+import { stemsOf } from '../../src/shared/domain/brain/brain';
+import { PAIR_RELATIONS, PAIR_SCHEMA, PAIR_SYSTEM, cosine, documentText, pairPrompt, queryText } from '../../src/shared/domain/brain/brain-ai';
+import type { PairRelation } from '../../src/shared/domain/brain/brain-ai';
+import { bm25 } from '../../src/shared/domain/brain/brain-search';
 
 /**
  * "Prova do Cérebro": os modelos de verdade da IA local contra um conjunto fixo

@@ -1,14 +1,14 @@
 import { ArrowRight, CircleCheck, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import type { EnvironmentId, Pipeline, Task } from '@shared/domain';
-import { dayAndTime, toDateTimeInputValue } from '@shared/format/dates';
-import { allChecksPassed, promotionChecks } from '@shared/rules/checks';
-import { openPendingCount } from '@shared/rules/pending';
-import type { Check } from '@shared/rules/checks';
-import { environmentReached, stageForEnvironment, stagesSkipped } from '@shared/rules/pipeline';
-import { reviewModeOf } from '@shared/rules/pr-review';
-import { variableValue } from '@shared/rules/variables';
+import type { EnvironmentId, Pipeline, Task } from '@shared/domain/model';
+import { dayAndTime, toDateTimeInputValue } from '@shared/presentation/format/dates';
+import { allChecksPassed, promotionChecks } from '@shared/domain/tasks/checks';
+import { openPendingCount } from '@shared/domain/tasks/pending';
+import type { Check } from '@shared/domain/tasks/checks';
+import { environmentReached, stageForEnvironment, stagesSkipped } from '@shared/domain/delivery/pipeline';
+import { reviewModeOf } from '@shared/domain/review/pr-review';
+import { variableValue } from '@shared/domain/connections/variables';
 import {
   Button,
   CancelButton,

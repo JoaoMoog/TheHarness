@@ -2,9 +2,9 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { SCHEDULER_VERSION_LINE, SCHEDULER_YAML, schedulerScript } from '@shared/rules/scheduler-yaml';
-import { encodePlan } from '@shared/rules/scheduler';
-import type { SchedulerPlan } from '@shared/rules/scheduler';
+import { SCHEDULER_VERSION_LINE, SCHEDULER_YAML, schedulerScript } from '@shared/domain/delivery/scheduler-yaml';
+import { encodePlan } from '@shared/domain/delivery/scheduler';
+import type { SchedulerPlan } from '@shared/domain/delivery/scheduler';
 
 /**
  * O passo "Sobe" do agendador, rodado de verdade com o Node, contra um Azure
