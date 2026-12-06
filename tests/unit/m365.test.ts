@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ConnectionStep } from '@shared/domain';
-import { ConnectError } from '@shared/engine/services';
-import type { CalendarService } from '@shared/engine/services';
-import { createM365Service, m365Problem, mayReadCalendar, meetingOf } from '../../src/main/connect/m365';
+import type { ConnectionStep } from '@shared/domain/model';
+import { ConnectError } from '@shared/application/ports';
+import type { CalendarService } from '@shared/application/ports';
+import { createM365Service, m365Problem, mayReadCalendar, meetingOf } from '../../src/main/adapters/microsoft365/m365';
 // @ts-expect-error: um substituto em JavaScript puro.
 import { FAKE_CLIENT_ID, FAKE_M365_ACCOUNT, FAKE_USER_CODE, graphEvent, startFakeM365 } from '../fixtures/fake-m365.mjs';
 

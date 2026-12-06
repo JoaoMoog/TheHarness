@@ -1,4 +1,4 @@
-// Um processo da IA local de mentira (src/main/local-ai/worker.ts), para os
+// Um processo da IA local de mentira (src/main/workers/local-ai/worker.ts), para os
 // testes do cliente: aberto com child_process.fork, ele fala o mesmo protocolo
 // pelo canal de IPC. O que ele faz depende do que é pedido:
 //   - FAKE_LOCAL_AI_SILENT=1: nunca responde ao hello;

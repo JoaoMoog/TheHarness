@@ -1,0 +1,422 @@
+import type { HarnessApi, Snapshot } from '../../contracts/api';
+import type { FixBranch, FixProblem, FixWork, PrevalidationProblem, RepositoryDef, Reproduction, SystemDef, Task } from '../../domain/model';
+import { modelFor } from '../../domain/ai/ai-provider';
+import { fixBranchName, fixTitle } from '../../domain/ai/agents';
+import { latestFailureOf } from '../../domain/delivery/build-failure';
+import { noteLabel, pickNotes, systemSummary } from '../../domain/brain/brain-search';
+import { variableValue } from '../../domain/connections/variables';
+import { changeTask } from '../../domain/connections/connected-state';
+import type { ChangeContext } from '../../domain/tasks/transitions';
+import { t } from '../../presentation/textos';
+import { aiOf } from './ai';
+import { ConnectError, FixError, NotAvailableError, PrevalidationError, isAbort } from '../ports';
+import type { AiService, PriorReading, Services } from '../ports';
+
+/**
+ * Os dois agentes de uma tarefa, depois da pré-validação:
+ *
+ * - "Validar com IA" segue o cenário pelo código, só lendo, e diz se ele
+ *   acontece, onde e como ver acontecer.
+ * - "Pode iniciar" prepara uma branch fix/<card>-<data> a partir da base de
+ *   cada repositório, numa pasta à parte (o clone da pessoa fica como está),
+ *   deixa a IA corrigir ali, grava, envia e abre o pull request ligado ao card.
+ *   A pessoa revisa e aprova: nada é aprovado ou juntado pelo app.
+ *
+ * Como a pré-validação: o trabalho mostra em que pé está, pode ser parado, e
+ * nunca sobrescreve algo mais novo.
+ */
+
+export interface AgentsHost {
+  read(): Snapshot;
+  write(next: Snapshot): void;
+  context(): ChangeContext;
+  services: Services;
+  /** De quanto em quanto tempo o que a IA está fazendo é escrito no retrato. */
+  progressEveryMs?: number;
+  /** Quanto tempo cada agente pode levar antes de ser parado. */
+  timeoutMs?: { reproduction?: number; fix?: number };
+}
+
+export type AgentActions = Pick<HarnessApi, 'validateWithAi' | 'startFix' | 'stopAgentWork'> & {
+  /** Começa "Validar com IA"; resolve quando o trabalho termina, de qualquer jeito que termine. */
+  beginReproduction(taskId: string): { done: Promise<void> };
+  /** Começa "Pode iniciar"; resolve quando o trabalho termina. */
+  beginFix(taskId: string): { done: Promise<void> };
+  dispose(): void;
+};
+
+type Work = 'reproduction' | 'fix';
+
+const PROGRESS_EVERY_MS = 700;
+const REPRODUCTION_TIMEOUT_MS = 8 * 60_000;
+const FIX_TIMEOUT_MS = 20 * 60_000;
+const DEFAULT_CREDITS = 50;
+/** Corrigir lê e muda bem mais: o teto é o da pré-validação vezes isto. */
+const FIX_CREDITS_FACTOR = 3;
+
+export function agentActions(host: AgentsHost): AgentActions {
+  const { read, write, services } = host;
+  const progressEveryMs = host.progressEveryMs ?? PROGRESS_EVERY_MS;
+  const runs = new Map<string, { runId: string; controller: AbortController }>();
+  let disposed = false;
+  const key = (taskId: string, work: Work): string => `${taskId}:${work}`;
+
+  /** A tarefa, o sistema dela e o código que a IA pode ler. */
+  function scope(snapshot: Snapshot, taskId: string): { task: Task; system?: SystemDef; repositories: RepositoryDef[] } {
+    const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
+    if (!task) throw new Error(`Unknown task "${taskId}".`);
+    const system = snapshot.systems.find((candidate) => candidate.id === task.systemId);
+    const repositories = system
+      ? snapshot.repositories.filter((repository) => system.repositoryIds.includes(repository.id) && repository.localPath)
+      : [];
+    return { task, system, repositories };
+  }
+
+  /** O que a IA leva sobre a tarefa: o pedido, as pendências, o que o Cérebro sabe e o que a pré-validação já achou. */
+  function briefing(snapshot: Snapshot, task: Task, system: SystemDef, repositories: readonly RepositoryDef[]) {
+    const followUps = snapshot.pending.filter((item) => item.taskId === task.id).map((item) => item.text);
+    const text = [task.title, task.summary, ...task.acceptance, ...followUps].join('\n');
+    const summary = systemSummary(snapshot.brain, system.id);
+    const inSummary = new Set(summary.map((note) => note.id));
+    const matching = pickNotes(snapshot.brain, { systemId: system.id, repositoryIds: repositories.map((repository) => repository.id), text, exclude: inSummary });
+    const prevalidation = task.prevalidation;
+    const prior: PriorReading | undefined =
+      prevalidation && (prevalidation.status === 'done' || prevalidation.status === 'stale')
+        ? {
+            understanding: prevalidation.understanding,
+            findings: prevalidation.findings.map(({ section, text: said, repository, path }) => ({ section, text: said, repository, path })),
+          }
+        : undefined;
+    return {
+      task: { title: task.title, summary: task.summary, acceptance: task.acceptance, requestedBy: task.requestedBy, followUps },
+      systemName: system.name,
+      notes: [...summary, ...matching].map((note) => ({ id: note.id, text: note.text, label: noteLabel(note), ...(inSummary.has(note.id) ? { summary: true } : {}) })),
+      ...(prior ? { prevalidation: prior } : {}),
+      model: modelFor(snapshot),
+    };
+  }
+
+  const creditsOf = (snapshot: Snapshot): number => Number(variableValue(snapshot.variables, 'COPILOT_LIMITE_CREDITOS')) || DEFAULT_CREDITS;
+
+  /** O que a IA gastou conta, terminando bem ou não. */
+  function spend(credits: number): void {
+    if (credits <= 0) return;
+    const now = read();
+    write({ ...now, aiUsage: { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(credits) } });
+  }
+
+  /** Por que a leitura parou, nas palavras da pré-validação. */
+  function readingProblem(error: unknown, timedOut: boolean): PrevalidationProblem {
+    if (timedOut) return 'timeout';
+    if (error instanceof PrevalidationError) return error.kind;
+    if (error instanceof ConnectError && error.kind === 'copilot-policy') return 'policy';
+    if (error instanceof ConnectError && error.kind === 'offline') return 'offline';
+    return 'unexpected';
+  }
+
+  function track(taskId: string, work: Work, runId: string, timeoutMs: number): { controller: AbortController; timedOut: () => boolean; end: () => void } {
+    runs.get(key(taskId, work))?.controller.abort();
+    const controller = new AbortController();
+    runs.set(key(taskId, work), { runId, controller });
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+    return {
+      controller,
+      timedOut: () => timedOut,
+      end: () => {
+        clearTimeout(timer);
+        if (runs.get(key(taskId, work))?.runId === runId) runs.delete(key(taskId, work));
+      },
+    };
+  }
+
+  /** Um "a cada tanto" para o progresso: a tela não precisa de cada arquivo. */
+  function every(change: (text: string) => void): (text: string) => void {
+    let last = 0;
+    return (text) => {
+      const at = Date.now();
+      if (at - last < progressEveryMs) return;
+      last = at;
+      change(text);
+    };
+  }
+
+  function needAi(snapshot: Snapshot, what: 'reproduce' | 'fix'): AiService {
+    const ai = aiOf(services, snapshot)?.service;
+    if (!ai) throw new NotAvailableError(what === 'reproduce' ? 'validateWithAi' : 'startFix');
+    if (!ai[what]) throw new NotAvailableError(what === 'reproduce' ? 'validateWithAi' : 'startFix');
+    return ai;
+  }
+
+  /* ------------------------------------------------------- Validar com IA */
+
+  function changeReproduction(snapshot: Snapshot, taskId: string, runId: string, change: (run: Reproduction, task: Task) => Task): Snapshot {
+    return changeTask(snapshot, taskId, (task) => (task.reproduction?.runId === runId ? change(task.reproduction, task) : task));
+  }
+
+  function beginReproduction(taskId: string): { done: Promise<void> } {
+    const snapshot = read();
+    const ai = needAi(snapshot, 'reproduce');
+    const { task, system, repositories } = scope(snapshot, taskId);
+    const context = host.context();
+    const runId = context.newId('rp');
+    write(changeTask(read(), taskId, (current) => ({ ...current, reproduction: { runId, status: 'running', startedAt: context.now, progress: t.agentWork.starting } })));
+    const refuse = (problem: PrevalidationProblem): void =>
+      write(
+        changeReproduction(read(), taskId, runId, (run, current) => ({
+          ...current,
+          reproduction: { ...run, status: 'failed', progress: undefined, finishedAt: host.context().now, problem },
+        })),
+      );
+    if (!system?.aiAllowed) {
+      refuse('not-allowed');
+      return { done: Promise.resolve() };
+    }
+    if (repositories.length === 0) {
+      refuse('no-code');
+      return { done: Promise.resolve() };
+    }
+
+    const run = track(taskId, 'reproduction', runId, host.timeoutMs?.reproduction ?? REPRODUCTION_TIMEOUT_MS);
+    const progress = every((text) =>
+      write(changeReproduction(read(), taskId, runId, (current, task) => (current.status === 'running' ? { ...task, reproduction: { ...current, progress: text } } : task))),
+    );
+    const done = ai.reproduce!(
+      {
+        ...briefing(snapshot, task, system, repositories),
+        repositories: repositories.map((repository) => ({ name: repository.name, path: repository.localPath, branch: repository.localBranch })),
+        maxCredits: creditsOf(snapshot),
+      },
+      progress,
+      run.controller.signal,
+    )
+      .then((answer) => {
+        if (run.controller.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+        const now = host.context().now;
+        write(
+          changeReproduction(read(), taskId, runId, (current, latest) => ({
+            ...latest,
+            history: [{ at: now, text: t.agentWork.history.reproduced[answer.verdict] }, ...latest.history],
+            reproduction: {
+              ...current,
+              status: 'done',
+              progress: undefined,
+              finishedAt: now,
+              verdict: answer.verdict,
+              explanation: answer.explanation,
+              steps: answer.steps,
+              where: answer.where,
+              credits: answer.credits,
+              model: answer.model,
+            },
+          })),
+        );
+        spend(answer.credits);
+      })
+      .catch((error: unknown) => {
+        if (error instanceof PrevalidationError) spend(error.credits);
+        if (!run.timedOut() && (run.controller.signal.aborted || isAbort(error))) {
+          write(
+            changeReproduction(read(), taskId, runId, (current, latest) => ({
+              ...latest,
+              reproduction: { ...current, status: disposed ? 'interrupted' : 'cancelled', progress: undefined, finishedAt: host.context().now },
+            })),
+          );
+          return;
+        }
+        refuse(readingProblem(error, run.timedOut()));
+      })
+      .finally(run.end);
+    return { done };
+  }
+
+  /* --------------------------------------------------------- Pode iniciar */
+
+  function changeFix(snapshot: Snapshot, taskId: string, runId: string, change: (run: FixWork, task: Task) => Task): Snapshot {
+    return changeTask(snapshot, taskId, (task) => (task.fix?.runId === runId ? change(task.fix, task) : task));
+  }
+
+  /** Os repositórios que a correção deve mudar: os que a pré-validação e a validação citam, ou todos os do sistema. */
+  function fixTargets(task: Task, repositories: readonly RepositoryDef[]): RepositoryDef[] {
+    const named = new Set(
+      [...(task.prevalidation?.findings ?? []).map((finding) => finding.repository), ...(task.reproduction?.where ?? []).map((point) => point.repository)].filter(
+        (name): name is string => Boolean(name),
+      ),
+    );
+    const cited = repositories.filter((repository) => named.has(repository.name));
+    return cited.length > 0 ? cited : [...repositories];
+  }
+
+  function beginFix(taskId: string): { done: Promise<void> } {
+    const snapshot = read();
+    const ai = needAi(snapshot, 'fix');
+    const repos = services.repos;
+    if (!repos?.prepareFix || !repos.publishFix) throw new NotAvailableError('startFix');
+    const prepareFix = repos.prepareFix.bind(repos);
+    const publishFix = repos.publishFix.bind(repos);
+    const { task, system, repositories } = scope(snapshot, taskId);
+    const context = host.context();
+    const runId = context.newId('fx');
+    const branch = fixBranchName(task, new Date(context.now));
+    write(
+      changeTask(read(), taskId, (current) => ({ ...current, fix: { runId, status: 'running', startedAt: context.now, progress: t.agentWork.preparing, branches: [] } })),
+    );
+    const fail = (problem: FixProblem, extra: Partial<FixWork> = {}): void =>
+      write(
+        changeFix(read(), taskId, runId, (run, current) => ({
+          ...current,
+          history: [{ at: host.context().now, text: t.agentWork.history.fixFailed }, ...current.history],
+          fix: { ...run, ...extra, status: 'failed', progress: undefined, finishedAt: host.context().now, problem },
+        })),
+      );
+    if (!system?.aiAllowed) {
+      fail('not-allowed');
+      return { done: Promise.resolve() };
+    }
+    if (repositories.length === 0) {
+      fail('no-code');
+      return { done: Promise.resolve() };
+    }
+
+    const targets = fixTargets(task, repositories);
+    const run = track(taskId, 'fix', runId, host.timeoutMs?.fix ?? FIX_TIMEOUT_MS);
+    const signal = run.controller.signal;
+    const progress = every((text) =>
+      write(changeFix(read(), taskId, runId, (current, latest) => (current.status === 'running' ? { ...latest, fix: { ...current, progress: text } } : latest))),
+    );
+    // A pipeline da tarefa quebrou e a IA já explicou: a correção começa pelo que o log diz.
+    const failed = latestFailureOf(snapshot.runs, taskId);
+    const buildFailure = failed?.failure?.log
+      ? {
+          pipeline: snapshot.pipelines.find((pipeline) => pipeline.id === failed.pipelineId)?.name ?? failed.pipelineId,
+          ...(failed.failure.step ? { step: failed.failure.step } : {}),
+          ...(failed.failure.summary ? { summary: failed.failure.summary } : {}),
+          log: failed.failure.log,
+        }
+      : undefined;
+    const reproduction =
+      task.reproduction?.status === 'done' && task.reproduction.verdict && task.reproduction.explanation
+        ? { verdict: task.reproduction.verdict, explanation: task.reproduction.explanation, where: task.reproduction.where ?? [] }
+        : undefined;
+
+    const done = (async () => {
+      // A branch de cada repositório, numa pasta à parte, a partir da base como está no servidor.
+      const prepared: Array<{ repository: RepositoryDef; worktree: string; branch: FixBranch }> = [];
+      for (const repository of targets) {
+        const base = repository.baseBranch;
+        const target = repository.environmentBranches.dev || base;
+        const { worktree } = await prepareFix({ path: repository.localPath, base, branch, signal });
+        prepared.push({ repository, worktree, branch: { repository: repository.name, branch, base: target, changedFiles: [] } });
+      }
+      write(changeFix(read(), taskId, runId, (current, latest) => ({ ...latest, fix: { ...current, progress: t.agentWork.fixing, branches: prepared.map((each) => each.branch) } })));
+
+      const answer = await ai.fix!(
+        {
+          ...briefing(read(), task, system, targets),
+          repositories: prepared.map((each) => ({ name: each.repository.name, path: each.worktree, branch })),
+          ...(reproduction ? { reproduction } : {}),
+          ...(buildFailure ? { buildFailure } : {}),
+          maxCredits: creditsOf(snapshot) * FIX_CREDITS_FACTOR,
+        },
+        progress,
+        signal,
+      );
+      if (signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+      spend(answer.credits);
+      const told = { summary: answer.summary, check: answer.check, credits: answer.credits, model: answer.model };
+
+      // Grava e envia só o que mudou; um repositório sem mudança fica de fora.
+      write(changeFix(read(), taskId, runId, (current, latest) => ({ ...latest, fix: { ...current, ...told, progress: t.agentWork.sending } })));
+      const message = `${fixTitle(task)}\n\n${answer.summary}`;
+      const sent: Array<{ repository: RepositoryDef; branch: FixBranch }> = [];
+      for (const each of prepared) {
+        const { changedFiles } = await publishFix({ worktree: each.worktree, branch, message, signal });
+        if (changedFiles.length > 0) sent.push({ repository: each.repository, branch: { ...each.branch, changedFiles } });
+      }
+      if (sent.length === 0) {
+        fail('no-changes', { ...told, branches: [] });
+        return;
+      }
+
+      // O pull request de cada um, ligado ao card. A pessoa revisa e aprova no Azure.
+      const org = variableValue(read().variables, 'AZURE_DEVOPS_ORG');
+      const createPullRequest = services.azure?.createPullRequest?.bind(services.azure);
+      let prProblem: string | undefined;
+      if (org && createPullRequest) {
+        const description = [answer.summary, ...(answer.check.length > 0 ? ['', t.agentWork.prCheck, ...answer.check.map((line) => `- ${line}`)] : []), '', t.agentWork.prFooter].join('\n');
+        for (const each of sent) {
+          try {
+            each.branch.pullRequest = await createPullRequest(org, each.repository.azureProject, each.repository.name, {
+              source: branch,
+              target: each.branch.base,
+              title: fixTitle(task),
+              description,
+              ...(task.cardId ? { workItemId: task.cardId } : {}),
+            });
+          } catch (error) {
+            prProblem = String((error as Error)?.message ?? error).slice(0, 300);
+          }
+        }
+      }
+
+      const now = host.context().now;
+      const branches = sent.map((each) => each.branch);
+      write(
+        changeFix(read(), taskId, runId, (current, latest) => ({
+          ...latest,
+          // A branch da correção vira a branch da tarefa nesses repositórios: o resto do app (promoção, subida) a segue.
+          repositories: [
+            ...latest.repositories.filter((entry) => !sent.some((each) => each.repository.id === entry.repositoryId)),
+            ...sent.map((each) => ({ repositoryId: each.repository.id, branch, unsentChanges: 0, changedFiles: each.branch.changedFiles.length })),
+          ],
+          history: [{ at: now, text: t.agentWork.history.fixed(branch) }, ...latest.history],
+          fix: {
+            ...current,
+            ...told,
+            branches,
+            progress: undefined,
+            finishedAt: now,
+            ...(prProblem ? { status: 'failed', problem: 'pr-failed', detail: prProblem } : { status: 'done' }),
+          },
+        })),
+      );
+    })()
+      .catch((error: unknown) => {
+        if (error instanceof PrevalidationError) spend(error.credits);
+        if (!run.timedOut() && (signal.aborted || isAbort(error))) {
+          write(
+            changeFix(read(), taskId, runId, (current, latest) => ({
+              ...latest,
+              fix: { ...current, status: disposed ? 'interrupted' : 'cancelled', progress: undefined, finishedAt: host.context().now },
+            })),
+          );
+          return;
+        }
+        if (error instanceof FixError) return fail(error.kind, error.detail ? { detail: error.detail } : {});
+        fail(readingProblem(error, run.timedOut()));
+      })
+      .finally(run.end);
+    return { done };
+  }
+
+  return {
+    beginReproduction,
+    beginFix,
+    async validateWithAi(taskId) {
+      beginReproduction(taskId);
+    },
+    async startFix(taskId) {
+      beginFix(taskId);
+    },
+    async stopAgentWork(taskId, work) {
+      runs.get(key(taskId, work))?.controller.abort();
+    },
+    dispose() {
+      disposed = true;
+      for (const { controller } of runs.values()) controller.abort();
+    },
+  };
+}

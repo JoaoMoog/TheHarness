@@ -1,16 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Snapshot } from '@shared/api';
-import type { BrainEvent, BrainNote } from '@shared/domain';
-import { createMemoryBrainStore } from '@shared/engine/brain-store';
-import { createEngine } from '@shared/engine/engine';
-import { createMemoryStore } from '@shared/engine/memory';
-import { emptyState, statsOf, toSnapshot } from '@shared/engine/persisted';
-import type { LocalAiService } from '@shared/engine/services';
-import { faithful, pairPrompt, pairsToCheck, readPairAnswer } from '@shared/rules/brain-ai';
-import type { PairToCheck, PairVerdict } from '@shared/rules/brain-ai';
-import { fileOf } from '@shared/rules/brain-file';
-import { applyPairVerdict, canUndo, forgetWords, resolveReview, tendNotes, undoBrain } from '@shared/state/brain';
-import { mayThink, tendWhenIdle } from '../../src/main/brain';
+import type { Snapshot } from '@shared/contracts/api';
+import type { BrainEvent, BrainNote } from '@shared/domain/model';
+import { createMemoryBrainStore } from '@shared/application/brain/brain-store';
+import { createEngine } from '@shared/application/engine';
+import { createMemoryStore } from '@shared/application/memory-store';
+import { emptyState, statsOf, toSnapshot } from '@shared/application/persisted';
+import type { LocalAiService } from '@shared/application/ports';
+import { faithful, pairPrompt, pairsToCheck, readPairAnswer } from '@shared/domain/brain/brain-ai';
+import type { PairToCheck, PairVerdict } from '@shared/domain/brain/brain-ai';
+import { fileOf } from '@shared/domain/brain/brain-file';
+import { applyPairVerdict, canUndo, forgetWords, resolveReview, tendNotes, undoBrain } from '@shared/domain/brain/brain-state';
+import { mayThink, tendWhenIdle } from '../../src/main/jobs/brain';
 
 vi.mock('electron', () => ({ powerMonitor: { getSystemIdleTime: () => 0, isOnBatteryPower: () => false } }));
 

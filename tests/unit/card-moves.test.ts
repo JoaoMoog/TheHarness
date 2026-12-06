@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Snapshot } from '@shared/api';
-import { promotionActions } from '@shared/engine/promotion';
-import type { Services } from '@shared/engine/services';
-import { homologationStateFor, releaseEvidenceText } from '@shared/rules/cards';
-import { createFakeServices } from '@shared/sample/fake-services';
-import { buildSampleSnapshot } from '@shared/sample/snapshot';
+import type { Snapshot } from '@shared/contracts/api';
+import { promotionActions } from '@shared/application/delivery/promotion';
+import type { Services } from '@shared/application/ports';
+import { homologationStateFor, releaseEvidenceText } from '@shared/domain/tasks/cards';
+import { createFakeServices } from '@shared/adapters/sample/fake-services';
+import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 
 const NOW = new Date(2026, 10, 25, 9, 30);
 

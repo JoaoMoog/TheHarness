@@ -1,11 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import type { FocusSeed } from '@shared/rules/notice';
+import type { FocusSeed } from '@shared/domain/tasks/notice';
 import type { ReactNode } from 'react';
-import type { HarnessApi, Snapshot, StartTaskResult } from '@shared/api';
-import { taskBranchName } from '@shared/rules/naming';
-import type { CapturedImage, EnvironmentId, Task } from '@shared/domain';
-import type { Features } from '@shared/rules/features';
-import { t } from '@shared/textos';
+import type { HarnessApi, Snapshot, StartTaskResult } from '@shared/contracts/api';
+import { taskBranchName } from '@shared/domain/tasks/naming';
+import type { CapturedImage, EnvironmentId, Task } from '@shared/domain/model';
+import type { Features } from '@shared/domain/connections/features';
+import { t } from '@shared/presentation/textos';
 import { navigate } from '@/lib/router';
 
 /** A única camada que pode estar aberta de cada vez, e do que ela trata. */
@@ -32,7 +32,7 @@ export interface Toast {
 interface AppState {
   api: HarnessApi;
   snapshot: Snapshot;
-  /** O que o app consegue fazer agora; veja `rules/features`. */
+  /** O que o app consegue fazer agora; veja `domain/connections/features`. */
   features: Features;
   /** Atualizado a cada minuto, para o "há 5 min" não ficar velho. */
   now: Date;

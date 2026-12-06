@@ -3,7 +3,7 @@ name: modelos
 # Uma cópia conferida dos arquivos de modelo da IA local, publicada como release
 # deste repositório, para as redes onde o huggingface.co é bloqueado (a do banco
 # entre elas). Os arquivos, as revisões e as impressões digitais vêm de
-# src/main/local-ai/modelos.json; scripts/modelos-release.mjs baixa, confere e
+# src/main/workers/local-ai/modelos.json; scripts/modelos-release.mjs baixa, confere e
 # divide os arquivos (partes com menos de 2 GiB, o limite do GitHub para um
 # arquivo de release).
 #
@@ -14,7 +14,7 @@ on:
   push:
     branches: [main, 'ccr-**']
     paths:
-      - 'src/main/local-ai/modelos.json'
+      - 'src/main/workers/local-ai/modelos.json'
       - 'scripts/modelos-release.mjs'
       - 'scripts/licencas/**'
       - '.github/workflows/modelos.yml'

@@ -1,11 +1,11 @@
 import { Check, Clock, Copy, RefreshCw, Sparkles, Undo2, X } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import type { Snapshot } from '@shared/api';
-import type { CardDraft, Finding, FindingSection, Prevalidation, Task } from '@shared/domain';
-import { timeAgo } from '@shared/format/dates';
-import { taskRoute } from '@shared/routes';
-import { variableValue } from '@shared/rules/variables';
+import type { Snapshot } from '@shared/contracts/api';
+import type { CardDraft, Finding, FindingSection, Prevalidation, Task } from '@shared/domain/model';
+import { timeAgo } from '@shared/presentation/format/dates';
+import { taskRoute } from '@shared/contracts/routes';
+import { variableValue } from '@shared/domain/connections/variables';
 import { Button, Disclosure, Panel, PanelHeader, Pill, Tag, TextArea, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';

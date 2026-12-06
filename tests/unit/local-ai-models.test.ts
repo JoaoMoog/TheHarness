@@ -3,8 +3,8 @@ import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CATALOG, importModelFiles, modelHere, removeModels } from '../../src/main/local-ai/models';
-import type { ModelCatalog, ModelPin } from '../../src/main/local-ai/models';
+import { CATALOG, importModelFiles, modelHere, removeModels } from '../../src/main/workers/local-ai/models';
+import type { ModelCatalog, ModelPin } from '../../src/main/workers/local-ai/models';
 
 /**
  * Trazendo os arquivos da IA local: reconhecidos pelo conteúdo, conferidos

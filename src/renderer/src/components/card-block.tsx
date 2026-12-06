@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import type { CardPreview } from '@shared/api';
-import type { Task } from '@shared/domain';
+import type { CardPreview } from '@shared/contracts/api';
+import type { Task } from '@shared/domain/model';
 import { Button, Disclosure, Panel, PanelHeader, TextInput } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';

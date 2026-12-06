@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { BrainNoteFile } from '@shared/domain';
-import { createMemoryBrainStore } from '@shared/engine/brain-store';
-import type { BrainOutside, BrainStore } from '@shared/engine/brain-store';
-import { createEngine } from '@shared/engine/engine';
-import type { Store } from '@shared/engine/engine';
-import { createMemoryStore } from '@shared/engine/memory';
-import { STATE_VERSION, emptyState, migrate } from '@shared/engine/persisted';
+import type { BrainNoteFile } from '@shared/domain/model';
+import { createMemoryBrainStore } from '@shared/application/brain/brain-store';
+import type { BrainOutside, BrainStore } from '@shared/application/brain/brain-store';
+import { createEngine } from '@shared/application/engine';
+import type { Store } from '@shared/application/engine';
+import { createMemoryStore } from '@shared/application/memory-store';
+import { STATE_VERSION, emptyState, migrate } from '@shared/application/persisted';
 
 const NOW = new Date(2026, 10, 25, 9, 0);
 const AT = NOW.toISOString();

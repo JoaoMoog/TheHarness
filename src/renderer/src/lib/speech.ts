@@ -1,4 +1,4 @@
-import type { NeuralVoiceId } from '@shared/desktop';
+import type { NeuralVoiceId } from '@shared/contracts/desktop';
 import { t } from '@/textos';
 
 /**

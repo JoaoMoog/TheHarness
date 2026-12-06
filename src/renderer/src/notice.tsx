@@ -9,7 +9,7 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import type { NoticeState } from "@shared/desktop";
+import type { NoticeState } from "@shared/contracts/desktop";
 import { CaptureToast, NOTICE_MS, UNDO_MS } from "@/components/capture-toast";
 import { FocusToast, chime } from "@/components/focus-toast";
 

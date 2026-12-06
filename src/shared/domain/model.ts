@@ -1,0 +1,136 @@
+/**
+ * As palavras sobre as quais o app inteiro é construído. Telas, regras e o
+ * motor compartilham estes tipos, então uma mudança aqui é uma mudança em todo
+ * lugar ao mesmo tempo.
+ *
+ * Aqui fica o que é de todos (ambientes, sistemas, ajustes). O modelo de cada
+ * contexto mora na pasta dele (`domain/tasks/model.ts`, `domain/delivery/model.ts`…)
+ * e é repetido aqui, para quem precisa de mais de um contexto importar de um lugar só.
+ */
+
+export * from './tasks/model';
+export * from './checkin/model';
+export * from './ai/model';
+export * from './review/model';
+export * from './delivery/model';
+export * from './brain/model';
+export * from './connections/model';
+export * from './calendar/model';
+
+/* --------------------------------------------------------------- ambientes */
+
+export type EnvironmentId = 'dev' | 'hml' | 'prod';
+
+/** A ordem que uma mudança percorre. Nunca mude a ordem: as regras dependem dela. */
+export const ENVIRONMENT_ORDER: readonly EnvironmentId[] = ['dev', 'hml', 'prod'];
+
+/* ---------------------------------------------------------------- sistemas */
+
+/** Um repositório no computador e para onde as branches dele levam. */
+export interface RepositoryDef {
+  id: string;
+  name: string;
+  azureProject: string;
+  /** Onde ele está clonado neste computador; vazio enquanto não estiver. */
+  localPath: string;
+  /** A branch em uso lá, como foi vista da última vez. */
+  localBranch?: string;
+  /** Quando o código de lá foi trazido do servidor pela última vez (git fetch ou pull). */
+  fetchedAt?: string;
+  /** O endereço do repositório no Azure, usado para reconhecer os clones dele. */
+  remoteUrl?: string;
+  /** A branch a partir da qual a branch de uma tarefa é criada. */
+  baseBranch: string;
+  environmentBranches: Record<EnvironmentId, string>;
+}
+
+/**
+ * Um produto em que a pessoa trabalha (por exemplo, um portal de pagamentos). Os
+ * cards, o código e as pipelines dele podem estar cada um num projeto diferente do Azure.
+ */
+export interface SystemDef {
+  id: string;
+  name: string;
+  cards: { azureProject: string; board: string };
+  code: { azureProject: string };
+  pipelines: { azureProject: string };
+  repositoryIds: string[];
+  pipelineIds: string[];
+  /** Se a IA pode ler o código deste sistema. Desligado até a pessoa permitir: o contrato de um cliente pode proibir. */
+  aiAllowed: boolean;
+}
+
+/* ----------------------------------------------------------------- ajustes */
+
+/** Algo errado com o próprio app que a pessoa precisa saber. */
+export type AppProblem =
+  | { kind: 'shortcut-taken'; shortcut: 'capture' | 'pause' }
+  /** Não deu para ler o arquivo de dados; foi usada uma cópia anterior, então as últimas mudanças podem faltar. */
+  | { kind: 'data-restored' }
+  /** Não deu para ler o arquivo de dados e não havia cópia; o app começou vazio. O arquivo foi posto de lado. */
+  | { kind: 'data-unreadable' }
+  /** A gravação do arquivo de dados está falhando: o que está na tela pode não estar lá amanhã. */
+  | { kind: 'data-not-kept' }
+  /** O arquivo de dados foi escrito por uma versão mais nova do app: foi aberto só para leitura, e nada é escrito. */
+  | { kind: 'data-newer' }
+  /** O motor da IA não quis iniciar neste computador (antivírus, regras da empresa). */
+  | { kind: 'ai-blocked' }
+  /** Arquivos na pasta do segundo cérebro que o app não conseguiu ler: ficam como estão, nunca são sobrescritos. */
+  | { kind: 'brain-unreadable'; files: string[] }
+  /** Aconteceu dentro do app um erro que ninguém esperava. Ele foi anotado e o app seguiu em frente. */
+  | { kind: 'app-error' };
+
+export interface Settings {
+  /** Abre "Anotar pedido" de qualquer janela. */
+  captureShortcut: string;
+  startWithSystem: boolean;
+  maxTasksInProgress: number;
+  tasksFolder: string;
+  /** Automático: o que chega vira tarefa, pré-validada quando dá, sem clique. Desligado até a pessoa ligar. */
+  automatic: boolean;
+  /** A tarefa em que a pessoa está acompanha a branch em que ela faz checkout. */
+  followBranch: boolean;
+  /** "Onde parei" vira um comentário no card da tarefa, um por dia. */
+  cardNotes: boolean;
+  /** Um som suave quando o aviso do canto aparece. Desligado até a pessoa ligar. */
+  sound: boolean;
+  /** Pergunta onde a pessoa parou na tarefa em que está ("Fui chamado"), de qualquer janela. Nada para. */
+  pauseShortcut: string;
+  /** Quando o dia de trabalho da pessoa começa e termina, como "09:00" e "18:00". */
+  workday: { start: string; end: string };
+  /** O segundo cérebro se preenche sozinho: com o que a pessoa muda, o código que a IA lê e as tarefas terminadas. */
+  learnAlone: boolean;
+  /** O segundo cérebro também guarda fatos de trabalho das mensagens de outras pessoas, dizendo quem disse. */
+  learnFromMessages: boolean;
+  /** Quais partes da IA local podem trabalhar, depois que os arquivos delas estão neste computador. */
+  localAi: { search: boolean; gardener: boolean; voice: boolean };
+  /** A voz do Windows que lê em voz alta, pelo nome; vazio para a primeira voz em português do computador. */
+  speechVoice: string;
+  /** A Conversa: as perguntas lidas em voz alta, e a resposta enviada sozinha quando a pessoa para de falar. */
+  conversation: { readAloud: boolean; sendAlone: boolean };
+  /** Os dias em que nada sobe para produção, nem agendado. */
+  releaseFreeze: ReleaseFreeze;
+  /** O agendador no Azure DevOps: a pipeline que espera a hora marcada e sobe, sem o app aberto. */
+  releaseScheduler: ReleaseSchedulerSettings;
+}
+
+/** O congelamento de produção, nos dias de Brasília. */
+export interface ReleaseFreeze {
+  /** Dias da semana congelados: 0 é domingo, 5 é sexta. */
+  weekdays: number[];
+  /** Os últimos dias de cada mês, congelados (0 desliga). */
+  monthEndDays: number;
+  /** Datas congeladas, "AAAA-MM-DD": feriados, viradas, datas do cliente. */
+  dates: string[];
+}
+
+export interface ReleaseSchedulerSettings {
+  /** Ligado: a Subida agendada sobe pelo Azure DevOps, com o app fechado. Desligado: pelo app, que precisa estar aberto. */
+  enabled: boolean;
+  /** O projeto onde fica a pipeline "mharness-agendador"; vazio usa o projeto do primeiro repositório da Subida. */
+  project: string;
+  /** O pool de agentes do passo que sobe; vazio usa os agentes da Microsoft (ubuntu-latest). */
+  pool: string;
+  /** Quanto tempo, depois da hora, o agendador espera o pull request ser aprovado e entrar. */
+  mergeWaitMinutes: number;
+}

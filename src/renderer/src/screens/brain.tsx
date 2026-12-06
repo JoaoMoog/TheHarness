@@ -1,12 +1,12 @@
 import { Brain, FolderOpen, Pencil, Plus, RotateCcw, Search, Trash2, Undo2 } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import type { BrainEvent, BrainNote, NoteKind } from '@shared/domain';
-import { timeAgo } from '@shared/format/dates';
-import { meaningfulWords } from '@shared/rules/brain';
-import { noteLabel } from '@shared/rules/brain-search';
-import { taskRoute } from '@shared/routes';
-import { canUndo } from '@shared/state/brain';
+import type { BrainEvent, BrainNote, NoteKind } from '@shared/domain/model';
+import { timeAgo } from '@shared/presentation/format/dates';
+import { meaningfulWords } from '@shared/domain/brain/brain';
+import { noteLabel } from '@shared/domain/brain/brain-search';
+import { taskRoute } from '@shared/contracts/routes';
+import { canUndo } from '@shared/domain/brain/brain-state';
 import { Button, CancelButton, Disclosure, EmptyNote, Field, Modal, Panel, Pill, ScreenHeader, Select, Tag, TextArea, TextInput, closeDialogThen } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';

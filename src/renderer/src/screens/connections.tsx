@@ -2,11 +2,11 @@ import { CalendarDays, Cloud, Copy, Download, Folder, MessagesSquare, Plug, Refr
 import type { LucideIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { ENVIRONMENT_ORDER } from '@shared/domain';
-import type { ConnectableId, Connection, ConnectionId, ConnectionStatus, RepositoryDef, SystemDef } from '@shared/domain';
-import { timeAgo } from '@shared/format/dates';
-import { activeAi, isAiProvider } from '@shared/rules/ai-provider';
-import { variableValue } from '@shared/rules/variables';
+import { ENVIRONMENT_ORDER } from '@shared/domain/model';
+import type { ConnectableId, Connection, ConnectionId, ConnectionStatus, RepositoryDef, SystemDef } from '@shared/domain/model';
+import { timeAgo } from '@shared/presentation/format/dates';
+import { activeAi, isAiProvider } from '@shared/domain/ai/ai-provider';
+import { variableValue } from '@shared/domain/connections/variables';
 
 /** Em Administração: qual das IAs o app usa quando as duas estão conectadas. */
 const AI_CHOICE = 'IA_PROVEDOR';

@@ -1,8 +1,8 @@
 import { ClipboardPaste, Copy, Lock } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import type { Variable } from '@shared/domain';
-import { VARIABLES, VARIABLE_GROUPS, checkVariable, variableDef } from '@shared/rules/variables';
+import type { Variable } from '@shared/domain/model';
+import { VARIABLES, VARIABLE_GROUPS, checkVariable, variableDef } from '@shared/domain/connections/variables';
 import { Button, CancelButton, Field, Panel, Pill, Modal, TextArea, TextInput, closeDialogThen } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';

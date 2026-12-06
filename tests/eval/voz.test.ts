@@ -2,9 +2,9 @@ import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { voiceAddonPath } from '../../src/main/voice/addon';
-import { openWhisper } from '../../src/main/voice/whisper';
-import { SAMPLE_RATE, cleanTranscript, readWav, wordErrorRate } from '../../src/shared/rules/voice';
+import { voiceAddonPath } from '../../src/main/workers/voice/addon';
+import { openWhisper } from '../../src/main/workers/voice/whisper';
+import { SAMPLE_RATE, cleanTranscript, readWav, wordErrorRate } from '../../src/shared/domain/checkin/voice';
 
 /**
  * "Prova da voz": o modelo de voz contra 20 frases faladas em pt-BR (FLEURS,

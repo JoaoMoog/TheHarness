@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { Snapshot } from '@shared/api';
-import type { Prevalidation, Task } from '@shared/domain';
-import { DEFAULT_SETTINGS } from '@shared/engine/persisted';
-import { firstStepOf, minutesLeftToday, suggestNext, suggestions } from '@shared/rules/next';
+import type { Snapshot } from '@shared/contracts/api';
+import type { Prevalidation, Task } from '@shared/domain/model';
+import { DEFAULT_SETTINGS } from '@shared/application/persisted';
+import { firstStepOf, minutesLeftToday, suggestNext, suggestions } from '@shared/domain/tasks/next';
 
 /** Quarta-feira, 25 de novembro de 2026, 10:00. */
 const NOW = new Date(2026, 10, 25, 10, 0);

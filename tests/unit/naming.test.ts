@@ -7,11 +7,11 @@ import {
   taskBranchName,
   taskRef,
   taskSlug,
-} from '@shared/rules/naming';
-import { byUrgency } from '@shared/rules/order';
-import { matchesShortcut, shortcutFromPress, toAccelerator } from '@shared/rules/shortcut';
-import type { KeyPress } from '@shared/rules/shortcut';
-import { buildSampleSnapshot } from '@shared/sample/snapshot';
+} from '@shared/domain/tasks/naming';
+import { byUrgency } from '@shared/domain/tasks/order';
+import { matchesShortcut, shortcutFromPress, toAccelerator } from '@shared/kernel/shortcut';
+import type { KeyPress } from '@shared/kernel/shortcut';
+import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 
 describe('os nomes que o app dá', () => {
   it('escreve um título como palavras minúsculas ligadas por hífen, sem acentos nem palavras pequenas', () => {

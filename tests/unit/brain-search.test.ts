@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { BrainNote, Task } from '@shared/domain';
-import { stemsOf } from '@shared/rules/brain';
-import { brainPages } from '@shared/rules/brain-pages';
-import { bm25, noteLabel, pickNotes, similarOf, similarTasks, systemSummary } from '@shared/rules/brain-search';
-import { organizePrompt, prevalidationPrompt } from '../../src/main/connect/prompts';
+import type { BrainNote, Task } from '@shared/domain/model';
+import { stemsOf } from '@shared/domain/brain/brain';
+import { brainPages } from '@shared/domain/brain/brain-pages';
+import { bm25, noteLabel, pickNotes, similarOf, similarTasks, systemSummary } from '@shared/domain/brain/brain-search';
+import { organizePrompt, prevalidationPrompt } from '../../src/main/adapters/ai/prompts';
 
 const AT = '2026-11-25T12:00:00.000Z';
 

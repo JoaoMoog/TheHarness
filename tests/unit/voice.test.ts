@@ -16,8 +16,8 @@ import {
   wordErrorRate,
   wordErrors,
   writeWav,
-} from '@shared/rules/voice';
-import type { ListenStop } from '@shared/rules/voice';
+} from '@shared/domain/checkin/voice';
+import type { ListenStop } from '@shared/domain/checkin/voice';
 
 /**
  * As regras da voz: números ditos por extenso, o quanto uma transcrição está

@@ -2,11 +2,11 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ConnectionStep } from '@shared/domain';
-import { NeedsLoginError, azProblem, createAzCli, findAz, runAz } from '../../src/main/connect/az';
-import type { AzCli, AzCommand, Ran, Runner } from '../../src/main/connect/az';
-import { createAzureService } from '../../src/main/connect/azure';
-import { createHttp } from '../../src/main/connect/http';
+import type { ConnectionStep } from '@shared/domain/model';
+import { NeedsLoginError, azProblem, createAzCli, findAz, runAz } from '../../src/main/adapters/azure-devops/az';
+import type { AzCli, AzCommand, Ran, Runner } from '../../src/main/adapters/azure-devops/az';
+import { createAzureService } from '../../src/main/adapters/azure-devops/azure';
+import { createHttp } from '../../src/main/adapters/http';
 // @ts-expect-error: um substituto em JavaScript puro, compartilhado com os testes do app de verdade.
 import { FAKE_ACCOUNT, FAKE_PAT, FAKE_TENANT, startFakeAzure } from '../fixtures/fake-azure.mjs';
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Task } from '@shared/domain';
-import { cardNumbersIn, taskOfBranch, tasksCheckedOut } from '@shared/rules/branches';
+import type { Task } from '@shared/domain/model';
+import { cardNumbersIn, taskOfBranch, tasksCheckedOut } from '@shared/domain/delivery/branches';
 
 function task(id: string, extra: Partial<Task> = {}): Task {
   return {

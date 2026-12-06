@@ -3,8 +3,8 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { WorkError, normalized, openLlama } from '../../src/main/local-ai/llama';
-import type { LlamaWork } from '../../src/main/local-ai/llama';
+import { WorkError, normalized, openLlama } from '../../src/main/workers/local-ai/llama';
+import type { LlamaWork } from '../../src/main/workers/local-ai/llama';
 
 /**
  * O motor da IA local, de verdade: a parte nativa do node-llama-cpp nesta

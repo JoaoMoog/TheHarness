@@ -17,11 +17,11 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { isScreenAvailable } from '@shared/rules/features';
-import { buildOverview } from '@shared/rules/overview';
-import { matchesShortcut } from '@shared/rules/shortcut';
-import { sectionOf, taskRoute } from '@shared/routes';
-import type { Route, ScreenId } from '@shared/routes';
+import { isScreenAvailable } from '@shared/domain/connections/features';
+import { buildOverview } from '@shared/domain/tasks/overview';
+import { matchesShortcut } from '@shared/kernel/shortcut';
+import { sectionOf, taskRoute } from '@shared/contracts/routes';
+import type { Route, ScreenId } from '@shared/contracts/routes';
 import { PickedNotice } from '@/components/picked-notice';
 import { WindowControls, hasOwnTitleBar } from '@/components/window-controls';
 import { Problems } from '@/components/problems';

@@ -1,9 +1,9 @@
 import { ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { CapturedImage, InboxItem, Task } from '@shared/domain';
-import { tasksToOffer } from '@shared/rules/pending';
-import { suggestTitle } from '@shared/rules/request';
+import type { CapturedImage, InboxItem, Task } from '@shared/domain/model';
+import { tasksToOffer } from '@shared/domain/tasks/pending';
+import { suggestTitle } from '@shared/domain/tasks/request';
 import { Modal, useDismiss } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';

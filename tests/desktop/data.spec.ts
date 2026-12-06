@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { STATE_VERSION, emptyState } from '../../src/shared/engine/persisted';
+import { STATE_VERSION, emptyState } from '../../src/shared/application/persisted';
 import { closeApp, launchApp } from './app';
 import type { Launched } from './app';
 

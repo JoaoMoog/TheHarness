@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import type { Snapshot } from '@shared/api';
-import type { CapturedImage, InboxItem, Task } from '@shared/domain';
-import { createEngine } from '@shared/engine/engine';
-import type { Engine } from '@shared/engine/engine';
-import { createMemoryStore } from '@shared/engine/memory';
-import { toPersisted } from '@shared/engine/persisted';
-import type { PersistedState } from '@shared/engine/persisted';
-import { ConnectError } from '@shared/engine/services';
-import type { AiService, Services } from '@shared/engine/services';
-import { aiPaused, automaticBudget, canAfford, canUndo, prevalidationBlocker } from '@shared/rules/auto';
-import { dayOf } from '@shared/rules/usage';
-import { createFakeServices } from '@shared/sample/fake-services';
-import { buildSampleSnapshot } from '@shared/sample/snapshot';
-import * as auto from '@shared/state/auto';
-import { t } from '@shared/textos';
+import type { Snapshot } from '@shared/contracts/api';
+import type { CapturedImage, InboxItem, Task } from '@shared/domain/model';
+import { createEngine } from '@shared/application/engine';
+import type { Engine } from '@shared/application/engine';
+import { createMemoryStore } from '@shared/application/memory-store';
+import { toPersisted } from '@shared/application/persisted';
+import type { PersistedState } from '@shared/application/persisted';
+import { ConnectError } from '@shared/application/ports';
+import type { AiService, Services } from '@shared/application/ports';
+import { aiPaused, automaticBudget, canAfford, canUndo, prevalidationBlocker } from '@shared/domain/tasks/auto';
+import { dayOf } from '@shared/domain/tasks/usage';
+import { createFakeServices } from '@shared/adapters/sample/fake-services';
+import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
+import * as auto from '@shared/domain/tasks/auto-state';
+import { t } from '@shared/presentation/textos';
 
 /**
  * Automático: o que chega vira tarefa sem nenhum clique, com o mesmo código

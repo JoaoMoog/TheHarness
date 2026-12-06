@@ -2,10 +2,10 @@ import { mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { BrainEvent, BrainNoteFile } from '@shared/domain';
-import type { BrainOutside, BrainStore } from '@shared/engine/brain-store';
-import { noteToFile } from '@shared/rules/brain-file';
-import { createBrainFolder } from '../../src/main/brain-store';
+import type { BrainEvent, BrainNoteFile } from '@shared/domain/model';
+import type { BrainOutside, BrainStore } from '@shared/application/brain/brain-store';
+import { noteToFile } from '@shared/domain/brain/brain-file';
+import { createBrainFolder } from '../../src/main/persistence/brain-store';
 
 const AT = '2026-11-25T13:40:00.000Z';
 

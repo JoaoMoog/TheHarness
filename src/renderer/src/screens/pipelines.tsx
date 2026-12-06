@@ -1,9 +1,9 @@
 import { Play } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import type { EnvironmentId, Pipeline, PipelineRun, PipelineStage } from '@shared/domain';
-import { ENVIRONMENT_ORDER } from '@shared/domain';
-import { timeAgo } from '@shared/format/dates';
+import type { EnvironmentId, Pipeline, PipelineRun, PipelineStage } from '@shared/domain/model';
+import { ENVIRONMENT_ORDER } from '@shared/domain/model';
+import { timeAgo } from '@shared/presentation/format/dates';
 import { RunRow, RunStatusPill, StageFlow } from '@/components/pipeline';
 import { Button, Code, EmptyNote, Panel, PanelHeader, ScreenHeader, Select, Tag, TextInput, cx } from '@/components/kit';
 import { useApp, useSystemFilter } from '@/lib/app';

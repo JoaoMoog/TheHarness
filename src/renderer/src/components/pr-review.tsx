@@ -1,9 +1,9 @@
 import { ExternalLink, RefreshCw, ScanSearch } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import type { AiReviewSeverity, AiReviewVerdict, EnvironmentId, Promotion, Task } from '@shared/domain';
-import { timeAgo } from '@shared/format/dates';
-import { findingCounts } from '@shared/rules/pr-review';
+import type { AiReviewSeverity, AiReviewVerdict, EnvironmentId, Promotion, Task } from '@shared/domain/model';
+import { timeAgo } from '@shared/presentation/format/dates';
+import { findingCounts } from '@shared/domain/review/pr-review';
 import { Button, Panel, PanelHeader, Pill } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { useApp } from '@/lib/app';

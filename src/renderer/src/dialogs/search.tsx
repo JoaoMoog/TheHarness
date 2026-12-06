@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { isScreenAvailable } from '@shared/rules/features';
-import { taskRoute } from '@shared/routes';
-import type { Route } from '@shared/routes';
+import { isScreenAvailable } from '@shared/domain/connections/features';
+import { taskRoute } from '@shared/contracts/routes';
+import type { Route } from '@shared/contracts/routes';
 import { Code, Modal, closeDialogThen } from '@/components/kit';
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { useApp } from '@/lib/app';

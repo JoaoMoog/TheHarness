@@ -3,10 +3,10 @@ import '@fontsource-variable/geist-mono';
 import './styles/app.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { HarnessApi } from '@shared/api';
-import { createEngine } from '@shared/engine/engine';
-import { createMemoryStore } from '@shared/engine/memory';
-import { createSampleApi } from '@shared/sample/api';
+import type { HarnessApi } from '@shared/contracts/api';
+import { createEngine } from '@shared/application/engine';
+import { createMemoryStore } from '@shared/application/memory-store';
+import { createSampleApi } from '@shared/adapters/sample/api';
 import { App } from './App';
 import { createDesktopApi } from './lib/desktopApi';
 

@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';
-import { ENVIRONMENT_ORDER } from '@shared/domain';
-import type { EnvironmentId } from '@shared/domain';
-import { dayAndTime, timeAgo } from '@shared/format/dates';
-import { environmentsBoard } from '@shared/rules/environments';
-import type { SystemEnvironments } from '@shared/rules/environments';
+import { ENVIRONMENT_ORDER } from '@shared/domain/model';
+import type { EnvironmentId } from '@shared/domain/model';
+import { dayAndTime, timeAgo } from '@shared/presentation/format/dates';
+import { environmentsBoard } from '@shared/domain/delivery/environments';
+import type { SystemEnvironments } from '@shared/domain/delivery/environments';
 import { cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';

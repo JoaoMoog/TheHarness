@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { AiUsage } from '@shared/domain';
-import { automaticUsedToday, dayOf, withAutomaticCredits } from '@shared/rules/usage';
+import type { AiUsage } from '@shared/domain/model';
+import { automaticUsedToday, dayOf, withAutomaticCredits } from '@shared/domain/tasks/usage';
 
 const MORNING = new Date(2026, 10, 25, 9, 30);
 const LATE = new Date(2026, 10, 25, 23, 59);

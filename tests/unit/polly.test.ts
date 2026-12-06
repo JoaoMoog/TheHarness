@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { canSign, createPollyVoice, pcmToSamples, signedRequest } from '../../src/main/reading/polly';
-import type { PollySettings } from '../../src/main/reading/polly';
+import { canSign, createPollyVoice, pcmToSamples, signedRequest } from '../../src/main/workers/reading/polly';
+import type { PollySettings } from '../../src/main/workers/reading/polly';
 
 const KEYS: PollySettings = { region: 'us-east-1', voice: 'Camila', accessKeyId: 'AKIAEXEMPLO', secretAccessKey: 'segredo-de-mentira' };
 const credentials = async () => ({ accessKeyId: 'AKIAEXEMPLO', secretAccessKey: 'segredo-de-mentira' });

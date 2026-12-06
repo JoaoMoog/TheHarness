@@ -1,0 +1,366 @@
+/** O modelo deste contexto: tarefas, o que a pessoa está fazendo agora, a Caixa de entrada e as pendências. O resto do modelo está em `domain/model.ts`. */
+import type { EnvironmentId } from '../model';
+import type { FixProblem, FixWork, Prevalidation, Reproduction } from '../ai/model';
+import type { ReleaseConsent } from '../delivery/model';
+
+/* ----------------------------------------------------------------- tarefas */
+
+export type TaskStage = 'todo' | 'doing' | 'homologation' | 'ready' | 'done';
+
+export const TASK_STAGE_ORDER: readonly TaskStage[] = [
+  'todo',
+  'doing',
+  'homologation',
+  'ready',
+  'done',
+];
+
+export type ReviewStatus = 'none' | 'approved' | 'outdated' | 'changes-requested';
+
+/** Os testes de um repositório da tarefa, rodados neste computador antes do pull request. */
+export interface TaskReviewTests {
+  repository: string;
+  status: 'passed' | 'failed' | 'not-run';
+  command?: string;
+  reason?: 'not-checked-out' | 'no-command' | 'timeout';
+  output?: string[];
+}
+
+/**
+ * A revisão antes do pull request: a IA lê o que a branch muda sobre a de
+ * desenvolvimento, e os testes rodam neste computador. Aprovada quando a IA
+ * não achou nada que segure e nenhum teste falhou.
+ */
+export interface TaskReview {
+  status: ReviewStatus;
+  at?: string;
+  summary?: string;
+  findings?: Array<{ severity: 'blocker' | 'warning' | 'suggestion'; text: string; repository?: string; path?: string; line?: number }>;
+  tests?: TaskReviewTests[];
+  credits?: number;
+  model?: string;
+}
+
+export type PromotionStatus =
+  | 'not-started'
+  | 'scheduled'
+  /** O pull request está aberto, sem juntar sozinho: a IA está revisando a mudança antes. */
+  | 'reviewing'
+  /** A revisão da IA achou algo que segura a subida: a pessoa corrige e pede de novo, ou sobe mesmo assim. */
+  | 'review-blocked'
+  | 'pr-open'
+  | 'waiting-pipeline'
+  | 'pipeline-running'
+  | 'pipeline-failed'
+  | 'live';
+
+/** O que a revisão da IA diz da mudança, no todo. */
+export type AiReviewVerdict = 'approve' | 'attention' | 'blocking';
+export type AiReviewSeverity = 'blocker' | 'warning' | 'suggestion';
+
+export interface AiReviewFinding {
+  severity: AiReviewSeverity;
+  text: string;
+  repository?: string;
+  path?: string;
+  line?: number;
+}
+
+/**
+ * A revisão que a IA faz do pull request de uma subida, antes de ele juntar.
+ * O resultado vai como comentário no pull request do Azure DevOps e fica aqui
+ * para a tela.
+ */
+export interface PromotionReview {
+  /** Uma revisão mais nova substitui esta. */
+  runId: string;
+  status: 'running' | 'done' | 'failed';
+  startedAt: string;
+  finishedAt?: string;
+  /** O que a IA está lendo agora. */
+  progress?: string;
+  verdict?: AiReviewVerdict;
+  summary?: string;
+  findings: AiReviewFinding[];
+  /** Os arquivos que mudaram, por repositório. */
+  changedFiles?: number;
+  credits?: number;
+  model?: string;
+  problem?: FixProblem;
+  /** O que o Git, o Azure ou a IA disseram, quando não deu. */
+  detail?: string;
+  /** Os comentários escritos no Azure, um por pull request. */
+  threads?: Array<{ repository: string; pullRequestId: number; threadId: number }>;
+  /** A pessoa mandou subir mesmo com o que a revisão achou. */
+  overriddenAt?: string;
+}
+
+export type ClientValidation = 'not-sent' | 'waiting' | 'approved' | 'rejected';
+
+export interface TaskRepository {
+  repositoryId: string;
+  branch: string;
+  /** Gravadas no computador, mas ainda não enviadas ao servidor. */
+  unsentChanges: number;
+  changedFiles: number;
+  /** O quanto a branch está atrás da de desenvolvimento, e se juntar as duas daria conflito. */
+  freshness?: BranchFreshness;
+}
+
+/** A branch da tarefa comparada com a de desenvolvimento como está no servidor. */
+export interface BranchFreshness {
+  checkedAt: string;
+  /** A branch com que foi comparada (a de desenvolvimento do repositório). */
+  base: string;
+  /** Quantos commits da base a branch ainda não tem. */
+  behind: number;
+  /** Os arquivos que dariam conflito ao juntar a base na branch. */
+  conflicts: string[];
+}
+
+export interface Promotion {
+  status: PromotionStatus;
+  /** Data e hora ISO, presente quando a pessoa marcou um horário para ela. */
+  scheduledFor?: string;
+  pullRequestId?: number;
+  updatedAt?: string;
+  /** Os pull requests desta subida, um por repositório da tarefa. */
+  pullRequests?: Array<{ repository: string; id: number; url: string; done?: boolean }>;
+  /** As execuções de pipeline que esta subida começou, uma por repositório. */
+  runIds?: string[];
+  /** O que deu errado, nas palavras do Azure, para a tela e o diagnóstico. */
+  problem?: string;
+  /** A revisão da IA do pull request desta subida. */
+  aiReview?: PromotionReview;
+}
+
+export type DocumentKind = 'test-script' | 'client-message' | 'database-package';
+
+export interface TaskDocument {
+  id: string;
+  kind: DocumentKind;
+  title: string;
+  updatedAt: string;
+}
+
+export interface HistoryEntry {
+  at: string;
+  text: string;
+}
+
+export interface Task {
+  id: string;
+  /** O número do card no Azure Boards. Ausente enquanto a tarefa só existe neste computador. */
+  cardId?: number;
+  title: string;
+  /** Ausente quando a pessoa não disse a qual sistema ela pertence. */
+  systemId?: string;
+  /** Quem pediu, quando isso foi anotado. */
+  requestedBy?: string;
+  /** A descrição em linguagem simples, como está escrita no card. */
+  summary: string;
+  acceptance: string[];
+  /** 1 é a mais urgente. */
+  priority: 1 | 2 | 3;
+  /** Data ISO (sem hora). */
+  dueOn?: string;
+  stage: TaskStage;
+  /**
+   * Onde a pessoa parou. `cardHeld`: dito numa Conversa ainda aberta, o comentário
+   * dele no card espera a Conversa terminar (assim o "Desfazer" é exato).
+   */
+  stoppedAt?: { note: string; at: string; cardHeld?: true };
+  lastActivityAt: string;
+  repositories: TaskRepository[];
+  review: TaskReview;
+  promotions: Record<EnvironmentId, Promotion>;
+  clientValidation: ClientValidation;
+  clientValidationSince?: string;
+  /** Mudanças que pertencem à tarefa de outra pessoa e acabaram nesta branch. */
+  mixedChanges?: { count: number; author: string };
+  documents: TaskDocument[];
+  history: HistoryEntry[];
+  /** O card no Azure, como foi lido da última vez. Presente quando a tarefa segue um card. */
+  card?: CardInfo;
+  /**
+   * Um card sendo criado para a tarefa: anotado antes de pedir ao Azure, para
+   * que uma criação interrompida (o app fechou, a rede caiu) seja procurada e
+   * ligada, nunca feita duas vezes.
+   */
+  cardCreation?: { startedAt: string; project: string; title: string };
+  /** O que a IA achou quando leu o pedido comparando com o código. */
+  prevalidation?: Prevalidation;
+  /** "Validar com IA": o cenário seguido pelo código. */
+  reproduction?: Reproduction;
+  /** "Pode iniciar": a correção numa branch própria e o pull request dela. */
+  fix?: FixWork;
+  /** O de acordo para produção: do cliente (pelo Teams) ou uma autorização do dev, com a evidência. */
+  consent?: ReleaseConsent;
+  /** O pedido de onde a tarefa veio, e como ela foi feita. Ausente nas tarefas anteriores à 0.5.0 e nos cards. */
+  origin?: TaskOrigin;
+  /** O que ainda precisa chegar ao card da tarefa no Azure, e o que já chegou. */
+  board?: CardSync;
+}
+
+/* ------------------------------------------------------------------ agora */
+
+/** Como uma tarefa virou aquela em que a pessoa está: um clique, ou a branch em que ela fez checkout. */
+export type FocusHow = 'click' | 'branch';
+
+/**
+ * A única tarefa em que a pessoa está. Nada é cronometrado: isto só diz o que a
+ * pessoa está fazendo, para o app (e o card) acompanharem sem um clique.
+ */
+export interface Focus {
+  taskId: string;
+  /** Quando ela passou a ser a atual. */
+  since: string;
+  how: FocusHow;
+}
+
+/**
+ * O que o app escreve no card da própria pessoa, anotado antes de ser enviado:
+ * uma mudança interrompida (o app fechou, a rede caiu) é terminada depois, e
+ * nunca feita duas vezes.
+ */
+export interface CardSync {
+  /** Uma mudança de estado por fazer. `state` fica ausente ao começar: vale o estado "em andamento" do próprio card. */
+  move?: { why: 'start' | 'done' | 'undo' | 'homologation'; from: string; state?: string; at: string };
+  /** O último estado que o app definiu sozinho, para o "Desfazer" voltar atrás enquanto o card ainda estiver lá. */
+  moved?: { from: string; to: string; at: string };
+  /** "Onde parei" como comentários no card: um por dia, só dos últimos dias. */
+  notes?: CardNote[];
+  /** A última vez que o Azure recusou, nas palavras dele. Some quando a mesma coisa dá certo. */
+  problem?: { what: 'move' | 'note'; said: string; at: string };
+}
+
+/** Um dia de "onde parei" no card: um único comentário, feito uma vez e depois alterado. */
+export interface CardNote {
+  /** O dia local, "2026-11-25". */
+  day: string;
+  /** O número do comentário no Azure, depois que ele existe. */
+  id?: number;
+  lines: Array<{ at: string; note: string }>;
+  /** Quantas das linhas o comentário no card já mostra. */
+  sent: number;
+}
+
+/** Por que uma pré-validação não começou sozinha, dito na tarefa até ela começar. */
+export type PrevalidationWait = 'system' | 'not-allowed' | 'no-code' | 'daily-limit' | 'ai-off';
+
+/**
+ * De onde uma tarefa veio. O pedido é guardado como estava, com os prints, para
+ * que eles fiquem com a tarefa e o "Desfazer" possa devolver o pedido exatamente.
+ */
+export interface TaskOrigin {
+  request: {
+    id: string;
+    text: string;
+    from?: string;
+    source: InboxSource;
+    receivedAt: string;
+    systemId?: string;
+    images?: CapturedImage[];
+    /** As mensagens do chat de que ele foi feito, para a mesma mensagem não ser registrada duas vezes. */
+    messageIds?: string[];
+  };
+  /** Quem escreveu o título, a descrição e o resto: a IA, regras simples ou a pessoa. */
+  draftBy: 'ai' | 'rules' | 'person';
+  /** Feita pelo Automático, sem clique. */
+  automatic: boolean;
+  createdAt: string;
+  waiting?: PrevalidationWait;
+}
+
+/** Onde um card está, seja qual for o nome que o processo dele dá ao estado. */
+export type CardCategory = 'proposed' | 'in-progress' | 'resolved' | 'completed' | 'removed';
+
+export interface CardInfo {
+  url: string;
+  /** O nome do estado, como o Azure mostra ("Active", "Em andamento"…). */
+  state: string;
+  category: CardCategory;
+  /** "User Story", "Product Backlog Item", "Bug"… */
+  type: string;
+  /** O número de revisão do Azure, para perceber uma mudança. */
+  rev?: number;
+  /** Quando o card chegou pela primeira vez; presente até a pessoa vê-lo. */
+  arrivedAt?: string;
+}
+
+/* -------------------------------------------------------- Caixa de entrada */
+
+/** De onde um pedido veio. `conversation`: dito numa Conversa (uma versão mais antiga lê isso como `other`). */
+export type InboxSource = 'teams' | 'meeting' | 'other' | 'conversation';
+
+/**
+ * O pedaço da tela de onde um pedido foi pego. `src` é algo que um elemento de imagem
+ * consegue mostrar: um arquivo servido pelo app, ou uma data URL nos dados de exemplo.
+ */
+export interface CapturedImage {
+  src: string;
+  width: number;
+  height: number;
+}
+
+export interface TaskDraft {
+  title: string;
+  summary: string;
+  acceptance: string[];
+  systemId?: string;
+  dueOn?: string;
+  /** 1 é a mais urgente. Se ficar de fora, a tarefa é criada com prioridade normal. */
+  priority?: 1 | 2 | 3;
+}
+
+export interface InboxItem {
+  id: string;
+  text: string;
+  /** Quem pediu. Opcional, para um pedido poder ser anotado às pressas. */
+  from?: string;
+  source: InboxSource;
+  receivedAt: string;
+  systemId?: string;
+  /** Preenchido quando o agente organizador já leu o pedido. */
+  suggestion?: TaskDraft;
+  /** Presente quando o pedido foi pego da tela. */
+  images?: CapturedImage[];
+  /** As mensagens do chat de que ele foi feito, quando o leitor as reconheceu. */
+  messageIds?: string[];
+  /** Presente enquanto o app o transforma numa tarefa, ou quando decidiu não fazer isso. */
+  auto?: InboxAuto;
+}
+
+/** Em que pé o app está com um pedido que ele está transformando sozinho numa tarefa. */
+export type InboxAutoStep = 'queued' | 'organizing' | 'not-a-request' | 'failed';
+
+export interface InboxAuto {
+  step: InboxAutoStep;
+  /** `click`: a pessoa pediu uma tarefa. `auto`: o Automático pegou o pedido por conta própria. */
+  trigger: 'auto' | 'click';
+  /** Em palavras simples: por que não é um pedido, ou o que deu errado. */
+  why?: string;
+  attempts: number;
+  at: string;
+}
+
+/* ---------------------------------------------------------------- pendências */
+
+/**
+ * Algo que ainda falta fazer numa tarefa ("pendência"): em geral, um ajuste que
+ * alguém pediu quando a tarefa já estava em andamento. Ela nasce como pedido e
+ * mantém o mesmo id, então levá-la de volta é um desfazer exato.
+ */
+export interface PendingItem {
+  id: string;
+  taskId: string;
+  text: string;
+  from?: string;
+  source: InboxSource;
+  createdAt: string;
+  images?: CapturedImage[];
+  /** As mensagens do chat de que ela foi feita, para a mesma mensagem não ser registrada duas vezes. */
+  messageIds?: string[];
+  /** Presente depois que a pessoa a marcou como feita. */
+  doneAt?: string;
+}

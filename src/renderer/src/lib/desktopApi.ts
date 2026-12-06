@@ -1,6 +1,6 @@
-import type { HarnessApi, Snapshot } from '@shared/api';
-import { DATA_METHODS } from '@shared/desktop';
-import type { DataBridge, DataMethod, Pictured } from '@shared/desktop';
+import type { HarnessApi, Snapshot } from '@shared/contracts/api';
+import { DATA_METHODS } from '@shared/contracts/desktop';
+import type { DataBridge, DataMethod, Pictured } from '@shared/contracts/desktop';
 
 /**
  * O lado das telas na ponte com o app de computador: o mesmo contrato de

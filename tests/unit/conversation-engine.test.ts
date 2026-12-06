@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { Task } from '@shared/domain';
-import { createEngine } from '@shared/engine/engine';
-import { createMemoryStore } from '@shared/engine/memory';
-import { emptyState } from '@shared/engine/persisted';
-import type { PersistedState } from '@shared/engine/persisted';
-import { ConnectError } from '@shared/engine/services';
-import type { AiService, AzureService, CardComment, CardFieldChange, CardNow, CardState, ConversationInput } from '@shared/engine/services';
+import type { Task } from '@shared/domain/model';
+import { createEngine } from '@shared/application/engine';
+import { createMemoryStore } from '@shared/application/memory-store';
+import { emptyState } from '@shared/application/persisted';
+import type { PersistedState } from '@shared/application/persisted';
+import { ConnectError } from '@shared/application/ports';
+import type { AiService, AzureService, CardComment, CardFieldChange, CardNow, CardState, ConversationInput } from '@shared/application/ports';
 
 /**
  * A Conversa no motor, com um Azure de mentira e sem IA: só as regras

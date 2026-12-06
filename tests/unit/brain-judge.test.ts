@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { Snapshot } from '@shared/api';
-import type { BrainNote } from '@shared/domain';
-import { emptyState, toSnapshot } from '@shared/engine/persisted';
-import { stemOf, stemsOf } from '@shared/rules/brain';
-import { judge } from '@shared/rules/brain-judge';
-import type { Candidate } from '@shared/rules/brain-judge';
-import { canUndo, learn, undoBrain } from '@shared/state/brain';
+import type { Snapshot } from '@shared/contracts/api';
+import type { BrainNote } from '@shared/domain/model';
+import { emptyState, toSnapshot } from '@shared/application/persisted';
+import { stemOf, stemsOf } from '@shared/domain/brain/brain';
+import { judge } from '@shared/domain/brain/brain-judge';
+import type { Candidate } from '@shared/domain/brain/brain-judge';
+import { canUndo, learn, undoBrain } from '@shared/domain/brain/brain-state';
 
 const AT = '2026-11-25T12:00:00.000Z';
 let sequence = 0;

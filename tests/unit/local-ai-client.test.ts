@@ -2,9 +2,9 @@ import { fork } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { LocalAiClient } from '../../src/main/local-ai/client';
-import type { ForkWorker } from '../../src/main/local-ai/client';
-import type { LocalAiHello } from '../../src/main/local-ai/protocol';
+import { LocalAiClient } from '../../src/main/workers/local-ai/client';
+import type { ForkWorker } from '../../src/main/workers/local-ai/client';
+import type { LocalAiHello } from '../../src/main/workers/local-ai/protocol';
 
 /**
  * O lado do app no processo da IA local, contra um processo de mentira

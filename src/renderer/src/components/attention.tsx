@@ -1,9 +1,9 @@
-import type { Snapshot } from '@shared/api';
-import { dayAndTime, whenWas } from '@shared/format/dates';
-import { parseLocalDate } from '@shared/rules/time';
-import type { AttentionItem } from '@shared/rules/overview';
-import { taskRoute } from '@shared/routes';
-import type { Route } from '@shared/routes';
+import type { Snapshot } from '@shared/contracts/api';
+import { dayAndTime, whenWas } from '@shared/presentation/format/dates';
+import { parseLocalDate } from '@shared/kernel/time';
+import type { AttentionItem } from '@shared/domain/tasks/overview';
+import { taskRoute } from '@shared/contracts/routes';
+import type { Route } from '@shared/contracts/routes';
 import type { Tone } from '@/components/kit';
 import { t } from '@/textos';
 

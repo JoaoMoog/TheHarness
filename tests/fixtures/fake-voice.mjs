@@ -1,4 +1,4 @@
-// Um processo da voz de mentira (src/main/voice/worker.ts), para os testes do
+// Um processo da voz de mentira (src/main/workers/voice/worker.ts), para os testes do
 // cliente: aberto com child_process.fork (serialization 'advanced', para os
 // typed arrays chegarem como são), ele fala o mesmo protocolo. O que ele faz
 // depende do que é pedido:

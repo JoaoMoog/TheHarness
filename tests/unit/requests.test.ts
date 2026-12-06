@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { InboxItem, Task } from '@shared/domain';
-import { parsePastedRequest, recentRequesters, suggestTitle } from '@shared/rules/request';
-import { buildSampleSnapshot } from '@shared/sample/snapshot';
+import type { InboxItem, Task } from '@shared/domain/model';
+import { parsePastedRequest, recentRequesters, suggestTitle } from '@shared/domain/tasks/request';
+import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 
 /** Uma manhã de quarta-feira fixa, para que "ontem" e "há dois dias" fiquem estáveis. */
 const NOW = new Date(2026, 10, 25, 9, 30);

@@ -1,9 +1,9 @@
 import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { Task } from '@shared/domain';
-import { dayAndTime } from '@shared/format/dates';
-import { buildRoute, currentStop } from '@shared/rules/route';
-import type { RouteDetail, RouteStep } from '@shared/rules/route';
+import type { Task } from '@shared/domain/model';
+import { dayAndTime } from '@shared/presentation/format/dates';
+import { buildRoute, currentStop } from '@shared/domain/tasks/route';
+import type { RouteDetail, RouteStep } from '@shared/domain/tasks/route';
 import { t } from '@/textos';
 
 /** A frase que acompanha uma parada: por que a tarefa ainda está ali. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { plainPullRequestText, readPullRequestText } from '@shared/rules/pr-text';
+import { plainPullRequestText, readPullRequestText } from '@shared/domain/delivery/pr-text';
 
 describe('o texto do pull request', () => {
   const task = { cardId: 4521, title: 'Limite do PIX por horário', summary: 'O limite noturno está errado.', acceptance: ['Às 22h o limite é 1000.'] };

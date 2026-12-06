@@ -1,0 +1,912 @@
+import type { AzureProject, CardCategory, ReviewRequest } from '@shared/domain/model';
+import { CardChangedError, CardRefusedError, ConnectError, isAbort } from '@shared/application/ports';
+import type { AzureCard, AzureDiscovery, AzurePipeline, AzureRepository, AzureService, AzureSignIn, CardNow, CardState, CardTarget, StepReporter } from '@shared/application/ports';
+import { runStateOf, stagesInYaml } from '@shared/domain/delivery/pipeline';
+import { SCHEDULER_NAME, SCHEDULER_PATH, SCHEDULER_VERSION_LINE, SCHEDULER_YAML } from '@shared/domain/delivery/scheduler-yaml';
+import { LOG_TAIL_LINES, logTail } from '@shared/domain/delivery/build-failure';
+import { NeedsLoginError } from './az';
+import type { AzCli } from './az';
+import type { EntraLogin } from './entra';
+import type { Http } from '../http';
+
+/**
+ * Azure DevOps: a conta que entrou, os projetos, quadros e repositórios que a
+ * pessoa vê, e os cards dela. O app só escreve nos cards da própria pessoa:
+ * cria um com "Criar card" e muda o estado, as horas e um comentário de "onde
+ * parei", cada coisa enviada uma vez e só se o card ainda estiver como foi lido.
+ *
+ * Três formas de entrar, escolhidas em Ajustes › Administração
+ * (AZURE_DEVOPS_ENTRADA): o login da Microsoft da própria pessoa no navegador,
+ * com as permissões dela (o padrão, como a extensão do Azure: veja entra.ts);
+ * o Azure CLI, que entra com as regras de Microsoft do próprio cliente; ou um
+ * token pessoal (PAT). Sem a escolha (os testes), o PAT quando há um guardado,
+ * senão o Azure CLI.
+ */
+
+const API = 'api-version=7.1';
+/** Os comentários em cards ainda estão em preview na interface do Azure DevOps. */
+const COMMENTS_API = 'api-version=7.1-preview.4';
+/** O diretório zero é o que responde uma organização de contas pessoais da Microsoft: o Azure CLI não consegue entrar nele. */
+const NO_TENANT = '00000000-0000-0000-0000-000000000000';
+const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+/** O token é pedido de novo este tanto de tempo antes de vencer. */
+const RENEW_BEFORE_MS = 5 * 60_000;
+
+export interface AzureServiceOptions {
+  http: Http;
+  /** O Azure CLI deste computador, ou null quando não há. Procurado a cada vez: pode ser instalado com o app aberto. */
+  az: () => AzCli | null;
+  /** O token pessoal guardado em Ajustes › Administração, quando há um. */
+  pat: () => string | undefined;
+  /** O login da Microsoft da própria pessoa, para a forma 'microsoft'. */
+  entra?: EntraLogin;
+  /** Como entrar. Sem isto: o PAT quando há um guardado, senão o Azure CLI. */
+  login?: () => AzureLogin;
+}
+
+/** As formas de entrar no Azure DevOps. */
+export type AzureLogin = 'microsoft' | 'az' | 'pat';
+
+/** O serviço do Azure DevOps, mais o cabeçalho que o git usa para falar com o Azure Repos. */
+export interface AzureServiceWithGit extends AzureService {
+  /** O cabeçalho Authorization para o git, ou nada quando o git deve usar o login que já tem (o Git Credential Manager). */
+  gitAuthorization(signal?: AbortSignal): Promise<string | undefined>;
+}
+
+interface ConnectionData {
+  authenticatedUser?: {
+    id?: string;
+    providerDisplayName?: string;
+    properties?: { Account?: { $value?: string } };
+  };
+}
+
+interface ProjectEntry {
+  id: string;
+  name: string;
+  state?: string;
+}
+
+interface TeamEntry {
+  name: string;
+  projectName?: string;
+  projectId?: string;
+}
+
+interface RepositoryEntry {
+  id: string;
+  name: string;
+  remoteUrl?: string;
+  sshUrl?: string;
+  defaultBranch?: string;
+  isDisabled?: boolean;
+  project?: { id?: string; name?: string };
+}
+
+interface WorkItemEntry {
+  id: number;
+  rev: number;
+  fields?: Record<string, unknown>;
+}
+
+/** Os campos do card que o app mostra; só estes são pedidos ao Azure. */
+const CARD_FIELDS = [
+  'System.Id',
+  'System.TeamProject',
+  'System.AreaPath',
+  'System.WorkItemType',
+  'System.Title',
+  'System.Description',
+  'Microsoft.VSTS.Common.AcceptanceCriteria',
+  'System.State',
+  'Microsoft.VSTS.Common.Priority',
+  'Microsoft.VSTS.Scheduling.TargetDate',
+  'System.ChangedDate',
+];
+
+/** Os cards da pessoa num projeto, mudados nos últimos 90 dias: os mais recentes primeiro. */
+const MY_CARDS =
+  'SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.AssignedTo] = @Me AND [System.ChangedDate] >= @Today - 90 ORDER BY [System.ChangedDate] DESC';
+
+/** O Azure lê no máximo este tanto de cards num pedido só. */
+const CARDS_PER_READ = 200;
+/** Os nomes que o Azure dá para o ponto da vida do card em que um estado fica. */
+const CATEGORIES: Readonly<Record<string, CardCategory>> = {
+  Proposed: 'proposed',
+  InProgress: 'in-progress',
+  Resolved: 'resolved',
+  Completed: 'completed',
+  Removed: 'removed',
+};
+
+const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+
+/** O endereço da organização sem a barra no fim. */
+const base = (org: string): string => org.replace(/\/+$/, '');
+
+/** A conta que entrou, como o Azure DevOps a mostra: o e-mail, quando ele diz, senão o nome. */
+function accountOf(data: ConnectionData): string {
+  const user = data.authenticatedUser;
+  return user?.properties?.Account?.$value || user?.providerDisplayName || '';
+}
+
+export function createAzureService({ http, az, pat, entra, login }: AzureServiceOptions): AzureServiceWithGit {
+  const modeNow = (): AzureLogin => login?.() ?? (pat() ? 'pat' : 'az');
+
+  /** Os estados de cada tipo de card, por projeto, na ordem do Azure: lidos uma vez, quase nunca mudam. */
+  const states = new Map<string, Promise<CardState[]>>();
+
+  function statesIn(at: string, project: string, type: string, authorization: string, signal?: AbortSignal): Promise<CardState[]> {
+    const key = `${at}\n${project}\n${type}`;
+    let known = states.get(key);
+    if (!known) {
+      known = http
+        .json<{ value?: Array<{ name?: string; category?: string }> }>(`${at}/${encodeURIComponent(project)}/_apis/wit/workitemtypes/${encodeURIComponent(type)}/states?${API}`, {
+          auth: authorization,
+          signal,
+        })
+        .then(({ data }) => (data.value ?? []).flatMap((entry) => (entry.name && entry.category && CATEGORIES[entry.category] ? [{ name: entry.name, category: CATEGORIES[entry.category]! }] : [])))
+        .catch(() => {
+          // Pede de novo na próxima vez.
+          states.delete(key);
+          return [] as CardState[];
+        });
+      states.set(key, known);
+    }
+    return known;
+  }
+
+  /** Em que ponto da vida do card fica um estado. Um que o app não reconhece conta como aberto: nunca passa por concluído. */
+  async function categoryOf(at: string, project: string, type: string, state: string, authorization: string, signal?: AbortSignal): Promise<CardCategory> {
+    return (await statesIn(at, project, type, authorization, signal)).find((known) => known.name === state)?.category ?? 'in-progress';
+  }
+
+  /** A revisão e o estado do card neste momento. */
+  async function cardNowAt(at: string, id: number, authorization: string): Promise<CardNow> {
+    const { data } = await http.json<WorkItemEntry>(`${at}/_apis/wit/workitems/${id}?fields=System.TeamProject,System.WorkItemType,System.State&${API}`, {
+      auth: authorization,
+    });
+    const fields = data.fields ?? {};
+    const state = text(fields['System.State']);
+    return {
+      rev: data.rev,
+      state,
+      category: await categoryOf(at, text(fields['System.TeamProject']), text(fields['System.WorkItemType']), state, authorization),
+    };
+  }
+
+  /** O que uma recusa diz, sem o status na frente. */
+  const said = (error: ConnectError): string => (error.detail ?? '').replace(/^\d{3}\s*/, '').trim();
+
+  /** Um card do jeito que o app guarda, a partir do que o Azure respondeu. */
+  async function cardOf(at: string, entry: WorkItemEntry, authorization: string, signal?: AbortSignal): Promise<AzureCard> {
+    const fields = entry.fields ?? {};
+    const project = text(fields['System.TeamProject']);
+    const type = text(fields['System.WorkItemType']);
+    const state = text(fields['System.State']);
+    const priority = Number(fields['Microsoft.VSTS.Common.Priority']);
+    const due = text(fields['Microsoft.VSTS.Scheduling.TargetDate']).slice(0, 10);
+    return {
+      id: entry.id,
+      rev: entry.rev,
+      project,
+      area: text(fields['System.AreaPath']),
+      type,
+      title: text(fields['System.Title']),
+      description: text(fields['System.Description']),
+      acceptance: text(fields['Microsoft.VSTS.Common.AcceptanceCriteria']),
+      state,
+      category: await categoryOf(at, project, type, state, authorization, signal),
+      ...(Number.isFinite(priority) && priority > 0 ? { priority } : {}),
+      ...(/^\d{4}-\d{2}-\d{2}$/.test(due) ? { dueOn: due } : {}),
+      url: `${at}/${encodeURIComponent(project)}/_workitems/edit/${entry.id}`,
+      changedAt: text(fields['System.ChangedDate']),
+    };
+  }
+
+  /** Para onde vão os cards novos de cada time: lido uma vez. */
+  const targets = new Map<string, Promise<CardTarget>>();
+
+  /** Os cards da própria pessoa num projeto que batem com uma consulta: só os números. */
+  async function idsOf(at: string, project: string, query: string, authorization: string, signal?: AbortSignal): Promise<number[]> {
+    // Uma consulta é uma leitura, mesmo enviada por POST: pode ser pedida de novo quando o Azure está ocupado.
+    const { data } = await http.json<{ workItems?: Array<{ id?: number }> }>(`${at}/${encodeURIComponent(project)}/_apis/wit/wiql?$top=500&${API}`, {
+      auth: authorization,
+      signal,
+      method: 'POST',
+      body: { query },
+      repeat: 'read',
+    });
+    return (data.workItems ?? []).flatMap((item) => (typeof item.id === 'number' ? [item.id] : []));
+  }
+
+  /** O token do CLI enquanto dura, e o diretório para o qual ele vale. */
+  let cached: { token: string; expiresAt: number; tenant?: string } | null = null;
+  let tenantInUse: string | undefined;
+
+  /** O diretório a que uma organização pertence, perguntado sem entrar. */
+  async function tenantOf(org: string, signal: AbortSignal): Promise<string | undefined> {
+    const headers = await http.peek(`${base(org)}/_apis/connectionData`, signal);
+    if (!headers) return undefined;
+    const direct = headers.get('x-vss-resourcetenant')?.split(',').map((value) => value.trim()).find((value) => GUID.test(value));
+    const fromChallenge = /authorization_uri=https:\/\/login\.(?:microsoftonline\.com|windows\.net)\/([0-9a-f-]{36})/i.exec(headers.get('www-authenticate') ?? '')?.[1];
+    const tenant = (direct ?? fromChallenge)?.toLowerCase();
+    return tenant && tenant !== NO_TENANT ? tenant : undefined;
+  }
+
+  /** O cabeçalho Authorization do próximo pedido: o login da pessoa, o PAT, ou um token do CLI que ainda vale. */
+  async function auth(signal?: AbortSignal): Promise<string> {
+    const mode = modeNow();
+    if (mode === 'microsoft') {
+      if (!entra) throw new ConnectError('unexpected', 'no Microsoft login here');
+      return `Bearer ${(await entra.token(signal)).token}`;
+    }
+    if (mode === 'pat') {
+      const token = pat();
+      if (!token) throw new ConnectError('token-invalid', 'no personal access token kept');
+      return `Basic ${Buffer.from(`:${token}`).toString('base64')}`;
+    }
+    if (cached && cached.expiresAt - RENEW_BEFORE_MS > Date.now()) return `Bearer ${cached.token}`;
+    const cli = az();
+    if (!cli) throw new ConnectError('az-missing');
+    try {
+      cached = await cli.token(tenantInUse, signal);
+    } catch (error) {
+      // O login do próprio CLI venceu: "Conectar" de novo o abre.
+      if (error instanceof NeedsLoginError) throw new ConnectError('az-login-failed', error.detail);
+      throw error;
+    }
+    return `Bearer ${cached.token}`;
+  }
+
+  async function connectionData(org: string, signal?: AbortSignal): Promise<ConnectionData> {
+    const { data } = await http.json<ConnectionData>(`${base(org)}/_apis/connectionData`, { auth: await auth(signal), signal });
+    return data;
+  }
+
+  const pullRequestsAt = (org: string, project: string, repository: string): string =>
+    `${base(org)}/${encodeURIComponent(project)}/_apis/git/repositories/${encodeURIComponent(repository)}/pullrequests`;
+
+  /** Liga o "juntar sozinho" do pull request, em nome de quem está conectado. */
+  async function autoComplete(org: string, project: string, repository: string, id: number): Promise<void> {
+    const me = (await connectionData(org)).authenticatedUser?.id;
+    if (!me) throw new ConnectError('unexpected', 'no authenticated user');
+    await http.json(`${pullRequestsAt(org, project, repository)}/${id}?${API}`, {
+      auth: await auth(),
+      method: 'PATCH',
+      body: { autoCompleteSetBy: { id: me }, completionOptions: { mergeStrategy: 'noFastForward', deleteSourceBranch: false, transitionWorkItems: false } },
+      repeat: 'change',
+    });
+  }
+
+  async function signInWithCli(org: string, tenantId: string | undefined, step: StepReporter, signal: AbortSignal): Promise<string | undefined> {
+    const cli = az();
+    if (!cli) throw new ConnectError('az-missing');
+    const tenant = tenantId ?? (await tenantOf(org, signal));
+    tenantInUse = tenant;
+    try {
+      // Já entrou (na linha de comando, ou da última vez): nada a pedir à pessoa.
+      cached = await cli.token(tenant, signal);
+    } catch (error) {
+      if (!(error instanceof NeedsLoginError)) throw error;
+      step({ kind: 'waiting-login' });
+      await cli.login(tenant, signal);
+      try {
+        cached = await cli.token(tenant, signal);
+      } catch (again) {
+        if (again instanceof NeedsLoginError) throw new ConnectError('az-login-failed', again.detail);
+        throw again;
+      }
+    }
+    return tenant ?? cached?.tenant;
+  }
+
+  /** O login da Microsoft da pessoa, no diretório da organização (nenhum, numa organização de contas pessoais). */
+  async function signInWithMicrosoft(org: string, tenantId: string | undefined, step: StepReporter, signal: AbortSignal, deviceCode?: boolean): Promise<string | undefined> {
+    if (!entra) throw new ConnectError('unexpected', 'no Microsoft login here');
+    const tenant = tenantId ?? (await tenantOf(org, signal));
+    await entra.signIn({ ...(tenant ? { tenant } : {}), step, signal, ...(deviceCode ? { deviceCode } : {}) });
+    return tenant;
+  }
+
+  return {
+    async signIn({ org, tenantId, step, signal, deviceCode }): Promise<AzureSignIn> {
+      cached = null;
+      const mode = modeNow();
+      const tenant =
+        mode === 'pat'
+          ? tenantId
+          : mode === 'microsoft'
+            ? await signInWithMicrosoft(org, tenantId, step, signal, deviceCode)
+            : await signInWithCli(org, tenantId, step, signal);
+      try {
+        const data = await connectionData(org, signal);
+        return { account: accountOf(data), method: mode, org: base(org), ...(tenant ? { tenantId: tenant } : {}) };
+      } catch (error) {
+        if (isAbort(error)) throw error;
+        // Entrou na Microsoft, mas o Azure DevOps disse não: esta conta não pertence a esta organização.
+        if (mode !== 'pat' && error instanceof ConnectError && error.kind === 'token-invalid') throw new ConnectError('no-access', error.detail);
+        throw error;
+      }
+    },
+
+    async gitAuthorization(signal) {
+      const mode = modeNow();
+      if (mode === 'pat') {
+        const token = pat();
+        return token ? `Basic ${Buffer.from(`:${token}`).toString('base64')}` : undefined;
+      }
+      // O login da pessoa, renovado sem abrir nada; sem ele (ou pelo Azure CLI), o git usa o que já tem.
+      if (mode === 'microsoft' && entra?.signedIn()) {
+        return entra
+          .token(signal)
+          .then(({ token }) => `Bearer ${token}`)
+          .catch(() => undefined);
+      }
+      return undefined;
+    },
+
+    async discover(org): Promise<AzureDiscovery> {
+      const signal = AbortSignal.timeout(120_000);
+      const at = base(org);
+      const authorization = await auth(signal);
+      const [projects, teams, repositories] = await Promise.all([
+        http.all<ProjectEntry>(`${at}/_apis/projects?${API}&$top=500`, { auth: authorization, signal }),
+        // Os times de que a pessoa faz parte: o quadro de um projeto é o backlog de um time.
+        http.all<TeamEntry>(`${at}/_apis/teams?$mine=true&$top=1000&api-version=7.1-preview.3`, { auth: authorization, signal }).catch(() => [] as TeamEntry[]),
+        http.all<RepositoryEntry>(`${at}/_apis/git/repositories?includeAllUrls=true&${API}`, { auth: authorization, signal }),
+      ]);
+
+      const found: AzureRepository[] = repositories
+        .filter((repository) => !repository.isDisabled && repository.remoteUrl && repository.project?.name)
+        .map((repository) => ({
+          id: repository.id,
+          name: repository.name,
+          project: repository.project!.name!,
+          remoteUrl: repository.remoteUrl!,
+          ...(repository.sshUrl ? { sshUrl: repository.sshUrl } : {}),
+          ...(repository.defaultBranch ? { defaultBranch: repository.defaultBranch.replace(/^refs\/heads\//, '') } : {}),
+        }));
+
+      const list: AzureProject[] = projects
+        .filter((project) => !project.state || project.state === 'wellFormed')
+        .map((project) => ({
+          name: project.name,
+          boards: teams.filter((team) => team.projectName === project.name || team.projectId === project.id).map((team) => team.name),
+          repositories: found.filter((repository) => repository.project === project.name).map((repository) => repository.name),
+          pipelines: [],
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+
+      return { projects: list, repositories: found };
+    },
+
+    async check(org) {
+      await connectionData(org);
+    },
+
+    async myCards(org, projects, signal) {
+      const at = base(org);
+      const authorization = await auth(signal);
+      const ids: number[] = [];
+      for (const project of projects) {
+        for (const id of await idsOf(at, project, MY_CARDS, authorization, signal)) if (!ids.includes(id)) ids.push(id);
+      }
+
+      const cards: AzureCard[] = [];
+      for (let start = 0; start < ids.length; start += CARDS_PER_READ) {
+        const batch = ids.slice(start, start + CARDS_PER_READ);
+        const { data } = await http.json<{ value?: Array<WorkItemEntry | null> }>(
+          `${at}/_apis/wit/workitems?ids=${batch.join(',')}&fields=${CARD_FIELDS.join(',')}&errorPolicy=omit&${API}`,
+          { auth: authorization, signal },
+        );
+        for (const entry of data.value ?? []) {
+          // Um card apagado nesse meio-tempo volta vazio.
+          if (entry?.fields) cards.push(await cardOf(at, entry, authorization, signal));
+        }
+      }
+      return cards;
+    },
+
+    async card(org, id) {
+      const at = base(org);
+      const authorization = await auth();
+      const { data } = await http.json<WorkItemEntry>(`${at}/_apis/wit/workitems/${id}?fields=${CARD_FIELDS.join(',')}&${API}`, { auth: authorization });
+      return cardOf(at, data, authorization);
+    },
+
+    cardTarget(org, project, team) {
+      const key = [base(org), project, team].join('\n');
+      let target = targets.get(key);
+      if (!target) {
+        target = (async (): Promise<CardTarget> => {
+          const at = base(org);
+          const authorization = await auth();
+          const teamAt = `${at}/${encodeURIComponent(project)}/${encodeURIComponent(team)}`;
+          const [area, backlog] = await Promise.all([
+            http.json<{ defaultValue?: string }>(`${teamAt}/_apis/work/teamsettings/teamfieldvalues?${API}`, { auth: authorization }),
+            http.json<{ requirementBacklog?: { defaultWorkItemType?: { name?: string }; workItemTypes?: Array<{ name?: string }> } }>(
+              `${teamAt}/_apis/work/backlogconfiguration?${API}`,
+              { auth: authorization },
+            ),
+          ]);
+          const requirements = backlog.data.requirementBacklog;
+          return {
+            // O tipo que o backlog do time adiciona: User Story, Product Backlog Item, Requirement...
+            type: requirements?.defaultWorkItemType?.name ?? requirements?.workItemTypes?.[0]?.name ?? 'User Story',
+            areaPath: area.data.defaultValue || project,
+          };
+        })();
+        // Se falhar, pede de novo na próxima vez.
+        target.catch(() => targets.delete(key));
+        targets.set(key, target);
+      }
+      return target;
+    },
+
+    async createCard(org, project, type, fields, options = {}) {
+      const at = base(org);
+      const authorization = await auth();
+      const typed = '$' + encodeURIComponent(type);
+      const url = `${at}/${encodeURIComponent(project)}/_apis/wit/workitems/${typed}?${API}${options.validateOnly ? '&validateOnly=true' : ''}`;
+      let created: WorkItemEntry;
+      try {
+        ({ data: created } = await http.json<WorkItemEntry>(url, {
+          auth: authorization,
+          method: 'POST',
+          body: fields,
+          contentType: 'application/json-patch+json',
+          // Só a pergunta se ele aceitaria pode ser repetida; uma criação, nunca.
+          repeat: options.validateOnly ? 'read' : 'change',
+        }));
+      } catch (error) {
+        // As regras do Azure disseram não: o que ele disse vai para a pessoa.
+        if (error instanceof ConnectError && error.kind === 'unexpected' && error.detail?.startsWith('400')) throw new CardRefusedError(error.detail.slice(4).trim());
+        throw error;
+      }
+      const state = text(created.fields?.['System.State']);
+      return {
+        id: created.id,
+        rev: created.rev,
+        url: `${at}/${encodeURIComponent(project)}/_workitems/edit/${created.id}`,
+        state,
+        category: await categoryOf(at, project, type, state, authorization),
+      };
+    },
+
+    async findCreated(org, project, title) {
+      const at = base(org);
+      const authorization = await auth();
+      const quoted = title.replace(/'/g, "''");
+      return idsOf(
+        at,
+        project,
+        `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.CreatedBy] = @Me AND [System.CreatedDate] >= @Today - 1 AND [System.Title] = '${quoted}' ORDER BY [System.CreatedDate] DESC`,
+        authorization,
+      );
+    },
+
+    async statesOf(org, project, type) {
+      const at = base(org);
+      return statesIn(at, project, type, await auth());
+    },
+
+    async cardNow(org, id) {
+      return cardNowAt(base(org), id, await auth());
+    },
+
+    async changeCard(org, id, changes, rev) {
+      const at = base(org);
+      const authorization = await auth();
+      let changed: WorkItemEntry;
+      try {
+        ({ data: changed } = await http.json<WorkItemEntry>(`${at}/_apis/wit/workitems/${id}?${API}`, {
+          auth: authorization,
+          method: 'PATCH',
+          // Só se ninguém mudou o card desde que foi lido: nada é sobrescrito.
+          body: [{ op: 'test', path: '/rev', value: rev }, ...changes],
+          contentType: 'application/json-patch+json',
+          // Uma mudança nunca é enviada duas vezes: uma que pode ter acontecido é conferida antes.
+          repeat: 'change',
+        }));
+      } catch (error) {
+        if (!(error instanceof ConnectError) || error.kind !== 'unexpected') throw error;
+        const status = error.detail?.slice(0, 3);
+        if (status === '409' || status === '412') throw new CardChangedError();
+        if (status === '400') {
+          // Uma revisão que não bate mais também dá 400: o próprio card diz qual dos dois foi.
+          const now = await cardNowAt(at, id, authorization);
+          if (now.rev !== rev) throw new CardChangedError();
+          throw new CardRefusedError(said(error));
+        }
+        throw error;
+      }
+      const fields = changed.fields ?? {};
+      const state = text(fields['System.State']);
+      return {
+        rev: changed.rev,
+        state,
+        category: await categoryOf(at, text(fields['System.TeamProject']), text(fields['System.WorkItemType']), state, authorization),
+      };
+    },
+
+    async comments(org, project, id) {
+      const at = base(org);
+      const { data } = await http.json<{ comments?: Array<{ id?: number; text?: string }> }>(
+        `${at}/${encodeURIComponent(project)}/_apis/wit/workItems/${id}/comments?$top=20&order=desc&${COMMENTS_API}`,
+        { auth: await auth() },
+      );
+      return (data.comments ?? []).flatMap((comment) => (typeof comment.id === 'number' ? [{ id: comment.id, text: text(comment.text) }] : []));
+    },
+
+    async createPullRequest(org, project, repository, input) {
+      const at = `${base(org)}/${encodeURIComponent(project)}/_apis/git/repositories/${encodeURIComponent(repository)}/pullrequests`;
+      const source = `refs/heads/${input.source}`;
+      const target = `refs/heads/${input.target}`;
+      type Pr = { pullRequestId?: number; repository?: { webUrl?: string } };
+      const urlOf = (pr: Pr): { id: number; url: string } => {
+        const id = pr.pullRequestId ?? 0;
+        const web = pr.repository?.webUrl ?? `${base(org)}/${encodeURIComponent(project)}/_git/${encodeURIComponent(repository)}`;
+        return { id, url: `${web}/pullrequest/${id}` };
+      };
+      // Um que já está aberto para estas branches é o mesmo: nunca dois.
+      const open = await http.json<{ value?: Pr[] }>(
+        `${at}?searchCriteria.sourceRefName=${encodeURIComponent(source)}&searchCriteria.targetRefName=${encodeURIComponent(target)}&searchCriteria.status=active&${API}`,
+        { auth: await auth() },
+      );
+      const already = open.data.value?.find((pr) => typeof pr.pullRequestId === 'number');
+      if (already) return urlOf(already);
+      const { data } = await http.json<Pr>(`${at}?${API}`, {
+        auth: await auth(),
+        method: 'POST',
+        body: {
+          sourceRefName: source,
+          targetRefName: target,
+          title: input.title,
+          description: input.description.slice(0, 4000),
+          ...workItemRefsOf(input),
+          // Revisores sugeridos entram como opcionais: as regras do repositório continuam decidindo quem é obrigatório.
+          ...(input.reviewers?.length ? { reviewers: input.reviewers.map((id) => ({ id, isRequired: false })) } : {}),
+        },
+        repeat: 'change',
+      });
+      const created = urlOf(data);
+      // Juntar sozinho quando as regras do repositório (aprovações, build) deixarem: a pessoa não precisa voltar para clicar.
+      if (input.autoComplete && created.id) await autoComplete(org, project, repository, created.id).catch(() => undefined);
+      return created;
+    },
+
+    async usualReviewers(org, project, repository, signal) {
+      const me = (await connectionData(org, signal)).authenticatedUser?.id;
+      type Reviewer = { id?: string; displayName?: string; isContainer?: boolean };
+      const { data } = await http.json<{ value?: Array<{ createdBy?: { id?: string }; reviewers?: Reviewer[] }> }>(
+        `${base(org)}/${encodeURIComponent(project)}/_apis/git/repositories/${encodeURIComponent(repository)}/pullrequests?searchCriteria.status=completed&$top=30&${API}`,
+        { auth: await auth(signal), signal },
+      );
+      const counted = new Map<string, { id: string; name: string; count: number }>();
+      for (const pr of data.value ?? []) {
+        for (const reviewer of pr.reviewers ?? []) {
+          // Grupos (o time, os obrigatórios por regra) já entram pelas regras do repositório.
+          if (!reviewer.id || reviewer.isContainer || reviewer.id === me || reviewer.id === pr.createdBy?.id) continue;
+          const seen = counted.get(reviewer.id) ?? { id: reviewer.id, name: reviewer.displayName ?? '', count: 0 };
+          counted.set(reviewer.id, { ...seen, count: seen.count + 1 });
+        }
+      }
+      return [...counted.values()].sort((a, b) => b.count - a.count).map(({ id, name }) => ({ id, name }));
+    },
+
+    async setAutoComplete(org, project, repository, id) {
+      await autoComplete(org, project, repository, id);
+    },
+
+    async clearAutoComplete(org, project, repository, id) {
+      // O Azure DevOps desliga o "juntar sozinho" com o id vazio em quem ligou.
+      await http.json(`${pullRequestsAt(org, project, repository)}/${id}?${API}`, {
+        auth: await auth(),
+        method: 'PATCH',
+        body: { autoCompleteSetBy: { id: '00000000-0000-0000-0000-000000000000' } },
+        repeat: 'change',
+      });
+    },
+
+    async ensureScheduler(org, project) {
+      const at = `${base(org)}/${encodeURIComponent(project)}`;
+      const authorization = await auth();
+      type Repo = { id: string; name: string };
+      const repositories = await http.all<Repo>(`${at}/_apis/git/repositories?${API}`, { auth: authorization });
+      let repository = repositories.find((each) => each.name.toLowerCase() === SCHEDULER_NAME);
+      if (!repository) {
+        const { data } = await http.json<Repo>(`${at}/_apis/git/repositories?${API}`, { auth: authorization, method: 'POST', body: { name: SCHEDULER_NAME }, repeat: 'change' });
+        repository = data;
+      }
+      const repoAt = `${at}/_apis/git/repositories/${repository.id}`;
+      // O arquivo da pipeline, na versão deste app: um de outra versão é reescrito.
+      const refs = await http.all<{ name?: string; objectId?: string }>(`${repoAt}/refs?filter=heads/main&${API}`, { auth: authorization });
+      const head = refs.find((ref) => ref.name === 'refs/heads/main');
+      let current: string | null = null;
+      if (head) {
+        current = await http
+          .json<{ content?: string }>(`${repoAt}/items?path=${encodeURIComponent(SCHEDULER_PATH)}&includeContent=true&$format=json&versionDescriptor.version=main&${API}`, { auth: authorization })
+          .then(({ data }) => data.content ?? null)
+          .catch(() => null);
+      }
+      if (current?.split(/\r?\n/)[0]?.trim() !== SCHEDULER_VERSION_LINE) {
+        await http.json(`${repoAt}/pushes?${API}`, {
+          auth: authorization,
+          method: 'POST',
+          body: {
+            refUpdates: [{ name: 'refs/heads/main', oldObjectId: head?.objectId ?? '0'.repeat(40) }],
+            commits: [
+              {
+                comment: `${SCHEDULER_NAME}: arquivo da versão atual do mharness`,
+                changes: [{ changeType: current === null ? 'add' : 'edit', item: { path: SCHEDULER_PATH }, newContent: { content: SCHEDULER_YAML, contentType: 'rawtext' } }],
+              },
+            ],
+          },
+          repeat: 'change',
+        });
+      }
+      const pipelines = await http.all<{ id: number; name: string }>(`${at}/_apis/pipelines?${API}&$top=500`, { auth: authorization });
+      const known = pipelines.find((each) => each.name === SCHEDULER_NAME);
+      if (known) return { pipelineId: known.id };
+      const { data } = await http.json<{ id?: number }>(`${at}/_apis/pipelines?${API}`, {
+        auth: authorization,
+        method: 'POST',
+        body: { name: SCHEDULER_NAME, folder: '\\', configuration: { type: 'yaml', path: SCHEDULER_PATH, repository: { id: repository.id, name: repository.name, type: 'azureReposGit' } } },
+        repeat: 'change',
+      });
+      if (typeof data.id !== 'number') throw new ConnectError('unexpected', 'the scheduler pipeline was not created');
+      return { pipelineId: data.id };
+    },
+
+    async queueScheduler(org, project, pipelineId, input) {
+      const { data } = await http.json<{ id?: number; _links?: { web?: { href?: string } } }>(`${base(org)}/${encodeURIComponent(project)}/_apis/pipelines/${pipelineId}/runs?${API}`, {
+        auth: await auth(),
+        method: 'POST',
+        body: {
+          resources: { repositories: { self: { refName: 'refs/heads/main' } } },
+          templateParameters: { delayMinutes: String(input.delayMinutes), plan: input.plan, pool: input.pool },
+        },
+        repeat: 'change',
+      });
+      const id = data.id ?? 0;
+      return { id, url: data._links?.web?.href ?? `${base(org)}/${encodeURIComponent(project)}/_build/results?buildId=${id}` };
+    },
+
+    async schedulerRun(org, project, runId) {
+      const { data } = await http.json<{ status?: string; result?: string; tags?: string[] }>(`${base(org)}/${encodeURIComponent(project)}/_apis/build/builds/${runId}?${API}`, {
+        auth: await auth(),
+      });
+      const state = data.status !== 'completed' ? 'waiting' : data.result === 'succeeded' ? 'succeeded' : data.result === 'canceled' ? 'canceled' : 'failed';
+      return { state, tags: data.tags ?? [], url: `${base(org)}/${encodeURIComponent(project)}/_build/results?buildId=${runId}` };
+    },
+
+    async cancelRun(org, project, runId) {
+      await http.json(`${base(org)}/${encodeURIComponent(project)}/_apis/build/builds/${runId}?${API}`, { auth: await auth(), method: 'PATCH', body: { status: 'cancelling' }, repeat: 'change' });
+    },
+
+    async abandonPullRequest(org, project, repository, id) {
+      await http.json(`${pullRequestsAt(org, project, repository)}/${id}?${API}`, { auth: await auth(), method: 'PATCH', body: { status: 'abandoned' }, repeat: 'change' });
+    },
+
+    async pullRequestThread(org, project, repository, pullRequestId, input) {
+      const at = `${pullRequestsAt(org, project, repository)}/${pullRequestId}/threads`;
+      const content = input.text.slice(0, 150_000);
+      if (input.threadId === undefined) {
+        // Uma conversa nova no pull request, com o comentário e o estado dela.
+        const { data } = await http.json<{ id?: number }>(`${at}?${API}`, {
+          auth: await auth(),
+          method: 'POST',
+          body: { comments: [{ parentCommentId: 0, content, commentType: 1 }], status: input.status },
+          repeat: 'change',
+        });
+        if (typeof data.id !== 'number') throw new ConnectError('unexpected', 'the thread has no id');
+        return data.id;
+      }
+      // Numa que já existe: a resposta, e o estado novo.
+      await http.json(`${at}/${input.threadId}/comments?${API}`, {
+        auth: await auth(),
+        method: 'POST',
+        body: { parentCommentId: 1, content, commentType: 1 },
+        repeat: 'change',
+      });
+      await http.json(`${at}/${input.threadId}?${API}`, { auth: await auth(), method: 'PATCH', body: { status: input.status }, repeat: 'change' });
+      return input.threadId;
+    },
+
+    async branches(org, project, repository) {
+      const list = await http.all<{ name?: string }>(
+        `${base(org)}/${encodeURIComponent(project)}/_apis/git/repositories/${encodeURIComponent(repository)}/refs?filter=heads/&${API}`,
+        { auth: await auth() },
+      );
+      return list.flatMap((ref) => (ref.name?.startsWith('refs/heads/') ? [ref.name.slice('refs/heads/'.length)] : []));
+    },
+
+    async pullRequestInfo(org, project, repository, id) {
+      const { data } = await http.json<{ status?: string; lastMergeSourceCommit?: { commitId?: string }; lastMergeCommit?: { commitId?: string } }>(
+        `${pullRequestsAt(org, project, repository)}/${id}?${API}`,
+        { auth: await auth() },
+      );
+      const status = data.status === 'completed' ? 'completed' : data.status === 'abandoned' ? 'abandoned' : 'active';
+      const sourceCommit = data.lastMergeSourceCommit?.commitId;
+      const mergeCommit = status === 'completed' ? data.lastMergeCommit?.commitId : undefined;
+      return { status, ...(sourceCommit ? { sourceCommit } : {}), ...(mergeCommit ? { mergeCommit } : {}) };
+    },
+
+    async pullRequestStatus(org, project, repository, id) {
+      const { data } = await http.json<{ status?: string }>(
+        `${base(org)}/${encodeURIComponent(project)}/_apis/git/repositories/${encodeURIComponent(repository)}/pullrequests/${id}?${API}`,
+        { auth: await auth() },
+      );
+      return data.status === 'completed' ? 'completed' : data.status === 'abandoned' ? 'abandoned' : 'active';
+    },
+
+    async pipelines(org, project, signal) {
+      const at = `${base(org)}/${encodeURIComponent(project)}/_apis/pipelines`;
+      const authorization = await auth(signal);
+      const list = await http.all<{ id: number; name: string }>(`${at}?${API}&$top=500`, { auth: authorization, signal });
+      // O nome de cada repositório do projeto: a pipeline só diz o id do dela.
+      const repositories = await http
+        .all<{ id: string; name: string }>(`${base(org)}/${encodeURIComponent(project)}/_apis/git/repositories?${API}`, { auth: authorization, signal })
+        .catch(() => [] as Array<{ id: string; name: string }>);
+      const found: AzurePipeline[] = [];
+      for (const each of list) {
+        const { data } = await http
+          .json<{ configuration?: { type?: string; repository?: { id?: string; type?: string } } }>(`${at}/${each.id}?${API}`, { auth: authorization, signal })
+          .catch(() => ({ data: {} as { configuration?: { type?: string; repository?: { id?: string; type?: string } } } }));
+        const repository = data.configuration?.type === 'yaml' ? data.configuration.repository?.id : undefined;
+        const named = repositories.find((candidate) => candidate.id === repository)?.name;
+        found.push({ id: each.id, name: each.name, project, ...(repository ? { repositoryId: repository } : {}), ...(named ? { repository: named } : {}) });
+      }
+      return found;
+    },
+
+    async pipelineStages(org, project, pipelineId, branch) {
+      const { data } = await http.json<{ finalYaml?: string }>(`${base(org)}/${encodeURIComponent(project)}/_apis/pipelines/${pipelineId}/preview?${API}`, {
+        auth: await auth(),
+        method: 'POST',
+        body: { previewRun: true, resources: { repositories: { self: { refName: `refs/heads/${branch}` } } } },
+      });
+      return stagesInYaml(data.finalYaml ?? '');
+    },
+
+    async runPipeline(org, project, pipelineId, input) {
+      const { data } = await http.json<{ id?: number; _links?: { web?: { href?: string } } }>(
+        `${base(org)}/${encodeURIComponent(project)}/_apis/pipelines/${pipelineId}/runs?${API}`,
+        {
+          auth: await auth(),
+          method: 'POST',
+          // Com `commit`, roda exatamente nele (o que a Subida levou), e não na ponta da branch.
+          body: {
+            resources: { repositories: { self: { refName: `refs/heads/${input.branch}`, ...(input.commit ? { version: input.commit } : {}) } } },
+            stagesToSkip: input.stagesToSkip,
+          },
+          repeat: 'change',
+        },
+      );
+      const id = data.id ?? 0;
+      return { id, url: data._links?.web?.href ?? `${base(org)}/${encodeURIComponent(project)}/_build/results?buildId=${id}` };
+    },
+
+    async pipelineRun(org, project, runId) {
+      const at = `${base(org)}/${encodeURIComponent(project)}/_apis/build/builds/${runId}`;
+      const authorization = await auth();
+      const [{ data: build }, { data: timeline }] = await Promise.all([
+        http.json<{ status?: string; result?: string; _links?: { web?: { href?: string } } }>(`${at}?${API}`, { auth: authorization }),
+        http
+          .json<{ records?: Array<{ type?: string; identifier?: string; name?: string; state?: string; result?: string }> }>(`${at}/timeline?${API}`, { auth: authorization })
+          .catch(() => ({ data: { records: [] } })),
+      ]);
+      return runStateOf(build, timeline.records ?? [], `${base(org)}/${encodeURIComponent(project)}/_build/results?buildId=${runId}`);
+    },
+
+    async reviewRequests(org, projects, signal) {
+      const me = (await connectionData(org, signal)).authenticatedUser?.id;
+      if (!me) throw new ConnectError('unexpected', 'no authenticated user');
+      const authorization = await auth(signal);
+      type Entry = {
+        pullRequestId?: number;
+        title?: string;
+        description?: string;
+        creationDate?: string;
+        sourceRefName?: string;
+        targetRefName?: string;
+        isDraft?: boolean;
+        createdBy?: { id?: string; displayName?: string };
+        repository?: { name?: string };
+        lastMergeSourceCommit?: { commitId?: string };
+        reviewers?: Array<{ id?: string; vote?: number }>;
+      };
+      const found: Array<Omit<ReviewRequest, 'id' | 'ai'>> = [];
+      for (const project of [...new Set(projects)]) {
+        const entries: Entry[] = await http.all<Entry>(
+          `${base(org)}/${encodeURIComponent(project)}/_apis/git/pullrequests?searchCriteria.status=active&searchCriteria.reviewerId=${encodeURIComponent(me)}&${API}`,
+          { auth: authorization, signal },
+        );
+        for (const entry of entries) {
+          // Um rascunho ainda não pede revisão; um pull request da própria pessoa também não.
+          if (!entry.pullRequestId || !entry.repository?.name || entry.isDraft || entry.createdBy?.id === me) continue;
+          const vote = entry.reviewers?.find((reviewer) => reviewer.id === me)?.vote ?? 0;
+          found.push({
+            pullRequestId: entry.pullRequestId,
+            repository: entry.repository.name,
+            project,
+            title: entry.title ?? '',
+            ...(entry.description ? { description: entry.description.slice(0, 2000) } : {}),
+            author: entry.createdBy?.displayName ?? '',
+            createdAt: entry.creationDate ?? '',
+            url: `${base(org)}/${encodeURIComponent(project)}/_git/${encodeURIComponent(entry.repository.name)}/pullrequest/${entry.pullRequestId}`,
+            source: (entry.sourceRefName ?? '').replace(/^refs\/heads\//, ''),
+            target: (entry.targetRefName ?? '').replace(/^refs\/heads\//, ''),
+            vote: vote >= 10 ? 'approved' : vote > 0 ? 'suggestions' : vote <= -10 ? 'rejected' : vote < 0 ? 'waiting' : 'none',
+            ...(entry.lastMergeSourceCommit?.commitId ? { commit: entry.lastMergeSourceCommit.commitId } : {}),
+          });
+        }
+      }
+      return found;
+    },
+
+    async runFailureLog(org, project, runId) {
+      const at = `${base(org)}/${encodeURIComponent(project)}/_apis/build/builds/${runId}`;
+      const authorization = await auth();
+      type TimelineRecord = {
+        id?: string;
+        parentId?: string;
+        type?: string;
+        name?: string;
+        result?: string;
+        log?: { id?: number };
+        issues?: Array<{ type?: string; message?: string }>;
+      };
+      const { data: timeline } = await http.json<{ records?: TimelineRecord[] }>(`${at}/timeline?${API}`, { auth: authorization });
+      const records = timeline.records ?? [];
+      // O primeiro passo que falhou e tem log; os passos que vêm depois dele costumam falhar por causa dele.
+      const failed = records.find((record) => record.type === 'Task' && record.result === 'failed' && record.log?.id !== undefined);
+      if (!failed?.log?.id) return null;
+      let stage: string | undefined;
+      for (let parent = records.find((record) => record.id === failed.parentId); parent; parent = records.find((record) => record.id === parent?.parentId)) {
+        if (parent.type === 'Stage') {
+          stage = parent.name;
+          break;
+        }
+      }
+      // Só o fim do log: o Azure diz quantas linhas ele tem, e o pedido começa perto do fim.
+      const { data: logs } = await http.json<{ value?: Array<{ id?: number; lineCount?: number }> }>(`${at}/logs?${API}`, { auth: authorization }).catch(() => ({ data: { value: [] } }));
+      const count = logs.value?.find((log) => log.id === failed.log?.id)?.lineCount ?? 0;
+      const start = Math.max(1, count - LOG_TAIL_LINES * 2);
+      const { data: log } = await http.json<{ value?: string[] }>(`${at}/logs/${failed.log.id}?startLine=${start}&${API}`, { auth: authorization });
+      const errors = (failed.issues ?? []).filter((issue) => issue.type === 'error' && issue.message).map((issue) => `##[error]${issue.message}`);
+      const lines = logTail([...(log.value ?? []), ...errors].join('\n'));
+      return { ...(stage ? { stage } : {}), step: failed.name ?? '', lines };
+    },
+
+    async saveComment(org, project, id, commentText, commentId) {
+      const at = base(org);
+      const where = `${at}/${encodeURIComponent(project)}/_apis/wit/workItems/${id}/comments${commentId === undefined ? '' : `/${commentId}`}?${COMMENTS_API}`;
+      try {
+        const { data } = await http.json<{ id?: number }>(where, {
+          auth: await auth(),
+          method: commentId === undefined ? 'POST' : 'PATCH',
+          body: { text: commentText },
+          repeat: 'change',
+        });
+        return typeof data.id === 'number' ? data.id : (commentId ?? 0);
+      } catch (error) {
+        if (error instanceof ConnectError && error.kind === 'unexpected' && error.detail?.startsWith('400')) throw new CardRefusedError(said(error));
+        throw error;
+      }
+    },
+
+    async signOut() {
+      // Só o app esquece. A pessoa continua com o login no Azure CLI, para uso próprio; o login da Microsoft do app é apagado.
+      cached = null;
+      if (modeNow() === 'microsoft') await entra?.signOut();
+    },
+  };
+}
+
+/** Os cards ligados a um pull request: um só, ou os de todas as tarefas de uma Subida. */
+function workItemRefsOf(input: { workItemId?: number; workItemIds?: number[] }): { workItemRefs?: Array<{ id: string }> } {
+  const ids = [...new Set([...(input.workItemId ? [input.workItemId] : []), ...(input.workItemIds ?? [])])];
+  return ids.length > 0 ? { workItemRefs: ids.map((id) => ({ id: String(id) })) } : {};
+}

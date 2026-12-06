@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { Task } from '@shared/domain';
-import { createEngine } from '@shared/engine/engine';
-import { createMemoryStore } from '@shared/engine/memory';
-import { emptyState } from '@shared/engine/persisted';
-import type { PersistedState } from '@shared/engine/persisted';
-import { CardChangedError, CardRefusedError, ConnectError } from '@shared/engine/services';
-import type { AzureService, CardComment, CardFieldChange, CardNow, CardState } from '@shared/engine/services';
-import { isNoteOf } from '@shared/rules/cards';
+import type { Task } from '@shared/domain/model';
+import { createEngine } from '@shared/application/engine';
+import { createMemoryStore } from '@shared/application/memory-store';
+import { emptyState } from '@shared/application/persisted';
+import type { PersistedState } from '@shared/application/persisted';
+import { CardChangedError, CardRefusedError, ConnectError } from '@shared/application/ports';
+import type { AzureService, CardComment, CardFieldChange, CardNow, CardState } from '@shared/application/ports';
+import { isNoteOf } from '@shared/domain/tasks/cards';
 
 const ORG = 'https://dev.azure.com/empresa';
 const URL_OF = (id: number): string => `${ORG}/Pagamentos/_workitems/edit/${id}`;

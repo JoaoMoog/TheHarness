@@ -1,11 +1,11 @@
 import { Minus, Monitor, Moon, Plus, Sun } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
-import type { LocalAiChoice, LocalAiModel, LocalAiPurpose, Settings } from '@shared/domain';
-import { timeAgo } from '@shared/format/dates';
-import { aiPaused, automaticBudget } from '@shared/rules/auto';
-import { LOCAL_AI_FILES_PAGE, memoryToWork, sizeLabel, wordsPerSecond } from '@shared/rules/local-ai';
-import { shortcutFromPress } from '@shared/rules/shortcut';
+import type { LocalAiChoice, LocalAiModel, LocalAiPurpose, Settings } from '@shared/domain/model';
+import { timeAgo } from '@shared/presentation/format/dates';
+import { aiPaused, automaticBudget } from '@shared/domain/tasks/auto';
+import { LOCAL_AI_FILES_PAGE, memoryToWork, sizeLabel, wordsPerSecond } from '@shared/domain/ai/local-ai';
+import { shortcutFromPress } from '@shared/kernel/shortcut';
 import { VoiceTestCard } from '@/components/voice-test';
 import { Button, Disclosure, Panel, ScreenHeader, Segmented, Switch, TextInput } from '@/components/kit';
 import { Progress } from '@/components/ui/progress';

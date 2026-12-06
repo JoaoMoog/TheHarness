@@ -2,16 +2,16 @@ import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import type { Snapshot } from '@shared/api';
-import type { BrainEvent, BrainNote } from '@shared/domain';
-import { createMemoryBrainStore } from '@shared/engine/brain-store';
-import { createEngine } from '@shared/engine/engine';
-import { createMemoryStore } from '@shared/engine/memory';
-import { emptyState, toSnapshot } from '@shared/engine/persisted';
-import { fileOf } from '@shared/rules/brain-file';
-import { canUndo, tendNotes, undoBrain } from '@shared/state/brain';
-import { createBrainFolder } from '../../src/main/brain-store';
-import { tendWhenIdle } from '../../src/main/brain';
+import type { Snapshot } from '@shared/contracts/api';
+import type { BrainEvent, BrainNote } from '@shared/domain/model';
+import { createMemoryBrainStore } from '@shared/application/brain/brain-store';
+import { createEngine } from '@shared/application/engine';
+import { createMemoryStore } from '@shared/application/memory-store';
+import { emptyState, toSnapshot } from '@shared/application/persisted';
+import { fileOf } from '@shared/domain/brain/brain-file';
+import { canUndo, tendNotes, undoBrain } from '@shared/domain/brain/brain-state';
+import { createBrainFolder } from '../../src/main/persistence/brain-store';
+import { tendWhenIdle } from '../../src/main/jobs/brain';
 
 vi.mock('electron', () => ({ powerMonitor: { getSystemIdleTime: () => 0 } }));
 

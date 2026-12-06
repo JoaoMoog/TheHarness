@@ -1,0 +1,250 @@
+/** O modelo deste contexto: a pré-validação, os agentes e a IA local. O resto do modelo está em `domain/model.ts`. */
+
+/* ----------------------------------------------------------- pré-validação */
+
+/** Onde um achado fica na tela. */
+export type FindingSection = 'where' | 'changes' | 'questions' | 'risks';
+
+/**
+ * O que a pessoa disse sobre um achado. `wrong` e `answered` levam as palavras
+ * da própria pessoa, que viram uma nota no segundo cérebro.
+ */
+export type FindingVerdict =
+  | { kind: 'right' }
+  | { kind: 'wrong'; correction: string }
+  | { kind: 'asked' }
+  | { kind: 'answered'; answer: string };
+
+export interface Finding {
+  id: string;
+  section: FindingSection;
+  text: string;
+  /** Para "where": o repositório e o arquivo ou a pasta. */
+  repository?: string;
+  path?: string;
+  verdict?: FindingVerdict;
+  /** A nota que as palavras da pessoa viraram. */
+  noteId?: string;
+}
+
+/** `queued`: o Automático vai começá-la quando a anterior terminar. */
+export type PrevalidationStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled' | 'interrupted' | 'stale';
+
+/** Por que uma pré-validação não terminou. Dito em palavras simples. */
+export type PrevalidationProblem =
+  | 'not-allowed'
+  | 'no-code'
+  | 'over-limit'
+  | 'policy'
+  | 'unreadable-answer'
+  | 'timeout'
+  | 'offline'
+  | 'unexpected';
+
+export interface Prevalidation {
+  /** A execução a que este resultado pertence; uma execução mais nova o substitui. */
+  runId: string;
+  status: PrevalidationStatus;
+  startedAt: string;
+  finishedAt?: string;
+  /** Durante a execução: o que ela está lendo agora. */
+  progress?: string;
+  understanding?: string;
+  size?: 'small' | 'medium' | 'large';
+  sizeWhy?: string;
+  confidence?: 'low' | 'medium' | 'high';
+  findings: Finding[];
+  /** As notas do segundo cérebro que foram junto com o pedido. */
+  usedNoteIds: string[];
+  /** As tarefas terminadas parecidas com esta que foram junto com o pedido. */
+  similarTaskIds?: string[];
+  /** Os créditos de IA que ela usou. */
+  credits?: number;
+  model?: string;
+  /** Qual código foi lido: a branch, e quando ela foi trazida do servidor pela última vez. */
+  codeRead: Array<{ repository: string; branch: string; fetchedAt?: string }>;
+  problem?: PrevalidationProblem;
+  /** Começada pelo Automático; os créditos dela contam no limite do dia. */
+  automatic?: boolean;
+  /** Um card vago: os critérios de aceite e os passos de teste que a IA sugere. Ausente quando o card já estava bem escrito. */
+  cardDraft?: CardDraft;
+}
+
+/** "Card bem escrito": o que a IA sugere para um card vago, e o que a pessoa já fez com isso. */
+export interface CardDraft {
+  acceptance: string[];
+  testSteps: string[];
+  /** Quando os critérios e os passos foram para a tarefa (e para o card, quando ela tem um). */
+  appliedAt?: string;
+  /** Quando as dúvidas foram perguntadas a quem pediu, num comentário no card. */
+  askedAt?: string;
+}
+
+/* ------------------------------------------------- agentes de uma tarefa */
+
+/** Como terminou o trabalho de um agente numa tarefa. */
+export type AgentWorkStatus = 'running' | 'done' | 'failed' | 'cancelled' | 'interrupted';
+
+/** Por que o agente que corrige não terminou. Os da leitura, mais os do Git e do Azure. */
+export type FixProblem =
+  | PrevalidationProblem
+  | 'git-missing'
+  | 'no-base'
+  | 'no-changes'
+  | 'push-failed'
+  | 'pr-failed';
+
+/** "Validar com IA": a IA segue o cenário da tarefa pelo código e diz se ele acontece, e onde. */
+export interface Reproduction {
+  runId: string;
+  status: AgentWorkStatus;
+  startedAt: string;
+  finishedAt?: string;
+  progress?: string;
+  /** `reproduced`: o código faz o que a tarefa descreve; `not-reproduced`: não faz; `unclear`: falta algo para dizer. */
+  verdict?: 'reproduced' | 'not-reproduced' | 'unclear';
+  explanation?: string;
+  /** Os passos para ver o cenário acontecer, como uma pessoa os faria. */
+  steps?: string[];
+  /** Onde, no código, o cenário acontece. */
+  where?: Array<{ repository?: string; path?: string; line?: number; text: string }>;
+  credits?: number;
+  model?: string;
+  problem?: PrevalidationProblem;
+}
+
+/** Uma branch com a correção, num repositório, e o pull request dela. */
+export interface FixBranch {
+  repository: string;
+  branch: string;
+  base: string;
+  changedFiles: string[];
+  pullRequest?: { id: number; url: string };
+}
+
+/** "Pode iniciar": a IA corrige numa branch própria, o app grava, envia e abre o pull request. */
+export interface FixWork {
+  runId: string;
+  status: AgentWorkStatus;
+  startedAt: string;
+  finishedAt?: string;
+  progress?: string;
+  /** O que a IA diz que mudou, em palavras simples. */
+  summary?: string;
+  /** O que a pessoa deve conferir antes de aprovar. */
+  check?: string[];
+  branches: FixBranch[];
+  credits?: number;
+  model?: string;
+  problem?: FixProblem;
+  /** O que deu errado, nas palavras do Git ou do Azure, para o diagnóstico. */
+  detail?: string;
+}
+
+/* ----------------------------------------------------------------- agentes */
+
+export type AgentId =
+  | 'organizer'
+  | 'prevalidator'
+  | 'code-reviewer'
+  | 'release-reviewer'
+  | 'pipeline-explainer'
+  | 'writer'
+  | 'reproducer'
+  | 'fixer';
+
+export interface AgentActivity {
+  id: string;
+  agentId: AgentId;
+  at: string;
+  taskId?: string;
+  summary: string;
+  outcome: 'ok' | 'attention';
+}
+
+export interface AiUsage {
+  /** Os pedidos usados no mês atual. */
+  used: number;
+  allowance: number;
+  /** Os créditos que o Automático gastou no último dia em que trabalhou ("2026-11-25"); um dia novo recomeça do zero. */
+  automatic?: { day: string; used: number };
+}
+
+/* ------------------------------------------------------------- IA local */
+
+/**
+ * A IA local: modelos que rodam neste computador, de graça, e não mandam nada
+ * para lugar nenhum. Um acha notas pelo sentido (`search`); um julga pares de
+ * notas para o jardineiro (`gardener`); um transforma em texto o que a pessoa
+ * diz (`voice`).
+ */
+export type LocalAiPurpose = 'search' | 'gardener' | 'voice';
+
+/** Por que o motor da IA local não conseguiu fazer o que foi pedido. */
+export type LocalAiEngineProblem = 'missing-runtime' | 'no-memory' | 'bad-file' | 'crashed' | 'timeout';
+
+/** Por que o que foi dito não virou texto: não há modelo de voz aqui, o motor teve um problema, ou foi interrompido. */
+export type HeardProblem = LocalAiEngineProblem | 'no-model' | 'stopped';
+
+/** O que a pessoa disse, como texto, e quanto tempo isso levou; ou por que não deu para ouvir. */
+export type Heard = { text: string; seconds: number } | { problem: HeardProblem };
+
+/** O último "Testar" de um modelo: quanto tempo levou para carregar, e com que velocidade ele trabalha. */
+export interface LocalAiTest {
+  at: string;
+  ok: boolean;
+  loadSeconds?: number;
+  /**
+   * Pedaços de texto (tokens) escritos por segundo pelo modelo do jardineiro;
+   * textos lidos por segundo pelo da busca; segundos de fala transformados em
+   * texto por segundo pelo da voz.
+   */
+  perSecond?: number;
+  /** O modelo de voz: quanto tempo uma resposta curta levou para virar texto, em segundos. */
+  answerSeconds?: number;
+  problem?: LocalAiEngineProblem;
+}
+
+export interface LocalAiModel {
+  /** O modelo instalado: o nome e o tamanho dele, e se foi escolhido aqui ou definido em Administração. */
+  model?: { name: string; bytes: number; from: 'chosen' | 'variable' };
+  /** Administração aponta para um arquivo que não existe, ou que não é um modelo: o caminho dele. */
+  badVariable?: string;
+  test?: LocalAiTest;
+}
+
+/** O que resultou de "Escolher arquivos". */
+export interface LocalAiChoice {
+  at: string;
+  /** Os modelos instalados agora. */
+  kept: string[];
+  /** Os arquivos escolhidos que não são da IA local, pelo nome. */
+  unknown: string[];
+  /** Os modelos com partes ainda faltando: quais partes (a partir de 1), de quantas. */
+  incomplete: Array<{ model: string; missing: number[]; of: number }>;
+  /** Não há espaço livre suficiente no disco: quanto a cópia precisa e quanto há, em bytes. */
+  noSpace?: { needed: number; free: number };
+}
+
+/** A IA local, como as telas a mostram. Guardada só na memória: o que conta são os arquivos no disco. */
+export interface LocalAiState {
+  search: LocalAiModel;
+  gardener: LocalAiModel;
+  voice: LocalAiModel;
+  /** Enquanto os arquivos escolhidos são conferidos e copiados: o andamento, de 0 a 100. */
+  checking?: number;
+  /** Enquanto o "Testar" roda. */
+  testing?: boolean;
+  /** O que resultou do último "Escolher arquivos", até o próximo. */
+  chosen?: LocalAiChoice;
+  /** A última vez que o modelo do jardineiro trabalhou, desde que o app abriu. */
+  lastRound?: LocalAiRound;
+}
+
+export interface LocalAiRound {
+  at: string;
+  /** Os pares de notas que ele olhou pela primeira vez. */
+  looked: number;
+  /** Desses, os que mudaram alguma coisa (cada um pode ser desfeito). */
+  changed: number;
+}

@@ -3,10 +3,10 @@ import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { ConnectionStep } from '@shared/domain';
-import type { ConversationInput, OrganizeInput, PrevalidationInput } from '@shared/engine/services';
-import { createCopilotService, engineEnv, copilotProblem, makeSdkClient, methodOf, pickAccount } from '../../src/main/connect/copilot';
-import type { ClientLike, ClientSettings, GithubLogin, LoginStep, SessionLike } from '../../src/main/connect/copilot';
+import type { ConnectionStep } from '@shared/domain/model';
+import type { ConversationInput, OrganizeInput, PrevalidationInput } from '@shared/application/ports';
+import { createCopilotService, engineEnv, copilotProblem, makeSdkClient, methodOf, pickAccount } from '../../src/main/adapters/ai/copilot';
+import type { ClientLike, ClientSettings, GithubLogin, LoginStep, SessionLike } from '../../src/main/adapters/ai/copilot';
 
 /** Um motor de mentira, que recebe o que deve responder. */
 interface Script {

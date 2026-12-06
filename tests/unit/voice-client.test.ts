@@ -2,11 +2,11 @@ import { fork } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { VoiceService } from '../../src/shared/engine/services';
-import { VoiceClient, VoiceError } from '../../src/main/voice/client';
-import { createVoiceService } from '../../src/main/voice/service';
-import type { VoiceServiceOptions } from '../../src/main/voice/service';
-import type { ForkWorker } from '../../src/main/worker-client';
+import type { VoiceService } from '../../src/shared/application/ports';
+import { VoiceClient, VoiceError } from '../../src/main/workers/voice/client';
+import { createVoiceService } from '../../src/main/workers/voice/service';
+import type { VoiceServiceOptions } from '../../src/main/workers/voice/service';
+import type { ForkWorker } from '../../src/main/workers/worker-client';
 
 /**
  * O processo da voz, visto pelo app: iniciado no primeiro pedido, um pedido

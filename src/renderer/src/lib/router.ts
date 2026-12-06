@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { hashFor, parseHash } from '@shared/routes';
-import type { Route } from '@shared/routes';
+import { hashFor, parseHash } from '@shared/contracts/routes';
+import type { Route } from '@shared/contracts/routes';
 
 export function navigate(route: Route): void {
   const hash = hashFor(route);

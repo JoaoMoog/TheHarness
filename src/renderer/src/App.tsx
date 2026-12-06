@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
-import type { HarnessApi } from '@shared/api';
-import { isScreenAvailable } from '@shared/rules/features';
-import { HOME } from '@shared/routes';
-import type { Route } from '@shared/routes';
+import type { HarnessApi } from '@shared/contracts/api';
+import { isScreenAvailable } from '@shared/domain/connections/features';
+import { HOME } from '@shared/contracts/routes';
+import type { Route } from '@shared/contracts/routes';
 import { Shell } from '@/components/shell';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Overlays } from '@/dialogs';

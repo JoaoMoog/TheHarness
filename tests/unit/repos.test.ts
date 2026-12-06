@@ -2,10 +2,10 @@ import { mkdir, mkdtemp, readFile, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { branchOf, gitDirOf, originOf } from '@shared/rules/git-files';
-import { sameRepository } from '@shared/rules/azure-urls';
-import { authHeader, findGit, runGit } from '../../src/main/connect/git';
-import { cloneProblem, createReposService, sameLocalRemote, usualPlaces } from '../../src/main/connect/repos';
+import { branchOf, gitDirOf, originOf } from '@shared/domain/delivery/git-files';
+import { sameRepository } from '@shared/domain/connections/azure-urls';
+import { authHeader, findGit, runGit } from '../../src/main/adapters/git/git';
+import { cloneProblem, createReposService, sameLocalRemote, usualPlaces } from '../../src/main/adapters/git/repos';
 
 /** O texto com fins de linha do Linux: no Windows, o git pode trocá-los ao fazer o checkout. */
 const lf = (text: string): string => text.replace(/\r\n/g, '\n');

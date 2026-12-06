@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { BrainNote, BrainNoteFile } from '@shared/domain';
-import { migrate } from '@shared/engine/persisted';
-import { fileNameOf, fileOf, noteFromFile, noteToFile } from '@shared/rules/brain-file';
+import type { BrainNote, BrainNoteFile } from '@shared/domain/model';
+import { migrate } from '@shared/application/persisted';
+import { fileNameOf, fileOf, noteFromFile, noteToFile } from '@shared/domain/brain/brain-file';
 
 const AT = '2026-11-25T13:40:00.000Z';
 const FILE_TIME = '2026-11-20T10:00:00.000Z';

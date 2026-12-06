@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Snapshot } from '@shared/api';
-import type { Release, Variable } from '@shared/domain';
-import { healthActions } from '@shared/engine/health';
-import type { CloudWatchAlarm, HealthService, Services } from '@shared/engine/services';
-import { healthConfig, judgeHealth, shouldStartWatching } from '@shared/rules/health';
-import { buildSampleSnapshot } from '@shared/sample/snapshot';
-import { awsProblem, createCloudWatchService, parseAlarms } from '../../src/main/connect/cloudwatch';
+import type { Snapshot } from '@shared/contracts/api';
+import type { Release, Variable } from '@shared/domain/model';
+import { healthActions } from '@shared/application/delivery/health';
+import type { CloudWatchAlarm, HealthService, Services } from '@shared/application/ports';
+import { healthConfig, judgeHealth, shouldStartWatching } from '@shared/domain/delivery/health';
+import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
+import { awsProblem, createCloudWatchService, parseAlarms } from '../../src/main/adapters/aws/cloudwatch';
 
 const LIVE_AT = new Date('2026-12-02T14:00:00.000Z');
 const minutes = (n: number): Date => new Date(LIVE_AT.getTime() + n * 60_000);

@@ -1,8 +1,8 @@
 import { useId, useMemo, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
-import type { Task } from '@shared/domain';
-import { recentRequesters } from '@shared/rules/request';
-import { toLocalDateString } from '@shared/rules/time';
+import type { Task } from '@shared/domain/model';
+import { recentRequesters } from '@shared/domain/tasks/request';
+import { toLocalDateString } from '@shared/kernel/time';
 import { Button, Field, Segmented, Select, TextArea, TextInput } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';

@@ -2,10 +2,10 @@ import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createEngine } from '@shared/engine/engine';
-import { STATE_VERSION, emptyState } from '@shared/engine/persisted';
-import type { PersistedState } from '@shared/engine/persisted';
-import { createJsonStore } from '../../src/main/store/jsonStore';
+import { createEngine } from '@shared/application/engine';
+import { STATE_VERSION, emptyState } from '@shared/application/persisted';
+import type { PersistedState } from '@shared/application/persisted';
+import { createJsonStore } from '../../src/main/persistence/jsonStore';
 
 const folders: string[] = [];
 

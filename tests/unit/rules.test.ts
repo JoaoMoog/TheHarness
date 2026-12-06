@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Pipeline, PipelineRun, Task } from '@shared/domain';
-import { allChecksPassed, promotionChecks } from '@shared/rules/checks';
+import type { Pipeline, PipelineRun, Task } from '@shared/domain/model';
+import { allChecksPassed, promotionChecks } from '@shared/domain/tasks/checks';
 import {
   advanceRun,
   environmentReached,
@@ -8,9 +8,9 @@ import {
   stageForEnvironment,
   stagesSkipped,
   stagesUpTo,
-} from '@shared/rules/pipeline';
-import { buildRoute, currentStop, nextAction } from '@shared/rules/route';
-import { calendarDaysBetween, parseLocalDate, toLocalDateString } from '@shared/rules/time';
+} from '@shared/domain/delivery/pipeline';
+import { buildRoute, currentStop, nextAction } from '@shared/domain/tasks/route';
+import { calendarDaysBetween, parseLocalDate, toLocalDateString } from '@shared/kernel/time';
 
 function task(overrides: Partial<Task> = {}): Task {
   return {

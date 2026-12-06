@@ -1,4 +1,4 @@
-import type { DesktopBridge, NoticeBridge } from '@shared/desktop';
+import type { DesktopBridge, NoticeBridge } from '@shared/contracts/desktop';
 
 declare global {
   interface Window {

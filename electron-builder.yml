@@ -14,7 +14,7 @@ directories:
 # A interface e o processo principal já estão empacotados em out/. As
 # bibliotecas que o processo principal carrega durante a execução (as da IA)
 # vêm de node_modules; o motor da IA em si (uns 370 MB), não: ele é baixado na
-# primeira vez que a pessoa conecta o Copilot (src/main/connect/motor.ts).
+# primeira vez que a pessoa conecta o Copilot (src/main/adapters/ai/motor.ts).
 files:
   - out/**/*
   - package.json

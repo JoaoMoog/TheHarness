@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Connection, Variable } from '@shared/domain';
-import { activeAi, aiTarget, modelFor } from '@shared/rules/ai-provider';
-import { featuresOf } from '@shared/rules/features';
+import type { Connection, Variable } from '@shared/domain/model';
+import { activeAi, aiTarget, modelFor } from '@shared/domain/ai/ai-provider';
+import { featuresOf } from '@shared/domain/connections/features';
 
 const on = (id: Connection['id']): Pick<Connection, 'id' | 'status'> => ({ id, status: 'connected' });
 const off = (id: Connection['id']): Pick<Connection, 'id' | 'status'> => ({ id, status: 'disconnected' });

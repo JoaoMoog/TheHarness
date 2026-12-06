@@ -1,6 +1,6 @@
 // A cópia conferida dos arquivos de modelo da IA local, para as redes onde o
 // huggingface.co é bloqueado: baixa cada arquivo do catálogo
-// (src/main/local-ai/modelos.json) na revisão fixada, confere cada parte e o
+// (src/main/workers/local-ai/modelos.json) na revisão fixada, confere cada parte e o
 // arquivo inteiro com as impressões digitais (sha256) do catálogo, e grava numa
 // pasta as partes (cada uma com menos de 2 GiB, o limite do GitHub para um
 // arquivo de release), o SHA256SUMS e o LEIA-ME.md. Rodado por
@@ -14,7 +14,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import { join } from 'node:path';
 
-const catalog = JSON.parse(await readFile(new URL('../src/main/local-ai/modelos.json', import.meta.url), 'utf8'));
+const catalog = JSON.parse(await readFile(new URL('../src/main/workers/local-ai/modelos.json', import.meta.url), 'utf8'));
 
 /** Os nomes dos arquivos de um modelo na release: o nome dele, ou um por parte. */
 const partNames = (model) =>

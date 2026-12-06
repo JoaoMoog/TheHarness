@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { Snapshot } from '@shared/api';
-import type { ConversationChange, Task } from '@shared/domain';
-import { emptyState, toPersisted, toSnapshot } from '@shared/engine/persisted';
-import { rulesRead } from '@shared/rules/conversation';
-import { ALL_FEATURES } from '@shared/rules/features';
+import type { Snapshot } from '@shared/contracts/api';
+import type { ConversationChange, Task } from '@shared/domain/model';
+import { emptyState, toPersisted, toSnapshot } from '@shared/application/persisted';
+import { rulesRead } from '@shared/domain/checkin/conversation';
+import { ALL_FEATURES } from '@shared/domain/connections/features';
 import {
   acceptChange,
   answerCurrent,
@@ -16,8 +16,8 @@ import {
   openConversation,
   skipCurrent,
   undoChange,
-} from '@shared/state/conversation';
-import { releaseHeldNotes, saveStoppedNote } from '@shared/state/transitions';
+} from '@shared/domain/checkin/conversation-state';
+import { releaseHeldNotes, saveStoppedNote } from '@shared/domain/tasks/transitions';
 
 /**
  * A Conversa como mudanças no retrato: uma pergunta por vez, cada mudança
