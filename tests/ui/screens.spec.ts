@@ -45,7 +45,7 @@ for (const scheme of ['light', 'dark'] as const) {
     test('o fundo da página acompanha o tema', async ({ page }) => {
       await page.goto('/');
       const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-      expect(background).toBe(scheme === 'dark' ? 'rgb(10, 20, 36)' : 'rgb(244, 246, 250)');
+      expect(background).toBe(scheme === 'dark' ? 'rgb(10, 10, 10)' : 'rgb(250, 250, 250)');
     });
   });
 }

@@ -34,6 +34,8 @@ test.describe('Ambientes', () => {
   });
 
   test('uma subida feita no app entra no histórico na hora', async ({ page }) => {
+    // Meio-dia: os dados de exemplo marcam uma subida para as 23:00, e depois disso ela já teria disparado sozinha.
+    await page.clock.install({ time: new Date('2026-11-25T15:00:00Z') });
     await page.goto('/#subidas');
     const row = page.getByRole('row').filter({ hasText: 'Limite do PIX por horário' });
     await row.getByRole('button', { name: /Subir para/ }).click();

@@ -130,8 +130,8 @@ describe('no servidor de desenvolvimento', () => {
 describe('as fontes', () => {
   it('sempre viram arquivos próprios, para que a font-src só precise dos arquivos do app', () => {
     // Os dois menores subconjuntos das páginas, abaixo dos 4 KiB que o Vite embutiria como URLs data:.
-    expect(keepFontsAsFiles('/app/node_modules/@fontsource-variable/manrope/files/manrope-cyrillic-ext-wght-normal.woff2')).toBe(false);
-    expect(keepFontsAsFiles('/app/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-cyrillic-ext-wght-normal.woff2')).toBe(false);
+    expect(keepFontsAsFiles('/app/node_modules/@fontsource-variable/geist/files/geist-cyrillic-ext-wght-normal.woff2')).toBe(false);
+    expect(keepFontsAsFiles('/app/node_modules/@fontsource-variable/geist-mono/files/geist-mono-cyrillic-ext-wght-normal.woff2')).toBe(false);
     expect(keepFontsAsFiles('/app/fonts/Letra.TTF')).toBe(false);
     // O resto fica por conta do Vite.
     expect(keepFontsAsFiles('/app/src/renderer/src/assets/icon.png')).toBeUndefined();

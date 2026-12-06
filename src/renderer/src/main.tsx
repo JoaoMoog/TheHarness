@@ -1,6 +1,5 @@
-import '@fontsource-variable/inter';
-import '@fontsource-variable/jetbrains-mono';
-import '@fontsource-variable/manrope';
+import '@fontsource-variable/geist';
+import '@fontsource-variable/geist-mono';
 import './styles/app.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

@@ -2,67 +2,65 @@
 @import 'tw-animate-css';
 
 /*
- * Layout: uma mesa de controle calma. Um trilho discreto à esquerda dá nome aos
- * lugares, uma faixa no topo guarda o contexto (qual sistema, busca, anotar um
- * pedido), e uma coluna de leitura abre cada tela com o resumo antes do detalhe.
- * O caminho de uma tarefa é desenhado como uma linha de metrô com paradas.
+ * Layout: um painel de status. No alto, uma faixa com o app, o sistema, a busca
+ * e a tarefa atual; logo abaixo, abas com os lugares. Cada tela abre com o resumo
+ * antes do detalhe. O caminho de uma tarefa é desenhado como uma linha de metrô.
  *
- * Cor: uma superfície clara e calma em neutros puxados para o azul, com um azul
- * forte para o que dá para fazer (botões, links, o lugar onde você está, foco)
- * e uma escala de azuis para gráficos. Texto azul-marinho em vez de preto.
- * Verde, âmbar e vermelho ficam reservados para estado e nunca são usados como
- * enfeite. O tema escuro fica sobre azul-marinho, não sobre preto.
+ * Cor: preto e branco, como o Geist da Vercel. Neutros puros, texto quase preto
+ * e o botão principal preto (branco no tema escuro). Verde, âmbar e vermelho
+ * ficam reservados para estado, em pontos e etiquetas, e nunca são enfeite. O
+ * azul só aparece no contorno de foco. O tema escuro fica sobre preto.
  */
 
 :root {
   color-scheme: light;
 
-  --background: #f4f6fa;
-  --foreground: #0b1b33;
+  --background: #fafafa;
+  --foreground: #0a0a0a;
   --card: #ffffff;
-  --card-foreground: #0b1b33;
+  --card-foreground: #0a0a0a;
   --popover: #ffffff;
-  --popover-foreground: #0b1b33;
-  --primary: #195ab4;
-  --primary-hover: #10408d;
+  --popover-foreground: #0a0a0a;
+  --primary: #171717;
+  --primary-hover: #383838;
   --primary-foreground: #ffffff;
-  --secondary: #edf1f7;
-  --secondary-foreground: #0b2859;
-  --muted: #edf1f7;
-  --muted-foreground: #56627a;
-  --accent: #eaf1fc;
-  --accent-foreground: #0b2859;
-  --destructive: #c02b2b;
+  --secondary: #f2f2f2;
+  --secondary-foreground: #171717;
+  --muted: #f2f2f2;
+  --muted-foreground: #5f5f5f;
+  --accent: #ededed;
+  --accent-foreground: #0a0a0a;
+  --destructive: #c4211b;
   --destructive-foreground: #ffffff;
-  --destructive-soft: #fcebea;
-  --success: #1b7a4c;
-  --success-soft: #e6f4ec;
-  --warning: #965a00;
-  --warning-soft: #fcf1dc;
-  --border: #e1e7ef;
-  --border-strong: #c7d0dd;
-  --input: #7d889e;
-  --ring: #195ab4;
+  --destructive-soft: #fdecec;
+  --success: #187a3a;
+  --success-soft: #e8f5ec;
+  --warning: #8f4e00;
+  --warning-soft: #fdf1df;
+  --border: #ebebeb;
+  --border-strong: #d4d4d4;
+  --input: #808080;
+  --ring: #0a62d6;
 
   --sidebar: #ffffff;
-  --sidebar-foreground: #3b4862;
-  --sidebar-primary: #195ab4;
+  --sidebar-foreground: #5f5f5f;
+  --sidebar-primary: #171717;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #eaf1fc;
-  --sidebar-accent-foreground: #10408d;
-  --sidebar-border: #e1e7ef;
-  --sidebar-ring: #195ab4;
+  --sidebar-accent: #f2f2f2;
+  --sidebar-accent-foreground: #0a0a0a;
+  --sidebar-border: #ebebeb;
+  --sidebar-ring: #0a62d6;
 
-  --chart-1: #4a86db;
-  --chart-2: #2e6cc7;
-  --chart-3: #195ab4;
-  --chart-4: #10408d;
-  --chart-5: #0b2859;
+  --chart-1: #c9c9c9;
+  --chart-2: #a1a1a1;
+  --chart-3: #6f6f6f;
+  --chart-4: #454545;
+  --chart-5: #171717;
 
-  --elevation-xs: 0 1px 2px rgb(11 27 51 / 0.05);
-  --elevation-sm: 0 1px 3px rgb(11 27 51 / 0.06), 0 8px 24px -12px rgb(11 27 51 / 0.14);
-  --elevation-overlay: 0 24px 64px -16px rgb(11 27 51 / 0.32);
-  --backdrop: rgb(11 27 51 / 0.4);
+  --elevation-xs: 0 1px 2px rgb(0 0 0 / 0.04);
+  --elevation-sm: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 12px -6px rgb(0 0 0 / 0.08);
+  --elevation-overlay: 0 16px 48px -12px rgb(0 0 0 / 0.24);
+  --backdrop: rgb(0 0 0 / 0.4);
 
   --radius: 0.5rem;
 
@@ -76,104 +74,104 @@
   :root:not([data-theme='light']) {
     color-scheme: dark;
 
-    --background: #0a1424;
-    --foreground: #e6ebf3;
-    --card: #0f1c31;
-    --card-foreground: #e6ebf3;
-    --popover: #13223a;
-    --popover-foreground: #e6ebf3;
-    --primary: #6aa5ff;
-    --primary-hover: #8dbbff;
-    --primary-foreground: #05132a;
-    --secondary: #1a2a45;
-    --secondary-foreground: #e6ebf3;
-    --muted: #16253d;
-    --muted-foreground: #9aa9c0;
-    --accent: #172b4d;
-    --accent-foreground: #cfe0ff;
-    --destructive: #f28b82;
-    --destructive-foreground: #1a0707;
-    --destructive-soft: #3a1a22;
-    --success: #4cc38a;
-    --success-soft: #0f2e22;
-    --warning: #e3b04b;
-    --warning-soft: #33290f;
-    --border: #22324d;
-    --border-strong: #2f4163;
-    --input: #667792;
-    --ring: #6aa5ff;
+    --background: #0a0a0a;
+    --foreground: #ededed;
+    --card: #111111;
+    --card-foreground: #ededed;
+    --popover: #1a1a1a;
+    --popover-foreground: #ededed;
+    --primary: #ededed;
+    --primary-hover: #ffffff;
+    --primary-foreground: #0a0a0a;
+    --secondary: #1f1f1f;
+    --secondary-foreground: #ededed;
+    --muted: #1a1a1a;
+    --muted-foreground: #a1a1a1;
+    --accent: #232323;
+    --accent-foreground: #ededed;
+    --destructive: #ff6166;
+    --destructive-foreground: #1a0505;
+    --destructive-soft: #2a1314;
+    --success: #5cc777;
+    --success-soft: #0f2416;
+    --warning: #f0a63a;
+    --warning-soft: #2b1f0b;
+    --border: #2e2e2e;
+    --border-strong: #454545;
+    --input: #6f6f6f;
+    --ring: #52a8ff;
 
-    --sidebar: #0f1c31;
-    --sidebar-foreground: #b9c5d8;
-    --sidebar-primary: #6aa5ff;
-    --sidebar-primary-foreground: #05132a;
-    --sidebar-accent: #172b4d;
-    --sidebar-accent-foreground: #cfe0ff;
-    --sidebar-border: #22324d;
-    --sidebar-ring: #6aa5ff;
+    --sidebar: #0a0a0a;
+    --sidebar-foreground: #a1a1a1;
+    --sidebar-primary: #ededed;
+    --sidebar-primary-foreground: #0a0a0a;
+    --sidebar-accent: #1f1f1f;
+    --sidebar-accent-foreground: #ededed;
+    --sidebar-border: #2e2e2e;
+    --sidebar-ring: #52a8ff;
 
-    --chart-1: #b1d2ff;
-    --chart-2: #8dbbff;
-    --chart-3: #6aa5ff;
-    --chart-4: #4f8fea;
-    --chart-5: #3d7bd9;
+    --chart-1: #454545;
+    --chart-2: #6f6f6f;
+    --chart-3: #a1a1a1;
+    --chart-4: #c9c9c9;
+    --chart-5: #ededed;
 
     --elevation-xs: 0 0 0 0 transparent;
-    --elevation-sm: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 24px -12px rgb(0 0 0 / 0.5);
-    --elevation-overlay: 0 24px 64px -16px rgb(0 0 0 / 0.7);
-    --backdrop: rgb(2 6 14 / 0.65);
+    --elevation-sm: 0 1px 2px rgb(0 0 0 / 0.5);
+    --elevation-overlay: 0 16px 48px -12px rgb(0 0 0 / 0.8);
+    --backdrop: rgb(0 0 0 / 0.65);
   }
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --background: #0a1424;
-  --foreground: #e6ebf3;
-  --card: #0f1c31;
-  --card-foreground: #e6ebf3;
-  --popover: #13223a;
-  --popover-foreground: #e6ebf3;
-  --primary: #6aa5ff;
-  --primary-hover: #8dbbff;
-  --primary-foreground: #05132a;
-  --secondary: #1a2a45;
-  --secondary-foreground: #e6ebf3;
-  --muted: #16253d;
-  --muted-foreground: #9aa9c0;
-  --accent: #172b4d;
-  --accent-foreground: #cfe0ff;
-  --destructive: #f28b82;
-  --destructive-foreground: #1a0707;
-  --destructive-soft: #3a1a22;
-  --success: #4cc38a;
-  --success-soft: #0f2e22;
-  --warning: #e3b04b;
-  --warning-soft: #33290f;
-  --border: #22324d;
-  --border-strong: #2f4163;
-  --input: #667792;
-  --ring: #6aa5ff;
+  --background: #0a0a0a;
+  --foreground: #ededed;
+  --card: #111111;
+  --card-foreground: #ededed;
+  --popover: #1a1a1a;
+  --popover-foreground: #ededed;
+  --primary: #ededed;
+  --primary-hover: #ffffff;
+  --primary-foreground: #0a0a0a;
+  --secondary: #1f1f1f;
+  --secondary-foreground: #ededed;
+  --muted: #1a1a1a;
+  --muted-foreground: #a1a1a1;
+  --accent: #232323;
+  --accent-foreground: #ededed;
+  --destructive: #ff6166;
+  --destructive-foreground: #1a0505;
+  --destructive-soft: #2a1314;
+  --success: #5cc777;
+  --success-soft: #0f2416;
+  --warning: #f0a63a;
+  --warning-soft: #2b1f0b;
+  --border: #2e2e2e;
+  --border-strong: #454545;
+  --input: #6f6f6f;
+  --ring: #52a8ff;
 
-  --sidebar: #0f1c31;
-  --sidebar-foreground: #b9c5d8;
-  --sidebar-primary: #6aa5ff;
-  --sidebar-primary-foreground: #05132a;
-  --sidebar-accent: #172b4d;
-  --sidebar-accent-foreground: #cfe0ff;
-  --sidebar-border: #22324d;
-  --sidebar-ring: #6aa5ff;
+  --sidebar: #0a0a0a;
+  --sidebar-foreground: #a1a1a1;
+  --sidebar-primary: #ededed;
+  --sidebar-primary-foreground: #0a0a0a;
+  --sidebar-accent: #1f1f1f;
+  --sidebar-accent-foreground: #ededed;
+  --sidebar-border: #2e2e2e;
+  --sidebar-ring: #52a8ff;
 
-  --chart-1: #b1d2ff;
-  --chart-2: #8dbbff;
-  --chart-3: #6aa5ff;
-  --chart-4: #4f8fea;
-  --chart-5: #3d7bd9;
+  --chart-1: #454545;
+  --chart-2: #6f6f6f;
+  --chart-3: #a1a1a1;
+  --chart-4: #c9c9c9;
+  --chart-5: #ededed;
 
   --elevation-xs: 0 0 0 0 transparent;
-  --elevation-sm: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 24px -12px rgb(0 0 0 / 0.5);
-  --elevation-overlay: 0 24px 64px -16px rgb(0 0 0 / 0.7);
-  --backdrop: rgb(2 6 14 / 0.65);
+  --elevation-sm: 0 1px 2px rgb(0 0 0 / 0.5);
+  --elevation-overlay: 0 16px 48px -12px rgb(0 0 0 / 0.8);
+  --backdrop: rgb(0 0 0 / 0.65);
 }
 
 /* Só as cores do próprio app existem como utilitários, para uma tela não poder
@@ -223,9 +221,9 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
 
-  --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
-  --font-heading: 'Manrope Variable', 'Manrope', 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+  --font-sans: 'Geist Variable', 'Geist', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  --font-heading: 'Geist Variable', 'Geist', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
 
   /* Tamanhos além dos do Tailwind: uma legenda entre xs e sm, e o título da tela. */
   --text-caption: 0.8125rem;
@@ -233,7 +231,7 @@
   --text-title: 1.625rem;
   --text-title--line-height: 2rem;
   --text-title--letter-spacing: -0.02em;
-  --text-title--font-weight: 700;
+  --text-title--font-weight: 600;
 
   /* Cantos: 8px nos cartões e nas partes dos diálogos, 6px nos controles, 4px nas coisas menores. */
   --radius-sm: calc(var(--radius) - 4px);
@@ -264,7 +262,6 @@ body {
   font-family: var(--font-sans);
   font-size: 0.875rem;
   line-height: 1.5;
-  font-feature-settings: 'cv11', 'ss01';
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
