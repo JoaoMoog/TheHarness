@@ -64,6 +64,8 @@ export const t = {
     sampleDataHint: 'Tudo o que aparece aqui é fictício.',
     openInEditor: 'Abrir no VS Code',
     openInEditorHint: 'No app instalado, este botão abre a pasta da tarefa no VS Code.',
+    openedFolder: 'O VS Code não foi achado: abri a pasta.',
+    noFolder: 'Esta tarefa ainda não tem um repositório neste computador.',
     requestedBy: (name: string) => `Pedido por ${name}`,
   },
 
@@ -607,14 +609,17 @@ export const t = {
     whatHappens: 'O que vai acontecer',
     createsBranch: 'Crio a branch nos repositórios que você marcar.',
     createsBranchIn: 'Crio a branch em',
-    createsFolder: 'Monto a pasta da tarefa em',
-    opensEditor: 'e abro o VS Code nela.',
+    opensEditor: 'Abro o VS Code',
+    opensEditorIn: (names: string) => `Abro o VS Code em ${names}.`,
     movesCard: (column: string) => `Movo o card para “${column}”.`,
     overLimit: (doing: number, limit: number) =>
       `Você já tem ${plural(doing, '1 tarefa', `${doing} tarefas`)} em andamento. Seu limite é ${limit}.`,
     pickOne: 'Marque pelo menos um repositório.',
     confirm: 'Começar',
-    started: 'Tarefa iniciada. No app instalado, o VS Code abre na pasta da tarefa.',
+    started: (editor: 'vscode' | 'folder' | 'none') =>
+      editor === 'vscode' ? 'Tarefa iniciada: a branch está pronta e o VS Code abriu.' : editor === 'folder' ? 'Tarefa iniciada: a branch está pronta e a pasta abriu.' : 'Tarefa iniciada.',
+    keptChanges: (names: string) => `Em ${names} há arquivos mudados: criei a branch, e o checkout fica com você quando der.`,
+    failed: 'Não deu para criar a branch. Confira se o repositório está acessível e tente de novo.',
     startedPlain: 'Tarefa iniciada.',
     startedOverLimit: (doing: number, limit: number) =>
       `Tarefa iniciada. Agora são ${doing} em andamento; seu limite é ${limit}.`,

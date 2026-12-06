@@ -509,6 +509,14 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           truncated: false,
         };
       },
+      async startBranch({ signal }) {
+        await abortable(delay * 0.4, signal);
+        if (options.fail?.fix === 'git-missing') throw new FixError('git-missing', 'pretend failure');
+        return { result: 'checked-out' };
+      },
+      async openEditor() {
+        return 'vscode';
+      },
       // No exemplo, a branch do portal-api bate de frente com a develop; as outras só ficaram para trás.
       async branchFreshness({ path, branch, signal }) {
         await abortable(delay * 0.3, signal);

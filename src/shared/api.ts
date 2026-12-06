@@ -129,6 +129,14 @@ export interface StartTaskInput {
   branch: string;
 }
 
+/** O que "Começar" fez nos repositórios: onde a branch ficou esperando o checkout, e o que abriu. */
+export interface StartTaskResult {
+  /** Repositórios com arquivos mudados: a branch foi criada, e o checkout fica para a pessoa. */
+  keptChanges: string[];
+  /** O que abriu: o VS Code, a pasta, ou nada (sem repositórios, ou no exemplo). */
+  editor: 'vscode' | 'folder' | 'none';
+}
+
 /** O que "Clonar" fez: os nomes clonados, e os que não deram, com o motivo. */
 export interface ClonedRepositories {
   cloned: string[];
@@ -251,7 +259,9 @@ export interface HarnessApi {
   /** Move uma tarefa à mão, para quando nada está conectado para dizer onde ela está. */
   moveTask(taskId: string, stage: TaskStage): Promise<void>;
   /** Cria a branch da tarefa em cada repositório e a pasta dela no computador. */
-  startTask(input: StartTaskInput): Promise<void>;
+  startTask(input: StartTaskInput): Promise<StartTaskResult>;
+  /** Abre os repositórios da tarefa no editor. */
+  openTaskInEditor(taskId: string): Promise<StartTaskResult['editor']>;
   /** Guarda onde a pessoa parou, para a tarefa poder ser retomada depois. */
   saveStoppedNote(taskId: string, note: string): Promise<void>;
 

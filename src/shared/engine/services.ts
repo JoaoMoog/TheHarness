@@ -329,6 +329,9 @@ export class CloneError extends Error {
   }
 }
 
+/** `checked-out`: a pessoa já está na branch. `kept-changes`: a branch existe, mas o checkout espera os arquivos mudados. */
+export type StartBranchResult = 'checked-out' | 'kept-changes';
+
 export interface ReposService {
   /** Procura clones em `folder`, ou nos lugares de sempre quando não há pasta. */
   find(input: { folder?: string }): Promise<{ searched: string[]; found: FoundRepository[] }>;
@@ -362,6 +365,15 @@ export interface ReposService {
    * pessoa fica como está) e devolve o que muda de `target` para `source`.
    */
   reviewCheckout?(input: { path: string; source: string; target: string; signal?: AbortSignal }): Promise<ReviewCheckout>;
+  /**
+   * Começa a branch de uma tarefa no clone da pessoa, a partir de `base` como
+   * está no servidor (ou a branch que já existe, aqui ou lá), e faz o checkout.
+   * Com arquivos mudados, a branch é criada mas o checkout fica para a pessoa:
+   * o trabalho dela não se mistura. Nada é enviado.
+   */
+  startBranch?(input: { path: string; branch: string; base: string; signal?: AbortSignal }): Promise<{ result: StartBranchResult }>;
+  /** Abre as pastas no editor: o VS Code, se houver; senão, a pasta. */
+  openEditor?(paths: string[]): Promise<'vscode' | 'folder'>;
   /** Compara a branch com a base como está no servidor: quantos commits faltam e o que daria conflito. Não muda nada. */
   branchFreshness?(input: { path: string; branch: string; base: string; signal?: AbortSignal }): Promise<{ behind: number; conflicts: string[] }>;
   /**

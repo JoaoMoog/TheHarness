@@ -37,6 +37,8 @@ export interface ReposOptions {
   proxy?: () => string | undefined;
   /** Onde ficam as pastas das correções (worktrees do Git), fora dos clones da pessoa. */
   worktrees?: string;
+  /** Abre pastas no editor da pessoa. */
+  openEditor?: (paths: string[]) => Promise<'vscode' | 'folder'>;
 }
 
 /** O que o Git disse, do jeito que a tela sabe dizer. O texto dele não sai do computador inteiro: só o começo, para o diagnóstico. */
@@ -261,6 +263,39 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       const merged = await inRepo(['merge-tree', '--write-tree', '--name-only', '--no-messages', `origin/${base}`, ref]);
       const conflicts = merged.code === 1 ? merged.stdout.split(/\r?\n/).slice(1).map((line) => line.trim()).filter(Boolean) : [];
       return { behind, conflicts };
+    },
+
+    async startBranch({ path, branch, base, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd: path, signal, config, timeoutMs: 5 * 60_000 });
+      const has = async (ref: string) => (await inRepo(['rev-parse', '--verify', '--quiet', ref])).code === 0;
+      if ((await inRepo(['symbolic-ref', '--quiet', '--short', 'HEAD'])).stdout.trim() === branch) return { result: 'checked-out' };
+
+      if (!(await has(`refs/heads/${branch}`))) {
+        // Uma branch que alguém já começou no servidor é continuada; senão, nasce da base como está lá.
+        const remote = await inRepo(['fetch', '--quiet', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`], await remoteConfig(signal));
+        if (remote.code === 0 && (await has(`refs/remotes/origin/${branch}`))) {
+          const made = await inRepo(['branch', '--quiet', '--track', branch, `origin/${branch}`]);
+          if (made.code !== 0) throw new FixError('unexpected', made.stderr.trim().slice(0, 300));
+        } else {
+          const fetched = await inRepo(['fetch', '--quiet', 'origin', `+refs/heads/${base}:refs/remotes/origin/${base}`], await remoteConfig(signal));
+          if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+          const made = await inRepo(['branch', '--quiet', '--no-track', branch, `origin/${base}`]);
+          if (made.code !== 0) throw new FixError('unexpected', made.stderr.trim().slice(0, 300));
+        }
+      }
+      // Arquivos mudados ficam onde estão: levá-los para a branch nova misturaria tarefas.
+      const status = await inRepo(['status', '--porcelain', '--untracked-files=no']);
+      if (status.stdout.trim()) return { result: 'kept-changes' };
+      const switched = await inRepo(['checkout', '--quiet', branch]);
+      if (switched.code !== 0) throw new FixError('unexpected', switched.stderr.trim().slice(0, 300));
+      return { result: 'checked-out' };
+    },
+
+    async openEditor(paths) {
+      if (!options.openEditor) throw new Error('No editor here.');
+      return options.openEditor(paths);
     },
 
     async updateBranch({ path, branch, base, signal }) {
