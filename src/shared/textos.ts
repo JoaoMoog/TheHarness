@@ -1187,6 +1187,7 @@ export const t = {
       device: 'com o código do GitHub',
       token: 'com token do GitHub',
       github: 'com a sua conta do GitHub',
+      entra: 'com o login da Microsoft da empresa',
       m365: 'pelo navegador',
       'm365-code': 'com um código da Microsoft',
       'aws-profile': 'com o perfil da AWS',
@@ -1194,6 +1195,19 @@ export const t = {
       'aws-api-key': 'com a chave do Bedrock',
     } satisfies Record<ConnectionMethod, string>,
     checked: (time: string) => `Conferido ${time}`,
+    githubLogin: 'Qual conta do GitHub',
+    githubLoginOption: {
+      github: 'Conta do github.com (pessoal, ou da empresa com SSO)',
+      ghe: 'GitHub da empresa com domínio próprio (.ghe.com)',
+      entra: 'Conta gerenciada pela empresa (EMU), com o login da Microsoft',
+    },
+    githubLoginHint: {
+      github: 'Abre o login do GitHub no navegador. Com SSO da empresa, autorize a organização quando o GitHub pedir.',
+      ghe: 'Abre o login do GitHub da empresa no navegador.',
+      entra: 'Abre o login da Microsoft da empresa. A empresa precisa ligar o GitHub ao Entra ID por OIDC e liberar o Copilot CLI.',
+    },
+    githubHost: 'Endereço do GitHub da empresa',
+    githubHostMissing: 'Escreva o endereço do GitHub da empresa, como https://empresa.ghe.com.',
     org: 'Endereço da organização',
     orgHint: 'Como aparece no navegador: https://dev.azure.com/empresa',
     clientId: 'ID do aplicativo',
@@ -1225,6 +1239,7 @@ export const t = {
     },
     problem: {
       'org-missing': ['Falta o endereço da organização.', 'Cole o endereço do Azure DevOps do cliente, como aparece no navegador.'],
+      'github-host-missing': ['Falta o endereço do GitHub da empresa.', 'Escreva o endereço como aparece no navegador, como https://empresa.ghe.com.'],
       'az-missing': [
         'Não encontrei o Azure CLI neste computador.',
         'Instale o Azure CLI e clique em Conectar de novo. Se não puder instalar, use um token pessoal na aba Administração.',
@@ -1545,6 +1560,7 @@ export const t = {
       COPILOT_MODELO: 'Modelo de IA',
       COPILOT_LIMITE_CREDITOS: 'Limite por pré-validação',
       COPILOT_LIMITE_DIA: 'Limite por dia no Automático',
+      GITHUB_ENTRADA: 'Como entrar no GitHub',
       GITHUB_HOST: 'GitHub da empresa',
       M365_CLIENT_ID: 'ID do aplicativo do Microsoft 365',
       IA_LOCAL_MODELO: 'Modelo do jardineiro',
@@ -1590,7 +1606,9 @@ export const t = {
       COPILOT_LIMITE_CREDITOS: 'Máximo de créditos de IA que uma pré-validação pode gastar. 1 crédito vale US$ 0,01.',
       COPILOT_LIMITE_DIA:
         'Máximo de créditos de IA que o app gasta sozinho por dia, com o Automático ligado. O que você pede com um clique não conta.',
-      GITHUB_HOST: 'Só se a empresa usa o GitHub com domínio próprio (ghe.com).',
+      GITHUB_ENTRADA:
+        '"github" (padrão): a conta do github.com, pessoal ou da empresa com SSO. "ghe": o GitHub da empresa com domínio próprio (ghe.com), no endereço abaixo. "entra": a conta gerenciada pela empresa (EMU), com o login da Microsoft.',
+      GITHUB_HOST: 'Só com "ghe": o endereço do GitHub da empresa, como https://empresa.ghe.com.',
       M365_CLIENT_ID:
         'O ID do aplicativo que a TI cadastrou para o mharness ler o seu calendário (Application ID). O diretório é o mesmo do Azure (AZURE_TENANT_ID); sem ele, vale a sua conta da empresa.',
       IA_LOCAL_MODELO:

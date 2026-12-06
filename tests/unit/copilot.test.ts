@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { ConnectionStep } from '@shared/domain';
 import type { ConversationInput, OrganizeInput, PrevalidationInput } from '@shared/engine/services';
-import { createCopilotService, engineEnv, copilotProblem, makeSdkClient } from '../../src/main/connect/copilot';
-import type { ClientLike, ClientSettings, LoginStep, SessionLike } from '../../src/main/connect/copilot';
+import { createCopilotService, engineEnv, copilotProblem, makeSdkClient, methodOf, pickAccount } from '../../src/main/connect/copilot';
+import type { ClientLike, ClientSettings, GithubLogin, LoginStep, SessionLike } from '../../src/main/connect/copilot';
 
 /** Um motor de mentira, que recebe o que deve responder. */
 interface Script {
@@ -32,6 +32,7 @@ function scripted(script: Script) {
     settings: [] as ClientSettings[],
     sessions: [] as Array<Record<string, unknown>>,
     begun: [] as Array<{ kind: string; method: string }>,
+    inputs: [] as Array<string | undefined>,
     cancelled: 0,
     disconnected: 0,
     sent: [] as Array<{ prompt: string; responseSchema?: Record<string, unknown> }>,
@@ -83,12 +84,17 @@ function scripted(script: Script) {
                   return {
                     flowId: 'f-1',
                     step:
-                      params.method === 'device-code'
+                      params.kind === 'entra'
+                        ? { kind: 'needs-interaction' }
+                        : params.kind === 'gitHubEnterpriseCloud'
+                          ? { kind: 'input-required', prompt: 'Host' }
+                          : params.method === 'device-code'
                         ? { kind: 'device-code', userCode: 'B7F4-29QK', verificationUri: 'https://github.com/login/device', expiresIn: 900, interval: 5 }
                         : { kind: 'open-url', url: 'https://github.com/login/oauth/authorize?client_id=x' },
                   };
                 },
-                async advance() {
+                async advance(params) {
+                  seen.inputs.push(params.input);
                   const next = steps.shift();
                   if (!next) return new Promise<LoginStep>(() => undefined);
                   if (next.kind === 'completed' && next.result.status === 'completed') authenticated = true;
@@ -138,7 +144,7 @@ function scripted(script: Script) {
   return { make, seen };
 }
 
-async function service(script: Script, extra: { token?: string } = {}) {
+async function service(script: Script, extra: { token?: string; githubLogin?: GithubLogin; githubHost?: string } = {}) {
   const home = await mkdtemp(join(tmpdir(), 'copilot-'));
   const { make, seen } = scripted(script);
   const opened: string[] = [];
@@ -146,7 +152,8 @@ async function service(script: Script, extra: { token?: string } = {}) {
     motor: async () => '/motor/copilot-runtime',
     home,
     token: () => extra.token,
-    githubHost: () => undefined,
+    githubHost: () => extra.githubHost,
+    githubLogin: () => extra.githubLogin,
     model: () => undefined,
     openUrl: (url) => opened.push(url),
     env: { PATH: '/usr/bin', GH_TOKEN: 'gho_fromtheshell', HARNESS_TEST: '1' },
@@ -187,6 +194,41 @@ describe('GitHub Copilot', () => {
     await copilot.signIn({ step: (step) => steps.push(step), signal: new AbortController().signal, deviceCode: true });
     expect(seen.begun).toEqual([{ kind: 'gitHub', method: 'device-code' }]);
     expect(steps).toContainEqual({ kind: 'device-code', code: 'B7F4-29QK', url: 'https://github.com/login/device' });
+  });
+
+  it('conta gerenciada pela empresa (EMU): o login da Microsoft, sem código, e escolhe a conta do GitHub, não a do Microsoft 365', async () => {
+    const choose: LoginStep = {
+      kind: 'completed',
+      result: {
+        status: 'needs-account-selection',
+        accounts: [
+          { selectionId: 'm365', login: 'ana@empresa.com', kind: 'microsoft365Copilot' },
+          { selectionId: 'emu', login: 'ana-souza_empresa', kind: 'entraEmu' },
+        ],
+      },
+    };
+    const { copilot, seen, opened } = await service({ login: [choose, DONE], signedIn: undefined }, { githubLogin: 'entra' });
+    const steps: ConnectionStep[] = [];
+    await copilot.signIn({ step: (step) => steps.push(step), signal: new AbortController().signal, deviceCode: true });
+    expect(seen.begun).toEqual([{ kind: 'entra', method: 'web' }]);
+    expect(steps).toContainEqual({ kind: 'waiting-login' });
+    expect(opened).toEqual([]);
+    expect(seen.inputs).toEqual([undefined, 'emu']);
+  });
+
+  it('GitHub da empresa com domínio próprio (ghe.com): diz o endereço quando o login pede', async () => {
+    const { copilot, seen } = await service({ login: [{ kind: 'open-url', url: 'https://empresa.ghe.com/login/oauth/authorize' }, DONE] }, { githubLogin: 'ghe', githubHost: 'https://empresa.ghe.com' });
+    await copilot.signIn({ step: () => undefined, signal: new AbortController().signal });
+    expect(seen.begun).toEqual([{ kind: 'gitHubEnterpriseCloud', method: 'web' }]);
+    expect(seen.inputs[0]).toBe('empresa.ghe.com');
+    expect(seen.settings[0]!.env['GH_HOST']).toBe('empresa.ghe.com');
+  });
+
+  it('escolhe a conta do GitHub entre as oferecidas', () => {
+    expect(pickAccount([{ selectionId: 'a', login: 'x', kind: 'microsoft365Copilot' }, { selectionId: 'b', login: 'y', kind: 'gitHub' }])?.selectionId).toBe('b');
+    expect(pickAccount([{ selectionId: 'a', login: 'x' }])?.selectionId).toBe('a');
+    expect(pickAccount([])).toBeUndefined();
+    expect(methodOf('entra-emu', false)).toBe('entra');
   });
 
   it('interrompe um login que a pessoa cancela, e avisa o GitHub', async () => {
