@@ -86,8 +86,3 @@ export type Envelope = { id: number } & LocalAiRequest;
 
 export type Reply = { id: number; ok: true; result: unknown } | { id: number; ok: false; problem: LocalAiProblem; detail?: string };
 
-export function isReply(message: unknown): message is Reply {
-  if (typeof message !== 'object' || message === null) return false;
-  const reply = message as Record<string, unknown>;
-  return typeof reply['id'] === 'number' && typeof reply['ok'] === 'boolean';
-}

@@ -19,10 +19,3 @@ export function TableRow({ className, ...props }: ComponentPropsWithoutRef<'tr'>
   return <tr data-slot="table-row" className={cn('border-b border-border hover:bg-muted/40', className)} {...props} />;
 }
 
-export function TableHead({ className, ...props }: ComponentPropsWithoutRef<'th'>) {
-  return <th data-slot="table-head" className={cn('h-10 px-3 text-left align-middle text-caption font-medium whitespace-nowrap text-muted-foreground', className)} {...props} />;
-}
-
-export function TableCell({ className, ...props }: ComponentPropsWithoutRef<'td'>) {
-  return <td data-slot="table-cell" className={cn('px-3 py-2.5 align-middle', className)} {...props} />;
-}

@@ -246,11 +246,6 @@ function create(): BrowserWindow {
   return created;
 }
 
-/** Mostra o aviso de uma mensagem que acabou de ser anotada como pedido. Uma mais nova toma o lugar da mais antiga. */
-export function showNotice(inboxId: string, display: Display): void {
-  show({ id: inboxId, display });
-}
-
 /**
  * Define como o aviso abre uma tarefa e o faz voltar, na tela em que o mouse
  * está, quando o Automático termina de ler o código de uma tarefa enquanto a
@@ -272,11 +267,6 @@ export function followAutomatic({ open, looking }: { open: (taskId: string) => v
     }
     show({ id: last, display: screen.getDisplayNearestPoint(screen.getCursorScreenPoint()) });
   });
-}
-
-/** Diz onde já estão as mensagens pegas de novo. Nada novo foi guardado, então não há sobre o que agir. */
-export function showAlready(sentence: string, display: Display): void {
-  show({ id: '', display, already: sentence });
 }
 
 function show(next: NonNullable<typeof shown>): void {

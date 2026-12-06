@@ -7,7 +7,7 @@ import { createMemoryStore } from '@shared/engine/memory';
 import { emptyState, migrate, toPersisted, toSnapshot } from '@shared/engine/persisted';
 import { ConnectError, PrevalidationError } from '@shared/engine/services';
 import type { AiService, Services } from '@shared/engine/services';
-import { organizationOf, repositoryKey, sameRepository } from '@shared/rules/azure-urls';
+import { repositoryKey, sameRepository } from '@shared/rules/azure-urls';
 import { pickNotes } from '@shared/rules/brain-search';
 import { featuresOf } from '@shared/rules/features';
 import { checkVariable, exportVariables, importVariables, variableValue, variablesOf } from '@shared/rules/variables';
@@ -87,7 +87,6 @@ describe('reconhecendo um clone neste computador', () => {
     // A forma curta, em que o repositório tem o nome do projeto.
     expect(sameRepository('https://dev.azure.com/empresa/_git/Approver', 'https://dev.azure.com/empresa/Approver/_git/Approver')).toBe(true);
     expect(repositoryKey('https://github.com/empresa/portal-api')).toBeNull();
-    expect(organizationOf(same[3]!)).toBe('https://dev.azure.com/empresa');
   });
 });
 

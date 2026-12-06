@@ -57,8 +57,6 @@ export const CODE_TOOLS = [
   },
 ] as const;
 
-export type CodeToolName = (typeof CODE_TOOLS)[number]['name'];
-
 /**
  * As duas ferramentas que mudam arquivos, só para o agente que corrige: elas
  * só valem dentro das pastas da correção (branches à parte, nunca o clone da

@@ -1,9 +1,8 @@
-import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { net, protocol } from 'electron';
 import type { Snapshot } from '@shared/api';
-import type { CapturedImage } from '@shared/domain';
 import { imagesInUse } from '@shared/rules/images';
 import { dataDir } from './paths';
 
@@ -38,27 +37,6 @@ export function serveImages(): void {
   });
 }
 
-/** Prints sendo escritos agora: nada se refere a eles ainda, e eles não podem ser varridos. */
-const arriving = new Set<string>();
-let sequence = 0;
-
-/**
- * Guarda um print e devolve o que um elemento de imagem precisa para mostrá-lo.
- * `settle` é chamado quando o pedido que se refere a ele passa a existir (ou
- * quando ele nunca vai existir).
- */
-export async function keepImage(
-  png: Buffer,
-  size: { width: number; height: number },
-): Promise<{ image: CapturedImage; settle: () => void }> {
-  sequence = (sequence + 1) % 1296;
-  const name = `${Date.now().toString(36)}${sequence.toString(36).padStart(2, '0')}.png`;
-  arriving.add(name);
-  await mkdir(imagesDir(), { recursive: true });
-  await writeFile(join(imagesDir(), name), png);
-  return { image: { src: `${IMAGE_SCHEME}://${FOLDER}/${name}`, ...size }, settle: () => void arriving.delete(name) };
-}
-
 const nameOf = (src: string): string | null => {
   const prefix = `${IMAGE_SCHEME}://${FOLDER}/`;
   return src.startsWith(prefix) ? src.slice(prefix.length) : null;
@@ -74,7 +52,7 @@ export async function sweepImages(snapshot: Pick<Snapshot, 'inbox' | 'pending' |
   const files = await readdir(imagesDir()).catch(() => [] as string[]);
   await Promise.all(
     files
-      .filter((name) => NAME.test(name) && !used.has(name) && !arriving.has(name))
+      .filter((name) => NAME.test(name) && !used.has(name))
       // No Windows não dá para apagar um arquivo que algo ainda lê; algumas tentativas, com um instante entre elas, resolvem.
       .map((name) => rm(join(imagesDir(), name), { force: true, maxRetries: 5, retryDelay: 200 })),
   );

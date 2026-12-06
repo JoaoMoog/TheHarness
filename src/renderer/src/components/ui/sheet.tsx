@@ -8,7 +8,6 @@ import { t } from '@/textos';
 
 export const Sheet = SheetPrimitive.Root;
 export const SheetTrigger = SheetPrimitive.Trigger;
-export const SheetClose = SheetPrimitive.Close;
 export const SheetTitle = SheetPrimitive.Title;
 
 /** Um painel que desliza da lateral da tela: o menu no celular. */

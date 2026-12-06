@@ -5,7 +5,6 @@ import {
   isValidBranchName,
   slugify,
   taskBranchName,
-  taskFolderPath,
   taskRef,
   taskSlug,
 } from '@shared/rules/naming';
@@ -32,12 +31,10 @@ describe('os nomes que o app dá', () => {
     expect(slugify('Pneumoultramicroscopicossilicovulcanoconiotico')).toHaveLength(40);
   });
 
-  it('monta a branch e a pasta a partir do número do card e do título', () => {
+  it('monta a branch a partir do número do card e do título', () => {
     expect(taskSlug(5133, 'Filtro por centro de custo')).toBe('5133-filtro-centro-custo');
     expect(taskBranchName(5133, 'Filtro por centro de custo')).toBe('feature/5133-filtro-centro-custo');
     expect(taskBranchName(77, '???')).toBe('feature/77');
-    expect(taskFolderPath('D:\\tarefas', 5133, 'Filtro por centro de custo')).toBe('D:\\tarefas\\5133-filtro-centro-custo');
-    expect(taskFolderPath('/home/dev/tarefas/', 5133, 'Filtro')).toBe('/home/dev/tarefas/5133-filtro');
   });
 
   it('dá nome a uma tarefa ainda sem card só pelas palavras dela', () => {

@@ -67,13 +67,6 @@ export function taskBranchName(cardId: number | undefined, title: string): strin
   return `feature/${taskSlug(cardId, title)}`;
 }
 
-/** Onde fica a pasta de uma tarefa, escrita do jeito que a pasta da própria pessoa é escrita. */
-export function taskFolderPath(tasksFolder: string, cardId: number | undefined, title: string): string {
-  const separator = tasksFolder.includes('\\') ? '\\' : '/';
-  const base = tasksFolder.replace(/[\\/]+$/, '');
-  return `${base}${separator}${taskSlug(cardId, title)}`;
-}
-
 /**
  * Se o git aceita isto como nome de branch. A pessoa pode digitar o nome que
  * quiser, então o app confere antes de tentar criar. Segue `git check-ref-format`.

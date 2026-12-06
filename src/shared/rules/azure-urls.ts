@@ -65,8 +65,3 @@ export function sameRepository(a: string, b: string): boolean {
   return projectOf(left) === projectOf(right);
 }
 
-/** O endereço da organização, a partir do de qualquer repositório dela: uma dica para "Conectar". */
-export function organizationOf(address: string): string | null {
-  const key = repositoryKey(address);
-  return key ? `https://dev.azure.com/${key.org}` : null;
-}

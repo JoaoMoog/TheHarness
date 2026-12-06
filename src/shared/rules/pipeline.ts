@@ -58,14 +58,6 @@ export function advanceRun(run: PipelineRun, pipeline: Pipeline): PipelineRun {
   return { ...run, stages, status: 'succeeded' };
 }
 
-export function runProgress(run: PipelineRun, pipeline: Pipeline): { done: number; total: number } {
-  const planned = pipeline.stages.filter((stage) => run.stages[stage.id] !== 'skipped');
-  return {
-    done: planned.filter((stage) => run.stages[stage.id] === 'done').length,
-    total: planned.length,
-  };
-}
-
 /* ---------------------------------------------- pipelines do Azure (YAML) */
 
 /** Os stages de uma pipeline YAML, na ordem: o nome técnico e o nome de exibição, quando há. */
