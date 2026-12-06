@@ -22,6 +22,7 @@ import { boardActions } from './board';
 import { cardActions } from './cards';
 import { reviewRequestActions } from './review-requests';
 import { freshnessActions } from './freshness';
+import { startActions } from './start';
 import { codeReviewActions } from './code-review';
 import { connectedActions } from './connected';
 import { localAiActions, localAiRound } from './local-ai';
@@ -270,6 +271,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const reviewRequests = reviewRequestActions({ read: () => snapshot, write: update, context, services });
   // A branch de cada tarefa em andamento comparada com a de desenvolvimento.
   const freshness = freshnessActions({ read: () => snapshot, write: update, context, services });
+  const start = startActions({ read: () => snapshot, write: update, context, services });
   const codeReview = codeReviewActions({ read: () => snapshot, write: update, context, services });
   let pipelinesFoundAt = 0;
   const azureConnected = (): boolean => snapshot.connections.some((connection) => connection.id === 'azure' && connection.status === 'connected');
@@ -382,10 +384,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     async moveTask(taskId, stage) {
       update(change.moveTask(snapshot, taskId, stage, context()));
     },
-    async startTask(input) {
-      // Sem a conexão das pastas não há branches para criar: começar é dizer "estou nela".
-      update(change.startTask(snapshot, { ...input, repositoryIds: [] }, context()));
-    },
+    startTask: start.startTask,
+    openTaskInEditor: start.openTaskInEditor,
     async saveStoppedNote(taskId, note) {
       update(change.saveStoppedNote(snapshot, taskId, note, context()));
       sendToCards();

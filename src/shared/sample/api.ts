@@ -3,6 +3,7 @@ import type { AgentActivity, AgentId, PipelineRun, Promotion, PromotionReview, T
 import { autoActions } from '../engine/auto';
 import { reviewRequestActions } from '../engine/review-requests';
 import { freshnessActions } from '../engine/freshness';
+import { startActions } from '../engine/start';
 import { codeReviewActions } from '../engine/code-review';
 import { agentActions } from '../engine/agents';
 import { promotionActions } from '../engine/promotion';
@@ -136,6 +137,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
   // Os pull requests para revisar: "Revisar com a IA" roda o mesmo código do app, com o Git e a IA de mentira.
   const reviewRequests = reviewRequestActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const freshness = freshnessActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const start = startActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const codeReview = codeReviewActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const release = releaseActions({ read: () => snapshot, write: (next) => update(next), context, services, refreshRun });
   let pumping = false;
@@ -322,9 +324,8 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
       update(change.moveTask(snapshot, taskId, stage, context()));
     },
 
-    async startTask(input) {
-      update(change.startTask(snapshot, input, context()));
-    },
+    startTask: start.startTask,
+    openTaskInEditor: start.openTaskInEditor,
 
     async saveStoppedNote(taskId, note) {
       update(change.saveStoppedNote(snapshot, taskId, note, context()));

@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { FocusSeed } from '@shared/rules/notice';
 import type { ReactNode } from 'react';
-import type { HarnessApi, Snapshot } from '@shared/api';
+import type { HarnessApi, Snapshot, StartTaskResult } from '@shared/api';
+import { taskBranchName } from '@shared/rules/naming';
 import type { CapturedImage, EnvironmentId, Task } from '@shared/domain';
 import type { Features } from '@shared/rules/features';
 import { t } from '@shared/textos';
@@ -114,12 +115,32 @@ export function useApp(): AppState {
  * que escolher (repositórios, a branch), então uma janela pergunta; sem elas,
  * começar é só dizer "estou nela agora".
  */
+/** O que "Começar" fez, numa notificação: a branch pronta, o editor aberto, e onde o checkout ficou para a pessoa. */
+export function notifyStarted(notify: (text: string) => void, result: StartTaskResult): void {
+  notify(t.start.started(result.editor));
+  if (result.keptChanges.length > 0) notify(t.start.keptChanges(new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(result.keptChanges)));
+}
+
 export function useStartTask(): (task: Pick<Task, 'id'>) => void {
   const { api, snapshot, features, open, notify } = useApp();
   return useCallback(
     (task) => {
       if (features.branches) {
-        open({ kind: 'start', taskId: task.id });
+        // Um sistema com um repositório só neste computador não tem o que perguntar: um clique começa.
+        const full = snapshot.tasks.find((candidate) => candidate.id === task.id);
+        const system = snapshot.systems.find((candidate) => candidate.id === full?.systemId);
+        const clones = snapshot.repositories.filter((repository) => system?.repositoryIds.includes(repository.id) && repository.localPath);
+        if (!full || clones.length !== 1) {
+          open({ kind: 'start', taskId: task.id });
+          return;
+        }
+        void api
+          .startTask({ taskId: full.id, repositoryIds: [clones[0]!.id], branch: taskBranchName(full.cardId, full.title) })
+          .then(async (result) => {
+            await api.focusTask(full.id);
+            notifyStarted(notify, result);
+          })
+          .catch(() => notify(t.start.failed));
         return;
       }
       const doing = snapshot.tasks.filter((candidate) => candidate.stage === 'doing').length + 1;
@@ -129,7 +150,7 @@ export function useStartTask(): (task: Pick<Task, 'id'>) => void {
         .then(() => api.focusTask(task.id))
         .then(() => notify(doing > limit ? t.start.startedOverLimit(doing, limit) : t.start.startedPlain));
     },
-    [api, snapshot.tasks, snapshot.settings.maxTasksInProgress, features.branches, open, notify],
+    [api, snapshot.tasks, snapshot.systems, snapshot.repositories, snapshot.settings.maxTasksInProgress, features.branches, open, notify],
   );
 }
 

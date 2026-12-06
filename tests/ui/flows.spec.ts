@@ -267,6 +267,9 @@ test.describe('começar uma tarefa', () => {
     await expect(dialog.getByRole('checkbox', { name: /approver-api/ })).toBeChecked();
     await dialog.getByRole('checkbox', { name: /approver-api/ }).uncheck();
     await expect(dialog.getByText('Crio a branch em approver-web.')).toBeVisible();
+    await expect(dialog.getByText('Abro o VS Code em approver-web.')).toBeVisible();
+    // A branch nasce da de desenvolvimento.
+    await expect(dialog.getByRole('checkbox', { name: /approver-web/ }).locator('..')).toContainText('a partir de develop');
 
     // Um nome que o git recusaria não passa do formulário.
     const branch = dialog.getByLabel('Nome da branch');
@@ -280,7 +283,7 @@ test.describe('começar uma tarefa', () => {
     await dialog.getByRole('button', { name: 'Começar' }).click();
 
     await expect(page).toHaveURL(/#tarefa-5133$/);
-    await expect(page.getByRole('status')).toContainText('Tarefa iniciada.');
+    await expect(page.getByRole('status')).toContainText('Tarefa iniciada: a branch está pronta e o VS Code abriu.');
     await expect(page.getByText('bugfix/5133-filtro')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Abrir no VS Code' })).toBeVisible();
 
