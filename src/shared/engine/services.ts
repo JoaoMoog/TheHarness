@@ -251,8 +251,14 @@ export interface AzureService {
     org: string,
     project: string,
     repository: string,
-    input: { source: string; target: string; title: string; description: string; workItemId?: number; workItemIds?: number[]; autoComplete?: boolean },
+    input: { source: string; target: string; title: string; description: string; workItemId?: number; workItemIds?: number[]; autoComplete?: boolean; reviewers?: string[] },
   ): Promise<{ id: number; url: string }>;
+  /**
+   * Quem costuma revisar neste repositório: os revisores (pessoas, não grupos)
+   * dos últimos pull requests juntados, os mais frequentes primeiro, sem a
+   * própria pessoa.
+   */
+  usualReviewers?(org: string, project: string, repository: string, signal?: AbortSignal): Promise<Array<{ id: string; name: string }>>;
   /** As branches de um repositório, sem "refs/heads/". */
   branches?(org: string, project: string, repository: string): Promise<string[]>;
   /** Em que pé está um pull request: aberto, juntado ou abandonado. */
@@ -546,6 +552,19 @@ export interface FailureInput {
   model: string;
 }
 
+/** O que vai para a IA escrever o título e a descrição do pull request de uma tarefa. */
+export interface PullRequestTextInput {
+  task: { title: string; summary: string; acceptance: string[]; cardId?: number };
+  repository: string;
+  /** "Desenvolvimento": para onde o pull request vai. */
+  environment: string;
+  source: string;
+  target: string;
+  files: string[];
+  diff: string;
+  model: string;
+}
+
 /** O que vai para a IA na revisão do pull request de uma subida. */
 export interface ReviewInput {
   task: PrevalidationInput['task'];
@@ -653,6 +672,8 @@ export interface AiService {
   interpretAnswer?(input: ConversationInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** Lê o fim do log de uma execução que falhou e diz, em palavras simples, o que quebrou. Sem ferramentas. */
   explainFailure?(input: FailureInput, signal: AbortSignal): Promise<OrganizeAnswer>;
+  /** Escreve o título e a descrição do pull request de uma tarefa, a partir dela e do que muda. Sem ferramentas. */
+  describePullRequest?(input: PullRequestTextInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** "Validar com IA": segue o cenário da tarefa pelo código, só lendo, e diz se ele acontece. */
   reproduce?(input: ReproduceInput, progress: (text: string) => void, signal: AbortSignal): Promise<ReproduceAnswer>;
   /** "Pode iniciar": corrige a tarefa mudando arquivos, só dentro das pastas dadas (as branches da correção). */
