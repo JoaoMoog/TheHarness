@@ -61,6 +61,30 @@ export const TASK_STAGE_ORDER: readonly TaskStage[] = [
 
 export type ReviewStatus = 'none' | 'approved' | 'outdated' | 'changes-requested';
 
+/** Os testes de um repositório da tarefa, rodados neste computador antes do pull request. */
+export interface TaskReviewTests {
+  repository: string;
+  status: 'passed' | 'failed' | 'not-run';
+  command?: string;
+  reason?: 'not-checked-out' | 'no-command' | 'timeout';
+  output?: string[];
+}
+
+/**
+ * A revisão antes do pull request: a IA lê o que a branch muda sobre a de
+ * desenvolvimento, e os testes rodam neste computador. Aprovada quando a IA
+ * não achou nada que segure e nenhum teste falhou.
+ */
+export interface TaskReview {
+  status: ReviewStatus;
+  at?: string;
+  summary?: string;
+  findings?: Array<{ severity: 'blocker' | 'warning' | 'suggestion'; text: string; repository?: string; path?: string; line?: number }>;
+  tests?: TaskReviewTests[];
+  credits?: number;
+  model?: string;
+}
+
 export type PromotionStatus =
   | 'not-started'
   | 'scheduled'
@@ -192,7 +216,7 @@ export interface Task {
   stoppedAt?: { note: string; at: string; cardHeld?: true };
   lastActivityAt: string;
   repositories: TaskRepository[];
-  review: { status: ReviewStatus; at?: string; summary?: string };
+  review: TaskReview;
   promotions: Record<EnvironmentId, Promotion>;
   clientValidation: ClientValidation;
   clientValidationSince?: string;
@@ -245,7 +269,7 @@ export interface Focus {
  */
 export interface CardSync {
   /** Uma mudança de estado por fazer. `state` fica ausente ao começar: vale o estado "em andamento" do próprio card. */
-  move?: { why: 'start' | 'done' | 'undo'; from: string; state?: string; at: string };
+  move?: { why: 'start' | 'done' | 'undo' | 'homologation'; from: string; state?: string; at: string };
   /** O último estado que o app definiu sozinho, para o "Desfazer" voltar atrás enquanto o card ainda estiver lá. */
   moved?: { from: string; to: string; at: string };
   /** "Onde parei" como comentários no card: um por dia, só dos últimos dias. */
@@ -815,6 +839,28 @@ export interface Release {
   freezeOverride?: { reason: string; by: string; at: string };
   /** Como produção ficou depois da Subida, pelo que a AWS diz (alarmes e logs). */
   health?: ReleaseHealth;
+  /** As notas de versão: o que muda para quem usa, escritas pela IA (ou a lista das tarefas, sem ela). */
+  notes?: ReleaseNotes;
+  /** A reversão da Subida, pedida pela pessoa: um pull request por repositório que desfaz o que ela levou. */
+  rollback?: ReleaseRollback;
+}
+
+export interface ReleaseRollback {
+  status: 'preparing' | 'pr-open' | 'pipeline-running' | 'done' | 'failed';
+  at: string;
+  branches: Array<{ repository: string; branch: string; base: string; pullRequest?: { id: number; url: string; done?: boolean; mergeCommit?: string } }>;
+  runIds?: string[];
+  problem?: string;
+}
+
+/** As notas de versão de uma Subida, em Markdown, prontas para colar no Teams ou no e-mail. */
+export interface ReleaseNotes {
+  text: string;
+  /** 'ai' quando a IA escreveu; 'plain' é a lista das tarefas, sem IA. */
+  by: 'ai' | 'plain';
+  at: string;
+  model?: string;
+  credits?: number;
 }
 
 export interface ReleaseSchedulerRun {

@@ -59,6 +59,8 @@ export function attentionLine(
       return { title: task.title, reason: a.reproductionUnclear, to };
     case 'ai-review':
       return { title: task.title, reason: a.aiReview(t.environment[item.environment], item.severity === 'danger'), to };
+    case 'homologation-ready':
+      return { title: task.title, reason: a.homologationReady, to };
     case 'branch-behind':
       return { title: task.title, reason: a.branchBehind(item.repository, item.base, item.behind, item.conflicts.length), to };
   }

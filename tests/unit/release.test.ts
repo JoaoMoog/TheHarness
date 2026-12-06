@@ -117,6 +117,7 @@ describe('a Subida para produção', () => {
     const build = vi.spyOn(services.repos!, 'buildRelease');
     const created = vi.spyOn(services.azure!, 'createPullRequest');
     const run = vi.spyOn(services.azure!, 'runPipeline');
+    const comment = vi.spyOn(services.azure!, 'saveComment');
     const app = host(services);
     await app.promotion.findPipelines();
     await expect(app.actions.createRelease({ taskIds: ['t-4521'] })).rejects.toThrow(/needs-consent/);
@@ -146,6 +147,13 @@ describe('a Subida para produção', () => {
     expect(app.release().status).toBe('live');
     expect(app.task()).toMatchObject({ stage: 'done', promotions: { prod: { status: 'live' } } });
     expect(nextAction(app.task())).toEqual({ kind: 'none' });
+    // Em produção: o card vai para resolvido, e a evidência (a Subida, o pull request e os commits) vira comentário nele.
+    expect(app.task().board?.move).toMatchObject({ why: 'done' });
+    const evidence = comment.mock.calls.find((call) => call[3].includes('Em produção'));
+    expect(evidence?.[2]).toBe(4521);
+    expect(evidence?.[3]).toContain('release/2026-11-25-0930');
+    expect(evidence?.[3]).toContain('pullrequest/');
+    expect(app.task().history[0]?.text).toBe('A evidência de produção foi para o card.');
   });
 
   it('agendada pelo app (sem o agendador): monta já, abre o pull request sem juntar sozinho e só libera na hora marcada', async () => {
@@ -538,5 +546,94 @@ describe('o congelamento de produção', () => {
     await expect(app.actions.rescheduleRelease({ releaseId: app.release().id, scheduledFor: new Date(2026, 10, 29, 20, 0).toISOString() })).rejects.toBeInstanceOf(FrozenError);
     await app.actions.rescheduleRelease({ releaseId: app.release().id, scheduledFor: new Date(2026, 10, 26, 20, 0).toISOString() });
     expect(app.release()).toMatchObject({ scheduledFor: new Date(2026, 10, 26, 20, 0).toISOString(), freezeOverride: undefined });
+  });
+});
+
+describe('a reversão de uma Subida', () => {
+  async function live(services: Services) {
+    const app = host(services);
+    await app.promotion.findPipelines();
+    await app.actions.recordConsent(CLIENT);
+    await app.actions.createRelease({ taskIds: ['t-4521'] });
+    await app.actions.settled();
+    await app.actions.tick();
+    await app.actions.tick();
+    await app.actions.tick();
+    expect(app.release().status).toBe('live');
+    return app;
+  }
+
+  it('abre um pull request que desfaz o merge da Subida em produção e, quando ele entra, sobe produção de novo', async () => {
+    const services = fakes();
+    const app = await live(services);
+    const revert = vi.spyOn(services.repos!, 'prepareRevert');
+    const created = vi.spyOn(services.azure!, 'createPullRequest');
+    const run = vi.spyOn(services.azure!, 'runPipeline');
+
+    await app.actions.rollbackRelease(app.release().id);
+    expect(revert).toHaveBeenCalledWith(expect.objectContaining({ base: 'main', commit: FAKE_MERGE_COMMIT, branch: 'revert/2026-11-25-0930', message: t.rollback.commit('release/2026-11-25-0930') }));
+    expect(created).toHaveBeenCalledWith(ORG, 'Pagamentos MM', 'portal-api', expect.objectContaining({ source: 'revert/2026-11-25-0930', target: 'main', workItemIds: [4521], autoComplete: true }));
+    expect(app.release().rollback).toMatchObject({ status: 'pr-open', branches: [{ repository: 'portal-api', pullRequest: { id: expect.any(Number) } }] });
+    expect(app.task().history[0]?.text).toBe(t.rollback.history.opened('release/2026-11-25-0930'));
+    // Um segundo clique não abre outra reversão.
+    await app.actions.rollbackRelease(app.release().id);
+    expect(revert).toHaveBeenCalledTimes(1);
+
+    await app.actions.tick();
+    expect(run).toHaveBeenCalledWith(ORG, 'Pagamentos MM', expect.any(Number), { branch: 'main', stagesToSkip: ['DeployDev', 'DeployHml'], commit: FAKE_MERGE_COMMIT });
+    expect(app.release().rollback?.status).toBe('pipeline-running');
+    await app.actions.tick();
+    await app.actions.tick();
+    expect(app.release().rollback?.status).toBe('done');
+    expect(app.task().history[0]?.text).toBe(t.rollback.history.done('release/2026-11-25-0930'));
+  });
+
+  it('só reverte o que está em produção', async () => {
+    const app = host(fakes());
+    await app.actions.recordConsent(CLIENT);
+    await app.actions.createRelease({ taskIds: ['t-4521'] });
+    await app.actions.settled();
+    await expect(app.actions.rollbackRelease(app.release().id)).rejects.toThrow();
+    expect(app.release().rollback).toBeUndefined();
+  });
+
+  it('o pull request da reversão abandonado: a tela diz, e dá para tentar de novo', async () => {
+    const services = fakes();
+    const app = await live(services);
+    vi.spyOn(services.azure!, 'pullRequestInfo').mockResolvedValue({ status: 'abandoned', sourceCommit: FAKE_RELEASE_COMMIT });
+    await app.actions.rollbackRelease(app.release().id);
+    await app.actions.tick();
+    expect(app.release().rollback).toMatchObject({ status: 'failed', problem: t.rollback.abandoned });
+    vi.restoreAllMocks();
+    await app.actions.rollbackRelease(app.release().id);
+    expect(app.release().rollback?.status).toBe('pr-open');
+  });
+});
+
+describe('as notas de versão da Subida', () => {
+  it('a IA escreve a partir das tarefas e dos commits; as notas ficam na Subida e no pull request', async () => {
+    const services = fakes();
+    const write = vi.spyOn(services.ai!, 'writeReleaseNotes');
+    const created = vi.spyOn(services.azure!, 'createPullRequest');
+    const app = host(services);
+    await app.actions.recordConsent(CLIENT);
+    await app.actions.createRelease({ taskIds: ['t-4521'] });
+    await app.actions.settled();
+    expect(write).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'release/2026-11-25-0930', tasks: [expect.objectContaining({ cardId: 4521, commits: ['fix/4521-20261125: parte 1', 'fix/4521-20261125: parte 2'] })] }),
+      expect.anything(),
+    );
+    expect(app.release().notes).toMatchObject({ by: 'ai', text: expect.stringContaining('(#4521)') });
+    expect(created.mock.calls[0]?.[3].description).toContain('## Notas de versão (escritas pela IA)');
+  });
+
+  it('sem resposta da IA, a Subida segue com a lista das tarefas', async () => {
+    const services = fakes();
+    vi.spyOn(services.ai!, 'writeReleaseNotes').mockRejectedValue(new Error('fora do ar'));
+    const app = host(services);
+    await app.actions.recordConsent(CLIENT);
+    await app.actions.createRelease({ taskIds: ['t-4521'] });
+    await app.actions.settled();
+    expect(app.release()).toMatchObject({ status: 'pr-open', notes: { by: 'plain', text: expect.stringContaining(app.task().title) } });
   });
 });

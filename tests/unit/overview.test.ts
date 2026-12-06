@@ -156,11 +156,14 @@ describe('o comportamento do app de exemplo', () => {
 
   it('começa uma tarefa: os repositórios escolhidos ganham a branch e a tarefa vai para "doing"', async () => {
     const sample = api();
-    await sample.startTask({
+    const started = sample.startTask({
       taskId: 't-5133',
       repositoryIds: ['approver-api', 'approver-web'],
       branch: 'feature/5133-filtro-centro-custo',
     });
+    // A branch é criada em cada repositório, um por vez.
+    await vi.advanceTimersByTimeAsync(20);
+    expect(await started).toEqual({ keptChanges: [], editor: 'vscode' });
 
     const task = sample.getSnapshot().tasks.find((candidate) => candidate.id === 't-5133')!;
     expect(task.stage).toBe('doing');
