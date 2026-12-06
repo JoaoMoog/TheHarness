@@ -20,6 +20,8 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const SRC = join(ROOT, 'src');
+/** Um caminho relativo a src/, sempre com barras normais (no Windows, `relative` usa contrabarras). */
+const fromSrc = (path: string): string => relative(SRC, path).replaceAll('\\', '/');
 
 function filesIn(folder: string): string[] {
   return readdirSync(folder).flatMap((name) => {
@@ -45,14 +47,14 @@ function resolveTarget(spec: string, file: string): string {
   for (const [alias, path] of Object.entries(ALIASES)) if (spec.startsWith(alias)) base = join(path, spec.slice(alias.length));
   if (!base) return spec;
   for (const ending of ['', '.ts', '.tsx', '/index.ts', '/index.tsx']) {
-    if (existsSync(base + ending) && statSync(base + ending).isFile()) return relative(SRC, base + ending);
+    if (existsSync(base + ending) && statSync(base + ending).isFile()) return fromSrc(base + ending);
   }
-  return relative(SRC, base);
+  return fromSrc(base);
 }
 
 const imports: Import[] = filesIn(SRC).flatMap((file) =>
   [...readFileSync(file, 'utf8').matchAll(IMPORT)].map((match) => ({
-    from: relative(SRC, file),
+    from: fromSrc(file),
     target: resolveTarget(match[3]!, file),
     typeOnly: Boolean(match[2]),
   })),
