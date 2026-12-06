@@ -1,6 +1,6 @@
 import type { HarnessApi, Snapshot } from '../api';
 import type { CardCategory, CardNote, Task } from '../domain';
-import { cardNoteText, isNoteOf, projectOfCard, stageOfCard, stateFor } from '../rules/cards';
+import { cardNoteText, homologationStateFor, isNoteOf, projectOfCard, stageOfCard, stateFor } from '../rules/cards';
 import { toLocalDateString } from '../rules/time';
 import { variableValue } from '../rules/variables';
 import { withBoard } from '../state/board';
@@ -92,8 +92,14 @@ export function boardActions(host: BoardHost): BoardActions {
     if (!task?.card || task.cardId === undefined || !move || recentlyRefused(task, 'move')) return;
     const project = projectOfCard(task.card.url);
     if (!project) return;
-    const goal: CardCategory[] = move.why === 'start' ? ['in-progress', 'resolved', 'completed'] : move.why === 'done' ? ['resolved', 'completed'] : [];
-    const to = move.state ?? stateFor(await azure.statesOf(org, project, task.card.type), 'start');
+    const goal: CardCategory[] =
+      move.why === 'start' ? ['in-progress', 'resolved', 'completed'] : move.why === 'done' ? ['resolved', 'completed'] : move.why === 'homologation' ? ['resolved', 'completed'] : [];
+    const states = move.state ? [] : await azure.statesOf(org, project, task.card.type);
+    const to =
+      move.state ??
+      (move.why === 'homologation'
+        ? homologationStateFor(states, variableValue(read().variables, 'CARD_ESTADO_HOMOLOGACAO'))
+        : stateFor(states, move.why === 'done' ? 'done' : 'start'));
     const drop = (current: Task): Task => withBoard(current, ({ move: _sent, ...rest }) => rest);
     if (!to) {
       // Um tipo sem estado "em andamento": não há para onde movê-lo.

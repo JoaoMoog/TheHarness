@@ -251,6 +251,14 @@ function ReleaseCandidates(): ReactNode {
   );
 }
 
+const ROLLBACK_TONE: Record<NonNullable<Release['rollback']>['status'], Tone> = {
+  preparing: 'info',
+  'pr-open': 'warn',
+  'pipeline-running': 'info',
+  done: 'ok',
+  failed: 'danger',
+};
+
 function ReleaseItem({ release }: { release: Release }): ReactNode {
   const { api, snapshot, now, notify, open } = useApp();
   const r = t.release;
@@ -258,6 +266,13 @@ function ReleaseItem({ release }: { release: Release }): ReactNode {
   const titles = release.taskIds.map((id) => snapshot.tasks.find((task) => task.id === id)?.title ?? id);
   const leftOut = release.branches.flatMap((branch) => branch.leftOut.map((commit) => ({ ...commit, repository: branch.repository })));
   const frozenNow = freezeReason(now, snapshot.settings.releaseFreeze) !== null;
+  const [confirming, setConfirming] = useState(false);
+  const [rolling, setRolling] = useState(false);
+  const rb = t.rollback;
+  const rollback = release.rollback;
+  // Reverter só vale para o que está em produção, e só uma vez (a não ser que a anterior tenha falhado).
+  const canRollback = release.status === 'live' && (!rollback || rollback.status === 'failed');
+  const worse = release.health?.worst === 'bad';
   return (
     <li className="flex flex-col gap-2 px-5 py-3.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -298,6 +313,11 @@ function ReleaseItem({ release }: { release: Release }): ReactNode {
             {r.cancel}
           </Button>
         ) : null}
+        {canRollback && !confirming ? (
+          <Button size="sm" variant={worse ? 'primary' : 'ghost'} onClick={() => setConfirming(true)}>
+            {rb.action}
+          </Button>
+        ) : null}
       </div>
       <p className="text-sm">{titles.join(' · ')}</p>
       {release.status === 'armed' ? <p className="text-sm text-muted-foreground">{release.scheduler ? r.armedOnAzure : r.armedHint}</p> : null}
@@ -327,6 +347,51 @@ function ReleaseItem({ release }: { release: Release }): ReactNode {
       ) : null}
       {release.problem ? <p className="text-sm text-destructive">{release.problem}</p> : null}
       {release.health ? <ReleaseHealthView health={release.health} /> : null}
+      {canRollback && worse && !confirming ? <p className="text-sm text-destructive">{rb.suggested}</p> : null}
+      {confirming ? (
+        <div role="alertdialog" aria-label={rb.confirmTitle} className="flex flex-col gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3">
+          <p className="text-sm font-medium">{rb.confirmTitle}</p>
+          <p className="text-sm text-muted-foreground">{rb.confirm(release.name)}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="primary"
+              busy={rolling}
+              onClick={async () => {
+                setRolling(true);
+                try {
+                  await api.rollbackRelease(release.id);
+                } catch (error) {
+                  notify(error instanceof Error ? error.message : String(error));
+                } finally {
+                  setRolling(false);
+                  setConfirming(false);
+                }
+              }}
+            >
+              {rb.confirmButton}
+            </Button>
+            <Button size="sm" variant="ghost" disabled={rolling} onClick={() => setConfirming(false)}>
+              {t.common.cancel}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {rollback ? (
+        <div className="flex flex-col gap-1 text-sm" aria-label={rb.action}>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Pill tone={ROLLBACK_TONE[rollback.status]}>{rb.status[rollback.status]}</Pill>
+            {rollback.branches.flatMap((branch) =>
+              branch.pullRequest ? [
+                <a key={branch.repository} href={branch.pullRequest.url} target="_blank" rel="noreferrer" className="underline">
+                  {rb.pullRequest(branch.repository)}
+                </a>,
+              ] : [],
+            )}
+          </div>
+          {rollback.problem ? <p className="text-destructive">{rollback.problem}</p> : null}
+        </div>
+      ) : null}
       {release.branches.some((branch) => branch.pullRequest) ? (
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {release.branches.flatMap((branch) =>
@@ -346,6 +411,25 @@ function ReleaseItem({ release }: { release: Release }): ReactNode {
             </li>
           ) : null}
         </ul>
+      ) : null}
+      {release.notes ? (
+        <Disclosure summary={release.notes.by === 'ai' ? r.notesByAi : r.notes}>
+          <div className="flex flex-col gap-2 pt-2">
+            <pre className="whitespace-pre-wrap break-words rounded-md bg-muted/50 p-3 font-sans text-sm">{release.notes.text}</pre>
+            <div>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={async () => {
+                  await navigator.clipboard?.writeText(release.notes?.text ?? '').catch(() => undefined);
+                  notify(r.notesCopied);
+                }}
+              >
+                {r.copyNotes}
+              </Button>
+            </div>
+          </div>
+        </Disclosure>
       ) : null}
       {counts.picked > 0 || leftOut.length > 0 ? (
         <Disclosure summary={r.seeCommits}>

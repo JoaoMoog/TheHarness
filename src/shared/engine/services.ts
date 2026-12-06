@@ -251,8 +251,14 @@ export interface AzureService {
     org: string,
     project: string,
     repository: string,
-    input: { source: string; target: string; title: string; description: string; workItemId?: number; workItemIds?: number[]; autoComplete?: boolean },
+    input: { source: string; target: string; title: string; description: string; workItemId?: number; workItemIds?: number[]; autoComplete?: boolean; reviewers?: string[] },
   ): Promise<{ id: number; url: string }>;
+  /**
+   * Quem costuma revisar neste repositório: os revisores (pessoas, não grupos)
+   * dos últimos pull requests juntados, os mais frequentes primeiro, sem a
+   * própria pessoa.
+   */
+  usualReviewers?(org: string, project: string, repository: string, signal?: AbortSignal): Promise<Array<{ id: string; name: string }>>;
   /** As branches de um repositório, sem "refs/heads/". */
   branches?(org: string, project: string, repository: string): Promise<string[]>;
   /** Em que pé está um pull request: aberto, juntado ou abandonado. */
@@ -329,6 +335,18 @@ export class CloneError extends Error {
   }
 }
 
+/** `checked-out`: a pessoa já está na branch. `kept-changes`: a branch existe, mas o checkout espera os arquivos mudados. */
+export type StartBranchResult = 'checked-out' | 'kept-changes';
+/** O que os testes de um repositório disseram, rodados neste computador. */
+export interface LocalTestRun {
+  status: 'passed' | 'failed' | 'not-run';
+  command?: string;
+  /** Por que não rodou: a branch não está aberta no clone, ou o repositório não diz como testar. */
+  reason?: 'not-checked-out' | 'no-command' | 'timeout';
+  /** O fim do que os testes escreveram. */
+  output?: string[];
+}
+
 export interface ReposService {
   /** Procura clones em `folder`, ou nos lugares de sempre quando não há pasta. */
   find(input: { folder?: string }): Promise<{ searched: string[]; found: FoundRepository[] }>;
@@ -361,7 +379,37 @@ export interface ReposService {
    * servidor, deixa `source` numa pasta à parte (só para ler: o clone da
    * pessoa fica como está) e devolve o que muda de `target` para `source`.
    */
-  reviewCheckout?(input: { path: string; source: string; target: string; signal?: AbortSignal }): Promise<ReviewCheckout>;
+  /**
+   * Começa a branch de uma tarefa no clone da pessoa, a partir de `base` como
+   * está no servidor (ou a branch que já existe, aqui ou lá), e faz o checkout.
+   * Com arquivos mudados, a branch é criada mas o checkout fica para a pessoa:
+   * o trabalho dela não se mistura. Nada é enviado.
+   */
+  startBranch?(input: { path: string; branch: string; base: string; signal?: AbortSignal }): Promise<{ result: StartBranchResult }>;
+  /** Abre as pastas no editor: o VS Code, se houver; senão, a pasta. */
+  openEditor?(paths: string[]): Promise<'vscode' | 'folder'>;
+  reviewCheckout?(input: { path: string; source: string; target: string; signal?: AbortSignal; local?: boolean }): Promise<ReviewCheckout>;
+  /**
+   * Roda os testes do repositório no clone da pessoa, só com a branch da
+   * tarefa aberta nele (é ali que as dependências estão). O comando é o da
+   * pessoa (`command`) ou o que o repositório usa (npm test, dotnet test...).
+   */
+  runTests?(input: { path: string; branch: string; command?: string; signal?: AbortSignal }): Promise<LocalTestRun>;
+  /**
+   * O trabalho na branch, só olhando este computador (nada vai à rede): os
+   * arquivos que ela muda sobre a base e o que ainda não foi enviado
+   * (arquivos sem commit e commits que o servidor não tem).
+   */
+  /** Envia os commits da branch para o servidor (git push). Arquivos sem commit ficam: `uncommitted` diz quantos. */
+  pushBranch?(input: { path: string; branch: string; signal?: AbortSignal }): Promise<{ uncommitted: number }>;
+  branchWork?(input: { path: string; branch: string; base: string; signal?: AbortSignal }): Promise<{ changedFiles: number; unsent: number }>;
+  /**
+   * Prepara a reversão de uma Subida: uma branch nova a partir de produção
+   * (`base`, como está no servidor) com um commit que desfaz `commit` (o que
+   * o pull request da Subida criou), e a envia. Nada muda em produção até o
+   * pull request dela entrar.
+   */
+  prepareRevert?(input: { path: string; base: string; commit: string; branch: string; message: string; signal?: AbortSignal }): Promise<void>;
   /** Compara a branch com a base como está no servidor: quantos commits faltam e o que daria conflito. Não muda nada. */
   branchFreshness?(input: { path: string; branch: string; base: string; signal?: AbortSignal }): Promise<{ behind: number; conflicts: string[] }>;
   /**
@@ -493,6 +541,9 @@ export interface PrevalidationAnswer {
   usedNoteIds: string[];
   /** O que ela achou que vale lembrar, no máximo umas poucas coisas. */
   remember: RememberIdea[];
+  /** Num card vago: os critérios de aceite e os passos de teste que ela sugere. Vazios num card bem escrito. */
+  acceptance?: string[];
+  testSteps?: string[];
   credits: number;
   model: string;
 }
@@ -531,6 +582,26 @@ export interface FailureInput {
   step?: string;
   log: string[];
   task?: { title: string; summary: string };
+  model: string;
+}
+
+/** O que vai para a IA escrever o título e a descrição do pull request de uma tarefa. */
+export interface PullRequestTextInput {
+  task: { title: string; summary: string; acceptance: string[]; cardId?: number };
+  repository: string;
+  /** "Desenvolvimento": para onde o pull request vai. */
+  environment: string;
+  source: string;
+  target: string;
+  files: string[];
+  diff: string;
+  model: string;
+}
+
+/** O que vai para a IA nas notas de versão de uma Subida: as tarefas e os assuntos dos commits, sem código. */
+export interface ReleaseNotesInput {
+  name: string;
+  tasks: Array<{ cardId: number | null; title: string; summary: string; acceptance: string[]; system: string | null; commits: string[] }>;
   model: string;
 }
 
@@ -641,6 +712,10 @@ export interface AiService {
   interpretAnswer?(input: ConversationInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** Lê o fim do log de uma execução que falhou e diz, em palavras simples, o que quebrou. Sem ferramentas. */
   explainFailure?(input: FailureInput, signal: AbortSignal): Promise<OrganizeAnswer>;
+  /** Escreve o título e a descrição do pull request de uma tarefa, a partir dela e do que muda. Sem ferramentas. */
+  describePullRequest?(input: PullRequestTextInput, signal: AbortSignal): Promise<OrganizeAnswer>;
+  /** Escreve as notas de versão de uma Subida, para quem usa o sistema. Sem ferramentas: a resposta é só dado. */
+  writeReleaseNotes?(input: ReleaseNotesInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** "Validar com IA": segue o cenário da tarefa pelo código, só lendo, e diz se ele acontece. */
   reproduce?(input: ReproduceInput, progress: (text: string) => void, signal: AbortSignal): Promise<ReproduceAnswer>;
   /** "Pode iniciar": corrige a tarefa mudando arquivos, só dentro das pastas dadas (as branches da correção). */

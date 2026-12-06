@@ -50,9 +50,26 @@ describe('conferindo o que a IA encontrou no código', () => {
       findings: [],
       usedNoteIds: [],
       remember: [],
+      acceptance: [],
+      testSteps: [],
     });
     expect(readPrevalidationAnswer({ understanding: '' }, input)).toBeNull();
     expect(readPrevalidationAnswer('Não consegui ler o código.', input)).toBeNull();
+  });
+
+  it('num card vago, lê os critérios de aceite e os passos de teste sugeridos: frases curtas, sem segredos, poucas', () => {
+    const read = readPrevalidationAnswer(
+      {
+        understanding: 'Entendi.',
+        suggestedAcceptance: ['O limite noturno é R$ 1.000.', '', 'senha: hunter2-token ghp_abcdefghijklmnopqrstuvwxyz0123456789', ...Array.from({ length: 10 }, (_, index) => `Critério ${index}`)],
+        testSteps: ['Entre como cliente.', 42],
+      },
+      input,
+    );
+    expect(read?.acceptance).toHaveLength(8);
+    expect(read?.acceptance?.[0]).toBe('O limite noturno é R$ 1.000.');
+    expect(read?.acceptance?.join(' ')).not.toContain('ghp_abcdefghijklmnopqrstuvwxyz0123456789');
+    expect(read?.testSteps).toEqual(['Entre como cliente.']);
   });
 
   it('lê o que ela achou que vale lembrar como ideias: poucas, de tipos que o app conhece, sobre repositórios que ela recebeu', () => {

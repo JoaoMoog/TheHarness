@@ -121,6 +121,13 @@ export function pretendAnswer(input: PrevalidationInput): PrevalidationAnswer {
       input.remember && first
         ? [{ kind: 'where', text: `O código de “${input.task.title}” fica no ${first.name}, na pasta src/${topic}.`, repository: first.name, path: `src/${topic}` }]
         : [],
+    // Um card com poucos critérios de aceite é vago: ela sugere mais critérios e os passos de teste.
+    ...(input.task.acceptance.length < 3
+      ? {
+          acceptance: [`“${input.task.title}” funciona como o pedido descreve, na tela onde o problema aparece.`, 'O que já funcionava continua igual para os outros casos.', 'Uma mensagem clara aparece quando algo não pode ser feito.'],
+          testSteps: ['Entre no sistema com um usuário comum.', `Siga o caminho descrito no pedido até “${input.task.title}”.`, 'Confira que o resultado é o esperado e que nenhuma mensagem de erro aparece.'],
+        }
+      : {}),
     credits: Math.min(input.maxCredits, 18 + input.repositories.length * 7 + input.notes.length * 2),
     model: input.model === 'auto' ? 'auto' : input.model,
   };
@@ -421,6 +428,14 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         pullRequests.set(key, id);
         return { id, url: `https://dev.azure.com/${org}/${encodeURIComponent(project)}/_git/${repository}/pullrequest/${id}` };
       },
+      async usualReviewers() {
+        await abortable(delay / 4);
+        return [
+          { id: 'u-ana', name: 'Ana Souza' },
+          { id: 'u-rafael', name: 'Rafael Nunes' },
+          { id: 'u-bia', name: 'Beatriz Lima' },
+        ];
+      },
       async setAutoComplete() {
         await abortable(delay / 4);
       },
@@ -509,6 +524,14 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           truncated: false,
         };
       },
+      async startBranch({ signal }) {
+        await abortable(delay * 0.4, signal);
+        if (options.fail?.fix === 'git-missing') throw new FixError('git-missing', 'pretend failure');
+        return { result: 'checked-out' };
+      },
+      async openEditor() {
+        return 'vscode';
+      },
       // No exemplo, a branch do portal-api bate de frente com a develop; as outras só ficaram para trás.
       async branchFreshness({ path, branch, signal }) {
         await abortable(delay * 0.3, signal);
@@ -521,6 +544,18 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         if (updated.has(`${path}#${branch}`)) return { result: 'up-to-date', conflicts: [] };
         updated.add(`${path}#${branch}`);
         return { result: 'merged', conflicts: [] };
+      },
+      async pushBranch({ signal }) {
+        await abortable(delay * 0.5, signal);
+        return { uncommitted: 0 };
+      },
+      async runTests({ path, signal }) {
+        await abortable(delay * 0.8, signal);
+        const command = /api$/.test(path) ? 'dotnet test' : 'npm test';
+        return { status: 'passed', command, output: [command === 'dotnet test' ? 'Passed!  - Failed: 0, Passed: 48, Skipped: 0, Total: 48' : 'Tests  112 passed (112)'] };
+      },
+      async prepareRevert({ signal }) {
+        await abortable(delay, signal);
       },
       async buildRelease({ tasks, hml, signal }) {
         await abortable(delay, signal);
@@ -575,6 +610,24 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
         return { answer: JSON.stringify(pretendInterpret(input)), credits: 0.4, model: input.model };
       },
+      async describePullRequest(input, signal) {
+        await abortable(delay * 0.5, signal);
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        return {
+          answer: JSON.stringify({
+            title: input.task.title,
+            description: [
+              '## O que muda',
+              ...input.files.slice(0, 4).map((file) => `- Ajuste em \`${file}\`.`),
+              '',
+              '## Como testar',
+              ...(input.task.acceptance.length > 0 ? input.task.acceptance.map((line) => `1. ${line}`) : ['1. Siga o cenário do card.']),
+            ].join('\n'),
+          }),
+          credits: 0.4,
+          model: input.model,
+        };
+      },
       async explainFailure(input, signal) {
         await abortable(delay * 0.5, signal);
         if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
@@ -586,6 +639,19 @@ export function createFakeServices(options: FakeServicesOptions): Services {
             suggestion: failed ? `Confira o limite noturno em Validacao.cs; o teste ${failed} espera 1000.` : 'Abra o log no Azure DevOps.',
           }),
           credits: 0.3,
+          model: input.model,
+        };
+      },
+      async writeReleaseNotes(input, signal) {
+        await abortable(delay * 0.5, signal);
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        return {
+          answer: JSON.stringify({
+            headline: input.tasks.length === 1 ? 'Uma correção que quem usa vai notar.' : `${input.tasks.length} melhorias para quem usa o sistema.`,
+            items: input.tasks.map((task) => ({ card: task.cardId, text: `${task.title}: agora funciona como o combinado.` })),
+            attention: [],
+          }),
+          credits: 0.2,
           model: input.model,
         };
       },
@@ -694,6 +760,8 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
   const organize = copilot.organize.bind(copilot);
   const interpret = copilot.interpretAnswer!.bind(copilot);
   const explain = copilot.explainFailure!.bind(copilot);
+  const describe = copilot.describePullRequest!.bind(copilot);
+  const notes = copilot.writeReleaseNotes!.bind(copilot);
   const prevalidate = copilot.prevalidate.bind(copilot);
   const reproduce = copilot.reproduce!.bind(copilot);
   const fix = copilot.fix!.bind(copilot);
@@ -721,6 +789,14 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
     async explainFailure(input, signal) {
       failing();
       return explain(input, signal);
+    },
+    async describePullRequest(input, signal) {
+      failing();
+      return describe(input, signal);
+    },
+    async writeReleaseNotes(input, signal) {
+      failing();
+      return notes(input, signal);
     },
     async prevalidate(input, progress, signal) {
       failing();
