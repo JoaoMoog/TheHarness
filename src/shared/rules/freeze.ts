@@ -29,11 +29,6 @@ export function freezeReason(at: Date | string, rules: ReleaseFreeze | undefined
   return null;
 }
 
-/** Verdadeiro quando há alguma regra de congelamento ligada. */
-export function freezeOn(rules: ReleaseFreeze | undefined): boolean {
-  return Boolean(rules && (rules.weekdays.length > 0 || rules.dates.length > 0 || rules.monthEndDays > 0));
-}
-
 const iso = (year: number, month: number, day: number): string => `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 
 /** O domingo de Páscoa (o cálculo de Meeus/Jones/Butcher). */

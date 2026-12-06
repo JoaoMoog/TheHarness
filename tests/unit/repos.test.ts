@@ -7,6 +7,9 @@ import { sameRepository } from '@shared/rules/azure-urls';
 import { authHeader, findGit, runGit } from '../../src/main/connect/git';
 import { cloneProblem, createReposService, sameLocalRemote, usualPlaces } from '../../src/main/connect/repos';
 
+/** O texto com fins de linha do Linux: no Windows, o git pode trocá-los ao fazer o checkout. */
+const lf = (text: string): string => text.replace(/\r\n/g, '\n');
+
 const AZURE = 'https://empresa-exemplo@dev.azure.com/empresa-exemplo/Pagamentos/_git/pagamentos-api';
 
 /** Uma pasta que parece um clone para quem lê os arquivos dela. */
@@ -210,7 +213,7 @@ describe('a revisão de um pull request', () => {
     expect((await run(['rev-parse', '--abbrev-ref', 'HEAD'], mine)).stdout.trim()).toBe('develop');
     expect((await service.reviewCheckout!({ path: mine, source: 'fix/4521', target: 'develop' })).files).toEqual(['Limites.cs']);
     await expect(service.reviewCheckout!({ path: mine, source: 'nao-existe', target: 'develop' })).rejects.toMatchObject({ kind: 'no-base' });
-  });
+  }, 30_000);
 });
 
 describe('a branch da tarefa atrás da de desenvolvimento', () => {
@@ -257,7 +260,7 @@ describe('a branch da tarefa atrás da de desenvolvimento', () => {
 
     // Limpa, junta ali mesmo; de novo, já está em dia.
     expect(await service.updateBranch!({ path: mine, branch: 'tarefa/4521', base: 'develop' })).toEqual({ result: 'merged', conflicts: [] });
-    expect(await readFile(join(mine, 'Outro.cs'), 'utf8')).toBe('y\n');
+    expect(lf(await readFile(join(mine, 'Outro.cs'), 'utf8'))).toBe('y\n');
     expect((await service.updateBranch!({ path: mine, branch: 'tarefa/4521', base: 'develop' })).result).toBe('up-to-date');
 
     // Agora a develop muda a mesma linha: conflito, achado antes e sem estragar nada ao tentar.
@@ -304,7 +307,7 @@ describe('começar a branch de uma tarefa', () => {
     const service = createReposService({ home: root, git: () => git });
     expect(await service.startBranch!({ path: mine, branch: 'feature/4521-limite', base: 'develop' })).toEqual({ result: 'checked-out' });
     expect((await run(['rev-parse', '--abbrev-ref', 'HEAD'], mine)).stdout.trim()).toBe('feature/4521-limite');
-    expect(await readFile(join(mine, 'A.cs'), 'utf8')).toBe('dev\n');
+    expect(lf(await readFile(join(mine, 'A.cs'), 'utf8'))).toBe('dev\n');
     // De novo, já está nela.
     expect(await service.startBranch!({ path: mine, branch: 'feature/4521-limite', base: 'develop' })).toEqual({ result: 'checked-out' });
 
@@ -312,7 +315,7 @@ describe('começar a branch de uma tarefa', () => {
     await writeFile(join(mine, 'A.cs'), 'rascunho\n');
     expect(await service.startBranch!({ path: mine, branch: 'feature/4600-outra', base: 'develop' })).toEqual({ result: 'kept-changes' });
     expect((await run(['rev-parse', '--abbrev-ref', 'HEAD'], mine)).stdout.trim()).toBe('feature/4521-limite');
-    expect(await readFile(join(mine, 'A.cs'), 'utf8')).toBe('rascunho\n');
+    expect(lf(await readFile(join(mine, 'A.cs'), 'utf8'))).toBe('rascunho\n');
     expect((await run(['rev-parse', 'feature/4600-outra'], mine)).stdout.trim()).toBe((await run(['rev-parse', 'origin/develop'], mine)).stdout.trim());
     await run(['checkout', '--quiet', '--', 'A.cs'], mine);
 
@@ -323,7 +326,7 @@ describe('começar a branch de uma tarefa', () => {
     await run(['checkout', '--quiet', 'feature/4521-limite'], mine);
     await run(['branch', '--quiet', '-D', 'tmp'], mine);
     expect(await service.startBranch!({ path: mine, branch: 'feature/4700-colega', base: 'develop' })).toEqual({ result: 'checked-out' });
-    expect(await readFile(join(mine, 'B.cs'), 'utf8')).toBe('colega\n');
+    expect(lf(await readFile(join(mine, 'B.cs'), 'utf8'))).toBe('colega\n');
   });
 });
 

@@ -495,8 +495,6 @@ export type ConversationUpdate =
   | { kind: 'questions-sent'; taskId: string; findingIds: string[] }
   | { kind: 'seen-card'; taskId: string };
 
-export type ConversationUpdateKind = ConversationUpdate['kind'];
-
 /** Os campos de uma tarefa que o check-in completa, como estavam e como ficaram. */
 export interface TaskDetails {
   summary: string;

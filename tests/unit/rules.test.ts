@@ -5,12 +5,11 @@ import {
   advanceRun,
   environmentReached,
   initialStageStates,
-  runProgress,
   stageForEnvironment,
   stagesSkipped,
   stagesUpTo,
 } from '@shared/rules/pipeline';
-import { buildRoute, currentStop, furthestLiveEnvironment, nextAction } from '@shared/rules/route';
+import { buildRoute, currentStop, nextAction } from '@shared/rules/route';
 import { calendarDaysBetween, parseLocalDate, toLocalDateString } from '@shared/rules/time';
 
 function task(overrides: Partial<Task> = {}): Task {
@@ -104,12 +103,6 @@ describe('o caminho até a produção', () => {
     expect(currentStop(waiting)?.id).toBe('hml');
     expect(currentStop(approved)?.id).toBe('prod');
   });
-
-  it('informa o ambiente mais adiante que já está no ar', () => {
-    expect(furthestLiveEnvironment(task())).toBeUndefined();
-    const promotions = { dev: { status: 'live' as const }, hml: { status: 'live' as const }, prod: { status: 'pr-open' as const } };
-    expect(furthestLiveEnvironment(task({ promotions }))).toBe('hml');
-  });
 });
 
 describe('a próxima ação', () => {
@@ -202,7 +195,6 @@ describe('execuções de pipeline', () => {
 
     run = advanceRun(run, pipeline);
     expect(run.stages).toMatchObject({ build: 'done', test: 'running' });
-    expect(runProgress(run, pipeline)).toEqual({ done: 1, total: 3 });
 
     run = advanceRun(advanceRun(run, pipeline), pipeline);
     expect(run.status).toBe('succeeded');

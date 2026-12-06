@@ -52,11 +52,6 @@ export function voiceLabel(voice: Pick<SpeechSynthesisVoice, 'name' | 'lang'>): 
   return region ? `${name} (${region})` : name;
 }
 
-/** A voz escolhida em Ajustes, enquanto ela ainda estiver no computador; senão, a primeira. */
-export function chosenVoice(voices: readonly SpeechSynthesisVoice[], name: string): SpeechSynthesisVoice | undefined {
-  return voices.find((voice) => voice.name === name) ?? voices[0];
-}
-
 export interface Speaking {
   /** Termina quando a voz acaba: ela terminou, foi parada ou não conseguiu falar. */
   done: Promise<'ended' | 'stopped' | 'failed'>;
@@ -85,12 +80,6 @@ export function speak(text: string, voice: SpeechSynthesisVoice): Speaking {
       speech.cancel();
     },
   };
-}
-
-/** Para o que estiver sendo lido. */
-export function stopSpeaking(): void {
-  synthesis()?.cancel();
-  playing?.stop();
 }
 
 /* --------------------------------------------------------- a voz neural */

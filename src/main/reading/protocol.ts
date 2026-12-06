@@ -35,6 +35,4 @@ export interface SaidReply {
   seconds: number;
 }
 
-export type ReadingResultOf<R extends ReadingRequest> = R extends { kind: 'hello' } ? ReadingHello : SaidReply;
-
 export type ReadingEnvelope = { id: number } & ReadingRequest;

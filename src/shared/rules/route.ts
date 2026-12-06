@@ -112,11 +112,6 @@ export function currentStop(route: readonly RouteStep[]): RouteStep | undefined 
   return route.find((step) => step.state !== 'done');
 }
 
-/** O ambiente mais adiante onde a mudança já está rodando. */
-export function furthestLiveEnvironment(task: Task): EnvironmentId | undefined {
-  return [...ENVIRONMENT_ORDER].reverse().find((environment) => task.promotions[environment].status === 'live');
-}
-
 /**
  * A única coisa que vale fazer a seguir numa tarefa. Ela comanda o botão
  * principal da tela da tarefa, para a pessoa nunca ter que descobrir o próximo

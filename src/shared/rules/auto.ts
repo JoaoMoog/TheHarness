@@ -1,6 +1,5 @@
 import type { Snapshot } from '../api';
 import type { InboxItem, PrevalidationWait, Task } from '../domain';
-import { t } from '../textos';
 import { automaticUsedToday } from './usage';
 import { variableValue } from './variables';
 import { aiTarget } from './ai-provider';
@@ -51,13 +50,6 @@ export function prevalidationBlocker(snapshot: Pick<Snapshot, 'systems' | 'repos
   return cloned ? undefined : 'no-code';
 }
 
-/** Os repositórios de um sistema cujo código está neste computador: o que uma pré-validação leria. */
-export function readableRepositories(snapshot: Pick<Snapshot, 'systems' | 'repositories'>, systemId: string | undefined): string[] {
-  const system = snapshot.systems.find((candidate) => candidate.id === systemId);
-  if (!system) return [];
-  return snapshot.repositories.filter((repository) => system.repositoryIds.includes(repository.id) && repository.localPath).map((repository) => repository.name);
-}
-
 /**
  * A conexão com a IA em uso (o Copilot ou o Bedrock) tem um problema que a pessoa está resolvendo (ou está
  * sendo conectada de novo): o Automático espera em vez de escrever tarefas com
@@ -67,11 +59,6 @@ export function aiPaused(snapshot: Pick<Snapshot, 'connections' | 'variables'>):
   const id = aiTarget(snapshot);
   const ai = snapshot.connections.find((connection) => connection.id === id);
   return ai?.status === 'attention' || ai?.status === 'connecting';
-}
-
-/** Por que o código não pode ser lido, em palavras simples; `null` quando pode. */
-export function blockerText(wait: PrevalidationWait | undefined): string | null {
-  return wait ? t.auto.waiting[wait] : null;
 }
 
 /**
