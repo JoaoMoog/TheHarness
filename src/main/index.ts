@@ -83,7 +83,7 @@ function createMainWindow(): BrowserWindow {
     // maximizar e fechar. A borda, a sombra e o arrastar para os cantos da tela continuam do sistema.
     titleBarStyle: 'hidden',
     autoHideMenuBar: true,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0A1424' : '#F4F6FA',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0A0A0A' : '#FAFAFA',
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
       contextIsolation: true,

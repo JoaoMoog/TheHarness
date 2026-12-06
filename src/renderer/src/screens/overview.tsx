@@ -9,6 +9,7 @@ import type { Overview } from '@shared/rules/overview';
 import { waitingReviews } from '@shared/rules/review-requests';
 import { attentionLine, attentionTone } from '@/components/attention';
 import { Board, RefreshCards } from '@/components/board';
+import { EnvironmentStrip } from '@/components/environment-strip';
 import { QuickCapture } from '@/components/capture';
 import { NowCard } from '@/components/now';
 import { OpenPendingList } from '@/components/pending';
@@ -33,7 +34,7 @@ function SectionHeader({ id, title, count }: { id: string; title: string; count?
       <h2 id={id} className="font-heading text-base font-semibold">
         {title}
       </h2>
-      {count === undefined ? null : <span className="inline-grid h-5 min-w-5 place-items-center rounded-md bg-muted px-1.5 text-xs font-semibold text-muted-foreground tabular-nums">{count}</span>}
+      {count === undefined ? null : <span className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-muted px-1.5 text-xs font-medium text-muted-foreground tabular-nums">{count}</span>}
     </header>
   );
 }
@@ -213,6 +214,7 @@ export function OverviewScreen(): ReactNode {
         }
         actions={features.cards ? <RefreshCards /> : undefined}
       />
+      <EnvironmentStrip />
       <NowCard />
       <QuickCapture />
       <div className="grid items-start gap-6 lg:grid-cols-2">

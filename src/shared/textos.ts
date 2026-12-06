@@ -180,6 +180,16 @@ export const t = {
 
   overview: {
     title: 'Hoje',
+    /** A faixa de ambientes no alto da tela Hoje: um ponto e uma linha por ambiente. */
+    strip: {
+      label: 'Ambientes agora',
+      failed: 'Pipeline falhou',
+      blocked: 'Subida segurada pela revisão',
+      scheduled: (when: string) => `Subida marcada ${when}`,
+      moving: (count: number) => plural(count, '1 tarefa subindo', `${count} tarefas subindo`),
+      live: (count: number) => plural(count, '1 tarefa no ar', `${count} tarefas no ar`),
+      nothing: 'Nada no ar',
+    },
     overLimit: (limit: number) => `Acima do seu limite de ${limit}`,
     attention: {
       title: 'Precisa de você',

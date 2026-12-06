@@ -61,21 +61,14 @@ const SETUP: Place[] = [
 function Brand(): ReactNode {
   return (
     <span className="inline-flex items-center gap-2.5">
-      <svg aria-hidden viewBox="0 0 64 64" className="size-7">
-        <defs>
-          <linearGradient id="brand-bg" x1="10" y1="2" x2="54" y2="62" gradientUnits="userSpaceOnUse">
-            <stop offset="0" stopColor="#3D8BFD" />
-            <stop offset="0.5" stopColor="#195AB4" />
-            <stop offset="1" stopColor="#0A2557" />
-          </linearGradient>
-        </defs>
-        <rect width="64" height="64" rx="15" fill="url(#brand-bg)" />
-        <rect x="14" y="15" width="7.5" height="34" rx="3.75" fill="#FFFFFF" />
-        <rect x="42.5" y="15" width="7.5" height="34" rx="3.75" fill="#FFFFFF" />
-        <path d="M17.75 40 L46.25 25" stroke="#FFFFFF" strokeWidth="4.5" strokeLinecap="round" />
-        <circle cx="32" cy="32.5" r="5" fill="#FFC857" stroke="#174FA0" strokeWidth="2.5" />
+      <svg aria-hidden viewBox="0 0 64 64" className="size-6">
+        <rect width="64" height="64" rx="15" className="fill-foreground" />
+        <rect x="14" y="15" width="7.5" height="34" rx="3.75" className="fill-background" />
+        <rect x="42.5" y="15" width="7.5" height="34" rx="3.75" className="fill-background" />
+        <path d="M17.75 40 L46.25 25" strokeWidth="4.5" strokeLinecap="round" className="stroke-background" />
+        <circle cx="32" cy="32.5" r="5" fill="#FFC857" strokeWidth="2.5" className="stroke-foreground" />
       </svg>
-      <span className="font-heading text-[1.1875rem] leading-none font-bold tracking-[-0.02em] text-foreground">{t.appName}</span>
+      <span className="font-heading text-base leading-none font-semibold tracking-[-0.02em] text-foreground">{t.appName}</span>
     </span>
   );
 }
@@ -144,6 +137,106 @@ function Places({ route, onNavigate }: { route: Route; onNavigate?: () => void }
       <Separator className="my-3 bg-sidebar-border" />
       <ul className="flex flex-col gap-0.5">{SETUP.map(link)}</ul>
     </>
+  );
+}
+
+/** Uma aba da faixa de lugares: o nome, um traço embaixo na aba aberta e o número de "Hoje". */
+function TabLink({ place, active, badge }: { place: Place; active: boolean; badge?: { count: number; label: string } }): ReactNode {
+  return (
+    <li>
+      <a
+        href={hrefFor({ screen: place.section })}
+        aria-current={active ? 'page' : undefined}
+        className={cx(
+          'relative flex h-10 items-center gap-2 rounded-md px-2.5 text-sm whitespace-nowrap',
+          active ? 'font-medium text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+        )}
+      >
+        {active ? <span aria-hidden className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-foreground" /> : null}
+        <span>{place.label}</span>
+        {badge && badge.count > 0 ? (
+          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-foreground px-1.5 text-xs font-medium text-background tabular-nums">
+            <span aria-hidden>{badge.count}</span>
+            <span className="sr-only">{badge.label}</span>
+          </span>
+        ) : null}
+      </a>
+    </li>
+  );
+}
+
+/** A faixa de abas da tela larga: o trabalho à esquerda, a configuração e as luzes das conexões à direita. */
+function Tabs({ route }: { route: Route }): ReactNode {
+  const { snapshot, features, now, systemId } = useApp();
+  const inSystem = useSystemFilter();
+  const current = sectionOf(route);
+  const requests = snapshot.inbox.filter((item) => item.systemId === undefined || inSystem(item.systemId)).length;
+  const urgent = useMemo(() => buildOverview(snapshot, now, systemId).attention.filter((item) => item.severity === 'danger').length, [snapshot, now, systemId]);
+  const tab = (place: Place): ReactNode => (
+    <TabLink
+      key={place.section}
+      place={place}
+      active={place.section === current}
+      badge={place.section === 'overview' ? { count: requests + urgent, label: t.nav.homeCount(requests, urgent) } : undefined}
+    />
+  );
+  return (
+    <div className="gutter flex items-center gap-4 overflow-x-auto border-b border-border bg-card">
+      <nav aria-label={t.nav.label} className="flex min-w-0 flex-1 items-center gap-4">
+        <ul className="flex items-center gap-0.5">{WORK.filter((place) => isScreenAvailable(place.section, features)).map(tab)}</ul>
+        <ul className="ml-auto flex items-center gap-0.5">{SETUP.map(tab)}</ul>
+      </nav>
+      <ConnectionDots />
+    </div>
+  );
+}
+
+/** As conexões como pontos, ao lado das abas: verde ligada, vermelho com problema. O nome fica na dica e no leitor de tela. */
+function ConnectionDots(): ReactNode {
+  const { snapshot } = useApp();
+  const aiConnected = snapshot.connections.some((connection) => (connection.id === 'copilot' || connection.id === 'bedrock') && connection.status === 'connected');
+  const lights = snapshot.connections.filter(
+    (connection) =>
+      connection.status !== 'unavailable' &&
+      (connection.id === 'azure' ||
+        connection.id === 'calendar' ||
+        ((connection.id === 'copilot' || connection.id === 'bedrock') && !(aiConnected && connection.status !== 'connected' && connection.status !== 'attention'))),
+  );
+  if (lights.length === 0) {
+    // Sem nada para conectar ainda, pontos apagados só iam preocupar; melhor dizer o que é verdade.
+    return (
+      <a href={hrefFor({ screen: 'connections' })} className="flex h-8 shrink-0 items-center gap-2 rounded-md px-2.5 text-caption whitespace-nowrap text-muted-foreground hover:bg-muted hover:text-foreground">
+        <HardDrive aria-hidden className="size-4 shrink-0" />
+        <span>{t.local.keptHere}</span>
+      </a>
+    );
+  }
+  const label = lights.map((connection) => `${t.connections.name[connection.id]}: ${t.connections.status[connection.status].toLowerCase()}`).join(' · ');
+  return (
+    <Tooltip label={label}>
+      <a
+        href={hrefFor({ screen: 'connections' })}
+        aria-label={label}
+        className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border px-2.5 hover:border-border-strong"
+      >
+        {lights.map((connection) => (
+          <span
+            key={connection.id}
+            aria-hidden
+            className={cx(
+              'size-2 rounded-full',
+              connection.status === 'connected'
+                ? 'bg-success'
+                : connection.status === 'attention'
+                  ? 'bg-destructive'
+                  : connection.status === 'connecting'
+                    ? 'bg-warning'
+                    : 'border border-border-strong',
+            )}
+          />
+        ))}
+      </a>
+    </Tooltip>
   );
 }
 
@@ -266,7 +359,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
   );
 
   return (
-    <header className={cx('gutter flex h-16 shrink-0 items-center gap-3 border-b border-border bg-card', ownTitleBar && 'window-drag pr-0')}>
+    <header className={cx('gutter flex h-14 shrink-0 items-center gap-3 bg-card', !isWide && 'border-b border-border', ownTitleBar && 'window-drag pr-0')}>
       {/* O landmark de navegação fica na página, com o botão Menu, para que um
           leitor de tela possa pular para ele; os lugares em si abrem numa gaveta. */}
       {isWide ? null : (
@@ -300,10 +393,24 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
                   }}
                 />
               </nav>
+              <div className="px-3 pb-4">
+                <ConnectionLights />
+              </div>
             </SheetContent>
           </Sheet>
         </nav>
       )}
+
+      {isWide ? (
+        <a href={hrefFor({ screen: 'overview' })} className="inline-flex shrink-0" aria-label={t.appName}>
+          <Brand />
+        </a>
+      ) : null}
+      {isWide && snapshot.systems.length > 0 ? (
+        <span aria-hidden className="text-border-strong">
+          /
+        </span>
+      ) : null}
 
       {/* Sem sistemas cadastrados, não há entre o que escolher. */}
       {snapshot.systems.length === 0 ? null : (
@@ -366,7 +473,6 @@ function Corner(): ReactNode {
 }
 
 export function Shell({ route, children }: { route: Route; children: ReactNode }): ReactNode {
-  const ownTitleBar = hasOwnTitleBar();
   const { api, open, overlay, snapshot } = useApp();
   const talk = useTalk();
   const isWide = useMediaQuery('(min-width: 64rem)');
@@ -441,34 +547,16 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   }, [open, talk, captureShortcut, talkShortcut]);
 
   return (
-    <div className={cx('grid h-full', isWide && 'grid-cols-[16rem_minmax(0,1fr)]')}>
-      {isWide ? (
-        <aside className="flex min-h-0 flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
-          <div className={cx('flex h-16 shrink-0 items-center border-b border-sidebar-border px-6', ownTitleBar && 'window-drag')}>
-            <a href={hrefFor({ screen: 'overview' })} className="inline-flex">
-              <Brand />
-            </a>
-          </div>
-          <nav aria-label={t.nav.label} className="flex-1 px-3 py-4">
-            <Places route={route} />
-          </nav>
-          <div className="flex flex-col gap-3 px-3 pb-4">
-            <SampleNotice />
-            <ConnectionLights />
-          </div>
-        </aside>
-      ) : null}
-
-      <div className="flex min-h-0 min-w-0 flex-col">
-        <TopBar route={route} isWide={isWide} />
-        <main data-screen-scroller className="gutter relative min-h-0 flex-1 overflow-y-auto pt-7 pb-16">
-          <div className="mx-auto flex max-w-[70rem] flex-col gap-6">
-            {isWide ? null : <SampleNotice />}
-            <Problems />
-            {children}
-          </div>
-        </main>
-      </div>
+    <div className="flex h-full flex-col">
+      <TopBar route={route} isWide={isWide} />
+      {isWide ? <Tabs route={route} /> : null}
+      <main data-screen-scroller className="gutter relative min-h-0 flex-1 overflow-y-auto pt-8 pb-16">
+        <div className="mx-auto flex max-w-[75rem] flex-col gap-6">
+          <SampleNotice />
+          <Problems />
+          {children}
+        </div>
+      </main>
 
       <Corner />
     </div>

@@ -1,4 +1,4 @@
-import "@fontsource-variable/inter";
+import "@fontsource-variable/geist";
 import "./styles/app.css";
 import {
   StrictMode,
