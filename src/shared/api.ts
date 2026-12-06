@@ -129,6 +129,14 @@ export interface StartTaskInput {
   branch: string;
 }
 
+/** O que "Começar" fez nos repositórios: onde a branch ficou esperando o checkout, e o que abriu. */
+export interface StartTaskResult {
+  /** Repositórios com arquivos mudados: a branch foi criada, e o checkout fica para a pessoa. */
+  keptChanges: string[];
+  /** O que abriu: o VS Code, a pasta, ou nada (sem repositórios, ou no exemplo). */
+  editor: 'vscode' | 'folder' | 'none';
+}
+
 /** O que "Clonar" fez: os nomes clonados, e os que não deram, com o motivo. */
 export interface ClonedRepositories {
   cloned: string[];
@@ -251,7 +259,9 @@ export interface HarnessApi {
   /** Move uma tarefa à mão, para quando nada está conectado para dizer onde ela está. */
   moveTask(taskId: string, stage: TaskStage): Promise<void>;
   /** Cria a branch da tarefa em cada repositório e a pasta dela no computador. */
-  startTask(input: StartTaskInput): Promise<void>;
+  startTask(input: StartTaskInput): Promise<StartTaskResult>;
+  /** Abre os repositórios da tarefa no editor. */
+  openTaskInEditor(taskId: string): Promise<StartTaskResult['editor']>;
   /** Guarda onde a pessoa parou, para a tarefa poder ser retomada depois. */
   saveStoppedNote(taskId: string, note: string): Promise<void>;
 
@@ -266,6 +276,10 @@ export interface HarnessApi {
   /** "Desfazer" depois que o card se moveu sozinho: ele volta, e a tarefa deixa de ser aquela em que a pessoa está. */
   undoCardMove(taskId: string): Promise<void>;
   requestReview(taskId: string): Promise<void>;
+  /** "Enviar alterações": os commits da branch da tarefa vão para o servidor. Devolve, por repositório, os arquivos que ficaram sem commit. */
+  sendTaskChanges(taskId: string): Promise<Array<{ repository: string; uncommitted: number }>>;
+  /** "Reverter a Subida": abre, em cada repositório, um pull request para produção que desfaz o que ela levou, e sobe quando ele entrar. */
+  rollbackRelease(releaseId: string): Promise<void>;
   promote(input: PromoteInput): Promise<void>;
   /** A revisão da IA segurou o pull request de uma subida: a pessoa manda subir mesmo assim, e ele junta sozinho. */
   promoteAnyway(taskId: string, environment: EnvironmentId): Promise<void>;

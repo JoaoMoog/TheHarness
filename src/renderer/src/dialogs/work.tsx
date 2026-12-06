@@ -2,10 +2,10 @@ import { FolderOpen, GitBranch, SquareKanban } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { RepositoryDef, Task } from '@shared/domain';
-import { isValidBranchName, taskBranchName, taskFolderPath } from '@shared/rules/naming';
+import { isValidBranchName, startBaseOf, taskBranchName } from '@shared/rules/naming';
 import { taskRoute } from '@shared/routes';
 import { Button, CancelButton, Code, Field, Modal, TextInput, ToneIcon, closeDialogThen, cx } from '@/components/kit';
-import { useApp } from '@/lib/app';
+import { notifyStarted, useApp } from '@/lib/app';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -30,7 +30,7 @@ function StartForm({
 
   const doing = snapshot.tasks.filter((candidate) => candidate.stage === 'doing').length;
   const limit = snapshot.settings.maxTasksInProgress;
-  const folder = taskFolderPath(snapshot.settings.tasksFolder, task.cardId, task.title);
+  const [busy, setBusy] = useState(false);
   const chosen = repositories.filter((repository) => selected.includes(repository.id));
   const names = new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(chosen.map((repository) => repository.name));
 
@@ -42,14 +42,21 @@ function StartForm({
     event.preventDefault();
     if (chosen.length === 0) return;
     const form = event.currentTarget;
-    await api.startTask({ taskId: task.id, repositoryIds: chosen.map((repository) => repository.id), branch: branch.trim() });
-    await api.focusTask(task.id);
-    notify(t.start.started);
-    closeDialogThen(form, () => navigate(taskRoute(task)));
+    setBusy(true);
+    try {
+      const result = await api.startTask({ taskId: task.id, repositoryIds: chosen.map((repository) => repository.id), branch: branch.trim() });
+      await api.focusTask(task.id);
+      notifyStarted(notify, result);
+      closeDialogThen(form, () => navigate(taskRoute(task)));
+    } catch {
+      notify(t.start.failed);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <form id={formId} onSubmit={submit} className="flex flex-col gap-6">
+    <form id={formId} onSubmit={submit} className="flex flex-col gap-6" aria-busy={busy || undefined}>
       <p>
         <span className="font-semibold">{task.title}</span>{' '}
         {task.cardId === undefined ? null : <span className="text-sm text-muted-foreground">{t.common.card(task.cardId)}</span>}
@@ -85,7 +92,7 @@ function StartForm({
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className="font-medium">{repository.name}</span>
                   <span className="text-caption text-muted-foreground">
-                    {t.start.basedOn(repository.baseBranch)} · <Code>{repository.localPath}</Code>
+                    {t.start.basedOn(startBaseOf(repository))} · <Code>{repository.localPath}</Code>
                   </span>
                 </span>
               </label>
@@ -129,7 +136,7 @@ function StartForm({
           <li className="flex items-start gap-2.5">
             <FolderOpen aria-hidden className="mt-1 size-4 shrink-0 text-muted-foreground" />
             <span>
-              {t.start.createsFolder} <Code>{folder}</Code> {t.start.opensEditor}
+              {chosen.length === 0 ? `${t.start.opensEditor}.` : t.start.opensEditorIn(names)}
             </span>
           </li>
           <li className="flex items-start gap-2.5">
@@ -147,7 +154,8 @@ export function StartDialog({ taskId }: { taskId: string }): ReactNode {
   const formId = useId();
   const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
   const system = snapshot.systems.find((candidate) => candidate.id === task?.systemId);
-  const repositories = snapshot.repositories.filter((repository) => system?.repositoryIds.includes(repository.id));
+  // Só os que estão neste computador: é neles que a branch nasce.
+  const repositories = snapshot.repositories.filter((repository) => system?.repositoryIds.includes(repository.id) && repository.localPath);
   // Com um único repositório não há o que escolher; senão, os que a IA disse para mudar já vêm marcados.
   const [selected, setSelected] = useState<string[]>(() => {
     if (repositories.length === 1) return repositories.map((repository) => repository.id);

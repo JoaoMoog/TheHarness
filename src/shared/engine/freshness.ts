@@ -21,9 +21,11 @@ export interface FreshnessHost {
   everyMs?: number;
 }
 
-export type FreshnessActions = Pick<HarnessApi, 'updateTaskBranch'> & {
+export type FreshnessActions = Pick<HarnessApi, 'updateTaskBranch' | 'sendTaskChanges'> & {
   /** Confere as branches, se já deu o tempo (ou sempre, com `force`). */
   tick(force?: boolean): Promise<void>;
+  /** Conta o trabalho de cada tarefa em andamento, só neste computador: arquivos mudados e o que falta enviar. */
+  trackWork(): Promise<void>;
 };
 
 const EVERY_MS = 15 * 60_000;
@@ -74,7 +76,44 @@ export function freshnessActions(host: FreshnessHost): FreshnessActions {
     for (const task of doing) await checkTask(task.id);
   }
 
+  async function trackWork(): Promise<void> {
+    const work = services.repos?.branchWork?.bind(services.repos);
+    if (!work) return;
+    for (const task of read().tasks.filter((candidate) => candidate.stage === 'doing' && candidate.repositories.length > 0)) {
+      for (const { entry, repository, base } of placesOf(read(), task)) {
+        try {
+          const found = await work({ path: repository.localPath, branch: entry.branch, base });
+          if (found.changedFiles === entry.changedFiles && found.unsent === entry.unsentChanges) continue;
+          write(
+            changeTask(read(), task.id, (current) => ({
+              ...current,
+              repositories: current.repositories.map((each) =>
+                each.repositoryId === repository.id ? { ...each, changedFiles: found.changedFiles, unsentChanges: found.unsent } : each,
+              ),
+            })),
+          );
+        } catch {
+          // Um clone que sumiu ou um Git que falhou: fica o que se sabia.
+        }
+      }
+    }
+  }
+
   return {
+    trackWork,
+    async sendTaskChanges(taskId) {
+      const push = services.repos?.pushBranch?.bind(services.repos);
+      if (!push) throw new NotAvailableError('sendTaskChanges');
+      const task = read().tasks.find((candidate) => candidate.id === taskId);
+      if (!task) throw new Error(`Unknown task "${taskId}".`);
+      const results: Array<{ repository: string; uncommitted: number }> = [];
+      for (const { entry, repository } of placesOf(read(), task)) {
+        const { uncommitted } = await push({ path: repository.localPath, branch: entry.branch });
+        results.push({ repository: repository.name, uncommitted });
+      }
+      await trackWork();
+      return results;
+    },
     async tick(force = false) {
       if (checking) return checking;
       if (!services.repos?.branchFreshness) return;
