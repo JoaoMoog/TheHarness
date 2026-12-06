@@ -269,7 +269,7 @@ export interface Focus {
  */
 export interface CardSync {
   /** Uma mudança de estado por fazer. `state` fica ausente ao começar: vale o estado "em andamento" do próprio card. */
-  move?: { why: 'start' | 'done' | 'undo'; from: string; state?: string; at: string };
+  move?: { why: 'start' | 'done' | 'undo' | 'homologation'; from: string; state?: string; at: string };
   /** O último estado que o app definiu sozinho, para o "Desfazer" voltar atrás enquanto o card ainda estiver lá. */
   moved?: { from: string; to: string; at: string };
   /** "Onde parei" como comentários no card: um por dia, só dos últimos dias. */

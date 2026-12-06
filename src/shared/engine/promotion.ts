@@ -10,6 +10,7 @@ import { guessEnvironmentBranches, guessStage, stageForEnvironment, stagesSkippe
 import { reviewComment, reviewHolds, reviewModeOf } from '../rules/pr-review';
 import type { ReviewMode } from '../rules/pr-review';
 import { variableValue } from '../rules/variables';
+import { withBoard } from '../state/board';
 import { changeTask } from '../state/connected';
 import * as change from '../state/transitions';
 import type { ChangeContext } from '../state/transitions';
@@ -209,6 +210,22 @@ export function promotionActions(host: PromotionHost): PromotionActions {
     } catch {
       return plain;
     }
+  }
+
+  /**
+   * Marca o card da tarefa para andar; quem envia é o quadro, uma vez, só se o
+   * card ainda estiver como foi lido. Um card que já passou dali fica onde está.
+   */
+  function cardTo(taskId: string, why: 'homologation'): void {
+    const snapshot = read();
+    if (!snapshot.features.cardsMove) return;
+    write(
+      changeTask(snapshot, taskId, (task) => {
+        const category = task.card?.category;
+        if (!task.card || task.board?.move || category === 'resolved' || category === 'completed') return task;
+        return withBoard(task, (board) => ({ ...board, move: { why, from: task.card?.state ?? '', at: host.context().now } }));
+      }),
+    );
   }
 
   /* ------------------------------------------------- a revisão da IA */
@@ -625,6 +642,8 @@ export function promotionActions(host: PromotionHost): PromotionActions {
               setPromotion(task.id, environment, { status: 'not-started', pullRequests: prs, problem: t.promotionWork.abandoned }, t.promotionWork.history.abandoned(where));
             } else if (prs.length > 0 && prs.every((pr) => pr.done)) {
               setPromotion(task.id, environment, { pullRequests: prs }, t.promotionWork.history.merged(where));
+              // Juntado em desenvolvimento: o card vai para homologação sozinho (quando o tipo dele tem essa coluna).
+              if (environment === 'dev') cardTo(task.id, 'homologation');
               await startPipelines(task.id, environment);
             } else if (prs.some((pr, index) => pr.done !== promotion.pullRequests?.[index]?.done)) {
               setPromotion(task.id, environment, { pullRequests: prs });
