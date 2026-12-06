@@ -37,6 +37,8 @@ const LISTED_METHODS = [
   'requestReview',
   'sendTaskChanges',
   'rollbackRelease',
+  'completeCard',
+  'askCardAuthor',
   'promote',
   'sendTestScript',
   'recordClientValidation',

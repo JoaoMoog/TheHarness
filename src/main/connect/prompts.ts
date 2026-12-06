@@ -106,6 +106,8 @@ export const PREVALIDATION_SCHEMA = {
       },
     },
     usedNoteIds: { type: 'array', items: { type: 'string' } },
+    suggestedAcceptance: { type: 'array', items: { type: 'string' } },
+    testSteps: { type: 'array', items: { type: 'string' } },
     remember: {
       type: 'array',
       items: {
@@ -121,7 +123,7 @@ export const PREVALIDATION_SCHEMA = {
       },
     },
   },
-  required: ['understanding', 'size', 'sizeWhy', 'confidence', 'findings', 'usedNoteIds', 'remember'],
+  required: ['understanding', 'size', 'sizeWhy', 'confidence', 'findings', 'usedNoteIds', 'suggestedAcceptance', 'testSteps', 'remember'],
   additionalProperties: false,
 } as const;
 
@@ -164,6 +166,7 @@ export function prevalidationPrompt(input: PrevalidationInput): string {
     '- "size": small, medium ou large, e "sizeWhy" com o porquê em uma frase.',
     '- "confidence": low, medium ou high.',
     '- "usedNoteIds": os ids (entre colchetes) das notas da memória que você usou.',
+    '- "suggestedAcceptance" e "testSteps": só se o pedido for vago (sem critérios de aceite, ou com critérios que não dizem como saber que está pronto). Então escreva de 3 a 6 critérios de aceite verificáveis, como quem pediu os escreveria, e de 3 a 8 passos para testar, na ordem, com o resultado esperado. Use o que o código mostra (telas, campos, regras), mas sem nomes de classes ou arquivos. O que só quem pediu sabe vira uma dúvida em "questions". Se o pedido já estiver bem escrito, listas vazias.',
     input.remember
       ? '- "remember": até 3 coisas que você descobriu lendo o código e que vão ajudar em pedidos futuros deste sistema, mas que não são óbvias: onde fica algo difícil de achar, uma regra espalhada em vários lugares, uma armadilha. Cada uma com "kind" ("where", "how-it-works", "how-to" ou "careful"), "text" (uma frase curta), e "repository" e "path" quando for sobre um arquivo ou pasta. Não repita o que o pedido diz nem o que o nome do arquivo já mostra. Se não houver, lista vazia.'
       : '- "remember": lista vazia.',

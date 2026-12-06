@@ -19,6 +19,7 @@ import { promotionActions } from './promotion';
 import { releaseActions } from './release';
 import { healthActions } from './health';
 import { boardActions } from './board';
+import { cardWritingActions } from './card-writing';
 import { cardActions } from './cards';
 import { reviewRequestActions } from './review-requests';
 import { freshnessActions } from './freshness';
@@ -321,6 +322,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const board = boardActions({ read: () => snapshot, write: update, context, services, kept: () => saving });
   /** O que estiver esperando por um card vai agora; o que não puder espera a próxima vez. */
   const sendToCards = (): void => void board.send();
+  const cardWriting = cardWritingActions({ read: () => snapshot, write: update, context, services });
   // A Conversa: as perguntas do dia, as respostas entendidas, cada mudança com "Desfazer".
   const conversation = conversationActions({
     read: () => snapshot,
@@ -401,6 +403,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     undoCardMove: board.undoCardMove,
     requestReview: codeReview.requestReview,
     rollbackRelease: release.rollbackRelease,
+    completeCard: cardWriting.completeCard,
+    askCardAuthor: cardWriting.askCardAuthor,
     async promote(input) {
       await promotion.promote(input);
       void promotion.tick().catch(() => undefined);

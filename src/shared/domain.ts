@@ -635,6 +635,18 @@ export interface Prevalidation {
   problem?: PrevalidationProblem;
   /** Começada pelo Automático; os créditos dela contam no limite do dia. */
   automatic?: boolean;
+  /** Um card vago: os critérios de aceite e os passos de teste que a IA sugere. Ausente quando o card já estava bem escrito. */
+  cardDraft?: CardDraft;
+}
+
+/** "Card bem escrito": o que a IA sugere para um card vago, e o que a pessoa já fez com isso. */
+export interface CardDraft {
+  acceptance: string[];
+  testSteps: string[];
+  /** Quando os critérios e os passos foram para a tarefa (e para o card, quando ela tem um). */
+  appliedAt?: string;
+  /** Quando as dúvidas foram perguntadas a quem pediu, num comentário no card. */
+  askedAt?: string;
 }
 
 /* ------------------------------------------------- agentes de uma tarefa */
