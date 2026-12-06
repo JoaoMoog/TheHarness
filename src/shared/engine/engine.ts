@@ -22,6 +22,8 @@ import { boardActions } from './board';
 import { cardActions } from './cards';
 import { reviewRequestActions } from './review-requests';
 import { freshnessActions } from './freshness';
+import { startActions } from './start';
+import { codeReviewActions } from './code-review';
 import { connectedActions } from './connected';
 import { localAiActions, localAiRound } from './local-ai';
 import { voiceActions } from './voice';
@@ -269,10 +271,14 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const reviewRequests = reviewRequestActions({ read: () => snapshot, write: update, context, services });
   // A branch de cada tarefa em andamento comparada com a de desenvolvimento.
   const freshness = freshnessActions({ read: () => snapshot, write: update, context, services });
+  const start = startActions({ read: () => snapshot, write: update, context, services });
+  const codeReview = codeReviewActions({ read: () => snapshot, write: update, context, services });
   let pipelinesFoundAt = 0;
   const azureConnected = (): boolean => snapshot.connections.some((connection) => connection.id === 'azure' && connection.status === 'connected');
   /** Uma conferida: as pipelines (de vez em quando), as subidas agendadas, os pull requests e as execuções. */
   const checkPromotions = async (): Promise<void> => {
+    // O trabalho em cada branch é contado só neste computador: não depende do Azure.
+    await freshness.trackWork().catch(() => undefined);
     // A saúde de produção só precisa da AWS: segue olhando mesmo com o Azure fora.
     if (!azureConnected()) {
       await health.tick().catch(() => undefined);
@@ -286,6 +292,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     await release.tick().catch(() => undefined);
     await health.tick().catch(() => undefined);
     await reviewRequests.refresh().catch(() => undefined);
+    // O que as subidas marcaram nos cards (juntado em dev, em produção) vai para o Azure.
+    await board.send();
     await freshness.tick().catch(() => undefined);
   };
   const promotionTimer = services.azure ? setInterval(() => void checkPromotions(), PROMOTIONS_EVERY_MS) : undefined;
@@ -378,10 +386,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     async moveTask(taskId, stage) {
       update(change.moveTask(snapshot, taskId, stage, context()));
     },
-    async startTask(input) {
-      // Sem a conexão das pastas não há branches para criar: começar é dizer "estou nela".
-      update(change.startTask(snapshot, { ...input, repositoryIds: [] }, context()));
-    },
+    startTask: start.startTask,
+    openTaskInEditor: start.openTaskInEditor,
     async saveStoppedNote(taskId, note) {
       update(change.saveStoppedNote(snapshot, taskId, note, context()));
       sendToCards();
@@ -393,7 +399,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     previewConclude: board.previewConclude,
     concludeTask: board.concludeTask,
     undoCardMove: board.undoCardMove,
-    requestReview: refuse('requestReview'),
+    requestReview: codeReview.requestReview,
     async promote(input) {
       await promotion.promote(input);
       void promotion.tick().catch(() => undefined);
@@ -425,6 +431,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     startFix: agents.startFix,
     reviewWithAi: reviewRequests.reviewWithAi,
     updateTaskBranch: freshness.updateTaskBranch,
+    sendTaskChanges: freshness.sendTaskChanges,
     stopAgentWork: agents.stopAgentWork,
     makeTask: automatic.makeTask,
     undoTask: automatic.undoTask,

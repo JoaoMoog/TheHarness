@@ -491,10 +491,8 @@ function GeneralSettings(): ReactNode {
   const { api, snapshot, features } = useApp();
   const [theme, setTheme] = useThemeChoice();
   const settings = snapshot.settings;
-  const [folder, setFolder] = useState(settings.tasksFolder);
   const startupId = useId();
   const limitId = useId();
-  const folderId = useId();
 
   const save = (patch: Partial<Settings>): void => void api.saveSettings(patch);
 
@@ -548,18 +546,6 @@ function GeneralSettings(): ReactNode {
           </div>
         </Row>
 
-        {features.branches ? (
-          <Row title={t.settings.folder} hint={t.settings.folderHint} titleId={folderId}>
-            <TextInput
-              id="tasks-folder"
-              aria-labelledby={folderId}
-              className="w-64 font-mono text-caption"
-              value={folder}
-              onChange={(event) => setFolder(event.target.value)}
-              onBlur={() => folder !== settings.tasksFolder && save({ tasksFolder: folder })}
-            />
-          </Row>
-        ) : null}
       </Panel>
 
       <Panel className="flex max-w-3xl flex-col gap-1 p-5">

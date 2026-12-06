@@ -117,6 +117,7 @@ describe('a Subida para produção', () => {
     const build = vi.spyOn(services.repos!, 'buildRelease');
     const created = vi.spyOn(services.azure!, 'createPullRequest');
     const run = vi.spyOn(services.azure!, 'runPipeline');
+    const comment = vi.spyOn(services.azure!, 'saveComment');
     const app = host(services);
     await app.promotion.findPipelines();
     await expect(app.actions.createRelease({ taskIds: ['t-4521'] })).rejects.toThrow(/needs-consent/);
@@ -146,6 +147,13 @@ describe('a Subida para produção', () => {
     expect(app.release().status).toBe('live');
     expect(app.task()).toMatchObject({ stage: 'done', promotions: { prod: { status: 'live' } } });
     expect(nextAction(app.task())).toEqual({ kind: 'none' });
+    // Em produção: o card vai para resolvido, e a evidência (a Subida, o pull request e os commits) vira comentário nele.
+    expect(app.task().board?.move).toMatchObject({ why: 'done' });
+    const evidence = comment.mock.calls.find((call) => call[3].includes('Em produção'));
+    expect(evidence?.[2]).toBe(4521);
+    expect(evidence?.[3]).toContain('release/2026-11-25-0930');
+    expect(evidence?.[3]).toContain('pullrequest/');
+    expect(app.task().history[0]?.text).toBe('A evidência de produção foi para o card.');
   });
 
   it('agendada pelo app (sem o agendador): monta já, abre o pull request sem juntar sozinho e só libera na hora marcada', async () => {

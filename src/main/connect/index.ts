@@ -25,6 +25,7 @@ import { createCloudWatchService } from './cloudwatch';
 import { createCopilotService } from './copilot';
 import type { CopilotService } from './copilot';
 import { createHttp } from './http';
+import { openInEditor } from './editor';
 import { createM365Service } from './m365';
 import { maskUrl, note } from './journal';
 import { downloadMotor, motorHere } from './motor';
@@ -300,6 +301,8 @@ export function createServices(secrets: Secrets | null): Services {
       authorization: (signal) => azure.gitAuthorization(signal),
       proxy: () => secrets?.get('HTTPS_PROXY'),
       worktrees: join(dataDir(), 'correcoes'),
+      // Nos testes do app, nada abre de verdade.
+      openEditor: async (paths) => (process.env['HARNESS_TEST'] === '1' ? 'folder' : openInEditor(paths, (path) => shell.openPath(path))),
     }),
     calendar: createM365Service({
       fetch: fetchHere,

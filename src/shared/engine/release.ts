@@ -3,10 +3,11 @@ import type { Pipeline, PipelineRun, Promotion, Release, ReleaseBranch, ReleaseC
 import type { SchedulerPlan } from '../rules/scheduler';
 import { SCHEDULER_MAX_DAYS, delayMinutes, encodePlan, schedulerOutcome } from '../rules/scheduler';
 import { dayInZone, freezeReason } from '../rules/freeze';
-import { projectOfCard } from '../rules/cards';
+import { projectOfCard, releaseEvidenceText } from '../rules/cards';
 import { stageForEnvironment, stagesToSkipFor } from '../rules/pipeline';
 import { RELEASE_CANCELABLE, RELEASE_GRACE_MS, RELEASE_RESCHEDULABLE, consentCommentText, releaseCandidates, releaseName } from '../rules/release';
 import { variableValue } from '../rules/variables';
+import { withBoard } from '../state/board';
 import { changeTask } from '../state/connected';
 import type { ChangeContext } from '../state/transitions';
 import { t } from '../textos';
@@ -519,13 +520,56 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
             if (live) {
               setProd(live, { status: 'live', problem: undefined }, t.promotionWork.history.live(t.environment.prod));
               let next = read();
-              for (const taskId of live.taskIds) next = changeTask(next, taskId, (task) => ({ ...task, stage: 'done' }));
+              const moves = next.features.cardsMove;
+              for (const taskId of live.taskIds) {
+                next = changeTask(next, taskId, (task) => {
+                  const done: typeof task = { ...task, stage: 'done' };
+                  // Em produção: o card vai para resolvido sozinho, como se a pessoa tivesse concluído.
+                  const category = task.card?.category;
+                  return moves && task.card && !task.board?.move && category !== 'resolved' && category !== 'completed'
+                    ? withBoard(done, (board) => ({ ...board, move: { why: 'done', from: task.card?.state ?? '', at: host.context().now } }))
+                    : done;
+                });
+              }
               write(next);
+              await postEvidence(live);
             }
           }
         }
       } catch {
         // Uma conferida que não deu (rede, Azure fora) espera a próxima.
+      }
+    }
+  }
+
+  /** A evidência de que cada tarefa chegou em produção, como comentário no card dela. Um que não der fica no histórico. */
+  async function postEvidence(release: Release): Promise<void> {
+    const azure = services.azure;
+    const org = orgOf();
+    if (!azure || !org) return;
+    for (const taskId of release.taskIds) {
+      const task = read().tasks.find((candidate) => candidate.id === taskId);
+      const project = task?.card ? projectOfCard(task.card.url) : undefined;
+      if (!task || !project || task.cardId === undefined) continue;
+      const text = releaseEvidenceText(
+        {
+          release: release.name,
+          at: host.context().now,
+          pullRequests: release.branches.flatMap((branch) =>
+            branch.pullRequest && branch.picked.some((entry) => entry.taskId === taskId)
+              ? [{ repository: branch.repository, url: branch.pullRequest.url, ...(branch.pullRequest.mergeCommit ? { commit: branch.pullRequest.mergeCommit } : {}) }]
+              : [],
+          ),
+          commits: release.branches.flatMap((branch) => branch.picked.filter((entry) => entry.taskId === taskId).flatMap((entry) => entry.commits.map((commit) => commit.sha))),
+          ...(task.consent ? { consent: { by: task.consent.by, kind: task.consent.kind } } : {}),
+        },
+        t.releaseWork.evidence,
+      );
+      try {
+        await azure.saveComment(org, project, task.cardId, text);
+        write(changeTask(read(), taskId, (current) => ({ ...current, history: [{ at: host.context().now, text: t.releaseWork.history.evidence }, ...current.history] })));
+      } catch {
+        write(changeTask(read(), taskId, (current) => ({ ...current, history: [{ at: host.context().now, text: t.releaseWork.history.evidenceFailed }, ...current.history] })));
       }
     }
   }
