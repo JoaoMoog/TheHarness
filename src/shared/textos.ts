@@ -208,6 +208,7 @@ export const t = {
       reproductionUnclear: 'A IA não conseguiu dizer se o cenário acontece',
       aiReview: (environment: string, blocking: boolean) =>
         blocking ? `A revisão da IA segurou a subida para ${environment}` : `A revisão da IA pediu atenção na subida para ${environment}`,
+      homologationReady: 'No ar em Desenvolvimento, build verde: pronta para subir para Homologação',
       branchBehind: (repository: string, base: string, behind: number, conflicts: number) =>
         conflicts > 0
           ? `${repository}: juntar com a ${base} vai dar conflito em ${plural(conflicts, '1 arquivo', `${conflicts} arquivos`)}`
@@ -1723,6 +1724,7 @@ export const t = {
       pipelineStarted: (environment: string) => `A pipeline começou a subir para ${environment}.`,
       pipelineFailed: (environment: string) => `A pipeline para ${environment} falhou.`,
       live: (environment: string) => `No ar em ${environment}.`,
+      autoHomologation: 'O build de Desenvolvimento passou: subindo para Homologação sozinho (HML_AUTOMATICO=fazer).',
       failed: (environment: string) => `Não deu para abrir o pull request para ${environment}.`,
       abandoned: (environment: string) => `O pull request para ${environment} foi abandonado.`,
       clientApproved: 'O cliente aprovou em homologação.',

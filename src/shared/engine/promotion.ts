@@ -2,6 +2,7 @@ import type { HarnessApi, PromoteInput, Snapshot } from '../api';
 import type { EnvironmentId, FixProblem, Pipeline, PipelineRun, PipelineStage, Promotion, PromotionReview, RepositoryDef, Task } from '../domain';
 import { modelFor } from '../rules/ai-provider';
 import { fixTitle } from '../rules/agents';
+import { autoPromoteModeOf, readyForHomologation } from '../rules/auto-promote';
 import { readFailureAnswer } from '../rules/build-failure';
 import { SUGGESTED_REVIEWERS, plainPullRequestText, readPullRequestText } from '../rules/pr-text';
 import type { PullRequestText } from '../rules/pr-text';
@@ -654,6 +655,12 @@ export function promotionActions(host: PromotionHost): PromotionActions {
               setPromotion(task.id, environment, { status: 'pipeline-failed' }, t.promotionWork.history.pipelineFailed(where));
             } else if (runs.length > 0 && runs.every((run) => run?.status === 'succeeded')) {
               setPromotion(task.id, environment, { status: 'live', problem: undefined }, t.promotionWork.history.live(where));
+              // Verde em dev: com HML_AUTOMATICO=fazer, homologação começa sozinha; com "propor", a Hoje oferece.
+              const now = read().tasks.find((candidate) => candidate.id === task.id);
+              if (environment === 'dev' && now && readyForHomologation(now) && autoPromoteModeOf(read()) === 'fazer') {
+                setPromotion(task.id, 'hml', {}, t.promotionWork.history.autoHomologation);
+                await promoteNow(task.id, 'hml');
+              }
             }
           }
         } catch {
