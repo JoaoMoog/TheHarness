@@ -81,9 +81,9 @@ test('as telas principais abrem sem nada recusado, e eval, WebAssembly e workers
   // Os dois menores pedaços das letras (cirílico estendido), que o build embutia como endereços data:.
   const fonts = await window.evaluate(async () => {
     const load = async (family: string): Promise<number> => (await document.fonts.load(`16px "${family}"`, '\uA640')).length;
-    return { manrope: await load('Manrope Variable'), mono: await load('JetBrains Mono Variable') };
+    return { sans: await load('Geist Variable'), mono: await load('Geist Mono Variable') };
   });
-  expect(fonts).toEqual({ manrope: 1, mono: 1 });
+  expect(fonts).toEqual({ sans: 1, mono: 1 });
   expect(launched.refused()).toEqual([]);
 
   // O que o teste roda na própria página, as ferramentas do navegador deixam passar (eval inclusive): por
