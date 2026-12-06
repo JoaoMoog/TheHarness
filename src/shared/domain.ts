@@ -61,6 +61,30 @@ export const TASK_STAGE_ORDER: readonly TaskStage[] = [
 
 export type ReviewStatus = 'none' | 'approved' | 'outdated' | 'changes-requested';
 
+/** Os testes de um repositório da tarefa, rodados neste computador antes do pull request. */
+export interface TaskReviewTests {
+  repository: string;
+  status: 'passed' | 'failed' | 'not-run';
+  command?: string;
+  reason?: 'not-checked-out' | 'no-command' | 'timeout';
+  output?: string[];
+}
+
+/**
+ * A revisão antes do pull request: a IA lê o que a branch muda sobre a de
+ * desenvolvimento, e os testes rodam neste computador. Aprovada quando a IA
+ * não achou nada que segure e nenhum teste falhou.
+ */
+export interface TaskReview {
+  status: ReviewStatus;
+  at?: string;
+  summary?: string;
+  findings?: Array<{ severity: 'blocker' | 'warning' | 'suggestion'; text: string; repository?: string; path?: string; line?: number }>;
+  tests?: TaskReviewTests[];
+  credits?: number;
+  model?: string;
+}
+
 export type PromotionStatus =
   | 'not-started'
   | 'scheduled'
@@ -192,7 +216,7 @@ export interface Task {
   stoppedAt?: { note: string; at: string; cardHeld?: true };
   lastActivityAt: string;
   repositories: TaskRepository[];
-  review: { status: ReviewStatus; at?: string; summary?: string };
+  review: TaskReview;
   promotions: Record<EnvironmentId, Promotion>;
   clientValidation: ClientValidation;
   clientValidationSince?: string;

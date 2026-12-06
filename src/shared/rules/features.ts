@@ -119,6 +119,8 @@ export const IMPLEMENTED: Readonly<Record<FeatureId, boolean>> = {
   release: true,
   // mharness: "Começar" cria a branch da tarefa a partir da dev em cada repositório, faz o checkout e abre o VS Code.
   branches: true,
+  // mharness: "Revisar" antes do pull request: a IA lê a branch e os testes rodam neste computador.
+  review: true,
 };
 
 /** Os recursos que estão ligados, dadas as conexões e o que está implementado. */

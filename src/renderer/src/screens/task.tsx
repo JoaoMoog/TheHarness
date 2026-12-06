@@ -114,7 +114,17 @@ function NextStep({ task, action }: { task: Task; action: NextAction }): ReactNo
       return (
         <>
           <p className="text-muted-foreground">{t.route.unsentChanges(action.count)}.</p>
-          <Button variant="primary" onClick={() => notify(t.tasks.toast.sent)}>
+          <Button
+            variant="primary"
+            busy={busy}
+            onClick={() =>
+              void work(async () => {
+                const sent = await api.sendTaskChanges(task.id);
+                const left = sent.filter((each) => each.uncommitted > 0);
+                if (left.length > 0) notify(t.tasks.toast.uncommitted(left.map((each) => each.repository), left.reduce((total, each) => total + each.uncommitted, 0)));
+              }, t.tasks.toast.sent).catch(() => notify(t.tasks.toast.sendFailed))
+            }
+          >
             {a.sendChanges}
           </Button>
         </>
@@ -125,7 +135,11 @@ function NextStep({ task, action }: { task: Task; action: NextAction }): ReactNo
           <p className="text-muted-foreground">{t.review[task.review.status]}.</p>
           <span className="flex flex-wrap items-center gap-3">
             <AiNote />
-            <Button variant="primary" busy={busy} onClick={() => work(() => api.requestReview(task.id), t.tasks.toast.reviewed)}>
+            <Button
+              variant="primary"
+              busy={busy}
+              onClick={() => void work(() => api.requestReview(task.id), t.tasks.toast.reviewed).catch(() => notify(t.tasks.toast.reviewFailed))}
+            >
               {busy ? a.reviewing : a.requestReview}
             </Button>
           </span>
@@ -691,15 +705,67 @@ function History({ task }: { task: Task }): ReactNode {
   );
 }
 
+const FINDING_TONE = { blocker: 'danger', warning: 'warn', suggestion: 'info' } as const;
+
 function Review({ task }: { task: Task }): ReactNode {
   const { now } = useApp();
+  const c = t.codeReview;
+  const review = task.review;
+  const findings = review.findings ?? [];
+  const tests = review.tests ?? [];
   return (
-    <Panel>
-      <PanelHeader title={t.route.step.review} action={<Pill tone={REVIEW_TONE[task.review.status]}>{t.review[task.review.status]}</Pill>} />
-      {task.review.summary ? (
-        <div className="flex flex-col gap-1 px-5 pb-5">
-          <p>{task.review.summary}</p>
-          {task.review.at ? <p className="text-caption text-muted-foreground">{timeAgo(task.review.at, now)}</p> : null}
+    <Panel aria-label={t.route.step.review}>
+      <PanelHeader title={t.route.step.review} action={<Pill tone={REVIEW_TONE[review.status]}>{t.review[review.status]}</Pill>} />
+      {review.summary ? (
+        <div className="flex flex-col gap-3 px-5 pb-5">
+          <p>{review.summary}</p>
+          {tests.length > 0 ? (
+            <section className="flex flex-col gap-1.5">
+              <h3 className="text-sm font-semibold">{c.tests}</h3>
+              <ul className="flex flex-col gap-1.5">
+                {tests.map((each) => (
+                  <li key={each.repository} className="flex flex-col gap-1">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <ToneIcon tone={each.status === 'passed' ? 'ok' : each.status === 'failed' ? 'danger' : 'neutral'} className="size-4 shrink-0" />
+                      <span className="font-medium">{each.repository}</span>
+                      {each.command ? <Code className="text-muted-foreground">{each.command}</Code> : null}
+                      <span className="text-muted-foreground">
+                        {each.status === 'passed' ? c.passed : each.status === 'failed' ? c.failed : each.reason ? c.notRun[each.reason] : ''}
+                      </span>
+                    </span>
+                    {each.output && each.output.length > 0 && each.status !== 'passed' ? (
+                      <details className="ml-6">
+                        <summary className="cursor-pointer text-caption text-primary">{c.showOutput}</summary>
+                        <pre className="mt-1 max-h-56 overflow-auto rounded-md bg-muted p-2 font-mono text-caption whitespace-pre-wrap">{each.output.join('\n')}</pre>
+                      </details>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {findings.length > 0 ? (
+            <section className="flex flex-col gap-1.5">
+              <h3 className="text-sm font-semibold">{c.findings}</h3>
+              <ul className="flex flex-col gap-1.5">
+                {findings.map((finding, index) => (
+                  <li key={index} className="flex items-start gap-2">
+                    <ToneIcon tone={FINDING_TONE[finding.severity]} className="mt-0.5 size-4 shrink-0" />
+                    <span>
+                      {finding.text}
+                      {finding.path ? (
+                        <Code className="ml-1.5 text-muted-foreground">
+                          {finding.path}
+                          {finding.line ? `:${finding.line}` : ''}
+                        </Code>
+                      ) : null}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {review.at ? <p className="text-caption text-muted-foreground">{timeAgo(review.at, now)}</p> : null}
         </div>
       ) : (
         <div className="pb-2" />

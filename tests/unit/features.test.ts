@@ -33,6 +33,7 @@ describe('o que o app oferece', () => {
       promote: true,
       release: true,
       branches: true,
+      review: true,
     });
     expect(featuresOf([], IMPLEMENTED)).toEqual(NO_FEATURES);
     // Feito e conectado: ligado.

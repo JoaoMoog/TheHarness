@@ -327,6 +327,55 @@ describe('começar a branch de uma tarefa', () => {
   });
 });
 
+describe('o trabalho na branch, os testes e o envio', () => {
+  it('conta arquivos e o que falta enviar, roda os testes só com a branch aberta, revisa a branch local e envia', async () => {
+    const git = findGit();
+    if (!git) return;
+    const root = await mkdtemp(join(tmpdir(), 'harness-work-'));
+    const origin = join(root, 'origem.git');
+    const mine = join(root, 'meu', 'portal-api');
+    const run = async (args: string[], cwd?: string) => {
+      const ran = await runGit(git, ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd });
+      expect(ran.code, ran.stderr).toBe(0);
+      return ran;
+    };
+    await run(['init', '--quiet', '--bare', '-b', 'main', origin]);
+    await mkdir(mine, { recursive: true });
+    await run(['clone', '--quiet', origin, mine]);
+    await run(['config', 'user.name', 't'], mine);
+    await run(['config', 'user.email', 't@t'], mine);
+    await writeFile(join(mine, 'package.json'), JSON.stringify({ scripts: { test: 'node -e "process.exit(require(\'fs\').existsSync(\'quebra\') ? 1 : 0)"' } }));
+    await run(['add', '-A'], mine);
+    await run(['commit', '--quiet', '-m', 'base'], mine);
+    await run(['push', '--quiet', 'origin', 'HEAD:develop'], mine);
+    await run(['fetch', '--quiet', 'origin'], mine);
+    await run(['checkout', '--quiet', '-b', 'feature/1'], mine);
+    await writeFile(join(mine, 'A.cs'), 'a\n');
+    await run(['add', '-A'], mine);
+    await run(['commit', '--quiet', '-m', 'a'], mine);
+    await writeFile(join(mine, 'B.cs'), 'rascunho\n');
+
+    const service = createReposService({ home: root, git: () => git, worktrees: join(root, 'pastas') });
+    // Um arquivo com commit (ainda não enviado) e um sem commit.
+    expect(await service.branchWork!({ path: mine, branch: 'feature/1', base: 'develop' })).toEqual({ changedFiles: 2, unsent: 2 });
+
+    // A revisão lê a branch deste computador, sem ela estar no servidor.
+    const checkout = await service.reviewCheckout!({ path: mine, source: 'feature/1', target: 'develop', local: true });
+    expect(checkout.files).toEqual(['A.cs']);
+
+    // Os testes rodam no clone, com o comando do package.json.
+    expect(await service.runTests!({ path: mine, branch: 'feature/1' })).toMatchObject({ status: 'passed', command: 'npm test' });
+    await writeFile(join(mine, 'quebra'), 'x');
+    expect((await service.runTests!({ path: mine, branch: 'feature/1' })).status).toBe('failed');
+    expect(await service.runTests!({ path: mine, branch: 'outra' })).toEqual({ status: 'not-run', reason: 'not-checked-out' });
+
+    // Enviar leva o commit; os arquivos sem commit ficam e são contados.
+    expect(await service.pushBranch!({ path: mine, branch: 'feature/1' })).toEqual({ uncommitted: 2 });
+    expect((await run(['ls-remote', origin, 'refs/heads/feature/1'])).stdout).toContain('refs/heads/feature/1');
+    expect(await service.branchWork!({ path: mine, branch: 'feature/1', base: 'develop' })).toEqual({ changedFiles: 3, unsent: 2 });
+  });
+});
+
 describe('a branch de release', () => {
   it('sai de produção e leva só os commits da tarefa, mesmo com outras tarefas em homologação e merges no meio', async () => {
     const git = findGit();

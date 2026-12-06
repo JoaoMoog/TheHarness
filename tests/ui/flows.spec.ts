@@ -291,6 +291,19 @@ test.describe('começar uma tarefa', () => {
     await expect(page.getByRole('region', { name: 'Fazendo' }).getByRole('link', { name: 'Filtro por centro de custo' })).toBeVisible();
   });
 
+  test('enviar as alterações e revisar antes do PR: os testes rodam neste computador e a IA lê a branch', async ({ page }) => {
+    await page.goto('/#tarefa-4498');
+    await page.getByRole('button', { name: 'Enviar alterações' }).click();
+    await expect(page.getByRole('status')).toContainText('Alterações enviadas para o servidor.');
+    await page.getByRole('button', { name: 'Pedir revisão' }).click();
+    await expect(page.getByRole('status')).toContainText('Revisão concluída.', { timeout: 15_000 });
+    const review = page.getByRole('region', { name: 'Revisão' });
+    await expect(review).toContainText('Testes neste computador');
+    await expect(review).toContainText('portal-api');
+    await expect(review).toContainText('dotnet test');
+    await expect(review).toContainText('Passaram');
+  });
+
   test('fechar a janela de começar devolve o foco ao card que a abriu', async ({ page }) => {
     await page.goto('/#hoje');
     const start = page.getByRole('button', { name: 'Começar: Aviso de pagamento recusado' });

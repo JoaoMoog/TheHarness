@@ -4,6 +4,7 @@ import { autoActions } from '../engine/auto';
 import { reviewRequestActions } from '../engine/review-requests';
 import { freshnessActions } from '../engine/freshness';
 import { startActions } from '../engine/start';
+import { codeReviewActions } from '../engine/code-review';
 import { agentActions } from '../engine/agents';
 import { promotionActions } from '../engine/promotion';
 import { releaseActions } from '../engine/release';
@@ -137,6 +138,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
   const reviewRequests = reviewRequestActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const freshness = freshnessActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const start = startActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const codeReview = codeReviewActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const release = releaseActions({ read: () => snapshot, write: (next) => update(next), context, services, refreshRun });
   let pumping = false;
   /** Confere as Subidas em andamento até todas pararem num lugar (no ar, falha, conflito ou agendada). */
@@ -339,15 +341,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     concludeTask: board.concludeTask,
     undoCardMove: board.undoCardMove,
 
-    async requestReview(taskId) {
-      const files = findTask(taskId).repositories.reduce((total, repository) => total + repository.changedFiles, 0);
-      await wait(agentDelayMs);
-      const summary = `Revisados ${files} arquivos. Nada que impeça a subida.`;
-      updateTask(taskId, (task) =>
-        withHistory({ ...task, review: { status: 'approved', at: stamp(), summary } }, 'Revisão concluída sem pendências.'),
-      );
-      recordAgentWork('code-reviewer', summary, taskId);
-    },
+    requestReview: codeReview.requestReview,
 
     async promote({ taskId, environment, scheduledFor }: PromoteInput) {
       const where = { dev: 'Desenvolvimento', hml: 'Homologação', prod: 'Produção' }[environment];
@@ -477,6 +471,12 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     startFix: agents.startFix,
     reviewWithAi: reviewRequests.reviewWithAi,
     updateTaskBranch: freshness.updateTaskBranch,
+    async sendTaskChanges(taskId) {
+      const sent = await freshness.sendTaskChanges(taskId);
+      // O exemplo não tem Git para contar de novo: o que foi enviado deixa de faltar.
+      updateTask(taskId, (task) => ({ ...task, repositories: task.repositories.map((entry) => ({ ...entry, unsentChanges: 0 })) }));
+      return sent;
+    },
     stopAgentWork: agents.stopAgentWork,
 
     refreshCards: () => cards.refreshCards().finally(sendToCards),

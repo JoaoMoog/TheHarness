@@ -233,6 +233,27 @@ export const t = {
     },
   },
 
+  /** A revisão antes do pull request: a IA lê a branch, e os testes rodam neste computador. */
+  codeReview: {
+    testsPassed: 'Os testes passaram.',
+    testsFailed: (names: string[]) => `Os testes falharam em ${new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(names)}.`,
+    nothingToRead: 'Nada mudou em relação à branch de desenvolvimento.',
+    tests: 'Testes neste computador',
+    passed: 'Passaram',
+    failed: 'Falharam',
+    notRun: {
+      'not-checked-out': 'Não rodaram: abra a branch da tarefa no repositório para rodar.',
+      'no-command': 'Não rodaram: não achei como este repositório se testa. Diga o comando em TESTES_COMANDO, em Administração.',
+      timeout: 'Pararam: passaram de 10 minutos.',
+    },
+    findings: 'O que a IA achou',
+    showOutput: 'Ver o fim da saída',
+    history: {
+      approved: 'Revisão antes do PR: aprovada.',
+      changes: 'Revisão antes do PR: há o que corrigir antes de subir.',
+    },
+  },
+
   /** Pull requests de outras pessoas em que você é revisor. */
   reviewRequests: {
     title: 'Para revisar',
@@ -491,8 +512,12 @@ export const t = {
       done: 'Esta tarefa já está em produção.',
     },
     toast: {
-      sent: 'No app instalado, isto envia as alterações da branch da tarefa.',
+      sent: 'Alterações enviadas para o servidor.',
+      uncommitted: (repositories: string[], count: number) =>
+        `${count === 1 ? '1 arquivo ficou' : `${count} arquivos ficaram`} sem commit em ${new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(repositories)}: faça o commit e envie de novo.`,
+      sendFailed: 'Não deu para enviar. Confira a conexão com o Azure e tente de novo.',
       reviewed: 'Revisão concluída.',
+      reviewFailed: 'Não deu para revisar agora. Tente de novo em instantes.',
       testScript: 'No app instalado, o Redator escreve o roteiro e a mensagem para o cliente.',
       clientApproved: 'Aprovação do cliente registrada. A tarefa está pronta para produção.',
       clientRejected: 'Reprovação registrada. A tarefa voltou para Fazendo.',
