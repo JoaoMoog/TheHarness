@@ -412,6 +412,25 @@ function ReleaseItem({ release }: { release: Release }): ReactNode {
           ) : null}
         </ul>
       ) : null}
+      {release.notes ? (
+        <Disclosure summary={release.notes.by === 'ai' ? r.notesByAi : r.notes}>
+          <div className="flex flex-col gap-2 pt-2">
+            <pre className="whitespace-pre-wrap break-words rounded-md bg-muted/50 p-3 font-sans text-sm">{release.notes.text}</pre>
+            <div>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={async () => {
+                  await navigator.clipboard?.writeText(release.notes?.text ?? '').catch(() => undefined);
+                  notify(r.notesCopied);
+                }}
+              >
+                {r.copyNotes}
+              </Button>
+            </div>
+          </div>
+        </Disclosure>
+      ) : null}
       {counts.picked > 0 || leftOut.length > 0 ? (
         <Disclosure summary={r.seeCommits}>
           <div className="flex flex-col gap-3 pt-2 text-sm">

@@ -609,3 +609,31 @@ describe('a reversão de uma Subida', () => {
     expect(app.release().rollback?.status).toBe('pr-open');
   });
 });
+
+describe('as notas de versão da Subida', () => {
+  it('a IA escreve a partir das tarefas e dos commits; as notas ficam na Subida e no pull request', async () => {
+    const services = fakes();
+    const write = vi.spyOn(services.ai!, 'writeReleaseNotes');
+    const created = vi.spyOn(services.azure!, 'createPullRequest');
+    const app = host(services);
+    await app.actions.recordConsent(CLIENT);
+    await app.actions.createRelease({ taskIds: ['t-4521'] });
+    await app.actions.settled();
+    expect(write).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'release/2026-11-25-0930', tasks: [expect.objectContaining({ cardId: 4521, commits: ['fix/4521-20261125: parte 1', 'fix/4521-20261125: parte 2'] })] }),
+      expect.anything(),
+    );
+    expect(app.release().notes).toMatchObject({ by: 'ai', text: expect.stringContaining('(#4521)') });
+    expect(created.mock.calls[0]?.[3].description).toContain('## Notas de versão (escritas pela IA)');
+  });
+
+  it('sem resposta da IA, a Subida segue com a lista das tarefas', async () => {
+    const services = fakes();
+    vi.spyOn(services.ai!, 'writeReleaseNotes').mockRejectedValue(new Error('fora do ar'));
+    const app = host(services);
+    await app.actions.recordConsent(CLIENT);
+    await app.actions.createRelease({ taskIds: ['t-4521'] });
+    await app.actions.settled();
+    expect(app.release()).toMatchObject({ status: 'pr-open', notes: { by: 'plain', text: expect.stringContaining(app.task().title) } });
+  });
+});

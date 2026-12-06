@@ -595,6 +595,13 @@ export interface PullRequestTextInput {
   model: string;
 }
 
+/** O que vai para a IA nas notas de versão de uma Subida: as tarefas e os assuntos dos commits, sem código. */
+export interface ReleaseNotesInput {
+  name: string;
+  tasks: Array<{ cardId: number | null; title: string; summary: string; acceptance: string[]; system: string | null; commits: string[] }>;
+  model: string;
+}
+
 /** O que vai para a IA na revisão do pull request de uma subida. */
 export interface ReviewInput {
   task: PrevalidationInput['task'];
@@ -704,6 +711,8 @@ export interface AiService {
   explainFailure?(input: FailureInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** Escreve o título e a descrição do pull request de uma tarefa, a partir dela e do que muda. Sem ferramentas. */
   describePullRequest?(input: PullRequestTextInput, signal: AbortSignal): Promise<OrganizeAnswer>;
+  /** Escreve as notas de versão de uma Subida, para quem usa o sistema. Sem ferramentas: a resposta é só dado. */
+  writeReleaseNotes?(input: ReleaseNotesInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** "Validar com IA": segue o cenário da tarefa pelo código, só lendo, e diz se ele acontece. */
   reproduce?(input: ReproduceInput, progress: (text: string) => void, signal: AbortSignal): Promise<ReproduceAnswer>;
   /** "Pode iniciar": corrige a tarefa mudando arquivos, só dentro das pastas dadas (as branches da correção). */

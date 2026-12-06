@@ -827,6 +827,8 @@ export interface Release {
   freezeOverride?: { reason: string; by: string; at: string };
   /** Como produção ficou depois da Subida, pelo que a AWS diz (alarmes e logs). */
   health?: ReleaseHealth;
+  /** As notas de versão: o que muda para quem usa, escritas pela IA (ou a lista das tarefas, sem ela). */
+  notes?: ReleaseNotes;
   /** A reversão da Subida, pedida pela pessoa: um pull request por repositório que desfaz o que ela levou. */
   rollback?: ReleaseRollback;
 }
@@ -837,6 +839,16 @@ export interface ReleaseRollback {
   branches: Array<{ repository: string; branch: string; base: string; pullRequest?: { id: number; url: string; done?: boolean; mergeCommit?: string } }>;
   runIds?: string[];
   problem?: string;
+}
+
+/** As notas de versão de uma Subida, em Markdown, prontas para colar no Teams ou no e-mail. */
+export interface ReleaseNotes {
+  text: string;
+  /** 'ai' quando a IA escreveu; 'plain' é a lista das tarefas, sem IA. */
+  by: 'ai' | 'plain';
+  at: string;
+  model?: string;
+  credits?: number;
 }
 
 export interface ReleaseSchedulerRun {
