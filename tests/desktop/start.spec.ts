@@ -62,7 +62,8 @@ test('um clique em "Começar" cria a branch a partir da develop do servidor e fa
 
     const branch = git(clone, 'rev-parse', '--abbrev-ref', 'HEAD');
     expect(branch).toMatch(/^feature\/101-/);
-    expect(await readFile(join(clone, 'A.cs'), 'utf8')).toBe('dev\n');
+    // No Windows, o git pode trocar os fins de linha ao fazer o checkout.
+    expect((await readFile(join(clone, 'A.cs'), 'utf8')).replace(/\r\n/g, '\n')).toBe('dev\n');
     await expect.poll(async () => (await keptState(dataDir)).tasks[0]?.stage).toBe('doing');
     expect((await keptState(dataDir)).tasks[0]?.repositories).toMatchObject([{ repositoryId: 'portal-api', branch }]);
   } finally {
