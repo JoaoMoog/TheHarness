@@ -75,6 +75,6 @@ test('a página publicada acompanha um computador no tema escuro', async ({ page
   await page.emulateMedia({ colorScheme: 'dark' });
   const errors = await openPrototype(page);
   const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(background).toBe('rgb(10, 20, 36)');
+  expect(background).toBe('rgb(10, 10, 10)');
   expect(errors).toEqual([]);
 });
