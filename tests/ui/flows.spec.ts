@@ -267,6 +267,9 @@ test.describe('começar uma tarefa', () => {
     await expect(dialog.getByRole('checkbox', { name: /approver-api/ })).toBeChecked();
     await dialog.getByRole('checkbox', { name: /approver-api/ }).uncheck();
     await expect(dialog.getByText('Crio a branch em approver-web.')).toBeVisible();
+    await expect(dialog.getByText('Abro o VS Code em approver-web.')).toBeVisible();
+    // A branch nasce da de desenvolvimento.
+    await expect(dialog.getByRole('checkbox', { name: /approver-web/ }).locator('..')).toContainText('a partir de develop');
 
     // Um nome que o git recusaria não passa do formulário.
     const branch = dialog.getByLabel('Nome da branch');
@@ -280,12 +283,25 @@ test.describe('começar uma tarefa', () => {
     await dialog.getByRole('button', { name: 'Começar' }).click();
 
     await expect(page).toHaveURL(/#tarefa-5133$/);
-    await expect(page.getByRole('status')).toContainText('Tarefa iniciada.');
+    await expect(page.getByRole('status')).toContainText('Tarefa iniciada: a branch está pronta e o VS Code abriu.');
     await expect(page.getByText('bugfix/5133-filtro')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Abrir no VS Code' })).toBeVisible();
 
     await page.getByRole('navigation').getByRole('link', { name: 'Hoje' }).click();
     await expect(page.getByRole('region', { name: 'Fazendo' }).getByRole('link', { name: 'Filtro por centro de custo' })).toBeVisible();
+  });
+
+  test('enviar as alterações e revisar antes do PR: os testes rodam neste computador e a IA lê a branch', async ({ page }) => {
+    await page.goto('/#tarefa-4498');
+    await page.getByRole('button', { name: 'Enviar alterações' }).click();
+    await expect(page.getByRole('status')).toContainText('Alterações enviadas para o servidor.');
+    await page.getByRole('button', { name: 'Pedir revisão' }).click();
+    await expect(page.getByRole('status')).toContainText('Revisão concluída.', { timeout: 15_000 });
+    const review = page.getByRole('region', { name: 'Revisão' });
+    await expect(review).toContainText('Testes neste computador');
+    await expect(review).toContainText('portal-api');
+    await expect(review).toContainText('dotnet test');
+    await expect(review).toContainText('Passaram');
   });
 
   test('fechar a janela de começar devolve o foco ao card que a abriu', async ({ page }) => {

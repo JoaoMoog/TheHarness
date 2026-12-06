@@ -1,4 +1,4 @@
-import type { Task } from '../domain';
+import type { RepositoryDef, Task } from '../domain';
 
 /** Nomes que o app dá às coisas que cria, sempre do mesmo jeito. */
 
@@ -104,3 +104,6 @@ export function initials(name: string): string {
   const last = words.length > 1 ? words.at(-1) : undefined;
   return (first.charAt(0) + (last ? last.charAt(0) : '')).toUpperCase();
 }
+
+/** A branch de onde as tarefas de um repositório nascem: a de desenvolvimento, ou a de base. */
+export const startBaseOf = (repository: Pick<RepositoryDef, 'environmentBranches' | 'baseBranch'>): string => repository.environmentBranches.dev || repository.baseBranch;

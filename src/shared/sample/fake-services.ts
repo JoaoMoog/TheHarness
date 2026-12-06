@@ -421,6 +421,14 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         pullRequests.set(key, id);
         return { id, url: `https://dev.azure.com/${org}/${encodeURIComponent(project)}/_git/${repository}/pullrequest/${id}` };
       },
+      async usualReviewers() {
+        await abortable(delay / 4);
+        return [
+          { id: 'u-ana', name: 'Ana Souza' },
+          { id: 'u-rafael', name: 'Rafael Nunes' },
+          { id: 'u-bia', name: 'Beatriz Lima' },
+        ];
+      },
       async setAutoComplete() {
         await abortable(delay / 4);
       },
@@ -509,6 +517,14 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           truncated: false,
         };
       },
+      async startBranch({ signal }) {
+        await abortable(delay * 0.4, signal);
+        if (options.fail?.fix === 'git-missing') throw new FixError('git-missing', 'pretend failure');
+        return { result: 'checked-out' };
+      },
+      async openEditor() {
+        return 'vscode';
+      },
       // No exemplo, a branch do portal-api bate de frente com a develop; as outras só ficaram para trás.
       async branchFreshness({ path, branch, signal }) {
         await abortable(delay * 0.3, signal);
@@ -521,6 +537,15 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         if (updated.has(`${path}#${branch}`)) return { result: 'up-to-date', conflicts: [] };
         updated.add(`${path}#${branch}`);
         return { result: 'merged', conflicts: [] };
+      },
+      async pushBranch({ signal }) {
+        await abortable(delay * 0.5, signal);
+        return { uncommitted: 0 };
+      },
+      async runTests({ path, signal }) {
+        await abortable(delay * 0.8, signal);
+        const command = /api$/.test(path) ? 'dotnet test' : 'npm test';
+        return { status: 'passed', command, output: [command === 'dotnet test' ? 'Passed!  - Failed: 0, Passed: 48, Skipped: 0, Total: 48' : 'Tests  112 passed (112)'] };
       },
       async buildRelease({ tasks, hml, signal }) {
         await abortable(delay, signal);
@@ -574,6 +599,24 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         await abortable(delay * 0.8, signal);
         if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
         return { answer: JSON.stringify(pretendInterpret(input)), credits: 0.4, model: input.model };
+      },
+      async describePullRequest(input, signal) {
+        await abortable(delay * 0.5, signal);
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        return {
+          answer: JSON.stringify({
+            title: input.task.title,
+            description: [
+              '## O que muda',
+              ...input.files.slice(0, 4).map((file) => `- Ajuste em \`${file}\`.`),
+              '',
+              '## Como testar',
+              ...(input.task.acceptance.length > 0 ? input.task.acceptance.map((line) => `1. ${line}`) : ['1. Siga o cenário do card.']),
+            ].join('\n'),
+          }),
+          credits: 0.4,
+          model: input.model,
+        };
       },
       async explainFailure(input, signal) {
         await abortable(delay * 0.5, signal);
@@ -694,6 +737,7 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
   const organize = copilot.organize.bind(copilot);
   const interpret = copilot.interpretAnswer!.bind(copilot);
   const explain = copilot.explainFailure!.bind(copilot);
+  const describe = copilot.describePullRequest!.bind(copilot);
   const prevalidate = copilot.prevalidate.bind(copilot);
   const reproduce = copilot.reproduce!.bind(copilot);
   const fix = copilot.fix!.bind(copilot);
@@ -721,6 +765,10 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
     async explainFailure(input, signal) {
       failing();
       return explain(input, signal);
+    },
+    async describePullRequest(input, signal) {
+      failing();
+      return describe(input, signal);
     },
     async prevalidate(input, progress, signal) {
       failing();

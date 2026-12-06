@@ -3,6 +3,8 @@ import type { EnvironmentId, FixProblem, Pipeline, PipelineRun, PipelineStage, P
 import { modelFor } from '../rules/ai-provider';
 import { fixTitle } from '../rules/agents';
 import { readFailureAnswer } from '../rules/build-failure';
+import { SUGGESTED_REVIEWERS, plainPullRequestText, readPullRequestText } from '../rules/pr-text';
+import type { PullRequestText } from '../rules/pr-text';
 import { noteLabel, pickNotes, systemSummary } from '../rules/brain-search';
 import { guessEnvironmentBranches, guessStage, stageForEnvironment, stagesSkipped, stagesToSkipFor } from '../rules/pipeline';
 import { reviewComment, reviewHolds, reviewModeOf } from '../rules/pr-review';
@@ -69,6 +71,8 @@ const azureRunOf = (runId: string): number | null => (/^azr-(\d+)$/.exec(runId) 
 const REVIEW_TIMEOUT_MS = 10 * 60_000;
 /** Ler o fim de um log é rápido: mais do que isto, a IA não está respondendo. */
 const EXPLAIN_TIMEOUT_MS = 2 * 60_000;
+/** Quanto o texto do pull request pode esperar pela IA antes de ir com o texto da própria tarefa. */
+const DESCRIBE_TIMEOUT_MS = 90_000;
 const DEFAULT_CREDITS = 50;
 /** A revisão lê o diff e o código em volta: o teto é o da pré-validação vezes isto. */
 const REVIEW_CREDITS_FACTOR = 2;
@@ -129,16 +133,24 @@ export function promotionActions(host: PromotionHost): PromotionActions {
     // Com a revisão da IA, o pull request abre sem juntar sozinho: ela lê antes.
     const reviewed = reviewerFor(snapshot, task) !== null;
     const pullRequests: NonNullable<Promotion['pullRequests']> = [];
+    const suggested = new Set<string>();
     try {
       for (const { repository, branch } of sources) {
+        const target = repository.environmentBranches[environment];
+        // Para desenvolvimento, o primeiro pull request da tarefa: o texto escrito a partir do que muda, e quem costuma revisar ali.
+        const first = environment === 'dev';
+        const text = first ? await pullRequestText(task, repository, branch, target, where) : { title: `${fixTitle(task)} → ${where}`, description: t.promotionWork.prDescription(task.title, where) };
+        const reviewers = first ? ((await azure.usualReviewers?.(org, repository.azureProject, repository.name).catch(() => [])) ?? []).slice(0, SUGGESTED_REVIEWERS) : [];
         const pr = await azure.createPullRequest(org, repository.azureProject, repository.name, {
           source: branch,
-          target: repository.environmentBranches[environment],
-          title: `${fixTitle(task)} → ${where}`,
-          description: t.promotionWork.prDescription(task.title, where),
+          target,
+          title: text.title,
+          description: text.description,
           ...(task.cardId ? { workItemId: task.cardId } : {}),
+          ...(reviewers.length > 0 ? { reviewers: reviewers.map((reviewer) => reviewer.id) } : {}),
           autoComplete: !reviewed,
         });
+        for (const reviewer of reviewers) if (reviewer.name) suggested.add(reviewer.name);
         pullRequests.push({ repository: repository.name, ...pr });
       }
     } catch (error) {
@@ -157,9 +169,47 @@ export function promotionActions(host: PromotionHost): PromotionActions {
         runIds: undefined,
         aiReview: undefined,
       },
-      reviewed ? t.prReview.history.started(where) : t.promotionWork.history.prOpen(where),
+      [reviewed ? t.prReview.history.started(where) : t.promotionWork.history.prOpen(where), suggested.size > 0 ? t.promotionWork.history.reviewers([...suggested]) : '']
+        .filter(Boolean)
+        .join(' '),
     );
     if (reviewed) beginReview(taskId, environment);
+  }
+
+  /**
+   * O texto do pull request: a IA o escreve a partir da tarefa e do diff, num
+   * sistema em que ela pode ler o código; sem ela (ou se não responder a
+   * tempo), o que a tarefa já diz.
+   */
+  async function pullRequestText(task: Task, repository: RepositoryDef, source: string, target: string, where: string): Promise<PullRequestText> {
+    const plain = plainPullRequestText(task, where, t.promotionWork.prFooter);
+    const snapshot = read();
+    const ai = aiOf(services, snapshot)?.service;
+    const allowed = snapshot.systems.find((candidate) => candidate.id === task.systemId)?.aiAllowed;
+    if (!ai?.describePullRequest || !services.repos?.reviewCheckout || !allowed || !repository.localPath) return plain;
+    try {
+      const signal = AbortSignal.timeout(DESCRIBE_TIMEOUT_MS);
+      const checkout = await services.repos.reviewCheckout({ path: repository.localPath, source, target, signal });
+      if (checkout.files.length === 0) return plain;
+      const asked = await ai.describePullRequest(
+        {
+          task: { title: task.title, summary: task.summary, acceptance: task.acceptance, ...(task.cardId ? { cardId: task.cardId } : {}) },
+          repository: repository.name,
+          environment: where,
+          source,
+          target,
+          files: checkout.files,
+          diff: checkout.diff,
+          model: modelFor(snapshot),
+        },
+        signal,
+      );
+      spend(asked.credits);
+      const text = readPullRequestText(asked.answer, task);
+      return text ? { title: text.title, description: `${text.description}\n\n${t.promotionWork.prFooterAi}` } : plain;
+    } catch {
+      return plain;
+    }
   }
 
   /**
