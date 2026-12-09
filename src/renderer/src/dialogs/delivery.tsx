@@ -23,6 +23,7 @@ import {
   cx,
   useDismiss,
 } from '@/components/kit';
+import { ReleaseRisk } from '@/components/release-risk';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
@@ -121,6 +122,8 @@ function PromoteForm({
           ))}
         </ul>
       </section>
+
+      <ReleaseRisk taskIds={[task.id]} environment={environment} at={when === 'later' && !Number.isNaN(new Date(dateTime).getTime()) ? new Date(dateTime) : now} />
 
       <section className="flex flex-col gap-2.5">
         <h3 className="text-sm font-semibold">{t.promote.whatHappens}</h3>

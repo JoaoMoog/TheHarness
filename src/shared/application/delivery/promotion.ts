@@ -51,6 +51,8 @@ export interface PromotionHost {
   services: Services;
   /** Quanto tempo a revisão da IA pode levar antes de ser parada. */
   reviewTimeoutMs?: number;
+  /** A IA terminou de explicar uma execução que falhou: o agente pode começar a corrigir. */
+  failureExplained?(runId: string): void;
 }
 
 export type PromotionActions = Pick<HarnessApi, 'promote' | 'runPipeline' | 'savePipelineStages' | 'recordClientValidation' | 'promoteAnyway' | 'reviewPromotionAgain'> & {
@@ -607,6 +609,7 @@ export function promotionActions(host: PromotionHost): PromotionActions {
       const answer = readFailureAnswer(asked.answer);
       const base = { at: host.context().now, step: found.step, log: found.lines, credits: asked.credits, model: asked.model };
       setFailure(runId, answer ? { status: 'done', ...base, ...answer } : { status: 'failed', ...base });
+      if (answer) host.failureExplained?.(runId);
     } catch {
       // Sem a explicação, a falha continua à vista como antes: "A última execução falhou", com o link do Azure.
       setFailure(runId, { status: 'failed', at: host.context().now });

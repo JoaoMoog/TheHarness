@@ -1,4 +1,6 @@
-import type { FailureCause, PipelineFailure, PipelineRun } from '../model';
+import type { FailureCause, PipelineFailure, PipelineRun, Task } from '../model';
+import type { Snapshot } from '../snapshot';
+import { variableValue } from '../connections/variables';
 import { cleanText, isRecord, jsonIn } from '../checkin/answers';
 import { redactSecrets } from '../../kernel/redact';
 
@@ -45,4 +47,37 @@ export function fixableFailure(run: Pick<PipelineRun, 'status' | 'taskId' | 'fai
 export function latestFailureOf(runs: readonly PipelineRun[], taskId: string): PipelineRun | undefined {
   const latest = runs.filter((run) => run.taskId === taskId).sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
   return latest?.status === 'failed' && latest.failure?.status === 'done' ? latest : undefined;
+}
+
+/**
+ * Quando a pipeline de uma tarefa quebra por código ou teste, o que o agente
+ * faz: corrige e abre o pull request sozinho (fazer), só oferece o botão
+ * (propor) ou nada. Variável BUILD_CORRECAO_IA; fazer é o padrão.
+ */
+export type BuildFixMode = 'fazer' | 'propor' | 'desligada';
+
+export function buildFixModeOf(snapshot: Pick<Snapshot, 'variables'>): BuildFixMode {
+  const value = variableValue(snapshot.variables, 'BUILD_CORRECAO_IA')?.trim().toLowerCase();
+  return value === 'propor' || value === 'desligada' ? value : 'fazer';
+}
+
+/** Quantas vezes o agente tenta sozinho numa mesma tarefa: se a correção também quebrar, a pessoa assume. */
+export const MAX_AUTO_FIXES = 2;
+
+/**
+ * A tarefa que o agente deve corrigir sozinho por causa desta execução, ou
+ * nada: só com "fazer", só uma falha de código ou teste já explicada, nunca
+ * duas vezes para a mesma execução, nunca com uma correção já rodando e no
+ * máximo MAX_AUTO_FIXES vezes por tarefa.
+ */
+export function autoFixTarget(snapshot: Pick<Snapshot, 'variables' | 'runs' | 'tasks'>, runId: string): Task | undefined {
+  if (buildFixModeOf(snapshot) !== 'fazer') return undefined;
+  const run = snapshot.runs.find((candidate) => candidate.id === runId);
+  if (!run || !run.taskId || run.autoFixAt || !fixableFailure(run)) return undefined;
+  const task = snapshot.tasks.find((candidate) => candidate.id === run.taskId);
+  if (!task || task.stage === 'done' || task.fix?.status === 'running' || task.fix?.fromRunId === run.id) return undefined;
+  // Só a execução mais nova da tarefa: uma falha antiga já foi superada por outra execução.
+  if (latestFailureOf(snapshot.runs, task.id)?.id !== run.id) return undefined;
+  const tries = snapshot.runs.filter((candidate) => candidate.taskId === task.id && candidate.autoFixAt).length;
+  return tries < MAX_AUTO_FIXES ? task : undefined;
 }

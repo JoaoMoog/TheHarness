@@ -1057,7 +1057,7 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
       localAi: { search: true, gardener: true, voice: true },
       speechVoice: '',
       conversation: { readAloud: true, sendAlone: true },
-      releaseFreeze: { weekdays: [], monthEndDays: 0, dates: [] },
+      releaseFreeze: { weekdays: [], monthEndDays: 0, dates: [], windows: [], periods: [] },
       releaseScheduler: { enabled: true, project: '', pool: '', mergeWaitMinutes: 60 },
     },
     variables: variablesOf(

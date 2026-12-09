@@ -8,7 +8,9 @@ import type { CommitRef } from '@shared/domain/model';
 import { sameRepository } from '@shared/domain/connections/azure-urls';
 import { authHeader, runGit } from './git';
 import { branchOf, gitDirOf, originOf } from '@shared/domain/delivery/git-files';
+import { parseNumstatLog } from '@shared/domain/delivery/diagnosis';
 import { trimDiff } from '@shared/domain/review/pr-review';
+import { countBugFixes, parseNumstat } from '@shared/domain/delivery/risk';
 
 /**
  * Acha os clones neste computador: na pasta que a pessoa indicou em
@@ -308,6 +310,24 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       }
     },
 
+    async releaseChanges({ path, base, commit, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd: path, signal, config, timeoutMs: 5 * 60_000 });
+      // O merge pode não estar neste clone ainda: traz produção do servidor (só lê, nada muda no clone da pessoa).
+      const known = await inRepo(['cat-file', '-e', `${commit}^{commit}`]);
+      if (known.code !== 0) {
+        const fetched = await inRepo(['fetch', '--quiet', 'origin', `+refs/heads/${base}:refs/remotes/origin/${base}`], await remoteConfig(signal));
+        if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+      }
+      const parents = (await inRepo(['rev-list', '--parents', '-n', '1', commit])).stdout.trim().split(/\s+/).length - 1;
+      // Um merge: os commits que ele trouxe (os da branch de release). Um squash: ele mesmo.
+      const range = parents > 1 ? [`${commit}^1..${commit}`, '--no-merges'] : ['-1', commit];
+      const logged = await inRepo(['log', '--numstat', '--format=%x1e%H%x1f%s', '-n', '200', ...range]);
+      if (logged.code !== 0) throw new FixError('unexpected', logged.stderr.trim().slice(0, 300));
+      return parseNumstatLog(logged.stdout);
+    },
+
     async publishFix({ worktree, branch, message, signal }) {
       const git = options.git?.() ?? null;
       if (!git) throw new FixError('git-missing');
@@ -417,6 +437,26 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       } finally {
         if (!open) await inRepo(path, ['worktree', 'remove', '--force', folder]).catch(() => undefined);
       }
+    },
+
+    async riskFacts({ path, repository, source, target, historyDays, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd: path, signal, config, timeoutMs: 5 * 60_000 });
+      const fetched = await inRepo(['fetch', '--quiet', 'origin', `+refs/heads/${target}:refs/remotes/origin/${target}`], await remoteConfig(signal));
+      if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+      // A branch como está no servidor, que é o que o pull request leva; sem ela lá, a deste computador.
+      const remote = await inRepo(['fetch', '--quiet', 'origin', `+refs/heads/${source}:refs/remotes/origin/${source}`], await remoteConfig(signal));
+      const sourceRef = remote.code === 0 ? `origin/${source}` : `refs/heads/${source}`;
+      const numstat = await inRepo(['diff', '--numstat', '--no-renames', `origin/${target}...${sourceRef}`]);
+      if (numstat.code !== 0) throw fixProblem(numstat.stderr, 'no-base');
+      const files = parseNumstat(repository, numstat.stdout);
+      if (files.length === 0) return { files, bugFixes: {} };
+      // O histórico do ambiente, só dos arquivos que mudam (os primeiros, numa linha de comando que cabe no Windows).
+      const paths = files.slice(0, 200).map((file) => file.path);
+      const log = await inRepo(['log', '--no-merges', `--since=${historyDays}.days.ago`, '--format=%x1e%s', '--name-only', `origin/${target}`, '--', ...paths]);
+      const bugFixes = log.code === 0 ? countBugFixes(repository, log.stdout, new Set(paths)) : {};
+      return { files, bugFixes };
     },
 
     async reviewCheckout({ path, source, target, signal, local = false }) {
