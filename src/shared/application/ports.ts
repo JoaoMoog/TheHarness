@@ -21,6 +21,8 @@ import type {
 import type { PrevalidationInput, PrevalidationAnswer } from '../domain/ai/prevalidation';
 import type { ReproduceAnswer, FixAnswer } from '../domain/ai/agents';
 import type { ReleaseNotesInput } from '../domain/delivery/release-notes';
+import type { DriftCommit } from '../domain/delivery/drift';
+import type { EnvironmentId } from '../domain/model';
 import type { RememberIdea } from '../domain/brain/brain-judge';
 import type { OrganizeInput } from '../domain/tasks/organize';
 import type { AzureCard, CardFieldChange, CardState, CardTarget } from '../domain/tasks/cards';
@@ -360,6 +362,18 @@ export interface ReposService {
    * aberta e arquivos mudados, ou com conflito, não muda nada e diz por quê.
    */
   updateBranch?(input: { path: string; branch: string; base: string; signal?: AbortSignal }): Promise<{ result: 'merged' | 'up-to-date' | 'conflict' | 'dirty'; conflicts: string[] }>;
+  /**
+   * Compara as branches dos ambientes como estão no servidor: os commits que
+   * estão num ambiente mais adiante e cuja mudança falta num de antes (um
+   * cherry-pick com outro hash conta como presente). Não muda nada.
+   */
+  environmentDrift?(input: { path: string; branches: Partial<Record<EnvironmentId, string>>; signal?: AbortSignal }): Promise<DriftCommit[]>;
+  /**
+   * Leva um commit de volta: uma branch nova a partir de `base` (como está no
+   * servidor) com o cherry-pick de `commit`, enviada. Nada muda em `base` até
+   * o pull request dela entrar. Um conflito para tudo e volta como erro.
+   */
+  prepareBringBack?(input: { path: string; base: string; commit: string; branch: string; message: string; signal?: AbortSignal }): Promise<void>;
 }
 
 export interface ReviewCheckout {

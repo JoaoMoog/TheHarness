@@ -19,6 +19,7 @@ import { stemsOf } from '../../domain/brain/brain';
 import { SMALL_WORDS, plainWords } from '../../domain/tasks/naming';
 import { suggestTitle } from '../../domain/tasks/request';
 import { sampleMeetings } from './meetings';
+import { sampleDrift } from './drift';
 
 /**
  * O Azure DevOps, os repositórios do computador e a IA, de mentira. Eles se
@@ -556,6 +557,15 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       },
       async prepareRevert({ signal }) {
         await abortable(delay, signal);
+      },
+      // No exemplo, só o portal-api tem um hotfix em produção que não voltou; os outros estão em ordem.
+      async environmentDrift({ path, signal }) {
+        await abortable(delay * 0.4, signal);
+        return /portal-api$/.test(path) ? sampleDrift(new Date()).flatMap((drift) => drift.commits) : [];
+      },
+      async prepareBringBack({ signal }) {
+        await abortable(delay * 0.6, signal);
+        if (options.fail?.fix === 'push-failed') throw new FixError('push-failed', 'pretend failure');
       },
       async buildRelease({ tasks, hml, signal }) {
         await abortable(delay, signal);

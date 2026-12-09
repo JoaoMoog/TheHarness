@@ -328,7 +328,7 @@ export function Board(): ReactNode {
   const alerts = useMemo(() => {
     const byTask = new Map<string, Alert[]>();
     for (const item of buildOverview(snapshot, now, systemId).attention) {
-      if (item.kind === 'pipeline-failed' || !showsOnCard(item)) continue;
+      if (item.kind === 'pipeline-failed' || item.kind === 'environment-drift' || !showsOnCard(item)) continue;
       const line = attentionLine(item, snapshot, now);
       if (!line) continue;
       const alert: Alert = { reason: line.reason, tone: attentionTone(item) };

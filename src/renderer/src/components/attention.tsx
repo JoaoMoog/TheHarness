@@ -25,6 +25,7 @@ export function attentionLine(
       failure?.status === 'done' && failure.summary ? a.pipelineFailedBecause(failure.summary) : failure?.status === 'running' ? a.pipelineFailedReading : a.pipelineFailed;
     return pipeline ? { title: pipeline.name, reason, to: { screen: 'pipelines', pipelineId: pipeline.id } } : null;
   }
+  if (item.kind === 'environment-drift') return { title: item.repository, reason: a.drift(item.count, t.environment.dev), to: { screen: 'environments' } };
   const task = snapshot.tasks.find((candidate) => candidate.id === item.taskId);
   if (!task) return null;
   const to = taskRoute(task);
@@ -78,5 +79,5 @@ export function attentionTone(item: AttentionItem): Tone {
  * ficam de fora: o cartão já mostra os dois do seu jeito.
  */
 export function showsOnCard(item: AttentionItem): boolean {
-  return item.kind !== 'overdue' && item.kind !== 'due-soon' && item.kind !== 'new-card' && item.kind !== 'pipeline-failed';
+  return item.kind !== 'overdue' && item.kind !== 'due-soon' && item.kind !== 'new-card' && item.kind !== 'pipeline-failed' && item.kind !== 'environment-drift';
 }

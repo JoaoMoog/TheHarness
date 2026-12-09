@@ -312,6 +312,10 @@ export interface HarnessApi {
   startFix(taskId: string): Promise<void>;
   /** "Atualizar com a dev": junta a branch de desenvolvimento na da tarefa, só neste computador. Diz o que aconteceu em cada repositório. */
   updateTaskBranch(taskId: string): Promise<Array<{ repository: string; result: 'merged' | 'up-to-date' | 'conflict' | 'dirty'; conflicts: string[] }>>;
+  /** Confere agora se dev, homologação e produção divergem (um hotfix que não voltou para a dev, por exemplo). */
+  checkDrift(): Promise<void>;
+  /** "Levar para a dev": abre um pull request com o cherry-pick do commit para a branch de desenvolvimento. */
+  bringBackDrift(input: { repositoryId: string; sha: string }): Promise<void>;
   /** "Revisar com a IA": a IA lê o que um pull request em que você é revisor muda e resume para você. Nada vai para o Azure. */
   reviewWithAi(id: string): Promise<void>;
   /** Para o agente que está trabalhando na tarefa. */
