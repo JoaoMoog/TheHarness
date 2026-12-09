@@ -6,6 +6,7 @@ import { fixBranchName } from '@shared/domain/ai/agents';
 import { Button, Panel, PanelHeader, Pill } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { readableCode } from '@/components/prevalidation';
+import { VERDICT_TONE as REVIEW_TONE } from '@/components/pr-review';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
@@ -83,9 +84,50 @@ function ReproductionResult({ run }: { run: Reproduction }): ReactNode {
   );
 }
 
+/** A revisão da IA do pull request que o agente abriu: o mesmo texto está comentado nele. */
+function FixReviewResult({ review }: { review: NonNullable<FixWork['review']> }): ReactNode {
+  const r = t.prReview;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h4 className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+        {t.agentWork.review.title}
+        {review.status === 'done' && review.verdict ? <Pill tone={REVIEW_TONE[review.verdict]}>{r.verdict[review.verdict]}</Pill> : null}
+      </h4>
+      {review.status === 'running' ? (
+        <p className="inline-flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
+          <RefreshCw aria-hidden className="size-4 shrink-0 animate-spin" />
+          {t.agentWork.review.running}
+        </p>
+      ) : review.status === 'failed' ? (
+        <p className="text-sm text-muted-foreground">{t.agentWork.review.failed}</p>
+      ) : (
+        <>
+          {review.summary ? <p className="text-sm">{review.summary}</p> : null}
+          {review.findings.length > 0 ? (
+            <ul className="list-disc pl-5 text-sm" aria-label={r.findingsTitle}>
+              {review.findings.map((finding, index) => (
+                <li key={index}>
+                  <span className="font-medium">{r.severity[finding.severity]}:</span> {finding.text}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">{r.noFindings}</p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 function FixResult({ run }: { run: FixWork }): ReactNode {
   return (
     <div className="flex flex-col gap-3">
+      {run.auto ? (
+        <p>
+          <Pill tone="info">{t.agentWork.auto}</Pill>
+        </p>
+      ) : null}
       {run.summary ? <p>{run.summary}</p> : null}
       {run.branches.length > 0 ? (
         <ul className="flex flex-col gap-1.5 text-sm">
@@ -118,6 +160,7 @@ function FixResult({ run }: { run: FixWork }): ReactNode {
           </ul>
         </div>
       ) : null}
+      {run.review ? <FixReviewResult review={run.review} /> : null}
     </div>
   );
 }

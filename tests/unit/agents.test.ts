@@ -83,7 +83,9 @@ describe('"Pode iniciar"', () => {
     ]);
     // A branch da correção vira a da tarefa nesse repositório.
     expect(app.task().repositories.find((entry) => entry.repositoryId === 'portal-api')).toMatchObject({ branch: 'fix/4521-20261125', changedFiles: 2 });
-    expect(app.task().history[0]?.text).toBe('A IA corrigiu na branch fix/4521-20261125 e o pull request foi aberto.');
+    expect(app.task().history.map((entry) => entry.text)).toContain('A IA corrigiu na branch fix/4521-20261125 e o pull request foi aberto.');
+    // E a IA revisou o pull request aberto.
+    expect(app.task().history[0]?.text).toBe('A IA revisou o pull request da correção: Pode subir.');
 
     // De novo: o mesmo pull request, nunca dois.
     const first = fix?.branches[0]?.pullRequest?.id;
@@ -105,6 +107,88 @@ describe('"Pode iniciar"', () => {
     const refused = host(fakes({ fail: { fix: 'push-failed' } }));
     await refused.actions.beginFix('t-4521').done;
     expect(refused.task().fix).toMatchObject({ status: 'failed', problem: 'push-failed' });
+  });
+});
+
+describe('o agente que corrige o build quebrado', () => {
+  const setting = (value: string) => (snapshot: Snapshot): Snapshot => ({
+    ...snapshot,
+    variables: [...snapshot.variables.filter((variable) => variable.name !== 'BUILD_CORRECAO_IA'), { name: 'BUILD_CORRECAO_IA', value, set: true, source: 'you' }],
+  });
+
+  it('a pipeline da tarefa quebrou num teste: corrige sozinho, abre o PR para dev e a IA revisa ele, comentando no Azure', async () => {
+    const services = fakes();
+    const comments: Array<{ pullRequestId: number; text: string; status: string }> = [];
+    const thread = services.azure!.pullRequestThread!.bind(services.azure);
+    services.azure!.pullRequestThread = async (org, project, repository, pullRequestId, input) => {
+      comments.push({ pullRequestId, text: input.text, status: input.status });
+      return thread(org, project, repository, pullRequestId, input);
+    };
+    const app = host(services);
+    const started = app.actions.fixBrokenBuild('run-4');
+    expect(started).toBeDefined();
+    expect(app.get().runs.find((run) => run.id === 'run-4')?.autoFixAt).toBe(NOW.toISOString());
+    await started!.done;
+
+    const fix = app.task('t-5120').fix;
+    expect(fix).toMatchObject({ status: 'done', auto: true, fromRunId: 'run-4' });
+    expect(fix?.branches[0]?.pullRequest).toBeDefined();
+    expect(fix?.review).toMatchObject({ status: 'done', verdict: 'approve', findings: [] });
+    expect(comments).toHaveLength(fix!.branches.length);
+    expect(comments[0]).toMatchObject({ pullRequestId: fix?.branches[0]?.pullRequest?.id, status: 'closed' });
+    expect(comments[0]?.text).toContain('logo depois de abrir a correção');
+    const history = app.task('t-5120').history.map((entry) => entry.text);
+    const pipeline = app.get().pipelines.find((each) => each.id === 'approver-web')?.name;
+    expect(history).toContain(`A pipeline ${pipeline} quebrou: a IA começou a corrigir sozinha.`);
+    expect(history[0]).toBe('A IA revisou o pull request da correção: Pode subir.');
+
+    // A mesma execução nunca de novo.
+    expect(app.actions.fixBrokenBuild('run-4')).toBeUndefined();
+  });
+
+  it('um problema sério na revisão deixa o comentário aberto no pull request', async () => {
+    const services = fakes({ reviewVerdict: 'blocking' });
+    const statuses: string[] = [];
+    const thread = services.azure!.pullRequestThread!.bind(services.azure);
+    services.azure!.pullRequestThread = async (...args) => {
+      statuses.push(args[4].status);
+      return thread(...args);
+    };
+    const app = host(services);
+    await app.actions.fixBrokenBuild('run-4')!.done;
+    expect(app.task('t-5120').fix?.review?.verdict).toBe('blocking');
+    expect(statuses.every((status) => status === 'active')).toBe(true);
+  });
+
+  it('com "propor" ou "desligada", só o botão; sem revisão com REVISAO_IA=desligada', async () => {
+    expect(host(fakes(), setting('propor')).actions.fixBrokenBuild('run-4')).toBeUndefined();
+    expect(host(fakes(), setting('desligada')).actions.fixBrokenBuild('run-4')).toBeUndefined();
+
+    const noReview = host(fakes(), (snapshot) => ({ ...snapshot, variables: [...snapshot.variables.filter((variable) => variable.name !== 'REVISAO_IA'), { name: 'REVISAO_IA', value: 'desligada', set: true, source: 'you' }] }));
+    await noReview.actions.fixBrokenBuild('run-4')!.done;
+    expect(noReview.task('t-5120').fix).toMatchObject({ status: 'done', auto: true });
+    expect(noReview.task('t-5120').fix?.review).toBeUndefined();
+  });
+
+  it('não começa sozinho onde a IA não pode ler, nem depois de tentar duas vezes na tarefa', () => {
+    const closed = host(fakes(), (snapshot) => ({ ...snapshot, systems: snapshot.systems.map((system) => ({ ...system, aiAllowed: false })) }));
+    expect(closed.actions.fixBrokenBuild('run-4')).toBeUndefined();
+    expect(closed.task('t-5120').fix).toBeUndefined();
+
+    const tired = host(fakes(), (snapshot) => {
+      const failed = snapshot.runs.find((run) => run.id === 'run-4')!;
+      const older = (id: string, hours: number) => ({ ...failed, id, startedAt: new Date(new Date(failed.startedAt).getTime() - hours * 3_600_000).toISOString(), autoFixAt: failed.startedAt });
+      return { ...snapshot, runs: [...snapshot.runs, older('run-old-1', 2), older('run-old-2', 3)] };
+    });
+    expect(tired.actions.fixBrokenBuild('run-4')).toBeUndefined();
+  });
+
+  it('uma correção pedida à mão para a mesma falha conta: o agente não abre outra', async () => {
+    const app = host(fakes());
+    await app.actions.beginFix('t-5120').done;
+    expect(app.task('t-5120').fix).toMatchObject({ fromRunId: 'run-4' });
+    expect(app.task('t-5120').fix?.auto).toBeUndefined();
+    expect(app.actions.fixBrokenBuild('run-4')).toBeUndefined();
   });
 });
 

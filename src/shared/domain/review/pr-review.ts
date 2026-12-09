@@ -91,6 +91,8 @@ export function reviewComment(
   repository: string,
   environment: string,
   holds: boolean,
+  /** Outra última linha, para um pull request que não é de subida (o da correção de um build). */
+  footer?: string,
 ): string {
   const r = t.prReview;
   const verdict = review.verdict ?? 'attention';
@@ -101,7 +103,7 @@ export function reviewComment(
     review.summary ?? '',
     ...(mine.length > 0 ? ['', `**${r.findingsTitle}**`, '', ...mine.map((finding) => `- ${MARK[finding.severity]} ${placeOf(finding)}${finding.text}`)] : []),
     '',
-    `_${r.commentFooter(environment, review.model, holds)}_`,
+    `_${footer ?? r.commentFooter(environment, review.model, holds)}_`,
   ].join('\n');
 }
 

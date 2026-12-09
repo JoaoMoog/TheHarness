@@ -821,6 +821,8 @@ export const t = {
       fix: 'Corrigir com a IA',
       fixNamed: (title: string) => `Corrigir com a IA: ${title}`,
       fixHint: 'A IA corrige numa branch nova, começando pelo que o log mostra, e abre o pull request.',
+      autoFixing: 'A IA já está corrigindo esta falha sozinha.',
+      autoFixed: 'A IA corrigiu esta falha sozinha e abriu o pull request.',
     },
   },
 
@@ -1601,6 +1603,7 @@ export const t = {
       PASTA_REPOSITORIOS: 'Pasta dos repositórios',
       IA_PROVEDOR: 'Qual IA usar',
       REVISAO_IA: 'Revisão da IA antes de subir',
+      BUILD_CORRECAO_IA: 'Build quebrado: a IA corrige',
       AWS_REGION: 'Região da AWS',
       AWS_PROFILE: 'Perfil da AWS',
       AWS_BEARER_TOKEN_BEDROCK: 'Chave do Bedrock',
@@ -1643,6 +1646,8 @@ export const t = {
         '"auto" usa a IA que estiver conectada (o Copilot primeiro); "copilot" ou "bedrock" fixam uma delas quando as duas estão conectadas.',
       REVISAO_IA:
         'Antes de um pull request de subida juntar, a IA lê o que ele muda e comenta no Azure DevOps. "bloquear" segura o pull request quando ela acha um problema sério (você decide se sobe mesmo assim); "avisar" só comenta; "desligada" não revisa.',
+      BUILD_CORRECAO_IA:
+        'Quando a pipeline de uma tarefa quebra por erro no código ou num teste. "fazer" (padrão): a IA lê o log, corrige numa branch nova, abre o pull request para dev e revisa ele, sem você pedir; você só aprova. "propor": mostra o botão "Corrigir com a IA". "desligada": nem o botão.',
       AWS_REGION: 'A região do Bedrock da empresa, como us-east-1 ou sa-east-1.',
       AWS_PROFILE: 'Um perfil do AWS CLI (~/.aws/config), inclusive de login único. Vazio: as variáveis do sistema ou o perfil padrão.',
       AWS_BEARER_TOKEN_BEDROCK: 'Uma chave de API do Bedrock. Vale antes do perfil e das chaves de acesso.',
@@ -1962,6 +1967,16 @@ export const t = {
     interrupted: 'Parou quando o app fechou.',
     prCheck: 'Para conferir antes de aprovar:',
     prFooter: 'Aberto pelo mharness, a pedido do desenvolvedor da tarefa.',
+    prBroke: (pipeline: string, summary: string | undefined) => `**A pipeline ${pipeline} quebrou.**${summary ? ` ${summary}` : ''}`,
+    prFooterAuto: 'Aberto sozinho pelo mharness porque a pipeline quebrou (BUILD_CORRECAO_IA=fazer). Nada junta sem alguém aprovar.',
+    auto: 'Começou sozinha: o build quebrou',
+    review: {
+      title: 'Revisão da IA do pull request',
+      running: 'A IA está revisando o pull request…',
+      failed: 'A revisão da IA não rodou. O pull request está aberto mesmo assim.',
+      commentFooter: (model: string | undefined) =>
+        `Revisado pelo mharness${model ? ` (${model})` : ''} logo depois de abrir a correção. O pull request não junta sozinho: alguém precisa aprovar. A IA pode errar: confira antes.`,
+    },
     problem: {
       'not-allowed': 'A IA ainda não pode ler o código deste sistema. Libere em Conexões, no sistema.',
       'no-code': 'Nenhum repositório deste sistema está no seu computador. Clone em Conexões › Pastas do computador.',
@@ -1985,6 +2000,8 @@ export const t = {
       } satisfies Record<NonNullable<Reproduction['verdict']>, string>,
       fixed: (branch: string) => `A IA corrigiu na branch ${branch} e o pull request foi aberto.`,
       fixFailed: 'A correção pela IA não terminou.',
+      autoFix: (pipeline: string) => `A pipeline ${pipeline} quebrou: a IA começou a corrigir sozinha.`,
+      reviewed: (verdict: string) => `A IA revisou o pull request da correção: ${verdict}.`,
     },
   },
 

@@ -222,6 +222,28 @@ describe('a subida para desenvolvimento e homologação', () => {
     expect(explain).toHaveBeenCalledTimes(1);
   });
 
+  it('explicada a falha, o agente que corrige o build fica sabendo, uma vez só', async () => {
+    let snapshot = reviewOff(fixed(buildSampleSnapshot(NOW)));
+    const explained: string[] = [];
+    const actions = promotionActions({
+      read: () => snapshot,
+      write: (next) => {
+        snapshot = next;
+      },
+      context: () => ({ now: NOW.toISOString(), newId: (prefix) => `${prefix}-new` }),
+      services: fakes({ pipelineFails: true }),
+      failureExplained: (runId) => explained.push(runId),
+    });
+    await actions.findPipelines();
+    await actions.promote({ taskId: 't-4521', environment: 'dev' });
+    for (let index = 0; index < 3; index++) await actions.tick();
+    await vi.waitFor(() => expect(explained).toHaveLength(1));
+    const failed = snapshot.runs.find((run) => run.taskId === 't-4521' && run.status === 'failed')!;
+    expect(explained).toEqual([failed.id]);
+    await actions.refreshRun(failed.id);
+    expect(explained).toHaveLength(1);
+  });
+
   it('produção não sobe por aqui: é a Subida, com o de acordo do cliente', async () => {
     const app = host(fakes());
     await expect(app.actions.promote({ taskId: 't-4521', environment: 'prod' })).rejects.toThrow();

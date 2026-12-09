@@ -333,6 +333,8 @@ export interface PipelineRun {
   url?: string;
   /** Quando falhou: o que a IA leu no log e explica em palavras simples. */
   failure?: PipelineFailure;
+  /** Quando o agente começou sozinho a corrigir esta falha: nunca duas vezes para a mesma execução. */
+  autoFixAt?: string;
 }
 
 /** De onde veio a falha de uma execução, no entender da IA. */
