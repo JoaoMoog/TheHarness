@@ -27,7 +27,8 @@ test('o que foi anotado continua lá depois de fechar e abrir o app de novo', as
   // O app da própria pessoa: vazio, e nada inventado.
   await expect(window.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
   await expect(window.getByText('Dados de exemplo')).toHaveCount(0);
-  await expect(window.getByText('Nada precisando de você agora.')).toBeVisible();
+  // O que precisa da pessoa fica nos cartões: não há lista à parte.
+  await expect(window.getByRole('heading', { level: 2, name: 'Precisa de você' })).toHaveCount(0);
 
   // Uma mensagem colada do Teams (quem pediu vem junto), que vira tarefa com um clique e é começada.
   const box = window.getByRole('main').getByRole('textbox', { name: 'Anotar pedido' });
