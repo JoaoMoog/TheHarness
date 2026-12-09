@@ -3,6 +3,7 @@ import type { AgentActivity, AgentId, PipelineRun, Promotion, PromotionReview, T
 import { autoActions } from '../../application/tasks/auto';
 import { reviewRequestActions } from '../../application/review/review-requests';
 import { freshnessActions } from '../../application/tasks/freshness';
+import { riskActions } from '../../application/delivery/risk';
 import { startActions } from '../../application/tasks/start';
 import { codeReviewActions } from '../../application/review/code-review';
 import { agentActions } from '../../application/ai/agents';
@@ -139,6 +140,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
   // Os pull requests para revisar: "Revisar com a IA" roda o mesmo código do app, com o Git e a IA de mentira.
   const reviewRequests = reviewRequestActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const freshness = freshnessActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const risk = riskActions({ read: () => snapshot, services });
   const start = startActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const codeReview = codeReviewActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const release = releaseActions({ read: () => snapshot, write: (next) => update(next), context, services, refreshRun });
@@ -480,6 +482,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     startFix: agents.startFix,
     reviewWithAi: reviewRequests.reviewWithAi,
     updateTaskBranch: freshness.updateTaskBranch,
+    assessRisk: risk.assessRisk,
     async sendTaskChanges(taskId) {
       const sent = await freshness.sendTaskChanges(taskId);
       // O exemplo não tem Git para contar de novo: o que foi enviado deixa de faltar.

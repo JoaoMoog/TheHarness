@@ -10,6 +10,7 @@ import { authHeader, runGit } from './git';
 import { branchOf, gitDirOf, originOf } from '@shared/domain/delivery/git-files';
 import { parseNumstatLog } from '@shared/domain/delivery/diagnosis';
 import { trimDiff } from '@shared/domain/review/pr-review';
+import { countBugFixes, parseNumstat } from '@shared/domain/delivery/risk';
 
 /**
  * Acha os clones neste computador: na pasta que a pessoa indicou em
@@ -436,6 +437,26 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       } finally {
         if (!open) await inRepo(path, ['worktree', 'remove', '--force', folder]).catch(() => undefined);
       }
+    },
+
+    async riskFacts({ path, repository, source, target, historyDays, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd: path, signal, config, timeoutMs: 5 * 60_000 });
+      const fetched = await inRepo(['fetch', '--quiet', 'origin', `+refs/heads/${target}:refs/remotes/origin/${target}`], await remoteConfig(signal));
+      if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+      // A branch como está no servidor, que é o que o pull request leva; sem ela lá, a deste computador.
+      const remote = await inRepo(['fetch', '--quiet', 'origin', `+refs/heads/${source}:refs/remotes/origin/${source}`], await remoteConfig(signal));
+      const sourceRef = remote.code === 0 ? `origin/${source}` : `refs/heads/${source}`;
+      const numstat = await inRepo(['diff', '--numstat', '--no-renames', `origin/${target}...${sourceRef}`]);
+      if (numstat.code !== 0) throw fixProblem(numstat.stderr, 'no-base');
+      const files = parseNumstat(repository, numstat.stdout);
+      if (files.length === 0) return { files, bugFixes: {} };
+      // O histórico do ambiente, só dos arquivos que mudam (os primeiros, numa linha de comando que cabe no Windows).
+      const paths = files.slice(0, 200).map((file) => file.path);
+      const log = await inRepo(['log', '--no-merges', `--since=${historyDays}.days.ago`, '--format=%x1e%s', '--name-only', `origin/${target}`, '--', ...paths]);
+      const bugFixes = log.code === 0 ? countBugFixes(repository, log.stdout, new Set(paths)) : {};
+      return { files, bugFixes };
     },
 
     async reviewCheckout({ path, source, target, signal, local = false }) {

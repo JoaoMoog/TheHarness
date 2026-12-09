@@ -22,6 +22,7 @@ import type {
 import type { PrevalidationInput, PrevalidationAnswer } from '../domain/ai/prevalidation';
 import type { ReproduceAnswer, FixAnswer } from '../domain/ai/agents';
 import type { ReleaseNotesInput } from '../domain/delivery/release-notes';
+import type { RiskFacts } from '../domain/delivery/risk';
 import type { RememberIdea } from '../domain/brain/brain-judge';
 import type { OrganizeInput } from '../domain/tasks/organize';
 import type { AzureCard, CardFieldChange, CardState, CardTarget } from '../domain/tasks/cards';
@@ -367,6 +368,12 @@ export interface ReposService {
    * aberta e arquivos mudados, ou com conflito, não muda nada e diz por quê.
    */
   updateBranch?(input: { path: string; branch: string; base: string; signal?: AbortSignal }): Promise<{ result: 'merged' | 'up-to-date' | 'conflict' | 'dirty'; conflicts: string[] }>;
+  /**
+   * Para a previsão de risco: o que `source` muda sobre `target` (linhas por
+   * arquivo) e, nos últimos `historyDays` dias de `target`, quantos commits de
+   * correção de bug mexeram em cada um desses arquivos. Não muda nada.
+   */
+  riskFacts?(input: { path: string; repository: string; source: string; target: string; historyDays: number; signal?: AbortSignal }): Promise<Pick<RiskFacts, 'files' | 'bugFixes'>>;
 }
 
 export interface ReviewCheckout {
