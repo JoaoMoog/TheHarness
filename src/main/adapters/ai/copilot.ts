@@ -5,7 +5,8 @@ import { ConnectError, PrevalidationError, isAbort } from '@shared/application/p
 import type { AiService, AiSignIn, PrevalidationInput, StepReporter } from '@shared/application/ports';
 import { readFixAnswer, readReproduceAnswer } from '@shared/domain/ai/agents';
 import { readPrevalidationAnswer } from '@shared/domain/ai/prevalidation';
-import { FIX_SCHEMA, REPRODUCE_SCHEMA, REVIEW_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt } from './agent-prompts';
+import { FIX_SCHEMA, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, testPlanPrompt } from './agent-prompts';
+import { readTestPlanAnswer } from '@shared/domain/ai/test-plan';
 import { readReviewAnswer } from '@shared/domain/review/pr-review';
 import { WRITE_TOOLS, createCodeTools } from './code-tools';
 import { CONVERSATION_SCHEMA, FAILURE_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, PULL_REQUEST_TEXT_SCHEMA, RELEASE_NOTES_SCHEMA, conversationPrompt, failurePrompt, organizePrompt, prevalidationPrompt, pullRequestTextPrompt, releaseNotesPrompt } from './prompts';
@@ -717,6 +718,15 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
       const names = input.repositories.map((repository) => repository.name);
       const ran = await codeSession(
         { input, prompt: reproducePrompt(input), schema: REPRODUCE_SCHEMA, read: (text) => readReproduceAnswer(text, names), what: 'reproduced a task' },
+        progress,
+        signal,
+      );
+      return { ...ran.answer, credits: ran.credits, model: ran.model };
+    },
+
+    async writeTestPlan(input, progress, signal) {
+      const ran = await codeSession(
+        { input, prompt: testPlanPrompt(input), schema: TEST_PLAN_SCHEMA, read: (text) => readTestPlanAnswer(text), what: 'wrote a test plan' },
         progress,
         signal,
       );

@@ -102,6 +102,10 @@ export function activityOf(snapshot: Pick<Snapshot, 'tasks' | 'agentActivity'> &
         outcome: fix.status === 'done' ? 'ok' : 'attention',
       });
     }
+    const plan = task.testPlan;
+    if (plan?.finishedAt && plan.status === 'done' && plan.cases) {
+      out.push({ id: `${plan.runId}-act`, agentId: 'tester', at: plan.finishedAt, taskId: task.id, summary: t.agents.did.tester(task.title, plan.cases.length), outcome: 'ok' });
+    }
     // O revisor de código: a revisão da IA do pull request de cada subida.
     for (const promotion of Object.values(task.promotions)) {
       const review = promotion.aiReview;

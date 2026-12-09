@@ -1,6 +1,6 @@
 /** O modelo deste contexto: tarefas, o que a pessoa está fazendo agora, a Caixa de entrada e as pendências. O resto do modelo está em `domain/model.ts`. */
 import type { EnvironmentId } from '../model';
-import type { FixProblem, FixWork, Prevalidation, Reproduction } from '../ai/model';
+import type { FixProblem, FixWork, Prevalidation, Reproduction, TestPlan } from '../ai/model';
 import type { ReleaseConsent } from '../delivery/model';
 
 /* ----------------------------------------------------------------- tarefas */
@@ -194,6 +194,8 @@ export interface Task {
   reproduction?: Reproduction;
   /** "Pode iniciar": a correção numa branch própria e o pull request dela. */
   fix?: FixWork;
+  /** "Roteiro de teste": os testes manuais para quem valida, prontos para virar uma planilha. */
+  testPlan?: TestPlan;
   /** O de acordo para produção: do cliente (pelo Teams) ou uma autorização do dev, com a evidência. */
   consent?: ReleaseConsent;
   /** O pedido de onde a tarefa veio, e como ela foi feita. Ausente nas tarefas anteriores à 0.5.0 e nos cards. */

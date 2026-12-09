@@ -480,6 +480,8 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     ...connected,
     validateWithAi: agents.validateWithAi,
     startFix: agents.startFix,
+    writeTestPlan: agents.writeTestPlan,
+    attachTestPlan: agents.attachTestPlan,
     reviewWithAi: reviewRequests.reviewWithAi,
     updateTaskBranch: freshness.updateTaskBranch,
     assessRisk: risk.assessRisk,

@@ -21,6 +21,7 @@ import type {
 } from '../domain/model';
 import type { PrevalidationInput, PrevalidationAnswer } from '../domain/ai/prevalidation';
 import type { ReproduceAnswer, FixAnswer } from '../domain/ai/agents';
+import type { TestPlanAnswer } from '../domain/ai/test-plan';
 import type { ReleaseNotesInput } from '../domain/delivery/release-notes';
 import type { RiskFacts } from '../domain/delivery/risk';
 import type { RememberIdea } from '../domain/brain/brain-judge';
@@ -196,6 +197,8 @@ export interface AzureService {
   comments(org: string, project: string, id: number): Promise<CardComment[]>;
   /** Escreve um comentário num card, ou muda um que o app escreveu (`commentId`). Devolve o número dele. */
   saveComment(org: string, project: string, id: number, text: string, commentId?: number): Promise<number>;
+  /** Anexa um arquivo ao card (o roteiro de teste, por exemplo), com um comentário no anexo. */
+  attachFile?(org: string, project: string, id: number, file: { name: string; data: Uint8Array; comment: string }): Promise<{ url: string }>;
   /**
    * Abre um pull request de `source` para `target` num repositório, ligado ao
    * card (`workItemId`). Um que já está aberto para as mesmas branches é só
@@ -456,6 +459,12 @@ export interface ReproduceInput extends Omit<PrevalidationInput, 'remember' | 's
 }
 
 
+/** O que o especialista em teste leva: a tarefa, o que a validação e a correção disseram, e o código para ler os nomes da tela. */
+export interface TestPlanInput extends ReproduceInput {
+  reproduction?: { explanation: string; steps: string[] };
+  fix?: { summary: string; check: string[]; changedFiles: string[] };
+}
+
 export interface FixInput extends Omit<PrevalidationInput, 'remember' | 'similar'> {
   prevalidation?: PriorReading;
   reproduction?: { verdict: string; explanation: string; where: Array<{ repository?: string; path?: string; text: string }> };
@@ -535,6 +544,8 @@ export interface AiService {
   writeReleaseNotes?(input: ReleaseNotesInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** "Validar com IA": segue o cenário da tarefa pelo código, só lendo, e diz se ele acontece. */
   reproduce?(input: ReproduceInput, progress: (text: string) => void, signal: AbortSignal): Promise<ReproduceAnswer>;
+  /** "Roteiro de teste": lê a tarefa e o código, só lendo, e escreve os testes manuais para quem não é técnico. */
+  writeTestPlan?(input: TestPlanInput, progress: (text: string) => void, signal: AbortSignal): Promise<TestPlanAnswer>;
   /** "Pode iniciar": corrige a tarefa mudando arquivos, só dentro das pastas dadas (as branches da correção). */
   fix?(input: FixInput, progress: (text: string) => void, signal: AbortSignal): Promise<FixAnswer>;
   /** Revisa o que um pull request muda, só lendo, antes de ele juntar. */
@@ -665,7 +676,7 @@ export interface Services {
 
 export type { PrevalidationInput, PrevalidationAnswer };
 
-export type { ReproduceAnswer, FixAnswer };
+export type { ReproduceAnswer, FixAnswer, TestPlanAnswer };
 
 export type { ReleaseNotesInput };
 

@@ -317,12 +317,16 @@ export interface HarnessApi {
   validateWithAi(taskId: string): Promise<void>;
   /** "Pode iniciar": a IA corrige numa branch fix/ nova, o app grava, envia e abre o pull request ligado ao card. */
   startFix(taskId: string): Promise<void>;
+  /** "Escrever roteiro de teste": o especialista em teste lê a tarefa e o código e escreve os testes manuais. Volta na hora. */
+  writeTestPlan(taskId: string): Promise<void>;
+  /** Anexa a planilha do roteiro de teste ao card da tarefa no Azure, com um comentário avisando. */
+  attachTestPlan(taskId: string): Promise<void>;
   /** "Atualizar com a dev": junta a branch de desenvolvimento na da tarefa, só neste computador. Diz o que aconteceu em cada repositório. */
   updateTaskBranch(taskId: string): Promise<Array<{ repository: string; result: 'merged' | 'up-to-date' | 'conflict' | 'dirty'; conflicts: string[] }>>;
   /** "Revisar com a IA": a IA lê o que um pull request em que você é revisor muda e resume para você. Nada vai para o Azure. */
   reviewWithAi(id: string): Promise<void>;
   /** Para o agente que está trabalhando na tarefa. */
-  stopAgentWork(taskId: string, work: 'reproduction' | 'fix'): Promise<void>;
+  stopAgentWork(taskId: string, work: 'reproduction' | 'fix' | 'testPlan'): Promise<void>;
   /** O que a pessoa diz sobre um achado. Uma correção ou uma resposta vira nota; `null` volta atrás. */
   judgeFinding(taskId: string, findingId: string, verdict: FindingVerdict | null): Promise<void>;
   saveNote(input: NoteInput): Promise<BrainNote>;

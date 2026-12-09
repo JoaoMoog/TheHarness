@@ -66,6 +66,8 @@ const LISTED_METHODS = [
   'cancelPrevalidation',
   'validateWithAi',
   'startFix',
+  'writeTestPlan',
+  'attachTestPlan',
   'reviewWithAi',
   'updateTaskBranch',
   'assessRisk',

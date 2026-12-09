@@ -216,6 +216,8 @@ export function createFakeServices(options: FakeServicesOptions): Services {
   /** O que mudou em cada card de mentira; um card em que ninguém mexeu é novo e vazio. */
   const cards = new Map<number, CardNow>();
   const comments = new Map<number, CardComment[]>();
+  /** Os anexos que o app pôs em cada card (o roteiro de teste). */
+  const attachments = new Map<number, Array<{ name: string; size: number; comment: string }>>();
   const now = (id: number): CardNow => cards.get(id) ?? { rev: 1, state: 'New', category: 'proposed' };
 
   const repositories = (): AzureRepository[] =>
@@ -467,6 +469,11 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         await abortable(delay / 4);
         return input.threadId ?? 7000 + ++threads;
       },
+      async attachFile(_org, _project, id, file) {
+        await abortable(delay / 3);
+        attachments.set(id, [...(attachments.get(id) ?? []), { name: file.name, size: file.data.length, comment: file.comment }]);
+        return { url: `https://dev.azure.com/empresa/_apis/wit/attachments/${id}-${attachments.get(id)!.length}?fileName=${encodeURIComponent(file.name)}` };
+      },
       async saveComment(_org, _project, id, text, commentId) {
         await abortable(delay / 3);
         const list = comments.get(id) ?? [];
@@ -717,6 +724,42 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           model: input.model,
         };
       },
+      async writeTestPlan(input, progress, signal) {
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        const first = input.repositories[0]?.name;
+        for (const place of ['/src', '/src/Telas', '/src/Pedidos']) {
+          progress(`Lendo ${first ?? 'o código'}${place}…`);
+          await abortable(delay * 0.5, signal);
+        }
+        return {
+          intro: `Agora um pedido com cupom de desconto pode ser pago normalmente. Este roteiro confere "${input.task.title}" e o que fica perto dele.`,
+          before: ['Um usuário de teste com acesso ao Portal do cliente.', 'Um cupom de desconto válido (por exemplo, BEMVINDO10).'],
+          cases: [
+            {
+              title: 'Pagar um pedido com cupom de desconto',
+              kind: 'main',
+              data: 'Cupom BEMVINDO10, pedido de R$ 120,00',
+              steps: ['Entre no Portal do cliente com o usuário de teste.', 'Clique em Novo pedido e escolha um produto de R$ 120,00.', 'No campo Cupom, digite BEMVINDO10 e clique em Aplicar.', 'Clique em Pagar.'],
+              expected: 'Aparece a mensagem "Pagamento confirmado" e o pedido fica com o valor de R$ 108,00.',
+            },
+            {
+              title: 'Desconto que deixa o pedido abaixo do valor mínimo',
+              kind: 'variation',
+              data: 'Cupom BEMVINDO10, pedido de R$ 50,00',
+              steps: ['Abra um pedido de R$ 50,00.', 'Aplique o cupom BEMVINDO10.', 'Clique em Pagar.'],
+              expected: 'Aparece o aviso "O valor mínimo do pedido é R$ 50,00" e o pagamento não é feito.',
+            },
+            {
+              title: 'Pagar um pedido sem cupom',
+              kind: 'regression',
+              steps: ['Abra um pedido de R$ 120,00 sem usar cupom.', 'Clique em Pagar.'],
+              expected: 'Aparece "Pagamento confirmado" e o valor continua R$ 120,00.',
+            },
+          ],
+          credits: 1.6,
+          model: input.model,
+        };
+      },
       async fix(input, progress, signal) {
         if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
         for (const repository of input.repositories) {
@@ -800,6 +843,7 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
   const prevalidate = copilot.prevalidate.bind(copilot);
   const reproduce = copilot.reproduce!.bind(copilot);
   const fix = copilot.fix!.bind(copilot);
+  const testPlan = copilot.writeTestPlan!.bind(copilot);
   const reviewChanges = copilot.reviewChanges!.bind(copilot);
   return {
     async signIn({ step, signal }) {
@@ -844,6 +888,10 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
     async fix(input, progress, signal) {
       failing();
       return fix(input, progress, signal);
+    },
+    async writeTestPlan(input, progress, signal) {
+      failing();
+      return testPlan(input, progress, signal);
     },
     async reviewChanges(input, progress, signal) {
       failing();
