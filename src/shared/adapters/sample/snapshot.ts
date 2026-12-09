@@ -17,6 +17,7 @@ import type {
   Task,
 } from '../../domain/model';
 import { fileOf } from '../../domain/brain/brain-file';
+import { sampleDrift } from './drift';
 import { recoverAudit } from '../../domain/delivery/audit';
 import { taskBranchName } from '../../domain/tasks/naming';
 import { variablesOf } from '../../domain/connections/variables';
@@ -965,6 +966,7 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
       },
     ],
     reviewRequests: sampleReviewRequests(now),
+    drift: sampleDrift(now),
     agentActivity: [
       {
         id: 'act-5',

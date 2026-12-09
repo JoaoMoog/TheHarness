@@ -11,6 +11,7 @@ import { taskRoute } from '@shared/contracts/routes';
 import { toLocalDateString } from '@shared/kernel/time';
 import { Button, Code, EmptyNote, Panel, PanelHeader, Pill, ScreenHeader, Segmented, TextInput } from '@/components/kit';
 import type { Tone } from '@/components/kit';
+import { EnvironmentDrift } from '@/components/environment-drift';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
@@ -362,6 +363,7 @@ export function EnvironmentsScreen(): ReactNode {
     <>
       <ScreenHeader title={t.environments.title} intro={t.environments.intro} />
       <SideBySide />
+      <EnvironmentDrift />
       <History />
     </>
   );

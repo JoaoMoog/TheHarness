@@ -4,6 +4,7 @@ import { autoActions } from '../../application/tasks/auto';
 import { reviewRequestActions } from '../../application/review/review-requests';
 import { explainActions } from '../../application/review/explain';
 import { freshnessActions } from '../../application/tasks/freshness';
+import { driftActions } from '../../application/delivery/drift';
 import { riskActions } from '../../application/delivery/risk';
 import { startActions } from '../../application/tasks/start';
 import { codeReviewActions } from '../../application/review/code-review';
@@ -142,6 +143,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
   const reviewRequests = reviewRequestActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const explanations = explainActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const freshness = freshnessActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const drift = driftActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const risk = riskActions({ read: () => snapshot, services });
   const start = startActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const codeReview = codeReviewActions({ read: () => snapshot, write: (next) => update(next), context, services });
@@ -485,6 +487,8 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     reviewWithAi: reviewRequests.reviewWithAi,
     explain: explanations.explain,
     updateTaskBranch: freshness.updateTaskBranch,
+    checkDrift: drift.checkDrift,
+    bringBackDrift: drift.bringBackDrift,
     assessRisk: risk.assessRisk,
     async sendTaskChanges(taskId) {
       const sent = await freshness.sendTaskChanges(taskId);

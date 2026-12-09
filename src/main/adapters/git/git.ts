@@ -22,6 +22,8 @@ export interface GitOptions {
   timeoutMs?: number;
   /** Configurações só deste comando (`git -c nome=valor`). */
   config?: Record<string, string>;
+  /** Variáveis de ambiente só deste comando (por exemplo, um GIT_INDEX_FILE à parte). */
+  env?: Record<string, string>;
 }
 
 /** Onde está o Git, ou null quando este computador não tem. */
@@ -52,7 +54,7 @@ export function runGit(git: string, args: readonly string[], options: GitOptions
     const child = spawn(git, [...config, ...args], {
       cwd: options.cwd,
       windowsHide: true,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', LANG: 'C', LC_ALL: 'C' },
+      env: { ...process.env, ...options.env, GIT_TERMINAL_PROMPT: '0', LANG: 'C', LC_ALL: 'C' },
       signal: options.signal,
       timeout: options.timeoutMs ?? 120_000,
     });

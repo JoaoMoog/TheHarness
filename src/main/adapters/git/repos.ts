@@ -1,12 +1,16 @@
 import { spawn } from 'node:child_process';
-import { mkdir, readFile, readdir, stat } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
 import { basename, isAbsolute, join, resolve, sep } from 'node:path';
 import { CloneError, FixError } from '@shared/application/ports';
 import type { FoundRepository, ReleaseBuildResult, ReposService } from '@shared/application/ports';
 import type { CommitRef } from '@shared/domain/model';
 import { sameRepository } from '@shared/domain/connections/azure-urls';
 import { authHeader, runGit } from './git';
+import type { GitOptions } from './git';
+import { ENVIRONMENT_ORDER } from '@shared/domain/model';
+import type { EnvironmentId } from '@shared/domain/model';
+import { driftPairs, mergeDrift } from '@shared/domain/delivery/drift';
 import { branchOf, gitDirOf, originOf } from '@shared/domain/delivery/git-files';
 import { parseNumstatLog } from '@shared/domain/delivery/diagnosis';
 import { trimDiff } from '@shared/domain/review/pr-review';
@@ -46,6 +50,10 @@ export interface ReposOptions {
   testTimeoutMs?: number;
 }
 
+/** Até quantos dias atrás a divergência entre ambientes é procurada: o que é mais antigo que isso já virou história. */
+const DRIFT_SINCE_DAYS = 120;
+/** Quantos commits, no máximo, de cada par de ambientes. */
+const DRIFT_MAX_COMMITS = 200;
 /** "Explica pra mim": o diff que vai para a IA, menor que o da revisão (a resposta é curta e vai sem ferramentas). */
 const EXPLAIN_DIFF_CHARS = 60_000;
 
@@ -679,6 +687,93 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       const pushed = await inRelease(['push', '--quiet', '--force', 'origin', `HEAD:refs/heads/${name}`], await remoteConfig(signal));
       if (pushed.code !== 0) throw fixProblem(pushed.stderr, 'push-failed');
       return { picked, leftOut, pushed: true, commit };
+    },
+
+    async environmentDrift({ path, branches, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (args: string[], extra: Pick<GitOptions, 'config' | 'env'> = {}) => runGit(git, args, { cwd: path, signal, timeoutMs: 5 * 60_000, ...extra });
+      const environments = ENVIRONMENT_ORDER.filter((environment) => branches[environment]);
+      const fetched = await inRepo(
+        ['fetch', '--quiet', 'origin', ...environments.map((environment) => `+refs/heads/${branches[environment]}:refs/remotes/origin/${branches[environment]}`)],
+        { config: await remoteConfig(signal) },
+      );
+      if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+      const ref = (environment: EnvironmentId): string => `origin/${branches[environment]}`;
+      // Um índice à parte, com a árvore do ambiente de antes: a mudança é conferida ali, sem tocar no clone da pessoa.
+      const index = join(tmpdir(), `mharness-drift-${process.pid}-${Date.now().toString(36)}`);
+      const patch = `${index}.patch`;
+      const found: Parameters<typeof mergeDrift>[0] = [];
+      try {
+        for (const { upper, lower } of driftPairs(branches)) {
+          // Só os commits sem um igual (mesmo patch) no ambiente de antes, sem os merges das subidas.
+          const listed = await inRepo(['log', '--no-merges', '--cherry-pick', '--right-only', `--since=${DRIFT_SINCE_DAYS}.days.ago`, `-n${DRIFT_MAX_COMMITS}`, '--format=%H%x1f%an%x1f%aI%x1f%s', `${ref(lower)}...${ref(upper)}`]);
+          if (listed.code !== 0) throw new FixError('unexpected', listed.stderr.trim().slice(0, 300));
+          const candidates = listed.stdout
+            .split(/\r?\n/)
+            .filter(Boolean)
+            .map((line) => {
+              const [sha = '', author = '', at = '', subject = ''] = line.split('\x1f');
+              return { sha, author, at, subject };
+            });
+          if (candidates.length === 0) continue;
+          const env = { GIT_INDEX_FILE: index };
+          await inRepo(['read-tree', ref(lower)], { env });
+          const missing: typeof candidates = [];
+          for (const commit of candidates) {
+            // A mudança já está lá (um squash, um conflito resolvido à mão): desfazê-la ali daria certo.
+            const diff = await inRepo(['diff-tree', '-p', '--binary', '--no-commit-id', '--root', commit.sha]);
+            if (diff.code !== 0 || !diff.stdout.trim()) continue;
+            await writeFile(patch, diff.stdout);
+            const present = await inRepo(['apply', '--cached', '--check', '--reverse', patch], { env });
+            if (present.code !== 0) missing.push(commit);
+          }
+          if (missing.length > 0) found.push({ upper, lower, commits: missing });
+        }
+        const inside = new Map<string, EnvironmentId[]>();
+        for (const commit of found.flatMap((each) => each.commits)) {
+          if (inside.has(commit.sha)) continue;
+          const where: EnvironmentId[] = [];
+          for (const environment of environments) {
+            if ((await inRepo(['merge-base', '--is-ancestor', commit.sha, ref(environment)])).code === 0) where.push(environment);
+          }
+          inside.set(commit.sha, where);
+        }
+        return mergeDrift(found, (sha) => inside.get(sha) ?? []);
+      } finally {
+        await rm(index, { force: true }).catch(() => undefined);
+        await rm(patch, { force: true }).catch(() => undefined);
+      }
+    },
+
+    async prepareBringBack({ path, base, commit, branch, message, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (cwd: string, args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd, signal, config, timeoutMs: 10 * 60_000 });
+      const fetched = await inRepo(path, ['fetch', '--quiet', 'origin', `+refs/heads/${base}:refs/remotes/origin/${base}`], await remoteConfig(signal));
+      if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+      const folder = join(options.worktrees ?? join(home, '.mharness', 'worktrees'), `${basename(path)}-${branch.replace(/[^\w.-]+/g, '-')}`);
+      if (await stat(folder).then(() => true, () => false)) await inRepo(path, ['worktree', 'remove', '--force', folder]);
+      await inRepo(path, ['worktree', 'prune']);
+      await mkdir(join(folder, '..'), { recursive: true });
+      const added = await inRepo(path, ['worktree', 'add', '--quiet', '--no-track', '-B', branch, folder, `origin/${base}`]);
+      if (added.code !== 0) throw new FixError('unexpected', added.stderr.trim().slice(0, 300));
+      try {
+        const named = (await inRepo(folder, ['config', 'user.email'])).stdout.trim();
+        const identity: Record<string, string> = named ? {} : { 'user.name': 'mharness', 'user.email': 'mharness@localhost' };
+        // -x deixa no commit de onde ele veio: quem olhar a dev sabe que é o hotfix de produção.
+        const picked = await inRepo(folder, ['cherry-pick', '-x', commit], identity);
+        if (picked.code !== 0) {
+          const conflicts = (await inRepo(folder, ['diff', '--name-only', '--diff-filter=U'])).stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+          await inRepo(folder, ['cherry-pick', '--abort']);
+          throw new FixError('unexpected', conflicts.length > 0 ? `conflict: ${conflicts.join(', ')}` : picked.stderr.trim().slice(0, 300));
+        }
+        await inRepo(folder, ['commit', '--amend', '--quiet', '-m', message], identity);
+        const pushed = await inRepo(folder, ['push', '--quiet', '--force-with-lease', 'origin', `HEAD:refs/heads/${branch}`], await remoteConfig(signal));
+        if (pushed.code !== 0) throw fixProblem(pushed.stderr, 'push-failed');
+      } finally {
+        await inRepo(path, ['worktree', 'remove', '--force', folder]).catch(() => undefined);
+      }
     },
 
     async pathExists(root, path) {

@@ -69,6 +69,8 @@ const LISTED_METHODS = [
   'reviewWithAi',
   'explain',
   'updateTaskBranch',
+  'checkDrift',
+  'bringBackDrift',
   'assessRisk',
   'openTaskInEditor',
   'stopAgentWork',

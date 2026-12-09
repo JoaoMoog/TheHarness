@@ -196,6 +196,7 @@ export const t = {
       moving: (count: number) => plural(count, '1 tarefa subindo', `${count} tarefas subindo`),
       live: (count: number) => plural(count, '1 tarefa no ar', `${count} tarefas no ar`),
       nothing: 'Nada no ar',
+      drift: (count: number) => plural(count, '1 commit não voltou para a dev', `${count} commits não voltaram para a dev`),
     },
     overLimit: (limit: number) => `Acima do seu limite de ${limit}`,
     attention: {
@@ -224,6 +225,8 @@ export const t = {
       aiReview: (environment: string, blocking: boolean) =>
         blocking ? `A revisão da IA segurou a subida para ${environment}` : `A revisão da IA pediu atenção na subida para ${environment}`,
       homologationReady: 'No ar em Desenvolvimento, build verde: pronta para subir para Homologação',
+      drift: (count: number, missing: string) =>
+        `${plural(count, '1 commit', `${count} commits`)} adiante sem voltar para ${missing}: a próxima subida pode desfazer`,
       branchBehind: (repository: string, base: string, behind: number, conflicts: number) =>
         conflicts > 0
           ? `${repository}: juntar com a ${base} vai dar conflito em ${plural(conflicts, '1 arquivo', `${conflicts} arquivos`)}`
@@ -271,6 +274,48 @@ export const t = {
   },
 
   /** Reverter uma Subida que piorou produção. */
+  /** A divergência entre os ambientes: o que está adiante e falta antes. */
+  drift: {
+    title: 'Divergência entre ambientes',
+    intro: 'Commits que estão em Homologação ou em Produção e cuja mudança falta num ambiente de antes, como um hotfix que foi direto para produção. Sem voltar, a próxima subida pode desfazer a correção.',
+    check: 'Conferir agora',
+    checking: 'Conferindo…',
+    checked: (when: string) => `Conferido ${when}`,
+    never: 'Ainda não conferido',
+    clean: 'Dev, homologação e produção em ordem: nada adiante faltando antes.',
+    notReady: 'Para conferir, os repositórios precisam estar clonados neste computador e ter as branches de dev, homologação e produção definidas em Conexões.',
+    count: (count: number) => plural(count, '1 commit fora do lugar', `${count} commits fora do lugar`),
+    foundIn: (environments: string) => `Está em ${environments}`,
+    missingIn: (environments: string) => `falta em ${environments}`,
+    onTheWay: 'Já está na dev: chega em homologação na próxima subida.',
+    by: (author: string, when: string) => `${author}, ${when}`,
+    bringBack: 'Levar para a dev',
+    bringBackTitle: 'Levar este commit para a dev?',
+    bringBackConfirm: (subject: string, dev: string) =>
+      `Abro um pull request para a ${dev} com o cherry-pick de “${subject}”. Nada entra na ${dev} até alguém revisar e juntar.`,
+    bringBackButton: 'Abrir pull request',
+    status: {
+      preparing: 'Preparando o pull request…',
+      'pr-open': 'Pull request aberto para a dev',
+      failed: 'O pull request não foi aberto',
+    },
+    openPr: 'Ver pull request',
+    problem: (what: string) => `A última conferida não deu certo: ${what}`,
+    prTitle: (subject: string) => `Traz para a dev: ${subject}`,
+    commit: (subject: string, from: string) => `${subject} (trazido de ${from} pelo mharness)`,
+    description: (input: { sha: string; subject: string; author: string; from: string; missing: string[] }) =>
+      [
+        `Este commit está em ${input.from} e a mudança dele não está em ${input.missing.join(' nem em ')}.`,
+        '',
+        `- Commit: \`${input.sha.slice(0, 10)}\` ${input.subject}`,
+        `- Autor: ${input.author}`,
+        '',
+        'Sem voltar para a dev, a próxima subida pode desfazer essa mudança.',
+        '',
+        '_Aberto pelo mharness a pedido de quem viu a divergência._',
+      ].join('\n'),
+  },
+
   rollback: {
     action: 'Reverter a Subida',
     confirmTitle: 'Reverter esta Subida?',

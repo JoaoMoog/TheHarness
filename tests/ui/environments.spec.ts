@@ -33,6 +33,24 @@ test.describe('Ambientes', () => {
     expect(csv).toContain('4412');
   });
 
+  test('avisa do hotfix que não voltou para a dev e leva de volta por pull request', async ({ page }) => {
+    await page.goto('/#hoje');
+    const attention = page.getByRole('region', { name: 'Precisa de você' });
+    await attention.getByRole('button', { name: /Ver mais/ }).click();
+    await expect(attention.getByRole('link', { name: /portal-api 1 commit adiante sem voltar para Desenvolvimento/ })).toHaveAttribute('href', '#ambientes');
+
+    await page.goto('/#ambientes');
+    const drift = page.getByRole('region', { name: 'Divergência entre ambientes' });
+    const item = drift.getByRole('listitem').filter({ hasText: 'hotfix: boleto vencido no sábado' });
+    await expect(item.getByText('Está em Produção, falta em Desenvolvimento e Homologação')).toBeVisible();
+    await item.getByRole('button', { name: 'Levar para a dev' }).click();
+    await expect(item.getByRole('alertdialog', { name: 'Levar este commit para a dev?' })).toBeVisible();
+    await item.getByRole('button', { name: 'Abrir pull request' }).click();
+    await expect(item.getByText('Pull request aberto para a dev')).toBeVisible();
+    await expect(item.getByRole('link', { name: 'Ver pull request' })).toBeVisible();
+    await expect(item.getByRole('button', { name: 'Levar para a dev' })).toHaveCount(0);
+  });
+
   test('uma subida feita no app entra no histórico na hora', async ({ page }) => {
     // Meio-dia: os dados de exemplo marcam uma subida para as 23:00, e depois disso ela já teria disparado sozinha.
     await page.clock.install({ time: new Date('2026-11-25T15:00:00Z') });

@@ -24,6 +24,7 @@ import { cardActions } from './tasks/cards';
 import { reviewRequestActions } from './review/review-requests';
 import { explainActions } from './review/explain';
 import { freshnessActions } from './tasks/freshness';
+import { driftActions } from './delivery/drift';
 import { riskActions } from './delivery/risk';
 import { startActions } from './tasks/start';
 import { codeReviewActions } from './review/code-review';
@@ -277,6 +278,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const explanations = explainActions({ read: () => snapshot, write: update, context, services });
   // A branch de cada tarefa em andamento comparada com a de desenvolvimento.
   const freshness = freshnessActions({ read: () => snapshot, write: update, context, services });
+  // Dev, homologação e produção comparadas: o que está adiante e falta antes.
+  const drift = driftActions({ read: () => snapshot, write: update, context, services });
   const risk = riskActions({ read: () => snapshot, services });
   const start = startActions({ read: () => snapshot, write: update, context, services });
   const codeReview = codeReviewActions({ read: () => snapshot, write: update, context, services });
@@ -302,6 +305,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     // O que as subidas marcaram nos cards (juntado em dev, em produção) vai para o Azure.
     await board.send();
     await freshness.tick().catch(() => undefined);
+    await drift.tick().catch(() => undefined);
   };
   const promotionTimer = services.azure ? setInterval(() => void checkPromotions(), PROMOTIONS_EVERY_MS) : undefined;
   const firstPromotionCheck = services.azure ? setTimeout(() => void checkPromotions(), 5_000) : undefined;
@@ -445,6 +449,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     updateTaskBranch: freshness.updateTaskBranch,
     assessRisk: risk.assessRisk,
     sendTaskChanges: freshness.sendTaskChanges,
+    checkDrift: drift.checkDrift,
+    bringBackDrift: drift.bringBackDrift,
     stopAgentWork: agents.stopAgentWork,
     makeTask: automatic.makeTask,
     undoTask: automatic.undoTask,
