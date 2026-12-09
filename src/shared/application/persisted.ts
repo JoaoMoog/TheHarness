@@ -1,6 +1,10 @@
 import type { Snapshot } from '../contracts/api';
+import { weekMinute } from '../domain/delivery/freeze';
 import type {
   AuditEntry,
+  FreezePeriod,
+  FreezeWindow,
+  WeekTime,
   Release,
   ReleaseConsent,
   AiUsage,
@@ -47,6 +51,8 @@ import { featuresOf } from '../domain/connections/features';
 import { variableDef, variablesOf } from '../domain/connections/variables';
 import type { KeptValue } from '../domain/connections/variables';
 import { TASK_STAGE_ORDER } from '../domain/model';
+import { AI_SPEND_KINDS } from '../domain/tasks/cost';
+import type { TaskSpend } from '../domain/tasks/cost';
 
 /**
  * O que o app guarda de um dia para o outro: só o que a pessoa fez. Todo o
@@ -143,7 +149,7 @@ export const DEFAULT_SETTINGS: Settings = {
   localAi: { search: true, gardener: true, voice: true },
   speechVoice: '',
   conversation: { readAloud: true, sendAlone: true },
-  releaseFreeze: { weekdays: [], monthEndDays: 0, dates: [] },
+  releaseFreeze: { weekdays: [], monthEndDays: 0, dates: [], windows: [], periods: [] },
   releaseScheduler: { enabled: true, project: '', pool: '', mergeWaitMinutes: 60 },
 };
 
@@ -631,8 +637,30 @@ function task(entry: unknown): Task[] {
       origin: origin(entry['origin']),
       board: cardSync(entry['board']),
       consent: consent(entry['consent']),
+      aiSpend: aiSpend(entry['aiSpend']),
     } satisfies Task),
   ];
+}
+
+/** O gasto de IA da tarefa: só números que fazem sentido; o resto é deixado de lado. */
+function aiSpend(value: unknown): TaskSpend | undefined {
+  if (!isRecord(value)) return undefined;
+  const amount = (raw: unknown): number | undefined => (typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : undefined);
+  const byProvider: TaskSpend['byProvider'] = {};
+  const providers = isRecord(value['byProvider']) ? value['byProvider'] : {};
+  for (const provider of ['copilot', 'bedrock'] as const) {
+    const credits = amount(providers[provider]);
+    if (credits !== undefined) byProvider[provider] = credits;
+  }
+  const byKind: TaskSpend['byKind'] = {};
+  const kinds = isRecord(value['byKind']) ? value['byKind'] : {};
+  for (const kind of AI_SPEND_KINDS) {
+    const line = kinds[kind];
+    const credits = isRecord(line) ? amount(line['credits']) : undefined;
+    if (isRecord(line) && credits !== undefined) byKind[kind] = { credits, runs: amount(line['runs']) ?? 0 };
+  }
+  if (Object.keys(byProvider).length === 0) return undefined;
+  return { byProvider, byKind, firstAt: text(value['firstAt'], new Date(0).toISOString()), lastAt: text(value['lastAt'], new Date(0).toISOString()) };
 }
 
 function consent(value: unknown): ReleaseConsent | undefined {
@@ -680,7 +708,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** O congelamento de produção: só dias da semana, datas e um número de dias que valem. */
 export function releaseFreeze(value: unknown): Settings['releaseFreeze'] {
-  if (!isRecord(value)) return { weekdays: [], monthEndDays: 0, dates: [] };
+  if (!isRecord(value)) return { weekdays: [], monthEndDays: 0, dates: [], windows: [], periods: [] };
   const weekdays = Array.isArray(value['weekdays']) ? value['weekdays'].filter((day): day is number => Number.isInteger(day) && day >= 0 && day <= 6) : [];
   const monthEnd = Number(value['monthEndDays']);
   const dates = Array.isArray(value['dates']) ? value['dates'].filter((day): day is string => typeof day === 'string' && DAY.test(day)) : [];
@@ -688,7 +716,35 @@ export function releaseFreeze(value: unknown): Settings['releaseFreeze'] {
     weekdays: [...new Set(weekdays)].sort(),
     monthEndDays: Number.isInteger(monthEnd) && monthEnd >= 0 && monthEnd <= 10 ? monthEnd : 0,
     dates: [...new Set(dates)].sort(),
+    windows: Array.isArray(value['windows']) ? value['windows'].flatMap(freezeWindow).slice(0, 50) : [],
+    periods: Array.isArray(value['periods']) ? value['periods'].flatMap(freezePeriod).slice(0, 200) : [],
   };
+}
+
+const LOCAL_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+
+function weekTime(value: unknown): WeekTime | null {
+  if (!isRecord(value)) return null;
+  const at = { weekday: Number(value['weekday']), time: text(value['time']) };
+  return weekMinute(at) === null ? null : at;
+}
+
+/** Uma janela semanal só vale com os dois horários certos, e diferentes. */
+function freezeWindow(value: unknown): FreezeWindow[] {
+  if (!isRecord(value)) return [];
+  const from = weekTime(value['from']);
+  const to = weekTime(value['to']);
+  if (!from || !to || weekMinute(from) === weekMinute(to)) return [];
+  return [{ id: text(value['id']).slice(0, 60) || `w-${from.weekday}${from.time}-${to.weekday}${to.time}`, label: text(value['label']).slice(0, 80), from, to }];
+}
+
+/** Um período só vale com início antes do fim. */
+function freezePeriod(value: unknown): FreezePeriod[] {
+  if (!isRecord(value)) return [];
+  const start = text(value['start']);
+  const end = text(value['end']);
+  if (!LOCAL_TIME.test(start) || !LOCAL_TIME.test(end) || start >= end) return [];
+  return [{ id: text(value['id']).slice(0, 60) || `p-${start}`, label: text(value['label']).slice(0, 80), start, end }];
 }
 
 function releaseScheduler(value: unknown): Settings['releaseScheduler'] {

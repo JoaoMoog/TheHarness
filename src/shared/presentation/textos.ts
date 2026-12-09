@@ -9,6 +9,7 @@ import type {
   ConnectionProblemKind,
   ConnectionStatus,
   DocumentKind,
+  ExplainLevel,
   FailureCause,
   EnvironmentId,
   FindingSection,
@@ -30,6 +31,8 @@ import type {
 import type { RouteStepId } from '../domain/tasks/route';
 import type { VariableGroup, VariableProblem } from '../domain/connections/variables';
 import type { MicProblem } from '../domain/checkin/voice';
+import type { AiSpendKind } from '../domain/tasks/cost';
+import type { AiProviderId } from '../domain/connections/model';
 import type { RiskLevel, SensitiveKind } from '../domain/delivery/risk';
 
 /**
@@ -194,6 +197,7 @@ export const t = {
       moving: (count: number) => plural(count, '1 tarefa subindo', `${count} tarefas subindo`),
       live: (count: number) => plural(count, '1 tarefa no ar', `${count} tarefas no ar`),
       nothing: 'Nada no ar',
+      drift: (count: number) => plural(count, '1 commit não voltou para a dev', `${count} commits não voltaram para a dev`),
     },
     overLimit: (limit: number) => `Acima do seu limite de ${limit}`,
     attention: {
@@ -222,6 +226,8 @@ export const t = {
       aiReview: (environment: string, blocking: boolean) =>
         blocking ? `A revisão da IA segurou a subida para ${environment}` : `A revisão da IA pediu atenção na subida para ${environment}`,
       homologationReady: 'No ar em Desenvolvimento, build verde: pronta para subir para Homologação',
+      drift: (count: number, missing: string) =>
+        `${plural(count, '1 commit', `${count} commits`)} adiante sem voltar para ${missing}: a próxima subida pode desfazer`,
       branchBehind: (repository: string, base: string, behind: number, conflicts: number) =>
         conflicts > 0
           ? `${repository}: juntar com a ${base} vai dar conflito em ${plural(conflicts, '1 arquivo', `${conflicts} arquivos`)}`
@@ -269,6 +275,48 @@ export const t = {
   },
 
   /** Reverter uma Subida que piorou produção. */
+  /** A divergência entre os ambientes: o que está adiante e falta antes. */
+  drift: {
+    title: 'Divergência entre ambientes',
+    intro: 'Commits que estão em Homologação ou em Produção e cuja mudança falta num ambiente de antes, como um hotfix que foi direto para produção. Sem voltar, a próxima subida pode desfazer a correção.',
+    check: 'Conferir agora',
+    checking: 'Conferindo…',
+    checked: (when: string) => `Conferido ${when}`,
+    never: 'Ainda não conferido',
+    clean: 'Dev, homologação e produção em ordem: nada adiante faltando antes.',
+    notReady: 'Para conferir, os repositórios precisam estar clonados neste computador e ter as branches de dev, homologação e produção definidas em Conexões.',
+    count: (count: number) => plural(count, '1 commit fora do lugar', `${count} commits fora do lugar`),
+    foundIn: (environments: string) => `Está em ${environments}`,
+    missingIn: (environments: string) => `falta em ${environments}`,
+    onTheWay: 'Já está na dev: chega em homologação na próxima subida.',
+    by: (author: string, when: string) => `${author}, ${when}`,
+    bringBack: 'Levar para a dev',
+    bringBackTitle: 'Levar este commit para a dev?',
+    bringBackConfirm: (subject: string, dev: string) =>
+      `Abro um pull request para a ${dev} com o cherry-pick de “${subject}”. Nada entra na ${dev} até alguém revisar e juntar.`,
+    bringBackButton: 'Abrir pull request',
+    status: {
+      preparing: 'Preparando o pull request…',
+      'pr-open': 'Pull request aberto para a dev',
+      failed: 'O pull request não foi aberto',
+    },
+    openPr: 'Ver pull request',
+    problem: (what: string) => `A última conferida não deu certo: ${what}`,
+    prTitle: (subject: string) => `Traz para a dev: ${subject}`,
+    commit: (subject: string, from: string) => `${subject} (trazido de ${from} pelo mharness)`,
+    description: (input: { sha: string; subject: string; author: string; from: string; missing: string[] }) =>
+      [
+        `Este commit está em ${input.from} e a mudança dele não está em ${input.missing.join(' nem em ')}.`,
+        '',
+        `- Commit: \`${input.sha.slice(0, 10)}\` ${input.subject}`,
+        `- Autor: ${input.author}`,
+        '',
+        'Sem voltar para a dev, a próxima subida pode desfazer essa mudança.',
+        '',
+        '_Aberto pelo mharness a pedido de quem viu a divergência._',
+      ].join('\n'),
+  },
+
   rollback: {
     action: 'Reverter a Subida',
     confirmTitle: 'Reverter esta Subida?',
@@ -360,6 +408,40 @@ export const t = {
       offline: 'Sem conexão com a IA agora.',
       timeout: 'A IA demorou demais e foi parada.',
       unexpected: 'A IA não conseguiu ler este pull request.',
+    },
+  },
+
+  /** "Explica pra mim": um commit, pull request ou falha explicado pela IA em linguagem simples. */
+  explain: {
+    button: 'Explica pra mim',
+    commitNamed: (subject: string) => `Explica pra mim o commit: ${subject}`,
+    pullRequestNamed: (title: string) => `Explica pra mim o pull request: ${title}`,
+    failureNamed: (pipeline: string) => `Explica pra mim a falha: ${pipeline}`,
+    reading: 'A IA está lendo o que mudou…',
+    readingFailure: 'A IA está lendo o log…',
+    title: 'Em linguagem simples',
+    changed: 'O que mudou',
+    happened: 'O que aconteceu',
+    impact: 'Impacto',
+    watch: 'Vale conferir',
+    again: 'Explicar de novo',
+    close: 'Fechar explicação',
+    aPipeline: 'a pipeline',
+    level: {
+      low: 'Impacto pequeno',
+      medium: 'Impacto médio',
+      high: 'Impacto grande',
+    } satisfies Record<ExplainLevel, string>,
+    problem: {
+      noCode: (repository: string) => `O repositório ${repository} não está neste computador. Clone em Conexões para a IA ler.`,
+      notAllowed: 'A IA não pode ler o código deste sistema. Libere em Conexões.',
+      notFound: 'Isso não está mais na lista.',
+      noLog: 'O Azure não devolveu o log desta execução.',
+      gitMissing: 'O Git não foi encontrado neste computador.',
+      noChange: 'Não deu para baixar este commit ou estas branches do servidor.',
+      offline: 'Sem conexão com a IA agora.',
+      timeout: 'A IA demorou demais e foi parada.',
+      unexpected: 'A IA não conseguiu explicar isso agora.',
     },
   },
 
@@ -1017,14 +1099,22 @@ export const t = {
     schedulerRun: 'Execução do agendador',
     keepOpen: 'Deixe o mharness aberto (pode ficar ao lado do relógio) e o computador ligado na hora marcada.',
     onAzure: 'Na hora, quem sobe é o agendador no Azure DevOps: não precisa deixar o mharness aberto.',
-    frozenOverride: (reason: string) => `Num dia congelado. Motivo: ${reason}`,
+    frozenOverride: (reason: string) => `Exceção ao congelamento. Motivo: ${reason}`,
     freeze: {
       title: (reason: string) => `Produção está congelada: ${reason}.`,
       weekday: (day: string) => `${day} é dia de congelamento`,
       date: (day: string) => `${day} está na lista de datas congeladas`,
       monthEnd: (days: number) => (days === 1 ? 'é o último dia do mês' : `são os últimos ${days} dias do mês`),
+      until: (label: string, when: string) => `${label}, até ${when}`,
+      unnamedWindow: 'janela de congelamento',
+      unnamedPeriod: 'período de congelamento',
+      when: (weekday: string, day: string, time: string) => `${weekday}, ${day} às ${time}`,
       override: 'Motivo para subir mesmo assim',
-      overrideHint: 'Por exemplo: correção urgente combinada com o gestor. Vai na descrição do pull request.',
+      overrideHint: 'Por exemplo: correção urgente combinada com o gestor. Fica registrado como exceção e vai na descrição do pull request.',
+      nextOpen: (when: string) => `Produção abre de novo ${when}.`,
+      useNextOpen: 'Agendar para quando abrir',
+      heldNow: (rule: string) => `Na hora marcada, produção estava congelada (${rule}). Nada subiu: escolha outro horário, suba com um motivo ou cancele.`,
+      heldHistory: (name: string) => `${name} não subiu: caiu num congelamento de produção.`,
     },
     weekdays: ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'],
     weekdaysShort: ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'],
@@ -1032,7 +1122,7 @@ export const t = {
       title: 'Subidas para produção',
       hint: 'Quando nada sobe para produção, e quem sobe na hora marcada.',
       freezeTitle: 'Congelamento',
-      freezeHint: 'Nestes dias (de Brasília), nada sobe para produção nem é agendado, a não ser com um motivo escrito.',
+      freezeHint: 'Nestes dias e horários (de Brasília), nada sobe para produção nem é agendado, a não ser com um motivo escrito, que fica registrado como exceção.',
       weekdays: 'Dias da semana',
       monthEnd: 'Fim de mês',
       monthEndHint: 'Os últimos dias de cada mês, congelados. 0 desliga.',
@@ -1042,6 +1132,30 @@ export const t = {
       removeDate: (day: string) => `Tirar ${day}`,
       holidays: (year: number) => `Feriados nacionais de ${year}`,
       noDates: 'Nenhuma data.',
+      windowsTitle: 'Janelas da semana',
+      windowsHint: 'Horários que se repetem toda semana. Quando o fim vem antes do início, a janela atravessa o fim de semana.',
+      windowFrom: 'De',
+      windowTo: 'Até',
+      windowLabel: 'Nome',
+      windowLabelPlaceholder: 'Sexta à noite',
+      addWindow: 'Acrescentar janela',
+      fridayNight: 'Sexta à noite (sexta 18:00 até segunda 08:00)',
+      fridayNightLabel: 'Sexta à noite',
+      windowText: (from: string, to: string) => `${from} até ${to}`,
+      removeWindow: (label: string) => `Tirar a janela ${label}`,
+      noWindows: 'Nenhuma janela.',
+      periodsTitle: 'Datas críticas',
+      periodsHint: 'Um período com começo e fim (Black Friday, virada do sistema do cliente). Horário de Brasília.',
+      periodStart: 'Começa',
+      periodEnd: 'Termina',
+      periodLabelPlaceholder: 'Black Friday',
+      addPeriod: 'Acrescentar período',
+      removePeriod: (label: string) => `Tirar o período ${label}`,
+      noPeriods: 'Nenhum período por vir.',
+      exceptionsTitle: 'Exceções registradas',
+      exceptionsHint: 'Cada Subida que passou por um congelamento: quem decidiu, por quê e qual regra estava valendo.',
+      noExceptions: 'Nenhuma exceção até agora.',
+      exception: (by: string, at: string) => `${by || 'alguém'}, ${at}`,
       schedulerTitle: 'Agendador no Azure DevOps',
       schedulerHint:
         'Ligado, a Subida agendada é entregue a uma pipeline "mharness-agendador" no Azure DevOps: ela espera a hora sem ocupar agente, libera o pull request e roda a pipeline de produção, com o mharness fechado. Desligado, quem sobe é o mharness, que precisa estar aberto.',
@@ -1111,6 +1225,43 @@ export const t = {
       inRelease: (status: string) => `Na Subida para produção: ${status.toLowerCase()}.`,
       openReleases: 'Ir para Subidas',
     },
+  },
+
+  /** Custo por tarefa (`domain/tasks/cost`): só o que foi medido em cada pedido à IA. */
+  cost: {
+    title: 'Custo por tarefa',
+    taskTitle: 'Custo de IA',
+    total: 'Total gasto pela IA nas tarefas',
+    tasks: (count: number) => plural(count, 'em 1 tarefa', `em ${count} tarefas`),
+    byWork: 'Por trabalho',
+    topTasks: 'As tarefas que mais gastaram',
+    empty: 'A IA ainda não gastou nada numa tarefa. O custo aparece aqui depois da primeira pré-validação, correção ou revisão.',
+    nothingYet: 'A IA ainda não gastou nada nesta tarefa.',
+    /** US$ 0,42; um gasto de menos de um centavo não vira "US$ 0,00". */
+    money: (dollars: number) =>
+      dollars > 0 && dollars < 0.01 ? 'menos de US$ 0,01' : `US$ ${dollars.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    runs: (runs: number) => {
+      const shown = Math.max(1, Math.round(runs));
+      return plural(shown, '1 vez', `${shown} vezes`);
+    },
+    average: (money: string) => `média de ${money} por vez`,
+    since: (when: string) => `desde ${when}`,
+    providers: { copilot: 'GitHub Copilot', bedrock: 'AWS Bedrock' } satisfies Record<AiProviderId, string>,
+    kinds: {
+      prevalidation: 'Pré-validação',
+      reproduction: 'Validar com IA',
+      fix: 'Correção',
+      'test-plan': 'Roteiro de teste',
+      review: 'Revisão antes do PR',
+      'pull-request': 'Texto do pull request',
+      'promotion-review': 'Revisão do pull request da subida',
+      failure: 'Explicar build quebrado',
+      'release-notes': 'Notas de versão (dividido entre as tarefas da subida)',
+    } satisfies Record<AiSpendKind, string>,
+    how: 'Como é medido',
+    howCopilot: 'GitHub Copilot: os créditos de IA que o próprio Copilot informa em cada resposta (1 crédito = US$ 0,01). No plano Free nada é cobrado.',
+    howBedrock: 'AWS Bedrock: os tokens que a AWS informa em cada resposta, pelo preço de tabela do modelo. A fatura pode sair menor com desconto ou plano de economia.',
+    howAws: 'O resto da AWS (servidores, banco, CloudWatch) não dá para separar por tarefa, então fica de fora em vez de ser estimado. Organizar um pedido e o Check-in também ficam de fora: acontecem antes de existir a tarefa.',
   },
 
   agents: {
@@ -1841,9 +1992,11 @@ export const t = {
     conflict: (task: string, repository: string, files: string[]) =>
       `Um commit de “${task}” não entra limpo sobre produção em ${repository}${files.length > 0 ? ` (${files.slice(0, 3).join(', ')}${files.length > 3 ? '…' : ''})` : ''}. Cancele e monte a Subida sem ela, ou resolva o conflito na branch da tarefa.`,
     prTitle: (name: string) => `Subida ${name} → Produção`,
-    prDescription: (titles: string[], leftOut: number, scheduledFor?: string, freezeOverride?: { reason: string; by: string }, commit?: string) =>
+    prDescription: (titles: string[], leftOut: number, scheduledFor?: string, freezeOverride?: { reason: string; by: string; rule?: string }, commit?: string) =>
       [
-        ...(freezeOverride ? [`**Sobe num dia congelado.** Motivo${freezeOverride.by ? ` (${freezeOverride.by})` : ''}: ${freezeOverride.reason}`, ''] : []),
+        ...(freezeOverride
+          ? [`**Exceção ao congelamento${freezeOverride.rule ? ` (${freezeOverride.rule})` : ''}.** Motivo${freezeOverride.by ? ` (${freezeOverride.by})` : ''}: ${freezeOverride.reason}`, '']
+          : []),
         ...(scheduledFor ? [`**Agendada para ${brasilia(scheduledFor)}.** Pode aprovar antes; o mharness libera o "juntar sozinho" na hora marcada. Não complete à mão antes disso.`, ''] : []),
         ...(commit ? [`**Commit guardado: \`${commit.slice(0, 8)}\`.** Sobe exatamente ele. Se esta branch receber outro commit, o mharness não sobe nada.`, ''] : []),
         'Leva para produção só os commits destas tarefas:',

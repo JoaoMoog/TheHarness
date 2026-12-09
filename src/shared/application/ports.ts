@@ -23,6 +23,8 @@ import type { PrevalidationInput, PrevalidationAnswer } from '../domain/ai/preva
 import type { ReproduceAnswer, FixAnswer } from '../domain/ai/agents';
 import type { TestPlanAnswer } from '../domain/ai/test-plan';
 import type { ReleaseNotesInput } from '../domain/delivery/release-notes';
+import type { DriftCommit } from '../domain/delivery/drift';
+import type { EnvironmentId } from '../domain/model';
 import type { RiskFacts } from '../domain/delivery/risk';
 import type { RememberIdea } from '../domain/brain/brain-judge';
 import type { OrganizeInput } from '../domain/tasks/organize';
@@ -338,6 +340,12 @@ export interface ReposService {
   openEditor?(paths: string[]): Promise<'vscode' | 'folder'>;
   reviewCheckout?(input: { path: string; source: string; target: string; signal?: AbortSignal; local?: boolean }): Promise<ReviewCheckout>;
   /**
+   * "Explica pra mim": o que um commit muda (`commit`), ou o que um pull
+   * request muda (`source` sobre `target`, como no servidor). Só lê: nenhuma
+   * pasta é criada e nada muda no clone além de buscar o que falta.
+   */
+  changeDiff?(input: { path: string; commit?: string; source?: string; target?: string; signal?: AbortSignal }): Promise<ChangeDiff>;
+  /**
    * Roda os testes do repositório no clone da pessoa, só com a branch da
    * tarefa aberta nele (é ali que as dependências estão). O comando é o da
    * pessoa (`command`) ou o que o repositório usa (npm test, dotnet test...).
@@ -371,6 +379,18 @@ export interface ReposService {
    * aberta e arquivos mudados, ou com conflito, não muda nada e diz por quê.
    */
   updateBranch?(input: { path: string; branch: string; base: string; signal?: AbortSignal }): Promise<{ result: 'merged' | 'up-to-date' | 'conflict' | 'dirty'; conflicts: string[] }>;
+  /**
+   * Compara as branches dos ambientes como estão no servidor: os commits que
+   * estão num ambiente mais adiante e cuja mudança falta num de antes (um
+   * cherry-pick com outro hash conta como presente). Não muda nada.
+   */
+  environmentDrift?(input: { path: string; branches: Partial<Record<EnvironmentId, string>>; signal?: AbortSignal }): Promise<DriftCommit[]>;
+  /**
+   * Leva um commit de volta: uma branch nova a partir de `base` (como está no
+   * servidor) com o cherry-pick de `commit`, enviada. Nada muda em `base` até
+   * o pull request dela entrar. Um conflito para tudo e volta como erro.
+   */
+  prepareBringBack?(input: { path: string; base: string; commit: string; branch: string; message: string; signal?: AbortSignal }): Promise<void>;
   /**
    * Para a previsão de risco: o que `source` muda sobre `target` (linhas por
    * arquivo) e, nos últimos `historyDays` dias de `target`, quantos commits de
@@ -483,6 +503,43 @@ export interface FailureInput {
   model: string;
 }
 
+/**
+ * "Explica pra mim": um commit, um pull request ou uma execução que falhou, para
+ * a IA dizer em linguagem simples o que mudou (ou aconteceu) e o impacto. Vai
+ * só o diff (ou o fim do log), sem segredos; a IA não usa ferramentas.
+ */
+export interface ExplainInput {
+  kind: 'commit' | 'pull-request' | 'failure';
+  /** O assunto do commit, o título do pull request ou o nome da pipeline. */
+  title: string;
+  /** O resto da mensagem do commit, ou a descrição do pull request. */
+  description?: string;
+  author?: string;
+  repository?: string;
+  /** Pull request: de qual branch para qual. Falha: a branch da execução em `source`. */
+  source?: string;
+  target?: string;
+  files: string[];
+  diff: string;
+  truncated: boolean;
+  /** Falha: o passo que quebrou e o fim do log dele. */
+  step?: string;
+  log?: string[];
+  /** A tarefa a que isso pertence, quando se sabe. */
+  task?: { title: string; summary: string };
+  model: string;
+}
+
+/** O que um commit, ou o que um pull request, muda: para a IA explicar. */
+export interface ChangeDiff {
+  /** A mensagem inteira do commit (só para commits). */
+  message?: string;
+  author?: string;
+  files: string[];
+  diff: string;
+  truncated: boolean;
+}
+
 /** O que vai para a IA escrever o título e a descrição do pull request de uma tarefa. */
 export interface PullRequestTextInput {
   task: { title: string; summary: string; acceptance: string[]; cardId?: number };
@@ -538,6 +595,8 @@ export interface AiService {
   interpretAnswer?(input: ConversationInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** Lê o fim do log de uma execução que falhou e diz, em palavras simples, o que quebrou. Sem ferramentas. */
   explainFailure?(input: FailureInput, signal: AbortSignal): Promise<OrganizeAnswer>;
+  /** "Explica pra mim": diz em linguagem simples o que um commit, pull request ou falha muda e o impacto. Sem ferramentas. */
+  explainChange?(input: ExplainInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** Escreve o título e a descrição do pull request de uma tarefa, a partir dela e do que muda. Sem ferramentas. */
   describePullRequest?(input: PullRequestTextInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** Escreve as notas de versão de uma Subida, para quem usa o sistema. Sem ferramentas: a resposta é só dado. */

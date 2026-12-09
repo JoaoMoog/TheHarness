@@ -3,7 +3,9 @@ import type { FixBranch, FixProblem, FixReview, FixWork, PrevalidationProblem, R
 import { testPlanFileName } from '../../domain/ai/test-plan';
 import { escapeHtml, projectOfCard } from '../../domain/tasks/cards';
 import { testPlanXlsx } from '../../presentation/test-plan-sheet';
-import { modelFor } from '../../domain/ai/ai-provider';
+import { aiTarget, modelFor } from '../../domain/ai/ai-provider';
+import { withTaskSpend } from '../../domain/tasks/cost';
+import type { AiSpendKind } from '../../domain/tasks/cost';
 import { fixBranchName, fixTitle } from '../../domain/ai/agents';
 import { autoFixTarget, latestFailureOf } from '../../domain/delivery/build-failure';
 import { reviewComment, reviewModeOf } from '../../domain/review/pr-review';
@@ -15,6 +17,7 @@ import { t } from '../../presentation/textos';
 import { aiOf } from './ai';
 import { ConnectError, FixError, NotAvailableError, PrevalidationError, isAbort } from '../ports';
 import type { AiService, PriorReading, ReviewInput, Services } from '../ports';
+import type { AiProviderId } from '../../domain/connections/model';
 
 /**
  * Os dois agentes de uma tarefa, depois da pré-validação:
@@ -113,11 +116,12 @@ export function agentActions(host: AgentsHost): AgentActions {
 
   const creditsOf = (snapshot: Snapshot): number => Number(variableValue(snapshot.variables, 'COPILOT_LIMITE_CREDITOS')) || DEFAULT_CREDITS;
 
-  /** O que a IA gastou conta, terminando bem ou não. */
-  function spend(credits: number): void {
+  /** O que a IA gastou conta, terminando bem ou não: no mês e na conta da tarefa. */
+  function spend(credits: number, on: { taskId: string; kind: AiSpendKind; provider: AiProviderId }): void {
     if (credits <= 0) return;
     const now = read();
-    write({ ...now, aiUsage: { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(credits) } });
+    const counted = { ...now, aiUsage: { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(credits) } };
+    write(withTaskSpend(counted, on.taskId, { ...on, credits, at: host.context().now }));
   }
 
   /** Por que a leitura parou, nas palavras da pré-validação. */
@@ -176,6 +180,7 @@ export function agentActions(host: AgentsHost): AgentActions {
   function beginReproduction(taskId: string): { done: Promise<void> } {
     const snapshot = read();
     const ai = needAi(snapshot, 'reproduce');
+    const cost = { taskId, kind: 'reproduction', provider: aiTarget(snapshot) } as const;
     const { task, system, repositories } = scope(snapshot, taskId);
     const context = host.context();
     const runId = context.newId('rp');
@@ -230,10 +235,10 @@ export function agentActions(host: AgentsHost): AgentActions {
             },
           })),
         );
-        spend(answer.credits);
+        spend(answer.credits, cost);
       })
       .catch((error: unknown) => {
-        if (error instanceof PrevalidationError) spend(error.credits);
+        if (error instanceof PrevalidationError) spend(error.credits, cost);
         if (!run.timedOut() && (run.controller.signal.aborted || isAbort(error))) {
           write(
             changeReproduction(read(), taskId, runId, (current, latest) => ({
@@ -269,6 +274,7 @@ export function agentActions(host: AgentsHost): AgentActions {
   function beginFix(taskId: string, options: { auto?: boolean } = {}): { done: Promise<void> } {
     const snapshot = read();
     const ai = needAi(snapshot, 'fix');
+    const cost = { taskId, kind: 'fix', provider: aiTarget(snapshot) } as const;
     const repos = services.repos;
     if (!repos?.prepareFix || !repos.publishFix) throw new NotAvailableError('startFix');
     const prepareFix = repos.prepareFix.bind(repos);
@@ -346,7 +352,7 @@ export function agentActions(host: AgentsHost): AgentActions {
         signal,
       );
       if (signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
-      spend(answer.credits);
+      spend(answer.credits, cost);
       const told = { summary: answer.summary, check: answer.check, credits: answer.credits, model: answer.model };
 
       // Grava e envia só o que mudou; um repositório sem mudança fica de fora.
@@ -416,7 +422,7 @@ export function agentActions(host: AgentsHost): AgentActions {
       if (org && opened.length > 0) await reviewFix(taskId, runId, opened, org);
     })()
       .catch((error: unknown) => {
-        if (error instanceof PrevalidationError) spend(error.credits);
+        if (error instanceof PrevalidationError) spend(error.credits, cost);
         if (!run.timedOut() && (signal.aborted || isAbort(error))) {
           write(
             changeFix(read(), taskId, runId, (current, latest) => ({
@@ -455,6 +461,7 @@ export function agentActions(host: AgentsHost): AgentActions {
   function beginTestPlan(taskId: string): { done: Promise<void> } {
     const snapshot = read();
     const ai = needAi(snapshot, 'writeTestPlan');
+    const cost = { taskId, kind: 'test-plan', provider: aiTarget(snapshot) } as const;
     const { task, system, repositories } = scope(snapshot, taskId);
     const context = host.context();
     const runId = context.newId('tp');
@@ -520,10 +527,10 @@ export function agentActions(host: AgentsHost): AgentActions {
             },
           })),
         );
-        spend(answer.credits);
+        spend(answer.credits, cost);
       })
       .catch((error: unknown) => {
-        if (error instanceof PrevalidationError) spend(error.credits);
+        if (error instanceof PrevalidationError) spend(error.credits, cost);
         if (!run.timedOut() && (run.controller.signal.aborted || isAbort(error))) {
           write(
             changeTestPlan(read(), taskId, runId, (current, latest) => ({
@@ -581,6 +588,7 @@ export function agentActions(host: AgentsHost): AgentActions {
     const system = snapshot.systems.find((candidate) => candidate.id === task?.systemId);
     if (!ai?.reviewChanges || !reviewCheckout || !task || !system?.aiAllowed) return;
     const where = t.environment.dev;
+    const cost = { taskId, kind: 'review', provider: aiTarget(snapshot) } as const;
     setFixReview(taskId, runId, { status: 'running', at: host.context().now, findings: [] });
     const signal = AbortSignal.timeout(host.timeoutMs?.fix ?? REVIEW_TIMEOUT_MS);
     try {
@@ -604,7 +612,7 @@ export function agentActions(host: AgentsHost): AgentActions {
         () => undefined,
         signal,
       );
-      spend(answer.credits);
+      spend(answer.credits, cost);
       const review: FixReview = {
         status: 'done',
         at: host.context().now,
@@ -629,7 +637,7 @@ export function agentActions(host: AgentsHost): AgentActions {
       }
       setFixReview(taskId, runId, { ...review, ...(problem ? { detail: problem } : {}) }, t.agentWork.history.reviewed(t.prReview.verdict[answer.verdict]));
     } catch (error) {
-      if (error instanceof PrevalidationError) spend(error.credits);
+      if (error instanceof PrevalidationError) spend(error.credits, cost);
       setFixReview(taskId, runId, { status: 'failed', at: host.context().now, findings: [], detail: String((error as Error)?.message ?? error).slice(0, 300) });
     }
   }

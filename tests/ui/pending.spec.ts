@@ -27,8 +27,10 @@ test.describe('a primeira tela de relance', () => {
     await expect(attention.getByRole('link')).toHaveCount(3);
     await expect(attention.getByRole('link').nth(0)).toContainText('approver-web');
     await expect(attention.getByRole('link').nth(2)).toContainText(/Subida para Homologação marcada para hoje às \d\d:\d\d/);
-    await attention.getByRole('button', { name: 'Ver mais 7' }).click();
-    await expect(attention.getByRole('link')).toHaveCount(10);
+    await attention.getByRole('button', { name: 'Ver mais 8' }).click();
+    await expect(attention.getByRole('link')).toHaveCount(11);
+    // Um hotfix em produção que não voltou para a dev leva ao painel de ambientes.
+    await expect(attention.getByRole('link', { name: /^portal-api 1 commit adiante/ })).toHaveAttribute('href', '#ambientes');
     // Um card que acabou de chegar do Azure, e uma dúvida que a IA deixou para perguntar.
     await expect(attention.getByRole('link', { name: /Aviso de pagamento recusado/ })).toContainText('Card novo chegou do Azure');
     await expect(attention.getByRole('link', { name: /Filtro por centro de custo/ })).toContainText(

@@ -2,6 +2,7 @@
 import type { EnvironmentId } from '../model';
 import type { FixProblem, FixWork, Prevalidation, Reproduction, TestPlan } from '../ai/model';
 import type { ReleaseConsent } from '../delivery/model';
+import type { TaskSpend } from './cost';
 
 /* ----------------------------------------------------------------- tarefas */
 
@@ -202,6 +203,8 @@ export interface Task {
   origin?: TaskOrigin;
   /** O que ainda precisa chegar ao card da tarefa no Azure, e o que já chegou. */
   board?: CardSync;
+  /** O que a IA já gastou nesta tarefa, somado (`domain/tasks/cost`). */
+  aiSpend?: TaskSpend;
 }
 
 /* ------------------------------------------------------------------ agora */

@@ -19,6 +19,7 @@ import { stemsOf } from '../../domain/brain/brain';
 import { SMALL_WORDS, plainWords } from '../../domain/tasks/naming';
 import { suggestTitle } from '../../domain/tasks/request';
 import { sampleMeetings } from './meetings';
+import { sampleDrift } from './drift';
 
 /**
  * O Azure DevOps, os repositórios do computador e a IA, de mentira. Eles se
@@ -531,6 +532,16 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           truncated: false,
         };
       },
+      async changeDiff({ commit, signal }) {
+        await abortable(delay * 0.3, signal);
+        if (options.fail?.fix === 'git-missing' || options.fail?.fix === 'no-base') throw new FixError(options.fail.fix, 'pretend failure');
+        return {
+          ...(commit ? { message: 'Considera o desconto na conferência do valor mínimo', author: 'Ana Souza' } : {}),
+          files: ['src/Pedidos/Validacao.cs', 'tests/Pedidos/ValidacaoTests.cs'],
+          diff: '--- a/src/Pedidos/Validacao.cs\n+++ b/src/Pedidos/Validacao.cs\n@@ -40,3 +40,3 @@\n-    if (valor < minimo)\n+    if (valor - desconto < minimo)\n',
+          truncated: false,
+        };
+      },
       // No exemplo, o portal-api mexe em juros (com bugs recentes) e numa migração; os outros são pequenos.
       async riskFacts({ path, repository, signal }) {
         await abortable(delay * 0.4, signal);
@@ -586,6 +597,15 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       },
       async prepareRevert({ signal }) {
         await abortable(delay, signal);
+      },
+      // No exemplo, só o portal-api tem um hotfix em produção que não voltou; os outros estão em ordem.
+      async environmentDrift({ path, signal }) {
+        await abortable(delay * 0.4, signal);
+        return /portal-api$/.test(path) ? sampleDrift(new Date()).flatMap((drift) => drift.commits) : [];
+      },
+      async prepareBringBack({ signal }) {
+        await abortable(delay * 0.6, signal);
+        if (options.fail?.fix === 'push-failed') throw new FixError('push-failed', 'pretend failure');
       },
       async releaseChanges({ signal }) {
         await abortable(delay * 0.5, signal);
@@ -675,6 +695,32 @@ export function createFakeServices(options: FakeServicesOptions): Services {
             cause: failed ? 'test' : 'unknown',
             suggestion: failed ? `Confira o limite noturno em Validacao.cs; o teste ${failed} espera 1000.` : 'Abra o log no Azure DevOps.',
           }),
+          credits: 0.3,
+          model: input.model,
+        };
+      },
+      async explainChange(input, signal) {
+        await abortable(delay * 0.5, signal);
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        const failure = input.kind === 'failure';
+        return {
+          answer: JSON.stringify(
+            failure
+              ? {
+                  summary: `A pipeline ${input.title} parou no passo ${input.step ?? 'de testes'}: um teste esperava um valor e o código devolveu outro.`,
+                  changes: ['O código foi compilado normalmente.', 'Um teste automático falhou ao conferir o limite noturno.', 'As etapas seguintes não rodaram.'],
+                  impact: 'A subida desta branch fica parada até o teste passar. Nada chegou a nenhum ambiente.',
+                  level: 'medium',
+                  watch: ['Rodar o teste neste computador antes de enviar de novo.'],
+                }
+              : {
+                  summary: 'O pedido agora desconta o cupom antes de conferir o valor mínimo, então pedidos com desconto deixam de ser recusados por engano.',
+                  changes: ['A conferência do valor mínimo do pedido passou a considerar o desconto.', 'Um teste novo cobre o pedido com desconto.'],
+                  impact: 'Quem faz pedidos com cupom: pedidos que antes eram recusados passam a ser aceitos.',
+                  level: 'medium',
+                  watch: ['Um desconto maior que o valor do pedido.'],
+                },
+          ),
           credits: 0.3,
           model: input.model,
         };
@@ -839,6 +885,7 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
   const interpret = copilot.interpretAnswer!.bind(copilot);
   const explain = copilot.explainFailure!.bind(copilot);
   const describe = copilot.describePullRequest!.bind(copilot);
+  const explainChange = copilot.explainChange!.bind(copilot);
   const notes = copilot.writeReleaseNotes!.bind(copilot);
   const prevalidate = copilot.prevalidate.bind(copilot);
   const reproduce = copilot.reproduce!.bind(copilot);
@@ -872,6 +919,10 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
     async describePullRequest(input, signal) {
       failing();
       return describe(input, signal);
+    },
+    async explainChange(input, signal) {
+      failing();
+      return explainChange(input, signal);
     },
     async writeReleaseNotes(input, signal) {
       failing();

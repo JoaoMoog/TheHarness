@@ -1,6 +1,7 @@
 import type { HarnessApi, Snapshot } from '../../contracts/api';
 import type { RepositoryDef, Task, TaskReview, TaskReviewTests } from '../../domain/model';
-import { modelFor } from '../../domain/ai/ai-provider';
+import { aiTarget, modelFor } from '../../domain/ai/ai-provider';
+import { withTaskSpend } from '../../domain/tasks/cost';
 import { noteLabel, pickNotes, systemSummary } from '../../domain/brain/brain-search';
 import { reviewedStatus } from '../../domain/review/code-review';
 import { variableValue } from '../../domain/connections/variables';
@@ -46,10 +47,12 @@ export function codeReviewActions(host: CodeReviewHost): CodeReviewActions {
     write(changeTask(read(), taskId, (task) => ({ ...task, review, history: [{ at, text: history }, ...task.history] })));
   }
 
-  function spend(credits: number): void {
+  /** No mês e na conta da tarefa. */
+  function spend(credits: number, taskId: string, snapshot: Snapshot): void {
     if (credits <= 0) return;
     const now = read();
-    write({ ...now, aiUsage: { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(credits) } });
+    const counted = { ...now, aiUsage: { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(credits) } };
+    write(withTaskSpend(counted, taskId, { provider: aiTarget(snapshot), kind: 'review', credits, at: host.context().now }));
   }
 
   return {
@@ -108,7 +111,7 @@ export function codeReviewActions(host: CodeReviewHost): CodeReviewActions {
               () => undefined,
               signal,
             );
-            spend(answer.credits);
+            spend(answer.credits, taskId, snapshot);
           }
         }
 

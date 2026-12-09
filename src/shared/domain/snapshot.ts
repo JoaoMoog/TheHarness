@@ -8,6 +8,7 @@ import type {
   BrainNote,
   Connection,
   Conversation,
+  Explanation,
   Focus,
   InboxItem,
   LocalAiState,
@@ -24,6 +25,7 @@ import type {
   Variable,
 } from './model';
 import type { Features } from './connections/features';
+import type { RepositoryDrift } from './delivery/drift';
 
 /** Tudo o que as telas leem, como um retrato coerente. */
 export interface Snapshot {
@@ -44,6 +46,10 @@ export interface Snapshot {
   agentActivity: AgentActivity[];
   /** Os pull requests de outras pessoas em que você é revisor, lidos do Azure DevOps a cada poucos minutos. */
   reviewRequests?: ReviewRequest[];
+  /** Os commits fora do lugar entre dev, homologação e produção, por repositório. Conferidos de tempos em tempos; só na memória. */
+  drift?: RepositoryDrift[];
+  /** "Explica pra mim": o que a IA disse de um commit, pull request ou falha, as mais novas primeiro. Só na memória. */
+  explanations?: Explanation[];
   aiUsage: AiUsage;
   connections: Connection[];
   azureProjects: AzureProject[];

@@ -4,6 +4,7 @@ import { ENVIRONMENT_ORDER } from '@shared/domain/model';
 import type { EnvironmentId } from '@shared/domain/model';
 import { dayAndTime, timeAgo } from '@shared/presentation/format/dates';
 import { environmentsBoard } from '@shared/domain/delivery/environments';
+import { driftOf, needsBringBack } from '@shared/domain/delivery/drift';
 import type { SystemEnvironments } from '@shared/domain/delivery/environments';
 import { cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
@@ -20,7 +21,7 @@ interface Cell {
 }
 
 /** Junta os sistemas visíveis num resumo por ambiente: o pior estado vence, e a linha diz o que importa primeiro. */
-function summarize(boards: SystemEnvironments[], now: Date): Cell[] {
+function summarize(boards: SystemEnvironments[], now: Date, drifted: number): Cell[] {
   const s = t.overview.strip;
   return ENVIRONMENT_ORDER.map((environment): Cell => {
     const columns = boards.flatMap((board) => board.columns.filter((column) => column.environment === environment));
@@ -40,6 +41,8 @@ function summarize(boards: SystemEnvironments[], now: Date): Cell[] {
     if (failed) return { environment, dot: 'danger', headline: s.failed, detail: failed.task.title };
     if (blocked) return { environment, dot: 'danger', headline: s.blocked, detail: blocked.task.title };
     if (failedRun) return { environment, dot: 'danger', headline: t.environments.run.failed, detail: since };
+    // Um commit adiante que não voltou para a dev: a próxima subida pode desfazê-lo.
+    if (environment === 'dev' && drifted > 0) return { environment, dot: 'moving', headline: s.drift(drifted), detail: t.drift.title };
     if (scheduled?.scheduledFor) return { environment, dot: 'moving', headline: s.scheduled(dayAndTime(scheduled.scheduledFor, now)), detail: scheduled.task.title };
     if (moving.length > 0) return { environment, dot: 'moving', headline: s.moving(moving.length), detail: moving[0]!.task.title };
     if (live.length > 0) return { environment, dot: 'ok', headline: s.live(live.length), detail: since };
@@ -60,7 +63,10 @@ const DOT: Record<Dot, string> = {
  */
 export function EnvironmentStrip(): ReactNode {
   const { snapshot, now, systemId } = useApp();
-  const cells = useMemo(() => summarize(environmentsBoard(snapshot, systemId), now), [snapshot, now, systemId]);
+  const cells = useMemo(() => {
+    const drifted = driftOf(snapshot, systemId).reduce((sum, drift) => sum + drift.commits.filter(needsBringBack).length, 0);
+    return summarize(environmentsBoard(snapshot, systemId), now, drifted);
+  }, [snapshot, now, systemId]);
   if (snapshot.systems.length === 0 && cells.every((cell) => cell.dot === 'idle')) return null;
 
   return (
