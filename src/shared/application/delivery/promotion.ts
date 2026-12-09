@@ -1,6 +1,8 @@
 import type { HarnessApi, PromoteInput, Snapshot } from '../../contracts/api';
 import type { EnvironmentId, FixProblem, Pipeline, PipelineRun, PipelineStage, Promotion, PromotionReview, RepositoryDef, Task } from '../../domain/model';
-import { modelFor } from '../../domain/ai/ai-provider';
+import { aiTarget, modelFor } from '../../domain/ai/ai-provider';
+import { withTaskSpend } from '../../domain/tasks/cost';
+import type { AiSpendKind } from '../../domain/tasks/cost';
 import { fixTitle } from '../../domain/ai/agents';
 import { autoPromoteModeOf, readyForHomologation } from '../../domain/delivery/auto-promote';
 import { readFailureAnswer } from '../../domain/delivery/build-failure';
@@ -205,7 +207,7 @@ export function promotionActions(host: PromotionHost): PromotionActions {
         },
         signal,
       );
-      spend(asked.credits);
+      spend(asked.credits, task.id, 'pull-request', snapshot);
       const text = readPullRequestText(asked.answer, task);
       return text ? { title: text.title, description: `${text.description}\n\n${t.promotionWork.prFooterAi}` } : plain;
     } catch {
@@ -256,10 +258,12 @@ export function promotionActions(host: PromotionHost): PromotionActions {
 
   const creditsOf = (snapshot: Snapshot): number => (Number(variableValue(snapshot.variables, 'COPILOT_LIMITE_CREDITOS')) || DEFAULT_CREDITS) * REVIEW_CREDITS_FACTOR;
 
-  function spend(credits: number): void {
+  /** No mês e na conta da tarefa, com a IA a que o pedido foi (a do `snapshot` de quando ele saiu). */
+  function spend(credits: number, taskId: string | undefined, kind: AiSpendKind, snapshot: Snapshot): void {
     if (credits <= 0) return;
     const now = read();
-    write({ ...now, aiUsage: { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(credits) } });
+    const counted = { ...now, aiUsage: { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(credits) } };
+    write(withTaskSpend(counted, taskId, { provider: aiTarget(snapshot), kind, credits, at: host.context().now }));
   }
 
   function reviewProblem(error: unknown, timedOut: boolean): { problem: FixProblem; detail?: string } {
@@ -385,7 +389,7 @@ export function promotionActions(host: PromotionHost): PromotionActions {
         signal,
       );
       if (signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
-      spend(answer.credits);
+      spend(answer.credits, taskId, 'promotion-review', snapshot);
       if (!stillMine()) return;
       const holds = decides && reviewHolds(answer.verdict, reviewer.mode);
       const result: Partial<PromotionReview> = {
@@ -439,7 +443,7 @@ export function promotionActions(host: PromotionHost): PromotionActions {
       );
     })()
       .catch(async (error: unknown) => {
-        if (error instanceof PrevalidationError) spend(error.credits);
+        if (error instanceof PrevalidationError) spend(error.credits, taskId, 'promotion-review', snapshot);
         if (!timedOut && (signal.aborted || isAbort(error))) {
           // Parada por uma revisão mais nova, pela pessoa ou pelo pull request que entrou antes: quem parou decide o resto.
           // Com o app fechando, ela fica como estava e recomeça na próxima conferida.
@@ -599,7 +603,7 @@ export function promotionActions(host: PromotionHost): PromotionActions {
         },
         AbortSignal.timeout(EXPLAIN_TIMEOUT_MS),
       );
-      spend(asked.credits);
+      spend(asked.credits, run?.taskId, 'failure', snapshot);
       const answer = readFailureAnswer(asked.answer);
       const base = { at: host.context().now, step: found.step, log: found.lines, credits: asked.credits, model: asked.model };
       setFailure(runId, answer ? { status: 'done', ...base, ...answer } : { status: 'failed', ...base });

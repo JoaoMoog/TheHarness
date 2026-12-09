@@ -1,6 +1,8 @@
 import type { HarnessApi, Snapshot } from '../../contracts/api';
 import type { FixBranch, FixProblem, FixWork, PrevalidationProblem, RepositoryDef, Reproduction, SystemDef, Task } from '../../domain/model';
-import { modelFor } from '../../domain/ai/ai-provider';
+import { aiTarget, modelFor } from '../../domain/ai/ai-provider';
+import { withTaskSpend } from '../../domain/tasks/cost';
+import type { AiSpendKind } from '../../domain/tasks/cost';
 import { fixBranchName, fixTitle } from '../../domain/ai/agents';
 import { latestFailureOf } from '../../domain/delivery/build-failure';
 import { noteLabel, pickNotes, systemSummary } from '../../domain/brain/brain-search';
@@ -11,6 +13,7 @@ import { t } from '../../presentation/textos';
 import { aiOf } from './ai';
 import { ConnectError, FixError, NotAvailableError, PrevalidationError, isAbort } from '../ports';
 import type { AiService, PriorReading, Services } from '../ports';
+import type { AiProviderId } from '../../domain/connections/model';
 
 /**
  * Os dois agentes de uma tarefa, depois da pré-validação:
@@ -98,11 +101,12 @@ export function agentActions(host: AgentsHost): AgentActions {
 
   const creditsOf = (snapshot: Snapshot): number => Number(variableValue(snapshot.variables, 'COPILOT_LIMITE_CREDITOS')) || DEFAULT_CREDITS;
 
-  /** O que a IA gastou conta, terminando bem ou não. */
-  function spend(credits: number): void {
+  /** O que a IA gastou conta, terminando bem ou não: no mês e na conta da tarefa. */
+  function spend(credits: number, on: { taskId: string; kind: AiSpendKind; provider: AiProviderId }): void {
     if (credits <= 0) return;
     const now = read();
-    write({ ...now, aiUsage: { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(credits) } });
+    const counted = { ...now, aiUsage: { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(credits) } };
+    write(withTaskSpend(counted, on.taskId, { ...on, credits, at: host.context().now }));
   }
 
   /** Por que a leitura parou, nas palavras da pré-validação. */
@@ -160,6 +164,7 @@ export function agentActions(host: AgentsHost): AgentActions {
   function beginReproduction(taskId: string): { done: Promise<void> } {
     const snapshot = read();
     const ai = needAi(snapshot, 'reproduce');
+    const cost = { taskId, kind: 'reproduction', provider: aiTarget(snapshot) } as const;
     const { task, system, repositories } = scope(snapshot, taskId);
     const context = host.context();
     const runId = context.newId('rp');
@@ -214,10 +219,10 @@ export function agentActions(host: AgentsHost): AgentActions {
             },
           })),
         );
-        spend(answer.credits);
+        spend(answer.credits, cost);
       })
       .catch((error: unknown) => {
-        if (error instanceof PrevalidationError) spend(error.credits);
+        if (error instanceof PrevalidationError) spend(error.credits, cost);
         if (!run.timedOut() && (run.controller.signal.aborted || isAbort(error))) {
           write(
             changeReproduction(read(), taskId, runId, (current, latest) => ({
@@ -253,6 +258,7 @@ export function agentActions(host: AgentsHost): AgentActions {
   function beginFix(taskId: string): { done: Promise<void> } {
     const snapshot = read();
     const ai = needAi(snapshot, 'fix');
+    const cost = { taskId, kind: 'fix', provider: aiTarget(snapshot) } as const;
     const repos = services.repos;
     if (!repos?.prepareFix || !repos.publishFix) throw new NotAvailableError('startFix');
     const prepareFix = repos.prepareFix.bind(repos);
@@ -325,7 +331,7 @@ export function agentActions(host: AgentsHost): AgentActions {
         signal,
       );
       if (signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
-      spend(answer.credits);
+      spend(answer.credits, cost);
       const told = { summary: answer.summary, check: answer.check, credits: answer.credits, model: answer.model };
 
       // Grava e envia só o que mudou; um repositório sem mudança fica de fora.
@@ -385,7 +391,7 @@ export function agentActions(host: AgentsHost): AgentActions {
       );
     })()
       .catch((error: unknown) => {
-        if (error instanceof PrevalidationError) spend(error.credits);
+        if (error instanceof PrevalidationError) spend(error.credits, cost);
         if (!run.timedOut() && (signal.aborted || isAbort(error))) {
           write(
             changeFix(read(), taskId, runId, (current, latest) => ({

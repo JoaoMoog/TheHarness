@@ -20,6 +20,7 @@ import { TaskPendingList } from '@/components/pending';
 import { PrevalidationPanel } from '@/components/prevalidation';
 import { TaskAgentsPanel } from '@/components/task-agents';
 import { PrReviewPanel } from '@/components/pr-review';
+import { TaskCostPanel } from '@/components/task-cost';
 import { TaskFields } from '@/components/task-fields';
 import {
   Avatar,
@@ -855,6 +856,7 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
           {/* Um card vai para o quadro de um sistema: o sistema vem primeiro. */}
           {features.cardsCreate && task.cardId === undefined && task.stage !== 'done' && task.systemId ? <CardBlock task={task} /> : null}
           {features.review ? <Review task={task} /> : null}
+          {features.prevalidate || task.aiSpend ? <TaskCostPanel task={task} /> : null}
           <History task={task} />
         </div>
       </div>

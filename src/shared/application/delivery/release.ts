@@ -1,6 +1,7 @@
 import type { HarnessApi, Snapshot } from '../../contracts/api';
 import type { Pipeline, PipelineRun, Promotion, Release, ReleaseBranch, ReleaseConsent, ReleaseNotes, ReleaseRollback, ReleaseSchedulerRun, RepositoryDef, Task } from '../../domain/model';
-import { modelFor } from '../../domain/ai/ai-provider';
+import { aiTarget, modelFor } from '../../domain/ai/ai-provider';
+import { withSpendSplit } from '../../domain/tasks/cost';
 import { NOTES_COMMITS_PER_TASK, plainReleaseNotes, readReleaseNotesAnswer } from '../../domain/delivery/release-notes';
 import { aiOf } from '../ai/ai';
 import type { SchedulerPlan } from '../../domain/delivery/scheduler';
@@ -164,7 +165,10 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
       const asked = await ai.writeReleaseNotes(input, AbortSignal.timeout(NOTES_TIMEOUT_MS));
       if (asked.credits > 0) {
         const now = read();
-        write({ ...now, aiUsage: { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(asked.credits) } });
+        const counted = { ...now, aiUsage: { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(asked.credits) } };
+        // As notas são de todas as tarefas da Subida: o gasto é dividido entre elas.
+        const at = host.context().now;
+        write(withSpendSplit(counted, tasks.map((task) => task.id), { provider: aiTarget(snapshot), kind: 'release-notes', credits: asked.credits, at }));
       }
       const text = readReleaseNotesAnswer(asked.answer, input);
       return text ? { text, by: 'ai', at: host.context().now, model: asked.model, credits: asked.credits } : plain();

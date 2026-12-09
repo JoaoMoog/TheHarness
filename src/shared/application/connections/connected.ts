@@ -1,6 +1,7 @@
 import type { ClonedRepositories, ConnectInput, HarnessApi, ImportedConfiguration, Snapshot } from '../../contracts/api';
 import type { BrainNote, ConnectableId, ConnectionStep, PrevalidationProblem, RepositoryDef, Task } from '../../domain/model';
 import { modelFor } from '../../domain/ai/ai-provider';
+import { withTaskSpend } from '../../domain/tasks/cost';
 import { noteLabel, pickNotes, similarOf, similarTasks, systemSummary } from '../../domain/brain/brain-search';
 import type { Candidate } from '../../domain/brain/brain-judge';
 import { withAutomaticCredits } from '../../domain/tasks/usage';
@@ -510,17 +511,16 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       .then(async (answer) => {
         if (controller.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
         const now = read().tasks.find((candidate) => candidate.id === taskId);
-        write(
-          connected.finishPrevalidation(
-            read(),
-            taskId,
-            runId,
-            answer,
-            now ? askedOf(now) !== asked : false,
-            host.context(),
-            alike.map((each) => each.id),
-          ),
+        const finished = connected.finishPrevalidation(
+          read(),
+          taskId,
+          runId,
+          answer,
+          now ? askedOf(now) !== asked : false,
+          host.context(),
+          alike.map((each) => each.id),
         );
+        write(withTaskSpend(finished, taskId, { provider: chosen!.id, kind: 'prevalidation', credits: answer.credits, at: host.context().now }));
         await learnFromCode(taskId, answer.remember);
       })
       .catch((error: unknown) => {
@@ -528,7 +528,8 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
         if (error instanceof PrevalidationError && error.credits > 0) {
           const now = read();
           const spent = { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(error.credits) };
-          write({ ...now, aiUsage: automatic ? withAutomaticCredits(spent, error.credits, new Date(host.context().now)) : spent });
+          const counted = { ...now, aiUsage: automatic ? withAutomaticCredits(spent, error.credits, new Date(host.context().now)) : spent };
+          write(withTaskSpend(counted, taskId, { provider: chosen!.id, kind: 'prevalidation', credits: error.credits, at: host.context().now }));
         }
         if (timedOut) return refuse('timeout');
         if (controller.signal.aborted || isAbort(error)) {

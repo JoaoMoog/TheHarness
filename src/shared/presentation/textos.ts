@@ -28,6 +28,8 @@ import type {
 import type { RouteStepId } from '../domain/tasks/route';
 import type { VariableGroup, VariableProblem } from '../domain/connections/variables';
 import type { MicProblem } from '../domain/checkin/voice';
+import type { AiSpendKind } from '../domain/tasks/cost';
+import type { AiProviderId } from '../domain/connections/model';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -1074,6 +1076,42 @@ export const t = {
       inRelease: (status: string) => `Na Subida para produção: ${status.toLowerCase()}.`,
       openReleases: 'Ir para Subidas',
     },
+  },
+
+  /** Custo por tarefa (`domain/tasks/cost`): só o que foi medido em cada pedido à IA. */
+  cost: {
+    title: 'Custo por tarefa',
+    taskTitle: 'Custo de IA',
+    total: 'Total gasto pela IA nas tarefas',
+    tasks: (count: number) => plural(count, 'em 1 tarefa', `em ${count} tarefas`),
+    byWork: 'Por trabalho',
+    topTasks: 'As tarefas que mais gastaram',
+    empty: 'A IA ainda não gastou nada numa tarefa. O custo aparece aqui depois da primeira pré-validação, correção ou revisão.',
+    nothingYet: 'A IA ainda não gastou nada nesta tarefa.',
+    /** US$ 0,42; um gasto de menos de um centavo não vira "US$ 0,00". */
+    money: (dollars: number) =>
+      dollars > 0 && dollars < 0.01 ? 'menos de US$ 0,01' : `US$ ${dollars.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    runs: (runs: number) => {
+      const shown = Math.max(1, Math.round(runs));
+      return plural(shown, '1 vez', `${shown} vezes`);
+    },
+    average: (money: string) => `média de ${money} por vez`,
+    since: (when: string) => `desde ${when}`,
+    providers: { copilot: 'GitHub Copilot', bedrock: 'AWS Bedrock' } satisfies Record<AiProviderId, string>,
+    kinds: {
+      prevalidation: 'Pré-validação',
+      reproduction: 'Validar com IA',
+      fix: 'Correção',
+      review: 'Revisão antes do PR',
+      'pull-request': 'Texto do pull request',
+      'promotion-review': 'Revisão do pull request da subida',
+      failure: 'Explicar build quebrado',
+      'release-notes': 'Notas de versão (dividido entre as tarefas da subida)',
+    } satisfies Record<AiSpendKind, string>,
+    how: 'Como é medido',
+    howCopilot: 'GitHub Copilot: os créditos de IA que o próprio Copilot informa em cada resposta (1 crédito = US$ 0,01). No plano Free nada é cobrado.',
+    howBedrock: 'AWS Bedrock: os tokens que a AWS informa em cada resposta, pelo preço de tabela do modelo. A fatura pode sair menor com desconto ou plano de economia.',
+    howAws: 'O resto da AWS (servidores, banco, CloudWatch) não dá para separar por tarefa, então fica de fora em vez de ser estimado. Organizar um pedido e o Check-in também ficam de fora: acontecem antes de existir a tarefa.',
   },
 
   agents: {
