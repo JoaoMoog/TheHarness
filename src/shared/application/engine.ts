@@ -444,6 +444,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     ...connected,
     validateWithAi: agents.validateWithAi,
     startFix: agents.startFix,
+    writeTestPlan: agents.writeTestPlan,
+    attachTestPlan: agents.attachTestPlan,
     reviewWithAi: reviewRequests.reviewWithAi,
     explain: explanations.explain,
     updateTaskBranch: freshness.updateTaskBranch,

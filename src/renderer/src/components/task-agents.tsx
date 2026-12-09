@@ -1,6 +1,11 @@
-import { ExternalLink, FlaskConical, RefreshCw, Wrench } from 'lucide-react';
+import { ClipboardCheck, Download, ExternalLink, FlaskConical, Paperclip, RefreshCw, Wrench } from 'lucide-react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
-import type { FixWork, Reproduction, Task } from '@shared/domain/model';
+import type { FixWork, Reproduction, Task, TestCaseKind, TestPlan } from '@shared/domain/model';
+import { testPlanFileName } from '@shared/domain/ai/test-plan';
+import { XLSX_TYPE } from '@shared/kernel/xlsx';
+import { testPlanXlsx } from '@shared/presentation/test-plan-sheet';
+import { downloadFile } from '@/lib/download';
 import { timeAgo } from '@shared/presentation/format/dates';
 import { fixBranchName } from '@shared/domain/ai/agents';
 import { Button, Panel, PanelHeader, Pill } from '@/components/kit';
@@ -11,10 +16,11 @@ import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
 /**
- * Os dois agentes da tarefa, depois da pré-validação: "Validar com IA" (segue
- * o cenário pelo código) e "Pode iniciar" (corrige numa branch própria e abre
- * o pull request). Cada um mostra em que pé está, pode ser parado, e deixa o
- * resultado na tarefa.
+ * Os agentes da tarefa, depois da pré-validação: "Validar com IA" (segue o
+ * cenário pelo código), "Pode iniciar" (corrige numa branch própria e abre o
+ * pull request) e o especialista em teste (escreve o roteiro de teste manual,
+ * que vira uma planilha do Excel para quem valida). Cada um mostra em que pé
+ * está, pode ser parado, e deixa o resultado na tarefa.
  */
 
 const VERDICT_TONE: Record<NonNullable<Reproduction['verdict']>, Tone> = {
@@ -165,11 +171,94 @@ function FixResult({ run }: { run: FixWork }): ReactNode {
   );
 }
 
+const KIND_TONE: Record<TestCaseKind, Tone> = { main: 'info', variation: 'neutral', regression: 'warn' };
+
+function TestPlanResult({ task, run }: { task: Task; run: TestPlan }): ReactNode {
+  const { api, snapshot, now, notify } = useApp();
+  const [attaching, setAttaching] = useState(false);
+  const cases = run.cases ?? [];
+  const onCard = task.card !== undefined && task.cardId !== undefined;
+  function download(): void {
+    const system = snapshot.systems.find((candidate) => candidate.id === task.systemId)?.name;
+    downloadFile(testPlanFileName(task), [testPlanXlsx({ task, plan: run, ...(system ? { system } : {}) }) as BlobPart], XLSX_TYPE);
+  }
+  async function attach(): Promise<void> {
+    setAttaching(true);
+    try {
+      await api.attachTestPlan(task.id);
+      notify(t.testPlan.attachedToast);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : String(error));
+    } finally {
+      setAttaching(false);
+    }
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="flex flex-wrap items-center gap-2">
+        <Pill tone="ok">{t.testPlan.cases(cases.length)}</Pill>
+        {run.finishedAt ? <span className="text-caption text-muted-foreground">{timeAgo(run.finishedAt, now)}</span> : null}
+        {run.attached ? <span className="text-caption text-muted-foreground">{t.testPlan.attached(timeAgo(run.attached.at, now))}</span> : null}
+      </p>
+      {run.intro ? <p>{run.intro}</p> : null}
+      {run.before && run.before.length > 0 ? (
+        <div className="flex flex-col gap-1">
+          <h4 className="text-sm font-semibold">{t.testPlan.before}</h4>
+          <ul className="list-disc pl-5 text-sm">
+            {run.before.map((line, index) => (
+              <li key={index}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <ol className="flex flex-col divide-y divide-border rounded-md border border-border text-sm" aria-label={t.testPlan.title}>
+        {cases.map((each, index) => (
+          <li key={index} className="flex flex-col gap-1 px-3.5 py-2.5">
+            <p className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold">
+                {index + 1}. {each.title}
+              </span>
+              <Pill tone={KIND_TONE[each.kind]}>{t.testPlan.kind[each.kind]}</Pill>
+            </p>
+            <details>
+              <summary className="cursor-pointer text-muted-foreground">
+                {t.testPlan.expected}: {each.expected}
+              </summary>
+              {each.data ? <p className="pt-1 text-muted-foreground">{each.data}</p> : null}
+              <ol className="list-decimal pt-1 pl-5">
+                {each.steps.map((step, at) => (
+                  <li key={at}>{step}</li>
+                ))}
+              </ol>
+            </details>
+          </li>
+        ))}
+      </ol>
+      <p className="flex flex-wrap gap-2">
+        <Button size="sm" variant="primary" icon={<Download aria-hidden className="size-4" />} onClick={download}>
+          {t.testPlan.download}
+        </Button>
+        <Button
+          size="sm"
+          busy={attaching}
+          disabled={!onCard}
+          title={onCard ? undefined : t.testPlan.noCard}
+          icon={<Paperclip aria-hidden className="size-4" />}
+          onClick={() => void attach()}
+        >
+          {run.attached ? t.testPlan.attachAgain : t.testPlan.attach}
+        </Button>
+      </p>
+    </div>
+  );
+}
+
 export function TaskAgentsPanel({ task }: { task: Task }): ReactNode {
   const { api, snapshot, notify, now, features } = useApp();
   const { why } = readableCode(task.systemId, snapshot);
   const seen = task.reproduction;
   const fix = task.fix;
+  const plan = task.testPlan;
   const branch = fixBranchName(task, now);
 
   async function validate(): Promise<void> {
@@ -179,6 +268,10 @@ export function TaskAgentsPanel({ task }: { task: Task }): ReactNode {
   async function start(): Promise<void> {
     await api.startFix(task.id);
     notify(t.agentWork.started);
+  }
+  async function writePlan(): Promise<void> {
+    await api.writeTestPlan(task.id);
+    notify(t.testPlan.writing);
   }
 
   return (
@@ -227,6 +320,33 @@ export function TaskAgentsPanel({ task }: { task: Task }): ReactNode {
             )}
           </section>
         ) : null}
+
+        <section aria-labelledby="task-test-plan-title" className="flex min-w-0 flex-col gap-3 border-t border-border pt-5 lg:col-span-2">
+          <h3 id="task-test-plan-title" className="flex items-center gap-2 font-semibold">
+            <ClipboardCheck aria-hidden className="size-4 text-primary" />
+            {t.testPlan.title}
+          </h3>
+          {plan?.status === 'running' ? (
+            <Running progress={plan.progress} onStop={() => void api.stopAgentWork(task.id, 'testPlan')} />
+          ) : (
+            <>
+              {plan?.status === 'done' ? <TestPlanResult task={task} run={plan} /> : <p className="text-sm text-muted-foreground">{t.testPlan.intro}</p>}
+              {plan && plan.status !== 'done' ? <Ended status={plan.status} problem={plan.problem ? t.agentWork.problem[plan.problem] : undefined} /> : null}
+              {why ? <p className="text-sm text-muted-foreground">{why}</p> : null}
+              <p>
+                <Button
+                  size="sm"
+                  variant={plan?.status === 'done' ? 'ghost' : 'primary'}
+                  disabled={Boolean(why)}
+                  icon={<ClipboardCheck aria-hidden className="size-4" />}
+                  onClick={() => void writePlan()}
+                >
+                  {plan ? t.testPlan.writeAgain : t.testPlan.write}
+                </Button>
+              </p>
+            </>
+          )}
+        </section>
       </div>
     </Panel>
   );

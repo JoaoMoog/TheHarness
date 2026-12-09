@@ -412,3 +412,28 @@ describe('Azure DevOps: pull requests e pipelines', () => {
     expect(state).toMatchObject({ status: 'succeeded', stages: { Build: 'done', DeployDev: 'done', DeployPrd: 'skipped' } });
   });
 });
+
+describe('anexo no card', () => {
+  it('envia o arquivo como bytes e liga ao card como anexo, com o comentário', async () => {
+    const calls: Array<{ url: string; method: string; type: string | null; body: unknown }> = [];
+    const answer = (data: unknown): Response => new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } });
+    const stub = createHttp({
+      fetch: async (url, init) => {
+        const headers = new Headers(init?.headers);
+        calls.push({ url: String(url), method: init?.method ?? 'GET', type: headers.get('content-type'), body: init?.body });
+        return String(url).includes('/attachments') ? answer({ id: 'a1', url: 'https://dev.azure.com/empresa/_apis/wit/attachments/a1' }) : answer({ id: 101, rev: 4 });
+      },
+      sleep: async () => undefined,
+    });
+    const azure = createAzureService({ http: stub, az: () => null, pat: () => FAKE_PAT });
+    const data = new Uint8Array([0x50, 0x4b, 3, 4]);
+    const sent = await azure.attachFile!('https://dev.azure.com/empresa', 'Pagamentos', 101, { name: 'roteiro de teste.xlsx', data, comment: 'Roteiro' });
+    expect(sent.url).toBe('https://dev.azure.com/empresa/_apis/wit/attachments/a1');
+    expect(calls[0]).toMatchObject({ method: 'POST', type: 'application/octet-stream', body: data });
+    expect(calls[0]!.url).toContain('/Pagamentos/_apis/wit/attachments?fileName=roteiro%20de%20teste.xlsx');
+    expect(calls[1]).toMatchObject({ method: 'PATCH', type: 'application/json-patch+json' });
+    expect(JSON.parse(String(calls[1]!.body))).toEqual([
+      { op: 'add', path: '/relations/-', value: { rel: 'AttachedFile', url: sent.url, attributes: { comment: 'Roteiro' } } },
+    ]);
+  });
+});

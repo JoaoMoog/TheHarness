@@ -318,6 +318,10 @@ export interface HarnessApi {
   validateWithAi(taskId: string): Promise<void>;
   /** "Pode iniciar": a IA corrige numa branch fix/ nova, o app grava, envia e abre o pull request ligado ao card. */
   startFix(taskId: string): Promise<void>;
+  /** "Escrever roteiro de teste": o especialista em teste lê a tarefa e o código e escreve os testes manuais. Volta na hora. */
+  writeTestPlan(taskId: string): Promise<void>;
+  /** Anexa a planilha do roteiro de teste ao card da tarefa no Azure, com um comentário avisando. */
+  attachTestPlan(taskId: string): Promise<void>;
   /** "Atualizar com a dev": junta a branch de desenvolvimento na da tarefa, só neste computador. Diz o que aconteceu em cada repositório. */
   updateTaskBranch(taskId: string): Promise<Array<{ repository: string; result: 'merged' | 'up-to-date' | 'conflict' | 'dirty'; conflicts: string[] }>>;
   /** Confere agora se dev, homologação e produção divergem (um hotfix que não voltou para a dev, por exemplo). */
@@ -329,7 +333,7 @@ export interface HarnessApi {
   /** "Explica pra mim": a IA diz em linguagem simples o que um commit, pull request ou falha muda e o impacto. Volta na hora; a explicação aparece em `explanations`. */
   explain(target: ExplainTarget): Promise<void>;
   /** Para o agente que está trabalhando na tarefa. */
-  stopAgentWork(taskId: string, work: 'reproduction' | 'fix'): Promise<void>;
+  stopAgentWork(taskId: string, work: 'reproduction' | 'fix' | 'testPlan'): Promise<void>;
   /** O que a pessoa diz sobre um achado. Uma correção ou uma resposta vira nota; `null` volta atrás. */
   judgeFinding(taskId: string, findingId: string, verdict: FindingVerdict | null): Promise<void>;
   saveNote(input: NoteInput): Promise<BrainNote>;

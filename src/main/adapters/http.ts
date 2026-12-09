@@ -28,7 +28,7 @@ export interface Request {
   signal?: AbortSignal;
   /** GET, se nada for dito. */
   method?: 'GET' | 'POST' | 'PATCH';
-  /** Enviado como JSON (ou como `contentType`, para um JSON Patch). */
+  /** Enviado como JSON (ou como `contentType`, para um JSON Patch); bytes vão como estão (um anexo). */
   body?: unknown;
   contentType?: string;
   /**
@@ -89,7 +89,7 @@ export function createHttp({ fetch, timeoutMs = TIMEOUT_MS, sleep = wait, onResp
             ...(request.auth ? { Authorization: request.auth } : {}),
             ...(request.body === undefined ? {} : { 'Content-Type': request.contentType ?? 'application/json' }),
           },
-          ...(request.body === undefined ? {} : { body: JSON.stringify(request.body) }),
+          ...(request.body === undefined ? {} : { body: request.body instanceof Uint8Array ? request.body : JSON.stringify(request.body) }),
           signal: AbortSignal.any(signals),
         });
       } catch (error) {

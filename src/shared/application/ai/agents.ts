@@ -1,5 +1,8 @@
 import type { HarnessApi, Snapshot } from '../../contracts/api';
-import type { FixBranch, FixProblem, FixReview, FixWork, PrevalidationProblem, RepositoryDef, Reproduction, SystemDef, Task } from '../../domain/model';
+import type { FixBranch, FixProblem, FixReview, FixWork, PrevalidationProblem, RepositoryDef, Reproduction, SystemDef, Task, TestPlan } from '../../domain/model';
+import { testPlanFileName } from '../../domain/ai/test-plan';
+import { escapeHtml, projectOfCard } from '../../domain/tasks/cards';
+import { testPlanXlsx } from '../../presentation/test-plan-sheet';
 import { aiTarget, modelFor } from '../../domain/ai/ai-provider';
 import { withTaskSpend } from '../../domain/tasks/cost';
 import type { AiSpendKind } from '../../domain/tasks/cost';
@@ -38,10 +41,10 @@ export interface AgentsHost {
   /** De quanto em quanto tempo o que a IA está fazendo é escrito no retrato. */
   progressEveryMs?: number;
   /** Quanto tempo cada agente pode levar antes de ser parado. */
-  timeoutMs?: { reproduction?: number; fix?: number };
+  timeoutMs?: { reproduction?: number; fix?: number; testPlan?: number };
 }
 
-export type AgentActions = Pick<HarnessApi, 'validateWithAi' | 'startFix' | 'stopAgentWork'> & {
+export type AgentActions = Pick<HarnessApi, 'validateWithAi' | 'startFix' | 'writeTestPlan' | 'attachTestPlan' | 'stopAgentWork'> & {
   /** Começa "Validar com IA"; resolve quando o trabalho termina, de qualquer jeito que termine. */
   beginReproduction(taskId: string): { done: Promise<void> };
   /** Começa "Pode iniciar"; resolve quando o trabalho termina (a revisão do pull request inclusive). */
@@ -52,14 +55,17 @@ export type AgentActions = Pick<HarnessApi, 'validateWithAi' | 'startFix' | 'sto
    * ou nada quando não é caso (ver `autoFixTarget`).
    */
   fixBrokenBuild(runId: string): { done: Promise<void> } | undefined;
+  /** Começa "Escrever roteiro de teste"; resolve quando o trabalho termina. */
+  beginTestPlan(taskId: string): { done: Promise<void> };
   dispose(): void;
 };
 
-type Work = 'reproduction' | 'fix';
+type Work = 'reproduction' | 'fix' | 'testPlan';
 
 const PROGRESS_EVERY_MS = 700;
 const REPRODUCTION_TIMEOUT_MS = 8 * 60_000;
 const FIX_TIMEOUT_MS = 20 * 60_000;
+const TEST_PLAN_TIMEOUT_MS = 10 * 60_000;
 const DEFAULT_CREDITS = 50;
 /** Corrigir lê e muda bem mais: o teto é o da pré-validação vezes isto. */
 const FIX_CREDITS_FACTOR = 3;
@@ -157,10 +163,11 @@ export function agentActions(host: AgentsHost): AgentActions {
     };
   }
 
-  function needAi(snapshot: Snapshot, what: 'reproduce' | 'fix'): AiService {
+  function needAi(snapshot: Snapshot, what: 'reproduce' | 'fix' | 'writeTestPlan'): AiService {
+    const action = what === 'reproduce' ? 'validateWithAi' : what === 'fix' ? 'startFix' : 'writeTestPlan';
     const ai = aiOf(services, snapshot)?.service;
-    if (!ai) throw new NotAvailableError(what === 'reproduce' ? 'validateWithAi' : 'startFix');
-    if (!ai[what]) throw new NotAvailableError(what === 'reproduce' ? 'validateWithAi' : 'startFix');
+    if (!ai) throw new NotAvailableError(action);
+    if (!ai[what]) throw new NotAvailableError(action);
     return ai;
   }
 
@@ -445,6 +452,128 @@ export function agentActions(host: AgentsHost): AgentActions {
     );
   }
 
+  /* --------------------------------------------- Escrever roteiro de teste */
+
+  function changeTestPlan(snapshot: Snapshot, taskId: string, runId: string, change: (run: TestPlan, task: Task) => Task): Snapshot {
+    return changeTask(snapshot, taskId, (task) => (task.testPlan?.runId === runId ? change(task.testPlan, task) : task));
+  }
+
+  function beginTestPlan(taskId: string): { done: Promise<void> } {
+    const snapshot = read();
+    const ai = needAi(snapshot, 'writeTestPlan');
+    const cost = { taskId, kind: 'test-plan', provider: aiTarget(snapshot) } as const;
+    const { task, system, repositories } = scope(snapshot, taskId);
+    const context = host.context();
+    const runId = context.newId('tp');
+    write(changeTask(read(), taskId, (current) => ({ ...current, testPlan: { runId, status: 'running', startedAt: context.now, progress: t.testPlan.reading } })));
+    const refuse = (problem: PrevalidationProblem): void =>
+      write(
+        changeTestPlan(read(), taskId, runId, (run, current) => ({
+          ...current,
+          history: [{ at: host.context().now, text: t.testPlan.history.failed }, ...current.history],
+          testPlan: { ...run, status: 'failed', progress: undefined, finishedAt: host.context().now, problem },
+        })),
+      );
+    if (!system?.aiAllowed) {
+      refuse('not-allowed');
+      return { done: Promise.resolve() };
+    }
+    if (repositories.length === 0) {
+      refuse('no-code');
+      return { done: Promise.resolve() };
+    }
+
+    // O que a validação e a correção já disseram ajuda a achar o caminho na tela e o que conferir.
+    const seen = task.reproduction;
+    const reproduction = seen?.status === 'done' && seen.explanation ? { explanation: seen.explanation, steps: seen.steps ?? [] } : undefined;
+    const fixed = task.fix;
+    const fix =
+      fixed?.summary && (fixed.status === 'done' || fixed.branches.length > 0)
+        ? { summary: fixed.summary, check: fixed.check ?? [], changedFiles: fixed.branches.flatMap((branch) => branch.changedFiles.map((file) => `${branch.repository}/${file}`)) }
+        : undefined;
+
+    const run = track(taskId, 'testPlan', runId, host.timeoutMs?.testPlan ?? TEST_PLAN_TIMEOUT_MS);
+    const progress = every((text) =>
+      write(changeTestPlan(read(), taskId, runId, (current, latest) => (current.status === 'running' ? { ...latest, testPlan: { ...current, progress: text } } : latest))),
+    );
+    const done = ai.writeTestPlan!(
+      {
+        ...briefing(snapshot, task, system, repositories),
+        repositories: repositories.map((repository) => ({ name: repository.name, path: repository.localPath, branch: repository.localBranch })),
+        ...(reproduction ? { reproduction } : {}),
+        ...(fix ? { fix } : {}),
+        maxCredits: creditsOf(snapshot),
+      },
+      progress,
+      run.controller.signal,
+    )
+      .then((answer) => {
+        if (run.controller.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+        const now = host.context().now;
+        write(
+          changeTestPlan(read(), taskId, runId, (current, latest) => ({
+            ...latest,
+            history: [{ at: now, text: t.testPlan.history.written(answer.cases.length) }, ...latest.history],
+            testPlan: {
+              runId: current.runId,
+              status: 'done',
+              startedAt: current.startedAt,
+              finishedAt: now,
+              intro: answer.intro,
+              before: answer.before,
+              cases: answer.cases,
+              credits: answer.credits,
+              model: answer.model,
+            },
+          })),
+        );
+        spend(answer.credits, cost);
+      })
+      .catch((error: unknown) => {
+        if (error instanceof PrevalidationError) spend(error.credits, cost);
+        if (!run.timedOut() && (run.controller.signal.aborted || isAbort(error))) {
+          write(
+            changeTestPlan(read(), taskId, runId, (current, latest) => ({
+              ...latest,
+              testPlan: { ...current, status: disposed ? 'interrupted' : 'cancelled', progress: undefined, finishedAt: host.context().now },
+            })),
+          );
+          return;
+        }
+        refuse(readingProblem(error, run.timedOut()));
+      })
+      .finally(run.end);
+    return { done };
+  }
+
+  /** A planilha do roteiro vai como anexo no card, e um comentário avisa quem acompanha o card. */
+  async function attachTestPlan(taskId: string): Promise<void> {
+    const snapshot = read();
+    const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
+    if (!task) throw new Error(`Unknown task "${taskId}".`);
+    const plan = task.testPlan;
+    if (plan?.status !== 'done' || !plan.cases?.length) throw new Error('This task has no test plan.');
+    const org = variableValue(snapshot.variables, 'AZURE_DEVOPS_ORG');
+    const project = task.card ? projectOfCard(task.card.url) : undefined;
+    if (!org || !project || task.cardId === undefined) throw new Error(t.testPlan.noCard);
+    const attachFile = services.azure?.attachFile?.bind(services.azure);
+    if (!attachFile) throw new NotAvailableError('attachTestPlan');
+    const system = snapshot.systems.find((candidate) => candidate.id === task.systemId);
+    const file = testPlanFileName(task);
+    const data = testPlanXlsx({ task, plan, ...(system ? { system: system.name } : {}) });
+    const comment = t.testPlan.comment(file, plan.cases.length);
+    await attachFile(org, project, task.cardId, { name: file, data, comment });
+    await services.azure!.saveComment(org, project, task.cardId, `<p>${escapeHtml(comment)} <i>(mharness)</i></p>`);
+    const now = host.context().now;
+    write(
+      changeTestPlan(read(), taskId, plan.runId, (current, latest) => ({
+        ...latest,
+        history: [{ at: now, text: t.testPlan.history.attached(file) }, ...latest.history],
+        testPlan: { ...current, attached: { at: now, file } },
+      })),
+    );
+  }
+
   /**
    * A IA lê o que a correção muda sobre a branch de destino, como na revisão
    * de uma subida, e o resultado vira um comentário em cada pull request. Não
@@ -545,6 +674,11 @@ export function agentActions(host: AgentsHost): AgentActions {
     beginReproduction,
     beginFix,
     fixBrokenBuild,
+    beginTestPlan,
+    async writeTestPlan(taskId) {
+      beginTestPlan(taskId);
+    },
+    attachTestPlan,
     async validateWithAi(taskId) {
       beginReproduction(taskId);
     },

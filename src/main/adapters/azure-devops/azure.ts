@@ -897,6 +897,30 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       }
     },
 
+    async attachFile(org, project, id, file) {
+      const at = base(org);
+      const authorization = await auth();
+      // Primeiro o arquivo vai para o Azure; depois ele é ligado ao card, como um anexo.
+      const { data: sent } = await http.json<{ url?: string }>(
+        `${at}/${encodeURIComponent(project)}/_apis/wit/attachments?fileName=${encodeURIComponent(file.name)}&${API}`,
+        { auth: authorization, method: 'POST', body: file.data, contentType: 'application/octet-stream', repeat: 'change' },
+      );
+      if (!sent.url) throw new ConnectError('unexpected', 'attachment without url');
+      try {
+        await http.json(`${at}/_apis/wit/workitems/${id}?${API}`, {
+          auth: authorization,
+          method: 'PATCH',
+          body: [{ op: 'add', path: '/relations/-', value: { rel: 'AttachedFile', url: sent.url, attributes: { comment: file.comment } } }],
+          contentType: 'application/json-patch+json',
+          repeat: 'change',
+        });
+      } catch (error) {
+        if (error instanceof ConnectError && error.kind === 'unexpected' && error.detail?.startsWith('400')) throw new CardRefusedError(said(error));
+        throw error;
+      }
+      return { url: sent.url };
+    },
+
     async signOut() {
       // Só o app esquece. A pessoa continua com o login no Azure CLI, para uso próprio; o login da Microsoft do app é apagado.
       cached = null;

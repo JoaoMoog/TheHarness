@@ -22,6 +22,7 @@ export type AiSpendKind =
   | 'prevalidation'
   | 'reproduction'
   | 'fix'
+  | 'test-plan'
   | 'review'
   | 'pull-request'
   | 'promotion-review'
@@ -32,6 +33,7 @@ export const AI_SPEND_KINDS: readonly AiSpendKind[] = [
   'prevalidation',
   'reproduction',
   'fix',
+  'test-plan',
   'review',
   'pull-request',
   'promotion-review',

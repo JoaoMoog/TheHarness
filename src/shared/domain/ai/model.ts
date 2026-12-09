@@ -161,6 +161,41 @@ export interface FixReview {
   detail?: string;
 }
 
+/** De que tipo é um caso do roteiro: o que a tarefa pede, uma variação dele, ou algo que já funcionava e não pode quebrar. */
+export type TestCaseKind = 'main' | 'variation' | 'regression';
+
+/** Um caso do roteiro de teste manual, escrito para quem não é técnico. */
+export interface TestCase {
+  /** O que se está testando, em uma frase ("Pagar um pedido com cupom de desconto"). */
+  title: string;
+  kind: TestCaseKind;
+  /** Os dados que a pessoa precisa ter à mão (usuário, pedido, valor). Vazio quando não precisa de nada. */
+  data?: string;
+  /** O passo a passo, em ordem, com os nomes que aparecem na tela. */
+  steps: string[];
+  /** O que deve acontecer, para marcar como "Passou". */
+  expected: string;
+}
+
+/** "Roteiro de teste": o especialista em teste lê a tarefa e o código e escreve os testes manuais para quem vai validar. */
+export interface TestPlan {
+  runId: string;
+  status: AgentWorkStatus;
+  startedAt: string;
+  finishedAt?: string;
+  progress?: string;
+  /** Uma ou duas frases dizendo o que mudou e o que o roteiro confere, sem termos técnicos. */
+  intro?: string;
+  /** O que preparar antes de começar (acesso, perfil, dados), um item por linha. */
+  before?: string[];
+  cases?: TestCase[];
+  /** Quando a planilha foi anexada ao card, e com que nome. Escrever de novo pede um novo anexo. */
+  attached?: { at: string; file: string };
+  credits?: number;
+  model?: string;
+  problem?: PrevalidationProblem;
+}
+
 /* ----------------------------------------------------------------- agentes */
 
 export type AgentId =
@@ -171,7 +206,8 @@ export type AgentId =
   | 'pipeline-explainer'
   | 'writer'
   | 'reproducer'
-  | 'fixer';
+  | 'fixer'
+  | 'tester';
 
 export interface AgentActivity {
   id: string;
