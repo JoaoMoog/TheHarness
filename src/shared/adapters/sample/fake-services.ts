@@ -725,6 +725,39 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           model: input.model,
         };
       },
+      async writeBriefing(input, signal) {
+        await abortable(delay * 0.5, signal);
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        // Cada item chega como "de quem: o que aconteceu"; o de mentira fala só do que aconteceu.
+        const what = (text: string): string => {
+          const said = text.slice(text.indexOf(': ') + 2);
+          return said.charAt(0).toLowerCase() + said.slice(1);
+        };
+        const [first, second] = input.items;
+        return {
+          answer: JSON.stringify({
+            headline: first
+              ? `Desde ${input.since}: ${what(first.text)}${second ? `, e ${what(second.text)}` : ''}. Comece pelo primeiro item: ${input.focus ? 'é a tarefa em que você está.' : 'é o que segura mais gente.'}`
+              : 'Nada de novo que peça algo de você.',
+            steps: input.items.slice(0, 3).map((item, index) => ({ id: item.id, text: `${['Primeiro', 'Depois', 'Por fim'][index]}: ${what(item.text)}` })),
+          }),
+          credits: 0.2,
+          model: input.model,
+        };
+      },
+      async explainCardChange(input, signal) {
+        await abortable(delay * 0.5, signal);
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        const added = input.after.acceptance.filter((line) => !input.before.acceptance.includes(line));
+        return {
+          answer: JSON.stringify({
+            summary: added[0] ? `Entrou um critério novo: ${added[0].charAt(0).toLowerCase()}${added[0].slice(1)}` : 'O texto do pedido foi reescrito, com o mesmo sentido de antes.',
+            action: added[0] ? 'Inclua esse caso na sua mudança e num teste antes de subir.' : null,
+          }),
+          credits: 0.1,
+          model: input.model,
+        };
+      },
       async writeReleaseNotes(input, signal) {
         await abortable(delay * 0.5, signal);
         if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
@@ -886,6 +919,8 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
   const explain = copilot.explainFailure!.bind(copilot);
   const describe = copilot.describePullRequest!.bind(copilot);
   const explainChange = copilot.explainChange!.bind(copilot);
+  const briefing = copilot.writeBriefing!.bind(copilot);
+  const cardChange = copilot.explainCardChange!.bind(copilot);
   const notes = copilot.writeReleaseNotes!.bind(copilot);
   const prevalidate = copilot.prevalidate.bind(copilot);
   const reproduce = copilot.reproduce!.bind(copilot);
@@ -923,6 +958,14 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
     async explainChange(input, signal) {
       failing();
       return explainChange(input, signal);
+    },
+    async writeBriefing(input, signal) {
+      failing();
+      return briefing(input, signal);
+    },
+    async explainCardChange(input, signal) {
+      failing();
+      return cardChange(input, signal);
     },
     async writeReleaseNotes(input, signal) {
       failing();

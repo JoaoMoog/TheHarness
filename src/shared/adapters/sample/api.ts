@@ -3,6 +3,7 @@ import type { AgentActivity, AgentId, PipelineRun, Promotion, PromotionReview, T
 import { autoActions } from '../../application/tasks/auto';
 import { reviewRequestActions } from '../../application/review/review-requests';
 import { explainActions } from '../../application/review/explain';
+import { newsActions } from '../../application/tasks/news';
 import { freshnessActions } from '../../application/tasks/freshness';
 import { driftActions } from '../../application/delivery/drift';
 import { riskActions } from '../../application/delivery/risk';
@@ -142,6 +143,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
   // Os pull requests para revisar: "Revisar com a IA" roda o mesmo código do app, com o Git e a IA de mentira.
   const reviewRequests = reviewRequestActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const explanations = explainActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const news = newsActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const freshness = freshnessActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const drift = driftActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const risk = riskActions({ read: () => snapshot, services });
@@ -488,6 +490,9 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     attachTestPlan: agents.attachTestPlan,
     reviewWithAi: reviewRequests.reviewWithAi,
     explain: explanations.explain,
+    refreshNews: news.refreshNews,
+    seenNews: news.seenNews,
+    seenCardChange: news.seenCardChange,
     updateTaskBranch: freshness.updateTaskBranch,
     checkDrift: drift.checkDrift,
     bringBackDrift: drift.bringBackDrift,

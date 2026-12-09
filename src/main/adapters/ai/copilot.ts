@@ -9,7 +9,7 @@ import { FIX_SCHEMA, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, fixPromp
 import { readTestPlanAnswer } from '@shared/domain/ai/test-plan';
 import { readReviewAnswer } from '@shared/domain/review/pr-review';
 import { WRITE_TOOLS, createCodeTools } from './code-tools';
-import { CONVERSATION_SCHEMA, EXPLAIN_SCHEMA, FAILURE_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, PULL_REQUEST_TEXT_SCHEMA, RELEASE_NOTES_SCHEMA, conversationPrompt, explainPrompt, failurePrompt, organizePrompt, prevalidationPrompt, pullRequestTextPrompt, releaseNotesPrompt } from './prompts';
+import { BRIEFING_SCHEMA, CARD_CHANGE_SCHEMA, CONVERSATION_SCHEMA, EXPLAIN_SCHEMA, FAILURE_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, PULL_REQUEST_TEXT_SCHEMA, RELEASE_NOTES_SCHEMA, briefingPrompt, cardChangePrompt, conversationPrompt, explainPrompt, failurePrompt, organizePrompt, prevalidationPrompt, pullRequestTextPrompt, releaseNotesPrompt } from './prompts';
 import { readGuard } from './read-guard';
 
 /**
@@ -444,7 +444,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
    * do diagnóstico; só os créditos e o modelo são anotados.
    */
   async function quietAnswer(
-    ask: { prompt: string; schema: unknown; model: string; what: 'organize' | 'conversation' | 'explain a failed run' | 'explain a change' | 'describe a pull request' | 'write release notes' },
+    ask: { prompt: string; schema: unknown; model: string; what: 'organize' | 'conversation' | 'explain a failed run' | 'explain a change' | 'describe a pull request' | 'write release notes' | 'write the briefing' | 'explain a card change' },
     signal: AbortSignal,
   ): Promise<{ answer: unknown; credits: number; model: string }> {
     if (signal.aborted) throw stopped();
@@ -699,6 +699,12 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
 
     async explainChange(input, signal) {
       return quietAnswer({ prompt: explainPrompt(input), schema: EXPLAIN_SCHEMA, model: input.model, what: 'explain a change' }, signal);
+    },
+    async writeBriefing(input, signal) {
+      return quietAnswer({ prompt: briefingPrompt(input), schema: BRIEFING_SCHEMA, model: input.model, what: 'write the briefing' }, signal);
+    },
+    async explainCardChange(input, signal) {
+      return quietAnswer({ prompt: cardChangePrompt(input), schema: CARD_CHANGE_SCHEMA, model: input.model, what: 'explain a card change' }, signal);
     },
 
     async describePullRequest(input, signal) {

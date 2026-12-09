@@ -130,7 +130,7 @@ test.describe('conectar com um botão', () => {
 
     // Uma tarefa desse sistema não pode mais ir para a IA, e diz por quê.
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Hoje' }).click();
-    await page.getByRole('link', { name: 'Filtro por centro de custo' }).click();
+    await page.getByRole('link', { name: 'Filtro por centro de custo', exact: true }).click();
     const panel = page.getByRole('region', { name: 'Pré-validação' });
     await expect(panel.getByRole('button', { name: 'Pré-validar de novo' })).toHaveCount(0);
   });

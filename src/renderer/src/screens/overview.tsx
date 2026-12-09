@@ -12,6 +12,7 @@ import { Board, RefreshCards } from '@/components/board';
 import { EnvironmentStrip } from '@/components/environment-strip';
 import { Explain } from '@/components/explain';
 import { QuickCapture } from '@/components/capture';
+import { News } from '@/components/news';
 import { NowCard } from '@/components/now';
 import { OpenPendingList } from '@/components/pending';
 import { Button, Disclosure, EmptyNote, Panel, Pill, ScreenHeader, ToneIcon } from '@/components/kit';
@@ -227,6 +228,7 @@ export function OverviewScreen(): ReactNode {
         actions={features.cards ? <RefreshCards /> : undefined}
       />
       <EnvironmentStrip />
+      <News />
       <NowCard />
       <QuickCapture />
       <div className="grid items-start gap-6 lg:grid-cols-2">
