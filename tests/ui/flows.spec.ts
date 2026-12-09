@@ -448,6 +448,10 @@ test.describe('subidas', () => {
     await expect(releases.first()).toContainText('agora funciona como o combinado.');
     await releases.first().getByRole('button', { name: 'Copiar as notas' }).click();
     await expect(page.getByRole('status')).toContainText('Notas de versão copiadas.');
+    // E as notas para o time técnico, na outra aba.
+    await releases.first().getByRole('tab', { name: 'Para o time técnico' }).click();
+    await expect(releases.first()).toContainText('notas técnicas');
+    await expect(releases.first()).toContainText('Na subida, confira:');
 
     // No ar, dá para reverter com um clique, depois de confirmar.
     await releases.first().getByRole('button', { name: 'Reverter a Subida' }).click();

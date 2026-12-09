@@ -23,6 +23,7 @@ import type {
   ReviewStatus,
   RunStatus,
   StageRunState,
+  SuspectClue,
   TaskStage,
 } from '../domain/model';
 import type { RouteStepId } from '../domain/tasks/route';
@@ -284,10 +285,11 @@ export const t = {
     pullRequest: (repository: string) => `Reversão em ${repository}`,
     title: (name: string) => `Reverte a ${name}`,
     commit: (name: string) => `Reverte a ${name} (mharness)`,
-    description: (name: string, tasks: string[], bad: boolean) =>
+    description: (name: string, tasks: string[], bad: boolean, suspect?: string) =>
       [
         `Desfaz o que a ${name} levou para produção.`,
         ...(bad ? ['', 'A saúde de produção piorou depois dela (alarmes ou erros nos logs).'] : []),
+        ...(suspect ? ['', suspect] : []),
         '',
         'Tarefas:',
         ...tasks.map((title) => `- ${title}`),
@@ -849,6 +851,8 @@ export const t = {
       fix: 'Corrigir com a IA',
       fixNamed: (title: string) => `Corrigir com a IA: ${title}`,
       fixHint: 'A IA corrige numa branch nova, começando pelo que o log mostra, e abre o pull request.',
+      autoFixing: 'A IA já está corrigindo esta falha sozinha.',
+      autoFixed: 'A IA corrigiu esta falha sozinha e abriu o pull request.',
     },
   },
 
@@ -993,6 +997,8 @@ export const t = {
     notesByAi: 'Notas de versão, escritas pela IA',
     copyNotes: 'Copiar as notas',
     notesCopied: 'Notas de versão copiadas. Cole no Teams ou no e-mail.',
+    notesBusiness: 'Para o negócio',
+    notesTechnical: 'Para o time técnico',
     pinsNow: 'O commit fica guardado: na hora sobe exatamente ele, mesmo que a branch da tarefa receba outros commits depois.',
     savedCommit: (repository: string) => `Commit guardado em ${repository}`,
     savedCommitHint: 'Na hora marcada sobe exatamente este commit. Se a branch mudar, nada sobe.',
@@ -1550,7 +1556,54 @@ export const t = {
     notice: {
       title: 'Produção com problema',
       body: (name: string, why: string) => `Depois de ${name}: ${why}.`,
+      suspect: (subject: string) => ` Provável causa: "${subject}".`,
     },
+  },
+
+  /** Qual commit da Subida provavelmente piorou produção, pelos alarmes e pelos erros nos logs. */
+  diagnosis: {
+    title: 'Provável causa',
+    confidence: {
+      high: 'Pista forte',
+      medium: 'Pista fraca',
+      low: 'Sem pista clara',
+    },
+    lowHint: 'Nada nos alarmes ou nos erros aponta para um commit só. Estes são os commits da Subida, do maior para o menor.',
+    task: (title: string) => `da tarefa ${title}`,
+    clue: {
+      'file-in-errors': (file: string) => `${file} aparece nos erros`,
+      'word-in-errors': (word: string) => `"${word}" aparece nos erros`,
+      alarm: (alarm: string, word: string) => `o alarme ${alarm} fala de "${word}"`,
+      sensitive: (file: string) => `mexe em ${file}`,
+      large: (lines: number) => `commit grande (${lines} linhas)`,
+      only: 'é o único commit da Subida',
+    },
+    /** As pistas de um suspeito, numa frase: "Juros.cs aparece nos erros, mexe em appsettings.json". */
+    why: (clues: readonly SuspectClue[]): string =>
+      clues
+        .map((clue) => {
+          const c = t.diagnosis.clue;
+          switch (clue.kind) {
+            case 'file-in-errors':
+              return c['file-in-errors'](clue.file.split('/').pop() ?? clue.file);
+            case 'word-in-errors':
+              return c['word-in-errors'](clue.word);
+            case 'alarm':
+              return c.alarm(clue.alarm, clue.word);
+            case 'sensitive':
+              return c.sensitive(clue.file.split('/').pop() ?? clue.file);
+            case 'large':
+              return c.large(clue.lines);
+            case 'only':
+              return c.only;
+          }
+        })
+        .join(', '),
+    others: (count: number) => plural(count, 'Ver o outro commit', `Ver os outros ${count} commits`),
+    noFiles: (repository: string) => `${repository}: sem o clone neste computador, olhei só os títulos dos commits`,
+    problem: (said: string) => `Não deu para ler os arquivos dos commits: ${said}`,
+    history: (sha: string, subject: string) => `Provável causa: ${sha.slice(0, 8)} "${subject}".`,
+    pullRequest: (sha: string, subject: string, why: string) => `Provável causa, pelo mharness: \`${sha.slice(0, 8)}\` ${subject}${why ? ` (${why})` : ''}.`,
   },
 
   /** Ajustes › Administração: o que o app usa para se conectar, como um arquivo `.env`. */
@@ -1580,6 +1633,7 @@ export const t = {
       PASTA_REPOSITORIOS: 'Pasta dos repositórios',
       IA_PROVEDOR: 'Qual IA usar',
       REVISAO_IA: 'Revisão da IA antes de subir',
+      BUILD_CORRECAO_IA: 'Build quebrado: a IA corrige',
       AWS_REGION: 'Região da AWS',
       AWS_PROFILE: 'Perfil da AWS',
       AWS_BEARER_TOKEN_BEDROCK: 'Chave do Bedrock',
@@ -1622,6 +1676,8 @@ export const t = {
         '"auto" usa a IA que estiver conectada (o Copilot primeiro); "copilot" ou "bedrock" fixam uma delas quando as duas estão conectadas.',
       REVISAO_IA:
         'Antes de um pull request de subida juntar, a IA lê o que ele muda e comenta no Azure DevOps. "bloquear" segura o pull request quando ela acha um problema sério (você decide se sobe mesmo assim); "avisar" só comenta; "desligada" não revisa.',
+      BUILD_CORRECAO_IA:
+        'Quando a pipeline de uma tarefa quebra por erro no código ou num teste. "fazer" (padrão): a IA lê o log, corrige numa branch nova, abre o pull request para dev e revisa ele, sem você pedir; você só aprova. "propor": mostra o botão "Corrigir com a IA". "desligada": nem o botão.',
       AWS_REGION: 'A região do Bedrock da empresa, como us-east-1 ou sa-east-1.',
       AWS_PROFILE: 'Um perfil do AWS CLI (~/.aws/config), inclusive de login único. Vazio: as variáveis do sistema ou o perfil padrão.',
       AWS_BEARER_TOKEN_BEDROCK: 'Uma chave de API do Bedrock. Vale antes do perfil e das chaves de acesso.',
@@ -1792,7 +1848,8 @@ export const t = {
         '',
         'Montado pelo mharness a partir da branch de produção, com o de acordo registrado em cada card. Junta sozinho quando as regras do repositório deixarem.',
       ].join('\n'),
-    notesInPr: (text: string, ai: boolean) => ['---', '', `## Notas de versão${ai ? ' (escritas pela IA)' : ''}`, '', text].join('\n'),
+    notesInPr: (text: string, technical: string | undefined, ai: boolean) =>
+      ['---', '', `## Notas de versão${ai ? ' (escritas pela IA)' : ''}`, '', ...(technical ? [technical, '', '---', ''] : []), text].join('\n'),
     comment: { client: 'De acordo do cliente para produção', developer: 'Autorização do dev para produção' },
     history: {
       consent: (kind: 'client' | 'developer', by: string) => (kind === 'client' ? `De acordo do cliente registrado (${by}).` : `Autorização para produção registrada por ${by}.`),
@@ -1940,6 +1997,16 @@ export const t = {
     interrupted: 'Parou quando o app fechou.',
     prCheck: 'Para conferir antes de aprovar:',
     prFooter: 'Aberto pelo mharness, a pedido do desenvolvedor da tarefa.',
+    prBroke: (pipeline: string, summary: string | undefined) => `**A pipeline ${pipeline} quebrou.**${summary ? ` ${summary}` : ''}`,
+    prFooterAuto: 'Aberto sozinho pelo mharness porque a pipeline quebrou (BUILD_CORRECAO_IA=fazer). Nada junta sem alguém aprovar.',
+    auto: 'Começou sozinha: o build quebrou',
+    review: {
+      title: 'Revisão da IA do pull request',
+      running: 'A IA está revisando o pull request…',
+      failed: 'A revisão da IA não rodou. O pull request está aberto mesmo assim.',
+      commentFooter: (model: string | undefined) =>
+        `Revisado pelo mharness${model ? ` (${model})` : ''} logo depois de abrir a correção. O pull request não junta sozinho: alguém precisa aprovar. A IA pode errar: confira antes.`,
+    },
     problem: {
       'not-allowed': 'A IA ainda não pode ler o código deste sistema. Libere em Conexões, no sistema.',
       'no-code': 'Nenhum repositório deste sistema está no seu computador. Clone em Conexões › Pastas do computador.',
@@ -1963,6 +2030,8 @@ export const t = {
       } satisfies Record<NonNullable<Reproduction['verdict']>, string>,
       fixed: (branch: string) => `A IA corrigiu na branch ${branch} e o pull request foi aberto.`,
       fixFailed: 'A correção pela IA não terminou.',
+      autoFix: (pipeline: string) => `A pipeline ${pipeline} quebrou: a IA começou a corrigir sozinha.`,
+      reviewed: (verdict: string) => `A IA revisou o pull request da correção: ${verdict}.`,
     },
   },
 

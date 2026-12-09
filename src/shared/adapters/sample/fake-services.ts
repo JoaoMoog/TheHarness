@@ -580,6 +580,13 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       async prepareRevert({ signal }) {
         await abortable(delay, signal);
       },
+      async releaseChanges({ signal }) {
+        await abortable(delay * 0.5, signal);
+        return [
+          { sha: '1001abcdef0123456789', subject: 'Ajusta o cálculo de juros da segunda via', files: [{ path: 'src/Boletos/Juros.cs', added: 42, removed: 9 }, { path: 'tests/Boletos/JurosTests.cs', added: 30, removed: 0 }] },
+          { sha: '1002abcdef0123456789', subject: 'Texto novo no e-mail do boleto', files: [{ path: 'src/Emails/BoletoEmail.cshtml', added: 6, removed: 4 }] },
+        ];
+      },
       async buildRelease({ tasks, hml, signal }) {
         await abortable(delay, signal);
         if (options.fail?.fix === 'git-missing') throw new FixError('git-missing', 'pretend failure');
@@ -673,6 +680,11 @@ export function createFakeServices(options: FakeServicesOptions): Services {
             headline: input.tasks.length === 1 ? 'Uma correção que quem usa vai notar.' : `${input.tasks.length} melhorias para quem usa o sistema.`,
             items: input.tasks.map((task) => ({ card: task.cardId, text: `${task.title}: agora funciona como o combinado.` })),
             attention: [],
+            technical: {
+              summary: `${input.tasks.length === 1 ? '1 tarefa' : `${input.tasks.length} tarefas`} em ${[...new Set(input.tasks.flatMap((task) => task.repositories ?? []))].join(', ') || 'produção'}.`,
+              items: input.tasks.map((task) => ({ card: task.cardId, text: `${task.kind ? `${task.kind}: ` : ''}${task.title}, em ${task.commits.length} commit(s).` })),
+              deploy: ['Acompanhe os alarmes de produção na primeira hora.'],
+            },
           }),
           credits: 0.2,
           model: input.model,

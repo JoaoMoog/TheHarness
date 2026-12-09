@@ -1,8 +1,9 @@
 import type { HarnessApi, Snapshot } from '../../contracts/api';
-import type { FixBranch, FixProblem, FixWork, PrevalidationProblem, RepositoryDef, Reproduction, SystemDef, Task } from '../../domain/model';
+import type { FixBranch, FixProblem, FixReview, FixWork, PrevalidationProblem, RepositoryDef, Reproduction, SystemDef, Task } from '../../domain/model';
 import { modelFor } from '../../domain/ai/ai-provider';
 import { fixBranchName, fixTitle } from '../../domain/ai/agents';
-import { latestFailureOf } from '../../domain/delivery/build-failure';
+import { autoFixTarget, latestFailureOf } from '../../domain/delivery/build-failure';
+import { reviewComment, reviewModeOf } from '../../domain/review/pr-review';
 import { noteLabel, pickNotes, systemSummary } from '../../domain/brain/brain-search';
 import { variableValue } from '../../domain/connections/variables';
 import { changeTask } from '../../domain/connections/connected-state';
@@ -10,7 +11,7 @@ import type { ChangeContext } from '../../domain/tasks/transitions';
 import { t } from '../../presentation/textos';
 import { aiOf } from './ai';
 import { ConnectError, FixError, NotAvailableError, PrevalidationError, isAbort } from '../ports';
-import type { AiService, PriorReading, Services } from '../ports';
+import type { AiService, PriorReading, ReviewInput, Services } from '../ports';
 
 /**
  * Os dois agentes de uma tarefa, depois da pré-validação:
@@ -40,8 +41,14 @@ export interface AgentsHost {
 export type AgentActions = Pick<HarnessApi, 'validateWithAi' | 'startFix' | 'stopAgentWork'> & {
   /** Começa "Validar com IA"; resolve quando o trabalho termina, de qualquer jeito que termine. */
   beginReproduction(taskId: string): { done: Promise<void> };
-  /** Começa "Pode iniciar"; resolve quando o trabalho termina. */
-  beginFix(taskId: string): { done: Promise<void> };
+  /** Começa "Pode iniciar"; resolve quando o trabalho termina (a revisão do pull request inclusive). */
+  beginFix(taskId: string, options?: { auto?: boolean }): { done: Promise<void> };
+  /**
+   * A pipeline quebrou e a IA explicou: com BUILD_CORRECAO_IA=fazer, o agente
+   * corrige sozinho, abre o pull request e a IA revisa ele. Devolve o trabalho,
+   * ou nada quando não é caso (ver `autoFixTarget`).
+   */
+  fixBrokenBuild(runId: string): { done: Promise<void> } | undefined;
   dispose(): void;
 };
 
@@ -53,6 +60,8 @@ const FIX_TIMEOUT_MS = 20 * 60_000;
 const DEFAULT_CREDITS = 50;
 /** Corrigir lê e muda bem mais: o teto é o da pré-validação vezes isto. */
 const FIX_CREDITS_FACTOR = 3;
+/** A revisão do pull request da correção: o mesmo tempo da revisão de uma subida. */
+const REVIEW_TIMEOUT_MS = 15 * 60_000;
 
 export function agentActions(host: AgentsHost): AgentActions {
   const { read, write, services } = host;
@@ -250,7 +259,7 @@ export function agentActions(host: AgentsHost): AgentActions {
     return cited.length > 0 ? cited : [...repositories];
   }
 
-  function beginFix(taskId: string): { done: Promise<void> } {
+  function beginFix(taskId: string, options: { auto?: boolean } = {}): { done: Promise<void> } {
     const snapshot = read();
     const ai = needAi(snapshot, 'fix');
     const repos = services.repos;
@@ -261,8 +270,15 @@ export function agentActions(host: AgentsHost): AgentActions {
     const context = host.context();
     const runId = context.newId('fx');
     const branch = fixBranchName(task, new Date(context.now));
+    // A pipeline da tarefa quebrou e a IA já explicou: a correção começa pelo que o log diz.
+    const failed = latestFailureOf(snapshot.runs, taskId);
+    const pipelineName = failed ? (snapshot.pipelines.find((pipeline) => pipeline.id === failed.pipelineId)?.name ?? failed.pipelineId) : undefined;
+    const origin = { ...(failed ? { fromRunId: failed.id } : {}), ...(options.auto ? { auto: true } : {}) };
     write(
-      changeTask(read(), taskId, (current) => ({ ...current, fix: { runId, status: 'running', startedAt: context.now, progress: t.agentWork.preparing, branches: [] } })),
+      changeTask(read(), taskId, (current) => ({
+        ...current,
+        fix: { runId, status: 'running', startedAt: context.now, progress: t.agentWork.preparing, branches: [], ...origin },
+      })),
     );
     const fail = (problem: FixProblem, extra: Partial<FixWork> = {}): void =>
       write(
@@ -287,11 +303,9 @@ export function agentActions(host: AgentsHost): AgentActions {
     const progress = every((text) =>
       write(changeFix(read(), taskId, runId, (current, latest) => (current.status === 'running' ? { ...latest, fix: { ...current, progress: text } } : latest))),
     );
-    // A pipeline da tarefa quebrou e a IA já explicou: a correção começa pelo que o log diz.
-    const failed = latestFailureOf(snapshot.runs, taskId);
     const buildFailure = failed?.failure?.log
       ? {
-          pipeline: snapshot.pipelines.find((pipeline) => pipeline.id === failed.pipelineId)?.name ?? failed.pipelineId,
+          pipeline: pipelineName ?? failed.pipelineId,
           ...(failed.failure.step ? { step: failed.failure.step } : {}),
           ...(failed.failure.summary ? { summary: failed.failure.summary } : {}),
           log: failed.failure.log,
@@ -346,7 +360,13 @@ export function agentActions(host: AgentsHost): AgentActions {
       const createPullRequest = services.azure?.createPullRequest?.bind(services.azure);
       let prProblem: string | undefined;
       if (org && createPullRequest) {
-        const description = [answer.summary, ...(answer.check.length > 0 ? ['', t.agentWork.prCheck, ...answer.check.map((line) => `- ${line}`)] : []), '', t.agentWork.prFooter].join('\n');
+        const description = [
+          ...(options.auto && pipelineName ? [t.agentWork.prBroke(pipelineName, failed?.failure?.summary), ''] : []),
+          answer.summary,
+          ...(answer.check.length > 0 ? ['', t.agentWork.prCheck, ...answer.check.map((line) => `- ${line}`)] : []),
+          '',
+          options.auto ? t.agentWork.prFooterAuto : t.agentWork.prFooter,
+        ].join('\n');
         for (const each of sent) {
           try {
             each.branch.pullRequest = await createPullRequest(org, each.repository.azureProject, each.repository.name, {
@@ -383,6 +403,10 @@ export function agentActions(host: AgentsHost): AgentActions {
           },
         })),
       );
+
+      // O pull request aberto passa pela revisão da IA antes de alguém olhar.
+      const opened = sent.filter((each) => each.branch.pullRequest);
+      if (org && opened.length > 0) await reviewFix(taskId, runId, opened, org);
     })()
       .catch((error: unknown) => {
         if (error instanceof PrevalidationError) spend(error.credits);
@@ -402,9 +426,118 @@ export function agentActions(host: AgentsHost): AgentActions {
     return { done };
   }
 
+  /* ------------------------------------ a revisão do pull request da correção */
+
+  function setFixReview(taskId: string, runId: string, review: FixReview, history?: string): void {
+    const at = host.context().now;
+    write(
+      changeFix(read(), taskId, runId, (current, latest) => ({
+        ...latest,
+        ...(history ? { history: [{ at, text: history }, ...latest.history] } : {}),
+        fix: { ...current, review },
+      })),
+    );
+  }
+
+  /**
+   * A IA lê o que a correção muda sobre a branch de destino, como na revisão
+   * de uma subida, e o resultado vira um comentário em cada pull request. Não
+   * segura nada: o pull request da correção nunca junta sozinho.
+   */
+  async function reviewFix(taskId: string, runId: string, opened: ReadonlyArray<{ repository: RepositoryDef; branch: FixBranch }>, org: string): Promise<void> {
+    const snapshot = read();
+    if (reviewModeOf(variableValue(snapshot.variables, 'REVISAO_IA')) === 'desligada') return;
+    const ai = aiOf(services, snapshot)?.service;
+    const reviewCheckout = services.repos?.reviewCheckout?.bind(services.repos);
+    const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
+    const system = snapshot.systems.find((candidate) => candidate.id === task?.systemId);
+    if (!ai?.reviewChanges || !reviewCheckout || !task || !system?.aiAllowed) return;
+    const where = t.environment.dev;
+    setFixReview(taskId, runId, { status: 'running', at: host.context().now, findings: [] });
+    const signal = AbortSignal.timeout(host.timeoutMs?.fix ?? REVIEW_TIMEOUT_MS);
+    try {
+      const inputs: ReviewInput['repositories'] = [];
+      for (const { repository, branch } of opened) {
+        const checkout = await reviewCheckout({ path: repository.localPath, source: branch.branch, target: branch.base, signal });
+        inputs.push({ name: repository.name, path: checkout.worktree, branch: branch.branch, target: branch.base, files: checkout.files, diff: checkout.diff, truncated: checkout.truncated });
+      }
+      const followUps = snapshot.pending.filter((item) => item.taskId === task.id).map((item) => item.text);
+      const { notes, model } = briefing(snapshot, task, system, opened.map((each) => each.repository));
+      const answer = await ai.reviewChanges(
+        {
+          notes,
+          model,
+          task: { title: task.title, summary: task.summary, acceptance: task.acceptance, requestedBy: task.requestedBy, followUps },
+          systemName: system.name,
+          environment: where,
+          repositories: inputs,
+          maxCredits: creditsOf(snapshot),
+        },
+        () => undefined,
+        signal,
+      );
+      spend(answer.credits);
+      const review: FixReview = {
+        status: 'done',
+        at: host.context().now,
+        verdict: answer.verdict,
+        summary: answer.summary,
+        findings: answer.findings,
+        credits: answer.credits,
+        model: answer.model,
+      };
+      const thread = services.azure?.pullRequestThread?.bind(services.azure);
+      let problem: string | undefined;
+      if (thread) {
+        for (const { repository, branch } of opened) {
+          const pr = branch.pullRequest!;
+          await thread(org, repository.azureProject, repository.name, pr.id, {
+            text: reviewComment(review, repository.name, where, false, t.agentWork.review.commentFooter(answer.model)),
+            status: answer.verdict === 'blocking' ? 'active' : 'closed',
+          }).catch((error: unknown) => {
+            problem = String((error as Error)?.message ?? error).slice(0, 300);
+          });
+        }
+      }
+      setFixReview(taskId, runId, { ...review, ...(problem ? { detail: problem } : {}) }, t.agentWork.history.reviewed(t.prReview.verdict[answer.verdict]));
+    } catch (error) {
+      if (error instanceof PrevalidationError) spend(error.credits);
+      setFixReview(taskId, runId, { status: 'failed', at: host.context().now, findings: [], detail: String((error as Error)?.message ?? error).slice(0, 300) });
+    }
+  }
+
+  /* ------------------------------------------------- o build quebrou sozinho */
+
+  function fixBrokenBuild(runId: string): { done: Promise<void> } | undefined {
+    if (disposed) return undefined;
+    const snapshot = read();
+    const task = autoFixTarget(snapshot, runId);
+    if (!task) return undefined;
+    // Sozinho, só quando dá para corrigir: a IA pode ler o código e ele está neste computador.
+    const { system, repositories } = scope(snapshot, task.id);
+    if (!system?.aiAllowed || repositories.length === 0) return undefined;
+    const run = snapshot.runs.find((candidate) => candidate.id === runId)!;
+    const pipeline = snapshot.pipelines.find((candidate) => candidate.id === run.pipelineId)?.name ?? run.pipelineId;
+    let started: { done: Promise<void> };
+    try {
+      started = beginFix(task.id, { auto: true });
+    } catch {
+      // Sem IA que corrige, sem Git ou sem repositório: o botão continua lá para quando der.
+      return undefined;
+    }
+    const at = host.context().now;
+    const now = read();
+    write({
+      ...changeTask(now, task.id, (current) => ({ ...current, history: [{ at, text: t.agentWork.history.autoFix(pipeline) }, ...current.history] })),
+      runs: now.runs.map((candidate) => (candidate.id === runId ? { ...candidate, autoFixAt: at } : candidate)),
+    });
+    return started;
+  }
+
   return {
     beginReproduction,
     beginFix,
+    fixBrokenBuild,
     async validateWithAi(taskId) {
       beginReproduction(taskId);
     },
