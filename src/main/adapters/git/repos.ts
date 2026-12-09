@@ -8,6 +8,7 @@ import type { CommitRef } from '@shared/domain/model';
 import { sameRepository } from '@shared/domain/connections/azure-urls';
 import { authHeader, runGit } from './git';
 import { branchOf, gitDirOf, originOf } from '@shared/domain/delivery/git-files';
+import { parseNumstatLog } from '@shared/domain/delivery/diagnosis';
 import { trimDiff } from '@shared/domain/review/pr-review';
 
 /**
@@ -306,6 +307,24 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       } finally {
         await inRepo(path, ['worktree', 'remove', '--force', folder]).catch(() => undefined);
       }
+    },
+
+    async releaseChanges({ path, base, commit, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd: path, signal, config, timeoutMs: 5 * 60_000 });
+      // O merge pode não estar neste clone ainda: traz produção do servidor (só lê, nada muda no clone da pessoa).
+      const known = await inRepo(['cat-file', '-e', `${commit}^{commit}`]);
+      if (known.code !== 0) {
+        const fetched = await inRepo(['fetch', '--quiet', 'origin', `+refs/heads/${base}:refs/remotes/origin/${base}`], await remoteConfig(signal));
+        if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+      }
+      const parents = (await inRepo(['rev-list', '--parents', '-n', '1', commit])).stdout.trim().split(/\s+/).length - 1;
+      // Um merge: os commits que ele trouxe (os da branch de release). Um squash: ele mesmo.
+      const range = parents > 1 ? [`${commit}^1..${commit}`, '--no-merges'] : ['-1', commit];
+      const logged = await inRepo(['log', '--numstat', '--format=%x1e%H%x1f%s', '-n', '200', ...range]);
+      if (logged.code !== 0) throw new FixError('unexpected', logged.stderr.trim().slice(0, 300));
+      return parseNumstatLog(logged.stdout);
     },
 
     async publishFix({ worktree, branch, message, signal }) {
