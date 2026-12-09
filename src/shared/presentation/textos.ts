@@ -28,6 +28,7 @@ import type {
 import type { RouteStepId } from '../domain/tasks/route';
 import type { VariableGroup, VariableProblem } from '../domain/connections/variables';
 import type { MicProblem } from '../domain/checkin/voice';
+import type { RiskLevel, SensitiveKind } from '../domain/delivery/risk';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -759,6 +760,35 @@ export const t = {
     blocked: 'Resolva os itens em vermelho para poder subir.',
     opened: (environment: string) => `Pull Request para ${environment} aberto.`,
     scheduled: (when: string) => `Subida marcada para ${when}.`,
+  },
+
+  risk: {
+    title: 'Risco da subida',
+    measuring: 'Medindo o risco pelo Git…',
+    level: { low: 'Risco baixo', medium: 'Risco médio', high: 'Risco alto' } satisfies Record<RiskLevel, string>,
+    of100: (score: number) => `${score} de 100`,
+    nothing: 'Pequena, longe de arquivos sensíveis e de bugs recentes, num bom horário.',
+    size: (lines: number, files: number) =>
+      `${plural(lines, '1 linha mudada', `${lines.toLocaleString('pt-BR')} linhas mudadas`)} em ${plural(files, '1 arquivo', `${files} arquivos`)}.`,
+    sensitive: {
+      database: 'Mexe no banco de dados',
+      infra: 'Mexe na infraestrutura ou na pipeline',
+      config: 'Mexe na configuração',
+      security: 'Mexe em login, segurança ou dinheiro',
+      dependencies: 'Muda as dependências',
+    } satisfies Record<SensitiveKind, string>,
+    history: (fixes: number, months: number) =>
+      `${plural(fixes, '1 correção de bug', `${fixes} correções de bug`)} nestes arquivos nos últimos ${months} meses:`,
+    timing: {
+      frozen: 'Cai num dia congelado.',
+      weekend: 'Cai no fim de semana, com pouca gente por perto.',
+      'friday-afternoon': 'Sexta à tarde: um problema fica para o fim de semana.',
+      night: 'Fora do expediente, com pouca gente por perto.',
+    },
+    points: (points: number) => `+${points}`,
+    unmeasured: (names: string[]) =>
+      `Sem medir ${names.join(', ')}: o clone não está neste computador ou o Git não respondeu. A nota conta só o resto.`,
+    hint: 'A nota soma o tamanho do que muda, os arquivos sensíveis, o histórico de bugs nesses arquivos e o horário. Ela não impede a subida.',
   },
 
   run: {

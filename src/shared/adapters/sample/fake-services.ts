@@ -524,6 +524,29 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           truncated: false,
         };
       },
+      // No exemplo, o portal-api mexe em juros (com bugs recentes) e numa migração; os outros são pequenos.
+      async riskFacts({ path, repository, signal }) {
+        await abortable(delay * 0.4, signal);
+        if (options.fail?.fix === 'git-missing' || options.fail?.fix === 'no-base') throw new FixError(options.fail.fix, 'pretend failure');
+        if (/portal-api$/.test(path)) {
+          return {
+            files: [
+              { repository, path: 'src/Boletos/Juros.cs', added: 148, removed: 61 },
+              { repository, path: 'src/Boletos/SegundaVia.cs', added: 37, removed: 12 },
+              { repository, path: 'db/migrations/2026_12_juros_diarios.sql', added: 24, removed: 0 },
+              { repository, path: 'tests/Boletos/JurosTests.cs', added: 96, removed: 4 },
+            ],
+            bugFixes: { [`${repository}:src/Boletos/Juros.cs`]: 3, [`${repository}:src/Boletos/SegundaVia.cs`]: 1 },
+          };
+        }
+        return {
+          files: [
+            { repository, path: 'src/Pedidos/Validacao.cs', added: 18, removed: 6 },
+            { repository, path: 'tests/Pedidos/ValidacaoTests.cs', added: 31, removed: 0 },
+          ],
+          bugFixes: {},
+        };
+      },
       async startBranch({ signal }) {
         await abortable(delay * 0.4, signal);
         if (options.fail?.fix === 'git-missing') throw new FixError('git-missing', 'pretend failure');
