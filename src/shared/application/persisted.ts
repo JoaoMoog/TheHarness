@@ -51,6 +51,8 @@ import { featuresOf } from '../domain/connections/features';
 import { variableDef, variablesOf } from '../domain/connections/variables';
 import type { KeptValue } from '../domain/connections/variables';
 import { TASK_STAGE_ORDER } from '../domain/model';
+import { AI_SPEND_KINDS } from '../domain/tasks/cost';
+import type { TaskSpend } from '../domain/tasks/cost';
 
 /**
  * O que o app guarda de um dia para o outro: só o que a pessoa fez. Todo o
@@ -635,8 +637,30 @@ function task(entry: unknown): Task[] {
       origin: origin(entry['origin']),
       board: cardSync(entry['board']),
       consent: consent(entry['consent']),
+      aiSpend: aiSpend(entry['aiSpend']),
     } satisfies Task),
   ];
+}
+
+/** O gasto de IA da tarefa: só números que fazem sentido; o resto é deixado de lado. */
+function aiSpend(value: unknown): TaskSpend | undefined {
+  if (!isRecord(value)) return undefined;
+  const amount = (raw: unknown): number | undefined => (typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : undefined);
+  const byProvider: TaskSpend['byProvider'] = {};
+  const providers = isRecord(value['byProvider']) ? value['byProvider'] : {};
+  for (const provider of ['copilot', 'bedrock'] as const) {
+    const credits = amount(providers[provider]);
+    if (credits !== undefined) byProvider[provider] = credits;
+  }
+  const byKind: TaskSpend['byKind'] = {};
+  const kinds = isRecord(value['byKind']) ? value['byKind'] : {};
+  for (const kind of AI_SPEND_KINDS) {
+    const line = kinds[kind];
+    const credits = isRecord(line) ? amount(line['credits']) : undefined;
+    if (isRecord(line) && credits !== undefined) byKind[kind] = { credits, runs: amount(line['runs']) ?? 0 };
+  }
+  if (Object.keys(byProvider).length === 0) return undefined;
+  return { byProvider, byKind, firstAt: text(value['firstAt'], new Date(0).toISOString()), lastAt: text(value['lastAt'], new Date(0).toISOString()) };
 }
 
 function consent(value: unknown): ReleaseConsent | undefined {
