@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PipelineRun } from '@shared/domain/model';
-import { fixableFailure, latestFailureOf, logTail, readFailureAnswer } from '@shared/domain/delivery/build-failure';
+import { buildFixModeOf, fixableFailure, latestFailureOf, logTail, readFailureAnswer } from '@shared/domain/delivery/build-failure';
 
 const run = (patch: Partial<PipelineRun>): PipelineRun => ({
   id: 'r',
@@ -64,5 +64,15 @@ describe('o que a IA lê', () => {
     expect(fix).toContain('A pipeline desta tarefa quebrou');
     expect(fix).toContain('Resumo: O teste X falhou');
     expect(fix).toContain('Failed X');
+  });
+});
+
+describe('o agente que corrige o build', () => {
+  it('corrige sozinho por padrão; "propor" e "desligada" deixam com a pessoa', () => {
+    const mode = (value?: string) => buildFixModeOf({ variables: value === undefined ? [] : [{ name: 'BUILD_CORRECAO_IA', value, set: true, source: 'you' }] });
+    expect(mode()).toBe('fazer');
+    expect(mode(' Propor ')).toBe('propor');
+    expect(mode('desligada')).toBe('desligada');
+    expect(mode('qualquer')).toBe('fazer');
   });
 });

@@ -1,4 +1,5 @@
 /** O modelo deste contexto: a pré-validação, os agentes e a IA local. O resto do modelo está em `domain/model.ts`. */
+import type { AiReviewFinding, AiReviewVerdict } from '../tasks/model';
 
 /* ----------------------------------------------------------- pré-validação */
 
@@ -138,6 +139,25 @@ export interface FixWork {
   model?: string;
   problem?: FixProblem;
   /** O que deu errado, nas palavras do Git ou do Azure, para o diagnóstico. */
+  detail?: string;
+  /** A execução da pipeline que quebrou e fez a correção começar. */
+  fromRunId?: string;
+  /** Começou sozinha, porque o build quebrou (BUILD_CORRECAO_IA=fazer), e não pelo botão. */
+  auto?: boolean;
+  /** A revisão da IA do pull request da correção: vai como comentário nele, a pessoa decide. */
+  review?: FixReview;
+}
+
+/** A IA revisa o pull request que o agente abriu, como revisa o de uma subida. */
+export interface FixReview {
+  status: 'running' | 'done' | 'failed';
+  at: string;
+  verdict?: AiReviewVerdict;
+  summary?: string;
+  findings: AiReviewFinding[];
+  credits?: number;
+  model?: string;
+  /** O que deu errado, quando não deu para revisar ou comentar. */
   detail?: string;
 }
 

@@ -722,11 +722,12 @@ describe('as notas de versão da Subida', () => {
     await app.actions.createRelease({ taskIds: ['t-4521'] });
     await app.actions.settled();
     expect(write).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'release/2026-11-25-0930', tasks: [expect.objectContaining({ cardId: 4521, commits: ['fix/4521-20261125: parte 1', 'fix/4521-20261125: parte 2'] })] }),
+      expect.objectContaining({ name: 'release/2026-11-25-0930', tasks: [expect.objectContaining({ cardId: 4521, kind: 'User Story', repositories: ['portal-api'], commits: ['fix/4521-20261125: parte 1', 'fix/4521-20261125: parte 2'] })] }),
       expect.anything(),
     );
-    expect(app.release().notes).toMatchObject({ by: 'ai', text: expect.stringContaining('(#4521)') });
+    expect(app.release().notes).toMatchObject({ by: 'ai', text: expect.stringContaining('(#4521)'), technical: expect.stringContaining('notas técnicas') });
     expect(created.mock.calls[0]?.[3].description).toContain('## Notas de versão (escritas pela IA)');
+    expect(created.mock.calls[0]?.[3].description).toContain('**O que entrou:**');
   });
 
   it('sem resposta da IA, a Subida segue com a lista das tarefas', async () => {
@@ -736,6 +737,6 @@ describe('as notas de versão da Subida', () => {
     await app.actions.recordConsent(CLIENT);
     await app.actions.createRelease({ taskIds: ['t-4521'] });
     await app.actions.settled();
-    expect(app.release()).toMatchObject({ status: 'pr-open', notes: { by: 'plain', text: expect.stringContaining(app.task().title) } });
+    expect(app.release()).toMatchObject({ status: 'pr-open', notes: { by: 'plain', text: expect.stringContaining(app.task().title), technical: expect.stringContaining(app.task().title) } });
   });
 });

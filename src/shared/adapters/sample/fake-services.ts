@@ -524,6 +524,29 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           truncated: false,
         };
       },
+      // No exemplo, o portal-api mexe em juros (com bugs recentes) e numa migração; os outros são pequenos.
+      async riskFacts({ path, repository, signal }) {
+        await abortable(delay * 0.4, signal);
+        if (options.fail?.fix === 'git-missing' || options.fail?.fix === 'no-base') throw new FixError(options.fail.fix, 'pretend failure');
+        if (/portal-api$/.test(path)) {
+          return {
+            files: [
+              { repository, path: 'src/Boletos/Juros.cs', added: 148, removed: 61 },
+              { repository, path: 'src/Boletos/SegundaVia.cs', added: 37, removed: 12 },
+              { repository, path: 'db/migrations/2026_12_juros_diarios.sql', added: 24, removed: 0 },
+              { repository, path: 'tests/Boletos/JurosTests.cs', added: 96, removed: 4 },
+            ],
+            bugFixes: { [`${repository}:src/Boletos/Juros.cs`]: 3, [`${repository}:src/Boletos/SegundaVia.cs`]: 1 },
+          };
+        }
+        return {
+          files: [
+            { repository, path: 'src/Pedidos/Validacao.cs', added: 18, removed: 6 },
+            { repository, path: 'tests/Pedidos/ValidacaoTests.cs', added: 31, removed: 0 },
+          ],
+          bugFixes: {},
+        };
+      },
       async startBranch({ signal }) {
         await abortable(delay * 0.4, signal);
         if (options.fail?.fix === 'git-missing') throw new FixError('git-missing', 'pretend failure');
@@ -556,6 +579,13 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       },
       async prepareRevert({ signal }) {
         await abortable(delay, signal);
+      },
+      async releaseChanges({ signal }) {
+        await abortable(delay * 0.5, signal);
+        return [
+          { sha: '1001abcdef0123456789', subject: 'Ajusta o cálculo de juros da segunda via', files: [{ path: 'src/Boletos/Juros.cs', added: 42, removed: 9 }, { path: 'tests/Boletos/JurosTests.cs', added: 30, removed: 0 }] },
+          { sha: '1002abcdef0123456789', subject: 'Texto novo no e-mail do boleto', files: [{ path: 'src/Emails/BoletoEmail.cshtml', added: 6, removed: 4 }] },
+        ];
       },
       async buildRelease({ tasks, hml, signal }) {
         await abortable(delay, signal);
@@ -650,6 +680,11 @@ export function createFakeServices(options: FakeServicesOptions): Services {
             headline: input.tasks.length === 1 ? 'Uma correção que quem usa vai notar.' : `${input.tasks.length} melhorias para quem usa o sistema.`,
             items: input.tasks.map((task) => ({ card: task.cardId, text: `${task.title}: agora funciona como o combinado.` })),
             attention: [],
+            technical: {
+              summary: `${input.tasks.length === 1 ? '1 tarefa' : `${input.tasks.length} tarefas`} em ${[...new Set(input.tasks.flatMap((task) => task.repositories ?? []))].join(', ') || 'produção'}.`,
+              items: input.tasks.map((task) => ({ card: task.cardId, text: `${task.kind ? `${task.kind}: ` : ''}${task.title}, em ${task.commits.length} commit(s).` })),
+              deploy: ['Acompanhe os alarmes de produção na primeira hora.'],
+            },
           }),
           credits: 0.2,
           model: input.model,

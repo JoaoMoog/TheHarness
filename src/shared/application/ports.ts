@@ -1,4 +1,5 @@
 import type { PairVerdict } from '../domain/brain/brain-ai';
+import type { CommitChanges } from '../domain/delivery/diagnosis';
 import type {
   CardCategory,
   CloneProblem,
@@ -21,6 +22,7 @@ import type {
 import type { PrevalidationInput, PrevalidationAnswer } from '../domain/ai/prevalidation';
 import type { ReproduceAnswer, FixAnswer } from '../domain/ai/agents';
 import type { ReleaseNotesInput } from '../domain/delivery/release-notes';
+import type { RiskFacts } from '../domain/delivery/risk';
 import type { RememberIdea } from '../domain/brain/brain-judge';
 import type { OrganizeInput } from '../domain/tasks/organize';
 import type { AzureCard, CardFieldChange, CardState, CardTarget } from '../domain/tasks/cards';
@@ -353,6 +355,12 @@ export interface ReposService {
    * pull request dela entrar.
    */
   prepareRevert?(input: { path: string; base: string; commit: string; branch: string; message: string; signal?: AbortSignal }): Promise<void>;
+  /**
+   * Os commits que o pull request de uma Subida levou para produção, com os
+   * arquivos e as linhas que cada um mudou: os de `commit` (o merge que ele
+   * criou em `base`) que produção não tinha antes. Só lê.
+   */
+  releaseChanges?(input: { path: string; base: string; commit: string; signal?: AbortSignal }): Promise<CommitChanges[]>;
   /** Compara a branch com a base como está no servidor: quantos commits faltam e o que daria conflito. Não muda nada. */
   branchFreshness?(input: { path: string; branch: string; base: string; signal?: AbortSignal }): Promise<{ behind: number; conflicts: string[] }>;
   /**
@@ -360,6 +368,12 @@ export interface ReposService {
    * aberta e arquivos mudados, ou com conflito, não muda nada e diz por quê.
    */
   updateBranch?(input: { path: string; branch: string; base: string; signal?: AbortSignal }): Promise<{ result: 'merged' | 'up-to-date' | 'conflict' | 'dirty'; conflicts: string[] }>;
+  /**
+   * Para a previsão de risco: o que `source` muda sobre `target` (linhas por
+   * arquivo) e, nos últimos `historyDays` dias de `target`, quantos commits de
+   * correção de bug mexeram em cada um desses arquivos. Não muda nada.
+   */
+  riskFacts?(input: { path: string; repository: string; source: string; target: string; historyDays: number; signal?: AbortSignal }): Promise<Pick<RiskFacts, 'files' | 'bugFixes'>>;
 }
 
 export interface ReviewCheckout {

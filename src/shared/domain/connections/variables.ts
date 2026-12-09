@@ -41,6 +41,8 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'IA_PROVEDOR', group: 'ai', kind: 'choice', secret: false, fallback: 'auto', options: ['auto', 'copilot', 'bedrock'] },
   // A revisão da IA do pull request de uma subida: "bloquear" segura um problema sério, "avisar" só comenta.
   { name: 'REVISAO_IA', group: 'ai', kind: 'choice', secret: false, fallback: 'bloquear', options: ['bloquear', 'avisar', 'desligada'] },
+  // Quando a pipeline de uma tarefa quebra por código ou teste: "fazer" corrige e abre o PR sozinho, "propor" só mostra o botão.
+  { name: 'BUILD_CORRECAO_IA', group: 'ai', kind: 'choice', secret: false, fallback: 'fazer', options: ['fazer', 'propor', 'desligada'] },
   { name: 'COPILOT_GITHUB_TOKEN', group: 'copilot', kind: 'secret', secret: true },
   { name: 'COPILOT_MOTOR', group: 'copilot', kind: 'file', secret: false, example: 'C:\\copilot\\copilot-runtime.exe' },
   { name: 'COPILOT_MODELO', group: 'copilot', kind: 'text', secret: false, fallback: 'auto' },

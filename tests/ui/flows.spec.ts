@@ -364,6 +364,12 @@ test.describe('subidas', () => {
     await expect(dialog.getByText('Abro 2 Pull Requests:')).toBeVisible();
     await expect(dialog.getByText('homologation').first()).toBeVisible();
 
+    // A previsão de risco, pelo Git: a nota de 0 a 100 e o que somou.
+    const risk = dialog.getByRole('region', { name: 'Risco da subida' });
+    await expect(risk.getByRole('meter', { name: 'Risco da subida' })).toBeVisible();
+    await expect(risk).toContainText(/Risco (baixo|médio|alto) · \d+ de 100/);
+    await expect(risk).toContainText('linhas mudadas');
+
     await dialog.getByRole('button', { name: 'Abrir Pull Request' }).click();
     await expect(page.getByRole('status')).toContainText('Pull Request para Homologação aberto.');
     await expect(page.getByRole('list', { name: 'Caminho até produção' })).toContainText('Pull Request aberto, esperando aprovação');
@@ -381,7 +387,11 @@ test.describe('subidas', () => {
     const dialog = page.getByRole('dialog');
 
     await dialog.getByText('Marcar para depois').click();
+    // Num sábado, o horário entra na nota.
+    await dialog.getByLabel('Dia e hora').fill('2030-01-19T09:30');
+    await expect(dialog.getByRole('region', { name: 'Risco da subida' })).toContainText('Cai no fim de semana');
     await dialog.getByLabel('Dia e hora').fill('2030-01-15T09:30');
+    await expect(dialog.getByRole('region', { name: 'Risco da subida' })).not.toContainText('Cai no fim de semana');
     await dialog.getByRole('button', { name: 'Marcar subida' }).click();
 
     await expect(page.getByRole('status')).toContainText('Subida marcada para 15/01 09:30.');
@@ -423,6 +433,7 @@ test.describe('subidas', () => {
     await page.getByRole('button', { name: 'Montar Subida com 1 tarefa' }).click();
     const dialog = page.getByRole('dialog', { name: 'Montar Subida para produção' });
     await expect(dialog.getByText(/^release\/\d{4}-\d{2}-\d{2}-\d{4}$/)).toBeVisible();
+    await expect(dialog.getByRole('region', { name: 'Risco da subida' })).toContainText(/\d+ de 100/);
     await dialog.getByRole('button', { name: 'Montar agora' }).click();
     await expect(page.getByRole('status')).toContainText('Montando a Subida.');
 
@@ -437,6 +448,10 @@ test.describe('subidas', () => {
     await expect(releases.first()).toContainText('agora funciona como o combinado.');
     await releases.first().getByRole('button', { name: 'Copiar as notas' }).click();
     await expect(page.getByRole('status')).toContainText('Notas de versão copiadas.');
+    // E as notas para o time técnico, na outra aba.
+    await releases.first().getByRole('tab', { name: 'Para o time técnico' }).click();
+    await expect(releases.first()).toContainText('notas técnicas');
+    await expect(releases.first()).toContainText('Na subida, confira:');
 
     // No ar, dá para reverter com um clique, depois de confirmar.
     await releases.first().getByRole('button', { name: 'Reverter a Subida' }).click();

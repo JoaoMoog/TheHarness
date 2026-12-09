@@ -8,6 +8,7 @@ import { SCHEDULER_MAX_DAYS } from '@shared/domain/delivery/scheduler';
 import type { FreezeReason } from '@shared/domain/delivery/freeze';
 import { freezeText, zonedWhen } from '@shared/presentation/format/freeze';
 import { Button, CancelButton, Code, Field, Modal, Segmented, TextArea, TextInput } from '@/components/kit';
+import { ReleaseRisk } from '@/components/release-risk';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
@@ -218,6 +219,7 @@ export function ReleaseDialog({ taskIds }: { taskIds: string[] }): ReactNode {
             ))}
           </ul>
         </section>
+        <ReleaseRisk taskIds={taskIds} environment="prod" at={scheduledFor ?? now} />
         <section className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold">{d.whatHappens}</h3>
           <ol className="flex list-decimal flex-col gap-1 pl-5 text-muted-foreground">
