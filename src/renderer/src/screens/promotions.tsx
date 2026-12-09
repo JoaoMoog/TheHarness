@@ -11,6 +11,7 @@ import { nextAction, routeOptionsOf } from '@shared/domain/tasks/route';
 import { taskRoute } from '@shared/contracts/routes';
 import { Button, Code, Disclosure, EmptyNote, Panel, PanelHeader, Pill, ScreenHeader } from '@/components/kit';
 import { Checkbox } from '@/components/ui/checkbox';
+import { ReleaseDiagnosisView } from '@/components/release-diagnosis';
 import { ReleaseHealthView } from '@/components/release-health';
 import type { Tone } from '@/components/kit';
 import { useApp, useSystemFilter } from '@/lib/app';
@@ -347,6 +348,7 @@ function ReleaseItem({ release }: { release: Release }): ReactNode {
       ) : null}
       {release.problem ? <p className="text-sm text-destructive">{release.problem}</p> : null}
       {release.health ? <ReleaseHealthView health={release.health} /> : null}
+      {release.diagnosis ? <ReleaseDiagnosisView diagnosis={release.diagnosis} taskTitle={(id) => snapshot.tasks.find((task) => task.id === id)?.title} /> : null}
       {canRollback && worse && !confirming ? <p className="text-sm text-destructive">{rb.suggested}</p> : null}
       {confirming ? (
         <div role="alertdialog" aria-label={rb.confirmTitle} className="flex flex-col gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3">

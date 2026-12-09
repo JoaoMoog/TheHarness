@@ -2,6 +2,8 @@ import type { Snapshot } from '../../contracts/api';
 import type { HealthLogErrors, Release, ReleaseHealth } from '../../domain/model';
 import { firedAfterStart, healthConfig, healthReasons, judgeHealth, shouldStartWatching, startHealth, worse } from '../../domain/delivery/health';
 import { changeTask } from '../../domain/connections/connected-state';
+import { changesFromRelease, diagnose, mainSuspect } from '../../domain/delivery/diagnosis';
+import type { RepositoryChanges } from '../../domain/delivery/diagnosis';
 import type { ChangeContext } from '../../domain/tasks/transitions';
 import { t } from '../../presentation/textos';
 import type { Services } from '../ports';
@@ -57,6 +59,44 @@ export function healthActions(host: HealthHost): HealthActions {
   }
 
   const reasonsOf = (health: ReleaseHealth): string => healthReasons(health, { alarm: t.health.reasonAlarm, errors: t.health.reasonErrors }).join('; ');
+
+  /**
+   * Qual commit da Subida provavelmente piorou produção: lê pelo git os
+   * arquivos que cada commit levou e cruza com os alarmes e os erros. Sem o
+   * git (ou sem o clone), o diagnóstico fica só pelos títulos dos commits.
+   */
+  async function diagnoseRelease(id: string, health: ReleaseHealth): Promise<void> {
+    const release = (read().releases ?? []).find((each) => each.id === id);
+    if (!release) return;
+    const changesOf = services.repos?.releaseChanges?.bind(services.repos);
+    const problems: string[] = [];
+    const repositories: RepositoryChanges[] = [];
+    const fallback = changesFromRelease(release);
+    for (const branch of release.branches) {
+      const local = read().repositories.find((each) => each.name === branch.repository)?.localPath;
+      const merge = branch.pullRequest?.mergeCommit;
+      if (changesOf && local && merge) {
+        try {
+          const changes = await changesOf({ path: local, base: branch.base, commit: merge });
+          if (changes.length > 0) {
+            repositories.push({ repository: branch.repository, changes });
+            continue;
+          }
+        } catch (error) {
+          problems.push(`${branch.repository}: ${said(error)}`);
+        }
+      } else if (merge || branch.picked.length > 0) {
+        problems.push(t.diagnosis.noFiles(branch.repository));
+      }
+      const own = fallback.find((each) => each.repository === branch.repository);
+      if (own) repositories.push(own);
+    }
+    if (disposed) return;
+    const diagnosis = diagnose({ release, health, repositories, at: host.context().now, ...(problems.length > 0 ? { problem: problems.join(' · ') } : {}) });
+    if (diagnosis.suspects.length === 0) return;
+    const snapshot = read();
+    write({ ...snapshot, releases: (snapshot.releases ?? []).map((each) => (each.id === id ? { ...each, diagnosis } : each)) });
+  }
 
   async function look(health: ReleaseHealth, now: string): Promise<ReleaseHealth> {
     const aws = services.health!;
@@ -128,9 +168,16 @@ export function healthActions(host: HealthHost): HealthActions {
         next = { ...health, problem: said(error) };
       }
       if (disposed) return;
-      if (next.verdict === 'bad' && !next.warnedAt) {
+      const warning = next.verdict === 'bad' && !next.warnedAt;
+      // Na primeira vez que fica ruim, e no fim da janela (com mais erros vistos), o diagnóstico de qual commit causou.
+      if (warning || (ending && next.worst === 'bad')) {
+        await diagnoseRelease(id, next).catch(() => undefined);
+        if (disposed) return;
+      }
+      if (warning) {
         next = { ...next, warnedAt: now };
-        tell(release, t.health.history.bad(release.name, reasonsOf(next)));
+        const suspect = mainSuspect((read().releases ?? []).find((each) => each.id === id)?.diagnosis);
+        tell(release, t.health.history.bad(release.name, reasonsOf(next)) + (suspect ? ` ${t.diagnosis.history(suspect.sha, suspect.subject)}` : ''));
       }
       if (ending) {
         next = { ...next, status: 'done' };

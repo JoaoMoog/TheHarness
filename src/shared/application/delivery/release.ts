@@ -1,5 +1,6 @@
 import type { HarnessApi, Snapshot } from '../../contracts/api';
 import type { Pipeline, PipelineRun, Promotion, Release, ReleaseBranch, ReleaseConsent, ReleaseNotes, ReleaseRollback, ReleaseSchedulerRun, RepositoryDef, Task } from '../../domain/model';
+import { mainSuspect } from '../../domain/delivery/diagnosis';
 import { modelFor } from '../../domain/ai/ai-provider';
 import { NOTES_COMMITS_PER_TASK, plainReleaseNotes, readReleaseNotesAnswer } from '../../domain/delivery/release-notes';
 import { aiOf } from '../ai/ai';
@@ -502,6 +503,12 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
 
   /* ------------------------------------------------------- a reversão */
 
+  /** A provável causa no pull request da reversão, quando o diagnóstico aponta para um commit deste repositório. */
+  function suspectLine(release: Release, repository: string): string | undefined {
+    const suspect = mainSuspect(release.diagnosis);
+    return suspect && suspect.repository === repository ? t.diagnosis.pullRequest(suspect.sha, suspect.subject, t.diagnosis.why(suspect.clues)) : undefined;
+  }
+
   function setRollback(id: string, patch: Partial<ReleaseRollback>, history?: string): void {
     const release = releaseOf(id);
     if (!release?.rollback) return;
@@ -697,7 +704,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
             source: target.branch,
             target: branch.base,
             title: t.rollback.title(release.name),
-            description: t.rollback.description(release.name, tasks.map((task) => task.title), release.health?.worst === 'bad'),
+            description: t.rollback.description(release.name, tasks.map((task) => task.title), release.health?.worst === 'bad', suspectLine(release, branch.repository)),
             workItemIds: tasks.flatMap((task) => (task.cardId ? [task.cardId] : [])),
             autoComplete: true,
           });
