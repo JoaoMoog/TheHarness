@@ -8,6 +8,7 @@ import type {
   BrainNote,
   Connection,
   Conversation,
+  Explanation,
   Focus,
   InboxItem,
   LocalAiState,
@@ -47,6 +48,8 @@ export interface Snapshot {
   reviewRequests?: ReviewRequest[];
   /** Os commits fora do lugar entre dev, homologação e produção, por repositório. Conferidos de tempos em tempos; só na memória. */
   drift?: RepositoryDrift[];
+  /** "Explica pra mim": o que a IA disse de um commit, pull request ou falha, as mais novas primeiro. Só na memória. */
+  explanations?: Explanation[];
   aiUsage: AiUsage;
   connections: Connection[];
   azureProjects: AzureProject[];

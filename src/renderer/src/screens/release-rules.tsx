@@ -1,13 +1,44 @@
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { ReleaseFreeze, ReleaseSchedulerSettings } from '@shared/domain/model';
-import { dayInZone, nationalHolidays } from '@shared/domain/delivery/freeze';
+import type { FreezeWindow, ReleaseFreeze, ReleaseSchedulerSettings, WeekTime } from '@shared/domain/model';
+import { dayInZone, nationalHolidays, weekMinute } from '@shared/domain/delivery/freeze';
+import { isoToZoned, zonedToIso } from '@shared/domain/delivery/release';
+import { zonedWhen } from '@shared/presentation/format/freeze';
 import { Button, Disclosure, Panel, Select, Switch, TextInput } from '@/components/kit';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
 const brazilian = (day: string): string => day.split('-').reverse().join('/');
+
+/** "sexta 18:00" */
+const weekTimeText = (at: WeekTime): string => `${t.release.weekdays[at.weekday] ?? ''} ${at.time}`;
+
+/** "04/12 18:00", de um "AAAA-MM-DDTHH:mm". */
+const localText = (local: string): string => `${brazilian(local.slice(0, 10)).slice(0, 5)}/${local.slice(0, 4)} ${local.slice(11, 16)}`;
+
+const FRIDAY_NIGHT: Omit<FreezeWindow, 'id' | 'label'> = { from: { weekday: 5, time: '18:00' }, to: { weekday: 1, time: '08:00' } };
+
+/** Um dia da semana e uma hora, lado a lado. */
+function WeekTimeInput({ id, label, value, onChange }: { id: string; label: string; value: WeekTime; onChange: (value: WeekTime) => void }): ReactNode {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+      </label>
+      <div className="flex gap-2">
+        <Select id={id} wrapperClassName="w-32" value={String(value.weekday)} onChange={(event) => onChange({ ...value, weekday: Number(event.target.value) })}>
+          {t.release.weekdays.map((day, index) => (
+            <option key={day} value={index}>
+              {day}
+            </option>
+          ))}
+        </Select>
+        <TextInput type="time" aria-label={`${label}: hora`} className="w-28" value={value.time} onChange={(event) => onChange({ ...value, time: event.target.value })} />
+      </div>
+    </div>
+  );
+}
 
 /**
  * As regras de produção, em Ajustes: os dias congelados e o agendador no
@@ -18,8 +49,10 @@ export function ReleaseRulesPanel(): ReactNode {
   const r = t.release.rules;
   const freeze = snapshot.settings.releaseFreeze;
   const scheduler = snapshot.settings.releaseScheduler;
-  const ids = { enabled: useId(), monthEnd: useId(), date: useId(), project: useId(), pool: useId(), wait: useId() };
+  const ids = { enabled: useId(), monthEnd: useId(), date: useId(), project: useId(), pool: useId(), wait: useId(), from: useId(), to: useId(), windowLabel: useId(), start: useId(), end: useId(), periodLabel: useId() };
   const [newDate, setNewDate] = useState('');
+  const [newWindow, setNewWindow] = useState({ ...FRIDAY_NIGHT, label: '' });
+  const [newPeriod, setNewPeriod] = useState({ label: '', start: '', end: '' });
   const [pool, setPool] = useState(scheduler.pool);
   const [wait, setWait] = useState(String(scheduler.mergeWaitMinutes));
   const year = Number(dayInZone(now).slice(0, 4));
@@ -28,6 +61,12 @@ export function ReleaseRulesPanel(): ReactNode {
   const saveScheduler = (patch: Partial<ReleaseSchedulerSettings>): void => void api.saveSettings({ releaseScheduler: { ...scheduler, ...patch } });
   const addDates = (days: string[]): void => saveFreeze({ dates: [...new Set([...freeze.dates, ...days])].sort() });
   const upcoming = freeze.dates.filter((day) => day >= dayInZone(now));
+  const windows = freeze.windows ?? [];
+  const periods = (freeze.periods ?? []).filter((period) => period.end > isoToZoned(now));
+  const addWindow = (window: Omit<FreezeWindow, 'id'>): void => saveFreeze({ windows: [...windows, { ...window, id: `w-${now.getTime().toString(36)}-${windows.length + 1}` }] });
+  const windowOk = weekMinute(newWindow.from) !== null && weekMinute(newWindow.to) !== null && weekMinute(newWindow.from) !== weekMinute(newWindow.to);
+  const periodOk = zonedToIso(newPeriod.start) !== null && zonedToIso(newPeriod.end) !== null && newPeriod.start < newPeriod.end;
+  const exceptions = (snapshot.releases ?? []).filter((release) => release.freezeOverride).sort((a, b) => (b.freezeOverride!.at > a.freezeOverride!.at ? 1 : -1));
 
   return (
     <Panel aria-labelledby="release-rules-title" className="max-w-3xl divide-y divide-border">
@@ -127,6 +166,145 @@ export function ReleaseRulesPanel(): ReactNode {
             </ul>
           )}
         </div>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-medium">{r.windowsTitle}</legend>
+          <p className="text-caption text-muted-foreground">{r.windowsHint}</p>
+          {windows.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{r.noWindows}</p>
+          ) : (
+            <ul aria-label={r.windowsTitle} className="flex flex-col gap-1">
+              {windows.map((window) => {
+                const label = window.label || r.windowText(weekTimeText(window.from), weekTimeText(window.to));
+                return (
+                  <li key={window.id} className="flex items-center gap-2 text-sm">
+                    <span className="font-medium">{window.label}</span>
+                    <span className="text-muted-foreground">{r.windowText(weekTimeText(window.from), weekTimeText(window.to))}</span>
+                    <button
+                      type="button"
+                      className="cursor-pointer rounded-sm px-1 text-muted-foreground hover:text-foreground"
+                      aria-label={r.removeWindow(label)}
+                      onClick={() => saveFreeze({ windows: windows.filter((each) => each.id !== window.id) })}
+                    >
+                      ×
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <div className="flex flex-wrap items-end gap-3">
+            <WeekTimeInput id={ids.from} label={r.windowFrom} value={newWindow.from} onChange={(from) => setNewWindow({ ...newWindow, from })} />
+            <WeekTimeInput id={ids.to} label={r.windowTo} value={newWindow.to} onChange={(to) => setNewWindow({ ...newWindow, to })} />
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor={ids.windowLabel} className="text-sm font-medium">
+                {r.windowLabel}
+              </label>
+              <TextInput id={ids.windowLabel} className="w-44" value={newWindow.label} placeholder={r.windowLabelPlaceholder} onChange={(event) => setNewWindow({ ...newWindow, label: event.target.value })} />
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!windowOk}
+              onClick={() => {
+                addWindow({ ...newWindow, label: newWindow.label.trim() });
+                setNewWindow({ ...FRIDAY_NIGHT, label: '' });
+              }}
+            >
+              {r.addWindow}
+            </Button>
+          </div>
+          {windows.some((window) => window.from.weekday === 5 && window.to.weekday === 1) ? null : (
+            <div>
+              <Button size="sm" variant="ghost" onClick={() => addWindow({ ...FRIDAY_NIGHT, label: r.fridayNightLabel })}>
+                {r.fridayNight}
+              </Button>
+            </div>
+          )}
+        </fieldset>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-medium">{r.periodsTitle}</legend>
+          <p className="text-caption text-muted-foreground">{r.periodsHint}</p>
+          {periods.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{r.noPeriods}</p>
+          ) : (
+            <ul aria-label={r.periodsTitle} className="flex flex-col gap-1">
+              {periods.map((period) => (
+                <li key={period.id} className="flex items-center gap-2 text-sm">
+                  <span className="font-medium">{period.label}</span>
+                  <span className="text-muted-foreground">{r.windowText(localText(period.start), localText(period.end))}</span>
+                  <button
+                    type="button"
+                    className="cursor-pointer rounded-sm px-1 text-muted-foreground hover:text-foreground"
+                    aria-label={r.removePeriod(period.label || localText(period.start))}
+                    onClick={() => saveFreeze({ periods: (freeze.periods ?? []).filter((each) => each.id !== period.id) })}
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor={ids.start} className="text-sm font-medium">
+                {r.periodStart}
+              </label>
+              <TextInput id={ids.start} type="datetime-local" className="w-56" value={newPeriod.start} onChange={(event) => setNewPeriod({ ...newPeriod, start: event.target.value })} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor={ids.end} className="text-sm font-medium">
+                {r.periodEnd}
+              </label>
+              <TextInput id={ids.end} type="datetime-local" className="w-56" value={newPeriod.end} min={newPeriod.start || undefined} onChange={(event) => setNewPeriod({ ...newPeriod, end: event.target.value })} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor={ids.periodLabel} className="text-sm font-medium">
+                {r.windowLabel}
+              </label>
+              <TextInput id={ids.periodLabel} className="w-44" value={newPeriod.label} placeholder={r.periodLabelPlaceholder} onChange={(event) => setNewPeriod({ ...newPeriod, label: event.target.value })} />
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!periodOk}
+              onClick={() => {
+                const start = newPeriod.start.slice(0, 16);
+                saveFreeze({ periods: [...(freeze.periods ?? []), { id: `p-${now.getTime().toString(36)}-${(freeze.periods ?? []).length + 1}`, label: newPeriod.label.trim(), start, end: newPeriod.end.slice(0, 16) }] });
+                setNewPeriod({ label: '', start: '', end: '' });
+              }}
+            >
+              {r.addPeriod}
+            </Button>
+          </div>
+        </fieldset>
+      </section>
+
+      <section aria-labelledby="release-exceptions-title" className="flex flex-col gap-3 px-5 py-4">
+        <div>
+          <h3 id="release-exceptions-title" className="font-sans text-[0.9375rem] font-semibold">
+            {r.exceptionsTitle}
+          </h3>
+          <p className="text-sm text-muted-foreground">{r.exceptionsHint}</p>
+        </div>
+        {exceptions.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{r.noExceptions}</p>
+        ) : (
+          <ul aria-label={r.exceptionsTitle} className="flex flex-col divide-y divide-border">
+            {exceptions.map((release) => {
+              const exception = release.freezeOverride!;
+              return (
+                <li key={release.id} className="flex flex-col gap-0.5 py-2 text-sm">
+                  <span className="font-mono text-caption">{release.name}</span>
+                  <span>{exception.reason}</span>
+                  <span className="text-caption text-muted-foreground">
+                    {r.exception(exception.by, zonedWhen(exception.at))}
+                    {exception.rule ? ` · ${exception.rule}` : ''}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
 
       <section aria-labelledby={ids.enabled} className="flex flex-col gap-4 px-5 py-4">

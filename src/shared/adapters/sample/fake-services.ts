@@ -525,6 +525,39 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           truncated: false,
         };
       },
+      async changeDiff({ commit, signal }) {
+        await abortable(delay * 0.3, signal);
+        if (options.fail?.fix === 'git-missing' || options.fail?.fix === 'no-base') throw new FixError(options.fail.fix, 'pretend failure');
+        return {
+          ...(commit ? { message: 'Considera o desconto na conferência do valor mínimo', author: 'Ana Souza' } : {}),
+          files: ['src/Pedidos/Validacao.cs', 'tests/Pedidos/ValidacaoTests.cs'],
+          diff: '--- a/src/Pedidos/Validacao.cs\n+++ b/src/Pedidos/Validacao.cs\n@@ -40,3 +40,3 @@\n-    if (valor < minimo)\n+    if (valor - desconto < minimo)\n',
+          truncated: false,
+        };
+      },
+      // No exemplo, o portal-api mexe em juros (com bugs recentes) e numa migração; os outros são pequenos.
+      async riskFacts({ path, repository, signal }) {
+        await abortable(delay * 0.4, signal);
+        if (options.fail?.fix === 'git-missing' || options.fail?.fix === 'no-base') throw new FixError(options.fail.fix, 'pretend failure');
+        if (/portal-api$/.test(path)) {
+          return {
+            files: [
+              { repository, path: 'src/Boletos/Juros.cs', added: 148, removed: 61 },
+              { repository, path: 'src/Boletos/SegundaVia.cs', added: 37, removed: 12 },
+              { repository, path: 'db/migrations/2026_12_juros_diarios.sql', added: 24, removed: 0 },
+              { repository, path: 'tests/Boletos/JurosTests.cs', added: 96, removed: 4 },
+            ],
+            bugFixes: { [`${repository}:src/Boletos/Juros.cs`]: 3, [`${repository}:src/Boletos/SegundaVia.cs`]: 1 },
+          };
+        }
+        return {
+          files: [
+            { repository, path: 'src/Pedidos/Validacao.cs', added: 18, removed: 6 },
+            { repository, path: 'tests/Pedidos/ValidacaoTests.cs', added: 31, removed: 0 },
+          ],
+          bugFixes: {},
+        };
+      },
       async startBranch({ signal }) {
         await abortable(delay * 0.4, signal);
         if (options.fail?.fix === 'git-missing') throw new FixError('git-missing', 'pretend failure');
@@ -566,6 +599,13 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       async prepareBringBack({ signal }) {
         await abortable(delay * 0.6, signal);
         if (options.fail?.fix === 'push-failed') throw new FixError('push-failed', 'pretend failure');
+      },
+      async releaseChanges({ signal }) {
+        await abortable(delay * 0.5, signal);
+        return [
+          { sha: '1001abcdef0123456789', subject: 'Ajusta o cálculo de juros da segunda via', files: [{ path: 'src/Boletos/Juros.cs', added: 42, removed: 9 }, { path: 'tests/Boletos/JurosTests.cs', added: 30, removed: 0 }] },
+          { sha: '1002abcdef0123456789', subject: 'Texto novo no e-mail do boleto', files: [{ path: 'src/Emails/BoletoEmail.cshtml', added: 6, removed: 4 }] },
+        ];
       },
       async buildRelease({ tasks, hml, signal }) {
         await abortable(delay, signal);
@@ -652,6 +692,32 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           model: input.model,
         };
       },
+      async explainChange(input, signal) {
+        await abortable(delay * 0.5, signal);
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        const failure = input.kind === 'failure';
+        return {
+          answer: JSON.stringify(
+            failure
+              ? {
+                  summary: `A pipeline ${input.title} parou no passo ${input.step ?? 'de testes'}: um teste esperava um valor e o código devolveu outro.`,
+                  changes: ['O código foi compilado normalmente.', 'Um teste automático falhou ao conferir o limite noturno.', 'As etapas seguintes não rodaram.'],
+                  impact: 'A subida desta branch fica parada até o teste passar. Nada chegou a nenhum ambiente.',
+                  level: 'medium',
+                  watch: ['Rodar o teste neste computador antes de enviar de novo.'],
+                }
+              : {
+                  summary: 'O pedido agora desconta o cupom antes de conferir o valor mínimo, então pedidos com desconto deixam de ser recusados por engano.',
+                  changes: ['A conferência do valor mínimo do pedido passou a considerar o desconto.', 'Um teste novo cobre o pedido com desconto.'],
+                  impact: 'Quem faz pedidos com cupom: pedidos que antes eram recusados passam a ser aceitos.',
+                  level: 'medium',
+                  watch: ['Um desconto maior que o valor do pedido.'],
+                },
+          ),
+          credits: 0.3,
+          model: input.model,
+        };
+      },
       async writeReleaseNotes(input, signal) {
         await abortable(delay * 0.5, signal);
         if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
@@ -660,6 +726,11 @@ export function createFakeServices(options: FakeServicesOptions): Services {
             headline: input.tasks.length === 1 ? 'Uma correção que quem usa vai notar.' : `${input.tasks.length} melhorias para quem usa o sistema.`,
             items: input.tasks.map((task) => ({ card: task.cardId, text: `${task.title}: agora funciona como o combinado.` })),
             attention: [],
+            technical: {
+              summary: `${input.tasks.length === 1 ? '1 tarefa' : `${input.tasks.length} tarefas`} em ${[...new Set(input.tasks.flatMap((task) => task.repositories ?? []))].join(', ') || 'produção'}.`,
+              items: input.tasks.map((task) => ({ card: task.cardId, text: `${task.kind ? `${task.kind}: ` : ''}${task.title}, em ${task.commits.length} commit(s).` })),
+              deploy: ['Acompanhe os alarmes de produção na primeira hora.'],
+            },
           }),
           credits: 0.2,
           model: input.model,
@@ -771,6 +842,7 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
   const interpret = copilot.interpretAnswer!.bind(copilot);
   const explain = copilot.explainFailure!.bind(copilot);
   const describe = copilot.describePullRequest!.bind(copilot);
+  const explainChange = copilot.explainChange!.bind(copilot);
   const notes = copilot.writeReleaseNotes!.bind(copilot);
   const prevalidate = copilot.prevalidate.bind(copilot);
   const reproduce = copilot.reproduce!.bind(copilot);
@@ -803,6 +875,10 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
     async describePullRequest(input, signal) {
       failing();
       return describe(input, signal);
+    },
+    async explainChange(input, signal) {
+      failing();
+      return explainChange(input, signal);
     },
     async writeReleaseNotes(input, signal) {
       failing();

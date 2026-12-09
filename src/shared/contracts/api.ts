@@ -5,6 +5,7 @@ import type {
   ConsentKind,
   ConnectableId,
   EnvironmentId,
+  ExplainTarget,
   FindingVerdict,
   FocusHow,
   Heard,
@@ -24,6 +25,7 @@ import type {
   TaskStage,
 } from '../domain/model';
 import type { Snapshot } from '../domain/snapshot';
+import type { RiskFacts } from '../domain/delivery/risk';
 
 export type { Snapshot };
 
@@ -233,6 +235,12 @@ export interface HarnessApi {
   completeCard(taskId: string): Promise<void>;
   /** As dúvidas da pré-validação viram um comentário no card, para quem pediu. */
   askCardAuthor(taskId: string): Promise<void>;
+  /**
+   * Para a previsão de risco antes de subir: o que as tarefas mudam sobre a
+   * branch do ambiente e por onde os bugs já passaram, segundo o Git. A nota
+   * é feita com `scoreRisk`, para a hora escolhida. Não muda nada.
+   */
+  assessRisk(input: { taskIds: string[]; environment: EnvironmentId }): Promise<RiskFacts>;
   promote(input: PromoteInput): Promise<void>;
   /** A revisão da IA segurou o pull request de uma subida: a pessoa manda subir mesmo assim, e ele junta sozinho. */
   promoteAnyway(taskId: string, environment: EnvironmentId): Promise<void>;
@@ -318,6 +326,8 @@ export interface HarnessApi {
   bringBackDrift(input: { repositoryId: string; sha: string }): Promise<void>;
   /** "Revisar com a IA": a IA lê o que um pull request em que você é revisor muda e resume para você. Nada vai para o Azure. */
   reviewWithAi(id: string): Promise<void>;
+  /** "Explica pra mim": a IA diz em linguagem simples o que um commit, pull request ou falha muda e o impacto. Volta na hora; a explicação aparece em `explanations`. */
+  explain(target: ExplainTarget): Promise<void>;
   /** Para o agente que está trabalhando na tarefa. */
   stopAgentWork(taskId: string, work: 'reproduction' | 'fix'): Promise<void>;
   /** O que a pessoa diz sobre um achado. Uma correção ou uma resposta vira nota; `null` volta atrás. */
