@@ -1,4 +1,5 @@
 import type { PairVerdict } from '../domain/brain/brain-ai';
+import type { CommitChanges } from '../domain/delivery/diagnosis';
 import type {
   CardCategory,
   CloneProblem,
@@ -353,6 +354,12 @@ export interface ReposService {
    * pull request dela entrar.
    */
   prepareRevert?(input: { path: string; base: string; commit: string; branch: string; message: string; signal?: AbortSignal }): Promise<void>;
+  /**
+   * Os commits que o pull request de uma Subida levou para produção, com os
+   * arquivos e as linhas que cada um mudou: os de `commit` (o merge que ele
+   * criou em `base`) que produção não tinha antes. Só lê.
+   */
+  releaseChanges?(input: { path: string; base: string; commit: string; signal?: AbortSignal }): Promise<CommitChanges[]>;
   /** Compara a branch com a base como está no servidor: quantos commits faltam e o que daria conflito. Não muda nada. */
   branchFreshness?(input: { path: string; branch: string; base: string; signal?: AbortSignal }): Promise<{ behind: number; conflicts: string[] }>;
   /**
