@@ -24,6 +24,7 @@ import { cardActions } from './tasks/cards';
 import { reviewRequestActions } from './review/review-requests';
 import { explainActions } from './review/explain';
 import { freshnessActions } from './tasks/freshness';
+import { riskActions } from './delivery/risk';
 import { startActions } from './tasks/start';
 import { codeReviewActions } from './review/code-review';
 import { connectedActions } from './connections/connected';
@@ -264,7 +265,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   // "Validar com IA" e "Pode iniciar".
   const agents = agentActions({ read: () => snapshot, write: update, context, services });
   // A subida pelos ambientes: os pull requests, as pipelines e o que está agendado.
-  const promotion = promotionActions({ read: () => snapshot, write: update, context, services });
+  // Uma pipeline de tarefa quebrou por código ou teste: o agente corrige sozinho (BUILD_CORRECAO_IA).
+  const promotion = promotionActions({ read: () => snapshot, write: update, context, services, failureExplained: (runId) => void agents.fixBrokenBuild(runId) });
   // A Subida para produção: o de acordo, a branch de release, o pull request e a pipeline.
   const release = releaseActions({ read: () => snapshot, write: update, context, services, refreshRun: promotion.refreshRun });
   // A saúde de produção depois de uma Subida: os alarmes e os logs da AWS, por uma janela.
@@ -275,6 +277,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const explanations = explainActions({ read: () => snapshot, write: update, context, services });
   // A branch de cada tarefa em andamento comparada com a de desenvolvimento.
   const freshness = freshnessActions({ read: () => snapshot, write: update, context, services });
+  const risk = riskActions({ read: () => snapshot, services });
   const start = startActions({ read: () => snapshot, write: update, context, services });
   const codeReview = codeReviewActions({ read: () => snapshot, write: update, context, services });
   let pipelinesFoundAt = 0;
@@ -440,6 +443,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     reviewWithAi: reviewRequests.reviewWithAi,
     explain: explanations.explain,
     updateTaskBranch: freshness.updateTaskBranch,
+    assessRisk: risk.assessRisk,
     sendTaskChanges: freshness.sendTaskChanges,
     stopAgentWork: agents.stopAgentWork,
     makeTask: automatic.makeTask,

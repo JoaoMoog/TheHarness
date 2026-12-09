@@ -263,7 +263,31 @@ const EXTRA_CARD: Partial<Record<string, (now: Date) => Partial<CardInfo>>> = {
 
 /** Uma tarefa que a IA já leu, com o que a pessoa disse sobre ela. */
 const EXTRA: Partial<Record<string, (now: Date) => Partial<Task>>> = {
+  // O que a IA já gastou em algumas tarefas: o "Custo por tarefa".
+  't-4389': (now) => ({
+    aiSpend: {
+      byProvider: { copilot: 210.2, bedrock: 51 },
+      byKind: {
+        prevalidation: { credits: 28, runs: 1 },
+        fix: { credits: 142, runs: 1 },
+        review: { credits: 36, runs: 2 },
+        'pull-request': { credits: 4.2, runs: 1 },
+        'promotion-review': { credits: 51, runs: 1 },
+      },
+      firstAt: moment(now, -9, 10, 5),
+      lastAt: moment(now, -6, 16, 40),
+    },
+  }),
+  't-4521': (now) => ({
+    aiSpend: {
+      byProvider: { copilot: 69 },
+      byKind: { prevalidation: { credits: 22, runs: 1 }, reproduction: { credits: 47, runs: 1 } },
+      firstAt: moment(now, -2, 9, 15),
+      lastAt: moment(now, -1, 14, 30),
+    },
+  }),
   't-5133': (now) => ({
+    aiSpend: { byProvider: { copilot: 31.4 }, byKind: { prevalidation: { credits: 31.4, runs: 1 } }, firstAt: minutesAgo(now, 38), lastAt: minutesAgo(now, 38) },
     prevalidation: {
       runId: 'pv-5133',
       status: 'done',
@@ -1033,7 +1057,7 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
       localAi: { search: true, gardener: true, voice: true },
       speechVoice: '',
       conversation: { readAloud: true, sendAlone: true },
-      releaseFreeze: { weekdays: [], monthEndDays: 0, dates: [] },
+      releaseFreeze: { weekdays: [], monthEndDays: 0, dates: [], windows: [], periods: [] },
       releaseScheduler: { enabled: true, project: '', pool: '', mergeWaitMinutes: 60 },
     },
     variables: variablesOf(

@@ -86,14 +86,54 @@ export interface Release {
   updatedAt?: string;
   /** A execução do agendador no Azure DevOps que espera a hora e sobe, quando a Subida está agendada por ele. */
   scheduler?: ReleaseSchedulerRun;
-  /** Subiu num dia congelado: o motivo, e quem decidiu. */
-  freezeOverride?: { reason: string; by: string; at: string };
+  /** A exceção ao congelamento: o motivo, quem decidiu, quando e a regra que estava valendo. */
+  freezeOverride?: { reason: string; by: string; at: string; rule?: string };
   /** Como produção ficou depois da Subida, pelo que a AWS diz (alarmes e logs). */
   health?: ReleaseHealth;
   /** As notas de versão: o que muda para quem usa, escritas pela IA (ou a lista das tarefas, sem ela). */
   notes?: ReleaseNotes;
   /** A reversão da Subida, pedida pela pessoa: um pull request por repositório que desfaz o que ela levou. */
   rollback?: ReleaseRollback;
+  /** Quando produção piora depois da Subida: qual commit dela provavelmente causou, e por quê. */
+  diagnosis?: ReleaseDiagnosis;
+}
+
+/** Uma pista de que um commit causou o problema, tirada dos alarmes e dos erros nos logs. */
+export type SuspectClue =
+  /** Um arquivo que o commit mexeu aparece nos erros (num stack trace, por exemplo). */
+  | { kind: 'file-in-errors'; file: string }
+  /** Uma palavra do commit (do título ou de uma pasta) aparece nos erros. */
+  | { kind: 'word-in-errors'; word: string }
+  /** Uma palavra do nome de um alarme que disparou aparece no commit. */
+  | { kind: 'alarm'; alarm: string; word: string }
+  /** O commit mexe em configuração, banco ou dependências. */
+  | { kind: 'sensitive'; file: string }
+  /** O commit é grande. */
+  | { kind: 'large'; lines: number }
+  /** É o único commit da Subida. */
+  | { kind: 'only' };
+
+/** Um commit da Subida que pode ter causado o problema. */
+export interface ReleaseSuspect {
+  repository: string;
+  sha: string;
+  subject: string;
+  /** A tarefa que levou o commit, quando dá para saber. */
+  taskId?: string;
+  score: number;
+  clues: SuspectClue[];
+  /** Os arquivos que ele mexeu (alguns), quando o git deixou ler. */
+  files: string[];
+}
+
+/** O diagnóstico de uma Subida que piorou produção: os commits dela, do mais para o menos suspeito. */
+export interface ReleaseDiagnosis {
+  at: string;
+  /** 'high': há uma pista forte e ela aponta para um commit só; 'medium': há pistas; 'low': nada nos erros aponta para um commit. */
+  confidence: 'high' | 'medium' | 'low';
+  suspects: ReleaseSuspect[];
+  /** Por que não deu para ler os arquivos dos commits (o diagnóstico fica só pelos títulos). */
+  problem?: string;
 }
 
 export interface ReleaseRollback {
@@ -106,7 +146,10 @@ export interface ReleaseRollback {
 
 /** As notas de versão de uma Subida, em Markdown, prontas para colar no Teams ou no e-mail. */
 export interface ReleaseNotes {
+  /** Para quem é de negócio: o que muda para quem usa. */
   text: string;
+  /** Para o time técnico: o que entrou, por card e pull request, e o que conferir. Ausente nas Subidas anteriores à 0.17. */
+  technical?: string;
   /** 'ai' quando a IA escreveu; 'plain' é a lista das tarefas, sem IA. */
   by: 'ai' | 'plain';
   at: string;
@@ -290,6 +333,8 @@ export interface PipelineRun {
   url?: string;
   /** Quando falhou: o que a IA leu no log e explica em palavras simples. */
   failure?: PipelineFailure;
+  /** Quando o agente começou sozinho a corrigir esta falha: nunca duas vezes para a mesma execução. */
+  autoFixAt?: string;
 }
 
 /** De onde veio a falha de uma execução, no entender da IA. */

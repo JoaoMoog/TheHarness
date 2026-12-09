@@ -1,11 +1,14 @@
 import type { HarnessApi, Snapshot } from '../../contracts/api';
 import type { Pipeline, PipelineRun, Promotion, Release, ReleaseBranch, ReleaseConsent, ReleaseNotes, ReleaseRollback, ReleaseSchedulerRun, RepositoryDef, Task } from '../../domain/model';
-import { modelFor } from '../../domain/ai/ai-provider';
-import { NOTES_COMMITS_PER_TASK, plainReleaseNotes, readReleaseNotesAnswer } from '../../domain/delivery/release-notes';
+import { mainSuspect } from '../../domain/delivery/diagnosis';
+import { aiTarget, modelFor } from '../../domain/ai/ai-provider';
+import { withSpendSplit } from '../../domain/tasks/cost';
+import { NOTES_COMMITS_PER_TASK, plainNotesTexts, readReleaseNotesAnswer } from '../../domain/delivery/release-notes';
 import { aiOf } from '../ai/ai';
 import type { SchedulerPlan } from '../../domain/delivery/scheduler';
 import { SCHEDULER_MAX_DAYS, delayMinutes, encodePlan, schedulerOutcome } from '../../domain/delivery/scheduler';
 import { dayInZone, freezeReason } from '../../domain/delivery/freeze';
+import { freezeRule } from '../../presentation/format/freeze';
 import { projectOfCard, releaseEvidenceText } from '../../domain/tasks/cards';
 import { stageForEnvironment, stagesToSkipFor } from '../../domain/delivery/pipeline';
 import { RELEASE_CANCELABLE, RELEASE_GRACE_MS, RELEASE_RESCHEDULABLE, consentCommentText, releaseCandidates, releaseName } from '../../domain/delivery/release';
@@ -77,15 +80,35 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
   const releaseOf = (id: string): Release | undefined => (read().releases ?? []).find((release) => release.id === id);
 
   /**
-   * Um dia congelado recusa a Subida, a não ser que venha o motivo para subir
-   * mesmo assim: ele fica guardado na Subida, com quem decidiu.
+   * Um congelamento (dia, janela da semana ou período) recusa a Subida, a não
+   * ser que venha o motivo para subir mesmo assim: a exceção fica registrada na
+   * Subida, com quem decidiu e a regra que valia.
    */
   function frozen(at: string, override: string | undefined): Release['freezeOverride'] {
     const reason = freezeReason(at, read().settings.releaseFreeze);
     if (!reason) return undefined;
     if (!override?.trim()) throw new FrozenError(dayInZone(at));
     const by = read().connections.find((connection) => connection.id === 'azure')?.account ?? '';
-    return { reason: override.trim(), by, at: host.context().now };
+    return { reason: override.trim(), by, at: host.context().now, rule: freezeRule(reason) };
+  }
+
+  /**
+   * O congelamento pode ter mudado depois de agendar (uma data crítica nova, uma
+   * janela da semana). Uma Subida que espera a hora e agora cai num
+   * congelamento, sem exceção registrada, não sobe: o agendador no Azure é
+   * parado e a pessoa escolhe outro horário, uma exceção ou cancelar.
+   */
+  async function holdIfFrozen(release: Release): Promise<boolean> {
+    if (release.freezeOverride || !release.scheduledFor) return false;
+    // Com o agendador no Azure, depois da hora quem sabe o que aconteceu é ele (`followScheduler`).
+    if (release.scheduler && new Date(host.context().now).getTime() >= new Date(release.scheduledFor).getTime()) return false;
+    const reason = freezeReason(release.scheduledFor, read().settings.releaseFreeze);
+    if (!reason) return false;
+    await takeBack(release);
+    const problem = t.release.freeze.heldNow(freezeRule(reason));
+    const held = setRelease(release.id, { status: 'missed', problem });
+    if (held) setProd(held, { problem }, t.release.freeze.heldHistory(held.name));
+    return true;
   }
 
   /** Uma hora para agendar: no futuro, e dentro do que o agendador no Azure aguenta. */
@@ -144,8 +167,17 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
    * ou com uma resposta que não vale, ficam as tarefas em lista. Montada de
    * novo, uma Subida que já tem as notas da IA não pede outras.
    */
+  /** Os pull requests que levaram a tarefa até homologação: os da correção da IA e os das promoções, sem repetir. */
+  function taskPullRequests(task: Task): Array<{ repository: string; id: number }> {
+    const all = [
+      ...(task.fix?.branches ?? []).flatMap((branch) => (branch.pullRequest ? [{ repository: branch.repository, id: branch.pullRequest.id }] : [])),
+      ...(['dev', 'hml'] as const).flatMap((env) => (task.promotions[env]?.pullRequests ?? []).map((pr) => ({ repository: pr.repository, id: pr.id }))),
+    ];
+    return all.filter((pr, index) => all.findIndex((other) => other.repository === pr.repository && other.id === pr.id) === index);
+  }
+
   async function writeNotes(release: Release, tasks: Task[], branches: ReleaseBranch[]): Promise<ReleaseNotes> {
-    if (release.notes?.by === 'ai') return release.notes;
+    if (release.notes?.by === 'ai' && release.notes.technical) return release.notes;
     const snapshot = read();
     const input: ReleaseNotesInput = {
       name: release.name,
@@ -153,21 +185,35 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
         const system = snapshot.systems.find((candidate) => candidate.id === task.systemId);
         // Os assuntos dos commits vêm do repositório: só vão de um sistema em que a pessoa deixou a IA ler.
         const commits = system?.aiAllowed === false ? [] : branches.flatMap((branch) => branch.picked.filter((entry) => entry.taskId === task.id).flatMap((entry) => entry.commits.map((commit) => commit.subject)));
-        return { cardId: task.cardId ?? null, title: task.title, summary: task.summary, acceptance: task.acceptance, system: system?.name ?? null, commits: commits.slice(0, NOTES_COMMITS_PER_TASK) };
+        return {
+          cardId: task.cardId ?? null,
+          title: task.title,
+          kind: task.card?.type ?? null,
+          summary: task.summary,
+          acceptance: task.acceptance,
+          system: system?.name ?? null,
+          repositories: branches.filter((branch) => branch.picked.some((entry) => entry.taskId === task.id && entry.commits.length > 0)).map((branch) => branch.repository),
+          pullRequests: taskPullRequests(task),
+          review: task.promotions.hml?.aiReview?.summary ?? task.promotions.dev?.aiReview?.summary ?? null,
+          commits: commits.slice(0, NOTES_COMMITS_PER_TASK),
+        };
       }),
       model: modelFor(snapshot),
     };
-    const plain = (): ReleaseNotes => ({ text: plainReleaseNotes(input), by: 'plain', at: host.context().now });
+    const plain = (): ReleaseNotes => ({ ...plainNotesTexts(input), by: 'plain', at: host.context().now });
     const ai = aiOf(services, snapshot)?.service;
     if (!ai?.writeReleaseNotes) return plain();
     try {
       const asked = await ai.writeReleaseNotes(input, AbortSignal.timeout(NOTES_TIMEOUT_MS));
       if (asked.credits > 0) {
         const now = read();
-        write({ ...now, aiUsage: { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(asked.credits) } });
+        const counted = { ...now, aiUsage: { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(asked.credits) } };
+        // As notas são de todas as tarefas da Subida: o gasto é dividido entre elas.
+        const at = host.context().now;
+        write(withSpendSplit(counted, tasks.map((task) => task.id), { provider: aiTarget(snapshot), kind: 'release-notes', credits: asked.credits, at }));
       }
-      const text = readReleaseNotesAnswer(asked.answer, input);
-      return text ? { text, by: 'ai', at: host.context().now, model: asked.model, credits: asked.credits } : plain();
+      const texts = readReleaseNotesAnswer(asked.answer, input);
+      return texts ? { ...texts, by: 'ai', at: host.context().now, model: asked.model, credits: asked.credits } : plain();
     } catch {
       return plain();
     }
@@ -248,7 +294,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
           source: release.name,
           target: branch.base,
           title: t.releaseWork.prTitle(release.name),
-          description: `${t.releaseWork.prDescription(tasks.map((task) => task.title), branch.leftOut.length, waits ? scheduledFor : undefined, releaseOf(id)?.freezeOverride, branch.commit)}\n\n${t.releaseWork.notesInPr(notes.text, notes.by === 'ai')}`,
+          description: `${t.releaseWork.prDescription(tasks.map((task) => task.title), branch.leftOut.length, waits ? scheduledFor : undefined, releaseOf(id)?.freezeOverride, branch.commit)}\n\n${t.releaseWork.notesInPr(notes.text, notes.technical, notes.by === 'ai')}`,
           workItemIds: cards,
           autoComplete: !waits,
         });
@@ -502,6 +548,12 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
 
   /* ------------------------------------------------------- a reversão */
 
+  /** A provável causa no pull request da reversão, quando o diagnóstico aponta para um commit deste repositório. */
+  function suspectLine(release: Release, repository: string): string | undefined {
+    const suspect = mainSuspect(release.diagnosis);
+    return suspect && suspect.repository === repository ? t.diagnosis.pullRequest(suspect.sha, suspect.subject, t.diagnosis.why(suspect.clues)) : undefined;
+  }
+
   function setRollback(id: string, patch: Partial<ReleaseRollback>, history?: string): void {
     const release = releaseOf(id);
     if (!release?.rollback) return;
@@ -566,6 +618,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
         if (release.rollback && (release.rollback.status === 'pr-open' || release.rollback.status === 'pipeline-running')) await followRollback(release, org, azure);
         const late = release.scheduledFor !== undefined && now > new Date(release.scheduledFor).getTime() + RELEASE_GRACE_MS;
         const due = release.scheduledFor === undefined || now >= new Date(release.scheduledFor).getTime();
+        if ((release.status === 'scheduled' || release.status === 'armed') && (await holdIfFrozen(release))) continue;
         if (release.status === 'scheduled') {
           // Ainda não montada (o app fechou no meio, ou veio de antes): monta agora, se ainda dá tempo.
           if (late) miss(id);
@@ -697,7 +750,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
             source: target.branch,
             target: branch.base,
             title: t.rollback.title(release.name),
-            description: t.rollback.description(release.name, tasks.map((task) => task.title), release.health?.worst === 'bad'),
+            description: t.rollback.description(release.name, tasks.map((task) => task.title), release.health?.worst === 'bad', suspectLine(release, branch.repository)),
             workItemIds: tasks.flatMap((task) => (task.cardId ? [task.cardId] : [])),
             autoComplete: true,
           });

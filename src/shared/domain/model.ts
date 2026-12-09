@@ -122,6 +122,32 @@ export interface ReleaseFreeze {
   monthEndDays: number;
   /** Datas congeladas, "AAAA-MM-DD": feriados, viradas, datas do cliente. */
   dates: string[];
+  /** Janelas que se repetem toda semana, como "sexta 18:00 até segunda 08:00". */
+  windows?: FreezeWindow[];
+  /** Períodos de uma vez só, com início e fim: Black Friday, virada do sistema do cliente. */
+  periods?: FreezePeriod[];
+}
+
+/** Um horário da semana, em Brasília: o dia (0 é domingo) e a hora, "HH:mm". */
+export interface WeekTime {
+  weekday: number;
+  time: string;
+}
+
+/** Uma janela semanal: de `from` até `to` (sem incluir o fim). Quando `to` vem antes de `from`, ela atravessa o fim de semana. */
+export interface FreezeWindow {
+  id: string;
+  label: string;
+  from: WeekTime;
+  to: WeekTime;
+}
+
+/** Um período de congelamento: início e fim, "AAAA-MM-DDTHH:mm" em Brasília. */
+export interface FreezePeriod {
+  id: string;
+  label: string;
+  start: string;
+  end: string;
 }
 
 export interface ReleaseSchedulerSettings {

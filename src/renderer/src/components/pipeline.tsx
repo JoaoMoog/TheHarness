@@ -2,7 +2,7 @@ import { ChevronRight, GitBranch, LoaderCircle, Wrench } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Pipeline, PipelineRun, PipelineStage, RunStatus } from '@shared/domain/model';
 import { timeAgo } from '@shared/presentation/format/dates';
-import { fixableFailure } from '@shared/domain/delivery/build-failure';
+import { buildFixModeOf, fixableFailure } from '@shared/domain/delivery/build-failure';
 import { taskRoute } from '@shared/contracts/routes';
 import { Button, Code, Disclosure, Pill, cx } from '@/components/kit';
 import type { Tone } from '@/components/kit';
@@ -109,6 +109,9 @@ export function RunFailure({ run }: { run: PipelineRun }): ReactNode {
   const task = run.taskId ? snapshot.tasks.find((candidate) => candidate.id === run.taskId) : undefined;
   const f = t.pipelines.failure;
   const fixing = task?.fix?.status === 'running';
+  // O agente pegou esta falha sozinho (BUILD_CORRECAO_IA=fazer): diz em que pé está no lugar do botão.
+  const autoFix = task?.fix?.auto && task.fix.fromRunId === run.id ? task.fix : undefined;
+  const offerFix = buildFixModeOf(snapshot) !== 'desligada';
 
   async function fix(): Promise<void> {
     if (!task) return;
@@ -134,7 +137,14 @@ export function RunFailure({ run }: { run: PipelineRun }): ReactNode {
           <p className="font-medium">{failure.summary}</p>
           {failure.suggestion ? <p className="text-sm text-muted-foreground">{failure.suggestion}</p> : null}
           <div className="flex flex-wrap items-center gap-3">
-            {task && features.fix && fixableFailure(run) ? (
+            {autoFix && autoFix.status === 'running' ? (
+              <p className="inline-flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
+                <LoaderCircle aria-hidden className="size-4 animate-spin text-primary" />
+                {f.autoFixing}
+              </p>
+            ) : autoFix && autoFix.status === 'done' ? (
+              <p className="text-sm font-medium">{f.autoFixed}</p>
+            ) : task && offerFix && features.fix && fixableFailure(run) ? (
               <Button size="sm" variant="primary" busy={fixing} icon={<Wrench aria-hidden className="size-4" />} aria-label={f.fixNamed(task.title)} title={f.fixHint} onClick={() => void fix()}>
                 {f.fix}
               </Button>

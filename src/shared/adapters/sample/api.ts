@@ -4,6 +4,7 @@ import { autoActions } from '../../application/tasks/auto';
 import { reviewRequestActions } from '../../application/review/review-requests';
 import { explainActions } from '../../application/review/explain';
 import { freshnessActions } from '../../application/tasks/freshness';
+import { riskActions } from '../../application/delivery/risk';
 import { startActions } from '../../application/tasks/start';
 import { codeReviewActions } from '../../application/review/code-review';
 import { agentActions } from '../../application/ai/agents';
@@ -136,11 +137,12 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
   const sendToCards = (): void => void board.send();
   const cardWriting = cardWritingActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // A Subida para produção roda o mesmo código do app: o Git e o Azure é que são de mentira.
-  const { refreshRun } = promotionActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const { refreshRun } = promotionActions({ read: () => snapshot, write: (next) => update(next), context, services, failureExplained: (runId) => void agents.fixBrokenBuild(runId) });
   // Os pull requests para revisar: "Revisar com a IA" roda o mesmo código do app, com o Git e a IA de mentira.
   const reviewRequests = reviewRequestActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const explanations = explainActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const freshness = freshnessActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const risk = riskActions({ read: () => snapshot, services });
   const start = startActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const codeReview = codeReviewActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const release = releaseActions({ read: () => snapshot, write: (next) => update(next), context, services, refreshRun });
@@ -483,6 +485,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     reviewWithAi: reviewRequests.reviewWithAi,
     explain: explanations.explain,
     updateTaskBranch: freshness.updateTaskBranch,
+    assessRisk: risk.assessRisk,
     async sendTaskChanges(taskId) {
       const sent = await freshness.sendTaskChanges(taskId);
       // O exemplo não tem Git para contar de novo: o que foi enviado deixa de faltar.
