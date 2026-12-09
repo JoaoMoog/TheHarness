@@ -5,6 +5,7 @@ import type {
   ConsentKind,
   ConnectableId,
   EnvironmentId,
+  ExplainTarget,
   FindingVerdict,
   FocusHow,
   Heard,
@@ -314,6 +315,8 @@ export interface HarnessApi {
   updateTaskBranch(taskId: string): Promise<Array<{ repository: string; result: 'merged' | 'up-to-date' | 'conflict' | 'dirty'; conflicts: string[] }>>;
   /** "Revisar com a IA": a IA lê o que um pull request em que você é revisor muda e resume para você. Nada vai para o Azure. */
   reviewWithAi(id: string): Promise<void>;
+  /** "Explica pra mim": a IA diz em linguagem simples o que um commit, pull request ou falha muda e o impacto. Volta na hora; a explicação aparece em `explanations`. */
+  explain(target: ExplainTarget): Promise<void>;
   /** Para o agente que está trabalhando na tarefa. */
   stopAgentWork(taskId: string, work: 'reproduction' | 'fix'): Promise<void>;
   /** O que a pessoa diz sobre um achado. Uma correção ou uma resposta vira nota; `null` volta atrás. */

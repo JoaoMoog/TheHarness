@@ -8,6 +8,7 @@ import type {
   BrainNote,
   Connection,
   Conversation,
+  Explanation,
   Focus,
   InboxItem,
   LocalAiState,
@@ -44,6 +45,8 @@ export interface Snapshot {
   agentActivity: AgentActivity[];
   /** Os pull requests de outras pessoas em que você é revisor, lidos do Azure DevOps a cada poucos minutos. */
   reviewRequests?: ReviewRequest[];
+  /** "Explica pra mim": o que a IA disse de um commit, pull request ou falha, as mais novas primeiro. Só na memória. */
+  explanations?: Explanation[];
   aiUsage: AiUsage;
   connections: Connection[];
   azureProjects: AzureProject[];

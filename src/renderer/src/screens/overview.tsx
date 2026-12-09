@@ -10,6 +10,7 @@ import { waitingReviews } from '@shared/domain/review/review-requests';
 import { attentionLine, attentionTone } from '@/components/attention';
 import { Board, RefreshCards } from '@/components/board';
 import { EnvironmentStrip } from '@/components/environment-strip';
+import { Explain } from '@/components/explain';
 import { QuickCapture } from '@/components/capture';
 import { NowCard } from '@/components/now';
 import { OpenPendingList } from '@/components/pending';
@@ -170,6 +171,17 @@ function ReviewItem({ request }: { request: ReviewRequest }): ReactNode {
           {r.open}
           <ExternalLink aria-hidden className="size-3.5" />
         </a>
+        <Explain
+          target={{
+            kind: 'pull-request',
+            repository: request.repository,
+            id: request.pullRequestId,
+            title: request.title,
+            source: request.source,
+            target: request.target,
+            ...(request.description ? { description: request.description } : {}),
+          }}
+        />
       </footer>
     </article>
   );

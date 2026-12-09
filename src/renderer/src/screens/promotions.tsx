@@ -12,6 +12,7 @@ import { taskRoute } from '@shared/contracts/routes';
 import { Button, Code, Disclosure, EmptyNote, Panel, PanelHeader, Pill, ScreenHeader } from '@/components/kit';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ReleaseHealthView } from '@/components/release-health';
+import { Explain } from '@/components/explain';
 import type { Tone } from '@/components/kit';
 import { useApp, useSystemFilter } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
@@ -450,9 +451,10 @@ function ReleaseItem({ release }: { release: Release }): ReactNode {
                           ]
                         : []),
                       ...entry.commits.map((commit) => (
-                        <li key={commit.sha} className="flex gap-2">
+                        <li key={commit.sha} className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <Code className="text-muted-foreground">{commit.sha.slice(0, 8)}</Code>
                           <span>{commit.subject}</span>
+                          <Explain target={{ kind: 'commit', repository: branch.repository, sha: commit.sha, subject: commit.subject }} />
                         </li>
                       )),
                     ];
@@ -465,11 +467,12 @@ function ReleaseItem({ release }: { release: Release }): ReactNode {
                 <span className="font-medium">{r.leftOutTitle}</span>
                 <ul className="flex flex-col gap-0.5 text-muted-foreground">
                   {leftOut.map((commit) => (
-                    <li key={`${commit.repository}-${commit.sha}`} className="flex gap-2">
+                    <li key={`${commit.repository}-${commit.sha}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <Code>{commit.sha.slice(0, 8)}</Code>
                       <span>
                         {commit.subject} ({commit.repository})
                       </span>
+                      <Explain target={{ kind: 'commit', repository: commit.repository, sha: commit.sha, subject: commit.subject }} />
                     </li>
                   ))}
                 </ul>
