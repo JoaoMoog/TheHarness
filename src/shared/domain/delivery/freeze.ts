@@ -1,12 +1,49 @@
-import type { ReleaseFreeze } from '../model';
-import { RELEASE_TIME_ZONE, isoToZoned } from './release';
+import type { FreezePeriod, FreezeWindow, ReleaseFreeze, WeekTime } from '../model';
+import { RELEASE_TIME_ZONE, isoToZoned, zonedToIso } from './release';
 
 /**
  * O congelamento de produção: dias em que nada sobe, nem agendado. O dia é o
  * de Brasília, esteja o computador onde estiver.
  */
 
-export type FreezeReason = { kind: 'weekday'; weekday: number } | { kind: 'date'; date: string } | { kind: 'month-end'; days: number };
+export type FreezeReason =
+  | { kind: 'weekday'; weekday: number }
+  | { kind: 'date'; date: string }
+  | { kind: 'month-end'; days: number }
+  /** `until`: o instante (ISO) em que a janela ou o período termina. */
+  | { kind: 'window'; label: string; until: string }
+  | { kind: 'period'; label: string; until: string };
+
+const WEEK_MINUTES = 7 * 24 * 60;
+const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+/** Os minutos desde domingo 00:00 de um horário da semana; `null` quando a hora não vale. */
+export function weekMinute(at: WeekTime): number | null {
+  const match = TIME.exec(at.time);
+  if (!match || !Number.isInteger(at.weekday) || at.weekday < 0 || at.weekday > 6) return null;
+  return at.weekday * 1440 + Number(match[1]) * 60 + Number(match[2]);
+}
+
+/** "2026-12-04T18:00" mais alguns minutos, ainda no relógio de Brasília. */
+function addLocal(local: string, minutes: number): string {
+  return new Date(Date.parse(`${local}:00.000Z`) + minutes * 60_000).toISOString().slice(0, 16);
+}
+
+/** A janela semanal em que um horário local cai, e quantos minutos faltam para ela acabar. */
+function inWindow(local: string, window: FreezeWindow): number | null {
+  const from = weekMinute(window.from);
+  const to = weekMinute(window.to);
+  if (from === null || to === null || from === to) return null;
+  const weekday = new Date(`${local.slice(0, 10)}T12:00:00.000Z`).getUTCDay();
+  const now = weekday * 1440 + Number(local.slice(11, 13)) * 60 + Number(local.slice(14, 16));
+  const inside = from < to ? now >= from && now < to : now >= from || now < to;
+  return inside ? (to - now + WEEK_MINUTES) % WEEK_MINUTES : null;
+}
+
+/** O período em que um horário local cai. */
+function inPeriod(local: string, period: FreezePeriod): boolean {
+  return period.start <= local && local < period.end;
+}
 
 /** "2026-12-04": o dia, em Brasília, de um instante. */
 export function dayInZone(at: Date | string, timeZone = RELEASE_TIME_ZONE): string {
@@ -16,7 +53,16 @@ export function dayInZone(at: Date | string, timeZone = RELEASE_TIME_ZONE): stri
 /** Por que um instante cai num dia congelado; `null` quando pode subir. */
 export function freezeReason(at: Date | string, rules: ReleaseFreeze | undefined): FreezeReason | null {
   if (!rules) return null;
-  const day = dayInZone(at);
+  const local = isoToZoned(typeof at === 'string' ? new Date(at) : at);
+  const day = local.slice(0, 10);
+  // Primeiro o que tem nome e hora para acabar: é o que diz mais a quem lê.
+  for (const period of rules.periods ?? []) {
+    if (inPeriod(local, period)) return { kind: 'period', label: period.label, until: zonedToIso(period.end) ?? period.end };
+  }
+  for (const window of rules.windows ?? []) {
+    const left = inWindow(local, window);
+    if (left !== null) return { kind: 'window', label: window.label, until: zonedToIso(addLocal(local, left)) ?? '' };
+  }
   if (rules.dates.includes(day)) return { kind: 'date', date: day };
   const [year, month, date] = day.split('-').map(Number) as [number, number, number];
   // O dia da semana de uma data de calendário não depende de fuso: meio-dia em UTC daquele dia.
@@ -25,6 +71,25 @@ export function freezeReason(at: Date | string, rules: ReleaseFreeze | undefined
   if (rules.monthEndDays > 0) {
     const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
     if (date > lastDay - rules.monthEndDays) return { kind: 'month-end', days: rules.monthEndDays };
+  }
+  return null;
+}
+
+/**
+ * O primeiro instante, a partir de `at`, em que produção não está congelada:
+ * o que a tela oferece como "agendar para quando abrir". `null` quando tudo
+ * fica congelado pelos próximos `withinDays` dias.
+ */
+export function nextUnfrozen(at: Date | string, rules: ReleaseFreeze | undefined, withinDays = 60): string | null {
+  let when = typeof at === 'string' ? new Date(at) : at;
+  const limit = when.getTime() + withinDays * 86_400_000;
+  while (when.getTime() <= limit) {
+    const reason = freezeReason(when, rules);
+    if (!reason) return when.toISOString();
+    // Um dia congelado acaba à meia-noite de Brasília; uma janela ou um período, na hora deles.
+    const next = reason.kind === 'window' || reason.kind === 'period' ? reason.until : zonedToIso(`${addLocal(`${dayInZone(when)}T00:00`, 1440)}`);
+    const nextAt = next ? new Date(next) : new Date(NaN);
+    when = nextAt.getTime() > when.getTime() ? nextAt : new Date(when.getTime() + 60_000);
   }
   return null;
 }

@@ -7,6 +7,7 @@ import { aiOf } from '../ai/ai';
 import type { SchedulerPlan } from '../../domain/delivery/scheduler';
 import { SCHEDULER_MAX_DAYS, delayMinutes, encodePlan, schedulerOutcome } from '../../domain/delivery/scheduler';
 import { dayInZone, freezeReason } from '../../domain/delivery/freeze';
+import { freezeRule } from '../../presentation/format/freeze';
 import { projectOfCard, releaseEvidenceText } from '../../domain/tasks/cards';
 import { stageForEnvironment, stagesToSkipFor } from '../../domain/delivery/pipeline';
 import { RELEASE_CANCELABLE, RELEASE_GRACE_MS, RELEASE_RESCHEDULABLE, consentCommentText, releaseCandidates, releaseName } from '../../domain/delivery/release';
@@ -78,15 +79,35 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
   const releaseOf = (id: string): Release | undefined => (read().releases ?? []).find((release) => release.id === id);
 
   /**
-   * Um dia congelado recusa a Subida, a não ser que venha o motivo para subir
-   * mesmo assim: ele fica guardado na Subida, com quem decidiu.
+   * Um congelamento (dia, janela da semana ou período) recusa a Subida, a não
+   * ser que venha o motivo para subir mesmo assim: a exceção fica registrada na
+   * Subida, com quem decidiu e a regra que valia.
    */
   function frozen(at: string, override: string | undefined): Release['freezeOverride'] {
     const reason = freezeReason(at, read().settings.releaseFreeze);
     if (!reason) return undefined;
     if (!override?.trim()) throw new FrozenError(dayInZone(at));
     const by = read().connections.find((connection) => connection.id === 'azure')?.account ?? '';
-    return { reason: override.trim(), by, at: host.context().now };
+    return { reason: override.trim(), by, at: host.context().now, rule: freezeRule(reason) };
+  }
+
+  /**
+   * O congelamento pode ter mudado depois de agendar (uma data crítica nova, uma
+   * janela da semana). Uma Subida que espera a hora e agora cai num
+   * congelamento, sem exceção registrada, não sobe: o agendador no Azure é
+   * parado e a pessoa escolhe outro horário, uma exceção ou cancelar.
+   */
+  async function holdIfFrozen(release: Release): Promise<boolean> {
+    if (release.freezeOverride || !release.scheduledFor) return false;
+    // Com o agendador no Azure, depois da hora quem sabe o que aconteceu é ele (`followScheduler`).
+    if (release.scheduler && new Date(host.context().now).getTime() >= new Date(release.scheduledFor).getTime()) return false;
+    const reason = freezeReason(release.scheduledFor, read().settings.releaseFreeze);
+    if (!reason) return false;
+    await takeBack(release);
+    const problem = t.release.freeze.heldNow(freezeRule(reason));
+    const held = setRelease(release.id, { status: 'missed', problem });
+    if (held) setProd(held, { problem }, t.release.freeze.heldHistory(held.name));
+    return true;
   }
 
   /** Uma hora para agendar: no futuro, e dentro do que o agendador no Azure aguenta. */
@@ -593,6 +614,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
         if (release.rollback && (release.rollback.status === 'pr-open' || release.rollback.status === 'pipeline-running')) await followRollback(release, org, azure);
         const late = release.scheduledFor !== undefined && now > new Date(release.scheduledFor).getTime() + RELEASE_GRACE_MS;
         const due = release.scheduledFor === undefined || now >= new Date(release.scheduledFor).getTime();
+        if ((release.status === 'scheduled' || release.status === 'armed') && (await holdIfFrozen(release))) continue;
         if (release.status === 'scheduled') {
           // Ainda não montada (o app fechou no meio, ou veio de antes): monta agora, se ainda dá tempo.
           if (late) miss(id);
