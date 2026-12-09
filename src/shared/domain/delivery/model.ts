@@ -86,8 +86,8 @@ export interface Release {
   updatedAt?: string;
   /** A execução do agendador no Azure DevOps que espera a hora e sobe, quando a Subida está agendada por ele. */
   scheduler?: ReleaseSchedulerRun;
-  /** Subiu num dia congelado: o motivo, e quem decidiu. */
-  freezeOverride?: { reason: string; by: string; at: string };
+  /** A exceção ao congelamento: o motivo, quem decidiu, quando e a regra que estava valendo. */
+  freezeOverride?: { reason: string; by: string; at: string; rule?: string };
   /** Como produção ficou depois da Subida, pelo que a AWS diz (alarmes e logs). */
   health?: ReleaseHealth;
   /** As notas de versão: o que muda para quem usa, escritas pela IA (ou a lista das tarefas, sem ela). */

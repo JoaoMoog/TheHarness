@@ -6,7 +6,8 @@ import { promotionActions } from '@shared/application/delivery/promotion';
 import { releaseActions } from '@shared/application/delivery/release';
 import type { Services } from '@shared/application/ports';
 import { decodePlan } from '@shared/domain/delivery/scheduler';
-import { freezeReason, nationalHolidays } from '@shared/domain/delivery/freeze';
+import { freezeReason, nationalHolidays, nextUnfrozen } from '@shared/domain/delivery/freeze';
+import { releaseFreeze } from '@shared/application/persisted';
 import { FrozenError } from '@shared/application/delivery/release';
 import { consentCommentText, isoToZoned, machineOutsideZone, releaseBeforeQuit, releaseCandidates, releaseKeepsAwake, releaseName, zonedToIso } from '@shared/domain/delivery/release';
 import { nextAction } from '@shared/domain/tasks/route';
@@ -546,6 +547,107 @@ describe('o congelamento de produção', () => {
     await expect(app.actions.rescheduleRelease({ releaseId: app.release().id, scheduledFor: new Date(2026, 10, 29, 20, 0).toISOString() })).rejects.toBeInstanceOf(FrozenError);
     await app.actions.rescheduleRelease({ releaseId: app.release().id, scheduledFor: new Date(2026, 10, 26, 20, 0).toISOString() });
     expect(app.release()).toMatchObject({ scheduledFor: new Date(2026, 10, 26, 20, 0).toISOString(), freezeOverride: undefined });
+  });
+});
+
+describe('as janelas de congelamento', () => {
+  const fridayNight = { id: 'w1', label: 'Sexta à noite', from: { weekday: 5, time: '18:00' }, to: { weekday: 1, time: '08:00' } };
+  const blackFriday = { id: 'p1', label: 'Black Friday', start: '2026-11-27T00:00', end: '2026-11-30T08:00' };
+  const rules = { weekdays: [], monthEndDays: 0, dates: [], windows: [fridayNight], periods: [blackFriday] };
+
+  it('uma janela da semana atravessa o fim de semana, no relógio de Brasília', () => {
+    // Sexta 04/12: 17:59 em Brasília é livre; 18:00 congela até segunda 08:00.
+    expect(freezeReason('2026-12-04T20:59:00.000Z', rules)).toBeNull();
+    expect(freezeReason('2026-12-04T21:00:00.000Z', rules)).toEqual({ kind: 'window', label: 'Sexta à noite', until: '2026-12-07T11:00:00.000Z' });
+    expect(freezeReason('2026-12-06T15:00:00.000Z', rules)).toMatchObject({ kind: 'window', until: '2026-12-07T11:00:00.000Z' });
+    expect(freezeReason('2026-12-07T11:00:00.000Z', rules)).toBeNull();
+    // Uma janela dentro do mesmo dia: quarta das 12:00 às 14:00.
+    const lunch = { ...rules, periods: [], windows: [{ id: 'w2', label: '', from: { weekday: 3, time: '12:00' }, to: { weekday: 3, time: '14:00' } }] };
+    expect(freezeReason('2026-12-09T15:30:00.000Z', lunch)).toEqual({ kind: 'window', label: '', until: '2026-12-09T17:00:00.000Z' });
+    expect(freezeReason('2026-12-09T17:00:00.000Z', lunch)).toBeNull();
+  });
+
+  it('um período de data crítica vale do começo ao fim, e vem antes do resto', () => {
+    expect(freezeReason('2026-11-27T02:59:00.000Z', rules)).toBeNull();
+    expect(freezeReason('2026-11-27T03:00:00.000Z', rules)).toEqual({ kind: 'period', label: 'Black Friday', until: '2026-11-30T11:00:00.000Z' });
+    expect(freezeReason('2026-11-28T15:00:00.000Z', { ...rules, weekdays: [6] })).toMatchObject({ kind: 'period' });
+  });
+
+  it('diz quando produção abre de novo, pulando um congelamento atrás do outro', () => {
+    // Sexta 10:00 com a sexta congelada: o dia acaba à meia-noite, mas a janela segue até segunda 08:00.
+    expect(nextUnfrozen('2026-12-04T13:00:00.000Z', { ...rules, weekdays: [5] })).toBe('2026-12-07T11:00:00.000Z');
+    // E se a segunda for feriado, só na terça.
+    expect(nextUnfrozen('2026-12-04T13:00:00.000Z', { ...rules, weekdays: [5], dates: ['2026-12-07'] })).toBe('2026-12-08T03:00:00.000Z');
+    expect(nextUnfrozen('2026-12-02T13:00:00.000Z', rules)).toBe('2026-12-02T13:00:00.000Z');
+    expect(nextUnfrozen('2026-12-02T13:00:00.000Z', { weekdays: [0, 1, 2, 3, 4, 5, 6], monthEndDays: 0, dates: [] })).toBeNull();
+  });
+
+  it('guarda só janelas e períodos que valem', () => {
+    const saved = releaseFreeze({
+      weekdays: [],
+      dates: [],
+      windows: [fridayNight, { from: { weekday: 9, time: '18:00' }, to: { weekday: 1, time: '08:00' } }, { from: { weekday: 1, time: '08:00' }, to: { weekday: 1, time: '08:00' } }, { from: { weekday: 1, time: '25:00' }, to: { weekday: 2, time: '08:00' } }],
+      periods: [blackFriday, { start: '2026-12-02T10:00', end: '2026-12-01T10:00' }, { start: 'amanhã', end: '2026-12-01T10:00' }],
+    });
+    expect(saved.windows).toEqual([fridayNight]);
+    expect(saved.periods).toEqual([blackFriday]);
+    expect(releaseFreeze({ weekdays: [5] })).toMatchObject({ windows: [], periods: [] });
+  });
+
+  it('a exceção registra quem decidiu, por quê e qual regra valia', async () => {
+    const services = fakes();
+    const created = vi.spyOn(services.azure!, 'createPullRequest');
+    const start = inHomologation(buildSampleSnapshot(NOW));
+    const app = host(services, { ...start, settings: { ...start.settings, releaseFreeze: rules } });
+    await app.actions.recordConsent(CLIENT);
+    const fridayNightAt = new Date(2026, 10, 27, 20, 0).toISOString();
+    await expect(app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: fridayNightAt })).rejects.toBeInstanceOf(FrozenError);
+    await app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: fridayNightAt, freezeOverride: 'Correção fiscal com prazo legal.' });
+    await app.actions.settled();
+    expect(app.release().freezeOverride).toEqual({ reason: 'Correção fiscal com prazo legal.', by: expect.any(String), at: NOW.toISOString(), rule: 'Black Friday, até segunda, 30/11 às 08:00' });
+    expect(created.mock.calls[0]![3].description).toContain('Exceção ao congelamento (Black Friday, até segunda, 30/11 às 08:00)');
+  });
+
+  it('uma Subida agendada que passa a cair num congelamento não sobe: o agendador no Azure para', async () => {
+    const services = fakes({ pullRequestStatus: 'active' });
+    const cancel = vi.spyOn(services.azure!, 'cancelRun');
+    const autoComplete = vi.spyOn(services.azure!, 'setAutoComplete');
+    const app = host(services);
+    await app.promotion.findPipelines();
+    await app.actions.recordConsent(CLIENT);
+    await app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: '2026-11-25T23:00:00.000Z' });
+    await app.actions.settled();
+    const runId = app.release().scheduler!.runId;
+
+    // Depois de agendar, alguém marca a noite de hoje como data crítica.
+    const freeze = { weekdays: [], monthEndDays: 0, dates: [], periods: [{ id: 'p', label: 'Virada do ERP', start: '2026-11-25T18:00', end: '2026-11-26T06:00' }] };
+    app.write({ ...app.get(), settings: { ...app.get().settings, releaseFreeze: freeze } });
+    await app.actions.tick();
+    expect(cancel).toHaveBeenCalledWith(ORG, 'Pagamentos MM', runId);
+    expect(app.release()).toMatchObject({ status: 'missed', scheduler: undefined, problem: t.release.freeze.heldNow('Virada do ERP, até quinta, 26/11 às 06:00') });
+    expect(app.task().history[0]?.text).toBe(t.release.freeze.heldHistory(app.release().name));
+
+    app.at(new Date('2026-11-25T23:01:00.000Z'));
+    await app.actions.tick();
+    expect(autoComplete).not.toHaveBeenCalled();
+  });
+
+  it('pelo app: na hora marcada, num congelamento, nada sobe', async () => {
+    const services = fakes({ pullRequestStatus: 'active' });
+    const autoComplete = vi.spyOn(services.azure!, 'setAutoComplete');
+    const app = host(services, onTheApp(inHomologation(buildSampleSnapshot(NOW))));
+    await app.actions.recordConsent(CLIENT);
+    await app.actions.createRelease({ taskIds: ['t-4521'], scheduledFor: '2026-11-25T23:00:00.000Z' });
+    await app.actions.settled();
+    app.write({ ...app.get(), settings: { ...app.get().settings, releaseFreeze: { weekdays: [3], monthEndDays: 0, dates: [] } } });
+    app.at(new Date('2026-11-25T23:01:00.000Z'));
+    await app.actions.tick();
+    expect(autoComplete).not.toHaveBeenCalled();
+    expect(app.release().status).toBe('missed');
+    // Com um motivo, a pessoa sobe mesmo assim.
+    await app.actions.rescheduleRelease({ releaseId: app.release().id, freezeOverride: 'O gestor liberou.' });
+    expect(autoComplete).toHaveBeenCalled();
+    expect(app.release().freezeOverride).toMatchObject({ reason: 'O gestor liberou.', rule: 'quarta é dia de congelamento' });
   });
 });
 

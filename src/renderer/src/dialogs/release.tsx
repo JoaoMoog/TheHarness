@@ -3,9 +3,10 @@ import type { FormEvent, ReactNode } from 'react';
 import type { ConsentKind } from '@shared/domain/model';
 import { dayAndTime } from '@shared/presentation/format/dates';
 import { isoToZoned, machineOutsideZone, releaseName, zonedToIso } from '@shared/domain/delivery/release';
-import { freezeReason } from '@shared/domain/delivery/freeze';
+import { freezeReason, nextUnfrozen } from '@shared/domain/delivery/freeze';
 import { SCHEDULER_MAX_DAYS } from '@shared/domain/delivery/scheduler';
 import type { FreezeReason } from '@shared/domain/delivery/freeze';
+import { freezeText, zonedWhen } from '@shared/presentation/format/freeze';
 import { Button, CancelButton, Code, Field, Modal, Segmented, TextArea, TextInput } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
@@ -84,26 +85,38 @@ export function ConsentDialog({ taskId }: { taskId: string }): ReactNode {
 
 /* ------------------------------------------------------- a Subida */
 
-/** Por que o dia está congelado, nas palavras da tela. */
-export function freezeText(reason: FreezeReason): string {
-  const f = t.release.freeze;
-  if (reason.kind === 'weekday') return f.title(f.weekday(t.release.weekdays[reason.weekday] ?? ''));
-  if (reason.kind === 'date') return f.title(f.date(reason.date.split('-').reverse().join('/')));
-  return f.title(f.monthEnd(reason.days));
-}
-
-/** Num dia congelado: o aviso e o motivo para subir mesmo assim. Fora dele, nada. */
-function FreezeField({ id, reason, value, onChange }: { id: string; reason: FreezeReason | null; value: string; onChange: (value: string) => void }): ReactNode {
+/**
+ * Num congelamento: o aviso, quando produção abre de novo (com o botão para
+ * agendar para lá) e o motivo para subir mesmo assim. Fora dele, nada.
+ */
+function FreezeField({ id, reason, value, onChange, nextOpen, onUseNextOpen }: { id: string; reason: FreezeReason | null; value: string; onChange: (value: string) => void; nextOpen?: string | null; onUseNextOpen?: (iso: string) => void }): ReactNode {
   if (!reason) return null;
   const f = t.release.freeze;
   return (
     <div className="flex flex-col gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-3">
       <p className="text-sm font-medium text-destructive">{freezeText(reason)}</p>
+      {nextOpen ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Quando o aviso já diz a hora em que acaba, ela não se repete. */}
+          {'until' in reason && reason.until === nextOpen ? null : <p className="text-sm">{f.nextOpen(zonedWhen(nextOpen))}</p>}
+          {onUseNextOpen ? (
+            <Button size="sm" variant="secondary" onClick={() => onUseNextOpen(nextOpen)}>
+              {f.useNextOpen}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       <Field label={f.override} hint={f.overrideHint} htmlFor={id}>
         <TextArea id={id} value={value} onChange={(event) => onChange(event.target.value)} />
       </Field>
     </div>
   );
+}
+
+/** O primeiro horário livre depois de um congelamento, se der para agendar até lá. */
+function openAgain(at: string | Date, now: Date, rules: Parameters<typeof nextUnfrozen>[1]): string | null {
+  const next = nextUnfrozen(at, rules, SCHEDULER_MAX_DAYS);
+  return next && chosenTime(isoToZoned(next), now) ? next : null;
 }
 
 /** Quem sobe na hora marcada: o agendador no Azure (o app pode fechar) ou o próprio app. */
@@ -234,7 +247,17 @@ export function ReleaseDialog({ taskIds }: { taskIds: string[] }): ReactNode {
               <WhoGoesUp pins />
             </>
           ) : null}
-          <FreezeField id="release-freeze" reason={frozen} value={override} onChange={setOverride} />
+          <FreezeField
+            id="release-freeze"
+            reason={frozen}
+            value={override}
+            onChange={setOverride}
+            nextOpen={frozen ? openAgain(scheduledFor ?? now, now, snapshot.settings.releaseFreeze) : null}
+            onUseNextOpen={(iso) => {
+              setWhen('later');
+              setDateTime(isoToZoned(iso));
+            }}
+          />
         </section>
       </form>
     </Modal>
@@ -287,7 +310,14 @@ export function RescheduleReleaseDialog({ releaseId }: { releaseId: string }): R
         </p>
         <WhenField id="reschedule-when" value={dateTime} onChange={setDateTime} now={now} />
         <WhoGoesUp />
-        <FreezeField id="reschedule-freeze" reason={frozen} value={override} onChange={setOverride} />
+        <FreezeField
+          id="reschedule-freeze"
+          reason={frozen}
+          value={override}
+          onChange={setOverride}
+          nextOpen={frozen && scheduledFor ? openAgain(scheduledFor, now, snapshot.settings.releaseFreeze) : null}
+          onUseNextOpen={(iso) => setDateTime(isoToZoned(iso))}
+        />
       </form>
     </Modal>
   );

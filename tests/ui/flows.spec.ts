@@ -523,7 +523,43 @@ test.describe('subidas', () => {
     await dialog.getByLabel('Motivo para subir mesmo assim').fill('Correção urgente combinada com o gestor.');
     await dialog.getByRole('button', { name: 'Agendar Subida' }).click();
     const release = page.getByRole('listitem').filter({ hasText: new RegExp(`^release/${friday.day}-2000`) });
-    await expect(release).toContainText('Num dia congelado. Motivo: Correção urgente combinada com o gestor.');
+    await expect(release).toContainText('Exceção ao congelamento. Motivo: Correção urgente combinada com o gestor.');
+
+    // A exceção fica registrada em Ajustes, com a regra que valia.
+    await page.goto('/#ajustes');
+    const exceptions = page.getByRole('list', { name: 'Exceções registradas' });
+    await expect(exceptions).toContainText(`release/${friday.day}-2000`);
+    await expect(exceptions).toContainText('sexta é dia de congelamento');
+  });
+
+  test('numa janela da semana, a Subida oferece agendar para quando produção abrir', async ({ page }) => {
+    await page.goto('/#ajustes');
+    const rules = page.locator('[aria-labelledby="release-rules-title"]');
+    await rules.getByRole('button', { name: 'Sexta à noite (sexta 18:00 até segunda 08:00)' }).click();
+    await expect(rules.getByRole('list', { name: 'Janelas da semana' })).toContainText('sexta 18:00 até segunda 08:00');
+
+    await page.goto('/#subidas');
+    const pick = page.getByRole('checkbox', { name: 'Incluir “Extrato em PDF”' });
+    await page.getByRole('listitem').filter({ has: pick }).getByRole('button', { name: 'Registrar de acordo' }).click();
+    const consent = page.getByRole('dialog', { name: 'De acordo para produção' });
+    await consent.getByText('Eu autorizo').click();
+    await consent.getByLabel('Seu nome').fill('João');
+    await consent.getByLabel('Por que pode subir').fill('Pode subir.');
+    await consent.getByRole('button', { name: 'Registrar' }).click();
+    await pick.check();
+    await page.getByRole('button', { name: 'Montar Subida com 1 tarefa' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Montar Subida para produção' });
+    await dialog.getByText('Marcar para depois').click();
+    const friday = daysAhead(8, 5);
+    const monday = new Date(Date.parse(`${friday.day}T12:00:00Z`) + 3 * 86_400_000).toISOString().slice(0, 10);
+    await dialog.getByLabel('Dia e hora').fill(`${friday.day}T20:00`);
+    await expect(dialog.getByText(/^Produção está congelada: Sexta à noite, até segunda, /)).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Agendar Subida' })).toBeDisabled();
+    await dialog.getByRole('button', { name: 'Agendar para quando abrir' }).click();
+    await expect(dialog.getByLabel('Dia e hora')).toHaveValue(`${monday}T08:00`);
+    await expect(dialog.getByText(/^Produção está congelada/)).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Agendar Subida' }).click();
+    await expect(page.getByRole('listitem').filter({ hasText: new RegExp(`^release/${monday}-0800`) })).toBeVisible();
   });
 });
 
