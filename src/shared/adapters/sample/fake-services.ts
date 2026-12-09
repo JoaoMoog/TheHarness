@@ -266,6 +266,12 @@ export function createFakeServices(options: FakeServicesOptions): Services {
             priority: 2,
             url: 'https://dev.azure.com/empresa/Gest%C3%A3o%20de%20Demandas/_workitems/edit/5140',
             changedAt: new Date().toISOString(),
+            parentId: 3310,
+            path: [
+              { id: 3002, type: 'Initiative', title: 'Portal do cliente', url: 'https://dev.azure.com/empresa/Gest%C3%A3o%20de%20Demandas/_workitems/edit/3002' },
+              { id: 3300, type: 'Epic', title: 'Autoatendimento', url: 'https://dev.azure.com/empresa/Gest%C3%A3o%20de%20Demandas/_workitems/edit/3300' },
+              { id: 3310, type: 'Feature', title: 'Extratos e relatórios', url: 'https://dev.azure.com/empresa/Gest%C3%A3o%20de%20Demandas/_workitems/edit/3310' },
+            ],
           },
         ];
       },

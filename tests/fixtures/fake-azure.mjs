@@ -61,6 +61,7 @@ const CARDS = [
       'Microsoft.VSTS.Common.Priority': 1,
       'Microsoft.VSTS.Scheduling.TargetDate': '2026-11-27T00:00:00Z',
       'System.ChangedDate': '2026-11-24T10:00:00Z',
+      'System.Parent': 20,
     },
   },
   {
@@ -78,6 +79,13 @@ const CARDS = [
       'Microsoft.VSTS.Scheduling.RemainingWork': 4,
     },
   },
+];
+
+/** Os cards acima do 101, que não são da pessoa: a Feature, o Épico e a Iniciativa (esta noutro projeto). */
+const ANCESTORS = [
+  { id: 20, rev: 1, fields: { 'System.Id': 20, 'System.TeamProject': 'Pagamentos', 'System.WorkItemType': 'Feature', 'System.Title': 'Juros e multas', 'System.Parent': 10 } },
+  { id: 10, rev: 1, fields: { 'System.Id': 10, 'System.TeamProject': 'Pagamentos', 'System.WorkItemType': 'Epic', 'System.Title': 'Cobrança', 'System.Parent': 1 } },
+  { id: 1, rev: 1, fields: { 'System.Id': 1, 'System.TeamProject': 'Portfólio', 'System.WorkItemType': 'Initiative', 'System.Title': 'Receitas 2027' } },
 ];
 
 /** Os tipos cujos cards têm horas: aqui um bug tem, uma story não. */
@@ -334,7 +342,7 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
     if (key === '_apis/wit/workitems' && request.method === 'GET') {
       const ids = (url.searchParams.get('ids') ?? '').split(',').map(Number);
       // errorPolicy=omit: um card que não existe mais volta como null.
-      json(200, { count: ids.length, value: ids.map((id) => cards.find((card) => card.id === id) ?? null) });
+      json(200, { count: ids.length, value: ids.map((id) => cards.find((card) => card.id === id) ?? ANCESTORS.find((card) => card.id === id) ?? null) });
       return;
     }
     // Um card, pelo número.

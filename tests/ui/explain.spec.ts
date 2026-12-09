@@ -20,8 +20,7 @@ test.describe('"explica pra mim"', () => {
 
   test('uma execução que falhou é explicada pelo log, sem precisar lê-lo', async ({ page }) => {
     await page.goto('/');
-    const attention = page.getByRole('region', { name: 'Precisa de você' });
-    await attention.getByRole('link', { name: /approver-web/ }).click();
+    await page.getByRole('article').filter({ hasText: 'Aprovação em lote' }).getByRole('link', { name: 'Ver por que quebrou' }).click();
     const why = page.getByRole('region', { name: 'Por que quebrou' });
     await why.getByRole('button', { name: /^Explica pra mim a falha/ }).click();
     const card = why.getByRole('region', { name: 'Em linguagem simples' });

@@ -1,6 +1,6 @@
 import type { Snapshot } from '../snapshot';
 import type { CardPreview } from '../../contracts/api';
-import type { CardCategory, CardInfo, CardNote, SystemDef, Task, TaskStage } from '../model';
+import type { CardAncestor, CardCategory, CardInfo, CardNote, SystemDef, Task, TaskStage } from '../model';
 import { redactSecrets } from '../../kernel/redact';
 
 /**
@@ -146,9 +146,52 @@ export function isNoteOf(day: string, commentHtml: string): boolean {
 export const priorityOfCard = (priority: number | undefined): 1 | 2 | 3 => (priority === 1 ? 1 : priority === 2 || priority === undefined ? 2 : 3);
 
 /** O que a tarefa guarda do card dela. */
-export function cardInfoOf(card: AzureCard, arrivedAt?: string): CardInfo {
-  return { url: card.url, state: card.state, category: card.category, type: card.type, rev: card.rev, ...(arrivedAt ? { arrivedAt } : {}) };
+export function cardInfoOf(card: AzureCard, arrivedAt?: string, keptPath?: CardAncestor[]): CardInfo {
+  const path = card.path ?? keptPath;
+  return {
+    url: card.url,
+    state: card.state,
+    category: card.category,
+    type: card.type,
+    rev: card.rev,
+    ...(arrivedAt ? { arrivedAt } : {}),
+    ...(path && path.length > 0 ? { path } : {}),
+  };
 }
+
+/** Se a árvore acima do card mudou: um pai renomeado ou trocado não muda a revisão do filho. */
+export function samePath(card: Pick<AzureCard, 'path'>, kept: CardInfo | undefined): boolean {
+  if (card.path === undefined) return true;
+  const key = (path: readonly CardAncestor[] | undefined): string => JSON.stringify((path ?? []).map((each) => [each.id, each.type, each.title]));
+  return key(card.path) === key(kept?.path);
+}
+
+/**
+ * A árvore acima de cada card: sobe pelos pais que já são conhecidos, da raiz
+ * até o pai direto. Um ciclo ou um pai que não pôde ser lido encerra a subida.
+ */
+export function pathsOf(
+  cards: ReadonlyArray<Pick<AzureCard, 'id' | 'parentId'>>,
+  known: ReadonlyMap<number, CardAncestor & { parentId?: number }>,
+): Map<number, CardAncestor[]> {
+  const paths = new Map<number, CardAncestor[]>();
+  for (const card of cards) {
+    const path: CardAncestor[] = [];
+    const seen = new Set([card.id]);
+    for (let id = card.parentId; id !== undefined && !seen.has(id) && path.length < MAX_DEPTH; ) {
+      seen.add(id);
+      const parent = known.get(id);
+      if (!parent) break;
+      path.unshift({ id: parent.id, type: parent.type, title: parent.title, url: parent.url });
+      id = parent.parentId;
+    }
+    paths.set(card.id, path);
+  }
+  return paths;
+}
+
+/** Quantos níveis acima de um card o app sobe: mais do que qualquer processo do Azure tem. */
+export const MAX_DEPTH = 8;
 
 /** Os projetos cujos cards são lidos: os dos sistemas que a pessoa configurou. */
 export function cardProjects(snapshot: Pick<Snapshot, 'systems'>): string[] {
@@ -221,6 +264,10 @@ export interface AzureCard {
   /** A página do card no Azure DevOps. */
   url: string;
   changedAt: string;
+  /** O card pai na árvore do Azure (a Feature de uma história, o Épico de uma Feature...). */
+  parentId?: number;
+  /** Da raiz até o pai: lido junto com os cards da pessoa. Ausente quando não foi lido. */
+  path?: CardAncestor[];
 }
 
 /** Uma mudança nos campos de um card, do jeito que o Azure DevOps aceita (JSON Patch). */

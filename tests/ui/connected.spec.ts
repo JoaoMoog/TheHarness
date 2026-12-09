@@ -208,9 +208,10 @@ test.describe('a pré-validação e o Cérebro', () => {
 
   test('um card novo é pré-validado com um clique, e o resultado fica na tarefa', async ({ page }) => {
     await page.goto('/');
-    // Três linhas de relance; o card que chegou está mais abaixo.
-    await page.getByRole('button', { name: /Ver mais/ }).click();
-    await page.getByRole('region', { name: 'Precisa de você' }).getByRole('link', { name: /Aviso de pagamento recusado/ }).click();
+    // O card que chegou diz isso no próprio cartão.
+    const arrived = page.getByRole('article').filter({ hasText: 'Aviso de pagamento recusado' });
+    await expect(arrived).toContainText('Card novo');
+    await arrived.getByRole('link', { name: 'Aviso de pagamento recusado' }).click();
     const panel = page.getByRole('region', { name: 'Pré-validação' });
     await expect(panel).toContainText('A IA lê o código de portal-api, portal-web, portal-conciliacao');
     await panel.getByRole('button', { name: 'Pré-validar com IA' }).click();
@@ -330,9 +331,6 @@ test.describe('os agentes da tarefa', () => {
     const card = page.getByRole('region', { name: 'Fazendo' }).getByRole('article').filter({ hasText: 'Limite do PIX por horário' });
     await expect(card).toContainText('Correção da IA pronta: falta você revisar');
     await expect(card.getByRole('link', { name: 'Abrir o pull request da correção' })).toBeVisible();
-    const attention = page.getByRole('region', { name: 'Precisa de você' });
-    await attention.getByRole('button', { name: /Ver mais/ }).click();
-    await expect(attention).toContainText('Correção da IA pronta');
 
     // A aba Agentes conta o que eles fizeram.
     await page.goto('/#agentes');

@@ -5,37 +5,22 @@ const section = (page: Page, title: string) =>
   page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: title, exact: true }) });
 
 test.describe('a primeira tela de relance', () => {
-  test('mostra o que precisa de mim agora, o que está pendente e o que estou fazendo, e nada mais', async ({ page }) => {
+  test('mostra o que estou fazendo e o quadro, com o que precisa de mim dentro de cada cartão', async ({ page }) => {
     await page.goto('/');
-    // Primeiro a tarefa em que a pessoa está; depois o que precisa dela e o que está pendente; embaixo, o quadro, dos pedidos ao que está pronto.
+    // Primeiro a tarefa em que a pessoa está; depois as frentes do Azure e o quadro, dos pedidos ao que está pronto; por fim, os PRs de colegas.
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
       'Agora',
-      'Precisa de você',
-      'Para revisar',
-      'Pendências',
+      'Frentes',
       'Pedidos',
       'A fazer',
       'Fazendo',
       'Em homologação',
       'Pronta para produção',
       /^Concluída/,
+      'Para revisar',
     ]);
-
-    // O que bloqueia uma entrega vem primeiro; o que está marcado para hoje, em seguida.
-    const attention = section(page, 'Precisa de você');
-    // Três de relance: poucos, para os primeiros contarem.
-    await expect(attention.getByRole('link')).toHaveCount(3);
-    await expect(attention.getByRole('link').nth(0)).toContainText('approver-web');
-    await expect(attention.getByRole('link').nth(2)).toContainText(/Subida para Homologação marcada para hoje às \d\d:\d\d/);
-    await attention.getByRole('button', { name: 'Ver mais 8' }).click();
-    await expect(attention.getByRole('link')).toHaveCount(11);
-    // Um hotfix em produção que não voltou para a dev leva ao painel de ambientes.
-    await expect(attention.getByRole('link', { name: /^portal-api 1 commit adiante/ })).toHaveAttribute('href', '#ambientes');
-    // Um card que acabou de chegar do Azure, e uma dúvida que a IA deixou para perguntar.
-    await expect(attention.getByRole('link', { name: /Aviso de pagamento recusado/ })).toContainText('Card novo chegou do Azure');
-    await expect(attention.getByRole('link', { name: /Filtro por centro de custo/ })).toContainText(
-      '1 dúvida da pré-validação para perguntar a Carlos Lima',
-    );
+    // Não há mais uma lista à parte do que precisa da pessoa: está nos cartões.
+    await expect(page.getByRole('heading', { level: 2, name: 'Precisa de você' })).toHaveCount(0);
 
     const doing = section(page, 'Fazendo');
     await expect(doing.getByRole('heading', { level: 3 })).toHaveText([
@@ -46,31 +31,41 @@ test.describe('a primeira tela de relance', () => {
       'Aprovação em lote',
     ]);
     await expect(doing).toContainText('2 pendências');
-    // O que precisa da pessoa numa tarefa também aparece no próprio cartão.
-    await expect(page.getByRole('region', { name: 'A fazer' }).getByRole('article').filter({ hasText: 'Filtro por centro de custo' })).toContainText('1 dúvida da pré-validação');
+    // A execução que quebrou vai para o cartão da tarefa, já explicada, com o caminho para ver por quê.
+    const broken = doing.getByRole('article').filter({ hasText: 'Aprovação em lote' });
+    await expect(broken).toContainText('approver-web: Falhou: O teste "aprova em lote só os pedidos selecionados" falhou');
+    await expect(broken.getByRole('link', { name: 'Ver por que quebrou' })).toHaveAttribute('href', '#pipeline-approver-web');
+    // A subida marcada para hoje, o card que chegou e a dúvida da pré-validação, cada um no seu cartão.
+    await expect(page.getByRole('article').filter({ hasText: /Subida para Homologação marcada para hoje às \d\d:\d\d/ })).toHaveCount(1);
+    await expect(page.getByRole('article').filter({ hasText: 'Aviso de pagamento recusado' })).toContainText('Card novo');
+    await expect(page.getByRole('region', { name: 'A fazer' }).getByRole('article').filter({ hasText: 'Filtro por centro de custo' })).toContainText(
+      '1 dúvida da pré-validação para perguntar a Carlos Lima',
+    );
+    // O hotfix que não voltou para a dev aparece na faixa de ambientes.
+    await expect(page.getByRole('region', { name: 'Ambientes agora' }).getByRole('link', { name: /Desenvolvimento/ })).toContainText('1 commit não voltou para a dev');
   });
 
-  test('uma pendência é marcada como feita com um clique, e um engano se desfaz do mesmo jeito', async ({ page }) => {
+  test('uma pendência é marcada como feita no próprio cartão, e um engano se desfaz do mesmo jeito', async ({ page }) => {
     await page.goto('/');
-    const pending = section(page, 'Pendências');
-    await expect(pending.getByRole('checkbox')).toHaveCount(4);
+    const card = page.getByRole('article').filter({ hasText: 'Extrato em PDF' });
+    await card.getByRole('button', { name: '1 pendência' }).click();
 
-    const logo = pending.getByRole('checkbox', { name: 'Logo da empresa maior no cabeçalho do PDF.' });
+    const logo = card.getByRole('checkbox', { name: 'Logo da empresa maior no cabeçalho do PDF.' });
     await logo.check();
     // Ela fica onde estava, riscada, para o clique poder ser desfeito.
     await expect(logo).toBeChecked();
-    await expect(pending.getByRole('heading', { level: 2 }).locator('..')).toContainText('3');
+    await expect(card.getByRole('button', { name: '0 pendências' })).toBeVisible();
     await logo.uncheck();
-    await expect(pending.getByRole('heading', { level: 2 }).locator('..')).toContainText('4');
+    await expect(card.getByRole('button', { name: '1 pendência' })).toBeVisible();
 
     await logo.check();
-    await pending.getByRole('link', { name: 'Extrato em PDF' }).click();
+    await card.getByRole('link', { name: 'Extrato em PDF' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Extrato em PDF' })).toBeVisible();
     await expect(section(page, 'Pendências').getByRole('checkbox', { name: 'Logo da empresa maior' })).toBeChecked();
 
     // De volta à primeira tela, o que está feito não pede mais nada.
     await page.getByRole('navigation').getByRole('link', { name: 'Hoje' }).click();
-    await expect(section(page, 'Pendências').getByRole('checkbox')).toHaveCount(3);
+    await expect(page.getByRole('article').filter({ hasText: 'Extrato em PDF' }).getByRole('button', { name: /pendência/ })).toHaveCount(0);
   });
 });
 

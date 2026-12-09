@@ -1,33 +1,29 @@
-import { ChevronRight, ExternalLink, LoaderCircle, Sparkles } from 'lucide-react';
+import { ExternalLink, LoaderCircle, Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { Snapshot } from '@shared/contracts/api';
 import type { AiReviewVerdict, ReviewRequest } from '@shared/domain/model';
 import { longDate, timeAgo } from '@shared/presentation/format/dates';
-import { buildOverview } from '@shared/domain/tasks/overview';
-import type { Overview } from '@shared/domain/tasks/overview';
+import { isUnder, workTasks } from '@shared/domain/tasks/card-tree';
 import { waitingReviews } from '@shared/domain/review/review-requests';
-import { attentionLine, attentionTone } from '@/components/attention';
 import { Board, RefreshCards } from '@/components/board';
 import { EnvironmentStrip } from '@/components/environment-strip';
 import { Explain } from '@/components/explain';
 import { QuickCapture } from '@/components/capture';
 import { NowCard } from '@/components/now';
-import { OpenPendingList } from '@/components/pending';
+import { FrontsBar } from '@/components/card-tree';
 import { Button, Disclosure, EmptyNote, Panel, Pill, ScreenHeader, ToneIcon } from '@/components/kit';
 import type { Tone } from '@/components/kit';
-import { useApp } from '@/lib/app';
-import { hrefFor } from '@/lib/router';
+import { useApp, useSystemFilter } from '@/lib/app';
 import { t } from '@/textos';
 
 /**
  * Hoje: a única tela do dia a dia. No alto, a tarefa atual e onde anotar um
- * pedido; logo abaixo, o que precisa da pessoa e as pendências; embaixo, o
- * quadro inteiro, dos pedidos soltos até o que está pronto para produção.
+ * pedido; embaixo, o quadro inteiro, dos pedidos soltos até o que está pronto
+ * para produção, e depois os pull requests de colegas para revisar. O que precisa da pessoa (alertas, pendências, prazos) fica no
+ * próprio cartão, e não numa lista à parte; o que é dos ambientes fica na faixa
+ * do alto. Acima do quadro, as frentes do Azure (Iniciativa › Épico › Feature)
+ * filtram o que aparece.
  */
-
-/** Quantas linhas o "Precisa de você" mostra antes de oferecer ver o resto: poucas, para as primeiras contarem. */
-const ATTENTION_AT_A_GLANCE = 3;
 
 function SectionHeader({ id, title, count }: { id: string; title: string; count?: number }): ReactNode {
   return (
@@ -37,60 +33,6 @@ function SectionHeader({ id, title, count }: { id: string; title: string; count?
       </h2>
       {count === undefined ? null : <span className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-muted px-1.5 text-xs font-medium text-muted-foreground tabular-nums">{count}</span>}
     </header>
-  );
-}
-
-function Attention({ overview, snapshot, now }: { overview: Overview; snapshot: Snapshot; now: Date }): ReactNode {
-  const [showAll, setShowAll] = useState(false);
-  const lines = overview.attention.flatMap((item) => {
-    const line = attentionLine(item, snapshot, now);
-    return line ? [{ ...line, tone: attentionTone(item) }] : [];
-  });
-  const shown = showAll ? lines : lines.slice(0, ATTENTION_AT_A_GLANCE);
-  const hidden = lines.length - shown.length;
-
-  return (
-    <Panel aria-labelledby="attention-title">
-      <SectionHeader id="attention-title" title={t.overview.attention.title} count={lines.length} />
-      {lines.length === 0 ? (
-        <EmptyNote>{t.overview.attention.empty}</EmptyNote>
-      ) : (
-        <>
-          <ul className="divide-y divide-border">
-            {shown.map((line) => (
-              <li key={`${line.title}-${line.reason}`}>
-                <a href={hrefFor(line.to)} className="flex items-center gap-3 px-5 py-3 hover:bg-muted">
-                  <ToneIcon tone={line.tone} />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate font-medium">{line.title}</span>
-                    <span className="text-sm text-muted-foreground">{line.reason}</span>
-                  </span>
-                  <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                </a>
-              </li>
-            ))}
-          </ul>
-          {lines.length > ATTENTION_AT_A_GLANCE ? (
-            <p className="border-t border-border px-3 py-2">
-              <Button variant="ghost" size="sm" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
-                {showAll ? t.overview.attention.less : t.overview.attention.more(hidden)}
-              </Button>
-            </p>
-          ) : (
-            <div className="pb-2" />
-          )}
-        </>
-      )}
-    </Panel>
-  );
-}
-
-function Pending({ overview, systemId }: { overview: Overview; systemId: string | null }): ReactNode {
-  return (
-    <Panel aria-labelledby="pending-title">
-      <SectionHeader id="pending-title" title={t.pending.title} count={overview.pending.length} />
-      <OpenPendingList systemId={systemId} />
-    </Panel>
   );
 }
 
@@ -188,8 +130,7 @@ function ReviewItem({ request }: { request: ReviewRequest }): ReactNode {
 }
 
 /** "Para revisar": os pull requests de colegas que esperam você, o mais antigo primeiro. */
-function Reviews({ snapshot, systemId }: { snapshot: Snapshot; systemId: string | null }): ReactNode {
-  const requests = waitingReviews(snapshot, systemId);
+function Reviews({ requests }: { requests: ReviewRequest[] }): ReactNode {
   return (
     <Panel aria-labelledby="reviews-title">
       <SectionHeader id="reviews-title" title={t.reviewRequests.title} count={requests.length} />
@@ -210,8 +151,13 @@ function Reviews({ snapshot, systemId }: { snapshot: Snapshot; systemId: string 
 
 export function OverviewScreen(): ReactNode {
   const { snapshot, features, now, systemId } = useApp();
-  const overview = useMemo(() => buildOverview(snapshot, now, systemId), [snapshot, now, systemId]);
+  const inSystem = useSystemFilter();
+  const [front, setFront] = useState<number | null>(null);
   const readAt = snapshot.connections.find((connection) => connection.id === 'azure')?.cardsReadAt;
+  const reviews = features.azure ? waitingReviews(snapshot, systemId) : [];
+  const tasks = useMemo(() => workTasks(snapshot.tasks.filter((task) => inSystem(task.systemId))), [snapshot.tasks, inSystem]);
+  // Uma frente que sumiu (o card foi concluído, ou outro sistema foi escolhido) deixa de filtrar.
+  const shownFront = front !== null && tasks.some((task) => task.stage !== 'done' && isUnder(task, front)) ? front : null;
 
   return (
     <>
@@ -229,15 +175,10 @@ export function OverviewScreen(): ReactNode {
       <EnvironmentStrip />
       <NowCard />
       <QuickCapture />
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-6">
-          <Attention overview={overview} snapshot={snapshot} now={now} />
-          {/* Os pull requests de colegas só existem com o Azure conectado. */}
-          {features.azure ? <Reviews snapshot={snapshot} systemId={systemId} /> : null}
-        </div>
-        <Pending overview={overview} systemId={systemId} />
-      </div>
-      <Board />
+      <FrontsBar tasks={tasks} value={shownFront} onChange={setFront} />
+      <Board front={shownFront} />
+      {/* Os pull requests de colegas só existem com o Azure conectado. O quadro vem antes: é o trabalho da própria pessoa. */}
+      {features.azure ? <Reviews requests={reviews} /> : null}
     </>
   );
 }

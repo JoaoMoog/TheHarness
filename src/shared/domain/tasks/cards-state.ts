@@ -1,7 +1,7 @@
 import type { Snapshot } from '../snapshot';
 import type { Task } from '../model';
 import type { AzureCard } from './cards';
-import { acceptanceOf, cardInfoOf, priorityOfCard, stageOfCard, systemOfCard, textOfHtml } from './cards';
+import { acceptanceOf, cardInfoOf, priorityOfCard, samePath, stageOfCard, systemOfCard, textOfHtml } from './cards';
 import { t } from '../../presentation/textos';
 import type { ChangeContext } from './transitions';
 
@@ -43,13 +43,20 @@ export function applyCards(snapshot: Snapshot, cards: readonly AzureCard[], cont
     };
 
     if (existing) {
-      if (existing.card?.rev === card.rev) continue;
+      if (existing.card?.rev === card.rev) {
+        // O card não mudou, mas a árvore acima dele pode ter mudado: só ela é atualizada.
+        if (existing.card && !samePath(card, existing.card)) {
+          const kept = existing.card;
+          tasks = tasks.map((task) => (task.id === existing.id ? { ...task, card: cardInfoOf(card, kept.arrivedAt) } : task));
+        }
+        continue;
+      }
       const stage = stageOfCard(card.category);
       const next: Task = {
         ...existing,
         ...said,
         stage,
-        card: cardInfoOf(card, existing.card?.arrivedAt),
+        card: cardInfoOf(card, existing.card?.arrivedAt, existing.card?.path),
         lastActivityAt: context.now,
       };
       if (card.dueOn) next.dueOn = card.dueOn;

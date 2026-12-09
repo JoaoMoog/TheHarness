@@ -1,9 +1,10 @@
-import type { AzureProject, CardCategory, ReviewRequest } from '@shared/domain/model';
+import type { AzureProject, CardAncestor, CardCategory, ReviewRequest } from '@shared/domain/model';
 import { CardChangedError, CardRefusedError, ConnectError, isAbort } from '@shared/application/ports';
 import type { AzureCard, AzureDiscovery, AzurePipeline, AzureRepository, AzureService, AzureSignIn, CardNow, CardState, CardTarget, StepReporter } from '@shared/application/ports';
 import { runStateOf, stagesInYaml } from '@shared/domain/delivery/pipeline';
 import { SCHEDULER_NAME, SCHEDULER_PATH, SCHEDULER_VERSION_LINE, SCHEDULER_YAML } from '@shared/domain/delivery/scheduler-yaml';
 import { LOG_TAIL_LINES, logTail } from '@shared/domain/delivery/build-failure';
+import { MAX_DEPTH, pathsOf } from '@shared/domain/tasks/cards';
 import { NeedsLoginError } from './az';
 import type { AzCli } from './az';
 import type { EntraLogin } from './entra';
@@ -102,7 +103,11 @@ const CARD_FIELDS = [
   'Microsoft.VSTS.Common.Priority',
   'Microsoft.VSTS.Scheduling.TargetDate',
   'System.ChangedDate',
+  'System.Parent',
 ];
+
+/** O que o app lê de um card acima dos da pessoa (Iniciativa, Épico, Feature...): só o bastante para mostrar a árvore. */
+const ANCESTOR_FIELDS = ['System.Id', 'System.TeamProject', 'System.WorkItemType', 'System.Title', 'System.Parent'];
 
 /** Os cards da pessoa num projeto, mudados nos últimos 90 dias: os mais recentes primeiro. */
 const MY_CARDS =
@@ -120,6 +125,12 @@ const CATEGORIES: Readonly<Record<string, CardCategory>> = {
 };
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+
+/** O pai de um card, quando ele tem: o Azure manda o número em System.Parent. */
+function parentOf(fields: Record<string, unknown>): { parentId?: number } {
+  const parent = Number(fields['System.Parent']);
+  return Number.isInteger(parent) && parent > 0 ? { parentId: parent } : {};
+}
 
 /** O endereço da organização sem a barra no fim. */
 const base = (org: string): string => org.replace(/\/+$/, '');
@@ -201,7 +212,50 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       ...(/^\d{4}-\d{2}-\d{2}$/.test(due) ? { dueOn: due } : {}),
       url: `${at}/${encodeURIComponent(project)}/_workitems/edit/${entry.id}`,
       changedAt: text(fields['System.ChangedDate']),
+      ...parentOf(fields),
     };
+  }
+
+  /**
+   * Os cards acima dos da pessoa, subindo um nível por vez até a raiz. Um pai
+   * que a pessoa não pode ver (outro projeto, sem acesso) só encurta a árvore.
+   */
+  async function ancestorsOf(at: string, cards: readonly AzureCard[], authorization: string, signal?: AbortSignal): Promise<Map<number, CardAncestor & { parentId?: number }>> {
+    const known = new Map<number, CardAncestor & { parentId?: number }>();
+    for (const card of cards) known.set(card.id, { id: card.id, type: card.type, title: card.title, url: card.url, ...(card.parentId ? { parentId: card.parentId } : {}) });
+    const tried = new Set<number>(known.keys());
+    let wanted = [...new Set(cards.flatMap((card) => (card.parentId && !tried.has(card.parentId) ? [card.parentId] : [])))];
+    for (let level = 0; wanted.length > 0 && level < MAX_DEPTH; level += 1) {
+      for (const id of wanted) tried.add(id);
+      const next: number[] = [];
+      for (let start = 0; start < wanted.length; start += CARDS_PER_READ) {
+        const batch = wanted.slice(start, start + CARDS_PER_READ);
+        try {
+          const { data } = await http.json<{ value?: Array<WorkItemEntry | null> }>(
+            `${at}/_apis/wit/workitems?ids=${batch.join(',')}&fields=${ANCESTOR_FIELDS.join(',')}&errorPolicy=omit&${API}`,
+            { auth: authorization, signal },
+          );
+          for (const entry of data.value ?? []) {
+            if (!entry?.fields) continue;
+            const project = text(entry.fields['System.TeamProject']);
+            const parent = parentOf(entry.fields);
+            known.set(entry.id, {
+              id: entry.id,
+              type: text(entry.fields['System.WorkItemType']),
+              title: text(entry.fields['System.Title']).trim() || `Card ${entry.id}`,
+              url: `${at}/${encodeURIComponent(project)}/_workitems/edit/${entry.id}`,
+              ...parent,
+            });
+            if (parent.parentId && !tried.has(parent.parentId)) next.push(parent.parentId);
+          }
+        } catch (error) {
+          // Sem a árvore, os cards ainda chegam: só não mostram onde ficam.
+          if (signal?.aborted) throw error;
+        }
+      }
+      wanted = [...new Set(next)];
+    }
+    return known;
   }
 
   /** Para onde vão os cards novos de cada time: lido uma vez. */
@@ -405,7 +459,8 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
           if (entry?.fields) cards.push(await cardOf(at, entry, authorization, signal));
         }
       }
-      return cards;
+      const paths = pathsOf(cards, await ancestorsOf(at, cards, authorization, signal));
+      return cards.map((card) => ({ ...card, path: paths.get(card.id) ?? [] }));
     },
 
     async card(org, id) {

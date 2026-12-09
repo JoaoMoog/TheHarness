@@ -7,11 +7,13 @@ import {
   HardDrive,
   LayoutDashboard,
   Menu,
+  Moon,
   NotebookPen,
   Plug,
   Search,
   SlidersHorizontal,
   Sparkles,
+  Sun,
   Workflow,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -31,6 +33,7 @@ import { Separator } from '@/components/ui/separator';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Tooltip } from '@/components/ui/tooltip';
 import { useApp, useMediaQuery, useSystemFilter, useTalk } from '@/lib/app';
+import { isDark, useThemeChoice } from '@/lib/theme';
 import { hrefFor, navigate } from '@/lib/router';
 import { t } from '@/textos';
 import { FocusNoticeInPage, NowBar } from '@/components/now';
@@ -304,6 +307,28 @@ function SampleNotice(): ReactNode {
   );
 }
 
+/**
+ * Claro ou escuro, num clique, do cabeçalho. "Do computador" continua em
+ * Ajustes; daqui a escolha passa a ser a da pessoa.
+ */
+function ThemeToggle(): ReactNode {
+  const [choice, choose] = useThemeChoice();
+  // Seguindo o computador, o botão acompanha quando o Windows troca de tema: a mudança redesenha o botão.
+  useMediaQuery('(prefers-color-scheme: dark)');
+  const dark = isDark(choice);
+  const label = dark ? t.topbar.toLight : t.topbar.toDark;
+  return (
+    <Tooltip label={label}>
+      <Button
+        aria-label={label}
+        icon={dark ? <Sun aria-hidden className="size-4" /> : <Moon aria-hidden className="size-4" />}
+        onClick={() => choose(dark ? 'light' : 'dark')}
+        className="w-9 px-0"
+      />
+    </Tooltip>
+  );
+}
+
 function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode {
   const ownTitleBar = hasOwnTitleBar();
   const { snapshot, systemId, setSystemId, open } = useApp();
@@ -443,6 +468,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
         {isWide ? <NowBar compact={false} /> : null}
         {isWide ? talking : <Tooltip label={t.topbar.talk}>{talking}</Tooltip>}
         {isWide ? capture : <Tooltip label={t.topbar.capture}>{capture}</Tooltip>}
+        <ThemeToggle />
       </div>
       {/* No app de computador, a barra de cima é a da janela: minimizar, maximizar e fechar ficam no canto. */}
       {ownTitleBar ? <WindowControls className="ml-1" /> : null}

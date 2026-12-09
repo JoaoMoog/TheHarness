@@ -98,6 +98,8 @@ export const t = {
     search: 'Buscar',
     capture: 'Anotar pedido',
     talk: 'Check-in',
+    toDark: 'Usar tema escuro',
+    toLight: 'Usar tema claro',
   },
 
   windowControls: {
@@ -200,11 +202,8 @@ export const t = {
       drift: (count: number) => plural(count, '1 commit não voltou para a dev', `${count} commits não voltaram para a dev`),
     },
     overLimit: (limit: number) => `Acima do seu limite de ${limit}`,
+    whyBroke: 'Ver por que quebrou',
     attention: {
-      title: 'Precisa de você',
-      empty: 'Nada precisando de você agora.',
-      more: (count: number) => plural(count, 'Ver mais 1', `Ver mais ${count}`),
-      less: 'Ver menos',
       pipelineFailed: 'A última execução falhou',
       pipelineFailedReading: 'A última execução falhou. A IA está lendo o log…',
       pipelineFailedBecause: (summary: string) => `Falhou: ${summary}`,
@@ -2436,6 +2435,29 @@ export const t = {
     fromAzure: 'O título, a descrição e os critérios vêm do card. Para mudar, mude no Azure.',
     later: 'Depois',
     seen: 'Visto',
+  },
+
+  /** A árvore do Azure acima dos cards: Iniciativa, Épico, Feature... */
+  cardTree: {
+    level: {
+      initiative: 'Iniciativa',
+      epic: 'Épico',
+      feature: 'Feature',
+      story: 'História',
+      task: 'Tarefa',
+      bug: 'Bug',
+      other: 'Card',
+    },
+    /** Lido em voz alta antes da trilha do cartão. */
+    inside: (path: string) => `Dentro de ${path}`,
+    fronts: 'Frentes',
+    frontsHint: 'Filtre o quadro pela Feature, Épico ou Iniciativa em que você está trabalhando.',
+    all: 'Todas',
+    showFront: (title: string, count: number) => `Mostrar só ${title} (${plural(count, '1 tarefa', `${count} tarefas`)})`,
+    filtered: (title: string) => `Mostrando só o que está dentro de ${title}.`,
+    clear: 'Mostrar tudo',
+    where: 'Onde este card fica',
+    thisCard: 'Este card',
   },
 
   voice: {
