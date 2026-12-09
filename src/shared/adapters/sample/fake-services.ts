@@ -657,6 +657,11 @@ export function createFakeServices(options: FakeServicesOptions): Services {
             headline: input.tasks.length === 1 ? 'Uma correção que quem usa vai notar.' : `${input.tasks.length} melhorias para quem usa o sistema.`,
             items: input.tasks.map((task) => ({ card: task.cardId, text: `${task.title}: agora funciona como o combinado.` })),
             attention: [],
+            technical: {
+              summary: `${input.tasks.length === 1 ? '1 tarefa' : `${input.tasks.length} tarefas`} em ${[...new Set(input.tasks.flatMap((task) => task.repositories ?? []))].join(', ') || 'produção'}.`,
+              items: input.tasks.map((task) => ({ card: task.cardId, text: `${task.kind ? `${task.kind}: ` : ''}${task.title}, em ${task.commits.length} commit(s).` })),
+              deploy: ['Acompanhe os alarmes de produção na primeira hora.'],
+            },
           }),
           credits: 0.2,
           model: input.model,

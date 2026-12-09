@@ -965,6 +965,8 @@ export const t = {
     notesByAi: 'Notas de versão, escritas pela IA',
     copyNotes: 'Copiar as notas',
     notesCopied: 'Notas de versão copiadas. Cole no Teams ou no e-mail.',
+    notesBusiness: 'Para o negócio',
+    notesTechnical: 'Para o time técnico',
     pinsNow: 'O commit fica guardado: na hora sobe exatamente ele, mesmo que a branch da tarefa receba outros commits depois.',
     savedCommit: (repository: string) => `Commit guardado em ${repository}`,
     savedCommitHint: 'Na hora marcada sobe exatamente este commit. Se a branch mudar, nada sobe.',
@@ -1811,7 +1813,8 @@ export const t = {
         '',
         'Montado pelo mharness a partir da branch de produção, com o de acordo registrado em cada card. Junta sozinho quando as regras do repositório deixarem.',
       ].join('\n'),
-    notesInPr: (text: string, ai: boolean) => ['---', '', `## Notas de versão${ai ? ' (escritas pela IA)' : ''}`, '', text].join('\n'),
+    notesInPr: (text: string, technical: string | undefined, ai: boolean) =>
+      ['---', '', `## Notas de versão${ai ? ' (escritas pela IA)' : ''}`, '', ...(technical ? [technical, '', '---', ''] : []), text].join('\n'),
     comment: { client: 'De acordo do cliente para produção', developer: 'Autorização do dev para produção' },
     history: {
       consent: (kind: 'client' | 'developer', by: string) => (kind === 'client' ? `De acordo do cliente registrado (${by}).` : `Autorização para produção registrada por ${by}.`),

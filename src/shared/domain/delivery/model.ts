@@ -146,7 +146,10 @@ export interface ReleaseRollback {
 
 /** As notas de versão de uma Subida, em Markdown, prontas para colar no Teams ou no e-mail. */
 export interface ReleaseNotes {
+  /** Para quem é de negócio: o que muda para quem usa. */
   text: string;
+  /** Para o time técnico: o que entrou, por card e pull request, e o que conferir. Ausente nas Subidas anteriores à 0.17. */
+  technical?: string;
   /** 'ai' quando a IA escreveu; 'plain' é a lista das tarefas, sem IA. */
   by: 'ai' | 'plain';
   at: string;
