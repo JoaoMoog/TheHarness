@@ -340,6 +340,8 @@ export interface HarnessApi {
   removeNote(id: string): Promise<void>;
   /** Desfaz uma mudança do segundo cérebro (e as feitas junto com ela): cada nota volta a ser o que era. */
   undoBrainEvent(eventId: string): Promise<void>;
+  /** "Ler de novo": o Cérebro lê de novo um repositório dos projetos escolhidos (ou todos), mesmo sem o código ter mudado. */
+  studyBrain(repositoryId?: string): Promise<void>;
   /**
    * Resolve uma nota que espera pela pessoa. Para uma que discorda de outra:
    * `keep` fica com ela (a outra lhe cede o lugar), `drop` a descarta, ou `both`

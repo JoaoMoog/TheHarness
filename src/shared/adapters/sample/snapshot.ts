@@ -21,7 +21,7 @@ import { sampleDrift } from './drift';
 import { recoverAudit } from '../../domain/delivery/audit';
 import { taskBranchName } from '../../domain/tasks/naming';
 import { variablesOf } from '../../domain/connections/variables';
-import { fakeRemote } from './fake-services';
+import { SAMPLE_HEAD, fakeRemote } from './fake-services';
 import { toLocalDateString } from '../../kernel/time';
 import { messagePicture } from './picture';
 import { sampleMeetings } from './meetings';
@@ -1075,6 +1075,11 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
     ),
     brain: sampleBrain(now),
     brainLog: sampleBrainLog(now, sampleBrain(now)),
+    // Os repositórios do exemplo já foram lidos pelo Cérebro (e pela IA) há algumas horas, no commit de sempre.
+    brainStudy: ['portal-api', 'portal-web', 'portal-conciliacao', 'approver-api', 'approver-web'].map((repositoryId, index) => {
+      const at = new Date(now.getTime() - (2 + index) * 60 * 60 * 1000).toISOString();
+      return { repositoryId, state: 'done' as const, head: SAMPLE_HEAD, at, aiAt: at, aiHead: SAMPLE_HEAD };
+    }),
     // Nela há 40 minutos, desde a reunião anterior.
     focus: { taskId: 't-4521', since: minutesAgo(now, 40), how: 'branch' },
     meetings: { readAt: minutesAgo(now, 4), items: sampleMeetings(now) },
