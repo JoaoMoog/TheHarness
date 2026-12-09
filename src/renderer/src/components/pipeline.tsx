@@ -6,6 +6,7 @@ import { buildFixModeOf, fixableFailure } from '@shared/domain/delivery/build-fa
 import { taskRoute } from '@shared/contracts/routes';
 import { Button, Code, Disclosure, Pill, cx } from '@/components/kit';
 import type { Tone } from '@/components/kit';
+import { Explain } from '@/components/explain';
 import { useApp } from '@/lib/app';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
@@ -96,7 +97,15 @@ export function RunRow({
 export function RunFailure({ run }: { run: PipelineRun }): ReactNode {
   const { api, snapshot, features, notify } = useApp();
   const failure = run.failure;
-  if (run.status !== 'failed' || !failure || failure.status === 'failed') return null;
+  if (run.status !== 'failed') return null;
+  // Sem a explicação de "Por que quebrou", ainda dá para pedir a da IA num clique.
+  if (!failure || failure.status === 'failed') {
+    return (
+      <div className="col-span-2 flex flex-wrap items-center gap-2">
+        <Explain target={{ kind: 'failure', runId: run.id }} />
+      </div>
+    );
+  }
   const task = run.taskId ? snapshot.tasks.find((candidate) => candidate.id === run.taskId) : undefined;
   const f = t.pipelines.failure;
   const fixing = task?.fix?.status === 'running';
@@ -140,6 +149,7 @@ export function RunFailure({ run }: { run: PipelineRun }): ReactNode {
                 {f.fix}
               </Button>
             ) : null}
+            <Explain target={{ kind: 'failure', runId: run.id }} />
             {failure.log && failure.log.length > 0 ? (
               <Disclosure summary={f.log}>
                 <pre className="max-h-64 overflow-auto rounded-md bg-muted p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap">{failure.log.join('\n')}</pre>

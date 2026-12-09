@@ -46,6 +46,9 @@ export interface ReposOptions {
   testTimeoutMs?: number;
 }
 
+/** "Explica pra mim": o diff que vai para a IA, menor que o da revisão (a resposta é curta e vai sem ferramentas). */
+const EXPLAIN_DIFF_CHARS = 60_000;
+
 /** Quantas linhas do fim da saída dos testes ficam guardadas. */
 const TEST_OUTPUT_LINES = 60;
 
@@ -489,6 +492,47 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       if (diffed.code !== 0) throw new FixError('unexpected', diffed.stderr.trim().slice(0, 300));
       const { diff, truncated } = trimDiff(diffed.stdout);
       return { worktree: folder, files, diff, truncated };
+    },
+
+    async changeDiff({ path, commit, source, target, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd: path, signal, config, timeoutMs: 5 * 60_000 });
+      const lines = (out: string): string[] => out.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      let range: string[];
+      let message: string | undefined;
+      let author: string | undefined;
+      if (commit) {
+        if (!/^[0-9a-f]{7,64}$/i.test(commit)) throw new FixError('unexpected', 'not a commit id');
+        // Um commit que só está no servidor (de um colega, de uma Subida) é buscado antes.
+        if ((await inRepo(['cat-file', '-e', `${commit}^{commit}`])).code !== 0) {
+          const fetched = await inRepo(['fetch', '--quiet', 'origin'], await remoteConfig(signal));
+          if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+          if ((await inRepo(['cat-file', '-e', `${commit}^{commit}`])).code !== 0) throw new FixError('no-base', `commit ${commit.slice(0, 8)} not found`);
+        }
+        const shown = await inRepo(['log', '-1', '--format=%an%n%B', commit]);
+        const [name, ...body] = shown.stdout.split(/\r?\n/);
+        author = name?.trim() || undefined;
+        message = body.join('\n').trim() || undefined;
+        // Contra o primeiro pai (um merge mostra o que ele trouxe); o primeiro commit do repositório, contra o vazio.
+        const parent = await inRepo(['rev-parse', '--verify', '--quiet', `${commit}^1`]);
+        range = parent.code === 0 ? [`${commit}^1`, commit] : ['4b825dc642cb6eb9a060e54bf8d69288fbee4904', commit];
+      } else if (source && target) {
+        const fetched = await inRepo(
+          ['fetch', '--quiet', 'origin', ...[...new Set([source, target])].map((branch) => `+refs/heads/${branch}:refs/remotes/origin/${branch}`)],
+          await remoteConfig(signal),
+        );
+        if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+        range = [`origin/${target}...origin/${source}`];
+      } else {
+        throw new FixError('unexpected', 'nothing to compare');
+      }
+      const names = await inRepo(['diff', '--name-only', '--no-renames', ...range]);
+      if (names.code !== 0) throw new FixError('unexpected', names.stderr.trim().slice(0, 300));
+      const diffed = await inRepo(['diff', '--no-color', '--no-ext-diff', '-U3', ...range]);
+      if (diffed.code !== 0) throw new FixError('unexpected', diffed.stderr.trim().slice(0, 300));
+      const { diff, truncated } = trimDiff(diffed.stdout, EXPLAIN_DIFF_CHARS);
+      return { ...(message ? { message } : {}), ...(author ? { author } : {}), files: lines(names.stdout), diff, truncated };
     },
 
     async pushBranch({ path, branch, signal }) {

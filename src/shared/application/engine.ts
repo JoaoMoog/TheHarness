@@ -22,6 +22,7 @@ import { boardActions } from './tasks/board';
 import { cardWritingActions } from './tasks/card-writing';
 import { cardActions } from './tasks/cards';
 import { reviewRequestActions } from './review/review-requests';
+import { explainActions } from './review/explain';
 import { freshnessActions } from './tasks/freshness';
 import { riskActions } from './delivery/risk';
 import { startActions } from './tasks/start';
@@ -272,6 +273,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const health = healthActions({ read: () => snapshot, write: update, context, services });
   // Os pull requests em que a pessoa é revisora: lidos a cada poucos minutos, e a IA resume os novos.
   const reviewRequests = reviewRequestActions({ read: () => snapshot, write: update, context, services });
+  // "Explica pra mim": um commit, pull request ou falha explicado pela IA, num clique.
+  const explanations = explainActions({ read: () => snapshot, write: update, context, services });
   // A branch de cada tarefa em andamento comparada com a de desenvolvimento.
   const freshness = freshnessActions({ read: () => snapshot, write: update, context, services });
   const risk = riskActions({ read: () => snapshot, services });
@@ -438,6 +441,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     validateWithAi: agents.validateWithAi,
     startFix: agents.startFix,
     reviewWithAi: reviewRequests.reviewWithAi,
+    explain: explanations.explain,
     updateTaskBranch: freshness.updateTaskBranch,
     assessRisk: risk.assessRisk,
     sendTaskChanges: freshness.sendTaskChanges,
@@ -455,6 +459,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       release.dispose();
       health.dispose();
       reviewRequests.dispose();
+      explanations.dispose();
       clearInterval(promotionTimer);
       clearTimeout(firstPromotionCheck);
       conversation.dispose();

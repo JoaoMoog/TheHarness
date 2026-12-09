@@ -2,6 +2,7 @@ import type { CardPreview, HarnessApi, PromoteInput, RunPipelineInput, Snapshot 
 import type { AgentActivity, AgentId, PipelineRun, Promotion, PromotionReview, Task } from '../../domain/model';
 import { autoActions } from '../../application/tasks/auto';
 import { reviewRequestActions } from '../../application/review/review-requests';
+import { explainActions } from '../../application/review/explain';
 import { freshnessActions } from '../../application/tasks/freshness';
 import { riskActions } from '../../application/delivery/risk';
 import { startActions } from '../../application/tasks/start';
@@ -139,6 +140,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
   const { refreshRun } = promotionActions({ read: () => snapshot, write: (next) => update(next), context, services, failureExplained: (runId) => void agents.fixBrokenBuild(runId) });
   // Os pull requests para revisar: "Revisar com a IA" roda o mesmo código do app, com o Git e a IA de mentira.
   const reviewRequests = reviewRequestActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const explanations = explainActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const freshness = freshnessActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const risk = riskActions({ read: () => snapshot, services });
   const start = startActions({ read: () => snapshot, write: (next) => update(next), context, services });
@@ -481,6 +483,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     validateWithAi: agents.validateWithAi,
     startFix: agents.startFix,
     reviewWithAi: reviewRequests.reviewWithAi,
+    explain: explanations.explain,
     updateTaskBranch: freshness.updateTaskBranch,
     assessRisk: risk.assessRisk,
     async sendTaskChanges(taskId) {

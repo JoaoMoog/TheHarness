@@ -515,6 +515,59 @@ describe('a reversão de uma Subida', () => {
   }, 60_000);
 });
 
+describe('"explica pra mim": o que um commit ou um pull request muda', () => {
+  it('lê um commit (até um que só está no servidor) e um pull request, sem criar pastas nem mudar a branch aberta', async () => {
+    const git = findGit();
+    if (!git) return;
+    const root = await mkdtemp(join(tmpdir(), 'harness-explica-'));
+    const origin = join(root, 'origem.git');
+    const mine = join(root, 'meu', 'portal-api');
+    const colleague = join(root, 'colega', 'portal-api');
+    const run = async (args: string[], cwd?: string) => {
+      const ran = await runGit(git, ['-c', 'user.name=Ana', '-c', 'user.email=ana@t', ...args], { cwd });
+      expect(ran.code, ran.stderr).toBe(0);
+      return ran;
+    };
+    const commit = async (where: string, file: string, text: string, message: string) => {
+      await writeFile(join(where, file), text);
+      await run(['add', '-A'], where);
+      await run(['commit', '--quiet', '-m', message], where);
+      return (await run(['rev-parse', 'HEAD'], where)).stdout.trim();
+    };
+    await run(['init', '--quiet', '--bare', '-b', 'main', origin]);
+    await mkdir(mine, { recursive: true });
+    await run(['clone', '--quiet', origin, mine]);
+    const first = await commit(mine, 'Limites.cs', 'decimal Noturno = 1000m;\n', 'primeiro');
+    await run(['push', '--quiet', 'origin', 'HEAD:develop'], mine);
+    const limit = await commit(mine, 'Limites.cs', 'decimal Noturno = 2000m;\n', 'Sobe o limite noturno\n\nPedido do cliente.');
+
+    // Um colega envia uma branch que este clone ainda não viu.
+    await mkdir(colleague, { recursive: true });
+    await run(['clone', '--quiet', '-b', 'develop', origin, colleague]);
+    await run(['checkout', '--quiet', '-b', 'feature/77'], colleague);
+    const theirs = await commit(colleague, 'Pix.cs', 'bool Ligado = true;\n', 'Liga o Pix');
+    await run(['push', '--quiet', 'origin', 'HEAD:feature/77'], colleague);
+
+    const service = createReposService({ home: root, git: () => git, worktrees: join(root, 'pastas') });
+    const own = await service.changeDiff!({ path: mine, commit: limit });
+    expect(own).toMatchObject({ author: 'Ana', files: ['Limites.cs'], truncated: false });
+    expect(lf(own.message ?? '')).toBe('Sobe o limite noturno\n\nPedido do cliente.');
+    expect(own.diff).toContain('+decimal Noturno = 2000m;');
+    expect((await service.changeDiff!({ path: mine, commit: first })).files).toEqual(['Limites.cs']);
+
+    const remote = await service.changeDiff!({ path: mine, commit: theirs });
+    expect(remote.files).toEqual(['Pix.cs']);
+
+    const pr = await service.changeDiff!({ path: mine, source: 'feature/77', target: 'develop' });
+    expect(pr.files).toEqual(['Pix.cs']);
+    expect(pr.message).toBeUndefined();
+
+    await expect(service.changeDiff!({ path: mine, commit: '--output=x' })).rejects.toMatchObject({ kind: 'unexpected' });
+    await expect(service.changeDiff!({ path: mine, commit: 'deadbeefdeadbeef' })).rejects.toMatchObject({ kind: 'no-base' });
+    expect((await run(['rev-parse', '--abbrev-ref', 'HEAD'], mine)).stdout.trim()).toBe('main');
+  }, 30_000);
+});
+
 describe('os commits que uma Subida levou', () => {
   it('lê os commits do merge da Subida, com os arquivos, e o próprio commit de um squash', async () => {
     const git = findGit();

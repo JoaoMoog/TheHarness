@@ -335,6 +335,12 @@ export interface ReposService {
   openEditor?(paths: string[]): Promise<'vscode' | 'folder'>;
   reviewCheckout?(input: { path: string; source: string; target: string; signal?: AbortSignal; local?: boolean }): Promise<ReviewCheckout>;
   /**
+   * "Explica pra mim": o que um commit muda (`commit`), ou o que um pull
+   * request muda (`source` sobre `target`, como no servidor). Só lê: nenhuma
+   * pasta é criada e nada muda no clone além de buscar o que falta.
+   */
+  changeDiff?(input: { path: string; commit?: string; source?: string; target?: string; signal?: AbortSignal }): Promise<ChangeDiff>;
+  /**
    * Roda os testes do repositório no clone da pessoa, só com a branch da
    * tarefa aberta nele (é ali que as dependências estão). O comando é o da
    * pessoa (`command`) ou o que o repositório usa (npm test, dotnet test...).
@@ -474,6 +480,43 @@ export interface FailureInput {
   model: string;
 }
 
+/**
+ * "Explica pra mim": um commit, um pull request ou uma execução que falhou, para
+ * a IA dizer em linguagem simples o que mudou (ou aconteceu) e o impacto. Vai
+ * só o diff (ou o fim do log), sem segredos; a IA não usa ferramentas.
+ */
+export interface ExplainInput {
+  kind: 'commit' | 'pull-request' | 'failure';
+  /** O assunto do commit, o título do pull request ou o nome da pipeline. */
+  title: string;
+  /** O resto da mensagem do commit, ou a descrição do pull request. */
+  description?: string;
+  author?: string;
+  repository?: string;
+  /** Pull request: de qual branch para qual. Falha: a branch da execução em `source`. */
+  source?: string;
+  target?: string;
+  files: string[];
+  diff: string;
+  truncated: boolean;
+  /** Falha: o passo que quebrou e o fim do log dele. */
+  step?: string;
+  log?: string[];
+  /** A tarefa a que isso pertence, quando se sabe. */
+  task?: { title: string; summary: string };
+  model: string;
+}
+
+/** O que um commit, ou o que um pull request, muda: para a IA explicar. */
+export interface ChangeDiff {
+  /** A mensagem inteira do commit (só para commits). */
+  message?: string;
+  author?: string;
+  files: string[];
+  diff: string;
+  truncated: boolean;
+}
+
 /** O que vai para a IA escrever o título e a descrição do pull request de uma tarefa. */
 export interface PullRequestTextInput {
   task: { title: string; summary: string; acceptance: string[]; cardId?: number };
@@ -529,6 +572,8 @@ export interface AiService {
   interpretAnswer?(input: ConversationInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** Lê o fim do log de uma execução que falhou e diz, em palavras simples, o que quebrou. Sem ferramentas. */
   explainFailure?(input: FailureInput, signal: AbortSignal): Promise<OrganizeAnswer>;
+  /** "Explica pra mim": diz em linguagem simples o que um commit, pull request ou falha muda e o impacto. Sem ferramentas. */
+  explainChange?(input: ExplainInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** Escreve o título e a descrição do pull request de uma tarefa, a partir dela e do que muda. Sem ferramentas. */
   describePullRequest?(input: PullRequestTextInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** Escreve as notas de versão de uma Subida, para quem usa o sistema. Sem ferramentas: a resposta é só dado. */

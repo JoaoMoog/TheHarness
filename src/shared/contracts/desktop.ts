@@ -67,6 +67,7 @@ const LISTED_METHODS = [
   'validateWithAi',
   'startFix',
   'reviewWithAi',
+  'explain',
   'updateTaskBranch',
   'assessRisk',
   'openTaskInEditor',
