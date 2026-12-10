@@ -1,12 +1,13 @@
-import { Brain, FolderOpen, Pencil, Plus, RotateCcw, Search, Trash2, Undo2 } from 'lucide-react';
+import { Brain, FolderGit2, FolderOpen, Pencil, Plus, RefreshCw, RotateCcw, Search, Sparkles, Trash2, Undo2 } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import type { BrainEvent, BrainNote, NoteKind } from '@shared/domain/model';
+import type { BrainEvent, BrainNote, NoteKind, RepositoryDef, RepoStudy, SystemDef } from '@shared/domain/model';
 import { timeAgo } from '@shared/presentation/format/dates';
 import { meaningfulWords } from '@shared/domain/brain/brain';
 import { noteLabel } from '@shared/domain/brain/brain-search';
 import { taskRoute } from '@shared/contracts/routes';
 import { canUndo } from '@shared/domain/brain/brain-state';
+import { studyNotes } from '@shared/domain/brain/study';
 import { Button, CancelButton, Disclosure, EmptyNote, Field, Modal, Panel, Pill, ScreenHeader, Select, Tag, TextArea, TextInput, closeDialogThen } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
@@ -108,6 +109,102 @@ function NoteItem({ note }: { note: BrainNote }): ReactNode {
         </span>
       </div>
     </li>
+  );
+}
+
+/* ------------------------------------------- o que ele leu dos projetos */
+
+/** Em que pé está a leitura de um repositório, numa linha. */
+function studyLine(study: RepoStudy | undefined, repository: RepositoryDef, notes: number, now: Date): string {
+  if (!repository.localPath || study?.state === 'not-cloned') return t.brain.study.notCloned;
+  if (!study) return t.brain.study.waiting;
+  if (study.state === 'reading') return t.brain.study.reading;
+  if (study.state === 'failed') return t.brain.study.failed;
+  return t.brain.study.done(study.at ? timeAgo(study.at, now) : '', notes);
+}
+
+/**
+ * Os projetos escolhidos e o que o Cérebro já leu de cada repositório: ele lê
+ * sozinho, e lê de novo quando o código muda. "Ler de novo" existe só para
+ * quem não quer esperar.
+ */
+function StudyPanel(): ReactNode {
+  const { api, snapshot, now, notify } = useApp();
+  const titleId = useId();
+  const systems = snapshot.systems;
+
+  async function readAgain(repository?: RepositoryDef): Promise<void> {
+    notify(t.brain.study.started);
+    await api.studyBrain(repository?.id);
+  }
+
+  const repositoryRow = (system: SystemDef, repository: RepositoryDef): ReactNode => {
+    const study = snapshot.brainStudy?.find((each) => each.repositoryId === repository.id);
+    const notes = studyNotes(snapshot.brain, repository.id);
+    const reading = study?.state === 'reading';
+    return (
+      <li key={repository.id} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-5 py-3" data-study={study?.state ?? 'waiting'}>
+        <FolderGit2 aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        <div className="min-w-0 flex-1 basis-60">
+          <p className="truncate text-sm font-medium">{repository.name}</p>
+          <p className="text-caption text-muted-foreground" aria-live="polite">
+            {studyLine(study, repository, notes, now)}
+          </p>
+        </div>
+        {study?.state === 'done' ? (
+          system.aiAllowed && study.aiAt ? (
+            <Tag>
+              <Sparkles aria-hidden className="mr-1 inline size-3.5 align-[-2px]" />
+              {t.brain.study.withAi}
+            </Tag>
+          ) : !system.aiAllowed ? (
+            <span className="text-caption text-muted-foreground">{t.brain.study.withoutAi}</span>
+          ) : null
+        ) : null}
+        {repository.localPath ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={reading}
+            aria-label={t.brain.study.readAgainNamed(repository.name)}
+            icon={<RefreshCw aria-hidden className={reading ? 'size-4 animate-spin' : 'size-4'} />}
+            onClick={() => void readAgain(repository)}
+          >
+            {t.brain.study.readAgain}
+          </Button>
+        ) : null}
+      </li>
+    );
+  };
+
+  return (
+    <Panel aria-labelledby={titleId}>
+      <Heading id={titleId} title={t.brain.study.title} intro={t.brain.study.intro} />
+      {systems.length === 0 ? (
+        <div className="flex flex-wrap items-center gap-3 px-5 py-4">
+          <p className="min-w-0 flex-1 basis-72 text-sm text-muted-foreground">{t.brain.study.noProjects}</p>
+          <a href={hrefFor({ screen: 'connections' })} className="text-sm font-medium underline-offset-2 hover:underline">
+            {t.brain.study.goConnections}
+          </a>
+        </div>
+      ) : (
+        <div className="divide-y divide-border">
+          {systems.map((system) => {
+            const repositories = snapshot.repositories.filter((repository) => system.repositoryIds.includes(repository.id));
+            return (
+              <section key={system.id} aria-label={system.name}>
+                <h3 className="px-5 pt-3 text-caption font-medium tracking-wide text-muted-foreground uppercase">{system.name}</h3>
+                {repositories.length === 0 ? (
+                  <p className="px-5 pt-1 pb-3 text-sm text-muted-foreground">{t.brain.study.noRepositories}</p>
+                ) : (
+                  <ul className="divide-y divide-border">{repositories.map((repository) => repositoryRow(system, repository))}</ul>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      )}
+    </Panel>
   );
 }
 
@@ -364,12 +461,13 @@ export function BrainScreen(): ReactNode {
                 {t.brain.openFolder}
               </Button>
             ) : null}
-            <Button variant="primary" icon={<Plus aria-hidden className="size-4" />} onClick={() => open({ kind: 'teach' })}>
+            <Button variant="ghost" icon={<Plus aria-hidden className="size-4" />} onClick={() => open({ kind: 'teach' })}>
               {t.brain.teach}
             </Button>
           </>
         }
       />
+      <StudyPanel />
       <ReviewPanel />
       <LearnedPanel />
       <NotesPanel />

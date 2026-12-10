@@ -6,6 +6,7 @@ import type {
   FreezeWindow,
   WeekTime,
   Release,
+  RepoStudy,
   ReleaseConsent,
   AiUsage,
   AppProblem,
@@ -110,6 +111,8 @@ export interface PersistedState {
   releases?: Release[];
   /** Quem subiu o quê, quando e com qual aprovação. Ausente nos arquivos de antes da 0.14.0: refeito a partir das tarefas. */
   audit?: AuditEntry[];
+  /** A leitura automática de cada repositório pelo Cérebro: o commit lido e quando. */
+  brainStudy?: RepoStudy[];
   /** A tarefa de que a pessoa se afastou. */
   /**
    * Chaves que uma versão mais nova do app escreveu e que esta não conhece. Elas
@@ -870,6 +873,7 @@ const KNOWN_KEYS = new Set([
   'pipelines',
   'releases',
   'audit',
+  'brainStudy',
   // Da 0.7.0 à 0.8.0 ficava guardada uma tarefa que a pessoa pausou; não existe mais pausa: ela é lida e deixada de fora.
   'paused',
 ]);
@@ -922,6 +926,7 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     ),
     ...present('releases', nonEmpty(list(raw['releases']).flatMap(release))),
     ...present('audit', Array.isArray(raw['audit']) ? list(raw['audit']).flatMap(auditEntry) : undefined),
+    ...present('brainStudy', nonEmpty(list(raw['brainStudy']).flatMap(repoStudy))),
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
 }
@@ -955,6 +960,24 @@ function briefingKept(value: Briefing | undefined): Briefing | undefined {
   if (!value) return undefined;
   const kept = compact({ seenAt: value.seenAt, ai: value.ai?.status === 'done' ? value.ai : undefined });
   return kept.seenAt || kept.ai ? kept : undefined;
+}
+
+const STUDY_STATES = new Set(['done', 'reading', 'not-cloned', 'failed']);
+
+/** A leitura de um repositório, como foi gravada. Uma que estava "lendo" quando o app fechou é lida de novo. */
+function repoStudy(value: unknown): RepoStudy[] {
+  if (!isRecord(value) || typeof value['repositoryId'] !== 'string') return [];
+  const state = typeof value['state'] === 'string' && STUDY_STATES.has(value['state']) ? (value['state'] as RepoStudy['state']) : 'failed';
+  return [
+    compact<RepoStudy>({
+      repositoryId: value['repositoryId'],
+      state: state === 'reading' ? (optionalText(value['head']) ? 'done' : 'failed') : state,
+      head: optionalText(value['head']),
+      at: optionalText(value['at']),
+      aiAt: optionalText(value['aiAt']),
+      aiHead: optionalText(value['aiHead']),
+    }),
+  ];
 }
 
 const AUDIT_KINDS = new Set(['promotion', 'release', 'consent', 'client-validation']);
@@ -1060,6 +1083,7 @@ export function toSnapshot(
     // As notas em si não estão neste arquivo: quem as lê dos próprios arquivos as põe aqui (veja o motor).
     brain: state.oldBrain ?? [],
     brainLog: [],
+    ...present('brainStudy', state.brainStudy),
     problems,
     ...present('focus', state.focus),
     ...present('briefing', state.briefing),
@@ -1111,5 +1135,6 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     ...present('releases', nonEmpty((snapshot.releases ?? []).slice(0, 20))),
     // O histórico fica inteiro até o limite: os mais antigos saem primeiro.
     audit: (snapshot.audit ?? []).slice(0, AUDIT_KEEP),
+    ...present('brainStudy', nonEmpty((snapshot.brainStudy ?? []).map((study) => (study.state === 'reading' ? { ...study, state: study.head ? ('done' as const) : ('failed' as const) } : study)))),
   };
 }

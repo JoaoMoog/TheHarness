@@ -15,6 +15,7 @@ import { branchOf, gitDirOf, originOf } from '@shared/domain/delivery/git-files'
 import { parseNumstatLog } from '@shared/domain/delivery/diagnosis';
 import { trimDiff } from '@shared/domain/review/pr-review';
 import { countBugFixes, parseNumstat } from '@shared/domain/delivery/risk';
+import { codeFolders, nodeCommands, nodeRunner, pipelineFiles, readmeSummary, stacksOf, usualCommands } from '@shared/domain/brain/repo-facts';
 
 /**
  * Acha os clones neste computador: na pasta que a pessoa indicou em
@@ -776,6 +777,41 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       }
     },
 
+    async studyFacts({ path, signal }) {
+      const root = resolve(path);
+      // Só o topo do clone: os nomes, e o README, o package.json e a pasta de pipelines, se houver.
+      const entries = await readdir(root, { withFileTypes: true });
+      signal?.throwIfAborted();
+      const names = entries.map((entry) => entry.name);
+      const folders = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+      const read = async (name: string): Promise<string | undefined> => {
+        const info = await stat(join(root, name)).catch(() => null);
+        // Um arquivo grande demais não é um README nem um package.json de verdade.
+        if (!info?.isFile() || info.size > 256 * 1024) return undefined;
+        return readFile(join(root, name), 'utf8').catch(() => undefined);
+      };
+      const readmeName = names.find((name) => /^readme(\.md|\.markdown|\.txt)?$/i.test(name));
+      const readme = readmeName ? readmeSummary((await read(readmeName)) ?? '') : undefined;
+      const stacks = stacksOf(names);
+      const packageJson = stacks.includes('node') ? await read('package.json') : undefined;
+      const commands = packageJson ? nodeCommands(packageJson, nodeRunner(names)) : {};
+      const pipelinePaths = [...names];
+      for (const folder of folders.filter((name) => /^(\.azuredevops|\.pipelines|pipelines)$/i.test(name))) {
+        const inside = await readdir(join(root, folder)).catch(() => [] as string[]);
+        pipelinePaths.push(...inside.map((name) => `${folder}/${name}`));
+      }
+      const docker = names.find((name) => /^(dockerfile|docker-compose\.ya?ml|compose\.ya?ml)$/i.test(name));
+      return {
+        head: await headOf(root, options.git?.() ?? null, signal),
+        ...(readme ? { readme } : {}),
+        stacks,
+        folders: codeFolders(folders),
+        commands: Object.keys(commands).length > 0 ? commands : usualCommands(stacks, names),
+        pipelines: pipelineFiles(pipelinePaths),
+        ...(docker ? { docker } : {}),
+      };
+    },
+
     async pathExists(root, path) {
       // Só um caminho simples dentro do clone: nada que suba para fora dele, nada absoluto.
       if (!path || isAbsolute(path) || /^[a-z]:/i.test(path) || path.split(/[\\/]/).includes('..')) return false;
@@ -788,4 +824,29 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       );
     },
   };
+}
+
+/**
+ * O commit em que um clone está: pelo git, quando há um; senão, pelos arquivos
+ * dele (HEAD, a ref, o packed-refs). Sem nada disso, o que o HEAD diz: muda
+ * quando a branch muda, o que já basta para ler de novo.
+ */
+async function headOf(root: string, git: string | null, signal?: AbortSignal): Promise<string> {
+  if (git) {
+    const ran = await runGit(git, ['rev-parse', 'HEAD'], { cwd: root, signal, timeoutMs: 15_000 }).catch(() => null);
+    const sha = ran?.code === 0 ? ran.stdout.trim() : '';
+    if (/^[0-9a-f]{7,64}$/i.test(sha)) return sha;
+  }
+  let gitDir = join(root, '.git');
+  const dotGit = await readFile(gitDir, 'utf8').catch(() => null);
+  const pointed = dotGit === null ? undefined : gitDirOf(dotGit);
+  if (pointed) gitDir = resolve(root, pointed);
+  const head = (await readFile(join(gitDir, 'HEAD'), 'utf8').catch(() => '')).trim();
+  const branch = branchOf(head);
+  if (!branch) return head || 'sem-git';
+  const loose = (await readFile(join(gitDir, 'refs', 'heads', ...branch.split('/')), 'utf8').catch(() => '')).trim();
+  if (loose) return loose;
+  const packed = await readFile(join(gitDir, 'packed-refs'), 'utf8').catch(() => '');
+  const line = packed.split(/\r?\n/).find((entry) => entry.endsWith(` refs/heads/${branch}`));
+  return line?.split(' ')[0] ?? head;
 }

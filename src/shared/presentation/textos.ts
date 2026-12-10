@@ -2324,14 +2324,14 @@ export const t = {
   brain: {
     title: 'Cérebro',
     intro:
-      'O que a IA sabe sobre o seu trabalho. Ele aprende sozinho com as suas correções, com o código e com as mensagens, e só vai para a IA o que combina com o pedido.',
+      'O que a IA sabe sobre o seu trabalho. Ele se monta sozinho a partir dos projetos que você escolheu, continua aprendendo com as suas correções e mensagens, e só vai para a IA o que combina com o pedido.',
     keptHere: 'Fica só neste computador, numa pasta que você pode abrir.',
     openFolder: 'Abrir pasta do Cérebro',
     search: 'Buscar nas notas',
     allSystems: 'Todos os sistemas',
     everySystem: 'Vale para todos',
     empty:
-      'Nada aqui ainda. O Cérebro aprende sozinho quando você corrige a IA, quando troca o sistema de uma tarefa e quando a IA lê o código. Você também pode ensinar algo novo.',
+      'Nada aqui ainda. Assim que os repositórios dos projetos escolhidos estiverem neste computador, o Cérebro lê cada um sozinho.',
     emptyResting: 'Nenhuma nota arquivada.',
     inUse: 'Em uso',
     resting: 'Arquivadas',
@@ -2391,6 +2391,34 @@ export const t = {
     said: (text: string) => `A IA tinha dito: “${text}”`,
     uses: (count: number) => (count === 0 ? 'Ainda não usada' : plural(count, 'Usada 1 vez', `Usada ${count} vezes`)),
     count: (count: number) => plural(count, '1 nota', `${count} notas`),
+    /** A leitura automática dos repositórios dos projetos escolhidos: as notas que ela escreve, e o painel dela. */
+    study: {
+      readme: (repository: string, readme: string) => `${repository}: ${readme}`,
+      stack: (repository: string, stacks: string) => `O ${repository} é um projeto ${stacks}.`,
+      folders: (repository: string, folders: string) => `No ${repository}, o código fica organizado nas pastas ${folders}.`,
+      test: (repository: string, command: string) => `Para rodar os testes do ${repository}, use ${command}.`,
+      build: (repository: string, command: string) => `Para compilar o ${repository}, use ${command}.`,
+      start: (repository: string, command: string) => `Para rodar o ${repository} na sua máquina, use ${command}.`,
+      pipeline: (repository: string, files: string) => `O ${repository} sobe para os ambientes pela pipeline definida em ${files}.`,
+      docker: (repository: string, file: string) => `O ${repository} roda em contêiner, montado pelo ${file}.`,
+      branches: (repository: string, base: string, dev: string, hml: string, prod: string) =>
+        `No ${repository}, as tarefas saem da branch ${base}; a de desenvolvimento é ${dev}, a de homologação é ${hml} e a de produção é ${prod}.`,
+      title: 'O que já li dos seus projetos',
+      intro: 'O Cérebro lê sozinho cada repositório dos projetos que você escolheu, e lê de novo quando o código muda. Você não precisa ensinar nada.',
+      done: (when: string, notes: number) => `Lido ${when} · ${plural(notes, '1 nota', `${notes} notas`)}`,
+      reading: 'Lendo agora…',
+      waiting: 'Na fila para ler.',
+      notCloned: 'Ainda não está neste computador: leio assim que for clonado.',
+      failed: 'Não consegui abrir a pasta do clone. Tento de novo sozinho.',
+      withAi: 'A IA também leu o código',
+      withoutAi: 'Só a estrutura: a IA não pode ler o código deste sistema',
+      readAgain: 'Ler de novo',
+      readAgainNamed: (repository: string) => `Ler de novo: ${repository}`,
+      started: 'Lendo os projetos de novo.',
+      noProjects: 'Nenhum projeto escolhido ainda. Conecte o Azure DevOps e escolha os projetos: o Cérebro se monta sozinho a partir deles.',
+      goConnections: 'Abrir Conexões',
+      noRepositories: 'Este sistema ainda não tem repositório.',
+    },
     /** O que cada nota diz, por tipo. */
     kinds: {
       where: 'Onde fica',
@@ -2449,6 +2477,7 @@ export const t = {
       promoted: 'Foi usada 3 vezes sem nenhum "Não é isso": a confiança subiu para média.',
       archived: (days: number) => `Ninguém usou nem confirmou em ${days} dias: foi para as arquivadas.`,
       sameAs: 'Dizia o mesmo que outra nota: ficou uma só.',
+      studyGone: (repository: string) => `O código do ${repository} mudou e isto não vale mais: foi para as arquivadas.`,
       ai: {
         same: 'A IA local viu que esta nota dizia o mesmo que outra: ficou só a outra.',
         contradicts: 'A IA local viu que esta nota discorda de outra: ficou para você conferir.',
@@ -2475,6 +2504,7 @@ export const t = {
       file: 'você escreveu',
       code: 'a IA viu no código',
       conversation: 'você disse num check-in',
+      study: 'lido do projeto',
       said: (by?: string) => (by ? `dito por ${by}` : 'dito numa mensagem'),
       saidUnconfirmed: (by?: string) => (by ? `dito por ${by}, não confirmado` : 'dito numa mensagem, não confirmado'),
     },
@@ -2493,6 +2523,8 @@ export const t = {
       code: 'a IA lendo o código',
       message: (by?: string) => (by ? `a mensagem de ${by}` : 'uma mensagem'),
       conversation: 'o check-in',
+      study: 'a leitura do projeto',
+      studyAi: 'a IA lendo o projeto',
     },
   },
 

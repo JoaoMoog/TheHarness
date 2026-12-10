@@ -51,6 +51,7 @@ const SOURCE_WORDS: Readonly<Record<NoteSourceKind, string>> = {
   code: 'codigo',
   message: 'mensagem',
   conversation: 'conversa',
+  study: 'leitura-do-projeto',
 };
 
 const TRUST_WORDS: Readonly<Record<NoteTrust, string>> = { high: 'alta', medium: 'media', low: 'baixa' };
@@ -76,6 +77,7 @@ const KEY = {
   task: 'tarefa',
   finding: 'achado',
   said: 'a-ia-tinha-dito',
+  readByAi: 'lida-pela-ia',
   trust: 'confianca',
   status: 'estado',
   review: 'conferir',
@@ -143,6 +145,7 @@ export function noteToFile(note: BrainNoteFile): string {
   put(KEY.task, note.source.taskId);
   put(KEY.finding, note.source.findingId);
   put(KEY.said, note.source.said);
+  put(KEY.readByAi, note.source.ai ? 'sim' : undefined);
   put(KEY.trust, TRUST_WORDS[note.trust]);
   put(KEY.status, STATUS_WORDS[note.status]);
   if (note.review) {
@@ -307,6 +310,7 @@ export function noteFromFile(contents: string, fileName: string, fileTime: strin
   if (taskId) source.taskId = taskId;
   if (findingId) source.findingId = findingId;
   if (said) source.said = said;
+  if (sourceKind === 'study' && one(KEY.readByAi)) source.ai = true;
 
   let status = readStatus(one(KEY.status)) ?? 'active';
   let review: NoteReview | undefined;

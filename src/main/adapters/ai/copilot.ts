@@ -5,7 +5,8 @@ import { ConnectError, PrevalidationError, isAbort } from '@shared/application/p
 import type { AiService, AiSignIn, PrevalidationInput, StepReporter } from '@shared/application/ports';
 import { readFixAnswer, readReproduceAnswer } from '@shared/domain/ai/agents';
 import { readPrevalidationAnswer } from '@shared/domain/ai/prevalidation';
-import { FIX_SCHEMA, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, testPlanPrompt } from './agent-prompts';
+import { FIX_SCHEMA, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, STUDY_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, studyPrompt, testPlanPrompt } from './agent-prompts';
+import { readStudyAnswer } from '@shared/domain/brain/study';
 import { readTestPlanAnswer } from '@shared/domain/ai/test-plan';
 import { readReviewAnswer } from '@shared/domain/review/pr-review';
 import { WRITE_TOOLS, createCodeTools } from './code-tools';
@@ -728,6 +729,22 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
       const names = input.repositories.map((repository) => repository.name);
       const ran = await codeSession(
         { input, prompt: reproducePrompt(input), schema: REPRODUCE_SCHEMA, read: (text) => readReproduceAnswer(text, names), what: 'reproduced a task' },
+        progress,
+        signal,
+      );
+      return { ...ran.answer, credits: ran.credits, model: ran.model };
+    },
+
+    async studyRepository(input, progress, signal) {
+      const name = input.repository.name;
+      const ran = await codeSession(
+        {
+          input: { repositories: [input.repository], model: input.model, maxCredits: input.maxCredits },
+          prompt: studyPrompt(input),
+          schema: STUDY_SCHEMA,
+          read: (text) => readStudyAnswer(text, name),
+          what: 'studied a repository',
+        },
         progress,
         signal,
       );

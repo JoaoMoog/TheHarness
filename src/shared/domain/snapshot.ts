@@ -17,6 +17,7 @@ import type {
   Pipeline,
   PipelineRun,
   Release,
+  RepoStudy,
   RepositoryDef,
   ReviewRequest,
   Settings,
@@ -61,6 +62,8 @@ export interface Snapshot {
   brain: BrainNote[];
   /** O que mudou no segundo cérebro nos últimos dias, os mais novos primeiro: o que ele aprendeu e como desfazer. */
   brainLog: BrainEvent[];
+  /** A leitura automática de cada repositório dos projetos escolhidos: quando foi lido, e qual commit. */
+  brainStudy?: RepoStudy[];
   /** Em geral, vazio. O que estiver aqui aparece até ser resolvido. */
   problems: AppProblem[];
   /** O que o app consegue fazer agora; veja `domain/connections/features`. */
