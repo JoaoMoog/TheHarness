@@ -14,6 +14,7 @@ import { suggestTitle } from '@shared/domain/tasks/request';
 import { nextAction, routeOptionsOf } from '@shared/domain/tasks/route';
 import type { NextAction } from '@shared/domain/tasks/route';
 import { CardBlock } from '@/components/card-block';
+import { AutopilotTaskPanels } from '@/components/autopilot-task';
 import { SOURCE_ICON } from '@/components/capture';
 import { RouteLine } from '@/components/journey';
 import { TaskPendingList } from '@/components/pending';
@@ -450,7 +451,10 @@ function WhereIStopped({ task }: { task: Task }): ReactNode {
         {task.stoppedAt ? (
           <>
             <p className="mt-1 text-[1.0625rem] leading-snug whitespace-pre-line">“{task.stoppedAt.note}”</p>
-            <p className="mt-1 text-caption text-muted-foreground">{timeAgo(task.stoppedAt.at, now)}</p>
+            <p className="mt-1 text-caption text-muted-foreground">
+              {timeAgo(task.stoppedAt.at, now)}
+              {task.stoppedAt.by === 'ai' ? ` · ${t.autopilot.stoppedNote.byAi}` : ''}
+            </p>
           </>
         ) : (
           <p className="mt-1 text-muted-foreground">{s.none}</p>
@@ -852,6 +856,7 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
       {features.prevalidate ? <PrevalidationPanel task={task} /> : null}
       {features.prevalidate ? <TaskAgentsPanel task={task} /> : null}
       {features.promote ? <PrReviewPanel task={task} /> : null}
+      <AutopilotTaskPanels task={task} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-6">
           <Pending task={task} />

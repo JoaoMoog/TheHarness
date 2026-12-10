@@ -15,6 +15,7 @@ import { ReleaseDiagnosisView } from '@/components/release-diagnosis';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ReleaseHealthView } from '@/components/release-health';
 import { Explain } from '@/components/explain';
+import { ReleasePlanPanel } from '@/components/release-plan';
 import type { Tone } from '@/components/kit';
 import { useApp, useSystemFilter } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
@@ -499,6 +500,7 @@ export function PromotionsScreen(): ReactNode {
     <>
       <ScreenHeader title={t.promotions.title} intro={t.promotions.intro} />
       <Agenda />
+      {features.release ? <ReleasePlanPanel /> : null}
       {features.release ? <ReleaseCandidates /> : null}
       {features.release ? <Releases /> : null}
       <Board />

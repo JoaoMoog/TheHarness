@@ -13,6 +13,7 @@ import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
 import { Progress } from '@/components/ui/progress';
 import { CostOverviewPanel } from '@/components/task-cost';
+import { AutopilotPanel } from '@/components/autopilot-panel';
 
 /** Os agentes, na ordem em que trabalham numa tarefa, e o recurso de que cada um depende. */
 const AGENTS: ReadonlyArray<{ id: AgentId; icon: LucideIcon; feature: FeatureId }> = [
@@ -114,6 +115,7 @@ export function AgentsScreen(): ReactNode {
     <>
       <ScreenHeader title={t.agents.title} intro={t.agents.intro} />
       <Usage />
+      <AutopilotPanel />
       <CostOverviewPanel />
       <Team />
       <Activity />

@@ -18,7 +18,7 @@ export type Overlay =
   | { kind: 'start'; taskId: string }
   | { kind: 'promote'; taskId: string; environment: EnvironmentId }
   | { kind: 'consent'; taskId: string }
-  | { kind: 'release'; taskIds: string[] }
+  | { kind: 'release'; taskIds: string[]; scheduledFor?: string }
   | { kind: 'reschedule-release'; releaseId: string }
   | { kind: 'run'; pipelineId: string; taskId?: string; environment?: EnvironmentId }
   | { kind: 'paste-variables' }
