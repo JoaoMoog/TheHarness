@@ -68,7 +68,12 @@ export function readFixAnswer(raw: unknown): Omit<FixAnswer, 'credits' | 'model'
   if (!isRecord(answer)) return null;
   const summary = said(answer['summary'], MAX_TEXT);
   if (!summary) return null;
-  return { summary, check: lines(answer['check']) };
+  const replies = (Array.isArray(answer['replies']) ? answer['replies'] : []).flatMap((entry): NonNullable<FixAnswer['replies']> => {
+    if (!isRecord(entry) || typeof entry['key'] !== 'string') return [];
+    const reply = said(entry['reply'], MAX_TEXT);
+    return reply ? [{ key: entry['key'].slice(0, 200), reply, changed: entry['changed'] === true }] : [];
+  });
+  return { summary, check: lines(answer['check']), ...(replies.length > 0 ? { replies: replies.slice(0, 50) } : {}) };
 }
 
 /** O que os agentes fizeram nas tarefas, do mais novo para o mais antigo, junto com o que já estava anotado. */
@@ -154,6 +159,8 @@ export interface FixAnswer {
   summary: string;
   /** O que a pessoa deve conferir antes de aprovar. */
   check: string[];
+  /** Respondendo a uma revisão: o que dizer em cada conversa (pela chave dela) e se o código mudou por causa dela. */
+  replies?: Array<{ key: string; reply: string; changed: boolean }>;
   credits: number;
   model: string;
 }

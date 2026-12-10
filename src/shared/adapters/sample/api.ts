@@ -10,6 +10,7 @@ import { riskActions } from '../../application/delivery/risk';
 import { startActions } from '../../application/tasks/start';
 import { codeReviewActions } from '../../application/review/code-review';
 import { agentActions } from '../../application/ai/agents';
+import { autopilotActions } from '../../application/ai/autopilot';
 import { promotionActions } from '../../application/delivery/promotion';
 import { releaseActions } from '../../application/delivery/release';
 import { RELEASE_ACTIVE } from '../../domain/delivery/release';
@@ -156,6 +157,8 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
   const start = startActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const codeReview = codeReviewActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const release = releaseActions({ read: () => snapshot, write: (next) => update(next), context, services, refreshRun });
+  // Os agentes automáticos: os botões deles ("Usar a resolução da IA", "Responder no card") rodam o código do app.
+  const autopilot = autopilotActions({ read: () => snapshot, write: (next) => update(next), context, services, agents, drift, freshness, sendToCards });
   let pumping = false;
   /** Confere as Subidas em andamento até todas pararem num lugar (no ar, falha, conflito ou agendada). */
   async function pumpReleases(): Promise<void> {
@@ -511,6 +514,9 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
       return sent;
     },
     stopAgentWork: agents.stopAgentWork,
+    cardMessageAction: autopilot.cardMessageAction,
+    useBranchResolution: autopilot.useBranchResolution,
+    sendReviewReplies: autopilot.sendReviewReplies,
 
     refreshCards: () => cards.refreshCards().finally(sendToCards),
     linkCard: cards.linkCard,

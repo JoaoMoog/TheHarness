@@ -161,10 +161,11 @@ function WhenField({ id, value, onChange, now }: { id: string; value: string; on
   );
 }
 
-export function ReleaseDialog({ taskIds }: { taskIds: string[] }): ReactNode {
+export function ReleaseDialog({ taskIds, scheduledFor: suggested }: { taskIds: string[]; scheduledFor?: string }): ReactNode {
   const { api, snapshot, now, close, notify } = useApp();
-  const [when, setWhen] = useState<When>('now');
-  const [dateTime, setDateTime] = useState(() => tonight(now));
+  // A Subida sugerida já vem com a hora escolhida pelo app; a pessoa pode mudar.
+  const [when, setWhen] = useState<When>(suggested ? 'later' : 'now');
+  const [dateTime, setDateTime] = useState(() => (suggested ? isoToZoned(suggested) : tonight(now)));
   const [busy, setBusy] = useState(false);
   const d = t.release.dialog;
   const tasks = taskIds.flatMap((id) => snapshot.tasks.filter((task) => task.id === id));

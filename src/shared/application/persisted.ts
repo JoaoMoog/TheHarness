@@ -57,6 +57,7 @@ import { TASK_STAGE_ORDER } from '../domain/model';
 import { AI_SPEND_KINDS } from '../domain/tasks/cost';
 import type { TaskSpend } from '../domain/tasks/cost';
 import type { Briefing } from '../domain/tasks/news';
+import { readAutoModes } from '../domain/ai/autopilot';
 
 /**
  * O que o app guarda de um dia para o outro: só o que a pessoa fez. Todo o
@@ -159,6 +160,7 @@ export const DEFAULT_SETTINGS: Settings = {
   conversation: { readAloud: true, sendAlone: true },
   releaseFreeze: { weekdays: [], monthEndDays: 0, dates: [], windows: [], periods: [] },
   releaseScheduler: { enabled: true, project: '', pool: '', mergeWaitMinutes: 60 },
+  agents: {},
 };
 
 export function emptyState(): PersistedState {
@@ -637,6 +639,7 @@ function task(entry: unknown): Task[] {
               at: text(stopped['at'], new Date(0).toISOString()),
               // Dito numa Conversa que o app fechou no meio: chega ao card quando o app abrir de novo.
               ...(stopped['cardHeld'] === true ? { cardHeld: true as const } : {}),
+              ...(stopped['by'] === 'ai' ? { by: 'ai' as const } : {}),
             }
           : undefined,
       lastActivityAt: text(entry['lastActivityAt'], new Date(0).toISOString()),
@@ -659,8 +662,19 @@ function task(entry: unknown): Task[] {
       consent: consent(entry['consent']),
       aiSpend: aiSpend(entry['aiSpend']),
       cardChange: cardChange(entry['cardChange']),
+      autopilot: isRecord(known.autopilot) ? known.autopilot : undefined,
+      prReplies: prReplies(entry['prReplies']),
+      cardMessages: isRecord(known.cardMessages) && Array.isArray(known.cardMessages.items) ? known.cardMessages : undefined,
     } satisfies Task),
   ];
+}
+
+/** A resposta à revisão: uma que ficou "rodando" foi interrompida quando o app fechou, e o que já foi tratado fica. */
+function prReplies(value: unknown): Task['prReplies'] {
+  if (!isRecord(value) || !Array.isArray(value['replies'])) return undefined;
+  const known = value as unknown as NonNullable<Task['prReplies']>;
+  const handled = isRecord(value['handled']) ? (value['handled'] as Record<string, number>) : {};
+  return known.status === 'running' ? { ...known, handled, status: 'failed', progress: undefined, problem: 'interrupted' } : { ...known, handled };
 }
 
 /** O que o card dizia antes de mudar no Azure. Uma explicação da IA que ficou "rodando" foi interrompida: sai. */
@@ -755,6 +769,7 @@ function settings(value: unknown): Settings {
     conversation: conversationSettings(value['conversation']),
     releaseFreeze: releaseFreeze(value['releaseFreeze']),
     releaseScheduler: releaseScheduler(value['releaseScheduler']),
+    agents: readAutoModes(value['agents']),
   };
 }
 

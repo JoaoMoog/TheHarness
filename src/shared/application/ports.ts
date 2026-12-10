@@ -152,6 +152,21 @@ export interface CardNow {
 export interface CardComment {
   id: number;
   text: string;
+  /** Quem escreveu, como o Azure mostra o nome. */
+  by?: string;
+  at?: string;
+  /** Escrito pela própria pessoa que está conectada. */
+  mine?: boolean;
+}
+
+/** Uma conversa num pull request, com os comentários dela, os mais antigos primeiro. */
+export interface PullRequestConversation {
+  id: number;
+  /** "active", "fixed", "closed"… como o Azure diz. */
+  status: string;
+  path?: string;
+  line?: number;
+  comments: Array<{ id: number; by: string; text: string; at: string; mine: boolean; system: boolean }>;
 }
 
 
@@ -211,8 +226,10 @@ export interface AzureService {
     org: string,
     project: string,
     repository: string,
-    input: { source: string; target: string; title: string; description: string; workItemId?: number; workItemIds?: number[]; autoComplete?: boolean; reviewers?: string[] },
+    input: { source: string; target: string; title: string; description: string; workItemId?: number; workItemIds?: number[]; autoComplete?: boolean; reviewers?: string[]; draft?: boolean },
   ): Promise<{ id: number; url: string }>;
+  /** As conversas de um pull request, com quem escreveu cada comentário. Só leitura. */
+  pullRequestThreads?(org: string, project: string, repository: string, pullRequestId: number): Promise<PullRequestConversation[]>;
   /**
    * Quem costuma revisar neste repositório: os revisores (pessoas, não grupos)
    * dos últimos pull requests juntados, os mais frequentes primeiro, sem a
@@ -256,7 +273,7 @@ export interface AzureService {
     project: string,
     repository: string,
     pullRequestId: number,
-    input: { text: string; status: 'active' | 'closed' | 'wontFix'; threadId?: number },
+    input: { text: string; status: 'active' | 'closed' | 'wontFix' | 'fixed'; threadId?: number },
   ): Promise<number>;
   /** As pipelines de um projeto e o repositório de cada uma. */
   pipelines?(org: string, project: string, signal?: AbortSignal): Promise<AzurePipeline[]>;
@@ -387,6 +404,30 @@ export interface ReposService {
    */
   updateBranch?(input: { path: string; branch: string; base: string; signal?: AbortSignal }): Promise<{ result: 'merged' | 'up-to-date' | 'conflict' | 'dirty'; conflicts: string[] }>;
   /**
+   * Começa, numa pasta à parte (a branch como está neste computador, solta),
+   * a junção da base que dá conflito, e para ali: os arquivos ficam com as
+   * marcas de conflito para a IA resolver. O clone da pessoa fica como está.
+   */
+  startMerge?(input: { path: string; branch: string; base: string; signal?: AbortSignal }): Promise<{ worktree: string; conflicts: string[] }>;
+  /** Termina a junção começada por `startMerge`: grava o commit. Recusa quando ainda há marcas de conflito, e diz em quais arquivos. */
+  finishMerge?(input: { worktree: string; message: string; signal?: AbortSignal }): Promise<{ commit?: string; unresolved: string[] }>;
+  /**
+   * Leva a branch da tarefa até `commit` (que tem a branch como antepassada),
+   * só neste computador: `moved` quando a branch andou nesse meio-tempo,
+   * `dirty` quando ela está aberta com arquivos mudados.
+   */
+  applyCommit?(input: { path: string; branch: string; commit: string; signal?: AbortSignal }): Promise<'applied' | 'moved' | 'dirty'>;
+  /** Uma pasta à parte na branch como está no servidor, solta, para ajustar e enviar de volta para ela (`publishFix`). */
+  prepareOnBranch?(input: { path: string; branch: string; signal?: AbortSignal }): Promise<{ worktree: string }>;
+  /**
+   * O que está mudado e ainda sem commit na branch aberta: os arquivos e o diff
+   * (cortado). Com `base`, tudo o que a branch muda desde que saiu dela,
+   * gravado ou não. Vazio quando não há o que mostrar.
+   */
+  workingChanges?(input: { path: string; branch: string; base?: string; signal?: AbortSignal }): Promise<{ files: string[]; diff: string }>;
+  /** Grava tudo o que está mudado na branch aberta, com a mensagem. Não faz nada quando ela não está aberta. */
+  commitAll?(input: { path: string; branch: string; message: string; signal?: AbortSignal }): Promise<{ committed: number }>;
+  /**
    * Compara as branches dos ambientes como estão no servidor: os commits que
    * estão num ambiente mais adiante e cuja mudança falta num de antes (um
    * cherry-pick com outro hash conta como presente). Não muda nada.
@@ -499,7 +540,44 @@ export interface FixInput extends Omit<PrevalidationInput, 'remember' | 'similar
   reproduction?: { verdict: string; explanation: string; where: Array<{ repository?: string; path?: string; text: string }> };
   /** A pipeline da tarefa quebrou: o passo, o que a IA entendeu e o fim do log. A correção começa por aí. */
   buildFailure?: { pipeline: string; step?: string; summary?: string; log: string[] };
+  /**
+   * Os comentários novos dos revisores no pull request: a IA ajusta o código
+   * (cada pasta já está na branch do pull request) e diz o que responder em
+   * cada conversa, pela chave dela.
+   */
+  reviewComments?: Array<{ key: string; repository: string; author: string; text: string; path?: string; line?: number; earlier?: string[] }>;
+  /** A junção da dev na branch da tarefa parou em conflito: a IA resolve os arquivos, mantendo as duas mudanças. */
+  conflicts?: { base: string; files: string[] };
 }
+
+/**
+ * Um pedido curto à IA, sem ferramentas: a resposta é só dado. Cada tipo tem
+ * as regras e o formato de resposta dele (`domain/ai/assist`).
+ */
+export type AssistInput =
+  | {
+      kind: 'card-messages';
+      task: { title: string; summary: string; acceptance: string[] };
+      /** As dúvidas que a pré-validação levantou (e talvez já perguntou a quem pediu). */
+      questions: string[];
+      messages: Array<{ id: number; by: string; at: string; text: string }>;
+      model: string;
+    }
+  | {
+      kind: 'stopped-note';
+      task: { title: string; summary: string };
+      /** O que a branch da tarefa muda (os arquivos e o diff, cortado). */
+      files: string[];
+      diff: string;
+      model: string;
+    }
+  | {
+      kind: 'commit-message';
+      task: { title: string; cardId?: number };
+      files: string[];
+      diff: string;
+      model: string;
+    };
 
 /** "Por que o build quebrou": só o fim do log do passo que falhou, sem segredos, e o que a tarefa pede. Nenhum código vai junto. */
 export interface FailureInput {
@@ -635,6 +713,8 @@ export interface AiService {
   describePullRequest?(input: PullRequestTextInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** Escreve as notas de versão de uma Subida, para quem usa o sistema. Sem ferramentas: a resposta é só dado. */
   writeReleaseNotes?(input: ReleaseNotesInput, signal: AbortSignal): Promise<OrganizeAnswer>;
+  /** Os pedidos curtos dos agentes automáticos (comentários do card, "onde parei", mensagem de commit). Sem ferramentas. */
+  assist?(input: AssistInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** "Validar com IA": segue o cenário da tarefa pelo código, só lendo, e diz se ele acontece. */
   reproduce?(input: ReproduceInput, progress: (text: string) => void, signal: AbortSignal): Promise<ReproduceAnswer>;
   /** "Roteiro de teste": lê a tarefa e o código, só lendo, e escreve os testes manuais para quem não é técnico. */

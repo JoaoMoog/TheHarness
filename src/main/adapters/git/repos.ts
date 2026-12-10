@@ -451,6 +451,123 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       }
     },
 
+    async startMerge({ path, branch, base, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (cwd: string, args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd, signal, config, timeoutMs: 5 * 60_000 });
+      const fetched = await inRepo(path, ['fetch', '--quiet', 'origin', `+refs/heads/${base}:refs/remotes/origin/${base}`], await remoteConfig(signal));
+      if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+      // A branch como está neste computador, numa pasta à parte e solta: o clone da pessoa não muda.
+      const folder = join(options.worktrees ?? join(home, '.mharness', 'worktrees'), `${basename(path)}-conflito-${branch.replace(/[^\w.-]+/g, '-')}`);
+      if (await stat(folder).then(() => true, () => false)) await inRepo(path, ['worktree', 'remove', '--force', folder]);
+      await inRepo(path, ['worktree', 'prune']);
+      await mkdir(join(folder, '..'), { recursive: true });
+      const added = await inRepo(path, ['worktree', 'add', '--quiet', '--detach', folder, `refs/heads/${branch}`]);
+      if (added.code !== 0) throw new FixError('unexpected', added.stderr.trim().slice(0, 300));
+      const named = (await inRepo(folder, ['config', 'user.email'])).stdout.trim();
+      const identity: Record<string, string> = named ? {} : { 'user.name': 'mharness', 'user.email': 'mharness@localhost' };
+      const merged = await inRepo(folder, ['merge', '--no-commit', '--no-ff', '--no-verify', `origin/${base}`], identity);
+      const listed = await inRepo(folder, ['diff', '--name-only', '--diff-filter=U']);
+      const conflicts = listed.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      if (merged.code !== 0 && conflicts.length === 0) throw new FixError('unexpected', merged.stderr.trim().slice(0, 300));
+      return { worktree: folder, conflicts };
+    },
+
+    async finishMerge({ worktree, message, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const run = async (args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd: worktree, signal, config, timeoutMs: 5 * 60_000 });
+      // Uma marca de conflito que ficou para trás nunca vira commit.
+      const marked = await run(['grep', '-l', '-E', '^(<<<<<<<|>>>>>>>)( |$)', '--', '.']);
+      const unresolved = marked.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      if (unresolved.length > 0) return { unresolved };
+      const added = await run(['add', '-A']);
+      if (added.code !== 0) throw new FixError('unexpected', added.stderr.trim().slice(0, 300));
+      const named = (await run(['config', 'user.email'])).stdout.trim();
+      const identity: Record<string, string> = named ? {} : { 'user.name': 'mharness', 'user.email': 'mharness@localhost' };
+      const committed = await run(['commit', '--quiet', '--no-verify', '-m', message], identity);
+      if (committed.code !== 0) throw new FixError('unexpected', committed.stderr.trim().slice(0, 300));
+      const head = (await run(['rev-parse', 'HEAD'])).stdout.trim();
+      return { commit: head, unresolved: [] };
+    },
+
+    async applyCommit({ path, branch, commit, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (args: string[]) => runGit(git, args, { cwd: path, signal, timeoutMs: 5 * 60_000 });
+      if (!/^[0-9a-f]{7,64}$/i.test(commit)) throw new FixError('unexpected', 'not a commit id');
+      // Só anda para a frente: a branch precisa estar dentro do commit, senão alguém mexeu nela depois.
+      if ((await inRepo(['merge-base', '--is-ancestor', `refs/heads/${branch}`, commit])).code !== 0) return 'moved';
+      const open = (await inRepo(['symbolic-ref', '--quiet', '--short', 'HEAD'])).stdout.trim() === branch;
+      if (open) {
+        if ((await inRepo(['status', '--porcelain', '--untracked-files=no'])).stdout.trim()) return 'dirty';
+        const moved = await inRepo(['merge', '--ff-only', '--quiet', commit]);
+        if (moved.code !== 0) throw new FixError('unexpected', moved.stderr.trim().slice(0, 300));
+        return 'applied';
+      }
+      const updated = await inRepo(['update-ref', `refs/heads/${branch}`, commit]);
+      if (updated.code !== 0) throw new FixError('unexpected', updated.stderr.trim().slice(0, 300));
+      return 'applied';
+    },
+
+    async prepareOnBranch({ path, branch, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd: path, signal, config, timeoutMs: 10 * 60_000 });
+      const fetched = await inRepo(['fetch', '--quiet', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`], await remoteConfig(signal));
+      if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+      // Sempre do zero, a partir do servidor: o que os revisores viram é o que é ajustado.
+      const folder = join(options.worktrees ?? join(home, '.mharness', 'worktrees'), `${basename(path)}-revisao-${branch.replace(/[^\w.-]+/g, '-')}-ajuste`);
+      if (await stat(folder).then(() => true, () => false)) await inRepo(['worktree', 'remove', '--force', folder]);
+      await inRepo(['worktree', 'prune']);
+      await mkdir(join(folder, '..'), { recursive: true });
+      const added = await inRepo(['worktree', 'add', '--quiet', '--detach', folder, `origin/${branch}`]);
+      if (added.code !== 0) throw new FixError('unexpected', added.stderr.trim().slice(0, 300));
+      return { worktree: folder };
+    },
+
+    async workingChanges({ path, branch, base, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (args: string[]) => runGit(git, args, { cwd: path, signal, timeoutMs: 60_000 });
+      const lines = (text: string): string[] => text.split(/\r?\n/).map((line) => line.trimEnd()).filter((line) => line.trim());
+      const open = (await inRepo(['symbolic-ref', '--quiet', '--short', 'HEAD'])).stdout.trim() === branch;
+      if (!base) {
+        if (!open) return { files: [], diff: '' };
+        const files = lines((await inRepo(['status', '--porcelain', '--untracked-files=normal'])).stdout).map((line) => line.slice(3).trim());
+        if (files.length === 0) return { files, diff: '' };
+        return { files, diff: trimDiff((await inRepo(['diff', 'HEAD', '--no-color', '--no-ext-diff', '-U3'])).stdout, EXPLAIN_DIFF_CHARS).diff };
+      }
+      // Desde onde a branch saiu da base (como este computador a conhece), com o que ainda não tem commit.
+      if ((await inRepo(['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`])).code !== 0) return { files: [], diff: '' };
+      const baseRef = (await inRepo(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${base}`])).code === 0 ? `origin/${base}` : base;
+      const fork = (await inRepo(['merge-base', baseRef, `refs/heads/${branch}`])).stdout.trim();
+      if (!fork) return { files: [], diff: '' };
+      const range = open ? [fork] : [fork, `refs/heads/${branch}`];
+      const files = lines((await inRepo(['diff', '--name-only', '--no-renames', ...range])).stdout);
+      if (files.length === 0) return { files, diff: '' };
+      return { files, diff: trimDiff((await inRepo(['diff', '--no-color', '--no-ext-diff', '-U3', ...range])).stdout, EXPLAIN_DIFF_CHARS).diff };
+    },
+
+    async commitAll({ path, branch, message, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd: path, signal, config, timeoutMs: 5 * 60_000 });
+      const open = (await inRepo(['symbolic-ref', '--quiet', '--short', 'HEAD'])).stdout.trim() === branch;
+      if (!open) return { committed: 0 };
+      const added = await inRepo(['add', '-A']);
+      if (added.code !== 0) throw new FixError('unexpected', added.stderr.trim().slice(0, 300));
+      const listed = await inRepo(['diff', '--cached', '--name-only']);
+      const committed = listed.stdout.split(/\r?\n/).filter((line) => line.trim()).length;
+      if (committed === 0) return { committed };
+      const named = (await inRepo(['config', 'user.email'])).stdout.trim();
+      const identity: Record<string, string> = named ? {} : { 'user.name': 'mharness', 'user.email': 'mharness@localhost' };
+      // Os ganchos da pessoa rodam: é o commit dela, como se ela tivesse feito.
+      const done = await inRepo(['commit', '--quiet', '-m', message], identity);
+      if (done.code !== 0) throw new FixError('unexpected', done.stderr.trim().slice(0, 300));
+      return { committed };
+    },
+
     async riskFacts({ path, repository, source, target, historyDays, signal }) {
       const git = options.git?.() ?? null;
       if (!git) throw new FixError('git-missing');

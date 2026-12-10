@@ -7,11 +7,11 @@ import type { AiService, AiSignIn, PrevalidationInput, StepReporter } from '@sha
 import { readFixAnswer, readReproduceAnswer } from '@shared/domain/ai/agents';
 import { readPrevalidationAnswer } from '@shared/domain/ai/prevalidation';
 import { CODE_TOOLS, WRITE_TOOLS, createCodeTools } from './code-tools';
-import { FIX_SCHEMA, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, STUDY_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, studyPrompt, testPlanPrompt } from './agent-prompts';
+import { fixSchemaFor, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, STUDY_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, studyPrompt, testPlanPrompt } from './agent-prompts';
 import { readStudyAnswer } from '@shared/domain/brain/study';
 import { readTestPlanAnswer } from '@shared/domain/ai/test-plan';
 import { readReviewAnswer } from '@shared/domain/review/pr-review';
-import { BRIEFING_SCHEMA, CARD_CHANGE_SCHEMA, CONVERSATION_SCHEMA, EXPLAIN_SCHEMA, FAILURE_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, PULL_REQUEST_TEXT_SCHEMA, RELEASE_NOTES_SCHEMA, briefingPrompt, cardChangePrompt, conversationPrompt, explainPrompt, failurePrompt, organizePrompt, prevalidationPrompt, pullRequestTextPrompt, releaseNotesPrompt } from './prompts';
+import { BRIEFING_SCHEMA, CARD_CHANGE_SCHEMA, CONVERSATION_SCHEMA, EXPLAIN_SCHEMA, FAILURE_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, PULL_REQUEST_TEXT_SCHEMA, RELEASE_NOTES_SCHEMA, briefingPrompt, cardChangePrompt, conversationPrompt, explainPrompt, failurePrompt, organizePrompt, prevalidationPrompt, pullRequestTextPrompt, releaseNotesPrompt, assistPrompt, assistSchema } from './prompts';
 
 /**
  * O Claude no AWS Bedrock (o endpoint bedrock-mantle, com a mesma API de
@@ -398,6 +398,14 @@ export function createBedrockService(options: BedrockOptions): AiService {
       return { answer: asked.answer, credits: asked.credits, model: asked.model };
     },
 
+    async assist(input, signal) {
+      const asked = await strict(
+        { prompt: assistPrompt(input), schema: assistSchema(input), model: input.model, what: `assist (${input.kind})`, timeout: ORGANIZE_TIMEOUT_MS, maxTokens: 3000 },
+        signal,
+      );
+      return { answer: asked.answer, credits: asked.credits, model: asked.model };
+    },
+
     async writeReleaseNotes(input, signal) {
       const asked = await strict(
         { prompt: releaseNotesPrompt(input), schema: RELEASE_NOTES_SCHEMA, model: input.model, what: 'write release notes', timeout: ORGANIZE_TIMEOUT_MS, maxTokens: 4000 },
@@ -481,7 +489,7 @@ export function createBedrockService(options: BedrockOptions): AiService {
         {
           input,
           prompt: fixPrompt(input),
-          schema: FIX_SCHEMA,
+          schema: fixSchemaFor(input),
           system:
             'Ferramentas: view, grep e glob para ler; edit_file e create_file para mudar arquivos, só dentro das pastas da correção. Leia antes de mudar. Quando terminar, responda só com o JSON pedido.',
           read: (text) => readFixAnswer(text),

@@ -10,6 +10,7 @@ import type {
   OrganizeInput,
   PrevalidationAnswer,
   PrevalidationInput,
+  PullRequestConversation,
   ReviewAnswer,
   Services,
   VoiceService,
@@ -57,6 +58,16 @@ export interface FakeServicesOptions {
   notCloned?: string[];
   /** Os modelos da IA local que já estão no "computador" (o da busca e o da voz, salvo se for dito outra coisa). */
   localAi?: { search?: boolean; gardener?: boolean; voice?: boolean };
+  /** As conversas que os pull requests de mentira mostram, por número do pull request. */
+  threads?: Record<number, PullRequestConversation[]>;
+  /** Os comentários que os cards de mentira já têm, por número do card (os mais antigos primeiro). */
+  cardComments?: Record<number, CardComment[]>;
+  /** O que está sem commit na branch aberta, por caminho do repositório. */
+  uncommitted?: Record<string, string[]>;
+  /** A IA de mentira não resolve o conflito: as marcas ficam. */
+  conflictsStay?: boolean;
+  /** `applyCommit` de mentira responde isto (o padrão: entrou). */
+  applyResult?: 'applied' | 'moved' | 'dirty';
   /** Como entrar na AWS agora (a AWS_ENTRADA): "navegador" mostra o login da AWS de mentira. */
   awsWay?: () => string | undefined;
 }
@@ -219,7 +230,8 @@ export function createFakeServices(options: FakeServicesOptions): Services {
   ];
   /** O que mudou em cada card de mentira; um card em que ninguém mexeu é novo e vazio. */
   const cards = new Map<number, CardNow>();
-  const comments = new Map<number, CardComment[]>();
+  const comments = new Map<number, CardComment[]>(Object.entries(options.cardComments ?? {}).map(([id, list]) => [Number(id), [...list]]));
+  const commits: Array<{ path: string; branch: string; message: string }> = [];
   /** Os anexos que o app pôs em cada card (o roteiro de teste). */
   const attachments = new Map<number, Array<{ name: string; size: number; comment: string }>>();
   const now = (id: number): CardNow => cards.get(id) ?? { rev: 1, state: 'New', category: 'proposed' };
@@ -475,9 +487,20 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         await abortable(delay / 4);
         schedulerRuns.delete(runId);
       },
-      async pullRequestThread(_org, _project, _repository, _pullRequestId, input) {
+      async pullRequestThread(_org, _project, _repository, pullRequestId, input) {
         await abortable(delay / 4);
-        return input.threadId ?? 7000 + ++threads;
+        const id = input.threadId ?? 7000 + ++threads;
+        // A resposta entra na conversa, como no Azure: a última palavra passa a ser da pessoa.
+        const known = options.threads?.[pullRequestId]?.find((thread) => thread.id === id);
+        if (known) {
+          known.comments.push({ id: known.comments.length + 1, by: 'Você', text: input.text, at: new Date().toISOString(), mine: true, system: false });
+          known.status = input.status;
+        }
+        return id;
+      },
+      async pullRequestThreads(_org, _project, _repository, pullRequestId) {
+        await abortable(delay / 4);
+        return (options.threads?.[pullRequestId] ?? []).map((thread) => ({ ...thread, comments: [...thread.comments] }));
       },
       async attachFile(_org, _project, id, file) {
         await abortable(delay / 3);
@@ -599,9 +622,41 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         updated.add(`${path}#${branch}`);
         return { result: 'merged', conflicts: [] };
       },
-      async pushBranch({ signal }) {
+      async pushBranch({ path, signal }) {
         await abortable(delay * 0.5, signal);
-        return { uncommitted: 0 };
+        return { uncommitted: options.uncommitted?.[path]?.length ?? 0 };
+      },
+      async startMerge({ path, branch, signal }) {
+        await abortable(delay * 0.4, signal);
+        return { worktree: `${path}-conflito-${branch.replace(/[^\w.-]+/g, '-')}`, conflicts: ['src/Boletos/Juros.cs', 'src/Boletos/SegundaVia.cs'] };
+      },
+      async finishMerge({ signal }) {
+        await abortable(delay * 0.3, signal);
+        return options.conflictsStay ? { unresolved: ['src/Boletos/Juros.cs'] } : { commit: 'b0a7d1e5c0ffee0123456789abcdef0123456789', unresolved: [] };
+      },
+      async applyCommit({ signal }) {
+        await abortable(delay * 0.3, signal);
+        return options.applyResult ?? 'applied';
+      },
+      async prepareOnBranch({ path, branch, signal }) {
+        await abortable(delay * 0.4, signal);
+        const worktree = `${path}-revisao-${branch.replace(/[^\w.-]+/g, '-')}-ajuste`;
+        worktrees.set(worktree, []);
+        return { worktree };
+      },
+      async workingChanges({ path, base, signal }) {
+        await abortable(delay * 0.2, signal);
+        const files = base ? ['src/Boletos/Juros.cs', ...(options.uncommitted?.[path] ?? [])] : (options.uncommitted?.[path] ?? []);
+        return { files, diff: files.length > 0 ? `--- a/${files[0]}\n+++ b/${files[0]}\n@@ -10,1 +10,1 @@\n-    var juros = 0.01;\n+    var juros = taxaDoDia();\n` : '' };
+      },
+      async commitAll({ path, branch, message, signal }) {
+        await abortable(delay * 0.2, signal);
+        const committed = options.uncommitted?.[path]?.length ?? 0;
+        if (committed > 0) {
+          commits.push({ path, branch, message });
+          delete options.uncommitted![path];
+        }
+        return { committed };
       },
       async runTests({ path, signal }) {
         await abortable(delay * 0.8, signal);
@@ -771,6 +826,29 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           model: input.model,
         };
       },
+      async assist(input, signal) {
+        await abortable(delay * 0.4, signal);
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        if (input.kind === 'card-messages') {
+          return {
+            answer: JSON.stringify({
+              messages: input.messages.map((message) => {
+                const text = message.text.toLowerCase();
+                if (text.includes('?')) return { id: message.id, kind: 'question', summary: `${message.by} pergunta quando fica pronto.`, acceptance: [], pending: null, reply: 'Oi! Está em andamento; aviso aqui assim que subir para homologação.' };
+                if (/pode|precisa|também|tambem|adicion/.test(text)) return { id: message.id, kind: 'request', summary: `${message.by} pede algo a mais.`, acceptance: [], pending: 'Mostrar o valor dos juros também na segunda via', reply: null };
+                return { id: message.id, kind: 'answer', summary: `${message.by} confirmou a regra dos juros.`, acceptance: ['Os juros usam a taxa do dia do pagamento'], pending: null, reply: null };
+              }),
+            }),
+            credits: 0.4,
+            model: input.model,
+          };
+        }
+        if (input.kind === 'stopped-note') {
+          return { answer: JSON.stringify({ note: `Mexi em ${input.files.length === 1 ? '1 arquivo' : `${input.files.length} arquivos`}: o cálculo dos juros já usa a taxa do dia. Falta o teste da segunda via.` }), credits: 0.2, model: input.model };
+        }
+        return { answer: JSON.stringify({ subject: 'Usa a taxa do dia no cálculo dos juros', body: null }), credits: 0.1, model: input.model };
+      },
+
       async writeReleaseNotes(input, signal) {
         await abortable(delay * 0.5, signal);
         if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
@@ -877,6 +955,22 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         // Só o primeiro repositório "muda": os outros ficam sem pull request.
         const first = input.repositories[0];
         if (first && !options.fixChangesNothing) worktrees.set(first.path, ['src/Pedidos/Validacao.cs', 'tests/Pedidos/ValidacaoTests.cs']);
+        if (input.conflicts) {
+          return { summary: `Juntei as duas mudanças em ${input.conflicts.files.join(' e ')}: o cálculo novo da dev e a regra da tarefa.`, check: ['Rode os testes de boletos.'], credits: 3.1, model: input.model };
+        }
+        if (input.reviewComments?.length) {
+          return {
+            summary: 'Ajustei o que os revisores pediram.',
+            check: ['Confira o teste novo.'],
+            replies: input.reviewComments.map((comment, index) => ({
+              key: comment.key,
+              reply: index === 0 ? 'Feito: troquei pelo valor do arquivo de configuração e cobri com um teste.' : 'Mantive assim: a regra vem do card (pagamento à vista). Posso mudar se preferir.',
+              changed: index === 0,
+            })),
+            credits: 4.2,
+            model: input.model,
+          };
+        }
         return {
           summary: options.fixChangesNothing
             ? 'Não mudei nada: o pedido não diz qual deve ser o valor mínimo depois do desconto.'
@@ -949,6 +1043,7 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
   const briefing = copilot.writeBriefing!.bind(copilot);
   const cardChange = copilot.explainCardChange!.bind(copilot);
   const notes = copilot.writeReleaseNotes!.bind(copilot);
+  const assist = copilot.assist!.bind(copilot);
   const prevalidate = copilot.prevalidate.bind(copilot);
   const reproduce = copilot.reproduce!.bind(copilot);
   const fix = copilot.fix!.bind(copilot);
@@ -1007,6 +1102,10 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
     async writeReleaseNotes(input, signal) {
       failing();
       return notes(input, signal);
+    },
+    async assist(input, signal) {
+      failing();
+      return assist(input, signal);
     },
     async prevalidate(input, progress, signal) {
       failing();

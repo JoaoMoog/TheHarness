@@ -1103,6 +1103,7 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
       conversation: { readAloud: true, sendAlone: true },
       releaseFreeze: { weekdays: [], monthEndDays: 0, dates: [], windows: [], periods: [] },
       releaseScheduler: { enabled: true, project: '', pool: '', mergeWaitMinutes: 60 },
+      agents: {},
     },
     variables: variablesOf(
       {

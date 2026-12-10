@@ -16,6 +16,7 @@ import { createMemoryBrainStore } from './brain/brain-store';
 import { studyActions } from './brain/study';
 import type { BrainLoaded, BrainStore } from './brain/brain-store';
 import { agentActions } from './ai/agents';
+import { autopilotActions } from './ai/autopilot';
 import { promotionActions } from './delivery/promotion';
 import { releaseActions } from './delivery/release';
 import { healthActions } from './delivery/health';
@@ -35,7 +36,6 @@ import { localAiActions, localAiRound } from './ai/local-ai';
 import { voiceActions } from './checkin/voice';
 import { toPersisted, toSnapshot } from './persisted';
 import type { PersistedState } from './persisted';
-import { NotAvailableError } from './ports';
 import type { Services } from './ports';
 
 export { NotAvailableError } from './ports';
@@ -267,10 +267,6 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   /** As variáveis que apontam para os modelos da IA local. */
   const LOCAL_AI_VARIABLES: ReadonlySet<string> = new Set(VARIABLES.filter((variable) => variable.group === 'local-ai').map((variable) => variable.name));
 
-  const refuse = (what: string) => async (): Promise<never> => {
-    throw new NotAvailableError(what);
-  };
-
   if (moved) keep();
   // Nada roda quando o app abre: uma pré-validação que ficou "rodando" foi interrompida quando ele fechou. O arquivo diz isso também.
   update(interruptAll(snapshot, context()));
@@ -313,6 +309,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     // A saúde de produção só precisa da AWS: segue olhando mesmo com o Azure fora.
     if (!azureConnected()) {
       await health.tick().catch(() => undefined);
+      // Os agentes que só precisam deste computador (a branch em dia, por exemplo) seguem.
+      void autopilot.tick();
       return;
     }
     if (Date.now() - pipelinesFoundAt > PIPELINES_EVERY_MS) {
@@ -327,6 +325,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     await board.send();
     await freshness.tick().catch(() => undefined);
     await drift.tick().catch(() => undefined);
+    // Os agentes automáticos: não seguram a próxima conferida (um trabalho da IA pode levar minutos).
+    void autopilot.tick();
   };
   const promotionTimer = services.azure ? setInterval(() => void checkPromotions(), PROMOTIONS_EVERY_MS) : undefined;
   const firstPromotionCheck = services.azure ? setTimeout(() => void checkPromotions(), 5_000) : undefined;
@@ -354,6 +354,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   /** O que estiver esperando por um card vai agora; o que não puder espera a próxima vez. */
   const sendToCards = (): void => void board.send();
   const cardWriting = cardWritingActions({ read: () => snapshot, write: update, context, services });
+  // Os agentes automáticos: o que o app faz sozinho, no modo que a pessoa escolheu na tela Agentes.
+  const autopilot = autopilotActions({ read: () => snapshot, write: update, context, services, agents, drift, freshness, sendToCards });
   // A Conversa: as perguntas do dia, as respostas entendidas, cada mudança com "Desfazer".
   const conversation = conversationActions({
     read: () => snapshot,
@@ -426,8 +428,11 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       sendToCards();
     },
     async focusTask(taskId, how = 'click') {
+      const left = snapshot.focus?.taskId;
       update(focusTask(snapshot, taskId, how, context()));
       sendToCards();
+      // Saiu de uma tarefa sem dizer onde parou: a IA escreve, pelo que a branch mudou.
+      if (left && left !== taskId) void autopilot.leftTask(left);
     },
     previewConclude: board.previewConclude,
     concludeTask: board.concludeTask,
@@ -440,7 +445,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       await promotion.promote(input);
       void promotion.tick().catch(() => undefined);
     },
-    sendTestScript: refuse('sendTestScript'),
+    sendTestScript: agents.sendTestScript,
     recordClientValidation: promotion.recordClientValidation,
     promoteAnyway: promotion.promoteAnyway,
     reviewPromotionAgain: promotion.reviewPromotionAgain,
@@ -474,7 +479,14 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     seenCardChange: news.seenCardChange,
     updateTaskBranch: freshness.updateTaskBranch,
     assessRisk: risk.assessRisk,
-    sendTaskChanges: freshness.sendTaskChanges,
+    async sendTaskChanges(taskId) {
+      // O que estava sem commit vai junto, com a mensagem da IA (agente "Mensagem de commit").
+      await autopilot.commitBeforeSend(taskId).catch(() => undefined);
+      return freshness.sendTaskChanges(taskId);
+    },
+    cardMessageAction: autopilot.cardMessageAction,
+    useBranchResolution: autopilot.useBranchResolution,
+    sendReviewReplies: autopilot.sendReviewReplies,
     checkDrift: drift.checkDrift,
     bringBackDrift: drift.bringBackDrift,
     stopAgentWork: agents.stopAgentWork,
@@ -489,6 +501,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       study.dispose();
       stopWatching?.();
       automatic.dispose();
+      autopilot.dispose();
       connected.dispose();
       agents.dispose();
       promotion.dispose();

@@ -16,6 +16,7 @@ export * from './delivery/model';
 export * from './brain/model';
 export * from './connections/model';
 export * from './calendar/model';
+import type { AutoModes } from './ai/autopilot';
 
 /* --------------------------------------------------------------- ambientes */
 
@@ -112,6 +113,8 @@ export interface Settings {
   releaseFreeze: ReleaseFreeze;
   /** O agendador no Azure DevOps: a pipeline que espera a hora marcada e sobe, sem o app aberto. */
   releaseScheduler: ReleaseSchedulerSettings;
+  /** O que cada agente automático faz sozinho (`domain/ai/autopilot`). Ausente: o padrão de cada um. */
+  agents?: AutoModes;
 }
 
 /** O congelamento de produção, nos dias de Brasília. */

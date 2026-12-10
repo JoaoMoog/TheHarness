@@ -144,6 +144,8 @@ export interface FixWork {
   fromRunId?: string;
   /** Começou sozinha, porque o build quebrou (BUILD_CORRECAO_IA=fazer), e não pelo botão. */
   auto?: boolean;
+  /** O agente de bug abriu o pull request como rascunho: ele não pede revisão até a pessoa dizer. */
+  draft?: boolean;
   /** A revisão da IA do pull request da correção: vai como comentário nele, a pessoa decide. */
   review?: FixReview;
 }

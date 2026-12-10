@@ -30,7 +30,7 @@ export function Overlays(): ReactNode {
     case 'consent':
       return <ConsentDialog key={overlay.taskId} taskId={overlay.taskId} />;
     case 'release':
-      return <ReleaseDialog taskIds={overlay.taskIds} />;
+      return <ReleaseDialog taskIds={overlay.taskIds} scheduledFor={overlay.scheduledFor} />;
     case 'reschedule-release':
       return <RescheduleReleaseDialog releaseId={overlay.releaseId} />;
     case 'run':
