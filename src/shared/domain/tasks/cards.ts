@@ -7,7 +7,7 @@ import { redactSecrets } from '../../kernel/redact';
  * Os cards da pessoa no Azure DevOps, do jeito que o app os mostra: o Azure
  * guarda o texto de um card como HTML, e o app mostra texto simples. O que o
  * card diz (título, descrição, critérios, estado) é do Azure; o que é da pessoa
- * (onde ela parou, pendências, pré-validação, notas) é do mharness.
+ * (onde ela parou, pendências, pré-validação, notas) é do Maestro.
  */
 
 const ENTITIES: Readonly<Record<string, string>> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
@@ -116,7 +116,7 @@ export function releaseEvidenceText(input: {
     .join('');
   const commits = input.commits.length > 0 ? `<p>${escapeHtml(words.commits)}: ${input.commits.map((sha) => `<code>${escapeHtml(sha.slice(0, 8))}</code>`).join(', ')}</p>` : '';
   const consent = input.consent ? `<p>${escapeHtml(words.consent(input.consent.by, input.consent.kind === 'client'))}</p>` : '';
-  return `<p><b>${escapeHtml(words.title)}</b> — ${escapeHtml(input.release)}, ${escapeHtml(when)} <i>(registrado no mharness)</i></p><ul>${prs}</ul>${commits}${consent}`;
+  return `<p><b>${escapeHtml(words.title)}</b> — ${escapeHtml(input.release)}, ${escapeHtml(when)} <i>(registrado no Maestro)</i></p><ul>${prs}</ul>${commits}${consent}`;
 }
 
 /* ----------------------------------------------------- "onde parei" no card */
@@ -126,9 +126,9 @@ const clockOf = (iso: string): string => new Intl.DateTimeFormat('pt-BR', { hour
 
 /** Como começa o comentário do app de um dia: é por ele que o app acha o próprio comentário. */
 export const noteMark = (day: string): string => `Onde parei, ${dayMonth(day)}`;
-const NOTE_SIGN = '(anotado no mharness)';
-/** A marca dos comentários feitos antes do nome mharness: um comentário do dia de antes ainda é reconhecido. */
-const OLD_NOTE_SIGN = '(anotado no Harness)';
+const NOTE_SIGN = '(anotado no Maestro)';
+/** As marcas dos comentários feitos com os nomes antigos (Harness, mharness): um comentário do dia de antes ainda é reconhecido. */
+const OLD_NOTE_SIGNS = ['(anotado no mharness)', '(anotado no Harness)'];
 
 /** O comentário "onde parei" do dia, no formato dos comentários do Azure: HTML, cada linha com a hora. Segredos nunca vão. */
 export function cardNoteText(note: Pick<CardNote, 'day' | 'lines'>): string {
@@ -139,7 +139,7 @@ export function cardNoteText(note: Pick<CardNote, 'day' | 'lines'>): string {
 /** Se um comentário no card é o do próprio app para aquele dia. */
 export function isNoteOf(day: string, commentHtml: string): boolean {
   const plain = textOfHtml(commentHtml);
-  return plain.includes(noteMark(day)) && (plain.includes(NOTE_SIGN) || plain.includes(OLD_NOTE_SIGN));
+  return plain.includes(noteMark(day)) && [NOTE_SIGN, ...OLD_NOTE_SIGNS].some((sign) => plain.includes(sign));
 }
 
 /** A prioridade do Azure (1 a 4) nas três do app. */

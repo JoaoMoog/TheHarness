@@ -24,7 +24,7 @@ import { listenForAnswer } from '../loopback';
 export const SAME_DEVICE_CLIENT = 'arn:aws:signin:::devtools/same-device';
 const CALLBACK_PATH = '/oauth/callback';
 /** O perfil que o app cria quando não há outro escolhido. */
-export const DEFAULT_LOGIN_PROFILE = 'mharness';
+export const DEFAULT_LOGIN_PROFILE = 'maestro';
 const LOGIN_TIMEOUT_MS = 5 * 60_000;
 
 export interface TokenOutput {
@@ -110,7 +110,7 @@ export function otherWayIn(profile: Record<string, string> | undefined): boolean
   );
 }
 
-/** O perfil que recebe o login: o escolhido, se ele não entra de outro jeito; senão o "mharness". */
+/** O perfil que recebe o login: o escolhido, se ele não entra de outro jeito; senão o "maestro". */
 export function profileForLogin(config: string, wanted: string | undefined): string {
   const profiles = readProfiles(config);
   const asked = wanted?.trim();
@@ -222,7 +222,7 @@ const sdkExchange: TokenExchange = async ({ region, body, dpop }) => {
       }
       return next(args);
     },
-    { step: 'finalizeRequest', name: 'mharnessDpop', override: true },
+    { step: 'finalizeRequest', name: 'maestroDpop', override: true },
   );
   try {
     const answer = await client.send(new CreateOAuth2TokenCommand({ tokenInput: body }));
@@ -264,7 +264,7 @@ export function createAwsConsoleLogin(options: ConsoleLoginOptions): {
       const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
 
       const loop = await listenForAnswer({
-        done: 'O mharness já entrou na AWS com a sua conta. Pode fechar esta aba e voltar para o app.',
+        done: 'O Maestro já entrou na AWS com a sua conta. Pode fechar esta aba e voltar para o app.',
         timeout: () => new ConnectError('aws-credentials', 'the browser sign-in did not finish in time'),
         path: CALLBACK_PATH,
       });

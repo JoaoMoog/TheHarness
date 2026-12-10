@@ -1,4 +1,4 @@
-import type { HarnessApi, Snapshot } from '../../contracts/api';
+import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { CardCategory, CardNote, Task } from '../../domain/model';
 import { cardNoteText, homologationStateFor, isNoteOf, projectOfCard, stageOfCard, stateFor } from '../../domain/tasks/cards';
 import { toLocalDateString } from '../../kernel/time';
@@ -40,7 +40,7 @@ export interface ConcludePreview {
   to: string;
 }
 
-export type BoardActions = Pick<HarnessApi, 'concludeTask' | 'undoCardMove' | 'previewConclude'> & {
+export type BoardActions = Pick<MaestroApi, 'concludeTask' | 'undoCardMove' | 'previewConclude'> & {
   /** Envia o que espera pelo card de uma tarefa, ou de todas. Nunca lança erro: o que falha espera a próxima vez. */
   send(taskId?: string): Promise<void>;
 };

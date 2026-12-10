@@ -1,4 +1,4 @@
-import type { HarnessApi, Snapshot } from '../../contracts/api';
+import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { ExplainTarget, Explanation, RepositoryDef, SystemDef, Task } from '../../domain/model';
 import { modelFor } from '../../domain/ai/ai-provider';
 import { explainKey, readExplainAnswer, withExplanation } from '../../domain/review/explain';
@@ -25,7 +25,7 @@ export interface ExplainHost {
   timeoutMs?: number;
 }
 
-export type ExplainActions = Pick<HarnessApi, 'explain'> & {
+export type ExplainActions = Pick<MaestroApi, 'explain'> & {
   /** Espera as explicações em andamento terminarem. */
   idle(): Promise<void>;
   dispose(): void;

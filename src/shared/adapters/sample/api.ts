@@ -1,4 +1,4 @@
-import type { CardPreview, HarnessApi, PromoteInput, RunPipelineInput, Snapshot } from '../../contracts/api';
+import type { CardPreview, MaestroApi, PromoteInput, RunPipelineInput, Snapshot } from '../../contracts/api';
 import type { AgentActivity, AgentId, PipelineRun, Promotion, PromotionReview, Task } from '../../domain/model';
 import { autoActions } from '../../application/tasks/auto';
 import { reviewRequestActions } from '../../application/review/review-requests';
@@ -74,7 +74,7 @@ function sampleReview(at: string): PromotionReview {
   };
 }
 
-export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
+export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const now = options.now ?? (() => new Date());
   const agentDelayMs = options.agentDelayMs ?? 1400;
   const stageDelayMs = options.stageDelayMs ?? 1600;

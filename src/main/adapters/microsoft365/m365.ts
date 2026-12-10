@@ -288,7 +288,7 @@ export function createM365Service(options: M365Options): CalendarService {
     const challenge = base64url(createHash('sha256').update(verifier).digest());
     const state = base64url(randomBytes(16));
     const loop = await listenForAnswer({
-      done: 'O mharness já pode ler o seu calendário. Pode fechar esta aba e voltar para o app.',
+      done: 'O Maestro já pode ler o seu calendário. Pode fechar esta aba e voltar para o app.',
       timeout: () => new ConnectError('m365-login-failed', 'timeout'),
     });
     try {

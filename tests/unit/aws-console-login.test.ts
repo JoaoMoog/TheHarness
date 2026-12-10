@@ -46,27 +46,31 @@ describe('~/.aws/config', () => {
   it('cria o perfil no fim, sem mexer no resto', () => {
     const before = '# meus perfis\n[profile dev]\nregion = sa-east-1\n';
     expect(
-      setProfileKeys(before, 'mharness', {
+      setProfileKeys(before, 'maestro', {
         login_session: SESSION,
         region: 'us-east-1',
       }),
-    ).toBe(`# meus perfis\n[profile dev]\nregion = sa-east-1\n\n[profile mharness]\nlogin_session = ${SESSION}\nregion = us-east-1\n`);
+    ).toBe(`# meus perfis\n[profile dev]\nregion = sa-east-1\n\n[profile maestro]\nlogin_session = ${SESSION}\nregion = us-east-1\n`);
     expect(setProfileKeys('', 'default', { region: 'us-east-1' })).toBe('[default]\nregion = us-east-1\n');
   });
 
   it('num perfil que já existe, troca a sessão e não troca a região escolhida', () => {
-    const before = '[profile mharness]\r\nlogin_session = antiga\r\nregion = sa-east-1\r\n\r\n[profile outro]\r\nregion = eu-west-1\r\n';
-    expect(setProfileKeys(before, 'mharness', { login_session: SESSION, region: 'us-east-1' }, ['region'])).toBe(
-      `[profile mharness]\r\nlogin_session = ${SESSION}\r\nregion = sa-east-1\r\n\r\n[profile outro]\r\nregion = eu-west-1\r\n`,
+    const before = '[profile maestro]\r\nlogin_session = antiga\r\nregion = sa-east-1\r\n\r\n[profile outro]\r\nregion = eu-west-1\r\n';
+    expect(setProfileKeys(before, 'maestro', { login_session: SESSION, region: 'us-east-1' }, ['region'])).toBe(
+      `[profile maestro]\r\nlogin_session = ${SESSION}\r\nregion = sa-east-1\r\n\r\n[profile outro]\r\nregion = eu-west-1\r\n`,
     );
   });
 
   it('não toma o lugar de um perfil que entra de outro jeito (login único, chaves)', () => {
     const config = '[profile dev]\nsso_session = empresa\n[profile console]\nlogin_session = x\n';
-    expect(profileForLogin(config, 'dev')).toBe('mharness');
+    expect(profileForLogin(config, 'dev')).toBe('maestro');
     expect(profileForLogin(config, 'console')).toBe('console');
-    expect(profileForLogin(config, undefined)).toBe('mharness');
-    expect(() => profileForLogin('[profile mharness]\naws_access_key_id = AKIA\n', '')).toThrow(/aws-credentials/);
+    expect(profileForLogin(config, undefined)).toBe('maestro');
+    expect(() => profileForLogin('[profile maestro]\naws_access_key_id = AKIA\n', '')).toThrow(/aws-credentials/);
+  });
+
+  it('quem já entrou com o perfil "mharness", de antes do nome Maestro, continua nele', () => {
+    expect(profileForLogin('[profile mharness]\nlogin_session = x\nregion = sa-east-1\n', 'mharness')).toBe('mharness');
   });
 });
 
@@ -119,7 +123,7 @@ function browser(answer: (authorize: URL) => string | null) {
 }
 
 async function tempHome(): Promise<string> {
-  const home = await mkdtemp(join(tmpdir(), 'mharness-aws-'));
+  const home = await mkdtemp(join(tmpdir(), 'maestro-aws-'));
   process.env['AWS_CONFIG_FILE'] = join(home, '.aws', 'config');
   process.env['AWS_LOGIN_CACHE_DIRECTORY'] = join(home, '.aws', 'login', 'cache');
   return home;
@@ -159,7 +163,7 @@ describe('login da AWS pelo navegador', () => {
       signal: new AbortController().signal,
     });
     expect(signedIn).toEqual({
-      profile: 'mharness',
+      profile: 'maestro',
       session: SESSION,
       account: '123456789012',
     });
@@ -186,7 +190,7 @@ describe('login da AWS pelo navegador', () => {
 
     // O perfil novo, sem mexer no de login único.
     expect(await readFile(join(home, '.aws', 'config'), 'utf8')).toBe(
-      `[profile dev]\nsso_session = empresa\n\n[profile mharness]\nlogin_session = ${SESSION}\nregion = sa-east-1\n`,
+      `[profile dev]\nsso_session = empresa\n\n[profile maestro]\nlogin_session = ${SESSION}\nregion = sa-east-1\n`,
     );
     const file = loginCacheFile(join(home, '.aws', 'login', 'cache'), SESSION);
     const token = JSON.parse(await readFile(file, 'utf8')) as {
@@ -223,7 +227,7 @@ describe('login da AWS pelo navegador', () => {
       step: () => undefined,
       signal: new AbortController().signal,
     });
-    const credentials = await fromLoginCredentials({ profile: 'mharness' })();
+    const credentials = await fromLoginCredentials({ profile: 'maestro' })();
     expect(credentials).toMatchObject({
       accessKeyId: 'ASIAFAKE',
       secretAccessKey: 'segredo',
@@ -267,7 +271,7 @@ describe('Bedrock com o login pelo navegador', () => {
             url: 'https://us-east-1.signin.aws.amazon.com/v1/authorize',
           });
           return {
-            profile: 'mharness',
+            profile: 'maestro',
             session: SESSION,
             account: '123456789012',
           };
@@ -289,12 +293,12 @@ describe('Bedrock com o login pelo navegador', () => {
       signal: new AbortController().signal,
     });
     expect(signedIn).toEqual({
-      account: '123456789012 (mharness)',
+      account: '123456789012 (maestro)',
       method: 'aws-console',
       detail: 'Claude Opus 5.5 · us-east-1',
-      awsProfile: 'mharness',
+      awsProfile: 'maestro',
     });
-    expect(used[0]?.profile).toBe('mharness');
+    expect(used[0]?.profile).toBe('maestro');
     expect(steps.map((step) => step.kind)).toEqual(['starting', 'waiting-browser', 'starting']);
   });
 });

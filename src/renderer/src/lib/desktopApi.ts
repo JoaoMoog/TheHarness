@@ -1,4 +1,4 @@
-import type { HarnessApi, Snapshot } from '@shared/contracts/api';
+import type { MaestroApi, Snapshot } from '@shared/contracts/api';
 import { DATA_METHODS } from '@shared/contracts/desktop';
 import type { DataBridge, DataMethod, Pictured } from '@shared/contracts/desktop';
 
@@ -10,7 +10,7 @@ import type { DataBridge, DataMethod, Pictured } from '@shared/contracts/desktop
  * e o retrato é posto no lugar antes de a resposta ser entregue. Assim, quando
  * uma tela ouve "pronto", o que ela mostra já inclui a mudança.
  */
-export async function createDesktopApi(bridge: DataBridge): Promise<HarnessApi> {
+export async function createDesktopApi(bridge: DataBridge): Promise<MaestroApi> {
   let { snapshot, revision } = await bridge.load();
   const listeners = new Set<() => void>();
 
@@ -33,7 +33,7 @@ export async function createDesktopApi(bridge: DataBridge): Promise<HarnessApi> 
     };
 
   const methods = Object.fromEntries(DATA_METHODS.map((method) => [method, ask(method)])) as unknown as Omit<
-    HarnessApi,
+    MaestroApi,
     'getSnapshot' | 'subscribe'
   >;
 

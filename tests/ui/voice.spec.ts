@@ -75,7 +75,7 @@ test('"Prova da voz": frases com os nomes da própria pessoa, as palavras ouvida
   await proof.getByRole('button', { name: 'Copiar resultado' }).click();
   await expect(page.getByText('Resultado copiado.', { exact: false })).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toContain('Prova da voz, mharness');
+  expect(copied).toContain('Prova da voz, Maestro');
   expect(copied).toContain('Modelo: Whisper small');
   expect(copied).toContain('1. 0 erros, 2,9 s');
   expect(copied).toContain('12. Pulada.');

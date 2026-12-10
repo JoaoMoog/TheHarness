@@ -1,4 +1,4 @@
-import type { HarnessApi, Snapshot } from '../../contracts/api';
+import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { CardChangeAi, Task } from '../../domain/model';
 import { modelFor } from '../../domain/ai/ai-provider';
 import { cardChangeOf, readCardChangeAnswer, textChanged, withCardChangeSeen } from '../../domain/tasks/card-change';
@@ -29,7 +29,7 @@ export interface NewsHost {
   timeoutMs?: number;
 }
 
-export type NewsActions = Pick<HarnessApi, 'refreshNews' | 'seenNews' | 'seenCardChange'> & {
+export type NewsActions = Pick<MaestroApi, 'refreshNews' | 'seenNews' | 'seenCardChange'> & {
   /** Espera o que está em andamento terminar. */
   idle(): Promise<void>;
   dispose(): void;

@@ -9,7 +9,11 @@ import { chromium } from '@playwright/test';
 
 const at = (path) => fileURLToPath(new URL(path, import.meta.url));
 
-/** Um H cuja barra sobe, com a tarefa em andamento no meio: o app acompanha o trabalho subindo. */
+/**
+ * Um M de Maestro e a batuta: o M é o dev, a batuta amarela rege, e os pontos
+ * em arco são o gesto que os agentes seguem. O ponto no meio do M é a tarefa
+ * em andamento, como já era no ícone antigo.
+ */
 const MARK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <defs>
     <linearGradient id="bg" x1="10" y1="2" x2="54" y2="62" gradientUnits="userSpaceOnUse">
@@ -24,10 +28,10 @@ const MARK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   </defs>
   <rect width="64" height="64" rx="15" fill="url(#bg)"/>
   <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="14.25" fill="url(#shine)" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1.5"/>
-  <rect x="14" y="15" width="7.5" height="34" rx="3.75" fill="#FFFFFF"/>
-  <rect x="42.5" y="15" width="7.5" height="34" rx="3.75" fill="#FFFFFF"/>
-  <path d="M17.75 40 L46.25 25" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
-  <circle cx="32" cy="32.5" r="5" fill="#FFC857" stroke="#174FA0" stroke-width="2.5"/>
+  <path d="M10 22 Q 32 6 54 16" fill="none" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="0.1 5.5"/>
+  <path d="M14 50 V26 L31 42 L48 26 V50" fill="none" stroke="#FFFFFF" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M42 18 L55 10" stroke="#FFC857" stroke-width="3.6" stroke-linecap="round"/>
+  <circle cx="31" cy="42" r="4.4" fill="#FFC857" stroke="#174FA0" stroke-width="2.2"/>
 </svg>`;
 
 /** Uma entrada de bitmap: pixels de 32 bits, de baixo para cima, seguidos de uma máscara de transparência (vazia). */

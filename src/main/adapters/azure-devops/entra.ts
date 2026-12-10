@@ -248,7 +248,7 @@ export function createEntraLogin(options: EntraLoginOptions): EntraLogin {
     const challenge = createHash('sha256').update(verifier).digest('base64url');
     const state = randomBytes(16).toString('base64url');
     const loop = await listenForAnswer({
-      done: 'O mharness já entrou no Azure DevOps com a sua conta. Pode fechar esta aba e voltar para o app.',
+      done: 'O Maestro já entrou no Azure DevOps com a sua conta. Pode fechar esta aba e voltar para o app.',
       timeout: () => new ConnectError('az-login-failed', 'timeout'),
     });
     try {

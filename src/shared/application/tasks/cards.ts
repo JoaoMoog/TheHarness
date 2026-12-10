@@ -1,4 +1,4 @@
-import type { CardPreview, HarnessApi, Snapshot } from '../../contracts/api';
+import type { CardPreview, MaestroApi, Snapshot } from '../../contracts/api';
 import type { Task } from '../../domain/model';
 import { cardFieldsOf, cardPreviewOf, cardProjects } from '../../domain/tasks/cards';
 import { variableValue } from '../../domain/connections/variables';
@@ -37,7 +37,7 @@ export class CardTakenError extends Error {
   }
 }
 
-export type CardActions = Pick<HarnessApi, 'refreshCards' | 'previewCard' | 'createCard' | 'linkCard'>;
+export type CardActions = Pick<MaestroApi, 'refreshCards' | 'previewCard' | 'createCard' | 'linkCard'>;
 
 export function cardActions(host: CardsHost): CardActions {
   const { read, write, services } = host;

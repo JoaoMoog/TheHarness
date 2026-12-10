@@ -1,4 +1,4 @@
-import type { HarnessApi, Snapshot } from '../../contracts/api';
+import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { CardDraft, Task } from '../../domain/model';
 import { acceptanceFieldHtml, askAuthorHtml, cardQuestionsOf, mergedAcceptance } from '../../domain/tasks/card-writing';
 import { projectOfCard } from '../../domain/tasks/cards';
@@ -23,7 +23,7 @@ export interface CardWritingHost {
   services: Services;
 }
 
-export type CardWritingActions = Pick<HarnessApi, 'completeCard' | 'askCardAuthor'>;
+export type CardWritingActions = Pick<MaestroApi, 'completeCard' | 'askCardAuthor'>;
 
 export function cardWritingActions(host: CardWritingHost): CardWritingActions {
   const { read, write, services } = host;

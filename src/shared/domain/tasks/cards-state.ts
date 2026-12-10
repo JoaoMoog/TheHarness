@@ -8,7 +8,7 @@ import { noteCardChange } from './card-change';
 
 /**
  * O que uma leitura dos cards da pessoa muda. O Azure é dono do que um card diz
- * (título, descrição, critérios, prioridade, data, estado); o mharness é dono do
+ * (título, descrição, critérios, prioridade, data, estado); o Maestro é dono do
  * resto da tarefa (onde a pessoa parou, pendências, pré-validação, notas), em
  * que uma leitura nunca mexe.
  */

@@ -1,4 +1,4 @@
-import type { HarnessApi, Snapshot } from '../../contracts/api';
+import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { Pipeline, PipelineRun, Promotion, Release, ReleaseBranch, ReleaseConsent, ReleaseNotes, ReleaseRollback, ReleaseSchedulerRun, RepositoryDef, Task } from '../../domain/model';
 import { mainSuspect } from '../../domain/delivery/diagnosis';
 import { aiTarget, modelFor } from '../../domain/ai/ai-provider';
@@ -55,7 +55,7 @@ export interface ReleaseHost {
   refreshRun(runId: string): Promise<PipelineRun | undefined>;
 }
 
-export type ReleaseActions = Pick<HarnessApi, 'recordConsent' | 'createRelease' | 'cancelRelease' | 'rescheduleRelease' | 'rollbackRelease'> & {
+export type ReleaseActions = Pick<MaestroApi, 'recordConsent' | 'createRelease' | 'cancelRelease' | 'rescheduleRelease' | 'rollbackRelease'> & {
   /** Uma conferida: Subidas agendadas, pull requests e execuções em andamento. */
   tick(): Promise<void>;
   /** Espera as Subidas que estão sendo montadas agora (para os testes). */

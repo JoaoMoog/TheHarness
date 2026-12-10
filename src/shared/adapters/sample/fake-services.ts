@@ -1054,13 +1054,13 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
     async signIn({ step, signal }) {
       step({ kind: 'starting' });
       if (awsWay?.() === 'navegador') {
-        // O login da AWS no navegador, de mentira: um instante esperando a pessoa e o perfil "mharness" pronto.
+        // O login da AWS no navegador, de mentira: um instante esperando a pessoa e o perfil "maestro" pronto.
         step({ kind: 'waiting-browser', url: 'https://us-east-1.signin.aws.amazon.com/v1/authorize' });
         await abortable(delay * 2, signal);
         failing();
         step({ kind: 'starting' });
         await abortable(delay, signal);
-        return { account: '123456789012 (mharness)', method: 'aws-console', detail: 'Claude Opus 5.5 · us-east-1', awsProfile: 'mharness' };
+        return { account: '123456789012 (maestro)', method: 'aws-console', detail: 'Claude Opus 5.5 · us-east-1', awsProfile: 'maestro' };
       }
       await abortable(delay * 1.5, signal);
       failing();

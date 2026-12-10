@@ -27,7 +27,7 @@ test.describe('Ambientes', () => {
     await expect(history.locator('li').filter({ hasText: 'No ar em Produção' })).toHaveCount(1);
 
     const [download] = await Promise.all([page.waitForEvent('download'), history.getByRole('button', { name: 'Exportar CSV' }).click()]);
-    expect(download.suggestedFilename()).toMatch(/^mharness-historico-\d{4}-\d{2}-\d{2}\.csv$/);
+    expect(download.suggestedFilename()).toMatch(/^maestro-historico-\d{4}-\d{2}-\d{2}\.csv$/);
     const csv = await readFile((await download.path())!, 'utf8');
     expect(csv).toContain('Quando;Ambiente;O que;Tarefas');
     expect(csv).toContain('4412');

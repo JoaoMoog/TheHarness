@@ -1,4 +1,4 @@
-import type { HarnessApi, Snapshot } from '../../contracts/api';
+import type { MaestroApi, Snapshot } from '../../contracts/api';
 import { RISK_HISTORY_DAYS, mergeRiskFacts } from '../../domain/delivery/risk';
 import type { RiskFacts } from '../../domain/delivery/risk';
 import type { Services } from '../ports';
@@ -14,7 +14,7 @@ export interface RiskHost {
   services: Services;
 }
 
-export type RiskActions = Pick<HarnessApi, 'assessRisk'>;
+export type RiskActions = Pick<MaestroApi, 'assessRisk'>;
 
 export function riskActions(host: RiskHost): RiskActions {
   return {

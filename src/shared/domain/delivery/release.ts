@@ -143,7 +143,7 @@ export function hasConsent(task: Pick<Task, 'consent'>): boolean {
   return Boolean(task.consent && task.consent.evidence.trim() && task.consent.by.trim());
 }
 
-const CONSENT_SIGN = '(registrado no mharness)';
+const CONSENT_SIGN = '(registrado no Maestro)';
 
 /** O comentário com a evidência do de acordo, no card. HTML, como o Azure guarda; segredos nunca vão. */
 export function consentCommentText(consent: Pick<ReleaseConsent, 'kind' | 'by' | 'evidence'>, title: { client: string; developer: string }): string {

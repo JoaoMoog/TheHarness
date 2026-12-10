@@ -1,4 +1,4 @@
-import type { HarnessApi, Snapshot } from '../../contracts/api';
+import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { InboxItem, Task } from '../../domain/model';
 import { ORGANIZE_CREDITS, aiPaused, canAfford, canUndo, prevalidationBlocker, runCeiling } from '../../domain/tasks/auto';
 import { organizeInputOf, organizeTextOf, readOrganizeAnswer, rulesDraft } from '../../domain/tasks/organize';
@@ -39,7 +39,7 @@ export interface AutoHost {
   connected: Pick<ConnectedActions, 'beginPrevalidation' | 'cancelPrevalidation'>;
 }
 
-export type AutoActions = Pick<HarnessApi, 'makeTask' | 'undoTask' | 'editTask'> & {
+export type AutoActions = Pick<MaestroApi, 'makeTask' | 'undoTask' | 'editTask'> & {
   /** Chegou um pedido: pego da tela, colado ou escrito. O Automático o pega, quando está ligado. */
   received(inboxId: string): void;
   /** Um pedido mudou: um que só tinha um print e agora tem palavras pode ser pego. `before` é como ele era. */

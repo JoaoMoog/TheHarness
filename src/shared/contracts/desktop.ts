@@ -1,4 +1,4 @@
-import type { HarnessApi, Snapshot } from './api';
+import type { MaestroApi, Snapshot } from './api';
 import type { PrevalidationWait } from '../domain/model';
 
 /**
@@ -11,7 +11,7 @@ import type { PrevalidationWait } from '../domain/model';
 /** O que as telas podem pedir ao app para fazer com os dados da pessoa: o contrato, menos a leitura. */
 /** Os segredos não passam por aqui: eles têm um canal só de ida, só deles. */
 /** Nem o que só o protótipo finge fazer. */
-export type DataMethod = Exclude<keyof HarnessApi, 'getSnapshot' | 'subscribe' | 'setSecret' | 'saveDiagnostics' | 'openBrainFolder' | 'pretendLocalAiRound'>;
+export type DataMethod = Exclude<keyof MaestroApi, 'getSnapshot' | 'subscribe' | 'setSecret' | 'saveDiagnostics' | 'openBrainFolder' | 'pretendLocalAiRound'>;
 
 /** Escrita por extenso, para o app poder recusar tudo o que não estiver na lista. */
 const LISTED_METHODS = [

@@ -3,7 +3,7 @@ import '@fontsource-variable/geist-mono';
 import './styles/app.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { HarnessApi } from '@shared/contracts/api';
+import type { MaestroApi } from '@shared/contracts/api';
 import { createEngine } from '@shared/application/engine';
 import { createMemoryStore } from '@shared/application/memory-store';
 import { createSampleApi } from '@shared/adapters/sample/api';
@@ -20,7 +20,7 @@ import { createDesktopApi } from './lib/desktopApi';
  *   verdade são experimentadas, e testadas, sem o app de computador;
  * - senão, os dados de exemplo do protótipo.
  */
-async function provider(): Promise<HarnessApi> {
+async function provider(): Promise<MaestroApi> {
   if (window.desktop) return createDesktopApi(window.desktop.data);
   const wanted = new URLSearchParams(window.location.search).get('dados');
   if (wanted === 'locais') return createEngine({ store: createMemoryStore() });

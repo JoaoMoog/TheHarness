@@ -110,16 +110,16 @@ export const IMPLEMENTED: Readonly<Record<FeatureId, boolean>> = {
   cardsMove: true,
   // 0.8.0: o calendário do Microsoft 365, só lido: as reuniões pausam a tarefa, e o tempo livre molda a sugestão.
   calendar: true,
-  // mharness: "Validar com IA" e "Pode iniciar" na tarefa, e a aba Agentes com o que cada um faz.
+  // Maestro: "Validar com IA" e "Pode iniciar" na tarefa, e a aba Agentes com o que cada um faz.
   fix: true,
   agents: true,
-  // mharness: a subida para desenvolvimento e homologação por pull request e pipeline, conferida a cada minuto.
+  // Maestro: a subida para desenvolvimento e homologação por pull request e pipeline, conferida a cada minuto.
   promote: true,
-  // mharness: a Subida para produção, com o de acordo no card e só os commits das tarefas, numa branch de release.
+  // Maestro: a Subida para produção, com o de acordo no card e só os commits das tarefas, numa branch de release.
   release: true,
-  // mharness: "Começar" cria a branch da tarefa a partir da dev em cada repositório, faz o checkout e abre o VS Code.
+  // Maestro: "Começar" cria a branch da tarefa a partir da dev em cada repositório, faz o checkout e abre o VS Code.
   branches: true,
-  // mharness: "Revisar" antes do pull request: a IA lê a branch e os testes rodam neste computador.
+  // Maestro: "Revisar" antes do pull request: a IA lê a branch e os testes rodam neste computador.
   review: true,
 };
 

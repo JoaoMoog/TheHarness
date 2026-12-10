@@ -84,7 +84,7 @@ export const autopilotTexts = {
 
   bug: {
     prReproduced: (explanation: string) => `**O agente de bug confirmou o problema pelo código.** ${explanation}`,
-    prFooter: 'Aberto sozinho pelo mharness (agente de bug), como rascunho. Nada junta sem alguém revisar e aprovar.',
+    prFooter: 'Aberto sozinho pelo Maestro (agente de bug), como rascunho. Nada junta sem alguém revisar e aprovar.',
     history: {
       reproduce: 'Card de bug: a IA começou a seguir o cenário sozinha.',
       fix: 'O problema acontece: a IA começou a corrigir sozinha, num pull request rascunho.',
@@ -121,7 +121,7 @@ export const autopilotTexts = {
     changed: 'mudou o código',
     onlyReply: 'só resposta',
     failed: 'A resposta à revisão não terminou.',
-    footer: '_(respondido pelo mharness)_',
+    footer: '_(respondido pelo Maestro)_',
     commit: (count: number) => plural(count, 'Ajuste pedido na revisão', `Ajustes pedidos na revisão (${count} comentários)`),
     history: {
       ready: (count: number) => plural(count, 'A IA preparou a resposta a 1 comentário da revisão.', `A IA preparou a resposta a ${count} comentários da revisão.`),
@@ -154,7 +154,7 @@ export const autopilotTexts = {
     ready: (count: number) => plural(count, 'A IA resolveu o conflito em 1 arquivo.', `A IA resolveu o conflito em ${count} arquivos.`),
     apply: 'Usar a resolução da IA',
     applied: 'A resolução da IA entrou na branch (só neste computador). Confira e envie.',
-    message: (base: string) => `Junta a ${base} na branch da tarefa (conflito resolvido pelo mharness)`,
+    message: (base: string) => `Junta a ${base} na branch da tarefa (conflito resolvido pelo Maestro)`,
     problem: {
       unresolved: (files: readonly string[]) => `A IA não conseguiu resolver tudo: ${files.join(', ')}.`,
       moved: 'A branch mudou depois que a IA resolveu. Vou resolver de novo na próxima conferida.',

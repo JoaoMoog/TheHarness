@@ -16,7 +16,7 @@ function base(): string {
   const override = process.env['HARNESS_DATA_DIR'];
   if (override) return override;
   const local = process.env['LOCALAPPDATA'];
-  // A pasta continua "Harness" depois do nome mharness: os dados de quem já usava ficam onde estão.
+  // A pasta continua "Harness" depois dos nomes mharness e Maestro: os dados (e os logins) de quem já usava ficam onde estão.
   return process.platform === 'win32' && local ? join(local, 'Harness') : app.getPath('userData');
 }
 

@@ -179,7 +179,7 @@ export interface ReleaseInput {
  * responde a ele a partir da memória; o motor vai responder por IPC. As telas
  * nunca sabem com qual dos dois estão falando.
  */
-export interface HarnessApi {
+export interface MaestroApi {
   /** Precisa devolver o mesmo objeto até alguma coisa mudar. */
   getSnapshot(): Snapshot;
   subscribe(listener: () => void): () => void;

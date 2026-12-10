@@ -1,4 +1,4 @@
-import type { HarnessApi } from '../../contracts/api';
+import type { MaestroApi } from '../../contracts/api';
 import { MOST_SECONDS, SAMPLE_RATE, cleanTranscript } from '../../domain/checkin/voice';
 import { NotAvailableError } from '../ports';
 import type { Services } from '../ports';
@@ -10,7 +10,7 @@ import type { Services } from '../ports';
  * modelo de voz inventa no silêncio.
  */
 
-export type VoiceActions = Pick<HarnessApi, 'transcribe' | 'cancelTranscription'>;
+export type VoiceActions = Pick<MaestroApi, 'transcribe' | 'cancelTranscription'>;
 
 /** O som do jeito que o modelo consegue ouvir: números, no máximo um minuto, nenhum quebrado. */
 export function checkSound(samples: unknown): Float32Array {
