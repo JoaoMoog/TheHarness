@@ -128,7 +128,12 @@ function Step({ connection }: { connection: Connection & { id: ConnectableId } }
   );
   if (!step) return null;
   // O login da Microsoft (o calendário e o Azure DevOps) e o do GitHub (o Copilot) têm a mesma cara, cada um com as suas palavras.
-  const words = connection.id === 'calendar' || connection.id === 'azure' ? t.connections.step.microsoft : t.connections.step;
+  const words =
+    connection.id === 'calendar' || connection.id === 'azure'
+      ? t.connections.step.microsoft
+      : connection.id === 'bedrock'
+        ? { ...t.connections.step, ...t.connections.step.aws }
+        : t.connections.step;
   const cancel = (
     <Button size="sm" variant="ghost" onClick={() => void api.disconnect(connection.id)}>
       {t.connections.cancel}
@@ -195,9 +200,11 @@ function Step({ connection }: { connection: Connection & { id: ConnectableId } }
           <Button size="sm" onClick={() => window.open(step.url, '_blank', 'noopener')}>
             {t.connections.step.openAgain}
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => void api.connect(connection.id, { deviceCode: true })}>
-            {t.connections.step.useCode}
-          </Button>
+          {connection.id === 'bedrock' ? null : (
+            <Button size="sm" variant="ghost" onClick={() => void api.connect(connection.id, { deviceCode: true })}>
+              {t.connections.step.useCode}
+            </Button>
+          )}
           {cancel}
         </div>
       </div>
@@ -280,14 +287,14 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
   const otherAi = connection.id === 'copilot' ? 'bedrock' : 'copilot';
   const otherConnected = snapshot.connections.some((candidate) => candidate.id === otherAi && candidate.status === 'connected');
 
-  async function connectBedrock(): Promise<void> {
+  async function connectBedrock(awsLogin: 'browser' | 'profile'): Promise<void> {
     // A chave vai cifrada para o app de computador antes de entrar; ela nunca volta para a tela.
-    if (apiKey.trim() && api.setSecret) {
+    if (awsLogin === 'profile' && apiKey.trim() && api.setSecret) {
       await api.setSecret('AWS_BEARER_TOKEN_BEDROCK', apiKey.trim());
       setApiKey('');
       notify(t.connections.awsApiKeyKept);
     }
-    await api.connect('bedrock', { region, profile, model });
+    await api.connect('bedrock', { region, profile, model, awsLogin });
   }
 
   async function run(kind: 'connect' | 'test' | 'disconnect', work: () => Promise<void>): Promise<void> {
@@ -388,7 +395,7 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
           event.preventDefault();
           void run('connect', () =>
             isBedrock
-              ? connectBedrock()
+              ? connectBedrock('profile')
               : api.connect(
                   connection.id,
                   isAzure ? { org } : isCalendar ? { clientId } : connection.id === 'copilot' ? { githubLogin, ...(githubLogin === 'ghe' ? { githubHost } : {}) } : undefined,
@@ -436,48 +443,64 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
         ) : null}
         {isBedrock ? (
           <>
-            <Field label={t.connections.awsRegion} hint={t.connections.awsRegionHint} htmlFor={regionId}>
-              <TextInput
-                id={regionId}
-                value={region}
-                placeholder="us-east-1"
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(event) => setRegion(event.target.value)}
-              />
-            </Field>
-            <Field label={t.connections.awsProfile} hint={t.connections.awsProfileHint} htmlFor={profileId}>
-              <TextInput
-                id={profileId}
-                value={profile}
-                placeholder="empresa-dev"
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(event) => setProfile(event.target.value)}
-              />
-            </Field>
-            {api.setSecret ? (
-              <Field label={t.connections.awsApiKey} hint={t.connections.awsApiKeyHint} htmlFor={apiKeyId}>
-                <TextInput
-                  id={apiKeyId}
-                  type="password"
-                  value={apiKey}
-                  autoComplete="off"
-                  spellCheck={false}
-                  onChange={(event) => setApiKey(event.target.value)}
-                />
-              </Field>
-            ) : null}
-            <Field label={t.connections.bedrockModel} hint={t.connections.bedrockModelHint} htmlFor={modelId}>
-              <TextInput
-                id={modelId}
-                value={model}
-                placeholder="anthropic.claude-opus-5-5"
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(event) => setModel(event.target.value)}
-              />
-            </Field>
+            <p className="text-sm text-muted-foreground">{t.connections.awsSignInIntro}</p>
+            <div>
+              <Button size="sm" variant="primary" type="button" busy={busy === 'connect'} onClick={() => void run('connect', () => connectBedrock('browser'))}>
+                {connection.problem ? t.connections.awsSignInAgain : t.connections.awsSignIn}
+              </Button>
+            </div>
+            <details className="rounded-md border border-border px-3.5 py-2.5">
+              <summary className="cursor-pointer text-sm font-medium">{t.connections.awsMoreOptions}</summary>
+              <div className="mt-3 flex flex-col gap-3">
+                <Field label={t.connections.awsRegion} hint={t.connections.awsRegionHint} htmlFor={regionId}>
+                  <TextInput
+                    id={regionId}
+                    value={region}
+                    placeholder="us-east-1"
+                    autoComplete="off"
+                    spellCheck={false}
+                    onChange={(event) => setRegion(event.target.value)}
+                  />
+                </Field>
+                <Field label={t.connections.awsProfile} hint={t.connections.awsProfileHint} htmlFor={profileId}>
+                  <TextInput
+                    id={profileId}
+                    value={profile}
+                    placeholder="empresa-dev"
+                    autoComplete="off"
+                    spellCheck={false}
+                    onChange={(event) => setProfile(event.target.value)}
+                  />
+                </Field>
+                {api.setSecret ? (
+                  <Field label={t.connections.awsApiKey} hint={t.connections.awsApiKeyHint} htmlFor={apiKeyId}>
+                    <TextInput
+                      id={apiKeyId}
+                      type="password"
+                      value={apiKey}
+                      autoComplete="off"
+                      spellCheck={false}
+                      onChange={(event) => setApiKey(event.target.value)}
+                    />
+                  </Field>
+                ) : null}
+                <Field label={t.connections.bedrockModel} hint={t.connections.bedrockModelHint} htmlFor={modelId}>
+                  <TextInput
+                    id={modelId}
+                    value={model}
+                    placeholder="anthropic.claude-opus-5-5"
+                    autoComplete="off"
+                    spellCheck={false}
+                    onChange={(event) => setModel(event.target.value)}
+                  />
+                </Field>
+                <div>
+                  <Button size="sm" type="submit" busy={busy === 'connect'}>
+                    {t.connections.awsUseProfile}
+                  </Button>
+                </div>
+              </div>
+            </details>
           </>
         ) : null}
         {isCalendar ? (
@@ -492,11 +515,13 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
             />
           </Field>
         ) : null}
-        <div>
-          <Button size="sm" variant="primary" type="submit" busy={busy === 'connect'}>
-            {connection.problem ? t.connections.connectAgain : t.connections.connect}
-          </Button>
-        </div>
+        {isBedrock ? null : (
+          <div>
+            <Button size="sm" variant="primary" type="submit" busy={busy === 'connect'}>
+              {connection.problem ? t.connections.connectAgain : t.connections.connect}
+            </Button>
+          </div>
+        )}
       </form>
     );
   }

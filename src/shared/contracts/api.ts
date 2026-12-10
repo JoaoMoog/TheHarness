@@ -107,6 +107,8 @@ export interface ConnectInput {
   region?: string;
   profile?: string;
   model?: string;
+  /** AWS Bedrock: "browser" entra pelo login da AWS no navegador (o app faz o aws login); "profile" usa o perfil ou a chave. */
+  awsLogin?: 'browser' | 'profile';
 }
 
 /** Como a pessoa resolve uma nota que espera por ela. */

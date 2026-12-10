@@ -68,6 +68,8 @@ export interface FakeServicesOptions {
   conflictsStay?: boolean;
   /** `applyCommit` de mentira responde isto (o padrão: entrou). */
   applyResult?: 'applied' | 'moved' | 'dirty';
+  /** Como entrar na AWS agora (a AWS_ENTRADA): "navegador" mostra o login da AWS de mentira. */
+  awsWay?: () => string | undefined;
 }
 
 export const FAKE_ORG = 'https://dev.azure.com/empresa';
@@ -1021,14 +1023,14 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       async signOut() {},
     },
   };
-  return { ...made, bedrock: pretendBedrock(made.ai!, delay, options.fail?.bedrock) };
+  return { ...made, bedrock: pretendBedrock(made.ai!, delay, options.fail?.bedrock, options.awsWay) };
 }
 
 /**
  * O Claude no Bedrock, de mentira: faz o mesmo que o Copilot de mentira, sem
  * download nem navegador; a entrada na AWS é só conferida.
  */
-function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['kind']): AiService {
+function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['kind'], awsWay?: () => string | undefined): AiService {
   const failing = (): void => {
     if (fail) throw new ConnectError(fail, 'pretend failure');
   };
@@ -1051,6 +1053,15 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
   return {
     async signIn({ step, signal }) {
       step({ kind: 'starting' });
+      if (awsWay?.() === 'navegador') {
+        // O login da AWS no navegador, de mentira: um instante esperando a pessoa e o perfil "mharness" pronto.
+        step({ kind: 'waiting-browser', url: 'https://us-east-1.signin.aws.amazon.com/v1/authorize' });
+        await abortable(delay * 2, signal);
+        failing();
+        step({ kind: 'starting' });
+        await abortable(delay, signal);
+        return { account: '123456789012 (mharness)', method: 'aws-console', detail: 'Claude Opus 5.5 · us-east-1', awsProfile: 'mharness' };
+      }
       await abortable(delay * 1.5, signal);
       failing();
       return { account: 'empresa-dev (us-east-1)', method: 'aws-profile', detail: 'Claude Opus 5.5 · us-east-1' };

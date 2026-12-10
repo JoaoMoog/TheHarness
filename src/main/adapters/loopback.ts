@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 /**
  * O endereço de uso único neste computador (http://localhost, qualquer porta)
  * para onde o login da Microsoft volta com um código. Usado pelo calendário do
- * Microsoft 365 e pelo login do Azure DevOps.
+ * Microsoft 365, pelo login do Azure DevOps e pelo login da AWS.
  */
 
 export interface LoopbackWords {
@@ -13,6 +13,8 @@ export interface LoopbackWords {
   done: string;
   /** O erro de quando a pessoa não termina o login a tempo. */
   timeout: () => Error;
+  /** O caminho para onde o login volta; "/" quando não diz (a Microsoft). O da AWS é "/oauth/callback". */
+  path?: string;
 }
 
 /** A página que o navegador mostra quando o login volta para o app. */
@@ -30,7 +32,7 @@ export async function listenForAnswer(words: LoopbackWords): Promise<{ port: num
   const handle = (request: IncomingMessage, response: ServerResponse): void => {
     const url = new URL(request.url ?? '/', 'http://localhost');
     const params = url.searchParams;
-    if (url.pathname !== '/' || !params.get('state')) {
+    if (url.pathname !== (words.path ?? '/') || !params.get('state')) {
       response.writeHead(404, { Connection: 'close' }).end();
       return;
     }

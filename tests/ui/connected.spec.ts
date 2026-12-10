@@ -77,13 +77,27 @@ test.describe('conectar com um botão', () => {
     await expect(copilot).toContainText('Conectado como voce-empresa', { timeout: 10_000 });
   });
 
-  test('o AWS Bedrock entra com a região e o perfil, e vira a IA do app com um clique', async ({ page }) => {
+  test('o AWS Bedrock entra pelo login da AWS no navegador, com um botão só', async ({ page }) => {
     await page.goto('/#conexoes');
     const bedrock = card(page, 'AWS Bedrock');
     await expect(bedrock.getByText('Desconectado')).toBeVisible();
+    // Região, perfil, chave e modelo ficam guardados em "Outras formas de entrar"; o caminho principal não pede nada.
+    await expect(bedrock.getByLabel('Região da AWS')).toBeHidden();
+    await bedrock.getByRole('button', { name: 'Entrar na AWS' }).click();
+    await expect(bedrock).toContainText('Termine o login da AWS no navegador que abriu');
+    await expect(bedrock.getByRole('button', { name: 'Usar um código' })).toHaveCount(0);
+    await expect(bedrock).toContainText('com o login da AWS no navegador', { timeout: 10_000 });
+    await expect(bedrock).toContainText('Claude Opus 5.5 · us-east-1');
+  });
+
+  test('o AWS Bedrock ainda entra com a região e o perfil, e vira a IA do app com um clique', async ({ page }) => {
+    await page.goto('/#conexoes');
+    const bedrock = card(page, 'AWS Bedrock');
+    await expect(bedrock.getByText('Desconectado')).toBeVisible();
+    await bedrock.getByText('Outras formas de entrar e opções').click();
     await bedrock.getByLabel('Região da AWS').fill('sa-east-1');
     await bedrock.getByLabel('Perfil da AWS (opcional)').fill('empresa-dev');
-    await bedrock.getByRole('button', { name: 'Conectar' }).click();
+    await bedrock.getByRole('button', { name: 'Conectar com perfil ou chave' }).click();
     await expect(bedrock).toContainText('Claude Opus 5.5 · us-east-1', { timeout: 10_000 });
     await expect(bedrock).toContainText('com o perfil da AWS');
 

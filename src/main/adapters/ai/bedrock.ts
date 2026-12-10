@@ -3,7 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { AnthropicBedrockMantle } from '@anthropic-ai/bedrock-sdk';
 import type { ConnectionMethod } from '@shared/domain/model';
 import { ConnectError, PrevalidationError, isAbort } from '@shared/application/ports';
-import type { AiService, AiSignIn, PrevalidationInput } from '@shared/application/ports';
+import type { AiService, AiSignIn, PrevalidationInput, StepReporter } from '@shared/application/ports';
 import { readFixAnswer, readReproduceAnswer } from '@shared/domain/ai/agents';
 import { readPrevalidationAnswer } from '@shared/domain/ai/prevalidation';
 import { CODE_TOOLS, WRITE_TOOLS, createCodeTools } from './code-tools';
@@ -38,6 +38,13 @@ export interface BedrockSettings {
   accessKeyId?: string;
   secretAccessKey?: string;
   sessionToken?: string;
+  /** AWS_ENTRADA=navegador: o login do console pelo navegador, num perfil; chaves guardadas ficam de fora. */
+  browserLogin?: boolean;
+}
+
+/** O login da AWS no navegador (console-login.ts); os testes passam um de mentira. */
+export interface AwsBrowserLogin {
+  signIn(input: { region: string; profile?: string; step: StepReporter; signal: AbortSignal }): Promise<{ profile: string; session: string; account: string }>;
 }
 
 /** A parte do cliente da Anthropic que o app usa; os testes passam uma de mentira. */
@@ -59,6 +66,8 @@ export interface BedrockOptions {
   /** O fetch da sessão de rede do app (o proxy e os certificados do Windows). */
   fetch?: typeof fetch;
   makeClient?: BedrockClientMaker;
+  /** Entrar na AWS pelo navegador, sem o AWS CLI. */
+  browserLogin?: AwsBrowserLogin;
   /** Fica sabendo o que aconteceu, para o diagnóstico. Nunca uma chave, o que foi perguntado ou o que a IA leu. */
   note?: (what: string, detail?: Record<string, unknown>) => void;
 }
@@ -99,6 +108,7 @@ const takesEffort = (model: string): boolean => /(opus|sonnet|haiku)-5|fable|myt
 
 /** Como o app entrou na AWS, nas palavras dele. */
 export function methodOf(settings: BedrockSettings): ConnectionMethod {
+  if (settings.browserLogin) return 'aws-console';
   if (settings.apiKey) return 'aws-api-key';
   if (settings.accessKeyId && settings.secretAccessKey) return 'aws-keys';
   return 'aws-profile';
@@ -162,19 +172,19 @@ export function createBedrockService(options: BedrockOptions): AiService {
   const make = options.makeClient ?? ((settings) => makeMantleClient(settings, options.fetch));
 
   /** As configurações de agora, com o modelo de cada pedido quando ele diz um. */
-  const current = (model?: string): BedrockSettings => {
-    const settings = options.settings();
+  const current = (model?: string, override?: Partial<BedrockSettings>): BedrockSettings => {
+    const settings = { ...options.settings(), ...override };
     const chosen = model && model !== 'auto' ? model : settings.model || DEFAULT_BEDROCK_MODEL;
     return { ...settings, model: chosen };
   };
 
   /** Uma pergunta sem ferramentas, com resposta estrita: o teste, o organizador e a Conversa. */
   async function strict(
-    ask: { prompt: string; schema: unknown; model?: string; what: string; timeout: number; maxTokens: number },
+    ask: { prompt: string; schema: unknown; model?: string; what: string; timeout: number; maxTokens: number; settings?: Partial<BedrockSettings> },
     signal: AbortSignal,
   ): Promise<{ answer: string; credits: number; model: string }> {
     if (signal.aborted) throw stopped();
-    const settings = current(ask.model);
+    const settings = current(ask.model, ask.settings);
     const client = make(settings);
     try {
       const message = await client.create(
@@ -200,9 +210,10 @@ export function createBedrockService(options: BedrockOptions): AiService {
     }
   }
 
-  async function test(): Promise<{ model: string; credits: number }> {
+  async function test(override?: Partial<BedrockSettings>): Promise<{ model: string; credits: number }> {
     const asked = await strict(
       {
+        ...(override ? { settings: override } : {}),
         prompt: 'Teste de conexão. Responda apenas com {"ok": true}.',
         schema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'], additionalProperties: false },
         what: 'test',
@@ -309,17 +320,27 @@ export function createBedrockService(options: BedrockOptions): AiService {
     async signIn({ step, signal }): Promise<AiSignIn> {
       step({ kind: 'starting' });
       if (signal.aborted) throw stopped();
-      const settings = current();
-      const answered = await test();
+      let settings = current();
+      let login: { profile: string; account: string } | null = null;
+      if (settings.browserLogin) {
+        if (!options.browserLogin) throw new ConnectError('unexpected', 'no browser login here');
+        // O login do console abre no navegador; o que ele devolve fica num perfil, que o resto do app passa a usar.
+        login = await options.browserLogin.signIn({ region: settings.region, profile: settings.profile, step, signal });
+        if (signal.aborted) throw stopped();
+        step({ kind: 'starting' });
+        settings = current(undefined, { profile: login.profile });
+      }
+      const answered = await test(login ? { profile: login.profile } : undefined);
       if (signal.aborted) throw stopped();
       return {
-        account: settings.profile ? `${settings.profile} (${settings.region})` : settings.region,
+        account: login ? `${login.account} (${login.profile})` : settings.profile ? `${settings.profile} (${settings.region})` : settings.region,
         method: methodOf(settings),
         detail: `${modelName(answered.model)} · ${settings.region}`,
+        ...(login ? { awsProfile: login.profile } : {}),
       };
     },
 
-    test,
+    test: () => test(),
 
     async organize(input, signal) {
       const asked = await strict(

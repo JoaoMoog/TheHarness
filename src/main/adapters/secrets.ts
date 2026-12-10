@@ -26,6 +26,8 @@ const FILE = 'segredos.json';
 const VERSION = 1;
 /** Maior que qualquer token; um endereço de proxy com senha cabe com folga. */
 const MAX_LENGTH = 8192;
+/** Um login renovável da Microsoft, com a conta e o diretório junto, pode passar do tamanho de um token digitado. */
+const MAX_INTERNAL_LENGTH = 32768;
 
 export interface Cipher {
   available(): boolean;
@@ -47,6 +49,8 @@ export const windowsCipher: Cipher = {
  */
 export const INTERNAL_SECRETS = ['M365_REFRESH_TOKEN', 'AZURE_DEVOPS_LOGIN'] as const;
 export type InternalSecret = (typeof INTERNAL_SECRETS)[number];
+
+const isInternal = (name: string): name is InternalSecret => (INTERNAL_SECRETS as readonly string[]).includes(name);
 
 export interface Secrets {
   /** Os nomes dos segredos guardados. */
@@ -90,7 +94,8 @@ export async function openSecrets({ dir, cipher = windowsCipher }: { dir: string
     try {
       const parsed = JSON.parse(text) as { secrets?: Record<string, unknown> };
       for (const [name, encrypted] of Object.entries(parsed.secrets ?? {})) {
-        if (typeof encrypted !== 'string' || !variableDef(name)?.secret) continue;
+        // Os logins que o app guardou sozinho também voltam: sem eles, a pessoa teria de entrar de novo a cada abertura.
+        if (typeof encrypted !== 'string' || !(variableDef(name)?.secret || isInternal(name))) continue;
         try {
           const value = cipher.decrypt(Buffer.from(encrypted, 'base64'));
           values.set(name, value);
@@ -120,7 +125,7 @@ export async function openSecrets({ dir, cipher = windowsCipher }: { dir: string
       await store(name, given);
     },
     async keep(name, given) {
-      if (!(INTERNAL_SECRETS as readonly string[]).includes(name)) throw new SecretNotKeptError('not-a-secret');
+      if (!isInternal(name)) throw new SecretNotKeptError('not-a-secret');
       await store(name, given);
     },
   };
@@ -135,7 +140,7 @@ export async function openSecrets({ dir, cipher = windowsCipher }: { dir: string
     }
     const value = given.trim();
     if (!value) throw new SecretNotKeptError('empty');
-    if (value.length > MAX_LENGTH || /[\u0000-\u001f\u007f]/.test(value)) throw new SecretNotKeptError('not-valid');
+    if (value.length > (isInternal(name) ? MAX_INTERNAL_LENGTH : MAX_LENGTH) || /[\u0000-\u001f\u007f]/.test(value)) throw new SecretNotKeptError('not-valid');
     if (!cipher.available()) throw new SecretNotKeptError('no-encryption');
     values.set(name, value);
     held.add(value);

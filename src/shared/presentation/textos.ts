@@ -1440,6 +1440,12 @@ export const t = {
     aiNotInUse: (other: string) => `Conectado, mas o app está usando o ${other}.`,
     useThisAi: 'Usar esta IA',
     usingAi: (name: string) => `Agora o app usa o ${name}.`,
+    awsSignIn: 'Entrar na AWS',
+    awsSignInAgain: 'Entrar na AWS de novo',
+    awsSignInIntro:
+      'O navegador abre o login da AWS. Entre como no console e escolha a sessão (o seu perfil de dev, por exemplo). O app guarda o login e renova sozinho, sem terminal e sem chave para colar.',
+    awsMoreOptions: 'Outras formas de entrar e opções',
+    awsUseProfile: 'Conectar com perfil ou chave',
     awsRegion: 'Região da AWS',
     awsRegionHint: 'Onde o Bedrock da empresa está: us-east-1, sa-east-1…',
     awsProfile: 'Perfil da AWS (opcional)',
@@ -1472,6 +1478,7 @@ export const t = {
       'aws-profile': 'com o perfil da AWS',
       'aws-keys': 'com chaves de acesso da AWS',
       'aws-api-key': 'com a chave do Bedrock',
+      'aws-console': 'com o login da AWS no navegador',
     } satisfies Record<ConnectionMethod, string>,
     checked: (time: string) => `Conferido ${time}`,
     githubLogin: 'Qual conta do GitHub',
@@ -1507,6 +1514,11 @@ export const t = {
       alreadySystem: 'já em uso',
       continue: 'Continuar',
       noProjects: 'Marque pelo menos um projeto.',
+      /** O login da AWS no navegador: não há código para digitar. */
+      aws: {
+        waitingBrowser: 'Termine o login da AWS no navegador que abriu e escolha a sessão do console. Depois volte para cá.',
+        useCodeHint: 'Se o navegador não abriu, clique em Abrir de novo.',
+      },
       /** Os mesmos passos, para o login da Microsoft (o calendário). */
       microsoft: {
         waitingBrowser: 'Termine o login da Microsoft no navegador que abriu. Depois volte para cá.',
@@ -1588,7 +1600,11 @@ export const t = {
       ],
       'aws-credentials': [
         'A AWS não aceitou a entrada.',
-        'Faça o login do perfil (aws sso login --profile nome) e clique em Conectar de novo, ou cole uma chave do Bedrock. Chaves de acesso do IAM vão em Administração.',
+        'Clique em Entrar na AWS e termine o login no navegador. Com um perfil de login único, faça antes o aws sso login --profile nome.',
+      ],
+      'aws-login-permission': [
+        'A AWS aceitou o login, mas a sua conta não pode entrar por ferramentas.',
+        'Peça a quem administra a AWS a política SignInLocalDevelopmentAccess (ou as permissões signin:AuthorizeOAuth2Access e signin:CreateOAuth2Token) e clique em Entrar na AWS de novo.',
       ],
       'bedrock-no-access': [
         'A conta entrou, mas não pode usar este modelo.',
@@ -1868,6 +1884,7 @@ export const t = {
       REVISAO_IA: 'Revisão da IA antes de subir',
       BUILD_CORRECAO_IA: 'Build quebrado: a IA corrige',
       RESUMO_IA: 'Novidades resumidas pela IA',
+      AWS_ENTRADA: 'Como entrar na AWS',
       AWS_REGION: 'Região da AWS',
       AWS_PROFILE: 'Perfil da AWS',
       AWS_BEARER_TOKEN_BEDROCK: 'Chave do Bedrock',
@@ -1914,6 +1931,8 @@ export const t = {
         'Na tela Hoje, as novidades desde a sua última visita. "ligado" (padrão): a IA resume em duas frases, diz por onde começar e explica o que mudou no texto de um card; só títulos e textos de cards vão para ela, nunca código. "desligado": a lista aparece do mesmo jeito, na ordem do app.',
       BUILD_CORRECAO_IA:
         'Quando a pipeline de uma tarefa quebra por erro no código ou num teste. "fazer" (padrão): a IA lê o log, corrige numa branch nova, abre o pull request para dev e revisa ele, sem você pedir; você só aprova. "propor": mostra o botão "Corrigir com a IA". "desligada": nem o botão.',
+      AWS_ENTRADA:
+        '"navegador": o botão Entrar na AWS abre o login da AWS no navegador, você escolhe a sessão do console (o seu perfil de dev, por exemplo) e pronto; o app guarda o login no perfil da AWS e renova sozinho. "perfil" (padrão): a chave do Bedrock, as chaves de acesso ou o perfil abaixo, como antes.',
       AWS_REGION: 'A região do Bedrock da empresa, como us-east-1 ou sa-east-1.',
       AWS_PROFILE: 'Um perfil do AWS CLI (~/.aws/config), inclusive de login único. Vazio: as variáveis do sistema ou o perfil padrão.',
       AWS_BEARER_TOKEN_BEDROCK: 'Uma chave de API do Bedrock. Vale antes do perfil e das chaves de acesso.',

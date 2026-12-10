@@ -109,7 +109,10 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
 
   // Conectar, pré-validação, segundo cérebro e Automático rodam o mesmo código do app de verdade, com o lado de fora de mentira.
   // "experimentos" (Testes Internos) não está no computador: dá para ver o "Clonar".
-  const services = createFakeServices({ delayMs: options.agentDelayMs ?? 900, projects: () => snapshot.azureProjects, notCloned: ['experimentos'] });
+  const services = createFakeServices({ delayMs: options.agentDelayMs ?? 900, projects: () => snapshot.azureProjects,
+    notCloned: ['experimentos'],
+    awsWay: () => snapshot.variables.find((each) => each.name === 'AWS_ENTRADA')?.value,
+  });
   const { dispose: _stop, ...connected } = connectedActions({
     read: () => snapshot,
     write: (next) => update(next),

@@ -82,6 +82,7 @@ export const CONNECTION_PROBLEMS: ReadonlySet<ConnectError['kind']> = new Set([
   'github-login-failed',
   'engine-blocked',
   'aws-credentials',
+  'aws-login-permission',
   'bedrock-no-access',
   'bedrock-model',
 ]);
@@ -232,6 +233,8 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
         const checked = checkVariable(name, value);
         if ('value' in checked) given[name] = checked.value;
       }
+      // Entrar pelo navegador fica lembrado: o "Entrar de novo" e o app reaberto seguem pelo mesmo caminho.
+      if (input?.awsLogin) given['AWS_ENTRADA'] = input.awsLogin === 'browser' ? 'navegador' : 'perfil';
       if (Object.keys(given).length > 0) write(connected.setVariables(read(), given, 'you'));
     }
     // A conta do GitHub escolhida no cartão do Copilot: github.com, o GitHub da empresa (ghe.com) ou a EMU pelo login da Microsoft.
@@ -252,6 +255,8 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     try {
       const signedIn = await ai.signIn({ step: stepper(id, signal), signal, deviceCode: input?.deviceCode });
       if (signal.aborted) return;
+      // O login da AWS no navegador cria (ou usa) um perfil do ~/.aws/config: o app passa a usar esse perfil.
+      if (id === 'bedrock' && signedIn.awsProfile) write(connected.setVariables(read(), { AWS_PROFILE: signedIn.awsProfile }, 'you'));
       write(
         connected.patchConnection(read(), id, {
           status: 'connected',
