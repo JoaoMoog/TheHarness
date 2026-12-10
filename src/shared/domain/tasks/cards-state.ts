@@ -4,6 +4,7 @@ import type { AzureCard } from './cards';
 import { acceptanceOf, cardInfoOf, priorityOfCard, stageOfCard, systemOfCard, textOfHtml } from './cards';
 import { t } from '../../presentation/textos';
 import type { ChangeContext } from './transitions';
+import { noteCardChange } from './card-change';
 
 /**
  * O que uma leitura dos cards da pessoa muda. O Azure é dono do que um card diz
@@ -58,7 +59,9 @@ export function applyCards(snapshot: Snapshot, cards: readonly AzureCard[], cont
         next.history = [{ at: context.now, text: t.cards.stateChanged(card.state) }, ...existing.history];
       }
       if (next.prevalidation?.status === 'done' && askedOf(next) !== askedOf(existing)) next.prevalidation = { ...next.prevalidation, status: 'stale' };
-      tasks = tasks.map((task) => (task.id === existing.id ? next : task));
+      // Mudado por outra pessoa no Azure: o que o card dizia antes fica guardado, para a pessoa ver o que mudou.
+      const noted = existing.card?.rev === undefined ? next : noteCardChange(existing, next, context.now);
+      tasks = tasks.map((task) => (task.id === existing.id ? noted : task));
       continue;
     }
 

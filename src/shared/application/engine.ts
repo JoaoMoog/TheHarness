@@ -24,6 +24,7 @@ import { cardWritingActions } from './tasks/card-writing';
 import { cardActions } from './tasks/cards';
 import { reviewRequestActions } from './review/review-requests';
 import { explainActions } from './review/explain';
+import { newsActions } from './tasks/news';
 import { freshnessActions } from './tasks/freshness';
 import { driftActions } from './delivery/drift';
 import { riskActions } from './delivery/risk';
@@ -126,6 +127,7 @@ const KEPT = [
   'connections',
   'aiUsage',
   'focus',
+  'briefing',
   'audit',
   'brainStudy',
 ] as const satisfies ReadonlyArray<keyof Snapshot>;
@@ -289,6 +291,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const reviewRequests = reviewRequestActions({ read: () => snapshot, write: update, context, services });
   // "Explica pra mim": um commit, pull request ou falha explicado pela IA, num clique.
   const explanations = explainActions({ read: () => snapshot, write: update, context, services });
+  // "Novidades": a IA resume o que mudou desde a última visita e explica o que mudou nos cards.
+  const news = newsActions({ read: () => snapshot, write: update, context, services });
   // A branch de cada tarefa em andamento comparada com a de desenvolvimento.
   const freshness = freshnessActions({ read: () => snapshot, write: update, context, services });
   // Dev, homologação e produção comparadas: o que está adiante e falta antes.
@@ -465,6 +469,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     attachTestPlan: agents.attachTestPlan,
     reviewWithAi: reviewRequests.reviewWithAi,
     explain: explanations.explain,
+    refreshNews: news.refreshNews,
+    seenNews: news.seenNews,
+    seenCardChange: news.seenCardChange,
     updateTaskBranch: freshness.updateTaskBranch,
     assessRisk: risk.assessRisk,
     sendTaskChanges: freshness.sendTaskChanges,
@@ -489,6 +496,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       health.dispose();
       reviewRequests.dispose();
       explanations.dispose();
+      news.dispose();
       clearInterval(promotionTimer);
       clearTimeout(firstPromotionCheck);
       conversation.dispose();

@@ -43,6 +43,8 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'REVISAO_IA', group: 'ai', kind: 'choice', secret: false, fallback: 'bloquear', options: ['bloquear', 'avisar', 'desligada'] },
   // Quando a pipeline de uma tarefa quebra por código ou teste: "fazer" corrige e abre o PR sozinho, "propor" só mostra o botão.
   { name: 'BUILD_CORRECAO_IA', group: 'ai', kind: 'choice', secret: false, fallback: 'fazer', options: ['fazer', 'propor', 'desligada'] },
+  // As novidades da tela Hoje: "ligado" deixa a IA resumir e pôr em ordem; desligado, a lista vem na ordem do app.
+  { name: 'RESUMO_IA', group: 'ai', kind: 'choice', secret: false, fallback: 'ligado', options: ['ligado', 'desligado'] },
   { name: 'COPILOT_GITHUB_TOKEN', group: 'copilot', kind: 'secret', secret: true },
   { name: 'COPILOT_MOTOR', group: 'copilot', kind: 'file', secret: false, example: 'C:\\copilot\\copilot-runtime.exe' },
   { name: 'COPILOT_MODELO', group: 'copilot', kind: 'text', secret: false, fallback: 'auto' },

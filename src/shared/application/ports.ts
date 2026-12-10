@@ -537,6 +537,27 @@ export interface ExplainInput {
   model: string;
 }
 
+/**
+ * "Novidades": o que aconteceu desde a última visita, já em frases do app, para
+ * a IA resumir e pôr em ordem. Só títulos e estados: nenhum código vai junto.
+ */
+export interface BriefingInput {
+  /** "ontem às 18:00", "há 3 horas". */
+  since: string;
+  /** A tarefa em que a pessoa está agora, quando há uma. */
+  focus?: string;
+  items: Array<{ id: string; text: string }>;
+  model: string;
+}
+
+/** "O card mudou": o que o card dizia antes e o que diz agora, para a IA dizer o que isso muda. */
+export interface CardChangeInput {
+  task: { title: string; stage: string };
+  before: { title: string; summary: string; acceptance: string[] };
+  after: { title: string; summary: string; acceptance: string[] };
+  model: string;
+}
+
 /** O que um commit, ou o que um pull request, muda: para a IA explicar. */
 export interface ChangeDiff {
   /** A mensagem inteira do commit (só para commits). */
@@ -604,6 +625,10 @@ export interface AiService {
   explainFailure?(input: FailureInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** "Explica pra mim": diz em linguagem simples o que um commit, pull request ou falha muda e o impacto. Sem ferramentas. */
   explainChange?(input: ExplainInput, signal: AbortSignal): Promise<OrganizeAnswer>;
+  /** "Novidades": resume o que aconteceu desde a última visita e diz por onde começar. Sem ferramentas. */
+  writeBriefing?(input: BriefingInput, signal: AbortSignal): Promise<OrganizeAnswer>;
+  /** "O card mudou": diz em uma ou duas frases o que a mudança no texto do card muda para quem faz a tarefa. Sem ferramentas. */
+  explainCardChange?(input: CardChangeInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** Escreve o título e a descrição do pull request de uma tarefa, a partir dela e do que muda. Sem ferramentas. */
   describePullRequest?(input: PullRequestTextInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** Escreve as notas de versão de uma Subida, para quem usa o sistema. Sem ferramentas: a resposta é só dado. */

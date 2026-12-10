@@ -280,6 +280,19 @@ const EXTRA: Partial<Record<string, (now: Date) => Partial<Task>>> = {
     },
   }),
   't-4521': (now) => ({
+    // A Marina mudou o card hoje cedo: entrou um critério e o prazo ficou mais curto.
+    cardChange: {
+      since: minutesAgo(now, 70),
+      at: minutesAgo(now, 70),
+      before: {
+        title: 'Limite do PIX por horário',
+        summary: 'O cliente quer definir um valor máximo de PIX diferente para o período da noite, sem mudar o limite do dia.',
+        acceptance: ['O cliente escolhe a hora de início e de fim do período da noite.', 'Um PIX acima do limite da noite é recusado com uma mensagem clara.'],
+        priority: 1,
+        dueOn: day(now, 4),
+        state: 'Active',
+      },
+    },
     aiSpend: {
       byProvider: { copilot: 69 },
       byKind: { prevalidation: { credits: 22, runs: 1 }, reproduction: { credits: 47, runs: 1 } },

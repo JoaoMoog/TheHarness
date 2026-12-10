@@ -445,6 +445,79 @@ export const t = {
     },
   },
 
+  /** "Novidades": o que mudou desde a última visita, e por onde começar. */
+  news: {
+    title: 'Novidades',
+    since: (when: string) => `Desde ${when}`,
+    empty: 'Nada de novo desde a última vez. Siga com o que está fazendo.',
+    startHere: 'Comece por',
+    all: (count: number) => `Tudo o que mudou (${count})`,
+    seen: 'Visto',
+    seenNamed: 'Marcar as novidades como vistas',
+    reading: 'A IA está resumindo as novidades…',
+    byAi: (model: string) => `Resumo da IA (${model})`,
+    again: 'Resumir de novo',
+    open: 'Abrir',
+    otherSystems: (count: number) => `${count} ${plural(count, 'novidade de um sistema', 'novidades de sistemas')} em que a IA não lê ficou de fora do resumo.`,
+    line: {
+      cardArrived: 'Card novo para você',
+      cardArrivedUrgent: 'Card novo e urgente para você',
+      cardChanged: (fields: string) => `O card mudou: ${fields}`,
+      reviewWaiting: (author: string) => `${author} pediu sua revisão`,
+      buildBroke: (pipeline: string, branch: string) => `O build quebrou em ${pipeline} (${branch})`,
+      buildBrokeBecause: (summary: string) => `O build quebrou: ${summary}`,
+      fixReady: 'A IA terminou a correção e abriu o pull request: falta você revisar',
+      fixFailed: 'A correção da IA não terminou',
+      questions: (count: number, to?: string) =>
+        `A IA leu o pedido e ficou com ${count} ${plural(count, 'pergunta', 'perguntas')}${to ? ` para ${to}` : ''}`,
+      promoted: (environment: string) => `Subiu para ${environment}`,
+      promotionFailed: (environment: string) => `A subida para ${environment} falhou`,
+      releaseLive: 'A Subida para produção está no ar',
+      releaseFailed: 'A Subida para produção falhou',
+      aPipeline: 'Pipeline',
+    },
+    fields: {
+      title: 'título',
+      summary: 'descrição',
+      acceptance: 'critérios',
+      dueOn: 'prazo',
+      priority: 'prioridade',
+      state: 'estado',
+    },
+    problem: {
+      offline: 'Sem conexão com a IA agora: a lista abaixo está na ordem do app.',
+      unexpected: 'A IA não conseguiu resumir agora: a lista abaixo está na ordem do app.',
+    },
+  },
+
+  /** "O card mudou": o que alguém mudou no card no Azure desde que a pessoa viu. */
+  cardChange: {
+    pill: 'Card mudou',
+    title: 'O card mudou no Azure',
+    when: (when: string) => `Mudou ${when}. Compare com o que você viu da última vez.`,
+    ok: 'Entendi',
+    okNamed: (title: string) => `Entendi a mudança no card de "${title}"`,
+    reading: 'A IA está lendo o que mudou…',
+    aiSays: 'Em linguagem simples',
+    whatToDo: 'O que fazer',
+    titleChanged: 'Título',
+    description: 'Descrição',
+    before: 'Antes',
+    after: 'Agora',
+    added: 'Critérios novos',
+    removed: 'Critérios que saíram',
+    due: (from: string, to: string) => `Prazo: ${from} → ${to}`,
+    noDue: 'sem prazo',
+    priority: (from: string, to: string) => `Prioridade: ${from} → ${to}`,
+    priorities: { 1: 'urgente', 2: 'normal', 3: 'baixa' } as Record<1 | 2 | 3, string>,
+    state: (from: string, to: string) => `Estado no Azure: ${from} → ${to}`,
+    history: 'A mudança no card foi vista.',
+    problem: {
+      offline: 'Sem conexão com a IA agora.',
+      unexpected: 'A IA não conseguiu explicar a mudança agora.',
+    },
+  },
+
   /** A tarefa em que a pessoa está, e por onde começar quando não há nenhuma. */
   now: {
     title: 'Agora',
@@ -1790,6 +1863,7 @@ export const t = {
       IA_PROVEDOR: 'Qual IA usar',
       REVISAO_IA: 'Revisão da IA antes de subir',
       BUILD_CORRECAO_IA: 'Build quebrado: a IA corrige',
+      RESUMO_IA: 'Novidades resumidas pela IA',
       AWS_REGION: 'Região da AWS',
       AWS_PROFILE: 'Perfil da AWS',
       AWS_BEARER_TOKEN_BEDROCK: 'Chave do Bedrock',
@@ -1832,6 +1906,8 @@ export const t = {
         '"auto" usa a IA que estiver conectada (o Copilot primeiro); "copilot" ou "bedrock" fixam uma delas quando as duas estão conectadas.',
       REVISAO_IA:
         'Antes de um pull request de subida juntar, a IA lê o que ele muda e comenta no Azure DevOps. "bloquear" segura o pull request quando ela acha um problema sério (você decide se sobe mesmo assim); "avisar" só comenta; "desligada" não revisa.',
+      RESUMO_IA:
+        'Na tela Hoje, as novidades desde a sua última visita. "ligado" (padrão): a IA resume em duas frases, diz por onde começar e explica o que mudou no texto de um card; só títulos e textos de cards vão para ela, nunca código. "desligado": a lista aparece do mesmo jeito, na ordem do app.',
       BUILD_CORRECAO_IA:
         'Quando a pipeline de uma tarefa quebra por erro no código ou num teste. "fazer" (padrão): a IA lê o log, corrige numa branch nova, abre o pull request para dev e revisa ele, sem você pedir; você só aprova. "propor": mostra o botão "Corrigir com a IA". "desligada": nem o botão.',
       AWS_REGION: 'A região do Bedrock da empresa, como us-east-1 ou sa-east-1.',

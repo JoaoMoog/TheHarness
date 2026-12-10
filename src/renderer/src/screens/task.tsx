@@ -40,6 +40,7 @@ import type { Tone } from '@/components/kit';
 import { useApp, useStartTask } from '@/lib/app';
 import { hrefFor, navigate } from '@/lib/router';
 import { DuePill, UrgentMark } from '@/components/board';
+import { CardChangePanel, CardChangedPill } from '@/components/card-change';
 import { t } from '@/textos';
 import { ConcludeButton, FocusStrip } from '@/components/now';
 
@@ -819,6 +820,7 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
               </a>
             ) : null}
             {task.card?.arrivedAt ? <Pill tone="info">{t.cards.arrived}</Pill> : null}
+            <CardChangedPill task={task} />
           </p>
         }
         title={task.title}
@@ -838,6 +840,7 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
         }
       />
       <WhichSystem task={task} />
+      <CardChangePanel task={task} />
       <FocusStrip task={task} />
       <WhereIStopped task={task} />
       {features.pipelines || (features.promote && onRoute(task)) ? <Journey task={task} /> : task.card ? <CardProgress task={task} /> : <Progress task={task} />}

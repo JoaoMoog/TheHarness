@@ -11,7 +11,7 @@ import { FIX_SCHEMA, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, STUDY_SC
 import { readStudyAnswer } from '@shared/domain/brain/study';
 import { readTestPlanAnswer } from '@shared/domain/ai/test-plan';
 import { readReviewAnswer } from '@shared/domain/review/pr-review';
-import { CONVERSATION_SCHEMA, EXPLAIN_SCHEMA, FAILURE_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, PULL_REQUEST_TEXT_SCHEMA, RELEASE_NOTES_SCHEMA, conversationPrompt, explainPrompt, failurePrompt, organizePrompt, prevalidationPrompt, pullRequestTextPrompt, releaseNotesPrompt } from './prompts';
+import { BRIEFING_SCHEMA, CARD_CHANGE_SCHEMA, CONVERSATION_SCHEMA, EXPLAIN_SCHEMA, FAILURE_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, PULL_REQUEST_TEXT_SCHEMA, RELEASE_NOTES_SCHEMA, briefingPrompt, cardChangePrompt, conversationPrompt, explainPrompt, failurePrompt, organizePrompt, prevalidationPrompt, pullRequestTextPrompt, releaseNotesPrompt } from './prompts';
 
 /**
  * O Claude no AWS Bedrock (o endpoint bedrock-mantle, com a mesma API de
@@ -348,6 +348,22 @@ export function createBedrockService(options: BedrockOptions): AiService {
     async explainChange(input, signal) {
       const asked = await strict(
         { prompt: explainPrompt(input), schema: EXPLAIN_SCHEMA, model: input.model, what: 'explain a change', timeout: ORGANIZE_TIMEOUT_MS, maxTokens: 2500 },
+        signal,
+      );
+      return { answer: asked.answer, credits: asked.credits, model: asked.model };
+    },
+
+    async writeBriefing(input, signal) {
+      const asked = await strict(
+        { prompt: briefingPrompt(input), schema: BRIEFING_SCHEMA, model: input.model, what: 'write the briefing', timeout: ORGANIZE_TIMEOUT_MS, maxTokens: 1500 },
+        signal,
+      );
+      return { answer: asked.answer, credits: asked.credits, model: asked.model };
+    },
+
+    async explainCardChange(input, signal) {
+      const asked = await strict(
+        { prompt: cardChangePrompt(input), schema: CARD_CHANGE_SCHEMA, model: input.model, what: 'explain a card change', timeout: ORGANIZE_TIMEOUT_MS, maxTokens: 1000 },
         signal,
       );
       return { answer: asked.answer, credits: asked.credits, model: asked.model };
