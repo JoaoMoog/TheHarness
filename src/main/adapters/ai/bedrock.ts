@@ -7,7 +7,8 @@ import type { AiService, AiSignIn, PrevalidationInput } from '@shared/applicatio
 import { readFixAnswer, readReproduceAnswer } from '@shared/domain/ai/agents';
 import { readPrevalidationAnswer } from '@shared/domain/ai/prevalidation';
 import { CODE_TOOLS, WRITE_TOOLS, createCodeTools } from './code-tools';
-import { FIX_SCHEMA, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, testPlanPrompt } from './agent-prompts';
+import { FIX_SCHEMA, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, STUDY_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, studyPrompt, testPlanPrompt } from './agent-prompts';
+import { readStudyAnswer } from '@shared/domain/brain/study';
 import { readTestPlanAnswer } from '@shared/domain/ai/test-plan';
 import { readReviewAnswer } from '@shared/domain/review/pr-review';
 import { CONVERSATION_SCHEMA, EXPLAIN_SCHEMA, FAILURE_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, PULL_REQUEST_TEXT_SCHEMA, RELEASE_NOTES_SCHEMA, conversationPrompt, explainPrompt, failurePrompt, organizePrompt, prevalidationPrompt, pullRequestTextPrompt, releaseNotesPrompt } from './prompts';
@@ -396,6 +397,24 @@ export function createBedrockService(options: BedrockOptions): AiService {
             'Você só tem três ferramentas, todas de leitura: view, grep e glob. Siga o cenário pelo código antes de responder. Quando terminar, responda só com o JSON pedido.',
           read: (text) => readReproduceAnswer(text, names),
           what: 'reproduced a task',
+        },
+        progress,
+        signal,
+      );
+      return { ...ran.answer, credits: ran.credits, model: ran.model };
+    },
+
+    async studyRepository(input, progress, signal) {
+      const name = input.repository.name;
+      const ran = await codeLoop(
+        {
+          input: { repositories: [input.repository], model: input.model, maxCredits: input.maxCredits },
+          prompt: studyPrompt(input),
+          schema: STUDY_SCHEMA,
+          system:
+            'Você só tem três ferramentas, todas de leitura: view, grep e glob. Leia o código antes de responder. Quando terminar, responda só com o JSON pedido.',
+          read: (text) => readStudyAnswer(text, name),
+          what: 'studied a repository',
         },
         progress,
         signal,

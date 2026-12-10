@@ -37,7 +37,9 @@ export type NoteSourceKind =
   /** Outra pessoa disse isso numa mensagem. */
   | 'message'
   /** A pessoa disse isso numa Conversa (falando ou digitando): o microfone pode ter pegado outra pessoa. */
-  | 'conversation';
+  | 'conversation'
+  /** O app leu sozinho um repositório dos projetos escolhidos (README, pastas, comandos, pipeline), ou a IA leu o código dele. */
+  | 'study';
 
 export interface NoteSource {
   kind: NoteSourceKind;
@@ -48,6 +50,8 @@ export interface NoteSource {
   findingId?: string;
   /** O que a IA tinha dito, para uma nota que a corrige. */
   said?: string;
+  /** Para uma nota da leitura de um repositório: foi a IA que leu o código (e não só os arquivos do topo). */
+  ai?: true;
 }
 
 /** O quanto dá para confiar numa nota: nunca mais do que a origem dela permite, até a pessoa confirmá-la. */
@@ -153,4 +157,31 @@ export interface BrainEvent {
   ai?: true;
   /** O motivo da IA local, nas palavras dela. */
   reason?: string;
+}
+
+/* ------------------------------------------- a leitura dos projetos */
+
+/** Em que pé está a leitura de um repositório. */
+export type StudyState =
+  /** Lido, e as notas estão no Cérebro. */
+  | 'done'
+  /** Sendo lido agora. */
+  | 'reading'
+  /** Ainda não está neste computador: é lido quando for clonado. */
+  | 'not-cloned'
+  /** A pasta do clone não abriu. */
+  | 'failed';
+
+/** O que o app guarda sobre a leitura de cada repositório. */
+export interface RepoStudy {
+  repositoryId: string;
+  state: StudyState;
+  /** O commit lido da última vez. */
+  head?: string;
+  /** Quando foi lido da última vez. */
+  at?: string;
+  /** Quando a IA leu o código da última vez (ela só lê de novo depois de uma semana, e só se o código mudou). */
+  aiAt?: string;
+  /** O commit que a IA leu. */
+  aiHead?: string;
 }

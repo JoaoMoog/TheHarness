@@ -29,6 +29,7 @@ export const TRUST_OF_SOURCE: Readonly<Record<NoteSourceKind, NoteTrust>> = {
   code: 'medium',
   message: 'low',
   conversation: 'medium',
+  study: 'medium',
 };
 
 /** Palavras que não dizem nada sobre o assunto de um pedido, além das que os nomes já deixam de fora. */

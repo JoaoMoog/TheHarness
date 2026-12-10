@@ -255,7 +255,9 @@ export function brainFromOutside(snapshot: Snapshot, outside: BrainOutside, cont
 
 /** De onde uma ideia veio, do jeito que o "Aprendi com …" diz. */
 function fromWords(source: NoteSource): string {
-  return source.kind === 'message' ? t.brain.from.message(source.by) : t.brain.from[source.kind];
+  if (source.kind === 'message') return t.brain.from.message(source.by);
+  if (source.kind === 'study') return source.ai ? t.brain.from.studyAi : t.brain.from.study;
+  return t.brain.from[source.kind];
 }
 
 /** O que uma ideia descartada dizia: fica no diário só quando não tem nada que nunca pode ser guardado. */

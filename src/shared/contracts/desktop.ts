@@ -80,6 +80,7 @@ const LISTED_METHODS = [
   'saveNote',
   'removeNote',
   'undoBrainEvent',
+  'studyBrain',
   'resolveReview',
   'restoreNote',
   'chooseLocalAiFiles',
