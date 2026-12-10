@@ -55,6 +55,8 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'GITHUB_ENTRADA', group: 'copilot', kind: 'choice', secret: false, fallback: 'github', options: ['github', 'ghe', 'entra'] },
   { name: 'GITHUB_HOST', group: 'copilot', kind: 'url', secret: false, example: 'https://empresa.ghe.com' },
   // O Claude no AWS Bedrock (bedrock-mantle). Sem chave nem perfil, vale o que a AWS já tem neste computador (o AWS CLI, as variáveis do sistema).
+  // "navegador": o login do console pelo navegador, feito pelo app (como o aws login); "perfil": chave, chaves de acesso ou perfil, como antes.
+  { name: 'AWS_ENTRADA', group: 'aws', kind: 'choice', secret: false, fallback: 'perfil', options: ['navegador', 'perfil'] },
   { name: 'AWS_REGION', group: 'aws', kind: 'region', secret: false, fallback: 'us-east-1', example: 'sa-east-1' },
   { name: 'AWS_PROFILE', group: 'aws', kind: 'text', secret: false, example: 'empresa-dev' },
   { name: 'AWS_BEARER_TOKEN_BEDROCK', group: 'aws', kind: 'secret', secret: true },

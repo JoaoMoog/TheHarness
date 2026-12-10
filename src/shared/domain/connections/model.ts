@@ -16,7 +16,7 @@ export type AiProviderId = 'copilot' | 'bedrock';
 export type ConnectionStatus = 'connected' | 'connecting' | 'attention' | 'disconnected' | 'manual' | 'unavailable';
 
 /** Como o app entrou. */
-export type ConnectionMethod = 'microsoft' | 'az' | 'pat' | 'gh' | 'device' | 'token' | 'github' | 'entra' | 'm365' | 'm365-code' | 'aws-profile' | 'aws-keys' | 'aws-api-key';
+export type ConnectionMethod = 'microsoft' | 'az' | 'pat' | 'gh' | 'device' | 'token' | 'github' | 'entra' | 'm365' | 'm365-code' | 'aws-profile' | 'aws-keys' | 'aws-api-key' | 'aws-console';
 
 /** Em que ponto está o "Conectar", quando a pessoa tem algo para ver ou fazer. */
 export type ConnectionStep =
@@ -65,6 +65,8 @@ export type ConnectionProblemKind =
   | 'm365-login-failed'
   /** AWS: nenhuma credencial achada, ou a que foi achada não entra (perfil, chaves ou chave do Bedrock). */
   | 'aws-credentials'
+  /** AWS: o login pelo navegador entrou, mas a conta não tem a permissão de entrar por ferramentas (SignInLocalDevelopmentAccess). */
+  | 'aws-login-permission'
   /** AWS: a conta entrou, mas não pode usar aquele modelo do Bedrock (acesso ao modelo ou permissão do IAM). */
   | 'bedrock-no-access'
   /** AWS: a região ou o modelo escolhido não existe no Bedrock. */
