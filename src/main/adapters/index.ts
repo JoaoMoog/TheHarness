@@ -22,6 +22,7 @@ import type { AzureLogin } from './azure-devops/azure';
 import { createEntraLogin } from './azure-devops/entra';
 import { createBedrockService } from './ai/bedrock';
 import { createCloudWatchService } from './aws/cloudwatch';
+import { createAwsConsoleLogin } from './aws/console-login';
 import { createCopilotService } from './ai/copilot';
 import type { CopilotService, GithubLogin } from './ai/copilot';
 import { createHttp } from './http';
@@ -165,16 +166,36 @@ export function createServices(secrets: Secrets | null): Services {
     await followProxy();
     return connect.fetch(url, init);
   };
+  /**
+   * A entrada na AWS que o Bedrock, o Polly e o CloudWatch usam. Com o login
+   * pelo navegador (AWS_ENTRADA=navegador), só o perfil que o login criou:
+   * chaves guardadas de antes não passam na frente dele.
+   */
+  const awsEntry = (): { profile?: string; apiKey?: string; accessKeyId?: string; secretAccessKey?: string; sessionToken?: string; bedrockKeyOnly: boolean; browserLogin: boolean } => {
+    const profile = variable('AWS_PROFILE');
+    if (variable('AWS_ENTRADA') === 'navegador') return { ...(profile ? { profile } : {}), bedrockKeyOnly: false, browserLogin: true };
+    const apiKey = secrets?.get('AWS_BEARER_TOKEN_BEDROCK');
+    return {
+      ...(profile ? { profile } : {}),
+      apiKey,
+      accessKeyId: secrets?.get('AWS_ACCESS_KEY_ID'),
+      secretAccessKey: secrets?.get('AWS_SECRET_ACCESS_KEY'),
+      sessionToken: secrets?.get('AWS_SESSION_TOKEN'),
+      bedrockKeyOnly: Boolean(apiKey),
+      browserLogin: false,
+    };
+  };
+  const awsSigning = (): { profile?: string; accessKeyId?: string; secretAccessKey?: string; sessionToken?: string; bedrockKeyOnly: boolean } => {
+    const { apiKey: _apiKey, browserLogin: _browserLogin, ...signing } = awsEntry();
+    return signing;
+  };
+
   // A voz do check-in pela AWS: a mesma entrada do Bedrock, na região dele (ou na POLLY_REGIAO).
   polly = createPollyVoice({
     settings: () => ({
       region: variable('POLLY_REGIAO') ?? variable('AWS_REGION') ?? 'us-east-1',
       voice: variable('POLLY_VOZ') ?? DEFAULT_POLLY_VOICE,
-      profile: variable('AWS_PROFILE'),
-      accessKeyId: secrets?.get('AWS_ACCESS_KEY_ID'),
-      secretAccessKey: secrets?.get('AWS_SECRET_ACCESS_KEY'),
-      sessionToken: secrets?.get('AWS_SESSION_TOKEN'),
-      bedrockKeyOnly: Boolean(secrets?.get('AWS_BEARER_TOKEN_BEDROCK')),
+      ...awsSigning(),
     }),
     connected: () => {
       try {
@@ -293,11 +314,7 @@ export function createServices(secrets: Secrets | null): Services {
     health: createCloudWatchService({
       settings: () => ({
         region: variable('SAUDE_REGIAO') ?? variable('AWS_REGION') ?? 'us-east-1',
-        profile: variable('AWS_PROFILE'),
-        accessKeyId: secrets?.get('AWS_ACCESS_KEY_ID'),
-        secretAccessKey: secrets?.get('AWS_SECRET_ACCESS_KEY'),
-        sessionToken: secrets?.get('AWS_SESSION_TOKEN'),
-        bedrockKeyOnly: Boolean(secrets?.get('AWS_BEARER_TOKEN_BEDROCK')),
+        ...awsSigning(),
       }),
       connected: awsConnected,
       fetch: fetchHere as typeof fetch,
@@ -359,15 +376,12 @@ export function createServices(secrets: Secrets | null): Services {
     bedrock: pretendAi
       ? createFakeServices({ delayMs: Number(process.env['HARNESS_FAKE_AI_MS']) || 300, projects: () => [] }).bedrock
       : createBedrockService({
-          settings: () => ({
-            region: variable('AWS_REGION') ?? 'us-east-1',
-            model: variable('BEDROCK_MODELO') ?? '',
-            profile: variable('AWS_PROFILE'),
-            apiKey: secrets?.get('AWS_BEARER_TOKEN_BEDROCK'),
-            accessKeyId: secrets?.get('AWS_ACCESS_KEY_ID'),
-            secretAccessKey: secrets?.get('AWS_SECRET_ACCESS_KEY'),
-            sessionToken: secrets?.get('AWS_SESSION_TOKEN'),
-          }),
+          settings: () => {
+            const { bedrockKeyOnly: _keyOnly, ...entry } = awsEntry();
+            return { region: variable('AWS_REGION') ?? 'us-east-1', model: variable('BEDROCK_MODELO') ?? '', ...entry };
+          },
+          // O login do console pelo navegador, como o aws login, sem precisar do AWS CLI.
+          browserLogin: createAwsConsoleLogin({ openUrl: (url) => void openInBrowser(url).catch(() => undefined) }),
           fetch: fetchHere as typeof fetch,
           note: (what, detail) => note(what, detail),
         }),

@@ -469,6 +469,8 @@ export interface AiSignIn {
   plan?: string;
   /** O que mostrar no cartão, quando não é um plano: no Bedrock, o modelo e a região. */
   detail?: string;
+  /** Bedrock, com o login da AWS no navegador: o perfil do ~/.aws/config que ficou com o login. */
+  awsProfile?: string;
 }
 
 
