@@ -1,4 +1,4 @@
-import { ArrowUpRight, CalendarClock, ExternalLink, Flag, GitMerge, ListChecks, LoaderCircle, RefreshCw } from 'lucide-react';
+import { ArrowUpRight, CalendarClock, ExternalLink, Flag, GitMerge, LoaderCircle, RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { InboxItem, Task, TaskStage } from '@shared/domain/model';
@@ -9,6 +9,10 @@ import { byUrgency } from '@shared/domain/tasks/order';
 import { buildOverview } from '@shared/domain/tasks/overview';
 import { openPendingCount } from '@shared/domain/tasks/pending';
 import { taskRoute } from '@shared/contracts/routes';
+import type { Route } from '@shared/contracts/routes';
+import { isUnder, workTasks } from '@shared/domain/tasks/card-tree';
+import { CardTrail } from '@/components/card-tree';
+import { CardPending } from '@/components/pending';
 import { RouteDots, whereItIs } from '@/components/journey';
 import { attentionLine, attentionTone, showsOnCard } from '@/components/attention';
 import { Avatar, Button, Code, Pill, Tag, ToneIcon, cx } from '@/components/kit';
@@ -70,6 +74,8 @@ interface Alert {
   updateFrom?: string;
   /** Pronta para homologação: o cartão oferece subir, com a janela de sempre. */
   promoteHml?: boolean;
+  /** Um lugar do app que explica o alerta, como a execução que quebrou. */
+  to?: Route;
 }
 
 /** O que um agente está fazendo agora nesta tarefa, se algum está. */
@@ -111,6 +117,9 @@ function TaskCard({ task, now, showSystem, alerts }: { task: Task; now: Date; sh
           {task.requestedBy ? <Requester name={task.requestedBy} /> : null}
         </header>
       ) : null}
+
+      {/* Onde o card fica no Azure: a Feature em que a pessoa atua, e acima dela o Épico e a Iniciativa. */}
+      <CardTrail task={task} />
 
       <h3 className="flex items-start gap-2 font-sans leading-snug font-medium">
         <a href={hrefFor(taskRoute(task))} className="card-link min-w-0 flex-1">
@@ -157,6 +166,11 @@ function TaskCard({ task, now, showSystem, alerts }: { task: Task; now: Date; sh
                     <ExternalLink aria-hidden className="size-3" />
                   </a>
                 ) : null}
+                {alert.to ? (
+                  <a href={hrefFor(alert.to)} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+                    {t.overview.whyBroke}
+                  </a>
+                ) : null}
                 {alert.updateFrom ? <UpdateBranch taskId={task.id} base={alert.updateFrom} /> : null}
                 {alert.promoteHml ? (
                   <span>
@@ -171,26 +185,25 @@ function TaskCard({ task, now, showSystem, alerts }: { task: Task; now: Date; sh
         </ul>
       ) : null}
 
-      {task.priority === 1 || task.dueOn || pending > 0 || task.cardChange ? (
+      {task.priority === 1 || task.dueOn || task.cardChange ? (
         <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
           <CardChangedPill task={task} />
           {task.priority === 1 ? <UrgentMark /> : null}
           {task.dueOn ? <DuePill dueOn={task.dueOn} now={now} /> : null}
-          {pending > 0 ? (
-            <Pill tone="neutral" icon={<ListChecks aria-hidden className="size-3.5 text-muted-foreground" />}>
-              {t.pending.count(pending)}
-            </Pill>
-          ) : null}
         </p>
       ) : null}
 
-      {followsAzure ? (
-        task.card?.arrivedAt ? (
-          <p>
-            <Pill tone="info">{t.cards.arrived}</Pill>
-          </p>
-        ) : null
-      ) : waiting ? (
+      {/* As pendências da tarefa, no próprio cartão: marcar uma leva um clique, sem sair do quadro. */}
+      <CardPending taskId={task.id} />
+
+      {/* Um card que acabou de chegar do Azure diz isso no cartão, sem uma lista à parte. */}
+      {task.card?.arrivedAt ? (
+        <p>
+          <Pill tone="info">{t.cards.arrived}</Pill>
+        </p>
+      ) : null}
+
+      {followsAzure ? null : waiting ? (
         <Button size="sm" className="w-full" aria-label={t.tasks.startNamed(task.title)} onClick={() => start(task)}>
           {t.tasks.start}
         </Button>
@@ -313,10 +326,11 @@ export function RefreshCards(): ReactNode {
  * tarefa, e as tarefas de "A fazer" até "Pronta". Cada cartão mostra o que
  * precisa da pessoa nele.
  */
-export function Board(): ReactNode {
+export function Board({ front = null }: { front?: number | null }): ReactNode {
   const { snapshot, features, now, systemId } = useApp();
   const inSystem = useSystemFilter();
-  const tasks = snapshot.tasks.filter((task) => inSystem(task.systemId));
+  // Um card que só agrupa outros (a Iniciativa ou Feature acima das histórias da pessoa) aparece na trilha deles, não como cartão.
+  const tasks = workTasks(snapshot.tasks.filter((task) => inSystem(task.systemId))).filter((task) => front === null || isUnder(task, front));
   const limit = snapshot.settings.maxTasksInProgress;
   const stages = boardStages(features);
   // Uma tarefa em algum ponto do caminho da subida, vista enquanto esse caminho não pode ser mostrado, ainda está sendo feita.
@@ -330,7 +344,15 @@ export function Board(): ReactNode {
   const alerts = useMemo(() => {
     const byTask = new Map<string, Alert[]>();
     for (const item of buildOverview(snapshot, now, systemId).attention) {
-      if (item.kind === 'pipeline-failed' || item.kind === 'environment-drift' || !showsOnCard(item)) continue;
+      // A execução que quebrou numa tarefa vai para o cartão dela, explicada; as que não são de uma tarefa ficam na faixa de ambientes.
+      if (item.kind === 'pipeline-failed') {
+        const taskId = snapshot.runs.find((run) => run.id === item.runId)?.taskId;
+        const line = attentionLine(item, snapshot, now);
+        if (!taskId || !line) continue;
+        byTask.set(taskId, [...(byTask.get(taskId) ?? []), { reason: `${line.title}: ${line.reason}`, tone: attentionTone(item), to: line.to }]);
+        continue;
+      }
+      if (item.kind === 'environment-drift' || !showsOnCard(item)) continue;
       const line = attentionLine(item, snapshot, now);
       if (!line) continue;
       const alert: Alert = { reason: line.reason, tone: attentionTone(item) };

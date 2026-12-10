@@ -333,6 +333,21 @@ export interface CardInfo {
   rev?: number;
   /** Quando o card chegou pela primeira vez; presente até a pessoa vê-lo. */
   arrivedAt?: string;
+  /**
+   * Onde o card fica na árvore do Azure, da raiz até o pai dele: Iniciativa,
+   * Épico, Feature... Vazio, ou ausente, num card sem pai.
+   */
+  path?: CardAncestor[];
+}
+
+/** Um card acima de outro na árvore do Azure (o pai, o pai do pai...): só o que o app mostra dele. */
+export interface CardAncestor {
+  id: number;
+  /** "Initiative", "Epic", "Feature", "User Story"... como o Azure chama o tipo. */
+  type: string;
+  title: string;
+  /** A página do card no Azure DevOps. */
+  url: string;
 }
 
 /* -------------------------------------------------------- Caixa de entrada */

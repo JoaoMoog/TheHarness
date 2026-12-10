@@ -27,7 +27,8 @@ test.describe('o app sem nada conectado', () => {
 
     // Nenhum dado inventado, e nenhum aviso dizendo que há.
     await expect(page.getByText('Dados de exemplo')).toHaveCount(0);
-    await expect(page.getByText('Nada precisando de você agora.')).toBeVisible();
+    // O que precisa da pessoa fica nos cartões: com o quadro vazio, não há lista à parte dizendo que não há nada.
+    await expect(page.getByRole('heading', { level: 2, name: 'Precisa de você' })).toHaveCount(0);
     await expect(page.getByText('Tudo guardado neste computador')).toBeVisible();
 
     // Lugares que precisam de conexão não estão no menu, e os endereços deles levam ao início.
@@ -94,7 +95,10 @@ test.describe('o app sem nada conectado', () => {
     await progress.getByText('Fazendo', { exact: true }).click();
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Hoje' }).click();
     await expect(section(page, 'Fazendo').getByRole('heading', { level: 3 })).toHaveText(['No extrato em PDF, o total precisa vir em negrito']);
-    await expect(section(page, 'Pendências').getByRole('checkbox', { name: 'E a data de emissão no rodapé.' })).toBeVisible();
+    // A pendência fica no próprio cartão.
+    const doingCard = section(page, 'Fazendo').getByRole('article');
+    await doingCard.getByRole('button', { name: '1 pendência' }).click();
+    await expect(doingCard.getByRole('checkbox', { name: 'E a data de emissão no rodapé.' })).toBeVisible();
   });
 
   test('uma tarefa esperando no quadro começa e termina com um clique cada', async ({ page }) => {

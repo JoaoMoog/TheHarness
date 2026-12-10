@@ -138,6 +138,14 @@ describe('Azure DevOps, só leitura', () => {
     expect(cards[0]!.description).toContain('<b>errado</b>');
     expect(cards[0]!.url).toBe(`${fake.org}/Pagamentos/_workitems/edit/101`);
     expect(cards[1]).not.toHaveProperty('dueOn');
+    // A árvore acima do card, da Iniciativa (noutro projeto) até a Feature; um card sem pai tem a árvore vazia.
+    expect(cards[0]!.parentId).toBe(20);
+    expect(cards[0]!.path).toEqual([
+      { id: 1, type: 'Initiative', title: 'Receitas 2027', url: `${fake.org}/Portf%C3%B3lio/_workitems/edit/1` },
+      { id: 10, type: 'Epic', title: 'Cobrança', url: `${fake.org}/Pagamentos/_workitems/edit/10` },
+      { id: 20, type: 'Feature', title: 'Juros e multas', url: `${fake.org}/Pagamentos/_workitems/edit/20` },
+    ]);
+    expect(cards[1]!.path).toEqual([]);
 
     const queries = fake.calls.filter((call) => call.path.endsWith('/_apis/wit/wiql'));
     expect(queries.map((call) => [call.method, call.path.split('/')[2]])).toEqual([

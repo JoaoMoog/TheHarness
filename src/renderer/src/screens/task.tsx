@@ -37,6 +37,7 @@ import {
   ToneIcon,
 } from '@/components/kit';
 import type { Tone } from '@/components/kit';
+import { CardTreePath } from '@/components/card-tree';
 import { useApp, useStartTask } from '@/lib/app';
 import { hrefFor, navigate } from '@/lib/router';
 import { DuePill, UrgentMark } from '@/components/board';
@@ -800,28 +801,32 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
     <>
       <ScreenHeader
         eyebrow={
-          <p className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-            {back}
-            {/* "Sem card ainda" só quer dizer algo onde existem cards. */}
-            {features.cards || task.cardId !== undefined ? (
-              <span className="text-sm text-muted-foreground">
-                {task.cardId === undefined ? t.common.noCard : t.common.card(task.cardId)}
-              </span>
-            ) : null}
-            {task.card ? (
-              <a
-                href={task.card.url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
-              >
-                {t.cards.open}
-                <ExternalLink aria-hidden className="size-3.5" />
-              </a>
-            ) : null}
-            {task.card?.arrivedAt ? <Pill tone="info">{t.cards.arrived}</Pill> : null}
-            <CardChangedPill task={task} />
-          </p>
+          <>
+            <p className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+              {back}
+              {/* "Sem card ainda" só quer dizer algo onde existem cards. */}
+              {features.cards || task.cardId !== undefined ? (
+                <span className="text-sm text-muted-foreground">
+                  {task.cardId === undefined ? t.common.noCard : t.common.card(task.cardId)}
+                </span>
+              ) : null}
+              {task.card ? (
+                <a
+                  href={task.card.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+                >
+                  {t.cards.open}
+                  <ExternalLink aria-hidden className="size-3.5" />
+                </a>
+              ) : null}
+              {task.card?.arrivedAt ? <Pill tone="info">{t.cards.arrived}</Pill> : null}
+              <CardChangedPill task={task} />
+            </p>
+            {/* Onde o card fica no Azure: da Iniciativa até ele. */}
+            <CardTreePath task={task} />
+          </>
         }
         title={task.title}
         intro={

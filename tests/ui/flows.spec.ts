@@ -610,10 +610,10 @@ test.describe('pipelines', () => {
 
   test('uma execução que falhou diz por quê, e a IA corrige a tarefa a partir do log', async ({ page }) => {
     await page.goto('/');
-    // Na Hoje, a falha já vem explicada.
-    const attention = page.getByRole('region', { name: 'Precisa de você' });
-    await expect(attention.getByRole('link', { name: /approver-web/ })).toContainText('Falhou: O teste "aprova em lote só os pedidos selecionados" falhou');
-    await attention.getByRole('link', { name: /approver-web/ }).click();
+    // Na Hoje, a falha já vem explicada no cartão da tarefa.
+    const card = page.getByRole('article').filter({ hasText: 'Aprovação em lote' });
+    await expect(card).toContainText('Falhou: O teste "aprova em lote só os pedidos selecionados" falhou');
+    await card.getByRole('link', { name: 'Ver por que quebrou' }).click();
 
     const why = page.getByRole('region', { name: 'Por que quebrou' });
     await expect(why).toContainText('Teste falhou');

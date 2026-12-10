@@ -14,6 +14,7 @@ import type {
   Pipeline,
   BrainNote,
   CardCategory,
+  CardAncestor,
   CardChange,
   CardInfo,
   CardNote,
@@ -317,7 +318,19 @@ function card(value: unknown): CardInfo | undefined {
     type: text(value['type']),
     rev: number(value['rev']),
     arrivedAt: optionalText(value['arrivedAt']),
+    path: cardPath(value['path']),
   });
+}
+
+/** A árvore acima do card: só os níveis que vieram inteiros. */
+function cardPath(value: unknown): CardAncestor[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const path = value.flatMap((each): CardAncestor[] =>
+    isRecord(each) && typeof each['id'] === 'number' && typeof each['url'] === 'string'
+      ? [{ id: each['id'], type: text(each['type']), title: text(each['title']), url: each['url'] }]
+      : [],
+  );
+  return path.length > 0 ? path : undefined;
 }
 
 function cardCreation(value: unknown): Task['cardCreation'] {

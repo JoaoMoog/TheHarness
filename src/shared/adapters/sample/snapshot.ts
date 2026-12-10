@@ -6,6 +6,7 @@ import type {
   BrainNote,
   ReviewRequest,
   BrainNoteFile,
+  CardAncestor,
   CardInfo,
   EnvironmentId,
   PendingItem,
@@ -373,8 +374,36 @@ export function cardOf(cardId: number, stage: Task['stage']): CardInfo {
       done: ['Closed', 'completed'],
     } as const
   )[stage];
-  return { url: `https://dev.azure.com/empresa/Gest%C3%A3o%20de%20Demandas/_workitems/edit/${cardId}`, state, category, type: 'User Story' };
+  const path = CARD_PATHS[cardId];
+  return { url: `https://dev.azure.com/empresa/Gest%C3%A3o%20de%20Demandas/_workitems/edit/${cardId}`, state, category, type: 'User Story', ...(path ? { path } : {}) };
 }
+
+/** Um card acima dos da pessoa no exemplo: Iniciativa, Épico, Feature. */
+const above = (id: number, type: string, title: string): CardAncestor => ({
+  id,
+  type,
+  title,
+  url: `https://dev.azure.com/empresa/Gest%C3%A3o%20de%20Demandas/_workitems/edit/${id}`,
+});
+
+const PIX_INITIATIVE = above(3001, 'Initiative', 'Pagamentos instantâneos 2027');
+const PIX_EPIC = above(3100, 'Epic', 'PIX empresarial');
+const BILLING_EPIC = above(3150, 'Epic', 'Cobrança registrada');
+const PORTAL_INITIATIVE = above(3002, 'Initiative', 'Portal do cliente');
+const SELF_SERVICE_EPIC = above(3300, 'Epic', 'Autoatendimento');
+
+/** Onde cada card do exemplo fica na árvore do Azure: a maioria tem Iniciativa, Épico e Feature; um não tem pai. */
+const CARD_PATHS: Partial<Record<number, CardAncestor[]>> = {
+  4521: [PIX_INITIATIVE, PIX_EPIC, above(3210, 'Feature', 'Limites e segurança do PIX')],
+  4533: [PIX_INITIATIVE, PIX_EPIC, above(3210, 'Feature', 'Limites e segurança do PIX')],
+  4498: [PIX_INITIATIVE, BILLING_EPIC, above(3260, 'Feature', 'Boletos')],
+  4540: [PIX_INITIATIVE, BILLING_EPIC, above(3260, 'Feature', 'Boletos')],
+  4467: [PORTAL_INITIATIVE, SELF_SERVICE_EPIC, above(3310, 'Feature', 'Extratos e relatórios')],
+  5133: [PORTAL_INITIATIVE, SELF_SERVICE_EPIC, above(3310, 'Feature', 'Extratos e relatórios')],
+  4389: [PORTAL_INITIATIVE, SELF_SERVICE_EPIC, above(3310, 'Feature', 'Extratos e relatórios')],
+  5098: [PORTAL_INITIATIVE, SELF_SERVICE_EPIC, above(3320, 'Feature', 'Acesso seguro')],
+  5120: [above(3400, 'Epic', 'Aprovações'), above(3410, 'Feature', 'Fluxo de aprovação')],
+};
 
 const STANDARD_STAGES: PipelineStage[] = [
   { id: 'build', technicalName: 'Build', label: 'Compilar', kind: 'build' },
