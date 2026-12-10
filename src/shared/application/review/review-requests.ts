@@ -1,4 +1,4 @@
-import type { HarnessApi, Snapshot } from '../../contracts/api';
+import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { ReviewRequest, ReviewRequestAi } from '../../domain/model';
 import { modelFor } from '../../domain/ai/ai-provider';
 import { reviewModeOf } from '../../domain/review/pr-review';
@@ -26,7 +26,7 @@ export interface ReviewRequestsHost {
   everyMs?: number;
 }
 
-export type ReviewRequestActions = Pick<HarnessApi, 'reviewWithAi'> & {
+export type ReviewRequestActions = Pick<MaestroApi, 'reviewWithAi'> & {
   /** Lê a lista de novo, se já deu o tempo (ou sempre, com `force`), e põe a IA nos que ainda não foram lidos. */
   refresh(force?: boolean): Promise<void>;
   /** Espera as leituras da IA em andamento terminarem. */

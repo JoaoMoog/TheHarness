@@ -94,7 +94,7 @@ jobs:
       - name: Is the installer signed?
         shell: pwsh
         run: |
-          foreach ($file in Get-ChildItem release/mharness-Setup-*.exe, release/win-unpacked/mharness.exe) {
+          foreach ($file in Get-ChildItem release/Maestro-Setup-*.exe, release/win-unpacked/Maestro.exe) {
             $signature = Get-AuthenticodeSignature $file.FullName
             '{0}: {1} {2}' -f $file.Name, $signature.Status, $signature.SignerCertificate.Subject
           }
@@ -130,7 +130,7 @@ jobs:
           if (-not $voice.selftest.text) { throw 'the tiny speech model heard nothing in the test sentence' }
           'The voice heard: "{0}" in {1:N1} s ({2})' -f $voice.selftest.text, $voice.selftest.seconds, $voice.selftest.systemInfo
         env:
-          HARNESS_EXE: release/win-unpacked/mharness.exe
+          HARNESS_EXE: release/win-unpacked/Maestro.exe
           HARNESS_LOCAL_AI_SELFTEST: ${{ github.workspace }}\tests\fixtures\tiny.gguf
           HARNESS_VOICE_SELFTEST: ${{ runner.temp }}\voz\ggml-tiny-q8_0.bin
       # O motor da IA (uns 370 MB) é baixado no primeiro uso, nunca vai no instalador.
@@ -164,14 +164,14 @@ jobs:
           }
           $voiceSources = node node_modules/@electron/asar/bin/asar.js list release/win-unpacked/resources/app.asar | Select-String '[\\/]node_modules[\\/](nodejs-whisper|cmake-js)[\\/]'
           if ($voiceSources) { $voiceSources | Select-Object -First 5; throw "the voice's sources or build tool are inside the installer" }
-          Get-ChildItem release/mharness-Setup-*.exe | ForEach-Object { '{0}: {1:N1} MB' -f $_.Name, ($_.Length / 1MB) }
+          Get-ChildItem release/Maestro-Setup-*.exe | ForEach-Object { '{0}: {1:N1} MB' -f $_.Name, ($_.Length / 1MB) }
       # A cota de armazenamento de artifacts da conta pode estar cheia: isso não
       # impede a versão de ser publicada abaixo, nem os testes.
       - uses: actions/upload-artifact@v7
         continue-on-error: true
         with:
-          name: mharness-Windows
-          path: release/mharness-Setup-*.exe
+          name: Maestro-Windows
+          path: release/Maestro-Setup-*.exe
           if-no-files-found: error
           retention-days: 5
 
@@ -189,10 +189,10 @@ jobs:
           if ($env:GITHUB_REF -like 'refs/tags/*' -and $tag -ne $env:GITHUB_REF_NAME) { throw "the tag $env:GITHUB_REF_NAME does not match package.json ($version)" }
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) { Write-Host "$tag is already published"; $global:LASTEXITCODE = 0; exit 0 }
-          $exe = Get-ChildItem release/mharness-Setup-*.exe | Select-Object -First 1
+          $exe = Get-ChildItem release/Maestro-Setup-*.exe | Select-Object -First 1
           $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
-          $notes = "Instalador do mharness $version para Windows.`n`nSHA-256 de $($exe.Name): ``$hash``"
-          gh release create $tag $exe.FullName --target $env:GITHUB_SHA --title "mharness $version" --notes $notes
+          $notes = "Instalador do Maestro $version para Windows.`n`nSHA-256 de $($exe.Name): ``$hash``"
+          gh release create $tag $exe.FullName --target $env:GITHUB_SHA --title "Maestro $version" --notes $notes
           if ($LASTEXITCODE -ne 0) { throw 'the release was not created' }
         env:
           GH_TOKEN: ${{ github.token }}

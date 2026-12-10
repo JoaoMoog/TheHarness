@@ -1,4 +1,4 @@
-import type { ClonedRepositories, ConnectInput, HarnessApi, ImportedConfiguration, Snapshot } from '../../contracts/api';
+import type { ClonedRepositories, ConnectInput, MaestroApi, ImportedConfiguration, Snapshot } from '../../contracts/api';
 import type { BrainNote, ConnectableId, ConnectionStep, PrevalidationProblem, RepositoryDef, Task } from '../../domain/model';
 import { modelFor } from '../../domain/ai/ai-provider';
 import { withTaskSpend } from '../../domain/tasks/cost';
@@ -40,7 +40,7 @@ export interface ConnectedHost {
 }
 
 export type ConnectedActions = Pick<
-  HarnessApi,
+  MaestroApi,
   | 'connect'
   | 'disconnect'
   | 'testConnection'

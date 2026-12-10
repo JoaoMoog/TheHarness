@@ -1,8 +1,11 @@
-# mharness
+# Maestro
 
-Antes chamado **Harness**. Desde a 0.13.0, o nome é mharness. A pasta de dados
-continua a mesma (`%LOCALAPPDATA%\Harness`), e instalar por cima da versão
-anterior mantém tudo.
+<img src="build/icon.png" width="96" alt="O ícone do Maestro: um M branco com uma batuta amarela, sobre azul">
+
+Um dev regendo vários agentes. Antes chamado **Harness** e depois **Maestro**;
+desde a 0.17.0, o nome é Maestro. A pasta de dados continua a mesma
+(`%LOCALAPPDATA%\Harness`), e instalar por cima da versão anterior mantém tudo,
+inclusive os logins.
 
 Uma mesa de controle para quem toca várias tarefas ao mesmo tempo: anota o que
 foi pedido, mostra onde cada tarefa parou, ajuda a subir para Desenvolvimento,
@@ -43,6 +46,7 @@ O app está sendo feito em rodadas pequenas, cada uma para você testar.
 | 16 · Login da Microsoft no Azure DevOps (0.14.1) | O Azure DevOps entra com a conta Microsoft da própria pessoa, pelo navegador, com as permissões dela, como a extensão do Azure: sem token pessoal (PAT) e sem Azure CLI. O login fica cifrado e é renovado sozinho; o git usa o mesmo login para clonar e enviar | para testar |
 | 17 · Hoje (0.15.0) | Visão geral, Tarefas e Caixa de entrada viram uma tela só, **Hoje**: a tarefa atual e anotar pedido no alto, "Precisa de você" e pendências logo abaixo, e o quadro com a coluna **Pedidos** antes de "A fazer". O que precisa de você numa tarefa aparece no próprio cartão. Links antigos abrem a Hoje | para testar |
 | 18 · Fluxo completo e casa arrumada (0.16.0) | Começar a tarefa num clique (branch da dev, checkout e VS Code); PR para dev com texto da IA, card ligado e revisores sugeridos; revisão da IA e testes antes do PR; o card anda sozinho até homologação e produção; homologação quando o build de dev fica verde; rollback de uma Subida num botão; notas de versão escritas pela IA; a IA completa cards vagos; Copilot com conta da empresa (EMU e .ghe.com); visual preto e branco com abas no topo. Por dentro: código morto removido, bibliotecas atualizadas (React 19, Electron 45.6), travas de segurança do Electron e o código organizado em camadas e domínios | para testar |
+| 19 · Maestro (0.17.0) | Novo nome e ícone novo (um M com a batuta). Os dados, os logins (Azure, Copilot, AWS), o agendador "mharness-agendador" e o perfil da AWS de quem já entrou continuam valendo; os comentários antigos assinados pelo mharness continuam reconhecidos | para testar |
 | Depois | VS Code | a fazer |
 
 O app instalado trabalha com **os seus dados**, guardados no seu computador. Ele
@@ -59,14 +63,14 @@ dessas telas está no protótipo, com dados de exemplo.
 
 Não precisa compilar nada nem ser administrador.
 
-1. No GitHub, abra **Releases** e baixe o `mharness-Setup-….exe` da versão mais
+1. No GitHub, abra **Releases** e baixe o `Maestro-Setup-….exe` da versão mais
    nova. Para uma versão de teste entre duas versões: **Actions → windows**, a
-   execução mais recente, e em **Artifacts** baixe **mharness-Windows**.
+   execução mais recente, e em **Artifacts** baixe **Maestro-Windows**.
 2. Rode o instalador. Enquanto ele não for assinado, o Windows mostra "O Windows
    protegeu o computador": clique em **Mais informações** e depois em
    **Executar assim mesmo**.
 
-Instalar por cima de uma versão anterior (do Harness também) mantém os seus dados.
+Instalar por cima de uma versão anterior (do Harness e do mharness também) mantém os seus dados.
 
 ### Publicar uma versão
 
@@ -786,7 +790,7 @@ de cada um era monitoramento demais. Então:
 ## Reuniões (0.8.0)
 
 **O calendário do Microsoft 365, só lido.** Em **Conexões → Microsoft 365**, cole
-o ID do aplicativo que a TI cadastrou para o Harness e clique em **Conectar**. O
+o ID do aplicativo que a TI cadastrou para o Maestro e clique em **Conectar**. O
 login da Microsoft abre no navegador, com as regras da empresa. Se o navegador
 mostrar um erro ou não voltar para o app, use **Usar um código**.
 
@@ -812,7 +816,7 @@ para os diagnósticos nem para a IA.
 
 ### O que a TI precisa cadastrar
 
-No Microsoft Entra, o aplicativo do Harness precisa de:
+No Microsoft Entra, o aplicativo do Maestro precisa de:
 
 | Onde | O quê |
 |---|---|
@@ -1007,7 +1011,7 @@ Só o visual mudou: as telas, os textos e o que cada botão faz continuam iguais
 - **Contraste.** Todas as combinações de cor passam no padrão de leitura WCAG
   AA, nos dois temas. Um teste confere isso a cada mudança.
 
-O app continua sendo o **Harness**: não usa o nome, o logo nem a letra do BTG
+O app continua sendo o **Maestro**: não usa o nome, o logo nem a letra do BTG
 Pactual, só a paleta e o estilo.
 
 ### Roteiro de teste da 0.4.1

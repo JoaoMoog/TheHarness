@@ -1,4 +1,4 @@
-import type { HarnessApi, Snapshot, StartTaskInput, StartTaskResult } from '../../contracts/api';
+import type { MaestroApi, Snapshot, StartTaskInput, StartTaskResult } from '../../contracts/api';
 import type { RepositoryDef } from '../../domain/model';
 import { startBaseOf } from '../../domain/tasks/naming';
 import * as change from '../../domain/tasks/transitions';
@@ -19,7 +19,7 @@ export interface StartHost {
   services: Services;
 }
 
-export type StartActions = Pick<HarnessApi, 'startTask' | 'openTaskInEditor'>;
+export type StartActions = Pick<MaestroApi, 'startTask' | 'openTaskInEditor'>;
 
 
 export function startActions(host: StartHost): StartActions {

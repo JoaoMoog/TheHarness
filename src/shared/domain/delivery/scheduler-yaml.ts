@@ -1,11 +1,17 @@
 /**
  * O agendador no Azure DevOps: uma pipeline YAML ("mharness-agendador") que o
- * mharness cria uma vez num projeto e roda uma vez por Subida agendada. Ela
+ * Maestro cria uma vez num projeto e roda uma vez por Subida agendada. Ela
  * espera a hora num job sem agente e, na hora, libera os pull requests e roda
  * a pipeline de produção, sem precisar do app aberto.
  */
 
-/** O nome da pipeline e do repositório dela. */
+/**
+ * O nome da pipeline e do repositório dela. Continua "mharness-agendador" depois
+ * do nome Maestro, assim como as etiquetas "mharness:" das execuções: o app acha
+ * pelo nome o repositório e a pipeline que já criou no Azure DevOps de quem
+ * usa, e lê as etiquetas das Subidas já agendadas. Um nome novo criaria um
+ * segundo agendador e perderia o fio das Subidas marcadas.
+ */
 export const SCHEDULER_NAME = 'mharness-agendador';
 export const SCHEDULER_PATH = '/azure-pipelines.yml';
 /** A primeira linha diz a versão: um arquivo de outra versão é reescrito. */

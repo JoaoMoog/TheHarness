@@ -2,10 +2,10 @@
 # .github/workflows/windows.yml; para rodar localmente, `npm run dist:win`.
 
 # A identidade do app no Windows. Mudá-la depois instalaria uma segunda cópia:
-# por isso ela continua a do Harness, e o mharness instala por cima dele, na
-# mesma pasta, trocando só o nome e os atalhos.
+# por isso ela continua a do Harness, e o Maestro (como o mharness antes dele)
+# instala por cima, na mesma pasta, trocando só o nome, o ícone e os atalhos.
 appId: dev.harness.desktop
-productName: mharness
+productName: Maestro
 
 directories:
   output: release
@@ -97,7 +97,7 @@ nsis:
   createStartMenuShortcut: true
   runAfterFinish: true
   deleteAppDataOnUninstall: false
-  artifactName: mharness-Setup-${version}.${ext}
+  artifactName: Maestro-Setup-${version}.${ext}
 
 # Travas do próprio Electron, gravadas no programa (https://www.electronjs.org/docs/latest/tutorial/fuses).
 # O programa não pode ser usado como um Node qualquer, não aceita --inspect, só

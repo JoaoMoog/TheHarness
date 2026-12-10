@@ -1,4 +1,4 @@
-import type { HarnessApi, Snapshot } from '../contracts/api';
+import type { MaestroApi, Snapshot } from '../contracts/api';
 import type { AppProblem, BrainNote, ConnectionId } from '../domain/model';
 import { fileOf } from '../domain/brain/brain-file';
 import { brainPages } from '../domain/brain/brain-pages';
@@ -80,7 +80,7 @@ export interface EngineOptions {
   brain?: BrainStore;
 }
 
-export interface Engine extends HarnessApi {
+export interface Engine extends MaestroApi {
   /** Resolve quando tudo o que mudou até agora está guardado em segurança. */
   flush(): Promise<void>;
   /** Mostra, ou para de mostrar, algo errado no próprio app. */

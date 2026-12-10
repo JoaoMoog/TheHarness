@@ -1,4 +1,4 @@
-import type { HarnessApi, Snapshot } from '../../contracts/api';
+import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { BranchFreshness, Task } from '../../domain/model';
 import { changeTask } from '../../domain/connections/connected-state';
 import type { ChangeContext } from '../../domain/tasks/transitions';
@@ -21,7 +21,7 @@ export interface FreshnessHost {
   everyMs?: number;
 }
 
-export type FreshnessActions = Pick<HarnessApi, 'updateTaskBranch' | 'sendTaskChanges'> & {
+export type FreshnessActions = Pick<MaestroApi, 'updateTaskBranch' | 'sendTaskChanges'> & {
   /** Confere as branches, se já deu o tempo (ou sempre, com `force`). */
   tick(force?: boolean): Promise<void>;
   /** Conta o trabalho de cada tarefa em andamento, só neste computador: arquivos mudados e o que falta enviar. */

@@ -38,7 +38,7 @@ const js = bundle
   .replaceAll('</script', '<\\/script')
   .replace(/[^\x00-\x7f]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
-const page = `<title>Mesa de Controle mharness</title>
+const page = `<title>Mesa de Controle Maestro</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="${FONTS}">
 <style>

@@ -1,4 +1,4 @@
-import type { HarnessApi, Snapshot } from '../../contracts/api';
+import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { FixBranch, FixProblem, FixReview, FixWork, PrevalidationProblem, RepositoryDef, Reproduction, SystemDef, Task, TestPlan } from '../../domain/model';
 import { testPlanFileName } from '../../domain/ai/test-plan';
 import { escapeHtml, projectOfCard } from '../../domain/tasks/cards';
@@ -45,7 +45,7 @@ export interface AgentsHost {
   timeoutMs?: { reproduction?: number; fix?: number; testPlan?: number };
 }
 
-export type AgentActions = Pick<HarnessApi, 'validateWithAi' | 'startFix' | 'writeTestPlan' | 'attachTestPlan' | 'stopAgentWork' | 'sendTestScript'> & {
+export type AgentActions = Pick<MaestroApi, 'validateWithAi' | 'startFix' | 'writeTestPlan' | 'attachTestPlan' | 'stopAgentWork' | 'sendTestScript'> & {
   /** Começa "Validar com IA"; resolve quando o trabalho termina, de qualquer jeito que termine. `auto`: um agente automático pediu, e o gasto conta no limite do dia. */
   beginReproduction(taskId: string, options?: { auto?: boolean }): { done: Promise<void> };
   /**
@@ -571,7 +571,7 @@ export function agentActions(host: AgentsHost): AgentActions {
     const data = testPlanXlsx({ task, plan, ...(system ? { system: system.name } : {}) });
     const comment = t.testPlan.comment(file, plan.cases.length);
     await attachFile(org, project, task.cardId, { name: file, data, comment });
-    await services.azure!.saveComment(org, project, task.cardId, `<p>${escapeHtml(comment)} <i>(mharness)</i></p>`);
+    await services.azure!.saveComment(org, project, task.cardId, `<p>${escapeHtml(comment)} <i>(Maestro)</i></p>`);
     const now = host.context().now;
     write(
       changeTestPlan(read(), taskId, plan.runId, (current, latest) => ({

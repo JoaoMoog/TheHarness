@@ -1,4 +1,4 @@
-import type { HarnessApi, Snapshot } from '../../contracts/api';
+import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { BranchResolution, CardMessage, PrReplies, PrReply, RepositoryDef, Task } from '../../domain/model';
 import type { AutoAgentId, AutoMode } from '../../domain/ai/autopilot';
 import { autoModeOf, autopilotCanSpend, needsTestPlan, needsTestPlanAttached, nextBugStep } from '../../domain/ai/autopilot';
@@ -52,7 +52,7 @@ export interface AutopilotHost {
   timeoutMs?: number;
 }
 
-export type AutopilotActions = Pick<HarnessApi, 'cardMessageAction' | 'useBranchResolution' | 'sendReviewReplies'> & {
+export type AutopilotActions = Pick<MaestroApi, 'cardMessageAction' | 'useBranchResolution' | 'sendReviewReplies'> & {
   /** Uma conferida de todos os agentes; não começa outra enquanto uma estiver em andamento. */
   tick(): Promise<void>;
   /** A pessoa saiu de uma tarefa (para outra): sem "onde parei", a IA escreve. */
@@ -71,8 +71,13 @@ const CODE_TIMEOUT_MS = 20 * 60_000;
 /** Na primeira leitura de um card, só os comentários destes últimos dias contam como novos. */
 const FIRST_LOOK_DAYS = 3;
 const DEFAULT_CREDITS = 50;
-/** Um sinal do app no texto: o que o próprio mharness escreveu não é recado de ninguém. */
-const BY_APP = /mharness/i;
+/**
+ * Um sinal do app no texto: o que o próprio Maestro escreveu não é recado de
+ * ninguém. Vale o nome antigo (mharness), dos comentários de antes da troca, e
+ * as assinaturas do nome novo, "(respondido pelo Maestro)", "(Maestro)": a
+ * palavra solta não basta, porque uma pessoa pode falar do Maestro num recado.
+ */
+const BY_APP = /mharness|(?:\bpelo |\bno |\()Maestro\b/i;
 
 export function autopilotActions(host: AutopilotHost): AutopilotActions {
   const { read, write, services } = host;

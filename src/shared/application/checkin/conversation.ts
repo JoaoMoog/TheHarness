@@ -1,4 +1,4 @@
-import type { HarnessApi, Snapshot } from '../../contracts/api';
+import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { ConversationChange } from '../../domain/model';
 import { aiPaused } from '../../domain/tasks/auto';
 import { conversationInputOf, readConversationAnswer, rulesRead, withoutAi } from '../../domain/checkin/conversation';
@@ -29,7 +29,7 @@ import { aiOf } from '../ai/ai';
  */
 
 export type ConversationActions = Pick<
-  HarnessApi,
+  MaestroApi,
   'startConversation' | 'answerConversation' | 'skipQuestion' | 'undoConversationChange' | 'acceptConversationChange' | 'endConversation'
 > & {
   dispose(): void;

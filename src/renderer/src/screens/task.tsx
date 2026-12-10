@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 import { ENVIRONMENT_ORDER } from '@shared/domain/model';
 import type { DocumentKind, Task, TaskStage } from '@shared/domain/model';
-import type { HarnessApi } from '@shared/contracts/api';
+import type { MaestroApi } from '@shared/contracts/api';
 import { dayAndTime, timeAgo } from '@shared/presentation/format/dates';
 import { canUndo } from '@shared/domain/tasks/auto';
 import { findTask } from '@shared/domain/tasks/naming';
@@ -69,7 +69,7 @@ function AiNote(): ReactNode {
 }
 
 /** "Abrir no VS Code": os repositórios da tarefa, no editor deste computador. */
-async function openEditor(api: HarnessApi, taskId: string, notify: (text: string) => void): Promise<void> {
+async function openEditor(api: MaestroApi, taskId: string, notify: (text: string) => void): Promise<void> {
   const editor = await api.openTaskInEditor(taskId).catch(() => 'none' as const);
   if (editor === 'folder') notify(t.common.openedFolder);
   else if (editor === 'none') notify(t.common.noFolder);

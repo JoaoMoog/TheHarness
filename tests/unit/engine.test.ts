@@ -265,7 +265,7 @@ describe('o que fica guardado no disco', () => {
   it('recusa um arquivo que não é dele, ou que um app mais novo escreveu', () => {
     expect(() => migrate(null)).toThrow();
     expect(() => migrate([1, 2, 3])).toThrow();
-    expect(() => migrate({ tasks: [] })).toThrow(/not a Harness data file/);
+    expect(() => migrate({ tasks: [] })).toThrow(/not a Maestro data file/);
     expect(() => migrate({ version: STATE_VERSION + 1, tasks: [] })).toThrow(/newer version/);
   });
 

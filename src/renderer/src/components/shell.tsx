@@ -60,16 +60,16 @@ const SETUP: Place[] = [
   { section: 'settings', label: t.nav.settings, icon: SlidersHorizontal },
 ];
 
-/** O ícone do app: um H cuja barra sobe, com a tarefa em andamento no meio. */
+/** O ícone do app: um M de Maestro com a batuta e o gesto que os agentes seguem; no meio, a tarefa em andamento. */
 function Brand(): ReactNode {
   return (
     <span className="inline-flex items-center gap-2.5">
       <svg aria-hidden viewBox="0 0 64 64" className="size-6">
         <rect width="64" height="64" rx="15" className="fill-foreground" />
-        <rect x="14" y="15" width="7.5" height="34" rx="3.75" className="fill-background" />
-        <rect x="42.5" y="15" width="7.5" height="34" rx="3.75" className="fill-background" />
-        <path d="M17.75 40 L46.25 25" strokeWidth="4.5" strokeLinecap="round" className="stroke-background" />
-        <circle cx="32" cy="32.5" r="5" fill="#FFC857" strokeWidth="2.5" className="stroke-foreground" />
+        <path d="M10 22 Q 32 6 54 16" fill="none" strokeOpacity="0.45" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="0.1 5.5" className="stroke-background" />
+        <path d="M14 50 V26 L31 42 L48 26 V50" fill="none" strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" className="stroke-background" />
+        <path d="M42 18 L55 10" stroke="#FFC857" strokeWidth="3.6" strokeLinecap="round" />
+        <circle cx="31" cy="42" r="4.4" fill="#FFC857" strokeWidth="2.2" className="stroke-foreground" />
       </svg>
       <span className="font-heading text-base leading-none font-semibold tracking-[-0.02em] text-foreground">{t.appName}</span>
     </span>

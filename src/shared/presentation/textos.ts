@@ -57,7 +57,7 @@ const decimal = (value: number): string => value.toLocaleString('pt-BR', { maxim
 export const t = {
   /** Os agentes automáticos (`textos-autopilot.ts`). */
   autopilot: autopilotTexts,
-  appName: 'mharness',
+  appName: 'Maestro',
 
   common: {
     cancel: 'Cancelar',
@@ -305,7 +305,7 @@ export const t = {
     openPr: 'Ver pull request',
     problem: (what: string) => `A última conferida não deu certo: ${what}`,
     prTitle: (subject: string) => `Traz para a dev: ${subject}`,
-    commit: (subject: string, from: string) => `${subject} (trazido de ${from} pelo mharness)`,
+    commit: (subject: string, from: string) => `${subject} (trazido de ${from} pelo Maestro)`,
     description: (input: { sha: string; subject: string; author: string; from: string; missing: string[] }) =>
       [
         `Este commit está em ${input.from} e a mudança dele não está em ${input.missing.join(' nem em ')}.`,
@@ -315,7 +315,7 @@ export const t = {
         '',
         'Sem voltar para a dev, a próxima subida pode desfazer essa mudança.',
         '',
-        '_Aberto pelo mharness a pedido de quem viu a divergência._',
+        '_Aberto pelo Maestro a pedido de quem viu a divergência._',
       ].join('\n'),
   },
 
@@ -335,7 +335,7 @@ export const t = {
     },
     pullRequest: (repository: string) => `Reversão em ${repository}`,
     title: (name: string) => `Reverte a ${name}`,
-    commit: (name: string) => `Reverte a ${name} (mharness)`,
+    commit: (name: string) => `Reverte a ${name} (Maestro)`,
     description: (name: string, tasks: string[], bad: boolean, suspect?: string) =>
       [
         `Desfaz o que a ${name} levou para produção.`,
@@ -345,7 +345,7 @@ export const t = {
         'Tarefas:',
         ...tasks.map((title) => `- ${title}`),
         '',
-        '_Aberto pelo mharness a pedido de quem subiu._',
+        '_Aberto pelo Maestro a pedido de quem subiu._',
       ].join('\n'),
     nothingToRevert: 'Esta Subida não tem o commit de produção guardado: reverta pelo Azure DevOps.',
     abandoned: 'O pull request da reversão foi abandonado.',
@@ -1113,7 +1113,7 @@ export const t = {
     noApproval: 'Sem aprovação registrada',
     by: 'Quem',
     csvHeader: ['Quando', 'Ambiente', 'O que', 'Tarefas', 'Subida', 'Repositórios', 'Quem', 'Aprovação', 'Links', 'Problema'],
-    fileName: (day: string) => `mharness-historico-${day}.csv`,
+    fileName: (day: string) => `maestro-historico-${day}.csv`,
   },
 
   /** A Subida para produção, na tela Subidas e na tarefa. */
@@ -1169,11 +1169,11 @@ export const t = {
     reschedule: 'Mudar horário',
     goNow: 'Subir agora',
     wentNow: 'Subida liberada: o pull request junta assim que for aprovado.',
-    armedHint: 'A branch está montada e o pull request está aberto, sem juntar sozinho. Quem aprova pode aprovar antes; na hora marcada o mharness libera, e a pipeline publica.',
-    armedOnAzure: 'A branch está montada e o pull request está aberto, sem juntar sozinho. Na hora marcada, o agendador no Azure DevOps libera o pull request e roda a pipeline de produção, com o mharness aberto ou não.',
+    armedHint: 'A branch está montada e o pull request está aberto, sem juntar sozinho. Quem aprova pode aprovar antes; na hora marcada o Maestro libera, e a pipeline publica.',
+    armedOnAzure: 'A branch está montada e o pull request está aberto, sem juntar sozinho. Na hora marcada, o agendador no Azure DevOps libera o pull request e roda a pipeline de produção, com o Maestro aberto ou não.',
     schedulerRun: 'Execução do agendador',
-    keepOpen: 'Deixe o mharness aberto (pode ficar ao lado do relógio) e o computador ligado na hora marcada.',
-    onAzure: 'Na hora, quem sobe é o agendador no Azure DevOps: não precisa deixar o mharness aberto.',
+    keepOpen: 'Deixe o Maestro aberto (pode ficar ao lado do relógio) e o computador ligado na hora marcada.',
+    onAzure: 'Na hora, quem sobe é o agendador no Azure DevOps: não precisa deixar o Maestro aberto.',
     frozenOverride: (reason: string) => `Exceção ao congelamento. Motivo: ${reason}`,
     freeze: {
       title: (reason: string) => `Produção está congelada: ${reason}.`,
@@ -1233,16 +1233,16 @@ export const t = {
       exception: (by: string, at: string) => `${by || 'alguém'}, ${at}`,
       schedulerTitle: 'Agendador no Azure DevOps',
       schedulerHint:
-        'Ligado, a Subida agendada é entregue a uma pipeline "mharness-agendador" no Azure DevOps: ela espera a hora sem ocupar agente, libera o pull request e roda a pipeline de produção, com o mharness fechado. Desligado, quem sobe é o mharness, que precisa estar aberto.',
+        'Ligado, a Subida agendada é entregue a uma pipeline "mharness-agendador" no Azure DevOps: ela espera a hora sem ocupar agente, libera o pull request e roda a pipeline de produção, com o Maestro fechado. Desligado, quem sobe é o Maestro, que precisa estar aberto.',
       project: 'Projeto do agendador',
       projectHint: 'Vazio usa o projeto do repositório da Subida.',
       pool: 'Pool de agentes',
       poolHint: 'Vazio usa os agentes da Microsoft (ubuntu-latest). O agente precisa de Node 18 ou mais novo.',
       mergeWait: 'Espera pela aprovação (minutos)',
-      mergeWaitHint: 'Depois da hora, quanto tempo o agendador espera o pull request entrar antes de deixar com o mharness.',
+      mergeWaitHint: 'Depois da hora, quanto tempo o agendador espera o pull request entrar antes de deixar com o Maestro.',
       needs: 'O que o agendador precisa no Azure DevOps',
       needsList: [
-        'Na primeira Subida agendada, o mharness cria o repositório e a pipeline "mharness-agendador" no projeto: quem está conectado precisa poder criar os dois.',
+        'Na primeira Subida agendada, o Maestro cria o repositório e a pipeline "mharness-agendador" no projeto: quem está conectado precisa poder criar os dois.',
         'A identidade de build do projeto (Build Service) precisa de "Contribuir com pull requests" nos repositórios e "Enfileirar builds" nas pipelines de produção.',
         'Se o agendador ficar num projeto e os repositórios em outro, desligue "Limitar o escopo de autorização de trabalho ao projeto atual" nas configurações de pipelines do projeto do agendador.',
         'Na primeira execução, o Azure pode pedir para autorizar a pipeline a usar o pool de agentes: é um clique em Permitir.',
@@ -1497,7 +1497,7 @@ export const t = {
     org: 'Endereço da organização',
     orgHint: 'Como aparece no navegador: https://dev.azure.com/empresa',
     clientId: 'ID do aplicativo',
-    clientIdHint: 'O ID que a TI cadastrou para o mharness ler o seu calendário (Application ID).',
+    clientIdHint: 'O ID que a TI cadastrou para o Maestro ler o seu calendário (Application ID).',
     calendarReadOnly: 'O app só lê o calendário. O nome das reuniões fica neste computador e não vai para a IA.',
     step: {
       starting: 'Começando…',
@@ -1574,7 +1574,7 @@ export const t = {
       ],
       'm365-app-id-missing': [
         'Falta o ID do aplicativo.',
-        'Cole o ID do aplicativo que a TI cadastrou para o mharness (Application ID, também chamado de client ID).',
+        'Cole o ID do aplicativo que a TI cadastrou para o Maestro (Application ID, também chamado de client ID).',
       ],
       'm365-consent': ['A TI ainda não aprovou este aplicativo.', 'Peça à TI a aprovação de administrador. A mensagem abaixo diz o que falta.'],
       'm365-app-unknown': [
@@ -1619,15 +1619,15 @@ export const t = {
     /** O que mandar para a TI da empresa, nos problemas que só ela pode resolver. `app` é o ID do app que ela registrou. */
     forIt: {
       'm365-consent': (app: string) =>
-        `O aplicativo do mharness (Application ID ${app}) precisa de consentimento de administrador no Microsoft Entra para as permissões delegadas do Microsoft Graph Calendars.ReadBasic (ou Calendars.Read) e offline_access. O login devolveu AADSTS65001.`,
+        `O aplicativo do Maestro (Application ID ${app}) precisa de consentimento de administrador no Microsoft Entra para as permissões delegadas do Microsoft Graph Calendars.ReadBasic (ou Calendars.Read) e offline_access. O login devolveu AADSTS65001.`,
       'm365-app-unknown': (app: string) =>
-        `O login devolveu AADSTS700016: o aplicativo ${app} não foi encontrado no diretório. Podem confirmar o Application (client) ID e o Directory (tenant) ID do aplicativo do mharness?`,
+        `O login devolveu AADSTS700016: o aplicativo ${app} não foi encontrado no diretório. Podem confirmar o Application (client) ID e o Directory (tenant) ID do aplicativo do Maestro?`,
       'm365-blocked': (app: string) =>
-        `O login no aplicativo ${app} (mharness) devolveu AADSTS53003, de uma regra de acesso condicional. Podem ver se ele pode ser usado neste computador e nesta rede?`,
+        `O login no aplicativo ${app} (Maestro) devolveu AADSTS53003, de uma regra de acesso condicional. Podem ver se ele pode ser usado neste computador e nesta rede?`,
       'm365-public-client': (app: string) =>
         `O login devolveu AADSTS7000218. No cadastro do aplicativo ${app}, em Authentication: adicionar a plataforma "Mobile and desktop applications" com o endereço http://localhost e ligar "Allow public client flows".`,
       'm365-no-calendar': (app: string) =>
-        `O aplicativo ${app} (mharness) entrou, mas sem permissão de calendário. Falta a permissão delegada do Microsoft Graph Calendars.ReadBasic (ou Calendars.Read), com consentimento de administrador.`,
+        `O aplicativo ${app} (Maestro) entrou, mas sem permissão de calendário. Falta a permissão delegada do Microsoft Graph Calendars.ReadBasic (ou Calendars.Read), com consentimento de administrador.`,
     } satisfies Partial<Record<ConnectionProblemKind, (app: string) => string>>,
     forItTitle: 'Mensagem para a TI',
     copyForIt: 'Copiar mensagem para a TI',
@@ -1636,7 +1636,7 @@ export const t = {
     diagnosticsDemo: 'No app instalado, este botão guarda o diagnóstico numa pasta, sem tokens e sem o conteúdo.',
     diagnosticsSaved: 'Diagnóstico guardado. A pasta abriu: envie o arquivo conexoes.json.',
     diagnosticsReadme: [
-      'Diagnóstico das conexões do mharness.',
+      'Diagnóstico das conexões do Maestro.',
       '',
       'conexoes.json  O que o Azure DevOps, o Azure CLI e o motor do Copilot',
       '               responderam nas últimas tentativas. Não tem tokens. Nomes',
@@ -1699,14 +1699,14 @@ export const t = {
   },
 
   tray: {
-    open: 'Abrir o mharness',
+    open: 'Abrir o Maestro',
     capture: 'Anotar pedido',
     quit: 'Sair',
     now: (title: string) => `Agora: ${title}`,
     talk: 'Check-in',
     suggest: 'Por onde começo?',
-    tooltipNow: (title: string) => `mharness · Agora: ${title}`,
-    stillHereTitle: 'O mharness continua aberto',
+    tooltipNow: (title: string) => `Maestro · Agora: ${title}`,
+    stillHereTitle: 'O Maestro continua aberto',
     stillHere: (captureShortcut: string) =>
       `Ele fica aqui, ao lado do relógio. ${captureShortcut} continua anotando pedidos. Para fechar de vez, clique no ícone com o botão direito e escolha Sair.`,
   },
@@ -1721,13 +1721,13 @@ export const t = {
       'data-unreadable':
         'Não consegui ler seus dados e não achei nenhuma cópia. O app começou vazio. O arquivo antigo foi guardado, sem alteração, na pasta de dados.',
       'data-newer':
-        'Seus dados foram gravados por uma versão mais nova do mharness. Abri só para ler: nada do que você fizer agora será guardado. Instale a versão mais nova para voltar ao normal.',
+        'Seus dados foram gravados por uma versão mais nova do Maestro. Abri só para ler: nada do que você fizer agora será guardado. Instale a versão mais nova para voltar ao normal.',
       'data-not-kept':
         'Não estou conseguindo guardar no disco. O que você anotar agora pode não estar aqui amanhã. Confira o espaço livre e se a pasta de dados pode ser escrita.',
       'ai-blocked':
         'O motor da IA não abriu neste computador; pode ser o antivírus ou uma regra da empresa. A pré-validação fica parada até isso ser resolvido.',
       'app-error':
-        'Aconteceu um erro inesperado dentro do mharness. Ele continua aberto, mas a última coisa que você fez pode não ter dado certo: confira e, se precisar, faça de novo. Os detalhes ficaram anotados na pasta do diagnóstico.',
+        'Aconteceu um erro inesperado dentro do Maestro. Ele continua aberto, mas a última coisa que você fez pode não ter dado certo: confira e, se precisar, faça de novo. Os detalhes ficaram anotados na pasta do diagnóstico.',
     },
     brainUnreadable: (files: readonly string[]) =>
       `Não consegui ler ${files.length === 1 ? `a nota ${files[0]}` : `${files.length} notas (${files.join(', ')})`} na pasta do Cérebro. Elas ficam como estão até você consertar o cabeçalho ou apagar o arquivo.`,
@@ -1852,7 +1852,7 @@ export const t = {
     noFiles: (repository: string) => `${repository}: sem o clone neste computador, olhei só os títulos dos commits`,
     problem: (said: string) => `Não deu para ler os arquivos dos commits: ${said}`,
     history: (sha: string, subject: string) => `Provável causa: ${sha.slice(0, 8)} "${subject}".`,
-    pullRequest: (sha: string, subject: string, why: string) => `Provável causa, pelo mharness: \`${sha.slice(0, 8)}\` ${subject}${why ? ` (${why})` : ''}.`,
+    pullRequest: (sha: string, subject: string, why: string) => `Provável causa, pelo Maestro: \`${sha.slice(0, 8)}\` ${subject}${why ? ` (${why})` : ''}.`,
   },
 
   /** Ajustes › Administração: o que o app usa para se conectar, como um arquivo `.env`. */
@@ -1961,7 +1961,7 @@ export const t = {
         '"github" (padrão): a conta do github.com, pessoal ou da empresa com SSO. "ghe": o GitHub da empresa com domínio próprio (ghe.com), no endereço abaixo. "entra": a conta gerenciada pela empresa (EMU), com o login da Microsoft.',
       GITHUB_HOST: 'Só com "ghe": o endereço do GitHub da empresa, como https://empresa.ghe.com.',
       M365_CLIENT_ID:
-        'O ID do aplicativo que a TI cadastrou para o mharness ler o seu calendário (Application ID). O diretório é o mesmo do Azure (AZURE_TENANT_ID); sem ele, vale a sua conta da empresa.',
+        'O ID do aplicativo que a TI cadastrou para o Maestro ler o seu calendário (Application ID). O diretório é o mesmo do Azure (AZURE_TENANT_ID); sem ele, vale a sua conta da empresa.',
       IA_LOCAL_MODELO:
         'Só se a TI deixou o modelo numa pasta: o caminho do arquivo .gguf. O app usa o arquivo onde ele está, sem copiar. Sem isto, use "Escolher arquivos" em Ajustes › Geral.',
       IA_LOCAL_BUSCA: 'Como o de cima, para o modelo da busca por sentido.',
@@ -2096,14 +2096,14 @@ export const t = {
         ...(freezeOverride
           ? [`**Exceção ao congelamento${freezeOverride.rule ? ` (${freezeOverride.rule})` : ''}.** Motivo${freezeOverride.by ? ` (${freezeOverride.by})` : ''}: ${freezeOverride.reason}`, '']
           : []),
-        ...(scheduledFor ? [`**Agendada para ${brasilia(scheduledFor)}.** Pode aprovar antes; o mharness libera o "juntar sozinho" na hora marcada. Não complete à mão antes disso.`, ''] : []),
-        ...(commit ? [`**Commit guardado: \`${commit.slice(0, 8)}\`.** Sobe exatamente ele. Se esta branch receber outro commit, o mharness não sobe nada.`, ''] : []),
+        ...(scheduledFor ? [`**Agendada para ${brasilia(scheduledFor)}.** Pode aprovar antes; o Maestro libera o "juntar sozinho" na hora marcada. Não complete à mão antes disso.`, ''] : []),
+        ...(commit ? [`**Commit guardado: \`${commit.slice(0, 8)}\`.** Sobe exatamente ele. Se esta branch receber outro commit, o Maestro não sobe nada.`, ''] : []),
         'Leva para produção só os commits destas tarefas:',
         ...titles.map((title) => `- ${title}`),
         '',
         leftOut > 0 ? `${plural(leftOut, '1 commit de homologação fica', `${leftOut} commits de homologação ficam`)} de fora (de outras tarefas).` : 'Nada de homologação fica de fora.',
         '',
-        'Montado pelo mharness a partir da branch de produção, com o de acordo registrado em cada card. Junta sozinho quando as regras do repositório deixarem.',
+        'Montado pelo Maestro a partir da branch de produção, com o de acordo registrado em cada card. Junta sozinho quando as regras do repositório deixarem.',
       ].join('\n'),
     notesInPr: (text: string, technical: string | undefined, ai: boolean) =>
       ['---', '', `## Notas de versão${ai ? ' (escritas pela IA)' : ''}`, '', ...(technical ? [technical, '', '---', ''] : []), text].join('\n'),
@@ -2120,25 +2120,25 @@ export const t = {
       canceled: (name: string) => `Subida ${name} cancelada.`,
       armed: (name: string) => `Subida ${name} montada; o pull request para produção espera a hora marcada.`,
       released: (name: string) => `Subida ${name}: chegou a hora; o pull request para produção junta sozinho quando aprovado.`,
-      missed: (name: string) => `A hora da Subida ${name} passou com o mharness fechado; nada subiu.`,
+      missed: (name: string) => `A hora da Subida ${name} passou com o Maestro fechado; nada subiu.`,
       rescheduled: (name: string) => `Subida ${name} remarcada.`,
-      handedOver: (name: string) => `Subida ${name} entregue ao agendador no Azure DevOps: sobe na hora, com o mharness aberto ou não.`,
+      handedOver: (name: string) => `Subida ${name} entregue ao agendador no Azure DevOps: sobe na hora, com o Maestro aberto ou não.`,
     },
     moved: (branch: string, repository: string, saved: string, now: string) =>
       `A branch ${branch} em ${repository} mudou depois do agendamento (guardado ${saved.slice(0, 8)}, agora ${now.slice(0, 8)}). Nada subiu. Cancele e monte a Subida de novo se a mudança deve ir junto.`,
     movedOnAzure: (branch: string) =>
       `A branch ${branch} mudou depois do agendamento, e o agendador no Azure DevOps não subiu nada. Veja a execução do agendador; monte a Subida de novo se a mudança deve ir junto.`,
-    missed: 'A hora marcada passou sem a Subida começar (o mharness fechado, o computador dormindo, ou o agendador sem agente livre). Nada subiu: suba agora, marque outra hora ou cancele.',
+    missed: 'A hora marcada passou sem a Subida começar (o Maestro fechado, o computador dormindo, ou o agendador sem agente livre). Nada subiu: suba agora, marque outra hora ou cancele.',
     schedulerNoProject: 'Não sei em que projeto do Azure DevOps criar o agendador. Escolha um em Ajustes, em Subidas para produção.',
     schedulerFailed: (detail: string) =>
-      `Não deu para entregar a Subida ao agendador no Azure DevOps (${detail}). Ela sobe pelo mharness, que precisa estar aberto na hora. Veja em Ajustes, em Subidas para produção, o que o agendador precisa.`,
-    schedulerStopped: 'O agendador no Azure DevOps parou antes de terminar. O mharness segue daqui: os pull requests juntam quando aprovados, e ele roda a pipeline.',
-    schedulerNotMerged: 'Na hora marcada, os pull requests ainda não tinham sido aprovados. O "juntar sozinho" ficou ligado: quando entrarem, o mharness roda a pipeline.',
+      `Não deu para entregar a Subida ao agendador no Azure DevOps (${detail}). Ela sobe pelo Maestro, que precisa estar aberto na hora. Veja em Ajustes, em Subidas para produção, o que o agendador precisa.`,
+    schedulerStopped: 'O agendador no Azure DevOps parou antes de terminar. O Maestro segue daqui: os pull requests juntam quando aprovados, e ele roda a pipeline.',
+    schedulerNotMerged: 'Na hora marcada, os pull requests ainda não tinham sido aprovados. O "juntar sozinho" ficou ligado: quando entrarem, o Maestro roda a pipeline.',
     headsUpTitle: 'Subida para produção daqui a pouco',
-    headsUp: (name: string, when: string) => `${name} sobe ${when}. Deixe o mharness aberto e o computador ligado.`,
+    headsUp: (name: string, when: string) => `${name} sobe ${when}. Deixe o Maestro aberto e o computador ligado.`,
     missedTitle: 'Uma Subida para produção passou da hora',
     quitTitle: 'Há uma Subida agendada',
-    quitMessage: (name: string, when: string) => `${name} está marcada para ${when}. Com o mharness fechado ela não sobe na hora (passados 30 minutos, fica esperando você decidir).`,
+    quitMessage: (name: string, when: string) => `${name} está marcada para ${when}. Com o Maestro fechado ela não sobe na hora (passados 30 minutos, fica esperando você decidir).`,
     quitStay: 'Deixar aberto',
     quitAnyway: 'Fechar mesmo assim',
   },
@@ -2152,9 +2152,9 @@ export const t = {
     noPipeline: (repositories: string, environment: string) =>
       `Não achei uma pipeline com deploy em ${environment} para ${repositories}. Diga em Pipelines qual stage publica em ${environment}.`,
     abandoned: 'O pull request foi abandonado no Azure DevOps.',
-    prDescription: (title: string, environment: string) => `Leva "${title}" para ${environment}.\n\nAberto pelo mharness. Junta sozinho quando as regras do repositório deixarem.`,
-    prFooter: '_Aberto pelo mharness. Junta sozinho quando as regras do repositório deixarem._',
-    prFooterAi: '_Texto escrito pela IA a partir da tarefa e do que muda. Aberto pelo mharness._',
+    prDescription: (title: string, environment: string) => `Leva "${title}" para ${environment}.\n\nAberto pelo Maestro. Junta sozinho quando as regras do repositório deixarem.`,
+    prFooter: '_Aberto pelo Maestro. Junta sozinho quando as regras do repositório deixarem._',
+    prFooterAi: '_Texto escrito pela IA a partir da tarefa e do que muda. Aberto pelo Maestro._',
     history: {
       scheduled: (environment: string) => `Subida para ${environment} agendada.`,
       prOpen: (environment: string) => `Pull request para ${environment} aberto; ele junta sozinho quando aprovado.`,
@@ -2189,7 +2189,7 @@ export const t = {
     findingsTitle: 'O que a IA achou',
     noFindings: 'Nada a apontar.',
     commentFooter: (environment: string, model: string | undefined, holds: boolean) =>
-      `Revisado pelo mharness${model ? ` (${model})` : ''} antes da subida para ${environment}. ${
+      `Revisado pelo Maestro${model ? ` (${model})` : ''} antes da subida para ${environment}. ${
         holds ? 'O pull request não junta sozinho até alguém decidir.' : 'O pull request junta sozinho quando as regras do repositório deixarem.'
       } A IA pode errar: confira antes de aprovar.`,
     overrideComment: (who: string) => `${who} decidiu subir mesmo assim. O pull request vai juntar sozinho quando as regras do repositório deixarem.`,
@@ -2253,16 +2253,16 @@ export const t = {
     cancelled: 'Parado.',
     interrupted: 'Parou quando o app fechou.',
     prCheck: 'Para conferir antes de aprovar:',
-    prFooter: 'Aberto pelo mharness, a pedido do desenvolvedor da tarefa.',
+    prFooter: 'Aberto pelo Maestro, a pedido do desenvolvedor da tarefa.',
     prBroke: (pipeline: string, summary: string | undefined) => `**A pipeline ${pipeline} quebrou.**${summary ? ` ${summary}` : ''}`,
-    prFooterAuto: 'Aberto sozinho pelo mharness porque a pipeline quebrou (BUILD_CORRECAO_IA=fazer). Nada junta sem alguém aprovar.',
+    prFooterAuto: 'Aberto sozinho pelo Maestro porque a pipeline quebrou (BUILD_CORRECAO_IA=fazer). Nada junta sem alguém aprovar.',
     auto: 'Começou sozinha: o build quebrou',
     review: {
       title: 'Revisão da IA do pull request',
       running: 'A IA está revisando o pull request…',
       failed: 'A revisão da IA não rodou. O pull request está aberto mesmo assim.',
       commentFooter: (model: string | undefined) =>
-        `Revisado pelo mharness${model ? ` (${model})` : ''} logo depois de abrir a correção. O pull request não junta sozinho: alguém precisa aprovar. A IA pode errar: confira antes.`,
+        `Revisado pelo Maestro${model ? ` (${model})` : ''} logo depois de abrir a correção. O pull request não junta sozinho: alguém precisa aprovar. A IA pode errar: confira antes.`,
     },
     problem: {
       'not-allowed': 'A IA ainda não pode ler o código deste sistema. Libere em Conexões, no sistema.',
@@ -2332,7 +2332,7 @@ export const t = {
       choose: 'Escolha Passou, Falhou ou Não deu para testar.',
       total: 'Casos de teste',
       open: 'Ainda sem resultado',
-      madeBy: (when: string) => `Feito pelo mharness em ${when}.`,
+      madeBy: (when: string) => `Feito pelo Maestro em ${when}.`,
     },
     comment: (file: string, cases: number) =>
       `Roteiro de teste manual anexado: ${file} (${plural(cases, '1 caso', `${cases} casos`)}). Quem for validar abre a planilha, segue os passos e marca Passou, Falhou ou Não deu para testar.`,
@@ -2453,13 +2453,13 @@ export const t = {
     },
     /** A página que o app escreve no topo da pasta do cérebro, para quem abrir a pasta. */
     readme: {
-      title: 'Cérebro do mharness',
-      intro: 'Esta pasta é o segundo cérebro do mharness: o que ele aprendeu com você, com o código e com as mensagens.',
+      title: 'Cérebro do Maestro',
+      intro: 'Esta pasta é o segundo cérebro do Maestro: o que ele aprendeu com você, com o código e com as mensagens.',
       rules: [
-        'Cada nota é um arquivo `.md` na pasta `notas`. Abra e mude em qualquer editor: o mharness percebe.',
+        'Cada nota é um arquivo `.md` na pasta `notas`. Abra e mude em qualquer editor: o Maestro percebe.',
         'Apagar o arquivo apaga a nota.',
         'A pasta `diario` guarda o que o Cérebro aprendeu, juntou, arquivou ou descartou, e por quê.',
-        'Este arquivo é refeito pelo mharness: o que for mudado aqui se perde.',
+        'Este arquivo é refeito pelo Maestro: o que for mudado aqui se perde.',
       ],
       active: (count: number) => `Em uso (${count})`,
       everySystem: 'Vale para todos',
@@ -2605,14 +2605,14 @@ export const t = {
     took: (seconds: number) => `Virou texto em ${decimal(seconds)} s.`,
     mic: {
       blocked:
-        'O Windows não deixa o mharness usar o microfone. Libere em Configurações › Privacidade › Microfone, em "Permitir que aplicativos da área de trabalho acessem o microfone". Se a empresa bloqueou, peça à TI.',
+        'O Windows não deixa o Maestro usar o microfone. Libere em Configurações › Privacidade › Microfone, em "Permitir que aplicativos da área de trabalho acessem o microfone". Se a empresa bloqueou, peça à TI.',
       missing: 'Nenhum microfone encontrado. Ligue um fone com microfone e tente de novo.',
       busy: 'O microfone não abriu: outro programa pode estar usando (o Teams numa chamada, por exemplo). Feche e tente de novo.',
       other: 'O microfone não abriu. Tente de novo; se repetir, me conte.',
     } satisfies Record<MicProblem, string>,
     problem: {
       'no-model': 'Falta o arquivo da voz. Traga em Ajustes › IA local.',
-      'missing-runtime': 'O motor da voz não abriu neste computador. O antivírus pode ter bloqueado: peça à TI para liberar o mharness.',
+      'missing-runtime': 'O motor da voz não abriu neste computador. O antivírus pode ter bloqueado: peça à TI para liberar o Maestro.',
       'no-memory': 'Falta memória livre para a voz. Feche alguns programas e tente de novo.',
       'bad-file': 'O arquivo da voz não abriu. Escolha os arquivos de novo em Ajustes › IA local.',
       crashed: 'A voz parou no meio. Tente de novo; se repetir, me conte.',
@@ -2752,14 +2752,14 @@ export const t = {
       pollyVoice: 'Amazon Polly (a mais natural, pela AWS)',
     listenLooking: 'Procurando as vozes…',
     listenNone:
-      'Nenhuma voz em português no Windows: as perguntas aparecem só escritas. Para ter uma, adicione em Configurações › Hora e idioma › Fala › Adicionar vozes, e abra o mharness de novo.',
+      'Nenhuma voz em português no Windows: as perguntas aparecem só escritas. Para ter uma, adicione em Configurações › Hora e idioma › Fala › Adicionar vozes, e abra o Maestro de novo.',
     listenVoice: 'Voz',
     listenStop: 'Parar',
     listenSample: 'Oi! Onde você parou na tarefa do relatório de estornos?',
     listenMeeting: 'Em reunião agora: a voz fica quieta até ela acabar.',
     listenFailed: 'A voz não conseguiu ler. Tente outra voz.',
     report: {
-      title: (version: string) => `Prova da voz, mharness ${version}`,
+      title: (version: string) => `Prova da voz, Maestro ${version}`,
       model: (name: string) => `Modelo: ${name}`,
       cores: (cores: number) => `Núcleos do processador: ${cores || 'não informado'}`,
       result: (percent: number, errors: number, words: number) => `Errou ${decimal(percent)}% das palavras (${errors} de ${words}).`,
@@ -2892,7 +2892,7 @@ export const t = {
       voice: (seconds: number, answer: number) =>
         `Carregou em ${seconds.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s; uma resposta curta virou texto em ${answer.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s.`,
       problem: {
-        'missing-runtime': 'O motor da IA local não abriu neste computador. O antivírus pode ter bloqueado: peça à TI para liberar o mharness.',
+        'missing-runtime': 'O motor da IA local não abriu neste computador. O antivírus pode ter bloqueado: peça à TI para liberar o Maestro.',
         'no-memory': 'Falta memória livre para este modelo. Feche alguns programas e teste de novo.',
         'bad-file': 'O arquivo do modelo não abriu. Escolha os arquivos de novo.',
         crashed: 'O motor da IA local parou no meio. Teste de novo; se repetir, me conte.',

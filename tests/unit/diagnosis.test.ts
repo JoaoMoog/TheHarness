@@ -208,6 +208,6 @@ describe('o diagnóstico quando a saúde fica ruim', () => {
 describe('a reversão leva a provável causa', () => {
   it('no texto do pull request', () => {
     const line = t.diagnosis.pullRequest(JUROS.sha, JUROS.subject, 'Juros.cs aparece nos erros');
-    expect(t.rollback.description('release/x', ['Juros errados'], true, line)).toContain('Provável causa, pelo mharness: `aaaa1111` Corrige o cálculo de juros da segunda via (Juros.cs aparece nos erros).');
+    expect(t.rollback.description('release/x', ['Juros errados'], true, line)).toContain('Provável causa, pelo Maestro: `aaaa1111` Corrige o cálculo de juros da segunda via (Juros.cs aparece nos erros).');
   });
 });

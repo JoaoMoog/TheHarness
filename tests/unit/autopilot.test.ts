@@ -270,7 +270,7 @@ describe('a resposta à revisão do pull request', () => {
     expect(done?.replies).toHaveLength(1);
     expect(replies).toHaveLength(1);
     expect(replies[0]?.threadId).toBe(1);
-    expect(replies[0]?.text).toMatch(/mharness/);
+    expect(replies[0]?.text).toMatch(/respondido pelo Maestro/);
     // Respondido, o mesmo comentário não pede de novo.
     await app.autopilot.tick();
     expect(replies).toHaveLength(1);

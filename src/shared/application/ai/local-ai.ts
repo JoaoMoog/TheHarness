@@ -1,4 +1,4 @@
-import type { HarnessApi, Snapshot } from '../../contracts/api';
+import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { LocalAiModel, LocalAiRound, LocalAiState } from '../../domain/model';
 import { pairsToCheck } from '../../domain/brain/brain-ai';
 import { applyPairVerdict } from '../../domain/brain/brain-state';
@@ -20,7 +20,7 @@ export interface LocalAiHost {
   services: Services;
 }
 
-export type LocalAiActions = Pick<HarnessApi, 'chooseLocalAiFiles' | 'cancelLocalAi' | 'removeLocalAi' | 'testLocalAi'> & {
+export type LocalAiActions = Pick<MaestroApi, 'chooseLocalAiFiles' | 'cancelLocalAi' | 'removeLocalAi' | 'testLocalAi'> & {
   /** Lê de novo o que está neste computador: quando o app abre, e depois de uma mudança. */
   refresh(): Promise<void>;
 };

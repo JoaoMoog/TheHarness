@@ -216,7 +216,7 @@ export function workbookFiles(sheets: readonly Sheet[], title?: string): Array<{
     },
     {
       name: 'docProps/core.xml',
-      text: `${header}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${escapeXml(title ?? '')}</dc:title><dc:creator>mharness</dc:creator></cp:coreProperties>`,
+      text: `${header}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${escapeXml(title ?? '')}</dc:title><dc:creator>Maestro</dc:creator></cp:coreProperties>`,
     },
     {
       name: 'xl/workbook.xml',

@@ -1,4 +1,4 @@
-import type { HarnessApi, Snapshot } from '../../contracts/api';
+import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { DriftBringBack, RepositoryDrift } from '../../domain/delivery/drift';
 import { bringBackBranch, driftBranches, driftCandidates } from '../../domain/delivery/drift';
 import { variableValue } from '../../domain/connections/variables';
@@ -22,7 +22,7 @@ export interface DriftHost {
   everyMs?: number;
 }
 
-export type DriftActions = Pick<HarnessApi, 'checkDrift' | 'bringBackDrift'> & {
+export type DriftActions = Pick<MaestroApi, 'checkDrift' | 'bringBackDrift'> & {
   /** Confere, se já deu o tempo (ou sempre, com `force`). */
   tick(force?: boolean): Promise<void>;
 };

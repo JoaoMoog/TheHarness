@@ -25,7 +25,7 @@ export interface ForkVoiceOptions {
 export function forkVoice(options: ForkVoiceOptions): WorkerHandle {
   const args = [`--addon=${options.addon}`, ...(options.fakeText !== undefined ? [`--fake-text=${options.fakeText}`] : [])];
   const child = utilityProcess.fork(voiceWorkerPath(), args, {
-    serviceName: 'mharness voz',
+    serviceName: 'Maestro voz',
     stdio: 'pipe',
     // O mesmo ambiente limpo do motor do Copilot: sem tokens, nada que mude o jeito como ele inicia.
     env: engineEnv(process.env),

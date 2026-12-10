@@ -1,4 +1,4 @@
-import type { HarnessApi, Snapshot } from '../../contracts/api';
+import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { RepositoryDef, Task, TaskReview, TaskReviewTests } from '../../domain/model';
 import { aiTarget, modelFor } from '../../domain/ai/ai-provider';
 import { withTaskSpend } from '../../domain/tasks/cost';
@@ -27,7 +27,7 @@ export interface CodeReviewHost {
   timeoutMs?: number;
 }
 
-export type CodeReviewActions = Pick<HarnessApi, 'requestReview'>;
+export type CodeReviewActions = Pick<MaestroApi, 'requestReview'>;
 
 const TIMEOUT_MS = 15 * 60_000;
 const DEFAULT_CREDITS = 50;

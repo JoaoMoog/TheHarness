@@ -55,7 +55,7 @@ export class ReadingError extends Error {
 function forkReading(files: ReadingFiles): WorkerHandle {
   const args = [`--addon=${files.addon}`, `--voice=${files.voice}`, ...(process.env['HARNESS_FAKE_LEITURA'] === '1' ? ['--fake'] : [])];
   const child = utilityProcess.fork(join(import.meta.dirname, 'reading-worker.js'), args, {
-    serviceName: 'mharness leitura',
+    serviceName: 'Maestro leitura',
     stdio: 'pipe',
     env: engineEnv(process.env),
   });

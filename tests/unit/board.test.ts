@@ -236,6 +236,10 @@ describe('o card acompanha a pessoa: "onde parei"', () => {
     expect(azure.log.filter((line) => line.startsWith('comment'))).toEqual(['comment 101 new', 'comment 101 #701']);
     const [comment] = azure.comments.get(101)!;
     expect(isNoteOf('2026-11-25', comment!.text)).toBe(true);
+    // Os comentários do mesmo dia assinados com os nomes antigos também são do app.
+    expect(isNoteOf('2026-11-25', '<p><b>Onde parei, 25/11</b> <i>(anotado no mharness)</i></p>')).toBe(true);
+    expect(isNoteOf('2026-11-25', '<p><b>Onde parei, 25/11</b> <i>(anotado no Harness)</i></p>')).toBe(true);
+    expect(isNoteOf('2026-11-25', '<p><b>Onde parei, 25/11</b> <i>(anotado por alguém)</i></p>')).toBe(false);
     expect(comment!.text).toContain('Falta o teste da noite.');
     expect(comment!.text).toContain('Teste feito; falta subir.');
     expect(taskOf('t-101').board?.notes).toEqual([expect.objectContaining({ id: 701, sent: 2 })]);

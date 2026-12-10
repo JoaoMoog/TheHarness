@@ -907,10 +907,10 @@ const KNOWN_KEYS = new Set([
 ]);
 
 export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boolean } = {}): PersistedState {
-  if (!isRecord(raw)) throw new Error('This is not a Harness data file.');
+  if (!isRecord(raw)) throw new Error('This is not a Maestro data file.');
   const version = raw['version'];
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
-    throw new Error('This is not a Harness data file.');
+    throw new Error('This is not a Maestro data file.');
   }
   if (version > STATE_VERSION && !allowNewer) throw new NewerVersionError(version);
 

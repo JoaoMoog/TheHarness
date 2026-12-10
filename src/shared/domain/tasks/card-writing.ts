@@ -8,7 +8,7 @@ import { redactSecrets } from '../../kernel/redact';
  * isso vira o texto do card e o comentário que pergunta ao autor.
  */
 
-const ASK_SIGN = '(perguntado pelo mharness)';
+const ASK_SIGN = '(perguntado pelo Maestro)';
 
 /** As dúvidas da pré-validação, para quem pediu. */
 export const cardQuestionsOf = (task: Pick<Task, 'prevalidation'>): string[] =>

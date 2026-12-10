@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { FocusSeed } from '@shared/domain/tasks/notice';
 import type { ReactNode } from 'react';
-import type { HarnessApi, Snapshot, StartTaskResult } from '@shared/contracts/api';
+import type { MaestroApi, Snapshot, StartTaskResult } from '@shared/contracts/api';
 import { taskBranchName } from '@shared/domain/tasks/naming';
 import type { CapturedImage, EnvironmentId, Task } from '@shared/domain/model';
 import type { Features } from '@shared/domain/connections/features';
@@ -30,7 +30,7 @@ export interface Toast {
 }
 
 interface AppState {
-  api: HarnessApi;
+  api: MaestroApi;
   snapshot: Snapshot;
   /** O que o app consegue fazer agora; veja `domain/connections/features`. */
   features: Features;
@@ -57,7 +57,7 @@ const AppContext = createContext<AppState | null>(null);
 const TOAST_MS = 4500;
 let toastSequence = 0;
 
-export function AppProvider({ api, children }: { api: HarnessApi; children: ReactNode }): ReactNode {
+export function AppProvider({ api, children }: { api: MaestroApi; children: ReactNode }): ReactNode {
   const snapshot = useSyncExternalStore(api.subscribe, api.getSnapshot);
   const [now, setNow] = useState(() => new Date());
   const [systemId, setSystemId] = useState<string | null>(null);

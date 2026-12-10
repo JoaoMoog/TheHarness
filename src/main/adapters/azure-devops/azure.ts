@@ -710,7 +710,7 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
             refUpdates: [{ name: 'refs/heads/main', oldObjectId: head?.objectId ?? '0'.repeat(40) }],
             commits: [
               {
-                comment: `${SCHEDULER_NAME}: arquivo da versão atual do mharness`,
+                comment: `${SCHEDULER_NAME}: arquivo da versão atual do Maestro`,
                 changes: [{ changeType: current === null ? 'add' : 'edit', item: { path: SCHEDULER_PATH }, newContent: { content: SCHEDULER_YAML, contentType: 'rawtext' } }],
               },
             ],

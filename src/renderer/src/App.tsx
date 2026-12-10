@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
-import type { HarnessApi } from '@shared/contracts/api';
+import type { MaestroApi } from '@shared/contracts/api';
 import { isScreenAvailable } from '@shared/domain/connections/features';
 import { HOME } from '@shared/contracts/routes';
 import type { Route } from '@shared/contracts/routes';
@@ -66,7 +66,7 @@ function Root(): ReactNode {
   );
 }
 
-export function App({ api }: { api: HarnessApi }): ReactNode {
+export function App({ api }: { api: MaestroApi }): ReactNode {
   return (
     <AppProvider api={api}>
       <TooltipProvider>

@@ -1,4 +1,4 @@
-import type { HarnessApi, PromoteInput, Snapshot } from '../../contracts/api';
+import type { MaestroApi, PromoteInput, Snapshot } from '../../contracts/api';
 import type { EnvironmentId, FixProblem, Pipeline, PipelineRun, PipelineStage, Promotion, PromotionReview, RepositoryDef, Task } from '../../domain/model';
 import { aiTarget, modelFor } from '../../domain/ai/ai-provider';
 import { withTaskSpend } from '../../domain/tasks/cost';
@@ -56,7 +56,7 @@ export interface PromotionHost {
   failureExplained?(runId: string): void;
 }
 
-export type PromotionActions = Pick<HarnessApi, 'promote' | 'runPipeline' | 'savePipelineStages' | 'recordClientValidation' | 'promoteAnyway' | 'reviewPromotionAgain'> & {
+export type PromotionActions = Pick<MaestroApi, 'promote' | 'runPipeline' | 'savePipelineStages' | 'recordClientValidation' | 'promoteAnyway' | 'reviewPromotionAgain'> & {
   /** Começa a revisão da IA do pull request de uma subida; resolve quando ela termina, de qualquer jeito. */
   beginReview(taskId: string, environment: EnvironmentId): { done: Promise<void> };
   /** Espera as revisões em andamento terminarem. */

@@ -283,7 +283,7 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       // A base como está no servidor agora, não como estava no último pull da pessoa.
       const fetched = await runGit(git, ['fetch', '--quiet', 'origin', base], { cwd: path, signal, timeoutMs: 10 * 60_000, config: remote });
       if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
-      const folder = join(options.worktrees ?? join(home, '.mharness', 'worktrees'), `${basename(path)}-${branch.replace(/[^\w.-]+/g, '-')}`);
+      const folder = join(options.worktrees ?? join(home, '.maestro', 'worktrees'), `${basename(path)}-${branch.replace(/[^\w.-]+/g, '-')}`);
       // Uma pasta de antes, para esta mesma branch, é continuada: o que a IA já mudou nela fica.
       if (await stat(join(folder, '.git')).then(() => true, () => false)) return { worktree: folder };
       await mkdir(join(folder, '..'), { recursive: true });
@@ -298,7 +298,7 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       const inRepo = async (cwd: string, args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd, signal, config, timeoutMs: 10 * 60_000 });
       const fetched = await inRepo(path, ['fetch', '--quiet', 'origin', `+refs/heads/${base}:refs/remotes/origin/${base}`], await remoteConfig(signal));
       if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
-      const folder = join(options.worktrees ?? join(home, '.mharness', 'worktrees'), `${basename(path)}-${branch.replace(/[^\w.-]+/g, '-')}`);
+      const folder = join(options.worktrees ?? join(home, '.maestro', 'worktrees'), `${basename(path)}-${branch.replace(/[^\w.-]+/g, '-')}`);
       if (await stat(folder).then(() => true, () => false)) await inRepo(path, ['worktree', 'remove', '--force', folder]);
       await inRepo(path, ['worktree', 'prune']);
       await mkdir(join(folder, '..'), { recursive: true });
@@ -306,7 +306,7 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       if (added.code !== 0) throw new FixError('unexpected', added.stderr.trim().slice(0, 300));
       try {
         const named = (await inRepo(folder, ['config', 'user.email'])).stdout.trim();
-        const identity: Record<string, string> = named ? {} : { 'user.name': 'mharness', 'user.email': 'mharness@localhost' };
+        const identity: Record<string, string> = named ? {} : { 'user.name': 'Maestro', 'user.email': 'maestro@localhost' };
         // Um merge (o pull request da Subida) é desfeito pelo lado de produção: -m 1.
         const parents = (await inRepo(folder, ['rev-list', '--parents', '-n', '1', commit])).stdout.trim().split(/\s+/).length - 1;
         const reverted = await inRepo(folder, ['revert', '--no-edit', ...(parents > 1 ? ['-m', '1'] : []), commit], identity);
@@ -351,7 +351,7 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       if (changedFiles.length === 0) return { changedFiles };
       // O commit é da pessoa, com o nome que o Git dela já usa; sem um, o do app.
       const named = (await run(['config', 'user.email'])).stdout.trim();
-      const identity: Record<string, string> = named ? {} : { 'user.name': 'mharness', 'user.email': 'mharness@localhost' };
+      const identity: Record<string, string> = named ? {} : { 'user.name': 'Maestro', 'user.email': 'maestro@localhost' };
       const committed = await run(['commit', '--quiet', '--no-verify', '-m', message], identity);
       if (committed.code !== 0) throw new FixError('unexpected', committed.stderr.trim().slice(0, 300));
       const pushed = await run(['push', '--quiet', '-u', 'origin', `HEAD:refs/heads/${branch}`], await remoteConfig(signal));
@@ -431,7 +431,7 @@ export function createReposService(options: ReposOptions = {}): ReposService {
         const status = await inRepo(path, ['status', '--porcelain', '--untracked-files=no']);
         if (status.stdout.trim()) return { result: 'dirty', conflicts: [] };
       } else {
-        folder = join(options.worktrees ?? join(home, '.mharness', 'worktrees'), `${basename(path)}-atualizar-${branch.replace(/[^\w.-]+/g, '-')}`);
+        folder = join(options.worktrees ?? join(home, '.maestro', 'worktrees'), `${basename(path)}-atualizar-${branch.replace(/[^\w.-]+/g, '-')}`);
         if (await stat(folder).then(() => true, () => false)) await inRepo(path, ['worktree', 'remove', '--force', folder]);
         await inRepo(path, ['worktree', 'prune']);
         await mkdir(join(folder, '..'), { recursive: true });
@@ -440,7 +440,7 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       }
       try {
         const named = (await inRepo(folder, ['config', 'user.email'])).stdout.trim();
-        const identity: Record<string, string> = named ? {} : { 'user.name': 'mharness', 'user.email': 'mharness@localhost' };
+        const identity: Record<string, string> = named ? {} : { 'user.name': 'Maestro', 'user.email': 'maestro@localhost' };
         const merged = await inRepo(folder, ['merge', '--no-edit', '--no-verify', `origin/${base}`], identity);
         if (merged.code === 0) return { result: 'merged', conflicts: [] };
         const listed = await inRepo(folder, ['diff', '--name-only', '--diff-filter=U']);
@@ -458,14 +458,14 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       const fetched = await inRepo(path, ['fetch', '--quiet', 'origin', `+refs/heads/${base}:refs/remotes/origin/${base}`], await remoteConfig(signal));
       if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
       // A branch como está neste computador, numa pasta à parte e solta: o clone da pessoa não muda.
-      const folder = join(options.worktrees ?? join(home, '.mharness', 'worktrees'), `${basename(path)}-conflito-${branch.replace(/[^\w.-]+/g, '-')}`);
+      const folder = join(options.worktrees ?? join(home, '.maestro', 'worktrees'), `${basename(path)}-conflito-${branch.replace(/[^\w.-]+/g, '-')}`);
       if (await stat(folder).then(() => true, () => false)) await inRepo(path, ['worktree', 'remove', '--force', folder]);
       await inRepo(path, ['worktree', 'prune']);
       await mkdir(join(folder, '..'), { recursive: true });
       const added = await inRepo(path, ['worktree', 'add', '--quiet', '--detach', folder, `refs/heads/${branch}`]);
       if (added.code !== 0) throw new FixError('unexpected', added.stderr.trim().slice(0, 300));
       const named = (await inRepo(folder, ['config', 'user.email'])).stdout.trim();
-      const identity: Record<string, string> = named ? {} : { 'user.name': 'mharness', 'user.email': 'mharness@localhost' };
+      const identity: Record<string, string> = named ? {} : { 'user.name': 'Maestro', 'user.email': 'maestro@localhost' };
       const merged = await inRepo(folder, ['merge', '--no-commit', '--no-ff', '--no-verify', `origin/${base}`], identity);
       const listed = await inRepo(folder, ['diff', '--name-only', '--diff-filter=U']);
       const conflicts = listed.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
@@ -484,7 +484,7 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       const added = await run(['add', '-A']);
       if (added.code !== 0) throw new FixError('unexpected', added.stderr.trim().slice(0, 300));
       const named = (await run(['config', 'user.email'])).stdout.trim();
-      const identity: Record<string, string> = named ? {} : { 'user.name': 'mharness', 'user.email': 'mharness@localhost' };
+      const identity: Record<string, string> = named ? {} : { 'user.name': 'Maestro', 'user.email': 'maestro@localhost' };
       const committed = await run(['commit', '--quiet', '--no-verify', '-m', message], identity);
       if (committed.code !== 0) throw new FixError('unexpected', committed.stderr.trim().slice(0, 300));
       const head = (await run(['rev-parse', 'HEAD'])).stdout.trim();
@@ -517,7 +517,7 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       const fetched = await inRepo(['fetch', '--quiet', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`], await remoteConfig(signal));
       if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
       // Sempre do zero, a partir do servidor: o que os revisores viram é o que é ajustado.
-      const folder = join(options.worktrees ?? join(home, '.mharness', 'worktrees'), `${basename(path)}-revisao-${branch.replace(/[^\w.-]+/g, '-')}-ajuste`);
+      const folder = join(options.worktrees ?? join(home, '.maestro', 'worktrees'), `${basename(path)}-revisao-${branch.replace(/[^\w.-]+/g, '-')}-ajuste`);
       if (await stat(folder).then(() => true, () => false)) await inRepo(['worktree', 'remove', '--force', folder]);
       await inRepo(['worktree', 'prune']);
       await mkdir(join(folder, '..'), { recursive: true });
@@ -561,7 +561,7 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       const committed = listed.stdout.split(/\r?\n/).filter((line) => line.trim()).length;
       if (committed === 0) return { committed };
       const named = (await inRepo(['config', 'user.email'])).stdout.trim();
-      const identity: Record<string, string> = named ? {} : { 'user.name': 'mharness', 'user.email': 'mharness@localhost' };
+      const identity: Record<string, string> = named ? {} : { 'user.name': 'Maestro', 'user.email': 'maestro@localhost' };
       // Os ganchos da pessoa rodam: é o commit dela, como se ela tivesse feito.
       const done = await inRepo(['commit', '--quiet', '-m', message], identity);
       if (done.code !== 0) throw new FixError('unexpected', done.stderr.trim().slice(0, 300));
@@ -601,7 +601,7 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
 
       // O código que sobe, numa pasta à parte, só para a IA ler: sempre do zero.
-      const folder = join(options.worktrees ?? join(home, '.mharness', 'worktrees'), `${basename(path)}-revisao-${source.replace(/[^\w.-]+/g, '-')}`);
+      const folder = join(options.worktrees ?? join(home, '.maestro', 'worktrees'), `${basename(path)}-revisao-${source.replace(/[^\w.-]+/g, '-')}`);
       if (await stat(folder).then(() => true, () => false)) await inRepo(['worktree', 'remove', '--force', folder]);
       await inRepo(['worktree', 'prune']);
       await mkdir(join(folder, '..'), { recursive: true });
@@ -713,7 +713,7 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       const fetched = await inRepo(['fetch', '--quiet', 'origin', ...wanted.map((branch) => `+refs/heads/${branch}:refs/remotes/origin/${branch}`)], await remoteConfig(signal));
       if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
 
-      const folder = join(options.worktrees ?? join(home, '.mharness', 'worktrees'), `${basename(path)}-${name.replace(/[^\w.-]+/g, '-')}`);
+      const folder = join(options.worktrees ?? join(home, '.maestro', 'worktrees'), `${basename(path)}-${name.replace(/[^\w.-]+/g, '-')}`);
       // Uma release é sempre montada do zero, a partir de produção como está agora.
       if (await stat(folder).then(() => true, () => false)) await inRepo(['worktree', 'remove', '--force', folder]);
       await inRepo(['worktree', 'prune']);
@@ -722,7 +722,7 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       if (added.code !== 0) throw new FixError('unexpected', added.stderr.trim().slice(0, 300));
       const inRelease = async (args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd: folder, signal, config, timeoutMs: 10 * 60_000 });
       const named = (await inRelease(['config', 'user.email'])).stdout.trim();
-      const identity: Record<string, string> = named ? {} : { 'user.name': 'mharness', 'user.email': 'mharness@localhost' };
+      const identity: Record<string, string> = named ? {} : { 'user.name': 'Maestro', 'user.email': 'maestro@localhost' };
 
       async function subject(sha: string): Promise<CommitRef> {
         const shown = await inRepo(['log', '-1', '--format=%s', sha]);
@@ -819,7 +819,7 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
       const ref = (environment: EnvironmentId): string => `origin/${branches[environment]}`;
       // Um índice à parte, com a árvore do ambiente de antes: a mudança é conferida ali, sem tocar no clone da pessoa.
-      const index = join(tmpdir(), `mharness-drift-${process.pid}-${Date.now().toString(36)}`);
+      const index = join(tmpdir(), `maestro-drift-${process.pid}-${Date.now().toString(36)}`);
       const patch = `${index}.patch`;
       const found: Parameters<typeof mergeDrift>[0] = [];
       try {
@@ -870,7 +870,7 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       const inRepo = async (cwd: string, args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd, signal, config, timeoutMs: 10 * 60_000 });
       const fetched = await inRepo(path, ['fetch', '--quiet', 'origin', `+refs/heads/${base}:refs/remotes/origin/${base}`], await remoteConfig(signal));
       if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
-      const folder = join(options.worktrees ?? join(home, '.mharness', 'worktrees'), `${basename(path)}-${branch.replace(/[^\w.-]+/g, '-')}`);
+      const folder = join(options.worktrees ?? join(home, '.maestro', 'worktrees'), `${basename(path)}-${branch.replace(/[^\w.-]+/g, '-')}`);
       if (await stat(folder).then(() => true, () => false)) await inRepo(path, ['worktree', 'remove', '--force', folder]);
       await inRepo(path, ['worktree', 'prune']);
       await mkdir(join(folder, '..'), { recursive: true });
@@ -878,7 +878,7 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       if (added.code !== 0) throw new FixError('unexpected', added.stderr.trim().slice(0, 300));
       try {
         const named = (await inRepo(folder, ['config', 'user.email'])).stdout.trim();
-        const identity: Record<string, string> = named ? {} : { 'user.name': 'mharness', 'user.email': 'mharness@localhost' };
+        const identity: Record<string, string> = named ? {} : { 'user.name': 'Maestro', 'user.email': 'maestro@localhost' };
         // -x deixa no commit de onde ele veio: quem olhar a dev sabe que é o hotfix de produção.
         const picked = await inRepo(folder, ['cherry-pick', '-x', commit], identity);
         if (picked.code !== 0) {
