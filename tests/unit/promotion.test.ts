@@ -244,6 +244,39 @@ describe('a subida para desenvolvimento e homologação', () => {
     expect(explained).toHaveLength(1);
   });
 
+  it('quebrou por instabilidade: roda de novo uma vez sozinha, com as mesmas etapas', async () => {
+    const services = fakes({ pipelineFails: true });
+    vi.spyOn(services.ai!, 'explainFailure').mockResolvedValue({ answer: JSON.stringify({ summary: 'O agente caiu no meio do build', cause: 'infra', suggestion: 'Rodar de novo.' }), credits: 0.3, model: 'm' });
+    const started = vi.spyOn(services.azure!, 'runPipeline');
+    const app = host(services, reviewOff(fixed(buildSampleSnapshot(NOW))));
+    await app.actions.findPipelines();
+    await app.actions.promote({ taskId: 't-4521', environment: 'dev' });
+    for (let index = 0; index < 3; index++) await app.actions.tick();
+    await vi.waitFor(() => expect(app.get().runs.some((run) => run.retryOf)).toBe(true));
+    const retry = app.get().runs.find((run) => run.retryOf)!;
+    const first = app.get().runs.find((run) => run.id === retry.retryOf)!;
+    expect(first.autoRetryAt).toBeTruthy();
+    expect(started).toHaveBeenCalledTimes(2);
+    expect(started.mock.calls[1]![3]).toEqual(started.mock.calls[0]![3]);
+    expect(app.task().promotions.dev.runIds).toContain(retry.id);
+    expect(app.task().promotions.dev.runIds).not.toContain(first.id);
+    // A repetição que falha de novo fica para a pessoa.
+    for (let index = 0; index < 3; index++) await app.actions.tick();
+    await vi.waitFor(() => expect(app.get().runs.find((run) => run.id === retry.id)?.failure?.status).toBe('done'));
+    expect(app.get().runs.filter((run) => run.retryOf)).toHaveLength(1);
+  });
+
+  it('falha de código não roda de novo sozinha', async () => {
+    const services = fakes({ pipelineFails: true });
+    const started = vi.spyOn(services.azure!, 'runPipeline');
+    const app = host(services, reviewOff(fixed(buildSampleSnapshot(NOW))));
+    await app.actions.findPipelines();
+    await app.actions.promote({ taskId: 't-4521', environment: 'dev' });
+    for (let index = 0; index < 3; index++) await app.actions.tick();
+    await vi.waitFor(() => expect(app.get().runs.find((run) => run.status === 'failed')?.failure?.status).toBe('done'));
+    expect(started).toHaveBeenCalledTimes(1);
+  });
+
   it('produção não sobe por aqui: é a Subida, com o de acordo do cliente', async () => {
     const app = host(fakes());
     await expect(app.actions.promote({ taskId: 't-4521', environment: 'prod' })).rejects.toThrow();
