@@ -27,6 +27,7 @@ import type { DriftCommit } from '../domain/delivery/drift';
 import type { EnvironmentId } from '../domain/model';
 import type { RiskFacts } from '../domain/delivery/risk';
 import type { RememberIdea } from '../domain/brain/brain-judge';
+import type { RepoFacts, StudyAnswer, StudyInput } from '../domain/brain/study';
 import type { OrganizeInput } from '../domain/tasks/organize';
 import type { AzureCard, CardFieldChange, CardState, CardTarget } from '../domain/tasks/cards';
 import type { ReviewAnswer } from '../domain/review/pr-review';
@@ -309,6 +310,12 @@ export interface ReposService {
   /** Se um arquivo ou pasta existe dentro de um clone: uma nota que cita um deles é conferida antes de ir para a IA. */
   pathExists?(root: string, path: string): Promise<boolean>;
   /**
+   * O que dá para saber de um clone olhando só o topo dele, sem rodar nada: o
+   * commit em que está, o README, a linguagem, as pastas, os comandos de teste
+   * e de build, a pipeline. É o que o Cérebro lê sozinho de cada projeto.
+   */
+  studyFacts?(input: { path: string; signal?: AbortSignal }): Promise<RepoFacts>;
+  /**
    * Prepara uma branch nova para a correção de uma tarefa, a partir de `base`
    * como está no servidor, numa pasta à parte (um worktree do Git): o clone da
    * pessoa, e o que ela tem aberto nele, ficam como estão.
@@ -530,6 +537,27 @@ export interface ExplainInput {
   model: string;
 }
 
+/**
+ * "Novidades": o que aconteceu desde a última visita, já em frases do app, para
+ * a IA resumir e pôr em ordem. Só títulos e estados: nenhum código vai junto.
+ */
+export interface BriefingInput {
+  /** "ontem às 18:00", "há 3 horas". */
+  since: string;
+  /** A tarefa em que a pessoa está agora, quando há uma. */
+  focus?: string;
+  items: Array<{ id: string; text: string }>;
+  model: string;
+}
+
+/** "O card mudou": o que o card dizia antes e o que diz agora, para a IA dizer o que isso muda. */
+export interface CardChangeInput {
+  task: { title: string; stage: string };
+  before: { title: string; summary: string; acceptance: string[] };
+  after: { title: string; summary: string; acceptance: string[] };
+  model: string;
+}
+
 /** O que um commit, ou o que um pull request, muda: para a IA explicar. */
 export interface ChangeDiff {
   /** A mensagem inteira do commit (só para commits). */
@@ -597,6 +625,10 @@ export interface AiService {
   explainFailure?(input: FailureInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** "Explica pra mim": diz em linguagem simples o que um commit, pull request ou falha muda e o impacto. Sem ferramentas. */
   explainChange?(input: ExplainInput, signal: AbortSignal): Promise<OrganizeAnswer>;
+  /** "Novidades": resume o que aconteceu desde a última visita e diz por onde começar. Sem ferramentas. */
+  writeBriefing?(input: BriefingInput, signal: AbortSignal): Promise<OrganizeAnswer>;
+  /** "O card mudou": diz em uma ou duas frases o que a mudança no texto do card muda para quem faz a tarefa. Sem ferramentas. */
+  explainCardChange?(input: CardChangeInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** Escreve o título e a descrição do pull request de uma tarefa, a partir dela e do que muda. Sem ferramentas. */
   describePullRequest?(input: PullRequestTextInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** Escreve as notas de versão de uma Subida, para quem usa o sistema. Sem ferramentas: a resposta é só dado. */
@@ -609,6 +641,8 @@ export interface AiService {
   fix?(input: FixInput, progress: (text: string) => void, signal: AbortSignal): Promise<FixAnswer>;
   /** Revisa o que um pull request muda, só lendo, antes de ele juntar. */
   reviewChanges?(input: ReviewInput, progress: (text: string) => void, signal: AbortSignal): Promise<ReviewAnswer>;
+  /** Lê o código de um repositório (só lendo) e diz o que vale o Cérebro saber dele: onde fica cada coisa, regras, armadilhas. */
+  studyRepository?(input: StudyInput, progress: (text: string) => void, signal: AbortSignal): Promise<StudyAnswer>;
   signOut(): Promise<void>;
 }
 

@@ -3,6 +3,7 @@ import type { AgentActivity, AgentId, PipelineRun, Promotion, PromotionReview, T
 import { autoActions } from '../../application/tasks/auto';
 import { reviewRequestActions } from '../../application/review/review-requests';
 import { explainActions } from '../../application/review/explain';
+import { newsActions } from '../../application/tasks/news';
 import { freshnessActions } from '../../application/tasks/freshness';
 import { driftActions } from '../../application/delivery/drift';
 import { riskActions } from '../../application/delivery/risk';
@@ -32,6 +33,7 @@ import type { ChangeContext, Changed } from '../../domain/tasks/transitions';
 import { PRETEND_ANSWERS, PRETEND_LOCAL_AI, createFakeServices } from './fake-services';
 import { buildSampleSnapshot, cardOf } from './snapshot';
 import { t } from '../../presentation/textos';
+import { studyActions } from '../../application/brain/study';
 
 /** O exemplo pode fazer tudo: o que ele mostra só depende do que está conectado nele. */
 const EVERYTHING = new Proxy({} as Record<FeatureId, boolean>, { get: () => true });
@@ -128,6 +130,8 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
 
   // A IA local, de mentira: os arquivos dela e o "Testar" se comportam como no app.
   const localAi = localAiActions({ read: () => snapshot, write: (next) => update(next), services });
+  // O Cérebro lendo os projetos: o exemplo começa com todos já lidos; "Ler de novo" lê como no app.
+  const study = studyActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // Conhecida desde o começo: nada muda o retrato até alguma coisa acontecer.
   snapshot = { ...snapshot, localAi: PRETEND_LOCAL_AI };
 
@@ -142,6 +146,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
   // Os pull requests para revisar: "Revisar com a IA" roda o mesmo código do app, com o Git e a IA de mentira.
   const reviewRequests = reviewRequestActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const explanations = explainActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const news = newsActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const freshness = freshnessActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const drift = driftActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const risk = riskActions({ read: () => snapshot, services });
@@ -261,6 +266,7 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     cancelLocalAi: localAi.cancelLocalAi,
     removeLocalAi: localAi.removeLocalAi,
     testLocalAi: localAi.testLocalAi,
+    studyBrain: study.studyAgain,
     ...voice,
     // Numa Conversa, o protótipo "ouve" uma resposta provável para a pergunta da tela.
     async transcribe(samples) {
@@ -488,6 +494,9 @@ export function createSampleApi(options: SampleApiOptions = {}): HarnessApi {
     attachTestPlan: agents.attachTestPlan,
     reviewWithAi: reviewRequests.reviewWithAi,
     explain: explanations.explain,
+    refreshNews: news.refreshNews,
+    seenNews: news.seenNews,
+    seenCardChange: news.seenCardChange,
     updateTaskBranch: freshness.updateTaskBranch,
     checkDrift: drift.checkDrift,
     bringBackDrift: drift.bringBackDrift,

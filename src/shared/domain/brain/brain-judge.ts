@@ -100,7 +100,7 @@ export function barrier(candidate: Candidate): DiscardReason | null {
   if (PERSONAL.some((shape) => shape.test(text))) return 'personal';
   const words = plain(text);
   // De uma mensagem, do código ou falada numa Conversa (o microfone pode pegar outra pessoa): uma ordem nunca é um fato.
-  const fromOutside = candidate.source.kind === 'message' || candidate.source.kind === 'code' || candidate.source.kind === 'conversation';
+  const fromOutside = candidate.source.kind === 'message' || candidate.source.kind === 'code' || candidate.source.kind === 'study' || candidate.source.kind === 'conversation';
   if (fromOutside && ORDERS.some((shape) => shape.test(words) || shape.test(text.toLowerCase()))) return 'order';
   if (text.length > LONGEST_NOTE) return 'long';
   if (TODAY.some((shape) => shape.test(words) || shape.test(text))) return 'today';
@@ -133,6 +133,8 @@ function saysOtherwise(candidate: Candidate, note: BrainNote): boolean {
 function comparable(candidate: Candidate, note: BrainNote): boolean {
   if (note.status === 'replaced' || note.status === 'archived') return false;
   if (candidate.systemId && note.systemId && candidate.systemId !== note.systemId) return false;
+  // Sobre repositórios diferentes: "o código fica em src" de um não diz nada sobre o outro.
+  if (candidate.repositoryIds.length > 0 && note.repositoryIds.length > 0 && !candidate.repositoryIds.some((id) => note.repositoryIds.includes(id))) return false;
   return true;
 }
 
@@ -189,7 +191,7 @@ export const MOST_IDEAS = 3;
  * guardado é papel do juiz, e ele diz isso no diário. Um texto maior do que
  * uma nota pode ser continua longo demais, para o juiz ver que é.
  */
-export function readIdeas(value: unknown, repositories?: ReadonlySet<string>): RememberIdea[] {
+export function readIdeas(value: unknown, repositories?: ReadonlySet<string>, most: number = MOST_IDEAS): RememberIdea[] {
   if (!Array.isArray(value)) return [];
   return value
     .flatMap((entry): RememberIdea[] => {
@@ -204,7 +206,7 @@ export function readIdeas(value: unknown, repositories?: ReadonlySet<string>): R
       if (path) idea.path = path;
       return [idea];
     })
-    .slice(0, MOST_IDEAS);
+    .slice(0, most);
 }
 
 /**

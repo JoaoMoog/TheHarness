@@ -5,11 +5,12 @@ import { ConnectError, PrevalidationError, isAbort } from '@shared/application/p
 import type { AiService, AiSignIn, PrevalidationInput, StepReporter } from '@shared/application/ports';
 import { readFixAnswer, readReproduceAnswer } from '@shared/domain/ai/agents';
 import { readPrevalidationAnswer } from '@shared/domain/ai/prevalidation';
-import { FIX_SCHEMA, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, testPlanPrompt } from './agent-prompts';
+import { FIX_SCHEMA, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, STUDY_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, studyPrompt, testPlanPrompt } from './agent-prompts';
+import { readStudyAnswer } from '@shared/domain/brain/study';
 import { readTestPlanAnswer } from '@shared/domain/ai/test-plan';
 import { readReviewAnswer } from '@shared/domain/review/pr-review';
 import { WRITE_TOOLS, createCodeTools } from './code-tools';
-import { CONVERSATION_SCHEMA, EXPLAIN_SCHEMA, FAILURE_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, PULL_REQUEST_TEXT_SCHEMA, RELEASE_NOTES_SCHEMA, conversationPrompt, explainPrompt, failurePrompt, organizePrompt, prevalidationPrompt, pullRequestTextPrompt, releaseNotesPrompt } from './prompts';
+import { BRIEFING_SCHEMA, CARD_CHANGE_SCHEMA, CONVERSATION_SCHEMA, EXPLAIN_SCHEMA, FAILURE_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, PULL_REQUEST_TEXT_SCHEMA, RELEASE_NOTES_SCHEMA, briefingPrompt, cardChangePrompt, conversationPrompt, explainPrompt, failurePrompt, organizePrompt, prevalidationPrompt, pullRequestTextPrompt, releaseNotesPrompt } from './prompts';
 import { readGuard } from './read-guard';
 
 /**
@@ -444,7 +445,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
    * do diagnóstico; só os créditos e o modelo são anotados.
    */
   async function quietAnswer(
-    ask: { prompt: string; schema: unknown; model: string; what: 'organize' | 'conversation' | 'explain a failed run' | 'explain a change' | 'describe a pull request' | 'write release notes' },
+    ask: { prompt: string; schema: unknown; model: string; what: 'organize' | 'conversation' | 'explain a failed run' | 'explain a change' | 'describe a pull request' | 'write release notes' | 'write the briefing' | 'explain a card change' },
     signal: AbortSignal,
   ): Promise<{ answer: unknown; credits: number; model: string }> {
     if (signal.aborted) throw stopped();
@@ -700,6 +701,12 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
     async explainChange(input, signal) {
       return quietAnswer({ prompt: explainPrompt(input), schema: EXPLAIN_SCHEMA, model: input.model, what: 'explain a change' }, signal);
     },
+    async writeBriefing(input, signal) {
+      return quietAnswer({ prompt: briefingPrompt(input), schema: BRIEFING_SCHEMA, model: input.model, what: 'write the briefing' }, signal);
+    },
+    async explainCardChange(input, signal) {
+      return quietAnswer({ prompt: cardChangePrompt(input), schema: CARD_CHANGE_SCHEMA, model: input.model, what: 'explain a card change' }, signal);
+    },
 
     async describePullRequest(input, signal) {
       return quietAnswer({ prompt: pullRequestTextPrompt(input), schema: PULL_REQUEST_TEXT_SCHEMA, model: input.model, what: 'describe a pull request' }, signal);
@@ -722,6 +729,22 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
       const names = input.repositories.map((repository) => repository.name);
       const ran = await codeSession(
         { input, prompt: reproducePrompt(input), schema: REPRODUCE_SCHEMA, read: (text) => readReproduceAnswer(text, names), what: 'reproduced a task' },
+        progress,
+        signal,
+      );
+      return { ...ran.answer, credits: ran.credits, model: ran.model };
+    },
+
+    async studyRepository(input, progress, signal) {
+      const name = input.repository.name;
+      const ran = await codeSession(
+        {
+          input: { repositories: [input.repository], model: input.model, maxCredits: input.maxCredits },
+          prompt: studyPrompt(input),
+          schema: STUDY_SCHEMA,
+          read: (text) => readStudyAnswer(text, name),
+          what: 'studied a repository',
+        },
         progress,
         signal,
       );

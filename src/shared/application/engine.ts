@@ -13,6 +13,7 @@ import { conversationActions } from './checkin/conversation';
 import type { ChangeContext, Changed } from '../domain/tasks/transitions';
 import { autoActions } from './tasks/auto';
 import { createMemoryBrainStore } from './brain/brain-store';
+import { studyActions } from './brain/study';
 import type { BrainLoaded, BrainStore } from './brain/brain-store';
 import { agentActions } from './ai/agents';
 import { promotionActions } from './delivery/promotion';
@@ -23,6 +24,7 @@ import { cardWritingActions } from './tasks/card-writing';
 import { cardActions } from './tasks/cards';
 import { reviewRequestActions } from './review/review-requests';
 import { explainActions } from './review/explain';
+import { newsActions } from './tasks/news';
 import { freshnessActions } from './tasks/freshness';
 import { driftActions } from './delivery/drift';
 import { riskActions } from './delivery/risk';
@@ -102,6 +104,9 @@ export interface Engine extends HarnessApi {
 const ROUND_TIMEOUT_MS = 30 * 60_000;
 /** De quanto em quanto tempo as subidas em andamento são conferidas no Azure. */
 const PROMOTIONS_EVERY_MS = 60_000;
+/** O Cérebro olha os repositórios dos projetos escolhidos logo depois de o app abrir, e depois de tempos em tempos (só lê de novo o que mudou). */
+const FIRST_STUDY_MS = 3_000;
+const STUDY_EVERY_MS = 30 * 60_000;
 /** De quanto em quanto tempo as pipelines dos sistemas são procuradas de novo. */
 const PIPELINES_EVERY_MS = 6 * 3_600_000;
 
@@ -122,7 +127,9 @@ const KEPT = [
   'connections',
   'aiUsage',
   'focus',
+  'briefing',
   'audit',
+  'brainStudy',
 ] as const satisfies ReadonlyArray<keyof Snapshot>;
 
 let idSequence = 0;
@@ -240,6 +247,14 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     for (const listener of listeners) listener();
     // Ligado, ou uma conexão voltou: o que espera na fila do Automático pode seguir.
     if (next.features !== before.features || next.settings.automatic !== before.settings.automatic) queueMicrotask(() => automatic?.kick());
+    // Projetos escolhidos, um clone novo, a IA permitida num sistema: o Cérebro lê o que mudou, sozinho.
+    if (
+      next.systems !== before.systems ||
+      next.repositories !== before.repositories ||
+      next.settings.learnAlone !== before.settings.learnAlone ||
+      next.features.ai !== before.features.ai
+    )
+      queueMicrotask(() => study?.kick());
   }
 
   const context = (): ChangeContext => ({ now: now().toISOString(), newId });
@@ -276,6 +291,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const reviewRequests = reviewRequestActions({ read: () => snapshot, write: update, context, services });
   // "Explica pra mim": um commit, pull request ou falha explicado pela IA, num clique.
   const explanations = explainActions({ read: () => snapshot, write: update, context, services });
+  // "Novidades": a IA resume o que mudou desde a última visita e explica o que mudou nos cards.
+  const news = newsActions({ read: () => snapshot, write: update, context, services });
   // A branch de cada tarefa em andamento comparada com a de desenvolvimento.
   const freshness = freshnessActions({ read: () => snapshot, write: update, context, services });
   // Dev, homologação e produção comparadas: o que está adiante e falta antes.
@@ -283,6 +300,10 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const risk = riskActions({ read: () => snapshot, services });
   const start = startActions({ read: () => snapshot, write: update, context, services });
   const codeReview = codeReviewActions({ read: () => snapshot, write: update, context, services });
+  // O Cérebro se monta sozinho a partir dos projetos escolhidos: lidos quando o app abre, quando mudam e de tempos em tempos.
+  const study = studyActions({ read: () => snapshot, write: update, context, services, now });
+  const firstStudy = services.repos?.studyFacts ? setTimeout(() => void study.tick(), FIRST_STUDY_MS) : undefined;
+  const studyTimer = services.repos?.studyFacts ? setInterval(() => void study.tick(), STUDY_EVERY_MS) : undefined;
   let pipelinesFoundAt = 0;
   const azureConnected = (): boolean => snapshot.connections.some((connection) => connection.id === 'azure' && connection.status === 'connected');
   /** Uma conferida: as pipelines (de vez em quando), as subidas agendadas, os pull requests e as execuções. */
@@ -448,17 +469,24 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     attachTestPlan: agents.attachTestPlan,
     reviewWithAi: reviewRequests.reviewWithAi,
     explain: explanations.explain,
+    refreshNews: news.refreshNews,
+    seenNews: news.seenNews,
+    seenCardChange: news.seenCardChange,
     updateTaskBranch: freshness.updateTaskBranch,
     assessRisk: risk.assessRisk,
     sendTaskChanges: freshness.sendTaskChanges,
     checkDrift: drift.checkDrift,
     bringBackDrift: drift.bringBackDrift,
     stopAgentWork: agents.stopAgentWork,
+    studyBrain: study.studyAgain,
     makeTask: automatic.makeTask,
     undoTask: automatic.undoTask,
     editTask: automatic.editTask,
     dispose() {
       clearTimeout(firstLook);
+      clearTimeout(firstStudy);
+      clearInterval(studyTimer);
+      study.dispose();
       stopWatching?.();
       automatic.dispose();
       connected.dispose();
@@ -468,6 +496,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       health.dispose();
       reviewRequests.dispose();
       explanations.dispose();
+      news.dispose();
       clearInterval(promotionTimer);
       clearTimeout(firstPromotionCheck);
       conversation.dispose();

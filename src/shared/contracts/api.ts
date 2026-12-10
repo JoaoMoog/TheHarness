@@ -332,6 +332,16 @@ export interface HarnessApi {
   reviewWithAi(id: string): Promise<void>;
   /** "Explica pra mim": a IA diz em linguagem simples o que um commit, pull request ou falha muda e o impacto. Volta na hora; a explicação aparece em `explanations`. */
   explain(target: ExplainTarget): Promise<void>;
+  /**
+   * "Novidades": sem esperar, a IA resume o que mudou desde a última visita (do
+   * sistema escolhido, ou de todos com `null`) e explica o que mudou no texto dos
+   * cards. Não faz nada quando já resumiu as mesmas novidades. O resumo aparece em `briefing`.
+   */
+  refreshNews(systemId?: string | null): Promise<void>;
+  /** "Visto": as novidades passam a contar a partir de agora, e as mudanças nos cards saem. */
+  seenNews(): Promise<void>;
+  /** "Entendi": a pessoa viu o que mudou no card da tarefa. */
+  seenCardChange(taskId: string): Promise<void>;
   /** Para o agente que está trabalhando na tarefa. */
   stopAgentWork(taskId: string, work: 'reproduction' | 'fix' | 'testPlan'): Promise<void>;
   /** O que a pessoa diz sobre um achado. Uma correção ou uma resposta vira nota; `null` volta atrás. */
@@ -340,6 +350,8 @@ export interface HarnessApi {
   removeNote(id: string): Promise<void>;
   /** Desfaz uma mudança do segundo cérebro (e as feitas junto com ela): cada nota volta a ser o que era. */
   undoBrainEvent(eventId: string): Promise<void>;
+  /** "Ler de novo": o Cérebro lê de novo um repositório dos projetos escolhidos (ou todos), mesmo sem o código ter mudado. */
+  studyBrain(repositoryId?: string): Promise<void>;
   /**
    * Resolve uma nota que espera pela pessoa. Para uma que discorda de outra:
    * `keep` fica com ela (a outra lhe cede o lugar), `drop` a descarta, ou `both`

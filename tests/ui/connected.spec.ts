@@ -130,7 +130,7 @@ test.describe('conectar com um botão', () => {
 
     // Uma tarefa desse sistema não pode mais ir para a IA, e diz por quê.
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Hoje' }).click();
-    await page.getByRole('link', { name: 'Filtro por centro de custo' }).click();
+    await page.getByRole('link', { name: 'Filtro por centro de custo', exact: true }).click();
     const panel = page.getByRole('region', { name: 'Pré-validação' });
     await expect(panel.getByRole('button', { name: 'Pré-validar de novo' })).toHaveCount(0);
   });
@@ -253,6 +253,24 @@ test.describe('a pré-validação e o Cérebro', () => {
 
     await note.getByRole('button', { name: /^Apagar:/ }).click();
     await expect(page.getByText('9 notas')).toBeVisible();
+  });
+
+  test('o Cérebro se monta sozinho a partir dos projetos escolhidos, e diz o que já leu de cada repositório', async ({ page }) => {
+    await page.goto('/#cerebro');
+    const study = page.getByRole('region', { name: 'O que já li dos seus projetos' });
+    await expect(study).toContainText('Você não precisa ensinar nada.');
+    const portal = study.getByRole('region', { name: 'Portal de Pagamentos MM' });
+    await expect(portal.getByRole('listitem')).toHaveCount(3);
+    const api = portal.getByRole('listitem').filter({ hasText: 'portal-api' });
+    await expect(api).toContainText(/Lido .+ · \d+ notas?/);
+    await expect(api).toContainText('A IA também leu o código');
+    // Ninguém precisa pedir; "Ler de novo" é só para não esperar.
+    await api.getByRole('button', { name: 'Ler de novo: portal-api' }).click();
+    await expect(page.getByRole('status')).toContainText('Lendo os projetos de novo.');
+    await expect(api).toContainText(/Lido agora · \d+ notas/, { timeout: 15_000 });
+    const note = page.getByRole('main').getByRole('listitem').filter({ hasText: 'Para rodar os testes do portal-api, use dotnet test.' }).filter({ hasText: 'lido do projeto' });
+    await expect(note).toContainText('como fazer · lido do projeto');
+    await expect(page.getByRole('region', { name: 'Aprendi esta semana' })).toContainText('Aprendi com a leitura do projeto.');
   });
 
   test('o Cérebro mostra o que aprendeu na semana, só pergunta o que não consegue decidir e guarda o que arquivou', async ({ page }) => {

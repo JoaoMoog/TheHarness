@@ -9,6 +9,7 @@ import { Board, RefreshCards } from '@/components/board';
 import { EnvironmentStrip } from '@/components/environment-strip';
 import { Explain } from '@/components/explain';
 import { QuickCapture } from '@/components/capture';
+import { News } from '@/components/news';
 import { NowCard } from '@/components/now';
 import { FrontsBar } from '@/components/card-tree';
 import { Button, Disclosure, EmptyNote, Panel, Pill, ScreenHeader, ToneIcon } from '@/components/kit';
@@ -173,6 +174,7 @@ export function OverviewScreen(): ReactNode {
         actions={features.cards ? <RefreshCards /> : undefined}
       />
       <EnvironmentStrip />
+      <News />
       <NowCard />
       <QuickCapture />
       <FrontsBar tasks={tasks} value={shownFront} onChange={setFront} />

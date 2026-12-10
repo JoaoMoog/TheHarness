@@ -6,6 +6,7 @@ import type {
   FreezeWindow,
   WeekTime,
   Release,
+  RepoStudy,
   ReleaseConsent,
   AiUsage,
   AppProblem,
@@ -14,6 +15,7 @@ import type {
   BrainNote,
   CardCategory,
   CardAncestor,
+  CardChange,
   CardInfo,
   CardNote,
   CardSync,
@@ -54,6 +56,7 @@ import type { KeptValue } from '../domain/connections/variables';
 import { TASK_STAGE_ORDER } from '../domain/model';
 import { AI_SPEND_KINDS } from '../domain/tasks/cost';
 import type { TaskSpend } from '../domain/tasks/cost';
+import type { Briefing } from '../domain/tasks/news';
 
 /**
  * O que o app guarda de um dia para o outro: só o que a pessoa fez. Todo o
@@ -101,12 +104,16 @@ export interface PersistedState {
   aiUsage: { month: string; used: number; automatic?: AiUsage['automatic'] };
   /** A tarefa atual. Guardada para que um período cortado pelo app fechando termine onde foi visto por último. */
   focus?: Focus;
+  /** "Novidades": a última vez que a pessoa disse "Visto", e o resumo da IA, para não pedir de novo ao abrir. */
+  briefing?: Briefing;
   /** As pipelines do Azure que o app achou, com os nomes e ambientes que a pessoa deu aos stages. */
   pipelines?: Pipeline[];
   /** As Subidas para produção: as que estão andando e as últimas que terminaram. */
   releases?: Release[];
   /** Quem subiu o quê, quando e com qual aprovação. Ausente nos arquivos de antes da 0.14.0: refeito a partir das tarefas. */
   audit?: AuditEntry[];
+  /** A leitura automática de cada repositório pelo Cérebro: o commit lido e quando. */
+  brainStudy?: RepoStudy[];
   /** A tarefa de que a pessoa se afastou. */
   /**
    * Chaves que uma versão mais nova do app escreveu e que esta não conhece. Elas
@@ -651,8 +658,42 @@ function task(entry: unknown): Task[] {
       board: cardSync(entry['board']),
       consent: consent(entry['consent']),
       aiSpend: aiSpend(entry['aiSpend']),
+      cardChange: cardChange(entry['cardChange']),
     } satisfies Task),
   ];
+}
+
+/** O que o card dizia antes de mudar no Azure. Uma explicação da IA que ficou "rodando" foi interrompida: sai. */
+function cardChange(value: unknown): CardChange | undefined {
+  const before = isRecord(value) ? value['before'] : undefined;
+  if (!isRecord(value) || !isRecord(before) || typeof before['title'] !== 'string') return undefined;
+  const title: string = before['title'];
+  const priority: 1 | 2 | 3 = before['priority'] === 1 || before['priority'] === 3 ? before['priority'] : 2;
+  const ai = value['ai'];
+  return compact({
+    since: text(value['since'], new Date(0).toISOString()),
+    at: text(value['at'], new Date(0).toISOString()),
+    before: compact({
+      title,
+      summary: text(before['summary']),
+      acceptance: list(before['acceptance']).filter((line): line is string => typeof line === 'string'),
+      priority,
+      dueOn: optionalText(before['dueOn']),
+      state: optionalText(before['state']),
+    }),
+    ai:
+      isRecord(ai) && (ai['status'] === 'done' || ai['status'] === 'failed')
+        ? compact({
+            status: ai['status'] as 'done' | 'failed',
+            at: text(ai['at'], new Date(0).toISOString()),
+            summary: optionalText(ai['summary']),
+            action: optionalText(ai['action']),
+            problem: optionalText(ai['problem']),
+            credits: number(ai['credits']),
+            model: optionalText(ai['model']),
+          })
+        : undefined,
+  });
 }
 
 /** O gasto de IA da tarefa: só números que fazem sentido; o resto é deixado de lado. */
@@ -841,9 +882,11 @@ const KNOWN_KEYS = new Set([
   'connections',
   'aiUsage',
   'focus',
+  'briefing',
   'pipelines',
   'releases',
   'audit',
+  'brainStudy',
   // Da 0.7.0 à 0.8.0 ficava guardada uma tarefa que a pessoa pausou; não existe mais pausa: ela é lida e deixada de fora.
   'paused',
 ]);
@@ -885,6 +928,7 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
       ? compact({ month: text(usage['month']), used: number(usage['used']) ?? 0, automatic: automaticUsage(usage['automatic']) })
       : { month: '', used: 0 },
     ...present('focus', focus(raw['focus'], taskIds)),
+    ...present('briefing', briefing(raw['briefing'])),
     ...present(
       'pipelines',
       nonEmpty(
@@ -895,8 +939,58 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     ),
     ...present('releases', nonEmpty(list(raw['releases']).flatMap(release))),
     ...present('audit', Array.isArray(raw['audit']) ? list(raw['audit']).flatMap(auditEntry) : undefined),
+    ...present('brainStudy', nonEmpty(list(raw['brainStudy']).flatMap(repoStudy))),
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
+}
+
+/** As novidades: a última visita e o resumo da IA que terminou. Um resumo que ficou "lendo" foi interrompido: sai. */
+function briefing(value: unknown): Briefing | undefined {
+  if (!isRecord(value)) return undefined;
+  const ai = value['ai'];
+  const kept = compact({
+    seenAt: optionalText(value['seenAt']),
+    ai:
+      isRecord(ai) && ai['status'] === 'done' && typeof ai['key'] === 'string' && typeof ai['headline'] === 'string'
+        ? compact({
+            key: ai['key'],
+            status: 'done' as const,
+            at: text(ai['at'], new Date(0).toISOString()),
+            headline: ai['headline'],
+            steps: list(ai['steps']).flatMap((step) =>
+              isRecord(step) && typeof step['id'] === 'string' && typeof step['text'] === 'string' ? [{ id: step['id'], text: step['text'] }] : [],
+            ),
+            credits: number(ai['credits']),
+            model: optionalText(ai['model']),
+          })
+        : undefined,
+  });
+  return kept.seenAt || kept.ai ? kept : undefined;
+}
+
+/** Só o que vale guardar das novidades: um resumo em andamento ou que falhou é pedido de novo. */
+function briefingKept(value: Briefing | undefined): Briefing | undefined {
+  if (!value) return undefined;
+  const kept = compact({ seenAt: value.seenAt, ai: value.ai?.status === 'done' ? value.ai : undefined });
+  return kept.seenAt || kept.ai ? kept : undefined;
+}
+
+const STUDY_STATES = new Set(['done', 'reading', 'not-cloned', 'failed']);
+
+/** A leitura de um repositório, como foi gravada. Uma que estava "lendo" quando o app fechou é lida de novo. */
+function repoStudy(value: unknown): RepoStudy[] {
+  if (!isRecord(value) || typeof value['repositoryId'] !== 'string') return [];
+  const state = typeof value['state'] === 'string' && STUDY_STATES.has(value['state']) ? (value['state'] as RepoStudy['state']) : 'failed';
+  return [
+    compact<RepoStudy>({
+      repositoryId: value['repositoryId'],
+      state: state === 'reading' ? (optionalText(value['head']) ? 'done' : 'failed') : state,
+      head: optionalText(value['head']),
+      at: optionalText(value['at']),
+      aiAt: optionalText(value['aiAt']),
+      aiHead: optionalText(value['aiHead']),
+    }),
+  ];
 }
 
 const AUDIT_KINDS = new Set(['promotion', 'release', 'consent', 'client-validation']);
@@ -1002,8 +1096,10 @@ export function toSnapshot(
     // As notas em si não estão neste arquivo: quem as lê dos próprios arquivos as põe aqui (veja o motor).
     brain: state.oldBrain ?? [],
     brainLog: [],
+    ...present('brainStudy', state.brainStudy),
     problems,
     ...present('focus', state.focus),
+    ...present('briefing', state.briefing),
   };
 }
 
@@ -1046,10 +1142,12 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     ),
     aiUsage: compact({ month: monthOf(now), used: snapshot.aiUsage.used, automatic: snapshot.aiUsage.automatic }),
     ...present('focus', snapshot.focus),
+    ...present('briefing', briefingKept(snapshot.briefing)),
     ...present('pipelines', nonEmpty(snapshot.pipelines.filter((pipeline) => pipeline.azureId !== undefined))),
     // As que terminaram há tempo saem do arquivo: ficam as 20 mais novas.
     ...present('releases', nonEmpty((snapshot.releases ?? []).slice(0, 20))),
     // O histórico fica inteiro até o limite: os mais antigos saem primeiro.
     audit: (snapshot.audit ?? []).slice(0, AUDIT_KEEP),
+    ...present('brainStudy', nonEmpty((snapshot.brainStudy ?? []).map((study) => (study.state === 'reading' ? { ...study, state: study.head ? ('done' as const) : ('failed' as const) } : study)))),
   };
 }

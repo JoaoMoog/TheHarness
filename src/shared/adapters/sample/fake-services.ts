@@ -20,6 +20,7 @@ import { SMALL_WORDS, plainWords } from '../../domain/tasks/naming';
 import { suggestTitle } from '../../domain/tasks/request';
 import { sampleMeetings } from './meetings';
 import { sampleDrift } from './drift';
+import type { RepoFacts } from '../../domain/brain/study';
 
 /**
  * O Azure DevOps, os repositórios do computador e a IA, de mentira. Eles se
@@ -495,6 +496,10 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       async pathExists(_root, path) {
         return !/sumiu|apagado/i.test(path);
       },
+      async studyFacts({ path, signal }) {
+        await abortable(delay * 0.3, signal);
+        return sampleFacts(path.split(/[\\/]/).pop() ?? path);
+      },
       async find() {
         await abortable(delay * 0.5);
         return {
@@ -731,6 +736,39 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           model: input.model,
         };
       },
+      async writeBriefing(input, signal) {
+        await abortable(delay * 0.5, signal);
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        // Cada item chega como "de quem: o que aconteceu"; o de mentira fala só do que aconteceu.
+        const what = (text: string): string => {
+          const said = text.slice(text.indexOf(': ') + 2);
+          return said.charAt(0).toLowerCase() + said.slice(1);
+        };
+        const [first, second] = input.items;
+        return {
+          answer: JSON.stringify({
+            headline: first
+              ? `Desde ${input.since}: ${what(first.text)}${second ? `, e ${what(second.text)}` : ''}. Comece pelo primeiro item: ${input.focus ? 'é a tarefa em que você está.' : 'é o que segura mais gente.'}`
+              : 'Nada de novo que peça algo de você.',
+            steps: input.items.slice(0, 3).map((item, index) => ({ id: item.id, text: `${['Primeiro', 'Depois', 'Por fim'][index]}: ${what(item.text)}` })),
+          }),
+          credits: 0.2,
+          model: input.model,
+        };
+      },
+      async explainCardChange(input, signal) {
+        await abortable(delay * 0.5, signal);
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        const added = input.after.acceptance.filter((line) => !input.before.acceptance.includes(line));
+        return {
+          answer: JSON.stringify({
+            summary: added[0] ? `Entrou um critério novo: ${added[0].charAt(0).toLowerCase()}${added[0].slice(1)}` : 'O texto do pedido foi reescrito, com o mesmo sentido de antes.',
+            action: added[0] ? 'Inclua esse caso na sua mudança e num teste antes de subir.' : null,
+          }),
+          credits: 0.1,
+          model: input.model,
+        };
+      },
       async writeReleaseNotes(input, signal) {
         await abortable(delay * 0.5, signal);
         if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
@@ -774,6 +812,20 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           where: first ? [{ repository: first, path: 'src/Pedidos/Validacao.cs', line: 42, text: 'A conferência do valor ignora o desconto.' }] : [],
           credits: 1.8,
           model: input.model,
+        };
+      },
+      async studyRepository(input, progress, signal) {
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        progress(`Lendo ${input.repository.name}…`);
+        await abortable(delay, signal);
+        const name = input.repository.name;
+        return {
+          ideas: [
+            { kind: 'where', text: `No ${name}, as regras de negócio ficam na pasta src/Dominio, separadas das telas e da API.`, repository: name, path: 'src/Dominio' },
+            { kind: 'careful', text: `No ${name}, os valores em dinheiro são guardados em centavos (inteiros): nunca use número com vírgula para eles.`, repository: name },
+          ],
+          credits: 0.5,
+          model: 'auto',
         };
       },
       async writeTestPlan(input, progress, signal) {
@@ -892,12 +944,15 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
   const explain = copilot.explainFailure!.bind(copilot);
   const describe = copilot.describePullRequest!.bind(copilot);
   const explainChange = copilot.explainChange!.bind(copilot);
+  const briefing = copilot.writeBriefing!.bind(copilot);
+  const cardChange = copilot.explainCardChange!.bind(copilot);
   const notes = copilot.writeReleaseNotes!.bind(copilot);
   const prevalidate = copilot.prevalidate.bind(copilot);
   const reproduce = copilot.reproduce!.bind(copilot);
   const fix = copilot.fix!.bind(copilot);
   const testPlan = copilot.writeTestPlan!.bind(copilot);
   const reviewChanges = copilot.reviewChanges!.bind(copilot);
+  const study = copilot.studyRepository!.bind(copilot);
   return {
     async signIn({ step, signal }) {
       step({ kind: 'starting' });
@@ -930,6 +985,14 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
       failing();
       return explainChange(input, signal);
     },
+    async writeBriefing(input, signal) {
+      failing();
+      return briefing(input, signal);
+    },
+    async explainCardChange(input, signal) {
+      failing();
+      return cardChange(input, signal);
+    },
     async writeReleaseNotes(input, signal) {
       failing();
       return notes(input, signal);
@@ -949,6 +1012,10 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
     async writeTestPlan(input, progress, signal) {
       failing();
       return testPlan(input, progress, signal);
+    },
+    async studyRepository(input, progress, signal) {
+      failing();
+      return study(input, progress, signal);
     },
     async reviewChanges(input, progress, signal) {
       failing();
@@ -1121,5 +1188,24 @@ function pretendLocalAi(delay: number, ready: FakeServicesOptions['localAi'] = {
         ...(here.gardener ? { gardener: { at, ok: true, loadSeconds: 2.4, perSecond: 2.6 } } : {}),
       };
     },
+  };
+}
+
+/** O commit "lido" de cada repositório de mentira: o exemplo começa com todos já lidos nele. */
+export const SAMPLE_HEAD = 'a1b2c3d';
+
+/** O que o Cérebro de mentira acha no topo de cada repositório do exemplo. */
+export function sampleFacts(name: string): RepoFacts {
+  const web = name.endsWith('-web');
+  return {
+    head: SAMPLE_HEAD,
+    readme: web
+      ? `Telas do ${name.replace(/-web$/, '')} para o cliente e para a operação, em React.`
+      : `API do ${name.replace(/-api$/, '')}: recebe os pedidos das telas e conversa com o banco e com os parceiros.`,
+    stacks: web ? ['node'] : ['dotnet'],
+    folders: web ? ['src', 'public', 'tests'] : ['src', 'tests', 'Reports', 'Migrations'],
+    commands: web ? { test: 'npm test', build: 'npm run build', start: 'npm run dev' } : { test: 'dotnet test', build: 'dotnet build' },
+    pipelines: ['azure-pipelines.yml'],
+    ...(web ? {} : { docker: 'Dockerfile' }),
   };
 }

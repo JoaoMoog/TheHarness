@@ -20,6 +20,7 @@ import type { Tone } from '@/components/kit';
 import { RequestCard } from '@/components/requests';
 import { useApp, useStartTask, useSystemFilter } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
+import { CardChangedPill } from '@/components/card-change';
 import { t } from '@/textos';
 import { ConcludeButton } from '@/components/now';
 
@@ -184,8 +185,9 @@ function TaskCard({ task, now, showSystem, alerts }: { task: Task; now: Date; sh
         </ul>
       ) : null}
 
-      {task.priority === 1 || task.dueOn ? (
+      {task.priority === 1 || task.dueOn || task.cardChange ? (
         <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+          <CardChangedPill task={task} />
           {task.priority === 1 ? <UrgentMark /> : null}
           {task.dueOn ? <DuePill dueOn={task.dueOn} now={now} /> : null}
         </p>

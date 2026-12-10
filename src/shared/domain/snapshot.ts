@@ -17,6 +17,7 @@ import type {
   Pipeline,
   PipelineRun,
   Release,
+  RepoStudy,
   RepositoryDef,
   ReviewRequest,
   Settings,
@@ -26,6 +27,7 @@ import type {
 } from './model';
 import type { Features } from './connections/features';
 import type { RepositoryDrift } from './delivery/drift';
+import type { Briefing } from './tasks/news';
 
 /** Tudo o que as telas leem, como um retrato coerente. */
 export interface Snapshot {
@@ -60,12 +62,16 @@ export interface Snapshot {
   brain: BrainNote[];
   /** O que mudou no segundo cérebro nos últimos dias, os mais novos primeiro: o que ele aprendeu e como desfazer. */
   brainLog: BrainEvent[];
+  /** A leitura automática de cada repositório dos projetos escolhidos: quando foi lido, e qual commit. */
+  brainStudy?: RepoStudy[];
   /** Em geral, vazio. O que estiver aqui aparece até ser resolvido. */
   problems: AppProblem[];
   /** O que o app consegue fazer agora; veja `domain/connections/features`. */
   features: Features;
   /** A tarefa em que a pessoa está agora, quando há uma. */
   focus?: Focus;
+  /** "Novidades": desde quando contam e o resumo da IA (`domain/tasks/news`). */
+  briefing?: Briefing;
   /** As reuniões da pessoa, depois que o calendário do Microsoft 365 é conectado e lido. Só ficam na memória. */
   meetings?: Meetings;
   /** A IA local, onde este app pode ter uma (o app de computador, e o protótipo, de mentira). */

@@ -7,8 +7,9 @@ const section = (page: Page, title: string) =>
 test.describe('a primeira tela de relance', () => {
   test('mostra o que estou fazendo e o quadro, com o que precisa de mim dentro de cada cartão', async ({ page }) => {
     await page.goto('/');
-    // Primeiro a tarefa em que a pessoa está; depois as frentes do Azure e o quadro, dos pedidos ao que está pronto; por fim, os PRs de colegas.
+    // Primeiro as novidades desde a última visita; depois a tarefa em que a pessoa está; depois as frentes do Azure e o quadro, dos pedidos ao que está pronto; por fim, os PRs de colegas.
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      'Novidades',
       'Agora',
       'Frentes',
       'Pedidos',

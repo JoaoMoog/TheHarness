@@ -22,7 +22,7 @@ import { sampleDrift } from './drift';
 import { recoverAudit } from '../../domain/delivery/audit';
 import { taskBranchName } from '../../domain/tasks/naming';
 import { variablesOf } from '../../domain/connections/variables';
-import { fakeRemote } from './fake-services';
+import { SAMPLE_HEAD, fakeRemote } from './fake-services';
 import { toLocalDateString } from '../../kernel/time';
 import { messagePicture } from './picture';
 import { sampleMeetings } from './meetings';
@@ -281,6 +281,19 @@ const EXTRA: Partial<Record<string, (now: Date) => Partial<Task>>> = {
     },
   }),
   't-4521': (now) => ({
+    // A Marina mudou o card hoje cedo: entrou um critério e o prazo ficou mais curto.
+    cardChange: {
+      since: minutesAgo(now, 70),
+      at: minutesAgo(now, 70),
+      before: {
+        title: 'Limite do PIX por horário',
+        summary: 'O cliente quer definir um valor máximo de PIX diferente para o período da noite, sem mudar o limite do dia.',
+        acceptance: ['O cliente escolhe a hora de início e de fim do período da noite.', 'Um PIX acima do limite da noite é recusado com uma mensagem clara.'],
+        priority: 1,
+        dueOn: day(now, 4),
+        state: 'Active',
+      },
+    },
     aiSpend: {
       byProvider: { copilot: 69 },
       byKind: { prevalidation: { credits: 22, runs: 1 }, reproduction: { credits: 47, runs: 1 } },
@@ -1104,6 +1117,11 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
     ),
     brain: sampleBrain(now),
     brainLog: sampleBrainLog(now, sampleBrain(now)),
+    // Os repositórios do exemplo já foram lidos pelo Cérebro (e pela IA) há algumas horas, no commit de sempre.
+    brainStudy: ['portal-api', 'portal-web', 'portal-conciliacao', 'approver-api', 'approver-web'].map((repositoryId, index) => {
+      const at = new Date(now.getTime() - (2 + index) * 60 * 60 * 1000).toISOString();
+      return { repositoryId, state: 'done' as const, head: SAMPLE_HEAD, at, aiAt: at, aiHead: SAMPLE_HEAD };
+    }),
     // Nela há 40 minutos, desde a reunião anterior.
     focus: { taskId: 't-4521', since: minutesAgo(now, 40), how: 'branch' },
     meetings: { readAt: minutesAgo(now, 4), items: sampleMeetings(now) },

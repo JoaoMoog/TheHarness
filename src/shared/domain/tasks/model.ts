@@ -205,6 +205,48 @@ export interface Task {
   board?: CardSync;
   /** O que a IA já gastou nesta tarefa, somado (`domain/tasks/cost`). */
   aiSpend?: TaskSpend;
+  /** O que mudou no card no Azure desde que a pessoa viu da última vez (`domain/tasks/card-change`). */
+  cardChange?: CardChange;
+}
+
+/* ------------------------------------------------------ o card mudou */
+
+/** O que um card diz, do jeito que a pessoa viu da última vez. */
+export interface CardSaid {
+  title: string;
+  summary: string;
+  acceptance: string[];
+  priority: 1 | 2 | 3;
+  dueOn?: string;
+  /** O estado do card no Azure ("Active", "Resolved"…). */
+  state?: string;
+}
+
+/**
+ * Alguém mudou o card no Azure (o PO, o QA, quem pediu): o que ele dizia antes,
+ * para a tela mostrar o que mudou até a pessoa dizer "Entendi". Várias mudanças
+ * seguidas viram uma só, comparada com o que a pessoa viu.
+ */
+export interface CardChange {
+  /** Quando chegou a primeira mudança ainda não vista. */
+  since: string;
+  /** Quando chegou a última. */
+  at: string;
+  before: CardSaid;
+  /** A IA explica, em uma ou duas frases, o que a mudança no texto muda para quem faz a tarefa. */
+  ai?: CardChangeAi;
+}
+
+export interface CardChangeAi {
+  status: 'running' | 'done' | 'failed';
+  at: string;
+  /** O que mudou, em linguagem simples. */
+  summary?: string;
+  /** O que fazer por causa disso, quando há algo. */
+  action?: string;
+  problem?: string;
+  credits?: number;
+  model?: string;
 }
 
 /* ------------------------------------------------------------------ agora */
