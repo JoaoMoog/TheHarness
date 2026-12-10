@@ -5,6 +5,7 @@ import { withTaskSpend } from '../../domain/tasks/cost';
 import type { AiSpendKind } from '../../domain/tasks/cost';
 import { fixTitle } from '../../domain/ai/agents';
 import { autoPromoteModeOf, readyForHomologation } from '../../domain/delivery/auto-promote';
+import { autoModeOf } from '../../domain/ai/autopilot';
 import { readFailureAnswer } from '../../domain/delivery/build-failure';
 import { SUGGESTED_REVIEWERS, plainPullRequestText, readPullRequestText } from '../../domain/delivery/pr-text';
 import type { PullRequestText } from '../../domain/delivery/pr-text';
@@ -609,13 +610,63 @@ export function promotionActions(host: PromotionHost): PromotionActions {
       const answer = readFailureAnswer(asked.answer);
       const base = { at: host.context().now, step: found.step, log: found.lines, credits: asked.credits, model: asked.model };
       setFailure(runId, answer ? { status: 'done', ...base, ...answer } : { status: 'failed', ...base });
-      if (answer) host.failureExplained?.(runId);
+      if (answer) {
+        host.failureExplained?.(runId);
+        await retryFlaky(runId).catch(() => undefined);
+      }
     } catch {
       // Sem a explicação, a falha continua à vista como antes: "A última execução falhou", com o link do Azure.
       setFailure(runId, { status: 'failed', at: host.context().now });
     } finally {
       explaining.delete(runId);
     }
+  }
+
+  /**
+   * A pipeline de uma subida quebrou por instabilidade ou infraestrutura, não
+   * pelo código: com o agente "Pipeline instável" ligado, ela roda de novo uma
+   * vez, com as mesmas etapas, antes de alguém precisar olhar. Uma repetição
+   * que falha de novo fica para a pessoa.
+   */
+  async function retryFlaky(runId: string): Promise<void> {
+    if (autoModeOf(read().settings, 'flaky') !== 'fazer') return;
+    const run = read().runs.find((candidate) => candidate.id === runId);
+    const cause = run?.failure?.status === 'done' ? run.failure.cause : undefined;
+    if (!run || run.retryOf || run.autoRetryAt || (cause !== 'flaky' && cause !== 'infra')) return;
+    const owner = read()
+      .tasks.flatMap((task) => (['dev', 'hml'] as const).map((environment) => ({ task, environment })))
+      .find(({ task, environment }) => task.promotions[environment].runIds?.includes(runId));
+    const pipeline = read().pipelines.find((candidate) => candidate.id === run.pipelineId);
+    const azure = services.azure;
+    const org = orgOf();
+    if (!owner || !pipeline || pipeline.azureId === undefined || !azure?.runPipeline || !org) return;
+    const at = host.context().now;
+    write({ ...read(), runs: read().runs.map((candidate) => (candidate.id === runId ? { ...candidate, autoRetryAt: at } : candidate)) });
+    const skip = pipeline.stages.filter((stage) => run.stages[stage.id] === 'skipped').map((stage) => stage.technicalName);
+    const started = await azure.runPipeline(org, pipeline.azureProject, pipeline.azureId, { branch: run.branch, stagesToSkip: skip });
+    const id = runIdOf(started.id);
+    const again: PipelineRun = {
+      id,
+      pipelineId: pipeline.id,
+      branch: run.branch,
+      upToStageId: run.upToStageId,
+      startedAt: at,
+      startedBy: t.autopilot.flaky.retry,
+      status: 'running',
+      stages: Object.fromEntries(pipeline.stages.map((stage) => [stage.id, skip.includes(stage.technicalName) ? 'skipped' : 'waiting'] as const)),
+      ...(run.taskId ? { taskId: run.taskId } : {}),
+      azureRunId: started.id,
+      url: started.url,
+      retryOf: runId,
+    };
+    write({ ...read(), runs: [again, ...read().runs.filter((each) => each.id !== id)] });
+    const promotion = read().tasks.find((candidate) => candidate.id === owner.task.id)?.promotions[owner.environment];
+    setPromotion(
+      owner.task.id,
+      owner.environment,
+      { status: 'pipeline-running', runIds: (promotion?.runIds ?? []).map((each) => (each === runId ? id : each)), problem: undefined },
+      t.autopilot.flaky.history(pipeline.name),
+    );
   }
 
   async function checkOnce(): Promise<void> {
@@ -658,7 +709,9 @@ export function promotionActions(host: PromotionHost): PromotionActions {
             }
           } else if (promotion.status === 'pipeline-running') {
             const runs = await Promise.all((promotion.runIds ?? []).map(refreshRun));
-            if (runs.some((run) => run?.status === 'failed')) {
+            // Uma execução que já foi repetida sozinha (pipeline instável) não conta mais.
+            const still = new Set(read().tasks.find((candidate) => candidate.id === task.id)?.promotions[environment].runIds ?? []);
+            if (runs.some((run) => run?.status === 'failed' && still.has(run.id))) {
               setPromotion(task.id, environment, { status: 'pipeline-failed' }, t.promotionWork.history.pipelineFailed(where));
             } else if (runs.length > 0 && runs.every((run) => run?.status === 'succeeded')) {
               setPromotion(task.id, environment, { status: 'live', problem: undefined }, t.promotionWork.history.live(where));

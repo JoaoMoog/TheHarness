@@ -5,6 +5,7 @@ import { escapeHtml, projectOfCard } from '../../domain/tasks/cards';
 import { testPlanXlsx } from '../../presentation/test-plan-sheet';
 import { aiTarget, modelFor } from '../../domain/ai/ai-provider';
 import { withTaskSpend } from '../../domain/tasks/cost';
+import { withAutomaticCredits } from '../../domain/tasks/usage';
 import type { AiSpendKind } from '../../domain/tasks/cost';
 import { fixBranchName, fixTitle } from '../../domain/ai/agents';
 import { autoFixTarget, latestFailureOf } from '../../domain/delivery/build-failure';
@@ -44,11 +45,14 @@ export interface AgentsHost {
   timeoutMs?: { reproduction?: number; fix?: number; testPlan?: number };
 }
 
-export type AgentActions = Pick<HarnessApi, 'validateWithAi' | 'startFix' | 'writeTestPlan' | 'attachTestPlan' | 'stopAgentWork'> & {
-  /** Começa "Validar com IA"; resolve quando o trabalho termina, de qualquer jeito que termine. */
-  beginReproduction(taskId: string): { done: Promise<void> };
-  /** Começa "Pode iniciar"; resolve quando o trabalho termina (a revisão do pull request inclusive). */
-  beginFix(taskId: string, options?: { auto?: boolean }): { done: Promise<void> };
+export type AgentActions = Pick<HarnessApi, 'validateWithAi' | 'startFix' | 'writeTestPlan' | 'attachTestPlan' | 'stopAgentWork' | 'sendTestScript'> & {
+  /** Começa "Validar com IA"; resolve quando o trabalho termina, de qualquer jeito que termine. `auto`: um agente automático pediu, e o gasto conta no limite do dia. */
+  beginReproduction(taskId: string, options?: { auto?: boolean }): { done: Promise<void> };
+  /**
+   * Começa "Pode iniciar"; resolve quando o trabalho termina (a revisão do pull request inclusive).
+   * `auto`: começou sozinha (o build quebrou, ou o agente de bug); `draft`: o pull request abre como rascunho.
+   */
+  beginFix(taskId: string, options?: { auto?: boolean; draft?: boolean; why?: 'build' | 'bug' }): { done: Promise<void> };
   /**
    * A pipeline quebrou e a IA explicou: com BUILD_CORRECAO_IA=fazer, o agente
    * corrige sozinho, abre o pull request e a IA revisa ele. Devolve o trabalho,
@@ -56,7 +60,7 @@ export type AgentActions = Pick<HarnessApi, 'validateWithAi' | 'startFix' | 'wri
    */
   fixBrokenBuild(runId: string): { done: Promise<void> } | undefined;
   /** Começa "Escrever roteiro de teste"; resolve quando o trabalho termina. */
-  beginTestPlan(taskId: string): { done: Promise<void> };
+  beginTestPlan(taskId: string, options?: { auto?: boolean }): { done: Promise<void> };
   dispose(): void;
 };
 
@@ -116,12 +120,13 @@ export function agentActions(host: AgentsHost): AgentActions {
 
   const creditsOf = (snapshot: Snapshot): number => Number(variableValue(snapshot.variables, 'COPILOT_LIMITE_CREDITOS')) || DEFAULT_CREDITS;
 
-  /** O que a IA gastou conta, terminando bem ou não: no mês e na conta da tarefa. */
-  function spend(credits: number, on: { taskId: string; kind: AiSpendKind; provider: AiProviderId }): void {
+  /** O que a IA gastou conta, terminando bem ou não: no mês e na conta da tarefa (e no limite do dia, quando foi sozinha). */
+  function spend(credits: number, on: { taskId: string; kind: AiSpendKind; provider: AiProviderId; auto?: boolean }): void {
     if (credits <= 0) return;
     const now = read();
-    const counted = { ...now, aiUsage: { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(credits) } };
-    write(withTaskSpend(counted, on.taskId, { ...on, credits, at: host.context().now }));
+    const used = { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(credits) };
+    const counted = { ...now, aiUsage: on.auto ? withAutomaticCredits(used, credits, new Date(host.context().now)) : used };
+    write(withTaskSpend(counted, on.taskId, { kind: on.kind, provider: on.provider, credits, at: host.context().now }));
   }
 
   /** Por que a leitura parou, nas palavras da pré-validação. */
@@ -177,10 +182,10 @@ export function agentActions(host: AgentsHost): AgentActions {
     return changeTask(snapshot, taskId, (task) => (task.reproduction?.runId === runId ? change(task.reproduction, task) : task));
   }
 
-  function beginReproduction(taskId: string): { done: Promise<void> } {
+  function beginReproduction(taskId: string, options: { auto?: boolean } = {}): { done: Promise<void> } {
     const snapshot = read();
     const ai = needAi(snapshot, 'reproduce');
-    const cost = { taskId, kind: 'reproduction', provider: aiTarget(snapshot) } as const;
+    const cost = { taskId, kind: 'reproduction', provider: aiTarget(snapshot), ...(options.auto ? { auto: true } : {}) } as const;
     const { task, system, repositories } = scope(snapshot, taskId);
     const context = host.context();
     const runId = context.newId('rp');
@@ -271,10 +276,11 @@ export function agentActions(host: AgentsHost): AgentActions {
     return cited.length > 0 ? cited : [...repositories];
   }
 
-  function beginFix(taskId: string, options: { auto?: boolean } = {}): { done: Promise<void> } {
+  function beginFix(taskId: string, options: { auto?: boolean; draft?: boolean; why?: 'build' | 'bug' } = {}): { done: Promise<void> } {
     const snapshot = read();
     const ai = needAi(snapshot, 'fix');
-    const cost = { taskId, kind: 'fix', provider: aiTarget(snapshot) } as const;
+    const cost = { taskId, kind: 'fix', provider: aiTarget(snapshot), ...(options.auto ? { auto: true } : {}) } as const;
+    const why = options.why ?? (options.auto ? 'build' : undefined);
     const repos = services.repos;
     if (!repos?.prepareFix || !repos.publishFix) throw new NotAvailableError('startFix');
     const prepareFix = repos.prepareFix.bind(repos);
@@ -286,7 +292,7 @@ export function agentActions(host: AgentsHost): AgentActions {
     // A pipeline da tarefa quebrou e a IA já explicou: a correção começa pelo que o log diz.
     const failed = latestFailureOf(snapshot.runs, taskId);
     const pipelineName = failed ? (snapshot.pipelines.find((pipeline) => pipeline.id === failed.pipelineId)?.name ?? failed.pipelineId) : undefined;
-    const origin = { ...(failed ? { fromRunId: failed.id } : {}), ...(options.auto ? { auto: true } : {}) };
+    const origin = { ...(failed && why !== 'bug' ? { fromRunId: failed.id } : {}), ...(options.auto ? { auto: true } : {}), ...(options.draft ? { draft: true } : {}) };
     write(
       changeTask(read(), taskId, (current) => ({
         ...current,
@@ -316,7 +322,7 @@ export function agentActions(host: AgentsHost): AgentActions {
     const progress = every((text) =>
       write(changeFix(read(), taskId, runId, (current, latest) => (current.status === 'running' ? { ...latest, fix: { ...current, progress: text } } : latest))),
     );
-    const buildFailure = failed?.failure?.log
+    const buildFailure = failed?.failure?.log && why !== 'bug'
       ? {
           pipeline: pipelineName ?? failed.pipelineId,
           ...(failed.failure.step ? { step: failed.failure.step } : {}),
@@ -374,11 +380,12 @@ export function agentActions(host: AgentsHost): AgentActions {
       let prProblem: string | undefined;
       if (org && createPullRequest) {
         const description = [
-          ...(options.auto && pipelineName ? [t.agentWork.prBroke(pipelineName, failed?.failure?.summary), ''] : []),
+          ...(why === 'build' && pipelineName ? [t.agentWork.prBroke(pipelineName, failed?.failure?.summary), ''] : []),
+          ...(why === 'bug' && reproduction ? [t.autopilot.bug.prReproduced(reproduction.explanation), ''] : []),
           answer.summary,
           ...(answer.check.length > 0 ? ['', t.agentWork.prCheck, ...answer.check.map((line) => `- ${line}`)] : []),
           '',
-          options.auto ? t.agentWork.prFooterAuto : t.agentWork.prFooter,
+          why === 'bug' ? t.autopilot.bug.prFooter : options.auto ? t.agentWork.prFooterAuto : t.agentWork.prFooter,
         ].join('\n');
         for (const each of sent) {
           try {
@@ -388,6 +395,7 @@ export function agentActions(host: AgentsHost): AgentActions {
               title: fixTitle(task),
               description,
               ...(task.cardId ? { workItemId: task.cardId } : {}),
+              ...(options.draft ? { draft: true } : {}),
             });
           } catch (error) {
             prProblem = String((error as Error)?.message ?? error).slice(0, 300);
@@ -458,10 +466,10 @@ export function agentActions(host: AgentsHost): AgentActions {
     return changeTask(snapshot, taskId, (task) => (task.testPlan?.runId === runId ? change(task.testPlan, task) : task));
   }
 
-  function beginTestPlan(taskId: string): { done: Promise<void> } {
+  function beginTestPlan(taskId: string, options: { auto?: boolean } = {}): { done: Promise<void> } {
     const snapshot = read();
     const ai = needAi(snapshot, 'writeTestPlan');
-    const cost = { taskId, kind: 'test-plan', provider: aiTarget(snapshot) } as const;
+    const cost = { taskId, kind: 'test-plan', provider: aiTarget(snapshot), ...(options.auto ? { auto: true } : {}) } as const;
     const { task, system, repositories } = scope(snapshot, taskId);
     const context = host.context();
     const runId = context.newId('tp');
@@ -575,6 +583,31 @@ export function agentActions(host: AgentsHost): AgentActions {
   }
 
   /**
+   * "Enviar roteiro ao cliente": o roteiro de teste vai anexado ao card, com um
+   * comentário para quem valida, e a tarefa passa a esperar o resultado do
+   * cliente. Sem roteiro pronto, o especialista em teste escreve antes.
+   */
+  async function sendTestScript(taskId: string): Promise<void> {
+    let task = read().tasks.find((candidate) => candidate.id === taskId);
+    if (!task) throw new Error(`Unknown task "${taskId}".`);
+    if (task.testPlan?.status !== 'done') {
+      await beginTestPlan(taskId).done;
+      task = read().tasks.find((candidate) => candidate.id === taskId);
+      if (task?.testPlan?.status !== 'done') throw new Error(t.autopilot.testPlan.notWritten);
+    }
+    if (!task.testPlan.attached) await attachTestPlan(taskId);
+    const now = host.context().now;
+    write(
+      changeTask(read(), taskId, (current) => ({
+        ...current,
+        clientValidation: 'waiting',
+        clientValidationSince: now,
+        history: [{ at: now, text: t.autopilot.testPlan.history.sent }, ...current.history],
+      })),
+    );
+  }
+
+  /**
    * A IA lê o que a correção muda sobre a branch de destino, como na revisão
    * de uma subida, e o resultado vira um comentário em cada pull request. Não
    * segura nada: o pull request da correção nunca junta sozinho.
@@ -656,7 +689,7 @@ export function agentActions(host: AgentsHost): AgentActions {
     const pipeline = snapshot.pipelines.find((candidate) => candidate.id === run.pipelineId)?.name ?? run.pipelineId;
     let started: { done: Promise<void> };
     try {
-      started = beginFix(task.id, { auto: true });
+      started = beginFix(task.id, { auto: true, why: 'build' });
     } catch {
       // Sem IA que corrige, sem Git ou sem repositório: o botão continua lá para quando der.
       return undefined;
@@ -679,6 +712,7 @@ export function agentActions(host: AgentsHost): AgentActions {
       beginTestPlan(taskId);
     },
     attachTestPlan,
+    sendTestScript,
     async validateWithAi(taskId) {
       beginReproduction(taskId);
     },

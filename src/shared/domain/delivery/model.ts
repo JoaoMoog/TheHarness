@@ -335,6 +335,10 @@ export interface PipelineRun {
   failure?: PipelineFailure;
   /** Quando o agente começou sozinho a corrigir esta falha: nunca duas vezes para a mesma execução. */
   autoFixAt?: string;
+  /** Quando o app rodou de novo, sozinho, esta execução que falhou por instabilidade: nunca duas vezes. */
+  autoRetryAt?: string;
+  /** Esta execução é a repetição de outra que falhou por instabilidade: ela não é repetida de novo. */
+  retryOf?: string;
 }
 
 /** De onde veio a falha de uma execução, no entender da IA. */

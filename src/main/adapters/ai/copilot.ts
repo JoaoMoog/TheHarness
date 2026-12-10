@@ -2,15 +2,15 @@ import { mkdir, realpath } from 'node:fs/promises';
 import { isAbsolute, join, relative } from 'node:path';
 import type { ConnectionMethod } from '@shared/domain/model';
 import { ConnectError, PrevalidationError, isAbort } from '@shared/application/ports';
-import type { AiService, AiSignIn, PrevalidationInput, StepReporter } from '@shared/application/ports';
+import type { AiService, AiSignIn, AssistInput, PrevalidationInput, StepReporter } from '@shared/application/ports';
 import { readFixAnswer, readReproduceAnswer } from '@shared/domain/ai/agents';
 import { readPrevalidationAnswer } from '@shared/domain/ai/prevalidation';
-import { FIX_SCHEMA, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, STUDY_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, studyPrompt, testPlanPrompt } from './agent-prompts';
+import { fixSchemaFor, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, STUDY_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, studyPrompt, testPlanPrompt } from './agent-prompts';
 import { readStudyAnswer } from '@shared/domain/brain/study';
 import { readTestPlanAnswer } from '@shared/domain/ai/test-plan';
 import { readReviewAnswer } from '@shared/domain/review/pr-review';
 import { WRITE_TOOLS, createCodeTools } from './code-tools';
-import { BRIEFING_SCHEMA, CARD_CHANGE_SCHEMA, CONVERSATION_SCHEMA, EXPLAIN_SCHEMA, FAILURE_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, PULL_REQUEST_TEXT_SCHEMA, RELEASE_NOTES_SCHEMA, briefingPrompt, cardChangePrompt, conversationPrompt, explainPrompt, failurePrompt, organizePrompt, prevalidationPrompt, pullRequestTextPrompt, releaseNotesPrompt } from './prompts';
+import { BRIEFING_SCHEMA, CARD_CHANGE_SCHEMA, CONVERSATION_SCHEMA, EXPLAIN_SCHEMA, FAILURE_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, PULL_REQUEST_TEXT_SCHEMA, RELEASE_NOTES_SCHEMA, briefingPrompt, cardChangePrompt, conversationPrompt, explainPrompt, failurePrompt, organizePrompt, prevalidationPrompt, pullRequestTextPrompt, releaseNotesPrompt, assistPrompt, assistSchema } from './prompts';
 import { readGuard } from './read-guard';
 
 /**
@@ -445,7 +445,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
    * do diagnóstico; só os créditos e o modelo são anotados.
    */
   async function quietAnswer(
-    ask: { prompt: string; schema: unknown; model: string; what: 'organize' | 'conversation' | 'explain a failed run' | 'explain a change' | 'describe a pull request' | 'write release notes' | 'write the briefing' | 'explain a card change' },
+    ask: { prompt: string; schema: unknown; model: string; what: 'organize' | 'conversation' | 'explain a failed run' | 'explain a change' | 'describe a pull request' | 'write release notes' | 'write the briefing' | 'explain a card change' | `assist (${AssistInput['kind']})` },
     signal: AbortSignal,
   ): Promise<{ answer: unknown; credits: number; model: string }> {
     if (signal.aborted) throw stopped();
@@ -712,6 +712,10 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
       return quietAnswer({ prompt: pullRequestTextPrompt(input), schema: PULL_REQUEST_TEXT_SCHEMA, model: input.model, what: 'describe a pull request' }, signal);
     },
 
+    async assist(input, signal) {
+      return quietAnswer({ prompt: assistPrompt(input), schema: assistSchema(input), model: input.model, what: `assist (${input.kind})` }, signal);
+    },
+
     async writeReleaseNotes(input, signal) {
       return quietAnswer({ prompt: releaseNotesPrompt(input), schema: RELEASE_NOTES_SCHEMA, model: input.model, what: 'write release notes' }, signal);
     },
@@ -762,7 +766,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
 
     async fix(input, progress, signal) {
       const ran = await codeSession(
-        { input, prompt: fixPrompt(input), schema: FIX_SCHEMA, read: (text) => readFixAnswer(text), what: 'fixed a task', writable: true },
+        { input, prompt: fixPrompt(input), schema: fixSchemaFor(input), read: (text) => readFixAnswer(text), what: 'fixed a task', writable: true },
         progress,
         signal,
       );

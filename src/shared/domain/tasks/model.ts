@@ -106,6 +106,8 @@ export interface TaskRepository {
   changedFiles: number;
   /** O quanto a branch está atrás da de desenvolvimento, e se juntar as duas daria conflito. */
   freshness?: BranchFreshness;
+  /** O conflito com a dev que a IA resolveu, esperando para entrar (ou já dentro). */
+  resolution?: BranchResolution;
 }
 
 /** A branch da tarefa comparada com a de desenvolvimento como está no servidor. */
@@ -117,6 +119,28 @@ export interface BranchFreshness {
   behind: number;
   /** Os arquivos que dariam conflito ao juntar a base na branch. */
   conflicts: string[];
+}
+
+/**
+ * O conflito com a dev resolvido pela IA, numa pasta à parte: um commit de
+ * junção pronto para entrar na branch da tarefa (sozinho, ou com "Usar a
+ * resolução da IA"). Nunca enviado ao servidor pelo app.
+ */
+export interface BranchResolution {
+  status: 'running' | 'ready' | 'applied' | 'failed';
+  at: string;
+  /** A base com que a junção foi feita. */
+  base: string;
+  /** O commit de junção, quando a IA terminou. */
+  commit?: string;
+  /** Os arquivos que estavam em conflito. */
+  files: string[];
+  /** O que a IA fez em cada um, em palavras simples. */
+  summary?: string;
+  /** Por que não deu: a IA não resolveu, ou a branch mudou, ou há arquivos mudados. */
+  problem?: string;
+  credits?: number;
+  model?: string;
 }
 
 export interface Promotion {
@@ -170,7 +194,7 @@ export interface Task {
    * Onde a pessoa parou. `cardHeld`: dito numa Conversa ainda aberta, o comentário
    * dele no card espera a Conversa terminar (assim o "Desfazer" é exato).
    */
-  stoppedAt?: { note: string; at: string; cardHeld?: true };
+  stoppedAt?: { note: string; at: string; cardHeld?: true; by?: 'ai' };
   lastActivityAt: string;
   repositories: TaskRepository[];
   review: TaskReview;
@@ -207,6 +231,101 @@ export interface Task {
   aiSpend?: TaskSpend;
   /** O que mudou no card no Azure desde que a pessoa viu da última vez (`domain/tasks/card-change`). */
   cardChange?: CardChange;
+  /** O que os agentes automáticos já fizeram nesta tarefa, para nunca fazer duas vezes. */
+  autopilot?: TaskAutopilot;
+  /** Os comentários dos revisores nos pull requests da tarefa, e o que o agente respondeu. */
+  prReplies?: PrReplies;
+  /** Os comentários de outras pessoas no card, lidos pela IA. */
+  cardMessages?: CardMessages;
+}
+
+/* ------------------------------------------------ os agentes automáticos */
+
+/** O que os agentes automáticos já fizeram numa tarefa (`domain/ai/autopilot`). */
+export interface TaskAutopilot {
+  /** Quando o agente de bug pediu a validação. */
+  reproducedAt?: string;
+  /** Quando o agente de bug pediu a correção. */
+  fixedAt?: string;
+  /** Quando o roteiro foi pedido sozinho. */
+  testPlanAt?: string;
+  /** Quando o roteiro foi anexado sozinho. */
+  attachedAt?: string;
+}
+
+/** Um comentário de revisor num pull request da tarefa, e a resposta do agente. */
+export interface PrReply {
+  repository: string;
+  pullRequestId: number;
+  threadId: number;
+  /** O último comentário da conversa que o agente leu. */
+  commentId: number;
+  author: string;
+  comment: string;
+  /** O arquivo e a linha comentados, quando o comentário é numa linha. */
+  path?: string;
+  line?: number;
+  /** O que o agente responde (ou vai responder) na conversa. */
+  reply: string;
+  /** O agente mudou o código por causa dele. */
+  changed: boolean;
+  /** Quando a resposta foi escrita no Azure. */
+  sentAt?: string;
+}
+
+/**
+ * "Responder a revisão": o agente lê os comentários novos dos revisores, ajusta
+ * a branch do pull request e responde cada conversa. Com o modo `propor`, fica
+ * `ready` até a pessoa mandar.
+ */
+export interface PrReplies {
+  runId: string;
+  status: 'running' | 'ready' | 'done' | 'failed';
+  startedAt: string;
+  finishedAt?: string;
+  progress?: string;
+  replies: PrReply[];
+  /** O que o agente mudou, em palavras simples. */
+  summary?: string;
+  /** Por repositório: a pasta à parte com os ajustes e a branch para onde eles vão. */
+  places?: Array<{ repository: string; worktree: string; branch: string; changedFiles: string[] }>;
+  problem?: string;
+  credits?: number;
+  model?: string;
+  /** Por conversa (`repositório#pr#conversa`): o último comentário já tratado, para não responder duas vezes. */
+  handled: Record<string, number>;
+}
+
+/** Como a IA entendeu um comentário no card. */
+export type CardMessageKind = 'answer' | 'request' | 'question' | 'info';
+
+/** Um comentário de outra pessoa no card, lido pela IA. */
+export interface CardMessage {
+  id: number;
+  by: string;
+  at: string;
+  text: string;
+  kind: CardMessageKind;
+  /** O que o comentário diz, em uma frase. */
+  summary: string;
+  /** Uma resposta que vira critério de aceite: os critérios novos. */
+  acceptance?: string[];
+  /** Um pedido que vira pendência: o texto dela. */
+  pending?: string;
+  /** Uma pergunta para a pessoa: um rascunho de resposta, que só vai ao card com o clique dela. */
+  reply?: string;
+  /** `applied`: virou critério ou pendência; `replied`: a resposta foi ao card; `dismissed`: a pessoa deixou de lado. */
+  status: 'new' | 'applied' | 'replied' | 'dismissed';
+}
+
+/** Os comentários do card de uma tarefa, conferidos de tempos em tempos. */
+export interface CardMessages {
+  checkedAt: string;
+  /** O maior número de comentário já lido. */
+  lastId?: number;
+  items: CardMessage[];
+  /** Quando a IA não conseguiu ler da última vez. */
+  problem?: string;
 }
 
 /* ------------------------------------------------------ o card mudou */

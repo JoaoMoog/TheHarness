@@ -27,7 +27,9 @@ export type AiSpendKind =
   | 'pull-request'
   | 'promotion-review'
   | 'failure'
-  | 'release-notes';
+  | 'release-notes'
+  | 'review-replies'
+  | 'assist';
 
 export const AI_SPEND_KINDS: readonly AiSpendKind[] = [
   'prevalidation',
@@ -39,6 +41,8 @@ export const AI_SPEND_KINDS: readonly AiSpendKind[] = [
   'promotion-review',
   'failure',
   'release-notes',
+  'review-replies',
+  'assist',
 ];
 
 export interface TaskSpendLine {

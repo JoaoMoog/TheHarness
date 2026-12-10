@@ -1,0 +1,746 @@
+import type { HarnessApi, Snapshot } from '../../contracts/api';
+import type { BranchResolution, CardMessage, PrReplies, PrReply, RepositoryDef, Task } from '../../domain/model';
+import type { AutoAgentId, AutoMode } from '../../domain/ai/autopilot';
+import { autoModeOf, autopilotCanSpend, needsTestPlan, needsTestPlanAttached, nextBugStep } from '../../domain/ai/autopilot';
+import { readCardMessagesAnswer, readCommitMessageAnswer, readStoppedNoteAnswer } from '../../domain/ai/assist';
+import { prevalidationBlocker } from '../../domain/tasks/auto';
+import { needsBringBack } from '../../domain/delivery/drift';
+import { escapeHtml, projectOfCard } from '../../domain/tasks/cards';
+import { aiTarget, modelFor } from '../../domain/ai/ai-provider';
+import { withTaskSpend } from '../../domain/tasks/cost';
+import type { AiSpendKind } from '../../domain/tasks/cost';
+import { withAutomaticCredits } from '../../domain/tasks/usage';
+import { noteLabel, pickNotes, systemSummary } from '../../domain/brain/brain-search';
+import { variableValue } from '../../domain/connections/variables';
+import { changeTask } from '../../domain/connections/connected-state';
+import * as change from '../../domain/tasks/transitions';
+import type { ChangeContext } from '../../domain/tasks/transitions';
+import { t } from '../../presentation/textos';
+import { aiOf } from './ai';
+import type { AgentActions } from './agents';
+import type { DriftActions } from '../delivery/drift';
+import type { FreshnessActions } from '../tasks/freshness';
+import { PrevalidationError } from '../ports';
+import type { AiService, AssistInput, FixInput, Services } from '../ports';
+
+/**
+ * Os agentes automáticos (`domain/ai/autopilot`): o que o app faz sozinho, de
+ * tempos em tempos e quando algo acontece, sem esperar um clique. Cada um
+ * respeita o modo escolhido na tela Agentes e o limite de créditos do dia, e
+ * nunca faz duas vezes a mesma coisa.
+ *
+ * Os trabalhos longos da IA (seguir um bug, ajustar uma revisão, resolver um
+ * conflito) vão um de cada vez; os curtos (ler os recados do card, abrir um
+ * pull request de volta para a dev) vão em toda conferida.
+ */
+
+export interface AutopilotHost {
+  read(): Snapshot;
+  write(next: Snapshot): void;
+  context(): ChangeContext;
+  services: Services;
+  agents: Pick<AgentActions, 'beginReproduction' | 'beginFix' | 'beginTestPlan' | 'attachTestPlan'>;
+  drift?: Pick<DriftActions, 'bringBackDrift'>;
+  freshness?: Pick<FreshnessActions, 'updateTaskBranch'>;
+  /** O que espera para ir aos cards ("onde parei") vai agora. */
+  sendToCards?(): void;
+  /** De quanto em quanto tempo os comentários de cada card são lidos. */
+  cardEveryMs?: number;
+  /** De quanto em quanto tempo os pull requests de cada tarefa são lidos. */
+  prEveryMs?: number;
+  /** Quanto tempo um trabalho da IA que muda código pode levar. */
+  timeoutMs?: number;
+}
+
+export type AutopilotActions = Pick<HarnessApi, 'cardMessageAction' | 'useBranchResolution' | 'sendReviewReplies'> & {
+  /** Uma conferida de todos os agentes; não começa outra enquanto uma estiver em andamento. */
+  tick(): Promise<void>;
+  /** A pessoa saiu de uma tarefa (para outra): sem "onde parei", a IA escreve. */
+  leftTask(taskId: string): Promise<void>;
+  /** Antes de "Enviar alterações": o que está sem commit vira um commit com a mensagem da IA. */
+  commitBeforeSend(taskId: string): Promise<void>;
+  /** Espera o que está em andamento terminar (para os testes). */
+  idle(): Promise<void>;
+  dispose(): void;
+};
+
+const CARD_EVERY_MS = 10 * 60_000;
+const PR_EVERY_MS = 5 * 60_000;
+const ASSIST_TIMEOUT_MS = 2 * 60_000;
+const CODE_TIMEOUT_MS = 20 * 60_000;
+/** Na primeira leitura de um card, só os comentários destes últimos dias contam como novos. */
+const FIRST_LOOK_DAYS = 3;
+const DEFAULT_CREDITS = 50;
+/** Um sinal do app no texto: o que o próprio mharness escreveu não é recado de ninguém. */
+const BY_APP = /mharness/i;
+
+export function autopilotActions(host: AutopilotHost): AutopilotActions {
+  const { read, write, services } = host;
+  let ticking: Promise<void> | null = null;
+  let disposed = false;
+  const working = new Set<Promise<unknown>>();
+  const cardLookedAt = new Map<string, number>();
+  const prLookedAt = new Map<string, number>();
+  /** O que já foi tentado nesta sessão e não deve ser tentado de novo a cada conferida. */
+  const tried = new Set<string>();
+
+  const now = (): Date => new Date(host.context().now);
+  const modeOf = (id: AutoAgentId): AutoMode => autoModeOf(read().settings, id);
+  const orgOf = (): string | undefined => variableValue(read().variables, 'AZURE_DEVOPS_ORG');
+  const taskOf = (taskId: string): Task | undefined => read().tasks.find((candidate) => candidate.id === taskId);
+  const creditsOf = (snapshot: Snapshot): number => Number(variableValue(snapshot.variables, 'COPILOT_LIMITE_CREDITOS')) || DEFAULT_CREDITS;
+  const track = <T>(work: Promise<T>): Promise<T> => {
+    working.add(work);
+    void work.finally(() => working.delete(work)).catch(() => undefined);
+    return work;
+  };
+
+  /** A IA, quando o sistema da tarefa deixa ela ler. */
+  function aiFor(task: Task): AiService | undefined {
+    const snapshot = read();
+    const system = snapshot.systems.find((candidate) => candidate.id === task.systemId);
+    if (!system?.aiAllowed) return undefined;
+    return aiOf(services, snapshot)?.service;
+  }
+
+  function spend(taskId: string, kind: AiSpendKind, credits: number): void {
+    if (credits <= 0) return;
+    const snapshot = read();
+    const used = { ...snapshot.aiUsage, used: snapshot.aiUsage.used + Math.ceil(credits) };
+    const counted = { ...snapshot, aiUsage: withAutomaticCredits(used, credits, now()) };
+    write(withTaskSpend(counted, taskId, { kind, provider: aiTarget(snapshot), credits, at: host.context().now }));
+  }
+
+  /** Um pedido curto à IA. `null` quando não deu: quem chamou segue sem ela. */
+  async function assist(task: Task, input: AssistInput): Promise<unknown> {
+    const ai = aiFor(task);
+    if (!ai?.assist) return null;
+    try {
+      const asked = await ai.assist(input, AbortSignal.timeout(ASSIST_TIMEOUT_MS));
+      spend(task.id, 'assist', asked.credits);
+      return asked.answer;
+    } catch {
+      return null;
+    }
+  }
+
+  function history(taskId: string, text: string, patch: (task: Task) => Task = (task) => task): void {
+    const at = host.context().now;
+    write(changeTask(read(), taskId, (task) => patch({ ...task, history: [{ at, text }, ...task.history] })));
+  }
+
+  /** Os repositórios da tarefa que estão neste computador, com a branch dela e a de desenvolvimento. */
+  function placesOf(task: Task): Array<{ repository: RepositoryDef; branch: string; base: string }> {
+    const snapshot = read();
+    return task.repositories.flatMap((entry) => {
+      const repository = snapshot.repositories.find((candidate) => candidate.id === entry.repositoryId && candidate.localPath);
+      const base = repository ? repository.environmentBranches.dev || repository.baseBranch : '';
+      return repository && base && entry.branch && entry.branch !== base ? [{ repository, branch: entry.branch, base }] : [];
+    });
+  }
+
+  /** O que a IA leva sobre a tarefa quando vai mudar código. */
+  function fixBriefing(task: Task, repositories: readonly RepositoryDef[]): Omit<FixInput, 'repositories' | 'maxCredits'> | null {
+    const snapshot = read();
+    const system = snapshot.systems.find((candidate) => candidate.id === task.systemId);
+    if (!system) return null;
+    const followUps = snapshot.pending.filter((item) => item.taskId === task.id).map((item) => item.text);
+    const text = [task.title, task.summary, ...task.acceptance, ...followUps].join('\n');
+    const summary = systemSummary(snapshot.brain, system.id);
+    const inSummary = new Set(summary.map((note) => note.id));
+    const matching = pickNotes(snapshot.brain, { systemId: system.id, repositoryIds: repositories.map((repository) => repository.id), text, exclude: inSummary });
+    return {
+      task: { title: task.title, summary: task.summary, acceptance: task.acceptance, requestedBy: task.requestedBy, followUps },
+      systemName: system.name,
+      notes: [...summary, ...matching].map((note) => ({ id: note.id, text: note.text, label: noteLabel(note), ...(inSummary.has(note.id) ? { summary: true } : {}) })),
+      model: modelFor(snapshot),
+    };
+  }
+
+  /* ------------------------------------------------------ o agente de bug */
+
+  async function bugStep(): Promise<boolean> {
+    const mode = modeOf('bug');
+    if (mode === 'desligado') return false;
+    for (const task of read().tasks) {
+      const step = nextBugStep(task, mode);
+      if (!step || prevalidationBlocker(read(), task.systemId)) continue;
+      if (!autopilotCanSpend(read(), now())) return false;
+      let started: { done: Promise<void> };
+      try {
+        started = step === 'reproduce' ? host.agents.beginReproduction(task.id, { auto: true }) : host.agents.beginFix(task.id, { auto: true, draft: true, why: 'bug' });
+      } catch {
+        // Sem IA que faça isso, ou sem Git: os botões continuam lá.
+        continue;
+      }
+      const at = host.context().now;
+      history(task.id, step === 'reproduce' ? t.autopilot.bug.history.reproduce : t.autopilot.bug.history.fix, (current) => ({
+        ...current,
+        autopilot: { ...current.autopilot, ...(step === 'reproduce' ? { reproducedAt: at } : { fixedAt: at }) },
+      }));
+      await track(started.done);
+      return true;
+    }
+    return false;
+  }
+
+  /* ------------------------------------------- o roteiro em homologação */
+
+  async function testPlanStep(): Promise<boolean> {
+    const mode = modeOf('testPlan');
+    if (mode === 'desligado') return false;
+    for (const task of read().tasks) {
+      if (needsTestPlanAttached(task, mode) && !tried.has(`attach:${task.id}`)) {
+        tried.add(`attach:${task.id}`);
+        try {
+          await host.agents.attachTestPlan(task.id);
+          history(task.id, t.autopilot.testPlan.history.attached, (current) => ({ ...current, autopilot: { ...current.autopilot, attachedAt: host.context().now } }));
+        } catch {
+          // Sem card, ou o Azure recusou: o botão "Anexar ao card" continua lá.
+        }
+        continue;
+      }
+      if (!needsTestPlan(task, mode) || prevalidationBlocker(read(), task.systemId)) continue;
+      if (!autopilotCanSpend(read(), now())) return false;
+      let started: { done: Promise<void> };
+      try {
+        started = host.agents.beginTestPlan(task.id, { auto: true });
+      } catch {
+        continue;
+      }
+      history(task.id, t.autopilot.testPlan.history.auto, (current) => ({ ...current, autopilot: { ...current.autopilot, testPlanAt: host.context().now } }));
+      await track(started.done);
+      return true;
+    }
+    return false;
+  }
+
+  /* ----------------------------------------------- levar para a dev */
+
+  async function driftStep(): Promise<void> {
+    if (modeOf('driftBack') !== 'fazer' || !host.drift) return;
+    for (const drift of read().drift ?? []) {
+      for (const commit of drift.commits) {
+        const key = `drift:${drift.repositoryId}:${commit.sha}`;
+        if (!needsBringBack(commit) || drift.bringBack?.[commit.sha] || tried.has(key)) continue;
+        tried.add(key);
+        await host.drift.bringBackDrift({ repositoryId: drift.repositoryId, sha: commit.sha }).catch(() => undefined);
+      }
+    }
+  }
+
+  /* ---------------------------------------------------- recados do card */
+
+  function setMessages(taskId: string, change: (task: Task) => Task['cardMessages']): void {
+    write(changeTask(read(), taskId, (task) => ({ ...task, cardMessages: change(task) })));
+  }
+
+  /** Aplica um recado: um pedido vira pendência, uma resposta acrescenta critérios. */
+  function applyMessage(taskId: string, message: CardMessage): void {
+    let snapshot = read();
+    if (message.kind === 'request' && message.pending) {
+      snapshot = change.addPending(snapshot, taskId, { text: message.pending, from: message.by, source: 'other' }, host.context()).snapshot;
+    }
+    const additions = message.kind === 'answer' ? (message.acceptance ?? []) : [];
+    const at = host.context().now;
+    write(
+      changeTask(snapshot, taskId, (task) => {
+        const known = new Set(task.acceptance.map((line) => line.trim().toLowerCase()));
+        const fresh = additions.filter((line) => !known.has(line.trim().toLowerCase()));
+        return {
+          ...task,
+          acceptance: [...task.acceptance, ...fresh],
+          history: [{ at, text: t.autopilot.cardMessages.history.applied(message.by) }, ...task.history],
+          cardMessages: task.cardMessages && {
+            ...task.cardMessages,
+            items: task.cardMessages.items.map((item) => (item.id === message.id ? { ...item, status: 'applied' } : item)),
+          },
+        };
+      }),
+    );
+  }
+
+  async function readCard(task: Task): Promise<void> {
+    const azure = services.azure;
+    const org = orgOf();
+    const project = task.card ? projectOfCard(task.card.url) : undefined;
+    if (!azure || !org || !project || task.cardId === undefined) return;
+    const comments = await azure.comments(org, project, task.cardId);
+    const known = task.cardMessages;
+    const since = now().getTime() - FIRST_LOOK_DAYS * 86_400_000;
+    const fresh = comments
+      .filter((comment) => !comment.mine && !BY_APP.test(comment.text) && comment.text.trim())
+      .filter((comment) => (known?.lastId !== undefined ? comment.id > known.lastId : !comment.at || new Date(comment.at).getTime() >= since))
+      .sort((a, b) => a.id - b.id);
+    const lastId = Math.max(known?.lastId ?? 0, ...comments.map((comment) => comment.id));
+    const checkedAt = host.context().now;
+    if (fresh.length === 0) {
+      setMessages(task.id, (current) => ({ items: current.cardMessages?.items ?? [], ...(lastId > 0 ? { lastId } : {}), checkedAt }));
+      return;
+    }
+    const questions = (task.prevalidation?.findings ?? []).filter((finding) => finding.section === 'questions').map((finding) => finding.text);
+    const raw = await assist(task, {
+      kind: 'card-messages',
+      task: { title: task.title, summary: task.summary, acceptance: task.acceptance },
+      questions,
+      messages: fresh.map((comment) => ({ id: comment.id, by: comment.by ?? '', at: comment.at ?? '', text: comment.text.slice(0, 3000) })),
+      model: modelFor(read()),
+    });
+    const read_ = raw === null ? null : readCardMessagesAnswer(raw, fresh.map((comment) => comment.id));
+    const items: CardMessage[] = fresh.map((comment) => {
+      const understood = read_?.find((each) => each.id === comment.id);
+      return {
+        id: comment.id,
+        by: comment.by ?? '',
+        at: comment.at ?? checkedAt,
+        text: comment.text.slice(0, 3000),
+        kind: understood?.kind ?? 'info',
+        summary: understood?.summary ?? comment.text.replace(/\s+/g, ' ').trim().slice(0, 300),
+        ...(understood?.acceptance ? { acceptance: understood.acceptance } : {}),
+        ...(understood?.pending ? { pending: understood.pending } : {}),
+        ...(understood?.reply ? { reply: understood.reply } : {}),
+        status: 'new',
+      };
+    });
+    setMessages(task.id, (current) => ({
+      checkedAt,
+      lastId,
+      items: [...items.reverse(), ...(current.cardMessages?.items ?? [])].slice(0, 30),
+      ...(raw === null && aiFor(task) ? { problem: 'ai' } : {}),
+    }));
+    // "Fazer": o que dá para aplicar sozinho vai para a tarefa. Uma resposta no card nunca vai sem a pessoa.
+    if (modeOf('cardMessages') === 'fazer') {
+      for (const item of items) if ((item.kind === 'request' && item.pending) || (item.kind === 'answer' && item.acceptance?.length)) applyMessage(task.id, item);
+    }
+  }
+
+  async function cardStep(): Promise<void> {
+    if (modeOf('cardMessages') === 'desligado' || !services.azure) return;
+    const every = host.cardEveryMs ?? CARD_EVERY_MS;
+    for (const task of read().tasks) {
+      if (disposed) return;
+      if (task.cardId === undefined || !task.card || task.stage === 'done' || task.card.category === 'completed' || task.card.category === 'removed') continue;
+      if (Date.now() - (cardLookedAt.get(task.id) ?? 0) < every) continue;
+      cardLookedAt.set(task.id, Date.now());
+      await readCard(task).catch(() => undefined);
+    }
+  }
+
+  /* --------------------------------------------------- resposta à revisão */
+
+  const threadKey = (repository: string, pullRequestId: number, threadId: number): string => `${repository}#${pullRequestId}#${threadId}`;
+
+  /** Os pull requests abertos da tarefa, com a branch de onde cada um sai. */
+  function openPullRequests(task: Task): Array<{ repository: RepositoryDef; id: number; branch: string }> {
+    const snapshot = read();
+    const out: Array<{ repository: RepositoryDef; id: number; branch: string }> = [];
+    const repositoryNamed = (name: string) => snapshot.repositories.find((candidate) => candidate.name === name && candidate.localPath);
+    for (const environment of ['dev', 'hml'] as const) {
+      const promotion = task.promotions[environment];
+      if (!['pr-open', 'reviewing', 'review-blocked'].includes(promotion.status)) continue;
+      for (const pr of promotion.pullRequests ?? []) {
+        const repository = repositoryNamed(pr.repository);
+        const entry = task.repositories.find((candidate) => candidate.repositoryId === repository?.id);
+        // Para homologação, o pull request sai da dev: não é a branch da tarefa, e o agente não mexe nela.
+        // Com commits ainda não enviados neste computador, o ajuste esperaria: enviar por cima deixaria a pessoa para trás.
+        if (!pr.done && repository && entry?.branch && environment === 'dev' && entry.unsentChanges === 0) out.push({ repository, id: pr.id, branch: entry.branch });
+      }
+    }
+    for (const fixBranch of task.fix?.status === 'done' ? task.fix.branches : []) {
+      const repository = repositoryNamed(fixBranch.repository);
+      if (repository && fixBranch.pullRequest && !out.some((each) => each.repository.id === repository.id && each.id === fixBranch.pullRequest!.id)) {
+        out.push({ repository, id: fixBranch.pullRequest.id, branch: fixBranch.branch });
+      }
+    }
+    return out;
+  }
+
+  function setReplies(taskId: string, runId: string, patch: (current: PrReplies) => PrReplies): void {
+    write(changeTask(read(), taskId, (task) => (task.prReplies?.runId === runId ? { ...task, prReplies: patch(task.prReplies) } : task)));
+  }
+
+  /** Envia os ajustes e escreve as respostas: o que o modo `fazer` faz sozinho, e o botão do `propor`. */
+  async function sendReplies(taskId: string): Promise<void> {
+    const task = taskOf(taskId);
+    const replies = task?.prReplies;
+    const azure = services.azure;
+    const org = orgOf();
+    const publish = services.repos?.publishFix?.bind(services.repos);
+    if (!task || !replies || !azure?.pullRequestThread || !org || !publish) return;
+    const runId = replies.runId;
+    setReplies(taskId, runId, (current) => ({ ...current, status: 'running', progress: t.autopilot.prReplies.sending }));
+    try {
+      // O Git grava e envia só o que mudou; uma pasta sem mudança não manda nada.
+      for (const place of replies.places ?? []) {
+        await publish({ worktree: place.worktree, branch: place.branch, message: `${task.cardId ? `#${task.cardId} ` : ''}${t.autopilot.prReplies.commit(replies.replies.filter((reply) => reply.changed).length)}` });
+      }
+      const sent: PrReply[] = [];
+      for (const reply of replies.replies) {
+        if (reply.sentAt) {
+          sent.push(reply);
+          continue;
+        }
+        const project = read().repositories.find((candidate) => candidate.name === reply.repository)?.azureProject ?? '';
+        await azure.pullRequestThread(org, project, reply.repository, reply.pullRequestId, {
+          threadId: reply.threadId,
+          text: `${reply.reply}\n\n${t.autopilot.prReplies.footer}`,
+          status: reply.changed ? 'fixed' : 'active',
+        });
+        sent.push({ ...reply, sentAt: host.context().now });
+      }
+      const done = sent.length;
+      setReplies(taskId, runId, (current) => ({ ...current, status: 'done', progress: undefined, finishedAt: host.context().now, replies: sent }));
+      history(taskId, t.autopilot.prReplies.history.done(done));
+    } catch (error) {
+      setReplies(taskId, runId, (current) => ({ ...current, status: 'failed', progress: undefined, problem: String((error as Error)?.message ?? error).slice(0, 300) }));
+    }
+  }
+
+  /** Lê as conversas dos pull requests da tarefa e, havendo comentário novo de revisor, ajusta e responde. */
+  async function answerReview(task: Task): Promise<boolean> {
+    const azure = services.azure;
+    const org = orgOf();
+    const prepare = services.repos?.prepareOnBranch?.bind(services.repos);
+    const ai = aiFor(task);
+    if (!azure?.pullRequestThreads || !org || !prepare || !ai?.fix) return false;
+    const handled = task.prReplies?.handled ?? {};
+    const fresh: Array<{ key: string; repository: RepositoryDef; branch: string; pullRequestId: number; threadId: number; commentId: number; author: string; text: string; path?: string; line?: number; earlier: string[] }> = [];
+    for (const pr of openPullRequests(task)) {
+      const threads = await azure.pullRequestThreads(org, pr.repository.azureProject, pr.repository.name, pr.id);
+      for (const thread of threads) {
+        if (thread.status !== 'active' && thread.status !== 'pending') continue;
+        const people = thread.comments.filter((comment) => !comment.system);
+        const last = people[people.length - 1];
+        // Só a última palavra de um revisor pede resposta: se a última é da pessoa (ou do app), já foi respondida.
+        if (!last || last.mine || BY_APP.test(last.text)) continue;
+        const key = threadKey(pr.repository.name, pr.id, thread.id);
+        if ((handled[key] ?? 0) >= last.id) continue;
+        fresh.push({
+          key,
+          repository: pr.repository,
+          branch: pr.branch,
+          pullRequestId: pr.id,
+          threadId: thread.id,
+          commentId: last.id,
+          author: last.by,
+          text: last.text,
+          ...(thread.path ? { path: thread.path } : {}),
+          ...(thread.line ? { line: thread.line } : {}),
+          earlier: people.slice(0, -1).map((comment) => `${comment.by}: ${comment.text}`).slice(-4),
+        });
+      }
+    }
+    if (fresh.length === 0) return false;
+    if (!autopilotCanSpend(read(), now())) return false;
+
+    const runId = host.context().newId('rr');
+    const startedAt = host.context().now;
+    const nextHandled = { ...handled, ...Object.fromEntries(fresh.map((each) => [each.key, each.commentId])) };
+    write(
+      changeTask(read(), task.id, (current) => ({
+        ...current,
+        prReplies: { runId, status: 'running', startedAt, progress: t.autopilot.prReplies.preparing, replies: [], handled: nextHandled },
+      })),
+    );
+    try {
+      // Uma pasta por branch de pull request, a partir do servidor: o que os revisores viram.
+      const places = new Map<string, { repository: RepositoryDef; branch: string; worktree: string }>();
+      for (const each of fresh) {
+        const key = `${each.repository.id}:${each.branch}`;
+        if (places.has(key)) continue;
+        const { worktree } = await prepare({ path: each.repository.localPath, branch: each.branch });
+        places.set(key, { repository: each.repository, branch: each.branch, worktree });
+      }
+      setReplies(task.id, runId, (current) => ({ ...current, progress: t.autopilot.prReplies.fixing }));
+      const briefing = fixBriefing(task, [...places.values()].map((place) => place.repository));
+      if (!briefing) throw new Error('no system');
+      const answer = await ai.fix(
+        {
+          ...briefing,
+          repositories: [...places.values()].map((place) => ({ name: place.repository.name, path: place.worktree, branch: place.branch })),
+          reviewComments: fresh.map((each) => ({
+            key: each.key,
+            repository: each.repository.name,
+            author: each.author,
+            text: each.text,
+            ...(each.path ? { path: each.path } : {}),
+            ...(each.line ? { line: each.line } : {}),
+            earlier: each.earlier,
+          })),
+          maxCredits: creditsOf(read()) * 2,
+        },
+        (text) => setReplies(task.id, runId, (current) => (current.status === 'running' ? { ...current, progress: text } : current)),
+        AbortSignal.timeout(host.timeoutMs ?? CODE_TIMEOUT_MS),
+      );
+      spend(task.id, 'review-replies', answer.credits);
+      const replies: PrReply[] = fresh.map((each) => {
+        const said = answer.replies?.find((reply) => reply.key === each.key);
+        return {
+          repository: each.repository.name,
+          pullRequestId: each.pullRequestId,
+          threadId: each.threadId,
+          commentId: each.commentId,
+          author: each.author,
+          comment: each.text.slice(0, 2000),
+          ...(each.path ? { path: each.path } : {}),
+          ...(each.line ? { line: each.line } : {}),
+          reply: said?.reply ?? answer.summary,
+          changed: said?.changed ?? false,
+        };
+      });
+      setReplies(task.id, runId, (current) => ({
+        ...current,
+        status: 'ready',
+        progress: undefined,
+        summary: answer.summary,
+        replies,
+        credits: answer.credits,
+        model: answer.model,
+        places: [...places.values()].map((place) => ({
+          repository: place.repository.name,
+          worktree: place.worktree,
+          branch: place.branch,
+          changedFiles: [],
+        })),
+      }));
+      history(task.id, t.autopilot.prReplies.history.ready(replies.length));
+      if (modeOf('prReplies') === 'fazer') await sendReplies(task.id);
+    } catch (error) {
+      if (error instanceof PrevalidationError) spend(task.id, 'review-replies', error.credits);
+      setReplies(task.id, runId, (current) => ({ ...current, status: 'failed', progress: undefined, finishedAt: host.context().now, problem: String((error as Error)?.message ?? error).slice(0, 300) }));
+    }
+    return true;
+  }
+
+  async function reviewStep(): Promise<boolean> {
+    if (modeOf('prReplies') === 'desligado' || !services.azure?.pullRequestThreads) return false;
+    const every = host.prEveryMs ?? PR_EVERY_MS;
+    for (const task of read().tasks) {
+      if (disposed) return false;
+      if (task.prReplies?.status === 'running' || task.prReplies?.status === 'ready') continue;
+      if (openPullRequests(task).length === 0) continue;
+      if (Date.now() - (prLookedAt.get(task.id) ?? 0) < every) continue;
+      prLookedAt.set(task.id, Date.now());
+      const worked = await answerReview(task).catch(() => false);
+      if (worked) return true;
+    }
+    return false;
+  }
+
+  /* ------------------------------------------------ branch em dia com a dev */
+
+  function setResolution(taskId: string, repositoryId: string, resolution: BranchResolution | undefined): void {
+    write(
+      changeTask(read(), taskId, (task) => ({
+        ...task,
+        repositories: task.repositories.map((entry) => {
+          if (entry.repositoryId !== repositoryId) return entry;
+          const { resolution: _old, ...rest } = entry;
+          return resolution ? { ...rest, resolution } : rest;
+        }),
+      })),
+    );
+  }
+
+  /** Leva a resolução pronta para a branch da tarefa, só neste computador. */
+  async function applyResolution(taskId: string, repositoryId: string): Promise<void> {
+    const task = taskOf(taskId);
+    const entry = task?.repositories.find((candidate) => candidate.repositoryId === repositoryId);
+    const repository = read().repositories.find((candidate) => candidate.id === repositoryId);
+    const apply = services.repos?.applyCommit?.bind(services.repos);
+    const resolution = entry?.resolution;
+    if (!task || !entry || !repository || !apply || resolution?.status !== 'ready' || !resolution.commit) return;
+    const result = await apply({ path: repository.localPath, branch: entry.branch, commit: resolution.commit });
+    if (result === 'applied') {
+      setResolution(taskId, repositoryId, { ...resolution, status: 'applied', at: host.context().now });
+      history(taskId, t.autopilot.branchSync.history.applied(repository.name));
+      write(
+        changeTask(read(), taskId, (current) => ({
+          ...current,
+          repositories: current.repositories.map((each) => (each.repositoryId === repositoryId && each.freshness ? { ...each, freshness: { ...each.freshness, behind: 0, conflicts: [] } } : each)),
+        })),
+      );
+      return;
+    }
+    // A branch andou (resolve de novo depois) ou está com arquivos mudados (espera a pessoa).
+    setResolution(taskId, repositoryId, { ...resolution, ...(result === 'moved' ? { status: 'failed' } : {}), problem: result === 'moved' ? t.autopilot.branchSync.problem.moved : t.autopilot.branchSync.problem.dirty });
+  }
+
+  async function resolveConflict(task: Task, repository: RepositoryDef, branch: string, base: string): Promise<void> {
+    const start = services.repos?.startMerge?.bind(services.repos);
+    const finish = services.repos?.finishMerge?.bind(services.repos);
+    const ai = aiFor(task);
+    if (!start || !finish || !ai?.fix) return;
+    const at = host.context().now;
+    setResolution(task.id, repository.id, { status: 'running', at, base, files: task.repositories.find((entry) => entry.repositoryId === repository.id)?.freshness?.conflicts ?? [] });
+    try {
+      const { worktree, conflicts } = await start({ path: repository.localPath, branch, base });
+      const briefing = fixBriefing(task, [repository]);
+      if (!briefing) throw new Error('no system');
+      const answer = await ai.fix(
+        { ...briefing, repositories: [{ name: repository.name, path: worktree, branch }], conflicts: { base, files: conflicts }, maxCredits: creditsOf(read()) },
+        () => undefined,
+        AbortSignal.timeout(host.timeoutMs ?? CODE_TIMEOUT_MS),
+      );
+      spend(task.id, 'assist', answer.credits);
+      const finished = await finish({ worktree, message: t.autopilot.branchSync.message(base) });
+      if (!finished.commit) {
+        setResolution(task.id, repository.id, { status: 'failed', at: host.context().now, base, files: conflicts, summary: answer.summary, problem: t.autopilot.branchSync.problem.unresolved(finished.unresolved) });
+        return;
+      }
+      setResolution(task.id, repository.id, { status: 'ready', at: host.context().now, base, files: conflicts, commit: finished.commit, summary: answer.summary, credits: answer.credits, model: answer.model });
+      history(task.id, t.autopilot.branchSync.history.resolved(repository.name));
+      if (modeOf('branchSync') === 'fazer') await applyResolution(task.id, repository.id);
+    } catch (error) {
+      if (error instanceof PrevalidationError) spend(task.id, 'assist', error.credits);
+      setResolution(task.id, repository.id, { status: 'failed', at: host.context().now, base, files: [], problem: String((error as Error)?.message ?? error).slice(0, 300) });
+    }
+  }
+
+  async function branchStep(): Promise<boolean> {
+    const mode = modeOf('branchSync');
+    if (mode === 'desligado') return false;
+    for (const task of read().tasks.filter((candidate) => candidate.stage === 'doing')) {
+      for (const { repository, branch, base } of placesOf(task)) {
+        const entry = taskOf(task.id)?.repositories.find((candidate) => candidate.repositoryId === repository.id);
+        const freshness = entry?.freshness;
+        if (!freshness || freshness.behind === 0) continue;
+        const key = `${task.id}:${repository.id}:${freshness.checkedAt}`;
+        if (tried.has(key)) continue;
+        tried.add(key);
+        if (freshness.conflicts.length === 0) {
+          // Sem conflito: junta só neste computador, e só sem arquivos mudados (o `updateBranch` confere).
+          if (mode !== 'fazer' || !host.freshness) continue;
+          const results = await host.freshness.updateTaskBranch(task.id).catch(() => []);
+          for (const result of results) if (result.result === 'merged') history(task.id, t.autopilot.branchSync.history.merged(result.repository, base));
+          continue;
+        }
+        if (entry.resolution && (entry.resolution.status === 'ready' || entry.resolution.status === 'running') && entry.resolution.base === base) {
+          if (entry.resolution.status === 'ready' && mode === 'fazer') await applyResolution(task.id, repository.id).catch(() => undefined);
+          continue;
+        }
+        if (!autopilotCanSpend(read(), now())) return false;
+        await resolveConflict(task, repository, branch, base);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /* ------------------------------------------------------- onde parei */
+
+  async function leftTask(taskId: string): Promise<void> {
+    if (modeOf('stoppedNote') !== 'fazer') return;
+    const task = taskOf(taskId);
+    const focus = read().focus;
+    if (!task || task.stage !== 'doing') return;
+    // A pessoa já disse onde parou desde que pegou a tarefa: o dela fica.
+    if (task.stoppedAt && (!focus || focus.taskId !== taskId || task.stoppedAt.at >= focus.since)) return;
+    const changes = services.repos?.workingChanges?.bind(services.repos);
+    if (!changes) return;
+    const files: string[] = [];
+    let diff = '';
+    for (const { repository, branch, base } of placesOf(task)) {
+      const found = await changes({ path: repository.localPath, branch, base }).catch(() => ({ files: [], diff: '' }));
+      files.push(...found.files.map((file) => `${repository.name}/${file}`));
+      diff += found.diff ? `${diff ? '\n' : ''}${found.diff}` : '';
+    }
+    if (files.length === 0) return;
+    const raw = await assist(task, { kind: 'stopped-note', task: { title: task.title, summary: task.summary }, files: files.slice(0, 60), diff: diff.slice(0, 20_000), model: modelFor(read()) });
+    const note = raw === null ? null : readStoppedNoteAnswer(raw);
+    // Sem a IA, nada é inventado: a pessoa escreve quando quiser.
+    if (!note || taskOf(taskId)?.stoppedAt?.at !== task.stoppedAt?.at) return;
+    const saved = change.saveStoppedNote(read(), taskId, note, host.context());
+    write(changeTask(saved, taskId, (current) => (current.stoppedAt ? { ...current, stoppedAt: { ...current.stoppedAt, by: 'ai' } } : current)));
+    host.sendToCards?.();
+  }
+
+  /* -------------------------------------------------- mensagem de commit */
+
+  async function commitBeforeSend(taskId: string): Promise<void> {
+    if (modeOf('commitMessage') !== 'fazer') return;
+    const task = taskOf(taskId);
+    const changes = services.repos?.workingChanges?.bind(services.repos);
+    const commit = services.repos?.commitAll?.bind(services.repos);
+    if (!task || !changes || !commit) return;
+    for (const { repository, branch } of placesOf(task)) {
+      const found = await changes({ path: repository.localPath, branch });
+      if (found.files.length === 0) continue;
+      const raw = await assist(task, { kind: 'commit-message', task: { title: task.title, ...(task.cardId ? { cardId: task.cardId } : {}) }, files: found.files.slice(0, 60), diff: found.diff.slice(0, 20_000), model: modelFor(read()) });
+      const message = (raw === null ? null : readCommitMessageAnswer(raw, task.cardId)) ?? `${task.cardId ? `#${task.cardId} ` : ''}${t.autopilot.commitMessage.fallback(task.title)}`;
+      await commit({ path: repository.localPath, branch, message });
+    }
+  }
+
+  /* ------------------------------------------------------------ a conferida */
+
+  async function tickOnce(): Promise<void> {
+    if (disposed) return;
+    await driftStep().catch(() => undefined);
+    await cardStep().catch(() => undefined);
+    // Um trabalho longo da IA por conferida, na ordem do que mais segura o dev.
+    if (await reviewStep().catch(() => false)) return;
+    if (await branchStep().catch(() => false)) return;
+    if (await bugStep().catch(() => false)) return;
+    await testPlanStep().catch(() => false);
+  }
+
+  return {
+    tick() {
+      if (ticking) return ticking;
+      ticking = tickOnce().finally(() => {
+        ticking = null;
+      });
+      return ticking;
+    },
+    leftTask: (taskId) => track(leftTask(taskId).catch(() => undefined)),
+    commitBeforeSend,
+
+    async cardMessageAction(taskId, messageId, action, text) {
+      const task = taskOf(taskId);
+      const message = task?.cardMessages?.items.find((item) => item.id === messageId);
+      if (!task || !message) throw new Error(`Unknown card message "${messageId}".`);
+      if (action === 'apply') {
+        applyMessage(taskId, message);
+        return;
+      }
+      if (action === 'dismiss') {
+        setMessages(taskId, (current) => current.cardMessages && { ...current.cardMessages, items: current.cardMessages.items.map((item) => (item.id === messageId ? { ...item, status: 'dismissed' } : item)) });
+        return;
+      }
+      const azure = services.azure;
+      const org = orgOf();
+      const project = task.card ? projectOfCard(task.card.url) : undefined;
+      const said = (text ?? message.reply ?? '').trim();
+      if (!azure || !org || !project || task.cardId === undefined || !said) throw new Error(t.testPlan.noCard);
+      const html = said
+        .split(/\r?\n/)
+        .map((line) => escapeHtml(line))
+        .join('<br>');
+      await azure.saveComment(org, project, task.cardId, `<p>${html}</p>`);
+      history(taskId, t.autopilot.cardMessages.history.replied(message.by), (current) => ({
+        ...current,
+        cardMessages: current.cardMessages && { ...current.cardMessages, items: current.cardMessages.items.map((item) => (item.id === messageId ? { ...item, reply: said, status: 'replied' } : item)) },
+      }));
+    },
+
+    async useBranchResolution(taskId, repositoryId) {
+      await applyResolution(taskId, repositoryId);
+    },
+
+    async sendReviewReplies(taskId) {
+      await sendReplies(taskId);
+    },
+
+    async idle() {
+      while (ticking || working.size > 0) {
+        await ticking;
+        await Promise.allSettled([...working]);
+      }
+    },
+
+    dispose() {
+      disposed = true;
+    },
+  };
+}

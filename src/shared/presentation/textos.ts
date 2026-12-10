@@ -34,6 +34,7 @@ import type { MicProblem } from '../domain/checkin/voice';
 import type { AiSpendKind } from '../domain/tasks/cost';
 import type { AiProviderId } from '../domain/connections/model';
 import type { RiskLevel, SensitiveKind } from '../domain/delivery/risk';
+import { autopilotTexts } from './textos-autopilot';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -54,6 +55,8 @@ const brasilia = (iso: string): string =>
 const decimal = (value: number): string => value.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 
 export const t = {
+  /** Os agentes automáticos (`textos-autopilot.ts`). */
+  autopilot: autopilotTexts,
   appName: 'mharness',
 
   common: {
@@ -1329,6 +1332,8 @@ export const t = {
       'promotion-review': 'Revisão do pull request da subida',
       failure: 'Explicar build quebrado',
       'release-notes': 'Notas de versão (dividido entre as tarefas da subida)',
+      'review-replies': 'Resposta à revisão do pull request',
+      assist: 'Agentes automáticos (recados, onde parei, commit, conflito)',
     } satisfies Record<AiSpendKind, string>,
     how: 'Como é medido',
     howCopilot: 'GitHub Copilot: os créditos de IA que o próprio Copilot informa em cada resposta (1 crédito = US$ 0,01). No plano Free nada é cobrado.',

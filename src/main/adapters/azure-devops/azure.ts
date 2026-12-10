@@ -587,11 +587,26 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
 
     async comments(org, project, id) {
       const at = base(org);
-      const { data } = await http.json<{ comments?: Array<{ id?: number; text?: string }> }>(
+      type Comment = { id?: number; text?: string; createdBy?: { id?: string; displayName?: string }; createdDate?: string };
+      const { data } = await http.json<{ comments?: Comment[] }>(
         `${at}/${encodeURIComponent(project)}/_apis/wit/workItems/${id}/comments?$top=20&order=desc&${COMMENTS_API}`,
         { auth: await auth() },
       );
-      return (data.comments ?? []).flatMap((comment) => (typeof comment.id === 'number' ? [{ id: comment.id, text: text(comment.text) }] : []));
+      // Quem está conectado: para os agentes não lerem como recado o que a própria pessoa escreveu.
+      const me = await connectionData(org).then((found) => found.authenticatedUser?.id, () => undefined);
+      return (data.comments ?? []).flatMap((comment) =>
+        typeof comment.id === 'number'
+          ? [
+              {
+                id: comment.id,
+                text: text(comment.text),
+                ...(comment.createdBy?.displayName ? { by: comment.createdBy.displayName } : {}),
+                ...(comment.createdDate ? { at: comment.createdDate } : {}),
+                ...(me && comment.createdBy?.id === me ? { mine: true } : {}),
+              },
+            ]
+          : [],
+      );
     },
 
     async createPullRequest(org, project, repository, input) {
@@ -620,6 +635,8 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
           title: input.title,
           description: input.description.slice(0, 4000),
           ...workItemRefsOf(input),
+          // Um rascunho não pede revisão a ninguém até a pessoa publicar.
+          ...(input.draft ? { isDraft: true } : {}),
           // Revisores sugeridos entram como opcionais: as regras do repositório continuam decidindo quem é obrigatório.
           ...(input.reviewers?.length ? { reviewers: input.reviewers.map((id) => ({ id, isRequired: false })) } : {}),
         },
@@ -767,6 +784,46 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       });
       await http.json(`${at}/${input.threadId}?${API}`, { auth: await auth(), method: 'PATCH', body: { status: input.status }, repeat: 'change' });
       return input.threadId;
+    },
+
+    async pullRequestThreads(org, project, repository, pullRequestId) {
+      const me = (await connectionData(org)).authenticatedUser?.id;
+      type Thread = {
+        id?: number;
+        status?: string;
+        isDeleted?: boolean;
+        threadContext?: { filePath?: string; rightFileStart?: { line?: number } } | null;
+        comments?: Array<{ id?: number; content?: string; commentType?: string; isDeleted?: boolean; publishedDate?: string; author?: { id?: string; displayName?: string } }>;
+      };
+      const { data } = await http.json<{ value?: Thread[] }>(`${pullRequestsAt(org, project, repository)}/${pullRequestId}/threads?${API}`, { auth: await auth() });
+      return (data.value ?? []).flatMap((thread) => {
+        if (typeof thread.id !== 'number' || thread.isDeleted) return [];
+        const comments = (thread.comments ?? []).flatMap((comment) =>
+          typeof comment.id === 'number' && !comment.isDeleted
+            ? [
+                {
+                  id: comment.id,
+                  by: comment.author?.displayName ?? '',
+                  text: (comment.content ?? '').slice(0, 4000),
+                  at: comment.publishedDate ?? '',
+                  mine: Boolean(me) && comment.author?.id === me,
+                  // As mensagens do próprio Azure (votos, atualizações) não são de ninguém.
+                  system: comment.commentType === 'system',
+                },
+              ]
+            : [],
+        );
+        if (comments.length === 0) return [];
+        return [
+          {
+            id: thread.id,
+            status: thread.status ?? 'unknown',
+            ...(thread.threadContext?.filePath ? { path: thread.threadContext.filePath.replace(/^\//, '') } : {}),
+            ...(thread.threadContext?.rightFileStart?.line ? { line: thread.threadContext.rightFileStart.line } : {}),
+            comments,
+          },
+        ];
+      });
     },
 
     async branches(org, project, repository) {

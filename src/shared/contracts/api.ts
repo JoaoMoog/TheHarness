@@ -342,6 +342,18 @@ export interface HarnessApi {
   seenNews(): Promise<void>;
   /** "Entendi": a pessoa viu o que mudou no card da tarefa. */
   seenCardChange(taskId: string): Promise<void>;
+  /* Os agentes automáticos (`domain/ai/autopilot`). */
+
+  /**
+   * Um recado do card lido pela IA: `apply` põe na tarefa (critérios novos ou
+   * uma pendência), `reply` escreve a resposta no card (o rascunho da IA, ou
+   * `text`), `dismiss` deixa de lado.
+   */
+  cardMessageAction(taskId: string, messageId: number, action: 'apply' | 'reply' | 'dismiss', text?: string): Promise<void>;
+  /** "Usar a resolução da IA": o conflito com a dev que a IA resolveu entra na branch da tarefa, só neste computador. */
+  useBranchResolution(taskId: string, repositoryId: string): Promise<void>;
+  /** "Enviar ajustes e respostas": os ajustes que a IA fez para a revisão vão para o pull request, e cada conversa é respondida. */
+  sendReviewReplies(taskId: string): Promise<void>;
   /** Para o agente que está trabalhando na tarefa. */
   stopAgentWork(taskId: string, work: 'reproduction' | 'fix' | 'testPlan'): Promise<void>;
   /** O que a pessoa diz sobre um achado. Uma correção ou uma resposta vira nota; `null` volta atrás. */
