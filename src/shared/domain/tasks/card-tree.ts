@@ -182,3 +182,25 @@ export function taskTree<T extends Task>(tasks: readonly T[], fits: (task: T) =>
 
 /** As pontas da árvore, na ordem em que aparecem: o que dá para fazer agora, sem esperar ninguém. */
 export const leavesOf = <T extends Task>(rows: readonly TreeRow<T>[]): T[] => rows.flatMap((row) => (row.task && row.inside === 0 ? [row.task] : []));
+
+/** As linhas que têm algo dentro: as que dá para recolher e expandir. */
+export const groupKeys = <T extends Task>(rows: readonly TreeRow<T>[]): string[] => rows.flatMap((row) => (row.inside > 0 ? [row.key] : []));
+
+/**
+ * As linhas que aparecem com alguns grupos recolhidos: tudo o que está dentro
+ * de uma linha recolhida some (em qualquer nível), e a linha em si continua lá.
+ * Uma chave que não existe mais na árvore não esconde nada.
+ */
+export function visibleRows<T extends Task>(rows: readonly TreeRow<T>[], collapsed: ReadonlySet<string>): TreeRow<T>[] {
+  const shown: TreeRow<T>[] = [];
+  let hiddenBelow: number | undefined;
+  for (const row of rows) {
+    if (hiddenBelow !== undefined) {
+      if (row.depth > hiddenBelow) continue;
+      hiddenBelow = undefined;
+    }
+    shown.push(row);
+    if (row.inside > 0 && collapsed.has(row.key)) hiddenBelow = row.depth;
+  }
+  return shown;
+}

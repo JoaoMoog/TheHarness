@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
-import { containerCardIds, frontsOf, isUnder, leavesOf, levelOf, taskTree, workTasks } from '@shared/domain/tasks/card-tree';
+import { containerCardIds, frontsOf, groupKeys, isUnder, leavesOf, levelOf, taskTree, visibleRows, workTasks } from '@shared/domain/tasks/card-tree';
 import { pathsOf } from '@shared/domain/tasks/cards';
 import type { AzureCard } from '@shared/domain/tasks/cards';
 import { applyCards } from '@shared/domain/tasks/cards-state';
@@ -162,5 +162,35 @@ describe('Minhas tarefas em árvore', () => {
     expect(rows.map(line)).toEqual(['[Initiative Pagamentos instantâneos 2027] (1)', '  #4521 ‹PIX empresarial › Limites e segurança do PIX›']);
     expect(taskTree(open, () => false)).toEqual([]);
   });
-});
 
+  it('recolher uma linha esconde tudo o que está dentro dela, em qualquer nível, e deixa a linha', () => {
+    const rows = taskTree(open);
+    const pix = (list: typeof rows): string[] => list.slice(list.findIndex((row) => row.card?.id === 3001)).slice(0, 4).map(line);
+    // Recolher o card da pessoa que agrupa (a Feature dos boletos) esconde só as histórias dele.
+    const boletos = rows.find((row) => row.task?.cardId === 3260)!;
+    const without = visibleRows(rows, new Set([boletos.key]));
+    expect(without).toHaveLength(rows.length - boletos.inside);
+    expect(pix(without)).toEqual([
+      '[Initiative Pagamentos instantâneos 2027] (4)',
+      '  [Feature Limites e segurança do PIX] (2) ‹PIX empresarial›',
+      '    #4521',
+      '    #4533',
+    ]);
+    expect(without.map(line)).toContain('  #3260 (2) ‹Cobrança registrada›');
+    expect(without.map(line)).not.toContain('    #4498');
+    // Recolher a Iniciativa esconde os netos também; o grupo seguinte volta a aparecer.
+    const initiative = rows.find((row) => row.card?.id === 3001)!;
+    const closed = visibleRows(rows, new Set([initiative.key]));
+    expect(closed[closed.indexOf(initiative) + 1]?.depth ?? 0).toBe(0);
+    // Nada recolhido (ou uma chave que não existe mais): a árvore inteira.
+    expect(visibleRows(rows, new Set(['c999999']))).toEqual(rows);
+  });
+
+  it('só as linhas com algo dentro dá para recolher', () => {
+    const rows = taskTree(open);
+    const groups = groupKeys(rows);
+    expect(groups.length).toBeGreaterThan(0);
+    expect(rows.filter((row) => groups.includes(row.key)).every((row) => row.inside > 0)).toBe(true);
+    expect(visibleRows(rows, new Set(groups)).every((row) => row.depth === 0)).toBe(true);
+  });
+});
