@@ -16,6 +16,7 @@ import { meaningFor } from '../brain/meaning';
 import { ConnectError, isAbort } from '../ports';
 import type { OrganizeAnswer, Services } from '../ports';
 import { aiOf } from '../ai/ai';
+import { cardTypeNames } from './card-types';
 
 /**
  * Automático: o que chega vira tarefa sem nenhum clique. Um pedido é lido pela
@@ -100,9 +101,11 @@ export function autoActions(host: AutoHost): AutoActions {
     const ai = aiOf(services, snapshot);
     if (!ai || !aiReady(snapshot) || (automatic && !canAfford(snapshot, ORGANIZE_CREDITS, now()))) return { organized: null, credits: 0 };
     let answered: OrganizeAnswer;
+    let cardTypes: string[] = [];
     try {
       const meaning = await meaningFor(snapshot, services, organizeTextOf(item));
-      answered = await ai.service.organize(organizeInputOf(snapshot, item, now(), meaning), AbortSignal.any([signal, AbortSignal.timeout(ORGANIZE_TIMEOUT_MS)]));
+      cardTypes = await cardTypeNames(snapshot, services);
+      answered = await ai.service.organize(organizeInputOf(snapshot, item, now(), meaning, { cardTypes }), AbortSignal.any([signal, AbortSignal.timeout(ORGANIZE_TIMEOUT_MS)]));
     } catch (error) {
       if (signal.aborted || isAbort(error)) return { organized: null, credits: 0 };
       if (error instanceof ConnectError && CONNECTION_PROBLEMS.has(error.kind)) {
@@ -123,7 +126,7 @@ export function autoActions(host: AutoHost): AutoActions {
     }
     const latest = read();
     const still = latest.inbox.find((candidate) => candidate.id === item.id) ?? item;
-    return { organized: readOrganizeAnswer(answered.answer, latest, still, now()), credits: answered.credits };
+    return { organized: readOrganizeAnswer(answered.answer, latest, still, now(), cardTypes), credits: answered.credits };
   }
 
   /** Soma o que custou ler um pedido: ao mês, e ao dia quando foi o Automático. */

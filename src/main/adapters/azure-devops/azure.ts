@@ -1,6 +1,6 @@
 import type { AzureProject, CardAncestor, CardCategory, ReviewRequest } from '@shared/domain/model';
 import { CardChangedError, CardRefusedError, ConnectError, isAbort } from '@shared/application/ports';
-import type { AzureCard, AzureDiscovery, AzurePipeline, AzureRepository, AzureService, AzureSignIn, CardNow, CardState, CardTarget, StepReporter } from '@shared/application/ports';
+import type { AzureCard, AzureDiscovery, AzurePipeline, AzureRepository, AzureService, AzureSignIn, CardNow, CardState, CardTarget, CardTypeInfo, StepReporter } from '@shared/application/ports';
 import { runStateOf, stagesInYaml } from '@shared/domain/delivery/pipeline';
 import { SCHEDULER_NAME, SCHEDULER_PATH, SCHEDULER_VERSION_LINE, SCHEDULER_YAML } from '@shared/domain/delivery/scheduler-yaml';
 import { LOG_TAIL_LINES, logTail } from '@shared/domain/delivery/build-failure';
@@ -260,6 +260,8 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
 
   /** Para onde vão os cards novos de cada time: lido uma vez. */
   const targets = new Map<string, Promise<CardTarget>>();
+  /** Os tipos de card de cada projeto: o processo quase nunca muda, lido uma vez. */
+  const types = new Map<string, Promise<CardTypeInfo[]>>();
 
   /** Os cards da própria pessoa num projeto que batem com uma consulta: só os números. */
   async function idsOf(at: string, project: string, query: string, authorization: string, signal?: AbortSignal): Promise<number[]> {
@@ -497,6 +499,37 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
         targets.set(key, target);
       }
       return target;
+    },
+
+    cardTypes(org, project) {
+      const key = [base(org), project].join('\n');
+      let found = types.get(key);
+      if (!found) {
+        found = (async (): Promise<CardTypeInfo[]> => {
+          const at = `${base(org)}/${encodeURIComponent(project)}`;
+          const authorization = await auth();
+          type Kind = { name?: string; isDisabled?: boolean; fields?: Array<{ referenceName?: string }> };
+          type Category = { referenceName?: string; workItemTypes?: Array<{ name?: string }> };
+          const [kinds, categories] = await Promise.all([
+            http.json<{ value?: Kind[] }>(`${at}/_apis/wit/workitemtypes?${API}`, { auth: authorization }),
+            http.json<{ value?: Category[] }>(`${at}/_apis/wit/workitemtypecategories?${API}`, { auth: authorization }),
+          ]);
+          // Os tipos escondidos (Test Case, Code Review...) não são criados à mão no board.
+          const hidden = new Set(
+            (categories.data.value ?? [])
+              .filter((category) => category.referenceName === 'Microsoft.HiddenCategory')
+              .flatMap((category) => (category.workItemTypes ?? []).map((kind) => kind.name ?? '')),
+          );
+          return (kinds.data.value ?? []).flatMap((kind) =>
+            kind.name && !kind.isDisabled && !hidden.has(kind.name)
+              ? [{ name: kind.name, fields: (kind.fields ?? []).flatMap((field) => (field.referenceName ? [field.referenceName] : [])) }]
+              : [],
+          );
+        })();
+        found.catch(() => types.delete(key));
+        types.set(key, found);
+      }
+      return found;
     },
 
     async createCard(org, project, type, fields, options = {}) {

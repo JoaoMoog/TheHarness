@@ -428,6 +428,11 @@ export interface MaestroApi {
 
   /** Lê agora as reuniões da pessoa no calendário do Microsoft 365. O calendário só é lido. */
   refreshMeetings(): Promise<void>;
+
+  /* Teams. */
+
+  /** Lê agora as mensagens novas das conversas do Teams; o agente do Teams decide o que é pedido. O Teams só é lido. */
+  refreshTeams(): Promise<void>;
   /** A pessoa viu um card que acabou de chegar. */
   seenCard(taskId: string): Promise<void>;
   /** Como o card da tarefa vai ficar no Azure, mostrado na tarefa antes de ser criado. */

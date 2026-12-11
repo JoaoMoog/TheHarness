@@ -277,12 +277,16 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
   /* -------------------------------------------- calendário do Microsoft 365 */
 
   /** A conexão precisa da pessoa de novo: um login que venceu, uma permissão que a TI tirou. */
-  const calendarProblem = (error: unknown): boolean => error instanceof ConnectError && error.kind.startsWith('m365-');
+  const calendarProblem = (error: unknown): boolean => error instanceof ConnectError && (error.kind.startsWith('m365-') || error.kind.startsWith('teams-'));
 
-  async function connectCalendar(input?: ConnectInput): Promise<void> {
-    const calendar = need(services.calendar, 'connect');
+  /**
+   * O calendário e o Teams entram do mesmo jeito: o login da Microsoft no
+   * aplicativo do Entra ID (M365_CLIENT_ID). Cada um guarda o próprio login.
+   */
+  async function connectCalendar(input?: ConnectInput, id: 'calendar' | 'teams' = 'calendar'): Promise<void> {
+    const calendar = need(id === 'teams' ? services.teams : services.calendar, 'connect');
     const missing = (): void =>
-      write(connected.patchConnection(read(), 'calendar', { status: 'attention', detail: '', problem: { kind: 'm365-app-id-missing' } }));
+      write(connected.patchConnection(read(), id, { status: 'attention', detail: '', problem: { kind: 'm365-app-id-missing' } }));
     if (input?.clientId !== undefined) {
       const checked = checkVariable('M365_CLIENT_ID', input.clientId);
       if ('problem' in checked) return missing();
@@ -290,26 +294,28 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     }
     if (!variableValue(read().variables, 'M365_CLIENT_ID')) return missing();
 
-    const signal = begin('calendar');
-    write(connected.patchConnection(read(), 'calendar', { status: 'connecting', step: { kind: 'starting' }, detail: '' }));
+    const signal = begin(id);
+    write(connected.patchConnection(read(), id, { status: 'connecting', step: { kind: 'starting' }, detail: '' }));
     try {
-      const signedIn = await calendar.signIn({ step: stepper('calendar', signal), signal, deviceCode: input?.deviceCode });
+      const signedIn = await calendar.signIn({ step: stepper(id, signal), signal, deviceCode: input?.deviceCode });
       if (signal.aborted) return;
       write(
-        connected.patchConnection(read(), 'calendar', {
+        connected.patchConnection(read(), id, {
           status: 'connected',
           account: signedIn.account,
           method: signedIn.method,
           detail: '',
           checkedAt: host.context().now,
+          // Teams: um login novo começa a ler de agora (menos uma hora), não de onde o anterior parou.
+          ...(id === 'teams' ? { messagesReadAt: undefined } : {}),
         }),
       );
-      await refreshMeetings();
+      if (id === 'calendar') await refreshMeetings();
     } catch (error) {
       if (signal.aborted || isAbort(error)) return;
-      write(connected.patchConnection(read(), 'calendar', { status: 'attention', detail: '', problem: problemOf(error) }));
+      write(connected.patchConnection(read(), id, { status: 'attention', detail: '', problem: problemOf(error) }));
     } finally {
-      if (connecting.get('calendar')?.signal === signal) connecting.delete('calendar');
+      if (connecting.get(id)?.signal === signal) connecting.delete(id);
     }
   }
 
@@ -606,6 +612,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     async connect(id, input) {
       if (id === 'azure') await connectAzure(input);
       else if (id === 'calendar') await connectCalendar(input);
+      else if (id === 'teams') await connectCalendar(input, 'teams');
       else await connectAi(id, input);
     },
 
@@ -614,7 +621,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       under?.abort();
       connecting.delete(id);
       if (id === 'azure') found = null;
-      const service = id === 'azure' ? services.azure : id === 'calendar' ? services.calendar : serviceOf(services, id);
+      const service = id === 'azure' ? services.azure : id === 'calendar' ? services.calendar : id === 'teams' ? services.teams : serviceOf(services, id);
       await service?.signOut().catch(() => undefined);
       write(connected.patchConnection(read(), id, { status: 'disconnected', detail: '' }));
       // Sem o calendário, as reuniões dele não ficam guardadas, nem na memória.
@@ -629,6 +636,11 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
           await need(services.azure, 'testConnection').check(org);
           const current = connected.connectionOf(read(), 'azure');
           write(connected.patchConnection(read(), 'azure', { ...current, status: 'connected', checkedAt: host.context().now }));
+        } else if (id === 'teams') {
+          // Uma leitura curta, de agora: prova que o login e a permissão funcionam, sem trazer nada.
+          await need(services.teams, 'testConnection').messagesSince({ since: host.context().now });
+          const current = connected.connectionOf(read(), 'teams');
+          write(connected.patchConnection(read(), 'teams', { ...current, status: 'connected', checkedAt: host.context().now }));
         } else if (id === 'calendar') {
           await readMeetings();
           const current = connected.connectionOf(read(), 'calendar');

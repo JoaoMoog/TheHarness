@@ -891,7 +891,10 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
         source: 'teams',
         receivedAt: minutesAgo(now, 40),
         systemId: PORTAL,
+        chat: { name: 'Marina Duarte', url: 'https://teams.microsoft.com/l/chat/19%3Amarina/0' },
         suggestion: {
+          cardType: 'Bug',
+          effort: 'quick',
           title: 'Relatório mensal de pagamentos não mostra os estornos',
           summary:
             'O relatório de pagamentos do mês deixa os estornos de fora. O financeiro precisa deles para fechar o mês.',
@@ -1064,7 +1067,7 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
       },
       { id: 'calendar', status: 'connected', account: 'voce@empresa.com.br', method: 'm365', detail: '', checkedAt: minutesAgo(now, 50) },
       { id: 'folders', status: 'connected', detail: 'D:\\projetos', checkedAt: minutesAgo(now, 50) },
-      { id: 'teams', status: 'manual', detail: '' },
+      { id: 'teams', status: 'disconnected', detail: '' },
     ],
     azureProjects: [
       { name: 'Gestão de Demandas', boards: ['Pagamentos', 'Approver', 'Plataforma'], repositories: [], pipelines: [] },

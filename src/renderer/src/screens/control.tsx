@@ -41,6 +41,7 @@ import { RecognizedNote, useCapture } from '@/components/capture';
 import { Button, Code, Panel, cx } from '@/components/kit';
 import { Kbd } from '@/components/ui/kbd';
 import { ConcludeButton, useNow } from '@/components/now';
+import { FromTeams, TaskKind } from '@/components/task-kind';
 import { useApp, useStartTask } from '@/lib/app';
 import { hrefFor, navigate } from '@/lib/router';
 import { t } from '@/textos';
@@ -463,10 +464,13 @@ function TaskRow({ task }: { task: Task }): ReactNode {
     <li className="flex items-center gap-3 px-4 py-2.5">
       <span aria-hidden className={cx('size-2 shrink-0 rounded-full', days !== undefined && days <= 1 ? 'bg-destructive' : task.stage === 'doing' ? 'bg-kind-card' : 'bg-border-strong')} />
       <span className="min-w-0 flex-1">
-        <a href={hrefFor(taskRoute(task))} className="block truncate text-sm font-medium hover:underline">
-          {task.cardId === undefined ? '' : `#${task.cardId} `}
-          {task.title}
-        </a>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <a href={hrefFor(taskRoute(task))} className="block truncate text-sm font-medium hover:underline">
+            {task.cardId === undefined ? '' : `#${task.cardId} `}
+            {task.title}
+          </a>
+          <TaskKind cardType={task.cardId === undefined ? task.cardType : undefined} effort={task.effort} />
+        </span>
         <span className="block truncate text-caption text-muted-foreground">{nextDetail(task, now)}</span>
       </span>
       <Button size="sm" onClick={action.run} aria-label={`${action.label}: ${task.title}`}>
@@ -482,8 +486,14 @@ function LooseRequest({ item }: { item: InboxItem }): ReactNode {
     <li className="flex items-center gap-3 px-4 py-2.5">
       <span aria-hidden className="size-2 shrink-0 rounded-full bg-kind-request" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">{item.suggestion?.title ?? item.text}</span>
-        <span className="block truncate text-caption text-muted-foreground">{[item.from, timeAgo(item.receivedAt, now)].filter(Boolean).join(' · ')}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="block truncate text-sm font-medium">{item.suggestion?.title ?? item.text}</span>
+          <TaskKind cardType={item.suggestion?.cardType} effort={item.suggestion?.effort} />
+        </span>
+        <span className="flex min-w-0 items-center gap-1.5 truncate text-caption text-muted-foreground">
+          {item.chat ? <FromTeams chat={item.chat} /> : null}
+          <span className="truncate">{[item.chat ? undefined : item.from, timeAgo(item.receivedAt, now)].filter(Boolean).join(' · ')}</span>
+        </span>
       </span>
       <Button
         size="sm"
@@ -500,18 +510,29 @@ function LooseRequest({ item }: { item: InboxItem }): ReactNode {
   );
 }
 
+/** Rápidas, demoradas ou todas: o tamanho que a IA deu a cada pedido. */
+type EffortFilter = 'all' | 'quick' | 'long';
+const EFFORT_FILTERS: readonly EffortFilter[] = ['all', 'quick', 'long'];
+
 function MyTasks(): ReactNode {
   const { snapshot, systemId, api } = useApp();
   const { task } = useNow();
   const id = useId();
+  const [effort, setEffort] = useState<EffortFilter>('all');
+  const fits = (said: Task['effort']): boolean => effort === 'all' || said === effort;
   const others = useMemo(
     () =>
       openTasks(snapshot, systemId)
         .filter((each) => each.id !== task?.id)
         .sort((a, b) => a.priority - b.priority || (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999')),
     [snapshot, systemId, task?.id],
-  );
-  const loose = snapshot.inbox.filter((item) => item.auto?.step !== 'organizing' && (systemId === null || item.systemId === undefined || item.systemId === systemId)).slice(0, 4);
+  ).filter((each) => fits(each.effort));
+  const loose = snapshot.inbox
+    .filter((item) => item.auto?.step !== 'organizing' && (systemId === null || item.systemId === undefined || item.systemId === systemId))
+    .filter((item) => fits(item.suggestion?.effort))
+    .slice(0, 4);
+  // O filtro só aparece quando a IA já deu tamanho a alguma coisa.
+  const sized = snapshot.tasks.some((each) => each.effort) || snapshot.inbox.some((item) => item.suggestion?.effort);
   return (
     <Panel aria-labelledby={id} className="gap-0 py-0">
       <RoomHeader id={id} title={c.tasks.title} hint={snapshot.settings.automatic ? c.tasks.organized : undefined} />
@@ -530,6 +551,24 @@ function MyTasks(): ReactNode {
             ) : null}
           </div>
         )}
+        {sized ? (
+          <div role="group" aria-label={t.teamsKind.filterLabel} className="flex gap-1">
+            {EFFORT_FILTERS.map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={effort === option}
+                onClick={() => setEffort(option)}
+                className={cx(
+                  'rounded-md border px-2 py-0.5 text-caption',
+                  effort === option ? 'border-primary bg-accent text-foreground' : 'border-border text-muted-foreground hover:border-border-strong',
+                )}
+              >
+                {t.teamsKind.filter[option]}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
       {others.length === 0 && loose.length === 0 ? (
         <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground">{c.tasks.noOthers}</p>
@@ -957,7 +996,7 @@ function HealthGrid(): ReactNode {
 /* ----------------------------------------------------- para aprovar (IA) */
 
 function approvalKind(item: Approval): Kind {
-  return item.kind === 'request' ? 'request' : item.kind === 'release-plan' ? 'release' : item.kind === 'fix' ? 'agent' : item.kind === 'pr-replies' ? 'pr' : 'card';
+  return item.kind === 'request' ? 'request' : item.kind === 'teams-card' ? 'card' : item.kind === 'release-plan' ? 'release' : item.kind === 'fix' ? 'agent' : item.kind === 'pr-replies' ? 'pr' : 'card';
 }
 
 function Approvals(): ReactNode {
@@ -991,6 +1030,13 @@ function Approvals(): ReactNode {
             setPicked(item.inboxId);
             return api.makeTask(item.inboxId);
           },
+        };
+      case 'teams-card':
+        return {
+          title: a.teamsCard(item.task.cardType),
+          detail: a.teamsCardDetail(item.task.title, item.task.requestedBy),
+          action: a.createCard,
+          run: () => api.createCard(item.task.id),
         };
       case 'release-plan':
         return {

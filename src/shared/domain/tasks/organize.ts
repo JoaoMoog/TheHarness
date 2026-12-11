@@ -1,5 +1,5 @@
 import type { Snapshot } from '../snapshot';
-import type { InboxItem, TaskDraft } from '../model';
+import type { InboxItem, TaskDraft, TaskEffort } from '../model';
 import type { RememberIdea } from '../brain/brain-judge';
 import type { SentNote } from '../brain/brain-search';
 import { t } from '../../presentation/textos';
@@ -53,7 +53,13 @@ export function organizeTextOf(item: InboxItem): string {
  * Tudo o que se diz à IA sobre um pedido. `meaning` diz o quanto cada nota se
  * parece com o pedido, quando a busca da IA local está ligada.
  */
-export function organizeInputOf(snapshot: Snapshot, item: InboxItem, now: Date, meaning?: ReadonlyMap<string, number>): OrganizeInput {
+export function organizeInputOf(
+  snapshot: Snapshot,
+  item: InboxItem,
+  now: Date,
+  meaning?: ReadonlyMap<string, number>,
+  extra: { cardTypes?: readonly string[]; model?: string } = {},
+): OrganizeInput {
   // Quem pediu também conta: o que a pessoa ensinou sobre quem pediu (quem cuida do quê) vai junto.
   const notes = pickNotes(snapshot.brain, { systemId: item.systemId, repositoryIds: [], text: organizeTextOf(item), ...(meaning ? { meaning } : {}) });
   return {
@@ -68,7 +74,8 @@ export function organizeInputOf(snapshot: Snapshot, item: InboxItem, now: Date, 
     notes: notes.map((note) => ({ id: note.id, text: note.text, label: noteLabel(note) })),
     // Fatos da mensagem de outra pessoa só são guardados quando a pessoa permite.
     remember: snapshot.settings.learnAlone && snapshot.settings.learnFromMessages,
-    model: modelFor(snapshot),
+    cardTypes: [...(extra.cardTypes ?? [])],
+    model: extra.model ?? modelFor(snapshot),
   };
 }
 
@@ -93,7 +100,7 @@ function believableDay(value: unknown, now: Date): string | undefined {
  * sistema que ela inventou não é aceito; o que falta vem das regras. `null`
  * quando a resposta não pode ser lida de jeito nenhum.
  */
-export function readOrganizeAnswer(raw: unknown, snapshot: Snapshot, item: InboxItem, now: Date): Organized | null {
+export function readOrganizeAnswer(raw: unknown, snapshot: Snapshot, item: InboxItem, now: Date, cardTypes: readonly string[] = []): Organized | null {
   const answer = typeof raw === 'string' ? jsonIn(raw) : raw;
   if (!isRecord(answer)) return null;
   const kind = answer['kind'];
@@ -118,6 +125,10 @@ export function readOrganizeAnswer(raw: unknown, snapshot: Snapshot, item: Inbox
         .slice(0, MAX_ACCEPTANCE)
     : [];
   const requestedBy = clean(answer['requestedBy'], MAX_NAME, { oneLine: true }) || item.from;
+  // Só um tipo que o processo do projeto tem; um inventado fica de fora, e o card sai com o tipo padrão do time.
+  const typeSaid = typeof answer['cardType'] === 'string' ? answer['cardType'].trim().toLowerCase() : '';
+  const cardType = typeSaid ? cardTypes.find((type) => type.toLowerCase() === typeSaid) : undefined;
+  const effort: TaskEffort | undefined = answer['effort'] === 'quick' || answer['effort'] === 'long' ? answer['effort'] : undefined;
   return compact({
     kind: 'new' as const,
     draft: compact({
@@ -128,6 +139,8 @@ export function readOrganizeAnswer(raw: unknown, snapshot: Snapshot, item: Inbox
       priority: priority === 1 || priority === 2 || priority === 3 ? priority : rules.priority,
       // Não ter prazo também é resposta; só um prazo inaceitável é trocado pelo que as regras acham.
       dueOn: answer['dueOn'] === null || answer['dueOn'] === undefined ? undefined : (believableDay(answer['dueOn'], now) ?? rules.dueOn),
+      cardType,
+      effort,
     }),
     requestedBy,
     remember: remember.length > 0 ? remember : undefined,
@@ -183,6 +196,11 @@ export interface OrganizeInput {
   notes: SentNote[];
   /** Pede os fatos de trabalho que a mensagem traz e que vale lembrar, quando a pessoa permite. */
   remember: boolean;
+  /**
+   * Os tipos de card que o processo dos projetos tem ("Bug", "User Story",
+   * "Epic"...), como o Azure DevOps os chama. Vazio: a IA não escolhe tipo.
+   */
+  cardTypes?: string[];
   /** "auto" deixa o serviço escolher. */
   model: string;
 }

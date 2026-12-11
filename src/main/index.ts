@@ -7,6 +7,7 @@ import { tasksCheckedOut } from '@shared/domain/delivery/branches';
 import { freeMinutes } from '@shared/domain/calendar/calendar';
 import { t } from '@shared/presentation/textos';
 import { followMeetings, keepMeetingsFresh, whenAtTheComputer } from './jobs/calendar';
+import { keepTeamsFresh } from './jobs/teams';
 import { keepCardsFresh } from './jobs/cards';
 import { closeNotice, followAutomatic, quietNotices, showFocus } from './platform/notice';
 import { data, dataKept, openData, sayProblem, wireData } from './app/data';
@@ -489,6 +490,8 @@ if (!app.requestSingleInstanceLock()) {
       });
       // As reuniões da pessoa, a cada dez minutos, depois que o calendário é conectado.
       keepMeetingsFresh();
+      // As conversas do Teams, a cada minuto, depois que ele é conectado: o agente do Teams lê o que chegou.
+      keepTeamsFresh();
       // O jardineiro do Cérebro, enquanto o computador descansa: no máximo uma vez por hora.
       tendWhenIdle();
       // As duas coisas mais feitas, a um clique com o botão direito na barra de tarefas.

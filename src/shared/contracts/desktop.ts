@@ -104,6 +104,7 @@ const LISTED_METHODS = [
   'cancelTranscription',
   'refreshCards',
   'refreshMeetings',
+  'refreshTeams',
   'seenCard',
   'previewCard',
   'createCard',

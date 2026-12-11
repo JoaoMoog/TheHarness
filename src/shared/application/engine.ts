@@ -12,6 +12,7 @@ import * as change from '../domain/tasks/transitions';
 import { conversationActions } from './checkin/conversation';
 import type { ChangeContext, Changed } from '../domain/tasks/transitions';
 import { autoActions } from './tasks/auto';
+import { teamsActions } from './tasks/teams';
 import { createMemoryBrainStore } from './brain/brain-store';
 import { studyActions } from './brain/study';
 import type { BrainLoaded, BrainStore } from './brain/brain-store';
@@ -156,6 +157,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     ...(services.ai ? (['copilot'] as const) : []),
     ...(services.bedrock ? (['bedrock'] as const) : []),
     ...(services.calendar ? (['calendar'] as const) : []),
+    ...(services.teams ? (['teams'] as const) : []),
     ...(services.repos ? (['folders'] as const) : []),
   ]);
   const fail = (error: unknown): void => options.onSaveFailed?.(error);
@@ -339,6 +341,15 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     arrived: (taskIds) => automatic.cardsArrived(taskIds),
     kept: () => saving,
   });
+  // O agente do Teams: as mensagens novas viram pedidos (e tarefas, com o Automático) sozinhas.
+  const teams = teamsActions({
+    read: () => snapshot,
+    write: update,
+    context,
+    services,
+    received: (inboxId) => automatic.received(inboxId),
+    createCard: (taskId) => cards.createCard(taskId),
+  });
   // A IA local: os arquivos dela e o "Testar". O que está no computador é lido logo depois
   // de o motor ser entregue: um arquivo apontado em Administração é lido pelo motor.
   const localAi = localAiActions({ read: () => snapshot, write: update, services });
@@ -469,6 +480,12 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     },
 
     ...connected,
+    async connect(id, input) {
+      await connected.connect(id, input);
+      // Teams conectado: a primeira leitura vem na hora, sem esperar o próximo minuto.
+      if (id === 'teams') void teams.refreshTeams().catch(() => undefined);
+    },
+    refreshTeams: teams.refreshTeams,
     validateWithAi: agents.validateWithAi,
     startFix: agents.startFix,
     writeTestPlan: agents.writeTestPlan,
@@ -502,6 +519,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       study.dispose();
       stopWatching?.();
       automatic.dispose();
+      teams.dispose();
       autopilot.dispose();
       connected.dispose();
       agents.dispose();

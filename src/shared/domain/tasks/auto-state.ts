@@ -102,6 +102,8 @@ export function createTaskFromRequest(
     acceptance: draft.acceptance,
     priority: draft.priority ?? 2,
     dueOn: draft.dueOn,
+    ...(draft.cardType ? { cardType: draft.cardType } : {}),
+    ...(draft.effort ? { effort: draft.effort } : {}),
     stage: 'todo',
     lastActivityAt: context.now,
     repositories: [],
@@ -145,6 +147,7 @@ export function returnTaskToInbox(snapshot: Snapshot, taskId: string): Changed<I
     systemId: request.systemId,
     images: request.images,
     messageIds: request.messageIds,
+    ...(request.chat ? { chat: request.chat } : {}),
     suggestion: {
       title: task.title,
       summary: task.summary,
@@ -152,6 +155,8 @@ export function returnTaskToInbox(snapshot: Snapshot, taskId: string): Changed<I
       systemId: task.systemId,
       priority: task.priority,
       dueOn: task.dueOn,
+      ...(task.cardType ? { cardType: task.cardType } : {}),
+      ...(task.effort ? { effort: task.effort } : {}),
     },
   };
   return {

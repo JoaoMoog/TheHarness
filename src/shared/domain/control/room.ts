@@ -301,6 +301,8 @@ export type Approval =
   | { kind: 'card-message'; at: string; task: Task; messageId: number; by: string; summary: string; action: 'apply' | 'reply' }
   /** O roteiro de teste está escrito e ainda não foi anexado ao card. */
   | { kind: 'test-plan'; at: string; task: Task }
+  /** Uma tarefa que chegou pelo Teams e ainda não tem card no board: um clique e ele é criado, com o tipo que a IA escolheu. */
+  | { kind: 'teams-card'; at: string; task: Task }
   /** Um pedido que a IA já escreveu como card: um clique e vira tarefa. */
   | { kind: 'request'; at: string; inboxId: string; from?: string; title: string }
   /** A Subida sugerida: as tarefas aprovadas, numa boa hora. */
@@ -323,6 +325,9 @@ export function forApproval(snapshot: Snapshot, now: Date, systemId: string | nu
       if (action) items.push({ kind: 'card-message', at: message.at, task, messageId: message.id, by: message.by, summary: message.summary, action });
     }
     if (task.testPlan?.status === 'done' && !task.testPlan.attached) items.push({ kind: 'test-plan', at: task.testPlan.finishedAt ?? task.testPlan.startedAt, task });
+    if (task.origin?.request.source === 'teams' && task.cardId === undefined && !task.cardCreation && task.systemId !== undefined && snapshot.features.cardsCreate) {
+      items.push({ kind: 'teams-card', at: task.origin.createdAt, task });
+    }
   }
   for (const item of snapshot.inbox) {
     if (!item.suggestion || item.auto?.step === 'not-a-request' || (item.systemId !== undefined && !shown(item.systemId))) continue;

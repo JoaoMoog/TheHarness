@@ -1413,6 +1413,20 @@ export const t = {
     } satisfies Record<AgentId, string>,
   },
 
+  teamsKind: {
+    effort: { quick: 'Rápida', long: 'Demorada' },
+    fromChat: (name: string) => `Teams · ${name}`,
+    openInTeams: 'Abrir a conversa no Teams',
+    filter: { all: 'Todas', quick: 'Rápidas', long: 'Demoradas' },
+    filterLabel: 'Mostrar tarefas',
+  },
+
+  teamsAgent: {
+    /** O que a última leitura do Teams trouxe, dito no cartão da conexão. */
+    lastRead: (messages: number, requests: number) =>
+      `Última leitura: ${plural(messages, '1 mensagem nova', `${messages} mensagens novas`)}, ${requests === 0 ? 'nenhuma era pedido' : plural(requests, '1 virou pedido', `${requests} viraram pedidos`)}.`,
+  },
+
   connections: {
     title: 'Conexões',
     intro: 'O que o app precisa para trabalhar por você.',
@@ -1514,6 +1528,45 @@ export const t = {
     clientId: 'ID do aplicativo',
     clientIdHint: 'O ID que a TI cadastrou para o Maestro ler o seu calendário (Application ID).',
     calendarReadOnly: 'O app só lê o calendário. O nome das reuniões fica neste computador e não vai para a IA.',
+    teams: {
+      intro:
+        'Com o Teams conectado, as mensagens que chegam nas suas conversas viram pedidos sozinhas: um agente com um modelo básico (barato) lê cada uma e decide se é pedido, de que tipo e se é rápido ou demorado.',
+      clientIdHint: 'O mesmo aplicativo do Entra ID do calendário (Application ID), com a permissão Chat.Read. O passo a passo está logo acima.',
+      readOnly: 'O app só lê as suas conversas (sem canais e sem chat de reunião) e nunca escreve no Teams. Mensagens que não são pedido não ficam guardadas.',
+      how: [
+        'A cada minuto, o app vê o que chegou nas suas conversas.',
+        'O agente do Teams lê e descarta o que não é pedido ("ok", "valeu", conversa).',
+        'Um pedido entra em Minhas tarefas já escrito, com o tipo do card no board (Bug, User Story, Feature...) e se é rápido ou demorado.',
+        'Um ajuste de algo em andamento vira pendência da tarefa.',
+      ],
+      automaticOff: 'O Automático está desligado: os pedidos esperam em "Para aprovar" e viram tarefa com um clique.',
+      cardLabel: 'Quando um pedido do Teams vira tarefa',
+      cardOption: { propor: 'Deixar o card do board para eu aprovar', fazer: 'Criar o card no board sozinho' },
+      cardSaved: 'Pronto. Vale para os próximos pedidos do Teams.',
+    },
+    entraGuide: {
+      title: 'Como cadastrar o aplicativo no Entra ID (uma vez só)',
+      steps: [
+        'No portal do Entra (entra.microsoft.com), abra Aplicativos › Registros de aplicativo › Novo registro. Nome: Maestro. Tipo de conta: só este diretório (ou várias organizações, se outras empresas forem usar).',
+        'Em "URI de redirecionamento", escolha "Cliente público/nativo (celular e área de trabalho)" e escreva http://localhost. Não é site nem SPA: sem segredo de cliente.',
+        'Em Autenticação, ligue "Permitir fluxos de cliente público". É o que deixa usar "Usar um código" quando o navegador não volta para o app.',
+        'Em Permissões de API › Adicionar uma permissão › Microsoft Graph › Permissões delegadas, marque as da lista abaixo. Nenhuma permissão de aplicativo.',
+        'Se a empresa não deixa cada pessoa aprovar sozinha, um administrador clica em "Conceder consentimento do administrador".',
+        'Na Visão geral, copie o "ID do aplicativo (cliente)" e cole no campo abaixo. O ID do diretório (tenant) é opcional, em Ajustes › Administração › AZURE_TENANT_ID.',
+      ],
+      permissionsTitle: 'Permissões delegadas do Microsoft Graph',
+      permissions: [
+        ['User.Read', 'saber quem entrou'],
+        ['offline_access', 'manter o login'],
+        ['Chat.Read', 'ler as suas conversas do Teams'],
+        ['Calendars.ReadBasic', 'ler o calendário'],
+      ] as ReadonlyArray<readonly [string, string]>,
+      personal:
+        'Precisa ser uma conta de trabalho ou escola (Microsoft 365). Contas pessoais (outlook.com, hotmail) não leem conversas do Teams pelo Graph.',
+      copy: 'Copiar o pedido para a TI',
+      forIt:
+        'Podem cadastrar um aplicativo para o Maestro no Microsoft Entra ID? Plataforma "Mobile and desktop applications" com o redirect URI http://localhost, "Allow public client flows" ligado, sem client secret. Permissões delegadas do Microsoft Graph: User.Read, offline_access, Chat.Read e Calendars.ReadBasic, com consentimento de administrador se a política da empresa exigir. Preciso do Application (client) ID e do Directory (tenant) ID.',
+    },
     step: {
       starting: 'Começando…',
       downloading: (percent: number) => `Baixando o motor do Copilot (só na primeira vez)… ${percent}%`,
@@ -1608,6 +1661,10 @@ export const t = {
         'O aplicativo não tem permissão para ler o calendário.',
         'A TI precisa dar essa permissão. A mensagem abaixo diz qual.',
       ],
+      'teams-no-chat': [
+        'O aplicativo não tem permissão para ler as conversas do Teams.',
+        'Falta a permissão Chat.Read no aplicativo do Entra ID. A mensagem abaixo diz o que pedir.',
+      ],
       'm365-login-again': ['O login da Microsoft venceu.', 'Clique em Conectar de novo e entre outra vez.'],
       'm365-login-failed': [
         'O login da Microsoft não terminou.',
@@ -1643,6 +1700,8 @@ export const t = {
         `O login devolveu AADSTS7000218. No cadastro do aplicativo ${app}, em Authentication: adicionar a plataforma "Mobile and desktop applications" com o endereço http://localhost e ligar "Allow public client flows".`,
       'm365-no-calendar': (app: string) =>
         `O aplicativo ${app} (Maestro) entrou, mas sem permissão de calendário. Falta a permissão delegada do Microsoft Graph Calendars.ReadBasic (ou Calendars.Read), com consentimento de administrador.`,
+      'teams-no-chat': (app: string) =>
+        `O aplicativo ${app} (Maestro) entrou, mas sem permissão para ler as conversas do Teams. Falta a permissão delegada do Microsoft Graph Chat.Read, com consentimento de administrador se a política da empresa exigir.`,
     } satisfies Partial<Record<ConnectionProblemKind, (app: string) => string>>,
     forItTitle: 'Mensagem para a TI',
     copyForIt: 'Copiar mensagem para a TI',
@@ -1899,6 +1958,7 @@ export const t = {
       REVISAO_IA: 'Revisão da IA antes de subir',
       BUILD_CORRECAO_IA: 'Build quebrado: a IA corrige',
       RESUMO_IA: 'Novidades resumidas pela IA',
+      MODELO_BASICO: 'Modelo básico (agentes de leitura)',
       AWS_ENTRADA: 'Como entrar na AWS',
       AWS_REGION: 'Região da AWS',
       AWS_PROFILE: 'Perfil da AWS',
@@ -1923,6 +1983,7 @@ export const t = {
       GITHUB_ENTRADA: 'Como entrar no GitHub',
       GITHUB_HOST: 'GitHub da empresa',
       M365_CLIENT_ID: 'ID do aplicativo do Microsoft 365',
+      TEAMS_CARD: 'Pedido do Teams: criar o card',
       IA_LOCAL_MODELO: 'Modelo do jardineiro',
       IA_LOCAL_BUSCA: 'Modelo da busca por sentido',
       IA_LOCAL_VOZ: 'Modelo da voz',
@@ -1944,6 +2005,8 @@ export const t = {
         'Antes de um pull request de subida juntar, a IA lê o que ele muda e comenta no Azure DevOps. "bloquear" segura o pull request quando ela acha um problema sério (você decide se sobe mesmo assim); "avisar" só comenta; "desligada" não revisa.',
       RESUMO_IA:
         'Na tela Hoje, as novidades desde a sua última visita. "ligado" (padrão): a IA resume em duas frases, diz por onde começar e explica o que mudou no texto de um card; só títulos e textos de cards vão para ela, nunca código. "desligado": a lista aparece do mesmo jeito, na ordem do app.',
+      MODELO_BASICO:
+        'O modelo do agente que lê as mensagens do Teams e decide se são pedidos. "basico" (padrão): no Bedrock, o Claude Haiku (o mais barato), na mesma região do modelo principal; no Copilot, "auto". Pode trocar pelo ID de outro modelo.',
       BUILD_CORRECAO_IA:
         'Quando a pipeline de uma tarefa quebra por erro no código ou num teste. "fazer" (padrão): a IA lê o log, corrige numa branch nova, abre o pull request para dev e revisa ele, sem você pedir; você só aprova. "propor": mostra o botão "Corrigir com a IA". "desligada": nem o botão.',
       AWS_ENTRADA:
@@ -1976,7 +2039,9 @@ export const t = {
         '"github" (padrão): a conta do github.com, pessoal ou da empresa com SSO. "ghe": o GitHub da empresa com domínio próprio (ghe.com), no endereço abaixo. "entra": a conta gerenciada pela empresa (EMU), com o login da Microsoft.',
       GITHUB_HOST: 'Só com "ghe": o endereço do GitHub da empresa, como https://empresa.ghe.com.',
       M365_CLIENT_ID:
-        'O ID do aplicativo que a TI cadastrou para o Maestro ler o seu calendário (Application ID). O diretório é o mesmo do Azure (AZURE_TENANT_ID); sem ele, vale a sua conta da empresa.',
+        'O ID do aplicativo cadastrado no Entra ID para o Maestro ler o seu calendário e as suas conversas do Teams (Application ID). O diretório é o mesmo do Azure (AZURE_TENANT_ID); sem ele, vale a sua conta da empresa.',
+      TEAMS_CARD:
+        'Quando uma mensagem do Teams vira tarefa. "propor" (padrão): o card fica em "Para aprovar", com o tipo que a IA escolheu (Bug, User Story, Feature...), e é criado com um clique. "fazer": o app cria o card no board sozinho.',
       IA_LOCAL_MODELO:
         'Só se a TI deixou o modelo numa pasta: o caminho do arquivo .gguf. O app usa o arquivo onde ele está, sem copiar. Sem isto, use "Escolher arquivos" em Ajustes › Geral.',
       IA_LOCAL_BUSCA: 'Como o de cima, para o modelo da busca por sentido.',
