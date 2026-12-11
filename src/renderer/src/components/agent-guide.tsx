@@ -5,6 +5,10 @@ import type { AgentId } from '@shared/domain/model';
 import { GUIDE_MAX, agentGuideOf, baseGuideOf, isCustomGuide, rulesOf, withGuide, DEFAULT_AGENT_GUIDES, DEFAULT_BASE_GUIDE } from '@shared/domain/ai/agent-guides';
 import { Button, CancelButton, Field, Modal, Pill, TextArea, closeDialogThen } from '@/components/kit';
 import { useApp } from '@/lib/app';
+import type { AgentModelChoice } from '@shared/domain/model';
+import { aiTarget } from '@shared/domain/ai/ai-provider';
+import { withAgentModel } from '@shared/domain/ai/agent-models';
+import { AgentModelPicker } from '@/components/agent-model';
 import { t } from '@/textos';
 
 /**
@@ -54,13 +58,18 @@ export function AgentGuideDialog({ agent }: { agent: AgentId | 'base' }): ReactN
   const id = useId();
   const name = base ? '' : t.agents.names[agent];
   const shared = baseGuideOf(settings);
+  const provider = aiTarget(snapshot);
+  const [model, setModel] = useState<AgentModelChoice | null>(base ? null : (settings.agentModels?.[provider]?.[agent] ?? null));
 
   async function save(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     const submitter = event.currentTarget;
     setBusy(true);
     try {
-      await api.saveSettings({ agentGuides: withGuide(settings.agentGuides, agent, { does, avoid }) });
+      await api.saveSettings({
+        agentGuides: withGuide(settings.agentGuides, agent, { does, avoid }),
+        ...(base ? {} : { agentModels: withAgentModel(settings, provider, agent, model) }),
+      });
       notify(base ? g.baseSaved : g.saved);
       closeDialogThen(submitter, () => undefined);
     } finally {
@@ -75,13 +84,14 @@ export function AgentGuideDialog({ agent }: { agent: AgentId | 'base' }): ReactN
       width="lg"
       footer={
         <>
-          {isCustomGuide(settings, base ? undefined : agent) || does !== factory.does || avoid !== factory.avoid ? (
+          {isCustomGuide(settings, base ? undefined : agent) || does !== factory.does || avoid !== factory.avoid || model !== null ? (
             <Button
               variant="ghost"
               icon={<RotateCcw aria-hidden className="size-4" />}
               onClick={() => {
                 setDoes(factory.does);
                 setAvoid(factory.avoid);
+                setModel(null);
               }}
             >
               {g.restore}
@@ -94,25 +104,28 @@ export function AgentGuideDialog({ agent }: { agent: AgentId | 'base' }): ReactN
         </>
       }
     >
-      <form id={`${id}-form`} onSubmit={(event) => void save(event)} className="grid gap-6 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-4">
-          <p className="text-sm text-muted-foreground">{base ? g.baseIntro : g.agentIntro}</p>
-          <Field label={g.does} htmlFor={`${id}-does`} hint={g.rules(rulesOf(does).length)}>
-            <TextArea id={`${id}-does`} data-autofocus value={does} maxLength={GUIDE_MAX} rows={6} onChange={(event) => setDoes(event.target.value)} />
-          </Field>
-          <Field label={g.avoid} htmlFor={`${id}-avoid`} hint={g.rules(rulesOf(avoid).length)}>
-            <TextArea id={`${id}-avoid`} value={avoid} maxLength={GUIDE_MAX} rows={5} onChange={(event) => setAvoid(event.target.value)} />
-          </Field>
+      <form id={`${id}-form`} onSubmit={(event) => void save(event)} className="flex flex-col gap-5">
+        {base ? null : <AgentModelPicker agent={agent} value={model} onChange={setModel} />}
+        <div className="grid gap-6 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+          <div className="flex min-w-0 flex-col gap-4">
+            <p className="text-sm text-muted-foreground">{base ? g.baseIntro : g.agentIntro}</p>
+            <Field label={g.does} htmlFor={`${id}-does`} hint={g.rules(rulesOf(does).length)}>
+              <TextArea id={`${id}-does`} data-autofocus value={does} maxLength={GUIDE_MAX} rows={6} onChange={(event) => setDoes(event.target.value)} />
+            </Field>
+            <Field label={g.avoid} htmlFor={`${id}-avoid`} hint={g.rules(rulesOf(avoid).length)}>
+              <TextArea id={`${id}-avoid`} value={avoid} maxLength={GUIDE_MAX} rows={5} onChange={(event) => setAvoid(event.target.value)} />
+            </Field>
+          </div>
+          <aside className="flex min-w-0 flex-col gap-4 rounded-md border border-border bg-muted/40 p-4" aria-label={g.preview}>
+            <h3 className="flex items-center gap-2 font-semibold">
+              {g.preview}
+              {isCustomGuide(settings, base ? undefined : agent) ? <Pill tone="info">{g.custom}</Pill> : null}
+            </h3>
+            {base ? null : <Rules title={g.fromBase} does={rulesOf(shared.does)} avoid={rulesOf(shared.avoid)} muted />}
+            <Rules title={base ? g.baseButton : name} does={rulesOf(does)} avoid={rulesOf(avoid)} />
+            <p className="mt-auto text-caption text-muted-foreground">{g.locks}</p>
+          </aside>
         </div>
-        <aside className="flex min-w-0 flex-col gap-4 rounded-md border border-border bg-muted/40 p-4" aria-label={g.preview}>
-          <h3 className="flex items-center gap-2 font-semibold">
-            {g.preview}
-            {isCustomGuide(settings, base ? undefined : agent) ? <Pill tone="info">{g.custom}</Pill> : null}
-          </h3>
-          {base ? null : <Rules title={g.fromBase} does={rulesOf(shared.does)} avoid={rulesOf(shared.avoid)} muted />}
-          <Rules title={base ? g.baseButton : name} does={rulesOf(does)} avoid={rulesOf(avoid)} />
-          <p className="mt-auto text-caption text-muted-foreground">{g.locks}</p>
-        </aside>
       </form>
     </Modal>
   );

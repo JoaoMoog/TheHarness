@@ -57,6 +57,7 @@ const LISTED_METHODS = [
   'connect',
   'disconnect',
   'testConnection',
+  'refreshAiModels',
   'findRepositories',
   'cloneRepositories',
   'removeSystem',

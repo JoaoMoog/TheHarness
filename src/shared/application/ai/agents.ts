@@ -117,7 +117,7 @@ export function agentActions(host: AgentsHost): AgentActions {
       systemName: system.name,
       notes: [...summary, ...matching].map((note) => ({ id: note.id, text: note.text, label: noteLabel(note), ...(inSummary.has(note.id) ? { summary: true } : {}) })),
       ...(prior ? { prevalidation: prior } : {}),
-      model: modelFor(snapshot),
+      model: modelFor(snapshot, agent),
       ...(instructions ? { instructions } : {}),
     };
   }

@@ -59,6 +59,7 @@ import { AI_SPEND_KINDS } from '../domain/tasks/cost';
 import type { TaskSpend } from '../domain/tasks/cost';
 import type { Briefing } from '../domain/tasks/news';
 import { readAutoModes } from '../domain/ai/autopilot';
+import { readAgentModels, readModelCatalogs } from '../domain/ai/agent-models';
 import { readAgentGuides } from '../domain/ai/agent-guides';
 import { readAgentFlows } from '../domain/ai/flows';
 
@@ -795,11 +796,15 @@ function settings(value: unknown): Settings {
 }
 
 /** O jeito de cada agente, os fluxos e o "Fazer agora" que pergunta: só quando a pessoa mudou algo. */
-function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, 'agentGuides' | 'agentFlows' | 'askFlowOnFocus'> {
+function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, 'agentGuides' | 'agentFlows' | 'askFlowOnFocus' | 'agentModels' | 'modelCatalogs'> {
   const guides = readAgentGuides(value['agentGuides']);
   const flows = readAgentFlows(value['agentFlows']);
+  const models = readAgentModels(value['agentModels']);
+  const catalogs = readModelCatalogs(value['modelCatalogs']);
   return {
     ...(guides ? { agentGuides: guides } : {}),
+    ...(models ? { agentModels: models } : {}),
+    ...(catalogs ? { modelCatalogs: catalogs } : {}),
     ...(flows ? { agentFlows: flows } : {}),
     ...(value['askFlowOnFocus'] === false ? { askFlowOnFocus: false } : {}),
   };

@@ -95,7 +95,7 @@ export function studyActions(host: StudyHost) {
           systemName: system.name,
           repository: { name: repository.name, path: repository.localPath, ...(repository.localBranch ? { branch: repository.localBranch } : {}) },
           known: known.map((note) => note.text),
-          model: modelFor(snapshot),
+          model: modelFor(snapshot, 'prevalidator'),
           maxCredits: (Number(variableValue(snapshot.variables, 'COPILOT_LIMITE_CREDITOS')) || DEFAULT_CREDITS) * STUDY_CREDITS_FACTOR,
         },
         () => undefined,

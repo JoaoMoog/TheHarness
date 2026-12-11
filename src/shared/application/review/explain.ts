@@ -149,7 +149,7 @@ export function explainActions(host: ExplainHost): ExplainActions {
     const done = (async () => {
       try {
         const input = await inputOf(target, signal);
-        const asked = await ai.explainChange!({ ...input, model: modelFor(read()) }, signal);
+        const asked = await ai.explainChange!({ ...input, model: modelFor(read(), 'pipeline-explainer') }, signal);
         spend(asked.credits);
         if (!stillMine() || disposed) return;
         const answer = readExplainAnswer(asked.answer);

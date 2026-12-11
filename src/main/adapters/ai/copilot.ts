@@ -12,6 +12,8 @@ import { readReviewAnswer } from '@shared/domain/review/pr-review';
 import { WRITE_TOOLS, createCodeTools } from './code-tools';
 import { BRIEFING_SCHEMA, CARD_CHANGE_SCHEMA, CONVERSATION_SCHEMA, EXPLAIN_SCHEMA, FAILURE_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, PULL_REQUEST_TEXT_SCHEMA, RELEASE_NOTES_SCHEMA, briefingPrompt, cardChangePrompt, conversationPrompt, explainPrompt, failurePrompt, organizePrompt, prevalidationPrompt, pullRequestTextPrompt, releaseNotesPrompt, assistPrompt, assistSchema } from './prompts';
 import { readGuard } from './read-guard';
+import type { AiModelInfo, ModelStrength } from '@shared/domain/model';
+import { readModelSpec } from '@shared/domain/ai/agent-models';
 
 /**
  * GitHub Copilot, pelo motor em que o Copilot CLI roda (o Copilot SDK da
@@ -90,10 +92,100 @@ export interface ClientLike {
   start(): Promise<void>;
   stop(): Promise<unknown>;
   getAuthStatus(): Promise<{ isAuthenticated: boolean; authType?: string; login?: string; host?: string; statusMessage?: string }>;
-  listModels(): Promise<Array<{ id: string; name?: string; policy?: { state?: string } }>>;
+  listModels(): Promise<SdkModel[]>;
+  /** A lista completa: os modelos e os níveis do Automático e da Fusion. Motores antigos não têm. */
+  rpc?: { models?: { list(params: Record<string, unknown>): Promise<{ models: SdkModel[]; auto?: { tiers?: SdkAutoTier[] } }> } };
   createSession(config: Record<string, unknown>): Promise<SessionLike>;
   deleteSession?(sessionId: string): Promise<void>;
 }
+
+/** O que o SDK diz de cada modelo (`Model` do Copilot SDK), só o que o app usa. */
+export interface SdkModel {
+  id: string;
+  name?: string;
+  capabilities?: { supports?: { reasoningEffort?: boolean } };
+  policy?: { state?: string };
+  billing?: { multiplier?: number };
+  supportedReasoningEfforts?: string[];
+  defaultReasoningEffort?: string;
+  modelPickerCategory?: string;
+  modelPickerPriceCategory?: string;
+}
+
+/** Um nível do Automático (`AutoTierDescriptor`): os da Fusion trazem `fusionTier`. */
+export interface SdkAutoTier {
+  id: string;
+  displayName?: string;
+  type?: string;
+  fusionTier?: string;
+  status?: { enabled?: boolean; pickerVisible?: boolean };
+}
+
+const STRENGTH_OF_CATEGORY: Readonly<Record<string, ModelStrength>> = { lightweight: 'light', versatile: 'balanced', powerful: 'strong' };
+const PRICES: readonly string[] = ['low', 'medium', 'high', 'very_high'];
+
+/** Quando o Copilot não diz a categoria: pelo nome, do jeito que os provedores costumam chamar os modelos. */
+export function strengthByName(name: string): ModelStrength {
+  if (/haiku|mini|nano|flash|lite|small/i.test(name)) return 'light';
+  if (/opus|fable|mythos|ultra|\bmax\b|\bpro\b/i.test(name)) return 'strong';
+  return 'balanced';
+}
+
+/**
+ * A lista do Copilot nas palavras do app: os modelos de verdade, o Automático
+ * e cada nível da Fusion que a conta tem. Nada de nomes fixos: o que a conta
+ * não tem não aparece.
+ */
+export function catalogOf(models: readonly SdkModel[], tiers: readonly SdkAutoTier[] = []): AiModelInfo[] {
+  const out: AiModelInfo[] = [];
+  for (const model of models) {
+    if (!model.id) continue;
+    const name = model.name || model.id;
+    if (model.id === 'auto') {
+      out.push({ id: 'auto', name, router: true, strength: 'balanced' });
+      continue;
+    }
+    const efforts = model.capabilities?.supports?.reasoningEffort === false ? [] : (model.supportedReasoningEfforts ?? []);
+    out.push({
+      id: model.id,
+      name,
+      strength: STRENGTH_OF_CATEGORY[model.modelPickerCategory ?? ''] ?? strengthByName(`${model.id} ${name}`),
+      ...(PRICES.includes(model.modelPickerPriceCategory ?? '') ? { price: model.modelPickerPriceCategory as AiModelInfo['price'] } : {}),
+      ...(typeof model.billing?.multiplier === 'number' ? { multiplier: model.billing.multiplier } : {}),
+      ...(efforts.length > 0 ? { efforts } : {}),
+      ...(efforts.length > 0 && model.defaultReasoningEffort ? { defaultEffort: model.defaultReasoningEffort } : {}),
+      ...(model.policy?.state === 'disabled' ? { disabled: true } : {}),
+    });
+  }
+  for (const tier of tiers) {
+    if (!tier.fusionTier || tier.status?.enabled === false || tier.status?.pickerVisible === false) continue;
+    if (out.some((model) => model.id === 'fusion' && model.tier === tier.fusionTier)) continue;
+    out.push({ id: 'fusion', tier: tier.fusionTier, name: tier.displayName || `Copilot Fusion ${tier.fusionTier}`, router: true, strength: tier.fusionTier === 'standard' ? 'balanced' : 'strong' });
+  }
+  return out;
+}
+
+/**
+ * O modelo de um pedido na sessão do Copilot: "auto" fica com o próprio
+ * Copilot; a Fusion vai com o nível ("fusion" e `fusionTier`, como o
+ * `--fusion-tier` do CLI); o raciocínio vai em `inference.reasoningEffort`.
+ */
+export function modelOptions(spec: string | undefined): Record<string, unknown> {
+  const { model, tier, effort } = readModelSpec(spec);
+  if (!model || model === 'auto') return tier ? { model: 'auto', fusionTier: tier } : {};
+  return {
+    model,
+    ...(model === 'fusion' && tier ? { fusionTier: tier } : {}),
+    ...(effort && model !== 'fusion' ? { inference: { reasoningEffort: effort } } : {}),
+  };
+}
+
+/** O nome do modelo para mostrar enquanto o Copilot não diz qual usou. */
+const shownModel = (spec: string | undefined): string => {
+  const { model, tier } = readModelSpec(spec);
+  if (!model || model === 'auto') return '';
+  return tier ? `${model} ${tier}` : model;
+};
 
 export interface ClientSettings {
   /** O programa do motor. */
@@ -198,7 +290,7 @@ export function readOnlySession(
   const [first = '', ...others] = roots;
   return {
     ...quietSession(first),
-    ...(options.model && options.model !== 'auto' ? { model: options.model } : {}),
+    ...modelOptions(options.model),
     // Nada no computador diz à sessão como se comportar: nenhum arquivo de configuração é lido das pastas.
     enableConfigDiscovery: false,
     tools: { availableTools: READ_TOOLS.map((name) => `builtin:${name}`) },
@@ -454,14 +546,14 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
     let session: SessionLike;
     try {
       session = await quiet(client, {
-        ...(model && model !== 'auto' ? { model } : {}),
+        ...modelOptions(model),
         execution: { limits: { maxAiCredits: MIN_CREDITS } },
       });
     } catch (error) {
       throw copilotProblem(error);
     }
     let credits = 0;
-    let used = model && model !== 'auto' ? model : '';
+    let used = shownModel(model);
     const stopListening = session.on('assistant.usage', (event) => {
       credits += (event.data.copilotUsage?.totalNanoAiu ?? 0) / 1e9;
       if (event.data.model) used = event.data.model;
@@ -562,7 +654,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
 
     let credits = 0;
     const allowedTools = job.writable ? [...READ_TOOLS, ...WRITE_TOOLS.map((tool) => tool.name)] : READ_TOOLS;
-    let used = input.model && input.model !== 'auto' ? input.model : '';
+    let used = shownModel(input.model);
     let outOfBounds = false;
     let overLimit = false;
     const stopListening = [
@@ -654,14 +746,14 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
       let session: SessionLike;
       try {
         session = await quiet(client, {
-          ...(model && model !== 'auto' ? { model } : {}),
+          ...modelOptions(model),
           execution: { limits: { maxAiCredits: MIN_CREDITS } },
         });
       } catch (error) {
         throw copilotProblem(error);
       }
       let credits = 0;
-      let used = model && model !== 'auto' ? model : '';
+      let used = shownModel(model);
       const stopListening = session.on('assistant.usage', (event) => {
         credits += (event.data.copilotUsage?.totalNanoAiu ?? 0) / 1e9;
         if (event.data.model) used = event.data.model;
@@ -683,6 +775,20 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
         stopListening();
         await session.disconnect().catch(() => undefined);
         await client.deleteSession?.(session.sessionId).catch(() => undefined);
+      }
+    },
+
+    async listModels() {
+      const client = await ready();
+      try {
+        // A lista completa traz os níveis da Fusion; motores sem ela dão só os modelos.
+        const full = await client.rpc?.models?.list({}).catch(() => undefined);
+        const models = full?.models ?? (await client.listModels());
+        const listed = catalogOf(models, full?.auto?.tiers ?? []);
+        note('copilot models listed', { models: listed.length });
+        return listed;
+      } catch (error) {
+        throw copilotProblem(error);
       }
     },
 

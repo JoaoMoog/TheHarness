@@ -11,6 +11,7 @@ import { Button, Panel, PanelHeader, Pill, ScreenHeader } from '@/components/kit
 import { isCustomGuide, rulesOf, agentGuideOf } from '@shared/domain/ai/agent-guides';
 import { LiveAgentsPanel } from '@/components/agent-live';
 import { FlowsPanel } from '@/components/flow-editor';
+import { AgentModelLine, ModelsPanel } from '@/components/agent-model';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
@@ -75,6 +76,7 @@ function Team(): ReactNode {
             <span className="text-muted-foreground">{t.agents.whereToUse}: </span>
             {t.agents.where[id]}
           </p>
+          <AgentModelLine agent={id} />
           <span className="flex items-center justify-between gap-2 border-t border-border pt-3">
             <span className="text-caption text-muted-foreground">
               {t.flows.guide.rules(rulesOf(agentGuideOf(snapshot.settings, id).does).length + rulesOf(agentGuideOf(snapshot.settings, id).avoid).length)}
@@ -141,6 +143,7 @@ export function AgentsScreen(): ReactNode {
       />
       <LiveAgentsPanel />
       <FlowsPanel />
+      <ModelsPanel />
       <Team />
       <AutopilotPanel />
       <Usage />

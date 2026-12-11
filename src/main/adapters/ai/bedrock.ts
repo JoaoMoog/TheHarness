@@ -1,7 +1,8 @@
 import { realpath } from 'node:fs/promises';
 import Anthropic from '@anthropic-ai/sdk';
 import { AnthropicBedrockMantle } from '@anthropic-ai/bedrock-sdk';
-import type { ConnectionMethod } from '@shared/domain/model';
+import type { AiModelInfo, ConnectionMethod, ModelStrength } from '@shared/domain/model';
+import { readModelSpec } from '@shared/domain/ai/agent-models';
 import { ConnectError, PrevalidationError, isAbort } from '@shared/application/ports';
 import type { AiService, AiSignIn, PrevalidationInput, StepReporter } from '@shared/application/ports';
 import { readFixAnswer, readReproduceAnswer } from '@shared/domain/ai/agents';
@@ -68,6 +69,8 @@ export interface BedrockOptions {
   makeClient?: BedrockClientMaker;
   /** Entrar na AWS pelo navegador, sem o AWS CLI. */
   browserLogin?: AwsBrowserLogin;
+  /** Os modelos do Bedrock na região de agora; os testes passam uma lista de mentira. */
+  listModelIds?: (settings: BedrockSettings) => Promise<string[]>;
   /** Fica sabendo o que aconteceu, para o diagnóstico. Nunca uma chave, o que foi perguntado ou o que a IA leu. */
   note?: (what: string, detail?: Record<string, unknown>) => void;
 }
@@ -150,6 +153,52 @@ export function makeMantleClient(settings: BedrockSettings, fetchHere?: typeof f
   return client.messages as unknown as MessagesLike;
 }
 
+/**
+ * Os modelos que a conta tem no bedrock-mantle (o mesmo endpoint das
+ * mensagens): o `/v1/models` dele, no formato da OpenAI. O cliente da
+ * Anthropic não tem a lista, mas assina o pedido do mesmo jeito.
+ */
+export async function listMantleModels(settings: BedrockSettings, fetchHere?: typeof fetch): Promise<string[]> {
+  const client = new AnthropicBedrockMantle({
+    awsRegion: settings.region,
+    baseURL: `https://bedrock-mantle.${settings.region}.api.aws`,
+    ...(settings.apiKey ? { apiKey: settings.apiKey } : {}),
+    ...(settings.accessKeyId && settings.secretAccessKey
+      ? { awsAccessKey: settings.accessKeyId, awsSecretAccessKey: settings.secretAccessKey, awsSessionToken: settings.sessionToken ?? null }
+      : {}),
+    ...(settings.profile ? { awsProfile: settings.profile } : {}),
+    ...(fetchHere ? { fetch: fetchHere as never } : {}),
+    maxRetries: 1,
+  });
+  const listed = await client.get<{ data?: Array<{ id?: unknown }> }>('/v1/models', { timeout: 30_000 });
+  return (listed.data ?? []).map((model) => model.id).filter((id): id is string => typeof id === 'string');
+}
+
+/** O que a família do Claude diz do modelo: o Haiku é o leve, o Sonnet o equilibrado, o resto o forte. */
+const strengthOfClaude = (id: string): ModelStrength => (/haiku/.test(id) ? 'light' : /sonnet/.test(id) ? 'balanced' : 'strong');
+
+/**
+ * A lista do Bedrock nas palavras do app: só os modelos do Claude (os outros
+ * não falam a API de mensagens que o app usa), com o preço da tabela do app
+ * e os níveis de raciocínio dos que aceitam.
+ */
+export function bedrockCatalog(ids: readonly string[]): AiModelInfo[] {
+  const seen = new Set<string>();
+  return ids
+    .filter((id) => /(^|\.)anthropic\.claude|^claude-/.test(id) && !seen.has(id) && Boolean(seen.add(id)))
+    .map((id) => {
+      const [, input, output] = PRICES.find(([pattern]) => pattern.test(id)) ?? [/./, 5, 25];
+      return {
+        id,
+        name: modelName(id),
+        strength: strengthOfClaude(id),
+        dollars: { input, output },
+        ...(takesEffort(id) ? { efforts: ['low', 'medium', 'high'], defaultEffort: 'high' } : {}),
+      };
+    })
+    .sort((a, b) => a.dollars.input - b.dollars.input || a.name.localeCompare(b.name));
+}
+
 const stopped = (): Error => Object.assign(new Error('stopped'), { name: 'AbortError' });
 
 /** O texto de uma resposta, juntando os blocos de texto. */
@@ -172,11 +221,15 @@ export function createBedrockService(options: BedrockOptions): AiService {
   const make = options.makeClient ?? ((settings) => makeMantleClient(settings, options.fetch));
 
   /** As configurações de agora, com o modelo de cada pedido quando ele diz um. */
-  const current = (model?: string, override?: Partial<BedrockSettings>): BedrockSettings => {
+  const current = (spec?: string, override?: Partial<BedrockSettings>): BedrockSettings & { effort?: string } => {
     const settings = { ...options.settings(), ...override };
+    const { model, effort } = readModelSpec(spec);
     const chosen = model && model !== 'auto' ? model : settings.model || DEFAULT_BEDROCK_MODEL;
-    return { ...settings, model: chosen };
+    return { ...settings, model: chosen, ...(effort ? { effort } : {}) };
   };
+  /** O raciocínio do pedido: o do agente, senão o de sempre para aquele trabalho; nada para um modelo que não aceita. */
+  const effortOf = (settings: { model: string; effort?: string }, fallback: string): Record<string, string> =>
+    takesEffort(settings.model) ? { effort: settings.effort ?? fallback } : {};
 
   /** Uma pergunta sem ferramentas, com resposta estrita: o teste, o organizador e a Conversa. */
   async function strict(
@@ -192,7 +245,7 @@ export function createBedrockService(options: BedrockOptions): AiService {
           model: settings.model,
           max_tokens: ask.maxTokens,
           messages: [{ role: 'user', content: ask.prompt }],
-          output_config: { format: { type: 'json_schema', schema: ask.schema }, ...(takesEffort(settings.model) ? { effort: 'low' } : {}) },
+          output_config: { format: { type: 'json_schema', schema: ask.schema }, ...effortOf(settings, 'low') },
         },
         { signal, timeout: ask.timeout },
       );
@@ -275,7 +328,7 @@ export function createBedrockService(options: BedrockOptions): AiService {
             messages,
             output_config: {
               format: { type: 'json_schema', schema: job.schema },
-              ...(takesEffort(settings.model) ? { effort: job.writable ? 'high' : 'medium' } : {}),
+              ...effortOf(settings, job.writable ? 'high' : 'medium'),
             },
           },
           { signal, timeout: STEP_TIMEOUT_MS },
@@ -341,6 +394,18 @@ export function createBedrockService(options: BedrockOptions): AiService {
     },
 
     test: () => test(),
+
+    async listModels() {
+      const settings = current();
+      try {
+        const ids = await (options.listModelIds ?? ((given) => listMantleModels(given, options.fetch)))(settings);
+        const listed = bedrockCatalog(ids);
+        note('bedrock models listed', { models: listed.length });
+        return listed;
+      } catch (error) {
+        throw bedrockProblem(error);
+      }
+    },
 
     async organize(input, signal) {
       const asked = await strict(

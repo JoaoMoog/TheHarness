@@ -1,6 +1,6 @@
 import type { ClonedRepositories, ConnectInput, MaestroApi, ImportedConfiguration, Snapshot } from '../../contracts/api';
-import type { BrainNote, ConnectableId, ConnectionStep, PrevalidationProblem, RepositoryDef, Task } from '../../domain/model';
-import { modelFor } from '../../domain/ai/ai-provider';
+import type { AiProviderId, BrainNote, ConnectableId, ConnectionStep, PrevalidationProblem, RepositoryDef, Task } from '../../domain/model';
+import { aiTarget, modelFor } from '../../domain/ai/ai-provider';
 import { withTaskSpend } from '../../domain/tasks/cost';
 import { noteLabel, pickNotes, similarOf, similarTasks, systemSummary } from '../../domain/brain/brain-search';
 import type { Candidate } from '../../domain/brain/brain-judge';
@@ -67,6 +67,7 @@ export type ConnectedActions = Pick<
   | 'restoreNote'
   | 'seenCard'
   | 'refreshMeetings'
+  | 'refreshAiModels'
 > & {
   /**
    * Começa a ler o código de uma tarefa. O que ela devolve se resolve quando a
@@ -273,12 +274,28 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
           checkedAt: host.context().now,
         }),
       );
+      // Conectada: a lista de modelos da conta vem junto, para cada agente usar o dele.
+      void refreshAiModels(id).catch(() => undefined);
     } catch (error) {
       if (signal.aborted || isAbort(error)) return;
       write(connected.patchConnection(read(), id, { status: 'attention', detail: '', problem: problemOf(error) }));
     } finally {
       if (connecting.get(id)?.signal === signal) connecting.delete(id);
     }
+  }
+
+  /**
+   * A lista de modelos que a conta da pessoa tem no provedor (o em uso, ou o
+   * dado), guardada nos ajustes: cada agente escolhe o dele por ela
+   * (`domain/ai/agent-models`). Um modelo que sumiu da conta some da lista.
+   */
+  async function refreshAiModels(provider?: AiProviderId): Promise<void> {
+    const id = provider ?? aiTarget(read());
+    const service = serviceOf(services, id);
+    if (!service?.listModels) throw new NotAvailableError('refreshAiModels');
+    const models = await service.listModels();
+    const now = read();
+    write({ ...now, settings: { ...now.settings, modelCatalogs: { ...now.settings.modelCatalogs, [id]: { fetchedAt: host.context().now, models: models.slice(0, 200) } } } });
   }
 
   /* -------------------------------------------- calendário do Microsoft 365 */
@@ -514,7 +531,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
             notes: notes.map((note) => ({ id: note.id, text: note.text, label: noteLabel(note), ...(inSummary.has(note.id) ? { summary: true } : {}) })),
             ...(similar.length > 0 ? { similar } : {}),
             remember: snapshot.settings.learnAlone,
-            model: modelFor(snapshot),
+            model: modelFor(snapshot, 'prevalidator'),
             maxCredits: credits,
             ...instructionsFor(snapshot),
           },
@@ -658,6 +675,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
           const current = connected.connectionOf(read(), id);
           const next = connected.patchConnection(read(), id, { ...current, status: 'connected', checkedAt: host.context().now });
           write({ ...next, aiUsage: { ...next.aiUsage, used: next.aiUsage.used + Math.ceil(answered.credits) } });
+          void refreshAiModels(id).catch(() => undefined);
         }
       } catch (error) {
         if (error instanceof NotAvailableError) throw error;
@@ -670,6 +688,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     cloneRepositories,
     beginPrevalidation,
     refreshMeetings,
+    refreshAiModels,
 
     async removeSystem(id) {
       write(connected.removeSystem(read(), id));

@@ -162,7 +162,7 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
       task: { title: task.title, summary: task.summary, acceptance: task.acceptance, requestedBy: task.requestedBy, followUps },
       systemName: system.name,
       notes: [...summary, ...matching].map((note) => ({ id: note.id, text: note.text, label: noteLabel(note), ...(inSummary.has(note.id) ? { summary: true } : {}) })),
-      model: modelFor(snapshot),
+      model: modelFor(snapshot, 'fixer'),
       ...withInstructions(guideText(snapshot.settings, 'fixer')),
     };
   }
@@ -294,7 +294,7 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
       task: { title: task.title, summary: task.summary, acceptance: task.acceptance },
       questions,
       messages: fresh.map((comment) => ({ id: comment.id, by: comment.by ?? '', at: comment.at ?? '', text: comment.text.slice(0, 3000) })),
-      model: modelFor(read()),
+      model: modelFor(read(), 'writer'),
     });
     const read_ = raw === null ? null : readCardMessagesAnswer(raw, fresh.map((comment) => comment.id));
     const items: CardMessage[] = fresh.map((comment) => {
@@ -656,7 +656,7 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
       diff += found.diff ? `${diff ? '\n' : ''}${found.diff}` : '';
     }
     if (files.length === 0) return;
-    const raw = await assist(task, { kind: 'stopped-note', task: { title: task.title, summary: task.summary }, files: files.slice(0, 60), diff: diff.slice(0, 20_000), model: modelFor(read()) });
+    const raw = await assist(task, { kind: 'stopped-note', task: { title: task.title, summary: task.summary }, files: files.slice(0, 60), diff: diff.slice(0, 20_000), model: modelFor(read(), 'writer') });
     const note = raw === null ? null : readStoppedNoteAnswer(raw);
     // Sem a IA, nada é inventado: a pessoa escreve quando quiser.
     if (!note || taskOf(taskId)?.stoppedAt?.at !== task.stoppedAt?.at) return;
@@ -676,7 +676,7 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
     for (const { repository, branch } of placesOf(task)) {
       const found = await changes({ path: repository.localPath, branch });
       if (found.files.length === 0) continue;
-      const raw = await assist(task, { kind: 'commit-message', task: { title: task.title, ...(task.cardId ? { cardId: task.cardId } : {}) }, files: found.files.slice(0, 60), diff: found.diff.slice(0, 20_000), model: modelFor(read()) });
+      const raw = await assist(task, { kind: 'commit-message', task: { title: task.title, ...(task.cardId ? { cardId: task.cardId } : {}) }, files: found.files.slice(0, 60), diff: found.diff.slice(0, 20_000), model: modelFor(read(), 'writer') });
       const message = (raw === null ? null : readCommitMessageAnswer(raw, task.cardId)) ?? `${task.cardId ? `#${task.cardId} ` : ''}${t.autopilot.commitMessage.fallback(task.title)}`;
       await commit({ path: repository.localPath, branch, message });
     }

@@ -211,6 +211,57 @@ export type AgentId =
   | 'fixer'
   | 'tester';
 
+/* ------------------------------------------------ os modelos de cada agente */
+
+/** O peso do trabalho de um agente: decide o modelo sugerido para ele. */
+export type WorkWeight = 'light' | 'medium' | 'heavy';
+
+/** Quanto o modelo aguenta, nas palavras do provedor (ou deduzido do nome quando ele não diz). */
+export type ModelStrength = 'light' | 'balanced' | 'strong';
+
+/** Quanto o modelo custa perto dos outros da mesma lista. */
+export type ModelPrice = 'low' | 'medium' | 'high' | 'very_high';
+
+/**
+ * Um modelo que a conta da pessoa pode usar, como o provedor o descreve. A
+ * Fusion do Copilot e o Automático entram como modelos também: o `id` é o que
+ * vai para o provedor ("fusion", "auto") e `tier` é o nível deles.
+ */
+export interface AiModelInfo {
+  id: string;
+  name: string;
+  tier?: string;
+  /** Um roteador (Fusion, Automático): o provedor escolhe o modelo de cada pedido. */
+  router?: boolean;
+  strength: ModelStrength;
+  price?: ModelPrice;
+  /** Copilot: quanto ele cobra perto do modelo base (1 = o preço base). */
+  multiplier?: number;
+  /** Bedrock: US$ por milhão de tokens (entrada, saída), da tabela do app. */
+  dollars?: { input: number; output: number };
+  /** Os níveis de raciocínio que o modelo aceita, do mais leve ao mais forte. Vazio: não aceita. */
+  efforts?: string[];
+  defaultEffort?: string;
+  /** A empresa (ou a conta) não liberou: aparece na lista, mas não dá para escolher. */
+  disabled?: boolean;
+}
+
+/** A lista de modelos que o provedor devolveu, e quando. */
+export interface AiModelCatalog {
+  fetchedAt: string;
+  models: AiModelInfo[];
+}
+
+/** O modelo que um agente usa: qual, o nível (Fusion) e o raciocínio. */
+export interface AgentModelChoice {
+  model: string;
+  tier?: string;
+  effort?: string;
+}
+
+/** O que a pessoa escolheu em cada agente, por provedor (os nomes dos modelos mudam de um para o outro). Ausente: o sugerido. */
+export type AgentModels = Partial<Record<'copilot' | 'bedrock', Partial<Record<AgentId, AgentModelChoice>>>>;
+
 /* ------------------------------------------- o jeito de cada agente e os fluxos */
 
 /**

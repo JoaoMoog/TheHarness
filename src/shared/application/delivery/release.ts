@@ -198,7 +198,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
           commits: commits.slice(0, NOTES_COMMITS_PER_TASK),
         };
       }),
-      model: modelFor(snapshot),
+      model: modelFor(snapshot, 'writer'),
     };
     const plain = (): ReleaseNotes => ({ ...plainNotesTexts(input), by: 'plain', at: host.context().now });
     const ai = aiOf(services, snapshot)?.service;

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { ConnectionStep } from '@shared/domain/model';
 import { ConnectError, PrevalidationError } from '@shared/application/ports';
 import type { OrganizeInput, PrevalidationInput } from '@shared/application/ports';
-import { bedrockProblem, createBedrockService, creditsOf, methodOf, modelName } from '../../src/main/adapters/ai/bedrock';
+import { bedrockCatalog, bedrockProblem, createBedrockService, creditsOf, methodOf, modelName } from '../../src/main/adapters/ai/bedrock';
 import type { BedrockSettings, MessageLike, MessagesLike } from '../../src/main/adapters/ai/bedrock';
 import { createCodeTools, globToRegExp } from '../../src/main/adapters/ai/code-tools';
 
@@ -264,5 +264,41 @@ describe('o agente que corrige', () => {
     expect((asked[0]?.['tools'] as Array<{ name: string }>).map((tool) => tool.name)).toEqual(['view', 'grep', 'glob', 'edit_file', 'create_file']);
     expect(progress).toContain('Mudando portal-api/src/Limites.cs…');
     expect(await readFile(join(root, 'src', 'Limites.cs'), 'utf8')).toContain('1500m');
+  });
+});
+
+describe('Bedrock: os modelos de cada agente', () => {
+  it('a lista do bedrock-mantle fica só com os Claude, do mais barato ao mais caro, com o preço da tabela e o raciocínio', () => {
+    const listed = bedrockCatalog(['openai.gpt-oss-120b', 'anthropic.claude-opus-5-5', 'anthropic.claude-haiku-5-5', 'anthropic.claude-sonnet-5', 'anthropic.claude-opus-5-5', 'meta.llama4']);
+    expect(listed.map((model) => [model.id, model.strength])).toEqual([
+      ['anthropic.claude-haiku-5-5', 'light'],
+      ['anthropic.claude-sonnet-5', 'balanced'],
+      ['anthropic.claude-opus-5-5', 'strong'],
+    ]);
+    expect(listed[0]).toMatchObject({ name: 'Claude Haiku 5.5', dollars: { input: 0.1, output: 0.5 }, efforts: ['low', 'medium', 'high'] });
+  });
+
+  it('lista pela região de agora e pede com o modelo e o raciocínio do agente', async () => {
+    const asked: Array<Record<string, unknown>> = [];
+    const regions: string[] = [];
+    const service = createBedrockService({
+      settings: () => SETTINGS,
+      listModelIds: async (settings) => (regions.push(settings.region), ['anthropic.claude-haiku-5-5']),
+      makeClient: () => ({
+        async create(body) {
+          asked.push(body);
+          return text('{"kind":"not-a-request"}');
+        },
+      }),
+    });
+    await expect(service.listModels!()).resolves.toHaveLength(1);
+    expect(regions).toEqual(['us-east-1']);
+    const input = { model: 'anthropic.claude-haiku-5-5#effort=medium' } as unknown as OrganizeInput;
+    const answer = await service.organize({ ...input, request: { text: 'Obrigado!', receivedAt: '2026-11-30T10:00:00Z' }, today: { date: '2026-11-30', weekday: 'segunda' }, systems: [], openTasks: [], notes: [], remember: false }, new AbortController().signal);
+    expect(asked[0]?.['model']).toBe('anthropic.claude-haiku-5-5');
+    expect((asked[0]?.['output_config'] as { effort?: string }).effort).toBe('medium');
+    // O custo da tarefa sai do preço do modelo que de fato respondeu.
+    expect(answer.model).toBe('anthropic.claude-haiku-5-5');
+    expect(answer.credits).toBeCloseTo(creditsOf('anthropic.claude-haiku-5-5', { input_tokens: 1000, output_tokens: 100 }));
   });
 });
