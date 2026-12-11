@@ -221,7 +221,7 @@ test.describe('a pré-validação e o Cérebro', () => {
   });
 
   test('um card novo é pré-validado com um clique, e o resultado fica na tarefa', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/#hoje');
     // O card que chegou diz isso no próprio cartão.
     const arrived = page.getByRole('article').filter({ hasText: 'Aviso de pagamento recusado' });
     await expect(arrived).toContainText('Card novo');

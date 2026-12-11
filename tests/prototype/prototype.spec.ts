@@ -25,7 +25,7 @@ async function openPrototype(page: Page): Promise<string[]> {
   // Na página publicada, as letras vêm do Google; sem elas, a página usa as letras do sistema.
   await page.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ body: '', contentType: 'text/css' }));
   await page.goto(PAGE);
-  await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
   expect(asked).toEqual([]);
   return errors;
 }
@@ -43,7 +43,7 @@ test('a página publicada abre, busca, abre uma janela e a fecha com Esc', async
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // Uma janela, feita com o Radix: o foco entra, o Esc a fecha e o foco volta.
-  const note = page.getByRole('banner').getByRole('button', { name: 'Anotar pedido' });
+  const note = page.getByRole('group', { name: 'Ações rápidas' }).getByRole('button', { name: 'Anotar pedido' });
   await note.click();
   const dialog = page.getByRole('dialog', { name: 'Anotar pedido' });
   await expect(dialog).toBeVisible();
@@ -63,6 +63,6 @@ test('a página publicada acompanha um computador no tema escuro', async ({ page
   await page.emulateMedia({ colorScheme: 'dark' });
   const errors = await openPrototype(page);
   const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(background).toBe('rgb(10, 10, 10)');
+  expect(background).toBe('rgb(11, 15, 23)');
   expect(errors).toEqual([]);
 });

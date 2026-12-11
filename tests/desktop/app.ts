@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, readdir, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { _electron as electron, test } from '@playwright/test';
+import { _electron as electron, expect, test } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { UNEXPECTED_ERROR_MARK } from '../../src/shared/contracts/desktop';
 import type { PersistedState } from '../../src/shared/application/persisted';
@@ -191,4 +191,12 @@ export async function coloursOf(window: Page, png: Buffer, points: Array<{ x: nu
     },
     { source: `data:image/png;base64,${png.toString('base64')}`, at: points },
   );
+}
+
+/** A Sala de controle é a tela inicial: leva a janela para a Hoje (o quadro) e espera ela aparecer. */
+export async function goToToday(window: Page): Promise<void> {
+  await window.evaluate(() => {
+    location.hash = 'hoje';
+  });
+  await expect(window.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
 }

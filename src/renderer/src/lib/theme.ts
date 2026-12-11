@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 /**
  * Claro, escuro ou o que o computador usar. A escolha é escrita como
  * `data-theme` na raiz da página, que é só o que a folha de estilos olha; sem
- * nenhum script, a página simplesmente segue o sistema.
+ * nenhum script, a página simplesmente segue o sistema. Sem escolha guardada,
+ * o app abre escuro: o tema da Sala de controle.
  */
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
@@ -24,12 +25,18 @@ function isExplicit(value: unknown): value is 'light' | 'dark' {
   return value === 'light' || value === 'dark';
 }
 
+/** O tema de quem nunca escolheu: o escuro da Sala de controle. */
+export const DEFAULT_THEME: ThemeChoice = 'dark';
+
 export function readThemeChoice(): ThemeChoice {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    return isExplicit(stored) ? stored : 'system';
+    if (stored === 'system') return 'system';
+    // Uma página hospedeira que já disse o tema (o protótipo) manda, enquanto a pessoa não escolher.
+    if (stored === null && initialAttribute) return 'system';
+    return isExplicit(stored) ? stored : DEFAULT_THEME;
   } catch {
-    return 'system';
+    return DEFAULT_THEME;
   }
 }
 
@@ -49,8 +56,8 @@ let sessionChoice: ThemeChoice | null = null;
 function storeThemeChoice(choice: ThemeChoice): void {
   sessionChoice = choice;
   try {
-    if (isExplicit(choice)) localStorage.setItem(STORAGE_KEY, choice);
-    else localStorage.removeItem(STORAGE_KEY);
+    // "Do computador" também fica guardado: sem nada guardado, o app abre escuro.
+    localStorage.setItem(STORAGE_KEY, choice);
   } catch {
     // O armazenamento pode estar bloqueado; o tema ainda vale nesta sessão.
   }

@@ -23,6 +23,9 @@ async function note(page: Page, text: string): Promise<void> {
 test.describe('o app sem nada conectado', () => {
   test('abre vazio, como o app da própria pessoa, e só oferece o que funciona neste computador', async ({ page }) => {
     await page.goto(LOCAL);
+    // A primeira tela é a Sala de controle, também sem nada conectado.
+    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await page.goto(`${LOCAL}#hoje`);
     await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
 
     // Nenhum dado inventado, e nenhum aviso dizendo que há.
@@ -33,10 +36,11 @@ test.describe('o app sem nada conectado', () => {
 
     // Lugares que precisam de conexão não estão no menu, e os endereços deles levam ao início.
     const menu = page.getByRole('navigation', { name: 'Lugares do app' });
-    await expect(menu.getByRole('link')).toHaveText(['Hoje', 'Conexões', 'Ajustes']);
+    await expect(menu.getByRole('link')).toHaveText(['Sala de controle', 'Hoje', 'Conexões', 'Ajustes']);
     await page.goto(`${LOCAL}#subidas`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
-    await expect(page).toHaveURL(/#hoje$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page).toHaveURL(/#sala$/);
+    await page.goto(`${LOCAL}#hoje`);
 
     // Nada pergunta sobre sistemas enquanto não houver nenhum.
     await expect(page.getByLabel('Mostrar tarefas de')).toHaveCount(0);
@@ -44,7 +48,7 @@ test.describe('o app sem nada conectado', () => {
   });
 
   test('um pedido vira tarefa com um clique, que é começada e concluída à mão, com a pendência dela', async ({ page }) => {
-    await page.goto(LOCAL);
+    await page.goto(`${LOCAL}#hoje`);
     await note(page, 'No extrato em PDF, o total precisa vir em negrito.');
     await note(page, 'E a data de emissão no rodapé.');
     // Os pedidos ficam na coluna Pedidos do quadro, na mesma tela.
@@ -102,7 +106,7 @@ test.describe('o app sem nada conectado', () => {
   });
 
   test('uma tarefa esperando no quadro começa e termina com um clique cada', async ({ page }) => {
-    await page.goto(LOCAL);
+    await page.goto(`${LOCAL}#hoje`);
     await note(page, 'Trocar o texto do botão de pagar.');
     await page.getByRole('region', { name: 'Pedidos' }).getByRole('button', { name: 'Virar tarefa' }).click();
     await expect(page.getByRole('region', { name: 'Pedidos' })).toContainText('Nada esperando');

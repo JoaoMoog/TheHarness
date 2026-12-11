@@ -441,6 +441,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     rollbackRelease: release.rollbackRelease,
     completeCard: cardWriting.completeCard,
     askCardAuthor: cardWriting.askCardAuthor,
+    commentOnCard: cardWriting.commentOnCard,
     async promote(input) {
       await promotion.promote(input);
       void promotion.tick().catch(() => undefined);

@@ -362,6 +362,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     undoCardMove: board.undoCardMove,
     completeCard: cardWriting.completeCard,
     askCardAuthor: cardWriting.askCardAuthor,
+    commentOnCard: cardWriting.commentOnCard,
 
     requestReview: codeReview.requestReview,
 

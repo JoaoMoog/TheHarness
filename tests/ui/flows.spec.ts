@@ -23,7 +23,7 @@ const FROM_TEAMS = '[10:32] Paula Reis\nBom dia!\n[10:33] Paula Reis\nO botão d
 
 test.describe('pedidos', () => {
   test('digitar na caixa da primeira tela e apertar Enter guarda o pedido', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/#hoje');
     const box = page.getByRole('textbox', { name: 'Anotar pedido' });
     await box.fill('Incluir o CNPJ no cabeçalho do extrato.');
     await box.press('Shift+Enter');
@@ -98,7 +98,7 @@ test.describe('pedidos', () => {
   });
 
   test('um pedido anotado vai parar na Caixa de entrada', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/#hoje');
     const opener = page.getByRole('button', { name: 'Anotar pedido' });
     await opener.click();
 
@@ -220,7 +220,7 @@ test.describe('pedidos', () => {
 
 test.describe('começar uma tarefa', () => {
   test('de uma anotação a um card e ao trabalho, sem sair da primeira tela', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/#hoje');
     await page.getByRole('textbox', { name: 'Anotar pedido' }).fill('Oi! Incluir o CNPJ no cabeçalho do extrato. É para a auditoria.');
     // O primeiro "Virar tarefa" é o da caixa de anotar; os outros são dos pedidos do quadro.
     await page.getByRole('main').getByRole('button', { name: 'Virar tarefa' }).first().click();
@@ -531,7 +531,11 @@ test.describe('subidas', () => {
     await page.getByRole('button', { name: 'Montar Subida com 1 tarefa' }).click();
     const dialog = page.getByRole('dialog', { name: 'Montar Subida para produção' });
     await dialog.getByText('Marcar para depois').click();
-    const friday = daysAhead(8, 5);
+    // Uma sexta que não seja feriado nacional fixo: num feriado, o motivo do congelamento seria a data, e não a sexta.
+    const HOLIDAYS = ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25'];
+    let ahead = 8;
+    while (HOLIDAYS.includes(daysAhead(ahead, 5).day.slice(5))) ahead += 7;
+    const friday = daysAhead(ahead, 5);
     await dialog.getByLabel('Dia e hora').fill(`${friday.day}T20:00`);
     await expect(dialog.getByText(/^Produção está congelada: /)).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Agendar Subida' })).toBeDisabled();
@@ -609,7 +613,7 @@ test.describe('pipelines', () => {
   });
 
   test('uma execução que falhou diz por quê, e a IA corrige a tarefa a partir do log', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/#hoje');
     // Na Hoje, a falha já vem explicada no cartão da tarefa.
     const card = page.getByRole('article').filter({ hasText: 'Aprovação em lote' });
     await expect(card).toContainText('Falhou: O teste "aprova em lote só os pedidos selecionados" falhou');
@@ -628,7 +632,7 @@ test.describe('pipelines', () => {
   });
 
   test('a branch que ficou para trás da develop é atualizada pelo cartão; a que daria conflito só avisa', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/#hoje');
     const doing = page.getByRole('region', { name: 'Fazendo' });
     const behind = doing.getByRole('article').filter({ hasText: 'Arquivo de retorno processado duas vezes' });
     await expect(behind).toContainText('portal-conciliacao: 8 commits atrás da develop');
@@ -675,19 +679,25 @@ test.describe('configuração', () => {
     await expect(system.getByLabel('Projeto').nth(1)).toHaveValue('Approver');
   });
 
-  test('o tema escolhido é aplicado e lembrado', async ({ page }) => {
+  test('o tema escolhido é aplicado e lembrado, e o padrão é o escuro', async ({ page }) => {
     await page.goto('/#ajustes');
-    await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.+/);
-
-    await page.getByText('Escuro', { exact: true }).click();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-
-    await page.reload();
+    // Quem nunca escolheu abre no escuro, o tema da Sala de controle.
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expect(page.getByRole('radio', { name: 'Escuro' })).toBeChecked();
 
+    await page.getByText('Claro', { exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(page.getByRole('radio', { name: 'Claro' })).toBeChecked();
+
+    // "Do computador" também fica guardado: o app não volta para o escuro ao abrir de novo.
     await page.getByText('Do computador', { exact: true }).click();
     await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.+/);
+    await page.reload();
+    await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.+/);
+    await expect(page.getByRole('radio', { name: 'Do computador' })).toBeChecked();
   });
 
   test('um atalho é trocado apertando as teclas novas, e uma tecla sozinha é recusada', async ({ page }) => {

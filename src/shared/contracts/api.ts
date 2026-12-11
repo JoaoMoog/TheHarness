@@ -237,6 +237,8 @@ export interface MaestroApi {
   completeCard(taskId: string): Promise<void>;
   /** As dúvidas da pré-validação viram um comentário no card, para quem pediu. */
   askCardAuthor(taskId: string): Promise<void>;
+  /** Um comentário da pessoa no card da tarefa (no Azure); sem card, fica só no histórico da tarefa. Devolve onde ficou. */
+  commentOnCard(taskId: string, text: string): Promise<'card' | 'task'>;
   /**
    * Para a previsão de risco antes de subir: o que as tarefas mudam sobre a
    * branch do ambiente e por onde os bugs já passaram, segundo o Git. A nota

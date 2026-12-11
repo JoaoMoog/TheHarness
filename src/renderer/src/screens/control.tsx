@@ -1,0 +1,1147 @@
+import {
+  ArrowUpFromLine,
+  Bot,
+  CalendarClock,
+  CircleCheck,
+  ClipboardCheck,
+  Code2,
+  GitPullRequest,
+  LoaderCircle,
+  MessageSquare,
+  NotebookPen,
+  Play,
+  Search,
+  Send,
+  Sparkles,
+  TriangleAlert,
+  X,
+} from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import type { FormEvent, ReactNode } from 'react';
+import type { InboxItem, Task } from '@shared/domain/model';
+import { ENVIRONMENT_ORDER } from '@shared/domain/model';
+import {
+  LANES,
+  buildTimeline,
+  daysToDue,
+  forApproval,
+  forecasts,
+  healthGrid,
+  liveFeed,
+  openTasks,
+  roomStats,
+} from '@shared/domain/control/room';
+import type { Approval, CellState, FeedEvent, Forecast, HealthCell, LaneId, MarkState, RoomTarget, TimelineMark } from '@shared/domain/control/room';
+import { calendarDaysBetween, isSameDay } from '@shared/kernel/time';
+import { RELEASE_ACTIVE } from '@shared/domain/delivery/release';
+import { dollarsOf } from '@shared/domain/tasks/cost';
+import { clock, dayAndTime, dayLabel, dueInfo, longDate, timeAgo } from '@shared/presentation/format/dates';
+import { taskRoute } from '@shared/contracts/routes';
+import { RecognizedNote, useCapture } from '@/components/capture';
+import { Button, Code, Panel, cx } from '@/components/kit';
+import { Kbd } from '@/components/ui/kbd';
+import { ConcludeButton, useNow } from '@/components/now';
+import { useApp, useStartTask } from '@/lib/app';
+import { hrefFor, navigate } from '@/lib/router';
+import { t } from '@/textos';
+
+/**
+ * A Sala de controle: todas as funções do app numa tela só. No alto, as ações
+ * diretas e os números de agora; à esquerda, as tarefas da pessoa (anotar,
+ * comentar no card, onde parei) e o check-in; à direita, a linha do tempo do
+ * dia, o fluxo ao vivo, a saúde de cada repositório por ambiente, o que a IA
+ * deixou pronto para aprovar e a previsão de prazo de cada sistema. O detalhe
+ * de qualquer coisa abre numa janela por cima, sem sair daqui.
+ */
+
+const c = t.control;
+
+/* ------------------------------------------------------------ cores por tipo */
+
+type Kind = 'pipeline' | 'release' | 'pr' | 'card' | 'request' | 'agent' | 'danger' | 'ok';
+
+const KIND_TEXT: Record<Kind, string> = {
+  pipeline: 'text-kind-pipeline',
+  release: 'text-kind-release',
+  pr: 'text-kind-pr',
+  card: 'text-kind-card',
+  request: 'text-kind-request',
+  agent: 'text-kind-agent',
+  danger: 'text-destructive',
+  ok: 'text-success',
+};
+
+const KIND_DOT: Record<Kind, string> = {
+  pipeline: 'bg-kind-pipeline',
+  release: 'bg-kind-release',
+  pr: 'bg-kind-pr',
+  card: 'bg-kind-card',
+  request: 'bg-kind-request',
+  agent: 'bg-kind-agent',
+  danger: 'bg-destructive',
+  ok: 'bg-success',
+};
+
+const KIND_EDGE: Record<Kind, string> = {
+  pipeline: 'border-b-kind-pipeline',
+  release: 'border-b-kind-release',
+  pr: 'border-b-kind-pr',
+  card: 'border-b-kind-card',
+  request: 'border-b-kind-request',
+  agent: 'border-b-kind-agent',
+  danger: 'border-b-destructive',
+  ok: 'border-b-success',
+};
+
+const LANE_KIND: Record<LaneId, Kind> = { pipelines: 'pipeline', releases: 'release', pullRequests: 'pr', cards: 'card', requests: 'request', agents: 'agent' };
+
+const LANE_BLOCK: Record<LaneId, string> = {
+  pipelines: 'bg-kind-pipeline/25 text-foreground border-kind-pipeline/60',
+  releases: 'bg-kind-release/25 text-foreground border-kind-release/60',
+  pullRequests: 'bg-kind-pr/25 text-foreground border-kind-pr/60',
+  cards: 'bg-kind-card/25 text-foreground border-kind-card/60',
+  requests: 'bg-kind-request/25 text-foreground border-kind-request/60',
+  agents: 'bg-kind-agent/25 text-foreground border-kind-agent/60',
+};
+
+/** Um título de seção da Sala: em letras pequenas, com uma nota à direita. */
+function RoomHeader({ id, title, hint }: { id: string; title: string; hint?: ReactNode }): ReactNode {
+  return (
+    <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-3.5 pb-2">
+      <h2 id={id} className="text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+        {title}
+      </h2>
+      {hint ? <span className="text-xs font-medium text-muted-foreground">{hint}</span> : null}
+    </header>
+  );
+}
+
+const cardRef = (task: Pick<Task, 'cardId' | 'title'>): string => (task.cardId === undefined ? task.title : `#${task.cardId}`);
+
+/* --------------------------------------------------------------- ações do alto */
+
+/** Abre o detalhe de algo da Sala: uma janela por cima, ou o endereço de fora (um PR de colega). */
+function usePeek(): (target: RoomTarget) => void {
+  const { open } = useApp();
+  return (target) => open({ kind: 'peek', target });
+}
+
+function ActionBar(): ReactNode {
+  const { api, open, features } = useApp();
+  const { task } = useNow();
+  return (
+    <div role="group" aria-label={c.actions.label} className="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        onClick={() => open({ kind: 'search' })}
+        aria-keyshortcuts="Control+K"
+        className="inline-flex h-9 min-w-0 cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-3 text-sm text-muted-foreground hover:border-border-strong hover:text-foreground xl:w-[22rem]"
+      >
+        <Search aria-hidden className="size-4 shrink-0" />
+        <span className="truncate max-xl:sr-only">{c.actions.command}</span>
+        <Kbd className="ml-auto whitespace-nowrap max-xl:hidden">Ctrl K</Kbd>
+      </button>
+      <Button icon={<NotebookPen aria-hidden className="size-4" />} onClick={() => open({ kind: 'capture' })}>
+        {c.actions.capture}
+      </Button>
+      <Button
+        icon={<ClipboardCheck aria-hidden className="size-4" />}
+        onClick={() => {
+          void api.startConversation();
+          document.getElementById('room-checkin')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }}
+      >
+        {c.actions.checkin}
+      </Button>
+      {features.pipelines ? (
+        <Button icon={<Play aria-hidden className="size-4" />} onClick={() => open({ kind: 'pick-pipeline' })}>
+          {c.actions.run}
+        </Button>
+      ) : null}
+      {features.pipelines ? (
+        <Button
+          icon={<ArrowUpFromLine aria-hidden className="size-4" />}
+          disabled={!task}
+          title={task ? c.actions.toHomologNamed(task.title) : c.actions.toHomologNone}
+          onClick={() => task && open({ kind: 'promote', taskId: task.id, environment: 'hml' })}
+        >
+          {c.actions.toHomolog}
+        </Button>
+      ) : null}
+      {features.pipelines ? (
+        <Button
+          icon={<CalendarClock aria-hidden className="size-4" />}
+          onClick={() => open({ kind: 'schedule-release' })}
+          className="border-kind-release bg-kind-release text-background hover:bg-kind-release/85 hover:text-background"
+        >
+          {c.actions.schedule}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+/** "AO VIVO" e o relógio: a tela é o que está acontecendo agora. */
+function LiveClock(): ReactNode {
+  const [time, setTime] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setTime(new Date()), 15_000);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.08em] text-success uppercase" title={c.liveHint}>
+        <span aria-hidden className="size-2 animate-pulse rounded-full bg-success" />
+        {c.live}
+      </span>
+      <time dateTime={time.toISOString()} className="font-mono text-base font-semibold text-foreground tabular-nums">
+        {clock(time)}
+      </time>
+      <span>{longDate(time)}</span>
+    </span>
+  );
+}
+
+/* ----------------------------------------------------------------- os números */
+
+function Stat({ label, value, sub, kind, onOpen }: { label: string; value: ReactNode; sub: string; kind: Kind; onOpen: () => void }): ReactNode {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`${label}: ${typeof value === 'string' || typeof value === 'number' ? value : ''}, ${sub}. ${c.stats.open(label)}`}
+        className={cx(
+          'flex h-full w-full cursor-pointer flex-col items-start gap-0.5 rounded-lg border border-b-[3px] border-border bg-card px-4 py-3 text-left shadow-xs hover:border-border-strong',
+          KIND_EDGE[kind],
+        )}
+      >
+        <span className="text-[0.6875rem] font-semibold tracking-[0.08em] text-muted-foreground uppercase">{label}</span>
+        <span className={cx('font-mono text-[1.75rem] leading-9 font-semibold tabular-nums', KIND_TEXT[kind])}>{value}</span>
+        <span className="text-caption text-muted-foreground">{sub}</span>
+      </button>
+    </li>
+  );
+}
+
+function Stats(): ReactNode {
+  const { snapshot, now, systemId, open } = useApp();
+  const stats = useMemo(() => roomStats(snapshot, now, systemId), [snapshot, now, systemId]);
+  const s = c.stats;
+  const next = stats.nextRelease;
+  const left = next ? Math.max(0, new Date(next.at).getTime() - now.getTime()) : 0;
+  const hours = Math.floor(left / 3_600_000);
+  const nextValue = next ? (hours < 24 ? s.releaseSoon(hours, Math.floor((left % 3_600_000) / 60_000)) : dayAndTime(next.at, now).split(' ')[0]!) : '—';
+  return (
+    <ul aria-label={s.label} className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
+      <Stat label={s.attention} value={stats.attention.count} sub={s.attentionSub(stats.attention.urgent)} kind="danger" onOpen={() => open({ kind: 'peek-list', list: 'attention' })} />
+      <Stat label={s.tasks} value={stats.tasks.count} sub={s.tasksSub(stats.tasks.dueSoon)} kind="card" onOpen={() => navigate({ screen: 'overview' })} />
+      <Stat label={s.pipelines} value={stats.pipelines.running} sub={s.pipelinesSub(stats.pipelines.failedToday)} kind="pipeline" onOpen={() => navigate({ screen: 'pipelines' })} />
+      <Stat
+        label={s.release}
+        value={nextValue}
+        sub={next ? s.releaseSub(dayAndTime(next.at, now).toLowerCase(), next.tasks) : s.releaseNone}
+        kind="release"
+        onOpen={() => (next ? open({ kind: 'peek', target: { kind: 'release', releaseId: next.releaseId } }) : open({ kind: 'schedule-release' }))}
+      />
+      <Stat label={s.reviews} value={stats.reviews.count} sub={s.reviewsSub(stats.reviews.oldest ? timeAgo(stats.reviews.oldest, now).replace(/^há /, '') : null)} kind="pr" onOpen={() => open({ kind: 'peek-list', list: 'reviews' })} />
+      <Stat label={s.agents} value={stats.agents.busy} sub={s.agentsSub(t.cost.money(dollarsOf(stats.agents.creditsToday)))} kind="agent" onOpen={() => open({ kind: 'peek-list', list: 'agents' })} />
+    </ul>
+  );
+}
+
+/* ------------------------------------------------------------- minhas tarefas */
+
+function QuickNote(): ReactNode {
+  const capture = useCapture();
+  const id = useId();
+  return (
+    <form onSubmit={capture.onSubmit} className="flex flex-col gap-1">
+      <div className="flex items-center gap-2 rounded-md border border-border bg-background px-3 has-[textarea:focus-visible]:border-primary">
+        <NotebookPen aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        <label htmlFor={id} className="sr-only">
+          {c.tasks.captureLabel}
+        </label>
+        <textarea
+          id={id}
+          ref={capture.field}
+          rows={1}
+          required
+          placeholder={c.tasks.capturePlaceholder}
+          value={capture.text}
+          onChange={(event) => capture.setText(event.target.value)}
+          onKeyDown={capture.onKeyDown}
+          onPaste={capture.onPaste}
+          className="field-sizing-content max-h-[6lh] min-h-9 flex-1 resize-none bg-transparent py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none"
+        />
+        <Button size="sm" variant="ghost" type="submit">
+          {c.tasks.captureSave}
+        </Button>
+      </div>
+      <RecognizedNote capture={capture} className="px-1" />
+    </form>
+  );
+}
+
+/** O endereço do pull request mais recente da tarefa: da subida mais adiante, ou da correção do agente. */
+function pullRequestOf(task: Task): string | undefined {
+  for (const environment of [...ENVIRONMENT_ORDER].reverse()) {
+    const url = task.promotions[environment].pullRequests?.find((each) => !each.done)?.url;
+    if (url) return url;
+  }
+  return task.fix?.branches.find((branch) => branch.pullRequest)?.pullRequest?.url;
+}
+
+function CommentBox({ task }: { task: Task }): ReactNode {
+  const { api, notify } = useApp();
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const id = useId();
+  const hasCard = task.cardId !== undefined;
+
+  async function submit(event: FormEvent): Promise<void> {
+    event.preventDefault();
+    if (!text.trim()) return;
+    setBusy(true);
+    try {
+      const where = await api.commentOnCard(task.id, text);
+      notify(where === 'card' ? c.tasks.commented : c.tasks.noted);
+      setText('');
+    } catch {
+      notify(c.tasks.commentFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="flex items-center gap-2 rounded-md border border-border bg-background px-3 has-[input:focus-visible]:border-primary">
+      <MessageSquare aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <label htmlFor={id} className="sr-only">
+        {c.tasks.commentLabel}
+      </label>
+      <input
+        id={id}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        placeholder={hasCard ? c.tasks.commentPlaceholder : c.tasks.commentNoCardPlaceholder}
+        className="h-9 min-w-0 flex-1 bg-transparent text-sm placeholder:text-muted-foreground focus-visible:outline-none"
+      />
+      <Button size="sm" type="submit" busy={busy} disabled={!text.trim()} icon={<Send aria-hidden className="size-3.5" />}>
+        {c.tasks.commentSend}
+      </Button>
+    </form>
+  );
+}
+
+function StoppedEditor({ task, onDone }: { task: Task; onDone: () => void }): ReactNode {
+  const { api, notify } = useApp();
+  const [note, setNote] = useState(task.stoppedAt?.note ?? '');
+  const id = useId();
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!note.trim()) return;
+        void api.saveStoppedNote(task.id, note.trim()).then(() => {
+          notify(c.tasks.stoppedSaved);
+          onDone();
+        });
+      }}
+      className="flex flex-col gap-2"
+    >
+      <label htmlFor={id} className="text-caption font-medium">
+        {c.tasks.stoppedLabel}
+      </label>
+      <textarea
+        id={id}
+        autoFocus
+        value={note}
+        onChange={(event) => setNote(event.target.value)}
+        className="field-sizing-content min-h-[3lh] rounded-md border border-input bg-background px-3 py-2 text-sm"
+      />
+      <span className="flex justify-end gap-2">
+        <Button size="sm" variant="ghost" onClick={onDone}>
+          {t.common.cancel}
+        </Button>
+        <Button size="sm" variant="primary" type="submit" disabled={!note.trim()}>
+          {c.tasks.stoppedSave}
+        </Button>
+      </span>
+    </form>
+  );
+}
+
+function CurrentTask({ task }: { task: Task }): ReactNode {
+  const { api, open, features, notify } = useApp();
+  const [editing, setEditing] = useState(false);
+  const pr = pullRequestOf(task);
+  const branch = task.repositories.find((entry) => entry.branch)?.branch;
+  const system = useApp().snapshot.systems.find((each) => each.id === task.systemId);
+  return (
+    <section aria-label={`${c.tasks.youAreIn}: ${task.title}`} className="flex flex-col gap-3 rounded-lg border border-kind-card/50 bg-kind-card/[0.07] p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="rounded-sm bg-kind-card px-1.5 py-0.5 text-[0.6875rem] font-bold tracking-[0.06em] text-background uppercase">{c.tasks.youAreIn}</span>
+        {branch ? <Code className="truncate text-muted-foreground">{branch}</Code> : null}
+      </div>
+      <div>
+        <a href={hrefFor(taskRoute(task))} className="font-heading text-base font-semibold hover:underline">
+          {task.cardId === undefined ? '' : `#${task.cardId} · `}
+          {task.title}
+        </a>
+        <p className="text-caption text-muted-foreground">{[system?.name, task.dueOn ? c.tasks.detail.due(dueInfo(task.dueOn, new Date()).day) : null].filter(Boolean).join(' · ')}</p>
+      </div>
+      {editing ? (
+        <StoppedEditor task={task} onDone={() => setEditing(false)} />
+      ) : (
+        <p className="rounded-md border-l-2 border-kind-card bg-background/60 px-3 py-2 text-sm">
+          {task.stoppedAt ? (
+            <>
+              <strong className="font-semibold text-kind-card">{c.tasks.stopped}</strong> {task.stoppedAt.note}
+            </>
+          ) : (
+            <span className="text-muted-foreground">{c.tasks.noStopped}</span>
+          )}
+        </p>
+      )}
+      <CommentBox task={task} />
+      <div className="flex flex-wrap gap-2">
+        {features.branches && task.repositories.length > 0 ? (
+          <Button size="sm" icon={<Code2 aria-hidden className="size-3.5" />} onClick={() => void api.openTaskInEditor(task.id).then(() => notify(c.tasks.openedEditor))}>
+            {c.tasks.openEditor}
+          </Button>
+        ) : null}
+        <Button size="sm" icon={<NotebookPen aria-hidden className="size-3.5" />} onClick={() => setEditing(true)} aria-expanded={editing}>
+          {c.tasks.noteStopped}
+        </Button>
+        {pr ? (
+          <a href={pr} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-kind-pr/60 px-3 text-sm font-medium text-kind-pr hover:bg-kind-pr/10">
+            <GitPullRequest aria-hidden className="size-3.5" />
+            {c.tasks.viewPr}
+          </a>
+        ) : null}
+        {features.pipelines && task.promotions.hml.status === 'not-started' ? (
+          <Button size="sm" icon={<ArrowUpFromLine aria-hidden className="size-3.5" />} onClick={() => open({ kind: 'promote', taskId: task.id, environment: 'hml' })}>
+            {c.tasks.toHomolog}
+          </Button>
+        ) : null}
+        <ConcludeButton task={task} size="sm" />
+      </div>
+    </section>
+  );
+}
+
+function nextDetail(task: Task, now: Date): string {
+  const d = c.tasks.detail;
+  const parts: string[] = [];
+  if (task.dueOn) parts.push(d.due(dueInfo(task.dueOn, now).day));
+  const idle = calendarDaysBetween(new Date(task.lastActivityAt), now);
+  if (idle >= 3 && task.stage !== 'done') parts.push(d.stalled(idle));
+  parts.push(task.stage === 'homologation' ? d.homologation : task.stage === 'ready' ? d.ready : task.stage === 'doing' ? d.doing : d.todo);
+  if (task.requestedBy) parts.push(d.from(task.requestedBy));
+  return parts.join(' · ');
+}
+
+function TaskRow({ task }: { task: Task }): ReactNode {
+  const { api, open, now, snapshot } = useApp();
+  const start = useStartTask();
+  const n = c.tasks.next;
+  const days = daysToDue(task, now);
+  // Já numa Subida marcada: não há o que agendar de novo.
+  const inRelease = (snapshot.releases ?? []).some((release) => RELEASE_ACTIVE.includes(release.status) && release.taskIds.includes(task.id));
+  const action =
+    task.stage === 'ready' && inRelease
+      ? { label: n.open, run: () => navigate(taskRoute(task)) }
+      : task.stage === 'todo'
+      ? { label: n.start, run: () => start(task) }
+      : task.stage === 'doing'
+        ? { label: n.focus, run: () => void api.focusTask(task.id) }
+        : task.stage === 'ready'
+          ? { label: n.schedule, run: () => open({ kind: 'schedule-release', taskIds: [task.id] }) }
+          : { label: n.open, run: () => navigate(taskRoute(task)) };
+  return (
+    <li className="flex items-center gap-3 px-4 py-2.5">
+      <span aria-hidden className={cx('size-2 shrink-0 rounded-full', days !== undefined && days <= 1 ? 'bg-destructive' : task.stage === 'doing' ? 'bg-kind-card' : 'bg-border-strong')} />
+      <span className="min-w-0 flex-1">
+        <a href={hrefFor(taskRoute(task))} className="block truncate text-sm font-medium hover:underline">
+          {task.cardId === undefined ? '' : `#${task.cardId} `}
+          {task.title}
+        </a>
+        <span className="block truncate text-caption text-muted-foreground">{nextDetail(task, now)}</span>
+      </span>
+      <Button size="sm" onClick={action.run} aria-label={`${action.label}: ${task.title}`}>
+        {action.label}
+      </Button>
+    </li>
+  );
+}
+
+function LooseRequest({ item }: { item: InboxItem }): ReactNode {
+  const { api, setPicked, now } = useApp();
+  return (
+    <li className="flex items-center gap-3 px-4 py-2.5">
+      <span aria-hidden className="size-2 shrink-0 rounded-full bg-kind-request" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">{item.suggestion?.title ?? item.text}</span>
+        <span className="block truncate text-caption text-muted-foreground">{[item.from, timeAgo(item.receivedAt, now)].filter(Boolean).join(' · ')}</span>
+      </span>
+      <Button
+        size="sm"
+        className="border-kind-card/70 text-kind-card"
+        aria-label={`${c.tasks.makeCard}: ${item.text}`}
+        onClick={() => {
+          setPicked(item.id);
+          void api.makeTask(item.id);
+        }}
+      >
+        {c.tasks.makeCard}
+      </Button>
+    </li>
+  );
+}
+
+function MyTasks(): ReactNode {
+  const { snapshot, systemId, api } = useApp();
+  const { task } = useNow();
+  const id = useId();
+  const others = useMemo(
+    () =>
+      openTasks(snapshot, systemId)
+        .filter((each) => each.id !== task?.id)
+        .sort((a, b) => a.priority - b.priority || (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999')),
+    [snapshot, systemId, task?.id],
+  );
+  const loose = snapshot.inbox.filter((item) => item.auto?.step !== 'organizing' && (systemId === null || item.systemId === undefined || item.systemId === systemId)).slice(0, 4);
+  return (
+    <Panel aria-labelledby={id} className="gap-0 py-0">
+      <RoomHeader id={id} title={c.tasks.title} hint={snapshot.settings.automatic ? c.tasks.organized : undefined} />
+      <div className="flex flex-col gap-3 px-4 pb-3">
+        <QuickNote />
+        {task ? (
+          <CurrentTask task={task} />
+        ) : (
+          <div className="rounded-lg border border-dashed border-border-strong p-3.5 text-sm">
+            <p className="font-medium">{c.tasks.noCurrent}</p>
+            <p className="text-muted-foreground">{c.tasks.pickOne}</p>
+            {others[0] ? (
+              <Button size="sm" className="mt-2" icon={<Play aria-hidden className="size-3.5" />} onClick={() => void api.focusTask(others[0]!.id)}>
+                {c.tasks.suggest}
+              </Button>
+            ) : null}
+          </div>
+        )}
+      </div>
+      {others.length === 0 && loose.length === 0 ? (
+        <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground">{c.tasks.noOthers}</p>
+      ) : (
+        <ul aria-label={c.tasks.others} className="max-h-[26rem] divide-y divide-border overflow-y-auto border-t border-border">
+          {others.map((each) => (
+            <TaskRow key={each.id} task={each} />
+          ))}
+          {loose.map((item) => (
+            <LooseRequest key={item.id} item={item} />
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+/* ------------------------------------------------------------------ check-in */
+
+function CheckIn(): ReactNode {
+  const { api, snapshot } = useApp();
+  const conversation = snapshot.conversation;
+  const active = conversation && !conversation.endedAt ? conversation : undefined;
+  const turn = active?.turns.find((each) => each.id === active.current);
+  const last = active?.turns.at(-1);
+  const reading = last?.reading === 'waiting' || last?.reading === 'reading';
+  const [text, setText] = useState('');
+  const field = useRef<HTMLInputElement>(null);
+  const id = useId();
+  const k = c.checkin;
+
+  function answer(value: string): void {
+    if (!value.trim()) return;
+    void api.answerConversation(value.trim(), 'typed');
+    setText('');
+  }
+
+  return (
+    <Panel aria-labelledby={id} className="gap-0 py-0">
+      <section id="room-checkin" className="flex flex-col gap-3 p-4">
+        <header className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id={id} className="flex items-center gap-2 text-sm font-semibold">
+            <ClipboardCheck aria-hidden className="size-4 text-kind-request" />
+            {k.title}
+          </h2>
+          <span className="text-caption text-muted-foreground">{k.hint}</span>
+        </header>
+        {!active ? (
+          <>
+            <p className="text-sm text-muted-foreground">{conversation?.endedAt ? k.done : k.idle}</p>
+            <Button className="self-start" icon={<ClipboardCheck aria-hidden className="size-4" />} onClick={() => void api.startConversation()}>
+              {k.start}
+            </Button>
+          </>
+        ) : (
+          <>
+            <p aria-live="polite" className="rounded-md bg-kind-request/10 px-3 py-2.5 text-sm">
+              {turn ? turn.question.text : reading ? k.thinking : k.done}
+            </p>
+            {turn ? (
+              <div className="flex flex-wrap gap-2">
+                {turn.question.expects === 'yes-no' ? (
+                  <>
+                    <Button size="sm" onClick={() => answer(k.yes)}>
+                      {k.yes}
+                    </Button>
+                    <Button size="sm" onClick={() => answer(k.no)}>
+                      {k.no}
+                    </Button>
+                  </>
+                ) : null}
+                <Button size="sm" variant="ghost" onClick={() => void api.skipQuestion()}>
+                  {k.skip}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => void api.endConversation()}>
+                  {k.end}
+                </Button>
+              </div>
+            ) : null}
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                answer(text);
+              }}
+              className="flex items-center gap-2 rounded-md border border-border bg-background px-3 has-[input:focus-visible]:border-primary"
+            >
+              <label htmlFor={`${id}-reply`} className="sr-only">
+                {k.replyLabel}
+              </label>
+              <input
+                id={`${id}-reply`}
+                ref={field}
+                value={text}
+                disabled={!turn}
+                onChange={(event) => setText(event.target.value)}
+                placeholder={k.reply}
+                className="h-9 min-w-0 flex-1 bg-transparent text-sm placeholder:text-muted-foreground focus-visible:outline-none"
+              />
+              <Button size="sm" type="submit" disabled={!turn || !text.trim()}>
+                {k.send}
+              </Button>
+            </form>
+            <a href={hrefFor({ screen: 'conversation' })} className="self-start text-caption font-medium text-primary hover:underline">
+              {k.openFull}
+            </a>
+          </>
+        )}
+      </section>
+    </Panel>
+  );
+}
+
+/* ----------------------------------------------------------- linha do tempo */
+
+const STATE_ICON: Partial<Record<MarkState, ReactNode>> = {
+  ok: <CircleCheck aria-hidden className="size-3 shrink-0" />,
+  failed: <X aria-hidden className="size-3 shrink-0" />,
+  running: <LoaderCircle aria-hidden className="size-3 shrink-0 animate-spin" />,
+  scheduled: <CalendarClock aria-hidden className="size-3 shrink-0" />,
+};
+
+function TimelineView(): ReactNode {
+  const { snapshot, now, systemId } = useApp();
+  const timeline = useMemo(() => buildTimeline(snapshot, now, systemId), [snapshot, now, systemId]);
+  const peek = usePeek();
+  const id = useId();
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const from = day.getTime() + timeline.fromHour * 3_600_000;
+  const span = (timeline.toHour - timeline.fromHour) * 3_600_000;
+  const at = (iso: string): number => Math.min(100, Math.max(0, ((new Date(iso).getTime() - from) / span) * 100));
+  const hours = Array.from({ length: Math.floor((timeline.toHour - timeline.fromHour) / 2) + 1 }, (_, index) => timeline.fromHour + index * 2);
+  const nowAt = at(now.toISOString());
+
+  const widthOf = (mark: TimelineMark): number => (mark.end ? Math.max(3, at(mark.end) - at(mark.start)) : 4.5);
+
+  /** As marcas de uma raia, em linhas: uma marca que cobriria outra desce para a linha de baixo. */
+  function rows(lane: LaneId): TimelineMark[][] {
+    const placed: TimelineMark[][] = [];
+    for (const mark of timeline.marks.filter((each) => each.lane === lane)) {
+      const left = at(mark.start);
+      const row = placed.find((line) => line.every((other) => at(other.start) + widthOf(other) <= left || left + widthOf(mark) <= at(other.start)));
+      if (row) row.push(mark);
+      else placed.push([mark]);
+    }
+    return placed.length > 0 ? placed : [[]];
+  }
+
+  function Mark({ mark, row }: { mark: TimelineMark; row: number }): ReactNode {
+    const left = at(mark.start);
+    const width = widthOf(mark);
+    const lane = c.timeline.lanes[mark.lane];
+    return (
+      <button
+        type="button"
+        onClick={() => (mark.target ? peek(mark.target) : undefined)}
+        aria-label={c.timeline.mark(lane, mark.label || lane, clock(new Date(mark.start)))}
+        title={`${mark.label} · ${clock(new Date(mark.start))}`}
+        style={{ left: `${Math.min(left, 100 - width)}%`, width: `${width}%`, top: `${6 + row * 24}px` }}
+        className={cx(
+          'absolute flex h-5 cursor-pointer items-center gap-1 overflow-hidden rounded-sm border px-1 text-[0.6875rem] leading-none font-semibold whitespace-nowrap hover:brightness-125',
+          mark.state === 'failed' ? 'border-destructive/70 bg-destructive/30 text-foreground' : LANE_BLOCK[mark.lane],
+        )}
+      >
+        {STATE_ICON[mark.state] ?? null}
+        <span className="truncate">{mark.label}</span>
+      </button>
+    );
+  }
+
+  return (
+    <Panel aria-labelledby={id} className="gap-0 py-0">
+      <RoomHeader id={id} title={c.timeline.title} hint={c.timeline.hint} />
+      <div className="overflow-x-auto px-4 pb-3">
+        <div className="min-w-[40rem]">
+          <div className="relative ml-32 h-5 text-[0.6875rem] text-muted-foreground" aria-hidden>
+            {hours.map((hour) => (
+              <span key={hour} className="absolute -translate-x-1/2 font-mono" style={{ left: `${((hour - timeline.fromHour) / (timeline.toHour - timeline.fromHour)) * 100}%` }}>
+                {String(hour).padStart(2, '0')}h
+              </span>
+            ))}
+          </div>
+          <ul className="relative">
+            {LANES.map((lane) => {
+              const lines = rows(lane);
+              return (
+                <li key={lane} className="flex items-stretch border-b border-border/60 last:border-b-0" style={{ height: `${8 + lines.length * 24}px` }}>
+                  <span className="flex w-32 shrink-0 items-center gap-2 text-caption text-muted-foreground">
+                    <span aria-hidden className={cx('size-2 rounded-[2px]', KIND_DOT[LANE_KIND[lane]])} />
+                    {c.timeline.lanes[lane]}
+                  </span>
+                  <span className="relative flex-1">
+                    {lines.flatMap((line, row) => line.map((mark) => <Mark key={mark.id} mark={mark} row={row} />))}
+                  </span>
+                </li>
+              );
+            })}
+            <span aria-hidden className="pointer-events-none absolute inset-y-0 left-32 right-0">
+              <span className="absolute inset-y-0 w-0.5 rounded-full bg-kind-card shadow-[0_0_8px_var(--kind-card)]" style={{ left: `${nowAt}%` }} />
+            </span>
+          </ul>
+          {timeline.marks.length === 0 ? <p className="mt-2 text-caption text-muted-foreground">{c.timeline.empty}</p> : null}
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+/* --------------------------------------------------------------- fluxo ao vivo */
+
+/** A hora de um acontecimento; o dia embaixo, quando não é hoje. */
+function When({ iso, now }: { iso: string; now: Date }): ReactNode {
+  const at = new Date(iso);
+  return (
+    <time dateTime={iso} className="flex w-12 shrink-0 flex-col pt-0.5 font-mono text-caption leading-tight text-muted-foreground tabular-nums">
+      {clock(at)}
+      {isSameDay(at, now) ? null : <span className="text-[0.6875rem]">{dayLabel(at, now)}</span>}
+    </time>
+  );
+}
+
+function feedKind(event: FeedEvent): Kind {
+  switch (event.kind) {
+    case 'run-failed':
+      return 'danger';
+    case 'run-ok':
+    case 'run-started':
+      return 'pipeline';
+    case 'request':
+      return 'request';
+    case 'review':
+      return 'pr';
+    case 'agent':
+      return 'agent';
+    case 'release':
+      return 'release';
+    case 'drift':
+      return 'danger';
+    case 'card':
+      return 'card';
+  }
+}
+
+function feedLines(event: FeedEvent, now: Date): { title: string; detail?: string; action?: string } {
+  const f = c.feed;
+  switch (event.kind) {
+    case 'run-failed':
+      return { title: f.runFailed(event.pipeline, event.run.branch), ...(event.run.failure?.summary ? { detail: event.run.failure.summary } : {}), action: f.viewLog };
+    case 'run-ok':
+      return { title: f.runOk(event.pipeline, event.run.branch), detail: event.run.startedBy };
+    case 'run-started':
+      return { title: f.runStarted(event.pipeline, event.run.branch), detail: event.run.startedBy, action: f.viewLog };
+    case 'request':
+      return { title: f.request(event.from, event.text), detail: timeAgo(event.at, now), action: f.makeCard };
+    case 'review':
+      return { title: f.review(event.pullRequestId), detail: `${f.reviewDetail(event.author, event.repository)} · ${event.title}`, action: f.review_ };
+    case 'agent':
+      return { title: event.summary, detail: f.agent };
+    case 'release':
+      return { title: f.release(event.release.name), detail: t.release.status[event.release.status], action: f.open };
+    case 'drift':
+      return { title: f.drift(t.environment[event.foundIn]), detail: f.driftDetail(event.author, event.subject, event.repository), action: event.canBringBack ? f.bringBack : f.open };
+    case 'card':
+      return { title: f.card(cardRef(event.task)), detail: event.task.title, action: f.open };
+  }
+}
+
+function LiveFeed(): ReactNode {
+  const { api, snapshot, now, systemId, setPicked } = useApp();
+  const events = useMemo(() => liveFeed(snapshot, now, systemId), [snapshot, now, systemId]);
+  const peek = usePeek();
+  const id = useId();
+
+  function act(event: FeedEvent): void {
+    if (event.kind === 'request' && event.target.kind === 'inbox') {
+      setPicked(event.target.inboxId);
+      void api.makeTask(event.target.inboxId);
+      return;
+    }
+    if (event.kind === 'review' && event.target.kind === 'review') {
+      window.open(event.target.url, '_blank', 'noreferrer');
+      return;
+    }
+    if (event.target) peek(event.target);
+  }
+
+  return (
+    <Panel aria-labelledby={id} className="gap-0 py-0">
+      <RoomHeader id={id} title={c.feed.title} hint={c.feed.hint} />
+      {events.length === 0 ? (
+        <p className="px-4 pb-4 text-sm text-muted-foreground">{c.feed.empty}</p>
+      ) : (
+        <ul className="divide-y divide-border pb-1" aria-live="polite">
+          {events.map((event, index) => {
+            const lines = feedLines(event, now);
+            const kind = feedKind(event);
+            return (
+              <li key={`${event.kind}-${event.at}-${index}`} className="flex items-start gap-3 px-4 py-2.5">
+                <When iso={event.at} now={now} />
+                <span aria-hidden className={cx('mt-1.5 size-2 shrink-0 rounded-full', KIND_DOT[kind])} />
+                <button type="button" onClick={() => event.target && peek(event.target)} className="min-w-0 flex-1 cursor-pointer text-left">
+                  <span className="block text-sm font-medium [overflow-wrap:anywhere] hover:underline">{lines.title}</span>
+                  {lines.detail ? <span className="block truncate text-caption text-muted-foreground">{lines.detail}</span> : null}
+                </button>
+                {lines.action ? (
+                  <Button size="sm" onClick={() => act(event)} aria-label={`${lines.action}: ${lines.title}`}>
+                    {lines.action}
+                  </Button>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+/* ------------------------------------------------------- saúde por ambiente */
+
+const CELL_STYLE: Record<CellState, string> = {
+  ok: 'border-success/40 bg-success-soft text-success',
+  running: 'border-kind-pipeline/40 bg-kind-pipeline/15 text-kind-pipeline',
+  failed: 'border-destructive/50 bg-destructive-soft text-destructive',
+  flaky: 'border-warning/50 bg-warning-soft text-warning',
+  diverged: 'border-warning/50 bg-warning-soft text-warning',
+  release: 'border-kind-release/50 bg-kind-release/15 text-kind-release',
+  unknown: 'border-border bg-muted/50 text-muted-foreground',
+};
+
+const CELL_ICON: Record<CellState, ReactNode> = {
+  ok: <CircleCheck aria-hidden className="size-3.5 shrink-0" />,
+  running: <LoaderCircle aria-hidden className="size-3.5 shrink-0 animate-spin" />,
+  failed: <X aria-hidden className="size-3.5 shrink-0" />,
+  flaky: <TriangleAlert aria-hidden className="size-3.5 shrink-0" />,
+  diverged: <TriangleAlert aria-hidden className="size-3.5 shrink-0" />,
+  release: <CalendarClock aria-hidden className="size-3.5 shrink-0" />,
+  unknown: null,
+};
+
+function Cell({ repository, repositoryId, cell }: { repository: string; repositoryId: string; cell: HealthCell }): ReactNode {
+  const { now } = useApp();
+  const peek = usePeek();
+  const h = c.health;
+  const detail = [
+    cell.release ? h.release(clock(new Date(cell.release.at)), cell.release.tasks) : null,
+    cell.diverged > 0 ? h.diverged(cell.diverged) : null,
+    cell.moving > 0 ? h.moving(cell.moving) : null,
+    cell.live > 0 && !cell.release ? h.live(cell.live) : null,
+    cell.run?.failure?.summary && (cell.state === 'failed' || cell.state === 'flaky') ? cell.run.failure.summary : null,
+  ].filter(Boolean);
+  const link: { label: string; run: () => void } | null = cell.release
+    ? { label: h.viewRelease, run: () => peek({ kind: 'release', releaseId: cell.release!.releaseId }) }
+    : cell.canBringBack
+      ? { label: h.bringBack, run: () => peek({ kind: 'drift', repositoryId, sha: cell.canBringBack!.sha }) }
+      : cell.run && (cell.state === 'failed' || cell.state === 'flaky' || cell.state === 'running')
+        ? { label: h.viewLog, run: () => peek({ kind: 'run', pipelineId: cell.run!.pipelineId, runId: cell.run!.id }) }
+        : null;
+  return (
+    <td className="p-1 align-top">
+      <div
+        className={cx('flex min-h-14 flex-col gap-0.5 rounded-md border px-2 py-1.5', CELL_STYLE[cell.state])}
+        aria-label={h.cell(repository, t.environment[cell.environment], h.state[cell.state])}
+        title={cell.run ? `${cell.branch} · ${timeAgo(cell.run.startedAt, now)}` : cell.branch}
+      >
+        <span className="flex items-center gap-1 text-caption font-semibold">
+          {CELL_ICON[cell.state]}
+          {h.state[cell.state]}
+        </span>
+        {detail.length > 0 ? <span className="line-clamp-2 text-[0.6875rem] leading-tight text-foreground/70">{detail.join(' · ')}</span> : null}
+        {link ? (
+          <button type="button" onClick={link.run} className="cursor-pointer self-start text-[0.6875rem] font-medium underline underline-offset-2">
+            {link.label}
+          </button>
+        ) : null}
+      </div>
+    </td>
+  );
+}
+
+function HealthGrid(): ReactNode {
+  const { snapshot, now, systemId } = useApp();
+  const rows = useMemo(() => healthGrid(snapshot, now, systemId), [snapshot, now, systemId]);
+  const id = useId();
+  const h = c.health;
+  return (
+    <Panel aria-labelledby={id} className="gap-0 py-0">
+      <RoomHeader id={id} title={h.title} hint={h.hint} />
+      {rows.length === 0 ? (
+        <p className="px-4 pb-4 text-sm text-muted-foreground">{h.empty}</p>
+      ) : (
+        <div className="overflow-x-auto px-3 pb-3">
+          <table className="w-full table-fixed border-separate border-spacing-0 text-sm">
+            <thead>
+              <tr className="text-[0.6875rem] tracking-[0.06em] text-muted-foreground uppercase">
+                <th scope="col" className="w-[30%] px-1 pb-1 text-left font-semibold">
+                  {h.repository}
+                </th>
+                {ENVIRONMENT_ORDER.map((environment) => (
+                  <th key={environment} scope="col" className="px-1 pb-1 text-center font-semibold">
+                    {t.environment[environment]}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.repository.id}>
+                  <th scope="row" className="truncate px-1 text-left font-medium">
+                    <span className="block truncate">{row.repository.name}</span>
+                    {row.system ? <span className="block truncate text-caption font-normal text-muted-foreground">{row.system.name}</span> : null}
+                  </th>
+                  {row.cells.map((cell) => (
+                    <Cell key={cell.environment} repository={row.repository.name} repositoryId={row.repository.id} cell={cell} />
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+/* ----------------------------------------------------- para aprovar (IA) */
+
+function approvalKind(item: Approval): Kind {
+  return item.kind === 'request' ? 'request' : item.kind === 'release-plan' ? 'release' : item.kind === 'fix' ? 'agent' : item.kind === 'pr-replies' ? 'pr' : 'card';
+}
+
+function Approvals(): ReactNode {
+  const { api, snapshot, now, systemId, open, notify, setPicked } = useApp();
+  const items = useMemo(() => forApproval(snapshot, now, systemId), [snapshot, now, systemId]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const id = useId();
+  const a = c.approvals;
+
+  function lines(item: Approval): { title: string; detail: string; action: string; run: () => Promise<unknown> | void } {
+    switch (item.kind) {
+      case 'fix':
+        return { title: a.fix, detail: a.fixDetail(`${cardRef(item.task)} ${item.task.title}`), action: item.url ? a.view : a.approve, run: () => (item.url ? void window.open(item.url, '_blank', 'noreferrer') : navigate(taskRoute(item.task))) };
+      case 'pr-replies':
+        return { title: a.prReplies(item.count), detail: `${cardRef(item.task)} ${item.task.title}`, action: a.send, run: () => api.sendReviewReplies(item.task.id) };
+      case 'card-message':
+        return {
+          title: item.action === 'reply' ? a.cardReply(item.by) : a.cardApply(item.by),
+          detail: `${cardRef(item.task)} · ${item.summary}`,
+          action: item.action === 'reply' ? a.send : a.approve,
+          run: () => api.cardMessageAction(item.task.id, item.messageId, item.action),
+        };
+      case 'test-plan':
+        return { title: a.testPlan, detail: `${cardRef(item.task)} ${item.task.title}`, action: a.attach, run: () => api.attachTestPlan(item.task.id) };
+      case 'request':
+        return {
+          title: a.request(item.from),
+          detail: item.title,
+          action: a.approve,
+          run: () => {
+            setPicked(item.inboxId);
+            return api.makeTask(item.inboxId);
+          },
+        };
+      case 'release-plan':
+        return {
+          title: a.releasePlan(item.taskIds.length),
+          detail: a.releasePlanDetail(item.scheduledFor ? dayAndTime(item.scheduledFor, now).toLowerCase() : null),
+          action: a.schedule,
+          run: () => open({ kind: 'schedule-release', taskIds: item.taskIds, ...(item.scheduledFor ? { scheduledFor: item.scheduledFor } : {}) }),
+        };
+    }
+  }
+
+  return (
+    <Panel aria-labelledby={id} className="gap-0 py-0">
+      <RoomHeader id={id} title={a.title} hint={a.hint} />
+      {items.length === 0 ? (
+        <p className="px-4 pb-4 text-sm text-muted-foreground">{a.empty}</p>
+      ) : (
+        <ul className="divide-y divide-border pb-1">
+          {items.slice(0, 6).map((item) => {
+            const key = `${item.kind}-${'task' in item ? item.task.id : 'inboxId' in item ? item.inboxId : 'plan'}-${'messageId' in item ? item.messageId : ''}`;
+            const line = lines(item);
+            return (
+              <li key={key} className="flex items-start gap-3 px-4 py-2.5">
+                <When iso={item.at} now={now} />
+                <span aria-hidden className={cx('mt-1.5 size-2 shrink-0 rounded-full', KIND_DOT[approvalKind(item)])} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium">{line.title}</span>
+                  <span className="block truncate text-caption text-muted-foreground">{line.detail}</span>
+                </span>
+                <Button
+                  size="sm"
+                  busy={busy === key}
+                  aria-label={`${line.action}: ${line.title}`}
+                  onClick={() => {
+                    setBusy(key);
+                    Promise.resolve(line.run())
+                      .then(() => item.kind !== 'release-plan' && item.kind !== 'fix' && notify(a.done))
+                      .catch(() => notify(a.failed))
+                      .finally(() => setBusy(null));
+                  }}
+                >
+                  {line.action}
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+/* ------------------------------------------------------ previsão de prazo */
+
+const FORECAST_STYLE: Record<Forecast['status'], string> = {
+  'on-track': 'bg-success-soft text-success',
+  attention: 'bg-warning-soft text-warning',
+  risk: 'bg-destructive-soft text-destructive',
+};
+
+const FORECAST_BAR: Record<Forecast['status'], string> = { 'on-track': 'bg-success', attention: 'bg-warning', risk: 'bg-destructive' };
+
+function forecastLine(forecast: Forecast, now: Date): string {
+  const f = c.forecast;
+  const reason = forecast.reason;
+  switch (reason.kind) {
+    case 'overdue':
+      return f.overdue(cardRef(reason.task), reason.days);
+    case 'broken':
+      return f.broken(reason.pipeline);
+    case 'stalled':
+      return f.stalled(cardRef(reason.task), reason.days, dueInfo(reason.dueOn, now).day);
+    case 'due-soon-not-started':
+      return f.notStarted(cardRef(reason.task), reason.days);
+    case 'fine':
+      return f.fine(reason.doing, reason.lastDue ? dueInfo(reason.lastDue, now).day : null);
+  }
+}
+
+function Forecasts(): ReactNode {
+  const { snapshot, now, systemId } = useApp();
+  const items = useMemo(() => forecasts(snapshot, now, systemId), [snapshot, now, systemId]);
+  const id = useId();
+  const f = c.forecast;
+  return (
+    <Panel aria-labelledby={id} className="gap-0 py-0">
+      <RoomHeader id={id} title={f.title} hint={f.hint} />
+      {items.length === 0 ? (
+        <p className="px-4 pb-4 text-sm text-muted-foreground">{f.empty}</p>
+      ) : (
+        <ul className="divide-y divide-border pb-1">
+          {items.map((item) => (
+            <li key={item.system.id} className="flex items-center gap-3 px-4 py-2.5">
+              <span className={cx('w-24 shrink-0 rounded-sm px-1.5 py-0.5 text-center text-[0.6875rem] font-bold tracking-[0.04em] uppercase', FORECAST_STYLE[item.status])}>{f.status[item.status]}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{item.system.name}</span>
+                <span className="block truncate text-caption text-muted-foreground">{forecastLine(item, now)}</span>
+              </span>
+              <span className="flex w-20 shrink-0 flex-col items-end gap-1" aria-label={f.done(item.percent)}>
+                <span className="font-mono text-sm tabular-nums">{item.percent}%</span>
+                <span aria-hidden className="h-1 w-full overflow-hidden rounded-full bg-muted">
+                  <span className={cx('block h-full rounded-full', FORECAST_BAR[item.status])} style={{ width: `${item.percent}%` }} />
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+/* --------------------------------------------------------------------- a tela */
+
+export function ControlRoomScreen(): ReactNode {
+  return (
+    <div className="flex flex-col gap-4">
+      <header className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+          <div className="min-w-0">
+            <h1 data-screen-title tabIndex={-1} className="flex items-center gap-2 font-heading text-title outline-none">
+              <Sparkles aria-hidden className="size-5 text-kind-release" />
+              {c.title}
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              <LiveClock />
+            </p>
+          </div>
+        </div>
+        <ActionBar />
+      </header>
+      <Stats />
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]">
+        <div className="flex flex-col gap-4">
+          <MyTasks />
+          <CheckIn />
+        </div>
+        <div className="grid min-w-0 items-start gap-4 2xl:grid-cols-2">
+          <div className="2xl:col-span-2">
+            <TimelineView />
+          </div>
+          <LiveFeed />
+          <HealthGrid />
+          <Approvals />
+          <Forecasts />
+        </div>
+      </div>
+      <p className="flex items-center gap-2 text-caption text-muted-foreground">
+        <Bot aria-hidden className="size-3.5" />
+        {c.liveHint}
+      </p>
+    </div>
+  );
+}

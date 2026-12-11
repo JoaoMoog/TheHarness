@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Snapshot } from '@shared/contracts/api';
 import type { Task } from '@shared/domain/model';
-import { cardWritingActions } from '@shared/application/tasks/card-writing';
+import { cardWritingActions, commentHtml } from '@shared/application/tasks/card-writing';
 import { CardChangedError } from '@shared/application/ports';
 import type { AzureService, Services } from '@shared/application/ports';
 import { acceptanceFieldHtml, askAuthorHtml, mergedAcceptance } from '@shared/domain/tasks/card-writing';
@@ -99,5 +99,29 @@ describe('card bem escrito', () => {
     expect(html).toContain('&lt;b&gt;x&lt;/b&gt;');
     expect(html).not.toContain('ghp_abcdefghijklmnopqrstuvwxyz0123456789');
     expect(html).toContain('<p><b>Como testar</b></p><ol>');
+  });
+});
+
+describe('comentar no card, da Sala de controle', () => {
+  it('o comentário vai para o card do Azure, sem segredos, e fica no histórico', async () => {
+    const saveComment = vi.fn(async () => 902);
+    const app = host({ saveComment });
+    await expect(app.actions.commentOnCard('t-4521', 'Falta o teste <b>noturno</b>\ntoken ghp_abcdefghijklmnopqrstuvwxyz0123456789')).resolves.toBe('card');
+    const [, project, card, html] = saveComment.mock.calls[0] as unknown as [string, string, number, string];
+    expect([project, card]).toEqual(['Pagamentos MM', 4521]);
+    expect(html).toBe(commentHtml('Falta o teste <b>noturno</b>\ntoken ghp_abcdefghijklmnopqrstuvwxyz0123456789'));
+    expect(html).toContain('&lt;b&gt;noturno&lt;/b&gt;');
+    expect(html).not.toContain('ghp_abcdefghijklmnopqrstuvwxyz0123456789');
+    expect(app.task().history[0]?.text).toContain('Comentário no card');
+    expect(app.task().history[0]?.text).not.toContain('ghp_abcdefghijklmnopqrstuvwxyz0123456789');
+  });
+
+  it('sem card, fica anotado só na tarefa', async () => {
+    const saveComment = vi.fn();
+    const app = host({ saveComment }, false);
+    await expect(app.actions.commentOnCard('t-4521', 'lembrar do fuso')).resolves.toBe('task');
+    expect(saveComment).not.toHaveBeenCalled();
+    expect(app.task().history[0]?.text).toBe(t.cardWriting.history.noted('lembrar do fuso'));
+    await expect(app.actions.commentOnCard('t-4521', '   ')).rejects.toThrow();
   });
 });

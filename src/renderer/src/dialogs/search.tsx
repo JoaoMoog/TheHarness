@@ -3,9 +3,12 @@ import type { ReactNode } from 'react';
 import { isScreenAvailable } from '@shared/domain/connections/features';
 import { taskRoute } from '@shared/contracts/routes';
 import type { Route } from '@shared/contracts/routes';
+import { parseCommand } from '@shared/domain/control/command';
+import type { RoomCommand } from '@shared/domain/control/command';
+import { dayAndTime } from '@shared/presentation/format/dates';
 import { Code, Modal, closeDialogThen } from '@/components/kit';
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { useApp } from '@/lib/app';
+import { useApp, useTalk } from '@/lib/app';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
 
@@ -26,9 +29,35 @@ function plain(text: string): string {
 }
 
 const MAX_RESULTS = 8;
+/** O valor do item da ordem na lista: nenhum resultado tem esse id. */
+const COMMAND = '__ordem__';
+
+/** O que a ordem vai fazer, numa linha: "Agendar Subida: #4521, hoje 22:00". */
+function commandLabel(command: RoomCommand, snapshot: ReturnType<typeof useApp>['snapshot'], now: Date): string {
+  const s = t.search.command;
+  const ref = (taskId: string): string => {
+    const task = snapshot.tasks.find((each) => each.id === taskId);
+    return task ? (task.cardId === undefined ? task.title : `#${task.cardId}`) : taskId;
+  };
+  switch (command.kind) {
+    case 'release':
+      return s.release(command.taskIds.map(ref).join(', '), command.scheduledFor ? dayAndTime(command.scheduledFor, now).toLowerCase() : null);
+    case 'promote':
+      return s.promote(ref(command.taskId), t.environment[command.environment]);
+    case 'run':
+      return s.run(snapshot.pipelines.find((each) => each.id === command.pipelineId)?.name ?? '');
+    case 'checkin':
+      return s.checkin;
+    case 'capture':
+      return s.capture(command.text);
+    case 'open':
+      return s.open(ref(command.taskId));
+  }
+}
 
 function SearchBox(): ReactNode {
-  const { snapshot, features } = useApp();
+  const { snapshot, features, now, open } = useApp();
+  const talk = useTalk();
   const [query, setQuery] = useState('');
   const box = useRef<HTMLDivElement>(null);
 
@@ -36,6 +65,7 @@ function SearchBox(): ReactNode {
     () => [
       ...(
         [
+          ['control', t.control.nav],
           ['overview', t.nav.overview],
           ['promotions', t.nav.promotions],
           ['pipelines', t.nav.pipelines],
@@ -68,6 +98,7 @@ function SearchBox(): ReactNode {
     [snapshot.tasks, snapshot.pipelines, features],
   );
 
+  const command = useMemo(() => parseCommand(query, snapshot, now), [query, snapshot, now]);
   const wanted = plain(query.trim());
   const results = (
     wanted ? everything.filter((result) => plain(`${result.label} ${result.detail ?? ''}`).includes(wanted)) : everything
@@ -75,7 +106,33 @@ function SearchBox(): ReactNode {
 
   // O primeiro resultado é o que o Enter abre, seja qual for o escolhido antes de a lista mudar.
   const [chosen, setChosen] = useState('');
-  const selected = results.some((result) => result.id === chosen) ? chosen : (results[0]?.id ?? '');
+  const selected = (command && chosen === COMMAND) || results.some((result) => result.id === chosen) ? chosen : command ? COMMAND : (results[0]?.id ?? '');
+
+  /** A ordem abre a janela certa, já preenchida: a pessoa confirma lá. */
+  function obey(order: RoomCommand): void {
+    switch (order.kind) {
+      case 'release':
+        open({ kind: 'schedule-release', taskIds: order.taskIds, ...(order.scheduledFor ? { scheduledFor: order.scheduledFor } : {}) });
+        return;
+      case 'promote':
+        open({ kind: 'promote', taskId: order.taskId, environment: order.environment });
+        return;
+      case 'run':
+        open({ kind: 'run', pipelineId: order.pipelineId });
+        return;
+      case 'capture':
+        open({ kind: 'capture', pasted: order.text });
+        return;
+      case 'checkin':
+        closeDialogThen(box.current, talk);
+        return;
+      case 'open': {
+        const task = snapshot.tasks.find((each) => each.id === order.taskId);
+        if (task) closeDialogThen(box.current, () => navigate(taskRoute(task)));
+        return;
+      }
+    }
+  }
 
   /** Fecha a busca antes, para a tela nova poder pôr o foco no título dela. */
   function go(result: Result): void {
@@ -94,7 +151,13 @@ function SearchBox(): ReactNode {
         }}
       />
       <CommandList aria-label={t.search.title}>
-        <CommandEmpty>{t.search.empty}</CommandEmpty>
+        {command ? null : <CommandEmpty>{t.search.empty}</CommandEmpty>}
+        {command ? (
+          <CommandItem value={COMMAND} onSelect={() => obey(command)} className="border-b border-border">
+            <span className="shrink-0 rounded-sm bg-kind-release/15 px-1.5 py-0.5 text-caption font-semibold text-kind-release">{t.search.command.label}</span>
+            <span className="min-w-0 flex-1 truncate font-medium">{commandLabel(command, snapshot, now)}</span>
+          </CommandItem>
+        ) : null}
         {results.map((result) => (
           <CommandItem key={result.id} value={result.id} onSelect={() => go(result)}>
             <span className="min-w-0 flex-1 truncate font-medium">{result.label}</span>

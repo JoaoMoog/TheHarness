@@ -6,7 +6,7 @@ const section = (page: Page, title: string) =>
 
 test.describe('a primeira tela de relance', () => {
   test('mostra o que estou fazendo e o quadro, com o que precisa de mim dentro de cada cartão', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/#hoje');
     // Primeiro as novidades desde a última visita; depois a tarefa em que a pessoa está; depois as frentes do Azure e o quadro, dos pedidos ao que está pronto; por fim, os PRs de colegas.
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
       'Novidades',
@@ -47,7 +47,7 @@ test.describe('a primeira tela de relance', () => {
   });
 
   test('uma pendência é marcada como feita no próprio cartão, e um engano se desfaz do mesmo jeito', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/#hoje');
     const card = page.getByRole('article').filter({ hasText: 'Extrato em PDF' });
     await card.getByRole('button', { name: '1 pendência' }).click();
 
@@ -72,7 +72,7 @@ test.describe('a primeira tela de relance', () => {
 
 test.describe('pull requests para revisar', () => {
   test('a Hoje mostra os pull requests de colegas, o que a IA achou, e lê um novo com um clique', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/#hoje');
     const reviews = section(page, 'Para revisar');
     await expect(reviews.getByRole('heading', { level: 3 })).toHaveText(['Tela de comprovante com QR code', 'Aprovação por alçada de valor']);
 

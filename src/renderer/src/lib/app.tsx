@@ -5,6 +5,7 @@ import type { MaestroApi, Snapshot, StartTaskResult } from '@shared/contracts/ap
 import { taskBranchName } from '@shared/domain/tasks/naming';
 import type { CapturedImage, EnvironmentId, Task } from '@shared/domain/model';
 import type { Features } from '@shared/domain/connections/features';
+import type { RoomTarget } from '@shared/domain/control/room';
 import { t } from '@shared/presentation/textos';
 import { navigate } from '@/lib/router';
 
@@ -22,7 +23,15 @@ export type Overlay =
   | { kind: 'reschedule-release'; releaseId: string }
   | { kind: 'run'; pipelineId: string; taskId?: string; environment?: EnvironmentId }
   | { kind: 'paste-variables' }
-  | { kind: 'teach'; noteId?: string; systemId?: string };
+  | { kind: 'teach'; noteId?: string; systemId?: string }
+  /** "Agendar Subida" da Sala de controle: escolhe as tarefas e a hora. */
+  | { kind: 'schedule-release'; taskIds?: string[]; scheduledFor?: string }
+  /** "Rodar pipeline": qual pipeline, antes da janela de rodar. */
+  | { kind: 'pick-pipeline' }
+  /** O detalhe de algo da Sala de controle, por cima da tela. */
+  | { kind: 'peek'; target: RoomTarget }
+  /** A lista por trás de um número da Sala de controle. */
+  | { kind: 'peek-list'; list: 'attention' | 'reviews' | 'agents' };
 
 export interface Toast {
   id: number;

@@ -12,7 +12,7 @@ const nowCard = (page: Page) => page.locator('section').filter({ has: page.getBy
 
 test.describe('a tarefa em que a pessoa está', () => {
   test('aparece na Visão geral e na barra de cima, com onde a pessoa parou; "Check-in" abre o check-in', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/#hoje');
     const card = nowCard(page);
     await expect(card.getByRole('link', { name: 'Limite do PIX por horário' })).toBeVisible();
     await expect(page.getByRole('banner').getByRole('link', { name: /Agora: Limite do PIX por horário/ })).toBeVisible();
@@ -27,7 +27,7 @@ test.describe('a tarefa em que a pessoa está', () => {
   });
 
   test('"Por onde começo?" dá uma tarefa, o porquê e o primeiro passo; outra se pedir; começar a torna a atual', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/#hoje');
     await nowCard(page).getByRole('button', { name: 'Por onde começo?' }).click();
     const suggestion = page.getByRole('region', { name: 'Por onde começo?' });
     const first = await suggestion.locator('a').first().innerText();
@@ -57,7 +57,7 @@ test.describe('a tarefa em que a pessoa está', () => {
     // então há tempo livre para mostrar, e as reuniões dos dados de exemplo caem em horas redondas.
     await page.clock.install({ time: new Date('2026-11-25T12:50:00Z') });
     await page.clock.pauseAt(new Date('2026-11-25T13:00:00Z'));
-    await page.goto('/');
+    await page.goto('/#hoje');
     const card = nowCard(page);
     await expect(card).toContainText('Livre até 10:45 (45 min) · depois: Refinamento do backlog');
     await expect(card).toContainText('Ainda hoje: 10:45 Refinamento do backlog · 12:45 Revisão da sprint');

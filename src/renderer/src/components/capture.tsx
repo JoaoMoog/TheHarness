@@ -28,7 +28,7 @@ export const SOURCE_ICON: Record<InboxSource, LucideIcon> = {
 /** O que o botão "Virar tarefa" quer dizer quando envia o formulário. */
 const THEN_CONVERT = 'convert';
 
-interface Capture {
+export interface Capture {
   text: string;
   /** De quem é a mensagem reconhecida no que foi colado, se houver. */
   recognized: string | undefined;
@@ -39,7 +39,7 @@ interface Capture {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }
 
-function useCapture(pasted?: string): Capture {
+export function useCapture(pasted?: string): Capture {
   const { api, systemId, notify, setPicked } = useApp();
   const start = useMemo(() => (pasted ? parsePastedRequest(pasted) : undefined), [pasted]);
 
@@ -143,7 +143,7 @@ function useCapture(pasted?: string): Capture {
   };
 }
 
-function RecognizedNote({ capture, className }: { capture: Capture; className?: string }): ReactNode {
+export function RecognizedNote({ capture, className }: { capture: Capture; className?: string }): ReactNode {
   // Sempre na página, para o anúncio ser ouvido quando as palavras chegarem.
   return (
     <p aria-live="polite" className={cx('text-caption text-muted-foreground', className)}>
