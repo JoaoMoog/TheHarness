@@ -4,7 +4,7 @@
 
 export type ConnectionId = 'copilot' | 'bedrock' | 'azure' | 'calendar' | 'folders' | 'teams';
 /** As conexões que a pessoa conecta com um botão. */
-export type ConnectableId = 'azure' | 'copilot' | 'bedrock' | 'calendar';
+export type ConnectableId = 'azure' | 'copilot' | 'bedrock' | 'calendar' | 'teams';
 /** Por que um clone não deu certo, em palavras que a tela sabe dizer. */
 export type CloneProblem = 'git-missing' | 'auth' | 'offline' | 'exists' | 'unexpected';
 /** Quem pode ser a IA do app: o GitHub Copilot ou o Claude no AWS Bedrock. */
@@ -59,6 +59,8 @@ export type ConnectionProblemKind =
   | 'm365-public-client'
   /** O app não tem permissão para ler o calendário: nem Calendars.ReadBasic nem Calendars.Read. */
   | 'm365-no-calendar'
+  /** Teams: o aplicativo não tem permissão para ler as conversas (Chat.Read). */
+  | 'teams-no-chat'
   /** O login expirou ou foi revogado: é preciso entrar de novo. */
   | 'm365-login-again'
   /** O login não terminou (fechado, recusado, demorou demais). */
@@ -87,6 +89,8 @@ export interface Connection {
   checkedAt?: string;
   /** Azure: quando os cards da pessoa foram lidos pela última vez. Ausente até a primeira vez, que os traz sem alarde. */
   cardsReadAt?: string;
+  /** Teams: até quando as mensagens já foram lidas. A próxima leitura pega só o que chegou depois. */
+  messagesReadAt?: string;
 }
 
 /* --------------------------------------------------------------- variáveis */

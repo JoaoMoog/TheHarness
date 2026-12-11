@@ -189,6 +189,10 @@ export interface Task {
   priority: 1 | 2 | 3;
   /** Data ISO (sem hora). */
   dueOn?: string;
+  /** O tipo do card a criar no board, quando a IA o escolheu ("Bug", "Feature"...). Sem ele, o padrão do time. */
+  cardType?: string;
+  /** Rápida ou demorada, quando a IA disse. */
+  effort?: TaskEffort;
   stage: TaskStage;
   /**
    * Onde a pessoa parou. `cardHeld`: dito numa Conversa ainda aberta, o comentário
@@ -429,6 +433,8 @@ export interface TaskOrigin {
     images?: CapturedImage[];
     /** As mensagens do chat de que ele foi feito, para a mesma mensagem não ser registrada duas vezes. */
     messageIds?: string[];
+    /** Teams: a conversa de onde ele veio. */
+    chat?: { name: string; url?: string };
   };
   /** Quem escreveu o título, a descrição e o resto: a IA, regras simples ou a pessoa. */
   draftBy: 'ai' | 'rules' | 'person';
@@ -492,7 +498,14 @@ export interface TaskDraft {
   dueOn?: string;
   /** 1 é a mais urgente. Se ficar de fora, a tarefa é criada com prioridade normal. */
   priority?: 1 | 2 | 3;
+  /** O tipo do card no board ("Bug", "User Story", "Epic"...), um dos que o processo do projeto tem. Ausente: o padrão do time. */
+  cardType?: string;
+  /** Se é rápido de fazer (algumas horas) ou demorado (dias). */
+  effort?: TaskEffort;
 }
+
+/** `quick`: algumas horas, sai hoje ou amanhã. `long`: dias, precisa ser quebrado ou planejado. */
+export type TaskEffort = 'quick' | 'long';
 
 export interface InboxItem {
   id: string;
@@ -508,6 +521,8 @@ export interface InboxItem {
   images?: CapturedImage[];
   /** As mensagens do chat de que ele foi feito, quando o leitor as reconheceu. */
   messageIds?: string[];
+  /** Teams: a conversa de onde ele veio ("Marina Duarte", "Time de Boletos") e o endereço para abri-la no Teams. */
+  chat?: { name: string; url?: string };
   /** Presente enquanto o app o transforma numa tarefa, ou quando decidiu não fazer isso. */
   auto?: InboxAuto;
 }

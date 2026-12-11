@@ -129,7 +129,7 @@ function Step({ connection }: { connection: Connection & { id: ConnectableId } }
   if (!step) return null;
   // O login da Microsoft (o calendário e o Azure DevOps) e o do GitHub (o Copilot) têm a mesma cara, cada um com as suas palavras.
   const words =
-    connection.id === 'calendar' || connection.id === 'azure'
+    connection.id === 'calendar' || connection.id === 'azure' || connection.id === 'teams'
       ? t.connections.step.microsoft
       : connection.id === 'bedrock'
         ? { ...t.connections.step, ...t.connections.step.aws }
@@ -279,7 +279,9 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
   const [githubHost, setGithubHost] = useState(() => variableValue(snapshot.variables, 'GITHUB_HOST') ?? '');
   const name = t.connections.name[connection.id];
   const isAzure = connection.id === 'azure';
-  const isCalendar = connection.id === 'calendar';
+  // O calendário e o Teams entram do mesmo jeito: o aplicativo do Entra ID (M365_CLIENT_ID).
+  const isCalendar = connection.id === 'calendar' || connection.id === 'teams';
+  const isTeams = connection.id === 'teams';
   const isBedrock = connection.id === 'bedrock';
   const isAi = isAiProvider(connection.id);
   // Com as duas IAs conectadas, só uma trabalha: a que o app usa agora.
@@ -321,7 +323,7 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
     if (connection.detail) lines.push(connection.detail);
     if (isAi && otherConnected) lines.push(inUse === connection.id ? t.connections.aiInUse : t.connections.aiNotInUse(t.connections.name[otherAi]));
     if (isAi && inUse === connection.id && snapshot.aiUsage.used > 0) lines.push(t.connections.usedThisMonth(snapshot.aiUsage.used));
-    if (isCalendar) lines.push(t.connections.calendarReadOnly);
+    if (isCalendar) lines.push(isTeams ? t.connections.teams.readOnly : t.connections.calendarReadOnly);
     if (connection.checkedAt) lines.push(t.connections.checked(timeAgo(connection.checkedAt, now)));
   }
 
@@ -340,6 +342,7 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
             </p>
           ))}
         </div>
+        {isTeams ? <TeamsWork /> : null}
         {/* Com a IA lá, o próximo passo é deixar que ela trabalhe sozinha. */}
         {isAi && inUse === connection.id && !snapshot.settings.automatic ? (
           <div className="flex flex-col items-start gap-2 rounded-md bg-accent p-3">
@@ -503,8 +506,10 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
             </details>
           </>
         ) : null}
+        {isTeams ? <p className="text-sm text-muted-foreground">{t.connections.teams.intro}</p> : null}
+        {isCalendar ? <EntraGuide /> : null}
         {isCalendar ? (
-          <Field label={t.connections.clientId} hint={t.connections.clientIdHint} htmlFor={clientIdId}>
+          <Field label={t.connections.clientId} hint={isTeams ? t.connections.teams.clientIdHint : t.connections.clientIdHint} htmlFor={clientIdId}>
             <TextInput
               id={clientIdId}
               value={clientId}
@@ -647,6 +652,75 @@ function RepositoriesCard({ connection }: { connection: Connection }): ReactNode
       <CardHeader connection={connection} />
       {body}
     </li>
+  );
+}
+
+/** O passo a passo do aplicativo no Entra ID: o que cadastrar, uma vez, para o calendário e o Teams. */
+function EntraGuide(): ReactNode {
+  const { notify } = useApp();
+  const g = t.connections.entraGuide;
+  return (
+    <details className="rounded-md border border-border px-3.5 py-2.5 text-sm">
+      <summary className="cursor-pointer font-medium">{g.title}</summary>
+      <ol className="mt-3 flex list-decimal flex-col gap-2 pl-5 text-muted-foreground">
+        {g.steps.map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+      </ol>
+      <div className="mt-3 flex flex-col gap-1.5">
+        <p className="text-caption font-medium text-muted-foreground">{g.permissionsTitle}</p>
+        <ul className="flex flex-wrap gap-1.5">
+          {g.permissions.map(([name, why]) => (
+            <li key={name} className="rounded-md border border-border px-2 py-1">
+              <Code>{name}</Code> <span className="text-caption text-muted-foreground">{why}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <p className="mt-3 text-caption text-muted-foreground">{g.personal}</p>
+      <p className="mt-2">
+        <Button
+          size="sm"
+          type="button"
+          icon={<Copy aria-hidden className="size-4" />}
+          onClick={() =>
+            void (navigator.clipboard?.writeText(g.forIt) ?? Promise.resolve())
+              .catch(() => undefined)
+              .then(() => notify(t.connections.forItCopied))
+          }
+        >
+          {g.copy}
+        </Button>
+      </p>
+    </details>
+  );
+}
+
+/** Teams conectado: o que o agente faz com as mensagens, e se o card no board é criado sozinho. */
+function TeamsWork(): ReactNode {
+  const { api, snapshot, notify } = useApp();
+  const id = useId();
+  const w = t.connections.teams;
+  const card = variableValue(snapshot.variables, 'TEAMS_CARD') === 'fazer' ? 'fazer' : 'propor';
+  return (
+    <div className="flex flex-col gap-3 rounded-md bg-accent p-3 text-sm text-accent-foreground">
+      <ol className="flex list-decimal flex-col gap-1 pl-5">
+        {w.how.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ol>
+      {snapshot.settings.automatic ? null : <p className="text-caption">{w.automaticOff}</p>}
+      <Field label={w.cardLabel} htmlFor={id}>
+        <Select
+          id={id}
+          value={card}
+          onChange={(event) => void api.setVariable('TEAMS_CARD', event.target.value).then(() => notify(w.cardSaved))}
+        >
+          <option value="propor">{w.cardOption.propor}</option>
+          <option value="fazer">{w.cardOption.fazer}</option>
+        </Select>
+      </Field>
+    </div>
   );
 }
 
@@ -890,7 +964,12 @@ function SystemCard({ system }: { system: SystemDef }): ReactNode {
 }
 
 const isConnectable = (connection: Connection): connection is Connection & { id: ConnectableId } =>
-  connection.id === 'azure' || connection.id === 'copilot' || connection.id === 'bedrock' || connection.id === 'calendar';
+  connection.id === 'azure' ||
+  connection.id === 'copilot' ||
+  connection.id === 'bedrock' ||
+  connection.id === 'calendar' ||
+  // O Teams só se conecta onde o app consegue ler as conversas; senão, é copiar e colar.
+  (connection.id === 'teams' && connection.status !== 'manual');
 
 /** A ordem em que os cartões aparecem: o que conectar primeiro vem primeiro. */
 const ORDER: readonly ConnectionId[] = ['azure', 'copilot', 'bedrock', 'calendar', 'folders', 'teams'];

@@ -45,6 +45,7 @@ import type {
   SystemDef,
   Task,
   TaskDraft,
+  TaskEffort,
   TaskOrigin,
   TaskStage,
 } from '../domain/model';
@@ -72,13 +73,14 @@ export const STATE_VERSION = 5;
 
 /** O que fica guardado de uma conexão: nunca um segredo, só o que a tela mostra sobre ela. */
 export interface KeptConnection {
-  id: Extract<ConnectionId, 'azure' | 'copilot' | 'bedrock' | 'calendar' | 'folders'>;
+  id: Extract<ConnectionId, 'azure' | 'copilot' | 'bedrock' | 'calendar' | 'folders' | 'teams'>;
   connected: boolean;
   account?: string;
   method?: ConnectionMethod;
   detail?: string;
   checkedAt?: string;
   cardsReadAt?: string;
+  messagesReadAt?: string;
 }
 
 export interface PersistedState {
@@ -217,7 +219,18 @@ function draft(value: unknown): TaskDraft | undefined {
     systemId: optionalText(value['systemId']),
     dueOn: optionalText(value['dueOn']),
     priority,
+    cardType: optionalText(value['cardType']),
+    effort: effort(value['effort']),
   });
+}
+
+const effort = (value: unknown): TaskEffort | undefined => (value === 'quick' || value === 'long' ? value : undefined);
+
+/** Teams: a conversa de onde um pedido veio. O endereço só é aceito quando é do próprio Teams. */
+function chatOf(value: unknown): InboxItem['chat'] {
+  if (!isRecord(value) || typeof value['name'] !== 'string') return undefined;
+  const url = optionalText(value['url']);
+  return compact({ name: value['name'], url: url && /^https:\/\/teams\.(microsoft|cloud\.microsoft)\.com\//.test(url) ? url : undefined });
 }
 
 function request(entry: unknown): InboxItem[] {
@@ -233,6 +246,7 @@ function request(entry: unknown): InboxItem[] {
       suggestion: draft(entry['suggestion']),
       images: images(entry['images']),
       messageIds: someStrings(entry['messageIds']),
+      chat: chatOf(entry['chat']),
       auto: inboxAuto(entry['auto']),
     }),
   ];
@@ -272,6 +286,7 @@ function origin(value: unknown): TaskOrigin | undefined {
       systemId: optionalText(kept['systemId']),
       images: images(kept['images']),
       messageIds: someStrings(kept['messageIds']),
+      chat: chatOf(kept['chat']),
     }),
     draftBy: by === 'ai' || by === 'rules' ? by : 'person',
     automatic: value['automatic'] === true,
@@ -583,7 +598,7 @@ function azureProject(value: unknown): AzureProject[] {
 }
 
 const METHODS: readonly ConnectionMethod[] = ['microsoft', 'az', 'pat', 'gh', 'device', 'token', 'github', 'm365', 'm365-code', 'aws-profile', 'aws-keys', 'aws-api-key', 'aws-console'];
-const KEPT_CONNECTIONS = ['azure', 'copilot', 'bedrock', 'calendar', 'folders'] as const;
+const KEPT_CONNECTIONS = ['azure', 'copilot', 'bedrock', 'calendar', 'folders', 'teams'] as const;
 
 function keptConnection(value: unknown): KeptConnection[] {
   if (!isRecord(value)) return [];
@@ -598,6 +613,7 @@ function keptConnection(value: unknown): KeptConnection[] {
       detail: optionalText(value['detail']),
       checkedAt: optionalText(value['checkedAt']),
       cardsReadAt: optionalText(value['cardsReadAt']),
+      messagesReadAt: optionalText(value['messagesReadAt']),
     }),
   ];
 }
@@ -631,6 +647,8 @@ function task(entry: unknown): Task[] {
       acceptance: list(entry['acceptance']).filter((line): line is string => typeof line === 'string'),
       priority,
       dueOn: optionalText(entry['dueOn']),
+      cardType: optionalText(entry['cardType']),
+      effort: effort(entry['effort']),
       stage,
       stoppedAt:
         isRecord(stopped) && typeof stopped['note'] === 'string'
@@ -1069,6 +1087,7 @@ export function connectionsOf(kept: readonly KeptConnection[], available: Readon
       detail: last?.detail ?? '',
       checkedAt: last?.checkedAt,
       cardsReadAt: last?.cardsReadAt,
+      messagesReadAt: last?.messagesReadAt,
     });
   });
 }
@@ -1139,8 +1158,8 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     brainStats: statsOf(snapshot.brain),
     azureProjects: snapshot.azureProjects,
     connections: snapshot.connections.flatMap((connection): KeptConnection[] =>
-      connection.id === 'azure' || connection.id === 'copilot' || connection.id === 'bedrock' || connection.id === 'calendar' || connection.id === 'folders'
-        ? connection.status === 'unavailable'
+      connection.id === 'azure' || connection.id === 'copilot' || connection.id === 'bedrock' || connection.id === 'calendar' || connection.id === 'folders' || connection.id === 'teams'
+        ? connection.status === 'unavailable' || connection.status === 'manual'
           ? []
           : [
               compact({
@@ -1151,6 +1170,7 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
                 detail: connection.detail || undefined,
                 checkedAt: connection.checkedAt,
                 cardsReadAt: connection.cardsReadAt,
+                messagesReadAt: connection.messagesReadAt,
               }),
             ]
         : [],

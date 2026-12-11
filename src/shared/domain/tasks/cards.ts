@@ -206,15 +206,25 @@ const PRIORITY_LABEL: Readonly<Record<1 | 2 | 3, string>> = { 1: '1 (urgente)', 
 
 type CardText = Pick<Task, 'title' | 'summary' | 'acceptance' | 'priority'>;
 
-/** O que um card novo diz, no formato do Azure: o texto da tarefa, a prioridade, a pessoa para quem é e a área do time. */
-export function cardFieldsOf(task: CardText, target: CardTarget, assignedTo: string | undefined): CardFieldChange[] {
+/** Os passos para reproduzir de um Bug: onde o Azure espera a descrição de um defeito. */
+const REPRO_STEPS = 'Microsoft.VSTS.TCM.ReproSteps';
+
+/**
+ * O que um card novo diz, no formato do Azure: o texto da tarefa, a prioridade,
+ * a pessoa para quem é e a área do time. Com `fields` (os campos que o tipo do
+ * card tem), um campo que o tipo não tem fica de fora: um Bug sem critérios de
+ * aceite, por exemplo, ganha a descrição nos passos para reproduzir.
+ */
+export function cardFieldsOf(task: CardText, target: CardTarget, assignedTo: string | undefined, fields?: readonly string[]): CardFieldChange[] {
   const description = task.summary
     .split('\n')
     .map((line) => escapeHtml(line))
     .join('<br>');
-  return [
+  const has = (field: string): boolean => !fields || fields.includes(field);
+  const all: CardFieldChange[] = [
     { op: 'add', path: '/fields/System.Title', value: task.title },
     { op: 'add', path: '/fields/System.Description', value: `<div>${description}</div>` },
+    ...(fields?.includes(REPRO_STEPS) ? [{ op: 'add' as const, path: `/fields/${REPRO_STEPS}`, value: `<div>${description}</div>` }] : []),
     ...(task.acceptance.length > 0
       ? [{ op: 'add' as const, path: '/fields/Microsoft.VSTS.Common.AcceptanceCriteria', value: `<ul>${task.acceptance.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>` }]
       : []),
@@ -222,14 +232,43 @@ export function cardFieldsOf(task: CardText, target: CardTarget, assignedTo: str
     ...(assignedTo ? [{ op: 'add' as const, path: '/fields/System.AssignedTo', value: assignedTo }] : []),
     { op: 'add', path: '/fields/System.AreaPath', value: target.areaPath },
   ];
+  // Os campos do próprio sistema (System.*) valem em todo tipo; os outros, só onde o tipo os tem.
+  return all.filter((change) => {
+    const field = change.path.replace('/fields/', '');
+    return field.startsWith('System.') || has(field);
+  });
+}
+
+/** Um tipo de card do processo de um projeto, e os campos que ele tem. */
+export interface CardTypeInfo {
+  /** "Bug", "User Story", "Epic", "Quick Win"... como o Azure chama. */
+  name: string;
+  /** Os nomes de referência dos campos ("Microsoft.VSTS.Common.AcceptanceCriteria"...). */
+  fields: string[];
+}
+
+/**
+ * O tipo com que o card de uma tarefa é criado: o que a IA escolheu, quando o
+ * processo do projeto tem esse tipo; senão, o padrão do backlog do time.
+ */
+export function cardTypeFor(task: Pick<Task, 'cardType'>, target: CardTarget, types: readonly CardTypeInfo[]): CardTypeInfo | { name: string; fields?: undefined } {
+  const wanted = task.cardType?.toLowerCase();
+  const chosen = wanted ? types.find((type) => type.name.toLowerCase() === wanted) : undefined;
+  return chosen ?? types.find((type) => type.name === target.type) ?? { name: target.type };
 }
 
 /** Como o card vai ficar no Azure, campo por campo, com os nomes que o Azure mostra; e a mudança exata para quem quiser ver. */
-export function cardPreviewOf(task: CardText, target: CardTarget, assignedTo: string | undefined, where: { project: string; board: string }): CardPreview {
+export function cardPreviewOf(
+  task: CardText,
+  target: CardTarget,
+  assignedTo: string | undefined,
+  where: { project: string; board: string },
+  type: { name: string; fields?: readonly string[] } = { name: target.type },
+): CardPreview {
   return {
     project: where.project,
     board: where.board,
-    type: target.type,
+    type: type.name,
     fields: [
       { label: 'Título', value: task.title },
       { label: 'Descrição', value: task.summary },
@@ -238,7 +277,7 @@ export function cardPreviewOf(task: CardText, target: CardTarget, assignedTo: st
       ...(assignedTo ? [{ label: 'Atribuído a', value: assignedTo }] : []),
       { label: 'Área', value: target.areaPath },
     ],
-    technical: JSON.stringify(cardFieldsOf(task, target, assignedTo), null, 2),
+    technical: JSON.stringify(cardFieldsOf(task, target, assignedTo, type.fields), null, 2),
   };
 }
 

@@ -45,6 +45,8 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'BUILD_CORRECAO_IA', group: 'ai', kind: 'choice', secret: false, fallback: 'fazer', options: ['fazer', 'propor', 'desligada'] },
   // As novidades da tela Hoje: "ligado" deixa a IA resumir e pôr em ordem; desligado, a lista vem na ordem do app.
   { name: 'RESUMO_IA', group: 'ai', kind: 'choice', secret: false, fallback: 'ligado', options: ['ligado', 'desligado'] },
+  // O modelo dos agentes que só leem e classificam (as mensagens do Teams): "basico" usa o mais barato da IA em uso.
+  { name: 'MODELO_BASICO', group: 'ai', kind: 'text', secret: false, fallback: 'basico' },
   { name: 'COPILOT_GITHUB_TOKEN', group: 'copilot', kind: 'secret', secret: true },
   { name: 'COPILOT_MOTOR', group: 'copilot', kind: 'file', secret: false, example: 'C:\\copilot\\copilot-runtime.exe' },
   { name: 'COPILOT_MODELO', group: 'copilot', kind: 'text', secret: false, fallback: 'auto' },
@@ -76,6 +78,8 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'SAUDE_REGIAO', group: 'aws', kind: 'region', secret: false, example: 'sa-east-1' },
   // O app que a TI da empresa registrou para o Maestro ler o calendário. O diretório é o de AZURE_TENANT_ID.
   { name: 'M365_CLIENT_ID', group: 'microsoft', kind: 'guid', secret: false, example: '00000000-0000-0000-0000-000000000000' },
+  // Um pedido que chega pelo Teams: "fazer" cria o card no board sozinho, com o tipo que a IA escolheu; "propor" deixa em "Para aprovar".
+  { name: 'TEAMS_CARD', group: 'microsoft', kind: 'choice', secret: false, fallback: 'propor', options: ['propor', 'fazer'] },
   // Os arquivos de modelo da IA local, onde a equipe de TI os deixou (usados como estão, sem cópia).
   { name: 'IA_LOCAL_MODELO', group: 'local-ai', kind: 'file', secret: false, example: 'C:\\modelos\\Qwen3.5-4B-Q4_K_M.gguf' },
   { name: 'IA_LOCAL_BUSCA', group: 'local-ai', kind: 'file', secret: false, example: 'C:\\modelos\\Qwen3-Embedding-0.6B-Q8_0.gguf' },

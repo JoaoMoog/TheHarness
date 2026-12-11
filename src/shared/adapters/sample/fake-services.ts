@@ -1,3 +1,4 @@
+import type { TeamsMessage } from '../../domain/tasks/teams';
 import type { AzureProject, LocalAiState, QuestionKind } from '../../domain/model';
 import type {
   AiService,
@@ -37,7 +38,9 @@ export interface FakeServicesOptions {
   /** Os projetos que o "Azure" mostra. */
   projects: () => AzureProject[];
   /** O que dá errado, para ensaiar. */
-  fail?: { azure?: ConnectError['kind']; ai?: ConnectError['kind']; bedrock?: ConnectError['kind']; calendar?: ConnectError['kind']; clone?: CloneError['kind']; fix?: FixError['kind'] };
+  fail?: { azure?: ConnectError['kind']; ai?: ConnectError['kind']; bedrock?: ConnectError['kind']; calendar?: ConnectError['kind']; teams?: ConnectError['kind']; clone?: CloneError['kind']; fix?: FixError['kind'] };
+  /** As mensagens que o Teams de mentira tem nas conversas da pessoa. */
+  teamsMessages?: () => TeamsMessage[];
   /** A IA de mentira não muda nada ao corrigir: "Pode iniciar" termina sem mudanças. */
   fixChangesNothing?: boolean;
   /** O que os pull requests de mentira dizem quando conferidos (o padrão: juntados). */
@@ -152,7 +155,7 @@ export function pretendAnswer(input: PrevalidationInput): PrevalidationAnswer {
 const FACT = /\b(cai as|roda as|roda toda|fica no|fica na|cuida d|e responsavel|e a dona|e o dono|vem do|vem da|e gerado|e gerada|e feito|e feita)\b/;
 
 /** Palavras que, sozinhas, só agradecem ou concordam: não são trabalho a fazer. */
-const THANKS: ReadonlySet<string> = new Set(['ok', 'okay', 'obrigado', 'obrigada', 'valeu', 'beleza', 'blz', 'show', 'perfeito', 'combinado', 'certo', 'top', 'otimo', 'muito', 'bom', 'dia', 'tarde', 'noite']);
+const THANKS: ReadonlySet<string> = new Set(['ok', 'okay', 'obrigado', 'obrigada', 'valeu', 'beleza', 'blz', 'show', 'perfeito', 'combinado', 'certo', 'top', 'otimo', 'muito', 'bom', 'dia', 'tarde', 'noite', 'pessoal', 'galera', 'gente']);
 
 /** Palavras que têm sentido num título ou num pedido: quatro letras ou mais, e que não sejam "para" ou "como". */
 const meaningful = (text: string): string[] => plainWords(text).filter((word) => word.length > 3 && !SMALL_WORDS.has(word));
@@ -164,7 +167,7 @@ const meaningful = (text: string): string[] => plainWords(text).filter((word) =>
  */
 export function pretendOrganize(input: OrganizeInput): Record<string, unknown> {
   const text = input.request.text.trim();
-  const blank = { taskId: null, why: null, title: null, summary: null, acceptance: [], systemId: null, priority: null, dueOn: null, requestedBy: null, remember: [] };
+  const blank = { taskId: null, why: null, title: null, summary: null, acceptance: [], systemId: null, priority: null, dueOn: null, requestedBy: null, cardType: null, effort: null, remember: [] };
   const words = plainWords(text);
   if (words.length > 0 && words.length <= 6 && words.every((word) => THANKS.has(word))) {
     return { ...blank, kind: 'not-a-request', why: 'É só um agradecimento.' };
@@ -184,10 +187,18 @@ export function pretendOrganize(input: OrganizeInput): Record<string, unknown> {
     (task) => from && task.requestedBy?.trim().toLowerCase() === from && meaningful(task.title).filter((word) => said.has(word)).length >= 2,
   );
   if (followed) return { ...blank, kind: 'follow-up', taskId: followed.id, remember };
+  // O tipo do card e o tamanho, do jeito mais simples: defeito é Bug e rápido; coisa nova é história (ou feature) e demorada.
+  const plain = ` ${words.join(' ')} `;
+  const broken = /\b(erro|errado|errada|bug|quebrou|quebrado|falha|falhando|parou)\b/.test(plain);
+  const big = /\b(novo|nova|relatorio|integracao|modulo|tela)\b/.test(plain);
+  const pick = (...names: string[]): string | null => names.map((name) => (input.cardTypes ?? []).find((type) => type.toLowerCase() === name.toLowerCase())).find(Boolean) ?? null;
+  const cardType = broken ? pick('Bug') : big ? pick('Feature', 'User Story') : pick('Quick Win', 'User Story');
   return {
     ...blank,
     remember,
     kind: 'new',
+    cardType,
+    effort: broken || !big ? 'quick' : 'long',
     title: suggestTitle(text),
     summary: text,
     acceptance: ['O pedido funciona como descrito.', 'O que já existia continua funcionando.'],
@@ -306,6 +317,19 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           url: `https://dev.azure.com/empresa/Gest%C3%A3o%20de%20Demandas/_workitems/edit/${id}`,
           changedAt: new Date().toISOString(),
         };
+      },
+      async cardTypes() {
+        await abortable(delay * 0.2);
+        const fields = ['System.Title', 'System.Description', 'Microsoft.VSTS.Common.Priority', 'Microsoft.VSTS.Common.AcceptanceCriteria'];
+        return [
+          { name: 'Initiative', fields },
+          { name: 'Epic', fields },
+          { name: 'Feature', fields },
+          { name: 'User Story', fields },
+          { name: 'Quick Win', fields },
+          { name: 'Bug', fields: ['System.Title', 'Microsoft.VSTS.TCM.ReproSteps', 'Microsoft.VSTS.Common.Priority'] },
+          { name: 'Task', fields },
+        ];
       },
       async cardTarget(_org, project, team) {
         await abortable(delay);
@@ -1019,6 +1043,22 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         await abortable(delay * 0.5, signal);
         if (options.fail?.calendar) throw new ConnectError(options.fail.calendar, 'pretend failure');
         return sampleMeetings().filter((each) => each.end > from && each.start < to);
+      },
+      async signOut() {},
+    },
+    teams: {
+      async signIn({ step, signal, deviceCode }) {
+        if (deviceCode) step({ kind: 'device-code', code: 'TM4K9QPA', url: 'https://microsoft.com/devicelogin' });
+        else step({ kind: 'waiting-browser', url: 'https://login.microsoftonline.com' });
+        await abortable(delay * 2.5, signal);
+        if (options.fail?.teams) throw new ConnectError(options.fail.teams, 'pretend failure');
+        return { account: 'voce@empresa.com.br', method: deviceCode ? 'm365-code' : 'm365' };
+      },
+      async messagesSince({ since, signal }) {
+        await abortable(delay * 0.3, signal);
+        if (options.fail?.teams) throw new ConnectError(options.fail.teams, 'pretend failure');
+        // As mensagens de mentira chegam uma vez, logo depois de conectar: a próxima leitura já não as traz.
+        return (options.teamsMessages?.() ?? []).filter((message) => message.at > since);
       },
       async signOut() {},
     },

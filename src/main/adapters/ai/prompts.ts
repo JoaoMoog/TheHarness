@@ -24,6 +24,8 @@ export const ORGANIZE_SCHEMA = {
     priority: { type: ['integer', 'null'] },
     dueOn: { type: ['string', 'null'] },
     requestedBy: { type: ['string', 'null'] },
+    cardType: { type: ['string', 'null'] },
+    effort: { type: ['string', 'null'] },
     remember: {
       type: 'array',
       items: {
@@ -34,7 +36,7 @@ export const ORGANIZE_SCHEMA = {
       },
     },
   },
-  required: ['kind', 'taskId', 'why', 'title', 'summary', 'acceptance', 'systemId', 'priority', 'dueOn', 'requestedBy', 'remember'],
+  required: ['kind', 'taskId', 'why', 'title', 'summary', 'acceptance', 'systemId', 'priority', 'dueOn', 'requestedBy', 'cardType', 'effort', 'remember'],
   additionalProperties: false,
 } as const;
 
@@ -63,6 +65,10 @@ export function organizePrompt(input: OrganizeInput): string {
     '',
     'Decida o que o pedido é, em "kind":',
     '- "new": um trabalho novo. Escreva "title" (curto, até 80 caracteres, sem ponto final), "summary" (o que precisa ser feito, em poucas frases claras) e "acceptance" (de 1 a 5 frases curtas de como saber que está pronto). Diga "systemId" (um "id" da lista de sistemas, ou null se o pedido não deixar claro), "priority" (1 urgente, 2 normal, 3 pode esperar), "dueOn" (o prazo no formato AAAA-MM-DD, só se o pedido disser um; senão null) e "requestedBy" (o nome de quem pediu).',
+    (input.cardTypes ?? []).length > 0
+      ? `  Diga também "cardType": o tipo do card no board, exatamente um destes: ${JSON.stringify(input.cardTypes ?? [])}. Algo quebrado ou errado que já existia é Bug (ou o tipo de defeito da lista); um ajuste pequeno e claro pode ser o tipo de entrega rápida, se a lista tiver um ("Quick Win", por exemplo); uma funcionalidade nova para quem usa é User Story (ou Product Backlog Item, Requirement); algo grande, com várias histórias, é Feature; um objetivo de negócio que junta várias features é Epic; acima disso, Initiative. Na dúvida, null.`
+      : '  "cardType" vai como null.',
+    '  E "effort": "quick" se dá para fazer em algumas horas (um ajuste, um texto, uma correção pequena e clara), "long" se leva dias (algo novo, várias telas ou sistemas, precisa de análise). Na dúvida, "long".',
     '- "follow-up": um ajuste ou complemento de uma das tarefas em andamento; diga o "id" dela em "taskId".',
     '- "not-a-request": não pede trabalho nenhum (um agradecimento, um "ok", conversa); diga o motivo em "why", em poucas palavras.',
     input.remember

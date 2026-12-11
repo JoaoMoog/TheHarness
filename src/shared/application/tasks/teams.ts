@@ -1,0 +1,197 @@
+import type { MaestroApi, Snapshot } from '../../contracts/api';
+import type { InboxItem, Task } from '../../domain/model';
+import { ORGANIZE_CREDITS, canAfford } from '../../domain/tasks/auto';
+import { organizeInputOf, readOrganizeAnswer, rulesDraft } from '../../domain/tasks/organize';
+import type { Organized } from '../../domain/tasks/organize';
+import { TEAMS_FIRST_LOOK_MS, basicModel, batchMessages, inboxInputOf, looksLikeRequest, seenMessageIds } from '../../domain/tasks/teams';
+import type { TeamsBatch } from '../../domain/tasks/teams';
+import { withAutomaticCredits } from '../../domain/tasks/usage';
+import { variableValue } from '../../domain/connections/variables';
+import * as connected from '../../domain/connections/connected-state';
+import * as change from '../../domain/tasks/transitions';
+import type { ChangeContext } from '../../domain/tasks/transitions';
+import { t } from '../../presentation/textos';
+import { ORGANIZE_TIMEOUT_MS } from '../connections/connected';
+import { ConnectError, isAbort } from '../ports';
+import type { Services } from '../ports';
+import { aiOf } from '../ai/ai';
+import { cardTypeNames } from './card-types';
+
+/**
+ * O agente do Teams: a cada minuto, o app pergunta ao Teams o que chegou nas
+ * conversas da pessoa e um modelo barato lê cada mensagem (ou algumas seguidas
+ * da mesma pessoa) e decide:
+ *
+ * - não é pedido ("ok", "valeu", conversa): fica de fora, e nada é guardado;
+ * - é sobre uma tarefa em andamento: vira pendência dela (com o Automático);
+ * - é trabalho novo: entra em "Minhas tarefas" já escrito, com o tipo do card
+ *   (um dos tipos do processo do projeto) e se é rápido ou demorado. Com o
+ *   Automático, vira tarefa sozinho; com TEAMS_CARD em "fazer", o card é criado
+ *   no board sozinho também.
+ *
+ * Sem a IA (ou sem créditos do dia), regras simples deixam passar só o que tem
+ * cara de pedido. Nada do que a IA escreve vai para o Teams.
+ */
+
+export interface TeamsHost {
+  read(): Snapshot;
+  write(next: Snapshot): void;
+  context(): ChangeContext;
+  services: Services;
+  /** Chegou um pedido: o Automático o transforma em tarefa, quando está ligado. */
+  received(inboxId: string): void;
+  /** Cria o card de uma tarefa no board, com o tipo dela. */
+  createCard(taskId: string): Promise<void>;
+}
+
+export type TeamsActions = Pick<MaestroApi, 'refreshTeams'> & { dispose(): void };
+
+/** Uma tarefa que veio do Teams há mais que isso não ganha card sozinha: alguém já a viu. */
+const CARD_WINDOW_MS = 24 * 3_600_000;
+/** A próxima leitura começa um pouco antes de agora: uma mensagem pode levar um instante para aparecer no Graph. */
+const OVERLAP_MS = 2 * 60_000;
+/** Quantas mensagens já lidas o app lembra, para não ler de novo uma que não era pedido. */
+const MAX_TRIAGED = 500;
+
+export function teamsActions(host: TeamsHost): TeamsActions {
+  const { read, write, services } = host;
+  const now = (): Date => new Date(host.context().now);
+  let disposed = false;
+  let reading: Promise<void> | null = null;
+  /** As tarefas cujo card já foi tentado nesta sessão: uma recusa do Azure não vira uma tentativa por minuto. */
+  const cardTried = new Set<string>();
+  /** As mensagens já lidas nesta sessão, pedido ou não: a sobra de uma leitura para a outra não é lida duas vezes. */
+  const triaged = new Set<string>();
+
+  /** Soma o que custou ler uma mensagem: ao mês e ao dia, como tudo o que o app faz sozinho. */
+  function spend(credits: number): void {
+    if (credits <= 0) return;
+    const snapshot = read();
+    write({ ...snapshot, aiUsage: withAutomaticCredits({ ...snapshot.aiUsage, used: snapshot.aiUsage.used + Math.ceil(credits) }, credits, now()) });
+  }
+
+  /**
+   * O que um grupo de mensagens é. `null` quando a IA não foi perguntada (ou
+   * não respondeu): aí as regras simples decidem.
+   */
+  async function triage(item: InboxItem, cardTypes: string[]): Promise<Organized | null> {
+    const snapshot = read();
+    const ai = aiOf(services, snapshot);
+    if (!ai || !snapshot.features.organize || !canAfford(snapshot, ORGANIZE_CREDITS, now())) return null;
+    try {
+      const input = organizeInputOf(snapshot, item, now(), undefined, { cardTypes, model: basicModel(snapshot) });
+      const answered = await ai.service.organize(input, AbortSignal.timeout(ORGANIZE_TIMEOUT_MS));
+      spend(answered.credits);
+      return readOrganizeAnswer(answered.answer, read(), item, now(), cardTypes);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Um grupo de mensagens: lido, e posto onde deve ficar. `true` quando virou pedido. */
+  async function handle(batch: TeamsBatch, cardTypes: string[]): Promise<boolean> {
+    const context = host.context();
+    const item: InboxItem = { id: context.newId('in'), ...inboxInputOf(batch) };
+    const organized = await triage(item, cardTypes);
+    if (disposed) return false;
+    // Lida enquanto outra leitura a registrava: a mesma mensagem nunca entra duas vezes.
+    if (batch.messageIds.some((id) => seenMessageIds(read()).has(id))) return false;
+    if (organized?.kind === 'not-a-request' || (!organized && !looksLikeRequest(batch.text))) return false;
+
+    const latest = read();
+    if (organized?.kind === 'follow-up') {
+      write({ ...latest, inbox: [item, ...latest.inbox] });
+      // Com o Automático, vira pendência da tarefa, como a pessoa teria feito; sem ele, espera em "Minhas tarefas".
+      if (read().settings.automatic && read().tasks.some((task) => task.id === organized.taskId)) {
+        write(change.attachRequestToTask(read(), item.id, organized.taskId, host.context()).snapshot);
+      }
+      return true;
+    }
+    const suggestion = organized?.kind === 'new' ? organized.draft : rulesDraft(item, latest, now());
+    const from = organized?.kind === 'new' && organized.requestedBy ? organized.requestedBy : item.from;
+    write({ ...latest, inbox: [{ ...item, ...(from ? { from } : {}), suggestion }, ...latest.inbox] });
+    host.received(item.id);
+    return true;
+  }
+
+  /** Com TEAMS_CARD em "fazer": as tarefas que vieram do Teams há pouco ganham o card no board, com o tipo que a IA escolheu. */
+  function createWantedCards(): void {
+    const snapshot = read();
+    if (variableValue(snapshot.variables, 'TEAMS_CARD') !== 'fazer' || !snapshot.features.cardsCreate) return;
+    const since = now().getTime() - CARD_WINDOW_MS;
+    const wanted = snapshot.tasks.filter(
+      (task: Task) =>
+        task.origin?.request.source === 'teams' &&
+        task.cardId === undefined &&
+        !task.cardCreation &&
+        task.systemId !== undefined &&
+        Date.parse(task.origin.createdAt) >= since &&
+        !cardTried.has(task.id),
+    );
+    for (const task of wanted) {
+      cardTried.add(task.id);
+      void host.createCard(task.id).catch(() => undefined);
+    }
+  }
+
+  async function readMessages(): Promise<void> {
+    const teams = services.teams;
+    const connection = connected.connectionOf(read(), 'teams');
+    if (!teams || connection?.status !== 'connected') return;
+    const started = now();
+    const since = connection.messagesReadAt ?? new Date(started.getTime() - TEAMS_FIRST_LOOK_MS).toISOString();
+    let messages;
+    try {
+      messages = await teams.messagesSince({ since });
+    } catch (error) {
+      if (isAbort(error)) return;
+      // O que só a pessoa pode consertar (um login vencido, a permissão que falta) aparece na conexão; a rede que vai e volta, não.
+      if (error instanceof ConnectError && (error.kind.startsWith('m365-') || error.kind.startsWith('teams-'))) {
+        const current = connected.connectionOf(read(), 'teams');
+        write(connected.patchConnection(read(), 'teams', { status: 'attention', account: current?.account, detail: current?.detail ?? '', problem: { kind: error.kind, detail: error.detail } }));
+      }
+      throw error;
+    }
+
+    const seen = seenMessageIds(read());
+    const fresh = messages.filter((message) => !seen.has(message.id) && !triaged.has(message.id));
+    for (const message of fresh) triaged.add(message.id);
+    // Só as mais recentes ficam lembradas: as antigas já ficaram para trás da próxima leitura.
+    for (const old of [...triaged].slice(0, Math.max(0, triaged.size - MAX_TRIAGED))) triaged.delete(old);
+    const batches = batchMessages(fresh);
+    const cardTypes = batches.length > 0 ? await cardTypeNames(read(), services) : [];
+    let requests = 0;
+    for (const batch of batches) {
+      if (disposed) return;
+      if (await handle(batch, cardTypes)) requests++;
+    }
+
+    const overlap = new Date(started.getTime() - OVERLAP_MS).toISOString();
+    const readAt = overlap > since ? overlap : since;
+    const current = connected.connectionOf(read(), 'teams');
+    if (current?.status === 'connected') {
+      write(
+        connected.patchConnection(read(), 'teams', {
+          ...current,
+          messagesReadAt: readAt,
+          checkedAt: host.context().now,
+          // A última leitura que trouxe algo fica dita no cartão da conexão.
+          detail: fresh.length > 0 ? t.teamsAgent.lastRead(fresh.length, requests) : current.detail,
+        }),
+      );
+    }
+    createWantedCards();
+  }
+
+  return {
+    refreshTeams() {
+      reading ??= readMessages().finally(() => {
+        reading = null;
+      });
+      return reading;
+    },
+    dispose() {
+      disposed = true;
+    },
+  };
+}

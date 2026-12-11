@@ -21,6 +21,8 @@ import { voiceActions } from '../../application/checkin/voice';
 import { conversationActions } from '../../application/checkin/conversation';
 import { cardActions } from '../../application/tasks/cards';
 import { cardPreviewOf } from '../../domain/tasks/cards';
+import { teamsActions } from '../../application/tasks/teams';
+import { sampleTeamsMessages } from './teams';
 import { connectedActions } from '../../application/connections/connected';
 import { setSecretPresence } from '../../domain/connections/connected-state';
 import { withAudit } from '../../domain/delivery/audit';
@@ -112,7 +114,10 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const services = createFakeServices({ delayMs: options.agentDelayMs ?? 900, projects: () => snapshot.azureProjects,
     notCloned: ['experimentos'],
     awsWay: () => snapshot.variables.find((each) => each.name === 'AWS_ENTRADA')?.value,
+    // As conversas do Teams de mentira: as mesmas mensagens, fixas desde a primeira vez que alguém pergunta.
+    teamsMessages: () => (teamsSample ??= sampleTeamsMessages(new Date(stamp()))),
   });
+  let teamsSample: ReturnType<typeof sampleTeamsMessages> | undefined;
   const { dispose: _stop, ...connected } = connectedActions({
     read: () => snapshot,
     write: (next) => update(next),
@@ -121,6 +126,15 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     progressEveryMs: 0,
   });
   const automatic = autoActions({ read: () => snapshot, write: (next) => update(next), context, services, connected });
+  // O agente do Teams, como no app: as mensagens de mentira viram pedidos.
+  const teams = teamsActions({
+    read: () => snapshot,
+    write: (next) => update(next),
+    context,
+    services,
+    received: (inboxId) => automatic.received(inboxId),
+    createCard: (taskId) => cards.createCard(taskId),
+  });
   // Os cards chegam do mesmo jeito que no app, vindos do Azure de mentira.
   const cards = cardActions({
     read: () => snapshot,
@@ -495,6 +509,11 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     },
 
     ...connected,
+    async connect(id, input) {
+      await connected.connect(id, input);
+      if (id === 'teams') void teams.refreshTeams().catch(() => undefined);
+    },
+    refreshTeams: teams.refreshTeams,
     validateWithAi: agents.validateWithAi,
     startFix: agents.startFix,
     writeTestPlan: agents.writeTestPlan,

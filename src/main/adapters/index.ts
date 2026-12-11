@@ -28,6 +28,7 @@ import type { CopilotService, GithubLogin } from './ai/copilot';
 import { createHttp } from './http';
 import { openInEditor } from './git/editor';
 import { createM365Service } from './microsoft365/m365';
+import { createTeamsService } from './microsoft365/teams';
 import { maskUrl, note } from './journal';
 import { downloadMotor, motorHere } from './ai/motor';
 import { findGit } from './git/git';
@@ -344,6 +345,23 @@ export function createServices(secrets: Secrets | null): Services {
         },
       },
       note: ({ url, ...rest }) => note('microsoft 365', { url: maskUrl(String(url)), ...rest }),
+    }),
+    // As conversas do Teams: o mesmo aplicativo do Entra ID do calendário, com um login guardado à parte.
+    teams: createTeamsService({
+      fetch: fetchHere,
+      authority: m365Authority,
+      graph: graphUrl,
+      clientId: () => variable('M365_CLIENT_ID'),
+      tenant: () => variable('AZURE_TENANT_ID'),
+      openUrl: (url) => void openInBrowser(url).catch(() => undefined),
+      kept: {
+        get: () => secrets?.get('TEAMS_REFRESH_TOKEN'),
+        async set(value) {
+          if (!secrets) throw new Error('Secrets cannot be kept on this computer.');
+          await secrets.keep('TEAMS_REFRESH_TOKEN', value);
+        },
+      },
+      note: ({ url, ...rest }) => note('teams', { url: maskUrl(String(url)), ...rest }),
     }),
     // A IA local: os arquivos numa pasta só deles, os modelos num processo à parte.
     localAi: pretendLocalAi

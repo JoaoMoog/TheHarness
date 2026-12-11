@@ -39,6 +39,7 @@ import {
 } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { CardTreePath } from '@/components/card-tree';
+import { FromTeams, TaskKind } from '@/components/task-kind';
 import { useApp, useStartTask } from '@/lib/app';
 import { hrefFor, navigate } from '@/lib/router';
 import { DuePill, UrgentMark } from '@/components/board';
@@ -839,6 +840,12 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
             {system ? <Tag>{system.name}</Tag> : null}
             {task.priority === 1 && task.stage !== 'done' ? <UrgentMark /> : null}
             {task.dueOn && task.stage !== 'done' ? <DuePill dueOn={task.dueOn} now={now} /> : null}
+            <TaskKind cardType={task.cardId === undefined ? task.cardType : undefined} effort={task.effort} />
+            {task.origin?.request.chat ? (
+              <span className="text-sm text-muted-foreground">
+                <FromTeams chat={task.origin.request.chat} />
+              </span>
+            ) : null}
             {task.requestedBy ? (
               <span className="inline-flex items-center gap-1.5 text-sm">
                 <Avatar name={task.requestedBy} size="sm" />

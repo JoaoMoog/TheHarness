@@ -1,6 +1,7 @@
 import type { CardPreview, MaestroApi, Snapshot } from '../../contracts/api';
 import type { Task } from '../../domain/model';
-import { cardFieldsOf, cardPreviewOf, cardProjects } from '../../domain/tasks/cards';
+import { cardFieldsOf, cardPreviewOf, cardProjects, cardTypeFor } from '../../domain/tasks/cards';
+import { cardTypesIn } from './card-types';
 import { variableValue } from '../../domain/connections/variables';
 import { applyCards } from '../../domain/tasks/cards-state';
 import * as connected from '../../domain/connections/connected-state';
@@ -180,16 +181,18 @@ export function cardActions(host: CardsHost): CardActions {
       if (read().tasks.find((candidate) => candidate.id === taskId)?.cardId !== undefined) return;
     }
     const target = await targetOf(org, project, board);
-    const fields = cardFieldsOf(task, target, account);
+    // O tipo que a IA escolheu (Bug, Feature...), quando o processo do projeto o tem; senão, o padrão do time.
+    const type = cardTypeFor(task, target, await cardTypesIn(read(), services, project));
+    const fields = cardFieldsOf(task, target, account, type.fields);
     // O Azure diz antes se aceitaria; isto não cria nada.
-    await azure.createCard(org, project, target.type, fields, { validateOnly: true });
+    await azure.createCard(org, project, type.name, fields, { validateOnly: true });
 
     // Anotado antes de o Azure ser chamado: uma criação interrompida é procurada, nunca feita duas vezes.
     changeTask(taskId, (current) => ({ ...current, cardCreation: { startedAt: host.context().now, project, title: task.title } }));
     await host.kept();
     let created;
     try {
-      created = await azure.createCard(org, project, target.type, fields);
+      created = await azure.createCard(org, project, type.name, fields);
     } catch (error) {
       if (error instanceof CardRefusedError) {
         forgetCreation(taskId);
@@ -202,7 +205,7 @@ export function cardActions(host: CardsHost): CardActions {
       connectionProblem(error);
       throw error;
     }
-    link(taskId, created, target.type);
+    link(taskId, created, type.name);
   }
 
   return {
@@ -218,7 +221,7 @@ export function cardActions(host: CardsHost): CardActions {
       need();
       const { org, project, board, task, account } = whereOf(taskId);
       const target = await targetOf(org, project, board);
-      return cardPreviewOf(task, target, account, { project, board });
+      return cardPreviewOf(task, target, account, { project, board }, cardTypeFor(task, target, await cardTypesIn(read(), services, project)));
     },
 
     createCard(taskId) {

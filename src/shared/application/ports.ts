@@ -29,7 +29,8 @@ import type { RiskFacts } from '../domain/delivery/risk';
 import type { RememberIdea } from '../domain/brain/brain-judge';
 import type { RepoFacts, StudyAnswer, StudyInput } from '../domain/brain/study';
 import type { OrganizeInput } from '../domain/tasks/organize';
-import type { AzureCard, CardFieldChange, CardState, CardTarget } from '../domain/tasks/cards';
+import type { TeamsMessage } from '../domain/tasks/teams';
+import type { AzureCard, CardFieldChange, CardState, CardTarget, CardTypeInfo } from '../domain/tasks/cards';
 import type { ReviewAnswer } from '../domain/review/pr-review';
 import type { AzureDiscovery, AzureRepository, FoundRepository } from '../domain/connections/discovery';
 import type { SentNote } from '../domain/brain/brain-search';
@@ -198,6 +199,11 @@ export interface AzureService {
    * procurada com `findCreated`.
    */
   createCard(org: string, project: string, type: string, fields: CardFieldChange[], options?: { validateOnly?: boolean }): Promise<CreatedCard>;
+  /**
+   * Os tipos de card que o processo do projeto deixa criar (sem os escondidos,
+   * como Test Case), com os campos de cada um. Lido uma vez e guardado.
+   */
+  cardTypes?(org: string, project: string): Promise<CardTypeInfo[]>;
   /** Os cards que a pessoa criou desde ontem com este título: para achar um cuja criação foi interrompida. */
   findCreated(org: string, project: string, title: string): Promise<number[]>;
   /** Os estados de um tipo de card, na ordem do Azure: o primeiro "em andamento" é para onde vai um card começado. */
@@ -753,6 +759,26 @@ export interface CalendarService {
   signOut(): Promise<void>;
 }
 
+/* ------------------------------------------------------------------ Teams */
+
+/**
+ * As conversas do Teams da pessoa, só lidas, pelo Microsoft Graph, com o mesmo
+ * aplicativo do Entra ID do calendário (a permissão Chat.Read). O login fica
+ * guardado pelo serviço, ao lado dos outros segredos, e nunca chega ao motor.
+ */
+export interface TeamsService {
+  /** Entra: abre o login da Microsoft no navegador (mostrado por `step`), ou, com `deviceCode`, mostra um código. */
+  signIn(input: { step: StepReporter; signal: AbortSignal; deviceCode?: boolean }): Promise<CalendarSignIn>;
+  /**
+   * As mensagens que outras pessoas escreveram para a pessoa nas conversas (de
+   * duas pessoas ou de grupo, sem chat de reunião) depois de `since` (ISO), as
+   * mais antigas primeiro.
+   */
+  messagesSince(input: { since: string; signal?: AbortSignal }): Promise<TeamsMessage[]>;
+  /** Esquece o login. */
+  signOut(): Promise<void>;
+}
+
 /**
  * A IA local, neste computador: os arquivos dos modelos (trazidos pela pessoa,
  * conferidos, guardados numa pasta só deles) e o motor que os roda num
@@ -845,6 +871,8 @@ export interface Services {
   /** O Claude no AWS Bedrock: faz o mesmo que o Copilot, pela conta da AWS da empresa. */
   bedrock?: AiService;
   calendar?: CalendarService;
+  /** As conversas do Teams, para os pedidos chegarem sozinhos. */
+  teams?: TeamsService;
   localAi?: LocalAiService;
   voice?: VoiceService;
 }
@@ -859,7 +887,7 @@ export type { RememberIdea };
 
 export type { OrganizeInput };
 
-export type { AzureCard, CardFieldChange, CardState, CardTarget };
+export type { AzureCard, CardFieldChange, CardState, CardTarget, CardTypeInfo };
 
 export type { ReviewAnswer };
 
