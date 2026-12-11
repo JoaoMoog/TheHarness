@@ -59,6 +59,8 @@ import { AI_SPEND_KINDS } from '../domain/tasks/cost';
 import type { TaskSpend } from '../domain/tasks/cost';
 import type { Briefing } from '../domain/tasks/news';
 import { readAutoModes } from '../domain/ai/autopilot';
+import { readAgentGuides } from '../domain/ai/agent-guides';
+import { readAgentFlows } from '../domain/ai/flows';
 
 /**
  * O que o app guarda de um dia para o outro: só o que a pessoa fez. Todo o
@@ -788,6 +790,18 @@ function settings(value: unknown): Settings {
     releaseFreeze: releaseFreeze(value['releaseFreeze']),
     releaseScheduler: releaseScheduler(value['releaseScheduler']),
     agents: readAutoModes(value['agents']),
+    ...optionalAgentSettings(value),
+  };
+}
+
+/** O jeito de cada agente, os fluxos e o "Fazer agora" que pergunta: só quando a pessoa mudou algo. */
+function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, 'agentGuides' | 'agentFlows' | 'askFlowOnFocus'> {
+  const guides = readAgentGuides(value['agentGuides']);
+  const flows = readAgentFlows(value['agentFlows']);
+  return {
+    ...(guides ? { agentGuides: guides } : {}),
+    ...(flows ? { agentFlows: flows } : {}),
+    ...(value['askFlowOnFocus'] === false ? { askFlowOnFocus: false } : {}),
   };
 }
 

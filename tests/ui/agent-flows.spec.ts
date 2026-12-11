@@ -1,0 +1,86 @@
+import { expect, test } from '@playwright/test';
+
+/**
+ * Os fluxos de agentes: "Fazer agora" pergunta se a pessoa quer deixar os
+ * agentes fazerem e mostra o fluxo do tipo do card; o fluxo anda na tarefa e
+ * na tela Agentes; cada agente tem um texto editável, com um modelo padrão
+ * para todos; e os fluxos se editam na tela Agentes.
+ */
+
+test.describe('fluxos de agentes', () => {
+  test('"Fazer agora" num bug mostra o fluxo de bug, e os agentes trabalham um depois do outro', async ({ page }) => {
+    await page.goto('/#tarefa-4498');
+    await page.getByRole('region', { name: 'Agora' }).getByRole('button', { name: 'Fazer agora: Erro ao gerar segunda via de boleto' }).click();
+    const ask = page.getByRole('dialog', { name: 'Deixar os agentes fazerem?' });
+    await expect(ask).toContainText('Este card parece ser bug.');
+    await expect(ask.getByRole('combobox', { name: 'Fluxo' })).toHaveValue('bug');
+    for (const name of ['Pré-validador', 'Validador', 'Corretor', 'Revisor de código', 'Especialista em teste']) await expect(ask.getByText(name, { exact: true }).first()).toBeVisible();
+    await expect(ask).toContainText('o pull request abre como rascunho');
+    await ask.getByRole('button', { name: 'Deixar os agentes fazerem' }).click();
+    await expect(ask).toHaveCount(0);
+
+    const panel = page.getByRole('region', { name: 'Fluxo de agentes' });
+    await expect(panel).toContainText('Fluxo de bug');
+    // Um agente de cada vez: o da vez aparece trabalhando, e o fluxo chega ao fim.
+    await expect(panel.locator('[data-status="running"]').first()).toBeVisible();
+    await expect(panel).toContainText('Terminou', { timeout: 30_000 });
+    await expect(panel.locator('[data-agent="tester"]')).toHaveAttribute('data-status', 'done');
+  });
+
+  test('a tela Agentes mostra quem está trabalhando, ao vivo', async ({ page }) => {
+    await page.goto('/#tarefa-4498');
+    await page.getByRole('region', { name: 'Agora' }).getByRole('button', { name: 'Fazer agora: Erro ao gerar segunda via de boleto' }).click();
+    await page.getByRole('dialog', { name: 'Deixar os agentes fazerem?' }).getByRole('button', { name: 'Deixar os agentes fazerem' }).click();
+    await page.goto('/#agentes');
+    const live = page.getByRole('region', { name: 'Trabalhando agora' });
+    await expect(live).toContainText('1 fluxo rodando');
+    await expect(live.locator('[data-busy]').first()).toBeVisible();
+    await expect(live.locator('[data-task="t-4498"]')).toContainText('Erro ao gerar segunda via de boleto');
+    await expect(live).toContainText('Nenhum agente está trabalhando agora', { timeout: 30_000 });
+  });
+
+  test('"Não perguntar de novo" desliga a pergunta, e a tela Agentes liga de volta', async ({ page }) => {
+    await page.goto('/#tarefa-4498');
+    await page.getByRole('region', { name: 'Agora' }).getByRole('button', { name: 'Fazer agora: Erro ao gerar segunda via de boleto' }).click();
+    const ask = page.getByRole('dialog', { name: 'Deixar os agentes fazerem?' });
+    await ask.getByRole('checkbox', { name: /Não perguntar de novo/ }).check();
+    await ask.getByRole('button', { name: 'Eu mesmo faço' }).click();
+    await expect(page.getByRole('region', { name: 'Agora' })).toContainText('Você está nesta tarefa agora.');
+    await page.goto('/#agentes');
+    await expect(page.getByRole('switch', { name: 'Perguntar ao clicar em "Fazer agora"' })).not.toBeChecked();
+  });
+
+  test('editar um agente e o modelo padrão: as regras aparecem como vão para a IA', async ({ page }) => {
+    await page.goto('/#agentes');
+    await page.getByRole('button', { name: 'Editar Corretor' }).click();
+    const dialog = page.getByRole('dialog', { name: 'O jeito do Corretor' });
+    await dialog.getByRole('textbox', { name: 'O que ele não deve fazer' }).fill('Não mexer em migrations.\nNão trocar bibliotecas.');
+    await expect(dialog.getByRole('complementary', { name: 'Como vai para a IA' })).toContainText('Não mexer em migrations.');
+    await dialog.getByRole('button', { name: 'Salvar' }).click();
+    await expect(page.getByRole('status')).toContainText('Texto do agente salvo.');
+    await expect(page.locator('li', { has: page.getByRole('button', { name: 'Editar Corretor' }) })).toContainText('Texto seu');
+
+    await page.getByRole('button', { name: 'Modelo padrão' }).click();
+    const base = page.getByRole('dialog', { name: 'Modelo padrão de todos os agentes' });
+    await base.getByRole('textbox', { name: 'O que ele deve fazer' }).fill('Responder sempre em português.');
+    await base.getByRole('button', { name: 'Salvar' }).click();
+    await page.getByRole('button', { name: 'Editar Validador' }).click();
+    await expect(page.getByRole('dialog', { name: 'O jeito do Validador' })).toContainText('Responder sempre em português.');
+  });
+
+  test('editar um fluxo: tirar um passo, marcar "esperar meu ok" e salvar', async ({ page }) => {
+    await page.goto('/#agentes');
+    const flows = page.getByRole('region', { name: 'Fluxos de agentes' });
+    await flows.getByRole('button', { name: 'Editar: Fluxo de bug' }).click();
+    const form = flows.getByRole('form', { name: 'Editar: Fluxo de bug' });
+    await form.getByRole('button', { name: 'Tirar Especialista em teste' }).click();
+    await form.locator('li', { hasText: 'Corretor' }).getByRole('checkbox', { name: 'Esperar meu ok antes' }).check();
+    await form.getByRole('button', { name: 'Salvar fluxo' }).click();
+    await expect(page.getByRole('status')).toContainText('Fluxo salvo.');
+    const bug = flows.locator('[data-flow="bug"]');
+    await expect(bug.locator('[data-agent="tester"]')).toHaveCount(0);
+    await expect(bug).toContainText('Esperar meu ok antes');
+    await flows.getByRole('button', { name: 'Voltar aos fluxos de fábrica' }).click();
+    await expect(bug.locator('[data-agent="tester"]')).toHaveCount(1);
+  });
+});

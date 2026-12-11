@@ -211,6 +211,76 @@ export type AgentId =
   | 'fixer'
   | 'tester';
 
+/* ------------------------------------------- o jeito de cada agente e os fluxos */
+
+/**
+ * O que um agente deve e não deve fazer, nas palavras da pessoa. Cada linha
+ * vira uma regra no pedido à IA (`domain/ai/agent-guides`).
+ */
+export interface AgentGuide {
+  /** O que ele deve fazer, uma regra por linha. */
+  does: string;
+  /** O que ele não deve fazer, uma regra por linha. */
+  avoid: string;
+}
+
+/** O modelo padrão, que vale para todos os agentes, e o jeito de cada um. Ausente: os textos de fábrica. */
+export interface AgentGuides {
+  base?: AgentGuide;
+  agents?: Partial<Record<AgentId, AgentGuide>>;
+}
+
+/** Os agentes que entram num fluxo: os que trabalham numa tarefa, um depois do outro. */
+export type FlowAgentId = 'prevalidator' | 'reproducer' | 'fixer' | 'code-reviewer' | 'tester';
+
+/** De que tipo é o trabalho de um card: cada tipo tem o seu fluxo. */
+export type WorkKind = 'bug' | 'feature' | 'other';
+
+export interface FlowStep {
+  agent: FlowAgentId;
+  /** O fluxo para antes deste passo e espera o "Pode seguir" da pessoa. */
+  waitForMe?: boolean;
+}
+
+/** Uma sequência de agentes para um tipo de trabalho, editável na tela Agentes. */
+export interface AgentFlow {
+  id: string;
+  name: string;
+  kind: WorkKind;
+  steps: FlowStep[];
+}
+
+export type FlowStepStatus = 'pending' | 'running' | 'waiting' | 'done' | 'skipped' | 'failed';
+
+export interface FlowRunStep {
+  agent: FlowAgentId;
+  status: FlowStepStatus;
+  waitForMe?: boolean;
+  /** A pessoa já disse "Pode seguir" neste passo. */
+  approved?: boolean;
+  startedAt?: string;
+  finishedAt?: string;
+  /** O que o agente achou ou por que parou, numa frase. */
+  note?: string;
+  /** O agente não trabalhou de novo: o resultado já estava na tarefa. */
+  reused?: boolean;
+}
+
+/** Um fluxo rodando numa tarefa: em que passo está e o que cada agente deixou. */
+export interface FlowRun {
+  runId: string;
+  flowId: string;
+  name: string;
+  kind: WorkKind;
+  /** `waiting`: parou e espera a pessoa (um passo com "esperar meu ok", ou algo que pede olhar). */
+  status: 'running' | 'waiting' | 'done' | 'stopped' | 'failed';
+  startedAt: string;
+  finishedAt?: string;
+  steps: FlowRunStep[];
+  /** Por que o fluxo parou, quando parou. */
+  note?: string;
+}
+
 export interface AgentActivity {
   id: string;
   agentId: AgentId;

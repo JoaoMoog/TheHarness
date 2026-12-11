@@ -679,6 +679,8 @@ export interface ReviewInput {
   notes: SentNote[];
   model: string;
   maxCredits: number;
+  /** As regras do revisor de código escritas pela pessoa na tela Agentes. */
+  instructions?: string;
 }
 
 

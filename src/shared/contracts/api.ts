@@ -360,6 +360,12 @@ export interface MaestroApi {
   sendReviewReplies(taskId: string): Promise<void>;
   /** Para o agente que está trabalhando na tarefa. */
   stopAgentWork(taskId: string, work: 'reproduction' | 'fix' | 'testPlan'): Promise<void>;
+  /** "Deixar os agentes fazerem": roda o fluxo de agentes da tarefa (o do tipo do card, ou `flowId`), um agente depois do outro. Volta na hora. */
+  runAgentFlow(taskId: string, flowId?: string): Promise<void>;
+  /** Para o fluxo de agentes da tarefa e o agente que estiver trabalhando nele. */
+  stopAgentFlow(taskId: string): Promise<void>;
+  /** "Pode seguir": o fluxo que esperava a pessoa (ou parou num passo) continua. */
+  continueAgentFlow(taskId: string): Promise<void>;
   /** O que a pessoa diz sobre um achado. Uma correção ou uma resposta vira nota; `null` volta atrás. */
   judgeFinding(taskId: string, findingId: string, verdict: FindingVerdict | null): Promise<void>;
   saveNote(input: NoteInput): Promise<BrainNote>;

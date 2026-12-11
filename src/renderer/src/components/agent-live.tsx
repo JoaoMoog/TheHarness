@@ -1,0 +1,144 @@
+import { ArrowUpRight } from 'lucide-react';
+import type { ReactNode } from 'react';
+import type { FlowAgentId, Task } from '@shared/domain/model';
+import { FLOW_AGENTS, currentStep, flowActive, progressOf, stepsDone, workRunning } from '@shared/domain/ai/flows';
+import { timeAgo } from '@shared/presentation/format/dates';
+import { taskRoute } from '@shared/contracts/routes';
+import { Panel, PanelHeader, Pill, cx } from '@/components/kit';
+import { AGENT_ICON, FlowControls, FlowNow, FlowTrack, RUN_TONE, stepsOfRun } from '@/components/agent-flow';
+import { useApp } from '@/lib/app';
+import { hrefFor } from '@/lib/router';
+import { t } from '@/textos';
+
+/**
+ * "Trabalhando agora": a equipe de agentes e quem está em qual tarefa. Cada
+ * agente aparece como um crachá (livre, ou pulsando na tarefa em que está), e
+ * cada fluxo rodando aparece com o desenho dele, o passo da vez e o que o
+ * agente está lendo naquele momento. Tudo vem do retrato, então atualiza sozinho.
+ */
+
+const cardOf = (task: Task): string => (task.cardId ? `#${task.cardId}` : task.title);
+
+/** As tarefas em que um agente está trabalhando agora. */
+function busyWith(tasks: readonly Task[], agent: FlowAgentId): Task[] {
+  return tasks.filter((task) => workRunning(task, agent));
+}
+
+function Badge({ agent, tasks }: { agent: FlowAgentId; tasks: readonly Task[] }): ReactNode {
+  const Icon = AGENT_ICON[agent];
+  const on = busyWith(tasks, agent);
+  const busy = on.length > 0;
+  return (
+    <li
+      className={cx('flex min-w-0 items-center gap-3 rounded-lg border p-3 transition-colors', busy ? 'border-kind-agent/50 bg-kind-agent/10' : 'border-border bg-card')}
+      data-agent={agent}
+      data-busy={busy || undefined}
+    >
+      <span className="relative grid size-10 shrink-0 place-items-center">
+        {busy ? <span aria-hidden className="absolute size-10 rounded-full bg-kind-agent/25 motion-safe:animate-ping" /> : null}
+        <span className={cx('relative grid size-10 place-items-center rounded-full', busy ? 'bg-kind-agent/20 text-kind-agent ring-2 ring-kind-agent' : 'bg-muted text-muted-foreground')}>
+          <Icon aria-hidden className="size-5" />
+        </span>
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate font-medium">{t.agents.names[agent]}</span>
+        {busy ? (
+          <a href={hrefFor(taskRoute(on[0]!))} className="truncate text-caption text-kind-agent hover:underline">
+            {t.flows.live.onTask(on.map(cardOf).join(', '))}
+          </a>
+        ) : (
+          <span className="flex items-center gap-1.5 text-caption text-muted-foreground">
+            <span aria-hidden className="size-1.5 rounded-full bg-muted-foreground/50" />
+            {t.flows.live.idle}
+          </span>
+        )}
+      </span>
+    </li>
+  );
+}
+
+/** Um fluxo rodando numa tarefa: o desenho, o agente da vez e os botões. */
+function FlowCard({ task }: { task: Task }): ReactNode {
+  const { now } = useApp();
+  const run = task.flowRun!;
+  const index = currentStep(run);
+  return (
+    <li className="flex flex-col gap-4 rounded-lg border border-border bg-card p-4" data-task={task.id}>
+      <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <a href={hrefFor(taskRoute(task))} className="inline-flex min-w-0 items-center gap-1 font-semibold hover:underline">
+            {task.cardId ? <span className="text-muted-foreground">#{task.cardId}</span> : null}
+            <span className="truncate">{task.title}</span>
+            <ArrowUpRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          </a>
+          <span className="text-caption text-muted-foreground">
+            {run.name} · {t.flows.task.step(Math.max(index, stepsDone(run)) + 1, run.steps.length)} · {timeAgo(run.startedAt, now)}
+          </span>
+        </span>
+        <Pill tone={RUN_TONE[run.status]}>{t.flows.runStatus[run.status]}</Pill>
+      </header>
+      <div className="overflow-x-auto pb-1">
+        <div className="min-w-[30rem]">
+          <FlowTrack steps={stepsOfRun(run, task)} kind={run.kind} />
+        </div>
+      </div>
+      <FlowNow run={run} task={task} />
+      <FlowControls run={run} taskId={task.id} />
+    </li>
+  );
+}
+
+/** Um agente trabalhando sem fluxo: pelo botão da tarefa, ou sozinho (o Automático, um agente automático). */
+function AloneLine({ task, agent }: { task: Task; agent: FlowAgentId }): ReactNode {
+  const Icon = AGENT_ICON[agent];
+  return (
+    <li className="flex min-w-0 items-center gap-3 px-1 py-1.5 text-sm">
+      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-kind-agent/15 text-kind-agent">
+        <Icon aria-hidden className="size-3.5" />
+      </span>
+      <span className="font-medium">{t.agents.names[agent]}</span>
+      <a href={hrefFor(taskRoute(task))} className="min-w-0 truncate text-primary hover:underline">
+        {cardOf(task)} {task.cardId ? task.title : ''}
+      </a>
+      <span className="min-w-0 flex-1 truncate text-muted-foreground">{progressOf(task, agent) ?? t.agentWork.starting}</span>
+    </li>
+  );
+}
+
+export function LiveAgentsPanel(): ReactNode {
+  const { snapshot } = useApp();
+  const tasks = snapshot.tasks;
+  const flowing = tasks.filter((task) => flowActive(task.flowRun));
+  const alone = tasks.filter((task) => !flowActive(task.flowRun)).flatMap((task) => FLOW_AGENTS.filter((agent) => workRunning(task, agent)).map((agent) => ({ task, agent })));
+  return (
+    <Panel aria-labelledby="agents-live-title">
+      <PanelHeader id="agents-live-title" title={t.flows.live.title} action={flowing.length > 0 ? <Pill tone="info">{t.flows.live.flows(flowing.length)}</Pill> : null} />
+      <p className="px-5 pb-3 text-sm text-muted-foreground">{t.flows.live.intro}</p>
+      <div className="flex flex-col gap-4 px-5 pb-5">
+        <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5" aria-label={t.flows.live.team}>
+          {FLOW_AGENTS.map((agent) => (
+            <Badge key={agent} agent={agent} tasks={tasks} />
+          ))}
+        </ul>
+        {flowing.length > 0 ? (
+          <ul className="flex flex-col gap-3">
+            {flowing.map((task) => (
+              <FlowCard key={task.id} task={task} />
+            ))}
+          </ul>
+        ) : null}
+        {alone.length > 0 ? (
+          <div className="flex flex-col gap-1">
+            <h3 className="text-caption text-muted-foreground">{t.flows.live.alone}</h3>
+            <ul>
+              {alone.map(({ task, agent }) => (
+                <AloneLine key={`${task.id}-${agent}`} task={task} agent={agent} />
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {flowing.length === 0 && alone.length === 0 ? <p className="rounded-md border border-dashed border-border px-4 py-5 text-center text-sm text-muted-foreground">{t.flows.live.nobody}</p> : null}
+      </div>
+    </Panel>
+  );
+}

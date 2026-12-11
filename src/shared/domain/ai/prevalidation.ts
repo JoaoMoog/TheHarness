@@ -99,6 +99,8 @@ export interface PrevalidationInput {
   /** "auto" deixa o serviço escolher. */
   model: string;
   maxCredits: number;
+  /** O que a pessoa escreveu na tela Agentes sobre o que este agente deve e não deve fazer (`domain/ai/agent-guides`). */
+  instructions?: string;
 }
 
 export interface PrevalidationAnswer {

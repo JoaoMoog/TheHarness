@@ -14,6 +14,13 @@ import { aiOf, serviceOf } from '../ai/ai';
 import { meaningFor } from '../brain/meaning';
 import { CloneError, ConnectError, NotAvailableError, PrevalidationError, isAbort } from '../ports';
 import type { AzureDiscovery, AzureSignIn, RememberIdea, Services } from '../ports';
+import { guideText } from '../../domain/ai/agent-guides';
+
+/** As regras do pré-validador escritas pela pessoa na tela Agentes, quando há alguma. */
+const instructionsFor = (snapshot: { settings: Parameters<typeof guideText>[0] }): { instructions?: string } => {
+  const instructions = guideText(snapshot.settings, 'prevalidator');
+  return instructions ? { instructions } : {};
+};
 
 /**
  * Como o "Conectar", a pré-validação e o Cérebro funcionam, escrito uma vez só
@@ -509,6 +516,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
             remember: snapshot.settings.learnAlone,
             model: modelFor(snapshot),
             maxCredits: credits,
+            ...instructionsFor(snapshot),
           },
           (progress) => {
             const at = Date.now();

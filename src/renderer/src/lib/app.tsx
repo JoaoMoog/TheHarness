@@ -1,9 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { FocusSeed } from '@shared/domain/tasks/notice';
 import type { ReactNode } from 'react';
 import type { MaestroApi, Snapshot, StartTaskResult } from '@shared/contracts/api';
 import { taskBranchName } from '@shared/domain/tasks/naming';
-import type { CapturedImage, EnvironmentId, Task } from '@shared/domain/model';
+import type { AgentId, CapturedImage, EnvironmentId, Task } from '@shared/domain/model';
+import { shouldAskFlow } from '@shared/domain/ai/flows';
 import type { Features } from '@shared/domain/connections/features';
 import type { RoomTarget } from '@shared/domain/control/room';
 import { t } from '@shared/presentation/textos';
@@ -31,7 +32,11 @@ export type Overlay =
   /** O detalhe de algo da Sala de controle, por cima da tela. */
   | { kind: 'peek'; target: RoomTarget }
   /** A lista por trás de um número da Sala de controle. */
-  | { kind: 'peek-list'; list: 'attention' | 'reviews' | 'agents' };
+  | { kind: 'peek-list'; list: 'attention' | 'reviews' | 'agents' }
+  /** Depois de "Fazer agora": deixar os agentes fazerem, com o fluxo do tipo do card. */
+  | { kind: 'agent-flow'; taskId: string }
+  /** "Editar" um agente (ou o modelo padrão de todos): o que ele deve e não deve fazer. */
+  | { kind: 'agent-guide'; agent: AgentId | 'base' };
 
 export interface Toast {
   id: number;
@@ -89,9 +94,27 @@ export function AppProvider({ api, children }: { api: MaestroApi; children: Reac
   const close = useCallback(() => setOverlay(null), []);
   const features = snapshot.features;
 
+  // "Fazer agora", de qualquer lugar do app: a tarefa vira a atual e, com uma IA
+  // conectada, o app pergunta se a pessoa quer deixar os agentes fazerem.
+  const latest = useRef(snapshot);
+  latest.current = snapshot;
+  const asking = useMemo<MaestroApi>(
+    () => ({
+      ...api,
+      async focusTask(taskId, how) {
+        await api.focusTask(taskId, how);
+        if (how && how !== 'click') return;
+        const now = latest.current;
+        const task = now.tasks.find((candidate) => candidate.id === taskId);
+        if (shouldAskFlow(now.settings, now.features.ai, task)) setOverlay({ kind: 'agent-flow', taskId });
+      },
+    }),
+    [api],
+  );
+
   const value = useMemo<AppState>(
     () => ({
-      api,
+      api: asking,
       snapshot,
       features,
       now,
@@ -107,7 +130,7 @@ export function AppProvider({ api, children }: { api: MaestroApi; children: Reac
       focusNotice,
       setFocusNotice,
     }),
-    [api, snapshot, features, now, systemId, overlay, close, toasts, notify, picked, focusNotice],
+    [asking, snapshot, features, now, systemId, overlay, close, toasts, notify, picked, focusNotice],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

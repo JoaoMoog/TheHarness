@@ -11,6 +11,14 @@ import { t } from '../../presentation/textos';
 import { aiOf } from '../ai/ai';
 import { NotAvailableError } from '../ports';
 import type { ReviewAnswer, ReviewInput, Services } from '../ports';
+import { guideText } from '../../domain/ai/agent-guides';
+import type { Settings } from '../../domain/model';
+
+/** As regras do revisor de código escritas pela pessoa na tela Agentes, quando há alguma. */
+function guided(settings: Settings): { instructions?: string } {
+  const instructions = guideText(settings, 'code-reviewer');
+  return instructions ? { instructions } : {};
+}
 
 /**
  * "Revisar antes do PR": a IA lê o que a branch da tarefa muda sobre a de
@@ -107,6 +115,7 @@ export function codeReviewActions(host: CodeReviewHost): CodeReviewActions {
                 notes: [...summaryNotes, ...matching].map((note) => ({ id: note.id, text: note.text, label: noteLabel(note), ...(inSummary.has(note.id) ? { summary: true } : {}) })),
                 model: modelFor(snapshot),
                 maxCredits: Number(variableValue(snapshot.variables, 'COPILOT_LIMITE_CREDITOS')) || DEFAULT_CREDITS,
+                ...guided(snapshot.settings),
               },
               () => undefined,
               signal,

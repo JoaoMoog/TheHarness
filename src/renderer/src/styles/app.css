@@ -743,3 +743,24 @@ body {
     animation: none !important;
   }
 }
+
+/* ---------------------------------------------- o fluxo de agentes andando */
+
+@keyframes flow-run {
+  to {
+    background-position: 24px 0;
+  }
+}
+
+/* A linha entre o agente que terminou e o que está trabalhando: o trabalho "passando" de um para o outro. */
+.flow-running-line {
+  background-image: repeating-linear-gradient(90deg, var(--kind-agent) 0 8px, transparent 8px 16px);
+  background-size: 24px 100%;
+  animation: flow-run 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow-running-line {
+    animation: none;
+  }
+}
