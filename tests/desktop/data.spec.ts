@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { STATE_VERSION, emptyState } from '../../src/shared/application/persisted';
-import { closeApp, launchApp } from './app';
+import { closeApp, goToToday, launchApp } from './app';
 import type { Launched } from './app';
 
 /**
@@ -24,9 +24,10 @@ test('o que foi anotado continua lá depois de fechar e abrir o app de novo', as
   const { dataDir } = launched;
   let window = launched.window;
 
-  // O app da própria pessoa: vazio, e nada inventado.
-  await expect(window.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
+  // O app da própria pessoa abre na Sala de controle: vazio, e nada inventado.
+  await expect(window.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
   await expect(window.getByText('Dados de exemplo')).toHaveCount(0);
+  await goToToday(window);
   // O que precisa da pessoa fica nos cartões: não há lista à parte.
   await expect(window.getByRole('heading', { level: 2, name: 'Precisa de você' })).toHaveCount(0);
 
@@ -60,6 +61,7 @@ test('o que foi anotado continua lá depois de fechar e abrir o app de novo', as
   // E a abertura seguinte encontra tudo.
   launched = await launchApp({ dataDir });
   window = launched.window;
+  await goToToday(window);
   const doing = window.locator('section').filter({ has: window.getByRole('heading', { level: 2, name: 'Fazendo' }) });
   await expect(doing.getByRole('article')).toHaveCount(1);
   await expect(doing.getByRole('article').getByRole('link', { name: 'No extrato em PDF, o total precisa vir em negrito' })).toBeVisible();
@@ -80,6 +82,7 @@ test('um arquivo de dados que não dá para ler é posto de lado, e o app abre p
   const { window } = launched;
   const notice = window.getByRole('alert');
   await expect(notice).toContainText('Não consegui ler seus dados e abri a cópia mais recente que estava boa.');
+  await goToToday(window);
   await expect(window.getByRole('region', { name: 'Pedidos' })).toContainText('Pedido de antes do problema.');
 
   // O arquivo que não deu para ler continua lá, intacto, com outro nome.
