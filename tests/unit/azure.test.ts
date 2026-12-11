@@ -355,6 +355,24 @@ describe('mudando o card da própria pessoa', () => {
     });
   });
 
+  it('lê o estado de um card, para onde o processo deixa ir agora e os filhos com o estado de cada um', async () => {
+    const fake = await fakeAzure();
+    const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
+    const story = await azure.cardStatus!(fake.org, 101);
+    expect(story).toMatchObject({ id: 101, rev: 3, type: 'User Story', title: 'Boleto com juros errados', state: 'Active', category: 'in-progress', parentId: 20 });
+    // Uma história sem regras de transição: qualquer outro estado do tipo, na ordem do Azure.
+    expect(story.moves.map((move) => move.name)).toEqual(['New', 'Resolved', 'Closed', 'Removed']);
+    // Os filhos, de outras pessoas: o aberto primeiro.
+    expect(story.children.map((child) => `${child.id}:${child.state}:${child.category}`)).toEqual(['201:Active:in-progress', '202:Closed:completed']);
+    expect(story.children[0]?.url).toBe(`${fake.org}/Pagamentos/_workitems/edit/201`);
+    expect(fake.calls.some((call) => call.path.endsWith('/_apis/wit/workitems/101') && call.query.includes('expand=relations'))).toBe(true);
+
+    // Um bug com regras: de "New" só vai para "Active".
+    const bug = await azure.cardStatus!(fake.org, 102);
+    expect(bug.moves.map((move) => move.name)).toEqual(['Active']);
+    expect(bug.children).toEqual([]);
+  });
+
   it('escreve um comentário, e muda o que escreveu', async () => {
     const fake = await fakeAzure();
     const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });

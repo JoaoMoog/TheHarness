@@ -4,6 +4,7 @@ import type { CardAncestor, Task } from '@shared/domain/model';
 import { frontsOf, levelOf, pathOf } from '@shared/domain/tasks/card-tree';
 import type { CardLevel, Front } from '@shared/domain/tasks/card-tree';
 import { cx } from '@/components/kit';
+import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
 /**
@@ -149,6 +150,7 @@ function FrontButton({ pressed, onClick, label, count, front }: { pressed: boole
  * este card, cada nível com link para o Azure.
  */
 export function CardTreePath({ task }: { task: Task }): ReactNode {
+  const { open } = useApp();
   const path = pathOf(task);
   if (path.length === 0 || !task.card) return null;
   return (
@@ -158,9 +160,15 @@ export function CardTreePath({ task }: { task: Task }): ReactNode {
           <li key={each.id} className="flex min-w-0 items-center gap-1.5">
             <LevelDot type={each.type} />
             <span className="text-caption text-muted-foreground">{levelName(each.type)}</span>
-            <a href={each.url} target="_blank" rel="noreferrer" className="max-w-[18rem] truncate hover:underline">
+            {/* O estado do card de cima e de cada filho dele, numa janela: dali dá para concluir. */}
+            <button
+              type="button"
+              title={t.cardStatus.seeFor(each.title)}
+              onClick={() => open({ kind: 'card-status', cardId: each.id, title: each.title })}
+              className="max-w-[18rem] truncate hover:underline"
+            >
               {each.title}
-            </a>
+            </button>
             <span aria-hidden className="text-muted-foreground">
               ›
             </span>

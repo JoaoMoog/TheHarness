@@ -20,6 +20,7 @@ import { CloneError, ConnectError, FixError } from '../../application/ports';
 import { stemsOf } from '../../domain/brain/brain';
 import { SMALL_WORDS, plainWords } from '../../domain/tasks/naming';
 import { suggestTitle } from '../../domain/tasks/request';
+import { movesFrom, sortChildren } from '../../domain/tasks/cards';
 import { sampleMeetings } from './meetings';
 import { sampleDrift } from './drift';
 import type { RepoFacts } from '../../domain/brain/study';
@@ -265,7 +266,44 @@ export function createFakeServices(options: FakeServicesOptions): Services {
   const commits: Array<{ path: string; branch: string; message: string }> = [];
   /** Os anexos que o app pôs em cada card (o roteiro de teste). */
   const attachments = new Map<number, Array<{ name: string; size: number; comment: string }>>();
-  const now = (id: number): CardNow => cards.get(id) ?? { rev: 1, state: 'New', category: 'proposed' };
+  /**
+   * A árvore do exemplo no Azure, com os filhos de cada card, de quem quer que
+   * seja: o Épico "Cobrança registrada" tem a Feature "Boletos" ainda aberta;
+   * "Boletos" tem três abertos (dois da pessoa, um da Marina) e um fechado; a
+   * "Aprovação em lote" tem tarefas de colegas.
+   */
+  const TREE: Record<number, { type: string; title: string; state: string; assignedTo?: string; children?: number[] }> = {
+    3001: { type: 'Initiative', title: 'Pagamentos instantâneos 2027', state: 'Active', assignedTo: 'Renata Alves', children: [3100, 3150] },
+    3100: { type: 'Epic', title: 'PIX empresarial', state: 'Active', assignedTo: 'Renata Alves', children: [3210] },
+    3150: { type: 'Epic', title: 'Cobrança registrada', state: 'Active', assignedTo: 'Você', children: [3260, 3270] },
+    3210: { type: 'Feature', title: 'Limites e segurança do PIX', state: 'Active', assignedTo: 'Marina Duarte', children: [4521, 4533] },
+    3270: { type: 'Feature', title: 'Cobrança por PIX com vencimento', state: 'Closed', assignedTo: 'Carlos Lima' },
+    3310: { type: 'Feature', title: 'Extratos e relatórios', state: 'Active', assignedTo: 'Carlos Lima', children: [4467, 5133, 4389] },
+    4521: { type: 'User Story', title: 'Limite do PIX por horário', state: 'Active', assignedTo: 'Você' },
+    4533: { type: 'User Story', title: 'Aviso de pagamento recusado', state: 'New', assignedTo: 'Você' },
+    4467: { type: 'User Story', title: 'Extrato em PDF', state: 'Active', assignedTo: 'Você' },
+    5133: { type: 'User Story', title: 'Filtro por centro de custo', state: 'New', assignedTo: 'Você' },
+    4389: { type: 'User Story', title: 'Filtro por período na lista de pedidos', state: 'Closed', assignedTo: 'Você' },
+    3260: { type: 'Feature', title: 'Boletos', state: 'Active', assignedTo: 'Você', children: [4498, 4540, 4552, 4410] },
+    4498: { type: 'User Story', title: 'Segunda via do boleto com valor errado', state: 'Active', assignedTo: 'Você' },
+    4540: { type: 'Bug', title: 'Baixa em dobro no arquivo de retorno', state: 'Active', assignedTo: 'Você' },
+    4552: { type: 'User Story', title: 'Boleto com desconto até o vencimento', state: 'New', assignedTo: 'Marina Duarte' },
+    4410: { type: 'User Story', title: 'Código de barras no PDF do boleto', state: 'Closed', assignedTo: 'Carlos Lima' },
+    5120: { type: 'User Story', title: 'Aprovação em lote', state: 'Active', assignedTo: 'Você', children: [5121, 5122, 5123] },
+    5121: { type: 'Task', title: 'Botão "Aprovar selecionados"', state: 'Active', assignedTo: 'Carlos Lima' },
+    5122: { type: 'Task', title: 'Testar com mais de 50 pedidos', state: 'New', assignedTo: 'Marina Duarte' },
+    5123: { type: 'Task', title: 'Seleção com caixas na lista', state: 'Closed', assignedTo: 'Carlos Lima' },
+  };
+  const categoryIn = (state: string): CardState['category'] => STATES.find((known) => known.name === state)?.category ?? 'in-progress';
+  const now = (id: number): CardNow => {
+    const known = TREE[id];
+    return cards.get(id) ?? (known ? { rev: 1, state: known.state, category: categoryIn(known.state) } : { rev: 1, state: 'New', category: 'proposed' });
+  };
+  const parentIn = (id: number): number | undefined => {
+    const found = Object.entries(TREE).find(([, card]) => card.children?.includes(id));
+    return found ? Number(found[0]) : undefined;
+  };
+  const cardUrl = (id: number): string => `https://dev.azure.com/empresa/Gest%C3%A3o%20de%20Demandas/_workitems/edit/${id}`;
 
   const repositories = (): AzureRepository[] =>
     options.projects().flatMap((project) =>
@@ -371,6 +409,30 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       async cardNow(_org, id) {
         await abortable(delay / 3);
         return now(id);
+      },
+      async cardStatus(_org, id) {
+        await abortable(delay / 3);
+        const known = TREE[id];
+        const card = now(id);
+        const parent = parentIn(id);
+        const children = (known?.children ?? []).map((child) => {
+          const each = TREE[child]!;
+          const state = now(child);
+          return { id: child, type: each.type, title: each.title, state: state.state, category: state.category, url: cardUrl(child), ...(each.assignedTo ? { assignedTo: each.assignedTo } : {}) };
+        });
+        return {
+          id,
+          rev: card.rev,
+          project: 'Gestão de Demandas',
+          type: known?.type ?? 'User Story',
+          title: known?.title ?? `Card ${id}`,
+          url: cardUrl(id),
+          state: card.state,
+          category: card.category,
+          ...(parent !== undefined ? { parentId: parent } : {}),
+          moves: movesFrom(STATES, undefined, card.state),
+          children: sortChildren(children),
+        };
       },
       // O card de mentira aceita qualquer mudança: não há mais ninguém que possa tê-lo mudado.
       async changeCard(_org, id, changes) {

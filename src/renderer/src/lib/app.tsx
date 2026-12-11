@@ -37,7 +37,9 @@ export type Overlay =
   /** Depois de "Fazer agora": deixar os agentes fazerem, com o fluxo do tipo do card. */
   | { kind: 'agent-flow'; taskId: string }
   /** "Editar" um agente (ou o modelo padrão de todos): o que ele deve e não deve fazer. */
-  | { kind: 'agent-guide'; agent: AgentId | 'base' };
+  | { kind: 'agent-guide'; agent: AgentId | 'base' }
+  /** O estado de um card no Azure e os filhos dele: um card de cima, que não é tarefa da pessoa. */
+  | { kind: 'card-status'; cardId: number; title?: string };
 
 export interface Toast {
   id: number;
