@@ -2,7 +2,8 @@ import type { Snapshot } from '../snapshot';
 import type { ChangeUndo, Conversation, ConversationChange, ConversationUpdate, Question, Task, TaskDetails, Turn, TurnReading } from '../model';
 import type { Candidate } from '../brain/brain-judge';
 import { canUndo as canUndoTask, waitsForPerson } from '../tasks/auto';
-import { MOST_FOLLOW_UPS, MOST_UPDATES, agendaOf, planUpdate, stillAskable } from './conversation';
+import { MOST_FOLLOW_UPS, MOST_UPDATES, agendaOf, dayQuestion, planUpdate, stillAskable } from './conversation';
+import { markDayLogDone } from './day-log';
 import { createTaskFromRequest, editTask } from '../tasks/auto-state';
 import { changeTask } from '../connections/connected-state';
 import { withBoard } from '../tasks/board-state';
@@ -32,16 +33,27 @@ export function currentTurn(snapshot: Snapshot): Turn | undefined {
   return conversation?.current ? conversation.turns.find((turn) => turn.id === conversation.current) : undefined;
 }
 
-/** Uma Conversa nova, com as perguntas deste horário do dia, e a primeira já feita. Uma de cada vez. */
-export function openConversation(snapshot: Snapshot, context: ChangeContext): Snapshot {
-  if (conversationOf(snapshot)) return snapshot;
+/**
+ * Uma Conversa nova, com as perguntas deste horário do dia, e a primeira já
+ * feita. Uma de cada vez. Para registrar o dia (`day`), ela começa por "O que
+ * você fez hoje?"; com uma Conversa já aberta, essa pergunta vem logo depois da
+ * que está na tela.
+ */
+export function openConversation(snapshot: Snapshot, context: ChangeContext, { day = false }: { day?: boolean } = {}): Snapshot {
+  const open = conversationOf(snapshot);
+  if (open) {
+    if (!day || open.day) return snapshot;
+    const asked = open.turns.some((turn) => turn.question.kind === 'day') || open.next.some((question) => question.kind === 'day');
+    return askNext(withConversation(snapshot, { ...open, day: true, next: asked ? open.next : [dayQuestion(), ...open.next] }), context);
+  }
   const conversation: Conversation = {
     id: context.newId('cv'),
     startedAt: context.now,
     turns: [],
-    next: agendaOf(snapshot, new Date(context.now)),
+    next: agendaOf(snapshot, new Date(context.now), { day }),
     changes: [],
     credits: 0,
+    ...(day ? { day: true as const } : {}),
   };
   return askNext(withConversation(snapshot, conversation), context);
 }
@@ -75,10 +87,9 @@ export function answerCurrent(snapshot: Snapshot, text: string, by: 'voice' | 't
   if (!conversation || !turn || !said) return { snapshot, turn: null };
   const answered: Turn = { ...turn, answer: { text: said, by, at: context.now } };
   const { current: _answered, ...rest } = conversation;
-  return {
-    snapshot: withConversation(snapshot, { ...rest, turns: conversation.turns.map((each) => (each.id === turn.id ? answered : each)) }),
-    turn: answered,
-  };
+  const next = withConversation(snapshot, { ...rest, turns: conversation.turns.map((each) => (each.id === turn.id ? answered : each)) });
+  // "O que você fez hoje?" respondida: o dia está registrado, e o lembrete não volta hoje.
+  return { snapshot: turn.question.kind === 'day' ? markDayLogDone(next, new Date(context.now)) : next, turn: answered };
 }
 
 /** "Pular": a pergunta fica sem resposta, e vem a próxima. */

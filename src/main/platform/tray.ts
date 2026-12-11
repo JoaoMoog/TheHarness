@@ -19,6 +19,8 @@ export interface TrayActions {
   now: () => { title: string } | null;
   /** Abre o app no check-in. */
   talk: () => void;
+  /** Abre o app no check-in, em "O que você fez hoje?". */
+  dayLog: () => void;
   /** Abre o app onde ele diz por onde começar. */
   suggest: () => void;
 }
@@ -48,6 +50,7 @@ export function createTray(actions: TrayActions): Tray | null {
     const task: Electron.MenuItemConstructorOptions[] = [
       ...(now === null ? [] : [{ label: t.tray.now(now.title), enabled: false }]),
       { label: `${t.tray.talk}\t${keys.pause}`, click: actions.talk },
+      { label: t.tray.dayLog, click: actions.dayLog },
       { label: t.tray.suggest, click: actions.suggest },
     ];
     return Menu.buildFromTemplate([

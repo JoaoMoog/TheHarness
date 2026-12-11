@@ -1840,6 +1840,7 @@ export const t = {
     quit: 'Sair',
     now: (title: string) => `Agora: ${title}`,
     talk: 'Check-in',
+    dayLog: 'Registrar o dia',
     suggest: 'Por onde começo?',
     tooltipNow: (title: string) => `Maestro · Agora: ${title}`,
     stillHereTitle: 'O Maestro continua aberto',
@@ -1895,6 +1896,30 @@ export const t = {
       folders: 'Vai montar a pasta de cada tarefa, com os repositórios na branch certa.',
       teams: '',
     } satisfies Record<ConnectionId, string>,
+  },
+
+  /** O lembrete de registrar o dia, no horário dos Ajustes (`domain/checkin/day-log`). */
+  dayLog: {
+    notice: {
+      title: 'Hora de registrar o dia',
+      body: 'Conta o que você fez hoje. O Maestro anota em cada tarefa e leva para os cards.',
+    },
+    start: 'Registrar o dia',
+    later: 'Lembrar em 30 min',
+    waiting: 'Hora de registrar o dia: conte o que você fez hoje e o Maestro anota em cada tarefa.',
+    snoozed: (at: string) => `Fica para depois: o lembrete volta às ${at}.`,
+    done: 'Dia registrado hoje.',
+    settings: {
+      title: 'Lembrete para registrar o dia',
+      hint: 'No horário marcado, um aviso do Windows abre o check-in em "O que você fez hoje?". O que você contar vira o "onde parei" de cada tarefa e vai para os cards. Durante uma reunião, o aviso espera ela acabar; com o dia já registrado, ele não aparece.',
+      at: 'Às',
+      days: 'Nos dias',
+      weekdays: ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'],
+      weekdayNames: ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'],
+      next: (when: string) => `Próximo lembrete: ${when}.`,
+      doneToday: 'Hoje o dia já foi registrado.',
+      none: 'Nenhum dia marcado: o lembrete não aparece.',
+    },
   },
 
   /** A saúde de produção depois de uma Subida: os alarmes e os logs da AWS. */
@@ -2880,6 +2905,7 @@ export const t = {
         `"${title}" tem ${count} pendências: ${new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(items.map((item) => `"${item}"`))}${count > items.length ? ' e outras' : ''}. Alguma foi resolvida?`,
       stopped: (title: string) => `Onde você parou em "${title}"?`,
       news: 'O que tem de novo? Me conta as tarefas que chegaram ou que você começou.',
+      day: 'Hora de registrar o dia. O que você fez hoje? Conta tarefa por tarefa: o que andou, onde parou, o que terminou e o que ficou esperando alguém.',
     },
     title: 'Check-in',
     hint: 'Conte o que tem de novo, como contaria para o seu Product Owner: as tarefas que chegaram, as que você começou, onde parou. O app cria as tarefas, pergunta o que falta e atualiza o resto; cada mudança tem Desfazer.',

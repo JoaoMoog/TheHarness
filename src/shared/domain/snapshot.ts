@@ -8,6 +8,7 @@ import type {
   BrainNote,
   Connection,
   Conversation,
+  DayLog,
   Explanation,
   Focus,
   InboxItem,
@@ -82,6 +83,8 @@ export interface Snapshot {
   meetings?: Meetings;
   /** A IA local, onde este app pode ter uma (o app de computador, e o protótipo, de mentira). */
   localAi?: LocalAiState;
+  /** O registro do dia: quando o lembrete apareceu e quando foi feito (`domain/checkin/day-log`). */
+  dayLog?: DayLog;
   /** A Conversa aberta agora, ou a última, para o resumo. Fica só na memória: nunca no arquivo de dados. */
   conversation?: Conversation;
 }

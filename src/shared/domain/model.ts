@@ -17,6 +17,7 @@ export * from './brain/model';
 export * from './connections/model';
 export * from './calendar/model';
 import type { AutoModes } from './ai/autopilot';
+import type { DayLogSettings } from './checkin/model';
 import type { AgentFlow, AgentGuides, AgentModels, AiModelCatalog } from './ai/model';
 
 /* --------------------------------------------------------------- ambientes */
@@ -124,6 +125,8 @@ export interface Settings {
   askFlowOnFocus?: boolean;
   /** O modelo de IA que a pessoa escolheu em cada agente (`domain/ai/agent-models`). Ausente: o sugerido para o trabalho dele. */
   agentModels?: AgentModels;
+  /** O lembrete de registrar o dia (`domain/checkin/day-log`). Ausente: ligado, meia hora antes do fim do dia, de segunda a sexta. */
+  dayLog?: DayLogSettings;
   /** A última lista de modelos que cada provedor devolveu para a conta da pessoa. */
   modelCatalogs?: Partial<Record<'copilot' | 'bedrock', AiModelCatalog>>;
 }
