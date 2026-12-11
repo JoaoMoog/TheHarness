@@ -19,6 +19,7 @@ import type {
 } from '../../domain/model';
 import { fileOf } from '../../domain/brain/brain-file';
 import { sampleDrift } from './drift';
+import { sampleNotices, sampleTeam } from './team';
 import { recoverAudit } from '../../domain/delivery/audit';
 import { taskBranchName } from '../../domain/tasks/naming';
 import { variablesOf } from '../../domain/connections/variables';
@@ -875,7 +876,7 @@ function sampleAudit(snapshot: Snapshot): AuditEntry[] {
 
 export function buildSampleSnapshot(now: Date): Snapshot {
   const snapshot = buildSampleSnapshotWithoutAudit(now);
-  return { ...snapshot, audit: sampleAudit(snapshot) };
+  return { ...snapshot, audit: sampleAudit(snapshot), team: sampleTeam(now, snapshot.repositories), homologNotices: sampleNotices(now) };
 }
 
 function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {

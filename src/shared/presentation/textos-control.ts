@@ -139,6 +139,7 @@ export const controlTexts = {
     bundleLabel: (lane: string, count: number, day: string) => `${lane}: ${count} itens ${day}. Abrir o dia`,
     now: 'agora',
     lanes: {
+      notices: 'Homologação',
       pipelines: 'Pipelines',
       releases: 'Subidas',
       pullRequests: 'Pull requests',

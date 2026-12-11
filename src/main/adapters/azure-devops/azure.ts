@@ -5,6 +5,10 @@ import { runStateOf, stagesInYaml } from '@shared/domain/delivery/pipeline';
 import { SCHEDULER_NAME, SCHEDULER_PATH, SCHEDULER_VERSION_LINE, SCHEDULER_YAML } from '@shared/domain/delivery/scheduler-yaml';
 import { LOG_TAIL_LINES, logTail } from '@shared/domain/delivery/build-failure';
 import { MAX_DEPTH, pathsOf } from '@shared/domain/tasks/cards';
+import { TEAM_BRANCHES_PER_REPOSITORY, TEAM_FILES_PER_BRANCH } from '@shared/domain/delivery/team';
+import type { FoundBranch, TeamBuild, TeamPullRequest } from '@shared/domain/delivery/team';
+import { NOTICE_TAG, noticeCardType, noticeDescription, noticeTitle, readNoticeText } from '@shared/domain/delivery/homolog-notice';
+import type { HomologNotice } from '@shared/domain/delivery/homolog-notice';
 import { NeedsLoginError } from './az';
 import type { AzCli } from './az';
 import type { EntraLogin } from './entra';
@@ -427,7 +431,15 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
     return tenant;
   }
 
-  return {
+  /** Quem está conectado, para reconhecer as branches da própria pessoa pelo autor do commit. */
+  async function whoAmI(org: string, signal?: AbortSignal): Promise<{ email?: string; name?: string }> {
+    const data = await connectionData(org, signal).catch(() => ({}) as ConnectionData);
+    const email = data.authenticatedUser?.properties?.Account?.$value?.toLowerCase();
+    const name = data.authenticatedUser?.providerDisplayName?.toLowerCase();
+    return { ...(email ? { email } : {}), ...(name ? { name } : {}) };
+  }
+
+  const service: AzureServiceWithGit = {
     async signIn({ org, tenantId, step, signal, deviceCode }): Promise<AzureSignIn> {
       cached = null;
       const mode = modeNow();
@@ -1134,7 +1146,204 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       cached = null;
       if (modeNow() === 'microsoft') await entra?.signOut();
     },
+
+    async teamBranches(org, project, repository, { base: from, since, known, signal }) {
+      const authorization = await auth(signal);
+      const repoAt = `${base(org)}/${encodeURIComponent(project)}/_apis/git/repositories/${encodeURIComponent(repository)}`;
+      type Stat = { name?: string; aheadCount?: number; commit?: { commitId?: string; comment?: string; author?: { name?: string; email?: string; date?: string } } };
+      // Cada branch com o último commit e quantos commits ela tem que produção não tem: um pedido só.
+      const stats = await http.all<Stat>(`${repoAt}/stats/branches?baseVersionDescriptor.version=${encodeURIComponent(from)}&baseVersionDescriptor.versionType=branch&${API}`, {
+        auth: authorization,
+        signal,
+      });
+      const me = await whoAmI(org, signal);
+      const sinceAt = new Date(since).getTime();
+      const recent = stats
+        .filter((stat) => stat.name && stat.name !== from && (stat.aheadCount ?? 0) > 0 && new Date(stat.commit?.author?.date ?? 0).getTime() >= sinceAt)
+        .sort((a, b) => (b.commit?.author?.date ?? '').localeCompare(a.commit?.author?.date ?? ''))
+        .slice(0, TEAM_BRANCHES_PER_REPOSITORY);
+      const found: FoundBranch[] = [];
+      for (const stat of recent) {
+        const name = stat.name!;
+        const commit = stat.commit?.commitId ?? '';
+        const author = stat.commit?.author ?? {};
+        let files: string[];
+        let filesCut = false;
+        const before = known[name];
+        if (before && before.commit === commit) {
+          files = before.files;
+          filesCut = Boolean(before.filesCut);
+        } else {
+          // O que a branch muda desde onde saiu de produção: só os caminhos, sem o conteúdo.
+          type Diff = { changes?: Array<{ item?: { path?: string; isFolder?: boolean } }> };
+          const { data } = await http
+            .json<Diff>(
+              `${repoAt}/diffs/commits?baseVersion=${encodeURIComponent(from)}&baseVersionType=branch&targetVersion=${encodeURIComponent(name)}&targetVersionType=branch&diffCommonCommit=true&$top=${TEAM_FILES_PER_BRANCH + 1}&${API}`,
+              { auth: authorization, signal },
+            )
+            .catch(() => ({ data: {} as Diff }));
+          const paths = (data.changes ?? []).flatMap((change) => (change.item?.path && !change.item.isFolder ? [change.item.path.replace(/^\/+/, '')] : []));
+          files = paths.slice(0, TEAM_FILES_PER_BRANCH);
+          filesCut = paths.length > TEAM_FILES_PER_BRANCH;
+        }
+        const email = author.email?.toLowerCase();
+        const mine = Boolean((me.email && email === me.email) || (me.name && author.name?.toLowerCase() === me.name));
+        found.push({
+          branch: name,
+          author: author.name || author.email || '',
+          ...(author.email ? { authorEmail: author.email } : {}),
+          ...(mine ? { mine: true } : {}),
+          lastCommitAt: author.date ?? '',
+          lastCommit: (stat.commit?.comment ?? '').split(/\r?\n/)[0]!.slice(0, 200),
+          commit,
+          ahead: stat.aheadCount ?? 0,
+          files,
+          ...(filesCut ? { filesCut: true } : {}),
+        });
+      }
+      return found;
+    },
+
+    async teamPullRequests(org, project, since, signal) {
+      type Entry = {
+        pullRequestId?: number;
+        status?: string;
+        title?: string;
+        sourceRefName?: string;
+        targetRefName?: string;
+        closedDate?: string;
+        createdBy?: { displayName?: string };
+        repository?: { name?: string };
+      };
+      const { data } = await http.json<{ value?: Entry[] }>(`${base(org)}/${encodeURIComponent(project)}/_apis/git/pullrequests?searchCriteria.status=all&$top=300&${API}`, {
+        auth: await auth(signal),
+        signal,
+      });
+      const sinceAt = new Date(since).getTime();
+      const branch = (ref: string | undefined): string => (ref ?? '').replace(/^refs\/heads\//, '');
+      return (data.value ?? []).flatMap((entry): TeamPullRequest[] => {
+        if (!entry.pullRequestId || !entry.repository?.name) return [];
+        const active = entry.status === 'active';
+        const merged = entry.status === 'completed' && new Date(entry.closedDate ?? 0).getTime() >= sinceAt;
+        if (!active && !merged) return [];
+        return [
+          {
+            id: entry.pullRequestId,
+            repository: entry.repository.name,
+            source: branch(entry.sourceRefName),
+            target: branch(entry.targetRefName),
+            status: active ? 'active' : 'completed',
+            title: entry.title ?? '',
+            url: `${base(org)}/${encodeURIComponent(project)}/_git/${encodeURIComponent(entry.repository.name)}/pullrequest/${entry.pullRequestId}`,
+            ...(entry.createdBy?.displayName ? { author: entry.createdBy.displayName } : {}),
+            ...(entry.closedDate && merged ? { closedAt: entry.closedDate } : {}),
+          },
+        ];
+      });
+    },
+
+    async teamBuilds(org, project, since, signal) {
+      type Build = {
+        id?: number;
+        status?: string;
+        result?: string;
+        sourceBranch?: string;
+        queueTime?: string;
+        startTime?: string;
+        definition?: { name?: string };
+        repository?: { name?: string };
+        _links?: { web?: { href?: string } };
+      };
+      const { data } = await http.json<{ value?: Build[] }>(
+        `${base(org)}/${encodeURIComponent(project)}/_apis/build/builds?minTime=${encodeURIComponent(since)}&queryOrder=queueTimeDescending&$top=300&${API}`,
+        { auth: await auth(signal), signal },
+      );
+      return (data.value ?? []).flatMap((build): TeamBuild[] => {
+        if (!build.sourceBranch?.startsWith('refs/heads/') || !build.repository?.name) return [];
+        const status: TeamBuild['status'] =
+          build.status !== 'completed' ? 'running' : build.result === 'succeeded' || build.result === 'partiallySucceeded' ? 'succeeded' : build.result === 'canceled' ? 'canceled' : 'failed';
+        return [
+          {
+            repository: build.repository.name,
+            branch: build.sourceBranch.slice('refs/heads/'.length),
+            name: build.definition?.name ?? '',
+            status,
+            at: build.startTime ?? build.queueTime ?? '',
+            url: build._links?.web?.href ?? `${base(org)}/${encodeURIComponent(project)}/_build/results?buildId=${build.id ?? 0}`,
+          },
+        ];
+      });
+    },
+
+    async homologNotices(org, project, signal) {
+      const at = base(org);
+      const authorization = await auth(signal);
+      const tag = NOTICE_TAG.replace(/'/g, "''");
+      const ids = await idsOf(
+        at,
+        project,
+        `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.Tags] CONTAINS '${tag}' AND [System.ChangedDate] >= @Today - 30 ORDER BY [System.ChangedDate] DESC`,
+        authorization,
+        signal,
+      );
+      if (ids.length === 0) return [];
+      const fields = ['System.Id', 'System.TeamProject', 'System.WorkItemType', 'System.Title', 'System.Description', 'System.State', 'System.CreatedBy', 'System.CreatedDate'];
+      const { data } = await http.json<{ value?: Array<WorkItemEntry | null> }>(
+        `${at}/_apis/wit/workitems?ids=${ids.slice(0, CARDS_PER_READ).join(',')}&fields=${fields.join(',')}&errorPolicy=omit&${API}`,
+        { auth: authorization, signal },
+      );
+      const notices: HomologNotice[] = [];
+      for (const entry of data.value ?? []) {
+        if (!entry?.fields) continue;
+        const read = readNoticeText(text(entry.fields['System.Description']));
+        // Um card com a etiqueta e sem a linha da janela não é um aviso que o app entenda.
+        if (!read) continue;
+        const type = text(entry.fields['System.WorkItemType']);
+        const category = await categoryOf(at, project, type, text(entry.fields['System.State']), authorization, signal);
+        const creator = entry.fields['System.CreatedBy'] as { displayName?: string } | string | undefined;
+        notices.push({
+          id: String(entry.id),
+          cardId: entry.id,
+          project,
+          ...read,
+          by: typeof creator === 'string' ? creator.replace(/\s*<.*>$/, '') : (creator?.displayName ?? ''),
+          createdAt: text(entry.fields['System.CreatedDate']),
+          url: `${at}/${encodeURIComponent(project)}/_workitems/edit/${entry.id}`,
+          ...(category === 'completed' || category === 'removed' || category === 'resolved' ? { ended: true } : {}),
+          ...(type ? { type } : {}),
+        });
+      }
+      return notices;
+    },
+
+    async createHomologNotice(org, project, input) {
+      const types = (await service.cardTypes?.(org, project).catch(() => [])) ?? [];
+      const type = noticeCardType(types.map((each) => each.name)) ?? 'Issue';
+      const who = await connectionData(org).then((data) => data.authenticatedUser?.providerDisplayName || accountOf(data), () => '');
+      const fields = [
+        { op: 'add' as const, path: '/fields/System.Title', value: noticeTitle(input) },
+        { op: 'add' as const, path: '/fields/System.Description', value: noticeDescription({ ...input, by: who || 'alguém do time' }) },
+        { op: 'add' as const, path: '/fields/System.Tags', value: NOTICE_TAG },
+      ];
+      const created = await service.createCard(org, project, type, fields);
+      return { id: String(created.id), cardId: created.id, project, start: input.start, end: input.end, reason: input.reason, by: who, createdAt: new Date().toISOString(), url: created.url, type };
+    },
+
+    async endHomologNotice(org, project, cardId, comment) {
+      const at = base(org);
+      const authorization = await auth();
+      const { data } = await http.json<WorkItemEntry>(`${at}/_apis/wit/workitems/${cardId}?fields=System.WorkItemType,System.State&${API}`, { auth: authorization });
+      const type = text(data.fields?.['System.WorkItemType']);
+      const states = await statesIn(at, project, type, authorization);
+      const closed = states.find((state) => state.category === 'completed') ?? states.find((state) => state.category === 'removed') ?? states.find((state) => state.category === 'resolved');
+      if (!closed) throw new CardRefusedError(`no closed state for "${type}"`);
+      if (text(data.fields?.['System.State']) !== closed.name) {
+        await service.changeCard(org, cardId, [{ op: 'add', path: '/fields/System.State', value: closed.name }], data.rev);
+      }
+      await service.saveComment(org, project, cardId, comment).catch(() => undefined);
+    },
   };
+  return service;
 }
 
 /** Os cards ligados a um pull request: um só, ou os de todas as tarefas de uma Subida. */

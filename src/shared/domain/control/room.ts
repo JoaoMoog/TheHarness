@@ -23,7 +23,9 @@ export type RoomTarget =
   | { kind: 'release'; releaseId: string }
   | { kind: 'inbox'; inboxId: string }
   | { kind: 'review'; reviewId: string; url: string }
-  | { kind: 'drift'; repositoryId: string; sha: string };
+  | { kind: 'drift'; repositoryId: string; sha: string }
+  | { kind: 'team-branch'; branchId: string }
+  | { kind: 'notice'; noticeId: string };
 
 const isOpen = (task: Task): boolean => task.stage !== 'done';
 const inSystem = (systemId: string | null) => (candidate: string | undefined): boolean => systemId === null || candidate === systemId;
@@ -100,8 +102,8 @@ export function roomStats(snapshot: Snapshot, now: Date, systemId: string | null
 
 /* ------------------------------------------------------- a linha do tempo */
 
-export type LaneId = 'pipelines' | 'releases' | 'pullRequests' | 'cards' | 'requests' | 'agents';
-export const LANES: readonly LaneId[] = ['pipelines', 'releases', 'pullRequests', 'cards', 'requests', 'agents'];
+export type LaneId = 'notices' | 'pipelines' | 'releases' | 'pullRequests' | 'cards' | 'requests' | 'agents';
+export const LANES: readonly LaneId[] = ['notices', 'pipelines', 'releases', 'pullRequests', 'cards', 'requests', 'agents'];
 
 export type MarkState = 'ok' | 'failed' | 'running' | 'scheduled' | 'waiting' | 'info';
 
@@ -210,6 +212,27 @@ export function buildTimeline(snapshot: Snapshot, now: Date, systemId: string | 
     const work = [task.fix, task.reproduction, task.testPlan, task.prReplies].find((each) => each?.status === 'running');
     if (work && inRange(work.startedAt)) {
       marks.push({ id: `agent-${task.id}`, lane: 'agents', start: work.startedAt, end: now.toISOString(), label: cardLabel(task), state: 'running', target: { kind: 'task', taskId: task.id } });
+    }
+  }
+
+  // Os avisos de homologação do time: a faixa em que ninguém sobe para homologação (na semana, um pedaço por dia).
+  for (const notice of snapshot.homologNotices ?? []) {
+    if (notice.ended) continue;
+    const from = new Date(Math.max(new Date(notice.start).getTime(), new Date(period === 'day' ? rangeStart : start.toISOString()).getTime()));
+    const until = new Date(Math.min(new Date(notice.end).getTime(), end.getTime()));
+    if (from >= until) continue;
+    const state: MarkState = new Date(notice.start) <= now && now < new Date(notice.end) ? 'failed' : 'scheduled';
+    const pieces: Array<[Date, Date]> = [];
+    if (period === 'week') {
+      for (let day = startOfDay(from); day < until; day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1)) {
+        const next = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1);
+        pieces.push([day < from ? from : day, next > until ? until : next]);
+      }
+    } else {
+      pieces.push([from, until]);
+    }
+    for (const [index, [a, b]] of pieces.entries()) {
+      marks.push({ id: `notice-${notice.id}-${index}`, lane: 'notices', start: a.toISOString(), end: b.toISOString(), label: notice.reason || notice.by, state, target: { kind: 'notice', noticeId: notice.id } });
     }
   }
 

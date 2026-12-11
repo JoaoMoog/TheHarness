@@ -157,6 +157,8 @@ export interface Promotion {
   problem?: string;
   /** A revisão da IA do pull request desta subida. */
   aiReview?: PromotionReview;
+  /** A pessoa subiu durante um aviso de homologação, com este motivo (o comentário foi para o card do aviso). */
+  noticeOverride?: { noticeId: string; reason: string; at: string };
 }
 
 export type DocumentKind = 'test-script' | 'client-message' | 'database-package';

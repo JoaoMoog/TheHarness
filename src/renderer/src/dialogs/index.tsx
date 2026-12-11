@@ -7,6 +7,7 @@ import { AttachDialog, ImageDialog } from './pending';
 import { CaptureDialog } from './requests';
 import { SearchDialog } from './search';
 import { StartDialog } from './work';
+import { HomologNoticeDialog } from './team';
 import { AgentFlowDialog } from './flow';
 import { AgentGuideDialog } from '@/components/agent-guide';
 import { PasteVariablesDialog } from '@/screens/variables';
@@ -46,6 +47,8 @@ export function Overlays(): ReactNode {
       return <ScheduleReleaseDialog taskIds={overlay.taskIds} scheduledFor={overlay.scheduledFor} />;
     case 'pick-pipeline':
       return <PickPipelineDialog />;
+    case 'homolog-notice':
+      return <HomologNoticeDialog />;
     case 'peek':
       return <PeekDialog key={JSON.stringify(overlay.target)} target={overlay.target} />;
     case 'peek-list':

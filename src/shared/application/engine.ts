@@ -30,6 +30,7 @@ import { explainActions } from './review/explain';
 import { newsActions } from './tasks/news';
 import { freshnessActions } from './tasks/freshness';
 import { driftActions } from './delivery/drift';
+import { teamActions } from './delivery/team';
 import { riskActions } from './delivery/risk';
 import { startActions } from './tasks/start';
 import { codeReviewActions } from './review/code-review';
@@ -314,6 +315,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const freshness = freshnessActions({ read: () => snapshot, write: update, context, services });
   // Dev, homologação e produção comparadas: o que está adiante e falta antes.
   const drift = driftActions({ read: () => snapshot, write: update, context, services });
+  // O time: as branches de cada pessoa e os avisos de homologação, lidos do Azure DevOps.
+  const team = teamActions({ read: () => snapshot, write: update, context, services });
   const risk = riskActions({ read: () => snapshot, services });
   const start = startActions({ read: () => snapshot, write: update, context, services });
   const codeReview = codeReviewActions({ read: () => snapshot, write: update, context, services });
@@ -346,6 +349,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     await board.send();
     await freshness.tick().catch(() => undefined);
     await drift.tick().catch(() => undefined);
+    await team.tick().catch(() => undefined);
     // Os agentes automáticos: não seguram a próxima conferida (um trabalho da IA pode levar minutos).
     void autopilot.tick();
   };
@@ -534,6 +538,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     useBranchResolution: autopilot.useBranchResolution,
     sendReviewReplies: autopilot.sendReviewReplies,
     checkDrift: drift.checkDrift,
+    refreshTeam: team.refreshTeam,
+    createHomologNotice: team.createHomologNotice,
+    endHomologNotice: team.endHomologNotice,
     bringBackDrift: drift.bringBackDrift,
     stopAgentWork: agents.stopAgentWork,
     runAgentFlow: flows.runAgentFlow,

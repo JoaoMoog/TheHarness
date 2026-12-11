@@ -111,6 +111,27 @@ const STATES = {
     { name: 'Active', category: 'InProgress' },
     { name: 'Closed', category: 'Completed' },
   ],
+  Issue: [
+    { name: 'Active', category: 'InProgress' },
+    { name: 'Closed', category: 'Completed' },
+  ],
+};
+
+/**
+ * O trabalho do time no pagamentos-api: as branches com o último commit (a da
+ * Ana é da pessoa conectada), o que cada uma muda em relação a produção, os
+ * pull requests e as pipelines do projeto.
+ */
+const TEAM_BRANCHES = [
+  { name: 'main', aheadCount: 0, commit: { commitId: 'm0', comment: 'merge', author: { name: 'Bot', email: 'bot@x', date: '2026-12-11T09:00:00Z' } } },
+  { name: 'develop', aheadCount: 12, commit: { commitId: 'd0', comment: 'Merge PR 7', author: { name: 'Bot', email: 'bot@x', date: '2026-12-11T09:30:00Z' } } },
+  { name: 'feature/juros', aheadCount: 3, commit: { commitId: 'j1', comment: 'Juros por dia\n\ncorpo', author: { name: 'Bruno Lima', email: 'bruno@empresa-exemplo.com.br', date: '2026-12-11T08:00:00Z' } } },
+  { name: 'feature/minha', aheadCount: 1, commit: { commitId: 'a1', comment: 'Minha mudança', author: { name: 'Ana Souza', email: 'ana@empresa-exemplo.com.br', date: '2026-12-10T08:00:00Z' } } },
+  { name: 'feature/velha', aheadCount: 2, commit: { commitId: 'v1', comment: 'Velha', author: { name: 'Caio', email: 'caio@x', date: '2026-10-01T08:00:00Z' } } },
+];
+const TEAM_DIFFS = {
+  'feature/juros': [{ item: { path: '/src', isFolder: true } }, { item: { path: '/src/Juros.cs' } }, { item: { path: '/src/Multa.cs' } }],
+  'feature/minha': [{ item: { path: '/src/Juros.cs' } }],
 };
 
 const REPOSITORIES = [
@@ -228,6 +249,40 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
       json(200, { count: TEAMS.length, value: url.searchParams.get('$mine') === 'true' ? TEAMS : [] });
       return;
     }
+    // O trabalho do time: as branches com o último commit, e o que cada uma muda.
+    if (parts.length === 7 && parts.slice(2, 5).join('/') === '_apis/git/repositories' && parts[6] === 'stats') {
+      json(200, { count: 0, value: [] });
+      return;
+    }
+    if (parts.length === 8 && parts.slice(2, 5).join('/') === '_apis/git/repositories' && parts[6] === 'stats' && parts[7] === 'branches') {
+      json(200, { count: TEAM_BRANCHES.length, value: parts[5] === 'pagamentos-api' ? TEAM_BRANCHES : [] });
+      return;
+    }
+    if (parts.length === 8 && parts.slice(2, 5).join('/') === '_apis/git/repositories' && parts[6] === 'diffs' && parts[7] === 'commits') {
+      json(200, { changes: TEAM_DIFFS[url.searchParams.get('targetVersion') ?? ''] ?? [] });
+      return;
+    }
+    // Os pull requests de um projeto inteiro (de todo mundo) e as execuções de pipeline recentes.
+    if (parts.length === 5 && parts.slice(2).join('/') === '_apis/git/pullrequests' && url.searchParams.get('searchCriteria.status') === 'all') {
+      json(200, {
+        value: [
+          { pullRequestId: 7, status: 'completed', closedDate: '2026-12-11T07:00:00Z', title: 'Juros', sourceRefName: 'refs/heads/feature/juros', targetRefName: 'refs/heads/develop', createdBy: { displayName: 'Bruno Lima' }, repository: { name: 'pagamentos-api' } },
+          { pullRequestId: 8, status: 'active', title: 'Juros p/ hml', sourceRefName: 'refs/heads/feature/juros', targetRefName: 'refs/heads/homologation', createdBy: { displayName: 'Bruno Lima' }, repository: { name: 'pagamentos-api' } },
+          { pullRequestId: 3, status: 'completed', closedDate: '2026-09-01T07:00:00Z', title: 'Antigo', sourceRefName: 'refs/heads/x', targetRefName: 'refs/heads/develop', repository: { name: 'pagamentos-api' } },
+        ],
+      });
+      return;
+    }
+    if (parts.length === 5 && parts.slice(2).join('/') === '_apis/build/builds' && request.method === 'GET') {
+      json(200, {
+        value: [
+          { id: 51, status: 'inProgress', sourceBranch: 'refs/heads/feature/juros', startTime: '2026-12-11T08:05:00Z', definition: { name: 'pagamentos-api-ci' }, repository: { name: 'pagamentos-api' } },
+          { id: 50, status: 'completed', result: 'failed', sourceBranch: 'refs/heads/feature/juros', startTime: '2026-12-11T07:05:00Z', definition: { name: 'pagamentos-api-ci' }, repository: { name: 'pagamentos-api' } },
+          { id: 49, status: 'completed', result: 'succeeded', sourceBranch: 'refs/pull/7/merge', startTime: '2026-12-11T07:00:00Z', definition: { name: 'pagamentos-api-ci' }, repository: { name: 'pagamentos-api' } },
+        ],
+      });
+      return;
+    }
     if (key === '_apis/git/repositories') {
       json(200, { count: REPOSITORIES.length, value: REPOSITORIES });
       return;
@@ -341,6 +396,13 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
         json(200, { queryType: 'flat', workItems: ids.map((id) => ({ id })) });
         return;
       }
+      // Os avisos de homologação: os cards com a etiqueta do aviso.
+      if (query.includes('[System.Tags] CONTAINS')) {
+        const tag = /\[System\.Tags\] CONTAINS '((?:[^']|'')*)'/.exec(query)?.[1]?.replace(/''/g, "'") ?? '';
+        const ids = created.filter((card) => card.fields['System.TeamProject'] === project && String(card.fields['System.Tags'] ?? '').includes(tag)).map((card) => card.id);
+        json(200, { queryType: 'flat', workItems: ids.map((id) => ({ id })) });
+        return;
+      }
       // Os filhos de alguns cards: uma consulta de ligações, que responde com pares pai → filho.
       if (query.includes('FROM WorkItemLinks')) {
         const parents = (/\[Source\]\.\[System\.Id\] IN \(([\d,]+)\)/.exec(query)?.[1] ?? '').split(',').map(Number);
@@ -361,7 +423,7 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
     if (key === '_apis/wit/workitems' && request.method === 'GET') {
       const ids = (url.searchParams.get('ids') ?? '').split(',').map(Number);
       // errorPolicy=omit: um card que não existe mais volta como null.
-      json(200, { count: ids.length, value: ids.map((id) => cards.find((card) => card.id === id) ?? ANCESTORS.find((card) => card.id === id) ?? CHILDREN.find((card) => card.id === id) ?? null) });
+      json(200, { count: ids.length, value: ids.map((id) => cards.find((card) => card.id === id) ?? created.find((card) => card.id === id) ?? ANCESTORS.find((card) => card.id === id) ?? CHILDREN.find((card) => card.id === id) ?? null) });
       return;
     }
     // Um card, pelo número.
@@ -462,6 +524,9 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
         'System.State': 'New',
         'Microsoft.VSTS.Common.Priority': value('/fields/Microsoft.VSTS.Common.Priority') ?? 2,
         'System.ChangedDate': new Date().toISOString(),
+        'System.Tags': value('/fields/System.Tags') ?? '',
+        'System.CreatedBy': { displayName: 'Ana Souza' },
+        'System.CreatedDate': new Date().toISOString(),
       };
       if (url.searchParams.get('validateOnly') === 'true') {
         json(200, { id: 0, rev: 0, fields });

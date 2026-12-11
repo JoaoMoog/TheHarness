@@ -30,6 +30,8 @@ export type Overlay =
   | { kind: 'schedule-release'; taskIds?: string[]; scheduledFor?: string }
   /** "Rodar pipeline": qual pipeline, antes da janela de rodar. */
   | { kind: 'pick-pipeline' }
+  /** "Avisar homologação": a janela em que ninguém do time sobe nada para homologação. */
+  | { kind: 'homolog-notice' }
   /** O detalhe de algo da Sala de controle, por cima da tela. */
   | { kind: 'peek'; target: RoomTarget }
   /** A lista por trás de um número da Sala de controle. */

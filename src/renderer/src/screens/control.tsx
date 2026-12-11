@@ -53,6 +53,7 @@ import { ConcludeButton, useNow } from '@/components/now';
 import { FromTeams, TaskKind } from '@/components/task-kind';
 import { CardTypeBadge } from '@/components/card-tree';
 import { useApp, useStartTask } from '@/lib/app';
+import { NoticeBanner, TeamPanel } from '@/components/team';
 import { hrefFor, navigate } from '@/lib/router';
 import { t } from '@/textos';
 
@@ -104,9 +105,10 @@ const KIND_EDGE: Record<Kind, string> = {
   ok: 'border-b-success',
 };
 
-const LANE_KIND: Record<LaneId, Kind> = { pipelines: 'pipeline', releases: 'release', pullRequests: 'pr', cards: 'card', requests: 'request', agents: 'agent' };
+const LANE_KIND: Record<LaneId, Kind> = { notices: 'danger', pipelines: 'pipeline', releases: 'release', pullRequests: 'pr', cards: 'card', requests: 'request', agents: 'agent' };
 
 const LANE_BLOCK: Record<LaneId, string> = {
+  notices: 'bg-warning/20 text-foreground border-warning/60',
   pipelines: 'bg-kind-pipeline/25 text-foreground border-kind-pipeline/60',
   releases: 'bg-kind-release/25 text-foreground border-kind-release/60',
   pullRequests: 'bg-kind-pr/25 text-foreground border-kind-pr/60',
@@ -177,6 +179,11 @@ function ActionBar(): ReactNode {
           onClick={() => task && open({ kind: 'promote', taskId: task.id, environment: 'hml' })}
         >
           {c.actions.toHomolog}
+        </Button>
+      ) : null}
+      {features.pipelines ? (
+        <Button icon={<Lock aria-hidden className="size-4" />} onClick={() => open({ kind: 'homolog-notice' })}>
+          {t.team.notice.create}
         </Button>
       ) : null}
       {features.pipelines ? (
@@ -1398,10 +1405,12 @@ export function ControlRoomScreen(): ReactNode {
         </div>
         <ActionBar />
       </header>
+      <NoticeBanner />
       <Stats />
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]">
         <div className="flex flex-col gap-4">
           <MyTasks />
+          <TeamPanel />
           <CheckIn />
         </div>
         <div className="grid min-w-0 items-start gap-4 2xl:grid-cols-2">
