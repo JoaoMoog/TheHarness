@@ -401,8 +401,18 @@ registerImageScheme();
 app.setAppUserModelId(APP_ID);
 
 if (!app.requestSingleInstanceLock()) {
+  // Sem isto, o terminal só mostra o app fechando, sem dizer por quê.
+  console.log('Maestro is already running (another window or the tray holds it): this one closes and brings that one up.');
   app.quit();
 } else {
+  // Quando uma parte do app cai sem erro de JavaScript (a tela, a GPU, um módulo nativo), o terminal diz qual e por quê.
+  app.on('render-process-gone', (_event, _contents, details) => console.error('the screen process is gone:', details.reason, details.exitCode));
+  app.on('child-process-gone', (_event, details) =>
+    console.error('a child process is gone:', details.type, details.name ?? '', details.reason, details.exitCode),
+  );
+  app.on('quit', (_event, exitCode) => {
+    if (!app.isPackaged) console.log(`Maestro closed (exit code ${exitCode}).`);
+  });
   // Abrir o app de novo enquanto ele roda (pelo menu Iniciar, por exemplo) traz a janela dele para a
   // frente. Aberto com "--anotar" ou "--check-in", ele vai direto para isso: o menu da barra de tarefas
   // usa esses argumentos, e também pode usá-los qualquer outra coisa capaz de iniciar um programa.
