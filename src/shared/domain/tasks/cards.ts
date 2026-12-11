@@ -146,8 +146,9 @@ export function isNoteOf(day: string, commentHtml: string): boolean {
 export const priorityOfCard = (priority: number | undefined): 1 | 2 | 3 => (priority === 1 ? 1 : priority === 2 || priority === undefined ? 2 : 3);
 
 /** O que a tarefa guarda do card dela. */
-export function cardInfoOf(card: AzureCard, arrivedAt?: string, keptPath?: CardAncestor[]): CardInfo {
+export function cardInfoOf(card: AzureCard, arrivedAt?: string, keptPath?: CardAncestor[], keptOpenChildren?: number): CardInfo {
   const path = card.path ?? keptPath;
+  const openChildren = card.openChildren ?? keptOpenChildren;
   return {
     url: card.url,
     state: card.state,
@@ -156,11 +157,16 @@ export function cardInfoOf(card: AzureCard, arrivedAt?: string, keptPath?: CardA
     rev: card.rev,
     ...(arrivedAt ? { arrivedAt } : {}),
     ...(path && path.length > 0 ? { path } : {}),
+    ...(openChildren ? { openChildren } : {}),
   };
 }
 
-/** Se a árvore acima do card mudou: um pai renomeado ou trocado não muda a revisão do filho. */
-export function samePath(card: Pick<AzureCard, 'path'>, kept: CardInfo | undefined): boolean {
+/**
+ * Se a árvore em volta do card mudou: um pai renomeado ou trocado, ou um filho
+ * fechado, não muda a revisão do card.
+ */
+export function samePath(card: Pick<AzureCard, 'path' | 'openChildren'>, kept: CardInfo | undefined): boolean {
+  if (card.openChildren !== undefined && card.openChildren !== (kept?.openChildren ?? 0)) return false;
   if (card.path === undefined) return true;
   const key = (path: readonly CardAncestor[] | undefined): string => JSON.stringify((path ?? []).map((each) => [each.id, each.type, each.title]));
   return key(card.path) === key(kept?.path);
@@ -307,6 +313,8 @@ export interface AzureCard {
   parentId?: number;
   /** Da raiz até o pai: lido junto com os cards da pessoa. Ausente quando não foi lido. */
   path?: CardAncestor[];
+  /** Quantos filhos diretos dele ainda estão abertos, de qualquer pessoa. Ausente quando não foi lido. */
+  openChildren?: number;
 }
 
 /** Uma mudança nos campos de um card, do jeito que o Azure DevOps aceita (JSON Patch). */

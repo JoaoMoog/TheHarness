@@ -8,7 +8,9 @@ import {
   ClipboardCheck,
   Code2,
   GitPullRequest,
+  ListTree,
   LoaderCircle,
+  Lock,
   MessageSquare,
   NotebookPen,
   Play,
@@ -20,7 +22,9 @@ import {
 } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import type { InboxItem, Task } from '@shared/domain/model';
+import type { CardAncestor, InboxItem, Task } from '@shared/domain/model';
+import { isUnder, leavesOf, pathOf, taskTree } from '@shared/domain/tasks/card-tree';
+import type { TreeRow } from '@shared/domain/tasks/card-tree';
 import { ENVIRONMENT_ORDER } from '@shared/domain/model';
 import {
   LANES,
@@ -32,7 +36,6 @@ import {
   forecasts,
   healthGrid,
   liveFeed,
-  openTasks,
   roomStats,
 } from '@shared/domain/control/room';
 import type { Approval, CellState, DayBundle, FeedEvent, Forecast, HealthCell, LaneId, MarkState, RoomTarget, TimelineMark, TimelinePeriod } from '@shared/domain/control/room';
@@ -48,6 +51,7 @@ import { ListSearch, Pager } from '@/components/pager';
 import { pageOf } from '@shared/kernel/page';
 import { ConcludeButton, useNow } from '@/components/now';
 import { FromTeams, TaskKind } from '@/components/task-kind';
+import { CardTypeBadge } from '@/components/card-tree';
 import { useApp, useStartTask } from '@/lib/app';
 import { hrefFor, navigate } from '@/lib/router';
 import { t } from '@/textos';
@@ -396,7 +400,15 @@ function CurrentTask({ task }: { task: Task }): ReactNode {
           {task.cardId === undefined ? '' : `#${task.cardId} · `}
           {task.title}
         </a>
-        <p className="text-caption text-muted-foreground">{[system?.name, task.dueOn ? c.tasks.detail.due(dueInfo(task.dueOn, new Date()).day) : null].filter(Boolean).join(' · ')}</p>
+        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-caption text-muted-foreground">
+          {task.card?.type ?? task.cardType ? <CardTypeBadge type={(task.card?.type ?? task.cardType)!} /> : null}
+          <span>{[system?.name, task.dueOn ? c.tasks.detail.due(dueInfo(task.dueOn, new Date()).day) : null].filter(Boolean).join(' · ')}</span>
+        </p>
+        {pathOf(task).length > 0 ? (
+          <p className="truncate text-[0.6875rem] text-muted-foreground" title={rawPath(pathOf(task))}>
+            {rawPath(pathOf(task))}
+          </p>
+        ) : null}
       </div>
       {editing ? (
         <StoppedEditor task={task} onDone={() => setEditing(false)} />
@@ -449,15 +461,68 @@ function nextDetail(task: Task, now: Date): string {
   return parts.join(' · ');
 }
 
-function TaskRow({ task }: { task: Task }): ReactNode {
+/** O caminho na árvore com os tipos do jeito que o Azure chama: "Initiative RTB › Epic Cobrança". */
+const rawPath = (path: readonly CardAncestor[]): string => path.map((each) => `${each.type} ${each.title}`).join(' › ');
+
+/** O recuo de cada nível da árvore: o bastante para ver quem está dentro de quem, sem empurrar o título para fora. */
+const indentOf = (depth: number): { paddingLeft: string } => ({ paddingLeft: `${1 + depth * 0.875}rem` });
+
+/** As guias da árvore à esquerda da linha: uma por nível acima dela. */
+function TreeGuides({ depth }: { depth: number }): ReactNode {
+  if (depth === 0) return null;
+  return (
+    <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0">
+      {Array.from({ length: depth }, (_, level) => (
+        <span key={level} className="absolute inset-y-0 w-px bg-border" style={{ left: `${1.25 + level * 0.875}rem` }} />
+      ))}
+    </span>
+  );
+}
+
+/** Os níveis escondidos acima da linha (um Épico com uma Feature só), numa linha curta e apagada. */
+function Skipped({ skipped }: { skipped: readonly CardAncestor[] }): ReactNode {
+  if (skipped.length === 0) return null;
+  return (
+    <span className="block truncate text-[0.6875rem] leading-tight text-muted-foreground" title={rawPath(skipped)}>
+      {rawPath(skipped)} ›
+    </span>
+  );
+}
+
+/** Um card de cima que não é da pessoa (a Iniciativa, uma Feature com várias tarefas dela): só agrupa. */
+function TreeCardRow({ row, systemName }: { row: TreeRow<Task>; systemName?: string }): ReactNode {
+  const card = row.card!;
+  return (
+    <li className="relative flex items-center gap-2 py-2 pr-4" style={indentOf(row.depth)} aria-label={`${card.type} ${card.title}, ${c.tasks.tree.inside(row.inside)}`}>
+      <TreeGuides depth={row.depth} />
+      <ListTree aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+      <span className="min-w-0 flex-1">
+        <Skipped skipped={row.skipped} />
+        <a href={card.url} target="_blank" rel="noreferrer" title={c.tasks.tree.openInAzure(card.title)} className="line-clamp-2 text-sm font-semibold hover:underline">
+          {card.title}
+        </a>
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-caption text-muted-foreground">
+          <CardTypeBadge type={card.type} />
+          <span>{[systemName, c.tasks.tree.inside(row.inside)].filter(Boolean).join(' · ')}</span>
+        </span>
+      </span>
+    </li>
+  );
+}
+
+function TaskRow({ task, depth = 0, inside = 0, skipped = [] }: { task: Task; depth?: number; inside?: number; skipped?: readonly CardAncestor[] }): ReactNode {
   const { api, open, now, snapshot } = useApp();
   const start = useStartTask();
   const n = c.tasks.next;
   const days = daysToDue(task, now);
+  const system = snapshot.systems.find((each) => each.id === task.systemId);
+  const type = task.card?.type ?? task.cardType;
+  // Um card que ainda tem filhos abertos (dela ou de outra pessoa) não fecha: o trabalho é lá dentro.
+  const blocked = Math.max(task.card?.openChildren ?? 0, inside);
   // Já numa Subida marcada: não há o que agendar de novo.
   const inRelease = (snapshot.releases ?? []).some((release) => RELEASE_ACTIVE.includes(release.status) && release.taskIds.includes(task.id));
   const action =
-    task.stage === 'ready' && inRelease
+    inside > 0 || (task.stage === 'ready' && inRelease)
       ? { label: n.open, run: () => navigate(taskRoute(task)) }
       : task.stage === 'todo'
       ? { label: n.start, run: () => start(task) }
@@ -467,19 +532,30 @@ function TaskRow({ task }: { task: Task }): ReactNode {
           ? { label: n.schedule, run: () => open({ kind: 'schedule-release', taskIds: [task.id] }) }
           : { label: n.open, run: () => navigate(taskRoute(task)) };
   return (
-    <li className="flex items-center gap-3 px-4 py-2.5">
+    <li className="relative flex items-center gap-3 py-2.5 pr-4" style={indentOf(depth)}>
+      <TreeGuides depth={depth} />
       <span aria-hidden className={cx('size-2 shrink-0 rounded-full', days !== undefined && days <= 1 ? 'bg-destructive' : task.stage === 'doing' ? 'bg-kind-card' : 'bg-border-strong')} />
       <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 items-center gap-1.5">
-          <a href={hrefFor(taskRoute(task))} className="block truncate text-sm font-medium hover:underline">
-            {task.cardId === undefined ? '' : `#${task.cardId} `}
-            {task.title}
-          </a>
-          <TaskKind cardType={task.cardId === undefined ? task.cardType : undefined} effort={task.effort} />
+        <Skipped skipped={skipped} />
+        <a href={hrefFor(taskRoute(task))} className={cx('line-clamp-2 text-sm hover:underline', inside > 0 ? 'font-semibold' : 'font-medium')}>
+          {task.cardId === undefined ? '' : `#${task.cardId} `}
+          {task.title}
+        </a>
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-caption text-muted-foreground">
+          {type ? <CardTypeBadge type={type} /> : null}
+          <TaskKind effort={task.effort} />
+          <span>
+            <span className="font-medium text-foreground/80">{system?.name ?? c.tasks.tree.noSystem}</span> · {nextDetail(task, now)}
+          </span>
+          {blocked > 0 ? (
+            <span title={c.tasks.tree.blockedHint} className="inline-flex shrink-0 items-center gap-1 rounded bg-warning-soft px-1.5 text-[0.6875rem] font-medium text-warning">
+              <Lock aria-hidden className="size-3" />
+              {c.tasks.tree.blocked(blocked)}
+            </span>
+          ) : null}
         </span>
-        <span className="block truncate text-caption text-muted-foreground">{nextDetail(task, now)}</span>
       </span>
-      <Button size="sm" onClick={action.run} aria-label={`${action.label}: ${task.title}`}>
+      <Button size="sm" variant={inside > 0 ? 'ghost' : undefined} onClick={action.run} aria-label={`${action.label}: ${task.title}`}>
         {action.label}
       </Button>
     </li>
@@ -526,13 +602,19 @@ function MyTasks(): ReactNode {
   const id = useId();
   const [effort, setEffort] = useState<EffortFilter>('all');
   const fits = (said: Task['effort']): boolean => effort === 'all' || said === effort;
-  const others = useMemo(
+  // A árvore usa todas as tarefas abertas, até os cards que só agrupam outros: eles viram o cabeçalho dos filhos.
+  const rows = useMemo(
     () =>
-      openTasks(snapshot, systemId)
-        .filter((each) => each.id !== task?.id)
-        .sort((a, b) => a.priority - b.priority || (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999')),
-    [snapshot, systemId, task?.id],
-  ).filter((each) => fits(each.effort));
+      taskTree(
+        snapshot.tasks.filter((each) => each.id !== task?.id && (systemId === null || each.systemId === systemId)),
+        (each) => effort === 'all' || each.effort === effort,
+      ),
+    [snapshot.tasks, systemId, task?.id, effort],
+  );
+  // O que dá para fazer agora, sem esperar nada dentro: a primeira ponta que não tem filho aberto.
+  const others = leavesOf(rows);
+  const first = others.find((each) => !each.card?.openChildren) ?? others[0];
+  const systemName = (id: string | undefined): string | undefined => snapshot.systems.find((each) => each.id === id)?.name;
   const loose = snapshot.inbox
     .filter((item) => item.auto?.step !== 'organizing' && (systemId === null || item.systemId === undefined || item.systemId === systemId))
     .filter((item) => fits(item.suggestion?.effort))
@@ -550,8 +632,8 @@ function MyTasks(): ReactNode {
           <div className="rounded-lg border border-dashed border-border-strong p-3.5 text-sm">
             <p className="font-medium">{c.tasks.noCurrent}</p>
             <p className="text-muted-foreground">{c.tasks.pickOne}</p>
-            {others[0] ? (
-              <Button size="sm" className="mt-2" icon={<Play aria-hidden className="size-3.5" />} onClick={() => void api.focusTask(others[0]!.id)}>
+            {first ? (
+              <Button size="sm" className="mt-2" icon={<Play aria-hidden className="size-3.5" />} onClick={() => void api.focusTask(first.id)}>
                 {c.tasks.suggest}
               </Button>
             ) : null}
@@ -580,9 +662,13 @@ function MyTasks(): ReactNode {
         <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground">{c.tasks.noOthers}</p>
       ) : (
         <ul aria-label={c.tasks.others} className="max-h-[26rem] divide-y divide-border overflow-y-auto border-t border-border">
-          {others.map((each) => (
-            <TaskRow key={each.id} task={each} />
-          ))}
+          {rows.map((row) =>
+            row.task ? (
+              <TaskRow key={row.key} task={row.task} depth={row.depth} inside={row.inside} skipped={row.skipped} />
+            ) : (
+              <TreeCardRow key={row.key} row={row} systemName={systemName(rows.find((other) => other.task && isUnder(other.task, row.card!.id))?.task?.systemId)} />
+            ),
+          )}
           {loose.map((item) => (
             <LooseRequest key={item.id} item={item} />
           ))}

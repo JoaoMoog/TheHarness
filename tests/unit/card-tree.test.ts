@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
-import { containerCardIds, frontsOf, isUnder, levelOf, workTasks } from '@shared/domain/tasks/card-tree';
+import { containerCardIds, frontsOf, isUnder, leavesOf, levelOf, taskTree, workTasks } from '@shared/domain/tasks/card-tree';
 import { pathsOf } from '@shared/domain/tasks/cards';
 import type { AzureCard } from '@shared/domain/tasks/cards';
 import { applyCards } from '@shared/domain/tasks/cards-state';
@@ -79,7 +79,7 @@ describe('o quadro com a árvore', () => {
       ['Portal do cliente › Autoatendimento › Extratos e relatórios', 2],
     ]);
     // Filtrar por uma Iniciativa pega tudo o que está abaixo dela, em qualquer nível.
-    expect(sample.tasks.filter((task) => task.stage !== 'done' && isUnder(task, 3001)).map((task) => task.cardId).sort()).toEqual([4498, 4521, 4533, 4540]);
+    expect(sample.tasks.filter((task) => task.stage !== 'done' && isUnder(task, 3001)).map((task) => task.cardId).sort()).toEqual([3260, 4498, 4521, 4533, 4540]);
   });
 
   it('não faz cartão de uma Feature da pessoa que tem histórias dela lá dentro', () => {
@@ -107,4 +107,60 @@ describe('o quadro com a árvore', () => {
     expect(after.title).toBe('Novo título');
     expect(after.card?.path).toHaveLength(3);
   });
+
+  it('conta os filhos abertos de um card e atualiza a conta quando um fecha, mesmo sem o card mudar', () => {
+    const first = applyCards(sample, [card(9002, { type: 'Initiative', openChildren: 3 })], context, { quiet: true }).snapshot;
+    expect(first.tasks.find((each) => each.cardId === 9002)?.card?.openChildren).toBe(3);
+    const fewer = applyCards(first, [card(9002, { type: 'Initiative', openChildren: 1 })], context, { quiet: true }).snapshot;
+    expect(fewer.tasks.find((each) => each.cardId === 9002)?.card?.openChildren).toBe(1);
+    const none = applyCards(fewer, [card(9002, { type: 'Initiative', openChildren: 0 })], context, { quiet: true }).snapshot;
+    expect(none.tasks.find((each) => each.cardId === 9002)?.card).not.toHaveProperty('openChildren');
+    // Uma leitura sem a conta (um card só) não apaga a que já se sabe.
+    const single = applyCards(fewer, [card(9002, { rev: 2, type: 'Initiative' })], context, { quiet: true }).snapshot;
+    expect(single.tasks.find((each) => each.cardId === 9002)?.card?.openChildren).toBe(1);
+  });
 });
+
+describe('Minhas tarefas em árvore', () => {
+  const sample = buildSampleSnapshot(NOW);
+  const open = sample.tasks.filter((task) => task.stage !== 'done');
+  const line = (row: ReturnType<typeof taskTree>[number]): string =>
+    `${'  '.repeat(row.depth)}${row.task ? `#${row.task.cardId ?? '-'}` : `[${row.card!.type} ${row.card!.title}]`}${row.inside ? ` (${row.inside})` : ''}${row.skipped.length ? ` ‹${row.skipped.map((each) => each.title).join(' › ')}›` : ''}`;
+
+  it('põe a Iniciativa uma vez só, as tarefas dentro, e esconde o nível do meio que não se divide', () => {
+    const rows = taskTree(open);
+    const pix = rows.slice(rows.findIndex((row) => row.card?.id === 3001));
+    expect(pix.slice(0, 6).map(line)).toEqual([
+      '[Initiative Pagamentos instantâneos 2027] (4)',
+      '  [Feature Limites e segurança do PIX] (2) ‹PIX empresarial›',
+      '    #4521',
+      '    #4533',
+      // A Feature dos boletos é da pessoa: vira a linha que agrupa as histórias dela, com o Épico escondido.
+      '  #3260 (2) ‹Cobrança registrada›',
+      '    #4498',
+    ]);
+    // Cada tarefa da pessoa aparece uma vez só.
+    const shown = rows.flatMap((row) => (row.task ? [row.task.id] : []));
+    expect(new Set(shown).size).toBe(shown.length);
+    expect(shown.sort()).toEqual(open.map((task) => task.id).sort());
+  });
+
+  it('começa pelas pontas: o que dá para fazer agora, na ordem da mais urgente', () => {
+    const rows = taskTree(open);
+    const leaves = leavesOf(rows);
+    // A Feature que agrupa não é ponta; uma história com tarefas de colegas dentro é, e avisa pelo card.
+    expect(leaves.map((task) => task.cardId)).not.toContain(3260);
+    expect(leaves.map((task) => task.cardId)).toContain(5120);
+    expect(open.find((task) => task.cardId === 5120)?.card).toMatchObject({ type: 'User Story', openChildren: 2 });
+    // O primeiro grupo é o da tarefa mais urgente.
+    expect(rows[0]!.depth).toBe(0);
+    expect(leaves[0]!.priority).toBe(1);
+  });
+
+  it('com o filtro, some o grupo que ficou sem ponta, e o card da pessoa que agrupa só fica com algo dentro', () => {
+    const rows = taskTree(open, (task) => task.cardId === 4521);
+    expect(rows.map(line)).toEqual(['[Initiative Pagamentos instantâneos 2027] (1)', '  #4521 ‹PIX empresarial › Limites e segurança do PIX›']);
+    expect(taskTree(open, () => false)).toEqual([]);
+  });
+});
+

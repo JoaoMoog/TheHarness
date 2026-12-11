@@ -47,7 +47,8 @@ export interface Front {
  */
 export function frontsOf(tasks: readonly Task[]): Front[] {
   const fronts = new Map<number, Front>();
-  for (const task of tasks) {
+  // Um card da pessoa que só agrupa outros dela não é uma tarefa a mais na frente.
+  for (const task of workTasks(tasks)) {
     if (task.stage === 'done') continue;
     const path = pathOf(task);
     const card = path.at(-1);
@@ -79,3 +80,105 @@ export function levelOf(type: string): CardLevel {
   if (/story|história|historia|backlog item|requirement|requisito|issue/.test(name)) return 'story';
   return 'other';
 }
+
+/** Uma linha da lista em árvore de "Minhas tarefas". */
+export interface TreeRow<T extends Task> {
+  key: string;
+  /** Quantos níveis para dentro ela aparece: 0 é a raiz. */
+  depth: number;
+  /** A tarefa da pessoa nesta linha; ausente num card de cima que não é dela (só agrupa). */
+  task?: T;
+  /** O card desta linha quando ele não é uma tarefa da pessoa: a Iniciativa, o Épico, a Feature. */
+  card?: CardAncestor;
+  /** Os níveis escondidos logo acima desta linha, por não acrescentarem nada (um Épico com uma Feature só). */
+  skipped: CardAncestor[];
+  /** Quantas tarefas da pessoa, ainda para fazer, estão dentro dela, em qualquer nível. */
+  inside: number;
+}
+
+interface TreeNode<T extends Task> {
+  key: string;
+  task?: T;
+  card?: CardAncestor;
+  children: TreeNode<T>[];
+}
+
+/**
+ * As tarefas abertas como uma árvore enxuta: a Iniciativa (ou o card mais alto)
+ * uma vez só, como cabeçalho, e as tarefas da pessoa dentro dela. Um nível do
+ * meio que não é da pessoa e não se divide (um Épico com uma Feature só)
+ * some, para a lista não repetir a árvore inteira em cada tarefa.
+ *
+ * Os filhos vêm antes do que dá para fechar: o que é para fazer agora são as
+ * pontas, e cada grupo vem na ordem da tarefa mais urgente dentro dele.
+ * `fits` filtra as pontas (rápidas, demoradas); um card da pessoa que agrupa
+ * outros aparece enquanto houver alguma ponta dentro dele.
+ */
+export function taskTree<T extends Task>(tasks: readonly T[], fits: (task: T) => boolean = () => true): TreeRow<T>[] {
+  const open = tasks.filter((task) => task.stage !== 'done');
+  const containers = containerCardIds(open);
+  const isContainer = (task: T): boolean => task.cardId !== undefined && containers.has(task.cardId);
+  const leaves = open.filter((task) => !isContainer(task) && fits(task));
+  const byCard = new Map(open.flatMap((task) => (task.cardId === undefined ? [] : [[task.cardId, task] as const])));
+
+  const roots: TreeNode<T>[] = [];
+  const nodes = new Map<string, TreeNode<T>>();
+  const place = (key: string, parent: TreeNode<T> | undefined, fill: Omit<TreeNode<T>, 'key' | 'children'>): TreeNode<T> => {
+    let node = nodes.get(key);
+    if (!node) {
+      node = { key, children: [], ...fill };
+      nodes.set(key, node);
+      (parent ? parent.children : roots).push(node);
+    }
+    return node;
+  };
+  for (const leaf of leaves) {
+    let parent: TreeNode<T> | undefined;
+    for (const ancestor of pathOf(leaf)) {
+      const mine = byCard.get(ancestor.id);
+      parent = place(`c${ancestor.id}`, parent, mine ? { task: mine } : { card: ancestor });
+    }
+    place(leaf.cardId === undefined ? `t${leaf.id}` : `c${leaf.cardId}`, parent, { task: leaf });
+  }
+
+  const due = (task: T): string => task.dueOn ?? '9999';
+  const rank = (task: T): string => `${task.priority}${due(task)}`;
+  const best = new Map<TreeNode<T>, string>();
+  const count = new Map<TreeNode<T>, number>();
+  const measure = (node: TreeNode<T>): void => {
+    node.children.forEach(measure);
+    if (node.children.length === 0) {
+      best.set(node, node.task ? rank(node.task) : '9');
+      count.set(node, 1);
+      return;
+    }
+    node.children.sort((a, b) => best.get(a)!.localeCompare(best.get(b)!));
+    best.set(node, best.get(node.children[0]!)!);
+    count.set(node, node.children.reduce((sum, child) => sum + count.get(child)!, 0));
+  };
+  roots.forEach(measure);
+  roots.sort((a, b) => best.get(a)!.localeCompare(best.get(b)!));
+
+  const rows: TreeRow<T>[] = [];
+  const emit = (node: TreeNode<T>, depth: number, skipped: CardAncestor[]): void => {
+    const shown = depth === 0 || node.task !== undefined || node.children.length !== 1;
+    if (!shown) {
+      emit(node.children[0]!, depth, [...skipped, node.card!]);
+      return;
+    }
+    rows.push({
+      key: node.key,
+      depth,
+      ...(node.task ? { task: node.task } : {}),
+      ...(node.card ? { card: node.card } : {}),
+      skipped,
+      inside: node.children.length === 0 ? 0 : count.get(node)!,
+    });
+    for (const child of node.children) emit(child, depth + 1, []);
+  };
+  for (const root of roots) emit(root, 0, []);
+  return rows;
+}
+
+/** As pontas da árvore, na ordem em que aparecem: o que dá para fazer agora, sem esperar ninguém. */
+export const leavesOf = <T extends Task>(rows: readonly TreeRow<T>[]): T[] => rows.flatMap((row) => (row.task && row.inside === 0 ? [row.task] : []));

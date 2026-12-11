@@ -9,6 +9,7 @@ import { notifyStarted, useApp } from '@/lib/app';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
 import { Checkbox } from '@/components/ui/checkbox';
+import { workTasks } from '@shared/domain/tasks/card-tree';
 
 /* ---------------------------------------------------- começar uma tarefa */
 
@@ -28,7 +29,7 @@ function StartForm({
   const { api, snapshot, notify } = useApp();
   const [branch, setBranch] = useState(() => taskBranchName(task.cardId, task.title));
 
-  const doing = snapshot.tasks.filter((candidate) => candidate.stage === 'doing').length;
+  const doing = workTasks(snapshot.tasks).filter((candidate) => candidate.stage === 'doing').length;
   const limit = snapshot.settings.maxTasksInProgress;
   const [busy, setBusy] = useState(false);
   const chosen = repositories.filter((repository) => selected.includes(repository.id));

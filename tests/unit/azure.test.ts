@@ -146,12 +146,19 @@ describe('Azure DevOps, só leitura', () => {
       { id: 20, type: 'Feature', title: 'Juros e multas', url: `${fake.org}/Pagamentos/_workitems/edit/20` },
     ]);
     expect(cards[1]!.path).toEqual([]);
+    // Os filhos ainda abertos, de qualquer pessoa: o 101 tem um aberto e um fechado; o 102 não tem filhos.
+    expect(cards.map((card) => [card.id, card.openChildren])).toEqual([
+      [101, 1],
+      [102, 0],
+    ]);
 
     const queries = fake.calls.filter((call) => call.path.endsWith('/_apis/wit/wiql'));
     expect(queries.map((call) => [call.method, call.path.split('/')[2]])).toEqual([
       ['POST', 'Pagamentos'],
       ['POST', 'Aprovações'],
+      ['POST', 'Pagamentos'],
     ]);
+    expect(JSON.parse(queries[2]!.body!).query).toMatch(/FROM WorkItemLinks .*\[Source\]\.\[System\.Id\] IN \(101,102\).*Hierarchy-Forward/);
     expect(JSON.parse(queries[0]!.body!).query).toMatch(/\[System\.AssignedTo\] = @Me/);
     // O que um estado significa é lido uma vez por tipo de card.
     expect(fake.calls.filter((call) => call.path.endsWith('/states'))).toHaveLength(2);

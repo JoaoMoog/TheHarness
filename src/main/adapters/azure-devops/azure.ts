@@ -113,6 +113,13 @@ const ANCESTOR_FIELDS = ['System.Id', 'System.TeamProject', 'System.WorkItemType
 const MY_CARDS =
   'SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.AssignedTo] = @Me AND [System.ChangedDate] >= @Today - 90 ORDER BY [System.ChangedDate] DESC';
 
+/** O tipo de ligação do Azure que vai do pai para o filho. */
+const HIERARCHY_FORWARD = 'System.LinkTypes.Hierarchy-Forward';
+
+/** Os filhos diretos de alguns cards: uma consulta de ligações, que devolve pares pai → filho. */
+const childrenQuery = (ids: readonly number[]): string =>
+  `SELECT [System.Id] FROM WorkItemLinks WHERE ([Source].[System.Id] IN (${ids.join(',')})) AND ([System.Links.LinkType] = '${HIERARCHY_FORWARD}') MODE (MustContain)`;
+
 /** O Azure lê no máximo este tanto de cards num pedido só. */
 const CARDS_PER_READ = 200;
 /** Os nomes que o Azure dá para o ponto da vida do card em que um estado fica. */
@@ -256,6 +263,61 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       wanted = [...new Set(next)];
     }
     return known;
+  }
+
+  /**
+   * Quantos filhos diretos de cada card aberto da pessoa ainda estão abertos,
+   * de quem quer que seja: é o que impede fechar uma Iniciativa ou uma Feature.
+   * Sem resposta do Azure, devolve nada e a contagem guardada fica como estava.
+   */
+  async function openChildrenOf(at: string, cards: readonly AzureCard[], authorization: string, signal?: AbortSignal): Promise<Map<number, number> | undefined> {
+    const counts = new Map<number, number>();
+    const open = cards.filter((card) => card.category !== 'completed' && card.category !== 'removed');
+    try {
+      const links: Array<{ parent: number; child: number }> = [];
+      for (const project of [...new Set(open.map((card) => card.project))]) {
+        const ids = open.filter((card) => card.project === project).map((card) => card.id);
+        for (let start = 0; start < ids.length; start += CARDS_PER_READ) {
+          const batch = ids.slice(start, start + CARDS_PER_READ);
+          const { data } = await http.json<{ workItemRelations?: Array<{ rel?: string | null; source?: { id?: number } | null; target?: { id?: number } | null }> }>(
+            `${at}/${encodeURIComponent(project)}/_apis/wit/wiql?${API}`,
+            { auth: authorization, signal, method: 'POST', body: { query: childrenQuery(batch) }, repeat: 'read' },
+          );
+          for (const relation of data.workItemRelations ?? []) {
+            const parent = relation.source?.id;
+            const child = relation.target?.id;
+            if (relation.rel === HIERARCHY_FORWARD && typeof parent === 'number' && typeof child === 'number') links.push({ parent, child });
+          }
+        }
+      }
+      const childIds = [...new Set(links.map((link) => link.child))];
+      const stillOpen = new Set<number>();
+      for (let start = 0; start < childIds.length; start += CARDS_PER_READ) {
+        const batch = childIds.slice(start, start + CARDS_PER_READ);
+        const { data } = await http.json<{ value?: Array<WorkItemEntry | null> }>(
+          `${at}/_apis/wit/workitems?ids=${batch.join(',')}&fields=System.Id,System.TeamProject,System.WorkItemType,System.State&errorPolicy=omit&${API}`,
+          { auth: authorization, signal },
+        );
+        for (const entry of data.value ?? []) {
+          if (!entry?.fields) continue;
+          const category = await categoryOf(
+            at,
+            text(entry.fields['System.TeamProject']),
+            text(entry.fields['System.WorkItemType']),
+            text(entry.fields['System.State']),
+            authorization,
+            signal,
+          );
+          if (category !== 'completed' && category !== 'removed') stillOpen.add(entry.id);
+        }
+      }
+      for (const link of links) if (stillOpen.has(link.child)) counts.set(link.parent, (counts.get(link.parent) ?? 0) + 1);
+      return counts;
+    } catch (error) {
+      // Sem a contagem, os cards chegam do mesmo jeito.
+      if (signal?.aborted) throw error;
+      return undefined;
+    }
   }
 
   /** Para onde vão os cards novos de cada time: lido uma vez. */
@@ -462,7 +524,8 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
         }
       }
       const paths = pathsOf(cards, await ancestorsOf(at, cards, authorization, signal));
-      return cards.map((card) => ({ ...card, path: paths.get(card.id) ?? [] }));
+      const children = await openChildrenOf(at, cards, authorization, signal);
+      return cards.map((card) => ({ ...card, path: paths.get(card.id) ?? [], ...(children ? { openChildren: children.get(card.id) ?? 0 } : {}) }));
     },
 
     async card(org, id) {
