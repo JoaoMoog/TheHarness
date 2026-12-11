@@ -19,6 +19,7 @@ import type { Tone } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 import { Checkbox } from '@/components/ui/checkbox';
+import { RepositoryPicker } from '@/components/repository-picker';
 import { Progress } from '@/components/ui/progress';
 import { Table, TableBody, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -126,6 +127,8 @@ function Step({ connection }: { connection: Connection & { id: ConnectableId } }
   const [chosen, setChosen] = useState<string[]>(() =>
     step?.kind === 'choose-projects' ? step.projects.filter((project) => project.chosen).map((project) => project.name) : [],
   );
+  // Os repositórios marcados de cada projeto novo, pelo nome; um projeto marcado começa com todos.
+  const [picked, setPicked] = useState<Record<string, string[]>>({});
   if (!step) return null;
   // O login da Microsoft (o calendário e o Azure DevOps) e o do GitHub (o Copilot) têm a mesma cara, cada um com as suas palavras.
   const words =
@@ -147,36 +150,52 @@ function Step({ connection }: { connection: Connection & { id: ConnectableId } }
         notify(t.connections.step.noProjects);
         return;
       }
-      void api.connect('azure', { projects: chosen });
+      const fresh = step.projects.filter((project) => !project.chosen && chosen.includes(project.name) && project.repositories);
+      const repositories = Object.fromEntries(fresh.map((project) => [project.name, picked[project.name] ?? project.repositories ?? []]));
+      void api.connect('azure', { projects: chosen, ...(fresh.length > 0 ? { repositories } : {}) });
     };
+    const anyInUse = step.projects.some((project) => project.chosen);
     return (
       <form onSubmit={submit} className="flex flex-col gap-3">
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-sm font-medium">{t.connections.step.chooseProjects}</legend>
           {step.projects.map((project) => (
-            <label
-              key={project.name}
-              className={cx(
-                'flex items-center gap-3 rounded-md border border-border px-3.5 py-2.5',
-                'has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-accent',
-                'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary',
-                project.chosen ? 'cursor-default' : 'cursor-pointer hover:border-border-strong',
-              )}
-            >
-              <Checkbox
-                checked={chosen.includes(project.name)}
-                disabled={project.chosen}
-                onCheckedChange={(checked) =>
-                  setChosen((current) =>
-                    checked === true ? [...current, project.name] : current.filter((name) => name !== project.name),
-                  )
-                }
-                className="focus-visible:outline-none"
-              />
-              <span className="min-w-0 flex-1 font-medium">{project.name}</span>
-              {project.chosen ? <span className="text-caption text-muted-foreground">{t.connections.step.alreadySystem}</span> : null}
-            </label>
+            <div key={project.name} className="flex flex-col gap-2">
+              <label
+                className={cx(
+                  'flex items-center gap-3 rounded-md border border-border px-3.5 py-2.5',
+                  'has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-accent',
+                  'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary',
+                  project.chosen ? 'cursor-default' : 'cursor-pointer hover:border-border-strong',
+                )}
+              >
+                <Checkbox
+                  checked={chosen.includes(project.name)}
+                  disabled={project.chosen}
+                  onCheckedChange={(checked) =>
+                    setChosen((current) =>
+                      checked === true ? [...current, project.name] : current.filter((name) => name !== project.name),
+                    )
+                  }
+                  className="focus-visible:outline-none"
+                />
+                <span className="min-w-0 flex-1 font-medium">{project.name}</span>
+                {project.chosen ? <span className="text-caption text-muted-foreground">{t.connections.step.alreadySystem}</span> : null}
+              </label>
+              {/* Um projeto novo marcado, com mais de um repositório: a pessoa escolhe quais o app usa. */}
+              {!project.chosen && chosen.includes(project.name) && (project.repositories?.length ?? 0) > 1 ? (
+                <div className="pl-7">
+                  <RepositoryPicker
+                    legend={t.connections.step.repositoriesOf(project.name)}
+                    options={(project.repositories ?? []).map((name) => ({ value: name, name }))}
+                    chosen={picked[project.name] ?? project.repositories ?? []}
+                    onChange={(names) => setPicked((current) => ({ ...current, [project.name]: names }))}
+                  />
+                </div>
+              ) : null}
+            </div>
           ))}
+          {anyInUse ? <p className="text-caption text-muted-foreground">{t.connections.step.laterInSystems}</p> : null}
         </fieldset>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="primary" type="submit">
@@ -840,6 +859,11 @@ function SystemCard({ system }: { system: SystemDef }): ReactNode {
   const boardOptions = draft.cards.board && !boards.includes(draft.cards.board) ? [draft.cards.board, ...boards] : boards;
   const repositories = snapshot.repositories.filter((repository) => system.repositoryIds.includes(repository.id));
   const tableId = `repositories-${system.id}`;
+  // Os repositórios que dá para escolher: os do projeto do código, e os que o sistema já usa de outro projeto.
+  const choosable = snapshot.repositories
+    .filter((repository) => repository.azureProject === draft.code.azureProject || system.repositoryIds.includes(repository.id))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  const used = choosable.filter((repository) => draft.repositoryIds.includes(repository.id)).length;
 
   async function save(): Promise<void> {
     await api.saveSystem({ ...draft, aiAllowed: system.aiAllowed });
@@ -913,8 +937,22 @@ function SystemCard({ system }: { system: SystemDef }): ReactNode {
           projects={withCode}
           onProject={(azureProject) => setDraft({ ...draft, code: { azureProject } })}
         >
-          <p className="pb-2.5 text-sm text-muted-foreground">{t.connections.repositoriesChosen(system.repositoryIds.length)}</p>
+          <p className="pb-2.5 text-sm text-muted-foreground">
+            {choosable.length > 0 ? t.connections.repositoryPicker.inUse(used, choosable.length) : t.connections.repositoriesChosen(0)}
+          </p>
         </Where>
+        {choosable.length > 0 ? (
+          <Disclosure summary={t.connections.repositoryPicker.choose}>
+            <RepositoryPicker
+              legend={t.connections.repositoryPicker.choose}
+              options={choosable.map((repository) => ({ value: repository.id, name: repository.name }))}
+              chosen={draft.repositoryIds}
+              onChange={(repositoryIds) => setDraft({ ...draft, repositoryIds })}
+            />
+          </Disclosure>
+        ) : (
+          <p className="text-sm text-muted-foreground">{t.connections.repositoryPicker.noneKnown}</p>
+        )}
 
         {features.pipelines || features.promote ? (
           <Where

@@ -71,8 +71,10 @@ export function driftPairs(branches: Partial<Record<EnvironmentId, string>>): Ar
 }
 
 /** Os repositórios que dá para conferir: clonados neste computador e com ao menos dois ambientes. */
-export function driftCandidates(snapshot: Pick<Snapshot, 'repositories'>): RepositoryDef[] {
-  return snapshot.repositories.filter((repository) => repository.localPath && driftPairs(driftBranches(repository)).length > 0);
+export function driftCandidates(snapshot: Pick<Snapshot, 'repositories' | 'systems'>): RepositoryDef[] {
+  // Só os repositórios que a pessoa escolheu usar num sistema: um clone esquecido no computador não conta.
+  const used = new Set(snapshot.systems.flatMap((system) => system.repositoryIds));
+  return snapshot.repositories.filter((repository) => used.has(repository.id) && repository.localPath && driftPairs(driftBranches(repository)).length > 0);
 }
 
 /** Pede ação: a mudança falta na dev, de onde o trabalho novo sai. Falta só em homologação é o caminho de volta, já andando. */

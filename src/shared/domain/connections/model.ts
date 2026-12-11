@@ -29,8 +29,11 @@ export type ConnectionStep =
   | { kind: 'waiting-browser'; url: string }
   /** Um código para digitar no site do GitHub (ou da Microsoft). */
   | { kind: 'device-code'; code: string; url: string }
-  /** Em quais projetos do Azure a pessoa trabalha; os que já estão em uso vêm marcados. */
-  | { kind: 'choose-projects'; projects: Array<{ name: string; chosen: boolean }> };
+  /**
+   * Em quais projetos do Azure a pessoa trabalha; os que já estão em uso vêm marcados.
+   * `repositories`: os repositórios de cada um, para escolher quais o app usa.
+   */
+  | { kind: 'choose-projects'; projects: Array<{ name: string; chosen: boolean; repositories?: string[] }> };
 
 /** Por que uma conexão precisa de atenção. Cada motivo é dito em palavras simples, com o que fazer. */
 export type ConnectionProblemKind =

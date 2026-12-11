@@ -149,7 +149,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       if (!found) return;
       const { signedIn, discovery } = found;
       found = null;
-      write(connected.chooseProjects(read(), discovery, input.projects));
+      write(connected.chooseProjects(read(), discovery, input.projects, input.repositories));
       write(
         connected.patchConnection(read(), 'azure', {
           status: 'connected',
@@ -203,7 +203,13 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       const inUse = new Set(read().systems.flatMap((system) => [system.cards.azureProject, system.code.azureProject]));
       const projects = discovery.projects
         .filter((project) => project.boards.length > 0 || project.repositories.length > 0)
-        .map((project) => ({ name: project.name, chosen: inUse.has(project.name) }));
+        .map((project) => {
+          const repositories = discovery.repositories
+            .filter((repository) => repository.project === project.name)
+            .map((repository) => repository.name)
+            .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+          return { name: project.name, chosen: inUse.has(project.name), ...(repositories.length > 0 ? { repositories } : {}) };
+        });
       write(
         connected.patchConnection(read(), 'azure', {
           status: 'connecting',

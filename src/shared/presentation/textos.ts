@@ -1628,6 +1628,9 @@ export const t = {
       alreadySystem: 'já em uso',
       continue: 'Continuar',
       noProjects: 'Marque pelo menos um projeto.',
+      /** Depois de marcar um projeto novo: quais repositórios dele o app usa. */
+      repositoriesOf: (project: string) => `Repositórios de ${project} que o Maestro vai usar`,
+      laterInSystems: 'Os repositórios dos projetos já em uso são escolhidos em Sistemas, mais abaixo.',
       /** O login da AWS no navegador: não há código para digitar. */
       aws: {
         waitingBrowser: 'Termine o login da AWS no navegador que abriu e escolha a sessão do console. Depois volte para cá.',
@@ -1803,6 +1806,19 @@ export const t = {
     project: 'Projeto',
     board: 'Quadro',
     repositoriesChosen: (count: number) => plural(count, '1 repositório', `${count} repositórios`),
+    /** "Escolher repositórios": quais repositórios do projeto o app usa. Os outros somem de tudo. */
+    repositoryPicker: {
+      inUse: (used: number, total: number) =>
+        total === used ? plural(total, 'Usando o único repositório', `Usando todos os ${total} repositórios`) : `Usando ${used} de ${total} repositórios`,
+      choose: 'Escolher repositórios',
+      hint: 'Os que ficarem desmarcados somem de tudo: saúde, Cérebro, time, pipelines, subidas e divergência. Dá para mudar quando quiser.',
+      all: 'Marcar todos',
+      none: 'Desmarcar todos',
+      filter: 'Filtrar repositórios',
+      noMatch: 'Nenhum repositório com esse nome.',
+      noneKnown: 'Ainda não conheço os repositórios deste projeto. Conecte o Azure DevOps de novo e marque o projeto.',
+      count: (used: number, total: number) => `${used} de ${total} marcados`,
+    },
     pipelinesChosen: (count: number) => plural(count, '1 pipeline', `${count} pipelines`),
     repository: 'Repositório',
     folder: 'Pasta no computador',

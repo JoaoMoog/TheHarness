@@ -1,0 +1,57 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+/**
+ * Escolher quais repositórios de cada projeto o Maestro usa: ao conectar o
+ * Azure DevOps, num projeto novo, e depois, em Sistemas. Os desmarcados somem
+ * de tudo que o app faz com código.
+ */
+
+const card = (page: Page, name: string) => page.getByRole('listitem').filter({ has: page.getByRole('heading', { level: 2, name, exact: true }) });
+const system = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
+
+test('ao conectar, um projeto novo com muitos repositórios pergunta quais usar', async ({ page }) => {
+  await page.goto('/#conexoes');
+  const azure = card(page, 'Azure DevOps');
+  await azure.getByRole('button', { name: 'Desconectar' }).click();
+  await azure.getByRole('button', { name: 'Conectar' }).click();
+
+  const projects = azure.getByRole('group', { name: 'Em quais projetos você trabalha? Cada um vira um sistema.' });
+  await expect(projects).toContainText('Os repositórios dos projetos já em uso são escolhidos em Sistemas, mais abaixo.');
+  await projects.getByText('Plataforma Legada').click();
+
+  const picker = azure.getByRole('group', { name: 'Repositórios de Plataforma Legada que o Maestro vai usar' });
+  await expect(picker).toContainText('12 de 12 marcados');
+  await picker.getByRole('button', { name: 'Desmarcar todos' }).click();
+  await expect(picker).toContainText('0 de 12 marcados');
+  // Muitos repositórios: dá para filtrar pelo nome.
+  await picker.getByRole('textbox', { name: 'Filtrar repositórios' }).fill('api');
+  await picker.getByRole('checkbox', { name: 'legado-api' }).check();
+  await picker.getByRole('textbox', { name: 'Filtrar repositórios' }).fill('');
+  await picker.getByRole('checkbox', { name: 'legado-web' }).check();
+  await expect(picker).toContainText('2 de 12 marcados');
+  await azure.getByRole('button', { name: 'Continuar' }).click();
+
+  await expect(azure.getByText('Conectado', { exact: true })).toBeVisible();
+  await expect(system(page, 'Plataforma Legada')).toContainText('Usando 2 de 12 repositórios');
+});
+
+test('em Sistemas, desmarcar um repositório tira ele do sistema; marcar põe de volta', async ({ page }) => {
+  await page.goto('/#conexoes');
+  const portal = system(page, 'Portal de Pagamentos MM');
+  await expect(portal).toContainText('Usando 3 de 7 repositórios');
+  await expect(portal.getByRole('rowheader', { name: /portal-web/ })).toBeVisible();
+
+  await portal.getByRole('button', { name: 'Escolher repositórios' }).click();
+  const picker = portal.getByRole('group', { name: 'Escolher repositórios' });
+  await expect(picker.getByRole('checkbox', { name: 'portal-legado-asp' })).not.toBeChecked();
+  await picker.getByRole('checkbox', { name: 'portal-web' }).uncheck();
+  await expect(portal).toContainText('Usando 2 de 7 repositórios');
+  await portal.getByRole('button', { name: 'Salvar' }).first().click();
+  await expect(page.getByRole('status')).toContainText('Portal de Pagamentos MM');
+  await expect(portal.getByRole('rowheader', { name: /portal-web/ })).toHaveCount(0);
+
+  await picker.getByRole('checkbox', { name: 'portal-web' }).check();
+  await portal.getByRole('button', { name: 'Salvar' }).first().click();
+  await expect(portal.getByRole('rowheader', { name: /portal-web/ })).toBeVisible();
+});
