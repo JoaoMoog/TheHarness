@@ -289,6 +289,71 @@ describe('"Concluir"', () => {
   });
 });
 
+describe('a pessoa escolhe o estado do card', () => {
+  /** O card 101 fica dentro da Feature 900, que também é uma tarefa da pessoa. */
+  function withStatus(azure: ReturnType<typeof scriptedAzure>) {
+    azure.azure.cardStatus = async (_org, id) => {
+      const card = azure.cards.get(id) ?? { rev: 1, state: 'Active', category: 'in-progress' as const, type: 'Feature' };
+      const children = id === 900 ? [101].map((child) => ({ id: child, type: 'User Story', title: `Card ${child}`, state: azure.cards.get(child)!.state, category: azure.cards.get(child)!.category, url: URL_OF(child) })) : [];
+      return {
+        id,
+        rev: card.rev,
+        project: 'Pagamentos',
+        type: card.type,
+        title: `Card ${id}`,
+        url: URL_OF(id),
+        state: card.state,
+        category: card.category,
+        ...(id === 101 ? { parentId: 900 } : {}),
+        moves: (STATES[card.type] ?? []).filter((state) => state.name !== card.state),
+        children,
+      };
+    };
+    return azure;
+  }
+
+  it('fecha o card só na revisão vista, conclui a tarefa e reconta o pai', async () => {
+    const azure = withStatus(scriptedAzure());
+    const feature = { ...task('t-900', 900, 'Feature', 'Active', 'in-progress', 'doing'), card: { url: URL_OF(900), state: 'Active', category: 'in-progress' as const, type: 'Feature', rev: 1, openChildren: 1 } };
+    const { engine, taskOf } = await open(azure.azure, { tasks: [task('t-101', 101, 'User Story', 'Active', 'in-progress', 'doing'), feature] });
+    expect((await engine.cardStatus(101))?.moves.map((move) => move.name)).toEqual(['New', 'Em QA', 'Resolved', 'Closed']);
+
+    const result = await engine.setCardState(101, 'Closed', 1);
+    expect(result).toMatchObject({ ok: true, status: { state: 'Closed', rev: 2 } });
+    expect(azure.log).toContain('change 101@1 State=Closed');
+    expect(taskOf('t-101')).toMatchObject({ stage: 'done', card: { state: 'Closed', category: 'completed', rev: 2 } });
+    expect(taskOf('t-101').history.some((entry) => entry.text === 'O card 101 foi para Closed.')).toBe(true);
+    expect(taskOf('t-900').card?.openChildren).toBe(0);
+
+    // Reaberto: a tarefa volta junto, e o pai conta de novo um filho aberto.
+    expect(await engine.setCardState(101, 'Active', 2)).toMatchObject({ ok: true });
+    expect(taskOf('t-101').stage).toBe('doing');
+    expect(taskOf('t-900').card?.openChildren).toBe(1);
+  });
+
+  it('não sobrescreve quem mudou o card antes, e mostra o "não" do Azure com as palavras dele', async () => {
+    const azure = withStatus(scriptedAzure());
+    const { engine, taskOf } = await open(azure.azure);
+    expect(await engine.setCardState(101, 'Closed', 7)).toEqual({ ok: false, why: 'changed' });
+    expect(taskOf('t-101').card?.state).toBe('Active');
+
+    azure.fail.change = [new CardRefusedError('TF401320: Rule Error for field Reason.')];
+    expect(await engine.setCardState(101, 'Closed', 1)).toEqual({ ok: false, why: 'refused', said: 'TF401320: Rule Error for field Reason.' });
+    expect(taskOf('t-101').stage).toBe('doing');
+  });
+
+  it('sem o Azure conectado, não tenta', async () => {
+    const azure = withStatus(scriptedAzure());
+    const engine = await createEngine({
+      store: createMemoryStore({ ...emptyState(), tasks: [task('t-101', 101, 'User Story', 'Active', 'in-progress', 'doing')] }),
+      services: { azure: azure.azure as AzureService },
+    });
+    expect(await engine.cardStatus(101)).toBeNull();
+    expect(await engine.setCardState(101, 'Closed', 1)).toEqual({ ok: false, why: 'offline' });
+    expect(azure.log).toEqual([]);
+  });
+});
+
 describe('nada chega ao Azure', () => {
   it('sem o Azure conectado: a tarefa começa, e o card fica como está', async () => {
     const azure = scriptedAzure();

@@ -2722,6 +2722,52 @@ export const t = {
     seen: 'Visto',
   },
 
+  /** O estado de um card no Azure, escolhido pela pessoa, e os filhos dele. */
+  cardStatus: {
+    title: 'Estado no Azure e filhos',
+    titleFor: (id: number) => `Card #${id}: estado e filhos`,
+    hint: 'Os estados são os que o Azure deixa este tipo de card ter agora.',
+    loading: 'Lendo o card no Azure…',
+    offline: 'Conecte o Azure DevOps para ver o estado e os filhos deste card.',
+    failed: 'Não deu para ler o card no Azure agora.',
+    retry: 'Tentar de novo',
+    now: 'Agora',
+    moveTo: 'Mudar para',
+    change: 'Mudar estado',
+    noMoves: 'O processo deste tipo de card não deixa mudar o estado a partir daqui.',
+    readOnly: 'Para mudar o estado pelo app, conecte o Azure DevOps.',
+    category: {
+      proposed: 'a fazer',
+      'in-progress': 'em andamento',
+      resolved: 'resolvido',
+      completed: 'concluído',
+      removed: 'removido',
+    } as Record<'proposed' | 'in-progress' | 'resolved' | 'completed' | 'removed', string>,
+    option: (state: string, category: string) => `${state} (${category})`,
+    changed: (id: number, state: string) => `Card #${id} agora está em “${state}”.`,
+    someoneChanged: 'Alguém mudou este card no Azure desde que você abriu. Ele foi lido de novo: confira e escolha outra vez.',
+    refused: (said: string) => `O Azure não deixou mudar: ${said}`,
+    refusedPlain: 'O Azure não deixou mudar o estado.',
+    noConnection: 'Sem conexão com o Azure DevOps agora.',
+    children: 'Filhos',
+    childrenCount: (total: number, open: number) =>
+      total === 0 ? 'nenhum' : open === 0 ? plural(total, '1, já terminado', `${total}, todos terminados`) : `${total} · ${plural(open, '1 aberto', `${open} abertos`)}`,
+    noChildren: 'Este card não tem filhos no Azure.',
+    allDone: 'Todos os filhos terminaram: dá para concluir este card.',
+    someOpen: (open: number) => plural(open, 'Ainda falta 1 filho terminar.', `Ainda faltam ${open} filhos terminarem.`),
+    nobody: 'sem responsável',
+    yourTask: 'Abrir a tarefa',
+    openInAzure: (title: string) => `Abrir “${title}” no Azure`,
+    blockTitle: (open: number) => plural(open, 'Este card ainda tem 1 filho aberto', `Este card ainda tem ${open} filhos abertos`),
+    blockBody: (state: string) =>
+      `Um card normalmente só vai para “${state}” depois que tudo dentro dele terminou. O Azure pode aceitar mesmo assim, mas os filhos continuam abertos e o trabalho fica pela metade.`,
+    blockMore: (count: number) => plural(count, '… e mais 1', `… e mais ${count}`),
+    blockCancel: 'Voltar',
+    blockConfirm: (state: string) => `Mudar para “${state}” mesmo assim`,
+    see: 'Estado e filhos',
+    seeFor: (title: string) => `Ver estado e filhos de ${title}`,
+  },
+
   /** A árvore do Azure acima dos cards: Iniciativa, Épico, Feature... */
   cardTree: {
     level: {

@@ -1,0 +1,311 @@
+import { ExternalLink, ListTree, Lock, RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useId, useState } from 'react';
+import type { ReactNode } from 'react';
+import type { CardChild, CardStatus } from '@shared/domain/tasks/cards';
+import { endsWork, openChildrenIn } from '@shared/domain/tasks/cards';
+import { taskRoute } from '@shared/contracts/routes';
+import { Button, Modal, Panel, Pill, Select, cx, useDismiss } from '@/components/kit';
+import { CardTypeBadge, levelName } from '@/components/card-tree';
+import { useApp } from '@/lib/app';
+import { hrefFor } from '@/lib/router';
+import { t } from '@/textos';
+
+/**
+ * O estado de um card no Azure e os filhos dele. A pessoa escolhe o estado
+ * entre os que o processo do card deixa ir agora (lidos do Azure, nunca uma
+ * lista fixa). Concluir um card com filhos abertos não é escondido nem passa
+ * calado: os filhos abertos aparecem e é preciso dizer "mesmo assim".
+ */
+
+const s = t.cardStatus;
+
+type Loaded = { kind: 'loading' } | { kind: 'offline' } | { kind: 'failed' } | { kind: 'ready'; status: CardStatus };
+
+/** Lê o card, e lê de novo quando `version` muda (o card da tarefa mudou no Azure). */
+function useCardStatus(cardId: number, version?: string | number): [Loaded, () => void, (status: CardStatus) => void] {
+  const { api } = useApp();
+  const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' });
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    let gone = false;
+    api.cardStatus(cardId).then(
+      (status) => {
+        if (!gone) setLoaded(status ? { kind: 'ready', status } : { kind: 'offline' });
+      },
+      () => {
+        if (!gone) setLoaded({ kind: 'failed' });
+      },
+    );
+    return () => {
+      gone = true;
+    };
+  }, [api, cardId, version, round]);
+  const again = useCallback(() => {
+    setLoaded({ kind: 'loading' });
+    setRound((value) => value + 1);
+  }, []);
+  const put = useCallback((status: CardStatus) => setLoaded({ kind: 'ready', status }), []);
+  return [loaded, again, put];
+}
+
+const toneOf = (child: Pick<CardChild, 'category'>): 'ok' | 'info' | 'neutral' =>
+  endsWork(child.category) ? 'ok' : child.category === 'in-progress' ? 'info' : 'neutral';
+
+/** O estado de um card e os filhos, dentro de um painel (na tarefa) ou solto (na janela). */
+export function CardStatusView({ cardId, version, bare = false }: { cardId: number; version?: string | number; bare?: boolean }): ReactNode {
+  const id = useId();
+  const [loaded, again, put] = useCardStatus(cardId, version);
+  const body =
+    loaded.kind === 'loading' ? (
+      <p className="text-sm text-muted-foreground" aria-live="polite">
+        {s.loading}
+      </p>
+    ) : loaded.kind === 'offline' ? (
+      <p className="text-sm text-muted-foreground">{s.offline}</p>
+    ) : loaded.kind === 'failed' ? (
+      <p className="flex flex-wrap items-center gap-3 text-sm">
+        <span className="text-muted-foreground">{s.failed}</span>
+        <Button size="sm" variant="ghost" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={again}>
+          {s.retry}
+        </Button>
+      </p>
+    ) : (
+      <>
+        <StateChooser status={loaded.status} onChanged={put} onStale={again} />
+        <Children status={loaded.status} />
+      </>
+    );
+  if (bare) return <div className="flex flex-col gap-4">{body}</div>;
+  return (
+    <Panel aria-labelledby={id} className="flex flex-col gap-4 px-5 py-4">
+      <header>
+        <h2 id={id} className="text-base font-semibold">
+          {s.title}
+        </h2>
+        <p className="text-sm text-muted-foreground">{s.hint}</p>
+      </header>
+      {body}
+    </Panel>
+  );
+}
+
+function StateChooser({ status, onChanged, onStale }: { status: CardStatus; onChanged: (status: CardStatus) => void; onStale: () => void }): ReactNode {
+  const { api, features, notify } = useApp();
+  const [chosen, setChosen] = useState(status.moves[0]?.name ?? '');
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const selectId = useId();
+  // O card mudou (lido de novo, ou mudado aqui): a escolha volta para o primeiro estado possível.
+  useEffect(() => {
+    setChosen(status.moves[0]?.name ?? '');
+    setAsking(false);
+  }, [status.rev, status.moves]);
+
+  const target = status.moves.find((move) => move.name === chosen);
+  const open = openChildrenIn(status.children);
+
+  async function change(): Promise<void> {
+    if (!target) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      const result = await api.setCardState(status.id, target.name, status.rev);
+      if (result.ok) {
+        setAsking(false);
+        onChanged(result.status);
+        notify(s.changed(status.id, target.name));
+      } else if (result.why === 'changed') {
+        setProblem(s.someoneChanged);
+        onStale();
+      } else if (result.why === 'refused') {
+        setProblem(result.said ? s.refused(result.said) : s.refusedPlain);
+      } else {
+        setProblem(s.noConnection);
+      }
+    } catch {
+      setProblem(s.noConnection);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function start(): void {
+    // Fechar com filhos abertos: primeiro se mostra quem ainda está aberto.
+    if (target && endsWork(target.category) && open.length > 0) setAsking(true);
+    else void change();
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+        <div className="flex flex-col gap-1">
+          <span className="text-caption text-muted-foreground">{s.now}</span>
+          <span className="flex items-center gap-2">
+            <CardTypeBadge type={status.type} />
+            <Pill tone={toneOf(status)}>{status.state}</Pill>
+          </span>
+        </div>
+        {features.cardsMove ? (
+          status.moves.length > 0 ? (
+            <div className="flex flex-wrap items-end gap-2">
+              <label htmlFor={selectId} className="flex flex-col gap-1">
+                <span className="text-caption text-muted-foreground">{s.moveTo}</span>
+                <Select
+                  id={selectId}
+                  value={chosen}
+                  onChange={(event) => {
+                    setChosen(event.target.value);
+                    setAsking(false);
+                    setProblem(null);
+                  }}
+                  wrapperClassName="min-w-48"
+                >
+                  {status.moves.map((move) => (
+                    <option key={move.name} value={move.name}>
+                      {s.option(move.name, s.category[move.category])}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              <Button variant="primary" busy={busy && !asking} disabled={!target || asking} onClick={start}>
+                {s.change}
+              </Button>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">{s.noMoves}</p>
+          )
+        ) : (
+          <p className="text-sm text-muted-foreground">{s.readOnly}</p>
+        )}
+      </div>
+      {asking && target ? (
+        <div role="alert" className="flex flex-col gap-2 rounded-md border border-warning/50 bg-warning-soft px-3 py-2.5 text-sm">
+          <p className="flex items-center gap-1.5 font-semibold text-warning">
+            <Lock aria-hidden className="size-4" />
+            {s.blockTitle(open.length)}
+          </p>
+          <ul className="flex flex-col gap-0.5">
+            {open.slice(0, 5).map((child) => (
+              <li key={child.id}>
+                #{child.id} {child.title} · <span className="font-medium">{child.state}</span>
+                {child.assignedTo ? ` · ${child.assignedTo}` : ''}
+              </li>
+            ))}
+            {open.length > 5 ? <li className="text-muted-foreground">{s.blockMore(open.length - 5)}</li> : null}
+          </ul>
+          <p className="text-muted-foreground">{s.blockBody(target.name)}</p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>
+              {s.blockCancel}
+            </Button>
+            <Button size="sm" busy={busy} onClick={() => void change()}>
+              {s.blockConfirm(target.name)}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {problem ? (
+        <p role="alert" className="rounded-md bg-warning-soft px-3 py-2 text-sm">
+          {problem}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function Children({ status }: { status: CardStatus }): ReactNode {
+  const { snapshot } = useApp();
+  const id = useId();
+  const open = openChildrenIn(status.children).length;
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-2">
+      <h3 id={id} className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold">
+        <span className="inline-flex items-center gap-1.5">
+          <ListTree aria-hidden className="size-4 text-muted-foreground" />
+          {s.children}
+        </span>
+        {status.children.length > 0 ? <span className="text-caption font-normal text-muted-foreground">{s.childrenCount(status.children.length, open)}</span> : null}
+      </h3>
+      {status.children.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{s.noChildren}</p>
+      ) : (
+        <>
+          <p className={cx('text-sm', open > 0 ? 'text-warning' : 'text-success')}>{open > 0 ? s.someOpen(open) : s.allDone}</p>
+          <ul className="divide-y divide-border rounded-md border border-border">
+            {status.children.map((child) => {
+              const task = snapshot.tasks.find((each) => each.cardId === child.id);
+              return (
+                <li key={child.id} className={cx('flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2', endsWork(child.category) && 'opacity-70')}>
+                  <span className="min-w-0 flex-1">
+                    <a
+                      href={task ? hrefFor(taskRoute(task)) : child.url}
+                      {...(task ? {} : { target: '_blank', rel: 'noreferrer' })}
+                      title={task ? s.yourTask : s.openInAzure(child.title)}
+                      className="line-clamp-2 text-sm font-medium hover:underline"
+                    >
+                      #{child.id} {child.title}
+                    </a>
+                    <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-caption text-muted-foreground">
+                      <CardTypeBadge type={child.type} />
+                      <span>{child.assignedTo ?? s.nobody}</span>
+                    </span>
+                  </span>
+                  <Pill tone={toneOf(child)}>
+                    <span className="sr-only">{levelName(child.type)} </span>
+                    {child.state}
+                  </Pill>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** A janela com o estado e os filhos de um card que não é tarefa da pessoa (uma Iniciativa, um Épico de cima). */
+export function CardStatusDialog({ cardId, title }: { cardId: number; title?: string }): ReactNode {
+  const { close, snapshot } = useApp();
+  const url = azureUrlOf(cardId, snapshot);
+  return (
+    <Modal
+      title={title ? `#${cardId} ${title}` : s.titleFor(cardId)}
+      onClose={close}
+      width="lg"
+      footer={
+        <>
+          {url ? (
+            <a href={url} target="_blank" rel="noreferrer" className="mr-auto inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+              {t.cards.open}
+              <ExternalLink aria-hidden className="size-3.5" />
+            </a>
+          ) : null}
+          <CloseButton />
+        </>
+      }
+    >
+      <CardStatusView cardId={cardId} bare />
+    </Modal>
+  );
+}
+
+function CloseButton(): ReactNode {
+  const dismiss = useDismiss();
+  return (
+    <Button variant="ghost" onClick={dismiss}>
+      {t.common.close}
+    </Button>
+  );
+}
+
+/** A página do card no Azure: a mesma que a árvore das tarefas guardou para ele. */
+function azureUrlOf(cardId: number, snapshot: ReturnType<typeof useApp>['snapshot']): string | undefined {
+  for (const task of snapshot.tasks) {
+    if (task.cardId === cardId && task.card) return task.card.url;
+    const found = task.card?.path?.find((each) => each.id === cardId);
+    if (found) return found.url;
+  }
+  return undefined;
+}

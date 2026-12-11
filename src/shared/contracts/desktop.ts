@@ -32,6 +32,8 @@ const LISTED_METHODS = [
   'saveStoppedNote',
   'focusTask',
   'previewConclude',
+  'cardStatus',
+  'setCardState',
   'concludeTask',
   'undoCardMove',
   'requestReview',

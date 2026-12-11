@@ -335,3 +335,69 @@ export interface CardTarget {
   type: string;
   areaPath: string;
 }
+
+/* ---------------------------------------------------- o estado de um card */
+
+/**
+ * Para onde o processo deixa um card ir a partir de cada estado, como o Azure
+ * diz ("Active" → ["Resolved", "Closed", "New"]). Num processo herdado
+ * costuma ser qualquer estado; num processo XML pode haver regras.
+ */
+export type CardTransitions = Readonly<Record<string, readonly string[]>>;
+
+/** Um card logo abaixo de outro na árvore do Azure, com o estado dele: de qualquer pessoa. */
+export interface CardChild {
+  id: number;
+  type: string;
+  title: string;
+  state: string;
+  category: CardCategory;
+  url: string;
+  /** Com quem ele está, como o Azure mostra o nome. Ausente se ninguém. */
+  assignedTo?: string;
+}
+
+/** Um card, os estados para onde ele pode ir agora e os filhos dele: o que a pessoa vê antes de mudar o estado. */
+export interface CardStatus {
+  id: number;
+  rev: number;
+  project: string;
+  type: string;
+  title: string;
+  url: string;
+  state: string;
+  category: CardCategory;
+  parentId?: number;
+  /** Os estados para onde ele pode ir agora, na ordem do Azure, sem o atual. */
+  moves: CardState[];
+  /** Os filhos diretos, os abertos primeiro. */
+  children: CardChild[];
+}
+
+/** O que aconteceu ao mudar o estado de um card. */
+export type CardStateResult =
+  | { ok: true; status: CardStatus }
+  /** `changed`: alguém mexeu no card desde que foi lido. `refused`: as regras do Azure disseram não (`said`). `offline`: sem conexão com o Azure. */
+  | { ok: false; why: 'changed' | 'refused' | 'offline'; said?: string };
+
+/** Um estado em que o trabalho do card acabou (resolvido, fechado ou removido). */
+export const endsWork = (category: CardCategory): boolean => category === 'resolved' || category === 'completed' || category === 'removed';
+
+/**
+ * Para onde um card pode ir a partir de `from`: os estados do tipo, na ordem
+ * do Azure, que as transições permitem. Sem transições conhecidas para esse
+ * estado, todos valem (o Azure ainda pode recusar, e a recusa é mostrada).
+ */
+export function movesFrom(states: readonly CardState[], transitions: CardTransitions | undefined, from: string): CardState[] {
+  const allowed = transitions?.[from];
+  const others = states.filter((state) => state.name !== from);
+  if (!allowed || allowed.length === 0) return others;
+  return others.filter((state) => allowed.includes(state.name));
+}
+
+/** Os filhos que ainda não terminaram. */
+export const openChildrenIn = (children: readonly CardChild[]): CardChild[] => children.filter((child) => !endsWork(child.category));
+
+/** Os filhos na ordem em que a pessoa quer vê-los: os abertos primeiro, depois pelo número. */
+export const sortChildren = (children: readonly CardChild[]): CardChild[] =>
+  [...children].sort((a, b) => Number(endsWork(a.category)) - Number(endsWork(b.category)) || a.id - b.id);

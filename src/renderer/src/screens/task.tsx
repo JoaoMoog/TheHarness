@@ -47,6 +47,7 @@ import { DuePill, UrgentMark } from '@/components/board';
 import { CardChangePanel, CardChangedPill } from '@/components/card-change';
 import { t } from '@/textos';
 import { ConcludeButton, FocusStrip } from '@/components/now';
+import { CardStatusView } from '@/components/card-status';
 
 const REVIEW_TONE: Record<Task['review']['status'], Tone> = {
   none: 'neutral',
@@ -861,6 +862,8 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
       <FocusStrip task={task} />
       <WhereIStopped task={task} />
       {features.pipelines || (features.promote && onRoute(task)) ? <Journey task={task} /> : task.card ? <CardProgress task={task} /> : <Progress task={task} />}
+      {/* O estado do card no Azure, para escolher (até concluir), e os filhos dele com o estado de cada um. */}
+      {task.cardId !== undefined && task.card ? <CardStatusView cardId={task.cardId} version={task.card.rev ?? task.card.state} /> : null}
       {features.prevalidate ? <PrevalidationPanel task={task} /> : null}
       {features.prevalidate ? <TaskFlowPanel task={task} /> : null}
       {features.prevalidate ? <TaskAgentsPanel task={task} /> : null}

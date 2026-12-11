@@ -1,10 +1,11 @@
 import type { AzureProject, CardAncestor, CardCategory, ReviewRequest } from '@shared/domain/model';
 import { CardChangedError, CardRefusedError, ConnectError, isAbort } from '@shared/application/ports';
 import type { AzureCard, AzureDiscovery, AzurePipeline, AzureRepository, AzureService, AzureSignIn, CardNow, CardState, CardTarget, CardTypeInfo, StepReporter } from '@shared/application/ports';
+import type { CardChild, CardTransitions } from '@shared/domain/tasks/cards';
 import { runStateOf, stagesInYaml } from '@shared/domain/delivery/pipeline';
 import { SCHEDULER_NAME, SCHEDULER_PATH, SCHEDULER_VERSION_LINE, SCHEDULER_YAML } from '@shared/domain/delivery/scheduler-yaml';
 import { LOG_TAIL_LINES, logTail } from '@shared/domain/delivery/build-failure';
-import { MAX_DEPTH, pathsOf } from '@shared/domain/tasks/cards';
+import { MAX_DEPTH, movesFrom, pathsOf, sortChildren } from '@shared/domain/tasks/cards';
 import { NeedsLoginError } from './az';
 import type { AzCli } from './az';
 import type { EntraLogin } from './entra';
@@ -12,9 +13,11 @@ import type { Http } from '../http';
 
 /**
  * Azure DevOps: a conta que entrou, os projetos, quadros e repositórios que a
- * pessoa vê, e os cards dela. O app só escreve nos cards da própria pessoa:
- * cria um com "Criar card" e muda o estado, as horas e um comentário de "onde
+ * pessoa vê, e os cards dela. O app escreve nos cards da própria pessoa: cria
+ * um com "Criar card" e muda o estado, as horas e um comentário de "onde
  * parei", cada coisa enviada uma vez e só se o card ainda estiver como foi lido.
+ * O estado de um card de cima (um Épico, uma Iniciativa) só muda quando a
+ * pessoa escolhe, com as permissões dela no Azure.
  *
  * Três formas de entrar, escolhidas em Ajustes › Administração
  * (AZURE_DEVOPS_ENTRADA): o login da Microsoft da própria pessoa no navegador,
@@ -120,6 +123,22 @@ const HIERARCHY_FORWARD = 'System.LinkTypes.Hierarchy-Forward';
 const childrenQuery = (ids: readonly number[]): string =>
   `SELECT [System.Id] FROM WorkItemLinks WHERE ([Source].[System.Id] IN (${ids.join(',')})) AND ([System.Links.LinkType] = '${HIERARCHY_FORWARD}') MODE (MustContain)`;
 
+/** O que o app mostra de cada filho de um card. */
+const CHILD_FIELDS = ['System.Id', 'System.TeamProject', 'System.WorkItemType', 'System.Title', 'System.State', 'System.AssignedTo'];
+
+/** O número do card na ponta de um link do Azure (".../_apis/wit/workItems/4521"). */
+const idInUrl = (url: unknown): number | undefined => {
+  const found = typeof url === 'string' ? /\/workItems\/(\d+)$/i.exec(url) : null;
+  return found ? Number(found[1]) : undefined;
+};
+
+/** O nome de quem está com o card: o Azure manda uma pessoa (com displayName) ou, em versões antigas, um texto. */
+const personName = (value: unknown): string => {
+  if (typeof value === 'string') return value.replace(/\s*<[^>]*>\s*$/, '').trim();
+  if (value && typeof value === 'object' && 'displayName' in value && typeof value.displayName === 'string') return value.displayName;
+  return '';
+};
+
 /** O Azure lê no máximo este tanto de cards num pedido só. */
 const CARDS_PER_READ = 200;
 /** Os nomes que o Azure dá para o ponto da vida do card em que um estado fica. */
@@ -177,6 +196,34 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
   /** Em que ponto da vida do card fica um estado. Um que o app não reconhece conta como aberto: nunca passa por concluído. */
   async function categoryOf(at: string, project: string, type: string, state: string, authorization: string, signal?: AbortSignal): Promise<CardCategory> {
     return (await statesIn(at, project, type, authorization, signal)).find((known) => known.name === state)?.category ?? 'in-progress';
+  }
+
+  /** Para onde cada tipo de card pode ir a partir de cada estado, por projeto: lido uma vez, como os estados. */
+  const transitions = new Map<string, Promise<CardTransitions | undefined>>();
+
+  function transitionsIn(at: string, project: string, type: string, authorization: string): Promise<CardTransitions | undefined> {
+    const key = `${at}\n${project}\n${type}`;
+    let known = transitions.get(key);
+    if (!known) {
+      known = http
+        .json<{ transitions?: Record<string, Array<{ to?: string }> | null> | null }>(
+          `${at}/${encodeURIComponent(project)}/_apis/wit/workitemtypes/${encodeURIComponent(type)}?${API}`,
+          { auth: authorization },
+        )
+        .then(({ data }): CardTransitions | undefined => {
+          if (!data.transitions) return undefined;
+          const found: Record<string, string[]> = {};
+          for (const [from, list] of Object.entries(data.transitions)) found[from] = (list ?? []).flatMap((entry) => (entry.to ? [entry.to] : []));
+          return found;
+        })
+        .catch(() => {
+          // Sem as regras, todos os estados aparecem e o próprio Azure diz não, se for o caso.
+          transitions.delete(key);
+          return undefined;
+        });
+      transitions.set(key, known);
+    }
+    return known;
   }
 
   /** A revisão e o estado do card neste momento. */
@@ -644,6 +691,62 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
 
     async cardNow(org, id) {
       return cardNowAt(base(org), id, await auth());
+    },
+
+    async cardStatus(org, id) {
+      const at = base(org);
+      const authorization = await auth();
+      // Com as ligações, o Azure devolve todos os campos: não dá para pedir só alguns junto.
+      const { data } = await http.json<WorkItemEntry & { relations?: Array<{ rel?: string; url?: string }> | null }>(
+        `${at}/_apis/wit/workitems/${id}?$expand=relations&${API}`,
+        { auth: authorization },
+      );
+      const fields = data.fields ?? {};
+      const project = text(fields['System.TeamProject']);
+      const type = text(fields['System.WorkItemType']);
+      const state = text(fields['System.State']);
+      const childIds = [...new Set((data.relations ?? []).flatMap((relation) => (relation.rel === HIERARCHY_FORWARD ? [idInUrl(relation.url)] : [])))].filter(
+        (child): child is number => typeof child === 'number',
+      );
+      const children: CardChild[] = [];
+      for (let start = 0; start < childIds.length; start += CARDS_PER_READ) {
+        const batch = childIds.slice(start, start + CARDS_PER_READ);
+        const { data: read } = await http.json<{ value?: Array<WorkItemEntry | null> }>(
+          `${at}/_apis/wit/workitems?ids=${batch.join(',')}&fields=${CHILD_FIELDS.join(',')}&errorPolicy=omit&${API}`,
+          { auth: authorization },
+        );
+        for (const entry of read.value ?? []) {
+          // Um filho que a pessoa não pode ver volta vazio: fica de fora.
+          if (!entry?.fields) continue;
+          const childProject = text(entry.fields['System.TeamProject']);
+          const childType = text(entry.fields['System.WorkItemType']);
+          const childState = text(entry.fields['System.State']);
+          const assignedTo = personName(entry.fields['System.AssignedTo']);
+          children.push({
+            id: entry.id,
+            type: childType,
+            title: text(entry.fields['System.Title']).trim() || `Card ${entry.id}`,
+            state: childState,
+            category: await categoryOf(at, childProject, childType, childState, authorization),
+            url: `${at}/${encodeURIComponent(childProject)}/_workitems/edit/${entry.id}`,
+            ...(assignedTo ? { assignedTo } : {}),
+          });
+        }
+      }
+      const [states, rules] = await Promise.all([statesIn(at, project, type, authorization), transitionsIn(at, project, type, authorization)]);
+      return {
+        id: data.id,
+        rev: data.rev,
+        project,
+        type,
+        title: text(fields['System.Title']).trim() || `Card ${data.id}`,
+        url: `${at}/${encodeURIComponent(project)}/_workitems/edit/${data.id}`,
+        state,
+        category: await categoryOf(at, project, type, state, authorization),
+        ...parentOf(fields),
+        moves: movesFrom(states, rules, state),
+        children: sortChildren(children),
+      };
     },
 
     async changeCard(org, id, changes, rev) {

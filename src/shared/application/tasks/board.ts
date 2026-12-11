@@ -1,5 +1,7 @@
 import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { CardCategory, CardNote, Task } from '../../domain/model';
+import { endsWork, openChildrenIn } from '../../domain/tasks/cards';
+import type { CardStateResult, CardStatus } from '../../domain/tasks/cards';
 import { cardNoteText, homologationStateFor, isNoteOf, projectOfCard, stageOfCard, stateFor } from '../../domain/tasks/cards';
 import { toLocalDateString } from '../../kernel/time';
 import { variableValue } from '../../domain/connections/variables';
@@ -18,6 +20,8 @@ import type { AzureService, CardNow, Services } from '../ports';
  * "onde parei" como um comentário por dia. Cada mudança é anotada na tarefa
  * antes de o Azure ser chamado, enviada uma vez, e só se o card ainda estiver
  * como foi lido: uma mudança interrompida é terminada depois, nunca duas vezes.
+ * Além disso, o estado que a própria pessoa escolhe para um card (o dela ou um
+ * de cima, como um Épico), entre os que o processo dele deixa ir.
  */
 
 export interface BoardHost {
@@ -40,7 +44,7 @@ export interface ConcludePreview {
   to: string;
 }
 
-export type BoardActions = Pick<MaestroApi, 'concludeTask' | 'undoCardMove' | 'previewConclude'> & {
+export type BoardActions = Pick<MaestroApi, 'concludeTask' | 'undoCardMove' | 'previewConclude' | 'cardStatus' | 'setCardState'> & {
   /** Envia o que espera pelo card de uma tarefa, ou de todas. Nunca lança erro: o que falha espera a próxima vez. */
   send(taskId?: string): Promise<void>;
 };
@@ -232,7 +236,66 @@ export function boardActions(host: BoardHost): BoardActions {
     return to && to !== task.card.state ? { from: task.card.state, to } : null;
   }
 
+  /** O card no Azure, os estados para onde pode ir e os filhos. `null` sem conexão com o Azure. */
+  async function cardStatus(cardId: number): Promise<CardStatus | null> {
+    const org = orgOf();
+    if (!services.azure?.cardStatus || !org) return null;
+    try {
+      return await services.azure.cardStatus(org, cardId);
+    } catch (error) {
+      connectionProblem(error);
+      throw error;
+    }
+  }
+
+  /**
+   * A pessoa escolheu o estado de um card: vai para o Azure só se o card ainda
+   * estiver na revisão que ela viu. As tarefas desse card acompanham (concluída
+   * quando o trabalho dele acabou, de volta quando reaberto), e o card pai, se
+   * for de uma tarefa, recontam os filhos abertos.
+   */
+  async function setCardState(cardId: number, state: string, rev: number): Promise<CardStateResult> {
+    const azure = services.azure;
+    const org = orgOf();
+    if (!azure?.cardStatus || !org || !read().features.cardsMove) return { ok: false, why: 'offline' };
+    let now: CardNow;
+    try {
+      now = await azure.changeCard(org, cardId, [{ op: 'add', path: '/fields/System.State', value: state }], rev);
+    } catch (error) {
+      if (error instanceof CardChangedError) return { ok: false, why: 'changed' };
+      if (error instanceof CardRefusedError) return { ok: false, why: 'refused', said: error.reason };
+      connectionProblem(error);
+      throw error;
+    }
+    const status = await azure.cardStatus(org, cardId).catch(() => undefined);
+    // O pai que é de uma tarefa reconta: um filho que fechou (ou reabriu) muda o "N abertos dentro".
+    const parentId = status?.parentId;
+    const parent =
+      parentId !== undefined && read().tasks.some((each) => each.cardId === parentId && each.card) ? await azure.cardStatus(org, parentId).catch(() => undefined) : undefined;
+    const context = host.context();
+    let next = read();
+    for (const task of next.tasks.filter((each) => each.cardId === cardId)) {
+      // O que estava a caminho do card perde o sentido: a pessoa acabou de dizer onde ele fica.
+      const followed = withBoard(followCard(task, now), ({ move: _old, moved: _undo, problem: _refused, ...rest }) => rest);
+      next = { ...next, tasks: next.tasks.map((each) => (each.id === task.id ? { ...followed, history: [{ at: context.now, text: t.board.moved(cardId, now.state) }, ...followed.history] } : each)) };
+      if (endsWork(now.category) && task.stage !== 'done') next = moveTask(next, task.id, 'done', context);
+      else if (!endsWork(now.category) && task.stage === 'done') next = moveTask(next, task.id, stageOfCard(now.category), context);
+    }
+    if (parent) {
+      const open = openChildrenIn(parent.children).length;
+      next = { ...next, tasks: next.tasks.map((each) => (each.cardId === parentId && each.card ? { ...each, card: { ...each.card, openChildren: open } } : each)) };
+    }
+    write(next);
+    return {
+      ok: true,
+      status: status ?? { id: cardId, rev: now.rev, project: '', type: '', title: '', url: '', state: now.state, category: now.category, moves: [], children: [] },
+    };
+  }
+
   return {
+    cardStatus,
+    setCardState,
+
     send(taskId) {
       if (taskId) return send(taskId);
       return Promise.all(read().tasks.map((task) => (waiting(task, read().settings) ? send(task.id) : Promise.resolve()))).then(() => undefined);
