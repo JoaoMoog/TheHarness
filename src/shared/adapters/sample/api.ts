@@ -393,6 +393,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     },
 
     previewConclude: board.previewConclude,
+    cardStatus: board.cardStatus,
+    setCardState: board.setCardState,
     concludeTask: board.concludeTask,
     undoCardMove: board.undoCardMove,
     completeCard: cardWriting.completeCard,

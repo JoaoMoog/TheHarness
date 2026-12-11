@@ -478,6 +478,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       if (left && left !== taskId) void autopilot.leftTask(left);
     },
     previewConclude: board.previewConclude,
+    cardStatus: board.cardStatus,
+    setCardState: board.setCardState,
     concludeTask: board.concludeTask,
     undoCardMove: board.undoCardMove,
     requestReview: codeReview.requestReview,

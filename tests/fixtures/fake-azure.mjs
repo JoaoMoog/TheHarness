@@ -134,6 +134,19 @@ const TEAM_DIFFS = {
   'feature/minha': [{ item: { path: '/src/Juros.cs' } }],
 };
 
+/** Para onde um card de cada tipo pode ir: o bug segue regras (um processo XML); a história, não (herdado, sem lista). */
+const TRANSITIONS = {
+  Bug: {
+    '': [{ to: 'New', actions: null }],
+    New: [{ to: 'Active', actions: null }],
+    Active: [
+      { to: 'Closed', actions: null },
+      { to: 'New', actions: ['Microsoft.VSTS.Actions.StopWork'] },
+    ],
+    Closed: [{ to: 'Active', actions: null }],
+  },
+};
+
 const REPOSITORIES = [
   repository('r-1', PROJECTS[0], 'pagamentos-api'),
   repository('r-2', PROJECTS[0], 'pagamentos-web', 'refs/heads/develop'),
@@ -429,8 +442,21 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
     // Um card, pelo número.
     if (request.method === 'GET' && parts.length === 5 && parts.slice(1, 4).join('/') === '_apis/wit/workitems') {
       const card = cardById(parts[4]);
-      if (card) json(200, card);
-      else json(404, { message: `TF401232: Work item ${parts[4]} does not exist.` });
+      if (!card) {
+        json(404, { message: `TF401232: Work item ${parts[4]} does not exist.` });
+        return;
+      }
+      // Com as ligações: os filhos aparecem como Hierarchy-Forward, o pai como Hierarchy-Reverse.
+      if (url.searchParams.get('$expand') === 'relations') {
+        const relations = CHILDREN.filter((child) => child.fields['System.Parent'] === card.id).map((child) => ({
+          rel: 'System.LinkTypes.Hierarchy-Forward',
+          url: `${url.origin}/${FAKE_ORG}/_apis/wit/workItems/${child.id}`,
+          attributes: { isLocked: false, name: 'Child' },
+        }));
+        json(200, { ...card, relations });
+        return;
+      }
+      json(200, card);
       return;
     }
     // Uma mudança num card, só se ninguém o mudou desde que foi lido ("test" na revisão), dentro dos estados do tipo dele.
@@ -535,6 +561,11 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
       const card = { id: 201 + created.length, rev: 1, fields: { ...fields, 'System.Id': 201 + created.length } };
       created.push(card);
       json(200, card);
+      return;
+    }
+    // Um tipo de card, com as transições de estado dele.
+    if (request.method === 'GET' && parts.length === 6 && parts.slice(2, 5).join('/') === '_apis/wit/workitemtypes') {
+      json(200, { name: parts[5], states: STATES[parts[5]] ?? [], transitions: TRANSITIONS[parts[5]] ?? null });
       return;
     }
     if (parts.length === 7 && parts.slice(2, 5).join('/') === '_apis/wit/workitemtypes' && parts[6] === 'states') {

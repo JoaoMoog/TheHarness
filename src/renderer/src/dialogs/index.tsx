@@ -10,6 +10,7 @@ import { StartDialog } from './work';
 import { HomologNoticeDialog } from './team';
 import { AgentFlowDialog } from './flow';
 import { AgentGuideDialog } from '@/components/agent-guide';
+import { CardStatusDialog } from '@/components/card-status';
 import { PasteVariablesDialog } from '@/screens/variables';
 import { TeachDialog } from '@/screens/brain';
 
@@ -57,5 +58,7 @@ export function Overlays(): ReactNode {
       return <AgentFlowDialog key={overlay.taskId} taskId={overlay.taskId} />;
     case 'agent-guide':
       return <AgentGuideDialog key={overlay.agent} agent={overlay.agent} />;
+    case 'card-status':
+      return <CardStatusDialog key={overlay.cardId} cardId={overlay.cardId} title={overlay.title} />;
   }
 }

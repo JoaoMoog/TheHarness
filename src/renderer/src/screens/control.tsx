@@ -498,6 +498,7 @@ function Skipped({ skipped }: { skipped: readonly CardAncestor[] }): ReactNode {
 
 /** Um card de cima que não é da pessoa (a Iniciativa, uma Feature com várias tarefas dela): só agrupa. */
 function TreeCardRow({ row, systemName }: { row: TreeRow<Task>; systemName?: string }): ReactNode {
+  const { open } = useApp();
   const card = row.card!;
   return (
     <li className="relative flex items-center gap-2 py-2 pr-4" style={indentOf(row.depth)} aria-label={`${card.type} ${card.title}, ${c.tasks.tree.inside(row.inside)}`}>
@@ -513,6 +514,10 @@ function TreeCardRow({ row, systemName }: { row: TreeRow<Task>; systemName?: str
           <span>{[systemName, c.tasks.tree.inside(row.inside)].filter(Boolean).join(' · ')}</span>
         </span>
       </span>
+      {/* Um card de cima: o estado dele e de cada filho, numa janela, e dali dá para concluir. */}
+      <Button size="sm" variant="ghost" aria-label={t.cardStatus.seeFor(card.title)} onClick={() => open({ kind: 'card-status', cardId: card.id, title: card.title })}>
+        {t.cardStatus.see}
+      </Button>
     </li>
   );
 }

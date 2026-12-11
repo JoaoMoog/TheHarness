@@ -26,6 +26,7 @@ import type {
 } from '../domain/model';
 import type { Snapshot } from '../domain/snapshot';
 import type { RiskFacts } from '../domain/delivery/risk';
+import type { CardStateResult, CardStatus } from '../domain/tasks/cards';
 
 export type { Snapshot };
 
@@ -238,6 +239,10 @@ export interface MaestroApi {
   previewConclude(taskId: string): Promise<{ from: string; to: string } | null>;
   /** "Concluir": a tarefa está feita. O card se move como mostrado, e a tarefa vai junto quando o Azure aceita. */
   concludeTask(taskId: string): Promise<void>;
+  /** Um card pelo número (da pessoa ou de cima, como um Épico): o estado, para onde o processo deixa ir agora e os filhos com o estado de cada um. `null` sem Azure. */
+  cardStatus(cardId: number): Promise<CardStatus | null>;
+  /** Muda o estado de um card para um que a pessoa escolheu, só se ele ainda estiver na revisão `rev`. As tarefas do card acompanham. */
+  setCardState(cardId: number, state: string, rev: number): Promise<CardStateResult>;
   /** "Desfazer" depois que o card se moveu sozinho: ele volta, e a tarefa deixa de ser aquela em que a pessoa está. */
   undoCardMove(taskId: string): Promise<void>;
   requestReview(taskId: string): Promise<void>;

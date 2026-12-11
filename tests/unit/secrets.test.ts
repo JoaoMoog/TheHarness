@@ -9,12 +9,12 @@ const { openSecrets } = await import('../../src/main/adapters/secrets');
 
 /** Uma cifra de mentira, reversível, que só este "computador" sabe abrir. */
 const cipher = {
-  available: () => true,
-  encrypt: (text: string) => Buffer.from(`cifrado:${text}`, 'utf8'),
-  decrypt: (data: Buffer) => {
+  available: async () => true,
+  encrypt: async (text: string) => Buffer.from(`cifrado:${text}`, 'utf8'),
+  decrypt: async (data: Buffer) => {
     const text = data.toString('utf8');
     if (!text.startsWith('cifrado:')) throw new Error('not mine');
-    return text.slice('cifrado:'.length);
+    return { text: text.slice('cifrado:'.length), reEncrypt: false };
   },
 };
 
@@ -66,10 +66,36 @@ describe('os segredos guardados ao reabrir o app', () => {
     await first.keep('AZURE_DEVOPS_LOGIN', '{"refresh":"r"}');
     const file = join(dir, 'segredos.json');
     const parsed = JSON.parse(await readFile(file, 'utf8')) as { secrets: Record<string, string> };
-    parsed.secrets['QUALQUER_COISA'] = cipher.encrypt('x').toString('base64');
+    parsed.secrets['QUALQUER_COISA'] = (await cipher.encrypt('x')).toString('base64');
     await (await import('node:fs/promises')).writeFile(file, JSON.stringify(parsed));
 
     const reopened = await openSecrets({ dir, cipher });
     expect(reopened.names().sort()).toEqual(['AZURE_DEVOPS_LOGIN']);
+  });
+
+  it('quando o Windows troca a chave, o login é cifrado de novo e continua guardado', async () => {
+    const first = await openSecrets({ dir, cipher });
+    await first.keep('AZURE_DEVOPS_LOGIN', '{"refresh":"r"}');
+    // A cifra "nova" ainda lê o que a antiga gravou, mas pede para cifrar de novo.
+    const rotated = {
+      ...cipher,
+      encrypt: async (text: string) => Buffer.from(`nova:${text}`, 'utf8'),
+      decrypt: async (data: Buffer) => {
+        const text = data.toString('utf8');
+        if (text.startsWith('nova:')) return { text: text.slice('nova:'.length), reEncrypt: false };
+        return { ...(await cipher.decrypt(data)), reEncrypt: true };
+      },
+    };
+    const reopened = await openSecrets({ dir, cipher: rotated });
+    expect(reopened.get('AZURE_DEVOPS_LOGIN')).toBe('{"refresh":"r"}');
+    const saved = JSON.parse(await readFile(join(dir, 'segredos.json'), 'utf8')) as { secrets: Record<string, string> };
+    expect(Buffer.from(saved.secrets['AZURE_DEVOPS_LOGIN'] ?? '', 'base64').toString('utf8')).toBe('nova:{"refresh":"r"}');
+  });
+
+  it('sem criptografia no computador, nada é guardado em texto aberto', async () => {
+    const none = { ...cipher, available: async () => false };
+    const secrets = await openSecrets({ dir, cipher: none });
+    expect(secrets.canKeep()).toBe(false);
+    await expect(secrets.keep('AZURE_DEVOPS_LOGIN', 'x')).rejects.toThrow('no-encryption');
   });
 });

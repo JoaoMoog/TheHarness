@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { acceptanceOf, priorityOfCard, stageOfCard, systemOfCard, textOfHtml } from '@shared/domain/tasks/cards';
+import { acceptanceOf, movesFrom, openChildrenIn, priorityOfCard, sortChildren, stageOfCard, systemOfCard, textOfHtml } from '@shared/domain/tasks/cards';
+import type { CardCategory } from '@shared/domain/model';
 import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 import { createEngine } from '@shared/application/engine';
 import { createMemoryStore } from '@shared/application/memory-store';
@@ -253,5 +254,30 @@ describe('"Criar card"', () => {
     expect(taskNow()).toMatchObject({ cardId: 7300, title: 'O card de verdade', stage: 'doing', card: { rev: 4 } });
     // t-4521 é o card 4521 do exemplo.
     await expect(engine.linkCard(task.id, 4521)).rejects.toMatchObject({ title: 'Limite do PIX por horário' });
+  });
+});
+
+describe('para onde um card pode ir', () => {
+  const states = [
+    { name: 'New', category: 'proposed' as const },
+    { name: 'Active', category: 'in-progress' as const },
+    { name: 'Resolved', category: 'resolved' as const },
+    { name: 'Closed', category: 'completed' as const },
+  ];
+
+  it('segue as transições do Azure, na ordem dos estados, sem o atual', () => {
+    expect(movesFrom(states, { Active: ['Closed', 'New', 'Active'] }, 'Active').map((each) => each.name)).toEqual(['New', 'Closed']);
+  });
+
+  it('sem regras para o estado atual, todos os outros valem', () => {
+    expect(movesFrom(states, undefined, 'New').map((each) => each.name)).toEqual(['Active', 'Resolved', 'Closed']);
+    expect(movesFrom(states, { Closed: ['Active'] }, 'Em QA').map((each) => each.name)).toEqual(['New', 'Active', 'Resolved', 'Closed']);
+  });
+
+  it('os filhos abertos vêm primeiro, e resolvido conta como terminado', () => {
+    const child = (id: number, category: CardCategory) => ({ id, type: 'Task', title: `T${id}`, state: category, category, url: '' });
+    const sorted = sortChildren([child(3, 'completed'), child(2, 'in-progress'), child(1, 'resolved'), child(4, 'proposed')]);
+    expect(sorted.map((each) => each.id)).toEqual([2, 4, 1, 3]);
+    expect(openChildrenIn(sorted).map((each) => each.id)).toEqual([2, 4]);
   });
 });

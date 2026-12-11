@@ -32,7 +32,7 @@ import type { RememberIdea } from '../domain/brain/brain-judge';
 import type { RepoFacts, StudyAnswer, StudyInput } from '../domain/brain/study';
 import type { OrganizeInput } from '../domain/tasks/organize';
 import type { TeamsMessage } from '../domain/tasks/teams';
-import type { AzureCard, CardFieldChange, CardState, CardTarget, CardTypeInfo } from '../domain/tasks/cards';
+import type { AzureCard, CardFieldChange, CardState, CardStatus, CardTarget, CardTypeInfo } from '../domain/tasks/cards';
 import type { ReviewAnswer } from '../domain/review/pr-review';
 import type { AzureDiscovery, AzureRepository, FoundRepository } from '../domain/connections/discovery';
 import type { SentNote } from '../domain/brain/brain-search';
@@ -212,6 +212,12 @@ export interface AzureService {
   statesOf(org: string, project: string, type: string): Promise<CardState[]>;
   /** O card como está neste momento. */
   cardNow(org: string, id: number): Promise<CardNow>;
+  /**
+   * Um card qualquer pelo número, os estados para onde o processo dele deixa
+   * ir agora (lidos do Azure, com as transições do tipo) e os filhos diretos
+   * com o estado de cada um. Só leitura.
+   */
+  cardStatus?(org: string, id: number): Promise<CardStatus>;
   /**
    * Muda o card da própria pessoa, só se ele ainda estiver na revisão `rev`
    * (senão, `CardChangedError`). Nunca enviado duas vezes: uma mudança que pode
@@ -915,7 +921,7 @@ export type { RememberIdea };
 
 export type { OrganizeInput };
 
-export type { AzureCard, CardFieldChange, CardState, CardTarget, CardTypeInfo };
+export type { AzureCard, CardFieldChange, CardState, CardStatus, CardTarget, CardTypeInfo };
 
 export type { ReviewAnswer };
 
