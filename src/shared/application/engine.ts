@@ -135,6 +135,7 @@ const KEPT = [
   'briefing',
   'audit',
   'brainStudy',
+  'dayLog',
 ] as const satisfies ReadonlyArray<keyof Snapshot>;
 
 let idSequence = 0;
@@ -586,6 +587,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     undoConversationChange: conversation.undoConversationChange,
     acceptConversationChange: conversation.acceptConversationChange,
     endConversation: conversation.endConversation,
+    dayLogReminded: conversation.dayLogReminded,
+    snoozeDayLog: conversation.snoozeDayLog,
     // Um modelo apontado em Administração (IA_LOCAL_MODELO, IA_LOCAL_BUSCA) vale na hora, sem abrir o app de novo.
     async setVariable(name, value) {
       await connected.setVariable(name, value);

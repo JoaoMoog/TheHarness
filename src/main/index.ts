@@ -11,6 +11,7 @@ import { keepTeamsFresh } from './jobs/teams';
 import { keepCardsFresh } from './jobs/cards';
 import { closeNotice, followAutomatic, quietNotices, showFocus } from './platform/notice';
 import { data, dataKept, openData, sayProblem, wireData } from './app/data';
+import { watchDayLog } from './jobs/day-log';
 import { watchHealthNotices } from './jobs/health-notice';
 import { createServices, pollyVoice, stopServices } from './adapters';
 import { keepGoingAfterErrors } from './platform/errors';
@@ -421,6 +422,7 @@ if (!app.requestSingleInstanceLock()) {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     if (argv.includes('--anotar')) summon(mainWindow, 'capture');
     else if (argv.includes('--check-in')) summon(mainWindow, 'talk');
+    else if (argv.includes('--registrar-dia')) summon(mainWindow, 'day-log');
     else bringUp(mainWindow);
   });
 
@@ -449,6 +451,7 @@ if (!app.requestSingleInstanceLock()) {
         },
         now: nowForTray,
         talk: () => mainWindow && summon(mainWindow, 'talk'),
+        dayLog: () => mainWindow && summon(mainWindow, 'day-log'),
         suggest: suggestNow,
       });
       staysInBackground = tray !== null;
@@ -498,6 +501,8 @@ if (!app.requestSingleInstanceLock()) {
         bringUp(window);
         window.webContents.send(CHANNELS.appCommand, { kind: 'open-releases' } satisfies AppCommand);
       });
+      // O lembrete de registrar o dia, no horário dos Ajustes: o aviso abre o check-in em "O que você fez hoje?".
+      watchDayLog(() => summon(window, 'day-log'));
       // As reuniões da pessoa, a cada dez minutos, depois que o calendário é conectado.
       keepMeetingsFresh();
       // As conversas do Teams, a cada minuto, depois que ele é conectado: o agente do Teams lê o que chegou.
@@ -514,7 +519,7 @@ if (!app.requestSingleInstanceLock()) {
           iconPath: process.execPath,
           iconIndex: 0,
         });
-        app.setUserTasks([task('--anotar', t.tray.capture), task('--check-in', t.tray.talk)]);
+        app.setUserTasks([task('--anotar', t.tray.capture), task('--check-in', t.tray.talk), task('--registrar-dia', t.tray.dayLog)]);
       }
     } else if (isTestRun && process.env['HARNESS_LOCAL_AI_NOW'] === '1') {
       // Um teste não espera o computador descansar: uma rodada com a IA local, assim que os modelos forem conhecidos.

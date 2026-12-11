@@ -16,6 +16,7 @@ import {
   skipCurrent,
   undoChange,
 } from '../../domain/checkin/conversation-state';
+import { markReminded, snoozeDayLog } from '../../domain/checkin/day-log';
 import type { ChangeContext } from '../../domain/tasks/transitions';
 import type { Services } from '../ports';
 import { aiOf } from '../ai/ai';
@@ -30,7 +31,7 @@ import { aiOf } from '../ai/ai';
 
 export type ConversationActions = Pick<
   MaestroApi,
-  'startConversation' | 'answerConversation' | 'skipQuestion' | 'undoConversationChange' | 'acceptConversationChange' | 'endConversation'
+  'startConversation' | 'answerConversation' | 'skipQuestion' | 'undoConversationChange' | 'acceptConversationChange' | 'endConversation' | 'dayLogReminded' | 'snoozeDayLog'
 > & {
   dispose(): void;
 };
@@ -87,7 +88,7 @@ export function conversationActions(host: ConversationHost): ConversationActions
   function byRules(snapshot: Snapshot, turnId: string, context: ChangeContext): Snapshot {
     const turn = snapshot.conversation?.turns.find((each) => each.id === turnId);
     if (!turn?.answer) return snapshot;
-    const without = withoutAi(turn.question, turn.answer.text);
+    const without = withoutAi(turn.question, turn.answer.text, snapshot.focus?.taskId);
     let next = applyUpdates(snapshot, turnId, without.apply, 'rules', context);
     if (without.offer) next = applyUpdates(next, turnId, [without.offer], 'rules', context, { propose: true });
     return setReading(next, turnId, 'failed');
@@ -176,13 +177,16 @@ export function conversationActions(host: ConversationHost): ConversationActions
   }
 
   return {
-    async startConversation() {
+    async startConversation(options) {
       const before = read();
+      const day = options?.day === true;
       if (before.conversation && !before.conversation.endedAt) {
+        // Um check-in já aberto: "Registrar o dia" põe "O que você fez hoje?" logo depois da pergunta da tela.
+        if (day) write(openConversation(before, host.context(), { day }));
         touch();
         return;
       }
-      write(openConversation(before, host.context()));
+      write(openConversation(before, host.context(), { day }));
       touch();
       // O modelo de voz carrega antes: a primeira resposta vem mais rápido.
       void host.services.voice?.warm(new AbortController().signal).catch(() => undefined);
@@ -208,7 +212,7 @@ export function conversationActions(host: ConversationHost): ConversationActions
           return;
         }
         next = read();
-        const without = withoutAi(turn.question, turn.answer?.text ?? text);
+        const without = withoutAi(turn.question, turn.answer?.text ?? text, next.focus?.taskId);
         next = applyUpdates(next, turn.id, without.apply, 'rules', context);
         if (without.offer) next = applyUpdates(next, turn.id, [without.offer], 'rules', context, { propose: true });
         next = setReading(next, turn.id, 'no-ai');
@@ -245,6 +249,14 @@ export function conversationActions(host: ConversationHost): ConversationActions
     },
 
     endConversation: end,
+
+    async dayLogReminded() {
+      write(markReminded(read(), new Date(host.context().now)));
+    },
+
+    async snoozeDayLog(minutes) {
+      write(snoozeDayLog(read(), new Date(host.context().now), minutes));
+    },
 
     dispose() {
       clearTimeout(idle);

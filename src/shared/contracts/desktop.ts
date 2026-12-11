@@ -110,6 +110,8 @@ const LISTED_METHODS = [
   'undoConversationChange',
   'acceptConversationChange',
   'endConversation',
+  'dayLogReminded',
+  'snoozeDayLog',
   'cancelTranscription',
   'refreshCards',
   'refreshMeetings',
@@ -182,7 +184,7 @@ export interface SpeechBridge {
 
 /** Algo pedido ao app de fora da janela dele: um atalho que vale no sistema todo, ou a bandeja. */
 /** "capture": abre "Anotar pedido". "talk": abre o check-in. `open-task`: mostra uma tarefa, pedida pelo aviso do canto. */
-export type AppCommand = 'capture' | 'talk' | { kind: 'open-task'; taskId: string } | { kind: 'open-releases' };
+export type AppCommand = 'capture' | 'talk' | 'day-log' | { kind: 'open-task'; taskId: string } | { kind: 'open-releases' };
 
 /**
  * O que o Windows diz sobre o microfone para os aplicativos da área de trabalho

@@ -1,5 +1,6 @@
 import {
   ArrowUpFromLine,
+  BellRing,
   Bot,
   CalendarClock,
   ChevronLeft,
@@ -41,6 +42,7 @@ import {
 import type { Approval, CellState, DayBundle, FeedEvent, Forecast, HealthCell, LaneId, MarkState, RoomTarget, TimelineMark, TimelinePeriod } from '@shared/domain/control/room';
 import { calendarDaysBetween, isSameDay } from '@shared/kernel/time';
 import { RELEASE_ACTIVE } from '@shared/domain/delivery/release';
+import { dayLogStatus, dayLogWaiting } from '@shared/domain/checkin/day-log';
 import { dollarsOf } from '@shared/domain/tasks/cost';
 import { clock, dayAndTime, dayLabel, dueInfo, longDate, shortDate, shortWeekday, timeAgo } from '@shared/presentation/format/dates';
 import { taskRoute } from '@shared/contracts/routes';
@@ -703,6 +705,9 @@ function CheckIn(): ReactNode {
   const field = useRef<HTMLInputElement>(null);
   const id = useId();
   const k = c.checkin;
+  // O lembrete de registrar o dia já apareceu (ou ficou para mais tarde): o painel oferece registrar agora.
+  const dayStatus = dayLogStatus(snapshot, new Date());
+  const dayWaiting = dayLogWaiting(snapshot, new Date());
 
   function answer(value: string): void {
     if (!value.trim()) return;
@@ -722,10 +727,42 @@ function CheckIn(): ReactNode {
         </header>
         {!active ? (
           <>
-            <p className="text-sm text-muted-foreground">{conversation?.endedAt ? k.done : k.idle}</p>
-            <Button className="self-start" icon={<ClipboardCheck aria-hidden className="size-4" />} onClick={() => void api.startConversation()}>
-              {k.start}
-            </Button>
+            {dayWaiting ? (
+              <p data-testid="day-log-waiting" aria-live="polite" className="flex items-start gap-2 rounded-md bg-kind-request/10 px-3 py-2.5 text-sm">
+                <BellRing aria-hidden className="mt-0.5 size-4 shrink-0 text-kind-request" />
+                {dayStatus === 'snoozed' && snapshot.dayLog?.snoozedUntil
+                  ? t.dayLog.snoozed(clock(new Date(snapshot.dayLog.snoozedUntil)))
+                  : t.dayLog.waiting}
+              </p>
+            ) : (
+              <p className="text-sm text-muted-foreground">{conversation?.endedAt ? k.done : dayStatus === 'done' ? t.dayLog.done : k.idle}</p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              {dayWaiting ? (
+                <>
+                  <Button variant="primary" icon={<BellRing aria-hidden className="size-4" />} onClick={() => void api.startConversation({ day: true })}>
+                    {t.dayLog.start}
+                  </Button>
+                  {dayStatus !== 'snoozed' ? (
+                    <Button variant="ghost" onClick={() => void api.snoozeDayLog()}>
+                      {t.dayLog.later}
+                    </Button>
+                  ) : null}
+                  <Button variant="ghost" icon={<ClipboardCheck aria-hidden className="size-4" />} onClick={() => void api.startConversation()}>
+                    {k.start}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button icon={<ClipboardCheck aria-hidden className="size-4" />} onClick={() => void api.startConversation()}>
+                    {k.start}
+                  </Button>
+                  <Button variant="ghost" icon={<BellRing aria-hidden className="size-4" />} onClick={() => void api.startConversation({ day: true })}>
+                    {t.dayLog.start}
+                  </Button>
+                </>
+              )}
+            </div>
           </>
         ) : (
           <>

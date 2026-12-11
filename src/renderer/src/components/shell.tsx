@@ -33,7 +33,7 @@ import { Kbd } from '@/components/ui/kbd';
 import { Separator } from '@/components/ui/separator';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Tooltip } from '@/components/ui/tooltip';
-import { useApp, useMediaQuery, useSystemFilter, useTalk } from '@/lib/app';
+import { useApp, useMediaQuery, useSystemFilter, useTalk, useDayLog } from '@/lib/app';
 import { isDark, useThemeChoice } from '@/lib/theme';
 import { hrefFor, navigate } from '@/lib/router';
 import { t } from '@/textos';
@@ -507,6 +507,7 @@ function Corner(): ReactNode {
 export function Shell({ route, children }: { route: Route; children: ReactNode }): ReactNode {
   const { api, open, overlay, snapshot } = useApp();
   const talk = useTalk();
+  const dayLog = useDayLog();
   const isWide = useMediaQuery('(min-width: 64rem)');
   const { captureShortcut, pauseShortcut: talkShortcut } = snapshot.settings;
 
@@ -548,11 +549,16 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           talk();
           return;
         }
+        if (command === 'day-log') {
+          // O lembrete de registrar o dia: o check-in, em "O que você fez hoje?".
+          dayLog();
+          return;
+        }
         if (command !== 'capture') return;
         summoned.current = true;
         open({ kind: 'capture' });
       }),
-    [api, open, talk],
+    [api, open, talk, dayLog],
   );
   useEffect(() => {
     if (overlay !== null || !summoned.current) return;

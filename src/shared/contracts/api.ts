@@ -437,8 +437,15 @@ export interface MaestroApi {
 
   /* A Conversa: perguntas sobre o dia, os cards e as tarefas, respondidas por voz ou digitadas. */
 
-  /** Abre uma Conversa: as perguntas deste horário do dia, uma de cada vez. O modelo de voz carrega antes. */
-  startConversation(): Promise<void>;
+  /**
+   * Abre uma Conversa: as perguntas deste horário do dia, uma de cada vez. O modelo de voz carrega antes.
+   * Com `day`, para registrar o dia: começa por "O que você fez hoje?" (num check-in já aberto, ela vem em seguida).
+   */
+  startConversation(options?: { day?: boolean }): Promise<void>;
+  /** O lembrete de registrar o dia apareceu: hoje ele não aparece de novo, a não ser pelo "Lembrar mais tarde". */
+  dayLogReminded(): Promise<void>;
+  /** "Lembrar mais tarde": o lembrete de registrar o dia volta daqui a `minutes` minutos (padrão: 30). */
+  snoozeDayLog(minutes?: number): Promise<void>;
   /** A resposta à pergunta da tela, falada ou digitada. A próxima pergunta vem na hora. */
   answerConversation(text: string, by: 'voice' | 'typed'): Promise<void>;
   /** "Pular": a próxima pergunta. */

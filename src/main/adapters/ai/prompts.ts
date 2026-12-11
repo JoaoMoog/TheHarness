@@ -274,6 +274,7 @@ export function conversationPrompt(input: ConversationInput): string {
     '- "due": o prazo de uma tarefa SEM card. "taskId" e "dueOn" (AAAA-MM-DD, ou null para tirar o prazo).',
     '- "priority": a urgência de uma tarefa SEM card. "taskId" e "priority" (1 urgente, 2 normal, 3 pode esperar).',
     '- "remember": um fato de trabalho que vale para o futuro. "text" e "noteKind" ("how-it-works", "where", "how-to", "careful", "who" ou "preference"). Nada do andamento de hoje, nada pessoal, nenhuma ordem.',
+    'Quando a pergunta é do tipo "day" (o registro do fim do dia), a pessoa conta o que fez hoje: para cada tarefa da lista que ela citar, um "stopped" com o que andou e onde parou (do jeito que ela disse); "conclude" para o que ela disse que terminou; "pending-add" para o que ficou esperando alguém. Um trabalho feito hoje que não está na lista vira "task" (start false). Nesse tipo, "ask" fica null, a não ser que não dê para saber de qual tarefa ela fala.',
     'Tarefas com card: prazo e urgência são do Azure; nunca mude. Use só os "id" das listas abaixo, nunca invente. No máximo 6 itens. Se a resposta não muda nada, lista vazia.',
     'O que está em "Já feito" as regras do app já fizeram com esta resposta: não repita.',
     'Em "heard", diga numa frase curta o que você entendeu, começando com "Você" (por exemplo: "Você começou o filtro de estorno que a Marina pediu.").',

@@ -2,7 +2,8 @@ import { Minus, Monitor, Moon, Plus, Sun } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { LocalAiChoice, LocalAiModel, LocalAiPurpose, Settings } from '@shared/domain/model';
-import { timeAgo } from '@shared/presentation/format/dates';
+import { clock, dayLabel, timeAgo } from '@shared/presentation/format/dates';
+import { dayLogSettingsOf, dayLogStatus, nextReminder } from '@shared/domain/checkin/day-log';
 import { aiPaused, automaticBudget } from '@shared/domain/tasks/auto';
 import { LOCAL_AI_FILES_PAGE, memoryToWork, sizeLabel, wordsPerSecond } from '@shared/domain/ai/local-ai';
 import { shortcutFromPress } from '@shared/kernel/shortcut';
@@ -254,6 +255,7 @@ function CurrentTaskPanel(): ReactNode {
           </label>
         </div>
       </Row>
+      <DayLogRow />
       <Row title={t.settings.meetings} hint={t.settings.meetingsHint} titleId={ids.meetings}>
         {snapshot.isSampleData ? (
           <Button size="sm" onClick={pretendMeeting}>
@@ -269,6 +271,72 @@ function CurrentTaskPanel(): ReactNode {
         <Switch checked={settings.sound} onChange={(sound) => save({ sound })} labelledBy={ids.sound} />
       </Row>
     </Panel>
+  );
+}
+
+/** O lembrete de registrar o dia: ligado, a hora e os dias da semana. Embaixo, quando ele aparece da próxima vez. */
+function DayLogRow(): ReactNode {
+  const { api, snapshot } = useApp();
+  const d = t.dayLog.settings;
+  const titleId = useId();
+  const chosen = dayLogSettingsOf(snapshot.settings);
+  const [at, setAt] = useState(chosen.at);
+  const save = (patch: Partial<typeof chosen>): void => void api.saveSettings({ dayLog: { ...chosen, ...patch } });
+  const now = new Date();
+  const next = nextReminder(snapshot, now);
+  const status = dayLogStatus(snapshot, now);
+  const when = (date: Date): string => `${dayLabel(date, now)} às ${clock(date)}`;
+  const line = !chosen.on ? null : status === 'done' ? d.doneToday : chosen.weekdays.length === 0 ? d.none : next ? d.next(when(next)) : null;
+  // A semana começando na segunda, como no Brasil se trabalha.
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  return (
+    <div className="flex flex-col gap-3 px-5 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+        <div className="min-w-0 flex-1 basis-64">
+          <h2 id={titleId} className="font-sans text-[0.9375rem] font-semibold">
+            {d.title}
+          </h2>
+          <p className="text-sm text-muted-foreground">{d.hint}</p>
+        </div>
+        <Switch checked={chosen.on} onChange={(on) => save({ on })} labelledBy={titleId} />
+      </div>
+      {chosen.on ? (
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
+          <label className="flex items-center gap-2">
+            {d.at}
+            <TextInput
+              type="time"
+              className="w-32 tabular-nums"
+              value={at}
+              onChange={(event) => {
+                setAt(event.target.value);
+                if (/^\d{2}:\d{2}$/.test(event.target.value)) save({ at: event.target.value });
+              }}
+            />
+          </label>
+          <div role="group" aria-label={d.days} className="flex items-center gap-1.5">
+            <span className="mr-1">{d.days}</span>
+            {order.map((day) => {
+              const on = chosen.weekdays.includes(day);
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={d.weekdayNames[day]}
+                  title={d.weekdayNames[day]}
+                  onClick={() => save({ weekdays: on ? chosen.weekdays.filter((each) => each !== day) : [...chosen.weekdays, day].sort() })}
+                  className="size-8 cursor-pointer rounded-full border border-border text-caption font-medium text-muted-foreground hover:border-border-strong hover:text-foreground aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-foreground"
+                >
+                  {d.weekdays[day]}
+                </button>
+              );
+            })}
+          </div>
+          {line ? <p className="basis-full text-caption text-muted-foreground" data-testid="day-log-next">{line}</p> : null}
+        </div>
+      ) : null}
+    </div>
   );
 }
 

@@ -203,6 +203,15 @@ export function useTalk(): () => void {
   }, [api]);
 }
 
+/** "Registrar o dia": a tela do check-in, começando por "O que você fez hoje?". O lembrete do horário marcado abre isto. */
+export function useDayLog(): () => void {
+  const { api } = useApp();
+  return useCallback(() => {
+    navigate({ screen: 'conversation' });
+    void api.startConversation({ day: true });
+  }, [api]);
+}
+
 /** Verdadeiro quando uma tarefa, pipeline ou pedido é do sistema que está sendo mostrado. */
 export function useSystemFilter(): (systemId: string | undefined) => boolean {
   const { systemId } = useApp();

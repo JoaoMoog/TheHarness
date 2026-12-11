@@ -1,7 +1,9 @@
 import type { Snapshot } from '../contracts/api';
 import { weekMinute } from '../domain/delivery/freeze';
+import { readDayLog, readDayLogSettings } from '../domain/checkin/day-log';
 import type {
   AuditEntry,
+  DayLog,
   FreezePeriod,
   FreezeWindow,
   WeekTime,
@@ -120,6 +122,8 @@ export interface PersistedState {
   audit?: AuditEntry[];
   /** A leitura automática de cada repositório pelo Cérebro: o commit lido e quando. */
   brainStudy?: RepoStudy[];
+  /** O registro do dia: quando o lembrete apareceu e quando o dia foi registrado. */
+  dayLog?: DayLog;
   /** A tarefa de que a pessoa se afastou. */
   /**
    * Chaves que uma versão mais nova do app escreveu e que esta não conhece. Elas
@@ -797,7 +801,8 @@ function settings(value: unknown): Settings {
 }
 
 /** O jeito de cada agente, os fluxos e o "Fazer agora" que pergunta: só quando a pessoa mudou algo. */
-function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, 'agentGuides' | 'agentFlows' | 'askFlowOnFocus' | 'agentModels' | 'modelCatalogs'> {
+function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, 'agentGuides' | 'agentFlows' | 'askFlowOnFocus' | 'agentModels' | 'modelCatalogs' | 'dayLog'> {
+  const dayLog = readDayLogSettings(value['dayLog']);
   const guides = readAgentGuides(value['agentGuides']);
   const flows = readAgentFlows(value['agentFlows']);
   const models = readAgentModels(value['agentModels']);
@@ -808,6 +813,7 @@ function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, '
     ...(catalogs ? { modelCatalogs: catalogs } : {}),
     ...(flows ? { agentFlows: flows } : {}),
     ...(value['askFlowOnFocus'] === false ? { askFlowOnFocus: false } : {}),
+    ...(dayLog ? { dayLog } : {}),
   };
 }
 
@@ -940,6 +946,7 @@ const KNOWN_KEYS = new Set([
   'releases',
   'audit',
   'brainStudy',
+  'dayLog',
   // Da 0.7.0 à 0.8.0 ficava guardada uma tarefa que a pessoa pausou; não existe mais pausa: ela é lida e deixada de fora.
   'paused',
 ]);
@@ -993,6 +1000,7 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     ...present('releases', nonEmpty(list(raw['releases']).flatMap(release))),
     ...present('audit', Array.isArray(raw['audit']) ? list(raw['audit']).flatMap(auditEntry) : undefined),
     ...present('brainStudy', nonEmpty(list(raw['brainStudy']).flatMap(repoStudy))),
+    ...present('dayLog', readDayLog(raw['dayLog'])),
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
 }
@@ -1154,6 +1162,7 @@ export function toSnapshot(
     problems,
     ...present('focus', state.focus),
     ...present('briefing', state.briefing),
+    ...present('dayLog', state.dayLog),
   };
 }
 
@@ -1204,5 +1213,6 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     // O histórico fica inteiro até o limite: os mais antigos saem primeiro.
     audit: (snapshot.audit ?? []).slice(0, AUDIT_KEEP),
     ...present('brainStudy', nonEmpty((snapshot.brainStudy ?? []).map((study) => (study.state === 'reading' ? { ...study, state: study.head ? ('done' as const) : ('failed' as const) } : study)))),
+    ...present('dayLog', snapshot.dayLog),
   };
 }

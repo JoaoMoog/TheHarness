@@ -24,7 +24,9 @@ export type QuestionKind =
   /** A primeira do check-in: o que há de novo, que tarefas chegaram ou começaram? */
   | 'news'
   /** A pergunta de volta da IA, quando faltou algo essencial. */
-  | 'follow-up';
+  | 'follow-up'
+  /** O registro do dia, no horário que a pessoa marcou: o que ela fez hoje, em cada tarefa. */
+  | 'day';
 
 export interface Question {
   id: string;
@@ -157,5 +159,26 @@ export interface Conversation {
   changes: ConversationChange[];
   /** Os créditos de IA que a Conversa usou. Eles contam no mês, nunca no dia do Automático. */
   credits: number;
+  /** Aberta para registrar o dia (pelo lembrete, ou "Registrar o dia"): começa por "O que você fez hoje?". */
+  day?: true;
   endedAt?: string;
+}
+
+/* --------------------------------------------------------- registro do dia */
+
+/** O lembrete de registrar o dia: ligado ou não, a hora ("HH:mm", hora deste computador) e os dias da semana (0 é domingo). */
+export interface DayLogSettings {
+  on: boolean;
+  at: string;
+  weekdays: number[];
+}
+
+/** O que já aconteceu com o registro do dia: quando o lembrete apareceu, até quando ficou para depois, e quando foi feito. */
+export interface DayLog {
+  /** O dia ("AAAA-MM-DD") em que o lembrete apareceu pela última vez. */
+  remindedOn?: string;
+  /** "Lembrar mais tarde": o lembrete volta nesta hora (ISO). */
+  snoozedUntil?: string;
+  /** O dia em que a pessoa respondeu "O que você fez hoje?". */
+  doneOn?: string;
 }

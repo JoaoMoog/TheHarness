@@ -109,6 +109,11 @@ function startQuestion(snapshot: Asked, now: Date): Question | null {
   return { id: `start:${task.id}`, kind: 'start', text: ask.start(task.title, whyText(suggestion.reasons, now)), expects: 'yes-no', taskId: task.id };
 }
 
+/** A primeira do registro do dia: o que a pessoa fez hoje, em cada tarefa. */
+export function dayQuestion(): Question {
+  return { id: 'day', kind: 'day', text: ask.day, expects: 'text' };
+}
+
 /** A primeira pergunta, sempre: o que há de novo, que tarefas chegaram ou começaram? */
 export function newsQuestion(): Question {
   return { id: 'news', kind: 'news', text: ask.news, expects: 'text' };
@@ -125,11 +130,16 @@ export function newsQuestion(): Question {
  *   que vence hoje (ou por onde começar, quando não está em nenhuma);
  * - sempre primeiro, "O que tem de novo?": as tarefas que chegaram ou que a
  *   pessoa começou, que o check-in cria na hora.
+ *
+ * No registro do dia (`day`), primeiro "O que você fez hoje?" e depois as
+ * pendências da tarefa atual.
  */
-export function agendaOf(snapshot: Asked, now: Date): Question[] {
+export function agendaOf(snapshot: Asked, now: Date, { day = false }: { day?: boolean } = {}): Question[] {
   const open = snapshot.tasks.filter((task) => task.stage !== 'done');
   const today = toLocalDateString(now);
   const current = snapshot.focus ? open.find((task) => task.id === snapshot.focus?.taskId) : undefined;
+  // O registro do dia: "O que você fez hoje?" já cobre onde a pessoa parou em cada tarefa; depois, só as pendências da atual.
+  if (day) return [dayQuestion(), ...(current ? [pendingQuestion(snapshot, current)].filter((question): question is Question => question !== null) : [])];
   const asked: Question[] = [];
   const add = (question: Question | null): void => {
     if (!question || asked.some((each) => each.id === question.id || (each.taskId && each.taskId === question.taskId && each.kind === question.kind))) return;
@@ -178,7 +188,7 @@ export function agendaOf(snapshot: Asked, now: Date): Question[] {
 
 /** Se uma pergunta ainda faz sentido: o assunto dela pode ter mudado enquanto a Conversa andava. */
 export function stillAskable(question: Question, snapshot: Pick<Snapshot, 'tasks' | 'pending' | 'focus'>): boolean {
-  if (question.kind === 'news' || question.kind === 'follow-up') return true;
+  if (question.kind === 'news' || question.kind === 'follow-up' || question.kind === 'day') return true;
   const task = question.taskId ? snapshot.tasks.find((each) => each.id === question.taskId) : undefined;
   if (!task || task.stage === 'done') return false;
   switch (question.kind) {
@@ -273,10 +283,12 @@ export function rulesRead(question: Question, answer: string): RulesReading {
  * é oferecida, com um clique, como "onde parei" da tarefa dela, ou como um
  * pedido novo.
  */
-export function withoutAi(question: Question, answer: string): { apply: ConversationUpdate[]; offer?: ConversationUpdate } {
+export function withoutAi(question: Question, answer: string, currentTaskId?: string): { apply: ConversationUpdate[]; offer?: ConversationUpdate } {
   const text = answer.trim();
   if (!text) return { apply: [] };
   if (question.kind === 'stopped' && question.taskId) return { apply: [{ kind: 'stopped', taskId: question.taskId, text }] };
+  // O registro do dia não é um pedido: sem a IA para separar por tarefa, ele é oferecido como "onde parei" da tarefa atual.
+  if (question.kind === 'day') return currentTaskId ? { apply: [], offer: { kind: 'stopped', taskId: currentTaskId, text } } : { apply: [] };
   if (question.taskId) return { apply: [], offer: { kind: 'stopped', taskId: question.taskId, text } };
   return { apply: [], offer: { kind: 'request', text } };
 }

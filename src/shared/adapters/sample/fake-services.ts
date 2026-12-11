@@ -1316,6 +1316,7 @@ export const PRETEND_ANSWERS: Readonly<Record<QuestionKind, string>> = {
   stopped: PRETEND_HEARD,
   news: 'A Marina pediu para mudar o filtro do relatório até sexta.',
   'follow-up': 'É a tarefa do limite do PIX.',
+  day: 'Hoje terminei a validação do valor do PIX e abri o pull request; amanhã subo para homologação.',
 };
 
 /**
@@ -1360,6 +1361,10 @@ export function pretendInterpret(input: ConversationInput): { heard: string; upd
     };
   }
   switch (input.question.kind) {
+    case 'day':
+      return task
+        ? { heard: `Você registrou o dia: ${answer.replace(/\.$/, '')}.`, updates: [item({ kind: 'stopped', taskId: task, text: answer })], ask: null }
+        : { heard: 'Você registrou o dia.', updates: [], ask: null };
     case 'stopped':
     case 'due':
     case 'follow-up':

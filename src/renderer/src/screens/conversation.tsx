@@ -1,4 +1,4 @@
-import { ClipboardCheck, ExternalLink, Send, SkipForward, Undo2 } from 'lucide-react';
+import { BellRing, ClipboardCheck, ExternalLink, Send, SkipForward, Undo2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { Snapshot } from '@shared/contracts/api';
@@ -33,10 +33,10 @@ export function ConversationScreen(): ReactNode {
   const open = conversation && !conversation.endedAt ? conversation : undefined;
   const [starting, setStarting] = useState(false);
 
-  async function start(): Promise<void> {
+  async function start(day = false): Promise<void> {
     setStarting(true);
     try {
-      await api.startConversation();
+      await api.startConversation(day ? { day: true } : undefined);
     } finally {
       setStarting(false);
     }
@@ -49,9 +49,14 @@ export function ConversationScreen(): ReactNode {
         intro={c.hint}
         actions={
           open ? null : (
-            <Button variant="primary" busy={starting} icon={<ClipboardCheck aria-hidden className="size-4" />} onClick={() => void start()}>
-              {conversation ? c.again : c.start}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="primary" busy={starting} icon={<ClipboardCheck aria-hidden className="size-4" />} onClick={() => void start()}>
+                {conversation ? c.again : c.start}
+              </Button>
+              <Button busy={starting} icon={<BellRing aria-hidden className="size-4" />} onClick={() => void start(true)}>
+                {t.dayLog.start}
+              </Button>
+            </div>
           )
         }
       />
