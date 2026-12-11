@@ -113,8 +113,19 @@ export const controlTexts = {
   },
 
   timeline: {
-    title: 'Linha do tempo de hoje',
+    title: 'Linha do tempo',
     hint: 'O que rodou, o que está rodando e o que vai rodar',
+    period: 'Período',
+    periods: { day: 'Dia', week: 'Semana' },
+    previous: (week: boolean) => (week ? 'Semana anterior' : 'Dia anterior'),
+    next: (week: boolean) => (week ? 'Próxima semana' : 'Próximo dia'),
+    backToNow: 'Voltar para agora',
+    dayRange: (day: string, date: string) => `${day}, ${date}`,
+    weekRange: (offset: number, from: string, to: string) =>
+      `${offset === 0 ? 'Esta semana' : offset === -1 ? 'Semana passada' : offset === 1 ? 'Próxima semana' : 'Semana'} · ${from} a ${to}`,
+    emptyPeriod: 'Nada neste período.',
+    bundle: (count: number) => `${count} itens`,
+    bundleLabel: (lane: string, count: number, day: string) => `${lane}: ${count} itens ${day}. Abrir o dia`,
     now: 'agora',
     lanes: {
       pipelines: 'Pipelines',
@@ -175,7 +186,11 @@ export const controlTexts = {
 
   health: {
     title: 'Saúde por repositório',
-    hint: 'Dev · Homolog · Produção',
+    hint: 'O que pede atenção vem primeiro',
+    search: 'Procurar repositório ou sistema',
+    onlyProblems: 'Só com problema',
+    noMatch: 'Nenhum repositório com esse nome.',
+    noProblems: 'Nenhum repositório com problema agora.',
     empty: 'Cadastre um sistema com repositórios em Conexões para ver a saúde aqui.',
     repository: 'Repositório',
     state: {

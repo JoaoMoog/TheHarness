@@ -13,6 +13,8 @@ import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
 import { Checkbox } from '@/components/ui/checkbox';
+import { ListSearch, Pager } from '@/components/pager';
+import { matches, pageOf } from '@shared/kernel/page';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 /**
@@ -123,6 +125,12 @@ function studyLine(study: RepoStudy | undefined, repository: RepositoryDef, note
   return t.brain.study.done(study.at ? timeAgo(study.at, now) : '', notes);
 }
 
+/** Uma linha do painel: um repositório, ou o sistema que ainda não tem nenhum. */
+type StudyLine = { system: SystemDef; repository?: RepositoryDef };
+
+/** Quantos repositórios cabem numa página do que o Cérebro já leu. */
+const STUDY_PAGE = 10;
+
 /**
  * Os projetos escolhidos e o que o Cérebro já leu de cada repositório: ele lê
  * sozinho, e lê de novo quando o código muda. "Ler de novo" existe só para
@@ -132,6 +140,25 @@ function StudyPanel(): ReactNode {
   const { api, snapshot, now, notify } = useApp();
   const titleId = useId();
   const systems = snapshot.systems;
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(0);
+  // Uma linha por repositório (ou uma para o sistema que ainda não tem nenhum), de uma página por vez.
+  const lines = useMemo(
+    () =>
+      systems.flatMap((system): StudyLine[] => {
+        const repositories = snapshot.repositories.filter((repository) => system.repositoryIds.includes(repository.id));
+        return repositories.length === 0 ? [{ system }] : repositories.map((repository) => ({ system, repository }));
+      }),
+    [systems, snapshot.repositories],
+  );
+  const found = lines.filter((line) => matches(query, line.repository?.name, line.system.name));
+  const shown = pageOf(found, page, STUDY_PAGE);
+  const groups = shown.items.reduce<Array<{ system: SystemDef; lines: StudyLine[] }>>((all, line) => {
+    const last = all.at(-1);
+    if (last?.system.id === line.system.id) last.lines.push(line);
+    else all.push({ system: line.system, lines: [line] });
+    return all;
+  }, []);
 
   async function readAgain(repository?: RepositoryDef): Promise<void> {
     notify(t.brain.study.started);
@@ -188,20 +215,34 @@ function StudyPanel(): ReactNode {
           </a>
         </div>
       ) : (
-        <div className="divide-y divide-border">
-          {systems.map((system) => {
-            const repositories = snapshot.repositories.filter((repository) => system.repositoryIds.includes(repository.id));
-            return (
+        <div>
+          {lines.length > STUDY_PAGE ? (
+            <div className="px-5 pb-2">
+              <ListSearch
+                className="block max-w-sm"
+                label={t.brain.study.search}
+                value={query}
+                onChange={(value) => {
+                  setQuery(value);
+                  setPage(0);
+                }}
+              />
+            </div>
+          ) : null}
+          {found.length === 0 ? <p className="px-5 pb-3 text-sm text-muted-foreground">{t.brain.study.noMatch}</p> : null}
+          <div className="divide-y divide-border">
+            {groups.map(({ system, lines: inSystem }) => (
               <section key={system.id} aria-label={system.name}>
                 <h3 className="px-5 pt-3 text-caption font-medium tracking-wide text-muted-foreground uppercase">{system.name}</h3>
-                {repositories.length === 0 ? (
+                {inSystem[0]!.repository === undefined ? (
                   <p className="px-5 pt-1 pb-3 text-sm text-muted-foreground">{t.brain.study.noRepositories}</p>
                 ) : (
-                  <ul className="divide-y divide-border">{repositories.map((repository) => repositoryRow(system, repository))}</ul>
+                  <ul className="divide-y divide-border">{inSystem.map((line) => repositoryRow(system, line.repository!))}</ul>
                 )}
               </section>
-            );
-          })}
+            ))}
+          </div>
+          <Pager label={t.brain.study.title} page={shown} onPage={setPage} className="border-t border-border px-5 pt-2" />
         </div>
       )}
     </Panel>

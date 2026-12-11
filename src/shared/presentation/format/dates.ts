@@ -14,8 +14,14 @@ export function clock(date: Date): string {
   return new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit' }).format(date);
 }
 
-function shortDate(date: Date): string {
+/** "07/12". */
+export function shortDate(date: Date): string {
   return new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit' }).format(date);
+}
+
+/** "seg", "sáb": o dia da semana em três letras. */
+export function shortWeekday(date: Date): string {
+  return new Intl.DateTimeFormat(LOCALE, { weekday: 'short' }).format(date).replace('.', '');
 }
 
 /** "quarta", "sábado": o dia da semana sem o "-feira". */

@@ -81,6 +81,14 @@ export const t = {
     requestedBy: (name: string) => `Pedido por ${name}`,
   },
 
+  /** As páginas de uma lista longa. */
+  pager: {
+    label: (section: string) => `Páginas de ${section}`,
+    range: (first: number, last: number, total: number) => `${first}–${last} de ${total}`,
+    previous: 'Página anterior',
+    next: 'Próxima página',
+  },
+
   nav: {
     label: 'Lugares do app',
     menu: 'Menu',
@@ -2456,6 +2464,8 @@ export const t = {
       noProjects: 'Nenhum projeto escolhido ainda. Conecte o Azure DevOps e escolha os projetos: o Cérebro se monta sozinho a partir deles.',
       goConnections: 'Abrir Conexões',
       noRepositories: 'Este sistema ainda não tem repositório.',
+      search: 'Procurar repositório ou projeto',
+      noMatch: 'Nenhum repositório com esse nome.',
     },
     /** O que cada nota diz, por tipo. */
     kinds: {

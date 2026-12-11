@@ -7,6 +7,7 @@ import { waitingReviews } from '../review/review-requests';
 import { RELEASE_ACTIVE } from '../delivery/release';
 import { planRelease } from '../delivery/release-plan';
 import { calendarDaysBetween, isSameDay, parseLocalDate, startOfDay } from '../../kernel/time';
+import { matches } from '../../kernel/page';
 
 /**
  * A Sala de controle: tudo o que o app sabe, numa tela só. Daqui saem os
@@ -117,11 +118,30 @@ export interface TimelineMark {
   target?: RoomTarget;
 }
 
+/** O pedaço de tempo que a linha do tempo mostra: um dia ou uma semana (segunda a domingo). */
+export type TimelinePeriod = 'day' | 'week';
+
 export interface Timeline {
-  /** As horas de começo e de fim da régua, no relógio do computador. */
-  fromHour: number;
-  toHour: number;
+  period: TimelinePeriod;
+  /** Começo e fim da régua (ISO). Num dia, a régua começa às 7h, ou antes, se algo começou antes. */
+  from: string;
+  to: string;
+  /** Se o "agora" cai dentro da régua. */
+  hasNow: boolean;
   marks: TimelineMark[];
+}
+
+/** O começo de um período: o dia, ou a segunda-feira da semana, andando `offset` dias ou semanas. */
+export function periodStart(now: Date, period: TimelinePeriod, offset = 0): Date {
+  const day = startOfDay(now);
+  if (period === 'day') return new Date(day.getFullYear(), day.getMonth(), day.getDate() + offset);
+  const sinceMonday = (day.getDay() + 6) % 7;
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate() - sinceMonday + offset * 7);
+}
+
+/** O fim (exclusivo) do período que começa em `start`. */
+export function periodEnd(start: Date, period: TimelinePeriod): Date {
+  return new Date(start.getFullYear(), start.getMonth(), start.getDate() + (period === 'day' ? 1 : 7));
 }
 
 const RUN_MINUTES = 25;
@@ -129,17 +149,24 @@ const RUN_MINUTES = 25;
 const FIRST_HOUR = 7;
 const cardLabel = (task: Pick<Task, 'cardId' | 'title'>): string => (task.cardId === undefined ? task.title.slice(0, 18) : `#${task.cardId}`);
 
-/** O que rodou, o que está rodando e o que vai rodar hoje, por raia. */
-export function buildTimeline(snapshot: Snapshot, now: Date, systemId: string | null): Timeline {
-  // O que começou antes de hoje (um PR aberto ontem) aparece desde o começo da régua.
-  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), FIRST_HOUR).toISOString();
-  const today = (iso: string | undefined): iso is string => Boolean(iso) && isSameDay(new Date(iso!), now);
+/**
+ * O que rodou, o que está rodando e o que vai rodar, por raia: hoje, por
+ * padrão, ou num outro dia ou semana (`offset` anda para trás ou para a frente).
+ */
+export function buildTimeline(snapshot: Snapshot, now: Date, systemId: string | null, period: TimelinePeriod = 'day', offset = 0): Timeline {
+  const start = periodStart(now, period, offset);
+  const end = periodEnd(start, period);
+  const hasNow = now >= start && now < end;
+  // O que começou antes da régua (um PR aberto ontem) aparece desde o começo dela.
+  const rangeStart = (period === 'day' ? new Date(start.getFullYear(), start.getMonth(), start.getDate(), FIRST_HOUR) : start).toISOString();
+  const inRange = (iso: string | undefined): iso is string => Boolean(iso) && new Date(iso!) >= start && new Date(iso!) < end;
+  const openStart = (iso: string | undefined): string => (iso && inRange(iso) && iso > rangeStart ? iso : rangeStart);
   const shown = inSystem(systemId);
   const marks: TimelineMark[] = [];
   const taskOf = (id: string | undefined): Task | undefined => snapshot.tasks.find((task) => task.id === id);
 
   for (const run of snapshot.runs) {
-    if (!today(run.startedAt) || !shown(pipelineSystem(snapshot, run))) continue;
+    if (!inRange(run.startedAt) || !shown(pipelineSystem(snapshot, run))) continue;
     const pipeline = snapshot.pipelines.find((each) => each.id === run.pipelineId);
     const end = run.status === 'running' ? now.toISOString() : new Date(new Date(run.startedAt).getTime() + RUN_MINUTES * 60_000).toISOString();
     marks.push({
@@ -155,7 +182,7 @@ export function buildTimeline(snapshot: Snapshot, now: Date, systemId: string | 
 
   for (const release of snapshot.releases ?? []) {
     const at = release.scheduledFor ?? release.createdAt;
-    if (!today(at)) continue;
+    if (!inRange(at)) continue;
     if (systemId !== null && !release.taskIds.some((id) => taskOf(id)?.systemId === systemId)) continue;
     const state: MarkState = release.status === 'live' ? 'ok' : release.status === 'failed' || release.status === 'pipeline-failed' || release.status === 'conflict' ? 'failed' : release.status === 'scheduled' || release.status === 'armed' ? 'scheduled' : release.status === 'canceled' ? 'info' : 'running';
     marks.push({ id: `release-${release.id}`, lane: 'releases', start: at, label: hourLabel(at), state, target: { kind: 'release', releaseId: release.id } });
@@ -165,39 +192,38 @@ export function buildTimeline(snapshot: Snapshot, now: Date, systemId: string | 
     if (!shown(task.systemId)) continue;
     for (const environment of ENVIRONMENT_ORDER) {
       const promotion = task.promotions[environment];
-      if (promotion.status === 'scheduled' && today(promotion.scheduledFor)) {
+      if (promotion.status === 'scheduled' && inRange(promotion.scheduledFor)) {
         marks.push({ id: `promotion-${task.id}-${environment}`, lane: 'releases', start: promotion.scheduledFor, label: `${cardLabel(task)} ${environment}`, state: 'scheduled', target: { kind: 'task', taskId: task.id } });
       }
-      if ((promotion.status === 'pr-open' || promotion.status === 'reviewing' || promotion.status === 'review-blocked') && promotion.updatedAt) {
-        const start = today(promotion.updatedAt) && promotion.updatedAt > dayStart ? promotion.updatedAt : dayStart;
-        marks.push({ id: `pr-${task.id}-${environment}`, lane: 'pullRequests', start, end: now.toISOString(), label: cardLabel(task), state: promotion.status === 'review-blocked' ? 'failed' : 'waiting', target: { kind: 'task', taskId: task.id } });
+      if (hasNow && (promotion.status === 'pr-open' || promotion.status === 'reviewing' || promotion.status === 'review-blocked') && promotion.updatedAt) {
+        marks.push({ id: `pr-${task.id}-${environment}`, lane: 'pullRequests', start: openStart(promotion.updatedAt), end: now.toISOString(), label: cardLabel(task), state: promotion.status === 'review-blocked' ? 'failed' : 'waiting', target: { kind: 'task', taskId: task.id } });
       }
     }
-    if (isOpen(task) && task.dueOn && isSameDay(parseLocalDate(task.dueOn), now)) {
-      const due = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 18).toISOString();
+    const dueDay = task.dueOn ? parseLocalDate(task.dueOn) : undefined;
+    if (isOpen(task) && dueDay && dueDay >= start && dueDay < end) {
+      const due = new Date(dueDay.getFullYear(), dueDay.getMonth(), dueDay.getDate(), 18).toISOString();
       marks.push({ id: `due-${task.id}`, lane: 'cards', start: due, label: cardLabel(task), state: 'waiting', target: { kind: 'task', taskId: task.id } });
     }
-    if (task.card?.arrivedAt && today(task.card.arrivedAt)) {
+    if (task.card?.arrivedAt && inRange(task.card.arrivedAt)) {
       marks.push({ id: `card-${task.id}`, lane: 'cards', start: task.card.arrivedAt, label: cardLabel(task), state: 'info', target: { kind: 'task', taskId: task.id } });
     }
     const work = [task.fix, task.reproduction, task.testPlan, task.prReplies].find((each) => each?.status === 'running');
-    if (work && today(work.startedAt)) {
+    if (work && inRange(work.startedAt)) {
       marks.push({ id: `agent-${task.id}`, lane: 'agents', start: work.startedAt, end: now.toISOString(), label: cardLabel(task), state: 'running', target: { kind: 'task', taskId: task.id } });
     }
   }
 
-  for (const review of waitingReviews(snapshot, systemId)) {
-    const start = today(review.createdAt) && review.createdAt > dayStart ? review.createdAt : dayStart;
-    marks.push({ id: `review-${review.id}`, lane: 'pullRequests', start, end: now.toISOString(), label: `#${review.pullRequestId}`, state: 'waiting', target: { kind: 'review', reviewId: review.id, url: review.url } });
+  for (const review of hasNow ? waitingReviews(snapshot, systemId) : []) {
+    marks.push({ id: `review-${review.id}`, lane: 'pullRequests', start: openStart(review.createdAt), end: now.toISOString(), label: `#${review.pullRequestId}`, state: 'waiting', target: { kind: 'review', reviewId: review.id, url: review.url } });
   }
 
   for (const item of snapshot.inbox) {
-    if (!today(item.receivedAt) || (item.systemId !== undefined && !shown(item.systemId))) continue;
+    if (!inRange(item.receivedAt) || (item.systemId !== undefined && !shown(item.systemId))) continue;
     marks.push({ id: `inbox-${item.id}`, lane: 'requests', start: item.receivedAt, label: item.from ?? '', state: 'info', target: { kind: 'inbox', inboxId: item.id } });
   }
 
   for (const activity of snapshot.agentActivity) {
-    if (!today(activity.at)) continue;
+    if (!inRange(activity.at)) continue;
     const task = taskOf(activity.taskId);
     if (task && !shown(task.systemId)) continue;
     marks.push({
@@ -210,8 +236,36 @@ export function buildTimeline(snapshot: Snapshot, now: Date, systemId: string | 
     });
   }
 
-  const earliest = Math.min(...marks.map((mark) => new Date(mark.start).getHours()), now.getHours());
-  return { fromHour: Math.min(FIRST_HOUR, earliest), toHour: 24, marks: marks.sort((a, b) => a.start.localeCompare(b.start)) };
+  const sorted = marks.sort((a, b) => a.start.localeCompare(b.start));
+  const earliest = sorted[0]?.start;
+  const from = period === 'day' && earliest && earliest < rangeStart ? new Date(start.getFullYear(), start.getMonth(), start.getDate(), new Date(earliest).getHours()).toISOString() : rangeStart;
+  return { period, from, to: end.toISOString(), hasNow, marks: sorted };
+}
+
+/** Marcas de uma raia num mesmo dia, juntas: numa semana, cada dia mostra quantas houve, e a pior situação. */
+export interface DayBundle {
+  id: string;
+  lane: LaneId;
+  /** O começo do dia (ISO). */
+  day: string;
+  marks: TimelineMark[];
+  state: MarkState;
+}
+
+const STATE_WEIGHT: Record<MarkState, number> = { failed: 5, running: 4, waiting: 3, scheduled: 2, ok: 1, info: 0 };
+
+/** Junta as marcas da semana por raia e por dia. */
+export function bundleByDay(marks: readonly TimelineMark[]): DayBundle[] {
+  const bundles = new Map<string, DayBundle>();
+  for (const mark of marks) {
+    const day = startOfDay(new Date(mark.start)).toISOString();
+    const key = `${mark.lane}-${day}`;
+    const bundle = bundles.get(key) ?? { id: key, lane: mark.lane, day, marks: [], state: 'info' as MarkState };
+    bundle.marks.push(mark);
+    if (STATE_WEIGHT[mark.state] > STATE_WEIGHT[bundle.state]) bundle.state = mark.state;
+    bundles.set(key, bundle);
+  }
+  return [...bundles.values()];
 }
 
 function hourLabel(iso: string): string {
@@ -411,8 +465,23 @@ export function healthGrid(snapshot: Snapshot, now: Date, systemId: string | nul
       };
     });
     return { repository, ...(system ? { system } : {}), cells };
-  });
+  }).sort((a, b) => worstOf(b) - worstOf(a));
 }
+
+/** O que mais pede atenção vem primeiro: quebrado, instável, divergente, rodando, Subida marcada. */
+const CELL_WEIGHT: Record<CellState, number> = { failed: 6, flaky: 5, diverged: 4, running: 3, release: 2, ok: 1, unknown: 0 };
+const worstOf = (row: HealthRow): number => Math.max(...row.cells.map((cell) => CELL_WEIGHT[cell.state]));
+
+/** Se a linha tem algo que pede atenção (quebrado, instável ou divergente). */
+export function needsAttention(row: HealthRow): boolean {
+  return worstOf(row) >= CELL_WEIGHT.diverged;
+}
+
+/** Os repositórios cujo nome (ou o do sistema) tem o texto procurado. */
+export function filterRows(rows: readonly HealthRow[], query: string, onlyProblems = false): HealthRow[] {
+  return rows.filter((row) => (!onlyProblems || needsAttention(row)) && matches(query, row.repository.name, row.system?.name));
+}
+
 
 /* ------------------------------------------------------ previsão de prazo */
 
