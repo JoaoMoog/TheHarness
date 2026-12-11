@@ -14,7 +14,7 @@ import { attentionLine, attentionTone } from '@/components/attention';
 import { Button, CancelButton, Code, EmptyNote, Modal, Pill, ToneIcon, closeDialogThen } from '@/components/kit';
 import { RouteLine } from '@/components/journey';
 import { RunFailure, RunStatusPill, StageBar } from '@/components/pipeline';
-import { ReleaseHealthView } from '@/components/release-health';
+import { ReleaseDetail } from '@/components/release-detail';
 import { RequestCard } from '@/components/requests';
 import { ReviewVoteButtons, ReviewVotePill } from '@/components/review-vote';
 import { useApp } from '@/lib/app';
@@ -147,37 +147,10 @@ function RunPeek({ pipelineId, runId }: { pipelineId: string; runId: string }): 
 }
 
 function ReleasePeek({ releaseId }: { releaseId: string }): ReactNode {
-  const { snapshot, now } = useApp();
+  const { snapshot } = useApp();
   const release = (snapshot.releases ?? []).find((each) => each.id === releaseId);
   if (!release) return null;
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Code className="text-base font-semibold">{release.name}</Code>
-        <Pill tone={release.status === 'live' ? 'ok' : release.status === 'failed' || release.status === 'pipeline-failed' || release.status === 'conflict' ? 'danger' : 'info'}>{t.release.status[release.status]}</Pill>
-      </div>
-      {release.scheduledFor ? <p className="text-sm">{dayAndTime(release.scheduledFor, now)}</p> : null}
-      <section className="flex flex-col gap-1.5">
-        <h3 className="text-sm font-semibold">{p.tasks}</h3>
-        <ul className="flex flex-col gap-1 text-sm">
-          {release.taskIds.map((id) => {
-            const task = snapshot.tasks.find((each) => each.id === id);
-            return <li key={id}>{task ? `${task.cardId === undefined ? '' : `#${task.cardId} `}${task.title}` : id}</li>;
-          })}
-        </ul>
-      </section>
-      {release.problem ? <p className="text-sm text-destructive">{release.problem}</p> : null}
-      {release.health ? <ReleaseHealthView health={release.health} /> : null}
-      {release.branches
-        .map((branch) => branch.pullRequest?.url)
-        .filter((url): url is string => Boolean(url))
-        .map((url) => (
-          <OutLink key={url} href={url}>
-            {t.control.tasks.viewPr}
-          </OutLink>
-        ))}
-    </div>
-  );
+  return <ReleaseDetail release={release} />;
 }
 
 function DriftPeek({ repositoryId, sha }: { repositoryId: string; sha: string }): ReactNode {
@@ -248,7 +221,7 @@ function peekTitle(target: RoomTarget): string {
     case 'run':
       return t.nav.pipelines;
     case 'release':
-      return t.nav.promotions;
+      return t.releaseDetail.title;
     case 'inbox':
       return t.control.tasks.loose;
     case 'review':
@@ -279,7 +252,7 @@ export function PeekDialog({ target }: { target: RoomTarget }): ReactNode {
     <Modal
       title={peekTitle(target)}
       onClose={close}
-      width="lg"
+      width={target.kind === 'release' ? 'xl' : 'lg'}
       footer={
         <>
           <CancelButton />

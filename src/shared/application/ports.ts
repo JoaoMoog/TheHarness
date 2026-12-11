@@ -27,7 +27,8 @@ import type { TestPlanAnswer } from '../domain/ai/test-plan';
 import type { ReleaseNotesInput } from '../domain/delivery/release-notes';
 import type { DriftCommit } from '../domain/delivery/drift';
 import type { AiModelInfo, EnvironmentId } from '../domain/model';
-import type { RiskFacts } from '../domain/delivery/risk';
+import type { RiskFacts, RiskFile } from '../domain/delivery/risk';
+import type { ManifestPair } from '../domain/delivery/release-contents';
 import type { RememberIdea } from '../domain/brain/brain-judge';
 import type { RepoFacts, StudyAnswer, StudyInput } from '../domain/brain/study';
 import type { OrganizeInput } from '../domain/tasks/organize';
@@ -498,6 +499,12 @@ export interface ReposService {
    * correção de bug mexeram em cada um desses arquivos. Não muda nada.
    */
   riskFacts?(input: { path: string; repository: string; source: string; target: string; historyDays: number; signal?: AbortSignal }): Promise<Pick<RiskFacts, 'files' | 'bugFixes'>>;
+  /**
+   * "O que sobe" numa Subida: o que `head` (o commit guardado, ou a branch de
+   * release no servidor) muda sobre `base` (produção), e os arquivos de
+   * dependências que mudam, como estavam e como ficam. Não muda nada.
+   */
+  releaseContents?(input: { path: string; repository: string; base: string; branch: string; head?: string; signal?: AbortSignal }): Promise<{ files: RiskFile[]; manifests: ManifestPair[] }>;
 }
 
 export interface ReviewCheckout {

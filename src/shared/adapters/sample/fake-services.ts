@@ -745,6 +745,35 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           bugFixes: {},
         };
       },
+      // No exemplo, o portal-api leva juros, uma migração, uma configuração e dois pacotes do .NET; os outros, um pacote do npm.
+      async releaseContents({ path, repository, signal }) {
+        await abortable(delay * 0.4, signal);
+        if (options.fail?.fix === 'git-missing' || options.fail?.fix === 'no-base') throw new FixError(options.fail.fix, 'pretend failure');
+        if (/portal-api$/.test(path)) {
+          const csproj = (npgsql: string, extra: string) =>
+            `<Project Sdk="Microsoft.NET.Sdk.Web">\n  <ItemGroup>\n    <PackageReference Include="Npgsql" Version="${npgsql}" />\n    <PackageReference Include="Serilog.AspNetCore" Version="8.0.2" />\n${extra}  </ItemGroup>\n</Project>\n`;
+          return {
+            files: [
+              { repository, path: 'src/Boletos/Juros.cs', added: 148, removed: 61 },
+              { repository, path: 'src/Boletos/SegundaVia.cs', added: 37, removed: 12 },
+              { repository, path: 'db/migrations/2026_12_juros_diarios.sql', added: 24, removed: 0 },
+              { repository, path: 'src/Api/appsettings.Production.json', added: 3, removed: 1 },
+              { repository, path: 'src/Api/Api.csproj', added: 2, removed: 1 },
+              { repository, path: 'tests/Boletos/JurosTests.cs', added: 96, removed: 4 },
+            ],
+            manifests: [{ path: 'src/Api/Api.csproj', before: csproj('8.0.4', ''), after: csproj('8.0.6', '    <PackageReference Include="Polly" Version="8.5.0" />\n') }],
+          };
+        }
+        const pkg = (axios: string, dev: string) => JSON.stringify({ name: 'app', dependencies: { axios, react: '19.2.0' }, devDependencies: { vitest: dev } }, null, 2);
+        return {
+          files: [
+            { repository, path: 'src/Pedidos/Validacao.cs', added: 18, removed: 6 },
+            { repository, path: 'web/package.json', added: 2, removed: 2 },
+            { repository, path: 'tests/Pedidos/ValidacaoTests.cs', added: 31, removed: 0 },
+          ],
+          manifests: [{ path: 'web/package.json', before: pkg('1.7.7', '3.2.0'), after: pkg('1.7.9', '3.2.4') }],
+        };
+      },
       async startBranch({ signal }) {
         await abortable(delay * 0.4, signal);
         if (options.fail?.fix === 'git-missing') throw new FixError('git-missing', 'pretend failure');

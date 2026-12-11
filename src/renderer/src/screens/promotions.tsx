@@ -2,7 +2,7 @@ import { CalendarClock } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { ENVIRONMENT_ORDER } from '@shared/domain/model';
-import type { EnvironmentId, PromotionStatus, Release, ReleaseNotes, ReleaseStatus, Task } from '@shared/domain/model';
+import type { EnvironmentId, PromotionStatus, Release, ReleaseStatus, Task } from '@shared/domain/model';
 import { RELEASE_CANCELABLE, RELEASE_RESCHEDULABLE, releaseCandidates, releaseCounts } from '@shared/domain/delivery/release';
 import { freezeReason } from '@shared/domain/delivery/freeze';
 import { dayAndTime } from '@shared/presentation/format/dates';
@@ -12,10 +12,10 @@ import { taskRoute } from '@shared/contracts/routes';
 import { Button, Code, Disclosure, EmptyNote, Panel, PanelHeader, Pill, ScreenHeader } from '@/components/kit';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ReleaseDiagnosisView } from '@/components/release-diagnosis';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ReleaseHealthView } from '@/components/release-health';
 import { Explain } from '@/components/explain';
 import { ReleasePlanPanel } from '@/components/release-plan';
+import { ReleaseNotesView } from '@/components/release-notes';
 import type { Tone } from '@/components/kit';
 import { useApp, useSystemFilter } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
@@ -286,6 +286,9 @@ function ReleaseItem({ release }: { release: Release }): ReactNode {
           <span className="text-sm text-muted-foreground">{r.scheduledFor(dayAndTime(release.scheduledFor, now).toLowerCase())}</span>
         ) : null}
         <span className="flex-1" />
+        <Button size="sm" variant="secondary" onClick={() => open({ kind: 'peek', target: { kind: 'release', releaseId: release.id } })}>
+          {t.releaseDetail.open}
+        </Button>
         {RELEASE_RESCHEDULABLE.includes(release.status) ? (
           <>
             <Button size="sm" variant="secondary" onClick={() => open({ kind: 'reschedule-release', releaseId: release.id })}>
@@ -505,48 +508,5 @@ export function PromotionsScreen(): ReactNode {
       {features.release ? <Releases /> : null}
       <Board />
     </>
-  );
-}
-
-/** As notas de versão em dois textos, cada um com o seu botão de copiar: para o negócio e para o time técnico. */
-function ReleaseNotesView({ notes, notify }: { notes: ReleaseNotes; notify: (text: string) => void }) {
-  const r = t.release;
-  const texts = [
-    { id: 'business', label: r.notesBusiness, text: notes.text },
-    ...(notes.technical ? [{ id: 'technical', label: r.notesTechnical, text: notes.technical }] : []),
-  ];
-  const view = (text: string) => (
-    <div className="flex flex-col gap-2 pt-2">
-      <pre className="whitespace-pre-wrap break-words rounded-md bg-muted/50 p-3 font-sans text-sm">{text}</pre>
-      <div>
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={async () => {
-            await navigator.clipboard?.writeText(text).catch(() => undefined);
-            notify(r.notesCopied);
-          }}
-        >
-          {r.copyNotes}
-        </Button>
-      </div>
-    </div>
-  );
-  if (texts.length === 1) return view(notes.text);
-  return (
-    <Tabs defaultValue="business" className="pt-1">
-      <TabsList>
-        {texts.map((each) => (
-          <TabsTrigger key={each.id} value={each.id}>
-            {each.label}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-      {texts.map((each) => (
-        <TabsContent key={each.id} value={each.id}>
-          {view(each.text)}
-        </TabsContent>
-      ))}
-    </Tabs>
   );
 }

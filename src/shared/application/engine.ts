@@ -32,6 +32,7 @@ import { freshnessActions } from './tasks/freshness';
 import { driftActions } from './delivery/drift';
 import { teamActions } from './delivery/team';
 import { riskActions } from './delivery/risk';
+import { releaseContentsActions } from './delivery/release-contents';
 import { startActions } from './tasks/start';
 import { codeReviewActions } from './review/code-review';
 import { connectedActions } from './connections/connected';
@@ -319,6 +320,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   // O time: as branches de cada pessoa e os avisos de homologação, lidos do Azure DevOps.
   const team = teamActions({ read: () => snapshot, write: update, context, services });
   const risk = riskActions({ read: () => snapshot, services });
+  const contents = releaseContentsActions({ read: () => snapshot, services, now: () => context().now });
   const start = startActions({ read: () => snapshot, write: update, context, services });
   const codeReview = codeReviewActions({ read: () => snapshot, write: update, context, services });
   // O Cérebro se monta sozinho a partir dos projetos escolhidos: lidos quando o app abre, quando mudam e de tempos em tempos.
@@ -540,6 +542,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     seenCardChange: news.seenCardChange,
     updateTaskBranch: freshness.updateTaskBranch,
     assessRisk: risk.assessRisk,
+    releaseContents: contents.releaseContents,
     async sendTaskChanges(taskId) {
       // O que estava sem commit vai junto, com a mensagem da IA (agente "Mensagem de commit").
       await autopilot.commitBeforeSend(taskId).catch(() => undefined);

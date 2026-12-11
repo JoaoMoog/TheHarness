@@ -15,6 +15,8 @@ import { branchOf, gitDirOf, originOf } from '@shared/domain/delivery/git-files'
 import { parseNumstatLog } from '@shared/domain/delivery/diagnosis';
 import { trimDiff } from '@shared/domain/review/pr-review';
 import { countBugFixes, parseNumstat } from '@shared/domain/delivery/risk';
+import { MANIFESTS_MAX, isManifest } from '@shared/domain/delivery/release-contents';
+import type { ManifestPair } from '@shared/domain/delivery/release-contents';
 import { codeFolders, nodeCommands, nodeRunner, pipelineFiles, readmeSummary, stacksOf, usualCommands } from '@shared/domain/brain/repo-facts';
 
 /**
@@ -586,6 +588,35 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       const log = await inRepo(['log', '--no-merges', `--since=${historyDays}.days.ago`, '--format=%x1e%s', '--name-only', `origin/${target}`, '--', ...paths]);
       const bugFixes = log.code === 0 ? countBugFixes(repository, log.stdout, new Set(paths)) : {};
       return { files, bugFixes };
+    },
+
+    async releaseContents({ path, repository, base, branch, head, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd: path, signal, config, timeoutMs: 5 * 60_000 });
+      // Produção e a branch de release como estão no servidor: o commit guardado vem junto com ela.
+      const fetched = await inRepo(['fetch', '--quiet', 'origin', `+refs/heads/${base}:refs/remotes/origin/${base}`], await remoteConfig(signal));
+      if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+      const release = await inRepo(['fetch', '--quiet', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`], await remoteConfig(signal));
+      const known = (ref: string) => inRepo(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).then((result) => result.code === 0);
+      const savedOk = head && /^[0-9a-f]{7,64}$/i.test(head) ? await known(head) : false;
+      const headRef = savedOk ? head! : release.code === 0 ? `origin/${branch}` : null;
+      if (!headRef) throw fixProblem(release.stderr, 'no-base');
+      const numstat = await inRepo(['diff', '--numstat', '--no-renames', `origin/${base}...${headRef}`]);
+      if (numstat.code !== 0) throw fixProblem(numstat.stderr, 'no-base');
+      const files = parseNumstat(repository, numstat.stdout);
+      // Os arquivos de dependências, como estavam em produção (no ponto em que a branch saiu) e como ficam.
+      const fork = (await inRepo(['merge-base', `origin/${base}`, headRef])).stdout.trim() || `origin/${base}`;
+      const show = async (ref: string, file: string): Promise<string | undefined> => {
+        const shown = await inRepo(['show', `${ref}:${file}`]);
+        return shown.code === 0 ? shown.stdout : undefined;
+      };
+      const manifests: ManifestPair[] = [];
+      for (const file of files.filter((each) => isManifest(each.path)).slice(0, MANIFESTS_MAX)) {
+        const [before, after] = await Promise.all([show(fork, file.path), show(headRef, file.path)]);
+        manifests.push({ path: file.path, ...(before === undefined ? {} : { before }), ...(after === undefined ? {} : { after }) });
+      }
+      return { files, manifests };
     },
 
     async reviewCheckout({ path, source, target, signal, local = false }) {
