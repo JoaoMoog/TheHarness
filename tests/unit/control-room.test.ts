@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
-import { buildTimeline, forApproval, forecasts, healthGrid, liveFeed, roomStats, upcomingReleases } from '@shared/domain/control/room';
+import { buildTimeline, bundleByDay, filterRows, forApproval, forecasts, healthGrid, liveFeed, needsAttention, periodStart, roomStats, upcomingReleases } from '@shared/domain/control/room';
+import type { HealthRow } from '@shared/domain/control/room';
+import { pageOf } from '@shared/kernel/page';
 import { parseCommand, whenOf } from '@shared/domain/control/command';
 import { autoSteps, releaseSlots, tonightAt } from '@shared/domain/control/schedule';
 import { isoToZoned } from '@shared/domain/delivery/release';
@@ -37,8 +39,9 @@ describe('a Sala de controle: os números do alto', () => {
 describe('a linha do tempo de hoje', () => {
   it('só tem marcas de hoje, em raias conhecidas, e começa cedo o bastante', () => {
     const timeline = buildTimeline(sample(), NOW, null);
-    expect(timeline.toHour).toBe(24);
-    expect(timeline.fromHour).toBeLessThanOrEqual(7);
+    expect(new Date(timeline.to).getTime() - new Date(timeline.from).getTime()).toBeGreaterThanOrEqual(17 * 3_600_000);
+    expect(new Date(timeline.from).getHours()).toBeLessThanOrEqual(7);
+    expect(timeline.hasNow).toBe(true);
     for (const mark of timeline.marks) {
       expect(['pipelines', 'releases', 'pullRequests', 'cards', 'requests', 'agents']).toContain(mark.lane);
       expect(new Date(mark.start).toDateString()).toBe(NOW.toDateString());
@@ -48,6 +51,41 @@ describe('a linha do tempo de hoje', () => {
   it('põe a Subida marcada para hoje na raia das Subidas', () => {
     const snapshot = withRelease(sample(), { id: 'tonight', taskIds: ['t-4521'], scheduledFor: '2026-11-25T23:00:00Z' });
     expect(buildTimeline(snapshot, NOW, null).marks.find((mark) => mark.id === 'release-tonight')).toMatchObject({ lane: 'releases', state: 'scheduled' });
+  });
+});
+
+describe('a linha do tempo da semana', () => {
+  it('vai de segunda a domingo e pega a Subida de sexta, que o dia de hoje não mostra', () => {
+    const snapshot = withRelease(sample(), { id: 'friday', taskIds: ['t-4521'], scheduledFor: '2026-11-27T22:00:00Z' });
+    const week = buildTimeline(snapshot, NOW, null, 'week');
+    expect(new Date(week.from).getDay()).toBe(1);
+    expect(new Date(week.to).getTime() - new Date(week.from).getTime()).toBe(7 * 86_400_000);
+    expect(week.marks.some((mark) => mark.id === 'release-friday')).toBe(true);
+    expect(buildTimeline(snapshot, NOW, null, 'day').marks.some((mark) => mark.id === 'release-friday')).toBe(false);
+  });
+
+  it('anda para a semana passada, onde não há "agora" nem o que ainda está aberto', () => {
+    const last = buildTimeline(sample(), NOW, null, 'week', -1);
+    expect(last.hasNow).toBe(false);
+    expect(new Date(last.from).getTime()).toBe(periodStart(NOW, 'week', -1).getTime());
+    for (const mark of last.marks) {
+      expect(new Date(mark.start) >= new Date(last.from) && new Date(mark.start) < new Date(last.to)).toBe(true);
+      expect(mark.lane === 'pullRequests' && mark.end === NOW.toISOString()).toBe(false);
+    }
+  });
+
+  it('junta as marcas de uma raia num mesmo dia, com a pior situação', () => {
+    const bundles = bundleByDay([
+      { id: 'a', lane: 'pipelines', start: '2026-11-25T12:00:00Z', label: 'a', state: 'ok' },
+      { id: 'b', lane: 'pipelines', start: '2026-11-25T15:00:00Z', label: 'b', state: 'failed' },
+      { id: 'c', lane: 'pipelines', start: '2026-11-26T15:00:00Z', label: 'c', state: 'ok' },
+      { id: 'd', lane: 'cards', start: '2026-11-25T15:00:00Z', label: 'd', state: 'info' },
+    ]);
+    expect(bundles.map((bundle) => [bundle.lane, bundle.marks.length, bundle.state])).toEqual([
+      ['pipelines', 2, 'failed'],
+      ['pipelines', 1, 'ok'],
+      ['cards', 1, 'info'],
+    ]);
   });
 });
 
@@ -117,6 +155,32 @@ describe('a saúde por repositório', () => {
     const rows = healthGrid(withRelease(snapshot, { id: 'next', taskIds: [withRepo.id] }), NOW, null);
     const row = rows.find((each) => each.repository.id === withRepo.repositories[0]!.repositoryId)!;
     expect(row.cells[2]!.release).toMatchObject({ releaseId: 'next', tasks: 1 });
+  });
+});
+
+describe('a saúde com muitos repositórios', () => {
+  const row = (name: string, states: HealthRow['cells'][number]['state'][]): HealthRow => ({
+    repository: { id: name, name, environmentBranches: {} } as HealthRow['repository'],
+    cells: states.map((state, index) => ({ environment: (['dev', 'hml', 'prod'] as const)[index]!, state, branch: '', moving: 0, live: 0, diverged: 0 })),
+  });
+
+  it('põe primeiro os repositórios com problema', () => {
+    const rows = healthGrid(sample(), NOW, null);
+    const weights = rows.map((each) => (needsAttention(each) ? 1 : 0));
+    expect([...weights].sort().reverse()).toEqual(weights);
+  });
+
+  it('procura pelo nome e mostra só os que têm problema', () => {
+    const rows = [row('pagamentos-api', ['ok', 'ok', 'ok']), row('boletos-web', ['failed', 'ok', 'ok']), row('extrato', ['ok', 'diverged', 'ok'])];
+    expect(filterRows(rows, 'PAGA').map((each) => each.repository.name)).toEqual(['pagamentos-api']);
+    expect(filterRows(rows, '', true).map((each) => each.repository.name)).toEqual(['boletos-web', 'extrato']);
+  });
+
+  it('pagina, e uma página que passou do fim volta para a última', () => {
+    const items = Array.from({ length: 19 }, (_, index) => index);
+    expect(pageOf(items, 0, 8)).toMatchObject({ items: [0, 1, 2, 3, 4, 5, 6, 7], pages: 3, total: 19, first: 1, last: 8 });
+    expect(pageOf(items, 9, 8)).toMatchObject({ items: [16, 17, 18], page: 2, first: 17, last: 19 });
+    expect(pageOf([], 0, 8)).toMatchObject({ items: [], pages: 1, first: 0, last: 0 });
   });
 });
 
@@ -192,5 +256,15 @@ describe('agendar Subida', () => {
     expect(steps.map((step) => step.kind)).toEqual(['build-now', 'heads-up', 'release', 'health', 'if-worse']);
     expect(steps[1]).toEqual({ kind: 'heads-up', at: '2026-11-26T00:45:00.000Z' });
     expect(autoSteps('2026-11-26T01:00:00Z', null).some((step) => step.kind === 'health')).toBe(false);
+  });
+});
+
+describe('a busca de uma lista longa', () => {
+  it('acha pelo pedaço do nome, sem diferença de maiúsculas, em qualquer dos nomes', async () => {
+    const { matches } = await import('@shared/kernel/page');
+    expect(matches('API', 'portal-api', 'Portal')).toBe(true);
+    expect(matches('portal', 'boletos-web', 'Portal do cliente')).toBe(true);
+    expect(matches('extrato', 'boletos-web', undefined)).toBe(false);
+    expect(matches('  ', 'qualquer')).toBe(true);
   });
 });

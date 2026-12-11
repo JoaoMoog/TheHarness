@@ -2,6 +2,8 @@ import {
   ArrowUpFromLine,
   Bot,
   CalendarClock,
+  ChevronLeft,
+  ChevronRight,
   CircleCheck,
   ClipboardCheck,
   Code2,
@@ -23,7 +25,9 @@ import { ENVIRONMENT_ORDER } from '@shared/domain/model';
 import {
   LANES,
   buildTimeline,
+  bundleByDay,
   daysToDue,
+  filterRows,
   forApproval,
   forecasts,
   healthGrid,
@@ -31,15 +35,17 @@ import {
   openTasks,
   roomStats,
 } from '@shared/domain/control/room';
-import type { Approval, CellState, FeedEvent, Forecast, HealthCell, LaneId, MarkState, RoomTarget, TimelineMark } from '@shared/domain/control/room';
+import type { Approval, CellState, DayBundle, FeedEvent, Forecast, HealthCell, LaneId, MarkState, RoomTarget, TimelineMark, TimelinePeriod } from '@shared/domain/control/room';
 import { calendarDaysBetween, isSameDay } from '@shared/kernel/time';
 import { RELEASE_ACTIVE } from '@shared/domain/delivery/release';
 import { dollarsOf } from '@shared/domain/tasks/cost';
-import { clock, dayAndTime, dayLabel, dueInfo, longDate, timeAgo } from '@shared/presentation/format/dates';
+import { clock, dayAndTime, dayLabel, dueInfo, longDate, shortDate, shortWeekday, timeAgo } from '@shared/presentation/format/dates';
 import { taskRoute } from '@shared/contracts/routes';
 import { RecognizedNote, useCapture } from '@/components/capture';
-import { Button, Code, Panel, cx } from '@/components/kit';
+import { Button, Code, Panel, Segmented, cx } from '@/components/kit';
 import { Kbd } from '@/components/ui/kbd';
+import { ListSearch, Pager } from '@/components/pager';
+import { pageOf } from '@shared/kernel/page';
 import { ConcludeButton, useNow } from '@/components/now';
 import { useApp, useStartTask } from '@/lib/app';
 import { hrefFor, navigate } from '@/lib/router';
@@ -651,63 +657,149 @@ const STATE_ICON: Partial<Record<MarkState, ReactNode>> = {
   scheduled: <CalendarClock aria-hidden className="size-3 shrink-0" />,
 };
 
+const DAY_MS = 86_400_000;
+
+/** Um item da régua: uma marca só, ou (na semana) as marcas de uma raia num dia. */
+type Block = { kind: 'mark'; mark: TimelineMark } | { kind: 'bundle'; bundle: DayBundle };
+
 function TimelineView(): ReactNode {
   const { snapshot, now, systemId } = useApp();
-  const timeline = useMemo(() => buildTimeline(snapshot, now, systemId), [snapshot, now, systemId]);
+  const [period, setPeriod] = useState<TimelinePeriod>('day');
+  const [offset, setOffset] = useState(0);
+  const timeline = useMemo(() => buildTimeline(snapshot, now, systemId, period, offset), [snapshot, now, systemId, period, offset]);
   const peek = usePeek();
   const id = useId();
-  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const from = day.getTime() + timeline.fromHour * 3_600_000;
-  const span = (timeline.toHour - timeline.fromHour) * 3_600_000;
+  const week = period === 'week';
+  const from = new Date(timeline.from).getTime();
+  const to = new Date(timeline.to).getTime();
+  const span = to - from;
   const at = (iso: string): number => Math.min(100, Math.max(0, ((new Date(iso).getTime() - from) / span) * 100));
-  const hours = Array.from({ length: Math.floor((timeline.toHour - timeline.fromHour) / 2) + 1 }, (_, index) => timeline.fromHour + index * 2);
   const nowAt = at(now.toISOString());
+  const start = new Date(to - (week ? 7 : 1) * DAY_MS);
 
-  const widthOf = (mark: TimelineMark): number => (mark.end ? Math.max(3, at(mark.end) - at(mark.start)) : 4.5);
+  const ticks: Array<{ key: string; left: number; label: string }> = week
+    ? Array.from({ length: 7 }, (_, index) => {
+        const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + index);
+        return { key: String(index), left: ((index + 0.5) / 7) * 100, label: `${shortWeekday(day)} ${String(day.getDate()).padStart(2, '0')}` };
+      })
+    : Array.from({ length: Math.floor((24 - new Date(from).getHours()) / 2) + 1 }, (_, index) => {
+        const hour = new Date(from).getHours() + index * 2;
+        return { key: String(hour), left: ((hour - new Date(from).getHours()) / (24 - new Date(from).getHours())) * 100, label: `${String(hour).padStart(2, '0')}h` };
+      });
 
-  /** As marcas de uma raia, em linhas: uma marca que cobriria outra desce para a linha de baixo. */
-  function rows(lane: LaneId): TimelineMark[][] {
-    const placed: TimelineMark[][] = [];
-    for (const mark of timeline.marks.filter((each) => each.lane === lane)) {
-      const left = at(mark.start);
-      const row = placed.find((line) => line.every((other) => at(other.start) + widthOf(other) <= left || left + widthOf(mark) <= at(other.start)));
-      if (row) row.push(mark);
-      else placed.push([mark]);
+  const blocks: Block[] = week
+    ? bundleByDay(timeline.marks).map((bundle) => (bundle.marks.length === 1 ? { kind: 'mark', mark: bundle.marks[0]! } : { kind: 'bundle', bundle }))
+    : timeline.marks.map((mark) => ({ kind: 'mark', mark }));
+  const dayWidth = 100 / 7;
+  const startOf = (block: Block): string => (block.kind === 'mark' ? block.mark.start : block.bundle.day);
+  const leftOf = (block: Block): number => (week ? Math.floor(at(startOf(block)) / dayWidth) * dayWidth + 0.4 : at(startOf(block)));
+  const widthOf = (block: Block): number => (week ? dayWidth - 0.8 : block.kind === 'mark' && block.mark.end ? Math.max(3, at(block.mark.end) - at(block.mark.start)) : 4.5);
+  const laneOf = (block: Block): LaneId => (block.kind === 'mark' ? block.mark.lane : block.bundle.lane);
+
+  /** Os itens de uma raia, em linhas: um item que cobriria outro desce para a linha de baixo. */
+  function rows(lane: LaneId): Block[][] {
+    const placed: Block[][] = [];
+    for (const block of blocks.filter((each) => laneOf(each) === lane)) {
+      const left = leftOf(block);
+      const row = placed.find((line) => line.every((other) => leftOf(other) + widthOf(other) <= left || left + widthOf(block) <= leftOf(other)));
+      if (row) row.push(block);
+      else placed.push([block]);
     }
     return placed.length > 0 ? placed : [[]];
   }
 
-  function Mark({ mark, row }: { mark: TimelineMark; row: number }): ReactNode {
-    const left = at(mark.start);
-    const width = widthOf(mark);
-    const lane = c.timeline.lanes[mark.lane];
+  /** Da semana, abre o dia de um item. */
+  function openDay(day: string): void {
+    setPeriod('day');
+    setOffset(calendarDaysBetween(now, new Date(day)));
+  }
+
+  function Item({ block, row }: { block: Block; row: number }): ReactNode {
+    const left = leftOf(block);
+    const width = widthOf(block);
+    const laneName = c.timeline.lanes[laneOf(block)];
+    const state = block.kind === 'mark' ? block.mark.state : block.bundle.state;
+    const when = (iso: string): string => (week ? `${shortWeekday(new Date(iso))} ${clock(new Date(iso))}` : clock(new Date(iso)));
+    const props =
+      block.kind === 'mark'
+        ? {
+            onClick: () => (block.mark.target ? peek(block.mark.target) : undefined),
+            'aria-label': c.timeline.mark(laneName, block.mark.label || laneName, when(block.mark.start)),
+            title: `${block.mark.label} · ${when(block.mark.start)}`,
+            label: block.mark.label || laneName,
+          }
+        : {
+            onClick: () => openDay(block.bundle.day),
+            'aria-label': c.timeline.bundleLabel(laneName, block.bundle.marks.length, dayLabel(new Date(block.bundle.day), now)),
+            title: block.bundle.marks.map((mark) => `${clock(new Date(mark.start))} ${mark.label}`).join('\n'),
+            label: c.timeline.bundle(block.bundle.marks.length),
+          };
     return (
       <button
         type="button"
-        onClick={() => (mark.target ? peek(mark.target) : undefined)}
-        aria-label={c.timeline.mark(lane, mark.label || lane, clock(new Date(mark.start)))}
-        title={`${mark.label} · ${clock(new Date(mark.start))}`}
+        onClick={props.onClick}
+        aria-label={props['aria-label']}
+        title={props.title}
         style={{ left: `${Math.min(left, 100 - width)}%`, width: `${width}%`, top: `${6 + row * 24}px` }}
         className={cx(
           'absolute flex h-5 cursor-pointer items-center gap-1 overflow-hidden rounded-sm border px-1 text-[0.6875rem] leading-none font-semibold whitespace-nowrap hover:brightness-125',
-          mark.state === 'failed' ? 'border-destructive/70 bg-destructive/30 text-foreground' : LANE_BLOCK[mark.lane],
+          state === 'failed' ? 'border-destructive/70 bg-destructive/30 text-foreground' : LANE_BLOCK[laneOf(block)],
         )}
       >
-        {STATE_ICON[mark.state] ?? null}
-        <span className="truncate">{mark.label}</span>
+        {STATE_ICON[state] ?? null}
+        <span className="truncate">{props.label}</span>
       </button>
     );
   }
 
+  const end = new Date(to - DAY_MS);
+  const rangeLabel = week
+    ? c.timeline.weekRange(offset, shortDate(start), shortDate(end))
+    : c.timeline.dayRange(dayLabel(start, now).replace(/^./, (first) => first.toUpperCase()), shortDate(start));
+
+  const controls = (
+    <span className="flex flex-wrap items-center gap-2">
+      <span className="inline-flex items-center gap-1">
+        <button type="button" onClick={() => setOffset(offset - 1)} aria-label={c.timeline.previous(week)} title={c.timeline.previous(week)} className="grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
+          <ChevronLeft aria-hidden className="size-4" />
+        </button>
+        <span className="min-w-28 text-center text-caption font-semibold text-foreground" aria-live="polite">
+          {rangeLabel}
+        </span>
+        <button type="button" onClick={() => setOffset(offset + 1)} aria-label={c.timeline.next(week)} title={c.timeline.next(week)} className="grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
+          <ChevronRight aria-hidden className="size-4" />
+        </button>
+        {offset !== 0 ? (
+          <button type="button" onClick={() => setOffset(0)} className="cursor-pointer px-1 text-caption font-medium underline underline-offset-2">
+            {c.timeline.backToNow}
+          </button>
+        ) : null}
+      </span>
+      <Segmented
+        size="sm"
+        label={c.timeline.period}
+        value={period}
+        options={[
+          { value: 'day', label: c.timeline.periods.day },
+          { value: 'week', label: c.timeline.periods.week },
+        ]}
+        onChange={(value) => {
+          setPeriod(value);
+          setOffset(0);
+        }}
+      />
+    </span>
+  );
+
   return (
     <Panel aria-labelledby={id} className="gap-0 py-0">
-      <RoomHeader id={id} title={c.timeline.title} hint={c.timeline.hint} />
+      <RoomHeader id={id} title={c.timeline.title} hint={controls} />
       <div className="overflow-x-auto px-4 pb-3">
         <div className="min-w-[40rem]">
           <div className="relative ml-32 h-5 text-[0.6875rem] text-muted-foreground" aria-hidden>
-            {hours.map((hour) => (
-              <span key={hour} className="absolute -translate-x-1/2 font-mono" style={{ left: `${((hour - timeline.fromHour) / (timeline.toHour - timeline.fromHour)) * 100}%` }}>
-                {String(hour).padStart(2, '0')}h
+            {ticks.map((tick) => (
+              <span key={tick.key} className="absolute -translate-x-1/2 font-mono" style={{ left: `${tick.left}%` }}>
+                {tick.label}
               </span>
             ))}
           </div>
@@ -721,16 +813,19 @@ function TimelineView(): ReactNode {
                     {c.timeline.lanes[lane]}
                   </span>
                   <span className="relative flex-1">
-                    {lines.flatMap((line, row) => line.map((mark) => <Mark key={mark.id} mark={mark} row={row} />))}
+                    {lines.flatMap((line, row) => line.map((block) => <Item key={block.kind === 'mark' ? block.mark.id : block.bundle.id} block={block} row={row} />))}
                   </span>
                 </li>
               );
             })}
             <span aria-hidden className="pointer-events-none absolute inset-y-0 left-32 right-0">
-              <span className="absolute inset-y-0 w-0.5 rounded-full bg-kind-card shadow-[0_0_8px_var(--kind-card)]" style={{ left: `${nowAt}%` }} />
+              {week
+                ? Array.from({ length: 6 }, (_, index) => <span key={index} className="absolute inset-y-0 w-px bg-border/60" style={{ left: `${((index + 1) / 7) * 100}%` }} />)
+                : null}
+              {timeline.hasNow ? <span className="absolute inset-y-0 w-0.5 rounded-full bg-kind-card shadow-[0_0_8px_var(--kind-card)]" style={{ left: `${nowAt}%` }} /> : null}
             </span>
           </ul>
-          {timeline.marks.length === 0 ? <p className="mt-2 text-caption text-muted-foreground">{c.timeline.empty}</p> : null}
+          {timeline.marks.length === 0 ? <p className="mt-2 text-caption text-muted-foreground">{period === 'day' && offset === 0 ? c.timeline.empty : c.timeline.emptyPeriod}</p> : null}
         </div>
       </div>
     </Panel>
@@ -909,45 +1004,84 @@ function Cell({ repository, repositoryId, cell }: { repository: string; reposito
   );
 }
 
+/** Quantos repositórios cabem numa página da saúde. */
+const HEALTH_PAGE = 8;
+
 function HealthGrid(): ReactNode {
   const { snapshot, now, systemId } = useApp();
-  const rows = useMemo(() => healthGrid(snapshot, now, systemId), [snapshot, now, systemId]);
+  const all = useMemo(() => healthGrid(snapshot, now, systemId), [snapshot, now, systemId]);
+  const [query, setQuery] = useState('');
+  const [onlyProblems, setOnlyProblems] = useState(false);
+  const [page, setPage] = useState(0);
+  const shown = useMemo(() => pageOf(filterRows(all, query, onlyProblems), page, HEALTH_PAGE), [all, query, onlyProblems, page]);
   const id = useId();
   const h = c.health;
+  const many = all.length > HEALTH_PAGE;
   return (
     <Panel aria-labelledby={id} className="gap-0 py-0">
       <RoomHeader id={id} title={h.title} hint={h.hint} />
-      {rows.length === 0 ? (
+      {all.length === 0 ? (
         <p className="px-4 pb-4 text-sm text-muted-foreground">{h.empty}</p>
       ) : (
-        <div className="overflow-x-auto px-3 pb-3">
-          <table className="w-full table-fixed border-separate border-spacing-0 text-sm">
-            <thead>
-              <tr className="text-[0.6875rem] tracking-[0.06em] text-muted-foreground uppercase">
-                <th scope="col" className="w-[30%] px-1 pb-1 text-left font-semibold">
-                  {h.repository}
-                </th>
-                {ENVIRONMENT_ORDER.map((environment) => (
-                  <th key={environment} scope="col" className="px-1 pb-1 text-center font-semibold">
-                    {t.environment[environment]}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.repository.id}>
-                  <th scope="row" className="truncate px-1 text-left font-medium">
-                    <span className="block truncate">{row.repository.name}</span>
-                    {row.system ? <span className="block truncate text-caption font-normal text-muted-foreground">{row.system.name}</span> : null}
-                  </th>
-                  {row.cells.map((cell) => (
-                    <Cell key={cell.environment} repository={row.repository.name} repositoryId={row.repository.id} cell={cell} />
+        <div className="px-3 pb-3">
+          {many ? (
+            <div className="flex flex-wrap items-center gap-2 px-1 pb-2">
+              <ListSearch
+                label={h.search}
+                value={query}
+                onChange={(value) => {
+                  setQuery(value);
+                  setPage(0);
+                }}
+              />
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-caption font-medium">
+                <input
+                  type="checkbox"
+                  checked={onlyProblems}
+                  onChange={(event) => {
+                    setOnlyProblems(event.target.checked);
+                    setPage(0);
+                  }}
+                  className="size-3.5 accent-kind-card"
+                />
+                {h.onlyProblems}
+              </label>
+            </div>
+          ) : null}
+          {shown.total === 0 ? (
+            <p className="px-1 pb-1 text-sm text-muted-foreground">{onlyProblems && !query.trim() ? h.noProblems : h.noMatch}</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full table-fixed border-separate border-spacing-0 text-sm">
+                <thead>
+                  <tr className="text-[0.6875rem] tracking-[0.06em] text-muted-foreground uppercase">
+                    <th scope="col" className="w-[30%] px-1 pb-1 text-left font-semibold">
+                      {h.repository}
+                    </th>
+                    {ENVIRONMENT_ORDER.map((environment) => (
+                      <th key={environment} scope="col" className="px-1 pb-1 text-center font-semibold">
+                        {t.environment[environment]}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.items.map((row) => (
+                    <tr key={row.repository.id}>
+                      <th scope="row" className="truncate px-1 text-left font-medium">
+                        <span className="block truncate">{row.repository.name}</span>
+                        {row.system ? <span className="block truncate text-caption font-normal text-muted-foreground">{row.system.name}</span> : null}
+                      </th>
+                      {row.cells.map((cell) => (
+                        <Cell key={cell.environment} repository={row.repository.name} repositoryId={row.repository.id} cell={cell} />
+                      ))}
+                    </tr>
                   ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                </tbody>
+              </table>
+            </div>
+          )}
+          <Pager label={h.title} page={shown} onPage={setPage} className="px-1 pt-2" />
         </div>
       )}
     </Panel>
@@ -1070,9 +1204,14 @@ function forecastLine(forecast: Forecast, now: Date): string {
   }
 }
 
+/** Quantos projetos cabem numa página da previsão. */
+const FORECAST_PAGE = 5;
+
 function Forecasts(): ReactNode {
   const { snapshot, now, systemId } = useApp();
   const items = useMemo(() => forecasts(snapshot, now, systemId), [snapshot, now, systemId]);
+  const [page, setPage] = useState(0);
+  const shown = pageOf(items, page, FORECAST_PAGE);
   const id = useId();
   const f = c.forecast;
   return (
@@ -1081,8 +1220,9 @@ function Forecasts(): ReactNode {
       {items.length === 0 ? (
         <p className="px-4 pb-4 text-sm text-muted-foreground">{f.empty}</p>
       ) : (
-        <ul className="divide-y divide-border pb-1">
-          {items.map((item) => (
+        <div className="pb-1">
+        <ul className="divide-y divide-border">
+          {shown.items.map((item) => (
             <li key={item.system.id} className="flex items-center gap-3 px-4 py-2.5">
               <span className={cx('w-24 shrink-0 rounded-sm px-1.5 py-0.5 text-center text-[0.6875rem] font-bold tracking-[0.04em] uppercase', FORECAST_STYLE[item.status])}>{f.status[item.status]}</span>
               <span className="min-w-0 flex-1">
@@ -1098,6 +1238,10 @@ function Forecasts(): ReactNode {
             </li>
           ))}
         </ul>
+        <div className="px-3 pb-2">
+          <Pager label={f.title} page={shown} onPage={setPage} className="pt-1" />
+        </div>
+        </div>
       )}
     </Panel>
   );

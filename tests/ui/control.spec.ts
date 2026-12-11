@@ -16,13 +16,39 @@ test.describe('a Sala de controle', () => {
     const stats = page.getByRole('list', { name: 'Os números de agora' });
     await expect(stats.getByRole('listitem')).toHaveCount(6);
 
-    for (const name of ['Minhas tarefas', 'Linha do tempo de hoje', 'Fluxo ao vivo', 'Saúde por repositório', 'Para aprovar · feito pela IA', 'Projetos', 'Check-in com o Maestro']) {
+    for (const name of ['Minhas tarefas', 'Linha do tempo', 'Fluxo ao vivo', 'Saúde por repositório', 'Para aprovar · feito pela IA', 'Projetos', 'Check-in com o Maestro']) {
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
     }
     // A tarefa atual, com o "onde parei" e o campo para comentar no card.
     await expect(page.getByText('Você está em', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Comentar no card')).toBeVisible();
     expect(errors).toEqual([]);
+  });
+
+  test('a linha do tempo mostra a semana e anda para trás e para a frente', async ({ page }) => {
+    await page.goto('/');
+    const timeline = page.getByRole('region', { name: 'Linha do tempo' });
+    await expect(timeline.getByText(/^Hoje, \d{2}\/\d{2}$/)).toBeVisible();
+    await timeline.getByRole('button', { name: 'Dia anterior' }).click();
+    await expect(timeline.getByText(/^Ontem, \d{2}\/\d{2}$/)).toBeVisible();
+    await timeline.getByRole('button', { name: 'Voltar para agora' }).click();
+    await expect(timeline.getByText(/^Hoje, /)).toBeVisible();
+
+    await timeline.getByText('Semana', { exact: true }).click();
+    await expect(timeline.getByText(/^Esta semana · \d{2}\/\d{2} a \d{2}\/\d{2}$/)).toBeVisible();
+    await expect(timeline.getByRole('button', { name: /^Pipelines: / }).first()).toBeVisible();
+    await timeline.getByRole('button', { name: 'Semana anterior' }).click();
+    await expect(timeline.getByText(/^Semana passada · /)).toBeVisible();
+    await timeline.getByRole('button', { name: 'Próxima semana' }).click();
+    await expect(timeline.getByText(/^Esta semana · /)).toBeVisible();
+  });
+
+  test('a saúde põe primeiro o que pede atenção, sem busca nem páginas quando são poucos repositórios', async ({ page }) => {
+    await page.goto('/');
+    const health = page.getByRole('region', { name: 'Saúde por repositório' });
+    await expect(health.getByRole('row').nth(1)).toBeVisible();
+    await expect(health.getByRole('searchbox')).toHaveCount(0);
+    await expect(health.getByRole('button', { name: 'Próxima página' })).toHaveCount(0);
   });
 
   test('um número abre a lista dele numa janela por cima', async ({ page }) => {
