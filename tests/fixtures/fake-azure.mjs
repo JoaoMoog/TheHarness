@@ -88,6 +88,12 @@ const ANCESTORS = [
   { id: 1, rev: 1, fields: { 'System.Id': 1, 'System.TeamProject': 'Portfólio', 'System.WorkItemType': 'Initiative', 'System.Title': 'Receitas 2027' } },
 ];
 
+/** Os filhos do 101, de outras pessoas: um ainda aberto, um já fechado. */
+const CHILDREN = [
+  { id: 201, rev: 1, fields: { 'System.Id': 201, 'System.TeamProject': 'Pagamentos', 'System.WorkItemType': 'User Story', 'System.Title': 'Ajustar a planilha', 'System.State': 'Active', 'System.Parent': 101 } },
+  { id: 202, rev: 1, fields: { 'System.Id': 202, 'System.TeamProject': 'Pagamentos', 'System.WorkItemType': 'User Story', 'System.Title': 'Conferir o arredondamento', 'System.State': 'Closed', 'System.Parent': 101 } },
+];
+
 /** Os tipos cujos cards têm horas: aqui um bug tem, uma story não. */
 const WITH_HOURS = new Set(['Bug']);
 
@@ -335,6 +341,19 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
         json(200, { queryType: 'flat', workItems: ids.map((id) => ({ id })) });
         return;
       }
+      // Os filhos de alguns cards: uma consulta de ligações, que responde com pares pai → filho.
+      if (query.includes('FROM WorkItemLinks')) {
+        const parents = (/\[Source\]\.\[System\.Id\] IN \(([\d,]+)\)/.exec(query)?.[1] ?? '').split(',').map(Number);
+        const links = CHILDREN.filter((child) => parents.includes(child.fields['System.Parent']));
+        json(200, {
+          queryType: 'oneHop',
+          workItemRelations: [
+            ...parents.map((id) => ({ rel: null, source: null, target: { id } })),
+            ...links.map((child) => ({ rel: 'System.LinkTypes.Hierarchy-Forward', source: { id: child.fields['System.Parent'] }, target: { id: child.id } })),
+          ],
+        });
+        return;
+      }
       const ids = project === 'Pagamentos' ? [101, 102, 103] : [];
       json(200, { queryType: 'flat', workItems: ids.map((id) => ({ id, url: `${url.origin}/_apis/wit/workItems/${id}` })) });
       return;
@@ -342,7 +361,7 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
     if (key === '_apis/wit/workitems' && request.method === 'GET') {
       const ids = (url.searchParams.get('ids') ?? '').split(',').map(Number);
       // errorPolicy=omit: um card que não existe mais volta como null.
-      json(200, { count: ids.length, value: ids.map((id) => cards.find((card) => card.id === id) ?? ANCESTORS.find((card) => card.id === id) ?? null) });
+      json(200, { count: ids.length, value: ids.map((id) => cards.find((card) => card.id === id) ?? ANCESTORS.find((card) => card.id === id) ?? CHILDREN.find((card) => card.id === id) ?? null) });
       return;
     }
     // Um card, pelo número.

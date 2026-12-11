@@ -128,8 +128,11 @@ test('Conectar faz login pelo Azure CLI, acha os projetos e cada um dos escolhid
       [102, 'todo', 'proposed', null],
       [101, 'doing', 'in-progress', null],
     ]);
-  // Perguntou com uma consulta enviada por POST e depois leu: só leituras.
-  expect(fake.calls.filter((call) => call.method !== 'GET').map((call) => [call.method, call.path.split('/').slice(2).join('/')])).toEqual([['POST', 'Pagamentos/_apis/wit/wiql']]);
+  // Perguntou com consultas enviadas por POST (os cards, depois os filhos deles) e depois leu: só leituras.
+  expect(fake.calls.filter((call) => call.method !== 'GET').map((call) => [call.method, call.path.split('/').slice(2).join('/')])).toEqual([
+    ['POST', 'Pagamentos/_apis/wit/wiql'],
+    ['POST', 'Pagamentos/_apis/wit/wiql'],
+  ]);
 
   // Na abertura seguinte, está tudo onde estava.
   await launched.app.close();

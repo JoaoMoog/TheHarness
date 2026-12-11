@@ -32,6 +32,31 @@ function LevelDot({ type, className }: { type: string; className?: string }): Re
   return <span aria-hidden className={cx('inline-block size-2 shrink-0 rounded-[2px]', LEVEL_DOT[levelOf(type)], className)} />;
 }
 
+/** A cor do texto e da borda do selo de cada nível, a mesma família das bolinhas. */
+const LEVEL_BADGE: Record<CardLevel, string> = {
+  initiative: 'border-[oklch(0.62_0.17_300)]/60 text-[oklch(0.68_0.17_300)]',
+  epic: 'border-[oklch(0.7_0.15_60)]/60 text-[oklch(0.72_0.15_60)]',
+  feature: 'border-[oklch(0.6_0.14_250)]/60 text-[oklch(0.68_0.14_250)]',
+  story: 'border-[oklch(0.65_0.13_160)]/60 text-[oklch(0.66_0.13_160)]',
+  task: 'border-border-strong text-muted-foreground',
+  bug: 'border-destructive/60 text-destructive',
+  other: 'border-border-strong text-muted-foreground',
+};
+
+/**
+ * O tipo do card, com o nome que o Azure dá a ele ("Initiative", "Epic",
+ * "User Story", ou o nome do processo da própria empresa). A cor vem do nível.
+ */
+export function CardTypeBadge({ type, className }: { type: string; className?: string }): ReactNode {
+  if (!type) return null;
+  return (
+    <span className={cx('inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-px text-[0.6875rem] leading-4 font-semibold', LEVEL_BADGE[levelOf(type)], className)}>
+      <LevelDot type={type} className="size-1.5" />
+      {type}
+    </span>
+  );
+}
+
 const pathText = (path: readonly CardAncestor[]): string => path.map((each) => `${levelName(each.type)} ${each.title}`).join(' › ');
 
 /**

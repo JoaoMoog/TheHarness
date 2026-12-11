@@ -98,7 +98,7 @@ describe('pendências', () => {
     expect(tasksToOffer(snapshot, 'carlos lima ', 2).map((task) => task.id)).toEqual(['t-5120', 't-4498']);
     // Sem ninguém citado: só as mexidas mais recentemente. Tarefas não começadas não são oferecidas.
     const offered = tasksToOffer(snapshot, undefined, 10).map((task) => task.id);
-    expect(offered).toEqual(['t-4521', 't-4540', 't-5120', 't-5098', 't-4467', 't-4498']);
+    expect(offered).toEqual(['t-4521', 't-4540', 't-3260', 't-5120', 't-5098', 't-4467', 't-4498']);
     expect(offered).not.toContain('t-5133');
   });
 });

@@ -338,6 +338,7 @@ function card(value: unknown): CardInfo | undefined {
     rev: number(value['rev']),
     arrivedAt: optionalText(value['arrivedAt']),
     path: cardPath(value['path']),
+    openChildren: number(value['openChildren']),
   });
 }
 

@@ -3,6 +3,7 @@ import type { Task } from '../model';
 import { byUrgency } from './order';
 import { openPendingCount } from './pending';
 import { calendarDaysBetween, isSameDay, parseLocalDate } from '../../kernel/time';
+import { workTasks } from './card-tree';
 
 /**
  * "Por onde começo?": uma tarefa para fazer agora, por quê, em palavras
@@ -93,7 +94,7 @@ export function minutesLeftToday(workday: { start: string; end: string }, now: D
 export function suggestions(snapshot: Pick<Snapshot, 'tasks' | 'pending' | 'settings' | 'focus'>, now: Date, options: NextOptions = {}): Suggestion[] {
   const skip = new Set(options.skip ?? []);
   const free = options.freeMinutes;
-  const doing = snapshot.tasks.filter((task) => task.stage === 'doing').length;
+  const doing = workTasks(snapshot.tasks).filter((task) => task.stage === 'doing').length;
   const atLimit = doing >= snapshot.settings.maxTasksInProgress;
 
   const scored = snapshot.tasks

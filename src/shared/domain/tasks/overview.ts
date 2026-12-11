@@ -4,6 +4,7 @@ import type { EnvironmentId, PendingItem, PipelineRun, Promotion, Task } from '.
 import { autoPromoteModeOf, readyForHomologation } from '../delivery/auto-promote';
 import { driftOf, needsBringBack } from '../delivery/drift';
 import { openPending } from './pending';
+import { workTasks } from './card-tree';
 import { calendarDaysBetween, isSameDay, parseLocalDate } from '../../kernel/time';
 
 /**
@@ -212,7 +213,8 @@ export function buildOverview(snapshot: Snapshot, now: Date, systemId: string | 
     (a, b) => attentionWeight(b) - attentionWeight(a),
   );
 
-  const doing = tasks
+  // Um card que só agrupa outros da pessoa (a Feature com as histórias dela) não é mais uma tarefa em mãos.
+  const doing = workTasks(tasks)
     .filter((task) => task.stage === 'doing')
     .map((task): DoingItem => ({ taskId: task.id, note: task.stoppedAt?.note, at: task.stoppedAt?.at ?? task.lastActivityAt }))
     .sort((a, b) => b.at.localeCompare(a.at));

@@ -261,6 +261,10 @@ function sampleBrainLog(now: Date, notes: readonly BrainNote[]): BrainEvent[] {
 /** Um card que chegou do Azure agora há pouco. */
 const EXTRA_CARD: Partial<Record<string, (now: Date) => Partial<CardInfo>>> = {
   't-4533': (now) => ({ arrivedAt: minutesAgo(now, 25) }),
+  // Cards da pessoa que ainda têm filhos abertos no Azure (dela e de outras pessoas): não fecham antes deles.
+  't-3260': () => ({ openChildren: 3 }),
+  // Uma história com tarefas de colegas ainda abertas dentro.
+  't-5120': () => ({ openChildren: 2 }),
 };
 
 /** Uma tarefa que a IA já leu, com o que a pessoa disse sobre ela. */
@@ -375,7 +379,13 @@ export function cardOf(cardId: number, stage: Task['stage']): CardInfo {
     } as const
   )[stage];
   const path = CARD_PATHS[cardId];
-  return { url: `https://dev.azure.com/empresa/Gest%C3%A3o%20de%20Demandas/_workitems/edit/${cardId}`, state, category, type: 'User Story', ...(path ? { path } : {}) };
+  return {
+    url: `https://dev.azure.com/empresa/Gest%C3%A3o%20de%20Demandas/_workitems/edit/${cardId}`,
+    state,
+    category,
+    type: CARD_TYPES[cardId] ?? 'User Story',
+    ...(path ? { path } : {}),
+  };
 }
 
 /** Um card acima dos da pessoa no exemplo: Iniciativa, Épico, Feature. */
@@ -392,12 +402,16 @@ const BILLING_EPIC = above(3150, 'Epic', 'Cobrança registrada');
 const PORTAL_INITIATIVE = above(3002, 'Initiative', 'Portal do cliente');
 const SELF_SERVICE_EPIC = above(3300, 'Epic', 'Autoatendimento');
 
+/** O tipo dos cards do exemplo que não são User Story. */
+const CARD_TYPES: Partial<Record<number, string>> = { 3260: 'Feature', 4540: 'Bug' };
+
 /** Onde cada card do exemplo fica na árvore do Azure: a maioria tem Iniciativa, Épico e Feature; um não tem pai. */
 const CARD_PATHS: Partial<Record<number, CardAncestor[]>> = {
   4521: [PIX_INITIATIVE, PIX_EPIC, above(3210, 'Feature', 'Limites e segurança do PIX')],
   4533: [PIX_INITIATIVE, PIX_EPIC, above(3210, 'Feature', 'Limites e segurança do PIX')],
   4498: [PIX_INITIATIVE, BILLING_EPIC, above(3260, 'Feature', 'Boletos')],
   4540: [PIX_INITIATIVE, BILLING_EPIC, above(3260, 'Feature', 'Boletos')],
+  3260: [PIX_INITIATIVE, BILLING_EPIC],
   4467: [PORTAL_INITIATIVE, SELF_SERVICE_EPIC, above(3310, 'Feature', 'Extratos e relatórios')],
   5133: [PORTAL_INITIATIVE, SELF_SERVICE_EPIC, above(3310, 'Feature', 'Extratos e relatórios')],
   4389: [PORTAL_INITIATIVE, SELF_SERVICE_EPIC, above(3310, 'Feature', 'Extratos e relatórios')],
@@ -814,6 +828,24 @@ function buildTasks(now: Date): Task[] {
       clientValidationSince: moment(now, -23, 12, 0),
       documents: [],
       history: [{ at: moment(now, -21, 15, 0), text: 'Publicado em Produção. Card concluído.' }],
+    },
+    // A Feature dos boletos é da pessoa: as histórias dela ficam dentro, e ela só fecha quando todas fecharem.
+    {
+      id: 't-3260',
+      cardId: 3260,
+      title: 'Boletos',
+      systemId: PORTAL,
+      summary: 'Segunda via e arquivo de retorno dos boletos, sem erro de valor nem baixa em dobro.',
+      acceptance: [],
+      priority: 2,
+      stage: 'doing',
+      lastActivityAt: moment(now, -1, 18, 5),
+      repositories: [],
+      review: { status: 'none' },
+      promotions: promotions({}),
+      clientValidation: 'not-sent',
+      documents: [],
+      history: [],
     },
   ];
 

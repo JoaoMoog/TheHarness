@@ -118,3 +118,25 @@ test.describe('a Sala de controle', () => {
     expect(background).toBe('rgb(250, 250, 250)');
   });
 });
+
+test.describe('Minhas tarefas em árvore', () => {
+  test('cada tarefa diz o tipo do card e o sistema, dentro da Iniciativa, e o card que agrupa avisa que não fecha antes dos de dentro', async ({ page }) => {
+    await page.goto('/');
+    const list = page.getByRole('list', { name: 'As outras' });
+    // A Iniciativa aparece uma vez só, como cabeçalho, com quantas tarefas da pessoa tem dentro.
+    const initiative = list.getByRole('listitem', { name: /^Initiative Pagamentos instantâneos 2027/ });
+    await expect(initiative).toHaveCount(1);
+    await expect(initiative).toContainText('tarefas suas dentro');
+    // O tipo vem com o nome que o Azure dá, e a linha diz de que sistema é.
+    const story = list.getByRole('listitem').filter({ hasText: 'Erro ao gerar segunda via de boleto' });
+    await expect(story).toContainText('User Story');
+    await expect(story).toContainText('Portal de Pagamentos MM');
+    // A Feature dos boletos é da pessoa e tem histórias dentro: não dá para fechar antes delas.
+    const feature = list.getByRole('listitem').filter({ hasText: '#3260 Boletos' });
+    await expect(feature).toContainText('Feature');
+    await expect(feature).toContainText('feche depois: 3 abertos dentro');
+    await expect(feature.getByRole('button', { name: 'Abrir: Boletos' })).toBeVisible();
+    // Uma história com tarefas de colegas ainda abertas avisa também.
+    await expect(list.getByRole('listitem').filter({ hasText: 'Aprovação em lote' })).toContainText('feche depois: 2 abertos dentro');
+  });
+});

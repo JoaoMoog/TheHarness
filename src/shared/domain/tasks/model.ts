@@ -465,6 +465,11 @@ export interface CardInfo {
    * Épico, Feature... Vazio, ou ausente, num card sem pai.
    */
   path?: CardAncestor[];
+  /**
+   * Quantos cards logo abaixo deste ainda estão abertos no Azure, de qualquer
+   * pessoa: enquanto houver algum, ele não fecha. Ausente quando não foi lido.
+   */
+  openChildren?: number;
 }
 
 /** Um card acima de outro na árvore do Azure (o pai, o pai do pai...): só o que o app mostra dele. */

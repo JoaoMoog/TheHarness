@@ -91,8 +91,8 @@ describe('o que pegar primeiro', () => {
     snapshot.tasks.filter((task) => task.stage === stage).sort(byUrgency).map((task) => task.cardId);
 
   it('põe o urgente antes do normal, depois o prazo mais próximo, depois o card mais antigo', () => {
-    // 4521 e 4498 são urgentes (4521 tem data); depois 4540 (vence em 5 dias) e 5120 (vence em 8).
-    expect(cards('doing')).toEqual([4521, 4498, 4540, 5120]);
+    // 4521 e 4498 são urgentes (4521 tem data); depois 4540 (vence em 5 dias) e 5120 (vence em 8); a Feature dos boletos, sem data, por último.
+    expect(cards('doing')).toEqual([4521, 4498, 4540, 5120, 3260]);
     expect(cards('todo')).toEqual([5133, 4533]);
   });
 

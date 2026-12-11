@@ -9,6 +9,7 @@ import type { Features } from '@shared/domain/connections/features';
 import type { RoomTarget } from '@shared/domain/control/room';
 import { t } from '@shared/presentation/textos';
 import { navigate } from '@/lib/router';
+import { workTasks } from '@shared/domain/tasks/card-tree';
 
 /** A única camada que pode estar aberta de cada vez, e do que ela trata. */
 export type Overlay =
@@ -175,7 +176,7 @@ export function useStartTask(): (task: Pick<Task, 'id'>) => void {
           .catch(() => notify(t.start.failed));
         return;
       }
-      const doing = snapshot.tasks.filter((candidate) => candidate.stage === 'doing').length + 1;
+      const doing = workTasks(snapshot.tasks).filter((candidate) => candidate.stage === 'doing').length + 1;
       const limit = snapshot.settings.maxTasksInProgress;
       void api
         .startTask({ taskId: task.id, repositoryIds: [], branch: '' })
