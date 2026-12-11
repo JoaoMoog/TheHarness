@@ -116,7 +116,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   // Conectar, pré-validação, segundo cérebro e Automático rodam o mesmo código do app de verdade, com o lado de fora de mentira.
   // "experimentos" (Testes Internos) não está no computador: dá para ver o "Clonar".
   const services = createFakeServices({ delayMs: options.agentDelayMs ?? 900, projects: () => snapshot.azureProjects,
-    notCloned: ['experimentos'],
+    notCloned: ['experimentos', 'portal-legado-asp', 'portal-poc-2019', 'portal-scripts-antigos', 'portal-documentos'],
     awsWay: () => snapshot.variables.find((each) => each.name === 'AWS_ENTRADA')?.value,
     // As conversas do Teams de mentira: as mesmas mensagens, fixas desde a primeira vez que alguém pergunta.
     teamsMessages: () => (teamsSample ??= sampleTeamsMessages(new Date(stamp()))),

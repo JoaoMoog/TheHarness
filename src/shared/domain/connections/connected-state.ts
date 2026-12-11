@@ -97,7 +97,13 @@ function freshId(base: string, taken: ReadonlySet<string>): string {
  * que a pessoa disse que trabalha. Um projeto que já é um sistema fica como a
  * pessoa o configurou.
  */
-export function chooseProjects(snapshot: Snapshot, discovery: AzureDiscovery, chosen: readonly string[]): Snapshot {
+export function chooseProjects(
+  snapshot: Snapshot,
+  discovery: AzureDiscovery,
+  chosen: readonly string[],
+  /** Os repositórios marcados de cada projeto novo, pelo nome. Um projeto que não está aqui usa todos. */
+  repositoriesOf: Readonly<Record<string, readonly string[]>> = {},
+): Snapshot {
   const inUse = new Set(snapshot.systems.flatMap((system) => [system.cards.azureProject, system.code.azureProject]));
 
   // Todo repositório de um projeto escolhido fica conhecido, com o endereço para onde os clones dele apontam.
@@ -144,7 +150,9 @@ export function chooseProjects(snapshot: Snapshot, discovery: AzureDiscovery, ch
       cards: { azureProject: name, board: project.boards[0] ?? '' },
       code: { azureProject: name },
       pipelines: { azureProject: name },
-      repositoryIds: discovery.repositories.filter((found) => found.project === name).flatMap((found) => idOf.get(found.id) ?? []),
+      repositoryIds: discovery.repositories
+        .filter((found) => found.project === name && (repositoriesOf[name]?.includes(found.name) ?? true))
+        .flatMap((found) => idOf.get(found.id) ?? []),
       pipelineIds: [],
       aiAllowed: false,
     });

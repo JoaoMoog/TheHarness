@@ -21,9 +21,11 @@ export function reviewRequestProjects(snapshot: Pick<Snapshot, 'repositories' | 
  * um está escolhido.
  */
 export function waitingReviews(snapshot: Pick<Snapshot, 'reviewRequests' | 'repositories' | 'systems'>, systemId: string | null): ReviewRequest[] {
+  const used = new Set(snapshot.systems.flatMap((system) => system.repositoryIds));
   const inSystem = (request: ReviewRequest): boolean => {
-    if (systemId === null) return true;
     const repository = snapshot.repositories.find((candidate) => candidate.name === request.repository);
+    // Um repositório conhecido que a pessoa deixou de fora dos sistemas não aparece em lugar nenhum.
+    if (systemId === null) return !repository || used.has(repository.id);
     return Boolean(repository && snapshot.systems.find((system) => system.id === systemId)?.repositoryIds.includes(repository.id));
   };
   return (snapshot.reviewRequests ?? [])

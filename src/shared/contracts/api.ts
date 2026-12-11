@@ -97,6 +97,8 @@ export interface ConnectInput {
   org?: string;
   /** A resposta a "Em quais projetos você trabalha?" */
   projects?: string[];
+  /** Os repositórios marcados de cada projeto novo, pelo nome. Um projeto que não está aqui usa todos. */
+  repositories?: Record<string, string[]>;
   /** Copilot e Microsoft 365: entrar com um código digitado no site, em vez de entrar pelo navegador. */
   deviceCode?: boolean;
   /** GitHub Copilot: qual conta (github.com, ghe.com ou EMU pelo login da Microsoft) e, com ghe.com, o endereço. */

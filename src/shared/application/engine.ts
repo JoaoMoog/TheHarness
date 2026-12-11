@@ -504,7 +504,14 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     savePipelineStages: promotion.savePipelineStages,
 
     async saveSystem(system) {
+      const before = snapshot.systems.find((candidate) => candidate.id === system.id);
       update(change.saveSystem(snapshot, system));
+      // Um repositório que passou a ser usado tem as pipelines dele procuradas já, sem esperar a próxima volta.
+      const added = system.repositoryIds.some((id) => !before?.repositoryIds.includes(id));
+      if (added && azureConnected()) {
+        pipelinesFoundAt = Date.now();
+        void promotion.findPipelines().catch(() => undefined);
+      }
     },
     async saveRepository(repository) {
       update(change.saveRepository(snapshot, repository));

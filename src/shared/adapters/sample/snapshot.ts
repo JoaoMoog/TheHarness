@@ -55,6 +55,9 @@ function laterToday(now: Date): string {
   return moment(now, 0, hour);
 }
 
+/** Repositórios do projeto Pagamentos MM que ninguém usa: o Portal deixa eles de fora. */
+const UNUSED_PORTAL = ['portal-documentos', 'portal-legado-asp', 'portal-poc-2019', 'portal-scripts-antigos'];
+
 function repository(
   now: Date,
   id: string,
@@ -913,6 +916,8 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
       repository(now, 'portal-conciliacao', 'Pagamentos MM', 'portal', 'main'),
       repository(now, 'approver-api', 'Approver', 'approver', 'master'),
       repository(now, 'approver-web', 'Approver', 'approver', 'master'),
+      // O projeto tem repositórios que ninguém usa mais: conhecidos, fora do sistema e nunca clonados.
+      ...UNUSED_PORTAL.map((id) => ({ ...repository(now, id, 'Pagamentos MM', 'portal', 'main'), localPath: '', localBranch: undefined, fetchedAt: undefined })),
     ],
     tasks: buildTasks(now),
     pending: buildPending(now),
@@ -1107,7 +1112,7 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
       {
         name: 'Pagamentos MM',
         boards: ['Pagamentos MM'],
-        repositories: ['portal-api', 'portal-web', 'portal-conciliacao', 'portal-documentos'],
+        repositories: ['portal-api', 'portal-web', 'portal-conciliacao', 'portal-documentos', ...UNUSED_PORTAL.filter((id) => id !== 'portal-documentos')],
         pipelines: ['portal-api', 'portal-web', 'portal-conciliacao', 'portal-rotina-noturna'],
       },
       {
@@ -1118,6 +1123,26 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
       },
       { name: 'Arquitetura de Referência', boards: [], repositories: ['modelos'], pipelines: [] },
       { name: 'Testes Internos', boards: ['Testes'], repositories: ['experimentos'], pipelines: ['experimentos'] },
+      // Um projeto antigo com muitos repositórios, quase todos esquecidos: ao conectar, a pessoa escolhe quais usar.
+      {
+        name: 'Plataforma Legada',
+        boards: ['Legado'],
+        repositories: [
+          'legado-api',
+          'legado-web',
+          'legado-batch',
+          'legado-relatorios',
+          'legado-poc-2019',
+          'legado-poc-2020',
+          'legado-scripts',
+          'legado-migracao-banco',
+          'legado-app-antigo',
+          'legado-testes-carga',
+          'legado-docs',
+          'legado-infra',
+        ],
+        pipelines: ['legado-api', 'legado-web'],
+      },
     ],
     problems: [],
     features: ALL_FEATURES,

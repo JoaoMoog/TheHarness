@@ -16,7 +16,10 @@ import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 import * as connected from '@shared/domain/connections/connected-state';
 
 const NOW = new Date(2026, 10, 25, 9, 30);
-const PROJECTS = buildSampleSnapshot(NOW).azureProjects;
+// Os quatro repositórios de sempre do Pagamentos MM; os esquecidos do exemplo ficam de fora destes testes.
+const PROJECTS = buildSampleSnapshot(NOW).azureProjects.map((project) =>
+  project.name === 'Pagamentos MM' ? { ...project, repositories: ['portal-api', 'portal-web', 'portal-conciliacao', 'portal-documentos'] } : project,
+);
 const until = async (check: () => boolean, ms = 2000): Promise<void> => {
   const giveUpAt = Date.now() + ms;
   while (!check()) {
@@ -184,8 +187,28 @@ describe('"Conectar"', () => {
     await app.actions.connect('azure');
     expect(app.get().connections.find((connection) => connection.id === 'azure')?.step).toMatchObject({
       kind: 'choose-projects',
-      projects: expect.arrayContaining([{ name: 'Pagamentos MM', chosen: true }]),
+      projects: expect.arrayContaining([expect.objectContaining({ name: 'Pagamentos MM', chosen: true })]),
     });
+  });
+
+  it('pergunta quais repositórios de cada projeto usar e deixa os outros de fora', async () => {
+    const app = host(fakes());
+    await app.actions.connect('azure', { org: 'empresa' });
+    const step = app.get().connections.find((connection) => connection.id === 'azure')?.step;
+    expect(step?.kind === 'choose-projects' && step.projects.find((project) => project.name === 'Pagamentos MM')?.repositories).toEqual([
+      'portal-api',
+      'portal-conciliacao',
+      'portal-documentos',
+      'portal-web',
+    ]);
+
+    await app.actions.connect('azure', { projects: ['Pagamentos MM'], repositories: { 'Pagamentos MM': ['portal-api', 'portal-web'] } });
+    const after = app.get();
+    const used = after.repositories.filter((repository) => after.systems[0]!.repositoryIds.includes(repository.id)).map((repository) => repository.name);
+    expect(used).toEqual(['portal-api', 'portal-web']);
+    // Os outros ficam conhecidos, para serem marcados depois em Sistemas, mas não são clonados.
+    expect(after.repositories.map((repository) => repository.name)).toEqual(expect.arrayContaining(['portal-conciliacao', 'portal-documentos']));
+    expect(await app.actions.cloneRepositories()).toEqual({ cloned: [], failed: [] });
   });
 
   it('clona os repositórios que faltam e já os liga ao sistema', async () => {

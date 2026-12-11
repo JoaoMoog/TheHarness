@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Snapshot } from '@shared/contracts/api';
 import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 import * as change from '@shared/domain/tasks/transitions';
+import { driftCandidates } from '@shared/domain/delivery/drift';
+import { waitingReviews } from '@shared/domain/review/review-requests';
 import type { ChangeContext } from '@shared/domain/tasks/transitions';
 
 const NOW = new Date(2026, 10, 25, 9, 30);
@@ -179,5 +181,26 @@ describe('ajustes', () => {
 
     const added = change.saveSystem(before, { ...portal!, id: 'novo', name: 'Novo' });
     expect(added.systems.map((system) => system.id)).toEqual(['portal', 'approver', 'novo']);
+  });
+
+  it('um repositório que deixa de ser usado sai das pipelines, da divergência e das revisões', () => {
+    const before = start();
+    const portal = before.systems.find((system) => system.id === 'portal')!;
+    expect(before.drift?.some((each) => each.repositoryId === 'portal-api')).toBe(true);
+    expect(driftCandidates(before).map((repository) => repository.id)).toContain('portal-api');
+
+    const after = change.saveSystem(before, { ...portal, repositoryIds: portal.repositoryIds.filter((id) => id !== 'portal-api' && id !== 'portal-web') });
+    expect(after.pipelines.some((pipeline) => pipeline.repositoryId === 'portal-api' || pipeline.repositoryId === 'portal-web')).toBe(false);
+    expect(after.systems.find((system) => system.id === 'portal')?.pipelineIds).toEqual(['portal-conciliacao']);
+    expect(after.drift?.some((each) => each.repositoryId === 'portal-api')).toBe(false);
+    expect(driftCandidates(after).map((repository) => repository.id)).not.toContain('portal-api');
+    // O pull request esperando revisão num repositório deixado de fora também some.
+    expect(waitingReviews(before, null).some((request) => request.repository === 'portal-web')).toBe(true);
+    expect(waitingReviews(after, null).some((request) => request.repository === 'portal-web')).toBe(false);
+    // O repositório continua conhecido: dá para marcar de novo depois.
+    expect(after.repositories.some((repository) => repository.id === 'portal-api')).toBe(true);
+    // Marcar de novo põe de volta no sistema; as pipelines voltam na próxima busca.
+    const back = change.saveSystem(after, { ...after.systems.find((system) => system.id === 'portal')!, repositoryIds: portal.repositoryIds });
+    expect(back.systems.find((system) => system.id === 'portal')?.repositoryIds).toEqual(portal.repositoryIds);
   });
 });
