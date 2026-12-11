@@ -1,17 +1,18 @@
-import { Brain, FolderGit2, FolderOpen, Pencil, Plus, RefreshCw, RotateCcw, Search, Sparkles, Trash2, Undo2 } from 'lucide-react';
+import { Brain, FolderGit2, FolderOpen, List, Network, Plus, RefreshCw, Search, Sparkles, Undo2 } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import type { BrainEvent, BrainNote, NoteKind, RepositoryDef, RepoStudy, SystemDef } from '@shared/domain/model';
+import type { BrainEvent, BrainNote, NoteKind, RepositoryDef, SystemDef } from '@shared/domain/model';
 import { timeAgo } from '@shared/presentation/format/dates';
 import { meaningfulWords } from '@shared/domain/brain/brain';
 import { noteLabel } from '@shared/domain/brain/brain-search';
-import { taskRoute } from '@shared/contracts/routes';
 import { canUndo } from '@shared/domain/brain/brain-state';
 import { studyNotes } from '@shared/domain/brain/study';
-import { Button, CancelButton, Disclosure, EmptyNote, Field, Modal, Panel, Pill, ScreenHeader, Select, Tag, TextArea, TextInput, closeDialogThen } from '@/components/kit';
+import { Button, CancelButton, Disclosure, EmptyNote, Field, Modal, Panel, ScreenHeader, Select, Tag, TextArea, TextInput, closeDialogThen } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
+import { BrainMapView } from '@/components/brain-map/map-view';
+import { NoteBody, shortOf, studyLine } from '@/components/brain-map/details';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ListSearch, Pager } from '@/components/pager';
 import { matches, pageOf } from '@shared/kernel/page';
@@ -26,7 +27,6 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
  */
 
 const KINDS: readonly NoteKind[] = ['where', 'how-it-works', 'how-to', 'careful', 'who', 'preference'];
-const shortOf = (text: string): string => (text.length > 60 ? `${text.slice(0, 57)}…` : text);
 
 /** O título de um painel, com uma linha embaixo dizendo para que ele serve. */
 function Heading({ id, title, intro }: { id: string; title: string; intro: string }): ReactNode {
@@ -43,87 +43,14 @@ function Heading({ id, title, intro }: { id: string; title: string; intro: strin
 /* -------------------------------------------------------------- uma nota */
 
 function NoteItem({ note }: { note: BrainNote }): ReactNode {
-  const { api, snapshot, now, open, notify } = useApp();
-  const system = snapshot.systems.find((candidate) => candidate.id === note.systemId);
-  const repositories = snapshot.repositories.filter((repository) => note.repositoryIds.includes(repository.id));
-  const task = note.source.taskId ? snapshot.tasks.find((candidate) => candidate.id === note.source.taskId) : undefined;
-  const short = shortOf(note.text);
-  const resting = note.status === 'archived' || note.status === 'replaced';
-
-  async function remove(): Promise<void> {
-    await api.removeNote(note.id);
-    notify(t.brain.removed);
-  }
-
-  async function restore(): Promise<void> {
-    await api.restoreNote(note.id);
-    notify(t.brain.restoredNote);
-  }
-
   return (
     <li className="flex flex-col gap-2 px-5 py-4">
-      <p className="whitespace-pre-line">{note.text}</p>
-      {note.source.said ? <p className="text-sm text-muted-foreground">{t.brain.said(note.source.said)}</p> : null}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-caption text-muted-foreground">
-        <Tag>{t.brain.kinds[note.kind]}</Tag>
-        <Tag>{system?.name ?? t.brain.everySystem}</Tag>
-        {repositories.map((repository) => (
-          <Tag key={repository.id}>{repository.name}</Tag>
-        ))}
-        {note.paths.map((path) => (
-          <code key={path} className="font-mono text-[0.75rem]">
-            {path}
-          </code>
-        ))}
-        {note.status === 'review' ? <Pill tone="warn">{t.brain.waiting}</Pill> : null}
-        {note.status === 'archived' ? <Pill tone="neutral">{t.brain.archived}</Pill> : null}
-        {note.status === 'replaced' ? <Pill tone="neutral">{t.brain.replaced}</Pill> : null}
-        {note.trust === 'low' ? <Pill tone="warn">{t.brain.trust.low}</Pill> : <span>{t.brain.trust[note.trust]}</span>}
-      </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-caption text-muted-foreground">
-        <span>{noteLabel(note)}</span>
-        {task ? (
-          <a href={hrefFor(taskRoute(task))} className="underline-offset-2 hover:text-foreground hover:underline">
-            {t.brain.fromTask(task.title)}
-          </a>
-        ) : null}
-        <span>{t.brain.uses(note.uses)}</span>
-        <span>{note.checkedAt ? t.brain.checked(timeAgo(note.checkedAt, now)) : timeAgo(note.updatedAt, now)}</span>
-        <span className="ml-auto flex gap-1">
-          {resting ? (
-            <Button size="sm" variant="ghost" aria-label={t.brain.restoreNamed(short)} icon={<RotateCcw aria-hidden className="size-4" />} onClick={() => void restore()}>
-              {t.brain.restore}
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-label={`${t.common.edit}: ${short}`}
-              icon={<Pencil aria-hidden className="size-4" />}
-              onClick={() => open({ kind: 'teach', noteId: note.id })}
-            >
-              {t.common.edit}
-            </Button>
-          )}
-          <Button size="sm" variant="ghost" aria-label={t.brain.removeNamed(short)} icon={<Trash2 aria-hidden className="size-4" />} onClick={() => void remove()}>
-            {t.brain.remove}
-          </Button>
-        </span>
-      </div>
+      <NoteBody note={note} />
     </li>
   );
 }
 
 /* ------------------------------------------- o que ele leu dos projetos */
-
-/** Em que pé está a leitura de um repositório, numa linha. */
-function studyLine(study: RepoStudy | undefined, repository: RepositoryDef, notes: number, now: Date): string {
-  if (!repository.localPath || study?.state === 'not-cloned') return t.brain.study.notCloned;
-  if (!study) return t.brain.study.waiting;
-  if (study.state === 'reading') return t.brain.study.reading;
-  if (study.state === 'failed') return t.brain.study.failed;
-  return t.brain.study.done(study.at ? timeAgo(study.at, now) : '', notes);
-}
 
 /** Uma linha do painel: um repositório, ou o sistema que ainda não tem nenhum. */
 type StudyLine = { system: SystemDef; repository?: RepositoryDef };
@@ -322,7 +249,7 @@ function ReviewPanel(): ReactNode {
 const wordsOf = (event: BrainEvent): string | undefined => event.after?.text ?? event.before?.text ?? event.text;
 
 /** O que os agentes fizeram sozinhos nesta semana, cada coisa com Desfazer; o que deixaram de fora, recolhido. */
-function LearnedPanel(): ReactNode {
+function LearnedPanel({ first = 5 }: { first?: number }): ReactNode {
   const { api, snapshot, now, notify } = useApp();
   const titleId = useId();
   const [all, setAll] = useState(false);
@@ -330,7 +257,7 @@ function LearnedPanel(): ReactNode {
   const byAgents = log.filter((event) => event.by !== 'person' && event.action !== 'discarded' && event.action !== 'undone');
   const left = log.filter((event) => event.action === 'discarded');
   if (byAgents.length === 0 && left.length === 0) return null;
-  const shown = all ? byAgents : byAgents.slice(0, 5);
+  const shown = all ? byAgents : byAgents.slice(0, first);
 
   async function undo(event: BrainEvent): Promise<void> {
     await api.undoBrainEvent(event.id);
@@ -483,20 +410,32 @@ function NotesPanel(): ReactNode {
   );
 }
 
+type BrainView = 'map' | 'list';
+
 export function BrainScreen(): ReactNode {
   const { api, open } = useApp();
+  // O mapa é a visão principal; a lista (com tudo por extenso) fica a um clique.
+  const [view, setView] = useState<BrainView>('map');
 
   return (
     <>
       <ScreenHeader
         title={t.brain.title}
-        intro={
-          <>
-            {t.brain.intro} {t.brain.keptHere}
-          </>
-        }
+        intro={t.brain.map.introShort}
         actions={
           <>
+            <Tabs value={view} onValueChange={(value) => setView(value as BrainView)}>
+              <TabsList aria-label={t.brain.map.views}>
+                <TabsTrigger value="map">
+                  <Network aria-hidden className="size-4" />
+                  {t.brain.map.asMap}
+                </TabsTrigger>
+                <TabsTrigger value="list">
+                  <List aria-hidden className="size-4" />
+                  {t.brain.map.asList}
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
             {api.openBrainFolder ? (
               <Button icon={<FolderOpen aria-hidden className="size-4" />} onClick={() => void api.openBrainFolder?.()}>
                 {t.brain.openFolder}
@@ -508,10 +447,23 @@ export function BrainScreen(): ReactNode {
           </>
         }
       />
-      <StudyPanel />
-      <ReviewPanel />
-      <LearnedPanel />
-      <NotesPanel />
+      {view === 'map' ? (
+        <BrainMapView
+          aside={
+            <>
+              <ReviewPanel />
+              <LearnedPanel first={3} />
+            </>
+          }
+        />
+      ) : (
+        <>
+          <StudyPanel />
+          <ReviewPanel />
+          <LearnedPanel />
+          <NotesPanel />
+        </>
+      )}
     </>
   );
 }
