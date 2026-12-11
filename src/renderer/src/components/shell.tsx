@@ -67,11 +67,13 @@ function Brand(): ReactNode {
   return (
     <span className="inline-flex items-center gap-2.5">
       <svg aria-hidden viewBox="0 0 64 64" className="size-6">
-        <rect width="64" height="64" rx="15" className="fill-foreground" />
-        <path d="M10 22 Q 32 6 54 16" fill="none" strokeOpacity="0.45" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="0.1 5.5" className="stroke-background" />
-        <path d="M14 50 V26 L31 42 L48 26 V50" fill="none" strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" className="stroke-background" />
+        {/* Preto nos dois temas, como o ícone do app; a borda clara fina o separa do fundo escuro. */}
+        <rect width="64" height="64" rx="15" fill="#111113" />
+        <rect x="1.25" y="1.25" width="61.5" height="61.5" rx="13.75" fill="none" stroke="#FFFFFF" strokeOpacity="0.28" strokeWidth="2.5" />
+        <path d="M10 22 Q 32 6 54 16" fill="none" stroke="#FFFFFF" strokeOpacity="0.45" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="0.1 5.5" />
+        <path d="M14 50 V26 L31 42 L48 26 V50" fill="none" stroke="#FFFFFF" strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" />
         <path d="M42 18 L55 10" stroke="#FFC857" strokeWidth="3.6" strokeLinecap="round" />
-        <circle cx="31" cy="42" r="4.4" fill="#FFC857" strokeWidth="2.2" className="stroke-foreground" />
+        <circle cx="31" cy="42" r="4.4" fill="#FFC857" stroke="#111113" strokeWidth="2.2" />
       </svg>
       <span className="font-heading text-base leading-none font-semibold tracking-[-0.02em] text-foreground">{t.appName}</span>
     </span>
