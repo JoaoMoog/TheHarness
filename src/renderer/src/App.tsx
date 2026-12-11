@@ -7,6 +7,8 @@ import type { Route } from '@shared/contracts/routes';
 import { Shell } from '@/components/shell';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Overlays } from '@/dialogs';
+import { Tour } from '@/components/tour';
+import { startTourIfFirstTime } from '@/lib/tour';
 import { AppProvider, useApp } from '@/lib/app';
 import { navigate, useRoute } from '@/lib/router';
 import { AgentsScreen } from '@/screens/agents';
@@ -57,6 +59,11 @@ function Root(): ReactNode {
   useEffect(() => {
     if (!available) navigate(HOME);
   }, [available]);
+  // Na primeira vez que a pessoa abre o app, um passeio pela Sala de controle mostra o que é cada coisa.
+  const atRoom = route.screen === 'control';
+  useEffect(() => {
+    if (atRoom) startTourIfFirstTime();
+  }, [atRoom]);
 
   // No app de computador, o que acabou de ser pego da tela aparece onde dá para conferir.
   return (
@@ -65,6 +72,7 @@ function Root(): ReactNode {
         <Screen route={route} />
       </Shell>
       <Overlays />
+      <Tour />
     </>
   );
 }

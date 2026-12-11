@@ -1,4 +1,4 @@
-import { Minus, Monitor, Moon, Plus, Sun } from 'lucide-react';
+import { CircleHelp, Minus, Monitor, Moon, Plus, Sun } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { LocalAiChoice, LocalAiModel, LocalAiPurpose, Settings } from '@shared/domain/model';
@@ -13,6 +13,7 @@ import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useApp } from '@/lib/app';
 import { useThemeChoice } from '@/lib/theme';
+import { replayTour } from '@/lib/tour';
 import { VariablesPanel } from './variables';
 import { ReleaseRulesPanel } from './release-rules';
 import type { ThemeChoice } from '@/lib/theme';
@@ -576,6 +577,12 @@ function GeneralSettings(): ReactNode {
       <Panel className="max-w-3xl divide-y divide-border">
         <Row title={t.settings.appearance} hint={t.settings.themeHint}>
           <Segmented label={t.settings.appearance} value={theme} options={THEMES} onChange={setTheme} />
+        </Row>
+
+        <Row title={t.tour.again} hint={t.tour.againHint}>
+          <Button icon={<CircleHelp aria-hidden className="size-4" />} onClick={replayTour}>
+            {t.tour.replay}
+          </Button>
         </Row>
 
         <Row title={t.settings.capture} hint={t.settings.captureHint}>

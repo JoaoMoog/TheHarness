@@ -36,6 +36,7 @@ import type { AiProviderId } from '../domain/connections/model';
 import type { RiskLevel, SensitiveKind } from '../domain/delivery/risk';
 import { autopilotTexts } from './textos-autopilot';
 import { controlTexts } from './textos-control';
+import { tourTexts } from './textos-tour';
 import { teamTexts } from './textos-team';
 import { flowTexts } from './textos-flows';
 import { modelTexts } from './textos-models';
@@ -63,6 +64,8 @@ export const t = {
   autopilot: autopilotTexts,
   /** A Sala de controle (`textos-control.ts`). */
   control: controlTexts,
+  /** O passeio da primeira vez (`textos-tour.ts`). */
+  tour: tourTexts,
   team: teamTexts,
   /** Os fluxos de agentes e o jeito de cada agente (`textos-flows.ts`). */
   flows: flowTexts,

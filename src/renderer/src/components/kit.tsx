@@ -133,6 +133,8 @@ export function Panel({
   children: ReactNode;
   className?: string;
   'aria-labelledby'?: string;
+  /** A parte da tela que o passeio da primeira vez aponta (`domain/tour`). */
+  'data-tour'?: string;
 }): ReactNode {
   return (
     <Card asChild className={className}>
