@@ -342,7 +342,8 @@ interface ModalProps {
   children: ReactNode;
   /** Botões embaixo; o principal vai por último. */
   footer?: ReactNode;
-  width?: 'md' | 'lg';
+  /** `xl` é para listas grandes, como a árvore de Minhas tarefas: mais larga e quase da altura da janela. */
+  width?: 'md' | 'lg' | 'xl';
   /**
    * `command` é a busca rápida: no alto da tela, o título só para leitores de
    * tela, e o conteúdo de ponta a ponta.
@@ -420,8 +421,8 @@ export function Modal({ title, onClose, children, footer, width = 'md', variant 
         ref={keep}
         aria-describedby={undefined}
         showCloseButton={variant === 'default'}
-        className={variant === 'command' ? 'top-[max(1rem,14vh)] translate-y-0' : undefined}
-        style={{ width: `min(100% - 2rem, ${width === 'lg' ? '44rem' : '34rem'})` }}
+        className={variant === 'command' ? 'top-[max(1rem,14vh)] translate-y-0' : width === 'xl' ? 'max-h-[calc(100%-2rem)]' : undefined}
+        style={{ width: `min(100% - 2rem, ${width === 'xl' ? '64rem' : width === 'lg' ? '44rem' : '34rem'})` }}
         onOpenAutoFocus={(event) => {
           const first = content.current?.querySelector<HTMLElement>('[data-autofocus]');
           if (!first) return;

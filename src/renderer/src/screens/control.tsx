@@ -2,8 +2,11 @@ import {
   ArrowUpFromLine,
   Bot,
   CalendarClock,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   CircleCheck,
   ClipboardCheck,
   Code2,
@@ -11,6 +14,7 @@ import {
   ListTree,
   LoaderCircle,
   Lock,
+  Maximize2,
   MessageSquare,
   NotebookPen,
   Play,
@@ -23,7 +27,7 @@ import {
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { CardAncestor, InboxItem, Task } from '@shared/domain/model';
-import { isUnder, leavesOf, pathOf, taskTree } from '@shared/domain/tasks/card-tree';
+import { groupKeys, isUnder, leavesOf, pathOf, taskTree, visibleRows } from '@shared/domain/tasks/card-tree';
 import type { TreeRow } from '@shared/domain/tasks/card-tree';
 import { ENVIRONMENT_ORDER } from '@shared/domain/model';
 import {
@@ -45,7 +49,7 @@ import { dollarsOf } from '@shared/domain/tasks/cost';
 import { clock, dayAndTime, dayLabel, dueInfo, longDate, shortDate, shortWeekday, timeAgo } from '@shared/presentation/format/dates';
 import { taskRoute } from '@shared/contracts/routes';
 import { RecognizedNote, useCapture } from '@/components/capture';
-import { Button, Code, Panel, Segmented, cx } from '@/components/kit';
+import { Button, Code, Modal, Panel, Segmented, cx, useDismiss } from '@/components/kit';
 import { Kbd } from '@/components/ui/kbd';
 import { ListSearch, Pager } from '@/components/pager';
 import { pageOf } from '@shared/kernel/page';
@@ -53,6 +57,8 @@ import { ConcludeButton, useNow } from '@/components/now';
 import { FromTeams, TaskKind } from '@/components/task-kind';
 import { CardTypeBadge } from '@/components/card-tree';
 import { useApp, useStartTask } from '@/lib/app';
+import { useCollapsed } from '@/lib/collapsed';
+import type { Collapsed } from '@/lib/collapsed';
 import { NoticeBanner, TeamPanel } from '@/components/team';
 import { hrefFor, navigate } from '@/lib/router';
 import { t } from '@/textos';
@@ -118,13 +124,18 @@ const LANE_BLOCK: Record<LaneId, string> = {
 };
 
 /** Um título de seção da Sala: em letras pequenas, com uma nota à direita. */
-function RoomHeader({ id, title, hint }: { id: string; title: string; hint?: ReactNode }): ReactNode {
+function RoomHeader({ id, title, hint, action }: { id: string; title: string; hint?: ReactNode; action?: ReactNode }): ReactNode {
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-3.5 pb-2">
       <h2 id={id} className="text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
         {title}
       </h2>
-      {hint ? <span className="text-xs font-medium text-muted-foreground">{hint}</span> : null}
+      {hint || action ? (
+        <span className="flex items-center gap-2">
+          {hint ? <span className="text-xs font-medium text-muted-foreground">{hint}</span> : null}
+          {action}
+        </span>
+      ) : null}
     </header>
   );
 }
@@ -472,17 +483,40 @@ function nextDetail(task: Task, now: Date): string {
 const rawPath = (path: readonly CardAncestor[]): string => path.map((each) => `${each.type} ${each.title}`).join(' › ');
 
 /** O recuo de cada nível da árvore: o bastante para ver quem está dentro de quem, sem empurrar o título para fora. */
-const indentOf = (depth: number): { paddingLeft: string } => ({ paddingLeft: `${1 + depth * 0.875}rem` });
+const indentOf = (depth: number, toggles = false): { paddingLeft: string } => ({ paddingLeft: `${(toggles ? 0.5 : 1) + depth * (toggles ? 1.25 : 0.875)}rem` });
 
 /** As guias da árvore à esquerda da linha: uma por nível acima dela. */
-function TreeGuides({ depth }: { depth: number }): ReactNode {
+function TreeGuides({ depth, toggles = false }: { depth: number; toggles?: boolean }): ReactNode {
   if (depth === 0) return null;
   return (
     <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0">
       {Array.from({ length: depth }, (_, level) => (
-        <span key={level} className="absolute inset-y-0 w-px bg-border" style={{ left: `${1.25 + level * 0.875}rem` }} />
+        // Com a setinha, a guia desce do meio da setinha do nível de cima.
+        <span key={level} className="absolute inset-y-0 w-px bg-border" style={{ left: toggles ? `${1.25 + level * 1.25}rem` : `${1.25 + level * 0.875}rem` }} />
       ))}
     </span>
+  );
+}
+
+/**
+ * A setinha de recolher e expandir uma linha com algo dentro. Uma linha sem
+ * nada dentro ganha o mesmo espaço vazio, para os títulos ficarem alinhados.
+ */
+function TreeToggle({ rowKey, title, inside, collapsed }: { rowKey: string; title: string; inside: number; collapsed?: Collapsed }): ReactNode {
+  if (!collapsed) return null;
+  if (inside === 0) return <span aria-hidden className="size-6 shrink-0" />;
+  const closed = collapsed.keys.has(rowKey);
+  return (
+    <button
+      type="button"
+      aria-expanded={!closed}
+      aria-label={closed ? c.tasks.tree.expand(title) : c.tasks.tree.collapse(title)}
+      title={closed ? c.tasks.tree.expand(title) : c.tasks.tree.collapse(title)}
+      onClick={() => collapsed.toggle(rowKey)}
+      className="grid size-6 shrink-0 cursor-pointer place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+    >
+      <ChevronDown aria-hidden className={cx('size-4 transition-transform', closed && '-rotate-90')} />
+    </button>
   );
 }
 
@@ -497,12 +531,13 @@ function Skipped({ skipped }: { skipped: readonly CardAncestor[] }): ReactNode {
 }
 
 /** Um card de cima que não é da pessoa (a Iniciativa, uma Feature com várias tarefas dela): só agrupa. */
-function TreeCardRow({ row, systemName }: { row: TreeRow<Task>; systemName?: string }): ReactNode {
+function TreeCardRow({ row, systemName, collapsed }: { row: TreeRow<Task>; systemName?: string; collapsed?: Collapsed }): ReactNode {
   const { open } = useApp();
   const card = row.card!;
   return (
-    <li className="relative flex items-center gap-2 py-2 pr-4" style={indentOf(row.depth)} aria-label={`${card.type} ${card.title}, ${c.tasks.tree.inside(row.inside)}`}>
-      <TreeGuides depth={row.depth} />
+    <li className="relative flex items-center gap-2 py-2 pr-4" style={indentOf(row.depth, collapsed !== undefined)} aria-label={`${card.type} ${card.title}, ${c.tasks.tree.inside(row.inside)}`}>
+      <TreeGuides depth={row.depth} toggles={collapsed !== undefined} />
+      <TreeToggle rowKey={row.key} title={card.title} inside={row.inside} collapsed={collapsed} />
       <ListTree aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1">
         <Skipped skipped={row.skipped} />
@@ -522,7 +557,21 @@ function TreeCardRow({ row, systemName }: { row: TreeRow<Task>; systemName?: str
   );
 }
 
-function TaskRow({ task, depth = 0, inside = 0, skipped = [] }: { task: Task; depth?: number; inside?: number; skipped?: readonly CardAncestor[] }): ReactNode {
+function TaskRow({
+  task,
+  depth = 0,
+  inside = 0,
+  skipped = [],
+  rowKey,
+  collapsed,
+}: {
+  task: Task;
+  depth?: number;
+  inside?: number;
+  skipped?: readonly CardAncestor[];
+  rowKey?: string;
+  collapsed?: Collapsed;
+}): ReactNode {
   const { api, open, now, snapshot } = useApp();
   const start = useStartTask();
   const n = c.tasks.next;
@@ -544,8 +593,9 @@ function TaskRow({ task, depth = 0, inside = 0, skipped = [] }: { task: Task; de
           ? { label: n.schedule, run: () => open({ kind: 'schedule-release', taskIds: [task.id] }) }
           : { label: n.open, run: () => navigate(taskRoute(task)) };
   return (
-    <li className="relative flex items-center gap-3 py-2.5 pr-4" style={indentOf(depth)}>
-      <TreeGuides depth={depth} />
+    <li className="relative flex items-center gap-3 py-2.5 pr-4" style={indentOf(depth, collapsed !== undefined)}>
+      <TreeGuides depth={depth} toggles={collapsed !== undefined} />
+      <TreeToggle rowKey={rowKey ?? task.id} title={task.title} inside={inside} collapsed={collapsed} />
       <span aria-hidden className={cx('size-2 shrink-0 rounded-full', days !== undefined && days <= 1 ? 'bg-destructive' : task.stage === 'doing' ? 'bg-kind-card' : 'bg-border-strong')} />
       <span className="min-w-0 flex-1">
         <Skipped skipped={skipped} />
@@ -608,12 +658,13 @@ function LooseRequest({ item }: { item: InboxItem }): ReactNode {
 type EffortFilter = 'all' | 'quick' | 'long';
 const EFFORT_FILTERS: readonly EffortFilter[] = ['all', 'quick', 'long'];
 
-function MyTasks(): ReactNode {
-  const { snapshot, systemId, api } = useApp();
+/**
+ * A árvore de "Minhas tarefas" e os pedidos soltos, do jeito que estão agora:
+ * o filtro de tamanho e a tarefa atual de fora (ela já aparece em cima).
+ */
+function useMyTaskTree(effort: EffortFilter): { rows: TreeRow<Task>[]; loose: InboxItem[] } {
+  const { snapshot, systemId } = useApp();
   const { task } = useNow();
-  const id = useId();
-  const [effort, setEffort] = useState<EffortFilter>('all');
-  const fits = (said: Task['effort']): boolean => effort === 'all' || said === effort;
   // A árvore usa todas as tarefas abertas, até os cards que só agrupam outros: eles viram o cabeçalho dos filhos.
   const rows = useMemo(
     () =>
@@ -623,19 +674,102 @@ function MyTasks(): ReactNode {
       ),
     [snapshot.tasks, systemId, task?.id, effort],
   );
+  const loose = snapshot.inbox
+    .filter((item) => item.auto?.step !== 'organizing' && (systemId === null || item.systemId === undefined || item.systemId === systemId))
+    .filter((item) => effort === 'all' || item.suggestion?.effort === effort);
+  return { rows, loose };
+}
+
+function EffortFilterButtons({ value, onChange }: { value: EffortFilter; onChange: (value: EffortFilter) => void }): ReactNode {
+  const { snapshot } = useApp();
+  // O filtro só aparece quando a IA já deu tamanho a alguma coisa.
+  const sized = snapshot.tasks.some((each) => each.effort) || snapshot.inbox.some((item) => item.suggestion?.effort);
+  if (!sized) return null;
+  return (
+    <div role="group" aria-label={t.teamsKind.filterLabel} className="flex gap-1">
+      {EFFORT_FILTERS.map((option) => (
+        <button
+          key={option}
+          type="button"
+          aria-pressed={value === option}
+          onClick={() => onChange(option)}
+          className={cx(
+            'rounded-md border px-2 py-0.5 text-caption',
+            value === option ? 'border-primary bg-accent text-foreground' : 'border-border text-muted-foreground hover:border-border-strong',
+          )}
+        >
+          {t.teamsKind.filter[option]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** "Expandir tudo" e "Recolher tudo": um botão só, que faz o que ainda dá para fazer. */
+function ExpandAllButton({ rows, collapsed }: { rows: readonly TreeRow<Task>[]; collapsed: Collapsed }): ReactNode {
+  const groups = groupKeys(rows);
+  if (groups.length === 0) return null;
+  const anyOpen = groups.some((key) => !collapsed.keys.has(key));
+  return (
+    <button
+      type="button"
+      onClick={() => collapsed.setAll(groups, anyOpen)}
+      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-caption text-muted-foreground hover:bg-muted hover:text-foreground"
+    >
+      {anyOpen ? <ChevronsDownUp aria-hidden className="size-3.5" /> : <ChevronsUpDown aria-hidden className="size-3.5" />}
+      {anyOpen ? c.tasks.tree.collapseAll : c.tasks.tree.expandAll}
+    </button>
+  );
+}
+
+/** As linhas da árvore (o que estiver recolhido some) e os pedidos soltos, numa lista só. */
+function TaskTreeList({ rows, loose, collapsed, className }: { rows: readonly TreeRow<Task>[]; loose: readonly InboxItem[]; collapsed: Collapsed; className?: string }): ReactNode {
+  const { snapshot } = useApp();
+  const systemName = (id: string | undefined): string | undefined => snapshot.systems.find((each) => each.id === id)?.name;
+  if (rows.length === 0 && loose.length === 0) return <p className={cx('px-4 py-3 text-sm text-muted-foreground', className)}>{c.tasks.noOthers}</p>;
+  return (
+    <ul aria-label={c.tasks.others} className={cx('divide-y divide-border', className)}>
+      {visibleRows(rows, collapsed.keys).map((row) =>
+        row.task ? (
+          <TaskRow key={row.key} task={row.task} depth={row.depth} inside={row.inside} skipped={row.skipped} rowKey={row.key} collapsed={collapsed} />
+        ) : (
+          <TreeCardRow
+            key={row.key}
+            row={row}
+            collapsed={collapsed}
+            systemName={systemName(rows.find((other) => other.task && isUnder(other.task, row.card!.id))?.task?.systemId)}
+          />
+        ),
+      )}
+      {loose.map((item) => (
+        <LooseRequest key={item.id} item={item} />
+      ))}
+    </ul>
+  );
+}
+
+function MyTasks(): ReactNode {
+  const { snapshot, api, open } = useApp();
+  const { task } = useNow();
+  const id = useId();
+  const [effort, setEffort] = useState<EffortFilter>('all');
+  const collapsed = useCollapsed();
+  const { rows, loose } = useMyTaskTree(effort);
   // O que dá para fazer agora, sem esperar nada dentro: a primeira ponta que não tem filho aberto.
   const others = leavesOf(rows);
   const first = others.find((each) => !each.card?.openChildren) ?? others[0];
-  const systemName = (id: string | undefined): string | undefined => snapshot.systems.find((each) => each.id === id)?.name;
-  const loose = snapshot.inbox
-    .filter((item) => item.auto?.step !== 'organizing' && (systemId === null || item.systemId === undefined || item.systemId === systemId))
-    .filter((item) => fits(item.suggestion?.effort))
-    .slice(0, 4);
-  // O filtro só aparece quando a IA já deu tamanho a alguma coisa.
-  const sized = snapshot.tasks.some((each) => each.effort) || snapshot.inbox.some((item) => item.suggestion?.effort);
   return (
     <Panel aria-labelledby={id} className="gap-0 py-0">
-      <RoomHeader id={id} title={c.tasks.title} hint={snapshot.settings.automatic ? c.tasks.organized : undefined} />
+      <RoomHeader
+        id={id}
+        title={c.tasks.title}
+        hint={snapshot.settings.automatic ? c.tasks.organized : undefined}
+        action={
+          <Button size="sm" variant="ghost" icon={<Maximize2 aria-hidden className="size-3.5" />} title={c.tasks.expandHint} onClick={() => open({ kind: 'my-tasks' })}>
+            {c.tasks.expand}
+          </Button>
+        }
+      />
       <div className="flex flex-col gap-3 px-4 pb-3">
         <QuickNote />
         {task ? (
@@ -651,42 +785,57 @@ function MyTasks(): ReactNode {
             ) : null}
           </div>
         )}
-        {sized ? (
-          <div role="group" aria-label={t.teamsKind.filterLabel} className="flex gap-1">
-            {EFFORT_FILTERS.map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={effort === option}
-                onClick={() => setEffort(option)}
-                className={cx(
-                  'rounded-md border px-2 py-0.5 text-caption',
-                  effort === option ? 'border-primary bg-accent text-foreground' : 'border-border text-muted-foreground hover:border-border-strong',
-                )}
-              >
-                {t.teamsKind.filter[option]}
-              </button>
-            ))}
-          </div>
-        ) : null}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <EffortFilterButtons value={effort} onChange={setEffort} />
+          <ExpandAllButton rows={rows} collapsed={collapsed} />
+        </div>
       </div>
-      {others.length === 0 && loose.length === 0 ? (
-        <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground">{c.tasks.noOthers}</p>
-      ) : (
-        <ul aria-label={c.tasks.others} className="max-h-[26rem] divide-y divide-border overflow-y-auto border-t border-border">
-          {rows.map((row) =>
-            row.task ? (
-              <TaskRow key={row.key} task={row.task} depth={row.depth} inside={row.inside} skipped={row.skipped} />
-            ) : (
-              <TreeCardRow key={row.key} row={row} systemName={systemName(rows.find((other) => other.task && isUnder(other.task, row.card!.id))?.task?.systemId)} />
-            ),
-          )}
-          {loose.map((item) => (
-            <LooseRequest key={item.id} item={item} />
-          ))}
-        </ul>
-      )}
+      <TaskTreeList rows={rows} loose={loose.slice(0, 4)} collapsed={collapsed} className="max-h-[26rem] overflow-y-auto border-t border-border" />
     </Panel>
+  );
+}
+
+/** Abrir uma tarefa de dentro da janela leva para a tela dela: a janela fecha junto. */
+function CloseOnNavigate(): null {
+  const dismiss = useDismiss();
+  useEffect(() => {
+    window.addEventListener('hashchange', dismiss);
+    return () => window.removeEventListener('hashchange', dismiss);
+  }, [dismiss]);
+  return null;
+}
+
+/**
+ * "Minhas tarefas" numa janela maior: a mesma árvore, com espaço para ver a
+ * Iniciativa, os Épicos e os filhos de uma vez. O que for recolhido aqui fica
+ * recolhido no painel da Sala também.
+ */
+export function MyTasksDialog(): ReactNode {
+  const { close } = useApp();
+  const { task } = useNow();
+  const [effort, setEffort] = useState<EffortFilter>('all');
+  const collapsed = useCollapsed();
+  const { rows, loose } = useMyTaskTree(effort);
+  return (
+    <Modal title={c.tasks.title} onClose={close} width="xl">
+      <CloseOnNavigate />
+      <div className="flex flex-col gap-3">
+        {task ? (
+          <p className="text-sm">
+            <span className="text-muted-foreground">{c.tasks.youAreIn} </span>
+            <a href={hrefFor(taskRoute(task))} className="font-medium hover:underline">
+              {task.cardId === undefined ? '' : `#${task.cardId} `}
+              {task.title}
+            </a>
+          </p>
+        ) : null}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <EffortFilterButtons value={effort} onChange={setEffort} />
+          <ExpandAllButton rows={rows} collapsed={collapsed} />
+        </div>
+        <TaskTreeList rows={rows} loose={loose} collapsed={collapsed} className="-mx-6 border-y border-border" />
+      </div>
+    </Modal>
   );
 }
 

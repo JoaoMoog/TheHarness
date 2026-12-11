@@ -41,7 +41,9 @@ export type Overlay =
   /** "Editar" um agente (ou o modelo padrão de todos): o que ele deve e não deve fazer. */
   | { kind: 'agent-guide'; agent: AgentId | 'base' }
   /** O estado de um card no Azure e os filhos dele: um card de cima, que não é tarefa da pessoa. */
-  | { kind: 'card-status'; cardId: number; title?: string };
+  | { kind: 'card-status'; cardId: number; title?: string }
+  /** "Minhas tarefas" numa janela maior, com a árvore inteira para expandir e recolher. */
+  | { kind: 'my-tasks' };
 
 export interface Toast {
   id: number;

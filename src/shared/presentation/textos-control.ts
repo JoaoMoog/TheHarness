@@ -78,7 +78,14 @@ export const controlTexts = {
     loose: 'Pedidos soltos',
     makeCard: 'Criar card',
     noOthers: 'Nada mais na sua fila.',
+    /** O botão que abre a árvore numa janela maior. */
+    expand: 'Ver maior',
+    expandHint: 'Abrir Minhas tarefas numa janela maior',
     tree: {
+      expand: (title: string) => `Expandir ${title}`,
+      collapse: (title: string) => `Recolher ${title}`,
+      expandAll: 'Expandir tudo',
+      collapseAll: 'Recolher tudo',
       /** Num card de cima (Iniciativa, Épico, Feature): quantas tarefas da pessoa estão lá dentro. */
       inside: (count: number) => plural(count, '1 tarefa sua dentro', `${count} tarefas suas dentro`),
       /** Num card da pessoa que ainda tem filhos abertos: não dá para fechar antes deles. */
