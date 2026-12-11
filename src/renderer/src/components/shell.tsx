@@ -15,6 +15,7 @@ import {
   Sparkles,
   Sun,
   Workflow,
+  Gauge,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -47,6 +48,7 @@ interface Place {
 }
 
 const WORK: Place[] = [
+  { section: 'control', label: t.control.nav, icon: Gauge },
   { section: 'overview', label: t.nav.overview, icon: LayoutDashboard },
   { section: 'promotions', label: t.nav.promotions, icon: ArrowUpFromLine },
   { section: 'environments', label: t.nav.environments, icon: Layers },
@@ -129,7 +131,7 @@ function Places({ route, onNavigate }: { route: Route; onNavigate?: () => void }
       place={place}
       active={place.section === current}
       onNavigate={onNavigate}
-      badge={place.section === 'overview' ? { count: requests + urgent, label: t.nav.homeCount(requests, urgent) } : undefined}
+      badge={place.section === 'control' ? { count: requests + urgent, label: t.nav.homeCount(requests, urgent) } : undefined}
     />
   );
 
@@ -180,7 +182,7 @@ function Tabs({ route }: { route: Route }): ReactNode {
       key={place.section}
       place={place}
       active={place.section === current}
-      badge={place.section === 'overview' ? { count: requests + urgent, label: t.nav.homeCount(requests, urgent) } : undefined}
+      badge={place.section === 'control' ? { count: requests + urgent, label: t.nav.homeCount(requests, urgent) } : undefined}
     />
   );
   return (
@@ -331,6 +333,7 @@ function ThemeToggle(): ReactNode {
 
 function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode {
   const ownTitleBar = hasOwnTitleBar();
+  const room = route.screen === 'control';
   const { snapshot, systemId, setSystemId, open } = useApp();
   const talk = useTalk();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -427,7 +430,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
       )}
 
       {isWide ? (
-        <a href={hrefFor({ screen: 'overview' })} className="inline-flex shrink-0" aria-label={t.appName}>
+        <a href={hrefFor({ screen: 'control' })} className="inline-flex shrink-0" aria-label={t.appName}>
           <Brand />
         </a>
       ) : null}
@@ -460,14 +463,15 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
         </>
       )}
 
-      <Tooltip label={t.topbar.search}>{search}</Tooltip>
+      {/* Na Sala de controle, a busca, o check-in e o anotar ficam na própria tela, com as outras ações. */}
+      {room ? null : <Tooltip label={t.topbar.search}>{search}</Tooltip>}
 
       {/* Na tela larga, a tarefa atual pode encolher para caber; na estreita, ela não está aqui e os botões mantêm o tamanho. */}
       <div className={cx('ml-auto flex items-center gap-2', isWide && 'min-w-0')}>
         {/* Numa tela estreita não há espaço: a Visão geral diz qual é a tarefa atual. */}
         {isWide ? <NowBar compact={false} /> : null}
-        {isWide ? talking : <Tooltip label={t.topbar.talk}>{talking}</Tooltip>}
-        {isWide ? capture : <Tooltip label={t.topbar.capture}>{capture}</Tooltip>}
+        {room ? null : isWide ? talking : <Tooltip label={t.topbar.talk}>{talking}</Tooltip>}
+        {room ? null : isWide ? capture : <Tooltip label={t.topbar.capture}>{capture}</Tooltip>}
         <ThemeToggle />
       </div>
       {/* No app de computador, a barra de cima é a da janela: minimizar, maximizar e fechar ficam no canto. */}
@@ -576,8 +580,9 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
     <div className="flex h-full flex-col">
       <TopBar route={route} isWide={isWide} />
       {isWide ? <Tabs route={route} /> : null}
-      <main data-screen-scroller className="gutter relative min-h-0 flex-1 overflow-y-auto pt-8 pb-16">
-        <div className="mx-auto flex max-w-[75rem] flex-col gap-6">
+      <main data-screen-scroller className={cx('gutter relative min-h-0 flex-1 overflow-y-auto pb-16', route.screen === 'control' ? 'pt-5' : 'pt-8')}>
+        {/* A Sala de controle usa a tela toda; as outras ficam numa coluna confortável de ler. */}
+        <div className={cx('mx-auto flex flex-col gap-6', route.screen === 'control' ? 'max-w-[120rem]' : 'max-w-[75rem]')}>
           <SampleNotice />
           <Problems />
           {children}

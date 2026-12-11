@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test.describe('"novidades" e "o card mudou"', () => {
   test('a Hoje abre com as novidades, a IA resume sozinha e diz por onde começar', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/#hoje');
     const news = page.getByRole('region', { name: 'Novidades' });
     await expect(news).toContainText('Desde');
     // Sem clicar em nada: o resumo da IA chega sozinho.
@@ -31,7 +31,7 @@ test.describe('"novidades" e "o card mudou"', () => {
   });
 
   test('no quadro, o card que mudou tem uma etiqueta', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/#hoje');
     const card = page.getByRole('article').filter({ has: page.getByRole('link', { name: 'Limite do PIX por horário', exact: true }) });
     await expect(card.getByText('Card mudou')).toBeVisible();
   });

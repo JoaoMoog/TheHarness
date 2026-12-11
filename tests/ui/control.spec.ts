@@ -1,0 +1,94 @@
+import { expect, test } from '@playwright/test';
+
+/** A Sala de controle: a tela inicial, com tudo numa tela só. */
+
+test.describe('a Sala de controle', () => {
+  test('é a tela inicial e mostra as ações, os números e cada parte da tela', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(String(error)));
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Sala de controle/ })).toHaveAttribute('aria-current', 'page');
+
+    const actions = page.getByRole('group', { name: 'Ações rápidas' });
+    for (const name of ['Anotar pedido', 'Check-in', 'Rodar pipeline', 'Subir para homolog', 'Agendar Subida']) await expect(actions.getByRole('button', { name })).toBeVisible();
+
+    const stats = page.getByRole('list', { name: 'Os números de agora' });
+    await expect(stats.getByRole('listitem')).toHaveCount(6);
+
+    for (const name of ['Minhas tarefas', 'Linha do tempo de hoje', 'Fluxo ao vivo', 'Saúde por repositório', 'Para aprovar · feito pela IA', 'Projetos', 'Check-in com o Maestro']) {
+      await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+    }
+    // A tarefa atual, com o "onde parei" e o campo para comentar no card.
+    await expect(page.getByText('Você está em', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Comentar no card')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('um número abre a lista dele numa janela por cima', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: /^Precisa de você:/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'Precisa de você' });
+    await expect(dialog.getByRole('listitem').first()).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(dialog).toBeHidden();
+  });
+
+  test('comentar no card manda o comentário e limpa o campo', async ({ page }) => {
+    await page.goto('/');
+    await page.getByLabel('Comentar no card').fill('Falta validar o limite noturno com a Marina.');
+    await page.getByRole('button', { name: 'Enviar' }).first().click();
+    await expect(page.getByRole('status')).toContainText(/Comentário enviado ao card|Anotado no histórico da tarefa/);
+    await expect(page.getByLabel('Comentar no card')).toHaveValue('');
+  });
+
+  test('agendar Subida: registra o de acordo, escolhe a hora e agenda', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('group', { name: 'Ações rápidas' }).getByRole('button', { name: 'Agendar Subida' }).click();
+    let dialog = page.getByRole('dialog', { name: 'Agendar Subida' });
+    await expect(dialog.getByText('O Maestro faz sozinho')).toBeVisible();
+    await expect(dialog.getByText('O que sobe · aprovado em homologação')).toBeVisible();
+
+    // Sem o de acordo, a tarefa não pode subir: o botão leva a registrar.
+    await dialog.getByRole('button', { name: 'Registrar de acordo' }).first().click();
+    const consent = page.getByRole('dialog', { name: 'De acordo para produção' });
+    await consent.getByLabel('Nome do cliente').fill('Marina Duarte');
+    await consent.getByLabel('Cole a conversa do Teams').fill('Marina: "pode subir, validei em homologação"');
+    await consent.getByRole('button', { name: 'Registrar' }).click();
+
+    await page.getByRole('group', { name: 'Ações rápidas' }).getByRole('button', { name: 'Agendar Subida' }).click();
+    dialog = page.getByRole('dialog', { name: 'Agendar Subida' });
+    const confirm = dialog.getByRole('button', { name: /^Agendar para / });
+    await expect(confirm).toBeEnabled();
+    await confirm.click();
+    await expect(page.getByRole('status')).toContainText('Subida agendada para');
+    // A próxima Subida aparece no número do alto.
+    await expect(page.getByRole('button', { name: /^Próxima Subida:/ })).not.toContainText('nenhuma marcada');
+  });
+
+  test('a busca recebe ordens: "sobe o #4467 amanhã 10h" abre o agendamento', async ({ page }) => {
+    await page.goto('/');
+    await page.keyboard.press('Control+k');
+    await page.getByPlaceholder(/Busque, ou mande/).fill('sobe o #4467 amanhã 10h');
+    await expect(page.getByRole('option', { name: /Agendar Subida de #4467, amanhã 10:00/ })).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog', { name: 'Agendar Subida' })).toBeVisible();
+  });
+
+  test('rodar pipeline começa escolhendo qual', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('group', { name: 'Ações rápidas' }).getByRole('button', { name: 'Rodar pipeline' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Rodar pipeline' });
+    await dialog.getByRole('button', { name: /^Rodar pipeline: / }).first().click();
+    await expect(page.getByRole('dialog').getByRole('heading').first()).toBeVisible();
+  });
+
+  test('tem o tema claro também, pelo botão do cabeçalho', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.getByRole('button', { name: 'Usar tema claro' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(background).toBe('rgb(250, 250, 250)');
+  });
+});

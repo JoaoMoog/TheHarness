@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { useApp } from '@/lib/app';
 import { PromoteDialog, RunDialog } from './delivery';
-import { ConsentDialog, ReleaseDialog, RescheduleReleaseDialog } from './release';
+import { ConsentDialog, ReleaseDialog, RescheduleReleaseDialog, ScheduleReleaseDialog } from './release';
+import { PeekDialog, PeekListDialog, PickPipelineDialog } from './control';
 import { AttachDialog, ImageDialog } from './pending';
 import { CaptureDialog } from './requests';
 import { SearchDialog } from './search';
@@ -39,5 +40,13 @@ export function Overlays(): ReactNode {
       return <PasteVariablesDialog />;
     case 'teach':
       return <TeachDialog key={overlay.noteId ?? 'new'} noteId={overlay.noteId} systemId={overlay.systemId} />;
+    case 'schedule-release':
+      return <ScheduleReleaseDialog taskIds={overlay.taskIds} scheduledFor={overlay.scheduledFor} />;
+    case 'pick-pipeline':
+      return <PickPipelineDialog />;
+    case 'peek':
+      return <PeekDialog key={JSON.stringify(overlay.target)} target={overlay.target} />;
+    case 'peek-list':
+      return <PeekListDialog list={overlay.list} />;
   }
 }

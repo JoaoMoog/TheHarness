@@ -45,7 +45,9 @@ describe('os lugares e os endereços deles', () => {
   });
 
   it('leva os endereços das telas antigas para Hoje', () => {
-    for (const old of ['#visao-geral', '#tarefas', '#caixa-de-entrada']) expect(parseHash(old)).toEqual(HOME);
+    for (const old of ['#visao-geral', '#tarefas', '#caixa-de-entrada']) expect(parseHash(old)).toEqual({ screen: 'overview' });
+    expect(parseHash('')).toEqual(HOME);
+    expect(HOME).toEqual({ screen: 'control' });
   });
 
   it('põe uma tarefa dentro de Hoje', () => {

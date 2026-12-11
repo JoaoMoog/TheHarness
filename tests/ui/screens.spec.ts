@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 const SCREENS = [
+  { hash: 'sala', title: 'Sala de controle' },
   { hash: 'hoje', title: 'Hoje' },
   { hash: 'tarefa-4521', title: 'Limite do PIX por horário' },
   { hash: 'subidas', title: 'Subidas' },
@@ -29,6 +30,10 @@ async function sidewaysOverflow(page: Page): Promise<number> {
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`todas as telas, tema ${scheme}`, () => {
     test.use({ colorScheme: scheme });
+    // "Do computador": aqui o tema vem do sistema emulado, e não do padrão escuro do app.
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem('harness-theme', 'system'));
+    });
 
     for (const screen of SCREENS) {
       test(`${screen.hash} abre sem problemas`, async ({ page }) => {
@@ -43,9 +48,9 @@ for (const scheme of ['light', 'dark'] as const) {
     }
 
     test('o fundo da página acompanha o tema', async ({ page }) => {
-      await page.goto('/');
+      await page.goto('/#hoje');
       const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-      expect(background).toBe(scheme === 'dark' ? 'rgb(10, 10, 10)' : 'rgb(250, 250, 250)');
+      expect(background).toBe(scheme === 'dark' ? 'rgb(11, 15, 23)' : 'rgb(250, 250, 250)');
     });
   });
 }
@@ -60,7 +65,7 @@ test.describe('andar pelo app', () => {
         value: () => ({ finished: never, ready: never, updateCallbackDone: never, skipTransition() {} }),
       });
     });
-    await page.goto('/');
+    await page.goto('/#hoje');
     await page.evaluate(() => {
       location.hash = '#hoje';
     });
@@ -68,7 +73,7 @@ test.describe('andar pelo app', () => {
   });
 
   test('o menu marca o lugar atual e move o foco para o novo título', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/#hoje');
     const nav = page.getByRole('navigation', { name: 'Lugares do app' });
     await expect(nav.getByRole('link', { name: 'Hoje' })).toHaveAttribute('aria-current', 'page');
 
@@ -81,7 +86,7 @@ test.describe('andar pelo app', () => {
   });
 
   test('uma tela nova abre no topo, não onde a anterior estava rolada', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/#hoje');
     await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
     const main = page.getByRole('main');
     await main.evaluate((element) => element.scrollTo({ top: 500 }));
@@ -100,11 +105,11 @@ test.describe('andar pelo app', () => {
 
   test('um endereço que não existe abre a primeira tela', async ({ page }) => {
     await page.goto('/#nao-existe');
-    await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
   });
 
   test('a busca acha uma tarefa sem acentos e a abre', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/#hoje');
     // O atalho é ligado assim que a primeira tela está na página.
     await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
     await page.keyboard.press('Control+k');
@@ -144,7 +149,7 @@ test.describe('numa tela estreita', () => {
       expect(await sidewaysOverflow(page), `sideways overflow on ${screen.hash}`).toBe(0);
     }
 
-    await page.goto('/');
+    await page.goto('/#hoje');
     const places = page.locator('#places');
     await expect(places).toBeHidden();
     // A região de navegação continua lá, com o botão Menu.

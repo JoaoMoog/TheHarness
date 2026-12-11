@@ -39,6 +39,7 @@ const LISTED_METHODS = [
   'rollbackRelease',
   'completeCard',
   'askCardAuthor',
+  'commentOnCard',
   'promote',
   'sendTestScript',
   'recordClientValidation',

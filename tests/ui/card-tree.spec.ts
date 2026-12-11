@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test.describe('a árvore do Azure no quadro', () => {
   test('cada cartão diz em que Feature, Épico e Iniciativa fica, e as frentes filtram o quadro', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/#hoje');
     const card = page.getByRole('article').filter({ hasText: 'Limite do PIX por horário' });
     // A Feature aparece inteira; a Iniciativa e o Épico, antes dela.
     await expect(card).toContainText('Limites e segurança do PIX');
@@ -36,7 +36,11 @@ test.describe('a árvore do Azure no quadro', () => {
 test.describe('o tema', () => {
   test('o botão do cabeçalho troca entre claro e escuro, e Ajustes acompanha', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' });
-    await page.goto('/');
+    await page.goto('/#hoje');
+    // O app abre escuro por padrão, mesmo com o computador no claro.
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.getByRole('button', { name: 'Usar tema claro' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await page.getByRole('button', { name: 'Usar tema escuro' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.getByRole('button', { name: 'Usar tema claro' }).click();

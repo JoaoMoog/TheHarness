@@ -94,9 +94,9 @@ function Shortcut({ name, keys, onChange }: { name: string; keys: string; onChan
 }
 
 const THEMES: ReadonlyArray<{ value: ThemeChoice; label: string; icon: ReactNode }> = [
-  { value: 'system', label: t.settings.theme.system, icon: <Monitor aria-hidden className="size-4" /> },
-  { value: 'light', label: t.settings.theme.light, icon: <Sun aria-hidden className="size-4" /> },
   { value: 'dark', label: t.settings.theme.dark, icon: <Moon aria-hidden className="size-4" /> },
+  { value: 'light', label: t.settings.theme.light, icon: <Sun aria-hidden className="size-4" /> },
+  { value: 'system', label: t.settings.theme.system, icon: <Monitor aria-hidden className="size-4" /> },
 ];
 
 const STEPPER =

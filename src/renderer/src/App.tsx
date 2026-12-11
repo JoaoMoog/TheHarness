@@ -14,6 +14,7 @@ import { BrainScreen } from '@/screens/brain';
 import { ConnectionsScreen } from '@/screens/connections';
 import { ConversationScreen } from '@/screens/conversation';
 import { OverviewScreen } from '@/screens/overview';
+import { ControlRoomScreen } from '@/screens/control';
 import { PipelinesScreen } from '@/screens/pipelines';
 import { PromotionsScreen } from '@/screens/promotions';
 import { EnvironmentsScreen } from '@/screens/environments';
@@ -22,6 +23,8 @@ import { TaskScreen } from '@/screens/task';
 
 function Screen({ route }: { route: Route }): ReactNode {
   switch (route.screen) {
+    case 'control':
+      return <ControlRoomScreen />;
     case 'overview':
       return <OverviewScreen />;
     case 'task':

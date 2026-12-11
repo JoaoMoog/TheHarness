@@ -2,12 +2,15 @@ import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { ConsentKind } from '@shared/domain/model';
 import { dayAndTime } from '@shared/presentation/format/dates';
-import { isoToZoned, machineOutsideZone, releaseName, zonedToIso } from '@shared/domain/delivery/release';
+import { isoToZoned, machineOutsideZone, releaseCandidates, releaseName, zonedToIso } from '@shared/domain/delivery/release';
+import { autoSteps, releaseSlots } from '@shared/domain/control/schedule';
+import type { AutoStep } from '@shared/domain/control/schedule';
+import { healthConfig } from '@shared/domain/delivery/health';
 import { freezeReason, nextUnfrozen } from '@shared/domain/delivery/freeze';
 import { SCHEDULER_MAX_DAYS } from '@shared/domain/delivery/scheduler';
 import type { FreezeReason } from '@shared/domain/delivery/freeze';
 import { freezeText, zonedWhen } from '@shared/presentation/format/freeze';
-import { Button, CancelButton, Code, Field, Modal, Segmented, TextArea, TextInput } from '@/components/kit';
+import { Button, CancelButton, Code, Field, Modal, Pill, Segmented, TextArea, TextInput, cx } from '@/components/kit';
 import { ReleaseRisk } from '@/components/release-risk';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
@@ -90,7 +93,7 @@ export function ConsentDialog({ taskId }: { taskId: string }): ReactNode {
  * Num congelamento: o aviso, quando produção abre de novo (com o botão para
  * agendar para lá) e o motivo para subir mesmo assim. Fora dele, nada.
  */
-function FreezeField({ id, reason, value, onChange, nextOpen, onUseNextOpen }: { id: string; reason: FreezeReason | null; value: string; onChange: (value: string) => void; nextOpen?: string | null; onUseNextOpen?: (iso: string) => void }): ReactNode {
+export function FreezeField({ id, reason, value, onChange, nextOpen, onUseNextOpen }: { id: string; reason: FreezeReason | null; value: string; onChange: (value: string) => void; nextOpen?: string | null; onUseNextOpen?: (iso: string) => void }): ReactNode {
   if (!reason) return null;
   const f = t.release.freeze;
   return (
@@ -115,13 +118,13 @@ function FreezeField({ id, reason, value, onChange, nextOpen, onUseNextOpen }: {
 }
 
 /** O primeiro horário livre depois de um congelamento, se der para agendar até lá. */
-function openAgain(at: string | Date, now: Date, rules: Parameters<typeof nextUnfrozen>[1]): string | null {
+export function openAgain(at: string | Date, now: Date, rules: Parameters<typeof nextUnfrozen>[1]): string | null {
   const next = nextUnfrozen(at, rules, SCHEDULER_MAX_DAYS);
   return next && chosenTime(isoToZoned(next), now) ? next : null;
 }
 
 /** Quem sobe na hora marcada: o agendador no Azure (o app pode fechar) ou o próprio app. */
-function WhoGoesUp({ pins = false }: { pins?: boolean }): ReactNode {
+export function WhoGoesUp({ pins = false }: { pins?: boolean }): ReactNode {
   const { snapshot } = useApp();
   return (
     <p className="text-sm text-muted-foreground">
@@ -142,7 +145,7 @@ function tonight(now: Date): string {
 }
 
 /** A hora escolhida, em ISO, quando ela ainda não passou e não está longe demais; `null` quando não vale. */
-function chosenTime(value: string, now: Date): string | null {
+export function chosenTime(value: string, now: Date): string | null {
   const iso = zonedToIso(value);
   if (!iso) return null;
   const ms = new Date(iso).getTime() - now.getTime();
@@ -150,7 +153,7 @@ function chosenTime(value: string, now: Date): string | null {
 }
 
 /** O campo da data e hora, sempre no horário de Brasília, e o aviso quando o computador está em outro fuso. */
-function WhenField({ id, value, onChange, now }: { id: string; value: string; onChange: (value: string) => void; now: Date }): ReactNode {
+export function WhenField({ id, value, onChange, now }: { id: string; value: string; onChange: (value: string) => void; now: Date }): ReactNode {
   const d = t.release.dialog;
   const valid = chosenTime(value, now) !== null;
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -321,6 +324,210 @@ export function RescheduleReleaseDialog({ releaseId }: { releaseId: string }): R
           nextOpen={frozen && scheduledFor ? openAgain(scheduledFor, now, snapshot.settings.releaseFreeze) : null}
           onUseNextOpen={(iso) => setDateTime(isoToZoned(iso))}
         />
+      </form>
+    </Modal>
+  );
+}
+
+/* ------------------------------------------- "Agendar Subida" da Sala de controle */
+
+type Slot = 'pick' | 'other';
+
+/**
+ * A Subida em uma janela só: as horas para escolher num clique (a da Subida
+ * já marcada, a da noite e a sugerida), as tarefas aprovadas em homologação
+ * para marcar, e o que o Maestro faz sozinho até a hora e depois dela.
+ */
+export function ScheduleReleaseDialog({ taskIds: preset, scheduledFor: presetAt }: { taskIds?: string[]; scheduledFor?: string }): ReactNode {
+  const { api, snapshot, now, close, notify, open, systemId } = useApp();
+  const s = t.control.schedule;
+  const candidates = releaseCandidates(snapshot, systemId);
+  const slots = releaseSlots(snapshot, now);
+  const [chosen, setChosen] = useState<string[]>(() => preset ?? candidates.filter((candidate) => !candidate.blocked).map((candidate) => candidate.task.id));
+  const firstSlot = presetAt ?? slots.find((slot) => slot.id === 'suggested')?.at ?? slots[0]?.at;
+  const [slot, setSlot] = useState<Slot>(firstSlot ? 'pick' : 'other');
+  const [pickedAt, setPickedAt] = useState<string | undefined>(firstSlot);
+  const [dateTime, setDateTime] = useState(() => (firstSlot ? isoToZoned(firstSlot) : tonight(now)));
+  const [override, setOverride] = useState('');
+  const [busy, setBusy] = useState(false);
+  const scheduledFor = slot === 'pick' ? (pickedAt && chosenTime(isoToZoned(pickedAt), now) ? pickedAt : null) : chosenTime(dateTime, now);
+  const frozen = scheduledFor ? freezeReason(scheduledFor, snapshot.settings.releaseFreeze) : null;
+  const blocked = chosen.length === 0 || !scheduledFor || (frozen !== null && !override.trim());
+  const name = releaseName(scheduledFor ? new Date(scheduledFor) : now);
+  const watch = healthConfig(snapshot.variables);
+  // A conferida da saúde só existe com alarmes ou logs da AWS configurados.
+  const health = watch.alarmPrefixes.length > 0 || watch.logGroups.length > 0 ? watch.minutes : null;
+  const steps = scheduledFor ? autoSteps(scheduledFor, health) : [];
+  const shownSlots = presetAt && !slots.some((each) => each.at === presetAt) ? [{ id: 'suggested' as const, at: presetAt }, ...slots] : slots;
+
+  async function submit(event: FormEvent): Promise<void> {
+    event.preventDefault();
+    if (blocked || !scheduledFor) return;
+    setBusy(true);
+    try {
+      await api.createRelease({ taskIds: chosen, scheduledFor, ...(frozen ? { freezeOverride: override.trim() } : {}) });
+      notify(s.scheduled(dayAndTime(scheduledFor, now).toLowerCase()));
+      close();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const slotLabel = (id: 'tonight' | 'suggested' | 'same-as'): string => (id === 'tonight' ? s.tonight : id === 'same-as' ? s.sameAs : s.suggested);
+  const stepTime = (step: AutoStep): string => (step.kind === 'build-now' ? s.nowWord : step.kind === 'if-worse' ? s.ifWord : dayAndTime(step.at, now).toLowerCase());
+  const stepText = (step: AutoStep): string => {
+    switch (step.kind) {
+      case 'build-now':
+        return s.steps.buildNow(name);
+      case 'heads-up':
+        return s.steps.headsUp;
+      case 'release':
+        return s.steps.release;
+      case 'health':
+        return s.steps.health(step.minutes);
+      case 'if-worse':
+        return s.steps.ifWorse;
+    }
+  };
+
+  return (
+    <Modal
+      title={s.title}
+      onClose={close}
+      width="lg"
+      footer={
+        <>
+          <CancelButton />
+          <Button
+            variant="primary"
+            type="submit"
+            form="schedule-release-form"
+            busy={busy}
+            disabled={blocked}
+            data-autofocus
+            className="border-kind-release bg-kind-release text-background hover:bg-kind-release/85"
+          >
+            {scheduledFor ? s.confirm(dayAndTime(scheduledFor, now).toLowerCase()) : t.release.dialog.confirmLater}
+          </Button>
+        </>
+      }
+    >
+      <form id="schedule-release-form" onSubmit={submit} className="grid gap-6 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-5">
+          <p className="font-semibold">{s.heading}</p>
+          <fieldset className="flex min-w-0 flex-col gap-2">
+            <legend className="mb-2 text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">{s.when}</legend>
+            <div className="flex flex-wrap gap-2">
+              {shownSlots.map((each) => {
+                const active = slot === 'pick' && pickedAt === each.at;
+                return (
+                  <button
+                    key={`${each.id}-${each.at}`}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setSlot('pick');
+                      setPickedAt(each.at);
+                      setDateTime(isoToZoned(each.at));
+                    }}
+                    className={cx(
+                      'flex cursor-pointer flex-col items-start rounded-md border px-3 py-2 text-left',
+                      active ? 'border-kind-release bg-kind-release/10 ring-1 ring-kind-release' : 'border-border hover:border-border-strong',
+                    )}
+                  >
+                    <span className="text-sm font-semibold">{dayAndTime(each.at, now)}</span>
+                    <span className="text-caption text-muted-foreground">{slotLabel(each.id)}</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                aria-pressed={slot === 'other'}
+                onClick={() => setSlot('other')}
+                className={cx(
+                  'cursor-pointer rounded-md border px-3 py-2 text-sm font-semibold',
+                  slot === 'other' ? 'border-kind-release bg-kind-release/10 ring-1 ring-kind-release' : 'border-border hover:border-border-strong',
+                )}
+              >
+                {s.other}
+              </button>
+            </div>
+            {slot === 'other' ? <WhenField id="schedule-release-when" value={dateTime} onChange={setDateTime} now={now} /> : null}
+            {frozen ? null : <p className="text-caption text-muted-foreground">{s.freezeOk}</p>}
+            <FreezeField
+              id="schedule-release-freeze"
+              reason={frozen}
+              value={override}
+              onChange={setOverride}
+              nextOpen={frozen && scheduledFor ? openAgain(scheduledFor, now, snapshot.settings.releaseFreeze) : null}
+              onUseNextOpen={(iso) => {
+                setSlot('other');
+                setDateTime(isoToZoned(iso));
+              }}
+            />
+          </fieldset>
+          <fieldset className="flex min-w-0 flex-col">
+            <legend className="mb-2 text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">{s.what}</legend>
+            {candidates.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{s.none}</p>
+            ) : (
+              <ul className="divide-y divide-border rounded-md border border-border">
+                {candidates.map((candidate) => {
+                  const task = candidate.task;
+                  const system = snapshot.systems.find((each) => each.id === task.systemId);
+                  const id = `schedule-task-${task.id}`;
+                  const checked = chosen.includes(task.id);
+                  return (
+                    <li key={task.id} className="flex items-center gap-3 px-3 py-2">
+                      <input
+                        id={id}
+                        type="checkbox"
+                        className="size-4 accent-kind-release"
+                        checked={checked}
+                        disabled={Boolean(candidate.blocked)}
+                        onChange={() => setChosen(checked ? chosen.filter((each) => each !== task.id) : [...chosen, task.id])}
+                      />
+                      <label htmlFor={id} className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium">
+                          {task.cardId === undefined ? '' : `#${task.cardId} `}
+                          {task.title}
+                        </span>
+                        <span className="block truncate text-caption text-muted-foreground">
+                          {[system?.name, task.consent ? s.consentOk(task.consent.by) : null].filter(Boolean).join(' · ')}
+                        </span>
+                      </label>
+                      {candidate.blocked === 'needs-consent' ? (
+                        <Button size="sm" onClick={() => open({ kind: 'consent', taskId: task.id })}>
+                          {s.ask}
+                        </Button>
+                      ) : candidate.blocked ? (
+                        <span className="text-caption text-muted-foreground">{candidate.blocked === 'in-release' ? s.inRelease : s.noBranch}</span>
+                      ) : (
+                        <Pill tone="ok">OK</Pill>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {chosen.length === 0 && candidates.length > 0 ? <p className="mt-2 text-caption text-warning">{s.pick}</p> : null}
+          </fieldset>
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          <section className="flex flex-col gap-2">
+            <h3 className="text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">{s.auto}</h3>
+            <ol className="flex flex-col gap-1.5 border-l-2 border-kind-release/50 pl-3">
+              {steps.map((step) => (
+                <li key={step.kind} className="flex gap-2 text-sm">
+                  <span className={cx('w-28 shrink-0 font-mono text-caption whitespace-nowrap', step.kind === 'if-worse' ? 'text-destructive' : 'text-kind-release')}>{stepTime(step)}</span>
+                  <span>{stepText(step)}</span>
+                </li>
+              ))}
+            </ol>
+            <p className="text-caption text-muted-foreground">{snapshot.settings.releaseScheduler?.enabled ? s.onAzure : s.keepOpen}</p>
+          </section>
+          {chosen.length > 0 && scheduledFor ? <ReleaseRisk taskIds={chosen} environment="prod" at={scheduledFor} /> : null}
+        </div>
       </form>
     </Modal>
   );

@@ -35,6 +35,7 @@ import type { AiSpendKind } from '../domain/tasks/cost';
 import type { AiProviderId } from '../domain/connections/model';
 import type { RiskLevel, SensitiveKind } from '../domain/delivery/risk';
 import { autopilotTexts } from './textos-autopilot';
+import { controlTexts } from './textos-control';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -57,6 +58,8 @@ const decimal = (value: number): string => value.toLocaleString('pt-BR', { maxim
 export const t = {
   /** Os agentes automáticos (`textos-autopilot.ts`). */
   autopilot: autopilotTexts,
+  /** A Sala de controle (`textos-control.ts`). */
+  control: controlTexts,
   appName: 'Maestro',
 
   common: {
@@ -115,12 +118,22 @@ export const t = {
 
   search: {
     title: 'Buscar',
-    placeholder: 'Nome de uma tarefa, pipeline ou tela',
+    placeholder: 'Busque, ou mande: "sobe o #4521 hoje às 22h"',
     screens: 'Telas',
     tasks: 'Tarefas',
     pipelines: 'Pipelines',
     empty: 'Nada encontrado.',
-    hint: 'Enter abre o primeiro resultado',
+    hint: 'Enter abre o primeiro resultado. Dá para mandar: "sobe o #4521 hoje às 22h", "manda o #4563 para homolog", "roda a pipeline do boletos", "anota: …", "check-in".',
+    /** "Busca que recebe ordens": a ordem abre a janela certa, já preenchida. */
+    command: {
+      label: 'Fazer',
+      release: (tasks: string, when: string | null) => `Agendar Subida de ${tasks}${when ? `, ${when}` : ''}`,
+      promote: (task: string, environment: string) => `Subir ${task} para ${environment}`,
+      run: (pipeline: string) => `Rodar a pipeline ${pipeline}`,
+      checkin: 'Começar o check-in',
+      capture: (text: string) => `Anotar o pedido: "${text.length > 60 ? `${text.slice(0, 59)}…` : text}"`,
+      open: (task: string) => `Abrir ${task}`,
+    },
   },
 
   environment: {
@@ -378,6 +391,8 @@ export const t = {
       applied: (cardId: number) => `Critérios de aceite e passos de teste sugeridos pela IA foram para o card ${cardId}.`,
       appliedLocal: 'Critérios de aceite sugeridos pela IA foram para a tarefa.',
       asked: (to?: string) => (to ? `Dúvidas do card perguntadas a ${to}, num comentário.` : 'Dúvidas do card perguntadas num comentário.'),
+      commented: (text: string) => `Comentário no card: "${text.length > 80 ? `${text.slice(0, 79)}…` : text}"`,
+      noted: (text: string) => `Anotado: "${text.length > 80 ? `${text.slice(0, 79)}…` : text}"`,
     },
   },
 
@@ -2775,7 +2790,7 @@ export const t = {
     title: 'Ajustes',
     appearance: 'Aparência',
     theme: { system: 'Do computador', light: 'Claro', dark: 'Escuro' },
-    themeHint: 'Do computador segue o tema claro ou escuro do Windows.',
+    themeHint: 'O escuro é o da Sala de controle e o padrão do app. Do computador segue o tema claro ou escuro do Windows.',
     capture: 'Atalho para anotar pedido',
     captureHint: 'Com o app instalado, funciona de qualquer janela.',
     startup: 'Iniciar com o Windows',

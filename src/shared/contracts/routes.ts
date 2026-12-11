@@ -7,6 +7,8 @@ import { taskRef } from '../domain/tasks/naming';
  */
 
 export type Route =
+  /** A Sala de controle: tudo numa tela só (a tela inicial). */
+  | { screen: 'control' }
   /** Hoje: a tarefa atual, o que precisa da pessoa, os pedidos e o quadro, numa tela só. */
   | { screen: 'overview' }
   /** `ref` é o número do card quando a tarefa tem um; se não, o id da própria tarefa. */
@@ -23,6 +25,7 @@ export type Route =
 export type ScreenId = Route['screen'];
 
 const NAMES = {
+  control: 'sala',
   overview: 'hoje',
   promotions: 'subidas',
   environments: 'ambientes',
@@ -36,11 +39,12 @@ const NAMES = {
 
 /** Endereços das telas que viraram a Hoje: um link antigo continua chegando lá. */
 const OLD_HOME = new Set(['visao-geral', 'tarefas', 'caixa-de-entrada']);
+const OLD_BOARD: Route = { screen: 'overview' };
 
 const TASK_PREFIX = 'tarefa-';
 const PIPELINE_PREFIX = 'pipeline-';
 
-export const HOME: Route = { screen: 'overview' };
+export const HOME: Route = { screen: 'control' };
 
 export function hashFor(route: Route): string {
   if (route.screen === 'task') return `#${TASK_PREFIX}${route.ref}`;
@@ -60,7 +64,7 @@ export function parseHash(hash: string): Route {
     return pipelineId ? { screen: 'pipelines', pipelineId } : { screen: 'pipelines' };
   }
 
-  if (OLD_HOME.has(name)) return HOME;
+  if (OLD_HOME.has(name)) return OLD_BOARD;
   const match = (Object.keys(NAMES) as Array<keyof typeof NAMES>).find((screen) => NAMES[screen] === name);
   return match ? { screen: match } : HOME;
 }

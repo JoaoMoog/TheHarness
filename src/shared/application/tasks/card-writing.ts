@@ -6,6 +6,17 @@ import { variableValue } from '../../domain/connections/variables';
 import type { ChangeContext } from '../../domain/tasks/transitions';
 import { t } from '../../presentation/textos';
 import { CardChangedError } from '../ports';
+import { escapeHtml } from '../../domain/tasks/cards';
+import { redactSecrets } from '../../kernel/redact';
+
+/** O comentário da pessoa como o Azure guarda: HTML, sem segredos, uma linha por parágrafo. */
+export function commentHtml(text: string): string {
+  return redactSecrets(text)
+    .split(/\r?\n/)
+    .filter((line) => line.trim())
+    .map((line) => `<p>${escapeHtml(line)}</p>`)
+    .join('');
+}
 import type { Services } from '../ports';
 
 /**
@@ -23,7 +34,7 @@ export interface CardWritingHost {
   services: Services;
 }
 
-export type CardWritingActions = Pick<MaestroApi, 'completeCard' | 'askCardAuthor'>;
+export type CardWritingActions = Pick<MaestroApi, 'completeCard' | 'askCardAuthor' | 'commentOnCard'>;
 
 export function cardWritingActions(host: CardWritingHost): CardWritingActions {
   const { read, write, services } = host;
@@ -95,6 +106,25 @@ export function cardWritingActions(host: CardWritingHost): CardWritingActions {
       if (!card) throw new Error(t.cardWriting.noCard);
       await services.azure!.saveComment(card.org, card.project, card.cardId, askAuthorHtml(questions, task.requestedBy, t.cardWriting.askIntro));
       change(taskId, { askedAt: host.context().now }, t.cardWriting.history.asked(task.requestedBy));
+    },
+
+    async commentOnCard(taskId, text) {
+      const said = text.trim();
+      if (!said) throw new Error('Empty comment.');
+      const task = read().tasks.find((candidate) => candidate.id === taskId);
+      if (!task) throw new Error(`Unknown task "${taskId}".`);
+      const card = cardOf(task);
+      // Sem segredos e como o Azure guarda: HTML, uma linha por parágrafo.
+      if (card) await services.azure!.saveComment(card.org, card.project, card.cardId, commentHtml(said));
+      const at = host.context().now;
+      const snapshot = read();
+      write({
+        ...snapshot,
+        tasks: snapshot.tasks.map((each) =>
+          each.id === taskId ? { ...each, lastActivityAt: at, history: [{ at, text: card ? t.cardWriting.history.commented(redactSecrets(said)) : t.cardWriting.history.noted(redactSecrets(said)) }, ...each.history] } : each,
+        ),
+      });
+      return card ? 'card' : 'task';
     },
   };
 }
