@@ -20,6 +20,7 @@ import { RouteLine } from '@/components/journey';
 import { TaskPendingList } from '@/components/pending';
 import { PrevalidationPanel } from '@/components/prevalidation';
 import { TaskAgentsPanel } from '@/components/task-agents';
+import { TaskFlowPanel } from '@/components/agent-flow';
 import { PrReviewPanel } from '@/components/pr-review';
 import { TaskCostPanel } from '@/components/task-cost';
 import { TaskFields } from '@/components/task-fields';
@@ -854,6 +855,7 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
       <WhereIStopped task={task} />
       {features.pipelines || (features.promote && onRoute(task)) ? <Journey task={task} /> : task.card ? <CardProgress task={task} /> : <Progress task={task} />}
       {features.prevalidate ? <PrevalidationPanel task={task} /> : null}
+      {features.prevalidate ? <TaskFlowPanel task={task} /> : null}
       {features.prevalidate ? <TaskAgentsPanel task={task} /> : null}
       {features.promote ? <PrReviewPanel task={task} /> : null}
       <AutopilotTaskPanels task={task} />

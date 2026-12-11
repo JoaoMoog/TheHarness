@@ -7,6 +7,8 @@ import { AttachDialog, ImageDialog } from './pending';
 import { CaptureDialog } from './requests';
 import { SearchDialog } from './search';
 import { StartDialog } from './work';
+import { AgentFlowDialog } from './flow';
+import { AgentGuideDialog } from '@/components/agent-guide';
 import { PasteVariablesDialog } from '@/screens/variables';
 import { TeachDialog } from '@/screens/brain';
 
@@ -48,5 +50,9 @@ export function Overlays(): ReactNode {
       return <PeekDialog key={JSON.stringify(overlay.target)} target={overlay.target} />;
     case 'peek-list':
       return <PeekListDialog list={overlay.list} />;
+    case 'agent-flow':
+      return <AgentFlowDialog key={overlay.taskId} taskId={overlay.taskId} />;
+    case 'agent-guide':
+      return <AgentGuideDialog key={overlay.agent} agent={overlay.agent} />;
   }
 }

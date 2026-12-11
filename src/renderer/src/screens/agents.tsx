@@ -1,4 +1,4 @@
-import { ClipboardCheck, FileSearch, FlaskConical, ListChecks, PenLine, ScanSearch, ShieldCheck, Workflow, Wrench } from 'lucide-react';
+import { ClipboardCheck, FileSearch, FlaskConical, ListChecks, PenLine, Pencil, ScanSearch, ShieldCheck, SlidersHorizontal, Workflow, Wrench } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { AgentId } from '@shared/domain/model';
@@ -7,7 +7,10 @@ import { IMPLEMENTED } from '@shared/domain/connections/features';
 import type { FeatureId } from '@shared/domain/connections/features';
 import { timeAgo } from '@shared/presentation/format/dates';
 import { taskRoute } from '@shared/contracts/routes';
-import { Panel, PanelHeader, Pill, ScreenHeader } from '@/components/kit';
+import { Button, Panel, PanelHeader, Pill, ScreenHeader } from '@/components/kit';
+import { isCustomGuide, rulesOf, agentGuideOf } from '@shared/domain/ai/agent-guides';
+import { LiveAgentsPanel } from '@/components/agent-live';
+import { FlowsPanel } from '@/components/flow-editor';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
@@ -52,6 +55,7 @@ function Usage(): ReactNode {
 }
 
 function Team(): ReactNode {
+  const { snapshot, open } = useApp();
   return (
     <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {AGENTS.map(({ id, icon: Icon, feature }) => (
@@ -60,7 +64,10 @@ function Team(): ReactNode {
             <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-primary">
               <Icon aria-hidden className="size-5" />
             </span>
-            {IMPLEMENTED[feature] ? null : <Pill tone="neutral">{t.agents.soon}</Pill>}
+            <span className="flex flex-wrap items-center justify-end gap-1.5">
+              {isCustomGuide(snapshot.settings, id) ? <Pill tone="info">{t.flows.guide.custom}</Pill> : null}
+              {IMPLEMENTED[feature] ? null : <Pill tone="neutral">{t.agents.soon}</Pill>}
+            </span>
           </span>
           <h2 className="text-base font-semibold">{t.agents.names[id]}</h2>
           <p className="flex-1 text-muted-foreground">{t.agents.does[id]}</p>
@@ -68,6 +75,14 @@ function Team(): ReactNode {
             <span className="text-muted-foreground">{t.agents.whereToUse}: </span>
             {t.agents.where[id]}
           </p>
+          <span className="flex items-center justify-between gap-2 border-t border-border pt-3">
+            <span className="text-caption text-muted-foreground">
+              {t.flows.guide.rules(rulesOf(agentGuideOf(snapshot.settings, id).does).length + rulesOf(agentGuideOf(snapshot.settings, id).avoid).length)}
+            </span>
+            <Button size="sm" icon={<Pencil aria-hidden className="size-4" />} aria-label={t.flows.guide.edit(t.agents.names[id])} onClick={() => open({ kind: 'agent-guide', agent: id })}>
+              {t.flows.guide.editShort}
+            </Button>
+          </span>
         </li>
       ))}
     </ul>
@@ -111,13 +126,25 @@ function Activity(): ReactNode {
 }
 
 export function AgentsScreen(): ReactNode {
+  const { open, snapshot } = useApp();
   return (
     <>
-      <ScreenHeader title={t.agents.title} intro={t.agents.intro} />
-      <Usage />
-      <AutopilotPanel />
-      <CostOverviewPanel />
+      <ScreenHeader
+        title={t.agents.title}
+        intro={t.agents.intro}
+        actions={
+          <Button icon={<SlidersHorizontal aria-hidden className="size-4" />} onClick={() => open({ kind: 'agent-guide', agent: 'base' })}>
+            {t.flows.guide.baseButton}
+            {isCustomGuide(snapshot.settings) ? <span className="sr-only"> ({t.flows.guide.custom})</span> : null}
+          </Button>
+        }
+      />
+      <LiveAgentsPanel />
+      <FlowsPanel />
       <Team />
+      <AutopilotPanel />
+      <Usage />
+      <CostOverviewPanel />
       <Activity />
     </>
   );

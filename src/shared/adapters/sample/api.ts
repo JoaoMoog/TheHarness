@@ -11,6 +11,7 @@ import { startActions } from '../../application/tasks/start';
 import { codeReviewActions } from '../../application/review/code-review';
 import { agentActions } from '../../application/ai/agents';
 import { autopilotActions } from '../../application/ai/autopilot';
+import { flowActions } from '../../application/ai/flows';
 import { promotionActions } from '../../application/delivery/promotion';
 import { releaseActions } from '../../application/delivery/release';
 import { RELEASE_ACTIVE } from '../../domain/delivery/release';
@@ -143,6 +144,22 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const board = boardActions({ read: () => snapshot, write: (next) => update(next), context, services, kept: async () => undefined });
   // "Validar com IA" e "Pode iniciar", com a IA, o Git e o Azure de mentira.
   const agents = agentActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  // "Deixar os agentes fazerem": o mesmo fluxo do app, com a IA de mentira.
+  const flows = flowActions({
+    read: () => snapshot,
+    write: (next) => update(next),
+    context,
+    begin: {
+      prevalidator: (taskId) => connected.beginPrevalidation(taskId),
+      reproducer: (taskId) => agents.beginReproduction(taskId),
+      fixer: (taskId, run) => agents.beginFix(taskId, { draft: true, ...(run.kind === 'bug' ? { why: 'bug' as const } : {}) }),
+      tester: (taskId) => agents.beginTestPlan(taskId),
+    },
+    stop: (taskId, agent) =>
+      agent === 'prevalidator'
+        ? connected.cancelPrevalidation(taskId)
+        : agents.stopAgentWork(taskId, agent === 'reproducer' ? 'reproduction' : agent === 'tester' ? 'testPlan' : 'fix'),
+  });
   const sendToCards = (): void => void board.send();
   const cardWriting = cardWritingActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // A Subida para produção roda o mesmo código do app: o Git e o Azure é que são de mentira.
@@ -515,6 +532,9 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
       return sent;
     },
     stopAgentWork: agents.stopAgentWork,
+    runAgentFlow: flows.runAgentFlow,
+    stopAgentFlow: flows.stopAgentFlow,
+    continueAgentFlow: flows.continueAgentFlow,
     cardMessageAction: autopilot.cardMessageAction,
     useBranchResolution: autopilot.useBranchResolution,
     sendReviewReplies: autopilot.sendReviewReplies,

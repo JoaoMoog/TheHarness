@@ -17,6 +17,7 @@ export * from './brain/model';
 export * from './connections/model';
 export * from './calendar/model';
 import type { AutoModes } from './ai/autopilot';
+import type { AgentFlow, AgentGuides } from './ai/model';
 
 /* --------------------------------------------------------------- ambientes */
 
@@ -115,6 +116,12 @@ export interface Settings {
   releaseScheduler: ReleaseSchedulerSettings;
   /** O que cada agente automático faz sozinho (`domain/ai/autopilot`). Ausente: o padrão de cada um. */
   agents?: AutoModes;
+  /** O que cada agente deve e não deve fazer, e o modelo padrão de todos (`domain/ai/agent-guides`). Ausente: os textos de fábrica. */
+  agentGuides?: AgentGuides;
+  /** Os fluxos de agentes por tipo de trabalho (`domain/ai/flows`). Ausente: os de fábrica. */
+  agentFlows?: AgentFlow[];
+  /** "Fazer agora" pergunta se a pessoa quer deixar os agentes fazerem. Ausente: pergunta. */
+  askFlowOnFocus?: boolean;
 }
 
 /** O congelamento de produção, nos dias de Brasília. */

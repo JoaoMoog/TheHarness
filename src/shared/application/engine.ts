@@ -17,6 +17,7 @@ import { studyActions } from './brain/study';
 import type { BrainLoaded, BrainStore } from './brain/brain-store';
 import { agentActions } from './ai/agents';
 import { autopilotActions } from './ai/autopilot';
+import { flowActions } from './ai/flows';
 import { promotionActions } from './delivery/promotion';
 import { releaseActions } from './delivery/release';
 import { healthActions } from './delivery/health';
@@ -276,6 +277,22 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const connected = connectedActions({ read: () => snapshot, write: update, context, services });
   // "Validar com IA" e "Pode iniciar".
   const agents = agentActions({ read: () => snapshot, write: update, context, services });
+  // "Deixar os agentes fazerem": o fluxo de agentes de uma tarefa, um depois do outro.
+  const flows = flowActions({
+    read: () => snapshot,
+    write: (next) => update(next),
+    context,
+    begin: {
+      prevalidator: (taskId) => connected.beginPrevalidation(taskId),
+      reproducer: (taskId) => agents.beginReproduction(taskId),
+      fixer: (taskId, run) => agents.beginFix(taskId, { draft: true, ...(run.kind === 'bug' ? { why: 'bug' as const } : {}) }),
+      tester: (taskId) => agents.beginTestPlan(taskId),
+    },
+    stop: (taskId, agent) =>
+      agent === 'prevalidator'
+        ? connected.cancelPrevalidation(taskId)
+        : agents.stopAgentWork(taskId, agent === 'reproducer' ? 'reproduction' : agent === 'tester' ? 'testPlan' : 'fix'),
+  });
   // A subida pelos ambientes: os pull requests, as pipelines e o que está agendado.
   // Uma pipeline de tarefa quebrou por código ou teste: o agente corrige sozinho (BUILD_CORRECAO_IA).
   const promotion = promotionActions({ read: () => snapshot, write: update, context, services, failureExplained: (runId) => void agents.fixBrokenBuild(runId) });
@@ -491,6 +508,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     checkDrift: drift.checkDrift,
     bringBackDrift: drift.bringBackDrift,
     stopAgentWork: agents.stopAgentWork,
+    runAgentFlow: flows.runAgentFlow,
+    stopAgentFlow: flows.stopAgentFlow,
+    continueAgentFlow: flows.continueAgentFlow,
     studyBrain: study.studyAgain,
     makeTask: automatic.makeTask,
     undoTask: automatic.undoTask,

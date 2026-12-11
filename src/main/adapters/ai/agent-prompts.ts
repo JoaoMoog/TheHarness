@@ -1,7 +1,7 @@
 import type { FixInput, PriorReading, ReproduceInput, ReviewInput, TestPlanInput } from '@shared/application/ports';
 import type { StudyInput } from '@shared/domain/brain/study';
 import { MOST_STUDY_IDEAS } from '@shared/domain/brain/study';
-import { MEMORY_IS_DATA, asData, noteLine } from './prompts';
+import { MEMORY_IS_DATA, asData, noteLine, teamRules } from './prompts';
 
 /**
  * O que os agentes de uma tarefa pedem à IA: o que valida o cenário pelo
@@ -104,6 +104,7 @@ function requestOf(input: ReproduceInput | FixInput): string[] {
   const from = task.requestedBy ? ` de="${asData(task.requestedBy)}"` : '';
   const notes = input.notes.map(noteLine);
   return [
+    ...teamRules(input.instructions),
     ...(input.systemName ? [`Sistema: ${input.systemName}`] : []),
     'Repositórios:',
     ...input.repositories.map(
@@ -339,6 +340,7 @@ export function reviewPrompt(input: ReviewInput): string {
     '',
     ...(input.systemName ? [`Sistema: ${input.systemName}`] : []),
     ...(notes.length > 0 ? ['<cerebro>', ...notes, '</cerebro>'] : []),
+    ...teamRules(input.instructions),
     `<pedido${from}>`,
     asData(request),
     '</pedido>',

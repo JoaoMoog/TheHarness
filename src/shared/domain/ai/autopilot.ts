@@ -109,6 +109,8 @@ export type BugStep = 'reproduce' | 'fix';
  */
 export function nextBugStep(task: Task, mode: AutoMode): BugStep | undefined {
   if (mode === 'desligado' || task.stage !== 'todo' || !looksLikeBug(task)) return undefined;
+  // Um fluxo de agentes já cuida desta tarefa ("Deixar os agentes fazerem"): o agente de bug não entra junto.
+  if (task.flowRun?.status === 'running' || task.flowRun?.status === 'waiting') return undefined;
   const read = task.prevalidation;
   if (!read || (read.status !== 'done' && read.status !== 'stale')) return undefined;
   const seen = task.reproduction;

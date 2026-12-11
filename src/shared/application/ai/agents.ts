@@ -8,6 +8,8 @@ import { withTaskSpend } from '../../domain/tasks/cost';
 import { withAutomaticCredits } from '../../domain/tasks/usage';
 import type { AiSpendKind } from '../../domain/tasks/cost';
 import { fixBranchName, fixTitle } from '../../domain/ai/agents';
+import { guideText } from '../../domain/ai/agent-guides';
+import type { AgentId } from '../../domain/model';
 import { autoFixTarget, latestFailureOf } from '../../domain/delivery/build-failure';
 import { reviewComment, reviewModeOf } from '../../domain/review/pr-review';
 import { noteLabel, pickNotes, systemSummary } from '../../domain/brain/brain-search';
@@ -95,7 +97,8 @@ export function agentActions(host: AgentsHost): AgentActions {
   }
 
   /** O que a IA leva sobre a tarefa: o pedido, as pendências, o que o Cérebro sabe e o que a pré-validação já achou. */
-  function briefing(snapshot: Snapshot, task: Task, system: SystemDef, repositories: readonly RepositoryDef[]) {
+  function briefing(snapshot: Snapshot, task: Task, system: SystemDef, repositories: readonly RepositoryDef[], agent: AgentId) {
+    const instructions = guideText(snapshot.settings, agent);
     const followUps = snapshot.pending.filter((item) => item.taskId === task.id).map((item) => item.text);
     const text = [task.title, task.summary, ...task.acceptance, ...followUps].join('\n');
     const summary = systemSummary(snapshot.brain, system.id);
@@ -115,6 +118,7 @@ export function agentActions(host: AgentsHost): AgentActions {
       notes: [...summary, ...matching].map((note) => ({ id: note.id, text: note.text, label: noteLabel(note), ...(inSummary.has(note.id) ? { summary: true } : {}) })),
       ...(prior ? { prevalidation: prior } : {}),
       model: modelFor(snapshot),
+      ...(instructions ? { instructions } : {}),
     };
   }
 
@@ -212,7 +216,7 @@ export function agentActions(host: AgentsHost): AgentActions {
     );
     const done = ai.reproduce!(
       {
-        ...briefing(snapshot, task, system, repositories),
+        ...briefing(snapshot, task, system, repositories, 'reproducer'),
         repositories: repositories.map((repository) => ({ name: repository.name, path: repository.localPath, branch: repository.localBranch })),
         maxCredits: creditsOf(snapshot),
       },
@@ -348,7 +352,7 @@ export function agentActions(host: AgentsHost): AgentActions {
 
       const answer = await ai.fix!(
         {
-          ...briefing(read(), task, system, targets),
+          ...briefing(read(), task, system, targets, 'fixer'),
           repositories: prepared.map((each) => ({ name: each.repository.name, path: each.worktree, branch })),
           ...(reproduction ? { reproduction } : {}),
           ...(buildFailure ? { buildFailure } : {}),
@@ -506,7 +510,7 @@ export function agentActions(host: AgentsHost): AgentActions {
     );
     const done = ai.writeTestPlan!(
       {
-        ...briefing(snapshot, task, system, repositories),
+        ...briefing(snapshot, task, system, repositories, 'tester'),
         repositories: repositories.map((repository) => ({ name: repository.name, path: repository.localPath, branch: repository.localBranch })),
         ...(reproduction ? { reproduction } : {}),
         ...(fix ? { fix } : {}),
@@ -631,11 +635,12 @@ export function agentActions(host: AgentsHost): AgentActions {
         inputs.push({ name: repository.name, path: checkout.worktree, branch: branch.branch, target: branch.base, files: checkout.files, diff: checkout.diff, truncated: checkout.truncated });
       }
       const followUps = snapshot.pending.filter((item) => item.taskId === task.id).map((item) => item.text);
-      const { notes, model } = briefing(snapshot, task, system, opened.map((each) => each.repository));
+      const { notes, model, instructions } = briefing(snapshot, task, system, opened.map((each) => each.repository), 'code-reviewer');
       const answer = await ai.reviewChanges(
         {
           notes,
           model,
+          ...(instructions ? { instructions } : {}),
           task: { title: task.title, summary: task.summary, acceptance: task.acceptance, requestedBy: task.requestedBy, followUps },
           systemName: system.name,
           environment: where,

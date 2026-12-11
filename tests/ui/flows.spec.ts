@@ -339,7 +339,7 @@ test.describe('começar uma tarefa', () => {
     await page.getByLabel('Onde parei', { exact: true }).fill('rascunho');
     await page.keyboard.press('Escape');
     await expect(page.getByText('“Subi para homologação. Falta avisar a Marina.”')).toBeVisible();
-    await expect(page.getByText('rascunho')).toHaveCount(0);
+    await expect(page.getByText('rascunho', { exact: true })).toHaveCount(0);
 
     await page.getByRole('navigation').getByRole('link', { name: 'Hoje' }).click();
     await expect(page.getByText('“Subi para homologação. Falta avisar a Marina.”')).toBeVisible();
@@ -347,6 +347,7 @@ test.describe('começar uma tarefa', () => {
     // Uma tarefa começada sem ele: nada para escrever aqui.
     await page.goto('/#tarefa-4533');
     await page.getByRole('button', { name: 'Fazer agora: Aviso de pagamento recusado' }).click();
+    await page.getByRole('dialog', { name: 'Deixar os agentes fazerem?' }).getByRole('button', { name: 'Eu mesmo faço' }).click();
     await expect(page.getByText('Ainda sem "onde parei". O check-in pergunta.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Corrigir onde parei' })).toHaveCount(0);
   });

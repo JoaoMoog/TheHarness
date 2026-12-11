@@ -22,6 +22,10 @@ import type { DriftActions } from '../delivery/drift';
 import type { FreshnessActions } from '../tasks/freshness';
 import { PrevalidationError } from '../ports';
 import type { AiService, AssistInput, FixInput, Services } from '../ports';
+import { guideText } from '../../domain/ai/agent-guides';
+
+/** As regras escritas pela pessoa na tela Agentes, quando há alguma. */
+const withInstructions = (instructions: string | undefined): { instructions?: string } => (instructions ? { instructions } : {});
 
 /**
  * Os agentes automáticos (`domain/ai/autopilot`): o que o app faz sozinho, de
@@ -159,6 +163,7 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
       systemName: system.name,
       notes: [...summary, ...matching].map((note) => ({ id: note.id, text: note.text, label: noteLabel(note), ...(inSummary.has(note.id) ? { summary: true } : {}) })),
       model: modelFor(snapshot),
+      ...withInstructions(guideText(snapshot.settings, 'fixer')),
     };
   }
 
