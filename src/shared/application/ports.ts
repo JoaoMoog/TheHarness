@@ -89,6 +89,17 @@ export class CardRefusedError extends Error {
   }
 }
 
+/** O Azure não aceitou o voto num pull request. `reason` é o que ele disse; `gone`, o pull request não existe mais (ou a pessoa não o vê). */
+export class VoteRefusedError extends Error {
+  constructor(
+    readonly reason: string,
+    readonly gone = false,
+  ) {
+    super(`vote refused: ${reason}`);
+    this.name = 'VoteRefusedError';
+  }
+}
+
 /** O card mudou no Azure desde que foi lido, então a mudança não foi feita: leia de novo antes. */
 export class CardChangedError extends Error {
   constructor() {
@@ -299,6 +310,12 @@ export interface AzureService {
   pipelineRun?(org: string, project: string, runId: number): Promise<AzureRunState>;
   /** Os pull requests ativos, de outras pessoas, em que quem está conectado é revisor. */
   reviewRequests?(org: string, projects: string[], signal?: AbortSignal): Promise<Array<Omit<ReviewRequest, 'id' | 'ai'>>>;
+  /**
+   * O voto de quem está conectado num pull request, como no botão do Azure:
+   * 10 aprova, 5 aprova com sugestões, 0 tira o voto, -5 espera o autor, -10
+   * rejeita. O que o Azure recusar volta como `VoteRefusedError`.
+   */
+  voteOnPullRequest?(org: string, input: { project: string; repository: string; pullRequestId: number; vote: number; required?: boolean }): Promise<void>;
   /** O passo que falhou numa execução e o fim do log dele; null quando o Azure não diz qual foi. */
   runFailureLog?(org: string, project: string, runId: number): Promise<{ stage?: string; step: string; lines: string[] } | null>;
   /**

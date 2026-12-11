@@ -1,5 +1,6 @@
 import type { AzureProject, CardAncestor, CardCategory, ReviewRequest } from '@shared/domain/model';
-import { CardChangedError, CardRefusedError, ConnectError, isAbort } from '@shared/application/ports';
+import { CardChangedError, CardRefusedError, ConnectError, VoteRefusedError, isAbort } from '@shared/application/ports';
+import { voteOf } from '@shared/domain/review/review-requests';
 import type { AzureCard, AzureDiscovery, AzurePipeline, AzureRepository, AzureService, AzureSignIn, CardNow, CardState, CardTarget, CardTypeInfo, StepReporter } from '@shared/application/ports';
 import type { CardChild, CardTransitions } from '@shared/domain/tasks/cards';
 import { runStateOf, stagesInYaml } from '@shared/domain/delivery/pipeline';
@@ -1136,9 +1137,9 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
         targetRefName?: string;
         isDraft?: boolean;
         createdBy?: { id?: string; displayName?: string };
-        repository?: { name?: string };
+        repository?: { id?: string; name?: string };
         lastMergeSourceCommit?: { commitId?: string };
-        reviewers?: Array<{ id?: string; vote?: number }>;
+        reviewers?: Array<{ id?: string; vote?: number; isRequired?: boolean }>;
       };
       const found: Array<Omit<ReviewRequest, 'id' | 'ai'>> = [];
       for (const project of [...new Set(projects)]) {
@@ -1149,7 +1150,7 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
         for (const entry of entries) {
           // Um rascunho ainda não pede revisão; um pull request da própria pessoa também não.
           if (!entry.pullRequestId || !entry.repository?.name || entry.isDraft || entry.createdBy?.id === me) continue;
-          const vote = entry.reviewers?.find((reviewer) => reviewer.id === me)?.vote ?? 0;
+          const mine = entry.reviewers?.find((reviewer) => reviewer.id === me);
           found.push({
             pullRequestId: entry.pullRequestId,
             repository: entry.repository.name,
@@ -1161,12 +1162,32 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
             url: `${base(org)}/${encodeURIComponent(project)}/_git/${encodeURIComponent(entry.repository.name)}/pullrequest/${entry.pullRequestId}`,
             source: (entry.sourceRefName ?? '').replace(/^refs\/heads\//, ''),
             target: (entry.targetRefName ?? '').replace(/^refs\/heads\//, ''),
-            vote: vote >= 10 ? 'approved' : vote > 0 ? 'suggestions' : vote <= -10 ? 'rejected' : vote < 0 ? 'waiting' : 'none',
+            vote: voteOf(mine?.vote ?? 0),
+            ...(entry.repository.id ? { repositoryId: entry.repository.id } : {}),
+            ...(mine?.isRequired ? { required: true } : {}),
             ...(entry.lastMergeSourceCommit?.commitId ? { commit: entry.lastMergeSourceCommit.commitId } : {}),
           });
         }
       }
       return found;
+    },
+
+    async voteOnPullRequest(org, { project, repository, pullRequestId, vote, required }) {
+      const me = (await connectionData(org)).authenticatedUser?.id;
+      if (!me) throw new ConnectError('unexpected', 'no authenticated user');
+      const where = `${base(org)}/${encodeURIComponent(project)}/_apis/git/repositories/${encodeURIComponent(repository)}/pullrequests/${pullRequestId}/reviewers/${encodeURIComponent(me)}?${API}`;
+      try {
+        // Ser revisor obrigatório continua: um PUT sem isRequired tiraria isso.
+        await http.json(where, { auth: await auth(), method: 'PUT', body: { vote, ...(required ? { isRequired: true } : {}) }, repeat: 'change' });
+      } catch (error) {
+        if (error instanceof ConnectError) {
+          const status = error.detail?.slice(0, 3);
+          // 404: o pull request sumiu (ou a pessoa não o vê mais). 400/409: as regras do Azure disseram não.
+          if (status === '404') throw new VoteRefusedError(said(error), true);
+          if (status === '400' || status === '409' || status === '403') throw new VoteRefusedError(said(error));
+        }
+        throw error;
+      }
     },
 
     async runFailureLog(org, project, runId) {

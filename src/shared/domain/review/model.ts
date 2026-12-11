@@ -21,11 +21,22 @@ export interface ReviewRequest {
   source: string;
   target: string;
   vote: ReviewVote;
+  /** O id do repositório no Azure: é por ele que o voto é enviado. */
+  repositoryId?: string;
+  /** A pessoa é revisora obrigatória: o voto mantém isso. */
+  required?: boolean;
   /** O último commit da branch: uma revisão da IA de um commit antigo fica desatualizada. */
   commit?: string;
   /** O que a IA achou do que o pull request muda. */
   ai?: ReviewRequestAi;
 }
+
+/**
+ * O que aconteceu ao votar num pull request pelo app. `refused`: o Azure disse
+ * não (`said`, nas palavras dele). `gone`: o pull request não está mais lá.
+ * `offline`: sem conexão com o Azure.
+ */
+export type ReviewVoteResult = { ok: true } | { ok: false; why: 'refused' | 'gone' | 'offline'; said?: string };
 
 export interface ReviewRequestAi {
   status: 'running' | 'done' | 'failed';

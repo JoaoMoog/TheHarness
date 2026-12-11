@@ -23,6 +23,8 @@ import type {
   Task,
   TaskDraft,
   TaskStage,
+  ReviewVote,
+  ReviewVoteResult,
 } from '../domain/model';
 import type { Snapshot } from '../domain/snapshot';
 import type { RiskFacts } from '../domain/delivery/risk';
@@ -359,6 +361,8 @@ export interface MaestroApi {
   bringBackDrift(input: { repositoryId: string; sha: string }): Promise<void>;
   /** "Revisar com a IA": a IA lê o que um pull request em que você é revisor muda e resume para você. Nada vai para o Azure. */
   reviewWithAi(id: string): Promise<void>;
+  /** O seu voto num pull request em que você é revisor, enviado ao Azure DevOps como no botão dele. O que o Azure recusar volta nas palavras dele. */
+  voteOnReview(id: string, vote: ReviewVote): Promise<ReviewVoteResult>;
   /** "Explica pra mim": a IA diz em linguagem simples o que um commit, pull request ou falha muda e o impacto. Volta na hora; a explicação aparece em `explanations`. */
   explain(target: ExplainTarget): Promise<void>;
   /**

@@ -1,5 +1,5 @@
 import type { Snapshot } from '../snapshot';
-import type { ReviewRequest } from '../model';
+import type { ReviewRequest, ReviewVote } from '../model';
 
 /** `<repositório>#<número>`: o mesmo pull request tem o mesmo id a cada leitura. */
 export function reviewRequestId(request: Pick<ReviewRequest, 'repository' | 'pullRequestId'>): string {
@@ -29,4 +29,12 @@ export function waitingReviews(snapshot: Pick<Snapshot, 'reviewRequests' | 'repo
   return (snapshot.reviewRequests ?? [])
     .filter((request) => request.vote !== 'approved' && request.vote !== 'rejected' && inSystem(request))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+/** O número que o Azure DevOps usa para cada voto. */
+export const VOTE_VALUE: Readonly<Record<ReviewVote, number>> = { approved: 10, suggestions: 5, none: 0, waiting: -5, rejected: -10 };
+
+/** O voto que um número do Azure quer dizer. */
+export function voteOf(value: number): ReviewVote {
+  return value >= 10 ? 'approved' : value > 0 ? 'suggestions' : value <= -10 ? 'rejected' : value < 0 ? 'waiting' : 'none';
 }

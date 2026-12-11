@@ -27,7 +27,7 @@ export interface Request {
   auth?: string;
   signal?: AbortSignal;
   /** GET, se nada for dito. */
-  method?: 'GET' | 'POST' | 'PATCH';
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT';
   /** Enviado como JSON (ou como `contentType`, para um JSON Patch); bytes vão como estão (um anexo). */
   body?: unknown;
   contentType?: string;

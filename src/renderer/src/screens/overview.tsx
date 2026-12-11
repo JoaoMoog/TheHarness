@@ -9,6 +9,7 @@ import { Board, RefreshCards } from '@/components/board';
 import { EnvironmentStrip } from '@/components/environment-strip';
 import { Explain } from '@/components/explain';
 import { QuickCapture } from '@/components/capture';
+import { ReviewVoteButtons } from '@/components/review-vote';
 import { News } from '@/components/news';
 import { NowCard } from '@/components/now';
 import { FrontsBar } from '@/components/card-tree';
@@ -93,6 +94,7 @@ function ReviewItem({ request }: { request: ReviewRequest }): ReactNode {
           <p className="text-sm text-muted-foreground">{ai.problem}</p>
         ) : null}
       </div>
+      <ReviewVoteButtons request={request} />
       <footer className="flex flex-wrap items-center gap-2">
         {canAsk && (!ai || ai.status === 'failed' || outdated) ? (
           <Button size="sm" variant="primary" icon={<Sparkles aria-hidden className="size-4" />} aria-label={r.reviewNamed(request.title)} onClick={() => void api.reviewWithAi(request.id)}>

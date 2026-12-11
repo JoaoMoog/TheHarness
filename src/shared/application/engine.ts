@@ -525,6 +525,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     writeTestPlan: agents.writeTestPlan,
     attachTestPlan: agents.attachTestPlan,
     reviewWithAi: reviewRequests.reviewWithAi,
+    voteOnReview: reviewRequests.voteOnReview,
     explain: explanations.explain,
     refreshNews: news.refreshNews,
     seenNews: news.seenNews,
