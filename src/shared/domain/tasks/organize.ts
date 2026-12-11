@@ -75,7 +75,7 @@ export function organizeInputOf(
     // Fatos da mensagem de outra pessoa só são guardados quando a pessoa permite.
     remember: snapshot.settings.learnAlone && snapshot.settings.learnFromMessages,
     cardTypes: [...(extra.cardTypes ?? [])],
-    model: extra.model ?? modelFor(snapshot),
+    model: extra.model ?? modelFor(snapshot, 'organizer'),
   };
 }
 

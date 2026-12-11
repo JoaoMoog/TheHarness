@@ -1,5 +1,6 @@
-import type { AiProviderId, Connection, Variable } from '../model';
+import type { AgentId, AiProviderId, Connection, Settings, Variable } from '../model';
 import { variableValue } from '../connections/variables';
+import { agentModelOf, modelSpec } from './agent-models';
 
 /**
  * Qual IA o app usa agora. São duas possíveis, o GitHub Copilot e o Claude no
@@ -42,7 +43,19 @@ export function aiTarget(
   return activeAi(snapshot) ?? (chosen && isAiProvider(chosen) ? chosen : 'copilot');
 }
 
-/** O modelo da IA em uso: o de Administração (COPILOT_MODELO ou BEDROCK_MODELO), ou "auto", para o próprio serviço escolher. */
-export function modelFor(snapshot: Parameters<typeof aiTarget>[0]): string {
-  return variableValue(snapshot.variables, aiTarget(snapshot) === 'bedrock' ? 'BEDROCK_MODELO' : 'COPILOT_MODELO') ?? 'auto';
+/**
+ * O modelo de um pedido à IA. Com o agente que faz o trabalho: o modelo dele
+ * (o que a pessoa escolheu na tela Agentes, ou o sugerido pela lista do
+ * provedor, `domain/ai/agent-models`), já com o nível e o raciocínio. Sem
+ * agente, ou sem lista ainda: o de Administração (COPILOT_MODELO ou
+ * BEDROCK_MODELO), ou "auto", para o próprio serviço escolher.
+ */
+export function modelFor(snapshot: AiChoiceInput & { settings?: Pick<Settings, 'agentModels' | 'modelCatalogs'> }, agent?: AgentId): string {
+  const target = aiTarget(snapshot);
+  const chosen = agent ? agentModelOf(snapshot.settings, target, agent) : undefined;
+  if (chosen) return modelSpec(chosen.choice);
+  return variableValue(snapshot.variables, target === 'bedrock' ? 'BEDROCK_MODELO' : 'COPILOT_MODELO') ?? 'auto';
 }
+
+/** Só o nome do modelo, sem o nível e o raciocínio que `modelFor` junta. */
+export const plainModel = (spec: string): string => spec.split('#', 1)[0] ?? spec;

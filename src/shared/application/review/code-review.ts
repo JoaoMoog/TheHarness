@@ -113,7 +113,7 @@ export function codeReviewActions(host: CodeReviewHost): CodeReviewActions {
                 environment: t.environment.dev,
                 repositories: inputs,
                 notes: [...summaryNotes, ...matching].map((note) => ({ id: note.id, text: note.text, label: noteLabel(note), ...(inSummary.has(note.id) ? { summary: true } : {}) })),
-                model: modelFor(snapshot),
+                model: modelFor(snapshot, 'code-reviewer'),
                 maxCredits: Number(variableValue(snapshot.variables, 'COPILOT_LIMITE_CREDITOS')) || DEFAULT_CREDITS,
                 ...guided(snapshot.settings),
               },

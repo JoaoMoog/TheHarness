@@ -108,7 +108,7 @@ export function reviewRequestActions(host: ReviewRequestsHost): ReviewRequestAct
             environment: request.target,
             repositories: [{ name: repository.name, path: checkout.worktree, branch: request.source, target: request.target, files: checkout.files, diff: checkout.diff, truncated: checkout.truncated }],
             notes: [],
-            model: modelFor(snapshot),
+            model: modelFor(snapshot, 'code-reviewer'),
             maxCredits: (Number(variableValue(snapshot.variables, 'COPILOT_LIMITE_CREDITOS')) || DEFAULT_CREDITS) * REVIEW_CREDITS_FACTOR,
           },
           (text) => {

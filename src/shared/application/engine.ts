@@ -111,6 +111,8 @@ const FIRST_STUDY_MS = 3_000;
 const STUDY_EVERY_MS = 30 * 60_000;
 /** De quanto em quanto tempo as pipelines dos sistemas são procuradas de novo. */
 const PIPELINES_EVERY_MS = 6 * 3_600_000;
+/** A lista de modelos da IA é pedida de novo, ao abrir o app, quando tem mais que isto. */
+const MODELS_EVERY_MS = 24 * 3_600_000;
 
 /** O diário guarda o que as notas diziam por este tempo, para dar para desfazer uma mudança; depois, só o que aconteceu. */
 const JOURNAL_WORDS_DAYS = 30;
@@ -349,6 +351,15 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   };
   const promotionTimer = services.azure ? setInterval(() => void checkPromotions(), PROMOTIONS_EVERY_MS) : undefined;
   const firstPromotionCheck = services.azure ? setTimeout(() => void checkPromotions(), 5_000) : undefined;
+  // A lista de modelos da IA conectada, quando ainda não há uma ou ela tem mais de um dia: cada agente escolhe o dele por ela.
+  const firstModels = setTimeout(() => {
+    for (const id of ['copilot', 'bedrock'] as const) {
+      const linked = snapshot.connections.some((connection) => connection.id === id && connection.status === 'connected');
+      const fetchedAt = snapshot.settings.modelCatalogs?.[id]?.fetchedAt;
+      const old = !fetchedAt || now().getTime() - new Date(fetchedAt).getTime() > MODELS_EVERY_MS;
+      if (linked && old && available.has(id)) void connected.refreshAiModels(id).catch(() => undefined);
+    }
+  }, 8_000);
   const automatic = autoActions({ read: () => snapshot, write: update, context, services, connected });
   const cards = cardActions({
     read: () => snapshot,
@@ -551,6 +562,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       news.dispose();
       clearInterval(promotionTimer);
       clearTimeout(firstPromotionCheck);
+      clearTimeout(firstModels);
       conversation.dispose();
     },
     ...cards,

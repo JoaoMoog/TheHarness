@@ -22,7 +22,7 @@ import { sampleDrift } from './drift';
 import { recoverAudit } from '../../domain/delivery/audit';
 import { taskBranchName } from '../../domain/tasks/naming';
 import { variablesOf } from '../../domain/connections/variables';
-import { SAMPLE_HEAD, fakeRemote } from './fake-services';
+import { SAMPLE_COPILOT_MODELS, SAMPLE_HEAD, fakeRemote } from './fake-services';
 import { toLocalDateString } from '../../kernel/time';
 import { messagePicture } from './picture';
 import { sampleMeetings } from './meetings';
@@ -1089,6 +1089,9 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
     problems: [],
     features: ALL_FEATURES,
     settings: {
+      // A lista do Copilot já veio (o Copilot está conectado): cada agente mostra o modelo sugerido; o do especialista em teste a pessoa trocou.
+      modelCatalogs: { copilot: { fetchedAt: minutesAgo(now, 50), models: SAMPLE_COPILOT_MODELS } },
+      agentModels: { copilot: { tester: { model: 'claude-sonnet-4.6', effort: 'high' } } },
       captureShortcut: 'Ctrl + Alt + A',
       startWithSystem: true,
       maxTasksInProgress: 3,

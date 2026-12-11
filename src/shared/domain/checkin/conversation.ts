@@ -567,7 +567,7 @@ export function conversationInputOf(
       .slice(0, MOST_PENDING)
       .map((item) => ({ id: item.id, taskId: item.taskId, text: short(item.text, 160) })),
     systems: snapshot.systems.map((system) => ({ id: system.id, name: system.name })),
-    model: modelFor(snapshot),
+    model: modelFor(snapshot, 'organizer'),
   };
 }
 

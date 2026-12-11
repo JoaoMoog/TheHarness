@@ -43,14 +43,23 @@ describe('as mensagens do Teams viram pedidos', () => {
     expect(looksLikeRequest('Você pode incluir o campo de CPF no relatório')).toBe(true);
   });
 
-  it('usa um modelo barato: o Haiku no Bedrock, na mesma região do principal, e "auto" no Copilot', () => {
-    const base = buildSampleSnapshot(NOW);
+  it('sem a lista de modelos, usa um modelo barato: o Haiku no Bedrock, na mesma região do principal, e "auto" no Copilot', () => {
+    const sample = buildSampleSnapshot(NOW);
+    const base = { ...sample, settings: { ...sample.settings, modelCatalogs: undefined, agentModels: undefined } };
     const bedrock = setVariables(setVariables(base, { IA_PROVEDOR: 'bedrock', BEDROCK_MODELO: 'us.anthropic.claude-opus-5-5' }, 'you'), {}, 'you');
     const withBedrock = connected.patchConnection(bedrock, 'bedrock', { status: 'connected', detail: '' });
     expect(basicModel(withBedrock)).toBe('us.anthropic.claude-haiku-5-5');
     expect(basicModel(setVariables(withBedrock, { BEDROCK_MODELO: 'anthropic.claude-sonnet-5' }, 'you'))).toBe('anthropic.claude-haiku-5-5');
     expect(basicModel(setVariables(withBedrock, { MODELO_BASICO: 'anthropic.claude-sonnet-5' }, 'you'))).toBe('anthropic.claude-sonnet-5');
     expect(basicModel(setVariables(base, { IA_PROVEDOR: 'copilot' }, 'you'))).toBe('auto');
+  });
+
+  it('com a lista de modelos, usa o do organizador: o mais barato da lista, ou o que a pessoa escolheu', () => {
+    const sample = buildSampleSnapshot(NOW);
+    expect(basicModel(sample)).toBe('gpt-5.4-mini#effort=low');
+    const chosen = { ...sample, settings: { ...sample.settings, agentModels: { copilot: { organizer: { model: 'claude-haiku-5.5' } } } } };
+    expect(basicModel(chosen)).toBe('claude-haiku-5.5');
+    expect(basicModel(setVariables(chosen, { MODELO_BASICO: 'auto' }, 'you'))).toBe('auto');
   });
 });
 
@@ -127,9 +136,9 @@ describe('o agente do Teams', () => {
     expect(paula.text).toContain('exportação para Excel');
     // O "valeu, pessoal!" não fica guardado em lugar nenhum.
     expect(JSON.stringify(app.get().inbox)).not.toContain('valeu');
-    // O Automático é avisado de cada pedido; o modelo é o básico.
+    // O Automático é avisado de cada pedido; o modelo é o básico (o mais barato da lista do Copilot).
     expect([...app.received].sort()).toEqual([carlos.id, paula.id].sort());
-    expect(app.models.every((model) => model === 'auto')).toBe(true);
+    expect(app.models.every((model) => model === 'gpt-5.4-mini#effort=low')).toBe(true);
     const teams = app.get().connections.find((connection) => connection.id === 'teams')!;
     expect(teams.messagesReadAt).toBe(at(2));
     expect(teams.detail).toBe('Última leitura: 4 mensagens novas, 2 viraram pedidos.');

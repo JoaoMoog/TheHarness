@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { ConnectionStep } from '@shared/domain/model';
 import type { ConversationInput, OrganizeInput, PrevalidationInput } from '@shared/application/ports';
-import { createCopilotService, engineEnv, copilotProblem, makeSdkClient, methodOf, pickAccount } from '../../src/main/adapters/ai/copilot';
+import { catalogOf, createCopilotService, engineEnv, copilotProblem, makeSdkClient, methodOf, modelOptions, pickAccount } from '../../src/main/adapters/ai/copilot';
 import type { ClientLike, ClientSettings, GithubLogin, LoginStep, SessionLike } from '../../src/main/adapters/ai/copilot';
 
 /** Um motor de mentira, que recebe o que deve responder. */
@@ -546,4 +546,61 @@ describe('GitHub Copilot', () => {
     expect(opened[0]).toMatch(/^https:\/\/github\.com\/login\/oauth\/authorize\?client_id=[^&]+&redirect_uri=http%3A%2F%2F127\.0\.0\.1%3A\d+%2Fcallback/);
     await copilot.dispose();
   }, 60_000);
+});
+
+describe('GitHub Copilot: os modelos de cada agente', () => {
+  const ask: OrganizeInput = {
+    request: { text: 'O PDF sai sem o total.', receivedAt: '2026-11-25T12:00:00.000Z' },
+    today: { date: '2026-11-25', weekday: 'quarta-feira' },
+    systems: [],
+    openTasks: [],
+    notes: [],
+    remember: false,
+    model: 'auto',
+  };
+
+  it('a lista vem do Copilot: categoria, preço e raciocínio de cada modelo, o Automático e os níveis da Fusion que a conta tem', () => {
+    const listed = catalogOf(
+      [
+        { id: 'auto', name: 'Auto' },
+        { id: 'leve-1', name: 'Leve 1', modelPickerCategory: 'lightweight', modelPickerPriceCategory: 'low', billing: { multiplier: 0.25 }, supportedReasoningEfforts: ['low', 'medium'], defaultReasoningEffort: 'low' },
+        { id: 'forte-1', name: 'Forte 1', modelPickerCategory: 'powerful', capabilities: { supports: { reasoningEffort: false } }, supportedReasoningEfforts: ['high'] },
+        { id: 'bloqueado', name: 'Bloqueado', policy: { state: 'disabled' } },
+        { id: 'claude-haiku-9', name: 'Claude Haiku 9' },
+      ],
+      [
+        { id: 'hydrafusion', displayName: 'Copilot Fusion High', type: 'fusion', fusionTier: 'high', status: { enabled: true } },
+        { id: 'hydrafusion-max', displayName: 'Copilot Fusion Max', type: 'fusion', fusionTier: 'max', status: { enabled: false } },
+        { id: 'fast', displayName: 'Rápido', type: 'auto', status: { enabled: true } },
+      ],
+    );
+    expect(listed).toEqual([
+      { id: 'auto', name: 'Auto', router: true, strength: 'balanced' },
+      { id: 'leve-1', name: 'Leve 1', strength: 'light', price: 'low', multiplier: 0.25, efforts: ['low', 'medium'], defaultEffort: 'low' },
+      // O Copilot diz que este não aceita nível de raciocínio: a lista dele não vale.
+      { id: 'forte-1', name: 'Forte 1', strength: 'strong' },
+      { id: 'bloqueado', name: 'Bloqueado', strength: 'balanced', disabled: true },
+      // Sem categoria: pelo nome.
+      { id: 'claude-haiku-9', name: 'Claude Haiku 9', strength: 'light' },
+      { id: 'fusion', tier: 'high', name: 'Copilot Fusion High', router: true, strength: 'strong' },
+    ]);
+  });
+
+  it('o modelo vai para a sessão com o raciocínio; a Fusion vai com o nível', () => {
+    expect(modelOptions('auto')).toEqual({});
+    expect(modelOptions('gpt-5.4')).toEqual({ model: 'gpt-5.4' });
+    expect(modelOptions('gpt-5.4#effort=high')).toEqual({ model: 'gpt-5.4', inference: { reasoningEffort: 'high' } });
+    expect(modelOptions('fusion#tier=high&effort=high')).toEqual({ model: 'fusion', fusionTier: 'high' });
+  });
+
+  it('lista os modelos da conta e pede cada trabalho com o modelo do agente', async () => {
+    const { copilot, seen } = await service({ signedIn: { login: 'ana', authType: 'user' }, answer: '{"kind":"not-a-request"}' });
+    // Um motor sem a lista completa: só os modelos.
+    await expect(copilot.listModels!()).resolves.toEqual([{ id: 'gpt-5.5-mini', name: 'gpt-5.5-mini', strength: 'light' }]);
+    await copilot.organize({ ...ask, model: 'fusion#tier=high' }, new AbortController().signal);
+    expect(seen.sessions.at(-1)).toMatchObject({ model: 'fusion', fusionTier: 'high' });
+    await copilot.organize({ ...ask, model: 'claude-haiku-5.5#effort=low' }, new AbortController().signal);
+    expect(seen.sessions.at(-1)).toMatchObject({ model: 'claude-haiku-5.5', inference: { reasoningEffort: 'low' } });
+    await copilot.dispose();
+  });
 });

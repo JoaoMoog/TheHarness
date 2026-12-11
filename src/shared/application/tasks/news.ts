@@ -119,7 +119,7 @@ export function newsActions(host: NewsHost): NewsActions {
     track(`briefing:${key}`, async (signal) => {
       try {
         const asked = await ai.writeBriefing!(
-          { since: dayAndTime(since.toISOString(), now()).toLowerCase(), ...(focus ? { focus } : {}), items: lines, model: modelFor(read()) },
+          { since: dayAndTime(since.toISOString(), now()).toLowerCase(), ...(focus ? { focus } : {}), items: lines, model: modelFor(read(), 'writer') },
           signal,
         );
         spend(asked.credits);
@@ -169,7 +169,7 @@ export function newsActions(host: NewsHost): NewsActions {
               task: { title: task.title, stage: t.stage[task.stage] },
               before: { title: change.before.title, summary: change.before.summary, acceptance: change.before.acceptance },
               after: { title: task.title, summary: task.summary, acceptance: task.acceptance },
-              model: modelFor(read()),
+              model: modelFor(read(), 'writer'),
             },
             signal,
           );

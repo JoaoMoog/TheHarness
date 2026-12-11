@@ -1,5 +1,6 @@
 import type { Snapshot } from '../snapshot';
-import type { Variable } from '../model';
+import type { Settings, Variable } from '../model';
+import { agentModelOf, modelSpec } from '../ai/agent-models';
 import type { InboxItem } from './model';
 import { aiTarget } from '../ai/ai-provider';
 import type { AiChoiceInput } from '../ai/ai-provider';
@@ -128,12 +129,16 @@ export function inboxInputOf(batch: TeamsBatch): Omit<InboxItem, 'id' | 'receive
 const BEDROCK_BASIC = 'anthropic.claude-haiku-5-5';
 
 /**
- * O modelo do agente que lê as mensagens: o de MODELO_BASICO, ou o mais barato
- * da IA em uso. O Copilot escolhe sozinho ("auto"), o que já sai mais barato.
+ * O modelo do agente que lê as mensagens: o de MODELO_BASICO; senão o do
+ * organizador (o escolhido na tela Agentes, ou o mais barato da lista do
+ * provedor); sem lista ainda, o mais barato que o app conhece. O Copilot sem
+ * lista escolhe sozinho ("auto"), o que já sai mais barato.
  */
-export function basicModel(snapshot: AiChoiceInput & { variables: readonly Variable[] }): string {
+export function basicModel(snapshot: AiChoiceInput & { variables: readonly Variable[]; settings?: Pick<Settings, 'agentModels' | 'modelCatalogs'> }): string {
   const chosen = variableValue(snapshot.variables, 'MODELO_BASICO')?.trim();
   if (chosen && chosen !== 'basico') return chosen;
+  const organizer = agentModelOf(snapshot.settings, aiTarget(snapshot), 'organizer');
+  if (organizer) return modelSpec(organizer.choice);
   if (aiTarget(snapshot) !== 'bedrock') return 'auto';
   const main = variableValue(snapshot.variables, 'BEDROCK_MODELO') ?? '';
   const region = /^([a-z]{2,4})\.anthropic\./.exec(main)?.[1];

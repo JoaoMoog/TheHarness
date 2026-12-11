@@ -1,5 +1,5 @@
 import type { TeamsMessage } from '../../domain/tasks/teams';
-import type { AzureProject, LocalAiState, QuestionKind } from '../../domain/model';
+import type { AiModelInfo, AzureProject, LocalAiState, QuestionKind } from '../../domain/model';
 import type {
   AiService,
   AzureRepository,
@@ -206,6 +206,26 @@ export function pretendOrganize(input: OrganizeInput): Record<string, unknown> {
     requestedBy: input.request.from ?? null,
   };
 }
+
+/** A lista de modelos de uma conta Copilot Business de mentira: o que o Copilot SDK devolveria, já nas palavras do app. */
+export const SAMPLE_COPILOT_MODELS: AiModelInfo[] = [
+  { id: 'auto', name: 'Automático', router: true, strength: 'balanced' },
+  { id: 'claude-haiku-5.5', name: 'Claude Haiku 5.5', strength: 'light', price: 'low', multiplier: 0.33, efforts: ['low', 'medium', 'high'], defaultEffort: 'medium' },
+  { id: 'gpt-5.4-mini', name: 'GPT-5.4 mini', strength: 'light', price: 'low', multiplier: 0.25, efforts: ['minimal', 'low', 'medium', 'high'], defaultEffort: 'low' },
+  { id: 'claude-sonnet-4.6', name: 'Claude Sonnet 4.6', strength: 'balanced', price: 'medium', multiplier: 1, efforts: ['low', 'medium', 'high'], defaultEffort: 'medium' },
+  { id: 'gpt-5.4', name: 'GPT-5.4', strength: 'balanced', price: 'medium', multiplier: 1, efforts: ['low', 'medium', 'high', 'xhigh'], defaultEffort: 'medium' },
+  { id: 'claude-opus-5.5', name: 'Claude Opus 5.5', strength: 'strong', price: 'high', multiplier: 3, efforts: ['low', 'medium', 'high', 'max'], defaultEffort: 'high' },
+  { id: 'fusion', tier: 'standard', name: 'Copilot Fusion Standard', router: true, strength: 'balanced' },
+  { id: 'fusion', tier: 'high', name: 'Copilot Fusion High', router: true, strength: 'strong' },
+  { id: 'fusion', tier: 'max', name: 'Copilot Fusion Max', router: true, strength: 'strong' },
+];
+
+/** A lista do Bedrock de mentira: os Claude da região, com o preço da tabela do app. */
+export const SAMPLE_BEDROCK_MODELS: AiModelInfo[] = [
+  { id: 'anthropic.claude-haiku-5-5', name: 'Claude Haiku 5.5', strength: 'light', dollars: { input: 0.1, output: 0.5 }, efforts: ['low', 'medium', 'high'], defaultEffort: 'high' },
+  { id: 'anthropic.claude-sonnet-5', name: 'Claude Sonnet 5', strength: 'balanced', dollars: { input: 2, output: 10 }, efforts: ['low', 'medium', 'high'], defaultEffort: 'high' },
+  { id: 'anthropic.claude-opus-5-5', name: 'Claude Opus 5.5', strength: 'strong', dollars: { input: 4, output: 20 }, efforts: ['low', 'medium', 'high'], defaultEffort: 'high' },
+];
 
 export function createFakeServices(options: FakeServicesOptions): Services {
   const delay = options.delayMs ?? 900;
@@ -749,6 +769,11 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
         return { model: 'auto', credits: 0.2 };
       },
+      async listModels() {
+        await abortable(delay);
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        return SAMPLE_COPILOT_MODELS;
+      },
       async organize(input, signal) {
         await abortable(delay, signal);
         if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
@@ -1110,6 +1135,11 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
       await abortable(delay);
       failing();
       return { model: 'anthropic.claude-opus-5-5', credits: 0.1 };
+    },
+    async listModels() {
+      await abortable(delay);
+      failing();
+      return SAMPLE_BEDROCK_MODELS;
     },
     async organize(input, signal) {
       failing();

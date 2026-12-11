@@ -24,7 +24,7 @@ import type { ReproduceAnswer, FixAnswer } from '../domain/ai/agents';
 import type { TestPlanAnswer } from '../domain/ai/test-plan';
 import type { ReleaseNotesInput } from '../domain/delivery/release-notes';
 import type { DriftCommit } from '../domain/delivery/drift';
-import type { EnvironmentId } from '../domain/model';
+import type { AiModelInfo, EnvironmentId } from '../domain/model';
 import type { RiskFacts } from '../domain/delivery/risk';
 import type { RememberIdea } from '../domain/brain/brain-judge';
 import type { RepoFacts, StudyAnswer, StudyInput } from '../domain/brain/study';
@@ -703,6 +703,8 @@ export interface AiService {
   signIn(input: { step: StepReporter; signal: AbortSignal; deviceCode?: boolean }): Promise<AiSignIn>;
   /** Uma pergunta minúscula que prova que a IA responde ("Testar IA"). */
   test(): Promise<{ model: string; credits: number }>;
+  /** Os modelos que a conta da pessoa pode usar neste provedor, com o que ele diz de cada um (`domain/ai/agent-models`). */
+  listModels?(): Promise<AiModelInfo[]>;
   /** Lê um pedido e diz o que ele é: uma tarefa nova, uma pendência de uma em andamento, ou nem é um pedido. */
   organize(input: OrganizeInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** Lê a tarefa comparando com o código dela. `progress` diz o que está lendo agora. */

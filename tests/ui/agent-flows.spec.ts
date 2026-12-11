@@ -68,6 +68,30 @@ test.describe('fluxos de agentes', () => {
     await expect(page.getByRole('dialog', { name: 'O jeito do Validador' })).toContainText('Responder sempre em português.');
   });
 
+  test('cada agente tem o modelo do tamanho do trabalho dele, e dá para trocar no "Editar"', async ({ page }) => {
+    await page.goto('/#agentes');
+    const panel = page.getByRole('region', { name: 'Modelos de IA' });
+    await expect(panel).toContainText('na sua conta do GitHub Copilot');
+    // Pesado na Fusion High; leve no mais barato da lista; o especialista em teste a pessoa já trocou.
+    await expect(page.getByTestId('agent-model-fixer')).toContainText('Copilot Fusion High');
+    await expect(page.getByTestId('agent-model-fixer')).toContainText('Sugerido');
+    await expect(page.getByTestId('agent-model-organizer')).toContainText('GPT-5.4 mini · raciocínio baixo');
+    await expect(page.getByTestId('agent-model-tester')).toContainText('Escolhido por você');
+
+    await page.getByRole('button', { name: 'Editar Corretor' }).click();
+    const dialog = page.getByRole('dialog', { name: 'O jeito do Corretor' });
+    await expect(dialog.getByRole('combobox', { name: 'Modelo', exact: true })).toHaveValue('');
+    await dialog.getByRole('combobox', { name: 'Modelo', exact: true }).selectOption({ label: 'Claude Opus 5.5' });
+    await expect(dialog).toContainText('3× o preço base');
+    await dialog.getByRole('combobox', { name: 'Raciocínio' }).selectOption({ label: 'máximo' });
+    await dialog.getByRole('button', { name: 'Salvar' }).click();
+    await expect(page.getByTestId('agent-model-fixer')).toContainText('Claude Opus 5.5 · raciocínio máximo');
+    await expect(page.getByTestId('agent-model-fixer')).toContainText('Escolhido por você');
+
+    await panel.getByRole('button', { name: 'Atualizar lista' }).click();
+    await expect(page.getByRole('status')).toContainText('Lista de modelos atualizada.');
+  });
+
   test('editar um fluxo: tirar um passo, marcar "esperar meu ok" e salvar', async ({ page }) => {
     await page.goto('/#agentes');
     const flows = page.getByRole('region', { name: 'Fluxos de agentes' });

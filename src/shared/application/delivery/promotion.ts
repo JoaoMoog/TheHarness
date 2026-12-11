@@ -206,7 +206,7 @@ export function promotionActions(host: PromotionHost): PromotionActions {
           target,
           files: checkout.files,
           diff: checkout.diff,
-          model: modelFor(snapshot),
+          model: modelFor(snapshot, 'writer'),
         },
         signal,
       );
@@ -380,7 +380,7 @@ export function promotionActions(host: PromotionHost): PromotionActions {
           environment: where,
           repositories: inputs,
           notes: [...summaryNotes, ...matching].map((note) => ({ id: note.id, text: note.text, label: noteLabel(note), ...(inSummary.has(note.id) ? { summary: true } : {}) })),
-          model: modelFor(snapshot),
+          model: modelFor(snapshot, 'code-reviewer'),
           maxCredits: creditsOf(snapshot),
         },
         (text) => {
@@ -602,7 +602,7 @@ export function promotionActions(host: PromotionHost): PromotionActions {
           ...(found.step ? { step: found.step } : {}),
           log: found.lines,
           ...(task ? { task: { title: task.title, summary: task.summary } } : {}),
-          model: modelFor(snapshot),
+          model: modelFor(snapshot, 'pipeline-explainer'),
         },
         AbortSignal.timeout(EXPLAIN_TIMEOUT_MS),
       );

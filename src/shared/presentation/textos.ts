@@ -37,6 +37,7 @@ import type { RiskLevel, SensitiveKind } from '../domain/delivery/risk';
 import { autopilotTexts } from './textos-autopilot';
 import { controlTexts } from './textos-control';
 import { flowTexts } from './textos-flows';
+import { modelTexts } from './textos-models';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -63,6 +64,8 @@ export const t = {
   control: controlTexts,
   /** Os fluxos de agentes e o jeito de cada agente (`textos-flows.ts`). */
   flows: flowTexts,
+  /** O modelo de IA de cada agente (`textos-models.ts`). */
+  models: modelTexts,
   appName: 'Maestro',
 
   common: {
@@ -2017,7 +2020,7 @@ export const t = {
       RESUMO_IA:
         'Na tela Hoje, as novidades desde a sua última visita. "ligado" (padrão): a IA resume em duas frases, diz por onde começar e explica o que mudou no texto de um card; só títulos e textos de cards vão para ela, nunca código. "desligado": a lista aparece do mesmo jeito, na ordem do app.',
       MODELO_BASICO:
-        'O modelo do agente que lê as mensagens do Teams e decide se são pedidos. "basico" (padrão): no Bedrock, o Claude Haiku (o mais barato), na mesma região do modelo principal; no Copilot, "auto". Pode trocar pelo ID de outro modelo.',
+        'O modelo do agente que lê as mensagens do Teams e decide se são pedidos. "basico" (padrão): o modelo do organizador na tela Agentes (o mais barato da lista do provedor, se você não trocou); sem a lista ainda, o Claude Haiku no Bedrock e "auto" no Copilot. Pode trocar pelo ID de outro modelo.',
       BUILD_CORRECAO_IA:
         'Quando a pipeline de uma tarefa quebra por erro no código ou num teste. "fazer" (padrão): a IA lê o log, corrige numa branch nova, abre o pull request para dev e revisa ele, sem você pedir; você só aprova. "propor": mostra o botão "Corrigir com a IA". "desligada": nem o botão.',
       AWS_ENTRADA:
@@ -2028,7 +2031,8 @@ export const t = {
       AWS_ACCESS_KEY_ID: 'Só se a empresa entrega chaves de acesso do IAM. Vai junto com o segredo abaixo.',
       AWS_SECRET_ACCESS_KEY: 'O segredo da chave de acesso acima.',
       AWS_SESSION_TOKEN: 'Só para chaves temporárias (as que começam com ASIA).',
-      BEDROCK_MODELO: 'O ID do modelo no Bedrock. anthropic.claude-opus-5-5 é o mais capaz; anthropic.claude-sonnet-5 é liberado para toda conta.',
+      BEDROCK_MODELO:
+        'O ID do modelo no Bedrock, para o teste da conexão e enquanto o app não tem a lista de modelos da região. Com a lista, cada agente usa o modelo dele (tela Agentes). anthropic.claude-sonnet-5 é liberado para toda conta.',
       POLLY_VOZ:
         'A voz que lê as perguntas do check-in quando a AWS está conectada: Camila, Vitória ou Thiago. Usa a mesma entrada do Bedrock (as chaves de acesso ou o perfil; a chave só do Bedrock não serve).',
       POLLY_REGIAO: 'Só se o Polly da empresa estiver em outra região que a do Bedrock.',
@@ -2042,7 +2046,8 @@ export const t = {
       SAUDE_REGIAO: 'Só se produção estiver em outra região que a do Bedrock.',
       COPILOT_GITHUB_TOKEN: 'Só se o botão Conectar não conseguir entrar. Um token do GitHub com a permissão "Copilot Requests".',
       COPILOT_MOTOR: 'Só se a rede bloquear o download: o caminho de um motor do Copilot já instalado.',
-      COPILOT_MODELO: 'Com "auto", o Copilot escolhe o modelo. "Testar IA" mostra os modelos que a consultoria liberou.',
+      COPILOT_MODELO:
+        'Só vale enquanto o app ainda não tem a lista de modelos do Copilot. Com a lista, cada agente usa o modelo dele (o sugerido para o trabalho, ou o que você escolheu na tela Agentes). Com "auto", o Copilot escolhe.',
       COPILOT_LIMITE_CREDITOS: 'Máximo de créditos de IA que uma pré-validação pode gastar. 1 crédito vale US$ 0,01.',
       COPILOT_LIMITE_DIA:
         'Máximo de créditos de IA que o app gasta sozinho por dia, com o Automático ligado. O que você pede com um clique não conta.',

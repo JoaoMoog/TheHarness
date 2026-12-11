@@ -17,7 +17,7 @@ export * from './brain/model';
 export * from './connections/model';
 export * from './calendar/model';
 import type { AutoModes } from './ai/autopilot';
-import type { AgentFlow, AgentGuides } from './ai/model';
+import type { AgentFlow, AgentGuides, AgentModels, AiModelCatalog } from './ai/model';
 
 /* --------------------------------------------------------------- ambientes */
 
@@ -122,6 +122,10 @@ export interface Settings {
   agentFlows?: AgentFlow[];
   /** "Fazer agora" pergunta se a pessoa quer deixar os agentes fazerem. Ausente: pergunta. */
   askFlowOnFocus?: boolean;
+  /** O modelo de IA que a pessoa escolheu em cada agente (`domain/ai/agent-models`). Ausente: o sugerido para o trabalho dele. */
+  agentModels?: AgentModels;
+  /** A última lista de modelos que cada provedor devolveu para a conta da pessoa. */
+  modelCatalogs?: Partial<Record<'copilot' | 'bedrock', AiModelCatalog>>;
 }
 
 /** O congelamento de produção, nos dias de Brasília. */

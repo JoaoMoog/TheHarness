@@ -278,6 +278,8 @@ export interface MaestroApi {
   disconnect(id: ConnectableId): Promise<void>;
   /** Prova que a conexão funciona: uma chamada barata ao Azure; uma pergunta pequenininha à IA ("Testar IA"). */
   testConnection(id: ConnectableId): Promise<void>;
+  /** Pede de novo ao provedor de IA (o em uso, ou o dado) a lista de modelos da conta da pessoa, para cada agente usar o dele. */
+  refreshAiModels(provider?: 'copilot' | 'bedrock'): Promise<void>;
   /** Procura de novo os repositórios neste computador. */
   findRepositories(): Promise<void>;
   /**
