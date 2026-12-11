@@ -30,16 +30,24 @@ const MAX_LENGTH = 8192;
 const MAX_INTERNAL_LENGTH = 32768;
 
 export interface Cipher {
-  available(): boolean;
-  encrypt(text: string): Buffer;
-  decrypt(data: Buffer): string;
+  available(): Promise<boolean>;
+  encrypt(text: string): Promise<Buffer>;
+  /** O texto, e se ele deve ser cifrado de novo (a chave do Windows mudou ou ficou mais forte). */
+  decrypt(data: Buffer): Promise<{ text: string; reEncrypt: boolean }>;
 }
 
-/** A criptografia do próprio Windows para este usuário. Só dá para usar depois que o app está pronto. */
+/**
+ * A criptografia do próprio Windows para este usuário. Só dá para usar depois que o app está pronto.
+ * As versões Async do safeStorage leem o que as antigas (encryptString) gravaram: ninguém perde o login
+ * ao trocar de uma para a outra.
+ */
 export const windowsCipher: Cipher = {
-  available: () => safeStorage.isEncryptionAvailable(),
-  encrypt: (text) => safeStorage.encryptString(text),
-  decrypt: (data) => safeStorage.decryptString(data),
+  available: () => safeStorage.isAsyncEncryptionAvailable(),
+  encrypt: (text) => safeStorage.encryptStringAsync(text),
+  decrypt: async (data) => {
+    const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(data);
+    return { text: result, reEncrypt: shouldReEncrypt };
+  },
 };
 
 /**
@@ -83,6 +91,9 @@ export function redact(text: string): string {
 export async function openSecrets({ dir, cipher = windowsCipher }: { dir: string; cipher?: Cipher }): Promise<Secrets> {
   const file = join(dir, FILE);
   const values = new Map<string, string>();
+  // Perguntado uma vez: a resposta não muda enquanto o app está aberto.
+  const canKeep = await cipher.available().catch(() => false);
+  let reEncrypt = false;
 
   let text: string | null = null;
   try {
@@ -97,7 +108,8 @@ export async function openSecrets({ dir, cipher = windowsCipher }: { dir: string
         // Os logins que o app guardou sozinho também voltam: sem eles, a pessoa teria de entrar de novo a cada abertura.
         if (typeof encrypted !== 'string' || !(variableDef(name)?.secret || isInternal(name))) continue;
         try {
-          const value = cipher.decrypt(Buffer.from(encrypted, 'base64'));
+          const { text: value, reEncrypt: again } = await cipher.decrypt(Buffer.from(encrypted, 'base64'));
+          if (again) reEncrypt = true;
           values.set(name, value);
           held.add(value);
         } catch {
@@ -112,14 +124,17 @@ export async function openSecrets({ dir, cipher = windowsCipher }: { dir: string
   async function write(): Promise<void> {
     await mkdir(dir, { recursive: true });
     const secrets: Record<string, string> = {};
-    for (const [name, value] of values) secrets[name] = cipher.encrypt(value).toString('base64');
+    for (const [name, value] of values) secrets[name] = (await cipher.encrypt(value)).toString('base64');
     await replaceFile(file, `${JSON.stringify({ version: VERSION, secrets }, null, 2)}\n`, 0o600);
   }
+
+  // A chave do Windows mudou desde a última gravação: tudo é cifrado de novo com a atual, sem a pessoa perceber.
+  if (reEncrypt && canKeep) await write().catch(() => console.error('could not re-encrypt the secrets'));
 
   return {
     names: () => [...values.keys()],
     get: (name) => values.get(name),
-    canKeep: () => cipher.available(),
+    canKeep: () => canKeep,
     async set(name, given) {
       if (!variableDef(name)?.secret) throw new SecretNotKeptError('not-a-secret');
       await store(name, given);
@@ -141,7 +156,7 @@ export async function openSecrets({ dir, cipher = windowsCipher }: { dir: string
     const value = given.trim();
     if (!value) throw new SecretNotKeptError('empty');
     if (value.length > (isInternal(name) ? MAX_INTERNAL_LENGTH : MAX_LENGTH) || /[\u0000-\u001f\u007f]/.test(value)) throw new SecretNotKeptError('not-valid');
-    if (!cipher.available()) throw new SecretNotKeptError('no-encryption');
+    if (!canKeep) throw new SecretNotKeptError('no-encryption');
     values.set(name, value);
     held.add(value);
     await write();
