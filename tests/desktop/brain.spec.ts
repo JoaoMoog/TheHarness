@@ -68,6 +68,7 @@ test('as notas viram arquivos Markdown que a pessoa pode mudar e apagar, e o arq
     location.hash = '#cerebro';
   });
   const screen = window.getByRole('main');
+  await screen.getByRole('tab', { name: 'Lista' }).click();
   await expect(screen.getByText(NOTE)).toBeVisible();
   // No app instalado a pasta abre na tela (isso não é testado aqui).
   await screen.getByRole('button', { name: 'Abrir pasta do Cérebro' }).click();
@@ -130,6 +131,7 @@ test('a IA local cuida das notas enquanto o computador descansa: cada mudança �
     location.hash = '#cerebro';
   });
   const screen = window.getByRole('main');
+  await screen.getByRole('tab', { name: 'Lista' }).click();
   const learned = screen.getByRole('region', { name: 'Aprendi esta semana' });
 
   // Duas notas diziam o mesmo: uma cedeu o lugar, e quem diz isso é a IA local, com o motivo.
