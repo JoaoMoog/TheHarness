@@ -555,6 +555,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     writeTestPlan: agents.writeTestPlan,
     attachTestPlan: agents.attachTestPlan,
     reviewWithAi: reviewRequests.reviewWithAi,
+    voteOnReview: reviewRequests.voteOnReview,
     explain: explanations.explain,
     refreshNews: news.refreshNews,
     seenNews: news.seenNews,

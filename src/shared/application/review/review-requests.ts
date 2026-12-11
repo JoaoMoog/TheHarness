@@ -1,20 +1,21 @@
 import type { MaestroApi, Snapshot } from '../../contracts/api';
-import type { ReviewRequest, ReviewRequestAi } from '../../domain/model';
+import type { ReviewRequest, ReviewRequestAi, ReviewVote, ReviewVoteResult } from '../../domain/model';
 import { modelFor } from '../../domain/ai/ai-provider';
 import { reviewModeOf } from '../../domain/review/pr-review';
-import { reviewRequestId, reviewRequestProjects } from '../../domain/review/review-requests';
+import { VOTE_VALUE, reviewRequestId, reviewRequestProjects } from '../../domain/review/review-requests';
 import { variableValue } from '../../domain/connections/variables';
 import type { ChangeContext } from '../../domain/tasks/transitions';
 import { t } from '../../presentation/textos';
 import { aiOf } from '../ai/ai';
-import { ConnectError, FixError, NotAvailableError } from '../ports';
+import { ConnectError, FixError, NotAvailableError, VoteRefusedError } from '../ports';
 import type { Services } from '../ports';
 
 /**
  * Os pull requests de outras pessoas em que quem usa o app é revisor. O app
  * os lê do Azure DevOps de tempos em tempos e, para cada um novo (ou com
- * commit novo), a IA lê o que ele muda e resume. Nada é escrito no Azure: a
- * revisão continua sendo da pessoa.
+ * commit novo), a IA lê o que ele muda e resume. A IA nunca vota: o voto
+ * (aprovar, aprovar com sugestões, esperar o autor, rejeitar) só vai para o
+ * Azure quando a pessoa clica.
  */
 
 export interface ReviewRequestsHost {
@@ -26,7 +27,7 @@ export interface ReviewRequestsHost {
   everyMs?: number;
 }
 
-export type ReviewRequestActions = Pick<MaestroApi, 'reviewWithAi'> & {
+export type ReviewRequestActions = Pick<MaestroApi, 'reviewWithAi' | 'voteOnReview'> & {
   /** Lê a lista de novo, se já deu o tempo (ou sempre, com `force`), e põe a IA nos que ainda não foram lidos. */
   refresh(force?: boolean): Promise<void>;
   /** Espera as leituras da IA em andamento terminarem. */
@@ -171,6 +172,35 @@ export function reviewRequestActions(host: ReviewRequestsHost): ReviewRequestAct
     },
     async reviewWithAi(id) {
       begin(id);
+    },
+    async voteOnReview(id: string, vote: ReviewVote): Promise<ReviewVoteResult> {
+      const request = read().reviewRequests?.find((candidate) => candidate.id === id);
+      const azure = services.azure;
+      const org = orgOf();
+      if (!request || !azure?.voteOnPullRequest || !org) return { ok: false, why: 'offline' };
+      try {
+        await azure.voteOnPullRequest(org, {
+          project: request.project,
+          repository: request.repositoryId ?? request.repository,
+          pullRequestId: request.pullRequestId,
+          vote: VOTE_VALUE[vote],
+          ...(request.required ? { required: true } : {}),
+        });
+      } catch (error) {
+        if (error instanceof VoteRefusedError) {
+          // Um pull request que não está mais lá sai da lista.
+          if (error.gone) {
+            const now = read();
+            write({ ...now, reviewRequests: (now.reviewRequests ?? []).filter((candidate) => candidate.id !== id) });
+          }
+          return { ok: false, why: error.gone ? 'gone' : 'refused', ...(error.reason ? { said: error.reason } : {}) };
+        }
+        if (error instanceof ConnectError && error.kind === 'unexpected') return { ok: false, why: 'refused', ...(error.detail ? { said: error.detail.replace(/^\d{3}\s*/, '') } : {}) };
+        return { ok: false, why: 'offline' };
+      }
+      const now = read();
+      write({ ...now, reviewRequests: (now.reviewRequests ?? []).map((candidate) => (candidate.id === id ? { ...candidate, vote } : candidate)) });
+      return { ok: true };
     },
     async idle() {
       await reading;

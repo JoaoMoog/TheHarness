@@ -348,6 +348,20 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
         json(200, thread);
         return;
       }
+      // O voto de um revisor: só num pull request ativo, como no Azure.
+      if (parts[8] === 'reviewers' && parts[9] && request.method === 'PUT') {
+        if (pr.status !== 'active') {
+          json(409, { message: 'TF401181: The pull request cannot be edited due to its state.' });
+          return;
+        }
+        const asked = JSON.parse(body || '{}');
+        pr.reviewers ??= [];
+        const reviewer = pr.reviewers.find((candidate) => candidate.id === parts[9]);
+        if (reviewer) Object.assign(reviewer, asked);
+        else pr.reviewers.push({ id: parts[9], ...asked });
+        json(200, { id: parts[9], ...asked });
+        return;
+      }
       if (request.method === 'PATCH') Object.assign(pr, JSON.parse(body || '{}'));
       // Com o "juntar sozinho" ligado, ele entra na conferida seguinte.
       if (request.method === 'GET' && pr.autoCompleteSetBy) pr.status = 'completed';

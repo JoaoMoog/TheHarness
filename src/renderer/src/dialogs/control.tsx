@@ -16,6 +16,7 @@ import { RouteLine } from '@/components/journey';
 import { RunFailure, RunStatusPill, StageBar } from '@/components/pipeline';
 import { ReleaseHealthView } from '@/components/release-health';
 import { RequestCard } from '@/components/requests';
+import { ReviewVoteButtons, ReviewVotePill } from '@/components/review-vote';
 import { useApp } from '@/lib/app';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
@@ -225,9 +226,16 @@ function ReviewPeek({ reviewId }: { reviewId: string }): ReactNode {
     <div className="flex flex-col gap-3">
       <p className="font-heading text-lg font-semibold">{review.title}</p>
       <p className="text-caption text-muted-foreground">
-        {review.author} · {review.repository} · {timeAgo(review.createdAt, now)}
+        {review.author} · {review.repository} · {timeAgo(review.createdAt, now)} · {t.reviewRequests.branches(review.source, review.target)}
       </p>
+      {review.vote !== 'none' || review.required ? (
+        <p className="flex flex-wrap items-center gap-2">
+          <ReviewVotePill vote={review.vote} />
+          {review.required ? <Pill tone="info">{t.reviewRequests.vote.required}</Pill> : null}
+        </p>
+      ) : null}
       {review.ai?.summary ? <p className="text-sm">{review.ai.summary}</p> : null}
+      <ReviewVoteButtons request={review} size="md" />
       <OutLink href={review.url}>{t.reviewRequests.open}</OutLink>
     </div>
   );
@@ -337,14 +345,17 @@ export function PeekListDialog({ list }: { list: 'attention' | 'reviews' | 'agen
       ) : (
         <ul className="divide-y divide-border">
           {reviews.map((review) => (
-            <li key={review.id} className="flex items-start gap-3 py-2.5">
-              <span className="min-w-0 flex-1">
-                <span className="block font-medium">{review.title}</span>
-                <span className="block text-sm text-muted-foreground">
-                  {review.author} · {review.repository} · {timeAgo(review.createdAt, now)}
+            <li key={review.id} className="flex flex-col gap-2 py-3">
+              <span className="flex items-start gap-3">
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">{review.title}</span>
+                  <span className="block text-sm text-muted-foreground">
+                    {review.author} · {review.repository} · {timeAgo(review.createdAt, now)}
+                  </span>
                 </span>
+                <OutLink href={review.url}>{t.control.feed.review_}</OutLink>
               </span>
-              <OutLink href={review.url}>{t.control.feed.review_}</OutLink>
+              <ReviewVoteButtons request={review} />
             </li>
           ))}
         </ul>

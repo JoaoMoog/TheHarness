@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Snapshot } from '@shared/contracts/api';
 import { reviewRequestActions } from '@shared/application/review/review-requests';
 import type { Services } from '@shared/application/ports';
-import { reviewRequestId, reviewRequestProjects, waitingReviews } from '@shared/domain/review/review-requests';
+import { ConnectError, VoteRefusedError } from '@shared/application/ports';
+import { reviewRequestId, reviewRequestProjects, voteOf, waitingReviews } from '@shared/domain/review/review-requests';
 import { createFakeServices } from '@shared/adapters/sample/fake-services';
 import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 
@@ -82,5 +83,40 @@ describe('os pull requests para revisar', () => {
       status: 'failed',
       problem: expect.stringContaining('não está neste computador'),
     });
+  });
+
+  it('o número do Azure vira o voto', () => {
+    expect([10, 5, 0, -5, -10].map(voteOf)).toEqual(['approved', 'suggestions', 'none', 'waiting', 'rejected']);
+  });
+
+  it('"Aprovar" envia o voto 10 ao Azure, guarda o voto e o pull request sai do "Para revisar"', async () => {
+    const services = fakes();
+    const vote = vi.spyOn(services.azure!, 'voteOnPullRequest');
+    const start = buildSampleSnapshot(NOW);
+    const app = host(services, { ...start, reviewRequests: start.reviewRequests!.map((request) => (request.id === 'portal-web#9821' ? { ...request, required: true, repositoryId: 'r-9' } : request)) });
+    expect(await app.actions.voteOnReview('portal-web#9821', 'approved')).toEqual({ ok: true });
+    expect(vote).toHaveBeenCalledWith(expect.any(String), { project: 'Pagamentos MM', repository: 'r-9', pullRequestId: 9821, vote: 10, required: true });
+    expect(app.get().reviewRequests!.find((request) => request.id === 'portal-web#9821')?.vote).toBe('approved');
+    expect(waitingReviews(app.get(), null).map((request) => request.id)).toEqual(['approver-api#4410']);
+
+    // Aguardar o autor: -5, e continua esperando você.
+    expect(await app.actions.voteOnReview('approver-api#4410', 'waiting')).toEqual({ ok: true });
+    expect(vote).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ repository: 'approver-api', vote: -5 }));
+    expect(waitingReviews(app.get(), null).map((request) => request.id)).toEqual(['approver-api#4410']);
+  });
+
+  it('o que o Azure recusa volta nas palavras dele e o voto não muda; um pull request que sumiu sai da lista', async () => {
+    const services = fakes();
+    const app = host(services, buildSampleSnapshot(NOW));
+    vi.spyOn(services.azure!, 'voteOnPullRequest').mockRejectedValueOnce(new VoteRefusedError('TF401181: The pull request cannot be edited due to its state.'));
+    expect(await app.actions.voteOnReview('portal-web#9821', 'approved')).toEqual({ ok: false, why: 'refused', said: 'TF401181: The pull request cannot be edited due to its state.' });
+    expect(app.get().reviewRequests!.find((request) => request.id === 'portal-web#9821')?.vote).toBe('none');
+
+    vi.spyOn(services.azure!, 'voteOnPullRequest').mockRejectedValueOnce(new ConnectError('offline', '503'));
+    expect(await app.actions.voteOnReview('portal-web#9821', 'approved')).toEqual({ ok: false, why: 'offline' });
+
+    vi.spyOn(services.azure!, 'voteOnPullRequest').mockRejectedValueOnce(new VoteRefusedError('TF401180: The requested pull request was not found.', true));
+    expect(await app.actions.voteOnReview('portal-web#9821', 'approved')).toMatchObject({ ok: false, why: 'gone' });
+    expect(app.get().reviewRequests!.some((request) => request.id === 'portal-web#9821')).toBe(false);
   });
 });

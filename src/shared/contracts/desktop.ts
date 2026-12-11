@@ -76,6 +76,7 @@ const LISTED_METHODS = [
   'continueAgentFlow',
   'attachTestPlan',
   'reviewWithAi',
+  'voteOnReview',
   'explain',
   'refreshNews',
   'seenNews',

@@ -1184,6 +1184,7 @@ export function sampleReviewRequests(now: Date): ReviewRequest[] {
       source: 'feature/comprovante-qrcode',
       target: 'develop',
       vote: 'none',
+      required: true,
       commit: 'a1b2c3d',
       ai: {
         status: 'done',

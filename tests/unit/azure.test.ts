@@ -404,6 +404,30 @@ describe('Azure DevOps: pull requests e pipelines', () => {
     expect(await azure.pullRequestStatus!(fake.org, 'Pagamentos', 'pagamentos-api', pr.id)).toBe('completed');
   });
 
+  it('vota num pull request como o botão do Azure, mantém o "obrigatório" e devolve a recusa nas palavras dele', async () => {
+    const fake = await fakeAzure();
+    const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
+    const pr = await azure.createPullRequest!(fake.org, 'Pagamentos', 'pagamentos-api', { source: 'feature/x', target: 'develop', title: 'X', description: 'x', autoComplete: false });
+    await azure.voteOnPullRequest!(fake.org, { project: 'Pagamentos', repository: 'pagamentos-api', pullRequestId: pr.id, vote: 10, required: true });
+    const vote = fake.calls.find((call) => call.method === 'PUT');
+    expect(vote!.path).toBe(`/empresa-exemplo/Pagamentos/_apis/git/repositories/pagamentos-api/pullrequests/${pr.id}/reviewers/u-1`);
+    expect(JSON.parse(vote!.body!)).toEqual({ vote: 10, isRequired: true });
+    // Tirar o voto, sem ser obrigatório: só o voto vai.
+    await azure.voteOnPullRequest!(fake.org, { project: 'Pagamentos', repository: 'pagamentos-api', pullRequestId: pr.id, vote: 0 });
+    expect(JSON.parse(fake.calls.filter((call) => call.method === 'PUT')[1]!.body!)).toEqual({ vote: 0 });
+
+    // Um pull request que já foi juntado: o Azure diz não, e o que ele disse chega.
+    const merged = await azure.createPullRequest!(fake.org, 'Pagamentos', 'pagamentos-api', { source: 'feature/y', target: 'develop', title: 'Y', description: 'y', autoComplete: true });
+    await azure.pullRequestStatus!(fake.org, 'Pagamentos', 'pagamentos-api', merged.id);
+    await expect(azure.voteOnPullRequest!(fake.org, { project: 'Pagamentos', repository: 'pagamentos-api', pullRequestId: merged.id, vote: 10 })).rejects.toMatchObject({
+      name: 'VoteRefusedError',
+      reason: 'TF401181: The pull request cannot be edited due to its state.',
+      gone: false,
+    });
+    // Um que não existe: sumiu.
+    await expect(azure.voteOnPullRequest!(fake.org, { project: 'Pagamentos', repository: 'pagamentos-api', pullRequestId: 9999, vote: 10 })).rejects.toMatchObject({ name: 'VoteRefusedError', gone: true });
+  });
+
   it('abre sem juntar sozinho para a revisão da IA, comenta numa conversa do pull request e liga o "juntar sozinho" depois', async () => {
     const fake = await fakeAzure();
     const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });

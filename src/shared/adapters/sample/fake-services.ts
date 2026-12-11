@@ -16,7 +16,7 @@ import type {
   Services,
   VoiceService,
 } from '../../application/ports';
-import { CloneError, ConnectError, FixError } from '../../application/ports';
+import { CloneError, ConnectError, FixError, VoteRefusedError } from '../../application/ports';
 import { stemsOf } from '../../domain/brain/brain';
 import { SMALL_WORDS, plainWords } from '../../domain/tasks/naming';
 import { suggestTitle } from '../../domain/tasks/request';
@@ -537,6 +537,11 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           },
         ];
         return all.filter((request) => projects.includes(request.project));
+      },
+      async voteOnPullRequest(_org, { pullRequestId }) {
+        await abortable(delay / 4);
+        // Um pull request que o autor já juntou: o Azure não aceita mais voto.
+        if (pullRequestId === 4999) throw new VoteRefusedError('TF401181: The pull request cannot be edited due to its state.');
       },
       async runFailureLog() {
         await abortable(delay / 4);
