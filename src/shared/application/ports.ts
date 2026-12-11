@@ -1,3 +1,5 @@
+import type { FoundBranch, TeamBuild, TeamPullRequest } from '../domain/delivery/team';
+import type { HomologNotice } from '../domain/delivery/homolog-notice';
 import type { PairVerdict } from '../domain/brain/brain-ai';
 import type { CommitChanges } from '../domain/delivery/diagnosis';
 import type {
@@ -299,6 +301,28 @@ export interface AzureService {
   reviewRequests?(org: string, projects: string[], signal?: AbortSignal): Promise<Array<Omit<ReviewRequest, 'id' | 'ai'>>>;
   /** O passo que falhou numa execução e o fim do log dele; null quando o Azure não diz qual foi. */
   runFailureLog?(org: string, project: string, runId: number): Promise<{ stage?: string; step: string; lines: string[] } | null>;
+  /**
+   * O trabalho do time num repositório: as branches com commit nos últimos
+   * dias, quem fez o último commit e os arquivos que cada uma muda em relação
+   * a `base` (produção). Uma branch cujo commit está em `known` não é lida de
+   * novo: os arquivos dela são os de lá.
+   */
+  teamBranches?(
+    org: string,
+    project: string,
+    repository: string,
+    input: { base: string; since: string; known: Record<string, { commit: string; files: string[]; filesCut?: boolean }>; signal?: AbortSignal },
+  ): Promise<FoundBranch[]>;
+  /** Os pull requests recentes de um projeto: os abertos e os juntados nos últimos dias, de todo mundo. */
+  teamPullRequests?(org: string, project: string, since: string, signal?: AbortSignal): Promise<TeamPullRequest[]>;
+  /** As execuções de pipeline de um projeto desde `since`, de todo mundo. */
+  teamBuilds?(org: string, project: string, since: string, signal?: AbortSignal): Promise<TeamBuild[]>;
+  /** Os avisos de homologação de um projeto: os cards com a etiqueta do aviso, mudados nos últimos dias. */
+  homologNotices?(org: string, project: string, signal?: AbortSignal): Promise<HomologNotice[]>;
+  /** Marca um aviso de homologação: cria o card com a etiqueta, a janela e o motivo. */
+  createHomologNotice?(org: string, project: string, input: { start: string; end: string; reason: string }): Promise<HomologNotice>;
+  /** Encerra um aviso antes da hora: fecha o card dele, com um comentário. */
+  endHomologNotice?(org: string, project: string, cardId: number, comment: string): Promise<void>;
   signOut(): Promise<void>;
 }
 

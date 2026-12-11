@@ -23,6 +23,8 @@ import { suggestTitle } from '../../domain/tasks/request';
 import { movesFrom, sortChildren } from '../../domain/tasks/cards';
 import { sampleMeetings } from './meetings';
 import { sampleDrift } from './drift';
+import { sampleBuilds, sampleFoundBranches, sampleNotices, samplePullRequests } from './team';
+import type { HomologNotice } from '../../domain/delivery/homolog-notice';
 import type { RepoFacts } from '../../domain/brain/study';
 
 /**
@@ -263,6 +265,8 @@ export function createFakeServices(options: FakeServicesOptions): Services {
   /** O que mudou em cada card de mentira; um card em que ninguém mexeu é novo e vazio. */
   const cards = new Map<number, CardNow>();
   const comments = new Map<number, CardComment[]>(Object.entries(options.cardComments ?? {}).map(([id, list]) => [Number(id), [...list]]));
+  /** Os avisos de homologação "no Azure": o do exemplo, mais os marcados. */
+  const notices: HomologNotice[] = sampleNotices(new Date());
   const commits: Array<{ path: string; branch: string; message: string }> = [];
   /** Os anexos que o app pôs em cada card (o roteiro de teste). */
   const attachments = new Map<number, Array<{ name: string; size: number; comment: string }>>();
@@ -619,6 +623,35 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         const commentNumber = commentId ?? 900 + list.length + 1;
         comments.set(id, [...list.filter((comment) => comment.id !== commentNumber), { id: commentNumber, text }]);
         return commentNumber;
+      },
+      // O time de mentira: quatro colegas e a própria pessoa (veja ./team).
+      async teamBranches(_org, _project, repository, { signal }) {
+        await abortable(delay / 4, signal);
+        return sampleFoundBranches(new Date(), repository);
+      },
+      async teamPullRequests(_org, project) {
+        return samplePullRequests(new Date(), project);
+      },
+      async teamBuilds(_org, project) {
+        return sampleBuilds(new Date(), project);
+      },
+      async homologNotices(_org, project) {
+        await abortable(delay / 4);
+        return notices.filter((notice) => notice.project === project);
+      },
+      async createHomologNotice(_org, project, input) {
+        await abortable(delay / 2);
+        created += 1;
+        const id = 5200 + created;
+        const notice = { id: String(id), cardId: id, project, ...input, by: 'Você', createdAt: new Date().toISOString(), url: `https://dev.azure.com/empresa/${encodeURIComponent(project)}/_workitems/edit/${id}`, type: 'Issue' };
+        notices.push(notice);
+        return notice;
+      },
+      async endHomologNotice(_org, _project, cardId, comment) {
+        await abortable(delay / 3);
+        const notice = notices.find((each) => each.cardId === cardId);
+        if (notice) notice.ended = true;
+        comments.set(cardId, [...(comments.get(cardId) ?? []), { id: 990, text: comment }]);
       },
       async signOut() {},
     },

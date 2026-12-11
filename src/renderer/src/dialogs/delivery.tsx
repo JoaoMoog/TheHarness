@@ -1,4 +1,4 @@
-import { ArrowRight, CircleCheck, TriangleAlert } from 'lucide-react';
+import { ArrowRight, CalendarClock, CircleCheck, Lock, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { EnvironmentId, Pipeline, Task } from '@shared/domain/model';
@@ -24,6 +24,9 @@ import {
   useDismiss,
 } from '@/components/kit';
 import { ReleaseRisk } from '@/components/release-risk';
+import { TeamOverlapSection } from '@/components/team';
+import { currentNotices, noticeForTask, projectsOfTask } from '@shared/domain/delivery/homolog-notice';
+import type { HomologNotice } from '@shared/domain/delivery/homolog-notice';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
@@ -49,16 +52,86 @@ function tomorrowMorning(now: Date): Date {
 
 type When = 'now' | 'later';
 
+/** O que a pessoa escolheu diante de um aviso de homologação: subir mesmo assim, com um motivo. */
+interface NoticeChoice {
+  override: boolean;
+  reason: string;
+}
+
+/** O aviso de homologação do time que trava esta subida no horário escolhido (sem exceção já registrada para ele). */
+function useBlockingNotice(task: Task, environment: EnvironmentId, at: Date): HomologNotice | undefined {
+  return useBlockingNoticeOrNone(task, environment, at);
+}
+
+function useBlockingNoticeOrNone(task: Task | undefined, environment: EnvironmentId, at: Date): HomologNotice | undefined {
+  const { snapshot } = useApp();
+  if (!task || environment !== 'hml' || Number.isNaN(at.getTime())) return undefined;
+  const notice = noticeForTask(snapshot, task, at);
+  return notice && task.promotions.hml.noticeOverride?.noticeId !== notice.id ? notice : undefined;
+}
+
+/** O aviso que trava a subida: de quem é, até quando, e as duas saídas (esperar acabar, ou subir com um motivo). */
+function NoticeGuard({
+  notice,
+  when,
+  choice,
+  onChoice,
+  onWait,
+}: {
+  notice: HomologNotice;
+  when: When;
+  choice: NoticeChoice;
+  onChoice: (choice: NoticeChoice) => void;
+  onWait: () => void;
+}): ReactNode {
+  const { now } = useApp();
+  const n = t.team.notice;
+  const until = dayAndTime(notice.end, now).toLowerCase();
+  return (
+    <section className="flex flex-col gap-3 rounded-md border border-destructive/50 bg-destructive-soft px-4 py-3" aria-live="polite">
+      <p className="flex items-start gap-2.5">
+        <Lock aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
+        <span className="flex flex-col gap-0.5">
+          <span className="font-semibold">{when === 'later' ? n.blockedLater(until) : n.blockedTitle(until)}</span>
+          <span className="text-sm">{n.blockedBody(notice.reason, n.by(notice.by))}</span>
+        </span>
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button size="sm" icon={<CalendarClock aria-hidden className="size-4" />} onClick={onWait}>
+          {n.waitButton}
+        </Button>
+        <label className="inline-flex cursor-pointer items-center gap-2 text-sm">
+          <input type="checkbox" checked={choice.override} onChange={(event) => onChoice({ ...choice, override: event.target.checked })} className="size-4 accent-destructive" />
+          {n.overrideToggle}
+        </label>
+      </div>
+      {choice.override ? (
+        <Field label={n.overrideReason} htmlFor="notice-override" hint={n.overrideHint}>
+          <TextInput id="notice-override" value={choice.reason} placeholder={n.overridePlaceholder} onChange={(event) => onChoice({ ...choice, reason: event.target.value })} />
+        </Field>
+      ) : null}
+    </section>
+  );
+}
+
 function PromoteForm({
   task,
   environment,
   when,
   onWhen,
+  dateTime,
+  setDateTime,
+  choice,
+  onChoice,
 }: {
   task: Task;
   environment: EnvironmentId;
   when: When;
   onWhen: (when: When) => void;
+  dateTime: string;
+  setDateTime: (value: string) => void;
+  choice: NoticeChoice;
+  onChoice: (choice: NoticeChoice) => void;
 }): ReactNode {
   const { api, snapshot, now, notify, features } = useApp();
   const dismiss = useDismiss();
@@ -67,8 +140,14 @@ function PromoteForm({
   const allowed = allChecksPassed(checks);
   const environmentName = t.environment[environment];
   const openPending = openPendingCount(snapshot, task.id);
-
-  const [dateTime, setDateTime] = useState(() => toDateTimeInputValue(tomorrowMorning(now)));
+  const at = when === 'later' ? new Date(dateTime) : now;
+  const notice = useBlockingNotice(task, environment, at);
+  const overriding = Boolean(notice && choice.override && choice.reason.trim());
+  // Sem trava agora, mas um aviso começa nas próximas horas: dito, para ninguém subir em cima da hora sem saber.
+  const soon =
+    environment === 'hml' && !notice && when === 'now'
+      ? currentNotices(snapshot.homologNotices, now, projectsOfTask(snapshot, task)).find((each) => new Date(each.start).getTime() - now.getTime() < 24 * 3_600_000)
+      : undefined;
 
   const pullRequests = task.repositories.flatMap((entry) => {
     const repository = snapshot.repositories.find((candidate) => candidate.id === entry.repositoryId);
@@ -77,13 +156,14 @@ function PromoteForm({
 
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();
-    if (!allowed) return;
+    if (!allowed || (notice && !overriding)) return;
+    const override = overriding ? { noticeOverride: choice.reason.trim() } : {};
     if (when === 'later') {
       const scheduledFor = new Date(dateTime).toISOString();
-      await api.promote({ taskId: task.id, environment, scheduledFor });
+      await api.promote({ taskId: task.id, environment, scheduledFor, ...override });
       notify(t.promote.scheduled(dayAndTime(scheduledFor, now).toLowerCase()));
     } else {
-      await api.promote({ taskId: task.id, environment });
+      await api.promote({ taskId: task.id, environment, ...override });
       notify(t.promote.opened(environmentName));
     }
     dismiss();
@@ -95,6 +175,28 @@ function PromoteForm({
         <span className="font-semibold">{task.title}</span>{' '}
         {task.cardId === undefined ? null : <span className="text-sm text-muted-foreground">{t.common.card(task.cardId)}</span>}
       </p>
+
+      {notice ? (
+        <NoticeGuard
+          notice={notice}
+          when={when}
+          choice={choice}
+          onChoice={onChoice}
+          onWait={() => {
+            onWhen('later');
+            setDateTime(toDateTimeInputValue(new Date(notice.end)));
+          }}
+        />
+      ) : null}
+      {soon ? (
+        <p className="flex items-start gap-2.5 rounded-md bg-warning-soft px-4 py-3">
+          <CalendarClock aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+          <span>{t.team.notice.soon(dayAndTime(soon.start, now).toLowerCase())}</span>
+        </p>
+      ) : null}
+
+      {/* Quem mais mexe nos mesmos arquivos: antes de tudo, é o que pode atrapalhar alguém. */}
+      {environment !== 'prod' ? <TeamOverlapSection task={task} environment={environment} /> : null}
 
       {/* Dito, não imposto: a pessoa decide se o que está pendente pode esperar. */}
       {openPending > 0 ? (
@@ -173,19 +275,22 @@ function PromoteForm({
       </section>
 
       {/* Fica no fluxo da página para os botões de baixo nunca mudarem de lugar sob o ponteiro. */}
-      <p className={cx('text-sm text-destructive', allowed && 'invisible')} aria-hidden={allowed}>
-        {t.promote.blocked}
+      <p className={cx('text-sm text-destructive', allowed && !(notice && !overriding) && 'invisible')} aria-hidden={allowed && !(notice && !overriding)}>
+        {allowed ? t.team.notice.needsChoice : t.promote.blocked}
       </p>
     </form>
   );
 }
 
 export function PromoteDialog({ taskId, environment }: { taskId: string; environment: EnvironmentId }): ReactNode {
-  const { snapshot, close } = useApp();
+  const { snapshot, close, now } = useApp();
   const [when, setWhen] = useState<When>('now');
+  const [dateTime, setDateTime] = useState(() => toDateTimeInputValue(tomorrowMorning(now)));
+  const [choice, setChoice] = useState<NoticeChoice>({ override: false, reason: '' });
   const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
+  const notice = useBlockingNoticeOrNone(task, environment, when === 'later' ? new Date(dateTime) : now);
   if (!task) return null;
-  const allowed = allChecksPassed(promotionChecks(task, environment));
+  const allowed = allChecksPassed(promotionChecks(task, environment)) && !(notice && !(choice.override && choice.reason.trim()));
 
   return (
     <Modal
@@ -201,7 +306,7 @@ export function PromoteDialog({ taskId, environment }: { taskId: string; environ
         </>
       }
     >
-      <PromoteForm task={task} environment={environment} when={when} onWhen={setWhen} />
+      <PromoteForm task={task} environment={environment} when={when} onWhen={setWhen} dateTime={dateTime} setDateTime={setDateTime} choice={choice} onChoice={setChoice} />
     </Modal>
   );
 }

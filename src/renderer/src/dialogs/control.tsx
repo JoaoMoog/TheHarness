@@ -1,4 +1,6 @@
 import { ExternalLink, Play } from 'lucide-react';
+import { TeamBranchPeek } from '@/components/team';
+import { NoticePeek } from './team';
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { RoomTarget } from '@shared/domain/control/room';
@@ -245,6 +247,10 @@ function peekTitle(target: RoomTarget): string {
       return t.control.peek.reviewsTitle;
     case 'drift':
       return t.nav.environments;
+    case 'team-branch':
+      return t.team.title;
+    case 'notice':
+      return t.team.notice.tag;
   }
 }
 
@@ -279,6 +285,8 @@ export function PeekDialog({ target }: { target: RoomTarget }): ReactNode {
       {target.kind === 'drift' ? <DriftPeek repositoryId={target.repositoryId} sha={target.sha} /> : null}
       {target.kind === 'review' ? <ReviewPeek reviewId={target.reviewId} /> : null}
       {target.kind === 'inbox' ? <InboxPeek inboxId={target.inboxId} /> : null}
+      {target.kind === 'team-branch' ? <TeamBranchPeek branchId={target.branchId} /> : null}
+      {target.kind === 'notice' ? <NoticePeek noticeId={target.noticeId} /> : null}
     </Modal>
   );
 }

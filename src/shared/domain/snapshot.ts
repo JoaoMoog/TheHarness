@@ -28,6 +28,8 @@ import type {
 import type { Features } from './connections/features';
 import type { RepositoryDrift } from './delivery/drift';
 import type { Briefing } from './tasks/news';
+import type { TeamActivity } from './delivery/team';
+import type { HomologNotice } from './delivery/homolog-notice';
 
 /** Tudo o que as telas leem, como um retrato coerente. */
 export interface Snapshot {
@@ -50,6 +52,10 @@ export interface Snapshot {
   reviewRequests?: ReviewRequest[];
   /** Os commits fora do lugar entre dev, homologação e produção, por repositório. Conferidos de tempos em tempos; só na memória. */
   drift?: RepositoryDrift[];
+  /** O que o time está fazendo: as branches de cada pessoa, lidas do Azure DevOps de tempos em tempos. Só na memória. */
+  team?: TeamActivity;
+  /** Os avisos de homologação do time (cards no Azure DevOps): valendo, por vir e os que acabaram há pouco. Só na memória. */
+  homologNotices?: HomologNotice[];
   /** "Explica pra mim": o que a IA disse de um commit, pull request ou falha, as mais novas primeiro. Só na memória. */
   explanations?: Explanation[];
   aiUsage: AiUsage;

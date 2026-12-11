@@ -470,3 +470,54 @@ describe('anexo no card', () => {
     ]);
   });
 });
+
+describe('Azure DevOps: o time e os avisos de homologação', () => {
+  it('lê as branches recentes de cada um, o que mudam desde produção, os pull requests e as pipelines', async () => {
+    const fake = await fakeAzure();
+    const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
+    const since = '2026-11-27T00:00:00.000Z';
+    const found = await azure.teamBranches!(fake.org, 'Pagamentos', 'pagamentos-api', { base: 'main', since, known: {} });
+    // Sem a própria produção, sem a branch velha; a de quem está conectado vem marcada.
+    expect(found.map((branch) => [branch.branch, branch.author, branch.mine ?? false, branch.lastCommit])).toEqual([
+      ['develop', 'Bot', false, 'Merge PR 7'],
+      ['feature/juros', 'Bruno Lima', false, 'Juros por dia'],
+      ['feature/minha', 'Ana Souza', true, 'Minha mudança'],
+    ]);
+    expect(found.find((branch) => branch.branch === 'feature/juros')?.files).toEqual(['src/Juros.cs', 'src/Multa.cs']);
+    const diffs = fake.calls.filter((call) => call.path.endsWith('/diffs/commits'));
+    expect(new URLSearchParams(diffs[0]?.query).get('baseVersion')).toBe('main');
+
+    // Um commit já conhecido não é lido de novo.
+    await azure.teamBranches!(fake.org, 'Pagamentos', 'pagamentos-api', { base: 'main', since, known: { 'feature/juros': { commit: 'j1', files: ['src/Juros.cs'] } } });
+    expect(fake.calls.filter((call) => call.path.endsWith('/diffs/commits'))).toHaveLength(diffs.length + 2);
+
+    const prs = await azure.teamPullRequests!(fake.org, 'Pagamentos', since);
+    expect(prs.map((pr) => [pr.id, pr.status, pr.target])).toEqual([
+      [7, 'completed', 'develop'],
+      [8, 'active', 'homologation'],
+    ]);
+    const builds = await azure.teamBuilds!(fake.org, 'Pagamentos', since);
+    expect(builds.map((build) => [build.branch, build.status])).toEqual([
+      ['feature/juros', 'running'],
+      ['feature/juros', 'failed'],
+    ]);
+  });
+
+  it('marca um aviso num card com a etiqueta, lê de volta e encerra fechando o card', async () => {
+    const fake = await fakeAzure();
+    const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
+    const input = { start: '2026-12-12T17:00:00.000Z', end: '2026-12-12T21:00:00.000Z', reason: 'Sprint 42 com o cliente' };
+    const notice = await azure.createHomologNotice!(fake.org, 'Pagamentos', input);
+    expect(notice).toMatchObject({ project: 'Pagamentos', ...input, by: 'Ana Souza', type: 'Issue' });
+    const sent = JSON.parse(fake.calls.find((call) => call.method === 'POST' && call.path.endsWith('/$Issue'))?.body ?? '[]') as Array<{ path: string; value: string }>;
+    expect(sent.find((field) => field.path === '/fields/System.Tags')?.value).toBe('Maestro: aviso de homologação');
+    expect(sent.find((field) => field.path === '/fields/System.Title')?.value).toBe('Homologação: não subir nada de 12/12 14:00 até 12/12 18:00');
+
+    const read = await azure.homologNotices!(fake.org, 'Pagamentos');
+    expect(read).toEqual([expect.objectContaining({ id: notice.id, start: input.start, end: input.end, reason: input.reason, by: 'Ana Souza' })]);
+    expect(read[0]?.ended).toBeUndefined();
+
+    await azure.endHomologNotice!(fake.org, 'Pagamentos', notice.cardId, 'Encerrado');
+    expect((await azure.homologNotices!(fake.org, 'Pagamentos'))[0]?.ended).toBe(true);
+  });
+});

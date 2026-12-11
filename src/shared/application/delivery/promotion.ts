@@ -19,6 +19,9 @@ import { changeTask } from '../../domain/connections/connected-state';
 import * as change from '../../domain/tasks/transitions';
 import type { ChangeContext } from '../../domain/tasks/transitions';
 import { t } from '../../presentation/textos';
+import { dayAndTime } from '../../presentation/format/dates';
+import { noticeForTask } from '../../domain/delivery/homolog-notice';
+import type { HomologNotice } from '../../domain/delivery/homolog-notice';
 import { aiOf } from '../ai/ai';
 import { ConnectError, FixError, NotAvailableError, PrevalidationError, isAbort } from '../ports';
 import type { AiService, AzureService, ReviewInput, Services } from '../ports';
@@ -115,6 +118,35 @@ export function promotionActions(host: PromotionHost): PromotionActions {
       const repository = snapshot.repositories.find((candidate) => candidate.id === entry.repositoryId);
       return repository && entry.branch ? [{ repository, branch: entry.branch }] : [];
     });
+  }
+
+  /* ------------------------------------------- avisos de homologação */
+
+  /** O aviso de homologação do time que segura agora a subida desta tarefa, quando não há exceção registrada para ele. */
+  function heldBy(taskId: string, at: string = host.context().now): HomologNotice | undefined {
+    const snapshot = read();
+    const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
+    if (!task) return undefined;
+    const notice = noticeForTask(snapshot, task, at);
+    if (!notice || task.promotions.hml.noticeOverride?.noticeId === notice.id) return undefined;
+    return notice;
+  }
+
+  /** A subida espera o aviso acabar: fica agendada para o fim dele. */
+  function waitForNotice(taskId: string, notice: HomologNotice): void {
+    const now = host.context().now;
+    setPromotion(taskId, 'hml', { status: 'scheduled', scheduledFor: notice.end, problem: undefined }, t.team.notice.history.waiting(dayAndTime(notice.end, new Date(now)).toLowerCase()));
+  }
+
+  /** A pessoa sobe mesmo durante o aviso: o motivo fica na tarefa e vai como comentário no card do aviso, para o time saber. */
+  function recordOverride(taskId: string, notice: HomologNotice, reason: string): void {
+    const task = read().tasks.find((candidate) => candidate.id === taskId);
+    if (!task) return;
+    setPromotion(taskId, 'hml', { noticeOverride: { noticeId: notice.id, reason, at: host.context().now } }, t.team.notice.history.overridden(reason));
+    const azure = services.azure;
+    const org = orgOf();
+    const who = read().connections.find((connection) => connection.id === 'azure')?.account || t.team.notice.who;
+    if (azure && org) void azure.saveComment(org, notice.project, notice.cardId, t.team.notice.overrideComment(task.title, reason, who)).catch(() => undefined);
   }
 
   /* --------------------------------------------------------------- subir */
@@ -682,7 +714,10 @@ export function promotionActions(host: PromotionHost): PromotionActions {
         const where = t.environment[environment];
         try {
           if (promotion.status === 'scheduled' && promotion.scheduledFor && new Date(promotion.scheduledFor).getTime() <= now) {
-            await promoteNow(task.id, environment);
+            // Na hora marcada, homologação travada por um aviso do time: espera o aviso acabar.
+            const notice = environment === 'hml' ? heldBy(task.id) : undefined;
+            if (notice) waitForNotice(task.id, notice);
+            else await promoteNow(task.id, environment);
           } else if (promotion.status === 'reviewing' && !reviews.has(reviewKey(task.id, environment))) {
             // Uma revisão que parou com o app fechado recomeça.
             beginReview(task.id, environment);
@@ -718,8 +753,13 @@ export function promotionActions(host: PromotionHost): PromotionActions {
               // Verde em dev: com HML_AUTOMATICO=fazer, homologação começa sozinha; com "propor", a Hoje oferece.
               const now = read().tasks.find((candidate) => candidate.id === task.id);
               if (environment === 'dev' && now && readyForHomologation(now) && autoPromoteModeOf(read()) === 'fazer') {
-                setPromotion(task.id, 'hml', {}, t.promotionWork.history.autoHomologation);
-                await promoteNow(task.id, 'hml');
+                const notice = heldBy(task.id);
+                if (notice) {
+                  waitForNotice(task.id, notice);
+                } else {
+                  setPromotion(task.id, 'hml', {}, t.promotionWork.history.autoHomologation);
+                  await promoteNow(task.id, 'hml');
+                }
               }
             }
           }
@@ -735,9 +775,20 @@ export function promotionActions(host: PromotionHost): PromotionActions {
   }
 
   return {
-    async promote({ taskId, environment, scheduledFor }: PromoteInput) {
+    async promote({ taskId, environment, scheduledFor, noticeOverride }: PromoteInput) {
       // Produção sobe pela Subida, com o de acordo do cliente e só os commits da tarefa.
       if (environment === 'prod') throw new NotAvailableError('promote:prod');
+      if (environment === 'hml') {
+        // Um aviso de homologação do time vale na hora da subida: com um motivo, sobe assim mesmo; sem, espera o aviso acabar.
+        const notice = heldBy(taskId, scheduledFor ?? host.context().now);
+        const reason = noticeOverride?.trim();
+        if (notice && reason) recordOverride(taskId, notice, reason);
+        else if (notice && !scheduledFor) {
+          needAzure('createPullRequest');
+          waitForNotice(taskId, notice);
+          return;
+        }
+      }
       if (scheduledFor) {
         needAzure('createPullRequest');
         setPromotion(taskId, environment, { status: 'scheduled', scheduledFor, problem: undefined }, t.promotionWork.history.scheduled(t.environment[environment]));

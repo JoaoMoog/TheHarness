@@ -148,6 +148,18 @@ export interface PromoteInput {
   environment: EnvironmentId;
   /** Data e hora ISO. Quando presente, a subida só fica agendada. */
   scheduledFor?: string;
+  /** Subir mesmo durante um aviso de homologação: o motivo, que vai como comentário no card do aviso. */
+  noticeOverride?: string;
+}
+
+export interface HomologNoticeInput {
+  /** O projeto do Azure DevOps onde o card do aviso fica. */
+  project: string;
+  /** ISO. */
+  start: string;
+  /** ISO. */
+  end: string;
+  reason: string;
 }
 
 export interface ConsentInput {
@@ -337,6 +349,12 @@ export interface MaestroApi {
   updateTaskBranch(taskId: string): Promise<Array<{ repository: string; result: 'merged' | 'up-to-date' | 'conflict' | 'dirty'; conflicts: string[] }>>;
   /** Confere agora se dev, homologação e produção divergem (um hotfix que não voltou para a dev, por exemplo). */
   checkDrift(): Promise<void>;
+  /** Lê de novo, agora, o que o time está fazendo e os avisos de homologação. */
+  refreshTeam(): Promise<void>;
+  /** Marca um aviso de homologação para o time: um card no Azure DevOps que todo mundo vê. */
+  createHomologNotice(input: HomologNoticeInput): Promise<void>;
+  /** Encerra um aviso de homologação antes da hora (fecha o card dele). */
+  endHomologNotice(noticeId: string): Promise<void>;
   /** "Levar para a dev": abre um pull request com o cherry-pick do commit para a branch de desenvolvimento. */
   bringBackDrift(input: { repositoryId: string; sha: string }): Promise<void>;
   /** "Revisar com a IA": a IA lê o que um pull request em que você é revisor muda e resume para você. Nada vai para o Azure. */

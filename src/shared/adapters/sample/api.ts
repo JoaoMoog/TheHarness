@@ -6,6 +6,8 @@ import { explainActions } from '../../application/review/explain';
 import { newsActions } from '../../application/tasks/news';
 import { freshnessActions } from '../../application/tasks/freshness';
 import { driftActions } from '../../application/delivery/drift';
+import { teamActions } from '../../application/delivery/team';
+import { noticeForTask } from '../../domain/delivery/homolog-notice';
 import { riskActions } from '../../application/delivery/risk';
 import { startActions } from '../../application/tasks/start';
 import { codeReviewActions } from '../../application/review/code-review';
@@ -37,6 +39,7 @@ import type { ChangeContext, Changed } from '../../domain/tasks/transitions';
 import { PRETEND_ANSWERS, PRETEND_LOCAL_AI, createFakeServices } from './fake-services';
 import { buildSampleSnapshot, cardOf } from './snapshot';
 import { t } from '../../presentation/textos';
+import { dayAndTime } from '../../presentation/format/dates';
 import { studyActions } from '../../application/brain/study';
 
 /** O exemplo pode fazer tudo: o que ele mostra só depende do que está conectado nele. */
@@ -184,6 +187,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const news = newsActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const freshness = freshnessActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const drift = driftActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const team = teamActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const risk = riskActions({ read: () => snapshot, services });
   const start = startActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const codeReview = codeReviewActions({ read: () => snapshot, write: (next) => update(next), context, services });
@@ -399,16 +403,29 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
 
     requestReview: codeReview.requestReview,
 
-    async promote({ taskId, environment, scheduledFor }: PromoteInput) {
+    async promote({ taskId, environment, scheduledFor, noticeOverride }: PromoteInput) {
       const where = { dev: 'Desenvolvimento', hml: 'Homologação', prod: 'Produção' }[environment];
+      // Os avisos de homologação do time valem aqui como no app: com motivo sobe, sem motivo espera o aviso acabar.
+      const notice = environment === 'hml' ? noticeForTask(snapshot, findTask(taskId), scheduledFor ?? stamp()) : undefined;
+      const held = notice && findTask(taskId).promotions.hml.noticeOverride?.noticeId !== notice.id ? notice : undefined;
+      if (held && noticeOverride?.trim()) {
+        setPromotion(taskId, 'hml', { ...findTask(taskId).promotions.hml, noticeOverride: { noticeId: held.id, reason: noticeOverride.trim(), at: stamp() } });
+        updateTask(taskId, (task) => withHistory(task, t.team.notice.history.overridden(noticeOverride.trim())));
+      } else if (held && !scheduledFor) {
+        setPromotion(taskId, 'hml', { status: 'scheduled', scheduledFor: held.end });
+        updateTask(taskId, (task) => withHistory(task, t.team.notice.history.waiting(dayAndTime(held.end, new Date()).toLowerCase())));
+        return;
+      }
+      const kept = findTask(taskId).promotions[environment].noticeOverride;
+      const override = kept ? { noticeOverride: kept } : {};
       if (scheduledFor) {
-        setPromotion(taskId, environment, { status: 'scheduled', scheduledFor });
+        setPromotion(taskId, environment, { status: 'scheduled', scheduledFor, ...override });
         updateTask(taskId, (task) => withHistory(task, `Subida para ${where} agendada.`));
         return;
       }
       const pullRequestId = 9900 + snapshot.tasks.length + ++sequence;
       // O exemplo mostra a revisão da IA já feita, com pontos de atenção que não seguram a subida.
-      setPromotion(taskId, environment, { status: 'pr-open', pullRequestId, updatedAt: stamp(), aiReview: sampleReview(stamp()) });
+      setPromotion(taskId, environment, { status: 'pr-open', pullRequestId, updatedAt: stamp(), aiReview: sampleReview(stamp()), ...override });
       updateTask(taskId, (task) => withHistory(task, `Pull Request para ${where} aberto.`));
     },
 
@@ -544,6 +561,9 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     seenCardChange: news.seenCardChange,
     updateTaskBranch: freshness.updateTaskBranch,
     checkDrift: drift.checkDrift,
+    refreshTeam: team.refreshTeam,
+    createHomologNotice: team.createHomologNotice,
+    endHomologNotice: team.endHomologNotice,
     bringBackDrift: drift.bringBackDrift,
     assessRisk: risk.assessRisk,
     async sendTaskChanges(taskId) {
