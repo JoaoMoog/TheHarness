@@ -2,7 +2,7 @@ import { CircleCheck, CircleDashed, CircleDot, CircleX, GitBranch } from 'lucide
 import { useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { Task } from '@shared/domain/model';
-import { hotfixRelease, hotfixStep } from '@shared/domain/delivery/hotfix';
+import { hotfixBranchOf, hotfixRelease, hotfixStep } from '@shared/domain/delivery/hotfix';
 import type { HotfixStep } from '@shared/domain/delivery/hotfix';
 import { Button, Code, Field, Panel, TextArea, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
@@ -52,8 +52,8 @@ export function HotfixPanel({ task }: { task: Task }): ReactNode {
   const mark = (index: number): Mark => (step === 'failed' && index === 2 ? 'failed' : index < at ? 'done' : index === at ? 'now' : 'later');
   const branches = task.hotfix ? task.hotfix.bases.map((base) => {
     const repository = snapshot.repositories.find((each) => each.id === base.repositoryId);
-    const branch = task.repositories.find((each) => each.repositoryId === base.repositoryId)?.branch;
-    return `${repository?.name ?? base.repositoryId}: ${branch ?? ''} ← ${base.base}`;
+    const branch = repository ? hotfixBranchOf(task, repository) : '';
+    return `${repository?.name ?? base.repositoryId}: ${branch} ← ${base.base}`;
   }) : [];
 
   async function run(kind: NonNullable<typeof busy>, action: () => Promise<unknown>, done?: string): Promise<void> {

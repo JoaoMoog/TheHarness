@@ -1,6 +1,6 @@
 import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { Release, ReleaseBranch, Task, TaskRepository } from '../../domain/model';
-import { hotfixBranchName, hotfixRepositories } from '../../domain/delivery/hotfix';
+import { hotfixBranchName, hotfixBranchOf, hotfixRepositories } from '../../domain/delivery/hotfix';
 import { incidentDraft } from '../../domain/delivery/incident';
 import { openedWar } from '../../domain/delivery/war-room';
 import { freezeReason } from '../../domain/delivery/freeze';
@@ -167,10 +167,10 @@ export function hotfixActions(host: HotfixHost): HotfixActions {
       const branches: ReleaseBranch[] = [];
       for (const base of task.hotfix.bases) {
         const repository = snapshot.repositories.find((each) => each.id === base.repositoryId);
-        const entry = task.repositories.find((each) => each.repositoryId === base.repositoryId);
-        if (!repository || !entry?.branch) continue;
-        if (push && repository.localPath) await push({ path: repository.localPath, branch: entry.branch });
-        branches.push({ repository: repository.name, branch: entry.branch, base: base.base, picked: [{ taskId, commits: [] }], leftOut: [] });
+        if (!repository) continue;
+        const branch = hotfixBranchOf(task, repository);
+        if (push && repository.localPath) await push({ path: repository.localPath, branch });
+        branches.push({ repository: repository.name, branch, base: base.base, picked: [{ taskId, commits: [] }], leftOut: [] });
       }
       if (branches.length === 0) throw new Error(t.hotfix.noRepositories);
       const by = account();

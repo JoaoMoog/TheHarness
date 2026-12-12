@@ -4,7 +4,8 @@ import { createSampleApi } from '@shared/adapters/sample/api';
 import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 import { sampleAwsCost } from '@shared/adapters/sample/production';
 import { incidentTimeline, openedWar, rulesReport, statusDue, statusEveryMinutes, statusMessage } from '@shared/domain/delivery/war-room';
-import { hotfixBranchName } from '@shared/domain/delivery/hotfix';
+import { hotfixBranchName, hotfixBranchOf } from '@shared/domain/delivery/hotfix';
+import type { Task } from '@shared/domain/model';
 import { bancoVolta, dbRollbackText, dbScripts, isUndoScript, missingReverts, revertKey, rollbackScripts, undoOf } from '@shared/domain/delivery/db-revert';
 import { costBySystem, costConfig, costJumps, costPeriod, readCostGroups, systemOfTag } from '@shared/domain/delivery/aws-cost';
 import { parseCostAnswer } from '../../src/main/adapters/aws/cloudwatch';
@@ -71,6 +72,19 @@ describe('o hotfix guiado', () => {
   it('a branch leva o número do card e o título sem acento', () => {
     expect(hotfixBranchName({ id: 't-1', cardId: 4512, title: 'Erro na segunda via: juros' })).toMatch(/^hotfix\/4512-erro-segunda-via-juros/);
     expect(hotfixBranchName({ id: 't-1', title: 'Ação' })).toMatch(/^hotfix\/t-1-acao/);
+  });
+
+  it('sobe a branch do hotfix, ou a do agente só quando ela saiu de produção', () => {
+    const repository = { id: 'r1', name: 'portal-api' };
+    const base = { id: 't-1', cardId: 7, title: 'Boleto', hotfix: { startedAt: ago(5), bases: [{ repositoryId: 'r1', base: 'main' }] } };
+    const own = hotfixBranchName(base);
+    const task = (branch: string, fixBase?: string) =>
+      ({ ...base, repositories: [{ repositoryId: 'r1', branch, unsentChanges: 0, changedFiles: 0 }], ...(fixBase ? { fix: { runId: 'f', status: 'done', startedAt: ago(4), branches: [{ repository: 'portal-api', branch, base: fixBase, changedFiles: ['a.cs'] }] } } : {}) }) as unknown as Task;
+    expect(hotfixBranchOf(task(own), repository)).toBe(own);
+    expect(hotfixBranchOf(task('fix/7-20261212', 'main'), repository)).toBe('fix/7-20261212');
+    // O agente começou antes do hotfix, a partir da dev: essa branch não vai para produção.
+    expect(hotfixBranchOf(task('fix/7-20261212', 'develop'), repository)).toBe(own);
+    expect(hotfixBranchOf(task('feature/7'), repository)).toBe(own);
   });
 });
 

@@ -39,6 +39,20 @@ export function hotfixRelease(snapshot: Pick<Snapshot, 'releases'>, task: Pick<T
   return id ? (snapshot.releases ?? []).find((release) => release.id === id) : undefined;
 }
 
+/**
+ * A branch que sobe num repositório do hotfix: a do hotfix, ou a do agente de
+ * bug quando ele corrigiu a partir de produção. Uma branch que saiu da dev
+ * (o agente começou antes do hotfix) nunca sobe direto para produção.
+ */
+export function hotfixBranchOf(task: Pick<Task, 'id' | 'cardId' | 'title' | 'hotfix' | 'repositories' | 'fix'>, repository: Pick<RepositoryDef, 'id' | 'name'>): string {
+  const own = hotfixBranchName(task);
+  const entry = task.repositories.find((each) => each.repositoryId === repository.id);
+  if (!entry?.branch || entry.branch === own || entry.branch.startsWith('hotfix/')) return entry?.branch || own;
+  const base = task.hotfix?.bases.find((each) => each.repositoryId === repository.id)?.base;
+  const byAgent = (task.fix?.branches ?? []).find((each) => each.repository === repository.name && each.branch === entry.branch);
+  return byAgent && base && byAgent.base === base ? entry.branch : own;
+}
+
 /** Em qual dos quatro passos a tarefa está. */
 export function hotfixStep(snapshot: Pick<Snapshot, 'releases'>, task: Task): HotfixStep {
   if (!task.hotfix) return 'branch';

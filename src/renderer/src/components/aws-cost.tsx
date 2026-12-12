@@ -111,7 +111,7 @@ export function AwsCostPanel(): ReactNode {
         </Button>
       </header>
       <p className="px-4 pb-2 text-caption text-muted-foreground">
-        {!config.tagKey ? c.needsTag : reading ? `${c.week} · ${c.readAt(reading.at)}` : c.reading}
+        {reading ? `${c.week} · ${c.readAt(reading.at)}` : config.tagKey ? c.reading : c.needsTag}
       </p>
       {reading?.problem ? <p className="px-4 pb-3 text-sm text-destructive">{c.problem(reading.problem)}</p> : null}
 
