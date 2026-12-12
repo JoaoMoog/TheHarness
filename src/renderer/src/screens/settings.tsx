@@ -11,6 +11,7 @@ import { VoiceTestCard } from '@/components/voice-test';
 import { Button, Disclosure, Panel, ScreenHeader, Segmented, Switch, TextInput } from '@/components/kit';
 import { AppUpdatePanel } from '@/components/app-update';
 import { SettingsTransferPanel } from '@/components/settings-transfer';
+import { RoomRolePanel, TeamKitPanel } from '@/components/room-role';
 import { Progress } from '@/components/ui/progress';
 import { QuestionsPanel } from '@/components/questions';
 import { useApp } from '@/lib/app';
@@ -151,7 +152,9 @@ function OnThisPage(): ReactNode {
     { id: 'conversation-settings-title', label: o.checkin },
     ...(features.release ? [{ id: 'release-rules-title', label: o.release }] : []),
     { id: 'app-settings-title', label: o.app },
+    { id: 'room-role-title', label: t.roles.nav },
     { id: 'settings-transfer-title', label: t.app.transfer.nav },
+    { id: 'team-kit-title', label: t.roles.kit.title },
     { id: 'app-update-title', label: t.app.update.nav },
   ];
   return (
@@ -690,7 +693,9 @@ function GeneralSettings(): ReactNode {
 
       </Panel>
 
+      <RoomRolePanel />
       <SettingsTransferPanel />
+      <TeamKitPanel />
       <AppUpdatePanel />
     </>
   );

@@ -1,0 +1,37 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test } from '@playwright/test';
+
+/** Sala por papel e o kit para o time. */
+
+test('escolher o papel de QA em Ajustes monta a Sala do QA, sem custos e com a saúde', async ({ page }) => {
+  await page.goto('/#ajustes');
+  const panel = page.getByRole('region', { name: 'Sala por papel' });
+  await panel.getByRole('radio', { name: 'QA' }).check();
+  await expect(panel.getByText('Sala do QA')).toBeVisible();
+
+  await page.goto('/#sala');
+  await expect(page.getByRole('region', { name: /Saúde por/ }).first()).toBeVisible();
+  await expect(page.getByRole('region', { name: /Custo da AWS/ })).toHaveCount(0);
+
+  // Mexer num bloco deixa a Sala "ajustada", sem perder o papel.
+  await page.getByRole('button', { name: 'Personalizar' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Sala do meu jeito' });
+  await expect(dialog.getByRole('radio', { name: 'QA' })).toBeChecked();
+  await dialog.getByRole('switch', { name: 'Fluxo ao vivo' }).click();
+  await expect(dialog.getByText('Sala do QA, ajustada por você')).toBeVisible();
+});
+
+test('o kit para o time baixa um arquivo com a Sala do papel escolhido e sem segredos', async ({ page }) => {
+  await page.goto('/#ajustes');
+  const panel = page.getByRole('region', { name: 'Kit para o time' });
+  await panel.getByText('Líder', { exact: true }).click();
+  await expect(panel.getByRole('radio', { name: 'Líder' })).toBeChecked();
+  await expect(panel.getByText(/O time agora, projetos/)).toBeVisible();
+  const download = page.waitForEvent('download');
+  await panel.getByRole('button', { name: 'Baixar o kit' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^maestro-kit-lider-\d{4}-\d{2}-\d{2}\.json$/);
+  const bundle = JSON.parse(await readFile((await file.path())!, 'utf8')) as { parts: { room: { role: string; mode: string; hidden: string[] } } };
+  expect(bundle.parts.room).toMatchObject({ role: 'lead', mode: 'custom' });
+  expect(bundle.parts.room.hidden).toContain('feed');
+});

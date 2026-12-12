@@ -12,6 +12,11 @@
  * clique. Assim as duas colunas ficam de tamanhos parecidos.
  */
 
+/** Os papéis com uma Sala pronta (`domain/control/roles`): dev, QA, PO e líder. */
+export type RoomRole = 'dev' | 'qa' | 'po' | 'lead';
+export const ROOM_ROLES: readonly RoomRole[] = ['dev', 'qa', 'po', 'lead'];
+export const isRoomRole = (value: unknown): value is RoomRole => typeof value === 'string' && (ROOM_ROLES as readonly string[]).includes(value);
+
 /** Os blocos que nunca recolhem: os números e os erros em produção, que precisam ser vistos. */
 export const ALWAYS_OPEN: readonly RoomBlockId[] = ['stats', 'incidents'];
 
@@ -58,6 +63,8 @@ export interface RoomLayout {
   order: readonly RoomBlockId[];
   /** Os blocos escondidos no modo "Do meu jeito". */
   hidden: readonly RoomBlockId[];
+  /** O papel de onde a Sala partiu (`domain/control/roles`), quando a pessoa escolheu um. */
+  role?: RoomRole;
 }
 
 export const DEFAULT_LAYOUT: RoomLayout = { mode: 'complete', order: ROOM_BLOCKS, hidden: [] };
@@ -77,7 +84,8 @@ export function normalizeLayout(stored: unknown): RoomLayout {
   const order = [...new Set(kept)];
   for (const block of ROOM_BLOCKS) if (!order.includes(block)) order.push(block);
   const hidden = Array.isArray(raw.hidden) ? [...new Set(raw.hidden.filter(isBlock))] : [];
-  return { mode, order, hidden };
+  const role = (stored as { role?: unknown }).role;
+  return { mode, order, hidden, ...(isRoomRole(role) ? { role } : {}) };
 }
 
 /** Os blocos que aparecem, em ordem, num lugar da Sala. */
@@ -99,7 +107,7 @@ export function blocksIn(layout: RoomLayout, column: RoomColumn): RoomBlockId[] 
 function toCustom(layout: RoomLayout): RoomLayout {
   if (layout.mode === 'custom') return layout;
   const shown = new Set(ROOM_COLUMNS.flatMap((column) => visibleBlocks(layout, column)));
-  return { mode: 'custom', order: layout.order, hidden: ROOM_BLOCKS.filter((block) => !shown.has(block)) };
+  return { ...layout, mode: 'custom', order: layout.order, hidden: ROOM_BLOCKS.filter((block) => !shown.has(block)) };
 }
 
 /** Mostra ou esconde um bloco. Mexer em um bloco é escolher o "Do meu jeito". */

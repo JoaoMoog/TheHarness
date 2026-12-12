@@ -18,6 +18,7 @@ import { News } from '@/components/news';
 import { t } from '@/textos';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useRemembered, useRememberedFlag } from '@/lib/remembered';
+import { RolePicker } from '@/components/room-role';
 import { c } from './shared';
 import { ActionBar, LiveClock, Stats } from './actions';
 import { CurrentTask, MyTasks } from './my-tasks';
@@ -102,6 +103,7 @@ export function RoomLayoutDialog(): ReactNode {
     >
       <div className="flex flex-col gap-5">
         <p className="text-sm text-muted-foreground">{l.intro}</p>
+        <RolePicker />
         <fieldset className="flex min-w-0 flex-col gap-2">
           <legend className="mb-2 text-sm font-semibold">{l.mode}</legend>
           <div className="grid gap-2 sm:grid-cols-3">

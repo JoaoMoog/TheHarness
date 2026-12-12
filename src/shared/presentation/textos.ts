@@ -61,6 +61,7 @@ import { parallelTexts } from './textos-parallel';
 import { prEnvTexts } from './textos-pr-env';
 import { appTexts, appVariableHints, appVariableLabels } from './textos-app';
 import { usageTexts } from './textos-usage';
+import { rolesTexts } from './textos-roles';
 import { qualityTexts } from './textos-quality';
 
 /**
@@ -137,6 +138,7 @@ export const t = {
   /** O próprio app: segredo barrado, levar os ajustes, avisos de conexão e atualização (`textos-app.ts`). */
   app: appTexts,
   usage: usageTexts,
+  roles: rolesTexts,
   /** A qualidade antes da homologação: a aba Qualidade da tarefa e as regras dela. */
   quality: qualityTexts,
   appName: 'Maestro',
