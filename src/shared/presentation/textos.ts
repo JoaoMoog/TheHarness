@@ -51,6 +51,7 @@ import { datadogTexts } from './textos-datadog';
 import { estimateTexts } from './textos-estimate';
 import { dependencyTexts } from './textos-dependencies';
 import { organizeTexts } from './textos-organize';
+import { peopleTexts } from './textos-people';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -106,6 +107,8 @@ export const t = {
   estimate: estimateTexts,
   /** As dependências desatualizadas e com falha conhecida (`textos-dependencies.ts`). */
   dependencies: dependencyTexts,
+  /** Avisar quem pediu, o roteiro da demo, a wiki viva e as perguntas ao histórico. */
+  people: peopleTexts,
   appName: 'Maestro',
 
   common: {
@@ -188,7 +191,7 @@ export const t = {
     tasks: 'Tarefas',
     pipelines: 'Pipelines',
     empty: 'Nada encontrado.',
-    hint: 'Enter abre o primeiro resultado. Dá para mandar: "sobe o #4521 hoje às 22h", "manda o #4563 para homolog", "roda a pipeline do boletos", "anota: …", "check-in".',
+    hint: 'Enter abre o primeiro resultado. Dá para mandar: "sobe o #4521 hoje às 22h", "manda o #4563 para homolog", "roda a pipeline do boletos", "anota: …", "check-in". Ou pergunte ao histórico: "o que subiu na quinta?".',
     /** "Busca que recebe ordens": a ordem abre a janela certa, já preenchida. */
     command: {
       label: 'Fazer',

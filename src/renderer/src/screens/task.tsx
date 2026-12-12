@@ -47,6 +47,7 @@ import { useApp, useStartTask } from '@/lib/app';
 import { hrefFor, navigate } from '@/lib/router';
 import { DuePill, UrgentMark } from '@/components/task-signals';
 import { CardChangePanel, CardChangedPill } from '@/components/card-change';
+import { DeliveredPanels } from '@/components/people';
 import { t } from '@/textos';
 import { ScreenTabPanel, ScreenTabs, TabDot } from '@/components/screen-tabs';
 import { useRemembered } from '@/lib/remembered';
@@ -929,6 +930,7 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
         <WhichSystem task={task} />
         <CardChangePanel task={task} />
         <WaitingPanel task={task} />
+        <DeliveredPanels task={task} />
         <FocusStrip task={task} />
         <WhereIStopped task={task} />
         {pipelinesRoute ? <NextStepPanel task={task} /> : null}

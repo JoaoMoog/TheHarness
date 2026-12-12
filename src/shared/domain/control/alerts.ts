@@ -4,6 +4,7 @@ import type { RoomTarget } from './room';
 import { buildOverview } from '../tasks/overview';
 import type { AttentionItem } from '../tasks/overview';
 import { waitingReviews } from '../review/review-requests';
+import { deliveredToTell } from '../delivery/tell-requester';
 import { attentionText } from '../../presentation/format/attention';
 import { t } from '../../presentation/textos';
 
@@ -194,6 +195,16 @@ export function roomAlerts(snapshot: Snapshot, now: Date): AlertDraft[] {
     const said = attentionText(item, snapshot, now);
     if (!said) continue;
     drafts.push({ key: attentionKey(item, snapshot), group: GROUP_OF[item.kind], title: said.title, body: said.reason, tone: toneOf(item), target: attentionTarget(item) });
+  }
+  for (const item of deliveredToTell(snapshot, now)) {
+    drafts.push({
+      key: `tell-requester:${item.task.id}`,
+      group: 'releases',
+      title: t.people.tell.alertTitle(item.task.cardId === undefined ? item.task.title : `#${item.task.cardId} ${item.task.title}`),
+      body: t.people.tell.alertBody(item.who),
+      tone: 'info',
+      target: { kind: 'task', taskId: item.task.id },
+    });
   }
   for (const review of waitingReviews(snapshot, null)) {
     drafts.push({

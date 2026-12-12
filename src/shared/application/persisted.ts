@@ -1,7 +1,10 @@
 import type { Snapshot } from '../contracts/api';
 import { weekMinute } from '../domain/delivery/freeze';
 import { readDayLog, readDayLogSettings } from '../domain/checkin/day-log';
+import type { DemoScript, DemoStep } from '../domain/delivery/demo-script';
 import type {
+  RequesterTold,
+  WikiDraft,
   DependencyReport,
   HealthLogErrors,
   ProductionIncident,
@@ -150,6 +153,8 @@ export interface PersistedState {
   incidents?: ProductionIncident[];
   /** As bibliotecas de cada repositório, da última conferida. */
   dependencies?: DependencyReport[];
+  /** O último roteiro da demo da sprint. */
+  demoScript?: DemoScript;
   /** A tarefa de que a pessoa se afastou. */
   /**
    * Chaves que uma versão mais nova do app escreveu e que esta não conhece. Elas
@@ -723,8 +728,61 @@ function task(entry: unknown): Task[] {
       dueWarnedOn: optionalText(entry['dueWarnedOn']),
       waitingOn: waitingOn(entry['waitingOn']),
       estimate: estimate(entry['estimate']),
+      requesterTold: requesterTold(entry['requesterTold']),
+      wikiDraft: wikiDraft(entry['wikiDraft']),
     } satisfies Task),
   ];
+}
+
+/** Quando quem pediu foi avisado de que a tarefa chegou em produção. */
+function requesterTold(value: unknown): RequesterTold | undefined {
+  if (!isRecord(value) || typeof value['at'] !== 'string') return undefined;
+  return { at: value['at'], how: value['how'] === 'skipped' ? 'skipped' : 'told' };
+}
+
+const WIKI_STATES = new Set(['writing', 'ready', 'published', 'dismissed', 'failed']);
+
+/** A proposta para a wiki. Uma que ficou "escrevendo" quando o app fechou volta como falha, para pedir de novo. */
+function wikiDraft(value: unknown): WikiDraft | undefined {
+  if (!isRecord(value) || typeof value['project'] !== 'string' || typeof value['path'] !== 'string' || typeof value['startedAt'] !== 'string') return undefined;
+  const known = value as unknown as WikiDraft;
+  const status = typeof value['status'] === 'string' && WIKI_STATES.has(value['status']) ? known.status : 'failed';
+  return compact({
+    status: status === 'writing' ? ('failed' as const) : status,
+    project: known.project,
+    wikiId: optionalText(value['wikiId']),
+    path: known.path,
+    before: typeof value['before'] === 'string' ? value['before'] : '',
+    after: typeof value['after'] === 'string' ? value['after'] : '',
+    changes: list(value['changes']).filter((line): line is string => typeof line === 'string'),
+    version: optionalText(value['version']),
+    url: optionalText(value['url']),
+    startedAt: known.startedAt,
+    finishedAt: optionalText(value['finishedAt']),
+    problem: optionalText(value['problem']),
+    by: value['by'] === 'ai' || value['by'] === 'rules' ? known.by : undefined,
+    credits: number(value['credits']),
+    model: optionalText(value['model']),
+  });
+}
+
+/** O último roteiro da demo, como foi guardado. */
+function demoScript(value: unknown): DemoScript | undefined {
+  if (!isRecord(value) || typeof value['from'] !== 'string' || typeof value['to'] !== 'string' || !Array.isArray(value['steps'])) return undefined;
+  const known = value as unknown as DemoScript;
+  const steps = list(value['steps']).filter((step): step is DemoStep => isRecord(step) && typeof step['taskId'] === 'string' && typeof step['title'] === 'string' && typeof step['show'] === 'string');
+  return {
+    from: known.from,
+    to: known.to,
+    withHomologation: value['withHomologation'] === true,
+    at: text(value['at']),
+    by: value['by'] === 'ai' ? 'ai' : 'rules',
+    opening: text(value['opening']),
+    steps: steps.map((step) => ({ ...step, where: step.where === 'hml' ? 'hml' : 'prod' })),
+    closing: text(value['closing']),
+    ...(number(value['credits']) !== undefined ? { credits: number(value['credits'])! } : {}),
+    ...(typeof value['model'] === 'string' ? { model: value['model'] } : {}),
+  };
 }
 
 /** Um pedaço de tempo numa tarefa que ainda existe, com as duas pontas. */
@@ -1076,6 +1134,7 @@ const KNOWN_KEYS = new Set([
   'focusMode',
   'incidents',
   'dependencies',
+  'demoScript',
   // Da 0.7.0 à 0.8.0 ficava guardada uma tarefa que a pessoa pausou; não existe mais pausa: ela é lida e deixada de fora.
   'paused',
 ]);
@@ -1136,6 +1195,7 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     ...present('focusMode', focusMode(raw['focusMode'])),
     ...present('incidents', nonEmpty(list(raw['incidents']).flatMap(incident))),
     ...present('dependencies', nonEmpty(list(raw['dependencies']).flatMap(dependencyReport))),
+    ...present('demoScript', demoScript(raw['demoScript'])),
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
 }
@@ -1331,6 +1391,7 @@ export function toSnapshot(
     ...present('focusMode', state.focusMode),
     ...present('incidents', state.incidents),
     ...present('dependencies', state.dependencies),
+    ...present('demoScript', state.demoScript),
   };
 }
 
@@ -1388,6 +1449,7 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     ...present('focusMode', snapshot.focusMode),
     ...present('incidents', nonEmpty(keepIncidents(snapshot.incidents ?? []))),
     ...present('dependencies', nonEmpty((snapshot.dependencies ?? []).map(dependencyKept))),
+    ...present('demoScript', snapshot.demoScript),
   };
 }
 

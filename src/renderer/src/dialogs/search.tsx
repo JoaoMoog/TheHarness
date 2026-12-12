@@ -4,10 +4,13 @@ import { isScreenAvailable } from '@shared/domain/connections/features';
 import { taskRoute } from '@shared/contracts/routes';
 import type { Route } from '@shared/contracts/routes';
 import { parseCommand } from '@shared/domain/control/command';
+import { looksLikeQuestion } from '@shared/domain/control/history';
 import type { RoomCommand } from '@shared/domain/control/command';
 import { dayAndTime } from '@shared/presentation/format/dates';
+import { History as HistoryIcon } from 'lucide-react';
 import { Code, Modal, closeDialogThen } from '@/components/kit';
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { HistoryAnswerView } from '@/components/people';
 import { useApp, useTalk } from '@/lib/app';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
@@ -39,6 +42,8 @@ function plain(text: string): string {
 const MAX_RESULTS = 8;
 /** O valor do item da ordem na lista: nenhum resultado tem esse id. */
 const COMMAND = '__ordem__';
+/** O valor do item "Perguntar ao histórico". */
+const QUESTION = '__pergunta__';
 
 /** O que a ordem vai fazer, numa linha: "Agendar Subida: #4521, hoje 22:00". */
 function commandLabel(command: RoomCommand, snapshot: ReturnType<typeof useApp>['snapshot'], now: Date): string {
@@ -86,6 +91,7 @@ function SearchBox(): ReactNode {
       features.pipelines &&
         current !== undefined && { id: 'action-homolog', group: a.group, label: a.toHomolog, detail: current.title, run: () => open({ kind: 'promote', taskId: current.id, environment: 'hml' }) },
       features.pipelines && { id: 'action-notice', group: a.group, label: a.notice, run: () => open({ kind: 'homolog-notice' }) },
+      features.pipelines && { id: 'action-demo', group: a.group, label: t.people.demo.searchLabel, run: () => open({ kind: 'demo-script' }) },
       { id: 'action-density', group: a.group, label: a.density, run: after(() => setDensity(density === 'compact' ? 'comfortable' : 'compact')) },
       { id: 'action-keys', group: a.group, label: a.keys, keys: ACTION_KEY.keys, run: after(openShortcuts) },
     ];
@@ -131,6 +137,9 @@ function SearchBox(): ReactNode {
   );
 
   const command = useMemo(() => parseCommand(query, snapshot, now), [query, snapshot, now]);
+  // Uma pergunta sobre o passado ("o que subiu na quinta?"): o histórico responde, aqui mesmo.
+  const question = !command && looksLikeQuestion(query);
+  const [asking, setAsking] = useState<string | null>(null);
   const wanted = plain(query.trim());
   // Sem nada digitado, a lista mostra todas as ações e as telas; digitando, os melhores resultados.
   const results = wanted
@@ -139,7 +148,14 @@ function SearchBox(): ReactNode {
 
   // O primeiro resultado é o que o Enter abre, seja qual for o escolhido antes de a lista mudar.
   const [chosen, setChosen] = useState('');
-  const selected = (command && chosen === COMMAND) || results.some((result) => result.id === chosen) ? chosen : command ? COMMAND : (results[0]?.id ?? '');
+  const selected =
+    (command && chosen === COMMAND) || (question && chosen === QUESTION) || results.some((result) => result.id === chosen)
+      ? chosen
+      : command
+        ? COMMAND
+        : question
+          ? QUESTION
+          : (results[0]?.id ?? '');
 
   /** A ordem abre a janela certa, já preenchida: a pessoa confirma lá. */
   function obey(order: RoomCommand): void {
@@ -177,6 +193,14 @@ function SearchBox(): ReactNode {
     if (to) closeDialogThen(box.current, () => navigate(to));
   }
 
+  if (asking !== null) {
+    return (
+      <div ref={box}>
+        <HistoryAnswerView question={asking} onBack={() => setAsking(null)} go={(then) => closeDialogThen(box.current, then)} />
+      </div>
+    );
+  }
+
   return (
     <Command ref={box} label={t.search.title} shouldFilter={false} loop vimBindings={false} value={selected} onValueChange={setChosen}>
       <CommandInput
@@ -189,7 +213,16 @@ function SearchBox(): ReactNode {
         }}
       />
       <CommandList aria-label={t.search.title}>
-        {command ? null : <CommandEmpty>{t.search.empty}</CommandEmpty>}
+        {command || question ? null : <CommandEmpty>{t.search.empty}</CommandEmpty>}
+        {question ? (
+          <CommandItem value={QUESTION} onSelect={() => setAsking(query.trim())} className="border-b border-border">
+            <span className="flex shrink-0 items-center gap-1 rounded-sm bg-kind-agent/15 px-1.5 py-0.5 text-caption font-semibold text-kind-agent">
+              <HistoryIcon aria-hidden className="size-3" />
+              {t.people.history.askBadge}
+            </span>
+            <span className="min-w-0 flex-1 truncate font-medium">{t.people.history.ask(query.trim())}</span>
+          </CommandItem>
+        ) : null}
         {command ? (
           <CommandItem value={COMMAND} onSelect={() => obey(command)} className="border-b border-border">
             <span className="shrink-0 rounded-sm bg-kind-release/15 px-1.5 py-0.5 text-caption font-semibold text-kind-release">{t.search.command.label}</span>

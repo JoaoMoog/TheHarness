@@ -1,4 +1,4 @@
-import { CalendarClock } from 'lucide-react';
+import { CalendarClock, Presentation } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { ENVIRONMENT_ORDER } from '@shared/domain/model';
@@ -502,10 +502,19 @@ function Releases(): ReactNode {
 }
 
 export function PromotionsScreen(): ReactNode {
-  const { features } = useApp();
+  const { features, open } = useApp();
   return (
     <>
-      <ScreenHeader title={t.promotions.title} help={<HelpTip topic="promotions" />} intro={t.promotions.intro} />
+      <ScreenHeader
+        title={t.promotions.title}
+        help={<HelpTip topic="promotions" />}
+        intro={t.promotions.intro}
+        actions={
+          <Button icon={<Presentation aria-hidden className="size-4" />} onClick={() => open({ kind: 'demo-script' })}>
+            {t.people.demo.button}
+          </Button>
+        }
+      />
       <Agenda />
       {features.release ? <ReleasePlanPanel /> : null}
       {features.release ? <ReleaseCandidates /> : null}

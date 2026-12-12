@@ -31,6 +31,8 @@ export interface Request {
   /** Enviado como JSON (ou como `contentType`, para um JSON Patch); bytes vão como estão (um anexo). */
   body?: unknown;
   contentType?: string;
+  /** Cabeçalhos a mais (o If-Match de uma página da wiki, por exemplo). */
+  headers?: Record<string, string>;
   /**
    * O que pode ser pedido de novo quando o Azure diz "espere". Uma leitura (um
    * GET, ou uma consulta enviada por POST) é pedida de novo com 429 e 503. Uma
@@ -88,6 +90,7 @@ export function createHttp({ fetch, timeoutMs = TIMEOUT_MS, sleep = wait, onResp
             Accept: 'application/json',
             ...(request.auth ? { Authorization: request.auth } : {}),
             ...(request.body === undefined ? {} : { 'Content-Type': request.contentType ?? 'application/json' }),
+            ...(request.headers ?? {}),
           },
           ...(request.body === undefined ? {} : { body: request.body instanceof Uint8Array ? request.body : JSON.stringify(request.body) }),
           signal: AbortSignal.any(signals),

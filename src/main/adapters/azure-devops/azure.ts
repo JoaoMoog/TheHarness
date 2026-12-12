@@ -1314,6 +1314,46 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       }
     },
 
+    async wikis(org, project) {
+      const { data } = await http.json<{ value?: Array<{ id?: string; name?: string; type?: string }> }>(`${base(org)}/${encodeURIComponent(project)}/_apis/wiki/wikis?${API}`, { auth: await auth() });
+      return (data.value ?? []).flatMap((wiki) =>
+        typeof wiki.id === 'string' && typeof wiki.name === 'string' ? [{ id: wiki.id, name: wiki.name, type: wiki.type === 'codeWiki' ? ('codeWiki' as const) : ('projectWiki' as const) }] : [],
+      );
+    },
+
+    async wikiPage(org, project, wikiId, path) {
+      const where = `${base(org)}/${encodeURIComponent(project)}/_apis/wiki/wikis/${encodeURIComponent(wikiId)}/pages?path=${encodeURIComponent(path)}&includeContent=true&${API}`;
+      try {
+        const { data, headers } = await http.json<{ content?: string; remoteUrl?: string }>(where, { auth: await auth() });
+        const version = headers.get('etag') ?? undefined;
+        return { content: typeof data.content === 'string' ? data.content : '', ...(version ? { version } : {}), ...(data.remoteUrl ? { url: data.remoteUrl } : {}) };
+      } catch (error) {
+        // A página que ainda não existe volta como 404: é uma página nova, não um problema.
+        if (error instanceof ConnectError && error.detail?.startsWith('404')) return null;
+        throw error;
+      }
+    },
+
+    async saveWikiPage(org, project, wikiId, path, content, version) {
+      const where = `${base(org)}/${encodeURIComponent(project)}/_apis/wiki/wikis/${encodeURIComponent(wikiId)}/pages?path=${encodeURIComponent(path)}&${API}`;
+      try {
+        const { data, headers } = await http.json<{ remoteUrl?: string }>(where, {
+          auth: await auth(),
+          method: 'PUT',
+          body: { content },
+          ...(version ? { headers: { 'If-Match': version } } : {}),
+          repeat: 'change',
+        });
+        const next = headers.get('etag') ?? undefined;
+        return { ...(next ? { version: next } : {}), ...(data?.remoteUrl ? { url: data.remoteUrl } : {}) };
+      } catch (error) {
+        // Outra pessoa gravou a página depois que ela foi lida (ou alguém a criou enquanto isso).
+        if (error instanceof ConnectError && /^(409|412)\b/.test(error.detail ?? '')) throw new CardChangedError();
+        if (error instanceof ConnectError && error.kind === 'unexpected' && error.detail?.startsWith('400')) throw new CardRefusedError(said(error));
+        throw error;
+      }
+    },
+
     async deleteComment(org, project, id, commentId) {
       await http.json(`${base(org)}/${encodeURIComponent(project)}/_apis/wit/workItems/${id}/comments/${commentId}?${COMMENTS_API}`, {
         auth: await auth(),

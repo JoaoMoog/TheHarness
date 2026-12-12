@@ -257,6 +257,51 @@ export interface Task {
   waitingOn?: WaitingOn;
   /** "Parecidas levaram 1 a 2 dias": quanto tarefas parecidas que a pessoa já fez levaram (`domain/tasks/estimate`). */
   estimate?: TaskEstimate;
+  /** Quem pediu já foi avisado de que a tarefa chegou em produção (ou a pessoa disse que não precisa) (`domain/delivery/tell-requester`). */
+  requesterTold?: RequesterTold;
+  /** A atualização da página do sistema na wiki do Azure DevOps, proposta pela IA depois que a tarefa chegou em produção (`domain/brain/wiki`). */
+  wikiDraft?: WikiDraft;
+}
+
+/* ------------------------------------------ avisar quem pediu, e a wiki */
+
+/** Quando a pessoa avisou quem pediu (copiou a mensagem), ou disse que não precisa. */
+export interface RequesterTold {
+  at: string;
+  how: 'told' | 'skipped';
+}
+
+/** Em que pé está a proposta para a wiki. */
+export type WikiDraftStatus = 'writing' | 'ready' | 'published' | 'dismissed' | 'failed';
+
+/**
+ * A página do sistema na wiki do Azure DevOps, como a IA propõe que ela fique
+ * depois desta tarefa. Nada vai para a wiki sem a pessoa aprovar.
+ */
+export interface WikiDraft {
+  status: WikiDraftStatus;
+  /** O projeto do Azure e a wiki onde a página fica. */
+  project: string;
+  wikiId?: string;
+  /** O caminho da página na wiki ("/Portal de pagamentos"). */
+  path: string;
+  /** A página como estava quando a IA leu (vazia quando ainda não existia). */
+  before: string;
+  /** A página como a IA propõe, já editável pela pessoa. */
+  after: string;
+  /** O que muda, em frases curtas. */
+  changes: string[];
+  /** A versão da página que a IA leu: o Azure recusa a gravação se alguém mudou depois. */
+  version?: string;
+  /** O endereço da página, depois de publicada. */
+  url?: string;
+  startedAt: string;
+  finishedAt?: string;
+  /** O que deu errado, em palavras simples. */
+  problem?: string;
+  by?: 'ai' | 'rules';
+  credits?: number;
+  model?: string;
 }
 
 /* ------------------------------------------------- o tempo em cada tarefa */

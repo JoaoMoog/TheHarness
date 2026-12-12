@@ -41,6 +41,24 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
         title: 'PRs para revisar com a IA',
         text: 'Clique em "PRs para revisar" na Sala para ver o que a IA achou de cada PR, pedir uma revisão nova, votar e usar o "Explica pra mim".',
       },
+      {
+        title: 'Avise quem pediu: chegou em produção',
+        text: 'Quando o pedido de alguém chega em produção, o Maestro prepara a mensagem com o texto das notas de versão e o jeito de usar. Você confere, copia e cola no Teams. Aparece na tarefa, em "Para aprovar" e no sino.',
+        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+      },
+      {
+        title: 'Roteiro da demo da sprint',
+        text: 'Em Entregas › Subidas, "Roteiro da demo" junta o que subiu no período, quem pediu cada coisa, a ordem sugerida e o que mostrar. Copie ou baixe para a reunião.',
+        go: { label: 'Ir para Subidas', to: { screen: 'promotions' } },
+      },
+      {
+        title: 'Wiki que se atualiza',
+        text: 'Quando uma feature chega em produção, a IA propõe como a página do sistema na wiki do Azure DevOps fica. Você vê o que muda, ajusta e publica; nada vai sem você.',
+      },
+      {
+        title: 'Pergunte ao histórico no Ctrl K',
+        text: 'Escreva uma pergunta, como "o que subiu na quinta?" ou "quem aprovou o #4521?". A resposta vem das subidas, tarefas, commits e do Cérebro, com o link de cada fonte.',
+      },
     ],
   },
   {

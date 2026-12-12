@@ -1529,6 +1529,8 @@ function HealthGrid(): ReactNode {
 /* ----------------------------------------------------- para aprovar (IA) */
 
 function approvalKind(item: Approval): Kind {
+  if (item.kind === 'tell-requester') return 'ok';
+  if (item.kind === 'wiki') return 'agent';
   return item.kind === 'request' ? 'request' : item.kind === 'teams-card' ? 'card' : item.kind === 'release-plan' ? 'release' : item.kind === 'fix' ? 'agent' : item.kind === 'pr-replies' ? 'pr' : 'card';
 }
 
@@ -1583,8 +1585,24 @@ function Approvals(): ReactNode {
           action: a.schedule,
           run: () => open({ kind: 'schedule-release', taskIds: item.taskIds, ...(item.scheduledFor ? { scheduledFor: item.scheduledFor } : {}) }),
         };
+      case 'tell-requester':
+        return {
+          title: t.people.tell.approvalTitle(item.who),
+          detail: `${cardRef(item.task)} ${item.task.cardId === undefined ? '' : item.task.title}`.trim(),
+          action: t.people.tell.approvalAction,
+          run: () => open({ kind: 'tell-requester', taskId: item.task.id }),
+        };
+      case 'wiki': {
+        const system = snapshot.systems.find((each) => each.id === item.task.systemId)?.name ?? '';
+        const ref = item.task.cardId === undefined ? item.task.title : `#${item.task.cardId} ${item.task.title}`;
+        return item.ready
+          ? { title: t.people.wiki.readyTitle, detail: t.people.wiki.suggestDetail(ref, system), action: t.people.wiki.readyAction, run: () => open({ kind: 'wiki', taskId: item.task.id }) }
+          : { title: t.people.wiki.suggestTitle, detail: t.people.wiki.suggestDetail(ref, system), action: t.people.wiki.suggestAction, run: () => api.proposeWiki(item.task.id) };
+      }
     }
   }
+  /** O que abre uma janela não precisa do "Feito": a janela já diz. */
+  const opensDialog = (item: Approval): boolean => item.kind === 'release-plan' || item.kind === 'fix' || item.kind === 'tell-requester' || (item.kind === 'wiki' && item.ready);
 
   return (
     <Panel aria-labelledby={id} data-tour="approvals" className="gap-0 py-0">
@@ -1612,7 +1630,7 @@ function Approvals(): ReactNode {
                   onClick={() => {
                     setBusy(key);
                     Promise.resolve(line.run())
-                      .then(() => item.kind !== 'release-plan' && item.kind !== 'fix' && notify(a.done))
+                      .then(() => !opensDialog(item) && notify(a.done))
                       .catch(() => notify(a.failed))
                       .finally(() => setBusy(null));
                   }}

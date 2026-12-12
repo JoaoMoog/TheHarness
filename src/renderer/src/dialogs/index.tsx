@@ -19,6 +19,7 @@ import { WhatsNewDialog } from '@/components/whats-new';
 import { AlertsDialog } from '@/components/alerts';
 import { DailyDialog, HandoffDialog, HoursDialog, WeekDialog } from './my-day';
 import { FollowUpMessageDialog, WaitingDialog } from '@/components/follow-ups';
+import { DemoScriptDialog, TellRequesterDialog, WikiDialog } from '@/components/people';
 
 /** Mostra a camada que estiver aberta, se houver. */
 export function Overlays(): ReactNode {
@@ -88,5 +89,11 @@ export function Overlays(): ReactNode {
       return <WaitingDialog key={overlay.taskId} taskId={overlay.taskId} />;
     case 'follow-up-message':
       return <FollowUpMessageDialog key={`${overlay.taskId}-${overlay.message}`} taskId={overlay.taskId} message={overlay.message} />;
+    case 'tell-requester':
+      return <TellRequesterDialog key={overlay.taskId} taskId={overlay.taskId} />;
+    case 'wiki':
+      return <WikiDialog key={overlay.taskId} taskId={overlay.taskId} />;
+    case 'demo-script':
+      return <DemoScriptDialog />;
   }
 }

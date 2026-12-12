@@ -27,6 +27,8 @@ import type {
   ReviewVoteResult,
 } from '../domain/model';
 import type { Snapshot } from '../domain/snapshot';
+import type { DemoRequest, DemoScript } from '../domain/delivery/demo-script';
+import type { HistoryAnswer } from '../domain/control/history';
 import type { AlertGroup } from '../domain/control/alerts';
 import type { RiskFacts } from '../domain/delivery/risk';
 import type { ReleaseContents } from '../domain/delivery/release-contents';
@@ -307,6 +309,18 @@ export interface MaestroApi {
   draftHandoff(taskIds: string[], to: string, options?: { ai?: boolean }): Promise<HandoffDraft[]>;
   /** Passa os cards para o colega: o resumo vira comentário no card, e o card passa a ser dele. A tarefa sai da sua lista. */
   handOff(input: HandoffInput): Promise<HandoffResult[]>;
+  /** Avisar quem pediu que chegou em produção: a pessoa copiou a mensagem (`told`), ou disse que não precisa (`skipped`). */
+  tellRequester(taskId: string, how: 'told' | 'skipped'): Promise<void>;
+  /** O roteiro da demo da sprint: o que subiu no período, na ordem e com o que mostrar (pela IA, quando há). Fica guardado. */
+  makeDemoScript(request: DemoRequest): Promise<DemoScript>;
+  /** A IA propõe como a página do sistema na wiki do Azure DevOps fica depois da tarefa. Nada é gravado. */
+  proposeWiki(taskId: string, path?: string): Promise<void>;
+  /** Grava na wiki a proposta aprovada (com o texto que a pessoa ajustou). O que o Azure recusar volta nas palavras dele. */
+  publishWiki(taskId: string, content: string): Promise<{ ok: true } | { ok: false; said: string }>;
+  /** Deixa a wiki como está: a proposta sai da lista. */
+  dismissWiki(taskId: string): Promise<void>;
+  /** "Pergunte ao histórico": a resposta, só com o que o app guarda, e os registros de onde ela saiu. */
+  askHistory(question: string): Promise<HistoryAnswer>;
   /** Um comentário da pessoa no card da tarefa (no Azure); sem card, fica só no histórico da tarefa. Devolve onde ficou. */
   commentOnCard(taskId: string, text: string): Promise<'card' | 'task'>;
   /**

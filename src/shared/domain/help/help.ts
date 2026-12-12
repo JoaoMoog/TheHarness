@@ -21,6 +21,8 @@ export type HelpTopicId =
   | 'services'
   | 'approvals'
   | 'forecasts'
+  // Na tela da tarefa.
+  | 'wiki'
   // As telas.
   | 'promotions'
   | 'environments'
@@ -81,6 +83,7 @@ export const TOPIC_TERMS: Readonly<Record<HelpTopicId, readonly GlossaryTermId[]
   services: ['card', 'agente'],
   approvals: ['agente', 'automatico'],
   forecasts: ['card'],
+  wiki: ['cerebro', 'card'],
   promotions: ['subida', 'promocao', 'congelamento'],
   environments: ['homologacao', 'divergencia', 'promocao'],
   pipelines: ['pipeline'],

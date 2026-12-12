@@ -74,8 +74,13 @@ export const helpTexts = {
     },
     approvals: {
       title: 'Para aprovar',
-      what: 'O que os agentes de IA fizeram e espera o seu ok: correções, respostas a revisões, cards, roteiros de teste.',
+      what: 'O que os agentes de IA fizeram e espera o seu ok: correções, respostas a revisões, cards, roteiros de teste, a mensagem para quem pediu (quando chega em produção) e a página da wiki do sistema.',
       todo: 'Confira e aprove com um clique. Nada sobe nem é enviado sem você.',
+    },
+    wiki: {
+      title: 'Wiki do sistema',
+      what: 'Quando uma entrega chega em produção, a IA propõe como a página do sistema na wiki do Azure DevOps fica, a partir da página de hoje, do card e do que o Cérebro sabe.',
+      todo: 'Confira o que muda, ajuste o texto e publique. Nada vai para a wiki sem você aprovar; a página anterior fica no histórico da wiki.',
     },
     forecasts: {
       title: 'Projetos',

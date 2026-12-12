@@ -62,7 +62,10 @@ export type Overlay =
   /** "Esperando alguém": quem a tarefa espera, e o card de outro time para vigiar. */
   | { kind: 'waiting-on'; taskId: string }
   /** A cobrança (ou o aviso para quem pediu), para revisar e copiar. */
-  | { kind: 'follow-up-message'; taskId: string; message: 'nudge' | 'heads-up' };
+  | { kind: 'follow-up-message'; taskId: string; message: 'nudge' | 'heads-up' }
+  | { kind: 'tell-requester'; taskId: string }
+  | { kind: 'wiki'; taskId: string }
+  | { kind: 'demo-script' };
 
 export interface Toast {
   id: number;

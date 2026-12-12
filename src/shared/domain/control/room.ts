@@ -8,6 +8,8 @@ import { RELEASE_ACTIVE } from '../delivery/release';
 import { planRelease } from '../delivery/release-plan';
 import { calendarDaysBetween, isSameDay, parseLocalDate, startOfDay } from '../../kernel/time';
 import { matches } from '../../kernel/page';
+import { deliveredToTell, liveAtOf } from '../delivery/tell-requester';
+import { wikiCandidates } from '../brain/wiki';
 
 /**
  * A Sala de controle: tudo o que o app sabe, numa tela só. Daqui saem os
@@ -383,7 +385,11 @@ export type Approval =
   /** Um pedido que a IA já escreveu como card: um clique e vira tarefa. */
   | { kind: 'request'; at: string; inboxId: string; from?: string; title: string }
   /** A Subida sugerida: as tarefas aprovadas, numa boa hora. */
-  | { kind: 'release-plan'; at: string; taskIds: string[]; scheduledFor?: string };
+  | { kind: 'release-plan'; at: string; taskIds: string[]; scheduledFor?: string }
+  /** Chegou em produção e quem pediu ainda não sabe: a mensagem já está pronta para copiar. */
+  | { kind: 'tell-requester'; at: string; task: Task; who: string }
+  /** A wiki do sistema pode ganhar esta entrega: `ready` quando a proposta da IA já está escrita. */
+  | { kind: 'wiki'; at: string; task: Task; ready: boolean };
 
 /** O que os agentes deixaram pronto e só espera o clique da pessoa. */
 export function forApproval(snapshot: Snapshot, now: Date, systemId: string | null): Approval[] {
@@ -409,6 +415,17 @@ export function forApproval(snapshot: Snapshot, now: Date, systemId: string | nu
   for (const item of snapshot.inbox) {
     if (!item.suggestion || item.auto?.step === 'not-a-request' || (item.systemId !== undefined && !shown(item.systemId))) continue;
     items.push({ kind: 'request', at: item.receivedAt, inboxId: item.id, ...(item.from ? { from: item.from } : {}), title: item.suggestion.title });
+  }
+  for (const item of deliveredToTell(snapshot, now, systemId)) items.push({ kind: 'tell-requester', at: item.liveAt, task: item.task, who: item.who });
+  for (const task of snapshot.tasks) {
+    if (!shown(task.systemId)) continue;
+    if (task.wikiDraft?.status === 'ready') items.push({ kind: 'wiki', at: task.wikiDraft.finishedAt ?? task.wikiDraft.startedAt, task, ready: true });
+  }
+  if (snapshot.features.azure) {
+    for (const task of wikiCandidates(snapshot, now, systemId)) {
+      const live = liveAtOf(snapshot, task);
+      if (live) items.push({ kind: 'wiki', at: live.at, task, ready: false });
+    }
   }
   const plan = planRelease(snapshot, now, systemId);
   if (plan && plan.taskIds.length > 0) items.push({ kind: 'release-plan', at: now.toISOString(), taskIds: plan.taskIds, ...(plan.scheduledFor ? { scheduledFor: plan.scheduledFor } : {}) });

@@ -17,7 +17,7 @@ import type {
   Services,
   VoiceService,
 } from '../../application/ports';
-import { CardRefusedError, CloneError, ConnectError, FixError, VoteRefusedError } from '../../application/ports';
+import { CardChangedError, CardRefusedError, CloneError, ConnectError, FixError, VoteRefusedError } from '../../application/ports';
 import { stemsOf } from '../../domain/brain/brain';
 import { SMALL_WORDS, plainWords } from '../../domain/tasks/naming';
 import { suggestTitle } from '../../domain/tasks/request';
@@ -234,8 +234,25 @@ export const SAMPLE_BEDROCK_MODELS: AiModelInfo[] = [
   { id: 'anthropic.claude-opus-5-5', name: 'Claude Opus 5.5', strength: 'strong', dollars: { input: 4, output: 20 }, efforts: ['low', 'medium', 'high'], defaultEffort: 'high' },
 ];
 
+/** A página do Portal de pagamentos na wiki de mentira. */
+const SAMPLE_WIKI_PAGE = [
+  '# Portal de pagamentos',
+  '',
+  'O portal onde os clientes emitem boletos, pagam com Pix e acompanham o que já pagaram.',
+  '',
+  '## Regras',
+  '',
+  '- O boleto vence em 3 dias úteis.',
+  '- A segunda via usa a taxa de juros do dia.',
+  '',
+  '## O que mudou',
+  '',
+  '- 02/12/2026: #4498 Pix com QR Code dinâmico',
+].join('\n');
+
 export function createFakeServices(options: FakeServicesOptions): Services {
   const delay = options.delayMs ?? 900;
+  const wikiPages = new Map<string, { content: string; version: number }>();
   let engineHere = false;
   const folder = options.folder ?? 'D:\\projetos';
   const notCloned = new Set(options.notCloned ?? []);
@@ -654,6 +671,28 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         comments.set(id, [...list.filter((comment) => comment.id !== commentNumber), { id: commentNumber, text }]);
         return commentNumber;
       },
+      // A wiki de mentira: a página do Portal de pagamentos já existe; as outras nascem na primeira gravação.
+      async wikis(_org, project) {
+        await abortable(delay / 4);
+        return [{ id: `${project}.wiki`, name: `${project}.wiki`, type: 'projectWiki' as const }];
+      },
+      async wikiPage(_org, project, _wikiId, path) {
+        await abortable(delay / 3);
+        const kept = wikiPages.get(`${project}:${path}`);
+        const url = `https://dev.azure.com/empresa/${encodeURIComponent(project)}/_wiki/wikis/${encodeURIComponent(project)}.wiki?pagePath=${encodeURIComponent(path)}`;
+        if (kept) return { content: kept.content, version: `"v${kept.version}"`, url };
+        if (/pagamento/i.test(path)) return { content: SAMPLE_WIKI_PAGE, version: '"v1"', url };
+        return null;
+      },
+      async saveWikiPage(_org, project, _wikiId, path, content, version) {
+        await abortable(delay / 3);
+        const key = `${project}:${path}`;
+        const kept = wikiPages.get(key) ?? (/pagamento/i.test(path) ? { content: SAMPLE_WIKI_PAGE, version: 1 } : undefined);
+        if (kept && version !== `"v${kept.version}"`) throw new CardChangedError();
+        const next = (kept?.version ?? 0) + 1;
+        wikiPages.set(key, { content, version: next });
+        return { version: `"v${next}"`, url: `https://dev.azure.com/empresa/${encodeURIComponent(project)}/_wiki/wikis/${encodeURIComponent(project)}.wiki?pagePath=${encodeURIComponent(path)}` };
+      },
       // O time de mentira: quatro colegas e a própria pessoa (veja ./team).
       async teamBranches(_org, _project, repository, { signal }) {
         await abortable(delay / 4, signal);
@@ -1059,6 +1098,47 @@ export function createFakeServices(options: FakeServicesOptions): Services {
               note: 'As parecidas mexeram no mesmo cálculo do boleto; esta pode demorar mais se o card pedir mudança no banco.',
             }),
             credits: 0.3,
+            model: input.model,
+          };
+        }
+        if (input.kind === 'demo-script') {
+          // A IA de mentira põe o que é novo primeiro e o que está em homologação no fim.
+          const ordered = [...input.items].sort((a, b) => Number(a.where === 'hml') - Number(b.where === 'hml') || Number(/bug/i.test(a.type ?? '')) - Number(/bug/i.test(b.type ?? '')));
+          const people = [...new Set(input.items.flatMap((item) => (item.who ? [item.who] : [])))];
+          return {
+            answer: JSON.stringify({
+              opening: `Nesta sprint entregamos ${input.items.length === 1 ? '1 item' : `${input.items.length} itens`}${people.length > 0 ? `, pedidos por ${people.join(', ')}` : ''}. Vou mostrar na ordem em que quem usa vai sentir a diferença.`,
+              steps: ordered.map((item) => ({
+                id: item.id,
+                show: item.acceptance[0] ? `Abra a tela e mostre: ${item.acceptance[0].replace(/\.$/, '').toLowerCase()}.` : `Mostre ${item.title.toLowerCase()} funcionando.`,
+                why: item.who ? `${item.who} pediu isso para não precisar contornar o problema na mão.` : 'Tira um passo manual do dia a dia.',
+              })),
+              closing: 'Fico à disposição para dúvidas; na próxima sprint seguimos com o que ficou em homologação.',
+            }),
+            credits: 0.4,
+            model: input.model,
+          };
+        }
+        if (input.kind === 'wiki-page') {
+          const line = `- ${input.task.cardId !== undefined ? `#${input.task.cardId} ` : ''}${input.task.title}`;
+          const base = input.page.trim() || `# ${input.system}\n\nO ${input.system} reúne as telas e as regras do time.`;
+          const rule = input.task.acceptance[0] ? `\n\n## Regras\n\n- ${input.task.acceptance[0]}` : '';
+          const withRule = base.includes('## Regras') && input.task.acceptance[0] ? base.replace('## Regras\n', `## Regras\n\n- ${input.task.acceptance[0]}`) : `${base}${rule}`;
+          const page = withRule.includes('## O que mudou') ? withRule.replace('## O que mudou\n', `## O que mudou\n\n${line}`) : `${withRule}\n\n## O que mudou\n\n${line}`;
+          return {
+            answer: JSON.stringify({ page, changes: [`Acrescenta a regra nova: ${input.task.acceptance[0] ?? input.task.title}.`, `Registra a entrega em "O que mudou".`] }),
+            credits: 0.5,
+            model: input.model,
+          };
+        }
+        if (input.kind === 'history') {
+          const facts = input.facts.slice(0, 3);
+          return {
+            answer: JSON.stringify({
+              answer: facts.length === 0 ? 'Não achei isso no histórico. Tente o número do card ou um dia.' : `Pelo histórico: ${facts[0]!.text.replace(/\.$/, '')} (${facts[0]!.at.slice(8, 10)}/${facts[0]!.at.slice(5, 7)}).`,
+              sources: facts.map((fact) => fact.id),
+            }),
+            credits: 0.2,
             model: input.model,
           };
         }

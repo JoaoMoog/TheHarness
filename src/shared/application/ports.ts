@@ -104,6 +104,22 @@ export class VoteRefusedError extends Error {
 }
 
 /** O card mudou no Azure desde que foi lido, então a mudança não foi feita: leia de novo antes. */
+/** Uma wiki de um projeto do Azure DevOps. */
+export interface WikiInfo {
+  id: string;
+  name: string;
+  /** `projectWiki`: a wiki do projeto; `codeWiki`: uma pasta de um repositório publicada como wiki. */
+  type: 'projectWiki' | 'codeWiki';
+}
+
+/** Uma página da wiki como o Azure entrega. */
+export interface WikiPage {
+  content: string;
+  /** A versão (ETag) da página: vai junto ao gravar, para não passar por cima de outra mudança. */
+  version?: string;
+  url?: string;
+}
+
 export class CardChangedError extends Error {
   constructor() {
     super('card changed in Azure since it was read');
@@ -256,6 +272,15 @@ export interface AzureService {
   saveComment(org: string, project: string, id: number, text: string, commentId?: number): Promise<number>;
   /** Apaga um comentário do card (um que o próprio app escreveu, ao "Desfazer"). */
   deleteComment?(org: string, project: string, id: number, commentId: number): Promise<void>;
+  /** As wikis de um projeto: a do projeto e as que são pastas de um repositório. */
+  wikis?(org: string, project: string): Promise<WikiInfo[]>;
+  /** Uma página da wiki, com o texto e a versão. `null` quando ela ainda não existe. */
+  wikiPage?(org: string, project: string, wikiId: string, path: string): Promise<WikiPage | null>;
+  /**
+   * Grava uma página da wiki. Com `version`, só se ninguém mudou a página depois
+   * dela (senão, `CardChangedError`); sem, cria a página.
+   */
+  saveWikiPage?(org: string, project: string, wikiId: string, path: string, content: string, version?: string): Promise<{ version?: string; url?: string }>;
   /** Anexa um arquivo ao card (o roteiro de teste, por exemplo), com um comentário no anexo. */
   attachFile?(org: string, project: string, id: number, file: { name: string; data: Uint8Array; comment: string }): Promise<{ url: string }>;
   /**
@@ -675,6 +700,36 @@ export type AssistInput =
       kind: 'estimate';
       task: { title: string; summary: string; type?: string };
       candidates: Array<{ id: string; title: string; type?: string; hours: number }>;
+      model: string;
+    }
+  | {
+      /** O roteiro da demo da sprint: o que subiu, quem pediu, a ordem e o que mostrar. Só o que os cards dizem; nenhum código. */
+      kind: 'demo-script';
+      period: { from: string; to: string };
+      items: Array<{ id: string; card?: number; title: string; type?: string; system?: string; who?: string; summary: string; acceptance: string[]; where: 'prod' | 'hml' }>;
+      model: string;
+    }
+  | {
+      /** A wiki viva: a página do sistema na wiki, reescrita com o que esta entrega mudou. Nenhum código vai junto. */
+      kind: 'wiki-page';
+      system: string;
+      path: string;
+      /** A página como está hoje (vazia quando ainda não existe). */
+      page: string;
+      task: { title: string; summary: string; acceptance: string[]; cardId?: number; type?: string };
+      /** Os assuntos dos commits que levaram a tarefa. */
+      commits: string[];
+      /** O que o Cérebro sabe do sistema, uma nota por linha. */
+      notes: string[];
+      model: string;
+    }
+  | {
+      /** "Pergunte ao histórico": a pergunta e os fatos que o app achou, para a IA responder só com eles. */
+      kind: 'history';
+      question: string;
+      /** Hoje, para a IA entender "ontem" e "na quinta". */
+      today: string;
+      facts: Array<{ id: string; at: string; text: string }>;
       model: string;
     };
 
