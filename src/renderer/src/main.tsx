@@ -9,6 +9,8 @@ import { createMemoryStore } from '@shared/application/memory-store';
 import { createSampleApi } from '@shared/adapters/sample/api';
 import { App } from './App';
 import { createDesktopApi } from './lib/desktopApi';
+import { applyStoredDensity } from './lib/density';
+import { restoreLastPlace } from './lib/restore';
 
 /**
  * Quem responde às telas:
@@ -26,6 +28,10 @@ async function provider(): Promise<MaestroApi> {
   if (wanted === 'locais') return createEngine({ store: createMemoryStore() });
   return createSampleApi();
 }
+
+// Antes do primeiro desenho: o tamanho escolhido e, ao abrir o app, a tela onde a pessoa estava.
+applyStoredDensity();
+restoreLastPlace();
 
 void provider().then((api) => {
   createRoot(document.getElementById('root')!).render(

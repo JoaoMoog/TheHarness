@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openTab } from './tabs';
 import type { Page } from '@playwright/test';
 
 const section = (page: Page, title: string) =>
@@ -31,6 +32,7 @@ test.describe('a primeira tela de relance', () => {
     const card = row(page, 'Extrato em PDF');
     await card.getByRole('link', { name: '1 pendência' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Extrato em PDF' })).toBeVisible();
+    await openTab(page, 'Detalhes');
     const logo = section(page, 'Pendências').getByRole('checkbox', { name: 'Logo da empresa maior' });
     await logo.check();
     await expect(logo).toBeChecked();
@@ -65,6 +67,7 @@ test.describe('pull requests para revisar', () => {
 test.describe('pendências de uma tarefa', () => {
   test('uma é escrita com Enter e removida com um clique', async ({ page }) => {
     await page.goto('/#tarefa-5120');
+    await openTab(page, 'Detalhes');
     const pending = section(page, 'Pendências');
     await expect(pending.getByRole('checkbox')).toHaveCount(1);
 
@@ -98,6 +101,7 @@ test.describe('pendências de uma tarefa', () => {
     await expect(page.getByRole('navigation').getByText('2 pedidos novos')).toBeAttached();
 
     await page.goto('/#tarefa-5120');
+    await openTab(page, 'Detalhes');
     await expect(section(page, 'Pendências').getByRole('checkbox', { name: /histórico de quem já aprovou/ })).toBeVisible();
   });
 
@@ -111,6 +115,7 @@ test.describe('pendências de uma tarefa', () => {
 
   test('o print de uma mensagem pega abre em tamanho cheio e fecha voltando para onde estava', async ({ page }) => {
     await page.goto('/#tarefa-4521');
+    await openTab(page, 'Detalhes');
     const print = page.getByRole('button', { name: /^Print da mensagem: No aviso de limite/ });
     await print.click();
     const dialog = page.getByRole('dialog', { name: 'Ver o print' });

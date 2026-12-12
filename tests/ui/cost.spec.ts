@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 test.describe('custo por tarefa', () => {
   test('a tela dos agentes mostra o total, cada trabalho e as tarefas que mais gastaram', async ({ page }) => {
     await page.goto('/#agentes');
+    await page.getByRole('tab', { name: 'Gastos' }).click();
     const panel = page.getByRole('region', { name: 'Custo por tarefa' });
     await expect(panel).toBeVisible();
     // 210,2 + 51 + 69 + 31,4 créditos = US$ 3,62, em 3 tarefas.
@@ -17,6 +18,7 @@ test.describe('custo por tarefa', () => {
 
   test('a tarefa mostra quanto já custou, por trabalho e por IA', async ({ page }) => {
     await page.goto('/#tarefa-4521');
+    await page.getByRole('tab', { name: 'Custo e histórico' }).click();
     const panel = page.getByRole('region', { name: 'Custo de IA' });
     await expect(panel).toBeVisible();
     await expect(panel.getByRole('heading', { name: 'Custo de IA' })).toBeVisible();

@@ -13,6 +13,8 @@ import { Progress } from '@/components/ui/progress';
 import { QuestionsPanel } from '@/components/questions';
 import { useApp } from '@/lib/app';
 import { useThemeChoice } from '@/lib/theme';
+import { DENSITIES, FONT_SIZES, useDensity } from '@/lib/density';
+import { OPEN_AT, useOpenAt } from '@/lib/restore';
 import { replayTour } from '@/lib/tour';
 import { VariablesPanel } from './variables';
 import { ReleaseRulesPanel } from './release-rules';
@@ -589,6 +591,9 @@ function ConversationPanel(): ReactNode {
 function GeneralSettings(): ReactNode {
   const { api, snapshot, features, open } = useApp();
   const [theme, setTheme] = useThemeChoice();
+  const density = useDensity();
+  const [openAt, setOpenAt] = useOpenAt();
+  const o = t.organize;
   const settings = snapshot.settings;
   const startupId = useId();
   const limitId = useId();
@@ -611,6 +616,27 @@ function GeneralSettings(): ReactNode {
         </h2>
         <Row title={t.settings.appearance} hint={t.settings.themeHint}>
           <Segmented label={t.settings.appearance} value={theme} options={THEMES} onChange={setTheme} />
+        </Row>
+
+        <Row title={o.density.title} hint={o.density.hint}>
+          <div className="flex flex-col items-start gap-2">
+            <Segmented
+              label={o.density.label}
+              value={density.density}
+              options={DENSITIES.map((value) => ({ value, label: o.density[value] }))}
+              onChange={density.setDensity}
+            />
+            <Segmented
+              label={o.density.font}
+              value={density.font}
+              options={FONT_SIZES.map((value) => ({ value, label: o.density.fonts[value] }))}
+              onChange={density.setFont}
+            />
+          </div>
+        </Row>
+
+        <Row title={o.restore.title} hint={o.restore.hint}>
+          <Segmented label={o.restore.label} value={openAt} options={OPEN_AT.map((value) => ({ value, label: o.restore[value] }))} onChange={setOpenAt} />
         </Row>
 
         <Row title={t.tour.again} hint={t.tour.againHint}>

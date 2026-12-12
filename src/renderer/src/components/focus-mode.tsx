@@ -27,6 +27,22 @@ export function useFocusMode(): { on: boolean; until?: Date; left: number } {
   return on && snapshot.focusMode ? { on, until: new Date(snapshot.focusMode.until), left: focusMinutesLeft(snapshot, now) } : { on: false, left: 0 };
 }
 
+/** Liga o foco pela duração mais curta, ou termina o que está valendo: o atalho F. */
+export function useToggleFocus(): () => void {
+  const { api, notify } = useApp();
+  const focus = useFocusMode();
+  return () => {
+    if (focus.on) {
+      void api.endFocusMode().then(() => notify(m.ended));
+      return;
+    }
+    void api.startFocusMode(FOCUS_CHOICES[0]).then(() => {
+      const until = api.getSnapshot().focusMode?.until;
+      if (until) notify(m.started(clock(new Date(until))));
+    });
+  };
+}
+
 /** "Foco por 1h", com a duração escolhida ao lado. Enquanto o foco vale, vira "Terminar foco". */
 export function FocusModeButton(): ReactNode {
   const { api, notify } = useApp();

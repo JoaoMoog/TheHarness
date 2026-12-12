@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openTab } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -88,18 +89,26 @@ test.describe('o app sem nada conectado', () => {
     await expect(page.getByText('Caminho até produção')).toHaveCount(0);
     await expect(page.getByText('Sem card ainda')).toHaveCount(0);
     // Com a origem dela: o pedido, como foi escrito.
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Onde parei', 'Andamento', 'Pendências', 'O que foi pedido', 'Pedido original', 'Histórico']);
+    await expect(page.getByRole('tab')).toHaveText(['Resumo', 'Agentes', /^Detalhes/, 'Custo e histórico']);
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Onde parei', 'Andamento']);
+    await openTab(page, 'Detalhes');
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Pendências', 'O que foi pedido', 'Pedido original']);
+    await expect(section(page, 'Pendências').getByRole('checkbox', { name: 'E a data de emissão no rodapé.' })).toBeVisible();
+    await openTab(page, 'Custo e histórico');
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Histórico']);
+    await openTab(page, 'Resumo');
     const progress = page.getByRole('group', { name: 'Andamento' });
     await expect(progress.getByRole('radio', { name: 'Fazendo' })).toBeChecked();
-    await expect(section(page, 'Pendências').getByRole('checkbox', { name: 'E a data de emissão no rodapé.' })).toBeVisible();
 
     // Concluir com algo ainda pendente é permitido, e avisado.
     // A escolha é feita no rótulo; o botão de opção em si só está lá para o teclado e para os leitores de tela.
     await progress.getByText('Concluída', { exact: true }).click();
     await expect(page.getByRole('status').getByText('Tarefa concluída. Ainda há 1 pendência aberta nela.')).toBeVisible();
+    await openTab(page, 'Custo e histórico');
     await expect(page.getByText('Movida para “Concluída”.')).toBeVisible();
 
     // E desfeito, se foi engano.
+    await openTab(page, 'Resumo');
     await progress.getByText('Fazendo', { exact: true }).click();
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();

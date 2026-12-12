@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openTab } from './tabs';
 
 test.describe('"novidades" e "o card mudou"', () => {
   test('a Sala abre com as novidades, a IA resume sozinha e diz por onde começar', async ({ page }) => {
@@ -27,6 +28,7 @@ test.describe('"novidades" e "o card mudou"', () => {
     await expect(change).toContainText('O que fazer');
     await change.getByRole('button', { name: 'Entendi a mudança no card de "Limite do PIX por horário"' }).click();
     await expect(change).toHaveCount(0);
+    await openTab(page, 'Custo e histórico');
     await expect(page.getByText('A mudança no card foi vista.')).toBeVisible();
   });
 

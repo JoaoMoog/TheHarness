@@ -11,13 +11,21 @@ import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@
 import { useApp, useTalk } from '@/lib/app';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
+import { Kbd } from '@/components/ui/kbd';
+import { ACTION_KEY, openShortcuts, useOpenCheckIn } from '@/components/shortcuts';
+import { useToggleFocus } from '@/components/focus-mode';
+import { useDensity } from '@/lib/density';
+import { useNow } from '@/components/now';
 
 interface Result {
   id: string;
   group: string;
   label: string;
   detail?: string;
-  to: Route;
+  /** Uma tela para abrir, ou uma ação para fazer (com a tecla dela ao lado). */
+  to?: Route;
+  run?: () => void;
+  keys?: string;
 }
 
 /** Em minúsculas e sem acentos, para "homologacao" achar "Homologação". */
@@ -58,11 +66,35 @@ function commandLabel(command: RoomCommand, snapshot: ReturnType<typeof useApp>[
 function SearchBox(): ReactNode {
   const { snapshot, features, now, open } = useApp();
   const talk = useTalk();
+  const checkIn = useOpenCheckIn();
+  const toggleFocus = useToggleFocus();
+  const { density, setDensity } = useDensity();
+  const { task: current } = useNow();
   const [query, setQuery] = useState('');
   const box = useRef<HTMLDivElement>(null);
 
+  /** Todas as ações da Sala, com a tecla de cada uma: o "Mais ações" e as do topo também estão aqui. */
+  const actions = useMemo<Result[]>(() => {
+    const a = t.organize.commands;
+    const after = (action: () => void) => () => closeDialogThen(box.current, action);
+    const list: Array<Result | false> = [
+      { id: 'action-capture', group: a.group, label: a.capture, keys: ACTION_KEY.capture, run: () => open({ kind: 'capture' }) },
+      { id: 'action-checkin', group: a.group, label: a.checkin, keys: ACTION_KEY.checkin, run: after(checkIn) },
+      features.pipelines && { id: 'action-schedule', group: a.group, label: a.schedule, run: () => open({ kind: 'schedule-release' }) },
+      { id: 'action-focus', group: a.group, label: a.focus, keys: ACTION_KEY.focus, run: after(toggleFocus) },
+      features.pipelines && { id: 'action-run', group: a.group, label: a.run, run: () => open({ kind: 'pick-pipeline' }) },
+      features.pipelines &&
+        current !== undefined && { id: 'action-homolog', group: a.group, label: a.toHomolog, detail: current.title, run: () => open({ kind: 'promote', taskId: current.id, environment: 'hml' }) },
+      features.pipelines && { id: 'action-notice', group: a.group, label: a.notice, run: () => open({ kind: 'homolog-notice' }) },
+      { id: 'action-density', group: a.group, label: a.density, run: after(() => setDensity(density === 'compact' ? 'comfortable' : 'compact')) },
+      { id: 'action-keys', group: a.group, label: a.keys, keys: ACTION_KEY.keys, run: after(openShortcuts) },
+    ];
+    return list.filter((each): each is Result => each !== false);
+  }, [features.pipelines, current, open, checkIn, toggleFocus, density, setDensity]);
+
   const everything = useMemo<Result[]>(
     () => [
+      ...actions,
       ...(
         [
           ['control', t.control.nav],
@@ -95,14 +127,15 @@ function SearchBox(): ReactNode {
         }),
       ),
     ],
-    [snapshot.tasks, snapshot.pipelines, features],
+    [actions, snapshot.tasks, snapshot.pipelines, features],
   );
 
   const command = useMemo(() => parseCommand(query, snapshot, now), [query, snapshot, now]);
   const wanted = plain(query.trim());
-  const results = (
-    wanted ? everything.filter((result) => plain(`${result.label} ${result.detail ?? ''}`).includes(wanted)) : everything
-  ).slice(0, MAX_RESULTS);
+  // Sem nada digitado, a lista mostra todas as ações e as telas; digitando, os melhores resultados.
+  const results = wanted
+    ? everything.filter((result) => plain(result.run ? result.label : `${result.label} ${result.detail ?? ''}`).includes(wanted)).slice(0, MAX_RESULTS)
+    : everything.filter((result) => result.run || result.id.startsWith('screen-'));
 
   // O primeiro resultado é o que o Enter abre, seja qual for o escolhido antes de a lista mudar.
   const [chosen, setChosen] = useState('');
@@ -136,7 +169,12 @@ function SearchBox(): ReactNode {
 
   /** Fecha a busca antes, para a tela nova poder pôr o foco no título dela. */
   function go(result: Result): void {
-    closeDialogThen(box.current, () => navigate(result.to));
+    if (result.run) {
+      result.run();
+      return;
+    }
+    const to = result.to;
+    if (to) closeDialogThen(box.current, () => navigate(to));
   }
 
   return (
@@ -161,7 +199,8 @@ function SearchBox(): ReactNode {
         {results.map((result) => (
           <CommandItem key={result.id} value={result.id} onSelect={() => go(result)}>
             <span className="min-w-0 flex-1 truncate font-medium">{result.label}</span>
-            {result.detail ? <Code className="text-muted-foreground">{result.detail}</Code> : null}
+            {result.detail ? <Code className="max-w-[40%] truncate text-muted-foreground">{result.detail}</Code> : null}
+            {result.keys ? <Kbd className="shrink-0">{result.keys}</Kbd> : null}
             <span className="shrink-0 text-caption text-muted-foreground">{result.group}</span>
           </CommandItem>
         ))}

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openTab } from './tabs';
 import type { Locator, Page } from '@playwright/test';
 
 /** Um dia daqui a `days` dias (ou o primeiro com aquele dia da semana, 0 = domingo), em Brasília: "2026-12-12" e "12/12". */
@@ -168,6 +169,7 @@ test.describe('pedidos', () => {
     await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Cliente pediu para exportar a lista de pagamentos pendentes em Excel' })).toBeVisible();
     // Ela diz como foi escrita e guarda o pedido de onde veio.
+    await openTab(page, 'Detalhes');
     const origin = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Pedido original' }) });
     await expect(origin).toContainText('Tarefa escrita com regras simples, sem a IA.');
     await expect(origin).toContainText('Cliente pediu para exportar a lista de pagamentos pendentes em Excel.');
@@ -180,6 +182,7 @@ test.describe('pedidos', () => {
     await expect(notice).toContainText('Tarefa criada', { timeout: 10_000 });
     await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
 
+    await openTab(page, 'Detalhes');
     const asked = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'O que foi pedido' }) });
     const fix = asked.getByRole('button', { name: 'Corrigir' });
     await fix.click();
@@ -214,6 +217,8 @@ test.describe('pedidos', () => {
     await expect(notice).toContainText('Tarefa criada', { timeout: 10_000 });
     await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
 
+    // A IA ainda lê o código (a tarefa abre nos Agentes); o card a criar fica no Resumo.
+    await openTab(page, 'Resumo');
     const card = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Card no Azure' }) });
     await expect(card).toContainText('User Story no quadro Pagamentos, projeto Gestão de Demandas.');
     // Nada foi para o Azure ainda.
@@ -241,6 +246,7 @@ test.describe('começar uma tarefa', () => {
     await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
 
     // O que a IA errou é corrigido ali mesmo.
+    await openTab(page, 'Detalhes');
     const asked = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'O que foi pedido' }) });
     await asked.getByRole('button', { name: 'Corrigir' }).click();
     await asked.getByText('Urgente', { exact: true }).click();
@@ -248,6 +254,8 @@ test.describe('começar uma tarefa', () => {
     await asked.getByLabel('Sistema').selectOption({ label: 'Approver' });
     await asked.getByRole('button', { name: 'Salvar' }).click();
 
+    // O card a criar é o próximo passo: fica no Resumo.
+    await openTab(page, 'Resumo');
     const card = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Card no Azure' }) });
     await expect(card).toContainText('quadro Approver');
     await card.getByRole('button', { name: 'Criar card' }).click();
@@ -262,6 +270,7 @@ test.describe('começar uma tarefa', () => {
     await expect(page).toHaveURL(/#tarefa-5134$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Incluir o CNPJ no cabeçalho do extrato' })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Caminho até produção' })).toContainText('Nenhuma alteração ainda');
+    await openTab(page, 'Detalhes');
     await expect(page.getByText('feature/5134-incluir-cnpj-cabecalho-extrato')).toBeVisible();
     await expect(page.getByText('Vence amanhã')).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -295,8 +304,9 @@ test.describe('começar uma tarefa', () => {
 
     await expect(page).toHaveURL(/#tarefa-5133$/);
     await expect(page.getByRole('status')).toContainText('Tarefa iniciada: a branch está pronta e o VS Code abriu.');
+    await expect(page.getByRole('button', { name: 'Abrir no VS Code' }).first()).toBeVisible();
+    await openTab(page, 'Detalhes');
     await expect(page.getByText('bugfix/5133-filtro')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Abrir no VS Code' })).toBeVisible();
 
     // Começada, ela vira a tarefa atual na Sala.
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
@@ -620,8 +630,9 @@ test.describe('pipelines', () => {
     await dialog.getByRole('button', { name: 'Rodar' }).click();
 
     await expect(page.getByText('A pipeline de Desenvolvimento está rodando.')).toBeVisible();
-    await expect(page.getByText('Publicado em Desenvolvimento.')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole('button', { name: 'Subir para Homologação' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Subir para Homologação' })).toBeVisible({ timeout: 15_000 });
+    await openTab(page, 'Custo e histórico');
+    await expect(page.getByText('Publicado em Desenvolvimento.')).toBeVisible();
   });
 
   test('uma execução que falhou diz por quê, e a IA corrige a tarefa a partir do log', async ({ page }) => {

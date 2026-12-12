@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { FocusSeed } from '@shared/domain/tasks/notice';
 import type { ReactNode } from 'react';
+import { useRememberedText } from '@/lib/remembered';
 import type { MaestroApi, Snapshot, StartTaskResult } from '@shared/contracts/api';
 import { taskBranchName } from '@shared/domain/tasks/naming';
 import type { AgentId, CapturedImage, EnvironmentId, Task } from '@shared/domain/model';
@@ -99,7 +100,11 @@ let toastSequence = 0;
 export function AppProvider({ api, children }: { api: MaestroApi; children: ReactNode }): ReactNode {
   const snapshot = useSyncExternalStore(api.subscribe, api.getSnapshot);
   const [now, setNow] = useState(() => new Date());
-  const [systemId, setSystemId] = useState<string | null>(null);
+  // O sistema escolhido no filtro fica lembrado: o app volta com ele ao abrir.
+  const [storedSystem, storeSystem] = useRememberedText('sistema');
+  // Um sistema que saiu (outra conexão, outro projeto) não pode deixar o filtro vazio.
+  const systemId = storedSystem !== '' && snapshot.systems.some((system) => system.id === storedSystem) ? storedSystem : null;
+  const setSystemId = useCallback((next: string | null) => storeSystem(next ?? ''), [storeSystem]);
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [picked, setPicked] = useState<string | null>(null);

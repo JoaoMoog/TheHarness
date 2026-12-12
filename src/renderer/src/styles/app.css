@@ -351,6 +351,15 @@ body {
 }
 
 /*
+ * Compacto (Ajustes > Tamanho das coisas na tela): os espaços entre as coisas
+ * vêm todos de --spacing; apertá-la aperta a tela inteira de uma vez. O tamanho
+ * da letra muda o font-size da raiz (lib/density.ts).
+ */
+:root[data-density='compact'] {
+  --spacing: 0.2rem;
+}
+
+/*
  * O aviso do canto é uma janela que só tem um cartão: a página é transparente
  * e só tem a altura do cartão, com espaço em volta para a sombra dele (curta,
  * para caber na janela).

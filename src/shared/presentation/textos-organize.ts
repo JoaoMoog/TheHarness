@@ -1,0 +1,88 @@
+/**
+ * As palavras da arrumação das telas (`t.organize`): as abas da tarefa, da
+ * tela de Agentes e da coluna da Sala, o "Mais ações", os atalhos de teclado,
+ * a densidade e o "voltar onde estava". Mesmas regras da casa: frases curtas,
+ * botões dizem o que acontece.
+ */
+
+const plural = (count: number, one: string, many: string): string => (count === 1 ? one : many);
+
+export const organizeTexts = {
+  task: {
+    label: 'Partes da tarefa',
+    summary: 'Resumo',
+    agents: 'Agentes',
+    details: 'Detalhes',
+    cost: 'Custo e histórico',
+    pending: (count: number) => `${count} ${plural(count, 'pendência aberta', 'pendências abertas')}`,
+    working: 'Um agente está trabalhando nesta tarefa',
+    waiting: 'O fluxo de agentes espera você',
+    noAgents: 'Os agentes trabalham nesta tarefa quando a IA está conectada. Conecte em Ajustes, Conexões.',
+    nextStep: 'Próximo passo',
+  },
+  agents: {
+    label: 'Partes da tela de Agentes',
+    now: 'Agora',
+    flows: 'Fluxos',
+    team: 'Agentes e modelos',
+    alone: 'O que fazem sozinhos',
+    spend: 'Gastos',
+    working: (count: number) => `${count} ${plural(count, 'agente trabalhando', 'agentes trabalhando')}`,
+  },
+  room: {
+    sideLabel: 'Partes da coluna da esquerda',
+    collapse: (name: string) => `Recolher ${name}`,
+    expand: (name: string) => `Mostrar ${name}`,
+    collapsed: 'Recolhido',
+    show: 'Mostrar',
+    more: 'Mais ações',
+    moreHint: 'As outras ações da Sala. Todas também estão no Ctrl K.',
+  },
+  keys: {
+    title: 'Atalhos de teclado',
+    intro: 'Funcionam em qualquer tela, menos enquanto você digita num campo.',
+    open: 'Ver atalhos de teclado',
+    group: { actions: 'Ações', move: 'Andar pelas tarefas', app: 'O app' },
+    capture: 'Anotar pedido',
+    checkin: 'Abrir o check-in',
+    focus: 'Ligar ou desligar o modo foco',
+    next: 'Próxima tarefa',
+    previous: 'Tarefa anterior',
+    openTask: 'Abrir a tarefa escolhida',
+    search: 'Buscar e ver todas as ações',
+    help: 'Mostrar esta lista',
+    close: 'Fechar a janela aberta',
+    schedule: 'Agendar Subida',
+    room: 'Ir para a Sala',
+    noTasks: 'Nenhuma tarefa na tela para escolher.',
+  },
+  commands: {
+    group: 'Ações',
+    capture: 'Anotar pedido',
+    checkin: 'Abrir o check-in',
+    focus: 'Ligar ou desligar o modo foco',
+    schedule: 'Agendar Subida',
+    run: 'Rodar uma pipeline',
+    toHomolog: 'Mandar a tarefa atual para homologação',
+    notice: 'Avisar o time sobre homologação',
+    keys: 'Ver atalhos de teclado',
+    density: 'Trocar entre compacto e confortável',
+  },
+  density: {
+    title: 'Tamanho das coisas na tela',
+    hint: 'Compacto mostra mais numa tela de notebook. Letra maior ajuda a ler de longe.',
+    label: 'Densidade',
+    compact: 'Compacto',
+    comfortable: 'Confortável',
+    font: 'Tamanho da letra',
+    fonts: { normal: 'Normal', large: 'Grande', larger: 'Maior' },
+    changed: (name: string) => `Densidade: ${name}`,
+  },
+  restore: {
+    title: 'Ao abrir o app',
+    hint: 'Voltar para a mesma tela, aba e rolagem de quando você fechou, ou começar sempre pela Sala.',
+    label: 'Ao abrir o app',
+    last: 'Voltar onde eu estava',
+    room: 'Abrir na Sala',
+  },
+} as const;

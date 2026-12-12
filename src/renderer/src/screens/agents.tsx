@@ -19,6 +19,8 @@ import { t } from '@/textos';
 import { Progress } from '@/components/ui/progress';
 import { CostOverviewPanel } from '@/components/task-cost';
 import { AutopilotPanel } from '@/components/autopilot-panel';
+import { ScreenTabPanel, ScreenTabs } from '@/components/screen-tabs';
+import { useRemembered } from '@/lib/remembered';
 
 /** Os agentes, na ordem em que trabalham numa tarefa, e o recurso de que cada um depende. */
 const AGENTS: ReadonlyArray<{ id: AgentId; icon: LucideIcon; feature: FeatureId }> = [
@@ -149,14 +151,55 @@ export function AgentsScreen(): ReactNode {
           </>
         }
       />
-      <LiveAgentsPanel />
-      <FlowsPanel />
-      <ModelsPanel />
-      <Team />
-      <AutopilotPanel />
-      <Usage />
-      <CostOverviewPanel />
-      <Activity />
+      <AgentTabs />
     </>
+  );
+}
+
+type AgentsTab = 'now' | 'flows' | 'team' | 'alone' | 'spend';
+const AGENTS_TABS: readonly AgentsTab[] = ['now', 'flows', 'team', 'alone', 'spend'];
+
+/**
+ * A tela de Agentes em abas curtas, em vez de uma página só: Agora (quem está
+ * trabalhando e o que fizeram), Fluxos, Agentes e modelos, O que fazem
+ * sozinhos e Gastos. A aba aberta fica lembrada.
+ */
+function AgentTabs(): ReactNode {
+  const { snapshot } = useApp();
+  const [tab, setTab] = useRemembered('agentes-aba', AGENTS_TABS);
+  const o = t.organize.agents;
+  const working = snapshot.tasks.filter((task) => task.flowRun?.status === 'running' || task.flowRun?.status === 'waiting').length;
+  return (
+    <ScreenTabs
+      label={o.label}
+      value={tab}
+      onChange={setTab}
+      tabs={[
+        { value: 'now', label: o.now, badge: working > 0 ? working : undefined, badgeLabel: o.working(working) },
+        { value: 'flows', label: o.flows },
+        { value: 'team', label: o.team },
+        { value: 'alone', label: o.alone },
+        { value: 'spend', label: o.spend },
+      ]}
+    >
+      <ScreenTabPanel value="now">
+        <LiveAgentsPanel />
+        <Activity />
+      </ScreenTabPanel>
+      <ScreenTabPanel value="flows">
+        <FlowsPanel />
+      </ScreenTabPanel>
+      <ScreenTabPanel value="team">
+        <Team />
+        <ModelsPanel />
+      </ScreenTabPanel>
+      <ScreenTabPanel value="alone">
+        <AutopilotPanel />
+      </ScreenTabPanel>
+      <ScreenTabPanel value="spend">
+        <Usage />
+        <CostOverviewPanel />
+      </ScreenTabPanel>
+    </ScreenTabs>
   );
 }

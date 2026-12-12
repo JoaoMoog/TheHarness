@@ -12,6 +12,9 @@ import { startTourIfFirstTime } from '@/lib/tour';
 import { AppProvider, useApp } from '@/lib/app';
 import { navigate, useRoute } from '@/lib/router';
 import { useWhatsNewOnUpdate } from '@/lib/whats-new';
+import { useDensity } from '@/lib/density';
+import { useRememberPlace } from '@/lib/restore';
+import { KeyboardShortcuts } from '@/components/shortcuts';
 import { AgentsScreen } from '@/screens/agents';
 import { BrainScreen } from '@/screens/brain';
 import { ConnectionsScreen } from '@/screens/connections';
@@ -61,6 +64,9 @@ function Root(): ReactNode {
   }, [available, target]);
   // Depois de uma atualização, as novidades desta versão aparecem uma vez.
   useWhatsNewOnUpdate();
+  // A tela e a rolagem ficam guardadas para o app voltar aqui na próxima vez; o tamanho escolhido vale já.
+  useRememberPlace(target);
+  useDensity();
   // Na primeira vez que a pessoa abre o app, um passeio pela Sala de controle mostra o que é cada coisa.
   const atRoom = route.screen === 'control';
   useEffect(() => {
@@ -74,6 +80,7 @@ function Root(): ReactNode {
         <Screen route={route} />
       </Shell>
       <Overlays />
+      <KeyboardShortcuts />
       <Tour />
     </>
   );

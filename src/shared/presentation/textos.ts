@@ -50,6 +50,7 @@ import { incidentTexts } from './textos-incidents';
 import { datadogTexts } from './textos-datadog';
 import { estimateTexts } from './textos-estimate';
 import { dependencyTexts } from './textos-dependencies';
+import { organizeTexts } from './textos-organize';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -100,6 +101,7 @@ export const t = {
   /** Erro em produção vira card (`textos-incidents.ts`). */
   incidents: incidentTexts,
   datadog: datadogTexts,
+  organize: organizeTexts,
   /** A estimativa pelo histórico (`textos-estimate.ts`). */
   estimate: estimateTexts,
   /** As dependências desatualizadas e com falha conhecida (`textos-dependencies.ts`). */

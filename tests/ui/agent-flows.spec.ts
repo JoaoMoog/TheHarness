@@ -19,6 +19,8 @@ test.describe('fluxos de agentes', () => {
     await ask.getByRole('button', { name: 'Deixar os agentes fazerem' }).click();
     await expect(ask).toHaveCount(0);
 
+    // O fluxo começou: a aba Agentes da tarefa abre sozinha para mostrar o trabalho.
+    await expect(page.getByRole('tab', { name: /^Agentes/ })).toHaveAttribute('aria-selected', 'true');
     const panel = page.getByRole('region', { name: 'Fluxo de agentes' });
     await expect(panel).toContainText('Fluxo de bug');
     // Um agente de cada vez: o da vez aparece trabalhando, e o fluxo chega ao fim.
@@ -47,11 +49,13 @@ test.describe('fluxos de agentes', () => {
     await ask.getByRole('button', { name: 'Eu mesmo faço' }).click();
     await expect(page.getByRole('region', { name: 'Agora' })).toContainText('Você está nesta tarefa agora.');
     await page.goto('/#agentes');
+    await page.getByRole('tab', { name: 'Fluxos', exact: true }).click();
     await expect(page.getByRole('switch', { name: 'Perguntar ao clicar em "Fazer agora"' })).not.toBeChecked();
   });
 
   test('editar um agente e o modelo padrão: as regras aparecem como vão para a IA', async ({ page }) => {
     await page.goto('/#agentes');
+    await page.getByRole('tab', { name: 'Agentes e modelos' }).click();
     await page.getByRole('button', { name: 'Editar Corretor' }).click();
     const dialog = page.getByRole('dialog', { name: 'O jeito do Corretor' });
     await dialog.getByRole('textbox', { name: 'O que ele não deve fazer' }).fill('Não mexer em migrations.\nNão trocar bibliotecas.');
@@ -70,6 +74,7 @@ test.describe('fluxos de agentes', () => {
 
   test('cada agente tem o modelo do tamanho do trabalho dele, e dá para trocar no "Editar"', async ({ page }) => {
     await page.goto('/#agentes');
+    await page.getByRole('tab', { name: 'Agentes e modelos' }).click();
     const panel = page.getByRole('region', { name: 'Modelos de IA' });
     await expect(panel).toContainText('na sua conta do GitHub Copilot');
     // Pesado na Fusion High; leve no mais barato da lista; o especialista em teste a pessoa já trocou.
@@ -94,6 +99,7 @@ test.describe('fluxos de agentes', () => {
 
   test('editar um fluxo: tirar um passo, marcar "esperar meu ok" e salvar', async ({ page }) => {
     await page.goto('/#agentes');
+    await page.getByRole('tab', { name: 'Fluxos', exact: true }).click();
     const flows = page.getByRole('region', { name: 'Fluxos de agentes' });
     await flows.getByRole('button', { name: 'Editar: Fluxo de bug' }).click();
     const form = flows.getByRole('form', { name: 'Editar: Fluxo de bug' });

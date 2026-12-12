@@ -48,6 +48,9 @@ import { hrefFor, navigate } from '@/lib/router';
 import { DuePill, UrgentMark } from '@/components/task-signals';
 import { CardChangePanel, CardChangedPill } from '@/components/card-change';
 import { t } from '@/textos';
+import { ScreenTabPanel, ScreenTabs, TabDot } from '@/components/screen-tabs';
+import { useRemembered } from '@/lib/remembered';
+import { FLOW_AGENTS, workRunning } from '@shared/domain/ai/flows';
 import { ConcludeButton, FocusStrip } from '@/components/now';
 import { CardStatusView } from '@/components/card-status';
 
@@ -335,7 +338,7 @@ function onRoute(task: Task): boolean {
 }
 
 function Journey({ task }: { task: Task }): ReactNode {
-  const { now, features } = useApp();
+  const { now } = useApp();
   return (
     <Panel>
       <PanelHeader title={t.route.title} />
@@ -348,13 +351,25 @@ function Journey({ task }: { task: Task }): ReactNode {
           <span>{t.tasks.detail.mixedChanges(task.mixedChanges.count, task.mixedChanges.author)}</span>
         </p>
       ) : null}
-      <div className="flex flex-col gap-1.5 border-t border-border px-5 py-4">
-        <h3 className="text-sm font-semibold">{t.tasks.detail.nextStep}</h3>
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          <NextStep task={task} action={nextAction(task, routeOptionsOf(features))} />
-        </div>
-      </div>
     </Panel>
+  );
+}
+
+/**
+ * O próximo passo da tarefa, grande, no alto do Resumo: o que fazer agora e o
+ * botão que faz. Antes ficava no fim do caminho até a produção, no meio da tela.
+ */
+function NextStepPanel({ task }: { task: Task }): ReactNode {
+  const { features } = useApp();
+  return (
+    <section aria-labelledby="task-next-step-title" className="flex flex-col gap-2 rounded-lg border-2 border-primary/60 bg-card px-5 py-4 shadow-sm">
+      <h2 id="task-next-step-title" className="text-xs font-semibold tracking-[0.08em] text-primary uppercase">
+        {t.tasks.detail.nextStep}
+      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 text-[1.0625rem] [&_button]:h-10 [&_button]:px-5">
+        <NextStep task={task} action={nextAction(task, routeOptionsOf(features))} />
+      </div>
+    </section>
   );
 }
 
@@ -861,36 +876,102 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
           </span>
         }
       />
-      <WhichSystem task={task} />
-      <CardChangePanel task={task} />
-      <WaitingPanel task={task} />
-      <FocusStrip task={task} />
-      <WhereIStopped task={task} />
-      {features.pipelines || (features.promote && onRoute(task)) ? <Journey task={task} /> : task.card ? <CardProgress task={task} /> : <Progress task={task} />}
-      {/* O estado do card no Azure, para escolher (até concluir), e os filhos dele com o estado de cada um. */}
-      {task.cardId !== undefined && task.card ? <CardStatusView cardId={task.cardId} version={task.card.rev ?? task.card.state} /> : null}
-      {features.prevalidate ? <PrevalidationPanel task={task} /> : null}
-      {features.prevalidate ? <TaskFlowPanel task={task} /> : null}
-      {features.prevalidate ? <TaskAgentsPanel task={task} /> : null}
-      {features.promote ? <PrReviewPanel task={task} /> : null}
-      <AutopilotTaskPanels task={task} />
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <Pending task={task} />
-          <Request task={task} />
-          <Origin task={task} />
-          {features.branches ? <Repositories task={task} /> : null}
-          {features.writer ? <Documents task={task} /> : null}
+      <TaskTabs key={task.id} task={task} />
+    </>
+  );
+}
+
+type TaskTab = 'summary' | 'agents' | 'details' | 'cost';
+const TASK_TABS: readonly TaskTab[] = ['summary', 'agents', 'details', 'cost'];
+
+/**
+ * A tela da tarefa em quatro abas: Resumo (onde parei, o próximo passo e o
+ * caminho até produção), Agentes (pré-validação, fluxo, agentes da tarefa e a
+ * revisão do PR), Detalhes (o pedido, as pendências, os repositórios, os
+ * arquivos) e Custo e histórico. A aba aberta de cada tarefa fica lembrada.
+ */
+function TaskTabs({ task }: { task: Task }): ReactNode {
+  const { snapshot, features } = useApp();
+  const o = t.organize.task;
+  const openPending = pendingOf(snapshot, task.id).filter((item) => item.doneAt === undefined).length;
+  const flow = task.flowRun?.status;
+  // Algum agente trabalhando agora nesta tarefa: um fluxo, ou um trabalho pedido de outro lugar ("Corrigir com a IA").
+  const busy = flow === 'running' || FLOW_AGENTS.some((agent) => workRunning(task, agent));
+  // Sem uma aba escolhida antes, a tarefa abre onde está a ação: nos Agentes, se eles estão trabalhando.
+  const [opening] = useState<TaskTab>(() => (busy ? 'agents' : 'summary'));
+  const [tab, setTab] = useRemembered(`tarefa-aba:${task.id}`, TASK_TABS, opening);
+  // E quando um agente começa com a tarefa aberta, a aba Agentes abre para mostrar o trabalho.
+  const wasBusy = useRef(busy);
+  useEffect(() => {
+    if (busy && !wasBusy.current) setTab('agents');
+    wasBusy.current = busy;
+  }, [busy, setTab]);
+  const hasAgents = features.prevalidate;
+  const pipelinesRoute = features.pipelines || (features.promote && onRoute(task));
+  return (
+    <ScreenTabs
+      label={o.label}
+      value={tab}
+      onChange={setTab}
+      tabs={[
+        { value: 'summary', label: o.summary },
+        {
+          value: 'agents',
+          label: o.agents,
+          badge: busy ? <TabDot /> : flow === 'waiting' ? <TabDot tone="warn" /> : undefined,
+          badgeLabel: busy ? o.working : flow === 'waiting' ? o.waiting : undefined,
+        },
+        { value: 'details', label: o.details, badge: openPending > 0 ? openPending : undefined, badgeLabel: o.pending(openPending) },
+        { value: 'cost', label: o.cost },
+      ]}
+    >
+      <ScreenTabPanel value="summary">
+        <WhichSystem task={task} />
+        <CardChangePanel task={task} />
+        <WaitingPanel task={task} />
+        <FocusStrip task={task} />
+        <WhereIStopped task={task} />
+        {pipelinesRoute ? <NextStepPanel task={task} /> : null}
+        {/* Um card vai para o quadro de um sistema: o sistema vem primeiro. */}
+        {features.cardsCreate && task.cardId === undefined && task.stage !== 'done' && task.systemId ? <CardBlock task={task} /> : null}
+        {pipelinesRoute ? <Journey task={task} /> : task.card ? <CardProgress task={task} /> : <Progress task={task} />}
+        {/* A revisão antes do PR (os testes neste computador e a leitura da IA): o portão do próximo passo. */}
+        {features.review ? <Review task={task} /> : null}
+        {/* O que a IA achou no pull request aberto: junto do caminho, antes de aprovar. */}
+        {features.promote ? <PrReviewPanel task={task} /> : null}
+        {/* O estado do card no Azure, para escolher (até concluir), e os filhos dele com o estado de cada um. */}
+        {task.cardId !== undefined && task.card ? <CardStatusView cardId={task.cardId} version={task.card.rev ?? task.card.state} /> : null}
+        {/* O que os agentes trouxeram e espera uma resposta: conflito de branch, comentário de revisão, mensagem no card. */}
+        <AutopilotTaskPanels task={task} />
+      </ScreenTabPanel>
+      <ScreenTabPanel value="agents">
+        {features.prevalidate ? <PrevalidationPanel task={task} /> : null}
+        {features.prevalidate ? <TaskFlowPanel task={task} /> : null}
+        {features.prevalidate ? <TaskAgentsPanel task={task} /> : null}
+        {hasAgents ? null : <p className="rounded-lg border border-dashed border-border-strong px-5 py-4 text-sm text-muted-foreground">{o.noAgents}</p>}
+      </ScreenTabPanel>
+      <ScreenTabPanel value="details">
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          <div className="flex min-w-0 flex-col gap-6">
+            <Pending task={task} />
+            <Request task={task} />
+            <Origin task={task} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-6">
+            {features.branches ? <Repositories task={task} /> : null}
+            {features.writer ? <Documents task={task} /> : null}
+          </div>
         </div>
-        <div className="flex min-w-0 flex-col gap-6">
-          {/* Um card vai para o quadro de um sistema: o sistema vem primeiro. */}
-          {features.cardsCreate && task.cardId === undefined && task.stage !== 'done' && task.systemId ? <CardBlock task={task} /> : null}
-          <TaskEstimatePanel task={task} />
-          {features.review ? <Review task={task} /> : null}
-          {features.prevalidate || task.aiSpend ? <TaskCostPanel task={task} /> : null}
+      </ScreenTabPanel>
+      <ScreenTabPanel value="cost">
+        <div className="grid items-start gap-6 lg:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-6">
+            <TaskEstimatePanel task={task} />
+            {features.prevalidate || task.aiSpend ? <TaskCostPanel task={task} /> : null}
+          </div>
           <History task={task} />
         </div>
-      </div>
-    </>
+      </ScreenTabPanel>
+    </ScreenTabs>
   );
 }
