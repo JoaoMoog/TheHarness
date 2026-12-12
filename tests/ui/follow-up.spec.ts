@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openMoreActions, openSideTab } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -20,6 +21,7 @@ test.describe('Parado e prazos', () => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await clockAt(page);
     await page.goto('/');
+    await openSideTab(page, 'Parado e prazos');
     const rows = panel(page).getByTestId('follow-up');
     // O card que a tarefa espera andou: vem primeiro, com "Entendi".
     await expect(rows.first()).toContainText('#5120 Aprovação em lote');
@@ -44,8 +46,10 @@ test.describe('Parado e prazos', () => {
   test('o filtro mostra só o que espera alguém, e a tarefa travada ganha o selo em Minhas tarefas', async ({ page }) => {
     await clockAt(page);
     await page.goto('/');
+    await openSideTab(page, 'Parado e prazos');
     await panel(page).getByText(/^Esperando/).click();
     await expect(panel(page).getByTestId('follow-up')).toHaveCount(2);
+    await openSideTab(page, 'Minhas tarefas');
     await expect(page.getByRole('region', { name: 'Minhas tarefas' }).getByText('travada por Rafael Souza')).toBeVisible();
   });
 
@@ -81,6 +85,7 @@ test.describe('modo foco', () => {
   test('"Foco por 1h" deixa só o bloco e a tarefa atual; no fim, o resumo do que chegou até "Visto"', async ({ page }) => {
     await clockAt(page);
     await page.goto('/');
+    await openMoreActions(page);
     await page.getByRole('button', { name: 'Foco por 1 h' }).click();
     const room = page.getByTestId('focus-room');
     await expect(room).toContainText('Modo foco até 11:00');
@@ -104,6 +109,7 @@ test.describe('modo foco', () => {
   test('a duração pode ser escolhida antes de começar', async ({ page }) => {
     await clockAt(page);
     await page.goto('/');
+    await openMoreActions(page);
     await page.getByLabel('Escolher a duração do foco').selectOption('30');
     await page.getByRole('button', { name: 'Foco por 30 min' }).click();
     await expect(page.getByTestId('focus-room')).toContainText('Modo foco até 10:30');

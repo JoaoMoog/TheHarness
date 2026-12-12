@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openMoreActions } from './tabs';
 
 /** A Sala de controle: a tela inicial, com tudo numa tela só. */
 
@@ -11,7 +12,14 @@ test.describe('a Sala de controle', () => {
     await expect(page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ })).toHaveAttribute('aria-current', 'page');
 
     const actions = page.getByRole('group', { name: 'Ações rápidas' });
-    for (const name of ['Anotar pedido', 'Check-in', 'Rodar pipeline', 'Subir para homolog', 'Agendar Subida']) await expect(actions.getByRole('button', { name })).toBeVisible();
+    // Três ações à vista; o resto em "Mais ações".
+    for (const name of ['Anotar pedido', 'Check-in', 'Agendar Subida', 'Mais ações']) await expect(actions.getByRole('button', { name })).toBeVisible();
+    await expect(actions.getByRole('button', { name: 'Rodar pipeline' })).toHaveCount(0);
+    await openMoreActions(page);
+    const more = page.getByRole('dialog', { name: 'Mais ações' });
+    for (const name of ['Rodar pipeline', 'Subir para homolog', 'Avisar homologação', 'Ver atalhos de teclado']) await expect(more.getByRole('button', { name })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(more).toHaveCount(0);
 
     const stats = page.getByRole('list', { name: 'Os números de agora' });
     await expect(stats.getByRole('listitem')).toHaveCount(6);
@@ -103,7 +111,8 @@ test.describe('a Sala de controle', () => {
 
   test('rodar pipeline começa escolhendo qual', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('group', { name: 'Ações rápidas' }).getByRole('button', { name: 'Rodar pipeline' }).click();
+    await openMoreActions(page);
+    await page.getByRole('dialog', { name: 'Mais ações' }).getByRole('button', { name: 'Rodar pipeline' }).click();
     const dialog = page.getByRole('dialog', { name: 'Rodar pipeline' });
     await dialog.getByRole('button', { name: /^Rodar pipeline: / }).first().click();
     await expect(page.getByRole('dialog').getByRole('heading').first()).toBeVisible();

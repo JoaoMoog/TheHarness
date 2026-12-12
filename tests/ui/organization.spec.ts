@@ -105,9 +105,8 @@ test.describe('Sala do meu jeito', () => {
     const dialog = page.getByRole('dialog', { name: 'Sala do meu jeito' });
     await dialog.getByRole('switch', { name: 'Fluxo ao vivo' }).click();
     await expect(dialog.getByRole('radio', { name: /Do meu jeito/ })).toBeChecked();
-    // Duas vezes: passa o Fluxo ao vivo (escondido) e a Linha do tempo.
-    await dialog.getByRole('button', { name: 'Subir: Saúde por repositório' }).click();
-    await dialog.getByRole('button', { name: 'Subir: Saúde por repositório' }).click();
+    // Até o topo: passa o Fluxo ao vivo (escondido), o Meu dia, o Check-in e a Linha do tempo.
+    for (let times = 0; times < 4; times += 1) await dialog.getByRole('button', { name: 'Subir: Saúde por repositório' }).click();
     await expect(dialog.getByRole('button', { name: 'Subir: Saúde por repositório' })).toBeDisabled();
     await dialog.getByRole('button', { name: 'Pronto' }).click();
     await expect(dialog).toBeHidden();

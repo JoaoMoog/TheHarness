@@ -31,6 +31,7 @@ export const organizeTexts = {
   },
   room: {
     sideLabel: 'Partes da coluna da esquerda',
+    side: { tasks: 'Minhas tarefas', followUps: 'Parado e prazos', team: 'O time' } as Record<string, string>,
     collapse: (name: string) => `Recolher ${name}`,
     expand: (name: string) => `Mostrar ${name}`,
     collapsed: 'Recolhido',

@@ -1,13 +1,16 @@
 import { expect, test } from '@playwright/test';
+import { openSideTab } from './tabs';
 
 /** "O que é isso?" em cada bloco, o glossário, as telas vazias que ensinam e as novidades da versão. */
 
 test.describe('a ajuda de cada bloco', () => {
   test('o "?" de um bloco da Sala explica o bloco e leva à palavra no glossário', async ({ page }) => {
     await page.goto('/');
-    for (const block of ['Minhas tarefas', 'O time agora', 'Check-in com o Maestro', 'Linha do tempo', 'Fluxo ao vivo', 'Saúde por repositório', 'Para aprovar', 'Projetos']) {
+    for (const block of ['Minhas tarefas', 'Check-in com o Maestro', 'Linha do tempo', 'Fluxo ao vivo', 'Saúde por repositório', 'Para aprovar', 'Projetos']) {
       await expect(page.getByRole('button', { name: `O que é ${block}?` })).toBeVisible();
     }
+    await openSideTab(page, 'O time');
+    await expect(page.getByRole('button', { name: 'O que é O time agora?' })).toBeVisible();
     await page.getByRole('button', { name: 'O que é Saúde por repositório?' }).click();
     const tip = page.getByRole('dialog', { name: 'Saúde por repositório' });
     await expect(tip.getByText(/em desenvolvimento, homologação e produção/)).toBeVisible();
@@ -45,7 +48,7 @@ test.describe('telas vazias que ensinam', () => {
     await page.goto('/?dados=locais');
     const banner = page.getByTestId('setup-banner');
     await expect(banner).toContainText('Falta conectar o Azure DevOps e uma IA');
-    await expect(page.getByRole('link', { name: 'Conecte o Azure DevOps' })).toHaveCount(6);
+    await expect(page.getByRole('link', { name: 'Conecte o Azure DevOps' })).toHaveCount(5);
     await expect(page.getByRole('link', { name: 'Conecte uma IA' })).toHaveCount(1);
     await expect(page.getByText('Com ele, cada repositório aparece aqui em desenvolvimento, homologação e produção.')).toBeVisible();
     await banner.getByRole('link', { name: 'Ir para Conexões' }).click();

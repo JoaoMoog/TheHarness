@@ -360,6 +360,21 @@ body {
 }
 
 /*
+ * Os blocos da Sala que recolhem (RoomBlock em screens/control.tsx): a setinha
+ * fica no canto de cima, e o título do bloco abre espaço para ela. Um bloco que
+ * não tem nada para mostrar agora (sem a <section> dele) não ganha a setinha.
+ */
+[data-room-block] > section > header:first-child,
+[data-room-block] > section > section:first-child > header:first-child,
+[data-room-block] > section > div:first-child > header:first-child {
+  padding-right: 2.5rem;
+}
+
+[data-room-block]:not(:has(> section)) > [data-collapse] {
+  display: none;
+}
+
+/*
  * O aviso do canto é uma janela que só tem um cartão: a página é transparente
  * e só tem a altura do cartão, com espaço em volta para a sombra dele (curta,
  * para caber na janela).

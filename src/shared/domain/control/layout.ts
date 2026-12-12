@@ -6,13 +6,25 @@
  * A Sala tem três lugares: o topo (os números, as novidades e os erros em produção, que só
  * aparecem quando há um, para não ficarem lá embaixo no celular), a coluna da esquerda e a área
  * principal. Cada bloco fica no lugar dele; a ordem vale dentro do lugar.
+ *
+ * A coluna da esquerda mostra os blocos dela em abas (Minhas tarefas, Parado e
+ * prazos, O time), um de cada vez; os blocos da área principal recolhem com um
+ * clique. Assim as duas colunas ficam de tamanhos parecidos.
  */
+
+/** Os blocos que nunca recolhem: os números e os erros em produção, que precisam ser vistos. */
+export const ALWAYS_OPEN: readonly RoomBlockId[] = ['stats', 'incidents'];
+
+/** Se um bloco pode ser recolhido na Sala: os da coluna da esquerda viram abas, os fixos nunca. */
+export function canCollapse(block: RoomBlockId): boolean {
+  return BLOCK_COLUMN[block] !== 'side' && !ALWAYS_OPEN.includes(block);
+}
 
 export type RoomBlockId = 'stats' | 'news' | 'tasks' | 'followUps' | 'team' | 'checkin' | 'myDay' | 'incidents' | 'timeline' | 'feed' | 'health' | 'services' | 'approvals' | 'forecasts';
 export type RoomColumn = 'top' | 'side' | 'main';
 export type RoomMode = 'simple' | 'complete' | 'custom';
 
-export const ROOM_BLOCKS: readonly RoomBlockId[] = ['incidents', 'stats', 'news', 'tasks', 'followUps', 'team', 'checkin', 'myDay', 'timeline', 'feed', 'health', 'services', 'approvals', 'forecasts'];
+export const ROOM_BLOCKS: readonly RoomBlockId[] = ['incidents', 'stats', 'news', 'tasks', 'followUps', 'team', 'timeline', 'checkin', 'myDay', 'feed', 'health', 'services', 'approvals', 'forecasts'];
 export const ROOM_COLUMNS: readonly RoomColumn[] = ['top', 'side', 'main'];
 
 export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
@@ -21,8 +33,9 @@ export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
   tasks: 'side',
   followUps: 'side',
   team: 'side',
-  checkin: 'side',
-  myDay: 'side',
+  // O check-in e o Meu dia ficam à direita: a coluna da esquerda é das tarefas, em abas (Sala equilibrada).
+  checkin: 'main',
+  myDay: 'main',
   incidents: 'top',
   timeline: 'main',
   feed: 'main',

@@ -29,6 +29,8 @@ import {
   Sparkles,
   TriangleAlert,
   X,
+  Ellipsis,
+  Keyboard,
 } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
@@ -56,7 +58,7 @@ import { dollarsOf } from '@shared/domain/tasks/cost';
 import { openPendingCount } from '@shared/domain/tasks/pending';
 import { clock, dayAndTime, dayLabel, dueInfo, longDate, shortDate, shortWeekday, timeAgo } from '@shared/presentation/format/dates';
 import { taskRoute } from '@shared/contracts/routes';
-import { DEFAULT_LAYOUT, ROOM_COLUMNS, blocksIn, hiddenCount, moveBlock, setMode, toggleBlock, visibleBlocks } from '@shared/domain/control/layout';
+import { DEFAULT_LAYOUT, ROOM_COLUMNS, blocksIn, canCollapse, hiddenCount, moveBlock, setMode, toggleBlock, visibleBlocks } from '@shared/domain/control/layout';
 import type { RoomBlockId, RoomMode } from '@shared/domain/control/layout';
 import { ConvertButton, RecognizedNote, useCapture } from '@/components/capture';
 import { Button, Code, Modal, Panel, Pill, Segmented, Switch, cx, useDismiss } from '@/components/kit';
@@ -67,7 +69,7 @@ import { ConcludeButton, NextSuggestion, useNow } from '@/components/now';
 import { Today } from '@/components/day';
 import { FromTeams, TaskKind } from '@/components/task-kind';
 import { CardTypeBadge } from '@/components/card-tree';
-import { useApp, useStartTask, useTalk } from '@/lib/app';
+import { useApp, useStartTask } from '@/lib/app';
 import { useRoomLayout } from '@/lib/room-layout';
 import { MyDayPanel } from '@/components/my-day';
 import { useCollapsed } from '@/lib/collapsed';
@@ -85,6 +87,10 @@ import type { Alert } from '@/components/task-signals';
 import { CardChangedPill } from '@/components/card-change';
 import { News } from '@/components/news';
 import { t } from '@/textos';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { TASK_ROW_ATTRIBUTE, openShortcuts, useOpenCheckIn } from '@/components/shortcuts';
+import { useRemembered, useRememberedFlag } from '@/lib/remembered';
 
 /**
  * A Sala de controle: todas as funções do app numa tela só. No alto, as ações
@@ -176,11 +182,14 @@ function usePeek(): (target: RoomTarget) => void {
   return (target) => open({ kind: 'peek', target });
 }
 
+/**
+ * As ações do alto da Sala: a busca (Ctrl K), três ações à vista (Anotar
+ * pedido, Check-in, Agendar Subida) e o resto em "Mais ações". Todas estão no
+ * Ctrl K, com a tecla de cada uma.
+ */
 function ActionBar(): ReactNode {
-  const { api, open, features } = useApp();
-  const { task } = useNow();
-  const talk = useTalk();
-  const { on: focusing } = useFocusMode();
+  const { open, features } = useApp();
+  const checkIn = useOpenCheckIn();
   return (
     <div role="group" aria-label={c.actions.label} data-tour="actions" className="flex flex-wrap items-center gap-2">
       <button
@@ -193,43 +202,12 @@ function ActionBar(): ReactNode {
         <span className="truncate max-xl:sr-only">{c.actions.command}</span>
         <Kbd className="ml-auto whitespace-nowrap max-xl:hidden">Ctrl K</Kbd>
       </button>
-      <Button icon={<NotebookPen aria-hidden className="size-4" />} onClick={() => open({ kind: 'capture' })}>
+      <Button icon={<NotebookPen aria-hidden className="size-4" />} aria-keyshortcuts="N" onClick={() => open({ kind: 'capture' })}>
         {c.actions.capture}
       </Button>
-      <Button
-        icon={<ClipboardCheck aria-hidden className="size-4" />}
-        onClick={() => {
-          // Com o bloco do check-in escondido na Sala, o check-in abre na tela dele.
-          const box = document.getElementById('room-checkin');
-          if (!box) return talk();
-          void api.startConversation();
-          box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        }}
-      >
+      <Button icon={<ClipboardCheck aria-hidden className="size-4" />} aria-keyshortcuts="C" onClick={checkIn}>
         {c.actions.checkin}
       </Button>
-      {/* No foco, "Terminar foco" fica no próprio bloco, logo abaixo. */}
-      {focusing ? null : <FocusModeButton />}
-      {features.pipelines ? (
-        <Button icon={<Play aria-hidden className="size-4" />} onClick={() => open({ kind: 'pick-pipeline' })}>
-          {c.actions.run}
-        </Button>
-      ) : null}
-      {features.pipelines ? (
-        <Button
-          icon={<ArrowUpFromLine aria-hidden className="size-4" />}
-          disabled={!task}
-          title={task ? c.actions.toHomologNamed(task.title) : c.actions.toHomologNone}
-          onClick={() => task && open({ kind: 'promote', taskId: task.id, environment: 'hml' })}
-        >
-          {c.actions.toHomolog}
-        </Button>
-      ) : null}
-      {features.pipelines ? (
-        <Button icon={<Lock aria-hidden className="size-4" />} onClick={() => open({ kind: 'homolog-notice' })}>
-          {t.team.notice.create}
-        </Button>
-      ) : null}
       {features.pipelines ? (
         <Button
           icon={<CalendarClock aria-hidden className="size-4" />}
@@ -239,7 +217,80 @@ function ActionBar(): ReactNode {
           {c.actions.schedule}
         </Button>
       ) : null}
+      <MoreActions />
     </div>
+  );
+}
+
+/** "Mais ações": o que não cabe à vista no alto da Sala, num balão, com a tecla ao lado quando há uma. */
+function MoreActions(): ReactNode {
+  const { open, features } = useApp();
+  const { task } = useNow();
+  const { on: focusing } = useFocusMode();
+  const [shown, setShown] = useState(false);
+  const r = t.organize.room;
+  const item = 'flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted focus-visible:bg-muted disabled:cursor-not-allowed disabled:opacity-50';
+  const pick = (action: () => void) => () => {
+    setShown(false);
+    action();
+  };
+  return (
+    <Popover open={shown} onOpenChange={setShown}>
+      <PopoverTrigger asChild>
+        <Button icon={<Ellipsis aria-hidden className="size-4" />} aria-label={r.more} title={r.moreHint}>
+          <span className="max-sm:sr-only">{r.more}</span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-[min(20rem,calc(100vw-1.5rem))] p-1.5" aria-label={r.more}>
+        <p className="px-2.5 pt-1.5 pb-2 text-caption text-muted-foreground">{r.moreHint}</p>
+        {/* O foco com a duração para escolher: o mesmo botão de antes, aqui dentro. */}
+        {focusing ? null : (
+          // Começar o foco fecha o balão; trocar a duração, não.
+          <div className="px-1.5 pb-1.5" onClick={(event) => (event.target as HTMLElement).closest('button') && setShown(false)}>
+            <FocusModeButton />
+          </div>
+        )}
+        <ul className="flex flex-col">
+          {features.pipelines ? (
+            <li>
+              <button type="button" className={item} onClick={pick(() => open({ kind: 'pick-pipeline' }))}>
+                <Play aria-hidden className="size-4 text-muted-foreground" />
+                {c.actions.run}
+              </button>
+            </li>
+          ) : null}
+          {features.pipelines ? (
+            <li>
+              <button
+                type="button"
+                className={item}
+                disabled={!task}
+                title={task ? c.actions.toHomologNamed(task.title) : c.actions.toHomologNone}
+                onClick={pick(() => task && open({ kind: 'promote', taskId: task.id, environment: 'hml' }))}
+              >
+                <ArrowUpFromLine aria-hidden className="size-4 text-muted-foreground" />
+                {c.actions.toHomolog}
+              </button>
+            </li>
+          ) : null}
+          {features.pipelines ? (
+            <li>
+              <button type="button" className={item} onClick={pick(() => open({ kind: 'homolog-notice' }))}>
+                <Lock aria-hidden className="size-4 text-muted-foreground" />
+                {t.team.notice.create}
+              </button>
+            </li>
+          ) : null}
+          <li>
+            <button type="button" className={item} onClick={pick(openShortcuts)}>
+              <Keyboard aria-hidden className="size-4 text-muted-foreground" />
+              {t.organize.keys.open}
+              <Kbd className="ml-auto">?</Kbd>
+            </button>
+          </li>
+        </ul>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -676,7 +727,7 @@ function TaskRow({
       <span aria-hidden className={cx('size-2 shrink-0 rounded-full', days !== undefined && days <= 1 ? 'bg-destructive' : task.stage === 'doing' ? 'bg-kind-card' : 'bg-border-strong')} />
       <span className="min-w-0 flex-1">
         <Skipped skipped={skipped} />
-        <a href={hrefFor(taskRoute(task))} className={cx('line-clamp-2 text-sm hover:underline', inside > 0 ? 'font-semibold' : 'font-medium')}>
+        <a href={hrefFor(taskRoute(task))} {...{ [TASK_ROW_ATTRIBUTE]: '' }} className={cx('line-clamp-2 text-sm hover:underline', inside > 0 ? 'font-semibold' : 'font-medium')}>
           {task.cardId === undefined ? '' : `#${task.cardId} `}
           {task.title}
         </a>
@@ -1739,6 +1790,9 @@ const ROOM_BLOCK_VIEW: Record<RoomBlockId, () => ReactNode> = {
   forecasts: Forecasts,
 };
 
+/** Os blocos da área principal que precisam da largura toda. */
+const WIDE_BLOCKS: readonly RoomBlockId[] = ['timeline', 'health', 'services'];
+
 const ROOM_MODES: readonly RoomMode[] = ['simple', 'complete', 'custom'];
 
 /** O jeito da Sala, ao lado das ações: Simples, Completa ou Do meu jeito, e o botão para escolher os blocos. */
@@ -1873,9 +1927,69 @@ function DoneButton(): ReactNode {
   );
 }
 
+/**
+ * Um bloco da Sala. Os da área principal recolhem com um clique (a setinha no
+ * canto) e o app lembra; recolhido, vira uma linha com o nome e "Mostrar".
+ */
 function RoomBlock({ block }: { block: RoomBlockId }): ReactNode {
   const View = ROOM_BLOCK_VIEW[block];
-  return <View />;
+  const [collapsed, setCollapsed] = useRememberedFlag(`sala-recolhido:${block}`);
+  const r = t.organize.room;
+  const name = t.roomLayout.block[block];
+  if (!canCollapse(block)) return <View />;
+  if (collapsed) {
+    return (
+      <section aria-label={name} data-collapsed-block={block} className="flex items-center gap-3 rounded-lg border border-dashed border-border-strong bg-card/40 px-4 py-2">
+        <h2 className="min-w-0 flex-1 truncate text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">{name}</h2>
+        <span className="text-caption text-muted-foreground max-sm:sr-only">{r.collapsed}</span>
+        <Button size="sm" variant="ghost" icon={<ChevronDown aria-hidden className="size-4" />} aria-label={r.expand(name)} aria-expanded={false} onClick={() => setCollapsed(false)}>
+          {r.show}
+        </Button>
+      </section>
+    );
+  }
+  return (
+    <div data-room-block={block} className="relative min-w-0">
+      <View />
+      <button
+        type="button"
+        data-collapse
+        aria-label={r.collapse(name)}
+        aria-expanded
+        title={r.collapse(name)}
+        onClick={() => setCollapsed(true)}
+        className="absolute top-2.5 right-2.5 grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+      >
+        <ChevronUp aria-hidden className="size-4" />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * A coluna da esquerda em abas: Minhas tarefas, Parado e prazos e O time, um
+ * de cada vez. A aba aberta fica lembrada. Com um bloco só, não há abas.
+ */
+function SideColumn({ blocks }: { blocks: readonly RoomBlockId[] }): ReactNode {
+  const [tab, setTab] = useRemembered('sala-coluna', blocks);
+  const r = t.organize.room;
+  if (blocks.length === 1) return <RoomBlock block={blocks[0]!} />;
+  return (
+    <Tabs value={tab} onValueChange={(value) => setTab(value as RoomBlockId)} className="flex min-w-0 flex-col gap-3">
+      <TabsList aria-label={r.sideLabel} data-tour="sideTabs" className="overflow-x-auto [scrollbar-width:none]">
+        {blocks.map((block) => (
+          <TabsTrigger key={block} value={block} data-side-tab={block} className="shrink-0 whitespace-nowrap">
+            {r.side[block] ?? t.roomLayout.block[block]}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      {blocks.map((block) => (
+        <TabsContent key={block} value={block} className="min-w-0">
+          <RoomBlock block={block} />
+        </TabsContent>
+      ))}
+    </Tabs>
+  );
 }
 
 export function ControlRoomScreen(): ReactNode {
@@ -1917,16 +2031,15 @@ export function ControlRoomScreen(): ReactNode {
             <div className={cx('grid grid-cols-1 items-start gap-4', side.length > 0 && main.length > 0 && 'xl:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]')}>
               {side.length > 0 ? (
                 <div className="flex min-w-0 flex-col gap-4">
-                  {side.map((block) => (
-                    <RoomBlock key={block} block={block} />
-                  ))}
+                  <SideColumn blocks={side} />
                 </div>
               ) : null}
               {main.length > 0 ? (
-                <div className="grid min-w-0 grid-cols-1 items-start gap-4 2xl:grid-cols-2">
+                <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-flow-row-dense xl:grid-cols-2">
                   {main.map((block) => (
-                    // A linha do tempo é larga: ocupa as duas colunas da área principal.
-                    <div key={block} className={cx('min-w-0', (block === 'timeline' || main.length === 1) && '2xl:col-span-2')}>
+                    // Os blocos largos (a linha do tempo, a saúde, os serviços) ocupam as duas colunas da área principal;
+                    // os outros ficam lado a lado, para a direita não ficar muito mais comprida que a esquerda.
+                    <div key={block} className={cx('min-w-0', (WIDE_BLOCKS.includes(block) || main.length === 1) && 'xl:col-span-2')}>
                       <RoomBlock block={block} />
                     </div>
                   ))}

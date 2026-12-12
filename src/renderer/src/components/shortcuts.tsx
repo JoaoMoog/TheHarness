@@ -65,7 +65,7 @@ export function moveTaskFocus(direction: 1 | -1): boolean {
 }
 
 export function KeyboardShortcuts(): ReactNode {
-  const { open, overlay, notify } = useApp();
+  const { open, notify } = useApp();
   const checkIn = useOpenCheckIn();
   const toggleFocus = useToggleFocus();
   const [showing, setShowing] = useState(false);
@@ -81,7 +81,8 @@ export function KeyboardShortcuts(): ReactNode {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
       if (typing(event.target)) return;
       // Com uma janela aberta por cima (ou o passeio), as teclas são dela.
-      if (overlay !== null || showing || document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      // (A janela que está fechando, na animação de saída, já não conta.)
+      if (showing || document.querySelector('[role="dialog"]:not([data-state="closed"]), [role="alertdialog"]:not([data-state="closed"]), [data-tour-overlay]')) return;
       const key = event.key;
       const run = (action: () => void): void => {
         event.preventDefault();
@@ -110,7 +111,7 @@ export function KeyboardShortcuts(): ReactNode {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, overlay, showing, checkIn, toggleFocus, notify]);
+  }, [open, showing, checkIn, toggleFocus, notify]);
 
   return showing ? <ShortcutsDialog onClose={() => setShowing(false)} /> : null;
 }

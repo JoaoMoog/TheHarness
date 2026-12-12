@@ -13,6 +13,7 @@ export type TourStopId =
   | 'roomMode'
   | 'stats'
   | 'news'
+  | 'sideTabs'
   | 'tasks'
   | 'followUps'
   | 'team'
@@ -44,6 +45,7 @@ export const TOUR_ORDER: readonly TourStopId[] = [
   'roomMode',
   'stats',
   'news',
+  'sideTabs',
   'tasks',
   'followUps',
   'team',

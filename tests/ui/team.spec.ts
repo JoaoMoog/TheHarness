@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openMoreActions, openSideTab } from './tabs';
 
 /** O time: o que cada colega está fazendo, quem mexe no mesmo que a subida e os avisos de homologação. */
 
@@ -15,6 +16,7 @@ const local = (date: Date): string => {
 test.describe('o time na Sala de controle', () => {
   test('mostra cada colega com as branches, e quem mexe nos mesmos arquivos que você', async ({ page }) => {
     await page.goto('/');
+    await openSideTab(page, 'O time');
     const panel = page.getByRole('region', { name: 'O time agora' });
     for (const name of ['Ana Ribeiro', 'Rafael Nunes', 'Carla Mendes', 'Bruno Teixeira']) await expect(panel.getByText(name, { exact: true })).toBeVisible();
     await expect(panel.getByText('Em homologação').first()).toBeVisible();
@@ -29,7 +31,8 @@ test.describe('o time na Sala de controle', () => {
   test('o aviso de homologação aparece no alto e um novo é marcado para o time', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByText(/^Homologação vai travar /)).toBeVisible();
-    await page.getByRole('group', { name: 'Ações rápidas' }).getByRole('button', { name: 'Avisar homologação' }).click();
+    await openMoreActions(page);
+    await page.getByRole('dialog', { name: 'Mais ações' }).getByRole('button', { name: 'Avisar homologação' }).click();
     const dialog = page.getByRole('dialog', { name: 'Avisar o time: homologação em andamento' });
     const start = new Date(Date.now() - 30 * 60_000);
     await dialog.getByLabel('A partir de').fill(local(start));
@@ -40,7 +43,8 @@ test.describe('o time na Sala de controle', () => {
     await expect(page.getByText(/^Homologação travada até /)).toBeVisible();
 
     // Com a homologação travada, subir pede uma escolha: esperar acabar, ou um motivo.
-    await page.getByRole('group', { name: 'Ações rápidas' }).getByRole('button', { name: 'Subir para homolog' }).click();
+    await openMoreActions(page);
+    await page.getByRole('dialog', { name: 'Mais ações' }).getByRole('button', { name: 'Subir para homolog' }).click();
     const promote = page.getByRole('dialog', { name: /Subir para Homologação/ });
     await expect(promote.getByText(/^Homologação travada até /)).toBeVisible();
     await expect(promote.getByText('Quem mais está mexendo nisso')).toBeVisible();

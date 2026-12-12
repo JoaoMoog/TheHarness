@@ -7,6 +7,7 @@ import {
   hiddenCount,
   moveBlock,
   normalizeLayout,
+  canCollapse,
   setMode,
   toggleBlock,
   visibleBlocks,
@@ -157,18 +158,28 @@ describe('Sala do meu jeito', () => {
   it('reordena dentro do lugar do bloco, e para nas pontas', () => {
     const down = moveBlock(DEFAULT_LAYOUT, 'tasks', 1);
     expect(down.mode).toBe('custom');
-    expect(visibleBlocks(down, 'side')).toEqual(['followUps', 'tasks', 'team', 'checkin', 'myDay']);
+    expect(visibleBlocks(down, 'side')).toEqual(['followUps', 'tasks', 'team']);
     expect(visibleBlocks(down, 'main')).toEqual(visibleBlocks(DEFAULT_LAYOUT, 'main'));
     expect(moveBlock(DEFAULT_LAYOUT, 'tasks', -1)).toBe(DEFAULT_LAYOUT);
     expect(moveBlock(DEFAULT_LAYOUT, 'forecasts', 1)).toBe(DEFAULT_LAYOUT);
     const upTwice = moveBlock(moveBlock(DEFAULT_LAYOUT, 'health', -1), 'health', -1);
-    expect(visibleBlocks(upTwice, 'main')).toEqual(['health', 'timeline', 'feed', 'services', 'approvals', 'forecasts']);
+    expect(visibleBlocks(upTwice, 'main')).toEqual(['timeline', 'checkin', 'health', 'myDay', 'feed', 'services', 'approvals', 'forecasts']);
   });
 
   it('voltar a "Do meu jeito" recupera o que foi escolhido', () => {
     const mine = toggleBlock(DEFAULT_LAYOUT, 'team', false);
     const back = setMode(setMode(mine, 'simple'), 'custom');
-    expect(visibleBlocks(back, 'side')).toEqual(['tasks', 'followUps', 'checkin', 'myDay']);
+    expect(visibleBlocks(back, 'side')).toEqual(['tasks', 'followUps']);
+  });
+
+  it('Sala equilibrada: à esquerda só as abas das tarefas; o check-in e o Meu dia à direita, e só os fixos não recolhem', () => {
+    expect(visibleBlocks(DEFAULT_LAYOUT, 'side')).toEqual(['tasks', 'followUps', 'team']);
+    expect(visibleBlocks(DEFAULT_LAYOUT, 'main').slice(0, 3)).toEqual(['timeline', 'checkin', 'myDay']);
+    expect(canCollapse('timeline')).toBe(true);
+    expect(canCollapse('myDay')).toBe(true);
+    expect(canCollapse('tasks')).toBe(false);
+    expect(canCollapse('stats')).toBe(false);
+    expect(canCollapse('incidents')).toBe(false);
   });
 
   it('lê o que foi guardado sem perder blocos: os desconhecidos saem, os que faltam entram', () => {

@@ -49,6 +49,10 @@ export const tourTexts = {
       title: 'Os números de agora',
       body: ['O que precisa de você, suas tarefas, pipelines rodando, a próxima Subida. Clique num número para ver a lista por trás dele.'],
     },
+    sideTabs: {
+      title: 'A coluna da esquerda, em abas',
+      body: ['Minhas tarefas, Parado e prazos e O time ficam um de cada vez, para a Sala caber numa rolagem. O app lembra a aba aberta.', 'À direita, cada bloco recolhe pela setinha do canto.'],
+    },
     tasks: {
       title: 'Minhas tarefas',
       body: [
