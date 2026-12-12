@@ -214,3 +214,30 @@ describe('o que a Microsoft diz, com as palavras do app', () => {
     expect(mayReadCalendar({ scope: 'openid profile offline_access' })).toBe(true);
   });
 });
+
+describe('o bloco do modo foco', () => {
+  it('é marcado como ocupado, sem convidados, e encurtado quando o foco termina antes', async () => {
+    const { fake, service } = await setUp({ scopes: 'Calendars.ReadWrite User.Read' });
+    await service.signIn({ step: () => undefined, signal: new AbortController().signal });
+    const block = await service.blockTime!({ start: '2026-12-10T17:00:00.000Z', end: '2026-12-10T18:00:00.000Z', subject: 'Foco (Maestro)', body: 'Bloco de foco.' });
+    expect(block).toEqual({ id: 'fake-event-1' });
+    const created = JSON.parse(String(fake.requests.find((each) => each.what === 'createEvent')?.body));
+    expect(created).toMatchObject({
+      subject: 'Foco (Maestro)',
+      showAs: 'busy',
+      attendees: [],
+      start: { dateTime: '2026-12-10T17:00:00.000', timeZone: 'UTC' },
+      end: { dateTime: '2026-12-10T18:00:00.000', timeZone: 'UTC' },
+    });
+    await service.endBlock!({ id: 'fake-event-1', end: '2026-12-10T17:20:00.000Z' });
+    const updated = fake.requests.find((each) => each.what === 'updateEvent');
+    expect(updated?.path).toMatch(/\/me\/events\/fake-event-1$/);
+    expect(JSON.parse(String(updated?.body))).toEqual({ end: { dateTime: '2026-12-10T17:20:00.000', timeZone: 'UTC' } });
+  });
+
+  it('sem a permissão de escrever, diz que falta a permissão do calendário', async () => {
+    const { service } = await setUp({ scopes: 'Calendars.Read User.Read' });
+    await service.signIn({ step: () => undefined, signal: new AbortController().signal });
+    expect(await problemOf(service.blockTime!({ start: '2026-12-10T17:00:00.000Z', end: '2026-12-10T18:00:00.000Z', subject: 's', body: 'b' }))).toBe('m365-no-calendar');
+  });
+});

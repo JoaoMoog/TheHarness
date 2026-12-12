@@ -1,5 +1,6 @@
 import { Notification } from 'electron';
 import { reminderDue } from '@shared/domain/checkin/day-log';
+import { focusModeOn } from '@shared/domain/control/focus-mode';
 import { t } from '@shared/presentation/textos';
 import { data } from '../app/data';
 
@@ -18,7 +19,8 @@ export function watchDayLog(open: () => void): () => void {
     const snapshot = data().getSnapshot();
     const now = new Date();
     const at = now.getTime();
-    const busy = (snapshot.meetings?.items ?? []).some((meeting) => !meeting.cancelled && Date.parse(meeting.start) <= at && at < Date.parse(meeting.end));
+    // Em reunião ou no modo foco, o lembrete espera: aparece quando acabar.
+    const busy = focusModeOn(snapshot, now) || (snapshot.meetings?.items ?? []).some((meeting) => !meeting.cancelled && Date.parse(meeting.start) <= at && at < Date.parse(meeting.end));
     if (!reminderDue(snapshot, now, { busy })) return;
     // Marcado antes de avisar: um aviso por vez, mesmo que o sistema demore a mostrar.
     void data().dayLogReminded();

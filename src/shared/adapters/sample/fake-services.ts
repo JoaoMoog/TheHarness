@@ -1,3 +1,4 @@
+import type { AzureCard } from '../../domain/tasks/cards';
 import type { TeamsMessage } from '../../domain/tasks/teams';
 import type { AiModelInfo, AzureProject, LocalAiState, QuestionKind } from '../../domain/model';
 import type {
@@ -365,6 +366,8 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       },
       async card(_org, id) {
         await abortable(delay);
+        // Do 7000 em diante, cards de outro time: o que uma tarefa pode estar esperando.
+        if (id >= 7000) return otherTeamCard(id);
         return {
           id,
           rev: 1,
@@ -1169,6 +1172,12 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         if (options.fail?.calendar) throw new ConnectError(options.fail.calendar, 'pretend failure');
         return sampleMeetings().filter((each) => each.end > from && each.start < to);
       },
+      async blockTime({ start, signal }) {
+        await abortable(delay * 0.5, signal);
+        if (options.fail?.calendar) throw new ConnectError(options.fail.calendar, 'pretend failure');
+        return { id: `foco-${start}` };
+      },
+      async endBlock() {},
       async signOut() {},
     },
     teams: {
@@ -1492,5 +1501,25 @@ export function sampleFacts(name: string): RepoFacts {
     commands: web ? { test: 'npm test', build: 'npm run build', start: 'npm run dev' } : { test: 'dotnet test', build: 'dotnet build' },
     pipelines: ['azure-pipelines.yml'],
     ...(web ? {} : { docker: 'Dockerfile' }),
+  };
+}
+
+/** Um card de outro time, do jeito que o Azure de mentira o devolve: o 7120 é a API de boletos que o time de Pagamentos está fazendo. */
+export function otherTeamCard(id: number): AzureCard {
+  const known = id === 7120;
+  return {
+    id,
+    rev: 3,
+    project: 'Pagamentos',
+    area: 'Pagamentos\\Squad Boletos',
+    type: 'User Story',
+    title: known ? 'Expor a API de boletos registrados em homologação' : `Card ${id} do time de Pagamentos`,
+    description: '',
+    acceptance: '',
+    state: 'Active',
+    category: 'in-progress',
+    url: `https://dev.azure.com/empresa/Pagamentos/_workitems/edit/${id}`,
+    changedAt: new Date().toISOString(),
+    assignedTo: 'Paula Ribeiro',
   };
 }

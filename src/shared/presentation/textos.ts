@@ -39,6 +39,7 @@ import { controlTexts } from './textos-control';
 import { teamTexts } from './textos-team';
 import { flowTexts } from './textos-flows';
 import { modelTexts } from './textos-models';
+import { focusModeTexts, followUpTexts } from './textos-follow-up';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -64,6 +65,8 @@ export const t = {
   /** A Sala de controle (`textos-control.ts`). */
   control: controlTexts,
   team: teamTexts,
+  followUp: followUpTexts,
+  focusMode: focusModeTexts,
   /** Os fluxos de agentes e o jeito de cada agente (`textos-flows.ts`). */
   flows: flowTexts,
   /** O modelo de IA de cada agente (`textos-models.ts`). */

@@ -452,6 +452,34 @@ export interface MaestroApi {
   dayLogReminded(): Promise<void>;
   /** "Lembrar mais tarde": o lembrete de registrar o dia volta daqui a `minutes` minutos (padrão: 30). */
   snoozeDayLog(minutes?: number): Promise<void>;
+
+  /* Parado e prazos: quem a tarefa espera, a cobrança e o aviso de prazo (`domain/tasks/follow-up`). */
+
+  /**
+   * A tarefa passa a esperar alguém. Com `card` (o número ou o endereço de um
+   * card de outro projeto ou time), o card é lido do Azure agora e vigiado
+   * depois; sem `who`, vale com quem o card está.
+   */
+  setWaitingOn(taskId: string, input: { who?: string; what?: string; card?: string }): Promise<void>;
+  /** "Destravar": a tarefa não espera mais ninguém. */
+  clearWaitingOn(taskId: string): Promise<void>;
+  /** "Entendi": a pessoa viu que o card que a tarefa espera andou. */
+  seenWaitingMove(taskId: string): Promise<void>;
+  /** A cobrança foi copiada: fica anotado quando. */
+  nudgeCopied(taskId: string): Promise<void>;
+  /** Lê de novo os cards de outros times que as tarefas esperam, os que estão na hora. */
+  refreshWaitingCards(): Promise<void>;
+  /** O aviso de prazo perto destas tarefas saiu hoje: não sai de novo até amanhã. */
+  dueWarned(taskIds: string[]): Promise<void>;
+
+  /* Modo foco (`domain/control/focus-mode`). */
+
+  /** "Foco por 1h": os avisos esperam e, com o calendário conectado, o bloco é marcado nele. */
+  startFocusMode(minutes?: number): Promise<void>;
+  /** Termina o bloco agora (ou na hora marcada, quando chamado depois dela). */
+  endFocusMode(): Promise<void>;
+  /** "Visto": o resumo do que chegou durante o foco some. */
+  dismissFocusSummary(): Promise<void>;
   /** A resposta à pergunta da tela, falada ou digitada. A próxima pergunta vem na hora. */
   answerConversation(text: string, by: 'voice' | 'typed'): Promise<void>;
   /** "Pular": a próxima pergunta. */

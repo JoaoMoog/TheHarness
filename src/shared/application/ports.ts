@@ -806,6 +806,13 @@ export interface CalendarService {
   signIn(input: { step: StepReporter; signal: AbortSignal; deviceCode?: boolean }): Promise<CalendarSignIn>;
   /** As reuniões entre `from` e `to` (horários ISO), como estão agora no calendário. */
   meetings(input: { from: string; to: string; signal?: AbortSignal }): Promise<Meeting[]>;
+  /**
+   * Marca um bloco "ocupado" no calendário (o modo foco). Precisa da permissão
+   * Calendars.ReadWrite no aplicativo da empresa; sem ela, `m365-no-calendar`.
+   */
+  blockTime?(input: { start: string; end: string; subject: string; body: string; signal?: AbortSignal }): Promise<{ id: string }>;
+  /** Encurta um bloco marcado pelo app (o foco terminou antes). */
+  endBlock?(input: { id: string; end: string; signal?: AbortSignal }): Promise<void>;
   /** Esquece o login. */
   signOut(): Promise<void>;
 }

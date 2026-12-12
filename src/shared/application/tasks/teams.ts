@@ -6,6 +6,7 @@ import type { Organized } from '../../domain/tasks/organize';
 import { TEAMS_FIRST_LOOK_MS, basicModel, batchMessages, inboxInputOf, looksLikeRequest, seenMessageIds } from '../../domain/tasks/teams';
 import type { TeamsBatch } from '../../domain/tasks/teams';
 import { withAutomaticCredits } from '../../domain/tasks/usage';
+import { withDue } from '../../domain/tasks/follow-up';
 import { variableValue } from '../../domain/connections/variables';
 import * as connected from '../../domain/connections/connected-state';
 import * as change from '../../domain/tasks/transitions';
@@ -107,7 +108,8 @@ export function teamsActions(host: TeamsHost): TeamsActions {
       }
       return true;
     }
-    const suggestion = organized?.kind === 'new' ? organized.draft : rulesDraft(item, latest, now());
+    // Um pedido do Teams sempre tem prazo: o que a mensagem disse, ou um que o Maestro dá pelo tamanho (e diz que deu).
+    const suggestion = withDue(organized?.kind === 'new' ? organized.draft : rulesDraft(item, latest, now()), now());
     const from = organized?.kind === 'new' && organized.requestedBy ? organized.requestedBy : item.from;
     write({ ...latest, inbox: [{ ...item, ...(from ? { from } : {}), suggestion }, ...latest.inbox] });
     host.received(item.id);

@@ -62,6 +62,8 @@ import { useApp, useStartTask } from '@/lib/app';
 import { useCollapsed } from '@/lib/collapsed';
 import type { Collapsed } from '@/lib/collapsed';
 import { NoticeBanner, TeamPanel } from '@/components/team';
+import { FollowUpsPanel, GuessedDue, WaitingChip, WaitingPanel } from '@/components/follow-ups';
+import { FocusModeButton, FocusRoom, FocusSummary, useFocusMode } from '@/components/focus-mode';
 import { hrefFor, navigate } from '@/lib/router';
 import { t } from '@/textos';
 
@@ -155,6 +157,7 @@ function usePeek(): (target: RoomTarget) => void {
 function ActionBar(): ReactNode {
   const { api, open, features } = useApp();
   const { task } = useNow();
+  const { on: focusing } = useFocusMode();
   return (
     <div role="group" aria-label={c.actions.label} className="flex flex-wrap items-center gap-2">
       <button
@@ -179,6 +182,8 @@ function ActionBar(): ReactNode {
       >
         {c.actions.checkin}
       </Button>
+      {/* No foco, "Terminar foco" fica no próprio bloco, logo abaixo. */}
+      {focusing ? null : <FocusModeButton />}
       {features.pipelines ? (
         <Button icon={<Play aria-hidden className="size-4" />} onClick={() => open({ kind: 'pick-pipeline' })}>
           {c.actions.run}
@@ -443,6 +448,7 @@ function CurrentTask({ task }: { task: Task }): ReactNode {
           )}
         </p>
       )}
+      <WaitingPanel task={task} compact />
       <CommentBox task={task} />
       <div className="flex flex-wrap gap-2">
         {features.branches && task.repositories.length > 0 ? (
@@ -464,6 +470,11 @@ function CurrentTask({ task }: { task: Task }): ReactNode {
             {c.tasks.toHomolog}
           </Button>
         ) : null}
+        {task.waitingOn ? null : (
+          <Button size="sm" icon={<Lock aria-hidden className="size-3.5" />} aria-label={t.followUp.dialog.openFor(task.title)} onClick={() => open({ kind: 'waiting-on', taskId: task.id })}>
+            {t.followUp.dialog.open}
+          </Button>
+        )}
         <ConcludeButton task={task} size="sm" />
       </div>
     </section>
@@ -611,6 +622,8 @@ function TaskRow({
           <span>
             <span className="font-medium text-foreground/80">{system?.name ?? c.tasks.tree.noSystem}</span> · {nextDetail(task, now)}
           </span>
+          <GuessedDue task={task} />
+          <WaitingChip task={task} />
           {blocked > 0 ? (
             <span title={c.tasks.tree.blockedHint} className="inline-flex shrink-0 items-center gap-1 rounded bg-warning-soft px-1.5 text-[0.6875rem] font-medium text-warning">
               <Lock aria-hidden className="size-3" />
@@ -1580,6 +1593,8 @@ function Forecasts(): ReactNode {
 /* --------------------------------------------------------------------- a tela */
 
 export function ControlRoomScreen(): ReactNode {
+  const { on: focusing } = useFocusMode();
+  const { task } = useNow();
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-3">
@@ -1596,24 +1611,33 @@ export function ControlRoomScreen(): ReactNode {
         </div>
         <ActionBar />
       </header>
-      <NoticeBanner />
-      <Stats />
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]">
-        <div className="flex flex-col gap-4">
-          <MyTasks />
-          <TeamPanel />
-          <CheckIn />
-        </div>
-        <div className="grid min-w-0 items-start gap-4 2xl:grid-cols-2">
-          <div className="2xl:col-span-2">
-            <TimelineView />
+      {focusing ? (
+        // No modo foco, só o bloco e a tarefa atual: o resto espera o fim.
+        <FocusRoom>{task ? <CurrentTask task={task} /> : undefined}</FocusRoom>
+      ) : (
+        <>
+          <NoticeBanner />
+          <FocusSummary />
+          <Stats />
+          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]">
+            <div className="flex min-w-0 flex-col gap-4">
+              <MyTasks />
+              <FollowUpsPanel />
+              <TeamPanel />
+              <CheckIn />
+            </div>
+            <div className="grid min-w-0 grid-cols-1 items-start gap-4 2xl:grid-cols-2">
+              <div className="2xl:col-span-2">
+                <TimelineView />
+              </div>
+              <LiveFeed />
+              <HealthGrid />
+              <Approvals />
+              <Forecasts />
+            </div>
           </div>
-          <LiveFeed />
-          <HealthGrid />
-          <Approvals />
-          <Forecasts />
-        </div>
-      </div>
+        </>
+      )}
       <p className="flex items-center gap-2 text-caption text-muted-foreground">
         <Bot aria-hidden className="size-3.5" />
         {c.liveHint}

@@ -1,3 +1,4 @@
+import { GuessedDue, WaitingPanel } from '@/components/follow-ups';
 import { Check, Database, ExternalLink, FileText, FolderOpen, GitBranch, MessageSquareText, PencilLine, Sparkles, Undo2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
@@ -842,6 +843,7 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
             {system ? <Tag>{system.name}</Tag> : null}
             {task.priority === 1 && task.stage !== 'done' ? <UrgentMark /> : null}
             {task.dueOn && task.stage !== 'done' ? <DuePill dueOn={task.dueOn} now={now} /> : null}
+            {task.stage !== 'done' ? <GuessedDue task={task} /> : null}
             <TaskKind cardType={task.cardId === undefined ? task.cardType : undefined} effort={task.effort} />
             {task.origin?.request.chat ? (
               <span className="text-sm text-muted-foreground">
@@ -859,6 +861,7 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
       />
       <WhichSystem task={task} />
       <CardChangePanel task={task} />
+      <WaitingPanel task={task} />
       <FocusStrip task={task} />
       <WhereIStopped task={task} />
       {features.pipelines || (features.promote && onRoute(task)) ? <Journey task={task} /> : task.card ? <CardProgress task={task} /> : <Progress task={task} />}

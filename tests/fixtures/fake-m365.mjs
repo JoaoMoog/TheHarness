@@ -160,6 +160,19 @@ export async function startFakeM365(options = {}) {
       return refuse(response, 400, 'unsupported_grant_type', 70003, '');
     }
 
+    // O bloco do modo foco: criado (POST) e encurtado (PATCH). Só quem pode escrever no calendário consegue.
+    if ((request.method === 'POST' && path.endsWith('/me/events')) || (request.method === 'PATCH' && /\/me\/events\/[^/]+$/.test(path))) {
+      const token = (request.headers.authorization ?? '').replace(/^Bearer /, '');
+      if (!accessTokens.has(token)) return send(response, 401, { error: { code: 'InvalidAuthenticationToken', message: 'Access token has expired.' } });
+      const chunks = [];
+      for await (const chunk of request) chunks.push(chunk);
+      const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+      requests.push({ what: request.method === 'POST' ? 'createEvent' : 'updateEvent', path, body: JSON.stringify(body) });
+      if (!/Calendars\.ReadWrite/.test(scopes)) return send(response, 403, { error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } });
+      if (request.method === 'PATCH') return send(response, 200, { id: decodeURIComponent(path.split('/').pop() ?? '') });
+      return send(response, 201, { id: 'fake-event-1', ...body });
+    }
+
     if (request.method === 'GET' && path.endsWith('/me/calendarView')) {
       const token = (request.headers.authorization ?? '').replace(/^Bearer /, '');
       requests.push({ what: 'calendarView', prefer: request.headers.prefer ?? '', start: url.searchParams.get('startDateTime'), end: url.searchParams.get('endDateTime') });

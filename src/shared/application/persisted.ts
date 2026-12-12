@@ -16,6 +16,9 @@ import type {
   Pipeline,
   BrainNote,
   CardCategory,
+  FocusMode,
+  WaitingOn,
+  WatchedCard,
   CardAncestor,
   CardChange,
   CardInfo,
@@ -124,6 +127,8 @@ export interface PersistedState {
   brainStudy?: RepoStudy[];
   /** O registro do dia: quando o lembrete apareceu e quando o dia foi registrado. */
   dayLog?: DayLog;
+  /** O bloco de foco de agora, ou o que acabou e ainda não foi visto. */
+  focusMode?: FocusMode;
   /** A tarefa de que a pessoa se afastou. */
   /**
    * Chaves que uma versão mais nova do app escreveu e que esta não conhece. Elas
@@ -691,8 +696,56 @@ function task(entry: unknown): Task[] {
       autopilot: isRecord(known.autopilot) ? known.autopilot : undefined,
       prReplies: prReplies(entry['prReplies']),
       cardMessages: isRecord(known.cardMessages) && Array.isArray(known.cardMessages.items) ? known.cardMessages : undefined,
+      dueGuessed: entry['dueGuessed'] === true ? (true as const) : undefined,
+      dueWarnedOn: optionalText(entry['dueWarnedOn']),
+      waitingOn: waitingOn(entry['waitingOn']),
     } satisfies Task),
   ];
+}
+
+/** Quem a tarefa espera, e o card de outro time que o app vigia. */
+function waitingOn(value: unknown): WaitingOn | undefined {
+  if (!isRecord(value) || typeof value['who'] !== 'string' || !value['who'].trim()) return undefined;
+  const card = value['card'];
+  const watched: WatchedCard | undefined =
+    isRecord(card) && typeof card['id'] === 'number' && typeof card['state'] === 'string'
+      ? compact({
+          id: card['id'],
+          project: text(card['project']),
+          type: text(card['type']),
+          title: text(card['title']),
+          url: text(card['url']),
+          state: card['state'],
+          category: CATEGORIES.includes(card['category'] as CardCategory) ? (card['category'] as CardCategory) : 'in-progress',
+          assignedTo: optionalText(card['assignedTo']),
+          checkedAt: text(card['checkedAt'], new Date(0).toISOString()),
+          moved:
+            isRecord(card['moved']) && typeof card['moved']['from'] === 'string' && typeof card['moved']['to'] === 'string'
+              ? { from: card['moved']['from'], to: card['moved']['to'], at: text(card['moved']['at'], new Date(0).toISOString()) }
+              : undefined,
+          problem: optionalText(card['problem']),
+        })
+      : undefined;
+  return compact({
+    who: value['who'],
+    what: optionalText(value['what']),
+    since: text(value['since'], new Date(0).toISOString()),
+    card: watched,
+    nudgedAt: optionalText(value['nudgedAt']),
+  });
+}
+
+/** O bloco de foco: o que vale, ou o que acabou e ainda não foi visto. */
+function focusMode(value: unknown): FocusMode | undefined {
+  if (!isRecord(value) || typeof value['startedAt'] !== 'string' || typeof value['until'] !== 'string') return undefined;
+  const calendar = value['calendar'];
+  return compact({
+    startedAt: value['startedAt'],
+    until: value['until'],
+    taskId: optionalText(value['taskId']),
+    calendar: isRecord(calendar) ? compact({ eventId: optionalText(calendar['eventId']), problem: optionalText(calendar['problem']) }) : undefined,
+    endedAt: optionalText(value['endedAt']),
+  });
 }
 
 /** A resposta à revisão: uma que ficou "rodando" foi interrompida quando o app fechou, e o que já foi tratado fica. */
@@ -947,6 +1000,7 @@ const KNOWN_KEYS = new Set([
   'audit',
   'brainStudy',
   'dayLog',
+  'focusMode',
   // Da 0.7.0 à 0.8.0 ficava guardada uma tarefa que a pessoa pausou; não existe mais pausa: ela é lida e deixada de fora.
   'paused',
 ]);
@@ -1001,6 +1055,7 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     ...present('audit', Array.isArray(raw['audit']) ? list(raw['audit']).flatMap(auditEntry) : undefined),
     ...present('brainStudy', nonEmpty(list(raw['brainStudy']).flatMap(repoStudy))),
     ...present('dayLog', readDayLog(raw['dayLog'])),
+    ...present('focusMode', focusMode(raw['focusMode'])),
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
 }
@@ -1163,6 +1218,7 @@ export function toSnapshot(
     ...present('focus', state.focus),
     ...present('briefing', state.briefing),
     ...present('dayLog', state.dayLog),
+    ...present('focusMode', state.focusMode),
   };
 }
 
@@ -1214,5 +1270,6 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     audit: (snapshot.audit ?? []).slice(0, AUDIT_KEEP),
     ...present('brainStudy', nonEmpty((snapshot.brainStudy ?? []).map((study) => (study.state === 'reading' ? { ...study, state: study.head ? ('done' as const) : ('failed' as const) } : study)))),
     ...present('dayLog', snapshot.dayLog),
+    ...present('focusMode', snapshot.focusMode),
   };
 }

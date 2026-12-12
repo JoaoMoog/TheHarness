@@ -12,6 +12,8 @@ import { keepCardsFresh } from './jobs/cards';
 import { closeNotice, followAutomatic, quietNotices, showFocus } from './platform/notice';
 import { data, dataKept, openData, sayProblem, wireData } from './app/data';
 import { watchDayLog } from './jobs/day-log';
+import { watchFollowUps } from './jobs/follow-up';
+import { focusModeOn } from '@shared/domain/control/focus-mode';
 import { watchHealthNotices } from './jobs/health-notice';
 import { createServices, pollyVoice, stopServices } from './adapters';
 import { keepGoingAfterErrors } from './platform/errors';
@@ -257,6 +259,8 @@ function meetingEnded(): void {
   const held = quietNotices(false);
   whenAtTheComputer(() => {
     const snapshot = data().getSnapshot();
+    // No modo foco, o canto não puxa assunto: o resumo do fim do foco faz isso.
+    if (focusModeOn(snapshot, new Date())) return;
     const after = { afterMeeting: true, ...(held > 0 ? { held } : {}) };
     const on = snapshot.focus && snapshot.tasks.find((task) => task.id === snapshot.focus?.taskId && task.stage !== 'done');
     if (on) {
@@ -453,6 +457,10 @@ if (!app.requestSingleInstanceLock()) {
         talk: () => mainWindow && summon(mainWindow, 'talk'),
         dayLog: () => mainWindow && summon(mainWindow, 'day-log'),
         suggest: suggestNow,
+        focus: {
+          on: () => focusModeOn(data().getSnapshot(), new Date()),
+          toggle: () => void (focusModeOn(data().getSnapshot(), new Date()) ? data().endFocusMode() : data().startFocusMode()),
+        },
       });
       staysInBackground = tray !== null;
       // Com o mouse em cima, o ícone diz qual é a tarefa atual.
@@ -503,6 +511,15 @@ if (!app.requestSingleInstanceLock()) {
       });
       // O lembrete de registrar o dia, no horário dos Ajustes: o aviso abre o check-in em "O que você fez hoje?".
       watchDayLog(() => summon(window, 'day-log'));
+      // Parado e prazos e o modo foco: o prazo perto, o card de outro time que andou, os avisos segurados e o resumo do fim do foco.
+      watchFollowUps({
+        open: () => !window.isDestroyed() && bringUp(window),
+        openTask: (taskId) => {
+          if (window.isDestroyed()) return;
+          bringUp(window);
+          window.webContents.send(CHANNELS.appCommand, { kind: 'open-task', taskId } satisfies AppCommand);
+        },
+      });
       // As reuniões da pessoa, a cada dez minutos, depois que o calendário é conectado.
       keepMeetingsFresh();
       // As conversas do Teams, a cada minuto, depois que ele é conectado: o agente do Teams lê o que chegou.

@@ -7,7 +7,9 @@ import type { GraphLoginOptions, TokenAnswer } from './graph-login';
 export { m365Problem } from './graph-login';
 
 /**
- * O calendário do Microsoft 365 da pessoa, só lido, pelo Microsoft Graph.
+ * O calendário do Microsoft 365 da pessoa, pelo Microsoft Graph: as reuniões
+ * são só lidas; a única escrita é o bloco do modo foco, que o app marca e
+ * encurta (com a permissão Calendars.ReadWrite).
  *
  * O login usa o aplicativo que a TI da empresa cadastrou (o ID dele é a
  * variável M365_CLIENT_ID) como aplicativo de computador; como ele funciona
@@ -111,6 +113,30 @@ export function createM365Service(options: M365Options): CalendarService {
         url = next && next.startsWith(`${login.graph}/`) ? next : undefined;
       }
       return items;
+    },
+
+    async blockTime({ start, end, subject, body, signal }) {
+      const created = await login.send<{ id?: string }>(
+        'POST',
+        `${login.graph}/me/events`,
+        {
+          subject,
+          body: { contentType: 'text', content: body },
+          start: { dateTime: start.replace(/Z$/, ''), timeZone: 'UTC' },
+          end: { dateTime: end.replace(/Z$/, ''), timeZone: 'UTC' },
+          showAs: 'busy',
+          isReminderOn: false,
+          // Só no calendário da pessoa: sem convidados, sem convite enviado.
+          attendees: [],
+        },
+        signal,
+      );
+      if (!created?.id) throw new ConnectError('unexpected', 'event without id');
+      return { id: created.id };
+    },
+
+    async endBlock({ id, end, signal }) {
+      await login.send('PATCH', `${login.graph}/me/events/${encodeURIComponent(id)}`, { end: { dateTime: end.replace(/Z$/, ''), timeZone: 'UTC' } }, signal);
     },
 
     async signOut() {

@@ -14,6 +14,7 @@ import { CardStatusDialog } from '@/components/card-status';
 import { PasteVariablesDialog } from '@/screens/variables';
 import { TeachDialog } from '@/screens/brain';
 import { MyTasksDialog } from '@/screens/control';
+import { FollowUpMessageDialog, WaitingDialog } from '@/components/follow-ups';
 
 /** Mostra a camada que estiver aberta, se houver. */
 export function Overlays(): ReactNode {
@@ -63,5 +64,9 @@ export function Overlays(): ReactNode {
       return <CardStatusDialog key={overlay.cardId} cardId={overlay.cardId} title={overlay.title} />;
     case 'my-tasks':
       return <MyTasksDialog />;
+    case 'waiting-on':
+      return <WaitingDialog key={overlay.taskId} taskId={overlay.taskId} />;
+    case 'follow-up-message':
+      return <FollowUpMessageDialog key={`${overlay.taskId}-${overlay.message}`} taskId={overlay.taskId} message={overlay.message} />;
   }
 }
