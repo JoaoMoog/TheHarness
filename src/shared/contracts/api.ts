@@ -27,6 +27,7 @@ import type {
   ReviewVoteResult,
 } from '../domain/model';
 import type { Snapshot } from '../domain/snapshot';
+import type { AlertGroup } from '../domain/control/alerts';
 import type { RiskFacts } from '../domain/delivery/risk';
 import type { CardStateResult, CardStatus } from '../domain/tasks/cards';
 
@@ -462,6 +463,17 @@ export interface MaestroApi {
   acceptConversationChange(changeId: string): Promise<void>;
   /** "Encerrar": as respostas que ainda estão sendo lidas ganham um minuto, e o que foi dito chega aos cards. */
   endConversation(): Promise<void>;
+
+  /* A caixa de avisos e "O que o Maestro fez por você". */
+
+  /** Marca como lidos estes avisos, ou todos. */
+  markAlertsRead(ids: string[] | 'all'): Promise<void>;
+  /** Volta um aviso para "não lido". */
+  markAlertUnread(id: string): Promise<void>;
+  /** Silencia (ou volta a ouvir) um grupo de avisos: guardados, sem aviso do Windows nem número no sino. */
+  muteAlertGroup(group: AlertGroup, muted: boolean): Promise<void>;
+  /** "Desfazer" algo que um agente ou uma automação fez sozinho. Quando não dá, o motivo fica no registro. */
+  undoDone(id: string): Promise<void>;
 
   /* Cards. */
 

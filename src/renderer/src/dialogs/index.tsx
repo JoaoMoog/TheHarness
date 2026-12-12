@@ -14,9 +14,9 @@ import { CardStatusDialog } from '@/components/card-status';
 import { PasteVariablesDialog } from '@/screens/variables';
 import { TeachDialog } from '@/screens/brain';
 import { MyTasksDialog, RoomLayoutDialog } from '@/screens/control';
-
 import { GlossaryDialog } from '@/components/help';
 import { WhatsNewDialog } from '@/components/whats-new';
+import { AlertsDialog } from '@/components/alerts';
 
 /** Mostra a camada que estiver aberta, se houver. */
 export function Overlays(): ReactNode {
@@ -72,5 +72,7 @@ export function Overlays(): ReactNode {
       return <GlossaryDialog key={overlay.term ?? 'all'} term={overlay.term} />;
     case 'whats-new':
       return <WhatsNewDialog all={overlay.all} />;
+    case 'alerts':
+      return <AlertsDialog tab={overlay.tab} />;
   }
 }

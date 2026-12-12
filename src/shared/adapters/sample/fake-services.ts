@@ -617,6 +617,10 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         await abortable(delay / 4);
         return (options.threads?.[pullRequestId] ?? []).map((thread) => ({ ...thread, comments: [...thread.comments] }));
       },
+      async deleteComment(_org, _project, id, commentId) {
+        await abortable(delay / 3);
+        comments.set(id, (comments.get(id) ?? []).filter((comment) => comment.id !== commentId));
+      },
       async attachFile(_org, _project, id, file) {
         await abortable(delay / 3);
         attachments.set(id, [...(attachments.get(id) ?? []), { name: file.name, size: file.data.length, comment: file.comment }]);

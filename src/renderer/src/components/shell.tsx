@@ -35,6 +35,7 @@ import { isDark, useThemeChoice } from '@/lib/theme';
 import { hrefFor, navigate } from '@/lib/router';
 import { t } from '@/textos';
 import { FocusNoticeInPage, NowBar } from '@/components/now';
+import { AlertsButton } from '@/components/alerts';
 
 interface PlaceEntry {
   id: PlaceId;
@@ -528,6 +529,8 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
         {isWide ? <NowBar compact={false} /> : null}
         {room ? null : isWide ? talking : <Tooltip label={t.topbar.talk}>{talking}</Tooltip>}
         {room ? null : isWide ? capture : <Tooltip label={t.topbar.capture}>{capture}</Tooltip>}
+        {/* A caixa de avisos: em toda tela, a Sala inclusive. */}
+        <AlertsButton />
         <ThemeToggle />
       </div>
       {/* No app de computador, a barra de cima é a da janela: minimizar, maximizar e fechar ficam no canto. */}

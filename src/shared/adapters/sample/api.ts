@@ -29,6 +29,8 @@ import { sampleTeamsMessages } from './teams';
 import { connectedActions } from '../../application/connections/connected';
 import { setSecretPresence } from '../../domain/connections/connected-state';
 import { withAudit } from '../../domain/delivery/audit';
+import { withRoomAlerts } from '../../domain/control/alerts';
+import { inboxActions } from '../../application/control/inbox';
 import { featuresOf } from '../../domain/connections/features';
 import type { FeatureId } from '../../domain/connections/features';
 import { advanceRun, environmentReached, initialStageStates } from '../../domain/delivery/pipeline';
@@ -98,6 +100,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     const next = { ...snapshot, ...patch };
     // O histórico se escreve sozinho, como no app: cada mudança de uma subida vira um registro.
     snapshot = withAudit(before, patch.connections ? { ...next, features: featuresOf(next.connections, EVERYTHING) } : next, context());
+    // Um alerta que aparece na Sala pela primeira vez vai para a caixa de avisos, como no app.
+    snapshot = withRoomAlerts(before, snapshot, context());
     // Aqui, o que o organizador escreve também aparece na tela Agentes.
     if (snapshot.tasks !== before.tasks) {
       const known = new Set(before.tasks.map((task) => task.id));
@@ -193,6 +197,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const codeReview = codeReviewActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const release = releaseActions({ read: () => snapshot, write: (next) => update(next), context, services, refreshRun });
   // Os agentes automáticos: os botões deles ("Usar a resolução da IA", "Responder no card") rodam o código do app.
+  const inbox = inboxActions({ read: () => snapshot, write: (next) => update(next), context, services, undoTask: (taskId) => automatic.undoTask(taskId), sendToCards });
   const autopilot = autopilotActions({ read: () => snapshot, write: (next) => update(next), context, services, agents, drift, freshness, sendToCards });
   let pumping = false;
   /** Confere as Subidas em andamento até todas pararem num lugar (no ar, falha, conflito ou agendada). */
@@ -340,6 +345,10 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
 
     makeTask: automatic.makeTask,
     undoTask: automatic.undoTask,
+    markAlertsRead: inbox.markAlertsRead,
+    markAlertUnread: inbox.markAlertUnread,
+    muteAlertGroup: inbox.muteAlertGroup,
+    undoDone: inbox.undoDone,
     editTask: automatic.editTask,
 
     async discardInboxItem(id) {

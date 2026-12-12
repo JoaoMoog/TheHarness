@@ -96,6 +96,8 @@ describe('a divergência conferida pelo motor', () => {
     const back = app.get().drift!.find((each) => each.repositoryId === 'portal-api')!.bringBack![sha]!;
     expect(back.status).toBe('pr-open');
     expect(back.pullRequest?.url).toBeTruthy();
+    // Vai para "O que o Maestro fez por você", com "Desfazer" (abandonar o PR).
+    expect(app.get().doneForYou?.[0]).toMatchObject({ kind: 'drift-pr', url: back.pullRequest?.url, undo: { kind: 'abandon-pr', repository: 'portal-api', pullRequestId: back.pullRequest?.id } });
     expect(buildOverview(app.get(), NOW, null).attention.some((item) => item.kind === 'environment-drift')).toBe(false);
     // Uma segunda vez não abre outro.
     await app.actions.bringBackDrift({ repositoryId: 'portal-api', sha });

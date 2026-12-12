@@ -27,7 +27,7 @@ export interface Request {
   auth?: string;
   signal?: AbortSignal;
   /** GET, se nada for dito. */
-  method?: 'GET' | 'POST' | 'PATCH' | 'PUT';
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   /** Enviado como JSON (ou como `contentType`, para um JSON Patch); bytes vão como estão (um anexo). */
   body?: unknown;
   contentType?: string;
@@ -110,6 +110,8 @@ export function createHttp({ fetch, timeoutMs = TIMEOUT_MS, sleep = wait, onResp
 
   async function json<T>(url: string, request: Request = {}): Promise<JsonResponse<T>> {
     const response = await send(url, request);
+    // Apagar algo responde "feito" sem corpo nenhum.
+    if (response.status === 204) return { data: undefined as T, headers: response.headers };
     // Um token que o Azure DevOps não aceita volta como a página de login dele, com "203".
     const type = response.headers.get('content-type') ?? '';
     if (response.status === 203 || (response.ok && !type.includes('json'))) throw new ConnectError('token-invalid', `${response.status} ${type}`);

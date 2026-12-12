@@ -1,4 +1,4 @@
-import { ClipboardCheck, FileSearch, FlaskConical, ListChecks, PenLine, Pencil, ScanSearch, ShieldCheck, SlidersHorizontal, Workflow, Wrench } from 'lucide-react';
+import { ClipboardCheck, FileSearch, FlaskConical, History, ListChecks, PenLine, Pencil, ScanSearch, ShieldCheck, SlidersHorizontal, Workflow, Wrench } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { AgentId } from '@shared/domain/model';
@@ -137,10 +137,16 @@ export function AgentsScreen(): ReactNode {
         help={<HelpTip topic="agents" />}
         intro={t.agents.intro}
         actions={
-          <Button icon={<SlidersHorizontal aria-hidden className="size-4" />} onClick={() => open({ kind: 'agent-guide', agent: 'base' })}>
-            {t.flows.guide.baseButton}
-            {isCustomGuide(snapshot.settings) ? <span className="sr-only"> ({t.flows.guide.custom})</span> : null}
-          </Button>
+          <>
+            {/* Tudo o que os agentes fizeram sozinhos, com "Desfazer": a outra aba da caixa de avisos. */}
+            <Button icon={<History aria-hidden className="size-4" />} onClick={() => open({ kind: 'alerts', tab: 'done' })}>
+              {t.done.title}
+            </Button>
+            <Button icon={<SlidersHorizontal aria-hidden className="size-4" />} onClick={() => open({ kind: 'agent-guide', agent: 'base' })}>
+              {t.flows.guide.baseButton}
+              {isCustomGuide(snapshot.settings) ? <span className="sr-only"> ({t.flows.guide.custom})</span> : null}
+            </Button>
+          </>
         }
       />
       <LiveAgentsPanel />

@@ -31,6 +31,8 @@ import type { RepositoryDrift } from './delivery/drift';
 import type { Briefing } from './tasks/news';
 import type { TeamActivity } from './delivery/team';
 import type { HomologNotice } from './delivery/homolog-notice';
+import type { Alert } from './control/alerts';
+import type { DoneEntry } from './control/done';
 
 /** Tudo o que as telas leem, como um retrato coerente. */
 export interface Snapshot {
@@ -49,6 +51,14 @@ export interface Snapshot {
   /** Quem subiu o quê, quando e com qual aprovação: os mais novos primeiro. */
   audit: AuditEntry[];
   agentActivity: AgentActivity[];
+  /**
+   * A caixa de avisos (`domain/control/alerts`): o que saiu como aviso do Windows e
+   * os alertas da Sala, com lido e não lido, os mais novos primeiro. Ausente só
+   * num arquivo de antes da caixa, até o motor a começar.
+   */
+  alerts?: Alert[];
+  /** "O que o Maestro fez por você" (`domain/control/done`): o que os agentes e as automações fizeram sozinhos, os mais novos primeiro. */
+  doneForYou?: DoneEntry[];
   /** Os pull requests de outras pessoas em que você é revisor, lidos do Azure DevOps a cada poucos minutos. */
   reviewRequests?: ReviewRequest[];
   /** Os commits fora do lugar entre dev, homologação e produção, por repositório. Conferidos de tempos em tempos; só na memória. */

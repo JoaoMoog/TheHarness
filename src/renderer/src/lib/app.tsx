@@ -50,7 +50,9 @@ export type Overlay =
   /** O glossário do app; aberto numa palavra, rola até ela. */
   | { kind: 'glossary'; term?: GlossaryTermId }
   /** "Novidades desta versão": as notas ainda não vistas, ou (`all`) as de todas as versões. */
-  | { kind: 'whats-new'; all?: boolean };
+  | { kind: 'whats-new'; all?: boolean }
+  /** A caixa de avisos, e "O que o Maestro fez por você" na outra aba. */
+  | { kind: 'alerts'; tab?: 'alerts' | 'done' };
 
 export interface Toast {
   id: number;

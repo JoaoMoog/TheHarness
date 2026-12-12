@@ -1241,6 +1241,14 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       }
     },
 
+    async deleteComment(org, project, id, commentId) {
+      await http.json(`${base(org)}/${encodeURIComponent(project)}/_apis/wit/workItems/${id}/comments/${commentId}?${COMMENTS_API}`, {
+        auth: await auth(),
+        method: 'DELETE',
+        repeat: 'change',
+      });
+    },
+
     async attachFile(org, project, id, file) {
       const at = base(org);
       const authorization = await auth();

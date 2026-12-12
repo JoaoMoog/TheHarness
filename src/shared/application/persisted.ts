@@ -52,6 +52,10 @@ import type {
   TaskStage,
 } from '../domain/model';
 import { AUDIT_KEEP, recoverAudit } from '../domain/delivery/audit';
+import { ALERT_GROUPS, ALERTS_KEEP } from '../domain/control/alerts';
+import type { Alert, AlertGroup } from '../domain/control/alerts';
+import { AREA_OF, DONE_KEEP } from '../domain/control/done';
+import type { DoneEntry } from '../domain/control/done';
 import { KIND_OF_SECTION, TRUST_OF_SOURCE } from '../domain/brain/brain';
 import { featuresOf } from '../domain/connections/features';
 import { variableDef, variablesOf } from '../domain/connections/variables';
@@ -124,6 +128,10 @@ export interface PersistedState {
   brainStudy?: RepoStudy[];
   /** O registro do dia: quando o lembrete apareceu e quando o dia foi registrado. */
   dayLog?: DayLog;
+  /** A caixa de avisos. Ausente nos arquivos de antes dela: o motor a começa com o que a Sala já mostra, como visto. */
+  alerts?: Alert[];
+  /** "O que o Maestro fez por você": o que os agentes fizeram sozinhos, e o que foi desfeito. */
+  doneForYou?: DoneEntry[];
   /** A tarefa de que a pessoa se afastou. */
   /**
    * Chaves que uma versão mais nova do app escreveu e que esta não conhece. Elas
@@ -801,8 +809,9 @@ function settings(value: unknown): Settings {
 }
 
 /** O jeito de cada agente, os fluxos e o "Fazer agora" que pergunta: só quando a pessoa mudou algo. */
-function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, 'agentGuides' | 'agentFlows' | 'askFlowOnFocus' | 'agentModels' | 'modelCatalogs' | 'dayLog'> {
+function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, 'agentGuides' | 'agentFlows' | 'askFlowOnFocus' | 'agentModels' | 'modelCatalogs' | 'dayLog' | 'mutedAlerts'> {
   const dayLog = readDayLogSettings(value['dayLog']);
+  const muted = mutedAlerts(value['mutedAlerts']);
   const guides = readAgentGuides(value['agentGuides']);
   const flows = readAgentFlows(value['agentFlows']);
   const models = readAgentModels(value['agentModels']);
@@ -814,6 +823,7 @@ function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, '
     ...(flows ? { agentFlows: flows } : {}),
     ...(value['askFlowOnFocus'] === false ? { askFlowOnFocus: false } : {}),
     ...(dayLog ? { dayLog } : {}),
+    ...(muted ? { mutedAlerts: muted } : {}),
   };
 }
 
@@ -947,6 +957,8 @@ const KNOWN_KEYS = new Set([
   'audit',
   'brainStudy',
   'dayLog',
+  'alerts',
+  'doneForYou',
   // Da 0.7.0 à 0.8.0 ficava guardada uma tarefa que a pessoa pausou; não existe mais pausa: ela é lida e deixada de fora.
   'paused',
 ]);
@@ -1001,6 +1013,8 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     ...present('audit', Array.isArray(raw['audit']) ? list(raw['audit']).flatMap(auditEntry) : undefined),
     ...present('brainStudy', nonEmpty(list(raw['brainStudy']).flatMap(repoStudy))),
     ...present('dayLog', readDayLog(raw['dayLog'])),
+    ...present('alerts', Array.isArray(raw['alerts']) ? list(raw['alerts']).flatMap(alertEntry) : undefined),
+    ...present('doneForYou', nonEmpty(list(raw['doneForYou']).flatMap(doneEntry))),
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
 }
@@ -1071,6 +1085,32 @@ function auditEntry(value: unknown): AuditEntry[] {
       tasks: tasks.filter((task): task is AuditEntry['tasks'][number] => isRecord(task) && typeof task['id'] === 'string' && typeof task['title'] === 'string'),
     },
   ];
+}
+
+const ALERT_GROUP_SET: ReadonlySet<string> = new Set(ALERT_GROUPS);
+
+/** Um aviso da caixa: sem id, chave, grupo conhecido, hora ou palavras, fica de fora. */
+function alertEntry(value: unknown): Alert[] {
+  if (!isRecord(value)) return [];
+  const { id, key, group, at, title, body, tone } = value;
+  if (typeof id !== 'string' || typeof key !== 'string' || typeof at !== 'string' || typeof title !== 'string' || typeof body !== 'string') return [];
+  if (!ALERT_GROUP_SET.has(group as string)) return [];
+  return [{ ...(value as unknown as Alert), tone: tone === 'danger' || tone === 'warn' ? tone : 'info' }];
+}
+
+/** Um registro do que o Maestro fez: sem id, hora, tipo conhecido ou palavras, fica de fora. */
+function doneEntry(value: unknown): DoneEntry[] {
+  if (!isRecord(value)) return [];
+  const { id, at, kind, text } = value;
+  if (typeof id !== 'string' || typeof at !== 'string' || typeof text !== 'string' || typeof kind !== 'string' || !(kind in AREA_OF)) return [];
+  return [value as unknown as DoneEntry];
+}
+
+/** Os grupos de avisos silenciados: só os que existem. */
+function mutedAlerts(value: unknown): AlertGroup[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const groups = [...new Set(value.filter((group): group is AlertGroup => typeof group === 'string' && ALERT_GROUP_SET.has(group)))];
+  return groups.length > 0 ? groups : undefined;
 }
 
 const nonEmpty = <T>(items: T[]): T[] | undefined => (items.length > 0 ? items : undefined);
@@ -1163,6 +1203,8 @@ export function toSnapshot(
     ...present('focus', state.focus),
     ...present('briefing', state.briefing),
     ...present('dayLog', state.dayLog),
+    ...present('alerts', state.alerts),
+    ...present('doneForYou', state.doneForYou),
   };
 }
 
@@ -1214,5 +1256,7 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     audit: (snapshot.audit ?? []).slice(0, AUDIT_KEEP),
     ...present('brainStudy', nonEmpty((snapshot.brainStudy ?? []).map((study) => (study.state === 'reading' ? { ...study, state: study.head ? ('done' as const) : ('failed' as const) } : study)))),
     ...present('dayLog', snapshot.dayLog),
+    ...present('alerts', snapshot.alerts?.slice(0, ALERTS_KEEP)),
+    ...present('doneForYou', nonEmpty((snapshot.doneForYou ?? []).slice(0, DONE_KEEP))),
   };
 }

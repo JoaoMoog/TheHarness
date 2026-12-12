@@ -3,6 +3,7 @@ import type { DriftBringBack, RepositoryDrift } from '../../domain/delivery/drif
 import { bringBackBranch, driftBranches, driftCandidates } from '../../domain/delivery/drift';
 import { variableValue } from '../../domain/connections/variables';
 import type { ChangeContext } from '../../domain/tasks/transitions';
+import { recordDone } from '../../domain/control/done';
 import { t } from '../../presentation/textos';
 import { NotAvailableError } from '../ports';
 import type { Services } from '../ports';
@@ -122,6 +123,18 @@ export function driftActions(host: DriftHost): DriftActions {
           description: t.drift.description({ sha, subject: commit.subject, author: commit.author, from: t.environment[from], missing: commit.missingIn.map((each) => t.environment[each]) }),
         });
         set({ status: 'pr-open', branch, at, pullRequest });
+        write(
+          recordDone(
+            read(),
+            {
+              kind: 'drift-pr',
+              text: t.done.did.driftPr(pullRequest.id, repository.name, commit.subject),
+              url: pullRequest.url,
+              undo: { kind: 'abandon-pr', project: repository.azureProject, repository: repository.name, pullRequestId: pullRequest.id },
+            },
+            host.context(),
+          ),
+        );
       } catch (error) {
         set({ status: 'failed', branch, at, problem: error instanceof Error ? error.message : String(error) });
       }
