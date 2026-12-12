@@ -1,20 +1,16 @@
 import {
   ArrowUpFromLine,
-  Layers,
   ClipboardCheck,
-  Brain,
   CircleCheck,
   HardDrive,
   LayoutDashboard,
   Menu,
   Moon,
   NotebookPen,
-  Plug,
   Search,
   SlidersHorizontal,
   Sparkles,
   Sun,
-  Workflow,
   Gauge,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -23,8 +19,9 @@ import type { ReactNode } from 'react';
 import { isScreenAvailable } from '@shared/domain/connections/features';
 import { buildOverview } from '@shared/domain/tasks/overview';
 import { matchesShortcut } from '@shared/kernel/shortcut';
-import { sectionOf, taskRoute } from '@shared/contracts/routes';
-import type { Route, ScreenId } from '@shared/contracts/routes';
+import { PLACES, isSameTab, placeOf, taskRoute } from '@shared/contracts/routes';
+import type { PlaceId, Route } from '@shared/contracts/routes';
+import type { Features } from '@shared/domain/connections/features';
 import { PickedNotice } from '@/components/picked-notice';
 import { WindowControls, hasOwnTitleBar } from '@/components/window-controls';
 import { Problems } from '@/components/problems';
@@ -39,28 +36,73 @@ import { hrefFor, navigate } from '@/lib/router';
 import { t } from '@/textos';
 import { FocusNoticeInPage, NowBar } from '@/components/now';
 
-type Section = Exclude<ScreenId, 'task'>;
-
-interface Place {
-  section: Section;
+interface PlaceEntry {
+  id: PlaceId;
   label: string;
   icon: LucideIcon;
 }
 
-const WORK: Place[] = [
-  { section: 'control', label: t.control.nav, icon: Gauge },
-  { section: 'overview', label: t.nav.overview, icon: LayoutDashboard },
-  { section: 'promotions', label: t.nav.promotions, icon: ArrowUpFromLine },
-  { section: 'environments', label: t.nav.environments, icon: Layers },
-  { section: 'pipelines', label: t.nav.pipelines, icon: Workflow },
-  { section: 'agents', label: t.nav.agents, icon: Sparkles },
-  { section: 'brain', label: t.nav.brain, icon: Brain },
-];
+const PLACE_ICONS: Record<PlaceId, LucideIcon> = {
+  room: Gauge,
+  work: LayoutDashboard,
+  delivery: ArrowUpFromLine,
+  intelligence: Sparkles,
+  settings: SlidersHorizontal,
+};
 
-const SETUP: Place[] = [
-  { section: 'connections', label: t.nav.connections, icon: Plug },
-  { section: 'settings', label: t.nav.settings, icon: SlidersHorizontal },
-];
+/** Os lugares de trabalho à esquerda; os Ajustes (com as Conexões dentro) separados, à direita ou embaixo. */
+const WORK: PlaceId[] = ['room', 'work', 'delivery', 'intelligence'];
+const SETUP: PlaceId[] = ['settings'];
+
+const entry = (id: PlaceId): PlaceEntry => ({ id, label: t.nav.place[id], icon: PLACE_ICONS[id] });
+
+/** As abas de um lugar que podem funcionar agora: uma tela que precisa de conexão some até a conexão existir. */
+export function availableTabs(id: PlaceId, features: Features): Route[] {
+  const place = PLACES.find((each) => each.id === id);
+  return place ? place.tabs.filter((tab) => isScreenAvailable(tab.screen, features)) : [];
+}
+
+/** O nome de uma aba dentro do lugar dela. */
+function tabLabel(tab: Route): string {
+  if (tab.screen === 'settings') return tab.part === 'advanced' ? t.nav.advanced : t.nav.general;
+  if (tab.screen === 'task') return t.nav.overview;
+  return t.nav[tab.screen];
+}
+
+/**
+ * As abas de dentro de um lugar (Entregas: Subidas, Ambientes, Pipelines), em
+ * cima da tela. Um lugar com uma tela só não tem abas.
+ */
+export function PlaceTabs({ route }: { route: Route }): ReactNode {
+  const { features } = useApp();
+  const id = placeOf(route);
+  const tabs = availableTabs(id, features);
+  if (tabs.length < 2 || route.screen === 'task') return null;
+  return (
+    <nav aria-label={t.nav.inside(t.nav.place[id])} className="-mt-2 border-b border-border">
+      <ul className="flex flex-wrap items-center gap-1">
+        {tabs.map((tab) => {
+          const active = isSameTab(tab, route);
+          return (
+            <li key={hrefFor(tab)}>
+              <a
+                href={hrefFor(tab)}
+                aria-current={active ? 'page' : undefined}
+                className={cx(
+                  'relative flex h-9 items-center rounded-md px-3 text-sm whitespace-nowrap',
+                  active ? 'font-semibold text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                )}
+              >
+                {active ? <span aria-hidden className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-primary" /> : null}
+                {tabLabel(tab)}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
 
 /** O ícone do app: um M de Maestro com a batuta e o gesto que os agentes seguem; no meio, a tarefa em andamento. */
 function Brand(): ReactNode {
@@ -82,11 +124,13 @@ function Brand(): ReactNode {
 
 function PlaceLink({
   place,
+  href,
   active,
   badge,
   onNavigate,
 }: {
-  place: Place;
+  place: PlaceEntry;
+  href: string;
   active: boolean;
   badge?: { count: number; label: string };
   onNavigate?: () => void;
@@ -95,7 +139,7 @@ function PlaceLink({
   return (
     <li>
       <a
-        href={hrefFor({ screen: place.section })}
+        href={href}
         aria-current={active ? 'page' : undefined}
         onClick={onNavigate}
         className={cx(
@@ -122,25 +166,30 @@ function PlaceLink({
 function Places({ route, onNavigate }: { route: Route; onNavigate?: () => void }): ReactNode {
   const { snapshot, features, now, systemId } = useApp();
   const inSystem = useSystemFilter();
-  const current = sectionOf(route);
+  const current = placeOf(route);
   const requests = snapshot.inbox.filter((item) => item.systemId === undefined || inSystem(item.systemId)).length;
-  // O número em "Hoje": pedidos novos e o que quebrou. O resto espera a pessoa abrir a tela.
+  // O número na Sala: pedidos novos e o que quebrou. O resto espera a pessoa abrir a tela.
   const urgent = useMemo(() => buildOverview(snapshot, now, systemId).attention.filter((item) => item.severity === 'danger').length, [snapshot, now, systemId]);
 
-  const link = (place: Place): ReactNode => (
-    <PlaceLink
-      key={place.section}
-      place={place}
-      active={place.section === current}
-      onNavigate={onNavigate}
-      badge={place.section === 'control' ? { count: requests + urgent, label: t.nav.homeCount(requests, urgent) } : undefined}
-    />
-  );
+  const link = (id: PlaceId): ReactNode => {
+    const [first] = availableTabs(id, features);
+    // Um lugar que ainda não pode funcionar não aparece no menu.
+    if (!first) return null;
+    return (
+      <PlaceLink
+        key={id}
+        place={entry(id)}
+        href={hrefFor(first)}
+        active={id === current}
+        onNavigate={onNavigate}
+        badge={id === 'room' ? { count: requests + urgent, label: t.nav.homeCount(requests, urgent) } : undefined}
+      />
+    );
+  };
 
   return (
     <>
-      {/* Um lugar que ainda não pode funcionar não aparece no menu. */}
-      <ul className="flex flex-col gap-0.5">{WORK.filter((place) => isScreenAvailable(place.section, features)).map(link)}</ul>
+      <ul className="flex flex-col gap-0.5">{WORK.map(link)}</ul>
       <Separator className="my-3 bg-sidebar-border" />
       <ul className="flex flex-col gap-0.5">{SETUP.map(link)}</ul>
     </>
@@ -148,11 +197,11 @@ function Places({ route, onNavigate }: { route: Route; onNavigate?: () => void }
 }
 
 /** Uma aba da faixa de lugares: o nome, um traço embaixo na aba aberta e o número de "Hoje". */
-function TabLink({ place, active, badge }: { place: Place; active: boolean; badge?: { count: number; label: string } }): ReactNode {
+function TabLink({ place, href, active, badge }: { place: PlaceEntry; href: string; active: boolean; badge?: { count: number; label: string } }): ReactNode {
   return (
     <li>
       <a
-        href={hrefFor({ screen: place.section })}
+        href={href}
         aria-current={active ? 'page' : undefined}
         className={cx(
           'relative flex h-10 items-center gap-2 rounded-md px-2.5 text-sm whitespace-nowrap',
@@ -176,21 +225,26 @@ function TabLink({ place, active, badge }: { place: Place; active: boolean; badg
 function Tabs({ route }: { route: Route }): ReactNode {
   const { snapshot, features, now, systemId } = useApp();
   const inSystem = useSystemFilter();
-  const current = sectionOf(route);
+  const current = placeOf(route);
   const requests = snapshot.inbox.filter((item) => item.systemId === undefined || inSystem(item.systemId)).length;
   const urgent = useMemo(() => buildOverview(snapshot, now, systemId).attention.filter((item) => item.severity === 'danger').length, [snapshot, now, systemId]);
-  const tab = (place: Place): ReactNode => (
-    <TabLink
-      key={place.section}
-      place={place}
-      active={place.section === current}
-      badge={place.section === 'control' ? { count: requests + urgent, label: t.nav.homeCount(requests, urgent) } : undefined}
-    />
-  );
+  const tab = (id: PlaceId): ReactNode => {
+    const [first] = availableTabs(id, features);
+    if (!first) return null;
+    return (
+      <TabLink
+        key={id}
+        place={entry(id)}
+        href={hrefFor(first)}
+        active={id === current}
+        badge={id === 'room' ? { count: requests + urgent, label: t.nav.homeCount(requests, urgent) } : undefined}
+      />
+    );
+  };
   return (
     <div className="gutter flex items-center gap-4 overflow-x-auto border-b border-border bg-card">
       <nav aria-label={t.nav.label} className="flex min-w-0 flex-1 items-center gap-4">
-        <ul className="flex items-center gap-0.5">{WORK.filter((place) => isScreenAvailable(place.section, features)).map(tab)}</ul>
+        <ul className="flex items-center gap-0.5">{WORK.map(tab)}</ul>
         <ul className="ml-auto flex items-center gap-0.5">{SETUP.map(tab)}</ul>
       </nav>
       <ConnectionDots />
@@ -593,6 +647,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         <div className={cx('mx-auto flex flex-col gap-6', route.screen === 'control' ? 'max-w-[120rem]' : 'max-w-[75rem]')}>
           <SampleNotice />
           <Problems />
+          <PlaceTabs route={route} />
           {children}
         </div>
       </main>

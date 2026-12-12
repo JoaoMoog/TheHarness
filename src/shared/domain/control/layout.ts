@@ -1,0 +1,112 @@
+/**
+ * "Sala do meu jeito": quais blocos da Sala de controle aparecem e em que
+ * ordem. Três jeitos: Simples (só as tarefas com os pedidos e as próximas
+ * Subidas), Completa (tudo) e Do meu jeito (o que a pessoa escolheu).
+ *
+ * A Sala tem três lugares: o topo (os números), a coluna da esquerda e a área
+ * principal. Cada bloco fica no lugar dele; a ordem vale dentro do lugar.
+ */
+
+export type RoomBlockId = 'stats' | 'tasks' | 'team' | 'checkin' | 'timeline' | 'feed' | 'health' | 'approvals' | 'forecasts';
+export type RoomColumn = 'top' | 'side' | 'main';
+export type RoomMode = 'simple' | 'complete' | 'custom';
+
+export const ROOM_BLOCKS: readonly RoomBlockId[] = ['stats', 'tasks', 'team', 'checkin', 'timeline', 'feed', 'health', 'approvals', 'forecasts'];
+export const ROOM_COLUMNS: readonly RoomColumn[] = ['top', 'side', 'main'];
+
+export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
+  stats: 'top',
+  tasks: 'side',
+  team: 'side',
+  checkin: 'side',
+  timeline: 'main',
+  feed: 'main',
+  health: 'main',
+  approvals: 'main',
+  forecasts: 'main',
+};
+
+/** O modo Simples: as tarefas (com os pedidos soltos dentro) e a linha do tempo, onde estão as próximas Subidas. */
+export const SIMPLE_BLOCKS: readonly RoomBlockId[] = ['tasks', 'timeline'];
+
+export interface RoomLayout {
+  mode: RoomMode;
+  /** A ordem de todos os blocos (cada um aparece uma vez). Só vale no modo "Do meu jeito". */
+  order: readonly RoomBlockId[];
+  /** Os blocos escondidos no modo "Do meu jeito". */
+  hidden: readonly RoomBlockId[];
+}
+
+export const DEFAULT_LAYOUT: RoomLayout = { mode: 'complete', order: ROOM_BLOCKS, hidden: [] };
+
+const isBlock = (value: unknown): value is RoomBlockId => typeof value === 'string' && (ROOM_BLOCKS as readonly string[]).includes(value);
+
+/**
+ * Lê o que foi guardado, venha como vier: um bloco que não existe mais sai, um
+ * bloco novo (de uma versão mais nova do app) entra no fim do lugar dele,
+ * visível. Assim a Sala nunca perde um bloco por causa do que estava guardado.
+ */
+export function normalizeLayout(stored: unknown): RoomLayout {
+  if (typeof stored !== 'object' || stored === null) return DEFAULT_LAYOUT;
+  const raw = stored as { mode?: unknown; order?: unknown; hidden?: unknown };
+  const mode: RoomMode = raw.mode === 'simple' || raw.mode === 'custom' || raw.mode === 'complete' ? raw.mode : 'complete';
+  const kept = Array.isArray(raw.order) ? raw.order.filter(isBlock) : [];
+  const order = [...new Set(kept)];
+  for (const block of ROOM_BLOCKS) if (!order.includes(block)) order.push(block);
+  const hidden = Array.isArray(raw.hidden) ? [...new Set(raw.hidden.filter(isBlock))] : [];
+  return { mode, order, hidden };
+}
+
+/** Os blocos que aparecem, em ordem, num lugar da Sala. */
+export function visibleBlocks(layout: RoomLayout, column: RoomColumn): RoomBlockId[] {
+  if (layout.mode === 'simple') return ROOM_BLOCKS.filter((block) => BLOCK_COLUMN[block] === column && SIMPLE_BLOCKS.includes(block));
+  if (layout.mode === 'complete') return ROOM_BLOCKS.filter((block) => BLOCK_COLUMN[block] === column);
+  return layout.order.filter((block) => BLOCK_COLUMN[block] === column && !layout.hidden.includes(block));
+}
+
+/** Os blocos de um lugar na ordem do modo "Do meu jeito", escondidos ou não: a lista de "Sala do meu jeito". */
+export function blocksIn(layout: RoomLayout, column: RoomColumn): RoomBlockId[] {
+  return layout.order.filter((block) => BLOCK_COLUMN[block] === column);
+}
+
+/**
+ * Passa para "Do meu jeito" partindo do que se vê agora: quem estava no
+ * Simples e esconde um bloco não ganha de volta tudo o que o Simples escondia.
+ */
+function toCustom(layout: RoomLayout): RoomLayout {
+  if (layout.mode === 'custom') return layout;
+  const shown = new Set(ROOM_COLUMNS.flatMap((column) => visibleBlocks(layout, column)));
+  return { mode: 'custom', order: layout.order, hidden: ROOM_BLOCKS.filter((block) => !shown.has(block)) };
+}
+
+/** Mostra ou esconde um bloco. Mexer em um bloco é escolher o "Do meu jeito". */
+export function toggleBlock(layout: RoomLayout, block: RoomBlockId, show: boolean): RoomLayout {
+  const custom = toCustom(layout);
+  const hidden = show ? custom.hidden.filter((each) => each !== block) : [...new Set([...custom.hidden, block])];
+  return { ...custom, hidden };
+}
+
+/** Sobe (-1) ou desce (+1) um bloco dentro do lugar dele. No começo ou no fim, nada muda. */
+export function moveBlock(layout: RoomLayout, block: RoomBlockId, direction: -1 | 1): RoomLayout {
+  const column = BLOCK_COLUMN[block];
+  const inColumn = blocksIn(layout, column);
+  const at = inColumn.indexOf(block);
+  const to = at + direction;
+  if (at < 0 || to < 0 || to >= inColumn.length) return layout;
+  const swapped = [...inColumn];
+  [swapped[at], swapped[to]] = [swapped[to]!, swapped[at]!];
+  // Põe a ordem nova do lugar de volta nas posições que os blocos dele ocupavam na lista toda.
+  let next = 0;
+  const order = layout.order.map((each) => (BLOCK_COLUMN[each] === column ? swapped[next++]! : each));
+  return { ...toCustom(layout), order };
+}
+
+/** Troca o jeito da Sala. Voltar a "Do meu jeito" recupera o que a pessoa tinha escolhido. */
+export function setMode(layout: RoomLayout, mode: RoomMode): RoomLayout {
+  return { ...layout, mode };
+}
+
+/** Quantos blocos estão escondidos agora. */
+export function hiddenCount(layout: RoomLayout): number {
+  return ROOM_BLOCKS.length - ROOM_COLUMNS.reduce((total, column) => total + visibleBlocks(layout, column).length, 0);
+}

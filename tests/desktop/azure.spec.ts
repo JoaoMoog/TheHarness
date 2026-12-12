@@ -60,7 +60,7 @@ test('Conectar faz login pelo Azure CLI, acha os projetos e cada um dos escolhid
 
   // Onde ficam os clones, dito uma vez em Administração.
   await go(window, '#ajustes');
-  await window.getByRole('tab', { name: 'Administração' }).click();
+  await window.getByRole('navigation', { name: 'Partes de Ajustes' }).getByRole('link', { name: 'Avançado' }).click();
   const folderBox = window.getByRole('textbox', { name: 'Pasta dos repositórios' });
   await folderBox.fill(folder);
   await folderBox.press('Enter');

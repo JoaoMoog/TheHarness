@@ -4,6 +4,7 @@ import {
   Bot,
   CalendarClock,
   ChevronDown,
+  ChevronUp,
   ChevronLeft,
   ChevronRight,
   ChevronsDownUp,
@@ -19,8 +20,10 @@ import {
   MessageSquare,
   NotebookPen,
   Play,
+  RotateCcw,
   Search,
   Send,
+  SlidersHorizontal,
   Sparkles,
   TriangleAlert,
   X,
@@ -50,15 +53,18 @@ import { dayLogStatus, dayLogWaiting } from '@shared/domain/checkin/day-log';
 import { dollarsOf } from '@shared/domain/tasks/cost';
 import { clock, dayAndTime, dayLabel, dueInfo, longDate, shortDate, shortWeekday, timeAgo } from '@shared/presentation/format/dates';
 import { taskRoute } from '@shared/contracts/routes';
+import { BLOCK_COLUMN, ROOM_COLUMNS, blocksIn, hiddenCount, moveBlock, setMode, toggleBlock, visibleBlocks } from '@shared/domain/control/layout';
+import type { RoomBlockId, RoomMode } from '@shared/domain/control/layout';
 import { RecognizedNote, useCapture } from '@/components/capture';
-import { Button, Code, Modal, Panel, Segmented, cx, useDismiss } from '@/components/kit';
+import { Button, Code, Modal, Panel, Segmented, Switch, cx, useDismiss } from '@/components/kit';
 import { Kbd } from '@/components/ui/kbd';
 import { ListSearch, Pager } from '@/components/pager';
 import { pageOf } from '@shared/kernel/page';
 import { ConcludeButton, useNow } from '@/components/now';
 import { FromTeams, TaskKind } from '@/components/task-kind';
 import { CardTypeBadge } from '@/components/card-tree';
-import { useApp, useStartTask } from '@/lib/app';
+import { useApp, useStartTask, useTalk } from '@/lib/app';
+import { useRoomLayout } from '@/lib/room-layout';
 import { useCollapsed } from '@/lib/collapsed';
 import type { Collapsed } from '@/lib/collapsed';
 import { NoticeBanner, TeamPanel } from '@/components/team';
@@ -155,6 +161,7 @@ function usePeek(): (target: RoomTarget) => void {
 function ActionBar(): ReactNode {
   const { api, open, features } = useApp();
   const { task } = useNow();
+  const talk = useTalk();
   return (
     <div role="group" aria-label={c.actions.label} className="flex flex-wrap items-center gap-2">
       <button
@@ -173,8 +180,11 @@ function ActionBar(): ReactNode {
       <Button
         icon={<ClipboardCheck aria-hidden className="size-4" />}
         onClick={() => {
+          // Com o bloco do check-in escondido na Sala, o check-in abre na tela dele.
+          const box = document.getElementById('room-checkin');
+          if (!box) return talk();
           void api.startConversation();
-          document.getElementById('room-checkin')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         }}
       >
         {c.actions.checkin}
@@ -1579,7 +1589,164 @@ function Forecasts(): ReactNode {
 
 /* --------------------------------------------------------------------- a tela */
 
+const ROOM_BLOCK_VIEW: Record<RoomBlockId, () => ReactNode> = {
+  stats: Stats,
+  tasks: MyTasks,
+  team: TeamPanel,
+  checkin: CheckIn,
+  timeline: TimelineView,
+  feed: LiveFeed,
+  health: HealthGrid,
+  approvals: Approvals,
+  forecasts: Forecasts,
+};
+
+const ROOM_MODES: readonly RoomMode[] = ['simple', 'complete', 'custom'];
+
+/** O jeito da Sala, ao lado das ações: Simples, Completa ou Do meu jeito, e o botão para escolher os blocos. */
+function RoomModeBar(): ReactNode {
+  const { open } = useApp();
+  const [layout, change] = useRoomLayout();
+  const l = t.roomLayout;
+  const hidden = hiddenCount(layout);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Segmented
+        size="sm"
+        label={l.mode}
+        value={layout.mode}
+        options={ROOM_MODES.map((mode) => ({ value: mode, label: l.modes[mode] }))}
+        onChange={(mode) => change((current) => setMode(current, mode))}
+      />
+      <Button size="sm" variant="ghost" icon={<SlidersHorizontal aria-hidden className="size-3.5" />} onClick={() => open({ kind: 'room-layout' })}>
+        {l.open}
+      </Button>
+      {hidden > 0 ? <span className="text-caption text-muted-foreground">{l.hiddenCount(hidden)}</span> : null}
+    </div>
+  );
+}
+
+/**
+ * "Sala do meu jeito": o jeito da Sala e, embaixo, cada bloco com uma chave
+ * para mostrar e setas para mudar a ordem, separados pelo lugar da Sala onde
+ * ficam. Tudo muda na hora, atrás da janela.
+ */
+export function RoomLayoutDialog(): ReactNode {
+  const { close } = useApp();
+  const [layout, change] = useRoomLayout();
+  const l = t.roomLayout;
+  return (
+    <Modal
+      title={l.title}
+      onClose={close}
+      width="lg"
+      footer={
+        <>
+          <Button variant="ghost" icon={<RotateCcw aria-hidden className="size-4" />} onClick={() => change(() => ({ mode: 'complete', order: [...ROOM_BLOCK_ORDER], hidden: [] }))}>
+            {l.reset}
+          </Button>
+          <DoneButton />
+        </>
+      }
+    >
+      <div className="flex flex-col gap-5">
+        <p className="text-sm text-muted-foreground">{l.intro}</p>
+        <fieldset className="flex min-w-0 flex-col gap-2">
+          <legend className="mb-2 text-sm font-semibold">{l.mode}</legend>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {ROOM_MODES.map((mode) => (
+              <label
+                key={mode}
+                className={cx(
+                  'flex cursor-pointer flex-col gap-1 rounded-md border p-3 text-sm',
+                  'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
+                  layout.mode === mode ? 'border-primary bg-accent' : 'border-border hover:border-border-strong',
+                )}
+              >
+                <span className="flex items-center gap-2 font-medium">
+                  <input type="radio" name="room-mode" value={mode} checked={layout.mode === mode} onChange={() => change((current) => setMode(current, mode))} className="size-4 accent-primary" />
+                  {l.modes[mode]}
+                </span>
+                <span className="text-caption text-muted-foreground">{l.modeHint[mode]}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        {ROOM_COLUMNS.map((column) => {
+          const blocks = blocksIn(layout, column);
+          const shown = new Set(visibleBlocks(layout, column));
+          return (
+            <section key={column} aria-labelledby={`room-layout-${column}`} className="flex flex-col gap-2">
+              <h3 id={`room-layout-${column}`} className="text-sm font-semibold">
+                {l.column[column]}
+              </h3>
+              <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+                {blocks.map((block, index) => {
+                  const name = l.block[block];
+                  const id = `room-block-${block}`;
+                  return (
+                    <li key={block} className="flex items-center gap-3 px-3 py-2">
+                      <span id={id} className={cx('min-w-0 flex-1 text-sm', !shown.has(block) && 'text-muted-foreground')}>
+                        {name}
+                      </span>
+                      {/* A ordem só vale no "Do meu jeito"; mexer nela passa para ele. */}
+                      <div className="flex items-center gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="w-8 px-0"
+                          aria-label={l.up(name)}
+                          title={l.up(name)}
+                          disabled={index === 0}
+                          onClick={() => change((current) => moveBlock(current, block, -1))}
+                          icon={<ChevronUp aria-hidden className="size-4" />}
+                        />
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="w-8 px-0"
+                          aria-label={l.down(name)}
+                          title={l.down(name)}
+                          disabled={index === blocks.length - 1}
+                          onClick={() => change((current) => moveBlock(current, block, 1))}
+                          icon={<ChevronDown aria-hidden className="size-4" />}
+                        />
+                      </div>
+                      <Switch checked={shown.has(block)} onChange={(show) => change((current) => toggleBlock(current, block, show))} labelledBy={id} />
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+    </Modal>
+  );
+}
+
+/** "Pronto": fecha a janela. Fica dentro dela para achar o jeito de fechar. */
+function DoneButton(): ReactNode {
+  const dismiss = useDismiss();
+  return (
+    <Button variant="primary" onClick={dismiss}>
+      {t.roomLayout.done}
+    </Button>
+  );
+}
+
+const ROOM_BLOCK_ORDER = Object.keys(BLOCK_COLUMN) as RoomBlockId[];
+
+function RoomBlock({ block }: { block: RoomBlockId }): ReactNode {
+  const View = ROOM_BLOCK_VIEW[block];
+  return <View />;
+}
+
 export function ControlRoomScreen(): ReactNode {
+  const [layout] = useRoomLayout();
+  const top = visibleBlocks(layout, 'top');
+  const side = visibleBlocks(layout, 'side');
+  const main = visibleBlocks(layout, 'main');
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-3">
@@ -1593,27 +1760,35 @@ export function ControlRoomScreen(): ReactNode {
               <LiveClock />
             </p>
           </div>
+          <RoomModeBar />
         </div>
         <ActionBar />
       </header>
       <NoticeBanner />
-      <Stats />
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]">
-        <div className="flex flex-col gap-4">
-          <MyTasks />
-          <TeamPanel />
-          <CheckIn />
+      {top.map((block) => (
+        <RoomBlock key={block} block={block} />
+      ))}
+      {side.length > 0 || main.length > 0 ? (
+        <div className={cx('grid items-start gap-4', side.length > 0 && main.length > 0 && 'xl:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]')}>
+          {side.length > 0 ? (
+            <div className="flex min-w-0 flex-col gap-4">
+              {side.map((block) => (
+                <RoomBlock key={block} block={block} />
+              ))}
+            </div>
+          ) : null}
+          {main.length > 0 ? (
+            <div className="grid min-w-0 items-start gap-4 2xl:grid-cols-2">
+              {main.map((block) => (
+                // A linha do tempo é larga: ocupa as duas colunas da área principal.
+                <div key={block} className={cx('min-w-0', (block === 'timeline' || main.length === 1) && '2xl:col-span-2')}>
+                  <RoomBlock block={block} />
+                </div>
+              ))}
+            </div>
+          ) : null}
         </div>
-        <div className="grid min-w-0 items-start gap-4 2xl:grid-cols-2">
-          <div className="2xl:col-span-2">
-            <TimelineView />
-          </div>
-          <LiveFeed />
-          <HealthGrid />
-          <Approvals />
-          <Forecasts />
-        </div>
-      </div>
+      ) : null}
       <p className="flex items-center gap-2 text-caption text-muted-foreground">
         <Bot aria-hidden className="size-3.5" />
         {c.liveHint}

@@ -143,18 +143,18 @@ test.describe('conectar com um botão', () => {
     await expect(allowed).toHaveAttribute('aria-checked', 'false');
 
     // Uma tarefa desse sistema não pode mais ir para a IA, e diz por quê.
-    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Hoje' }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' }).click();
     await page.getByRole('link', { name: 'Filtro por centro de custo', exact: true }).click();
     const panel = page.getByRole('region', { name: 'Pré-validação' });
     await expect(panel.getByRole('button', { name: 'Pré-validar de novo' })).toHaveCount(0);
   });
 });
 
-test.describe('Ajustes › Administração', () => {
+test.describe('Ajustes › Avançado', () => {
   test('edita os valores como um arquivo .env, confere os valores e guarda os tokens num sentido só', async ({ page }) => {
     await page.goto('/#ajustes');
-    await page.getByRole('tab', { name: 'Administração' }).click();
-    const panel = page.getByRole('tabpanel', { name: 'Administração' });
+    await page.getByRole('navigation', { name: 'Partes de Ajustes' }).getByRole('link', { name: 'Avançado' }).click();
+    const panel = page.getByRole('main');
     await expect(panel.getByRole('heading', { level: 2 })).toHaveText(['Variáveis', 'Azure DevOps', 'Repositórios', 'Inteligência artificial', 'GitHub Copilot', 'AWS Bedrock', 'Microsoft 365', 'IA local', 'Rede']);
 
     const org = panel.getByRole('textbox', { name: /Endereço da organização/ });
@@ -337,11 +337,12 @@ test.describe('a pré-validação e o Cérebro', () => {
     );
 
     // Com a IA lá, o próximo passo é oferecido onde ela foi conectada.
-    await page.getByRole('navigation').getByRole('link', { name: 'Conexões' }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Ajustes' }).click();
+    await page.getByRole('navigation', { name: 'Partes de Ajustes' }).getByRole('link', { name: 'Conexões' }).click();
     await page.getByRole('button', { name: 'Ligar o Automático' }).click();
     await expect(page.getByRole('status')).toContainText('Automático ligado.');
     await expect(page.getByRole('button', { name: 'Ligar o Automático' })).toHaveCount(0);
-    await page.getByRole('navigation').getByRole('link', { name: 'Ajustes' }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Ajustes' }).click();
     await expect(page.getByRole('switch', { name: 'Automático' })).toBeChecked();
   });
 });
@@ -395,7 +396,7 @@ test.describe('seus cards no Azure', () => {
     await expect(asked.getByRole('button', { name: 'Corrigir' })).toHaveCount(0);
 
     // Pedir de novo não traz nada novo.
-    await page.getByRole('navigation').getByRole('link', { name: 'Hoje' }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' }).click();
     await page.getByRole('button', { name: 'Atualizar cards' }).click();
     await expect(page.getByRole('status')).toContainText('Cards atualizados.');
   });
@@ -442,7 +443,8 @@ test.describe('a IA local', () => {
     await panel.getByRole('button', { name: 'Simular uma rodada da IA local' }).click();
     await expect(panel.getByText(/^Última vez agora/)).toBeVisible();
 
-    await page.getByRole('link', { name: 'Cérebro' }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Inteligência' }).click();
+    await page.getByRole('navigation', { name: 'Partes de Inteligência' }).getByRole('link', { name: 'Cérebro' }).click();
     await page.getByRole('tab', { name: 'Lista' }).click();
     const learned = page.getByRole('region', { name: 'Aprendi esta semana' });
     const same = learned.getByRole('listitem').filter({ hasText: 'A IA local viu que esta nota dizia o mesmo que outra' });

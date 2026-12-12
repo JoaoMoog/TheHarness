@@ -36,6 +36,7 @@ import type { AiProviderId } from '../domain/connections/model';
 import type { RiskLevel, SensitiveKind } from '../domain/delivery/risk';
 import { autopilotTexts } from './textos-autopilot';
 import { controlTexts } from './textos-control';
+import { questionTexts, roomLayoutTexts } from './textos-ajustes';
 import { teamTexts } from './textos-team';
 import { flowTexts } from './textos-flows';
 import { modelTexts } from './textos-models';
@@ -63,6 +64,10 @@ export const t = {
   autopilot: autopilotTexts,
   /** A Sala de controle (`textos-control.ts`). */
   control: controlTexts,
+  /** As perguntas dos Ajustes (`textos-ajustes.ts`). */
+  questions: questionTexts,
+  /** "Sala do meu jeito" (`textos-ajustes.ts`). */
+  roomLayout: roomLayoutTexts,
   team: teamTexts,
   /** Os fluxos de agentes e o jeito de cada agente (`textos-flows.ts`). */
   flows: flowTexts,
@@ -108,6 +113,19 @@ export const t = {
     brain: 'Cérebro',
     connections: 'Conexões',
     settings: 'Ajustes',
+    general: 'Geral',
+    advanced: 'Avançado',
+    /** Os cinco lugares do menu. */
+    place: {
+      room: 'Sala',
+      work: 'Trabalho',
+      delivery: 'Entregas',
+      intelligence: 'Inteligência',
+      settings: 'Ajustes',
+    },
+    inside: (place: string) => `Partes de ${place}`,
+    conversation: 'Check-in',
+    control: 'Sala de controle',
     homeCount: (requests: number, urgent: number) =>
       [requests > 0 ? plural(requests, '1 pedido novo', `${requests} pedidos novos`) : null, urgent > 0 ? plural(urgent, '1 coisa urgente', `${urgent} coisas urgentes`) : null]
         .filter(Boolean)
@@ -294,7 +312,7 @@ export const t = {
     failed: 'Falharam',
     notRun: {
       'not-checked-out': 'Não rodaram: abra a branch da tarefa no repositório para rodar.',
-      'no-command': 'Não rodaram: não achei como este repositório se testa. Diga o comando em TESTES_COMANDO, em Administração.',
+      'no-command': 'Não rodaram: não achei como este repositório se testa. Diga o comando em TESTES_COMANDO, em Ajustes › Avançado.',
       timeout: 'Pararam: passaram de 10 minutos.',
     },
     findings: 'O que a IA achou',
@@ -1526,7 +1544,7 @@ export const t = {
     awsProfile: 'Perfil da AWS (opcional)',
     awsProfileHint: 'O nome de um perfil do AWS CLI, inclusive de login único (aws sso login). Vazio: o que a AWS já usa neste computador.',
     awsApiKey: 'Chave do Bedrock (opcional)',
-    awsApiKeyHint: 'Uma chave de API do Bedrock. Fica cifrada e nunca mais aparece. Chaves de acesso do IAM vão em Administração.',
+    awsApiKeyHint: 'Uma chave de API do Bedrock. Fica cifrada e nunca mais aparece. Chaves de acesso do IAM vão em Ajustes › Avançado.',
     awsApiKeyKept: 'Chave do Bedrock guardada, cifrada.',
     bedrockModel: 'Modelo',
     bedrockModelHint: 'O ID do modelo no Bedrock. Se a conta ainda não tem acesso ao Opus, use anthropic.claude-sonnet-5.',
@@ -1598,7 +1616,7 @@ export const t = {
         'Em Autenticação, ligue "Permitir fluxos de cliente público". É o que deixa usar "Usar um código" quando o navegador não volta para o app.',
         'Em Permissões de API › Adicionar uma permissão › Microsoft Graph › Permissões delegadas, marque as da lista abaixo. Nenhuma permissão de aplicativo.',
         'Se a empresa não deixa cada pessoa aprovar sozinha, um administrador clica em "Conceder consentimento do administrador".',
-        'Na Visão geral, copie o "ID do aplicativo (cliente)" e cole no campo abaixo. O ID do diretório (tenant) é opcional, em Ajustes › Administração › AZURE_TENANT_ID.',
+        'Na Visão geral, copie o "ID do aplicativo (cliente)" e cole no campo abaixo. O ID do diretório (tenant) é opcional, em Ajustes › Avançado › AZURE_TENANT_ID.',
       ],
       permissionsTitle: 'Permissões delegadas do Microsoft Graph',
       permissions: [
@@ -1650,16 +1668,16 @@ export const t = {
       'github-host-missing': ['Falta o endereço do GitHub da empresa.', 'Escreva o endereço como aparece no navegador, como https://empresa.ghe.com.'],
       'az-missing': [
         'Não encontrei o Azure CLI neste computador.',
-        'Instale o Azure CLI e clique em Conectar de novo. Se não puder instalar, use um token pessoal na aba Administração.',
+        'Instale o Azure CLI e clique em Conectar de novo. Se não puder instalar, use um token pessoal em Ajustes › Avançado.',
       ],
       'az-login-failed': ['O login da Microsoft não terminou.', 'Clique em Conectar de novo e termine o login na janela que abrir.'],
       'blocked-by-company': [
         'As regras da empresa bloquearam este acesso.',
-        'O cliente não permite entrar por este caminho neste computador. Tente um token pessoal na aba Administração, ou fale com a TI.',
+        'O cliente não permite entrar por este caminho neste computador. Tente um token pessoal em Ajustes › Avançado, ou fale com a TI.',
       ],
       'token-invalid': [
         'O token não foi aceito.',
-        'Ele pode ter vencido ou estar sem as permissões certas. Crie outro e troque na aba Administração.',
+        'Ele pode ter vencido ou estar sem as permissões certas. Crie outro e troque em Ajustes › Avançado.',
       ],
       'no-access': [
         'Sua conta não tem acesso a esta organização.',
@@ -1667,11 +1685,11 @@ export const t = {
       ],
       offline: [
         'Sem conexão (ou o proxy da empresa não deixou passar).',
-        'Confira a rede. Se a empresa usa um proxy que o Windows não conhece, ajuste na aba Administração.',
+        'Confira a rede. Se a empresa usa um proxy que o Windows não conhece, ajuste em Ajustes › Avançado.',
       ],
       'engine-download-failed': [
         'Não consegui baixar o motor do Copilot.',
-        'A rede pode estar bloqueando o registro do npm. Tente de novo, ou aponte um motor já instalado na aba Administração.',
+        'A rede pode estar bloqueando o registro do npm. Tente de novo, ou aponte um motor já instalado em Ajustes › Avançado.',
       ],
       'engine-blocked': [
         'O motor do Copilot não abriu neste computador.',
@@ -1679,7 +1697,7 @@ export const t = {
       ],
       'github-login-failed': [
         'O login no GitHub não terminou.',
-        'Clique em Conectar de novo. Se a empresa bloquear o código, use um token do GitHub na aba Administração.',
+        'Clique em Conectar de novo. Se a empresa bloquear o código, use um token do GitHub em Ajustes › Avançado.',
       ],
       'copilot-policy': [
         'A consultoria ainda não liberou o Copilot fora do editor.',
@@ -1696,7 +1714,7 @@ export const t = {
       'm365-consent': ['A TI ainda não aprovou este aplicativo.', 'Peça à TI a aprovação de administrador. A mensagem abaixo diz o que falta.'],
       'm365-app-unknown': [
         'A Microsoft não achou este aplicativo na empresa.',
-        'Confira o ID do aplicativo e o diretório (AZURE_TENANT_ID) na aba Administração. Se estiverem certos, mande a mensagem abaixo à TI.',
+        'Confira o ID do aplicativo e o diretório (AZURE_TENANT_ID) em Ajustes › Avançado. Se estiverem certos, mande a mensagem abaixo à TI.',
       ],
       'm365-blocked': [
         'As regras de acesso da empresa bloquearam o login.',
@@ -1945,7 +1963,7 @@ export const t = {
     firedAfter: (names: string[]) => `Dispararam depois da Subida: ${names.join(', ')}.`,
     errors: (count: number, group: string, more: boolean) => `${plural(count, '1 erro', `${count}${more ? '+' : ''} erros`)} em ${group}`,
     noErrors: 'Nenhum erro nos logs desde a Subida.',
-    noLogs: 'Nenhum grupo de logs para olhar. Diga quais em Ajustes › Administração (SAUDE_LOGS).',
+    noLogs: 'Nenhum grupo de logs para olhar. Diga quais em Ajustes › Avançado (SAUDE_LOGS).',
     problem: (said: string) => `A última conferida não deu: ${said}`,
     seeErrors: 'Ver os erros',
     reasonAlarm: (name: string) => `o alarme ${name} disparou`,
@@ -2016,9 +2034,13 @@ export const t = {
     pullRequest: (sha: string, subject: string, why: string) => `Provável causa, pelo Maestro: \`${sha.slice(0, 8)}\` ${subject}${why ? ` (${why})` : ''}.`,
   },
 
-  /** Ajustes › Administração: o que o app usa para se conectar, como um arquivo `.env`. */
+  /** Ajustes › Avançado: o que o app usa para se conectar, como um arquivo `.env`. */
   variables: {
-    tab: 'Administração',
+    tab: 'Avançado',
+    search: 'Procurar pelo nome ou pelo que faz',
+    found: (shown: number, total: number) => `${shown} de ${total} valores`,
+    total: (total: number) => `${total} valores`,
+    alsoAsked: 'Também em Geral, como pergunta:',
     generalTab: 'Geral',
     tabs: 'Partes dos ajustes',
     title: 'Variáveis',
@@ -2195,7 +2217,7 @@ export const t = {
     problem: {
       'not-allowed': 'A IA ainda não pode ler o código deste sistema. Libere em Conexões, no sistema.',
       'no-code': 'Nenhum repositório deste sistema está no seu computador. Clone e clique em "Procurar de novo" em Conexões.',
-      'over-limit': 'Chegou ao limite de créditos antes de terminar. Aumente o limite na aba Administração, se quiser.',
+      'over-limit': 'Chegou ao limite de créditos antes de terminar. Aumente o limite em Ajustes › Avançado, se quiser.',
       policy: 'A consultoria ainda não liberou o Copilot fora do editor.',
       'unreadable-answer': 'A resposta da IA veio de um jeito que não entendi. Tente de novo.',
       timeout: 'A IA demorou demais e foi interrompida.',
@@ -2436,7 +2458,7 @@ export const t = {
     problem: {
       'not-allowed': 'A IA ainda não pode ler o código deste sistema. Libere em Conexões, no sistema.',
       'no-code': 'Nenhum repositório deste sistema está no seu computador. Clone em Conexões › Pastas do computador.',
-      'over-limit': 'Chegou ao limite de créditos antes de terminar. Aumente o limite na aba Administração, se quiser.',
+      'over-limit': 'Chegou ao limite de créditos antes de terminar. Aumente o limite em Ajustes › Avançado, se quiser.',
       policy: 'A empresa ainda não liberou a IA fora do editor.',
       'unreadable-answer': 'A resposta da IA veio de um jeito que não entendi. Tente de novo.',
       timeout: 'A IA demorou demais e foi interrompida.',
@@ -3074,7 +3096,18 @@ export const t = {
       'O GitHub Copilot não está conectado: as tarefas são escritas com regras simples e o código não é lido. Conecte em Conexões.',
     automaticPaused: 'O GitHub Copilot precisa de atenção em Conexões. O que chegar espera até ele voltar.',
     automaticToday: (used: number, limit: number) => `Hoje: ${used} de ${limit} créditos`,
-    automaticLimit: 'Esse limite vale só para o que o app faz sozinho. Você muda em Administração (COPILOT_LIMITE_DIA).',
+    onThisPage: {
+      label: 'Nesta página',
+      automatic: 'Automático',
+      questions: 'Perguntas',
+      current: 'Tarefa atual',
+      brain: 'Cérebro',
+      localAi: 'IA local',
+      checkin: 'Check-in',
+      release: 'Subidas para produção',
+      app: 'Aparência e atalhos',
+    },
+    automaticLimit: 'Esse limite vale só para o que o app faz sozinho. Você muda logo abaixo, em "Quanto gastar com a IA".',
     automaticSends: 'O que vai para o GitHub Copilot',
     automaticSendsList: [
       'O texto das mensagens, com o nome de quem escreveu.',
@@ -3124,8 +3157,8 @@ export const t = {
     localAiMissing: 'Falta o arquivo.',
     localAiNeedsCopilot: 'Trabalha para o Cérebro, que precisa do GitHub Copilot conectado (em Conexões).',
     localAiReady: (name: string, size: string) => `Pronta: ${name}, ${size}.`,
-    localAiFromVariable: (name: string) => `Pronta: ${name}, indicado em Administração.`,
-    localAiBadVariable: (path: string) => `O arquivo indicado em Administração não é um modelo: ${path}`,
+    localAiFromVariable: (name: string) => `Pronta: ${name}, indicado em Ajustes › Avançado.`,
+    localAiBadVariable: (path: string) => `O arquivo indicado em Ajustes › Avançado não é um modelo: ${path}`,
     localAiNeeds: (memory: string) => `Trabalha com o computador parado há 5 minutos, na tomada, fora de reunião e com ${memory} de memória livre.`,
     localAiLastRound: (when: string, looked: number, changed: number) =>
       looked === 0

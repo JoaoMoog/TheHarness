@@ -13,7 +13,7 @@ import { AgentGuideDialog } from '@/components/agent-guide';
 import { CardStatusDialog } from '@/components/card-status';
 import { PasteVariablesDialog } from '@/screens/variables';
 import { TeachDialog } from '@/screens/brain';
-import { MyTasksDialog } from '@/screens/control';
+import { MyTasksDialog, RoomLayoutDialog } from '@/screens/control';
 
 /** Mostra a camada que estiver aberta, se houver. */
 export function Overlays(): ReactNode {
@@ -63,5 +63,7 @@ export function Overlays(): ReactNode {
       return <CardStatusDialog key={overlay.cardId} cardId={overlay.cardId} title={overlay.title} />;
     case 'my-tasks':
       return <MyTasksDialog />;
+    case 'room-layout':
+      return <RoomLayoutDialog />;
   }
 }

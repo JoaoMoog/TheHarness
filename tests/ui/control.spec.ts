@@ -8,7 +8,7 @@ test.describe('a Sala de controle', () => {
     page.on('pageerror', (error) => errors.push(String(error)));
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Sala de controle/ })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ })).toHaveAttribute('aria-current', 'page');
 
     const actions = page.getByRole('group', { name: 'Ações rápidas' });
     for (const name of ['Anotar pedido', 'Check-in', 'Rodar pipeline', 'Subir para homolog', 'Agendar Subida']) await expect(actions.getByRole('button', { name })).toBeVisible();
