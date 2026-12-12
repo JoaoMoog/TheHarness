@@ -22,6 +22,9 @@ import { flowActions } from './ai/flows';
 import { promotionActions } from './delivery/promotion';
 import { releaseActions } from './delivery/release';
 import { healthActions } from './delivery/health';
+import { incidentActions } from './delivery/incidents';
+import { dependencyActions } from './delivery/dependencies';
+import { estimateActions } from './tasks/estimates';
 import { boardActions } from './tasks/board';
 import { cardWritingActions } from './tasks/card-writing';
 import { cardActions } from './tasks/cards';
@@ -136,6 +139,8 @@ const KEPT = [
   'audit',
   'brainStudy',
   'dayLog',
+  'incidents',
+  'dependencies',
 ] as const satisfies ReadonlyArray<keyof Snapshot>;
 
 let idSequence = 0;
@@ -306,6 +311,19 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const release = releaseActions({ read: () => snapshot, write: update, context, services, refreshRun: promotion.refreshRun });
   // A saúde de produção depois de uma Subida: os alarmes e os logs da AWS, por uma janela.
   const health = healthActions({ read: () => snapshot, write: update, context, services });
+  // Erro em produção vira card: um alarme que dispara vira a tarefa de bug, o card e o fluxo do agente de bug.
+  const incidents = incidentActions({
+    read: () => snapshot,
+    write: update,
+    context,
+    services,
+    createCard: (taskId) => cards.createCard(taskId),
+    runBugFlow: (taskId) => flows.runAgentFlow(taskId, 'bug'),
+  });
+  // A estimativa pelo histórico: quanto tarefas parecidas que a pessoa já fez levaram.
+  const estimates = estimateActions({ read: () => snapshot, write: update, context, services });
+  // As bibliotecas velhas ou com falha conhecida de cada repositório, e o agente que as atualiza.
+  const dependencies = dependencyActions({ read: () => snapshot, write: update, context, services });
   // Os pull requests em que a pessoa é revisora: lidos a cada poucos minutos, e a IA resume os novos.
   const reviewRequests = reviewRequestActions({ read: () => snapshot, write: update, context, services });
   // "Explica pra mim": um commit, pull request ou falha explicado pela IA, num clique.
@@ -332,8 +350,12 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     // O trabalho em cada branch é contado só neste computador: não depende do Azure.
     await freshness.trackWork().catch(() => undefined);
     // A saúde de produção só precisa da AWS: segue olhando mesmo com o Azure fora.
+    // A estimativa (as tarefas feitas aqui contam) e as bibliotecas (o clone e a internet) também não precisam do Azure.
+    await estimates.tick().catch(() => undefined);
+    await dependencies.tick().catch(() => undefined);
     if (!azureConnected()) {
       await health.tick().catch(() => undefined);
+      await incidents.tick().catch(() => undefined);
       // Os agentes que só precisam deste computador (a branch em dia, por exemplo) seguem.
       void autopilot.tick();
       return;
@@ -345,6 +367,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     await promotion.tick().catch(() => undefined);
     await release.tick().catch(() => undefined);
     await health.tick().catch(() => undefined);
+    await incidents.tick().catch(() => undefined);
     await reviewRequests.refresh().catch(() => undefined);
     // O que as subidas marcaram nos cards (juntado em dev, em produção) vai para o Azure.
     await board.send();
@@ -354,8 +377,10 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     // Os agentes automáticos: não seguram a próxima conferida (um trabalho da IA pode levar minutos).
     void autopilot.tick();
   };
-  const promotionTimer = services.azure ? setInterval(() => void checkPromotions(), PROMOTIONS_EVERY_MS) : undefined;
-  const firstPromotionCheck = services.azure ? setTimeout(() => void checkPromotions(), 5_000) : undefined;
+  // Sem o Azure, ainda há o que olhar: a saúde e os alarmes de produção (AWS), a estimativa e as bibliotecas.
+  const watching = Boolean(services.azure || services.health || services.dependencies);
+  const promotionTimer = watching ? setInterval(() => void checkPromotions(), PROMOTIONS_EVERY_MS) : undefined;
+  const firstPromotionCheck = watching ? setTimeout(() => void checkPromotions(), 5_000) : undefined;
   // A lista de modelos da IA conectada, quando ainda não há uma ou ela tem mais de um dia: cada agente escolhe o dele por ela.
   const firstModels = setTimeout(() => {
     for (const id of ['copilot', 'bedrock'] as const) {
@@ -555,6 +580,11 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     bringBackDrift: drift.bringBackDrift,
     stopAgentWork: agents.stopAgentWork,
     runAgentFlow: flows.runAgentFlow,
+    makeIncidentCard: incidents.makeIncidentCard,
+    ignoreIncident: incidents.ignoreIncident,
+    estimateTask: estimates.estimateTask,
+    checkDependencies: dependencies.checkDependencies,
+    updateDependencies: dependencies.updateDependencies,
     stopAgentFlow: flows.stopAgentFlow,
     continueAgentFlow: flows.continueAgentFlow,
     studyBrain: study.studyAgain,
@@ -575,6 +605,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       promotion.dispose();
       release.dispose();
       health.dispose();
+      incidents.dispose();
+      dependencies.dispose();
       reviewRequests.dispose();
       explanations.dispose();
       news.dispose();

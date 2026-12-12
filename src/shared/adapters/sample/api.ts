@@ -41,6 +41,10 @@ import { buildSampleSnapshot, cardOf } from './snapshot';
 import { t } from '../../presentation/textos';
 import { dayAndTime } from '../../presentation/format/dates';
 import { studyActions } from '../../application/brain/study';
+import { incidentActions } from '../../application/delivery/incidents';
+import { dependencyActions } from '../../application/delivery/dependencies';
+import { estimateActions } from '../../application/tasks/estimates';
+import { sampleDependencies, sampleIncidents } from './production';
 
 /** O exemplo pode fazer tudo: o que ele mostra só depende do que está conectado nele. */
 const EVERYTHING = new Proxy({} as Record<FeatureId, boolean>, { get: () => true });
@@ -155,7 +159,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   // O Cérebro lendo os projetos: o exemplo começa com todos já lidos; "Ler de novo" lê como no app.
   const study = studyActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // Conhecida desde o começo: nada muda o retrato até alguma coisa acontecer.
-  snapshot = { ...snapshot, localAi: PRETEND_LOCAL_AI };
+  // Os alarmes de produção e as bibliotecas de cada repositório também: o exemplo abre com eles já vistos.
+  snapshot = { ...snapshot, localAi: PRETEND_LOCAL_AI, incidents: sampleIncidents(now()), dependencies: sampleDependencies(now(), snapshot.repositories) };
 
   // O card de mentira recebe as mesmas escritas que um de verdade: o estado, as horas e o "onde parei".
   const board = boardActions({ read: () => snapshot, write: (next) => update(next), context, services, kept: async () => undefined });
@@ -194,6 +199,19 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const release = releaseActions({ read: () => snapshot, write: (next) => update(next), context, services, refreshRun });
   // Os agentes automáticos: os botões deles ("Usar a resolução da IA", "Responder no card") rodam o código do app.
   const autopilot = autopilotActions({ read: () => snapshot, write: (next) => update(next), context, services, agents, drift, freshness, sendToCards });
+  // Erro em produção vira card, a estimativa pelo histórico e o agente de dependências: o mesmo código do app.
+  const incidents = incidentActions({
+    read: () => snapshot,
+    write: (next) => update(next),
+    context,
+    services,
+    createCard: (taskId) => cards.createCard(taskId),
+    runBugFlow: (taskId) => flows.runAgentFlow(taskId, 'bug'),
+  });
+  const estimates = estimateActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const dependencies = dependencyActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  // A estimativa das tarefas do exemplo, pelas regras, logo que ele abre (a IA de mentira não entra sozinha).
+  void estimates.tick({ ai: false }).catch(() => undefined);
   let pumping = false;
   /** Confere as Subidas em andamento até todas pararem num lugar (no ar, falha, conflito ou agendada). */
   async function pumpReleases(): Promise<void> {
@@ -308,6 +326,11 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     removeLocalAi: localAi.removeLocalAi,
     testLocalAi: localAi.testLocalAi,
     studyBrain: study.studyAgain,
+    makeIncidentCard: incidents.makeIncidentCard,
+    ignoreIncident: incidents.ignoreIncident,
+    estimateTask: estimates.estimateTask,
+    checkDependencies: dependencies.checkDependencies,
+    updateDependencies: dependencies.updateDependencies,
     ...voice,
     // Numa Conversa, o protótipo "ouve" uma resposta provável para a pergunta da tela.
     async transcribe(samples) {

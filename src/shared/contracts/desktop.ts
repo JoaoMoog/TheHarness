@@ -121,6 +121,11 @@ const LISTED_METHODS = [
   'previewCard',
   'createCard',
   'linkCard',
+  'makeIncidentCard',
+  'ignoreIncident',
+  'estimateTask',
+  'checkDependencies',
+  'updateDependencies',
 ] as const satisfies readonly DataMethod[];
 
 export const DATA_METHODS: readonly DataMethod[] = LISTED_METHODS;

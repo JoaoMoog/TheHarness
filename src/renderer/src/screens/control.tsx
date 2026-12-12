@@ -63,6 +63,7 @@ import { useCollapsed } from '@/lib/collapsed';
 import type { Collapsed } from '@/lib/collapsed';
 import { NoticeBanner, TeamPanel } from '@/components/team';
 import { hrefFor, navigate } from '@/lib/router';
+import { ProductionIncidents } from '@/components/production-incidents';
 import { t } from '@/textos';
 
 /**
@@ -1605,6 +1606,9 @@ export function ControlRoomScreen(): ReactNode {
           <CheckIn />
         </div>
         <div className="grid min-w-0 items-start gap-4 2xl:grid-cols-2">
+          <div className="empty:hidden 2xl:col-span-2">
+            <ProductionIncidents />
+          </div>
           <div className="2xl:col-span-2">
             <TimelineView />
           </div>

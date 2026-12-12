@@ -360,3 +360,122 @@ export interface PipelineFailure {
   credits?: number;
   model?: string;
 }
+
+/* ------------------------------------------------- erro em produção vira card */
+
+/** O que aconteceu com um erro em produção: esperando a pessoa, virando card, no agente de bug, deixado de lado. */
+export type IncidentStatus =
+  /** Visto, esperando a pessoa decidir (PRODUCAO_ERRO_CARD em "propor"). */
+  | 'new'
+  /** A tarefa foi criada; o card e o agente de bug estão a caminho. */
+  | 'working'
+  /** A tarefa, o card e o fluxo de bug começaram. */
+  | 'started'
+  /** A pessoa deixou de lado ("Não é nada"). */
+  | 'ignored'
+  /** Não deu para criar a tarefa ou o card: `problem` diz por quê. */
+  | 'failed';
+
+/**
+ * Um alarme do CloudWatch que disparou em produção, fora ou dentro da janela
+ * de uma Subida: vira a tarefa (e o card) de bug, com os erros dos logs e a
+ * provável causa, e o agente de bug começa por ela.
+ */
+export interface ProductionIncident {
+  id: string;
+  /** O nome do alarme. */
+  alarm: string;
+  /** O motivo, nas palavras do CloudWatch. */
+  reason?: string;
+  /** Desde quando o alarme está em alarme: com o nome, é o que torna um disparo único. */
+  since: string;
+  /** Quando o app viu. */
+  detectedAt: string;
+  /** Os erros nos logs de produção perto do disparo. */
+  logs: HealthLogErrors[];
+  /** A Subida que provavelmente causou, e o commit dela mais suspeito. */
+  cause?: IncidentCause;
+  /** O sistema do card: o da Subida suspeita, ou o que o nome do alarme diz. */
+  systemId?: string;
+  status: IncidentStatus;
+  taskId?: string;
+  /** O alarme voltou ao normal sozinho. */
+  clearedAt?: string;
+  problem?: string;
+}
+
+/** A provável causa de um erro em produção: a Subida mais recente antes dele e o commit mais suspeito. */
+export interface IncidentCause {
+  releaseId: string;
+  release: string;
+  /** Quando ela ficou no ar. */
+  liveAt: string;
+  suspect?: { repository: string; sha: string; subject: string; taskId?: string };
+  confidence?: ReleaseDiagnosis['confidence'];
+}
+
+/* ------------------------------------------- dependências velhas ou com falha */
+
+/** De onde vem a biblioteca: npm (Node), NuGet (.NET), PyPI (Python) ou Go. */
+export type DependencyEcosystem = 'npm' | 'nuget' | 'pypi' | 'go';
+
+/** Quão grave é uma falha conhecida, como a base de falhas (OSV) diz. */
+export type VulnerabilitySeverity = 'critical' | 'high' | 'medium' | 'low' | 'unknown';
+
+/** Uma falha de segurança conhecida numa versão de uma biblioteca. */
+export interface Vulnerability {
+  /** "GHSA-xxxx" ou "CVE-2026-1234". */
+  id: string;
+  summary?: string;
+  severity: VulnerabilitySeverity;
+  /** A primeira versão sem a falha, quando se sabe. */
+  fixedIn?: string;
+  url?: string;
+}
+
+/** Uma biblioteca que um repositório usa, a versão dele e a mais nova. */
+export interface Dependency {
+  name: string;
+  ecosystem: DependencyEcosystem;
+  /** O arquivo que a declara, relativo ao repositório ("package.json", "src/Api/Api.csproj"). */
+  manifest: string;
+  current: string;
+  latest?: string;
+  /** O quanto está atrás da mais nova. */
+  behind?: 'major' | 'minor' | 'patch';
+  vulnerabilities: Vulnerability[];
+  /** Só para desenvolver e testar (devDependencies). */
+  dev?: boolean;
+}
+
+/** O que o agente de dependências mudou num repositório: uma branch, um commit por biblioteca que passou nos testes, e o pull request. */
+export interface DependencyUpdate {
+  runId: string;
+  status: 'running' | 'done' | 'failed';
+  startedAt: string;
+  finishedAt?: string;
+  /** O que está fazendo agora ("Testando axios 1.8.2"). */
+  progress?: string;
+  branch?: string;
+  /** O comando de teste que decidiu. */
+  testCommand?: string;
+  /** As que passaram nos testes e foram para o pull request. */
+  applied: Array<{ name: string; from: string; to: string }>;
+  /** As que quebraram os testes (ou a instalação) e ficaram de fora, com o fim da saída. */
+  leftOut: Array<{ name: string; from: string; to: string; why: string }>;
+  pullRequest?: { id: number; url: string };
+  problem?: string;
+}
+
+/** As dependências de um repositório, conferidas de tempos em tempos. */
+export interface DependencyReport {
+  repositoryId: string;
+  repository: string;
+  status: 'checking' | 'done' | 'failed' | 'not-cloned';
+  checkedAt?: string;
+  items: Dependency[];
+  /** Os arquivos lidos (package.json, .csproj, requirements.txt, go.mod). */
+  manifests?: string[];
+  problem?: string;
+  update?: DependencyUpdate;
+}

@@ -2,6 +2,9 @@ import type { Snapshot } from '../contracts/api';
 import { weekMinute } from '../domain/delivery/freeze';
 import { readDayLog, readDayLogSettings } from '../domain/checkin/day-log';
 import type {
+  DependencyReport,
+  HealthLogErrors,
+  ProductionIncident,
   AuditEntry,
   DayLog,
   FreezePeriod,
@@ -52,6 +55,7 @@ import type {
   TaskStage,
 } from '../domain/model';
 import { AUDIT_KEEP, recoverAudit } from '../domain/delivery/audit';
+import { keepIncidents } from '../domain/delivery/incident';
 import { KIND_OF_SECTION, TRUST_OF_SOURCE } from '../domain/brain/brain';
 import { featuresOf } from '../domain/connections/features';
 import { variableDef, variablesOf } from '../domain/connections/variables';
@@ -124,6 +128,10 @@ export interface PersistedState {
   brainStudy?: RepoStudy[];
   /** O registro do dia: quando o lembrete apareceu e quando o dia foi registrado. */
   dayLog?: DayLog;
+  /** Os alarmes de produção que viraram (ou podem virar) card de bug. */
+  incidents?: ProductionIncident[];
+  /** As bibliotecas de cada repositório, da última conferida. */
+  dependencies?: DependencyReport[];
   /** A tarefa de que a pessoa se afastou. */
   /**
    * Chaves que uma versão mais nova do app escreveu e que esta não conhece. Elas
@@ -691,8 +699,17 @@ function task(entry: unknown): Task[] {
       autopilot: isRecord(known.autopilot) ? known.autopilot : undefined,
       prReplies: prReplies(entry['prReplies']),
       cardMessages: isRecord(known.cardMessages) && Array.isArray(known.cardMessages.items) ? known.cardMessages : undefined,
+      estimate: estimate(entry['estimate']),
     } satisfies Task),
   ];
+}
+
+/** A estimativa pelo histórico: uma que ficou "comparando" quando o app fechou é feita de novo. */
+function estimate(value: unknown): Task['estimate'] {
+  if (!isRecord(value) || typeof value['at'] !== 'string' || !Array.isArray(value['similar'])) return undefined;
+  const known = value as unknown as NonNullable<Task['estimate']>;
+  if (known.status === 'running') return undefined;
+  return { ...known, similar: known.similar.filter((each) => isRecord(each) && typeof each.title === 'string' && typeof each.hours === 'number') };
 }
 
 /** A resposta à revisão: uma que ficou "rodando" foi interrompida quando o app fechou, e o que já foi tratado fica. */
@@ -947,6 +964,8 @@ const KNOWN_KEYS = new Set([
   'audit',
   'brainStudy',
   'dayLog',
+  'incidents',
+  'dependencies',
   // Da 0.7.0 à 0.8.0 ficava guardada uma tarefa que a pessoa pausou; não existe mais pausa: ela é lida e deixada de fora.
   'paused',
 ]);
@@ -1001,6 +1020,8 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     ...present('audit', Array.isArray(raw['audit']) ? list(raw['audit']).flatMap(auditEntry) : undefined),
     ...present('brainStudy', nonEmpty(list(raw['brainStudy']).flatMap(repoStudy))),
     ...present('dayLog', readDayLog(raw['dayLog'])),
+    ...present('incidents', nonEmpty(list(raw['incidents']).flatMap(incident))),
+    ...present('dependencies', nonEmpty(list(raw['dependencies']).flatMap(dependencyReport))),
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
 }
@@ -1163,6 +1184,8 @@ export function toSnapshot(
     ...present('focus', state.focus),
     ...present('briefing', state.briefing),
     ...present('dayLog', state.dayLog),
+    ...present('incidents', state.incidents),
+    ...present('dependencies', state.dependencies),
   };
 }
 
@@ -1214,5 +1237,45 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     audit: (snapshot.audit ?? []).slice(0, AUDIT_KEEP),
     ...present('brainStudy', nonEmpty((snapshot.brainStudy ?? []).map((study) => (study.state === 'reading' ? { ...study, state: study.head ? ('done' as const) : ('failed' as const) } : study)))),
     ...present('dayLog', snapshot.dayLog),
+    ...present('incidents', nonEmpty(keepIncidents(snapshot.incidents ?? []))),
+    ...present('dependencies', nonEmpty((snapshot.dependencies ?? []).map(dependencyKept))),
   };
+}
+
+const INCIDENT_STATES = new Set(['new', 'working', 'started', 'ignored', 'failed']);
+
+/** Um erro em produção como foi gravado. Um que estava "criando o card" quando o app fechou volta a esperar a pessoa. */
+function incident(value: unknown): ProductionIncident[] {
+  if (!isRecord(value) || typeof value['id'] !== 'string' || typeof value['alarm'] !== 'string' || typeof value['since'] !== 'string') return [];
+  const known = value as unknown as ProductionIncident;
+  const status = typeof value['status'] === 'string' && INCIDENT_STATES.has(value['status']) ? known.status : 'new';
+  return [
+    compact<ProductionIncident>({
+      id: value['id'],
+      alarm: value['alarm'],
+      reason: optionalText(value['reason']),
+      since: value['since'],
+      detectedAt: text(value['detectedAt'], value['since']),
+      logs: list(value['logs']).filter((entry): entry is HealthLogErrors => isRecord(entry) && typeof entry['group'] === 'string' && Array.isArray(entry['samples'])),
+      cause: isRecord(known.cause) && typeof known.cause.releaseId === 'string' ? known.cause : undefined,
+      systemId: optionalText(value['systemId']),
+      status: status === 'working' ? (known.taskId ? 'started' : 'new') : status,
+      taskId: optionalText(value['taskId']),
+      clearedAt: optionalText(value['clearedAt']),
+      problem: optionalText(value['problem']),
+    }),
+  ];
+}
+
+/** As bibliotecas de um repositório, como foram gravadas. Uma conferida ou atualização interrompida fica dita como tal. */
+function dependencyReport(value: unknown): DependencyReport[] {
+  if (!isRecord(value) || typeof value['repositoryId'] !== 'string' || typeof value['repository'] !== 'string' || !Array.isArray(value['items'])) return [];
+  const known = value as unknown as DependencyReport;
+  return [dependencyKept({ ...known, items: known.items.filter((item) => isRecord(item) && typeof item.name === 'string' && typeof item.current === 'string') })];
+}
+
+function dependencyKept(report: DependencyReport): DependencyReport {
+  const status = report.status === 'checking' ? (report.checkedAt ? 'done' : 'failed') : report.status;
+  const update = report.update?.status === 'running' ? { ...report.update, status: 'failed' as const, progress: undefined, problem: report.update.problem ?? 'interrupted' } : report.update;
+  return compact({ ...report, status, update });
 }

@@ -13,6 +13,7 @@ import type { EnvironmentId } from '@shared/domain/model';
 import { driftPairs, mergeDrift } from '@shared/domain/delivery/drift';
 import { branchOf, gitDirOf, originOf } from '@shared/domain/delivery/git-files';
 import { parseNumstatLog } from '@shared/domain/delivery/diagnosis';
+import { bumpManifest } from '@shared/domain/delivery/dependencies';
 import { trimDiff } from '@shared/domain/review/pr-review';
 import { countBugFixes, parseNumstat } from '@shared/domain/delivery/risk';
 import { codeFolders, nodeCommands, nodeRunner, pipelineFiles, readmeSummary, stacksOf, usualCommands } from '@shared/domain/brain/repo-facts';
@@ -687,6 +688,89 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       const remote = (await has(`refs/remotes/origin/${branch}`)) ? `origin/${branch}` : baseRef;
       const ahead = Number((await inRepo(['rev-list', '--count', `${remote}..${branch}`])).stdout.trim()) || 0;
       return { changedFiles: new Set([...committed, ...dirty]).size, unsent: dirty.length + ahead };
+    },
+
+    async updateDependencies({ path, base, branch, bumps, testCommand, progress, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (cwd: string, args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd, signal, config, timeoutMs: 10 * 60_000 });
+      const fetched = await inRepo(path, ['fetch', '--quiet', 'origin', `+refs/heads/${base}:refs/remotes/origin/${base}`], await remoteConfig(signal));
+      if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+      const folder = join(options.worktrees ?? join(home, '.maestro', 'worktrees'), `${basename(path)}-${branch.replace(/[^\w.-]+/g, '-')}`);
+      // Sempre do zero, a partir da base como está no servidor agora.
+      if (await stat(folder).then(() => true, () => false)) await inRepo(path, ['worktree', 'remove', '--force', folder]);
+      await inRepo(path, ['worktree', 'prune']);
+      await mkdir(join(folder, '..'), { recursive: true });
+      const added = await inRepo(path, ['worktree', 'add', '--quiet', '--no-track', '-B', branch, folder, `origin/${base}`]);
+      if (added.code !== 0) throw new FixError('unexpected', added.stderr.trim().slice(0, 300));
+      const named = (await inRepo(folder, ['config', 'user.email'])).stdout.trim();
+      const identity: Record<string, string> = named ? {} : { 'user.name': 'Maestro', 'user.email': 'maestro@localhost' };
+      const timeoutMs = options.testTimeoutMs ?? 10 * 60_000;
+      const tail = (output: string): string => output.split(/\r?\n/).filter((line) => line.trim()).slice(-4).join(' | ').slice(0, 400);
+      const dirOf = (manifest: string): string => join(folder, ...manifest.split('/').slice(0, -1));
+      const hasLock = async (dir: string): Promise<boolean> => stat(join(dir, 'package-lock.json')).then(() => true, () => false);
+      /** As bibliotecas do Node instaladas na pasta, como o lock diz: sem elas, os testes nem rodam. */
+      const npmReady = async (dir: string): Promise<{ ok: boolean; output: string }> => {
+        const ran = await runShell((await hasLock(dir)) ? 'npm ci --no-audit --no-fund' : 'npm install --no-audit --no-fund', dir, signal, timeoutMs);
+        return { ok: ran.code === 0 && !ran.timedOut, output: ran.output };
+      };
+      const npmDirs = [...new Set(bumps.filter((bump) => bump.ecosystem === 'npm').map((bump) => dirOf(bump.manifest)))];
+      const rootHasNode = await stat(join(folder, 'package.json')).then(() => true, () => false);
+      if (rootHasNode && !npmDirs.includes(folder)) npmDirs.unshift(folder);
+
+      const command = testCommand?.trim() || (await testCommandIn(folder, platform));
+      if (!command) return { problem: 'no-tests' as const, applied: [], leftOut: [], pushed: false };
+      progress('Rodando os testes antes de mudar…');
+      for (const dir of npmDirs) await npmReady(dir);
+      const before = await runShell(command, folder, signal, timeoutMs);
+      if (before.code !== 0 || before.timedOut) return { problem: 'tests-fail-before' as const, applied: [], leftOut: [], testCommand: command, pushed: false };
+
+      const applied: typeof bumps = [];
+      const leftOut: Array<(typeof bumps)[number] & { why: string }> = [];
+      for (const bump of bumps) {
+        if (signal?.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+        progress(`Testando ${bump.name} ${bump.to}…`);
+        const dir = dirOf(bump.manifest);
+        let why: string | undefined;
+        if (bump.ecosystem === 'go') {
+          const got = await runShell(`go get ${bump.name}@${bump.to}`, dir, signal, timeoutMs);
+          if (got.code !== 0) why = tail(got.output);
+        } else {
+          const file = join(folder, ...bump.manifest.split('/'));
+          const text = await readFile(file, 'utf8');
+          const next = bumpManifest(text, bump.ecosystem, bump.name, bump.to);
+          if (next === text) why = 'a versão não foi achada no arquivo';
+          else await writeFile(file, next, 'utf8');
+          if (!why && bump.ecosystem === 'npm') {
+            const installed = await runShell('npm install --no-audit --no-fund', dir, signal, timeoutMs);
+            if (installed.code !== 0 || installed.timedOut) why = `npm install: ${tail(installed.output)}`;
+          }
+        }
+        if (!why) {
+          const ran = await runShell(command, folder, signal, timeoutMs);
+          if (ran.code !== 0 || ran.timedOut) why = ran.timedOut ? `${command}: passou do tempo` : `${command}: ${tail(ran.output)}`;
+        }
+        if (why) {
+          // Volta ao último commit bom, e as bibliotecas instaladas com ele.
+          await inRepo(folder, ['reset', '--hard', '--quiet', 'HEAD']);
+          if (bump.ecosystem === 'npm') await npmReady(dir);
+          leftOut.push({ ...bump, why });
+          continue;
+        }
+        await inRepo(folder, ['add', '-A']);
+        const committed = await inRepo(folder, ['commit', '--quiet', '--no-verify', '-m', `Atualiza ${bump.name} de ${bump.from} para ${bump.to}`], identity);
+        if (committed.code !== 0) {
+          await inRepo(folder, ['reset', '--hard', '--quiet', 'HEAD']);
+          leftOut.push({ ...bump, why: committed.stderr.trim().slice(0, 300) || 'nada mudou' });
+          continue;
+        }
+        applied.push(bump);
+      }
+      if (applied.length === 0) return { applied, leftOut, testCommand: command, pushed: false };
+      progress('Enviando a branch…');
+      const pushed = await inRepo(folder, ['push', '--quiet', '-u', 'origin', `HEAD:refs/heads/${branch}`], await remoteConfig(signal));
+      if (pushed.code !== 0) throw fixProblem(pushed.stderr, 'push-failed');
+      return { applied, leftOut, testCommand: command, pushed: true };
     },
 
     async runTests({ path, branch, command, signal }) {

@@ -37,6 +37,8 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'AZURE_DEVOPS_CLIENT_ID', group: 'azure', kind: 'guid', secret: false, example: '872cd9fa-d31f-45e0-9eab-6e460a02d1f1' },
   { name: 'AZURE_DEVOPS_PAT', group: 'azure', kind: 'secret', secret: true },
   { name: 'PASTA_REPOSITORIOS', group: 'repos', kind: 'folder', secret: false, example: 'C:\\src' },
+  // Como rodar os testes de um repositório, quando o app não descobre sozinho (a revisão e o agente de dependências usam).
+  { name: 'TESTES_COMANDO', group: 'repos', kind: 'text', secret: false, example: 'npm test' },
   // Qual IA o app usa quando as duas estão conectadas; "auto" fica com a que estiver conectada, o Copilot primeiro.
   { name: 'IA_PROVEDOR', group: 'ai', kind: 'choice', secret: false, fallback: 'auto', options: ['auto', 'copilot', 'bedrock'] },
   // A revisão da IA do pull request de uma subida: "bloquear" segura um problema sério, "avisar" só comenta.
@@ -76,6 +78,8 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'SAUDE_FILTRO_ERRO', group: 'aws', kind: 'text', secret: false, fallback: '?ERROR ?Error ?Exception' },
   { name: 'SAUDE_LIMITE_ERROS', group: 'aws', kind: 'number', secret: false, fallback: '20', min: 1 },
   { name: 'SAUDE_REGIAO', group: 'aws', kind: 'region', secret: false, example: 'sa-east-1' },
+  // Um alarme de produção que dispara: "propor" mostra na Sala e espera o clique; "fazer" cria o card de bug e chama o agente sozinho.
+  { name: 'PRODUCAO_ERRO_CARD', group: 'aws', kind: 'choice', secret: false, fallback: 'propor', options: ['desligado', 'propor', 'fazer'] },
   // O app que a TI da empresa registrou para o Maestro ler o calendário. O diretório é o de AZURE_TENANT_ID.
   { name: 'M365_CLIENT_ID', group: 'microsoft', kind: 'guid', secret: false, example: '00000000-0000-0000-0000-000000000000' },
   // Um pedido que chega pelo Teams: "fazer" cria o card no board sozinho, com o tipo que a IA escolheu; "propor" deixa em "Para aprovar".

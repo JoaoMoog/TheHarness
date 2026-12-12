@@ -1,4 +1,4 @@
-import type { AzureProject, CardAncestor, CardCategory, ReviewRequest } from '@shared/domain/model';
+import type { AzureProject, CardAncestor, CardCategory, FinishedWork, ReviewRequest } from '@shared/domain/model';
 import { CardChangedError, CardRefusedError, ConnectError, VoteRefusedError, isAbort } from '@shared/application/ports';
 import { voteOf } from '@shared/domain/review/review-requests';
 import type { AzureCard, AzureDiscovery, AzurePipeline, AzureRepository, AzureService, AzureSignIn, CardNow, CardState, CardTarget, CardTypeInfo, StepReporter } from '@shared/application/ports';
@@ -120,6 +120,25 @@ const ANCESTOR_FIELDS = ['System.Id', 'System.TeamProject', 'System.WorkItemType
 /** Os cards da pessoa num projeto, mudados nos últimos 90 dias: os mais recentes primeiro. */
 const MY_CARDS =
   'SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.AssignedTo] = @Me AND [System.ChangedDate] >= @Today - 90 ORDER BY [System.ChangedDate] DESC';
+
+/** Os cards da pessoa fechados no último ano num projeto: o histórico da estimativa. */
+const FINISHED_CARDS =
+  'SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.AssignedTo] = @Me AND [Microsoft.VSTS.Common.ClosedDate] >= @Today - 365 ORDER BY [Microsoft.VSTS.Common.ClosedDate] DESC';
+
+/** O que a estimativa lê de cada card fechado: quando começou, quando fechou e as horas lançadas. */
+const FINISHED_FIELDS = [
+  'System.Id',
+  'System.TeamProject',
+  'System.WorkItemType',
+  'System.Title',
+  'System.CreatedDate',
+  'Microsoft.VSTS.Common.ActivatedDate',
+  'Microsoft.VSTS.Common.ClosedDate',
+  'Microsoft.VSTS.Scheduling.CompletedWork',
+];
+
+/** No máximo isto de cards fechados por leitura: o bastante para achar parecidas, sem pesar no Azure. */
+const FINISHED_MAX = 400;
 
 /** O tipo de ligação do Azure que vai do pai para o filho. */
 const HIERARCHY_FORWARD = 'System.LinkTypes.Hierarchy-Forward';
@@ -695,6 +714,50 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
         `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.CreatedBy] = @Me AND [System.CreatedDate] >= @Today - 1 AND [System.Title] = '${quoted}' ORDER BY [System.CreatedDate] DESC`,
         authorization,
       );
+    },
+
+    async finishedCards(org, projects, signal) {
+      const at = base(org);
+      const authorization = await auth(signal);
+      const ids: number[] = [];
+      for (const project of projects) {
+        try {
+          for (const id of await idsOf(at, project, FINISHED_CARDS, authorization, signal)) if (!ids.includes(id)) ids.push(id);
+        } catch (error) {
+          // Um processo sem a data de fechamento (ou um projeto sem acesso) não impede os outros.
+          if (signal?.aborted) throw error;
+        }
+      }
+      const found: FinishedWork[] = [];
+      const wanted = ids.slice(0, FINISHED_MAX);
+      for (let start = 0; start < wanted.length; start += CARDS_PER_READ) {
+        const batch = wanted.slice(start, start + CARDS_PER_READ);
+        const { data } = await http.json<{ value?: Array<WorkItemEntry | null> }>(
+          `${at}/_apis/wit/workitems?ids=${batch.join(',')}&fields=${FINISHED_FIELDS.join(',')}&errorPolicy=omit&${API}`,
+          { auth: authorization, signal },
+        );
+        for (const entry of data.value ?? []) {
+          const fields = entry?.fields;
+          if (!entry || !fields) continue;
+          const finishedAt = text(fields['Microsoft.VSTS.Common.ClosedDate']);
+          const startedAt = text(fields['Microsoft.VSTS.Common.ActivatedDate']) || text(fields['System.CreatedDate']);
+          if (!finishedAt || !startedAt) continue;
+          const project = text(fields['System.TeamProject']);
+          const completed = Number(fields['Microsoft.VSTS.Scheduling.CompletedWork']);
+          found.push({
+            id: `c-${entry.id}`,
+            cardId: entry.id,
+            title: text(fields['System.Title']).trim() || `Card ${entry.id}`,
+            type: text(fields['System.WorkItemType']),
+            project,
+            startedAt,
+            finishedAt,
+            ...(Number.isFinite(completed) && completed > 0 ? { completedWork: completed } : {}),
+            url: `${at}/${encodeURIComponent(project)}/_workitems/edit/${entry.id}`,
+          });
+        }
+      }
+      return found;
     },
 
     async statesOf(org, project, type) {

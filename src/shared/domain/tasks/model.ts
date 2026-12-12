@@ -245,6 +245,63 @@ export interface Task {
   prReplies?: PrReplies;
   /** Os comentários de outras pessoas no card, lidos pela IA. */
   cardMessages?: CardMessages;
+  /** "Parecidas levaram 1 a 2 dias": quanto tarefas parecidas que a pessoa já fez levaram (`domain/tasks/estimate`). */
+  estimate?: TaskEstimate;
+}
+
+/* ------------------------------------------------ a estimativa pelo histórico */
+
+/** Uma tarefa já terminada, do jeito que a estimativa compara: um card fechado no Azure, ou uma tarefa feita só aqui. */
+export interface FinishedWork {
+  /** "c-4521" para um card, ou o id da tarefa. */
+  id: string;
+  cardId?: number;
+  title: string;
+  /** O tipo do card ("Bug", "User Story"...). */
+  type?: string;
+  /** O projeto do Azure, para comparar com o do sistema. */
+  project?: string;
+  systemId?: string;
+  startedAt: string;
+  finishedAt: string;
+  /** As horas lançadas no card (Completed Work), quando há. */
+  completedWork?: number;
+  url?: string;
+}
+
+/** Uma tarefa parecida e quanto ela levou, em horas de trabalho. */
+export interface SimilarWork {
+  id: string;
+  cardId?: number;
+  title: string;
+  type?: string;
+  url?: string;
+  /** Horas de trabalho: as lançadas no card ou, sem elas, os dias úteis entre começar e terminar. */
+  hours: number;
+  basis: 'completed-work' | 'calendar';
+  finishedAt: string;
+}
+
+/**
+ * Quanto tarefas parecidas levaram: o mais rápido e o mais demorado do meio
+ * delas, em horas de trabalho (8 por dia útil). Sem nada parecido, `none`.
+ */
+export interface TaskEstimate {
+  at: string;
+  status: 'done' | 'running' | 'failed';
+  low?: number;
+  high?: number;
+  similar: SimilarWork[];
+  /** O que a IA disse em uma frase: por que essas são parecidas e o que pode fazer demorar mais. */
+  note?: string;
+  /** `history`: só pelo histórico (palavras do título, tipo, sistema); `ai`: a IA escolheu as parecidas. */
+  by: 'history' | 'ai';
+  /** Quantas tarefas terminadas havia para comparar. */
+  compared: number;
+  none?: true;
+  credits?: number;
+  model?: string;
+  problem?: string;
 }
 
 /* ------------------------------------------------ os agentes automáticos */

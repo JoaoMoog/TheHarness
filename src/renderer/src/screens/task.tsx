@@ -23,6 +23,7 @@ import { TaskAgentsPanel } from '@/components/task-agents';
 import { TaskFlowPanel } from '@/components/agent-flow';
 import { PrReviewPanel } from '@/components/pr-review';
 import { TaskCostPanel } from '@/components/task-cost';
+import { EstimatePill, TaskEstimatePanel } from '@/components/task-estimate';
 import { TaskFields } from '@/components/task-fields';
 import {
   Avatar,
@@ -843,6 +844,7 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
             {task.priority === 1 && task.stage !== 'done' ? <UrgentMark /> : null}
             {task.dueOn && task.stage !== 'done' ? <DuePill dueOn={task.dueOn} now={now} /> : null}
             <TaskKind cardType={task.cardId === undefined ? task.cardType : undefined} effort={task.effort} />
+            <EstimatePill task={task} />
             {task.origin?.request.chat ? (
               <span className="text-sm text-muted-foreground">
                 <FromTeams chat={task.origin.request.chat} />
@@ -880,6 +882,7 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
         <div className="flex min-w-0 flex-col gap-6">
           {/* Um card vai para o quadro de um sistema: o sistema vem primeiro. */}
           {features.cardsCreate && task.cardId === undefined && task.stage !== 'done' && task.systemId ? <CardBlock task={task} /> : null}
+          <TaskEstimatePanel task={task} />
           {features.review ? <Review task={task} /> : null}
           {features.prevalidate || task.aiSpend ? <TaskCostPanel task={task} /> : null}
           <History task={task} />

@@ -485,4 +485,23 @@ export interface MaestroApi {
   createCard(taskId: string): Promise<void>;
   /** "Ligar a um card": uma tarefa feita antes de o card existir passa a seguir esse card. */
   linkCard(taskId: string, cardId: number): Promise<void>;
+
+  /* Erro em produção vira card. */
+
+  /** "Criar card e chamar o agente": o alarme vira a tarefa de bug, o card no board e o fluxo do agente de bug. */
+  makeIncidentCard(incidentId: string): Promise<void>;
+  /** "Não é nada": o alarme fica de lado. */
+  ignoreIncident(incidentId: string): Promise<void>;
+
+  /* Estimativa pelo histórico. */
+
+  /** Compara a tarefa de novo com as que a pessoa já terminou; com `ai`, a IA escolhe as de fato parecidas. */
+  estimateTask(taskId: string, ai?: boolean): Promise<void>;
+
+  /* Bibliotecas velhas ou com falha. */
+
+  /** Confere agora as bibliotecas de um repositório (ou de todos os dos sistemas). Só lê. */
+  checkDependencies(repositoryId?: string): Promise<void>;
+  /** "Atualizar com o agente": uma branch à parte, uma atualização por vez com os testes, e o pull request do que passou. */
+  updateDependencies(repositoryId: string, names?: string[]): Promise<void>;
 }
