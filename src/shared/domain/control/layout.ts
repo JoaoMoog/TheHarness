@@ -7,11 +7,11 @@
  * principal. Cada bloco fica no lugar dele; a ordem vale dentro do lugar.
  */
 
-export type RoomBlockId = 'stats' | 'tasks' | 'followUps' | 'team' | 'checkin' | 'myDay' | 'timeline' | 'feed' | 'health' | 'approvals' | 'forecasts';
+export type RoomBlockId = 'stats' | 'tasks' | 'followUps' | 'team' | 'checkin' | 'myDay' | 'incidents' | 'timeline' | 'feed' | 'health' | 'approvals' | 'forecasts';
 export type RoomColumn = 'top' | 'side' | 'main';
 export type RoomMode = 'simple' | 'complete' | 'custom';
 
-export const ROOM_BLOCKS: readonly RoomBlockId[] = ['stats', 'tasks', 'followUps', 'team', 'checkin', 'myDay', 'timeline', 'feed', 'health', 'approvals', 'forecasts'];
+export const ROOM_BLOCKS: readonly RoomBlockId[] = ['stats', 'tasks', 'followUps', 'team', 'checkin', 'myDay', 'incidents', 'timeline', 'feed', 'health', 'approvals', 'forecasts'];
 export const ROOM_COLUMNS: readonly RoomColumn[] = ['top', 'side', 'main'];
 
 export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
@@ -21,6 +21,7 @@ export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
   team: 'side',
   checkin: 'side',
   myDay: 'side',
+  incidents: 'main',
   timeline: 'main',
   feed: 'main',
   health: 'main',
@@ -28,8 +29,11 @@ export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
   forecasts: 'main',
 };
 
-/** O modo Simples: as tarefas (com os pedidos soltos dentro) e a linha do tempo, onde estão as próximas Subidas. */
-export const SIMPLE_BLOCKS: readonly RoomBlockId[] = ['tasks', 'timeline'];
+/**
+ * O modo Simples: as tarefas (com os pedidos soltos dentro), a linha do tempo, onde estão as próximas
+ * Subidas, e os erros em produção (que só aparecem quando há um).
+ */
+export const SIMPLE_BLOCKS: readonly RoomBlockId[] = ['tasks', 'incidents', 'timeline'];
 
 export interface RoomLayout {
   mode: RoomMode;

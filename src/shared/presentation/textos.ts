@@ -46,6 +46,9 @@ import { modelTexts } from './textos-models';
 import { alertTexts, doneTexts } from './textos-alerts';
 import { releaseDetailTexts } from './textos-release-detail';
 import { focusModeTexts, followUpTexts } from './textos-follow-up';
+import { incidentTexts } from './textos-incidents';
+import { estimateTexts } from './textos-estimate';
+import { dependencyTexts } from './textos-dependencies';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -93,6 +96,12 @@ export const t = {
   done: doneTexts,
   /** O detalhe de uma Subida: tudo o que vai para produção (`textos-release-detail.ts`). */
   releaseDetail: releaseDetailTexts,
+  /** Erro em produção vira card (`textos-incidents.ts`). */
+  incidents: incidentTexts,
+  /** A estimativa pelo histórico (`textos-estimate.ts`). */
+  estimate: estimateTexts,
+  /** As dependências desatualizadas e com falha conhecida (`textos-dependencies.ts`). */
+  dependencies: dependencyTexts,
   appName: 'Maestro',
 
   common: {
@@ -2255,6 +2264,8 @@ export const t = {
       POLLY_REGIAO: 'Região do Amazon Polly',
       SAUDE_JANELA_MINUTOS: 'Saúde: minutos de conferida',
       SAUDE_ALARMES: 'Saúde: alarmes do CloudWatch',
+      PRODUCAO_ERRO_CARD: 'Erro em produção: criar o card de bug',
+      TESTES_COMANDO: 'Comando dos testes',
       SAUDE_LOGS: 'Saúde: grupos de logs',
       SAUDE_FILTRO_ERRO: 'Saúde: o que é erro',
       SAUDE_LIMITE_ERROS: 'Saúde: limite de erros',
@@ -2314,6 +2325,9 @@ export const t = {
       SAUDE_FILTRO_ERRO: 'O filtro do CloudWatch Logs que acha um erro. ?ERROR ?Exception pega uma linha com qualquer uma das palavras.',
       SAUDE_LIMITE_ERROS: 'Mais erros do que isso nos logs, desde a Subida, é produção com problema. Menos é produção pedindo atenção.',
       SAUDE_REGIAO: 'Só se produção estiver em outra região que a do Bedrock.',
+      PRODUCAO_ERRO_CARD:
+        'Quando um alarme de produção (os de SAUDE_ALARMES) dispara. "propor" (padrão): aparece na Sala com os erros dos logs e a provável causa, e vira card de bug com um clique. "fazer": o Maestro cria a tarefa, o card de bug e chama o agente de bug sozinho. "desligado": não olha.',
+      TESTES_COMANDO: 'Só se o app não descobrir sozinho como testar: o comando que roda os testes, como npm test ou dotnet test. Vale para a revisão e para o agente de dependências.',
       COPILOT_GITHUB_TOKEN: 'Só se o botão Conectar não conseguir entrar. Um token do GitHub com a permissão "Copilot Requests".',
       COPILOT_MOTOR: 'Só se a rede bloquear o download: o caminho de um motor do Copilot já instalado.',
       COPILOT_MODELO:

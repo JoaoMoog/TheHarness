@@ -2,6 +2,8 @@ import type { FoundBranch, TeamBuild, TeamPullRequest } from '../domain/delivery
 import type { HomologNotice } from '../domain/delivery/homolog-notice';
 import type { PairVerdict } from '../domain/brain/brain-ai';
 import type { CommitChanges } from '../domain/delivery/diagnosis';
+import type { DependencyBump } from '../domain/delivery/dependencies';
+import type { Dependency, FinishedWork } from '../domain/model';
 import type {
   CardCategory,
   CloneProblem,
@@ -220,6 +222,11 @@ export interface AzureService {
   cardTypes?(org: string, project: string): Promise<CardTypeInfo[]>;
   /** Os cards que a pessoa criou desde ontem com este título: para achar um cuja criação foi interrompida. */
   findCreated(org: string, project: string, title: string): Promise<number[]>;
+  /**
+   * Os cards da pessoa fechados no último ano nestes projetos, com quando
+   * começaram e terminaram e as horas lançadas: o histórico da estimativa.
+   */
+  finishedCards?(org: string, projects: string[], signal?: AbortSignal): Promise<FinishedWork[]>;
   /** Os estados de um tipo de card, na ordem do Azure: o primeiro "em andamento" é para onde vai um card começado. */
   statesOf(org: string, project: string, type: string): Promise<CardState[]>;
   /** O card como está neste momento. */
@@ -438,6 +445,13 @@ export interface ReposService {
    */
   runTests?(input: { path: string; branch: string; command?: string; signal?: AbortSignal }): Promise<LocalTestRun>;
   /**
+   * O agente de dependências: numa branch nova a partir de `base` (como está
+   * no servidor), numa pasta à parte, roda os testes antes de mudar nada; depois
+   * aplica cada atualização (o arquivo, e o lock quando há), roda os testes e
+   * guarda um commit só quando passam. No fim, envia a branch se algo entrou.
+   */
+  updateDependencies?(input: DependencyUpdateInput): Promise<DependencyUpdateResult>;
+  /**
    * O trabalho na branch, só olhando este computador (nada vai à rede): os
    * arquivos que ela muda sobre a base e o que ainda não foi enviado
    * (arquivos sem commit e commits que o servidor não tem).
@@ -654,6 +668,13 @@ export type AssistInput =
       to: string;
       /** O que o app sabe da tarefa, uma frase por fato (onde parou, branch, pull request, Subida, quem pediu, pendências). */
       facts: string[];
+      model: string;
+    }
+  | {
+      /** A estimativa pelo histórico: a IA escolhe, entre as candidatas, as de fato parecidas. Nenhum código vai junto. */
+      kind: 'estimate';
+      task: { title: string; summary: string; type?: string };
+      candidates: Array<{ id: string; title: string; type?: string; hours: number }>;
       model: string;
     };
 
@@ -944,7 +965,40 @@ export interface HealthService {
   logErrors(input: { group: string; pattern: string; from: string; to: string }): Promise<{ count: number; samples: string[]; more: boolean }>;
 }
 
+/** O que o agente de dependências atualiza num repositório, e onde. */
+export interface DependencyUpdateInput {
+  path: string;
+  base: string;
+  branch: string;
+  bumps: DependencyBump[];
+  /** O comando de teste da pessoa (TESTES_COMANDO); sem ele, o que o repositório usa. */
+  testCommand?: string;
+  progress(text: string): void;
+  signal?: AbortSignal;
+}
+
+export interface DependencyUpdateResult {
+  /** `tests-fail-before`: os testes falham sem mudar nada; `no-tests`: não há como testar. Nada foi enviado. */
+  problem?: 'tests-fail-before' | 'no-tests';
+  applied: DependencyBump[];
+  leftOut: Array<DependencyBump & { why: string }>;
+  testCommand?: string;
+  /** A branch foi enviada (algo passou). */
+  pushed: boolean;
+}
+
+/**
+ * As bibliotecas de um clone: lê os arquivos de dependências, pergunta a
+ * versão mais nova a quem publica (npm, NuGet, PyPI, Go) e as falhas
+ * conhecidas à base OSV. Só lê.
+ */
+export interface DependencyService {
+  check(input: { path: string; signal?: AbortSignal }): Promise<{ items: Dependency[]; manifests: string[] }>;
+}
+
 export interface Services {
+  /** As bibliotecas de cada clone: as velhas e as com falha conhecida. */
+  dependencies?: DependencyService;
   /** Os alarmes e os logs da AWS, para a saúde de produção depois da Subida. */
   health?: HealthService;
   azure?: AzureService;

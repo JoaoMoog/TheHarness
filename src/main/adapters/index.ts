@@ -22,6 +22,7 @@ import type { AzureLogin } from './azure-devops/azure';
 import { createEntraLogin } from './azure-devops/entra';
 import { createBedrockService } from './ai/bedrock';
 import { createCloudWatchService } from './aws/cloudwatch';
+import { createDependencyService } from './deps/dependencies';
 import { createAwsConsoleLogin } from './aws/console-login';
 import { createCopilotService } from './ai/copilot';
 import type { CopilotService, GithubLogin } from './ai/copilot';
@@ -322,6 +323,8 @@ export function createServices(secrets: Secrets | null): Services {
       note: (what, detail) => note(what, detail),
     }),
     azure,
+    // As bibliotecas de cada clone: a versão mais nova (npm, NuGet, PyPI, Go) e as falhas conhecidas (OSV). Só nomes e versões saem do computador.
+    dependencies: createDependencyService({ fetch: fetchHere as typeof fetch, note: (what, detail) => note(what, detail) }),
     repos: createReposService({
       git: () => findGit(),
       authorization: (signal) => azure.gitAuthorization(signal),

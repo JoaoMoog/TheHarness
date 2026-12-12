@@ -43,7 +43,7 @@ describe('a revisão antes do pull request', () => {
     const services = fakes();
     const tests = vi.spyOn(services.repos!, 'runTests').mockResolvedValue({ status: 'failed', command: 'make check', output: ['FAIL Juros.spec'] });
     const snapshot = buildSampleSnapshot(NOW);
-    const app = host(services, { ...snapshot, variables: [...snapshot.variables, { name: 'TESTES_COMANDO', value: 'make check', set: true, source: 'you' }] });
+    const app = host(services, { ...snapshot, variables: [...snapshot.variables.filter((each) => each.name !== 'TESTES_COMANDO'), { name: 'TESTES_COMANDO', value: 'make check', set: true, source: 'you' }] });
     await app.actions.requestReview('t-4540');
     expect(tests).toHaveBeenCalledWith(expect.objectContaining({ command: 'make check' }));
     const review = app.task('t-4540').review;

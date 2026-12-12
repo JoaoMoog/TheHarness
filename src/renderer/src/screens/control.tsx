@@ -74,6 +74,7 @@ import { FocusModeButton, FocusRoom, FocusSummary, useFocusMode } from '@/compon
 import { hrefFor, navigate } from '@/lib/router';
 import { EmptyState, HelpTip, SetupBanner } from '@/components/help';
 import type { HelpTopicId } from '@shared/domain/help/help';
+import { ProductionIncidents } from '@/components/production-incidents';
 import { t } from '@/textos';
 
 /**
@@ -1636,6 +1637,7 @@ const ROOM_BLOCK_VIEW: Record<RoomBlockId, () => ReactNode> = {
   team: TeamPanel,
   checkin: CheckIn,
   myDay: MyDayPanel,
+  incidents: ProductionIncidents,
   timeline: TimelineView,
   feed: LiveFeed,
   health: HealthGrid,
@@ -1832,7 +1834,7 @@ export function ControlRoomScreen(): ReactNode {
                 <div className="grid min-w-0 grid-cols-1 items-start gap-4 2xl:grid-cols-2">
                   {main.map((block) => (
                     // A linha do tempo é larga: ocupa as duas colunas da área principal.
-                    <div key={block} className={cx('min-w-0', (block === 'timeline' || main.length === 1) && '2xl:col-span-2')}>
+                    <div key={block} className={cx('min-w-0 empty:hidden', (block === 'timeline' || block === 'incidents' || main.length === 1) && '2xl:col-span-2')}>
                       <RoomBlock block={block} />
                     </div>
                   ))}

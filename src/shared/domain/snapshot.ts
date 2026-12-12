@@ -9,6 +9,7 @@ import type {
   Connection,
   Conversation,
   DayLog,
+  DependencyReport,
   Explanation,
   Focus,
   FocusMode,
@@ -18,6 +19,7 @@ import type {
   PendingItem,
   Pipeline,
   PipelineRun,
+  ProductionIncident,
   Release,
   RepoStudy,
   RepositoryDef,
@@ -101,6 +103,10 @@ export interface Snapshot {
   localAi?: LocalAiState;
   /** O registro do dia: quando o lembrete apareceu e quando foi feito (`domain/checkin/day-log`). */
   dayLog?: DayLog;
+  /** Os alarmes de produção que viraram (ou podem virar) card de bug, os mais novos primeiro (`domain/delivery/incident`). */
+  incidents?: ProductionIncident[];
+  /** As bibliotecas de cada repositório: as velhas e as com falha conhecida (`domain/delivery/dependencies`). */
+  dependencies?: DependencyReport[];
   /** A Conversa aberta agora, ou a última, para o resumo. Fica só na memória: nunca no arquivo de dados. */
   conversation?: Conversation;
 }

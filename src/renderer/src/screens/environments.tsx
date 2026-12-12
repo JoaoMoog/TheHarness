@@ -12,6 +12,7 @@ import { toLocalDateString } from '@shared/kernel/time';
 import { Button, Code, EmptyNote, Panel, PanelHeader, Pill, ScreenHeader, Segmented, TextInput } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { EnvironmentDrift } from '@/components/environment-drift';
+import { DependenciesPanel } from '@/components/dependencies';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { HelpTip } from '@/components/help';
@@ -365,6 +366,7 @@ export function EnvironmentsScreen(): ReactNode {
       <ScreenHeader title={t.environments.title} help={<HelpTip topic="environments" />} intro={t.environments.intro} />
       <SideBySide />
       <EnvironmentDrift />
+      <DependenciesPanel />
       <History />
     </>
   );

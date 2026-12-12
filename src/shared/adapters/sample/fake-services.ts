@@ -27,6 +27,7 @@ import { sampleDrift } from './drift';
 import { sampleBuilds, sampleFoundBranches, sampleNotices, samplePullRequests } from './team';
 import type { HomologNotice } from '../../domain/delivery/homolog-notice';
 import type { RepoFacts } from '../../domain/brain/study';
+import { pretendDependencies, pretendUpdate, sampleFinishedCards } from './production';
 
 /**
  * O Azure DevOps, os repositórios do computador e a IA, de mentira. Eles se
@@ -413,6 +414,10 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       async findCreated() {
         await abortable(delay);
         return [];
+      },
+      async finishedCards() {
+        await abortable(delay * 0.3);
+        return sampleFinishedCards(new Date());
       },
       async statesOf() {
         return STATES;
@@ -859,6 +864,9 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       async prepareRevert({ signal }) {
         await abortable(delay, signal);
       },
+      async updateDependencies(input) {
+        return pretendUpdate(input, delay);
+      },
       // No exemplo, só o portal-api tem um hotfix em produção que não voltou; os outros estão em ordem.
       async environmentDrift({ path, signal }) {
         await abortable(delay * 0.4, signal);
@@ -1041,6 +1049,19 @@ export function createFakeServices(options: FakeServicesOptions): Services {
             model: input.model,
           };
         }
+        if (input.kind === 'estimate') {
+          // A IA de mentira fica com as candidatas do mesmo tipo da tarefa, quando há; senão, com as três primeiras.
+          const same = input.candidates.filter((each) => input.task.type && each.type === input.task.type);
+          const chosen = (same.length >= 2 ? same : input.candidates).slice(0, 3);
+          return {
+            answer: JSON.stringify({
+              similar: chosen.map((each) => each.id),
+              note: 'As parecidas mexeram no mesmo cálculo do boleto; esta pode demorar mais se o card pedir mudança no banco.',
+            }),
+            credits: 0.3,
+            model: input.model,
+          };
+        }
         if (input.kind === 'stopped-note') {
           return { answer: JSON.stringify({ note: `Mexi em ${input.files.length === 1 ? '1 arquivo' : `${input.files.length} arquivos`}: o cálculo dos juros já usa a taxa do dia. Falta o teste da segunda via.` }), credits: 0.2, model: input.model };
         }
@@ -1218,6 +1239,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       async signOut() {},
     },
     localAi: pretendLocalAi(delay, options.localAi),
+    dependencies: pretendDependencies(delay),
     voice: pretendVoice(delay),
     calendar: {
       async signIn({ step, signal, deviceCode }) {
