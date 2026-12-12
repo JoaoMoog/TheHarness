@@ -96,6 +96,32 @@ export interface Release {
   rollback?: ReleaseRollback;
   /** Quando produção piora depois da Subida: qual commit dela provavelmente causou, e por quê. */
   diagnosis?: ReleaseDiagnosis;
+  /** Um hotfix: subiu fora da data, direto da branch de produção, com o motivo registrado (`domain/delivery/hotfix`). */
+  hotfix?: ReleaseHotfix;
+  /** O script que desfaz cada script de banco da Subida, quando o repositório não traz um: por chave `repositório\ncaminho` (`domain/delivery/db-revert`). */
+  dbReverts?: Record<string, DbRevert>;
+  /** O pull request espera: falta o script que desfaz destes scripts de banco (BANCO_VOLTA em "exigir"). */
+  dbHold?: { missing: string[]; at: string };
+}
+
+/** O script que desfaz um script de banco, escrito pela pessoa ou sugerido pela IA e conferido por ela. */
+export interface DbRevert {
+  script: string;
+  by: 'ai' | 'person';
+  at: string;
+  /** O que a IA avisou (um dado que não volta, por exemplo). */
+  note?: string;
+}
+
+/** O hotfix de uma Subida: por que subiu fora da data e a volta para a dev. */
+export interface ReleaseHotfix {
+  reason: string;
+  /** Quem decidiu (a conta do Azure), quando se sabe. */
+  by: string;
+  at: string;
+  incidentId?: string;
+  /** "Levar para a dev": o pull request da branch do hotfix para a de desenvolvimento, por repositório. */
+  bringBack?: Array<{ repository: string; branch: string; target: string; pullRequest?: { id: number; url: string }; problem?: string }>;
 }
 
 /** Uma pista de que um commit causou o problema, tirada dos alarmes e dos erros nos logs. */
@@ -142,6 +168,8 @@ export interface ReleaseRollback {
   branches: Array<{ repository: string; branch: string; base: string; pullRequest?: { id: number; url: string; done?: boolean; mergeCommit?: string } }>;
   runIds?: string[];
   problem?: string;
+  /** O banco também volta: os scripts que desfazem os da Subida, na ordem de rodar, e quando a pessoa disse que rodou. */
+  database?: { scripts: Array<{ repository: string; path: string; undo?: string; script?: string }>; doneAt?: string };
 }
 
 /** As notas de versão de uma Subida, em Markdown, prontas para colar no Teams ou no e-mail. */
@@ -405,6 +433,64 @@ export interface ProductionIncident {
   taskId?: string;
   /** O alarme voltou ao normal sozinho. */
   clearedAt?: string;
+  problem?: string;
+  /** A sala de guerra, quando o incidente foi aceito: linha do tempo, status para o time e o relatório no fim. */
+  war?: IncidentWar;
+}
+
+/** Uma anotação da pessoa na linha do tempo do incidente. */
+export interface IncidentNote {
+  id: string;
+  at: string;
+  text: string;
+  by?: string;
+}
+
+/** A sala de guerra de um erro em produção (`domain/delivery/war-room`). */
+export interface IncidentWar {
+  openedAt: string;
+  by?: string;
+  notes: IncidentNote[];
+  /** As mensagens de status que a pessoa copiou para o time, as mais novas primeiro. */
+  updates: Array<{ at: string; text: string }>;
+  /** O hotfix começado daqui. */
+  hotfixTaskId?: string;
+  closedAt?: string;
+  /** O que quem usa sentiu, nas palavras da pessoa ao fechar. */
+  impact?: string;
+  report?: IncidentReport;
+}
+
+/** O relatório pós-incidente: escrito pela IA (ou pelas regras, sem ela) quando o incidente fecha. */
+export interface IncidentReport {
+  status: 'writing' | 'done';
+  at: string;
+  by: 'ai' | 'rules';
+  summary: string;
+  impact: string;
+  cause: string;
+  lessons: string[];
+  /** O que fazer para não repetir: cada uma pode virar card no Azure. */
+  actions: IncidentAction[];
+}
+
+export interface IncidentAction {
+  id: string;
+  title: string;
+  why?: string;
+  taskId?: string;
+  problem?: string;
+}
+
+/* ------------------------------------------------ custo da AWS por sistema */
+
+/** O custo da AWS por dia, agrupado pela tag de custo (AWS_CUSTO_TAG), lido do Cost Explorer (`domain/delivery/aws-cost`). */
+export interface AwsCostReading {
+  at: string;
+  tagKey: string;
+  unit: string;
+  /** Um dia por entrada ("2026-12-10"), com o custo de cada valor da tag ("" = sem a tag). */
+  days: Array<{ day: string; costs: Record<string, number>; estimated?: boolean }>;
   problem?: string;
 }
 

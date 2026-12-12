@@ -100,6 +100,10 @@ export const tourTexts = {
       title: 'Serviços no Datadog',
       body: ['Com o Datadog conectado, a saúde de cada serviço: os monitores e os erros da última hora. O que pede atenção vem primeiro.'],
     },
+    awsCost: {
+      title: 'Custo da AWS',
+      body: ['Quanto cada sistema custou na AWS na semana, e o que ficou mais caro logo depois de uma Subida.'],
+    },
     approvals: {
       title: 'Para aprovar',
       body: ['O que os agentes de IA fizeram e espera o seu ok: correções, PRs, textos. Nada sobe sem você aprovar.'],

@@ -24,7 +24,7 @@ test.describe('o passeio da primeira vez', () => {
     await expect(page.getByRole('dialog', { name: 'Os lugares do app' })).toBeVisible();
 
     // Até o fim, pelo teclado.
-    for (let step = 0; step < 20; step += 1) {
+    for (let step = 0; step < 25; step += 1) {
       if (await page.getByRole('dialog', { name: 'Pronto' }).isVisible()) break;
       await page.keyboard.press('ArrowRight');
     }
@@ -60,7 +60,7 @@ test.describe('o passeio da primeira vez', () => {
     await asPerson(page);
     await page.goto('/?dados=locais');
     await expect(page.getByRole('dialog', { name: 'Boas-vindas ao Maestro' })).toBeVisible();
-    for (let step = 0; step < 20; step += 1) {
+    for (let step = 0; step < 25; step += 1) {
       if (await page.getByRole('dialog', { name: 'Pronto' }).isVisible()) break;
       await page.keyboard.press('ArrowRight');
     }

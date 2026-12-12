@@ -57,6 +57,11 @@ export const helpTexts = {
       what: 'Cada serviço que o Datadog olha, com o pior estado dos monitores dele e os erros nos logs da última hora. Os que pedem atenção vêm primeiro. Só aparece com o Datadog conectado.',
       todo: 'Clique em "Ver erros no Datadog" para abrir os logs do serviço. Um monitor em alerta também aparece em "Erros em produção" e pode virar card de bug.',
     },
+    awsCost: {
+      title: 'Custo da AWS',
+      what: 'Quanto cada sistema custou na AWS na última semana, comparado com a semana anterior, lido do Cost Explorer pela tag de custo dos recursos. Um aumento grande logo depois de uma Subida aparece em destaque e vira aviso.',
+      todo: 'Defina a tag (AWS_CUSTO_TAG) e o quanto a mais vira aviso (AWS_CUSTO_ALERTA) em Ajustes › Avançado. Cada leitura custa US$ 0,01; o Maestro lê no máximo a cada 6 horas.',
+    },
     timeline: {
       title: 'Linha do tempo',
       what: 'O dia ou a semana em raias coloridas por tipo: pipelines, Subidas, PRs, cards, pedidos e agentes. A linha do "agora" mostra onde você está.',

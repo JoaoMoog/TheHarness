@@ -614,6 +614,42 @@ export interface MaestroApi {
   /** "Não é nada": o alarme fica de lado. */
   ignoreIncident(incidentId: string): Promise<void>;
 
+  /* Sala de guerra do incidente e relatório pós-incidente. */
+
+  /** Abre a sala de guerra: a linha do tempo começa a contar o que cada um faz. */
+  openWarRoom(incidentId: string): Promise<void>;
+  /** Uma anotação na linha do tempo do incidente. */
+  addIncidentNote(incidentId: string, text: string): Promise<void>;
+  /** A mensagem de status foi copiada para o time: a próxima fica para daqui a INCIDENTE_STATUS_MIN minutos. */
+  incidentStatusSent(incidentId: string, text: string): Promise<void>;
+  /** Fecha o incidente e escreve o relatório pós-incidente (pela IA, ou pelas regras). */
+  closeIncident(incidentId: string, input?: { impact?: string }): Promise<void>;
+  /** Cria no Azure os cards das ações do relatório (todas, ou só estas). */
+  makeIncidentActionCards(incidentId: string, actionIds?: string[]): Promise<void>;
+
+  /* Hotfix guiado. */
+
+  /** Transforma a tarefa (ou cria a do incidente) em hotfix: a branch sai de produção. Devolve a tarefa. */
+  startHotfix(input: { taskId?: string; incidentId?: string }): Promise<{ taskId: string }>;
+  /** "Subir agora": o pull request para produção fora da data, com o motivo registrado como exceção. */
+  shipHotfix(input: { taskId: string; reason: string }): Promise<void>;
+  /** "Levar para a dev" do hotfix que já está no ar (sai sozinho; isto é para tentar de novo). */
+  bringBackHotfix(releaseId: string): Promise<void>;
+
+  /* Script de banco com volta. */
+
+  /** A IA sugere o script que desfaz um script de banco da Subida. Nada é salvo: a pessoa confere. */
+  suggestDbRevert(input: { releaseId: string; repository: string; path: string }): Promise<{ script: string; note?: string } | null>;
+  /** Guarda (ou tira, com script vazio) o script que desfaz um script de banco da Subida. */
+  saveDbRevert(input: { releaseId: string; repository: string; path: string; script: string; by: 'ai' | 'person'; note?: string }): Promise<void>;
+  /** "Rodei os scripts de volta" do banco, na reversão da Subida. */
+  rollbackDatabaseDone(releaseId: string): Promise<void>;
+
+  /* Custo da AWS por sistema. */
+
+  /** Lê agora o Cost Explorer (no máximo uma vez a cada poucos minutos). Só lê. */
+  refreshAwsCost(): Promise<void>;
+
   /* Estimativa pelo histórico. */
 
   /** Compara a tarefa de novo com as que a pessoa já terminou; com `ai`, a IA escolhe as de fato parecidas. */

@@ -829,6 +829,12 @@ export function createFakeServices(options: FakeServicesOptions): Services {
               { repository, path: 'tests/Boletos/JurosTests.cs', added: 96, removed: 4 },
             ],
             manifests: [{ path: 'src/Api/Api.csproj', before: csproj('8.0.4', ''), after: csproj('8.0.6', '    <PackageReference Include="Polly" Version="8.5.0" />\n') }],
+            scripts: [
+              {
+                path: 'db/migrations/2026_12_juros_diarios.sql',
+                text: 'ALTER TABLE boletos ADD COLUMN juros_diarios numeric(12,2);\nUPDATE boletos SET juros_diarios = 0 WHERE juros_diarios IS NULL;\nCREATE INDEX ix_boletos_juros_diarios ON boletos (juros_diarios);\n',
+              },
+            ],
           };
         }
         const pkg = (axios: string, dev: string) => JSON.stringify({ name: 'app', dependencies: { axios, react: '19.2.0' }, devDependencies: { vitest: dev } }, null, 2);
@@ -1134,6 +1140,23 @@ export function createFakeServices(options: FakeServicesOptions): Services {
             model: input.model,
           };
         }
+        if (input.kind === 'postmortem') {
+          return {
+            answer: JSON.stringify({
+              summary: `O alarme ${input.alarm} disparou logo depois da última Subida e os boletos pararam de abrir por cerca de 40 minutos. A reversão da Subida resolveu.`,
+              impact: 'Clientes não conseguiram abrir a segunda via do boleto durante o incidente.',
+              cause: 'Provavelmente o commit que mudou o cálculo dos juros: ele não tratava boletos sem data de vencimento.',
+              lessons: ['O alarme avisou em poucos minutos.', 'A homologação não tinha boleto sem vencimento para testar.'],
+              actions: [
+                { title: 'Criar teste para boleto sem data de vencimento', why: 'o caso passou pela homologação' },
+                { title: 'Incluir boletos sem vencimento na massa de homologação', why: 'testar como em produção' },
+                { title: 'Documentar o passo a passo da reversão na wiki', why: 'ganhar tempo no próximo' },
+              ],
+            }),
+            credits: 0.5,
+            model: input.model,
+          };
+        }
         if (input.kind === 'history') {
           const facts = input.facts.slice(0, 3);
           return {
@@ -1141,6 +1164,16 @@ export function createFakeServices(options: FakeServicesOptions): Services {
               answer: facts.length === 0 ? 'Não achei isso no histórico. Tente o número do card ou um dia.' : `Pelo histórico: ${facts[0]!.text.replace(/\.$/, '')} (${facts[0]!.at.slice(8, 10)}/${facts[0]!.at.slice(5, 7)}).`,
               sources: facts.map((fact) => fact.id),
             }),
+            credits: 0.2,
+            model: input.model,
+          };
+        }
+        if (input.kind === 'db-revert') {
+          const created = [...input.script.matchAll(/create\s+(table|index|view)\s+(?:if\s+not\s+exists\s+)?([\w.\[\]"]+)/gi)].map((match) => `DROP ${match[1]!.toUpperCase()} IF EXISTS ${match[2]};`);
+          const added = [...input.script.matchAll(/alter\s+table\s+([\w.\[\]"]+)\s+add\s+(?:column\s+)?([\w\[\]"]+)/gi)].map((match) => `ALTER TABLE ${match[1]} DROP COLUMN ${match[2]};`);
+          const lines = [...added, ...created].reverse();
+          return {
+            answer: JSON.stringify({ script: lines.length > 0 ? lines.join('\n') : '-- Nada a desfazer automaticamente: confira o script original.', note: /update|delete/i.test(input.script) ? 'Dados alterados por UPDATE ou DELETE não voltam com este script: faça um backup antes.' : null }),
             credits: 0.2,
             model: input.model,
           };

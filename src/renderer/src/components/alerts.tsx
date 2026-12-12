@@ -265,6 +265,7 @@ function useGo(): (target: AlertTarget, from: Element) => void {
     if (target.kind === 'screen') closeDialogThen(from, () => navigate({ screen: target.screen }));
     else if (target.kind === 'pipeline') closeDialogThen(from, () => navigate({ screen: 'pipelines', pipelineId: target.pipelineId }));
     else if (target.kind === 'day-log') closeDialogThen(from, dayLog);
+    else if (target.kind === 'incident') closeDialogThen(from, () => navigate({ screen: 'incident', id: target.incidentId }));
     else open({ kind: 'peek', target });
   };
 }

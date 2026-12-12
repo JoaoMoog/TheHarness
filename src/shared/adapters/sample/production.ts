@@ -1,7 +1,7 @@
-import type { DatadogMonitor, Dependency, DependencyReport, FinishedWork, ProductionIncident, RepositoryDef } from '../../domain/model';
+import type { AwsCostReading, DatadogMonitor, Dependency, DependencyReport, FinishedWork, ProductionIncident, RepositoryDef } from '../../domain/model';
 import type { DependencyBump } from '../../domain/delivery/dependencies';
 import { behindOf, sortDependencies } from '../../domain/delivery/dependencies';
-import type { DependencyService, DependencyUpdateInput, DependencyUpdateResult } from '../../application/ports';
+import type { DependencyService, DependencyUpdateInput, DependencyUpdateResult, HealthService } from '../../application/ports';
 
 /**
  * O exemplo das três frentes de produção: os alarmes que viraram (ou podem
@@ -264,3 +264,47 @@ export function sampleDatadogMonitors(now: Date): DatadogMonitor[] {
 /** Os erros nos logs da última hora e da anterior, por serviço, como a contagem do Datadog de mentira devolve. */
 export const SAMPLE_DATADOG_ERRORS: Readonly<Record<string, number>> = { 'boletos-worker': 63, 'portal-api': 41, 'approver-api': 3, gateway: 0, 'pagamentos-pix': 7, login: 1, 'relatorios-batch': 12 };
 export const SAMPLE_DATADOG_ERRORS_BEFORE: Readonly<Record<string, number>> = { 'boletos-worker': 2, 'portal-api': 38, 'approver-api': 5, 'pagamentos-pix': 9, login: 0, 'relatorios-batch': 11 };
+
+/**
+ * O custo da AWS do exemplo, como o Cost Explorer agrupa pela tag "sistema":
+ * três semanas por dia, com o Portal subindo nos últimos dias (para a Sala
+ * mostrar o aumento) e um pouco de recurso sem a tag.
+ */
+export function sampleAwsCost(now: Date): AwsCostReading {
+  const days: AwsCostReading['days'] = [];
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  for (let back = 21; back >= 1; back -= 1) {
+    const day = new Date(today - back * 86_400_000).toISOString().slice(0, 10);
+    const wave = Math.sin(back * 1.7) * 0.6;
+    const portal = back <= 4 ? 58.4 + wave * 2 : 41.2 + wave * 2;
+    days.push({
+      day,
+      costs: { portal: round(portal), approver: round(18.6 + wave), 'dados-compartilhados': round(9.3 + wave / 2), '': round(3.1 + wave / 3) },
+      ...(back <= 2 ? { estimated: true } : {}),
+    });
+  }
+  return { at: minutesAgo(now, 95), tagKey: 'sistema', unit: 'USD', days };
+}
+
+const round = (value: number): number => Math.round(value * 100) / 100;
+
+/** A AWS de mentira do exemplo: só o Cost Explorer, que responde com o mesmo custo do exemplo. */
+export function pretendAwsCost(now: () => Date, delay: number): HealthService {
+  return {
+    available: () => true,
+    async alarms() {
+      return [];
+    },
+    async logErrors() {
+      return { count: 0, samples: [], more: false };
+    },
+    async costs({ tagKey }) {
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      const reading = sampleAwsCost(now());
+      return {
+        unit: reading.unit,
+        results: reading.days.map((day) => ({ day: day.day, ...(day.estimated ? { estimated: true } : {}), groups: Object.entries(day.costs).map(([value, amount]) => ({ key: `${tagKey}$${value}`, amount })) })),
+      };
+    },
+  };
+}

@@ -24,6 +24,7 @@ export type TourStopId =
   | 'feed'
   | 'health'
   | 'services'
+  | 'awsCost'
   | 'approvals'
   | 'forecasts'
   | 'connections'
@@ -56,6 +57,7 @@ export const TOUR_ORDER: readonly TourStopId[] = [
   'feed',
   'health',
   'services',
+  'awsCost',
   'approvals',
   'forecasts',
   'connections',

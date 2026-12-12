@@ -80,6 +80,13 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'SAUDE_REGIAO', group: 'aws', kind: 'region', secret: false, example: 'sa-east-1' },
   // Um alarme de produção que dispara: "propor" mostra na Sala e espera o clique; "fazer" cria o card de bug e chama o agente sozinho.
   { name: 'PRODUCAO_ERRO_CARD', group: 'aws', kind: 'choice', secret: false, fallback: 'propor', options: ['desligado', 'propor', 'fazer'] },
+  // A sala de guerra do incidente: de quantos em quantos minutos o Maestro lembra de mandar o status para o time.
+  { name: 'INCIDENTE_STATUS_MIN', group: 'aws', kind: 'number', secret: false, fallback: '30', min: 10 },
+  // Script de banco numa Subida: "exigir" (padrão) segura o pull request até cada um ter o script que desfaz; "avisar" só mostra o que falta.
+  { name: 'BANCO_VOLTA', group: 'aws', kind: 'choice', secret: false, fallback: 'exigir', options: ['exigir', 'avisar'] },
+  // O custo da AWS por sistema: a tag de custo que diz o sistema de cada recurso, e quanto a mais (%) depois de uma Subida vira aviso.
+  { name: 'AWS_CUSTO_TAG', group: 'aws', kind: 'text', secret: false, example: 'sistema' },
+  { name: 'AWS_CUSTO_ALERTA', group: 'aws', kind: 'number', secret: false, fallback: '30', min: 10 },
   // O Datadog: o site da conta, o token (ou as chaves antigas), o ambiente e os serviços olhados, e o filtro dos monitores.
   { name: 'DATADOG_SITE', group: 'datadog', kind: 'choice', secret: false, fallback: 'datadoghq.com', options: ['datadoghq.com', 'us3.datadoghq.com', 'us5.datadoghq.com', 'datadoghq.eu', 'ap1.datadoghq.com', 'ap2.datadoghq.com', 'uk1.datadoghq.com'] },
   { name: 'DATADOG_TOKEN', group: 'datadog', kind: 'secret', secret: true },

@@ -99,6 +99,7 @@ export const roomLayoutTexts = {
     myDay: 'Meu dia',
     incidents: 'Erros em produção',
     services: 'Serviços no Datadog',
+    awsCost: 'Custo da AWS',
     timeline: 'Linha do tempo das Subidas',
     feed: 'Fluxo ao vivo',
     health: 'Saúde por repositório',

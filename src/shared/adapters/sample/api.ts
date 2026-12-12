@@ -51,11 +51,15 @@ import { t } from '../../presentation/textos';
 import { dayAndTime } from '../../presentation/format/dates';
 import { studyActions } from '../../application/brain/study';
 import { incidentActions } from '../../application/delivery/incidents';
+import { warRoomActions } from '../../application/delivery/war-room';
+import { hotfixActions } from '../../application/delivery/hotfix';
+import { dbRevertActions } from '../../application/delivery/db-revert';
+import { awsCostActions } from '../../application/delivery/aws-cost';
 import { datadogActions } from '../../application/delivery/datadog';
 import { servicesHealth } from '../../domain/delivery/datadog';
 import { dependencyActions } from '../../application/delivery/dependencies';
 import { estimateActions } from '../../application/tasks/estimates';
-import { SAMPLE_DATADOG_ERRORS, SAMPLE_DATADOG_ERRORS_BEFORE, sampleDatadogMonitors, sampleDependencies, sampleIncidents } from './production';
+import { SAMPLE_DATADOG_ERRORS, SAMPLE_DATADOG_ERRORS_BEFORE, pretendAwsCost, sampleAwsCost, sampleDatadogMonitors, sampleDependencies, sampleIncidents } from './production';
 
 /** O exemplo pode fazer tudo: o que ele mostra só depende do que está conectado nele. */
 const EVERYTHING = new Proxy({} as Record<FeatureId, boolean>, { get: () => true });
@@ -133,12 +137,14 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
 
   // Conectar, pré-validação, segundo cérebro e Automático rodam o mesmo código do app de verdade, com o lado de fora de mentira.
   // "experimentos" (Testes Internos) não está no computador: dá para ver o "Clonar".
-  const services = createFakeServices({ delayMs: options.agentDelayMs ?? 900, projects: () => snapshot.azureProjects,
+  const fakes = createFakeServices({ delayMs: options.agentDelayMs ?? 900, projects: () => snapshot.azureProjects,
     notCloned: ['experimentos', 'portal-legado-asp', 'portal-poc-2019', 'portal-scripts-antigos', 'portal-documentos'],
     awsWay: () => snapshot.variables.find((each) => each.name === 'AWS_ENTRADA')?.value,
     // As conversas do Teams de mentira: as mesmas mensagens, fixas desde a primeira vez que alguém pergunta.
     teamsMessages: () => (teamsSample ??= sampleTeamsMessages(new Date(stamp()))),
   });
+  // A AWS de mentira só tem o Cost Explorer: os alarmes do exemplo já vêm prontos (sampleIncidents).
+  const services = { ...fakes, health: pretendAwsCost(() => new Date(stamp()), (options.agentDelayMs ?? 900) * 0.5) };
   let teamsSample: ReturnType<typeof sampleTeamsMessages> | undefined;
   const { dispose: _stop, ...connected } = connectedActions({
     read: () => snapshot,
@@ -190,6 +196,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     ...snapshot,
     localAi: PRETEND_LOCAL_AI,
     incidents: sampleIncidents(now()),
+    awsCost: sampleAwsCost(now()),
     dependencies: sampleDependencies(now(), snapshot.repositories),
     // Os serviços no Datadog, já lidos: o exemplo abre com a Sala mostrando a saúde deles.
     datadog: {
@@ -254,6 +261,11 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     createCard: (taskId) => cards.createCard(taskId),
     runBugFlow: (taskId) => flows.runAgentFlow(taskId, 'bug'),
   });
+  // A sala de guerra, o hotfix, a volta do banco e o custo da AWS: o mesmo código do app, com a AWS e o Azure de mentira.
+  const warRoom = warRoomActions({ read: () => snapshot, write: (next) => update(next), context, services, createCard: (taskId) => cards.createCard(taskId) });
+  const hotfix = hotfixActions({ read: () => snapshot, write: (next) => update(next), context, services, createCard: (taskId) => cards.createCard(taskId) });
+  const dbRevert = dbRevertActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const awsCost = awsCostActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const estimates = estimateActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const dependencies = dependencyActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // A estimativa das tarefas do exemplo, pelas regras, logo que ele abre (a IA de mentira não entra sozinha).
@@ -282,6 +294,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
         await release.settled();
         await wait(stageDelayMs);
         await release.tick();
+        await hotfix.tick();
       }
     } finally {
       pumping = false;
@@ -388,6 +401,21 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     studyBrain: study.studyAgain,
     makeIncidentCard: incidents.makeIncidentCard,
     ignoreIncident: incidents.ignoreIncident,
+    openWarRoom: warRoom.openWarRoom,
+    addIncidentNote: warRoom.addIncidentNote,
+    incidentStatusSent: warRoom.incidentStatusSent,
+    closeIncident: warRoom.closeIncident,
+    makeIncidentActionCards: warRoom.makeIncidentActionCards,
+    startHotfix: hotfix.startHotfix,
+    async shipHotfix(input) {
+      await hotfix.shipHotfix(input);
+      void pumpReleases();
+    },
+    bringBackHotfix: hotfix.bringBackHotfix,
+    suggestDbRevert: dbRevert.suggestDbRevert,
+    saveDbRevert: dbRevert.saveDbRevert,
+    rollbackDatabaseDone: dbRevert.rollbackDatabaseDone,
+    refreshAwsCost: awsCost.refreshAwsCost,
     estimateTask: estimates.estimateTask,
     checkDependencies: dependencies.checkDependencies,
     updateDependencies: dependencies.updateDependencies,

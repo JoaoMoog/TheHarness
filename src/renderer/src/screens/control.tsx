@@ -82,6 +82,7 @@ import { EmptyState, HelpTip, SetupBanner } from '@/components/help';
 import type { HelpTopicId } from '@shared/domain/help/help';
 import { ProductionIncidents } from '@/components/production-incidents';
 import { DatadogServices } from '@/components/datadog-services';
+import { AwsCostPanel } from '@/components/aws-cost';
 import { AgentWorking, RefreshCards, TaskAlerts, UrgentMark, useTaskAlerts } from '@/components/task-signals';
 import type { Alert } from '@/components/task-signals';
 import { CardChangedPill } from '@/components/card-change';
@@ -1786,6 +1787,7 @@ const ROOM_BLOCK_VIEW: Record<RoomBlockId, () => ReactNode> = {
   feed: LiveFeed,
   health: HealthGrid,
   services: DatadogServices,
+  awsCost: AwsCostPanel,
   approvals: Approvals,
   forecasts: Forecasts,
 };

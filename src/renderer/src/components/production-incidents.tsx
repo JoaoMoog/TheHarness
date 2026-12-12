@@ -3,7 +3,7 @@ import { useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ProductionIncident } from '@shared/domain/model';
 import { incidentConfig } from '@shared/domain/delivery/incident';
-import { taskRoute } from '@shared/contracts/routes';
+import { incidentRoute, taskRoute } from '@shared/contracts/routes';
 import { pageOf } from '@shared/kernel/page';
 import { Button, Code, Disclosure, Panel, Pill } from '@/components/kit';
 import { HelpTip } from '@/components/help';
@@ -55,6 +55,7 @@ function IncidentItem({ incident }: { incident: ProductionIncident }): ReactNode
         <Pill tone={STATUS_TONE[incident.status]}>{i.status[incident.status]}</Pill>
         <span className="rounded-sm border border-border px-1.5 text-caption text-muted-foreground">{i.source[incident.source ?? 'cloudwatch']}</span>
         {system ? <span className="text-caption text-muted-foreground">{system.name}</span> : null}
+        {incident.war ? <Pill tone={incident.war.closedAt ? 'ok' : 'warn'}>{incident.war.closedAt ? t.warRoom.state.closed : t.warRoom.goTo}</Pill> : null}
       </div>
       <p className="text-caption text-muted-foreground">
         {i.since(incident.since)}
@@ -103,6 +104,11 @@ function IncidentItem({ incident }: { incident: ProductionIncident }): ReactNode
               </Button>
             ) : null}
           </>
+        ) : null}
+        {!quiet ? (
+          <a href={hrefFor(incidentRoute(incident.id))} aria-label={t.warRoom.openNamed(incident.alarm)} className="text-sm font-medium underline underline-offset-2">
+            {incident.war ? t.warRoom.goTo : t.warRoom.open}
+          </a>
         ) : null}
         {task ? (
           <a href={hrefFor(taskRoute(task))} className="text-sm font-medium underline underline-offset-2">

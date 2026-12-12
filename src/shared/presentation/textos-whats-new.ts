@@ -18,6 +18,32 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.23.0',
+    items: [
+      {
+        title: 'Sala de guerra do incidente',
+        text: 'Ao aceitar um erro em produção, o Maestro abre a sala de guerra: linha do tempo montada sozinha (alarme, Subida suspeita, o que cada um fez), botões de rollback e hotfix e a mensagem de status pronta para colar no Teams, com lembrete a cada 30 minutos.',
+        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+      },
+      {
+        title: 'Relatório pós-incidente',
+        text: 'Ao encerrar o incidente, a IA escreve o que aconteceu, o impacto, a causa e as ações. Cada ação vira card no Azure com um clique.',
+      },
+      {
+        title: 'Script de banco com volta',
+        text: 'No "O que sobe", cada script de banco precisa do script que desfaz. A IA sugere, você confere e salva. Sem ele, a Subida espera. No rollback, os scripts de volta vêm na ordem certa.',
+      },
+      {
+        title: 'Hotfix guiado',
+        text: 'Num bug urgente, o botão "Começar hotfix" cria a branch a partir da produção, sobe fora da data com o motivo registrado e, no fim, leva a correção de volta para a dev.',
+      },
+      {
+        title: 'Custo da AWS por sistema',
+        text: 'Um bloco novo na Sala mostra quanto cada sistema custou na semana pelo Cost Explorer, e avisa quando o custo sobe muito depois de uma Subida. Precisa da tag de custo dos recursos (AWS_CUSTO_TAG).',
+      },
+    ],
+  },
+  {
     version: '0.22.0',
     items: [
       {

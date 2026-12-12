@@ -19,7 +19,9 @@ export type Route =
   | { screen: 'connections' }
   /** `part` 'advanced' é o "Avançado" dos Ajustes: as variáveis cruas, escondidas das perguntas. */
   | { screen: 'settings'; part?: 'advanced' }
-  | { screen: 'conversation' };
+  | { screen: 'conversation' }
+  /** A sala de guerra de um erro em produção. Fica na Sala, como a tarefa fica no Trabalho. */
+  | { screen: 'incident'; id: string };
 
 export type ScreenId = Route['screen'];
 
@@ -54,12 +56,14 @@ const PLACE_NAMES: Readonly<Record<string, Route>> = {
 const ADVANCED = 'ajustes-avancado';
 
 const TASK_PREFIX = 'tarefa-';
+const INCIDENT_PREFIX = 'incidente-';
 const PIPELINE_PREFIX = 'pipeline-';
 
 export const HOME: Route = { screen: 'control' };
 
 export function hashFor(route: Route): string {
   if (route.screen === 'task') return `#${TASK_PREFIX}${route.ref}`;
+  if (route.screen === 'incident') return `#${INCIDENT_PREFIX}${route.id}`;
   if (route.screen === 'pipelines' && route.pipelineId) return `#${PIPELINE_PREFIX}${route.pipelineId}`;
   if (route.screen === 'settings' && route.part === 'advanced') return `#${ADVANCED}`;
   return `#${NAMES[route.screen]}`;
@@ -71,6 +75,10 @@ export function parseHash(hash: string): Route {
   if (name.startsWith(TASK_PREFIX)) {
     const ref = name.slice(TASK_PREFIX.length);
     return /^[a-z0-9][a-z0-9-]*$/.test(ref) ? { screen: 'task', ref } : HOME;
+  }
+  if (name.startsWith(INCIDENT_PREFIX)) {
+    const id = name.slice(INCIDENT_PREFIX.length);
+    return /^[a-z0-9][a-z0-9-]*$/i.test(id) ? { screen: 'incident', id } : HOME;
   }
   if (name.startsWith(PIPELINE_PREFIX)) {
     const pipelineId = name.slice(PIPELINE_PREFIX.length);
@@ -90,9 +98,14 @@ export function taskRoute(task: Pick<Task, 'id' | 'cardId'>): Route {
   return { screen: 'task', ref: taskRef(task) };
 }
 
-/** A tela a que uma rota pertence: uma tarefa fica dentro da Sala, onde está a lista de tarefas. */
-export function sectionOf(route: Route): Exclude<ScreenId, 'task'> {
-  return route.screen === 'task' ? 'control' : route.screen;
+/** Onde fica a sala de guerra de um erro em produção. */
+export function incidentRoute(id: string): Route {
+  return { screen: 'incident', id };
+}
+
+/** A tela a que uma rota pertence: uma tarefa e a sala de guerra de um incidente ficam dentro da Sala. */
+export function sectionOf(route: Route): Exclude<ScreenId, 'task' | 'incident'> {
+  return route.screen === 'task' || route.screen === 'incident' ? 'control' : route.screen;
 }
 
 /**
@@ -119,7 +132,7 @@ export const PLACES: readonly Place[] = [
   { id: 'settings', tabs: [{ screen: 'settings' }, { screen: 'connections' }, { screen: 'settings', part: 'advanced' }] },
 ];
 
-const PLACE_OF: Readonly<Record<Exclude<ScreenId, 'task'>, PlaceId>> = {
+const PLACE_OF: Readonly<Record<Exclude<ScreenId, 'task' | 'incident'>, PlaceId>> = {
   control: 'room',
   conversation: 'room',
   promotions: 'delivery',

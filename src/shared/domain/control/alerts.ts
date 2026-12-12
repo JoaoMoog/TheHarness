@@ -29,7 +29,9 @@ export type AlertTarget =
   | RoomTarget
   | { kind: 'screen'; screen: 'promotions' | 'environments' | 'pipelines' | 'agents' }
   | { kind: 'pipeline'; pipelineId: string }
-  | { kind: 'day-log' };
+  | { kind: 'day-log' }
+  /** A sala de guerra de um erro em produção. */
+  | { kind: 'incident'; incidentId: string };
 
 export interface Alert {
   id: string;

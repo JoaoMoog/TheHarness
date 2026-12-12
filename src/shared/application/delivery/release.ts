@@ -18,6 +18,8 @@ import { changeTask } from '../../domain/connections/connected-state';
 import type { ChangeContext } from '../../domain/tasks/transitions';
 import { t } from '../../presentation/textos';
 import { NotAvailableError } from '../ports';
+import { heldScripts, releaseDbScripts } from './db-revert';
+import { dbRollbackText, rollbackScripts } from '../../domain/delivery/db-revert';
 import type { AzureService, PullRequestInfo, ReleaseNotesInput, Services } from '../ports';
 
 /** Quanto a IA tem para escrever as notas de versão: sem resposta, a Subida segue com a lista das tarefas. */
@@ -287,6 +289,9 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
     // Agendada para depois: o pull request abre agora, mas só junta sozinho na hora marcada.
     const scheduledFor = releaseOf(id)?.scheduledFor;
     const waits = scheduledFor !== undefined && new Date(scheduledFor).getTime() > new Date(host.context().now).getTime();
+    // Script de banco sem o script que desfaz (BANCO_VOLTA em "exigir"): o pull request abre, mas não junta sozinho até ter a volta.
+    const missing = await heldScripts(read(), services, { branches: toOpen, dbReverts: releaseOf(id)?.dbReverts }).catch(() => []);
+    if (missing.length > 0) setRelease(id, { dbHold: { missing, at: host.context().now } });
     try {
       for (const branch of toOpen) {
         const repository = snapshot.repositories.find((candidate) => candidate.name === branch.repository)!;
@@ -296,7 +301,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
           title: t.releaseWork.prTitle(release.name),
           description: `${t.releaseWork.prDescription(tasks.map((task) => task.title), branch.leftOut.length, waits ? scheduledFor : undefined, releaseOf(id)?.freezeOverride, branch.commit)}\n\n${t.releaseWork.notesInPr(notes.text, notes.technical, notes.by === 'ai')}`,
           workItemIds: cards,
-          autoComplete: !waits,
+          autoComplete: !waits && missing.length === 0,
         });
         branch.pullRequest = pr;
       }
@@ -347,9 +352,11 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
       if (movedFrom(branch, info)) return refuseMoved(id, branch, info, org, azure, projectOf(branch.repository));
       states.push({ branch, info });
     }
+    // Falta a volta de um script de banco (BANCO_VOLTA em "exigir"): o pull request espera por ela.
+    const held = Boolean(armed.dbHold?.missing.length);
     for (const { branch, info } of states) {
       // Alguém já juntou à mão: a pipeline espera a hora marcada, que é agora.
-      if (info.status === 'active') await azure.setAutoComplete(org, projectOf(branch.repository), branch.repository, branch.pullRequest!.id);
+      if (info.status === 'active' && !held) await azure.setAutoComplete(org, projectOf(branch.repository), branch.repository, branch.pullRequest!.id);
     }
     const opened = setRelease(id, { status: 'pr-open', problem: undefined });
     if (opened) {
@@ -737,7 +744,12 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
       const went = release.branches.filter((branch) => branch.pullRequest?.mergeCommit);
       const at = host.context().now;
       const branches: ReleaseRollback['branches'] = went.map((branch) => ({ repository: branch.repository, branch: `revert/${release.name.replace(/^release\//, '')}`, base: branch.base }));
-      setRelease(releaseId, { rollback: { status: 'preparing', at, branches } });
+      // O banco também volta: os scripts que desfazem os da Subida, na ordem contrária. Sem Git para ler, fica só o código.
+      const db = await releaseDbScripts(read(), services, release).catch(() => null);
+      const scripts = db ? rollbackScripts(db.scripts) : [];
+      const database = scripts.length > 0 ? { scripts } : undefined;
+      setRelease(releaseId, { rollback: { status: 'preparing', at, branches, ...(database ? { database } : {}) } });
+      const dbSection = scripts.length > 0 ? `\n\n${dbRollbackText(scripts)}` : '';
       try {
         if (went.length === 0) throw new Error(t.rollback.nothingToRevert);
         for (const [index, branch] of went.entries()) {
@@ -750,7 +762,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
             source: target.branch,
             target: branch.base,
             title: t.rollback.title(release.name),
-            description: t.rollback.description(release.name, tasks.map((task) => task.title), release.health?.worst === 'bad', suspectLine(release, branch.repository)),
+            description: `${t.rollback.description(release.name, tasks.map((task) => task.title), release.health?.worst === 'bad', suspectLine(release, branch.repository))}${dbSection}`,
             workItemIds: tasks.flatMap((task) => (task.cardId ? [task.cardId] : [])),
             autoComplete: true,
           });

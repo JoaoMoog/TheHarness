@@ -2,6 +2,7 @@ import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { HealthLogErrors, IncidentSource, ProductionIncident } from '../../domain/model';
 import { datadogAlarms, datadogConfig, errorQuery } from '../../domain/delivery/datadog';
 import { datadogConnected } from './datadog';
+import { openedWar } from '../../domain/delivery/war-room';
 import { causeOf, incidentConfig, incidentDraft, keepIncidents, LOGS_BEFORE_MINUTES, newFirings, suspectRelease, systemOfIncident, withCleared } from '../../domain/delivery/incident';
 import { changeTask } from '../../domain/connections/connected-state';
 import * as change from '../../domain/tasks/transitions';
@@ -168,7 +169,9 @@ export function incidentActions(host: IncidentsHost): IncidentActions {
       write(changeTask(made.snapshot, made.result.id, (task) => ({ ...task, history: [{ at: context.now, text: said }, ...task.history] })));
       taskId = made.result.id;
     }
-    patch(id, (current) => ({ ...current, taskId, status: 'working', problem: undefined }));
+    // Aceito: a sala de guerra abre junto, e a linha do tempo começa a contar.
+    const by = read().connections.find((connection) => connection.id === 'azure')?.account || undefined;
+    patch(id, (current) => openedWar({ ...current, taskId, status: 'working', problem: undefined }, host.context().now, by));
 
     const fail = (problem: string): void => patch(id, (current) => ({ ...current, status: 'failed', problem }));
     if (!incident.systemId) return fail(t.incidents.problem['no-system']);

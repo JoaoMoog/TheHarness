@@ -16,7 +16,7 @@ import { parseNumstatLog } from '@shared/domain/delivery/diagnosis';
 import { bumpManifest } from '@shared/domain/delivery/dependencies';
 import { trimDiff } from '@shared/domain/review/pr-review';
 import { countBugFixes, parseNumstat } from '@shared/domain/delivery/risk';
-import { MANIFESTS_MAX, isManifest } from '@shared/domain/delivery/release-contents';
+import { MANIFESTS_MAX, databaseFiles, isManifest } from '@shared/domain/delivery/release-contents';
 import type { ManifestPair } from '@shared/domain/delivery/release-contents';
 import { codeFolders, nodeCommands, nodeRunner, pipelineFiles, readmeSummary, stacksOf, usualCommands } from '@shared/domain/brain/repo-facts';
 
@@ -56,6 +56,9 @@ export interface ReposOptions {
 
 /** Até quantos dias atrás a divergência entre ambientes é procurada: o que é mais antigo que isso já virou história. */
 const DRIFT_SINCE_DAYS = 120;
+/** Os scripts de banco lidos por Subida, e quanto de cada um: o bastante para a IA sugerir a volta. */
+const SCRIPTS_MAX = 20;
+const SCRIPT_CHARS = 20_000;
 /** Quantos commits, no máximo, de cada par de ambientes. */
 const DRIFT_MAX_COMMITS = 200;
 /** "Explica pra mim": o diff que vai para a IA, menor que o da revisão (a resposta é curta e vai sem ferramentas). */
@@ -617,7 +620,13 @@ export function createReposService(options: ReposOptions = {}): ReposService {
         const [before, after] = await Promise.all([show(fork, file.path), show(headRef, file.path)]);
         manifests.push({ path: file.path, ...(before === undefined ? {} : { before }), ...(after === undefined ? {} : { after }) });
       }
-      return { files, manifests };
+      // Os scripts de banco como ficam: a IA lê só eles para sugerir o script que desfaz.
+      const scripts: Array<{ path: string; text: string }> = [];
+      for (const file of databaseFiles(files).filter((each) => each.added > 0).slice(0, SCRIPTS_MAX)) {
+        const text = await show(headRef, file.path);
+        if (text !== undefined) scripts.push({ path: file.path, text: text.slice(0, SCRIPT_CHARS) });
+      }
+      return { files, manifests, scripts };
     },
 
     async reviewCheckout({ path, source, target, signal, local = false }) {

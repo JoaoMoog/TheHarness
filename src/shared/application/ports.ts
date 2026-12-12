@@ -552,7 +552,7 @@ export interface ReposService {
    * release no servidor) muda sobre `base` (produção), e os arquivos de
    * dependências que mudam, como estavam e como ficam. Não muda nada.
    */
-  releaseContents?(input: { path: string; repository: string; base: string; branch: string; head?: string; signal?: AbortSignal }): Promise<{ files: RiskFile[]; manifests: ManifestPair[] }>;
+  releaseContents?(input: { path: string; repository: string; base: string; branch: string; head?: string; signal?: AbortSignal }): Promise<{ files: RiskFile[]; manifests: ManifestPair[]; scripts?: Array<{ path: string; text: string }> }>;
 }
 
 export interface ReviewCheckout {
@@ -731,6 +731,20 @@ export type AssistInput =
       /** Hoje, para a IA entender "ontem" e "na quinta". */
       today: string;
       facts: Array<{ id: string; at: string; text: string }>;
+      model: string;
+    }
+  | {
+      /** O relatório pós-incidente: os fatos que o app já tem do incidente (alarme, causa provável, linha do tempo). Nenhum código. */
+      kind: 'postmortem';
+      alarm: string;
+      facts: string[];
+      model: string;
+    }
+  | {
+      /** O script que desfaz um script de banco que sobe: vai só o script (sem segredos) e o caminho dele. */
+      kind: 'db-revert';
+      path: string;
+      script: string;
       model: string;
     };
 
@@ -1048,6 +1062,12 @@ export interface HealthService {
   alarms(prefixes: readonly string[]): Promise<CloudWatchAlarm[]>;
   /** Quantos eventos de um grupo de logs batem com o filtro entre dois momentos, com alguns de exemplo. */
   logErrors(input: { group: string; pattern: string; from: string; to: string }): Promise<{ count: number; samples: string[]; more: boolean }>;
+  /**
+   * O custo por dia, agrupado pelos valores de uma tag de custo, pelo Cost
+   * Explorer (GetCostAndUsage). `start` entra e `end` não ("AAAA-MM-DD").
+   * Pede ce:GetCostAndUsage; cada pedido custa US$ 0,01 na conta da AWS.
+   */
+  costs?(input: { tagKey: string; start: string; end: string }): Promise<{ unit: string; results: Array<{ day: string; estimated?: boolean; groups: Array<{ key: string; amount: number }> }> }>;
 }
 
 /** O que o agente de dependências atualiza num repositório, e onde. */

@@ -39,7 +39,7 @@ export function releaseContentsActions(host: ReleaseContentsHost): ReleaseConten
         }
         try {
           const found = await read({ path: repository.localPath, repository: branch.repository, base: branch.base, branch: branch.branch, head: branch.pullRequest?.mergeCommit ?? branch.commit });
-          repositories.push({ repository: branch.repository, files: found.files, packages: allPackageChanges(found.manifests.slice(0, MANIFESTS_MAX)) });
+          repositories.push({ repository: branch.repository, files: found.files, packages: allPackageChanges(found.manifests.slice(0, MANIFESTS_MAX)), ...(found.scripts?.length ? { scripts: found.scripts } : {}) });
         } catch {
           // Sem rede, sem a branch ou sem Git: o detalhe mostra o resto e diz o que faltou.
           repositories.push(empty('unreadable'));

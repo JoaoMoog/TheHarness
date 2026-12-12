@@ -163,7 +163,7 @@ describe('Sala do meu jeito', () => {
     expect(moveBlock(DEFAULT_LAYOUT, 'tasks', -1)).toBe(DEFAULT_LAYOUT);
     expect(moveBlock(DEFAULT_LAYOUT, 'forecasts', 1)).toBe(DEFAULT_LAYOUT);
     const upTwice = moveBlock(moveBlock(DEFAULT_LAYOUT, 'health', -1), 'health', -1);
-    expect(visibleBlocks(upTwice, 'main')).toEqual(['timeline', 'checkin', 'health', 'myDay', 'feed', 'services', 'approvals', 'forecasts']);
+    expect(visibleBlocks(upTwice, 'main')).toEqual(['timeline', 'checkin', 'health', 'myDay', 'feed', 'services', 'awsCost', 'approvals', 'forecasts']);
   });
 
   it('voltar a "Do meu jeito" recupera o que foi escolhido', () => {

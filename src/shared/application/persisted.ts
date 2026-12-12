@@ -7,7 +7,10 @@ import type { DemoScript, DemoStep } from '../domain/delivery/demo-script';
 import type {
   RequesterTold,
   WikiDraft,
+  AwsCostReading,
   DependencyReport,
+  IncidentWar,
+  TaskHotfix,
   HealthLogErrors,
   ProductionIncident,
   AuditEntry,
@@ -166,6 +169,8 @@ export interface PersistedState {
   flowLog?: FlowMark[];
   /** As regras do time que a revisão aprendeu, e as deixadas de lado. */
   reviewLessons?: ReviewLesson[];
+  /** O custo da AWS por sistema, da última leitura do Cost Explorer. */
+  awsCost?: AwsCostReading;
   /** A tarefa de que a pessoa se afastou. */
   /**
    * Chaves que uma versão mais nova do app escreveu e que esta não conhece. Elas
@@ -743,6 +748,7 @@ function task(entry: unknown): Task[] {
       requesterTold: requesterTold(entry['requesterTold']),
       wikiDraft: wikiDraft(entry['wikiDraft']),
       bugOrigins: readBugOrigins(entry['bugOrigins']),
+      hotfix: taskHotfix(entry['hotfix']),
     } satisfies Task),
   ];
 }
@@ -1195,6 +1201,7 @@ const KNOWN_KEYS = new Set([
   'demoScript',
   'flowLog',
   'reviewLessons',
+  'awsCost',
   // Da 0.7.0 à 0.8.0 ficava guardada uma tarefa que a pessoa pausou; não existe mais pausa: ela é lida e deixada de fora.
   'paused',
 ]);
@@ -1258,6 +1265,7 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     ...present('demoScript', demoScript(raw['demoScript'])),
     ...present('flowLog', readFlowLog(raw['flowLog'], taskIds)),
     ...present('reviewLessons', readReviewLessons(raw['reviewLessons'])),
+    ...present('awsCost', awsCostReading(raw['awsCost'])),
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
 }
@@ -1456,6 +1464,7 @@ export function toSnapshot(
     ...present('demoScript', state.demoScript),
     ...present('flowLog', state.flowLog),
     ...present('reviewLessons', state.reviewLessons),
+    ...present('awsCost', state.awsCost),
   };
 }
 
@@ -1516,6 +1525,7 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     ...present('demoScript', snapshot.demoScript),
     ...present('flowLog', nonEmpty(snapshot.flowLog ?? [])),
     ...present('reviewLessons', nonEmpty(snapshot.reviewLessons ?? [])),
+    ...present('awsCost', snapshot.awsCost),
   };
 }
 
@@ -1542,8 +1552,54 @@ function incident(value: unknown): ProductionIncident[] {
       taskId: optionalText(value['taskId']),
       clearedAt: optionalText(value['clearedAt']),
       problem: optionalText(value['problem']),
+      war: incidentWar(value['war']),
     }),
   ];
+}
+
+/** A sala de guerra de um incidente, como foi gravada. Um relatório que estava sendo escrito quando o app fechou volta como o das regras, vazio: dá para fechar de novo. */
+function incidentWar(value: unknown): IncidentWar | undefined {
+  if (!isRecord(value) || typeof value['openedAt'] !== 'string') return undefined;
+  const known = value as unknown as IncidentWar;
+  const notes = list(value['notes']).filter((note): note is IncidentWar['notes'][number] => isRecord(note) && typeof note['id'] === 'string' && typeof note['at'] === 'string' && typeof note['text'] === 'string');
+  const updates = list(value['updates']).filter((update): update is IncidentWar['updates'][number] => isRecord(update) && typeof update['at'] === 'string' && typeof update['text'] === 'string');
+  const report = isRecord(known.report) && typeof known.report.summary === 'string' && Array.isArray(known.report.actions) ? known.report : undefined;
+  const closedAt = optionalText(value['closedAt']);
+  return compact<IncidentWar>({
+    openedAt: value['openedAt'],
+    by: optionalText(value['by']),
+    notes,
+    updates,
+    hotfixTaskId: optionalText(value['hotfixTaskId']),
+    closedAt,
+    impact: optionalText(value['impact']),
+    // Fechado com o relatório pela metade: sem ele, a tela mostra "Fechar" de novo.
+    report: report && report.status === 'done' ? report : undefined,
+  });
+}
+
+/** O hotfix de uma tarefa, como foi gravado. */
+function taskHotfix(value: unknown): TaskHotfix | undefined {
+  if (!isRecord(value) || typeof value['startedAt'] !== 'string') return undefined;
+  const bases = list(value['bases']).filter((base): base is TaskHotfix['bases'][number] => isRecord(base) && typeof base['repositoryId'] === 'string' && typeof base['base'] === 'string');
+  return compact<TaskHotfix>({
+    startedAt: value['startedAt'],
+    incidentId: optionalText(value['incidentId']),
+    bases,
+    releaseId: optionalText(value['releaseId']),
+    problem: optionalText(value['problem']),
+  });
+}
+
+/** O custo da AWS por dia, como foi gravado: só os dias com números. */
+function awsCostReading(value: unknown): AwsCostReading | undefined {
+  if (!isRecord(value) || typeof value['at'] !== 'string' || typeof value['tagKey'] !== 'string') return undefined;
+  const days = list(value['days']).flatMap((day) => {
+    if (!isRecord(day) || typeof day['day'] !== 'string' || !isRecord(day['costs'])) return [];
+    const costs = Object.fromEntries(Object.entries(day['costs']).filter((entry): entry is [string, number] => typeof entry[1] === 'number' && Number.isFinite(entry[1])));
+    return [{ day: day['day'], costs, ...(day['estimated'] === true ? { estimated: true } : {}) }];
+  });
+  return compact<AwsCostReading>({ at: value['at'], tagKey: value['tagKey'], unit: text(value['unit'], 'USD'), days, problem: optionalText(value['problem']) });
 }
 
 /** As bibliotecas de um repositório, como foram gravadas. Uma conferida ou atualização interrompida fica dita como tal. */

@@ -20,11 +20,11 @@ export function canCollapse(block: RoomBlockId): boolean {
   return BLOCK_COLUMN[block] !== 'side' && !ALWAYS_OPEN.includes(block);
 }
 
-export type RoomBlockId = 'stats' | 'news' | 'tasks' | 'followUps' | 'team' | 'checkin' | 'myDay' | 'incidents' | 'timeline' | 'feed' | 'health' | 'services' | 'approvals' | 'forecasts';
+export type RoomBlockId = 'stats' | 'news' | 'tasks' | 'followUps' | 'team' | 'checkin' | 'myDay' | 'incidents' | 'timeline' | 'feed' | 'health' | 'services' | 'awsCost' | 'approvals' | 'forecasts';
 export type RoomColumn = 'top' | 'side' | 'main';
 export type RoomMode = 'simple' | 'complete' | 'custom';
 
-export const ROOM_BLOCKS: readonly RoomBlockId[] = ['incidents', 'stats', 'news', 'tasks', 'followUps', 'team', 'timeline', 'checkin', 'myDay', 'feed', 'health', 'services', 'approvals', 'forecasts'];
+export const ROOM_BLOCKS: readonly RoomBlockId[] = ['incidents', 'stats', 'news', 'tasks', 'followUps', 'team', 'timeline', 'checkin', 'myDay', 'feed', 'health', 'services', 'awsCost', 'approvals', 'forecasts'];
 export const ROOM_COLUMNS: readonly RoomColumn[] = ['top', 'side', 'main'];
 
 export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
@@ -41,6 +41,7 @@ export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
   feed: 'main',
   health: 'main',
   services: 'main',
+  awsCost: 'main',
   approvals: 'main',
   forecasts: 'main',
 };

@@ -49,6 +49,7 @@ import { focusModeTexts, followUpTexts } from './textos-follow-up';
 import { incidentTexts } from './textos-incidents';
 import { datadogTexts } from './textos-datadog';
 import { homologGroupTexts } from './textos-homolog-group';
+import { awsCostTexts, dbRevertTexts, hotfixTexts, warRoomTexts } from './textos-producao';
 import { estimateTexts } from './textos-estimate';
 import { dependencyTexts } from './textos-dependencies';
 import { organizeTexts } from './textos-organize';
@@ -106,6 +107,11 @@ export const t = {
   datadog: datadogTexts,
   homologGroup: homologGroupTexts,
   organize: organizeTexts,
+  /** A sala de guerra do incidente e o relatório pós-incidente (`textos-producao.ts`). */
+  warRoom: warRoomTexts,
+  hotfix: hotfixTexts,
+  dbRevert: dbRevertTexts,
+  awsCost: awsCostTexts,
   /** A estimativa pelo histórico (`textos-estimate.ts`). */
   estimate: estimateTexts,
   /** As dependências desatualizadas e com falha conhecida (`textos-dependencies.ts`). */
@@ -2317,6 +2323,10 @@ export const t = {
       SAUDE_JANELA_MINUTOS: 'Saúde: minutos de conferida',
       SAUDE_ALARMES: 'Saúde: alarmes do CloudWatch',
       PRODUCAO_ERRO_CARD: 'Erro em produção: criar o card de bug',
+      INCIDENTE_STATUS_MIN: 'Incidente: minutos entre as mensagens de status',
+      BANCO_VOLTA: 'Script de banco: exigir o que desfaz',
+      AWS_CUSTO_TAG: 'Custo da AWS: tag do sistema',
+      AWS_CUSTO_ALERTA: 'Custo da AWS: aumento que vira aviso (%)',
       TESTES_COMANDO: 'Comando dos testes',
       SAUDE_LOGS: 'Saúde: grupos de logs',
       SAUDE_FILTRO_ERRO: 'Saúde: o que é erro',
@@ -2394,6 +2404,10 @@ export const t = {
       DATADOG_MONITORES: 'Só os monitores que batem com este filtro, como na tela Manage Monitors do Datadog (ex.: team:pagamentos). Vazio: todos.',
       PRODUCAO_ERRO_CARD:
         'Quando um alarme de produção (os de SAUDE_ALARMES) ou um monitor do Datadog em alerta dispara. "propor" (padrão): aparece na Sala com os erros dos logs e a provável causa, e vira card de bug com um clique. "fazer": o Maestro cria a tarefa, o card de bug e chama o agente de bug sozinho. "desligado": não olha.',
+      INCIDENTE_STATUS_MIN: 'Na sala de guerra de um incidente, de quantos em quantos minutos o Maestro lembra de mandar a mensagem de status para o time. Padrão: 30.',
+      BANCO_VOLTA: 'Quando uma Subida leva script de banco. "exigir" (padrão): o pull request para produção só entra quando cada script tiver o script que o desfaz (no repositório, pela ferramenta ou escrito no "O que sobe"). "avisar": só mostra o que falta.',
+      AWS_CUSTO_TAG: 'A tag de custo da AWS que diz o sistema de cada recurso (ex.: sistema). Ela precisa estar ativada como tag de alocação de custo no Billing. Vazia: o custo por sistema fica desligado.',
+      AWS_CUSTO_ALERTA: 'Quanto o custo por dia de um sistema precisa subir, depois de uma Subida, para virar aviso. Padrão: 30 (%).',
       TESTES_COMANDO: 'Só se o app não descobrir sozinho como testar: o comando que roda os testes, como npm test ou dotnet test. Vale para a revisão e para o agente de dependências.',
       COPILOT_GITHUB_TOKEN: 'Só se o botão Conectar não conseguir entrar. Um token do GitHub com a permissão "Copilot Requests".',
       COPILOT_MOTOR: 'Só se a rede bloquear o download: o caminho de um motor do Copilot já instalado.',

@@ -100,6 +100,18 @@ export interface PromotionReview {
 
 export type ClientValidation = 'not-sent' | 'waiting' | 'approved' | 'rejected';
 
+/** O caminho do hotfix de uma tarefa: branch de produção, correção, Subida fora da data, volta para a dev. */
+export interface TaskHotfix {
+  startedAt: string;
+  /** O erro em produção de onde ele saiu. */
+  incidentId?: string;
+  /** A branch de produção de cada repositório, de onde a do hotfix saiu. */
+  bases: Array<{ repositoryId: string; base: string }>;
+  /** A Subida do hotfix, depois de "Subir agora". */
+  releaseId?: string;
+  problem?: string;
+}
+
 export interface TaskRepository {
   repositoryId: string;
   branch: string;
@@ -251,6 +263,8 @@ export interface Task {
   cardMessages?: CardMessages;
   /** As horas que já foram para o campo Completed Work do card, por dia (`domain/tasks/work-log`). */
   hours?: TaskHours;
+  /** Um hotfix: a branch sai de produção e sobe fora da data (`domain/delivery/hotfix`). */
+  hotfix?: TaskHotfix;
   /** "Passagem de bastão": o card foi passado para um colega, com o resumo da tarefa. */
   handoff?: TaskHandoff;
   /** O prazo foi o Maestro que deu, porque o pedido não dizia: a pessoa muda quando quiser. */

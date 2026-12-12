@@ -3,6 +3,7 @@ import type {
   AiUsage,
   AppProblem,
   AuditEntry,
+  AwsCostReading,
   AzureProject,
   BrainEvent,
   BrainNote,
@@ -122,6 +123,8 @@ export interface Snapshot {
   agentQueue?: AgentQueue;
   /** O último roteiro da demo da sprint (`domain/delivery/demo-script`). */
   demoScript?: DemoScript;
+  /** O custo da AWS por sistema, pelo Cost Explorer (`domain/delivery/aws-cost`): lido poucas vezes por dia, guardado. */
+  awsCost?: AwsCostReading;
   /** A Conversa aberta agora, ou a última, para o resumo. Fica só na memória: nunca no arquivo de dados. */
   conversation?: Conversation;
 }

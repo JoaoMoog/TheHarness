@@ -14,6 +14,8 @@ import { nextAction } from '@shared/domain/tasks/route';
 import { FAKE_MERGE_COMMIT, FAKE_RELEASE_COMMIT, createFakeServices } from '@shared/adapters/sample/fake-services';
 import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 import { t } from '@shared/presentation/textos';
+import { dbRevertActions } from '@shared/application/delivery/db-revert';
+import { revertKey } from '@shared/domain/delivery/db-revert';
 
 const NOW = new Date(2026, 10, 25, 9, 30);
 const ORG = 'https://dev.azure.com/empresa';
@@ -43,8 +45,12 @@ function onTheApp(snapshot: Snapshot): Snapshot {
   return { ...snapshot, settings: { ...snapshot.settings, releaseScheduler: { ...snapshot.settings.releaseScheduler, enabled: false } } };
 }
 
-function host(services: Services, start: Snapshot = inHomologation(buildSampleSnapshot(NOW))) {
-  let snapshot = start;
+/**
+ * Os testes daqui não são sobre o script de banco com volta (esses estão em
+ * producao-incidente.test.ts): o banco só avisa, para o pull request juntar sozinho.
+ */
+function host(services: Services, start: Snapshot = inHomologation(buildSampleSnapshot(NOW)), banco: 'exigir' | 'avisar' = 'avisar') {
+  let snapshot: Snapshot = { ...start, variables: [...start.variables.filter((each) => each.name !== 'BANCO_VOLTA'), { name: 'BANCO_VOLTA', value: banco, set: true, source: 'you' as const }] };
   let clock = NOW;
   const base = {
     read: () => snapshot,
@@ -113,6 +119,25 @@ describe('o de acordo para produção', () => {
 });
 
 describe('a Subida para produção', () => {
+  it('com BANCO_VOLTA em "exigir", um script de banco sem volta segura o pull request até a volta ser salva', async () => {
+    const services = fakes();
+    const created = vi.spyOn(services.azure!, 'createPullRequest');
+    const auto = vi.spyOn(services.azure!, 'setAutoComplete');
+    const app = host(services, inHomologation(buildSampleSnapshot(NOW)), 'exigir');
+    await app.promotion.findPipelines();
+    await app.actions.recordConsent(CLIENT);
+    await app.actions.createRelease({ taskIds: ['t-4521'] });
+    await app.actions.settled();
+    expect(created).toHaveBeenCalledWith(ORG, 'Pagamentos MM', 'portal-api', expect.objectContaining({ autoComplete: false }));
+    expect(app.release().dbHold?.missing).toEqual([revertKey('portal-api', 'db/migrations/2026_12_juros_diarios.sql')]);
+
+    const db = dbRevertActions({ read: app.get, write: app.write, context: () => ({ now: NOW.toISOString(), newId: (prefix: string) => `${prefix}-new` }), services });
+    await db.saveDbRevert({ releaseId: app.release().id, repository: 'portal-api', path: 'db/migrations/2026_12_juros_diarios.sql', script: 'ALTER TABLE boletos DROP COLUMN juros_diarios;', by: 'person' });
+    expect(app.release().dbHold).toBeUndefined();
+    expect(app.release().dbReverts?.[revertKey('portal-api', 'db/migrations/2026_12_juros_diarios.sql')]?.script).toContain('DROP COLUMN');
+    expect(auto).toHaveBeenCalled();
+  });
+
   it('monta a branch de release com só os commits da tarefa, abre o pull request e publica com o fluxo completo', async () => {
     const services = fakes();
     const build = vi.spyOn(services.repos!, 'buildRelease');

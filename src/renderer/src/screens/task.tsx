@@ -48,6 +48,7 @@ import { hrefFor, navigate } from '@/lib/router';
 import { DuePill, UrgentMark } from '@/components/task-signals';
 import { CardChangePanel, CardChangedPill } from '@/components/card-change';
 import { DeliveredPanels } from '@/components/people';
+import { HotfixPanel } from '@/components/hotfix-panel';
 import { t } from '@/textos';
 import { ScreenTabPanel, ScreenTabs, TabDot } from '@/components/screen-tabs';
 import { useRemembered } from '@/lib/remembered';
@@ -933,6 +934,8 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
         <DeliveredPanels task={task} />
         <FocusStrip task={task} />
         <WhereIStopped task={task} />
+        {/* O hotfix guiado: branch de produção, correção, Subida fora da data e a volta para a dev. */}
+        {features.branches ? <HotfixPanel task={task} /> : null}
         {pipelinesRoute ? <NextStepPanel task={task} /> : null}
         {/* Um card vai para o quadro de um sistema: o sistema vem primeiro. */}
         {features.cardsCreate && task.cardId === undefined && task.stage !== 'done' && task.systemId ? <CardBlock task={task} /> : null}

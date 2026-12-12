@@ -346,8 +346,10 @@ export function agentActions(host: AgentsHost): AgentActions {
       // A branch de cada repositório, numa pasta à parte, a partir da base como está no servidor.
       const prepared: Array<{ repository: RepositoryDef; worktree: string; branch: FixBranch }> = [];
       for (const repository of targets) {
-        const base = repository.baseBranch;
-        const target = repository.environmentBranches.dev || base;
+        // Um hotfix corrige a partir de produção, e a correção vai para produção (pelo "Subir agora" do hotfix).
+        const prod = task.hotfix?.bases.find((each) => each.repositoryId === repository.id)?.base;
+        const base = prod ?? repository.baseBranch;
+        const target = prod ?? (repository.environmentBranches.dev || base);
         const { worktree } = await prepareFix({ path: repository.localPath, base, branch, signal });
         prepared.push({ repository, worktree, branch: { repository: repository.name, branch, base: target, changedFiles: [] } });
       }
@@ -385,7 +387,8 @@ export function agentActions(host: AgentsHost): AgentActions {
       const org = variableValue(read().variables, 'AZURE_DEVOPS_ORG');
       const createPullRequest = services.azure?.createPullRequest?.bind(services.azure);
       let prProblem: string | undefined;
-      if (org && createPullRequest) {
+      // Num hotfix, o pull request para produção é o do "Subir agora", com o motivo: aqui só a branch.
+      if (org && createPullRequest && !task.hotfix) {
         const description = [
           ...(why === 'build' && pipelineName ? [t.agentWork.prBroke(pipelineName, failed?.failure?.summary), ''] : []),
           ...(why === 'bug' && reproduction ? [t.autopilot.bug.prReproduced(reproduction.explanation), ''] : []),

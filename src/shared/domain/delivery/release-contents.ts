@@ -37,6 +37,8 @@ export interface ReleaseRepoContents {
   /** Os arquivos que mudam, com as linhas, como o `git diff --numstat` conta. */
   files: RiskFile[];
   packages: PackageChange[];
+  /** Os scripts de banco como ficam com a Subida (alguns, cortados), para a IA sugerir a volta. */
+  scripts?: Array<{ path: string; text: string }>;
   /** Por que não deu para ler este repositório (sem clone neste computador, sem Git, sem rede). */
   problem?: 'no-clone' | 'no-git' | 'unreadable';
 }

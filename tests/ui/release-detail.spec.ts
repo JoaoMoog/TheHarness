@@ -19,6 +19,20 @@ async function scheduleRelease(page: Page): Promise<void> {
 }
 
 test.describe('o que sobe na Subida agendada', () => {
+  test('cada script de banco pede o script que desfaz; a IA sugere e a pessoa salva', async ({ page }) => {
+    await scheduleRelease(page);
+    await page.getByRole('button', { name: /^Próxima Subida:/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'O que sobe' });
+    const back = dialog.getByRole('region', { name: 'Volta do banco' });
+    await expect(back.getByText('Falta o script que desfaz')).toBeVisible();
+    await back.getByRole('button', { name: 'Escrever a volta' }).click();
+    await back.getByRole('button', { name: 'Pedir à IA' }).click();
+    await expect(back.getByLabel(/Script que desfaz/)).not.toHaveValue('');
+    await back.getByRole('button', { name: 'Salvar a volta' }).click();
+    await expect(back.getByText('Todos os scripts de banco têm volta.')).toBeVisible();
+    await expect(back.getByText('Volta sugerida pela IA, conferida por você')).toBeVisible();
+  });
+
   test('pela Sala: cards, repositórios, pacotes, scripts de banco, commits, risco e notas', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(String(error)));

@@ -10,6 +10,7 @@ import { releaseSheet } from '@shared/presentation/release-sheet';
 import { Button, Code, Disclosure, Pill } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { Explain } from '@/components/explain';
+import { DbRevertSection } from '@/components/db-revert';
 import { ReleaseHealthView } from '@/components/release-health';
 import { ReleaseNotesView } from '@/components/release-notes';
 import { ReleaseRisk } from '@/components/release-risk';
@@ -274,6 +275,8 @@ export function ReleaseDetail({ release }: { release: Release }): ReactNode {
           ))}
         </ul>
       </Section>
+
+      <DbRevertSection release={release} contents={contents} />
 
       {/* A nota de risco já vem com o seu título ("Risco da subida"). */}
       {waiting && release.taskIds.length > 0 ? <ReleaseRisk taskIds={release.taskIds} environment="prod" at={when} /> : null}

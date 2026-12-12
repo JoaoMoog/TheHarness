@@ -71,3 +71,32 @@ export function readCommitMessageAnswer(raw: unknown, cardId?: number): string |
   const body = said(answer['body'], 1500);
   return body ? `${subject}\n\n${body}` : subject;
 }
+
+/** O relatório pós-incidente da IA: o que veio fora do combinado fica de fora; sem resumo e causa, não vale. */
+export function readPostmortemAnswer(raw: unknown): { summary: string; impact: string; cause: string; lessons: string[]; actions: Array<{ title: string; why?: string }> } | null {
+  const answer = asJson(raw);
+  if (!isRecord(answer)) return null;
+  const summary = said(answer['summary'], 1200);
+  const cause = said(answer['cause'], 800);
+  if (!summary || !cause) return null;
+  const lines = (value: unknown, max: number, count: number): string[] => (Array.isArray(value) ? value : []).map((line) => said(line, max, true)).filter(Boolean).slice(0, count);
+  const actions = (Array.isArray(answer['actions']) ? answer['actions'] : [])
+    .flatMap((entry) => {
+      if (!isRecord(entry)) return [];
+      const title = said(entry['title'], 200, true);
+      const why = said(entry['why'], 200, true);
+      return title ? [{ title, ...(why ? { why } : {}) }] : [];
+    })
+    .slice(0, 6);
+  return { summary, impact: said(answer['impact'], 600), cause, lessons: lines(answer['lessons'], 300, 5), actions };
+}
+
+/** O script de volta que a IA sugeriu: o texto e o aviso, sem segredos. */
+export function readDbRevertAnswer(raw: unknown): { script: string; note?: string } | null {
+  const answer = asJson(raw);
+  if (!isRecord(answer)) return null;
+  const script = said(answer['script'], 20_000).trim();
+  if (!script) return null;
+  const note = said(answer['note'], 400, true);
+  return { script, ...(note ? { note } : {}) };
+}

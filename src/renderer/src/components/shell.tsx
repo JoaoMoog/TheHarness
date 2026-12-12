@@ -67,7 +67,7 @@ export function availableTabs(id: PlaceId, features: Features): Route[] {
 /** O nome de uma aba dentro do lugar dela. */
 function tabLabel(tab: Route): string {
   if (tab.screen === 'settings') return tab.part === 'advanced' ? t.nav.advanced : t.nav.general;
-  if (tab.screen === 'task') return t.nav.control;
+  if (tab.screen === 'task' || tab.screen === 'incident') return t.nav.control;
   return t.nav[tab.screen];
 }
 

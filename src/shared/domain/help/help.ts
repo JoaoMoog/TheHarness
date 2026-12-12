@@ -19,6 +19,7 @@ export type HelpTopicId =
   | 'feed'
   | 'health'
   | 'services'
+  | 'awsCost'
   | 'approvals'
   | 'forecasts'
   // Na tela da tarefa.
@@ -81,6 +82,7 @@ export const TOPIC_TERMS: Readonly<Record<HelpTopicId, readonly GlossaryTermId[]
   feed: ['pipeline', 'divergencia', 'pedido'],
   health: ['homologacao', 'divergencia', 'subida'],
   services: ['card', 'agente'],
+  awsCost: ['subida'],
   approvals: ['agente', 'automatico'],
   forecasts: ['card'],
   wiki: ['cerebro', 'card'],

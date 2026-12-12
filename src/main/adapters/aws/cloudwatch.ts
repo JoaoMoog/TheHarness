@@ -43,6 +43,9 @@ const TIMEOUT_MS = 20_000;
 const ALARM_PAGES = 5;
 /** Páginas de eventos de log por grupo (até 1.000 cada): mais do que isso é "muitos erros". */
 const LOG_PAGES = 5;
+/** Páginas do Cost Explorer: cada uma custa US$ 0,01; 21 dias por tag cabem em poucas. */
+const COST_PAGES = 5;
+const COST_EXPLORER_REGION = 'us-east-1';
 
 /** Se há como assinar: chaves guardadas, um perfil, ou a AWS conectada sem ser só pela chave do Bedrock. */
 export function canSign(settings: CloudWatchSettings, connected: boolean): boolean {
@@ -61,7 +64,7 @@ async function credentialsOf(settings: CloudWatchSettings): Promise<AwsCredentia
 
 /** Um pedido assinado (SigV4) a um serviço da AWS. */
 export async function signed(
-  service: 'monitoring' | 'logs',
+  service: 'monitoring' | 'logs' | 'ce',
   region: string,
   credentials: AwsCredentials,
   headers: Record<string, string>,
@@ -126,14 +129,16 @@ export function createCloudWatchService(options: CloudWatchOptions): HealthServi
   const note = options.note ?? (() => undefined);
   const credentials = options.credentials ?? credentialsOf;
 
-  async function send(service: 'monitoring' | 'logs', headers: Record<string, string>, body: string): Promise<string> {
+  async function send(service: 'monitoring' | 'logs' | 'ce', headers: Record<string, string>, body: string): Promise<string> {
     const settings = options.settings();
-    const { url, init } = await signed(service, settings.region, await credentials(settings), headers, body);
+    // O Cost Explorer só atende em us-east-1, qualquer que seja a região dos recursos.
+    const region = service === 'ce' ? COST_EXPLORER_REGION : settings.region;
+    const { url, init } = await signed(service, region, await credentials(settings), headers, body);
     const started = Date.now();
     const response = await options.fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
     const text = await response.text();
     // Nunca uma chave nem o que os logs dizem: só o serviço, a região e como terminou.
-    note('cloudwatch', { service, region: settings.region, status: response.status, ms: Date.now() - started });
+    note('cloudwatch', { service, region, status: response.status, ms: Date.now() - started });
     if (!response.ok) throw new Error(awsProblem(response.status, text));
     return text;
   }
@@ -186,5 +191,58 @@ export function createCloudWatchService(options: CloudWatchOptions): HealthServi
       }
       return { count, samples, more: Boolean(nextToken) && count > 0 };
     },
+
+    async costs({ tagKey, start, end }) {
+      const results: Array<{ day: string; estimated?: boolean; groups: Array<{ key: string; amount: number }> }> = [];
+      let unit = 'USD';
+      let nextPageToken: string | undefined;
+      for (let page = 0; page < COST_PAGES; page += 1) {
+        const body = JSON.stringify({
+          TimePeriod: { Start: start, End: end },
+          Granularity: 'DAILY',
+          Metrics: ['UnblendedCost'],
+          GroupBy: [{ Type: 'TAG', Key: tagKey }],
+          ...(nextPageToken ? { NextPageToken: nextPageToken } : {}),
+        });
+        const text = await send('ce', { 'content-type': 'application/x-amz-json-1.1', 'x-amz-target': 'AWSInsightsIndexService.GetCostAndUsage' }, body);
+        const answer = parseCostAnswer(text);
+        if (answer.unit) unit = answer.unit;
+        for (const result of answer.results) {
+          const known = results.find((each) => each.day === result.day);
+          if (known) known.groups.push(...result.groups);
+          else results.push(result);
+        }
+        nextPageToken = answer.nextPageToken;
+        if (!nextPageToken) break;
+      }
+      return { unit, results };
+    },
   };
+}
+
+interface CostAmount {
+  Amount?: string;
+  Unit?: string;
+}
+
+/** Uma resposta do GetCostAndUsage: por dia, cada grupo ("tag$valor") com o custo. */
+export function parseCostAnswer(text: string): { unit?: string; nextPageToken?: string; results: Array<{ day: string; estimated?: boolean; groups: Array<{ key: string; amount: number }> }> } {
+  const json = JSON.parse(text) as {
+    NextPageToken?: string;
+    ResultsByTime?: Array<{ TimePeriod?: { Start?: string }; Estimated?: boolean; Groups?: Array<{ Keys?: string[]; Metrics?: Record<string, CostAmount> }> }>;
+  };
+  let unit: string | undefined;
+  const results = (json.ResultsByTime ?? []).flatMap((result) => {
+    const day = result.TimePeriod?.Start;
+    if (!day) return [];
+    const groups = (result.Groups ?? []).flatMap((group) => {
+      const metric = group.Metrics?.['UnblendedCost'];
+      const amount = Number(metric?.Amount);
+      if (!Number.isFinite(amount)) return [];
+      unit ??= metric?.Unit;
+      return [{ key: group.Keys?.[0] ?? '', amount }];
+    });
+    return [{ day, ...(result.Estimated ? { estimated: true } : {}), groups }];
+  });
+  return { ...(unit ? { unit } : {}), ...(json.NextPageToken ? { nextPageToken: json.NextPageToken } : {}), results };
 }

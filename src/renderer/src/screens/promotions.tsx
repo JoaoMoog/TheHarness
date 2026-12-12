@@ -11,6 +11,7 @@ import { nextAction, routeOptionsOf } from '@shared/domain/tasks/route';
 import { taskRoute } from '@shared/contracts/routes';
 import { Button, Code, Disclosure, EmptyNote, Panel, PanelHeader, Pill, ScreenHeader } from '@/components/kit';
 import { Checkbox } from '@/components/ui/checkbox';
+import { RollbackDatabase } from '@/components/db-revert';
 import { ReleaseDiagnosisView } from '@/components/release-diagnosis';
 import { ReleaseHealthView } from '@/components/release-health';
 import { Explain } from '@/components/explain';
@@ -402,6 +403,7 @@ function ReleaseItem({ release }: { release: Release }): ReactNode {
             )}
           </div>
           {rollback.problem ? <p className="text-destructive">{rollback.problem}</p> : null}
+          <RollbackDatabase release={release} />
         </div>
       ) : null}
       {release.branches.some((branch) => branch.pullRequest) ? (

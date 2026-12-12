@@ -30,6 +30,10 @@ import { homologGroupActions } from './delivery/homolog-group';
 import { releaseActions } from './delivery/release';
 import { healthActions } from './delivery/health';
 import { incidentActions } from './delivery/incidents';
+import { warRoomActions } from './delivery/war-room';
+import { hotfixActions } from './delivery/hotfix';
+import { dbRevertActions } from './delivery/db-revert';
+import { awsCostActions } from './delivery/aws-cost';
 import { datadogActions } from './delivery/datadog';
 import { dependencyActions } from './delivery/dependencies';
 import { estimateActions } from './tasks/estimates';
@@ -163,6 +167,7 @@ const KEPT = [
   'dependencies',
   'flowLog',
   'reviewLessons',
+  'awsCost',
 ] as const satisfies ReadonlyArray<keyof Snapshot>;
 
 let idSequence = 0;
@@ -349,6 +354,14 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     createCard: (taskId) => cards.createCard(taskId),
     runBugFlow: (taskId) => flows.runAgentFlow(taskId, 'bug'),
   });
+  // A sala de guerra do incidente, o relatório pós-incidente e os cards de ação.
+  const warRoom = warRoomActions({ read: () => snapshot, write: update, context, services, createCard: (taskId) => cards.createCard(taskId) });
+  // O hotfix guiado: branch de produção, Subida fora da data e a volta para a dev.
+  const hotfix = hotfixActions({ read: () => snapshot, write: update, context, services, createCard: (taskId) => cards.createCard(taskId) });
+  // Script de banco com volta: a IA sugere, a pessoa salva, o pull request espera.
+  const dbRevert = dbRevertActions({ read: () => snapshot, write: update, context, services });
+  // O custo da AWS por sistema, pelo Cost Explorer, poucas vezes por dia.
+  const awsCost = awsCostActions({ read: () => snapshot, write: update, context, services });
   // Os serviços no Datadog: o estado dos monitores e os erros nos logs, lidos de tempos em tempos.
   const datadog = datadogActions({ read: () => snapshot, write: update, context, services });
   // A estimativa pelo histórico: quanto tarefas parecidas que a pessoa já fez levaram.
@@ -393,6 +406,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     await datadog.tick().catch(() => undefined);
     // O grupo de homologação só precisa do Teams: posta o que chegou em homologação e lê os 👍 e as planilhas.
     await homolog.tick().catch(() => undefined);
+    // O lembrete da mensagem de status e o custo da AWS não precisam do Azure.
+    await warRoom.tick().catch(() => undefined);
+    await awsCost.tick().catch(() => undefined);
     if (!azureConnected()) {
       await health.tick().catch(() => undefined);
       await incidents.tick().catch(() => undefined);
@@ -406,6 +422,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     }
     await promotion.tick().catch(() => undefined);
     await release.tick().catch(() => undefined);
+    await hotfix.tick().catch(() => undefined);
     await health.tick().catch(() => undefined);
     await incidents.tick().catch(() => undefined);
     await reviewRequests.refresh().catch(() => undefined);
@@ -664,6 +681,18 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     runAgentFlow: flows.runAgentFlow,
     makeIncidentCard: incidents.makeIncidentCard,
     ignoreIncident: incidents.ignoreIncident,
+    openWarRoom: warRoom.openWarRoom,
+    addIncidentNote: warRoom.addIncidentNote,
+    incidentStatusSent: warRoom.incidentStatusSent,
+    closeIncident: warRoom.closeIncident,
+    makeIncidentActionCards: warRoom.makeIncidentActionCards,
+    startHotfix: hotfix.startHotfix,
+    shipHotfix: hotfix.shipHotfix,
+    bringBackHotfix: hotfix.bringBackHotfix,
+    suggestDbRevert: dbRevert.suggestDbRevert,
+    saveDbRevert: dbRevert.saveDbRevert,
+    rollbackDatabaseDone: dbRevert.rollbackDatabaseDone,
+    refreshAwsCost: awsCost.refreshAwsCost,
     estimateTask: estimates.estimateTask,
     checkDependencies: dependencies.checkDependencies,
     updateDependencies: dependencies.updateDependencies,

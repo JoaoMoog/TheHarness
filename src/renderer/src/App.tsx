@@ -25,6 +25,7 @@ import { PromotionsScreen } from '@/screens/promotions';
 import { EnvironmentsScreen } from '@/screens/environments';
 import { SettingsScreen } from '@/screens/settings';
 import { TaskScreen } from '@/screens/task';
+import { IncidentScreen } from '@/screens/incident';
 
 function Screen({ route }: { route: Route }): ReactNode {
   switch (route.screen) {
@@ -48,6 +49,8 @@ function Screen({ route }: { route: Route }): ReactNode {
       return <SettingsScreen part={route.part} />;
     case 'conversation':
       return <ConversationScreen />;
+    case 'incident':
+      return <IncidentScreen incidentId={route.id} />;
   }
 }
 
