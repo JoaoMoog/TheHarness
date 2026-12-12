@@ -45,6 +45,7 @@ import { flowTexts } from './textos-flows';
 import { modelTexts } from './textos-models';
 import { alertTexts, doneTexts } from './textos-alerts';
 import { releaseDetailTexts } from './textos-release-detail';
+import { focusModeTexts, followUpTexts } from './textos-follow-up';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -80,6 +81,8 @@ export const t = {
   /** O passeio da primeira vez (`textos-tour.ts`). */
   tour: tourTexts,
   team: teamTexts,
+  followUp: followUpTexts,
+  focusMode: focusModeTexts,
   /** Os fluxos de agentes e o jeito de cada agente (`textos-flows.ts`). */
   flows: flowTexts,
   /** O modelo de IA de cada agente (`textos-models.ts`). */

@@ -155,6 +155,8 @@ export interface GraphLogin {
   signIn(input: { step: StepReporter; signal: AbortSignal; deviceCode?: boolean }): Promise<TokenAnswer>;
   /** Lê um endereço do Graph, esperando quando ele pede, com uma chave nova quando a que está em mãos para de funcionar. */
   get<T>(url: string, signal?: AbortSignal, headers?: Record<string, string>): Promise<T>;
+  /** Escreve no Graph (POST ou PATCH com JSON), com as mesmas esperas e a mesma renovação do `get`. */
+  send<T>(method: 'POST' | 'PATCH', url: string, body: unknown, signal?: AbortSignal): Promise<T>;
   /** A chave de agora, renovada quando está para vencer: para ler quem entrou. */
   key(signal?: AbortSignal): Promise<string>;
   /** Esquece o login. */
@@ -322,6 +324,14 @@ export function createGraphLogin(options: GraphLoginOptions, words: GraphLoginWo
   }
 
   async function get<T>(url: string, signal?: AbortSignal, headers: Record<string, string> = {}): Promise<T> {
+    return request<T>('GET', url, undefined, signal, headers);
+  }
+
+  async function send<T>(method: 'POST' | 'PATCH', url: string, body: unknown, signal?: AbortSignal): Promise<T> {
+    return request<T>(method, url, body, signal, {});
+  }
+
+  async function request<T>(method: 'GET' | 'POST' | 'PATCH', url: string, body: unknown, signal: AbortSignal | undefined, headers: Record<string, string>): Promise<T> {
     let renewed = false;
     for (let waits = 0; ; ) {
       const token = await key(signal);
@@ -329,7 +339,9 @@ export function createGraphLogin(options: GraphLoginOptions, words: GraphLoginWo
       let response: Response;
       try {
         response = await options.fetch(url, {
-          headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', ...headers },
+          method,
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+          headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
           signal: AbortSignal.any([AbortSignal.timeout(REQUEST_TIMEOUT_MS), ...(signal ? [signal] : [])]),
         });
       } catch (error) {
@@ -356,6 +368,8 @@ export function createGraphLogin(options: GraphLoginOptions, words: GraphLoginWo
       if (response.status === 403) throw new ConnectError(words.forbidden, '403');
       if (response.status === 429 || response.status >= 500) throw new ConnectError('offline', String(response.status));
       if (!response.ok) throw new ConnectError('unexpected', String(response.status));
+      // Um PATCH pode voltar sem corpo.
+      if (response.status === 204) return undefined as T;
       try {
         return (await response.json()) as T;
       } catch (error) {
@@ -372,6 +386,7 @@ export function createGraphLogin(options: GraphLoginOptions, words: GraphLoginWo
       return answer;
     },
     get,
+    send,
     key,
     forget,
     graph,

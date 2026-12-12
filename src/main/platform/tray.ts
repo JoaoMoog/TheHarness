@@ -23,6 +23,8 @@ export interface TrayActions {
   dayLog: () => void;
   /** Abre o app onde ele diz por onde começar. */
   suggest: () => void;
+  /** O modo foco: `true` enquanto vale, e o que fazer ao clicar (começar ou terminar). */
+  focus: { on: () => boolean; toggle: () => void };
 }
 
 function iconPath(): string | null {
@@ -52,6 +54,7 @@ export function createTray(actions: TrayActions): Tray | null {
       { label: `${t.tray.talk}\t${keys.pause}`, click: actions.talk },
       { label: t.tray.dayLog, click: actions.dayLog },
       { label: t.tray.suggest, click: actions.suggest },
+      { label: actions.focus.on() ? t.focusMode.end : t.focusMode.start, click: actions.focus.toggle },
     ];
     return Menu.buildFromTemplate([
       { label: t.tray.open, click: actions.open },

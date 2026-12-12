@@ -27,6 +27,7 @@ import { conversationActions } from '../../application/checkin/conversation';
 import { cardActions } from '../../application/tasks/cards';
 import { cardPreviewOf } from '../../domain/tasks/cards';
 import { teamsActions } from '../../application/tasks/teams';
+import { followUpActions } from '../../application/tasks/follow-up';
 import { sampleTeamsMessages } from './teams';
 import { connectedActions } from '../../application/connections/connected';
 import { setSecretPresence } from '../../domain/connections/connected-state';
@@ -137,6 +138,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     progressEveryMs: 0,
   });
   const automatic = autoActions({ read: () => snapshot, write: (next) => update(next), context, services, connected });
+  // Parado e prazos e o modo foco, como no app: o card de outro time vem do Azure de mentira.
+  const followUp = followUpActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // O agente do Teams, como no app: as mensagens de mentira viram pedidos.
   const teams = teamsActions({
     read: () => snapshot,
@@ -312,6 +315,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
 
   return {
     getSnapshot: () => snapshot,
+    ...followUp,
 
     chooseLocalAiFiles: localAi.chooseLocalAiFiles,
     cancelLocalAi: localAi.cancelLocalAi,

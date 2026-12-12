@@ -18,6 +18,7 @@ import { GlossaryDialog } from '@/components/help';
 import { WhatsNewDialog } from '@/components/whats-new';
 import { AlertsDialog } from '@/components/alerts';
 import { DailyDialog, HandoffDialog, HoursDialog, WeekDialog } from './my-day';
+import { FollowUpMessageDialog, WaitingDialog } from '@/components/follow-ups';
 
 /** Mostra a camada que estiver aberta, se houver. */
 export function Overlays(): ReactNode {
@@ -83,5 +84,9 @@ export function Overlays(): ReactNode {
       return <WeekDialog />;
     case 'handoff':
       return <HandoffDialog />;
+    case 'waiting-on':
+      return <WaitingDialog key={overlay.taskId} taskId={overlay.taskId} />;
+    case 'follow-up-message':
+      return <FollowUpMessageDialog key={`${overlay.taskId}-${overlay.message}`} taskId={overlay.taskId} message={overlay.message} />;
   }
 }

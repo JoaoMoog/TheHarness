@@ -38,6 +38,7 @@ import { replayTour } from '@/lib/tour';
 import { t } from '@/textos';
 import { FocusNoticeInPage, NowBar } from '@/components/now';
 import { AlertsButton } from '@/components/alerts';
+import { FocusModeBadge } from '@/components/focus-mode';
 
 interface PlaceEntry {
   id: PlaceId;
@@ -538,6 +539,8 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
       {/* Na tela larga, a tarefa atual pode encolher para caber; na estreita, ela não está aqui e os botões mantêm o tamanho. */}
       <div className={cx('ml-auto flex items-center gap-2', isWide && 'min-w-0')}>
         {/* Numa tela estreita não há espaço: a Visão geral diz qual é a tarefa atual. */}
+        {/* O modo foco vale em qualquer tela: o selo diz até quando. */}
+        <FocusModeBadge />
         {isWide ? <NowBar compact={false} /> : null}
         {room ? null : isWide ? talking : <Tooltip label={t.topbar.talk}>{talking}</Tooltip>}
         {room ? null : isWide ? capture : <Tooltip label={t.topbar.capture}>{capture}</Tooltip>}

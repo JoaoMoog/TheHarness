@@ -92,6 +92,7 @@ export const roomLayoutTexts = {
   block: {
     stats: 'Os números de agora',
     tasks: 'Minhas tarefas e pedidos',
+    followUps: 'Parado e prazos',
     team: 'O time agora',
     checkin: 'Check-in com o Maestro',
     myDay: 'Meu dia',

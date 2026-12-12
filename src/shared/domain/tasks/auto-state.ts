@@ -1,3 +1,4 @@
+import { withDue } from './follow-up';
 import type { Snapshot } from '../snapshot';
 import type { TaskPatch } from '../../contracts/api';
 import type { InboxAuto, InboxItem, PrevalidationWait, Task, TaskDraft, TaskOrigin } from '../model';
@@ -93,6 +94,8 @@ export function createTaskFromRequest(
   const item = snapshot.inbox.find((candidate) => candidate.id === inboxId);
   if (!item) throw new Error(`Unknown request "${inboxId}".`);
   const requestedBy = how.requestedBy?.trim() || item.from;
+  // Um pedido do Teams sempre ganha prazo: o que a mensagem disse, ou um que o Maestro dá pelo tamanho.
+  draft = item.source === 'teams' ? withDue(draft, new Date(context.now)) : draft;
   const task: Task = {
     id: context.newId('t'),
     title: draft.title,
@@ -102,6 +105,7 @@ export function createTaskFromRequest(
     acceptance: draft.acceptance,
     priority: draft.priority ?? 2,
     dueOn: draft.dueOn,
+    ...(draft.dueOn && draft.dueGuessed ? { dueGuessed: true as const } : {}),
     ...(draft.cardType ? { cardType: draft.cardType } : {}),
     ...(draft.effort ? { effort: draft.effort } : {}),
     stage: 'todo',
@@ -211,6 +215,11 @@ export function editTask(snapshot: Snapshot, taskId: string, patch: TaskPatch, c
     if (patch.dueOn !== undefined) {
       if (patch.dueOn) next.dueOn = patch.dueOn;
       else delete next.dueOn;
+      // A pessoa decidiu o prazo: ele deixa de ser um palpite, e o aviso de prazo perto vale para a data nova.
+      if ((patch.dueOn || undefined) !== task.dueOn) {
+        delete next.dueGuessed;
+        delete next.dueWarnedOn;
+      }
     }
     if (patch.requestedBy !== undefined) {
       if (patch.requestedBy.trim()) next.requestedBy = patch.requestedBy.trim();

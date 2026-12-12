@@ -57,7 +57,11 @@ export type Overlay =
   | { kind: 'daily' }
   | { kind: 'hours' }
   | { kind: 'week' }
-  | { kind: 'handoff' };
+  | { kind: 'handoff' }
+  /** "Esperando alguém": quem a tarefa espera, e o card de outro time para vigiar. */
+  | { kind: 'waiting-on'; taskId: string }
+  /** A cobrança (ou o aviso para quem pediu), para revisar e copiar. */
+  | { kind: 'follow-up-message'; taskId: string; message: 'nudge' | 'heads-up' };
 
 export interface Toast {
   id: number;

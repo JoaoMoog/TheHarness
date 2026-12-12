@@ -315,6 +315,8 @@ export interface AzureCard {
   path?: CardAncestor[];
   /** Quantos filhos diretos dele ainda estão abertos, de qualquer pessoa. Ausente quando não foi lido. */
   openChildren?: number;
+  /** Com quem o card está, como o Azure mostra o nome. */
+  assignedTo?: string;
 }
 
 /** Uma mudança nos campos de um card, do jeito que o Azure DevOps aceita (JSON Patch). */

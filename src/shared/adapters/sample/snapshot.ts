@@ -613,6 +613,8 @@ function buildTasks(now: Date): Task[] {
       priority: 2,
       dueOn: day(now, 5),
       stage: 'doing',
+      // Esperando uma pessoa, sem card: a cobrança já foi copiada uma vez.
+      waitingOn: { who: 'Rafael Souza', what: 'liberar a fila de retorno do banco em homologação', since: moment(now, -3, 9, 30), nudgedAt: moment(now, -1, 16, 0) },
       stoppedAt: { note: 'PR aprovado na develop. Falta rodar a pipeline.', at: moment(now, -1, 18, 5) },
       lastActivityAt: moment(now, -1, 18, 5),
       repositories: [
@@ -651,6 +653,24 @@ function buildTasks(now: Date): Task[] {
       priority: 2,
       dueOn: day(now, 8),
       stage: 'doing',
+      // Travada pelo time do Approver Core: o card deles é vigiado, e acabou de andar.
+      waitingOn: {
+        who: 'Paula Ribeiro',
+        what: 'o endpoint de aprovação em lote na API do Approver Core',
+        since: moment(now, -2, 10, 0),
+        card: {
+          id: 7310,
+          project: 'Approver Core',
+          type: 'User Story',
+          title: 'Endpoint de aprovação em lote',
+          url: 'https://dev.azure.com/empresa/Approver%20Core/_workitems/edit/7310',
+          state: 'Code Review',
+          category: 'in-progress',
+          assignedTo: 'Paula Ribeiro',
+          checkedAt: minutesAgo(now, 3),
+          moved: { from: 'Active', to: 'Code Review', at: minutesAgo(now, 25) },
+        },
+      },
       stoppedAt: {
         note: 'Tela pronta. Falta tratar o caso de aprovar mais de 50 pedidos.',
         at: moment(now, -1, 11, 45),

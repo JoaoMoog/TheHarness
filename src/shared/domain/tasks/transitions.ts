@@ -1,3 +1,4 @@
+import { withDue } from './follow-up';
 import type { Snapshot } from '../snapshot';
 import type { InboxItemPatch, NewInboxItem, NewPendingItem, StartTaskInput } from '../../contracts/api';
 import type {
@@ -136,7 +137,9 @@ export function originOf(item: InboxItem, how: Pick<TaskOrigin, 'draftBy' | 'aut
 }
 
 /** Uma tarefa nova a partir de um pedido e do que ela deve dizer. */
-function taskFrom(item: InboxItem, draft: TaskDraft, context: ChangeContext, card?: { cardId: number }): Omit<Task, 'history'> {
+function taskFrom(item: InboxItem, given: TaskDraft, context: ChangeContext, card?: { cardId: number }): Omit<Task, 'history'> {
+  // Um pedido do Teams sempre ganha prazo: o que a mensagem disse, ou um que o Maestro dá pelo tamanho.
+  const draft = item.source === 'teams' ? withDue(given, new Date(context.now)) : given;
   return {
     id: card ? `t-${card.cardId}` : context.newId('t'),
     cardId: card?.cardId,
@@ -147,6 +150,7 @@ function taskFrom(item: InboxItem, draft: TaskDraft, context: ChangeContext, car
     acceptance: draft.acceptance,
     priority: draft.priority ?? 2,
     dueOn: draft.dueOn,
+    ...(draft.dueOn && draft.dueGuessed ? { dueGuessed: true as const } : {}),
     ...(draft.cardType ? { cardType: draft.cardType } : {}),
     ...(draft.effort ? { effort: draft.effort } : {}),
     stage: 'todo',

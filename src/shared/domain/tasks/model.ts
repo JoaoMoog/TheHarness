@@ -249,6 +249,12 @@ export interface Task {
   hours?: TaskHours;
   /** "Passagem de bastão": o card foi passado para um colega, com o resumo da tarefa. */
   handoff?: TaskHandoff;
+  /** O prazo foi o Maestro que deu, porque o pedido não dizia: a pessoa muda quando quiser. */
+  dueGuessed?: true;
+  /** O dia (local, "2026-12-11") em que o app avisou que o prazo está perto: um aviso por dia, no máximo. */
+  dueWarnedOn?: string;
+  /** A tarefa está travada esperando outra pessoa ou outro time (`domain/tasks/follow-up`). */
+  waitingOn?: WaitingOn;
 }
 
 /* ------------------------------------------------- o tempo em cada tarefa */
@@ -283,6 +289,63 @@ export interface TaskHandoff {
   to: string;
   at: string;
   summary: string;
+}
+
+/* ------------------------------------------------ esperando alguém */
+
+/**
+ * A tarefa espera alguém: uma resposta de uma pessoa, ou um card de outro
+ * projeto ou time. Com um card, o app o vigia e avisa quando ele andar.
+ */
+export interface WaitingOn {
+  /** Quem a tarefa espera: o nome de uma pessoa ou de um time. */
+  who: string;
+  /** O que falta, nas palavras da pessoa ("a API de boletos em homologação"). */
+  what?: string;
+  /** Desde quando ela espera. */
+  since: string;
+  /** O card de outro projeto ou time que a tarefa espera. */
+  card?: WatchedCard;
+  /** A última vez que a pessoa copiou a cobrança. */
+  nudgedAt?: string;
+}
+
+/** Um card de outra pessoa ou time, vigiado de tempos em tempos. */
+export interface WatchedCard {
+  id: number;
+  project: string;
+  type: string;
+  title: string;
+  url: string;
+  /** O estado como o Azure mostra ("Active", "Resolved"…). */
+  state: string;
+  category: CardCategory;
+  /** Com quem o card está, como o Azure mostra o nome. */
+  assignedTo?: string;
+  checkedAt: string;
+  /** O card andou desde que a pessoa viu: de que estado para qual. Some com "Entendi". */
+  moved?: { from: string; to: string; at: string };
+  /** A última leitura não deu certo, nas palavras do Azure. */
+  problem?: string;
+}
+
+/* ------------------------------------------------------------ modo foco */
+
+/**
+ * "Foco por 1h": durante o bloco, os avisos esperam e a Sala mostra só a
+ * tarefa atual. No fim, o que chegou nesse tempo aparece de uma vez, até a
+ * pessoa dizer "Visto".
+ */
+export interface FocusMode {
+  startedAt: string;
+  /** Quando o bloco acaba. */
+  until: string;
+  /** A tarefa em que a pessoa estava quando começou, se havia uma. */
+  taskId?: string;
+  /** O bloco no calendário do Microsoft 365, quando deu para marcar; ou por que não deu. */
+  calendar?: { eventId?: string; problem?: string };
+  /** Quando o bloco terminou (na hora, ou antes, por "Terminar foco"). */
+  endedAt?: string;
 }
 
 /* ------------------------------------------------ os agentes automáticos */
@@ -549,6 +612,8 @@ export interface TaskDraft {
   cardType?: string;
   /** Se é rápido de fazer (algumas horas) ou demorado (dias). */
   effort?: TaskEffort;
+  /** O prazo foi o Maestro que deu, porque o pedido não dizia. */
+  dueGuessed?: true;
 }
 
 /** `quick`: algumas horas, sai hoje ou amanhã. `long`: dias, precisa ser quebrado ou planejado. */

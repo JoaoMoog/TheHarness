@@ -112,6 +112,7 @@ const CARD_FIELDS = [
   'Microsoft.VSTS.Scheduling.TargetDate',
   'System.ChangedDate',
   'System.Parent',
+  'System.AssignedTo',
 ];
 
 /** O que o app lê de um card acima dos da pessoa (Iniciativa, Épico, Feature...): só o bastante para mostrar a árvore. */
@@ -272,6 +273,7 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       url: `${at}/${encodeURIComponent(project)}/_workitems/edit/${entry.id}`,
       changedAt: text(fields['System.ChangedDate']),
       ...parentOf(fields),
+      ...(personName(fields['System.AssignedTo']) ? { assignedTo: personName(fields['System.AssignedTo']) } : {}),
     };
   }
 

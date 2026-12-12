@@ -16,6 +16,9 @@ import type {
   Pipeline,
   BrainNote,
   CardCategory,
+  FocusMode,
+  WaitingOn,
+  WatchedCard,
   CardAncestor,
   CardChange,
   CardInfo,
@@ -137,6 +140,8 @@ export interface PersistedState {
   doneForYou?: DoneEntry[];
   /** O tempo em cada tarefa: quando cada uma foi a atual, das últimas semanas. */
   workLog?: WorkSpan[];
+  /** O bloco de foco de agora, ou o que acabou e ainda não foi visto. */
+  focusMode?: FocusMode;
   /** A tarefa de que a pessoa se afastou. */
   /**
    * Chaves que uma versão mais nova do app escreveu e que esta não conhece. Elas
@@ -706,6 +711,9 @@ function task(entry: unknown): Task[] {
       cardMessages: isRecord(known.cardMessages) && Array.isArray(known.cardMessages.items) ? known.cardMessages : undefined,
       hours: taskHours(entry['hours']),
       handoff: handoff(entry['handoff']),
+      dueGuessed: entry['dueGuessed'] === true ? (true as const) : undefined,
+      dueWarnedOn: optionalText(entry['dueWarnedOn']),
+      waitingOn: waitingOn(entry['waitingOn']),
     } satisfies Task),
   ];
 }
@@ -716,6 +724,38 @@ function workSpan(value: unknown, taskIds: ReadonlySet<string>): WorkSpan[] {
   const from = text(value['from']);
   const to = text(value['to']);
   return Number.isFinite(Date.parse(from)) && Number.isFinite(Date.parse(to)) && from < to ? [{ taskId: value['taskId'], from, to }] : [];
+}
+
+/** Quem a tarefa espera, e o card de outro time que o app vigia. */
+function waitingOn(value: unknown): WaitingOn | undefined {
+  if (!isRecord(value) || typeof value['who'] !== 'string' || !value['who'].trim()) return undefined;
+  const card = value['card'];
+  const watched: WatchedCard | undefined =
+    isRecord(card) && typeof card['id'] === 'number' && typeof card['state'] === 'string'
+      ? compact({
+          id: card['id'],
+          project: text(card['project']),
+          type: text(card['type']),
+          title: text(card['title']),
+          url: text(card['url']),
+          state: card['state'],
+          category: CATEGORIES.includes(card['category'] as CardCategory) ? (card['category'] as CardCategory) : 'in-progress',
+          assignedTo: optionalText(card['assignedTo']),
+          checkedAt: text(card['checkedAt'], new Date(0).toISOString()),
+          moved:
+            isRecord(card['moved']) && typeof card['moved']['from'] === 'string' && typeof card['moved']['to'] === 'string'
+              ? { from: card['moved']['from'], to: card['moved']['to'], at: text(card['moved']['at'], new Date(0).toISOString()) }
+              : undefined,
+          problem: optionalText(card['problem']),
+        })
+      : undefined;
+  return compact({
+    who: value['who'],
+    what: optionalText(value['what']),
+    since: text(value['since'], new Date(0).toISOString()),
+    card: watched,
+    nudgedAt: optionalText(value['nudgedAt']),
+  });
 }
 
 /** As horas que já foram para o card, por dia. */
@@ -738,6 +778,19 @@ function taskHours(value: unknown): TaskHours | undefined {
 function handoff(value: unknown): TaskHandoff | undefined {
   if (!isRecord(value) || typeof value['to'] !== 'string' || !value['to']) return undefined;
   return { to: value['to'], at: text(value['at'], new Date(0).toISOString()), summary: text(value['summary']) };
+}
+
+/** O bloco de foco: o que vale, ou o que acabou e ainda não foi visto. */
+function focusMode(value: unknown): FocusMode | undefined {
+  if (!isRecord(value) || typeof value['startedAt'] !== 'string' || typeof value['until'] !== 'string') return undefined;
+  const calendar = value['calendar'];
+  return compact({
+    startedAt: value['startedAt'],
+    until: value['until'],
+    taskId: optionalText(value['taskId']),
+    calendar: isRecord(calendar) ? compact({ eventId: optionalText(calendar['eventId']), problem: optionalText(calendar['problem']) }) : undefined,
+    endedAt: optionalText(value['endedAt']),
+  });
 }
 
 /** A resposta à revisão: uma que ficou "rodando" foi interrompida quando o app fechou, e o que já foi tratado fica. */
@@ -1003,6 +1056,7 @@ const KNOWN_KEYS = new Set([
   'alerts',
   'doneForYou',
   'workLog',
+  'focusMode',
   // Da 0.7.0 à 0.8.0 ficava guardada uma tarefa que a pessoa pausou; não existe mais pausa: ela é lida e deixada de fora.
   'paused',
 ]);
@@ -1060,6 +1114,7 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     ...present('alerts', Array.isArray(raw['alerts']) ? list(raw['alerts']).flatMap(alertEntry) : undefined),
     ...present('doneForYou', nonEmpty(list(raw['doneForYou']).flatMap(doneEntry))),
     ...present('workLog', nonEmpty(list(raw['workLog']).flatMap((entry) => workSpan(entry, taskIds)))),
+    ...present('focusMode', focusMode(raw['focusMode'])),
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
 }
@@ -1251,6 +1306,7 @@ export function toSnapshot(
     ...present('alerts', state.alerts),
     ...present('doneForYou', state.doneForYou),
     ...present('workLog', state.workLog),
+    ...present('focusMode', state.focusMode),
   };
 }
 
@@ -1305,5 +1361,6 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     ...present('alerts', snapshot.alerts?.slice(0, ALERTS_KEEP)),
     ...present('doneForYou', nonEmpty((snapshot.doneForYou ?? []).slice(0, DONE_KEEP))),
     ...present('workLog', nonEmpty(snapshot.workLog ?? [])),
+    ...present('focusMode', snapshot.focusMode),
   };
 }

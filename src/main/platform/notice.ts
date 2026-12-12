@@ -46,12 +46,21 @@ let lastPush = 0;
  */
 let quiet = false;
 let held = 0;
+/** Por que os avisos esperam agora: uma reunião, o modo foco, ou os dois. */
+const quietFor = new Set<'meeting' | 'focus'>();
 
-/** Uma reunião começa (`true`) ou acaba (`false`). Ao acabar, diz quantos avisos esperaram. */
-export function quietNotices(on: boolean): number {
-  quiet = on;
+/**
+ * Uma reunião (ou o modo foco) começa (`true`) ou acaba (`false`). Quando nada
+ * mais segura os avisos, diz quantos esperaram; enquanto o outro motivo ainda
+ * vale, eles seguem esperando, e a conta é dele.
+ */
+export function quietNotices(on: boolean, why: 'meeting' | 'focus' = 'meeting'): number {
+  if (on) quietFor.add(why);
+  else quietFor.delete(why);
+  quiet = quietFor.size > 0;
+  if (quiet) return 0;
   const waited = held;
-  if (!on) held = 0;
+  held = 0;
   return waited;
 }
 

@@ -17,6 +17,7 @@ import { conversationActions } from './checkin/conversation';
 import type { ChangeContext, Changed } from '../domain/tasks/transitions';
 import { autoActions } from './tasks/auto';
 import { teamsActions } from './tasks/teams';
+import { followUpActions } from './tasks/follow-up';
 import { createMemoryBrainStore } from './brain/brain-store';
 import { studyActions } from './brain/study';
 import type { BrainLoaded, BrainStore } from './brain/brain-store';
@@ -150,6 +151,7 @@ const KEPT = [
   'alerts',
   'doneForYou',
   'workLog',
+  'focusMode',
 ] as const satisfies ReadonlyArray<keyof Snapshot>;
 
 let idSequence = 0;
@@ -339,6 +341,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const team = teamActions({ read: () => snapshot, write: update, context, services });
   const risk = riskActions({ read: () => snapshot, services });
   const contents = releaseContentsActions({ read: () => snapshot, services, now: () => context().now });
+  // Parado e prazos: quem a tarefa espera (e o card de outro time, vigiado), e o modo foco.
+  const followUp = followUpActions({ read: () => snapshot, write: update, context, services });
   const start = startActions({ read: () => snapshot, write: update, context, services });
   const codeReview = codeReviewActions({ read: () => snapshot, write: update, context, services });
   // O Cérebro se monta sozinho a partir dos projetos escolhidos: lidos quando o app abre, quando mudam e de tempos em tempos.
@@ -371,6 +375,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     await freshness.tick().catch(() => undefined);
     await drift.tick().catch(() => undefined);
     await team.tick().catch(() => undefined);
+    // Os cards de outros times que as tarefas esperam: cada um a cada poucos minutos.
+    await followUp.refreshWaitingCards().catch(() => undefined);
     // Os agentes automáticos: não seguram a próxima conferida (um trabalho da IA pode levar minutos).
     void autopilot.tick();
   };
@@ -628,6 +634,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     undoConversationChange: conversation.undoConversationChange,
     acceptConversationChange: conversation.acceptConversationChange,
     endConversation: conversation.endConversation,
+    ...followUp,
     dayLogReminded: conversation.dayLogReminded,
     snoozeDayLog: conversation.snoozeDayLog,
     // Um modelo apontado em Administração (IA_LOCAL_MODELO, IA_LOCAL_BUSCA) vale na hora, sem abrir o app de novo.

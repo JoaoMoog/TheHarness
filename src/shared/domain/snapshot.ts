@@ -11,6 +11,7 @@ import type {
   DayLog,
   Explanation,
   Focus,
+  FocusMode,
   InboxItem,
   LocalAiState,
   Meetings,
@@ -90,6 +91,8 @@ export interface Snapshot {
   focus?: Focus;
   /** O tempo em cada tarefa: os pedaços em que cada uma foi a atual, das últimas semanas (`domain/tasks/work-log`). */
   workLog?: WorkSpan[];
+  /** "Foco por 1h": o bloco de agora, ou o que acabou e ainda não foi visto (`domain/tasks/focus-mode`). */
+  focusMode?: FocusMode;
   /** "Novidades": desde quando contam e o resumo da IA (`domain/tasks/news`). */
   briefing?: Briefing;
   /** As reuniões da pessoa, depois que o calendário do Microsoft 365 é conectado e lido. Só ficam na memória. */

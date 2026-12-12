@@ -69,6 +69,8 @@ import { MyDayPanel } from '@/components/my-day';
 import { useCollapsed } from '@/lib/collapsed';
 import type { Collapsed } from '@/lib/collapsed';
 import { NoticeBanner, TeamPanel } from '@/components/team';
+import { FollowUpsPanel, GuessedDue, WaitingChip, WaitingPanel } from '@/components/follow-ups';
+import { FocusModeButton, FocusRoom, FocusSummary, useFocusMode } from '@/components/focus-mode';
 import { hrefFor, navigate } from '@/lib/router';
 import { EmptyState, HelpTip, SetupBanner } from '@/components/help';
 import type { HelpTopicId } from '@shared/domain/help/help';
@@ -168,6 +170,7 @@ function ActionBar(): ReactNode {
   const { api, open, features } = useApp();
   const { task } = useNow();
   const talk = useTalk();
+  const { on: focusing } = useFocusMode();
   return (
     <div role="group" aria-label={c.actions.label} data-tour="actions" className="flex flex-wrap items-center gap-2">
       <button
@@ -195,6 +198,8 @@ function ActionBar(): ReactNode {
       >
         {c.actions.checkin}
       </Button>
+      {/* No foco, "Terminar foco" fica no próprio bloco, logo abaixo. */}
+      {focusing ? null : <FocusModeButton />}
       {features.pipelines ? (
         <Button icon={<Play aria-hidden className="size-4" />} onClick={() => open({ kind: 'pick-pipeline' })}>
           {c.actions.run}
@@ -459,6 +464,7 @@ function CurrentTask({ task }: { task: Task }): ReactNode {
           )}
         </p>
       )}
+      <WaitingPanel task={task} compact />
       <CommentBox task={task} />
       <div className="flex flex-wrap gap-2">
         {features.branches && task.repositories.length > 0 ? (
@@ -480,6 +486,11 @@ function CurrentTask({ task }: { task: Task }): ReactNode {
             {c.tasks.toHomolog}
           </Button>
         ) : null}
+        {task.waitingOn ? null : (
+          <Button size="sm" icon={<Lock aria-hidden className="size-3.5" />} aria-label={t.followUp.dialog.openFor(task.title)} onClick={() => open({ kind: 'waiting-on', taskId: task.id })}>
+            {t.followUp.dialog.open}
+          </Button>
+        )}
         <ConcludeButton task={task} size="sm" />
       </div>
     </section>
@@ -627,6 +638,8 @@ function TaskRow({
           <span>
             <span className="font-medium text-foreground/80">{system?.name ?? c.tasks.tree.noSystem}</span> · {nextDetail(task, now)}
           </span>
+          <GuessedDue task={task} />
+          <WaitingChip task={task} />
           {blocked > 0 ? (
             <span title={c.tasks.tree.blockedHint} className="inline-flex shrink-0 items-center gap-1 rounded bg-warning-soft px-1.5 text-[0.6875rem] font-medium text-warning">
               <Lock aria-hidden className="size-3" />
@@ -1619,6 +1632,7 @@ function Forecasts(): ReactNode {
 const ROOM_BLOCK_VIEW: Record<RoomBlockId, () => ReactNode> = {
   stats: Stats,
   tasks: MyTasks,
+  followUps: FollowUpsPanel,
   team: TeamPanel,
   checkin: CheckIn,
   myDay: MyDayPanel,
@@ -1775,6 +1789,8 @@ export function ControlRoomScreen(): ReactNode {
   const top = visibleBlocks(layout, 'top');
   const side = visibleBlocks(layout, 'side');
   const main = visibleBlocks(layout, 'main');
+  const { on: focusing } = useFocusMode();
+  const { task } = useNow();
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-3">
@@ -1792,32 +1808,40 @@ export function ControlRoomScreen(): ReactNode {
         </div>
         <ActionBar />
       </header>
-      <NoticeBanner />
-      <SetupBanner />
-      {top.map((block) => (
-        <RoomBlock key={block} block={block} />
-      ))}
-      {side.length > 0 || main.length > 0 ? (
-        <div className={cx('grid items-start gap-4', side.length > 0 && main.length > 0 && 'xl:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]')}>
-          {side.length > 0 ? (
-            <div className="flex min-w-0 flex-col gap-4">
-              {side.map((block) => (
-                <RoomBlock key={block} block={block} />
-              ))}
-            </div>
-          ) : null}
-          {main.length > 0 ? (
-            <div className="grid min-w-0 items-start gap-4 2xl:grid-cols-2">
-              {main.map((block) => (
-                // A linha do tempo é larga: ocupa as duas colunas da área principal.
-                <div key={block} className={cx('min-w-0', (block === 'timeline' || main.length === 1) && '2xl:col-span-2')}>
-                  <RoomBlock block={block} />
+      {focusing ? (
+        // No modo foco, só o bloco e a tarefa atual: o resto espera o fim.
+        <FocusRoom>{task ? <CurrentTask task={task} /> : undefined}</FocusRoom>
+      ) : (
+        <>
+          <NoticeBanner />
+          <SetupBanner />
+          <FocusSummary />
+          {top.map((block) => (
+            <RoomBlock key={block} block={block} />
+          ))}
+          {side.length > 0 || main.length > 0 ? (
+            <div className={cx('grid grid-cols-1 items-start gap-4', side.length > 0 && main.length > 0 && 'xl:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]')}>
+              {side.length > 0 ? (
+                <div className="flex min-w-0 flex-col gap-4">
+                  {side.map((block) => (
+                    <RoomBlock key={block} block={block} />
+                  ))}
                 </div>
-              ))}
+              ) : null}
+              {main.length > 0 ? (
+                <div className="grid min-w-0 grid-cols-1 items-start gap-4 2xl:grid-cols-2">
+                  {main.map((block) => (
+                    // A linha do tempo é larga: ocupa as duas colunas da área principal.
+                    <div key={block} className={cx('min-w-0', (block === 'timeline' || main.length === 1) && '2xl:col-span-2')}>
+                      <RoomBlock block={block} />
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </div>
           ) : null}
-        </div>
-      ) : null}
+        </>
+      )}
       <p className="flex items-center gap-2 text-caption text-muted-foreground">
         <Bot aria-hidden className="size-3.5" />
         {c.liveHint}
