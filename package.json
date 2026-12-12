@@ -24,6 +24,8 @@
     "prova:voz": "vitest run --config vitest.eval.config.ts tests/eval/voz.test.ts",
     "test:ui": "playwright test",
     "test:prototype": "playwright test --config playwright.prototype.config.ts",
+    "test:prints": "playwright test --config playwright.prints.config.ts",
+    "test:prints:update": "playwright test --config playwright.prints.config.ts --update-snapshots",
     "smoke:electron": "node scripts/smoke-electron.mjs",
     "check": "npm run typecheck && npm test && npm run build:web && npm run test:ui && npm run build:prototype && npm run test:prototype",
     "icons": "node scripts/make-icons.mjs",

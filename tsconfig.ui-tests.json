@@ -12,9 +12,11 @@
     "tests/ui/**/*",
     "tests/desktop/**/*",
     "tests/prototype/**/*",
+    "tests/prints/**/*",
     "tests/fixtures/fake-chat.ts",
     "playwright.desktop.config.ts",
     "playwright.prototype.config.ts",
+    "playwright.prints.config.ts",
     "src/renderer/src/desktop.d.ts",
     "src/shared/**/*"
   ]

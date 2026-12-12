@@ -1109,7 +1109,9 @@ ela, o app lê com a voz do Windows.
 | `npm run check` | Tipos, regras, telas e protótipo, tudo de uma vez |
 | `npm run typecheck` | Confere os tipos |
 | `npm test` | Testa as regras (Vitest) |
-| `npm run test:ui` | Testa as telas no navegador (Playwright) |
+| `npm run test:ui` | Testa as telas no navegador (Playwright), incluindo a acessibilidade de todas as telas (`tests/ui/acessibilidade.spec.ts`) |
+| `npm run test:prints:update` | Guarda um print de cada tela (12 telas, tema claro e escuro, notebook e celular) com os dados de exemplo, em `tests/prints/telas.spec.ts-snapshots/` |
+| `npm run test:prints` | Compara as telas de agora com os prints guardados e mostra a diferença em vermelho em `prints-report/index.html` |
 | `npm run test:desktop` | Abre o app de verdade e testa dados, tokens, conexões e o check-in (Playwright + Electron) |
 | `npm run smoke:electron` | Abre o app gerado, confere que a tela apareceu e fecha |
 | `npm run prova` | A Prova do Cérebro, com os modelos da IA local de verdade: `MODELOS_DIR` aponta para a pasta dos arquivos |
@@ -1118,6 +1120,13 @@ ela, o app lê com a voz do Windows.
 | `npm run test:prototype` | Abre a página pronta do protótipo, com o React servido daqui no lugar da CDN |
 | `npm run voz:leitura` | Baixa e confere a voz neural que lê as perguntas, em `resources/leitura/voz/` |
 | `npm run dist:win` | Só no Windows: gera o instalador em `release/` |
+
+**Comparar os prints antes de juntar.** Na main, antes de mexer, rode
+`npm run test:prints:update` (guarda os prints deste computador; eles não vão
+para o Git, porque as letras do Windows e do Linux desenham diferente). Depois
+da mudança, `npm run test:prints`: uma tela que mudou sem querer (bloco sumido,
+texto cortado, tela quebrada) falha, e `prints-report/index.html` mostra o
+antes, o depois e a diferença. Se a mudança era esperada, rode o `:update` de novo.
 
 O GitHub roda dois conjuntos a cada envio: `ci` (Linux: tudo o que não precisa
 de Windows) e `windows` (gera o instalador, com a voz neural dentro, e abre o programa instalado num
