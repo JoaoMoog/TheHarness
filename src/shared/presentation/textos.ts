@@ -39,6 +39,7 @@ import { controlTexts } from './textos-control';
 import { questionTexts, roomLayoutTexts } from './textos-ajustes';
 import { helpTexts } from './textos-help';
 import { whatsNewTexts } from './textos-whats-new';
+import { tourTexts } from './textos-tour';
 import { teamTexts } from './textos-team';
 import { flowTexts } from './textos-flows';
 import { modelTexts } from './textos-models';
@@ -75,6 +76,8 @@ export const t = {
   help: helpTexts,
   /** "Novidades desta versão" (`textos-whats-new.ts`). */
   whatsNew: whatsNewTexts,
+  /** O passeio da primeira vez (`textos-tour.ts`). */
+  tour: tourTexts,
   team: teamTexts,
   /** Os fluxos de agentes e o jeito de cada agente (`textos-flows.ts`). */
   flows: flowTexts,

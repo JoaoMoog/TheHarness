@@ -2,6 +2,7 @@ import {
   ArrowUpFromLine,
   ClipboardCheck,
   CircleCheck,
+  CircleHelp,
   HardDrive,
   LayoutDashboard,
   Menu,
@@ -33,6 +34,7 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { useApp, useMediaQuery, useSystemFilter, useTalk, useDayLog } from '@/lib/app';
 import { isDark, useThemeChoice } from '@/lib/theme';
 import { hrefFor, navigate } from '@/lib/router';
+import { replayTour } from '@/lib/tour';
 import { t } from '@/textos';
 import { FocusNoticeInPage, NowBar } from '@/components/now';
 import { AlertsButton } from '@/components/alerts';
@@ -244,7 +246,7 @@ function Tabs({ route }: { route: Route }): ReactNode {
   };
   return (
     <div className="gutter flex items-center gap-4 overflow-x-auto border-b border-border bg-card">
-      <nav aria-label={t.nav.label} className="flex min-w-0 flex-1 items-center gap-4">
+      <nav aria-label={t.nav.label} data-tour="places" className="flex min-w-0 flex-1 items-center gap-4">
         <ul className="flex items-center gap-0.5">{WORK.map(tab)}</ul>
         <ul className="ml-auto flex items-center gap-0.5">{SETUP.map(tab)}</ul>
       </nav>
@@ -267,7 +269,7 @@ function ConnectionDots(): ReactNode {
   if (lights.length === 0) {
     // Sem nada para conectar ainda, pontos apagados só iam preocupar; melhor dizer o que é verdade.
     return (
-      <a href={hrefFor({ screen: 'connections' })} className="flex h-8 shrink-0 items-center gap-2 rounded-md px-2.5 text-caption whitespace-nowrap text-muted-foreground hover:bg-muted hover:text-foreground">
+      <a href={hrefFor({ screen: 'connections' })} data-tour="connections" className="flex h-8 shrink-0 items-center gap-2 rounded-md px-2.5 text-caption whitespace-nowrap text-muted-foreground hover:bg-muted hover:text-foreground">
         <HardDrive aria-hidden className="size-4 shrink-0" />
         <span>{t.local.keptHere}</span>
       </a>
@@ -279,6 +281,7 @@ function ConnectionDots(): ReactNode {
       <a
         href={hrefFor({ screen: 'connections' })}
         aria-label={label}
+        data-tour="connections"
         className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border px-2.5 hover:border-border-strong"
       >
         {lights.map((connection) => (
@@ -388,6 +391,15 @@ function ThemeToggle(): ReactNode {
   );
 }
 
+/** Abre de novo o passeio da primeira vez, na Sala de controle. */
+function TourButton(): ReactNode {
+  return (
+    <Tooltip label={t.tour.again}>
+      <Button aria-label={t.tour.again} data-tour="help" icon={<CircleHelp aria-hidden className="size-4" />} onClick={replayTour} className="w-9 px-0" />
+    </Tooltip>
+  );
+}
+
 function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode {
   const ownTitleBar = hasOwnTitleBar();
   const room = route.screen === 'control';
@@ -448,7 +460,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
       {/* O landmark de navegação fica na página, com o botão Menu, para que um
           leitor de tela possa pular para ele; os lugares em si abrem numa gaveta. */}
       {isWide ? null : (
-        <nav aria-label={t.nav.label} className="flex shrink-0 items-center">
+        <nav aria-label={t.nav.label} data-tour="places" className="flex shrink-0 items-center">
           <Sheet
             open={menuOpen}
             onOpenChange={(value) => {
@@ -531,6 +543,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
         {room ? null : isWide ? capture : <Tooltip label={t.topbar.capture}>{capture}</Tooltip>}
         {/* A caixa de avisos: em toda tela, a Sala inclusive. */}
         <AlertsButton />
+        <TourButton />
         <ThemeToggle />
       </div>
       {/* No app de computador, a barra de cima é a da janela: minimizar, maximizar e fechar ficam no canto. */}

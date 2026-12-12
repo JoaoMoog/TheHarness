@@ -384,6 +384,8 @@ function keepImagesTidy(): void {
 configureDataLocation();
 // No Linux, os testes não têm um chaveiro para guardar segredos; usam a chave fixa do Chromium, só para testes.
 if (isTestRun && process.platform === 'linux') app.commandLine.appendSwitch('password-store', 'basic');
+// Um app sendo testado é guiado por robô: as telas sabem disso (navigator.webdriver) e não abrem o passeio da primeira vez.
+if (isTestRun || isSmokeRun) app.commandLine.appendSwitch('enable-automation');
 // Daqui em diante, um erro que ninguém pegou é registrado e contado à pessoa, em vez de parar o app.
 keepGoingAfterErrors({
   tell: () => sayProblem({ kind: 'app-error' }),

@@ -168,7 +168,7 @@ function ActionBar(): ReactNode {
   const { task } = useNow();
   const talk = useTalk();
   return (
-    <div role="group" aria-label={c.actions.label} className="flex flex-wrap items-center gap-2">
+    <div role="group" aria-label={c.actions.label} data-tour="actions" className="flex flex-wrap items-center gap-2">
       <button
         type="button"
         onClick={() => open({ kind: 'search' })}
@@ -279,7 +279,7 @@ function Stats(): ReactNode {
   const hours = Math.floor(left / 3_600_000);
   const nextValue = next ? (hours < 24 ? s.releaseSoon(hours, Math.floor((left % 3_600_000) / 60_000)) : dayAndTime(next.at, now).split(' ')[0]!) : '—';
   return (
-    <ul aria-label={s.label} className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
+    <ul aria-label={s.label} data-tour="stats" className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
       <Stat label={s.attention} value={stats.attention.count} sub={s.attentionSub(stats.attention.urgent)} kind="danger" onOpen={() => open({ kind: 'peek-list', list: 'attention' })} />
       <Stat label={s.tasks} value={stats.tasks.count} sub={s.tasksSub(stats.tasks.dueSoon)} kind="card" onOpen={() => navigate({ screen: 'overview' })} />
       <Stat label={s.pipelines} value={stats.pipelines.running} sub={s.pipelinesSub(stats.pipelines.failedToday)} kind="pipeline" onOpen={() => navigate({ screen: 'pipelines' })} />
@@ -777,7 +777,7 @@ function MyTasks(): ReactNode {
   const others = leavesOf(rows);
   const first = others.find((each) => !each.card?.openChildren) ?? others[0];
   return (
-    <Panel aria-labelledby={id} className="gap-0 py-0">
+    <Panel aria-labelledby={id} data-tour="tasks" className="gap-0 py-0">
       <RoomHeader
         id={id}
         title={c.tasks.title}
@@ -882,7 +882,7 @@ function CheckIn(): ReactNode {
   }
 
   return (
-    <Panel aria-labelledby={id} className="gap-0 py-0">
+    <Panel aria-labelledby={id} data-tour="checkin" className="gap-0 py-0">
       <section id="room-checkin" className="flex flex-col gap-3 p-4">
         <header className="flex flex-wrap items-center justify-between gap-2">
           <h2 id={id} className="flex items-center gap-2 text-sm font-semibold">
@@ -1133,7 +1133,7 @@ function TimelineView(): ReactNode {
   );
 
   return (
-    <Panel aria-labelledby={id} className="gap-0 py-0">
+    <Panel aria-labelledby={id} data-tour="timeline" className="gap-0 py-0">
       <RoomHeader id={id} title={c.timeline.title} hint={controls} help="timeline" />
       <div className="overflow-x-auto px-4 pb-3">
         <div className="min-w-[40rem]">
@@ -1255,7 +1255,7 @@ function LiveFeed(): ReactNode {
   }
 
   return (
-    <Panel aria-labelledby={id} className="gap-0 py-0">
+    <Panel aria-labelledby={id} data-tour="feed" className="gap-0 py-0">
       <RoomHeader id={id} title={c.feed.title} hint={c.feed.hint} help="feed" />
       {events.length === 0 ? (
         <EmptyState needs={['azure']} connectText={t.help.empty.blocks.feed} quietText={t.help.empty.quiet.feed} />
@@ -1362,7 +1362,7 @@ function HealthGrid(): ReactNode {
   const h = c.health;
   const many = all.length > HEALTH_PAGE;
   return (
-    <Panel aria-labelledby={id} className="gap-0 py-0">
+    <Panel aria-labelledby={id} data-tour="health" className="gap-0 py-0">
       <RoomHeader id={id} title={h.title} hint={h.hint} help="health" />
       {all.length === 0 ? (
         <EmptyState
@@ -1498,7 +1498,7 @@ function Approvals(): ReactNode {
   }
 
   return (
-    <Panel aria-labelledby={id} className="gap-0 py-0">
+    <Panel aria-labelledby={id} data-tour="approvals" className="gap-0 py-0">
       <RoomHeader id={id} title={a.title} hint={a.hint} help="approvals" />
       {items.length === 0 ? (
         <EmptyState needs={['ai']} connectText={t.help.empty.blocks.approvals} quietText={t.help.empty.quiet.approvals} />
@@ -1581,7 +1581,7 @@ function Forecasts(): ReactNode {
   const id = useId();
   const f = c.forecast;
   return (
-    <Panel aria-labelledby={id} className="gap-0 py-0">
+    <Panel aria-labelledby={id} data-tour="forecasts" className="gap-0 py-0">
       <RoomHeader id={id} title={f.title} hint={f.hint} help="forecasts" />
       {items.length === 0 ? (
         <EmptyState needs={['azure']} connectText={t.help.empty.blocks.forecasts} quietText={t.help.empty.quiet.forecasts} />
