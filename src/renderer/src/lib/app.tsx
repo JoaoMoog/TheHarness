@@ -43,7 +43,12 @@ export type Overlay =
   /** O estado de um card no Azure e os filhos dele: um card de cima, que não é tarefa da pessoa. */
   | { kind: 'card-status'; cardId: number; title?: string }
   /** "Minhas tarefas" numa janela maior, com a árvore inteira para expandir e recolher. */
-  | { kind: 'my-tasks' };
+  | { kind: 'my-tasks' }
+  /** "Meu dia": a daily pronta, as horas no card, a semana em números e a passagem de bastão. */
+  | { kind: 'daily' }
+  | { kind: 'hours' }
+  | { kind: 'week' }
+  | { kind: 'handoff' };
 
 export interface Toast {
   id: number;

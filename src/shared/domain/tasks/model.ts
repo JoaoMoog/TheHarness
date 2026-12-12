@@ -245,6 +245,44 @@ export interface Task {
   prReplies?: PrReplies;
   /** Os comentários de outras pessoas no card, lidos pela IA. */
   cardMessages?: CardMessages;
+  /** As horas que já foram para o campo Completed Work do card, por dia (`domain/tasks/work-log`). */
+  hours?: TaskHours;
+  /** "Passagem de bastão": o card foi passado para um colega, com o resumo da tarefa. */
+  handoff?: TaskHandoff;
+}
+
+/* ------------------------------------------------- o tempo em cada tarefa */
+
+/**
+ * Um pedaço de tempo em que a tarefa foi a atual: de quando a pessoa entrou nela
+ * até quando saiu (outra tarefa, concluiu, ou o app fechou). O pedaço que está
+ * aberto agora não está aqui: é o `focus`.
+ */
+export interface WorkSpan {
+  taskId: string;
+  from: string;
+  to: string;
+}
+
+/** As horas de um dia que foram para o card. */
+export interface HoursSent {
+  /** O dia local, "2026-11-25". */
+  day: string;
+  hours: number;
+  at: string;
+}
+
+export interface TaskHours {
+  sent: HoursSent[];
+  /** A última vez que o Azure recusou, nas palavras dele. Some quando der certo. */
+  problem?: { said: string; at: string };
+}
+
+/** Para quem a tarefa foi passada, quando, e o resumo que foi junto. */
+export interface TaskHandoff {
+  to: string;
+  at: string;
+  summary: string;
 }
 
 /* ------------------------------------------------ os agentes automáticos */

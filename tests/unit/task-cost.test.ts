@@ -6,6 +6,7 @@ import { createFakeServices } from '@shared/adapters/sample/fake-services';
 import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 import { addSpend, costLines, costOverview, dollarsOf, totalCredits, withSpendSplit, withTaskSpend } from '@shared/domain/tasks/cost';
 import { t } from '@shared/presentation/textos';
+import { toLocalDateString } from '@shared/kernel/time';
 
 const NOW = new Date(2026, 10, 25, 9, 30);
 const AT = NOW.toISOString();
@@ -24,6 +25,8 @@ describe('custo por tarefa', () => {
     expect(spend).toEqual({
       byProvider: { copilot: 20, bedrock: 80 },
       byKind: { prevalidation: { credits: 20, runs: 2 }, fix: { credits: 80, runs: 1 } },
+      // Por dia local, para "Minha semana em números".
+      byDay: { [toLocalDateString(NOW)]: { credits: 20, runs: 2 }, [toLocalDateString(new Date('2026-11-26T10:00:00.000Z'))]: { credits: 80, runs: 1 } },
       firstAt: AT,
       lastAt: '2026-11-26T10:00:00.000Z',
     });
@@ -71,6 +74,7 @@ describe('custo por tarefa', () => {
     expect(back.tasks.find((task) => task.id === 't-4521')?.aiSpend).toEqual({
       byProvider: { bedrock: 4.25 },
       byKind: { review: { credits: 4.25, runs: 1 } },
+      byDay: { [toLocalDateString(NOW)]: { credits: 4.25, runs: 1 } },
       firstAt: AT,
       lastAt: AT,
     });

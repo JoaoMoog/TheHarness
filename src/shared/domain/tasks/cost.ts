@@ -1,6 +1,10 @@
 import type { AiProviderId } from '../connections/model';
 import type { Snapshot } from '../snapshot';
 import type { Task } from './model';
+import { toLocalDateString } from '../../kernel/time';
+
+/** Os gastos por dia ficam guardados por estes dias. */
+const SPEND_DAYS = 60;
 
 /**
  * Custo por tarefa: o que a IA gastou em cada tarefa, por trabalho (pré-validar,
@@ -56,6 +60,8 @@ export interface TaskSpendLine {
 export interface TaskSpend {
   byProvider: Partial<Record<AiProviderId, number>>;
   byKind: Partial<Record<AiSpendKind, TaskSpendLine>>;
+  /** Por dia local ("2026-11-25"), das últimas semanas: para "Minha semana em números". Ausente nas contas de antes da 0.19. */
+  byDay?: Record<string, TaskSpendLine>;
   firstAt: string;
   lastAt: string;
 }
@@ -74,9 +80,17 @@ export function addSpend(spend: TaskSpend | undefined, input: SpendInput, runs =
   const credits = clean(input.credits);
   if (credits === 0) return spend;
   const line = spend?.byKind[input.kind];
+  const day = toLocalDateString(new Date(input.at));
+  const daily = spend?.byDay?.[day];
+  const byDay = Object.fromEntries(
+    Object.entries({ ...spend?.byDay, [day]: { credits: (daily?.credits ?? 0) + credits, runs: (daily?.runs ?? 0) + runs } })
+      .sort(([a], [b]) => a.localeCompare(b))
+      .slice(-SPEND_DAYS),
+  );
   return {
     byProvider: { ...spend?.byProvider, [input.provider]: (spend?.byProvider[input.provider] ?? 0) + credits },
     byKind: { ...spend?.byKind, [input.kind]: { credits: (line?.credits ?? 0) + credits, runs: (line?.runs ?? 0) + runs } },
+    byDay,
     firstAt: spend?.firstAt ?? input.at,
     lastAt: input.at,
   };

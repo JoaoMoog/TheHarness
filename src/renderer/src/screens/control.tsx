@@ -59,6 +59,7 @@ import { ConcludeButton, useNow } from '@/components/now';
 import { FromTeams, TaskKind } from '@/components/task-kind';
 import { CardTypeBadge } from '@/components/card-tree';
 import { useApp, useStartTask } from '@/lib/app';
+import { MyDayPanel } from '@/components/my-day';
 import { useCollapsed } from '@/lib/collapsed';
 import type { Collapsed } from '@/lib/collapsed';
 import { NoticeBanner, TeamPanel } from '@/components/team';
@@ -1603,6 +1604,7 @@ export function ControlRoomScreen(): ReactNode {
           <MyTasks />
           <TeamPanel />
           <CheckIn />
+          <MyDayPanel />
         </div>
         <div className="grid min-w-0 items-start gap-4 2xl:grid-cols-2">
           <div className="2xl:col-span-2">

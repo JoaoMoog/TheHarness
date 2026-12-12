@@ -50,6 +50,9 @@ import type {
   TaskEffort,
   TaskOrigin,
   TaskStage,
+  TaskHours,
+  TaskHandoff,
+  WorkSpan,
 } from '../domain/model';
 import { AUDIT_KEEP, recoverAudit } from '../domain/delivery/audit';
 import { KIND_OF_SECTION, TRUST_OF_SOURCE } from '../domain/brain/brain';
@@ -124,6 +127,8 @@ export interface PersistedState {
   brainStudy?: RepoStudy[];
   /** O registro do dia: quando o lembrete apareceu e quando o dia foi registrado. */
   dayLog?: DayLog;
+  /** O tempo em cada tarefa: quando cada uma foi a atual, das últimas semanas. */
+  workLog?: WorkSpan[];
   /** A tarefa de que a pessoa se afastou. */
   /**
    * Chaves que uma versão mais nova do app escreveu e que esta não conhece. Elas
@@ -691,8 +696,40 @@ function task(entry: unknown): Task[] {
       autopilot: isRecord(known.autopilot) ? known.autopilot : undefined,
       prReplies: prReplies(entry['prReplies']),
       cardMessages: isRecord(known.cardMessages) && Array.isArray(known.cardMessages.items) ? known.cardMessages : undefined,
+      hours: taskHours(entry['hours']),
+      handoff: handoff(entry['handoff']),
     } satisfies Task),
   ];
+}
+
+/** Um pedaço de tempo numa tarefa que ainda existe, com as duas pontas. */
+function workSpan(value: unknown, taskIds: ReadonlySet<string>): WorkSpan[] {
+  if (!isRecord(value) || typeof value['taskId'] !== 'string' || !taskIds.has(value['taskId'])) return [];
+  const from = text(value['from']);
+  const to = text(value['to']);
+  return Number.isFinite(Date.parse(from)) && Number.isFinite(Date.parse(to)) && from < to ? [{ taskId: value['taskId'], from, to }] : [];
+}
+
+/** As horas que já foram para o card, por dia. */
+function taskHours(value: unknown): TaskHours | undefined {
+  if (!isRecord(value)) return undefined;
+  const sent = list(value['sent']).flatMap((entry) =>
+    isRecord(entry) && typeof entry['day'] === 'string' && typeof entry['hours'] === 'number' && Number.isFinite(entry['hours'])
+      ? [{ day: entry['day'], hours: entry['hours'], at: text(entry['at'], new Date(0).toISOString()) }]
+      : [],
+  );
+  const problem = value['problem'];
+  const kept = compact<TaskHours>({
+    sent,
+    problem: isRecord(problem) && typeof problem['said'] === 'string' ? { said: problem['said'], at: text(problem['at'], new Date(0).toISOString()) } : undefined,
+  });
+  return sent.length > 0 || kept.problem ? kept : undefined;
+}
+
+/** Para quem a tarefa foi passada. */
+function handoff(value: unknown): TaskHandoff | undefined {
+  if (!isRecord(value) || typeof value['to'] !== 'string' || !value['to']) return undefined;
+  return { to: value['to'], at: text(value['at'], new Date(0).toISOString()), summary: text(value['summary']) };
 }
 
 /** A resposta à revisão: uma que ficou "rodando" foi interrompida quando o app fechou, e o que já foi tratado fica. */
@@ -754,7 +791,13 @@ function aiSpend(value: unknown): TaskSpend | undefined {
     if (isRecord(line) && credits !== undefined) byKind[kind] = { credits, runs: amount(line['runs']) ?? 0 };
   }
   if (Object.keys(byProvider).length === 0) return undefined;
-  return { byProvider, byKind, firstAt: text(value['firstAt'], new Date(0).toISOString()), lastAt: text(value['lastAt'], new Date(0).toISOString()) };
+  const byDay: NonNullable<TaskSpend['byDay']> = {};
+  const days = isRecord(value['byDay']) ? value['byDay'] : {};
+  for (const [day, line] of Object.entries(days)) {
+    const credits = isRecord(line) ? amount(line['credits']) : undefined;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day) && isRecord(line) && credits !== undefined) byDay[day] = { credits, runs: amount(line['runs']) ?? 0 };
+  }
+  return { byProvider, byKind, ...(Object.keys(byDay).length > 0 ? { byDay } : {}), firstAt: text(value['firstAt'], new Date(0).toISOString()), lastAt: text(value['lastAt'], new Date(0).toISOString()) };
 }
 
 function consent(value: unknown): ReleaseConsent | undefined {
@@ -947,6 +990,7 @@ const KNOWN_KEYS = new Set([
   'audit',
   'brainStudy',
   'dayLog',
+  'workLog',
   // Da 0.7.0 à 0.8.0 ficava guardada uma tarefa que a pessoa pausou; não existe mais pausa: ela é lida e deixada de fora.
   'paused',
 ]);
@@ -1001,6 +1045,7 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     ...present('audit', Array.isArray(raw['audit']) ? list(raw['audit']).flatMap(auditEntry) : undefined),
     ...present('brainStudy', nonEmpty(list(raw['brainStudy']).flatMap(repoStudy))),
     ...present('dayLog', readDayLog(raw['dayLog'])),
+    ...present('workLog', nonEmpty(list(raw['workLog']).flatMap((entry) => workSpan(entry, taskIds)))),
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
 }
@@ -1163,6 +1208,7 @@ export function toSnapshot(
     ...present('focus', state.focus),
     ...present('briefing', state.briefing),
     ...present('dayLog', state.dayLog),
+    ...present('workLog', state.workLog),
   };
 }
 
@@ -1214,5 +1260,6 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     audit: (snapshot.audit ?? []).slice(0, AUDIT_KEEP),
     ...present('brainStudy', nonEmpty((snapshot.brainStudy ?? []).map((study) => (study.state === 'reading' ? { ...study, state: study.head ? ('done' as const) : ('failed' as const) } : study)))),
     ...present('dayLog', snapshot.dayLog),
+    ...present('workLog', nonEmpty(snapshot.workLog ?? [])),
   };
 }

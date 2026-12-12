@@ -14,6 +14,7 @@ import { CardStatusDialog } from '@/components/card-status';
 import { PasteVariablesDialog } from '@/screens/variables';
 import { TeachDialog } from '@/screens/brain';
 import { MyTasksDialog } from '@/screens/control';
+import { DailyDialog, HandoffDialog, HoursDialog, WeekDialog } from './my-day';
 
 /** Mostra a camada que estiver aberta, se houver. */
 export function Overlays(): ReactNode {
@@ -63,5 +64,13 @@ export function Overlays(): ReactNode {
       return <CardStatusDialog key={overlay.cardId} cardId={overlay.cardId} title={overlay.title} />;
     case 'my-tasks':
       return <MyTasksDialog />;
+    case 'daily':
+      return <DailyDialog />;
+    case 'hours':
+      return <HoursDialog />;
+    case 'week':
+      return <WeekDialog />;
+    case 'handoff':
+      return <HandoffDialog />;
   }
 }

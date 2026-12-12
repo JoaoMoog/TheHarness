@@ -8,6 +8,7 @@ import { VARIABLES } from '../domain/connections/variables';
 import { brainFromOutside, checked, logSince, markMissing, tendNotes, withCounts, withUnreadable } from '../domain/brain/brain-state';
 import { interruptAll, setSecretPresence } from '../domain/connections/connected-state';
 import { focusTask, recoverFocus } from '../domain/tasks/focus-state';
+import { withWorkLog } from '../domain/tasks/work-log';
 import * as change from '../domain/tasks/transitions';
 import { conversationActions } from './checkin/conversation';
 import type { ChangeContext, Changed } from '../domain/tasks/transitions';
@@ -24,6 +25,7 @@ import { releaseActions } from './delivery/release';
 import { healthActions } from './delivery/health';
 import { boardActions } from './tasks/board';
 import { cardWritingActions } from './tasks/card-writing';
+import { myDayActions } from './tasks/my-day';
 import { cardActions } from './tasks/cards';
 import { reviewRequestActions } from './review/review-requests';
 import { explainActions } from './review/explain';
@@ -136,6 +138,7 @@ const KEPT = [
   'audit',
   'brainStudy',
   'dayLog',
+  'workLog',
 ] as const satisfies ReadonlyArray<keyof Snapshot>;
 
 let idSequence = 0;
@@ -247,7 +250,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     // O que o app consegue fazer acompanha o que está conectado.
     const withFeatures = changed.connections === before.connections ? changed : { ...changed, features: featuresOf(changed.connections) };
     // Quem subiu o quê, quando e com qual aprovação: cada mudança de uma subida vira um registro do histórico.
-    const next = withAudit(before, withFeatures, context());
+    // O tempo em cada tarefa: a tarefa de que a pessoa saiu ganha o pedaço em que foi a atual.
+    const next = withWorkLog(before, withAudit(before, withFeatures, context()), context().now);
     snapshot = next;
     if (before.brain !== next.brain || before.brainLog !== next.brainLog) keepBrain(before, next);
     if (KEPT.some((key) => before[key] !== next[key])) keep();
@@ -398,6 +402,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   /** O que estiver esperando por um card vai agora; o que não puder espera a próxima vez. */
   const sendToCards = (): void => void board.send();
   const cardWriting = cardWritingActions({ read: () => snapshot, write: update, context, services });
+  // "Meu dia": as horas no card e a passagem de bastão.
+  const myDay = myDayActions({ read: () => snapshot, write: update, context, services });
   // Os agentes automáticos: o que o app faz sozinho, no modo que a pessoa escolheu na tela Agentes.
   const autopilot = autopilotActions({ read: () => snapshot, write: update, context, services, agents, drift, freshness, sendToCards });
   // A Conversa: as perguntas do dia, as respostas entendidas, cada mudança com "Desfazer".
@@ -488,6 +494,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     completeCard: cardWriting.completeCard,
     askCardAuthor: cardWriting.askCardAuthor,
     commentOnCard: cardWriting.commentOnCard,
+    sendHours: myDay.sendHours,
+    draftHandoff: myDay.draftHandoff,
+    handOff: myDay.handOff,
     async promote(input) {
       await promotion.promote(input);
       void promotion.tick().catch(() => undefined);
