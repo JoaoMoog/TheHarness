@@ -1,5 +1,7 @@
 import { readParallelAgents } from '../domain/ai/parallel';
 import type { Snapshot } from '../contracts/api';
+import { readSpendDay } from '../domain/costs/spend-log';
+import type { SpendDay } from '../domain/costs/spend-log';
 import { weekMinute } from '../domain/delivery/freeze';
 import type { HomologNote, HomologPost } from '../domain/delivery/homolog-group';
 import { readDayLog, readDayLogSettings } from '../domain/checkin/day-log';
@@ -137,6 +139,8 @@ export interface PersistedState {
   connections: KeptConnection[];
   /** Créditos de IA usados, contados por mês ("2026-11"); e o que o Automático gastou no último dia dele. */
   aiUsage: { month: string; used: number; automatic?: AiUsage['automatic'] };
+  /** O livro-caixa da IA, dia a dia (`domain/costs/spend-log`), para o painel de custos. */
+  spendLog?: SpendDay[];
   /** A tarefa atual. Guardada para que um período cortado pelo app fechando termine onde foi visto por último. */
   focus?: Focus;
   /** "Novidades": a última vez que a pessoa disse "Visto", e o resumo da IA, para não pedir de novo ao abrir. */
@@ -1185,6 +1189,7 @@ const KNOWN_KEYS = new Set([
   'azureProjects',
   'connections',
   'aiUsage',
+  'spendLog',
   'focus',
   'briefing',
   'pipelines',
@@ -1242,6 +1247,7 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     aiUsage: isRecord(usage)
       ? compact({ month: text(usage['month']), used: number(usage['used']) ?? 0, automatic: automaticUsage(usage['automatic']) })
       : { month: '', used: 0 },
+    ...present('spendLog', nonEmpty(list(raw['spendLog']).flatMap(readSpendDay))),
     ...present('focus', focus(raw['focus'], taskIds)),
     ...present('briefing', briefing(raw['briefing'])),
     ...present(
@@ -1442,6 +1448,7 @@ export function toSnapshot(
       // Guardado com o dia dele: as regras só o contam para hoje (`domain/tasks/usage`).
       automatic: state.aiUsage.automatic,
     }),
+    ...present('spendLog', state.spendLog),
     connections,
     features: featuresOf(connections),
     azureProjects: state.azureProjects,
@@ -1507,6 +1514,7 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
         : [],
     ),
     aiUsage: compact({ month: monthOf(now), used: snapshot.aiUsage.used, automatic: snapshot.aiUsage.automatic }),
+    ...present('spendLog', nonEmpty(snapshot.spendLog ?? [])),
     ...present('focus', snapshot.focus),
     ...present('briefing', briefingKept(snapshot.briefing)),
     ...present('pipelines', nonEmpty(snapshot.pipelines.filter((pipeline) => pipeline.azureId !== undefined))),

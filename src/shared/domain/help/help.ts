@@ -31,6 +31,7 @@ export type HelpTopicId =
   | 'pipelines'
   | 'agents'
   | 'brain'
+  | 'costs'
   | 'connections';
 
 /** As palavras do glossário: as que o app usa num sentido só dele. */
@@ -93,6 +94,7 @@ export const TOPIC_TERMS: Readonly<Record<HelpTopicId, readonly GlossaryTermId[]
   pipelines: ['pipeline'],
   agents: ['agente', 'fluxo-de-agentes', 'automatico'],
   brain: ['cerebro'],
+  costs: ['agente', 'automatico'],
   connections: [],
 };
 

@@ -1,4 +1,5 @@
 import type { MaestroApi, Snapshot } from '../../contracts/api';
+import { withOutsideSpend } from '../../domain/costs/spend-log';
 import type { InboxItem, Task } from '../../domain/model';
 import { ORGANIZE_CREDITS, aiPaused, canAfford, canUndo, prevalidationBlocker, runCeiling } from '../../domain/tasks/auto';
 import { organizeInputOf, organizeTextOf, readOrganizeAnswer, rulesDraft } from '../../domain/tasks/organize';
@@ -135,7 +136,7 @@ export function autoActions(host: AutoHost): AutoActions {
     if (credits <= 0) return;
     const snapshot = read();
     const month = { ...snapshot.aiUsage, used: snapshot.aiUsage.used + Math.ceil(credits) };
-    write({ ...snapshot, aiUsage: automatic ? withAutomaticCredits(month, credits, now()) : month });
+    write(withOutsideSpend({ ...snapshot, aiUsage: automatic ? withAutomaticCredits(month, credits, now()) : month }, 'organize', credits, host.context().now));
   }
 
   /**

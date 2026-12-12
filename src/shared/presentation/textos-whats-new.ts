@@ -18,6 +18,21 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.24.0',
+    items: [
+      {
+        title: 'Painel de custos',
+        text: 'Em Inteligência › Custos: quanto a IA gastou no mês, a previsão até o fim do mês, o custo de IA por entrega e para onde o dinheiro foi (trabalho, sistema, tipo de card e tarefa), com os gráficos dia a dia.',
+        go: { label: 'Abrir Custos', to: { screen: 'costs' } },
+      },
+      {
+        title: 'Orçamento da IA com aviso',
+        text: 'Diga em Ajustes quanto a IA pode gastar por mês. Quando o gasto chega perto, ou está no ritmo de passar, o sino avisa.',
+        go: { label: 'Definir o orçamento', to: { screen: 'settings' } },
+      },
+    ],
+  },
+  {
     version: '0.23.0',
     items: [
       {

@@ -16,6 +16,8 @@ export type Route =
   | { screen: 'pipelines'; pipelineId?: string }
   | { screen: 'agents' }
   | { screen: 'brain' }
+  /** O painel de custos: quanto a IA (e a AWS, quando lida) está custando. */
+  | { screen: 'costs' }
   | { screen: 'connections' }
   /** `part` 'advanced' é o "Avançado" dos Ajustes: as variáveis cruas, escondidas das perguntas. */
   | { screen: 'settings'; part?: 'advanced' }
@@ -32,6 +34,7 @@ const NAMES = {
   pipelines: 'pipelines',
   agents: 'agentes',
   brain: 'cerebro',
+  costs: 'custos',
   connections: 'conexoes',
   settings: 'ajustes',
   conversation: 'conversa',
@@ -114,7 +117,7 @@ export function sectionOf(route: Route): Exclude<ScreenId, 'task' | 'incident'> 
  * tarefas, os pedidos e o que precisa da pessoa.
  * - Sala: o início, com as tarefas; a tela de uma tarefa e o check-in ficam nela.
  * - Entregas: Subidas, Ambientes e Pipelines.
- * - Inteligência: Agentes e Cérebro.
+ * - Inteligência: Agentes, Cérebro e Custos.
  * - Ajustes: as perguntas, as Conexões e o Avançado.
  */
 export type PlaceId = 'room' | 'delivery' | 'intelligence' | 'settings';
@@ -128,7 +131,7 @@ export interface Place {
 export const PLACES: readonly Place[] = [
   { id: 'room', tabs: [{ screen: 'control' }] },
   { id: 'delivery', tabs: [{ screen: 'promotions' }, { screen: 'environments' }, { screen: 'pipelines' }] },
-  { id: 'intelligence', tabs: [{ screen: 'agents' }, { screen: 'brain' }] },
+  { id: 'intelligence', tabs: [{ screen: 'agents' }, { screen: 'brain' }, { screen: 'costs' }] },
   { id: 'settings', tabs: [{ screen: 'settings' }, { screen: 'connections' }, { screen: 'settings', part: 'advanced' }] },
 ];
 
@@ -140,6 +143,7 @@ const PLACE_OF: Readonly<Record<Exclude<ScreenId, 'task' | 'incident'>, PlaceId>
   pipelines: 'delivery',
   agents: 'intelligence',
   brain: 'intelligence',
+  costs: 'intelligence',
   settings: 'settings',
   connections: 'settings',
 };

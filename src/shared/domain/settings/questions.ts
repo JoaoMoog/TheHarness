@@ -23,7 +23,9 @@ export type Question =
   /** Escolher uma das respostas. */
   | { variable: string; kind: 'choice'; answers: readonly string[] }
   /** Um número, de `min` em diante, numa unidade (créditos, minutos, erros). */
-  | { variable: string; kind: 'number'; unit: 'credits' | 'minutes' | 'errors'; min: number; max: number };
+  | { variable: string; kind: 'number'; unit: QuestionUnit; min: number; max: number };
+
+export type QuestionUnit = 'credits' | 'minutes' | 'errors' | 'dollars';
 
 export interface QuestionGroup {
   id: QuestionGroupId;
@@ -36,7 +38,7 @@ const choice = (variable: string, answers?: readonly string[]): Question => ({
   answers: answers ?? variableDef(variable)?.options ?? [],
 });
 
-const number = (variable: string, unit: 'credits' | 'minutes' | 'errors', max: number): Question => ({
+const number = (variable: string, unit: QuestionUnit, max: number): Question => ({
   variable,
   kind: 'number',
   unit,
@@ -54,7 +56,7 @@ export const QUESTION_GROUPS: readonly QuestionGroup[] = [
   },
   {
     id: 'spend',
-    questions: [number('COPILOT_LIMITE_DIA', 'credits', 10_000), number('COPILOT_LIMITE_CREDITOS', 'credits', 10_000)],
+    questions: [number('IA_ORCAMENTO_MES', 'dollars', 1_000_000), number('COPILOT_LIMITE_DIA', 'credits', 10_000), number('COPILOT_LIMITE_CREDITOS', 'credits', 10_000)],
   },
   {
     id: 'health',

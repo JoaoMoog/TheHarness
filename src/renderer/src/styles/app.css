@@ -61,6 +61,13 @@
   --chart-4: #454545;
   --chart-5: #171717;
 
+  /* O painel de custos: uma cor por fonte de gasto, sempre com o nome na legenda
+     (validadas para daltonismo: azul, laranja, verde-água). */
+  --cost-copilot: #257de0;
+  --cost-bedrock: #f47230;
+  --cost-aws: #00b894;
+  --cost-grid: #ebebeb;
+
   --elevation-xs: 0 1px 2px rgb(0 0 0 / 0.04);
   --elevation-sm: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 12px -6px rgb(0 0 0 / 0.08);
   --elevation-overlay: 0 16px 48px -12px rgb(0 0 0 / 0.24);
@@ -146,6 +153,11 @@
     --chart-4: #c9c9c9;
     --chart-5: #ededed;
 
+    --cost-copilot: #338ced;
+    --cost-bedrock: #e76624;
+    --cost-aws: #00a888;
+    --cost-grid: #222c3d;
+
     --kind-pipeline: #5b97ff;
     --kind-release: #a985ff;
     --kind-pr: #2fcfba;
@@ -221,6 +233,11 @@
   --chart-3: #a1a1a1;
   --chart-4: #c9c9c9;
   --chart-5: #ededed;
+
+  --cost-copilot: #338ced;
+  --cost-bedrock: #e76624;
+  --cost-aws: #00a888;
+  --cost-grid: #222c3d;
 
   --kind-pipeline: #5b97ff;
   --kind-release: #a985ff;

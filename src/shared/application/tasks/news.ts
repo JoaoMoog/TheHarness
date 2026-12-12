@@ -1,4 +1,5 @@
 import type { MaestroApi, Snapshot } from '../../contracts/api';
+import { withOutsideSpend } from '../../domain/costs/spend-log';
 import type { CardChangeAi, Task } from '../../domain/model';
 import { modelFor } from '../../domain/ai/ai-provider';
 import { cardChangeOf, readCardChangeAnswer, textChanged, withCardChangeSeen } from '../../domain/tasks/card-change';
@@ -50,7 +51,7 @@ export function newsActions(host: NewsHost): NewsActions {
   function spend(credits: number): void {
     if (credits <= 0) return;
     const current = read();
-    write({ ...current, aiUsage: { ...current.aiUsage, used: current.aiUsage.used + Math.ceil(credits) } });
+    write(withOutsideSpend({ ...current, aiUsage: { ...current.aiUsage, used: current.aiUsage.used + Math.ceil(credits) } }, 'news', credits, host.context().now));
   }
 
   /** A IA pode ler o que é deste sistema: sem sistema, ou num em que a pessoa deixou. */

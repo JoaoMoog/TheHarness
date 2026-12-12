@@ -1,4 +1,5 @@
 import type { Snapshot } from '../../domain/snapshot';
+import { withOutsideSpend } from '../../domain/costs/spend-log';
 import type { BrainNote, RepositoryDef } from '../../domain/model';
 import type { ChangeContext } from '../../domain/tasks/transitions';
 import { modelFor } from '../../domain/ai/ai-provider';
@@ -103,7 +104,7 @@ export function studyActions(host: StudyHost) {
       );
       if (disposed) return;
       let next = read();
-      if (answer.credits > 0) next = { ...next, aiUsage: { ...next.aiUsage, used: next.aiUsage.used + Math.ceil(answer.credits) } };
+      if (answer.credits > 0) next = withOutsideSpend({ ...next, aiUsage: { ...next.aiUsage, used: next.aiUsage.used + Math.ceil(answer.credits) } }, 'brain', answer.credits, host.context().now);
       next = applyStudy(next, repository.id, ideasFromAi(answer.ideas, repository, system), true, host.context());
       write(withStudy(next, repository.id, { state: 'done', aiAt: host.context().now, aiHead: facts.head }));
     } catch {

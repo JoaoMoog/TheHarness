@@ -50,6 +50,7 @@ import { incidentTexts } from './textos-incidents';
 import { datadogTexts } from './textos-datadog';
 import { homologGroupTexts } from './textos-homolog-group';
 import { awsCostTexts, dbRevertTexts, hotfixTexts, warRoomTexts } from './textos-producao';
+import { costsTexts } from './textos-costs';
 import { estimateTexts } from './textos-estimate';
 import { dependencyTexts } from './textos-dependencies';
 import { organizeTexts } from './textos-organize';
@@ -106,6 +107,7 @@ export const t = {
   incidents: incidentTexts,
   datadog: datadogTexts,
   homologGroup: homologGroupTexts,
+  costs: costsTexts,
   organize: organizeTexts,
   /** A sala de guerra do incidente e o relatório pós-incidente (`textos-producao.ts`). */
   warRoom: warRoomTexts,
@@ -157,6 +159,7 @@ export const t = {
     pipelines: 'Pipelines',
     agents: 'Agentes',
     brain: 'Cérebro',
+    costs: 'Custos',
     connections: 'Conexões',
     settings: 'Ajustes',
     general: 'Geral',
@@ -2310,6 +2313,7 @@ export const t = {
       BUILD_CORRECAO_IA: 'Build quebrado: a IA corrige',
       RESUMO_IA: 'Novidades resumidas pela IA',
       MODELO_BASICO: 'Modelo básico (agentes de leitura)',
+      IA_ORCAMENTO_MES: 'Orçamento da IA por mês (US$)',
       AWS_ENTRADA: 'Como entrar na AWS',
       AWS_REGION: 'Região da AWS',
       AWS_PROFILE: 'Perfil da AWS',
@@ -2369,6 +2373,7 @@ export const t = {
         'Antes de um pull request de subida juntar, a IA lê o que ele muda e comenta no Azure DevOps. "bloquear" segura o pull request quando ela acha um problema sério (você decide se sobe mesmo assim); "avisar" só comenta; "desligada" não revisa.',
       RESUMO_IA:
         'Na Sala, as novidades desde a sua última visita. "ligado" (padrão): a IA resume em duas frases, diz por onde começar e explica o que mudou no texto de um card; só títulos e textos de cards vão para ela, nunca código. "desligado": a lista aparece do mesmo jeito, na ordem do app.',
+      IA_ORCAMENTO_MES: 'Quanto a IA (Copilot e Bedrock juntos) pode gastar por mês, em dólares. Perto de acabar, ou no ritmo de passar, vira aviso no sino. 0: sem orçamento.',
       MODELO_BASICO:
         'O modelo do agente que lê as mensagens do Teams e decide se são pedidos. "basico" (padrão): o modelo do organizador na tela Agentes (o mais barato da lista do provedor, se você não trocou); sem a lista ainda, o Claude Haiku no Bedrock e "auto" no Copilot. Pode trocar pelo ID de outro modelo.',
       BUILD_CORRECAO_IA:

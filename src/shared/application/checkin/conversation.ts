@@ -1,4 +1,5 @@
 import type { MaestroApi, Snapshot } from '../../contracts/api';
+import { withOutsideSpend } from '../../domain/costs/spend-log';
 import type { ConversationChange } from '../../domain/model';
 import { aiPaused } from '../../domain/tasks/auto';
 import { conversationInputOf, readConversationAnswer, rulesRead, withoutAi } from '../../domain/checkin/conversation';
@@ -111,7 +112,7 @@ export function conversationActions(host: ConversationHost): ConversationActions
       const context = host.context();
       let latest = read();
       // Os créditos contam no mês e na Conversa, nunca no dia do Automático.
-      if (answered.credits > 0) latest = addConversationCredits({ ...latest, aiUsage: { ...latest.aiUsage, used: latest.aiUsage.used + Math.ceil(answered.credits) } }, answered.credits);
+      if (answered.credits > 0) latest = withOutsideSpend(addConversationCredits({ ...latest, aiUsage: { ...latest.aiUsage, used: latest.aiUsage.used + Math.ceil(answered.credits) } }, answered.credits), 'checkin', answered.credits, context.now);
       const open = latest.tasks.filter((task) => task.stage !== 'done');
       const understood = readConversationAnswer(answered.answer, {
         taskIds: new Set(open.map((task) => task.id)),

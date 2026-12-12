@@ -42,8 +42,15 @@ describe('custo por tarefa', () => {
     expect(addSpend(undefined, { provider: 'copilot', kind: 'fix', credits: 0, at: AT })).toBeUndefined();
     expect(addSpend(undefined, { provider: 'copilot', kind: 'fix', credits: Number.NaN, at: AT })).toBeUndefined();
     const snapshot = clean();
-    expect(withTaskSpend(snapshot, 'nao-existe', { provider: 'copilot', kind: 'fix', credits: 5, at: AT })).toBe(snapshot);
-    expect(withTaskSpend(snapshot, undefined, { provider: 'copilot', kind: 'fix', credits: 5, at: AT })).toBe(snapshot);
+    expect(withTaskSpend(snapshot, 't-4521', { provider: 'copilot', kind: 'fix', credits: 0, at: AT })).toBe(snapshot);
+    // Uma tarefa que não existe mais não ganha conta, mas o gasto aconteceu: entra no livro do mês, fora de tarefa.
+    for (const taskId of ['nao-existe', undefined]) {
+      const after = withTaskSpend(snapshot, taskId, { provider: 'copilot', kind: 'fix', credits: 5, at: AT });
+      expect(after.tasks).toBe(snapshot.tasks);
+      const day = after.spendLog!.at(-1)!;
+      expect(day.byArea.fix).toBeGreaterThanOrEqual(5);
+      expect(day.byTask['nao-existe']).toBeUndefined();
+    }
   });
 
   it('divide em partes iguais o que serve a várias tarefas, e o total por trabalho volta a ser uma vez só', () => {

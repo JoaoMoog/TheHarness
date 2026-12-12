@@ -12,6 +12,7 @@ const SCREENS = [
   { hash: 'ajustes', title: 'Ajustes' },
   { hash: 'ajustes-avancado', title: 'Avançado' },
   { hash: 'cerebro', title: 'Cérebro' },
+  { hash: 'custos', title: 'Custos' },
 ] as const;
 
 /** Junta tudo o que a página relata como quebrado enquanto um teste roda. */

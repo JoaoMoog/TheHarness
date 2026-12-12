@@ -7,6 +7,7 @@ import { waitingReviews } from '../review/review-requests';
 import { deliveredToTell } from '../delivery/tell-requester';
 import { attentionText } from '../../presentation/format/attention';
 import { t } from '../../presentation/textos';
+import { budgetWarning } from '../costs/dashboard';
 
 /**
  * A caixa de avisos: tudo o que o Maestro avisou num lugar só, com lido e não
@@ -17,17 +18,17 @@ import { t } from '../../presentation/textos';
  * Windows, nem no número do sino).
  */
 
-export type AlertGroup = 'releases' | 'health' | 'day' | 'pipelines' | 'agents' | 'tasks' | 'branches' | 'reviews';
+export type AlertGroup = 'releases' | 'health' | 'day' | 'pipelines' | 'agents' | 'tasks' | 'branches' | 'reviews' | 'costs';
 
 /** A ordem em que a caixa mostra os grupos: o que pode quebrar produção primeiro. */
-export const ALERT_GROUPS: readonly AlertGroup[] = ['health', 'releases', 'pipelines', 'agents', 'reviews', 'branches', 'tasks', 'day'];
+export const ALERT_GROUPS: readonly AlertGroup[] = ['health', 'releases', 'pipelines', 'agents', 'reviews', 'branches', 'tasks', 'costs', 'day'];
 
 export type AlertTone = 'danger' | 'warn' | 'info';
 
 /** Para onde o aviso leva: o que a Sala abre, uma tela, ou o check-in do dia. */
 export type AlertTarget =
   | RoomTarget
-  | { kind: 'screen'; screen: 'promotions' | 'environments' | 'pipelines' | 'agents' }
+  | { kind: 'screen'; screen: 'promotions' | 'environments' | 'pipelines' | 'agents' | 'costs' }
   | { kind: 'pipeline'; pipelineId: string }
   | { kind: 'day-log' }
   /** A sala de guerra de um erro em produção. */
@@ -208,6 +209,11 @@ export function roomAlerts(snapshot: Snapshot, now: Date): AlertDraft[] {
       target: { kind: 'task', taskId: item.task.id },
     });
   }
+  const budget = budgetWarning(snapshot, now);
+  if (budget) {
+    const said = t.costs.alert(budget.state, budget.budget, budget.forecast);
+    drafts.push({ key: budget.key, group: 'costs', title: said.title, body: said.body, tone: budget.state === 'near' ? 'info' : 'warn', target: { kind: 'screen', screen: 'costs' } });
+  }
   for (const review of waitingReviews(snapshot, null)) {
     drafts.push({
       key: `review:${review.id}`,
@@ -222,7 +228,7 @@ export function roomAlerts(snapshot: Snapshot, now: Date): AlertDraft[] {
 }
 
 /** As partes do retrato de onde saem os alertas da Sala: sem mudança nelas, não há o que conferir. */
-const WATCHED = ['tasks', 'runs', 'pipelines', 'reviewRequests', 'drift', 'releases', 'features'] as const satisfies ReadonlyArray<keyof Snapshot>;
+const WATCHED = ['tasks', 'runs', 'pipelines', 'reviewRequests', 'drift', 'releases', 'features', 'spendLog', 'variables'] as const satisfies ReadonlyArray<keyof Snapshot>;
 
 /**
  * O retrato depois de uma mudança, com os alertas da Sala que apareceram nela

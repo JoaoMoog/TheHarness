@@ -14,7 +14,7 @@ test.describe('o menu com quatro lugares', () => {
 
     await nav(page).getByRole('link', { name: 'Inteligência' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Agentes' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Partes de Inteligência' }).getByRole('link')).toHaveText(['Agentes', 'Cérebro']);
+    await expect(page.getByRole('navigation', { name: 'Partes de Inteligência' }).getByRole('link')).toHaveText(['Agentes', 'Cérebro', 'Custos']);
 
     await nav(page).getByRole('link', { name: 'Ajustes' }).click();
     const settings = page.getByRole('navigation', { name: 'Partes de Ajustes' });

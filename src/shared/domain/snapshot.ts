@@ -1,3 +1,4 @@
+import type { SpendDay } from './costs/spend-log';
 import type {
   AgentActivity,
   AiUsage,
@@ -80,6 +81,8 @@ export interface Snapshot {
   /** "Explica pra mim": o que a IA disse de um commit, pull request ou falha, as mais novas primeiro. Só na memória. */
   explanations?: Explanation[];
   aiUsage: AiUsage;
+  /** O livro-caixa da IA, dia a dia, para o painel de custos (`domain/costs/spend-log`). Ausente até o primeiro gasto. */
+  spendLog?: SpendDay[];
   connections: Connection[];
   azureProjects: AzureProject[];
   settings: Settings;

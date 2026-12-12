@@ -154,6 +154,7 @@ const KEPT = [
   'azureProjects',
   'connections',
   'aiUsage',
+  'spendLog',
   'focus',
   'briefing',
   'audit',

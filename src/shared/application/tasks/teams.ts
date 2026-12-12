@@ -1,4 +1,5 @@
 import type { MaestroApi, Snapshot } from '../../contracts/api';
+import { withOutsideSpend } from '../../domain/costs/spend-log';
 import type { InboxItem, Task } from '../../domain/model';
 import { ORGANIZE_CREDITS, canAfford } from '../../domain/tasks/auto';
 import { organizeInputOf, readOrganizeAnswer, rulesDraft } from '../../domain/tasks/organize';
@@ -71,7 +72,7 @@ export function teamsActions(host: TeamsHost): TeamsActions {
   function spend(credits: number): void {
     if (credits <= 0) return;
     const snapshot = read();
-    write({ ...snapshot, aiUsage: withAutomaticCredits({ ...snapshot.aiUsage, used: snapshot.aiUsage.used + Math.ceil(credits) }, credits, now()) });
+    write(withOutsideSpend({ ...snapshot, aiUsage: withAutomaticCredits({ ...snapshot.aiUsage, used: snapshot.aiUsage.used + Math.ceil(credits) }, credits, now()) }, 'teams', credits, host.context().now));
   }
 
   /**

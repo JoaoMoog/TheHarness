@@ -1,4 +1,5 @@
 import type { ClonedRepositories, ConnectInput, MaestroApi, ImportedConfiguration, Snapshot } from '../../contracts/api';
+import { withOutsideSpend } from '../../domain/costs/spend-log';
 import type { AiProviderId, BrainNote, ConnectableId, ConnectionStep, PrevalidationProblem, RepositoryDef, Task } from '../../domain/model';
 import { aiTarget, modelFor } from '../../domain/ai/ai-provider';
 import { withTaskSpend } from '../../domain/tasks/cost';
@@ -729,7 +730,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
           const answered = await need(serviceOf(services, id), 'testConnection').test();
           const current = connected.connectionOf(read(), id);
           const next = connected.patchConnection(read(), id, { ...current, status: 'connected', checkedAt: host.context().now });
-          write({ ...next, aiUsage: { ...next.aiUsage, used: next.aiUsage.used + Math.ceil(answered.credits) } });
+          write(withOutsideSpend({ ...next, aiUsage: { ...next.aiUsage, used: next.aiUsage.used + Math.ceil(answered.credits) } }, 'connection-test', answered.credits, host.context().now));
           void refreshAiModels(id).catch(() => undefined);
         }
       } catch (error) {

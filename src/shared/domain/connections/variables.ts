@@ -24,6 +24,8 @@ export interface VariableDef {
   example?: string;
   /** Para números: o menor aceito. */
   min?: number;
+  /** Para números: o maior aceito (10.000 quando não diz). */
+  max?: number;
   /** Para uma escolha: os valores aceitos. */
   options?: readonly string[];
 }
@@ -48,6 +50,8 @@ export const VARIABLES: readonly VariableDef[] = [
   // As novidades da Sala: "ligado" deixa a IA resumir e pôr em ordem; desligado, a lista vem na ordem do app.
   { name: 'RESUMO_IA', group: 'ai', kind: 'choice', secret: false, fallback: 'ligado', options: ['ligado', 'desligado'] },
   // O modelo dos agentes que só leem e classificam (as mensagens do Teams): "basico" usa o mais barato da IA em uso.
+  // Quanto a IA (Copilot e Bedrock juntos) pode gastar por mês, em dólares: passar perto ou acima vira aviso. 0: sem orçamento.
+  { name: 'IA_ORCAMENTO_MES', group: 'ai', kind: 'number', secret: false, fallback: '0', min: 0, max: 1_000_000 },
   { name: 'MODELO_BASICO', group: 'ai', kind: 'text', secret: false, fallback: 'basico' },
   { name: 'COPILOT_GITHUB_TOKEN', group: 'copilot', kind: 'secret', secret: true },
   { name: 'COPILOT_MOTOR', group: 'copilot', kind: 'file', secret: false, example: 'C:\\copilot\\copilot-runtime.exe' },
@@ -206,7 +210,7 @@ export function checkVariable(name: string, raw: string): { value: string } | { 
       return GUID.test(value) ? { value: value.toLowerCase() } : { problem: 'not-an-id' };
     case 'number': {
       const number = Number(value);
-      return Number.isInteger(number) && number >= (def.min ?? 1) && number <= 10_000 ? { value: String(number) } : { problem: 'not-a-number' };
+      return Number.isInteger(number) && number >= (def.min ?? 1) && number <= (def.max ?? 10_000) ? { value: String(number) } : { problem: 'not-a-number' };
     }
     case 'choice': {
       const chosen = value.toLowerCase();

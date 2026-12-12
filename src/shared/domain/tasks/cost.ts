@@ -2,6 +2,7 @@ import type { AiProviderId } from '../connections/model';
 import type { Snapshot } from '../snapshot';
 import type { Task } from './model';
 import { toLocalDateString } from '../../kernel/time';
+import { withSpendLog } from '../costs/spend-log';
 
 /** Os gastos por dia ficam guardados por estes dias. */
 const SPEND_DAYS = 60;
@@ -107,11 +108,14 @@ export function withTaskSpend(snapshot: Snapshot, taskId: string | undefined, in
  */
 export function withSpendSplit(snapshot: Snapshot, taskIds: readonly string[], input: SpendInput): Snapshot {
   const ids = new Set(taskIds.filter((id) => snapshot.tasks.some((task) => task.id === id)));
-  if (ids.size === 0 || clean(input.credits) === 0) return snapshot;
+  if (clean(input.credits) === 0) return snapshot;
+  // O livro do mês conta sempre, mesmo quando a tarefa já não existe: o gasto aconteceu.
+  const logged = withSpendLog(snapshot, { credits: input.credits, provider: input.provider, area: input.kind, at: input.at, taskIds: [...ids] });
+  if (ids.size === 0) return logged;
   const share = { ...input, credits: clean(input.credits) / ids.size };
   return {
-    ...snapshot,
-    tasks: snapshot.tasks.map((task) => (ids.has(task.id) ? { ...task, aiSpend: addSpend(task.aiSpend, share, 1 / ids.size) } : task)),
+    ...logged,
+    tasks: logged.tasks.map((task) => (ids.has(task.id) ? { ...task, aiSpend: addSpend(task.aiSpend, share, 1 / ids.size) } : task)),
   };
 }
 

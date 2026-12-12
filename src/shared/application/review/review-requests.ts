@@ -1,4 +1,5 @@
 import type { MaestroApi, Snapshot } from '../../contracts/api';
+import { withOutsideSpend } from '../../domain/costs/spend-log';
 import type { ReviewRequest, ReviewRequestAi, ReviewVote, ReviewVoteResult } from '../../domain/model';
 import { modelFor } from '../../domain/ai/ai-provider';
 import { reviewModeOf } from '../../domain/review/pr-review';
@@ -122,7 +123,7 @@ export function reviewRequestActions(host: ReviewRequestsHost): ReviewRequestAct
         );
         if (answer.credits > 0) {
           const now = read();
-          write({ ...now, aiUsage: { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(answer.credits) } });
+          write(withOutsideSpend({ ...now, aiUsage: { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(answer.credits) } }, 'pr-review', answer.credits, host.context().now));
         }
         if (!stillMine()) return;
         setAi(id, { ...base, status: 'done', verdict: answer.verdict, summary: answer.summary, findings: answer.findings, credits: answer.credits });

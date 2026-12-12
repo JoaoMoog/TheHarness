@@ -1,4 +1,5 @@
 import { ALL_FEATURES } from '../../domain/connections/features';
+import { withSampleSpend } from './spend';
 import type { Snapshot } from '../../contracts/api';
 import type {
   AuditEntry,
@@ -902,7 +903,7 @@ function sampleAudit(snapshot: Snapshot): AuditEntry[] {
 
 export function buildSampleSnapshot(now: Date): Snapshot {
   const snapshot = buildSampleSnapshotWithoutAudit(now);
-  const full: Snapshot = { ...snapshot, audit: sampleAudit(snapshot), team: sampleTeam(now, snapshot.repositories), homologNotices: sampleNotices(now) };
+  const full: Snapshot = withSampleSpend({ ...snapshot, audit: sampleAudit(snapshot), team: sampleTeam(now, snapshot.repositories), homologNotices: sampleNotices(now) }, now);
   return { ...full, alerts: sampleAlerts(full, now), doneForYou: sampleDone(full, now) };
 }
 
@@ -1200,6 +1201,8 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
         AZURE_TENANT_ID: { value: 'a1b2c3d4-0000-4000-8000-00000000c0de', source: 'connect' },
         PASTA_REPOSITORIOS: { value: 'D:\\projetos', source: 'connect' },
         COPILOT_LIMITE_CREDITOS: { value: '40', source: 'you' },
+        // O orçamento da IA no mês, para o painel de Custos.
+        IA_ORCAMENTO_MES: { value: '60', source: 'you' },
         // O app que a TI da empresa registrou para o calendário, como a pessoa o colou.
         M365_CLIENT_ID: { value: '7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f', source: 'you' },
       },

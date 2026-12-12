@@ -1,4 +1,5 @@
 import type { MaestroApi, Snapshot } from '../../contracts/api';
+import { withOutsideSpend } from '../../domain/costs/spend-log';
 import type { Task, WikiDraft } from '../../domain/model';
 import { modelFor, aiTarget } from '../../domain/ai/ai-provider';
 import { variableValue } from '../../domain/connections/variables';
@@ -72,7 +73,7 @@ export function peopleActions(host: PeopleHost): PeopleActions {
       if (answer.credits > 0) {
         const latest = read();
         const counted = { ...latest, aiUsage: { ...latest.aiUsage, used: latest.aiUsage.used + Math.ceil(answer.credits) } };
-        write(taskId ? withTaskSpend(counted, taskId, { kind: 'assist', provider: aiTarget(latest), credits: answer.credits, at: now() }) : counted);
+        write(taskId ? withTaskSpend(counted, taskId, { kind: 'assist', provider: aiTarget(latest), credits: answer.credits, at: now() }) : withOutsideSpend(counted, 'people', answer.credits, now()));
       }
       return answer;
     } catch {

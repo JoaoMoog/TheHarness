@@ -122,6 +122,11 @@ export const helpTexts = {
       what: 'O que a IA sabe dos seus projetos: o que ela leu dos repositórios e o que você ensinou.',
       todo: 'Ensine algo novo ou corrija uma nota; os agentes leem daqui antes de trabalhar.',
     },
+    costs: {
+      title: 'Custos',
+      what: 'Quanto a IA gastou, se o mês cabe no orçamento e em que trabalho, sistema e tarefa o dinheiro foi.',
+      todo: 'Defina um orçamento para o sino avisar antes de passar. Se um trabalho gasta demais, troque o modelo do agente em Agentes.',
+    },
     connections: {
       title: 'Conexões',
       what: 'Onde o Maestro se liga ao Azure DevOps, à IA (GitHub Copilot ou AWS Bedrock), às pastas e ao calendário.',

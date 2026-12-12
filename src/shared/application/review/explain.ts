@@ -1,4 +1,5 @@
 import type { MaestroApi, Snapshot } from '../../contracts/api';
+import { withOutsideSpend } from '../../domain/costs/spend-log';
 import type { ExplainTarget, Explanation, RepositoryDef, SystemDef, Task } from '../../domain/model';
 import { modelFor } from '../../domain/ai/ai-provider';
 import { explainKey, readExplainAnswer, withExplanation } from '../../domain/review/explain';
@@ -49,7 +50,7 @@ export function explainActions(host: ExplainHost): ExplainActions {
   function spend(credits: number): void {
     if (credits <= 0) return;
     const now = read();
-    write({ ...now, aiUsage: { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(credits) } });
+    write(withOutsideSpend({ ...now, aiUsage: { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(credits) } }, 'explain', credits, host.context().now));
   }
 
   /** O clone deste computador e o sistema dele; recusa quando o código não pode ir para a IA. */

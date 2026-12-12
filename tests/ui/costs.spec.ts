@@ -1,0 +1,54 @@
+import { expect, test } from '@playwright/test';
+
+/** Inteligência › Custos: o painel para quem decide, com os dados de exemplo. */
+test.describe('painel de custos', () => {
+  test('mostra os números do mês, o aviso do orçamento, os gráficos e para onde o dinheiro vai', async ({ page }) => {
+    await page.goto('/#custos');
+    await expect(page.getByRole('heading', { level: 1, name: 'Custos' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Partes de Inteligência' }).getByRole('link', { name: 'Custos' })).toHaveAttribute('aria-current', 'page');
+    // O exemplo gasta no ritmo de passar do orçamento de US$ 60.
+    await expect(page.getByRole('status').filter({ hasText: 'acima do orçamento de US$ 60,00' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Gasto com IA' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Previsão para o mês' })).toBeVisible();
+    await expect(page.getByRole('meter', { name: /usado/ })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Acumulado no mês' })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Gasto por dia' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Por trabalho da IA' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Por sistema', exact: true }).getByText('Portal de Pagamentos MM')).toBeVisible();
+    // A AWS inteira, pela tag de custo, ligada ao mesmo sistema.
+    const aws = page.getByRole('region', { name: 'Custo da AWS' });
+    await expect(aws.getByRole('heading', { name: 'AWS no período' })).toBeVisible();
+    await expect(aws.getByText(/IA e AWS juntas no período/)).toBeVisible();
+    await expect(aws.getByRole('list', { name: 'Por sistema (tag de custo)' }).getByText('Portal de Pagamentos MM')).toBeVisible();
+    // A tabela tem os mesmos números do gráfico.
+    const daily = page.getByRole('region', { name: 'Gasto por dia' });
+    await daily.getByRole('button', { name: 'Ver em tabela' }).click();
+    await expect(daily.getByRole('columnheader', { name: 'GitHub Copilot' })).toBeVisible();
+    // A lista de tarefas leva à tarefa.
+    const tasks = page.getByRole('region', { name: 'Tarefas que mais gastaram' });
+    await expect(tasks.getByRole('link').first()).toHaveAttribute('href', /#tarefa-/);
+  });
+
+  test('troca o período: mês passado sem previsão e 3 meses em semanas', async ({ page }) => {
+    await page.goto('/#custos');
+    await page.getByText('Mês passado', { exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Previsão para o mês' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Média por dia' })).toBeVisible();
+    await page.getByText('Últimos 3 meses', { exact: true }).click();
+    await expect(page.getByRole('img', { name: 'Gasto por semana' })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Acumulado no mês' })).toHaveCount(0);
+  });
+
+  test('o orçamento é uma pergunta dos Ajustes', async ({ page }) => {
+    await page.goto('/#ajustes');
+    await expect(page.getByText('Quanto a IA pode gastar por mês, no total?')).toBeVisible();
+  });
+
+  test('numa tela estreita, nada sai para o lado', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/#custos');
+    await expect(page.getByRole('heading', { level: 1, name: 'Custos' })).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+});
