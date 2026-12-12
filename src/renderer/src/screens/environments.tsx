@@ -13,6 +13,7 @@ import { Button, Code, EmptyNote, Panel, PanelHeader, Pill, ScreenHeader, Segmen
 import type { Tone } from '@/components/kit';
 import { EnvironmentDrift } from '@/components/environment-drift';
 import { DependenciesPanel } from '@/components/dependencies';
+import { PrEnvironmentsPanel } from '@/components/pr-environments';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { HelpTip } from '@/components/help';
@@ -365,6 +366,7 @@ export function EnvironmentsScreen(): ReactNode {
     <>
       <ScreenHeader title={t.environments.title} help={<HelpTip topic="environments" />} intro={t.environments.intro} />
       <SideBySide />
+      <PrEnvironmentsPanel />
       <EnvironmentDrift />
       <DependenciesPanel />
       <History />

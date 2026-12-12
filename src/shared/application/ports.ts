@@ -365,6 +365,8 @@ export interface AzureService {
   pipelineStages?(org: string, project: string, pipelineId: number, branch: string): Promise<Array<{ name: string; displayName?: string }>>;
   /** Roda uma pipeline numa branch (num commit exato dela, com `commit`), pulando os stages indicados. */
   runPipeline?(org: string, project: string, pipelineId: number, input: { branch: string; stagesToSkip: string[]; commit?: string }): Promise<{ id: number; url: string }>;
+  /** Roda uma pipeline numa branch com parâmetros (o ambiente de teste por PR: action, name, branch). */
+  runPipelineWith?(org: string, project: string, pipelineId: number, input: { branch: string; parameters: Record<string, string> }): Promise<{ id: number; url: string }>;
   /** Como está uma execução, stage por stage. */
   pipelineRun?(org: string, project: string, runId: number): Promise<AzureRunState>;
   /** Os pull requests ativos, de outras pessoas, em que quem está conectado é revisor. */

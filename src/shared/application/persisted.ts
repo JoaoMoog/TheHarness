@@ -3,6 +3,8 @@ import { readSlicing } from '../domain/tasks/slicing';
 import { readWeekPlan } from '../domain/delivery/week-plan';
 import type { WeekPlan } from '../domain/delivery/week-plan';
 import { readFirstDay } from '../domain/brain/first-day';
+import { readPrEnvSettings, readPrEnvironments } from '../domain/delivery/pr-environments';
+import type { PrEnvironment } from '../domain/delivery/pr-environments';
 import type { FirstDayGuide } from '../domain/brain/first-day';
 import type { Snapshot } from '../contracts/api';
 import { readSpendDay } from '../domain/costs/spend-log';
@@ -191,6 +193,8 @@ export interface PersistedState {
   databases?: DatabaseConnection[];
   /** As consultas feitas aos bancos: o SQL e quantas linhas, nunca os dados. */
   databaseLog?: DatabaseQueryLog[];
+  /** Os ambientes de teste por PR (os ligados e os do mês). */
+  prEnvironments?: PrEnvironment[];
   /** A tarefa de que a pessoa se afastou. */
   /**
    * Chaves que uma versão mais nova do app escreveu e que esta não conhece. Elas
@@ -1077,8 +1081,9 @@ function appSettings(value: Record<string, unknown>): Pick<Settings, 'autoUpdate
 }
 
 /** O jeito de cada agente, os fluxos e o "Fazer agora" que pergunta: só quando a pessoa mudou algo. */
-function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, 'agentGuides' | 'agentFlows' | 'askFlowOnFocus' | 'agentModels' | 'modelCatalogs' | 'dayLog' | 'mutedAlerts' | 'parallelAgents'> {
+function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, 'agentGuides' | 'agentFlows' | 'askFlowOnFocus' | 'agentModels' | 'modelCatalogs' | 'dayLog' | 'mutedAlerts' | 'parallelAgents' | 'prEnvironments'> {
   const parallel = readParallelAgents(value['parallelAgents']);
+  const prEnvironments = readPrEnvSettings(value['prEnvironments']);
   const dayLog = readDayLogSettings(value['dayLog']);
   const muted = mutedAlerts(value['mutedAlerts']);
   const guides = readAgentGuides(value['agentGuides']);
@@ -1094,6 +1099,7 @@ function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, '
     ...(dayLog ? { dayLog } : {}),
     ...(muted ? { mutedAlerts: muted } : {}),
     ...(parallel !== undefined ? { parallelAgents: parallel } : {}),
+    ...(prEnvironments ? { prEnvironments } : {}),
   };
 }
 
@@ -1242,6 +1248,7 @@ const KNOWN_KEYS = new Set([
   'firstDay',
   'databases',
   'databaseLog',
+  'prEnvironments',
   // Da 0.7.0 à 0.8.0 ficava guardada uma tarefa que a pessoa pausou; não existe mais pausa: ela é lida e deixada de fora.
   'paused',
 ]);
@@ -1311,6 +1318,7 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     ...present('firstDay', readFirstDay(raw['firstDay'])),
     ...present('databases', nonEmpty(list(raw['databases']).flatMap(databaseKept))),
     ...present('databaseLog', nonEmpty(list(raw['databaseLog']).flatMap(databaseLogEntry).slice(0, QUERY_LOG_KEEP))),
+    ...present('prEnvironments', readPrEnvironments(raw['prEnvironments'])),
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
 }
@@ -1517,6 +1525,7 @@ export function toSnapshot(
     // Se a senha de cada banco está no cofre: só o nome é sabido, nunca o valor.
     ...present('databases', state.databases?.map((each) => ({ ...each, passwordKept: secrets.has(databasePasswordName(each.id)) }))),
     ...present('databaseLog', state.databaseLog),
+    ...present('prEnvironments', state.prEnvironments),
   };
 }
 
@@ -1586,6 +1595,7 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     // A senha não está no retrato; "guardada" é refeito ao abrir, pelo que o cofre tem.
     ...present('databases', nonEmpty(snapshot.databases ?? [])),
     ...present('databaseLog', nonEmpty((snapshot.databaseLog ?? []).slice(0, QUERY_LOG_KEEP))),
+    ...present('prEnvironments', snapshot.prEnvironments),
   };
 }
 

@@ -354,6 +354,15 @@ export interface MaestroApi {
   assignPlanCard(cardId: number): Promise<{ ok: true } | { ok: false; said: string }>;
   /** O guia do primeiro dia de quem chega, para um sistema. Fica guardado. */
   makeFirstDay(input: { systemId: string; newcomer?: string }): Promise<FirstDayGuide>;
+  /**
+   * Liga o ambiente de teste de um PR (ou da branch de uma tarefa) pela pipeline do time.
+   * Não liga se já há um, se o repositório não foi configurado ou se passaria do teto do mês.
+   */
+  startPrEnvironment(key: string): Promise<{ ok: true } | { ok: false; reason: 'cap' | 'already' | 'not-configured' | 'refused'; said?: string }>;
+  /** Desliga o ambiente (a pipeline com action=destroy). */
+  stopPrEnvironment(id: string): Promise<void>;
+  /** "Ainda estou usando": o relógio do desligar por falta de uso recomeça. */
+  keepPrEnvironment(id: string): Promise<void>;
   /** Um comentário da pessoa no card da tarefa (no Azure); sem card, fica só no histórico da tarefa. Devolve onde ficou. */
   commentOnCard(taskId: string, text: string): Promise<'card' | 'task'>;
   /**

@@ -18,6 +18,35 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.27.0',
+    items: [
+      {
+        title: 'Vários agentes ao mesmo tempo',
+        text: 'Antes, um agente automático trabalhava por vez. Agora até 3 (você escolhe de 1 a 6) trabalham juntos, cada um na sua cópia do repositório. Em Agentes › Agora dá para ver quem está trabalhando e quem espera vaga.',
+        go: { label: 'Ver em Agentes', to: { screen: 'agents' } },
+      },
+      {
+        title: 'Ambiente de teste por PR, com o custo à vista',
+        text: 'Em Entregas › Ambientes, ligue um ambiente temporário para testar um PR. Quem cria é a pipeline do seu time; o Maestro mostra quanto está custando no mês e desliga sozinho o que ficou sem uso, passou do tempo, teve o PR fechado ou chegou no fim do dia.',
+        go: { label: 'Ver em Ambientes', to: { screen: 'environments' } },
+      },
+      {
+        title: 'Fatiar o card grande',
+        text: 'Numa tarefa grande, "Propor as partes" divide o card em partes que sobem sozinhas, com a ordem entre elas. Você revisa e cria os cards filhos no Azure com um clique.',
+      },
+      {
+        title: 'Plano da semana',
+        text: 'Em Entregas › Planejar, o Maestro olha os cards abertos do time e sugere quem pega cada um e o que pode andar junto sem esbarrar na mesma pasta. Um card só passa para alguém quando você clica.',
+        go: { label: 'Ver o plano', to: { screen: 'plan' } },
+      },
+      {
+        title: 'Primeiro dia de quem chega',
+        text: 'Em Inteligência › Primeiro dia, monte um roteiro para quem acabou de chegar: como rodar o sistema, onde fica cada coisa, regras, quem sabe o quê e uma primeira tarefa pequena.',
+        go: { label: 'Ver o guia', to: { screen: 'firstDay' } },
+      },
+    ],
+  },
+  {
     version: '0.26.0',
     items: [
       {

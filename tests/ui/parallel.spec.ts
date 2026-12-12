@@ -54,3 +54,32 @@ test.describe('primeiro dia', () => {
     await expect(page.getByRole('heading', { name: 'Boas-vindas, Ana' })).toBeVisible();
   });
 });
+
+test.describe('ambiente de teste por PR', () => {
+  test('mostra o custo do mês, liga um ambiente e desliga', async ({ page }) => {
+    await page.goto('/#ambientes');
+    const panel = page.getByTestId('pr-environments');
+    await expect(panel.getByTestId('pr-env-month')).toContainText('de US$ 50,00');
+    await expect(panel).toContainText('Extrato em PDF');
+    await expect(panel).toContainText('Desligou sozinho: ninguém usando');
+    const start = panel.getByRole('button', { name: /^Ligar ambiente: / }).first();
+    await start.click();
+    await expect(page.getByText(/^Ligando o ambiente /)).toBeVisible();
+    const live = panel.getByRole('region', { name: /^Ligados agora/ });
+    await expect(live.getByText('Ligado', { exact: true })).toHaveCount(2, { timeout: 10_000 });
+    await live.getByRole('button', { name: 'Desligar' }).first().click();
+    await expect(page.getByText(/^Desligando o ambiente /)).toBeVisible();
+  });
+
+  test('configura a pipeline, o custo por hora e o teto, com o modelo de YAML', async ({ page }) => {
+    await page.goto('/#ambientes');
+    await page.getByTestId('pr-environments').getByRole('button', { name: 'Configurar' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Ambiente de teste por PR' });
+    await expect(dialog.getByLabel('Ambiente por PR no portal-web')).toBeChecked();
+    await dialog.getByText('Modelo da pipeline (YAML)').click();
+    await expect(dialog).toContainText('values: [create, destroy]');
+    await dialog.getByLabel('Teto do mês (US$)').fill('80');
+    await dialog.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.getByTestId('pr-env-month')).toContainText('de US$ 80,00');
+  });
+});

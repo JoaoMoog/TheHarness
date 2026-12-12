@@ -1,3 +1,4 @@
+import type { PrEnvSettings } from './delivery/pr-environments';
 /**
  * As palavras sobre as quais o app inteiro é construído. Telas, regras e o
  * motor compartilham estes tipos, então uma mudança aqui é uma mudança em todo
@@ -136,6 +137,8 @@ export interface Settings {
   modelCatalogs?: Partial<Record<'copilot' | 'bedrock', AiModelCatalog>>;
   /** Quantos agentes automáticos trabalham ao mesmo tempo (`domain/ai/parallel`). Ausente: 3. */
   parallelAgents?: number;
+  /** O ambiente de teste por PR: qual pipeline cria, quanto custa e quando desliga sozinho (`domain/delivery/pr-environments`). */
+  prEnvironments?: PrEnvSettings;
   /** A atualização automática do app (`domain/app/update`). Ausente: ligada. */
   autoUpdate?: boolean;
   /** Quando vence cada token guardado (o nome da variável e o dia, "AAAA-MM-DD"), dito pela pessoa: o app avisa antes (`domain/connections/watch`). */

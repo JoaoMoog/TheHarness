@@ -58,6 +58,7 @@ import { organizeTexts } from './textos-organize';
 import { peopleTexts } from './textos-people';
 import { learningTexts } from './textos-learning';
 import { parallelTexts } from './textos-parallel';
+import { prEnvTexts } from './textos-pr-env';
 import { appTexts, appVariableHints, appVariableLabels } from './textos-app';
 
 /**
@@ -129,6 +130,8 @@ export const t = {
   learning: learningTexts,
   /** Vários agentes ao mesmo tempo, ambiente por PR, fatiar card, plano da semana e primeiro dia (`textos-parallel.ts`). */
   parallel: parallelTexts,
+  /** O ambiente de teste por PR, com o custo e o desligar sozinho (`textos-pr-env.ts`). */
+  prEnv: prEnvTexts,
   /** O próprio app: segredo barrado, levar os ajustes, avisos de conexão e atualização (`textos-app.ts`). */
   app: appTexts,
   appName: 'Maestro',

@@ -57,6 +57,7 @@ import { warRoomActions } from '../../application/delivery/war-room';
 import { hotfixActions } from '../../application/delivery/hotfix';
 import { dbRevertActions } from '../../application/delivery/db-revert';
 import { awsCostActions } from '../../application/delivery/aws-cost';
+import { prEnvironmentsActions } from '../../application/delivery/pr-environments';
 import { datadogActions } from '../../application/delivery/datadog';
 import { databaseActions, withDatabasePassword } from '../../application/databases/databases';
 import { SAMPLE_DBEAVER, sampleDatabaseLog, sampleDatabases } from './databases';
@@ -264,6 +265,14 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   // Avisar quem pediu, o roteiro da demo, a wiki e as perguntas ao histórico: o mesmo código do app, com a IA e o Azure de mentira.
   // Fatiar o card grande, o plano da semana e o primeiro dia de quem chega.
   const planning = planningActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const prEnv = prEnvironmentsActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  /** A pipeline de mentira termina na segunda conferida: confere até o ambiente parar num lugar. */
+  async function pumpPrEnvironments(): Promise<void> {
+    for (let round = 0; round < 4 && (snapshot.prEnvironments ?? []).some((env) => env.status === 'creating' || env.status === 'stopping'); round += 1) {
+      await wait(stageDelayMs / 2);
+      await prEnv.tick();
+    }
+  }
   const people = peopleActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // Aprender: o mesmo código do app.
   const learning = learningActions({ read: () => snapshot, write: (next) => update(next), context });
@@ -580,6 +589,16 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     makeWeekPlan: planning.makeWeekPlan,
     assignPlanCard: planning.assignPlanCard,
     makeFirstDay: planning.makeFirstDay,
+    async startPrEnvironment(key) {
+      const result = await prEnv.startPrEnvironment(key);
+      if (result.ok) void pumpPrEnvironments();
+      return result;
+    },
+    async stopPrEnvironment(id) {
+      await prEnv.stopPrEnvironment(id);
+      void pumpPrEnvironments();
+    },
+    keepPrEnvironment: prEnv.keepPrEnvironment,
 
     requestReview: codeReview.requestReview,
 

@@ -45,6 +45,7 @@ import type { DoneEntry } from './control/done';
 import type { AgentQueue } from './ai/parallel';
 import type { WeekPlan } from './delivery/week-plan';
 import type { FirstDayGuide } from './brain/first-day';
+import type { PrEnvironment } from './delivery/pr-environments';
 import type { DemoScript } from './delivery/demo-script';
 import type { FlowMark } from './tasks/flow-time';
 import type { ReviewLesson } from './review/lessons';
@@ -132,6 +133,8 @@ export interface Snapshot {
   weekPlan?: WeekPlan;
   /** O último guia do primeiro dia de quem chega (`domain/brain/first-day`). */
   firstDay?: FirstDayGuide;
+  /** Os ambientes de teste por PR: os ligados e os do mês, para o custo (`domain/delivery/pr-environments`). */
+  prEnvironments?: PrEnvironment[];
   /** A fila dos agentes automáticos: quem está trabalhando e quem espera vaga (`domain/ai/parallel`). Só na memória. */
   agentQueue?: AgentQueue;
   /** O último roteiro da demo da sprint (`domain/delivery/demo-script`). */

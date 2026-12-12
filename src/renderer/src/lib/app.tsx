@@ -67,7 +67,8 @@ export type Overlay =
   | { kind: 'wiki'; taskId: string }
   | { kind: 'demo-script' }
   /** As partes do card grande, para rever antes de criar os cards. */
-  | { kind: 'slices'; taskId: string };
+  | { kind: 'slices'; taskId: string }
+  | { kind: 'pr-env-settings' };
 
 export interface Toast {
   id: number;

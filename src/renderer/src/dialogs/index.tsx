@@ -1,4 +1,5 @@
 import { SlicesDialog } from '@/components/card-slicing';
+import { PrEnvSettingsDialog } from '@/components/pr-environments';
 import type { ReactNode } from 'react';
 import { useApp } from '@/lib/app';
 import { PromoteDialog, RunDialog } from './delivery';
@@ -98,5 +99,7 @@ export function Overlays(): ReactNode {
       return <DemoScriptDialog />;
     case 'slices':
       return <SlicesDialog key={overlay.taskId} taskId={overlay.taskId} />;
+    case 'pr-env-settings':
+      return <PrEnvSettingsDialog />;
   }
 }

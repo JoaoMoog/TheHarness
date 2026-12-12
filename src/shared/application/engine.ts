@@ -35,6 +35,7 @@ import { warRoomActions } from './delivery/war-room';
 import { hotfixActions } from './delivery/hotfix';
 import { dbRevertActions } from './delivery/db-revert';
 import { awsCostActions } from './delivery/aws-cost';
+import { prEnvironmentsActions } from './delivery/pr-environments';
 import { datadogActions } from './delivery/datadog';
 import { appActions } from './app/app-actions';
 import { databaseActions, withDatabasePassword } from './databases/databases';
@@ -395,6 +396,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   // Pessoas: avisar quem pediu, o roteiro da demo, a wiki viva e as perguntas ao histórico.
   // Fatiar o card grande, o plano da semana e o primeiro dia de quem chega.
   const planning = planningActions({ read: () => snapshot, write: update, context, services });
+  // O ambiente de teste por PR: liga e desliga pela pipeline do time, e desliga sozinho o que não está em uso.
+  const prEnv = prEnvironmentsActions({ read: () => snapshot, write: update, context, services });
   const people = peopleActions({ read: () => snapshot, write: update, context, services });
   // Aprender: as regras que a revisão aprendeu e a origem dos bugs.
   const learning = learningActions({ read: () => snapshot, write: update, context });
@@ -450,6 +453,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     await health.tick().catch(() => undefined);
     await incidents.tick().catch(() => undefined);
     await reviewRequests.refresh().catch(() => undefined);
+    // Depois dos PRs para revisar: um PR que fechou desliga o ambiente dele.
+    await prEnv.tick().catch(() => undefined);
     // O que as subidas marcaram nos cards (juntado em dev, em produção) vai para o Azure.
     await board.send();
     await freshness.tick().catch(() => undefined);
@@ -630,6 +635,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     makeWeekPlan: planning.makeWeekPlan,
     assignPlanCard: planning.assignPlanCard,
     makeFirstDay: planning.makeFirstDay,
+    startPrEnvironment: prEnv.startPrEnvironment,
+    stopPrEnvironment: prEnv.stopPrEnvironment,
+    keepPrEnvironment: prEnv.keepPrEnvironment,
     async promote(input) {
       await promotion.promote(input);
       void promotion.tick().catch(() => undefined);

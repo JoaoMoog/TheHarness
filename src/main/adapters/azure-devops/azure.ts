@@ -1243,6 +1243,20 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       return { id, url: data._links?.web?.href ?? `${base(org)}/${encodeURIComponent(project)}/_build/results?buildId=${id}` };
     },
 
+    async runPipelineWith(org, project, pipelineId, input) {
+      const { data } = await http.json<{ id?: number; _links?: { web?: { href?: string } } }>(
+        `${base(org)}/${encodeURIComponent(project)}/_apis/pipelines/${pipelineId}/runs?${API}`,
+        {
+          auth: await auth(),
+          method: 'POST',
+          body: { resources: { repositories: { self: { refName: `refs/heads/${input.branch}` } } }, templateParameters: input.parameters },
+          repeat: 'change',
+        },
+      );
+      const id = data.id ?? 0;
+      return { id, url: data._links?.web?.href ?? `${base(org)}/${encodeURIComponent(project)}/_build/results?buildId=${id}` };
+    },
+
     async pipelineRun(org, project, runId) {
       const at = `${base(org)}/${encodeURIComponent(project)}/_apis/build/builds/${runId}`;
       const authorization = await auth();

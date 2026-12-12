@@ -576,6 +576,12 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         pipelineRuns.set(id, { skipped: [...input.stagesToSkip], checks: 0 });
         return { id, url: `https://dev.azure.com/${org}/${encodeURIComponent(project)}/_build/results?buildId=${id}` };
       },
+      async runPipelineWith(org, project, _pipelineId, input) {
+        await abortable(delay / 3);
+        const id = 5000 + pipelineRuns.size + 1;
+        pipelineRuns.set(id, { skipped: [], checks: 0 });
+        return { id, url: `https://dev.azure.com/${org}/${encodeURIComponent(project)}/_build/results?buildId=${id}&name=${encodeURIComponent(input.parameters['name'] ?? '')}` };
+      },
       async pipelineRun(org, project, runId) {
         await abortable(delay / 4);
         // Uma execução que outro começou (o agendador) também é conhecida a partir da primeira conferida.

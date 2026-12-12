@@ -24,6 +24,7 @@ import { sampleDrift } from './drift';
 import { sampleNotices, sampleTeam } from './team';
 import { recoverAudit } from '../../domain/delivery/audit';
 import { taskBranchName } from '../../domain/tasks/naming';
+import type { PrEnvironment } from '../../domain/delivery/pr-environments';
 import { variablesOf } from '../../domain/connections/variables';
 import { SAMPLE_COPILOT_MODELS, SAMPLE_HEAD, fakeRemote } from './fake-services';
 import { toLocalDateString } from '../../kernel/time';
@@ -43,6 +44,48 @@ const APPROVER = 'approver';
 
 function moment(now: Date, dayOffset: number, hour: number, minute = 0): string {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, hour, minute).toISOString();
+}
+
+/** Um ambiente de teste ligado há pouco (o Extrato em PDF, em homologação) e um do começo da semana, já desligado sozinho. */
+function samplePrEnvironments(now: Date): PrEnvironment[] {
+  const extrato = taskBranchName(4467, 'Extrato em PDF');
+  const juros = taskBranchName(4412, 'Ajuste no cálculo de juros');
+  return [
+    {
+      id: 'pre-extrato',
+      repositoryId: 'portal-web',
+      branch: extrato,
+      name: 'pr-9902',
+      title: 'Extrato em PDF',
+      taskId: 't-4467',
+      pullRequestId: 9902,
+      status: 'up',
+      startedAt: minutesAgo(now, 70),
+      upAt: minutesAgo(now, 62),
+      usedAt: minutesAgo(now, 25),
+      hourlyCost: 0.42,
+      runId: 4801,
+      url: 'https://pr-9902.teste.pagamentos-mm.com.br',
+    },
+    {
+      id: 'pre-juros',
+      repositoryId: 'portal-api',
+      branch: juros,
+      name: 'pr-9850',
+      title: 'Ajuste no cálculo de juros',
+      taskId: 't-4412',
+      pullRequestId: 9850,
+      status: 'down',
+      startedAt: minutesAgo(now, 60 * 30),
+      upAt: minutesAgo(now, 60 * 30 - 9),
+      usedAt: minutesAgo(now, 60 * 28),
+      stoppedAt: minutesAgo(now, 60 * 26),
+      stopReason: 'idle',
+      hourlyCost: 0.28,
+      runId: 4790,
+      stopRunId: 4795,
+    },
+  ];
 }
 
 function minutesAgo(now: Date, minutes: number): string {
@@ -1086,6 +1129,7 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
       },
     ],
     reviewRequests: sampleReviewRequests(now),
+    prEnvironments: samplePrEnvironments(now),
     drift: sampleDrift(now),
     agentActivity: [
       {
@@ -1188,6 +1232,17 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
       // A lista do Copilot já veio (o Copilot está conectado): cada agente mostra o modelo sugerido; o do especialista em teste a pessoa trocou.
       modelCatalogs: { copilot: { fetchedAt: minutesAgo(now, 50), models: SAMPLE_COPILOT_MODELS } },
       agentModels: { copilot: { tester: { model: 'claude-sonnet-4.6', effort: 'high' } } },
+      // O portal tem ambiente de teste por PR: a pipeline do time cria e apaga; o custo por hora é o que o time estimou.
+      prEnvironments: {
+        repos: [
+          { repositoryId: 'portal-web', pipelineId: 'portal-web', hourlyCost: 0.42, urlPattern: 'https://{nome}.teste.pagamentos-mm.com.br' },
+          { repositoryId: 'portal-api', pipelineId: 'portal-api', hourlyCost: 0.28, urlPattern: 'https://api-{nome}.teste.pagamentos-mm.com.br' },
+        ],
+        idleHours: 2,
+        maxHours: 8,
+        endOfDay: 19,
+        monthlyCap: 50,
+      },
       captureShortcut: 'Ctrl + Alt + A',
       startWithSystem: true,
       maxTasksInProgress: 3,
