@@ -91,6 +91,7 @@ const LISTED_METHODS = [
   'useBranchResolution',
   'sendReviewReplies',
   'assessRisk',
+  'releaseContents',
   'openTaskInEditor',
   'stopAgentWork',
   'judgeFinding',

@@ -29,6 +29,7 @@ import type {
 import type { Snapshot } from '../domain/snapshot';
 import type { AlertGroup } from '../domain/control/alerts';
 import type { RiskFacts } from '../domain/delivery/risk';
+import type { ReleaseContents } from '../domain/delivery/release-contents';
 import type { CardStateResult, CardStatus } from '../domain/tasks/cards';
 
 export type { Snapshot };
@@ -267,6 +268,12 @@ export interface MaestroApi {
    * é feita com `scoreRisk`, para a hora escolhida. Não muda nada.
    */
   assessRisk(input: { taskIds: string[]; environment: EnvironmentId }): Promise<RiskFacts>;
+  /**
+   * "O que sobe": o que uma Subida leva para produção, por repositório, lido do
+   * Git: os arquivos (de produção até o commit guardado) e os pacotes de
+   * dependência que entram, mudam ou saem. Não muda nada.
+   */
+  releaseContents(releaseId: string): Promise<ReleaseContents>;
   promote(input: PromoteInput): Promise<void>;
   /** A revisão da IA segurou o pull request de uma subida: a pessoa manda subir mesmo assim, e ele junta sozinho. */
   promoteAnyway(taskId: string, environment: EnvironmentId): Promise<void>;

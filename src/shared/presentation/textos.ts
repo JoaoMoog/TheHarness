@@ -44,6 +44,7 @@ import { teamTexts } from './textos-team';
 import { flowTexts } from './textos-flows';
 import { modelTexts } from './textos-models';
 import { alertTexts, doneTexts } from './textos-alerts';
+import { releaseDetailTexts } from './textos-release-detail';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -87,6 +88,8 @@ export const t = {
   alerts: alertTexts,
   /** "O que o Maestro fez por você" (`textos-alerts.ts`). */
   done: doneTexts,
+  /** O detalhe de uma Subida: tudo o que vai para produção (`textos-release-detail.ts`). */
+  releaseDetail: releaseDetailTexts,
   appName: 'Maestro',
 
   common: {

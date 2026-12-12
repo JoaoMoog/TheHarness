@@ -9,6 +9,7 @@ import { driftActions } from '../../application/delivery/drift';
 import { teamActions } from '../../application/delivery/team';
 import { noticeForTask } from '../../domain/delivery/homolog-notice';
 import { riskActions } from '../../application/delivery/risk';
+import { releaseContentsActions } from '../../application/delivery/release-contents';
 import { startActions } from '../../application/tasks/start';
 import { codeReviewActions } from '../../application/review/code-review';
 import { agentActions } from '../../application/ai/agents';
@@ -193,6 +194,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const drift = driftActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const team = teamActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const risk = riskActions({ read: () => snapshot, services });
+  const contents = releaseContentsActions({ read: () => snapshot, services, now: () => context().now });
   const start = startActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const codeReview = codeReviewActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const release = releaseActions({ read: () => snapshot, write: (next) => update(next), context, services, refreshRun });
@@ -576,6 +578,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     endHomologNotice: team.endHomologNotice,
     bringBackDrift: drift.bringBackDrift,
     assessRisk: risk.assessRisk,
+    releaseContents: contents.releaseContents,
     async sendTaskChanges(taskId) {
       const sent = await freshness.sendTaskChanges(taskId);
       // O exemplo não tem Git para contar de novo: o que foi enviado deixa de faltar.
