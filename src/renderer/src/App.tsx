@@ -9,6 +9,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { Overlays } from '@/dialogs';
 import { AppProvider, useApp } from '@/lib/app';
 import { navigate, useRoute } from '@/lib/router';
+import { useWhatsNewOnUpdate } from '@/lib/whats-new';
 import { AgentsScreen } from '@/screens/agents';
 import { BrainScreen } from '@/screens/brain';
 import { ConnectionsScreen } from '@/screens/connections';
@@ -57,6 +58,8 @@ function Root(): ReactNode {
   useEffect(() => {
     if (!available) navigate(HOME);
   }, [available]);
+  // Depois de uma atualização, as novidades desta versão aparecem uma vez.
+  useWhatsNewOnUpdate();
 
   // No app de computador, o que acabou de ser pego da tela aparece onde dá para conferir.
   return (

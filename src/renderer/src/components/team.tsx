@@ -11,6 +11,7 @@ import { matches, pageOf } from '@shared/kernel/page';
 import { Avatar, Button, Code, Panel, cx } from '@/components/kit';
 import { ListSearch, Pager } from '@/components/pager';
 import { useApp } from '@/lib/app';
+import { EmptyState, HelpTip } from '@/components/help';
 import { t } from '@/textos';
 
 /**
@@ -167,10 +168,15 @@ export function TeamPanel(): ReactNode {
           <Users aria-hidden className="size-3.5" />
           {m.title}
         </h2>
+        <HelpTip topic="team" className="mr-auto -ml-2" />
         <span className="text-xs font-medium text-muted-foreground">{hint}</span>
       </header>
       {!team ? (
-        <p className="px-4 pb-4 text-sm text-muted-foreground">{features.pipelines ? m.never : m.notConnected}</p>
+        features.pipelines ? (
+          <p className="px-4 pb-4 text-sm text-muted-foreground">{m.never}</p>
+        ) : (
+          <EmptyState needs={['azure']} connectText={t.help.empty.blocks.team} quietText={m.notConnected} />
+        )
       ) : people.length === 0 ? (
         <p className="px-4 pb-4 text-sm text-muted-foreground">{m.empty(team.days)}</p>
       ) : (

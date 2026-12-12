@@ -10,6 +10,7 @@ import { studyNotes } from '@shared/domain/brain/study';
 import { Button, CancelButton, Disclosure, EmptyNote, Field, Modal, Panel, ScreenHeader, Select, Tag, TextArea, TextInput, closeDialogThen } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
+import { EmptyState, HelpTip } from '@/components/help';
 import { t } from '@/textos';
 import { BrainMapView } from '@/components/brain-map/map-view';
 import { NoteBody, shortOf, studyLine } from '@/components/brain-map/details';
@@ -326,7 +327,7 @@ function LearnedPanel({ first = 5 }: { first?: number }): ReactNode {
 type Shelf = 'in-use' | 'resting';
 
 function NotesPanel(): ReactNode {
-  const { snapshot } = useApp();
+  const { snapshot, open } = useApp();
   const searchId = useId();
   const systemFilterId = useId();
   const kindFilterId = useId();
@@ -398,7 +399,11 @@ function NotesPanel(): ReactNode {
         </p>
       </div>
       {notes.length === 0 ? (
-        <EmptyNote>{snapshot.brain.length === 0 ? t.brain.empty : shelf === 'resting' && !query ? t.brain.emptyResting : t.brain.emptySearch}</EmptyNote>
+        snapshot.brain.length === 0 ? (
+          <EmptyState quietText={t.help.empty.quiet.brain} action={{ label: t.help.empty.teach, icon: <Plus aria-hidden className="size-4" />, run: () => open({ kind: 'teach' }) }} />
+        ) : (
+          <EmptyNote>{shelf === 'resting' && !query ? t.brain.emptyResting : t.brain.emptySearch}</EmptyNote>
+        )
       ) : (
         <ul className="divide-y divide-border">
           {notes.map((note) => (
@@ -421,6 +426,7 @@ export function BrainScreen(): ReactNode {
     <>
       <ScreenHeader
         title={t.brain.title}
+        help={<HelpTip topic="brain" />}
         intro={t.brain.map.introShort}
         actions={
           <>

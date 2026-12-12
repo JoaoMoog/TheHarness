@@ -63,6 +63,8 @@ import { useCollapsed } from '@/lib/collapsed';
 import type { Collapsed } from '@/lib/collapsed';
 import { NoticeBanner, TeamPanel } from '@/components/team';
 import { hrefFor, navigate } from '@/lib/router';
+import { EmptyState, HelpTip, SetupBanner } from '@/components/help';
+import type { HelpTopicId } from '@shared/domain/help/help';
 import { t } from '@/textos';
 
 /**
@@ -126,12 +128,15 @@ const LANE_BLOCK: Record<LaneId, string> = {
 };
 
 /** Um título de seção da Sala: em letras pequenas, com uma nota à direita. */
-function RoomHeader({ id, title, hint, action }: { id: string; title: string; hint?: ReactNode; action?: ReactNode }): ReactNode {
+function RoomHeader({ id, title, hint, action, help }: { id: string; title: string; hint?: ReactNode; action?: ReactNode; help?: HelpTopicId }): ReactNode {
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-3.5 pb-2">
-      <h2 id={id} className="text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
-        {title}
-      </h2>
+      <span className="flex min-w-0 items-center gap-1">
+        <h2 id={id} className="text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+          {title}
+        </h2>
+        {help ? <HelpTip topic={help} /> : null}
+      </span>
       {hint || action ? (
         <span className="flex items-center gap-2">
           {hint ? <span className="text-xs font-medium text-muted-foreground">{hint}</span> : null}
@@ -728,7 +733,8 @@ function ExpandAllButton({ rows, collapsed }: { rows: readonly TreeRow<Task>[]; 
 function TaskTreeList({ rows, loose, collapsed, className }: { rows: readonly TreeRow<Task>[]; loose: readonly InboxItem[]; collapsed: Collapsed; className?: string }): ReactNode {
   const { snapshot } = useApp();
   const systemName = (id: string | undefined): string | undefined => snapshot.systems.find((each) => each.id === id)?.name;
-  if (rows.length === 0 && loose.length === 0) return <p className={cx('px-4 py-3 text-sm text-muted-foreground', className)}>{c.tasks.noOthers}</p>;
+  if (rows.length === 0 && loose.length === 0)
+    return <EmptyState compact needs={['azure']} connectText={t.help.empty.blocks.tasks} quietText={t.help.empty.quiet.tasks} className={className} />;
   return (
     <ul aria-label={c.tasks.others} className={cx('divide-y divide-border', className)}>
       {visibleRows(rows, collapsed.keys).map((row) =>
@@ -765,6 +771,7 @@ function MyTasks(): ReactNode {
       <RoomHeader
         id={id}
         title={c.tasks.title}
+        help="tasks"
         hint={snapshot.settings.automatic ? c.tasks.organized : undefined}
         action={
           <Button size="sm" variant="ghost" icon={<Maximize2 aria-hidden className="size-3.5" />} title={c.tasks.expandHint} onClick={() => open({ kind: 'my-tasks' })}>
@@ -872,6 +879,7 @@ function CheckIn(): ReactNode {
             <ClipboardCheck aria-hidden className="size-4 text-kind-request" />
             {k.title}
           </h2>
+          <HelpTip topic="checkin" className="mr-auto -ml-1.5" />
           <span className="text-caption text-muted-foreground">{k.hint}</span>
         </header>
         {!active ? (
@@ -1116,7 +1124,7 @@ function TimelineView(): ReactNode {
 
   return (
     <Panel aria-labelledby={id} className="gap-0 py-0">
-      <RoomHeader id={id} title={c.timeline.title} hint={controls} />
+      <RoomHeader id={id} title={c.timeline.title} hint={controls} help="timeline" />
       <div className="overflow-x-auto px-4 pb-3">
         <div className="min-w-[40rem]">
           <div className="relative ml-32 h-5 text-[0.6875rem] text-muted-foreground" aria-hidden>
@@ -1148,9 +1156,12 @@ function TimelineView(): ReactNode {
               {timeline.hasNow ? <span className="absolute inset-y-0 w-0.5 rounded-full bg-kind-card shadow-[0_0_8px_var(--kind-card)]" style={{ left: `${nowAt}%` }} /> : null}
             </span>
           </ul>
-          {timeline.marks.length === 0 ? <p className="mt-2 text-caption text-muted-foreground">{period === 'day' && offset === 0 ? c.timeline.empty : c.timeline.emptyPeriod}</p> : null}
+          {timeline.marks.length === 0 && (period !== 'day' || offset !== 0) ? <p className="mt-2 text-caption text-muted-foreground">{c.timeline.emptyPeriod}</p> : null}
         </div>
       </div>
+      {timeline.marks.length === 0 && period === 'day' && offset === 0 ? (
+        <EmptyState needs={['azure']} connectText={t.help.empty.blocks.timeline} quietText={t.help.empty.quiet.timeline} />
+      ) : null}
     </Panel>
   );
 }
@@ -1235,9 +1246,9 @@ function LiveFeed(): ReactNode {
 
   return (
     <Panel aria-labelledby={id} className="gap-0 py-0">
-      <RoomHeader id={id} title={c.feed.title} hint={c.feed.hint} />
+      <RoomHeader id={id} title={c.feed.title} hint={c.feed.hint} help="feed" />
       {events.length === 0 ? (
-        <p className="px-4 pb-4 text-sm text-muted-foreground">{c.feed.empty}</p>
+        <EmptyState needs={['azure']} connectText={t.help.empty.blocks.feed} quietText={t.help.empty.quiet.feed} />
       ) : (
         <ul className="divide-y divide-border pb-1" aria-live="polite">
           {events.map((event, index) => {
@@ -1342,9 +1353,14 @@ function HealthGrid(): ReactNode {
   const many = all.length > HEALTH_PAGE;
   return (
     <Panel aria-labelledby={id} className="gap-0 py-0">
-      <RoomHeader id={id} title={h.title} hint={h.hint} />
+      <RoomHeader id={id} title={h.title} hint={h.hint} help="health" />
       {all.length === 0 ? (
-        <p className="px-4 pb-4 text-sm text-muted-foreground">{h.empty}</p>
+        <EmptyState
+          needs={['azure']}
+          connectText={t.help.empty.blocks.health}
+          quietText={t.help.empty.quiet.health}
+          action={{ label: t.help.empty.toConnections, run: () => navigate({ screen: 'connections' }) }}
+        />
       ) : (
         <div className="px-3 pb-3">
           {many ? (
@@ -1417,10 +1433,15 @@ function approvalKind(item: Approval): Kind {
   return item.kind === 'request' ? 'request' : item.kind === 'teams-card' ? 'card' : item.kind === 'release-plan' ? 'release' : item.kind === 'fix' ? 'agent' : item.kind === 'pr-replies' ? 'pr' : 'card';
 }
 
+/** Quantos pedidos de aprovação cabem de uma vez; o resto fica nas páginas seguintes. */
+const APPROVAL_PAGE = 6;
+
 function Approvals(): ReactNode {
   const { api, snapshot, now, systemId, open, notify, setPicked } = useApp();
   const items = useMemo(() => forApproval(snapshot, now, systemId), [snapshot, now, systemId]);
   const [busy, setBusy] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
+  const shown = pageOf(items, page, APPROVAL_PAGE);
   const id = useId();
   const a = c.approvals;
 
@@ -1468,12 +1489,13 @@ function Approvals(): ReactNode {
 
   return (
     <Panel aria-labelledby={id} className="gap-0 py-0">
-      <RoomHeader id={id} title={a.title} hint={a.hint} />
+      <RoomHeader id={id} title={a.title} hint={a.hint} help="approvals" />
       {items.length === 0 ? (
-        <p className="px-4 pb-4 text-sm text-muted-foreground">{a.empty}</p>
+        <EmptyState needs={['ai']} connectText={t.help.empty.blocks.approvals} quietText={t.help.empty.quiet.approvals} />
       ) : (
+        <>
         <ul className="divide-y divide-border pb-1">
-          {items.slice(0, 6).map((item) => {
+          {shown.items.map((item) => {
             const key = `${item.kind}-${'task' in item ? item.task.id : 'inboxId' in item ? item.inboxId : 'plan'}-${'messageId' in item ? item.messageId : ''}`;
             const line = lines(item);
             return (
@@ -1502,6 +1524,10 @@ function Approvals(): ReactNode {
             );
           })}
         </ul>
+        <div className="px-4 pb-3">
+          <Pager label={a.title} page={shown} onPage={setPage} />
+        </div>
+        </>
       )}
     </Panel>
   );
@@ -1546,9 +1572,9 @@ function Forecasts(): ReactNode {
   const f = c.forecast;
   return (
     <Panel aria-labelledby={id} className="gap-0 py-0">
-      <RoomHeader id={id} title={f.title} hint={f.hint} />
+      <RoomHeader id={id} title={f.title} hint={f.hint} help="forecasts" />
       {items.length === 0 ? (
-        <p className="px-4 pb-4 text-sm text-muted-foreground">{f.empty}</p>
+        <EmptyState needs={['azure']} connectText={t.help.empty.blocks.forecasts} quietText={t.help.empty.quiet.forecasts} />
       ) : (
         <div className="pb-1">
         <ul className="divide-y divide-border">
@@ -1597,6 +1623,7 @@ export function ControlRoomScreen(): ReactNode {
         <ActionBar />
       </header>
       <NoticeBanner />
+      <SetupBanner />
       <Stats />
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]">
         <div className="flex flex-col gap-4">

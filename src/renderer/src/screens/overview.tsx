@@ -16,6 +16,7 @@ import { FrontsBar } from '@/components/card-tree';
 import { Button, Disclosure, EmptyNote, Panel, Pill, ScreenHeader, ToneIcon } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { useApp, useSystemFilter } from '@/lib/app';
+import { HelpTip } from '@/components/help';
 import { t } from '@/textos';
 
 /**
@@ -166,6 +167,7 @@ export function OverviewScreen(): ReactNode {
     <>
       <ScreenHeader
         title={t.overview.title}
+        help={<HelpTip topic="overview" />}
         intro={
           <>
             {longDate(now)}

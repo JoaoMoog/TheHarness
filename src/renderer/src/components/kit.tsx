@@ -185,20 +185,26 @@ export function ScreenHeader({
   intro,
   actions,
   eyebrow,
+  help,
 }: {
   title: string;
   intro?: ReactNode;
   actions?: ReactNode;
   eyebrow?: ReactNode;
+  /** O "?" ao lado do título: o que a tela mostra e o que fazer nela. Veja `components/help`. */
+  help?: ReactNode;
 }): ReactNode {
   return (
     <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
         {eyebrow}
         {/* O foco vem para cá depois de uma troca de tela; veja lib/router.ts. */}
-        <h1 data-screen-title tabIndex={-1} className="font-heading text-title outline-none">
-          {title}
-        </h1>
+        <div className="flex items-center gap-1.5">
+          <h1 data-screen-title tabIndex={-1} className="font-heading text-title outline-none">
+            {title}
+          </h1>
+          {help}
+        </div>
         {intro ? <p className="mt-1 text-muted-foreground">{intro}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}

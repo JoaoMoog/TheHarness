@@ -14,6 +14,7 @@ import type { Tone } from '@/components/kit';
 import { EnvironmentDrift } from '@/components/environment-drift';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
+import { HelpTip } from '@/components/help';
 import { t } from '@/textos';
 
 const MOVING_TONE: Partial<Record<PromotionStatus, Tone>> = {
@@ -361,7 +362,7 @@ function History(): ReactNode {
 export function EnvironmentsScreen(): ReactNode {
   return (
     <>
-      <ScreenHeader title={t.environments.title} intro={t.environments.intro} />
+      <ScreenHeader title={t.environments.title} help={<HelpTip topic="environments" />} intro={t.environments.intro} />
       <SideBySide />
       <EnvironmentDrift />
       <History />
