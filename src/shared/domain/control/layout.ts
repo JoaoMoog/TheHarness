@@ -3,7 +3,8 @@
  * ordem. Três jeitos: Simples (só as tarefas com os pedidos e as próximas
  * Subidas), Completa (tudo) e Do meu jeito (o que a pessoa escolheu).
  *
- * A Sala tem três lugares: o topo (os números), a coluna da esquerda e a área
+ * A Sala tem três lugares: o topo (os números e os erros em produção, que só
+ * aparecem quando há um, para não ficarem lá embaixo no celular), a coluna da esquerda e a área
  * principal. Cada bloco fica no lugar dele; a ordem vale dentro do lugar.
  */
 
@@ -11,7 +12,7 @@ export type RoomBlockId = 'stats' | 'tasks' | 'followUps' | 'team' | 'checkin' |
 export type RoomColumn = 'top' | 'side' | 'main';
 export type RoomMode = 'simple' | 'complete' | 'custom';
 
-export const ROOM_BLOCKS: readonly RoomBlockId[] = ['stats', 'tasks', 'followUps', 'team', 'checkin', 'myDay', 'incidents', 'timeline', 'feed', 'health', 'approvals', 'forecasts'];
+export const ROOM_BLOCKS: readonly RoomBlockId[] = ['incidents', 'stats', 'tasks', 'followUps', 'team', 'checkin', 'myDay', 'timeline', 'feed', 'health', 'approvals', 'forecasts'];
 export const ROOM_COLUMNS: readonly RoomColumn[] = ['top', 'side', 'main'];
 
 export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
@@ -21,7 +22,7 @@ export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
   team: 'side',
   checkin: 'side',
   myDay: 'side',
-  incidents: 'main',
+  incidents: 'top',
   timeline: 'main',
   feed: 'main',
   health: 'main',

@@ -42,7 +42,7 @@ export const tourTexts = {
     roomMode: {
       title: 'A Sala do seu jeito',
       body: [
-        'Simples mostra só suas tarefas, os pedidos e as próximas Subidas. Completa mostra tudo. Em "Escolher blocos" você esconde e muda a ordem do que quiser.',
+        'Simples mostra só suas tarefas, os pedidos e as próximas Subidas. Completa mostra tudo. Em "Personalizar" você esconde e muda a ordem do que quiser.',
       ],
     },
     stats: {

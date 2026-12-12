@@ -27,7 +27,7 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       },
       {
         title: 'A Sala do seu jeito',
-        text: 'Escolha Simples, Completa ou "Do meu jeito", e esconda ou mude a ordem dos blocos em "Escolher blocos".',
+        text: 'Escolha Simples, Completa ou "Do meu jeito", e esconda ou mude a ordem dos blocos em "Personalizar".',
         go: { label: 'Abrir a Sala', to: { screen: 'control' } },
       },
       {

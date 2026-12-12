@@ -139,9 +139,9 @@ describe('Sala do meu jeito', () => {
     const all = ['top', 'side', 'main'].flatMap((column) => visibleBlocks(DEFAULT_LAYOUT, column as 'top'));
     expect(new Set(all)).toEqual(new Set(ROOM_BLOCKS));
     const simple = setMode(DEFAULT_LAYOUT, 'simple');
-    expect(visibleBlocks(simple, 'top')).toEqual([]);
+    expect(visibleBlocks(simple, 'top')).toEqual(['incidents']);
     expect(visibleBlocks(simple, 'side')).toEqual(['tasks']);
-    expect(visibleBlocks(simple, 'main')).toEqual(['incidents', 'timeline']);
+    expect(visibleBlocks(simple, 'main')).toEqual(['timeline']);
     expect(hiddenCount(simple)).toBe(ROOM_BLOCKS.length - 3);
   });
 
@@ -149,9 +149,9 @@ describe('Sala do meu jeito', () => {
     const fromSimple = toggleBlock(setMode(DEFAULT_LAYOUT, 'simple'), 'timeline', false);
     expect(fromSimple.mode).toBe('custom');
     expect(visibleBlocks(fromSimple, 'side')).toEqual(['tasks']);
-    expect(visibleBlocks(fromSimple, 'main')).toEqual(['incidents']);
+    expect(visibleBlocks(fromSimple, 'main')).toEqual([]);
     const shownAgain = toggleBlock(fromSimple, 'feed', true);
-    expect(visibleBlocks(shownAgain, 'main')).toEqual(['incidents', 'feed']);
+    expect(visibleBlocks(shownAgain, 'main')).toEqual(['feed']);
   });
 
   it('reordena dentro do lugar do bloco, e para nas pontas', () => {
@@ -162,7 +162,7 @@ describe('Sala do meu jeito', () => {
     expect(moveBlock(DEFAULT_LAYOUT, 'tasks', -1)).toBe(DEFAULT_LAYOUT);
     expect(moveBlock(DEFAULT_LAYOUT, 'forecasts', 1)).toBe(DEFAULT_LAYOUT);
     const upTwice = moveBlock(moveBlock(DEFAULT_LAYOUT, 'health', -1), 'health', -1);
-    expect(visibleBlocks(upTwice, 'main')).toEqual(['incidents', 'health', 'timeline', 'feed', 'approvals', 'forecasts']);
+    expect(visibleBlocks(upTwice, 'main')).toEqual(['health', 'timeline', 'feed', 'approvals', 'forecasts']);
   });
 
   it('voltar a "Do meu jeito" recupera o que foi escolhido', () => {

@@ -53,7 +53,7 @@ import { dayLogStatus, dayLogWaiting } from '@shared/domain/checkin/day-log';
 import { dollarsOf } from '@shared/domain/tasks/cost';
 import { clock, dayAndTime, dayLabel, dueInfo, longDate, shortDate, shortWeekday, timeAgo } from '@shared/presentation/format/dates';
 import { taskRoute } from '@shared/contracts/routes';
-import { BLOCK_COLUMN, ROOM_COLUMNS, blocksIn, hiddenCount, moveBlock, setMode, toggleBlock, visibleBlocks } from '@shared/domain/control/layout';
+import { DEFAULT_LAYOUT, ROOM_COLUMNS, blocksIn, hiddenCount, moveBlock, setMode, toggleBlock, visibleBlocks } from '@shared/domain/control/layout';
 import type { RoomBlockId, RoomMode } from '@shared/domain/control/layout';
 import { RecognizedNote, useCapture } from '@/components/capture';
 import { Button, Code, Modal, Panel, Segmented, Switch, cx, useDismiss } from '@/components/kit';
@@ -1686,7 +1686,7 @@ export function RoomLayoutDialog(): ReactNode {
       width="lg"
       footer={
         <>
-          <Button variant="ghost" icon={<RotateCcw aria-hidden className="size-4" />} onClick={() => change(() => ({ mode: 'complete', order: [...ROOM_BLOCK_ORDER], hidden: [] }))}>
+          <Button variant="ghost" icon={<RotateCcw aria-hidden className="size-4" />} onClick={() => change(() => DEFAULT_LAYOUT)}>
             {l.reset}
           </Button>
           <DoneButton />
@@ -1779,8 +1779,6 @@ function DoneButton(): ReactNode {
   );
 }
 
-const ROOM_BLOCK_ORDER = Object.keys(BLOCK_COLUMN) as RoomBlockId[];
-
 function RoomBlock({ block }: { block: RoomBlockId }): ReactNode {
   const View = ROOM_BLOCK_VIEW[block];
   return <View />;
@@ -1834,7 +1832,7 @@ export function ControlRoomScreen(): ReactNode {
                 <div className="grid min-w-0 grid-cols-1 items-start gap-4 2xl:grid-cols-2">
                   {main.map((block) => (
                     // A linha do tempo é larga: ocupa as duas colunas da área principal.
-                    <div key={block} className={cx('min-w-0 empty:hidden', (block === 'timeline' || block === 'incidents' || main.length === 1) && '2xl:col-span-2')}>
+                    <div key={block} className={cx('min-w-0', (block === 'timeline' || main.length === 1) && '2xl:col-span-2')}>
                       <RoomBlock block={block} />
                     </div>
                   ))}
