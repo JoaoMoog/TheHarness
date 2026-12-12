@@ -17,7 +17,7 @@ const r = t.roles;
  * Os quatro papéis em cartões para escolher: Dev, QA, PO e Líder. Escolher
  * monta a Sala do papel na hora; o cartão em uso fica marcado.
  */
-export function RolePicker({ name = 'room-role' }: { name?: string }): ReactNode {
+export function RolePicker({ name = 'room-role', quietTitle = false }: { name?: string; quietTitle?: boolean }): ReactNode {
   const { notify } = useApp();
   const [layout, change] = useRoomLayout();
   const legendId = useId();
@@ -26,7 +26,7 @@ export function RolePicker({ name = 'room-role' }: { name?: string }): ReactNode
 
   return (
     <fieldset className="flex min-w-0 flex-col gap-2" aria-describedby={`${legendId}-hint`}>
-      <legend className="mb-1 text-sm font-semibold">{r.title}</legend>
+      <legend className={quietTitle ? 'sr-only' : 'mb-1 text-sm font-semibold'}>{r.title}</legend>
       <p id={`${legendId}-hint`} className="text-caption text-muted-foreground">
         {active ? r.current(active, adjusted) : r.intro}
       </p>
@@ -95,7 +95,9 @@ export function TeamKitPanel(): ReactNode {
         <p className="max-w-prose text-sm text-muted-foreground">{r.kit.intro}</p>
         <div className="flex flex-col gap-2">
           <span aria-hidden className="text-sm font-medium">{r.kit.role}</span>
-          <Segmented label={r.kit.role} value={role} options={ROOM_ROLES.map((each) => ({ value: each, label: r.name[each] }))} onChange={setRole} />
+          <div className="self-start">
+            <Segmented label={r.kit.role} value={role} options={ROOM_ROLES.map((each) => ({ value: each, label: r.name[each] }))} onChange={setRole} />
+          </div>
           <p className="text-caption text-muted-foreground">{r.hint[role]}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -117,7 +119,7 @@ export function RoomRolePanel(): ReactNode {
         <h2 id="room-role-title" className="font-sans text-[0.9375rem] font-semibold">
           {r.panelTitle}
         </h2>
-        <RolePicker name="room-role-settings" />
+        <RolePicker name="room-role-settings" quietTitle />
       </div>
     </Panel>
   );

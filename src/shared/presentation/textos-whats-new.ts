@@ -65,6 +65,24 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
         title: 'Diagnóstico de todas as conexões',
         text: '"Gerar diagnóstico" agora cobre também Teams, AWS, Datadog, bancos e o atualizador, sem senhas nem tokens, para mandar a quem ajuda.',
       },
+      {
+        title: 'Sala pronta por papel',
+        text: 'Escolha Dev, QA, PO ou Líder e a Sala se monta com os blocos de cada papel: o QA vê homologação e saúde, o PO vê projetos e prazos, o líder vê o time e os custos. Dá para ajustar depois, como sempre.',
+        go: { label: 'Escolher nos Ajustes', to: { screen: 'settings' } },
+      },
+      {
+        title: 'Kit para o time',
+        text: 'Em Ajustes, "Kit para o time" baixa um arquivo com a Sala do papel do colega, os agentes, os fluxos e os sistemas, sem nenhum segredo. Ele importa em Levar para outro computador.',
+      },
+      {
+        title: 'Quanto o Maestro consulta',
+        text: 'Em Conexões, quantos pedidos o app faz a cada serviço por hora e quão perto do limite cada um está. Perto do limite, o Maestro avisa no sino e confere menos vezes; na bateria, confere com metade da frequência.',
+        go: { label: 'Abrir Conexões', to: { screen: 'connections' } },
+      },
+      {
+        title: 'Mais fácil de usar para todos',
+        text: 'Todas as telas foram conferidas nos dois temas e no celular: contraste melhor, nomes de botão que o leitor de tela lê igual ao que aparece, alvos de clique maiores e "Pular para o conteúdo" no primeiro Tab.',
+      },
     ],
   },
   {
