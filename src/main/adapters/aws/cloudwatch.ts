@@ -36,6 +36,8 @@ export interface CloudWatchOptions {
   /** Quem dá as credenciais; os testes passam umas de mentira. */
   credentials?: (settings: CloudWatchSettings) => Promise<AwsCredentials>;
   note?: (what: string, detail?: Record<string, unknown>) => void;
+  /** Nos testes, uma AWS de mentira neste computador: o endereço de cada serviço. */
+  endpoint?: (service: 'monitoring' | 'logs' | 'ce', region: string) => string;
 }
 
 const TIMEOUT_MS = 20_000;
@@ -69,14 +71,16 @@ export async function signed(
   credentials: AwsCredentials,
   headers: Record<string, string>,
   body: string,
+  endpoint?: string,
 ): Promise<{ url: string; init: RequestInit }> {
-  const hostname = `${service}.${region}.amazonaws.com`;
+  const at = new URL(endpoint ?? `https://${service}.${region}.amazonaws.com/`);
+  const hostname = at.host;
   const signer = new SignatureV4({ credentials, region, service, sha256: Sha256 });
-  const request = await signer.sign({ method: 'POST', protocol: 'https:', hostname, path: '/', headers: { host: hostname, ...headers }, body } as never);
+  const request = await signer.sign({ method: 'POST', protocol: at.protocol, hostname: at.hostname, ...(at.port ? { port: Number(at.port) } : {}), path: '/', headers: { host: hostname, ...headers }, body } as never);
   const sent = { ...(request as unknown as { headers: Record<string, string> }).headers };
   // O fetch põe o "host" sozinho e recusa quem tenta pôr.
   delete sent['host'];
-  return { url: `https://${hostname}/`, init: { method: 'POST', headers: sent, body } };
+  return { url: `${at.protocol}//${hostname}/`, init: { method: 'POST', headers: sent, body } };
 }
 
 const XML_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
@@ -133,7 +137,7 @@ export function createCloudWatchService(options: CloudWatchOptions): HealthServi
     const settings = options.settings();
     // O Cost Explorer só atende em us-east-1, qualquer que seja a região dos recursos.
     const region = service === 'ce' ? COST_EXPLORER_REGION : settings.region;
-    const { url, init } = await signed(service, region, await credentials(settings), headers, body);
+    const { url, init } = await signed(service, region, await credentials(settings), headers, body, options.endpoint?.(service, region));
     const started = Date.now();
     const response = await options.fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
     const text = await response.text();

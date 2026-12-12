@@ -18,6 +18,28 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.29.0',
+    items: [
+      {
+        title: 'Pôr à prova: conferir de verdade',
+        text: 'Em Conexões, "Conferir de verdade" faz uma leitura inofensiva em cada serviço (Azure, Teams, agenda, AWS, Datadog, bancos, IA) e diz em verde, amarelo ou vermelho o que funciona e o que falta, como "Falta permissão: ce:GetCostAndUsage".',
+        go: { label: 'Abrir Conexões', to: { screen: 'connections' } },
+      },
+      {
+        title: 'Modo ensaio por conexão',
+        text: 'Ligue o ensaio no Azure, no Git, no Teams ou na agenda e use o app normalmente: o que seria escrito lá fora (post no grupo, estado do card, push) não sai, e aparece em "O que o ensaio segurou" com o que iria junto.',
+      },
+      {
+        title: 'O que já rodou de verdade',
+        text: 'Uma lista, guardada só neste computador, de cada função do app que já rodou com dados reais: nunca usada, funcionou ou falhou da última vez, com o motivo.',
+      },
+      {
+        title: 'Diagnóstico de todas as conexões',
+        text: '"Gerar diagnóstico" agora cobre também Teams, AWS, Datadog, bancos e o atualizador, sem senhas nem tokens, para mandar a quem ajuda.',
+      },
+    ],
+  },
+  {
     version: '0.28.0',
     items: [
       {

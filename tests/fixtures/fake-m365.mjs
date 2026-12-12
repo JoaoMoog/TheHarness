@@ -26,6 +26,58 @@ export function graphEvent({ id, subject, start, end, showAs = 'busy', isAllDay 
   return { id, subject, start: graphMoment(start), end: graphMoment(end), showAs, isAllDay, isCancelled, responseStatus: { response, time: '0001-01-01T00:00:00Z' } };
 }
 
+/** Quem entrou (o "oid" do token): as mensagens dele mesmo não viram pedido. */
+export const FAKE_ME = 'me-0001';
+
+const recent = () => new Date(Date.now() - 10 * 60_000).toISOString();
+
+/** As conversas de sempre: o grupo de homologação e uma conversa com a Ana. */
+export const FAKE_CHATS = [
+  {
+    id: '19:homologacao-portal@thread.v2',
+    topic: 'Homologação Portal',
+    chatType: 'group',
+    webUrl: 'https://teams.microsoft.com/l/chat/19:homologacao-portal@thread.v2/0',
+    get lastUpdatedDateTime() {
+      return recent();
+    },
+    get lastMessagePreview() {
+      return { createdDateTime: recent(), from: { user: { id: 'ana-0002', displayName: 'Ana Souza' } } };
+    },
+    members: [
+      { userId: FAKE_ME, displayName: 'Você' },
+      { userId: 'ana-0002', displayName: 'Ana Souza' },
+      { userId: 'bruno-0003', displayName: 'Bruno Lima' },
+    ],
+  },
+  {
+    id: '19:ana-voce@unq.gbl.spaces',
+    topic: null,
+    chatType: 'oneOnOne',
+    get lastMessagePreview() {
+      return { createdDateTime: recent(), from: { user: { id: 'ana-0002', displayName: 'Ana Souza' } } };
+    },
+    members: [
+      { userId: FAKE_ME, displayName: 'Você' },
+      { userId: 'ana-0002', displayName: 'Ana Souza' },
+    ],
+  },
+];
+
+export const FAKE_CHAT_MESSAGES = {
+  '19:ana-voce@unq.gbl.spaces': [
+    {
+      id: 'msg-1',
+      messageType: 'message',
+      get createdDateTime() {
+        return recent();
+      },
+      from: { user: { id: 'ana-0002', displayName: 'Ana Souza' } },
+      body: { contentType: 'html', content: '<p>Consegue ver por que o boleto não gera no portal?</p>' },
+    },
+  ],
+};
+
 /**
  * Liga o serviço de mentira.
  *
@@ -48,9 +100,15 @@ export async function startFakeM365(options = {}) {
   const accessTokens = new Set();
   /** O que o app pediu, para os testes conferirem: onde e como, nunca um segredo. */
   const requests = [];
+  /** As conversas do Teams ("Homologação Portal" é um grupo) e as mensagens de cada uma. */
+  const chats = options.chats ?? FAKE_CHATS;
+  const chatMessages = options.chatMessages ?? FAKE_CHAT_MESSAGES;
+  /** O que o app postou no Teams e mandou para o OneDrive. */
+  const posted = [];
+  const uploads = [];
 
   function issue(response) {
-    const access = tokenOf({ aud: 'https://graph.microsoft.com', scp: scopes, upn: FAKE_M365_ACCOUNT, exp: Math.floor(Date.now() / 1000) + 3600 });
+    const access = tokenOf({ aud: 'https://graph.microsoft.com', scp: scopes, upn: FAKE_M365_ACCOUNT, oid: FAKE_ME, exp: Math.floor(Date.now() / 1000) + 3600 });
     const refresh = `fake-refresh-${randomBytes(12).toString('hex')}`;
     accessTokens.add(access);
     refreshTokens.add(refresh);
@@ -188,6 +246,57 @@ export async function startFakeM365(options = {}) {
       return send(response, 200, { value: slice, ...(next ? { '@odata.nextLink': next.toString() } : {}) });
     }
 
+    // O Teams: as conversas, as mensagens, o post no grupo de homologação e a planilha no OneDrive.
+    if (/\/v1\.0\/(me\/chats|chats\/|me\/drive\/)/.test(path)) {
+      const token = (request.headers.authorization ?? '').replace(/^Bearer /, '');
+      if (!accessTokens.has(token)) return send(response, 401, { error: { code: 'InvalidAuthenticationToken', message: 'Access token has expired.' } });
+      const chunks = [];
+      for await (const chunk of request) chunks.push(chunk);
+      const raw = Buffer.concat(chunks);
+      const may = (scope) => scopes.split(' ').some((each) => each.toLowerCase().startsWith(scope.toLowerCase()));
+      const denied = () => send(response, 403, { error: { code: 'Forbidden', message: 'Missing scope permissions on the request.' } });
+
+      if (request.method === 'GET' && path.endsWith('/me/chats')) {
+        requests.push({ what: 'chats', filter: url.searchParams.get('$filter') });
+        if (!may('Chat.Read')) return denied();
+        const groupsOnly = /chatType eq 'group'/.test(url.searchParams.get('$filter') ?? '');
+        return send(response, 200, { value: chats.filter((chat) => !groupsOnly || chat.chatType === 'group') });
+      }
+      const messagesOf = /\/me\/chats\/([^/]+)\/messages$/.exec(path);
+      if (request.method === 'GET' && messagesOf) {
+        requests.push({ what: 'messages', chat: decodeURIComponent(messagesOf[1]) });
+        if (!may('Chat.Read')) return denied();
+        return send(response, 200, { value: (chatMessages[decodeURIComponent(messagesOf[1])] ?? []).slice().reverse() });
+      }
+      const postTo = /\/chats\/([^/]+)\/messages$/.exec(path);
+      if (request.method === 'POST' && postTo && !path.includes('/me/chats/')) {
+        const body = JSON.parse(raw.toString('utf8') || '{}');
+        requests.push({ what: 'post', chat: decodeURIComponent(postTo[1]) });
+        if (!may('ChatMessage.Send') && !may('Chat.ReadWrite')) return denied();
+        const id = `fake-post-${posted.length + 1}`;
+        posted.push({ id, chatId: decodeURIComponent(postTo[1]), html: body.body?.content ?? '', attachments: body.attachments ?? [] });
+        return send(response, 201, { id });
+      }
+      const oneMessage = /\/chats\/([^/]+)\/messages\/([^/]+)$/.exec(path);
+      if (request.method === 'GET' && oneMessage) {
+        const found = posted.find((post) => post.id === decodeURIComponent(oneMessage[2]));
+        return found ? send(response, 200, { id: found.id, reactions: found.reactions ?? [] }) : send(response, 404, { error: { code: 'NotFound', message: 'Not found.' } });
+      }
+      const upload = /\/me\/drive\/root:\/(.+):\/content$/.exec(path);
+      if (request.method === 'PUT' && upload) {
+        requests.push({ what: 'upload', path: decodeURIComponent(upload[1]) });
+        if (!may('Files.ReadWrite')) return denied();
+        const id = `fake-item-${uploads.length + 1}`;
+        const name = decodeURIComponent(upload[1]).split('/').pop();
+        uploads.push({ id, name, size: raw.length });
+        return send(response, 201, { id, name, webUrl: `https://empresa.sharepoint.example/personal/voce/Documents/${encodeURIComponent(name)}` });
+      }
+      if (request.method === 'POST' && /\/me\/drive\/items\/[^/]+\/createLink$/.test(path)) {
+        return send(response, 200, { link: { webUrl: `https://empresa.sharepoint.example/:x:/g/personal/voce/${randomBytes(6).toString('hex')}` } });
+      }
+      return send(response, 404, { error: { code: 'itemNotFound', message: 'Not found.' } });
+    }
+
     response.writeHead(404).end();
   });
 
@@ -200,6 +309,8 @@ export async function startFakeM365(options = {}) {
     /** Onde o app é mandado procurar o Microsoft Graph. */
     graph: `${origin}/v1.0`,
     requests,
+    posted,
+    uploads,
     setMeetings(next) {
       meetings = next;
     },

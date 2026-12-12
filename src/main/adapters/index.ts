@@ -100,6 +100,8 @@ const appFiles = () => ({ packaged: app.isPackaged, resourcesPath: process.resou
 /** Os testes apontam o login da Microsoft e o Graph para versões de mentira neste computador. */
 const m365Authority = (isTest && process.env['HARNESS_M365_AUTHORITY']) || undefined;
 const graphUrl = (isTest && process.env['HARNESS_GRAPH_URL']) || undefined;
+/** Nos testes, uma AWS de mentira neste computador (HARNESS_AWS_URL) e as chaves que ela aceita (HARNESS_AWS_KEYS, em JSON). */
+const fakeAws = isTest && process.env['HARNESS_AWS_URL'] ? { url: process.env['HARNESS_AWS_URL'], keys: JSON.parse(process.env['HARNESS_AWS_KEYS'] ?? '{}') as { accessKeyId?: string; secretAccessKey?: string } } : undefined;
 /** E o login da Microsoft do Azure DevOps. */
 const entraAuthority = (isTest && process.env['HARNESS_ENTRA_AUTHORITY']) || undefined;
 
@@ -387,10 +389,13 @@ export function createServices(secrets: Secrets | null): Services {
       settings: () => ({
         region: variable('SAUDE_REGIAO') ?? variable('AWS_REGION') ?? 'us-east-1',
         ...awsSigning(),
+        // Nos testes, as chaves da AWS de mentira.
+        ...(fakeAws ? fakeAws.keys : {}),
       }),
       connected: awsConnected,
       fetch: fetchHere as typeof fetch,
       note: (what, detail) => note(what, detail),
+      ...(fakeAws ? { endpoint: () => fakeAws.url } : {}),
     }),
     azure,
     datadog,
