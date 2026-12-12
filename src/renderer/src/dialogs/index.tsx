@@ -1,3 +1,4 @@
+import { SlicesDialog } from '@/components/card-slicing';
 import type { ReactNode } from 'react';
 import { useApp } from '@/lib/app';
 import { PromoteDialog, RunDialog } from './delivery';
@@ -95,5 +96,7 @@ export function Overlays(): ReactNode {
       return <WikiDialog key={overlay.taskId} taskId={overlay.taskId} />;
     case 'demo-script':
       return <DemoScriptDialog />;
+    case 'slices':
+      return <SlicesDialog key={overlay.taskId} taskId={overlay.taskId} />;
   }
 }

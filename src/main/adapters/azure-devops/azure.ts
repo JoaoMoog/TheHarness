@@ -122,6 +122,17 @@ const ANCESTOR_FIELDS = ['System.Id', 'System.TeamProject', 'System.WorkItemType
 const MY_CARDS =
   'SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.AssignedTo] = @Me AND [System.ChangedDate] >= @Today - 90 ORDER BY [System.ChangedDate] DESC';
 
+/**
+ * Os cards abertos do time num projeto (histórias, itens de backlog e bugs
+ * mexidos nos últimos 60 dias), de qualquer pessoa ou de ninguém: o que o
+ * plano da semana distribui e de onde sai a primeira tarefa de quem chega.
+ */
+/** Quantos cards do time de cada projeto, no máximo. */
+const TEAM_CARDS_MAX = 80;
+
+const TEAM_CARDS =
+  "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND ([System.WorkItemType] IN GROUP 'Microsoft.RequirementCategory' OR [System.WorkItemType] IN GROUP 'Microsoft.BugCategory') AND [System.State] NOT IN ('Closed', 'Done', 'Removed', 'Resolved') AND [System.ChangedDate] >= @Today - 60 ORDER BY [Microsoft.VSTS.Common.Priority] ASC, [System.ChangedDate] DESC";
+
 /** Os cards da pessoa fechados no último ano num projeto: o histórico da estimativa. */
 const FINISHED_CARDS =
   'SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.AssignedTo] = @Me AND [Microsoft.VSTS.Common.ClosedDate] >= @Today - 365 ORDER BY [Microsoft.VSTS.Common.ClosedDate] DESC';
@@ -609,6 +620,26 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       return cards.map((card) => ({ ...card, path: paths.get(card.id) ?? [], ...(children ? { openChildren: children.get(card.id) ?? 0 } : {}) }));
     },
 
+    async teamCards(org, projects, signal) {
+      const at = base(org);
+      const authorization = await auth(signal);
+      const ids: number[] = [];
+      for (const project of projects) {
+        for (const id of (await idsOf(at, project, TEAM_CARDS, authorization, signal)).slice(0, TEAM_CARDS_MAX)) if (!ids.includes(id)) ids.push(id);
+      }
+      const cards: AzureCard[] = [];
+      for (let start = 0; start < ids.length; start += CARDS_PER_READ) {
+        const batch = ids.slice(start, start + CARDS_PER_READ);
+        const { data } = await http.json<{ value?: Array<WorkItemEntry | null> }>(
+          `${at}/_apis/wit/workitems?ids=${batch.join(',')}&fields=${CARD_FIELDS.join(',')}&errorPolicy=omit&${API}`,
+          { auth: authorization, signal },
+        );
+        for (const entry of data.value ?? []) if (entry?.fields) cards.push(await cardOf(at, entry, authorization, signal));
+      }
+      // Um estado de "feito" com outro nome (num processo da empresa) sai pela categoria.
+      return cards.filter((card) => card.category === 'proposed' || card.category === 'in-progress');
+    },
+
     async card(org, id) {
       const at = base(org);
       const authorization = await auth();
@@ -686,7 +717,15 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
         ({ data: created } = await http.json<WorkItemEntry>(url, {
           auth: authorization,
           method: 'POST',
-          body: fields,
+          body: [
+            ...fields,
+            ...(options.links ?? []).map((link) => ({
+              op: 'add',
+              path: '/relations/-',
+              // O pai na árvore; e o predecessor ("precisa vir antes"), que o Azure mostra nos dois cards.
+              value: { rel: link.kind === 'parent' ? 'System.LinkTypes.Hierarchy-Reverse' : 'System.LinkTypes.Dependency-Reverse', url: `${at}/_apis/wit/workItems/${link.id}` },
+            })),
+          ],
           contentType: 'application/json-patch+json',
           // Só a pergunta se ele aceitaria pode ser repetida; uma criação, nunca.
           repeat: options.validateOnly ? 'read' : 'change',

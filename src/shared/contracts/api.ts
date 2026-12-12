@@ -29,6 +29,9 @@ import type {
 import type { Snapshot } from '../domain/snapshot';
 import type { DemoRequest, DemoScript } from '../domain/delivery/demo-script';
 import type { HistoryAnswer } from '../domain/control/history';
+import type { CardSlice } from '../domain/tasks/slicing';
+import type { WeekPlan } from '../domain/delivery/week-plan';
+import type { FirstDayGuide } from '../domain/brain/first-day';
 import type { AlertGroup } from '../domain/control/alerts';
 import type { RiskFacts } from '../domain/delivery/risk';
 import type { ReleaseContents } from '../domain/delivery/release-contents';
@@ -332,6 +335,20 @@ export interface MaestroApi {
   dropLesson(key: string): Promise<void>;
   /** O bug veio desta entrega (`confirmed`), não veio (`dismissed`), ou volta a ser só uma sugestão (`null`). Nada vai para o Azure. */
   judgeBugOrigin(bugTaskId: string, originTaskId: string, verdict: 'confirmed' | 'dismissed' | null): Promise<void>;
+  /** "Fatiar o card grande": a IA (ou as regras) propõe as partes. Nada vai para o Azure. */
+  proposeSlices(taskId: string): Promise<void>;
+  /** Guarda as partes como a pessoa deixou (título, critérios, ordem). */
+  saveSlices(taskId: string, slices: CardSlice[]): Promise<void>;
+  /** Cria um card filho no Azure para cada parte, com a ordem como predecessor. O que o Azure recusar volta como erro. */
+  createSlices(taskId: string): Promise<{ created: number }>;
+  /** Deixa o card como está: a proposta sai. */
+  dismissSlices(taskId: string): Promise<void>;
+  /** O plano de quem faz o quê na semana, pelos cards abertos do time (e pela IA, quando há). Fica guardado. */
+  makeWeekPlan(): Promise<WeekPlan>;
+  /** Passa o card para quem o plano sugeriu, no Azure. O que o Azure recusar volta nas palavras dele. */
+  assignPlanCard(cardId: number): Promise<{ ok: true } | { ok: false; said: string }>;
+  /** O guia do primeiro dia de quem chega, para um sistema. Fica guardado. */
+  makeFirstDay(input: { systemId: string; newcomer?: string }): Promise<FirstDayGuide>;
   /** Um comentário da pessoa no card da tarefa (no Azure); sem card, fica só no histórico da tarefa. Devolve onde ficou. */
   commentOnCard(taskId: string, text: string): Promise<'card' | 'task'>;
   /**

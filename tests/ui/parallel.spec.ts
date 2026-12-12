@@ -18,3 +18,39 @@ test.describe('vários agentes ao mesmo tempo', () => {
     await expect(panel).toContainText('0 de 5 vagas em uso');
   });
 });
+
+test.describe('fatiar o card grande', () => {
+  test('propõe as partes, deixa rever e cria os cards no Azure', async ({ page }) => {
+    await page.goto('/#tarefa-3260');
+    const panel = page.getByTestId('slicing-panel');
+    await expect(panel).toContainText('Fatiar o card grande');
+    await panel.getByRole('button', { name: 'Propor as partes' }).click();
+    await expect(panel).toContainText('3 partes propostas');
+    await panel.getByRole('button', { name: 'Rever e criar os cards' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('Parte 1');
+    await dialog.getByRole('button', { name: 'Criar 3 cards no Azure' }).click();
+    await expect(panel).toContainText('3 cards criados no Azure, filhos deste.');
+  });
+});
+
+test.describe('plano da semana', () => {
+  test('monta quem faz o quê com os cards do time', async ({ page }) => {
+    await page.goto('/#planejar');
+    await page.getByRole('button', { name: 'Montar o plano' }).first().click();
+    const cards = page.getByRole('region', { name: 'Plano da semana' });
+    await expect(cards).toContainText('Leva 1');
+    await expect(cards).toContainText('#5141');
+    await expect(page.getByRole('region', { name: 'Quem fica com quanto' })).toBeVisible();
+  });
+});
+
+test.describe('primeiro dia', () => {
+  test('monta o guia do sistema com uma primeira tarefa', async ({ page }) => {
+    await page.goto('/#primeiro-dia');
+    await page.getByLabel('Quem chega').fill('Ana');
+    await page.getByRole('button', { name: 'Montar o guia' }).first().click();
+    await expect(page.getByRole('region', { name: 'Primeira tarefa' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Boas-vindas, Ana' })).toBeVisible();
+  });
+});

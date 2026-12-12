@@ -28,6 +28,12 @@ export type HelpTopicId =
   // Em Aprender.
   | 'rework'
   | 'lessons'
+  | 'slicing'
+  // Em paralelo: a fila dos agentes, os ambientes de PR, o plano e o primeiro dia.
+  | 'agentQueue'
+  | 'prEnvironments'
+  | 'weekPlan'
+  | 'firstDay'
   // As telas.
   | 'promotions'
   | 'environments'
@@ -95,6 +101,11 @@ export const TOPIC_TERMS: Readonly<Record<HelpTopicId, readonly GlossaryTermId[]
   homologGroup: ['homologacao', 'subida', 'card'],
   rework: ['card', 'subida'],
   lessons: ['agente', 'cerebro'],
+  slicing: ['card'],
+  agentQueue: ['agente', 'automatico'],
+  prEnvironments: ['homologacao', 'pipeline'],
+  weekPlan: ['card', 'cerebro'],
+  firstDay: ['cerebro', 'card'],
   promotions: ['subida', 'promocao', 'congelamento'],
   environments: ['homologacao', 'divergencia', 'promocao'],
   pipelines: ['pipeline'],

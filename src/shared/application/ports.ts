@@ -226,6 +226,8 @@ export interface AzureService {
   check(org: string): Promise<void>;
   /** Os cards atribuídos à pessoa nestes projetos, mudados nos últimos 90 dias. Só leitura. */
   myCards(org: string, projects: string[], signal?: AbortSignal): Promise<AzureCard[]>;
+  /** Os cards abertos do time (histórias e bugs de qualquer pessoa ou de ninguém), mexidos nos últimos 60 dias: o plano da semana e o primeiro dia. */
+  teamCards?(org: string, projects: string[], signal?: AbortSignal): Promise<AzureCard[]>;
   /** Um card, pelo número: para ligar uma tarefa a um card que já existe. */
   card(org: string, id: number): Promise<AzureCard>;
   /** Para onde vai um card do quadro de um time: lido das configurações do time, guardado depois da primeira vez. */
@@ -235,7 +237,17 @@ export interface AzureService {
    * Uma criação nunca é enviada duas vezes: uma que pode ter acontecido é
    * procurada com `findCreated`.
    */
-  createCard(org: string, project: string, type: string, fields: CardFieldChange[], options?: { validateOnly?: boolean }): Promise<CreatedCard>;
+  createCard(
+    org: string,
+    project: string,
+    type: string,
+    fields: CardFieldChange[],
+    options?: {
+      validateOnly?: boolean;
+      /** Ligações do card novo: `parent` (o card de cima na árvore) e `after` (um card que precisa vir antes: o predecessor). */
+      links?: Array<{ kind: 'parent' | 'after'; id: number }>;
+    },
+  ): Promise<CreatedCard>;
   /**
    * Os tipos de card que o processo do projeto deixa criar (sem os escondidos,
    * como Test Case), com os campos de cada um. Lido uma vez e guardado.
@@ -757,6 +769,31 @@ export type AssistInput =
       kind: 'db-revert';
       path: string;
       script: string;
+      model: string;
+    }
+  | {
+      /** Fatiar o card grande: partes menores que sobem sozinhas, e a ordem entre elas. Só o que o card e o Cérebro dizem; nenhum código. */
+      kind: 'slice-card';
+      task: { title: string; summary: string; acceptance: string[]; type?: string };
+      /** O que o Cérebro sabe do sistema, uma nota por linha. */
+      notes: string[];
+      model: string;
+    }
+  | {
+      /** O plano da semana: as regras já sugeriram pessoa e leva; a IA ajusta quem faz e explica. Nenhum código. */
+      kind: 'week-plan';
+      cards: Array<{ id: number; title: string; type: string; system?: string; areas: string[]; person?: string; clashes: number[]; wave: number }>;
+      /** Cada pessoa do time e as pastas em que ela mais mexeu nas últimas semanas. */
+      people: Array<{ name: string; areas: string[] }>;
+      model: string;
+    }
+  | {
+      /** O primeiro dia de quem chega: o roteiro do dia com os fatos do Cérebro e do time, e qual primeira tarefa. Nenhum código. */
+      kind: 'first-day';
+      system: string;
+      newcomer?: string;
+      facts: { howTo: string[]; where: string[]; rules: string[]; careful: string[]; who: string[]; people: Array<{ name: string; areas: string[] }>; repositories: string[] };
+      candidates: Array<{ id: number; title: string; type: string }>;
       model: string;
     };
 

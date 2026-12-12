@@ -1,3 +1,4 @@
+import type { Slicing } from './slicing';
 /** O modelo deste contexto: tarefas, o que a pessoa está fazendo agora, a Caixa de entrada e as pendências. O resto do modelo está em `domain/model.ts`. */
 import type { EnvironmentId } from '../model';
 import type { FixProblem, FixWork, FlowRun, Prevalidation, Reproduction, TestPlan } from '../ai/model';
@@ -284,6 +285,8 @@ export interface Task {
   bugOrigins?: BugOrigin[];
   /** Segredo barrado antes do PR: o que foi achado no que ia sair, e o que a pessoa disse ser falso alarme (`domain/review/secret-scan`). */
   secretScan?: TaskSecretScan;
+  /** "Fatiar o card grande": as partes propostas e os cards criados a partir delas (`domain/tasks/slicing`). */
+  slicing?: Slicing;
 }
 
 /* ------------------------------------------ avisar quem pediu, e a wiki */

@@ -41,6 +41,8 @@ import type { HomologNotice } from './delivery/homolog-notice';
 import type { Alert } from './control/alerts';
 import type { DoneEntry } from './control/done';
 import type { AgentQueue } from './ai/parallel';
+import type { WeekPlan } from './delivery/week-plan';
+import type { FirstDayGuide } from './brain/first-day';
 import type { DemoScript } from './delivery/demo-script';
 import type { FlowMark } from './tasks/flow-time';
 import type { ReviewLesson } from './review/lessons';
@@ -124,6 +126,10 @@ export interface Snapshot {
   dependencies?: DependencyReport[];
   /** Os serviços no Datadog: o estado dos monitores e os erros nos logs (`domain/delivery/datadog`). Só na memória. */
   datadog?: DatadogReading;
+  /** O último plano de quem faz o quê na semana (`domain/delivery/week-plan`). */
+  weekPlan?: WeekPlan;
+  /** O último guia do primeiro dia de quem chega (`domain/brain/first-day`). */
+  firstDay?: FirstDayGuide;
   /** A fila dos agentes automáticos: quem está trabalhando e quem espera vaga (`domain/ai/parallel`). Só na memória. */
   agentQueue?: AgentQueue;
   /** O último roteiro da demo da sprint (`domain/delivery/demo-script`). */

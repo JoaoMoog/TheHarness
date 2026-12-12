@@ -17,6 +17,31 @@ export const helpTexts = {
   close: 'Fechar',
 
   topics: {
+    slicing: {
+      title: 'Fatiar o card grande',
+      what: 'Divide uma feature grande em partes que sobem sozinhas, cada uma com o seu card no Azure, filho deste, e a ordem entre elas.',
+      todo: 'Proponha as partes, mude o que quiser e crie os cards. Nada vai para o Azure antes do seu clique.',
+    },
+    agentQueue: {
+      title: 'Agentes ao mesmo tempo',
+      what: 'Quantos agentes automáticos trabalham juntos, quem está trabalhando e quem espera vaga. Cada um trabalha na sua cópia do repositório.',
+      todo: 'Escolha o limite. Mais agentes gastam os créditos do dia mais rápido.',
+    },
+    prEnvironments: {
+      title: 'Ambientes de teste por PR',
+      what: 'Um ambiente temporário para cada pull request, criado pela pipeline do seu time, com quanto ele custa. O Maestro desliga sozinho o que não está em uso.',
+      todo: 'Configure a pipeline e o custo por hora uma vez. Depois, suba um ambiente pelo PR e desligue quando acabar o teste.',
+    },
+    weekPlan: {
+      title: 'Plano da semana',
+      what: 'Os cards abertos do time, quem deve pegar cada um (pelo que cada pessoa mexeu) e quais podem andar juntos sem esbarrar na mesma pasta.',
+      todo: 'Monte o plano no começo da semana, copie para a reunião e passe cada card para a pessoa com um clique.',
+    },
+    firstDay: {
+      title: 'Primeiro dia',
+      what: 'Um guia para quem chega no time: como roda o sistema, onde fica cada coisa, regras, quem sabe o quê e uma primeira tarefa pequena.',
+      todo: 'Escolha o sistema, monte o guia e mande para a pessoa nova. Quanto mais o Cérebro sabe, melhor o guia.',
+    },
     tasks: {
       title: 'Minhas tarefas',
       what: 'Em cima, a tarefa em que você está e onde parou. Embaixo, as outras em árvore: iniciativa, épico, feature.',

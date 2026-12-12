@@ -21,6 +21,7 @@ import { RELEASE_ACTIVE } from '../../domain/delivery/release';
 import { boardActions } from '../../application/tasks/board';
 import { cardWritingActions } from '../../application/tasks/card-writing';
 import { myDayActions } from '../../application/tasks/my-day';
+import { planningActions } from '../../application/parallel/planning';
 import { peopleActions } from '../../application/people/people';
 import { learningActions } from '../../application/learning/learning';
 import { localAiActions, localAiRound } from '../../application/ai/local-ai';
@@ -253,6 +254,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const cardWriting = cardWritingActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const myDay = myDayActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // Avisar quem pediu, o roteiro da demo, a wiki e as perguntas ao histórico: o mesmo código do app, com a IA e o Azure de mentira.
+  // Fatiar o card grande, o plano da semana e o primeiro dia de quem chega.
+  const planning = planningActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const people = peopleActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // Aprender: o mesmo código do app.
   const learning = learningActions({ read: () => snapshot, write: (next) => update(next), context });
@@ -562,6 +565,13 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     dismissLesson: learning.dismissLesson,
     dropLesson: learning.dropLesson,
     judgeBugOrigin: learning.judgeBugOrigin,
+    proposeSlices: planning.proposeSlices,
+    saveSlices: planning.saveSlices,
+    createSlices: planning.createSlices,
+    dismissSlices: planning.dismissSlices,
+    makeWeekPlan: planning.makeWeekPlan,
+    assignPlanCard: planning.assignPlanCard,
+    makeFirstDay: planning.makeFirstDay,
 
     requestReview: codeReview.requestReview,
 

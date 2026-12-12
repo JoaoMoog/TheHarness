@@ -65,7 +65,9 @@ export type Overlay =
   | { kind: 'follow-up-message'; taskId: string; message: 'nudge' | 'heads-up' }
   | { kind: 'tell-requester'; taskId: string }
   | { kind: 'wiki'; taskId: string }
-  | { kind: 'demo-script' };
+  | { kind: 'demo-script' }
+  /** As partes do card grande, para rever antes de criar os cards. */
+  | { kind: 'slices'; taskId: string };
 
 export interface Toast {
   id: number;

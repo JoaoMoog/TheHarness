@@ -378,6 +378,38 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         if (options.fail?.azure) throw new ConnectError(options.fail.azure, 'pretend failure');
       },
       // Os cards do exemplo já são as tarefas dele: o Azure "tem" mais um, atribuído desde a última leitura.
+      // Os cards abertos do time no exemplo: os da pessoa, os dos colegas e alguns sem ninguém.
+      async teamCards() {
+        await abortable(delay / 2);
+        const at = new Date().toISOString();
+        const url = (id: number): string => `https://dev.azure.com/empresa/Gest%C3%A3o%20de%20Demandas/_workitems/edit/${id}`;
+        const card = (id: number, area: string, type: string, title: string, description: string, extra: { assignedTo?: string; priority?: number; state?: string } = {}) => ({
+          id,
+          rev: 1,
+          project: 'Gestão de Demandas',
+          area: `Gestão de Demandas\\${area}`,
+          type,
+          title,
+          description: `<div>${description}</div>`,
+          acceptance: '',
+          state: extra.state ?? 'New',
+          category: (extra.state === 'Active' ? 'in-progress' : 'proposed') as 'in-progress' | 'proposed',
+          ...(extra.priority !== undefined ? { priority: extra.priority } : { priority: 2 }),
+          url: url(id),
+          changedAt: at,
+          ...(extra.assignedTo ? { assignedTo: extra.assignedTo } : {}),
+        });
+        return [
+          card(4552, 'Pagamentos', 'User Story', 'Boleto com desconto até o vencimento', 'O boleto mostra o valor com desconto até o dia do vencimento.', { assignedTo: 'Marina Duarte' }),
+          card(5141, 'Pagamentos', 'Bug', 'Juros do boleto pago no sábado', 'Boleto pago no sábado cobra juros de um dia a mais.', { priority: 1 }),
+          card(5142, 'Pagamentos', 'User Story', 'Compartilhar o comprovante do PIX', 'Botão para mandar o comprovante com QR code pelo WhatsApp.'),
+          card(5143, 'Approver', 'User Story', 'Aprovação de pedidos pelo celular', 'Quem aprova quer aprovar pedidos pelo celular, com a mesma regra da tela.'),
+          card(5144, 'Approver', 'Bug', 'Texto do e-mail de pedido aprovado', 'O e-mail de pedido aprovado diz "reprovado" no assunto.', { priority: 3 }),
+          card(5145, 'Pagamentos', 'User Story', 'Conciliação do PIX devolvido', 'O PIX devolvido precisa sair da conciliação do dia.'),
+          card(5146, 'Pagamentos', 'Bug', 'Mensagem de erro do resumo do pedido', 'A mensagem de erro do resumo do pedido aparece em inglês.', { priority: 3 }),
+          card(5133, 'Approver', 'User Story', 'Filtro por centro de custo', 'Na lista de pedidos, permitir filtrar pelo centro de custo.', { assignedTo: 'Você' }),
+        ];
+      },
       async myCards() {
         await abortable(delay);
         return [
@@ -1117,6 +1149,58 @@ export function createFakeServices(options: FakeServicesOptions): Services {
               }),
             }),
             credits: 0.4,
+            model: input.model,
+          };
+        }
+        if (input.kind === 'slice-card') {
+          // A IA de mentira faz uma parte por critério, com a primeira antes das outras.
+          const sentences = input.task.summary.split(/(?<=[.!?])\s+/).filter((line) => line.trim().length > 8);
+          const criteria =
+            input.task.acceptance.length >= 2
+              ? input.task.acceptance
+              : sentences.length >= 2
+                ? sentences
+                : [`${input.task.title}: o básico funcionando.`, `${input.task.title}: regras e validações.`, `${input.task.title}: avisos e relatórios.`];
+          return {
+            answer: JSON.stringify({
+              why: 'Cada parte entrega um pedaço que quem usa já percebe; só a primeira segura as outras.',
+              slices: criteria.slice(0, 6).map((line, index) => ({
+                title: line.replace(/\.$/, ''),
+                summary: `Entrega: ${line.replace(/\.$/, '').toLowerCase()}.`,
+                acceptance: [line],
+                after: index === 0 ? [] : [1],
+                size: index === 0 ? 'M' : 'P',
+              })),
+            }),
+            credits: 0.4,
+            model: input.model,
+          };
+        }
+        if (input.kind === 'week-plan') {
+          return {
+            answer: JSON.stringify({
+              summary: 'Os bugs de boleto ficam com quem já está mexendo nos juros; o resto pode andar junto.',
+              cards: input.cards.map((card) => ({ card: card.id, person: card.person ?? null, why: card.person ? `${card.person} já está mexendo nessa parte.` : 'Ninguém mexeu nessa parte; fica para quem tiver vaga.' })),
+            }),
+            credits: 0.3,
+            model: input.model,
+          };
+        }
+        if (input.kind === 'first-day') {
+          const first = input.candidates[0];
+          return {
+            answer: JSON.stringify({
+              welcome: `Bem-vinda ao time do ${input.system}! Hoje é dia de rodar o sistema, conhecer quem sabe de cada parte e fazer uma entrega pequena.`,
+              steps: [
+                `Clone ${input.facts.repositories[0] ?? 'o repositório'} e rode o sistema na sua máquina.`,
+                'Leia as regras e as armadilhas abaixo antes de mexer.',
+                ...(input.facts.people[0] ? [`Converse 15 minutos com ${input.facts.people[0].name}, que mais mexeu em ${input.facts.people[0].areas[0] ?? 'o código'}.`] : []),
+                first ? `Pegue o card #${first.id} (${first.title}) e abra o pull request ainda hoje.` : 'Peça ao time um card pequeno para começar.',
+              ],
+              firstTask: first?.id ?? null,
+              firstTaskWhy: first ? 'É uma mudança pequena, de um lugar só, e ninguém está nela.' : '',
+            }),
+            credits: 0.3,
             model: input.model,
           };
         }

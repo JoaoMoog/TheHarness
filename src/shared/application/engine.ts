@@ -44,6 +44,7 @@ import { myDayActions } from './tasks/my-day';
 import { cardActions } from './tasks/cards';
 import { reviewRequestActions } from './review/review-requests';
 import { explainActions } from './review/explain';
+import { planningActions } from './parallel/planning';
 import { peopleActions } from './people/people';
 import { learningActions } from './learning/learning';
 import { newsActions } from './tasks/news';
@@ -384,6 +385,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   // "Explica pra mim": um commit, pull request ou falha explicado pela IA, num clique.
   const explanations = explainActions({ read: () => snapshot, write: update, context, services });
   // Pessoas: avisar quem pediu, o roteiro da demo, a wiki viva e as perguntas ao histórico.
+  // Fatiar o card grande, o plano da semana e o primeiro dia de quem chega.
+  const planning = planningActions({ read: () => snapshot, write: update, context, services });
   const people = peopleActions({ read: () => snapshot, write: update, context, services });
   // Aprender: as regras que a revisão aprendeu e a origem dos bugs.
   const learning = learningActions({ read: () => snapshot, write: update, context });
@@ -612,6 +615,13 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     dismissLesson: learning.dismissLesson,
     dropLesson: learning.dropLesson,
     judgeBugOrigin: learning.judgeBugOrigin,
+    proposeSlices: planning.proposeSlices,
+    saveSlices: planning.saveSlices,
+    createSlices: planning.createSlices,
+    dismissSlices: planning.dismissSlices,
+    makeWeekPlan: planning.makeWeekPlan,
+    assignPlanCard: planning.assignPlanCard,
+    makeFirstDay: planning.makeFirstDay,
     async promote(input) {
       await promotion.promote(input);
       void promotion.tick().catch(() => undefined);

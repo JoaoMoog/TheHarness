@@ -19,6 +19,8 @@ import { AgentsScreen } from '@/screens/agents';
 import { BrainScreen } from '@/screens/brain';
 import { CostsScreen } from '@/screens/costs';
 import { LearningScreen } from '@/screens/learning';
+import { FirstDayScreen } from '@/screens/first-day';
+import { WeekPlanScreen } from '@/screens/week-plan';
 import { ConnectionsScreen } from '@/screens/connections';
 import { ConversationScreen } from '@/screens/conversation';
 import { ControlRoomScreen } from '@/screens/control';
@@ -49,6 +51,10 @@ function Screen({ route }: { route: Route }): ReactNode {
       return <CostsScreen />;
     case 'learning':
       return <LearningScreen />;
+    case 'plan':
+      return <WeekPlanScreen />;
+    case 'firstDay':
+      return <FirstDayScreen />;
     case 'connections':
       return <ConnectionsScreen />;
     case 'settings':

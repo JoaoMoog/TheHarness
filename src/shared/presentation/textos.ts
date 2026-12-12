@@ -167,6 +167,8 @@ export const t = {
     brain: 'Cérebro',
     costs: 'Custos',
     learning: 'Aprender',
+    plan: 'Planejar',
+    firstDay: 'Primeiro dia',
     connections: 'Conexões',
     settings: 'Ajustes',
     general: 'Geral',

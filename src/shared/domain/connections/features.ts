@@ -146,6 +146,8 @@ const SCREEN_NEEDS: Partial<Record<ScreenId, FeatureId>> = {
   brain: 'brain',
   // Sem IA conectada não há gasto para mostrar.
   costs: 'ai',
+  plan: 'cards',
+  firstDay: 'brain',
 };
 
 /** Se uma tela tem algo para mostrar agora. */

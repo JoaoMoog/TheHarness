@@ -28,6 +28,7 @@ import { TaskFlowPanel } from '@/components/agent-flow';
 import { PrReviewPanel } from '@/components/pr-review';
 import { TaskCostPanel } from '@/components/task-cost';
 import { EstimatePill, TaskEstimatePanel } from '@/components/task-estimate';
+import { SlicingPanel } from '@/components/card-slicing';
 import { TaskFields } from '@/components/task-fields';
 import {
   Avatar,
@@ -948,6 +949,8 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
         <WhereIStopped task={task} />
         {/* O hotfix guiado: branch de produção, correção, Subida fora da data e a volta para a dev. */}
         {features.branches ? <HotfixPanel task={task} /> : null}
+        {/* Um card grande pode virar partes que andam em paralelo. */}
+        <SlicingPanel task={task} />
         {pipelinesRoute ? <NextStepPanel task={task} /> : null}
         {/* Um card vai para o quadro de um sistema: o sistema vem primeiro. */}
         {features.cardsCreate && task.cardId === undefined && task.stage !== 'done' && task.systemId ? <CardBlock task={task} /> : null}

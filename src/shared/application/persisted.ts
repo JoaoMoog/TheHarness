@@ -1,4 +1,9 @@
 import { readParallelAgents } from '../domain/ai/parallel';
+import { readSlicing } from '../domain/tasks/slicing';
+import { readWeekPlan } from '../domain/delivery/week-plan';
+import type { WeekPlan } from '../domain/delivery/week-plan';
+import { readFirstDay } from '../domain/brain/first-day';
+import type { FirstDayGuide } from '../domain/brain/first-day';
 import type { Snapshot } from '../contracts/api';
 import { readSpendDay } from '../domain/costs/spend-log';
 import type { SpendDay } from '../domain/costs/spend-log';
@@ -176,6 +181,10 @@ export interface PersistedState {
   reviewLessons?: ReviewLesson[];
   /** O custo da AWS por sistema, da última leitura do Cost Explorer. */
   awsCost?: AwsCostReading;
+  /** O último plano de quem faz o quê na semana. */
+  weekPlan?: WeekPlan;
+  /** O último guia do primeiro dia de quem chega. */
+  firstDay?: FirstDayGuide;
   /** A tarefa de que a pessoa se afastou. */
   /**
    * Chaves que uma versão mais nova do app escreveu e que esta não conhece. Elas
@@ -757,6 +766,7 @@ function task(entry: unknown): Task[] {
       wikiDraft: wikiDraft(entry['wikiDraft']),
       bugOrigins: readBugOrigins(entry['bugOrigins']),
       hotfix: taskHotfix(entry['hotfix']),
+      slicing: readSlicing(entry['slicing']),
     } satisfies Task),
   ];
 }
@@ -1222,6 +1232,8 @@ const KNOWN_KEYS = new Set([
   'flowLog',
   'reviewLessons',
   'awsCost',
+  'weekPlan',
+  'firstDay',
   // Da 0.7.0 à 0.8.0 ficava guardada uma tarefa que a pessoa pausou; não existe mais pausa: ela é lida e deixada de fora.
   'paused',
 ]);
@@ -1287,6 +1299,8 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     ...present('flowLog', readFlowLog(raw['flowLog'], taskIds)),
     ...present('reviewLessons', readReviewLessons(raw['reviewLessons'])),
     ...present('awsCost', awsCostReading(raw['awsCost'])),
+    ...present('weekPlan', readWeekPlan(raw['weekPlan'])),
+    ...present('firstDay', readFirstDay(raw['firstDay'])),
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
 }
@@ -1488,6 +1502,8 @@ export function toSnapshot(
     ...present('flowLog', state.flowLog),
     ...present('reviewLessons', state.reviewLessons),
     ...present('awsCost', state.awsCost),
+    ...present('weekPlan', state.weekPlan),
+    ...present('firstDay', state.firstDay),
   };
 }
 
@@ -1551,6 +1567,8 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     ...present('flowLog', nonEmpty(snapshot.flowLog ?? [])),
     ...present('reviewLessons', nonEmpty(snapshot.reviewLessons ?? [])),
     ...present('awsCost', snapshot.awsCost),
+    ...present('weekPlan', snapshot.weekPlan),
+    ...present('firstDay', snapshot.firstDay),
   };
 }
 
