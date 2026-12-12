@@ -47,7 +47,7 @@ test.describe('a primeira tela de relance', () => {
 test.describe('pull requests para revisar', () => {
   test('o número "PRs para revisar" abre os pull requests de colegas, o que a IA achou, e lê um novo com um clique', async ({ page }) => {
     await page.goto('/#sala');
-    await page.getByRole('button', { name: /^PRs para revisar:/ }).click();
+    await page.getByRole('button', { name: /^PRs para revisar/ }).click();
     const reviews = page.getByRole('dialog', { name: 'PRs para revisar' });
     await expect(reviews.getByRole('heading', { level: 3 })).toHaveText(['Tela de comprovante com QR code', 'Aprovação por alçada de valor']);
 

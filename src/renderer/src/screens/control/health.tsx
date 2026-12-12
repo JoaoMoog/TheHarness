@@ -18,11 +18,11 @@ import { RoomHeader, c, usePeek } from './shared';
 
 const CELL_STYLE: Record<CellState, string> = {
   ok: 'border-success/40 bg-success-soft text-success',
-  running: 'border-kind-pipeline/40 bg-kind-pipeline/15 text-kind-pipeline',
+  running: 'border-kind-pipeline/40 bg-kind-pipeline/10 text-kind-pipeline',
   failed: 'border-destructive/50 bg-destructive-soft text-destructive',
   flaky: 'border-warning/50 bg-warning-soft text-warning',
   diverged: 'border-warning/50 bg-warning-soft text-warning',
-  release: 'border-kind-release/50 bg-kind-release/15 text-kind-release',
+  release: 'border-kind-release/50 bg-kind-release/10 text-kind-release',
   unknown: 'border-border bg-muted/50 text-muted-foreground',
 };
 

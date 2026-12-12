@@ -13,7 +13,7 @@ test.describe('Erro em produção, estimativa e bibliotecas', () => {
     await panel.getByRole('button', { name: 'Ver os erros' }).first().click();
     await expect(panel.getByText(/NullReferenceException/).first()).toBeVisible();
 
-    await panel.getByRole('button', { name: 'Criar o card de bug de "prod-portal-api-5xx" e chamar o agente de bug' }).click();
+    await panel.getByRole('button', { name: 'Criar card e chamar o agente: prod-portal-api-5xx' }).click();
     await expect(panel.getByText('1 erro em produção esperando você')).toBeVisible();
     await expect(panel.getByRole('link', { name: 'Ver a tarefa' })).toBeVisible();
     await panel.getByRole('link', { name: 'Ver a tarefa' }).click();

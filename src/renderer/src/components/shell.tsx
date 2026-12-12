@@ -668,9 +668,20 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
 
   return (
     <div className="flex h-full flex-col">
+      {/* Para quem usa só o teclado ou um leitor de tela: o primeiro Tab pula o cabeçalho e o menu. */}
+      <a
+        href="#conteudo"
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById('conteudo')?.focus();
+        }}
+        className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        {t.a11y.skipToContent}
+      </a>
       <TopBar route={route} isWide={isWide} />
       {isWide ? <Tabs route={route} /> : null}
-      <main data-screen-scroller className={cx('gutter relative min-h-0 flex-1 overflow-y-auto pb-16', route.screen === 'control' ? 'pt-5' : 'pt-8')}>
+      <main id="conteudo" tabIndex={-1} data-screen-scroller className={cx('gutter relative outline-none min-h-0 flex-1 overflow-y-auto pb-16', route.screen === 'control' ? 'pt-5' : 'pt-8')}>
         {/* A Sala de controle usa a tela toda; as outras ficam numa coluna confortável de ler. */}
         <div className={cx('mx-auto flex flex-col gap-6', route.screen === 'control' ? 'max-w-[120rem]' : 'max-w-[75rem]')}>
           <SampleNotice />

@@ -364,7 +364,7 @@ function DbeaverDialog({ onClose }: { onClose: () => void }): ReactNode {
                   const blocked = !found.flavor ? w.unsupported(found.driver) : found.sshTunnel ? w.tunnel : here ? w.already : null;
                   const inputId = `dbeaver-${key.replace(/[^a-z0-9-]/gi, '-')}`;
                   return (
-                    <li key={key} className={cx('flex items-start gap-3 px-3.5 py-3', blocked && 'opacity-70')}>
+                    <li key={key} className={cx('flex items-start gap-3 px-3.5 py-3', blocked && 'bg-muted/40')}>
                       <Checkbox
                         id={inputId}
                         checked={picked.has(key)}

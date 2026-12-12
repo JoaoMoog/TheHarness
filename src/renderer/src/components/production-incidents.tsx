@@ -49,7 +49,7 @@ function IncidentItem({ incident }: { incident: ProductionIncident }): ReactNode
   }
 
   return (
-    <li className={quiet ? 'flex flex-col gap-1.5 px-4 py-3 opacity-70' : 'flex flex-col gap-1.5 px-4 py-3'}>
+    <li className={quiet ? 'flex flex-col gap-1.5 bg-muted/40 px-4 py-3' : 'flex flex-col gap-1.5 px-4 py-3'}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="min-w-0 font-medium break-words">{incident.alarm}</span>
         <Pill tone={STATUS_TONE[incident.status]}>{i.status[incident.status]}</Pill>

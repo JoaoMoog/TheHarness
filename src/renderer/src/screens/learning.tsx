@@ -102,7 +102,7 @@ function ReadyPanel(): ReactNode {
                       <a
                         href={hrefFor(taskRoute(task))}
                         onClick={() => openQuality(task.id)}
-                        aria-label={r.open(task.title)}
+                        title={r.open(task.title)}
                         className="min-w-0 truncate font-medium hover:underline"
                       >
                         {task.cardId !== undefined ? <span className="text-muted-foreground tabular-nums">#{task.cardId} </span> : null}
@@ -303,7 +303,7 @@ function FlowBody({ report, perDay }: { report: FlowReport; perDay: number }): R
         {report.bySystem.length > 0 ? (
           <section className="flex min-w-0 flex-col gap-2" aria-label={f.bySystemTitle}>
             <h3 className="font-heading text-sm font-semibold">{f.bySystemTitle}</h3>
-            <div className="overflow-x-auto rounded-md border border-border">
+            <div tabIndex={0} className="overflow-x-auto rounded-md border border-border focus-visible:outline-2 focus-visible:outline-ring">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50 text-left text-caption text-muted-foreground">
                   <tr>
@@ -374,7 +374,7 @@ function ReworkPanel(): ReactNode {
             {report.bySystem.length > 0 ? (
               <section className="flex flex-col gap-2" aria-label={r.bySystemAria}>
                 <h3 className="font-heading text-sm font-semibold">{r.bySystemTitle}</h3>
-                <div className="overflow-x-auto rounded-md border border-border">
+                <div tabIndex={0} className="overflow-x-auto rounded-md border border-border focus-visible:outline-2 focus-visible:outline-ring">
                   <table className="w-full text-sm">
                     <thead className="bg-muted/50 text-left text-caption text-muted-foreground">
                       <tr>

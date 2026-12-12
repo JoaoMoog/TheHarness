@@ -152,7 +152,7 @@ function ChangeView({ change }: { change: ConversationChange }): ReactNode {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border px-3 py-2 text-sm">
       <ToneIcon tone={tone} className="shrink-0" />
-      <span className={change.state === 'undone' ? 'line-through opacity-70' : undefined}>
+      <span className={change.state === 'undone' ? 'line-through text-muted-foreground' : undefined}>
         {change.state === 'proposed' ? proposalText(change, snapshot) : text}
       </span>
       {change.state === 'undone' ? <span className="text-muted-foreground">{c.undone}</span> : null}

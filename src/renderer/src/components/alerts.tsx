@@ -71,7 +71,7 @@ export function AlertsButton(): ReactNode {
             aria-hidden
             className="absolute -top-1.5 -right-1.5 grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-full bg-destructive px-1 text-[0.6875rem] leading-none font-semibold text-destructive-foreground tabular-nums ring-2 ring-card"
           >
-            {count > 9 ? '9+' : count}
+            {count > 99 ? '99+' : count}
           </span>
         ) : null}
       </Button>
@@ -180,7 +180,7 @@ function AlertGroupView({ section, onMute }: { section: AlertSection; onMute: (m
   const rest = section.alerts.length - shown;
   const unreadIds = section.alerts.filter((alert) => !alert.readAt).map((alert) => alert.id);
   return (
-    <section aria-labelledby={headingId} className={cx('flex flex-col gap-2', section.muted && 'opacity-80')}>
+    <section aria-labelledby={headingId} className={cx('flex flex-col gap-2', section.muted && 'text-muted-foreground')}>
       <header className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
         <div className="min-w-0 sm:flex-1">
           <h3 id={headingId} className="flex flex-wrap items-center gap-2 text-sm font-semibold">

@@ -48,9 +48,9 @@ test('um token fica guardado cifrado e não é gravado em texto puro em lugar ne
 
   const row = window.getByRole('group', { name: /Token pessoal do Azure DevOps/ });
   await expect(row.getByText('Não guardado')).toBeVisible();
-  await row.getByRole('button', { name: 'Trocar: Token pessoal do Azure DevOps' }).click();
+  await row.getByRole('button', { name: /^(Trocar|Guardar): Token pessoal do Azure DevOps$/ }).click();
   await row.getByRole('textbox').fill(TOKEN);
-  await row.getByRole('button', { name: 'Guardar' }).click();
+  await row.getByRole('button', { name: 'Guardar', exact: true }).click();
   await expect(window.getByText('Token pessoal do Azure DevOps guardado, cifrado.')).toBeVisible();
   await expect(row.getByText('Guardado, cifrado')).toBeVisible();
 

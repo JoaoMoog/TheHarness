@@ -237,7 +237,7 @@ function Children({ status }: { status: CardStatus }): ReactNode {
             {status.children.map((child) => {
               const task = snapshot.tasks.find((each) => each.cardId === child.id);
               return (
-                <li key={child.id} className={cx('flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2', endsWork(child.category) && 'opacity-70')}>
+                <li key={child.id} className={cx('flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2', endsWork(child.category) && 'bg-muted/40')}>
                   <span className="min-w-0 flex-1">
                     <a
                       href={task ? hrefFor(taskRoute(task)) : child.url}

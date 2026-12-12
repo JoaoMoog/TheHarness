@@ -154,7 +154,7 @@ function QuestionTitle({ question, htmlFor }: { question: Question; htmlFor?: st
       )}
       <p className="text-sm text-muted-foreground">{q.why[question.variable]}</p>
       {/* O nome técnico, para quem procurar no Avançado ou receber da TI. */}
-      <a href={hrefFor({ screen: 'settings', part: 'advanced' })} className="w-fit font-mono text-[0.6875rem] text-muted-foreground/80 hover:text-foreground hover:underline">
+      <a href={hrefFor({ screen: 'settings', part: 'advanced' })} className="w-fit font-mono text-[0.6875rem] text-muted-foreground hover:text-foreground hover:underline">
         {q.inAdvanced(question.variable)}
       </a>
     </div>

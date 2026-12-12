@@ -21,7 +21,7 @@ async function scheduleRelease(page: Page): Promise<void> {
 test.describe('o que sobe na Subida agendada', () => {
   test('cada script de banco pede o script que desfaz; a IA sugere e a pessoa salva', async ({ page }) => {
     await scheduleRelease(page);
-    await page.getByRole('button', { name: /^Próxima Subida:/ }).click();
+    await page.getByRole('button', { name: /^Próxima Subida/ }).click();
     const dialog = page.getByRole('dialog', { name: 'O que sobe' });
     const back = dialog.getByRole('region', { name: 'Volta do banco' });
     await expect(back.getByText('Falta o script que desfaz')).toBeVisible();
@@ -37,7 +37,7 @@ test.describe('o que sobe na Subida agendada', () => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(String(error)));
     await scheduleRelease(page);
-    await page.getByRole('button', { name: /^Próxima Subida:/ }).click();
+    await page.getByRole('button', { name: /^Próxima Subida/ }).click();
     const dialog = page.getByRole('dialog', { name: 'O que sobe' });
     await expect(dialog.getByText(/^release\//).first()).toBeVisible();
     await expect(dialog.getByText(/^Sobe /)).toBeVisible();
@@ -58,7 +58,7 @@ test.describe('o que sobe na Subida agendada', () => {
     await expect(dialog.getByRole('region', { name: 'Notas de versão' })).toBeVisible();
 
     await dialog.getByRole('button', { name: 'Copiar tudo' }).click();
-    await expect(page.getByRole('status')).toContainText('Copiado');
+    await expect(page.getByRole('status').filter({ hasText: 'Copiado' })).toBeVisible();
     expect(errors).toEqual([]);
   });
 

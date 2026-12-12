@@ -13,7 +13,7 @@ test.describe('Datadog', () => {
     await expect(rows.first()).toContainText('63 erros na última hora');
     await expect(rows.first()).toContainText('subindo (eram 2 na hora anterior)');
     await expect(panel.getByText('gateway')).toHaveCount(0);
-    await expect(panel.getByRole('link', { name: 'Ver os erros de boletos-worker no Datadog' })).toHaveAttribute('href', /app\.datadoghq\.com\/logs\?query=status%3Aerror%20env%3Aprod%20service%3Aboletos-worker/);
+    await expect(panel.getByRole('link', { name: 'Ver erros no Datadog: boletos-worker' })).toHaveAttribute('href', /app\.datadoghq\.com\/logs\?query=status%3Aerror%20env%3Aprod%20service%3Aboletos-worker/);
 
     // "Todos" mostra o resto, com paginação.
     await panel.getByText(/^Todos \(/).click();

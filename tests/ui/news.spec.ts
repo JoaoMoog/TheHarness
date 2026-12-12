@@ -15,7 +15,7 @@ test.describe('"novidades" e "o card mudou"', () => {
     await news.getByText(/^Tudo o que mudou/).click();
     await expect(news).toContainText('O card mudou: critérios, prazo');
     // "Visto": as novidades recomeçam a contar a partir de agora.
-    await news.getByRole('button', { name: 'Marcar as novidades como vistas' }).click();
+    await news.getByRole('button', { name: 'Visto: marcar as novidades como vistas' }).click();
     await expect(page.getByRole('region', { name: 'Novidades' })).toContainText('Nada de novo desde a última vez');
   });
 

@@ -77,7 +77,7 @@ function Node({ step, kind, size }: { step: TrackStep; kind: WorkKind; size: 'sm
     running: 'border-kind-agent bg-kind-agent/15 text-kind-agent',
     waiting: 'border-warning bg-warning-soft text-warning',
     done: 'border-success bg-success-soft text-success',
-    skipped: 'border-dashed border-border bg-muted text-muted-foreground opacity-70',
+    skipped: 'border-dashed border-border bg-muted text-muted-foreground',
     failed: 'border-destructive bg-destructive/10 text-destructive',
   }[step.status];
   const Badge = step.status === 'done' ? Check : step.status === 'failed' ? X : step.status === 'waiting' ? Hand : step.status === 'skipped' ? Square : null;

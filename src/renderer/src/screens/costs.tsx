@@ -279,7 +279,7 @@ function Tasks({ board }: { board: CostDashboard }): ReactNode {
               <li key={row.taskId} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
                 <span className="flex min-w-0 flex-1 items-center gap-2">
                   {row.task ? (
-                    <a href={hrefFor(taskRoute(row.task))} aria-label={c.tasks.open(row.task.title)} className="min-w-0 truncate hover:underline">
+                    <a href={hrefFor(taskRoute(row.task))} title={c.tasks.open(row.task.title)} className="min-w-0 truncate hover:underline">
                       {row.task.cardId !== undefined ? <span className="text-muted-foreground tabular-nums">#{row.task.cardId} </span> : null}
                       {row.task.title}
                     </a>

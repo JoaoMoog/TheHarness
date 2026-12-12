@@ -38,7 +38,7 @@ test.describe('o mapa do Cérebro', () => {
     await expect(page.getByText(/\d+ pontos? encontrados?/)).toBeVisible();
 
     // A lista, com tudo por extenso, fica a um clique.
-    await page.getByRole('tab', { name: 'Lista' }).click();
+    await page.locator('label', { has: page.getByRole('radio', { name: 'Lista' }) }).click();
     await expect(page.getByRole('region', { name: 'O que já li dos seus projetos' })).toBeVisible();
     await expect(page.getByText('9 notas')).toBeVisible();
   });

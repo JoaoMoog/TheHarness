@@ -439,7 +439,7 @@ function LooseRequest({ item }: { item: InboxItem }): ReactNode {
           <button
             type="button"
             onClick={() => open({ kind: 'peek', target: { kind: 'inbox', inboxId: item.id } })}
-            className="block min-w-0 cursor-pointer truncate text-left text-sm font-medium hover:underline"
+            className="block min-h-6 min-w-0 cursor-pointer truncate text-left text-sm font-medium hover:underline"
           >
             {item.suggestion?.title ?? item.text}
           </button>

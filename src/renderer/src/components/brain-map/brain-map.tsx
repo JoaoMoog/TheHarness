@@ -369,8 +369,8 @@ export function BrainMap({ graph, activity, selected, onSelect, found, className
               const label = showLabel(node);
               const big = node.kind === 'system' || node.kind === 'hub';
               return (
+                <g key={node.id} transform={`translate(${at.x} ${at.y})`}>
                 <g
-                  key={node.id}
                   data-node={node.id}
                   data-kind={node.kind}
                   data-lit={glow}
@@ -379,7 +379,6 @@ export function BrainMap({ graph, activity, selected, onSelect, found, className
                   aria-label={nameOf(node)}
                   aria-pressed={chosen}
                   className={cx('brain-node', dimmed(node.id) && 'is-off', chosen && 'is-chosen')}
-                  transform={`translate(${at.x} ${at.y})`}
                   onPointerEnter={() => setHover(node.id)}
                   onPointerLeave={() => setHover((current) => (current === node.id ? undefined : current))}
                   onFocus={() => setHover(node.id)}
@@ -394,8 +393,12 @@ export function BrainMap({ graph, activity, selected, onSelect, found, className
                     filter={big || glow ? 'url(#brain-glow)' : undefined}
                   />
                   {node.kind === 'hub' ? <circle r={at.radius - 5} className="brain-hub-core" /> : null}
+                </g>
+                  {/* O nome visível fica fora do botão: o botão diz o nome inteiro, a tela mostra o nome curto. */}
                   {label ? (
                     <text
+                      aria-hidden
+                      pointerEvents="none"
                       className={cx('brain-label', `brain-label--${node.kind}`)}
                       x={node.kind === 'note' || node.kind === 'path' ? at.radius + 5 : 0}
                       y={node.kind === 'note' || node.kind === 'path' ? 3.5 : at.radius + (big ? 17 : 13)}

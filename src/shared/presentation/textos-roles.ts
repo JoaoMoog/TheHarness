@@ -32,3 +32,8 @@ export const rolesTexts = {
     fileName: (role: RoomRole, day: string) => `maestro-kit-${role === 'lead' ? 'lider' : role}-${day}.json`,
   },
 };
+
+/** Acessibilidade: o que só quem usa o teclado ou um leitor de tela encontra (`t.a11y`). */
+export const a11yTexts = {
+  skipToContent: 'Pular para o conteúdo',
+};

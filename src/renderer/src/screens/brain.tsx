@@ -7,7 +7,7 @@ import { meaningfulWords } from '@shared/domain/brain/brain';
 import { noteLabel } from '@shared/domain/brain/brain-search';
 import { canUndo } from '@shared/domain/brain/brain-state';
 import { studyNotes } from '@shared/domain/brain/study';
-import { Button, CancelButton, Disclosure, EmptyNote, Field, Modal, Panel, ScreenHeader, Select, Tag, TextArea, TextInput, closeDialogThen } from '@/components/kit';
+import { Button, CancelButton, Disclosure, EmptyNote, Field, Modal, Panel, ScreenHeader, Segmented, Select, Tag, TextArea, TextInput, closeDialogThen } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { BrainParts } from '@/components/sub-nav';
 import { hrefFor } from '@/lib/router';
@@ -18,7 +18,6 @@ import { NoteBody, shortOf, studyLine } from '@/components/brain-map/details';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ListSearch, Pager } from '@/components/pager';
 import { matches, pageOf } from '@shared/kernel/page';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 /**
  * O Cérebro (segundo cérebro): o que a IA sabe sobre o trabalho da pessoa. Ele
@@ -353,12 +352,9 @@ function NotesPanel(): ReactNode {
   return (
     <Panel aria-labelledby={`${searchId}-count`}>
       <div className="flex flex-wrap items-end gap-3 border-b border-border px-5 py-4">
-        <Tabs value={shelf} onValueChange={(value) => setShelf(value as Shelf)} className="w-full sm:w-auto">
-          <TabsList aria-label={t.brain.title}>
-            <TabsTrigger value="in-use">{t.brain.inUse}</TabsTrigger>
-            <TabsTrigger value="resting">{t.brain.resting}</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <div className="w-full sm:w-auto">
+          <Segmented label={t.brain.title} value={shelf} options={[{ value: 'in-use', label: t.brain.inUse }, { value: 'resting', label: t.brain.resting }]} onChange={(value) => setShelf(value as Shelf)} />
+        </div>
         <div className="relative min-w-0 flex-1 basis-56">
           <label htmlFor={searchId} className="sr-only">
             {t.brain.search}
@@ -432,18 +428,15 @@ export function BrainScreen(): ReactNode {
         intro={t.brain.map.introShort}
         actions={
           <>
-            <Tabs value={view} onValueChange={(value) => setView(value as BrainView)}>
-              <TabsList aria-label={t.brain.map.views}>
-                <TabsTrigger value="map">
-                  <Network aria-hidden className="size-4" />
-                  {t.brain.map.asMap}
-                </TabsTrigger>
-                <TabsTrigger value="list">
-                  <List aria-hidden className="size-4" />
-                  {t.brain.map.asList}
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
+            <Segmented
+              label={t.brain.map.views}
+              value={view}
+              options={[
+                { value: 'map', label: t.brain.map.asMap, icon: <Network aria-hidden className="size-4" /> },
+                { value: 'list', label: t.brain.map.asList, icon: <List aria-hidden className="size-4" /> },
+              ]}
+              onChange={(value) => setView(value as BrainView)}
+            />
             {api.openBrainFolder ? (
               <Button icon={<FolderOpen aria-hidden className="size-4" />} onClick={() => void api.openBrainFolder?.()}>
                 {t.brain.openFolder}

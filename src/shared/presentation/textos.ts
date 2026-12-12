@@ -61,7 +61,7 @@ import { parallelTexts } from './textos-parallel';
 import { prEnvTexts } from './textos-pr-env';
 import { appTexts, appVariableHints, appVariableLabels } from './textos-app';
 import { usageTexts } from './textos-usage';
-import { rolesTexts } from './textos-roles';
+import { a11yTexts, rolesTexts } from './textos-roles';
 import { qualityTexts } from './textos-quality';
 import { functionsTexts, needsMeTexts } from './textos-arrumar';
 import { proofTexts } from './textos-proof';
@@ -143,6 +143,7 @@ export const t = {
   app: appTexts,
   usage: usageTexts,
   roles: rolesTexts,
+  a11y: a11yTexts,
   /** A qualidade antes da homologação: a aba Qualidade da tarefa e as regras dela. */
   quality: qualityTexts,
   /** Ajustes › Funções: esconder o que não usa (`textos-arrumar.ts`). */
@@ -604,7 +605,7 @@ export const t = {
     startHere: 'Comece por',
     all: (count: number) => `Tudo o que mudou (${count})`,
     seen: 'Visto',
-    seenNamed: 'Marcar as novidades como vistas',
+    seenNamed: 'Visto: marcar as novidades como vistas',
     reading: 'A IA está resumindo as novidades…',
     byAi: (model: string) => `Resumo da IA (${model})`,
     again: 'Resumir de novo',

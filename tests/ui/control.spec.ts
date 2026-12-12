@@ -61,7 +61,7 @@ test.describe('a Sala de controle', () => {
 
   test('um número abre a lista dele numa janela por cima', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: /^Precisa de você:/ }).click();
+    await page.getByRole('button', { name: /^Precisa de você/ }).click();
     const dialog = page.getByRole('dialog', { name: 'Precisa de você' });
     await expect(dialog.getByRole('listitem').first()).toBeVisible();
     await dialog.getByRole('button', { name: 'Cancelar' }).click();
@@ -97,7 +97,7 @@ test.describe('a Sala de controle', () => {
     await confirm.click();
     await expect(page.getByRole('status')).toContainText('Subida agendada para');
     // A próxima Subida aparece no número do alto.
-    await expect(page.getByRole('button', { name: /^Próxima Subida:/ })).not.toContainText('nenhuma marcada');
+    await expect(page.getByRole('button', { name: /^Próxima Subida/ })).not.toContainText('nenhuma marcada');
   });
 
   test('a busca recebe ordens: "sobe o #4467 amanhã 10h" abre o agendamento', async ({ page }) => {

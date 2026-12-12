@@ -173,7 +173,7 @@ function SecretRow({ variable }: { variable: Variable }): ReactNode {
             </span>
             {canKeep ? (
               <>
-                <Button size="sm" aria-label={t.variables.changeNamed(label)} onClick={() => setEditing(true)}>
+                <Button size="sm" aria-label={`${variable.set ? t.variables.change : t.variables.keep}: ${label}`} onClick={() => setEditing(true)}>
                   {variable.set ? t.variables.change : t.variables.keep}
                 </Button>
                 {variable.set ? (

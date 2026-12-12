@@ -33,7 +33,7 @@ export const datadogTexts = {
   filter: { attention: 'Pedem atenção', all: 'Todos' },
   filterLabel: 'Quais serviços mostrar',
   openLogs: 'Ver erros no Datadog',
-  openLogsNamed: (service: string) => `Ver os erros de ${service} no Datadog`,
+  openLogsNamed: (service: string) => `Ver erros no Datadog: ${service}`,
   openMonitors: 'Abrir os monitores no Datadog',
   columns: { service: 'Serviço', state: 'Estado', errors: 'Erros (1 h)' },
 };

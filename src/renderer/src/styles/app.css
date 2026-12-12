@@ -78,6 +78,11 @@
   --kind-pipeline: #1d64d8;
   --kind-release: #7c3aed;
   --kind-pr: #0f7f74;
+  /* O texto do selo de cada nível do card (Iniciativa, Épico, Feature, História): legível no fundo claro. */
+  --level-initiative: oklch(0.5 0.17 300);
+  --level-epic: oklch(0.52 0.13 60);
+  --level-feature: oklch(0.5 0.14 250);
+  --level-story: oklch(0.5 0.12 160);
   --kind-card: #a35207;
   --kind-request: #4f46e5;
   --kind-agent: #b8246f;
@@ -161,6 +166,10 @@
     --kind-pipeline: #5b97ff;
     --kind-release: #a985ff;
     --kind-pr: #2fcfba;
+    --level-initiative: oklch(0.72 0.15 300);
+    --level-epic: oklch(0.76 0.14 60);
+    --level-feature: oklch(0.72 0.13 250);
+    --level-story: oklch(0.72 0.12 160);
     --kind-card: #f5a524;
     --kind-request: #8f90ff;
     --kind-agent: #f472b6;
@@ -242,6 +251,10 @@
   --kind-pipeline: #5b97ff;
   --kind-release: #a985ff;
   --kind-pr: #2fcfba;
+  --level-initiative: oklch(0.72 0.15 300);
+  --level-epic: oklch(0.76 0.14 60);
+  --level-feature: oklch(0.72 0.13 250);
+  --level-story: oklch(0.72 0.12 160);
   --kind-card: #f5a524;
   --kind-request: #8f90ff;
   --kind-agent: #f472b6;
@@ -906,8 +919,13 @@ body {
   outline: none;
   transition: opacity 0.2s;
 }
-.brain-node.is-off {
+.brain-node.is-off,
+.brain-node.is-off + .brain-label {
   opacity: 0.18;
+}
+/* O nome fica ao lado do botão (fora dele, para o leitor de tela ouvir o nome inteiro): some com ele. */
+.brain-node + .brain-label {
+  transition: opacity 0.2s;
 }
 .brain-dot {
   stroke: var(--brain-halo);
@@ -1062,8 +1080,8 @@ body {
 .brain-label--note {
   fill: var(--muted-foreground);
 }
-.brain-node.is-chosen .brain-label--note,
-.brain-node:hover .brain-label--note,
-.brain-node:focus-visible .brain-label--note {
+.brain-node.is-chosen + .brain-label--note,
+.brain-node:hover + .brain-label--note,
+.brain-node:focus-visible + .brain-label--note {
   fill: var(--brain-label);
 }

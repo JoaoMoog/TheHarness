@@ -33,10 +33,10 @@ function LevelDot({ type, className }: { type: string; className?: string }): Re
 
 /** A cor do texto e da borda do selo de cada nível, a mesma família das bolinhas. */
 const LEVEL_BADGE: Record<CardLevel, string> = {
-  initiative: 'border-[oklch(0.62_0.17_300)]/60 text-[oklch(0.68_0.17_300)]',
-  epic: 'border-[oklch(0.7_0.15_60)]/60 text-[oklch(0.72_0.15_60)]',
-  feature: 'border-[oklch(0.6_0.14_250)]/60 text-[oklch(0.68_0.14_250)]',
-  story: 'border-[oklch(0.65_0.13_160)]/60 text-[oklch(0.66_0.13_160)]',
+  initiative: 'border-[oklch(0.62_0.17_300)]/60 text-[var(--level-initiative)]',
+  epic: 'border-[oklch(0.7_0.15_60)]/60 text-[var(--level-epic)]',
+  feature: 'border-[oklch(0.6_0.14_250)]/60 text-[var(--level-feature)]',
+  story: 'border-[oklch(0.65_0.13_160)]/60 text-[var(--level-story)]',
   task: 'border-border-strong text-muted-foreground',
   bug: 'border-destructive/60 text-destructive',
   other: 'border-border-strong text-muted-foreground',

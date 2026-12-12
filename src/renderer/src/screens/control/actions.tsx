@@ -157,7 +157,7 @@ function Stat({ label, value, sub, kind, onOpen }: { label: string; value: React
       <button
         type="button"
         onClick={onOpen}
-        aria-label={`${label}: ${typeof value === 'string' || typeof value === 'number' ? value : ''}, ${sub}. ${c.stats.open(label)}`}
+        title={c.stats.open(label)}
         className={cx(
           'flex h-full w-full cursor-pointer flex-col items-start gap-0.5 rounded-lg border border-b-[3px] border-border bg-card px-4 py-3 text-left shadow-xs hover:border-border-strong',
           KIND_EDGE[kind],

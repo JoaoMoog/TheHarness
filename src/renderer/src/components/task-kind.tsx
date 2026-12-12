@@ -39,7 +39,7 @@ export function FromTeams({ chat }: { chat?: { name: string; url?: string } }): 
     </>
   );
   return chat.url ? (
-    <a href={chat.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline" title={t.teamsKind.openInTeams}>
+    <a href={chat.url} target="_blank" rel="noreferrer" className="inline-flex min-h-6 items-center gap-1 hover:underline" title={t.teamsKind.openInTeams}>
       {label}
     </a>
   ) : (
