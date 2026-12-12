@@ -1,5 +1,6 @@
 import type { AzureCard } from '../../domain/tasks/cards';
 import type { TeamsMessage } from '../../domain/tasks/teams';
+import { SAMPLE_GROUP_CHATS } from './teams';
 import type { AiModelInfo, AzureProject, LocalAiState, QuestionKind } from '../../domain/model';
 import type {
   AiService,
@@ -46,6 +47,8 @@ export interface FakeServicesOptions {
   fail?: { azure?: ConnectError['kind']; ai?: ConnectError['kind']; bedrock?: ConnectError['kind']; calendar?: ConnectError['kind']; teams?: ConnectError['kind']; datadog?: ConnectError['kind']; clone?: CloneError['kind']; fix?: FixError['kind'] };
   /** As mensagens que o Teams de mentira tem nas conversas da pessoa. */
   teamsMessages?: () => TeamsMessage[];
+  /** O que o app postou no Teams de mentira (o grupo de homologação), para conferir. */
+  postedToTeams?: Array<{ chatId: string; html: string; messageId: string }>;
   /** A IA de mentira não muda nada ao corrigir: "Pode iniciar" termina sem mudanças. */
   fixChangesNothing?: boolean;
   /** O que os pull requests de mentira dizem quando conferidos (o padrão: juntados). */
@@ -1356,6 +1359,29 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         if (options.fail?.teams) throw new ConnectError(options.fail.teams, 'pretend failure');
         // As mensagens de mentira chegam uma vez, logo depois de conectar: a próxima leitura já não as traz.
         return (options.teamsMessages?.() ?? []).filter((message) => message.at > since);
+      },
+      async groupChats() {
+        await abortable(delay * 0.3);
+        if (options.fail?.teams) throw new ConnectError(options.fail.teams, 'pretend failure');
+        return SAMPLE_GROUP_CHATS;
+      },
+      async shareFile({ name }) {
+        await abortable(delay * 0.5);
+        if (options.fail?.teams) throw new ConnectError(options.fail.teams, 'pretend failure');
+        return { itemId: `od-${name}`, name, url: `https://empresa-my.sharepoint.com/:x:/g/personal/voce/${encodeURIComponent(name)}` };
+      },
+      async postToChat({ chatId, html }) {
+        await abortable(delay * 0.5);
+        if (options.fail?.teams) throw new ConnectError(options.fail.teams, 'pretend failure');
+        const messageId = `msg-${Date.now()}-${options.postedToTeams?.length ?? 0}`;
+        options.postedToTeams?.push({ chatId, html, messageId });
+        return { messageId };
+      },
+      async reactionsOf() {
+        return [];
+      },
+      async readSheet() {
+        return null;
       },
       async signOut() {},
     },

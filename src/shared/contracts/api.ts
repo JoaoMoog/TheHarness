@@ -585,6 +585,14 @@ export interface MaestroApi {
 
   /** Lê agora as mensagens novas das conversas do Teams; o agente do Teams decide o que é pedido. O Teams só é lido. */
   refreshTeams(): Promise<void>;
+  /** As conversas em grupo da pessoa no Teams, para escolher o grupo de homologação. */
+  homologGroups(): Promise<Array<{ id: string; name: string; members: number; lastMessageAt?: string }>>;
+  /**
+   * "Postar no grupo do Teams": a tarefa em homologação vai para o grupo de
+   * homologação, com o roteiro de teste em Excel (escrito antes, se ainda não
+   * há) e quem pediu. Quem testa responde lá; a resposta volta sozinha.
+   */
+  postToHomologGroup(taskId: string): Promise<void>;
   /** A pessoa viu um card que acabou de chegar. */
   seenCard(taskId: string): Promise<void>;
   /** Como o card da tarefa vai ficar no Azure, mostrado na tarefa antes de ser criado. */

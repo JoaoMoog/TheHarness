@@ -25,6 +25,7 @@ import { agentActions } from './ai/agents';
 import { autopilotActions } from './ai/autopilot';
 import { flowActions } from './ai/flows';
 import { promotionActions } from './delivery/promotion';
+import { homologGroupActions } from './delivery/homolog-group';
 import { releaseActions } from './delivery/release';
 import { healthActions } from './delivery/health';
 import { incidentActions } from './delivery/incidents';
@@ -386,6 +387,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     await dependencies.tick().catch(() => undefined);
     // O Datadog só precisa dele mesmo.
     await datadog.tick().catch(() => undefined);
+    // O grupo de homologação só precisa do Teams: posta o que chegou em homologação e lê os 👍 e as planilhas.
+    await homolog.tick().catch(() => undefined);
     if (!azureConnected()) {
       await health.tick().catch(() => undefined);
       await incidents.tick().catch(() => undefined);
@@ -434,8 +437,18 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     arrived: (taskIds) => automatic.cardsArrived(taskIds),
     kept: () => saving,
   });
+  // O grupo de homologação no Teams: o post com o roteiro, as respostas de quem testa e o de acordo que vem delas.
+  const homolog = homologGroupActions({
+    read: () => snapshot,
+    write: update,
+    context,
+    services,
+    writeTestPlan: (taskId) => agents.beginTestPlan(taskId).done,
+    recordConsent: (input) => release.recordConsent(input),
+  });
   // O agente do Teams: as mensagens novas viram pedidos (e tarefas, com o Automático) sozinhas.
   const teams = teamsActions({
+    homolog,
     read: () => snapshot,
     write: update,
     context,
@@ -565,7 +578,6 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       await promotion.promote(input);
       void promotion.tick().catch(() => undefined);
     },
-    sendTestScript: agents.sendTestScript,
     recordClientValidation: promotion.recordClientValidation,
     promoteAnyway: promotion.promoteAnyway,
     reviewPromotionAgain: promotion.reviewPromotionAgain,
@@ -607,6 +619,16 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       if (id === 'datadog' && snapshot.datadog) update({ ...snapshot, datadog: undefined });
     },
     refreshTeams: teams.refreshTeams,
+    homologGroups: homolog.homologGroups,
+    postToHomologGroup: homolog.postToHomologGroup,
+    async sendTestScript(taskId) {
+      // Com o grupo de homologação escolhido e o Teams conectado, o roteiro vai para o grupo; senão, para o card, como antes.
+      if (homolog.groupChatId() && snapshot.connections.some((connection) => connection.id === 'teams' && connection.status === 'connected')) {
+        await homolog.postToHomologGroup(taskId);
+        return;
+      }
+      await agents.sendTestScript(taskId);
+    },
     refreshDatadog: datadog.refreshDatadog,
     validateWithAi: agents.validateWithAi,
     startFix: agents.startFix,

@@ -156,7 +156,11 @@ export interface GraphLogin {
   /** Lê um endereço do Graph, esperando quando ele pede, com uma chave nova quando a que está em mãos para de funcionar. */
   get<T>(url: string, signal?: AbortSignal, headers?: Record<string, string>): Promise<T>;
   /** Escreve no Graph (POST ou PATCH com JSON), com as mesmas esperas e a mesma renovação do `get`. */
-  send<T>(method: 'POST' | 'PATCH', url: string, body: unknown, signal?: AbortSignal): Promise<T>;
+  send<T>(method: 'POST' | 'PATCH', url: string, body: unknown, signal?: AbortSignal, forbidden?: ConnectionProblemKind): Promise<T>;
+  /** Manda um arquivo (PUT com os bytes crus), como o OneDrive quer. */
+  upload<T>(url: string, bytes: Uint8Array, signal?: AbortSignal, forbidden?: ConnectionProblemKind): Promise<T>;
+  /** Lê um arquivo como bytes; `null` quando ele não existe mais. */
+  bytes(url: string, signal?: AbortSignal): Promise<Uint8Array | null>;
   /** A chave de agora, renovada quando está para vencer: para ler quem entrou. */
   key(signal?: AbortSignal): Promise<string>;
   /** Esquece o login. */
@@ -327,11 +331,32 @@ export function createGraphLogin(options: GraphLoginOptions, words: GraphLoginWo
     return request<T>('GET', url, undefined, signal, headers);
   }
 
-  async function send<T>(method: 'POST' | 'PATCH', url: string, body: unknown, signal?: AbortSignal): Promise<T> {
-    return request<T>(method, url, body, signal, {});
+  async function send<T>(method: 'POST' | 'PATCH', url: string, body: unknown, signal?: AbortSignal, forbidden?: ConnectionProblemKind): Promise<T> {
+    return request<T>(method, url, body, signal, {}, { forbidden });
   }
 
-  async function request<T>(method: 'GET' | 'POST' | 'PATCH', url: string, body: unknown, signal: AbortSignal | undefined, headers: Record<string, string>): Promise<T> {
+  async function upload<T>(url: string, bytes: Uint8Array, signal?: AbortSignal, forbidden?: ConnectionProblemKind): Promise<T> {
+    return request<T>('PUT', url, undefined, signal, { 'Content-Type': 'application/octet-stream' }, { forbidden, raw: bytes });
+  }
+
+  async function bytes(url: string, signal?: AbortSignal): Promise<Uint8Array | null> {
+    return request<Uint8Array | null>('GET', url, undefined, signal, {}, { binary: true });
+  }
+
+  interface RequestOptions {
+    forbidden?: ConnectionProblemKind | undefined;
+    raw?: Uint8Array;
+    binary?: boolean;
+  }
+
+  async function request<T>(
+    method: 'GET' | 'POST' | 'PATCH' | 'PUT',
+    url: string,
+    body: unknown,
+    signal: AbortSignal | undefined,
+    headers: Record<string, string>,
+    extra: RequestOptions = {},
+  ): Promise<T> {
     let renewed = false;
     for (let waits = 0; ; ) {
       const token = await key(signal);
@@ -340,7 +365,7 @@ export function createGraphLogin(options: GraphLoginOptions, words: GraphLoginWo
       try {
         response = await options.fetch(url, {
           method,
-          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+          ...(extra.raw ? { body: extra.raw } : body === undefined ? {} : { body: JSON.stringify(body) }),
           headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
           signal: AbortSignal.any([AbortSignal.timeout(REQUEST_TIMEOUT_MS), ...(signal ? [signal] : [])]),
         });
@@ -365,7 +390,9 @@ export function createGraphLogin(options: GraphLoginOptions, words: GraphLoginWo
         continue;
       }
       if (response.status === 401) throw new ConnectError('m365-login-again', '401');
-      if (response.status === 403) throw new ConnectError(words.forbidden, '403');
+      if (response.status === 403) throw new ConnectError(extra.forbidden ?? words.forbidden, '403');
+      if (extra.binary && response.status === 404) return null as T;
+      if (extra.binary && response.ok) return new Uint8Array(await response.arrayBuffer()) as T;
       if (response.status === 429 || response.status >= 500) throw new ConnectError('offline', String(response.status));
       if (!response.ok) throw new ConnectError('unexpected', String(response.status));
       // Um PATCH pode voltar sem corpo.
@@ -387,6 +414,8 @@ export function createGraphLogin(options: GraphLoginOptions, words: GraphLoginWo
     },
     get,
     send,
+    upload,
+    bytes,
     key,
     forget,
     graph,

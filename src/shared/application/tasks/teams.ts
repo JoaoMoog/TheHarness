@@ -4,7 +4,7 @@ import { ORGANIZE_CREDITS, canAfford } from '../../domain/tasks/auto';
 import { organizeInputOf, readOrganizeAnswer, rulesDraft } from '../../domain/tasks/organize';
 import type { Organized } from '../../domain/tasks/organize';
 import { TEAMS_FIRST_LOOK_MS, basicModel, batchMessages, inboxInputOf, looksLikeRequest, seenMessageIds } from '../../domain/tasks/teams';
-import type { TeamsBatch } from '../../domain/tasks/teams';
+import type { TeamsBatch, TeamsMessage } from '../../domain/tasks/teams';
 import { withAutomaticCredits } from '../../domain/tasks/usage';
 import { withDue } from '../../domain/tasks/follow-up';
 import { variableValue } from '../../domain/connections/variables';
@@ -44,6 +44,8 @@ export interface TeamsHost {
   received(inboxId: string): void;
   /** Cria o card de uma tarefa no board, com o tipo dela. */
   createCard(taskId: string): Promise<void>;
+  /** O grupo de homologação: as mensagens dele são respostas de quem testa, não pedidos. */
+  homolog?: { groupChatId(): string | undefined; received(messages: readonly TeamsMessage[]): Promise<void> };
 }
 
 export type TeamsActions = Pick<MaestroApi, 'refreshTeams'> & { dispose(): void };
@@ -155,6 +157,14 @@ export function teamsActions(host: TeamsHost): TeamsActions {
         write(connected.patchConnection(read(), 'teams', { status: 'attention', account: current?.account, detail: current?.detail ?? '', problem: { kind: error.kind, detail: error.detail } }));
       }
       throw error;
+    }
+
+    // As respostas no grupo de homologação vão para os posts de teste, nunca viram pedido.
+    const homologChat = host.homolog?.groupChatId();
+    if (homologChat) {
+      const answers = messages.filter((message) => message.chatId === homologChat);
+      messages = messages.filter((message) => message.chatId !== homologChat);
+      if (answers.length > 0) await host.homolog!.received(answers).catch(() => undefined);
     }
 
     const seen = seenMessageIds(read());

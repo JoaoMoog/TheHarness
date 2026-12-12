@@ -140,6 +140,8 @@ const LISTED_METHODS = [
   'refreshCards',
   'refreshMeetings',
   'refreshTeams',
+  'homologGroups',
+  'postToHomologGroup',
   'refreshDatadog',
   'seenCard',
   'previewCard',

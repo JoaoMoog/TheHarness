@@ -92,6 +92,10 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'M365_CLIENT_ID', group: 'microsoft', kind: 'guid', secret: false, example: '00000000-0000-0000-0000-000000000000' },
   // Um pedido que chega pelo Teams: "fazer" cria o card no board sozinho, com o tipo que a IA escolheu; "propor" deixa em "Para aprovar".
   { name: 'TEAMS_CARD', group: 'microsoft', kind: 'choice', secret: false, fallback: 'propor', options: ['propor', 'fazer'] },
+  // O grupo do Teams onde cada funcionalidade em homologação é postada para quem testa (o id da conversa e o nome), e se o post sai sozinho.
+  { name: 'TEAMS_HOMOLOGACAO_GRUPO', group: 'microsoft', kind: 'text', secret: false, example: '19:abc123@thread.v2' },
+  { name: 'TEAMS_HOMOLOGACAO_NOME', group: 'microsoft', kind: 'text', secret: false, example: 'Homologação - Pagamentos' },
+  { name: 'TEAMS_HOMOLOGACAO', group: 'microsoft', kind: 'choice', secret: false, fallback: 'fazer', options: ['fazer', 'propor'] },
   // Os arquivos de modelo da IA local, onde a equipe de TI os deixou (usados como estão, sem cópia).
   { name: 'IA_LOCAL_MODELO', group: 'local-ai', kind: 'file', secret: false, example: 'C:\\modelos\\Qwen3.5-4B-Q4_K_M.gguf' },
   { name: 'IA_LOCAL_BUSCA', group: 'local-ai', kind: 'file', secret: false, example: 'C:\\modelos\\Qwen3-Embedding-0.6B-Q8_0.gguf' },

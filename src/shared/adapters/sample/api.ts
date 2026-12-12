@@ -28,6 +28,7 @@ import { conversationActions } from '../../application/checkin/conversation';
 import { cardActions } from '../../application/tasks/cards';
 import { cardPreviewOf } from '../../domain/tasks/cards';
 import { teamsActions } from '../../application/tasks/teams';
+import { homologGroupActions } from '../../application/delivery/homolog-group';
 import { followUpActions } from '../../application/tasks/follow-up';
 import { sampleTeamsMessages } from './teams';
 import { connectedActions } from '../../application/connections/connected';
@@ -148,8 +149,18 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const automatic = autoActions({ read: () => snapshot, write: (next) => update(next), context, services, connected });
   // Parado e prazos e o modo foco, como no app: o card de outro time vem do Azure de mentira.
   const followUp = followUpActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  // O grupo de homologação, como no app: o post vai para o Teams de mentira, e quem testa responde um pouco depois.
+  const homolog = homologGroupActions({
+    read: () => snapshot,
+    write: (next) => update(next),
+    context,
+    services,
+    writeTestPlan: (taskId) => agents.beginTestPlan(taskId).done,
+    recordConsent: (input) => release.recordConsent(input),
+  });
   // O agente do Teams, como no app: as mensagens de mentira viram pedidos.
   const teams = teamsActions({
+    homolog,
     read: () => snapshot,
     write: (next) => update(next),
     context,
@@ -246,6 +257,19 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const dependencies = dependencyActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // A estimativa das tarefas do exemplo, pelas regras, logo que ele abre (a IA de mentira não entra sozinha).
   void estimates.tick({ ai: false }).catch(() => undefined);
+  /** Quem testa responde no grupo de mentira um pouco depois do post: uma ponderação e, em seguida, o aprovado. */
+  function pretendTesterAnswer(taskId: string): void {
+    const post = snapshot.tasks.find((task) => task.id === taskId)?.homologPost;
+    if (!post?.messageId) return;
+    const answer = (id: string, text: string, after: number): void => {
+      setTimeout(() => {
+        void homolog.received([{ id, chatId: post.chatId, chatName: post.chatName, from: 'Paula Reis', text, at: stamp(), replyTo: post.messageId! }]);
+      }, after);
+    };
+    answer(`${post.messageId}-r1`, 'Testei os casos 1 a 4. O filtro por mês demora uns 5 segundos para carregar, mas funciona.', agentDelayMs * 2);
+    answer(`${post.messageId}-r2`, 'Testado e aprovado, pode seguir para produção!', agentDelayMs * 4);
+  }
+
   let pumping = false;
   /** Confere as Subidas em andamento até todas pararem num lugar (no ar, falha, conflito ou agendada). */
   async function pumpReleases(): Promise<void> {
@@ -518,6 +542,12 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     },
 
     async sendTestScript(taskId) {
+      // Com o grupo de homologação escolhido e o Teams conectado, o roteiro vai para o grupo, como no app.
+      if (homolog.groupChatId() && snapshot.connections.some((connection) => connection.id === 'teams' && connection.status === 'connected')) {
+        await homolog.postToHomologGroup(taskId);
+        pretendTesterAnswer(taskId);
+        return;
+      }
       const { title } = findTask(taskId);
       await wait(agentDelayMs);
       updateTask(taskId, (task) =>
@@ -626,6 +656,11 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
       if (id === 'datadog' && snapshot.datadog) update({ ...snapshot, datadog: undefined });
     },
     refreshTeams: teams.refreshTeams,
+    homologGroups: homolog.homologGroups,
+    async postToHomologGroup(taskId) {
+      await homolog.postToHomologGroup(taskId);
+      pretendTesterAnswer(taskId);
+    },
     refreshDatadog: datadog.refreshDatadog,
     validateWithAi: agents.validateWithAi,
     startFix: agents.startFix,

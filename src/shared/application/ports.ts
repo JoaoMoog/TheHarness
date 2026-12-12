@@ -35,6 +35,7 @@ import type { RememberIdea } from '../domain/brain/brain-judge';
 import type { RepoFacts, StudyAnswer, StudyInput } from '../domain/brain/study';
 import type { OrganizeInput } from '../domain/tasks/organize';
 import type { TeamsMessage } from '../domain/tasks/teams';
+import type { PostReaction } from '../domain/delivery/homolog-group';
 import type { AzureCard, CardFieldChange, CardState, CardStatus, CardTarget, CardTypeInfo } from '../domain/tasks/cards';
 import type { ReviewAnswer } from '../domain/review/pr-review';
 import type { AzureDiscovery, AzureRepository, FoundRepository } from '../domain/connections/discovery';
@@ -925,6 +926,14 @@ export interface CalendarService {
  * aplicativo do Entra ID do calendário (a permissão Chat.Read). O login fica
  * guardado pelo serviço, ao lado dos outros segredos, e nunca chega ao motor.
  */
+/** Uma conversa em grupo do Teams: o nome (o tópico, ou os nomes de quem está nela) e quantas pessoas. */
+export interface TeamsGroupChat {
+  id: string;
+  name: string;
+  members: number;
+  lastMessageAt?: string;
+}
+
 export interface TeamsService {
   /** Entra: abre o login da Microsoft no navegador (mostrado por `step`), ou, com `deviceCode`, mostra um código. */
   signIn(input: { step: StepReporter; signal: AbortSignal; deviceCode?: boolean }): Promise<CalendarSignIn>;
@@ -934,6 +943,27 @@ export interface TeamsService {
    * mais antigas primeiro.
    */
   messagesSince(input: { since: string; signal?: AbortSignal }): Promise<TeamsMessage[]>;
+  /**
+   * As conversas em grupo da pessoa (sem chat de reunião), para escolher o
+   * grupo de homologação. As mais recentes primeiro.
+   */
+  groupChats?(input?: { signal?: AbortSignal }): Promise<TeamsGroupChat[]>;
+  /**
+   * Guarda um arquivo no OneDrive da pessoa (pasta "Maestro/Homologação") e
+   * cria um link que qualquer pessoa da empresa abre e edita. Pede a permissão
+   * Files.ReadWrite; sem ela, `ConnectError('teams-no-send')`.
+   */
+  shareFile?(input: { name: string; bytes: Uint8Array; signal?: AbortSignal }): Promise<{ itemId: string; name: string; url: string }>;
+  /**
+   * Manda uma mensagem (HTML) numa conversa, com um arquivo compartilhado
+   * junto quando há. Pede a permissão ChatMessage.Send; sem ela,
+   * `ConnectError('teams-no-send')`.
+   */
+  postToChat?(input: { chatId: string; html: string; file?: { id: string; url: string; name: string }; signal?: AbortSignal }): Promise<{ messageId: string }>;
+  /** As reações de uma mensagem, com o nome de quem reagiu quando o Teams diz. */
+  reactionsOf?(input: { chatId: string; messageId: string; signal?: AbortSignal }): Promise<PostReaction[]>;
+  /** A primeira aba de uma planilha do OneDrive da pessoa, como texto, e quem mudou por último. `null` quando ela sumiu. */
+  readSheet?(input: { itemId: string; signal?: AbortSignal }): Promise<{ rows: string[][]; modifiedAt?: string; modifiedBy?: string } | null>;
   /** Esquece o login. */
   signOut(): Promise<void>;
 }

@@ -1,5 +1,6 @@
 import type { Snapshot } from '../contracts/api';
 import { weekMinute } from '../domain/delivery/freeze';
+import type { HomologNote, HomologPost } from '../domain/delivery/homolog-group';
 import { readDayLog, readDayLogSettings } from '../domain/checkin/day-log';
 import type { DemoScript, DemoStep } from '../domain/delivery/demo-script';
 import type {
@@ -717,6 +718,7 @@ function task(entry: unknown): Task[] {
       origin: origin(entry['origin']),
       board: cardSync(entry['board']),
       consent: consent(entry['consent']),
+      homologPost: homologPost(entry['homologPost']),
       aiSpend: aiSpend(entry['aiSpend']),
       cardChange: cardChange(entry['cardChange']),
       autopilot: isRecord(known.autopilot) ? known.autopilot : undefined,
@@ -944,6 +946,49 @@ function consent(value: unknown): ReleaseConsent | undefined {
     evidence: value['evidence'],
     at: text(value['at'], new Date(0).toISOString()),
     commentId: typeof value['commentId'] === 'number' ? value['commentId'] : undefined,
+  });
+}
+
+const count = (raw: unknown): number | undefined => (typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 ? raw : undefined);
+const HOMOLOG_STATUSES = new Set(['posting', 'waiting', 'approved', 'rejected', 'failed']);
+const HOMOLOG_VERDICTS = new Set(['approved', 'rejected', 'note']);
+const HOMOLOG_SOURCES = new Set(['reply', 'reaction', 'sheet']);
+
+/** O post no grupo de homologação. Um "postando" que ficou no arquivo (o app fechou no meio) volta como "não foi postado". */
+function homologPost(value: unknown): HomologPost | undefined {
+  if (!isRecord(value) || typeof value['chatId'] !== 'string' || typeof value['code'] !== 'string' || !HOMOLOG_STATUSES.has(String(value['status']))) return undefined;
+  const file = value['file'];
+  const sheet = value['sheet'];
+  const status = value['status'] === 'posting' ? 'failed' : (value['status'] as HomologPost['status']);
+  return compact({
+    status,
+    chatId: value['chatId'],
+    chatName: text(value['chatName']),
+    code: value['code'],
+    messageId: optionalText(value['messageId']),
+    postedAt: optionalText(value['postedAt']),
+    file: isRecord(file) && typeof file['itemId'] === 'string' && typeof file['url'] === 'string' ? { itemId: file['itemId'], name: text(file['name']), url: file['url'] } : undefined,
+    decidedBy: optionalText(value['decidedBy']),
+    decidedAt: optionalText(value['decidedAt']),
+    notes: list(value['notes']).flatMap((note) =>
+      isRecord(note) && typeof note['id'] === 'string' && typeof note['text'] === 'string' && HOMOLOG_VERDICTS.has(String(note['verdict'])) && HOMOLOG_SOURCES.has(String(note['source']))
+        ? [{ id: note['id'], from: text(note['from']), text: note['text'], at: text(note['at'], new Date(0).toISOString()), verdict: note['verdict'] as HomologNote['verdict'], source: note['source'] as HomologNote['source'] }]
+        : [],
+    ),
+    sheet:
+      isRecord(sheet) && typeof sheet['total'] === 'number'
+        ? compact({
+            total: sheet['total'],
+            passed: count(sheet['passed']) ?? 0,
+            failed: count(sheet['failed']) ?? 0,
+            blocked: count(sheet['blocked']) ?? 0,
+            readAt: text(sheet['readAt'], new Date(0).toISOString()),
+            modifiedAt: optionalText(sheet['modifiedAt']),
+            modifiedBy: optionalText(sheet['modifiedBy']),
+          })
+        : undefined,
+    problem: status === 'failed' ? (optionalText(value['problem']) ?? 'O app fechou antes de terminar de postar.') : undefined,
+    sentToCard: list(value['sentToCard']).filter((id): id is string => typeof id === 'string'),
   });
 }
 

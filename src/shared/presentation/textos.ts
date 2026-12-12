@@ -48,6 +48,7 @@ import { releaseDetailTexts } from './textos-release-detail';
 import { focusModeTexts, followUpTexts } from './textos-follow-up';
 import { incidentTexts } from './textos-incidents';
 import { datadogTexts } from './textos-datadog';
+import { homologGroupTexts } from './textos-homolog-group';
 import { estimateTexts } from './textos-estimate';
 import { dependencyTexts } from './textos-dependencies';
 import { organizeTexts } from './textos-organize';
@@ -102,6 +103,7 @@ export const t = {
   /** Erro em produção vira card (`textos-incidents.ts`). */
   incidents: incidentTexts,
   datadog: datadogTexts,
+  homologGroup: homologGroupTexts,
   organize: organizeTexts,
   /** A estimativa pelo histórico (`textos-estimate.ts`). */
   estimate: estimateTexts,
@@ -1677,13 +1679,15 @@ export const t = {
         ['User.Read', 'saber quem entrou'],
         ['offline_access', 'manter o login'],
         ['Chat.Read', 'ler as suas conversas do Teams'],
+        ['ChatMessage.Send', 'postar no grupo de homologação'],
+        ['Files.ReadWrite', 'compartilhar o roteiro de teste (Excel) com o grupo'],
         ['Calendars.ReadBasic', 'ler o calendário'],
       ] as ReadonlyArray<readonly [string, string]>,
       personal:
         'Precisa ser uma conta de trabalho ou escola (Microsoft 365). Contas pessoais (outlook.com, hotmail) não leem conversas do Teams pelo Graph.',
       copy: 'Copiar o pedido para a TI',
       forIt:
-        'Podem cadastrar um aplicativo para o Maestro no Microsoft Entra ID? Plataforma "Mobile and desktop applications" com o redirect URI http://localhost, "Allow public client flows" ligado, sem client secret. Permissões delegadas do Microsoft Graph: User.Read, offline_access, Chat.Read e Calendars.ReadBasic, com consentimento de administrador se a política da empresa exigir. Preciso do Application (client) ID e do Directory (tenant) ID.',
+        'Podem cadastrar um aplicativo para o Maestro no Microsoft Entra ID? Plataforma "Mobile and desktop applications" com o redirect URI http://localhost, "Allow public client flows" ligado, sem client secret. Permissões delegadas do Microsoft Graph: User.Read, offline_access, Chat.Read, ChatMessage.Send, Files.ReadWrite e Calendars.ReadBasic, com consentimento de administrador se a política da empresa exigir. Preciso do Application (client) ID e do Directory (tenant) ID.',
     },
     step: {
       starting: 'Começando…',
@@ -1786,6 +1790,10 @@ export const t = {
         'O aplicativo não tem permissão para ler as conversas do Teams.',
         'Falta a permissão Chat.Read no aplicativo do Entra ID. A mensagem abaixo diz o que pedir.',
       ],
+      'teams-no-send': [
+        'O aplicativo não tem permissão para postar no grupo do Teams.',
+        'Faltam as permissões ChatMessage.Send e Files.ReadWrite no aplicativo do Entra ID. Depois de adicionar, conecte o Teams de novo.',
+      ],
       'm365-login-again': ['O login da Microsoft venceu.', 'Clique em Conectar de novo e entre outra vez.'],
       'm365-login-failed': [
         'O login da Microsoft não terminou.',
@@ -1833,6 +1841,8 @@ export const t = {
         `O login devolveu AADSTS7000218. No cadastro do aplicativo ${app}, em Authentication: adicionar a plataforma "Mobile and desktop applications" com o endereço http://localhost e ligar "Allow public client flows".`,
       'm365-no-calendar': (app: string) =>
         `O aplicativo ${app} (Maestro) entrou, mas sem permissão de calendário. Falta a permissão delegada do Microsoft Graph Calendars.ReadBasic (ou Calendars.Read), com consentimento de administrador.`,
+      'teams-no-send': (app: string) =>
+        `O aplicativo ${app} (Maestro) entrou, mas não pode postar no Teams. Faltam as permissões delegadas do Microsoft Graph ChatMessage.Send (mandar mensagem no grupo de homologação) e Files.ReadWrite (guardar o roteiro de teste no OneDrive e compartilhar com o grupo), com consentimento de administrador se a política da empresa exigir.`,
       'teams-no-chat': (app: string) =>
         `O aplicativo ${app} (Maestro) entrou, mas sem permissão para ler as conversas do Teams. Falta a permissão delegada do Microsoft Graph Chat.Read, com consentimento de administrador se a política da empresa exigir.`,
     } satisfies Partial<Record<ConnectionProblemKind, (app: string) => string>>,

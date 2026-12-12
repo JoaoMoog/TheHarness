@@ -64,6 +64,8 @@ export type ConnectionProblemKind =
   | 'm365-no-calendar'
   /** Teams: o aplicativo não tem permissão para ler as conversas (Chat.Read). */
   | 'teams-no-chat'
+  /** Teams: o aplicativo não tem permissão para escrever no grupo (ChatMessage.Send) ou guardar a planilha (Files.ReadWrite). */
+  | 'teams-no-send'
   /** O login expirou ou foi revogado: é preciso entrar de novo. */
   | 'm365-login-again'
   /** O login não terminou (fechado, recusado, demorou demais). */

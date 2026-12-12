@@ -30,6 +30,8 @@ export interface TeamsMessage {
   text: string;
   /** Quando foi escrita (ISO). */
   at: string;
+  /** A mensagem que ela cita (Responder, no Teams), quando cita uma. */
+  replyTo?: string;
 }
 
 /** Algumas mensagens seguidas da mesma pessoa, na mesma conversa: um pedido só. */

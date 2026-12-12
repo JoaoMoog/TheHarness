@@ -1,7 +1,10 @@
 import type { TeamsMessage } from '@shared/domain/tasks/teams';
 import { ConnectError } from '@shared/application/ports';
 import type { TeamsService } from '@shared/application/ports';
+import type { PostReaction } from '@shared/domain/delivery/homolog-group';
+import type { TeamsGroupChat } from '@shared/application/ports';
 import { accountOf, claimsOf, createGraphLogin, grantedScopes } from './graph-login';
+import { readFirstSheet } from './xlsx-read';
 import type { GraphLoginOptions, TokenAnswer } from './graph-login';
 
 /**
@@ -41,6 +44,8 @@ interface GraphChatMessage {
   messageType?: string;
   from?: GraphFrom | null;
   body?: { contentType?: string; content?: string | null };
+  attachments?: Array<{ id?: string | null; contentType?: string | null }> | null;
+  reactions?: Array<{ reactionType?: string; createdDateTime?: string; user?: { user?: { id?: string; displayName?: string | null } | null } | null }> | null;
 }
 
 interface GraphChat {
@@ -48,6 +53,8 @@ interface GraphChat {
   topic?: string | null;
   chatType?: string;
   webUrl?: string | null;
+  lastUpdatedDateTime?: string;
+  members?: Array<{ userId?: string; displayName?: string | null }> | null;
   lastMessagePreview?: { createdDateTime?: string; from?: GraphFrom | null } | null;
 }
 
@@ -91,7 +98,9 @@ export function messageOf(entry: GraphChatMessage, chat: GraphChat, me: string |
   const from = (user.displayName ?? '').trim() || 'Alguém';
   const chatName = chat.topic?.trim() || (chat.chatType === 'oneOnOne' ? from : 'Conversa em grupo');
   const url = chat.webUrl && /^https:\/\/teams\.(microsoft|cloud\.microsoft)\.com\//.test(chat.webUrl) ? chat.webUrl : undefined;
-  return { id: entry.id, chatId: chat.id ?? '', chatName, ...(url ? { chatUrl: url } : {}), from, text, at: at.toISOString() };
+  // "Responder" no Teams cita a mensagem como um anexo do tipo messageReference, com o id dela.
+  const quoted = entry.attachments?.find((attachment) => attachment.contentType === 'messageReference' && attachment.id)?.id;
+  return { id: entry.id, chatId: chat.id ?? '', chatName, ...(url ? { chatUrl: url } : {}), from, text, at: at.toISOString(), ...(quoted ? { replyTo: quoted } : {}) };
 }
 
 export function createTeamsService(options: TeamsOptions): TeamsService {
@@ -151,6 +160,93 @@ export function createTeamsService(options: TeamsOptions): TeamsService {
         }
       }
       return found.sort((a, b) => a.at.localeCompare(b.at));
+    },
+
+    async groupChats({ signal } = {}) {
+      const me = await myId(signal);
+      const query = new URLSearchParams({ $filter: "chatType eq 'group'", $expand: 'members', $top: '50' });
+      let url: string | undefined = `${graph}/me/chats?${query.toString()}`;
+      const found: TeamsGroupChat[] = [];
+      for (let count = 0; url && count < MAX_CHAT_PAGES; count++) {
+        const page: Page<GraphChat> = await login.get(url, signal);
+        for (const chat of page.value ?? []) {
+          if (!chat.id || chat.chatType !== 'group') continue;
+          const others = (chat.members ?? []).filter((member) => member.userId !== me);
+          const names = others.map((member) => (member.displayName ?? '').trim()).filter(Boolean);
+          const name = chat.topic?.trim() || (names.length > 3 ? `${names.slice(0, 3).join(', ')} +${names.length - 3}` : names.join(', ')) || 'Conversa em grupo';
+          found.push({ id: chat.id, name, members: (chat.members ?? []).length, ...(chat.lastUpdatedDateTime ? { lastMessageAt: chat.lastUpdatedDateTime } : {}) });
+        }
+        const next = page['@odata.nextLink'];
+        url = next && next.startsWith(`${graph}/`) ? next : undefined;
+      }
+      return found.sort((a, b) => (b.lastMessageAt ?? '').localeCompare(a.lastMessageAt ?? ''));
+    },
+
+    async shareFile({ name, bytes, signal }) {
+      const safe = name.replace(/[\\/:*?"<>|#%]+/g, '-').slice(0, 120);
+      const path = `Maestro/Homologacao/${safe}`.split('/').map(encodeURIComponent).join('/');
+      const item = await login.upload<{ id?: string; name?: string; webUrl?: string }>(
+        `${graph}/me/drive/root:/${path}:/content?@microsoft.graph.conflictBehavior=replace`,
+        bytes,
+        signal,
+        'teams-no-send',
+      );
+      if (!item?.id) throw new ConnectError('unexpected', 'no drive item');
+      // Um link que qualquer pessoa da empresa abre e edita no Excel: quem testa marca o resultado ali mesmo.
+      let url = item.webUrl ?? '';
+      try {
+        const link = await login.send<{ link?: { webUrl?: string } }>('POST', `${graph}/me/drive/items/${encodeURIComponent(item.id)}/createLink`, { type: 'edit', scope: 'organization' }, signal, 'teams-no-send');
+        url = link?.link?.webUrl || url;
+      } catch (error) {
+        // A empresa pode não deixar link para a organização inteira: fica o endereço do arquivo, e o Teams compartilha com o grupo ao postar.
+        if (signal?.aborted) throw error;
+      }
+      if (!/^https:\/\//.test(url)) throw new ConnectError('unexpected', 'no share link');
+      return { itemId: item.id, name: item.name ?? safe, url };
+    },
+
+    async postToChat({ chatId, html, file, signal }) {
+      const body = {
+        body: { contentType: 'html', content: html },
+        ...(file ? { attachments: [{ id: file.id, contentType: 'reference', contentUrl: file.url, name: file.name }] } : {}),
+      };
+      const sent = await login.send<{ id?: string }>('POST', `${graph}/chats/${encodeURIComponent(chatId)}/messages`, body, signal, 'teams-no-send');
+      if (!sent?.id) throw new ConnectError('unexpected', 'no message id');
+      return { messageId: sent.id };
+    },
+
+    async reactionsOf({ chatId, messageId, signal }) {
+      const message: GraphChatMessage = await login.get(`${graph}/chats/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}`, signal);
+      const reactions = message.reactions ?? [];
+      if (reactions.length === 0) return [];
+      // O Teams nem sempre diz o nome de quem reagiu: os nomes vêm de quem está na conversa.
+      const names = new Map<string, string>();
+      if (reactions.some((reaction) => !reaction.user?.user?.displayName)) {
+        type Member = { userId?: string; displayName?: string | null };
+        const members = await login.get<Page<Member>>(`${graph}/chats/${encodeURIComponent(chatId)}/members`, signal).catch((): Page<Member> => ({}));
+        for (const member of members.value ?? []) if (member.userId && member.displayName) names.set(member.userId, member.displayName);
+      }
+      return reactions.flatMap((reaction): PostReaction[] => {
+        const user = reaction.user?.user;
+        if (!user?.id || !reaction.reactionType) return [];
+        const name = user.displayName?.trim() || names.get(user.id);
+        return [{ type: reaction.reactionType, userId: user.id, ...(name ? { name } : {}), at: reaction.createdDateTime ?? new Date().toISOString() }];
+      });
+    },
+
+    async readSheet({ itemId, signal }) {
+      const id = encodeURIComponent(itemId);
+      let info: { lastModifiedDateTime?: string; lastModifiedBy?: { user?: { displayName?: string } } };
+      try {
+        info = await login.get(`${graph}/me/drive/items/${id}?$select=id,lastModifiedDateTime,lastModifiedBy`, signal);
+      } catch (error) {
+        if (error instanceof ConnectError && error.kind === 'unexpected' && error.detail === '404') return null;
+        throw error;
+      }
+      const bytes = await login.bytes(`${graph}/me/drive/items/${id}/content`, signal);
+      if (!bytes) return null;
+      const by = info.lastModifiedBy?.user?.displayName?.trim();
+      return { rows: readFirstSheet(bytes), ...(info.lastModifiedDateTime ? { modifiedAt: info.lastModifiedDateTime } : {}), ...(by ? { modifiedBy: by } : {}) };
     },
 
     async signOut() {

@@ -39,3 +39,10 @@ export function sampleTeamsMessages(now: Date): TeamsMessage[] {
     },
   ];
 }
+
+/** As conversas em grupo do Teams de mentira, para escolher o grupo de homologação. */
+export const SAMPLE_GROUP_CHATS = [
+  { id: '19:homolog-pagamentos@thread.v2', name: 'Homologação - Pagamentos', members: 9, lastMessageAt: '2026-12-12T10:40:00Z' },
+  { id: '19:time@thread.v2', name: 'Time de Pagamentos', members: 6, lastMessageAt: '2026-12-12T09:12:00Z' },
+  { id: '19:comite@thread.v2', name: 'Comitê de crédito', members: 14, lastMessageAt: '2026-12-11T18:05:00Z' },
+];

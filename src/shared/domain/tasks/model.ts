@@ -2,6 +2,7 @@
 import type { EnvironmentId } from '../model';
 import type { FixProblem, FixWork, FlowRun, Prevalidation, Reproduction, TestPlan } from '../ai/model';
 import type { ReleaseConsent } from '../delivery/model';
+import type { HomologPost } from '../delivery/homolog-group';
 import type { TaskSpend } from './cost';
 
 /* ----------------------------------------------------------------- tarefas */
@@ -231,6 +232,8 @@ export interface Task {
   flowRun?: FlowRun;
   /** O de acordo para produção: do cliente (pelo Teams) ou uma autorização do dev, com a evidência. */
   consent?: ReleaseConsent;
+  /** O post no grupo de homologação do Teams, e o que quem testou respondeu (`domain/delivery/homolog-group`). */
+  homologPost?: HomologPost;
   /** O pedido de onde a tarefa veio, e como ela foi feita. Ausente nas tarefas anteriores à 0.5.0 e nos cards. */
   origin?: TaskOrigin;
   /** O que ainda precisa chegar ao card da tarefa no Azure, e o que já chegou. */
