@@ -25,6 +25,8 @@ import type { FreshnessActions } from '../tasks/freshness';
 import { PrevalidationError } from '../ports';
 import type { AiService, AssistInput, FixInput, Services } from '../ports';
 import { guideText } from '../../domain/ai/agent-guides';
+import { jobIdOf, parallelLimitOf, sameQueue, sortWaiting } from '../../domain/ai/parallel';
+import type { AgentJob, AgentJobKind, AgentQueue } from '../../domain/ai/parallel';
 
 /** As regras escritas pela pessoa na tela Agentes, quando há alguma. */
 const withInstructions = (instructions: string | undefined): { instructions?: string } => (instructions ? { instructions } : {});
@@ -36,8 +38,11 @@ const withInstructions = (instructions: string | undefined): { instructions?: st
  * nunca faz duas vezes a mesma coisa.
  *
  * Os trabalhos longos da IA (seguir um bug, ajustar uma revisão, resolver um
- * conflito) vão um de cada vez; os curtos (ler os recados do card, abrir um
- * pull request de volta para a dev) vão em toda conferida.
+ * conflito, escrever o roteiro) andam juntos até o limite escolhido na tela
+ * Agentes (`domain/ai/parallel`), cada um na sua cópia do repositório e nunca
+ * dois na mesma tarefa; o que passa do limite espera na fila. Os curtos (ler
+ * os recados do card, abrir um pull request de volta para a dev) vão em toda
+ * conferida.
  */
 
 export interface AutopilotHost {
@@ -56,6 +61,8 @@ export interface AutopilotHost {
   prEveryMs?: number;
   /** Quanto tempo um trabalho da IA que muda código pode levar. */
   timeoutMs?: number;
+  /** Quando um trabalho longo termina, a vaga é ocupada logo (sem esperar a próxima conferida). Ligado no app; os testes conferem uma a uma. */
+  refill?: boolean;
 }
 
 export type AutopilotActions = Pick<MaestroApi, 'cardMessageAction' | 'useBranchResolution' | 'sendReviewReplies'> & {
@@ -94,6 +101,11 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
   const prLookedAt = new Map<string, number>();
   /** O que já foi tentado nesta sessão e não deve ser tentado de novo a cada conferida. */
   const tried = new Set<string>();
+  /** Os trabalhos longos rodando agora, por `tipo:tarefa`. */
+  const running = new Map<string, AgentJob>();
+  /** Os que esperam vaga nesta conferida, e desde quando esperam (fica entre as conferidas). */
+  let waiting: AgentJob[] = [];
+  const waitingSince = new Map<string, string>();
 
   const now = (): Date => new Date(host.context().now);
   const modeOf = (id: AutoAgentId): AutoMode => autoModeOf(read().settings, id);
@@ -105,6 +117,48 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
     void work.finally(() => working.delete(work)).catch(() => undefined);
     return work;
   };
+
+  /* ------------------------------------------------ a fila dos agentes */
+
+  const limitOf = (): number => parallelLimitOf(read().settings);
+  const busyTask = (taskId: string): boolean => [...running.values()].some((job) => job.taskId === taskId);
+  const hasSlot = (): boolean => running.size < limitOf();
+
+  /** A fila como a tela mostra; só escreve quando mudou. */
+  function publishQueue(): void {
+    const queue: AgentQueue = { limit: limitOf(), running: [...running.values()], waiting: sortWaiting(waiting) };
+    const snapshot = read();
+    if (sameQueue(snapshot.agentQueue, queue)) return;
+    write({ ...snapshot, agentQueue: queue });
+  }
+
+  /** Sem vaga: o trabalho espera na fila (e diz desde quando). */
+  function wait(kind: AgentJobKind, taskId: string): void {
+    const id = jobIdOf(kind, taskId);
+    if (waiting.some((job) => job.id === id)) return;
+    const since = waitingSince.get(id) ?? host.context().now;
+    waitingSince.set(id, since);
+    waiting.push({ id, kind, taskId, since });
+  }
+
+  /** Ocupa uma vaga com um trabalho longo que já começou; ela se solta quando ele termina. */
+  function occupy(kind: AgentJobKind, taskId: string, work: Promise<unknown>, launched: Array<Promise<unknown>>): void {
+    const id = jobIdOf(kind, taskId);
+    running.set(id, { id, kind, taskId, since: host.context().now });
+    waitingSince.delete(id);
+    waiting = waiting.filter((job) => job.id !== id);
+    publishQueue();
+    const done = track(
+      work
+        .catch(() => undefined)
+        .finally(() => {
+          running.delete(id);
+          publishQueue();
+          if (host.refill && !disposed) void api.tick();
+        }),
+    );
+    launched.push(done);
+  }
 
   /** A IA, quando o sistema da tarefa deixa ela ler. */
   function aiFor(task: Task): AiService | undefined {
@@ -176,13 +230,17 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
 
   /* ------------------------------------------------------ o agente de bug */
 
-  async function bugStep(): Promise<boolean> {
+  async function bugStep(launched: Array<Promise<unknown>>): Promise<void> {
     const mode = modeOf('bug');
-    if (mode === 'desligado') return false;
+    if (mode === 'desligado') return;
     for (const task of read().tasks) {
       const step = nextBugStep(task, mode);
-      if (!step || prevalidationBlocker(read(), task.systemId)) continue;
-      if (!autopilotCanSpend(read(), now())) return false;
+      if (!step || prevalidationBlocker(read(), task.systemId) || busyTask(task.id)) continue;
+      if (!hasSlot()) {
+        wait('bug', task.id);
+        continue;
+      }
+      if (!autopilotCanSpend(read(), now())) return;
       let started: { done: Promise<void> };
       try {
         started = step === 'reproduce' ? host.agents.beginReproduction(task.id, { auto: true }) : host.agents.beginFix(task.id, { auto: true, draft: true, why: 'bug' });
@@ -195,17 +253,15 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
         ...current,
         autopilot: { ...current.autopilot, ...(step === 'reproduce' ? { reproducedAt: at } : { fixedAt: at }) },
       }));
-      await track(started.done);
-      return true;
+      occupy('bug', task.id, started.done, launched);
     }
-    return false;
   }
 
   /* ------------------------------------------- o roteiro em homologação */
 
-  async function testPlanStep(): Promise<boolean> {
+  async function testPlanStep(launched: Array<Promise<unknown>>): Promise<void> {
     const mode = modeOf('testPlan');
-    if (mode === 'desligado') return false;
+    if (mode === 'desligado') return;
     for (const task of read().tasks) {
       if (needsTestPlanAttached(task, mode) && !tried.has(`attach:${task.id}`)) {
         tried.add(`attach:${task.id}`);
@@ -217,8 +273,12 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
         }
         continue;
       }
-      if (!needsTestPlan(task, mode) || prevalidationBlocker(read(), task.systemId)) continue;
-      if (!autopilotCanSpend(read(), now())) return false;
+      if (!needsTestPlan(task, mode) || prevalidationBlocker(read(), task.systemId) || busyTask(task.id)) continue;
+      if (!hasSlot()) {
+        wait('testPlan', task.id);
+        continue;
+      }
+      if (!autopilotCanSpend(read(), now())) return;
       let started: { done: Promise<void> };
       try {
         started = host.agents.beginTestPlan(task.id, { auto: true });
@@ -226,12 +286,17 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
         continue;
       }
       history(task.id, t.autopilot.testPlan.history.auto, (current) => ({ ...current, autopilot: { ...current.autopilot, testPlanAt: host.context().now } }));
-      await track(started.done);
-      const plan = taskOf(task.id)?.testPlan;
-      if (plan?.status === 'done' && plan.cases?.length) did({ kind: 'test-plan', text: t.done.did.testPlan(plan.cases.length), taskId: task.id });
-      return true;
+      const taskId = task.id;
+      occupy(
+        'testPlan',
+        taskId,
+        started.done.then(() => {
+          const plan = taskOf(taskId)?.testPlan;
+          if (plan?.status === 'done' && plan.cases?.length) did({ kind: 'test-plan', text: t.done.did.testPlan(plan.cases.length), taskId });
+        }),
+        launched,
+      );
     }
-    return false;
   }
 
   /* ----------------------------------------------- levar para a dev */
@@ -546,19 +611,21 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
     return true;
   }
 
-  async function reviewStep(): Promise<boolean> {
-    if (modeOf('prReplies') === 'desligado' || !services.azure?.pullRequestThreads) return false;
+  async function reviewStep(launched: Array<Promise<unknown>>): Promise<void> {
+    if (modeOf('prReplies') === 'desligado' || !services.azure?.pullRequestThreads) return;
     const every = host.prEveryMs ?? PR_EVERY_MS;
     for (const task of read().tasks) {
-      if (disposed) return false;
-      if (task.prReplies?.status === 'running' || task.prReplies?.status === 'ready') continue;
+      if (disposed) return;
+      if (task.prReplies?.status === 'running' || task.prReplies?.status === 'ready' || busyTask(task.id)) continue;
       if (openPullRequests(task).length === 0) continue;
       if (Date.now() - (prLookedAt.get(task.id) ?? 0) < every) continue;
+      if (!hasSlot()) {
+        wait('review', task.id);
+        continue;
+      }
       prLookedAt.set(task.id, Date.now());
-      const worked = await answerReview(task).catch(() => false);
-      if (worked) return true;
+      occupy('review', task.id, answerReview(task), launched);
     }
-    return false;
   }
 
   /* ------------------------------------------------ branch em dia com a dev */
@@ -632,16 +699,23 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
     }
   }
 
-  async function branchStep(): Promise<boolean> {
+  async function branchStep(launched: Array<Promise<unknown>>): Promise<void> {
     const mode = modeOf('branchSync');
-    if (mode === 'desligado') return false;
+    if (mode === 'desligado') return;
     for (const task of read().tasks.filter((candidate) => candidate.stage === 'doing')) {
       for (const { repository, branch, base } of placesOf(task)) {
+        // Um agente já mexe nesta tarefa: a branch espera ele terminar.
+        if (busyTask(task.id)) break;
         const entry = taskOf(task.id)?.repositories.find((candidate) => candidate.repositoryId === repository.id);
         const freshness = entry?.freshness;
         if (!freshness || freshness.behind === 0) continue;
         const key = `${task.id}:${repository.id}:${freshness.checkedAt}`;
         if (tried.has(key)) continue;
+        const conflict = freshness.conflicts.length > 0 && !(entry.resolution && (entry.resolution.status === 'ready' || entry.resolution.status === 'running') && entry.resolution.base === base);
+        if (conflict && !hasSlot()) {
+          wait('branch', task.id);
+          break;
+        }
         tried.add(key);
         if (freshness.conflicts.length === 0) {
           // Sem conflito: junta só neste computador, e só sem arquivos mudados (o `updateBranch` confere).
@@ -658,12 +732,11 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
           if (entry.resolution.status === 'ready' && mode === 'fazer') await applyResolution(task.id, repository.id).catch(() => undefined);
           continue;
         }
-        if (!autopilotCanSpend(read(), now())) return false;
-        await resolveConflict(task, repository, branch, base);
-        return true;
+        if (!autopilotCanSpend(read(), now())) return;
+        occupy('branch', task.id, resolveConflict(task, repository, branch, base), launched);
+        break;
       }
     }
-    return false;
   }
 
   /* ------------------------------------------------------- onde parei */
@@ -716,24 +789,38 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
 
   /* ------------------------------------------------------------ a conferida */
 
-  async function tickOnce(): Promise<void> {
+  async function tickOnce(launched: Array<Promise<unknown>>): Promise<void> {
     if (disposed) return;
     await driftStep().catch(() => undefined);
     await cardStep().catch(() => undefined);
-    // Um trabalho longo da IA por conferida, na ordem do que mais segura o dev.
-    if (await reviewStep().catch(() => false)) return;
-    if (await branchStep().catch(() => false)) return;
-    if (await bugStep().catch(() => false)) return;
-    await testPlanStep().catch(() => false);
+    // Os trabalhos longos ocupam as vagas na ordem do que mais segura o dev; o resto espera na fila.
+    waiting = [];
+    await reviewStep(launched).catch(() => undefined);
+    await branchStep(launched).catch(() => undefined);
+    await bugStep(launched).catch(() => undefined);
+    await testPlanStep(launched).catch(() => undefined);
+    for (const id of waitingSince.keys()) if (!waiting.some((job) => job.id === id)) waitingSince.delete(id);
+    publishQueue();
   }
 
-  return {
+  const api: AutopilotActions = {
+    /**
+     * Uma conferida: ocupa as vagas livres. A promessa termina quando os
+     * trabalhos que esta conferida começou terminam; outra conferida pode
+     * começar antes disso (para ocupar uma vaga que se soltou).
+     */
     tick() {
       if (ticking) return ticking;
-      ticking = tickOnce().finally(() => {
-        ticking = null;
-      });
-      return ticking;
+      const launched: Array<Promise<unknown>> = [];
+      const phase = tickOnce(launched);
+      const whole = phase.then(() => Promise.allSettled(launched)).then(() => undefined);
+      ticking = whole;
+      void phase
+        .catch(() => undefined)
+        .finally(() => {
+          if (ticking === whole) ticking = null;
+        });
+      return whole;
     },
     leftTask: (taskId) => track(leftTask(taskId).catch(() => undefined)),
     commitBeforeSend,
@@ -785,4 +872,5 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
       disposed = true;
     },
   };
+  return api;
 }

@@ -132,6 +132,8 @@ export interface Settings {
   mutedAlerts?: AlertGroup[];
   /** A última lista de modelos que cada provedor devolveu para a conta da pessoa. */
   modelCatalogs?: Partial<Record<'copilot' | 'bedrock', AiModelCatalog>>;
+  /** Quantos agentes automáticos trabalham ao mesmo tempo (`domain/ai/parallel`). Ausente: 3. */
+  parallelAgents?: number;
 }
 
 /** O congelamento de produção, nos dias de Brasília. */

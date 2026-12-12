@@ -476,7 +476,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   // "Meu dia": as horas no card e a passagem de bastão.
   const myDay = myDayActions({ read: () => snapshot, write: update, context, services });
   // Os agentes automáticos: o que o app faz sozinho, no modo que a pessoa escolheu na tela Agentes.
-  const autopilot = autopilotActions({ read: () => snapshot, write: update, context, services, agents, drift, freshness, sendToCards });
+  const autopilot = autopilotActions({ read: () => snapshot, write: update, context, services, agents, drift, freshness, sendToCards, refill: true });
   // A Conversa: as perguntas do dia, as respostas entendidas, cada mudança com "Desfazer".
   const conversation = conversationActions({
     read: () => snapshot,

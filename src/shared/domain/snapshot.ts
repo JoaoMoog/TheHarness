@@ -38,6 +38,7 @@ import type { TeamActivity } from './delivery/team';
 import type { HomologNotice } from './delivery/homolog-notice';
 import type { Alert } from './control/alerts';
 import type { DoneEntry } from './control/done';
+import type { AgentQueue } from './ai/parallel';
 import type { DemoScript } from './delivery/demo-script';
 
 /** Tudo o que as telas leem, como um retrato coerente. */
@@ -111,6 +112,8 @@ export interface Snapshot {
   dependencies?: DependencyReport[];
   /** Os serviços no Datadog: o estado dos monitores e os erros nos logs (`domain/delivery/datadog`). Só na memória. */
   datadog?: DatadogReading;
+  /** A fila dos agentes automáticos: quem está trabalhando e quem espera vaga (`domain/ai/parallel`). Só na memória. */
+  agentQueue?: AgentQueue;
   /** O último roteiro da demo da sprint (`domain/delivery/demo-script`). */
   demoScript?: DemoScript;
   /** A Conversa aberta agora, ou a última, para o resumo. Fica só na memória: nunca no arquivo de dados. */

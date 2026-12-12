@@ -53,6 +53,7 @@ import { estimateTexts } from './textos-estimate';
 import { dependencyTexts } from './textos-dependencies';
 import { organizeTexts } from './textos-organize';
 import { peopleTexts } from './textos-people';
+import { parallelTexts } from './textos-parallel';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -111,6 +112,8 @@ export const t = {
   dependencies: dependencyTexts,
   /** Avisar quem pediu, o roteiro da demo, a wiki viva e as perguntas ao histórico. */
   people: peopleTexts,
+  /** Vários agentes ao mesmo tempo, ambiente por PR, fatiar card, plano da semana e primeiro dia (`textos-parallel.ts`). */
+  parallel: parallelTexts,
   appName: 'Maestro',
 
   common: {

@@ -10,6 +10,7 @@ import { taskRoute } from '@shared/contracts/routes';
 import { Button, Panel, PanelHeader, Pill, ScreenHeader } from '@/components/kit';
 import { isCustomGuide, rulesOf, agentGuideOf } from '@shared/domain/ai/agent-guides';
 import { LiveAgentsPanel } from '@/components/agent-live';
+import { AgentQueuePanel } from '@/components/agent-queue';
 import { FlowsPanel } from '@/components/flow-editor';
 import { AgentModelLine, ModelsPanel } from '@/components/agent-model';
 import { useApp } from '@/lib/app';
@@ -168,7 +169,7 @@ function AgentTabs(): ReactNode {
   const { snapshot } = useApp();
   const [tab, setTab] = useRemembered('agentes-aba', AGENTS_TABS);
   const o = t.organize.agents;
-  const working = snapshot.tasks.filter((task) => task.flowRun?.status === 'running' || task.flowRun?.status === 'waiting').length;
+  const working = snapshot.tasks.filter((task) => task.flowRun?.status === 'running' || task.flowRun?.status === 'waiting').length + (snapshot.agentQueue?.running.length ?? 0);
   return (
     <ScreenTabs
       label={o.label}
@@ -183,6 +184,7 @@ function AgentTabs(): ReactNode {
       ]}
     >
       <ScreenTabPanel value="now">
+        <AgentQueuePanel />
         <LiveAgentsPanel />
         <Activity />
       </ScreenTabPanel>

@@ -1,3 +1,4 @@
+import { readParallelAgents } from '../domain/ai/parallel';
 import type { Snapshot } from '../contracts/api';
 import { weekMinute } from '../domain/delivery/freeze';
 import type { HomologNote, HomologPost } from '../domain/delivery/homolog-group';
@@ -1025,7 +1026,8 @@ function settings(value: unknown): Settings {
 }
 
 /** O jeito de cada agente, os fluxos e o "Fazer agora" que pergunta: só quando a pessoa mudou algo. */
-function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, 'agentGuides' | 'agentFlows' | 'askFlowOnFocus' | 'agentModels' | 'modelCatalogs' | 'dayLog' | 'mutedAlerts'> {
+function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, 'agentGuides' | 'agentFlows' | 'askFlowOnFocus' | 'agentModels' | 'modelCatalogs' | 'dayLog' | 'mutedAlerts' | 'parallelAgents'> {
+  const parallel = readParallelAgents(value['parallelAgents']);
   const dayLog = readDayLogSettings(value['dayLog']);
   const muted = mutedAlerts(value['mutedAlerts']);
   const guides = readAgentGuides(value['agentGuides']);
@@ -1040,6 +1042,7 @@ function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, '
     ...(value['askFlowOnFocus'] === false ? { askFlowOnFocus: false } : {}),
     ...(dayLog ? { dayLog } : {}),
     ...(muted ? { mutedAlerts: muted } : {}),
+    ...(parallel !== undefined ? { parallelAgents: parallel } : {}),
   };
 }
 
