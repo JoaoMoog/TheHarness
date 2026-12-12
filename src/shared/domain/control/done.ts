@@ -38,7 +38,9 @@ export type DoneKind =
   /** Uma mensagem do Teams virou pedido. */
   | 'request-made'
   /** O roteiro de teste foi escrito sozinho. */
-  | 'test-plan';
+  | 'test-plan'
+  /** Um agente consultou um banco de dados (só leitura). Não tem o que desfazer: nada mudou lá. */
+  | 'db-query';
 
 /** Como desfazer o que foi feito. Ausente: não tem volta pelo app (o link leva até lá). */
 export type DoneUndo =
@@ -79,9 +81,9 @@ export interface DoneContext {
 /** Quantos registros ficam guardados: os mais novos. */
 export const DONE_KEEP = 500;
 
-/** Os grupos da tela, para filtrar: o que mexeu no código, nos cards, nas pipelines, nas tarefas. */
-export type DoneArea = 'code' | 'cards' | 'pipelines' | 'tasks';
-export const DONE_AREAS: readonly DoneArea[] = ['code', 'cards', 'pipelines', 'tasks'];
+/** Os grupos da tela, para filtrar: o que mexeu no código, nos cards, nas pipelines, nas tarefas; e o que foi lido nos bancos. */
+export type DoneArea = 'code' | 'cards' | 'pipelines' | 'tasks' | 'data';
+export const DONE_AREAS: readonly DoneArea[] = ['code', 'cards', 'pipelines', 'tasks', 'data'];
 
 export const AREA_OF: Record<DoneKind, DoneArea> = {
   'fix-pr': 'code',
@@ -97,6 +99,7 @@ export const AREA_OF: Record<DoneKind, DoneArea> = {
   'task-made': 'tasks',
   'request-made': 'tasks',
   'test-plan': 'tasks',
+  'db-query': 'data',
 };
 
 /** Guarda o que foi feito, o mais novo primeiro. */

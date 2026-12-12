@@ -98,6 +98,8 @@ import { readReviewLessons } from '../domain/review/lessons';
 import type { ReviewLesson } from '../domain/review/lessons';
 import { readBugOrigins } from '../domain/tasks/bug-origin';
 import { readAgentFlows } from '../domain/ai/flows';
+import { DATABASE_ENVIRONMENTS, DATABASE_FLAVORS, MAX_ROWS_DEFAULT, MAX_ROWS_LIMIT, QUERY_LOG_KEEP, TIMEOUT_DEFAULT, TIMEOUT_LIMIT, databasePasswordName, defaultPort } from '../domain/databases/model';
+import type { DatabaseConnection, DatabaseQueryLog } from '../domain/databases/model';
 
 /**
  * O que o app guarda de um dia para o outro: só o que a pessoa fez. Todo o
@@ -185,6 +187,10 @@ export interface PersistedState {
   weekPlan?: WeekPlan;
   /** O último guia do primeiro dia de quem chega. */
   firstDay?: FirstDayGuide;
+  /** Os bancos de dados cadastrados (sem senha: ela fica no cofre). */
+  databases?: DatabaseConnection[];
+  /** As consultas feitas aos bancos: o SQL e quantas linhas, nunca os dados. */
+  databaseLog?: DatabaseQueryLog[];
   /** A tarefa de que a pessoa se afastou. */
   /**
    * Chaves que uma versão mais nova do app escreveu e que esta não conhece. Elas
@@ -1234,6 +1240,8 @@ const KNOWN_KEYS = new Set([
   'awsCost',
   'weekPlan',
   'firstDay',
+  'databases',
+  'databaseLog',
   // Da 0.7.0 à 0.8.0 ficava guardada uma tarefa que a pessoa pausou; não existe mais pausa: ela é lida e deixada de fora.
   'paused',
 ]);
@@ -1301,6 +1309,8 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     ...present('awsCost', awsCostReading(raw['awsCost'])),
     ...present('weekPlan', readWeekPlan(raw['weekPlan'])),
     ...present('firstDay', readFirstDay(raw['firstDay'])),
+    ...present('databases', nonEmpty(list(raw['databases']).flatMap(databaseKept))),
+    ...present('databaseLog', nonEmpty(list(raw['databaseLog']).flatMap(databaseLogEntry).slice(0, QUERY_LOG_KEEP))),
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
 }
@@ -1504,6 +1514,9 @@ export function toSnapshot(
     ...present('awsCost', state.awsCost),
     ...present('weekPlan', state.weekPlan),
     ...present('firstDay', state.firstDay),
+    // Se a senha de cada banco está no cofre: só o nome é sabido, nunca o valor.
+    ...present('databases', state.databases?.map((each) => ({ ...each, passwordKept: secrets.has(databasePasswordName(each.id)) }))),
+    ...present('databaseLog', state.databaseLog),
   };
 }
 
@@ -1518,7 +1531,8 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
   }
   return {
     version: STATE_VERSION,
-    tasks: snapshot.tasks,
+    // A análise no banco fica só na memória: o que ela achou pode trazer dados do banco.
+    tasks: snapshot.tasks.some((task) => task.dataAnalysis) ? snapshot.tasks.map(({ dataAnalysis: _memoryOnly, ...task }) => task) : snapshot.tasks,
     inbox: snapshot.inbox,
     pending: snapshot.pending,
     systems: snapshot.systems,
@@ -1569,7 +1583,61 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     ...present('awsCost', snapshot.awsCost),
     ...present('weekPlan', snapshot.weekPlan),
     ...present('firstDay', snapshot.firstDay),
+    // A senha não está no retrato; "guardada" é refeito ao abrir, pelo que o cofre tem.
+    ...present('databases', nonEmpty(snapshot.databases ?? [])),
+    ...present('databaseLog', nonEmpty((snapshot.databaseLog ?? []).slice(0, QUERY_LOG_KEEP))),
   };
+}
+
+/** Um banco como foi gravado; o que não serve (um tipo que esta versão não conhece) fica de fora. */
+function databaseKept(value: unknown): DatabaseConnection[] {
+  if (!isRecord(value) || typeof value['id'] !== 'string' || typeof value['host'] !== 'string' || typeof value['name'] !== 'string') return [];
+  const flavor = DATABASE_FLAVORS.find((each) => each === value['flavor']);
+  if (!flavor) return [];
+  const known = value as unknown as DatabaseConnection;
+  const environment = DATABASE_ENVIRONMENTS.find((each) => each === value['environment']) ?? 'dev';
+  const checked = isRecord(known.checked) && typeof known.checked.at === 'string' && typeof known.checked.ok === 'boolean' ? known.checked : undefined;
+  return [
+    compact<DatabaseConnection>({
+      id: value['id'],
+      name: value['name'],
+      flavor,
+      host: value['host'],
+      port: number(value['port']) ?? defaultPort(flavor),
+      database: text(value['database']),
+      user: text(value['user']),
+      auth: value['auth'] === 'aws-iam' ? 'aws-iam' : 'password',
+      ssl: value['ssl'] === 'require' || value['ssl'] === 'verify' ? value['ssl'] : 'off',
+      environment,
+      agents: value['agents'] === true,
+      productionOkAt: environment === 'prod' ? optionalText(value['productionOkAt']) : undefined,
+      passwordKept: false,
+      maxRows: Math.min(MAX_ROWS_LIMIT, Math.max(1, number(value['maxRows']) ?? MAX_ROWS_DEFAULT)),
+      timeoutSeconds: Math.min(TIMEOUT_LIMIT, Math.max(1, number(value['timeoutSeconds']) ?? TIMEOUT_DEFAULT)),
+      from: value['from'] === 'dbeaver' ? 'dbeaver' : undefined,
+      checked,
+    }),
+  ];
+}
+
+function databaseLogEntry(value: unknown): DatabaseQueryLog[] {
+  if (!isRecord(value) || typeof value['id'] !== 'string' || typeof value['at'] !== 'string' || typeof value['databaseId'] !== 'string' || typeof value['sql'] !== 'string') return [];
+  return [
+    compact<DatabaseQueryLog>({
+      id: value['id'],
+      at: value['at'],
+      databaseId: value['databaseId'],
+      databaseName: text(value['databaseName'], value['databaseId']),
+      environment: DATABASE_ENVIRONMENTS.find((each) => each === value['environment']) ?? 'dev',
+      by: value['by'] === 'you' ? 'you' : 'agent',
+      why: optionalText(value['why']),
+      taskId: optionalText(value['taskId']),
+      sql: value['sql'],
+      rows: number(value['rows']),
+      ms: number(value['ms']),
+      problem: optionalText(value['problem']),
+    }),
+  ];
 }
 
 const INCIDENT_STATES = new Set(['new', 'working', 'started', 'ignored', 'failed']);

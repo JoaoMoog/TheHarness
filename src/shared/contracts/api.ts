@@ -25,6 +25,11 @@ import type {
   TaskStage,
   ReviewVote,
   ReviewVoteResult,
+  DatabaseColumn,
+  DatabaseDraft,
+  DatabaseTable,
+  DbeaverScan,
+  QueryResult,
 } from '../domain/model';
 import type { Snapshot } from '../domain/snapshot';
 import type { DemoRequest, DemoScript } from '../domain/delivery/demo-script';
@@ -634,6 +639,29 @@ export interface MaestroApi {
 
   /** Lê agora os serviços no Datadog (monitores e erros nos logs), em vez de esperar a próxima leitura. Só lê. */
   refreshDatadog(): Promise<void>;
+
+  /* Bancos de dados (só leitura). */
+
+  /** Guarda um banco novo ou as mudanças num que já existe; devolve o id. A senha vai à parte, pelo cofre (setSecret). */
+  saveDatabase(draft: DatabaseDraft): Promise<string>;
+  /** Tira o banco (e a senha dele do cofre). */
+  removeDatabase(id: string): Promise<void>;
+  /** "Testar": entra, lê a versão, quantas tabelas e se o usuário pode escrever. O resultado fica no banco. */
+  testDatabase(id: string): Promise<void>;
+  /** As conexões do DBeaver deste computador (sem senhas). */
+  findDbeaverConnections(): Promise<DbeaverScan>;
+  /** Traz as conexões escolhidas do DBeaver; as senhas vão direto ao cofre. Os agentes começam sem acesso. */
+  importDbeaverConnections(picked: Array<{ dbeaverId: string; project: string }>): Promise<{ added: number; withPassword: number }>;
+  /** "Experimentar uma consulta": roda um SQL só de leitura, com os limites do banco. Fica no registro. */
+  runDatabaseQuery(id: string, sql: string): Promise<QueryResult>;
+  /** As tabelas que o usuário do banco vê; `filter` procura no nome. */
+  databaseTables(id: string, filter?: string): Promise<DatabaseTable[]>;
+  /** As colunas de uma tabela. */
+  databaseColumns(id: string, table: string): Promise<DatabaseColumn[]>;
+  /** "Analisar com o banco": o analista de dados responde a pergunta consultando os bancos escolhidos, só lendo. */
+  analyzeWithDatabase(taskId: string, ask: { question: string; databaseIds: string[] }): Promise<void>;
+  /** Para a análise em andamento. */
+  stopDataAnalysis(taskId: string): Promise<void>;
 
   /* Erro em produção vira card. */
 

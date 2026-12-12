@@ -26,6 +26,10 @@ import { createDependencyService } from './deps/dependencies';
 import { createAwsConsoleLogin } from './aws/console-login';
 import { createCopilotService } from './ai/copilot';
 import { createDatadogService } from './datadog/datadog';
+import { createDatabaseService } from './databases/databases';
+import { databaseTools } from './databases/agent-tools';
+import { credentialsOf } from './aws/cloudwatch';
+import type { ExternalContext } from './ai/external-tools';
 import type { CopilotService, GithubLogin } from './ai/copilot';
 import { createHttp } from './http';
 import { openInEditor } from './git/editor';
@@ -243,14 +247,50 @@ export function createServices(secrets: Secrets | null): Services {
     // Nos testes, um Datadog de mentira neste computador.
     ...(isTest && process.env['HARNESS_DATADOG_URL'] ? { urls: { api: process.env['HARNESS_DATADOG_URL'], mcp: `${process.env['HARNESS_DATADOG_URL']}/v1/mcp` } } : {}),
   });
-  /** As ferramentas de leitura do Datadog, para os agentes que investigam um erro: só com o Datadog conectado. */
-  const externalTools = async () => {
+  // Os bancos de dados, só lidos: a senha de cada um vem do cofre aqui mesmo; o login pelo IAM, da entrada na AWS do app.
+  const databases = createDatabaseService({
+    secret: (name) => secrets?.get(name),
+    keepSecret: async (name, value) => {
+      if (!secrets) throw new Error('Secrets cannot be kept on this computer.');
+      await secrets.set(name, value);
+      data().setSecretPresence(name, secrets.names().includes(name));
+    },
+    awsCredentials: () => credentialsOf({ region: variable('AWS_REGION') ?? 'us-east-1', ...awsSigning() }),
+    awsRegion: () => variable('AWS_REGION'),
+    note: (what, detail) => note(what, detail),
+    // Nos testes, um DBeaver de mentira numa pasta do teste.
+    ...(isTest && process.env['HARNESS_DBEAVER_DIR'] ? { dbeaverWorkspaces: [process.env['HARNESS_DBEAVER_DIR']] } : {}),
+  });
+
+  /**
+   * As ferramentas de fora do código, para os agentes que investigam: as de
+   * leitura do Datadog (só com ele conectado) e as dos bancos liberados para os
+   * agentes. Cada consulta ao banco fica no registro, com a tarefa.
+   */
+  const externalTools = async (context: ExternalContext = {}) => {
+    const tools = [];
     try {
-      const on = data().getSnapshot().connections.some((each) => each.id === 'datadog' && each.status === 'connected');
-      return on ? await datadog.agentTools() : [];
+      const snapshot = data().getSnapshot();
+      const on = snapshot.connections.some((each) => each.id === 'datadog' && each.status === 'connected');
+      // Uma análise escolhe só bancos: o Datadog fica de fora dela.
+      if (on && !context.databases) tools.push(...(await datadog.agentTools()));
     } catch {
-      return [];
+      // Sem o Datadog, segue com o resto.
     }
+    try {
+      tools.push(
+        ...databaseTools({
+          service: databases,
+          databases: () => data().getSnapshot().databases ?? [],
+          record: (entry) => data().recordDatabaseQuery(entry),
+          ...(context.taskId ? { taskId: context.taskId } : {}),
+          ...(context.databases ? { only: context.databases } : {}),
+        }),
+      );
+    } catch {
+      // Sem os bancos, segue com o resto.
+    }
+    return tools;
   };
 
   /** Como entrar no GitHub (Conexões › GitHub Copilot): github.com, o GitHub da empresa (ghe.com) ou a conta EMU pelo login da Microsoft. */
@@ -350,6 +390,7 @@ export function createServices(secrets: Secrets | null): Services {
     }),
     azure,
     datadog,
+    databases,
     // As bibliotecas de cada clone: a versão mais nova (npm, NuGet, PyPI, Go) e as falhas conhecidas (OSV). Só nomes e versões saem do computador.
     dependencies: createDependencyService({ fetch: fetchHere as typeof fetch, note: (what, detail) => note(what, detail) }),
     repos: createReposService({

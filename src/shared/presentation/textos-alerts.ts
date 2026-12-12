@@ -73,7 +73,7 @@ export const doneTexts = {
   hint: 'Tudo o que os agentes e as automações fizeram sozinhos. Onde dá, "Desfazer" volta como estava.',
   search: 'Buscar no que foi feito',
   areaLabel: 'Mostrar o que mexeu em',
-  area: { all: 'Tudo', code: 'Código e PRs', cards: 'Cards', pipelines: 'Pipelines', tasks: 'Tarefas e pedidos' } satisfies Record<DoneArea | 'all', string>,
+  area: { all: 'Tudo', code: 'Código e PRs', cards: 'Cards', pipelines: 'Pipelines', tasks: 'Tarefas e pedidos', data: 'Bancos de dados' } satisfies Record<DoneArea | 'all', string>,
   onlyUndoable: 'Só o que dá para desfazer',
   empty: 'Os agentes ainda não fizeram nada sozinho. Quando fizerem, cada passo aparece aqui.',
   noMatch: 'Nada com esse filtro.',
@@ -115,6 +115,7 @@ export const doneTexts = {
     'task-made': 'Organizador',
     'request-made': 'Agente do Teams',
     'test-plan': 'Especialista em teste',
+    'db-query': 'Consulta ao banco',
   } satisfies Record<DoneKind, string>,
   did: {
     fixPr: (id: number, repository: string, draft: boolean) => `Abriu o PR ${draft ? 'rascunho ' : ''}#${id} em ${repository} com a correção`,

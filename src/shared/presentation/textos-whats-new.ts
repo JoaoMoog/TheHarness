@@ -18,6 +18,24 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.26.0',
+    items: [
+      {
+        title: 'Bancos de dados',
+        text: 'Em Ajustes › Conexões dá para cadastrar bancos MySQL, MariaDB, Aurora e PostgreSQL, ou trazer as conexões do DBeaver com a senha direto para o cofre. Cada banco diz o ambiente, e produção pede um ok antes de chegar aos agentes.',
+        go: { label: 'Abrir as Conexões', to: { screen: 'connections' } },
+      },
+      {
+        title: 'Agentes consultam o banco, só lendo',
+        text: 'Os agentes podem consultar os bancos liberados. O Maestro confere o SQL e abre uma transação só de leitura, com limite de linhas e de tempo. Cada consulta fica em "Consultas feitas" e em "O que o Maestro fez".',
+      },
+      {
+        title: 'Analisar com o banco',
+        text: 'Na aba Agentes da tarefa, o analista de dados responde a pergunta do card consultando os bancos que você escolher, e mostra as consultas que usou.',
+      },
+    ],
+  },
+  {
     version: '0.25.0',
     items: [
       {

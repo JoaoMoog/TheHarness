@@ -32,6 +32,8 @@ import { SAMPLE_DATADOG_ERRORS, SAMPLE_DATADOG_ERRORS_BEFORE, pretendDependencie
 import type { AgentPoolState, ConnectionWatchReading } from '../../domain/connections/watch';
 import type { AppUpdateState } from '../../domain/app/update';
 import type { UpdaterService } from '../../application/ports';
+import { pretendAnalysis, pretendDatabaseService } from './databases';
+import { t } from '../../presentation/textos';
 
 /**
  * O Azure DevOps, os repositórios do computador e a IA, de mentira. Eles se
@@ -1401,6 +1403,15 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           model: input.model,
         };
       },
+      async analyzeData(input, progress, signal) {
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        const first = input.databases[0]?.name ?? 'o banco';
+        for (const step of [t.databases.agent.progress(first), 'Lendo as colunas de boletos…', t.databases.agent.progress(first)]) {
+          progress(step);
+          await abortable(delay * 0.5, signal);
+        }
+        return { ...pretendAnalysis(first), credits: 2.4, model: input.model === 'auto' ? 'claude-sonnet-5-5' : input.model };
+      },
       async fix(input, progress, signal) {
         if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
         for (const repository of input.repositories) {
@@ -1551,6 +1562,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       },
       async signOut() {},
     },
+    databases: pretendDatabaseService(delay),
   };
   return { ...made, bedrock: pretendBedrock(made.ai!, delay, options.fail?.bedrock, options.awsWay), ...(options.newerVersion !== undefined ? { updater: pretendUpdater(options.newerVersion, delay) } : {}) };
 }
@@ -1615,6 +1627,7 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
   const reproduce = copilot.reproduce!.bind(copilot);
   const fix = copilot.fix!.bind(copilot);
   const testPlan = copilot.writeTestPlan!.bind(copilot);
+  const analyzeData = copilot.analyzeData!.bind(copilot);
   const reviewChanges = copilot.reviewChanges!.bind(copilot);
   const study = copilot.studyRepository!.bind(copilot);
   return {
@@ -1694,6 +1707,10 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
     async writeTestPlan(input, progress, signal) {
       failing();
       return testPlan(input, progress, signal);
+    },
+    async analyzeData(input, progress, signal) {
+      failing();
+      return analyzeData(input, progress, signal);
     },
     async studyRepository(input, progress, signal) {
       failing();

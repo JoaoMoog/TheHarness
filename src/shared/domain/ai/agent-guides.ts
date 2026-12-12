@@ -12,7 +12,7 @@ import type { AgentGuide, AgentGuides, AgentId } from './model';
  */
 
 /** Os agentes que têm um pedido à IA, e por isso um texto para editar. */
-export const GUIDED_AGENTS: readonly AgentId[] = ['organizer', 'prevalidator', 'reproducer', 'fixer', 'code-reviewer', 'tester', 'release-reviewer', 'pipeline-explainer', 'writer'];
+export const GUIDED_AGENTS: readonly AgentId[] = ['organizer', 'prevalidator', 'reproducer', 'fixer', 'code-reviewer', 'tester', 'analyst', 'release-reviewer', 'pipeline-explainer', 'writer'];
 
 /** O tamanho máximo de cada texto: o bastante para uma página de regras. */
 export const GUIDE_MAX = 4000;
@@ -58,6 +58,10 @@ export const DEFAULT_AGENT_GUIDES: Readonly<Record<AgentId, AgentGuide>> = {
   tester: {
     does: 'Escreva os casos para uma pessoa que não é técnica, com os nomes que aparecem na tela.',
     avoid: 'Não use nomes de classes, arquivos, tabelas ou endpoints no roteiro.',
+  },
+  analyst: {
+    does: ['Veja as tabelas e colunas antes de consultar; prefira contagens e agrupamentos com filtro de data.', 'Mostre as consultas que sustentam a resposta, para conferir no DBeaver.'].join('\n'),
+    avoid: ['Não traga dados pessoais (CPF, e-mail, telefone) para a resposta: diga quantos e quais IDs.', 'Não consulte produção se homologação responde a pergunta.'].join('\n'),
   },
   'release-reviewer': {
     does: 'Separe só os commits das tarefas aprovadas e diga o que ficou de fora.',

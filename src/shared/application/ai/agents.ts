@@ -118,6 +118,7 @@ export function agentActions(host: AgentsHost): AgentActions {
           }
         : undefined;
     return {
+      taskId: task.id,
       task: { title: task.title, summary: task.summary, acceptance: task.acceptance, requestedBy: task.requestedBy, followUps },
       systemName: system.name,
       notes: [...summary, ...matching].map((note) => ({ id: note.id, text: note.text, label: noteLabel(note), ...(inSummary.has(note.id) ? { summary: true } : {}) })),

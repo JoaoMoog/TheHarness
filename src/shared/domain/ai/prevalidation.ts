@@ -79,6 +79,8 @@ export function readPrevalidationAnswer(
 
 /** O que vai para a IA numa pré-validação. Nada mais sai do computador. */
 export interface PrevalidationInput {
+  /** A tarefa no app: as consultas ao banco que o agente fizer ficam registradas nela. */
+  taskId?: string;
   task: {
     title: string;
     summary: string;

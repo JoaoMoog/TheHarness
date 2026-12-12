@@ -16,6 +16,8 @@ export * from './delivery/model';
 export * from './brain/model';
 export * from './connections/model';
 export * from './calendar/model';
+export * from './databases/model';
+export type { DataAnalysis, AnalysisQuery, AnalysisConfidence, DataAnalysisAnswer } from './databases/analysis';
 import type { AutoModes } from './ai/autopilot';
 import type { AlertGroup } from './control/alerts';
 import type { DayLogSettings } from './checkin/model';

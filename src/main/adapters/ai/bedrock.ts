@@ -8,11 +8,12 @@ import type { AiService, AiSignIn, PrevalidationInput, StepReporter } from '@sha
 import { readFixAnswer, readReproduceAnswer } from '@shared/domain/ai/agents';
 import { readPrevalidationAnswer } from '@shared/domain/ai/prevalidation';
 import { CODE_TOOLS, WRITE_TOOLS, createCodeTools } from './code-tools';
-import { clipResult, externalToolsNote } from './external-tools';
-import type { ExternalTool } from './external-tools';
-import { fixSchemaFor, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, STUDY_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, studyPrompt, testPlanPrompt } from './agent-prompts';
+import { clipResult, emptyRoot, externalProgress, externalSystemNote, externalToolsNote } from './external-tools';
+import type { ExternalTool, ExternalToolsFactory } from './external-tools';
+import { DATA_ANALYSIS_SCHEMA, dataAnalysisPrompt, fixSchemaFor, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, STUDY_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, studyPrompt, testPlanPrompt } from './agent-prompts';
 import { readStudyAnswer } from '@shared/domain/brain/study';
 import { readTestPlanAnswer } from '@shared/domain/ai/test-plan';
+import { readDataAnalysisAnswer } from '@shared/domain/databases/analysis';
 import { readReviewAnswer } from '@shared/domain/review/pr-review';
 import { BRIEFING_SCHEMA, CARD_CHANGE_SCHEMA, CONVERSATION_SCHEMA, EXPLAIN_SCHEMA, FAILURE_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, PULL_REQUEST_TEXT_SCHEMA, RELEASE_NOTES_SCHEMA, briefingPrompt, cardChangePrompt, conversationPrompt, explainPrompt, failurePrompt, organizePrompt, prevalidationPrompt, pullRequestTextPrompt, releaseNotesPrompt, assistPrompt, assistSchema } from './prompts';
 
@@ -75,8 +76,8 @@ export interface BedrockOptions {
   listModelIds?: (settings: BedrockSettings) => Promise<string[]>;
   /** Fica sabendo o que aconteceu, para o diagnóstico. Nunca uma chave, o que foi perguntado ou o que a IA leu. */
   note?: (what: string, detail?: Record<string, unknown>) => void;
-  /** As ferramentas de fora do código (as de leitura do Datadog), para os agentes que investigam um erro. */
-  externalTools?: () => Promise<ExternalTool[]>;
+  /** As ferramentas de fora do código (as de leitura do Datadog e dos bancos), para os agentes que investigam. */
+  externalTools?: ExternalToolsFactory;
 }
 
 export const DEFAULT_BEDROCK_MODEL = 'anthropic.claude-opus-5-5';
@@ -290,22 +291,26 @@ export function createBedrockService(options: BedrockOptions): AiService {
    */
   async function codeLoop<T>(
     job: {
-      input: { repositories: Array<{ name: string; path: string }>; model: string; maxCredits: number };
+      input: { repositories: Array<{ name: string; path: string }>; model: string; maxCredits: number; taskId?: string };
       prompt: string;
       schema: unknown;
       system: string;
       read: (text: string) => T | null;
       what: string;
       writable?: boolean;
-      /** Pode consultar o Datadog (os agentes que investigam um erro). */
+      /** Pode consultar o Datadog e os bancos (os agentes que investigam). */
       external?: boolean;
+      /** Só estes bancos (a análise escolhida pela pessoa). */
+      databases?: readonly string[];
+      /** Pode trabalhar sem código (uma análise sem sistema): sem repositórios, ele recebe uma pasta vazia. */
+      codeOptional?: boolean;
     },
     progress: (text: string) => void,
     signal: AbortSignal,
   ): Promise<{ answer: T; credits: number; model: string }> {
     if (signal.aborted) throw stopped();
     const { input } = job;
-    const external = job.external && options.externalTools ? await options.externalTools().catch(() => [] as ExternalTool[]) : [];
+    const external = job.external && options.externalTools ? await options.externalTools({ ...(input.taskId ? { taskId: input.taskId } : {}), ...(job.databases ? { databases: job.databases } : {}) }).catch(() => [] as ExternalTool[]) : [];
     const externalByName = new Map(external.map((tool) => [tool.name, tool]));
     const roots: string[] = [];
     for (const repository of input.repositories) {
@@ -313,6 +318,7 @@ export function createBedrockService(options: BedrockOptions): AiService {
       if (!real) throw new PrevalidationError('no-code', repository.name);
       roots.push(real);
     }
+    if (roots.length === 0 && job.codeOptional) roots.push(await emptyRoot());
     if (roots.length === 0) throw new PrevalidationError('no-code');
 
     const settings = current(input.model);
@@ -331,7 +337,7 @@ export function createBedrockService(options: BedrockOptions): AiService {
             max_tokens: job.writable ? 32000 : 16000,
             // O que já foi lido fica em cache entre um passo e outro: cada passo só paga o que é novo.
             cache_control: { type: 'ephemeral' },
-            system: external.length > 0 ? `${job.system} Também pode consultar o Datadog de produção, só lendo, com as ferramentas dele.` : job.system,
+            system: external.length > 0 ? `${job.system} ${externalSystemNote(external)}` : job.system,
             tools: [
               ...(job.writable ? [...CODE_TOOLS, ...WRITE_TOOLS] : CODE_TOOLS),
               ...external.map((tool) => ({ name: tool.name, description: tool.description, input_schema: tool.input_schema })),
@@ -362,7 +368,7 @@ export function createBedrockService(options: BedrockOptions): AiService {
         for (const call of calls) {
           const outside = externalByName.get(call.name ?? '');
           if (outside) {
-            progress('Consultando o Datadog…');
+            progress(externalProgress(outside));
             const asked = await outside.run(call.input, signal);
             results.push({ type: 'tool_result', tool_use_id: call.id, content: clipResult(asked.text), ...(asked.isError ? { is_error: true } : {}) });
             continue;
@@ -581,6 +587,26 @@ export function createBedrockService(options: BedrockOptions): AiService {
           what: 'fixed a task',
           writable: true,
           external: true,
+        },
+        progress,
+        signal,
+      );
+      return { ...ran.answer, credits: ran.credits, model: ran.model };
+    },
+
+    async analyzeData(input, progress, signal) {
+      const ran = await codeLoop(
+        {
+          input,
+          prompt: dataAnalysisPrompt(input),
+          schema: DATA_ANALYSIS_SCHEMA,
+          system:
+            'Ferramentas: view, grep e glob para ler o código; banco_listar, banco_tabelas, banco_colunas e banco_consultar para ler os bancos, só leitura. Quando terminar, responda só com o JSON pedido.',
+          read: (text) => readDataAnalysisAnswer(text),
+          what: 'analyzed data',
+          external: true,
+          databases: input.databases.map((each) => each.id),
+          codeOptional: true,
         },
         progress,
         signal,

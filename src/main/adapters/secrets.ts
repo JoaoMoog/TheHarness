@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { safeStorage } from 'electron';
 import { redactSecrets } from '@shared/kernel/redact';
 import { variableDef } from '@shared/domain/connections/variables';
+import { isDatabasePasswordName } from '@shared/domain/databases/model';
 import { isMissing, replaceFile } from '../persistence/files';
 
 /**
@@ -59,6 +60,8 @@ export const INTERNAL_SECRETS = ['M365_REFRESH_TOKEN', 'TEAMS_REFRESH_TOKEN', 'A
 export type InternalSecret = (typeof INTERNAL_SECRETS)[number];
 
 const isInternal = (name: string): name is InternalSecret => (INTERNAL_SECRETS as readonly string[]).includes(name);
+/** Um segredo que a pessoa dá: um de Administração, ou a senha de um banco de dados (um por banco). */
+const isTyped = (name: string): boolean => Boolean(variableDef(name)?.secret) || isDatabasePasswordName(name);
 
 export interface Secrets {
   /** Os nomes dos segredos guardados. */
@@ -106,7 +109,7 @@ export async function openSecrets({ dir, cipher = windowsCipher }: { dir: string
       const parsed = JSON.parse(text) as { secrets?: Record<string, unknown> };
       for (const [name, encrypted] of Object.entries(parsed.secrets ?? {})) {
         // Os logins que o app guardou sozinho também voltam: sem eles, a pessoa teria de entrar de novo a cada abertura.
-        if (typeof encrypted !== 'string' || !(variableDef(name)?.secret || isInternal(name))) continue;
+        if (typeof encrypted !== 'string' || !(isTyped(name) || isInternal(name))) continue;
         try {
           const { text: value, reEncrypt: again } = await cipher.decrypt(Buffer.from(encrypted, 'base64'));
           if (again) reEncrypt = true;
@@ -136,7 +139,7 @@ export async function openSecrets({ dir, cipher = windowsCipher }: { dir: string
     get: (name) => values.get(name),
     canKeep: () => canKeep,
     async set(name, given) {
-      if (!variableDef(name)?.secret) throw new SecretNotKeptError('not-a-secret');
+      if (!isTyped(name)) throw new SecretNotKeptError('not-a-secret');
       await store(name, given);
     },
     async keep(name, given) {

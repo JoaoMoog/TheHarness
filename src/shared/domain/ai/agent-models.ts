@@ -26,6 +26,7 @@ export const AGENT_WEIGHT: Readonly<Record<AgentId, WorkWeight>> = {
   prevalidator: 'medium',
   reproducer: 'medium',
   tester: 'medium',
+  analyst: 'medium',
   'release-reviewer': 'medium',
   'code-reviewer': 'heavy',
   fixer: 'heavy',

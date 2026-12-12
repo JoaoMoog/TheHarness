@@ -172,6 +172,16 @@ export const helpTexts = {
       what: 'Onde o Maestro se liga ao Azure DevOps, à IA (GitHub Copilot ou AWS Bedrock), às pastas e ao calendário.',
       todo: 'Cada conexão diz o que ela liga no app. Sem nenhuma, o Maestro guarda tudo neste computador.',
     },
+    databases: {
+      title: 'Bancos de dados',
+      what: 'Os bancos (MySQL, Aurora, MariaDB, PostgreSQL) que os agentes podem consultar para analisar pedidos e bugs. Sempre só leitura: o Maestro confere o SQL, abre uma transação só de leitura e corta por linhas e por tempo. A senha fica no cofre do Windows.',
+      todo: 'Traga as conexões do DBeaver ou adicione à mão, clique em Testar e ligue "Agentes podem consultar" nos bancos que fizerem sentido. Produção pede uma confirmação a mais. Em "Consultas feitas" você vê o SQL de tudo o que foi consultado.',
+    },
+    dataAnalysis: {
+      title: 'Analisar com o banco',
+      what: 'O analista de dados lê a pergunta (o que o card ou o pedido do Teams diz), consulta os bancos liberados só lendo e, quando há, lê o código do sistema para entender as tabelas.',
+      todo: 'Ajuste a pergunta, escolha os bancos e clique em Analisar. A resposta vem com as consultas usadas: copie e confira no DBeaver antes de responder a quem pediu.',
+    },
   } satisfies Record<HelpTopicId, { title: string; what: string; todo: string }>,
 
   glossary: {

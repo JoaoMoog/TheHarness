@@ -42,7 +42,9 @@ export type HelpTopicId =
   | 'brain'
   | 'costs'
   | 'learning'
-  | 'connections';
+  | 'connections'
+  | 'databases'
+  | 'dataAnalysis';
 
 /** As palavras do glossário: as que o app usa num sentido só dele. */
 export type GlossaryTermId =
@@ -114,6 +116,8 @@ export const TOPIC_TERMS: Readonly<Record<HelpTopicId, readonly GlossaryTermId[]
   costs: ['agente', 'automatico'],
   learning: ['homologacao', 'subida', 'card'],
   connections: [],
+  databases: ['agente'],
+  dataAnalysis: ['agente', 'pedido'],
 };
 
 /** Tira acentos e caixa, para "promocao" achar "Promoção". */

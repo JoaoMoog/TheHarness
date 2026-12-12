@@ -54,7 +54,7 @@ export function canSign(settings: CloudWatchSettings, connected: boolean): boole
   return connected && !settings.bedrockKeyOnly;
 }
 
-async function credentialsOf(settings: CloudWatchSettings): Promise<AwsCredentials> {
+export async function credentialsOf(settings: CloudWatchSettings): Promise<AwsCredentials> {
   if (settings.accessKeyId && settings.secretAccessKey) {
     return { accessKeyId: settings.accessKeyId, secretAccessKey: settings.secretAccessKey, ...(settings.sessionToken ? { sessionToken: settings.sessionToken } : {}) };
   }

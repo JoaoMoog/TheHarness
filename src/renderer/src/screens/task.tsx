@@ -24,6 +24,7 @@ import { RouteLine } from '@/components/journey';
 import { TaskPendingList } from '@/components/pending';
 import { PrevalidationPanel } from '@/components/prevalidation';
 import { TaskAgentsPanel } from '@/components/task-agents';
+import { DataAnalysisPanel } from '@/components/data-analysis';
 import { TaskFlowPanel } from '@/components/agent-flow';
 import { PrReviewPanel } from '@/components/pr-review';
 import { TaskCostPanel } from '@/components/task-cost';
@@ -908,7 +909,7 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
   const openPending = pendingOf(snapshot, task.id).filter((item) => item.doneAt === undefined).length;
   const flow = task.flowRun?.status;
   // Algum agente trabalhando agora nesta tarefa: um fluxo, ou um trabalho pedido de outro lugar ("Corrigir com a IA").
-  const busy = flow === 'running' || FLOW_AGENTS.some((agent) => workRunning(task, agent));
+  const busy = flow === 'running' || FLOW_AGENTS.some((agent) => workRunning(task, agent)) || task.dataAnalysis?.status === 'running';
   // Sem uma aba escolhida antes, a tarefa abre onde está a ação: nos Agentes, se eles estão trabalhando.
   const [opening] = useState<TaskTab>(() => (busy ? 'agents' : 'summary'));
   const [tab, setTab] = useRemembered(`tarefa-aba:${task.id}`, TASK_TABS, opening);
@@ -970,6 +971,8 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
         {features.prevalidate ? <PrevalidationPanel task={task} /> : null}
         {features.prevalidate ? <TaskFlowPanel task={task} /> : null}
         {features.prevalidate ? <TaskAgentsPanel task={task} /> : null}
+        {/* "Analisar com o banco": o analista de dados consulta os bancos liberados, só lendo. */}
+        {features.prevalidate ? <DataAnalysisPanel task={task} /> : null}
         {hasAgents ? null : <p className="rounded-lg border border-dashed border-border-strong px-5 py-4 text-sm text-muted-foreground">{o.noAgents}</p>}
       </ScreenTabPanel>
       <ScreenTabPanel value="details">

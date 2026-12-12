@@ -4,6 +4,7 @@ import {
   Check,
   CheckCheck,
   CircleDot,
+  Database,
   ExternalLink,
   GitPullRequest,
   ListTodo,
@@ -272,7 +273,7 @@ function useGo(): (target: AlertTarget, from: Element) => void {
 
 /* --------------------------------------------- o que o Maestro fez */
 
-const AREA_ICON: Record<DoneArea, LucideIcon> = { code: GitPullRequest, cards: SquareKanban, pipelines: Workflow, tasks: ListTodo };
+const AREA_ICON: Record<DoneArea, LucideIcon> = { code: GitPullRequest, cards: SquareKanban, pipelines: Workflow, tasks: ListTodo, data: Database };
 
 /** "Hoje", "Ontem", "Quinta · 10/12". */
 function dayHeading(day: string, now: Date): string {

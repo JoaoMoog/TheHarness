@@ -5,6 +5,7 @@ import { brainPages } from '../domain/brain/brain-pages';
 import { withAudit } from '../domain/delivery/audit';
 import { seedAlerts, withRoomAlerts } from '../domain/control/alerts';
 import type { AlertDraft } from '../domain/control/alerts';
+import type { DatabaseQueryLog } from '../domain/databases/model';
 import { inboxActions } from './control/inbox';
 import { featuresOf } from '../domain/connections/features';
 import { VARIABLES } from '../domain/connections/variables';
@@ -36,6 +37,7 @@ import { dbRevertActions } from './delivery/db-revert';
 import { awsCostActions } from './delivery/aws-cost';
 import { datadogActions } from './delivery/datadog';
 import { appActions } from './app/app-actions';
+import { databaseActions, withDatabasePassword } from './databases/databases';
 import { dependencyActions } from './delivery/dependencies';
 import { estimateActions } from './tasks/estimates';
 import { boardActions } from './tasks/board';
@@ -129,6 +131,8 @@ export interface Engine extends MaestroApi {
    * Windows. Falso quando o grupo dele está silenciado: aí ele fica só na caixa.
    */
   recordAlert(draft: AlertDraft): boolean;
+  /** Uma consulta que um agente fez a um banco (pelas ferramentas de banco): vai para o registro e para "O que o Maestro fez". */
+  recordDatabaseQuery(entry: Omit<DatabaseQueryLog, 'id' | 'at'>): void;
 }
 
 /** Quanto pode levar uma rodada da IA local com o computador parado, se nada a parar antes; o resto espera a próxima. */
@@ -172,6 +176,8 @@ const KEPT = [
   'workLog',
   'focusMode',
   'incidents',
+  'databases',
+  'databaseLog',
   'dependencies',
   'flowLog',
   'reviewLessons',
@@ -376,6 +382,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const appTools = appActions({ read: () => snapshot, write: update, context, services, appVersion: options.appVersion ?? '' });
   const appTimer = setInterval(() => void appTools.tick().catch(() => undefined), APP_TICK_MS);
   const firstAppTick = setTimeout(() => void appTools.tick().catch(() => undefined), 15_000);
+  // Os bancos de dados: guardar, testar, o DBeaver, consultas só de leitura e "Analisar com o banco".
+  const databases = databaseActions({ read: () => snapshot, write: update, context, services });
   // A estimativa pelo histórico: quanto tarefas parecidas que a pessoa já fez levaram.
   const estimates = estimateActions({ read: () => snapshot, write: update, context, services });
   // As bibliotecas velhas ou com falha conhecida de cada repositório, e o agente que as atualiza.
@@ -678,6 +686,16 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       await agents.sendTestScript(taskId);
     },
     refreshDatadog: datadog.refreshDatadog,
+    saveDatabase: databases.saveDatabase,
+    removeDatabase: databases.removeDatabase,
+    testDatabase: databases.testDatabase,
+    findDbeaverConnections: databases.findDbeaverConnections,
+    importDbeaverConnections: databases.importDbeaverConnections,
+    runDatabaseQuery: databases.runDatabaseQuery,
+    databaseTables: databases.databaseTables,
+    databaseColumns: databases.databaseColumns,
+    analyzeWithDatabase: databases.analyzeWithDatabase,
+    stopDataAnalysis: databases.stopDataAnalysis,
     validateWithAi: agents.validateWithAi,
     startFix: agents.startFix,
     writeTestPlan: agents.writeTestPlan,
@@ -762,6 +780,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       health.dispose();
       incidents.dispose();
       datadog.dispose();
+      databases.dispose();
       dependencies.dispose();
       reviewRequests.dispose();
       explanations.dispose();
@@ -856,8 +875,10 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     },
 
     setSecretPresence(name, kept) {
-      update(setSecretPresence(snapshot, name, kept));
+      update(withDatabasePassword(setSecretPresence(snapshot, name, kept), name, kept));
     },
+
+    recordDatabaseQuery: databases.recordDatabaseQuery,
 
     setProblem(problem, present) {
       const without = snapshot.problems.filter((candidate) => !sameProblem(candidate, problem));

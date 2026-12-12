@@ -133,6 +133,7 @@ export const costsTexts = {
     brain: 'Cérebro lendo repositórios',
     people: 'Histórico, wiki e avisos',
     'connection-test': 'Testar conexão',
+    analysis: 'Análise no banco',
   } satisfies Record<SpendArea, string>,
 
   tasks: {

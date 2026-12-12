@@ -1,7 +1,7 @@
 {
   "name": "maestro",
   "productName": "Maestro",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "private": true,
   "description": "Mesa de controle para organizar tarefas, subidas e pipelines.",
   "author": "Maestro",
@@ -38,6 +38,7 @@
     "@tailwindcss/vite": "4.3.5",
     "@types/d3-force": "3.0.10",
     "@types/node": "22.20.7",
+    "@types/pg": "8.23.1",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
@@ -70,7 +71,9 @@
     "@microsoft/copilot-sdk": "2.0.8",
     "@smithy/signature-v4": "5.7.6",
     "electron-updater": "6.8.11",
-    "node-llama-cpp": "3.22.4"
+    "mysql2": "3.26.6",
+    "node-llama-cpp": "3.22.4",
+    "pg": "8.23.1"
   },
   "config": {
     "nodeLlamaCppPostinstall": "skip"

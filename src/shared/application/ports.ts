@@ -3,7 +3,8 @@ import type { HomologNotice } from '../domain/delivery/homolog-notice';
 import type { PairVerdict } from '../domain/brain/brain-ai';
 import type { CommitChanges } from '../domain/delivery/diagnosis';
 import type { DependencyBump } from '../domain/delivery/dependencies';
-import type { DatadogMonitor, Dependency, FinishedWork } from '../domain/model';
+import type { DatadogMonitor, DatabaseColumn, DatabaseConnection, DatabaseTable, DbeaverScan, Dependency, FinishedWork, QueryResult } from '../domain/model';
+import type { DataAnalysisAnswer } from '../domain/databases/analysis';
 import type {
   CardCategory,
   CloneProblem,
@@ -661,6 +662,14 @@ export interface ReproduceInput extends Omit<PrevalidationInput, 'remember' | 's
 }
 
 
+/** O que o analista de dados leva: a pergunta, os bancos que pode consultar e, quando há, o código do sistema. */
+export interface DataAnalysisInput extends Omit<PrevalidationInput, 'remember' | 'similar'> {
+  prevalidation?: PriorReading;
+  question: string;
+  /** Os bancos liberados para esta análise, com o que a IA precisa saber deles (nunca a senha). */
+  databases: Array<{ id: string; name: string; flavor: string; environment: string; database: string }>;
+}
+
 /** O que o especialista em teste leva: a tarefa, o que a validação e a correção disseram, e o código para ler os nomes da tela. */
 export interface TestPlanInput extends ReproduceInput {
   reproduction?: { explanation: string; steps: string[] };
@@ -947,6 +956,11 @@ export interface AiService {
   fix?(input: FixInput, progress: (text: string) => void, signal: AbortSignal): Promise<FixAnswer>;
   /** Revisa o que um pull request muda, só lendo, antes de ele juntar. */
   reviewChanges?(input: ReviewInput, progress: (text: string) => void, signal: AbortSignal): Promise<ReviewAnswer>;
+  /**
+   * "Analisar com o banco": responde uma pergunta consultando os bancos liberados
+   * (só lendo, pelas ferramentas de banco) e lendo o código, quando há.
+   */
+  analyzeData?(input: DataAnalysisInput, progress: (text: string) => void, signal: AbortSignal): Promise<DataAnalysisAnswer & { credits: number; model: string }>;
   /** Lê o código de um repositório (só lendo) e diz o que vale o Cérebro saber dele: onde fica cada coisa, regras, armadilhas. */
   studyRepository?(input: StudyInput, progress: (text: string) => void, signal: AbortSignal): Promise<StudyAnswer>;
   signOut(): Promise<void>;
@@ -1198,7 +1212,35 @@ export interface UpdaterService {
   onChange(listener: (state: AppUpdateState) => void): () => void;
 }
 
+/* ------------------------------------------------------ bancos de dados */
+
+/**
+ * Os bancos de dados (MySQL, MariaDB, Aurora, PostgreSQL), só lidos. Cada
+ * consulta passa antes pela conferência de SQL só de leitura
+ * (`domain/databases/sql-guard`) e roda numa transação só de leitura, com o
+ * limite de linhas e de tempo do banco. A senha (ou o login da AWS) é pedida
+ * pelo próprio serviço ao cofre: nunca passa pelo motor.
+ */
+export interface DatabaseService {
+  /** Entra, diz a versão, quantas tabelas o usuário vê e se ele pode escrever. */
+  test(input: { database: DatabaseConnection; signal?: AbortSignal }): Promise<{ version: string; tables: number; canWrite: boolean }>;
+  /** Roda uma consulta só de leitura. Lança `DatabaseError` (`refused` quando o SQL não é só de leitura). */
+  query(input: { database: DatabaseConnection; sql: string; signal?: AbortSignal }): Promise<QueryResult>;
+  /** As tabelas que o usuário vê; `filter` procura no nome. */
+  tables(input: { database: DatabaseConnection; filter?: string; signal?: AbortSignal }): Promise<DatabaseTable[]>;
+  /** As colunas de uma tabela ("schema.tabela" ou só "tabela"). */
+  columns(input: { database: DatabaseConnection; table: string; signal?: AbortSignal }): Promise<DatabaseColumn[]>;
+  /** As conexões do DBeaver deste computador (sem as senhas: elas nunca saem do processo principal). */
+  readDbeaver(): Promise<DbeaverScan>;
+  /** Traz a senha que o DBeaver guardou para uma conexão direto para o cofre do app, com o nome do banco novo. */
+  adoptDbeaverPassword(input: { dbeaverId: string; project: string; databaseId: string }): Promise<boolean>;
+  /** Apaga a senha guardada de um banco. */
+  forgetPassword(databaseId: string): Promise<void>;
+}
+
 export interface Services {
+  /** Os bancos de dados, só lidos, para os agentes analisarem. */
+  databases?: DatabaseService;
   /** As bibliotecas de cada clone: as velhas e as com falha conhecida. */
   dependencies?: DependencyService;
   /** Os alarmes e os logs da AWS, para a saúde de produção depois da Subida. */

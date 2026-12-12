@@ -5,15 +5,16 @@ import { ConnectError, PrevalidationError, isAbort } from '@shared/application/p
 import type { AiService, AiSignIn, AssistInput, PrevalidationInput, StepReporter } from '@shared/application/ports';
 import { readFixAnswer, readReproduceAnswer } from '@shared/domain/ai/agents';
 import { readPrevalidationAnswer } from '@shared/domain/ai/prevalidation';
-import { fixSchemaFor, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, STUDY_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, studyPrompt, testPlanPrompt } from './agent-prompts';
+import { DATA_ANALYSIS_SCHEMA, dataAnalysisPrompt, fixSchemaFor, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, STUDY_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, studyPrompt, testPlanPrompt } from './agent-prompts';
 import { readStudyAnswer } from '@shared/domain/brain/study';
 import { readTestPlanAnswer } from '@shared/domain/ai/test-plan';
+import { readDataAnalysisAnswer } from '@shared/domain/databases/analysis';
 import { readReviewAnswer } from '@shared/domain/review/pr-review';
 import { WRITE_TOOLS, createCodeTools } from './code-tools';
 import { BRIEFING_SCHEMA, CARD_CHANGE_SCHEMA, CONVERSATION_SCHEMA, EXPLAIN_SCHEMA, FAILURE_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, PULL_REQUEST_TEXT_SCHEMA, RELEASE_NOTES_SCHEMA, briefingPrompt, cardChangePrompt, conversationPrompt, explainPrompt, failurePrompt, organizePrompt, prevalidationPrompt, pullRequestTextPrompt, releaseNotesPrompt, assistPrompt, assistSchema } from './prompts';
 import { readGuard } from './read-guard';
-import { clipResult, externalToolsNote } from './external-tools';
-import type { ExternalTool } from './external-tools';
+import { clipResult, emptyRoot, externalProgress, externalToolsNote } from './external-tools';
+import type { ExternalTool, ExternalToolsFactory } from './external-tools';
 import type { AiModelInfo, ModelStrength } from '@shared/domain/model';
 import { readModelSpec } from '@shared/domain/ai/agent-models';
 
@@ -387,8 +388,8 @@ export interface CopilotOptions {
   makeClient?: ClientMaker;
   /** Fica sabendo o que aconteceu, para o diagnóstico. Nunca um token, um endereço com código ou o que a IA leu. */
   note?: (what: string, detail?: Record<string, unknown>) => void;
-  /** As ferramentas de fora do código (as de leitura do Datadog), para os agentes que investigam um erro. */
-  externalTools?: () => Promise<ExternalTool[]>;
+  /** As ferramentas de fora do código (as de leitura do Datadog e dos bancos), para os agentes que investigam. */
+  externalTools?: ExternalToolsFactory;
 }
 
 export interface CopilotService extends AiService {
@@ -622,20 +623,24 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
    */
   async function codeSession<T>(
     job: {
-      input: { repositories: Array<{ name: string; path: string }>; model: string; maxCredits: number };
+      input: { repositories: Array<{ name: string; path: string }>; model: string; maxCredits: number; taskId?: string };
       prompt: string;
       schema: unknown;
       read: (text: string) => T | null;
       what: string;
       writable?: boolean;
-      /** Pode consultar o Datadog (os agentes que investigam um erro). */
+      /** Pode consultar o Datadog e os bancos (os agentes que investigam). */
       external?: boolean;
+      /** Só estes bancos (a análise escolhida pela pessoa). */
+      databases?: readonly string[];
+      /** Pode trabalhar sem código (uma análise sem sistema): sem repositórios, ele recebe uma pasta vazia. */
+      codeOptional?: boolean;
     },
     progress: (text: string) => void,
     signal: AbortSignal,
   ): Promise<{ answer: T; credits: number; model: string }> {
     const { input } = job;
-    const external = job.external && options.externalTools ? await options.externalTools().catch(() => [] as ExternalTool[]) : [];
+    const external = job.external && options.externalTools ? await options.externalTools({ ...(input.taskId ? { taskId: input.taskId } : {}), ...(job.databases ? { databases: job.databases } : {}) }).catch(() => [] as ExternalTool[]) : [];
     const names = input.repositories.map((repository) => repository.name);
     if (signal.aborted) throw stopped();
     // As pastas como de fato estão no disco; uma que sumiu quer dizer que não há código para ler.
@@ -645,6 +650,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
       if (!real) throw new PrevalidationError('no-code', repository.name);
       roots.push(real);
     }
+    if (roots.length === 0 && job.codeOptional) roots.push(await emptyRoot());
     if (roots.length === 0) throw new PrevalidationError('no-code');
 
     const client = await ready();
@@ -679,7 +685,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
           })),
         );
       }
-      // As do Datadog só leem; o app as chama pelo MCP dele, e a sessão nunca fala com o MCP sozinha.
+      // As do Datadog e as dos bancos só leem; o app as chama, e a sessão nunca fala com o MCP ou com o banco sozinha.
       definitions.push(
         ...external.map((tool) => ({
           name: tool.name,
@@ -688,7 +694,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
           skipPermission: true,
           defer: 'never',
           handler: async (args: unknown) => {
-            progress('Consultando o Datadog…');
+            progress(externalProgress(tool));
             const ran = await tool.run(args, signal);
             return clipResult(ran.isError ? `Erro: ${ran.text}` : ran.text);
           },
@@ -937,6 +943,24 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
     async fix(input, progress, signal) {
       const ran = await codeSession(
         { input, prompt: fixPrompt(input), schema: fixSchemaFor(input), read: (text) => readFixAnswer(text), what: 'fixed a task', writable: true, external: true },
+        progress,
+        signal,
+      );
+      return { ...ran.answer, credits: ran.credits, model: ran.model };
+    },
+
+    async analyzeData(input, progress, signal) {
+      const ran = await codeSession(
+        {
+          input,
+          prompt: dataAnalysisPrompt(input),
+          schema: DATA_ANALYSIS_SCHEMA,
+          read: (text) => readDataAnalysisAnswer(text),
+          what: 'analyzed data',
+          external: true,
+          databases: input.databases.map((each) => each.id),
+          codeOptional: true,
+        },
         progress,
         signal,
       );

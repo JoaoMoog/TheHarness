@@ -58,6 +58,9 @@ import { hotfixActions } from '../../application/delivery/hotfix';
 import { dbRevertActions } from '../../application/delivery/db-revert';
 import { awsCostActions } from '../../application/delivery/aws-cost';
 import { datadogActions } from '../../application/delivery/datadog';
+import { databaseActions, withDatabasePassword } from '../../application/databases/databases';
+import { SAMPLE_DBEAVER, sampleDatabaseLog, sampleDatabases } from './databases';
+import { databasePasswordName } from '../../domain/databases/model';
 import { servicesHealth } from '../../domain/delivery/datadog';
 import { dependencyActions } from '../../application/delivery/dependencies';
 import { estimateActions } from '../../application/tasks/estimates';
@@ -226,9 +229,14 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
       services: servicesHealth({ monitors: sampleDatadogMonitors(now()), errors: SAMPLE_DATADOG_ERRORS, errorsBefore: SAMPLE_DATADOG_ERRORS_BEFORE }),
       logs: 'ok',
     },
+    // Os bancos de dados: um de homologação liberado para os agentes, um de produção e um trazido do DBeaver.
+    databases: sampleDatabases(now()),
+    databaseLog: sampleDatabaseLog(now()),
   };
   // "Ler agora" no Datadog: o mesmo código do app, com o Datadog de mentira.
   const datadog = datadogActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  // Os bancos de dados, com o banco de mentira: o mesmo código do app.
+  const databases = databaseActions({ read: () => snapshot, write: (next) => update(next), context, services });
 
   // O card de mentira recebe as mesmas escritas que um de verdade: o estado, as horas e o "onde parei".
   const board = boardActions({ read: () => snapshot, write: (next) => update(next), context, services, kept: async () => undefined });
@@ -739,6 +747,24 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
       pretendTesterAnswer(taskId);
     },
     refreshDatadog: datadog.refreshDatadog,
+    saveDatabase: databases.saveDatabase,
+    removeDatabase: databases.removeDatabase,
+    testDatabase: databases.testDatabase,
+    findDbeaverConnections: databases.findDbeaverConnections,
+    importDbeaverConnections: async (picked) => {
+      const brought = await databases.importDbeaverConnections(picked);
+      // O exemplo não tem cofre: a senha do DBeaver de mentira conta como guardada.
+      for (const each of snapshot.databases ?? []) {
+        const saved = SAMPLE_DBEAVER.some((found) => found.hasPassword && found.host === each.host && found.user === each.user);
+        if (each.from === 'dbeaver' && !each.passwordKept && saved) update(withDatabasePassword(snapshot, databasePasswordName(each.id), true));
+      }
+      return brought;
+    },
+    runDatabaseQuery: databases.runDatabaseQuery,
+    databaseTables: databases.databaseTables,
+    databaseColumns: databases.databaseColumns,
+    analyzeWithDatabase: databases.analyzeWithDatabase,
+    stopDataAnalysis: databases.stopDataAnalysis,
     validateWithAi: agents.validateWithAi,
     startFix: agents.startFix,
     writeTestPlan: agents.writeTestPlan,
@@ -776,7 +802,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
 
     async setSecret(name, value) {
       // O exemplo não guarda nada: só anota que um valor foi dado.
-      update(setSecretPresence(snapshot, name, value !== null && value.trim() !== ''));
+      const kept = value !== null && value.trim() !== '';
+      update(withDatabasePassword(setSecretPresence(snapshot, name, kept), name, kept));
     },
 
     async previewCard(taskId) {

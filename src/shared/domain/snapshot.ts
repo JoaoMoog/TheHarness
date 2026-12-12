@@ -13,6 +13,8 @@ import type {
   DayLog,
   DependencyReport,
   DatadogReading,
+  DatabaseConnection,
+  DatabaseQueryLog,
   Explanation,
   Focus,
   FocusMode,
@@ -136,6 +138,10 @@ export interface Snapshot {
   demoScript?: DemoScript;
   /** O custo da AWS por sistema, pelo Cost Explorer (`domain/delivery/aws-cost`): lido poucas vezes por dia, guardado. */
   awsCost?: AwsCostReading;
+  /** Os bancos de dados que os agentes podem consultar, só lendo (`domain/databases`). A senha de cada um fica no cofre. */
+  databases?: DatabaseConnection[];
+  /** As consultas feitas aos bancos, as mais novas primeiro: o SQL e quantas linhas, nunca os dados. */
+  databaseLog?: DatabaseQueryLog[];
   /** A Conversa aberta agora, ou a última, para o resumo. Fica só na memória: nunca no arquivo de dados. */
   conversation?: Conversation;
   /** O que o app leu para avisar antes de uma conexão cair: a cota do Copilot, os agentes da pipeline (`domain/connections/watch`). Só na memória. */

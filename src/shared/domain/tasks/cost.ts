@@ -34,7 +34,8 @@ export type AiSpendKind =
   | 'failure'
   | 'release-notes'
   | 'review-replies'
-  | 'assist';
+  | 'assist'
+  | 'analysis';
 
 export const AI_SPEND_KINDS: readonly AiSpendKind[] = [
   'prevalidation',
@@ -48,6 +49,7 @@ export const AI_SPEND_KINDS: readonly AiSpendKind[] = [
   'release-notes',
   'review-replies',
   'assist',
+  'analysis',
 ];
 
 export interface TaskSpendLine {

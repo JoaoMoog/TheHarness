@@ -24,6 +24,7 @@ import { HomologGroupSettings } from '@/components/homolog-group';
 import { t } from '@/textos';
 import { Checkbox } from '@/components/ui/checkbox';
 import { RepositoryPicker } from '@/components/repository-picker';
+import { DatabasesSection } from '@/components/databases';
 import { Progress } from '@/components/ui/progress';
 import { Table, TableBody, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -1267,6 +1268,9 @@ export function ConnectionsScreen(): ReactNode {
           ),
         )}
       </ul>
+
+      {/* Os bancos de dados que os agentes consultam, só lendo. */}
+      <DatabasesSection />
 
       {/* Dizer onde cada sistema fica só faz sentido quando já existe um Azure para olhar. */}
       {features.azure && snapshot.systems.length > 0 ? (

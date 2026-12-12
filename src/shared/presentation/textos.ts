@@ -51,6 +51,7 @@ import { datadogTexts } from './textos-datadog';
 import { homologGroupTexts } from './textos-homolog-group';
 import { awsCostTexts, dbRevertTexts, hotfixTexts, warRoomTexts } from './textos-producao';
 import { costsTexts } from './textos-costs';
+import { databasesTexts } from './textos-databases';
 import { estimateTexts } from './textos-estimate';
 import { dependencyTexts } from './textos-dependencies';
 import { organizeTexts } from './textos-organize';
@@ -110,6 +111,8 @@ export const t = {
   datadog: datadogTexts,
   homologGroup: homologGroupTexts,
   costs: costsTexts,
+  /** Os bancos de dados (`textos-databases.ts`). */
+  databases: databasesTexts,
   organize: organizeTexts,
   /** A sala de guerra do incidente e o relatório pós-incidente (`textos-producao.ts`). */
   warRoom: warRoomTexts,
@@ -1452,6 +1455,7 @@ export const t = {
       reproduction: 'Validar com IA',
       fix: 'Correção',
       'test-plan': 'Roteiro de teste',
+      analysis: 'Análise no banco',
       review: 'Revisão antes do PR',
       'pull-request': 'Texto do pull request',
       'promotion-review': 'Revisão do pull request da subida',
@@ -1498,6 +1502,7 @@ export const t = {
       reproducer: 'Validador',
       fixer: 'Corretor',
       tester: 'Especialista em teste',
+      analyst: 'Analista de dados',
     } satisfies Record<AgentId, string>,
     does: {
       organizer: 'Transforma um pedido solto em um card claro: título, descrição e o que precisa para estar pronto.',
@@ -1509,6 +1514,7 @@ export const t = {
       reproducer: 'Segue o cenário da tarefa pelo código e diz se ele acontece mesmo, onde, e como ver acontecer.',
       fixer: 'Corrige numa branch nova, só desta tarefa, grava, envia e abre o pull request ligado ao card. Você revisa e aprova.',
       tester: 'Lê a tarefa e o código e escreve o roteiro de teste manual, em linguagem simples, numa planilha do Excel para quem vai validar.',
+      analyst: 'Responde pedidos de análise consultando os bancos de dados liberados, só lendo, e mostra as consultas que usou para você conferir.',
     } satisfies Record<AgentId, string>,
     where: {
       organizer: 'Nos Pedidos e ao virar tarefa',
@@ -1520,6 +1526,7 @@ export const t = {
       reproducer: 'No botão "Validar com IA" da tarefa',
       fixer: 'No botão "Pode iniciar" da tarefa',
       tester: 'No botão "Escrever roteiro de teste" da tarefa',
+      analyst: 'Em "Analisar com o banco", na tarefa',
     } satisfies Record<AgentId, string>,
   },
 

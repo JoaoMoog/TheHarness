@@ -567,6 +567,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       .then((notes) =>
         ai.prevalidate(
           {
+            taskId: task.id,
             task: { title: task.title, summary: task.summary, acceptance: task.acceptance, requestedBy: task.requestedBy, followUps },
             systemName: system.name,
             repositories: repositories.map((repository) => ({ name: repository.name, path: repository.localPath, branch: repository.localBranch })),

@@ -211,7 +211,9 @@ export type AgentId =
   | 'writer'
   | 'reproducer'
   | 'fixer'
-  | 'tester';
+  | 'tester'
+  /** "Analisar com o banco": responde pedidos de análise consultando os bancos de dados, só lendo. */
+  | 'analyst';
 
 /* ------------------------------------------------ os modelos de cada agente */
 
