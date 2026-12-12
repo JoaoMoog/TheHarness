@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GLOSSARY_ORDER, TOPIC_TERMS, fold, searchGlossary } from '../../src/shared/domain/help/help';
 import { emptyCause } from '../../src/shared/domain/help/empty';
-import { compareVersions, shouldShowNews, unseenNews } from '../../src/shared/domain/help/whats-new';
+import { NEWS_WALK_MAX, catchUp, compareVersions, groupNews, newsWalk, shouldShowNews, unseenNews } from '../../src/shared/domain/help/whats-new';
 import { helpTexts } from '../../src/shared/presentation/textos-help';
 import { RELEASE_NOTES } from '../../src/shared/presentation/textos-whats-new';
 import pkg from '../../package.json';
@@ -81,6 +81,33 @@ describe('novidades desta versão', () => {
   it('quem nunca viu vê só as da versão atual; quem já viu a atual não vê nada', () => {
     expect(unseenNews(notes, '0.19.0', null).map((each) => each.version)).toEqual(['0.19.0']);
     expect(unseenNews(notes, '0.19.0', '0.19.0')).toEqual([]);
+  });
+
+  it('quem pulou versões recebe um resumo só, da mais nova para a mais velha, sem repetir título', () => {
+    const skipped = [
+      { version: '0.27.0', items: [{ title: 'A', place: 'x' }, { title: 'Repete', place: 'y' }] },
+      { version: '0.29.0', items: [{ title: 'C', place: 'y' }, { title: 'repete ', place: 'x' }] },
+      { version: '0.28.0', items: [] },
+    ];
+    const summary = catchUp(skipped, (item) => item.title);
+    expect(summary.versions).toEqual(['0.29.0', '0.27.0']);
+    expect(summary.items.map((item) => item.title)).toEqual(['C', 'repete ', 'A']);
+    expect(groupNews(summary.items, (item) => item.place, ['x', 'y', 'z']).map((group) => [group.key, group.items.length])).toEqual([
+      ['x', 2],
+      ['y', 1],
+    ]);
+  });
+
+  it('o passeio das novidades passa uma vez por lugar, pula o que não tem lugar e é curto', () => {
+    const items = ['a', 'b', 'a', null, 'c', 'd', 'e', 'f', 'g', 'h'].map((place, index) => ({ place, index }));
+    const walk = newsWalk(items, (item) => item.place);
+    expect(walk).toHaveLength(NEWS_WALK_MAX);
+    expect(walk[0]).toEqual({ key: 'a', items: [items[0], items[2]] });
+    expect(walk.map((stop) => stop.key)).not.toContain(null);
+  });
+
+  it('as notas da versão atual existem, e a versão do app tem notas', () => {
+    expect(RELEASE_NOTES.some((each) => each.version === '0.29.0' && each.items.length > 0)).toBe(true);
   });
 
   it('não abre sozinha para robôs nem sem nada novo', () => {

@@ -39,3 +39,68 @@ export function unseenNews<T>(all: readonly VersionNews<T>[], current: string, l
 export function shouldShowNews(input: { unseen: number; automated: boolean }): boolean {
   return !input.automated && input.unseen > 0;
 }
+
+/**
+ * "O que mudou desde que você abriu": quem pulou versões recebe um resumo só,
+ * não uma pilha de notas versão por versão. As notas de todas as versões não
+ * vistas viram uma lista, da mais nova para a mais velha, sem repetir o mesmo
+ * título (vale a nota mais nova).
+ */
+export interface CatchUp<T> {
+  /** As versões juntadas, da mais nova para a mais velha. */
+  versions: string[];
+  items: T[];
+}
+
+export function catchUp<T>(unseen: readonly VersionNews<T>[], titleOf: (item: T) => string): CatchUp<T> {
+  const ordered = [...unseen].sort((a, b) => compareVersions(b.version, a.version));
+  const seen = new Set<string>();
+  const items: T[] = [];
+  for (const version of ordered) {
+    for (const item of version.items) {
+      const title = titleOf(item).trim().toLowerCase();
+      if (seen.has(title)) continue;
+      seen.add(title);
+      items.push(item);
+    }
+  }
+  return { versions: ordered.filter((each) => each.items.length > 0).map((each) => each.version), items };
+}
+
+export interface NewsGroup<T, K> {
+  key: K;
+  items: T[];
+}
+
+/** Separa as notas pelo lugar do app onde ficam, na ordem dos lugares. Lugar sem nota não aparece. */
+export function groupNews<T, K>(items: readonly T[], keyOf: (item: T) => K, order: readonly K[]): NewsGroup<T, K>[] {
+  return order
+    .map((key) => ({ key, items: items.filter((item) => keyOf(item) === key) }))
+    .filter((group) => group.items.length > 0);
+}
+
+/** Quantos lugares o passeio das novidades visita, no máximo: é para ser curto. */
+export const NEWS_WALK_MAX = 6;
+
+export interface NewsWalkStop<T> {
+  /** O endereço do lugar (o mesmo lugar não é visitado duas vezes). */
+  key: string;
+  items: T[];
+}
+
+/**
+ * O passeio curto pelos lugares novos: um ponto por lugar onde há novidade,
+ * na ordem em que as notas aparecem, até NEWS_WALK_MAX. A nota sem lugar
+ * (ou de um lugar que a pessoa desligou) fica fora.
+ */
+export function newsWalk<T>(items: readonly T[], placeOf: (item: T) => string | null): NewsWalkStop<T>[] {
+  const stops: NewsWalkStop<T>[] = [];
+  for (const item of items) {
+    const key = placeOf(item);
+    if (key === null) continue;
+    const stop = stops.find((each) => each.key === key);
+    if (stop) stop.items.push(item);
+    else if (stops.length < NEWS_WALK_MAX) stops.push({ key, items: [item] });
+  }
+  return stops;
+}

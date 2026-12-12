@@ -61,6 +61,7 @@ export const learningTexts = {
     allReady: (count: number) => (count === 1 ? 'A tarefa aberta está com a lista completa.' : `As ${count} tarefas abertas estão com a lista completa.`),
     ready: 'Pronta',
     missing: (missing: number, total: number) => `Falta ${missing} de ${total}`,
+    andMore: (count: number) => `e mais ${count}`,
     stats: { open: 'Tarefas abertas', ready: 'Com a lista completa', missing: 'Itens faltando' },
     open: (title: string) => `Abrir a Qualidade de ${title}`,
     modeBlock: 'Segura a subida para homologação',

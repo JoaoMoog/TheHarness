@@ -72,7 +72,7 @@ export function availableTabs(id: PlaceId, features: Features, hidden: readonly 
 }
 
 /** O nome de uma aba dentro do lugar dela. */
-function tabLabel(tab: Route): string {
+export function tabLabel(tab: Route): string {
   if (tab.screen === 'settings') return tab.part === 'advanced' ? t.nav.advanced : tab.part === 'functions' ? t.nav.functions : t.nav.general;
   if (tab.screen === 'task' || tab.screen === 'incident') return t.nav.control;
   return t.nav[tab.screen];

@@ -77,9 +77,12 @@ test.describe('novidades desta versão', () => {
       }
     });
     await page.goto('/');
-    const news = page.getByRole('dialog', { name: 'Novidades desta versão' });
+    // Pulou várias versões: um resumo só, separado pelo lugar onde cada coisa fica.
+    const news = page.getByRole('dialog', { name: 'O que mudou desde que você abriu' });
     await expect(news).toBeVisible({ timeout: 10_000 });
-    await expect(news.getByText('"O que é isso?" em cada bloco')).toBeVisible();
+    await expect(news.getByText(/novidades de \d+ versões, num resumo só/)).toBeVisible();
+    await expect(news.getByRole('heading', { name: /Em Inteligência/ })).toBeVisible();
+    await expect(news.getByText('Uma caixa só: "Precisa de mim"')).toBeVisible();
     await news.getByRole('button', { name: 'Entendi' }).click();
     await expect(news).toBeHidden();
 
@@ -94,8 +97,29 @@ test.describe('novidades desta versão', () => {
     await page.getByRole('button', { name: 'Ver as novidades' }).click();
     const news = page.getByRole('dialog', { name: 'Novidades desta versão' });
     await expect(news.getByText('Versão 0.19.0')).toBeVisible();
-    await news.getByRole('button', { name: 'Abrir o glossário' }).click();
+    await news.getByRole('button', { name: 'Abrir o glossário' }).first().click();
     await expect(page.getByRole('dialog', { name: 'Glossário do Maestro' })).toBeVisible();
+  });
+
+  test('"Mostrar onde ficam" passa por cada lugar novo, um de cada vez', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'webdriver', { get: () => false });
+      localStorage.setItem('maestro-novidades-vistas', '0.27.0');
+      localStorage.setItem('maestro-passeio-visto', '99');
+    });
+    await page.goto('/');
+    const news = page.getByRole('dialog', { name: 'O que mudou desde que você abriu' });
+    await expect(news).toBeVisible({ timeout: 10_000 });
+    await news.getByRole('button', { name: 'Mostrar onde ficam' }).click();
+    const walk = page.getByTestId('news-walk');
+    await expect(walk).toBeVisible();
+    await expect(walk).toContainText(/1 de \d+/);
+    const first = await walk.getByRole('heading').textContent();
+    await walk.getByRole('button', { name: 'Próximo lugar' }).click();
+    await expect(walk).toContainText(/2 de \d+/);
+    await expect(walk.getByRole('heading')).not.toHaveText(first ?? '');
+    await walk.getByRole('button', { name: 'Sair do passeio' }).click();
+    await expect(walk).toHaveCount(0);
   });
 
   test('não abre sozinha para os testes de tela', async ({ page }) => {

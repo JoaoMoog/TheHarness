@@ -14,6 +14,7 @@ import { startTourIfFirstTime } from '@/lib/tour';
 import { AppProvider, useApp } from '@/lib/app';
 import { navigate, useRoute } from '@/lib/router';
 import { useWhatsNewOnUpdate } from '@/lib/whats-new';
+import { NewsWalk } from '@/components/whats-new';
 import { useDensity } from '@/lib/density';
 import { useRememberPlace } from '@/lib/restore';
 import { KeyboardShortcuts } from '@/components/shortcuts';
@@ -101,6 +102,7 @@ function Root(): ReactNode {
       <Overlays />
       <KeyboardShortcuts />
       <Tour />
+      <NewsWalk />
     </>
   );
 }

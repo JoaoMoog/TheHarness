@@ -50,6 +50,8 @@ export function LearningScreen(): ReactNode {
 
 /* ----------------------------------------------- antes da homologação */
 
+/** Quantos itens que faltam aparecem por tarefa; o resto fica na aba Qualidade dela. */
+const READY_SHOWN = 3;
 const READY_PAGE = 6;
 
 /** Abre a tarefa já na aba Qualidade (a aba aberta de cada tarefa fica lembrada). */
@@ -106,7 +108,11 @@ function ReadyPanel(): ReactNode {
                         {task.cardId !== undefined ? <span className="text-muted-foreground tabular-nums">#{task.cardId} </span> : null}
                         {task.title}
                       </a>
-                      <span className="text-caption text-muted-foreground">{gate.report.missing.map((item) => item.label).join(' · ')}</span>
+                      <span className="text-caption text-muted-foreground">{gate.report.missing
+                          .slice(0, READY_SHOWN)
+                          .map((item) => item.label)
+                          .join(' · ')}
+                        {gate.report.missing.length > READY_SHOWN ? ` · ${r.andMore(gate.report.missing.length - READY_SHOWN)}` : null}</span>
                     </span>
                     <span className="flex shrink-0 flex-wrap items-center gap-2">
                       <Pill tone={gate.mode === 'bloquear' ? 'warn' : 'neutral'}>{r.missing(gate.report.missing.length, gate.report.rows.length)}</Pill>

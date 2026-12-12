@@ -1,6 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
+import type { Route } from '@shared/contracts/routes';
 import { unseenNews, shouldShowNews } from '@shared/domain/help/whats-new';
 import { RELEASE_NOTES } from '@shared/presentation/textos-whats-new';
+import type { NewsItem } from '@shared/presentation/textos-whats-new';
 import { useApp } from '@/lib/app';
 
 /**
@@ -58,4 +60,39 @@ export function useWhatsNewOnUpdate(): void {
     }, SETTLE_MS);
     return () => window.clearInterval(timer);
   }, [busy, open]);
+}
+
+/**
+ * O passeio curto pelos lugares das novidades: um cartão no canto que leva a
+ * cada lugar novo, um por vez. Não escurece a tela: dá para olhar e clicar.
+ */
+export interface NewsWalkPlace {
+  route: Route;
+  items: NewsItem[];
+}
+
+const WALK_CHANGED = 'maestro-passeio-novidades';
+let walk: readonly NewsWalkPlace[] | null = null;
+
+function walkChanged(): void {
+  window.dispatchEvent(new Event(WALK_CHANGED));
+}
+
+export function startNewsWalk(places: readonly NewsWalkPlace[]): void {
+  walk = places.length > 0 ? places : null;
+  walkChanged();
+}
+
+export function endNewsWalk(): void {
+  walk = null;
+  walkChanged();
+}
+
+function subscribeWalk(onChange: () => void): () => void {
+  window.addEventListener(WALK_CHANGED, onChange);
+  return () => window.removeEventListener(WALK_CHANGED, onChange);
+}
+
+export function useNewsWalk(): readonly NewsWalkPlace[] | null {
+  return useSyncExternalStore(subscribeWalk, () => walk, () => null);
 }

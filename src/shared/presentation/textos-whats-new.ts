@@ -21,6 +21,34 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     version: '0.29.0',
     items: [
       {
+        title: 'Menu revisto',
+        text: 'Sala tem a Sala e o Plano da semana. Entregas tem Subidas, Ambientes e Pipelines. Inteligência tem Agentes, Cérebro (com o Primeiro dia dentro), Custos e Qualidade, que antes se chamava Aprender. Os links antigos continuam abrindo o lugar certo.',
+        go: { label: 'Ver em Qualidade', to: { screen: 'learning' } },
+      },
+      {
+        title: 'Uma caixa só: "Precisa de mim"',
+        text: 'Aprovações, PRs para revisar, prazos, novidades e avisos ficam juntos no sino, com filtros. A Sala mostra os 5 primeiros e "Ver tudo" abre a caixa.',
+      },
+      {
+        title: 'Desligar o que você não usa',
+        text: 'Em Ajustes › Funções, desligue o que não faz parte do seu trabalho (Cérebro, Custos, Ambientes, voz e outras). Some do menu, da Sala e do passeio; liga de novo quando quiser.',
+        go: { label: 'Abrir as Funções', to: { screen: 'settings', part: 'functions' } },
+      },
+      {
+        title: 'Custo num lugar só',
+        text: 'Custos tem tudo: o uso do Copilot, a média por vez de cada trabalho da IA, em quê cada tarefa gastou e a AWS por sistema. Agentes, a tarefa e a Sala mostram só o número, com o link para Custos.',
+        go: { label: 'Ver em Custos', to: { screen: 'costs' } },
+      },
+      {
+        title: 'Uma palavra para cada coisa',
+        text: 'O app usa as mesmas palavras do glossário em todo lugar: Subida, Subir para homologação, card, pedido. O glossário mostra também as palavras que o Maestro não usa.',
+        go: { label: 'Abrir o glossário', to: 'glossary' },
+      },
+      {
+        title: 'O que mudou desde que você abriu',
+        text: 'Ficou umas versões sem abrir? Esta janela junta tudo num resumo só, separado pelo lugar onde cada coisa fica, e "Mostrar onde ficam" leva você a cada lugar novo, um por vez.',
+      },
+      {
         title: 'Pôr à prova: conferir de verdade',
         text: 'Em Conexões, "Conferir de verdade" faz uma leitura inofensiva em cada serviço (Azure, Teams, agenda, AWS, Datadog, bancos, IA) e diz em verde, amarelo ou vermelho o que funciona e o que falta, como "Falta permissão: ce:GetCostAndUsage".',
         go: { label: 'Abrir Conexões', to: { screen: 'connections' } },
@@ -362,4 +390,27 @@ export const whatsNewTexts = {
   replay: 'Ver as novidades',
   /** Quando a pessoa pede para ver e não há nota nenhuma. */
   none: 'Ainda não há notas de versão para mostrar.',
+  /** Quem pulou versões: um resumo só, juntando todas. */
+  catchUpTitle: 'O que mudou desde que você abriu',
+  catchUpIntro: (count: number, versions: number) =>
+    `${count} ${count === 1 ? 'novidade' : 'novidades'} de ${versions} versões, num resumo só e separadas pelo lugar do app onde ficam.`,
+  singleIntro: (version: string) => `O que chegou na versão ${version}, separado pelo lugar do app onde fica.`,
+  places: {
+    room: 'Na Sala',
+    delivery: 'Em Entregas',
+    intelligence: 'Em Inteligência',
+    settings: 'Em Ajustes',
+    everywhere: 'Em todo o app',
+  },
+  moreHere: (count: number) => `Mais ${count} aqui`,
+  lessHere: 'Mostrar menos',
+  /** O passeio curto pelos lugares novos. */
+  walk: 'Mostrar onde ficam',
+  walkHint: (count: number) => `Um passeio curto por ${count} ${count === 1 ? 'lugar' : 'lugares'}, um de cada vez.`,
+  walkLabel: 'Onde ficam as novidades',
+  walkStep: (index: number, total: number) => `${index} de ${total}`,
+  walkNext: 'Próximo lugar',
+  walkBack: 'Voltar',
+  walkFinish: 'Terminar',
+  walkLeave: 'Sair do passeio',
 };
