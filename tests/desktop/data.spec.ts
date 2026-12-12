@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { STATE_VERSION, emptyState } from '../../src/shared/application/persisted';
-import { closeApp, goToToday, launchApp } from './app';
+import { closeApp, goToRoom, launchApp, myList } from './app';
 import type { Launched } from './app';
 
 /**
@@ -27,12 +27,11 @@ test('o que foi anotado continua lá depois de fechar e abrir o app de novo', as
   // O app da própria pessoa abre na Sala de controle: vazio, e nada inventado.
   await expect(window.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
   await expect(window.getByText('Dados de exemplo')).toHaveCount(0);
-  await goToToday(window);
-  // O que precisa da pessoa fica nos cartões: não há lista à parte.
+  // O que precisa da pessoa fica em cada tarefa: não há lista à parte.
   await expect(window.getByRole('heading', { level: 2, name: 'Precisa de você' })).toHaveCount(0);
 
   // Uma mensagem colada do Teams (quem pediu vem junto), que vira tarefa com um clique e é começada.
-  const box = window.getByRole('main').getByRole('textbox', { name: 'Anotar pedido' });
+  const box = window.getByRole('main').getByRole('textbox', { name: 'Anotar um pedido' });
   await box.focus();
   await box.evaluate((element) => {
     const data = new DataTransfer();
@@ -41,12 +40,12 @@ test('o que foi anotado continua lá depois de fechar e abrir o app de novo', as
   });
   await expect(box).toHaveValue('No extrato em PDF, o total precisa vir em negrito.');
   await box.press('Enter');
-  // O pedido entra na coluna Pedidos do quadro, na mesma tela, e vira tarefa ali.
-  const requests = window.getByRole('region', { name: 'Pedidos' });
-  await requests.getByRole('button', { name: 'Virar tarefa' }).click();
-  await expect(requests).toContainText('Nada esperando. Anote um pedido acima.');
+  // O pedido entra na lista de "Minhas tarefas", na mesma tela, e vira tarefa pela janela dele.
+  await myList(window).getByRole('listitem').filter({ hasText: 'total precisa vir em negrito' }).getByRole('button').first().click();
+  await window.getByRole('dialog', { name: 'Pedidos soltos' }).getByRole('button', { name: 'Virar tarefa' }).click();
+  await expect(window.getByRole('dialog')).toHaveCount(0);
   await window.getByRole('button', { name: 'Começar: No extrato em PDF, o total precisa vir em negrito' }).click();
-  await window.getByRole('article').getByRole('link').click();
+  await window.getByRole('region', { name: /^Você está em: / }).getByRole('link').first().click();
   // Nada pergunta onde a pessoa parou: quem pergunta é o check-in, quando a pessoa a abre.
   await expect(window.getByText('Ainda sem "onde parei". O check-in pergunta.')).toBeVisible();
 
@@ -61,13 +60,10 @@ test('o que foi anotado continua lá depois de fechar e abrir o app de novo', as
   // E a abertura seguinte encontra tudo.
   launched = await launchApp({ dataDir });
   window = launched.window;
-  await goToToday(window);
-  const doing = window.locator('section').filter({ has: window.getByRole('heading', { level: 2, name: 'Fazendo' }) });
-  await expect(doing.getByRole('article')).toHaveCount(1);
-  await expect(doing.getByRole('article').getByRole('link', { name: 'No extrato em PDF, o total precisa vir em negrito' })).toBeVisible();
-  // Ainda é a tarefa atual (numa janela estreita, a barra de cima não tem espaço para ela; a Hoje sempre tem).
-  const now = window.locator('section').filter({ has: window.getByRole('heading', { level: 2, name: 'Agora' }) });
-  await expect(now.getByRole('link', { name: 'No extrato em PDF, o total precisa vir em negrito' })).toBeVisible();
+  await goToRoom(window);
+  // Ainda é a tarefa atual (numa janela estreita, a barra de cima não tem espaço para ela; a Sala sempre tem).
+  const now = window.getByRole('region', { name: /^Você está em: / });
+  await expect(now.getByRole('link', { name: /No extrato em PDF, o total precisa vir em negrito/ })).toBeVisible();
 });
 
 test('um arquivo de dados que não dá para ler é posto de lado, e o app abre pela cópia anterior e avisa', async () => {
@@ -82,8 +78,8 @@ test('um arquivo de dados que não dá para ler é posto de lado, e o app abre p
   const { window } = launched;
   const notice = window.getByRole('alert');
   await expect(notice).toContainText('Não consegui ler seus dados e abri a cópia mais recente que estava boa.');
-  await goToToday(window);
-  await expect(window.getByRole('region', { name: 'Pedidos' })).toContainText('Pedido de antes do problema.');
+  await goToRoom(window);
+  await expect(myList(window)).toContainText('Pedido de antes do problema.');
 
   // O arquivo que não deu para ler continua lá, intacto, com outro nome.
   const aside = (await readdir(dir)).filter((name) => name.startsWith('state.unreadable-'));

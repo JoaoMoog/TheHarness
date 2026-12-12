@@ -24,14 +24,13 @@ test('ligado em Ajustes, um pedido escrito vira uma tarefa cujo código a IA lê
   await automatic.click();
   await expect(automatic).toBeChecked();
 
-  await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' }).click();
-  const box = page.getByRole('textbox', { name: 'Anotar pedido' });
+  await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
+  const box = page.getByRole('textbox', { name: 'Anotar um pedido' });
   await box.fill('O extrato em PDF precisa mostrar o CNPJ no cabeçalho.');
   await box.press('Enter');
 
-  // Ela aparece no quadro sozinha, escrita pela IA.
-  await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' }).click();
-  const card = section(page, 'A fazer').getByRole('link', { name: /extrato em PDF precisa mostrar o CNPJ/ });
+  // Ela aparece na lista da Sala sozinha, escrita pela IA.
+  const card = page.getByRole('list', { name: 'As outras' }).getByRole('link', { name: /extrato em PDF precisa mostrar o CNPJ/ });
   await expect(card).toBeVisible({ timeout: 10_000 });
   await card.click();
   const prevalidation = section(page, 'Pré-validação');
@@ -46,9 +45,9 @@ test('ligado em Ajustes, um pedido escrito vira uma tarefa cujo código a IA lê
 test('o aviso acompanha um pedido anotado: entendido, virou tarefa, código lido; desfazer e refazer são um clique cada', async ({ page }) => {
   await page.goto('/#ajustes');
   await page.getByRole('switch', { name: 'Automático' }).click();
-  await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
-  const box = page.getByRole('textbox', { name: 'Anotar pedido' });
+  await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+  const box = page.getByRole('textbox', { name: 'Anotar um pedido' });
   await box.fill('No extrato em PDF, o total precisa vir em negrito.');
   await box.press('Enter');
 
@@ -74,8 +73,8 @@ test('o aviso acompanha um pedido anotado: entendido, virou tarefa, código lido
 test('um pedido escrito com o Automático ligado recebe o mesmo aviso, não só "guardado"', async ({ page }) => {
   await page.goto('/#ajustes');
   await page.getByRole('switch', { name: 'Automático' }).click();
-  await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' }).click();
-  const box = page.getByRole('textbox', { name: 'Anotar pedido' });
+  await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
+  const box = page.getByRole('textbox', { name: 'Anotar um pedido' });
   await box.fill('Obrigado!');
   await box.press('Enter');
   const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });

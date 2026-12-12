@@ -1,4 +1,4 @@
-import { ClipboardCheck, CircleCheck, Compass, LoaderCircle, Play, RefreshCw, TriangleAlert } from 'lucide-react';
+import { CircleCheck, Compass, LoaderCircle, Play, RefreshCw, TriangleAlert } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { FocusAnswer } from '@shared/contracts/desktop';
@@ -10,17 +10,17 @@ import { freeMinutes } from '@shared/domain/calendar/calendar';
 import { suggestNext } from '@shared/domain/tasks/next';
 import { focusNoticeOf } from '@shared/domain/tasks/notice';
 import { taskRoute } from '@shared/contracts/routes';
-import { Button, Panel, Pill, cx } from '@/components/kit';
+import { Button, Pill, cx } from '@/components/kit';
 import { Today } from '@/components/day';
 import { FocusToast } from '@/components/focus-toast';
-import { useApp, useTalk } from '@/lib/app';
+import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
 
 /**
- * A tarefa atual, sempre à vista: na barra do topo, no alto da Visão geral e
- * na própria tarefa. Sem nenhuma, a Visão geral diz por onde começar: uma
- * tarefa, o motivo e o primeiro passo. Nada é cronometrado: não há nada para
+ * A tarefa atual, sempre à vista: na barra do topo, na Sala e na própria
+ * tarefa. Sem nenhuma, a Sala diz por onde começar: uma tarefa, o motivo e o
+ * primeiro passo. Nada é cronometrado: não há nada para
  * pausar, nem nada para clicar para continuar. O "onde parei" vem da Conversa;
  * nada aqui pergunta isso.
  */
@@ -200,102 +200,62 @@ export function FocusNoticeInPage(): ReactNode {
   );
 }
 
-/** No alto da Visão geral: a tarefa atual, ou por onde começar. */
-export function NowCard(): ReactNode {
+/**
+ * "Por onde começo?", na lista de tarefas da Sala: uma tarefa, o porquê e o
+ * primeiro passo, com "Outra" e "Começar". Leva em conta as branches que já
+ * estão abertas neste computador e, com o calendário, o tempo livre até a
+ * próxima reunião. A tarefa atual nunca é sugerida: ela já é da pessoa.
+ */
+export function NextSuggestion({ onStarted, showDay = true }: { onStarted?: () => void; showDay?: boolean }): ReactNode {
   const { api, snapshot, features, now } = useApp();
   const { task } = useNow();
-  const talk = useTalk();
   const [skip, setSkip] = useState<string[]>([]);
-  /** Numa tarefa, "Por onde começo?" mostra uma sugestão no cartão; a tarefa só muda com "Começar". */
-  const [choosing, setChoosing] = useState(false);
   const checkedOut = useMemo(() => tasksCheckedOut(snapshot.tasks, snapshot.repositories.map((repository) => repository.localBranch)), [snapshot.tasks, snapshot.repositories]);
   // Até a próxima reunião, quando o calendário é lido; até o fim do dia, quando não é.
   const free = freeMinutes(snapshot, now);
   const calendar = features.calendar && snapshot.meetings !== undefined;
-  const asking = !task || choosing;
-  // A tarefa atual não é uma sugestão: ela já é da pessoa.
   const passed = task ? [...skip, task.id] : skip;
-  const suggestion = asking ? suggestNext(snapshot, now, { skip: passed, checkedOut, ...(free === undefined ? {} : { freeMinutes: free }) }) : null;
+  const suggestion = suggestNext(snapshot, now, { skip: passed, checkedOut, ...(free === undefined ? {} : { freeMinutes: free }) });
   const suggested = suggestion ? snapshot.tasks.find((candidate) => candidate.id === suggestion.taskId) : undefined;
   const titleId = useId();
-  const choosingId = useId();
 
-  const where = (Heading: 'h2' | 'h3', id?: string): ReactNode => (
-    <div className="flex flex-col gap-3">
-      <Heading id={id} className="font-heading text-base font-semibold">
+  return (
+    <section aria-labelledby={titleId} className="flex flex-col gap-2">
+      <h3 id={titleId} className="flex items-center gap-1.5 text-sm font-semibold">
+        <Compass aria-hidden className="size-4 text-primary" />
         {t.now.suggestTitle}
-      </Heading>
+      </h3>
       {suggestion && suggested ? (
-        <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-          <div className="min-w-0 flex-1 basis-72" aria-live="polite">
-            <a href={hrefFor(taskRoute(suggested))} className="font-heading text-lg font-semibold hover:underline">
+        <>
+          <div className="min-w-0" aria-live="polite">
+            <a href={hrefFor(taskRoute(suggested))} className="font-medium hover:underline">
               {suggested.title}
             </a>
             <p className="text-sm">{whyText(suggestion.reasons, now)}</p>
-            {suggestion.firstStep ? <p className="mt-1 text-sm text-muted-foreground">{firstStepText(suggestion.firstStep)}</p> : null}
+            {suggestion.firstStep ? <p className="mt-0.5 text-sm text-muted-foreground">{firstStepText(suggestion.firstStep)}</p> : null}
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="ghost" icon={<RefreshCw aria-hidden className="size-4" />} onClick={() => setSkip([...skip, suggestion.taskId])}>
-              {t.now.another}
-            </Button>
             <Button
+              size="sm"
               variant="primary"
-              icon={<Play aria-hidden className="size-4" />}
+              icon={<Play aria-hidden className="size-3.5" />}
               aria-label={t.now.startNamed(suggested.title)}
               onClick={() => {
-                setChoosing(false);
+                onStarted?.();
                 void api.focusTask(suggested.id);
               }}
             >
               {t.now.start}
             </Button>
+            <Button size="sm" variant="ghost" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={() => setSkip([...skip, suggestion.taskId])}>
+              {t.now.another}
+            </Button>
           </div>
-        </div>
+        </>
       ) : (
-        <p className="text-muted-foreground">{t.now.nothing}</p>
+        <p className="text-sm text-muted-foreground">{t.now.nothing}</p>
       )}
-    </div>
-  );
-
-  if (task) {
-    return (
-      <Panel aria-labelledby={titleId} className="border-primary/40">
-        <div className="flex flex-wrap items-start gap-x-6 gap-y-3 px-5 py-4">
-          <div className="min-w-0 flex-1 basis-72">
-            <h2 id={titleId} className="flex items-center gap-2 text-sm font-semibold text-primary">
-              <span aria-hidden className="size-2 rounded-full bg-success" />
-              {t.now.title}
-            </h2>
-            <a href={hrefFor(taskRoute(task))} className="mt-1 block font-heading text-lg font-semibold hover:underline">
-              {task.title}
-            </a>
-            <p className="mt-1 text-sm">{task.stoppedAt ? t.now.whereStopped(task.stoppedAt.note) : <span className="text-muted-foreground">{t.now.noNote}</span>}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="ghost" icon={<Compass aria-hidden className="size-4" />} aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
-              {t.now.suggestTitle}
-            </Button>
-            <Button icon={<ClipboardCheck aria-hidden className="size-4" />} onClick={talk}>
-              {t.now.talk}
-            </Button>
-          </div>
-        </div>
-        {choosing ? (
-          <section aria-labelledby={choosingId} className="border-t border-border px-5 py-4">
-            {where('h3', choosingId)}
-          </section>
-        ) : null}
-        <Today className="border-t border-border px-5 py-3" />
-      </Panel>
-    );
-  }
-
-  return (
-    <Panel aria-labelledby={titleId}>
-      <div className="flex flex-col gap-3 px-5 py-4">
-        {where('h2', titleId)}
-        {calendar ? <Today /> : free !== undefined ? <p className="text-caption text-muted-foreground">{t.now.leftToday(duration(free))}</p> : null}
-      </div>
-    </Panel>
+      {!showDay ? null : calendar ? <Today className="pt-1" /> : free !== undefined ? <p className="text-caption text-muted-foreground">{t.now.leftToday(duration(free))}</p> : null}
+    </section>
   );
 }

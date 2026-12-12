@@ -9,8 +9,6 @@ import { taskRef } from '../domain/tasks/naming';
 export type Route =
   /** A Sala de controle: tudo numa tela só (a tela inicial). */
   | { screen: 'control' }
-  /** Hoje: a tarefa atual, o que precisa da pessoa, os pedidos e o quadro, numa tela só. */
-  | { screen: 'overview' }
   /** `ref` é o número do card quando a tarefa tem um; se não, o id da própria tarefa. */
   | { screen: 'task'; ref: string }
   | { screen: 'promotions' }
@@ -27,7 +25,6 @@ export type ScreenId = Route['screen'];
 
 const NAMES = {
   control: 'sala',
-  overview: 'hoje',
   promotions: 'subidas',
   environments: 'ambientes',
   pipelines: 'pipelines',
@@ -38,16 +35,18 @@ const NAMES = {
   conversation: 'conversa',
 } as const;
 
-/** Endereços das telas que viraram a Hoje: um link antigo continua chegando lá. */
-const OLD_HOME = new Set(['visao-geral', 'tarefas', 'caixa-de-entrada']);
-const OLD_BOARD: Route = { screen: 'overview' };
+/**
+ * Endereços de telas que não existem mais e viraram a Sala: a Hoje (e as telas
+ * que tinham virado a Hoje antes dela) e o lugar "Trabalho". Um link antigo
+ * continua chegando a algum lugar.
+ */
+const OLD_HOME = new Set(['hoje', 'trabalho', 'visao-geral', 'tarefas', 'caixa-de-entrada']);
 
 /**
- * Os endereços dos cinco lugares do menu. Cada um abre a primeira tela dele;
- * os endereços de cada tela (#hoje, #subidas, #cerebro...) continuam valendo.
+ * Os endereços dos lugares do menu. Cada um abre a primeira tela dele;
+ * os endereços de cada tela (#subidas, #cerebro...) continuam valendo.
  */
 const PLACE_NAMES: Readonly<Record<string, Route>> = {
-  trabalho: { screen: 'overview' },
   entregas: { screen: 'promotions' },
   inteligencia: { screen: 'agents' },
 };
@@ -78,7 +77,7 @@ export function parseHash(hash: string): Route {
     return pipelineId ? { screen: 'pipelines', pipelineId } : { screen: 'pipelines' };
   }
 
-  if (OLD_HOME.has(name)) return OLD_BOARD;
+  if (OLD_HOME.has(name)) return HOME;
   if (name === ADVANCED) return { screen: 'settings', part: 'advanced' };
   const place = PLACE_NAMES[name];
   if (place) return place;
@@ -91,21 +90,21 @@ export function taskRoute(task: Pick<Task, 'id' | 'cardId'>): Route {
   return { screen: 'task', ref: taskRef(task) };
 }
 
-/** A tela a que uma rota pertence: uma tarefa fica dentro de "Hoje". */
+/** A tela a que uma rota pertence: uma tarefa fica dentro da Sala, onde está a lista de tarefas. */
 export function sectionOf(route: Route): Exclude<ScreenId, 'task'> {
-  return route.screen === 'task' ? 'overview' : route.screen;
+  return route.screen === 'task' ? 'control' : route.screen;
 }
 
 /**
- * Os cinco lugares do menu. Antes eram nove; agora as telas parecidas ficam
- * juntas, em abas dentro do lugar delas.
- * - Sala: o início.
- * - Trabalho: a Hoje, as tarefas e o check-in.
+ * Os quatro lugares do menu. Eram nove; as telas parecidas ficaram juntas, em
+ * abas dentro do lugar delas, e a Hoje saiu porque a Sala já mostra as
+ * tarefas, os pedidos e o que precisa da pessoa.
+ * - Sala: o início, com as tarefas; a tela de uma tarefa e o check-in ficam nela.
  * - Entregas: Subidas, Ambientes e Pipelines.
  * - Inteligência: Agentes e Cérebro.
  * - Ajustes: as perguntas, as Conexões e o Avançado.
  */
-export type PlaceId = 'room' | 'work' | 'delivery' | 'intelligence' | 'settings';
+export type PlaceId = 'room' | 'delivery' | 'intelligence' | 'settings';
 
 export interface Place {
   id: PlaceId;
@@ -115,7 +114,6 @@ export interface Place {
 
 export const PLACES: readonly Place[] = [
   { id: 'room', tabs: [{ screen: 'control' }] },
-  { id: 'work', tabs: [{ screen: 'overview' }] },
   { id: 'delivery', tabs: [{ screen: 'promotions' }, { screen: 'environments' }, { screen: 'pipelines' }] },
   { id: 'intelligence', tabs: [{ screen: 'agents' }, { screen: 'brain' }] },
   { id: 'settings', tabs: [{ screen: 'settings' }, { screen: 'connections' }, { screen: 'settings', part: 'advanced' }] },
@@ -123,8 +121,7 @@ export const PLACES: readonly Place[] = [
 
 const PLACE_OF: Readonly<Record<Exclude<ScreenId, 'task'>, PlaceId>> = {
   control: 'room',
-  overview: 'work',
-  conversation: 'work',
+  conversation: 'room',
   promotions: 'delivery',
   environments: 'delivery',
   pipelines: 'delivery',
@@ -134,7 +131,7 @@ const PLACE_OF: Readonly<Record<Exclude<ScreenId, 'task'>, PlaceId>> = {
   connections: 'settings',
 };
 
-/** O lugar do menu a que uma rota pertence: uma tarefa e o check-in ficam em "Trabalho". */
+/** O lugar do menu a que uma rota pertence: uma tarefa e o check-in ficam na Sala. */
 export function placeOf(route: Route): PlaceId {
   return PLACE_OF[sectionOf(route)];
 }

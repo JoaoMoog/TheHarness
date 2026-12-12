@@ -37,6 +37,11 @@ export const helpTexts = {
       what: 'As tarefas que esperam alguém (uma pessoa ou o card de outro time) e os pedidos com prazo perto ou passado.',
       todo: 'Copie a cobrança pronta ou avise quem pediu. Nada é enviado sozinho: o texto vai para a área de transferência.',
     },
+    news: {
+      title: 'Novidades',
+      what: 'O que mudou desde o seu último "Visto": build quebrado, card que mudou no Azure, PR esperando você, Subida que entrou no ar. Com a IA ligada, ela diz por onde começar.',
+      todo: 'Siga a ordem do "Comece por" e clique em "Visto" quando terminar de ler.',
+    },
     myDay: {
       title: 'Meu dia',
       what: 'A daily pronta, as horas de hoje em cada tarefa e a sua semana em números, tudo a partir do que você fez no app.',
@@ -76,11 +81,6 @@ export const helpTexts = {
       title: 'Projetos',
       what: 'Quanto falta em cada projeto e se ele está no prazo, pelos cards e prazos de cada sistema.',
       todo: 'Clique num projeto para ver o card que pode atrasar.',
-    },
-    overview: {
-      title: 'Hoje',
-      what: 'O quadro das suas tarefas, da fila até pronta para produção, com os pedidos que chegaram.',
-      todo: 'Arraste ou abra uma tarefa para começar; um pedido solto vira card com um clique.',
     },
     promotions: {
       title: 'Subidas',

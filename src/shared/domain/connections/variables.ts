@@ -45,7 +45,7 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'REVISAO_IA', group: 'ai', kind: 'choice', secret: false, fallback: 'bloquear', options: ['bloquear', 'avisar', 'desligada'] },
   // Quando a pipeline de uma tarefa quebra por código ou teste: "fazer" corrige e abre o PR sozinho, "propor" só mostra o botão.
   { name: 'BUILD_CORRECAO_IA', group: 'ai', kind: 'choice', secret: false, fallback: 'fazer', options: ['fazer', 'propor', 'desligada'] },
-  // As novidades da tela Hoje: "ligado" deixa a IA resumir e pôr em ordem; desligado, a lista vem na ordem do app.
+  // As novidades da Sala: "ligado" deixa a IA resumir e pôr em ordem; desligado, a lista vem na ordem do app.
   { name: 'RESUMO_IA', group: 'ai', kind: 'choice', secret: false, fallback: 'ligado', options: ['ligado', 'desligado'] },
   // O modelo dos agentes que só leem e classificam (as mensagens do Teams): "basico" usa o mais barato da IA em uso.
   { name: 'MODELO_BASICO', group: 'ai', kind: 'text', secret: false, fallback: 'basico' },

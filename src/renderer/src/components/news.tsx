@@ -1,5 +1,5 @@
 import { Check, ChevronRight, ExternalLink, LoaderCircle, Sparkles } from 'lucide-react';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Snapshot } from '@shared/contracts/api';
 import { taskRoute } from '@shared/contracts/routes';
@@ -12,10 +12,13 @@ import { Button, Disclosure, Panel, ToneIcon } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
+import { HelpTip } from '@/components/help';
+import { Pager } from '@/components/pager';
+import { pageOf } from '@shared/kernel/page';
 import { t } from '@/textos';
 
 /**
- * "Novidades", no alto da Hoje: o que mudou desde a última vez que a pessoa
+ * "Novidades", no alto da Sala: o que mudou desde a última vez que a pessoa
  * disse "Visto" e, primeiro, por onde começar. Nada para clicar para a IA
  * trabalhar: com ela ligada, o resumo chega sozinho quando as novidades mudam.
  */
@@ -34,6 +37,9 @@ const TONE: Record<NewsKind, Tone> = {
   'release-live': 'ok',
 };
 
+/** Quantas novidades cabem de uma vez na lista de todas; o resto fica nas páginas seguintes. */
+const NEWS_PAGE = 8;
+
 /** Espera as novidades pararem de mudar antes de pedir o resumo à IA. */
 const SETTLE_MS = 1500;
 
@@ -43,7 +49,7 @@ function linkOf(item: NewsItem, snapshot: Snapshot): Link {
   const inApp = (route: Route): Link => ({ href: hrefFor(route), external: false });
   if (item.kind === 'review-waiting') {
     const request = snapshot.reviewRequests?.find((candidate) => candidate.id === item.requestId);
-    return request ? { href: request.url, external: true } : inApp({ screen: 'overview' });
+    return request ? { href: request.url, external: true } : inApp({ screen: 'control' });
   }
   if (item.kind === 'release-live' || item.kind === 'release-failed') return inApp({ screen: 'promotions' });
   const task = 'taskId' in item && item.taskId ? snapshot.tasks.find((candidate) => candidate.id === item.taskId) : undefined;
@@ -52,7 +58,7 @@ function linkOf(item: NewsItem, snapshot: Snapshot): Link {
     const run = snapshot.runs.find((candidate) => candidate.id === item.runId);
     return inApp(run ? { screen: 'pipelines', pipelineId: run.pipelineId } : { screen: 'pipelines' });
   }
-  return inApp({ screen: 'overview' });
+  return inApp({ screen: 'control' });
 }
 
 function NewsRow({ item, step, number, showTime }: { item: NewsItem; step?: string; number?: number; showTime?: boolean }): ReactNode {
@@ -64,7 +70,7 @@ function NewsRow({ item, step, number, showTime }: { item: NewsItem; step?: stri
     <a
       href={link.href}
       {...(link.external ? { target: '_blank', rel: 'noreferrer' } : {})}
-      className="flex items-start gap-3 px-5 py-2.5 hover:bg-muted"
+      className="flex items-start gap-3 px-4 py-2 hover:bg-muted"
     >
       {number === undefined ? (
         <ToneIcon tone={TONE[item.kind]} className="mt-0.5 size-4 shrink-0" />
@@ -95,6 +101,7 @@ export function News(): ReactNode {
   const items = useMemo(() => buildNews(snapshot, since, systemId), [snapshot, since.getTime(), systemId]);
   const key = `${systemId ?? '*'}:${newsKey(items)}`;
   const n = t.news;
+  const [page, setPage] = useState(0);
 
   // As novidades mudaram (ou a tela abriu): a IA resume sozinha, quando está ligada.
   const anyChange = snapshot.tasks.some((task) => task.cardChange && !task.cardChange.ai);
@@ -114,32 +121,39 @@ export function News(): ReactNode {
           return item ? [{ item, text: step.text }] : [];
         })
       : startHere(items).map((item) => ({ item }));
+  const shown = pageOf(items, page, NEWS_PAGE);
   const sinceText = n.since(dayAndTime(since.toISOString(), now).toLowerCase());
 
   if (items.length === 0) {
     return (
-      <section aria-label={n.title} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-card px-5 py-3 text-sm">
+      <section aria-label={n.title} data-tour="news" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-card px-4 py-2.5 text-sm">
         <Sparkles aria-hidden className="size-4 text-muted-foreground" />
-        <span className="font-medium">{n.title}</span>
+        <span className="flex items-center gap-1">
+          <span className="text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">{n.title}</span>
+          <HelpTip topic="news" />
+        </span>
         <span className="text-muted-foreground">{n.empty}</span>
       </section>
     );
   }
 
   return (
-    <Panel aria-labelledby="news-title">
-      <header className="flex min-h-14 flex-wrap items-center gap-x-2.5 gap-y-1 px-5 pt-1">
-        <h2 id="news-title" className="font-heading text-base font-semibold">
-          {n.title}
-        </h2>
+    <Panel aria-labelledby="news-title" data-tour="news" className="gap-0 py-0">
+      <header className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-4 pt-3 pb-2">
+        <span className="flex items-center gap-1">
+          <h2 id="news-title" className="text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+            {n.title}
+          </h2>
+          <HelpTip topic="news" />
+        </span>
         <span className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-muted px-1.5 text-xs font-medium text-muted-foreground tabular-nums">{items.length}</span>
-        <span className="text-sm text-muted-foreground">{sinceText}</span>
+        <span className="text-caption text-muted-foreground">{sinceText}</span>
         <Button size="sm" variant="ghost" className="ml-auto" icon={<Check aria-hidden className="size-4" />} aria-label={n.seenNamed} onClick={() => void api.seenNews()}>
           {n.seen}
         </Button>
       </header>
 
-      <div aria-live="polite" className="px-5 pb-1">
+      <div aria-live="polite" className="px-4 pb-1">
         {ai?.status === 'running' ? (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <LoaderCircle aria-hidden className="size-4 animate-spin" />
@@ -160,7 +174,7 @@ export function News(): ReactNode {
 
       {steps.length > 0 ? (
         <>
-          <h3 className="px-5 pt-3 pb-1 text-caption font-medium tracking-wide text-muted-foreground uppercase">{n.startHere}</h3>
+          <h3 className="px-4 pt-2 pb-1 text-caption font-medium tracking-wide text-muted-foreground uppercase">{n.startHere}</h3>
           <ol>
             {steps.map(({ item, text }, index) => (
               <li key={item.id}>
@@ -173,15 +187,16 @@ export function News(): ReactNode {
 
       {/* O resto: o que é só para saber, e o que já está no "Comece por" de novo, com a hora. */}
       {items.length > steps.length || !items.some(actionable) ? (
-        <div className="border-t border-border px-5 py-2.5">
+        <div className="border-t border-border px-4 py-2.5">
           <Disclosure summary={n.all(items.length)}>
-            <ul className="-mx-5 divide-y divide-border">
-              {items.map((item) => (
+            <ul className="-mx-4 divide-y divide-border">
+              {shown.items.map((item) => (
                 <li key={item.id}>
                   <NewsRow item={item} showTime />
                 </li>
               ))}
             </ul>
+            <Pager label={n.title} page={shown} onPage={setPage} className="pt-1" />
           </Disclosure>
         </div>
       ) : (

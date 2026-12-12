@@ -34,11 +34,6 @@ test.describe('Ambientes', () => {
   });
 
   test('avisa do hotfix que não voltou para a dev e leva de volta por pull request', async ({ page }) => {
-    await page.goto('/#hoje');
-    // Na Hoje, a faixa de ambientes avisa, e leva ao painel.
-    const strip = page.getByRole('region', { name: 'Ambientes agora' });
-    await expect(strip.getByRole('link', { name: /1 commit não voltou para a dev/ })).toHaveAttribute('href', '#ambientes');
-
     await page.goto('/#ambientes');
     const drift = page.getByRole('region', { name: 'Divergência entre ambientes' });
     const item = drift.getByRole('listitem').filter({ hasText: 'hotfix: boleto vencido no sábado' });

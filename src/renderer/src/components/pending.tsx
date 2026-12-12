@@ -1,4 +1,4 @@
-import { ChevronRight, Inbox, X } from 'lucide-react';
+import { Inbox, X } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { PendingItem } from '@shared/domain/model';
@@ -98,59 +98,6 @@ function PendingRow({
 
 const LIST = 'divide-y divide-border [&>li]:flex-wrap';
 
-/**
- * As pendências abertas de uma tarefa, no cartão do quadro: fechadas numa
- * linha, abertas como caixas de marcar. Uma marcada agora fica riscada no lugar
- * até a pessoa sair da tela, para um clique errado se desfazer.
- */
-export function CardPending({ taskId }: { taskId: string }): ReactNode {
-  const { api, snapshot } = useApp();
-  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
-  const [open, setOpen] = useState(false);
-  const mine = snapshot.pending.filter((item) => item.taskId === taskId && (item.doneAt === undefined || ticked.has(item.id)));
-  const openCount = mine.filter((item) => item.doneAt === undefined).length;
-  if (mine.length === 0) return null;
-  const listId = `card-pending-${taskId}`;
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={listId}
-        onClick={() => setOpen(!open)}
-        className="group inline-flex w-fit cursor-pointer items-center gap-1 rounded-sm text-caption font-medium text-muted-foreground hover:text-foreground"
-      >
-        <ChevronRight aria-hidden className={cx('size-3.5 shrink-0 transition-transform', open && 'rotate-90')} />
-        {t.pending.count(openCount)}
-      </button>
-      {open ? (
-        <ul id={listId} className="flex flex-col gap-1.5 pl-1">
-          {[...mine].sort(newestFirst).map((item) => {
-            const done = item.doneAt !== undefined;
-            return (
-              <li key={item.id}>
-                <label className="flex cursor-pointer items-start gap-2 text-caption leading-snug">
-                  <Checkbox
-                    checked={done}
-                    onCheckedChange={(checked) => {
-                      setTicked((current) => new Set(current).add(item.id));
-                      void api.setPendingDone(item.id, checked === true);
-                    }}
-                    className="mt-px size-3.5"
-                  />
-                  <span className={cx('line-clamp-3 min-w-0 whitespace-pre-line [overflow-wrap:anywhere]', done && 'text-muted-foreground line-through')}>{item.text}</span>
-                </label>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
-    </div>
-  );
-}
-
-const newestFirst = (a: PendingItem, b: PendingItem): number => b.createdAt.localeCompare(a.createdAt);
 
 /** As pendências de uma tarefa, com um campo para escrever uma nova. */
 export function TaskPendingList({ taskId, items }: { taskId: string; items: PendingItem[] }): ReactNode {

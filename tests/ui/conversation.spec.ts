@@ -51,7 +51,7 @@ const question = (page: Page) => page.locator('#conversation-question');
 test('aberta pela barra de cima: a pergunta é lida em voz alta, a resposta ouvida vai sozinha, e "Desfazer" volta atrás', async ({ page }) => {
   await readsAloud(page);
   await morning(page);
-  await page.goto('/#hoje');
+  await page.goto('/#subidas');
   await page.getByRole('banner').getByRole('button', { name: 'Check-in' }).click();
   await expect(page).toHaveURL(/#conversa$/);
   // Como com um Product Owner, primeiro o que tem de novo; aqui não há nada.

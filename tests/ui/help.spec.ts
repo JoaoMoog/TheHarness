@@ -33,7 +33,7 @@ test.describe('a ajuda de cada bloco', () => {
   });
 
   test('as telas também têm o "?" ao lado do título', async ({ page }) => {
-    for (const [hash, title] of [['subidas', 'Subidas'], ['ambientes', 'Ambientes'], ['pipelines', 'Pipelines'], ['agentes', 'Agentes'], ['cerebro', 'Cérebro'], ['conexoes', 'Conexões'], ['hoje', 'Hoje']] as const) {
+    for (const [hash, title] of [['subidas', 'Subidas'], ['ambientes', 'Ambientes'], ['pipelines', 'Pipelines'], ['agentes', 'Agentes'], ['cerebro', 'Cérebro'], ['conexoes', 'Conexões']] as const) {
       await page.goto(`/#${hash}`);
       await expect(page.getByRole('button', { name: `O que é ${title}?` })).toBeVisible();
     }

@@ -1,13 +1,11 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
-
-const section = (page: Page, title: string) =>
-  page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: title, exact: true }) });
 
 test.describe('"explica pra mim"', () => {
   test('um pull request de colega é explicado em linguagem simples, com o impacto', async ({ page }) => {
-    await page.goto('/#hoje');
-    const reviews = section(page, 'Para revisar');
+    await page.goto('/#sala');
+    // Os PRs de colegas ficam atrás do número "PRs para revisar", com a revisão da IA e o "Explica pra mim".
+    await page.getByRole('button', { name: /^PRs para revisar:/ }).click();
+    const reviews = page.getByRole('dialog', { name: 'PRs para revisar' });
     const read = reviews.getByRole('article').filter({ hasText: 'Tela de comprovante com QR code' });
     await read.getByRole('button', { name: 'Explica pra mim o pull request: Tela de comprovante com QR code' }).click();
     const card = read.getByRole('region', { name: 'Em linguagem simples' });
@@ -19,8 +17,8 @@ test.describe('"explica pra mim"', () => {
   });
 
   test('uma execução que falhou é explicada pelo log, sem precisar lê-lo', async ({ page }) => {
-    await page.goto('/#hoje');
-    await page.getByRole('article').filter({ hasText: 'Aprovação em lote' }).getByRole('link', { name: 'Ver por que quebrou' }).click();
+    await page.goto('/#sala');
+    await page.getByRole('list', { name: 'As outras' }).getByRole('listitem').filter({ hasText: 'Aprovação em lote' }).getByRole('link', { name: 'Ver por que quebrou' }).click();
     const why = page.getByRole('region', { name: 'Por que quebrou' });
     await why.getByRole('button', { name: /^Explica pra mim a falha/ }).click();
     const card = why.getByRole('region', { name: 'Em linguagem simples' });

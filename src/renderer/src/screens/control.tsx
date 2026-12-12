@@ -12,7 +12,9 @@ import {
   CircleCheck,
   ClipboardCheck,
   Code2,
+  Compass,
   GitPullRequest,
+  ListChecks,
   ListTree,
   LoaderCircle,
   Lock,
@@ -31,7 +33,7 @@ import {
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { CardAncestor, InboxItem, Task } from '@shared/domain/model';
-import { groupKeys, isUnder, leavesOf, pathOf, taskTree, visibleRows } from '@shared/domain/tasks/card-tree';
+import { groupKeys, isUnder, pathOf, taskTree, visibleRows, workTasks } from '@shared/domain/tasks/card-tree';
 import type { TreeRow } from '@shared/domain/tasks/card-tree';
 import { ENVIRONMENT_ORDER } from '@shared/domain/model';
 import {
@@ -51,16 +53,18 @@ import { calendarDaysBetween, isSameDay } from '@shared/kernel/time';
 import { RELEASE_ACTIVE } from '@shared/domain/delivery/release';
 import { dayLogStatus, dayLogWaiting } from '@shared/domain/checkin/day-log';
 import { dollarsOf } from '@shared/domain/tasks/cost';
+import { openPendingCount } from '@shared/domain/tasks/pending';
 import { clock, dayAndTime, dayLabel, dueInfo, longDate, shortDate, shortWeekday, timeAgo } from '@shared/presentation/format/dates';
 import { taskRoute } from '@shared/contracts/routes';
 import { DEFAULT_LAYOUT, ROOM_COLUMNS, blocksIn, hiddenCount, moveBlock, setMode, toggleBlock, visibleBlocks } from '@shared/domain/control/layout';
 import type { RoomBlockId, RoomMode } from '@shared/domain/control/layout';
-import { RecognizedNote, useCapture } from '@/components/capture';
-import { Button, Code, Modal, Panel, Segmented, Switch, cx, useDismiss } from '@/components/kit';
+import { ConvertButton, RecognizedNote, useCapture } from '@/components/capture';
+import { Button, Code, Modal, Panel, Pill, Segmented, Switch, cx, useDismiss } from '@/components/kit';
 import { Kbd } from '@/components/ui/kbd';
 import { ListSearch, Pager } from '@/components/pager';
 import { pageOf } from '@shared/kernel/page';
-import { ConcludeButton, useNow } from '@/components/now';
+import { ConcludeButton, NextSuggestion, useNow } from '@/components/now';
+import { Today } from '@/components/day';
 import { FromTeams, TaskKind } from '@/components/task-kind';
 import { CardTypeBadge } from '@/components/card-tree';
 import { useApp, useStartTask, useTalk } from '@/lib/app';
@@ -76,6 +80,10 @@ import { EmptyState, HelpTip, SetupBanner } from '@/components/help';
 import type { HelpTopicId } from '@shared/domain/help/help';
 import { ProductionIncidents } from '@/components/production-incidents';
 import { DatadogServices } from '@/components/datadog-services';
+import { AgentWorking, RefreshCards, TaskAlerts, UrgentMark, useTaskAlerts } from '@/components/task-signals';
+import type { Alert } from '@/components/task-signals';
+import { CardChangedPill } from '@/components/card-change';
+import { News } from '@/components/news';
 import { t } from '@/textos';
 
 /**
@@ -289,7 +297,7 @@ function Stats(): ReactNode {
   return (
     <ul aria-label={s.label} data-tour="stats" className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
       <Stat label={s.attention} value={stats.attention.count} sub={s.attentionSub(stats.attention.urgent)} kind="danger" onOpen={() => open({ kind: 'peek-list', list: 'attention' })} />
-      <Stat label={s.tasks} value={stats.tasks.count} sub={s.tasksSub(stats.tasks.dueSoon)} kind="card" onOpen={() => navigate({ screen: 'overview' })} />
+      <Stat label={s.tasks} value={stats.tasks.count} sub={s.tasksSub(stats.tasks.dueSoon)} kind="card" onOpen={() => open({ kind: 'my-tasks' })} />
       <Stat label={s.pipelines} value={stats.pipelines.running} sub={s.pipelinesSub(stats.pipelines.failedToday)} kind="pipeline" onOpen={() => navigate({ screen: 'pipelines' })} />
       <Stat
         label={s.release}
@@ -309,8 +317,9 @@ function Stats(): ReactNode {
 function QuickNote(): ReactNode {
   const capture = useCapture();
   const id = useId();
+  const formId = useId();
   return (
-    <form onSubmit={capture.onSubmit} className="flex flex-col gap-1">
+    <form id={formId} onSubmit={capture.onSubmit} className="flex flex-col gap-1">
       <div className="flex items-center gap-2 rounded-md border border-border bg-background px-3 has-[textarea:focus-visible]:border-primary">
         <NotebookPen aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         <label htmlFor={id} className="sr-only">
@@ -328,9 +337,12 @@ function QuickNote(): ReactNode {
           onPaste={capture.onPaste}
           className="field-sizing-content max-h-[6lh] min-h-9 flex-1 resize-none bg-transparent py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none"
         />
-        <Button size="sm" variant="ghost" type="submit">
-          {c.tasks.captureSave}
-        </Button>
+        <span className="flex shrink-0 items-center">
+          <ConvertButton formId={formId} variant="ghost" />
+          <Button size="sm" variant="ghost" type="submit">
+            {c.tasks.captureSave}
+          </Button>
+        </span>
       </div>
       <RecognizedNote capture={capture} className="px-1" />
     </form>
@@ -429,9 +441,12 @@ function StoppedEditor({ task, onDone }: { task: Task; onDone: () => void }): Re
 function CurrentTask({ task }: { task: Task }): ReactNode {
   const { api, open, features, notify } = useApp();
   const [editing, setEditing] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const pr = pullRequestOf(task);
   const branch = task.repositories.find((entry) => entry.branch)?.branch;
   const system = useApp().snapshot.systems.find((each) => each.id === task.systemId);
+  const alerts = useTaskAlerts();
+  const pendingNow = openPendingCount(useApp().snapshot, task.id);
   return (
     <section aria-label={`${c.tasks.youAreIn}: ${task.title}`} className="flex flex-col gap-3 rounded-lg border border-kind-card/50 bg-kind-card/[0.07] p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -446,6 +461,9 @@ function CurrentTask({ task }: { task: Task }): ReactNode {
         <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-caption text-muted-foreground">
           {task.card?.type ?? task.cardType ? <CardTypeBadge type={(task.card?.type ?? task.cardType)!} /> : null}
           <span>{[system?.name, task.dueOn ? c.tasks.detail.due(dueInfo(task.dueOn, new Date()).day) : null].filter(Boolean).join(' · ')}</span>
+          {task.priority === 1 ? <UrgentMark /> : null}
+          <PendingChip task={task} />
+          <CardChangedPill task={task} />
         </p>
         {pathOf(task).length > 0 ? (
           <p className="truncate text-[0.6875rem] text-muted-foreground" title={rawPath(pathOf(task))}>
@@ -466,6 +484,10 @@ function CurrentTask({ task }: { task: Task }): ReactNode {
           )}
         </p>
       )}
+      {/* Com o calendário: livre até quando, a próxima reunião e as de hoje. */}
+      <Today />
+      <AgentWorking task={task} />
+      <TaskAlerts task={task} alerts={alerts.get(task.id) ?? []} />
       <WaitingPanel task={task} compact />
       <CommentBox task={task} />
       <div className="flex flex-wrap gap-2">
@@ -493,9 +515,31 @@ function CurrentTask({ task }: { task: Task }): ReactNode {
             {t.followUp.dialog.open}
           </Button>
         )}
-        <ConcludeButton task={task} size="sm" />
+        <ConcludeButton task={task} size="sm" onDone={() => notify(pendingNow > 0 ? t.local.finishedWithPending(pendingNow) : t.local.finished)} />
+        <Button size="sm" variant="ghost" icon={<Compass aria-hidden className="size-3.5" />} aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
+          {t.now.suggestTitle}
+        </Button>
       </div>
+      {/* Numa tarefa, "Por onde começo?" só mostra uma sugestão; a tarefa atual só muda com "Começar". */}
+      {choosing ? (
+        <div className="rounded-md border border-border bg-background/60 p-3">
+          <NextSuggestion onStarted={() => setChoosing(false)} showDay={false} />
+        </div>
+      ) : null}
     </section>
+  );
+}
+
+/** As pendências abertas de uma tarefa: marcar uma é na tela dela, a um clique daqui. */
+function PendingChip({ task }: { task: Task }): ReactNode {
+  const { snapshot } = useApp();
+  const pending = openPendingCount(snapshot, task.id);
+  if (pending === 0) return null;
+  return (
+    <a href={hrefFor(taskRoute(task))} className="inline-flex shrink-0 items-center gap-1 rounded bg-muted px-1.5 text-[0.6875rem] font-medium text-foreground hover:underline">
+      <ListChecks aria-hidden className="size-3" />
+      {c.tasks.pending(pending)}
+    </a>
   );
 }
 
@@ -595,6 +639,7 @@ function TaskRow({
   skipped = [],
   rowKey,
   collapsed,
+  alerts = [],
 }: {
   task: Task;
   depth?: number;
@@ -602,6 +647,7 @@ function TaskRow({
   skipped?: readonly CardAncestor[];
   rowKey?: string;
   collapsed?: Collapsed;
+  alerts?: readonly Alert[];
 }): ReactNode {
   const { api, open, now, snapshot } = useApp();
   const start = useStartTask();
@@ -648,7 +694,14 @@ function TaskRow({
               {c.tasks.tree.blocked(blocked)}
             </span>
           ) : null}
+          {task.priority === 1 ? <UrgentMark /> : null}
+          <PendingChip task={task} />
+          {task.card?.arrivedAt ? <Pill tone="info">{t.cards.arrived}</Pill> : null}
+          <CardChangedPill task={task} />
         </span>
+        {/* O agente trabalhando agora e o que precisa da pessoa, com o botão que resolve. */}
+        <AgentWorking task={task} className="mt-1" />
+        <TaskAlerts task={task} alerts={alerts} className="mt-1.5" />
       </span>
       <Button size="sm" variant={inside > 0 ? 'ghost' : undefined} onClick={action.run} aria-label={`${action.label}: ${task.title}`}>
         {action.label}
@@ -658,13 +711,20 @@ function TaskRow({
 }
 
 function LooseRequest({ item }: { item: InboxItem }): ReactNode {
-  const { api, setPicked, now } = useApp();
+  const { api, setPicked, now, open } = useApp();
   return (
     <li className="flex items-center gap-3 px-4 py-2.5">
       <span aria-hidden className="size-2 shrink-0 rounded-full bg-kind-request" />
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="block truncate text-sm font-medium">{item.suggestion?.title ?? item.text}</span>
+          {/* O pedido inteiro, com "Virar tarefa", "Criar sem a IA", juntar como pendência e descartar, numa janela. */}
+          <button
+            type="button"
+            onClick={() => open({ kind: 'peek', target: { kind: 'inbox', inboxId: item.id } })}
+            className="block min-w-0 cursor-pointer truncate text-left text-sm font-medium hover:underline"
+          >
+            {item.suggestion?.title ?? item.text}
+          </button>
           <TaskKind cardType={item.suggestion?.cardType} effort={item.suggestion?.effort} />
         </span>
         <span className="flex min-w-0 items-center gap-1.5 truncate text-caption text-muted-foreground">
@@ -758,6 +818,7 @@ function ExpandAllButton({ rows, collapsed }: { rows: readonly TreeRow<Task>[]; 
 /** As linhas da árvore (o que estiver recolhido some) e os pedidos soltos, numa lista só. */
 function TaskTreeList({ rows, loose, collapsed, className }: { rows: readonly TreeRow<Task>[]; loose: readonly InboxItem[]; collapsed: Collapsed; className?: string }): ReactNode {
   const { snapshot } = useApp();
+  const alerts = useTaskAlerts();
   const systemName = (id: string | undefined): string | undefined => snapshot.systems.find((each) => each.id === id)?.name;
   if (rows.length === 0 && loose.length === 0)
     return <EmptyState compact needs={['azure']} connectText={t.help.empty.blocks.tasks} quietText={t.help.empty.quiet.tasks} className={className} />;
@@ -765,7 +826,7 @@ function TaskTreeList({ rows, loose, collapsed, className }: { rows: readonly Tr
     <ul aria-label={c.tasks.others} className={cx('divide-y divide-border', className)}>
       {visibleRows(rows, collapsed.keys).map((row) =>
         row.task ? (
-          <TaskRow key={row.key} task={row.task} depth={row.depth} inside={row.inside} skipped={row.skipped} rowKey={row.key} collapsed={collapsed} />
+          <TaskRow key={row.key} task={row.task} depth={row.depth} inside={row.inside} skipped={row.skipped} rowKey={row.key} collapsed={collapsed} alerts={alerts.get(row.task.id)} />
         ) : (
           <TreeCardRow
             key={row.key}
@@ -782,16 +843,19 @@ function TaskTreeList({ rows, loose, collapsed, className }: { rows: readonly Tr
   );
 }
 
+/** Quantos pedidos soltos cabem no painel; os outros estão em "Ver maior". */
+const LOOSE_SHOWN = 4;
+
 function MyTasks(): ReactNode {
-  const { snapshot, api, open } = useApp();
+  const { snapshot, open, features, systemId } = useApp();
   const { task } = useNow();
   const id = useId();
   const [effort, setEffort] = useState<EffortFilter>('all');
   const collapsed = useCollapsed();
   const { rows, loose } = useMyTaskTree(effort);
-  // O que dá para fazer agora, sem esperar nada dentro: a primeira ponta que não tem filho aberto.
-  const others = leavesOf(rows);
-  const first = others.find((each) => !each.card?.openChildren) ?? others[0];
+  // Mais tarefas sendo feitas do que o limite dos Ajustes: o aviso fica no título, onde a pessoa olha.
+  const limit = snapshot.settings.maxTasksInProgress;
+  const overLimit = workTasks(snapshot.tasks.filter((each) => systemId === null || each.systemId === systemId)).filter((each) => each.stage === 'doing').length > limit;
   return (
     <Panel aria-labelledby={id} data-tour="tasks" className="gap-0 py-0">
       <RoomHeader
@@ -800,24 +864,28 @@ function MyTasks(): ReactNode {
         help="tasks"
         hint={snapshot.settings.automatic ? c.tasks.organized : undefined}
         action={
-          <Button size="sm" variant="ghost" icon={<Maximize2 aria-hidden className="size-3.5" />} title={c.tasks.expandHint} onClick={() => open({ kind: 'my-tasks' })}>
-            {c.tasks.expand}
-          </Button>
+          <>
+            {features.cards ? <RefreshCards size="sm" /> : null}
+            <Button size="sm" variant="ghost" icon={<Maximize2 aria-hidden className="size-3.5" />} title={c.tasks.expandHint} onClick={() => open({ kind: 'my-tasks' })}>
+              {c.tasks.expand}
+            </Button>
+          </>
         }
       />
       <div className="flex flex-col gap-3 px-4 pb-3">
+        {overLimit ? (
+          <p className="flex items-center gap-1.5 text-caption font-medium text-warning">
+            <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
+            {c.tasks.overLimit(limit)}
+          </p>
+        ) : null}
         <QuickNote />
         {task ? (
           <CurrentTask task={task} />
         ) : (
-          <div className="rounded-lg border border-dashed border-border-strong p-3.5 text-sm">
+          <div className="flex flex-col gap-2 rounded-lg border border-dashed border-border-strong p-3.5 text-sm">
             <p className="font-medium">{c.tasks.noCurrent}</p>
-            <p className="text-muted-foreground">{c.tasks.pickOne}</p>
-            {first ? (
-              <Button size="sm" className="mt-2" icon={<Play aria-hidden className="size-3.5" />} onClick={() => void api.focusTask(first.id)}>
-                {c.tasks.suggest}
-              </Button>
-            ) : null}
+            <NextSuggestion />
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -825,7 +893,12 @@ function MyTasks(): ReactNode {
           <ExpandAllButton rows={rows} collapsed={collapsed} />
         </div>
       </div>
-      <TaskTreeList rows={rows} loose={loose.slice(0, 4)} collapsed={collapsed} className="max-h-[26rem] overflow-y-auto border-t border-border" />
+      <TaskTreeList rows={rows} loose={loose.slice(0, LOOSE_SHOWN)} collapsed={collapsed} className="max-h-[26rem] overflow-y-auto border-t border-border" />
+      {loose.length > LOOSE_SHOWN ? (
+        <button type="button" onClick={() => open({ kind: 'my-tasks' })} className="cursor-pointer border-t border-border px-4 py-2 text-left text-caption font-medium text-primary hover:underline">
+          {c.tasks.moreLoose(loose.length - LOOSE_SHOWN)}
+        </button>
+      ) : null}
     </Panel>
   );
 }
@@ -1633,6 +1706,7 @@ function Forecasts(): ReactNode {
 
 const ROOM_BLOCK_VIEW: Record<RoomBlockId, () => ReactNode> = {
   stats: Stats,
+  news: News,
   tasks: MyTasks,
   followUps: FollowUpsPanel,
   team: TeamPanel,

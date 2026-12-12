@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 // @ts-expect-error: um substituto em JavaScript puro, compartilhado com os testes de unidade.
 import { startFakeAzure } from '../fixtures/fake-azure.mjs';
-import { closeApp, goToToday, keptState, launchApp, soundFilesIn } from './app';
+import { closeApp, goToRoom, keptState, launchApp, soundFilesIn } from './app';
 import type { Launched } from './app';
 
 /**
@@ -125,7 +125,7 @@ test('o check-in por voz: primeiro o que tem de novo; "sim" começa o card novo,
   const question = window.locator('#conversation-question');
 
   // Só a pessoa o abre, e a primeira pergunta é o que tem de novo.
-  await goToToday(window);
+  await goToRoom(window);
   await window.getByRole('banner').getByRole('button', { name: 'Check-in' }).click();
   await expect(question).toHaveText('O que tem de novo? Me conta as tarefas que chegaram ou que você começou.');
 

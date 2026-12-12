@@ -12,7 +12,7 @@ const at = (dayOffset: number, hour: number, minute = 0): Date => new Date(2026,
 
 describe('os lugares e os endereços deles', () => {
   const routes: Route[] = [
-    { screen: 'overview' },
+    { screen: 'control' },
     { screen: 'task', ref: '4521' },
     { screen: 'task', ref: 't-k3x9' },
     { screen: 'promotions' },
@@ -44,14 +44,14 @@ describe('os lugares e os endereços deles', () => {
     expect(parseHash('#pipeline-')).toEqual({ screen: 'pipelines' });
   });
 
-  it('leva os endereços das telas antigas para Hoje', () => {
-    for (const old of ['#visao-geral', '#tarefas', '#caixa-de-entrada']) expect(parseHash(old)).toEqual({ screen: 'overview' });
+  it('leva os endereços das telas antigas (a Hoje e as que viraram a Hoje) para a Sala', () => {
+    for (const old of ['#hoje', '#trabalho', '#visao-geral', '#tarefas', '#caixa-de-entrada']) expect(parseHash(old)).toEqual({ screen: 'control' });
     expect(parseHash('')).toEqual(HOME);
     expect(HOME).toEqual({ screen: 'control' });
   });
 
-  it('põe uma tarefa dentro de Hoje', () => {
-    expect(sectionOf({ screen: 'task', ref: '1' })).toBe('overview');
+  it('põe uma tarefa dentro da Sala', () => {
+    expect(sectionOf({ screen: 'task', ref: '1' })).toBe('control');
     expect(sectionOf({ screen: 'agents' })).toBe('agents');
   });
 });

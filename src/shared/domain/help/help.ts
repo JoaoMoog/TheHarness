@@ -8,6 +8,7 @@
 /** Os blocos e telas que têm um "O que é isso?". */
 export type HelpTopicId =
   // Os blocos da Sala de controle, na ordem em que os olhos leem a tela.
+  | 'news'
   | 'tasks'
   | 'followUps'
   | 'team'
@@ -21,7 +22,6 @@ export type HelpTopicId =
   | 'approvals'
   | 'forecasts'
   // As telas.
-  | 'overview'
   | 'promotions'
   | 'environments'
   | 'pipelines'
@@ -68,6 +68,7 @@ export const GLOSSARY_ORDER: readonly GlossaryTermId[] = [
 
 /** As palavras do glossário que cada bloco usa: o "O que é isso?" leva a elas. */
 export const TOPIC_TERMS: Readonly<Record<HelpTopicId, readonly GlossaryTermId[]>> = {
+  news: ['card', 'pipeline', 'subida'],
   tasks: ['card', 'pedido', 'onde-parei'],
   team: ['aviso-de-homologacao', 'homologacao'],
   checkin: ['check-in'],
@@ -80,7 +81,6 @@ export const TOPIC_TERMS: Readonly<Record<HelpTopicId, readonly GlossaryTermId[]
   services: ['card', 'agente'],
   approvals: ['agente', 'automatico'],
   forecasts: ['card'],
-  overview: ['card', 'pedido', 'onde-parei'],
   promotions: ['subida', 'promocao', 'congelamento'],
   environments: ['homologacao', 'divergencia', 'promocao'],
   pipelines: ['pipeline'],

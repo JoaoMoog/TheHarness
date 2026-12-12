@@ -1,16 +1,16 @@
 import { expect, test } from '@playwright/test';
 
 /**
- * A organização do app: o menu com cinco lugares (e as abas de dentro de cada
+ * A organização do app: o menu com quatro lugares (e as abas de dentro de cada
  * um), os Ajustes em perguntas com o Avançado escondido, e a Sala do meu jeito.
  */
 
 const nav = (page: import('@playwright/test').Page) => page.getByRole('navigation', { name: 'Lugares do app' });
 
-test.describe('o menu com cinco lugares', () => {
-  test('mostra Sala, Trabalho, Entregas, Inteligência e Ajustes, e cada um tem as abas dele', async ({ page }) => {
+test.describe('o menu com quatro lugares', () => {
+  test('mostra Sala, Entregas, Inteligência e Ajustes, e cada um tem as abas dele', async ({ page }) => {
     await page.goto('/#sala');
-    await expect(nav(page).getByRole('link')).toHaveText([/^Sala/, 'Trabalho', 'Entregas', 'Inteligência', 'Ajustes']);
+    await expect(nav(page).getByRole('link')).toHaveText([/^Sala/, 'Entregas', 'Inteligência', 'Ajustes']);
 
     await nav(page).getByRole('link', { name: 'Inteligência' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Agentes' })).toBeVisible();
@@ -22,8 +22,8 @@ test.describe('o menu com cinco lugares', () => {
     await expect(settings.getByRole('link', { name: 'Geral' })).toHaveAttribute('aria-current', 'page');
 
     // O lugar com uma tela só não tem abas.
-    await nav(page).getByRole('link', { name: 'Trabalho' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
+    await nav(page).getByRole('link', { name: /^Sala/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: /^Partes de/ })).toHaveCount(0);
   });
 
@@ -34,8 +34,11 @@ test.describe('o menu com cinco lugares', () => {
       ['#cerebro', 'Cérebro', 'Inteligência'],
       ['#inteligencia', 'Agentes', 'Inteligência'],
       ['#conexoes', 'Conexões', 'Ajustes'],
-      ['#trabalho', 'Hoje', 'Trabalho'],
-      ['#visao-geral', 'Hoje', 'Trabalho'],
+      // A Hoje e o lugar "Trabalho" saíram: os endereços deles levam à Sala, e uma tarefa fica na Sala.
+      ['#hoje', 'Sala de controle', /^Sala/],
+      ['#trabalho', 'Sala de controle', /^Sala/],
+      ['#visao-geral', 'Sala de controle', /^Sala/],
+      ['#tarefa-4521', 'Limite do PIX por horário', /^Sala/],
     ] as const) {
       await page.goto(`/${hash}`);
       await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();

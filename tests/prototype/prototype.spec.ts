@@ -53,8 +53,8 @@ test('a página publicada abre, busca, abre uma janela e a fecha com Esc', async
   await expect(note).toBeFocused();
 
   // Andando pelo menu.
-  await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Entregas' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Subidas' })).toBeVisible();
 
   expect(errors).toEqual([]);
 });

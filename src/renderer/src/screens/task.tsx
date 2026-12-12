@@ -45,7 +45,7 @@ import { CardTreePath } from '@/components/card-tree';
 import { FromTeams, TaskKind } from '@/components/task-kind';
 import { useApp, useStartTask } from '@/lib/app';
 import { hrefFor, navigate } from '@/lib/router';
-import { DuePill, UrgentMark } from '@/components/board';
+import { DuePill, UrgentMark } from '@/components/task-signals';
 import { CardChangePanel, CardChangedPill } from '@/components/card-change';
 import { t } from '@/textos';
 import { ConcludeButton, FocusStrip } from '@/components/now';
@@ -592,7 +592,7 @@ function Origin({ task }: { task: Task }): ReactNode {
 
   async function notATask(): Promise<void> {
     await api.undoTask(task.id);
-    navigate({ screen: 'overview' });
+    navigate({ screen: 'control' });
     notify(t.tasks.detail.backInInbox);
   }
 
@@ -795,7 +795,7 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
   }, [api, task?.id, arrived]);
 
   const back = (
-    <a href={hrefFor({ screen: 'overview' })} className="text-sm font-medium text-primary hover:underline">
+    <a href={hrefFor({ screen: 'control' })} className="text-sm font-medium text-primary hover:underline">
       ← {t.tasks.detail.back}
     </a>
   );

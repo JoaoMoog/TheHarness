@@ -91,6 +91,7 @@ export const roomLayoutTexts = {
   column: { top: 'No topo', side: 'Na coluna da esquerda', main: 'Na área principal' },
   block: {
     stats: 'Os números de agora',
+    news: 'Novidades · por onde começar',
     tasks: 'Minhas tarefas e pedidos',
     followUps: 'Parado e prazos',
     team: 'O time agora',

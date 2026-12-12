@@ -15,17 +15,16 @@ import { QUESTION_GROUPS, QUESTION_VARIABLES, answersOf, checkAnswer, currentAns
 import { VARIABLES, variablesOf } from '../../src/shared/domain/connections/variables';
 import { t } from '../../src/shared/presentation/textos';
 
-describe('o menu com 5 lugares', () => {
-  it('tem exatamente cinco lugares: Sala, Trabalho, Entregas, Inteligência e Ajustes', () => {
-    expect(PLACES.map((place) => t.nav.place[place.id])).toEqual(['Sala', 'Trabalho', 'Entregas', 'Inteligência', 'Ajustes']);
+describe('o menu com 4 lugares', () => {
+  it('tem exatamente quatro lugares: Sala, Entregas, Inteligência e Ajustes (a Hoje saiu)', () => {
+    expect(PLACES.map((place) => t.nav.place[place.id])).toEqual(['Sala', 'Entregas', 'Inteligência', 'Ajustes']);
   });
 
-  it('cada tela fica num lugar: a tarefa e o check-in em Trabalho, as Conexões em Ajustes', () => {
+  it('cada tela fica num lugar: a tarefa e o check-in na Sala, as Conexões em Ajustes', () => {
     const cases: Array<[Route, string]> = [
       [{ screen: 'control' }, 'room'],
-      [{ screen: 'overview' }, 'work'],
-      [{ screen: 'task', ref: '4521' }, 'work'],
-      [{ screen: 'conversation' }, 'work'],
+      [{ screen: 'task', ref: '4521' }, 'room'],
+      [{ screen: 'conversation' }, 'room'],
       [{ screen: 'promotions' }, 'delivery'],
       [{ screen: 'environments' }, 'delivery'],
       [{ screen: 'pipelines', pipelineId: 'p1' }, 'delivery'],
@@ -39,8 +38,8 @@ describe('o menu com 5 lugares', () => {
   });
 
   it('os links antigos continuam chegando na mesma tela', () => {
-    expect(parseHash('#hoje')).toEqual({ screen: 'overview' });
-    expect(parseHash('#visao-geral')).toEqual({ screen: 'overview' });
+    expect(parseHash('#hoje')).toEqual({ screen: 'control' });
+    expect(parseHash('#visao-geral')).toEqual({ screen: 'control' });
     expect(parseHash('#subidas')).toEqual({ screen: 'promotions' });
     expect(parseHash('#ambientes')).toEqual({ screen: 'environments' });
     expect(parseHash('#pipeline-42')).toEqual({ screen: 'pipelines', pipelineId: '42' });
@@ -52,7 +51,8 @@ describe('o menu com 5 lugares', () => {
   });
 
   it('os nomes dos lugares também são endereços', () => {
-    expect(parseHash('#trabalho')).toEqual({ screen: 'overview' });
+    // "Trabalho" saiu do menu junto com a Hoje: o endereço antigo leva à Sala.
+    expect(parseHash('#trabalho')).toEqual({ screen: 'control' });
     expect(parseHash('#entregas')).toEqual({ screen: 'promotions' });
     expect(parseHash('#inteligencia')).toEqual({ screen: 'agents' });
   });
@@ -135,14 +135,14 @@ describe('Ajustes em perguntas', () => {
 });
 
 describe('Sala do meu jeito', () => {
-  it('a Completa mostra tudo; a Simples, só as tarefas, os erros em produção e a linha do tempo', () => {
+  it('a Completa mostra tudo; a Simples, só as novidades, as tarefas, os erros em produção e a linha do tempo', () => {
     const all = ['top', 'side', 'main'].flatMap((column) => visibleBlocks(DEFAULT_LAYOUT, column as 'top'));
     expect(new Set(all)).toEqual(new Set(ROOM_BLOCKS));
     const simple = setMode(DEFAULT_LAYOUT, 'simple');
-    expect(visibleBlocks(simple, 'top')).toEqual(['incidents']);
+    expect(visibleBlocks(simple, 'top')).toEqual(['incidents', 'news']);
     expect(visibleBlocks(simple, 'side')).toEqual(['tasks']);
     expect(visibleBlocks(simple, 'main')).toEqual(['timeline']);
-    expect(hiddenCount(simple)).toBe(ROOM_BLOCKS.length - 3);
+    expect(hiddenCount(simple)).toBe(ROOM_BLOCKS.length - 4);
   });
 
   it('esconder um bloco passa para "Do meu jeito", partindo do que se via', () => {

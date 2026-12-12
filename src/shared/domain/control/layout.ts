@@ -3,20 +3,21 @@
  * ordem. Três jeitos: Simples (só as tarefas com os pedidos e as próximas
  * Subidas), Completa (tudo) e Do meu jeito (o que a pessoa escolheu).
  *
- * A Sala tem três lugares: o topo (os números e os erros em produção, que só
+ * A Sala tem três lugares: o topo (os números, as novidades e os erros em produção, que só
  * aparecem quando há um, para não ficarem lá embaixo no celular), a coluna da esquerda e a área
  * principal. Cada bloco fica no lugar dele; a ordem vale dentro do lugar.
  */
 
-export type RoomBlockId = 'stats' | 'tasks' | 'followUps' | 'team' | 'checkin' | 'myDay' | 'incidents' | 'timeline' | 'feed' | 'health' | 'services' | 'approvals' | 'forecasts';
+export type RoomBlockId = 'stats' | 'news' | 'tasks' | 'followUps' | 'team' | 'checkin' | 'myDay' | 'incidents' | 'timeline' | 'feed' | 'health' | 'services' | 'approvals' | 'forecasts';
 export type RoomColumn = 'top' | 'side' | 'main';
 export type RoomMode = 'simple' | 'complete' | 'custom';
 
-export const ROOM_BLOCKS: readonly RoomBlockId[] = ['incidents', 'stats', 'tasks', 'followUps', 'team', 'checkin', 'myDay', 'timeline', 'feed', 'health', 'services', 'approvals', 'forecasts'];
+export const ROOM_BLOCKS: readonly RoomBlockId[] = ['incidents', 'stats', 'news', 'tasks', 'followUps', 'team', 'checkin', 'myDay', 'timeline', 'feed', 'health', 'services', 'approvals', 'forecasts'];
 export const ROOM_COLUMNS: readonly RoomColumn[] = ['top', 'side', 'main'];
 
 export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
   stats: 'top',
+  news: 'top',
   tasks: 'side',
   followUps: 'side',
   team: 'side',
@@ -32,10 +33,10 @@ export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
 };
 
 /**
- * O modo Simples: as tarefas (com os pedidos soltos dentro), a linha do tempo, onde estão as próximas
- * Subidas, e os erros em produção (que só aparecem quando há um).
+ * O modo Simples: as novidades (por onde começar), as tarefas (com os pedidos soltos dentro), a
+ * linha do tempo, onde estão as próximas Subidas, e os erros em produção (que só aparecem quando há um).
  */
-export const SIMPLE_BLOCKS: readonly RoomBlockId[] = ['tasks', 'incidents', 'timeline'];
+export const SIMPLE_BLOCKS: readonly RoomBlockId[] = ['news', 'tasks', 'incidents', 'timeline'];
 
 export interface RoomLayout {
   mode: RoomMode;

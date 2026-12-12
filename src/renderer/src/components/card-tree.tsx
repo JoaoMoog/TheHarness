@@ -1,16 +1,14 @@
-import { Layers } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { CardAncestor, Task } from '@shared/domain/model';
-import { frontsOf, levelOf, pathOf } from '@shared/domain/tasks/card-tree';
-import type { CardLevel, Front } from '@shared/domain/tasks/card-tree';
+import type { Task } from '@shared/domain/model';
+import { levelOf, pathOf } from '@shared/domain/tasks/card-tree';
+import type { CardLevel } from '@shared/domain/tasks/card-tree';
 import { cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
 /**
- * A árvore do Azure acima dos cards. No cartão, uma trilha curta (o pai em
- * destaque, o resto apagado); acima do quadro, as frentes para filtrar; na
- * tarefa, a árvore inteira, nível por nível.
+ * A árvore do Azure acima dos cards: o selo do tipo de cada card (na lista
+ * da Sala) e, na tarefa, a árvore inteira, nível por nível.
  */
 
 /** Uma cor por nível: o bastante para distinguir uma Feature de um Épico numa olhada, sem competir com os alertas. */
@@ -55,93 +53,6 @@ export function CardTypeBadge({ type, className }: { type: string; className?: s
       <LevelDot type={type} className="size-1.5" />
       {type}
     </span>
-  );
-}
-
-const pathText = (path: readonly CardAncestor[]): string => path.map((each) => `${levelName(each.type)} ${each.title}`).join(' › ');
-
-/**
- * A trilha no cartão do quadro: onde o card fica. A coluna é estreita, então o
- * cartão mostra o pai direto (quase sempre a Feature); o caminho inteiro, até a
- * Iniciativa, fica nas frentes acima do quadro, na dica e no leitor de tela.
- */
-export function CardTrail({ task }: { task: Pick<Task, 'card'> }): ReactNode {
-  const path = pathOf(task);
-  const parent = path.at(-1);
-  if (!parent) return null;
-  return (
-    <p className="flex min-w-0 items-center gap-1.5 text-caption leading-snug text-muted-foreground" title={pathText(path)}>
-      <span className="sr-only">{t.cardTree.inside(pathText(path))}</span>
-      <LevelDot type={parent.type} />
-      <span aria-hidden className="min-w-0 truncate">
-        {parent.title}
-      </span>
-    </p>
-  );
-}
-
-/**
- * As frentes acima do quadro: cada Feature (ou o pai direto das tarefas) com o
- * caminho até a Iniciativa e quantas tarefas tem. Um clique mostra só ela.
- */
-export function FrontsBar({ tasks, value, onChange }: { tasks: readonly Task[]; value: number | null; onChange: (front: number | null) => void }): ReactNode {
-  const fronts = frontsOf(tasks);
-  if (fronts.length === 0) return null;
-  const total = tasks.filter((task) => task.stage !== 'done').length;
-  return (
-    <section aria-labelledby="fronts-title" className="flex flex-col gap-2">
-      <header className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <h2 id="fronts-title" className="inline-flex items-center gap-1.5 font-heading text-sm font-semibold">
-          <Layers aria-hidden className="size-4 text-muted-foreground" />
-          {t.cardTree.fronts}
-        </h2>
-        <span className="text-caption text-muted-foreground">{t.cardTree.frontsHint}</span>
-      </header>
-      <ul className="flex flex-wrap gap-2">
-        <li>
-          <FrontButton pressed={value === null} onClick={() => onChange(null)} label={t.cardTree.all} count={total} />
-        </li>
-        {fronts.map((front) => (
-          <li key={front.card.id} className="min-w-0">
-            <FrontButton
-              pressed={value === front.card.id}
-              onClick={() => onChange(value === front.card.id ? null : front.card.id)}
-              front={front}
-              label={front.card.title}
-              count={front.count}
-            />
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function FrontButton({ pressed, onClick, label, count, front }: { pressed: boolean; onClick: () => void; label: string; count: number; front?: Front }): ReactNode {
-  const above = front ? front.path.slice(0, -1) : [];
-  return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      aria-label={front ? t.cardTree.showFront(pathText(front.path), count) : undefined}
-      title={front ? pathText(front.path) : undefined}
-      onClick={onClick}
-      className={cx(
-        'flex max-w-[22rem] min-w-0 cursor-pointer flex-col items-start gap-0.5 rounded-md border px-3 py-1.5 text-left',
-        pressed ? 'border-foreground bg-foreground text-background' : 'border-border bg-card hover:border-border-strong',
-      )}
-    >
-      {above.length > 0 ? (
-        <span className={cx('max-w-full truncate text-[0.6875rem] leading-tight', pressed ? 'text-background/70' : 'text-muted-foreground')}>
-          {above.map((each) => each.title).join(' › ')}
-        </span>
-      ) : null}
-      <span className="flex max-w-full min-w-0 items-center gap-1.5 text-sm font-medium">
-        {front ? <LevelDot type={front.card.type} /> : null}
-        <span className="min-w-0 truncate">{label}</span>
-        <span className={cx('shrink-0 text-xs tabular-nums', pressed ? 'text-background/70' : 'text-muted-foreground')}>{count}</span>
-      </span>
-    </button>
   );
 }
 

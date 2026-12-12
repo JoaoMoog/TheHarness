@@ -14,73 +14,76 @@ const section = (page: Page, title: string) =>
 
 /** Escreve um pedido na caixa da primeira tela e o guarda. */
 async function note(page: Page, text: string): Promise<void> {
-  const box = page.getByRole('main').getByRole('textbox', { name: 'Anotar pedido' });
+  const box = page.getByRole('main').getByRole('textbox', { name: 'Anotar um pedido' });
   await box.fill(text);
   await box.press('Enter');
   await expect(box).toHaveValue('');
 }
+
+/** Uma linha da lista de "Minhas tarefas" na Sala: uma tarefa ou um pedido solto. */
+const row = (page: Page, text: string) => page.getByRole('list', { name: 'As outras' }).getByRole('listitem').filter({ hasText: text });
+/** Abre um pedido solto na janela dele. */
+async function openRequest(page: Page, text: string) {
+  await row(page, text).getByRole('button').first().click();
+  return page.getByRole('dialog', { name: 'Pedidos soltos' });
+}
+const current = (page: Page) => page.getByRole('region', { name: /^Você está em: / });
 
 test.describe('o app sem nada conectado', () => {
   test('abre vazio, como o app da própria pessoa, e só oferece o que funciona neste computador', async ({ page }) => {
     await page.goto(LOCAL);
     // A primeira tela é a Sala de controle, também sem nada conectado.
     await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
-    await page.goto(`${LOCAL}#hoje`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
 
     // Nenhum dado inventado, e nenhum aviso dizendo que há.
     await expect(page.getByText('Dados de exemplo')).toHaveCount(0);
-    // O que precisa da pessoa fica nos cartões: com o quadro vazio, não há lista à parte dizendo que não há nada.
+    // O que precisa da pessoa fica em cada tarefa: não há lista à parte dizendo que não há nada.
     await expect(page.getByRole('heading', { level: 2, name: 'Precisa de você' })).toHaveCount(0);
-    await expect(page.getByText('Tudo guardado neste computador')).toBeVisible();
 
     // Lugares que precisam de conexão não estão no menu, e os endereços deles levam ao início.
     const menu = page.getByRole('navigation', { name: 'Lugares do app' });
-    await expect(menu.getByRole('link')).toHaveText(['Sala', 'Trabalho', 'Ajustes']);
+    await expect(menu.getByRole('link')).toHaveText(['Sala', 'Ajustes']);
     await page.goto(`${LOCAL}#subidas`);
     await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
     await expect(page).toHaveURL(/#sala$/);
-    await page.goto(`${LOCAL}#hoje`);
 
     // Nada pergunta sobre sistemas enquanto não houver nenhum.
     await expect(page.getByLabel('Mostrar tarefas de')).toHaveCount(0);
-    await expect(page.getByRole('main').getByText('Sistema')).toHaveCount(0);
   });
 
   test('um pedido vira tarefa com um clique, que é começada e concluída à mão, com a pendência dela', async ({ page }) => {
-    await page.goto(`${LOCAL}#hoje`);
+    await page.goto(LOCAL);
     await note(page, 'No extrato em PDF, o total precisa vir em negrito.');
     await note(page, 'E a data de emissão no rodapé.');
-    // Os pedidos ficam na coluna Pedidos do quadro, na mesma tela.
+    // Os pedidos ficam na lista de "Minhas tarefas", na mesma tela.
 
     // Nada aqui oferece a IA: não há nenhuma conectada.
     await expect(page.getByText(/créditos/)).toHaveCount(0);
 
-    // O primeiro pedido vira tarefa na hora, escrita com regras simples: nenhuma janela pergunta nada.
-    await page.getByRole('region', { name: 'Pedidos' }).getByRole('listitem').filter({ hasText: 'total precisa vir em negrito' }).getByRole('button', { name: 'Virar tarefa' }).click();
+    // O primeiro pedido vira tarefa na hora, escrita com regras simples: nenhuma outra janela pergunta nada.
+    await (await openRequest(page, 'total precisa vir em negrito')).getByRole('button', { name: 'Virar tarefa' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
     await expect(notice).toContainText('Tarefa criada: No extrato em PDF, o total precisa vir em negrito');
     await notice.getByRole('button', { name: 'Fechar' }).click();
 
     // O segundo é pendência dessa tarefa.
-    await page.getByRole('button', { name: 'É pendência de…' }).click();
+    await (await openRequest(page, 'data de emissão no rodapé')).getByRole('button', { name: 'É pendência de…' }).click();
     await page.getByRole('dialog', { name: 'É pendência de qual tarefa?' }).getByRole('button').filter({ hasText: 'total precisa vir em negrito' }).click();
-    await expect(page.getByRole('region', { name: 'Pedidos' })).toContainText('Nada esperando');
+    await expect(row(page, 'data de emissão no rodapé')).toHaveCount(0);
 
-    // Começada pelo quadro: sem nada conectado, nenhuma janela pergunta sobre repositórios.
+    // Começada pela lista: sem nada conectado, nenhuma janela pergunta sobre repositórios.
     await page.getByRole('button', { name: 'Começar: No extrato em PDF, o total precisa vir em negrito' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('status').getByText('Tarefa iniciada.')).toBeVisible();
 
-    // O quadro tem as duas colunas em que uma tarefa pode estar sem pipelines, e o card diz o que está pendente.
-    await expect(page.locator('section[aria-labelledby^="column-"] h2')).toHaveText(['Pedidos', 'A fazer', 'Fazendo']);
-    const card = page.getByRole('article').filter({ hasText: 'total precisa vir em negrito' });
-    await expect(card).toContainText('1 pendência');
-    await expect(card.getByRole('button', { name: /^Concluir/ })).toBeVisible();
+    // Ela vira a tarefa atual, que diz o que está pendente e pode ser concluída à mão.
+    await expect(current(page)).toContainText('No extrato em PDF, o total precisa vir em negrito');
+    await expect(current(page)).toContainText('1 pendência');
+    await expect(current(page).getByRole('button', { name: /^Concluir/ })).toBeVisible();
 
     // Na tela da tarefa: sem caminho até produção, sem card, sem repositórios; a pessoa diz em que pé ela está.
-    await card.getByRole('link').click();
+    await current(page).getByRole('link', { name: /No extrato em PDF/ }).first().click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('No extrato em PDF, o total precisa vir em negrito');
     await expect(page.getByText('Caminho até produção')).toHaveCount(0);
     await expect(page.getByText('Sem card ainda')).toHaveCount(0);
@@ -88,6 +91,7 @@ test.describe('o app sem nada conectado', () => {
     await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Onde parei', 'Andamento', 'Pendências', 'O que foi pedido', 'Pedido original', 'Histórico']);
     const progress = page.getByRole('group', { name: 'Andamento' });
     await expect(progress.getByRole('radio', { name: 'Fazendo' })).toBeChecked();
+    await expect(section(page, 'Pendências').getByRole('checkbox', { name: 'E a data de emissão no rodapé.' })).toBeVisible();
 
     // Concluir com algo ainda pendente é permitido, e avisado.
     // A escolha é feita no rótulo; o botão de opção em si só está lá para o teclado e para os leitores de tela.
@@ -97,29 +101,24 @@ test.describe('o app sem nada conectado', () => {
 
     // E desfeito, se foi engano.
     await progress.getByText('Fazendo', { exact: true }).click();
-    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' }).click();
-    await expect(section(page, 'Fazendo').getByRole('heading', { level: 3 })).toHaveText(['No extrato em PDF, o total precisa vir em negrito']);
-    // A pendência fica no próprio cartão.
-    const doingCard = section(page, 'Fazendo').getByRole('article');
-    await doingCard.getByRole('button', { name: '1 pendência' }).click();
-    await expect(doingCard.getByRole('checkbox', { name: 'E a data de emissão no rodapé.' })).toBeVisible();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByRole('main')).toContainText('No extrato em PDF, o total precisa vir em negrito');
   });
 
-  test('uma tarefa esperando no quadro começa e termina com um clique cada', async ({ page }) => {
-    await page.goto(`${LOCAL}#hoje`);
+  test('uma tarefa esperando na lista começa e termina com um clique cada', async ({ page }) => {
+    await page.goto(LOCAL);
     await note(page, 'Trocar o texto do botão de pagar.');
-    await page.getByRole('region', { name: 'Pedidos' }).getByRole('button', { name: 'Virar tarefa' }).click();
-    await expect(page.getByRole('region', { name: 'Pedidos' })).toContainText('Nada esperando');
+    await (await openRequest(page, 'Trocar o texto do botão de pagar')).getByRole('button', { name: 'Virar tarefa' }).click();
+    await expect(page.getByRole('region', { name: 'Pedido que você acabou de anotar' })).toContainText('Tarefa criada');
 
-    const todo = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'A fazer' }) });
-    const doing = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Fazendo' }) });
-    await todo.getByRole('button', { name: 'Começar: Trocar o texto do botão de pagar' }).click();
-    await expect(doing.getByRole('article')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Começar: Trocar o texto do botão de pagar' }).click();
+    await expect(current(page)).toContainText('Trocar o texto do botão de pagar');
 
-    await doing.getByRole('button', { name: 'Concluir: Trocar o texto do botão de pagar' }).click();
+    await current(page).getByRole('button', { name: 'Concluir: Trocar o texto do botão de pagar' }).click();
     await expect(page.getByRole('status').getByText('Tarefa concluída.')).toBeVisible();
-    await expect(doing.getByRole('article')).toHaveCount(0);
-    await expect(page.getByRole('heading', { level: 2, name: /^Concluída/ })).toBeVisible();
+    await expect(current(page)).toHaveCount(0);
+    await expect(row(page, 'Trocar o texto do botão de pagar')).toHaveCount(0);
   });
 
   test('diz o que cada conexão vai trazer, sem oferecer testar o que não está lá', async ({ page }) => {

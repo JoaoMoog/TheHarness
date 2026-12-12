@@ -1,7 +1,7 @@
 import { ExternalLink, Play } from 'lucide-react';
 import { TeamBranchPeek } from '@/components/team';
 import { NoticePeek } from './team';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { RoomTarget } from '@shared/domain/control/room';
 import { agentBusy } from '@shared/domain/control/room';
@@ -16,7 +16,8 @@ import { RouteLine } from '@/components/journey';
 import { RunFailure, RunStatusPill, StageBar } from '@/components/pipeline';
 import { ReleaseDetail } from '@/components/release-detail';
 import { RequestCard } from '@/components/requests';
-import { ReviewVoteButtons, ReviewVotePill } from '@/components/review-vote';
+import { ReviewVotePill } from '@/components/review-vote';
+import { ReviewItem } from '@/components/review-request';
 import { useApp } from '@/lib/app';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
@@ -192,24 +193,19 @@ function DriftPeek({ repositoryId, sha }: { repositoryId: string; sha: string })
 }
 
 function ReviewPeek({ reviewId }: { reviewId: string }): ReactNode {
-  const { snapshot, now } = useApp();
+  const { snapshot } = useApp();
   const review = (snapshot.reviewRequests ?? []).find((each) => each.id === reviewId);
   if (!review) return null;
   return (
-    <div className="flex flex-col gap-3">
-      <p className="font-heading text-lg font-semibold">{review.title}</p>
-      <p className="text-caption text-muted-foreground">
-        {review.author} · {review.repository} · {timeAgo(review.createdAt, now)} · {t.reviewRequests.branches(review.source, review.target)}
-      </p>
+    <div className="flex flex-col gap-1">
       {review.vote !== 'none' || review.required ? (
         <p className="flex flex-wrap items-center gap-2">
           <ReviewVotePill vote={review.vote} />
           {review.required ? <Pill tone="info">{t.reviewRequests.vote.required}</Pill> : null}
         </p>
       ) : null}
-      {review.ai?.summary ? <p className="text-sm">{review.ai.summary}</p> : null}
-      <ReviewVoteButtons request={review} size="md" />
-      <OutLink href={review.url}>{t.reviewRequests.open}</OutLink>
+      {/* O mesmo pull request da lista: o que a IA achou, "Revisar com IA", o voto e "Explica pra mim". */}
+      <ReviewItem request={review} />
     </div>
   );
 }
@@ -273,8 +269,13 @@ export function PeekDialog({ target }: { target: RoomTarget }): ReactNode {
 }
 
 function InboxPeek({ inboxId }: { inboxId: string }): ReactNode {
-  const { snapshot } = useApp();
+  const { snapshot, close } = useApp();
   const item = snapshot.inbox.find((each) => each.id === inboxId);
+  // O pedido virou tarefa (ou foi descartado): a janela não tem mais o que mostrar, e o aviso do canto segue com ele.
+  const gone = item === undefined;
+  useEffect(() => {
+    if (gone) close();
+  }, [gone, close]);
   return item ? <RequestCard item={item} /> : null;
 }
 
@@ -318,17 +319,8 @@ export function PeekListDialog({ list }: { list: 'attention' | 'reviews' | 'agen
       ) : (
         <ul className="divide-y divide-border">
           {reviews.map((review) => (
-            <li key={review.id} className="flex flex-col gap-2 py-3">
-              <span className="flex items-start gap-3">
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium">{review.title}</span>
-                  <span className="block text-sm text-muted-foreground">
-                    {review.author} · {review.repository} · {timeAgo(review.createdAt, now)}
-                  </span>
-                </span>
-                <OutLink href={review.url}>{t.control.feed.review_}</OutLink>
-              </span>
-              <ReviewVoteButtons request={review} />
+            <li key={review.id}>
+              <ReviewItem request={review} />
             </li>
           ))}
         </ul>

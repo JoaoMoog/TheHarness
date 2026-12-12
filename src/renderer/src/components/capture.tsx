@@ -1,4 +1,4 @@
-import { AudioLines, MessagesSquare, NotebookPen, StickyNote, Users } from 'lucide-react';
+import { AudioLines, MessagesSquare, StickyNote, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ClipboardEvent, FormEvent, KeyboardEvent, ReactNode, RefObject } from 'react';
@@ -14,8 +14,8 @@ import { t } from '@/textos';
  * quem pediu, e a IA (ou a pessoa, na tarefa) preenche o resto. "Virar tarefa"
  * cria a tarefa na hora.
  *
- * O mesmo formulário aparece de dois jeitos: uma caixa discreta no topo de uma
- * tela (`QuickCapture`) e a janela "Anotar pedido" (`CaptureFields`).
+ * O mesmo formulário aparece de dois jeitos: uma caixa discreta na
+ * Sala (a caixa de "Minhas tarefas") e a janela "Anotar pedido" (`CaptureFields`).
  */
 
 export const SOURCE_ICON: Record<InboxSource, LucideIcon> = {
@@ -152,62 +152,12 @@ export function RecognizedNote({ capture, className }: { capture: Capture; class
   );
 }
 
-/** A caixa discreta no topo de uma tela: digite ou cole, aperte Enter e siga em frente. */
-export function QuickCapture(): ReactNode {
-  const capture = useCapture();
-  const formId = useId();
-  const textId = useId();
-
+/** "Virar tarefa": guarda o pedido do formulário e já o transforma em tarefa. */
+export function ConvertButton({ formId, size = 'sm', variant }: { formId: string; size?: 'sm'; variant?: 'ghost' }): ReactNode {
   return (
-    <form
-      id={formId}
-      onSubmit={capture.onSubmit}
-      className={cx(
-        'rounded-lg border border-border bg-card shadow-xs',
-        'has-[textarea:focus-visible]:border-primary has-[textarea:focus-visible]:outline-2',
-        'has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-primary',
-      )}
-    >
-      <div className="flex items-center justify-between gap-3 px-4 pt-3.5">
-        <label htmlFor={textId} className="inline-flex items-center gap-2 text-sm font-semibold">
-          <NotebookPen aria-hidden className="size-4 text-primary" />
-          {t.capture.title}
-        </label>
-        <span className="flex items-center gap-3">
-          <span className="text-caption text-muted-foreground max-lg:hidden">{t.capture.keys}</span>
-        </span>
-      </div>
-
-      <textarea
-        id={textId}
-        ref={capture.field}
-        required
-        rows={2}
-        placeholder={t.capture.textPlaceholder}
-        value={capture.text}
-        onChange={(event) => capture.setText(event.target.value)}
-        onKeyDown={capture.onKeyDown}
-        onPaste={capture.onPaste}
-        // Cresce com o texto onde o navegador consegue; nos outros, fica com duas linhas e rola.
-        className={cx(
-          'block w-full resize-none bg-transparent px-4 pt-2 pb-2.5 text-[1.0625rem] leading-normal',
-          'field-sizing-content max-h-[calc(10lh+1.125rem)] min-h-[calc(2lh+1.125rem)]',
-          'placeholder:text-muted-foreground focus-visible:outline-none',
-        )}
-      />
-
-      <div className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2.5">
-        <RecognizedNote capture={capture} className="min-w-0 flex-1 px-1" />
-        <span className="ml-auto flex flex-wrap items-center gap-2">
-          <Button size="sm" onClick={() => submitWith(formId, THEN_CONVERT)}>
-            {t.capture.saveAndConvert}
-          </Button>
-          <Button size="sm" variant="primary" type="submit">
-            {t.capture.save}
-          </Button>
-        </span>
-      </div>
-    </form>
+    <Button size={size} variant={variant} onClick={() => submitWith(formId, THEN_CONVERT)}>
+      {t.capture.saveAndConvert}
+    </Button>
   );
 }
 

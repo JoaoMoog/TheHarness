@@ -117,11 +117,12 @@ test('Conectar faz login pelo Azure CLI, acha os projetos e cada um dos escolhid
   await expect(window.getByText('Azure DevOps: conexão funcionando.')).toBeVisible();
 
   // Os cards da pessoa chegam como tarefas; na primeira vez em silêncio, sem "Card novo".
-  await go(window, '#hoje');
+  await go(window, '#sala');
   await window.getByRole('button', { name: 'Atualizar cards' }).click();
   await expect(window.getByRole('status')).toContainText('Cards atualizados.');
-  await expect(window.getByRole('region', { name: 'Fazendo' }).getByRole('link', { name: /Boleto com juros errados/ })).toBeVisible();
-  await expect(window.getByRole('region', { name: 'A fazer' }).getByRole('link', { name: /Tela de extrato lenta/ })).toBeVisible();
+  const list = window.getByRole('list', { name: 'As outras' });
+  await expect(list.getByRole('link', { name: /Boleto com juros errados/ })).toBeVisible();
+  await expect(list.getByRole('link', { name: /Tela de extrato lenta/ })).toBeVisible();
   await expect
     .poll(async () => (await keptState(dataDir)).tasks.map((task) => [task.cardId, task.stage, task.card?.category, task.card?.arrivedAt ?? null]))
     .toEqual([

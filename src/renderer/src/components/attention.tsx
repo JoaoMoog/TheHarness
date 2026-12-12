@@ -7,7 +7,7 @@ import type { Tone } from '@/components/kit';
 
 /**
  * O que um alerta diz numa linha: de quem é, o motivo e para onde leva. A faixa
- * "Precisa de você" e as etiquetas dos cartões do quadro leem daqui.
+ * "Precisa de você" e os avisos de cada tarefa na Sala leem daqui.
  */
 export function attentionLine(
   item: AttentionItem,
@@ -30,7 +30,7 @@ export function attentionTone(item: AttentionItem): Tone {
 }
 
 /**
- * Os alertas que o cartão do quadro mostra como etiqueta. O prazo e o card novo
+ * Os alertas que a linha da tarefa na Sala mostra. O prazo e o card novo
  * ficam de fora: o cartão já mostra os dois do seu jeito.
  */
 export function showsOnCard(item: AttentionItem): boolean {

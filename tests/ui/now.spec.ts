@@ -8,26 +8,22 @@ import type { Page } from '@playwright/test';
  * Nada é cronometrado.
  */
 
-const nowCard = (page: Page) => page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: /^(Agora|Por onde começo\?)$/ }) });
+/** Na Sala, a tarefa atual fica no alto de "Minhas tarefas". */
+const nowCard = (page: Page) => page.getByRole('region', { name: /^Você está em: / });
 
 test.describe('a tarefa em que a pessoa está', () => {
-  test('aparece na Visão geral e na barra de cima, com onde a pessoa parou; "Check-in" abre o check-in', async ({ page }) => {
-    await page.goto('/#hoje');
+  test('aparece na Sala e na barra de cima, com onde a pessoa parou', async ({ page }) => {
+    await page.goto('/#sala');
     const card = nowCard(page);
-    await expect(card.getByRole('link', { name: 'Limite do PIX por horário' })).toBeVisible();
+    await expect(card.getByRole('link', { name: /Limite do PIX por horário/ })).toBeVisible();
     await expect(page.getByRole('banner').getByRole('link', { name: /Agora: Limite do PIX por horário/ })).toBeVisible();
     // Nada é cronometrado, e nada pede uma linha: onde a pessoa parou vem do check-in.
     await expect(card).not.toContainText(/Hoje \d|no total/);
-    await expect(card).toContainText('Onde parei: Validação do valor pronta. Falta subir para homologação e avisar a Marina.');
-    await expect(page.getByRole('button', { name: /Anotar onde parei/ })).toHaveCount(0);
-
-    await card.getByRole('button', { name: 'Check-in' }).click();
-    await expect(page).toHaveURL(/#conversa$/);
-    await expect(page.locator('#conversation-question')).toBeVisible();
+    await expect(card).toContainText('Validação do valor pronta. Falta subir para homologação e avisar a Marina.');
   });
 
   test('"Por onde começo?" dá uma tarefa, o porquê e o primeiro passo; outra se pedir; começar a torna a atual', async ({ page }) => {
-    await page.goto('/#hoje');
+    await page.goto('/#sala');
     await nowCard(page).getByRole('button', { name: 'Por onde começo?' }).click();
     const suggestion = page.getByRole('region', { name: 'Por onde começo?' });
     const first = await suggestion.locator('a').first().innerText();
@@ -40,7 +36,7 @@ test.describe('a tarefa em que a pessoa está', () => {
     await suggestion.getByRole('button', { name: `Começar ${second}` }).click();
     // Com a IA conectada, o app pergunta se a pessoa quer deixar os agentes fazerem; aqui, ela mesma faz.
     await page.getByRole('dialog', { name: 'Deixar os agentes fazerem?' }).getByRole('button', { name: 'Eu mesmo faço' }).click();
-    await expect(nowCard(page).getByRole('link', { name: second })).toBeVisible();
+    await expect(nowCard(page)).toContainText(second);
     await expect(page.getByRole('region', { name: 'Por onde começo?' })).toHaveCount(0);
   });
 
@@ -51,8 +47,8 @@ test.describe('a tarefa em que a pessoa está', () => {
     await page.getByRole('dialog', { name: 'Deixar os agentes fazerem?' }).getByRole('button', { name: 'Eu mesmo faço' }).click();
     await expect(strip).toContainText('Você está nesta tarefa agora.');
     await expect(page.getByRole('banner').getByRole('link', { name: /Agora: Erro ao gerar segunda via de boleto/ })).toBeVisible();
-    await page.goto('/#hoje');
-    await expect(page.getByRole('article').filter({ hasText: 'Erro ao gerar segunda via de boleto' })).toContainText('Agora');
+    await page.goto('/#sala');
+    await expect(nowCard(page)).toContainText('Erro ao gerar segunda via de boleto');
   });
 
   test('com o calendário, diz até quando a pessoa está livre, o que vem depois e as reuniões do dia', async ({ page }) => {
@@ -60,7 +56,7 @@ test.describe('a tarefa em que a pessoa está', () => {
     // então há tempo livre para mostrar, e as reuniões dos dados de exemplo caem em horas redondas.
     await page.clock.install({ time: new Date('2026-11-25T12:50:00Z') });
     await page.clock.pauseAt(new Date('2026-11-25T13:00:00Z'));
-    await page.goto('/#hoje');
+    await page.goto('/#sala');
     const card = nowCard(page);
     await expect(card).toContainText('Livre até 10:45 (45 min) · depois: Refinamento do backlog');
     await expect(card).toContainText('Ainda hoje: 10:45 Refinamento do backlog · 12:45 Revisão da sprint');

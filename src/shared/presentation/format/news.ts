@@ -4,7 +4,7 @@ import { t } from '../textos';
 
 /**
  * Uma novidade numa linha: de quem é (a tarefa, o pull request, a pipeline) e
- * o que aconteceu. A tela Hoje mostra assim, e é assim que ela vai para a IA
+ * o que aconteceu. A Sala mostra assim, e é assim que ela vai para a IA
  * resumir. `null` quando o que ela cita não existe mais.
  */
 export function newsLine(item: NewsItem, snapshot: Pick<Snapshot, 'tasks' | 'reviewRequests' | 'runs' | 'pipelines' | 'releases'>): { title: string; reason: string } | null {

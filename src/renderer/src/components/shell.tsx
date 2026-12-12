@@ -4,7 +4,6 @@ import {
   CircleCheck,
   CircleHelp,
   HardDrive,
-  LayoutDashboard,
   Menu,
   Moon,
   NotebookPen,
@@ -48,14 +47,13 @@ interface PlaceEntry {
 
 const PLACE_ICONS: Record<PlaceId, LucideIcon> = {
   room: Gauge,
-  work: LayoutDashboard,
   delivery: ArrowUpFromLine,
   intelligence: Sparkles,
   settings: SlidersHorizontal,
 };
 
 /** Os lugares de trabalho à esquerda; os Ajustes (com as Conexões dentro) separados, à direita ou embaixo. */
-const WORK: PlaceId[] = ['room', 'work', 'delivery', 'intelligence'];
+const WORK: PlaceId[] = ['room', 'delivery', 'intelligence'];
 const SETUP: PlaceId[] = ['settings'];
 
 const entry = (id: PlaceId): PlaceEntry => ({ id, label: t.nav.place[id], icon: PLACE_ICONS[id] });
@@ -69,7 +67,7 @@ export function availableTabs(id: PlaceId, features: Features): Route[] {
 /** O nome de uma aba dentro do lugar dela. */
 function tabLabel(tab: Route): string {
   if (tab.screen === 'settings') return tab.part === 'advanced' ? t.nav.advanced : t.nav.general;
-  if (tab.screen === 'task') return t.nav.overview;
+  if (tab.screen === 'task') return t.nav.control;
   return t.nav[tab.screen];
 }
 
@@ -200,7 +198,7 @@ function Places({ route, onNavigate }: { route: Route; onNavigate?: () => void }
   );
 }
 
-/** Uma aba da faixa de lugares: o nome, um traço embaixo na aba aberta e o número de "Hoje". */
+/** Uma aba da faixa de lugares: o nome, um traço embaixo na aba aberta e o número da Sala. */
 function TabLink({ place, href, active, badge }: { place: PlaceEntry; href: string; active: boolean; badge?: { count: number; label: string } }): ReactNode {
   return (
     <li>
@@ -538,7 +536,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
 
       {/* Na tela larga, a tarefa atual pode encolher para caber; na estreita, ela não está aqui e os botões mantêm o tamanho. */}
       <div className={cx('ml-auto flex items-center gap-2', isWide && 'min-w-0')}>
-        {/* Numa tela estreita não há espaço: a Visão geral diz qual é a tarefa atual. */}
+        {/* Numa tela estreita não há espaço: a Sala diz qual é a tarefa atual. */}
         {/* O modo foco vale em qualquer tela: o selo diz até quando. */}
         <FocusModeBadge />
         {isWide ? <NowBar compact={false} /> : null}

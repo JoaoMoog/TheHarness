@@ -7,7 +7,7 @@ import { workTasks } from './card-tree';
 
 /**
  * "Por onde começo?": uma tarefa para fazer agora, por quê, em palavras
- * simples, e o primeiro passo. A mesma regra responde na Visão geral, na
+ * simples, e o primeiro passo. A mesma regra responde na Sala, na
  * bandeja e no aviso do canto. Ela só sugere; quem decide é a pessoa. "Outra
  * sugestão" pula uma tarefa e pergunta de novo.
  */

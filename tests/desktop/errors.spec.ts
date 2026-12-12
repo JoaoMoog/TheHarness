@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { closeApp, goToToday, launchApp } from './app';
+import { closeApp, goToRoom, launchApp, myList } from './app';
 import type { Launched } from './app';
 
 /**
@@ -42,11 +42,11 @@ test('um erro que ninguém capturou é registrado e avisado, e o app continua fu
 
   // E o app continua sendo o app: ele responde, e dá para anotar um pedido.
   expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1);
-  await goToToday(window);
-  const box = window.getByRole('main').getByRole('textbox', { name: 'Anotar pedido' });
+  await goToRoom(window);
+  const box = window.getByRole('main').getByRole('textbox', { name: 'Anotar um pedido' });
   await box.fill('Trocar o texto do botão de pagar.');
   await box.press('Enter');
-  await expect(window.getByRole('region', { name: 'Pedidos' })).toContainText('Trocar o texto do botão de pagar.');
+  await expect(myList(window)).toContainText('Trocar o texto do botão de pagar.');
 
   await notice.getByRole('button', { name: 'Entendi' }).click();
   await expect(window.getByRole('alert')).toHaveCount(0);

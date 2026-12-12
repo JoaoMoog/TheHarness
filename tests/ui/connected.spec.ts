@@ -143,8 +143,8 @@ test.describe('conectar com um botão', () => {
     await expect(allowed).toHaveAttribute('aria-checked', 'false');
 
     // Uma tarefa desse sistema não pode mais ir para a IA, e diz por quê.
-    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' }).click();
-    await page.getByRole('link', { name: 'Filtro por centro de custo', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
+    await page.getByRole('list', { name: 'As outras' }).getByRole('link', { name: /Filtro por centro de custo/ }).click();
     const panel = page.getByRole('region', { name: 'Pré-validação' });
     await expect(panel.getByRole('button', { name: 'Pré-validar de novo' })).toHaveCount(0);
   });
@@ -222,11 +222,11 @@ test.describe('a pré-validação e o Cérebro', () => {
   });
 
   test('um card novo é pré-validado com um clique, e o resultado fica na tarefa', async ({ page }) => {
-    await page.goto('/#hoje');
-    // O card que chegou diz isso no próprio cartão.
-    const arrived = page.getByRole('article').filter({ hasText: 'Aviso de pagamento recusado' });
+    await page.goto('/#sala');
+    // O card que chegou diz isso na linha da tarefa, na Sala.
+    const arrived = page.getByRole('list', { name: 'As outras' }).getByRole('listitem').filter({ hasText: 'Aviso de pagamento recusado' });
     await expect(arrived).toContainText('Card novo');
-    await arrived.getByRole('link', { name: 'Aviso de pagamento recusado' }).click();
+    await arrived.getByRole('link', { name: /Aviso de pagamento recusado/ }).click();
     const panel = page.getByRole('region', { name: 'Pré-validação' });
     await expect(panel).toContainText('A IA lê o código de portal-api, portal-web, portal-conciliacao');
     await panel.getByRole('button', { name: 'Pré-validar com IA' }).click();
@@ -321,8 +321,9 @@ test.describe('a pré-validação e o Cérebro', () => {
   });
 
   test('"Virar tarefa" cria a tarefa e lê o código dela com um clique, e o Copilot se oferece para fazer isso sozinho', async ({ page }) => {
-    await page.goto('/#hoje');
-    const request = page.getByRole('region', { name: 'Pedidos' }).getByRole('listitem').filter({ hasText: 'Carlos Lima' });
+    await page.goto('/#sala');
+    await page.getByRole('list', { name: 'As outras' }).getByRole('listitem').filter({ hasText: 'Precisamos que o aprovador veja o histórico' }).getByRole('button').first().click();
+    const request = page.getByRole('dialog', { name: 'Pedidos soltos' });
     await request.getByRole('button', { name: 'Virar tarefa' }).click();
     await expect(request).toContainText('Entendendo o pedido…');
     const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
@@ -363,9 +364,9 @@ test.describe('os agentes da tarefa', () => {
     await expect(panel).toContainText('2 arquivos mudaram');
     await expect(panel.getByRole('heading', { name: 'Confira antes de aprovar' })).toBeVisible();
 
-    // Na Hoje, o cartão da tarefa diz que a correção espera revisão, com o link do pull request.
-    await page.goto('/#hoje');
-    const card = page.getByRole('region', { name: 'Fazendo' }).getByRole('article').filter({ hasText: 'Limite do PIX por horário' });
+    // Na Sala, a tarefa diz que a correção espera revisão, com o link do pull request.
+    await page.goto('/#sala');
+    const card = page.getByRole('region', { name: 'Você está em: Limite do PIX por horário' });
     await expect(card).toContainText('Correção da IA pronta: falta você revisar');
     await expect(card.getByRole('link', { name: 'Abrir o pull request da correção' })).toBeVisible();
 
@@ -380,12 +381,14 @@ test.describe('seus cards no Azure', () => {
   test('"Atualizar cards" traz um card atribuído a você, cujo texto é o do Azure', async ({ page }) => {
     // Meio-dia em São Paulo: "há cinco minutos" ainda é hoje (alguns minutos depois da meia-noite, aparece "ontem").
     await page.clock.install({ time: new Date('2026-11-25T15:00:00Z') });
-    await page.goto('/#hoje');
-    await expect(page.getByText(/Seus cards do Azure, conferidos há 5 min/)).toBeVisible();
-    await page.getByRole('button', { name: 'Atualizar cards' }).click();
+    await page.goto('/#sala');
+    // O botão fica no alto de "Minhas tarefas" e diz, ao passar o mouse, quando os cards foram lidos.
+    const refresh = page.getByRole('button', { name: 'Atualizar cards' });
+    await expect(refresh).toHaveAttribute('title', /Seus cards do Azure, conferidos há 5 min/);
+    await refresh.click();
     await expect(page.getByRole('status')).toContainText('1 card novo chegou.');
 
-    const card = page.getByRole('region', { name: 'A fazer' }).getByRole('link', { name: /Exportar o extrato em CSV/ });
+    const card = page.getByRole('list', { name: 'As outras' }).getByRole('link', { name: /Exportar o extrato em CSV/ });
     await expect(card).toBeVisible();
     await card.click();
     await expect(page.getByRole('heading', { level: 1, name: 'Exportar o extrato em CSV' })).toBeVisible();
@@ -396,7 +399,7 @@ test.describe('seus cards no Azure', () => {
     await expect(asked.getByRole('button', { name: 'Corrigir' })).toHaveCount(0);
 
     // Pedir de novo não traz nada novo.
-    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
     await page.getByRole('button', { name: 'Atualizar cards' }).click();
     await expect(page.getByRole('status')).toContainText('Cards atualizados.');
   });

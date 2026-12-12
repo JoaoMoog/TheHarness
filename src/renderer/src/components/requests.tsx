@@ -9,10 +9,10 @@ import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
 /**
- * Um pedido esperando na coluna Pedidos do quadro. "Virar tarefa" cria a tarefa com um
+ * Um pedido esperando, aberto da lista de "Minhas tarefas" na Sala. "Virar tarefa" cria a tarefa com um
  * clique (a IA escreve, ou regras simples quando não há IA) e o aviso a
  * acompanha; nada é perguntado. Enquanto a IA lê o pedido, "Criar sem a IA"
- * para de esperar. `compact` é o cartão do quadro: o texto longo é cortado e os
+ * para de esperar. `compact` é a versão estreita: o texto longo é cortado e os
  * botões ficam menores.
  */
 export function RequestCard({ item, compact = false }: { item: InboxItem; compact?: boolean }): ReactNode {

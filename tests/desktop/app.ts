@@ -193,10 +193,13 @@ export async function coloursOf(window: Page, png: Buffer, points: Array<{ x: nu
   );
 }
 
-/** A Sala de controle é a tela inicial: leva a janela para a Hoje (o quadro) e espera ela aparecer. */
-export async function goToToday(window: Page): Promise<void> {
+/** Leva a janela para a Sala de controle (a tela inicial, com as tarefas e os pedidos) e espera ela aparecer. */
+export async function goToRoom(window: Page): Promise<void> {
   await window.evaluate(() => {
-    location.hash = 'hoje';
+    location.hash = 'sala';
   });
-  await expect(window.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
+  await expect(window.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
 }
+
+/** A lista de "Minhas tarefas" na Sala: as tarefas em árvore e os pedidos soltos no fim. */
+export const myList = (window: Page) => window.getByRole('list', { name: 'As outras' });

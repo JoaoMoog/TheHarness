@@ -72,8 +72,11 @@ export const controlTexts = {
     toHomolog: 'Subir p/ homolog',
     conclude: 'Concluir',
     noCurrent: 'Nenhuma tarefa atual.',
-    pickOne: 'Escolha uma da lista abaixo, ou deixe o Maestro sugerir.',
-    suggest: 'Por onde começo?',
+    moreLoose: (count: number) => plural(count, 'Mais 1 pedido solto: ver todos', `Mais ${count} pedidos soltos: ver todos`),
+    /** As pendências abertas de uma tarefa, na linha dela. */
+    pending: (count: number) => plural(count, '1 pendência', `${count} pendências`),
+    /** Mais tarefas sendo feitas do que o limite dos Ajustes. */
+    overLimit: (limit: number) => `Acima do seu limite de ${limit} ao mesmo tempo`,
     others: 'As outras',
     loose: 'Pedidos soltos',
     makeCard: 'Criar card',

@@ -29,7 +29,7 @@ export const tourTexts = {
     places: {
       title: 'Os lugares do app',
       body: [
-        'São cinco lugares. A Sala é a tela inicial. Trabalho é o quadro das suas tarefas. Entregas junta Subidas, Ambientes e Pipelines, o caminho até a produção. Inteligência tem os Agentes e o Cérebro.',
+        'São quatro lugares. A Sala é a tela inicial, com as suas tarefas e os pedidos; uma tarefa abre a tela dela e volta para cá. Entregas junta Subidas, Ambientes e Pipelines, o caminho até a produção. Inteligência tem os Agentes e o Cérebro.',
         'Em Ajustes ficam as perguntas de configuração, as Conexões e o Avançado. Lugares com mais de uma parte mostram abas logo abaixo do título.',
       ],
     },
@@ -67,6 +67,10 @@ export const tourTexts = {
     checkin: {
       title: 'Check-in com o Maestro',
       body: ['Conte o que fez e o que vem depois, escrevendo ou falando. No horário dos Ajustes o Maestro lembra de registrar o dia.'],
+    },
+    news: {
+      title: 'Novidades',
+      body: ['O que mudou desde a última vez que você olhou, e por onde começar. Com a IA ligada, ela lê tudo e põe em ordem para você.'],
     },
     myDay: {
       title: 'Meu dia',

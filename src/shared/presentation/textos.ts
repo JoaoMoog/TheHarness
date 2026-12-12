@@ -136,7 +136,6 @@ export const t = {
   nav: {
     label: 'Lugares do app',
     menu: 'Menu',
-    overview: 'Hoje',
     promotions: 'Subidas',
     environments: 'Ambientes',
     pipelines: 'Pipelines',
@@ -146,10 +145,9 @@ export const t = {
     settings: 'Ajustes',
     general: 'Geral',
     advanced: 'Avançado',
-    /** Os cinco lugares do menu. */
+    /** Os quatro lugares do menu. */
     place: {
       room: 'Sala',
-      work: 'Trabalho',
       delivery: 'Entregas',
       intelligence: 'Inteligência',
       settings: 'Ajustes',
@@ -269,20 +267,9 @@ export const t = {
     'changes-requested': 'A revisão pediu ajustes',
   } satisfies Record<ReviewStatus, string>,
 
+  /** O que precisa da pessoa numa tarefa, na linha dela na Sala. */
   overview: {
-    title: 'Hoje',
-    /** A faixa de ambientes no alto da tela Hoje: um ponto e uma linha por ambiente. */
-    strip: {
-      label: 'Ambientes agora',
-      failed: 'Pipeline falhou',
-      blocked: 'Subida segurada pela revisão',
-      scheduled: (when: string) => `Subida marcada ${when}`,
-      moving: (count: number) => plural(count, '1 tarefa subindo', `${count} tarefas subindo`),
-      live: (count: number) => plural(count, '1 tarefa no ar', `${count} tarefas no ar`),
-      nothing: 'Nada no ar',
-      drift: (count: number) => plural(count, '1 commit não voltou para a dev', `${count} commits não voltaram para a dev`),
-    },
-    overLimit: (limit: number) => `Acima do seu limite de ${limit}`,
+    alertsOf: (title: string) => `Avisos de ${title}`,
     whyBroke: 'Ver por que quebrou',
     attention: {
       pipelineFailed: 'A última execução falhou',
@@ -323,7 +310,7 @@ export const t = {
       dirty: (repository: string) => `${repository}: tem alteração sem commit na branch. Faça o commit e tente de novo.`,
       failed: 'Não deu para atualizar a branch',
     },
-    /** O que um agente está fazendo agora numa tarefa, no cartão do quadro. */
+    /** O que um agente está fazendo agora numa tarefa, na linha dela na Sala. */
     agentNow: {
       prevalidating: 'A IA está lendo o código…',
       reproducing: 'A IA está seguindo o cenário…',
@@ -798,7 +785,7 @@ export const t = {
       overdue: (day: string) => `O prazo era ${day}`,
     },
     detail: {
-      back: 'Hoje',
+      back: 'Sala de controle',
       notFound: 'Esta tarefa não existe mais.',
       whereIStopped: 'Onde parei',
       stopped: {
@@ -2353,7 +2340,7 @@ export const t = {
       REVISAO_IA:
         'Antes de um pull request de subida juntar, a IA lê o que ele muda e comenta no Azure DevOps. "bloquear" segura o pull request quando ela acha um problema sério (você decide se sobe mesmo assim); "avisar" só comenta; "desligada" não revisa.',
       RESUMO_IA:
-        'Na tela Hoje, as novidades desde a sua última visita. "ligado" (padrão): a IA resume em duas frases, diz por onde começar e explica o que mudou no texto de um card; só títulos e textos de cards vão para ela, nunca código. "desligado": a lista aparece do mesmo jeito, na ordem do app.',
+        'Na Sala, as novidades desde a sua última visita. "ligado" (padrão): a IA resume em duas frases, diz por onde começar e explica o que mudou no texto de um card; só títulos e textos de cards vão para ela, nunca código. "desligado": a lista aparece do mesmo jeito, na ordem do app.',
       MODELO_BASICO:
         'O modelo do agente que lê as mensagens do Teams e decide se são pedidos. "basico" (padrão): o modelo do organizador na tela Agentes (o mais barato da lista do provedor, se você não trocou); sem a lista ainda, o Claude Haiku no Bedrock e "auto" no Copilot. Pode trocar pelo ID de outro modelo.',
       BUILD_CORRECAO_IA:
@@ -3125,14 +3112,6 @@ export const t = {
       bug: 'Bug',
       other: 'Card',
     },
-    /** Lido em voz alta antes da trilha do cartão. */
-    inside: (path: string) => `Dentro de ${path}`,
-    fronts: 'Frentes',
-    frontsHint: 'Filtre o quadro pela Feature, Épico ou Iniciativa em que você está trabalhando.',
-    all: 'Todas',
-    showFront: (title: string, count: number) => `Mostrar só ${title} (${plural(count, '1 tarefa', `${count} tarefas`)})`,
-    filtered: (title: string) => `Mostrando só o que está dentro de ${title}.`,
-    clear: 'Mostrar tudo',
     where: 'Onde este card fica',
     thisCard: 'Este card',
   },

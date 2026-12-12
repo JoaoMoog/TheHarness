@@ -66,7 +66,7 @@ function SearchBox(): ReactNode {
       ...(
         [
           ['control', t.control.nav],
-          ['overview', t.nav.overview],
+          ['environments', t.nav.environments],
           ['promotions', t.nav.promotions],
           ['pipelines', t.nav.pipelines],
           ['agents', t.nav.agents],

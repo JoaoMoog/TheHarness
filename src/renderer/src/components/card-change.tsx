@@ -12,10 +12,10 @@ import { t } from '@/textos';
 /**
  * "O card mudou": alguém mexeu no card no Azure desde que a pessoa viu. Na
  * tarefa, o que mudou (critérios que entraram e saíram, prazo, descrição) e o
- * que a IA diz disso; no quadro, uma etiqueta. Fica até a pessoa dizer "Entendi".
+ * que a IA diz disso; na Sala, uma etiqueta. Fica até a pessoa dizer "Entendi".
  */
 
-/** A etiqueta do quadro: o card desta tarefa mudou e a pessoa ainda não viu. */
+/** A etiqueta na Sala: o card desta tarefa mudou e a pessoa ainda não viu. */
 export function CardChangedPill({ task }: { task: Task }): ReactNode {
   if (!cardChangeOf(task)) return null;
   return <Pill tone="warn">{t.cardChange.pill}</Pill>;

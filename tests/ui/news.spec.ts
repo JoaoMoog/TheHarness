@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('"novidades" e "o card mudou"', () => {
-  test('a Hoje abre com as novidades, a IA resume sozinha e diz por onde começar', async ({ page }) => {
-    await page.goto('/#hoje');
+  test('a Sala abre com as novidades, a IA resume sozinha e diz por onde começar', async ({ page }) => {
+    await page.goto('/#sala');
     const news = page.getByRole('region', { name: 'Novidades' });
     await expect(news).toContainText('Desde');
     // Sem clicar em nada: o resumo da IA chega sozinho.
@@ -30,9 +30,9 @@ test.describe('"novidades" e "o card mudou"', () => {
     await expect(page.getByText('A mudança no card foi vista.')).toBeVisible();
   });
 
-  test('no quadro, o card que mudou tem uma etiqueta', async ({ page }) => {
-    await page.goto('/#hoje');
-    const card = page.getByRole('article').filter({ has: page.getByRole('link', { name: 'Limite do PIX por horário', exact: true }) });
+  test('na Sala, a tarefa cujo card mudou tem uma etiqueta', async ({ page }) => {
+    await page.goto('/#sala');
+    const card = page.getByRole('region', { name: 'Você está em: Limite do PIX por horário' });
     await expect(card.getByText('Card mudou')).toBeVisible();
   });
 });

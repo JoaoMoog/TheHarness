@@ -3,7 +3,6 @@ import type { Page } from '@playwright/test';
 
 const SCREENS = [
   { hash: 'sala', title: 'Sala de controle' },
-  { hash: 'hoje', title: 'Hoje' },
   { hash: 'tarefa-4521', title: 'Limite do PIX por horário' },
   { hash: 'subidas', title: 'Subidas' },
   { hash: 'ambientes', title: 'Ambientes' },
@@ -50,7 +49,7 @@ for (const scheme of ['light', 'dark'] as const) {
     }
 
     test('o fundo da página acompanha o tema', async ({ page }) => {
-      await page.goto('/#hoje');
+      await page.goto('/#sala');
       const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
       expect(background).toBe(scheme === 'dark' ? 'rgb(11, 15, 23)' : 'rgb(250, 250, 250)');
     });
@@ -67,17 +66,17 @@ test.describe('andar pelo app', () => {
         value: () => ({ finished: never, ready: never, updateCallbackDone: never, skipTransition() {} }),
       });
     });
-    await page.goto('/#hoje');
+    await page.goto('/#sala');
     await page.evaluate(() => {
-      location.hash = '#hoje';
+      location.hash = '#subidas';
     });
-    await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Subidas' })).toBeVisible();
   });
 
   test('o menu marca o lugar atual e move o foco para o novo título', async ({ page }) => {
-    await page.goto('/#hoje');
+    await page.goto('/#sala');
     const nav = page.getByRole('navigation', { name: 'Lugares do app' });
-    await expect(nav.getByRole('link', { name: 'Trabalho' })).toHaveAttribute('aria-current', 'page');
+    await expect(nav.getByRole('link', { name: /^Sala/ })).toHaveAttribute('aria-current', 'page');
 
     // Entregas abre na primeira aba dela (Subidas); as outras ficam nas abas do lugar.
     await nav.getByRole('link', { name: 'Entregas' }).click();
@@ -94,8 +93,8 @@ test.describe('andar pelo app', () => {
   });
 
   test('uma tela nova abre no topo, não onde a anterior estava rolada', async ({ page }) => {
-    await page.goto('/#hoje');
-    await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
+    await page.goto('/#sala');
+    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
     const main = page.getByRole('main');
     await main.evaluate((element) => element.scrollTo({ top: 500 }));
     await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
@@ -105,10 +104,10 @@ test.describe('andar pelo app', () => {
     expect(await main.evaluate((element) => element.scrollTop)).toBe(0);
   });
 
-  test('uma tarefa fica sob "Tarefas" no menu', async ({ page }) => {
+  test('uma tarefa fica sob "Sala" no menu', async ({ page }) => {
     await page.goto('/#tarefa-4467');
     await expect(page.getByRole('heading', { level: 1, name: 'Extrato em PDF' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ })).toHaveAttribute('aria-current', 'page');
   });
 
   test('um endereço que não existe abre a primeira tela', async ({ page }) => {
@@ -117,9 +116,9 @@ test.describe('andar pelo app', () => {
   });
 
   test('a busca acha uma tarefa sem acentos e a abre', async ({ page }) => {
-    await page.goto('/#hoje');
+    await page.goto('/#sala');
     // O atalho é ligado assim que a primeira tela está na página.
-    await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
     await page.keyboard.press('Control+k');
     const search = page.getByRole('combobox', { name: 'Buscar' });
     await expect(search).toBeFocused();
@@ -133,7 +132,7 @@ test.describe('andar pelo app', () => {
   });
 
   test('escolher um sistema restringe todas as listas a ele', async ({ page }) => {
-    await page.goto('/#hoje');
+    await page.goto('/#sala');
     await expect(page.getByRole('link', { name: /Extrato em PDF/ }).first()).toBeVisible();
 
     await page.getByLabel('Sistema').selectOption({ label: 'Approver' });
@@ -158,7 +157,7 @@ test.describe('numa tela estreita', () => {
       expect(await sidewaysOverflow(page), `sideways overflow on ${screen.hash}`).toBe(0);
     }
 
-    await page.goto('/#hoje');
+    await page.goto('/#sala');
     const places = page.locator('#places');
     await expect(places).toBeHidden();
     // A região de navegação continua lá, com o botão Menu.
