@@ -1,5 +1,6 @@
 import { net, powerMonitor } from 'electron';
 import { data } from '../app/data';
+import { paced } from '../platform/pace';
 
 /**
  * Mantém os cards da pessoa em dia: eles são lidos do Azure a cada poucos
@@ -28,14 +29,14 @@ export function keepCardsFresh(): () => void {
     timer = null;
     // Dormindo ou bloqueado: ninguém está olhando, e a rede pode não estar lá. Ao acordar, lê de novo.
     if (asleep) return;
-    if (!net.isOnline()) return schedule(EVERY_MS);
+    if (!net.isOnline()) return schedule(paced(EVERY_MS, 'azure'));
     try {
       await data().refreshCards();
       failures = 0;
     } catch {
       failures += 1;
     }
-    schedule(Math.min(EVERY_MS * 2 ** failures, AT_MOST_MS));
+    schedule(Math.min(paced(EVERY_MS, 'azure') * 2 ** failures, AT_MOST_MS));
   }
 
   const sleep = (): void => {

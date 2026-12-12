@@ -1,4 +1,5 @@
 import { ALL_FEATURES } from '../../domain/connections/features';
+import { withSampleUsage } from './usage';
 import { withSampleSpend } from './spend';
 import type { Snapshot } from '../../contracts/api';
 import type {
@@ -959,7 +960,7 @@ function sampleAudit(snapshot: Snapshot): AuditEntry[] {
 export function buildSampleSnapshot(now: Date): Snapshot {
   const snapshot = buildSampleSnapshotWithoutAudit(now);
   const full: Snapshot = withSampleSpend({ ...snapshot, audit: sampleAudit(snapshot), team: sampleTeam(now, snapshot.repositories), homologNotices: sampleNotices(now) }, now);
-  return { ...full, alerts: sampleAlerts(full, now), doneForYou: sampleDone(full, now) };
+  return withSampleUsage({ ...full, alerts: sampleAlerts(full, now), doneForYou: sampleDone(full, now) }, now);
 }
 
 function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {

@@ -46,6 +46,7 @@ import { createVoiceService, voiceThreads } from '../workers/voice/service';
 import { forkVoice } from '../workers/voice/utility';
 import type { Secrets } from './secrets';
 import { createUpdater } from './updater';
+import { createUsageMeter } from './usage';
 
 /**
  * O Azure DevOps, os repositórios e a IA de verdade, do jeito que o motor os pede.
@@ -170,10 +171,12 @@ export function createServices(secrets: Secrets | null): Services {
     void details;
   });
 
-  const fetchHere = async (url: string, init?: RequestInit): Promise<Response> => {
+  // Quanto o Maestro consulta: cada pedido que sai por aqui é contado (só o serviço, a hora e o status).
+  const meter = createUsageMeter();
+  const fetchHere = meter.counted(async (url: string, init?: RequestInit): Promise<Response> => {
     await followProxy();
     return connect.fetch(url, init);
-  };
+  });
   /**
    * A entrada na AWS que o Bedrock, o Polly e o CloudWatch usam. Com o login
    * pelo navegador (AWS_ENTRADA=navegador), só o perfil que o login criou:
@@ -225,6 +228,7 @@ export function createServices(secrets: Secrets | null): Services {
     const started = Date.now();
     try {
       const ran = await runAz(command, args, runOptions);
+      meter.count('azure', ran.code === 0 ? {} : { failed: true });
       const said = ran.stderr.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(-3).join(' ').slice(0, 400);
       note('azure cli', { command: args.slice(0, 2).join(' '), how: command.kind, code: ran.code, said, ms: Date.now() - started });
       return ran;
@@ -446,6 +450,7 @@ export function createServices(secrets: Secrets | null): Services {
           vectorsFile: () => join(dataDir(), 'cerebro', '.indice', 'vetores.json'),
           catalog: testCatalog(),
         }),
+    usage: meter,
     // A atualização automática: só o app instalado no Windows se atualiza; nos testes, nunca.
     updater: createUpdater({ supported: app.isPackaged && process.platform === 'win32' && !isTest, secret: (name) => secrets?.get(name) }),
     // A voz: o modelo de voz é um dos arquivos da IA local; ela roda num processo à parte.

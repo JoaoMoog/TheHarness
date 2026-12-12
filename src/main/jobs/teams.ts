@@ -1,5 +1,6 @@
 import { net, powerMonitor } from 'electron';
 import { data } from '../app/data';
+import { paced } from '../platform/pace';
 
 /**
  * As mensagens do Teams, depois que ele é conectado: lidas a cada minuto e
@@ -27,7 +28,7 @@ export function keepTeamsFresh(): () => void {
     if (asleep) return;
     // Sem rede, ou o Teams não está conectado: nada é lido, e a próxima olhada é a de sempre.
     if (net.isOnline()) await data().refreshTeams().catch(() => undefined);
-    schedule(EVERY_MS);
+    schedule(paced(EVERY_MS, 'microsoft365'));
   }
 
   const sleep = (): void => {

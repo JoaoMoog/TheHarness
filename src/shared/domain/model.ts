@@ -147,6 +147,8 @@ export interface Settings {
   autoUpdate?: boolean;
   /** Quando vence cada token guardado (o nome da variável e o dia, "AAAA-MM-DD"), dito pela pessoa: o app avisa antes (`domain/connections/watch`). */
   tokenExpiry?: Record<string, string>;
+  /** Na bateria, as conferidas ficam mais espaçadas (`domain/connections/usage`). Ausente: espaçar. */
+  paceOnBattery?: boolean;
 }
 
 /** O congelamento de produção, nos dias de Brasília. */

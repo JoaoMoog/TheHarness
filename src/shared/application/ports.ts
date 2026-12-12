@@ -45,6 +45,7 @@ import type { SentNote } from '../domain/brain/brain-search';
 import type { ConversationInput } from '../domain/checkin/conversation';
 import type { AppUpdateState, UpdateFeed } from '../domain/app/update';
 import type { AgentPoolState, ConnectionWatchReading } from '../domain/connections/watch';
+import type { UsageEvent } from '../domain/connections/usage';
 
 /**
  * O que o motor pede ao mundo de fora: o Azure DevOps, os repositórios deste
@@ -1256,6 +1257,17 @@ export interface DatadogService {
  * A atualização do próprio app (`domain/app/update`): procura, baixa em
  * segundo plano e instala ao fechar. Só o app instalado tem uma de verdade.
  */
+/**
+ * Quanto o Maestro consulta: o app de computador conta cada pedido que sai para
+ * um serviço de fora (o endereço vira só o nome do serviço) e diz se o
+ * computador está na bateria. O motor busca o que foi contado a cada minuto.
+ */
+export interface UsageMeter {
+  /** Os pedidos contados desde a última vez, e esvazia a lista. */
+  drain(): UsageEvent[];
+  onBattery(): boolean;
+}
+
 export interface UpdaterService {
   /**
    * Procura agora; o andamento chega por `onChange`. `auto`: baixa sozinho
@@ -1318,6 +1330,8 @@ export interface Services {
   voice?: VoiceService;
   /** A atualização do próprio app. */
   updater?: UpdaterService;
+  /** Quantos pedidos o app faz a cada serviço (só o app de computador conta). */
+  usage?: UsageMeter;
 }
 
 export type { PrevalidationInput, PrevalidationAnswer };

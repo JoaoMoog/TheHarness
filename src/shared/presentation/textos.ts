@@ -60,6 +60,7 @@ import { learningTexts } from './textos-learning';
 import { parallelTexts } from './textos-parallel';
 import { prEnvTexts } from './textos-pr-env';
 import { appTexts, appVariableHints, appVariableLabels } from './textos-app';
+import { usageTexts } from './textos-usage';
 import { qualityTexts } from './textos-quality';
 
 /**
@@ -135,6 +136,7 @@ export const t = {
   prEnv: prEnvTexts,
   /** O próprio app: segredo barrado, levar os ajustes, avisos de conexão e atualização (`textos-app.ts`). */
   app: appTexts,
+  usage: usageTexts,
   /** A qualidade antes da homologação: a aba Qualidade da tarefa e as regras dela. */
   quality: qualityTexts,
   appName: 'Maestro',

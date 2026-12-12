@@ -38,6 +38,7 @@ import { awsCostActions } from './delivery/aws-cost';
 import { prEnvironmentsActions } from './delivery/pr-environments';
 import { datadogActions } from './delivery/datadog';
 import { appActions } from './app/app-actions';
+import { usageActions } from './connections/usage';
 import { databaseActions, withDatabasePassword } from './databases/databases';
 import { dependencyActions } from './delivery/dependencies';
 import { estimateActions } from './tasks/estimates';
@@ -143,6 +144,8 @@ const ROUND_TIMEOUT_MS = 30 * 60_000;
 const PROMOTIONS_EVERY_MS = 60_000;
 /** De quanto em quanto tempo os avisos de conexão são conferidos (a leitura de fora tem o tempo dela). */
 const APP_TICK_MS = 5 * 60_000;
+/** De quanto em quanto tempo o que o app contou de pedidos entra no retrato. */
+const USAGE_EVERY_MS = 60_000;
 /** O Cérebro olha os repositórios dos projetos escolhidos logo depois de o app abrir, e depois de tempos em tempos (só lê de novo o que mudou). */
 const FIRST_STUDY_MS = 3_000;
 const STUDY_EVERY_MS = 30 * 60_000;
@@ -383,6 +386,10 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   // O próprio app: segredo barrado, levar os ajustes, avisos de conexão e a atualização automática.
   const appTools = appActions({ read: () => snapshot, write: update, context, services, appVersion: options.appVersion ?? '' });
   const appTimer = setInterval(() => void appTools.tick().catch(() => undefined), APP_TICK_MS);
+  // Quanto o Maestro consulta: o que o app de computador contou entra no retrato a cada minuto.
+  const usage = usageActions({ read: () => snapshot, write: update, context, services });
+  const usageTimer = services.usage ? setInterval(() => usage.tick(), USAGE_EVERY_MS) : undefined;
+  let checkedAt = 0;
   const firstAppTick = setTimeout(() => void appTools.tick().catch(() => undefined), 15_000);
   // Os bancos de dados: guardar, testar, o DBeaver, consultas só de leitura e "Analisar com o banco".
   const databases = databaseActions({ read: () => snapshot, write: update, context, services });
@@ -427,6 +434,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const azureConnected = (): boolean => snapshot.connections.some((connection) => connection.id === 'azure' && connection.status === 'connected');
   /** Uma conferida: as pipelines (de vez em quando), as subidas agendadas, os pull requests e as execuções. */
   const checkPromotions = async (): Promise<void> => {
+    // Na bateria, ou com o Azure DevOps perto do limite, a conferida espera mais entre uma e outra.
+    if (!usage.due(PROMOTIONS_EVERY_MS, checkedAt, 'azure')) return;
+    checkedAt = Date.now();
     // O trabalho em cada branch é contado só neste computador: não depende do Azure.
     await freshness.trackWork().catch(() => undefined);
     // A saúde de produção só precisa da AWS: segue olhando mesmo com o Azure fora.
@@ -787,6 +797,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     setTokenExpiry: appTools.setTokenExpiry,
     dispose() {
       clearInterval(appTimer);
+      clearInterval(usageTimer);
       clearTimeout(firstAppTick);
       appTools.dispose();
       clearTimeout(firstLook);

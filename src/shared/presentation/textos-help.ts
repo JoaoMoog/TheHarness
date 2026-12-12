@@ -182,6 +182,11 @@ export const helpTexts = {
       what: 'O analista de dados lê a pergunta (o que o card ou o pedido do Teams diz), consulta os bancos liberados só lendo e, quando há, lê o código do sistema para entender as tabelas.',
       todo: 'Ajuste a pergunta, escolha os bancos e clique em Analisar. A resposta vem com as consultas usadas: copie e confira no DBeaver antes de responder a quem pediu.',
     },
+    usage: {
+      title: 'Quanto o Maestro consulta',
+      what: 'Quantos pedidos o app faz a cada serviço (Azure DevOps, Microsoft 365, Datadog, AWS, GitHub), hora a hora. A situação vem do próprio serviço: quando ele diz que está perto do limite ou manda esperar, aparece aqui e no sino.',
+      todo: 'Nada a fazer quando está tudo "Tranquilo". Perto do limite, o Maestro já confere menos vezes sozinho até passar. Na bateria, deixe ligado "Conferir menos vezes na bateria" para economizar.',
+    },
   } satisfies Record<HelpTopicId, { title: string; what: string; todo: string }>,
 
   glossary: {

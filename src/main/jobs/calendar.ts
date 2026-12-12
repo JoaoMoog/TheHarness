@@ -2,6 +2,7 @@ import { net, powerMonitor } from 'electron';
 import type { Meeting } from '@shared/domain/model';
 import { meetingAt, nextChange, stretchAt } from '@shared/domain/calendar/calendar';
 import { data } from '../app/data';
+import { paced } from '../platform/pace';
 
 /**
  * Mantém as reuniões da pessoa em dia, depois que o calendário do Microsoft 365
@@ -30,7 +31,7 @@ export function keepMeetingsFresh(): () => void {
     if (asleep) return;
     // Sem rede, ou o calendário não está conectado: o motor não lê nada, e a próxima olhada é a de sempre.
     if (net.isOnline()) await data().refreshMeetings().catch(() => undefined);
-    schedule(EVERY_MS);
+    schedule(paced(EVERY_MS, 'microsoft365'));
   }
 
   const sleep = (): void => {

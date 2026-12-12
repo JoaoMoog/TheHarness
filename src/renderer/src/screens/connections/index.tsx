@@ -11,6 +11,7 @@ import { RepositoriesCard } from './repositories';
 import { TeamsCard } from './teams';
 import { DatadogCard } from './datadog';
 import { SystemCard } from './systems';
+import { UsagePanel } from './usage';
 
 const isConnectable = (connection: Connection): connection is Connection & { id: ConnectableId } =>
   connection.id === 'azure' ||
@@ -47,6 +48,9 @@ export function ConnectionsScreen(): ReactNode {
 
       {/* Os bancos de dados que os agentes consultam, só lendo. */}
       <DatabasesSection />
+
+      {/* Quantos pedidos o app faz a cada serviço, e quão perto do limite. */}
+      {nothingYet ? null : <UsagePanel />}
 
       {/* Dizer onde cada sistema fica só faz sentido quando já existe um Azure para olhar. */}
       {features.azure && snapshot.systems.length > 0 ? (

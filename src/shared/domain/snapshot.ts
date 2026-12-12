@@ -50,6 +50,7 @@ import type { DemoScript } from './delivery/demo-script';
 import type { FlowMark } from './tasks/flow-time';
 import type { ReviewLesson } from './review/lessons';
 import type { ConnectionWatchReading } from './connections/watch';
+import type { UsageLog } from './connections/usage';
 import type { AppUpdateState } from './app/update';
 
 /** Tudo o que as telas leem, como um retrato coerente. */
@@ -148,6 +149,8 @@ export interface Snapshot {
   /** A Conversa aberta agora, ou a última, para o resumo. Fica só na memória: nunca no arquivo de dados. */
   conversation?: Conversation;
   /** O que o app leu para avisar antes de uma conexão cair: a cota do Copilot, os agentes da pipeline (`domain/connections/watch`). Só na memória. */
+  /** Quantos pedidos o app fez a cada serviço, hora a hora (`domain/connections/usage`). Só na memória. */
+  requestUsage?: UsageLog;
   connectionWatch?: ConnectionWatchReading;
   /** A atualização do próprio app: procurando, baixando, pronta para instalar (`domain/app/update`). Só na memória. */
   appUpdate?: AppUpdateState;
