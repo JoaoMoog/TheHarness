@@ -1,5 +1,7 @@
 import type { MaestroApi, Snapshot } from '../../contracts/api';
-import type { HealthLogErrors, ProductionIncident } from '../../domain/model';
+import type { HealthLogErrors, IncidentSource, ProductionIncident } from '../../domain/model';
+import { datadogAlarms, datadogConfig, errorQuery } from '../../domain/delivery/datadog';
+import { datadogConnected } from './datadog';
 import { causeOf, incidentConfig, incidentDraft, keepIncidents, LOGS_BEFORE_MINUTES, newFirings, suspectRelease, systemOfIncident, withCleared } from '../../domain/delivery/incident';
 import { changeTask } from '../../domain/connections/connected-state';
 import * as change from '../../domain/tasks/transitions';
@@ -9,10 +11,11 @@ import type { Services } from '../ports';
 import { releaseRepositoryChanges } from './health';
 
 /**
- * Erro em produção vira card, pela AWS de verdade.
+ * Erro em produção vira card, pela AWS e pelo Datadog de verdade.
  *
- * A cada poucos minutos, com a AWS conectada, o app olha os alarmes de
- * produção (os de SAUDE_ALARMES). Um alarme que entrou em alarme vira um
+ * A cada poucos minutos, com a AWS (ou o Datadog) conectada, o app olha os
+ * alarmes de produção (os de SAUDE_ALARMES) e os monitores do Datadog em
+ * alerta (os de DATADOG_MONITORES). Um alarme que entrou em alarme vira um
  * erro em produção: os erros dos logs de SAUDE_LOGS perto do disparo, a
  * provável causa (a Subida mais recente e o commit mais suspeito) e o sistema.
  * Com PRODUCAO_ERRO_CARD em "fazer", a tarefa, o card de bug e o fluxo do
@@ -58,32 +61,65 @@ export function incidentActions(host: IncidentsHost): IncidentActions {
     write({ ...snapshot, incidents: incidentsOf(snapshot).map((incident) => (incident.id === id ? change(incident) : incident)) });
   }
 
-  /** Os erros nos logs perto do disparo: um pouco antes dele até agora (no máximo um pouco depois). */
-  async function logsAround(since: string, now: string): Promise<HealthLogErrors[]> {
-    const config = incidentConfig(read().variables);
-    const aws = services.health!;
+  /**
+   * Os erros nos logs perto do disparo: um pouco antes dele até agora (no
+   * máximo um pouco depois). Do CloudWatch, os grupos de SAUDE_LOGS; do
+   * Datadog, os logs de erro de cada serviço do monitor.
+   */
+  async function logsAround(firing: { since: string; source: IncidentSource; services?: string[] }, now: string): Promise<HealthLogErrors[]> {
+    const { since } = firing;
     const from = new Date(new Date(since).getTime() - LOGS_BEFORE_MINUTES * 60_000).toISOString();
     const to = new Date(Math.min(new Date(now).getTime(), new Date(since).getTime() + LOGS_BEFORE_MINUTES * 60_000)).toISOString();
-    const found = await Promise.allSettled(
-      config.logGroups.map(async (group): Promise<HealthLogErrors> => {
-        const errors = await aws.logErrors({ group, pattern: config.errorPattern, from, to });
-        return { group, count: errors.count, samples: errors.samples.slice(0, SAMPLES).map((line) => line.slice(0, 300)), ...(errors.more ? { more: true } : {}) };
-      }),
-    );
+    const shorten = (group: string, errors: { count: number; samples: string[]; more: boolean }): HealthLogErrors => ({
+      group,
+      count: errors.count,
+      samples: errors.samples.slice(0, SAMPLES).map((line) => line.slice(0, 300)),
+      ...(errors.more ? { more: true } : {}),
+    });
+    if (firing.source === 'datadog') {
+      const datadog = services.datadog;
+      if (!datadog) return [];
+      const env = datadogConfig(read().variables).env;
+      const found = await Promise.allSettled(
+        (firing.services ?? []).slice(0, SAMPLES).map(async (service) => shorten(`service:${service}`, await datadog.errorLogs({ query: errorQuery(env, service), from, to }))),
+      );
+      return found.flatMap((each) => (each.status === 'fulfilled' ? [each.value] : []));
+    }
+    const config = incidentConfig(read().variables);
+    const aws = services.health!;
+    const found = await Promise.allSettled(config.logGroups.map(async (group) => shorten(group, await aws.logErrors({ group, pattern: config.errorPattern, from, to }))));
     return found.flatMap((each) => (each.status === 'fulfilled' ? [each.value] : []));
+  }
+
+  /** Os alarmes de agora, de cada lugar que avisa: o CloudWatch (com a AWS) e o Datadog (conectado). Um que falha não segura o outro. */
+  async function alarmsNow(): Promise<Array<{ name: string; state: 'OK' | 'ALARM' | 'INSUFFICIENT_DATA'; reason?: string; since?: string; source: IncidentSource; link?: string; services?: string[] }>> {
+    const config = incidentConfig(read().variables);
+    const aws = services.health;
+    const datadog = services.datadog;
+    const [cloudwatch, monitors] = await Promise.all([
+      aws?.available() ? aws.alarms(config.alarmPrefixes).catch(() => null) : Promise.resolve(null),
+      datadog && datadogConnected(read()) ? datadog.monitors({ query: datadogConfig(read().variables).monitorQuery }).catch(() => null) : Promise.resolve(null),
+    ]);
+    return [
+      ...(cloudwatch ?? []).map((alarm) => ({ ...alarm, source: 'cloudwatch' as const })),
+      ...(monitors ? datadogAlarms(datadogConfig(read().variables).site, monitors).map((alarm) => ({ ...alarm, source: 'datadog' as const })) : []),
+    ];
   }
 
   async function look(): Promise<void> {
     const config = incidentConfig(read().variables);
-    const aws = services.health;
-    if (config.mode === 'desligado' || !aws?.available()) return;
+    const watching = Boolean(services.health?.available()) || Boolean(services.datadog && datadogConnected(read()));
+    if (config.mode === 'desligado' || !watching) return;
     const now = host.context().now;
-    const alarms = await aws.alarms(config.alarmPrefixes);
+    const alarms = await alarmsNow();
     if (disposed) return;
     write({ ...read(), incidents: withCleared(incidentsOf(read()), alarms, now) });
     const floor = new Date(new Date(now).getTime() - OLDEST_FIRING_MS).toISOString();
+    const byName = new Map(alarms.map((alarm) => [alarm.name, alarm]));
     for (const firing of newFirings(alarms, incidentsOf(read()), now, floor)) {
-      const logs = await logsAround(firing.since, now);
+      const from = byName.get(firing.name);
+      const source: IncidentSource = from?.source ?? 'cloudwatch';
+      const logs = await logsAround({ since: firing.since, source, ...(from?.services ? { services: from.services } : {}) }, now);
       if (disposed) return;
       const release = suspectRelease(read().releases ?? [], firing.since);
       const changes = release ? await releaseRepositoryChanges(read(), services, release).catch(() => undefined) : undefined;
@@ -97,10 +133,14 @@ export function incidentActions(host: IncidentsHost): IncidentActions {
         ...(changes ? { repositories: changes.repositories } : {}),
       });
       const base = { alarm: firing.name, logs, ...(cause ? { cause } : {}) };
-      const system = systemOfIncident(read(), base);
+      // O sistema também pelos serviços do monitor: "portal-api" acha o sistema Portal.
+      const named = from?.services?.length ? { ...base, logs: [...logs, ...from.services.map((service) => ({ group: service, count: 0, samples: [] }))] } : base;
+      const system = systemOfIncident(read(), named);
       const incident: ProductionIncident = {
         id: host.context().newId('inc'),
         ...base,
+        ...(source === 'datadog' ? { source } : {}),
+        ...(from?.link ? { link: from.link } : {}),
         ...(firing.reason ? { reason: firing.reason } : {}),
         since: firing.since,
         detectedAt: now,
@@ -121,9 +161,11 @@ export function incidentActions(host: IncidentsHost): IncidentActions {
     if (!taskId) {
       const draft = incidentDraft(incident);
       const context = host.context();
-      const item = change.addInboxItem(read(), { text: draft.summary, from: 'CloudWatch', source: 'other', ...(draft.systemId ? { systemId: draft.systemId } : {}) }, context);
+      const fromDatadog = incident.source === 'datadog';
+      const item = change.addInboxItem(read(), { text: draft.summary, from: fromDatadog ? 'Datadog' : 'CloudWatch', source: 'other', ...(draft.systemId ? { systemId: draft.systemId } : {}) }, context);
       const made = change.convertInboxItem(item.snapshot, item.result.id, draft, context);
-      write(changeTask(made.snapshot, made.result.id, (task) => ({ ...task, history: [{ at: context.now, text: t.incidents.history.created(incident.alarm) }, ...task.history] })));
+      const said = fromDatadog ? t.incidents.history.createdDatadog(incident.alarm) : t.incidents.history.created(incident.alarm);
+      write(changeTask(made.snapshot, made.result.id, (task) => ({ ...task, history: [{ at: context.now, text: said }, ...task.history] })));
       taskId = made.result.id;
     }
     patch(id, (current) => ({ ...current, taskId, status: 'working', problem: undefined }));

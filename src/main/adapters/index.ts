@@ -25,6 +25,7 @@ import { createCloudWatchService } from './aws/cloudwatch';
 import { createDependencyService } from './deps/dependencies';
 import { createAwsConsoleLogin } from './aws/console-login';
 import { createCopilotService } from './ai/copilot';
+import { createDatadogService } from './datadog/datadog';
 import type { CopilotService, GithubLogin } from './ai/copilot';
 import { createHttp } from './http';
 import { openInEditor } from './git/editor';
@@ -228,6 +229,29 @@ export function createServices(secrets: Secrets | null): Services {
     }
   };
 
+  // O Datadog: a API para a Sala e o MCP para os agentes, com o token (ou as chaves) dos segredos cifrados.
+  const datadog = createDatadogService({
+    settings: () => ({
+      site: variable('DATADOG_SITE') ?? 'datadoghq.com',
+      token: secrets?.get('DATADOG_TOKEN'),
+      apiKey: secrets?.get('DATADOG_API_KEY'),
+      appKey: secrets?.get('DATADOG_APP_KEY'),
+    }),
+    fetch: fetchHere as typeof fetch,
+    note: (what, detail) => note(what, detail),
+    // Nos testes, um Datadog de mentira neste computador.
+    ...(isTest && process.env['HARNESS_DATADOG_URL'] ? { urls: { api: process.env['HARNESS_DATADOG_URL'], mcp: `${process.env['HARNESS_DATADOG_URL']}/v1/mcp` } } : {}),
+  });
+  /** As ferramentas de leitura do Datadog, para os agentes que investigam um erro: só com o Datadog conectado. */
+  const externalTools = async () => {
+    try {
+      const on = data().getSnapshot().connections.some((each) => each.id === 'datadog' && each.status === 'connected');
+      return on ? await datadog.agentTools() : [];
+    } catch {
+      return [];
+    }
+  };
+
   /** Como entrar no GitHub (Conexões › GitHub Copilot): github.com, o GitHub da empresa (ghe.com) ou a conta EMU pelo login da Microsoft. */
   const githubLogin = (): GithubLogin => {
     const said = variable('GITHUB_ENTRADA');
@@ -260,6 +284,7 @@ export function createServices(secrets: Secrets | null): Services {
       return kept?.username ? { username: kept.username, password: kept.password ?? '' } : undefined;
     },
     note,
+    externalTools,
   });
 
   /** Se a AWS está conectada no app (pelo Bedrock). */
@@ -323,6 +348,7 @@ export function createServices(secrets: Secrets | null): Services {
       note: (what, detail) => note(what, detail),
     }),
     azure,
+    datadog,
     // As bibliotecas de cada clone: a versão mais nova (npm, NuGet, PyPI, Go) e as falhas conhecidas (OSV). Só nomes e versões saem do computador.
     dependencies: createDependencyService({ fetch: fetchHere as typeof fetch, note: (what, detail) => note(what, detail) }),
     repos: createReposService({
@@ -405,6 +431,7 @@ export function createServices(secrets: Secrets | null): Services {
           browserLogin: createAwsConsoleLogin({ openUrl: (url) => void openInBrowser(url).catch(() => undefined) }),
           fetch: fetchHere as typeof fetch,
           note: (what, detail) => note(what, detail),
+          externalTools,
         }),
     // HARNESS_FAKE_AI_MS: quanto tempo leva cada passo de mentira, para um teste que precisa de tempo entre eles.
     ai: pretendAi ? createFakeServices({ delayMs: Number(process.env['HARNESS_FAKE_AI_MS']) || 300, projects: () => [] }).ai : copilot,

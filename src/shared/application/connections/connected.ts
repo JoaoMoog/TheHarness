@@ -386,6 +386,40 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     await readMeetings().catch(() => undefined);
   }
 
+  /* -------------------------------------------------------------- Datadog */
+
+  /**
+   * O Datadog: o site vem do card; o token (ou as chaves) já foi guardado,
+   * cifrado, antes do clique. Entrar é abrir o MCP e ler um monitor.
+   */
+  async function connectDatadog(input?: ConnectInput): Promise<void> {
+    const datadog = need(services.datadog, 'connect');
+    if (input?.datadogSite !== undefined) {
+      const checked = checkVariable('DATADOG_SITE', input.datadogSite);
+      if ('value' in checked) write(connected.setVariables(read(), { DATADOG_SITE: checked.value }, 'you'));
+    }
+    const signal = begin('datadog');
+    write(connected.patchConnection(read(), 'datadog', { status: 'connecting', step: { kind: 'starting' }, detail: '' }));
+    try {
+      const signedIn = await datadog.signIn({ signal });
+      if (signal.aborted) return;
+      write(
+        connected.patchConnection(read(), 'datadog', {
+          status: 'connected',
+          account: signedIn.account,
+          method: signedIn.method,
+          detail: t.connections.datadog.tools(signedIn.tools),
+          checkedAt: host.context().now,
+        }),
+      );
+    } catch (error) {
+      if (signal.aborted || isAbort(error)) return;
+      write(connected.patchConnection(read(), 'datadog', { status: 'attention', detail: '', problem: problemOf(error) }));
+    } finally {
+      if (connecting.get('datadog')?.signal === signal) connecting.delete('datadog');
+    }
+  }
+
   /* -------------------------------------------------------- repositórios */
 
   async function findRepositories(): Promise<void> {
@@ -644,6 +678,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       if (id === 'azure') await connectAzure(input);
       else if (id === 'calendar') await connectCalendar(input);
       else if (id === 'teams') await connectCalendar(input, 'teams');
+      else if (id === 'datadog') await connectDatadog(input);
       else await connectAi(id, input);
     },
 
@@ -652,7 +687,8 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       under?.abort();
       connecting.delete(id);
       if (id === 'azure') found = null;
-      const service = id === 'azure' ? services.azure : id === 'calendar' ? services.calendar : id === 'teams' ? services.teams : serviceOf(services, id);
+      const service =
+        id === 'azure' ? services.azure : id === 'calendar' ? services.calendar : id === 'teams' ? services.teams : id === 'datadog' ? services.datadog : serviceOf(services, id);
       await service?.signOut().catch(() => undefined);
       write(connected.patchConnection(read(), id, { status: 'disconnected', detail: '' }));
       // Sem o calendário, as reuniões dele não ficam guardadas, nem na memória.
@@ -672,6 +708,19 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
           await need(services.teams, 'testConnection').messagesSince({ since: host.context().now });
           const current = connected.connectionOf(read(), 'teams');
           write(connected.patchConnection(read(), 'teams', { ...current, status: 'connected', checkedAt: host.context().now }));
+        } else if (id === 'datadog') {
+          const signedIn = await need(services.datadog, 'testConnection').signIn({ signal: AbortSignal.timeout(60_000) });
+          const current = connected.connectionOf(read(), 'datadog');
+          write(
+            connected.patchConnection(read(), 'datadog', {
+              ...current,
+              status: 'connected',
+              account: signedIn.account,
+              method: signedIn.method,
+              detail: t.connections.datadog.tools(signedIn.tools),
+              checkedAt: host.context().now,
+            }),
+          );
         } else if (id === 'calendar') {
           await readMeetings();
           const current = connected.connectionOf(read(), 'calendar');

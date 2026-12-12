@@ -383,9 +383,13 @@ export type IncidentStatus =
  */
 export interface ProductionIncident {
   id: string;
-  /** O nome do alarme. */
+  /** O nome do alarme (ou do monitor do Datadog). */
   alarm: string;
-  /** O motivo, nas palavras do CloudWatch. */
+  /** Quem avisou: um alarme do CloudWatch (o padrão, quando ausente) ou um monitor do Datadog. */
+  source?: IncidentSource;
+  /** Onde ver o alarme na ferramenta que avisou (o monitor no Datadog). */
+  link?: string;
+  /** O motivo, nas palavras do CloudWatch (ou a consulta do monitor do Datadog). */
   reason?: string;
   /** Desde quando o alarme está em alarme: com o nome, é o que torna um disparo único. */
   since: string;
@@ -403,6 +407,9 @@ export interface ProductionIncident {
   clearedAt?: string;
   problem?: string;
 }
+
+/** Quem avisou do erro em produção. */
+export type IncidentSource = 'cloudwatch' | 'datadog';
 
 /** A provável causa de um erro em produção: a Subida mais recente antes dele e o commit mais suspeito. */
 export interface IncidentCause {
@@ -478,4 +485,49 @@ export interface DependencyReport {
   manifests?: string[];
   problem?: string;
   update?: DependencyUpdate;
+}
+
+/* ---------------------------------------------------- serviços no Datadog */
+
+/** Como um monitor do Datadog está agora, em palavras do app. */
+export type DatadogMonitorState = 'alert' | 'warn' | 'nodata' | 'ok' | 'other';
+
+/** Um monitor do Datadog, só o que o app usa. */
+export interface DatadogMonitor {
+  id: number;
+  name: string;
+  state: DatadogMonitorState;
+  /** Os serviços do monitor (as etiquetas service:…). */
+  services: string[];
+  /** Quando disparou pela última vez. */
+  triggeredAt?: string;
+  /** A consulta do monitor, para dizer o que ele olha. */
+  query?: string;
+}
+
+/** A saúde de um serviço no Datadog: o pior estado dos monitores dele e os erros nos logs da última hora. */
+export interface DatadogServiceHealth {
+  name: string;
+  state: Exclude<DatadogMonitorState, 'other'>;
+  /** Os monitores do serviço que estão em alerta ou em aviso, pelo nome. */
+  firing: string[];
+  /** Quantos monitores olham o serviço. */
+  monitors: number;
+  /** Erros nos logs na última hora, e na hora antes dela (para dizer se está subindo). Ausente sem acesso aos logs. */
+  errors?: number;
+  errorsBefore?: number;
+}
+
+/** O que o app leu do Datadog da última vez: fica só na memória e é lido de novo a cada poucos minutos. */
+export interface DatadogReading {
+  readAt: string;
+  /** O site do Datadog (datadoghq.com, datadoghq.eu…), para os links. */
+  site: string;
+  /** O ambiente olhado (a etiqueta env:…), quando a pessoa disse um. */
+  env?: string;
+  services: DatadogServiceHealth[];
+  /** Os logs não puderam ser lidos (sem a permissão de ler logs): os erros por serviço ficam de fora. */
+  logs: 'ok' | 'no-access';
+  /** Por que a última leitura não deu, quando não deu: as anteriores continuam valendo. */
+  problem?: string;
 }

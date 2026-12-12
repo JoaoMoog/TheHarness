@@ -13,7 +13,7 @@ const CONFIDENCE = { high: 'quase certo', medium: 'provável', low: 'pouca pista
 
 export const incidentTexts = {
   title: 'Erros em produção',
-  hint: 'Quando um alarme do CloudWatch dispara, o Maestro escreve o card de bug com os erros dos logs e a provável causa, e chama o agente de bug.',
+  hint: 'Quando um alarme do CloudWatch ou um monitor do Datadog dispara, o Maestro escreve o card de bug com os erros dos logs e a provável causa, e chama o agente de bug.',
   empty: 'Nenhum alarme disparou em produção. Quando disparar, ele aparece aqui.',
   off: 'Desligado em Ajustes › Administração (PRODUCAO_ERRO_CARD).',
   noAws: 'Conecte a AWS (o Bedrock, com chaves de acesso ou um perfil) para o Maestro olhar os alarmes de produção.',
@@ -22,6 +22,8 @@ export const incidentTexts = {
     fazer: 'Automático: cada alarme vira card e o agente de bug começa sozinho.',
   },
   since: (iso: string) => `Em alarme desde ${when(iso)}`,
+  source: { cloudwatch: 'CloudWatch', datadog: 'Datadog' },
+  openSource: { cloudwatch: 'Abrir no CloudWatch', datadog: 'Abrir no Datadog' },
   cleared: (iso: string) => `Voltou ao normal às ${when(iso).split(' às ')[1] ?? ''}`,
   errors: (count: number, more: boolean) => plural(count, '1 erro nos logs', `${count}${more ? '+' : ''} erros nos logs`),
   noErrors: 'sem erros nos logs',
@@ -51,14 +53,19 @@ export const incidentTexts = {
   },
   history: {
     created: (alarm: string) => `Criada a partir do alarme de produção "${alarm}".`,
+    createdDatadog: (alarm: string) => `Criada a partir do monitor do Datadog "${alarm}".`,
   },
   card: {
     title: (alarm: string) => `Erro em produção: ${alarm}`,
-    what: (alarm: string, since: string) => `O alarme ${alarm} do CloudWatch disparou em produção em ${when(since)}.`,
-    reason: (reason: string) => `Motivo dado pelo CloudWatch: ${reason}`,
+    what: (alarm: string, since: string, source: 'cloudwatch' | 'datadog' = 'cloudwatch') =>
+      source === 'datadog' ? `O monitor ${alarm} do Datadog entrou em alerta em produção em ${when(since)}.` : `O alarme ${alarm} do CloudWatch disparou em produção em ${when(since)}.`,
+    reason: (reason: string, source: 'cloudwatch' | 'datadog' = 'cloudwatch') =>
+      source === 'datadog' ? `O que o monitor olha: ${reason}` : `Motivo dado pelo CloudWatch: ${reason}`,
+    link: (url: string) => `Ver no Datadog: ${url}`,
     logsTitle: 'Erros nos logs de produção perto do disparo:',
     logGroup: (group: string, count: number, more: boolean) => `- ${group}: ${plural(count, '1 erro', `${count}${more ? '+' : ''} erros`)}`,
     noLogs: 'Nenhum erro encontrado nos grupos de logs de SAUDE_LOGS perto do disparo.',
+    noLogsDatadog: 'Nenhum erro encontrado nos logs do Datadog dos serviços do monitor perto do disparo.',
     causeTitle: 'Provável causa:',
     causeRelease: (release: string, liveAt: string) => `- A Subida ${release}, no ar desde ${when(liveAt)}.`,
     causeCommit: (repository: string, sha: string, subject: string, confidence: keyof typeof CONFIDENCE) =>

@@ -27,7 +27,7 @@ import { sampleDrift } from './drift';
 import { sampleBuilds, sampleFoundBranches, sampleNotices, samplePullRequests } from './team';
 import type { HomologNotice } from '../../domain/delivery/homolog-notice';
 import type { RepoFacts } from '../../domain/brain/study';
-import { pretendDependencies, pretendUpdate, sampleFinishedCards } from './production';
+import { SAMPLE_DATADOG_ERRORS, SAMPLE_DATADOG_ERRORS_BEFORE, pretendDependencies, pretendUpdate, sampleDatadogMonitors, sampleFinishedCards } from './production';
 
 /**
  * O Azure DevOps, os repositórios do computador e a IA, de mentira. Eles se
@@ -43,7 +43,7 @@ export interface FakeServicesOptions {
   /** Os projetos que o "Azure" mostra. */
   projects: () => AzureProject[];
   /** O que dá errado, para ensaiar. */
-  fail?: { azure?: ConnectError['kind']; ai?: ConnectError['kind']; bedrock?: ConnectError['kind']; calendar?: ConnectError['kind']; teams?: ConnectError['kind']; clone?: CloneError['kind']; fix?: FixError['kind'] };
+  fail?: { azure?: ConnectError['kind']; ai?: ConnectError['kind']; bedrock?: ConnectError['kind']; calendar?: ConnectError['kind']; teams?: ConnectError['kind']; datadog?: ConnectError['kind']; clone?: CloneError['kind']; fix?: FixError['kind'] };
   /** As mensagens que o Teams de mentira tem nas conversas da pessoa. */
   teamsMessages?: () => TeamsMessage[];
   /** A IA de mentira não muda nada ao corrigir: "Pode iniciar" termina sem mudanças. */
@@ -1276,6 +1276,32 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         if (options.fail?.teams) throw new ConnectError(options.fail.teams, 'pretend failure');
         // As mensagens de mentira chegam uma vez, logo depois de conectar: a próxima leitura já não as traz.
         return (options.teamsMessages?.() ?? []).filter((message) => message.at > since);
+      },
+      async signOut() {},
+    },
+    // O Datadog de mentira: o token é só conferido; os monitores e os erros são os do exemplo.
+    datadog: {
+      async signIn({ signal }) {
+        await abortable(delay * 1.5, signal);
+        if (options.fail?.datadog) throw new ConnectError(options.fail.datadog, 'pretend failure');
+        return { account: 'datadoghq.com · Empresa', method: 'datadog-token', tools: 38 };
+      },
+      async monitors() {
+        await abortable(delay * 0.3);
+        if (options.fail?.datadog) throw new ConnectError(options.fail.datadog, 'pretend failure');
+        return sampleDatadogMonitors(new Date());
+      },
+      async errorCounts({ from }) {
+        await abortable(delay * 0.2);
+        // A primeira hora (a mais recente) e a anterior: a de antes começa duas horas atrás.
+        const older = Date.now() - new Date(from).getTime() > 90 * 60_000;
+        return { ...(older ? SAMPLE_DATADOG_ERRORS_BEFORE : SAMPLE_DATADOG_ERRORS) };
+      },
+      async errorLogs({ query }) {
+        await abortable(delay * 0.2);
+        const service = /service:(\S+)/.exec(query)?.[1] ?? '';
+        const count = SAMPLE_DATADOG_ERRORS[service] ?? 0;
+        return { count, samples: count > 0 ? [`ERROR ${service}: falha de exemplo nos logs do Datadog`] : [], more: false };
       },
       async signOut() {},
     },

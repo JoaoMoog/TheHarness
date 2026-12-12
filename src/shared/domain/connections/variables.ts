@@ -11,7 +11,7 @@ import type { Variable } from '../model';
  */
 
 export type VariableKind = 'url' | 'org' | 'guid' | 'folder' | 'file' | 'text' | 'number' | 'secret' | 'choice' | 'region';
-export type VariableGroup = 'azure' | 'repos' | 'ai' | 'copilot' | 'aws' | 'microsoft' | 'local-ai' | 'network';
+export type VariableGroup = 'azure' | 'repos' | 'ai' | 'copilot' | 'aws' | 'datadog' | 'microsoft' | 'local-ai' | 'network';
 
 export interface VariableDef {
   name: string;
@@ -80,6 +80,14 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'SAUDE_REGIAO', group: 'aws', kind: 'region', secret: false, example: 'sa-east-1' },
   // Um alarme de produção que dispara: "propor" mostra na Sala e espera o clique; "fazer" cria o card de bug e chama o agente sozinho.
   { name: 'PRODUCAO_ERRO_CARD', group: 'aws', kind: 'choice', secret: false, fallback: 'propor', options: ['desligado', 'propor', 'fazer'] },
+  // O Datadog: o site da conta, o token (ou as chaves antigas), o ambiente e os serviços olhados, e o filtro dos monitores.
+  { name: 'DATADOG_SITE', group: 'datadog', kind: 'choice', secret: false, fallback: 'datadoghq.com', options: ['datadoghq.com', 'us3.datadoghq.com', 'us5.datadoghq.com', 'datadoghq.eu', 'ap1.datadoghq.com', 'ap2.datadoghq.com', 'uk1.datadoghq.com'] },
+  { name: 'DATADOG_TOKEN', group: 'datadog', kind: 'secret', secret: true },
+  { name: 'DATADOG_API_KEY', group: 'datadog', kind: 'secret', secret: true },
+  { name: 'DATADOG_APP_KEY', group: 'datadog', kind: 'secret', secret: true },
+  { name: 'DATADOG_AMBIENTE', group: 'datadog', kind: 'text', secret: false, example: 'prod' },
+  { name: 'DATADOG_SERVICOS', group: 'datadog', kind: 'text', secret: false, example: 'portal-api, boletos-worker' },
+  { name: 'DATADOG_MONITORES', group: 'datadog', kind: 'text', secret: false, example: 'team:pagamentos' },
   // O app que a TI da empresa registrou para o Maestro ler o calendário. O diretório é o de AZURE_TENANT_ID.
   { name: 'M365_CLIENT_ID', group: 'microsoft', kind: 'guid', secret: false, example: '00000000-0000-0000-0000-000000000000' },
   // Um pedido que chega pelo Teams: "fazer" cria o card no board sozinho, com o tipo que a IA escolheu; "propor" deixa em "Para aprovar".
@@ -91,7 +99,7 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'HTTPS_PROXY', group: 'network', kind: 'secret', secret: true },
 ];
 
-export const VARIABLE_GROUPS: readonly VariableGroup[] = ['azure', 'repos', 'ai', 'copilot', 'aws', 'microsoft', 'local-ai', 'network'];
+export const VARIABLE_GROUPS: readonly VariableGroup[] = ['azure', 'repos', 'ai', 'copilot', 'aws', 'datadog', 'microsoft', 'local-ai', 'network'];
 
 const BY_NAME = new Map(VARIABLES.map((variable) => [variable.name, variable]));
 

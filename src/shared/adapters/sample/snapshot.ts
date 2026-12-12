@@ -1130,6 +1130,7 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
       { id: 'calendar', status: 'connected', account: 'voce@empresa.com.br', method: 'm365', detail: '', checkedAt: minutesAgo(now, 50) },
       { id: 'folders', status: 'connected', detail: 'D:\\projetos', checkedAt: minutesAgo(now, 50) },
       { id: 'teams', status: 'disconnected', detail: '' },
+      { id: 'datadog', status: 'connected', account: 'datadoghq.com · Empresa', method: 'datadog-token', detail: '38 ferramentas do MCP para os agentes', checkedAt: minutesAgo(now, 50) },
     ],
     azureProjects: [
       { name: 'Gestão de Demandas', boards: ['Pagamentos', 'Approver', 'Plataforma'], repositories: [], pipelines: [] },

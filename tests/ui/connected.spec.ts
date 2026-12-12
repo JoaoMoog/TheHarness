@@ -155,7 +155,7 @@ test.describe('Ajustes › Avançado', () => {
     await page.goto('/#ajustes');
     await page.getByRole('navigation', { name: 'Partes de Ajustes' }).getByRole('link', { name: 'Avançado' }).click();
     const panel = page.getByRole('main');
-    await expect(panel.getByRole('heading', { level: 2 })).toHaveText(['Variáveis', 'Azure DevOps', 'Repositórios', 'Inteligência artificial', 'GitHub Copilot', 'AWS Bedrock', 'Microsoft 365', 'IA local', 'Rede']);
+    await expect(panel.getByRole('heading', { level: 2 })).toHaveText(['Variáveis', 'Azure DevOps', 'Repositórios', 'Inteligência artificial', 'GitHub Copilot', 'AWS Bedrock', 'Datadog', 'Microsoft 365', 'IA local', 'Rede']);
 
     const org = panel.getByRole('textbox', { name: /Endereço da organização/ });
     await expect(org).toHaveValue('https://dev.azure.com/empresa');

@@ -89,7 +89,7 @@ test.describe('Sala do meu jeito', () => {
     await expect(page.getByRole('heading', { name: 'Saúde por repositório' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Minhas tarefas' }).first()).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Linha do tempo' })).toBeVisible();
-    await expect(page.getByText('9 blocos escondidos')).toBeVisible();
+    await expect(page.getByText('10 blocos escondidos')).toBeVisible();
 
     await page.reload();
     await expect(page.getByRole('radio', { name: 'Simples' })).toBeChecked();

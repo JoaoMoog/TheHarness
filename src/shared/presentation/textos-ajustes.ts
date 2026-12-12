@@ -97,6 +97,7 @@ export const roomLayoutTexts = {
     checkin: 'Check-in com o Maestro',
     myDay: 'Meu dia',
     incidents: 'Erros em produção',
+    services: 'Serviços no Datadog',
     timeline: 'Linha do tempo das Subidas',
     feed: 'Fluxo ao vivo',
     health: 'Saúde por repositório',

@@ -48,9 +48,11 @@ import { t } from '../../presentation/textos';
 import { dayAndTime } from '../../presentation/format/dates';
 import { studyActions } from '../../application/brain/study';
 import { incidentActions } from '../../application/delivery/incidents';
+import { datadogActions } from '../../application/delivery/datadog';
+import { servicesHealth } from '../../domain/delivery/datadog';
 import { dependencyActions } from '../../application/delivery/dependencies';
 import { estimateActions } from '../../application/tasks/estimates';
-import { sampleDependencies, sampleIncidents } from './production';
+import { SAMPLE_DATADOG_ERRORS, SAMPLE_DATADOG_ERRORS_BEFORE, sampleDatadogMonitors, sampleDependencies, sampleIncidents } from './production';
 
 /** O exemplo pode fazer tudo: o que ele mostra só depende do que está conectado nele. */
 const EVERYTHING = new Proxy({} as Record<FeatureId, boolean>, { get: () => true });
@@ -101,6 +103,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
 
   const nextId = (prefix: string): string => `${prefix}-new-${++sequence}`;
   const stamp = (): string => now().toISOString();
+  const minutesBefore = (at: Date, minutes: number): string => new Date(at.getTime() - minutes * 60_000).toISOString();
   const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
   function update(patch: Partial<Snapshot>): void {
@@ -170,7 +173,22 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const study = studyActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // Conhecida desde o começo: nada muda o retrato até alguma coisa acontecer.
   // Os alarmes de produção e as bibliotecas de cada repositório também: o exemplo abre com eles já vistos.
-  snapshot = { ...snapshot, localAi: PRETEND_LOCAL_AI, incidents: sampleIncidents(now()), dependencies: sampleDependencies(now(), snapshot.repositories) };
+  snapshot = {
+    ...snapshot,
+    localAi: PRETEND_LOCAL_AI,
+    incidents: sampleIncidents(now()),
+    dependencies: sampleDependencies(now(), snapshot.repositories),
+    // Os serviços no Datadog, já lidos: o exemplo abre com a Sala mostrando a saúde deles.
+    datadog: {
+      readAt: minutesBefore(now(), 2),
+      site: 'datadoghq.com',
+      env: 'prod',
+      services: servicesHealth({ monitors: sampleDatadogMonitors(now()), errors: SAMPLE_DATADOG_ERRORS, errorsBefore: SAMPLE_DATADOG_ERRORS_BEFORE }),
+      logs: 'ok',
+    },
+  };
+  // "Ler agora" no Datadog: o mesmo código do app, com o Datadog de mentira.
+  const datadog = datadogActions({ read: () => snapshot, write: (next) => update(next), context, services });
 
   // O card de mentira recebe as mesmas escritas que um de verdade: o estado, as horas e o "onde parei".
   const board = boardActions({ read: () => snapshot, write: (next) => update(next), context, services, kept: async () => undefined });
@@ -592,8 +610,14 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     async connect(id, input) {
       await connected.connect(id, input);
       if (id === 'teams') void teams.refreshTeams().catch(() => undefined);
+      if (id === 'datadog') void datadog.refreshDatadog().catch(() => undefined);
+    },
+    async disconnect(id) {
+      await connected.disconnect(id);
+      if (id === 'datadog' && snapshot.datadog) update({ ...snapshot, datadog: undefined });
     },
     refreshTeams: teams.refreshTeams,
+    refreshDatadog: datadog.refreshDatadog,
     validateWithAi: agents.validateWithAi,
     startFix: agents.startFix,
     writeTestPlan: agents.writeTestPlan,

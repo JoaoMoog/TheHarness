@@ -3,7 +3,7 @@ import type { HomologNotice } from '../domain/delivery/homolog-notice';
 import type { PairVerdict } from '../domain/brain/brain-ai';
 import type { CommitChanges } from '../domain/delivery/diagnosis';
 import type { DependencyBump } from '../domain/delivery/dependencies';
-import type { Dependency, FinishedWork } from '../domain/model';
+import type { DatadogMonitor, Dependency, FinishedWork } from '../domain/model';
 import type {
   CardCategory,
   CloneProblem,
@@ -996,6 +996,34 @@ export interface DependencyService {
   check(input: { path: string; signal?: AbortSignal }): Promise<{ items: Dependency[]; manifests: string[] }>;
 }
 
+/* ----------------------------------------------------------------- Datadog */
+
+export interface DatadogSignIn {
+  /** O que dizer de quem entrou: o site e, quando o Datadog diz, a organização. */
+  account: string;
+  method: ConnectionMethod;
+  /** Quantas ferramentas de leitura o servidor MCP ofereceu: o que os agentes podem usar. */
+  tools: number;
+}
+
+/**
+ * O Datadog, só lido: a API para a Sala (os monitores e os erros nos logs,
+ * números exatos) e o servidor MCP para os agentes investigarem. Um token
+ * pessoal (ou as chaves antigas) fica cifrado e nunca chega à tela.
+ */
+export interface DatadogService {
+  /** Entra: abre o MCP, lista as ferramentas e lê um monitor, para provar que o token e o site estão certos. */
+  signIn(input: { signal: AbortSignal }): Promise<DatadogSignIn>;
+  /** Os monitores que batem com o filtro (o da tela Manage Monitors), até algumas centenas. */
+  monitors(input: { query: string }): Promise<DatadogMonitor[]>;
+  /** Quantos logs batem com a consulta entre dois momentos, por serviço. null: sem permissão de ler logs. */
+  errorCounts(input: { query: string; from: string; to: string }): Promise<Record<string, number> | null>;
+  /** Os logs que batem com a consulta entre dois momentos: quantos (até um limite) e alguns de exemplo. */
+  errorLogs(input: { query: string; from: string; to: string }): Promise<{ count: number; samples: string[]; more: boolean }>;
+  /** Esquece a sessão do MCP. O token fica guardado até a pessoa apagá-lo em Administração. */
+  signOut(): Promise<void>;
+}
+
 export interface Services {
   /** As bibliotecas de cada clone: as velhas e as com falha conhecida. */
   dependencies?: DependencyService;
@@ -1010,6 +1038,8 @@ export interface Services {
   calendar?: CalendarService;
   /** As conversas do Teams, para os pedidos chegarem sozinhos. */
   teams?: TeamsService;
+  /** O Datadog: a saúde dos serviços, os monitores em alerta e, para os agentes, o MCP. */
+  datadog?: DatadogService;
   localAi?: LocalAiService;
   voice?: VoiceService;
 }

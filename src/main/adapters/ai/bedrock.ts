@@ -8,6 +8,8 @@ import type { AiService, AiSignIn, PrevalidationInput, StepReporter } from '@sha
 import { readFixAnswer, readReproduceAnswer } from '@shared/domain/ai/agents';
 import { readPrevalidationAnswer } from '@shared/domain/ai/prevalidation';
 import { CODE_TOOLS, WRITE_TOOLS, createCodeTools } from './code-tools';
+import { clipResult, externalToolsNote } from './external-tools';
+import type { ExternalTool } from './external-tools';
 import { fixSchemaFor, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, STUDY_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, studyPrompt, testPlanPrompt } from './agent-prompts';
 import { readStudyAnswer } from '@shared/domain/brain/study';
 import { readTestPlanAnswer } from '@shared/domain/ai/test-plan';
@@ -73,6 +75,8 @@ export interface BedrockOptions {
   listModelIds?: (settings: BedrockSettings) => Promise<string[]>;
   /** Fica sabendo o que aconteceu, para o diagnóstico. Nunca uma chave, o que foi perguntado ou o que a IA leu. */
   note?: (what: string, detail?: Record<string, unknown>) => void;
+  /** As ferramentas de fora do código (as de leitura do Datadog), para os agentes que investigam um erro. */
+  externalTools?: () => Promise<ExternalTool[]>;
 }
 
 export const DEFAULT_BEDROCK_MODEL = 'anthropic.claude-opus-5-5';
@@ -293,12 +297,16 @@ export function createBedrockService(options: BedrockOptions): AiService {
       read: (text: string) => T | null;
       what: string;
       writable?: boolean;
+      /** Pode consultar o Datadog (os agentes que investigam um erro). */
+      external?: boolean;
     },
     progress: (text: string) => void,
     signal: AbortSignal,
   ): Promise<{ answer: T; credits: number; model: string }> {
     if (signal.aborted) throw stopped();
     const { input } = job;
+    const external = job.external && options.externalTools ? await options.externalTools().catch(() => [] as ExternalTool[]) : [];
+    const externalByName = new Map(external.map((tool) => [tool.name, tool]));
     const roots: string[] = [];
     for (const repository of input.repositories) {
       const real = await realpath(repository.path).catch(() => null);
@@ -311,7 +319,7 @@ export function createBedrockService(options: BedrockOptions): AiService {
     const client = make(settings);
     const tools = await createCodeTools(roots, { signal, writable: job.writable });
     const names = input.repositories.map((repository) => repository.name);
-    const messages: Array<Record<string, unknown>> = [{ role: 'user', content: job.prompt }];
+    const messages: Array<Record<string, unknown>> = [{ role: 'user', content: job.prompt + externalToolsNote(external) }];
     let credits = 0;
 
     try {
@@ -323,8 +331,11 @@ export function createBedrockService(options: BedrockOptions): AiService {
             max_tokens: job.writable ? 32000 : 16000,
             // O que já foi lido fica em cache entre um passo e outro: cada passo só paga o que é novo.
             cache_control: { type: 'ephemeral' },
-            system: job.system,
-            tools: job.writable ? [...CODE_TOOLS, ...WRITE_TOOLS] : CODE_TOOLS,
+            system: external.length > 0 ? `${job.system} Também pode consultar o Datadog de produção, só lendo, com as ferramentas dele.` : job.system,
+            tools: [
+              ...(job.writable ? [...CODE_TOOLS, ...WRITE_TOOLS] : CODE_TOOLS),
+              ...external.map((tool) => ({ name: tool.name, description: tool.description, input_schema: tool.input_schema })),
+            ],
             messages,
             output_config: {
               format: { type: 'json_schema', schema: job.schema },
@@ -349,6 +360,13 @@ export function createBedrockService(options: BedrockOptions): AiService {
         messages.push({ role: 'assistant', content: message.content });
         const results = [];
         for (const call of calls) {
+          const outside = externalByName.get(call.name ?? '');
+          if (outside) {
+            progress('Consultando o Datadog…');
+            const asked = await outside.run(call.input, signal);
+            results.push({ type: 'tool_result', tool_use_id: call.id, content: clipResult(asked.text), ...(asked.isError ? { is_error: true } : {}) });
+            continue;
+          }
           const ran = await tools.run(call.name ?? '', call.input);
           const label = ran.path ? readingLabel(ran.path, roots, names) : 'Lendo o código…';
           progress(ran.wrote ? label.replace(/^Lendo/, 'Mudando') : label);
@@ -489,6 +507,7 @@ export function createBedrockService(options: BedrockOptions): AiService {
             'Você só tem três ferramentas, todas de leitura: view, grep e glob. Use-as para ler o código antes de responder. Quando terminar de ler, responda só com o JSON pedido.',
           read: (text) => readPrevalidationAnswer(text, input),
           what: 'pre-validated a task',
+          external: true,
         },
         progress,
         signal,
@@ -507,6 +526,7 @@ export function createBedrockService(options: BedrockOptions): AiService {
             'Você só tem três ferramentas, todas de leitura: view, grep e glob. Siga o cenário pelo código antes de responder. Quando terminar, responda só com o JSON pedido.',
           read: (text) => readReproduceAnswer(text, names),
           what: 'reproduced a task',
+          external: true,
         },
         progress,
         signal,
@@ -560,6 +580,7 @@ export function createBedrockService(options: BedrockOptions): AiService {
           read: (text) => readFixAnswer(text),
           what: 'fixed a task',
           writable: true,
+          external: true,
         },
         progress,
         signal,

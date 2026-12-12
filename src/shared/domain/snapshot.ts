@@ -10,6 +10,7 @@ import type {
   Conversation,
   DayLog,
   DependencyReport,
+  DatadogReading,
   Explanation,
   Focus,
   FocusMode,
@@ -107,6 +108,8 @@ export interface Snapshot {
   incidents?: ProductionIncident[];
   /** As bibliotecas de cada repositório: as velhas e as com falha conhecida (`domain/delivery/dependencies`). */
   dependencies?: DependencyReport[];
+  /** Os serviços no Datadog: o estado dos monitores e os erros nos logs (`domain/delivery/datadog`). Só na memória. */
+  datadog?: DatadogReading;
   /** A Conversa aberta agora, ou a última, para o resumo. Fica só na memória: nunca no arquivo de dados. */
   conversation?: Conversation;
 }

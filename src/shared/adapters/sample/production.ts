@@ -1,4 +1,4 @@
-import type { Dependency, DependencyReport, FinishedWork, ProductionIncident, RepositoryDef } from '../../domain/model';
+import type { DatadogMonitor, Dependency, DependencyReport, FinishedWork, ProductionIncident, RepositoryDef } from '../../domain/model';
 import type { DependencyBump } from '../../domain/delivery/dependencies';
 import { behindOf, sortDependencies } from '../../domain/delivery/dependencies';
 import type { DependencyService, DependencyUpdateInput, DependencyUpdateResult } from '../../application/ports';
@@ -45,6 +45,27 @@ export function sampleIncidents(now: Date): ProductionIncident[] {
         suspect: { repository: 'portal-api', sha: '1001abcdef0123456789', subject: 'Ajusta o cálculo de juros da segunda via' },
         confidence: 'high',
       },
+      systemId: 'portal',
+      status: 'new',
+    },
+    {
+      id: 'inc-dd-boletos-worker',
+      alarm: '[prod] boletos-worker: fila de retorno parada',
+      source: 'datadog',
+      link: 'https://app.datadoghq.com/monitors/90210',
+      reason: 'max(last_10m):max:aws.sqs.approximate_age_of_oldest_message{queuename:retorno-bancario,env:prod} > 900',
+      since: minutesAgo(now, 41),
+      detectedAt: minutesAgo(now, 40),
+      logs: [
+        {
+          group: 'service:boletos-worker',
+          count: 63,
+          samples: [
+            'ERROR Falha ao ler o arquivo de retorno CNAB240: linha 418 com 239 posições (esperado 240)',
+            'ERROR RetornoBancarioJob abortado: FormatException em Cnab240Parser.LerSegmentoT',
+          ],
+        },
+      ],
       systemId: 'portal',
       status: 'new',
     },
@@ -220,3 +241,26 @@ export async function pretendUpdate(input: DependencyUpdateInput, delay: number)
   }
   return { applied, leftOut, testCommand, pushed: applied.length > 0 };
 }
+
+/**
+ * Os monitores do Datadog de mentira: o mesmo formato do que a API devolve,
+ * já nas palavras do app. Um em alerta (o da fila de retorno, que vira erro em
+ * produção), um em aviso e os outros em ordem.
+ */
+export function sampleDatadogMonitors(now: Date): DatadogMonitor[] {
+  return [
+    { id: 90210, name: '[prod] boletos-worker: fila de retorno parada', state: 'alert', services: ['boletos-worker'], triggeredAt: minutesAgo(now, 41), query: 'max(last_10m):max:aws.sqs.approximate_age_of_oldest_message{queuename:retorno-bancario,env:prod} > 900' },
+    { id: 90211, name: '[prod] portal-api: latência p95 acima de 800 ms', state: 'warn', services: ['portal-api'], triggeredAt: minutesAgo(now, 12), query: 'avg(last_5m):p95:trace.http.request{service:portal-api,env:prod} > 0.8' },
+    { id: 90212, name: '[prod] portal-api: taxa de erro 5xx', state: 'ok', services: ['portal-api'], query: 'sum(last_5m):trace.http.request.errors{service:portal-api,env:prod}.as_count() > 20' },
+    { id: 90213, name: '[prod] approver-api: taxa de erro', state: 'ok', services: ['approver-api'] },
+    { id: 90214, name: '[prod] approver-api: sem tráfego', state: 'ok', services: ['approver-api'] },
+    { id: 90215, name: '[prod] notificacoes: e-mails na fila', state: 'nodata', services: ['notificacoes'] },
+    { id: 90216, name: '[prod] gateway: CPU dos pods', state: 'ok', services: ['gateway'] },
+    { id: 90217, name: '[prod] pagamentos-pix: webhooks recusados', state: 'ok', services: ['pagamentos-pix'] },
+    { id: 90218, name: '[prod] login: falhas de login', state: 'ok', services: ['login'] },
+  ];
+}
+
+/** Os erros nos logs da última hora e da anterior, por serviço, como a contagem do Datadog de mentira devolve. */
+export const SAMPLE_DATADOG_ERRORS: Readonly<Record<string, number>> = { 'boletos-worker': 63, 'portal-api': 41, 'approver-api': 3, gateway: 0, 'pagamentos-pix': 7, login: 1, 'relatorios-batch': 12 };
+export const SAMPLE_DATADOG_ERRORS_BEFORE: Readonly<Record<string, number>> = { 'boletos-worker': 2, 'portal-api': 38, 'approver-api': 5, 'pagamentos-pix': 9, login: 0, 'relatorios-batch': 11 };

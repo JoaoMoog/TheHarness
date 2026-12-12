@@ -134,6 +134,7 @@ const LISTED_METHODS = [
   'refreshCards',
   'refreshMeetings',
   'refreshTeams',
+  'refreshDatadog',
   'seenCard',
   'previewCard',
   'createCard',

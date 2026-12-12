@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { ExternalTool } from '../../src/main/adapters/ai/external-tools';
 import { describe, expect, it } from 'vitest';
 import type { ConnectionStep } from '@shared/domain/model';
 import type { ConversationInput, OrganizeInput, PrevalidationInput } from '@shared/application/ports';
@@ -144,7 +145,7 @@ function scripted(script: Script) {
   return { make, seen };
 }
 
-async function service(script: Script, extra: { token?: string; githubLogin?: GithubLogin; githubHost?: string } = {}) {
+async function service(script: Script, extra: { token?: string; githubLogin?: GithubLogin; githubHost?: string; externalTools?: () => Promise<ExternalTool[]> } = {}) {
   const home = await mkdtemp(join(tmpdir(), 'copilot-'));
   const { make, seen } = scripted(script);
   const opened: string[] = [];
@@ -158,6 +159,7 @@ async function service(script: Script, extra: { token?: string; githubLogin?: Gi
     openUrl: (url) => opened.push(url),
     env: { PATH: '/usr/bin', GH_TOKEN: 'gho_fromtheshell', HARNESS_TEST: '1' },
     makeClient: make,
+    ...(extra.externalTools ? { externalTools: extra.externalTools } : {}),
   });
   return { copilot, seen, opened };
 }
@@ -546,6 +548,43 @@ describe('GitHub Copilot', () => {
     expect(opened[0]).toMatch(/^https:\/\/github\.com\/login\/oauth\/authorize\?client_id=[^&]+&redirect_uri=http%3A%2F%2F127\.0\.0\.1%3A\d+%2Fcallback/);
     await copilot.dispose();
   }, 60_000);
+
+  it('a pré-validação oferece as ferramentas de leitura do Datadog como do app, e o app as chama', async () => {
+    const { portal, web } = await repositories();
+    const calls: unknown[] = [];
+    const tool: ExternalTool = {
+      name: 'search_datadog_logs',
+      description: 'Searches logs',
+      input_schema: { type: 'object', properties: { query: { type: 'string' } } },
+      source: 'datadog',
+      run: async (args) => {
+        calls.push(args);
+        return { text: 'ERROR NullReference', isError: false };
+      },
+    };
+    const { copilot, seen } = await service(
+      { signedIn: { login: 'ana', authType: 'user' }, answer: found, tools: [{ toolName: 'search_datadog_logs', arguments: { query: 'status:error' } }] },
+      { externalTools: async () => [tool] },
+    );
+    const progress: string[] = [];
+    await copilot.prevalidate(taskInput(portal, web), (text) => progress.push(text), new AbortController().signal);
+    const config = seen.sessions.at(-1) as { tools: { availableTools: string[]; definitions: Array<{ name: string; handler: (args: unknown) => Promise<string> }> } };
+    expect(config.tools.availableTools).toEqual(['builtin:view', 'builtin:grep', 'builtin:glob', 'custom:search_datadog_logs']);
+    // Uma ferramenta oferecida não para a sessão, nem vira "Lendo o código…".
+    expect(seen.aborted).toBe(0);
+    expect(progress).toEqual([]);
+    expect(await config.tools.definitions[0]!.handler({ query: 'status:error' })).toBe('ERROR NullReference');
+    expect(calls).toEqual([{ query: 'status:error' }]);
+    expect(seen.sent.at(-1)!.prompt).toContain('Datadog de produção');
+  });
+
+  it('sem o Datadog, a sessão fica só com as três de leitura', async () => {
+    const { portal, web } = await repositories();
+    const { copilot, seen } = await service({ signedIn: { login: 'ana', authType: 'user' }, answer: found }, { externalTools: async () => [] });
+    await copilot.prevalidate(taskInput(portal, web), () => undefined, new AbortController().signal);
+    expect((seen.sessions.at(-1) as { tools: { availableTools: string[] } }).tools.availableTools).toEqual(['builtin:view', 'builtin:grep', 'builtin:glob']);
+  });
+
 });
 
 describe('GitHub Copilot: os modelos de cada agente', () => {

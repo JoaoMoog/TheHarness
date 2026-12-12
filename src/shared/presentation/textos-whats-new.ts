@@ -18,6 +18,25 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.20.0',
+    items: [
+      {
+        title: 'Datadog conectado',
+        text: 'Conecte o Datadog com um token em Ajustes › Conexões. O Maestro só lê: a saúde de cada serviço e os erros da última hora vão para a Sala.',
+        go: { label: 'Ir para Conexões', to: { screen: 'connections' } },
+      },
+      {
+        title: 'Monitor em alerta vira card de bug',
+        text: 'Um monitor do Datadog que entra em alerta aparece em "Erros em produção", com os erros dos logs do serviço, e vira card de bug com um clique.',
+        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+      },
+      {
+        title: 'Os agentes consultam o Datadog',
+        text: 'Ao investigar um bug, os agentes leem logs, métricas e traces pelo MCP do Datadog, só com as ferramentas de leitura.',
+      },
+    ],
+  },
+  {
     version: '0.19.0',
     items: [
       {

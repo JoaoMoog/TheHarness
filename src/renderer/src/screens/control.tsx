@@ -75,6 +75,7 @@ import { hrefFor, navigate } from '@/lib/router';
 import { EmptyState, HelpTip, SetupBanner } from '@/components/help';
 import type { HelpTopicId } from '@shared/domain/help/help';
 import { ProductionIncidents } from '@/components/production-incidents';
+import { DatadogServices } from '@/components/datadog-services';
 import { t } from '@/textos';
 
 /**
@@ -1641,6 +1642,7 @@ const ROOM_BLOCK_VIEW: Record<RoomBlockId, () => ReactNode> = {
   timeline: TimelineView,
   feed: LiveFeed,
   health: HealthGrid,
+  services: DatadogServices,
   approvals: Approvals,
   forecasts: Forecasts,
 };

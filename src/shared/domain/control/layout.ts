@@ -8,11 +8,11 @@
  * principal. Cada bloco fica no lugar dele; a ordem vale dentro do lugar.
  */
 
-export type RoomBlockId = 'stats' | 'tasks' | 'followUps' | 'team' | 'checkin' | 'myDay' | 'incidents' | 'timeline' | 'feed' | 'health' | 'approvals' | 'forecasts';
+export type RoomBlockId = 'stats' | 'tasks' | 'followUps' | 'team' | 'checkin' | 'myDay' | 'incidents' | 'timeline' | 'feed' | 'health' | 'services' | 'approvals' | 'forecasts';
 export type RoomColumn = 'top' | 'side' | 'main';
 export type RoomMode = 'simple' | 'complete' | 'custom';
 
-export const ROOM_BLOCKS: readonly RoomBlockId[] = ['incidents', 'stats', 'tasks', 'followUps', 'team', 'checkin', 'myDay', 'timeline', 'feed', 'health', 'approvals', 'forecasts'];
+export const ROOM_BLOCKS: readonly RoomBlockId[] = ['incidents', 'stats', 'tasks', 'followUps', 'team', 'checkin', 'myDay', 'timeline', 'feed', 'health', 'services', 'approvals', 'forecasts'];
 export const ROOM_COLUMNS: readonly RoomColumn[] = ['top', 'side', 'main'];
 
 export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
@@ -26,6 +26,7 @@ export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
   timeline: 'main',
   feed: 'main',
   health: 'main',
+  services: 'main',
   approvals: 'main',
   forecasts: 'main',
 };

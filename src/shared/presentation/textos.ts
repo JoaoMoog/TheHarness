@@ -47,6 +47,7 @@ import { alertTexts, doneTexts } from './textos-alerts';
 import { releaseDetailTexts } from './textos-release-detail';
 import { focusModeTexts, followUpTexts } from './textos-follow-up';
 import { incidentTexts } from './textos-incidents';
+import { datadogTexts } from './textos-datadog';
 import { estimateTexts } from './textos-estimate';
 import { dependencyTexts } from './textos-dependencies';
 
@@ -98,6 +99,7 @@ export const t = {
   releaseDetail: releaseDetailTexts,
   /** Erro em produção vira card (`textos-incidents.ts`). */
   incidents: incidentTexts,
+  datadog: datadogTexts,
   /** A estimativa pelo histórico (`textos-estimate.ts`). */
   estimate: estimateTexts,
   /** As dependências desatualizadas e com falha conhecida (`textos-dependencies.ts`). */
@@ -1530,6 +1532,7 @@ export const t = {
       calendar: 'Microsoft 365',
       folders: 'Pastas do computador',
       teams: 'Teams',
+      datadog: 'Datadog',
     } satisfies Record<ConnectionId, string>,
     role: {
       copilot: 'Inteligência artificial',
@@ -1538,6 +1541,7 @@ export const t = {
       calendar: 'Reuniões do seu calendário',
       folders: 'Onde ficam os repositórios',
       teams: 'Pedidos e avisos',
+      datadog: 'Saúde e erros dos serviços',
     } satisfies Record<ConnectionId, string>,
     status: {
       connected: 'Conectado',
@@ -1601,6 +1605,8 @@ export const t = {
       'aws-keys': 'com chaves de acesso da AWS',
       'aws-api-key': 'com a chave do Bedrock',
       'aws-console': 'com o login da AWS no navegador',
+      'datadog-token': 'com um token do Datadog',
+      'datadog-keys': 'com as chaves de API e de aplicativo do Datadog',
     } satisfies Record<ConnectionMethod, string>,
     checked: (time: string) => `Conferido ${time}`,
     githubLogin: 'Qual conta do GitHub',
@@ -1620,6 +1626,33 @@ export const t = {
     orgHint: 'Como aparece no navegador: https://dev.azure.com/empresa',
     clientId: 'ID do aplicativo',
     clientIdHint: 'O ID que a TI cadastrou para o Maestro ler o seu calendário (Application ID).',
+    datadog: {
+      intro: 'O Maestro lê o Datadog, sem mudar nada lá: a saúde dos serviços e os erros vão para a Sala, um monitor em alerta vira erro em produção, e os agentes consultam logs, métricas e traces pelo MCP do Datadog.',
+      site: 'Site do Datadog',
+      siteHint: 'Como aparece no navegador: app.datadoghq.com é datadoghq.com, app.datadoghq.eu é datadoghq.eu.',
+      token: 'Token do Datadog',
+      tokenHint: 'Crie em Datadog › Personal Settings › Access Tokens, com as permissões mcp_read, monitors_read e logs_read_data. Fica cifrado neste computador.',
+      tokenKept: 'Token guardado, cifrado neste computador.',
+      tokenAlready: 'Já há um token guardado. Escreva outro só para trocar.',
+      keys: 'Usar chaves de API e de aplicativo',
+      keysHint: 'O jeito antigo, para contas sem tokens pessoais. O Datadog recomenda o token.',
+      apiKey: 'Chave de API',
+      appKey: 'Chave de aplicativo',
+      needToken: 'Escreva o token do Datadog (ou as duas chaves) para conectar.',
+      tools: (count: number) => (count === 1 ? '1 ferramenta do MCP para os agentes' : `${count} ferramentas do MCP para os agentes`),
+      readOnly: 'O app só lê o Datadog. Os agentes só usam as ferramentas de leitura.',
+      how: [
+        'A cada 5 minutos, o Maestro lê os monitores e conta os erros nos logs de cada serviço.',
+        'A Sala mostra os serviços que pedem atenção primeiro, com os erros da última hora.',
+        'Um monitor que entra em alerta aparece em "Erros em produção" e pode virar card de bug.',
+        'Os agentes de bug e de correção consultam o Datadog sozinhos enquanto investigam.',
+      ],
+      envLabel: 'Ambiente olhado',
+      envHint: 'A etiqueta env de produção (prod, production). Vazio: todos.',
+      saved: 'Guardado. A próxima leitura já usa isso.',
+      readNow: 'Ler agora',
+      readDone: 'Datadog lido de novo.',
+    },
     calendarReadOnly: 'O app só lê o calendário. O nome das reuniões fica neste computador e não vai para a IA.',
     teams: {
       intro:
@@ -1782,6 +1815,18 @@ export const t = {
         'O Bedrock não achou este modelo nesta região.',
         'Confira a região e o ID do modelo (por exemplo, anthropic.claude-opus-5-5 ou anthropic.claude-sonnet-5).',
       ],
+      'datadog-credentials': [
+        'O Datadog não aceitou o token.',
+        'Confira se o token é do site certo e se não venceu. Crie um token pessoal em Datadog › Personal Settings › Access Tokens, com as permissões mcp_read, monitors_read e logs_read_data.',
+      ],
+      'datadog-no-mcp': [
+        'O Datadog entrou, mas o MCP não está liberado para você.',
+        'Um administrador do Datadog precisa ligar o acesso ao MCP (Organization Settings › MCP Access) e dar a permissão mcp_read ao seu papel.',
+      ],
+      'datadog-site': [
+        'Não achei a sua conta neste site do Datadog.',
+        'Escolha o site que aparece no endereço do Datadog no navegador: app.datadoghq.com é o datadoghq.com, app.datadoghq.eu é o datadoghq.eu, us3.datadoghq.com é o us3.',
+      ],
       unexpected: ['Algo deu errado ao conectar.', 'Tente de novo. Se continuar, gere o diagnóstico e me mande.'],
     } satisfies Record<ConnectionProblemKind, readonly [string, string]>,
     /** O que mandar para a TI da empresa, nos problemas que só ela pode resolver. `app` é o ID do app que ela registrou. */
@@ -1942,6 +1987,7 @@ export const t = {
       calendar: 'Vai ler as suas reuniões, para pausar a tarefa e saber quanto tempo livre você tem.',
       folders: 'Vai montar a pasta de cada tarefa, com os repositórios na branch certa.',
       teams: '',
+      datadog: 'Vai mostrar a saúde dos serviços e os erros de produção que estão no Datadog.',
     } satisfies Record<ConnectionId, string>,
   },
 
@@ -2236,6 +2282,7 @@ export const t = {
       ai: 'Inteligência artificial',
       copilot: 'GitHub Copilot',
       aws: 'AWS Bedrock',
+      datadog: 'Datadog',
       microsoft: 'Microsoft 365',
       'local-ai': 'IA local',
       network: 'Rede',
@@ -2279,6 +2326,13 @@ export const t = {
       GITHUB_HOST: 'GitHub da empresa',
       M365_CLIENT_ID: 'ID do aplicativo do Microsoft 365',
       TEAMS_CARD: 'Pedido do Teams: criar o card',
+      DATADOG_SITE: 'Site do Datadog',
+      DATADOG_TOKEN: 'Token do Datadog',
+      DATADOG_API_KEY: 'Chave de API do Datadog',
+      DATADOG_APP_KEY: 'Chave de aplicativo do Datadog',
+      DATADOG_AMBIENTE: 'Datadog: ambiente olhado',
+      DATADOG_SERVICOS: 'Datadog: serviços na Sala',
+      DATADOG_MONITORES: 'Datadog: filtro dos monitores',
       IA_LOCAL_MODELO: 'Modelo do jardineiro',
       IA_LOCAL_BUSCA: 'Modelo da busca por sentido',
       IA_LOCAL_VOZ: 'Modelo da voz',
@@ -2325,8 +2379,16 @@ export const t = {
       SAUDE_FILTRO_ERRO: 'O filtro do CloudWatch Logs que acha um erro. ?ERROR ?Exception pega uma linha com qualquer uma das palavras.',
       SAUDE_LIMITE_ERROS: 'Mais erros do que isso nos logs, desde a Subida, é produção com problema. Menos é produção pedindo atenção.',
       SAUDE_REGIAO: 'Só se produção estiver em outra região que a do Bedrock.',
+      DATADOG_SITE: 'O site da sua conta, como aparece no navegador: app.datadoghq.com é datadoghq.com, app.datadoghq.eu é datadoghq.eu, us3.datadoghq.com é us3.datadoghq.com.',
+      DATADOG_TOKEN:
+        'Um token pessoal (ou de serviço) do Datadog, criado em Personal Settings › Access Tokens. Permissões: mcp_read, monitors_read e logs_read_data. É o jeito que o Datadog recomenda.',
+      DATADOG_API_KEY: 'Só se a sua conta ainda não tiver tokens pessoais: a chave de API, junto com a chave de aplicativo.',
+      DATADOG_APP_KEY: 'Só se a sua conta ainda não tiver tokens pessoais: a chave de aplicativo, junto com a chave de API.',
+      DATADOG_AMBIENTE: 'A etiqueta env dos serviços de produção, como prod ou production. Vazio: todos os ambientes.',
+      DATADOG_SERVICOS: 'Só estes serviços aparecem na Sala, separados por vírgula. Vazio: todos os que os monitores e os logs mostram.',
+      DATADOG_MONITORES: 'Só os monitores que batem com este filtro, como na tela Manage Monitors do Datadog (ex.: team:pagamentos). Vazio: todos.',
       PRODUCAO_ERRO_CARD:
-        'Quando um alarme de produção (os de SAUDE_ALARMES) dispara. "propor" (padrão): aparece na Sala com os erros dos logs e a provável causa, e vira card de bug com um clique. "fazer": o Maestro cria a tarefa, o card de bug e chama o agente de bug sozinho. "desligado": não olha.',
+        'Quando um alarme de produção (os de SAUDE_ALARMES) ou um monitor do Datadog em alerta dispara. "propor" (padrão): aparece na Sala com os erros dos logs e a provável causa, e vira card de bug com um clique. "fazer": o Maestro cria a tarefa, o card de bug e chama o agente de bug sozinho. "desligado": não olha.',
       TESTES_COMANDO: 'Só se o app não descobrir sozinho como testar: o comando que roda os testes, como npm test ou dotnet test. Vale para a revisão e para o agente de dependências.',
       COPILOT_GITHUB_TOKEN: 'Só se o botão Conectar não conseguir entrar. Um token do GitHub com a permissão "Copilot Requests".',
       COPILOT_MOTOR: 'Só se a rede bloquear o download: o caminho de um motor do Copilot já instalado.',

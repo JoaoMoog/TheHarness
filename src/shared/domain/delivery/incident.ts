@@ -7,8 +7,8 @@ import type { RepositoryChanges } from './diagnosis';
 import { t } from '../../presentation/textos';
 
 /**
- * Erro em produção vira card: quando um alarme do CloudWatch dispara (com ou
- * sem Subida recente), o app junta os erros dos logs perto do disparo e a
+ * Erro em produção vira card: quando um alarme do CloudWatch (ou um monitor
+ * do Datadog) dispara (com ou sem Subida recente), o app junta os erros dos logs perto do disparo e a
  * provável causa (a Subida mais recente antes dele e o commit mais suspeito),
  * escreve a tarefa de bug e, conforme PRODUCAO_ERRO_CARD, cria o card no
  * Azure e chama o agente de bug ponta a ponta.
@@ -162,13 +162,15 @@ export function systemOfIncident(
 export function incidentDraft(incident: ProductionIncident): TaskDraft {
   const words = t.incidents.card;
   const logs = incident.logs.filter((each) => each.count > 0);
+  const source = incident.source ?? 'cloudwatch';
   const summary = [
-    words.what(incident.alarm, incident.since),
-    ...(incident.reason ? [words.reason(incident.reason)] : []),
+    words.what(incident.alarm, incident.since, source),
+    ...(incident.reason ? [words.reason(incident.reason, source)] : []),
+    ...(incident.link ? [words.link(incident.link)] : []),
     '',
     ...(logs.length > 0
       ? [words.logsTitle, ...logs.flatMap((each) => [words.logGroup(each.group, each.count, Boolean(each.more)), ...each.samples.slice(0, SAMPLES_IN_CARD).map((line) => `    ${line}`)])]
-      : [words.noLogs]),
+      : [source === 'datadog' ? words.noLogsDatadog : words.noLogs]),
     '',
     ...(incident.cause
       ? [

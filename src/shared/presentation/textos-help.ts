@@ -47,6 +47,11 @@ export const helpTexts = {
       what: 'Os alarmes de produção que acabaram de disparar, com os erros do log e a Subida que pode ter causado. Só aparece quando há um.',
       todo: 'Crie o card de bug com um clique, ou deixe o Maestro criar e começar a investigação sozinho (Ajustes).',
     },
+    services: {
+      title: 'Serviços no Datadog',
+      what: 'Cada serviço que o Datadog olha, com o pior estado dos monitores dele e os erros nos logs da última hora. Os que pedem atenção vêm primeiro. Só aparece com o Datadog conectado.',
+      todo: 'Clique em "Ver erros no Datadog" para abrir os logs do serviço. Um monitor em alerta também aparece em "Erros em produção" e pode virar card de bug.',
+    },
     timeline: {
       title: 'Linha do tempo',
       what: 'O dia ou a semana em raias coloridas por tipo: pipelines, Subidas, PRs, cards, pedidos e agentes. A linha do "agora" mostra onde você está.',

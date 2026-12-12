@@ -28,6 +28,7 @@ import { promotionActions } from './delivery/promotion';
 import { releaseActions } from './delivery/release';
 import { healthActions } from './delivery/health';
 import { incidentActions } from './delivery/incidents';
+import { datadogActions } from './delivery/datadog';
 import { dependencyActions } from './delivery/dependencies';
 import { estimateActions } from './tasks/estimates';
 import { boardActions } from './tasks/board';
@@ -184,6 +185,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     ...(services.bedrock ? (['bedrock'] as const) : []),
     ...(services.calendar ? (['calendar'] as const) : []),
     ...(services.teams ? (['teams'] as const) : []),
+    ...(services.datadog ? (['datadog'] as const) : []),
     ...(services.repos ? (['folders'] as const) : []),
   ]);
   const fail = (error: unknown): void => options.onSaveFailed?.(error);
@@ -341,6 +343,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     createCard: (taskId) => cards.createCard(taskId),
     runBugFlow: (taskId) => flows.runAgentFlow(taskId, 'bug'),
   });
+  // Os serviços no Datadog: o estado dos monitores e os erros nos logs, lidos de tempos em tempos.
+  const datadog = datadogActions({ read: () => snapshot, write: update, context, services });
   // A estimativa pelo histórico: quanto tarefas parecidas que a pessoa já fez levaram.
   const estimates = estimateActions({ read: () => snapshot, write: update, context, services });
   // As bibliotecas velhas ou com falha conhecida de cada repositório, e o agente que as atualiza.
@@ -377,6 +381,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     // A estimativa (as tarefas feitas aqui contam) e as bibliotecas (o clone e a internet) também não precisam do Azure.
     await estimates.tick().catch(() => undefined);
     await dependencies.tick().catch(() => undefined);
+    // O Datadog só precisa dele mesmo.
+    await datadog.tick().catch(() => undefined);
     if (!azureConnected()) {
       await health.tick().catch(() => undefined);
       await incidents.tick().catch(() => undefined);
@@ -584,8 +590,15 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       await connected.connect(id, input);
       // Teams conectado: a primeira leitura vem na hora, sem esperar o próximo minuto.
       if (id === 'teams') void teams.refreshTeams().catch(() => undefined);
+      // Datadog conectado: a Sala mostra os serviços na hora.
+      if (id === 'datadog') void datadog.refreshDatadog().catch(() => undefined);
+    },
+    async disconnect(id) {
+      await connected.disconnect(id);
+      if (id === 'datadog' && snapshot.datadog) update({ ...snapshot, datadog: undefined });
     },
     refreshTeams: teams.refreshTeams,
+    refreshDatadog: datadog.refreshDatadog,
     validateWithAi: agents.validateWithAi,
     startFix: agents.startFix,
     writeTestPlan: agents.writeTestPlan,
@@ -645,6 +658,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       release.dispose();
       health.dispose();
       incidents.dispose();
+      datadog.dispose();
       dependencies.dispose();
       reviewRequests.dispose();
       explanations.dispose();

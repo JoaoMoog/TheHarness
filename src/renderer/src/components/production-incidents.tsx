@@ -53,6 +53,7 @@ function IncidentItem({ incident }: { incident: ProductionIncident }): ReactNode
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="min-w-0 font-medium break-words">{incident.alarm}</span>
         <Pill tone={STATUS_TONE[incident.status]}>{i.status[incident.status]}</Pill>
+        <span className="rounded-sm border border-border px-1.5 text-caption text-muted-foreground">{i.source[incident.source ?? 'cloudwatch']}</span>
         {system ? <span className="text-caption text-muted-foreground">{system.name}</span> : null}
       </div>
       <p className="text-caption text-muted-foreground">
@@ -106,6 +107,11 @@ function IncidentItem({ incident }: { incident: ProductionIncident }): ReactNode
         {task ? (
           <a href={hrefFor(taskRoute(task))} className="text-sm font-medium underline underline-offset-2">
             {i.openTask}
+          </a>
+        ) : null}
+        {incident.link ? (
+          <a href={incident.link} target="_blank" rel="noopener noreferrer" className="text-sm font-medium underline underline-offset-2">
+            {i.openSource[incident.source ?? 'cloudwatch']}
           </a>
         ) : null}
       </div>

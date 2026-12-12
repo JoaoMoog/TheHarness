@@ -88,6 +88,10 @@ export const tourTexts = {
       title: 'Saúde por repositório',
       body: ['Cada repositório em desenvolvimento, homologação e produção. O que tem problema aparece primeiro.'],
     },
+    services: {
+      title: 'Serviços no Datadog',
+      body: ['Com o Datadog conectado, a saúde de cada serviço: os monitores e os erros da última hora. O que pede atenção vem primeiro.'],
+    },
     approvals: {
       title: 'Para aprovar',
       body: ['O que os agentes de IA fizeram e espera o seu ok: correções, PRs, textos. Nada sobe sem você aprovar.'],

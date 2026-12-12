@@ -12,6 +12,8 @@ import { readReviewAnswer } from '@shared/domain/review/pr-review';
 import { WRITE_TOOLS, createCodeTools } from './code-tools';
 import { BRIEFING_SCHEMA, CARD_CHANGE_SCHEMA, CONVERSATION_SCHEMA, EXPLAIN_SCHEMA, FAILURE_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, PULL_REQUEST_TEXT_SCHEMA, RELEASE_NOTES_SCHEMA, briefingPrompt, cardChangePrompt, conversationPrompt, explainPrompt, failurePrompt, organizePrompt, prevalidationPrompt, pullRequestTextPrompt, releaseNotesPrompt, assistPrompt, assistSchema } from './prompts';
 import { readGuard } from './read-guard';
+import { clipResult, externalToolsNote } from './external-tools';
+import type { ExternalTool } from './external-tools';
 import type { AiModelInfo, ModelStrength } from '@shared/domain/model';
 import { readModelSpec } from '@shared/domain/ai/agent-models';
 
@@ -359,6 +361,8 @@ export interface CopilotOptions {
   makeClient?: ClientMaker;
   /** Fica sabendo o que aconteceu, para o diagnóstico. Nunca um token, um endereço com código ou o que a IA leu. */
   note?: (what: string, detail?: Record<string, unknown>) => void;
+  /** As ferramentas de fora do código (as de leitura do Datadog), para os agentes que investigam um erro. */
+  externalTools?: () => Promise<ExternalTool[]>;
 }
 
 export interface CopilotService extends AiService {
@@ -598,11 +602,14 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
       read: (text: string) => T | null;
       what: string;
       writable?: boolean;
+      /** Pode consultar o Datadog (os agentes que investigam um erro). */
+      external?: boolean;
     },
     progress: (text: string) => void,
     signal: AbortSignal,
   ): Promise<{ answer: T; credits: number; model: string }> {
     const { input } = job;
+    const external = job.external && options.externalTools ? await options.externalTools().catch(() => [] as ExternalTool[]) : [];
     const names = input.repositories.map((repository) => repository.name);
     if (signal.aborted) throw stopped();
     // As pastas como de fato estão no disco; uma que sumiu quer dizer que não há código para ler.
@@ -628,12 +635,11 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
           return decision;
         },
       });
+      const definitions: Array<Record<string, unknown>> = [];
       if (writer) {
-        const tools = options['tools'] as { availableTools: string[] };
-        options['tools'] = {
-          availableTools: [...tools.availableTools, ...WRITE_TOOLS.map((tool) => `custom:${tool.name}`)],
-          // As de escrita são do app: o próprio app confere cada caminho antes de mudar algo.
-          definitions: WRITE_TOOLS.map((tool) => ({
+        // As de escrita são do app: o próprio app confere cada caminho antes de mudar algo.
+        definitions.push(
+          ...WRITE_TOOLS.map((tool) => ({
             name: tool.name,
             description: tool.description,
             parameters: tool.input_schema,
@@ -645,7 +651,26 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
               return ran.text;
             },
           })),
-        };
+        );
+      }
+      // As do Datadog só leem; o app as chama pelo MCP dele, e a sessão nunca fala com o MCP sozinha.
+      definitions.push(
+        ...external.map((tool) => ({
+          name: tool.name,
+          description: tool.description,
+          parameters: tool.input_schema,
+          skipPermission: true,
+          defer: 'never',
+          handler: async (args: unknown) => {
+            progress('Consultando o Datadog…');
+            const ran = await tool.run(args, signal);
+            return clipResult(ran.isError ? `Erro: ${ran.text}` : ran.text);
+          },
+        })),
+      );
+      if (definitions.length > 0) {
+        const tools = options['tools'] as { availableTools: string[] };
+        options['tools'] = { availableTools: [...tools.availableTools, ...definitions.map((tool) => `custom:${String(tool['name'])}`)], definitions };
       }
       session = await client.createSession(options);
     } catch (error) {
@@ -653,7 +678,8 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
     }
 
     let credits = 0;
-    const allowedTools = job.writable ? [...READ_TOOLS, ...WRITE_TOOLS.map((tool) => tool.name)] : READ_TOOLS;
+    const allowedTools = [...READ_TOOLS, ...(job.writable ? WRITE_TOOLS.map((tool) => tool.name) : []), ...external.map((tool) => tool.name)];
+    const appTools = allowedTools.slice(READ_TOOLS.length);
     let used = shownModel(input.model);
     let outOfBounds = false;
     let overLimit = false;
@@ -670,7 +696,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
           void session.abort().catch(() => undefined);
           return;
         }
-        if (!allowedTools.slice(READ_TOOLS.length).includes(event.data.toolName)) progress(readingNow(event.data.arguments, roots, names));
+        if (!appTools.includes(event.data.toolName)) progress(readingNow(event.data.arguments, roots, names));
       }),
       session.on('session_limits_exhausted.requested', (event) => {
         // O teto é da pessoa: nunca é aumentado daqui.
@@ -686,7 +712,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
         throw stopped();
       }
       const answer = await session.sendAndWait(
-        { prompt: job.prompt, responseSchema: job.schema as Record<string, unknown> },
+        { prompt: job.prompt + externalToolsNote(external), responseSchema: job.schema as Record<string, unknown> },
         job.writable ? FIX_TIMEOUT_MS : PREVALIDATION_TIMEOUT_MS,
       );
       if (signal.aborted) throw stopped();
@@ -828,7 +854,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
 
     async prevalidate(input: PrevalidationInput, progress, signal) {
       const ran = await codeSession(
-        { input, prompt: prevalidationPrompt(input), schema: PREVALIDATION_SCHEMA, read: (text) => readPrevalidationAnswer(text, input), what: 'pre-validated a task' },
+        { input, prompt: prevalidationPrompt(input), schema: PREVALIDATION_SCHEMA, read: (text) => readPrevalidationAnswer(text, input), what: 'pre-validated a task', external: true },
         progress,
         signal,
       );
@@ -838,7 +864,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
     async reproduce(input, progress, signal) {
       const names = input.repositories.map((repository) => repository.name);
       const ran = await codeSession(
-        { input, prompt: reproducePrompt(input), schema: REPRODUCE_SCHEMA, read: (text) => readReproduceAnswer(text, names), what: 'reproduced a task' },
+        { input, prompt: reproducePrompt(input), schema: REPRODUCE_SCHEMA, read: (text) => readReproduceAnswer(text, names), what: 'reproduced a task', external: true },
         progress,
         signal,
       );
@@ -872,7 +898,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
 
     async fix(input, progress, signal) {
       const ran = await codeSession(
-        { input, prompt: fixPrompt(input), schema: fixSchemaFor(input), read: (text) => readFixAnswer(text), what: 'fixed a task', writable: true },
+        { input, prompt: fixPrompt(input), schema: fixSchemaFor(input), read: (text) => readFixAnswer(text), what: 'fixed a task', writable: true, external: true },
         progress,
         signal,
       );

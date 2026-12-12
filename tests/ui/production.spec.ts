@@ -5,14 +5,15 @@ test.describe('Erro em produção, estimativa e bibliotecas', () => {
     await page.goto('/#sala');
     const panel = page.getByRole('region', { name: 'Erros em produção' });
     await expect(panel).toBeVisible();
-    await expect(panel.getByText('1 erro em produção esperando você')).toBeVisible();
+    // Um alarme do CloudWatch e um monitor do Datadog esperando a pessoa.
+    await expect(panel.getByText('2 erros em produção esperando você')).toBeVisible();
     await expect(panel.getByText(/Provável causa: release\/2026-12-11-2200/)).toBeVisible();
 
     await panel.getByRole('button', { name: 'Ver os erros' }).first().click();
     await expect(panel.getByText(/NullReferenceException/).first()).toBeVisible();
 
-    await panel.getByRole('button', { name: /Criar o card de bug de/ }).click();
-    await expect(panel.getByText('1 erro em produção esperando você')).toHaveCount(0);
+    await panel.getByRole('button', { name: 'Criar o card de bug de "prod-portal-api-5xx" e chamar o agente de bug' }).click();
+    await expect(panel.getByText('1 erro em produção esperando você')).toBeVisible();
     await expect(panel.getByRole('link', { name: 'Ver a tarefa' })).toBeVisible();
     await panel.getByRole('link', { name: 'Ver a tarefa' }).click();
     await expect(page.getByRole('heading', { level: 1, name: /Erro em produção:/ })).toBeVisible();

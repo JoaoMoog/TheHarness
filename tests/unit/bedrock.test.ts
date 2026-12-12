@@ -302,3 +302,44 @@ describe('Bedrock: os modelos de cada agente', () => {
     expect(answer.credits).toBeCloseTo(creditsOf('anthropic.claude-haiku-5-5', { input_tokens: 1000, output_tokens: 100 }));
   });
 });
+
+describe('o Datadog nos agentes do Bedrock', () => {
+  it('a pré-validação recebe as ferramentas de leitura do Datadog e o app as chama', async () => {
+    const { root } = await repository();
+    const asked: Array<Record<string, unknown>> = [];
+    const replies: MessageLike[] = [
+      { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'd1', name: 'search_datadog_logs', input: { query: 'status:error' } }], usage: { input_tokens: 1000, output_tokens: 20 } },
+      text(ANSWER),
+    ];
+    const calls: unknown[] = [];
+    const service = createBedrockService({
+      settings: () => SETTINGS,
+      makeClient: () => ({
+        async create(body) {
+          asked.push(JSON.parse(JSON.stringify(body)) as Record<string, unknown>);
+          return replies.shift()!;
+        },
+      }),
+      externalTools: async () => [
+        {
+          name: 'search_datadog_logs',
+          description: 'Searches logs',
+          input_schema: { type: 'object', properties: { query: { type: 'string' } } },
+          source: 'datadog',
+          run: async (args) => {
+            calls.push(args);
+            return { text: 'ERROR NullReference em Juros.cs:58', isError: false };
+          },
+        },
+      ],
+    });
+    const progress: string[] = [];
+    await service.prevalidate(prevalidationInput(root), (said) => progress.push(said), new AbortController().signal);
+    expect((asked[0]?.['tools'] as Array<{ name: string }>).map((tool) => tool.name)).toEqual(['view', 'grep', 'glob', 'search_datadog_logs']);
+    expect(String((asked[0]?.['messages'] as Array<{ content: string }>)[0]?.content)).toContain('Datadog de produção');
+    expect(calls).toEqual([{ query: 'status:error' }]);
+    expect(progress).toEqual(['Consultando o Datadog…']);
+    const results = (asked[1]?.['messages'] as Array<{ content: unknown }>).at(-1)?.content as Array<{ content: string }>;
+    expect(results[0]?.content).toBe('ERROR NullReference em Juros.cs:58');
+  });
+});

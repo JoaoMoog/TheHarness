@@ -17,6 +17,7 @@ export type HelpTopicId =
   | 'timeline'
   | 'feed'
   | 'health'
+  | 'services'
   | 'approvals'
   | 'forecasts'
   // As telas.
@@ -76,6 +77,7 @@ export const TOPIC_TERMS: Readonly<Record<HelpTopicId, readonly GlossaryTermId[]
   timeline: ['subida', 'pipeline', 'pedido'],
   feed: ['pipeline', 'divergencia', 'pedido'],
   health: ['homologacao', 'divergencia', 'subida'],
+  services: ['card', 'agente'],
   approvals: ['agente', 'automatico'],
   forecasts: ['card'],
   overview: ['card', 'pedido', 'onde-parei'],

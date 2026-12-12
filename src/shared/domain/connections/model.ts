@@ -2,9 +2,9 @@
 
 /* ---------------------------------------------------------------- conexões */
 
-export type ConnectionId = 'copilot' | 'bedrock' | 'azure' | 'calendar' | 'folders' | 'teams';
+export type ConnectionId = 'copilot' | 'bedrock' | 'azure' | 'calendar' | 'folders' | 'teams' | 'datadog';
 /** As conexões que a pessoa conecta com um botão. */
-export type ConnectableId = 'azure' | 'copilot' | 'bedrock' | 'calendar' | 'teams';
+export type ConnectableId = 'azure' | 'copilot' | 'bedrock' | 'calendar' | 'teams' | 'datadog';
 /** Por que um clone não deu certo, em palavras que a tela sabe dizer. */
 export type CloneProblem = 'git-missing' | 'auth' | 'offline' | 'exists' | 'unexpected';
 /** Quem pode ser a IA do app: o GitHub Copilot ou o Claude no AWS Bedrock. */
@@ -16,7 +16,7 @@ export type AiProviderId = 'copilot' | 'bedrock';
 export type ConnectionStatus = 'connected' | 'connecting' | 'attention' | 'disconnected' | 'manual' | 'unavailable';
 
 /** Como o app entrou. */
-export type ConnectionMethod = 'microsoft' | 'az' | 'pat' | 'gh' | 'device' | 'token' | 'github' | 'entra' | 'm365' | 'm365-code' | 'aws-profile' | 'aws-keys' | 'aws-api-key' | 'aws-console';
+export type ConnectionMethod = 'microsoft' | 'az' | 'pat' | 'gh' | 'device' | 'token' | 'github' | 'entra' | 'm365' | 'm365-code' | 'aws-profile' | 'aws-keys' | 'aws-api-key' | 'aws-console' | 'datadog-token' | 'datadog-keys';
 
 /** Em que ponto está o "Conectar", quando a pessoa tem algo para ver ou fazer. */
 export type ConnectionStep =
@@ -76,6 +76,12 @@ export type ConnectionProblemKind =
   | 'bedrock-no-access'
   /** AWS: a região ou o modelo escolhido não existe no Bedrock. */
   | 'bedrock-model'
+  /** Datadog: nenhum token guardado, ou o Datadog recusou o que foi guardado (401/403). */
+  | 'datadog-credentials'
+  /** Datadog: entrou, mas o MCP não está liberado (a organização não ligou o acesso, ou falta a permissão mcp_read). */
+  | 'datadog-no-mcp'
+  /** Datadog: o site escolhido não é o da conta (o Datadog não achou nada lá). */
+  | 'datadog-site'
   | 'unexpected';
 
 export interface Connection {

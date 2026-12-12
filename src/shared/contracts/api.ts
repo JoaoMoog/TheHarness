@@ -116,6 +116,8 @@ export interface ConnectInput {
   model?: string;
   /** AWS Bedrock: "browser" entra pelo login da AWS no navegador (o app faz o aws login); "profile" usa o perfil ou a chave. */
   awsLogin?: 'browser' | 'profile';
+  /** Datadog: o site da conta (datadoghq.com, datadoghq.eu…), escolhido no card. O token vai à parte, cifrado. */
+  datadogSite?: string;
 }
 
 /** Como a pessoa resolve uma nota que espera por ela. */
@@ -577,6 +579,11 @@ export interface MaestroApi {
   createCard(taskId: string): Promise<void>;
   /** "Ligar a um card": uma tarefa feita antes de o card existir passa a seguir esse card. */
   linkCard(taskId: string, cardId: number): Promise<void>;
+
+  /* Datadog. */
+
+  /** Lê agora os serviços no Datadog (monitores e erros nos logs), em vez de esperar a próxima leitura. Só lê. */
+  refreshDatadog(): Promise<void>;
 
   /* Erro em produção vira card. */
 
