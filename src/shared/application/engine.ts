@@ -48,6 +48,7 @@ import { cardActions } from './tasks/cards';
 import { reviewRequestActions } from './review/review-requests';
 import { explainActions } from './review/explain';
 import { planningActions } from './parallel/planning';
+import { qualityActions } from './quality/quality';
 import { peopleActions } from './people/people';
 import { learningActions } from './learning/learning';
 import { newsActions } from './tasks/news';
@@ -414,7 +415,10 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   // Parado e prazos: quem a tarefa espera (e o card de outro time, vigiado), e o modo foco.
   const followUp = followUpActions({ read: () => snapshot, write: update, context, services });
   const start = startActions({ read: () => snapshot, write: update, context, services });
-  const codeReview = codeReviewActions({ read: () => snapshot, write: update, context, services });
+  // Qualidade antes da homologação: critérios em testes, quem é afetado, o tamanho do PR e a lista de pronto.
+  const quality = qualityActions({ read: () => snapshot, write: update, context, services });
+  // Depois da revisão antes do PR, a mudança é conferida (tamanho e quem é afetado): só Git e Cérebro.
+  const codeReview = codeReviewActions({ read: () => snapshot, write: update, context, services, reviewed: (taskId) => void quality.checkChange(taskId).catch(() => undefined) });
   // O Cérebro se monta sozinho a partir dos projetos escolhidos: lidos quando o app abre, quando mudam e de tempos em tempos.
   const study = studyActions({ read: () => snapshot, write: update, context, services, now });
   const firstStudy = services.repos?.studyFacts ? setTimeout(() => void study.tick(), FIRST_STUDY_MS) : undefined;
@@ -592,7 +596,12 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     async moveTask(taskId, stage) {
       update(change.moveTask(snapshot, taskId, stage, context()));
     },
-    startTask: start.startTask,
+    async startTask(input) {
+      const started = await start.startTask(input);
+      // Com CRITERIOS_VIRAM_TESTES=ao-comecar, os critérios de aceite viram testes assim que a tarefa começa.
+      quality.taskStarted(input.taskId);
+      return started;
+    },
     openTaskInEditor: start.openTaskInEditor,
     async saveStoppedNote(taskId, note) {
       update(change.saveStoppedNote(snapshot, taskId, note, context()));
@@ -611,6 +620,13 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     concludeTask: board.concludeTask,
     undoCardMove: board.undoCardMove,
     requestReview: codeReview.requestReview,
+    writeAcceptanceTests: quality.writeAcceptanceTests,
+    stopAcceptanceTests: quality.stopAcceptanceTests,
+    placeAcceptanceTests: quality.placeAcceptanceTests,
+    checkChange: quality.checkChange,
+    markImpactChecked: quality.markImpactChecked,
+    tickDoneItem: quality.tickDoneItem,
+    suggestSplit: quality.suggestSplit,
     rollbackRelease: release.rollbackRelease,
     completeCard: cardWriting.completeCard,
     askCardAuthor: cardWriting.askCardAuthor,
@@ -793,6 +809,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       reviewRequests.dispose();
       explanations.dispose();
       news.dispose();
+      quality.dispose();
       clearInterval(promotionTimer);
       clearTimeout(firstPromotionCheck);
       clearTimeout(firstModels);

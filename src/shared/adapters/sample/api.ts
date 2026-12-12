@@ -22,6 +22,7 @@ import { boardActions } from '../../application/tasks/board';
 import { cardWritingActions } from '../../application/tasks/card-writing';
 import { myDayActions } from '../../application/tasks/my-day';
 import { planningActions } from '../../application/parallel/planning';
+import { qualityActions } from '../../application/quality/quality';
 import { peopleActions } from '../../application/people/people';
 import { learningActions } from '../../application/learning/learning';
 import { localAiActions, localAiRound } from '../../application/ai/local-ai';
@@ -288,7 +289,10 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const risk = riskActions({ read: () => snapshot, services });
   const contents = releaseContentsActions({ read: () => snapshot, services, now: () => context().now });
   const start = startActions({ read: () => snapshot, write: (next) => update(next), context, services });
-  const codeReview = codeReviewActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  // Qualidade antes da homologação: critérios em testes, quem é afetado, o tamanho do PR e a lista de pronto.
+  const quality = qualityActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  // Depois da revisão antes do PR, a mudança é conferida (tamanho e quem é afetado): só Git e Cérebro.
+  const codeReview = codeReviewActions({ read: () => snapshot, write: (next) => update(next), context, services, reviewed: (taskId) => void quality.checkChange(taskId).catch(() => undefined) });
   const release = releaseActions({ read: () => snapshot, write: (next) => update(next), context, services, refreshRun });
   // Os agentes automáticos: os botões deles ("Usar a resolução da IA", "Responder no card") rodam o código do app.
   const inbox = inboxActions({ read: () => snapshot, write: (next) => update(next), context, services, undoTask: (taskId) => automatic.undoTask(taskId), sendToCards });
@@ -548,7 +552,12 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
       update(change.moveTask(snapshot, taskId, stage, context()));
     },
 
-    startTask: start.startTask,
+    async startTask(input) {
+      const started = await start.startTask(input);
+      // Com CRITERIOS_VIRAM_TESTES=ao-comecar, os critérios de aceite viram testes assim que a tarefa começa.
+      quality.taskStarted(input.taskId);
+      return started;
+    },
     openTaskInEditor: start.openTaskInEditor,
 
     async saveStoppedNote(taskId, note) {
@@ -601,6 +610,13 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     keepPrEnvironment: prEnv.keepPrEnvironment,
 
     requestReview: codeReview.requestReview,
+    writeAcceptanceTests: quality.writeAcceptanceTests,
+    stopAcceptanceTests: quality.stopAcceptanceTests,
+    placeAcceptanceTests: quality.placeAcceptanceTests,
+    checkChange: quality.checkChange,
+    markImpactChecked: quality.markImpactChecked,
+    tickDoneItem: quality.tickDoneItem,
+    suggestSplit: quality.suggestSplit,
 
     async promote({ taskId, environment, scheduledFor, noticeOverride }: PromoteInput) {
       const where = { dev: 'Desenvolvimento', hml: 'Homologação', prod: 'Produção' }[environment];

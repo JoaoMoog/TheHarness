@@ -11,7 +11,7 @@ import { checkVariable, variableDef, variableValue } from '../connections/variab
  * vira pergunta: os botões de Conexões preenchem, e o Avançado mostra.
  */
 
-export type QuestionGroupId = 'ai' | 'spend' | 'health' | 'requests';
+export type QuestionGroupId = 'ai' | 'quality' | 'spend' | 'health' | 'requests';
 
 /** Uma resposta pronta: o valor da variável e se é o padrão. */
 export interface Answer {
@@ -25,7 +25,7 @@ export type Question =
   /** Um número, de `min` em diante, numa unidade (créditos, minutos, erros). */
   | { variable: string; kind: 'number'; unit: QuestionUnit; min: number; max: number };
 
-export type QuestionUnit = 'credits' | 'minutes' | 'errors' | 'dollars';
+export type QuestionUnit = 'credits' | 'minutes' | 'errors' | 'dollars' | 'lines' | 'points';
 
 export interface QuestionGroup {
   id: QuestionGroupId;
@@ -53,6 +53,18 @@ export const QUESTION_GROUPS: readonly QuestionGroup[] = [
   {
     id: 'ai',
     questions: [choice('IA_PROVEDOR'), choice('RESUMO_IA'), choice('BUILD_CORRECAO_IA'), choice('REVISAO_IA')],
+  },
+  {
+    id: 'quality',
+    questions: [
+      choice('CRITERIOS_VIRAM_TESTES'),
+      choice('PRONTO_ANTES_HML'),
+      number('PR_LIMITE_LINHAS', 'lines', 20_000),
+      choice('TESTES_DO_QUE_MUDOU'),
+      choice('REVISAO_PELO_RISCO'),
+      number('REVISAO_RISCO_BAIXO_ATE', 'points', 100),
+      number('REVISAO_RISCO_ALTO_DESDE', 'points', 100),
+    ],
   },
   {
     id: 'spend',

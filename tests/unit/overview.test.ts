@@ -171,7 +171,7 @@ describe('o comportamento do app de exemplo', () => {
       { repositoryId: 'approver-api', branch: 'feature/5133-filtro-centro-custo', unsentChanges: 0, changedFiles: 0 },
       { repositoryId: 'approver-web', branch: 'feature/5133-filtro-centro-custo', unsentChanges: 0, changedFiles: 0 },
     ]);
-    expect(task.history[0]?.text).toBe('Tarefa iniciada. Pasta criada com approver-api e approver-web.');
+    expect(task.history.map((entry) => entry.text)).toContain('Tarefa iniciada. Pasta criada com approver-api e approver-web.');
     expect(nextAction(task)).toEqual({ kind: 'code' });
     await expect(sample.startTask({ taskId: 'nope', repositoryIds: [], branch: 'x' })).rejects.toThrow(/Unknown task/);
   });

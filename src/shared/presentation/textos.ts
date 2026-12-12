@@ -60,6 +60,7 @@ import { learningTexts } from './textos-learning';
 import { parallelTexts } from './textos-parallel';
 import { prEnvTexts } from './textos-pr-env';
 import { appTexts, appVariableHints, appVariableLabels } from './textos-app';
+import { qualityTexts } from './textos-quality';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -134,6 +135,8 @@ export const t = {
   prEnv: prEnvTexts,
   /** O próprio app: segredo barrado, levar os ajustes, avisos de conexão e atualização (`textos-app.ts`). */
   app: appTexts,
+  /** A qualidade antes da homologação: a aba Qualidade da tarefa e as regras dela. */
+  quality: qualityTexts,
   appName: 'Maestro',
 
   common: {
@@ -2312,6 +2315,7 @@ export const t = {
     group: {
       azure: 'Azure DevOps',
       repos: 'Repositórios',
+      quality: 'Qualidade antes da homologação',
       ai: 'Inteligência artificial',
       copilot: 'GitHub Copilot',
       aws: 'AWS Bedrock',
@@ -2352,6 +2356,14 @@ export const t = {
       AWS_CUSTO_TAG: 'Custo da AWS: tag do sistema',
       AWS_CUSTO_ALERTA: 'Custo da AWS: aumento que vira aviso (%)',
       TESTES_COMANDO: 'Comando dos testes',
+      CRITERIOS_VIRAM_TESTES: 'Critérios de aceite viram testes',
+      PRONTO_ANTES_HML: 'Lista de pronto antes da homologação',
+      PR_LIMITE_LINHAS: 'PR grande a partir de (linhas)',
+      TESTES_DO_QUE_MUDOU: 'Testes do que mudou primeiro',
+      TESTES_RAPIDOS_COMANDO: 'Comando dos testes do que mudou',
+      REVISAO_PELO_RISCO: 'Revisão do tamanho do risco',
+      REVISAO_RISCO_BAIXO_ATE: 'Risco baixo: nota abaixo de',
+      REVISAO_RISCO_ALTO_DESDE: 'Risco alto: nota a partir de',
       SAUDE_LOGS: 'Saúde: grupos de logs',
       SAUDE_FILTRO_ERRO: 'Saúde: o que é erro',
       SAUDE_LIMITE_ERROS: 'Saúde: limite de erros',
@@ -2455,6 +2467,19 @@ export const t = {
       IA_LOCAL_VOZ: 'Como os de cima, para o modelo da voz: o arquivo ggml-small-q8_0.bin.',
       HTTPS_PROXY: 'Só se o proxy do Windows não bastar. Pode ter usuário e senha: fica cifrado.',
       ...appVariableHints,
+      CRITERIOS_VIRAM_TESTES:
+        '"ao-comecar" (padrão): quando a tarefa começa, a IA lê o código e transforma os critérios de aceite em cenários (dado que, quando, então) e em testes automáticos que ainda falham. "propor": só pelo botão na aba Qualidade da tarefa. "desligado": esconde.',
+      PRONTO_ANTES_HML:
+        'A lista do que é "pronto" para cada tipo de card (Ajustes › Geral › Qualidade). "bloquear" (padrão): a subida para homologação só sai com a lista completa. "avisar": mostra o que falta e deixa subir. "desligado": não mostra.',
+      PR_LIMITE_LINHAS: 'Quantas linhas um PR pode mudar antes do aviso de PR grande (arquivos de lock e gerados não contam). Padrão: 400.',
+      TESTES_DO_QUE_MUDOU:
+        '"ligado" (padrão): na revisão antes do PR, os testes ligados aos arquivos mudados rodam primeiro e respondem em minutos; a suíte inteira roda logo depois.',
+      TESTES_RAPIDOS_COMANDO:
+        'Só se o app não descobrir sozinho quais testes são do que mudou. {arquivos} vira a lista dos arquivos mudados, como em "npx vitest related --run {arquivos}".',
+      REVISAO_PELO_RISCO:
+        '"ligada" (padrão): risco baixo com testes verdes, ou só texto e configuração, pede a revisão da IA e um ok rápido; risco alto, banco ou segurança pede duas pessoas obrigatórias no PR.',
+      REVISAO_RISCO_BAIXO_ATE: 'Abaixo desta nota de risco (0 a 100), a mudança é de risco baixo. Padrão: 30.',
+      REVISAO_RISCO_ALTO_DESDE: 'Desta nota de risco para cima, a mudança pede duas pessoas. Padrão: 60.',
     } as Record<string, string>,
     auto: 'automático',
     source: { you: 'Digitado por você', connect: 'Achado pelo Conectar', default: 'Padrão' },

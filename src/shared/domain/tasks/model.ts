@@ -8,6 +8,7 @@ import type { TaskSpend } from './cost';
 import type { BugOrigin } from './bug-origin';
 import type { SecretFinding } from '../review/secret-scan';
 import type { DataAnalysis } from '../databases/analysis';
+import type { TaskQuality } from '../quality/model';
 
 /* ----------------------------------------------------------------- tarefas */
 
@@ -30,6 +31,13 @@ export interface TaskReviewTests {
   command?: string;
   reason?: 'not-checked-out' | 'no-command' | 'timeout';
   output?: string[];
+  /** Quanto a suíte inteira levou, em segundos. */
+  seconds?: number;
+  /**
+   * "Primeiro os testes do que mudou": só os testes ligados aos arquivos que a
+   * branch muda, rodados antes da suíte inteira (`domain/quality/quick-tests`).
+   */
+  quick?: { status: 'passed' | 'failed' | 'not-run'; command?: string; targets?: number; seconds?: number; output?: string[]; reason?: 'not-checked-out' | 'no-command' | 'timeout' | 'no-related' };
 }
 
 /**
@@ -45,6 +53,8 @@ export interface TaskReview {
   tests?: TaskReviewTests[];
   credits?: number;
   model?: string;
+  /** A revisão está rodando agora: os testes do que mudou, a suíte inteira ou a leitura da IA. Só na memória. */
+  running?: 'quick' | 'full' | 'ai';
 }
 
 export type PromotionStatus =
@@ -290,6 +300,8 @@ export interface Task {
   secretScan?: TaskSecretScan;
   /** "Fatiar o card grande": as partes propostas e os cards criados a partir delas (`domain/tasks/slicing`). */
   slicing?: Slicing;
+  /** A qualidade antes da homologação: critérios em testes, quem é afetado, o tamanho e a lista de pronto (`domain/quality`). */
+  quality?: TaskQuality;
 }
 
 /* ------------------------------------------ avisar quem pediu, e a wiki */

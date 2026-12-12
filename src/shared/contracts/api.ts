@@ -318,6 +318,19 @@ export interface MaestroApi {
   draftHandoff(taskIds: string[], to: string, options?: { ai?: boolean }): Promise<HandoffDraft[]>;
   /** Passa os cards para o colega: o resumo vira comentário no card, e o card passa a ser dele. A tarefa sai da sua lista. */
   handOff(input: HandoffInput): Promise<HandoffResult[]>;
+  /** "Critérios viram testes": a IA lê o código e escreve os cenários e os testes que ainda falham (sem IA, só os cenários). */
+  writeAcceptanceTests(taskId: string): Promise<void>;
+  stopAcceptanceTests(taskId: string): Promise<void>;
+  /** Cria os arquivos de teste dos critérios na branch aberta da tarefa, sem commit. Um arquivo que já existe fica. */
+  placeAcceptanceTests(taskId: string): Promise<void>;
+  /** "Conferir a mudança": mede o tamanho (e a nota de risco) e procura quem pode ser afetado. Só Git e Cérebro, nada de IA. */
+  checkChange(taskId: string): Promise<void>;
+  /** A pessoa olhou a lista de quem pode ser afetado (ou desmarcou). */
+  markImpactChecked(taskId: string, checked: boolean): Promise<void>;
+  /** Marca (ou desmarca) um item manual da lista de pronto da tarefa. */
+  tickDoneItem(taskId: string, itemId: string, done: boolean): Promise<void>;
+  /** "Como dividir?": sugere partes menores para um PR grande (a IA só vê nomes e tamanhos de arquivos). */
+  suggestSplit(taskId: string): Promise<void>;
   /** Avisar quem pediu que chegou em produção: a pessoa copiou a mensagem (`told`), ou disse que não precisa (`skipped`). */
   tellRequester(taskId: string, how: 'told' | 'skipped'): Promise<void>;
   /** O roteiro da demo da sprint: o que subiu no período, na ordem e com o que mostrar (pela IA, quando há). Fica guardado. */

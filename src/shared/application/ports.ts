@@ -27,6 +27,7 @@ import type {
 import type { PrevalidationInput, PrevalidationAnswer } from '../domain/ai/prevalidation';
 import type { ReproduceAnswer, FixAnswer } from '../domain/ai/agents';
 import type { TestPlanAnswer } from '../domain/ai/test-plan';
+import type { AcceptanceAnswer } from '../domain/quality/acceptance';
 import type { ReleaseNotesInput } from '../domain/delivery/release-notes';
 import type { DriftCommit } from '../domain/delivery/drift';
 import type { AiModelInfo, EnvironmentId } from '../domain/model';
@@ -310,7 +311,19 @@ export interface AzureService {
     org: string,
     project: string,
     repository: string,
-    input: { source: string; target: string; title: string; description: string; workItemId?: number; workItemIds?: number[]; autoComplete?: boolean; reviewers?: string[]; draft?: boolean },
+    input: {
+      source: string;
+      target: string;
+      title: string;
+      description: string;
+      workItemId?: number;
+      workItemIds?: number[];
+      autoComplete?: boolean;
+      reviewers?: string[];
+      draft?: boolean;
+      /** Quantos dos primeiros `reviewers` entram como obrigatórios (a revisão do tamanho do risco). Os outros, opcionais. */
+      requiredReviewers?: number;
+    },
   ): Promise<{ id: number; url: string }>;
   /** As conversas de um pull request, com quem escreveu cada comentário. Só leitura. */
   pullRequestThreads?(org: string, project: string, repository: string, pullRequestId: number): Promise<PullRequestConversation[]>;
@@ -427,6 +440,10 @@ export interface LocalTestRun {
   reason?: 'not-checked-out' | 'no-command' | 'timeout';
   /** O fim do que os testes escreveram. */
   output?: string[];
+  /** Quanto levou, em segundos. */
+  seconds?: number;
+  /** Para os testes do que mudou: quantos arquivos, classes ou pacotes o comando cobriu. */
+  targets?: number;
 }
 
 export interface ReposService {
@@ -489,6 +506,24 @@ export interface ReposService {
    * pessoa (`command`) ou o que o repositório usa (npm test, dotnet test...).
    */
   runTests?(input: { path: string; branch: string; command?: string; signal?: AbortSignal }): Promise<LocalTestRun>;
+  /**
+   * "Primeiro os testes do que mudou": só os testes ligados a `changed`
+   * (`domain/quality/quick-tests`), no clone da pessoa com a branch aberta.
+   * `quick` é o comando da pessoa (TESTES_RAPIDOS_COMANDO), com {arquivos}.
+   * Sem como saber quais testes são esses: não roda (`no-command`).
+   */
+  runQuickTests?(input: { path: string; branch: string; changed: string[]; quick?: string; signal?: AbortSignal }): Promise<LocalTestRun>;
+  /**
+   * Cria arquivos na branch aberta do clone da pessoa, sem commit. Só com a
+   * branch aberta; um arquivo que já existe fica como está.
+   */
+  writeFiles?(input: { path: string; branch: string; files: Array<{ path: string; content: string }>; signal?: AbortSignal }): Promise<{ written: string[]; kept: string[]; open: boolean }>;
+  /**
+   * Procura os termos no código do repositório como está neste computador
+   * (git grep, sem diferenciar maiúsculas só em rotas). Devolve, por termo, os
+   * arquivos em que ele aparece (poucos por termo). Não muda nada.
+   */
+  searchCode?(input: { path: string; terms: string[]; signal?: AbortSignal }): Promise<Array<{ term: string; path: string }>>;
   /**
    * O agente de dependências: numa branch nova a partir de `base` (como está
    * no servidor), numa pasta à parte, roda os testes antes de mudar nada; depois
@@ -676,7 +711,12 @@ export interface DataAnalysisInput extends Omit<PrevalidationInput, 'remember' |
 export interface TestPlanInput extends ReproduceInput {
   reproduction?: { explanation: string; steps: string[] };
   fix?: { summary: string; check: string[]; changedFiles: string[] };
+  /** Quem pode ser afetado pela mudança (outros sistemas, telas, integrações): o roteiro confere que eles continuam funcionando. */
+  impact?: string[];
 }
+
+/** "Critérios viram testes": a tarefa e o código (só lendo), para escrever os cenários e os testes que ainda falham. */
+export type AcceptanceInput = ReproduceInput;
 
 export interface FixInput extends Omit<PrevalidationInput, 'remember' | 'similar'> {
   prevalidation?: PriorReading;
@@ -691,6 +731,12 @@ export interface FixInput extends Omit<PrevalidationInput, 'remember' | 'similar
   reviewComments?: Array<{ key: string; repository: string; author: string; text: string; path?: string; line?: number; earlier?: string[] }>;
   /** A junção da dev na branch da tarefa parou em conflito: a IA resolve os arquivos, mantendo as duas mudanças. */
   conflicts?: { base: string; files: string[] };
+  /**
+   * Os critérios de aceite já viraram cenários e testes que ainda falham: a
+   * correção cria esses arquivos (se ainda não estão lá) e programa até eles
+   * passarem.
+   */
+  acceptanceTests?: { scenarios: string[]; files: Array<{ repository: string; path: string; content: string }> };
 }
 
 /**
@@ -757,6 +803,14 @@ export type AssistInput =
       commits: string[];
       /** O que o Cérebro sabe do sistema, uma nota por linha. */
       notes: string[];
+      model: string;
+    }
+  | {
+      /** "PR pequeno": um PR grande demais, e como dividi-lo em partes que sobem sozinhas. Só os nomes e o tamanho dos arquivos; nenhum código. */
+      kind: 'split-pr';
+      task: { title: string; summary: string; acceptance: string[] };
+      files: Array<{ repository: string; path: string; lines: number }>;
+      limit: number;
       model: string;
     }
   | {
@@ -954,6 +1008,8 @@ export interface AiService {
   reproduce?(input: ReproduceInput, progress: (text: string) => void, signal: AbortSignal): Promise<ReproduceAnswer>;
   /** "Roteiro de teste": lê a tarefa e o código, só lendo, e escreve os testes manuais para quem não é técnico. */
   writeTestPlan?(input: TestPlanInput, progress: (text: string) => void, signal: AbortSignal): Promise<TestPlanAnswer>;
+  /** "Critérios viram testes": lê a tarefa e o código, só lendo, e escreve os cenários e os testes automáticos (que ainda falham). */
+  writeAcceptanceTests?(input: AcceptanceInput, progress: (text: string) => void, signal: AbortSignal): Promise<AcceptanceAnswer>;
   /** "Pode iniciar": corrige a tarefa mudando arquivos, só dentro das pastas dadas (as branches da correção). */
   fix?(input: FixInput, progress: (text: string) => void, signal: AbortSignal): Promise<FixAnswer>;
   /** Revisa o que um pull request muda, só lendo, antes de ele juntar. */

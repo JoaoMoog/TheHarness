@@ -13,6 +13,8 @@ import { weekMinute } from '../domain/delivery/freeze';
 import type { HomologNote, HomologPost } from '../domain/delivery/homolog-group';
 import { readDayLog, readDayLogSettings } from '../domain/checkin/day-log';
 import type { DemoScript, DemoStep } from '../domain/delivery/demo-script';
+import { readDoneLists } from '../domain/quality/done';
+import type { TaskQuality } from '../domain/quality/model';
 import type {
   RequesterTold,
   WikiDraft,
@@ -743,7 +745,8 @@ function task(entry: unknown): Task[] {
       lastActivityAt: text(entry['lastActivityAt'], new Date(0).toISOString()),
       // O que só as conexões podem preencher fica guardado como foi escrito, quando está lá.
       repositories: Array.isArray(known.repositories) ? known.repositories : [],
-      review: isRecord(known.review) ? known.review : { status: 'none' },
+      // Uma revisão que estava rodando quando o app fechou não está mais.
+      review: isRecord(known.review) ? { ...known.review, running: undefined } : { status: 'none' },
       promotions: isRecord(known.promotions) ? known.promotions : { dev: NOT_STARTED, hml: NOT_STARTED, prod: NOT_STARTED },
       clientValidation: known.clientValidation ?? 'not-sent',
       clientValidationSince: optionalText(entry['clientValidationSince']),
@@ -777,8 +780,28 @@ function task(entry: unknown): Task[] {
       bugOrigins: readBugOrigins(entry['bugOrigins']),
       hotfix: taskHotfix(entry['hotfix']),
       slicing: readSlicing(entry['slicing']),
+      quality: taskQuality(entry['quality']),
     } satisfies Task),
   ];
+}
+
+/**
+ * A qualidade antes da homologação. Os testes dos critérios que ficaram
+ * "escrevendo" quando o app fechou voltam como interrompidos.
+ */
+function taskQuality(value: unknown): TaskQuality | undefined {
+  if (!isRecord(value)) return undefined;
+  const known = value as TaskQuality;
+  const acceptance = isRecord(value['acceptance']) && Array.isArray((value['acceptance'] as Record<string, unknown>)['scenarios']) ? known.acceptance : undefined;
+  const ticks = list(value['doneTicks']).filter((id): id is string => typeof id === 'string');
+  const quality = compact<TaskQuality>({
+    acceptance: acceptance ? { ...acceptance, files: Array.isArray(acceptance.files) ? acceptance.files : [], ...(acceptance.status === 'running' ? { status: 'interrupted' as const, progress: undefined } : {}) } : undefined,
+    impact: isRecord(value['impact']) && Array.isArray((value['impact'] as Record<string, unknown>)['items']) ? known.impact : undefined,
+    size: isRecord(value['size']) && typeof (value['size'] as Record<string, unknown>)['lines'] === 'number' && Array.isArray((value['size'] as Record<string, unknown>)['sensitive']) ? known.size : undefined,
+    split: isRecord(value['split']) && Array.isArray((value['split'] as Record<string, unknown>)['parts']) ? known.split : undefined,
+    doneTicks: ticks.length > 0 ? ticks : undefined,
+  });
+  return Object.keys(quality).length > 0 ? quality : undefined;
 }
 
 /** Quando quem pediu foi avisado de que a tarefa chegou em produção. */
@@ -1067,6 +1090,7 @@ export function readSettings(value: unknown): Settings {
     agents: readAutoModes(value['agents']),
     ...optionalAgentSettings(value),
     ...appSettings(value),
+    ...optionalQualitySettings(value),
   };
 }
 
@@ -1078,6 +1102,12 @@ function appSettings(value: Record<string, unknown>): Pick<Settings, 'autoUpdate
     ...(value['autoUpdate'] === false ? { autoUpdate: false } : {}),
     ...(Object.keys(tokenExpiry).length > 0 ? { tokenExpiry: tokenExpiry as Record<string, string> } : {}),
   };
+}
+
+/** A lista de pronto de cada tipo de card, só quando a pessoa mudou alguma. */
+function optionalQualitySettings(value: Record<string, unknown>): Pick<Settings, 'doneLists'> {
+  const lists = readDoneLists(value['doneLists']);
+  return lists ? { doneLists: lists } : {};
 }
 
 /** O jeito de cada agente, os fluxos e o "Fazer agora" que pergunta: só quando a pessoa mudou algo. */

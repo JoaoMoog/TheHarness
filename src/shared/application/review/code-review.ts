@@ -5,6 +5,7 @@ import { withTaskSpend } from '../../domain/tasks/cost';
 import { noteLabel, pickNotes, systemSummary } from '../../domain/brain/brain-search';
 import { reviewedStatus } from '../../domain/review/code-review';
 import { variableValue } from '../../domain/connections/variables';
+import { quickTestsOn } from '../../domain/quality/quick-tests';
 import { changeTask } from '../../domain/connections/connected-state';
 import type { ChangeContext } from '../../domain/tasks/transitions';
 import { t } from '../../presentation/textos';
@@ -33,6 +34,8 @@ export interface CodeReviewHost {
   context(): ChangeContext;
   services: Services;
   timeoutMs?: number;
+  /** A revisão terminou: a mudança pode ser conferida (tamanho e quem é afetado). */
+  reviewed?(taskId: string): void;
 }
 
 export type CodeReviewActions = Pick<MaestroApi, 'requestReview'>;
@@ -42,13 +45,18 @@ const DEFAULT_CREDITS = 50;
 
 export function codeReviewActions(host: CodeReviewHost): CodeReviewActions {
   const { read, write, services } = host;
-  const running = new Set<string>();
+  const busy = new Set<string>();
 
   const placesOf = (snapshot: Snapshot, task: Task): Array<{ repository: RepositoryDef; branch: string }> =>
     task.repositories.flatMap((entry) => {
       const repository = snapshot.repositories.find((candidate) => candidate.id === entry.repositoryId && candidate.localPath);
       return repository && entry.branch ? [{ repository, branch: entry.branch }] : [];
     });
+
+  /** A revisão em andamento, para a tela dizer em que parte está (e os testes que já responderam). */
+  function running(taskId: string, phase: NonNullable<TaskReview['running']>, tests?: TaskReviewTests[]): void {
+    write(changeTask(read(), taskId, (task) => ({ ...task, review: { ...task.review, running: phase, ...(tests ? { tests } : {}) } })));
+  }
 
   function save(taskId: string, review: TaskReview, history: string): void {
     const at = host.context().now;
@@ -74,18 +82,45 @@ export function codeReviewActions(host: CodeReviewHost): CodeReviewActions {
       const system = snapshot.systems.find((candidate) => candidate.id === task.systemId);
       const places = placesOf(snapshot, task);
       if (places.length === 0) throw new NotAvailableError('requestReview');
-      if (running.has(taskId)) return;
-      running.add(taskId);
+      if (busy.has(taskId)) return;
+      busy.add(taskId);
       const signal = AbortSignal.timeout(host.timeoutMs ?? TIMEOUT_MS);
       try {
         // Os testes primeiro, no clone da pessoa; depois a IA, numa pasta à parte.
         const command = variableValue(snapshot.variables, 'TESTES_COMANDO');
         const tests: TaskReviewTests[] = [];
+        // "Primeiro os testes do que mudou": só os ligados aos arquivos mudados, respondendo em minutos; a suíte inteira vem depois.
+        const quickOn = quickTestsOn(variableValue(snapshot.variables, 'TESTES_DO_QUE_MUDOU'));
+        const quickCommand = variableValue(snapshot.variables, 'TESTES_RAPIDOS_COMANDO');
+        const quick = new Map<string, NonNullable<TaskReviewTests['quick']>>();
+        if (quickOn && repos.runQuickTests) {
+          running(taskId, 'quick');
+          for (const { repository, branch } of places) {
+            const target = repository.environmentBranches.dev || repository.baseBranch;
+            const changed = repos.workingChanges ? (await repos.workingChanges({ path: repository.localPath, branch, base: target, signal }).catch(() => ({ files: [] as string[] }))).files : [];
+            if (changed.length === 0) continue;
+            const ran = await repos.runQuickTests({ path: repository.localPath, branch, changed, ...(quickCommand ? { quick: quickCommand } : {}), signal });
+            quick.set(repository.name, {
+              status: ran.status,
+              ...(ran.command ? { command: ran.command } : {}),
+              ...(ran.targets !== undefined ? { targets: ran.targets } : {}),
+              ...(ran.seconds !== undefined ? { seconds: ran.seconds } : {}),
+              ...(ran.output && ran.status !== 'passed' ? { output: ran.output } : {}),
+              ...(ran.reason ? { reason: ran.reason === 'no-command' ? ('no-related' as const) : ran.reason } : {}),
+            });
+          }
+          // A resposta rápida aparece já, antes da suíte inteira.
+          if (quick.size > 0) running(taskId, 'full', [...quick.entries()].map(([repository, each]) => ({ repository, status: 'not-run' as const, quick: each })));
+        }
+        if (quick.size === 0) running(taskId, 'full');
         for (const { repository, branch } of places) {
           if (!repos.runTests) break;
+          const startedAt = Date.now();
           const ran = await repos.runTests({ path: repository.localPath, branch, ...(command ? { command } : {}), signal });
-          tests.push({ repository: repository.name, ...ran });
+          const quickRun = quick.get(repository.name);
+          tests.push({ repository: repository.name, ...ran, ...(ran.seconds === undefined && ran.status !== 'not-run' ? { seconds: Math.round((Date.now() - startedAt) / 1000) } : {}), ...(quickRun ? { quick: quickRun } : {}) });
         }
+        running(taskId, 'ai', tests);
 
         let answer: ReviewAnswer | null = null;
         // O código só vai para a IA num sistema em que a pessoa deixou.
@@ -141,9 +176,14 @@ export function codeReviewActions(host: CodeReviewHost): CodeReviewActions {
           },
           status === 'approved' ? t.codeReview.history.approved : t.codeReview.history.changes,
         );
+      } catch (error) {
+        // Parou no meio: a tela deixa de dizer que está rodando.
+        write(changeTask(read(), taskId, (task) => ({ ...task, review: { ...task.review, running: undefined } })));
+        throw error;
       } finally {
-        running.delete(taskId);
+        busy.delete(taskId);
       }
+      host.reviewed?.(taskId);
     },
   };
 }

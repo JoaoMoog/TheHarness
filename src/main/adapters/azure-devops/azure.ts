@@ -962,7 +962,8 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
           // Um rascunho não pede revisão a ninguém até a pessoa publicar.
           ...(input.draft ? { isDraft: true } : {}),
           // Revisores sugeridos entram como opcionais: as regras do repositório continuam decidindo quem é obrigatório.
-          ...(input.reviewers?.length ? { reviewers: input.reviewers.map((id) => ({ id, isRequired: false })) } : {}),
+          // Com risco alto (REVISAO_PELO_RISCO), os primeiros `requiredReviewers` entram como obrigatórios.
+          ...(input.reviewers?.length ? { reviewers: input.reviewers.map((id, index) => ({ id, isRequired: index < (input.requiredReviewers ?? 0) })) } : {}),
         },
         repeat: 'change',
       });

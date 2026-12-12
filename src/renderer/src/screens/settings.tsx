@@ -20,6 +20,7 @@ import { OPEN_AT, useOpenAt } from '@/lib/restore';
 import { replayTour } from '@/lib/tour';
 import { VariablesPanel } from './variables';
 import { ReleaseRulesPanel } from './release-rules';
+import { DoneListsPanel } from '@/components/done-lists';
 import type { ThemeChoice } from '@/lib/theme';
 import { t } from '@/textos';
 
@@ -144,6 +145,7 @@ function OnThisPage(): ReactNode {
     { id: 'automatic-title', label: o.automatic },
     { id: 'questions-title', label: o.questions },
     { id: 'current-task-title', label: o.current },
+    { id: 'done-lists-title', label: t.quality.settings.title },
     ...(features.brain || snapshot.isSampleData ? [{ id: 'brain-settings-title', label: o.brain }] : []),
     ...(snapshot.localAi ? [{ id: 'local-ai-title', label: o.localAi }] : []),
     { id: 'conversation-settings-title', label: o.checkin },
@@ -609,6 +611,7 @@ function GeneralSettings(): ReactNode {
       <AutomaticPanel />
       <QuestionsPanel />
       <CurrentTaskPanel />
+      <DoneListsPanel />
       <BrainPanel />
       <LocalAiPanel />
       <ConversationPanel />

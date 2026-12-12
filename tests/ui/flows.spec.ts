@@ -324,6 +324,8 @@ test.describe('começar uma tarefa', () => {
     await expect(review).toContainText('portal-api');
     await expect(review).toContainText('dotnet test');
     await expect(review).toContainText('Passaram');
+    // Primeiro os testes do que mudou, depois a suíte inteira.
+    await expect(review).toContainText('Testes do que mudou');
   });
 
   test('fechar a janela de começar devolve o foco ao botão que a abriu', async ({ page }) => {

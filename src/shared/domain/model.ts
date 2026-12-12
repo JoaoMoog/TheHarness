@@ -19,10 +19,12 @@ export * from './connections/model';
 export * from './calendar/model';
 export * from './databases/model';
 export type { DataAnalysis, AnalysisQuery, AnalysisConfidence, DataAnalysisAnswer } from './databases/analysis';
+export * from './quality/model';
 import type { AutoModes } from './ai/autopilot';
 import type { AlertGroup } from './control/alerts';
 import type { DayLogSettings } from './checkin/model';
 import type { AgentFlow, AgentGuides, AgentModels, AiModelCatalog } from './ai/model';
+import type { DoneLists } from './quality/model';
 
 /* --------------------------------------------------------------- ambientes */
 
@@ -133,6 +135,8 @@ export interface Settings {
   dayLog?: DayLogSettings;
   /** Os grupos da caixa de avisos que a pessoa silenciou (`domain/control/alerts`): guardados, sem aviso do Windows nem número no sino. */
   mutedAlerts?: AlertGroup[];
+  /** O que é "pronto" para cada tipo de card antes da homologação (`domain/quality/done`). Ausente (ou sem um tipo): a lista de fábrica. */
+  doneLists?: Partial<DoneLists>;
   /** A última lista de modelos que cada provedor devolveu para a conta da pessoa. */
   modelCatalogs?: Partial<Record<'copilot' | 'bedrock', AiModelCatalog>>;
   /** Quantos agentes automáticos trabalham ao mesmo tempo (`domain/ai/parallel`). Ausente: 3. */

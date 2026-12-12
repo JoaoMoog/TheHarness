@@ -9,6 +9,8 @@ import type { Check } from '@shared/domain/tasks/checks';
 import { environmentReached, stageForEnvironment, stagesSkipped } from '@shared/domain/delivery/pipeline';
 import { reviewModeOf } from '@shared/domain/review/pr-review';
 import { variableValue } from '@shared/domain/connections/variables';
+import { doneGateOf, prLimitOf } from '@shared/domain/quality/rules';
+import { isBig } from '@shared/domain/quality/size';
 import {
   Button,
   CancelButton,
@@ -43,6 +45,9 @@ function checkText(check: Check): string {
       return check.passed ? c.mixedOk : c.mixedFail(check.count, check.author);
     case 'client-approved':
       return check.passed ? c.clientOk : c.clientFail;
+    case 'done-list':
+      if (check.missing.length === 0) return t.quality.promote.doneOk;
+      return check.warnOnly ? t.quality.promote.doneMissingWarn(check.missing) : t.quality.promote.doneMissing(check.missing);
   }
 }
 
@@ -136,8 +141,11 @@ function PromoteForm({
   const { api, snapshot, now, notify, features } = useApp();
   const dismiss = useDismiss();
   const reviewMode = reviewModeOf(variableValue(snapshot.variables, 'REVISAO_IA'));
-  const checks = promotionChecks(task, environment);
+  const checks = promotionChecks(task, environment, doneGateOf(snapshot, task));
   const allowed = allChecksPassed(checks);
+  const size = task.quality?.size;
+  const limit = prLimitOf(snapshot.variables);
+  const bigPr = environment === 'dev' && size && isBig(size, limit) ? size : undefined;
   const environmentName = t.environment[environment];
   const openPending = openPendingCount(snapshot, task.id);
   const at = when === 'later' ? new Date(dateTime) : now;
@@ -192,6 +200,13 @@ function PromoteForm({
         <p className="flex items-start gap-2.5 rounded-md bg-warning-soft px-4 py-3">
           <CalendarClock aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
           <span>{t.team.notice.soon(dayAndTime(soon.start, now).toLowerCase())}</span>
+        </p>
+      ) : null}
+
+      {bigPr ? (
+        <p className="flex items-start gap-2.5 rounded-md bg-warning-soft px-4 py-3">
+          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+          <span>{t.quality.promote.bigWarning(bigPr.lines, limit)}</span>
         </p>
       ) : null}
 
@@ -290,7 +305,7 @@ export function PromoteDialog({ taskId, environment }: { taskId: string; environ
   const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
   const notice = useBlockingNoticeOrNone(task, environment, when === 'later' ? new Date(dateTime) : now);
   if (!task) return null;
-  const allowed = allChecksPassed(promotionChecks(task, environment)) && !(notice && !(choice.override && choice.reason.trim()));
+  const allowed = allChecksPassed(promotionChecks(task, environment, doneGateOf(snapshot, task))) && !(notice && !(choice.override && choice.reason.trim()));
 
   return (
     <Modal

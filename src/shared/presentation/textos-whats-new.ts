@@ -18,6 +18,32 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.28.0',
+    items: [
+      {
+        title: 'Aba Qualidade na tarefa',
+        text: 'Cada tarefa ganhou a aba Qualidade: a lista do que é pronto para o tipo do card, os critérios de aceite em testes, quem pode ser afetado pela mudança e o tamanho do PR com a revisão que o risco pede.',
+      },
+      {
+        title: 'Critérios viram testes antes do código',
+        text: 'Quando a tarefa começa, a IA transforma os critérios de aceite em cenários (dado que, quando, então) e em testes automáticos que ainda falham. Um botão cria os arquivos na branch, sem passar por cima de nenhum.',
+      },
+      {
+        title: 'Pronto de verdade antes da homologação',
+        text: 'A subida para homologação confere a lista de pronto do tipo do card. Você muda a lista em Ajustes, em "O que é pronto", e escolhe se ela segura a subida ou só avisa.',
+        go: { label: 'Abrir os Ajustes', to: { screen: 'settings' } },
+      },
+      {
+        title: 'Quem é afetado, PR pequeno e revisão pelo risco',
+        text: 'O Maestro procura o que a branch muda nos outros repositórios e no Cérebro, avisa quando o PR passa de 400 linhas e sugere como dividir. Risco baixo pede só a IA e um ok rápido; risco alto pede duas pessoas.',
+      },
+      {
+        title: 'Primeiro os testes do que mudou',
+        text: 'Na revisão antes do PR, os testes ligados aos arquivos mudados rodam primeiro e respondem em minutos. A suíte inteira vem logo depois.',
+      },
+    ],
+  },
+  {
     version: '0.27.0',
     items: [
       {

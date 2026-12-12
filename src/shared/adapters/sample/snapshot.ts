@@ -1270,6 +1270,8 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
         COPILOT_LIMITE_CREDITOS: { value: '40', source: 'you' },
         // O orçamento da IA no mês, para o painel de Custos.
         IA_ORCAMENTO_MES: { value: '60', source: 'you' },
+        // A lista de pronto avisa no exemplo, para a demonstração subir para homologação sem marcar tudo antes.
+        PRONTO_ANTES_HML: { value: 'avisar', source: 'you' },
         // O app que a TI da empresa registrou para o calendário, como a pessoa o colou.
         M365_CLIENT_ID: { value: '7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f', source: 'you' },
       },

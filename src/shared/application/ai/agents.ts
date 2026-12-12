@@ -1,6 +1,8 @@
 import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { FixBranch, FixProblem, FixReview, FixWork, PrevalidationProblem, RepositoryDef, Reproduction, SystemDef, Task, TestPlan } from '../../domain/model';
 import { testPlanFileName } from '../../domain/ai/test-plan';
+import { impactLines } from '../../domain/quality/impact';
+import { acceptanceLines } from '../../domain/quality/acceptance';
 import { escapeHtml, projectOfCard } from '../../domain/tasks/cards';
 import { testPlanXlsx } from '../../presentation/test-plan-sheet';
 import { aiTarget, modelFor } from '../../domain/ai/ai-provider';
@@ -82,6 +84,13 @@ const DEFAULT_CREDITS = 50;
 const FIX_CREDITS_FACTOR = 3;
 /** A revisão do pull request da correção: o mesmo tempo da revisão de uma subida. */
 const REVIEW_TIMEOUT_MS = 15 * 60_000;
+
+/** Os testes dos critérios de aceite da tarefa, para o agente que programa: só quando foram escritos. */
+function acceptanceFor(task: Task): { acceptanceTests?: { scenarios: string[]; files: Array<{ repository: string; path: string; content: string }> } } {
+  const acceptance = task.quality?.acceptance;
+  if (acceptance?.status !== 'done' || (acceptance.scenarios.length === 0 && acceptance.files.length === 0)) return {};
+  return { acceptanceTests: { scenarios: acceptanceLines(task), files: acceptance.files } };
+}
 
 export function agentActions(host: AgentsHost): AgentActions {
   const { read, write, services } = host;
@@ -364,6 +373,8 @@ export function agentActions(host: AgentsHost): AgentActions {
           repositories: prepared.map((each) => ({ name: each.repository.name, path: each.worktree, branch })),
           ...(reproduction ? { reproduction } : {}),
           ...(buildFailure ? { buildFailure } : {}),
+          // Os critérios já em teste (aba Qualidade): o agente cria os arquivos e programa até passarem.
+          ...acceptanceFor(task),
           maxCredits: creditsOf(snapshot) * FIX_CREDITS_FACTOR,
         },
         progress,
@@ -548,6 +559,8 @@ export function agentActions(host: AgentsHost): AgentActions {
         repositories: repositories.map((repository) => ({ name: repository.name, path: repository.localPath, branch: repository.localBranch })),
         ...(reproduction ? { reproduction } : {}),
         ...(fix ? { fix } : {}),
+        // Quem pode ser afetado (aba Qualidade): o roteiro confere que continuam funcionando.
+        ...(task.quality?.impact?.items.length ? { impact: impactLines(task.quality.impact.items, snapshot.systems, 12) } : {}),
         maxCredits: creditsOf(snapshot),
       },
       progress,

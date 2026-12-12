@@ -1,7 +1,7 @@
 import { GuessedDue, WaitingPanel } from '@/components/follow-ups';
 import { BugOriginPanel, TaskJourneyPanel } from '@/components/learning';
 import { SecretScanPanel } from '@/components/secret-scan';
-import { Check, Database, ExternalLink, FileText, FolderOpen, GitBranch, MessageSquareText, PencilLine, Sparkles, Undo2 } from 'lucide-react';
+import { Check, Database, ExternalLink, FileText, Loader2, FolderOpen, GitBranch, MessageSquareText, PencilLine, Sparkles, Undo2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 import { ENVIRONMENT_ORDER } from '@shared/domain/model';
@@ -55,6 +55,7 @@ import { CardChangePanel, CardChangedPill } from '@/components/card-change';
 import { DeliveredPanels } from '@/components/people';
 import { HotfixPanel } from '@/components/hotfix-panel';
 import { HomologGroupPanel } from '@/components/homolog-group';
+import { TaskQualityPanels, useDoneMissing } from '@/components/task-quality';
 import { t } from '@/textos';
 import { ScreenTabPanel, ScreenTabs, TabDot } from '@/components/screen-tabs';
 import { useRemembered } from '@/lib/remembered';
@@ -756,6 +757,12 @@ function Review({ task }: { task: Task }): ReactNode {
   return (
     <Panel aria-label={t.route.step.review}>
       <PanelHeader title={t.route.step.review} action={<Pill tone={REVIEW_TONE[review.status]}>{t.review[review.status]}</Pill>} />
+      {review.running ? (
+        <p aria-live="polite" className="mx-5 mb-3 flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm">
+          <Loader2 aria-hidden className="size-4 shrink-0 animate-spin text-primary" />
+          {review.running === 'quick' ? t.quality.quick.runningQuick : review.running === 'full' ? t.quality.quick.runningFull : t.quality.quick.runningAi}
+        </p>
+      ) : null}
       {review.summary ? (
         <div className="flex flex-col gap-3 px-5 pb-5">
           <p>{review.summary}</p>
@@ -773,6 +780,21 @@ function Review({ task }: { task: Task }): ReactNode {
                         {each.status === 'passed' ? c.passed : each.status === 'failed' ? c.failed : each.reason ? c.notRun[each.reason] : ''}
                       </span>
                     </span>
+                    {each.quick ? (
+                      <span className="ml-6 flex flex-wrap items-center gap-2 text-caption text-muted-foreground">
+                        <ToneIcon tone={each.quick.status === 'passed' ? 'ok' : each.quick.status === 'failed' ? 'danger' : 'neutral'} className="size-3.5 shrink-0" />
+                        <span className="font-medium text-foreground">{t.quality.quick.title}</span>
+                        <span>
+                          {each.quick.status === 'passed'
+                            ? t.quality.quick.passed(each.quick.seconds)
+                            : each.quick.status === 'failed'
+                              ? t.quality.quick.failed(each.quick.seconds)
+                              : t.quality.quick.notRelated}
+                        </span>
+                        {each.quick.targets ? <span>· {t.quality.quick.targets(each.quick.targets)}</span> : null}
+                        {each.seconds !== undefined ? <span>· {t.quality.quick.full} {each.status === 'passed' ? t.quality.quick.passed(each.seconds) : each.status === 'failed' ? t.quality.quick.failed(each.seconds) : ''}</span> : null}
+                      </span>
+                    ) : null}
                     {each.output && each.output.length > 0 && each.status !== 'passed' ? (
                       <details className="ml-6">
                         <summary className="cursor-pointer text-caption text-primary">{c.showOutput}</summary>
@@ -894,8 +916,8 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
   );
 }
 
-type TaskTab = 'summary' | 'agents' | 'details' | 'cost';
-const TASK_TABS: readonly TaskTab[] = ['summary', 'agents', 'details', 'cost'];
+type TaskTab = 'summary' | 'agents' | 'quality' | 'details' | 'cost';
+const TASK_TABS: readonly TaskTab[] = ['summary', 'agents', 'quality', 'details', 'cost'];
 
 /**
  * A tela da tarefa em quatro abas: Resumo (onde parei, o próximo passo e o
@@ -920,6 +942,7 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
     wasBusy.current = busy;
   }, [busy, setTab]);
   const hasAgents = features.prevalidate;
+  const doneMissing = useDoneMissing(task);
   const pipelinesRoute = features.pipelines || (features.promote && onRoute(task));
   return (
     <ScreenTabs
@@ -933,6 +956,12 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
           label: o.agents,
           badge: busy ? <TabDot /> : flow === 'waiting' ? <TabDot tone="warn" /> : undefined,
           badgeLabel: busy ? o.working : flow === 'waiting' ? o.waiting : undefined,
+        },
+        {
+          value: 'quality',
+          label: t.quality.tab,
+          badge: doneMissing > 0 ? doneMissing : undefined,
+          badgeLabel: doneMissing > 0 ? t.quality.tabMissing(doneMissing) : undefined,
         },
         { value: 'details', label: o.details, badge: openPending > 0 ? openPending : undefined, badgeLabel: o.pending(openPending) },
         { value: 'cost', label: o.cost },
@@ -974,6 +1003,9 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
         {/* "Analisar com o banco": o analista de dados consulta os bancos liberados, só lendo. */}
         {features.prevalidate ? <DataAnalysisPanel task={task} /> : null}
         {hasAgents ? null : <p className="rounded-lg border border-dashed border-border-strong px-5 py-4 text-sm text-muted-foreground">{o.noAgents}</p>}
+      </ScreenTabPanel>
+      <ScreenTabPanel value="quality">
+        <TaskQualityPanels task={task} />
       </ScreenTabPanel>
       <ScreenTabPanel value="details">
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">

@@ -23,6 +23,8 @@ import { recordDone } from '../../domain/control/done';
 import { t } from '../../presentation/textos';
 import { dayAndTime } from '../../presentation/format/dates';
 import { noticeForTask } from '../../domain/delivery/homolog-notice';
+import { prQuality } from '../../domain/quality/pr-note';
+import { doneGateOf } from '../../domain/quality/rules';
 import type { HomologNotice } from '../../domain/delivery/homolog-notice';
 import { aiOf } from '../ai/ai';
 import { allowedOf, checkSecrets, secretAlert, withSecretScan } from '../review/secret-guard';
@@ -196,14 +198,19 @@ export function promotionActions(host: PromotionHost): PromotionActions {
         // Para desenvolvimento, o primeiro pull request da tarefa: o texto escrito a partir do que muda, e quem costuma revisar ali.
         const first = environment === 'dev';
         const text = first ? await pullRequestText(task, repository, branch, target, where) : { title: `${fixTitle(task)} → ${where}`, description: t.promotionWork.prDescription(task.title, where) };
-        const reviewers = first ? ((await azure.usualReviewers?.(org, repository.azureProject, repository.name).catch(() => [])) ?? []).slice(0, SUGGESTED_REVIEWERS) : [];
+        // A qualidade no PR para dev: quem pode ser afetado, PR grande e quanta revisão o risco pede (risco alto: duas pessoas obrigatórias).
+        const quality = first ? prQuality(task, snapshot) : { plan: null, note: '' };
+        const wanted = quality.plan?.tier === 'light' ? 1 : SUGGESTED_REVIEWERS;
+        const reviewers = first ? ((await azure.usualReviewers?.(org, repository.azureProject, repository.name).catch(() => [])) ?? []).slice(0, wanted) : [];
+        const required = quality.plan?.requiredPeople ?? 0;
         const pr = await azure.createPullRequest(org, repository.azureProject, repository.name, {
           source: branch,
           target,
           title: text.title,
-          description: text.description,
+          description: quality.note ? `${text.description}\n\n${quality.note}` : text.description,
           ...(task.cardId ? { workItemId: task.cardId } : {}),
           ...(reviewers.length > 0 ? { reviewers: reviewers.map((reviewer) => reviewer.id) } : {}),
+          ...(required > 0 && reviewers.length > 0 ? { requiredReviewers: required } : {}),
           autoComplete: !reviewed,
         });
         for (const reviewer of reviewers) if (reviewer.name) suggested.add(reviewer.name);
@@ -773,7 +780,10 @@ export function promotionActions(host: PromotionHost): PromotionActions {
               setPromotion(task.id, environment, { status: 'live', problem: undefined }, t.promotionWork.history.live(where));
               // Verde em dev: com HML_AUTOMATICO=fazer, homologação começa sozinha; com "propor", a Sala oferece.
               const now = read().tasks.find((candidate) => candidate.id === task.id);
-              if (environment === 'dev' && now && readyForHomologation(now) && autoPromoteModeOf(read()) === 'fazer') {
+              // A lista de pronto (PRONTO_ANTES_HML=bloquear) segura a homologação automática até fechar: a Sala mostra o que falta.
+              const gate = now ? doneGateOf(read(), now) : undefined;
+              const doneHolds = gate?.mode === 'bloquear' && !gate.report.ready;
+              if (environment === 'dev' && now && readyForHomologation(now) && autoPromoteModeOf(read()) === 'fazer' && !doneHolds) {
                 const notice = heldBy(task.id);
                 if (notice) {
                   waitForNotice(task.id, notice);
@@ -781,6 +791,10 @@ export function promotionActions(host: PromotionHost): PromotionActions {
                   setPromotion(task.id, 'hml', {}, t.promotionWork.history.autoHomologation);
                   await promoteNow(task.id, 'hml');
                 }
+              } else if (environment === 'dev' && now && gate && doneHolds && readyForHomologation(now) && autoPromoteModeOf(read()) === 'fazer') {
+                const at = host.context().now;
+                const missing = gate.report.missing.map((item) => item.label);
+                write(changeTask(read(), task.id, (each) => ({ ...each, history: [{ at, text: t.quality.promote.autoHeld(missing) }, ...each.history] })));
               }
             }
           }

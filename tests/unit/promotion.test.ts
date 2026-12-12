@@ -136,11 +136,34 @@ describe('a subida para desenvolvimento e homologação', () => {
     expect(input.description).toContain(`- ${task.acceptance[0]}`);
   });
 
+  it('com a lista de pronto bloqueando, a homologação automática espera e diz o que falta', async () => {
+    const base = reviewOff(fixed(buildSampleSnapshot(NOW)));
+    const held = host(fakes(), {
+      ...base,
+      variables: [...base.variables.filter((v) => v.name !== 'PRONTO_ANTES_HML'), { name: 'HML_AUTOMATICO', value: 'fazer', set: true, source: 'you' }],
+    });
+    await held.actions.findPipelines();
+    await held.actions.promote({ taskId: 't-4521', environment: 'dev' });
+    await held.actions.tick();
+    await held.actions.tick();
+    await held.actions.tick();
+    expect(held.task().promotions.dev.status).toBe('live');
+    expect(held.task().promotions.hml.status).toBe('not-started');
+    expect(held.task().history[0]?.text).toMatch(/esperou a lista de pronto\. Falta: /);
+  });
+
   it('build de dev verde: com HML_AUTOMATICO=fazer, homologação começa sozinha; com "propor", a Hoje oferece', async () => {
     const services = fakes();
     const created = vi.spyOn(services.azure!, 'createPullRequest');
     const base = reviewOff(fixed(buildSampleSnapshot(NOW)));
-    const doIt = host(services, { ...base, variables: [...base.variables, { name: 'HML_AUTOMATICO', value: 'fazer', set: true, source: 'you' }] });
+    const doIt = host(services, {
+      ...base,
+      variables: [
+        ...base.variables.filter((variable) => variable.name !== 'PRONTO_ANTES_HML'),
+        { name: 'HML_AUTOMATICO', value: 'fazer', set: true, source: 'you' },
+        { name: 'PRONTO_ANTES_HML', value: 'desligado', set: true, source: 'you' },
+      ],
+    });
     await doIt.actions.findPipelines();
     await doIt.actions.promote({ taskId: 't-4521', environment: 'dev' });
     await doIt.actions.tick();

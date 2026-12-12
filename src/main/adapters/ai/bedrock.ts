@@ -10,10 +10,11 @@ import { readPrevalidationAnswer } from '@shared/domain/ai/prevalidation';
 import { CODE_TOOLS, WRITE_TOOLS, createCodeTools } from './code-tools';
 import { clipResult, emptyRoot, externalProgress, externalSystemNote, externalToolsNote } from './external-tools';
 import type { ExternalTool, ExternalToolsFactory } from './external-tools';
-import { DATA_ANALYSIS_SCHEMA, dataAnalysisPrompt, fixSchemaFor, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, STUDY_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, studyPrompt, testPlanPrompt } from './agent-prompts';
+import { ACCEPTANCE_SCHEMA, acceptancePrompt, DATA_ANALYSIS_SCHEMA, dataAnalysisPrompt, fixSchemaFor, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, STUDY_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, studyPrompt, testPlanPrompt } from './agent-prompts';
 import { readStudyAnswer } from '@shared/domain/brain/study';
 import { readTestPlanAnswer } from '@shared/domain/ai/test-plan';
 import { readDataAnalysisAnswer } from '@shared/domain/databases/analysis';
+import { readAcceptanceAnswer } from '@shared/domain/quality/acceptance';
 import { readReviewAnswer } from '@shared/domain/review/pr-review';
 import { BRIEFING_SCHEMA, CARD_CHANGE_SCHEMA, CONVERSATION_SCHEMA, EXPLAIN_SCHEMA, FAILURE_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, PULL_REQUEST_TEXT_SCHEMA, RELEASE_NOTES_SCHEMA, briefingPrompt, cardChangePrompt, conversationPrompt, explainPrompt, failurePrompt, organizePrompt, prevalidationPrompt, pullRequestTextPrompt, releaseNotesPrompt, assistPrompt, assistSchema } from './prompts';
 
@@ -551,6 +552,24 @@ export function createBedrockService(options: BedrockOptions): AiService {
             'Você só tem três ferramentas, todas de leitura: view, grep e glob. Leia o código antes de responder. Quando terminar, responda só com o JSON pedido.',
           read: (text) => readStudyAnswer(text, name),
           what: 'studied a repository',
+        },
+        progress,
+        signal,
+      );
+      return { ...ran.answer, credits: ran.credits, model: ran.model };
+    },
+
+    async writeAcceptanceTests(input, progress, signal) {
+      const names = input.repositories.map((repository) => repository.name);
+      const ran = await codeLoop(
+        {
+          input,
+          prompt: acceptancePrompt(input),
+          schema: ACCEPTANCE_SCHEMA,
+          system:
+            'Você só tem três ferramentas, todas de leitura: view, grep e glob. Leia os testes que já existem para escrever no mesmo estilo antes de responder. Quando terminar, responda só com o JSON pedido.',
+          read: (text) => readAcceptanceAnswer(text, names),
+          what: 'wrote acceptance tests',
         },
         progress,
         signal,

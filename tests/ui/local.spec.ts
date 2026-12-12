@@ -90,7 +90,7 @@ test.describe('o app sem nada conectado', () => {
     await expect(page.getByText('Caminho até produção')).toHaveCount(0);
     await expect(page.getByText('Sem card ainda')).toHaveCount(0);
     // Com a origem dela: o pedido, como foi escrito.
-    await expect(page.getByRole('tab')).toHaveText(['Resumo', 'Agentes', /^Detalhes/, 'Custo e histórico']);
+    await expect(page.getByRole('tab')).toHaveText(['Resumo', 'Agentes', /^Qualidade/, /^Detalhes/, 'Custo e histórico']);
     await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Onde parei', 'Andamento']);
     await openTab(page, 'Detalhes');
     await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Pendências', 'O que foi pedido', 'Pedido original']);

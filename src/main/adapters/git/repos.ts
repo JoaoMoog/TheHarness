@@ -18,6 +18,8 @@ import { trimDiff } from '@shared/domain/review/pr-review';
 import { countBugFixes, parseNumstat } from '@shared/domain/delivery/risk';
 import { MANIFESTS_MAX, databaseFiles, isManifest } from '@shared/domain/delivery/release-contents';
 import type { ManifestPair } from '@shared/domain/delivery/release-contents';
+import { quickTestCommand } from '@shared/domain/quality/quick-tests';
+import { safeTestPath } from '@shared/domain/quality/acceptance';
 import { codeFolders, nodeCommands, nodeRunner, pipelineFiles, readmeSummary, stacksOf, usualCommands } from '@shared/domain/brain/repo-facts';
 
 /**
@@ -851,6 +853,67 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       return { applied, leftOut, testCommand: command, pushed: true };
     },
 
+    async runQuickTests({ path, branch, changed, quick, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const head = await runGit(git, ['symbolic-ref', '--quiet', '--short', 'HEAD'], { cwd: path, signal });
+      if (head.stdout.trim() !== branch) return { status: 'not-run', reason: 'not-checked-out' };
+      const names = await readdir(path).catch(() => [] as string[]);
+      const packageJson = names.includes('package.json') ? await readFile(join(path, 'package.json'), 'utf8').catch(() => undefined) : undefined;
+      // Os arquivos do repositório só importam para achar os testes pelo nome (pytest, Maven, Gradle).
+      const tracked = packageJson === undefined ? (await runGit(git, ['ls-files'], { cwd: path, signal, timeoutMs: 60_000 })).stdout.split(/\r?\n/).filter(Boolean) : [];
+      const plan = quickTestCommand({ names, ...(packageJson !== undefined ? { packageJson } : {}), changed, tracked, platform, ...(quick ? { custom: quick } : {}) });
+      if (!plan) return { status: 'not-run', reason: 'no-command' };
+      const startedAt = Date.now();
+      const ran = await runShell(plan.command, path, signal, options.testTimeoutMs ?? 10 * 60_000);
+      const seconds = Math.round((Date.now() - startedAt) / 1000);
+      const output = ran.output.split(/\r?\n/).filter((line) => line.trim()).slice(-TEST_OUTPUT_LINES);
+      if (ran.timedOut) return { status: 'not-run', reason: 'timeout', command: plan.command, targets: plan.targets, output, seconds };
+      return { status: ran.code === 0 ? 'passed' : 'failed', command: plan.command, targets: plan.targets, output, seconds };
+    },
+
+    async writeFiles({ path, branch, files, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const head = await runGit(git, ['symbolic-ref', '--quiet', '--short', 'HEAD'], { cwd: path, signal });
+      if (head.stdout.trim() !== branch) return { written: [], kept: [], open: false };
+      const root = resolve(path);
+      const written: string[] = [];
+      const kept: string[] = [];
+      for (const file of files) {
+        const relative = safeTestPath(file.path);
+        if (!relative) continue;
+        const target = resolve(root, ...relative.split('/'));
+        // Nunca fora da pasta do repositório, e nunca por cima do que já existe.
+        if (!target.startsWith(root + sep)) continue;
+        if (await stat(target).then(() => true, () => false)) {
+          kept.push(relative);
+          continue;
+        }
+        await mkdir(join(target, '..'), { recursive: true });
+        await writeFile(target, file.content, { encoding: 'utf8', flag: 'wx' }).then(
+          () => written.push(relative),
+          () => kept.push(relative),
+        );
+      }
+      return { written, kept, open: true };
+    },
+
+    async searchCode({ path, terms, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const hits: Array<{ term: string; path: string }> = [];
+      for (const term of terms.slice(0, 20)) {
+        // Texto fixo, nos arquivos que o Git acompanha; rotas sem diferenciar maiúsculas (o servidor costuma não diferenciar).
+        const args = ['grep', '-l', '-F', '-I', ...(term.startsWith('/') || term.includes('/') ? ['-i'] : []), '-e', term, '--', '.', ':(exclude)*.lock', ':(exclude)*lock.json', ':(exclude)*.min.js'];
+        const found = await runGit(git, args, { cwd: path, signal, timeoutMs: 60_000 });
+        // 1 é "não achou": não é erro.
+        if (found.code !== 0) continue;
+        for (const file of found.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(0, 30)) hits.push({ term, path: file.replaceAll('\\', '/') });
+      }
+      return hits;
+    },
+
     async runTests({ path, branch, command, signal }) {
       const git = options.git?.() ?? null;
       if (!git) throw new FixError('git-missing');
@@ -858,10 +921,12 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       if (head.stdout.trim() !== branch) return { status: 'not-run', reason: 'not-checked-out' };
       const chosen = command?.trim() || (await testCommandIn(path, platform));
       if (!chosen) return { status: 'not-run', reason: 'no-command' };
+      const startedAt = Date.now();
       const ran = await runShell(chosen, path, signal, options.testTimeoutMs ?? 10 * 60_000);
+      const seconds = Math.round((Date.now() - startedAt) / 1000);
       const output = ran.output.split(/\r?\n/).filter((line) => line.trim()).slice(-TEST_OUTPUT_LINES);
-      if (ran.timedOut) return { status: 'not-run', reason: 'timeout', command: chosen, output };
-      return { status: ran.code === 0 ? 'passed' : 'failed', command: chosen, output };
+      if (ran.timedOut) return { status: 'not-run', reason: 'timeout', command: chosen, output, seconds };
+      return { status: ran.code === 0 ? 'passed' : 'failed', command: chosen, output, seconds };
     },
 
     async buildRelease({ path, name, prod, hml, base, tasks, signal }) {

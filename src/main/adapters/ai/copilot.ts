@@ -5,10 +5,11 @@ import { ConnectError, PrevalidationError, isAbort } from '@shared/application/p
 import type { AiService, AiSignIn, AssistInput, PrevalidationInput, StepReporter } from '@shared/application/ports';
 import { readFixAnswer, readReproduceAnswer } from '@shared/domain/ai/agents';
 import { readPrevalidationAnswer } from '@shared/domain/ai/prevalidation';
-import { DATA_ANALYSIS_SCHEMA, dataAnalysisPrompt, fixSchemaFor, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, STUDY_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, studyPrompt, testPlanPrompt } from './agent-prompts';
+import { ACCEPTANCE_SCHEMA, acceptancePrompt, DATA_ANALYSIS_SCHEMA, dataAnalysisPrompt, fixSchemaFor, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, STUDY_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, studyPrompt, testPlanPrompt } from './agent-prompts';
 import { readStudyAnswer } from '@shared/domain/brain/study';
 import { readTestPlanAnswer } from '@shared/domain/ai/test-plan';
 import { readDataAnalysisAnswer } from '@shared/domain/databases/analysis';
+import { readAcceptanceAnswer } from '@shared/domain/quality/acceptance';
 import { readReviewAnswer } from '@shared/domain/review/pr-review';
 import { WRITE_TOOLS, createCodeTools } from './code-tools';
 import { BRIEFING_SCHEMA, CARD_CHANGE_SCHEMA, CONVERSATION_SCHEMA, EXPLAIN_SCHEMA, FAILURE_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, PULL_REQUEST_TEXT_SCHEMA, RELEASE_NOTES_SCHEMA, briefingPrompt, cardChangePrompt, conversationPrompt, explainPrompt, failurePrompt, organizePrompt, prevalidationPrompt, pullRequestTextPrompt, releaseNotesPrompt, assistPrompt, assistSchema } from './prompts';
@@ -925,6 +926,16 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
           read: (text) => readStudyAnswer(text, name),
           what: 'studied a repository',
         },
+        progress,
+        signal,
+      );
+      return { ...ran.answer, credits: ran.credits, model: ran.model };
+    },
+
+    async writeAcceptanceTests(input, progress, signal) {
+      const names = input.repositories.map((repository) => repository.name);
+      const ran = await codeSession(
+        { input, prompt: acceptancePrompt(input), schema: ACCEPTANCE_SCHEMA, read: (text) => readAcceptanceAnswer(text, names), what: 'wrote acceptance tests' },
         progress,
         signal,
       );

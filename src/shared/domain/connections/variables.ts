@@ -11,7 +11,7 @@ import type { Variable } from '../model';
  */
 
 export type VariableKind = 'url' | 'org' | 'guid' | 'folder' | 'file' | 'text' | 'number' | 'secret' | 'choice' | 'region';
-export type VariableGroup = 'azure' | 'repos' | 'ai' | 'copilot' | 'aws' | 'datadog' | 'microsoft' | 'local-ai' | 'network' | 'app';
+export type VariableGroup = 'azure' | 'repos' | 'quality' | 'ai' | 'copilot' | 'aws' | 'datadog' | 'microsoft' | 'local-ai' | 'network' | 'app';
 
 export interface VariableDef {
   name: string;
@@ -115,9 +115,24 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'HTTPS_PROXY', group: 'network', kind: 'secret', secret: true },
   { name: 'ATUALIZACOES', group: 'app', kind: 'text', secret: false, fallback: 'github:JoaoMoog/TheHarness', example: 'https://bucket.s3.sa-east-1.amazonaws.com/maestro' },
   { name: 'ATUALIZACOES_TOKEN', group: 'app', kind: 'secret', secret: true },
+  // Qualidade antes da homologação (`domain/quality`).
+  // Os critérios de aceite viram cenários e testes: "ao-comecar" quando a tarefa começa, "propor" só pelo botão.
+  { name: 'CRITERIOS_VIRAM_TESTES', group: 'quality', kind: 'choice', secret: false, fallback: 'ao-comecar', options: ['ao-comecar', 'propor', 'desligado'] },
+  // A lista de "pronto" antes da homologação: "bloquear" segura a subida, "avisar" só mostra.
+  { name: 'PRONTO_ANTES_HML', group: 'quality', kind: 'choice', secret: false, fallback: 'bloquear', options: ['bloquear', 'avisar', 'desligado'] },
+  // A partir de quantas linhas um PR é grande: o Maestro avisa e a IA sugere como dividir.
+  { name: 'PR_LIMITE_LINHAS', group: 'quality', kind: 'number', secret: false, fallback: '400', min: 50 },
+  // Na revisão antes do PR, os testes ligados aos arquivos mudados rodam antes da suíte inteira.
+  { name: 'TESTES_DO_QUE_MUDOU', group: 'quality', kind: 'choice', secret: false, fallback: 'ligado', options: ['ligado', 'desligado'] },
+  // O comando dos testes do que mudou, quando o app não descobre sozinho: {arquivos} vira os arquivos mudados.
+  { name: 'TESTES_RAPIDOS_COMANDO', group: 'quality', kind: 'text', secret: false, example: 'npx vitest related --run {arquivos}' },
+  // Quanta revisão o PR pede, pelo risco: baixo fica com a IA e um ok rápido; alto pede duas pessoas.
+  { name: 'REVISAO_PELO_RISCO', group: 'quality', kind: 'choice', secret: false, fallback: 'ligada', options: ['ligada', 'desligada'] },
+  { name: 'REVISAO_RISCO_BAIXO_ATE', group: 'quality', kind: 'number', secret: false, fallback: '30', min: 1 },
+  { name: 'REVISAO_RISCO_ALTO_DESDE', group: 'quality', kind: 'number', secret: false, fallback: '60', min: 1 },
 ];
 
-export const VARIABLE_GROUPS: readonly VariableGroup[] = ['azure', 'repos', 'ai', 'copilot', 'aws', 'datadog', 'microsoft', 'local-ai', 'network', 'app'];
+export const VARIABLE_GROUPS: readonly VariableGroup[] = ['azure', 'repos', 'quality', 'ai', 'copilot', 'aws', 'datadog', 'microsoft', 'local-ai', 'network', 'app'];
 
 const BY_NAME = new Map(VARIABLES.map((variable) => [variable.name, variable]));
 

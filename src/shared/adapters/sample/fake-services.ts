@@ -90,6 +90,8 @@ export interface FakeServicesOptions {
   uncommitted?: Record<string, string[]>;
   /** O que "vai sair" de cada branch (`outgoingDiff`), por nome de branch: um diff com um segredo, para ver o envio ser barrado. */
   outgoing?: Record<string, string>;
+  /** Os arquivos que já existem no clone, por caminho do repositório (`writeFiles` não passa por cima deles). */
+  existingFiles?: Record<string, string[]>;
   /** A IA de mentira não resolve o conflito: as marcas ficam. */
   conflictsStay?: boolean;
   /** `applyCommit` de mentira responde isto (o padrão: entrou). */
@@ -952,7 +954,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       async workingChanges({ path, base, signal }) {
         await abortable(delay * 0.2, signal);
         const files = base ? ['src/Boletos/Juros.cs', ...(options.uncommitted?.[path] ?? [])] : (options.uncommitted?.[path] ?? []);
-        return { files, diff: files.length > 0 ? `--- a/${files[0]}\n+++ b/${files[0]}\n@@ -10,1 +10,1 @@\n-    var juros = 0.01;\n+    var juros = taxaDoDia();\n` : '' };
+        return { files, diff: files.length > 0 ? `--- a/${files[0]}\n+++ b/${files[0]}\n@@ -10,2 +10,2 @@\n-    public decimal CalcularJuros(Boleto boleto)\n+    public decimal CalcularJurosDoDia(Boleto boleto)\n-    var juros = 0.01;\n+    var juros = taxaDoDia();\n` : '' };
       },
       async commitAll({ path, branch, message, signal }) {
         await abortable(delay * 0.2, signal);
@@ -962,6 +964,30 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           delete options.uncommitted![path];
         }
         return { committed };
+      },
+      // Os testes do que mudou, de mentira: respondem antes, com poucos testes.
+      async runQuickTests({ path, changed, signal }) {
+        await abortable(delay * 0.3, signal);
+        const dotnet = /api$/.test(path);
+        const command = dotnet ? 'dotnet test --filter "FullyQualifiedName~Juros"' : `npx vitest related --run ${changed.join(' ')}`;
+        return { status: 'passed', command, targets: Math.max(1, changed.length), seconds: 38, output: [dotnet ? 'Passed!  - Failed: 0, Passed: 6, Skipped: 0, Total: 6' : 'Tests  9 passed (9)'] };
+      },
+      // Os arquivos dos testes dos critérios, de mentira: criados quando a branch está aberta; um que já existe fica.
+      async writeFiles({ path, files, signal }) {
+        await abortable(delay * 0.2, signal);
+        const existing = options.existingFiles?.[path] ?? [];
+        return { written: files.map((file) => file.path).filter((file) => !existing.includes(file)), kept: files.map((file) => file.path).filter((file) => existing.includes(file)), open: true };
+      },
+      // No exemplo, o portal-web chama a API dos juros e o boletos-worker lê a tabela nova.
+      async searchCode({ path, terms, signal }) {
+        await abortable(delay * 0.2, signal);
+        const hits: Array<{ term: string; path: string }> = [];
+        for (const term of terms) {
+          if (/portal-web$/.test(path) && /juros/i.test(term)) hits.push({ term, path: 'src/pages/segunda-via/SegundaVia.tsx' }, { term, path: 'src/api/boletos.ts' });
+          if (/worker$/.test(path) && /juros/i.test(term)) hits.push({ term, path: 'src/jobs/recalcula-boletos.ts' });
+          if (/portal-api$/.test(path) && /juros/i.test(term)) hits.push({ term, path: 'src/Boletos/Juros.cs' }, { term, path: 'src/Boletos/Extrato.cs' });
+        }
+        return hits;
       },
       async runTests({ path, signal }) {
         await abortable(delay * 0.8, signal);
@@ -1272,6 +1298,24 @@ export function createFakeServices(options: FakeServicesOptions): Services {
             model: input.model,
           };
         }
+        if (input.kind === 'split-pr') {
+          // A IA de mentira separa banco, regra e testes.
+          const all = input.files.map((file) => file.path);
+          const db = all.filter((file) => /\.sql$|migrat/i.test(file));
+          const tests = all.filter((file) => /test/i.test(file));
+          const code = all.filter((file) => !db.includes(file) && !tests.includes(file));
+          return {
+            answer: JSON.stringify({
+              parts: [
+                ...(db.length > 0 ? [{ title: 'A tabela nova dos juros diários', files: db, why: 'Sobe primeiro: as outras partes dependem dela e ela não muda nada sozinha.' }] : []),
+                { title: 'O cálculo dos juros com a taxa do dia', files: [...code, ...tests.filter((file) => /juros/i.test(file))], why: 'A regra e o teste dela juntos: dá para revisar em uma sentada.' },
+                ...(tests.some((file) => !/juros/i.test(file)) ? [{ title: 'Os demais testes', files: tests.filter((file) => !/juros/i.test(file)), why: 'Por último, quando a regra já estiver em dev.' }] : []),
+              ],
+            }),
+            credits: 0.3,
+            model: input.model,
+          };
+        }
         if (input.kind === 'history') {
           const facts = input.facts.slice(0, 3);
           return {
@@ -1371,6 +1415,49 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           ],
           credits: 0.5,
           model: 'auto',
+        };
+      },
+      async writeAcceptanceTests(input, progress, signal) {
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        const first = input.repositories[0]?.name ?? 'portal-api';
+        for (const place of ['/tests', '/src']) {
+          progress(`Lendo ${first}${place}…`);
+          await abortable(delay * 0.5, signal);
+        }
+        const criteria = input.task.acceptance.length > 0 ? input.task.acceptance : [input.task.title];
+        const scenarios = criteria.map((criterion) => ({
+          criterion,
+          given: 'um cliente com o PIX liberado no portal',
+          when: 'ele faz um PIX pelo portal',
+          then: criterion.replace(/\.$/, ''),
+        }));
+        const content = [
+          'using Xunit;',
+          '',
+          'namespace Boletos.Tests;',
+          '',
+          '// Testes dos critérios de aceite: ainda falham até o código ficar pronto.',
+          'public class CriteriosDeAceiteTests',
+          '{',
+          ...scenarios.flatMap((scenario, index) => [
+            '    [Fact]',
+            `    public void Criterio${index + 1}()`,
+            '    {',
+            `        // Dado que ${scenario.given}; quando ${scenario.when}; então ${scenario.then}.`,
+            '        var boleto = BoletoDeExemplo.VencidoHa(dias: 3, valor: 100.00m);',
+            '        var segundaVia = new SegundaVia(boleto).GerarHoje();',
+            '        Assert.Equal(100.30m, segundaVia.Valor);',
+            '    }',
+            '',
+          ]),
+          '}',
+        ].join('\n');
+        return {
+          framework: 'xunit',
+          scenarios,
+          files: [{ repository: first, path: 'tests/Boletos/CriteriosDeAceiteTests.cs', content: `${content}\n` }],
+          credits: 1.2,
+          model: input.model,
         };
       },
       async writeTestPlan(input, progress, signal) {
@@ -1634,6 +1721,7 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
   const fix = copilot.fix!.bind(copilot);
   const testPlan = copilot.writeTestPlan!.bind(copilot);
   const analyzeData = copilot.analyzeData!.bind(copilot);
+  const acceptance = copilot.writeAcceptanceTests!.bind(copilot);
   const reviewChanges = copilot.reviewChanges!.bind(copilot);
   const study = copilot.studyRepository!.bind(copilot);
   return {
@@ -1717,6 +1805,10 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
     async analyzeData(input, progress, signal) {
       failing();
       return analyzeData(input, progress, signal);
+    },
+    async writeAcceptanceTests(input, progress, signal) {
+      failing();
+      return acceptance(input, progress, signal);
     },
     async studyRepository(input, progress, signal) {
       failing();
