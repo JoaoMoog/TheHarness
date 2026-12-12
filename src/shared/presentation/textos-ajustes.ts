@@ -94,6 +94,7 @@ export const roomLayoutTexts = {
     tasks: 'Minhas tarefas e pedidos',
     team: 'O time agora',
     checkin: 'Check-in com o Maestro',
+    myDay: 'Meu dia',
     timeline: 'Linha do tempo das Subidas',
     feed: 'Fluxo ao vivo',
     health: 'Saúde por repositório',

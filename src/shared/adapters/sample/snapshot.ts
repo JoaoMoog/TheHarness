@@ -16,6 +16,7 @@ import type {
   RepositoryDef,
   StageRunState,
   Task,
+  WorkSpan,
 } from '../../domain/model';
 import { fileOf } from '../../domain/brain/brain-file';
 import { sampleDrift } from './drift';
@@ -306,12 +307,13 @@ const EXTRA: Partial<Record<string, (now: Date) => Partial<Task>>> = {
     aiSpend: {
       byProvider: { copilot: 69 },
       byKind: { prevalidation: { credits: 22, runs: 1 }, reproduction: { credits: 47, runs: 1 } },
+      byDay: { [day(now, -2)]: { credits: 22, runs: 1 }, [day(now, -1)]: { credits: 47, runs: 1 } },
       firstAt: moment(now, -2, 9, 15),
       lastAt: moment(now, -1, 14, 30),
     },
   }),
   't-5133': (now) => ({
-    aiSpend: { byProvider: { copilot: 31.4 }, byKind: { prevalidation: { credits: 31.4, runs: 1 } }, firstAt: minutesAgo(now, 38), lastAt: minutesAgo(now, 38) },
+    aiSpend: { byProvider: { copilot: 31.4 }, byKind: { prevalidation: { credits: 31.4, runs: 1 } }, byDay: { [day(now, 0)]: { credits: 31.4, runs: 1 } }, firstAt: minutesAgo(now, 38), lastAt: minutesAgo(now, 38) },
     prevalidation: {
       runId: 'pv-5133',
       status: 'done',
@@ -1191,8 +1193,37 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
     }),
     // Nela há 40 minutos, desde a reunião anterior.
     focus: { taskId: 't-4521', since: minutesAgo(now, 40), how: 'branch' },
+    workLog: sampleWorkLog(now),
     meetings: { readAt: minutesAgo(now, 4), items: sampleMeetings(now) },
   };
+}
+
+/**
+ * O tempo em cada tarefa nos últimos dias: quando cada uma foi a atual. Nada
+ * passa de "agora" menos os 40 minutos da tarefa atual.
+ */
+function sampleWorkLog(now: Date): WorkSpan[] {
+  const plan: Array<[number, number, number, string]> = [
+    [-4, 9, 11.5, 't-4498'],
+    [-4, 13, 17.7, 't-4498'],
+    [-3, 9.2, 12, 't-4540'],
+    [-3, 13.5, 17, 't-5120'],
+    [-2, 9, 11.5, 't-4521'],
+    [-2, 14, 17.5, 't-4467'],
+    [-1, 9.1, 12.2, 't-4521'],
+    [-1, 13.3, 15.8, 't-3260'],
+    [-1, 16, 18, 't-4540'],
+    [0, 9, 10.5, 't-4498'],
+    [0, 10.6, 12, 't-3260'],
+    [0, 13, 15, 't-4540'],
+  ];
+  const limit = now.getTime() - 41 * 60_000;
+  return plan.flatMap(([offset, from, to, taskId]) => {
+    const at = (hours: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, Math.floor(hours), Math.round((hours % 1) * 60)).getTime();
+    const start = at(from);
+    const end = Math.min(at(to), limit);
+    return end - start >= 5 * 60_000 ? [{ taskId, from: new Date(start).toISOString(), to: new Date(end).toISOString() }] : [];
+  });
 }
 
 /** Os pull requests de colegas em que você é revisor, no exemplo: um já lido pela IA, outro esperando. */

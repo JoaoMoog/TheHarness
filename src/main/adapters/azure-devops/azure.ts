@@ -706,6 +706,14 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       return cardNowAt(base(org), id, await auth());
     },
 
+    async completedWork(org, id) {
+      // Sem a lista de campos: um tipo de card sem Completed Work devolve o card sem ele, em vez de um erro.
+      const { data } = await http.json<WorkItemEntry>(`${base(org)}/_apis/wit/workitems/${id}?${API}`, { auth: await auth() });
+      const fields = data.fields ?? {};
+      const completed = fields['Microsoft.VSTS.Scheduling.CompletedWork'];
+      return { rev: data.rev, type: text(fields['System.WorkItemType']), ...(typeof completed === 'number' && Number.isFinite(completed) ? { completed } : {}) };
+    },
+
     async cardStatus(org, id) {
       const at = base(org);
       const authorization = await auth();

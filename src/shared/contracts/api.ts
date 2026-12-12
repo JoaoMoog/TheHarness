@@ -193,6 +193,41 @@ export interface ReleaseInput {
   freezeOverride?: string;
 }
 
+/** As horas de uma tarefa num dia, conferidas pela pessoa, para o campo Completed Work do card. */
+export interface HoursEntry {
+  taskId: string;
+  /** O dia local, "2026-11-25". */
+  day: string;
+  hours: number;
+}
+
+/** O que aconteceu com as horas de uma tarefa: somadas no card (com o total que ele ficou), ou recusadas, nas palavras do Azure. */
+export interface HoursResult {
+  taskId: string;
+  ok: boolean;
+  total?: number;
+  said?: string;
+}
+
+/** O resumo de uma tarefa para a passagem de bastão: escrito pela IA, ou pelas regras (sem IA, ou quando ela não respondeu). */
+export interface HandoffDraft {
+  taskId: string;
+  summary: string;
+  by: 'ai' | 'rules';
+}
+
+export interface HandoffInput {
+  /** O colega, como o Azure o reconhece: o e-mail, de preferência. */
+  to: string;
+  items: Array<{ taskId: string; summary: string }>;
+}
+
+export interface HandoffResult {
+  taskId: string;
+  ok: boolean;
+  said?: string;
+}
+
 /**
  * O único contrato entre as telas e quem quer que as alimente. O protótipo
  * responde a ele a partir da memória; o motor vai responder por IPC. As telas
@@ -260,6 +295,16 @@ export interface MaestroApi {
   completeCard(taskId: string): Promise<void>;
   /** As dúvidas da pré-validação viram um comentário no card, para quem pediu. */
   askCardAuthor(taskId: string): Promise<void>;
+  /**
+   * "Horas no card": soma as horas conferidas ao campo Completed Work do card de
+   * cada tarefa (uma vez por dia: o que já foi não vai de novo). O que o Azure
+   * recusar volta nas palavras dele, tarefa por tarefa.
+   */
+  sendHours(entries: HoursEntry[]): Promise<HoursResult[]>;
+  /** "Passagem de bastão": o resumo de cada tarefa, pela IA quando `ai` e ela pode ler o sistema; senão, pelas regras. Nada muda. */
+  draftHandoff(taskIds: string[], to: string, options?: { ai?: boolean }): Promise<HandoffDraft[]>;
+  /** Passa os cards para o colega: o resumo vira comentário no card, e o card passa a ser dele. A tarefa sai da sua lista. */
+  handOff(input: HandoffInput): Promise<HandoffResult[]>;
   /** Um comentário da pessoa no card da tarefa (no Azure); sem card, fica só no histórico da tarefa. Devolve onde ficou. */
   commentOnCard(taskId: string, text: string): Promise<'card' | 'task'>;
   /**

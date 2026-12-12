@@ -16,7 +16,7 @@ import type {
   Services,
   VoiceService,
 } from '../../application/ports';
-import { CloneError, ConnectError, FixError, VoteRefusedError } from '../../application/ports';
+import { CardRefusedError, CloneError, ConnectError, FixError, VoteRefusedError } from '../../application/ports';
 import { stemsOf } from '../../domain/brain/brain';
 import { SMALL_WORDS, plainWords } from '../../domain/tasks/naming';
 import { suggestTitle } from '../../domain/tasks/request';
@@ -68,6 +68,8 @@ export interface FakeServicesOptions {
   threads?: Record<number, PullRequestConversation[]>;
   /** Os comentários que os cards de mentira já têm, por número do card (os mais antigos primeiro). */
   cardComments?: Record<number, CardComment[]>;
+  /** O Azure recusa as horas destes cards (o tipo deles não tem Completed Work), nas palavras dele. */
+  refuseHours?: number[];
   /** O que está sem commit na branch aberta, por caminho do repositório. */
   uncommitted?: Record<string, string[]>;
   /** A IA de mentira não resolve o conflito: as marcas ficam. */
@@ -264,6 +266,8 @@ export function createFakeServices(options: FakeServicesOptions): Services {
   ];
   /** O que mudou em cada card de mentira; um card em que ninguém mexeu é novo e vazio. */
   const cards = new Map<number, CardNow>();
+  /** O Completed Work de cada card "no Azure", em horas. */
+  const worked = new Map<number, number>();
   const comments = new Map<number, CardComment[]>(Object.entries(options.cardComments ?? {}).map(([id, list]) => [Number(id), [...list]]));
   /** Os avisos de homologação "no Azure": o do exemplo, mais os marcados. */
   const notices: HomologNotice[] = sampleNotices(new Date());
@@ -414,6 +418,11 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         await abortable(delay / 3);
         return now(id);
       },
+      async completedWork(_org, id) {
+        await abortable(delay / 3);
+        const completed = worked.get(id);
+        return { rev: now(id).rev, type: TREE[id]?.type ?? 'User Story', ...(completed !== undefined ? { completed } : {}) };
+      },
       async cardStatus(_org, id) {
         await abortable(delay / 3);
         const known = TREE[id];
@@ -443,6 +452,10 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         await abortable(delay / 3);
         let card = { ...now(id), rev: now(id).rev + 1 };
         for (const change of changes) {
+          if (change.path === '/fields/Microsoft.VSTS.Scheduling.CompletedWork') {
+            if (options.refuseHours?.includes(id)) throw new CardRefusedError(`TF51535: Cannot find field Microsoft.VSTS.Scheduling.CompletedWork.`);
+            worked.set(id, Number(change.value));
+          }
           if (change.path === '/fields/System.State') {
             const state = STATES.find((known) => known.name === change.value);
             card = { ...card, state: String(change.value), category: state?.category ?? 'in-progress' };
@@ -1027,6 +1040,21 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         }
         if (input.kind === 'stopped-note') {
           return { answer: JSON.stringify({ note: `Mexi em ${input.files.length === 1 ? '1 arquivo' : `${input.files.length} arquivos`}: o cálculo dos juros já usa a taxa do dia. Falta o teste da segunda via.` }), credits: 0.2, model: input.model };
+        }
+        if (input.kind === 'handoff') {
+          const stopped = input.facts.find((fact) => fact.startsWith('Onde parei'));
+          return {
+            answer: JSON.stringify({
+              lines: [
+                `O que é: ${input.task.title.toLowerCase()}.`,
+                stopped ? stopped.replace(/^Onde parei:\s*/, 'Onde está: ') : 'Ainda não comecei a mexer no código.',
+                ...input.facts.filter((fact) => fact !== stopped).slice(0, 4),
+                `Qualquer dúvida, ${input.to.split(/[ @.]/)[0] || 'me'} pode me chamar no Teams.`,
+              ],
+            }),
+            credits: 0.3,
+            model: input.model,
+          };
         }
         return { answer: JSON.stringify({ subject: 'Usa a taxa do dia no cálculo dos juros', body: null }), credits: 0.1, model: input.model };
       },

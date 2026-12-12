@@ -17,6 +17,7 @@ import { MyTasksDialog, RoomLayoutDialog } from '@/screens/control';
 import { GlossaryDialog } from '@/components/help';
 import { WhatsNewDialog } from '@/components/whats-new';
 import { AlertsDialog } from '@/components/alerts';
+import { DailyDialog, HandoffDialog, HoursDialog, WeekDialog } from './my-day';
 
 /** Mostra a camada que estiver aberta, se houver. */
 export function Overlays(): ReactNode {
@@ -74,5 +75,13 @@ export function Overlays(): ReactNode {
       return <WhatsNewDialog all={overlay.all} />;
     case 'alerts':
       return <AlertsDialog tab={overlay.tab} />;
+    case 'daily':
+      return <DailyDialog />;
+    case 'hours':
+      return <HoursDialog />;
+    case 'week':
+      return <WeekDialog />;
+    case 'handoff':
+      return <HandoffDialog />;
   }
 }

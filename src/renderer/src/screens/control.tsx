@@ -65,6 +65,7 @@ import { FromTeams, TaskKind } from '@/components/task-kind';
 import { CardTypeBadge } from '@/components/card-tree';
 import { useApp, useStartTask, useTalk } from '@/lib/app';
 import { useRoomLayout } from '@/lib/room-layout';
+import { MyDayPanel } from '@/components/my-day';
 import { useCollapsed } from '@/lib/collapsed';
 import type { Collapsed } from '@/lib/collapsed';
 import { NoticeBanner, TeamPanel } from '@/components/team';
@@ -1620,6 +1621,7 @@ const ROOM_BLOCK_VIEW: Record<RoomBlockId, () => ReactNode> = {
   tasks: MyTasks,
   team: TeamPanel,
   checkin: CheckIn,
+  myDay: MyDayPanel,
   timeline: TimelineView,
   feed: LiveFeed,
   health: HealthGrid,

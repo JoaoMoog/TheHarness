@@ -25,6 +25,7 @@ import type {
   SystemDef,
   Task,
   Variable,
+  WorkSpan,
 } from './model';
 import type { Features } from './connections/features';
 import type { RepositoryDrift } from './delivery/drift';
@@ -87,6 +88,8 @@ export interface Snapshot {
   features: Features;
   /** A tarefa em que a pessoa está agora, quando há uma. */
   focus?: Focus;
+  /** O tempo em cada tarefa: os pedaços em que cada uma foi a atual, das últimas semanas (`domain/tasks/work-log`). */
+  workLog?: WorkSpan[];
   /** "Novidades": desde quando contam e o resumo da IA (`domain/tasks/news`). */
   briefing?: Briefing;
   /** As reuniões da pessoa, depois que o calendário do Microsoft 365 é conectado e lido. Só ficam na memória. */

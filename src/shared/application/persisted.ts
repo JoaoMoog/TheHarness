@@ -50,6 +50,9 @@ import type {
   TaskEffort,
   TaskOrigin,
   TaskStage,
+  TaskHours,
+  TaskHandoff,
+  WorkSpan,
 } from '../domain/model';
 import { AUDIT_KEEP, recoverAudit } from '../domain/delivery/audit';
 import { ALERT_GROUPS, ALERTS_KEEP } from '../domain/control/alerts';
@@ -132,6 +135,8 @@ export interface PersistedState {
   alerts?: Alert[];
   /** "O que o Maestro fez por você": o que os agentes fizeram sozinhos, e o que foi desfeito. */
   doneForYou?: DoneEntry[];
+  /** O tempo em cada tarefa: quando cada uma foi a atual, das últimas semanas. */
+  workLog?: WorkSpan[];
   /** A tarefa de que a pessoa se afastou. */
   /**
    * Chaves que uma versão mais nova do app escreveu e que esta não conhece. Elas
@@ -699,8 +704,40 @@ function task(entry: unknown): Task[] {
       autopilot: isRecord(known.autopilot) ? known.autopilot : undefined,
       prReplies: prReplies(entry['prReplies']),
       cardMessages: isRecord(known.cardMessages) && Array.isArray(known.cardMessages.items) ? known.cardMessages : undefined,
+      hours: taskHours(entry['hours']),
+      handoff: handoff(entry['handoff']),
     } satisfies Task),
   ];
+}
+
+/** Um pedaço de tempo numa tarefa que ainda existe, com as duas pontas. */
+function workSpan(value: unknown, taskIds: ReadonlySet<string>): WorkSpan[] {
+  if (!isRecord(value) || typeof value['taskId'] !== 'string' || !taskIds.has(value['taskId'])) return [];
+  const from = text(value['from']);
+  const to = text(value['to']);
+  return Number.isFinite(Date.parse(from)) && Number.isFinite(Date.parse(to)) && from < to ? [{ taskId: value['taskId'], from, to }] : [];
+}
+
+/** As horas que já foram para o card, por dia. */
+function taskHours(value: unknown): TaskHours | undefined {
+  if (!isRecord(value)) return undefined;
+  const sent = list(value['sent']).flatMap((entry) =>
+    isRecord(entry) && typeof entry['day'] === 'string' && typeof entry['hours'] === 'number' && Number.isFinite(entry['hours'])
+      ? [{ day: entry['day'], hours: entry['hours'], at: text(entry['at'], new Date(0).toISOString()) }]
+      : [],
+  );
+  const problem = value['problem'];
+  const kept = compact<TaskHours>({
+    sent,
+    problem: isRecord(problem) && typeof problem['said'] === 'string' ? { said: problem['said'], at: text(problem['at'], new Date(0).toISOString()) } : undefined,
+  });
+  return sent.length > 0 || kept.problem ? kept : undefined;
+}
+
+/** Para quem a tarefa foi passada. */
+function handoff(value: unknown): TaskHandoff | undefined {
+  if (!isRecord(value) || typeof value['to'] !== 'string' || !value['to']) return undefined;
+  return { to: value['to'], at: text(value['at'], new Date(0).toISOString()), summary: text(value['summary']) };
 }
 
 /** A resposta à revisão: uma que ficou "rodando" foi interrompida quando o app fechou, e o que já foi tratado fica. */
@@ -762,7 +799,13 @@ function aiSpend(value: unknown): TaskSpend | undefined {
     if (isRecord(line) && credits !== undefined) byKind[kind] = { credits, runs: amount(line['runs']) ?? 0 };
   }
   if (Object.keys(byProvider).length === 0) return undefined;
-  return { byProvider, byKind, firstAt: text(value['firstAt'], new Date(0).toISOString()), lastAt: text(value['lastAt'], new Date(0).toISOString()) };
+  const byDay: NonNullable<TaskSpend['byDay']> = {};
+  const days = isRecord(value['byDay']) ? value['byDay'] : {};
+  for (const [day, line] of Object.entries(days)) {
+    const credits = isRecord(line) ? amount(line['credits']) : undefined;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day) && isRecord(line) && credits !== undefined) byDay[day] = { credits, runs: amount(line['runs']) ?? 0 };
+  }
+  return { byProvider, byKind, ...(Object.keys(byDay).length > 0 ? { byDay } : {}), firstAt: text(value['firstAt'], new Date(0).toISOString()), lastAt: text(value['lastAt'], new Date(0).toISOString()) };
 }
 
 function consent(value: unknown): ReleaseConsent | undefined {
@@ -959,6 +1002,7 @@ const KNOWN_KEYS = new Set([
   'dayLog',
   'alerts',
   'doneForYou',
+  'workLog',
   // Da 0.7.0 à 0.8.0 ficava guardada uma tarefa que a pessoa pausou; não existe mais pausa: ela é lida e deixada de fora.
   'paused',
 ]);
@@ -1015,6 +1059,7 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     ...present('dayLog', readDayLog(raw['dayLog'])),
     ...present('alerts', Array.isArray(raw['alerts']) ? list(raw['alerts']).flatMap(alertEntry) : undefined),
     ...present('doneForYou', nonEmpty(list(raw['doneForYou']).flatMap(doneEntry))),
+    ...present('workLog', nonEmpty(list(raw['workLog']).flatMap((entry) => workSpan(entry, taskIds)))),
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
 }
@@ -1205,6 +1250,7 @@ export function toSnapshot(
     ...present('dayLog', state.dayLog),
     ...present('alerts', state.alerts),
     ...present('doneForYou', state.doneForYou),
+    ...present('workLog', state.workLog),
   };
 }
 
@@ -1258,5 +1304,6 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     ...present('dayLog', snapshot.dayLog),
     ...present('alerts', snapshot.alerts?.slice(0, ALERTS_KEEP)),
     ...present('doneForYou', nonEmpty((snapshot.doneForYou ?? []).slice(0, DONE_KEEP))),
+    ...present('workLog', nonEmpty(snapshot.workLog ?? [])),
   };
 }

@@ -237,6 +237,12 @@ export interface AzureService {
    * `CardRefusedError`.
    */
   changeCard(org: string, id: number, changes: CardFieldChange[], rev: number): Promise<CardNow>;
+  /**
+   * O trabalho feito no card (Microsoft.VSTS.Scheduling.CompletedWork, em horas) e
+   * a revisão dele, para somar mais horas. `completed` ausente: o campo está vazio,
+   * ou o tipo do card não tem esse campo.
+   */
+  completedWork?(org: string, id: number): Promise<{ rev: number; completed?: number; type: string }>;
   /** Os últimos comentários de um card, os mais recentes primeiro. */
   comments(org: string, project: string, id: number): Promise<CardComment[]>;
   /** Escreve um comentário num card, ou muda um que o app escreveu (`commentId`). Devolve o número dele. */
@@ -638,6 +644,16 @@ export type AssistInput =
       task: { title: string; cardId?: number };
       files: string[];
       diff: string;
+      model: string;
+    }
+  | {
+      /** "Passagem de bastão": o resumo de uma tarefa para o colega que vai continuar. Só os fatos que o app já tem; nenhum código. */
+      kind: 'handoff';
+      task: { title: string; summary: string; cardId?: number };
+      /** Para quem a tarefa vai. */
+      to: string;
+      /** O que o app sabe da tarefa, uma frase por fato (onde parou, branch, pull request, Subida, quem pediu, pendências). */
+      facts: string[];
       model: string;
     };
 

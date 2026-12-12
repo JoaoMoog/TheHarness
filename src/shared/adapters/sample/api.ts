@@ -20,6 +20,7 @@ import { releaseActions } from '../../application/delivery/release';
 import { RELEASE_ACTIVE } from '../../domain/delivery/release';
 import { boardActions } from '../../application/tasks/board';
 import { cardWritingActions } from '../../application/tasks/card-writing';
+import { myDayActions } from '../../application/tasks/my-day';
 import { localAiActions, localAiRound } from '../../application/ai/local-ai';
 import { voiceActions } from '../../application/checkin/voice';
 import { conversationActions } from '../../application/checkin/conversation';
@@ -37,6 +38,7 @@ import type { FeatureId } from '../../domain/connections/features';
 import { advanceRun, environmentReached, initialStageStates } from '../../domain/delivery/pipeline';
 import { currentTurn } from '../../domain/checkin/conversation-state';
 import { focusTask } from '../../domain/tasks/focus-state';
+import { withWorkLog } from '../../domain/tasks/work-log';
 import * as change from '../../domain/tasks/transitions';
 import type { ChangeContext, Changed } from '../../domain/tasks/transitions';
 import { PRETEND_ANSWERS, PRETEND_LOCAL_AI, createFakeServices } from './fake-services';
@@ -101,8 +103,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     const next = { ...snapshot, ...patch };
     // O histórico se escreve sozinho, como no app: cada mudança de uma subida vira um registro.
     snapshot = withAudit(before, patch.connections ? { ...next, features: featuresOf(next.connections, EVERYTHING) } : next, context());
-    // Um alerta que aparece na Sala pela primeira vez vai para a caixa de avisos, como no app.
-    snapshot = withRoomAlerts(before, snapshot, context());
+    // Um alerta que aparece na Sala pela primeira vez vai para a caixa de avisos, e o tempo em cada tarefa, como no app.
+    snapshot = withWorkLog(before, withRoomAlerts(before, snapshot, context()), context().now);
     // Aqui, o que o organizador escreve também aparece na tela Agentes.
     if (snapshot.tasks !== before.tasks) {
       const known = new Set(before.tasks.map((task) => task.id));
@@ -184,6 +186,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   });
   const sendToCards = (): void => void board.send();
   const cardWriting = cardWritingActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const myDay = myDayActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // A Subida para produção roda o mesmo código do app: o Git e o Azure é que são de mentira.
   const { refreshRun } = promotionActions({ read: () => snapshot, write: (next) => update(next), context, services, failureExplained: (runId) => void agents.fixBrokenBuild(runId) });
   // Os pull requests para revisar: "Revisar com a IA" roda o mesmo código do app, com o Git e a IA de mentira.
@@ -411,6 +414,9 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     completeCard: cardWriting.completeCard,
     askCardAuthor: cardWriting.askCardAuthor,
     commentOnCard: cardWriting.commentOnCard,
+    sendHours: myDay.sendHours,
+    draftHandoff: myDay.draftHandoff,
+    handOff: myDay.handOff,
 
     requestReview: codeReview.requestReview,
 
