@@ -1,0 +1,65 @@
+import type { ReactNode } from 'react';
+import type { ConnectableId, Connection, ConnectionId } from '@shared/domain/model';
+import { ScreenHeader } from '@/components/kit';
+import { ConnectionWatchPanel } from '@/components/connection-watch';
+import { useApp } from '@/lib/app';
+import { HelpTip } from '@/components/help';
+import { t } from '@/textos';
+import { DatabasesSection } from '@/components/databases';
+import { ConnectableCard } from './connectable';
+import { RepositoriesCard } from './repositories';
+import { TeamsCard } from './teams';
+import { DatadogCard } from './datadog';
+import { SystemCard } from './systems';
+
+const isConnectable = (connection: Connection): connection is Connection & { id: ConnectableId } =>
+  connection.id === 'azure' ||
+  connection.id === 'copilot' ||
+  connection.id === 'bedrock' ||
+  connection.id === 'calendar' ||
+  // O Teams só se conecta onde o app consegue ler as conversas; senão, é copiar e colar.
+  (connection.id === 'teams' && connection.status !== 'manual');
+
+/** A ordem em que os cartões aparecem: o que conectar primeiro vem primeiro. */
+const ORDER: readonly ConnectionId[] = ['azure', 'copilot', 'bedrock', 'calendar', 'folders', 'teams', 'datadog'];
+
+export function ConnectionsScreen(): ReactNode {
+  const { snapshot, features } = useApp();
+  const nothingYet = snapshot.connections.every((connection) => connection.status === 'unavailable' || connection.status === 'manual');
+  const connections = ORDER.flatMap((id) => snapshot.connections.find((connection) => connection.id === id) ?? []);
+  return (
+    <>
+      <ScreenHeader title={t.connections.title} help={<HelpTip topic="connections" />} intro={nothingYet ? t.local.connectionsIntro : t.connections.intro} />
+      {nothingYet ? null : <ConnectionWatchPanel />}
+      <ul className="grid gap-4 md:grid-cols-2">
+        {connections.map((connection) =>
+          connection.id === 'datadog' ? (
+            <DatadogCard key={connection.id} connection={connection as Connection & { id: ConnectableId }} />
+          ) : isConnectable(connection) ? (
+            <ConnectableCard key={connection.id} connection={connection} />
+          ) : connection.id === 'folders' ? (
+            <RepositoriesCard key={connection.id} connection={connection} />
+          ) : (
+            <TeamsCard key={connection.id} connection={connection} />
+          ),
+        )}
+      </ul>
+
+      {/* Os bancos de dados que os agentes consultam, só lendo. */}
+      <DatabasesSection />
+
+      {/* Dizer onde cada sistema fica só faz sentido quando já existe um Azure para olhar. */}
+      {features.azure && snapshot.systems.length > 0 ? (
+        <section className="flex flex-col gap-4 pt-2">
+          <div>
+            <h2 className="text-xl font-semibold">{t.connections.systems}</h2>
+            <p className="mt-1 text-muted-foreground">{t.connections.systemsIntro}</p>
+          </div>
+          {snapshot.systems.map((system) => (
+            <SystemCard key={system.id} system={system} />
+          ))}
+        </section>
+      ) : null}
+    </>
+  );
+}

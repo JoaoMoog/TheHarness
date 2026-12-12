@@ -1,0 +1,666 @@
+import { ArrowUpFromLine, ChevronDown, ChevronsDownUp, ChevronsUpDown, Code2, Compass, GitPullRequest, ListChecks, ListTree, Lock, Maximize2, MessageSquare, NotebookPen, Send, TriangleAlert } from 'lucide-react';
+import { useEffect, useId, useMemo, useState } from 'react';
+import type { FormEvent, ReactNode } from 'react';
+import type { CardAncestor, InboxItem, Task } from '@shared/domain/model';
+import { groupKeys, isUnder, pathOf, taskTree, visibleRows, workTasks } from '@shared/domain/tasks/card-tree';
+import type { TreeRow } from '@shared/domain/tasks/card-tree';
+import { ENVIRONMENT_ORDER } from '@shared/domain/model';
+import { daysToDue } from '@shared/domain/control/room';
+import { calendarDaysBetween } from '@shared/kernel/time';
+import { RELEASE_ACTIVE } from '@shared/domain/delivery/release';
+import { openPendingCount } from '@shared/domain/tasks/pending';
+import { dueInfo, timeAgo } from '@shared/presentation/format/dates';
+import { taskRoute } from '@shared/contracts/routes';
+import { ConvertButton, RecognizedNote, useCapture } from '@/components/capture';
+import { Button, Code, Modal, Panel, Pill, cx, useDismiss } from '@/components/kit';
+import { ConcludeButton, NextSuggestion, useNow } from '@/components/now';
+import { Today } from '@/components/day';
+import { FromTeams, TaskKind } from '@/components/task-kind';
+import { CardTypeBadge } from '@/components/card-tree';
+import { useApp, useStartTask } from '@/lib/app';
+import { useCollapsed } from '@/lib/collapsed';
+import type { Collapsed } from '@/lib/collapsed';
+import { GuessedDue, WaitingChip, WaitingPanel } from '@/components/follow-ups';
+import { hrefFor, navigate } from '@/lib/router';
+import { EmptyState } from '@/components/help';
+import { AgentWorking, RefreshCards, TaskAlerts, UrgentMark, useTaskAlerts } from '@/components/task-signals';
+import type { Alert } from '@/components/task-signals';
+import { CardChangedPill } from '@/components/card-change';
+import { t } from '@/textos';
+import { TASK_ROW_ATTRIBUTE } from '@/components/shortcuts';
+import { RoomHeader, c } from './shared';
+
+/* ------------------------------------------------------------- minhas tarefas */
+
+function QuickNote(): ReactNode {
+  const capture = useCapture();
+  const id = useId();
+  const formId = useId();
+  return (
+    <form id={formId} onSubmit={capture.onSubmit} className="flex flex-col gap-1">
+      <div className="flex items-center gap-2 rounded-md border border-border bg-background px-3 has-[textarea:focus-visible]:border-primary">
+        <NotebookPen aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        <label htmlFor={id} className="sr-only">
+          {c.tasks.captureLabel}
+        </label>
+        <textarea
+          id={id}
+          ref={capture.field}
+          rows={1}
+          required
+          placeholder={c.tasks.capturePlaceholder}
+          value={capture.text}
+          onChange={(event) => capture.setText(event.target.value)}
+          onKeyDown={capture.onKeyDown}
+          onPaste={capture.onPaste}
+          className="field-sizing-content max-h-[6lh] min-h-9 flex-1 resize-none bg-transparent py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none"
+        />
+        <span className="flex shrink-0 items-center">
+          <ConvertButton formId={formId} variant="ghost" />
+          <Button size="sm" variant="ghost" type="submit">
+            {c.tasks.captureSave}
+          </Button>
+        </span>
+      </div>
+      <RecognizedNote capture={capture} className="px-1" />
+    </form>
+  );
+}
+
+/** O endereço do pull request mais recente da tarefa: da subida mais adiante, ou da correção do agente. */
+function pullRequestOf(task: Task): string | undefined {
+  for (const environment of [...ENVIRONMENT_ORDER].reverse()) {
+    const url = task.promotions[environment].pullRequests?.find((each) => !each.done)?.url;
+    if (url) return url;
+  }
+  return task.fix?.branches.find((branch) => branch.pullRequest)?.pullRequest?.url;
+}
+
+function CommentBox({ task }: { task: Task }): ReactNode {
+  const { api, notify } = useApp();
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const id = useId();
+  const hasCard = task.cardId !== undefined;
+
+  async function submit(event: FormEvent): Promise<void> {
+    event.preventDefault();
+    if (!text.trim()) return;
+    setBusy(true);
+    try {
+      const where = await api.commentOnCard(task.id, text);
+      notify(where === 'card' ? c.tasks.commented : c.tasks.noted);
+      setText('');
+    } catch {
+      notify(c.tasks.commentFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="flex items-center gap-2 rounded-md border border-border bg-background px-3 has-[input:focus-visible]:border-primary">
+      <MessageSquare aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <label htmlFor={id} className="sr-only">
+        {c.tasks.commentLabel}
+      </label>
+      <input
+        id={id}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        placeholder={hasCard ? c.tasks.commentPlaceholder : c.tasks.commentNoCardPlaceholder}
+        className="h-9 min-w-0 flex-1 bg-transparent text-sm placeholder:text-muted-foreground focus-visible:outline-none"
+      />
+      <Button size="sm" type="submit" busy={busy} disabled={!text.trim()} icon={<Send aria-hidden className="size-3.5" />}>
+        {c.tasks.commentSend}
+      </Button>
+    </form>
+  );
+}
+
+function StoppedEditor({ task, onDone }: { task: Task; onDone: () => void }): ReactNode {
+  const { api, notify } = useApp();
+  const [note, setNote] = useState(task.stoppedAt?.note ?? '');
+  const id = useId();
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!note.trim()) return;
+        void api.saveStoppedNote(task.id, note.trim()).then(() => {
+          notify(c.tasks.stoppedSaved);
+          onDone();
+        });
+      }}
+      className="flex flex-col gap-2"
+    >
+      <label htmlFor={id} className="text-caption font-medium">
+        {c.tasks.stoppedLabel}
+      </label>
+      <textarea
+        id={id}
+        autoFocus
+        value={note}
+        onChange={(event) => setNote(event.target.value)}
+        className="field-sizing-content min-h-[3lh] rounded-md border border-input bg-background px-3 py-2 text-sm"
+      />
+      <span className="flex justify-end gap-2">
+        <Button size="sm" variant="ghost" onClick={onDone}>
+          {t.common.cancel}
+        </Button>
+        <Button size="sm" variant="primary" type="submit" disabled={!note.trim()}>
+          {c.tasks.stoppedSave}
+        </Button>
+      </span>
+    </form>
+  );
+}
+
+export function CurrentTask({ task }: { task: Task }): ReactNode {
+  const { api, open, features, notify } = useApp();
+  const [editing, setEditing] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const pr = pullRequestOf(task);
+  const branch = task.repositories.find((entry) => entry.branch)?.branch;
+  const system = useApp().snapshot.systems.find((each) => each.id === task.systemId);
+  const alerts = useTaskAlerts();
+  const pendingNow = openPendingCount(useApp().snapshot, task.id);
+  return (
+    <section aria-label={`${c.tasks.youAreIn}: ${task.title}`} className="flex flex-col gap-3 rounded-lg border border-kind-card/50 bg-kind-card/[0.07] p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="rounded-sm bg-kind-card px-1.5 py-0.5 text-[0.6875rem] font-bold tracking-[0.06em] text-background uppercase">{c.tasks.youAreIn}</span>
+        {branch ? <Code className="truncate text-muted-foreground">{branch}</Code> : null}
+      </div>
+      <div>
+        <a href={hrefFor(taskRoute(task))} className="font-heading text-base font-semibold hover:underline">
+          {task.cardId === undefined ? '' : `#${task.cardId} · `}
+          {task.title}
+        </a>
+        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-caption text-muted-foreground">
+          {task.card?.type ?? task.cardType ? <CardTypeBadge type={(task.card?.type ?? task.cardType)!} /> : null}
+          <span>{[system?.name, task.dueOn ? c.tasks.detail.due(dueInfo(task.dueOn, new Date()).day) : null].filter(Boolean).join(' · ')}</span>
+          {task.priority === 1 ? <UrgentMark /> : null}
+          <PendingChip task={task} />
+          <CardChangedPill task={task} />
+        </p>
+        {pathOf(task).length > 0 ? (
+          <p className="truncate text-[0.6875rem] text-muted-foreground" title={rawPath(pathOf(task))}>
+            {rawPath(pathOf(task))}
+          </p>
+        ) : null}
+      </div>
+      {editing ? (
+        <StoppedEditor task={task} onDone={() => setEditing(false)} />
+      ) : (
+        <p className="rounded-md border-l-2 border-kind-card bg-background/60 px-3 py-2 text-sm">
+          {task.stoppedAt ? (
+            <>
+              <strong className="font-semibold text-kind-card">{c.tasks.stopped}</strong> {task.stoppedAt.note}
+            </>
+          ) : (
+            <span className="text-muted-foreground">{c.tasks.noStopped}</span>
+          )}
+        </p>
+      )}
+      {/* Com o calendário: livre até quando, a próxima reunião e as de hoje. */}
+      <Today />
+      <AgentWorking task={task} />
+      <TaskAlerts task={task} alerts={alerts.get(task.id) ?? []} />
+      <WaitingPanel task={task} compact />
+      <CommentBox task={task} />
+      <div className="flex flex-wrap gap-2">
+        {features.branches && task.repositories.length > 0 ? (
+          <Button size="sm" icon={<Code2 aria-hidden className="size-3.5" />} onClick={() => void api.openTaskInEditor(task.id).then(() => notify(c.tasks.openedEditor))}>
+            {c.tasks.openEditor}
+          </Button>
+        ) : null}
+        <Button size="sm" icon={<NotebookPen aria-hidden className="size-3.5" />} onClick={() => setEditing(true)} aria-expanded={editing}>
+          {c.tasks.noteStopped}
+        </Button>
+        {pr ? (
+          <a href={pr} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-kind-pr/60 px-3 text-sm font-medium text-kind-pr hover:bg-kind-pr/10">
+            <GitPullRequest aria-hidden className="size-3.5" />
+            {c.tasks.viewPr}
+          </a>
+        ) : null}
+        {features.pipelines && task.promotions.hml.status === 'not-started' ? (
+          <Button size="sm" icon={<ArrowUpFromLine aria-hidden className="size-3.5" />} onClick={() => open({ kind: 'promote', taskId: task.id, environment: 'hml' })}>
+            {c.tasks.toHomolog}
+          </Button>
+        ) : null}
+        {task.waitingOn ? null : (
+          <Button size="sm" icon={<Lock aria-hidden className="size-3.5" />} aria-label={t.followUp.dialog.openFor(task.title)} onClick={() => open({ kind: 'waiting-on', taskId: task.id })}>
+            {t.followUp.dialog.open}
+          </Button>
+        )}
+        <ConcludeButton task={task} size="sm" onDone={() => notify(pendingNow > 0 ? t.local.finishedWithPending(pendingNow) : t.local.finished)} />
+        <Button size="sm" variant="ghost" icon={<Compass aria-hidden className="size-3.5" />} aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
+          {t.now.suggestTitle}
+        </Button>
+      </div>
+      {/* Numa tarefa, "Por onde começo?" só mostra uma sugestão; a tarefa atual só muda com "Começar". */}
+      {choosing ? (
+        <div className="rounded-md border border-border bg-background/60 p-3">
+          <NextSuggestion onStarted={() => setChoosing(false)} showDay={false} />
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/** As pendências abertas de uma tarefa: marcar uma é na tela dela, a um clique daqui. */
+function PendingChip({ task }: { task: Task }): ReactNode {
+  const { snapshot } = useApp();
+  const pending = openPendingCount(snapshot, task.id);
+  if (pending === 0) return null;
+  return (
+    <a href={hrefFor(taskRoute(task))} className="inline-flex shrink-0 items-center gap-1 rounded bg-muted px-1.5 text-[0.6875rem] font-medium text-foreground hover:underline">
+      <ListChecks aria-hidden className="size-3" />
+      {c.tasks.pending(pending)}
+    </a>
+  );
+}
+
+function nextDetail(task: Task, now: Date): string {
+  const d = c.tasks.detail;
+  const parts: string[] = [];
+  if (task.dueOn) parts.push(d.due(dueInfo(task.dueOn, now).day));
+  const idle = calendarDaysBetween(new Date(task.lastActivityAt), now);
+  if (idle >= 3 && task.stage !== 'done') parts.push(d.stalled(idle));
+  parts.push(task.stage === 'homologation' ? d.homologation : task.stage === 'ready' ? d.ready : task.stage === 'doing' ? d.doing : d.todo);
+  if (task.requestedBy) parts.push(d.from(task.requestedBy));
+  return parts.join(' · ');
+}
+
+/** O caminho na árvore com os tipos do jeito que o Azure chama: "Initiative RTB › Epic Cobrança". */
+const rawPath = (path: readonly CardAncestor[]): string => path.map((each) => `${each.type} ${each.title}`).join(' › ');
+
+/** O recuo de cada nível da árvore: o bastante para ver quem está dentro de quem, sem empurrar o título para fora. */
+const indentOf = (depth: number, toggles = false): { paddingLeft: string } => ({ paddingLeft: `${(toggles ? 0.5 : 1) + depth * (toggles ? 1.25 : 0.875)}rem` });
+
+/** As guias da árvore à esquerda da linha: uma por nível acima dela. */
+function TreeGuides({ depth, toggles = false }: { depth: number; toggles?: boolean }): ReactNode {
+  if (depth === 0) return null;
+  return (
+    <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0">
+      {Array.from({ length: depth }, (_, level) => (
+        // Com a setinha, a guia desce do meio da setinha do nível de cima.
+        <span key={level} className="absolute inset-y-0 w-px bg-border" style={{ left: toggles ? `${1.25 + level * 1.25}rem` : `${1.25 + level * 0.875}rem` }} />
+      ))}
+    </span>
+  );
+}
+
+/**
+ * A setinha de recolher e expandir uma linha com algo dentro. Uma linha sem
+ * nada dentro ganha o mesmo espaço vazio, para os títulos ficarem alinhados.
+ */
+function TreeToggle({ rowKey, title, inside, collapsed }: { rowKey: string; title: string; inside: number; collapsed?: Collapsed }): ReactNode {
+  if (!collapsed) return null;
+  if (inside === 0) return <span aria-hidden className="size-6 shrink-0" />;
+  const closed = collapsed.keys.has(rowKey);
+  return (
+    <button
+      type="button"
+      aria-expanded={!closed}
+      aria-label={closed ? c.tasks.tree.expand(title) : c.tasks.tree.collapse(title)}
+      title={closed ? c.tasks.tree.expand(title) : c.tasks.tree.collapse(title)}
+      onClick={() => collapsed.toggle(rowKey)}
+      className="grid size-6 shrink-0 cursor-pointer place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+    >
+      <ChevronDown aria-hidden className={cx('size-4 transition-transform', closed && '-rotate-90')} />
+    </button>
+  );
+}
+
+/** Os níveis escondidos acima da linha (um Épico com uma Feature só), numa linha curta e apagada. */
+function Skipped({ skipped }: { skipped: readonly CardAncestor[] }): ReactNode {
+  if (skipped.length === 0) return null;
+  return (
+    <span className="block truncate text-[0.6875rem] leading-tight text-muted-foreground" title={rawPath(skipped)}>
+      {rawPath(skipped)} ›
+    </span>
+  );
+}
+
+/** Um card de cima que não é da pessoa (a Iniciativa, uma Feature com várias tarefas dela): só agrupa. */
+function TreeCardRow({ row, systemName, collapsed }: { row: TreeRow<Task>; systemName?: string; collapsed?: Collapsed }): ReactNode {
+  const { open } = useApp();
+  const card = row.card!;
+  return (
+    <li className="relative flex items-center gap-2 py-2 pr-4" style={indentOf(row.depth, collapsed !== undefined)} aria-label={`${card.type} ${card.title}, ${c.tasks.tree.inside(row.inside)}`}>
+      <TreeGuides depth={row.depth} toggles={collapsed !== undefined} />
+      <TreeToggle rowKey={row.key} title={card.title} inside={row.inside} collapsed={collapsed} />
+      <ListTree aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+      <span className="min-w-0 flex-1">
+        <Skipped skipped={row.skipped} />
+        <a href={card.url} target="_blank" rel="noreferrer" title={c.tasks.tree.openInAzure(card.title)} className="line-clamp-2 text-sm font-semibold hover:underline">
+          {card.title}
+        </a>
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-caption text-muted-foreground">
+          <CardTypeBadge type={card.type} />
+          <span>{[systemName, c.tasks.tree.inside(row.inside)].filter(Boolean).join(' · ')}</span>
+        </span>
+      </span>
+      {/* Um card de cima: o estado dele e de cada filho, numa janela, e dali dá para concluir. */}
+      <Button size="sm" variant="ghost" aria-label={t.cardStatus.seeFor(card.title)} onClick={() => open({ kind: 'card-status', cardId: card.id, title: card.title })}>
+        {t.cardStatus.see}
+      </Button>
+    </li>
+  );
+}
+
+function TaskRow({
+  task,
+  depth = 0,
+  inside = 0,
+  skipped = [],
+  rowKey,
+  collapsed,
+  alerts = [],
+}: {
+  task: Task;
+  depth?: number;
+  inside?: number;
+  skipped?: readonly CardAncestor[];
+  rowKey?: string;
+  collapsed?: Collapsed;
+  alerts?: readonly Alert[];
+}): ReactNode {
+  const { api, open, now, snapshot } = useApp();
+  const start = useStartTask();
+  const n = c.tasks.next;
+  const days = daysToDue(task, now);
+  const system = snapshot.systems.find((each) => each.id === task.systemId);
+  const type = task.card?.type ?? task.cardType;
+  // Um card que ainda tem filhos abertos (dela ou de outra pessoa) não fecha: o trabalho é lá dentro.
+  const blocked = Math.max(task.card?.openChildren ?? 0, inside);
+  // Já numa Subida marcada: não há o que agendar de novo.
+  const inRelease = (snapshot.releases ?? []).some((release) => RELEASE_ACTIVE.includes(release.status) && release.taskIds.includes(task.id));
+  const action =
+    inside > 0 || (task.stage === 'ready' && inRelease)
+      ? { label: n.open, run: () => navigate(taskRoute(task)) }
+      : task.stage === 'todo'
+      ? { label: n.start, run: () => start(task) }
+      : task.stage === 'doing'
+        ? { label: n.focus, run: () => void api.focusTask(task.id) }
+        : task.stage === 'ready'
+          ? { label: n.schedule, run: () => open({ kind: 'schedule-release', taskIds: [task.id] }) }
+          : { label: n.open, run: () => navigate(taskRoute(task)) };
+  return (
+    <li className="relative flex items-center gap-3 py-2.5 pr-4" style={indentOf(depth, collapsed !== undefined)}>
+      <TreeGuides depth={depth} toggles={collapsed !== undefined} />
+      <TreeToggle rowKey={rowKey ?? task.id} title={task.title} inside={inside} collapsed={collapsed} />
+      <span aria-hidden className={cx('size-2 shrink-0 rounded-full', days !== undefined && days <= 1 ? 'bg-destructive' : task.stage === 'doing' ? 'bg-kind-card' : 'bg-border-strong')} />
+      <span className="min-w-0 flex-1">
+        <Skipped skipped={skipped} />
+        <a href={hrefFor(taskRoute(task))} {...{ [TASK_ROW_ATTRIBUTE]: '' }} className={cx('line-clamp-2 text-sm hover:underline', inside > 0 ? 'font-semibold' : 'font-medium')}>
+          {task.cardId === undefined ? '' : `#${task.cardId} `}
+          {task.title}
+        </a>
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-caption text-muted-foreground">
+          {type ? <CardTypeBadge type={type} /> : null}
+          <TaskKind effort={task.effort} />
+          <span>
+            <span className="font-medium text-foreground/80">{system?.name ?? c.tasks.tree.noSystem}</span> · {nextDetail(task, now)}
+          </span>
+          <GuessedDue task={task} />
+          <WaitingChip task={task} />
+          {blocked > 0 ? (
+            <span title={c.tasks.tree.blockedHint} className="inline-flex shrink-0 items-center gap-1 rounded bg-warning-soft px-1.5 text-[0.6875rem] font-medium text-warning">
+              <Lock aria-hidden className="size-3" />
+              {c.tasks.tree.blocked(blocked)}
+            </span>
+          ) : null}
+          {task.priority === 1 ? <UrgentMark /> : null}
+          <PendingChip task={task} />
+          {task.card?.arrivedAt ? <Pill tone="info">{t.cards.arrived}</Pill> : null}
+          <CardChangedPill task={task} />
+        </span>
+        {/* O agente trabalhando agora e o que precisa da pessoa, com o botão que resolve. */}
+        <AgentWorking task={task} className="mt-1" />
+        <TaskAlerts task={task} alerts={alerts} className="mt-1.5" />
+      </span>
+      <Button size="sm" variant={inside > 0 ? 'ghost' : undefined} onClick={action.run} aria-label={`${action.label}: ${task.title}`}>
+        {action.label}
+      </Button>
+    </li>
+  );
+}
+
+function LooseRequest({ item }: { item: InboxItem }): ReactNode {
+  const { api, setPicked, now, open } = useApp();
+  return (
+    <li className="flex items-center gap-3 px-4 py-2.5">
+      <span aria-hidden className="size-2 shrink-0 rounded-full bg-kind-request" />
+      <span className="min-w-0 flex-1">
+        <span className="flex min-w-0 items-center gap-1.5">
+          {/* O pedido inteiro, com "Virar tarefa", "Criar sem a IA", juntar como pendência e descartar, numa janela. */}
+          <button
+            type="button"
+            onClick={() => open({ kind: 'peek', target: { kind: 'inbox', inboxId: item.id } })}
+            className="block min-w-0 cursor-pointer truncate text-left text-sm font-medium hover:underline"
+          >
+            {item.suggestion?.title ?? item.text}
+          </button>
+          <TaskKind cardType={item.suggestion?.cardType} effort={item.suggestion?.effort} />
+        </span>
+        <span className="flex min-w-0 items-center gap-1.5 truncate text-caption text-muted-foreground">
+          {item.chat ? <FromTeams chat={item.chat} /> : null}
+          <span className="truncate">{[item.chat ? undefined : item.from, timeAgo(item.receivedAt, now)].filter(Boolean).join(' · ')}</span>
+        </span>
+      </span>
+      <Button
+        size="sm"
+        className="border-kind-card/70 text-kind-card"
+        aria-label={`${c.tasks.makeCard}: ${item.text}`}
+        onClick={() => {
+          setPicked(item.id);
+          void api.makeTask(item.id);
+        }}
+      >
+        {c.tasks.makeCard}
+      </Button>
+    </li>
+  );
+}
+
+/** Rápidas, demoradas ou todas: o tamanho que a IA deu a cada pedido. */
+type EffortFilter = 'all' | 'quick' | 'long';
+const EFFORT_FILTERS: readonly EffortFilter[] = ['all', 'quick', 'long'];
+
+/**
+ * A árvore de "Minhas tarefas" e os pedidos soltos, do jeito que estão agora:
+ * o filtro de tamanho e a tarefa atual de fora (ela já aparece em cima).
+ */
+function useMyTaskTree(effort: EffortFilter): { rows: TreeRow<Task>[]; loose: InboxItem[] } {
+  const { snapshot, systemId } = useApp();
+  const { task } = useNow();
+  // A árvore usa todas as tarefas abertas, até os cards que só agrupam outros: eles viram o cabeçalho dos filhos.
+  const rows = useMemo(
+    () =>
+      taskTree(
+        snapshot.tasks.filter((each) => each.id !== task?.id && (systemId === null || each.systemId === systemId)),
+        (each) => effort === 'all' || each.effort === effort,
+      ),
+    [snapshot.tasks, systemId, task?.id, effort],
+  );
+  const loose = snapshot.inbox
+    .filter((item) => item.auto?.step !== 'organizing' && (systemId === null || item.systemId === undefined || item.systemId === systemId))
+    .filter((item) => effort === 'all' || item.suggestion?.effort === effort);
+  return { rows, loose };
+}
+
+function EffortFilterButtons({ value, onChange }: { value: EffortFilter; onChange: (value: EffortFilter) => void }): ReactNode {
+  const { snapshot } = useApp();
+  // O filtro só aparece quando a IA já deu tamanho a alguma coisa.
+  const sized = snapshot.tasks.some((each) => each.effort) || snapshot.inbox.some((item) => item.suggestion?.effort);
+  if (!sized) return null;
+  return (
+    <div role="group" aria-label={t.teamsKind.filterLabel} className="flex gap-1">
+      {EFFORT_FILTERS.map((option) => (
+        <button
+          key={option}
+          type="button"
+          aria-pressed={value === option}
+          onClick={() => onChange(option)}
+          className={cx(
+            'rounded-md border px-2 py-0.5 text-caption',
+            value === option ? 'border-primary bg-accent text-foreground' : 'border-border text-muted-foreground hover:border-border-strong',
+          )}
+        >
+          {t.teamsKind.filter[option]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** "Expandir tudo" e "Recolher tudo": um botão só, que faz o que ainda dá para fazer. */
+function ExpandAllButton({ rows, collapsed }: { rows: readonly TreeRow<Task>[]; collapsed: Collapsed }): ReactNode {
+  const groups = groupKeys(rows);
+  if (groups.length === 0) return null;
+  const anyOpen = groups.some((key) => !collapsed.keys.has(key));
+  return (
+    <button
+      type="button"
+      onClick={() => collapsed.setAll(groups, anyOpen)}
+      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-caption text-muted-foreground hover:bg-muted hover:text-foreground"
+    >
+      {anyOpen ? <ChevronsDownUp aria-hidden className="size-3.5" /> : <ChevronsUpDown aria-hidden className="size-3.5" />}
+      {anyOpen ? c.tasks.tree.collapseAll : c.tasks.tree.expandAll}
+    </button>
+  );
+}
+
+/** As linhas da árvore (o que estiver recolhido some) e os pedidos soltos, numa lista só. */
+function TaskTreeList({ rows, loose, collapsed, className }: { rows: readonly TreeRow<Task>[]; loose: readonly InboxItem[]; collapsed: Collapsed; className?: string }): ReactNode {
+  const { snapshot } = useApp();
+  const alerts = useTaskAlerts();
+  const systemName = (id: string | undefined): string | undefined => snapshot.systems.find((each) => each.id === id)?.name;
+  if (rows.length === 0 && loose.length === 0)
+    return <EmptyState compact needs={['azure']} connectText={t.help.empty.blocks.tasks} quietText={t.help.empty.quiet.tasks} className={className} />;
+  return (
+    <ul aria-label={c.tasks.others} className={cx('divide-y divide-border', className)}>
+      {visibleRows(rows, collapsed.keys).map((row) =>
+        row.task ? (
+          <TaskRow key={row.key} task={row.task} depth={row.depth} inside={row.inside} skipped={row.skipped} rowKey={row.key} collapsed={collapsed} alerts={alerts.get(row.task.id)} />
+        ) : (
+          <TreeCardRow
+            key={row.key}
+            row={row}
+            collapsed={collapsed}
+            systemName={systemName(rows.find((other) => other.task && isUnder(other.task, row.card!.id))?.task?.systemId)}
+          />
+        ),
+      )}
+      {loose.map((item) => (
+        <LooseRequest key={item.id} item={item} />
+      ))}
+    </ul>
+  );
+}
+
+/** Quantos pedidos soltos cabem no painel; os outros estão em "Ver maior". */
+const LOOSE_SHOWN = 4;
+
+export function MyTasks(): ReactNode {
+  const { snapshot, open, features, systemId } = useApp();
+  const { task } = useNow();
+  const id = useId();
+  const [effort, setEffort] = useState<EffortFilter>('all');
+  const collapsed = useCollapsed();
+  const { rows, loose } = useMyTaskTree(effort);
+  // Mais tarefas sendo feitas do que o limite dos Ajustes: o aviso fica no título, onde a pessoa olha.
+  const limit = snapshot.settings.maxTasksInProgress;
+  const overLimit = workTasks(snapshot.tasks.filter((each) => systemId === null || each.systemId === systemId)).filter((each) => each.stage === 'doing').length > limit;
+  return (
+    <Panel aria-labelledby={id} data-tour="tasks" className="gap-0 py-0">
+      <RoomHeader
+        id={id}
+        title={c.tasks.title}
+        help="tasks"
+        hint={snapshot.settings.automatic ? c.tasks.organized : undefined}
+        action={
+          <>
+            {features.cards ? <RefreshCards size="sm" /> : null}
+            <Button size="sm" variant="ghost" icon={<Maximize2 aria-hidden className="size-3.5" />} title={c.tasks.expandHint} onClick={() => open({ kind: 'my-tasks' })}>
+              {c.tasks.expand}
+            </Button>
+          </>
+        }
+      />
+      <div className="flex flex-col gap-3 px-4 pb-3">
+        {overLimit ? (
+          <p className="flex items-center gap-1.5 text-caption font-medium text-warning">
+            <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
+            {c.tasks.overLimit(limit)}
+          </p>
+        ) : null}
+        <QuickNote />
+        {task ? (
+          <CurrentTask task={task} />
+        ) : (
+          <div className="flex flex-col gap-2 rounded-lg border border-dashed border-border-strong p-3.5 text-sm">
+            <p className="font-medium">{c.tasks.noCurrent}</p>
+            <NextSuggestion />
+          </div>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <EffortFilterButtons value={effort} onChange={setEffort} />
+          <ExpandAllButton rows={rows} collapsed={collapsed} />
+        </div>
+      </div>
+      <TaskTreeList rows={rows} loose={loose.slice(0, LOOSE_SHOWN)} collapsed={collapsed} className="max-h-[26rem] overflow-y-auto border-t border-border" />
+      {loose.length > LOOSE_SHOWN ? (
+        <button type="button" onClick={() => open({ kind: 'my-tasks' })} className="cursor-pointer border-t border-border px-4 py-2 text-left text-caption font-medium text-primary hover:underline">
+          {c.tasks.moreLoose(loose.length - LOOSE_SHOWN)}
+        </button>
+      ) : null}
+    </Panel>
+  );
+}
+
+/** Abrir uma tarefa de dentro da janela leva para a tela dela: a janela fecha junto. */
+function CloseOnNavigate(): null {
+  const dismiss = useDismiss();
+  useEffect(() => {
+    window.addEventListener('hashchange', dismiss);
+    return () => window.removeEventListener('hashchange', dismiss);
+  }, [dismiss]);
+  return null;
+}
+
+/**
+ * "Minhas tarefas" numa janela maior: a mesma árvore, com espaço para ver a
+ * Iniciativa, os Épicos e os filhos de uma vez. O que for recolhido aqui fica
+ * recolhido no painel da Sala também.
+ */
+export function MyTasksDialog(): ReactNode {
+  const { close } = useApp();
+  const { task } = useNow();
+  const [effort, setEffort] = useState<EffortFilter>('all');
+  const collapsed = useCollapsed();
+  const { rows, loose } = useMyTaskTree(effort);
+  return (
+    <Modal title={c.tasks.title} onClose={close} width="xl">
+      <CloseOnNavigate />
+      <div className="flex flex-col gap-3">
+        {task ? (
+          <p className="text-sm">
+            <span className="text-muted-foreground">{c.tasks.youAreIn} </span>
+            <a href={hrefFor(taskRoute(task))} className="font-medium hover:underline">
+              {task.cardId === undefined ? '' : `#${task.cardId} `}
+              {task.title}
+            </a>
+          </p>
+        ) : null}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <EffortFilterButtons value={effort} onChange={setEffort} />
+          <ExpandAllButton rows={rows} collapsed={collapsed} />
+        </div>
+        <TaskTreeList rows={rows} loose={loose} collapsed={collapsed} className="-mx-6 border-y border-border" />
+      </div>
+    </Modal>
+  );
+}

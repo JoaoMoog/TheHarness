@@ -1,0 +1,259 @@
+import { Trash2 } from 'lucide-react';
+import { useId, useState } from 'react';
+import type { ReactNode } from 'react';
+import { ENVIRONMENT_ORDER } from '@shared/domain/model';
+import type { RepositoryDef, SystemDef } from '@shared/domain/model';
+import { Button, Code, Disclosure, Field, Panel, Select, Switch, TextInput } from '@/components/kit';
+import { useApp } from '@/lib/app';
+import { t } from '@/textos';
+import { RepositoryPicker } from '@/components/repository-picker';
+import { Table, TableBody, TableHeader, TableRow } from '@/components/ui/table';
+import { NotCloned } from './shared';
+
+/** Uma das perguntas de "onde ele fica?" de um sistema. */
+function Where({
+  id,
+  question,
+  project,
+  projects,
+  onProject,
+  children,
+}: {
+  id: string;
+  question: string;
+  project: string;
+  projects: string[];
+  onProject: (project: string) => void;
+  children?: ReactNode;
+}): ReactNode {
+  // Um projeto que não está mais na lista continua aparecendo, para nada mudar sozinho.
+  const options = project && !projects.includes(project) ? [project, ...projects] : projects;
+  return (
+    <div className="grid items-end gap-x-4 gap-y-3 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)]">
+      <p className="self-center font-medium">{question}</p>
+      <Field label={t.connections.project} htmlFor={id}>
+        <Select id={id} value={project} onChange={(event) => onProject(event.target.value)}>
+          {options.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <div className="min-w-0">{children}</div>
+    </div>
+  );
+}
+
+function RepositoryRow({ repository }: { repository: RepositoryDef }): ReactNode {
+  const { api, features, notify } = useApp();
+  const [draft, setDraft] = useState(repository);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(repository);
+
+  async function save(): Promise<void> {
+    await api.saveRepository(draft);
+    notify(t.connections.saved(draft.name));
+  }
+
+  const input = 'h-9 min-w-28 font-mono text-caption';
+  return (
+    <TableRow className="align-middle">
+      <th scope="row" className="px-5 py-2.5 text-left font-medium">
+        <span className="flex flex-col">
+          {repository.name}
+          {repository.localPath ? (
+            <Code className="font-normal whitespace-nowrap text-muted-foreground">{repository.localPath}</Code>
+          ) : (
+            <span className="text-caption font-normal">
+              <NotCloned />
+            </span>
+          )}
+        </span>
+      </th>
+      <td className="px-2 py-2.5">
+        <TextInput
+          id={`base-${repository.id}`}
+          aria-label={`${t.connections.baseBranch}: ${repository.name}`}
+          className={input}
+          value={draft.baseBranch}
+          onChange={(event) => setDraft({ ...draft, baseBranch: event.target.value })}
+        />
+      </td>
+      {/* A branch de cada ambiente faz parte do caminho até a produção, que precisa de pipelines. */}
+      {(features.pipelines || features.promote ? ENVIRONMENT_ORDER : []).map((environment) => (
+        <td key={environment} className="px-2 py-2.5">
+          <TextInput
+            id={`${environment}-${repository.id}`}
+            aria-label={`${t.connections.environmentBranch(t.environment[environment])}: ${repository.name}`}
+            className={input}
+            value={draft.environmentBranches[environment]}
+            onChange={(event) =>
+              setDraft({ ...draft, environmentBranches: { ...draft.environmentBranches, [environment]: event.target.value } })
+            }
+          />
+        </td>
+      ))}
+      <td className="px-5 py-2.5 text-right">
+        <Button size="sm" variant={dirty ? 'primary' : 'secondary'} disabled={!dirty} onClick={save}>
+          {t.common.save}
+        </Button>
+      </td>
+    </TableRow>
+  );
+}
+
+export function SystemCard({ system }: { system: SystemDef }): ReactNode {
+  const { api, snapshot, features, notify } = useApp();
+  const [draft, setDraft] = useState(system);
+  const aiId = useId();
+  // A chave da IA fica guardada no instante em que é virada; só o resto espera o "Salvar".
+  const dirty = JSON.stringify({ ...draft, aiAllowed: system.aiAllowed }) !== JSON.stringify(system);
+  const projects = snapshot.azureProjects;
+  const withBoards = projects.filter((project) => project.boards.length > 0).map((project) => project.name);
+  const withCode = projects.filter((project) => project.repositories.length > 0).map((project) => project.name);
+  const withPipelines = projects.filter((project) => project.pipelines.length > 0).map((project) => project.name);
+  const boards = projects.find((project) => project.name === draft.cards.azureProject)?.boards ?? [];
+  const boardOptions = draft.cards.board && !boards.includes(draft.cards.board) ? [draft.cards.board, ...boards] : boards;
+  const repositories = snapshot.repositories.filter((repository) => system.repositoryIds.includes(repository.id));
+  const tableId = `repositories-${system.id}`;
+  // Os repositórios que dá para escolher: os do projeto do código, e os que o sistema já usa de outro projeto.
+  const choosable = snapshot.repositories
+    .filter((repository) => repository.azureProject === draft.code.azureProject || system.repositoryIds.includes(repository.id))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  const used = choosable.filter((repository) => draft.repositoryIds.includes(repository.id)).length;
+
+  async function save(): Promise<void> {
+    await api.saveSystem({ ...draft, aiAllowed: system.aiAllowed });
+    notify(t.connections.saved(draft.name));
+  }
+
+  async function remove(): Promise<void> {
+    if (!window.confirm(t.connections.removeSystemConfirm(system.name))) return;
+    await api.removeSystem(system.id);
+    notify(t.connections.removedSystem(system.name));
+  }
+
+  return (
+    <Panel aria-labelledby={`system-${system.id}-title`}>
+      <header className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5">
+        <h3 id={`system-${system.id}-title`} className="text-lg font-semibold">
+          {system.name}
+        </h3>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant={dirty ? 'primary' : 'secondary'} disabled={!dirty} onClick={save}>
+            {t.common.save}
+          </Button>
+          <Button size="sm" variant="ghost" icon={<Trash2 aria-hidden className="size-4" />} onClick={() => void remove()}>
+            {t.connections.removeSystem}
+          </Button>
+        </div>
+      </header>
+
+      <div className="flex flex-col gap-5 px-5 py-5">
+        {features.ai ? (
+          <div className="flex items-start justify-between gap-4 rounded-md bg-muted px-4 py-3">
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span id={aiId} className="font-medium">
+                {t.connections.aiAllowed}
+              </span>
+              <span className="text-sm text-muted-foreground">{t.connections.aiAllowedHint}</span>
+            </span>
+            <Switch checked={system.aiAllowed} labelledBy={aiId} onChange={(aiAllowed) => void api.saveSystem({ ...system, aiAllowed })} />
+          </div>
+        ) : null}
+
+        <Where
+          id={`cards-project-${system.id}`}
+          question={t.connections.whereCards}
+          project={draft.cards.azureProject}
+          projects={withBoards}
+          onProject={(azureProject) => {
+            const first = projects.find((project) => project.name === azureProject)?.boards[0] ?? '';
+            setDraft({ ...draft, cards: { azureProject, board: first } });
+          }}
+        >
+          <Field label={t.connections.board} htmlFor={`cards-board-${system.id}`}>
+            <Select
+              id={`cards-board-${system.id}`}
+              value={draft.cards.board}
+              onChange={(event) => setDraft({ ...draft, cards: { ...draft.cards, board: event.target.value } })}
+            >
+              {boardOptions.map((board) => (
+                <option key={board} value={board}>
+                  {board}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </Where>
+
+        <Where
+          id={`code-project-${system.id}`}
+          question={t.connections.whereCode}
+          project={draft.code.azureProject}
+          projects={withCode}
+          onProject={(azureProject) => setDraft({ ...draft, code: { azureProject } })}
+        >
+          <p className="pb-2.5 text-sm text-muted-foreground">
+            {choosable.length > 0 ? t.connections.repositoryPicker.inUse(used, choosable.length) : t.connections.repositoriesChosen(0)}
+          </p>
+        </Where>
+        {choosable.length > 0 ? (
+          <Disclosure summary={t.connections.repositoryPicker.choose}>
+            <RepositoryPicker
+              legend={t.connections.repositoryPicker.choose}
+              options={choosable.map((repository) => ({ value: repository.id, name: repository.name }))}
+              chosen={draft.repositoryIds}
+              onChange={(repositoryIds) => setDraft({ ...draft, repositoryIds })}
+            />
+          </Disclosure>
+        ) : (
+          <p className="text-sm text-muted-foreground">{t.connections.repositoryPicker.noneKnown}</p>
+        )}
+
+        {features.pipelines || features.promote ? (
+          <Where
+            id={`pipelines-project-${system.id}`}
+            question={t.connections.wherePipelines}
+            project={draft.pipelines.azureProject}
+            projects={withPipelines}
+            onProject={(azureProject) => setDraft({ ...draft, pipelines: { azureProject } })}
+          >
+            <p className="pb-2.5 text-sm text-muted-foreground">{t.connections.pipelinesChosen(system.pipelineIds.length)}</p>
+          </Where>
+        ) : null}
+      </div>
+
+      {repositories.length > 0 ? (
+        <div tabIndex={0} role="region" aria-labelledby={tableId} className="relative overflow-x-auto border-t border-border pb-2">
+          <Table className={features.pipelines || features.promote ? 'min-w-[50rem]' : 'min-w-[32rem]'}>
+            <caption id={tableId} className="sr-only">
+              {t.connections.repository}: {system.name}
+            </caption>
+            <TableHeader>
+              <TableRow className="text-left text-caption text-muted-foreground hover:bg-transparent">
+                <th scope="col" className="px-5 py-2.5 font-medium">
+                  {t.connections.repository}
+                </th>
+                <th scope="col" className="px-2 py-2.5 font-medium" title={t.connections.baseBranchHint}>
+                  {t.connections.baseBranch}
+                </th>
+                {(features.pipelines || features.promote ? ENVIRONMENT_ORDER : []).map((environment) => (
+                  <th key={environment} scope="col" className="px-2 py-2.5 font-medium">
+                    {t.connections.environmentBranch(t.environment[environment])}
+                  </th>
+                ))}
+                <td className="px-5 py-2.5" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {repositories.map((repository) => (
+                <RepositoryRow key={repository.id} repository={repository} />
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      ) : null}
+    </Panel>
+  );
+}
