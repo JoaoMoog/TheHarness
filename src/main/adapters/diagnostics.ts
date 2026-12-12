@@ -11,10 +11,12 @@ import { journal, maskMessage, maskUrl } from './journal';
 import { MOTOR_VERSION, motorHere } from './ai/motor';
 
 /**
- * "Gerar diagnóstico" numa conexão que precisa de atenção: o que o Azure
- * DevOps, o Azure CLI e o motor da IA responderam, numa pasta que a pessoa
- * pode enviar. Nenhum token vai nela, e todo nome (pessoas, a organização,
- * projetos, repositórios, pastas) vira x e 9.
+ * "Gerar diagnóstico": o que cada conexão respondeu (Azure DevOps e o Azure
+ * CLI, Teams e calendário, AWS, Datadog, bancos de dados, a IA e a
+ * atualização do app), a última conferência de verdade e o que já rodou,
+ * numa pasta que a pessoa pode enviar. Nenhum token nem senha vai nela, e todo
+ * nome (pessoas, a organização, projetos, repositórios, pastas, servidores)
+ * vira x e 9.
  */
 
 const KEEP = 10;
@@ -30,6 +32,32 @@ function maskedValue(name: string, value: string): string {
   // Números, o nome do modelo, a região e a IA escolhida não dizem nada sobre ninguém.
   if (def.kind === 'number' || def.kind === 'choice' || def.kind === 'region' || name === 'COPILOT_MODELO' || name === 'BEDROCK_MODELO') return value;
   return redactText(value);
+}
+
+function proofReport(snapshot: Snapshot): unknown {
+  const proof = snapshot.proof;
+  if (!proof) return undefined;
+  return {
+    check: proof.check
+      ? {
+          startedAt: proof.check.startedAt,
+          finishedAt: proof.check.finishedAt,
+          items: proof.check.items.map((item) => ({
+            id: item.id.startsWith('database:') ? 'database' : item.id,
+            connection: item.connection,
+            status: item.status,
+            ms: item.ms,
+            ...(item.reason ? { reason: maskMessage(item.reason) } : {}),
+            ...(item.detail ? { said: maskMessage(item.detail) } : {}),
+          })),
+        }
+      : undefined,
+    use: Object.fromEntries(
+      Object.entries(proof.use).map(([feature, use]) => [feature, { ...use, ...(use?.lastProblem ? { lastProblem: maskMessage(use.lastProblem) } : {}) }]),
+    ),
+    rehearsal: proof.rehearsal,
+    rehearsed: (proof.rehearsed ?? []).map((entry) => ({ at: entry.at, lastAt: entry.lastAt, feature: entry.feature, times: entry.times })),
+  };
 }
 
 export async function writeConnectionDiagnostics(snapshot: Snapshot, now = new Date()): Promise<string> {
@@ -62,6 +90,49 @@ export async function writeConnectionDiagnostics(snapshot: Snapshot, now = new D
       repositories: snapshot.repositories.length,
       cloned: snapshot.repositories.filter((repository) => repository.localPath).length,
     },
+    teams: { homologGroup: snapshot.variables.some((variable) => variable.name === 'TEAMS_HOMOLOGACAO_GRUPO' && variable.set) },
+    aws: {
+      cost: snapshot.awsCost
+        ? { at: snapshot.awsCost.at, days: snapshot.awsCost.days.length, ...(snapshot.awsCost.problem ? { problem: maskMessage(snapshot.awsCost.problem) } : {}) }
+        : undefined,
+      incidents: snapshot.incidents?.length ?? 0,
+    },
+    datadog: snapshot.datadog
+      ? {
+          readAt: snapshot.datadog.readAt,
+          site: snapshot.datadog.site,
+          services: snapshot.datadog.services.length,
+          logs: snapshot.datadog.logs,
+          ...(snapshot.datadog.problem ? { problem: maskMessage(snapshot.datadog.problem) } : {}),
+        }
+      : undefined,
+    // Os bancos: o tipo, o ambiente e como foi a última entrada. O servidor, o usuário e o nome viram x e 9; a senha nunca está aqui.
+    databases: (snapshot.databases ?? []).map((database) => ({
+      flavor: database.flavor,
+      environment: database.environment,
+      auth: database.auth,
+      ssl: database.ssl,
+      host: redactText(database.host),
+      port: database.port,
+      passwordKept: database.passwordKept,
+      agents: database.agents,
+      ...(database.checked
+        ? {
+            checked: {
+              at: database.checked.at,
+              ok: database.checked.ok,
+              version: database.checked.version,
+              canWrite: database.checked.canWrite,
+              ...(database.checked.problem ? { problem: { kind: database.checked.problem.kind, said: database.checked.problem.detail ? maskMessage(database.checked.problem.detail) : undefined } } : {}),
+            },
+          }
+        : {}),
+    })),
+    appUpdate: snapshot.appUpdate
+      ? { status: snapshot.appUpdate.status, version: snapshot.appUpdate.version, problem: snapshot.appUpdate.problem, detail: snapshot.appUpdate.detail ? maskMessage(snapshot.appUpdate.detail) : undefined }
+      : undefined,
+    // Pôr à prova: a última conferência, o que já rodou de verdade e o que o ensaio segurou (só o que e quando).
+    proof: proofReport(snapshot),
     azureCli: findAz()?.kind ?? 'not found',
     copilotEngine: { version: MOTOR_VERSION, engine },
     journal: journal(),

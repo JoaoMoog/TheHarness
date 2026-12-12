@@ -7,6 +7,7 @@ import { taskRoute } from '@shared/contracts/routes';
 import { Button, Modal, Panel, Pill, Select, cx, useDismiss } from '@/components/kit';
 import { CardTypeBadge, levelName } from '@/components/card-tree';
 import { useApp } from '@/lib/app';
+import { rehearsalText } from '@/lib/rehearsal';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
 
@@ -123,8 +124,8 @@ function StateChooser({ status, onChanged, onStale }: { status: CardStatus; onCh
       } else {
         setProblem(s.noConnection);
       }
-    } catch {
-      setProblem(s.noConnection);
+    } catch (error) {
+      setProblem(rehearsalText(error) ?? s.noConnection);
     } finally {
       setBusy(false);
     }

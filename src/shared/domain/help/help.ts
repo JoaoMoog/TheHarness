@@ -49,7 +49,8 @@ export type HelpTopicId =
   // A arrumação (0.29.0): as funções, a caixa "Precisa de mim" e o custo num lugar só.
   | 'functions'
   | 'needsMe'
-  | 'ready';
+  | 'ready'
+  | 'proof';
 
 /** As palavras do glossário: as que o app usa num sentido só dele. */
 export type GlossaryTermId =
@@ -131,6 +132,7 @@ export const TOPIC_TERMS: Readonly<Record<HelpTopicId, readonly GlossaryTermId[]
   functions: [],
   needsMe: ['pedido', 'agente', 'automatico'],
   ready: ['homologacao', 'tarefa', 'card'],
+  proof: [],
 };
 
 /** Tira acentos e caixa, para "promocao" achar "Promoção". */

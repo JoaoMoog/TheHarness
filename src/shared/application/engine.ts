@@ -39,6 +39,9 @@ import { prEnvironmentsActions } from './delivery/pr-environments';
 import { datadogActions } from './delivery/datadog';
 import { appActions } from './app/app-actions';
 import { usageActions } from './connections/usage';
+import { proofActions } from './proof/proof';
+import type { ProofActions } from './proof/proof';
+import { watchServices } from './proof/watched-services';
 import { databaseActions, withDatabasePassword } from './databases/databases';
 import { dependencyActions } from './delivery/dependencies';
 import { estimateActions } from './tasks/estimates';
@@ -187,6 +190,7 @@ const KEPT = [
   'flowLog',
   'reviewLessons',
   'awsCost',
+  'proof',
 ] as const satisfies ReadonlyArray<keyof Snapshot>;
 
 let idSequence = 0;
@@ -206,16 +210,16 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const newId = options.newId ?? defaultNewId;
 
   const loaded = await store.load();
-  const services = options.services ?? {};
+  const given = options.services ?? {};
   // Uma conexão só é oferecida onde há um serviço para fazê-la.
   const available = new Set<ConnectionId>([
-    ...(services.azure ? (['azure'] as const) : []),
-    ...(services.ai ? (['copilot'] as const) : []),
-    ...(services.bedrock ? (['bedrock'] as const) : []),
-    ...(services.calendar ? (['calendar'] as const) : []),
-    ...(services.teams ? (['teams'] as const) : []),
-    ...(services.datadog ? (['datadog'] as const) : []),
-    ...(services.repos ? (['folders'] as const) : []),
+    ...(given.azure ? (['azure'] as const) : []),
+    ...(given.ai ? (['copilot'] as const) : []),
+    ...(given.bedrock ? (['bedrock'] as const) : []),
+    ...(given.calendar ? (['calendar'] as const) : []),
+    ...(given.teams ? (['teams'] as const) : []),
+    ...(given.datadog ? (['datadog'] as const) : []),
+    ...(given.repos ? (['folders'] as const) : []),
   ]);
   const fail = (error: unknown): void => options.onSaveFailed?.(error);
 
@@ -293,7 +297,13 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     });
   }
 
-  function update(changed: Snapshot): void {
+  /** "Pôr à prova", depois que existe. */
+  let proofOwner: ProofActions | undefined;
+
+  function update(incoming: Snapshot): void {
+    // "Pôr à prova" é dono do próprio estado: um retrato de antes, gravado por outra parte, não apaga o que ele anotou.
+    const proofNow = proofOwner?.current();
+    const changed = proofNow !== undefined && incoming.proof !== proofNow ? { ...incoming, proof: proofNow } : incoming;
     if (changed === snapshot) return;
     const before = snapshot;
     // O que o app consegue fazer acompanha o que está conectado.
@@ -338,6 +348,10 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   // Direto no retrato, sem gravar só por isso: vai para o arquivo junto da próxima mudança.
   if (snapshot.alerts === undefined) snapshot = seedAlerts(snapshot, context());
 
+  // Os serviços de fora, vigiados: cada pedido conta para "o que já rodou de verdade", e o modo ensaio segura o que escreveria lá fora.
+  const proof = proofActions({ read: () => snapshot, write: update, context, services: () => services });
+  proofOwner = proof;
+  const services = watchServices(given, proof.hooks);
   const connected = connectedActions({ read: () => snapshot, write: update, context, services });
   // "Validar com IA" e "Pode iniciar".
   const agents = agentActions({ read: () => snapshot, write: update, context, services });
@@ -720,6 +734,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       await agents.sendTestScript(taskId);
     },
     refreshDatadog: datadog.refreshDatadog,
+    checkForReal: proof.checkForReal,
+    setRehearsal: proof.setRehearsal,
+    clearRehearsed: proof.clearRehearsed,
     saveDatabase: databases.saveDatabase,
     removeDatabase: databases.removeDatabase,
     testDatabase: databases.testDatabase,

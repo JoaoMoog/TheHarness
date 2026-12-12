@@ -11,6 +11,7 @@ import type { RoomTarget } from '@shared/domain/control/room';
 import type { GlossaryTermId } from '@shared/domain/help/help';
 import { t } from '@shared/presentation/textos';
 import { navigate } from '@/lib/router';
+import { rehearsalError, rehearsalText } from '@/lib/rehearsal';
 import { workTasks } from '@shared/domain/tasks/card-tree';
 
 /** A única camada que pode estar aberta de cada vez, e do que ela trata. */
@@ -100,6 +101,32 @@ interface AppState {
 
 const AppContext = createContext<AppState | null>(null);
 
+/**
+ * Todo pedido que o modo ensaio segura vira um aviso na hora, com o que o
+ * Maestro teria feito, seja qual for o botão. O erro segue para quem chamou,
+ * já só com a frase do ensaio.
+ */
+function withRehearsalNotice(api: MaestroApi, notify: (text: string) => void): MaestroApi {
+  const wrapped: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(api)) {
+    if (typeof value !== 'function' || name === 'getSnapshot' || name === 'subscribe') {
+      wrapped[name] = value;
+      continue;
+    }
+    wrapped[name] = async (...args: unknown[]) => {
+      try {
+        return await (value as (...given: unknown[]) => unknown).apply(api, args);
+      } catch (error) {
+        const said = rehearsalText(error);
+        if (!said) throw error;
+        notify(said);
+        throw rehearsalError(said);
+      }
+    };
+  }
+  return wrapped as unknown as MaestroApi;
+}
+
 const TOAST_MS = 4500;
 let toastSequence = 0;
 
@@ -136,7 +163,7 @@ export function AppProvider({ api, children }: { api: MaestroApi; children: Reac
   latest.current = snapshot;
   const asking = useMemo<MaestroApi>(
     () => ({
-      ...api,
+      ...withRehearsalNotice(api, notify),
       async focusTask(taskId, how) {
         await api.focusTask(taskId, how);
         if (how && how !== 'click') return;
@@ -145,7 +172,7 @@ export function AppProvider({ api, children }: { api: MaestroApi; children: Reac
         if (shouldAskFlow(now.settings, now.features.ai, task)) setOverlay({ kind: 'agent-flow', taskId });
       },
     }),
-    [api],
+    [api, notify],
   );
 
   const value = useMemo<AppState>(

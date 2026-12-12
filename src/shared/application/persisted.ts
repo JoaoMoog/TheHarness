@@ -104,6 +104,8 @@ import { readBugOrigins } from '../domain/tasks/bug-origin';
 import { readAgentFlows } from '../domain/ai/flows';
 import { DATABASE_ENVIRONMENTS, DATABASE_FLAVORS, MAX_ROWS_DEFAULT, MAX_ROWS_LIMIT, QUERY_LOG_KEEP, TIMEOUT_DEFAULT, TIMEOUT_LIMIT, databasePasswordName, defaultPort } from '../domain/databases/model';
 import type { DatabaseConnection, DatabaseQueryLog } from '../domain/databases/model';
+import type { ProofState } from '../domain/proof/model';
+import { readProof } from '../domain/proof/proof-state';
 
 /**
  * O que o app guarda de um dia para o outro: só o que a pessoa fez. Todo o
@@ -187,6 +189,8 @@ export interface PersistedState {
   reviewLessons?: ReviewLesson[];
   /** O custo da AWS por sistema, da última leitura do Cost Explorer. */
   awsCost?: AwsCostReading;
+  /** Pôr à prova: o uso real, as chaves do ensaio, o que ele segurou e a última conferência. */
+  proof?: ProofState;
   /** O último plano de quem faz o quê na semana. */
   weekPlan?: WeekPlan;
   /** O último guia do primeiro dia de quem chega. */
@@ -1275,6 +1279,7 @@ const KNOWN_KEYS = new Set([
   'flowLog',
   'reviewLessons',
   'awsCost',
+  'proof',
   'weekPlan',
   'firstDay',
   'databases',
@@ -1345,6 +1350,7 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     ...present('flowLog', readFlowLog(raw['flowLog'], taskIds)),
     ...present('reviewLessons', readReviewLessons(raw['reviewLessons'])),
     ...present('awsCost', awsCostReading(raw['awsCost'])),
+    ...present('proof', readProof(raw['proof'])),
     ...present('weekPlan', readWeekPlan(raw['weekPlan'])),
     ...present('firstDay', readFirstDay(raw['firstDay'])),
     ...present('databases', nonEmpty(list(raw['databases']).flatMap(databaseKept))),
@@ -1551,6 +1557,7 @@ export function toSnapshot(
     ...present('flowLog', state.flowLog),
     ...present('reviewLessons', state.reviewLessons),
     ...present('awsCost', state.awsCost),
+    ...present('proof', state.proof),
     ...present('weekPlan', state.weekPlan),
     ...present('firstDay', state.firstDay),
     // Se a senha de cada banco está no cofre: só o nome é sabido, nunca o valor.
@@ -1621,6 +1628,7 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     ...present('flowLog', nonEmpty(snapshot.flowLog ?? [])),
     ...present('reviewLessons', nonEmpty(snapshot.reviewLessons ?? [])),
     ...present('awsCost', snapshot.awsCost),
+    ...present('proof', snapshot.proof),
     ...present('weekPlan', snapshot.weekPlan),
     ...present('firstDay', snapshot.firstDay),
     // A senha não está no retrato; "guardada" é refeito ao abrir, pelo que o cofre tem.

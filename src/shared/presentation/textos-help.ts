@@ -202,6 +202,11 @@ export const helpTexts = {
       what: 'Quantos pedidos o app faz a cada serviço (Azure DevOps, Microsoft 365, Datadog, AWS, GitHub), hora a hora. A situação vem do próprio serviço: quando ele diz que está perto do limite ou manda esperar, aparece aqui e no sino.',
       todo: 'Nada a fazer quando está tudo "Tranquilo". Perto do limite, o Maestro já confere menos vezes sozinho até passar. Na bateria, deixe ligado "Conferir menos vezes na bateria" para economizar.',
     },
+    proof: {
+      title: 'Pôr à prova',
+      what: 'Mostra o que funciona no seu ambiente de verdade. "Conferir de verdade" faz uma leitura inofensiva em cada serviço conectado. O modo ensaio segura o que seria escrito lá fora (post no Teams, card, PR, pipeline, push) e mostra o que iria. "Já rodou de verdade" lista cada função e se ela já deu certo neste computador.',
+      todo: 'Clique em Conferir de verdade e resolva o que ficar vermelho. Ligue o ensaio dos serviços em que ainda não confia, use o app normalmente e veja em "O que o ensaio segurou". Quando estiver certo, desligue a chave daquele serviço.',
+    },
   } satisfies Record<HelpTopicId, { title: string; what: string; todo: string }>,
 
   glossary: {

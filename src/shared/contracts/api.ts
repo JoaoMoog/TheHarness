@@ -32,6 +32,7 @@ import type {
   QueryResult,
 } from '../domain/model';
 import type { Snapshot } from '../domain/snapshot';
+import type { RehearsalTarget } from '../domain/proof/model';
 import type { DemoRequest, DemoScript } from '../domain/delivery/demo-script';
 import type { HistoryAnswer } from '../domain/control/history';
 import type { CardSlice } from '../domain/tasks/slicing';
@@ -661,6 +662,15 @@ export interface MaestroApi {
 
   /** Lê agora os serviços no Datadog (monitores e erros nos logs), em vez de esperar a próxima leitura. Só lê. */
   refreshDatadog(): Promise<void>;
+
+  /* Pôr à prova (`domain/proof`). */
+
+  /** "Conferir de verdade": uma leitura que não muda nada em cada serviço conectado; o resultado fica em `proof.check`. */
+  checkForReal(): Promise<void>;
+  /** Liga ou desliga o modo ensaio de um serviço: ligado, o que seria escrito lá fora é só mostrado. */
+  setRehearsal(target: RehearsalTarget, on: boolean): Promise<void>;
+  /** Limpa a lista do que o ensaio segurou. */
+  clearRehearsed(): Promise<void>;
 
   /* Bancos de dados (só leitura). */
 

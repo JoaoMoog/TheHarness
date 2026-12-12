@@ -6,6 +6,7 @@ import { useApp } from '@/lib/app';
 import { HelpTip } from '@/components/help';
 import { t } from '@/textos';
 import { DatabasesSection } from '@/components/databases';
+import { ProofPanel } from '@/components/proof';
 import { ConnectableCard } from './connectable';
 import { RepositoriesCard } from './repositories';
 import { TeamsCard } from './teams';
@@ -51,6 +52,8 @@ export function ConnectionsScreen(): ReactNode {
 
       {/* Quantos pedidos o app faz a cada serviço, e quão perto do limite. */}
       {nothingYet ? null : <UsagePanel />}
+      {/* Pôr à prova: conferir de verdade, o modo ensaio e o que já rodou. Só com alguma conexão. */}
+      {nothingYet ? null : <ProofPanel />}
 
       {/* Dizer onde cada sistema fica só faz sentido quando já existe um Azure para olhar. */}
       {features.azure && snapshot.systems.length > 0 ? (

@@ -64,6 +64,7 @@ import { usageTexts } from './textos-usage';
 import { rolesTexts } from './textos-roles';
 import { qualityTexts } from './textos-quality';
 import { functionsTexts, needsMeTexts } from './textos-arrumar';
+import { proofTexts } from './textos-proof';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -114,6 +115,8 @@ export const t = {
   /** Erro em produção vira card (`textos-incidents.ts`). */
   incidents: incidentTexts,
   datadog: datadogTexts,
+  /** Pôr à prova: a conferência de verdade, o modo ensaio e o que já rodou (`textos-proof.ts`). */
+  proof: proofTexts,
   homologGroup: homologGroupTexts,
   costs: costsTexts,
   /** Os bancos de dados (`textos-databases.ts`). */

@@ -52,6 +52,7 @@ import type { ReviewLesson } from './review/lessons';
 import type { ConnectionWatchReading } from './connections/watch';
 import type { UsageLog } from './connections/usage';
 import type { AppUpdateState } from './app/update';
+import type { ProofState } from './proof/model';
 
 /** Tudo o que as telas leem, como um retrato coerente. */
 export interface Snapshot {
@@ -154,4 +155,6 @@ export interface Snapshot {
   connectionWatch?: ConnectionWatchReading;
   /** A atualização do próprio app: procurando, baixando, pronta para instalar (`domain/app/update`). Só na memória. */
   appUpdate?: AppUpdateState;
+  /** Pôr à prova: o que já rodou de verdade, as chaves do ensaio, o que ele segurou e a última conferência (`domain/proof`). Só neste computador. */
+  proof?: ProofState;
 }

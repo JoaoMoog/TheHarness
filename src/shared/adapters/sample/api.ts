@@ -67,6 +67,10 @@ import { servicesHealth } from '../../domain/delivery/datadog';
 import { dependencyActions } from '../../application/delivery/dependencies';
 import { estimateActions } from '../../application/tasks/estimates';
 import { appActions } from '../../application/app/app-actions';
+import { proofActions } from '../../application/proof/proof';
+import type { ProofActions } from '../../application/proof/proof';
+import { watchServices } from '../../application/proof/watched-services';
+import { sampleProof } from './proof';
 import { SAMPLE_DATADOG_ERRORS, SAMPLE_DATADOG_ERRORS_BEFORE, pretendAwsCost, sampleAwsCost, sampleDatadogMonitors, sampleDependencies, sampleIncidents } from './production';
 
 /** O exemplo pode fazer tudo: o que ele mostra só depende do que está conectado nele. */
@@ -133,7 +137,9 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
 
   function update(patch: Partial<Snapshot>): void {
     const before = snapshot;
-    const next = { ...snapshot, ...patch };
+    // "Pôr à prova" é dono do próprio estado, como no app.
+    const proofNow = proof?.current();
+    const next = { ...snapshot, ...patch, ...(proofNow !== undefined ? { proof: proofNow } : {}) };
     // O histórico se escreve sozinho, como no app: cada mudança de uma subida vira um registro.
     snapshot = withAudit(before, patch.connections ? { ...next, features: featuresOf(next.connections, EVERYTHING) } : next, context());
     // Um alerta que aparece na Sala pela primeira vez vai para a caixa de avisos, e o tempo em cada tarefa, como no app.
@@ -169,7 +175,10 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     ...(options.appVersion ? { newerVersion: nextMinor(options.appVersion) } : {}),
   });
   // A AWS de mentira só tem o Cost Explorer: os alarmes do exemplo já vêm prontos (sampleIncidents).
-  const services = { ...fakes, health: pretendAwsCost(() => new Date(stamp()), (options.agentDelayMs ?? 900) * 0.5) };
+  // Vigiados como no app: o exemplo também mostra o que já rodou e segura o que o ensaio segura.
+  let proof: ProofActions | undefined;
+  proof = proofActions({ read: () => snapshot, write: (next) => update(next), context, services: () => services });
+  const services = watchServices({ ...fakes, health: pretendAwsCost(() => new Date(stamp()), (options.agentDelayMs ?? 900) * 0.5) }, proof.hooks);
   let teamsSample: ReturnType<typeof sampleTeamsMessages> | undefined;
   const { dispose: _stop, ...connected } = connectedActions({
     read: () => snapshot,
@@ -234,6 +243,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     // Os bancos de dados: um de homologação liberado para os agentes, um de produção e um trazido do DBeaver.
     databases: sampleDatabases(now()),
     databaseLog: sampleDatabaseLog(now()),
+    // Pôr à prova: o que já rodou, o ensaio do Teams ligado e um post segurado.
+    proof: sampleProof(now()),
   };
   // "Ler agora" no Datadog: o mesmo código do app, com o Datadog de mentira.
   const datadog = datadogActions({ read: () => snapshot, write: (next) => update(next), context, services });
@@ -782,6 +793,9 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
       pretendTesterAnswer(taskId);
     },
     refreshDatadog: datadog.refreshDatadog,
+    checkForReal: proof.checkForReal,
+    setRehearsal: proof.setRehearsal,
+    clearRehearsed: proof.clearRehearsed,
     saveDatabase: databases.saveDatabase,
     removeDatabase: databases.removeDatabase,
     testDatabase: databases.testDatabase,
