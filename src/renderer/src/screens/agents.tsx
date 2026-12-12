@@ -17,8 +17,7 @@ import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { HelpTip } from '@/components/help';
 import { t } from '@/textos';
-import { Progress } from '@/components/ui/progress';
-import { CostOverviewPanel } from '@/components/task-cost';
+import { CostSummaryLine } from '@/components/task-cost';
 import { AutopilotPanel } from '@/components/autopilot-panel';
 import { ScreenTabPanel, ScreenTabs } from '@/components/screen-tabs';
 import { useRemembered } from '@/lib/remembered';
@@ -36,29 +35,6 @@ const AGENTS: ReadonlyArray<{ id: AgentId; icon: LucideIcon; feature: FeatureId 
   { id: 'pipeline-explainer', icon: Workflow, feature: 'pipelines' },
   { id: 'writer', icon: PenLine, feature: 'writer' },
 ];
-
-function Usage(): ReactNode {
-  const { snapshot } = useApp();
-  const { used, allowance } = snapshot.aiUsage;
-  return (
-    <Panel className="flex flex-wrap items-center gap-x-10 gap-y-4 p-5">
-      <div className="flex min-w-0 flex-col gap-1">
-        <h2 className="text-sm text-muted-foreground">{t.agents.usage}</h2>
-        <p className="text-[2rem] leading-none font-semibold">{t.agents.usageValue(used, allowance)}</p>
-      </div>
-      <div className="flex min-w-0 flex-1 basis-64 flex-col gap-2">
-        <Progress
-          role="meter"
-          aria-label={t.agents.usage}
-          value={Math.min(used, allowance)}
-          max={allowance}
-          getValueLabel={() => t.agents.usageValue(used, allowance)}
-        />
-        <p className="text-caption text-muted-foreground">{t.agents.usageNote}</p>
-      </div>
-    </Panel>
-  );
-}
 
 function Team(): ReactNode {
   const { snapshot, open } = useApp();
@@ -153,18 +129,20 @@ export function AgentsScreen(): ReactNode {
           </>
         }
       />
+      <CostSummaryLine />
       <AgentTabs />
     </>
   );
 }
 
-type AgentsTab = 'now' | 'flows' | 'team' | 'alone' | 'spend';
-const AGENTS_TABS: readonly AgentsTab[] = ['now', 'flows', 'team', 'alone', 'spend'];
+type AgentsTab = 'now' | 'flows' | 'team' | 'alone';
+const AGENTS_TABS: readonly AgentsTab[] = ['now', 'flows', 'team', 'alone'];
 
 /**
  * A tela de Agentes em abas curtas, em vez de uma página só: Agora (quem está
  * trabalhando e o que fizeram), Fluxos, Agentes e modelos, O que fazem
- * sozinhos e Gastos. A aba aberta fica lembrada.
+ * sozinhos. A aba aberta fica lembrada. Os Gastos foram para Custos (0.29.0):
+ * aqui fica só o resumo do mês, com o link.
  */
 function AgentTabs(): ReactNode {
   const { snapshot } = useApp();
@@ -181,7 +159,6 @@ function AgentTabs(): ReactNode {
         { value: 'flows', label: o.flows },
         { value: 'team', label: o.team },
         { value: 'alone', label: o.alone },
-        { value: 'spend', label: o.spend },
       ]}
     >
       <ScreenTabPanel value="now">
@@ -198,10 +175,6 @@ function AgentTabs(): ReactNode {
       </ScreenTabPanel>
       <ScreenTabPanel value="alone">
         <AutopilotPanel />
-      </ScreenTabPanel>
-      <ScreenTabPanel value="spend">
-        <Usage />
-        <CostOverviewPanel />
       </ScreenTabPanel>
     </ScreenTabs>
   );

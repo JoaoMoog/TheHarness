@@ -14,11 +14,16 @@ import { StatTile, Meter } from '@/components/stat-tile';
 import type { StatDelta } from '@/components/stat-tile';
 import { BarList, ChartOrTable, CumulativeLine, Legend, PROVIDER_COLOR, PROVIDER_ORDER, SpendColumns } from '@/components/cost-charts';
 import { useApp } from '@/lib/app';
+import { AwsWeekPanel } from '@/components/aws-cost';
+import { CostByWorkPanel, TaskCostLines } from '@/components/task-cost';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
 
 /**
- * Inteligência › Custos: o painel para quem decide. Em cima, quatro números
+ * Inteligência › Custos: o painel para quem decide, e o lugar único do custo
+ * desde a 0.29.0 (os Gastos dos Agentes, o custo por sistema da AWS e o
+ * detalhe de cada tarefa vieram para cá; nos outros lugares fica só um número
+ * com o link). Em cima, quatro números
  * (gasto, previsão, orçamento, custo por entrega); depois o acumulado do mês
  * contra o orçamento, o gasto dia a dia, e para onde o dinheiro foi.
  */
@@ -289,6 +294,11 @@ function Tasks({ board }: { board: CostDashboard }): ReactNode {
                   ) : null}
                 </span>
                 <span className="font-medium tabular-nums">{usd(row.dollars)}</span>
+                {row.task?.aiSpend ? (
+                  <Disclosure summary={c.tasks.what} className="basis-full">
+                    <TaskCostLines task={row.task} />
+                  </Disclosure>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -315,13 +325,6 @@ function Aws({ board }: { board: CostDashboard }): ReactNode {
       <PanelHeader
         title={c.aws.title}
         id="costs-aws-title"
-        action={
-          aws.state === 'read' ? (
-            <a href={hrefFor({ screen: 'control' })} className="text-caption text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
-              {c.aws.inRoom}
-            </a>
-          ) : null
-        }
       />
       <div className="flex flex-col gap-3 px-5 pb-5">
         <p className="text-caption text-muted-foreground">{c.aws.hint}</p>
@@ -352,6 +355,29 @@ function Aws({ board }: { board: CostDashboard }): ReactNode {
             </div>
           </div>
         )}
+      </div>
+    </Panel>
+  );
+}
+
+/** O uso do Copilot no mês contra o que o plano dá (estava na tela de Agentes até a 0.29.0). */
+function CopilotUsage(): ReactNode {
+  const { snapshot } = useApp();
+  const { used, allowance } = snapshot.aiUsage;
+  if (allowance <= 0) return null;
+  const share = Math.min(1, used / allowance);
+  const tone = share >= 1 ? 'danger' : share >= 0.8 ? 'warn' : undefined;
+  return (
+    <Panel aria-labelledby="costs-usage-title" className="flex flex-wrap items-center gap-x-10 gap-y-3 p-5">
+      <div className="flex min-w-0 flex-col gap-1">
+        <h2 id="costs-usage-title" className="text-sm text-muted-foreground">
+          {t.agents.usage}
+        </h2>
+        <p className="text-[1.5rem] leading-none font-semibold tabular-nums">{t.agents.usageValue(used, allowance)}</p>
+      </div>
+      <div className="flex min-w-0 flex-1 basis-64 flex-col gap-2">
+        <Meter value={share} label={t.agents.usageValue(used, allowance)} tone={tone} />
+        <p className="text-caption text-muted-foreground">{t.agents.usageNote}</p>
       </div>
     </Panel>
   );
@@ -401,7 +427,12 @@ export function CostsScreen(): ReactNode {
           </div>
         </Panel>
       ) : null}
-      {empty ? <Aws board={board} /> : (
+      {empty ? (
+        <>
+          <Aws board={board} />
+          <AwsWeekPanel />
+        </>
+      ) : (
         <>
           <p className="-mt-2 text-caption text-muted-foreground tabular-nums">
             {c.periodRange(board.from, board.to)}
@@ -413,8 +444,11 @@ export function CostsScreen(): ReactNode {
             <Cumulative board={board} />
             <Daily board={board} />
           </div>
+          <CopilotUsage />
           <Aws board={board} />
+          <AwsWeekPanel />
           <Breakdowns board={board} />
+          <CostByWorkPanel />
           <Tasks board={board} />
           <How />
         </>

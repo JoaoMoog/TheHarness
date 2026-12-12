@@ -141,6 +141,7 @@ export const costsTexts = {
     hint: 'O que a IA gastou em cada tarefa dentro do período.',
     delivered: 'Entregue',
     gone: 'Tarefa apagada',
+    what: 'Em quê (desde o começo da tarefa)',
     open: (title: string) => `Abrir a tarefa ${title}`,
     empty: 'Nenhuma tarefa com gasto de IA neste período.',
     columns: { task: 'Tarefa', cost: 'Custo' },

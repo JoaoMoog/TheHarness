@@ -8,6 +8,7 @@ import { Button, Panel } from '@/components/kit';
 import { HelpTip } from '@/components/help';
 import { Pager } from '@/components/pager';
 import { useApp } from '@/lib/app';
+import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
 
 const PAGE = 6;
@@ -63,11 +64,12 @@ function CostRow({ cost, unit }: { cost: SystemCost; unit: string }): ReactNode 
 }
 
 /**
- * "Custo da AWS" na Sala: quanto cada sistema custou na última semana pelo
- * Cost Explorer (a tag de custo diz de qual sistema é cada recurso), e os
- * aumentos que vieram logo depois de uma Subida. Some sem a tag configurada.
+ * "Custo da AWS" por sistema, em Inteligência › Custos: quanto cada sistema
+ * custou na última semana pelo Cost Explorer (a tag de custo diz de qual
+ * sistema é cada recurso), e os aumentos que vieram logo depois de uma Subida.
+ * Some sem a tag configurada. Na Sala fica só o resumo (`AwsCostPanel`).
  */
-export function AwsCostPanel(): ReactNode {
+export function AwsWeekPanel(): ReactNode {
   const { api, snapshot, now, notify } = useApp();
   const c = t.awsCost;
   const id = useId();
@@ -97,12 +99,12 @@ export function AwsCostPanel(): ReactNode {
   const jumpName = (jump: (typeof jumps)[number]): string => jump.system?.name ?? jump.tag;
 
   return (
-    <Panel aria-labelledby={id} data-tour="awsCost" className="gap-0 py-0">
+    <Panel aria-labelledby={id} className="gap-0 py-0">
       <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-3.5 pb-1">
         <span className="flex items-center gap-1">
           <h2 id={id} className="flex items-center gap-1.5 text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
             <CircleDollarSign aria-hidden className="size-3.5 text-primary" />
-            {c.title}
+            {c.weekTitle}
           </h2>
           <HelpTip topic="awsCost" />
         </span>
@@ -150,6 +152,67 @@ export function AwsCostPanel(): ReactNode {
           {estimated ? `${c.estimated} ` : ''}
           {c.costNote}
         </p>
+      ) : null}
+    </Panel>
+  );
+}
+
+/**
+ * O bloco "Custo da AWS" da Sala, desde a 0.29.0: só o total da semana e os
+ * aumentos depois de uma Subida (o que pede atenção), com o caminho para o
+ * detalhe por sistema em Custos, onde fica todo o custo do app.
+ */
+export function AwsCostPanel(): ReactNode {
+  const { snapshot, now } = useApp();
+  const c = t.awsCost;
+  const id = useId();
+  const reading = snapshot.awsCost;
+  const config = costConfig(snapshot.variables);
+  const costs = useMemo(() => (reading ? costBySystem(reading, snapshot) : []), [reading, snapshot]);
+  const jumps = useMemo(() => (reading ? costJumps(reading, snapshot, config.alertPercent, now) : []), [reading, snapshot, config.alertPercent, now]);
+  if (!config.tagKey && !reading) return null;
+  const unit = reading?.unit ?? 'USD';
+  const week = costs.reduce((sum, cost) => sum + cost.week, 0);
+  return (
+    <Panel aria-labelledby={id} data-tour="awsCost" className="gap-0 py-0">
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-3.5 pb-1">
+        <span className="flex items-center gap-1">
+          <h2 id={id} className="flex items-center gap-1.5 text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+            <CircleDollarSign aria-hidden className="size-3.5 text-primary" />
+            {c.title}
+          </h2>
+          <HelpTip topic="awsCost" />
+        </span>
+      </header>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 pb-3">
+        <p className="text-sm text-muted-foreground">
+          {reading && !reading.problem ? (
+            <>
+              {c.week}: <span className="text-base font-semibold text-foreground tabular-nums">{c.money(week, unit)}</span>
+            </>
+          ) : reading?.problem ? (
+            c.problem(reading.problem)
+          ) : config.tagKey ? (
+            c.reading
+          ) : (
+            c.needsTag
+          )}
+        </p>
+        <a href={hrefFor({ screen: 'costs' })} className="text-sm font-medium text-primary hover:underline">
+          {c.seeInCosts}
+        </a>
+      </div>
+      {jumps.length > 0 ? (
+        <section aria-label={c.jumpsTitle} className="mx-4 mb-3 flex flex-col gap-1.5 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2.5">
+          <h3 className="text-xs font-semibold text-warning">{c.jumpsTitle}</h3>
+          <ul className="flex flex-col gap-1">
+            {jumps.map((jump) => (
+              <li key={`${jump.release.id}-${jump.tag}`} className="text-sm font-medium">
+                {c.jump(jump.system?.name ?? jump.tag, jump.percent, jump.since)}
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
     </Panel>
   );

@@ -118,13 +118,12 @@ test.describe('o jeito da tela', () => {
 
   test('ao abrir de novo, o app volta à tela e à aba onde estava', async ({ page }) => {
     await page.goto('/#agentes');
-    await openTab(page, 'Gastos');
-    await expect(page.getByRole('region', { name: 'Custo por tarefa' })).toBeVisible();
+    await openTab(page, 'O que fazem sozinhos');
 
     // Abrir sem endereço é o app abrindo de novo.
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: 'Agentes' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Gastos' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'O que fazem sozinhos' })).toHaveAttribute('aria-selected', 'true');
 
     // Quem preferir começa sempre pela Sala.
     await page.goto('/#ajustes');

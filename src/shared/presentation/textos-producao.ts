@@ -283,7 +283,7 @@ export const dbRevertTexts = {
 
 export const awsCostTexts = {
   title: 'Custo da AWS',
-  hint: 'Quanto cada sistema custou na AWS na última semana, comparado com a anterior, pelo Cost Explorer. Um aumento logo depois de uma Subida vira aviso.',
+  hint: 'Quanto a AWS custou na última semana, pelo Cost Explorer, e o que ficou mais caro logo depois de uma Subida. O detalhe por sistema fica em Custos.',
   needsTag: 'Defina a tag de custo dos sistemas em Ajustes › Avançado (AWS_CUSTO_TAG) para ver o custo da AWS por sistema.',
   needsAws: 'Conecte a AWS com chaves de acesso ou um perfil para ler o Cost Explorer.',
   reading: 'Lendo o Cost Explorer...',
@@ -307,6 +307,8 @@ export const awsCostTexts = {
   alertBody: (release: string, day: string) => `Subiu depois de ${release} (${weekday(day)}). Vale olhar o que mudou.`,
   costNote: 'Cada leitura do Cost Explorer custa US$ 0,01; o Maestro lê no máximo a cada 6 horas.',
   page: 'Custo da AWS',
+  seeInCosts: 'Por sistema, em Custos',
+  weekTitle: 'Custo da AWS por sistema, na última semana',
 };
 
 function awsCostMoney(value: number, unit: string): string {

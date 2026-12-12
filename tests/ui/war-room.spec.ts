@@ -60,11 +60,14 @@ test.describe('Produção: sala de guerra, hotfix e custo da AWS', () => {
     await expect(hotfix.getByText(/Motivo: Segunda via fora do ar/)).toBeVisible();
   });
 
-  test('o custo da AWS por sistema aparece na Sala, com o aumento depois de uma Subida', async ({ page }) => {
+  test('a Sala mostra o total da AWS na semana e leva ao custo por sistema, em Custos', async ({ page }) => {
     await page.goto('/#sala');
     const cost = page.getByRole('region', { name: 'Custo da AWS' });
     await expect(cost).toBeVisible();
-    await expect(cost.getByText(/na semana/).first()).toBeVisible();
-    await expect(cost.getByRole('img', { name: /Custo por dia de/ }).first()).toBeVisible();
+    await expect(cost.getByText(/Últimos 7 dias/)).toBeVisible();
+    await cost.getByRole('link', { name: 'Por sistema, em Custos' }).click();
+    const bySystem = page.getByRole('region', { name: 'Custo da AWS por sistema, na última semana' });
+    await expect(bySystem.getByText(/na semana/).first()).toBeVisible();
+    await expect(bySystem.getByRole('img', { name: /Custo por dia de/ }).first()).toBeVisible();
   });
 });
