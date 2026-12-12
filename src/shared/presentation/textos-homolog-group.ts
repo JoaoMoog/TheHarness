@@ -69,8 +69,10 @@ export const homologGroupTexts = {
     posted: 'Postado no grupo do Teams.',
     noGroup: 'Escolha o grupo de homologação em Ajustes › Conexões › Teams para postar lá.',
     noTeams: 'Conecte o Teams em Ajustes › Conexões para postar no grupo de homologação.',
+    approvedNote: 'Liberado para produção: o de acordo ficou registrado com quem aprovou e o que disse, e foi para o card. Se alguém achar um problema depois, a tarefa volta.',
     gate: 'Produção espera a aprovação do grupo. Para subir sem ela, registre o de acordo com o motivo.',
     more: (count: number) => `Ver mais ${count}`,
+    waitingGroup: (chat: string) => `Esperando quem testa no grupo "${chat}". A resposta aparece aqui sozinha; se vier por outro caminho, registre.`,
   },
   /** Em Ajustes › Conexões › Teams. */
   settings: {

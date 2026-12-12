@@ -21,7 +21,7 @@ test('o Teams se conecta com o aplicativo do Entra ID e as mensagens viram pedid
   await teams.getByLabel('ID do aplicativo').fill('7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f');
   await teams.getByRole('button', { name: 'Conectar' }).click();
   await expect(teams.getByText('Conectado', { exact: true })).toBeVisible({ timeout: 10_000 });
-  await expect(teams).toContainText('O app só lê as suas conversas');
+  await expect(teams).toContainText('O app lê as suas conversas');
   // O "valeu, pessoal!" fica de fora; o pedido em duas mensagens seguidas vira um só.
   await expect(teams).toContainText('Última leitura: 4 mensagens novas, 2 viraram pedidos.', { timeout: 10_000 });
 

@@ -1660,8 +1660,8 @@ export const t = {
     teams: {
       intro:
         'Com o Teams conectado, as mensagens que chegam nas suas conversas viram pedidos sozinhas: um agente com um modelo básico (barato) lê cada uma e decide se é pedido, de que tipo e se é rápido ou demorado.',
-      clientIdHint: 'O mesmo aplicativo do Entra ID do calendário (Application ID), com a permissão Chat.Read. O passo a passo está logo acima.',
-      readOnly: 'O app só lê as suas conversas (sem canais e sem chat de reunião) e nunca escreve no Teams. Mensagens que não são pedido não ficam guardadas.',
+      clientIdHint: 'O mesmo aplicativo do Entra ID do calendário (Application ID), com a permissão Chat.Read (e ChatMessage.Send e Files.ReadWrite para o grupo de homologação). O passo a passo está logo acima.',
+      readOnly: 'O app lê as suas conversas (sem canais e sem chat de reunião) e só escreve no grupo de homologação que você escolher. Mensagens que não são pedido não ficam guardadas.',
       how: [
         'A cada minuto, o app vê o que chegou nas suas conversas.',
         'O agente do Teams lê e descarta o que não é pedido ("ok", "valeu", conversa).',

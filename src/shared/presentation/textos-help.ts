@@ -87,6 +87,11 @@ export const helpTexts = {
       what: 'Quando uma entrega chega em produção, a IA propõe como a página do sistema na wiki do Azure DevOps fica, a partir da página de hoje, do card e do que o Cérebro sabe.',
       todo: 'Confira o que muda, ajuste o texto e publique. Nada vai para a wiki sem você aprovar; a página anterior fica no histórico da wiki.',
     },
+    homologGroup: {
+      title: 'Teste no grupo do Teams',
+      what: 'A funcionalidade em homologação foi postada no grupo de homologação do Teams, com o roteiro de teste em Excel e quem pediu. Quem testa responde lá, e a resposta aparece aqui sozinha.',
+      todo: '"Aprovado" (ou 👍) libera para produção: o de acordo fica registrado com quem aprovou. "Falhou" volta a tarefa para você e vai como comentário no card. Para subir sem a aprovação, registre o de acordo com o motivo.',
+    },
     forecasts: {
       title: 'Projetos',
       what: 'Quanto falta em cada projeto e se ele está no prazo, pelos cards e prazos de cada sistema.',

@@ -19,6 +19,7 @@ import { Button, Code, Disclosure, Field, Panel, Pill, ScreenHeader, Select, Swi
 import type { Tone } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { HelpTip } from '@/components/help';
+import { HomologGroupSettings } from '@/components/homolog-group';
 import { t } from '@/textos';
 import { Checkbox } from '@/components/ui/checkbox';
 import { RepositoryPicker } from '@/components/repository-picker';
@@ -742,6 +743,7 @@ function TeamsWork(): ReactNode {
           <option value="fazer">{w.cardOption.fazer}</option>
         </Select>
       </Field>
+      <HomologGroupSettings />
     </div>
   );
 }

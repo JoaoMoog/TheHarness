@@ -11,6 +11,7 @@ import { findTask } from '@shared/domain/tasks/naming';
 import { pendingOf } from '@shared/domain/tasks/pending';
 import { stageForEnvironment } from '@shared/domain/delivery/pipeline';
 import { RELEASE_ACTIVE } from '@shared/domain/delivery/release';
+import { homologGroupOf } from '@shared/domain/delivery/homolog-group';
 import { suggestTitle } from '@shared/domain/tasks/request';
 import { nextAction, routeOptionsOf } from '@shared/domain/tasks/route';
 import type { NextAction } from '@shared/domain/tasks/route';
@@ -49,6 +50,7 @@ import { DuePill, UrgentMark } from '@/components/task-signals';
 import { CardChangePanel, CardChangedPill } from '@/components/card-change';
 import { DeliveredPanels } from '@/components/people';
 import { HotfixPanel } from '@/components/hotfix-panel';
+import { HomologGroupPanel } from '@/components/homolog-group';
 import { t } from '@/textos';
 import { ScreenTabPanel, ScreenTabs, TabDot } from '@/components/screen-tabs';
 import { useRemembered } from '@/lib/remembered';
@@ -89,6 +91,8 @@ async function openEditor(api: MaestroApi, taskId: string, notify: (text: string
 function NextStep({ task, action }: { task: Task; action: NextAction }): ReactNode {
   const { api, snapshot, now, open, notify } = useApp();
   const [busy, setBusy] = useState(false);
+  // Com o grupo de homologação escolhido e o Teams conectado, o roteiro vai para o grupo, e a resposta volta sozinha.
+  const toGroup = homologGroupOf(snapshot.variables) !== null && snapshot.connections.some((connection) => connection.id === 'teams' && connection.status === 'connected');
 
   async function work(job: () => Promise<void>, done: string): Promise<void> {
     setBusy(true);
@@ -198,8 +202,8 @@ function NextStep({ task, action }: { task: Task; action: NextAction }): ReactNo
           <p className="text-muted-foreground">{t.route.testScriptNotSent}.</p>
           <span className="flex flex-wrap items-center gap-3">
             <AiNote />
-            <Button variant="primary" busy={busy} onClick={() => work(() => api.sendTestScript(task.id), t.tasks.toast.testScript)}>
-              {a.writeTestScript}
+            <Button variant="primary" busy={busy} onClick={() => work(() => api.sendTestScript(task.id), toGroup ? t.homologGroup.task.posted : t.tasks.toast.testScript)}>
+              {toGroup ? t.homologGroup.task.post : a.writeTestScript}
             </Button>
           </span>
         </>
@@ -207,7 +211,7 @@ function NextStep({ task, action }: { task: Task; action: NextAction }): ReactNo
     case 'wait-client':
       return (
         <>
-          <p className="text-muted-foreground">{a.waitClient}</p>
+          <p className="text-muted-foreground">{task.homologPost?.status === 'waiting' ? t.homologGroup.task.waitingGroup(task.homologPost.chatName) : a.waitClient}</p>
           <span className="flex flex-wrap gap-2">
             <Button onClick={() => work(() => api.recordClientValidation(task.id, 'rejected'), t.tasks.toast.clientRejected)}>
               {a.clientRejected}
@@ -940,6 +944,8 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
         {/* Um card vai para o quadro de um sistema: o sistema vem primeiro. */}
         {features.cardsCreate && task.cardId === undefined && task.stage !== 'done' && task.systemId ? <CardBlock task={task} /> : null}
         {pipelinesRoute ? <Journey task={task} /> : task.card ? <CardProgress task={task} /> : <Progress task={task} />}
+        {/* O teste no grupo de homologação do Teams: o post, a planilha e o que quem testa respondeu. */}
+        <HomologGroupPanel task={task} />
         {/* A revisão antes do PR (os testes neste computador e a leitura da IA): o portão do próximo passo. */}
         {features.review ? <Review task={task} /> : null}
         {/* O que a IA achou no pull request aberto: junto do caminho, antes de aprovar. */}

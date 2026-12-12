@@ -47,6 +47,11 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     version: '0.22.0',
     items: [
       {
+        title: 'Homologação aprovada pelo grupo do Teams',
+        text: 'Cada funcionalidade em homologação vai para o grupo do Teams que você escolher, com o roteiro de teste em Excel e quem pediu. Quem testa responde ali: "aprovado" (ou 👍, ou a planilha toda "Passou") libera para produção; "falhou" volta a tarefa para você e vai como comentário no card.',
+        go: { label: 'Escolher o grupo', to: { screen: 'connections' } },
+      },
+      {
         title: 'Sala equilibrada',
         text: 'A coluna da esquerda virou abas: Minhas tarefas, Parado e prazos e O time. O Check-in e o Meu dia foram para a direita, e cada bloco da direita recolhe pela setinha do canto. O app lembra.',
         go: { label: 'Abrir a Sala', to: { screen: 'control' } },

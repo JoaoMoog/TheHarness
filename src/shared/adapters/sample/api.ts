@@ -270,7 +270,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const dependencies = dependencyActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // A estimativa das tarefas do exemplo, pelas regras, logo que ele abre (a IA de mentira não entra sozinha).
   void estimates.tick({ ai: false }).catch(() => undefined);
-  /** Quem testa responde no grupo de mentira um pouco depois do post: uma ponderação e, em seguida, o aprovado. */
+  /** Quem testa responde no grupo de mentira um pouco depois do post: uma ponderação, uma falha e, depois da correção, o aprovado. */
   function pretendTesterAnswer(taskId: string): void {
     const post = snapshot.tasks.find((task) => task.id === taskId)?.homologPost;
     if (!post?.messageId) return;
@@ -280,7 +280,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
       }, after);
     };
     answer(`${post.messageId}-r1`, 'Testei os casos 1 a 4. O filtro por mês demora uns 5 segundos para carregar, mas funciona.', agentDelayMs * 2);
-    answer(`${post.messageId}-r2`, 'Testado e aprovado, pode seguir para produção!', agentDelayMs * 4);
+    answer(`${post.messageId}-r2`, 'O caso 3 falhou: no celular o PDF abre em branco.', agentDelayMs * 4);
+    answer(`${post.messageId}-r3`, 'Corrigiram e testei de novo no celular: aprovado, pode seguir para produção!', agentDelayMs * 7);
   }
 
   let pumping = false;

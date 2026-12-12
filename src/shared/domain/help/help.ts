@@ -24,6 +24,7 @@ export type HelpTopicId =
   | 'forecasts'
   // Na tela da tarefa.
   | 'wiki'
+  | 'homologGroup'
   // As telas.
   | 'promotions'
   | 'environments'
@@ -86,6 +87,7 @@ export const TOPIC_TERMS: Readonly<Record<HelpTopicId, readonly GlossaryTermId[]
   approvals: ['agente', 'automatico'],
   forecasts: ['card'],
   wiki: ['cerebro', 'card'],
+  homologGroup: ['homologacao', 'subida', 'card'],
   promotions: ['subida', 'promocao', 'congelamento'],
   environments: ['homologacao', 'divergencia', 'promocao'],
   pipelines: ['pipeline'],
