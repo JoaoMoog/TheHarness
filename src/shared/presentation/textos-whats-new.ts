@@ -21,6 +21,47 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     version: '0.19.0',
     items: [
       {
+        title: 'Menu com 5 lugares',
+        text: 'Sala, Trabalho, Entregas, Inteligência e Ajustes. Lugares com mais de uma parte mostram abas embaixo do título; Ajustes virou perguntas, com o Avançado e uma busca.',
+        go: { label: 'Ir para Ajustes', to: { screen: 'settings' } },
+      },
+      {
+        title: 'A Sala do seu jeito',
+        text: 'Escolha Simples, Completa ou "Do meu jeito", e esconda ou mude a ordem dos blocos em "Escolher blocos".',
+        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+      },
+      {
+        title: 'Passeio da primeira vez',
+        text: 'Um passeio guiado mostra cada parte da Sala. Dá para pular e rever quando quiser pelo "?" no topo ou em Ajustes.',
+      },
+      {
+        title: 'Sino com a caixa de avisos',
+        text: 'Os avisos ficam guardados para ler depois, com silenciar por tipo. Na outra aba, o que o Maestro fez sozinho, com Desfazer.',
+      },
+      {
+        title: 'Meu dia',
+        text: 'Um painel na Sala com a daily pronta para colar, as horas para lançar no card, a semana em números e a passagem de bastão.',
+        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+      },
+      {
+        title: 'Parado e prazos, e modo foco',
+        text: 'Pedidos ganham prazo e cobrança pronta para copiar; uma tarefa pode esperar o card de outro time, que o Maestro vigia. "Foco por 1h" segura os avisos e marca o calendário.',
+      },
+      {
+        title: 'O que sobe na Subida',
+        text: 'Clique numa Subida agendada para ver tudo o que vai para produção: cards, pacotes, scripts de banco e commits, com "Copiar tudo".',
+        go: { label: 'Ver as Subidas', to: { screen: 'promotions' } },
+      },
+      {
+        title: 'Erro em produção vira card',
+        text: 'Um alarme de produção aparece na Sala com os erros do log e vira card de bug com um clique.',
+      },
+      {
+        title: 'Estimativa e bibliotecas',
+        text: 'Cada tarefa mostra quanto as parecidas levaram, pelo seu histórico. Em Ambientes, as bibliotecas desatualizadas ou com falha, e um agente que atualiza testando.',
+        go: { label: 'Ver Ambientes', to: { screen: 'environments' } },
+      },
+      {
         title: '"O que é isso?" em cada bloco',
         text: 'O "?" ao lado de cada título explica em uma frase o que o bloco mostra e o que fazer com ele, e leva ao glossário com as palavras do app.',
         go: { label: 'Abrir o glossário', to: 'glossary' },

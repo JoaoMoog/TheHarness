@@ -9,6 +9,7 @@ import { pageOf } from '@shared/kernel/page';
 import { timeAgo } from '@shared/presentation/format/dates';
 import { taskRoute } from '@shared/contracts/routes';
 import { Button, CancelButton, Field, Modal, Panel, Segmented, TextArea, TextInput, cx } from '@/components/kit';
+import { HelpTip } from '@/components/help';
 import { Pager } from '@/components/pager';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
@@ -137,13 +138,16 @@ export function FollowUpsPanel(): ReactNode {
   const shown = pageOf(shownAll, page, PAGE);
   const count = (which: Filter): number => items.filter((item) => inFilter(item, which)).length;
   return (
-    <Panel aria-labelledby={id} className="gap-0 py-0">
+    <Panel aria-labelledby={id} data-tour="followUps" className="gap-0 py-0">
       <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 pt-3.5 pb-2">
         <span className="min-w-0">
-          <h2 id={id} className="flex items-center gap-1.5 text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
-            <Hourglass aria-hidden className="size-3.5" />
-            {f.title}
-          </h2>
+          <span className="flex items-center gap-1">
+            <h2 id={id} className="flex items-center gap-1.5 text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+              <Hourglass aria-hidden className="size-3.5" />
+              {f.title}
+            </h2>
+            <HelpTip topic="followUps" />
+          </span>
           <span className="block text-xs text-muted-foreground">{f.hint}</span>
         </span>
         {items.length > 0 ? (

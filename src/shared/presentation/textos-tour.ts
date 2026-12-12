@@ -29,14 +29,20 @@ export const tourTexts = {
     places: {
       title: 'Os lugares do app',
       body: [
-        'A Sala de controle é a tela inicial. Hoje é o quadro das suas tarefas; Subidas, Ambientes e Pipelines cuidam do caminho até a produção; Agentes e Cérebro são a IA.',
-        'Conexões e Ajustes ficam por último.',
+        'São cinco lugares. A Sala é a tela inicial. Trabalho é o quadro das suas tarefas. Entregas junta Subidas, Ambientes e Pipelines, o caminho até a produção. Inteligência tem os Agentes e o Cérebro.',
+        'Em Ajustes ficam as perguntas de configuração, as Conexões e o Avançado. Lugares com mais de uma parte mostram abas logo abaixo do título.',
       ],
     },
     actions: {
       title: 'Ações rápidas',
       body: [
         'Busque qualquer coisa ou mande um pedido em palavras (Ctrl K). Anote um pedido que chegou, faça o check-in, rode uma pipeline, suba para homologação ou agende uma Subida.',
+      ],
+    },
+    roomMode: {
+      title: 'A Sala do seu jeito',
+      body: [
+        'Simples mostra só suas tarefas, os pedidos e as próximas Subidas. Completa mostra tudo. Em "Escolher blocos" você esconde e muda a ordem do que quiser.',
       ],
     },
     stats: {
@@ -50,6 +56,10 @@ export const tourTexts = {
         '"Ver maior" abre a árvore inteira numa janela.',
       ],
     },
+    followUps: {
+      title: 'Parado e prazos',
+      body: ['As tarefas que esperam alguém e os pedidos com prazo perto. Daqui sai a cobrança pronta para copiar; nada é enviado sozinho.'],
+    },
     team: {
       title: 'O time agora',
       body: ['Em que branch cada colega está mexendo, pelo Azure. Daqui também sai o aviso de homologação, para ninguém subir por cima de um teste.'],
@@ -57,6 +67,14 @@ export const tourTexts = {
     checkin: {
       title: 'Check-in com o Maestro',
       body: ['Conte o que fez e o que vem depois, escrevendo ou falando. No horário dos Ajustes o Maestro lembra de registrar o dia.'],
+    },
+    myDay: {
+      title: 'Meu dia',
+      body: ['A daily pronta para colar, as horas para lançar no card, a sua semana em números e a passagem de bastão para um colega.'],
+    },
+    incidents: {
+      title: 'Erros em produção',
+      body: ['Quando um alarme de produção dispara, ele aparece aqui com os erros do log. Um clique vira card de bug.'],
     },
     timeline: {
       title: 'Linha do tempo',
@@ -81,6 +99,10 @@ export const tourTexts = {
     connections: {
       title: 'As conexões',
       body: ['Cada ponto é uma conexão: verde ligada, vermelho com problema. Clique para conectar o Azure DevOps, a IA e o calendário.'],
+    },
+    alerts: {
+      title: 'Caixa de avisos',
+      body: ['O sino guarda os avisos que passaram, para ler depois e silenciar por tipo. Na outra aba, o que o Maestro fez sozinho, com Desfazer.'],
     },
     help: {
       title: 'Rever quando quiser',

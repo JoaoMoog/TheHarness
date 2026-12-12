@@ -6,6 +6,7 @@ import { weekReady } from '@shared/domain/tasks/week';
 import { dayLogStatus } from '@shared/domain/checkin/day-log';
 import { toLocalDateString } from '@shared/kernel/time';
 import { Panel, cx } from '@/components/kit';
+import { HelpTip } from '@/components/help';
 import { useApp } from '@/lib/app';
 import type { Overlay } from '@/lib/app';
 import { t } from '@/textos';
@@ -51,13 +52,16 @@ export function MyDayPanel(): ReactNode {
   const go = (overlay: Overlay) => () => open(overlay);
 
   return (
-    <Panel aria-labelledby={id} className="gap-0 py-0">
+    <Panel aria-labelledby={id} data-tour="myDay" className="gap-0 py-0">
       <section id="room-my-day" className="flex flex-col gap-3 p-4">
         <header className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id={id} className="flex items-center gap-2 text-sm font-semibold">
-            <Sun aria-hidden className="size-4 text-kind-card" />
-            {m.title}
-          </h2>
+          <span className="flex items-center gap-1">
+            <h2 id={id} className="flex items-center gap-2 text-sm font-semibold">
+              <Sun aria-hidden className="size-4 text-kind-card" />
+              {m.title}
+            </h2>
+            <HelpTip topic="myDay" />
+          </span>
           <span className="text-caption text-muted-foreground">{m.hint}</span>
         </header>
         <p className="text-sm text-muted-foreground" data-testid="my-day-today">

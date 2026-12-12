@@ -6,6 +6,7 @@ import { incidentConfig } from '@shared/domain/delivery/incident';
 import { taskRoute } from '@shared/contracts/routes';
 import { pageOf } from '@shared/kernel/page';
 import { Button, Code, Disclosure, Panel, Pill } from '@/components/kit';
+import { HelpTip } from '@/components/help';
 import type { Tone } from '@/components/kit';
 import { Pager } from '@/components/pager';
 import { useApp } from '@/lib/app';
@@ -132,12 +133,15 @@ export function ProductionIncidents(): ReactNode {
   const shown = pageOf(all, page, PAGE);
 
   return (
-    <Panel aria-labelledby={id} className="gap-0 py-0">
+    <Panel aria-labelledby={id} data-tour="incidents" className="gap-0 py-0">
       <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-3.5 pb-2">
-        <h2 id={id} className="flex items-center gap-1.5 text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
-          <Siren aria-hidden className="size-3.5 text-destructive" />
-          {i.title}
-        </h2>
+        <span className="flex items-center gap-1">
+          <h2 id={id} className="flex items-center gap-1.5 text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+            <Siren aria-hidden className="size-3.5 text-destructive" />
+            {i.title}
+          </h2>
+          <HelpTip topic="incidents" />
+        </span>
         {waiting > 0 ? <span className="text-xs font-medium text-destructive">{i.needsYou(waiting)}</span> : null}
       </header>
       <p className="px-4 pb-2 text-caption text-muted-foreground">{mode === 'desligado' ? i.off : i.modeHint[mode]}</p>

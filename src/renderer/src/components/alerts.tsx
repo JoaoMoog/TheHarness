@@ -57,7 +57,7 @@ export function AlertsButton(): ReactNode {
   const label = a.buttonCount(count);
   return (
     <Tooltip label={label}>
-      <Button aria-label={label} onClick={() => open({ kind: 'alerts' })} className="relative w-9 px-0" data-alerts-button>
+      <Button aria-label={label} onClick={() => open({ kind: 'alerts' })} className="relative w-9 px-0" data-alerts-button data-tour="alerts">
         <Bell aria-hidden className="size-4" />
         {count > 0 ? (
           <span

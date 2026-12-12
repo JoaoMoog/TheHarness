@@ -32,6 +32,21 @@ export const helpTexts = {
       what: 'Uma conversa de um minuto: o que você fez e o que vem depois, escrevendo ou falando.',
       todo: 'O Maestro anota em cada tarefa. No horário dos Ajustes, ele lembra de registrar o dia.',
     },
+    followUps: {
+      title: 'Parado e prazos',
+      what: 'As tarefas que esperam alguém (uma pessoa ou o card de outro time) e os pedidos com prazo perto ou passado.',
+      todo: 'Copie a cobrança pronta ou avise quem pediu. Nada é enviado sozinho: o texto vai para a área de transferência.',
+    },
+    myDay: {
+      title: 'Meu dia',
+      what: 'A daily pronta, as horas de hoje em cada tarefa e a sua semana em números, tudo a partir do que você fez no app.',
+      todo: 'Copie a daily, lance as horas no card do Azure ou passe uma tarefa para um colega com o resumo.',
+    },
+    incidents: {
+      title: 'Erros em produção',
+      what: 'Os alarmes de produção que acabaram de disparar, com os erros do log e a Subida que pode ter causado. Só aparece quando há um.',
+      todo: 'Crie o card de bug com um clique, ou deixe o Maestro criar e começar a investigação sozinho (Ajustes).',
+    },
     timeline: {
       title: 'Linha do tempo',
       what: 'O dia ou a semana em raias coloridas por tipo: pipelines, Subidas, PRs, cards, pedidos e agentes. A linha do "agora" mostra onde você está.',

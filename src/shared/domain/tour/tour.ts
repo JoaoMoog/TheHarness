@@ -10,16 +10,21 @@ export type TourStopId =
   | 'welcome'
   | 'places'
   | 'actions'
+  | 'roomMode'
   | 'stats'
   | 'tasks'
+  | 'followUps'
   | 'team'
   | 'checkin'
+  | 'myDay'
+  | 'incidents'
   | 'timeline'
   | 'feed'
   | 'health'
   | 'approvals'
   | 'forecasts'
   | 'connections'
+  | 'alerts'
   | 'help'
   | 'done';
 
@@ -34,16 +39,21 @@ export const TOUR_ORDER: readonly TourStopId[] = [
   'welcome',
   'places',
   'actions',
+  'roomMode',
   'stats',
   'tasks',
+  'followUps',
   'team',
   'checkin',
+  'myDay',
+  'incidents',
   'timeline',
   'feed',
   'health',
   'approvals',
   'forecasts',
   'connections',
+  'alerts',
   'help',
   'done',
 ];

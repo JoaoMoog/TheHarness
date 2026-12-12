@@ -1654,7 +1654,7 @@ function RoomModeBar(): ReactNode {
   const l = t.roomLayout;
   const hidden = hiddenCount(layout);
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div data-tour="roomMode" className="flex flex-wrap items-center gap-2">
       <Segmented
         size="sm"
         label={l.mode}

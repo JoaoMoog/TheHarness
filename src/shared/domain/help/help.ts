@@ -9,8 +9,11 @@
 export type HelpTopicId =
   // Os blocos da Sala de controle, na ordem em que os olhos leem a tela.
   | 'tasks'
+  | 'followUps'
   | 'team'
   | 'checkin'
+  | 'myDay'
+  | 'incidents'
   | 'timeline'
   | 'feed'
   | 'health'
@@ -67,6 +70,9 @@ export const TOPIC_TERMS: Readonly<Record<HelpTopicId, readonly GlossaryTermId[]
   tasks: ['card', 'pedido', 'onde-parei'],
   team: ['aviso-de-homologacao', 'homologacao'],
   checkin: ['check-in'],
+  followUps: ['pedido', 'card'],
+  myDay: ['check-in', 'card'],
+  incidents: ['card', 'subida', 'agente'],
   timeline: ['subida', 'pipeline', 'pedido'],
   feed: ['pipeline', 'divergencia', 'pedido'],
   health: ['homologacao', 'divergencia', 'subida'],

@@ -135,40 +135,40 @@ describe('Ajustes em perguntas', () => {
 });
 
 describe('Sala do meu jeito', () => {
-  it('a Completa mostra tudo; a Simples, só as tarefas e a linha do tempo', () => {
+  it('a Completa mostra tudo; a Simples, só as tarefas, os erros em produção e a linha do tempo', () => {
     const all = ['top', 'side', 'main'].flatMap((column) => visibleBlocks(DEFAULT_LAYOUT, column as 'top'));
     expect(new Set(all)).toEqual(new Set(ROOM_BLOCKS));
     const simple = setMode(DEFAULT_LAYOUT, 'simple');
     expect(visibleBlocks(simple, 'top')).toEqual([]);
     expect(visibleBlocks(simple, 'side')).toEqual(['tasks']);
-    expect(visibleBlocks(simple, 'main')).toEqual(['timeline']);
-    expect(hiddenCount(simple)).toBe(ROOM_BLOCKS.length - 2);
+    expect(visibleBlocks(simple, 'main')).toEqual(['incidents', 'timeline']);
+    expect(hiddenCount(simple)).toBe(ROOM_BLOCKS.length - 3);
   });
 
   it('esconder um bloco passa para "Do meu jeito", partindo do que se via', () => {
     const fromSimple = toggleBlock(setMode(DEFAULT_LAYOUT, 'simple'), 'timeline', false);
     expect(fromSimple.mode).toBe('custom');
     expect(visibleBlocks(fromSimple, 'side')).toEqual(['tasks']);
-    expect(visibleBlocks(fromSimple, 'main')).toEqual([]);
+    expect(visibleBlocks(fromSimple, 'main')).toEqual(['incidents']);
     const shownAgain = toggleBlock(fromSimple, 'feed', true);
-    expect(visibleBlocks(shownAgain, 'main')).toEqual(['feed']);
+    expect(visibleBlocks(shownAgain, 'main')).toEqual(['incidents', 'feed']);
   });
 
   it('reordena dentro do lugar do bloco, e para nas pontas', () => {
     const down = moveBlock(DEFAULT_LAYOUT, 'tasks', 1);
     expect(down.mode).toBe('custom');
-    expect(visibleBlocks(down, 'side')).toEqual(['team', 'tasks', 'checkin']);
+    expect(visibleBlocks(down, 'side')).toEqual(['followUps', 'tasks', 'team', 'checkin', 'myDay']);
     expect(visibleBlocks(down, 'main')).toEqual(visibleBlocks(DEFAULT_LAYOUT, 'main'));
     expect(moveBlock(DEFAULT_LAYOUT, 'tasks', -1)).toBe(DEFAULT_LAYOUT);
     expect(moveBlock(DEFAULT_LAYOUT, 'forecasts', 1)).toBe(DEFAULT_LAYOUT);
     const upTwice = moveBlock(moveBlock(DEFAULT_LAYOUT, 'health', -1), 'health', -1);
-    expect(visibleBlocks(upTwice, 'main')).toEqual(['health', 'timeline', 'feed', 'approvals', 'forecasts']);
+    expect(visibleBlocks(upTwice, 'main')).toEqual(['incidents', 'health', 'timeline', 'feed', 'approvals', 'forecasts']);
   });
 
   it('voltar a "Do meu jeito" recupera o que foi escolhido', () => {
     const mine = toggleBlock(DEFAULT_LAYOUT, 'team', false);
     const back = setMode(setMode(mine, 'simple'), 'custom');
-    expect(visibleBlocks(back, 'side')).toEqual(['tasks', 'checkin']);
+    expect(visibleBlocks(back, 'side')).toEqual(['tasks', 'followUps', 'checkin', 'myDay']);
   });
 
   it('lê o que foi guardado sem perder blocos: os desconhecidos saem, os que faltam entram', () => {
