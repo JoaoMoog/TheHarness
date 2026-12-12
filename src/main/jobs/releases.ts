@@ -18,8 +18,10 @@ let timer: ReturnType<typeof setInterval> | undefined;
 const warned = new Set<string>();
 const missedSaid = new Set<string>();
 
-function say(title: string, body: string, open: () => void): void {
-  if (!Notification.isSupported()) return;
+/** Guarda o aviso na caixa de avisos e, quando o grupo não está silenciado, mostra no Windows. */
+function say(key: string, release: Release, title: string, body: string, tone: 'danger' | 'warn' | 'info', open: () => void): void {
+  const show = data().recordAlert({ key, group: 'releases', title, body, tone, target: { kind: 'release', releaseId: release.id } });
+  if (!show || !Notification.isSupported()) return;
   const notification = new Notification({ title, body });
   notification.on('click', open);
   notification.show();
@@ -41,13 +43,13 @@ function look(open: () => void): void {
     const at = new Date(release.scheduledFor!).getTime();
     if (!warned.has(release.id) && at > now.getTime() && at - now.getTime() <= RELEASE_HEADS_UP_MS) {
       warned.add(release.id);
-      say(t.releaseWork.headsUpTitle, t.releaseWork.headsUp(release.name, dayAndTime(release.scheduledFor!, now).toLowerCase()), open);
+      say(`release-heads-up:${release.id}:${release.scheduledFor}`, release, t.releaseWork.headsUpTitle, t.releaseWork.headsUp(release.name, dayAndTime(release.scheduledFor!, now).toLowerCase()), 'info', open);
     }
   }
   for (const release of releases.filter((each) => each.status === 'missed')) {
     if (missedSaid.has(release.id)) continue;
     missedSaid.add(release.id);
-    say(t.releaseWork.missedTitle, t.releaseWork.missed, open);
+    say(`release-missed:${release.id}:${release.scheduledFor ?? ''}`, release, t.releaseWork.missedTitle, t.releaseWork.missed, 'danger', open);
   }
 }
 

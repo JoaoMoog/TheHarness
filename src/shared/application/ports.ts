@@ -240,6 +240,8 @@ export interface AzureService {
   comments(org: string, project: string, id: number): Promise<CardComment[]>;
   /** Escreve um comentário num card, ou muda um que o app escreveu (`commentId`). Devolve o número dele. */
   saveComment(org: string, project: string, id: number, text: string, commentId?: number): Promise<number>;
+  /** Apaga um comentário do card (um que o próprio app escreveu, ao "Desfazer"). */
+  deleteComment?(org: string, project: string, id: number, commentId: number): Promise<void>;
   /** Anexa um arquivo ao card (o roteiro de teste, por exemplo), com um comentário no anexo. */
   attachFile?(org: string, project: string, id: number, file: { name: string; data: Uint8Array; comment: string }): Promise<{ url: string }>;
   /**

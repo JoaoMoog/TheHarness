@@ -39,6 +39,7 @@ import { controlTexts } from './textos-control';
 import { teamTexts } from './textos-team';
 import { flowTexts } from './textos-flows';
 import { modelTexts } from './textos-models';
+import { alertTexts, doneTexts } from './textos-alerts';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -68,6 +69,10 @@ export const t = {
   flows: flowTexts,
   /** O modelo de IA de cada agente (`textos-models.ts`). */
   models: modelTexts,
+  /** A caixa de avisos (`textos-alerts.ts`). */
+  alerts: alertTexts,
+  /** "O que o Maestro fez por você" (`textos-alerts.ts`). */
+  done: doneTexts,
   appName: 'Maestro',
 
   common: {

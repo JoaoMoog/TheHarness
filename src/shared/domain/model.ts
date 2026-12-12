@@ -17,6 +17,7 @@ export * from './brain/model';
 export * from './connections/model';
 export * from './calendar/model';
 import type { AutoModes } from './ai/autopilot';
+import type { AlertGroup } from './control/alerts';
 import type { DayLogSettings } from './checkin/model';
 import type { AgentFlow, AgentGuides, AgentModels, AiModelCatalog } from './ai/model';
 
@@ -127,6 +128,8 @@ export interface Settings {
   agentModels?: AgentModels;
   /** O lembrete de registrar o dia (`domain/checkin/day-log`). Ausente: ligado, meia hora antes do fim do dia, de segunda a sexta. */
   dayLog?: DayLogSettings;
+  /** Os grupos da caixa de avisos que a pessoa silenciou (`domain/control/alerts`): guardados, sem aviso do Windows nem número no sino. */
+  mutedAlerts?: AlertGroup[];
   /** A última lista de modelos que cada provedor devolveu para a conta da pessoa. */
   modelCatalogs?: Partial<Record<'copilot' | 'bedrock', AiModelCatalog>>;
 }

@@ -22,7 +22,10 @@ export function watchDayLog(open: () => void): () => void {
     if (!reminderDue(snapshot, now, { busy })) return;
     // Marcado antes de avisar: um aviso por vez, mesmo que o sistema demore a mostrar.
     void data().dayLogReminded();
-    if (!Notification.isSupported()) return;
+    // Também fica na caixa de avisos; com "Registrar o dia" silenciado, só lá.
+    const day = now.toISOString().slice(0, 10);
+    const show = data().recordAlert({ key: `day-log:${day}:${snapshot.dayLog?.snoozedUntil ?? ''}`, group: 'day', title: t.dayLog.notice.title, body: t.dayLog.notice.body, tone: 'info', target: { kind: 'day-log' } });
+    if (!show || !Notification.isSupported()) return;
     const notice = new Notification({ title: t.dayLog.notice.title, body: t.dayLog.notice.body });
     notice.on('click', open);
     notice.show();

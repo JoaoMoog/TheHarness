@@ -10,6 +10,7 @@ import * as connected from '../../domain/connections/connected-state';
 import { endFocusOn } from '../../domain/tasks/focus-state';
 import { moveTask } from '../../domain/tasks/transitions';
 import type { ChangeContext } from '../../domain/tasks/transitions';
+import { recordDone } from '../../domain/control/done';
 import { t } from '../../presentation/textos';
 import { CardChangedError, CardRefusedError, ConnectError } from '../ports';
 import type { AzureService, CardNow, Services } from '../ports';
@@ -137,6 +138,22 @@ export function boardActions(host: BoardHost): BoardActions {
           const settled = withBoard(moved, ({ moved: _gone, ...rest }) => rest);
           return move.why === 'done' ? { ...settled, stage: stageOfCard(now.category) } : settled;
         });
+        // O card andou sozinho (a tarefa começou, ou chegou em homologação): vai para "O que o Maestro fez", com "Desfazer".
+        if ((move.why === 'start' || move.why === 'homologation') && move.from && move.from !== to) {
+          write(
+            recordDone(
+              read(),
+              {
+                kind: 'card-moved',
+                text: t.done.did.cardMoved(task.cardId, move.from, to),
+                taskId,
+                url: task.card.url,
+                undo: { kind: 'card-move', taskId, from: move.from, to },
+              },
+              host.context(),
+            ),
+          );
+        }
         return;
       } catch (error) {
         if (error instanceof CardChangedError) continue;

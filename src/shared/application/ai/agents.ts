@@ -16,6 +16,7 @@ import { noteLabel, pickNotes, systemSummary } from '../../domain/brain/brain-se
 import { variableValue } from '../../domain/connections/variables';
 import { changeTask } from '../../domain/connections/connected-state';
 import type { ChangeContext } from '../../domain/tasks/transitions';
+import { recordDone } from '../../domain/control/done';
 import { t } from '../../presentation/textos';
 import { aiOf } from './ai';
 import { ConnectError, FixError, NotAvailableError, PrevalidationError, isAbort } from '../ports';
@@ -47,7 +48,9 @@ export interface AgentsHost {
   timeoutMs?: { reproduction?: number; fix?: number; testPlan?: number };
 }
 
-export type AgentActions = Pick<MaestroApi, 'validateWithAi' | 'startFix' | 'writeTestPlan' | 'attachTestPlan' | 'stopAgentWork' | 'sendTestScript'> & {
+export type AgentActions = Pick<MaestroApi, 'validateWithAi' | 'startFix' | 'writeTestPlan' | 'stopAgentWork' | 'sendTestScript'> & {
+  /** "Anexar ao card"; `auto` quando o especialista em teste anexou sozinho (vai para "O que o Maestro fez"). */
+  attachTestPlan(taskId: string, options?: { auto?: boolean }): Promise<void>;
   /** Começa "Validar com IA"; resolve quando o trabalho termina, de qualquer jeito que termine. `auto`: um agente automático pediu, e o gasto conta no limite do dia. */
   beginReproduction(taskId: string, options?: { auto?: boolean }): { done: Promise<void> };
   /**
@@ -431,6 +434,23 @@ export function agentActions(host: AgentsHost): AgentActions {
 
       // O pull request aberto passa pela revisão da IA antes de alguém olhar.
       const opened = sent.filter((each) => each.branch.pullRequest);
+      // Cada PR aberto entra em "O que o Maestro fez por você", com "Desfazer" (abandonar o PR).
+      for (const each of opened) {
+        const pr = each.branch.pullRequest!;
+        write(
+          recordDone(
+            read(),
+            {
+              kind: 'fix-pr',
+              text: t.done.did.fixPr(pr.id, each.repository.name, Boolean(options.draft)),
+              taskId,
+              url: pr.url,
+              undo: { kind: 'abandon-pr', project: each.repository.azureProject, repository: each.repository.name, pullRequestId: pr.id },
+            },
+            host.context(),
+          ),
+        );
+      }
       if (org && opened.length > 0) await reviewFix(taskId, runId, opened, org);
     })()
       .catch((error: unknown) => {
@@ -559,7 +579,7 @@ export function agentActions(host: AgentsHost): AgentActions {
   }
 
   /** A planilha do roteiro vai como anexo no card, e um comentário avisa quem acompanha o card. */
-  async function attachTestPlan(taskId: string): Promise<void> {
+  async function attachTestPlan(taskId: string, options: { auto?: boolean } = {}): Promise<void> {
     const snapshot = read();
     const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
     if (!task) throw new Error(`Unknown task "${taskId}".`);
@@ -575,7 +595,22 @@ export function agentActions(host: AgentsHost): AgentActions {
     const data = testPlanXlsx({ task, plan, ...(system ? { system: system.name } : {}) });
     const comment = t.testPlan.comment(file, plan.cases.length);
     await attachFile(org, project, task.cardId, { name: file, data, comment });
-    await services.azure!.saveComment(org, project, task.cardId, `<p>${escapeHtml(comment)} <i>(Maestro)</i></p>`);
+    const commentId = await services.azure!.saveComment(org, project, task.cardId, `<p>${escapeHtml(comment)} <i>(Maestro)</i></p>`);
+    if (options.auto) {
+      write(
+        recordDone(
+          read(),
+          {
+            kind: 'card-comment',
+            text: t.done.did.testPlanAttached(task.cardId),
+            taskId,
+            ...(task.card?.url ? { url: task.card.url } : {}),
+            ...(commentId ? { undo: { kind: 'delete-comment' as const, project, cardId: task.cardId, commentId } } : {}),
+          },
+          host.context(),
+        ),
+      );
+    }
     const now = host.context().now;
     write(
       changeTestPlan(read(), taskId, plan.runId, (current, latest) => ({

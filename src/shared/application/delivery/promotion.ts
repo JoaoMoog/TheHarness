@@ -18,6 +18,7 @@ import { withBoard } from '../../domain/tasks/board-state';
 import { changeTask } from '../../domain/connections/connected-state';
 import * as change from '../../domain/tasks/transitions';
 import type { ChangeContext } from '../../domain/tasks/transitions';
+import { recordDone } from '../../domain/control/done';
 import { t } from '../../presentation/textos';
 import { dayAndTime } from '../../presentation/format/dates';
 import { noticeForTask } from '../../domain/delivery/homolog-notice';
@@ -692,6 +693,7 @@ export function promotionActions(host: PromotionHost): PromotionActions {
       retryOf: runId,
     };
     write({ ...read(), runs: [again, ...read().runs.filter((each) => each.id !== id)] });
+    write(recordDone(read(), { kind: 'pipeline-rerun', text: t.done.did.rerun(pipeline.name), taskId: owner.task.id, url: started.url, undo: { kind: 'cancel-run', runId: id } }, host.context()));
     const promotion = read().tasks.find((candidate) => candidate.id === owner.task.id)?.promotions[owner.environment];
     setPromotion(
       owner.task.id,

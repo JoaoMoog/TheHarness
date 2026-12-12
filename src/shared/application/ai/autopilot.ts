@@ -15,6 +15,8 @@ import { variableValue } from '../../domain/connections/variables';
 import { changeTask } from '../../domain/connections/connected-state';
 import * as change from '../../domain/tasks/transitions';
 import type { ChangeContext } from '../../domain/tasks/transitions';
+import { recordDone } from '../../domain/control/done';
+import type { DoneDraft } from '../../domain/control/done';
 import { t } from '../../presentation/textos';
 import { aiOf } from './ai';
 import type { AgentActions } from './agents';
@@ -133,6 +135,11 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
     }
   }
 
+  /** Vai para "O que o Maestro fez por você". */
+  function did(draft: DoneDraft): void {
+    write(recordDone(read(), draft, host.context()));
+  }
+
   function history(taskId: string, text: string, patch: (task: Task) => Task = (task) => task): void {
     const at = host.context().now;
     write(changeTask(read(), taskId, (task) => patch({ ...task, history: [{ at, text }, ...task.history] })));
@@ -203,7 +210,7 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
       if (needsTestPlanAttached(task, mode) && !tried.has(`attach:${task.id}`)) {
         tried.add(`attach:${task.id}`);
         try {
-          await host.agents.attachTestPlan(task.id);
+          await host.agents.attachTestPlan(task.id, { auto: true });
           history(task.id, t.autopilot.testPlan.history.attached, (current) => ({ ...current, autopilot: { ...current.autopilot, attachedAt: host.context().now } }));
         } catch {
           // Sem card, ou o Azure recusou: o botão "Anexar ao card" continua lá.
@@ -220,6 +227,8 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
       }
       history(task.id, t.autopilot.testPlan.history.auto, (current) => ({ ...current, autopilot: { ...current.autopilot, testPlanAt: host.context().now } }));
       await track(started.done);
+      const plan = taskOf(task.id)?.testPlan;
+      if (plan?.status === 'done' && plan.cases?.length) did({ kind: 'test-plan', text: t.done.did.testPlan(plan.cases.length), taskId: task.id });
       return true;
     }
     return false;
@@ -246,12 +255,17 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
   }
 
   /** Aplica um recado: um pedido vira pendência, uma resposta acrescenta critérios. */
-  function applyMessage(taskId: string, message: CardMessage): void {
+  function applyMessage(taskId: string, message: CardMessage, alone = false): void {
     let snapshot = read();
+    let pendingId: string | undefined;
     if (message.kind === 'request' && message.pending) {
-      snapshot = change.addPending(snapshot, taskId, { text: message.pending, from: message.by, source: 'other' }, host.context()).snapshot;
+      const added = change.addPending(snapshot, taskId, { text: message.pending, from: message.by, source: 'other' }, host.context());
+      snapshot = added.snapshot;
+      pendingId = added.result.id;
     }
     const additions = message.kind === 'answer' ? (message.acceptance ?? []) : [];
+    const before = taskOf(taskId)?.acceptance ?? [];
+    const fresh = additions.filter((line) => !before.some((known) => known.trim().toLowerCase() === line.trim().toLowerCase()));
     const at = host.context().now;
     write(
       changeTask(snapshot, taskId, (task) => {
@@ -268,6 +282,15 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
         };
       }),
     );
+    // Sozinho (modo "Fazer"): vai para "O que o Maestro fez", com "Desfazer".
+    if (alone && (pendingId || fresh.length > 0)) {
+      did({
+        kind: 'card-message',
+        text: t.done.did.cardMessage(message.by, Boolean(pendingId), fresh.length),
+        taskId,
+        undo: { kind: 'card-message', taskId, ...(pendingId ? { pendingId } : {}), acceptance: fresh },
+      });
+    }
   }
 
   async function readCard(task: Task): Promise<void> {
@@ -320,7 +343,7 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
     }));
     // "Fazer": o que dá para aplicar sozinho vai para a tarefa. Uma resposta no card nunca vai sem a pessoa.
     if (modeOf('cardMessages') === 'fazer') {
-      for (const item of items) if ((item.kind === 'request' && item.pending) || (item.kind === 'answer' && item.acceptance?.length)) applyMessage(task.id, item);
+      for (const item of items) if ((item.kind === 'request' && item.pending) || (item.kind === 'answer' && item.acceptance?.length)) applyMessage(task.id, item, true);
     }
   }
 
@@ -401,6 +424,7 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
       const done = sent.length;
       setReplies(taskId, runId, (current) => ({ ...current, status: 'done', progress: undefined, finishedAt: host.context().now, replies: sent }));
       history(taskId, t.autopilot.prReplies.history.done(done));
+      if (done > 0) did({ kind: 'pr-replies', text: t.done.did.prReplies(done), taskId });
     } catch (error) {
       setReplies(taskId, runId, (current) => ({ ...current, status: 'failed', progress: undefined, problem: String((error as Error)?.message ?? error).slice(0, 300) }));
     }
@@ -564,6 +588,7 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
     if (result === 'applied') {
       setResolution(taskId, repositoryId, { ...resolution, status: 'applied', at: host.context().now });
       history(taskId, t.autopilot.branchSync.history.applied(repository.name));
+      did({ kind: 'branch-updated', text: t.done.did.conflictResolved(repository.name), taskId });
       write(
         changeTask(read(), taskId, (current) => ({
           ...current,
@@ -622,7 +647,11 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
           // Sem conflito: junta só neste computador, e só sem arquivos mudados (o `updateBranch` confere).
           if (mode !== 'fazer' || !host.freshness) continue;
           const results = await host.freshness.updateTaskBranch(task.id).catch(() => []);
-          for (const result of results) if (result.result === 'merged') history(task.id, t.autopilot.branchSync.history.merged(result.repository, base));
+          for (const result of results) {
+            if (result.result !== 'merged') continue;
+            history(task.id, t.autopilot.branchSync.history.merged(result.repository, base));
+            did({ kind: 'branch-updated', text: t.done.did.branchMerged(result.repository, base), taskId: task.id });
+          }
           continue;
         }
         if (entry.resolution && (entry.resolution.status === 'ready' || entry.resolution.status === 'running') && entry.resolution.base === base) {
@@ -662,6 +691,8 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
     if (!note || taskOf(taskId)?.stoppedAt?.at !== task.stoppedAt?.at) return;
     const saved = change.saveStoppedNote(read(), taskId, note, host.context());
     write(changeTask(saved, taskId, (current) => (current.stoppedAt ? { ...current, stoppedAt: { ...current.stoppedAt, by: 'ai' } } : current)));
+    const written = taskOf(taskId)?.stoppedAt;
+    if (written) did({ kind: 'stopped-note', text: t.done.did.stoppedNote, taskId, undo: { kind: 'stopped-note', taskId, at: written.at } });
     host.sendToCards?.();
   }
 
@@ -678,7 +709,8 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
       if (found.files.length === 0) continue;
       const raw = await assist(task, { kind: 'commit-message', task: { title: task.title, ...(task.cardId ? { cardId: task.cardId } : {}) }, files: found.files.slice(0, 60), diff: found.diff.slice(0, 20_000), model: modelFor(read(), 'writer') });
       const message = (raw === null ? null : readCommitMessageAnswer(raw, task.cardId)) ?? `${task.cardId ? `#${task.cardId} ` : ''}${t.autopilot.commitMessage.fallback(task.title)}`;
-      await commit({ path: repository.localPath, branch, message });
+      const made = await commit({ path: repository.localPath, branch, message });
+      if (made.committed > 0) did({ kind: 'commit', text: t.done.did.commit(repository.name, message.split('\n')[0]!.slice(0, 120)), taskId });
     }
   }
 

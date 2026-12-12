@@ -10,6 +10,7 @@ import { variableValue } from '../../domain/connections/variables';
 import * as connected from '../../domain/connections/connected-state';
 import * as change from '../../domain/tasks/transitions';
 import type { ChangeContext } from '../../domain/tasks/transitions';
+import { recordDone } from '../../domain/control/done';
 import { t } from '../../presentation/textos';
 import { ORGANIZE_TIMEOUT_MS } from '../connections/connected';
 import { ConnectError, isAbort } from '../ports';
@@ -110,6 +111,7 @@ export function teamsActions(host: TeamsHost): TeamsActions {
     const suggestion = organized?.kind === 'new' ? organized.draft : rulesDraft(item, latest, now());
     const from = organized?.kind === 'new' && organized.requestedBy ? organized.requestedBy : item.from;
     write({ ...latest, inbox: [{ ...item, ...(from ? { from } : {}), suggestion }, ...latest.inbox] });
+    write(recordDone(read(), { kind: 'request-made', text: t.done.did.requestMade(from ?? ''), undo: { kind: 'discard-request', inboxId: item.id } }, host.context()));
     host.received(item.id);
     return true;
   }

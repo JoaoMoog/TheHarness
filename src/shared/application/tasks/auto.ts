@@ -9,6 +9,7 @@ import * as brain from '../../domain/brain/brain-state';
 import * as connected from '../../domain/connections/connected-state';
 import * as change from '../../domain/tasks/transitions';
 import type { ChangeContext } from '../../domain/tasks/transitions';
+import { recordDone } from '../../domain/control/done';
 import { t } from '../../presentation/textos';
 import { CONNECTION_PROBLEMS, ORGANIZE_TIMEOUT_MS } from '../connections/connected';
 import type { ConnectedActions } from '../connections/connected';
@@ -191,6 +192,10 @@ export function autoActions(host: AutoHost): AutoActions {
       host.context(),
     );
     write(made.snapshot);
+    // Sozinho (o Automático): vai para "O que o Maestro fez", com "Desfazer" (o pedido volta para a Caixa de entrada).
+    if (automatic) {
+      write(recordDone(read(), { kind: 'task-made', text: t.done.did.taskMade(made.result.title), taskId: made.result.id, undo: { kind: 'remove-task', taskId: made.result.id } }, host.context()));
+    }
     learnFromMessage(organized, { by: made.result.requestedBy ?? still.from, taskId: made.result.id, systemId: made.result.systemId });
     // Sem a IA, o código dela só é lido quando a pessoa pede.
     if (!withoutAi && !tookOver) readCodeOf(made.result.id, automatic);

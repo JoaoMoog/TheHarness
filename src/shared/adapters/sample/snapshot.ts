@@ -27,6 +27,7 @@ import { SAMPLE_COPILOT_MODELS, SAMPLE_HEAD, fakeRemote } from './fake-services'
 import { toLocalDateString } from '../../kernel/time';
 import { messagePicture } from './picture';
 import { sampleMeetings } from './meetings';
+import { sampleAlerts, sampleDone } from './alerts';
 
 /**
  * Dados inventados para o protótipo. Tudo tem data relativa a "agora", para as
@@ -879,7 +880,8 @@ function sampleAudit(snapshot: Snapshot): AuditEntry[] {
 
 export function buildSampleSnapshot(now: Date): Snapshot {
   const snapshot = buildSampleSnapshotWithoutAudit(now);
-  return { ...snapshot, audit: sampleAudit(snapshot), team: sampleTeam(now, snapshot.repositories), homologNotices: sampleNotices(now) };
+  const full: Snapshot = { ...snapshot, audit: sampleAudit(snapshot), team: sampleTeam(now, snapshot.repositories), homologNotices: sampleNotices(now) };
+  return { ...full, alerts: sampleAlerts(full, now), doneForYou: sampleDone(full, now) };
 }
 
 function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {

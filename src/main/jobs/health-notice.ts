@@ -14,13 +14,13 @@ import { data } from '../app/data';
 const keyOf = (id: string, at: string): string => `${id}@${at}`;
 
 /** As Subidas com um aviso de saúde ruim, e o que dizer de cada uma. */
-export function healthWarnings(snapshot: Snapshot): Array<{ key: string; name: string; why: string; suspect?: string }> {
+export function healthWarnings(snapshot: Snapshot): Array<{ key: string; releaseId: string; name: string; why: string; suspect?: string }> {
   return (snapshot.releases ?? []).flatMap((release) => {
     const health = release.health;
     if (!health?.warnedAt) return [];
     const why = healthReasons(health, { alarm: t.health.reasonAlarm, errors: t.health.reasonErrors }).join('; ');
     const suspect = mainSuspect(release.diagnosis);
-    return [{ key: keyOf(release.id, health.warnedAt), name: release.name, why, ...(suspect ? { suspect: suspect.subject } : {}) }];
+    return [{ key: keyOf(release.id, health.warnedAt), releaseId: release.id, name: release.name, why, ...(suspect ? { suspect: suspect.subject } : {}) }];
   });
 }
 
@@ -30,8 +30,11 @@ export function watchHealthNotices(open: () => void): void {
     for (const warning of healthWarnings(data().getSnapshot())) {
       if (told.has(warning.key)) continue;
       told.add(warning.key);
-      if (!Notification.isSupported()) continue;
-      const notice = new Notification({ title: t.health.notice.title, body: t.health.notice.body(warning.name, warning.why) + (warning.suspect ? t.health.notice.suspect(warning.suspect) : ''), urgency: 'critical' });
+      const body = t.health.notice.body(warning.name, warning.why) + (warning.suspect ? t.health.notice.suspect(warning.suspect) : '');
+      // Também fica na caixa de avisos; com "Saúde de produção" silenciado, só lá.
+      const show = data().recordAlert({ key: `health:${warning.key}`, group: 'health', title: t.health.notice.title, body, tone: 'danger', target: { kind: 'release', releaseId: warning.releaseId } });
+      if (!show || !Notification.isSupported()) continue;
+      const notice = new Notification({ title: t.health.notice.title, body, urgency: 'critical' });
       notice.on('click', open);
       notice.show();
     }

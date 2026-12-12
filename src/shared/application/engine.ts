@@ -3,6 +3,9 @@ import type { AppProblem, BrainNote, ConnectionId } from '../domain/model';
 import { fileOf } from '../domain/brain/brain-file';
 import { brainPages } from '../domain/brain/brain-pages';
 import { withAudit } from '../domain/delivery/audit';
+import { seedAlerts, withRoomAlerts } from '../domain/control/alerts';
+import type { AlertDraft } from '../domain/control/alerts';
+import { inboxActions } from './control/inbox';
 import { featuresOf } from '../domain/connections/features';
 import { VARIABLES } from '../domain/connections/variables';
 import { brainFromOutside, checked, logSince, markMissing, tendNotes, withCounts, withUnreadable } from '../domain/brain/brain-state';
@@ -101,6 +104,11 @@ export interface Engine extends MaestroApi {
    * isso na hora.
    */
   tendBrain(options?: { signal?: AbortSignal; localAi?: boolean }): Promise<void>;
+  /**
+   * Guarda na caixa de avisos um aviso que o app de computador vai mostrar no
+   * Windows. Falso quando o grupo dele está silenciado: aí ele fica só na caixa.
+   */
+  recordAlert(draft: AlertDraft): boolean;
 }
 
 /** Quanto pode levar uma rodada da IA local com o computador parado, se nada a parar antes; o resto espera a próxima. */
@@ -136,6 +144,8 @@ const KEPT = [
   'audit',
   'brainStudy',
   'dayLog',
+  'alerts',
+  'doneForYou',
 ] as const satisfies ReadonlyArray<keyof Snapshot>;
 
 let idSequence = 0;
@@ -247,7 +257,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     // O que o app consegue fazer acompanha o que está conectado.
     const withFeatures = changed.connections === before.connections ? changed : { ...changed, features: featuresOf(changed.connections) };
     // Quem subiu o quê, quando e com qual aprovação: cada mudança de uma subida vira um registro do histórico.
-    const next = withAudit(before, withFeatures, context());
+    // Um alerta que aparece na Sala pela primeira vez vai para a caixa de avisos.
+    const next = withRoomAlerts(before, withAudit(before, withFeatures, context()), context());
     snapshot = next;
     if (before.brain !== next.brain || before.brainLog !== next.brainLog) keepBrain(before, next);
     if (KEPT.some((key) => before[key] !== next[key])) keep();
@@ -279,6 +290,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   update(interruptAll(snapshot, context()));
   // Um período de trabalho ainda aberto também foi interrompido: termina quando foi visto por último, não agora.
   update(recoverFocus(snapshot, context()));
+  // A caixa de avisos começa com o que a Sala já mostra, como visto: só o que aparecer daqui em diante é novidade.
+  // Direto no retrato, sem gravar só por isso: vai para o arquivo junto da próxima mudança.
+  if (snapshot.alerts === undefined) snapshot = seedAlerts(snapshot, context());
 
   const connected = connectedActions({ read: () => snapshot, write: update, context, services });
   // "Validar com IA" e "Pode iniciar".
@@ -398,6 +412,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   /** O que estiver esperando por um card vai agora; o que não puder espera a próxima vez. */
   const sendToCards = (): void => void board.send();
   const cardWriting = cardWritingActions({ read: () => snapshot, write: update, context, services });
+  // A caixa de avisos e o "Desfazer" do que os agentes fizeram sozinhos.
+  const inbox = inboxActions({ read: () => snapshot, write: update, context, services, undoTask: (taskId) => automatic.undoTask(taskId), sendToCards });
   // Os agentes automáticos: o que o app faz sozinho, no modo que a pessoa escolheu na tela Agentes.
   const autopilot = autopilotActions({ read: () => snapshot, write: update, context, services, agents, drift, freshness, sendToCards });
   // A Conversa: as perguntas do dia, as respostas entendidas, cada mudança com "Desfazer".
@@ -558,6 +574,11 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     stopAgentFlow: flows.stopAgentFlow,
     continueAgentFlow: flows.continueAgentFlow,
     studyBrain: study.studyAgain,
+    markAlertsRead: inbox.markAlertsRead,
+    markAlertUnread: inbox.markAlertUnread,
+    muteAlertGroup: inbox.muteAlertGroup,
+    undoDone: inbox.undoDone,
+    recordAlert: inbox.recordAlert,
     makeTask: automatic.makeTask,
     undoTask: automatic.undoTask,
     editTask: automatic.editTask,
