@@ -1,0 +1,226 @@
+import type { GlossaryTermId, HelpTopicId } from '../domain/help/help';
+import type { EmptyNeed } from '../domain/help/empty';
+
+/**
+ * As palavras da ajuda (`t.help`): o "O que é isso?" de cada bloco, o glossário
+ * e as telas vazias que ensinam. As frases dos blocos da Sala são as mesmas do
+ * passeio da primeira vez, mais curtas: quem viu o passeio reconhece; quem
+ * pulou, aprende aqui. Cada uma diz o que o bloco mostra e o que fazer com ele.
+ */
+
+export const helpTexts = {
+  /** O botão "?" ao lado de um título. */
+  what: (title: string) => `O que é ${title}?`,
+  whatShort: 'O que é isso?',
+  related: 'Palavras deste bloco',
+  openGlossary: 'Abrir o glossário',
+  close: 'Fechar',
+
+  topics: {
+    tasks: {
+      title: 'Minhas tarefas',
+      what: 'Em cima, a tarefa em que você está e onde parou. Embaixo, as outras em árvore: iniciativa, épico, feature.',
+      todo: 'Comente direto no card, anote um pedido que chegou ou abra a árvore inteira em "Ver maior".',
+    },
+    team: {
+      title: 'O time agora',
+      what: 'Em que branch cada colega está mexendo, lido do Azure DevOps.',
+      todo: 'Antes de testar em homologação, avise o time daqui, para ninguém subir por cima do seu teste.',
+    },
+    checkin: {
+      title: 'Check-in com o Maestro',
+      what: 'Uma conversa de um minuto: o que você fez e o que vem depois, escrevendo ou falando.',
+      todo: 'O Maestro anota em cada tarefa. No horário dos Ajustes, ele lembra de registrar o dia.',
+    },
+    timeline: {
+      title: 'Linha do tempo',
+      what: 'O dia ou a semana em raias coloridas por tipo: pipelines, Subidas, PRs, cards, pedidos e agentes. A linha do "agora" mostra onde você está.',
+      todo: 'Clique num bloco para ver o detalhe. Use as setas para ir a outro dia ou semana.',
+    },
+    feed: {
+      title: 'Fluxo ao vivo',
+      what: 'Tudo o que acaba de acontecer, o mais novo primeiro: pipelines, pedidos, PRs, Subidas.',
+      todo: 'Quando algo pede uma ação, o botão aparece na própria linha.',
+    },
+    health: {
+      title: 'Saúde por repositório',
+      what: 'Cada repositório em desenvolvimento, homologação e produção: verde, rodando, quebrado ou divergente.',
+      todo: 'O que tem problema vem primeiro. Clique numa célula para ver o log ou levar um commit de volta para a dev.',
+    },
+    approvals: {
+      title: 'Para aprovar',
+      what: 'O que os agentes de IA fizeram e espera o seu ok: correções, respostas a revisões, cards, roteiros de teste.',
+      todo: 'Confira e aprove com um clique. Nada sobe nem é enviado sem você.',
+    },
+    forecasts: {
+      title: 'Projetos',
+      what: 'Quanto falta em cada projeto e se ele está no prazo, pelos cards e prazos de cada sistema.',
+      todo: 'Clique num projeto para ver o card que pode atrasar.',
+    },
+    overview: {
+      title: 'Hoje',
+      what: 'O quadro das suas tarefas, da fila até pronta para produção, com os pedidos que chegaram.',
+      todo: 'Arraste ou abra uma tarefa para começar; um pedido solto vira card com um clique.',
+    },
+    promotions: {
+      title: 'Subidas',
+      what: 'O caminho até a produção: as Subidas marcadas, o que está pronto para subir e o histórico.',
+      todo: 'Agende uma Subida para a melhor hora. O Maestro respeita as janelas de congelamento.',
+    },
+    environments: {
+      title: 'Ambientes',
+      what: 'O que está em desenvolvimento, homologação e produção, lado a lado, e o que só existe num deles.',
+      todo: 'Quando aparecer um commit fora do lugar, leve-o de volta para a dev.',
+    },
+    pipelines: {
+      title: 'Pipelines',
+      what: 'As pipelines do Azure DevOps dos seus sistemas e cada vez que elas rodaram.',
+      todo: 'Rode uma pipeline numa branch ou veja por que uma execução falhou.',
+    },
+    agents: {
+      title: 'Agentes',
+      what: 'Os agentes de IA que trabalham com você, o que cada um deve e não deve fazer, e o modelo de cada um.',
+      todo: 'Edite um agente ou o fluxo de um tipo de card para mudar como a IA trabalha.',
+    },
+    brain: {
+      title: 'Cérebro',
+      what: 'O que a IA sabe dos seus projetos: o que ela leu dos repositórios e o que você ensinou.',
+      todo: 'Ensine algo novo ou corrija uma nota; os agentes leem daqui antes de trabalhar.',
+    },
+    connections: {
+      title: 'Conexões',
+      what: 'Onde o Maestro se liga ao Azure DevOps, à IA (GitHub Copilot ou AWS Bedrock), às pastas e ao calendário.',
+      todo: 'Cada conexão diz o que ela liga no app. Sem nenhuma, o Maestro guarda tudo neste computador.',
+    },
+  } satisfies Record<HelpTopicId, { title: string; what: string; todo: string }>,
+
+  glossary: {
+    title: 'Glossário do Maestro',
+    intro: 'As palavras que o Maestro usa num sentido próprio.',
+    search: 'Procurar uma palavra',
+    noMatch: 'Nenhuma palavra com isso. Tente outro jeito de escrever.',
+    count: (shown: number, total: number) => (shown === total ? `${total} palavras` : `${shown} de ${total} palavras`),
+    terms: {
+      subida: {
+        term: 'Subida',
+        meaning: 'A ida de um conjunto de tarefas para produção. Pode ser agora ou agendada; o Maestro monta a branch de release só com os commits dessas tarefas.',
+        aliases: ['deploy', 'release', 'produção'],
+      },
+      promocao: {
+        term: 'Promoção',
+        meaning: 'Levar uma tarefa de um ambiente para o próximo: de desenvolvimento para homologação, por pull request e pipeline.',
+        aliases: ['promover', 'subir para homolog'],
+      },
+      homologacao: {
+        term: 'Homologação',
+        meaning: 'O ambiente de teste antes da produção, onde quem pediu confere a tarefa e dá o de acordo.',
+        aliases: ['homolog', 'hml', 'teste'],
+      },
+      'aviso-de-homologacao': {
+        term: 'Aviso de homologação',
+        meaning: 'Um card no Azure que avisa o time que você está testando em homologação. Enquanto ele vale, ninguém sobe nada por cima.',
+        aliases: ['travar homologação'],
+      },
+      congelamento: {
+        term: 'Congelamento',
+        meaning: 'Uma janela em que nada sobe para produção, como o fim do mês ou uma data crítica. Uma exceção fica registrada com o motivo.',
+        aliases: ['freeze', 'janela'],
+      },
+      pipeline: {
+        term: 'Pipeline',
+        meaning: 'A automação do Azure DevOps que compila, testa e publica o código de um repositório.',
+        aliases: ['build', 'esteira'],
+      },
+      divergencia: {
+        term: 'Divergência',
+        meaning: 'Um commit que está num ambiente (homologação ou produção) e não está na dev. O Maestro avisa e oferece "Levar para a dev".',
+        aliases: ['divergente', 'commit fora do lugar'],
+      },
+      card: {
+        term: 'Card',
+        meaning: 'Um item do Azure Boards: iniciativa, épico, feature, história, tarefa ou bug. Cada tarefa do Maestro segue o card dela.',
+        aliases: ['work item', 'item'],
+      },
+      pedido: {
+        term: 'Pedido',
+        meaning: 'Algo que chegou por mensagem, Teams ou conversa e ainda não é card. A IA organiza e você cria o card com um clique.',
+        aliases: ['pedido solto', 'demanda'],
+      },
+      'onde-parei': {
+        term: 'Onde parei',
+        meaning: 'Uma nota curta do ponto em que você deixou a tarefa, para voltar a ela sem precisar lembrar.',
+      },
+      'check-in': {
+        term: 'Check-in',
+        meaning: 'Uma conversa curta com o Maestro sobre o que você fez e o que vem depois. O que mudou vai para as tarefas.',
+        aliases: ['registrar o dia'],
+      },
+      agente: {
+        term: 'Agente',
+        meaning: 'Uma IA com uma função só: organizar pedidos, revisar código, corrigir um build, escrever um roteiro de teste.',
+        aliases: ['ia', 'robô'],
+      },
+      'fluxo-de-agentes': {
+        term: 'Fluxo de agentes',
+        meaning: 'A sequência de agentes que trabalha num tipo de card, como bug ou feature, com as paradas em que espera o seu ok.',
+        aliases: ['fluxo'],
+      },
+      automatico: {
+        term: 'Automático',
+        meaning: 'O modo em que os agentes trabalham sozinhos e deixam tudo pronto em "Para aprovar". Nada é enviado sem você.',
+        aliases: ['piloto automático'],
+      },
+      cerebro: {
+        term: 'Cérebro',
+        meaning: 'O que a IA sabe dos seus projetos: notas que ela monta lendo os repositórios e o que você ensina. Os agentes leem daqui.',
+        aliases: ['memória', 'conhecimento'],
+      },
+    } satisfies Record<GlossaryTermId, { term: string; meaning: string; aliases?: readonly string[] }>,
+  },
+
+  /** O aviso do alto da Sala quando falta conectar o principal. */
+  setup: {
+    title: (names: string[]) => `Falta conectar ${names.join(' e ')}`,
+    names: { azure: 'o Azure DevOps', ai: 'uma IA' } as Record<'azure' | 'ai', string>,
+    why: {
+      azure: 'Azure DevOps: traz seus cards, repositórios, pipelines e Subidas para a Sala.',
+      ai: 'IA (GitHub Copilot ou AWS Bedrock): deixa os agentes organizarem pedidos, revisarem e corrigirem para você aprovar.',
+    } as Record<'azure' | 'ai', string>,
+  },
+
+  /** As telas vazias que ensinam: por que está vazio e o que fazer. */
+  empty: {
+    connect: {
+      azure: 'Conecte o Azure DevOps',
+      ai: 'Conecte uma IA',
+      folders: 'Escolha as pastas dos repositórios',
+      calendar: 'Conecte o calendário',
+    } satisfies Record<EmptyNeed, string>,
+    connectButton: 'Ir para Conexões',
+    /** Por que cada bloco fica vazio quando falta a conexão dele: o que apareceria ali. */
+    blocks: {
+      tasks: 'Com ele, os seus cards aparecem aqui em árvore. Enquanto isso, anote os pedidos que chegam: eles viram tarefas neste computador.',
+      timeline: 'Com ele, as pipelines, Subidas, PRs e prazos do dia aparecem aqui, cada um na sua raia.',
+      feed: 'Com ele, cada pipeline que roda, cada PR que pede você e cada Subida aparece aqui na hora.',
+      health: 'Com ele, cada repositório aparece aqui em desenvolvimento, homologação e produção.',
+      approvals: 'Com ela, os agentes deixam aqui correções, respostas a revisões e cards prontos para o seu ok.',
+      forecasts: 'Com ele, cada projeto aparece aqui com quanto falta e se está no prazo.',
+      team: 'Com ele, você vê aqui em que branch cada colega está mexendo.',
+    },
+    /** Quando está tudo conectado e só não há nada: o que vai aparecer e como fazer aparecer. */
+    quiet: {
+      tasks: 'Nada mais na sua fila. Um pedido anotado acima, ou um card novo seu no Azure, aparece aqui.',
+      timeline: 'Nada hoje ainda. Quando uma pipeline rodar ou uma Subida for marcada, aparece na raia dela.',
+      feed: 'Nada novo nas últimas horas. Pipelines, PRs e pedidos aparecem aqui assim que acontecem.',
+      health: 'Nenhum sistema com repositórios ainda. Escolha os repositórios de cada projeto em Conexões.',
+      approvals: 'Nada esperando você. Quando um agente deixar algo pronto, aparece aqui.',
+      forecasts: 'Nenhum projeto com tarefas ainda. Quando um card seu tiver prazo, o projeto dele aparece aqui.',
+      releases: 'Nenhuma Subida marcada. Agende uma quando houver tarefa aprovada em homologação.',
+      brain: 'O Cérebro ainda está vazio. Ensine a primeira nota, ou deixe o Maestro ler os repositórios dos seus projetos.',
+    },
+    scheduleRelease: 'Agendar Subida',
+    capture: 'Anotar pedido',
+    teach: 'Ensinar algo',
+    toConnections: 'Escolher repositórios',
+  },
+};

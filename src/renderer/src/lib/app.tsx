@@ -7,6 +7,7 @@ import type { AgentId, CapturedImage, EnvironmentId, Task } from '@shared/domain
 import { shouldAskFlow } from '@shared/domain/ai/flows';
 import type { Features } from '@shared/domain/connections/features';
 import type { RoomTarget } from '@shared/domain/control/room';
+import type { GlossaryTermId } from '@shared/domain/help/help';
 import { t } from '@shared/presentation/textos';
 import { navigate } from '@/lib/router';
 import { workTasks } from '@shared/domain/tasks/card-tree';
@@ -45,7 +46,11 @@ export type Overlay =
   /** "Minhas tarefas" numa janela maior, com a árvore inteira para expandir e recolher. */
   | { kind: 'my-tasks' }
   /** "Sala do meu jeito": quais blocos da Sala aparecem e em que ordem. */
-  | { kind: 'room-layout' };
+  | { kind: 'room-layout' }
+  /** O glossário do app; aberto numa palavra, rola até ela. */
+  | { kind: 'glossary'; term?: GlossaryTermId }
+  /** "Novidades desta versão": as notas ainda não vistas, ou (`all`) as de todas as versões. */
+  | { kind: 'whats-new'; all?: boolean };
 
 export interface Toast {
   id: number;

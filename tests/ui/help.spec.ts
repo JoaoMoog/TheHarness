@@ -1,0 +1,103 @@
+import { expect, test } from '@playwright/test';
+
+/** "O que é isso?" em cada bloco, o glossário, as telas vazias que ensinam e as novidades da versão. */
+
+test.describe('a ajuda de cada bloco', () => {
+  test('o "?" de um bloco da Sala explica o bloco e leva à palavra no glossário', async ({ page }) => {
+    await page.goto('/');
+    for (const block of ['Minhas tarefas', 'O time agora', 'Check-in com o Maestro', 'Linha do tempo', 'Fluxo ao vivo', 'Saúde por repositório', 'Para aprovar', 'Projetos']) {
+      await expect(page.getByRole('button', { name: `O que é ${block}?` })).toBeVisible();
+    }
+    await page.getByRole('button', { name: 'O que é Saúde por repositório?' }).click();
+    const tip = page.getByRole('dialog', { name: 'Saúde por repositório' });
+    await expect(tip.getByText(/em desenvolvimento, homologação e produção/)).toBeVisible();
+    await tip.getByRole('button', { name: 'Divergência' }).click();
+
+    const glossary = page.getByRole('dialog', { name: 'Glossário do Maestro' });
+    await expect(glossary).toBeVisible();
+    await expect(glossary.locator('[aria-current="true"]')).toContainText('Divergência');
+    await glossary.getByRole('searchbox', { name: 'Procurar uma palavra' }).fill('deploy');
+    await expect(glossary.getByRole('term')).toHaveText(['Subida']);
+    await page.keyboard.press('Escape');
+    await expect(glossary).toBeHidden();
+  });
+
+  test('o "?" fecha com Esc e devolve o foco ao botão', async ({ page }) => {
+    await page.goto('/');
+    const button = page.getByRole('button', { name: 'O que é Fluxo ao vivo?' });
+    await button.click();
+    await expect(page.getByRole('dialog', { name: 'Fluxo ao vivo' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(button).toBeFocused();
+  });
+
+  test('as telas também têm o "?" ao lado do título', async ({ page }) => {
+    for (const [hash, title] of [['subidas', 'Subidas'], ['ambientes', 'Ambientes'], ['pipelines', 'Pipelines'], ['agentes', 'Agentes'], ['cerebro', 'Cérebro'], ['conexoes', 'Conexões'], ['hoje', 'Hoje']] as const) {
+      await page.goto(`/#${hash}`);
+      await expect(page.getByRole('button', { name: `O que é ${title}?` })).toBeVisible();
+    }
+  });
+});
+
+test.describe('telas vazias que ensinam', () => {
+  test('sem nada conectado, a Sala diz uma vez o que falta e cada bloco diz o que apareceria ali', async ({ page }) => {
+    await page.goto('/?dados=locais');
+    const banner = page.getByTestId('setup-banner');
+    await expect(banner).toContainText('Falta conectar o Azure DevOps e uma IA');
+    await expect(page.getByRole('link', { name: 'Conecte o Azure DevOps' })).toHaveCount(6);
+    await expect(page.getByRole('link', { name: 'Conecte uma IA' })).toHaveCount(1);
+    await expect(page.getByText('Com ele, cada repositório aparece aqui em desenvolvimento, homologação e produção.')).toBeVisible();
+    await banner.getByRole('link', { name: 'Ir para Conexões' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Conexões' })).toBeVisible();
+  });
+
+  test('com tudo conectado, não há aviso de conexão', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByTestId('setup-banner')).toHaveCount(0);
+    await expect(page.locator('[data-empty="connect"]')).toHaveCount(0);
+  });
+});
+
+test.describe('novidades desta versão', () => {
+  test('abre sozinha depois de atualizar, uma vez só', async ({ page }) => {
+    // O Playwright se anuncia como robô; aqui ele finge ser uma pessoa que acabou de atualizar.
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'webdriver', { get: () => false });
+      if (!sessionStorage.getItem('primeira')) {
+        sessionStorage.setItem('primeira', '1');
+        localStorage.setItem('maestro-novidades-vistas', '0.1.0');
+        // O passeio da primeira vez, quando existir, já foi visto.
+        localStorage.setItem('maestro-passeio-visto', '99');
+      }
+    });
+    await page.goto('/');
+    const news = page.getByRole('dialog', { name: 'Novidades desta versão' });
+    await expect(news).toBeVisible({ timeout: 10_000 });
+    await expect(news.getByText('"O que é isso?" em cada bloco')).toBeVisible();
+    await news.getByRole('button', { name: 'Entendi' }).click();
+    await expect(news).toBeHidden();
+
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await page.waitForTimeout(2_000);
+    await expect(news).toBeHidden();
+  });
+
+  test('"Abrir o glossário" de uma novidade leva ao glossário, e Ajustes mostra de novo', async ({ page }) => {
+    await page.goto('/#ajustes');
+    await page.getByRole('button', { name: 'Ver as novidades' }).click();
+    const news = page.getByRole('dialog', { name: 'Novidades desta versão' });
+    await expect(news.getByText('Versão 0.19.0')).toBeVisible();
+    await news.getByRole('button', { name: 'Abrir o glossário' }).click();
+    await expect(page.getByRole('dialog', { name: 'Glossário do Maestro' })).toBeVisible();
+  });
+
+  test('não abre sozinha para os testes de tela', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await page.waitForTimeout(2_000);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+});

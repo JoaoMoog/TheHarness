@@ -1,4 +1,4 @@
-import { Minus, Monitor, Moon, Plus, Sun } from 'lucide-react';
+import { BookOpen, Minus, Monitor, Moon, Plus, Sparkles, Sun } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { LocalAiChoice, LocalAiModel, LocalAiPurpose, Settings } from '@shared/domain/model';
@@ -586,7 +586,7 @@ function ConversationPanel(): ReactNode {
 }
 
 function GeneralSettings(): ReactNode {
-  const { api, snapshot, features } = useApp();
+  const { api, snapshot, features, open } = useApp();
   const [theme, setTheme] = useThemeChoice();
   const settings = snapshot.settings;
   const startupId = useId();
@@ -656,6 +656,14 @@ function GeneralSettings(): ReactNode {
           {t.appName} · {t.settings.version(__APP_VERSION__)}
         </p>
         <p className="text-muted-foreground">{snapshot.isSampleData ? t.settings.prototype : t.local.about}</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button icon={<Sparkles aria-hidden className="size-4" />} onClick={() => open({ kind: 'whats-new', all: true })}>
+            {t.whatsNew.replay}
+          </Button>
+          <Button icon={<BookOpen aria-hidden className="size-4" />} onClick={() => open({ kind: 'glossary' })}>
+            {t.help.openGlossary}
+          </Button>
+        </div>
       </Panel>
     </>
   );

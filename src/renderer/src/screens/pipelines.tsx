@@ -8,6 +8,7 @@ import { RunRow, RunStatusPill, StageFlow } from '@/components/pipeline';
 import { Button, Code, EmptyNote, Panel, PanelHeader, ScreenHeader, Select, Tag, TextInput, cx } from '@/components/kit';
 import { useApp, useSystemFilter } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
+import { HelpTip } from '@/components/help';
 import { t } from '@/textos';
 import { Table, TableBody, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -220,7 +221,7 @@ export function PipelinesScreen({ pipelineId }: { pipelineId?: string }): ReactN
 
   return (
     <>
-      <ScreenHeader title={t.pipelines.title} intro={t.pipelines.intro} />
+      <ScreenHeader title={t.pipelines.title} help={<HelpTip topic="pipelines" />} intro={t.pipelines.intro} />
       <div className="grid items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
         <PipelineList pipelines={pipelines} selectedId={selected?.id} />
         {selected ? <Detail pipeline={selected} /> : null}

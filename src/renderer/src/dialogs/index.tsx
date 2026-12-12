@@ -15,6 +15,9 @@ import { PasteVariablesDialog } from '@/screens/variables';
 import { TeachDialog } from '@/screens/brain';
 import { MyTasksDialog, RoomLayoutDialog } from '@/screens/control';
 
+import { GlossaryDialog } from '@/components/help';
+import { WhatsNewDialog } from '@/components/whats-new';
+
 /** Mostra a camada que estiver aberta, se houver. */
 export function Overlays(): ReactNode {
   const { overlay } = useApp();
@@ -65,5 +68,9 @@ export function Overlays(): ReactNode {
       return <MyTasksDialog />;
     case 'room-layout':
       return <RoomLayoutDialog />;
+    case 'glossary':
+      return <GlossaryDialog key={overlay.term ?? 'all'} term={overlay.term} />;
+    case 'whats-new':
+      return <WhatsNewDialog all={overlay.all} />;
   }
 }

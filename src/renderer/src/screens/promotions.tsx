@@ -19,6 +19,7 @@ import { ReleasePlanPanel } from '@/components/release-plan';
 import type { Tone } from '@/components/kit';
 import { useApp, useSystemFilter } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
+import { EmptyState, HelpTip } from '@/components/help';
 import { t } from '@/textos';
 import { Table, TableBody, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -83,7 +84,10 @@ function Agenda(): ReactNode {
     <Panel>
       <PanelHeader title={t.promotions.agenda} />
       {upcoming.length === 0 ? (
-        <EmptyNote>{t.promotions.agendaEmpty}</EmptyNote>
+        <EmptyState
+          quietText={t.help.empty.quiet.releases}
+          action={features.release ? { label: t.help.empty.scheduleRelease, icon: <CalendarClock aria-hidden className="size-4" />, run: () => open({ kind: 'schedule-release' }) } : undefined}
+        />
       ) : (
         <ul className="divide-y divide-border pb-2">
           {upcoming.map((item) => {
@@ -498,7 +502,7 @@ export function PromotionsScreen(): ReactNode {
   const { features } = useApp();
   return (
     <>
-      <ScreenHeader title={t.promotions.title} intro={t.promotions.intro} />
+      <ScreenHeader title={t.promotions.title} help={<HelpTip topic="promotions" />} intro={t.promotions.intro} />
       <Agenda />
       {features.release ? <ReleasePlanPanel /> : null}
       {features.release ? <ReleaseCandidates /> : null}

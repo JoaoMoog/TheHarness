@@ -14,6 +14,7 @@ import { FlowsPanel } from '@/components/flow-editor';
 import { AgentModelLine, ModelsPanel } from '@/components/agent-model';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
+import { HelpTip } from '@/components/help';
 import { t } from '@/textos';
 import { Progress } from '@/components/ui/progress';
 import { CostOverviewPanel } from '@/components/task-cost';
@@ -133,6 +134,7 @@ export function AgentsScreen(): ReactNode {
     <>
       <ScreenHeader
         title={t.agents.title}
+        help={<HelpTip topic="agents" />}
         intro={t.agents.intro}
         actions={
           <Button icon={<SlidersHorizontal aria-hidden className="size-4" />} onClick={() => open({ kind: 'agent-guide', agent: 'base' })}>

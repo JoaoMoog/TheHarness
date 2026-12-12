@@ -37,6 +37,8 @@ import type { RiskLevel, SensitiveKind } from '../domain/delivery/risk';
 import { autopilotTexts } from './textos-autopilot';
 import { controlTexts } from './textos-control';
 import { questionTexts, roomLayoutTexts } from './textos-ajustes';
+import { helpTexts } from './textos-help';
+import { whatsNewTexts } from './textos-whats-new';
 import { teamTexts } from './textos-team';
 import { flowTexts } from './textos-flows';
 import { modelTexts } from './textos-models';
@@ -68,6 +70,10 @@ export const t = {
   questions: questionTexts,
   /** "Sala do meu jeito" (`textos-ajustes.ts`). */
   roomLayout: roomLayoutTexts,
+  /** O "O que é isso?", o glossário e as telas vazias que ensinam (`textos-help.ts`). */
+  help: helpTexts,
+  /** "Novidades desta versão" (`textos-whats-new.ts`). */
+  whatsNew: whatsNewTexts,
   team: teamTexts,
   /** Os fluxos de agentes e o jeito de cada agente (`textos-flows.ts`). */
   flows: flowTexts,

@@ -17,6 +17,7 @@ const GITHUB_LOGINS: readonly GithubLogin[] = ['github', 'ghe', 'entra'];
 import { Button, Code, Disclosure, Field, Panel, Pill, ScreenHeader, Select, Switch, TextInput, cx } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { useApp } from '@/lib/app';
+import { HelpTip } from '@/components/help';
 import { t } from '@/textos';
 import { Checkbox } from '@/components/ui/checkbox';
 import { RepositoryPicker } from '@/components/repository-picker';
@@ -1018,7 +1019,7 @@ export function ConnectionsScreen(): ReactNode {
   const connections = ORDER.flatMap((id) => snapshot.connections.find((connection) => connection.id === id) ?? []);
   return (
     <>
-      <ScreenHeader title={t.connections.title} intro={nothingYet ? t.local.connectionsIntro : t.connections.intro} />
+      <ScreenHeader title={t.connections.title} help={<HelpTip topic="connections" />} intro={nothingYet ? t.local.connectionsIntro : t.connections.intro} />
       <ul className="grid gap-4 md:grid-cols-2">
         {connections.map((connection) =>
           isConnectable(connection) ? (
