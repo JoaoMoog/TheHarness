@@ -4,6 +4,7 @@ import type { FixProblem, FixWork, FlowRun, Prevalidation, Reproduction, TestPla
 import type { ReleaseConsent } from '../delivery/model';
 import type { HomologPost } from '../delivery/homolog-group';
 import type { TaskSpend } from './cost';
+import type { BugOrigin } from './bug-origin';
 
 /* ----------------------------------------------------------------- tarefas */
 
@@ -264,6 +265,8 @@ export interface Task {
   requesterTold?: RequesterTold;
   /** A atualização da página do sistema na wiki do Azure DevOps, proposta pela IA depois que a tarefa chegou em produção (`domain/brain/wiki`). */
   wikiDraft?: WikiDraft;
+  /** Num bug: a entrega de onde ele veio, confirmada pela pessoa, e as que ela disse que não são (`domain/tasks/bug-origin`). */
+  bugOrigins?: BugOrigin[];
 }
 
 /* ------------------------------------------ avisar quem pediu, e a wiki */

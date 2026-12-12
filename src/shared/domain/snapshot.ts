@@ -40,6 +40,8 @@ import type { Alert } from './control/alerts';
 import type { DoneEntry } from './control/done';
 import type { AgentQueue } from './ai/parallel';
 import type { DemoScript } from './delivery/demo-script';
+import type { FlowMark } from './tasks/flow-time';
+import type { ReviewLesson } from './review/lessons';
 
 /** Tudo o que as telas leem, como um retrato coerente. */
 export interface Snapshot {
@@ -96,6 +98,10 @@ export interface Snapshot {
   focus?: Focus;
   /** O tempo em cada tarefa: os pedaços em que cada uma foi a atual, das últimas semanas (`domain/tasks/work-log`). */
   workLog?: WorkSpan[];
+  /** Por onde cada tarefa passou e quando: uma marca por mudança de etapa (`domain/tasks/flow-time`). */
+  flowLog?: FlowMark[];
+  /** As regras do time que a revisão aprendeu (adotadas) e as que a pessoa deixou de lado (`domain/review/lessons`). */
+  reviewLessons?: ReviewLesson[];
   /** "Foco por 1h": o bloco de agora, ou o que acabou e ainda não foi visto (`domain/tasks/focus-mode`). */
   focusMode?: FocusMode;
   /** "Novidades": desde quando contam e o resumo da IA (`domain/tasks/news`). */

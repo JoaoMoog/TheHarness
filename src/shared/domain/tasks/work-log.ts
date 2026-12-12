@@ -50,7 +50,7 @@ export function spansOf(snapshot: Pick<Snapshot, 'workLog' | 'focus'>, now: Date
 }
 
 /** O horário de trabalho de um dia local ("2026-11-25"), como dois instantes. */
-function workWindow(day: string, workday: Settings['workday']): [number, number] {
+export function workWindow(day: string, workday: Settings['workday']): [number, number] {
   const midnight = parseLocalDate(day);
   const at = (minutes: number) => new Date(midnight.getFullYear(), midnight.getMonth(), midnight.getDate(), Math.floor(minutes / 60), minutes % 60).getTime();
   return [at(minutesOf(workday.start)), at(minutesOf(workday.end))];

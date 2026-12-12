@@ -12,6 +12,7 @@ import { brainFromOutside, checked, logSince, markMissing, tendNotes, withCounts
 import { interruptAll, setSecretPresence } from '../domain/connections/connected-state';
 import { focusTask, recoverFocus } from '../domain/tasks/focus-state';
 import { withWorkLog } from '../domain/tasks/work-log';
+import { withFlowLog } from '../domain/tasks/flow-time';
 import * as change from '../domain/tasks/transitions';
 import { conversationActions } from './checkin/conversation';
 import type { ChangeContext, Changed } from '../domain/tasks/transitions';
@@ -160,6 +161,8 @@ const KEPT = [
   'focusMode',
   'incidents',
   'dependencies',
+  'flowLog',
+  'reviewLessons',
 ] as const satisfies ReadonlyArray<keyof Snapshot>;
 
 let idSequence = 0;
@@ -274,7 +277,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     // Quem subiu o quê, quando e com qual aprovação: cada mudança de uma subida vira um registro do histórico.
     // Um alerta que aparece na Sala pela primeira vez vai para a caixa de avisos; a tarefa de que a pessoa
     // saiu ganha o pedaço em que foi a atual.
-    const next = withWorkLog(before, withRoomAlerts(before, withAudit(before, withFeatures, context()), context()), context().now);
+    // E a tarefa que mudou de etapa ganha uma marca, para o tempo em cada etapa ("Onde o trabalho espera").
+    const next = withFlowLog(before, withWorkLog(before, withRoomAlerts(before, withAudit(before, withFeatures, context()), context()), context().now), context().now);
     snapshot = next;
     if (before.brain !== next.brain || before.brainLog !== next.brainLog) keepBrain(before, next);
     if (KEPT.some((key) => before[key] !== next[key])) keep();

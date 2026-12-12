@@ -42,6 +42,7 @@ import { advanceRun, environmentReached, initialStageStates } from '../../domain
 import { currentTurn } from '../../domain/checkin/conversation-state';
 import { focusTask } from '../../domain/tasks/focus-state';
 import { withWorkLog } from '../../domain/tasks/work-log';
+import { withFlowLog } from '../../domain/tasks/flow-time';
 import * as change from '../../domain/tasks/transitions';
 import type { ChangeContext, Changed } from '../../domain/tasks/transitions';
 import { PRETEND_ANSWERS, PRETEND_LOCAL_AI, createFakeServices } from './fake-services';
@@ -114,7 +115,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     // O histórico se escreve sozinho, como no app: cada mudança de uma subida vira um registro.
     snapshot = withAudit(before, patch.connections ? { ...next, features: featuresOf(next.connections, EVERYTHING) } : next, context());
     // Um alerta que aparece na Sala pela primeira vez vai para a caixa de avisos, e o tempo em cada tarefa, como no app.
-    snapshot = withWorkLog(before, withRoomAlerts(before, snapshot, context()), context().now);
+    snapshot = withFlowLog(before, withWorkLog(before, withRoomAlerts(before, snapshot, context()), context().now), context().now);
     // Aqui, o que o organizador escreve também aparece na tela Agentes.
     if (snapshot.tasks !== before.tasks) {
       const known = new Set(before.tasks.map((task) => task.id));

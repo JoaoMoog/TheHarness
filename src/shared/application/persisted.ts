@@ -82,6 +82,11 @@ import type { Briefing } from '../domain/tasks/news';
 import { readAutoModes } from '../domain/ai/autopilot';
 import { readAgentModels, readModelCatalogs } from '../domain/ai/agent-models';
 import { readAgentGuides } from '../domain/ai/agent-guides';
+import { readFlowLog } from '../domain/tasks/flow-time';
+import type { FlowMark } from '../domain/tasks/flow-time';
+import { readReviewLessons } from '../domain/review/lessons';
+import type { ReviewLesson } from '../domain/review/lessons';
+import { readBugOrigins } from '../domain/tasks/bug-origin';
 import { readAgentFlows } from '../domain/ai/flows';
 
 /**
@@ -157,6 +162,10 @@ export interface PersistedState {
   dependencies?: DependencyReport[];
   /** O último roteiro da demo da sprint. */
   demoScript?: DemoScript;
+  /** Por onde cada tarefa passou e quando (as marcas de etapa). */
+  flowLog?: FlowMark[];
+  /** As regras do time que a revisão aprendeu, e as deixadas de lado. */
+  reviewLessons?: ReviewLesson[];
   /** A tarefa de que a pessoa se afastou. */
   /**
    * Chaves que uma versão mais nova do app escreveu e que esta não conhece. Elas
@@ -733,6 +742,7 @@ function task(entry: unknown): Task[] {
       estimate: estimate(entry['estimate']),
       requesterTold: requesterTold(entry['requesterTold']),
       wikiDraft: wikiDraft(entry['wikiDraft']),
+      bugOrigins: readBugOrigins(entry['bugOrigins']),
     } satisfies Task),
   ];
 }
@@ -1183,6 +1193,8 @@ const KNOWN_KEYS = new Set([
   'incidents',
   'dependencies',
   'demoScript',
+  'flowLog',
+  'reviewLessons',
   // Da 0.7.0 à 0.8.0 ficava guardada uma tarefa que a pessoa pausou; não existe mais pausa: ela é lida e deixada de fora.
   'paused',
 ]);
@@ -1244,6 +1256,8 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     ...present('incidents', nonEmpty(list(raw['incidents']).flatMap(incident))),
     ...present('dependencies', nonEmpty(list(raw['dependencies']).flatMap(dependencyReport))),
     ...present('demoScript', demoScript(raw['demoScript'])),
+    ...present('flowLog', readFlowLog(raw['flowLog'], taskIds)),
+    ...present('reviewLessons', readReviewLessons(raw['reviewLessons'])),
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
 }
@@ -1440,6 +1454,8 @@ export function toSnapshot(
     ...present('incidents', state.incidents),
     ...present('dependencies', state.dependencies),
     ...present('demoScript', state.demoScript),
+    ...present('flowLog', state.flowLog),
+    ...present('reviewLessons', state.reviewLessons),
   };
 }
 
@@ -1498,6 +1514,8 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     ...present('incidents', nonEmpty(keepIncidents(snapshot.incidents ?? []))),
     ...present('dependencies', nonEmpty((snapshot.dependencies ?? []).map(dependencyKept))),
     ...present('demoScript', snapshot.demoScript),
+    ...present('flowLog', nonEmpty(snapshot.flowLog ?? [])),
+    ...present('reviewLessons', nonEmpty(snapshot.reviewLessons ?? [])),
   };
 }
 
