@@ -3,6 +3,9 @@ import type { BranchFreshness, Task } from '../../domain/model';
 import { changeTask } from '../../domain/connections/connected-state';
 import type { ChangeContext } from '../../domain/tasks/transitions';
 import { NotAvailableError } from '../ports';
+import { SecretsFoundError, allowedOf, checkSecrets, secretAlert, withSecretScan } from '../review/secret-guard';
+import { addAlerts } from '../../domain/control/alerts';
+import { t } from '../../presentation/textos';
 import type { Services } from '../ports';
 
 /**
@@ -106,8 +109,18 @@ export function freshnessActions(host: FreshnessHost): FreshnessActions {
       if (!push) throw new NotAvailableError('sendTaskChanges');
       const task = read().tasks.find((candidate) => candidate.id === taskId);
       if (!task) throw new Error(`Unknown task "${taskId}".`);
+      // Antes de enviar, o que vai sair passa pela procura de segredos.
+      const places = placesOf(read(), task);
+      const check = await checkSecrets(services, read(), places.map(({ entry, repository, base }) => ({ repository: repository.name, path: repository.localPath, branch: entry.branch, base })), allowedOf(task));
+      const now = host.context().now;
+      write(changeTask(read(), taskId, (current) => withSecretScan(current, check, 'send', now)));
+      if (check.findings.length > 0) write(addAlerts(read(), [secretAlert(task, check, t.app.secrets.where.send)], host.context()));
+      if (check.blocked) {
+        write(changeTask(read(), taskId, (current) => ({ ...current, history: [{ at: now, text: t.app.secrets.history.blocked(t.app.secrets.where.send) }, ...current.history] })));
+        throw new SecretsFoundError(check.findings.length);
+      }
       const results: Array<{ repository: string; uncommitted: number }> = [];
-      for (const { entry, repository } of placesOf(read(), task)) {
+      for (const { entry, repository } of places) {
         const { uncommitted } = await push({ path: repository.localPath, branch: entry.branch });
         results.push({ repository: repository.name, uncommitted });
       }

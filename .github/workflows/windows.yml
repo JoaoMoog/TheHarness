@@ -192,7 +192,10 @@ jobs:
           $exe = Get-ChildItem release/Maestro-Setup-*.exe | Select-Object -First 1
           $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
           $notes = "Instalador do Maestro $version para Windows.`n`nSHA-256 de $($exe.Name): ``$hash``"
-          gh release create $tag $exe.FullName --target $env:GITHUB_SHA --title "Maestro $version" --notes $notes
+          # A atualização automática lê o latest.yml (a versão e o sha512 do instalador) e baixa só o que mudou pelo .blockmap.
+          $update = @('release/latest.yml') + @(Get-ChildItem release/Maestro-Setup-*.exe.blockmap | ForEach-Object { $_.FullName })
+          foreach ($file in $update) { if (-not (Test-Path $file)) { throw "$file is missing: the automatic update needs it" } }
+          gh release create $tag $exe.FullName @update --target $env:GITHUB_SHA --title "Maestro $version" --notes $notes
           if ($LASTEXITCODE -ne 0) { throw 'the release was not created' }
         env:
           GH_TOKEN: ${{ github.token }}

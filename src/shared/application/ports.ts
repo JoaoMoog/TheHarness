@@ -41,6 +41,8 @@ import type { ReviewAnswer } from '../domain/review/pr-review';
 import type { AzureDiscovery, AzureRepository, FoundRepository } from '../domain/connections/discovery';
 import type { SentNote } from '../domain/brain/brain-search';
 import type { ConversationInput } from '../domain/checkin/conversation';
+import type { AppUpdateState, UpdateFeed } from '../domain/app/update';
+import type { AgentPoolState, ConnectionWatchReading } from '../domain/connections/watch';
 
 /**
  * O que o motor pede ao mundo de fora: o Azure DevOps, os repositórios deste
@@ -214,6 +216,8 @@ export interface CreatedCard {
 }
 
 export interface AzureService {
+  /** Os pools de agentes próprios (self-hosted) da organização e quantos agentes de cada estão ligados. Os da Microsoft ficam de fora. */
+  agentPools?(org: string): Promise<AgentPoolState[]>;
   /** Entra do jeito que as variáveis dizem: o login da Microsoft da pessoa (com `deviceCode`, por um código), o Azure CLI ou o token pessoal. */
   signIn(input: { org: string; tenantId?: string; step: StepReporter; signal: AbortSignal; deviceCode?: boolean }): Promise<AzureSignIn>;
   /** Os projetos, quadros, repositórios e pipelines que a pessoa vê. */
@@ -482,6 +486,14 @@ export interface ReposService {
    * arquivos que ela muda sobre a base e o que ainda não foi enviado
    * (arquivos sem commit e commits que o servidor não tem).
    */
+  /**
+   * O que vai sair deste computador, como diff unificado, só para procurar
+   * segredos antes do envio (`domain/review/secret-scan`). Com `worktree`, o que
+   * mudou na pasta à parte de um agente (tudo, até arquivos novos) sobre o
+   * commit dela; com `branch`, o que a branch muda sobre a base como está no
+   * servidor (`base`), mais o que ainda não tem commit quando ela está aberta.
+   */
+  outgoingDiff?(input: { path: string; worktree?: boolean; branch?: string; base?: string; signal?: AbortSignal }): Promise<string>;
   /** Envia os commits da branch para o servidor (git push). Arquivos sem commit ficam: `uncommitted` diz quantos. */
   pushBranch?(input: { path: string; branch: string; signal?: AbortSignal }): Promise<{ uncommitted: number }>;
   branchWork?(input: { path: string; branch: string; base: string; signal?: AbortSignal }): Promise<{ changedFiles: number; unsent: number }>;
@@ -858,6 +870,8 @@ export interface OrganizeAnswer {
 }
 
 export interface AiService {
+  /** A cota da conta (o Copilot: as requisições premium do mês). `null` quando o provedor não diz. */
+  quota?(): Promise<ConnectionWatchReading['copilotQuota'] | null>;
   /**
    * Entra no GitHub Copilot; mostra um download, o login no navegador ou um
    * código por `step` quando preciso. `deviceCode` pede o código em vez do
@@ -1129,6 +1143,24 @@ export interface DatadogService {
   signOut(): Promise<void>;
 }
 
+/**
+ * A atualização do próprio app (`domain/app/update`): procura, baixa em
+ * segundo plano e instala ao fechar. Só o app instalado tem uma de verdade.
+ */
+export interface UpdaterService {
+  /**
+   * Procura agora; o andamento chega por `onChange`. `auto`: baixa sozinho
+   * quando acha. O token de um repositório privado, o próprio atualizador lê
+   * do cofre (ATUALIZACOES_TOKEN): o motor nunca vê segredos.
+   */
+  check(options: { feed: UpdateFeed; auto: boolean }): Promise<void>;
+  /** Fecha o app, instala a versão baixada e abre de novo. */
+  install(): void;
+  /** Como está agora ("unsupported" fora do app instalado no Windows). */
+  state(): AppUpdateState;
+  onChange(listener: (state: AppUpdateState) => void): () => void;
+}
+
 export interface Services {
   /** As bibliotecas de cada clone: as velhas e as com falha conhecida. */
   dependencies?: DependencyService;
@@ -1147,6 +1179,8 @@ export interface Services {
   datadog?: DatadogService;
   localAi?: LocalAiService;
   voice?: VoiceService;
+  /** A atualização do próprio app. */
+  updater?: UpdaterService;
 }
 
 export type { PrevalidationInput, PrevalidationAnswer };

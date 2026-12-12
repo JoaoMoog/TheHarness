@@ -18,6 +18,8 @@ import type { ChangeContext } from '../../domain/tasks/transitions';
 import { recordDone } from '../../domain/control/done';
 import type { DoneDraft } from '../../domain/control/done';
 import { t } from '../../presentation/textos';
+import { allowedOf, checkSecrets, secretAlert, withSecretScan } from '../review/secret-guard';
+import { addAlerts } from '../../domain/control/alerts';
 import { aiOf } from './ai';
 import type { AgentActions } from './agents';
 import type { DriftActions } from '../delivery/drift';
@@ -468,6 +470,14 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
     const runId = replies.runId;
     setReplies(taskId, runId, (current) => ({ ...current, status: 'running', progress: t.autopilot.prReplies.sending }));
     try {
+      // Antes de enviar, o que a IA ajustou passa pela procura de segredos: no modo "bloquear", nada sai.
+      const check = await checkSecrets(services, read(), (replies.places ?? []).map((place) => ({ repository: place.repository, path: place.worktree, worktree: true, branch: place.branch })), allowedOf(task));
+      write(changeTask(read(), taskId, (current) => withSecretScan(current, check, 'agent', host.context().now)));
+      if (check.findings.length > 0) write(addAlerts(read(), [secretAlert(task, check, t.app.secrets.where.agent)], host.context()));
+      if (check.blocked) {
+        setReplies(taskId, runId, (current) => ({ ...current, status: 'failed', progress: undefined, problem: t.app.secrets.fixProblem }));
+        return;
+      }
       // O Git grava e envia só o que mudou; uma pasta sem mudança não manda nada.
       for (const place of replies.places ?? []) {
         await publish({ worktree: place.worktree, branch: place.branch, message: `${task.cardId ? `#${task.cardId} ` : ''}${t.autopilot.prReplies.commit(replies.replies.filter((reply) => reply.changed).length)}` });

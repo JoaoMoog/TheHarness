@@ -53,7 +53,7 @@ const CHANGED = 'harness-theme-changed';
 /** A escolha desta sessão, para quando o armazenamento está bloqueado. */
 let sessionChoice: ThemeChoice | null = null;
 
-function storeThemeChoice(choice: ThemeChoice): void {
+export function storeThemeChoice(choice: ThemeChoice): void {
   sessionChoice = choice;
   try {
     // "Do computador" também fica guardado: sem nada guardado, o app abre escuro.

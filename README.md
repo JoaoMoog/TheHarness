@@ -73,6 +73,28 @@ Não precisa compilar nada nem ser administrador.
 
 Instalar por cima de uma versão anterior (do Harness e do mharness também) mantém os seus dados.
 
+### Atualização automática
+
+A partir da 0.25.0, o Maestro instalado procura versão nova sozinho (ao abrir e
+a cada 4 horas), baixa em segundo plano e instala quando você fecha o app. Em
+**Ajustes › Geral › Versão e atualizações** dá para procurar agora, ver o
+andamento, **Reiniciar e atualizar** na hora, ou desligar a procura sozinha.
+Depois de atualizar, as Novidades da versão abrem sozinhas.
+
+- **De onde vem:** `ATUALIZACOES`, em Ajustes › Avançado. O padrão,
+  `github:JoaoMoog/TheHarness`, são as versões deste repositório. Também aceita
+  o endereço https de uma pasta da empresa (um bucket do S3, um servidor) com o
+  `latest.yml`, o instalador e o `.blockmap` de cada versão.
+- **Repositório privado:** o GitHub só entrega as versões de um repositório
+  privado com um token. Crie um token *fine-grained* só deste repositório, com
+  **Contents: Read**, e guarde em `ATUALIZACOES_TOKEN` (fica cifrado). Num
+  endereço da empresa, o mesmo token vai como `Authorization: Bearer`.
+- **O que o workflow publica:** além do `Maestro-Setup-<versão>.exe`, o
+  `latest.yml` e o `.blockmap` (o `electron-builder.yml` tem o `publish` só para
+  gerá-los). Sem o `latest.yml` na versão, o app diz que não achou atualização.
+- A primeira versão com o atualizador (0.25.0) ainda precisa ser instalada à
+  mão; as seguintes chegam sozinhas.
+
 ### Publicar uma versão
 
 1. Suba a `version` no `package.json` (e no `package-lock.json`).

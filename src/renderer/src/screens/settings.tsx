@@ -1,4 +1,4 @@
-import { BookOpen, CircleHelp, Minus, Monitor, Moon, Plus, Sparkles, Sun } from 'lucide-react';
+import { CircleHelp, Minus, Monitor, Moon, Plus, Sun } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { LocalAiChoice, LocalAiModel, LocalAiPurpose, Settings } from '@shared/domain/model';
@@ -9,6 +9,8 @@ import { LOCAL_AI_FILES_PAGE, memoryToWork, sizeLabel, wordsPerSecond } from '@s
 import { shortcutFromPress } from '@shared/kernel/shortcut';
 import { VoiceTestCard } from '@/components/voice-test';
 import { Button, Disclosure, Panel, ScreenHeader, Segmented, Switch, TextInput } from '@/components/kit';
+import { AppUpdatePanel } from '@/components/app-update';
+import { SettingsTransferPanel } from '@/components/settings-transfer';
 import { Progress } from '@/components/ui/progress';
 import { QuestionsPanel } from '@/components/questions';
 import { useApp } from '@/lib/app';
@@ -147,6 +149,8 @@ function OnThisPage(): ReactNode {
     { id: 'conversation-settings-title', label: o.checkin },
     ...(features.release ? [{ id: 'release-rules-title', label: o.release }] : []),
     { id: 'app-settings-title', label: o.app },
+    { id: 'settings-transfer-title', label: t.app.transfer.nav },
+    { id: 'app-update-title', label: t.app.update.nav },
   ];
   return (
     <nav aria-label={o.label} className="flex flex-wrap items-center gap-1.5">
@@ -589,7 +593,7 @@ function ConversationPanel(): ReactNode {
 }
 
 function GeneralSettings(): ReactNode {
-  const { api, snapshot, features, open } = useApp();
+  const { api, snapshot, features } = useApp();
   const [theme, setTheme] = useThemeChoice();
   const density = useDensity();
   const [openAt, setOpenAt] = useOpenAt();
@@ -683,21 +687,8 @@ function GeneralSettings(): ReactNode {
 
       </Panel>
 
-      <Panel className="flex max-w-3xl flex-col gap-1 p-5">
-        <h2 className="text-base font-semibold">{t.settings.about}</h2>
-        <p className="text-muted-foreground">
-          {t.appName} · {t.settings.version(__APP_VERSION__)}
-        </p>
-        <p className="text-muted-foreground">{snapshot.isSampleData ? t.settings.prototype : t.local.about}</p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button icon={<Sparkles aria-hidden className="size-4" />} onClick={() => open({ kind: 'whats-new', all: true })}>
-            {t.whatsNew.replay}
-          </Button>
-          <Button icon={<BookOpen aria-hidden className="size-4" />} onClick={() => open({ kind: 'glossary' })}>
-            {t.help.openGlossary}
-          </Button>
-        </div>
-      </Panel>
+      <SettingsTransferPanel />
+      <AppUpdatePanel />
     </>
   );
 }

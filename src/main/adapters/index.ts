@@ -41,6 +41,7 @@ import { voiceAddonPath, voiceResource } from '../workers/voice/addon';
 import { createVoiceService, voiceThreads } from '../workers/voice/service';
 import { forkVoice } from '../workers/voice/utility';
 import type { Secrets } from './secrets';
+import { createUpdater } from './updater';
 
 /**
  * O Azure DevOps, os repositórios e a IA de verdade, do jeito que o motor os pede.
@@ -404,6 +405,8 @@ export function createServices(secrets: Secrets | null): Services {
           vectorsFile: () => join(dataDir(), 'cerebro', '.indice', 'vetores.json'),
           catalog: testCatalog(),
         }),
+    // A atualização automática: só o app instalado no Windows se atualiza; nos testes, nunca.
+    updater: createUpdater({ supported: app.isPackaged && process.platform === 'win32' && !isTest, secret: (name) => secrets?.get(name) }),
     // A voz: o modelo de voz é um dos arquivos da IA local; ela roda num processo à parte.
     voice: createVoiceService({
       async model() {

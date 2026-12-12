@@ -35,6 +35,7 @@ import { hotfixActions } from './delivery/hotfix';
 import { dbRevertActions } from './delivery/db-revert';
 import { awsCostActions } from './delivery/aws-cost';
 import { datadogActions } from './delivery/datadog';
+import { appActions } from './app/app-actions';
 import { dependencyActions } from './delivery/dependencies';
 import { estimateActions } from './tasks/estimates';
 import { boardActions } from './tasks/board';
@@ -100,6 +101,8 @@ export interface EngineOptions {
   secretsKept?: Iterable<string>;
   /** Onde o Cérebro fica guardado: as notas e o diário. Sem isso, ele fica na memória. */
   brain?: BrainStore;
+  /** A versão deste app, para o arquivo de ajustes exportado. */
+  appVersion?: string;
 }
 
 export interface Engine extends MaestroApi {
@@ -131,6 +134,8 @@ export interface Engine extends MaestroApi {
 const ROUND_TIMEOUT_MS = 30 * 60_000;
 /** De quanto em quanto tempo as subidas em andamento são conferidas no Azure. */
 const PROMOTIONS_EVERY_MS = 60_000;
+/** De quanto em quanto tempo os avisos de conexão são conferidos (a leitura de fora tem o tempo dela). */
+const APP_TICK_MS = 5 * 60_000;
 /** O Cérebro olha os repositórios dos projetos escolhidos logo depois de o app abrir, e depois de tempos em tempos (só lê de novo o que mudou). */
 const FIRST_STUDY_MS = 3_000;
 const STUDY_EVERY_MS = 30 * 60_000;
@@ -366,6 +371,10 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const awsCost = awsCostActions({ read: () => snapshot, write: update, context, services });
   // Os serviços no Datadog: o estado dos monitores e os erros nos logs, lidos de tempos em tempos.
   const datadog = datadogActions({ read: () => snapshot, write: update, context, services });
+  // O próprio app: segredo barrado, levar os ajustes, avisos de conexão e a atualização automática.
+  const appTools = appActions({ read: () => snapshot, write: update, context, services, appVersion: options.appVersion ?? '' });
+  const appTimer = setInterval(() => void appTools.tick().catch(() => undefined), APP_TICK_MS);
+  const firstAppTick = setTimeout(() => void appTools.tick().catch(() => undefined), 15_000);
   // A estimativa pelo histórico: quanto tarefas parecidas que a pessoa já fez levaram.
   const estimates = estimateActions({ read: () => snapshot, write: update, context, services });
   // As bibliotecas velhas ou com falha conhecida de cada repositório, e o agente que as atualiza.
@@ -715,7 +724,19 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     makeTask: automatic.makeTask,
     undoTask: automatic.undoTask,
     editTask: automatic.editTask,
+    allowSecretFindings: appTools.allowSecretFindings,
+    dismissSecretScan: appTools.dismissSecretScan,
+    exportSettings: appTools.exportSettings,
+    previewSettingsImport: appTools.previewSettingsImport,
+    importSettings: appTools.importSettings,
+    checkForUpdates: appTools.checkForUpdates,
+    installUpdate: appTools.installUpdate,
+    refreshConnectionWatch: appTools.refreshConnectionWatch,
+    setTokenExpiry: appTools.setTokenExpiry,
     dispose() {
+      clearInterval(appTimer);
+      clearTimeout(firstAppTick);
+      appTools.dispose();
       clearTimeout(firstLook);
       clearTimeout(firstStudy);
       clearInterval(studyTimer);

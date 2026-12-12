@@ -18,17 +18,17 @@ import { budgetWarning } from '../costs/dashboard';
  * Windows, nem no número do sino).
  */
 
-export type AlertGroup = 'releases' | 'health' | 'day' | 'pipelines' | 'agents' | 'tasks' | 'branches' | 'reviews' | 'costs';
+export type AlertGroup = 'releases' | 'health' | 'day' | 'pipelines' | 'agents' | 'tasks' | 'branches' | 'reviews' | 'costs' | 'connections';
 
 /** A ordem em que a caixa mostra os grupos: o que pode quebrar produção primeiro. */
-export const ALERT_GROUPS: readonly AlertGroup[] = ['health', 'releases', 'pipelines', 'agents', 'reviews', 'branches', 'tasks', 'costs', 'day'];
+export const ALERT_GROUPS: readonly AlertGroup[] = ['health', 'releases', 'connections', 'pipelines', 'agents', 'reviews', 'branches', 'tasks', 'costs', 'day'];
 
 export type AlertTone = 'danger' | 'warn' | 'info';
 
 /** Para onde o aviso leva: o que a Sala abre, uma tela, ou o check-in do dia. */
 export type AlertTarget =
   | RoomTarget
-  | { kind: 'screen'; screen: 'promotions' | 'environments' | 'pipelines' | 'agents' | 'costs' }
+  | { kind: 'screen'; screen: 'promotions' | 'environments' | 'pipelines' | 'agents' | 'costs' | 'connections' }
   | { kind: 'pipeline'; pipelineId: string }
   | { kind: 'day-log' }
   /** A sala de guerra de um erro em produção. */

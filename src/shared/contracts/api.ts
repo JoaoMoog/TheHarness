@@ -33,6 +33,7 @@ import type { AlertGroup } from '../domain/control/alerts';
 import type { RiskFacts } from '../domain/delivery/risk';
 import type { ReleaseContents } from '../domain/delivery/release-contents';
 import type { CardStateResult, CardStatus } from '../domain/tasks/cards';
+import type { LocalSettings, TransferPartId, TransferPartSummary, TransferProblem, TransferResult } from '../domain/settings/transfer';
 
 export type { Snapshot };
 
@@ -671,4 +672,29 @@ export interface MaestroApi {
   checkDependencies(repositoryId?: string): Promise<void>;
   /** "Atualizar com o agente": uma branch à parte, uma atualização por vez com os testes, e o pull request do que passou. */
   updateDependencies(repositoryId: string, names?: string[]): Promise<void>;
+
+  /* O próprio app (`application/app/app-actions`). */
+
+  /** "É falso alarme": o que a procura de segredos achou nesta tarefa não para mais os envios dela. */
+  allowSecretFindings(taskId: string): Promise<void>;
+  /** Fecha o aviso de segredo da tarefa (o que foi liberado continua liberado). */
+  dismissSecretScan(taskId: string): Promise<void>;
+  /** Os ajustes num arquivo .json, sem segredos: `local` é o que só a janela guarda (a Sala do meu jeito, o tema). */
+  exportSettings(local: LocalSettings): Promise<{ text: string; fileName: string; removed: number }>;
+  /** O que há num arquivo de ajustes, para a pessoa escolher. Nada muda. */
+  previewSettingsImport(text: string): Promise<SettingsImportPreview>;
+  /** Aplica as partes escolhidas de um arquivo de ajustes. A Sala do meu jeito e o tema, a janela aplica. */
+  importSettings(text: string, parts: TransferPartId[]): Promise<TransferResult>;
+  /** Procura uma versão nova do app agora. */
+  checkForUpdates(): Promise<void>;
+  /** Fecha o app, instala a versão baixada e abre de novo. */
+  installUpdate(): Promise<void>;
+  /** Lê de novo a cota do Copilot e os agentes da pipeline, para os avisos de conexão. */
+  refreshConnectionWatch(): Promise<void>;
+  /** Quando vence um token guardado (o dia, "AAAA-MM-DD"), ou `null` para esquecer. */
+  setTokenExpiry(variable: string, day: string | null): Promise<void>;
 }
+
+export type SettingsImportPreview =
+  | { ok: true; appVersion: string; exportedAt: string; parts: TransferPartSummary[]; room?: unknown; theme?: string }
+  | { ok: false; problem: TransferProblem };

@@ -90,13 +90,39 @@ export interface SessionLike {
   disconnect(): Promise<void>;
 }
 
+/** O que o SDK diz de uma cota (`AccountQuotaSnapshot`), só o que o app usa. */
+export interface QuotaSnapshot {
+  isUnlimitedEntitlement: boolean;
+  remainingPercentage: number;
+  usageAllowedWithExhaustedQuota?: boolean;
+  overageAllowedWithExhaustedQuota?: boolean;
+  resetDate?: string;
+}
+
+/** A cota que importa para os agentes: as requisições premium (os modelos que não são o básico). */
+export function premiumQuota(snapshots: Record<string, QuotaSnapshot | undefined>): { remainingPercent: number; resetAt?: string; unlimited: boolean; overageAllowed: boolean } | null {
+  const premium = snapshots['premium_interactions'] ?? snapshots['premium_models'] ?? snapshots['chat'];
+  if (!premium || !Number.isFinite(premium.remainingPercentage)) return null;
+  const reset = premium.resetDate && !Number.isNaN(Date.parse(premium.resetDate)) ? new Date(premium.resetDate).toISOString() : undefined;
+  return {
+    remainingPercent: premium.remainingPercentage,
+    ...(reset ? { resetAt: reset } : {}),
+    unlimited: premium.isUnlimitedEntitlement === true,
+    overageAllowed: premium.overageAllowedWithExhaustedQuota === true || premium.usageAllowedWithExhaustedQuota === true,
+  };
+}
+
 export interface ClientLike {
   start(): Promise<void>;
   stop(): Promise<unknown>;
   getAuthStatus(): Promise<{ isAuthenticated: boolean; authType?: string; login?: string; host?: string; statusMessage?: string }>;
   listModels(): Promise<SdkModel[]>;
   /** A lista completa: os modelos e os níveis do Automático e da Fusion. Motores antigos não têm. */
-  rpc?: { models?: { list(params: Record<string, unknown>): Promise<{ models: SdkModel[]; auto?: { tiers?: SdkAutoTier[] } }> } };
+  rpc?: {
+    models?: { list(params: Record<string, unknown>): Promise<{ models: SdkModel[]; auto?: { tiers?: SdkAutoTier[] } }> };
+    /** A cota da conta (experimental no SDK): as requisições premium, por tipo. Motores antigos não têm. */
+    account?: { getQuota(params: Record<string, unknown>): Promise<{ quotaSnapshots: Record<string, QuotaSnapshot | undefined> }> };
+  };
   createSession(config: Record<string, unknown>): Promise<SessionLike>;
   deleteSession?(sessionId: string): Promise<void>;
 }
@@ -801,6 +827,18 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
         stopListening();
         await session.disconnect().catch(() => undefined);
         await client.deleteSession?.(session.sessionId).catch(() => undefined);
+      }
+    },
+
+    async quota() {
+      const client = await ready();
+      const read = client.rpc?.account?.getQuota;
+      if (!read) return null;
+      try {
+        const answer = await read.call(client.rpc!.account, {});
+        return premiumQuota(answer.quotaSnapshots ?? {});
+      } catch {
+        return null;
       }
     },
 

@@ -55,3 +55,11 @@ export function useRoomLayout(): [RoomLayout, (change: (layout: RoomLayout) => R
   const change = useCallback((next: (layout: RoomLayout) => RoomLayout) => write(next(read())), []);
   return [layout, change];
 }
+
+/** O jeito de agora, para levar a outro computador. */
+export const currentRoomLayout = (): RoomLayout => read();
+
+/** Põe um jeito que veio de outro computador (o que não servir volta ao padrão). */
+export function replaceRoomLayout(value: unknown): void {
+  write(normalizeLayout(value));
+}

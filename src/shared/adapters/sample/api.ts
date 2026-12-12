@@ -60,6 +60,7 @@ import { datadogActions } from '../../application/delivery/datadog';
 import { servicesHealth } from '../../domain/delivery/datadog';
 import { dependencyActions } from '../../application/delivery/dependencies';
 import { estimateActions } from '../../application/tasks/estimates';
+import { appActions } from '../../application/app/app-actions';
 import { SAMPLE_DATADOG_ERRORS, SAMPLE_DATADOG_ERRORS_BEFORE, pretendAwsCost, sampleAwsCost, sampleDatadogMonitors, sampleDependencies, sampleIncidents } from './production';
 
 /** O exemplo pode fazer tudo: o que ele mostra só depende do que está conectado nele. */
@@ -70,7 +71,17 @@ export interface SampleApiOptions {
   /** Quanto tempo leva o trabalho de mentira. Os testes põem estes valores em zero. */
   agentDelayMs?: number;
   stageDelayMs?: number;
+  /** A versão do app: com ela, o exemplo finge que há uma versão nova para baixar. */
+  appVersion?: string;
 }
+
+/** O primeiro dia do mês que vem, quando a cota do Copilot renova. */
+const firstOfNextMonth = (now: Date): string => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString();
+/** "0.20.0" vira "0.21.0": a versão de mentira do exemplo. */
+const nextMinor = (version: string): string => {
+  const [major = 0, minor = 0] = version.split('.').map((part) => Number.parseInt(part, 10) || 0);
+  return `${major}.${minor + 1}.0`;
+};
 
 /**
  * Responde ao contrato do app a partir da memória, para o protótipo reagir aos
@@ -143,6 +154,13 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     awsWay: () => snapshot.variables.find((each) => each.name === 'AWS_ENTRADA')?.value,
     // As conversas do Teams de mentira: as mesmas mensagens, fixas desde a primeira vez que alguém pergunta.
     teamsMessages: () => (teamsSample ??= sampleTeamsMessages(new Date(stamp()))),
+    // Os avisos de conexão do exemplo: a cota do Copilot perto do fim e um pool com agente desligado.
+    copilotQuota: { remainingPercent: 14, resetAt: firstOfNextMonth(now()), unlimited: false, overageAllowed: false },
+    agentPools: [
+      { name: 'agentes-windows', online: 1, offline: 2 },
+      { name: 'linux-docker', online: 2, offline: 0 },
+    ],
+    ...(options.appVersion ? { newerVersion: nextMinor(options.appVersion) } : {}),
   });
   // A AWS de mentira só tem o Cost Explorer: os alarmes do exemplo já vêm prontos (sampleIncidents).
   const services = { ...fakes, health: pretendAwsCost(() => new Date(stamp()), (options.agentDelayMs ?? 900) * 0.5) };
@@ -271,6 +289,9 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const awsCost = awsCostActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const estimates = estimateActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const dependencies = dependencyActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  // O próprio app, como no app de verdade: segredo barrado, levar os ajustes, avisos de conexão e a atualização (de mentira).
+  const appTools = appActions({ read: () => snapshot, write: (next) => update(next), context, services, appVersion: options.appVersion ?? '' });
+  void appTools.seedConnectionWatch().catch(() => undefined);
   // A estimativa das tarefas do exemplo, pelas regras, logo que ele abre (a IA de mentira não entra sozinha).
   void estimates.tick({ ai: false }).catch(() => undefined);
   /** Quem testa responde no grupo de mentira um pouco depois do post: uma ponderação, uma falha e, depois da correção, o aprovado. */
@@ -423,6 +444,15 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     estimateTask: estimates.estimateTask,
     checkDependencies: dependencies.checkDependencies,
     updateDependencies: dependencies.updateDependencies,
+    allowSecretFindings: appTools.allowSecretFindings,
+    dismissSecretScan: appTools.dismissSecretScan,
+    exportSettings: appTools.exportSettings,
+    previewSettingsImport: appTools.previewSettingsImport,
+    importSettings: appTools.importSettings,
+    checkForUpdates: appTools.checkForUpdates,
+    installUpdate: appTools.installUpdate,
+    refreshConnectionWatch: appTools.refreshConnectionWatch,
+    setTokenExpiry: appTools.setTokenExpiry,
     ...voice,
     // Numa Conversa, o protótipo "ouve" uma resposta provável para a pergunta da tela.
     async transcribe(samples) {

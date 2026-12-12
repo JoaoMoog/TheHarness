@@ -1,5 +1,6 @@
 import { GuessedDue, WaitingPanel } from '@/components/follow-ups';
 import { BugOriginPanel, TaskJourneyPanel } from '@/components/learning';
+import { SecretScanPanel } from '@/components/secret-scan';
 import { Check, Database, ExternalLink, FileText, FolderOpen, GitBranch, MessageSquareText, PencilLine, Sparkles, Undo2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
@@ -141,7 +142,10 @@ function NextStep({ task, action }: { task: Task; action: NextAction }): ReactNo
                 const sent = await api.sendTaskChanges(task.id);
                 const left = sent.filter((each) => each.uncommitted > 0);
                 if (left.length > 0) notify(t.tasks.toast.uncommitted(left.map((each) => each.repository), left.reduce((total, each) => total + each.uncommitted, 0)));
-              }, t.tasks.toast.sent).catch(() => notify(t.tasks.toast.sendFailed))
+              }, t.tasks.toast.sent).catch((error: unknown) =>
+                // A procura de segredos parou o envio: a tarefa mostra onde, em "Segredo no código".
+                notify(String((error as Error)?.message ?? error).includes('secrets-found') ? t.app.secrets.sendBlocked(task.secretScan?.findings.length ?? 1) : t.tasks.toast.sendFailed),
+              )
             }
           >
             {a.sendChanges}
@@ -939,6 +943,7 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
         {/* Num bug: de que entrega ele pode ter vindo. Numa entrega: os bugs ligados a ela. */}
         <BugOriginPanel task={task} />
         <DeliveredPanels task={task} />
+        <SecretScanPanel task={task} />
         <FocusStrip task={task} />
         <WhereIStopped task={task} />
         {/* O hotfix guiado: branch de produção, correção, Subida fora da data e a volta para a dev. */}

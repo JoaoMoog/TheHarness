@@ -18,6 +18,30 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.25.0',
+    items: [
+      {
+        title: 'O Maestro se atualiza sozinho',
+        text: 'Quando sai uma versão nova, o app baixa sem atrapalhar e mostra "Atualizar" no alto. Instala ao fechar, ou na hora com "Reiniciar e atualizar". Depois, estas Novidades aparecem.',
+        go: { label: 'Ver em Ajustes', to: { screen: 'settings' } },
+      },
+      {
+        title: 'Seus ajustes em outro computador',
+        text: 'Em Ajustes, "Exportar ajustes" guarda num arquivo os agentes, os fluxos, a Sala do meu jeito, os congelamentos e os repositórios escolhidos. No outro computador, "Importar" e escolha o que trazer. Senhas e tokens nunca vão no arquivo.',
+        go: { label: 'Ver em Ajustes', to: { screen: 'settings' } },
+      },
+      {
+        title: 'Aviso antes de a conexão cair',
+        text: 'Em Conexões, "Vencimentos e avisos" mostra quando o login da AWS vence, os tokens perto do fim (você diz a data), a cota do Copilot e os agentes da pipeline desligados. O que pede atenção também vai para o sino.',
+        go: { label: 'Ir para Conexões', to: { screen: 'connections' } },
+      },
+      {
+        title: 'Segredo barrado antes do PR',
+        text: 'Antes de abrir o pull request, de "Enviar" e de um agente publicar uma correção, o app procura chave da AWS, senha, connection string e tokens no que mudou. Se achar, para o envio e mostra o arquivo e a linha na tarefa.',
+      },
+    ],
+  },
+  {
     version: '0.24.0',
     items: [
       {

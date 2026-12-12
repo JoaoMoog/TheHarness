@@ -16,6 +16,7 @@ const AI_CHOICE = 'IA_PROVEDOR';
 type GithubLogin = 'github' | 'ghe' | 'entra';
 const GITHUB_LOGINS: readonly GithubLogin[] = ['github', 'ghe', 'entra'];
 import { Button, Code, Disclosure, Field, Panel, Pill, ScreenHeader, Select, Switch, TextInput, cx } from '@/components/kit';
+import { ConnectionWatchPanel } from '@/components/connection-watch';
 import type { Tone } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { HelpTip } from '@/components/help';
@@ -555,7 +556,7 @@ function ConnectableCard({ connection }: { connection: Connection & { id: Connec
   }
 
   return (
-    <li className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5">
+    <li id={`connection-${connection.id}`} className="flex scroll-mt-4 flex-col gap-3 rounded-lg border border-border bg-card p-5">
       <CardHeader connection={connection} />
       {body}
     </li>
@@ -671,7 +672,7 @@ function RepositoriesCard({ connection }: { connection: Connection }): ReactNode
   }
 
   return (
-    <li className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5">
+    <li id={`connection-${connection.id}`} className="flex scroll-mt-4 flex-col gap-3 rounded-lg border border-border bg-card p-5">
       <CardHeader connection={connection} />
       {body}
     </li>
@@ -969,7 +970,7 @@ function DatadogCard({ connection }: { connection: Connection & { id: Connectabl
   }
 
   return (
-    <li className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5">
+    <li id={`connection-${connection.id}`} className="flex scroll-mt-4 flex-col gap-3 rounded-lg border border-border bg-card p-5">
       <CardHeader connection={connection} />
       {body}
     </li>
@@ -979,7 +980,7 @@ function DatadogCard({ connection }: { connection: Connection & { id: Connectabl
 function TeamsCard({ connection }: { connection: Connection }): ReactNode {
   const { snapshot } = useApp();
   return (
-    <li className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5">
+    <li id={`connection-${connection.id}`} className="flex scroll-mt-4 flex-col gap-3 rounded-lg border border-border bg-card p-5">
       <CardHeader connection={connection} />
       <p className="text-sm text-muted-foreground">{snapshot.isSampleData ? t.connections.teamsDetail : t.local.teamsDetail}</p>
     </li>
@@ -1252,6 +1253,7 @@ export function ConnectionsScreen(): ReactNode {
   return (
     <>
       <ScreenHeader title={t.connections.title} help={<HelpTip topic="connections" />} intro={nothingYet ? t.local.connectionsIntro : t.connections.intro} />
+      {nothingYet ? null : <ConnectionWatchPanel />}
       <ul className="grid gap-4 md:grid-cols-2">
         {connections.map((connection) =>
           connection.id === 'datadog' ? (

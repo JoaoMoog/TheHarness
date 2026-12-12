@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { ipcMain, shell } from 'electron';
+import { app, ipcMain, shell } from 'electron';
 import type { BrowserWindow } from 'electron';
 import { CHANNELS, DATA_METHODS } from '@shared/contracts/desktop';
 import type { DataMethod, DataReply, Pictured } from '@shared/contracts/desktop';
@@ -49,11 +49,11 @@ export async function openData(options: OpenDataOptions = {}): Promise<Engine> {
   try {
     // O Cérebro é uma pasta só dele, ao lado do arquivo de dados: um arquivo Markdown por nota, e um diário.
     const brain = createBrainFolder({ dir: brainDir(), backups: join(dataDir(), 'backups') });
-    engine = await createEngine({ store: createJsonStore({ dir: dataDir() }), brain, onSaveFailed, services, secretsKept });
+    engine = await createEngine({ store: createJsonStore({ dir: dataDir() }), brain, onSaveFailed, services, secretsKept, appVersion: app.getVersion() });
   } catch (error) {
     // Nem dá para abrir a pasta. O app ainda funciona, e avisa que nada será guardado.
     console.error('could not open the data', error);
-    engine = await createEngine({ store: createMemoryStore(), services, secretsKept });
+    engine = await createEngine({ store: createMemoryStore(), services, secretsKept, appVersion: app.getVersion() });
     engine.setProblem({ kind: 'data-not-kept' }, true);
   }
   return engine;

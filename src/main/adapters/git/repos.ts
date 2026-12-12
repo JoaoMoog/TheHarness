@@ -702,6 +702,44 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       return { ...(message ? { message } : {}), ...(author ? { author } : {}), files: lines(names.stdout), diff, truncated };
     },
 
+    async outgoingDiff({ path, worktree, branch, base, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (args: string[]) => runGit(git, args, { cwd: path, signal, timeoutMs: 2 * 60_000 });
+      const diffArgs = ['diff', '--no-color', '--no-ext-diff', '--no-renames', '-U0'];
+      if (worktree) {
+        // A pasta à parte de um agente: tudo o que ele mudou, até os arquivos novos, sobre o commit de onde ela saiu.
+        await inRepo(['add', '-A']);
+        const staged = await inRepo([...diffArgs, '--cached', 'HEAD']);
+        if (staged.code !== 0) throw new FixError('unexpected', staged.stderr.trim().slice(0, 300));
+        return staged.stdout;
+      }
+      if (!branch) return '';
+      const has = async (ref: string) => (await inRepo(['rev-parse', '--verify', '--quiet', ref])).code === 0;
+      if (!(await has(`refs/heads/${branch}`))) return '';
+      const baseRef = base && (await has(`refs/remotes/origin/${base}`)) ? `origin/${base}` : base && (await has(base)) ? base : undefined;
+      const parts: string[] = [];
+      if (baseRef) {
+        const committed = await inRepo([...diffArgs, `${baseRef}...refs/heads/${branch}`]);
+        if (committed.code !== 0) throw new FixError('unexpected', committed.stderr.trim().slice(0, 300));
+        parts.push(committed.stdout);
+      } else {
+        // Sem base conhecida: os commits que nenhum servidor tem ainda.
+        const unsent = (await inRepo(['rev-list', '--reverse', `refs/heads/${branch}`, '--not', '--remotes'])).stdout.split(/\r?\n/).filter(Boolean);
+        if (unsent.length > 0) {
+          const from = (await has(`${unsent[0]}^`)) ? `${unsent[0]}^` : '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
+          const committed = await inRepo([...diffArgs, from, `refs/heads/${branch}`]);
+          if (committed.code === 0) parts.push(committed.stdout);
+        }
+      }
+      // Com a branch aberta, o que ainda não tem commit também pode sair no próximo envio.
+      if ((await inRepo(['symbolic-ref', '--quiet', '--short', 'HEAD'])).stdout.trim() === branch) {
+        const dirty = await inRepo([...diffArgs, 'HEAD']);
+        if (dirty.code === 0) parts.push(dirty.stdout);
+      }
+      return parts.join('\n');
+    },
+
     async pushBranch({ path, branch, signal }) {
       const git = options.git?.() ?? null;
       if (!git) throw new FixError('git-missing');

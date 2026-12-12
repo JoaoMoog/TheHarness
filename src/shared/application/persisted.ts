@@ -115,6 +115,7 @@ export interface KeptConnection {
   checkedAt?: string;
   cardsReadAt?: string;
   messagesReadAt?: string;
+  signedInAt?: string;
 }
 
 export interface PersistedState {
@@ -673,6 +674,7 @@ function keptConnection(value: unknown): KeptConnection[] {
       checkedAt: optionalText(value['checkedAt']),
       cardsReadAt: optionalText(value['cardsReadAt']),
       messagesReadAt: optionalText(value['messagesReadAt']),
+      signedInAt: optionalText(value['signedInAt']),
     }),
   ];
 }
@@ -741,6 +743,8 @@ function task(entry: unknown): Task[] {
       aiSpend: aiSpend(entry['aiSpend']),
       cardChange: cardChange(entry['cardChange']),
       autopilot: isRecord(known.autopilot) ? known.autopilot : undefined,
+      // Só o que o app escreveu: onde, quando e a amostra mascarada ("AKIA…(20)"), nunca o valor.
+      secretScan: isRecord(known.secretScan) && Array.isArray(known.secretScan.findings) ? known.secretScan : undefined,
       prReplies: prReplies(entry['prReplies']),
       cardMessages: isRecord(known.cardMessages) && Array.isArray(known.cardMessages.items) ? known.cardMessages : undefined,
       hours: taskHours(entry['hours']),
@@ -1018,7 +1022,7 @@ function release(value: unknown): Release[] {
   return [{ ...(value as unknown as Release), branches: Array.isArray(value['branches']) ? (value['branches'] as Release['branches']) : [] }];
 }
 
-function settings(value: unknown): Settings {
+export function readSettings(value: unknown): Settings {
   if (!isRecord(value)) return { ...DEFAULT_SETTINGS };
   const limit = Number(value['maxTasksInProgress']);
   return {
@@ -1042,6 +1046,17 @@ function settings(value: unknown): Settings {
     releaseScheduler: releaseScheduler(value['releaseScheduler']),
     agents: readAutoModes(value['agents']),
     ...optionalAgentSettings(value),
+    ...appSettings(value),
+  };
+}
+
+/** O próprio app: a atualização automática (ligada, a não ser que a pessoa desligue) e quando vence cada token. */
+function appSettings(value: Record<string, unknown>): Pick<Settings, 'autoUpdate' | 'tokenExpiry'> {
+  const given = isRecord(value['tokenExpiry']) ? value['tokenExpiry'] : {};
+  const tokenExpiry = Object.fromEntries(Object.entries(given).filter(([name, day]) => /^[A-Z][A-Z0-9_]{1,60}$/.test(name) && typeof day === 'string' && DAY.test(day)));
+  return {
+    ...(value['autoUpdate'] === false ? { autoUpdate: false } : {}),
+    ...(Object.keys(tokenExpiry).length > 0 ? { tokenExpiry: tokenExpiry as Record<string, string> } : {}),
   };
 }
 
@@ -1237,7 +1252,7 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
       .filter((entry) => taskIds.has(entry.taskId)),
     systems: list(raw['systems']).flatMap(system),
     repositories: list(raw['repositories']).filter((entry): entry is RepositoryDef => isRecord(entry) && typeof entry['id'] === 'string'),
-    settings: settings(raw['settings']),
+    settings: readSettings(raw['settings']),
     variables: keptVariables(raw['variables']),
     brainStats: brainStats(raw['brainStats']),
     // Notas guardadas neste arquivo: de antes da 0.9.0, ou as que ainda não deu para tirar daqui.
@@ -1414,6 +1429,7 @@ export function connectionsOf(kept: readonly KeptConnection[], available: Readon
       checkedAt: last?.checkedAt,
       cardsReadAt: last?.cardsReadAt,
       messagesReadAt: last?.messagesReadAt,
+      signedInAt: last?.signedInAt,
     });
   });
 }
@@ -1509,6 +1525,7 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
                 checkedAt: connection.checkedAt,
                 cardsReadAt: connection.cardsReadAt,
                 messagesReadAt: connection.messagesReadAt,
+                signedInAt: connection.signedInAt,
               }),
             ]
         : [],

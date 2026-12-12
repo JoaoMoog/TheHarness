@@ -134,6 +134,10 @@ export interface Settings {
   modelCatalogs?: Partial<Record<'copilot' | 'bedrock', AiModelCatalog>>;
   /** Quantos agentes automáticos trabalham ao mesmo tempo (`domain/ai/parallel`). Ausente: 3. */
   parallelAgents?: number;
+  /** A atualização automática do app (`domain/app/update`). Ausente: ligada. */
+  autoUpdate?: boolean;
+  /** Quando vence cada token guardado (o nome da variável e o dia, "AAAA-MM-DD"), dito pela pessoa: o app avisa antes (`domain/connections/watch`). */
+  tokenExpiry?: Record<string, string>;
 }
 
 /** O congelamento de produção, nos dias de Brasília. */

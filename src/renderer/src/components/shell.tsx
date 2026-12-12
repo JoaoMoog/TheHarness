@@ -37,6 +37,7 @@ import { replayTour } from '@/lib/tour';
 import { t } from '@/textos';
 import { FocusNoticeInPage, NowBar } from '@/components/now';
 import { AlertsButton } from '@/components/alerts';
+import { UpdateReadyButton } from '@/components/app-update';
 import { FocusModeBadge } from '@/components/focus-mode';
 
 interface PlaceEntry {
@@ -543,6 +544,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
         {room ? null : isWide ? talking : <Tooltip label={t.topbar.talk}>{talking}</Tooltip>}
         {room ? null : isWide ? capture : <Tooltip label={t.topbar.capture}>{capture}</Tooltip>}
         {/* A caixa de avisos: em toda tela, a Sala inclusive. */}
+        <UpdateReadyButton />
         <AlertsButton />
         <TourButton />
         <ThemeToggle />

@@ -93,7 +93,9 @@ export type FixProblem =
   | 'no-base'
   | 'no-changes'
   | 'push-failed'
-  | 'pr-failed';
+  | 'pr-failed'
+  /** O que o agente escreveu parece ter senha ou chave: nada foi enviado (`domain/review/secret-scan`). */
+  | 'secret-found';
 
 /** "Validar com IA": a IA segue o cenário da tarefa pelo código e diz se ele acontece, e onde. */
 export interface Reproduction {

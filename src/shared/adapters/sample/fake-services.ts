@@ -29,6 +29,9 @@ import { sampleBuilds, sampleFoundBranches, sampleNotices, samplePullRequests } 
 import type { HomologNotice } from '../../domain/delivery/homolog-notice';
 import type { RepoFacts } from '../../domain/brain/study';
 import { SAMPLE_DATADOG_ERRORS, SAMPLE_DATADOG_ERRORS_BEFORE, pretendDependencies, pretendUpdate, sampleDatadogMonitors, sampleFinishedCards } from './production';
+import type { AgentPoolState, ConnectionWatchReading } from '../../domain/connections/watch';
+import type { AppUpdateState } from '../../domain/app/update';
+import type { UpdaterService } from '../../application/ports';
 
 /**
  * O Azure DevOps, os repositórios do computador e a IA, de mentira. Eles se
@@ -39,6 +42,12 @@ import { SAMPLE_DATADOG_ERRORS, SAMPLE_DATADOG_ERRORS_BEFORE, pretendDependencie
  */
 
 export interface FakeServicesOptions {
+  /** A cota do Copilot de mentira, para os avisos de conexão. */
+  copilotQuota?: ConnectionWatchReading['copilotQuota'];
+  /** Os pools de agentes da pipeline de mentira. */
+  agentPools?: AgentPoolState[];
+  /** Com isto, há uma atualização de mentira: a versão nova (ou '' para "esta é a mais nova"). */
+  newerVersion?: string;
   /** Quanto tempo leva cada passo de mentira. Os testes põem isso em zero. */
   delayMs?: number;
   /** Os projetos que o "Azure" mostra. */
@@ -77,6 +86,8 @@ export interface FakeServicesOptions {
   refuseHours?: number[];
   /** O que está sem commit na branch aberta, por caminho do repositório. */
   uncommitted?: Record<string, string[]>;
+  /** O que "vai sair" de cada branch (`outgoingDiff`), por nome de branch: um diff com um segredo, para ver o envio ser barrado. */
+  outgoing?: Record<string, string>;
   /** A IA de mentira não resolve o conflito: as marcas ficam. */
   conflictsStay?: boolean;
   /** `applyCommit` de mentira responde isto (o padrão: entrou). */
@@ -348,6 +359,10 @@ export function createFakeServices(options: FakeServicesOptions): Services {
 
   const made: Services = {
     azure: {
+      async agentPools() {
+        await abortable(delay * 0.2);
+        return options.agentPools ?? [];
+      },
       async signIn({ org, step, signal }) {
         step({ kind: 'waiting-login' });
         await abortable(delay * 1.6, signal);
@@ -868,6 +883,10 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         updated.add(`${path}#${branch}`);
         return { result: 'merged', conflicts: [] };
       },
+      async outgoingDiff({ branch, signal }) {
+        await abortable(delay * 0.2, signal);
+        return (branch && options.outgoing?.[branch]) || '';
+      },
       async pushBranch({ path, signal }) {
         await abortable(delay * 0.5, signal);
         return { uncommitted: options.uncommitted?.[path]?.length ?? 0 };
@@ -950,6 +969,10 @@ export function createFakeServices(options: FakeServicesOptions): Services {
     },
 
     ai: {
+      async quota() {
+        await abortable(delay * 0.2);
+        return options.copilotQuota ?? null;
+      },
       async signIn({ step, signal, deviceCode }) {
         // O motor vem uma vez; depois disso, ele já está aqui.
         if (!engineHere) {
@@ -1445,7 +1468,45 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       async signOut() {},
     },
   };
-  return { ...made, bedrock: pretendBedrock(made.ai!, delay, options.fail?.bedrock, options.awsWay) };
+  return { ...made, bedrock: pretendBedrock(made.ai!, delay, options.fail?.bedrock, options.awsWay), ...(options.newerVersion !== undefined ? { updater: pretendUpdater(options.newerVersion, delay) } : {}) };
+}
+
+/**
+ * A atualização de mentira: procura, acha `newer` (ou nada, com ''), baixa em
+ * poucos passos e fica pronta. "Reiniciar e atualizar" não reinicia nada.
+ */
+function pretendUpdater(newer: string, delay: number): UpdaterService {
+  const listeners = new Set<(state: AppUpdateState) => void>();
+  let now: AppUpdateState = { status: 'idle' };
+  const tell = (state: AppUpdateState): void => {
+    now = state;
+    for (const listener of listeners) listener(state);
+  };
+  let ready = false;
+  return {
+    state: () => now,
+    async check({ auto }) {
+      const checkedAt = new Date().toISOString();
+      if (ready) return tell({ status: 'ready', version: newer, checkedAt });
+      tell({ status: 'checking' });
+      await abortable(delay * 0.5);
+      if (!newer) return tell({ status: 'current', checkedAt });
+      if (!auto) return tell({ status: 'ready', version: newer, checkedAt });
+      for (const percent of [10, 45, 80]) {
+        tell({ status: 'downloading', version: newer, percent, checkedAt });
+        await abortable(delay * 0.3);
+      }
+      ready = true;
+      tell({ status: 'ready', version: newer, checkedAt });
+    },
+    install() {
+      // O protótipo não instala nada.
+    },
+    onChange(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
 }
 
 /**

@@ -279,6 +279,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
           method: signedIn.method,
           detail: signedIn.detail ?? (signedIn.plan ? t.connections.plan(signedIn.plan) : ''),
           checkedAt: host.context().now,
+          signedInAt: host.context().now,
         }),
       );
       // Conectada: a lista de modelos da conta vem junto, para cada agente usar o dele.

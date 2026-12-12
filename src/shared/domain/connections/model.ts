@@ -102,6 +102,8 @@ export interface Connection {
   cardsReadAt?: string;
   /** Teams: até quando as mensagens já foram lidas. A próxima leitura pega só o que chegou depois. */
   messagesReadAt?: string;
+  /** Quando a pessoa entrou pela última vez com o botão Conectar: o login da AWS pelo navegador vale no máximo 12 horas a partir daí. */
+  signedInAt?: string;
 }
 
 /* --------------------------------------------------------------- variáveis */

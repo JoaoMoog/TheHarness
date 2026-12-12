@@ -11,7 +11,7 @@ import type { Variable } from '../model';
  */
 
 export type VariableKind = 'url' | 'org' | 'guid' | 'folder' | 'file' | 'text' | 'number' | 'secret' | 'choice' | 'region';
-export type VariableGroup = 'azure' | 'repos' | 'ai' | 'copilot' | 'aws' | 'datadog' | 'microsoft' | 'local-ai' | 'network';
+export type VariableGroup = 'azure' | 'repos' | 'ai' | 'copilot' | 'aws' | 'datadog' | 'microsoft' | 'local-ai' | 'network' | 'app';
 
 export interface VariableDef {
   name: string;
@@ -41,6 +41,7 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'PASTA_REPOSITORIOS', group: 'repos', kind: 'folder', secret: false, example: 'C:\\src' },
   // Como rodar os testes de um repositório, quando o app não descobre sozinho (a revisão e o agente de dependências usam).
   { name: 'TESTES_COMANDO', group: 'repos', kind: 'text', secret: false, example: 'npm test' },
+  { name: 'SEGREDOS_NO_CODIGO', group: 'repos', kind: 'choice', secret: false, fallback: 'bloquear', options: ['bloquear', 'avisar', 'desligado'] },
   // Qual IA o app usa quando as duas estão conectadas; "auto" fica com a que estiver conectada, o Copilot primeiro.
   { name: 'IA_PROVEDOR', group: 'ai', kind: 'choice', secret: false, fallback: 'auto', options: ['auto', 'copilot', 'bedrock'] },
   // A revisão da IA do pull request de uma subida: "bloquear" segura um problema sério, "avisar" só comenta.
@@ -112,9 +113,11 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'IA_LOCAL_BUSCA', group: 'local-ai', kind: 'file', secret: false, example: 'C:\\modelos\\Qwen3-Embedding-0.6B-Q8_0.gguf' },
   { name: 'IA_LOCAL_VOZ', group: 'local-ai', kind: 'file', secret: false, example: 'C:\\modelos\\ggml-small-q8_0.bin' },
   { name: 'HTTPS_PROXY', group: 'network', kind: 'secret', secret: true },
+  { name: 'ATUALIZACOES', group: 'app', kind: 'text', secret: false, fallback: 'github:JoaoMoog/TheHarness', example: 'https://bucket.s3.sa-east-1.amazonaws.com/maestro' },
+  { name: 'ATUALIZACOES_TOKEN', group: 'app', kind: 'secret', secret: true },
 ];
 
-export const VARIABLE_GROUPS: readonly VariableGroup[] = ['azure', 'repos', 'ai', 'copilot', 'aws', 'datadog', 'microsoft', 'local-ai', 'network'];
+export const VARIABLE_GROUPS: readonly VariableGroup[] = ['azure', 'repos', 'ai', 'copilot', 'aws', 'datadog', 'microsoft', 'local-ai', 'network', 'app'];
 
 const BY_NAME = new Map(VARIABLES.map((variable) => [variable.name, variable]));
 

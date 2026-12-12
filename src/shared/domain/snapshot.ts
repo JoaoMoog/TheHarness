@@ -44,6 +44,8 @@ import type { AgentQueue } from './ai/parallel';
 import type { DemoScript } from './delivery/demo-script';
 import type { FlowMark } from './tasks/flow-time';
 import type { ReviewLesson } from './review/lessons';
+import type { ConnectionWatchReading } from './connections/watch';
+import type { AppUpdateState } from './app/update';
 
 /** Tudo o que as telas leem, como um retrato coerente. */
 export interface Snapshot {
@@ -130,4 +132,8 @@ export interface Snapshot {
   awsCost?: AwsCostReading;
   /** A Conversa aberta agora, ou a última, para o resumo. Fica só na memória: nunca no arquivo de dados. */
   conversation?: Conversation;
+  /** O que o app leu para avisar antes de uma conexão cair: a cota do Copilot, os agentes da pipeline (`domain/connections/watch`). Só na memória. */
+  connectionWatch?: ConnectionWatchReading;
+  /** A atualização do próprio app: procurando, baixando, pronta para instalar (`domain/app/update`). Só na memória. */
+  appUpdate?: AppUpdateState;
 }

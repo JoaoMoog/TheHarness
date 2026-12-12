@@ -5,6 +5,7 @@ import type { ReleaseConsent } from '../delivery/model';
 import type { HomologPost } from '../delivery/homolog-group';
 import type { TaskSpend } from './cost';
 import type { BugOrigin } from './bug-origin';
+import type { SecretFinding } from '../review/secret-scan';
 
 /* ----------------------------------------------------------------- tarefas */
 
@@ -281,6 +282,8 @@ export interface Task {
   wikiDraft?: WikiDraft;
   /** Num bug: a entrega de onde ele veio, confirmada pela pessoa, e as que ela disse que não são (`domain/tasks/bug-origin`). */
   bugOrigins?: BugOrigin[];
+  /** Segredo barrado antes do PR: o que foi achado no que ia sair, e o que a pessoa disse ser falso alarme (`domain/review/secret-scan`). */
+  secretScan?: TaskSecretScan;
 }
 
 /* ------------------------------------------ avisar quem pediu, e a wiki */
@@ -793,4 +796,17 @@ export interface PendingItem {
   messageIds?: string[];
   /** Presente depois que a pessoa a marcou como feita. */
   doneAt?: string;
+}
+
+/** O que a procura de segredos achou no último envio de uma tarefa. Os valores nunca ficam guardados, só o começo e a impressão digital. */
+export interface TaskSecretScan {
+  at: string;
+  /** O que foi parado: o pull request para um ambiente, o envio da branch, ou o envio de um agente. */
+  where: 'pr' | 'send' | 'agent';
+  environment?: EnvironmentId;
+  findings: Array<SecretFinding & { repository: string }>;
+  /** Verdadeiro quando o envio foi parado; falso quando só avisou (o modo "avisar"). */
+  blocked: boolean;
+  /** As impressões digitais que a pessoa disse serem falso alarme: não param mais o envio desta tarefa. */
+  allowed?: string[];
 }

@@ -25,6 +25,8 @@ import { dayAndTime } from '../../presentation/format/dates';
 import { noticeForTask } from '../../domain/delivery/homolog-notice';
 import type { HomologNotice } from '../../domain/delivery/homolog-notice';
 import { aiOf } from '../ai/ai';
+import { allowedOf, checkSecrets, secretAlert, withSecretScan } from '../review/secret-guard';
+import { addAlerts } from '../../domain/control/alerts';
 import { ConnectError, FixError, NotAvailableError, PrevalidationError, isAbort } from '../ports';
 import type { AiService, AzureService, ReviewInput, Services } from '../ports';
 
@@ -167,6 +169,20 @@ export function promotionActions(host: PromotionHost): PromotionActions {
     const missing = sources.find(({ repository }) => !repository.environmentBranches[environment]);
     if (missing) {
       setPromotion(taskId, environment, { status: 'not-started', problem: t.promotionWork.noEnvironmentBranch(missing.repository.name, where) });
+      return;
+    }
+
+    // Antes do pull request, o que ele leva passa pela procura de segredos: no modo "bloquear", nada abre.
+    const check = await checkSecrets(
+      services,
+      snapshot,
+      sources.filter(({ repository }) => repository.localPath).map(({ repository, branch }) => ({ repository: repository.name, path: repository.localPath, branch, base: repository.environmentBranches[environment] })),
+      allowedOf(task),
+    );
+    write(changeTask(read(), taskId, (current) => withSecretScan(current, check, 'pr', host.context().now, environment)));
+    if (check.findings.length > 0) write(addAlerts(read(), [secretAlert(task, check, t.app.secrets.where.pr)], host.context()));
+    if (check.blocked) {
+      setPromotion(taskId, environment, { status: 'not-started', problem: t.app.secrets.prBlocked(check.findings.length) }, t.app.secrets.history.blocked(t.app.secrets.where.pr));
       return;
     }
 

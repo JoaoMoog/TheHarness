@@ -38,6 +38,7 @@ export const alertTexts = {
   group: {
     health: 'Saúde de produção',
     releases: 'Subidas',
+    connections: 'Conexões e logins',
     pipelines: 'Pipelines',
     agents: 'Agentes',
     reviews: 'PRs para revisar',
@@ -50,6 +51,7 @@ export const alertTexts = {
     health: 'Alarmes e erros em produção depois de uma Subida.',
     releases: 'Subida agendada perto da hora ou perdida, pronta para homologação, cliente testando.',
     pipelines: 'Uma pipeline que falhou.',
+    connections: 'Login perto de vencer, cota do Copilot no fim, agente da pipeline desligado, conexão que caiu.',
     agents: 'O que os agentes deixaram para você: correção pronta, revisão da IA, dúvidas.',
     reviews: 'Um colega pediu sua revisão num PR.',
     branches: 'Branch atrasada ou com conflito, commits que não voltaram para a dev.',

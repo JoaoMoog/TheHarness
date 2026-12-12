@@ -57,6 +57,7 @@ import { organizeTexts } from './textos-organize';
 import { peopleTexts } from './textos-people';
 import { learningTexts } from './textos-learning';
 import { parallelTexts } from './textos-parallel';
+import { appTexts, appVariableHints, appVariableLabels } from './textos-app';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -125,6 +126,8 @@ export const t = {
   learning: learningTexts,
   /** Vários agentes ao mesmo tempo, ambiente por PR, fatiar card, plano da semana e primeiro dia (`textos-parallel.ts`). */
   parallel: parallelTexts,
+  /** O próprio app: segredo barrado, levar os ajustes, avisos de conexão e atualização (`textos-app.ts`). */
+  app: appTexts,
   appName: 'Maestro',
 
   common: {
@@ -2304,6 +2307,7 @@ export const t = {
       microsoft: 'Microsoft 365',
       'local-ai': 'IA local',
       network: 'Rede',
+      app: 'O próprio Maestro',
     } satisfies Record<VariableGroup, string>,
     label: {
       AZURE_DEVOPS_ORG: 'Endereço da organização',
@@ -2360,6 +2364,7 @@ export const t = {
       IA_LOCAL_BUSCA: 'Modelo da busca por sentido',
       IA_LOCAL_VOZ: 'Modelo da voz',
       HTTPS_PROXY: 'Proxy',
+      ...appVariableLabels,
     } as Record<string, string>,
     hint: {
       AZURE_DEVOPS_ORG: 'Como aparece no navegador: https://dev.azure.com/empresa.',
@@ -2437,6 +2442,7 @@ export const t = {
       IA_LOCAL_BUSCA: 'Como o de cima, para o modelo da busca por sentido.',
       IA_LOCAL_VOZ: 'Como os de cima, para o modelo da voz: o arquivo ggml-small-q8_0.bin.',
       HTTPS_PROXY: 'Só se o proxy do Windows não bastar. Pode ter usuário e senha: fica cifrado.',
+      ...appVariableHints,
     } as Record<string, string>,
     auto: 'automático',
     source: { you: 'Digitado por você', connect: 'Achado pelo Conectar', default: 'Padrão' },
@@ -2748,6 +2754,7 @@ export const t = {
       'no-changes': 'A IA não mudou nenhum arquivo. Veja o porquê abaixo.',
       'push-failed': 'Não consegui enviar a branch. Confira o token do Azure DevOps em Conexões.',
       'pr-failed': 'A branch foi enviada, mas o pull request não abriu. Abra pelo Azure DevOps.',
+      'secret-found': appTexts.secrets.fixProblem,
     } satisfies Record<FixProblem, string>,
     history: {
       reproduced: {

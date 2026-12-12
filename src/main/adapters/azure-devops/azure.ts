@@ -952,6 +952,25 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       return [...counted.values()].sort((a, b) => b.count - a.count).map(({ id, name }) => ({ id, name }));
     },
 
+    async agentPools(org) {
+      // Os pools da organização; os da Microsoft (hospedados) sempre têm agente, então ficam de fora.
+      const { data } = await http.json<{ value?: Array<{ id?: number; name?: string; isHosted?: boolean; poolType?: string }> }>(`${base(org)}/_apis/distributedtask/pools?${API}`, { auth: await auth() });
+      const own = (data.value ?? []).filter((pool) => typeof pool.id === 'number' && pool.name && !pool.isHosted && pool.poolType !== 'deployment').slice(0, 20);
+      const pools = await Promise.all(
+        own.map(async (pool) => {
+          const agents = await http
+            .json<{ value?: Array<{ status?: string; enabled?: boolean }> }>(`${base(org)}/_apis/distributedtask/pools/${pool.id}/agents?${API}`, { auth: await auth() })
+            .then(({ data: listed }) => listed.value ?? [])
+            .catch(() => null);
+          if (!agents) return null;
+          // Um agente desabilitado de propósito não conta: só os habilitados, ligados ou não.
+          const enabled = agents.filter((agent) => agent.enabled !== false);
+          return { name: pool.name!, online: enabled.filter((agent) => agent.status === 'online').length, offline: enabled.filter((agent) => agent.status !== 'online').length };
+        }),
+      );
+      return pools.filter((pool): pool is NonNullable<typeof pool> => pool !== null && pool.online + pool.offline > 0);
+    },
+
     async setAutoComplete(org, project, repository, id) {
       await autoComplete(org, project, repository, id);
     },

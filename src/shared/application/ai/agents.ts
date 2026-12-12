@@ -19,6 +19,8 @@ import type { ChangeContext } from '../../domain/tasks/transitions';
 import { recordDone } from '../../domain/control/done';
 import { t } from '../../presentation/textos';
 import { aiOf } from './ai';
+import { allowedOf, checkSecrets, secretAlert, withSecretScan } from '../review/secret-guard';
+import { addAlerts } from '../../domain/control/alerts';
 import { ConnectError, FixError, NotAvailableError, PrevalidationError, isAbort } from '../ports';
 import type { AiService, PriorReading, ReviewInput, Services } from '../ports';
 import type { AiProviderId } from '../../domain/connections/model';
@@ -372,6 +374,14 @@ export function agentActions(host: AgentsHost): AgentActions {
 
       // Grava e envia só o que mudou; um repositório sem mudança fica de fora.
       write(changeFix(read(), taskId, runId, (current, latest) => ({ ...latest, fix: { ...current, ...told, progress: t.agentWork.sending } })));
+      // Antes de enviar, o que o agente escreveu passa pela procura de segredos: no modo "bloquear", nada sai.
+      const check = await checkSecrets(services, read(), prepared.map((each) => ({ repository: each.repository.name, path: each.worktree, worktree: true, branch })), allowedOf(read().tasks.find((candidate) => candidate.id === taskId)), signal);
+      write(changeTask(read(), taskId, (current) => withSecretScan(current, check, 'agent', host.context().now)));
+      if (check.findings.length > 0) write(addAlerts(read(), [secretAlert(task, check, t.app.secrets.where.agent)], host.context()));
+      if (check.blocked) {
+        fail('secret-found', told);
+        return;
+      }
       const message = `${fixTitle(task)}\n\n${answer.summary}`;
       const sent: Array<{ repository: RepositoryDef; branch: FixBranch }> = [];
       for (const each of prepared) {

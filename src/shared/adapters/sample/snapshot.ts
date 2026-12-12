@@ -596,7 +596,18 @@ function buildTasks(now: Date): Task[] {
       clientValidation: 'not-sent',
       mixedChanges: { count: 3, author: 'Rafael Nunes' },
       documents: [],
+      // O "Enviar" parou: a procura de segredos achou uma senha e uma chave no que ia sair (só o começo de cada uma fica guardado).
+      secretScan: {
+        at: moment(now, 0, 9, 12),
+        where: 'send',
+        blocked: true,
+        findings: [
+          { repository: 'portal-api', file: 'src/Boletos/appsettings.Development.json', line: 14, kind: 'connection-string', preview: 'Bol3…(16)', fingerprint: '5f1c2a90' },
+          { repository: 'portal-api', file: 'src/Boletos/Integracao/BancoClient.cs', line: 37, kind: 'aws-key', preview: 'AKIA…(20)', fingerprint: '9b07e4d3' },
+        ],
+      },
       history: [
+        { at: moment(now, 0, 9, 12), text: 'Envio parado no envio da branch: possível segredo no código.' },
         { at: moment(now, -4, 17, 40), text: 'Você anotou onde parou.' },
         { at: moment(now, -4, 8, 50), text: 'Tarefa iniciada. Pasta criada com portal-api.' },
       ],
