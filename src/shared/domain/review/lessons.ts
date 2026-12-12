@@ -112,7 +112,7 @@ export const LESSON_THEMES: readonly LessonTheme[] = [
     id: 'null',
     label: 'Valor nulo ou vazio sem tratar',
     rule: 'Confira se valores que podem vir nulos, vazios ou ausentes são tratados antes de usar.',
-    patterns: [/\bnul[lo]s?\b/, /\bundefined\b/, /\bvazi[oa]s?\b/, /\bausente/, /null ?pointer|nullreference/, /\bpode vir sem\b/],
+    patterns: [/\bnul(?:l|o|a|os|as)\b/, /\bundefined\b/, /\bvazi[oa]s?\b/, /\bausente/, /null ?pointer|nullreference/, /\bpode vir sem\b/],
   },
   {
     id: 'hardcoded',

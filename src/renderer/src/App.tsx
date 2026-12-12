@@ -18,6 +18,7 @@ import { KeyboardShortcuts } from '@/components/shortcuts';
 import { AgentsScreen } from '@/screens/agents';
 import { BrainScreen } from '@/screens/brain';
 import { CostsScreen } from '@/screens/costs';
+import { LearningScreen } from '@/screens/learning';
 import { ConnectionsScreen } from '@/screens/connections';
 import { ConversationScreen } from '@/screens/conversation';
 import { ControlRoomScreen } from '@/screens/control';
@@ -46,6 +47,8 @@ function Screen({ route }: { route: Route }): ReactNode {
       return <BrainScreen />;
     case 'costs':
       return <CostsScreen />;
+    case 'learning':
+      return <LearningScreen />;
     case 'connections':
       return <ConnectionsScreen />;
     case 'settings':

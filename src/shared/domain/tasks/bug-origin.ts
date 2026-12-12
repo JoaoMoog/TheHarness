@@ -1,6 +1,7 @@
 import type { Snapshot } from '../snapshot';
 import type { Task } from '../model';
 import { compact, isRecord } from '../checkin/answers';
+import { looksLikeBug } from '../ai/autopilot';
 import { wordsOf } from './estimate';
 import type { FlowMark } from './flow-time';
 import { deliveredAt } from './flow-time';
@@ -41,10 +42,11 @@ export interface OriginGuess {
 export const ORIGIN_DAYS = 30;
 const MIN_SCORE = 0.25;
 
-/** A tarefa é um bug: pelo tipo do card, pelo tipo escolhido, ou porque veio de um erro em produção. */
-export function isBug(task: Pick<Task, 'cardType' | 'card' | 'origin'>): boolean {
-  const type = `${task.card?.type ?? ''} ${task.cardType ?? ''}`.toLowerCase();
-  return /\b(bug|defeito|defect|incidente|issue)\b/.test(type) || task.origin?.request.from === 'CloudWatch' || task.origin?.request.from === 'Datadog';
+/** A tarefa é um bug: pelo tipo do card, pelas palavras (como o agente de bug decide), ou porque veio de um erro em produção. */
+export function isBug(task: Pick<Task, 'title' | 'summary' | 'cardType' | 'card' | 'origin'>): boolean {
+  // Uma Feature (ou um Épico) fala de erro no texto sem ser um bug.
+  if (task.card?.type && /\b(feature|epic|épico|initiative|iniciativa)\b/i.test(task.card.type)) return false;
+  return /\bbug\b/i.test(task.cardType ?? '') || task.origin?.request.from === 'CloudWatch' || task.origin?.request.from === 'Datadog' || looksLikeBug(task);
 }
 
 /** Quando a tarefa apareceu: a primeira marca do registro de etapas, a chegada do card, ou a primeira linha do histórico. */
@@ -63,7 +65,14 @@ export function originGuesses(bug: Task, snapshot: Pick<Snapshot, 'tasks' | 'flo
   if (!bug.systemId) return [];
   const log = snapshot.flowLog ?? [];
   const appeared = Date.parse(appearedAt(bug, log));
-  const bugWords = wordsOf(`${bug.title} ${bug.summary}`);
+  const bugText = `${bug.title} ${bug.summary}`;
+  const bugWords = wordsOf(bugText);
+  // Para mostrar: a palavra como está escrita no bug ("juros"), não a forma comparada ("juro").
+  const written = new Map<string, string>();
+  for (const word of bugText.split(/[^\p{L}\p{N}]+/u)) {
+    const [key] = [...wordsOf(word)];
+    if (key && !written.has(key)) written.set(key, word.toLowerCase());
+  }
   const bugRepos = new Set(bug.repositories.map((entry) => entry.repositoryId));
   const dismissed = new Set((bug.bugOrigins ?? []).filter((origin) => origin.verdict === 'dismissed').map((origin) => origin.taskId));
   return snapshot.tasks
@@ -73,10 +82,10 @@ export function originGuesses(bug: Task, snapshot: Pick<Snapshot, 'tasks' | 'flo
       if (!at) return [];
       const days = (appeared - Date.parse(at)) / 86_400_000;
       if (!(days >= 0) || days > ORIGIN_DAYS) return [];
-      const words = [...wordsOf(`${task.title} ${task.summary} ${task.acceptance.join(' ')}`)].filter((word) => bugWords.has(word));
+      const words = [...wordsOf(`${task.title} ${task.summary} ${task.acceptance.join(' ')}`)].filter((word) => bugWords.has(word)).map((word) => written.get(word) ?? word);
       const sameRepository = task.repositories.some((entry) => bugRepos.has(entry.repositoryId));
       const score = Math.min(words.length, 4) * 0.2 + (sameRepository ? 0.15 : 0) + (1 - days / ORIGIN_DAYS) * 0.15;
-      return score >= MIN_SCORE && words.length > 0 ? [{ task, deliveredAt: at, days: Math.floor(days), words, sameRepository, score }] : [];
+      return score >= MIN_SCORE && words.length > 0 ? [{ task, deliveredAt: at, days: Math.round(days), words, sameRepository, score }] : [];
     })
     .sort((a, b) => b.score - a.score)
     .slice(0, 3);

@@ -73,29 +73,22 @@ export function flowStepOf(task: Task): FlowStep {
   if (task.waitingOn) return 'blocked';
   if (task.stage === 'todo') return 'queue';
   if (task.review.status === 'changes-requested' || task.clientValidation === 'rejected') return 'fixing';
-  // O ambiente mais adiante em que a tarefa já entrou diz onde ela está.
-  for (const environment of [...ENVIRONMENT_ORDER].reverse()) {
+  // Cada ambiente diz uma etapa; vale a que mais segura a tarefa (uma subida agendada
+  // para produção não conta enquanto o cliente ainda testa na homologação).
+  const found = new Set<FlowStep>();
+  for (const environment of ENVIRONMENT_ORDER) {
     const { status } = task.promotions[environment];
-    switch (status) {
-      case 'not-started':
-        continue;
-      case 'review-blocked':
-      case 'pipeline-failed':
-        return 'fixing';
-      case 'reviewing':
-      case 'pr-open':
-        return 'review';
-      case 'waiting-pipeline':
-      case 'pipeline-running':
-        return 'pipeline';
-      case 'scheduled':
-        return 'release';
-      case 'live':
-        if (environment === 'prod') return 'done';
-        if (environment === 'hml') return task.clientValidation === 'approved' ? 'release' : 'homolog';
-        return 'release';
+    if (status === 'review-blocked' || status === 'pipeline-failed') found.add('fixing');
+    else if (status === 'reviewing' || status === 'pr-open') found.add('review');
+    else if (status === 'waiting-pipeline' || status === 'pipeline-running') found.add('pipeline');
+    else if (status === 'scheduled') found.add('release');
+    else if (status === 'live') {
+      if (environment === 'prod') return 'done';
+      found.add(environment === 'hml' && task.clientValidation !== 'approved' ? 'homolog' : 'release');
     }
   }
+  const held = (['fixing', 'review', 'pipeline', 'homolog', 'release'] as const).find((step) => found.has(step));
+  if (held) return held;
   if (task.stage === 'homologation') return 'homolog';
   if (task.stage === 'ready') return 'release';
   return 'coding';

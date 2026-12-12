@@ -30,6 +30,21 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
         text: 'Diga em Ajustes quanto a IA pode gastar por mês. Quando o gasto chega perto, ou está no ritmo de passar, o sino avisa.',
         go: { label: 'Definir o orçamento', to: { screen: 'settings' } },
       },
+      {
+        title: 'Onde o trabalho espera',
+        text: 'Em Inteligência › Aprender: quanto tempo suas tarefas ficaram em cada etapa, quanto disso foi espera (revisão, homologação, a próxima subida, outra pessoa) e o maior gargalo da semana, com uma dica do que ajuda. Conta em horas úteis, sem cronômetro.',
+        go: { label: 'Abrir Aprender', to: { screen: 'learning' } },
+      },
+      {
+        title: 'O bug que voltou',
+        text: 'Quando aparece um bug num sistema que recebeu uma entrega há pouco, o Maestro mostra de qual entrega ele pode ter vindo. Você confirma, e o retrabalho por sistema mostra onde faltam testes.',
+        go: { label: 'Abrir Aprender', to: { screen: 'learning' } },
+      },
+      {
+        title: 'A revisão que aprende',
+        text: 'Os comentários que se repetem nas revisões viram regras do time. Aprovada, a regra passa a ser cobrada pelo Revisor de código e fica guardada no Cérebro.',
+        go: { label: 'Ver as regras', to: { screen: 'learning' } },
+      },
     ],
   },
   {

@@ -22,6 +22,7 @@ import { boardActions } from '../../application/tasks/board';
 import { cardWritingActions } from '../../application/tasks/card-writing';
 import { myDayActions } from '../../application/tasks/my-day';
 import { peopleActions } from '../../application/people/people';
+import { learningActions } from '../../application/learning/learning';
 import { localAiActions, localAiRound } from '../../application/ai/local-ai';
 import { voiceActions } from '../../application/checkin/voice';
 import { conversationActions } from '../../application/checkin/conversation';
@@ -235,6 +236,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const myDay = myDayActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // Avisar quem pediu, o roteiro da demo, a wiki e as perguntas ao histórico: o mesmo código do app, com a IA e o Azure de mentira.
   const people = peopleActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  // Aprender: o mesmo código do app.
+  const learning = learningActions({ read: () => snapshot, write: (next) => update(next), context });
   // A Subida para produção roda o mesmo código do app: o Git e o Azure é que são de mentira.
   const { refreshRun } = promotionActions({ read: () => snapshot, write: (next) => update(next), context, services, failureExplained: (runId) => void agents.fixBrokenBuild(runId) });
   // Os pull requests para revisar: "Revisar com a IA" roda o mesmo código do app, com o Git e a IA de mentira.
@@ -525,6 +528,10 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     publishWiki: people.publishWiki,
     dismissWiki: people.dismissWiki,
     askHistory: people.askHistory,
+    adoptLesson: learning.adoptLesson,
+    dismissLesson: learning.dismissLesson,
+    dropLesson: learning.dropLesson,
+    judgeBugOrigin: learning.judgeBugOrigin,
 
     requestReview: codeReview.requestReview,
 

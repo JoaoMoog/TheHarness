@@ -30,6 +30,7 @@ import { toLocalDateString } from '../../kernel/time';
 import { messagePicture } from './picture';
 import { sampleMeetings } from './meetings';
 import { sampleAlerts, sampleDone } from './alerts';
+import { sampleFlowLog, withSampleReviewFindings } from './learning';
 
 /**
  * Dados inventados para o protótipo. Tudo tem data relativa a "agora", para as
@@ -597,7 +598,7 @@ function buildTasks(now: Date): Task[] {
       documents: [],
       history: [
         { at: moment(now, -4, 17, 40), text: 'Você anotou onde parou.' },
-        { at: moment(now, -5, 10, 5), text: 'Tarefa iniciada. Pasta criada com portal-api.' },
+        { at: moment(now, -4, 8, 50), text: 'Tarefa iniciada. Pasta criada com portal-api.' },
       ],
     },
     {
@@ -944,7 +945,7 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
       // O projeto tem repositórios que ninguém usa mais: conhecidos, fora do sistema e nunca clonados.
       ...UNUSED_PORTAL.map((id) => ({ ...repository(now, id, 'Pagamentos MM', 'portal', 'main'), localPath: '', localBranch: undefined, fetchedAt: undefined })),
     ],
-    tasks: buildTasks(now),
+    tasks: withSampleReviewFindings(buildTasks(now)),
     pending: buildPending(now),
     inbox: [
       {
@@ -1218,6 +1219,8 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
     // Nela há 40 minutos, desde a reunião anterior.
     focus: { taskId: 't-4521', since: minutesAgo(now, 40), how: 'branch' },
     workLog: sampleWorkLog(now),
+    // Por onde as tarefas passaram: "Onde o trabalho espera" (Inteligência › Aprender).
+    flowLog: sampleFlowLog(withSampleReviewFindings(buildTasks(now)), now),
     meetings: { readAt: minutesAgo(now, 4), items: sampleMeetings(now) },
   };
 }

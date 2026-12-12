@@ -25,6 +25,9 @@ export type HelpTopicId =
   // Na tela da tarefa.
   | 'wiki'
   | 'homologGroup'
+  // Em Aprender.
+  | 'rework'
+  | 'lessons'
   // As telas.
   | 'promotions'
   | 'environments'
@@ -32,6 +35,7 @@ export type HelpTopicId =
   | 'agents'
   | 'brain'
   | 'costs'
+  | 'learning'
   | 'connections';
 
 /** As palavras do glossário: as que o app usa num sentido só dele. */
@@ -89,12 +93,15 @@ export const TOPIC_TERMS: Readonly<Record<HelpTopicId, readonly GlossaryTermId[]
   forecasts: ['card'],
   wiki: ['cerebro', 'card'],
   homologGroup: ['homologacao', 'subida', 'card'],
+  rework: ['card', 'subida'],
+  lessons: ['agente', 'cerebro'],
   promotions: ['subida', 'promocao', 'congelamento'],
   environments: ['homologacao', 'divergencia', 'promocao'],
   pipelines: ['pipeline'],
   agents: ['agente', 'fluxo-de-agentes', 'automatico'],
   brain: ['cerebro'],
   costs: ['agente', 'automatico'],
+  learning: ['homologacao', 'subida', 'card'],
   connections: [],
 };
 

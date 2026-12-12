@@ -1,4 +1,5 @@
 import type { MaestroApi, PromoteInput, Snapshot } from '../../contracts/api';
+import { reviewerRules } from '../../domain/ai/agent-guides';
 import type { EnvironmentId, FixProblem, Pipeline, PipelineRun, PipelineStage, Promotion, PromotionReview, RepositoryDef, Task } from '../../domain/model';
 import { aiTarget, modelFor } from '../../domain/ai/ai-provider';
 import { withTaskSpend } from '../../domain/tasks/cost';
@@ -415,6 +416,8 @@ export function promotionActions(host: PromotionHost): PromotionActions {
           notes: [...summaryNotes, ...matching].map((note) => ({ id: note.id, text: note.text, label: noteLabel(note), ...(inSummary.has(note.id) ? { summary: true } : {}) })),
           model: modelFor(snapshot, 'code-reviewer'),
           maxCredits: creditsOf(snapshot),
+          // As regras do revisor (as da pessoa e as do time que a revisão aprendeu) valem aqui também.
+          ...reviewerRules(snapshot.settings),
         },
         (text) => {
           const at = Date.now();

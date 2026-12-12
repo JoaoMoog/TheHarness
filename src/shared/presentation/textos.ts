@@ -55,6 +55,7 @@ import { estimateTexts } from './textos-estimate';
 import { dependencyTexts } from './textos-dependencies';
 import { organizeTexts } from './textos-organize';
 import { peopleTexts } from './textos-people';
+import { learningTexts } from './textos-learning';
 import { parallelTexts } from './textos-parallel';
 
 /**
@@ -120,6 +121,8 @@ export const t = {
   dependencies: dependencyTexts,
   /** Avisar quem pediu, o roteiro da demo, a wiki viva e as perguntas ao histórico. */
   people: peopleTexts,
+  /** Aprender: onde o trabalho espera, os bugs que voltaram e as regras que a revisão aprendeu (`textos-learning.ts`). */
+  learning: learningTexts,
   /** Vários agentes ao mesmo tempo, ambiente por PR, fatiar card, plano da semana e primeiro dia (`textos-parallel.ts`). */
   parallel: parallelTexts,
   appName: 'Maestro',
@@ -160,6 +163,7 @@ export const t = {
     agents: 'Agentes',
     brain: 'Cérebro',
     costs: 'Custos',
+    learning: 'Aprender',
     connections: 'Conexões',
     settings: 'Ajustes',
     general: 'Geral',

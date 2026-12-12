@@ -127,6 +127,21 @@ export const helpTexts = {
       what: 'Quanto a IA gastou, se o mês cabe no orçamento e em que trabalho, sistema e tarefa o dinheiro foi.',
       todo: 'Defina um orçamento para o sino avisar antes de passar. Se um trabalho gasta demais, troque o modelo do agente em Agentes.',
     },
+    learning: {
+      title: 'Aprender',
+      what: 'Onde o trabalho fica parado: quanto tempo as suas tarefas passaram em cada etapa (programando, esperando revisão, homologação, a próxima subida, outra pessoa) e qual foi o maior gargalo. Conta em horas úteis, a partir do que o Maestro já registra.',
+      todo: 'Olhe o maior gargalo e a dica embaixo dele. Clique numa tarefa parada para destravar. Os bugs que voltaram e as regras da revisão ficam logo abaixo.',
+    },
+    rework: {
+      title: 'Bugs que voltaram',
+      what: 'Um bug que aparece num sistema que recebeu uma entrega há pouco (até 30 dias) é ligado à entrega mais parecida. Cards feitos que voltaram a andar contam como reabertos.',
+      todo: 'Confirme se o bug veio daquela entrega ou diga que não. Confirmado, o Cérebro guarda a armadilha para quem mexer ali de novo. Sistema com muito retrabalho pede mais testes.',
+    },
+    lessons: {
+      title: 'Regras que a revisão aprendeu',
+      what: 'Comentários que se repetem nas revisões (da IA e dos revisores do time), como "faltou tratar nulo" ou "log sem contexto", viram sugestões de regra.',
+      todo: 'Ajuste o texto e clique em "Virar regra do time". O Revisor de código passa a cobrar a regra e o Cérebro a guarda. "Deixar de cobrar" desfaz.',
+    },
     connections: {
       title: 'Conexões',
       what: 'Onde o Maestro se liga ao Azure DevOps, à IA (GitHub Copilot ou AWS Bedrock), às pastas e ao calendário.',

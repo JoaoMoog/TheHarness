@@ -1,4 +1,5 @@
 import { GuessedDue, WaitingPanel } from '@/components/follow-ups';
+import { BugOriginPanel, TaskJourneyPanel } from '@/components/learning';
 import { Check, Database, ExternalLink, FileText, FolderOpen, GitBranch, MessageSquareText, PencilLine, Sparkles, Undo2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
@@ -935,6 +936,8 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
         <WhichSystem task={task} />
         <CardChangePanel task={task} />
         <WaitingPanel task={task} />
+        {/* Num bug: de que entrega ele pode ter vindo. Numa entrega: os bugs ligados a ela. */}
+        <BugOriginPanel task={task} />
         <DeliveredPanels task={task} />
         <FocusStrip task={task} />
         <WhereIStopped task={task} />
@@ -978,6 +981,7 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-6">
             <TaskEstimatePanel task={task} />
+            <TaskJourneyPanel task={task} />
             {features.prevalidate || task.aiSpend ? <TaskCostPanel task={task} /> : null}
           </div>
           <History task={task} />

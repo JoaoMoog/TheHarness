@@ -116,6 +116,12 @@ export function guideText(settings: Pick<Settings, 'agentGuides'> | undefined, a
   return [...(does.length > 0 ? ['Faça:', ...does.map((rule) => `- ${rule}`)] : []), ...(avoid.length > 0 ? ['Não faça:', ...avoid.map((rule) => `- ${rule}`)] : [])].join('\n');
 }
 
+/** As regras do revisor de código para o pedido à IA, quando há alguma (`{}` sem nenhuma). */
+export function reviewerRules(settings: Pick<Settings, 'agentGuides'> | undefined): { instructions?: string } {
+  const instructions = guideText(settings, 'code-reviewer');
+  return instructions ? { instructions } : {};
+}
+
 /** Guarda um texto novo: igual ao de fábrica volta a ser "de fábrica" (some do arquivo). */
 export function withGuide(guides: AgentGuides | undefined, agent: AgentId | 'base', guide: AgentGuide | null): AgentGuides {
   const clean = guide ? { does: guide.does.slice(0, GUIDE_MAX), avoid: guide.avoid.slice(0, GUIDE_MAX) } : null;

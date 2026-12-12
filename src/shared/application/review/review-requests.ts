@@ -1,5 +1,6 @@
 import type { MaestroApi, Snapshot } from '../../contracts/api';
 import { withOutsideSpend } from '../../domain/costs/spend-log';
+import { reviewerRules } from '../../domain/ai/agent-guides';
 import type { ReviewRequest, ReviewRequestAi, ReviewVote, ReviewVoteResult } from '../../domain/model';
 import { modelFor } from '../../domain/ai/ai-provider';
 import { reviewModeOf } from '../../domain/review/pr-review';
@@ -112,6 +113,8 @@ export function reviewRequestActions(host: ReviewRequestsHost): ReviewRequestAct
             notes: [],
             model: modelFor(snapshot, 'code-reviewer'),
             maxCredits: (Number(variableValue(snapshot.variables, 'COPILOT_LIMITE_CREDITOS')) || DEFAULT_CREDITS) * REVIEW_CREDITS_FACTOR,
+            // As regras do revisor (as da pessoa e as do time que a revisão aprendeu) valem aqui também.
+            ...reviewerRules(snapshot.settings),
           },
           (text) => {
             const now = Date.now();

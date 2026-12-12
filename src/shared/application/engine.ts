@@ -44,6 +44,7 @@ import { cardActions } from './tasks/cards';
 import { reviewRequestActions } from './review/review-requests';
 import { explainActions } from './review/explain';
 import { peopleActions } from './people/people';
+import { learningActions } from './learning/learning';
 import { newsActions } from './tasks/news';
 import { freshnessActions } from './tasks/freshness';
 import { driftActions } from './delivery/drift';
@@ -375,6 +376,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const explanations = explainActions({ read: () => snapshot, write: update, context, services });
   // Pessoas: avisar quem pediu, o roteiro da demo, a wiki viva e as perguntas ao histórico.
   const people = peopleActions({ read: () => snapshot, write: update, context, services });
+  // Aprender: as regras que a revisão aprendeu e a origem dos bugs.
+  const learning = learningActions({ read: () => snapshot, write: update, context });
   // "Novidades": a IA resume o que mudou desde a última visita e explica o que mudou nos cards.
   const news = newsActions({ read: () => snapshot, write: update, context, services });
   // A branch de cada tarefa em andamento comparada com a de desenvolvimento.
@@ -596,6 +599,10 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     publishWiki: people.publishWiki,
     dismissWiki: people.dismissWiki,
     askHistory: people.askHistory,
+    adoptLesson: learning.adoptLesson,
+    dismissLesson: learning.dismissLesson,
+    dropLesson: learning.dropLesson,
+    judgeBugOrigin: learning.judgeBugOrigin,
     async promote(input) {
       await promotion.promote(input);
       void promotion.tick().catch(() => undefined);

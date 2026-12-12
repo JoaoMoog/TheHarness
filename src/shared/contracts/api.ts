@@ -321,6 +321,16 @@ export interface MaestroApi {
   dismissWiki(taskId: string): Promise<void>;
   /** "Pergunte ao histórico": a resposta, só com o que o app guarda, e os registros de onde ela saiu. */
   askHistory(question: string): Promise<HistoryAnswer>;
+  /* Aprender (`application/learning`): as regras que a revisão aprendeu e a origem dos bugs. */
+
+  /** "Virar regra do time": a regra (com o texto que a pessoa ajustou) entra no "deve" do revisor de código e no Cérebro. */
+  adoptLesson(key: string, rule?: string): Promise<void>;
+  /** "Não é regra": a sugestão sai da lista. */
+  dismissLesson(key: string): Promise<void>;
+  /** Desfaz a decisão: uma regra adotada sai do revisor e do Cérebro; uma deixada de lado volta a ser sugerida. */
+  dropLesson(key: string): Promise<void>;
+  /** O bug veio desta entrega (`confirmed`), não veio (`dismissed`), ou volta a ser só uma sugestão (`null`). Nada vai para o Azure. */
+  judgeBugOrigin(bugTaskId: string, originTaskId: string, verdict: 'confirmed' | 'dismissed' | null): Promise<void>;
   /** Um comentário da pessoa no card da tarefa (no Azure); sem card, fica só no histórico da tarefa. Devolve onde ficou. */
   commentOnCard(taskId: string, text: string): Promise<'card' | 'task'>;
   /**

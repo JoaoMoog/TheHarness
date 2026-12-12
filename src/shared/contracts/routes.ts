@@ -18,6 +18,8 @@ export type Route =
   | { screen: 'brain' }
   /** O painel de custos: quanto a IA (e a AWS, quando lida) está custando. */
   | { screen: 'costs' }
+  /** Aprender: onde o trabalho espera, os bugs que voltaram e as regras que a revisão aprendeu. */
+  | { screen: 'learning' }
   | { screen: 'connections' }
   /** `part` 'advanced' é o "Avançado" dos Ajustes: as variáveis cruas, escondidas das perguntas. */
   | { screen: 'settings'; part?: 'advanced' }
@@ -35,6 +37,7 @@ const NAMES = {
   agents: 'agentes',
   brain: 'cerebro',
   costs: 'custos',
+  learning: 'aprender',
   connections: 'conexoes',
   settings: 'ajustes',
   conversation: 'conversa',
@@ -117,7 +120,7 @@ export function sectionOf(route: Route): Exclude<ScreenId, 'task' | 'incident'> 
  * tarefas, os pedidos e o que precisa da pessoa.
  * - Sala: o início, com as tarefas; a tela de uma tarefa e o check-in ficam nela.
  * - Entregas: Subidas, Ambientes e Pipelines.
- * - Inteligência: Agentes, Cérebro e Custos.
+ * - Inteligência: Agentes, Cérebro, Custos e Aprender.
  * - Ajustes: as perguntas, as Conexões e o Avançado.
  */
 export type PlaceId = 'room' | 'delivery' | 'intelligence' | 'settings';
@@ -131,7 +134,7 @@ export interface Place {
 export const PLACES: readonly Place[] = [
   { id: 'room', tabs: [{ screen: 'control' }] },
   { id: 'delivery', tabs: [{ screen: 'promotions' }, { screen: 'environments' }, { screen: 'pipelines' }] },
-  { id: 'intelligence', tabs: [{ screen: 'agents' }, { screen: 'brain' }, { screen: 'costs' }] },
+  { id: 'intelligence', tabs: [{ screen: 'agents' }, { screen: 'brain' }, { screen: 'costs' }, { screen: 'learning' }] },
   { id: 'settings', tabs: [{ screen: 'settings' }, { screen: 'connections' }, { screen: 'settings', part: 'advanced' }] },
 ];
 
@@ -144,6 +147,7 @@ const PLACE_OF: Readonly<Record<Exclude<ScreenId, 'task' | 'incident'>, PlaceId>
   agents: 'intelligence',
   brain: 'intelligence',
   costs: 'intelligence',
+  learning: 'intelligence',
   settings: 'settings',
   connections: 'settings',
 };
