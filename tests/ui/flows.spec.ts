@@ -92,7 +92,7 @@ test.describe('pedidos', () => {
     await dialog.getByLabel('O que pediram').fill('Liberar o perfil de consulta para a auditoria.');
     await dialog.getByRole('button', { name: 'Guardar pedido' }).click();
 
-    await page.getByRole('navigation').getByRole('link', { name: /Hoje/ }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' }).click();
     const saved = page.getByRole('region', { name: 'Pedidos' }).getByRole('listitem').filter({ hasText: 'Liberar o perfil de consulta' });
     await expect(saved).toContainText('Anotação');
   });
@@ -111,7 +111,7 @@ test.describe('pedidos', () => {
     await expect(page.getByRole('status')).toContainText('Pedido guardado na caixa de entrada.');
     await expect(opener).toBeFocused();
 
-    await page.getByRole('navigation').getByRole('link', { name: /Hoje/ }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' }).click();
     await expect(page.getByText('Trocar o texto do botão de pagar')).toBeVisible();
     await expect(page.getByRole('navigation').getByText('4 pedidos novos')).toBeAttached();
   });
@@ -212,7 +212,7 @@ test.describe('pedidos', () => {
     await expect(page.getByText('Card 5134', { exact: true })).toBeVisible();
     await expect(card).toHaveCount(0);
 
-    await page.getByRole('navigation').getByRole('link', { name: 'Hoje' }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' }).click();
     const todo = page.getByRole('region', { name: 'A fazer' });
     await expect(todo.getByRole('link', { name: /Relatório mensal de pagamentos/ })).toBeVisible();
   });
@@ -287,7 +287,7 @@ test.describe('começar uma tarefa', () => {
     await expect(page.getByText('bugfix/5133-filtro')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Abrir no VS Code' })).toBeVisible();
 
-    await page.getByRole('navigation').getByRole('link', { name: 'Hoje' }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' }).click();
     await expect(page.getByRole('region', { name: 'Fazendo' }).getByRole('link', { name: 'Filtro por centro de custo' })).toBeVisible();
   });
 
@@ -341,7 +341,7 @@ test.describe('começar uma tarefa', () => {
     await expect(page.getByText('“Subi para homologação. Falta avisar a Marina.”')).toBeVisible();
     await expect(page.getByText('rascunho', { exact: true })).toHaveCount(0);
 
-    await page.getByRole('navigation').getByRole('link', { name: 'Hoje' }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' }).click();
     await expect(page.getByText('“Subi para homologação. Falta avisar a Marina.”')).toBeVisible();
 
     // Uma tarefa começada sem ele: nada para escrever aqui.
@@ -722,7 +722,7 @@ test.describe('configuração', () => {
     await expect(page.getByText('Ctrl + Alt + M', { exact: true })).toBeVisible();
 
     // O atalho novo abre o "Anotar pedido".
-    await page.getByRole('navigation').getByRole('link', { name: 'Hoje' }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' }).click();
     await page.keyboard.press('Control+Alt+m');
     await expect(page.getByRole('dialog', { name: 'Anotar pedido' })).toBeVisible();
   });
@@ -732,7 +732,7 @@ test.describe('configuração', () => {
     await page.getByRole('button', { name: 'Aumentar' }).click();
     await expect(page.locator('output')).toHaveText('4');
 
-    await page.getByRole('navigation').getByRole('link', { name: 'Hoje' }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Fazendo' })).toBeVisible();
     await expect(page.getByText('Acima do seu limite')).toHaveCount(0);
   });

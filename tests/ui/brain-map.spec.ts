@@ -48,7 +48,8 @@ test.describe('o mapa do Cérebro', () => {
     await page.goto('/#tarefa-4498');
     await page.getByRole('region', { name: 'Agora' }).getByRole('button', { name: 'Fazer agora: Erro ao gerar segunda via de boleto' }).click();
     await page.getByRole('dialog', { name: 'Deixar os agentes fazerem?' }).getByRole('button', { name: 'Deixar os agentes fazerem' }).click();
-    await page.getByRole('link', { name: 'Cérebro' }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Inteligência' }).click();
+    await page.getByRole('navigation', { name: 'Partes de Inteligência' }).getByRole('link', { name: 'Cérebro' }).click();
     const now = page.getByRole('region', { name: 'Agora no Cérebro' });
     await expect(now.getByRole('listitem').first()).toContainText(/lendo \d+ coisas para #4498/);
     await expect(page.locator('[data-lit="reading"]').first()).toBeAttached();

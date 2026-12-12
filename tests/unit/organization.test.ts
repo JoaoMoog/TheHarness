@@ -1,0 +1,188 @@
+import { describe, expect, it } from 'vitest';
+import { PLACES, hashFor, isSameTab, parseHash, placeOf } from '../../src/shared/contracts/routes';
+import type { Route } from '../../src/shared/contracts/routes';
+import {
+  DEFAULT_LAYOUT,
+  ROOM_BLOCKS,
+  hiddenCount,
+  moveBlock,
+  normalizeLayout,
+  setMode,
+  toggleBlock,
+  visibleBlocks,
+} from '../../src/shared/domain/control/layout';
+import { QUESTION_GROUPS, QUESTION_VARIABLES, answersOf, checkAnswer, currentAnswer } from '../../src/shared/domain/settings/questions';
+import { VARIABLES, variablesOf } from '../../src/shared/domain/connections/variables';
+import { t } from '../../src/shared/presentation/textos';
+
+describe('o menu com 5 lugares', () => {
+  it('tem exatamente cinco lugares: Sala, Trabalho, Entregas, Inteligência e Ajustes', () => {
+    expect(PLACES.map((place) => t.nav.place[place.id])).toEqual(['Sala', 'Trabalho', 'Entregas', 'Inteligência', 'Ajustes']);
+  });
+
+  it('cada tela fica num lugar: a tarefa e o check-in em Trabalho, as Conexões em Ajustes', () => {
+    const cases: Array<[Route, string]> = [
+      [{ screen: 'control' }, 'room'],
+      [{ screen: 'overview' }, 'work'],
+      [{ screen: 'task', ref: '4521' }, 'work'],
+      [{ screen: 'conversation' }, 'work'],
+      [{ screen: 'promotions' }, 'delivery'],
+      [{ screen: 'environments' }, 'delivery'],
+      [{ screen: 'pipelines', pipelineId: 'p1' }, 'delivery'],
+      [{ screen: 'agents' }, 'intelligence'],
+      [{ screen: 'brain' }, 'intelligence'],
+      [{ screen: 'settings' }, 'settings'],
+      [{ screen: 'settings', part: 'advanced' }, 'settings'],
+      [{ screen: 'connections' }, 'settings'],
+    ];
+    for (const [route, place] of cases) expect(placeOf(route)).toBe(place);
+  });
+
+  it('os links antigos continuam chegando na mesma tela', () => {
+    expect(parseHash('#hoje')).toEqual({ screen: 'overview' });
+    expect(parseHash('#visao-geral')).toEqual({ screen: 'overview' });
+    expect(parseHash('#subidas')).toEqual({ screen: 'promotions' });
+    expect(parseHash('#ambientes')).toEqual({ screen: 'environments' });
+    expect(parseHash('#pipeline-42')).toEqual({ screen: 'pipelines', pipelineId: '42' });
+    expect(parseHash('#agentes')).toEqual({ screen: 'agents' });
+    expect(parseHash('#cerebro')).toEqual({ screen: 'brain' });
+    expect(parseHash('#conexoes')).toEqual({ screen: 'connections' });
+    expect(parseHash('#ajustes')).toEqual({ screen: 'settings' });
+    expect(parseHash('#tarefa-4521')).toEqual({ screen: 'task', ref: '4521' });
+  });
+
+  it('os nomes dos lugares também são endereços', () => {
+    expect(parseHash('#trabalho')).toEqual({ screen: 'overview' });
+    expect(parseHash('#entregas')).toEqual({ screen: 'promotions' });
+    expect(parseHash('#inteligencia')).toEqual({ screen: 'agents' });
+  });
+
+  it('o Avançado dos Ajustes tem endereço próprio, ida e volta', () => {
+    const advanced: Route = { screen: 'settings', part: 'advanced' };
+    expect(hashFor(advanced)).toBe('#ajustes-avancado');
+    expect(parseHash('#ajustes-avancado')).toEqual(advanced);
+    expect(hashFor({ screen: 'settings' })).toBe('#ajustes');
+  });
+
+  it('a aba aberta: Geral e Avançado são abas diferentes da mesma tela', () => {
+    expect(isSameTab({ screen: 'settings' }, { screen: 'settings' })).toBe(true);
+    expect(isSameTab({ screen: 'settings' }, { screen: 'settings', part: 'advanced' })).toBe(false);
+    expect(isSameTab({ screen: 'pipelines' }, { screen: 'pipelines', pipelineId: 'x' })).toBe(true);
+  });
+});
+
+describe('Ajustes em perguntas', () => {
+  it('toda pergunta tem texto, explicação e um nome para cada resposta', () => {
+    for (const group of QUESTION_GROUPS) {
+      expect(t.questions.group[group.id]).toBeTruthy();
+      for (const question of group.questions) {
+        expect(t.questions.ask[question.variable], question.variable).toMatch(/\?$/);
+        expect(t.questions.why[question.variable], question.variable).toBeTruthy();
+        if (question.kind === 'choice') {
+          expect(question.answers.length).toBeGreaterThan(1);
+          for (const answer of question.answers) expect(t.questions.answer[question.variable]?.[answer], `${question.variable}=${answer}`).toBeTruthy();
+        }
+      }
+    }
+  });
+
+  it('só vira pergunta o que existe no Avançado e não é segredo', () => {
+    for (const name of QUESTION_VARIABLES) {
+      const def = VARIABLES.find((each) => each.name === name);
+      expect(def, name).toBeDefined();
+      expect(def?.secret).toBe(false);
+    }
+  });
+
+  it('a resposta de agora é o padrão até alguém mudar', () => {
+    const fresh = variablesOf({}, new Set());
+    expect(currentAnswer(fresh, 'REVISAO_IA')).toEqual({ value: 'bloquear', changed: false });
+    const changed = variablesOf({ REVISAO_IA: { value: 'avisar', source: 'you' } }, new Set());
+    expect(currentAnswer(changed, 'REVISAO_IA')).toEqual({ value: 'avisar', changed: true });
+  });
+
+  it('marca a resposta padrão', () => {
+    const question = QUESTION_GROUPS.flatMap((group) => group.questions).find((each) => each.variable === 'TEAMS_CARD');
+    if (question?.kind !== 'choice') throw new Error('TEAMS_CARD devia ser escolha');
+    expect(answersOf(question)).toEqual([
+      { value: 'propor', isDefault: true },
+      { value: 'fazer', isDefault: false },
+    ]);
+  });
+
+  it('confere os números pelo que a pergunta aceita', () => {
+    const daily = QUESTION_GROUPS.flatMap((group) => group.questions).find((each) => each.variable === 'COPILOT_LIMITE_DIA')!;
+    expect(checkAnswer(daily, '150')).toEqual({ value: '150' });
+    expect(checkAnswer(daily, '10')).toEqual({ problem: 'not-a-number' });
+    expect(checkAnswer(daily, '1,5')).toEqual({ problem: 'not-a-number' });
+    expect(checkAnswer(daily, '')).toEqual({ problem: 'empty' });
+    const window = QUESTION_GROUPS.flatMap((group) => group.questions).find((each) => each.variable === 'SAUDE_JANELA_MINUTOS')!;
+    expect(checkAnswer(window, '0')).toEqual({ value: '0' });
+  });
+
+  it('a voz aceita só as do português, escritas como o Polly espera', () => {
+    const voice = QUESTION_GROUPS.flatMap((group) => group.questions).find((each) => each.variable === 'POLLY_VOZ')!;
+    expect(checkAnswer(voice, 'vitoria')).toEqual({ value: 'Vitoria' });
+    expect(checkAnswer(voice, 'Joanna')).toEqual({ problem: 'not-an-option' });
+  });
+
+  it('explica o número na unidade dele', () => {
+    expect(t.questions.unit.credits(100)).toMatch(/^100 créditos \(US\$\s?1,00\)$/);
+    expect(t.questions.unit.minutes(0)).toBe('Desligado: não vigia');
+    expect(t.questions.unit.minutes(90)).toBe('90 minutos');
+    expect(t.questions.unit.minutes(120)).toBe('2 horas');
+  });
+});
+
+describe('Sala do meu jeito', () => {
+  it('a Completa mostra tudo; a Simples, só as tarefas e a linha do tempo', () => {
+    const all = ['top', 'side', 'main'].flatMap((column) => visibleBlocks(DEFAULT_LAYOUT, column as 'top'));
+    expect(new Set(all)).toEqual(new Set(ROOM_BLOCKS));
+    const simple = setMode(DEFAULT_LAYOUT, 'simple');
+    expect(visibleBlocks(simple, 'top')).toEqual([]);
+    expect(visibleBlocks(simple, 'side')).toEqual(['tasks']);
+    expect(visibleBlocks(simple, 'main')).toEqual(['timeline']);
+    expect(hiddenCount(simple)).toBe(ROOM_BLOCKS.length - 2);
+  });
+
+  it('esconder um bloco passa para "Do meu jeito", partindo do que se via', () => {
+    const fromSimple = toggleBlock(setMode(DEFAULT_LAYOUT, 'simple'), 'timeline', false);
+    expect(fromSimple.mode).toBe('custom');
+    expect(visibleBlocks(fromSimple, 'side')).toEqual(['tasks']);
+    expect(visibleBlocks(fromSimple, 'main')).toEqual([]);
+    const shownAgain = toggleBlock(fromSimple, 'feed', true);
+    expect(visibleBlocks(shownAgain, 'main')).toEqual(['feed']);
+  });
+
+  it('reordena dentro do lugar do bloco, e para nas pontas', () => {
+    const down = moveBlock(DEFAULT_LAYOUT, 'tasks', 1);
+    expect(down.mode).toBe('custom');
+    expect(visibleBlocks(down, 'side')).toEqual(['team', 'tasks', 'checkin']);
+    expect(visibleBlocks(down, 'main')).toEqual(visibleBlocks(DEFAULT_LAYOUT, 'main'));
+    expect(moveBlock(DEFAULT_LAYOUT, 'tasks', -1)).toBe(DEFAULT_LAYOUT);
+    expect(moveBlock(DEFAULT_LAYOUT, 'forecasts', 1)).toBe(DEFAULT_LAYOUT);
+    const upTwice = moveBlock(moveBlock(DEFAULT_LAYOUT, 'health', -1), 'health', -1);
+    expect(visibleBlocks(upTwice, 'main')).toEqual(['health', 'timeline', 'feed', 'approvals', 'forecasts']);
+  });
+
+  it('voltar a "Do meu jeito" recupera o que foi escolhido', () => {
+    const mine = toggleBlock(DEFAULT_LAYOUT, 'team', false);
+    const back = setMode(setMode(mine, 'simple'), 'custom');
+    expect(visibleBlocks(back, 'side')).toEqual(['tasks', 'checkin']);
+  });
+
+  it('lê o que foi guardado sem perder blocos: os desconhecidos saem, os que faltam entram', () => {
+    const read = normalizeLayout({ mode: 'custom', order: ['feed', 'nada', 'tasks', 'feed'], hidden: ['team', 'nada'] });
+    expect(read.mode).toBe('custom');
+    expect(read.order[0]).toBe('feed');
+    expect(new Set(read.order)).toEqual(new Set(ROOM_BLOCKS));
+    expect(read.order).toHaveLength(ROOM_BLOCKS.length);
+    expect(read.hidden).toEqual(['team']);
+    expect(normalizeLayout('lixo')).toEqual(DEFAULT_LAYOUT);
+    expect(normalizeLayout({ mode: 'outro' }).mode).toBe('complete');
+  });
+
+  it('todo bloco tem nome na tela', () => {
+    for (const block of ROOM_BLOCKS) expect(t.roomLayout.block[block]).toBeTruthy();
+  });
+});

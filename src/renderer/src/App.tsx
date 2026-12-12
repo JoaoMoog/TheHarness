@@ -2,9 +2,9 @@ import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import type { MaestroApi } from '@shared/contracts/api';
 import { isScreenAvailable } from '@shared/domain/connections/features';
-import { HOME } from '@shared/contracts/routes';
+import { HOME, hashFor, parseHash, placeOf } from '@shared/contracts/routes';
 import type { Route } from '@shared/contracts/routes';
-import { Shell } from '@/components/shell';
+import { Shell, availableTabs } from '@/components/shell';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Overlays } from '@/dialogs';
 import { AppProvider, useApp } from '@/lib/app';
@@ -42,7 +42,7 @@ function Screen({ route }: { route: Route }): ReactNode {
     case 'connections':
       return <ConnectionsScreen />;
     case 'settings':
-      return <SettingsScreen />;
+      return <SettingsScreen part={route.part} />;
     case 'conversation':
       return <ConversationScreen />;
   }
@@ -51,12 +51,14 @@ function Screen({ route }: { route: Route }): ReactNode {
 function Root(): ReactNode {
   const asked = useRoute();
   const { features } = useApp();
-  // O endereço de um lugar que precisa de conexão (um link antigo, um endereço digitado) leva ao início.
+  // O endereço de uma tela que precisa de conexão (um link antigo, um endereço digitado) leva a outra
+  // aba do mesmo lugar que funcione (Inteligência sem Agentes abre o Cérebro), ou ao início.
   const available = isScreenAvailable(asked.screen, features);
-  const route = available ? asked : HOME;
+  const route = available ? asked : (availableTabs(placeOf(asked), features)[0] ?? HOME);
+  const target = hashFor(route);
   useEffect(() => {
-    if (!available) navigate(HOME);
-  }, [available]);
+    if (!available) navigate(parseHash(target));
+  }, [available, target]);
 
   // No app de computador, o que acabou de ser pego da tela aparece onde dá para conferir.
   return (

@@ -11,6 +11,8 @@ const SCREENS = [
   { hash: 'agentes', title: 'Agentes' },
   { hash: 'conexoes', title: 'Conexões' },
   { hash: 'ajustes', title: 'Ajustes' },
+  { hash: 'ajustes-avancado', title: 'Avançado' },
+  { hash: 'cerebro', title: 'Cérebro' },
 ] as const;
 
 /** Junta tudo o que a página relata como quebrado enquanto um teste roda. */
@@ -75,13 +77,19 @@ test.describe('andar pelo app', () => {
   test('o menu marca o lugar atual e move o foco para o novo título', async ({ page }) => {
     await page.goto('/#hoje');
     const nav = page.getByRole('navigation', { name: 'Lugares do app' });
-    await expect(nav.getByRole('link', { name: 'Hoje' })).toHaveAttribute('aria-current', 'page');
+    await expect(nav.getByRole('link', { name: 'Trabalho' })).toHaveAttribute('aria-current', 'page');
 
-    await nav.getByRole('link', { name: 'Pipelines' }).click();
+    // Entregas abre na primeira aba dela (Subidas); as outras ficam nas abas do lugar.
+    await nav.getByRole('link', { name: 'Entregas' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Subidas' })).toBeVisible();
+    const inside = page.getByRole('navigation', { name: 'Partes de Entregas' });
+    await expect(inside.getByRole('link')).toHaveText(['Subidas', 'Ambientes', 'Pipelines']);
+    await inside.getByRole('link', { name: 'Pipelines' }).click();
     const title = page.getByRole('heading', { level: 1, name: 'Pipelines' });
     await expect(title).toBeVisible();
     await expect(title).toBeFocused();
-    await expect(nav.getByRole('link', { name: 'Pipelines' })).toHaveAttribute('aria-current', 'page');
+    await expect(nav.getByRole('link', { name: 'Entregas' })).toHaveAttribute('aria-current', 'page');
+    await expect(inside.getByRole('link', { name: 'Pipelines' })).toHaveAttribute('aria-current', 'page');
     await expect(page).toHaveURL(/#pipelines$/);
   });
 
@@ -100,7 +108,7 @@ test.describe('andar pelo app', () => {
   test('uma tarefa fica sob "Tarefas" no menu', async ({ page }) => {
     await page.goto('/#tarefa-4467');
     await expect(page.getByRole('heading', { level: 1, name: 'Extrato em PDF' })).toBeVisible();
-    await expect(page.getByRole('navigation').getByRole('link', { name: 'Hoje' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' })).toHaveAttribute('aria-current', 'page');
   });
 
   test('um endereço que não existe abre a primeira tela', async ({ page }) => {
@@ -132,7 +140,8 @@ test.describe('andar pelo app', () => {
     await expect(page.getByRole('link', { name: /Aprovação em lote/ }).first()).toBeVisible();
     await expect(page.getByRole('link', { name: /Extrato em PDF/ })).toHaveCount(0);
 
-    await page.getByRole('navigation').getByRole('link', { name: 'Pipelines' }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Entregas' }).click();
+    await page.getByRole('navigation', { name: 'Partes de Entregas' }).getByRole('link', { name: 'Pipelines' }).click();
     await expect(page.getByRole('link', { name: /approver-api/ })).toBeVisible();
     await expect(page.getByRole('link', { name: /portal-api/ })).toHaveCount(0);
   });
@@ -158,7 +167,7 @@ test.describe('numa tela estreita', () => {
     await menu.click();
     await expect(places).toBeVisible();
 
-    await places.getByRole('link', { name: 'Subidas' }).click();
+    await places.getByRole('link', { name: 'Entregas' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Subidas' })).toBeVisible();
     await expect(places).toBeHidden();
     expect(errors).toEqual([]);

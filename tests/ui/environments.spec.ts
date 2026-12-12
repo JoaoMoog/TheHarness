@@ -60,7 +60,8 @@ test.describe('Ambientes', () => {
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', { name: 'Abrir Pull Request' }).click();
     await expect(dialog).toBeHidden();
-    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Ambientes' }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Entregas' }).click();
+    await page.getByRole('navigation', { name: 'Partes de Entregas' }).getByRole('link', { name: 'Ambientes' }).click();
     const history = page.locator('section', { has: page.getByRole('heading', { name: 'Histórico e auditoria' }) });
     const first = history.locator('li').first();
     await expect(first).toContainText('Limite do PIX por horário');

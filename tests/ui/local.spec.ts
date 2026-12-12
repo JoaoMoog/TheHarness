@@ -36,7 +36,7 @@ test.describe('o app sem nada conectado', () => {
 
     // Lugares que precisam de conexão não estão no menu, e os endereços deles levam ao início.
     const menu = page.getByRole('navigation', { name: 'Lugares do app' });
-    await expect(menu.getByRole('link')).toHaveText(['Sala de controle', 'Hoje', 'Conexões', 'Ajustes']);
+    await expect(menu.getByRole('link')).toHaveText(['Sala', 'Trabalho', 'Ajustes']);
     await page.goto(`${LOCAL}#subidas`);
     await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
     await expect(page).toHaveURL(/#sala$/);
@@ -97,7 +97,7 @@ test.describe('o app sem nada conectado', () => {
 
     // E desfeito, se foi engano.
     await progress.getByText('Fazendo', { exact: true }).click();
-    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Hoje' }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' }).click();
     await expect(section(page, 'Fazendo').getByRole('heading', { level: 3 })).toHaveText(['No extrato em PDF, o total precisa vir em negrito']);
     // A pendência fica no próprio cartão.
     const doingCard = section(page, 'Fazendo').getByRole('article');

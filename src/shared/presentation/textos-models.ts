@@ -23,7 +23,7 @@ export const modelTexts = {
     'Cada agente usa um modelo do tamanho do trabalho dele: o mais forte para corrigir e revisar código, um equilibrado para ler, e o mais barato para trabalho leve, como ler mensagens do Teams. A lista vem da sua conta no provedor.',
   provider: { copilot: 'GitHub Copilot', bedrock: 'AWS Bedrock' } satisfies Record<AiProviderId, string>,
   listFrom: (provider: string, models: number, ago: string) => `${models === 1 ? '1 modelo' : `${models} modelos`} na sua conta do ${provider}, lista de ${ago}.`,
-  noList: (provider: string) => `O app ainda não tem a lista de modelos do ${provider}. Enquanto isso, todos os agentes usam o modelo de Ajustes › Administração.`,
+  noList: (provider: string) => `O app ainda não tem a lista de modelos do ${provider}. Enquanto isso, todos os agentes usam o modelo de Ajustes › Avançado.`,
   noAi: 'Conecte o GitHub Copilot ou o AWS Bedrock em Conexões para cada agente ter o modelo dele.',
   refresh: 'Atualizar lista',
   refreshing: 'Buscando…',
@@ -36,7 +36,7 @@ export const modelTexts = {
   suggested: 'Sugerido',
   mine: 'Escolhido por você',
   gone: (name: string) => `${name} não está mais na sua conta: voltou ao sugerido.`,
-  adminModel: (model: string) => (model === 'auto' ? 'O de Administração (o Copilot escolhe)' : `O de Administração (${model})`),
+  adminModel: (model: string) => (model === 'auto' ? 'O de Ajustes › Avançado (o Copilot escolhe)' : `O de Ajustes › Avançado (${model})`),
   // O diálogo de editar o agente.
   section: 'Modelo de IA',
   sectionIntro: (weight: string) => `${weight}. O sugerido sai da lista da sua conta (categoria, preço e raciocínio). Pode trocar.`,
@@ -53,5 +53,5 @@ export const modelTexts = {
   dollars: (input: number, output: number) =>
     `US$ ${input.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} / ${output.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} por milhão de tokens`,
   saved: 'Modelo do agente salvo.',
-  noListHere: 'Sem a lista de modelos ainda: o agente usa o modelo de Ajustes › Administração.',
+  noListHere: 'Sem a lista de modelos ainda: o agente usa o modelo de Ajustes › Avançado.',
 };

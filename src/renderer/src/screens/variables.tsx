@@ -1,4 +1,6 @@
-import { ClipboardPaste, Copy, Lock } from 'lucide-react';
+import { ClipboardPaste, Copy, Lock, Search } from 'lucide-react';
+import { matches } from '@shared/kernel/page';
+import { QUESTION_VARIABLES } from '@shared/domain/settings/questions';
 import { useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { Variable } from '@shared/domain/model';
@@ -25,6 +27,14 @@ function Name({ id, variable }: { id: string; variable: Variable }): ReactNode {
       </h3>
       <p className="font-mono text-[0.75rem] text-muted-foreground">{variable.name}</p>
       <p className="mt-1 text-sm text-muted-foreground">{t.variables.hint[variable.name]}</p>
+      {QUESTION_VARIABLES.includes(variable.name) ? (
+        <p className="mt-1 text-caption text-muted-foreground">
+          {t.variables.alsoAsked}{' '}
+          <a href="#ajustes" className="font-medium text-primary hover:underline">
+            {t.questions.ask[variable.name]}
+          </a>
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -183,6 +193,12 @@ function SecretRow({ variable }: { variable: Variable }): ReactNode {
 
 export function VariablesPanel(): ReactNode {
   const { api, snapshot, open, notify } = useApp();
+  const [query, setQuery] = useState('');
+  const searchId = useId();
+  // Procura pelo nome técnico, pelo nome simples, pela explicação e pela pergunta de Geral.
+  const found = (name: string): boolean =>
+    matches(query, name, t.variables.label[name], t.variables.hint[name], t.questions.ask[name]);
+  const shown = VARIABLES.filter((def) => found(def.name)).length;
 
   async function copy(): Promise<void> {
     const text = await api.exportVariables();
@@ -207,8 +223,29 @@ export function VariablesPanel(): ReactNode {
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <label htmlFor={searchId} className="sr-only">
+          {t.variables.search}
+        </label>
+        <div className="relative w-full max-w-md">
+          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <TextInput
+            id={searchId}
+            type="search"
+            value={query}
+            placeholder={t.variables.search}
+            onChange={(event) => setQuery(event.target.value)}
+            className="w-full pl-9"
+          />
+        </div>
+        <p aria-live="polite" className="text-caption text-muted-foreground">
+          {query.trim() ? t.variables.found(shown, VARIABLES.length) : t.variables.total(VARIABLES.length)}
+        </p>
+      </div>
+
       {VARIABLE_GROUPS.map((group) => {
-        const inGroup = VARIABLES.filter((def) => def.group === group);
+        const inGroup = VARIABLES.filter((def) => def.group === group && found(def.name));
+        if (inGroup.length === 0) return null;
         return (
           <Panel key={group} aria-labelledby={`variables-${group}`} className="divide-y divide-border">
             <h2 id={`variables-${group}`} className="px-5 py-3.5 text-base font-semibold">

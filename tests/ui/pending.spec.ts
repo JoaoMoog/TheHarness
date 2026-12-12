@@ -65,7 +65,7 @@ test.describe('a primeira tela de relance', () => {
     await expect(section(page, 'Pendências').getByRole('checkbox', { name: 'Logo da empresa maior' })).toBeChecked();
 
     // De volta à primeira tela, o que está feito não pede mais nada.
-    await page.getByRole('navigation').getByRole('link', { name: 'Hoje' }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' }).click();
     await expect(page.getByRole('article').filter({ hasText: 'Extrato em PDF' }).getByRole('button', { name: /pendência/ })).toHaveCount(0);
   });
 });
@@ -104,7 +104,7 @@ test.describe('pendências de uma tarefa', () => {
     await expect(pending.getByRole('checkbox')).toHaveCount(1);
 
     // O quadro conta o que está aberto.
-    await page.getByRole('navigation').getByRole('link', { name: 'Hoje' }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' }).click();
     await expect(page.getByRole('article').filter({ hasText: 'Aprovação em lote' })).toContainText('1 pendência');
   });
 

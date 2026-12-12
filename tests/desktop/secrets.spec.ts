@@ -26,7 +26,7 @@ async function openAdministration(window: Page): Promise<void> {
   await window.evaluate(() => {
     location.hash = '#ajustes';
   });
-  await window.getByRole('tab', { name: 'Administração' }).click();
+  await window.getByRole('navigation', { name: 'Partes de Ajustes' }).getByRole('link', { name: 'Avançado' }).click();
 }
 
 /** Todos os arquivos dentro de uma pasta, com o que cada um contém. */

@@ -10,7 +10,7 @@ import { shortcutFromPress } from '@shared/kernel/shortcut';
 import { VoiceTestCard } from '@/components/voice-test';
 import { Button, Disclosure, Panel, ScreenHeader, Segmented, Switch, TextInput } from '@/components/kit';
 import { Progress } from '@/components/ui/progress';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { QuestionsPanel } from '@/components/questions';
 import { useApp } from '@/lib/app';
 import { useThemeChoice } from '@/lib/theme';
 import { VariablesPanel } from './variables';
@@ -103,35 +103,66 @@ const THEMES: ReadonlyArray<{ value: ThemeChoice; label: string; icon: ReactNode
 const STEPPER =
   'grid size-9 place-items-center rounded-md border border-border-strong bg-card hover:bg-muted disabled:opacity-50';
 
-type Tab = 'general' | 'admin';
-const TABS: ReadonlyArray<{ id: Tab; label: string }> = [
-  { id: 'general', label: t.variables.generalTab },
-  { id: 'admin', label: t.variables.tab },
-];
-
-/** "Geral" para como o app se comporta; "Administração" para o que ele usa para se conectar. */
-export function SettingsScreen(): ReactNode {
-  const [tab, setTab] = useState<Tab>('general');
-
+/**
+ * Ajustes: "Geral" para como o app se comporta (as perguntas e as chaves) e
+ * "Avançado" para os nomes técnicos. As Conexões são a outra aba do lugar.
+ * As abas ficam em cima, com as do lugar (veja PlaceTabs no shell).
+ */
+export function SettingsScreen({ part }: { part?: 'advanced' }): ReactNode {
+  if (part === 'advanced') {
+    return (
+      <>
+        <ScreenHeader title={t.questions.advancedTitle} intro={t.questions.advancedIntro} />
+        <VariablesPanel />
+      </>
+    );
+  }
   return (
     <>
       <ScreenHeader title={t.settings.title} />
-      <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="flex flex-col gap-5">
-        <TabsList aria-label={t.variables.tabs}>
-          {TABS.map((each) => (
-            <TabsTrigger key={each.id} value={each.id}>
-              {each.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <TabsContent value="general" className="flex flex-col gap-5">
-          <GeneralSettings />
-        </TabsContent>
-        <TabsContent value="admin" className="flex flex-col gap-5">
-          <VariablesPanel />
-        </TabsContent>
-      </Tabs>
+      <OnThisPage />
+      <div className="flex flex-col gap-5">
+        <GeneralSettings />
+      </div>
     </>
+  );
+}
+
+/**
+ * "Nesta página": a página de Ajustes é longa, então um atalho para cada parte
+ * dela fica no alto. Rola até a parte, sem mudar o endereço (que é o da aba).
+ */
+function OnThisPage(): ReactNode {
+  const { snapshot, features } = useApp();
+  const o = t.settings.onThisPage;
+  const parts: Array<{ id: string; label: string }> = [
+    { id: 'automatic-title', label: o.automatic },
+    { id: 'questions-title', label: o.questions },
+    { id: 'current-task-title', label: o.current },
+    ...(features.brain || snapshot.isSampleData ? [{ id: 'brain-settings-title', label: o.brain }] : []),
+    ...(snapshot.localAi ? [{ id: 'local-ai-title', label: o.localAi }] : []),
+    { id: 'conversation-settings-title', label: o.checkin },
+    ...(features.release ? [{ id: 'release-rules-title', label: o.release }] : []),
+    { id: 'app-settings-title', label: o.app },
+  ];
+  return (
+    <nav aria-label={o.label} className="flex flex-wrap items-center gap-1.5">
+      <span className="mr-1 text-caption text-muted-foreground">{o.label}:</span>
+      {parts.map((part) => (
+        <button
+          key={part.id}
+          type="button"
+          onClick={() => {
+            const heading = document.getElementById(part.id);
+            heading?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+            heading?.closest('section')?.querySelector<HTMLElement>('input, button, a')?.focus({ preventScroll: true });
+          }}
+          className="h-8 cursor-pointer rounded-full border border-border px-3 text-caption font-medium text-muted-foreground hover:border-border-strong hover:text-foreground"
+        >
+          {part.label}
+        </button>
+      ))}
+    </nav>
   );
 }
 
@@ -141,7 +172,6 @@ export function SettingsScreen(): ReactNode {
  */
 function AutomaticPanel(): ReactNode {
   const { api, snapshot, features, now } = useApp();
-  const titleId = useId();
   const budget = automaticBudget(snapshot, now);
 
   let status: ReactNode;
@@ -161,15 +191,15 @@ function AutomaticPanel(): ReactNode {
   }
 
   return (
-    <Panel aria-labelledby={titleId} className="max-w-3xl">
+    <Panel aria-labelledby="automatic-title" className="max-w-3xl">
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 px-5 pt-4">
         <div className="min-w-0 flex-1 basis-64">
-          <h2 id={titleId} className="font-sans text-[0.9375rem] font-semibold">
+          <h2 id="automatic-title" className="font-sans text-[0.9375rem] font-semibold">
             {t.settings.automatic}
           </h2>
           <p className="text-sm text-muted-foreground">{t.settings.automaticHint}</p>
         </div>
-        <Switch checked={snapshot.settings.automatic} onChange={(automatic) => void api.saveSettings({ automatic })} labelledBy={titleId} />
+        <Switch checked={snapshot.settings.automatic} onChange={(automatic) => void api.saveSettings({ automatic })} labelledBy="automatic-title" />
       </div>
       <div className="flex flex-col gap-3 px-5 pt-3 pb-4">
         {status}
@@ -567,13 +597,17 @@ function GeneralSettings(): ReactNode {
   return (
     <>
       <AutomaticPanel />
+      <QuestionsPanel />
       <CurrentTaskPanel />
       <BrainPanel />
       <LocalAiPanel />
       <ConversationPanel />
       {features.release ? <ReleaseRulesPanel /> : null}
       <VoiceTestCard />
-      <Panel className="max-w-3xl divide-y divide-border">
+      <Panel aria-labelledby="app-settings-title" className="max-w-3xl divide-y divide-border">
+        <h2 id="app-settings-title" className="px-5 pt-4 pb-3 font-heading text-base font-semibold">
+          {t.settings.onThisPage.app}
+        </h2>
         <Row title={t.settings.appearance} hint={t.settings.themeHint}>
           <Segmented label={t.settings.appearance} value={theme} options={THEMES} onChange={setTheme} />
         </Row>

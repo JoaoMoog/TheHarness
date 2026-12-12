@@ -24,13 +24,13 @@ test('ligado em Ajustes, um pedido escrito vira uma tarefa cujo código a IA lê
   await automatic.click();
   await expect(automatic).toBeChecked();
 
-  await page.getByRole('navigation').getByRole('link', { name: 'Hoje' }).click();
+  await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' }).click();
   const box = page.getByRole('textbox', { name: 'Anotar pedido' });
   await box.fill('O extrato em PDF precisa mostrar o CNPJ no cabeçalho.');
   await box.press('Enter');
 
   // Ela aparece no quadro sozinha, escrita pela IA.
-  await page.getByRole('navigation').getByRole('link', { name: 'Hoje' }).click();
+  await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' }).click();
   const card = section(page, 'A fazer').getByRole('link', { name: /extrato em PDF precisa mostrar o CNPJ/ });
   await expect(card).toBeVisible({ timeout: 10_000 });
   await card.click();
@@ -38,7 +38,7 @@ test('ligado em Ajustes, um pedido escrito vira uma tarefa cujo código a IA lê
   await expect(prevalidation.getByRole('heading', { level: 3, name: 'O que entendi' })).toBeVisible({ timeout: 20_000 });
 
   // O que ele gastou conta no limite do dia.
-  await page.getByRole('navigation').getByRole('link', { name: 'Ajustes' }).click();
+  await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Ajustes' }).click();
   await expect(section(page, 'Automático')).not.toContainText('Hoje: 0 de 100 créditos');
   await expect(section(page, 'Automático')).toContainText(/Hoje: \d+ de 100 créditos/);
 });
@@ -46,7 +46,7 @@ test('ligado em Ajustes, um pedido escrito vira uma tarefa cujo código a IA lê
 test('o aviso acompanha um pedido anotado: entendido, virou tarefa, código lido; desfazer e refazer são um clique cada', async ({ page }) => {
   await page.goto('/#ajustes');
   await page.getByRole('switch', { name: 'Automático' }).click();
-  await page.getByRole('navigation').getByRole('link', { name: 'Hoje' }).click();
+  await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
   const box = page.getByRole('textbox', { name: 'Anotar pedido' });
   await box.fill('No extrato em PDF, o total precisa vir em negrito.');
@@ -74,7 +74,7 @@ test('o aviso acompanha um pedido anotado: entendido, virou tarefa, código lido
 test('um pedido escrito com o Automático ligado recebe o mesmo aviso, não só "guardado"', async ({ page }) => {
   await page.goto('/#ajustes');
   await page.getByRole('switch', { name: 'Automático' }).click();
-  await page.getByRole('navigation').getByRole('link', { name: 'Hoje' }).click();
+  await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Trabalho' }).click();
   const box = page.getByRole('textbox', { name: 'Anotar pedido' });
   await box.fill('Obrigado!');
   await box.press('Enter');
