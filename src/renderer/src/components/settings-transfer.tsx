@@ -10,6 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useApp } from "@/lib/app";
 import { downloadFile } from "@/lib/download";
 import { currentRoomLayout, replaceRoomLayout } from "@/lib/room-layout";
+import { currentHiddenFunctions, replaceHiddenFunctions } from "@/lib/functions";
 import { readThemeChoice, storeThemeChoice } from "@/lib/theme";
 import type { ThemeChoice } from "@/lib/theme";
 import { t } from "@/textos";
@@ -39,7 +40,8 @@ export function SettingsTransferPanel(): ReactNode {
     setBusy("export");
     try {
       const { text, fileName, removed } = await api.exportSettings({
-        room: currentRoomLayout(),
+        // As funções escondidas vão junto com a Sala: as duas dizem o que aparece na tela.
+        room: { ...currentRoomLayout(), functions: currentHiddenFunctions() },
         theme: readThemeChoice(),
       });
       downloadFile(fileName, [text], "application/json");
@@ -160,6 +162,8 @@ function ChooseParts({
       let local = 0;
       if (chosen.has("room") && preview.room !== undefined) {
         replaceRoomLayout(preview.room);
+        if (typeof preview.room === "object" && preview.room !== null && "functions" in preview.room)
+          replaceHiddenFunctions((preview.room as { functions?: unknown }).functions);
         local += 1;
       }
       if (chosen.has("theme") && isTheme(preview.theme)) {

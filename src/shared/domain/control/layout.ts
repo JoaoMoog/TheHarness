@@ -7,8 +7,8 @@
  * aparecem quando há um, para não ficarem lá embaixo no celular), a coluna da esquerda e a área
  * principal. Cada bloco fica no lugar dele; a ordem vale dentro do lugar.
  *
- * A coluna da esquerda mostra os blocos dela em abas (Minhas tarefas, Parado e
- * prazos, O time), um de cada vez; os blocos da área principal recolhem com um
+ * A coluna da esquerda mostra os blocos dela em abas (Minhas tarefas e O
+ * time), um de cada vez; os blocos da área principal recolhem com um
  * clique. Assim as duas colunas ficam de tamanhos parecidos.
  */
 
@@ -25,18 +25,22 @@ export function canCollapse(block: RoomBlockId): boolean {
   return BLOCK_COLUMN[block] !== 'side' && !ALWAYS_OPEN.includes(block);
 }
 
-export type RoomBlockId = 'stats' | 'news' | 'tasks' | 'followUps' | 'team' | 'checkin' | 'myDay' | 'incidents' | 'timeline' | 'feed' | 'health' | 'services' | 'awsCost' | 'approvals' | 'forecasts';
+/**
+ * Os blocos da Sala. Na 0.29.0, Novidades, "Para aprovar" e Parado e prazos
+ * viraram um bloco só, "Precisa de mim" (`needsMe`): os primeiros da caixa do
+ * sino, onde cada um desses continua inteiro, como um filtro.
+ */
+export type RoomBlockId = 'stats' | 'needsMe' | 'tasks' | 'team' | 'checkin' | 'myDay' | 'incidents' | 'timeline' | 'feed' | 'health' | 'services' | 'awsCost' | 'forecasts';
 export type RoomColumn = 'top' | 'side' | 'main';
 export type RoomMode = 'simple' | 'complete' | 'custom';
 
-export const ROOM_BLOCKS: readonly RoomBlockId[] = ['incidents', 'stats', 'news', 'tasks', 'followUps', 'team', 'timeline', 'checkin', 'myDay', 'feed', 'health', 'services', 'awsCost', 'approvals', 'forecasts'];
+export const ROOM_BLOCKS: readonly RoomBlockId[] = ['incidents', 'stats', 'needsMe', 'tasks', 'team', 'timeline', 'checkin', 'myDay', 'feed', 'health', 'services', 'awsCost', 'forecasts'];
 export const ROOM_COLUMNS: readonly RoomColumn[] = ['top', 'side', 'main'];
 
 export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
   stats: 'top',
-  news: 'top',
+  needsMe: 'top',
   tasks: 'side',
-  followUps: 'side',
   team: 'side',
   // O check-in e o Meu dia ficam à direita: a coluna da esquerda é das tarefas, em abas (Sala equilibrada).
   checkin: 'main',
@@ -47,15 +51,14 @@ export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
   health: 'main',
   services: 'main',
   awsCost: 'main',
-  approvals: 'main',
   forecasts: 'main',
 };
 
 /**
- * O modo Simples: as novidades (por onde começar), as tarefas (com os pedidos soltos dentro), a
- * linha do tempo, onde estão as próximas Subidas, e os erros em produção (que só aparecem quando há um).
+ * O modo Simples: o que precisa da pessoa (os primeiros da caixa), as tarefas (com os pedidos soltos
+ * dentro), a linha do tempo, onde estão as próximas Subidas, e os erros em produção (que só aparecem quando há um).
  */
-export const SIMPLE_BLOCKS: readonly RoomBlockId[] = ['news', 'tasks', 'incidents', 'timeline'];
+export const SIMPLE_BLOCKS: readonly RoomBlockId[] = ['needsMe', 'tasks', 'incidents', 'timeline'];
 
 export interface RoomLayout {
   mode: RoomMode;

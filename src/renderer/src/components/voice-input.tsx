@@ -9,6 +9,7 @@ import { useApp } from '@/lib/app';
 import { MicError, openMicrophone, openPretendMicrophone } from '@/lib/voice-capture';
 import type { Listening } from '@/lib/voice-capture';
 import { t } from '@/textos';
+import { useHiddenFunctions } from '@/lib/functions';
 
 /**
  * "Falar": abre o microfone só enquanto "Ouvindo…" está na tela, para quando a
@@ -36,7 +37,13 @@ export interface VoiceInputProps {
 /** Quanto a barra de nível enche para um nível: o som da sala quase não a mexe, uma voz enche metade ou mais. */
 const levelPercent = (level: number): number => Math.round(Math.min(1, Math.sqrt(Math.max(0, level) / 0.25)) * 100);
 
-export function VoiceInput({ onHeard, onWorking, disabled = false, label = t.voice.talk, autoStart = false }: VoiceInputProps): ReactNode {
+/** O microfone; some quando a pessoa escondeu a voz em Ajustes › Funções. */
+export function VoiceInput(props: VoiceInputProps): ReactNode {
+  const hidden = useHiddenFunctions();
+  return hidden.includes('voice') ? null : <VoiceInputOn {...props} />;
+}
+
+function VoiceInputOn({ onHeard, onWorking, disabled = false, label = t.voice.talk, autoStart = false }: VoiceInputProps): ReactNode {
   const { api } = useApp();
   const [stage, setStage] = useState<Stage>('idle');
   const [trouble, setTrouble] = useState<string | null>(null);

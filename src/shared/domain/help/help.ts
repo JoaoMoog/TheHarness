@@ -45,7 +45,11 @@ export type HelpTopicId =
   | 'connections'
   | 'databases'
   | 'dataAnalysis'
-  | 'usage';
+  | 'usage'
+  // A arrumação (0.29.0): as funções, a caixa "Precisa de mim" e o custo num lugar só.
+  | 'functions'
+  | 'needsMe'
+  | 'ready';
 
 /** As palavras do glossário: as que o app usa num sentido só dele. */
 export type GlossaryTermId =
@@ -54,7 +58,9 @@ export type GlossaryTermId =
   | 'homologacao'
   | 'congelamento'
   | 'pipeline'
+  | 'entrega'
   | 'card'
+  | 'tarefa'
   | 'pedido'
   | 'onde-parei'
   | 'check-in'
@@ -74,7 +80,9 @@ export const GLOSSARY_ORDER: readonly GlossaryTermId[] = [
   'congelamento',
   'pipeline',
   'divergencia',
+  'entrega',
   'card',
+  'tarefa',
   'pedido',
   'onde-parei',
   'check-in',
@@ -114,12 +122,15 @@ export const TOPIC_TERMS: Readonly<Record<HelpTopicId, readonly GlossaryTermId[]
   pipelines: ['pipeline'],
   agents: ['agente', 'fluxo-de-agentes', 'automatico'],
   brain: ['cerebro'],
-  costs: ['agente', 'automatico'],
-  learning: ['homologacao', 'subida', 'card'],
+  costs: ['agente', 'automatico', 'entrega'],
+  learning: ['homologacao', 'subida', 'entrega', 'tarefa'],
   connections: [],
   databases: ['agente'],
   dataAnalysis: ['agente', 'pedido'],
   usage: [],
+  functions: [],
+  needsMe: ['pedido', 'agente', 'automatico'],
+  ready: ['homologacao', 'tarefa', 'card'],
 };
 
 /** Tira acentos e caixa, para "promocao" achar "Promoção". */
@@ -137,6 +148,11 @@ export interface GlossaryEntry {
   meaning: string;
   /** Outros nomes que a pessoa pode procurar ("deploy" acha Subida). */
   aliases?: readonly string[];
+  /**
+   * As palavras que o app não usa nos textos dele no lugar desta: o glossário é
+   * a regra, e um teste (tests/unit/vocabulario.test.ts) barra texto com elas.
+   */
+  avoid?: readonly string[];
 }
 
 /**

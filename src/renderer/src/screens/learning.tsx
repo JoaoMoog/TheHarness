@@ -7,6 +7,8 @@ import { reworkReport } from '@shared/domain/tasks/bug-origin';
 import { lessonCandidates, reviewRemarks } from '@shared/domain/review/lessons';
 import type { LessonCandidate } from '@shared/domain/review/lessons';
 import { pageOf } from '@shared/kernel/page';
+import { readyBoard } from '@shared/domain/quality/rules';
+import { taskRoute } from '@shared/contracts/routes';
 import { workTime } from '@shared/presentation/textos-learning';
 import { dayAndTime, shortDate } from '@shared/presentation/format/dates';
 import { Button, Disclosure, Panel, PanelHeader, Pill, ScreenHeader, Segmented, TextArea, cx } from '@/components/kit';
@@ -15,6 +17,8 @@ import { StatTile } from '@/components/stat-tile';
 import { HelpTip } from '@/components/help';
 import { KIND_BAR, KindLegend, OriginGuessRow, TaskLink, kindOf, useHoursPerDay } from '@/components/learning';
 import { useApp } from '@/lib/app';
+import { hrefFor } from '@/lib/router';
+import { writeRemembered } from '@/lib/remembered';
 import { t } from '@/textos';
 
 /**
@@ -34,12 +38,88 @@ export function LearningScreen(): ReactNode {
   return (
     <div className="flex flex-col gap-6">
       <ScreenHeader title={l.title} intro={l.intro} help={<HelpTip topic="learning" />} />
+      <ReadyPanel />
       <FlowPanel />
       <div className="grid min-w-0 items-start gap-6 xl:grid-cols-2">
         <ReworkPanel />
         <LessonsPanel />
       </div>
     </div>
+  );
+}
+
+/* ----------------------------------------------- antes da homologação */
+
+const READY_PAGE = 6;
+
+/** Abre a tarefa já na aba Qualidade (a aba aberta de cada tarefa fica lembrada). */
+function openQuality(taskId: string): void {
+  writeRemembered(`tarefa-aba:${taskId}`, 'quality');
+}
+
+/**
+ * A aba Qualidade de cada tarefa, vista de cima: as tarefas abertas com o que
+ * falta na lista de pronto, as que mais faltam primeiro. Juntou o antigo
+ * Aprender com a Qualidade da tarefa num lugar só (0.29.0).
+ */
+function ReadyPanel(): ReactNode {
+  const { snapshot, systemId } = useApp();
+  const r = t.learning.ready;
+  const headingId = useId();
+  const [page, setPage] = useState(0);
+  const rows = useMemo(() => readyBoard(snapshot, systemId), [snapshot, systemId]);
+  const missingRows = rows?.filter((row) => !row.gate.report.ready) ?? [];
+  const shown = pageOf(missingRows, page, READY_PAGE);
+  const missingItems = missingRows.reduce((sum, row) => sum + row.gate.report.missing.length, 0);
+  return (
+    <Panel aria-labelledby={headingId} data-tour="ready">
+      <PanelHeader id={headingId} title={r.title} action={missingRows.length > READY_PAGE ? <Pager label={r.title} page={shown} onPage={setPage} /> : undefined} />
+      <div className="flex flex-col gap-4 px-5 pb-5">
+        <p className="max-w-[70ch] text-sm text-muted-foreground">{r.intro}</p>
+        {rows === undefined ? (
+          <p className="rounded-md border border-dashed border-border-strong px-4 py-3 text-sm text-muted-foreground">{r.off}</p>
+        ) : rows.length === 0 ? (
+          <p className="rounded-md border border-dashed border-border-strong px-4 py-3 text-sm text-muted-foreground">{r.empty}</p>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <StatTile label={r.stats.open} value={String(rows.length)} />
+              <StatTile label={r.stats.ready} value={String(rows.length - missingRows.length)} />
+              <StatTile label={r.stats.missing} value={String(missingItems)} tone={missingItems > 0 ? 'warn' : undefined} />
+            </div>
+            {missingRows.length === 0 ? (
+              <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                <ShieldCheck aria-hidden className="size-4 text-success" />
+                {r.allReady(rows.length)}
+              </p>
+            ) : (
+              <ul className="divide-y divide-border rounded-md border border-border">
+                {shown.items.map(({ task, gate }) => (
+                  <li key={task.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 px-3 py-2.5">
+                    <span className="flex min-w-0 flex-1 basis-64 flex-col gap-0.5">
+                      <a
+                        href={hrefFor(taskRoute(task))}
+                        onClick={() => openQuality(task.id)}
+                        aria-label={r.open(task.title)}
+                        className="min-w-0 truncate font-medium hover:underline"
+                      >
+                        {task.cardId !== undefined ? <span className="text-muted-foreground tabular-nums">#{task.cardId} </span> : null}
+                        {task.title}
+                      </a>
+                      <span className="text-caption text-muted-foreground">{gate.report.missing.map((item) => item.label).join(' · ')}</span>
+                    </span>
+                    <span className="flex shrink-0 flex-wrap items-center gap-2">
+                      <Pill tone={gate.mode === 'bloquear' ? 'warn' : 'neutral'}>{r.missing(gate.report.missing.length, gate.report.rows.length)}</Pill>
+                      <span className="text-caption text-muted-foreground">{gate.mode === 'bloquear' ? r.modeBlock : r.modeWarn}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </div>
+    </Panel>
   );
 }
 

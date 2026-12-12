@@ -136,11 +136,11 @@ describe('Ajustes em perguntas', () => {
 });
 
 describe('Sala do meu jeito', () => {
-  it('a Completa mostra tudo; a Simples, só as novidades, as tarefas, os erros em produção e a linha do tempo', () => {
+  it('a Completa mostra tudo; a Simples, só o que precisa de mim, as tarefas, os erros em produção e a linha do tempo', () => {
     const all = ['top', 'side', 'main'].flatMap((column) => visibleBlocks(DEFAULT_LAYOUT, column as 'top'));
     expect(new Set(all)).toEqual(new Set(ROOM_BLOCKS));
     const simple = setMode(DEFAULT_LAYOUT, 'simple');
-    expect(visibleBlocks(simple, 'top')).toEqual(['incidents', 'news']);
+    expect(visibleBlocks(simple, 'top')).toEqual(['incidents', 'needsMe']);
     expect(visibleBlocks(simple, 'side')).toEqual(['tasks']);
     expect(visibleBlocks(simple, 'main')).toEqual(['timeline']);
     expect(hiddenCount(simple)).toBe(ROOM_BLOCKS.length - 4);
@@ -158,22 +158,22 @@ describe('Sala do meu jeito', () => {
   it('reordena dentro do lugar do bloco, e para nas pontas', () => {
     const down = moveBlock(DEFAULT_LAYOUT, 'tasks', 1);
     expect(down.mode).toBe('custom');
-    expect(visibleBlocks(down, 'side')).toEqual(['followUps', 'tasks', 'team']);
+    expect(visibleBlocks(down, 'side')).toEqual(['team', 'tasks']);
     expect(visibleBlocks(down, 'main')).toEqual(visibleBlocks(DEFAULT_LAYOUT, 'main'));
     expect(moveBlock(DEFAULT_LAYOUT, 'tasks', -1)).toBe(DEFAULT_LAYOUT);
     expect(moveBlock(DEFAULT_LAYOUT, 'forecasts', 1)).toBe(DEFAULT_LAYOUT);
     const upTwice = moveBlock(moveBlock(DEFAULT_LAYOUT, 'health', -1), 'health', -1);
-    expect(visibleBlocks(upTwice, 'main')).toEqual(['timeline', 'checkin', 'health', 'myDay', 'feed', 'services', 'awsCost', 'approvals', 'forecasts']);
+    expect(visibleBlocks(upTwice, 'main')).toEqual(['timeline', 'checkin', 'health', 'myDay', 'feed', 'services', 'awsCost', 'forecasts']);
   });
 
   it('voltar a "Do meu jeito" recupera o que foi escolhido', () => {
     const mine = toggleBlock(DEFAULT_LAYOUT, 'team', false);
     const back = setMode(setMode(mine, 'simple'), 'custom');
-    expect(visibleBlocks(back, 'side')).toEqual(['tasks', 'followUps']);
+    expect(visibleBlocks(back, 'side')).toEqual(['tasks']);
   });
 
   it('Sala equilibrada: à esquerda só as abas das tarefas; o check-in e o Meu dia à direita, e só os fixos não recolhem', () => {
-    expect(visibleBlocks(DEFAULT_LAYOUT, 'side')).toEqual(['tasks', 'followUps', 'team']);
+    expect(visibleBlocks(DEFAULT_LAYOUT, 'side')).toEqual(['tasks', 'team']);
     expect(visibleBlocks(DEFAULT_LAYOUT, 'main').slice(0, 3)).toEqual(['timeline', 'checkin', 'myDay']);
     expect(canCollapse('timeline')).toBe(true);
     expect(canCollapse('myDay')).toBe(true);

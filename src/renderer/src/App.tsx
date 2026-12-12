@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import type { MaestroApi } from '@shared/contracts/api';
 import { isScreenAvailable } from '@shared/domain/connections/features';
+import { isScreenHidden } from '@shared/domain/settings/functions';
+import { useHiddenFunctions } from '@/lib/functions';
 import { HOME, hashFor, parseHash, placeOf } from '@shared/contracts/routes';
 import type { Route } from '@shared/contracts/routes';
 import { Shell, availableTabs } from '@/components/shell';
@@ -69,10 +71,12 @@ function Screen({ route }: { route: Route }): ReactNode {
 function Root(): ReactNode {
   const asked = useRoute();
   const { features } = useApp();
+  const hidden = useHiddenFunctions();
   // O endereço de uma tela que precisa de conexão (um link antigo, um endereço digitado) leva a outra
   // aba do mesmo lugar que funcione (Inteligência sem Agentes abre o Cérebro), ou ao início.
-  const available = isScreenAvailable(asked.screen, features);
-  const route = available ? asked : (availableTabs(placeOf(asked), features)[0] ?? HOME);
+  // Uma tela escondida em Ajustes › Funções faz o mesmo: o link leva a outra aba do lugar.
+  const available = isScreenAvailable(asked.screen, features) && !isScreenHidden(asked.screen, hidden);
+  const route = available ? asked : (availableTabs(placeOf(asked), features, hidden)[0] ?? HOME);
   const target = hashFor(route);
   useEffect(() => {
     if (!available) navigate(parseHash(target));

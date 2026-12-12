@@ -18,9 +18,9 @@ describe('"O que é isso?" e o glossário', () => {
     }
   });
 
-  it('o glossário tem as palavras pedidas: Subida, Promoção, Congelamento, Cérebro, Fluxo de agentes', () => {
+  it('o glossário tem as palavras pedidas: Subida, Subir para homologação, Congelamento, Cérebro, Fluxo de agentes, Tarefa, Entrega', () => {
     const names = entries.map((entry) => entry.term);
-    expect(names).toEqual(expect.arrayContaining(['Subida', 'Promoção', 'Congelamento', 'Cérebro', 'Fluxo de agentes']));
+    expect(names).toEqual(expect.arrayContaining(['Subida', 'Subir para homologação', 'Congelamento', 'Cérebro', 'Fluxo de agentes', 'Tarefa', 'Entrega']));
     expect(new Set(GLOSSARY_ORDER).size).toBe(GLOSSARY_ORDER.length);
   });
 

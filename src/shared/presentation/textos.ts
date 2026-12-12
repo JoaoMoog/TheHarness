@@ -63,6 +63,7 @@ import { appTexts, appVariableHints, appVariableLabels } from './textos-app';
 import { usageTexts } from './textos-usage';
 import { rolesTexts } from './textos-roles';
 import { qualityTexts } from './textos-quality';
+import { functionsTexts, needsMeTexts } from './textos-arrumar';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -141,6 +142,10 @@ export const t = {
   roles: rolesTexts,
   /** A qualidade antes da homologação: a aba Qualidade da tarefa e as regras dela. */
   quality: qualityTexts,
+  /** Ajustes › Funções: esconder o que não usa (`textos-arrumar.ts`). */
+  functions: functionsTexts,
+  /** A caixa única "Precisa de mim" (`textos-arrumar.ts`). */
+  needsMe: needsMeTexts,
   appName: 'Maestro',
 
   common: {
@@ -179,12 +184,13 @@ export const t = {
     agents: 'Agentes',
     brain: 'Cérebro',
     costs: 'Custos',
-    learning: 'Aprender',
-    plan: 'Planejar',
+    learning: 'Qualidade',
+    plan: 'Plano da semana',
     firstDay: 'Primeiro dia',
     connections: 'Conexões',
     settings: 'Ajustes',
     general: 'Geral',
+    functions: 'Funções',
     advanced: 'Avançado',
     /** Os quatro lugares do menu. */
     place: {
@@ -194,8 +200,10 @@ export const t = {
       settings: 'Ajustes',
     },
     inside: (place: string) => `Partes de ${place}`,
+    insideBrain: 'Partes do Cérebro',
+    brainKnows: 'O que a IA sabe',
     conversation: 'Check-in',
-    control: 'Sala de controle',
+    control: 'Sala',
     homeCount: (requests: number, urgent: number) =>
       [requests > 0 ? plural(requests, '1 pedido novo', `${requests} pedidos novos`) : null, urgent > 0 ? plural(urgent, '1 coisa urgente', `${urgent} coisas urgentes`) : null]
         .filter(Boolean)
@@ -2667,7 +2675,7 @@ export const t = {
     noEnvironmentBranch: (repository: string, environment: string) =>
       `O repositório ${repository} não tem a branch de ${environment}. Diga qual é em Conexões, no sistema.`,
     noPipeline: (repositories: string, environment: string) =>
-      `Não achei uma pipeline com deploy em ${environment} para ${repositories}. Diga em Pipelines qual stage publica em ${environment}.`,
+      `Não achei uma pipeline que publica em ${environment} para ${repositories}. Diga em Pipelines qual stage publica em ${environment}.`,
     abandoned: 'O pull request foi abandonado no Azure DevOps.',
     prDescription: (title: string, environment: string) => `Leva "${title}" para ${environment}.\n\nAberto pelo Maestro. Junta sozinho quando as regras do repositório deixarem.`,
     prFooter: '_Aberto pelo Maestro. Junta sozinho quando as regras do repositório deixarem._',

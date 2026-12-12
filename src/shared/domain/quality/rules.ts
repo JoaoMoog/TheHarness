@@ -33,3 +33,24 @@ export function doneGateOf(state: { settings: Pick<Settings, 'doneLists'>; varia
   if (mode === 'desligado') return undefined;
   return { mode, report: doneReport(task, doneListsOf(state.settings), prLimitOf(state.variables)) };
 }
+
+export interface ReadyRow {
+  task: Task;
+  gate: DoneGate;
+}
+
+/**
+ * A lista de pronto de todas as tarefas abertas (a fazer ou fazendo), as que
+ * mais faltam primeiro: a aba Qualidade de cada tarefa, vista de cima, na tela
+ * Qualidade. `undefined` quando a pessoa desligou a lista de pronto.
+ */
+export function readyBoard(state: { tasks: readonly Task[]; settings: Pick<Settings, 'doneLists'>; variables: readonly Variable[] }, systemId: string | null = null): ReadyRow[] | undefined {
+  if (doneModeOf(variableValue(state.variables, 'PRONTO_ANTES_HML')) === 'desligado') return undefined;
+  return state.tasks
+    .filter((task) => (task.stage === 'todo' || task.stage === 'doing') && (systemId === null || task.systemId === systemId))
+    .flatMap((task) => {
+      const gate = doneGateOf(state, task);
+      return gate ? [{ task, gate }] : [];
+    })
+    .sort((a, b) => b.gate.report.missing.length - a.gate.report.missing.length || a.task.title.localeCompare(b.task.title));
+}

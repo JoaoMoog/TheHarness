@@ -8,13 +8,14 @@ import { useApp } from '@/lib/app';
 import { useRoomLayout } from '@/lib/room-layout';
 import { MyDayPanel } from '@/components/my-day';
 import { NoticeBanner, TeamPanel } from '@/components/team';
-import { FollowUpsPanel } from '@/components/follow-ups';
 import { FocusRoom, FocusSummary, useFocusMode } from '@/components/focus-mode';
 import { SetupBanner } from '@/components/help';
 import { ProductionIncidents } from '@/components/production-incidents';
 import { DatadogServices } from '@/components/datadog-services';
 import { AwsCostPanel } from '@/components/aws-cost';
-import { News } from '@/components/news';
+import { NeedsMeBlock } from '@/components/needs-me';
+import { shownBlocks } from '@shared/domain/settings/functions';
+import { useHiddenFunctions } from '@/lib/functions';
 import { t } from '@/textos';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useRemembered, useRememberedFlag } from '@/lib/remembered';
@@ -26,7 +27,6 @@ import { CheckIn } from './check-in';
 import { TimelineView } from './timeline';
 import { LiveFeed } from './live-feed';
 import { HealthGrid } from './health';
-import { Approvals } from './approvals';
 import { Forecasts } from './forecasts';
 export { MyTasksDialog } from './my-tasks';
 
@@ -34,9 +34,8 @@ export { MyTasksDialog } from './my-tasks';
 
 const ROOM_BLOCK_VIEW: Record<RoomBlockId, () => ReactNode> = {
   stats: Stats,
-  news: News,
+  needsMe: NeedsMeBlock,
   tasks: MyTasks,
-  followUps: FollowUpsPanel,
   team: TeamPanel,
   checkin: CheckIn,
   myDay: MyDayPanel,
@@ -46,7 +45,6 @@ const ROOM_BLOCK_VIEW: Record<RoomBlockId, () => ReactNode> = {
   health: HealthGrid,
   services: DatadogServices,
   awsCost: AwsCostPanel,
-  approvals: Approvals,
   forecasts: Forecasts,
 };
 
@@ -86,6 +84,7 @@ function RoomModeBar(): ReactNode {
 export function RoomLayoutDialog(): ReactNode {
   const { close } = useApp();
   const [layout, change] = useRoomLayout();
+  const off = useHiddenFunctions();
   const l = t.roomLayout;
   return (
     <Modal
@@ -126,7 +125,8 @@ export function RoomLayoutDialog(): ReactNode {
           </div>
         </fieldset>
         {ROOM_COLUMNS.map((column) => {
-          const blocks = blocksIn(layout, column);
+          const blocks = shownBlocks(blocksIn(layout, column), off);
+          if (blocks.length === 0) return null;
           const shown = new Set(visibleBlocks(layout, column));
           return (
             <section key={column} aria-labelledby={`room-layout-${column}`} className="flex flex-col gap-2">
@@ -228,8 +228,7 @@ function RoomBlock({ block }: { block: RoomBlockId }): ReactNode {
 }
 
 /**
- * A coluna da esquerda em abas: Minhas tarefas, Parado e prazos e O time, um
- * de cada vez. A aba aberta fica lembrada. Com um bloco só, não há abas.
+ * A coluna da esquerda em abas: Minhas tarefas e O time, um de cada vez. A aba aberta fica lembrada. Com um bloco só, não há abas.
  */
 function SideColumn({ blocks }: { blocks: readonly RoomBlockId[] }): ReactNode {
   const [tab, setTab] = useRemembered('sala-coluna', blocks);
@@ -255,9 +254,11 @@ function SideColumn({ blocks }: { blocks: readonly RoomBlockId[] }): ReactNode {
 
 export function ControlRoomScreen(): ReactNode {
   const [layout] = useRoomLayout();
-  const top = visibleBlocks(layout, 'top');
-  const side = visibleBlocks(layout, 'side');
-  const main = visibleBlocks(layout, 'main');
+  // O que a pessoa escondeu em Ajustes › Funções some da Sala, em qualquer jeito.
+  const off = useHiddenFunctions();
+  const top = shownBlocks(visibleBlocks(layout, 'top'), off);
+  const side = shownBlocks(visibleBlocks(layout, 'side'), off);
+  const main = shownBlocks(visibleBlocks(layout, 'main'), off);
   const { on: focusing } = useFocusMode();
   const { task } = useNow();
   return (

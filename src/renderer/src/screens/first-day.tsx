@@ -6,6 +6,7 @@ import type { FirstDayGuide } from '@shared/domain/brain/first-day';
 import { timeAgo } from '@shared/presentation/format/dates';
 import { Avatar, Button, Code, Panel, PanelHeader, Pill, ScreenHeader, Select, Tag, TextInput } from '@/components/kit';
 import { HelpTip } from '@/components/help';
+import { BrainParts } from '@/components/sub-nav';
 import { useApp } from '@/lib/app';
 import { downloadFile } from '@/lib/download';
 import { t } from '@/textos';
@@ -149,7 +150,7 @@ function GuideView({ guide }: { guide: FirstDayGuide }): ReactNode {
 }
 
 /**
- * Inteligência › Primeiro dia: o guia de quem chega no time, montado a partir
+ * Inteligência › Cérebro › Primeiro dia: o guia de quem chega no time, montado a partir
  * do Cérebro e do que o time mexeu, para copiar ou baixar e mandar à pessoa.
  */
 export function FirstDayScreen(): ReactNode {
@@ -173,6 +174,7 @@ export function FirstDayScreen(): ReactNode {
   };
   return (
     <>
+      <BrainParts current="firstDay" />
       <ScreenHeader
         title={f.title}
         help={<HelpTip topic="firstDay" />}

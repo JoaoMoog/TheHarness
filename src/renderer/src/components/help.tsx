@@ -237,6 +237,7 @@ export function GlossaryDialog({ term }: { term?: GlossaryTermId }): ReactNode {
               >
                 <dt className="font-heading font-semibold">{entry.term}</dt>
                 <dd className="text-muted-foreground">{entry.meaning}</dd>
+                {entry.avoid && entry.avoid.length > 0 ? <dd className="text-caption text-muted-foreground">{h.glossary.avoid(entry.avoid)}</dd> : null}
               </div>
             ))}
           </dl>

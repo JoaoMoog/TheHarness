@@ -83,7 +83,7 @@ test.describe('andar pelo app', () => {
     await nav.getByRole('link', { name: 'Entregas' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Subidas' })).toBeVisible();
     const inside = page.getByRole('navigation', { name: 'Partes de Entregas' });
-    await expect(inside.getByRole('link')).toHaveText(['Subidas', 'Planejar', 'Ambientes', 'Pipelines']);
+    await expect(inside.getByRole('link')).toHaveText(['Subidas', 'Ambientes', 'Pipelines']);
     await inside.getByRole('link', { name: 'Pipelines' }).click();
     const title = page.getByRole('heading', { level: 1, name: 'Pipelines' });
     await expect(title).toBeVisible();

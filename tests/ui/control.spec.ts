@@ -24,7 +24,7 @@ test.describe('a Sala de controle', () => {
     const stats = page.getByRole('list', { name: 'Os números de agora' });
     await expect(stats.getByRole('listitem')).toHaveCount(6);
 
-    for (const name of ['Minhas tarefas', 'Linha do tempo', 'Fluxo ao vivo', 'Saúde por repositório', 'Para aprovar · feito pela IA', 'Projetos', 'Check-in com o Maestro']) {
+    for (const name of ['Minhas tarefas', 'Linha do tempo', 'Fluxo ao vivo', 'Saúde por repositório', 'Precisa de mim', 'Projetos', 'Check-in com o Maestro']) {
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
     }
     // A tarefa atual, com o "onde parei" e o campo para comentar no card.

@@ -17,6 +17,9 @@ import type { LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { isScreenAvailable } from '@shared/domain/connections/features';
+import { isScreenHidden } from '@shared/domain/settings/functions';
+import type { AppFunctionId } from '@shared/domain/settings/functions';
+import { useHiddenFunctions } from '@/lib/functions';
 import { buildOverview } from '@shared/domain/tasks/overview';
 import { matchesShortcut } from '@shared/kernel/shortcut';
 import { PLACES, isSameTab, placeOf, taskRoute } from '@shared/contracts/routes';
@@ -59,15 +62,18 @@ const SETUP: PlaceId[] = ['settings'];
 
 const entry = (id: PlaceId): PlaceEntry => ({ id, label: t.nav.place[id], icon: PLACE_ICONS[id] });
 
-/** As abas de um lugar que podem funcionar agora: uma tela que precisa de conexão some até a conexão existir. */
-export function availableTabs(id: PlaceId, features: Features): Route[] {
+/**
+ * As abas de um lugar que podem funcionar agora: uma tela que precisa de conexão some até a conexão
+ * existir, e uma tela que a pessoa escondeu em Ajustes › Funções some do menu.
+ */
+export function availableTabs(id: PlaceId, features: Features, hidden: readonly AppFunctionId[] = []): Route[] {
   const place = PLACES.find((each) => each.id === id);
-  return place ? place.tabs.filter((tab) => isScreenAvailable(tab.screen, features)) : [];
+  return place ? place.tabs.filter((tab) => isScreenAvailable(tab.screen, features) && !isScreenHidden(tab.screen, hidden)) : [];
 }
 
 /** O nome de uma aba dentro do lugar dela. */
 function tabLabel(tab: Route): string {
-  if (tab.screen === 'settings') return tab.part === 'advanced' ? t.nav.advanced : t.nav.general;
+  if (tab.screen === 'settings') return tab.part === 'advanced' ? t.nav.advanced : tab.part === 'functions' ? t.nav.functions : t.nav.general;
   if (tab.screen === 'task' || tab.screen === 'incident') return t.nav.control;
   return t.nav[tab.screen];
 }
@@ -78,8 +84,9 @@ function tabLabel(tab: Route): string {
  */
 export function PlaceTabs({ route }: { route: Route }): ReactNode {
   const { features } = useApp();
+  const hidden = useHiddenFunctions();
   const id = placeOf(route);
-  const tabs = availableTabs(id, features);
+  const tabs = availableTabs(id, features, hidden);
   if (tabs.length < 2 || route.screen === 'task') return null;
   return (
     <nav aria-label={t.nav.inside(t.nav.place[id])} className="-mt-2 border-b border-border">
@@ -168,6 +175,7 @@ function PlaceLink({
 
 function Places({ route, onNavigate }: { route: Route; onNavigate?: () => void }): ReactNode {
   const { snapshot, features, now, systemId } = useApp();
+  const hidden = useHiddenFunctions();
   const inSystem = useSystemFilter();
   const current = placeOf(route);
   const requests = snapshot.inbox.filter((item) => item.systemId === undefined || inSystem(item.systemId)).length;
@@ -175,7 +183,7 @@ function Places({ route, onNavigate }: { route: Route; onNavigate?: () => void }
   const urgent = useMemo(() => buildOverview(snapshot, now, systemId).attention.filter((item) => item.severity === 'danger').length, [snapshot, now, systemId]);
 
   const link = (id: PlaceId): ReactNode => {
-    const [first] = availableTabs(id, features);
+    const [first] = availableTabs(id, features, hidden);
     // Um lugar que ainda não pode funcionar não aparece no menu.
     if (!first) return null;
     return (
@@ -227,12 +235,13 @@ function TabLink({ place, href, active, badge }: { place: PlaceEntry; href: stri
 /** A faixa de abas da tela larga: o trabalho à esquerda, a configuração e as luzes das conexões à direita. */
 function Tabs({ route }: { route: Route }): ReactNode {
   const { snapshot, features, now, systemId } = useApp();
+  const hidden = useHiddenFunctions();
   const inSystem = useSystemFilter();
   const current = placeOf(route);
   const requests = snapshot.inbox.filter((item) => item.systemId === undefined || inSystem(item.systemId)).length;
   const urgent = useMemo(() => buildOverview(snapshot, now, systemId).attention.filter((item) => item.severity === 'danger').length, [snapshot, now, systemId]);
   const tab = (id: PlaceId): ReactNode => {
-    const [first] = availableTabs(id, features);
+    const [first] = availableTabs(id, features, hidden);
     if (!first) return null;
     return (
       <TabLink

@@ -11,12 +11,12 @@ test.describe('Sala equilibrada', () => {
   test('a coluna da esquerda fica em abas, e o check-in e o Meu dia vão para a direita', async ({ page }) => {
     await page.goto('/#sala');
     const tabs = page.getByRole('tablist', { name: 'Partes da coluna da esquerda' });
-    await expect(tabs.getByRole('tab')).toHaveText(['Minhas tarefas', 'Parado e prazos', 'O time']);
+    // Parado e prazos foi para a caixa "Precisa de mim" (0.29.0): na coluna ficam as tarefas e o time.
+    await expect(tabs.getByRole('tab')).toHaveText(['Minhas tarefas', 'O time']);
     await expect(page.getByRole('region', { name: 'Minhas tarefas' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Parado e prazos' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'O time agora' })).toHaveCount(0);
 
-    await openSideTab(page, 'Parado e prazos');
-    await expect(page.getByRole('region', { name: 'Parado e prazos' })).toBeVisible();
+    await openSideTab(page, 'O time');
     await expect(page.getByRole('region', { name: 'Minhas tarefas' })).toHaveCount(0);
     // O check-in e o Meu dia continuam na tela, do lado direito.
     await expect(page.getByRole('heading', { name: 'Check-in com o Maestro' })).toBeVisible();
@@ -24,7 +24,7 @@ test.describe('Sala equilibrada', () => {
 
     // A aba escolhida fica lembrada.
     await page.reload();
-    await expect(tabs.getByRole('tab', { name: 'Parado e prazos' })).toHaveAttribute('aria-selected', 'true');
+    await expect(tabs.getByRole('tab', { name: 'O time' })).toHaveAttribute('aria-selected', 'true');
   });
 
   test('um bloco recolhe com um clique, e o app lembra', async ({ page }) => {

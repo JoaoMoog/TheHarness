@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { openTab } from './tabs';
+import { openNeeds, openTab } from './tabs';
 
 test.describe('"novidades" e "o card mudou"', () => {
-  test('a Sala abre com as novidades, a IA resume sozinha e diz por onde começar', async ({ page }) => {
+  test('as novidades ficam na caixa "Precisa de mim"; a IA resume sozinha e diz por onde começar', async ({ page }) => {
     await page.goto('/#sala');
+    await openNeeds(page, 'Novidades');
     const news = page.getByRole('region', { name: 'Novidades' });
     await expect(news).toContainText('Desde');
     // Sem clicar em nada: o resumo da IA chega sozinho.

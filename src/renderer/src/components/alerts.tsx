@@ -7,6 +7,7 @@ import {
   Database,
   ExternalLink,
   GitPullRequest,
+  Inbox,
   ListTodo,
   Monitor,
   SquareKanban,
@@ -31,10 +32,12 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { useApp, useDayLog } from '@/lib/app';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
+import { NeedsMeTab, useNeedsMe } from '@/components/needs-me';
 
 /**
- * A caixa de avisos (o sino no alto) e "O que o Maestro fez por você", numa
- * janela só, em duas abas. As regras ficam em `domain/control/alerts` e
+ * A caixa do sino: "Precisa de mim" (tudo o que espera a pessoa, num lugar só,
+ * desde a 0.29.0), o histórico dos avisos e "O que o Maestro fez por você",
+ * numa janela só, em três abas. As regras ficam em `domain/control/alerts` e
  * `domain/control/done`; aqui, só como mostrar.
  */
 
@@ -47,15 +50,18 @@ const GROUP_STEP = 10;
 /** Quantos registros cabem numa página da linha do tempo. */
 const DONE_PAGE = 8;
 
-export type AlertsTab = 'alerts' | 'done';
+export type AlertsTab = 'needs' | 'alerts' | 'done';
 
 /* ------------------------------------------------------------- o sino */
 
-/** O sino do cabeçalho: abre a caixa, e mostra quantos avisos novos há. */
+/**
+ * O sino do cabeçalho: abre a caixa "Precisa de mim", e mostra quantas coisas
+ * esperam a pessoa (o que aprovar, revisar, os prazos, as novidades e os avisos não lidos).
+ */
 export function AlertsButton(): ReactNode {
-  const { snapshot, open } = useApp();
-  const count = unreadAlerts(snapshot).length;
-  const label = a.buttonCount(count);
+  const { open } = useApp();
+  const count = useNeedsMe().length;
+  const label = t.needsMe.buttonCount(count);
   return (
     <Tooltip label={label}>
       <Button aria-label={label} onClick={() => open({ kind: 'alerts' })} className="relative w-9 px-0" data-alerts-button data-tour="alerts">
@@ -75,14 +81,25 @@ export function AlertsButton(): ReactNode {
 
 /* ------------------------------------------------------------ a janela */
 
-export function AlertsDialog({ tab: first = 'alerts' }: { tab?: AlertsTab }): ReactNode {
+export function AlertsDialog({ tab: first = 'needs' }: { tab?: AlertsTab }): ReactNode {
   const { snapshot, close } = useApp();
   const [tab, setTab] = useState<AlertsTab>(first);
   const unread = unreadAlerts(snapshot).length;
+  const needs = useNeedsMe().length;
   return (
-    <Modal title={a.title} onClose={close} width="lg">
+    <Modal title={t.needsMe.boxTitle} onClose={close} width="lg">
       <Tabs value={tab} onValueChange={(value) => setTab(value as AlertsTab)} className="flex flex-col gap-4">
-        <TabsList className="-mt-1">
+        <TabsList className="-mt-1 overflow-x-auto [scrollbar-width:none]">
+          <TabsTrigger value="needs">
+            <Inbox aria-hidden />
+            {t.needsMe.title}
+            {needs > 0 ? (
+              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-foreground px-1.5 text-xs text-background tabular-nums">
+                <span aria-hidden>{needs}</span>
+                <span className="sr-only">{t.needsMe.buttonCount(needs)}</span>
+              </span>
+            ) : null}
+          </TabsTrigger>
           <TabsTrigger value="alerts">
             <Bell aria-hidden />
             {a.tabs.alerts}
@@ -98,6 +115,9 @@ export function AlertsDialog({ tab: first = 'alerts' }: { tab?: AlertsTab }): Re
             {a.tabs.done}
           </TabsTrigger>
         </TabsList>
+        <TabsContent value="needs">
+          <NeedsMeTab alerts={<AlertsTabBody />} />
+        </TabsContent>
         <TabsContent value="alerts">
           <AlertsTabBody />
         </TabsContent>
@@ -259,7 +279,7 @@ function AlertRow({ alert }: { alert: Alert }): ReactNode {
 }
 
 /** Para onde um aviso leva: o detalhe por cima (como na Sala), uma tela, ou o check-in do dia. */
-function useGo(): (target: AlertTarget, from: Element) => void {
+export function useGo(): (target: AlertTarget, from: Element) => void {
   const { open } = useApp();
   const dayLog = useDayLog();
   return (target, from) => {

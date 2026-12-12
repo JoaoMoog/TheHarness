@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { openMoreActions, openSideTab } from './tabs';
+import { openMoreActions, openNeeds, openSideTab } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
- * Parado e prazos e o modo foco, na Sala de controle: a lista do que vence e
+ * Parado e prazos (o filtro Prazos da caixa "Precisa de mim", desde a 0.29.0) e o modo foco: a lista do que vence e
  * do que espera alguém, a cobrança pronta para colar, marcar que uma tarefa
  * espera o card de outro time, e o bloco de foco com o resumo do fim.
  */
@@ -21,7 +21,7 @@ test.describe('Parado e prazos', () => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await clockAt(page);
     await page.goto('/');
-    await openSideTab(page, 'Parado e prazos');
+    await openNeeds(page, 'Prazos');
     const rows = panel(page).getByTestId('follow-up');
     // O card que a tarefa espera andou: vem primeiro, com "Entendi".
     await expect(rows.first()).toContainText('#5120 Aprovação em lote');
@@ -36,6 +36,8 @@ test.describe('Parado e prazos', () => {
     await dialog.getByRole('button', { name: 'Copiar' }).click();
     await expect(page.getByText('Cobrança para Rafael Souza copiada. Cole no Teams.')).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^Oi, Rafael!/);
+    // A mensagem abriu por cima da caixa; de volta a ela, a cobrança aparece.
+    await openNeeds(page, 'Prazos');
     await expect(waiting).toContainText('cobrado hoje');
 
     // "Entendi": o card que andou sai da frente.
@@ -46,9 +48,10 @@ test.describe('Parado e prazos', () => {
   test('o filtro mostra só o que espera alguém, e a tarefa travada ganha o selo em Minhas tarefas', async ({ page }) => {
     await clockAt(page);
     await page.goto('/');
-    await openSideTab(page, 'Parado e prazos');
+    await openNeeds(page, 'Prazos');
     await panel(page).getByText(/^Esperando/).click();
     await expect(panel(page).getByTestId('follow-up')).toHaveCount(2);
+    await page.keyboard.press('Escape');
     await openSideTab(page, 'Minhas tarefas');
     await expect(page.getByRole('region', { name: 'Minhas tarefas' }).getByText('travada por Rafael Souza')).toBeVisible();
   });

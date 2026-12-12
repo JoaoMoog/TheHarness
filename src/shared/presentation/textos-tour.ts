@@ -29,8 +29,8 @@ export const tourTexts = {
     places: {
       title: 'Os lugares do app',
       body: [
-        'São quatro lugares. A Sala é a tela inicial, com as suas tarefas e os pedidos; uma tarefa abre a tela dela e volta para cá. Entregas junta Subidas, Ambientes e Pipelines, o caminho até a produção. Inteligência tem os Agentes e o Cérebro.',
-        'Em Ajustes ficam as perguntas de configuração, as Conexões e o Avançado. Lugares com mais de uma parte mostram abas logo abaixo do título.',
+        'São quatro lugares. A Sala é a tela inicial, com as suas tarefas, os pedidos e o Plano da semana; uma tarefa abre a tela dela e volta para cá. Entregas junta Subidas, Ambientes e Pipelines, o caminho até a produção. Inteligência tem os Agentes, o Cérebro, os Custos e a Qualidade.',
+        'Em Ajustes ficam as perguntas de configuração, as Conexões, as Funções (para esconder o que você não usa) e o Avançado. Lugares com mais de uma parte mostram abas logo abaixo do título.',
       ],
     },
     actions: {
@@ -51,7 +51,7 @@ export const tourTexts = {
     },
     sideTabs: {
       title: 'A coluna da esquerda, em abas',
-      body: ['Minhas tarefas, Parado e prazos e O time ficam um de cada vez, para a Sala caber numa rolagem. O app lembra a aba aberta.', 'À direita, cada bloco recolhe pela setinha do canto.'],
+      body: ['Minhas tarefas e O time ficam um de cada vez, para a Sala caber numa rolagem. O app lembra a aba aberta.', 'À direita, cada bloco recolhe pela setinha do canto.'],
     },
     tasks: {
       title: 'Minhas tarefas',
@@ -59,10 +59,6 @@ export const tourTexts = {
         'Em cima, a tarefa em que você está e onde parou; dá para comentar direto no card. Embaixo, as outras em árvore: iniciativa, épico, feature.',
         '"Ver maior" abre a árvore inteira numa janela.',
       ],
-    },
-    followUps: {
-      title: 'Parado e prazos',
-      body: ['As tarefas que esperam alguém e os pedidos com prazo perto. Daqui sai a cobrança pronta para copiar; nada é enviado sozinho.'],
     },
     team: {
       title: 'O time agora',
@@ -72,9 +68,12 @@ export const tourTexts = {
       title: 'Check-in com o Maestro',
       body: ['Conte o que fez e o que vem depois, escrevendo ou falando. No horário dos Ajustes o Maestro lembra de registrar o dia.'],
     },
-    news: {
-      title: 'Novidades',
-      body: ['O que mudou desde a última vez que você olhou, e por onde começar. Com a IA ligada, ela lê tudo e põe em ordem para você.'],
+    needsMe: {
+      title: 'Precisa de mim',
+      body: [
+        'Tudo o que espera você num lugar só: o que os agentes deixaram para aprovar, PRs para revisar, prazos e cobranças, novidades e avisos. Aqui ficam os 5 mais urgentes.',
+        '"Ver tudo" abre a caixa do sino, com um filtro para cada tipo. A ideia é zerar no fim do dia.',
+      ],
     },
     myDay: {
       title: 'Meu dia',
@@ -104,10 +103,6 @@ export const tourTexts = {
       title: 'Custo da AWS',
       body: ['Quanto cada sistema custou na AWS na semana, e o que ficou mais caro logo depois de uma Subida.'],
     },
-    approvals: {
-      title: 'Para aprovar',
-      body: ['O que os agentes de IA fizeram e espera o seu ok: correções, PRs, textos. Nada sobe sem você aprovar.'],
-    },
     forecasts: {
       title: 'Projetos',
       body: ['Quanto falta em cada projeto e se ele está no prazo.'],
@@ -117,8 +112,8 @@ export const tourTexts = {
       body: ['Cada ponto é uma conexão: verde ligada, vermelho com problema. Clique para conectar o Azure DevOps, a IA e o calendário.'],
     },
     alerts: {
-      title: 'Caixa de avisos',
-      body: ['O sino guarda os avisos que passaram, para ler depois e silenciar por tipo. Na outra aba, o que o Maestro fez sozinho, com Desfazer.'],
+      title: 'A caixa do Maestro',
+      body: ['O sino abre "Precisa de mim", a lista inteira do que espera você. Nas outras abas, o histórico dos avisos (para silenciar por tipo) e o que o Maestro fez sozinho, com Desfazer.'],
     },
     help: {
       title: 'Rever quando quiser',

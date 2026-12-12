@@ -17,10 +17,12 @@ async function clockAt(page: Page, iso = '2026-12-10T18:00:00Z'): Promise<void> 
 test.describe('onde o trabalho espera', () => {
   test('mostra os números, o tempo em cada etapa, o maior gargalo e o que espera agora', async ({ page }) => {
     await clockAt(page);
+    // O endereço antigo (#aprender) abre a Qualidade, o novo nome da tela.
     await page.goto('/#aprender');
-    await expect(page.getByRole('heading', { level: 1, name: 'Aprender' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Qualidade' })).toBeVisible();
     // A aba fica em Inteligência, junto de Agentes e Cérebro.
-    await expect(page.getByRole('link', { name: 'Aprender' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Partes de Inteligência' }).getByRole('link', { name: 'Qualidade' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Antes da homologação' })).toBeVisible();
     const flow = page.getByRole('region', { name: 'Onde o trabalho espera' });
     await expect(flow).toContainText('Do tempo foi espera');
     await expect(flow).toContainText('Maior gargalo');

@@ -36,7 +36,7 @@ const inFilter = (item: FollowUp, filter: Filter): boolean =>
     filter === 'due' ? reason.kind === 'overdue' || reason.kind === 'due-soon' : filter === 'waiting' ? reason.kind === 'waiting' || reason.kind === 'card-moved' : reason.kind === 'stalled',
   );
 
-function reasonText(reason: FollowUpReason): string {
+export function reasonText(reason: FollowUpReason): string {
   const r = f.reason;
   switch (reason.kind) {
     case 'card-moved':

@@ -17,7 +17,7 @@ import { When } from './live-feed';
 
 /* ----------------------------------------------------- para aprovar (IA) */
 
-function approvalKind(item: Approval): Kind {
+export function approvalKind(item: Approval): Kind {
   if (item.kind === 'tell-requester') return 'ok';
   if (item.kind === 'wiki') return 'agent';
   return item.kind === 'request' ? 'request' : item.kind === 'teams-card' ? 'card' : item.kind === 'release-plan' ? 'release' : item.kind === 'fix' ? 'agent' : item.kind === 'pr-replies' ? 'pr' : 'card';
@@ -26,16 +26,20 @@ function approvalKind(item: Approval): Kind {
 /** Quantos pedidos de aprovação cabem de uma vez; o resto fica nas páginas seguintes. */
 const APPROVAL_PAGE = 6;
 
-export function Approvals(): ReactNode {
-  const { api, snapshot, now, systemId, open, notify, setPicked } = useApp();
-  const items = useMemo(() => forApproval(snapshot, now, systemId), [snapshot, now, systemId]);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [page, setPage] = useState(0);
-  const shown = pageOf(items, page, APPROVAL_PAGE);
-  const id = useId();
-  const a = c.approvals;
+export interface ApprovalLine {
+  title: string;
+  detail: string;
+  action: string;
+  run: () => Promise<unknown> | void;
+  /** Abre uma janela: não precisa do "Feito", a janela já diz. */
+  opensDialog: boolean;
+}
 
-  function lines(item: Approval): { title: string; detail: string; action: string; run: () => Promise<unknown> | void } {
+/** O que dizer e o que fazer com cada coisa para aprovar: o bloco da Sala e a caixa "Precisa de mim" usam o mesmo. */
+export function useApprovalLine(): (item: Approval) => ApprovalLine {
+  const { api, snapshot, now, open, setPicked } = useApp();
+  const a = c.approvals;
+  function lines(item: Approval): Omit<ApprovalLine, 'opensDialog'> {
     switch (item.kind) {
       case 'fix':
         return { title: a.fix, detail: a.fixDetail(`${cardRef(item.task)} ${item.task.title}`), action: item.url ? a.view : a.approve, run: () => (item.url ? void window.open(item.url, '_blank', 'noreferrer') : navigate(taskRoute(item.task))) };
@@ -90,8 +94,23 @@ export function Approvals(): ReactNode {
       }
     }
   }
-  /** O que abre uma janela não precisa do "Feito": a janela já diz. */
   const opensDialog = (item: Approval): boolean => item.kind === 'release-plan' || item.kind === 'fix' || item.kind === 'tell-requester' || (item.kind === 'wiki' && item.ready);
+  return (item) => ({ ...lines(item), opensDialog: opensDialog(item) });
+}
+
+/** A chave de uma linha para aprovar, estável entre leituras. */
+export const approvalRowKey = (item: Approval): string => `${item.kind}-${'task' in item ? item.task.id : 'inboxId' in item ? item.inboxId : 'plan'}-${'messageId' in item ? item.messageId : ''}`;
+
+export function Approvals(): ReactNode {
+  const { snapshot, now, systemId, notify } = useApp();
+  const items = useMemo(() => forApproval(snapshot, now, systemId), [snapshot, now, systemId]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
+  const shown = pageOf(items, page, APPROVAL_PAGE);
+  const id = useId();
+  const a = c.approvals;
+
+  const lineOf = useApprovalLine();
 
   return (
     <Panel aria-labelledby={id} data-tour="approvals" className="gap-0 py-0">
@@ -102,8 +121,8 @@ export function Approvals(): ReactNode {
         <>
         <ul className="divide-y divide-border pb-1">
           {shown.items.map((item) => {
-            const key = `${item.kind}-${'task' in item ? item.task.id : 'inboxId' in item ? item.inboxId : 'plan'}-${'messageId' in item ? item.messageId : ''}`;
-            const line = lines(item);
+            const key = approvalRowKey(item);
+            const line = lineOf(item);
             return (
               <li key={key} className="flex items-start gap-3 px-4 py-2.5">
                 <When iso={item.at} now={now} />
@@ -119,7 +138,7 @@ export function Approvals(): ReactNode {
                   onClick={() => {
                     setBusy(key);
                     Promise.resolve(line.run())
-                      .then(() => !opensDialog(item) && notify(a.done))
+                      .then(() => !line.opensDialog && notify(a.done))
                       .catch(() => notify(a.failed))
                       .finally(() => setBusy(null));
                   }}

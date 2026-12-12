@@ -14,17 +14,22 @@ test.describe('o menu com quatro lugares', () => {
 
     await nav(page).getByRole('link', { name: 'Inteligência' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Agentes' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Partes de Inteligência' }).getByRole('link')).toHaveText(['Agentes', 'Cérebro', 'Custos', 'Aprender', 'Primeiro dia']);
+    // O menu revisto (0.29.0): Aprender virou Qualidade, e o Primeiro dia mora dentro do Cérebro.
+    await expect(page.getByRole('navigation', { name: 'Partes de Inteligência' }).getByRole('link')).toHaveText(['Agentes', 'Cérebro', 'Custos', 'Qualidade']);
+    await page.getByRole('navigation', { name: 'Partes de Inteligência' }).getByRole('link', { name: 'Cérebro' }).click();
+    await page.getByRole('navigation', { name: 'Partes do Cérebro' }).getByRole('link', { name: 'Primeiro dia' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Primeiro dia' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Partes de Inteligência' }).getByRole('link', { name: 'Cérebro' })).toHaveAttribute('aria-current', 'page');
 
     await nav(page).getByRole('link', { name: 'Ajustes' }).click();
     const settings = page.getByRole('navigation', { name: 'Partes de Ajustes' });
-    await expect(settings.getByRole('link')).toHaveText(['Geral', 'Conexões', 'Avançado']);
+    await expect(settings.getByRole('link')).toHaveText(['Geral', 'Conexões', 'Funções', 'Avançado']);
     await expect(settings.getByRole('link', { name: 'Geral' })).toHaveAttribute('aria-current', 'page');
 
-    // O lugar com uma tela só não tem abas.
+    // A Sala tem o Plano da semana ao lado.
     await nav(page).getByRole('link', { name: /^Sala/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: /^Partes de/ })).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Partes de Sala' }).getByRole('link')).toHaveText(['Sala', 'Plano da semana']);
   });
 
   test('os endereços antigos e os novos chegam no lugar certo', async ({ page }) => {
@@ -92,7 +97,7 @@ test.describe('Sala do meu jeito', () => {
     await expect(page.getByRole('heading', { name: 'Saúde por repositório' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Minhas tarefas' }).first()).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Linha do tempo' })).toBeVisible();
-    await expect(page.getByText('11 blocos escondidos')).toBeVisible();
+    await expect(page.getByText('9 blocos escondidos')).toBeVisible();
 
     await page.reload();
     await expect(page.getByRole('radio', { name: 'Simples' })).toBeChecked();
@@ -123,5 +128,28 @@ test.describe('Sala do meu jeito', () => {
     await dialog.getByRole('button', { name: 'Voltar ao padrão' }).click();
     await dialog.getByRole('button', { name: 'Pronto' }).click();
     await expect(page.getByRole('heading', { name: 'Fluxo ao vivo' })).toBeVisible();
+  });
+});
+
+test.describe('Funções (0.29.0)', () => {
+  test('esconder uma função tira ela do menu e da Sala; "Ligar todas" devolve', async ({ page }) => {
+    await page.goto('/#ajustes-funcoes');
+    await expect(page.getByRole('heading', { level: 1, name: 'Funções' })).toBeVisible();
+    await page.getByRole('switch', { name: 'Custos' }).click();
+    await page.getByRole('switch', { name: 'Fluxo ao vivo' }).click();
+    await expect(page.getByText('13 de 15 ligadas')).toBeVisible();
+
+    await page.goto('/#agentes');
+    await expect(page.getByRole('navigation', { name: 'Partes de Inteligência' }).getByRole('link')).toHaveText(['Agentes', 'Cérebro', 'Qualidade']);
+    // O endereço da tela escondida leva a outra aba do mesmo lugar.
+    await page.goto('/#custos');
+    await expect(page.getByRole('heading', { level: 1, name: 'Agentes' })).toBeVisible();
+    await page.goto('/#sala');
+    await expect(page.getByRole('heading', { name: 'Fluxo ao vivo', exact: true })).toHaveCount(0);
+
+    await page.goto('/#ajustes-funcoes');
+    await page.getByRole('button', { name: 'Ligar todas' }).click();
+    await page.goto('/#sala');
+    await expect(page.getByRole('heading', { name: 'Fluxo ao vivo', exact: true })).toBeVisible();
   });
 });

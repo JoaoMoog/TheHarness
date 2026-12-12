@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { isScreenAvailable } from '@shared/domain/connections/features';
+import { isScreenHidden } from '@shared/domain/settings/functions';
+import { useHiddenFunctions } from '@/lib/functions';
 import { taskRoute } from '@shared/contracts/routes';
 import type { Route } from '@shared/contracts/routes';
 import { parseCommand } from '@shared/domain/control/command';
@@ -70,6 +72,7 @@ function commandLabel(command: RoomCommand, snapshot: ReturnType<typeof useApp>[
 
 function SearchBox(): ReactNode {
   const { snapshot, features, now, open } = useApp();
+  const hidden = useHiddenFunctions();
   const talk = useTalk();
   const checkIn = useOpenCheckIn();
   const toggleFocus = useToggleFocus();
@@ -104,16 +107,20 @@ function SearchBox(): ReactNode {
       ...(
         [
           ['control', t.control.nav],
+          ['plan', t.nav.plan],
           ['environments', t.nav.environments],
           ['promotions', t.nav.promotions],
           ['pipelines', t.nav.pipelines],
           ['agents', t.nav.agents],
           ['brain', t.nav.brain],
+          ['firstDay', t.nav.firstDay],
+          ['costs', t.nav.costs],
+          ['learning', t.nav.learning],
           ['connections', t.nav.connections],
           ['settings', t.nav.settings],
         ] as const
       )
-        .filter(([screen]) => isScreenAvailable(screen, features))
+        .filter(([screen]) => isScreenAvailable(screen, features) && !isScreenHidden(screen, hidden))
         .map(([screen, label]): Result => ({ id: `screen-${screen}`, group: t.search.screens, label, to: { screen } })),
       ...snapshot.tasks.map(
         (task): Result => ({
@@ -133,7 +140,7 @@ function SearchBox(): ReactNode {
         }),
       ),
     ],
-    [actions, snapshot.tasks, snapshot.pipelines, features],
+    [actions, snapshot.tasks, snapshot.pipelines, features, hidden],
   );
 
   const command = useMemo(() => parseCommand(query, snapshot, now), [query, snapshot, now]);

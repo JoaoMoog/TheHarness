@@ -12,10 +12,9 @@ export type TourStopId =
   | 'actions'
   | 'roomMode'
   | 'stats'
-  | 'news'
+  | 'needsMe'
   | 'sideTabs'
   | 'tasks'
-  | 'followUps'
   | 'team'
   | 'checkin'
   | 'myDay'
@@ -25,7 +24,6 @@ export type TourStopId =
   | 'health'
   | 'services'
   | 'awsCost'
-  | 'approvals'
   | 'forecasts'
   | 'connections'
   | 'alerts'
@@ -45,10 +43,9 @@ export const TOUR_ORDER: readonly TourStopId[] = [
   'actions',
   'roomMode',
   'stats',
-  'news',
+  'needsMe',
   'sideTabs',
   'tasks',
-  'followUps',
   'team',
   'checkin',
   'myDay',
@@ -58,7 +55,6 @@ export const TOUR_ORDER: readonly TourStopId[] = [
   'health',
   'services',
   'awsCost',
-  'approvals',
   'forecasts',
   'connections',
   'alerts',

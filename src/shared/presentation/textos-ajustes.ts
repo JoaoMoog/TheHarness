@@ -100,7 +100,7 @@ export const questionTexts = {
 export const roomLayoutTexts = {
   open: 'Personalizar',
   title: 'Sala do meu jeito',
-  intro: 'Escolha o que aparece na Sala e em que ordem. Fica guardado neste computador.',
+  intro: 'Escolha o que aparece na Sala e em que ordem. Fica guardado neste computador. O que você escondeu em Ajustes › Funções não aparece aqui.',
   mode: 'Jeito da Sala',
   modes: {
     simple: 'Simples',
@@ -115,9 +115,8 @@ export const roomLayoutTexts = {
   column: { top: 'No topo', side: 'Na coluna da esquerda', main: 'Na área principal' },
   block: {
     stats: 'Os números de agora',
-    news: 'Novidades · por onde começar',
+    needsMe: 'Precisa de mim · aprovar, revisar, prazos e novidades',
     tasks: 'Minhas tarefas e pedidos',
-    followUps: 'Parado e prazos',
     team: 'O time agora',
     checkin: 'Check-in com o Maestro',
     myDay: 'Meu dia',
@@ -127,7 +126,6 @@ export const roomLayoutTexts = {
     timeline: 'Linha do tempo das Subidas',
     feed: 'Fluxo ao vivo',
     health: 'Saúde por repositório',
-    approvals: 'Para aprovar · feito pela IA',
     forecasts: 'Projetos',
   } satisfies Record<RoomBlockId, string>,
   show: (name: string) => `Mostrar: ${name}`,

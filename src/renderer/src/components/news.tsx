@@ -23,7 +23,7 @@ import { t } from '@/textos';
  * trabalhar: com ela ligada, o resumo chega sozinho quando as novidades mudam.
  */
 
-const TONE: Record<NewsKind, Tone> = {
+export const NEWS_TONE: Record<NewsKind, Tone> = {
   'build-broke': 'danger',
   'release-failed': 'danger',
   'promotion-failed': 'danger',
@@ -45,7 +45,7 @@ const SETTLE_MS = 1500;
 
 type Link = { href: string; external: boolean };
 
-function linkOf(item: NewsItem, snapshot: Snapshot): Link {
+export function linkOf(item: NewsItem, snapshot: Snapshot): Link {
   const inApp = (route: Route): Link => ({ href: hrefFor(route), external: false });
   if (item.kind === 'review-waiting') {
     const request = snapshot.reviewRequests?.find((candidate) => candidate.id === item.requestId);
@@ -73,7 +73,7 @@ function NewsRow({ item, step, number, showTime }: { item: NewsItem; step?: stri
       className="flex items-start gap-3 px-4 py-2 hover:bg-muted"
     >
       {number === undefined ? (
-        <ToneIcon tone={TONE[item.kind]} className="mt-0.5 size-4 shrink-0" />
+        <ToneIcon tone={NEWS_TONE[item.kind]} className="mt-0.5 size-4 shrink-0" />
       ) : (
         <span aria-hidden className="mt-0.5 inline-grid size-5 shrink-0 place-items-center rounded-full border border-border text-caption font-medium tabular-nums">
           {number}

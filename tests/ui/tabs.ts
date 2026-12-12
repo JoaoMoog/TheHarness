@@ -8,12 +8,21 @@ export async function openTab(page: Page, name: string): Promise<void> {
   await page.getByRole('tab', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }).first().click();
 }
 
-/** Abre uma aba da coluna da esquerda da Sala: Minhas tarefas, Parado e prazos ou O time. */
-export async function openSideTab(page: Page, name: 'Minhas tarefas' | 'Parado e prazos' | 'O time'): Promise<void> {
+/** Abre uma aba da coluna da esquerda da Sala: Minhas tarefas ou O time. */
+export async function openSideTab(page: Page, name: 'Minhas tarefas' | 'O time'): Promise<void> {
   await page.getByRole('tablist', { name: 'Partes da coluna da esquerda' }).getByRole('tab', { name, exact: true }).click();
 }
 
 /** Abre "Mais ações", no alto da Sala. */
 export async function openMoreActions(page: Page): Promise<void> {
   await page.getByRole('group', { name: 'Ações rápidas' }).getByRole('button', { name: 'Mais ações' }).click();
+}
+
+/**
+ * Abre a caixa do sino em "Precisa de mim", num filtro: Aprovar, Revisar PR,
+ * Prazos (o antigo Parado e prazos), Novidades ou Avisos.
+ */
+export async function openNeeds(page: Page, filter: 'Tudo' | 'Aprovar' | 'Revisar PR' | 'Prazos' | 'Novidades' | 'Avisos'): Promise<void> {
+  await page.locator('[data-alerts-button]').click();
+  await page.getByRole('dialog', { name: 'Caixa do Maestro' }).locator('label').filter({ hasText: new RegExp(`^${filter} \\d+$`) }).click();
 }

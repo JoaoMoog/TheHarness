@@ -6,7 +6,7 @@ import { openSideTab } from './tabs';
 test.describe('a ajuda de cada bloco', () => {
   test('o "?" de um bloco da Sala explica o bloco e leva à palavra no glossário', async ({ page }) => {
     await page.goto('/');
-    for (const block of ['Minhas tarefas', 'Check-in com o Maestro', 'Linha do tempo', 'Fluxo ao vivo', 'Saúde por repositório', 'Para aprovar', 'Projetos']) {
+    for (const block of ['Minhas tarefas', 'Check-in com o Maestro', 'Linha do tempo', 'Fluxo ao vivo', 'Saúde por repositório', 'Precisa de mim', 'Projetos']) {
       await expect(page.getByRole('button', { name: `O que é ${block}?` })).toBeVisible();
     }
     await openSideTab(page, 'O time');
@@ -49,7 +49,8 @@ test.describe('telas vazias que ensinam', () => {
     const banner = page.getByTestId('setup-banner');
     await expect(banner).toContainText('Falta conectar o Azure DevOps e uma IA');
     await expect(page.getByRole('link', { name: 'Conecte o Azure DevOps' })).toHaveCount(5);
-    await expect(page.getByRole('link', { name: 'Conecte uma IA' })).toHaveCount(1);
+    // "Para aprovar" (o bloco que pedia a IA) agora fica dentro da caixa do sino.
+    await expect(page.getByRole('link', { name: 'Conecte uma IA' })).toHaveCount(0);
     await expect(page.getByText('Com ele, cada repositório aparece aqui em desenvolvimento, homologação e produção.')).toBeVisible();
     await banner.getByRole('link', { name: 'Ir para Conexões' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Conexões' })).toBeVisible();

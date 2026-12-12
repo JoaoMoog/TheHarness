@@ -14,6 +14,9 @@ import { SettingsTransferPanel } from '@/components/settings-transfer';
 import { RoomRolePanel, TeamKitPanel } from '@/components/room-role';
 import { Progress } from '@/components/ui/progress';
 import { QuestionsPanel } from '@/components/questions';
+import { FunctionsPanel } from '@/components/functions-panel';
+import { HelpTip } from '@/components/help';
+import type { SettingsPart } from '@shared/contracts/routes';
 import { useApp } from '@/lib/app';
 import { useThemeChoice } from '@/lib/theme';
 import { DENSITIES, FONT_SIZES, useDensity } from '@/lib/density';
@@ -111,11 +114,19 @@ const STEPPER =
   'grid size-9 place-items-center rounded-md border border-border-strong bg-card hover:bg-muted disabled:opacity-50';
 
 /**
- * Ajustes: "Geral" para como o app se comporta (as perguntas e as chaves) e
- * "Avançado" para os nomes técnicos. As Conexões são a outra aba do lugar.
+ * Ajustes: "Geral" para como o app se comporta (as perguntas e as chaves),
+ * "Funções" para esconder o que não usa e "Avançado" para os nomes técnicos. As Conexões são a outra aba do lugar.
  * As abas ficam em cima, com as do lugar (veja PlaceTabs no shell).
  */
-export function SettingsScreen({ part }: { part?: 'advanced' }): ReactNode {
+export function SettingsScreen({ part }: { part?: SettingsPart }): ReactNode {
+  if (part === 'functions') {
+    return (
+      <>
+        <ScreenHeader title={t.functions.title} intro={t.functions.intro} help={<HelpTip topic="functions" />} />
+        <FunctionsPanel />
+      </>
+    );
+  }
   if (part === 'advanced') {
     return (
       <>

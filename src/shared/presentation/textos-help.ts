@@ -153,7 +153,7 @@ export const helpTexts = {
       todo: 'Defina um orçamento para o sino avisar antes de passar. Se um trabalho gasta demais, troque o modelo do agente em Agentes.',
     },
     learning: {
-      title: 'Aprender',
+      title: 'Qualidade',
       what: 'Onde o trabalho fica parado: quanto tempo as suas tarefas passaram em cada etapa (programando, esperando revisão, homologação, a próxima subida, outra pessoa) e qual foi o maior gargalo. Conta em horas úteis, a partir do que o Maestro já registra.',
       todo: 'Olhe o maior gargalo e a dica embaixo dele. Clique numa tarefa parada para destravar. Os bugs que voltaram e as regras da revisão ficam logo abaixo.',
     },
@@ -177,6 +177,21 @@ export const helpTexts = {
       what: 'Os bancos (MySQL, Aurora, MariaDB, PostgreSQL) que os agentes podem consultar para analisar pedidos e bugs. Sempre só leitura: o Maestro confere o SQL, abre uma transação só de leitura e corta por linhas e por tempo. A senha fica no cofre do Windows.',
       todo: 'Traga as conexões do DBeaver ou adicione à mão, clique em Testar e ligue "Agentes podem consultar" nos bancos que fizerem sentido. Produção pede uma confirmação a mais. Em "Consultas feitas" você vê o SQL de tudo o que foi consultado.',
     },
+    functions: {
+      title: 'Funções',
+      what: 'A lista do que dá para esconder: telas, blocos da Sala e o microfone. Uma função escondida some do menu, da Sala, da busca e do passeio.',
+      todo: 'Desligue o que você não usa. Nada é apagado: ao ligar de novo, volta como estava. "Ligar todas" desfaz tudo de uma vez.',
+    },
+    needsMe: {
+      title: 'Precisa de mim',
+      what: 'Tudo o que espera você num lugar só: o que os agentes deixaram para aprovar, PRs de colegas para revisar, prazos e cobranças, as novidades e os avisos não lidos. O sino abre a lista inteira; a Sala mostra os 5 primeiros.',
+      todo: 'Resolva de cima para baixo: o mais urgente vem primeiro. Use os filtros para ver um tipo só. A meta é zerar no fim do dia.',
+    },
+    ready: {
+      title: 'Antes da homologação',
+      what: 'As tarefas abertas e o que falta na lista de pronto de cada uma (testes, revisão, roteiro). É a aba Qualidade de cada tarefa, vista de cima.',
+      todo: 'Comece pela tarefa com mais itens faltando. Clique nela para abrir direto na aba Qualidade.',
+    },
     dataAnalysis: {
       title: 'Analisar com o banco',
       what: 'O analista de dados lê a pergunta (o que o card ou o pedido do Teams diz), consulta os bancos liberados só lendo e, quando há, lê o código do sistema para entender as tabelas.',
@@ -191,25 +206,30 @@ export const helpTexts = {
 
   glossary: {
     title: 'Glossário do Maestro',
-    intro: 'As palavras que o Maestro usa num sentido próprio.',
+    intro: 'As palavras que o Maestro usa num sentido próprio. Cada coisa tem um nome só no app: o glossário é a regra.',
     search: 'Procurar uma palavra',
     noMatch: 'Nenhuma palavra com isso. Tente outro jeito de escrever.',
+    /** O glossário é a regra: cada coisa tem um nome só no app. */
+    avoid: (words: readonly string[]) => `No Maestro não se diz: ${words.map((word) => `"${word}"`).join(', ')}.`,
     count: (shown: number, total: number) => (shown === total ? `${total} palavras` : `${shown} de ${total} palavras`),
     terms: {
       subida: {
         term: 'Subida',
         meaning: 'A ida de um conjunto de tarefas para produção. Pode ser agora ou agendada; o Maestro monta a branch de release só com os commits dessas tarefas.',
         aliases: ['deploy', 'release', 'produção'],
+        avoid: ['deploy', 'implantação'],
       },
       promocao: {
-        term: 'Promoção',
-        meaning: 'Levar uma tarefa de um ambiente para o próximo: de desenvolvimento para homologação, por pull request e pipeline.',
-        aliases: ['promover', 'subir para homolog'],
+        term: 'Subir para homologação',
+        meaning: 'Levar uma tarefa de um ambiente para o próximo antes da produção: de desenvolvimento para homologação, por pull request e pipeline. Para produção, é uma Subida.',
+        aliases: ['promoção', 'promover', 'subir para homolog'],
+        avoid: ['promoção', 'promover', 'promovida'],
       },
       homologacao: {
         term: 'Homologação',
         meaning: 'O ambiente de teste antes da produção, onde quem pediu confere a tarefa e dá o de acordo.',
         aliases: ['homolog', 'hml', 'teste'],
+        avoid: ['homolog', 'hml'],
       },
       'aviso-de-homologacao': {
         term: 'Aviso de homologação',
@@ -225,21 +245,34 @@ export const helpTexts = {
         term: 'Pipeline',
         meaning: 'A automação do Azure DevOps que compila, testa e publica o código de um repositório.',
         aliases: ['build', 'esteira'],
+        avoid: ['esteira'],
       },
       divergencia: {
         term: 'Divergência',
         meaning: 'Um commit que está num ambiente (homologação ou produção) e não está na dev. O Maestro avisa e oferece "Levar para a dev".',
         aliases: ['divergente', 'commit fora do lugar'],
       },
+      entrega: {
+        term: 'Entrega',
+        meaning: 'Uma tarefa que chegou em produção (ou foi concluída sem Subida). "Entregas" no menu é onde ficam as Subidas, os ambientes e as pipelines.',
+        aliases: ['entregue', 'entregas'],
+      },
       card: {
         term: 'Card',
         meaning: 'Um item do Azure Boards: iniciativa, épico, feature, história, tarefa ou bug. Cada tarefa do Maestro segue o card dela.',
         aliases: ['work item', 'item'],
+        avoid: ['work item', 'ticket'],
+      },
+      tarefa: {
+        term: 'Tarefa',
+        meaning: 'O seu trabalho no Maestro sobre um card: a branch, o onde parei, os agentes e a subida. Um pedido vira card, e o card vira tarefa quando você começa.',
+        aliases: ['minhas tarefas', 'atividade'],
       },
       pedido: {
         term: 'Pedido',
         meaning: 'Algo que chegou por mensagem, Teams ou conversa e ainda não é card. A IA organiza e você cria o card com um clique.',
         aliases: ['pedido solto', 'demanda'],
+        avoid: ['demanda', 'solicitação'],
       },
       'onde-parei': {
         term: 'Onde parei',
@@ -270,7 +303,7 @@ export const helpTexts = {
         meaning: 'O que a IA sabe dos seus projetos: notas que ela monta lendo os repositórios e o que você ensina. Os agentes leem daqui.',
         aliases: ['memória', 'conhecimento'],
       },
-    } satisfies Record<GlossaryTermId, { term: string; meaning: string; aliases?: readonly string[] }>,
+    } satisfies Record<GlossaryTermId, { term: string; meaning: string; aliases?: readonly string[]; avoid?: readonly string[] }>,
   },
 
   /** O aviso do alto da Sala quando falta conectar o principal. */

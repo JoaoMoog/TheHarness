@@ -13,17 +13,26 @@ async function clockAt(page: Page, iso: string): Promise<void> {
 }
 
 const bell = (page: Page) => page.locator('[data-alerts-button]');
-const box = (page: Page) => page.getByRole('dialog', { name: 'Avisos' });
+const box = (page: Page) => page.getByRole('dialog', { name: 'Caixa do Maestro' });
+/** Quantas coisas o sino diz que esperam a pessoa. */
+const bellCount = async (page: Page): Promise<number> => Number((await bell(page).getAttribute('aria-label'))!.match(/(\d+) coisas?/)?.[1] ?? 0);
+const bellSays = (count: number): RegExp => (count === 0 ? /nada esperando você/ : new RegExp(`: ${count} coisas? precisa`));
+/** Abre o sino e vai para a aba do histórico dos avisos. */
+async function openAlerts(page: Page): Promise<void> {
+  await bell(page).click();
+  await box(page).getByRole('tab', { name: /^Avisos/ }).click();
+}
 
 test.beforeEach(async ({ page }) => {
   // Quarta, 10 de dezembro de 2026, 15:00 em São Paulo.
   await clockAt(page, '2026-12-10T18:00:00Z');
 });
 
-test('o sino diz quantos avisos novos há e abre a caixa nos não lidos', async ({ page }) => {
+test('o sino diz quantas coisas esperam a pessoa; a aba Avisos abre nos não lidos', async ({ page }) => {
   await page.goto('/');
-  await expect(bell(page)).toHaveAttribute('aria-label', /Avisos: \d+ novos?/);
-  await bell(page).click();
+  await expect(bell(page)).toHaveAttribute('aria-label', /Caixa do Maestro: \d+ coisas? precisa/);
+  const before = await bellCount(page);
+  await openAlerts(page);
   await expect(box(page)).toBeVisible();
   await expect(box(page).getByRole('radio', { name: 'Não lidos' })).toBeChecked();
   // Os avisos do Windows também ficam aqui.
@@ -32,7 +41,8 @@ test('o sino diz quantos avisos novos há e abre a caixa nos não lidos', async 
 
   await box(page).getByRole('button', { name: 'Marcar tudo como lido' }).click();
   await expect(box(page).getByText('Nada novo. Quando o Maestro avisar algo, aparece aqui.')).toBeVisible();
-  await expect(bell(page)).toHaveAttribute('aria-label', 'Avisos: nada novo');
+  // Os avisos lidos saem da conta; o que tem estado de verdade (aprovar, revisar, prazos) continua.
+  expect(await bellCount(page)).toBeLessThan(before);
   // "Todos" mostra o histórico, com o que já foi lido.
   await box(page).getByText('Todos', { exact: true }).click();
   await expect(box(page).getByRole('heading', { name: /Saúde de produção/ })).toBeVisible();
@@ -40,39 +50,39 @@ test('o sino diz quantos avisos novos há e abre a caixa nos não lidos', async 
 
 test('marcar um como lido e de novo como não lido muda o número do sino', async ({ page }) => {
   await page.goto('/');
-  const before = Number((await bell(page).getAttribute('aria-label'))!.match(/(\d+)/)![1]);
-  await bell(page).click();
+  const before = await bellCount(page);
+  await openAlerts(page);
   const health = box(page).getByRole('region', { name: /Saúde de produção/ });
   await health.getByRole('button', { name: /^Marcar como lido: / }).click();
-  await expect(bell(page)).toHaveAttribute('aria-label', before - 1 === 0 ? 'Avisos: nada novo' : new RegExp(`Avisos: ${before - 1} novo`));
+  await expect(bell(page)).toHaveAttribute('aria-label', bellSays(before - 1));
   await box(page).getByText('Todos', { exact: true }).click();
   await box(page).getByRole('region', { name: /Saúde de produção/ }).getByRole('button', { name: /^Marcar como não lido: / }).click();
-  await expect(bell(page)).toHaveAttribute('aria-label', new RegExp(`Avisos: ${before} novo`));
+  await expect(bell(page)).toHaveAttribute('aria-label', bellSays(before));
 });
 
 test('silenciar um grupo tira os avisos dele do sino, e dá para voltar a avisar', async ({ page }) => {
   await page.goto('/');
-  await bell(page).click();
+  await openAlerts(page);
   await box(page).getByText('Todos', { exact: true }).click();
-  const before = Number((await bell(page).getAttribute('aria-label'))!.match(/(\d+)/)?.[1] ?? 0);
+  const before = await bellCount(page);
   const health = box(page).getByRole('region', { name: /Saúde de produção/ });
   await health.getByRole('button', { name: 'Silenciar: Saúde de produção' }).click();
   await expect(health.getByText('Silenciado', { exact: true })).toBeVisible();
   await expect(health.getByText(/continua guardado aqui, mas sem aviso do Windows/)).toBeVisible();
-  await expect(bell(page)).toHaveAttribute('aria-label', before - 1 === 0 ? 'Avisos: nada novo' : new RegExp(`Avisos: ${before - 1} novo`));
+  await expect(bell(page)).toHaveAttribute('aria-label', bellSays(before - 1));
   await health.getByRole('button', { name: 'Voltar a avisar: Saúde de produção' }).click();
   await expect(health.getByText('Silenciado', { exact: true })).toHaveCount(0);
 });
 
 test('clicar num aviso abre o que ele diz e o marca como lido', async ({ page }) => {
   await page.goto('/');
-  await bell(page).click();
+  await openAlerts(page);
   const pipelines = box(page).getByRole('region', { name: /^Pipelines/ });
   await pipelines.getByRole('listitem').first().getByRole('button').first().click();
   // O detalhe da execução abre por cima, como na Sala.
-  await expect(page.getByRole('dialog')).not.toHaveAccessibleName('Avisos');
+  await expect(page.getByRole('dialog')).not.toHaveAccessibleName('Caixa do Maestro');
   await page.keyboard.press('Escape');
-  await bell(page).click();
+  await openAlerts(page);
   await box(page).getByText('Todos', { exact: true }).click();
   await expect(box(page).getByRole('region', { name: /^Pipelines/ }).getByRole('button', { name: /^Marcar como não lido: / }).first()).toBeVisible();
 });
@@ -117,4 +127,23 @@ test('numa tela estreita, a caixa cabe e nada transborda', async ({ page }) => {
   await box(page).getByRole('tab', { name: 'O que o Maestro fez' }).click();
   const overflowDone = await box(page).evaluate((element) => element.scrollWidth - element.clientWidth);
   expect(overflowDone).toBeLessThanOrEqual(1);
+});
+
+test('"Precisa de mim": tudo num lugar só, com um filtro para cada tipo', async ({ page }) => {
+  await page.goto('/');
+  // A Sala mostra os primeiros, e "Ver tudo" abre a caixa.
+  const block = page.getByRole('region', { name: 'Precisa de mim' });
+  await expect(block.locator('[data-need]')).toHaveCount(5);
+  await block.getByRole('button', { name: /Ver tudo/ }).click();
+  await expect(box(page).getByRole('tab', { name: /Precisa de mim/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(box(page).getByText(/^1–8 de \d+$/)).toBeVisible();
+  // Cada filtro abre o bloco inteiro daquele tipo, com as ações dele.
+  await box(page).locator('label').filter({ hasText: /^Aprovar \d+$/ }).click();
+  await expect(box(page).getByRole('heading', { name: /^Para aprovar/ })).toBeVisible();
+  await box(page).locator('label').filter({ hasText: /^Prazos \d+$/ }).click();
+  await expect(box(page).getByTestId('follow-up').first()).toBeVisible();
+  await box(page).locator('label').filter({ hasText: /^Novidades \d+$/ }).click();
+  await expect(box(page).getByRole('heading', { name: 'Novidades' })).toBeVisible();
+  await box(page).locator('label').filter({ hasText: /^Revisar PR \d+$/ }).click();
+  await expect(box(page).getByRole('link', { name: /Abrir no Azure|Azure/ }).first()).toBeVisible();
 });
