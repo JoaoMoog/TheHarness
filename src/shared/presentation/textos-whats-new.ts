@@ -18,6 +18,34 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.22.0',
+    items: [
+      {
+        title: 'Sala equilibrada',
+        text: 'A coluna da esquerda virou abas: Minhas tarefas, Parado e prazos e O time. O Check-in e o Meu dia foram para a direita, e cada bloco da direita recolhe pela setinha do canto. O app lembra.',
+        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+      },
+      {
+        title: 'Três ações no alto e "Mais ações"',
+        text: 'À vista ficam Anotar pedido, Check-in e Agendar Subida. Foco, pipeline, homologação e o aviso ao time estão em "Mais ações", e todas aparecem no Ctrl K com a tecla de cada uma.',
+      },
+      {
+        title: 'Tarefa e Agentes em abas',
+        text: 'A tarefa abre no Resumo, com o próximo passo em destaque; Agentes, Detalhes e Custo e histórico ficam nas outras abas. A tela de Agentes tem Agora, Fluxos, Agentes e modelos, O que fazem sozinhos e Gastos.',
+        go: { label: 'Ver os Agentes', to: { screen: 'agents' } },
+      },
+      {
+        title: 'Atalhos de teclado',
+        text: 'N anota um pedido, C abre o check-in, F liga o foco, J e K andam pelas tarefas e Enter abre. Aperte ? para ver a lista.',
+      },
+      {
+        title: 'Compacto ou confortável, e voltar onde estava',
+        text: 'Em Ajustes você escolhe a densidade e o tamanho da letra. Ao abrir, o app volta para a tela, a aba, o filtro de sistema e a rolagem de quando você fechou.',
+        go: { label: 'Abrir os Ajustes', to: { screen: 'settings' } },
+      },
+    ],
+  },
+  {
     version: '0.21.0',
     items: [
       {

@@ -102,6 +102,8 @@ test.describe('a Sala de controle', () => {
 
   test('a busca recebe ordens: "sobe o #4467 amanhã 10h" abre o agendamento', async ({ page }) => {
     await page.goto('/');
+    // O atalho só vale com a Sala na tela: antes disso, a tecla se perde.
+    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
     await page.keyboard.press('Control+k');
     await page.getByPlaceholder(/Busque, ou mande/).fill('sobe o #4467 amanhã 10h');
     await expect(page.getByRole('option', { name: /Agendar Subida de #4467, amanhã 10:00/ })).toBeVisible();
