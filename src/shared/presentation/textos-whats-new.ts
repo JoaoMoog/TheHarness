@@ -18,6 +18,32 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.21.0',
+    items: [
+      {
+        title: 'A Hoje saiu: tudo fica na Sala',
+        text: 'O menu ficou com quatro lugares: Sala, Entregas, Inteligência e Ajustes. As tarefas, os pedidos e o que precisa de você já estavam na Sala; o que só existia na Hoje veio junto.',
+        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+      },
+      {
+        title: 'Novidades no alto da Sala',
+        text: 'O que mudou desde o seu último "Visto" e por onde começar, com a IA pondo em ordem. Está também no modo Simples.',
+      },
+      {
+        title: 'Avisos na linha de cada tarefa',
+        text: 'Build quebrado com "Ver por que quebrou", branch atrás da develop com "Atualizar", correção da IA pronta, card que mudou e pendências aparecem na própria tarefa em "Minhas tarefas".',
+      },
+      {
+        title: '"Por onde começo?" e "Atualizar cards"',
+        text: 'Sem tarefa atual, a Sala sugere uma com o porquê e o primeiro passo, e mostra seu tempo livre pelo calendário. "Atualizar cards" fica no alto de "Minhas tarefas".',
+      },
+      {
+        title: 'PRs para revisar com a IA',
+        text: 'Clique em "PRs para revisar" na Sala para ver o que a IA achou de cada PR, pedir uma revisão nova, votar e usar o "Explica pra mim".',
+      },
+    ],
+  },
+  {
     version: '0.20.0',
     items: [
       {
