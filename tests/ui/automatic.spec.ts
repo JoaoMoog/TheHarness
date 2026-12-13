@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { openAgent } from './tabs';
 
 /**
  * O Automático no protótipo, que roda o mesmo código do app com uma IA de
@@ -37,7 +36,7 @@ test('ligado em Ajustes, um pedido escrito vira uma tarefa cujo código a IA lê
   const card = page.getByRole('list', { name: 'As outras' }).getByRole('link', { name: /extrato em PDF precisa mostrar o CNPJ/ });
   await expect(card).toBeVisible({ timeout: 10_000 });
   await card.click();
-  const prevalidation = await openAgent(page, 'prevalidator');
+  const prevalidation = section(page, 'Pré-validação');
   await expect(prevalidation.getByRole('heading', { level: 3, name: 'O que entendi' })).toBeVisible({ timeout: 20_000 });
 
   // O que ele gastou conta no limite do dia.
