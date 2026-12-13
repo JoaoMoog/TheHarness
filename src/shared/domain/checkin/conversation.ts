@@ -1,5 +1,5 @@
 import type { Snapshot } from '../snapshot';
-import type { ChangeRefusal, ConversationChange, ConversationUpdate, Meeting, NoteKind, Question, QuestionKind, Task, TaskStage, Turn } from '../model';
+import type { Settings, ChangeRefusal, ConversationChange, ConversationUpdate, Meeting, NoteKind, Question, QuestionKind, Task, TaskStage, Turn } from '../model';
 import { whyText } from '../../presentation/format/next';
 import { t } from '../../presentation/textos';
 import { jsonIn } from './answers';
@@ -9,6 +9,7 @@ import { suggestNext } from '../tasks/next';
 import { redactSecrets } from '../../kernel/redact';
 import { isSameDay, toLocalDateString } from '../../kernel/time';
 import { modelFor } from '../ai/ai-provider';
+import { dayMoment } from '../control/moment';
 
 /**
  * As regras da Conversa, sem a IA: que perguntas fazer a esta hora do dia, o
@@ -30,19 +31,17 @@ type Asked = Pick<Snapshot, 'tasks' | 'pending' | 'settings' | 'focus'>;
 
 /* ------------------------------------------------------------ a pauta */
 
-/** A parte do dia de trabalho: as duas primeiras horas, a última hora e meia, ou o resto. */
+/**
+ * A parte do dia de trabalho. É o mesmo relógio da Sala (`dayMoment`): a manhã
+ * são as duas primeiras horas do expediente; o fim do dia começa meia hora
+ * antes do lembrete de registrar o dia. Assim o check-in e a Sala nunca
+ * discordam de que hora é.
+ */
 export type DayPart = 'morning' | 'midday' | 'evening';
 
-const minutesOf = (clock: string): number => {
-  const [hour = 0, minute = 0] = clock.split(':').map(Number);
-  return hour * 60 + minute;
-};
-
-export function dayPartOf(workday: { start: string; end: string }, now: Date): DayPart {
-  const at = now.getHours() * 60 + now.getMinutes();
-  if (at < minutesOf(workday.start) + 120) return 'morning';
-  if (at >= minutesOf(workday.end) - 90) return 'evening';
-  return 'midday';
+export function dayPartOf(settings: Pick<Settings, 'workday' | 'dayLog'>, now: Date): DayPart {
+  const moment = dayMoment(settings, now);
+  return moment === 'day' ? 'midday' : moment;
 }
 
 /** As perguntas da pré-validação que a pessoa ainda não enviou. */
@@ -151,7 +150,7 @@ export function agendaOf(snapshot: Asked, now: Date, { day = false }: { day?: bo
     .slice(0, 2);
   const dueToday = open.filter((task) => task.dueOn === today && task.id !== current?.id);
 
-  switch (dayPartOf(snapshot.settings.workday, now)) {
+  switch (dayPartOf(snapshot.settings, now)) {
     case 'morning':
       for (const task of newCards) add(newCardQuestion(task));
       for (const task of dueToday.slice(0, 1)) add(dueQuestion(task));

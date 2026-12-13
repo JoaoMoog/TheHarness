@@ -17,6 +17,7 @@ import {
   withoutMeetingNames,
   yesOrNo,
 } from '@shared/domain/checkin/conversation';
+import { dayMoment } from '@shared/domain/control/moment';
 
 /**
  * As regras da Conversa, sem a IA: as perguntas do dia, "sim" e "não", o que
@@ -68,14 +69,25 @@ const kinds = (agenda: readonly Question[]) => agenda.map((question) => `${quest
 const focusOn = (taskId: string) => ({ taskId, since: at(8).toISOString(), how: 'click' as const });
 
 describe('as perguntas do dia', () => {
-  it('divide o dia de trabalho em manhã, meio do dia e fim do dia', () => {
-    const workday = { start: '09:00', end: '18:00' };
-    expect(dayPartOf(workday, at(7))).toBe('morning');
-    expect(dayPartOf(workday, at(10, 59))).toBe('morning');
-    expect(dayPartOf(workday, at(11))).toBe('midday');
-    expect(dayPartOf(workday, at(16, 29))).toBe('midday');
-    expect(dayPartOf(workday, at(16, 30))).toBe('evening');
-    expect(dayPartOf(workday, at(22))).toBe('evening');
+  it('divide o dia de trabalho com o mesmo relógio da Sala: manhã, meio do dia e fim do dia', () => {
+    const settings = { workday: { start: '09:00', end: '18:00' } };
+    expect(dayPartOf(settings, at(7))).toBe('morning');
+    expect(dayPartOf(settings, at(10, 59))).toBe('morning');
+    expect(dayPartOf(settings, at(11))).toBe('midday');
+    // O lembrete de registrar o dia é às 17:30 (o padrão); o fim do dia começa meia hora antes.
+    expect(dayPartOf(settings, at(16, 59))).toBe('midday');
+    expect(dayPartOf(settings, at(17))).toBe('evening');
+    expect(dayPartOf(settings, at(22))).toBe('evening');
+    for (const [hour, minute] of [[7, 0], [10, 59], [11, 0], [16, 59], [17, 0], [22, 0]] as const) {
+      const moment = dayMoment(settings, at(hour, minute));
+      expect(dayPartOf(settings, at(hour, minute))).toBe(moment === 'day' ? 'midday' : moment);
+    }
+  });
+
+  it('o fim do dia do check-in segue o lembrete que a pessoa marcou', () => {
+    const settings = { workday: { start: '09:00', end: '18:00' }, dayLog: { on: true, at: '16:00', weekdays: [1, 2, 3, 4, 5] } };
+    expect(dayPartOf(settings, at(15, 29))).toBe('midday');
+    expect(dayPartOf(settings, at(15, 30))).toBe('evening');
   });
 
   it('de manhã: sempre "O que tem de novo?" primeiro, depois os cards que chegaram, o que vence hoje e as dúvidas não enviadas', () => {
