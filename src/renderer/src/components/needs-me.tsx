@@ -41,19 +41,26 @@ export function useNeedsMe(): NeedItem[] {
 
 const TONE: Record<NeedItem['tone'], Tone> = { danger: 'danger', warn: 'warn', info: 'info' };
 
-/** Uma linha da caixa: o tipo, o que é, há quanto tempo, e o botão da próxima coisa. */
-export function NeedRow({ item, compact = false }: { item: NeedItem; compact?: boolean }): ReactNode {
-  const { api, snapshot, now, notify, open } = useApp();
+/** O que uma coisa da caixa é, numa linha, e o botão que resolve: o mesmo na caixa, na Sala e no "Agora". */
+export interface NeedLine {
+  title: string;
+  detail: string;
+  action: string;
+  run: (from: Element) => Promise<unknown> | void;
+  /** Se o botão abre uma janela (então não há "feito" para avisar). */
+  opensDialog: boolean;
+}
+
+export function useNeedLine(item: NeedItem): NeedLine {
+  const { api, snapshot, open } = useApp();
   const approvalLine = useApprovalLine();
   const go = useGo();
-  const [busy, setBusy] = useState(false);
 
   let title = '';
   let detail = '';
   let action = n.open;
-  let run: (from: Element) => Promise<unknown> | void = () => undefined;
+  let run: NeedLine['run'] = () => undefined;
   let opensDialog = true;
-
   switch (item.kind) {
     case 'approve': {
       const line = approvalLine(item.approval);
@@ -94,6 +101,15 @@ export function NeedRow({ item, compact = false }: { item: NeedItem; compact?: b
       };
       break;
   }
+
+  return { title, detail, action, run, opensDialog };
+}
+
+/** Uma linha da caixa: o tipo, o que é, há quanto tempo, e o botão da próxima coisa. */
+export function NeedRow({ item, compact = false }: { item: NeedItem; compact?: boolean }): ReactNode {
+  const { api, now, notify } = useApp();
+  const { title, detail, action, run, opensDialog } = useNeedLine(item);
+  const [busy, setBusy] = useState(false);
 
   return (
     <li className={cx('flex items-start gap-3', compact ? 'px-4 py-2' : 'px-3 py-2.5')} data-need={item.kind}>

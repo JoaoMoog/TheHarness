@@ -18,6 +18,32 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.30.0',
+    items: [
+      {
+        title: '"Agora" no alto da Sala',
+        text: 'Um cartão grande com a coisa mais importante do momento e o botão que resolve. Resolveu, aparece a próxima; "Depois" tira da frente só por hoje. Embaixo ficam as próximas, e o sino continua com a caixa inteira.',
+        go: { label: 'Ver na Sala', to: { screen: 'control' } },
+      },
+      {
+        title: 'Blocos que só falam quando têm algo a dizer',
+        text: 'O que está bem (a saúde toda verde, nenhum aumento de custo, nenhum serviço em alerta) vira um nome na linha "Tudo certo", no pé da Sala. Um clique abre o bloco. Em Sala do meu jeito dá para mostrar sempre todos.',
+      },
+      {
+        title: 'A Sala acompanha o dia',
+        text: 'De manhã, a daily e por onde começar no alto; durante o dia, sua tarefa e os agentes; no fim do dia, registrar o dia e passar o bastão. A linha do momento diz por que a Sala mudou, deixa espiar os outros momentos e desligar.',
+      },
+      {
+        title: 'Cada tarefa com o seu caminho',
+        text: 'Na Sala, cada tarefa mostra em que ponto está, do código à produção, e só o próximo passo como botão. O resto (editor, onde parei, PR, concluir) fica em "Mais".',
+      },
+      {
+        title: 'Peça ao Maestro',
+        text: 'Escreva no alto da Sala o que quer fazer: "sobe o #4521 para homologação", "foco 30 min", "registrar o dia". O Maestro mostra o que vai fazer antes de fazer, e o que não é pedido vira busca.',
+      },
+    ],
+  },
+  {
     version: '0.29.0',
     items: [
       {

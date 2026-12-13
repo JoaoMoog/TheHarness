@@ -2,7 +2,7 @@ import { Activity, ExternalLink, TrendingUp } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { DatadogServiceHealth } from '@shared/domain/model';
-import { appBase, errorsRising, serviceLogsLink } from '@shared/domain/delivery/datadog';
+import { appBase, errorsRising, serviceLogsLink, serviceNeedsAttention } from '@shared/domain/delivery/datadog';
 import { pageOf } from '@shared/kernel/page';
 import { timeAgo } from '@shared/presentation/format/dates';
 import { Button, Panel, Pill, Segmented } from '@/components/kit';
@@ -16,7 +16,7 @@ const PAGE = 6;
 
 const STATE_TONE: Record<DatadogServiceHealth['state'], Tone> = { alert: 'danger', warn: 'warn', nodata: 'neutral', ok: 'ok' };
 
-const needsAttention = (service: DatadogServiceHealth): boolean => service.state === 'alert' || service.state === 'warn' || errorsRising(service);
+const needsAttention = (service: DatadogServiceHealth): boolean => serviceNeedsAttention(service);
 
 type Filter = 'attention' | 'all';
 

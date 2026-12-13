@@ -131,10 +131,11 @@ test('numa tela estreita, a caixa cabe e nada transborda', async ({ page }) => {
 
 test('"Precisa de mim": tudo num lugar só, com um filtro para cada tipo', async ({ page }) => {
   await page.goto('/');
-  // A Sala mostra os primeiros, e "Ver tudo" abre a caixa.
-  const block = page.getByRole('region', { name: 'Precisa de mim' });
-  await expect(block.locator('[data-need]')).toHaveCount(5);
-  await block.getByRole('button', { name: /Ver tudo/ }).click();
+  // A Sala mostra o mais importante no "Agora", as próximas embaixo, e "Ver tudo na caixa" abre a caixa.
+  const block = page.getByRole('region', { name: 'Agora' });
+  await expect(block.locator('[data-now-item]')).toHaveCount(1);
+  await expect(block.locator('[data-now-next]')).toHaveCount(3);
+  await block.getByRole('button', { name: /Ver tudo na caixa/ }).click();
   await expect(box(page).getByRole('tab', { name: /Precisa de mim/ })).toHaveAttribute('aria-selected', 'true');
   await expect(box(page).getByText(/^1–8 de \d+$/)).toBeVisible();
   // Cada filtro abre o bloco inteiro daquele tipo, com as ações dele.

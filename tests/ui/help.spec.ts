@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { openSideTab } from './tabs';
+import { openSideTab, showQuietBlocks } from './tabs';
 
 /** "O que é isso?" em cada bloco, o glossário, as telas vazias que ensinam e as novidades da versão. */
 
 test.describe('a ajuda de cada bloco', () => {
   test('o "?" de um bloco da Sala explica o bloco e leva à palavra no glossário', async ({ page }) => {
     await page.goto('/');
-    for (const block of ['Minhas tarefas', 'Check-in com o Maestro', 'Linha do tempo', 'Fluxo ao vivo', 'Saúde por repositório', 'Precisa de mim', 'Projetos']) {
+    await showQuietBlocks(page);
+    for (const block of ['Minhas tarefas', 'Check-in com o Maestro', 'Linha do tempo', 'Fluxo ao vivo', 'Saúde por repositório', 'Agora e Precisa de mim', 'Projetos']) {
       await expect(page.getByRole('button', { name: `O que é ${block}?` })).toBeVisible();
     }
     await openSideTab(page, 'O time');
@@ -82,7 +83,7 @@ test.describe('novidades desta versão', () => {
     await expect(news).toBeVisible({ timeout: 10_000 });
     await expect(news.getByText(/novidades de \d+ versões, num resumo só/)).toBeVisible();
     await expect(news.getByRole('heading', { name: /Em Inteligência/ })).toBeVisible();
-    await expect(news.getByText('Uma caixa só: "Precisa de mim"')).toBeVisible();
+    await expect(news.getByText('"Agora" no alto da Sala')).toBeVisible();
     await news.getByRole('button', { name: 'Entendi' }).click();
     await expect(news).toBeHidden();
 

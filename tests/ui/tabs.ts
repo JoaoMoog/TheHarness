@@ -13,6 +13,17 @@ export async function openSideTab(page: Page, name: 'Minhas tarefas' | 'O time')
   await page.getByRole('tablist', { name: 'Partes da coluna da esquerda' }).getByRole('tab', { name, exact: true }).click();
 }
 
+/**
+ * Mostra os blocos da Sala guardados por não terem nada a dizer agora ("Tudo
+ * certo") ou por serem de outra hora do dia ("Para depois"). Os testes rodam a
+ * qualquer hora: assim o bloco aparece seja qual for o momento do dia.
+ */
+export async function showQuietBlocks(page: Page): Promise<void> {
+  await page.getByRole('heading', { level: 1, name: 'Sala de controle' }).waitFor();
+  const lines = page.getByRole('region', { name: 'Blocos guardados' });
+  if (await lines.count()) await lines.getByRole('button', { name: 'Mostrar todos' }).click();
+}
+
 /** Abre "Mais ações", no alto da Sala. */
 export async function openMoreActions(page: Page): Promise<void> {
   await page.getByRole('group', { name: 'Ações rápidas' }).getByRole('button', { name: 'Mais ações' }).click();

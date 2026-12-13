@@ -17,8 +17,8 @@ export type RoomRole = 'dev' | 'qa' | 'po' | 'lead';
 export const ROOM_ROLES: readonly RoomRole[] = ['dev', 'qa', 'po', 'lead'];
 export const isRoomRole = (value: unknown): value is RoomRole => typeof value === 'string' && (ROOM_ROLES as readonly string[]).includes(value);
 
-/** Os blocos que nunca recolhem: os números e os erros em produção, que precisam ser vistos. */
-export const ALWAYS_OPEN: readonly RoomBlockId[] = ['stats', 'incidents'];
+/** Os blocos que nunca recolhem: o "Agora", os números e os erros em produção, que precisam ser vistos. */
+export const ALWAYS_OPEN: readonly RoomBlockId[] = ['needsMe', 'stats', 'incidents'];
 
 /** Se um bloco pode ser recolhido na Sala: os da coluna da esquerda viram abas, os fixos nunca. */
 export function canCollapse(block: RoomBlockId): boolean {
@@ -34,7 +34,7 @@ export type RoomBlockId = 'stats' | 'needsMe' | 'tasks' | 'team' | 'checkin' | '
 export type RoomColumn = 'top' | 'side' | 'main';
 export type RoomMode = 'simple' | 'complete' | 'custom';
 
-export const ROOM_BLOCKS: readonly RoomBlockId[] = ['incidents', 'stats', 'needsMe', 'tasks', 'team', 'timeline', 'checkin', 'myDay', 'feed', 'health', 'services', 'awsCost', 'forecasts'];
+export const ROOM_BLOCKS: readonly RoomBlockId[] = ['incidents', 'needsMe', 'stats', 'tasks', 'team', 'timeline', 'checkin', 'myDay', 'feed', 'health', 'services', 'awsCost', 'forecasts'];
 export const ROOM_COLUMNS: readonly RoomColumn[] = ['top', 'side', 'main'];
 
 export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
@@ -68,6 +68,30 @@ export interface RoomLayout {
   hidden: readonly RoomBlockId[];
   /** O papel de onde a Sala partiu (`domain/control/roles`), quando a pessoa escolheu um. */
   role?: RoomRole;
+  /**
+   * `false`: todos os blocos aparecem sempre, mesmo sem nada a dizer (`domain/control/calm`).
+   * Sem o campo, a Sala é calma: o que está bem vira uma linha "Tudo certo".
+   */
+  quiet?: false;
+  /** `false`: a Sala fica igual o dia todo (`domain/control/moment`). Sem o campo, ela acompanha o dia. */
+  followDay?: false;
+}
+
+/** Se a Sala esconde o que não tem nada a dizer (o padrão). */
+export const isQuiet = (layout: Pick<RoomLayout, 'quiet'>): boolean => layout.quiet !== false;
+/** Se a Sala acompanha o momento do dia (o padrão). */
+export const followsDay = (layout: Pick<RoomLayout, 'followDay'>): boolean => layout.followDay !== false;
+
+/** Liga ou desliga a Sala calma, guardando só o que difere do padrão. */
+export function setQuiet(layout: RoomLayout, quiet: boolean): RoomLayout {
+  const { quiet: _quiet, ...rest } = layout;
+  return quiet ? rest : { ...rest, quiet: false };
+}
+
+/** Liga ou desliga a Sala que acompanha o dia, guardando só o que difere do padrão. */
+export function setFollowDay(layout: RoomLayout, follow: boolean): RoomLayout {
+  const { followDay: _followDay, ...rest } = layout;
+  return follow ? rest : { ...rest, followDay: false };
 }
 
 export const DEFAULT_LAYOUT: RoomLayout = { mode: 'complete', order: ROOM_BLOCKS, hidden: [] };
@@ -87,8 +111,8 @@ export function normalizeLayout(stored: unknown): RoomLayout {
   const order = [...new Set(kept)];
   for (const block of ROOM_BLOCKS) if (!order.includes(block)) order.push(block);
   const hidden = Array.isArray(raw.hidden) ? [...new Set(raw.hidden.filter(isBlock))] : [];
-  const role = (stored as { role?: unknown }).role;
-  return { mode, order, hidden, ...(isRoomRole(role) ? { role } : {}) };
+  const { role, quiet, followDay } = stored as { role?: unknown; quiet?: unknown; followDay?: unknown };
+  return { mode, order, hidden, ...(isRoomRole(role) ? { role } : {}), ...(quiet === false ? { quiet: false as const } : {}), ...(followDay === false ? { followDay: false as const } : {}) };
 }
 
 /** Os blocos que aparecem, em ordem, num lugar da Sala. */

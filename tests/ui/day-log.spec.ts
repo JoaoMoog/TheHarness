@@ -38,9 +38,13 @@ test('"Lembrar em 30 min" adia o lembrete', async ({ page }) => {
   await expect(checkin(page).getByTestId('day-log-waiting')).toHaveText('Fica para depois: o lembrete volta às 18:10.');
 });
 
-test('antes da hora, o painel fica como sempre, e "Registrar o dia" também está lá', async ({ page }) => {
+test('antes da hora, o Check-in espera em "Para depois", e aberto mostra "Registrar o dia"', async ({ page }) => {
   await clockAt(page, '2026-11-25T13:00:00Z');
   await page.goto('/');
+  // De manhã o Check-in é de outra hora do dia: um clique na linha "Para depois" o abre.
+  const later = page.getByRole('region', { name: 'Blocos guardados' });
+  await expect(later).toContainText('volta no fim do dia');
+  await later.getByRole('button', { name: 'Mostrar Check-in com o Maestro' }).click();
   await expect(checkin(page).getByTestId('day-log-waiting')).toHaveCount(0);
   await expect(checkin(page).getByRole('button', { name: 'Registrar o dia' })).toBeVisible();
 });

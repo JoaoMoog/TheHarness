@@ -18,7 +18,13 @@ export type RoomCommand =
   | { kind: 'run'; pipelineId: string }
   | { kind: 'checkin' }
   | { kind: 'capture'; text: string }
-  | { kind: 'open'; taskId: string };
+  | { kind: 'open'; taskId: string }
+  /** "foco 30 min": o modo foco, pelo tempo pedido (ou o padrão). */
+  | { kind: 'focus'; minutes?: number }
+  /** "registrar o dia": o check-in de fim do dia. */
+  | { kind: 'log-day' }
+  /** "daily": a daily pronta, para ler ou copiar. */
+  | { kind: 'daily' };
 
 /** Em minúsculas e sem acentos. */
 const plain = (text: string): string =>
@@ -31,6 +37,9 @@ const RELEASE = /\b(sobe|subir|suba|sobem|agenda|agendar|agende|publica|publicar
 const RUN = /\b(roda|rodar|rode|executa|executar|dispara|disparar)\b/;
 const CAPTURE = /^\s*(anota|anotar|anote|pedido)\s*:?\s*/;
 const CHECKIN = /^\s*(check[- ]?in|fazer check[- ]?in|bora check[- ]?in)\s*$/;
+const FOCUS = /^\s*(modo\s+|entrar\s+em\s+|ficar\s+em\s+)?foco\b/;
+const LOG_DAY = /\b(registrar|registra|registre)\s+o\s+dia\b|\bo\s+que\s+(eu\s+)?fiz\s+hoje\b/;
+const DAILY = /^\s*(ver\s+|abre\s+|abrir\s+)?(a\s+|minha\s+)?daily\b/;
 const OPEN = /^\s*(abre|abrir|abra|ver)?\s*(o|a)?\s*#?\d+\s*$/;
 
 /** Os cards citados ("#4521", "4521"), na ordem, sem repetir. */
@@ -68,6 +77,14 @@ export function parseCommand(text: string, snapshot: Pick<Snapshot, 'tasks' | 'p
   if (!words) return null;
 
   if (CHECKIN.test(words)) return { kind: 'checkin' };
+  if (LOG_DAY.test(words)) return { kind: 'log-day' };
+  if (DAILY.test(words)) return { kind: 'daily' };
+  if (FOCUS.test(words)) {
+    const time = /\b(\d{1,3})\s*(min|minutos?|h|horas?)\b/.exec(words);
+    if (!time) return { kind: 'focus' };
+    const minutes = Number(time[1]) * (time[2]!.startsWith('h') ? 60 : 1);
+    return minutes >= 10 && minutes <= 240 ? { kind: 'focus', minutes } : null;
+  }
 
   const capture = CAPTURE.exec(words);
   if (capture) {

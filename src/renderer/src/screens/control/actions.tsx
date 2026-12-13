@@ -1,4 +1,4 @@
-import { ArrowUpFromLine, CalendarClock, ClipboardCheck, Lock, NotebookPen, Play, Search, Ellipsis, Keyboard } from 'lucide-react';
+import { ArrowUpFromLine, CalendarClock, ClipboardCheck, Lock, NotebookPen, Play, Ellipsis, Keyboard } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { roomStats } from '@shared/domain/control/room';
@@ -14,6 +14,7 @@ import { t } from '@/textos';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { openShortcuts, useOpenCheckIn } from '@/components/shortcuts';
 import { KIND_EDGE, KIND_TEXT, c } from './shared';
+import { AskBox } from './now';
 import type { Kind } from './shared';
 
 /**
@@ -26,16 +27,7 @@ export function ActionBar(): ReactNode {
   const checkIn = useOpenCheckIn();
   return (
     <div role="group" aria-label={c.actions.label} data-tour="actions" className="flex flex-wrap items-center gap-2">
-      <button
-        type="button"
-        onClick={() => open({ kind: 'search' })}
-        aria-keyshortcuts="Control+K"
-        className="inline-flex h-9 min-w-0 cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-3 text-sm text-muted-foreground hover:border-border-strong hover:text-foreground xl:w-[22rem]"
-      >
-        <Search aria-hidden className="size-4 shrink-0" />
-        <span className="truncate max-xl:sr-only">{c.actions.command}</span>
-        <Kbd className="ml-auto whitespace-nowrap max-xl:hidden">Ctrl K</Kbd>
-      </button>
+      <AskBox className="w-full md:w-[26rem] xl:w-[32rem]" />
       <Button icon={<NotebookPen aria-hidden className="size-4" />} aria-keyshortcuts="N" onClick={() => open({ kind: 'capture' })}>
         {c.actions.capture}
       </Button>

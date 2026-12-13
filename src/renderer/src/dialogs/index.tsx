@@ -32,7 +32,7 @@ export function Overlays(): ReactNode {
     case 'capture':
       return <CaptureDialog pasted={overlay.pasted} />;
     case 'search':
-      return <SearchDialog />;
+      return <SearchDialog query={overlay.query} />;
     case 'attach':
       return <AttachDialog key={overlay.inboxId} inboxId={overlay.inboxId} />;
     case 'image':

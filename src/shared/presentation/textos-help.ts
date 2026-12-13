@@ -183,9 +183,9 @@ export const helpTexts = {
       todo: 'Desligue o que você não usa. Nada é apagado: ao ligar de novo, volta como estava. "Ligar todas" desfaz tudo de uma vez.',
     },
     needsMe: {
-      title: 'Precisa de mim',
-      what: 'Tudo o que espera você num lugar só: o que os agentes deixaram para aprovar, PRs de colegas para revisar, prazos e cobranças, as novidades e os avisos não lidos. O sino abre a lista inteira; a Sala mostra os 5 primeiros.',
-      todo: 'Resolva de cima para baixo: o mais urgente vem primeiro. Use os filtros para ver um tipo só. A meta é zerar no fim do dia.',
+      title: 'Agora e Precisa de mim',
+      what: 'No alto da Sala, "Agora" mostra a coisa mais importante do momento, com o botão que resolve: o que espera você na caixa (aprovar, revisar PR, prazos, novidades, avisos), o próximo passo da sua tarefa e, conforme a hora, a daily ou registrar o dia. Embaixo, as próximas. O sino abre a caixa inteira.',
+      todo: 'Aperte o botão do cartão: resolveu, aparece a próxima. "Depois" tira da frente só por hoje. A meta é chegar a "Nada esperando você agora".',
     },
     ready: {
       title: 'Antes da homologação',

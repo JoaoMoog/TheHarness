@@ -6,14 +6,14 @@ import { useHiddenFunctions } from '@/lib/functions';
 import { taskRoute } from '@shared/contracts/routes';
 import type { Route } from '@shared/contracts/routes';
 import { parseCommand } from '@shared/domain/control/command';
+import { commandLabel, useObey } from '@/lib/room-command';
 import { looksLikeQuestion } from '@shared/domain/control/history';
 import type { RoomCommand } from '@shared/domain/control/command';
-import { dayAndTime } from '@shared/presentation/format/dates';
 import { History as HistoryIcon } from 'lucide-react';
 import { Code, Modal, closeDialogThen } from '@/components/kit';
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { HistoryAnswerView } from '@/components/people';
-import { useApp, useTalk } from '@/lib/app';
+import { useApp } from '@/lib/app';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
 import { Kbd } from '@/components/ui/kbd';
@@ -47,38 +47,14 @@ const COMMAND = '__ordem__';
 /** O valor do item "Perguntar ao histórico". */
 const QUESTION = '__pergunta__';
 
-/** O que a ordem vai fazer, numa linha: "Agendar Subida: #4521, hoje 22:00". */
-function commandLabel(command: RoomCommand, snapshot: ReturnType<typeof useApp>['snapshot'], now: Date): string {
-  const s = t.search.command;
-  const ref = (taskId: string): string => {
-    const task = snapshot.tasks.find((each) => each.id === taskId);
-    return task ? (task.cardId === undefined ? task.title : `#${task.cardId}`) : taskId;
-  };
-  switch (command.kind) {
-    case 'release':
-      return s.release(command.taskIds.map(ref).join(', '), command.scheduledFor ? dayAndTime(command.scheduledFor, now).toLowerCase() : null);
-    case 'promote':
-      return s.promote(ref(command.taskId), t.environment[command.environment]);
-    case 'run':
-      return s.run(snapshot.pipelines.find((each) => each.id === command.pipelineId)?.name ?? '');
-    case 'checkin':
-      return s.checkin;
-    case 'capture':
-      return s.capture(command.text);
-    case 'open':
-      return s.open(ref(command.taskId));
-  }
-}
-
-function SearchBox(): ReactNode {
+function SearchBox({ initial = '' }: { initial?: string }): ReactNode {
   const { snapshot, features, now, open } = useApp();
   const hidden = useHiddenFunctions();
-  const talk = useTalk();
   const checkIn = useOpenCheckIn();
   const toggleFocus = useToggleFocus();
   const { density, setDensity } = useDensity();
   const { task: current } = useNow();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initial);
   const box = useRef<HTMLDivElement>(null);
 
   /** Todas as ações da Sala, com a tecla de cada uma: o "Mais ações" e as do topo também estão aqui. */
@@ -165,30 +141,8 @@ function SearchBox(): ReactNode {
           : (results[0]?.id ?? '');
 
   /** A ordem abre a janela certa, já preenchida: a pessoa confirma lá. */
-  function obey(order: RoomCommand): void {
-    switch (order.kind) {
-      case 'release':
-        open({ kind: 'schedule-release', taskIds: order.taskIds, ...(order.scheduledFor ? { scheduledFor: order.scheduledFor } : {}) });
-        return;
-      case 'promote':
-        open({ kind: 'promote', taskId: order.taskId, environment: order.environment });
-        return;
-      case 'run':
-        open({ kind: 'run', pipelineId: order.pipelineId });
-        return;
-      case 'capture':
-        open({ kind: 'capture', pasted: order.text });
-        return;
-      case 'checkin':
-        closeDialogThen(box.current, talk);
-        return;
-      case 'open': {
-        const task = snapshot.tasks.find((each) => each.id === order.taskId);
-        if (task) closeDialogThen(box.current, () => navigate(taskRoute(task)));
-        return;
-      }
-    }
-  }
+  const obeyIn = useObey();
+  const obey = (order: RoomCommand): void => obeyIn(order, box.current);
 
   /** Fecha a busca antes, para a tela nova poder pôr o foco no título dela. */
   function go(result: Result): void {
@@ -250,11 +204,11 @@ function SearchBox(): ReactNode {
   );
 }
 
-export function SearchDialog(): ReactNode {
+export function SearchDialog({ query }: { query?: string }): ReactNode {
   const { close } = useApp();
   return (
     <Modal title={t.search.title} onClose={close} variant="command">
-      <SearchBox />
+      <SearchBox initial={query} />
     </Modal>
   );
 }

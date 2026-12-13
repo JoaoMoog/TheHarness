@@ -18,7 +18,8 @@ import { workTasks } from '@shared/domain/tasks/card-tree';
 export type Overlay =
   /** `pasted` é o texto que veio da área de transferência, para começar o pedido por ele. */
   | { kind: 'capture'; pasted?: string }
-  | { kind: 'search' }
+  /** A busca (Ctrl K); `query` já vem digitado, quando ela abre a partir da caixa "Peça ao Maestro". */
+  | { kind: 'search'; query?: string }
   | { kind: 'attach'; inboxId: string }
   | { kind: 'image'; image: CapturedImage; caption: string }
   | { kind: 'start'; taskId: string }

@@ -4,23 +4,18 @@ import { SecretScanPanel } from '@/components/secret-scan';
 import { Check, Database, ExternalLink, FileText, Loader2, FolderOpen, GitBranch, MessageSquareText, PencilLine, Sparkles, Undo2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
-import { ENVIRONMENT_ORDER } from '@shared/domain/model';
 import type { DocumentKind, Task, TaskStage } from '@shared/domain/model';
-import type { MaestroApi } from '@shared/contracts/api';
-import { dayAndTime, timeAgo } from '@shared/presentation/format/dates';
+import { timeAgo } from '@shared/presentation/format/dates';
 import { canUndo } from '@shared/domain/tasks/auto';
 import { findTask } from '@shared/domain/tasks/naming';
 import { pendingOf } from '@shared/domain/tasks/pending';
-import { stageForEnvironment } from '@shared/domain/delivery/pipeline';
-import { RELEASE_ACTIVE } from '@shared/domain/delivery/release';
-import { homologGroupOf } from '@shared/domain/delivery/homolog-group';
 import { suggestTitle } from '@shared/domain/tasks/request';
 import { nextAction, routeOptionsOf } from '@shared/domain/tasks/route';
-import type { NextAction } from '@shared/domain/tasks/route';
 import { CardBlock } from '@/components/card-block';
+import { NextStep, openEditor } from '@/components/next-step';
 import { AutopilotTaskPanels } from '@/components/autopilot-task';
 import { SOURCE_ICON } from '@/components/capture';
-import { RouteLine } from '@/components/journey';
+import { RouteLine, routeApplies } from '@/components/journey';
 import { TaskPendingList } from '@/components/pending';
 import { PrevalidationPanel } from '@/components/prevalidation';
 import { TaskAgentsPanel } from '@/components/task-agents';
@@ -75,205 +70,6 @@ const DOCUMENT_ICON: Record<DocumentKind, typeof FileText> = {
   'client-message': MessageSquareText,
   'database-package': Database,
 };
-
-function AiNote(): ReactNode {
-  return (
-    <span className="inline-flex items-center gap-1 text-caption text-muted-foreground">
-      <Sparkles aria-hidden className="size-3.5" />
-      {t.common.aiCost}
-    </span>
-  );
-}
-
-/** "Abrir no VS Code": os repositórios da tarefa, no editor deste computador. */
-async function openEditor(api: MaestroApi, taskId: string, notify: (text: string) => void): Promise<void> {
-  const editor = await api.openTaskInEditor(taskId).catch(() => 'none' as const);
-  if (editor === 'folder') notify(t.common.openedFolder);
-  else if (editor === 'none') notify(t.common.noFolder);
-}
-
-/** O único próximo passo da tarefa, com o botão que o faz. */
-function NextStep({ task, action }: { task: Task; action: NextAction }): ReactNode {
-  const { api, snapshot, now, open, notify } = useApp();
-  const [busy, setBusy] = useState(false);
-  // Com o grupo de homologação escolhido e o Teams conectado, o roteiro vai para o grupo, e a resposta volta sozinha.
-  const toGroup = homologGroupOf(snapshot.variables) !== null && snapshot.connections.some((connection) => connection.id === 'teams' && connection.status === 'connected');
-
-  async function work(job: () => Promise<void>, done: string): Promise<void> {
-    setBusy(true);
-    try {
-      await job();
-      notify(done);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const a = t.tasks.action;
-  switch (action.kind) {
-    case 'start':
-      return (
-        <>
-          <p className="text-muted-foreground">{a.startHint}</p>
-          <Button variant="primary" onClick={() => open({ kind: 'start', taskId: task.id })}>
-            {a.start}
-          </Button>
-        </>
-      );
-    case 'code':
-      return (
-        <>
-          <p className="text-muted-foreground">{a.code}</p>
-          <Button
-            variant="primary"
-            icon={<FolderOpen aria-hidden className="size-4" />}
-            onClick={() => void openEditor(api, task.id, notify)}
-          >
-            {t.common.openInEditor}
-          </Button>
-        </>
-      );
-    case 'send-changes':
-      return (
-        <>
-          <p className="text-muted-foreground">{t.route.unsentChanges(action.count)}.</p>
-          <Button
-            variant="primary"
-            busy={busy}
-            onClick={() =>
-              void work(async () => {
-                const sent = await api.sendTaskChanges(task.id);
-                const left = sent.filter((each) => each.uncommitted > 0);
-                if (left.length > 0) notify(t.tasks.toast.uncommitted(left.map((each) => each.repository), left.reduce((total, each) => total + each.uncommitted, 0)));
-              }, t.tasks.toast.sent).catch((error: unknown) =>
-                // A procura de segredos parou o envio: a tarefa mostra onde, em "Segredo no código".
-                notify(String((error as Error)?.message ?? error).includes('secrets-found') ? t.app.secrets.sendBlocked(task.secretScan?.findings.length ?? 1) : t.tasks.toast.sendFailed),
-              )
-            }
-          >
-            {a.sendChanges}
-          </Button>
-        </>
-      );
-    case 'request-review':
-      return (
-        <>
-          <p className="text-muted-foreground">{t.review[task.review.status]}.</p>
-          <span className="flex flex-wrap items-center gap-3">
-            <AiNote />
-            <Button
-              variant="primary"
-              busy={busy}
-              onClick={() => void work(() => api.requestReview(task.id), t.tasks.toast.reviewed).catch(() => notify(t.tasks.toast.reviewFailed))}
-            >
-              {busy ? a.reviewing : a.requestReview}
-            </Button>
-          </span>
-        </>
-      );
-    case 'promote': {
-      const booked = task.promotions[action.environment].scheduledFor;
-      return (
-        <>
-          <p className="text-muted-foreground">
-            {booked ? `${t.route.scheduled(dayAndTime(booked, now).toLowerCase())}.` : a.readyFor(t.environment[action.environment])}
-          </p>
-          <Button variant="primary" onClick={() => open({ kind: 'promote', taskId: task.id, environment: action.environment })}>
-            {a.promote(t.environment[action.environment])}
-          </Button>
-        </>
-      );
-    }
-    case 'run-pipeline': {
-      const repositoryIds = new Set(task.repositories.map((repository) => repository.repositoryId));
-      const pipeline = snapshot.pipelines.find(
-        (candidate) => repositoryIds.has(candidate.repositoryId) && stageForEnvironment(candidate, action.environment),
-      );
-      return (
-        <>
-          <p className="text-muted-foreground">{t.route.waitingPipeline}.</p>
-          <Button
-            variant="primary"
-            disabled={!pipeline}
-            onClick={() =>
-              pipeline && open({ kind: 'run', pipelineId: pipeline.id, taskId: task.id, environment: action.environment })
-            }
-          >
-            {a.runPipeline(t.environment[action.environment])}
-          </Button>
-        </>
-      );
-    }
-    case 'write-test-script':
-      return (
-        <>
-          <p className="text-muted-foreground">{t.route.testScriptNotSent}.</p>
-          <span className="flex flex-wrap items-center gap-3">
-            <AiNote />
-            <Button variant="primary" busy={busy} onClick={() => work(() => api.sendTestScript(task.id), toGroup ? t.homologGroup.task.posted : t.tasks.toast.testScript)}>
-              {toGroup ? t.homologGroup.task.post : a.writeTestScript}
-            </Button>
-          </span>
-        </>
-      );
-    case 'wait-client':
-      return (
-        <>
-          <p className="text-muted-foreground">{task.homologPost?.status === 'waiting' ? t.homologGroup.task.waitingGroup(task.homologPost.chatName) : a.waitClient}</p>
-          <span className="flex flex-wrap gap-2">
-            <Button onClick={() => work(() => api.recordClientValidation(task.id, 'rejected'), t.tasks.toast.clientRejected)}>
-              {a.clientRejected}
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => work(() => api.recordClientValidation(task.id, 'approved'), t.tasks.toast.clientApproved)}
-            >
-              {a.clientApproved}
-            </Button>
-          </span>
-        </>
-      );
-    case 'wait': {
-      const running = task.promotions[action.environment].status === 'pipeline-running';
-      const environment = t.environment[action.environment];
-      return <p className="text-muted-foreground">{running ? a.waitPipeline(environment) : a.waitPullRequest(environment)}</p>;
-    }
-    case 'release': {
-      const r = t.release.task;
-      const release = (snapshot.releases ?? []).find((each) => each.taskIds.includes(task.id) && RELEASE_ACTIVE.includes(each.status));
-      if (release) {
-        return (
-          <>
-            <p className="text-muted-foreground">{r.inRelease(t.release.status[release.status])}</p>
-            <Button onClick={() => navigate({ screen: 'promotions' })}>{r.openReleases}</Button>
-          </>
-        );
-      }
-      return task.consent ? (
-        <>
-          <p className="text-muted-foreground">{r.ready(task.consent.by)}</p>
-          <span className="flex flex-wrap items-center gap-3">
-            <Button variant="ghost" onClick={() => open({ kind: 'consent', taskId: task.id })}>
-              {t.release.changeConsent}
-            </Button>
-            <Button variant="primary" onClick={() => navigate({ screen: 'promotions' })}>
-              {r.openReleases}
-            </Button>
-          </span>
-        </>
-      ) : (
-        <>
-          <p className="text-muted-foreground">{r.needsConsent}</p>
-          <Button variant="primary" onClick={() => open({ kind: 'consent', taskId: task.id })}>
-            {t.release.recordConsent}
-          </Button>
-        </>
-      );
-    }
-    case 'none':
-      return <p className="text-muted-foreground">{a.done}</p>;
-  }
-}
 
 /** Os três lugares em que uma tarefa pode estar quando não há nada conectado para dizer mais. */
 const PLAIN_STAGES: ReadonlyArray<{ value: TaskStage; label: string }> = [
@@ -340,14 +136,6 @@ function CardProgress({ task }: { task: Task }): ReactNode {
         ) : null}
       </div>
     </Panel>
-  );
-}
-
-/** Uma tarefa com código pronto numa branch, ou já subindo: o caminho até a produção vale para ela. */
-function onRoute(task: Task): boolean {
-  return (
-    task.repositories.some((entry) => entry.branch && entry.changedFiles > 0) ||
-    ENVIRONMENT_ORDER.some((environment) => task.promotions[environment].status !== 'not-started')
   );
 }
 
@@ -943,7 +731,7 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
   }, [busy, setTab]);
   const hasAgents = features.prevalidate;
   const doneMissing = useDoneMissing(task);
-  const pipelinesRoute = features.pipelines || (features.promote && onRoute(task));
+  const pipelinesRoute = routeApplies(task, features);
   return (
     <ScreenTabs
       label={o.label}

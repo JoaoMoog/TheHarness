@@ -13,7 +13,6 @@ import { SetupBanner } from '@/components/help';
 import { ProductionIncidents } from '@/components/production-incidents';
 import { DatadogServices } from '@/components/datadog-services';
 import { AwsCostPanel } from '@/components/aws-cost';
-import { NeedsMeBlock } from '@/components/needs-me';
 import { shownBlocks } from '@shared/domain/settings/functions';
 import { useHiddenFunctions } from '@/lib/functions';
 import { t } from '@/textos';
@@ -28,13 +27,20 @@ import { TimelineView } from './timeline';
 import { LiveFeed } from './live-feed';
 import { HealthGrid } from './health';
 import { Forecasts } from './forecasts';
+import { CalmLines, MomentBar, NowCard, useRoomMoment } from './now';
+import { arrangeMain, roomVoices } from '@shared/domain/control/calm';
+import type { BlockVoice } from '@shared/domain/control/calm';
+import { MOMENT_BLOCKS } from '@shared/domain/control/moment';
+import { ROOM_BLOCKS, followsDay, isQuiet, setFollowDay, setQuiet } from '@shared/domain/control/layout';
+import { useOpenedBlocks } from '@/lib/room-day';
+import { useMemo } from 'react';
 export { MyTasksDialog } from './my-tasks';
 
 /* --------------------------------------------------------------------- a tela */
 
 const ROOM_BLOCK_VIEW: Record<RoomBlockId, () => ReactNode> = {
   stats: Stats,
-  needsMe: NeedsMeBlock,
+  needsMe: NowCard,
   tasks: MyTasks,
   team: TeamPanel,
   checkin: CheckIn,
@@ -124,6 +130,31 @@ export function RoomLayoutDialog(): ReactNode {
             ))}
           </div>
         </fieldset>
+        <section aria-labelledby="room-layout-arrange" className="flex flex-col gap-2">
+          <h3 id="room-layout-arrange" className="text-sm font-semibold">
+            {t.sala.settings.title}
+          </h3>
+          <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+            <li className="flex items-start gap-3 px-3 py-2.5">
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span id="room-layout-quiet" className="text-sm">
+                  {t.sala.settings.quiet}
+                </span>
+                <span className="text-caption text-muted-foreground">{t.sala.settings.quietHint}</span>
+              </span>
+              <Switch checked={isQuiet(layout)} onChange={(on) => change((current) => setQuiet(current, on))} labelledBy="room-layout-quiet" />
+            </li>
+            <li className="flex items-start gap-3 px-3 py-2.5">
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span id="room-layout-follow" className="text-sm">
+                  {t.sala.settings.followDay}
+                </span>
+                <span className="text-caption text-muted-foreground">{t.sala.settings.followDayHint}</span>
+              </span>
+              <Switch checked={followsDay(layout)} onChange={(on) => change((current) => setFollowDay(current, on))} labelledBy="room-layout-follow" />
+            </li>
+          </ul>
+        </section>
         {ROOM_COLUMNS.map((column) => {
           const blocks = shownBlocks(blocksIn(layout, column), off);
           if (blocks.length === 0) return null;
@@ -258,7 +289,20 @@ export function ControlRoomScreen(): ReactNode {
   const off = useHiddenFunctions();
   const top = shownBlocks(visibleBlocks(layout, 'top'), off);
   const side = shownBlocks(visibleBlocks(layout, 'side'), off);
-  const main = shownBlocks(visibleBlocks(layout, 'main'), off);
+  const { snapshot, now, systemId } = useApp();
+  const moment = useRoomMoment();
+  const quiet = isQuiet(layout);
+  const [opened] = useOpenedBlocks();
+  // No Simples, o que é do momento do dia (a daily de manhã, registrar o dia no fim) entra também; no "Do meu jeito", só se a pessoa não escondeu.
+  const chosen = visibleBlocks(layout, 'main');
+  const extra = moment && layout.mode === 'simple' ? MOMENT_BLOCKS[moment].filter((block) => !chosen.includes(block)) : [];
+  const candidates = shownBlocks([...chosen, ...extra], off);
+  const voices = useMemo(
+    () => (quiet ? roomVoices(snapshot, { now, systemId, ...(moment ? { moment } : {}) }) : (Object.fromEntries(ROOM_BLOCKS.map((block) => [block, { kind: 'speaks' }])) as Record<RoomBlockId, BlockVoice>)),
+    [quiet, snapshot, now, systemId, moment],
+  );
+  const arranged = arrangeMain(candidates, voices, { ...(moment ? { moment } : {}), opened });
+  const main = arranged.shown;
   const { on: focusing } = useFocusMode();
   const { task } = useNow();
   return (
@@ -277,6 +321,7 @@ export function ControlRoomScreen(): ReactNode {
           <RoomModeBar />
         </div>
         <ActionBar />
+        {focusing ? null : <MomentBar />}
       </header>
       {focusing ? (
         // No modo foco, só o bloco e a tarefa atual: o resto espera o fim.
@@ -309,6 +354,7 @@ export function ControlRoomScreen(): ReactNode {
               ) : null}
             </div>
           ) : null}
+          <CalmLines calm={arranged.calm} later={arranged.later} />
         </>
       )}
       <p className="flex items-center gap-2 text-caption text-muted-foreground">

@@ -148,6 +148,11 @@ export function errorsRising(health: Pick<DatadogServiceHealth, 'errors' | 'erro
   return now >= 10 && now >= before * 2;
 }
 
+/** Um serviço pede atenção: monitor em alerta ou aviso, ou os erros dobrando. */
+export function serviceNeedsAttention(service: Pick<DatadogServiceHealth, 'state' | 'errors' | 'errorsBefore'>): boolean {
+  return service.state === 'alert' || service.state === 'warn' || errorsRising(service);
+}
+
 /**
  * Os monitores em alerta, do jeito que o erro em produção os lê: o mesmo
  * formato dos alarmes do CloudWatch, com o endereço do monitor. Os em aviso

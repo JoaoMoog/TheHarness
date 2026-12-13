@@ -62,6 +62,8 @@ test.describe('Produção: sala de guerra, hotfix e custo da AWS', () => {
 
   test('a Sala mostra o total da AWS na semana e leva ao custo por sistema, em Custos', async ({ page }) => {
     await page.goto('/#sala');
+    // Sem aumento depois de uma Subida, o custo está "Tudo certo": um clique na linha do pé abre o bloco.
+    await page.getByRole('region', { name: 'Blocos guardados' }).getByRole('button', { name: 'Mostrar Custo da AWS' }).click();
     const cost = page.getByRole('region', { name: 'Custo da AWS' });
     await expect(cost).toBeVisible();
     await expect(cost.getByText(/Últimos 7 dias/)).toBeVisible();

@@ -1,6 +1,8 @@
 import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { ENVIRONMENT_ORDER } from '@shared/domain/model';
 import type { Task } from '@shared/domain/model';
+import type { Features } from '@shared/domain/connections/features';
 import { dayAndTime } from '@shared/presentation/format/dates';
 import { buildRoute, currentStop } from '@shared/domain/tasks/route';
 import type { RouteDetail, RouteStep } from '@shared/domain/tasks/route';
@@ -101,4 +103,33 @@ export function RouteDots({ task, now }: { task: Task; now: Date }): ReactNode {
       ))}
     </ol>
   );
+}
+
+/**
+ * O caminho de uma tarefa na Sala (0.30.0): os cinco pontinhos e, ao lado, onde
+ * ela está em palavras ("Homologação · cliente testando"). O botão ao lado é só
+ * o próximo passo.
+ */
+export function RouteTrail({ task, now, className }: { task: Task; now: Date; className?: string }): ReactNode {
+  return (
+    <span data-trail className={['flex flex-wrap items-center gap-x-2 gap-y-1', className].filter(Boolean).join(' ')}>
+      <RouteDots task={task} now={now} />
+      <span aria-hidden className="text-caption text-muted-foreground">
+        {whereItIs(task, now)}
+      </span>
+    </span>
+  );
+}
+
+/** Uma tarefa com código pronto numa branch, ou já subindo: o caminho até a produção vale para ela. */
+export function onRoute(task: Task): boolean {
+  return (
+    task.repositories.some((entry) => entry.branch && entry.changedFiles > 0) ||
+    ENVIRONMENT_ORDER.some((environment) => task.promotions[environment].status !== 'not-started')
+  );
+}
+
+/** Se o caminho até a produção vale para a tarefa: com as pipelines, ou subindo pelo app. Sem isso, a tarefa só começa e termina. */
+export function routeApplies(task: Task, features: Pick<Features, 'pipelines' | 'promote'>): boolean {
+  return features.pipelines || (features.promote && onRoute(task));
 }

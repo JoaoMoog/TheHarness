@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openMoreActions } from './tabs';
+import { openMoreActions, showQuietBlocks } from './tabs';
 
 /** A Sala de controle: a tela inicial, com tudo numa tela só. */
 
@@ -24,7 +24,8 @@ test.describe('a Sala de controle', () => {
     const stats = page.getByRole('list', { name: 'Os números de agora' });
     await expect(stats.getByRole('listitem')).toHaveCount(6);
 
-    for (const name of ['Minhas tarefas', 'Linha do tempo', 'Fluxo ao vivo', 'Saúde por repositório', 'Precisa de mim', 'Projetos', 'Check-in com o Maestro']) {
+    await showQuietBlocks(page);
+    for (const name of ['Minhas tarefas', 'Linha do tempo', 'Fluxo ao vivo', 'Saúde por repositório', 'Agora', 'Projetos', 'Check-in com o Maestro']) {
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
     }
     // A tarefa atual, com o "onde parei" e o campo para comentar no card.

@@ -69,10 +69,10 @@ export const tourTexts = {
       body: ['Conte o que fez e o que vem depois, escrevendo ou falando. No horário dos Ajustes o Maestro lembra de registrar o dia.'],
     },
     needsMe: {
-      title: 'Precisa de mim',
+      title: 'Agora',
       body: [
-        'Tudo o que espera você num lugar só: o que os agentes deixaram para aprovar, PRs para revisar, prazos e cobranças, novidades e avisos. Aqui ficam os 5 mais urgentes.',
-        '"Ver tudo" abre a caixa do sino, com um filtro para cada tipo. A ideia é zerar no fim do dia.',
+        'A coisa mais importante do momento, com o botão que resolve. Resolveu, aparece a próxima; "Depois" tira da frente só por hoje.',
+        'Embaixo ficam as próximas, e "Ver tudo na caixa" abre o sino, com um filtro para cada tipo.',
       ],
     },
     myDay: {

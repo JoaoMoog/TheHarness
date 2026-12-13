@@ -24,7 +24,9 @@ test.describe('a tarefa em que a pessoa está', () => {
 
   test('"Por onde começo?" dá uma tarefa, o porquê e o primeiro passo; outra se pedir; começar a torna a atual', async ({ page }) => {
     await page.goto('/#sala');
-    await nowCard(page).getByRole('button', { name: 'Por onde começo?' }).click();
+    // "Por onde começo?" fica no "Mais" da tarefa atual: o botão à vista é só o próximo passo.
+    await nowCard(page).getByRole('button', { name: /^Mais ações de / }).click();
+    await page.getByRole('dialog', { name: /^Mais ações de / }).getByRole('button', { name: 'Por onde começo?' }).click();
     const suggestion = page.getByRole('region', { name: 'Por onde começo?' });
     const first = await suggestion.locator('a').first().innerText();
     // A tarefa em que a pessoa está não é sugerida: ela já está nela.

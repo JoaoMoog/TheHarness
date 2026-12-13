@@ -1,4 +1,4 @@
-import { ArrowUpFromLine, ChevronDown, ChevronsDownUp, ChevronsUpDown, Code2, Compass, GitPullRequest, ListChecks, ListTree, Lock, Maximize2, MessageSquare, NotebookPen, Send, TriangleAlert } from 'lucide-react';
+import { ArrowUpFromLine, ChevronDown, ChevronsDownUp, ChevronsUpDown, Code2, Compass, Ellipsis, GitPullRequest, ListChecks, ListTree, Lock, Maximize2, MessageSquare, NotebookPen, Send, TriangleAlert } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { CardAncestor, InboxItem, Task } from '@shared/domain/model';
@@ -11,6 +11,11 @@ import { RELEASE_ACTIVE } from '@shared/domain/delivery/release';
 import { openPendingCount } from '@shared/domain/tasks/pending';
 import { dueInfo, timeAgo } from '@shared/presentation/format/dates';
 import { taskRoute } from '@shared/contracts/routes';
+import { nextAction, routeOptionsOf } from '@shared/domain/tasks/route';
+import type { NextAction } from '@shared/domain/tasks/route';
+import { NextStep } from '@/components/next-step';
+import { RouteTrail, routeApplies } from '@/components/journey';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ConvertButton, RecognizedNote, useCapture } from '@/components/capture';
 import { Button, Code, Modal, Panel, Pill, cx, useDismiss } from '@/components/kit';
 import { ConcludeButton, NextSuggestion, useNow } from '@/components/now';
@@ -160,6 +165,11 @@ export function CurrentTask({ task }: { task: Task }): ReactNode {
   const { api, open, features, notify } = useApp();
   const [editing, setEditing] = useState(false);
   const [choosing, setChoosing] = useState(false);
+  const [more, setMore] = useState(false);
+  const action = nextAction(task, routeOptionsOf(features));
+  // Sem o caminho até a produção (nada conectado), o próximo passo é concluir.
+  const routed = routeApplies(task, features);
+  const conclude = <ConcludeButton task={task} size="sm" onDone={() => notify(pendingNow > 0 ? t.local.finishedWithPending(pendingNow) : t.local.finished)} />;
   const pr = pullRequestOf(task);
   const branch = task.repositories.find((entry) => entry.branch)?.branch;
   const system = useApp().snapshot.systems.find((each) => each.id === task.systemId);
@@ -188,6 +198,7 @@ export function CurrentTask({ task }: { task: Task }): ReactNode {
             {rawPath(pathOf(task))}
           </p>
         ) : null}
+        {routed ? <RouteTrail task={task} now={new Date()} className="mt-1.5" /> : null}
       </div>
       {editing ? (
         <StoppedEditor task={task} onDone={() => setEditing(false)} />
@@ -208,35 +219,65 @@ export function CurrentTask({ task }: { task: Task }): ReactNode {
       <TaskAlerts task={task} alerts={alerts.get(task.id) ?? []} />
       <WaitingPanel task={task} compact />
       <CommentBox task={task} />
-      <div className="flex flex-wrap gap-2">
-        {features.branches && task.repositories.length > 0 ? (
-          <Button size="sm" icon={<Code2 aria-hidden className="size-3.5" />} onClick={() => void api.openTaskInEditor(task.id).then(() => notify(c.tasks.openedEditor))}>
-            {c.tasks.openEditor}
-          </Button>
-        ) : null}
-        <Button size="sm" icon={<NotebookPen aria-hidden className="size-3.5" />} onClick={() => setEditing(true)} aria-expanded={editing}>
-          {c.tasks.noteStopped}
-        </Button>
-        {pr ? (
-          <a href={pr} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-kind-pr/60 px-3 text-sm font-medium text-kind-pr hover:bg-kind-pr/10">
-            <GitPullRequest aria-hidden className="size-3.5" />
-            {c.tasks.viewPr}
-          </a>
-        ) : null}
-        {features.pipelines && task.promotions.hml.status === 'not-started' ? (
-          <Button size="sm" icon={<ArrowUpFromLine aria-hidden className="size-3.5" />} onClick={() => open({ kind: 'promote', taskId: task.id, environment: 'hml' })}>
-            {c.tasks.toHomolog}
-          </Button>
-        ) : null}
-        {task.waitingOn ? null : (
-          <Button size="sm" icon={<Lock aria-hidden className="size-3.5" />} aria-label={t.followUp.dialog.openFor(task.title)} onClick={() => open({ kind: 'waiting-on', taskId: task.id })}>
-            {t.followUp.dialog.open}
-          </Button>
-        )}
-        <ConcludeButton task={task} size="sm" onDone={() => notify(pendingNow > 0 ? t.local.finishedWithPending(pendingNow) : t.local.finished)} />
-        <Button size="sm" variant="ghost" icon={<Compass aria-hidden className="size-3.5" />} aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
-          {t.now.suggestTitle}
-        </Button>
+      {/* O caminho até a produção e só o próximo passo como botão; o resto fica em "Mais". */}
+      <div className="flex flex-wrap items-center gap-2" data-next-step>
+        {routed ? <NextStep task={task} action={action} compact /> : conclude}
+        <Popover open={more} onOpenChange={setMore}>
+          <PopoverTrigger asChild>
+            <Button size="sm" variant="ghost" icon={<Ellipsis aria-hidden className="size-3.5" />} aria-label={t.sala.trail.moreFor(task.title)}>
+              {t.sala.trail.more}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-[min(18rem,calc(100vw-1.5rem))] p-1.5" aria-label={t.sala.trail.moreFor(task.title)}>
+            <ul className="flex flex-col" onClick={(event) => (event.target as HTMLElement).closest('button,a') && setMore(false)}>
+              {features.branches && task.repositories.length > 0 ? (
+                <li>
+                  <button type="button" className={MENU_ITEM} onClick={() => void api.openTaskInEditor(task.id).then(() => notify(c.tasks.openedEditor))}>
+                    <Code2 aria-hidden className="size-4 text-muted-foreground" />
+                    {c.tasks.openEditor}
+                  </button>
+                </li>
+              ) : null}
+              <li>
+                <button type="button" className={MENU_ITEM} onClick={() => setEditing(true)}>
+                  <NotebookPen aria-hidden className="size-4 text-muted-foreground" />
+                  {c.tasks.noteStopped}
+                </button>
+              </li>
+              {pr ? (
+                <li>
+                  <a href={pr} target="_blank" rel="noreferrer" className={MENU_ITEM}>
+                    <GitPullRequest aria-hidden className="size-4 text-muted-foreground" />
+                    {c.tasks.viewPr}
+                  </a>
+                </li>
+              ) : null}
+              {features.pipelines && task.promotions.hml.status === 'not-started' && action.kind !== 'promote' ? (
+                <li>
+                  <button type="button" className={MENU_ITEM} onClick={() => open({ kind: 'promote', taskId: task.id, environment: 'hml' })}>
+                    <ArrowUpFromLine aria-hidden className="size-4 text-muted-foreground" />
+                    {c.tasks.toHomolog}
+                  </button>
+                </li>
+              ) : null}
+              {task.waitingOn ? null : (
+                <li>
+                  <button type="button" className={MENU_ITEM} aria-label={t.followUp.dialog.openFor(task.title)} onClick={() => open({ kind: 'waiting-on', taskId: task.id })}>
+                    <Lock aria-hidden className="size-4 text-muted-foreground" />
+                    {t.followUp.dialog.open}
+                  </button>
+                </li>
+              )}
+              <li>
+                <button type="button" className={MENU_ITEM} aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
+                  <Compass aria-hidden className="size-4 text-muted-foreground" />
+                  {t.now.suggestTitle}
+                </button>
+              </li>
+            </ul>
+            {routed ? <div className="border-t border-border px-1.5 pt-1.5">{conclude}</div> : null}
+          </PopoverContent>
+        </Popover>
       </div>
       {/* Numa tarefa, "Por onde começo?" só mostra uma sugestão; a tarefa atual só muda com "Começar". */}
       {choosing ? (
@@ -276,6 +317,12 @@ function nextDetail(task: Task, now: Date): string {
 const rawPath = (path: readonly CardAncestor[]): string => path.map((each) => `${each.type} ${each.title}`).join(' › ');
 
 /** O recuo de cada nível da árvore: o bastante para ver quem está dentro de quem, sem empurrar o título para fora. */
+/** Uma linha dos menus "Mais": o mesmo jeito do "Mais ações" do alto. */
+/** Passos em que não há nada a apertar: a tarefa espera a pipeline, o PR ou acabou. */
+const PASSIVE_STEPS: ReadonlySet<NextAction['kind']> = new Set(['wait', 'none']);
+
+const MENU_ITEM = 'flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted focus-visible:bg-muted';
+
 const indentOf = (depth: number, toggles = false): { paddingLeft: string } => ({ paddingLeft: `${(toggles ? 0.5 : 1) + depth * (toggles ? 1.25 : 0.875)}rem` });
 
 /** As guias da árvore à esquerda da linha: uma por nível acima dela. */
@@ -367,7 +414,7 @@ function TaskRow({
   collapsed?: Collapsed;
   alerts?: readonly Alert[];
 }): ReactNode {
-  const { api, open, now, snapshot } = useApp();
+  const { api, now, snapshot, features } = useApp();
   const start = useStartTask();
   const n = c.tasks.next;
   const days = daysToDue(task, now);
@@ -377,16 +424,20 @@ function TaskRow({
   const blocked = Math.max(task.card?.openChildren ?? 0, inside);
   // Já numa Subida marcada: não há o que agendar de novo.
   const inRelease = (snapshot.releases ?? []).some((release) => RELEASE_ACTIVE.includes(release.status) && release.taskIds.includes(task.id));
-  const action =
+  // Só o próximo passo como botão. Um card que agrupa outros, ou já numa Subida, abre; a tarefa ainda não começada começa;
+  // uma em andamento que não é a de agora vira a de agora; as outras mostram o próximo passo do caminho até a produção.
+  const step = nextAction(task, routeOptionsOf(features));
+  const current = snapshot.focus?.taskId === task.id;
+  const simple =
     inside > 0 || (task.stage === 'ready' && inRelease)
       ? { label: n.open, run: () => navigate(taskRoute(task)) }
       : task.stage === 'todo'
-      ? { label: n.start, run: () => start(task) }
-      : task.stage === 'doing'
-        ? { label: n.focus, run: () => void api.focusTask(task.id) }
-        : task.stage === 'ready'
-          ? { label: n.schedule, run: () => open({ kind: 'schedule-release', taskIds: [task.id] }) }
-          : { label: n.open, run: () => navigate(taskRoute(task)) };
+        ? { label: n.start, run: () => start(task) }
+        : task.stage === 'doing' && !current
+          ? { label: n.focus, run: () => void api.focusTask(task.id) }
+          : !routeApplies(task, features) || PASSIVE_STEPS.has(step.kind)
+            ? { label: n.open, run: () => navigate(taskRoute(task)) }
+            : null;
   return (
     <li className="relative flex items-center gap-3 py-2.5 pr-4" style={indentOf(depth, collapsed !== undefined)}>
       <TreeGuides depth={depth} toggles={collapsed !== undefined} />
@@ -418,12 +469,19 @@ function TaskRow({
           <CardChangedPill task={task} />
         </span>
         {/* O agente trabalhando agora e o que precisa da pessoa, com o botão que resolve. */}
+        {task.stage !== 'todo' && inside === 0 && routeApplies(task, features) ? <RouteTrail task={task} now={now} className="mt-1" /> : null}
         <AgentWorking task={task} className="mt-1" />
         <TaskAlerts task={task} alerts={alerts} className="mt-1.5" />
       </span>
-      <Button size="sm" variant={inside > 0 ? 'ghost' : undefined} onClick={action.run} aria-label={`${action.label}: ${task.title}`}>
-        {action.label}
-      </Button>
+      {simple ? (
+        <Button size="sm" variant={inside > 0 ? 'ghost' : undefined} onClick={simple.run} aria-label={`${simple.label}: ${task.title}`}>
+          {simple.label}
+        </Button>
+      ) : (
+        <span className="flex shrink-0 flex-wrap justify-end gap-1.5">
+          <NextStep task={task} action={step} compact />
+        </span>
+      )}
     </li>
   );
 }

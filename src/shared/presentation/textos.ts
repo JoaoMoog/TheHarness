@@ -55,6 +55,7 @@ import { databasesTexts } from './textos-databases';
 import { estimateTexts } from './textos-estimate';
 import { dependencyTexts } from './textos-dependencies';
 import { organizeTexts } from './textos-organize';
+import { salaTexts } from './textos-sala';
 import { peopleTexts } from './textos-people';
 import { learningTexts } from './textos-learning';
 import { parallelTexts } from './textos-parallel';
@@ -122,6 +123,8 @@ export const t = {
   /** Os bancos de dados (`textos-databases.ts`). */
   databases: databasesTexts,
   organize: organizeTexts,
+  /** A Sala mais simples: Agora, blocos calmos, o momento do dia, o caminho da tarefa e os pedidos escritos (`textos-sala.ts`). */
+  sala: salaTexts,
   /** A sala de guerra do incidente e o relatório pós-incidente (`textos-producao.ts`). */
   warRoom: warRoomTexts,
   hotfix: hotfixTexts,
@@ -249,6 +252,9 @@ export const t = {
       checkin: 'Começar o check-in',
       capture: (text: string) => `Anotar o pedido: "${text.length > 60 ? `${text.slice(0, 59)}…` : text}"`,
       open: (task: string) => `Abrir ${task}`,
+      focus: (minutes: number | null) => (minutes ? `Ligar o modo foco por ${minutes} min` : 'Ligar o modo foco'),
+      logDay: 'Registrar o dia',
+      daily: 'Ver a daily',
     },
   },
 
