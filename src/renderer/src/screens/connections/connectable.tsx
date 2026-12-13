@@ -3,7 +3,7 @@ import { useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { ConnectableId, Connection } from '@shared/domain/model';
 import { timeAgo } from '@shared/presentation/format/dates';
-import { activeAi, isAiProvider } from '@shared/domain/ai/ai-provider';
+import { isAiProvider } from '@shared/domain/ai/ai-provider';
 import { variableValue } from '@shared/domain/connections/variables';
 import { Button, Field, Select, TextInput, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
@@ -11,7 +11,7 @@ import { t } from '@/textos';
 import { Checkbox } from '@/components/ui/checkbox';
 import { RepositoryPicker } from '@/components/repository-picker';
 import { Progress } from '@/components/ui/progress';
-import { AI_CHOICE, CardHeader, GITHUB_LOGINS, Problem } from './shared';
+import { CardHeader, GITHUB_LOGINS, Problem } from './shared';
 import type { GithubLogin } from './shared';
 import { EntraGuide, TeamsWork } from './teams';
 
@@ -179,10 +179,6 @@ export function ConnectableCard({ connection }: { connection: Connection & { id:
   const [region, setRegion] = useState(() => variableValue(snapshot.variables, 'AWS_REGION') ?? '');
   const profileId = useId();
   const [profile, setProfile] = useState(() => variableValue(snapshot.variables, 'AWS_PROFILE') ?? '');
-  const modelId = useId();
-  const [model, setModel] = useState(() => variableValue(snapshot.variables, 'BEDROCK_MODELO') ?? '');
-  const apiKeyId = useId();
-  const [apiKey, setApiKey] = useState('');
   const githubLoginId = useId();
   const githubHostId = useId();
   const [githubLogin, setGithubLogin] = useState<GithubLogin>(() => {
@@ -196,21 +192,12 @@ export function ConnectableCard({ connection }: { connection: Connection & { id:
   // O calendário e o Teams entram do mesmo jeito: o aplicativo do Entra ID (M365_CLIENT_ID).
   const isCalendar = connection.id === 'calendar' || connection.id === 'teams';
   const isTeams = connection.id === 'teams';
-  const isBedrock = connection.id === 'bedrock';
+  // A conexão "AWS" guarda o id `bedrock` por compatibilidade: ela não é IA (a IA é só o Copilot).
+  const isAws = connection.id === 'bedrock';
   const isAi = isAiProvider(connection.id);
-  // Com as duas IAs conectadas, só uma trabalha: a que o app usa agora.
-  const inUse = activeAi(snapshot);
-  const otherAi = connection.id === 'copilot' ? 'bedrock' : 'copilot';
-  const otherConnected = snapshot.connections.some((candidate) => candidate.id === otherAi && candidate.status === 'connected');
 
-  async function connectBedrock(awsLogin: 'browser' | 'profile'): Promise<void> {
-    // A chave vai cifrada para o app de computador antes de entrar; ela nunca volta para a tela.
-    if (awsLogin === 'profile' && apiKey.trim() && api.setSecret) {
-      await api.setSecret('AWS_BEARER_TOKEN_BEDROCK', apiKey.trim());
-      setApiKey('');
-      notify(t.connections.awsApiKeyKept);
-    }
-    await api.connect('bedrock', { region, profile, model, awsLogin });
+  async function connectAws(awsLogin: 'browser' | 'profile'): Promise<void> {
+    await api.connect('bedrock', { region, profile, awsLogin });
   }
 
   async function run(kind: 'connect' | 'test' | 'disconnect', work: () => Promise<void>): Promise<void> {
@@ -226,7 +213,7 @@ export function ConnectableCard({ connection }: { connection: Connection & { id:
     await run('test', () => api.testConnection(connection.id));
     const after = api.getSnapshot().connections.find((candidate) => candidate.id === connection.id);
     if (after?.status === 'connected')
-      notify(connection.id === 'copilot' ? t.connections.testAiOk : isBedrock ? t.connections.testBedrockOk : t.connections.testOk(name));
+      notify(connection.id === 'copilot' ? t.connections.testAiOk : isAws ? t.connections.testAwsOk : t.connections.testOk(name));
   }
 
   const lines: string[] = [];
@@ -235,8 +222,8 @@ export function ConnectableCard({ connection }: { connection: Connection & { id:
       lines.push(`${t.connections.connectedAs(connection.account)}${connection.method ? ` ${t.connections.method[connection.method]}` : ''}`);
     }
     if (connection.detail) lines.push(connection.detail);
-    if (isAi && otherConnected) lines.push(inUse === connection.id ? t.connections.aiInUse : t.connections.aiNotInUse(t.connections.name[otherAi]));
-    if (isAi && inUse === connection.id && snapshot.aiUsage.used > 0) lines.push(t.connections.usedThisMonth(snapshot.aiUsage.used));
+    if (isAi && snapshot.aiUsage.used > 0) lines.push(t.connections.usedThisMonth(snapshot.aiUsage.used));
+    if (isAws) lines.push(t.connections.awsServes);
     if (isCalendar) lines.push(isTeams ? t.connections.teams.readOnly : t.connections.calendarReadOnly);
     if (connection.checkedAt) lines.push(t.connections.checked(timeAgo(connection.checkedAt, now)));
   }
@@ -258,7 +245,7 @@ export function ConnectableCard({ connection }: { connection: Connection & { id:
         </div>
         {isTeams ? <TeamsWork /> : null}
         {/* Com a IA lá, o próximo passo é deixar que ela trabalhe sozinha. */}
-        {isAi && inUse === connection.id && !snapshot.settings.automatic ? (
+        {isAi && !snapshot.settings.automatic ? (
           <div className="flex flex-col items-start gap-2 rounded-md bg-accent p-3">
             <p className="text-sm text-accent-foreground">{t.connections.automaticOffer}</p>
             <Button
@@ -274,15 +261,6 @@ export function ConnectableCard({ connection }: { connection: Connection & { id:
           <Button size="sm" busy={busy === 'test'} onClick={() => void test()}>
             {busy === 'test' ? t.connections.testing : isAi ? t.connections.testAi : t.connections.test}
           </Button>
-          {isAi && inUse !== connection.id ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => void api.setVariable(AI_CHOICE, connection.id).then(() => notify(t.connections.usingAi(name)))}
-            >
-              {t.connections.useThisAi}
-            </Button>
-          ) : null}
           {isAzure ? (
             <Button size="sm" variant="ghost" onClick={() => void api.connect('azure')}>
               {t.connections.addSystems}
@@ -311,8 +289,8 @@ export function ConnectableCard({ connection }: { connection: Connection & { id:
         onSubmit={(event) => {
           event.preventDefault();
           void run('connect', () =>
-            isBedrock
-              ? connectBedrock('profile')
+            isAws
+              ? connectAws('profile')
               : api.connect(
                   connection.id,
                   isAzure ? { org } : isCalendar ? { clientId } : connection.id === 'copilot' ? { githubLogin, ...(githubLogin === 'ghe' ? { githubHost } : {}) } : undefined,
@@ -358,11 +336,11 @@ export function ConnectableCard({ connection }: { connection: Connection & { id:
             />
           </Field>
         ) : null}
-        {isBedrock ? (
+        {isAws ? (
           <>
             <p className="text-sm text-muted-foreground">{t.connections.awsSignInIntro}</p>
             <div>
-              <Button size="sm" variant="primary" type="button" busy={busy === 'connect'} onClick={() => void run('connect', () => connectBedrock('browser'))}>
+              <Button size="sm" variant="primary" type="button" busy={busy === 'connect'} onClick={() => void run('connect', () => connectAws('browser'))}>
                 {connection.problem ? t.connections.awsSignInAgain : t.connections.awsSignIn}
               </Button>
             </div>
@@ -389,28 +367,6 @@ export function ConnectableCard({ connection }: { connection: Connection & { id:
                     onChange={(event) => setProfile(event.target.value)}
                   />
                 </Field>
-                {api.setSecret ? (
-                  <Field label={t.connections.awsApiKey} hint={t.connections.awsApiKeyHint} htmlFor={apiKeyId}>
-                    <TextInput
-                      id={apiKeyId}
-                      type="password"
-                      value={apiKey}
-                      autoComplete="off"
-                      spellCheck={false}
-                      onChange={(event) => setApiKey(event.target.value)}
-                    />
-                  </Field>
-                ) : null}
-                <Field label={t.connections.bedrockModel} hint={t.connections.bedrockModelHint} htmlFor={modelId}>
-                  <TextInput
-                    id={modelId}
-                    value={model}
-                    placeholder="anthropic.claude-opus-5-5"
-                    autoComplete="off"
-                    spellCheck={false}
-                    onChange={(event) => setModel(event.target.value)}
-                  />
-                </Field>
                 <div>
                   <Button size="sm" type="submit" busy={busy === 'connect'}>
                     {t.connections.awsUseProfile}
@@ -434,7 +390,7 @@ export function ConnectableCard({ connection }: { connection: Connection & { id:
             />
           </Field>
         ) : null}
-        {isBedrock ? null : (
+        {isAws ? null : (
           <div>
             <Button size="sm" variant="primary" type="submit" busy={busy === 'connect'}>
               {connection.problem ? t.connections.connectAgain : t.connections.connect}

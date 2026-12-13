@@ -169,7 +169,7 @@ export const helpTexts = {
     },
     connections: {
       title: 'Conexões',
-      what: 'Onde o Maestro se liga ao Azure DevOps, à IA (GitHub Copilot ou AWS Bedrock), às pastas e ao calendário.',
+      what: 'Onde o Maestro se liga ao Azure DevOps, à IA (o seu GitHub Copilot), à AWS, às pastas e ao calendário.',
       todo: 'Cada conexão diz o que ela liga no app. Sem nenhuma, o Maestro guarda tudo neste computador.',
     },
     databases: {
@@ -322,7 +322,7 @@ export const helpTexts = {
     names: { azure: 'o Azure DevOps', ai: 'uma IA' } as Record<'azure' | 'ai', string>,
     why: {
       azure: 'Azure DevOps: traz seus cards, repositórios, pipelines e Subidas para a Sala.',
-      ai: 'IA (GitHub Copilot ou AWS Bedrock): deixa os agentes organizarem pedidos, revisarem e corrigirem para você aprovar.',
+      ai: 'IA (o seu GitHub Copilot): deixa os agentes organizarem pedidos, revisarem e corrigirem para você aprovar.',
     } as Record<'azure' | 'ai', string>,
   },
 

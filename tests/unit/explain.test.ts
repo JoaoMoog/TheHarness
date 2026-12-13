@@ -130,7 +130,7 @@ describe('"explica pra mim": num clique', () => {
   });
 
   it('sem a IA, recusa; com a IA fora do ar, diz em palavras simples', async () => {
-    const none = host({ ...fakes(), ai: undefined, bedrock: undefined }, buildSampleSnapshot(NOW));
+    const none = host({ ...fakes(), ai: undefined }, buildSampleSnapshot(NOW));
     await expect(none.actions.explain(COMMIT)).rejects.toThrow();
     const offline = createFakeServices({ delayMs: 0, projects: () => [], fail: { ai: 'offline' } });
     const app = host(offline, buildSampleSnapshot(NOW));

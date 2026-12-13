@@ -3,7 +3,6 @@ import type { TeamsMessage } from '../../domain/tasks/teams';
 import { SAMPLE_GROUP_CHATS } from './teams';
 import type { AiModelInfo, AzureProject, LocalAiState, QuestionKind } from '../../domain/model';
 import type {
-  AiService,
   AzureRepository,
   CardComment,
   CardNow,
@@ -31,7 +30,7 @@ import type { RepoFacts } from '../../domain/brain/study';
 import { SAMPLE_DATADOG_ERRORS, SAMPLE_DATADOG_ERRORS_BEFORE, pretendDependencies, pretendUpdate, sampleDatadogMonitors, sampleFinishedCards } from './production';
 import type { AgentPoolState, ConnectionWatchReading } from '../../domain/connections/watch';
 import type { AppUpdateState } from '../../domain/app/update';
-import type { UpdaterService } from '../../application/ports';
+import type { AwsAccountService, UpdaterService } from '../../application/ports';
 import { pretendAnalysis, pretendDatabaseService } from './databases';
 import { pretendCloudCheck } from './cloudformation';
 import { t } from '../../presentation/textos';
@@ -244,13 +243,6 @@ export const SAMPLE_COPILOT_MODELS: AiModelInfo[] = [
   { id: 'fusion', tier: 'standard', name: 'Copilot Fusion Standard', router: true, strength: 'balanced' },
   { id: 'fusion', tier: 'high', name: 'Copilot Fusion High', router: true, strength: 'strong' },
   { id: 'fusion', tier: 'max', name: 'Copilot Fusion Max', router: true, strength: 'strong' },
-];
-
-/** A lista do Bedrock de mentira: os Claude da região, com o preço da tabela do app. */
-export const SAMPLE_BEDROCK_MODELS: AiModelInfo[] = [
-  { id: 'anthropic.claude-haiku-5-5', name: 'Claude Haiku 5.5', strength: 'light', dollars: { input: 0.1, output: 0.5 }, efforts: ['low', 'medium', 'high'], defaultEffort: 'high' },
-  { id: 'anthropic.claude-sonnet-5', name: 'Claude Sonnet 5', strength: 'balanced', dollars: { input: 2, output: 10 }, efforts: ['low', 'medium', 'high'], defaultEffort: 'high' },
-  { id: 'anthropic.claude-opus-5-5', name: 'Claude Opus 5.5', strength: 'strong', dollars: { input: 4, output: 20 }, efforts: ['low', 'medium', 'high'], defaultEffort: 'high' },
 ];
 
 /** A página do Portal de pagamentos na wiki de mentira. */
@@ -1666,7 +1658,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
     },
     databases: pretendDatabaseService(delay),
   };
-  return { ...made, bedrock: pretendBedrock(made.ai!, delay, options.fail?.bedrock, options.awsWay), ...(options.newerVersion !== undefined ? { updater: pretendUpdater(options.newerVersion, delay) } : {}) };
+  return { ...made, aws: pretendAws(delay, options.fail?.bedrock, options.awsWay), ...(options.newerVersion !== undefined ? { updater: pretendUpdater(options.newerVersion, delay) } : {}) };
 }
 
 /**
@@ -1708,32 +1700,13 @@ function pretendUpdater(newer: string, delay: number): UpdaterService {
 }
 
 /**
- * O Claude no Bedrock, de mentira: faz o mesmo que o Copilot de mentira, sem
- * download nem navegador; a entrada na AWS é só conferida.
+ * A entrada na AWS de mentira (a conexão "AWS"): o login no navegador ou o
+ * perfil, e a conta de exemplo. Não é IA.
  */
-function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['kind'], awsWay?: () => string | undefined): AiService {
+function pretendAws(delay: number, fail?: ConnectError['kind'], awsWay?: () => string | undefined): AwsAccountService {
   const failing = (): void => {
     if (fail) throw new ConnectError(fail, 'pretend failure');
   };
-  // As do Copilot de mentira como são agora: o Bedrock é outro serviço, mesmo que faça o mesmo.
-  const organize = copilot.organize.bind(copilot);
-  const interpret = copilot.interpretAnswer!.bind(copilot);
-  const explain = copilot.explainFailure!.bind(copilot);
-  const describe = copilot.describePullRequest!.bind(copilot);
-  const explainChange = copilot.explainChange!.bind(copilot);
-  const briefing = copilot.writeBriefing!.bind(copilot);
-  const cardChange = copilot.explainCardChange!.bind(copilot);
-  const notes = copilot.writeReleaseNotes!.bind(copilot);
-  const assist = copilot.assist!.bind(copilot);
-  const prevalidate = copilot.prevalidate.bind(copilot);
-  const reproduce = copilot.reproduce!.bind(copilot);
-  const fix = copilot.fix!.bind(copilot);
-  const testPlan = copilot.writeTestPlan!.bind(copilot);
-  const analyzeData = copilot.analyzeData!.bind(copilot);
-  const cloudCheck = copilot.checkCloudFormation!.bind(copilot);
-  const acceptance = copilot.writeAcceptanceTests!.bind(copilot);
-  const reviewChanges = copilot.reviewChanges!.bind(copilot);
-  const study = copilot.studyRepository!.bind(copilot);
   return {
     async signIn({ step, signal }) {
       step({ kind: 'starting' });
@@ -1744,93 +1717,16 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
         failing();
         step({ kind: 'starting' });
         await abortable(delay, signal);
-        return { account: '123456789012 (maestro)', method: 'aws-console', detail: 'Claude Opus 5.5 · us-east-1', awsProfile: 'maestro' };
+        return { account: '123456789012 (maestro)', method: 'aws-console', detail: 'us-east-1', awsProfile: 'maestro' };
       }
       await abortable(delay * 1.5, signal);
       failing();
-      return { account: 'empresa-dev (us-east-1)', method: 'aws-profile', detail: 'Claude Opus 5.5 · us-east-1' };
+      return { account: '123456789012 (empresa-dev)', method: 'aws-profile', detail: 'us-east-1' };
     },
     async test() {
       await abortable(delay);
       failing();
-      return { model: 'anthropic.claude-opus-5-5', credits: 0.1 };
-    },
-    async listModels() {
-      await abortable(delay);
-      failing();
-      return SAMPLE_BEDROCK_MODELS;
-    },
-    async organize(input, signal) {
-      failing();
-      return organize(input, signal);
-    },
-    async interpretAnswer(input, signal) {
-      failing();
-      return interpret(input, signal);
-    },
-    async explainFailure(input, signal) {
-      failing();
-      return explain(input, signal);
-    },
-    async describePullRequest(input, signal) {
-      failing();
-      return describe(input, signal);
-    },
-    async explainChange(input, signal) {
-      failing();
-      return explainChange(input, signal);
-    },
-    async writeBriefing(input, signal) {
-      failing();
-      return briefing(input, signal);
-    },
-    async explainCardChange(input, signal) {
-      failing();
-      return cardChange(input, signal);
-    },
-    async writeReleaseNotes(input, signal) {
-      failing();
-      return notes(input, signal);
-    },
-    async assist(input, signal) {
-      failing();
-      return assist(input, signal);
-    },
-    async prevalidate(input, progress, signal) {
-      failing();
-      return prevalidate(input, progress, signal);
-    },
-    async reproduce(input, progress, signal) {
-      failing();
-      return reproduce(input, progress, signal);
-    },
-    async fix(input, progress, signal) {
-      failing();
-      return fix(input, progress, signal);
-    },
-    async writeTestPlan(input, progress, signal) {
-      failing();
-      return testPlan(input, progress, signal);
-    },
-    async analyzeData(input, progress, signal) {
-      failing();
-      return analyzeData(input, progress, signal);
-    },
-    async checkCloudFormation(input, progress, signal) {
-      failing();
-      return cloudCheck(input, progress, signal);
-    },
-    async writeAcceptanceTests(input, progress, signal) {
-      failing();
-      return acceptance(input, progress, signal);
-    },
-    async studyRepository(input, progress, signal) {
-      failing();
-      return study(input, progress, signal);
-    },
-    async reviewChanges(input, progress, signal) {
-      failing();
-      return reviewChanges(input, progress, signal);
+      return { account: '123456789012 (empresa-dev)', method: 'aws-profile', detail: 'us-east-1' };
     },
     async signOut() {},
   };

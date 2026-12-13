@@ -12,7 +12,7 @@ import type { AwsCredentials, CloudWatchSettings } from './cloudwatch';
  * vazia "em revisão" (REVIEW_IN_PROGRESS, sem nenhum recurso), que também é
  * apagada, e só se ainda estiver vazia em revisão.
  *
- * Pedidos assinados (SigV4) pela mesma entrada na AWS do Bedrock e do
+ * Pedidos assinados (SigV4) pela mesma entrada na AWS do Polly e do
  * CloudWatch, no protocolo de formulário com resposta em XML.
  */
 

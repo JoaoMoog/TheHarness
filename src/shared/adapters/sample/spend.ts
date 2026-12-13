@@ -1,5 +1,5 @@
 import type { Snapshot } from '../../domain/snapshot';
-import type { AiProviderId } from '../../domain/connections/model';
+import type { SpendProviderId } from '../../domain/connections/model';
 import type { SpendArea } from '../../domain/costs/spend-log';
 import { withSpendLog } from '../../domain/costs/spend-log';
 import type { AiSpendKind } from '../../domain/tasks/cost';
@@ -51,7 +51,7 @@ export function withSampleSpend(snapshot: Snapshot, now: Date): Snapshot {
     for (let job = 0; job < jobs; job += 1) {
       const outside = random() < 0.3 || taskIds.length === 0;
       const [area, base] = (outside ? OUTSIDE : TASK_WORK)[Math.floor(random() * (outside ? OUTSIDE.length : TASK_WORK.length))]!;
-      const provider: AiProviderId = random() < 0.68 ? 'copilot' : 'bedrock';
+      const provider: SpendProviderId = 'copilot';
       const credits = Math.round(base * 3.4 * growth * (0.6 + random() * 0.9) * 10) / 10;
       const at = new Date(date.getTime() + job * 47 * 60_000).toISOString();
       const taskId = taskIds[Math.floor(random() * taskIds.length)]!;

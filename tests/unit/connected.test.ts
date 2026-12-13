@@ -267,40 +267,43 @@ describe('"Conectar"', () => {
     expect(copilot()?.status).toBe('connected');
   });
 
-  it('conecta o Bedrock com a região, o perfil e o modelo digitados, e diz o que a AWS recusou', async () => {
+  it('conecta a AWS (que não é IA) com a região e o perfil digitados, e diz o que a AWS recusou', async () => {
     const app = host(fakes());
-    const bedrock = () => app.get().connections.find((connection) => connection.id === 'bedrock');
-    await app.actions.connect('bedrock', { region: 'SA-EAST-1', profile: 'empresa-dev', model: 'anthropic.claude-sonnet-5' });
-    expect(bedrock()).toMatchObject({ status: 'connected', method: 'aws-profile', detail: 'Claude Opus 5.5 · us-east-1' });
+    const aws = () => app.get().connections.find((connection) => connection.id === 'bedrock');
+    await app.actions.connect('bedrock', { region: 'SA-EAST-1', profile: 'empresa-dev' });
+    expect(aws()).toMatchObject({ status: 'connected', method: 'aws-profile', detail: 'us-east-1' });
     expect(variableValue(app.get().variables, 'AWS_REGION')).toBe('sa-east-1');
     expect(variableValue(app.get().variables, 'AWS_PROFILE')).toBe('empresa-dev');
-    expect(variableValue(app.get().variables, 'BEDROCK_MODELO')).toBe('anthropic.claude-sonnet-5');
     // Um campo apagado volta ao padrão.
     await app.actions.connect('bedrock', { profile: '' });
     expect(variableValue(app.get().variables, 'AWS_PROFILE')).toBeUndefined();
+    // Testar a AWS não gasta crédito de IA nenhum: só pergunta quem é a conta.
+    const before = app.get().aiUsage.used;
+    await app.actions.testConnection('bedrock');
+    expect(aws()).toMatchObject({ status: 'connected' });
+    expect(app.get().aiUsage.used).toBe(before);
 
     const refused = host(fakes({ fail: { bedrock: 'aws-credentials' } }));
     await refused.actions.connect('bedrock');
     expect(refused.get().connections.find((connection) => connection.id === 'bedrock')).toMatchObject({ status: 'attention', problem: { kind: 'aws-credentials' } });
   });
 
-  it('com só o Bedrock conectado, é ele quem lê o código', async () => {
+  it('com só a AWS conectada, a IA não trabalha: ela é sempre o Copilot', async () => {
     const services = fakes();
     const copilot = vi.spyOn(services.ai!, 'prevalidate');
-    const bedrock = vi.spyOn(services.bedrock!, 'prevalidate');
     const start = buildSampleSnapshot(NOW);
-    const onlyBedrock = {
+    const onlyAws = {
       ...start,
       connections: start.connections.map((connection) =>
         connection.id === 'copilot' ? { ...connection, status: 'disconnected' as const } : connection.id === 'bedrock' ? { ...connection, status: 'connected' as const } : connection,
       ),
     };
-    const app = host(services, { ...onlyBedrock, features: featuresOf(onlyBedrock.connections) });
-    await app.actions.prevalidateTask('t-4533');
-    await until(() => app.get().tasks.find((task) => task.id === 't-4533')?.prevalidation?.status === 'done');
-    expect(bedrock).toHaveBeenCalledTimes(1);
+    const features = featuresOf(onlyAws.connections);
+    expect(features.ai).toBe(false);
+    expect(features.prevalidate).toBe(false);
+    const app = host(services, { ...onlyAws, features });
+    await app.actions.prevalidateTask('t-4533').catch(() => undefined);
     expect(copilot).not.toHaveBeenCalled();
-    expect(bedrock.mock.calls[0]?.[0].model).toBe('anthropic.claude-opus-5-5');
   });
 
   it('conecta o calendário do Microsoft 365 com o app da TI, lê as reuniões e as esquece ao desconectar', async () => {

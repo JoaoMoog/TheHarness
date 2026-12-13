@@ -21,7 +21,6 @@ export const questionTexts = {
     requests: 'Pedidos e voz',
   } satisfies Record<QuestionGroupId, string>,
   ask: {
-    IA_PROVEDOR: 'Com o Copilot e o Bedrock conectados, qual IA o Maestro usa?',
     RESUMO_IA: 'A IA resume as novidades e diz por onde começar?',
     BUILD_CORRECAO_IA: 'Quando o build da sua tarefa quebra, a IA corrige?',
     REVISAO_IA: 'A IA revisa o pull request antes de uma subida?',
@@ -41,11 +40,10 @@ export const questionTexts = {
     REVISAO_RISCO_ALTO_DESDE: 'A partir de que nota de risco pedir duas pessoas?',
   } as Record<string, string>,
   why: {
-    IA_PROVEDOR: 'Só importa quando as duas estão conectadas.',
     RESUMO_IA: 'Vão para a IA só títulos e textos de cards, nunca código.',
     BUILD_CORRECAO_IA: 'Quando a pipeline quebra por erro no código ou num teste.',
     REVISAO_IA: 'Ela lê o que o pull request muda e comenta no Azure DevOps.',
-    IA_ORCAMENTO_MES: 'Copilot e Bedrock juntos. Perto de acabar, ou no ritmo de passar, o sino avisa. 0 é sem orçamento. O painel fica em Inteligência › Custos.',
+    IA_ORCAMENTO_MES: 'O que o seu Copilot gasta. Perto de acabar, ou no ritmo de passar, o sino avisa. 0 é sem orçamento. O painel fica em Inteligência › Custos.',
     COPILOT_LIMITE_DIA: 'Vale só para o que o Automático faz sozinho. O que você pede com um clique não conta.',
     COPILOT_LIMITE_CREDITOS: 'O motor do Copilot não aceita menos de 30 créditos.',
     SAUDE_JANELA_MINUTOS: 'O Maestro olha os alarmes e os logs de produção na AWS. 0 desliga.',
@@ -61,7 +59,6 @@ export const questionTexts = {
     REVISAO_RISCO_ALTO_DESDE: 'Daí para cima, o PR pede duas pessoas obrigatórias.',
   } as Record<string, string>,
   answer: {
-    IA_PROVEDOR: { auto: 'A que estiver conectada (o Copilot primeiro)', copilot: 'Sempre o GitHub Copilot', bedrock: 'Sempre o Claude no AWS Bedrock' },
     RESUMO_IA: { ligado: 'Sim, resume', desligado: 'Não, mostra a lista na ordem' },
     BUILD_CORRECAO_IA: { fazer: 'Sim, sozinha: corrige, abre o PR e você só aprova', propor: 'Só quando eu clicar em "Corrigir com a IA"', desligada: 'Não' },
     REVISAO_IA: { bloquear: 'Sim, e segura o PR se achar um problema sério', avisar: 'Sim, mas só comenta', desligada: 'Não revisa' },

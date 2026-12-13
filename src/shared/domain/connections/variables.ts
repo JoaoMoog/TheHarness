@@ -42,17 +42,15 @@ export const VARIABLES: readonly VariableDef[] = [
   // Como rodar os testes de um repositório, quando o app não descobre sozinho (a revisão e o agente de dependências usam).
   { name: 'TESTES_COMANDO', group: 'repos', kind: 'text', secret: false, example: 'npm test' },
   { name: 'SEGREDOS_NO_CODIGO', group: 'repos', kind: 'choice', secret: false, fallback: 'bloquear', options: ['bloquear', 'avisar', 'desligado'] },
-  // Qual IA o app usa quando as duas estão conectadas; "auto" fica com a que estiver conectada, o Copilot primeiro.
-  { name: 'IA_PROVEDOR', group: 'ai', kind: 'choice', secret: false, fallback: 'auto', options: ['auto', 'copilot', 'bedrock'] },
   // A revisão da IA do pull request de uma subida: "bloquear" segura um problema sério, "avisar" só comenta.
   { name: 'REVISAO_IA', group: 'ai', kind: 'choice', secret: false, fallback: 'bloquear', options: ['bloquear', 'avisar', 'desligada'] },
   // Quando a pipeline de uma tarefa quebra por código ou teste: "fazer" corrige e abre o PR sozinho, "propor" só mostra o botão.
   { name: 'BUILD_CORRECAO_IA', group: 'ai', kind: 'choice', secret: false, fallback: 'fazer', options: ['fazer', 'propor', 'desligada'] },
   // As novidades da Sala: "ligado" deixa a IA resumir e pôr em ordem; desligado, a lista vem na ordem do app.
   { name: 'RESUMO_IA', group: 'ai', kind: 'choice', secret: false, fallback: 'ligado', options: ['ligado', 'desligado'] },
-  // O modelo dos agentes que só leem e classificam (as mensagens do Teams): "basico" usa o mais barato da IA em uso.
-  // Quanto a IA (Copilot e Bedrock juntos) pode gastar por mês, em dólares: passar perto ou acima vira aviso. 0: sem orçamento.
+  // Quanto a IA (o Copilot) pode gastar por mês, em dólares: passar perto ou acima vira aviso. 0: sem orçamento.
   { name: 'IA_ORCAMENTO_MES', group: 'ai', kind: 'number', secret: false, fallback: '0', min: 0, max: 1_000_000 },
+  // O modelo dos agentes que só leem e classificam (as mensagens do Teams): "basico" usa o mais barato do Copilot.
   { name: 'MODELO_BASICO', group: 'ai', kind: 'text', secret: false, fallback: 'basico' },
   { name: 'COPILOT_GITHUB_TOKEN', group: 'copilot', kind: 'secret', secret: true },
   { name: 'COPILOT_MOTOR', group: 'copilot', kind: 'file', secret: false, example: 'C:\\copilot\\copilot-runtime.exe' },
@@ -63,16 +61,14 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'COPILOT_LIMITE_DIA', group: 'copilot', kind: 'number', secret: false, fallback: '100', min: 30 },
   { name: 'GITHUB_ENTRADA', group: 'copilot', kind: 'choice', secret: false, fallback: 'github', options: ['github', 'ghe', 'entra'] },
   { name: 'GITHUB_HOST', group: 'copilot', kind: 'url', secret: false, example: 'https://empresa.ghe.com' },
-  // O Claude no AWS Bedrock (bedrock-mantle). Sem chave nem perfil, vale o que a AWS já tem neste computador (o AWS CLI, as variáveis do sistema).
-  // "navegador": o login do console pelo navegador, feito pelo app (como o aws login); "perfil": chave, chaves de acesso ou perfil, como antes.
+  // A entrada na AWS (não é IA: a voz do Polly, a saúde de produção, os custos, o CloudFormation). Sem chaves nem perfil, vale o que a AWS já tem neste computador.
+  // "navegador": o login do console pelo navegador, feito pelo app (como o aws login); "perfil": chaves de acesso ou perfil, como antes.
   { name: 'AWS_ENTRADA', group: 'aws', kind: 'choice', secret: false, fallback: 'perfil', options: ['navegador', 'perfil'] },
   { name: 'AWS_REGION', group: 'aws', kind: 'region', secret: false, fallback: 'us-east-1', example: 'sa-east-1' },
   { name: 'AWS_PROFILE', group: 'aws', kind: 'text', secret: false, example: 'empresa-dev' },
-  { name: 'AWS_BEARER_TOKEN_BEDROCK', group: 'aws', kind: 'secret', secret: true },
   { name: 'AWS_ACCESS_KEY_ID', group: 'aws', kind: 'secret', secret: true },
   { name: 'AWS_SECRET_ACCESS_KEY', group: 'aws', kind: 'secret', secret: true },
   { name: 'AWS_SESSION_TOKEN', group: 'aws', kind: 'secret', secret: true },
-  { name: 'BEDROCK_MODELO', group: 'aws', kind: 'text', secret: false, fallback: 'anthropic.claude-opus-5-5' },
   // A voz do Amazon Polly que lê as perguntas do check-in, com a mesma entrada na AWS; a região, se for outra.
   { name: 'POLLY_VOZ', group: 'aws', kind: 'text', secret: false, fallback: 'Camila' },
   { name: 'POLLY_REGIAO', group: 'aws', kind: 'region', secret: false, example: 'us-east-1' },

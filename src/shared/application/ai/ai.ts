@@ -4,8 +4,7 @@ import type { AiService, Services } from '../ports';
 
 /**
  * A IA a que um pedido vai agora (`domain/ai/ai-provider`), com o serviço que a
- * faz: o GitHub Copilot em `services.ai`, o Claude no Bedrock em
- * `services.bedrock`. Sem o serviço dela, não há IA.
+ * faz: o GitHub Copilot do usuário, em `services.ai`. Sem ele, não há IA.
  */
 export function aiOf(
   services: Services,
@@ -16,5 +15,4 @@ export function aiOf(
   return service ? { id, service } : null;
 }
 
-export const serviceOf = (services: Services, id: AiProviderId): AiService | undefined =>
-  id === 'bedrock' ? services.bedrock : services.ai;
+export const serviceOf = (services: Services, _id: AiProviderId): AiService | undefined => services.ai;

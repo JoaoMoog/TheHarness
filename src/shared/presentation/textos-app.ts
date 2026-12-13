@@ -152,8 +152,8 @@ export const appTexts = {
       soonTitle: (at: string) => `Login da AWS vence ${at}`,
       okTitle: (at: string) => `Login da AWS vale até ${at}`,
       downTitle: 'Login da AWS venceu',
-      body: 'O login pelo navegador vale no máximo 12 horas (pode ser menos, pela regra da sua conta). Depois, o Bedrock, o Polly e a saúde de produção param até você entrar de novo.',
-      downBody: 'Entre de novo em Conexões › AWS Bedrock para a IA e a saúde de produção voltarem.',
+      body: 'O login pelo navegador vale no máximo 12 horas (pode ser menos, pela regra da sua conta). Depois, a voz do Polly, a saúde de produção e os custos da AWS param até você entrar de novo.',
+      downBody: 'Entre de novo em Conexões › AWS para a voz e a saúde de produção voltarem.',
     },
     token: {
       soonTitle: (name: string, day: string, days: number) => `${name} vence ${day}${days > 1 ? ` (em ${days} dias)` : ''}`,
@@ -170,7 +170,7 @@ export const appTexts = {
       title: (left: number) => `Cota do Copilot: restam ${left}%`,
       body: (reset: string) => (reset ? `As requisições premium do mês renovam em ${reset}. Abaixo de 20%, prefira os modelos básicos nos agentes.` : 'As requisições premium do mês estão perto do fim.'),
       downTitle: 'Cota do Copilot acabou',
-      downBody: (reset: string) => `Os agentes que usam modelos premium param${reset ? ` até ${reset}` : ''}. Troque para um modelo básico na tela Agentes, ou use o Bedrock.`,
+      downBody: (reset: string) => `Os agentes que usam modelos premium param${reset ? ` até ${reset}` : ''}. Troque para um modelo básico na tela Agentes.`,
     },
     pool: {
       offlineTitle: (pool: string) => `Pool "${pool}": nenhum agente ligado`,

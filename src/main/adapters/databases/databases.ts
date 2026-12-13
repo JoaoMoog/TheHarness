@@ -21,7 +21,7 @@ export interface DatabaseServiceOptions {
   secret(name: string): string | undefined;
   /** Guarda (ou apaga, com null) um segredo no cofre. */
   keepSecret(name: string, value: string | null): Promise<void>;
-  /** As credenciais da AWS do app (as do Bedrock), para o login pelo IAM. */
+  /** As credenciais da AWS do app (as do Polly e do CloudWatch), para o login pelo IAM. */
   awsCredentials?(): Promise<AwsCredentials>;
   /** A região da AWS quando o endereço não diz. */
   awsRegion?(): string | undefined;

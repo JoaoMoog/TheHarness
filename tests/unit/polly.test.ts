@@ -25,12 +25,11 @@ const pcm = (...values: number[]): Uint8Array => {
 };
 
 describe('a voz do Amazon Polly', () => {
-  it('só se oferece quando há como assinar: chaves, perfil, ou a AWS conectada sem ser só pela chave do Bedrock', () => {
+  it('só se oferece quando há como assinar: chaves, perfil, ou a AWS conectada', () => {
     expect(canSign(KEYS, false)).toBe(true);
     expect(canSign({ region: 'us-east-1', voice: 'Camila', profile: 'empresa-dev' }, false)).toBe(true);
     expect(canSign({ region: 'us-east-1', voice: 'Camila' }, true)).toBe(true);
     expect(canSign({ region: 'us-east-1', voice: 'Camila' }, false)).toBe(false);
-    expect(canSign({ region: 'us-east-1', voice: 'Camila', bedrockKeyOnly: true }, true)).toBe(false);
   });
 
   it('assina o pedido com o IAM, para a região certa, sem pôr o host à mão', async () => {

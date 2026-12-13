@@ -1,4 +1,4 @@
-import type { AiProviderId } from '../domain/connections/model';
+import type { SpendProviderId } from '../domain/connections/model';
 import type { Budget, BudgetState, CostPeriod } from '../domain/costs/dashboard';
 import type { SpendArea } from '../domain/costs/spend-log';
 
@@ -96,7 +96,7 @@ export const costsTexts = {
   },
   table: { show: 'Ver em tabela', hide: 'Ver o gráfico', when: 'Quando', total: 'Total' },
 
-  providers: { copilot: 'GitHub Copilot', bedrock: 'AWS Bedrock' } satisfies Record<AiProviderId, string>,
+  providers: { copilot: 'GitHub Copilot', bedrock: 'AWS Bedrock (até a 0.33)' } satisfies Record<SpendProviderId, string>,
 
   breakdown: {
     byArea: 'Por trabalho da IA',
@@ -175,7 +175,7 @@ export const costsTexts = {
   how: {
     title: 'De onde vêm os números',
     copilot: 'GitHub Copilot: os créditos que o próprio Copilot informa em cada resposta (1 crédito = US$ 0,01). No plano Free nada é cobrado, então o valor é o que custaria.',
-    bedrock: 'AWS Bedrock: os tokens que a AWS informa em cada resposta, vezes o preço de tabela do modelo. A fatura pode sair menor, com desconto ou plano de economia.',
+    bedrock: 'Até a versão 0.33 a IA também podia ser o Claude no AWS Bedrock; esses gastos antigos aparecem à parte. Hoje toda a IA passa pelo seu GitHub Copilot, e a AWS só cuida da voz, da saúde de produção e dos custos.',
     forecast: 'Previsão: o gasto do mês até hoje dividido pelos dias que passaram, vezes os dias do mês. É o ritmo, não uma promessa.',
     aws: 'AWS: o valor que o Cost Explorer informa por dia (UnblendedCost), por valor da tag de custo. Não é dividido por tarefa: não há base para isso sem estimar no chute.',
     licenses: 'Licenças fixas (assinatura do Copilot por pessoa, por exemplo) também não entram: são o mesmo valor todo mês.',

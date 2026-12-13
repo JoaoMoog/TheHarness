@@ -3,59 +3,12 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { readGuard } from './read-guard';
 
 /**
- * As três ferramentas de leitura que a IA do Bedrock usa para pré-validar uma
- * tarefa, as mesmas que o Copilot tem: ver um arquivo (ou listar uma pasta),
- * buscar um texto nos arquivos e listar arquivos pelo nome. Nenhuma grava ou
- * roda nada, e todo caminho passa pelo mesmo guarda do Copilot
- * (`read-guard`): só dentro dos repositórios da tarefa, julgado por onde ele
- * de fato leva.
+ * As ferramentas do próprio app para a IA mexer no código: as de leitura (ver
+ * um arquivo ou listar uma pasta, buscar um texto, listar arquivos pelo nome)
+ * e as duas de escrita que o Copilot recebe ao corrigir. Todo caminho passa
+ * pelo mesmo guarda (`read-guard`): só dentro dos repositórios da tarefa,
+ * julgado por onde ele de fato leva.
  */
-
-/** As ferramentas, do jeito que a API de mensagens as recebe. */
-export const CODE_TOOLS = [
-  {
-    name: 'view',
-    description:
-      'Mostra um arquivo com o número de cada linha, ou lista o que há numa pasta. Caminhos relativos começam na primeira pasta de repositório.',
-    input_schema: {
-      type: 'object',
-      properties: {
-        path: { type: 'string', description: 'O arquivo ou a pasta.' },
-        start_line: { type: 'integer', description: 'A primeira linha a mostrar (começa em 1).' },
-        end_line: { type: 'integer', description: 'A última linha a mostrar.' },
-      },
-      required: ['path'],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: 'grep',
-    description: 'Procura um padrão (expressão regular, sem diferenciar maiúsculas) nos arquivos de uma pasta e mostra arquivo:linha: texto.',
-    input_schema: {
-      type: 'object',
-      properties: {
-        pattern: { type: 'string' },
-        path: { type: 'string', description: 'Onde procurar; sem isto, em todos os repositórios.' },
-        glob: { type: 'string', description: 'Só arquivos com este nome, como *.cs ou src/**/*.ts.' },
-      },
-      required: ['pattern'],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: 'glob',
-    description: 'Lista arquivos pelo nome, como **/*Pedido*.cs.',
-    input_schema: {
-      type: 'object',
-      properties: {
-        pattern: { type: 'string' },
-        path: { type: 'string', description: 'Onde procurar; sem isto, em todos os repositórios.' },
-      },
-      required: ['pattern'],
-      additionalProperties: false,
-    },
-  },
-] as const;
 
 /**
  * As duas ferramentas que mudam arquivos, só para o agente que corrige: elas

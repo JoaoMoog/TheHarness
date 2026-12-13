@@ -31,7 +31,7 @@ export interface Features {
   promote: boolean;
   /** A Subida para produção: o de acordo com evidência, a branch de release com só os commits das tarefas, agendada ou agora. */
   release: boolean;
-  /** Uma IA está conectada: o GitHub Copilot ou o Claude no AWS Bedrock. */
+  /** A IA está conectada: o GitHub Copilot do usuário (a única IA do app). */
   ai: boolean;
   /** "Pré-validar com IA": a IA lê os repositórios da tarefa e diz o que achou. */
   prevalidate: boolean;
@@ -53,7 +53,7 @@ export interface Features {
 
 export type FeatureId = keyof Features;
 
-/** Uma conexão, ou `ai`: qualquer uma das IAs (o GitHub Copilot ou o AWS Bedrock). */
+/** Uma conexão, ou `ai`: a IA (o GitHub Copilot). A conexão "AWS" (id `bedrock`) não é IA. */
 type Need = Exclude<ConnectionId, 'copilot' | 'bedrock'> | 'ai';
 
 /** O que cada recurso precisa ter conectado. */
@@ -130,7 +130,7 @@ export function featuresOf(
 ): Features {
   const connected = (need: Need): boolean =>
     need === 'ai'
-      ? connections.some((connection) => (connection.id === 'copilot' || connection.id === 'bedrock') && connection.status === 'connected')
+      ? connections.some((connection) => connection.id === 'copilot' && connection.status === 'connected')
       : connections.some((connection) => connection.id === need && connection.status === 'connected');
   return Object.fromEntries(
     FEATURE_IDS.map((id) => [id, implemented[id] && NEEDS[id].every(connected)]),

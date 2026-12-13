@@ -20,7 +20,7 @@ import type { Runner } from './azure-devops/az';
 import { createAzureService } from './azure-devops/azure';
 import type { AzureLogin } from './azure-devops/azure';
 import { createEntraLogin } from './azure-devops/entra';
-import { createBedrockService } from './ai/bedrock';
+import { createAwsAccount } from './aws/aws-account';
 import { createCloudWatchService } from './aws/cloudwatch';
 import { createDependencyService } from './deps/dependencies';
 import { createAwsConsoleLogin } from './aws/console-login';
@@ -183,30 +183,28 @@ export function createServices(secrets: Secrets | null): Services {
     return connect.fetch(url, init);
   });
   /**
-   * A entrada na AWS que o Bedrock, o Polly e o CloudWatch usam. Com o login
+   * A entrada na AWS que o Polly, o CloudWatch, o Cost Explorer e o
+   * CloudFormation usam (a AWS não é IA no app: a IA é o Copilot). Com o login
    * pelo navegador (AWS_ENTRADA=navegador), só o perfil que o login criou:
    * chaves guardadas de antes não passam na frente dele.
    */
-  const awsEntry = (): { profile?: string; apiKey?: string; accessKeyId?: string; secretAccessKey?: string; sessionToken?: string; bedrockKeyOnly: boolean; browserLogin: boolean } => {
+  const awsEntry = (): { profile?: string; accessKeyId?: string; secretAccessKey?: string; sessionToken?: string; browserLogin: boolean } => {
     const profile = variable('AWS_PROFILE');
-    if (variable('AWS_ENTRADA') === 'navegador') return { ...(profile ? { profile } : {}), bedrockKeyOnly: false, browserLogin: true };
-    const apiKey = secrets?.get('AWS_BEARER_TOKEN_BEDROCK');
+    if (variable('AWS_ENTRADA') === 'navegador') return { ...(profile ? { profile } : {}), browserLogin: true };
     return {
       ...(profile ? { profile } : {}),
-      apiKey,
       accessKeyId: secrets?.get('AWS_ACCESS_KEY_ID'),
       secretAccessKey: secrets?.get('AWS_SECRET_ACCESS_KEY'),
       sessionToken: secrets?.get('AWS_SESSION_TOKEN'),
-      bedrockKeyOnly: Boolean(apiKey),
       browserLogin: false,
     };
   };
-  const awsSigning = (): { profile?: string; accessKeyId?: string; secretAccessKey?: string; sessionToken?: string; bedrockKeyOnly: boolean } => {
-    const { apiKey: _apiKey, browserLogin: _browserLogin, ...signing } = awsEntry();
+  const awsSigning = (): { profile?: string; accessKeyId?: string; secretAccessKey?: string; sessionToken?: string } => {
+    const { browserLogin: _browserLogin, ...signing } = awsEntry();
     return signing;
   };
 
-  // A voz do check-in pela AWS: a mesma entrada do Bedrock, na região dele (ou na POLLY_REGIAO).
+  // A voz do check-in pela AWS: a entrada na AWS do app, na região dela (ou na POLLY_REGIAO).
   polly = createPollyVoice({
     settings: () => ({
       region: variable('POLLY_REGIAO') ?? variable('AWS_REGION') ?? 'us-east-1',
@@ -369,7 +367,7 @@ export function createServices(secrets: Secrets | null): Services {
     }),
   });
 
-  /** Se a AWS está conectada no app (pelo Bedrock). */
+  /** Se a AWS está conectada no app (a conexão "AWS", de id bedrock). */
   const awsConnected = (): boolean => {
     try {
       return data().getSnapshot().connections.some((each) => each.id === 'bedrock' && each.status === 'connected');
@@ -508,19 +506,16 @@ export function createServices(secrets: Secrets | null): Services {
       testClip: () => voiceResource('teste.wav', appFiles()),
       threads: voiceThreads(cpus().length),
     }),
-    // O Claude no AWS Bedrock: a região, o perfil e o modelo vêm de Administração; as chaves, dos segredos cifrados.
-    bedrock: pretendAi
-      ? createFakeServices({ delayMs: Number(process.env['HARNESS_FAKE_AI_MS']) || 300, projects: () => [] }).bedrock
-      : createBedrockService({
-          settings: () => {
-            const { bedrockKeyOnly: _keyOnly, ...entry } = awsEntry();
-            return { region: variable('AWS_REGION') ?? 'us-east-1', model: variable('BEDROCK_MODELO') ?? '', ...entry };
-          },
+    // A entrada na AWS (a conexão "AWS", de id bedrock): a região e o perfil vêm de Administração; as chaves, dos segredos cifrados. Não é IA.
+    aws: pretendAi
+      ? createFakeServices({ delayMs: Number(process.env['HARNESS_FAKE_AI_MS']) || 300, projects: () => [] }).aws
+      : createAwsAccount({
+          settings: () => ({ region: awsRegion(), ...awsEntry(), ...(fakeAws ? fakeAws.keys : {}) }),
           // O login do console pelo navegador, como o aws login, sem precisar do AWS CLI.
           browserLogin: createAwsConsoleLogin({ openUrl: (url) => void openInBrowser(url).catch(() => undefined) }),
           fetch: fetchHere as typeof fetch,
           note: (what, detail) => note(what, detail),
-          externalTools,
+          ...(fakeAws ? { endpoint: () => fakeAws.url } : {}),
         }),
     // HARNESS_FAKE_AI_MS: quanto tempo leva cada passo de mentira, para um teste que precisa de tempo entre eles.
     ai: pretendAi ? createFakeServices({ delayMs: Number(process.env['HARNESS_FAKE_AI_MS']) || 300, projects: () => [] }).ai : copilot,

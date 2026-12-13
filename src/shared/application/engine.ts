@@ -236,7 +236,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const available = new Set<ConnectionId>([
     ...(given.azure ? (['azure'] as const) : []),
     ...(given.ai ? (['copilot'] as const) : []),
-    ...(given.bedrock ? (['bedrock'] as const) : []),
+    // A conexão "AWS" guarda o id `bedrock` por compatibilidade; não é uma IA.
+    ...(given.aws ? (['bedrock'] as const) : []),
     ...(given.calendar ? (['calendar'] as const) : []),
     ...(given.teams ? (['teams'] as const) : []),
     ...(given.datadog ? (['datadog'] as const) : []),
@@ -525,12 +526,10 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const firstPromotionCheck = watching ? setTimeout(() => void checkPromotions(), 5_000) : undefined;
   // A lista de modelos da IA conectada, quando ainda não há uma ou ela tem mais de um dia: cada agente escolhe o dele por ela.
   const firstModels = setTimeout(() => {
-    for (const id of ['copilot', 'bedrock'] as const) {
-      const linked = snapshot.connections.some((connection) => connection.id === id && connection.status === 'connected');
-      const fetchedAt = snapshot.settings.modelCatalogs?.[id]?.fetchedAt;
-      const old = !fetchedAt || now().getTime() - new Date(fetchedAt).getTime() > MODELS_EVERY_MS;
-      if (linked && old && available.has(id)) void connected.refreshAiModels(id).catch(() => undefined);
-    }
+    const linked = snapshot.connections.some((connection) => connection.id === 'copilot' && connection.status === 'connected');
+    const fetchedAt = snapshot.settings.modelCatalogs?.copilot?.fetchedAt;
+    const old = !fetchedAt || now().getTime() - new Date(fetchedAt).getTime() > MODELS_EVERY_MS;
+    if (linked && old && available.has('copilot')) void connected.refreshAiModels().catch(() => undefined);
   }, 8_000);
   const automatic = autoActions({ read: () => snapshot, write: update, context, services, connected });
   const cards = cardActions({

@@ -2,8 +2,8 @@ import type { AiProviderId, Settings } from '../model';
 import type { AgentId, AgentModelChoice, AgentModels, AiModelCatalog, AiModelInfo, ModelPrice, ModelStrength, WorkWeight } from './model';
 
 /**
- * O modelo de IA de cada agente. O app pede ao provedor (o GitHub Copilot ou
- * o Bedrock) a lista de modelos que a conta da pessoa tem, e cada agente usa
+ * O modelo de IA de cada agente. O app pede ao GitHub Copilot do usuário a
+ * lista de modelos que a conta da pessoa tem, e cada agente usa
  * um modelo do tamanho do trabalho dele:
  *
  * - trabalho pesado (corrigir código, revisar código): o mais forte, com o
@@ -190,7 +190,8 @@ export const listedModel = (catalog: AiModelCatalog | undefined, choice: AgentMo
 /* ------------------------------------------------------ ler do arquivo */
 
 const isText = (value: unknown, max = 200): value is string => typeof value === 'string' && value.length > 0 && value.length <= max;
-const PROVIDERS = ['copilot', 'bedrock'] as const;
+/** Só o Copilot: as escolhas e as listas do Bedrock de antes da 0.34 ficam de fora ao ler. */
+const PROVIDERS = ['copilot'] as const;
 const AGENTS = Object.keys(AGENT_WEIGHT) as AgentId[];
 
 function readChoice(value: unknown): AgentModelChoice | undefined {

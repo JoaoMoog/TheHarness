@@ -78,38 +78,36 @@ test.describe('conectar com um botão', () => {
     await expect(copilot).toContainText('Conectado como voce-empresa', { timeout: 10_000 });
   });
 
-  test('o AWS Bedrock entra pelo login da AWS no navegador, com um botão só', async ({ page }) => {
+  test('a AWS entra pelo login da AWS no navegador, com um botão só, e não é IA', async ({ page }) => {
     await page.goto('/#conexoes');
-    const bedrock = card(page, 'AWS Bedrock');
-    await expect(bedrock.getByText('Desconectado')).toBeVisible();
-    // Região, perfil, chave e modelo ficam guardados em "Outras formas de entrar"; o caminho principal não pede nada.
-    await expect(bedrock.getByLabel('Região da AWS')).toBeHidden();
-    await bedrock.getByRole('button', { name: 'Entrar na AWS' }).click();
-    await expect(bedrock).toContainText('Termine o login da AWS no navegador que abriu');
-    await expect(bedrock.getByRole('button', { name: 'Usar um código' })).toHaveCount(0);
-    await expect(bedrock).toContainText('com o login da AWS no navegador', { timeout: 10_000 });
-    await expect(bedrock).toContainText('Claude Opus 5.5 · us-east-1');
+    const aws = card(page, 'AWS');
+    await expect(aws.getByText('Desconectado')).toBeVisible();
+    await expect(aws).toContainText('Voz do check-in, produção e custos');
+    // Região e perfil ficam guardados em "Outras formas de entrar"; o caminho principal não pede nada, nem modelo de IA.
+    await expect(aws.getByLabel('Região da AWS')).toBeHidden();
+    await expect(aws.getByLabel('Modelo')).toHaveCount(0);
+    await aws.getByRole('button', { name: 'Entrar na AWS' }).click();
+    await expect(aws).toContainText('Termine o login da AWS no navegador que abriu');
+    await expect(aws.getByRole('button', { name: 'Usar um código' })).toHaveCount(0);
+    await expect(aws).toContainText('com o login da AWS no navegador', { timeout: 10_000 });
+    await expect(aws).toContainText('A IA do app é o seu GitHub Copilot.');
   });
 
-  test('o AWS Bedrock ainda entra com a região e o perfil, e vira a IA do app com um clique', async ({ page }) => {
+  test('a AWS ainda entra com a região e o perfil; o Testar só confere a conta', async ({ page }) => {
     await page.goto('/#conexoes');
-    const bedrock = card(page, 'AWS Bedrock');
-    await expect(bedrock.getByText('Desconectado')).toBeVisible();
-    await bedrock.getByText('Outras formas de entrar e opções').click();
-    await bedrock.getByLabel('Região da AWS').fill('sa-east-1');
-    await bedrock.getByLabel('Perfil da AWS (opcional)').fill('empresa-dev');
-    await bedrock.getByRole('button', { name: 'Conectar com perfil ou chave' }).click();
-    await expect(bedrock).toContainText('Claude Opus 5.5 · us-east-1', { timeout: 10_000 });
-    await expect(bedrock).toContainText('com o perfil da AWS');
-
-    // Com as duas conectadas, só uma trabalha; o Copilot continua até a pessoa escolher.
-    await expect(bedrock).toContainText('Conectado, mas o app está usando o GitHub Copilot.');
-    await bedrock.getByRole('button', { name: 'Usar esta IA' }).click();
-    await expect(page.getByRole('status')).toContainText('Agora o app usa o AWS Bedrock.');
-    await expect(bedrock).toContainText('É a IA que o app está usando.');
-    await expect(card(page, 'GitHub Copilot')).toContainText('Conectado, mas o app está usando o AWS Bedrock.');
-    await bedrock.getByRole('button', { name: 'Testar IA' }).click();
-    await expect(page.getByRole('status')).toContainText('O Claude no Bedrock respondeu.');
+    const aws = card(page, 'AWS');
+    await expect(aws.getByText('Desconectado')).toBeVisible();
+    await aws.getByText('Outras formas de entrar e opções').click();
+    await expect(aws.getByLabel('Chave do Bedrock (opcional)')).toHaveCount(0);
+    await aws.getByLabel('Região da AWS').fill('sa-east-1');
+    await aws.getByLabel('Perfil da AWS (opcional)').fill('empresa-dev');
+    await aws.getByRole('button', { name: 'Conectar com perfil' }).click();
+    await expect(aws).toContainText('com o perfil da AWS', { timeout: 10_000 });
+    // Não há mais "Usar esta IA": a IA é sempre o Copilot.
+    await expect(aws.getByRole('button', { name: 'Usar esta IA' })).toHaveCount(0);
+    await expect(aws.getByRole('button', { name: 'Testar IA' })).toHaveCount(0);
+    await aws.getByRole('button', { name: 'Testar', exact: true }).click();
+    await expect(page.getByRole('status')).toContainText('A AWS respondeu: a entrada está valendo.');
   });
 
   test("o calendário do Microsoft 365 faz login com o aplicativo da TI, pelo navegador ou com um código", async ({ page }) => {
@@ -156,7 +154,7 @@ test.describe('Ajustes › Avançado', () => {
     await page.goto('/#ajustes');
     await page.getByRole('navigation', { name: 'Partes de Ajustes' }).getByRole('link', { name: 'Avançado' }).click();
     const panel = page.getByRole('main');
-    await expect(panel.getByRole('heading', { level: 2 })).toHaveText(['Variáveis', 'Azure DevOps', 'Repositórios', 'Qualidade antes da homologação', 'Inteligência artificial', 'GitHub Copilot', 'AWS Bedrock', 'Datadog', 'Microsoft 365', 'IA local', 'Rede', 'O próprio Maestro']);
+    await expect(panel.getByRole('heading', { level: 2 })).toHaveText(['Variáveis', 'Azure DevOps', 'Repositórios', 'Qualidade antes da homologação', 'Inteligência artificial', 'GitHub Copilot', 'AWS', 'Datadog', 'Microsoft 365', 'IA local', 'Rede', 'O próprio Maestro']);
 
     const org = panel.getByRole('textbox', { name: /Endereço da organização/ });
     await expect(org).toHaveValue('https://dev.azure.com/empresa');

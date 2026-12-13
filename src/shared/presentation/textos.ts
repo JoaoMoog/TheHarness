@@ -32,7 +32,7 @@ import type { RouteStepId } from '../domain/tasks/route';
 import type { VariableGroup, VariableProblem } from '../domain/connections/variables';
 import type { MicProblem } from '../domain/checkin/voice';
 import type { AiSpendKind } from '../domain/tasks/cost';
-import type { AiProviderId } from '../domain/connections/model';
+import type { SpendProviderId } from '../domain/connections/model';
 import type { RiskLevel, SensitiveKind } from '../domain/delivery/risk';
 import { autopilotTexts } from './textos-autopilot';
 import { controlTexts } from './textos-control';
@@ -1490,7 +1490,7 @@ export const t = {
     },
     average: (money: string) => `média de ${money} por vez`,
     since: (when: string) => `desde ${when}`,
-    providers: { copilot: 'GitHub Copilot', bedrock: 'AWS Bedrock' } satisfies Record<AiProviderId, string>,
+    providers: { copilot: 'GitHub Copilot', bedrock: 'AWS Bedrock (até a 0.33)' } satisfies Record<SpendProviderId, string>,
     kinds: {
       prevalidation: 'Pré-validação',
       reproduction: 'Validar com IA',
@@ -1508,7 +1508,7 @@ export const t = {
     } satisfies Record<AiSpendKind, string>,
     how: 'Como é medido',
     howCopilot: 'GitHub Copilot: os créditos de IA que o próprio Copilot informa em cada resposta (1 crédito = US$ 0,01). No plano Free nada é cobrado.',
-    howBedrock: 'AWS Bedrock: os tokens que a AWS informa em cada resposta, pelo preço de tabela do modelo. A fatura pode sair menor com desconto ou plano de economia.',
+    howBedrock: 'Até a versão 0.33 a IA também podia ser o Claude no AWS Bedrock; esses gastos antigos foram contados pelos tokens, pelo preço de tabela. Hoje toda a IA passa pelo seu GitHub Copilot.',
     howAws: 'O resto da AWS (servidores, banco, CloudWatch) não dá para separar por tarefa, então fica de fora em vez de ser estimado. Organizar um pedido e o Check-in também ficam de fora: acontecem antes de existir a tarefa.',
   },
 
@@ -1600,7 +1600,7 @@ export const t = {
     intro: 'O que o app precisa para trabalhar por você.',
     name: {
       copilot: 'GitHub Copilot',
-      bedrock: 'AWS Bedrock',
+      bedrock: 'AWS',
       azure: 'Azure DevOps',
       calendar: 'Microsoft 365',
       folders: 'Pastas do computador',
@@ -1608,8 +1608,8 @@ export const t = {
       datadog: 'Datadog',
     } satisfies Record<ConnectionId, string>,
     role: {
-      copilot: 'Inteligência artificial',
-      bedrock: 'Inteligência artificial (Claude)',
+      copilot: 'Inteligência artificial (toda a IA do app)',
+      bedrock: 'Voz do check-in, produção e custos',
       azure: 'Cards, código e pipelines',
       calendar: 'Reuniões do seu calendário',
       folders: 'Onde ficam os repositórios',
@@ -1634,26 +1634,18 @@ export const t = {
     testOk: (name: string) => `${name}: conexão funcionando.`,
     testAi: 'Testar IA',
     testAiOk: 'O Copilot respondeu. A IA está liberada para você.',
-    testBedrockOk: 'O Claude no Bedrock respondeu. A IA está liberada para você.',
-    aiInUse: 'É a IA que o app está usando.',
-    aiNotInUse: (other: string) => `Conectado, mas o app está usando o ${other}.`,
-    useThisAi: 'Usar esta IA',
-    usingAi: (name: string) => `Agora o app usa o ${name}.`,
+    testAwsOk: 'A AWS respondeu: a entrada está valendo.',
+    awsServes: 'Serve a voz do check-in (Amazon Polly), a saúde de produção, os custos da AWS e o especialista em CloudFormation. A IA do app é o seu GitHub Copilot.',
     awsSignIn: 'Entrar na AWS',
     awsSignInAgain: 'Entrar na AWS de novo',
     awsSignInIntro:
       'O navegador abre o login da AWS. Entre como no console e escolha a sessão (o seu perfil de dev, por exemplo). O app guarda o login e renova sozinho, sem terminal e sem chave para colar.',
     awsMoreOptions: 'Outras formas de entrar e opções',
-    awsUseProfile: 'Conectar com perfil ou chave',
+    awsUseProfile: 'Conectar com perfil',
     awsRegion: 'Região da AWS',
-    awsRegionHint: 'Onde o Bedrock da empresa está: us-east-1, sa-east-1…',
+    awsRegionHint: 'A região da AWS da empresa: us-east-1, sa-east-1…',
     awsProfile: 'Perfil da AWS (opcional)',
     awsProfileHint: 'O nome de um perfil do AWS CLI, inclusive de login único (aws sso login). Vazio: o que a AWS já usa neste computador.',
-    awsApiKey: 'Chave do Bedrock (opcional)',
-    awsApiKeyHint: 'Uma chave de API do Bedrock. Fica cifrada e nunca mais aparece. Chaves de acesso do IAM vão em Ajustes › Avançado.',
-    awsApiKeyKept: 'Chave do Bedrock guardada, cifrada.',
-    bedrockModel: 'Modelo',
-    bedrockModelHint: 'O ID do modelo no Bedrock. Se a conta ainda não tem acesso ao Opus, use anthropic.claude-sonnet-5.',
     automaticOffer: 'Com o Automático, o que você pega ou cola vira tarefa sozinho, com o código lido pela IA.',
     turnOnAutomatic: 'Ligar o Automático',
     automaticOn: 'Automático ligado.',
@@ -1676,7 +1668,7 @@ export const t = {
       'm365-code': 'com um código da Microsoft',
       'aws-profile': 'com o perfil da AWS',
       'aws-keys': 'com chaves de acesso da AWS',
-      'aws-api-key': 'com a chave do Bedrock',
+      'aws-api-key': 'com a chave do Bedrock (de antes da 0.34; entre de novo)',
       'aws-console': 'com o login da AWS no navegador',
       'datadog-token': 'com um token do Datadog',
       'datadog-keys': 'com as chaves de API e de aplicativo do Datadog',
@@ -1886,14 +1878,6 @@ export const t = {
         'A AWS aceitou o login, mas a sua conta não pode entrar por ferramentas.',
         'Peça a quem administra a AWS a política SignInLocalDevelopmentAccess (ou as permissões signin:AuthorizeOAuth2Access e signin:CreateOAuth2Token) e clique em Entrar na AWS de novo.',
       ],
-      'bedrock-no-access': [
-        'A conta entrou, mas não pode usar este modelo.',
-        'Peça a quem administra a AWS o acesso ao modelo no Bedrock e a permissão bedrock-mantle:CreateInference, ou escolha outro modelo.',
-      ],
-      'bedrock-model': [
-        'O Bedrock não achou este modelo nesta região.',
-        'Confira a região e o ID do modelo (por exemplo, anthropic.claude-opus-5-5 ou anthropic.claude-sonnet-5).',
-      ],
       'datadog-credentials': [
         'O Datadog não aceitou o token.',
         'Confira se o token é do site certo e se não venceu. Crie um token pessoal em Datadog › Personal Settings › Access Tokens, com as permissões mcp_read, monitors_read e logs_read_data.',
@@ -2063,7 +2047,7 @@ export const t = {
       'Dois jeitos de trazer um pedido: copiar a mensagem e colar no app, ou contar no check-in.',
     comingSoon: {
       copilot: 'Vai organizar pedidos, revisar código e escrever para o cliente.',
-      bedrock: 'O Claude, pela conta da AWS da empresa, no lugar do Copilot ou junto com ele.',
+      bedrock: 'Vai ler as perguntas do check-in com a voz do Amazon Polly e olhar a saúde e os custos de produção.',
       azure: 'Vai criar e mover cards, abrir Pull Requests e rodar pipelines.',
       calendar: 'Vai ler as suas reuniões, para pausar a tarefa e saber quanto tempo livre você tem.',
       folders: 'Vai montar a pasta de cada tarefa, com os repositórios na branch certa.',
@@ -2263,7 +2247,7 @@ export const t = {
     },
     watching: (minutes: number, until: string) => `Olhando os alarmes e os logs da AWS por ${minutes} min depois da Subida, até ${until}.`,
     finished: (minutes: number) => `Conferida nos ${minutes} min depois da Subida.`,
-    unavailable: 'A AWS não está conectada, então a saúde de produção não foi conferida. Conecte o Bedrock em Conexões com chaves de acesso ou um perfil (a chave só do Bedrock não serve).',
+    unavailable: 'A AWS não está conectada, então a saúde de produção não foi conferida. Conecte a AWS em Conexões (login no navegador, chaves de acesso ou um perfil).',
     firstCheck: 'A primeira conferida sai em instantes.',
     checked: (when: string, checks: number) => `Última conferida às ${when} (${plural(checks, '1 conferida', `${checks} conferidas`)}).`,
     alarms: (watched: number) => plural(watched, '1 alarme olhado', `${watched} alarmes olhados`),
@@ -2363,7 +2347,7 @@ export const t = {
       quality: 'Qualidade antes da homologação',
       ai: 'Inteligência artificial',
       copilot: 'GitHub Copilot',
-      aws: 'AWS Bedrock',
+      aws: 'AWS',
       datadog: 'Datadog',
       microsoft: 'Microsoft 365',
       'local-ai': 'IA local',
@@ -2377,7 +2361,6 @@ export const t = {
       AZURE_DEVOPS_CLIENT_ID: 'Aplicativo do login da Microsoft',
       AZURE_DEVOPS_PAT: 'Token pessoal do Azure DevOps',
       PASTA_REPOSITORIOS: 'Pasta dos repositórios',
-      IA_PROVEDOR: 'Qual IA usar',
       REVISAO_IA: 'Revisão da IA antes de subir',
       BUILD_CORRECAO_IA: 'Build quebrado: a IA corrige',
       RESUMO_IA: 'Novidades resumidas pela IA',
@@ -2386,11 +2369,9 @@ export const t = {
       AWS_ENTRADA: 'Como entrar na AWS',
       AWS_REGION: 'Região da AWS',
       AWS_PROFILE: 'Perfil da AWS',
-      AWS_BEARER_TOKEN_BEDROCK: 'Chave do Bedrock',
       AWS_ACCESS_KEY_ID: 'Chave de acesso (ID)',
       AWS_SECRET_ACCESS_KEY: 'Chave de acesso (segredo)',
       AWS_SESSION_TOKEN: 'Token de sessão da AWS',
-      BEDROCK_MODELO: 'Modelo do Bedrock',
       POLLY_VOZ: 'Voz do Amazon Polly',
       POLLY_REGIAO: 'Região do Amazon Polly',
       SAUDE_JANELA_MINUTOS: 'Saúde: minutos de conferida',
@@ -2445,30 +2426,25 @@ export const t = {
       AZURE_DEVOPS_PAT:
         'Só com "Como entrar" em "pat". Crie no Azure DevOps (Configurações do usuário › Tokens de acesso pessoal) com leitura e escrita de Work Items, leitura, escrita e gerência de Code, leitura e execução de Build e leitura de Project.',
       PASTA_REPOSITORIOS: 'Onde você clona os repositórios. Sem ela, o app procura nos lugares de costume.',
-      IA_PROVEDOR:
-        '"auto" usa a IA que estiver conectada (o Copilot primeiro); "copilot" ou "bedrock" fixam uma delas quando as duas estão conectadas.',
       REVISAO_IA:
         'Antes de um pull request de subida juntar, a IA lê o que ele muda e comenta no Azure DevOps. "bloquear" segura o pull request quando ela acha um problema sério (você decide se sobe mesmo assim); "avisar" só comenta; "desligada" não revisa.',
       RESUMO_IA:
         'Na Sala, as novidades desde a sua última visita. "ligado" (padrão): a IA resume em duas frases, diz por onde começar e explica o que mudou no texto de um card; só títulos e textos de cards vão para ela, nunca código. "desligado": a lista aparece do mesmo jeito, na ordem do app.',
-      IA_ORCAMENTO_MES: 'Quanto a IA (Copilot e Bedrock juntos) pode gastar por mês, em dólares. Perto de acabar, ou no ritmo de passar, vira aviso no sino. 0: sem orçamento.',
+      IA_ORCAMENTO_MES: 'Quanto a IA (o Copilot) pode gastar por mês, em dólares. Perto de acabar, ou no ritmo de passar, vira aviso no sino. 0: sem orçamento.',
       MODELO_BASICO:
-        'O modelo do agente que lê as mensagens do Teams e decide se são pedidos. "basico" (padrão): o modelo do organizador na tela Agentes (o mais barato da lista do provedor, se você não trocou); sem a lista ainda, o Claude Haiku no Bedrock e "auto" no Copilot. Pode trocar pelo ID de outro modelo.',
+        'O modelo do agente que lê as mensagens do Teams e decide se são pedidos. "basico" (padrão): o modelo do organizador na tela Agentes (o mais barato da lista do Copilot, se você não trocou); sem a lista ainda, "auto". Pode trocar pelo ID de outro modelo do Copilot.',
       BUILD_CORRECAO_IA:
         'Quando a pipeline de uma tarefa quebra por erro no código ou num teste. "fazer" (padrão): a IA lê o log, corrige numa branch nova, abre o pull request para dev e revisa ele, sem você pedir; você só aprova. "propor": mostra o botão "Corrigir com a IA". "desligada": nem o botão.',
       AWS_ENTRADA:
-        '"navegador": o botão Entrar na AWS abre o login da AWS no navegador, você escolhe a sessão do console (o seu perfil de dev, por exemplo) e pronto; o app guarda o login no perfil da AWS e renova sozinho. "perfil" (padrão): a chave do Bedrock, as chaves de acesso ou o perfil abaixo, como antes.',
-      AWS_REGION: 'A região do Bedrock da empresa, como us-east-1 ou sa-east-1.',
+        '"navegador": o botão Entrar na AWS abre o login da AWS no navegador, você escolhe a sessão do console (o seu perfil de dev, por exemplo) e pronto; o app guarda o login no perfil da AWS e renova sozinho. "perfil" (padrão): as chaves de acesso ou o perfil abaixo, como antes.',
+      AWS_REGION: 'A região da AWS da empresa, como us-east-1 ou sa-east-1.',
       AWS_PROFILE: 'Um perfil do AWS CLI (~/.aws/config), inclusive de login único. Vazio: as variáveis do sistema ou o perfil padrão.',
-      AWS_BEARER_TOKEN_BEDROCK: 'Uma chave de API do Bedrock. Vale antes do perfil e das chaves de acesso.',
       AWS_ACCESS_KEY_ID: 'Só se a empresa entrega chaves de acesso do IAM. Vai junto com o segredo abaixo.',
       AWS_SECRET_ACCESS_KEY: 'O segredo da chave de acesso acima.',
       AWS_SESSION_TOKEN: 'Só para chaves temporárias (as que começam com ASIA).',
-      BEDROCK_MODELO:
-        'O ID do modelo no Bedrock, para o teste da conexão e enquanto o app não tem a lista de modelos da região. Com a lista, cada agente usa o modelo dele (tela Agentes). anthropic.claude-sonnet-5 é liberado para toda conta.',
       POLLY_VOZ:
-        'A voz que lê as perguntas do check-in quando a AWS está conectada: Camila, Vitória ou Thiago. Usa a mesma entrada do Bedrock (as chaves de acesso ou o perfil; a chave só do Bedrock não serve).',
-      POLLY_REGIAO: 'Só se o Polly da empresa estiver em outra região que a do Bedrock.',
+        'A voz que lê as perguntas do check-in quando a AWS está conectada: Camila, Vitória ou Thiago. Usa a entrada na AWS do app (as chaves de acesso, o perfil ou o login no navegador).',
+      POLLY_REGIAO: 'Só se o Polly da empresa estiver em outra região que a da AWS_REGION.',
       SAUDE_JANELA_MINUTOS:
         'Por quantos minutos, depois de uma Subida ficar no ar, o app olha os alarmes e os logs de produção na AWS. 0 desliga a conferida.',
       SAUDE_ALARMES:
@@ -2476,7 +2452,7 @@ export const t = {
       SAUDE_LOGS: 'Os grupos de logs de produção no CloudWatch Logs onde procurar erros, separados por vírgula.',
       SAUDE_FILTRO_ERRO: 'O filtro do CloudWatch Logs que acha um erro. ?ERROR ?Exception pega uma linha com qualquer uma das palavras.',
       SAUDE_LIMITE_ERROS: 'Mais erros do que isso nos logs, desde a Subida, é produção com problema. Menos é produção pedindo atenção.',
-      SAUDE_REGIAO: 'Só se produção estiver em outra região que a do Bedrock.',
+      SAUDE_REGIAO: 'Só se produção estiver em outra região que a da AWS_REGION.',
       DATADOG_SITE: 'O site da sua conta, como aparece no navegador: app.datadoghq.com é datadoghq.com, app.datadoghq.eu é datadoghq.eu, us3.datadoghq.com é us3.datadoghq.com.',
       DATADOG_TOKEN:
         'Um token pessoal (ou de serviço) do Datadog, criado em Personal Settings › Access Tokens. Permissões: mcp_read, monitors_read e logs_read_data. É o jeito que o Datadog recomenda.',
@@ -2548,7 +2524,7 @@ export const t = {
       'not-an-address': 'Não parece um endereço. Exemplo: https://dev.azure.com/empresa',
       'not-an-id': 'Não parece um ID (00000000-0000-0000-0000-000000000000).',
       'not-a-number': 'Use um número inteiro, de 30 a 10.000.',
-      'not-an-option': 'Use um dos valores aceitos: auto, copilot ou bedrock.',
+      'not-an-option': 'Use um dos valores aceitos.',
       'not-a-region': 'Não parece uma região da AWS. Exemplo: us-east-1',
     } satisfies Record<VariableProblem, string>,
     notAnOption: (options: readonly string[]) =>

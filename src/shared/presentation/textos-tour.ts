@@ -127,6 +127,6 @@ export const tourTexts = {
   /** Na última parada, quando falta conectar algo. */
   missing: {
     azure: 'Conecte o Azure DevOps para ver seus cards, repositórios e pipelines.',
-    ai: 'Conecte uma IA (GitHub Copilot ou AWS Bedrock) para os agentes trabalharem.',
+    ai: 'Conecte o seu GitHub Copilot para os agentes trabalharem.',
   },
 };

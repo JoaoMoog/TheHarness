@@ -66,7 +66,7 @@ test.describe('o passeio da primeira vez', () => {
     }
     const done = page.getByRole('dialog', { name: 'Pronto' });
     await expect(done.getByText('Conecte o Azure DevOps para ver seus cards, repositórios e pipelines.')).toBeVisible();
-    await expect(done.getByText(/Conecte uma IA/)).toBeVisible();
+    await expect(done.getByText(/Conecte o seu GitHub Copilot/)).toBeVisible();
     await done.getByRole('button', { name: 'Ir para Conexões' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Conexões' })).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);

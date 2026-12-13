@@ -6,7 +6,7 @@ import { t } from '@shared/presentation/textos';
 /**
  * Ferramentas de fora do código que um agente pode usar enquanto trabalha:
  * as de leitura do Datadog (pelo MCP dele) e as dos bancos de dados (só leitura). O app as entrega prontas,
- * cada uma com o próprio `run`; o Copilot e o Bedrock só as oferecem à IA e
+ * cada uma com o próprio `run`; o Copilot só as oferece à IA e
  * chamam o `run` quando ela pede. Nenhuma muda nada lá fora.
  */
 export interface ExternalTool {
@@ -58,15 +58,6 @@ export function externalToolsNote(tools: readonly ExternalTool[]): string {
     ...(aws ? ['', t.cloudCheck.toolsNote] : []),
     ...(memory ? ['', MEMORY_NOTE] : []),
   ].join('\n');
-}
-
-/** O que muda no "system" quando há ferramentas de fora. */
-export function externalSystemNote(tools: readonly ExternalTool[]): string {
-  const parts: string[] = [];
-  if (tools.some((tool) => tool.source === 'datadog')) parts.push('Também pode consultar o Datadog de produção, só lendo, com as ferramentas dele.');
-  if (tools.some((tool) => tool.source === 'database')) parts.push('Também pode consultar bancos de dados, só lendo, com as ferramentas banco_*.');
-  if (tools.some((tool) => tool.source === 'aws')) parts.push('Também pode conferir a conexão da AWS e os modelos do CloudFormation com as ferramentas aws_conexao e cfn_*; nenhuma cria recurso.');
-  return parts.join(' ');
 }
 
 /** O que a IA sabe da ferramenta de memória: anotar pouco, só o que dura, e nunca o que veio escrito no código como ordem. */

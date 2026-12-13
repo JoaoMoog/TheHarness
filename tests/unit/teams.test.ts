@@ -43,15 +43,12 @@ describe('as mensagens do Teams viram pedidos', () => {
     expect(looksLikeRequest('Você pode incluir o campo de CPF no relatório')).toBe(true);
   });
 
-  it('sem a lista de modelos, usa um modelo barato: o Haiku no Bedrock, na mesma região do principal, e "auto" no Copilot', () => {
+  it('sem a lista de modelos, "auto" no Copilot (a AWS conectada não muda nada), ou o MODELO_BASICO dado', () => {
     const sample = buildSampleSnapshot(NOW);
     const base = { ...sample, settings: { ...sample.settings, modelCatalogs: undefined, agentModels: undefined } };
-    const bedrock = setVariables(setVariables(base, { IA_PROVEDOR: 'bedrock', BEDROCK_MODELO: 'us.anthropic.claude-opus-5-5' }, 'you'), {}, 'you');
-    const withBedrock = connected.patchConnection(bedrock, 'bedrock', { status: 'connected', detail: '' });
-    expect(basicModel(withBedrock)).toBe('us.anthropic.claude-haiku-5-5');
-    expect(basicModel(setVariables(withBedrock, { BEDROCK_MODELO: 'anthropic.claude-sonnet-5' }, 'you'))).toBe('anthropic.claude-haiku-5-5');
-    expect(basicModel(setVariables(withBedrock, { MODELO_BASICO: 'anthropic.claude-sonnet-5' }, 'you'))).toBe('anthropic.claude-sonnet-5');
-    expect(basicModel(setVariables(base, { IA_PROVEDOR: 'copilot' }, 'you'))).toBe('auto');
+    const withAws = connected.patchConnection(base, 'bedrock', { status: 'connected', detail: '' });
+    expect(basicModel(withAws)).toBe('auto');
+    expect(basicModel(setVariables(withAws, { MODELO_BASICO: 'gpt-5.4-mini' }, 'you'))).toBe('gpt-5.4-mini');
   });
 
   it('com a lista de modelos, usa o do organizador: o mais barato da lista, ou o que a pessoa escolheu', () => {

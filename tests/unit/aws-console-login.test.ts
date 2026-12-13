@@ -15,8 +15,8 @@ import {
   setProfileKeys,
 } from '../../src/main/adapters/aws/console-login';
 import type { TokenExchange } from '../../src/main/adapters/aws/console-login';
-import { createBedrockService } from '../../src/main/adapters/ai/bedrock';
-import type { BedrockSettings } from '../../src/main/adapters/ai/bedrock';
+import { accountOf, awsAccountProblem, createAwsAccount } from '../../src/main/adapters/aws/aws-account';
+import type { CloudWatchSettings } from '../../src/main/adapters/aws/cloudwatch';
 
 const SESSION = 'arn:aws:iam::123456789012:user/joao';
 /** Um id_token de mentira, só com o que o app lê. */
@@ -255,50 +255,57 @@ describe('login da AWS pelo navegador', () => {
   });
 });
 
-describe('Bedrock com o login pelo navegador', () => {
-  it('entra pelo navegador, testa com o perfil do login e diz qual perfil ficou', async () => {
-    const used: BedrockSettings[] = [];
-    const service = createBedrockService({
-      settings: () => ({
-        region: 'us-east-1',
-        model: 'anthropic.claude-opus-5-5',
-        browserLogin: true,
-      }),
+describe('Entrada na AWS (a conexão "AWS", que não é IA)', () => {
+  const answer = (account = '123456789012') =>
+    `<GetCallerIdentityResponse><GetCallerIdentityResult><Arn>arn:aws:iam::${account}:user/joao</Arn><Account>${account}</Account></GetCallerIdentityResult></GetCallerIdentityResponse>`;
+
+  it('entra pelo navegador, confere a conta com o perfil do login e diz qual perfil ficou', async () => {
+    const used: CloudWatchSettings[] = [];
+    const asked: string[] = [];
+    const service = createAwsAccount({
+      settings: () => ({ region: 'us-east-1', browserLogin: true }),
       browserLogin: {
         async signIn({ step }) {
-          step({
-            kind: 'waiting-browser',
-            url: 'https://us-east-1.signin.aws.amazon.com/v1/authorize',
-          });
-          return {
-            profile: 'maestro',
-            session: SESSION,
-            account: '123456789012',
-          };
+          step({ kind: 'waiting-browser', url: 'https://us-east-1.signin.aws.amazon.com/v1/authorize' });
+          return { profile: 'maestro', session: SESSION, account: '123456789012' };
         },
       },
-      makeClient: (settings) => {
+      credentials: async (settings) => {
         used.push(settings);
-        return {
-          create: async () => ({
-            stop_reason: 'end_turn',
-            content: [{ type: 'text', text: '{"ok": true}' }],
-          }),
-        };
+        return { accessKeyId: 'AKIAFAKE', secretAccessKey: 'secret' };
       },
+      fetch: (async (url: string, init?: RequestInit) => {
+        asked.push(`${url} ${String(init?.body)}`);
+        return new Response(answer(), { status: 200 });
+      }) as typeof fetch,
     });
     const steps: ConnectionStep[] = [];
-    const signedIn = await service.signIn({
-      step: (step) => steps.push(step),
-      signal: new AbortController().signal,
-    });
-    expect(signedIn).toEqual({
-      account: '123456789012 (maestro)',
-      method: 'aws-console',
-      detail: 'Claude Opus 5.5 · us-east-1',
-      awsProfile: 'maestro',
-    });
+    const signedIn = await service.signIn({ step: (step) => steps.push(step), signal: new AbortController().signal });
+    expect(signedIn).toEqual({ account: '123456789012 (maestro)', method: 'aws-console', detail: 'us-east-1', awsProfile: 'maestro' });
     expect(used[0]?.profile).toBe('maestro');
+    expect(asked[0]).toContain('https://sts.us-east-1.amazonaws.com/');
+    expect(asked[0]).toContain('Action=GetCallerIdentity');
     expect(steps.map((step) => step.kind)).toEqual(['starting', 'waiting-browser', 'starting']);
+  });
+
+  it('o "Testar" só pergunta quem é a conta, com o perfil de sempre', async () => {
+    const service = createAwsAccount({
+      settings: () => ({ region: 'sa-east-1', profile: 'dev' }),
+      credentials: async () => ({ accessKeyId: 'AKIAFAKE', secretAccessKey: 'secret' }),
+      fetch: (async () => new Response(answer('999988887777'), { status: 200 })) as unknown as typeof fetch,
+    });
+    expect(await service.test()).toEqual({ account: '999988887777 (dev)', method: 'aws-profile', detail: 'sa-east-1' });
+  });
+
+  it('uma entrada recusada vira "aws-credentials"; a rede fora, "offline"', async () => {
+    const refused = createAwsAccount({
+      settings: () => ({ region: 'us-east-1', accessKeyId: 'AKIA', secretAccessKey: 'x' }),
+      credentials: async () => ({ accessKeyId: 'AKIA', secretAccessKey: 'x' }),
+      fetch: (async () => new Response('<ErrorResponse><Error><Code>InvalidClientTokenId</Code><Message>The security token included in the request is invalid.</Message></Error></ErrorResponse>', { status: 403 })) as unknown as typeof fetch,
+    });
+    await expect(refused.test()).rejects.toMatchObject({ kind: 'aws-credentials' });
+    expect(awsAccountProblem(new Error('getaddrinfo ENOTFOUND sts.us-east-1.amazonaws.com')).kind).toBe('offline');
+    expect(awsAccountProblem(Object.assign(new Error('Could not load credentials from any providers'), { name: 'CredentialsProviderError' })).kind).toBe('aws-credentials');
+    expect(accountOf(answer('111122223333'))).toBe('111122223333');
   });
 });

@@ -131,7 +131,7 @@ export function reasonOf(error: unknown, permission: string, timeoutSeconds: num
   const kind = (error as { kind?: unknown })?.kind;
   if ((error as Error)?.name === 'ConnectError' && typeof kind === 'string' && CONNECT_KINDS.has(kind)) {
     const [headline, fix] = t.connections.problem[kind as ConnectionProblemKind];
-    if (kind === 'no-access' || kind === 'teams-no-chat' || kind === 'm365-no-calendar' || kind === 'bedrock-no-access') return `${r.permission(permission)} ${fix}`;
+    if (kind === 'no-access' || kind === 'teams-no-chat' || kind === 'm365-no-calendar') return `${r.permission(permission)} ${fix}`;
     return `${headline} ${fix}`;
   }
   const name = String((error as Error)?.name ?? '');

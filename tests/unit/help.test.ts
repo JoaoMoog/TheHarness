@@ -49,8 +49,9 @@ describe('telas vazias que ensinam', () => {
     expect(emptyCause(['azure', 'ai'], [{ id: 'azure', status: 'connected' }])).toEqual({ kind: 'connect', need: 'ai' });
   });
 
-  it('qualquer IA serve, e uma conexão com problema conta como faltando', () => {
-    expect(emptyCause(['ai'], [{ id: 'bedrock', status: 'connected' }])).toEqual({ kind: 'quiet' });
+  it('a IA é o Copilot (a AWS não serve de IA), e uma conexão com problema conta como faltando', () => {
+    expect(emptyCause(['ai'], [{ id: 'copilot', status: 'connected' }])).toEqual({ kind: 'quiet' });
+    expect(emptyCause(['ai'], [{ id: 'bedrock', status: 'connected' }])).toEqual({ kind: 'connect', need: 'ai' });
     expect(emptyCause(['azure'], [{ id: 'azure', status: 'attention' }])).toEqual({ kind: 'connect', need: 'azure' });
   });
 

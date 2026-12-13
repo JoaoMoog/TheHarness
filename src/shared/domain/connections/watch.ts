@@ -50,7 +50,6 @@ export interface WatchItem {
 export const EXPIRING_TOKENS: ReadonlyArray<{ variable: string; connectionId?: ConnectionId }> = [
   { variable: 'AZURE_DEVOPS_PAT', connectionId: 'azure' },
   { variable: 'COPILOT_GITHUB_TOKEN', connectionId: 'copilot' },
-  { variable: 'AWS_BEARER_TOKEN_BEDROCK', connectionId: 'bedrock' },
   { variable: 'AWS_ACCESS_KEY_ID', connectionId: 'bedrock' },
   { variable: 'DATADOG_TOKEN', connectionId: 'datadog' },
   { variable: 'DATADOG_APP_KEY', connectionId: 'datadog' },

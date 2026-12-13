@@ -1,4 +1,4 @@
-import type { AiProviderId } from '../connections/model';
+import type { SpendProviderId } from '../connections/model';
 import type { Snapshot } from '../snapshot';
 import type { AwsCostReading } from '../model';
 import type { Task } from '../tasks/model';
@@ -29,7 +29,7 @@ export interface CostBucket {
   from: string;
   /** Último dia, igual a `from` num dia. */
   to: string;
-  byProvider: Record<AiProviderId, number>;
+  byProvider: Record<SpendProviderId, number>;
   total: number;
   /** Um dia que ainda não chegou (o resto do mês): a coluna fica vazia. */
   future?: boolean;
@@ -92,7 +92,7 @@ export interface CostDashboard {
   buckets: CostBucket[];
   /** Só no mês corrente, ou no mês passado (sem previsão). */
   cumulative: CumulativePoint[];
-  byProvider: CostSlice<AiProviderId>[];
+  byProvider: CostSlice<SpendProviderId>[];
   byArea: CostSlice<SpendArea>[];
   bySystem: Array<CostSlice & { name?: string }>;
   byType: CostSlice[];
@@ -182,10 +182,10 @@ function merge<K extends string>(days: readonly SpendDay[], pick: (day: SpendDay
 }
 
 function bucketOf(days: readonly SpendDay[], from: string, to: string, today: string): CostBucket {
-  const byProvider: Record<AiProviderId, number> = { copilot: 0, bedrock: 0 };
+  const byProvider: Record<SpendProviderId, number> = { copilot: 0, bedrock: 0 };
   for (const day of days) {
     if (!inRange(day.day, from, to)) continue;
-    for (const [provider, value] of Object.entries(day.byProvider) as Array<[AiProviderId, number]>) byProvider[provider] = (byProvider[provider] ?? 0) + dollars(value);
+    for (const [provider, value] of Object.entries(day.byProvider) as Array<[SpendProviderId, number]>) byProvider[provider] = (byProvider[provider] ?? 0) + dollars(value);
   }
   return { from, to, byProvider, total: byProvider.copilot + byProvider.bedrock, ...(from > today ? { future: true } : {}) };
 }

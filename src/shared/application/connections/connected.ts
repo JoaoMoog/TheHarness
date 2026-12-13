@@ -1,7 +1,7 @@
 import type { ClonedRepositories, ConnectInput, MaestroApi, ImportedConfiguration, Snapshot } from '../../contracts/api';
 import { withOutsideSpend } from '../../domain/costs/spend-log';
 import type { AiProviderId, BrainNote, ConnectableId, ConnectionStep, PrevalidationProblem, RepositoryDef, Task } from '../../domain/model';
-import { aiTarget, modelFor } from '../../domain/ai/ai-provider';
+import { modelFor } from '../../domain/ai/ai-provider';
 import { withTaskSpend } from '../../domain/tasks/cost';
 import { noteLabel, pickNotes, similarOf, similarTasks, systemSummary } from '../../domain/brain/brain-search';
 import type { Candidate } from '../../domain/brain/brain-judge';
@@ -11,7 +11,7 @@ import * as brain from '../../domain/brain/brain-state';
 import * as connected from '../../domain/connections/connected-state';
 import type { ChangeContext } from '../../domain/tasks/transitions';
 import { t } from '../../presentation/textos';
-import { aiOf, serviceOf } from '../ai/ai';
+import { aiOf } from '../ai/ai';
 import { meaningFor } from '../brain/meaning';
 import { CloneError, ConnectError, NotAvailableError, PrevalidationError, isAbort } from '../ports';
 import type { AzureDiscovery, AzureSignIn, RememberIdea, Services } from '../ports';
@@ -92,8 +92,6 @@ export const CONNECTION_PROBLEMS: ReadonlySet<ConnectError['kind']> = new Set([
   'engine-blocked',
   'aws-credentials',
   'aws-login-permission',
-  'bedrock-no-access',
-  'bedrock-model',
 ]);
 const PREVALIDATION_TIMEOUT_MS = 6 * 60_000;
 const DEFAULT_CREDITS = 50;
@@ -230,30 +228,11 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
 
   /* ------------------------------------------------------------- Copilot */
 
-  async function connectAi(id: 'copilot' | 'bedrock', input?: ConnectInput): Promise<void> {
-    const ai = need(serviceOf(services, id), 'connect');
-    // O que foi digitado no cartão do Bedrock vale antes de entrar: a região, o perfil e o modelo.
-    if (id === 'bedrock') {
-      const given: Record<string, string | null> = {};
-      for (const [name, value] of [
-        ['AWS_REGION', input?.region],
-        ['AWS_PROFILE', input?.profile],
-        ['BEDROCK_MODELO', input?.model],
-      ] as const) {
-        if (value === undefined) continue;
-        if (!value.trim()) {
-          given[name] = null;
-          continue;
-        }
-        const checked = checkVariable(name, value);
-        if ('value' in checked) given[name] = checked.value;
-      }
-      // Entrar pelo navegador fica lembrado: o "Entrar de novo" e o app reaberto seguem pelo mesmo caminho.
-      if (input?.awsLogin) given['AWS_ENTRADA'] = input.awsLogin === 'browser' ? 'navegador' : 'perfil';
-      if (Object.keys(given).length > 0) write(connected.setVariables(read(), given, 'you'));
-    }
+  async function connectAi(input?: ConnectInput): Promise<void> {
+    const id = 'copilot';
+    const ai = need(services.ai, 'connect');
     // A conta do GitHub escolhida no cartão do Copilot: github.com, o GitHub da empresa (ghe.com) ou a EMU pelo login da Microsoft.
-    if (id === 'copilot' && input?.githubLogin) {
+    if (input?.githubLogin) {
       const given: Record<string, string | null> = { GITHUB_ENTRADA: input.githubLogin };
       if (input.githubLogin === 'ghe') {
         const checked = checkVariable('GITHUB_HOST', input.githubHost ?? '');
@@ -270,8 +249,6 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     try {
       const signedIn = await ai.signIn({ step: stepper(id, signal), signal, deviceCode: input?.deviceCode });
       if (signal.aborted) return;
-      // O login da AWS no navegador cria (ou usa) um perfil do ~/.aws/config: o app passa a usar esse perfil.
-      if (id === 'bedrock' && signedIn.awsProfile) write(connected.setVariables(read(), { AWS_PROFILE: signedIn.awsProfile }, 'you'));
       write(
         connected.patchConnection(read(), id, {
           status: 'connected',
@@ -283,7 +260,59 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
         }),
       );
       // Conectada: a lista de modelos da conta vem junto, para cada agente usar o dele.
-      void refreshAiModels(id).catch(() => undefined);
+      void refreshAiModels().catch(() => undefined);
+    } catch (error) {
+      if (signal.aborted || isAbort(error)) return;
+      write(connected.patchConnection(read(), id, { status: 'attention', detail: '', problem: problemOf(error) }));
+    } finally {
+      if (connecting.get(id)?.signal === signal) connecting.delete(id);
+    }
+  }
+
+  /* ------------------------------------------------------------------ AWS */
+
+  /**
+   * A entrada na AWS (a conexão de id `bedrock`): a voz do Polly, a saúde de
+   * produção, os custos e o CloudFormation. Não é uma IA: entrar só confere
+   * quem é a conta.
+   */
+  async function connectAws(input?: ConnectInput): Promise<void> {
+    const id = 'bedrock';
+    const aws = need(services.aws, 'connect');
+    // O que foi digitado no cartão da AWS vale antes de entrar: a região e o perfil.
+    const given: Record<string, string | null> = {};
+    for (const [name, value] of [
+      ['AWS_REGION', input?.region],
+      ['AWS_PROFILE', input?.profile],
+    ] as const) {
+      if (value === undefined) continue;
+      if (!value.trim()) {
+        given[name] = null;
+        continue;
+      }
+      const checked = checkVariable(name, value);
+      if ('value' in checked) given[name] = checked.value;
+    }
+    // Entrar pelo navegador fica lembrado: o "Entrar de novo" e o app reaberto seguem pelo mesmo caminho.
+    if (input?.awsLogin) given['AWS_ENTRADA'] = input.awsLogin === 'browser' ? 'navegador' : 'perfil';
+    if (Object.keys(given).length > 0) write(connected.setVariables(read(), given, 'you'));
+    const signal = begin(id);
+    write(connected.patchConnection(read(), id, { status: 'connecting', step: { kind: 'starting' }, detail: '' }));
+    try {
+      const signedIn = await aws.signIn({ step: stepper(id, signal), signal });
+      if (signal.aborted) return;
+      // O login da AWS no navegador cria (ou usa) um perfil do ~/.aws/config: o app passa a usar esse perfil.
+      if (signedIn.awsProfile) write(connected.setVariables(read(), { AWS_PROFILE: signedIn.awsProfile }, 'you'));
+      write(
+        connected.patchConnection(read(), id, {
+          status: 'connected',
+          account: signedIn.account,
+          method: signedIn.method,
+          detail: signedIn.detail ?? '',
+          checkedAt: host.context().now,
+          signedInAt: host.context().now,
+        }),
+      );
     } catch (error) {
       if (signal.aborted || isAbort(error)) return;
       write(connected.patchConnection(read(), id, { status: 'attention', detail: '', problem: problemOf(error) }));
@@ -297,9 +326,9 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
    * dado), guardada nos ajustes: cada agente escolhe o dele por ela
    * (`domain/ai/agent-models`). Um modelo que sumiu da conta some da lista.
    */
-  async function refreshAiModels(provider?: AiProviderId): Promise<void> {
-    const id = provider ?? aiTarget(read());
-    const service = serviceOf(services, id);
+  async function refreshAiModels(_provider?: AiProviderId): Promise<void> {
+    const id = 'copilot';
+    const service = services.ai;
     if (!service?.listModels) throw new NotAvailableError('refreshAiModels');
     const models = await service.listModels();
     const now = read();
@@ -682,7 +711,8 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       else if (id === 'calendar') await connectCalendar(input);
       else if (id === 'teams') await connectCalendar(input, 'teams');
       else if (id === 'datadog') await connectDatadog(input);
-      else await connectAi(id, input);
+      else if (id === 'bedrock') await connectAws(input);
+      else await connectAi(input);
     },
 
     async disconnect(id) {
@@ -691,7 +721,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       connecting.delete(id);
       if (id === 'azure') found = null;
       const service =
-        id === 'azure' ? services.azure : id === 'calendar' ? services.calendar : id === 'teams' ? services.teams : id === 'datadog' ? services.datadog : serviceOf(services, id);
+        id === 'azure' ? services.azure : id === 'calendar' ? services.calendar : id === 'teams' ? services.teams : id === 'datadog' ? services.datadog : id === 'bedrock' ? services.aws : services.ai;
       await service?.signOut().catch(() => undefined);
       write(connected.patchConnection(read(), id, { status: 'disconnected', detail: '' }));
       // Sem o calendário, as reuniões dele não ficam guardadas, nem na memória.
@@ -728,12 +758,17 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
           await readMeetings();
           const current = connected.connectionOf(read(), 'calendar');
           write(connected.patchConnection(read(), 'calendar', { ...current, status: 'connected', checkedAt: host.context().now }));
+        } else if (id === 'bedrock') {
+          // A AWS só diz quem é a conta: não custa nada e não é IA.
+          const answered = await need(services.aws, 'testConnection').test();
+          const current = connected.connectionOf(read(), id);
+          write(connected.patchConnection(read(), id, { ...current, status: 'connected', account: answered.account, method: answered.method, detail: answered.detail ?? current?.detail ?? '', checkedAt: host.context().now }));
         } else {
-          const answered = await need(serviceOf(services, id), 'testConnection').test();
+          const answered = await need(services.ai, 'testConnection').test();
           const current = connected.connectionOf(read(), id);
           const next = connected.patchConnection(read(), id, { ...current, status: 'connected', checkedAt: host.context().now });
           write(withOutsideSpend({ ...next, aiUsage: { ...next.aiUsage, used: next.aiUsage.used + Math.ceil(answered.credits) } }, 'connection-test', answered.credits, host.context().now));
-          void refreshAiModels(id).catch(() => undefined);
+          void refreshAiModels().catch(() => undefined);
         }
       } catch (error) {
         if (error instanceof NotAvailableError) throw error;

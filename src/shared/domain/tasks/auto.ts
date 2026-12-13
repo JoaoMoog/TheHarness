@@ -51,7 +51,7 @@ export function prevalidationBlocker(snapshot: Pick<Snapshot, 'systems' | 'repos
 }
 
 /**
- * A conexão com a IA em uso (o Copilot ou o Bedrock) tem um problema que a pessoa está resolvendo (ou está
+ * A conexão com a IA (o Copilot) tem um problema que a pessoa está resolvendo (ou está
  * sendo conectada de novo): o Automático espera em vez de escrever tarefas com
  * as regras simples, para que elas sejam escritas pela IA quando ela voltar.
  */

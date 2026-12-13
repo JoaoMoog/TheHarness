@@ -54,7 +54,7 @@ export function cleanAsk(ask: CloudAsk | undefined): CloudAsk {
   return { ...(stack && STACK.test(stack) ? { stack } : {}), ...(region && REGION.test(region) ? { region } : {}), ...(question ? { question } : {}) };
 }
 
-/** Se a AWS está pronta para o especialista: a conexão do Bedrock conectada (a mesma entrada na AWS). */
+/** Se a AWS está pronta para o especialista: a conexão da AWS conectada. */
 const awsReady = (snapshot: Snapshot): boolean => snapshot.connections.some((each) => each.id === 'bedrock' && each.status === 'connected');
 
 export function cloudCheckActions(host: CloudCheckHost): CloudCheckActions {

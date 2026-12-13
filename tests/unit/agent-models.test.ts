@@ -5,7 +5,7 @@ import { modelFor } from '@shared/domain/ai/ai-provider';
 import { migrate } from '@shared/application/persisted';
 import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 import { createSampleApi } from '@shared/adapters/sample/api';
-import { SAMPLE_BEDROCK_MODELS, SAMPLE_COPILOT_MODELS } from '@shared/adapters/sample/fake-services';
+import { SAMPLE_COPILOT_MODELS } from '@shared/adapters/sample/fake-services';
 
 const NOW = new Date('2026-12-11T15:00:00.000Z');
 const catalog = (models: AiModelInfo[]): AiModelCatalog => ({ fetchedAt: NOW.toISOString(), models });
@@ -29,13 +29,6 @@ describe('o modelo de cada agente', () => {
   it('sem a Fusion: o mais forte que aceita raciocínio, no alto', () => {
     const plain = catalog(SAMPLE_COPILOT_MODELS.filter((model) => model.id !== 'fusion'));
     expect(suggestedModel(plain, 'heavy')).toEqual({ model: 'claude-opus-5.5', effort: 'high' });
-  });
-
-  it('no Bedrock, pelo preço da tabela: Opus no pesado, Sonnet no médio, Haiku no leve', () => {
-    const bedrock = catalog(SAMPLE_BEDROCK_MODELS);
-    expect(suggestedModel(bedrock, 'heavy')).toEqual({ model: 'anthropic.claude-opus-5-5', effort: 'high' });
-    expect(suggestedModel(bedrock, 'medium')).toEqual({ model: 'anthropic.claude-sonnet-5', effort: 'medium' });
-    expect(suggestedModel(bedrock, 'light')).toEqual({ model: 'anthropic.claude-haiku-5-5', effort: 'low' });
   });
 
   it('o Copilot Free (só o Automático): todo agente fica no Automático; sem lista, nenhuma sugestão', () => {
@@ -92,12 +85,16 @@ describe('o modelo de cada agente', () => {
   it('o arquivo de dados guarda as escolhas e as listas; o que não é de um agente ou provedor conhecido fica de fora', () => {
     expect(readAgentModels({ copilot: { fixer: { model: 'gpt-5.4', effort: 'high' }, ninguem: { model: 'x' } }, openai: { fixer: { model: 'y' } } })).toEqual({ copilot: { fixer: { model: 'gpt-5.4', effort: 'high' } } });
     expect(readAgentModels({ copilot: { fixer: { model: 3 } } })).toBeUndefined();
-    expect(readModelCatalogs({ bedrock: { fetchedAt: NOW.toISOString(), models: [{ id: 'a', name: 'A', strength: 'strong' }, { id: 'b', strength: 'enorme' }] } })).toEqual({
-      bedrock: { fetchedAt: NOW.toISOString(), models: [{ id: 'a', name: 'A', strength: 'strong' }] },
+    expect(readModelCatalogs({ copilot: { fetchedAt: NOW.toISOString(), models: [{ id: 'a', name: 'A', strength: 'strong' }, { id: 'b', strength: 'enorme' }] } })).toEqual({
+      copilot: { fetchedAt: NOW.toISOString(), models: [{ id: 'a', name: 'A', strength: 'strong' }] },
     });
-    const state = migrate({ version: 5, settings: { agentModels: { bedrock: { writer: { model: 'anthropic.claude-haiku-5-5' } } }, modelCatalogs: { bedrock: { fetchedAt: NOW.toISOString(), models: SAMPLE_BEDROCK_MODELS } } } });
-    expect(state.settings.agentModels).toEqual({ bedrock: { writer: { model: 'anthropic.claude-haiku-5-5' } } });
-    expect(state.settings.modelCatalogs?.bedrock?.models).toHaveLength(3);
+    const state = migrate({ version: 5, settings: { agentModels: { copilot: { writer: { model: 'gpt-5.4-mini' } } }, modelCatalogs: { copilot: { fetchedAt: NOW.toISOString(), models: SAMPLE_COPILOT_MODELS } } } });
+    expect(state.settings.agentModels).toEqual({ copilot: { writer: { model: 'gpt-5.4-mini' } } });
+    expect(state.settings.modelCatalogs?.copilot?.models).toHaveLength(SAMPLE_COPILOT_MODELS.length);
+    // Desde a 0.34 a IA é só o Copilot: as escolhas e as listas do Bedrock de antes ficam de fora ao abrir.
+    const old = migrate({ version: 5, settings: { agentModels: { bedrock: { writer: { model: 'anthropic.claude-haiku-5-5' } } }, modelCatalogs: { bedrock: { fetchedAt: NOW.toISOString(), models: [{ id: 'a', name: 'A', strength: 'strong' }] } } } });
+    expect(old.settings).not.toHaveProperty('agentModels');
+    expect(old.settings).not.toHaveProperty('modelCatalogs');
     expect(migrate({ version: 5, settings: {} }).settings).not.toHaveProperty('agentModels');
   });
 

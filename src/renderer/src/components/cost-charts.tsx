@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { AiProviderId } from '@shared/domain/model';
+import type { SpendProviderId } from '@shared/domain/model';
 import type { CostBucket, CumulativePoint } from '@shared/domain/costs/dashboard';
 import { usd, usdShort } from '@shared/presentation/textos-costs';
 import { cx } from '@/components/kit';
@@ -16,8 +16,8 @@ import { t } from '@/textos';
  * legenda; e uma tabela com os mesmos números para quem não lê o gráfico.
  */
 
-export const PROVIDER_ORDER: readonly AiProviderId[] = ['copilot', 'bedrock'];
-export const PROVIDER_COLOR: Record<AiProviderId, string> = { copilot: 'var(--cost-copilot)', bedrock: 'var(--cost-bedrock)' };
+export const PROVIDER_ORDER: readonly SpendProviderId[] = ['copilot', 'bedrock'];
+export const PROVIDER_COLOR: Record<SpendProviderId, string> = { copilot: 'var(--cost-copilot)', bedrock: 'var(--cost-bedrock)' };
 
 const HEIGHT = 220;
 const PAD = { top: 14, right: 12, bottom: 26, left: 58 };
@@ -185,7 +185,7 @@ export function SpendColumns({ buckets, title }: { buckets: readonly CostBucket[
             <p className="text-muted-foreground">{t.costs.daily.future}</p>
           ) : (
             <ul className="mt-1 flex flex-col gap-0.5">
-              {PROVIDER_ORDER.map((provider) => (
+              {PROVIDER_ORDER.filter((provider) => provider === 'copilot' || shown.byProvider[provider] > 0).map((provider) => (
                 <li key={provider} className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-1.5">
                     <span aria-hidden className="inline-block size-2 rounded-sm" style={{ background: PROVIDER_COLOR[provider] }} />

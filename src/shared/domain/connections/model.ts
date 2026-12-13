@@ -7,8 +7,15 @@ export type ConnectionId = 'copilot' | 'bedrock' | 'azure' | 'calendar' | 'folde
 export type ConnectableId = 'azure' | 'copilot' | 'bedrock' | 'calendar' | 'teams' | 'datadog';
 /** Por que um clone não deu certo, em palavras que a tela sabe dizer. */
 export type CloneProblem = 'git-missing' | 'auth' | 'offline' | 'exists' | 'unexpected';
-/** Quem pode ser a IA do app: o GitHub Copilot ou o Claude no AWS Bedrock. */
-export type AiProviderId = 'copilot' | 'bedrock';
+/**
+ * Quem faz o trabalho de IA do app: o GitHub Copilot do usuário, só ele
+ * (decisão de 13/12/2026). A conexão `bedrock` continua existindo com esse id
+ * por compatibilidade, mas é a entrada na AWS (a voz do Polly, a saúde de
+ * produção, os custos, o CloudFormation), não uma IA.
+ */
+export type AiProviderId = 'copilot';
+/** Quem cobrou um gasto de IA já registrado: o Copilot, ou o Bedrock nos gastos antigos (até a 0.33). */
+export type SpendProviderId = AiProviderId | 'bedrock';
 /**
  * `connecting` enquanto o "Conectar" está em andamento; `unavailable` é uma
  * conexão que esta versão do app ainda não oferece.
@@ -70,14 +77,10 @@ export type ConnectionProblemKind =
   | 'm365-login-again'
   /** O login não terminou (fechado, recusado, demorou demais). */
   | 'm365-login-failed'
-  /** AWS: nenhuma credencial achada, ou a que foi achada não entra (perfil, chaves ou chave do Bedrock). */
+  /** AWS: nenhuma credencial achada, ou a que foi achada não entra (perfil, chaves ou login no navegador). */
   | 'aws-credentials'
   /** AWS: o login pelo navegador entrou, mas a conta não tem a permissão de entrar por ferramentas (SignInLocalDevelopmentAccess). */
   | 'aws-login-permission'
-  /** AWS: a conta entrou, mas não pode usar aquele modelo do Bedrock (acesso ao modelo ou permissão do IAM). */
-  | 'bedrock-no-access'
-  /** AWS: a região ou o modelo escolhido não existe no Bedrock. */
-  | 'bedrock-model'
   /** Datadog: nenhum token guardado, ou o Datadog recusou o que foi guardado (401/403). */
   | 'datadog-credentials'
   /** Datadog: entrou, mas o MCP não está liberado (a organização não ligou o acesso, ou falta a permissão mcp_read). */

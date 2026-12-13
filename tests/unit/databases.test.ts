@@ -383,7 +383,7 @@ describe('os bancos no motor', () => {
   it('analisa só nos bancos liberados e guarda a resposta na tarefa', async () => {
     const analyzeData = vi.fn(async (_input: { databases: Array<{ id: string }> }) => ({ ...pretendAnalysis('Pagamentos'), credits: 2, model: 'auto' }));
     const ai = { analyzeData } as unknown as AiService;
-    const h = host({ ai, bedrock: ai });
+    const h = host({ ai });
     const actions = databaseActions(h);
     const taskId = h.read().tasks[0]!.id;
     const run = actions.beginAnalysis(taskId, { question: 'Quantos boletos duplicados?', databaseIds: ['pagamentos-hml', 'prod'] });
@@ -403,7 +403,7 @@ describe('os bancos no motor', () => {
         new Promise((_, reject) => signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })))),
     );
     const ai = { analyzeData } as unknown as AiService;
-    const h = host({ ai, bedrock: ai });
+    const h = host({ ai });
     const actions = databaseActions(h);
     const taskId = h.read().tasks[0]!.id;
     const run = actions.beginAnalysis(taskId, { question: 'x', databaseIds: ['pagamentos-hml'] });

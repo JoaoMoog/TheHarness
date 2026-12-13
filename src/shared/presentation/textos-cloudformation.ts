@@ -26,7 +26,7 @@ export const cloudCheckTexts = {
   stop: 'Parar',
   starting: 'Procurando os modelos…',
   running: 'Conferindo…',
-  noAi: 'Conecte uma IA (Copilot ou Bedrock) em Conexões para o especialista trabalhar.',
+  noAi: 'Conecte o GitHub Copilot em Conexões para o especialista trabalhar.',
   noAws: 'A conexão da AWS não está pronta: o especialista confere só no computador. Para o rascunho na AWS, conecte em Conexões › AWS.',
   openConnections: 'Abrir Conexões',
   safe: 'Não cria recurso: o rascunho (change set) nunca é executado e é apagado em seguida.',

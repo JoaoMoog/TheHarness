@@ -16,7 +16,7 @@ export const incidentTexts = {
   hint: 'Quando um alarme do CloudWatch ou um monitor do Datadog dispara, o Maestro escreve o card de bug com os erros dos logs e a provável causa, e chama o agente de bug.',
   empty: 'Nenhum alarme disparou em produção. Quando disparar, ele aparece aqui.',
   off: 'Desligado em Ajustes › Administração (PRODUCAO_ERRO_CARD).',
-  noAws: 'Conecte a AWS (o Bedrock, com chaves de acesso ou um perfil) para o Maestro olhar os alarmes de produção.',
+  noAws: 'Conecte a AWS (login no navegador, chaves de acesso ou um perfil) para o Maestro olhar os alarmes de produção.',
   modeHint: {
     propor: 'Você decide: cada alarme espera o seu clique para virar card.',
     fazer: 'Automático: cada alarme vira card e o agente de bug começa sozinho.',

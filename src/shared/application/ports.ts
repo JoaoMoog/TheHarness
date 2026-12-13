@@ -675,15 +675,38 @@ export class FixError extends Error {
 /* ---------------------------------------------------------------------- IA */
 
 export interface AiSignIn {
-  /** O login do GitHub; no Bedrock, a conta e o papel da AWS. */
+  /** O login do GitHub. */
   account: string;
   method: ConnectionMethod;
   /** "Business", "Enterprise"… quando o serviço diz. */
   plan?: string;
-  /** O que mostrar no cartão, quando não é um plano: no Bedrock, o modelo e a região. */
+  /** O que mostrar no cartão, quando não é um plano. */
   detail?: string;
-  /** Bedrock, com o login da AWS no navegador: o perfil do ~/.aws/config que ficou com o login. */
+}
+
+/** Como a AWS entrou: a conta, o jeito e, com o login no navegador, o perfil que ficou com ele. */
+export interface AwsSignIn {
+  /** A conta da AWS (e o perfil ou a região). */
+  account: string;
+  method: ConnectionMethod;
+  /** O que mostrar no cartão: a região. */
+  detail?: string;
+  /** Com o login da AWS no navegador: o perfil do ~/.aws/config que ficou com o login. */
   awsProfile?: string;
+}
+
+/**
+ * A entrada na AWS do app (a conexão "AWS", que guarda o id `bedrock` por
+ * compatibilidade). Não é uma IA: serve a voz do Amazon Polly, a saúde de
+ * produção (CloudWatch), os custos da AWS e o especialista em CloudFormation.
+ * Entrar e conferir só pergunta à AWS quem é a conta (STS GetCallerIdentity),
+ * o que não custa nada e não pede permissão nenhuma.
+ */
+export interface AwsAccountService {
+  signIn(input: { step: StepReporter; signal: AbortSignal }): Promise<AwsSignIn>;
+  /** Confere que a entrada ainda vale ("Testar"). */
+  test(): Promise<AwsSignIn>;
+  signOut(): Promise<void>;
 }
 
 
@@ -1337,8 +1360,8 @@ export interface Services {
   repos?: ReposService;
   /** O GitHub Copilot. */
   ai?: AiService;
-  /** O Claude no AWS Bedrock: faz o mesmo que o Copilot, pela conta da AWS da empresa. */
-  bedrock?: AiService;
+  /** A entrada na AWS (a conexão de id `bedrock`): a voz do Polly, a saúde de produção, os custos, o CloudFormation. Não é IA. */
+  aws?: AwsAccountService;
   calendar?: CalendarService;
   /** As conversas do Teams, para os pedidos chegarem sozinhos. */
   teams?: TeamsService;

@@ -17,7 +17,7 @@ export type EmptyCause =
   | { kind: 'quiet' };
 
 function connected(connections: readonly Pick<Connection, 'id' | 'status'>[], need: EmptyNeed): boolean {
-  if (need === 'ai') return connections.some((each) => (each.id === 'copilot' || each.id === 'bedrock') && each.status === 'connected');
+  if (need === 'ai') return connections.some((each) => each.id === 'copilot' && each.status === 'connected');
   return connections.some((each) => each.id === need && each.status === 'connected');
 }
 

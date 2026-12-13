@@ -8,9 +8,6 @@ import type { Tone } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
-/** Em Administração: qual das IAs o app usa quando as duas estão conectadas. */
-export const AI_CHOICE = 'IA_PROVEDOR';
-
 /** Como entrar no GitHub para o Copilot: github.com, o GitHub da empresa (ghe.com) ou a conta EMU pelo login da Microsoft. */
 export type GithubLogin = 'github' | 'ghe' | 'entra';
 export const GITHUB_LOGINS: readonly GithubLogin[] = ['github', 'ghe', 'entra'];

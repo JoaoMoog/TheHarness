@@ -1,4 +1,4 @@
-import type { AiProviderId } from '../connections/model';
+import type { SpendProviderId } from '../connections/model';
 import type { Snapshot } from '../snapshot';
 import type { AiSpendKind } from '../tasks/cost';
 import type { Task } from '../tasks/model';
@@ -51,7 +51,7 @@ export interface SpendDay {
   credits: number;
   /** Quantas respostas da IA cobraram algo (uma fração quando o gasto foi dividido entre tarefas). */
   runs: number;
-  byProvider: Partial<Record<AiProviderId, number>>;
+  byProvider: Partial<Record<SpendProviderId, number>>;
   byArea: Partial<Record<SpendArea, number>>;
   /** Por id do sistema; '' é o que não é de sistema nenhum. */
   bySystem: Record<string, number>;
@@ -66,7 +66,7 @@ export const SPEND_LOG_DAYS = 400;
 
 export interface SpendEntry {
   credits: number;
-  provider: AiProviderId;
+  provider: SpendProviderId;
   area: SpendArea;
   at: string;
   /** As tarefas que dividem o gasto, em partes iguais. Vazio: um gasto fora de tarefa. */

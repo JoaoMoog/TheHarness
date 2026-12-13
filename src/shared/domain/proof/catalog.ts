@@ -8,7 +8,7 @@ import type { ProofConnection, RealFeatureId, RehearsalTarget } from './model';
  * Um método que não está aqui passa direto: não conta como uso nem é segurado.
  */
 
-export type ServiceKey = 'azure' | 'repos' | 'teams' | 'calendar' | 'health' | 'datadog' | 'databases' | 'ai' | 'bedrock' | 'updater' | 'dependencies';
+export type ServiceKey = 'azure' | 'repos' | 'teams' | 'calendar' | 'health' | 'datadog' | 'databases' | 'ai' | 'aws' | 'updater' | 'dependencies';
 
 export interface FeatureInfo {
   id: RealFeatureId;
@@ -113,7 +113,7 @@ export const METHOD_FEATURES: Readonly<Record<ServiceKey, Readonly<Record<string
   datadog: { monitors: 'datadog-monitors', errorCounts: 'datadog-logs', errorLogs: 'datadog-logs' },
   databases: { test: 'db-test', query: 'db-query', tables: 'db-query', columns: 'db-query', readDbeaver: 'db-dbeaver' },
   ai: each('copilot', AI_METHODS),
-  bedrock: each('bedrock', AI_METHODS),
+  aws: { test: 'bedrock', signIn: 'bedrock' },
   updater: { check: 'updater' },
   dependencies: { check: 'libraries' },
 };

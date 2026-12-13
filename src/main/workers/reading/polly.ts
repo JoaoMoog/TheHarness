@@ -5,11 +5,11 @@ import { SignatureV4 } from '@smithy/signature-v4';
 /**
  * A voz do Amazon Polly, que lê as perguntas do check-in como uma pessoa: as
  * vozes generativas (e, onde elas não existem, as neurais) em português do
- * Brasil. Usa a mesma entrada na AWS que o Bedrock (as chaves de acesso
- * guardadas pelo app, o perfil do AWS CLI ou o que a AWS já usa neste
- * computador), e passa pela mesma sessão de rede do resto do app, que segue o
- * proxy e os certificados do Windows. Uma chave só do Bedrock não serve: o
- * Polly pede uma assinatura do IAM.
+ * Brasil. Usa a entrada na AWS do app (as chaves de acesso guardadas pelo
+ * app, o perfil do AWS CLI ou o que a AWS já usa neste computador), e passa
+ * pela mesma sessão de rede do resto do app, que segue o proxy e os
+ * certificados do Windows. É o único uso da AWS que lembra IA: a voz. O
+ * resto da IA do app é o GitHub Copilot do usuário.
  *
  * O texto da pergunta vai para a AWS para virar som; o som volta e não é
  * guardado. Sem a AWS, ou se ela falhar, quem lê é a voz Faber, neste
@@ -24,8 +24,6 @@ export interface PollySettings {
   accessKeyId?: string;
   secretAccessKey?: string;
   sessionToken?: string;
-  /** Uma chave só do Bedrock: não assina pedidos ao Polly. */
-  bedrockKeyOnly?: boolean;
 }
 
 export interface PollyCredentials {
@@ -36,7 +34,7 @@ export interface PollyCredentials {
 
 export interface PollyOptions {
   settings(): PollySettings;
-  /** Se a AWS está conectada no app (o Bedrock), sem chave própria do Polly. */
+  /** Se a AWS está conectada no app, sem chave própria do Polly. */
   connected(): boolean;
   fetch: typeof fetch;
   /** Quem dá as credenciais; os testes passam umas de mentira. */
@@ -62,14 +60,14 @@ const TIMEOUT_MS = 15_000;
 const MOST_CHARACTERS = 2_900;
 type Engine = 'generative' | 'neural';
 
-/** Se há como assinar: chaves guardadas, um perfil, ou a AWS conectada sem ser só pela chave do Bedrock. */
+/** Se há como assinar: chaves guardadas, um perfil, ou a AWS conectada (o que a AWS já usa neste computador). */
 export function canSign(settings: PollySettings, connected: boolean): boolean {
   if (settings.accessKeyId && settings.secretAccessKey) return true;
   if (settings.profile) return true;
-  return connected && !settings.bedrockKeyOnly;
+  return connected;
 }
 
-/** As credenciais, na mesma ordem do Bedrock: as chaves guardadas, o perfil, o que a AWS já usa neste computador. */
+/** As credenciais, na mesma ordem do resto da AWS do app: as chaves guardadas, o perfil, o que a AWS já usa neste computador. */
 async function credentialsOf(settings: PollySettings): Promise<PollyCredentials> {
   if (settings.accessKeyId && settings.secretAccessKey) {
     return { accessKeyId: settings.accessKeyId, secretAccessKey: settings.secretAccessKey, ...(settings.sessionToken ? { sessionToken: settings.sessionToken } : {}) };

@@ -302,13 +302,16 @@ export function proofActions(host: ProofHost): ProofActions {
         });
     }
 
-    // A IA: só a lista de modelos, que não gasta crédito.
-    for (const id of ['copilot', 'bedrock'] as const) {
-      const ai = id === 'copilot' ? services.ai : services.bedrock;
-      if (!ai || !connected(id)) probes.push({ id, connection: id, skip: cc.skip.notConnected(name[id]) });
-      else if (!ai.listModels) probes.push({ id, connection: id, skip: cc.skip.notOffered });
-      else probes.push({ id, connection: id, permission: perm[id], run: async () => ({ status: 'ok', said: cc.readModels((await ai.listModels!()).length) }) });
-    }
+    // A IA (o Copilot): só a lista de modelos, que não gasta crédito.
+    const ai = services.ai;
+    if (!ai || !connected('copilot')) probes.push({ id: 'copilot', connection: 'copilot', skip: cc.skip.notConnected(name.copilot) });
+    else if (!ai.listModels) probes.push({ id: 'copilot', connection: 'copilot', skip: cc.skip.notOffered });
+    else probes.push({ id: 'copilot', connection: 'copilot', permission: perm.copilot, run: async () => ({ status: 'ok', said: cc.readModels((await ai.listModels!()).length) }) });
+
+    // A entrada na AWS: só pergunta quem é a conta, o que não custa nada.
+    const aws = services.aws;
+    if (!aws || !connected('bedrock')) probes.push({ id: 'bedrock', connection: 'bedrock', skip: cc.skip.notConnected(name.bedrock) });
+    else probes.push({ id: 'bedrock', connection: 'bedrock', permission: perm.bedrock, run: async () => ({ status: 'ok', said: cc.readAwsAccount((await aws.test()).account) }) });
 
     // A atualização do app: procura, sem baixar.
     const updater = services.updater;

@@ -3,13 +3,12 @@ import { variableValue } from '../connections/variables';
 import { agentModelOf, modelSpec } from './agent-models';
 
 /**
- * Qual IA o app usa agora. São duas possíveis, o GitHub Copilot e o Claude no
- * AWS Bedrock, e a pessoa pode usar só uma delas ou as duas. Tudo o que o app
- * faz com IA (organizar um pedido, pré-validar, a Conversa) vai para uma só:
- *
- * - a escolhida em Administração (IA_PROVEDOR), quando ela está conectada;
- * - senão, a que estiver conectada, o Copilot primeiro;
- * - sem nenhuma conectada, nenhuma.
+ * Qual IA o app usa: o GitHub Copilot do usuário, e só ele. Tudo o que o app
+ * faz com IA (organizar um pedido, pré-validar, os agentes, a Conversa) passa
+ * pela conta do Copilot de quem usa o app. A AWS continua conectável, mas para
+ * outras coisas: a voz do Amazon Polly, a saúde de produção, os custos da AWS e
+ * o especialista em CloudFormation. Até a 0.33 o Claude no Bedrock também
+ * podia ser a IA; isso acabou em 13/12/2026, por decisão do João.
  */
 
 /** O que decide a IA: as conexões (sem elas, nenhuma está conectada) e Administração. */
@@ -18,43 +17,31 @@ export interface AiChoiceInput {
   variables: readonly Variable[];
 }
 
-export const AI_PROVIDERS: readonly AiProviderId[] = ['copilot', 'bedrock'];
+export const AI_PROVIDERS: readonly AiProviderId[] = ['copilot'];
 
 export const isAiProvider = (id: string): id is AiProviderId => (AI_PROVIDERS as readonly string[]).includes(id);
 
-export function activeAi(
-  snapshot: AiChoiceInput,
-): AiProviderId | null {
-  const connected = (id: AiProviderId): boolean =>
-    (snapshot.connections ?? []).some((connection) => connection.id === id && connection.status === 'connected');
-  const chosen = variableValue(snapshot.variables, 'IA_PROVEDOR');
-  if (chosen && isAiProvider(chosen) && connected(chosen)) return chosen;
-  return AI_PROVIDERS.find(connected) ?? null;
+/** A IA conectada agora: o Copilot, quando está conectado; senão, nenhuma. */
+export function activeAi(snapshot: AiChoiceInput): AiProviderId | null {
+  return (snapshot.connections ?? []).some((connection) => connection.id === 'copilot' && connection.status === 'connected') ? 'copilot' : null;
 }
 
-/**
- * A IA a que um pedido vai, mesmo sem nenhuma conectada ainda: a escolhida, a
- * conectada, ou o Copilot (o caminho de sempre, que diz o que falta).
- */
-export function aiTarget(
-  snapshot: AiChoiceInput,
-): AiProviderId {
-  const chosen = variableValue(snapshot.variables, 'IA_PROVEDOR');
-  return activeAi(snapshot) ?? (chosen && isAiProvider(chosen) ? chosen : 'copilot');
+/** A IA a que um pedido vai, mesmo sem ela conectada ainda: o Copilot (o caminho que diz o que falta). */
+export function aiTarget(_snapshot: AiChoiceInput): AiProviderId {
+  return 'copilot';
 }
 
 /**
  * O modelo de um pedido à IA. Com o agente que faz o trabalho: o modelo dele
  * (o que a pessoa escolheu na tela Agentes, ou o sugerido pela lista do
- * provedor, `domain/ai/agent-models`), já com o nível e o raciocínio. Sem
- * agente, ou sem lista ainda: o de Administração (COPILOT_MODELO ou
- * BEDROCK_MODELO), ou "auto", para o próprio serviço escolher.
+ * Copilot, `domain/ai/agent-models`), já com o nível e o raciocínio. Sem
+ * agente, ou sem lista ainda: o de Administração (COPILOT_MODELO), ou "auto",
+ * para o próprio Copilot escolher.
  */
 export function modelFor(snapshot: AiChoiceInput & { settings?: Pick<Settings, 'agentModels' | 'modelCatalogs'> }, agent?: AgentId): string {
-  const target = aiTarget(snapshot);
-  const chosen = agent ? agentModelOf(snapshot.settings, target, agent) : undefined;
+  const chosen = agent ? agentModelOf(snapshot.settings, 'copilot', agent) : undefined;
   if (chosen) return modelSpec(chosen.choice);
-  return variableValue(snapshot.variables, target === 'bedrock' ? 'BEDROCK_MODELO' : 'COPILOT_MODELO') ?? 'auto';
+  return variableValue(snapshot.variables, 'COPILOT_MODELO') ?? 'auto';
 }
 
 /** Só o nome do modelo, sem o nível e o raciocínio que `modelFor` junta. */

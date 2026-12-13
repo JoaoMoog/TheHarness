@@ -123,11 +123,10 @@ export interface ConnectInput {
   githubHost?: string;
   /** Microsoft 365: o ID do app que a TI da empresa registrou, digitado no card. */
   clientId?: string;
-  /** AWS Bedrock: a região, o perfil do AWS CLI e o modelo, digitados no card. Vazio apaga. */
+  /** AWS: a região e o perfil do AWS CLI, digitados no card. Vazio apaga. */
   region?: string;
   profile?: string;
-  model?: string;
-  /** AWS Bedrock: "browser" entra pelo login da AWS no navegador (o app faz o aws login); "profile" usa o perfil ou a chave. */
+  /** AWS: "browser" entra pelo login da AWS no navegador (o app faz o aws login); "profile" usa o perfil ou as chaves. */
   awsLogin?: 'browser' | 'profile';
   /** Datadog: o site da conta (datadoghq.com, datadoghq.eu…), escolhido no card. O token vai à parte, cifrado. */
   datadogSite?: string;
@@ -426,7 +425,7 @@ export interface MaestroApi {
   /** Prova que a conexão funciona: uma chamada barata ao Azure; uma pergunta pequenininha à IA ("Testar IA"). */
   testConnection(id: ConnectableId): Promise<void>;
   /** Pede de novo ao provedor de IA (o em uso, ou o dado) a lista de modelos da conta da pessoa, para cada agente usar o dele. */
-  refreshAiModels(provider?: 'copilot' | 'bedrock'): Promise<void>;
+  refreshAiModels(provider?: 'copilot'): Promise<void>;
   /** Procura de novo os repositórios neste computador. */
   findRepositories(): Promise<void>;
   /**

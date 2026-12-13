@@ -25,7 +25,7 @@ import { allowedOf, checkSecrets, secretAlert, withSecretScan } from '../review/
 import { addAlerts } from '../../domain/control/alerts';
 import { ConnectError, FixError, NotAvailableError, PrevalidationError, isAbort } from '../ports';
 import type { AiService, PriorReading, ReviewInput, Services } from '../ports';
-import type { AiProviderId } from '../../domain/connections/model';
+import type { SpendProviderId } from '../../domain/connections/model';
 
 /**
  * Os dois agentes de uma tarefa, depois da pré-validação:
@@ -140,7 +140,7 @@ export function agentActions(host: AgentsHost): AgentActions {
   const creditsOf = (snapshot: Snapshot): number => Number(variableValue(snapshot.variables, 'COPILOT_LIMITE_CREDITOS')) || DEFAULT_CREDITS;
 
   /** O que a IA gastou conta, terminando bem ou não: no mês e na conta da tarefa (e no limite do dia, quando foi sozinha). */
-  function spend(credits: number, on: { taskId: string; kind: AiSpendKind; provider: AiProviderId; auto?: boolean }): void {
+  function spend(credits: number, on: { taskId: string; kind: AiSpendKind; provider: SpendProviderId; auto?: boolean }): void {
     if (credits <= 0) return;
     const now = read();
     const used = { ...now.aiUsage, used: now.aiUsage.used + Math.ceil(credits) };

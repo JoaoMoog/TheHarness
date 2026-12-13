@@ -1,4 +1,4 @@
-import type { AiProviderId } from '../connections/model';
+import type { SpendProviderId } from '../connections/model';
 import type { Snapshot } from '../snapshot';
 import type { Task } from './model';
 import { toLocalDateString } from '../../kernel/time';
@@ -14,8 +14,8 @@ const SPEND_DAYS = 60;
  * Só entra aqui o que foi medido de verdade em cada pedido:
  * - GitHub Copilot: os créditos de IA que o próprio Copilot informa em cada
  *   resposta (1 crédito = US$ 0,01). No plano Free nada é cobrado.
- * - AWS Bedrock: os tokens que a AWS informa em cada resposta, vezes o preço de
- *   tabela do modelo. A fatura pode sair menor (desconto, plano de economia).
+ * - AWS Bedrock, só nos gastos de antes da 0.34 (hoje a IA é só o Copilot):
+ *   os tokens que a AWS informou, vezes o preço de tabela do modelo.
  *
  * O resto da AWS (servidores, banco, CloudWatch) não tem como ser separado por
  * tarefa e fica de fora, em vez de ser estimado sem base. Organizar um pedido
@@ -63,7 +63,7 @@ export interface TaskSpendLine {
 
 /** O que a IA já gastou numa tarefa, somado; nunca é substituído por uma execução mais nova. */
 export interface TaskSpend {
-  byProvider: Partial<Record<AiProviderId, number>>;
+  byProvider: Partial<Record<SpendProviderId, number>>;
   byKind: Partial<Record<AiSpendKind, TaskSpendLine>>;
   /** Por dia local ("2026-11-25"), das últimas semanas: para "Minha semana em números". Ausente nas contas de antes da 0.19. */
   byDay?: Record<string, TaskSpendLine>;
@@ -72,7 +72,7 @@ export interface TaskSpend {
 }
 
 export interface SpendInput {
-  provider: AiProviderId;
+  provider: SpendProviderId;
   kind: AiSpendKind;
   credits: number;
   at: string;
@@ -155,7 +155,7 @@ export interface TaskCost {
 export interface CostOverview {
   /** Todas as tarefas somadas. */
   credits: number;
-  byProvider: Partial<Record<AiProviderId, number>>;
+  byProvider: Partial<Record<SpendProviderId, number>>;
   /** Cada trabalho somado em todas as tarefas, com a média por execução: é o que diz se vale automatizar. */
   lines: CostLine[];
   /** As tarefas que mais gastaram, da mais cara para a mais barata. */
@@ -166,7 +166,7 @@ export interface CostOverview {
 
 /** O resumo de custo de todas as tarefas, para a tela dos agentes. */
 export function costOverview(tasks: readonly Task[], top = 5): CostOverview {
-  const byProvider: Partial<Record<AiProviderId, number>> = {};
+  const byProvider: Partial<Record<SpendProviderId, number>> = {};
   const byKind: TaskSpend['byKind'] = {};
   const counted: TaskCost[] = [];
   for (const task of tasks) {
@@ -174,7 +174,7 @@ export function costOverview(tasks: readonly Task[], top = 5): CostOverview {
     const credits = totalCredits(spend);
     if (!spend || credits <= 0) continue;
     counted.push({ task, credits });
-    for (const [provider, value] of Object.entries(spend.byProvider) as Array<[AiProviderId, number | undefined]>) {
+    for (const [provider, value] of Object.entries(spend.byProvider) as Array<[SpendProviderId, number | undefined]>) {
       byProvider[provider] = (byProvider[provider] ?? 0) + (value ?? 0);
     }
     for (const kind of AI_SPEND_KINDS) {

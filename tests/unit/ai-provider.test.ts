@@ -2,42 +2,43 @@ import { describe, expect, it } from 'vitest';
 import type { Connection, Variable } from '@shared/domain/model';
 import { activeAi, aiTarget, modelFor } from '@shared/domain/ai/ai-provider';
 import { featuresOf } from '@shared/domain/connections/features';
+import { variableDef } from '@shared/domain/connections/variables';
 
 const on = (id: Connection['id']): Pick<Connection, 'id' | 'status'> => ({ id, status: 'connected' });
 const off = (id: Connection['id']): Pick<Connection, 'id' | 'status'> => ({ id, status: 'disconnected' });
-const chosen = (value: string): Variable[] => [{ name: 'IA_PROVEDOR', value, set: true, source: 'you' }];
+const model = (value: string): Variable[] => [{ name: 'COPILOT_MODELO', value, set: true, source: 'you' }];
 
+// Decisão de 13/12/2026: toda a IA do app é o GitHub Copilot do usuário; a AWS (a conexão de id `bedrock`) só serve a voz, a produção e os custos.
 describe('qual IA o app usa', () => {
-  it('só o Bedrock conectado: é ele', () => {
-    expect(activeAi({ connections: [off('copilot'), on('bedrock')], variables: [] })).toBe('bedrock');
+  it('é sempre o Copilot: a AWS conectada não vira IA', () => {
+    expect(activeAi({ connections: [off('copilot'), on('bedrock')], variables: [] })).toBeNull();
+    expect(activeAi({ connections: [on('copilot'), on('bedrock')], variables: [] })).toBe('copilot');
+    expect(aiTarget({ connections: [on('bedrock')], variables: [] })).toBe('copilot');
   });
 
-  it('as duas conectadas: o Copilot, a não ser que a pessoa escolha o Bedrock', () => {
-    const connections = [on('copilot'), on('bedrock')];
-    expect(activeAi({ connections, variables: [] })).toBe('copilot');
-    expect(activeAi({ connections, variables: chosen('bedrock') })).toBe('bedrock');
-  });
-
-  it('a escolhida desconectada não impede a outra de trabalhar', () => {
-    expect(activeAi({ connections: [on('copilot'), off('bedrock')], variables: chosen('bedrock') })).toBe('copilot');
-  });
-
-  it('sem nenhuma conectada, nenhuma; o pedido vai para a escolhida', () => {
-    expect(activeAi({ connections: [off('copilot'), off('bedrock')], variables: [] })).toBeNull();
-    expect(aiTarget({ connections: [], variables: chosen('bedrock') })).toBe('bedrock');
+  it('sem o Copilot conectado, nenhuma; o pedido vai para o Copilot, que diz o que falta', () => {
+    expect(activeAi({ connections: [off('copilot')], variables: [] })).toBeNull();
     expect(aiTarget({ connections: [], variables: [] })).toBe('copilot');
   });
 
-  it('cada IA usa o modelo dela', () => {
+  it('o modelo é o do Copilot: "auto" ou o de Administração', () => {
     expect(modelFor({ connections: [on('copilot')], variables: [] })).toBe('auto');
-    expect(modelFor({ connections: [on('bedrock')], variables: [] })).toBe('anthropic.claude-opus-5-5');
+    expect(modelFor({ connections: [on('copilot'), on('bedrock')], variables: model('gpt-5.5') })).toBe('gpt-5.5');
   });
 
-  it('os recursos de IA ligam com qualquer uma das duas', () => {
-    const features = featuresOf([on('bedrock'), on('folders')]);
+  it('os recursos de IA só ligam com o Copilot', () => {
+    expect(featuresOf([on('bedrock'), on('folders')]).ai).toBe(false);
+    const features = featuresOf([on('copilot'), on('folders')]);
     expect(features.ai).toBe(true);
     expect(features.organize).toBe(true);
     expect(features.prevalidate).toBe(true);
-    expect(featuresOf([off('bedrock'), off('copilot')]).ai).toBe(false);
+  });
+
+  it('não há mais escolha de provedor nem modelo do Bedrock em Administração', () => {
+    expect(variableDef('IA_PROVEDOR')).toBeUndefined();
+    expect(variableDef('BEDROCK_MODELO')).toBeUndefined();
+    expect(variableDef('AWS_BEARER_TOKEN_BEDROCK')).toBeUndefined();
+    // A voz continua pela AWS.
+    expect(variableDef('POLLY_VOZ')).toBeDefined();
   });
 });

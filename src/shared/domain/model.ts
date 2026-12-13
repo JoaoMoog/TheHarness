@@ -139,7 +139,7 @@ export interface Settings {
   /** O que é "pronto" para cada tipo de card antes da homologação (`domain/quality/done`). Ausente (ou sem um tipo): a lista de fábrica. */
   doneLists?: Partial<DoneLists>;
   /** A última lista de modelos que cada provedor devolveu para a conta da pessoa. */
-  modelCatalogs?: Partial<Record<'copilot' | 'bedrock', AiModelCatalog>>;
+  modelCatalogs?: Partial<Record<'copilot', AiModelCatalog>>;
   /** Quantos agentes automáticos trabalham ao mesmo tempo (`domain/ai/parallel`). Ausente: 3. */
   parallelAgents?: number;
   /** O ambiente de teste por PR: qual pipeline cria, quanto custa e quando desliga sozinho (`domain/delivery/pr-environments`). */

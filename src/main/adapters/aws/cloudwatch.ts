@@ -5,11 +5,10 @@ import type { CloudWatchAlarm, HealthService } from '@shared/application/ports';
 
 /**
  * Os alarmes do CloudWatch e os erros do CloudWatch Logs, para a saúde de
- * produção depois de uma Subida. Usa a mesma entrada na AWS que o Bedrock e o
- * Polly (as chaves de acesso guardadas pelo app, o perfil do AWS CLI ou o que
- * a AWS já usa neste computador) e passa pela mesma sessão de rede do resto do
- * app. Uma chave só do Bedrock não serve: estes pedidos pedem uma assinatura
- * do IAM. Só lê: cloudwatch:DescribeAlarms e logs:FilterLogEvents bastam.
+ * produção depois de uma Subida. Usa a mesma entrada na AWS que o Polly (as
+ * chaves de acesso guardadas pelo app, o perfil do AWS CLI ou o que a AWS já
+ * usa neste computador) e passa pela mesma sessão de rede do resto do app.
+ * Só lê: cloudwatch:DescribeAlarms e logs:FilterLogEvents bastam.
  */
 
 export interface CloudWatchSettings {
@@ -18,8 +17,6 @@ export interface CloudWatchSettings {
   accessKeyId?: string;
   secretAccessKey?: string;
   sessionToken?: string;
-  /** Uma chave só do Bedrock: não assina pedidos. */
-  bedrockKeyOnly?: boolean;
 }
 
 export interface AwsCredentials {
@@ -30,7 +27,7 @@ export interface AwsCredentials {
 
 export interface CloudWatchOptions {
   settings(): CloudWatchSettings;
-  /** Se a AWS está conectada no app (o Bedrock). */
+  /** Se a AWS está conectada no app. */
   connected(): boolean;
   fetch: typeof fetch;
   /** Quem dá as credenciais; os testes passam umas de mentira. */
@@ -49,11 +46,11 @@ const LOG_PAGES = 5;
 const COST_PAGES = 5;
 const COST_EXPLORER_REGION = 'us-east-1';
 
-/** Se há como assinar: chaves guardadas, um perfil, ou a AWS conectada sem ser só pela chave do Bedrock. */
+/** Se há como assinar: chaves guardadas, um perfil, ou a AWS conectada (o que a AWS já usa neste computador). */
 export function canSign(settings: CloudWatchSettings, connected: boolean): boolean {
   if (settings.accessKeyId && settings.secretAccessKey) return true;
   if (settings.profile) return true;
-  return connected && !settings.bedrockKeyOnly;
+  return connected;
 }
 
 export async function credentialsOf(settings: CloudWatchSettings): Promise<AwsCredentials> {

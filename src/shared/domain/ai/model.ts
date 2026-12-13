@@ -245,7 +245,7 @@ export interface AiModelInfo {
   price?: ModelPrice;
   /** Copilot: quanto ele cobra perto do modelo base (1 = o preço base). */
   multiplier?: number;
-  /** Bedrock: US$ por milhão de tokens (entrada, saída), da tabela do app. */
+  /** US$ por milhão de tokens (entrada, saída): o preço por token que o Copilot informa de cada modelo. */
   dollars?: { input: number; output: number };
   /** Os níveis de raciocínio que o modelo aceita, do mais leve ao mais forte. Vazio: não aceita. */
   efforts?: string[];
@@ -268,7 +268,7 @@ export interface AgentModelChoice {
 }
 
 /** O que a pessoa escolheu em cada agente, por provedor (os nomes dos modelos mudam de um para o outro). Ausente: o sugerido. */
-export type AgentModels = Partial<Record<'copilot' | 'bedrock', Partial<Record<AgentId, AgentModelChoice>>>>;
+export type AgentModels = Partial<Record<'copilot', Partial<Record<AgentId, AgentModelChoice>>>>;
 
 /* ------------------------------------------- o jeito de cada agente e os fluxos */
 

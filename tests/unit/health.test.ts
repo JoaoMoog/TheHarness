@@ -235,8 +235,8 @@ describe('o CloudWatch de verdade', () => {
     expect(JSON.parse(logs[1]!.body)).toMatchObject({ logGroupName: '/ecs/portal-prod', filterPattern: '?ERROR', startTime: LIVE_AT.getTime(), nextToken: 'p2' });
   });
 
-  it('uma chave só do Bedrock não assina', () => {
-    const service = createCloudWatchService({ settings: () => ({ region: 'us-east-1', bedrockKeyOnly: true }), connected: () => true, fetch: vi.fn() as never });
+  it('sem chaves, perfil nem a AWS conectada, não assina', () => {
+    const service = createCloudWatchService({ settings: () => ({ region: 'us-east-1' }), connected: () => false, fetch: vi.fn() as never });
     expect(service.available()).toBe(false);
   });
 });

@@ -20,11 +20,11 @@ const EFFORTS: Readonly<Record<string, string>> = {
 export const modelTexts = {
   panelTitle: 'Modelos de IA',
   panelIntro:
-    'Cada agente usa um modelo do tamanho do trabalho dele: o mais forte para corrigir e revisar código, um equilibrado para ler, e o mais barato para trabalho leve, como ler mensagens do Teams. A lista vem da sua conta no provedor.',
-  provider: { copilot: 'GitHub Copilot', bedrock: 'AWS Bedrock' } satisfies Record<AiProviderId, string>,
+    'Cada agente usa um modelo do tamanho do trabalho dele: o mais forte para corrigir e revisar código, um equilibrado para ler, e o mais barato para trabalho leve, como ler mensagens do Teams. A lista vem da sua conta do GitHub Copilot.',
+  provider: { copilot: 'GitHub Copilot' } satisfies Record<AiProviderId, string>,
   listFrom: (provider: string, models: number, ago: string) => `${models === 1 ? '1 modelo' : `${models} modelos`} na sua conta do ${provider}, lista de ${ago}.`,
   noList: (provider: string) => `O app ainda não tem a lista de modelos do ${provider}. Enquanto isso, todos os agentes usam o modelo de Ajustes › Avançado.`,
-  noAi: 'Conecte o GitHub Copilot ou o AWS Bedrock em Conexões para cada agente ter o modelo dele.',
+  noAi: 'Conecte o GitHub Copilot em Conexões para cada agente ter o modelo dele.',
   refresh: 'Atualizar lista',
   refreshing: 'Buscando…',
   refreshed: 'Lista de modelos atualizada.',

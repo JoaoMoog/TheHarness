@@ -162,8 +162,10 @@ function Daily({ board }: { board: CostDashboard }): ReactNode {
   const weekly = board.period === 'quarter';
   const title = weekly ? c.daily.titleWeek : c.daily.title;
   const totals = Object.fromEntries(board.byProvider.map((slice) => [slice.key, slice.dollars]));
+  // O Bedrock só aparece quando o período tem gasto antigo dele (até a 0.33); a IA hoje é só o Copilot.
   const used = PROVIDER_ORDER.filter((provider) => (totals[provider] ?? 0) > 0);
-  const legend = (used.length > 0 ? used : PROVIDER_ORDER).map((provider) => ({ label: c.providers[provider], color: PROVIDER_COLOR[provider], value: usd(totals[provider] ?? 0) }));
+  const shown = used.length > 0 ? used : (['copilot'] as const);
+  const legend = shown.map((provider) => ({ label: c.providers[provider], color: PROVIDER_COLOR[provider], value: usd(totals[provider] ?? 0) }));
   return (
     <Panel aria-labelledby="costs-daily-title">
       <PanelHeader title={title} id="costs-daily-title" />
@@ -181,7 +183,7 @@ function Daily({ board }: { board: CostDashboard }): ReactNode {
                   <thead className="sticky top-0 bg-card text-left text-caption text-muted-foreground">
                     <tr>
                       <th className="px-3 py-1.5 font-medium">{c.table.when}</th>
-                      {PROVIDER_ORDER.map((provider) => (
+                      {shown.map((provider) => (
                         <th key={provider} className="px-3 py-1.5 text-right font-medium">
                           {c.providers[provider]}
                         </th>
@@ -195,7 +197,7 @@ function Daily({ board }: { board: CostDashboard }): ReactNode {
                       .map((bucket) => (
                         <tr key={bucket.from}>
                           <td className="px-3 py-1 tabular-nums">{bucket.from === bucket.to ? c.daily.day(bucket.from) : c.daily.week(bucket.from, bucket.to)}</td>
-                          {PROVIDER_ORDER.map((provider) => (
+                          {shown.map((provider) => (
                             <td key={provider} className="px-3 py-1 text-right tabular-nums">
                               {usd(bucket.byProvider[provider])}
                             </td>
@@ -383,12 +385,12 @@ function CopilotUsage(): ReactNode {
   );
 }
 
-function How(): ReactNode {
+function How({ board }: { board: CostDashboard }): ReactNode {
   return (
     <Disclosure summary={c.how.title}>
       <ul className="flex list-disc flex-col gap-1 pl-5 text-caption text-muted-foreground">
         <li>{c.how.copilot}</li>
-        <li>{c.how.bedrock}</li>
+        {board.byProvider.some((slice) => slice.key === 'bedrock' && slice.dollars > 0) ? <li>{c.how.bedrock}</li> : null}
         <li>{c.how.forecast}</li>
         <li>{c.deliveriesHow}</li>
         <li>{c.how.aws}</li>
@@ -423,7 +425,7 @@ export function CostsScreen(): ReactNode {
           <PanelHeader title={c.empty.title} id="costs-empty-title" />
           <div className="flex flex-col gap-3 px-5 pb-5">
             <p className="text-sm text-muted-foreground">{c.empty.body}</p>
-            <How />
+            <How board={board} />
           </div>
         </Panel>
       ) : null}
@@ -450,7 +452,7 @@ export function CostsScreen(): ReactNode {
           <Breakdowns board={board} />
           <CostByWorkPanel />
           <Tasks board={board} />
-          <How />
+          <How board={board} />
         </>
       )}
     </>

@@ -52,7 +52,7 @@ export const POLLY_VOICES = ['Camila', 'Vitoria', 'Thiago'] as const;
 export const QUESTION_GROUPS: readonly QuestionGroup[] = [
   {
     id: 'ai',
-    questions: [choice('IA_PROVEDOR'), choice('RESUMO_IA'), choice('BUILD_CORRECAO_IA'), choice('REVISAO_IA')],
+    questions: [choice('RESUMO_IA'), choice('BUILD_CORRECAO_IA'), choice('REVISAO_IA')],
   },
   {
     id: 'quality',

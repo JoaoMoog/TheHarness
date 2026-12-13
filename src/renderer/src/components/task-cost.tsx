@@ -6,7 +6,7 @@ import { isScreenAvailable } from '@shared/domain/connections/features';
 import { isScreenHidden } from '@shared/domain/settings/functions';
 import { usd } from '@shared/presentation/textos-costs';
 import { useHiddenFunctions } from '@/lib/functions';
-import type { AiProviderId, Task } from '@shared/domain/model';
+import type { SpendProviderId, Task } from '@shared/domain/model';
 import { costLines, costOverview, dollarsOf, totalCredits } from '@shared/domain/tasks/cost';
 import type { CostLine } from '@shared/domain/tasks/cost';
 import { whenWas } from '@shared/presentation/format/dates';
@@ -19,8 +19,8 @@ import { t } from '@/textos';
 
 const money = (credits: number): string => t.cost.money(dollarsOf(credits));
 
-function Providers({ byProvider }: { byProvider: Partial<Record<AiProviderId, number>> }): ReactNode {
-  const used = (Object.entries(byProvider) as Array<[AiProviderId, number | undefined]>).filter(([, credits]) => (credits ?? 0) > 0);
+function Providers({ byProvider }: { byProvider: Partial<Record<SpendProviderId, number>> }): ReactNode {
+  const used = (Object.entries(byProvider) as Array<[SpendProviderId, number | undefined]>).filter(([, credits]) => (credits ?? 0) > 0);
   if (used.length === 0) return null;
   return (
     <span className="flex flex-wrap gap-2">
@@ -52,12 +52,12 @@ function Lines({ lines, average }: { lines: CostLine[]; average: boolean }): Rea
   );
 }
 
-function How(): ReactNode {
+function How({ oldBedrock }: { oldBedrock: boolean }): ReactNode {
   return (
     <Disclosure summary={t.cost.how}>
       <ul className="flex list-disc flex-col gap-1 pl-5 text-caption text-muted-foreground">
         <li>{t.cost.howCopilot}</li>
-        <li>{t.cost.howBedrock}</li>
+        {oldBedrock ? <li>{t.cost.howBedrock}</li> : null}
         <li>{t.cost.howAws}</li>
       </ul>
     </Disclosure>
@@ -135,7 +135,7 @@ export function CostByWorkPanel(): ReactNode {
       <div className="flex flex-col gap-2 px-5 pb-5">
         <p className="text-caption text-muted-foreground">{t.cost.byWorkHint}</p>
         <Lines lines={overview.lines} average />
-        <How />
+        <How oldBedrock={(overview.byProvider.bedrock ?? 0) > 0} />
       </div>
     </Panel>
   );

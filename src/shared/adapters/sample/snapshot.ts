@@ -324,7 +324,7 @@ const EXTRA: Partial<Record<string, (now: Date) => Partial<Task>>> = {
   // O que a IA já gastou em algumas tarefas: o "Custo por tarefa".
   't-4389': (now) => ({
     aiSpend: {
-      byProvider: { copilot: 210.2, bedrock: 51 },
+      byProvider: { copilot: 261.2 },
       byKind: {
         prevalidation: { credits: 28, runs: 1 },
         fix: { credits: 142, runs: 1 },
