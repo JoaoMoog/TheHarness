@@ -5,7 +5,7 @@ import type { BrowserWindow } from 'electron';
 import { CHANNELS, DATA_METHODS } from '@shared/contracts/desktop';
 import type { DataMethod, DataReply, Pictured } from '@shared/contracts/desktop';
 import type { AppProblem } from '@shared/domain/model';
-import { createEngine } from '@shared/application/engine';
+import { SAVE_EVERY_MS, createEngine } from '@shared/application/engine';
 import type { Engine } from '@shared/application/engine';
 import { createMemoryStore } from '@shared/application/memory-store';
 import type { Services } from '@shared/application/ports';
@@ -15,6 +15,7 @@ import { openSecrets } from '../adapters/secrets';
 import type { Secrets } from '../adapters/secrets';
 import { dataDir } from '../platform/paths';
 import { createJsonStore } from '../persistence/jsonStore';
+import type { SaveMeasure } from '../persistence/jsonStore';
 import { createMcpServer, vsCodeConfig } from '../adapters/mcp/server';
 import type { McpServer } from '../adapters/mcp/server';
 import { note } from '../adapters/journal';
@@ -27,6 +28,22 @@ import { note } from '../adapters/journal';
  */
 
 let engine: Engine | null = null;
+
+/**
+ * Quanto pesa guardar os dados, medido no computador da pessoa: a cada minuto
+ * no máximo, uma linha no diário do app com o tamanho do state.json, quanto a
+ * gravação levou e quantas foram puladas (o texto era o mesmo).
+ */
+const saves = { count: 0, skipped: 0, slowestMs: 0, bytes: 0, since: Date.now() };
+function measureSaves(measure: SaveMeasure): void {
+  saves.count += 1;
+  if (measure.skipped) saves.skipped += 1;
+  saves.slowestMs = Math.max(saves.slowestMs, measure.ms);
+  saves.bytes = measure.bytes;
+  if (Date.now() - saves.since < 60_000) return;
+  note('state saves', { bytes: saves.bytes, saves: saves.count, skipped: saves.skipped, slowestMs: Math.round(saves.slowestMs) });
+  Object.assign(saves, { count: 0, skipped: 0, slowestMs: 0, since: Date.now() });
+}
 
 /** A pasta do Cérebro, ao lado do arquivo de dados. */
 const brainDir = (): string => join(dataDir(), 'cerebro');
@@ -53,7 +70,7 @@ export async function openData(options: OpenDataOptions = {}): Promise<Engine> {
   try {
     // O Cérebro é uma pasta só dele, ao lado do arquivo de dados: um arquivo Markdown por nota, e um diário.
     const brain = createBrainFolder({ dir: brainDir(), backups: join(dataDir(), 'backups') });
-    engine = await createEngine({ store: createJsonStore({ dir: dataDir() }), brain, onSaveFailed, services, secretsKept, appVersion: app.getVersion() });
+    engine = await createEngine({ store: createJsonStore({ dir: dataDir(), onSaved: measureSaves }), brain, onSaveFailed, services, secretsKept, appVersion: app.getVersion(), saveEveryMs: SAVE_EVERY_MS });
   } catch (error) {
     // Nem dá para abrir a pasta. O app ainda funciona, e avisa que nada será guardado.
     console.error('could not open the data', error);

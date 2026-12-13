@@ -58,6 +58,7 @@ import { estimateTexts } from './textos-estimate';
 import { dependencyTexts } from './textos-dependencies';
 import { organizeTexts } from './textos-organize';
 import { salaTexts } from './textos-sala';
+import { archiveTexts } from './textos-arquivo';
 import { peopleTexts } from './textos-people';
 import { learningTexts } from './textos-learning';
 import { parallelTexts } from './textos-parallel';
@@ -129,6 +130,8 @@ export const t = {
   organize: organizeTexts,
   /** A Sala mais simples: Agora, blocos calmos, o momento do dia, o caminho da tarefa e os pedidos escritos (`textos-sala.ts`). */
   sala: salaTexts,
+  /** O arquivo das tarefas concluídas há muito tempo (`textos-arquivo.ts`). */
+  archive: archiveTexts,
   /** A sala de guerra do incidente e o relatório pós-incidente (`textos-producao.ts`). */
   warRoom: warRoomTexts,
   hotfix: hotfixTexts,

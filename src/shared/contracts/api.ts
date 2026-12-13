@@ -349,6 +349,8 @@ export interface MaestroApi {
   askHistory(question: string): Promise<HistoryAnswer>;
   /** "Peça ao Maestro", quando a regra fixa não entende: o Copilot (modelo barato) lê o pedido; o app confere a ordem antes de mostrar. Nada acontece sem a pessoa confirmar. */
   understandCommand(text: string): Promise<CommandReading>;
+  /** Uma tarefa concluída há muito tempo: traz de volta do arquivo o que os agentes fizeram nela. */
+  bringBackArchived(taskId: string): Promise<void>;
   /* Aprender (`application/learning`): as regras que a revisão aprendeu e a origem dos bugs. */
 
   /** "Virar regra do time": a regra (com o texto que a pessoa ajustou) entra no "deve" do revisor de código e no Cérebro. */

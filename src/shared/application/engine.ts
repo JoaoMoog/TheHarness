@@ -24,6 +24,7 @@ import { teamsActions } from './tasks/teams';
 import { followUpActions } from './tasks/follow-up';
 import { createMemoryBrainStore } from './brain/brain-store';
 import { studyActions } from './brain/study';
+import { archiveOld, bringBack } from '../domain/tasks/archive';
 import type { BrainLoaded, BrainStore } from './brain/brain-store';
 import { agentActions } from './ai/agents';
 import { autopilotActions } from './ai/autopilot';
@@ -100,6 +101,14 @@ export interface Store {
    */
   load(): Promise<{ state: PersistedState; problems: AppProblem[]; readOnly?: boolean }>;
   save(state: PersistedState): Promise<void>;
+  /**
+   * Guarda à parte o que os agentes fizeram nas tarefas concluídas há muito
+   * tempo (`domain/tasks/archive`). Resolve só quando está no disco: as
+   * tarefas emagrecem no arquivo principal depois disso. Sem isto, nada é arquivado.
+   */
+  archive?(entries: ReadonlyArray<{ taskId: string; at: string; fields: Record<string, unknown> }>): Promise<void>;
+  /** Os campos guardados de uma tarefa, ou `null` quando não há. */
+  readArchive?(taskId: string): Promise<Record<string, unknown> | null>;
 }
 
 export interface EngineOptions {
@@ -109,6 +118,11 @@ export interface EngineOptions {
   newId?: (prefix: string) => string;
   /** Chamado quando guardar os dados falha, para a pessoa ficar sabendo. */
   onSaveFailed?: (error: unknown) => void;
+  /**
+   * No máximo uma gravação neste tempo (o app de computador usa `SAVE_EVERY_MS`);
+   * as mudanças do meio vão juntas na seguinte. Sem isto, grava logo.
+   */
+  saveEveryMs?: number;
   /** O Azure, os repositórios e a IA. Sem eles, o que precisa deles é recusado. */
   services?: Services;
   /** Os nomes dos segredos que o app de computador guarda. O motor nunca vê os valores. */
@@ -193,6 +207,9 @@ const MODELS_EVERY_MS = 24 * 3_600_000;
 const JOURNAL_WORDS_DAYS = 30;
 
 /** As partes do retrato que ficam guardadas no disco: uma mudança em qualquer uma delas é gravada. */
+/** O app de computador grava o arquivo de dados no máximo uma vez neste tempo; as mudanças do meio vão juntas na seguinte. */
+export const SAVE_EVERY_MS = 1_000;
+
 const KEPT = [
   'tasks',
   'inbox',
@@ -242,6 +259,21 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const newId = options.newId ?? defaultNewId;
 
   const loaded = await store.load();
+  // As tarefas concluídas há muito tempo deixam o que os agentes fizeram num arquivo à parte: primeiro
+  // ele vai para o disco; só então as tarefas emagrecem. Se o arquivo não pôde ser gravado, nada muda.
+  let archived = false;
+  if (!loaded.readOnly && store.archive) {
+    const old = archiveOld(loaded.state.tasks, now());
+    if (old.entries.length > 0) {
+      try {
+        await store.archive(old.entries);
+        loaded.state = { ...loaded.state, tasks: old.tasks };
+        archived = true;
+      } catch (error) {
+        options.onSaveFailed?.(error);
+      }
+    }
+  }
   const given = options.services ?? {};
   // Uma conexão só é oferecida onde há um serviço para fazê-la.
   const available = new Set<ConnectionId>([
@@ -291,11 +323,29 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   /* Guardar: uma gravação de cada vez, e o último retrato sempre ganha. */
   let saving: Promise<void> = Promise.resolve();
   let queued = false;
+  /** Quando a última gravação começou (relógio do computador, não o do app), e como acordar a que espera. */
+  let savedAt = Number.NEGATIVE_INFINITY;
+  let wake: (() => void) | null = null;
+  /** Alguém espera tudo estar no disco (o app fechando): as gravações não esperam o intervalo. */
+  let hurry = 0;
 
   function keep(): void {
     if (queued || loaded.readOnly) return;
     queued = true;
     saving = saving.then(async () => {
+      // No máximo uma gravação por SAVE_EVERY_MS: mudanças seguidas (um agente andando) vão juntas na próxima.
+      const wait = (options.saveEveryMs ?? 0) - (Date.now() - savedAt);
+      if (wait > 0 && hurry === 0) {
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, wait);
+          wake = () => {
+            clearTimeout(timer);
+            resolve();
+          };
+        });
+        wake = null;
+      }
+      savedAt = Date.now();
       // O que mudou até este momento vai nesta gravação.
       queued = false;
       try {
@@ -372,7 +422,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   /** As variáveis que apontam para os modelos da IA local. */
   const LOCAL_AI_VARIABLES: ReadonlySet<string> = new Set(VARIABLES.filter((variable) => variable.group === 'local-ai').map((variable) => variable.name));
 
-  if (moved) keep();
+  if (moved || archived) keep();
   // Nada roda quando o app abre: uma pré-validação que ficou "rodando" foi interrompida quando ele fechou. O arquivo diz isso também.
   update(interruptAll(snapshot, context()));
   // Um período de trabalho ainda aberto também foi interrompido: termina quando foi visto por último, não agora.
@@ -916,12 +966,26 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       return cards.refreshCards().finally(sendToCards);
     },
 
+    async bringBackArchived(taskId) {
+      const task = snapshot.tasks.find((each) => each.id === taskId);
+      if (!task?.archivedAt) return;
+      const fields = (await store.readArchive?.(taskId)) ?? {};
+      update({ ...snapshot, tasks: snapshot.tasks.map((each) => (each.id === taskId ? bringBack(each, fields, now()) : each)) });
+    },
+
     async flush() {
-      // Uma mudança feita durante uma gravação põe outra na fila; espera até não sobrar nenhuma.
-      for (;;) {
-        const seen = saving;
-        await seen;
-        if (seen === saving) return;
+      // Quem pede para guardar agora (o app fechando) não espera o intervalo.
+      hurry += 1;
+      try {
+        // Uma mudança feita durante uma gravação põe outra na fila; espera até não sobrar nenhuma.
+        for (;;) {
+          wake?.();
+          const seen = saving;
+          await seen;
+          if (seen === saving) return;
+        }
+      } finally {
+        hurry -= 1;
       }
     },
 

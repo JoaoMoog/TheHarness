@@ -19,15 +19,42 @@ import { isMissing, patiently, writeToDisk } from './files';
  * antigo num passo só. E um arquivo que o app não consegue ler nunca é
  * sobrescrito: ele é posto de lado, e o app segue a partir da cópia boa mais
  * recente.
+ *
+ *   archive/tarefas-2026.json       o que os agentes fizeram nas tarefas concluídas há muito tempo
+ *
+ * Gravar é barato (0.36): uma gravação que daria no mesmo texto não toca o disco (o progresso de um
+ * agente rodando nunca vai para o arquivo: ao abrir de novo, ele é
+ * "interrompido" de qualquer jeito), e a cópia `.bak` é o arquivo de antes só
+ * trocado de nome, sem copiar. Cada gravação diz quanto pesou e levou (`onSaved`).
  */
 
 const FILE = 'state.json';
 const BACKUP_DAYS = 14;
+/** O que uma gravação pesou: para medir no computador da pessoa antes de mudar mais. */
+export interface SaveMeasure {
+  bytes: number;
+  ms: number;
+  /** O texto deu no mesmo da última gravação: o disco nem foi tocado. */
+  skipped: boolean;
+}
 
 export interface JsonStoreOptions {
   /** A pasta onde os arquivos ficam. É criada se não existir. */
   dir: string;
   now?: () => Date;
+  /** Depois de cada gravação, quanto ela pesou e levou. */
+  onSaved?: (measure: SaveMeasure) => void;
+}
+
+/**
+ * O texto do arquivo. O que só vale enquanto o app está aberto fica de fora:
+ * o progresso ("lendo o arquivo X…") de um agente que está rodando.
+ */
+export function stateText(state: PersistedState): string {
+  const { extra, ...known } = state;
+  return `${JSON.stringify({ ...extra, ...known }, function (this: Record<string, unknown>, key: string, value: unknown) {
+    return key === 'progress' && this['status'] === 'running' ? undefined : value;
+  }, 2)}\n`;
 }
 
 const two = (value: number): string => String(value).padStart(2, '0');
@@ -47,10 +74,13 @@ async function read(path: string, options: { allowNewer?: boolean } = {}): Promi
   return migrate(JSON.parse(text), options);
 }
 
-export function createJsonStore({ dir, now = () => new Date() }: JsonStoreOptions): Store {
+export function createJsonStore({ dir, now = () => new Date(), onSaved }: JsonStoreOptions): Store {
   const file = join(dir, FILE);
   const previous = `${file}.bak`;
   const backups = join(dir, 'backups');
+  const archiveDir = join(dir, 'archive');
+  /** O último texto gravado: igual, não grava de novo. */
+  let lastText: string | null = null;
 
   /** As cópias boas, das mais novas para as mais antigas: a de antes da última mudança, depois uma por dia. */
   async function copies(): Promise<string[]> {
@@ -117,16 +147,63 @@ export function createJsonStore({ dir, now = () => new Date() }: JsonStoreOption
     },
 
     async save(state) {
+      const started = performance.now();
+      // Chaves que só uma versão mais nova conhece voltam para o topo do arquivo, onde ela as deixou.
+      const text = stateText(state);
+      if (text === lastText) {
+        onSaved?.({ bytes: Buffer.byteLength(text), ms: performance.now() - started, skipped: true });
+        return;
+      }
       await mkdir(dir, { recursive: true });
       const temporary = `${file}.tmp`;
-      // Chaves que só uma versão mais nova conhece voltam para o topo do arquivo, onde ela as deixou.
-      const { extra, ...known } = state;
       // No disco de verdade antes de tomar o lugar do arquivo antigo.
-      await writeToDisk(temporary, `${JSON.stringify({ ...extra, ...known }, null, 2)}\n`);
-      await patiently(() => copyFile(file, previous)).catch((error: unknown) => {
+      await writeToDisk(temporary, text);
+      // O arquivo de agora vira a cópia de antes só mudando de nome (sem ler e escrever tudo de novo).
+      // Se o app cair entre os dois passos, ao abrir não há state.json e a cópia de antes é usada.
+      await patiently(() => rename(file, previous)).catch((error: unknown) => {
         if (!isMissing(error)) throw error;
       });
       await patiently(() => rename(temporary, file));
+      lastText = text;
+      onSaved?.({ bytes: Buffer.byteLength(text), ms: performance.now() - started, skipped: false });
+    },
+
+    async archive(entries) {
+      if (entries.length === 0) return;
+      await mkdir(archiveDir, { recursive: true });
+      const byYear = new Map<string, typeof entries>();
+      for (const entry of entries) byYear.set(entry.at.slice(0, 4), [...(byYear.get(entry.at.slice(0, 4)) ?? []), entry]);
+      for (const [year, list] of byYear) {
+        const path = join(archiveDir, `tarefas-${year}.json`);
+        const kept = await readArchiveFile(path);
+        for (const entry of list) kept[entry.taskId] = { at: entry.at, fields: entry.fields };
+        // Inteiro no disco antes de as tarefas emagrecerem no state.json.
+        await writeToDisk(`${path}.tmp`, `${JSON.stringify(kept)}\n`);
+        await patiently(() => rename(`${path}.tmp`, path));
+      }
+    },
+
+    async readArchive(taskId) {
+      const years = (await readdir(archiveDir).catch(() => [] as string[])).filter((name) => /^tarefas-\d{4}\.json$/.test(name)).sort().reverse();
+      for (const name of years) {
+        const kept = await readArchiveFile(join(archiveDir, name));
+        if (kept[taskId]) return kept[taskId]!.fields;
+      }
+      return null;
     },
   };
+}
+
+/** Um arquivo do arquivo morto: id da tarefa → quando foi guardado e os campos. Ilegível conta como vazio (nunca é sobrescrito: ver abaixo). */
+async function readArchiveFile(path: string): Promise<Record<string, { at: string; fields: Record<string, unknown> }>> {
+  let text: string;
+  try {
+    text = await readFile(path, 'utf8');
+  } catch (error) {
+    if (isMissing(error)) return {};
+    throw error;
+  }
+  const parsed: unknown = JSON.parse(text);
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new Error(`O arquivo ${path} não é um arquivo de tarefas guardadas.`);
+  return parsed as Record<string, { at: string; fields: Record<string, unknown> }>;
 }

@@ -60,6 +60,7 @@ const LISTED_METHODS = [
   'dismissWiki',
   'askHistory',
   'understandCommand',
+  'bringBackArchived',
   'adoptLesson',
   'dismissLesson',
   'dropLesson',

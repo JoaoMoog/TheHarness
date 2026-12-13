@@ -56,6 +56,7 @@ import { TaskQualityPanels, useDoneMissing } from '@/components/task-quality';
 import { TestCommandFix } from '@/components/test-command';
 import { t } from '@/textos';
 import { ScreenTabPanel, ScreenTabs, TabDot } from '@/components/screen-tabs';
+import { ArchivedNotice } from '@/components/archived-task';
 import { useRemembered } from '@/lib/remembered';
 import { FLOW_AGENTS, workRunning } from '@shared/domain/ai/flows';
 import { ConcludeButton, FocusStrip } from '@/components/now';
@@ -766,6 +767,7 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
       ]}
     >
       <ScreenTabPanel value="summary">
+        <ArchivedNotice task={task} />
         <WhichSystem task={task} />
         <CardChangePanel task={task} />
         <WaitingPanel task={task} />

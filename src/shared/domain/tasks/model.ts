@@ -305,6 +305,10 @@ export interface Task {
   slicing?: Slicing;
   /** A qualidade antes da homologação: critérios em testes, quem é afetado, o tamanho e a lista de pronto (`domain/quality`). */
   quality?: TaskQuality;
+  /** Concluída há muito tempo: o que os agentes fizeram nela foi para o arquivo (`domain/tasks/archive`). */
+  archivedAt?: string;
+  /** Quando a pessoa trouxe de volta do arquivo: fica inteira por um tempo. */
+  broughtBackAt?: string;
 }
 
 /* ------------------------------------------ avisar quem pediu, e a wiki */

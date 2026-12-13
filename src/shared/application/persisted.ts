@@ -788,6 +788,8 @@ function task(entry: unknown): Task[] {
       hotfix: taskHotfix(entry['hotfix']),
       slicing: readSlicing(entry['slicing']),
       quality: taskQuality(entry['quality']),
+      archivedAt: optionalText(entry['archivedAt']),
+      broughtBackAt: optionalText(entry['broughtBackAt']),
     } satisfies Task),
   ];
 }

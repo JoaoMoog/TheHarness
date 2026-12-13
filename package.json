@@ -32,7 +32,8 @@
     "icons": "node scripts/make-icons.mjs",
     "dist:win": "electron-vite build && electron-builder --win nsis --x64 --publish never",
     "test:desktop": "node scripts/run-desktop-tests.mjs",
-    "voz:leitura": "node scripts/voz-leitura.mjs"
+    "voz:leitura": "node scripts/voz-leitura.mjs",
+    "medir:estado": "node scripts/medir-estado.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

@@ -61,6 +61,7 @@ import { awsCostActions } from '../../application/delivery/aws-cost';
 import { prEnvironmentsActions } from '../../application/delivery/pr-environments';
 import { datadogActions } from '../../application/delivery/datadog';
 import { databaseActions, withDatabasePassword } from '../../application/databases/databases';
+import { bringBack } from '../../domain/tasks/archive';
 import { cloudCheckActions } from '../../application/cloudformation/cloud-check';
 import { SAMPLE_DBEAVER, sampleDatabaseLog, sampleDatabases } from './databases';
 import { databasePasswordName } from '../../domain/databases/model';
@@ -605,6 +606,10 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     dismissWiki: people.dismissWiki,
     askHistory: people.askHistory,
     understandCommand: people.understandCommand,
+    async bringBackArchived(taskId) {
+      // O app de exemplo não tem arquivo em disco: a tarefa só volta a estar inteira.
+      update({ tasks: snapshot.tasks.map((task) => (task.id === taskId && task.archivedAt ? bringBack(task, {}, new Date()) : task)) });
+    },
     adoptLesson: learning.adoptLesson,
     dismissLesson: learning.dismissLesson,
     dropLesson: learning.dropLesson,
