@@ -2449,7 +2449,7 @@ export const t = {
         'Na Sala, as novidades desde a sua última visita. "ligado" (padrão): a IA resume em duas frases, diz por onde começar e explica o que mudou no texto de um card; só títulos e textos de cards vão para ela, nunca código. "desligado": a lista aparece do mesmo jeito, na ordem do app.',
       IA_ORCAMENTO_MES: 'Quanto a IA (o Copilot) pode gastar por mês, em dólares. Perto de acabar, ou no ritmo de passar, vira aviso no sino. 0: sem orçamento.',
       MODELO_BASICO:
-        'O modelo do agente que lê as mensagens do Teams e decide se são pedidos. "basico" (padrão): o modelo do organizador na tela Agentes (o mais barato da lista do Copilot, se você não trocou); sem a lista ainda, "auto". Pode trocar pelo ID de outro modelo do Copilot.',
+        'O modelo do agente que lê as mensagens do Teams e decide se são pedidos. "basico" (padrão): o do nível do organizador na tela Agentes (Econômico, o mais barato da lista do Copilot, se você não trocou); sem a lista ainda, "auto". Só para fixar o ID de um modelo do Copilot.',
       BUILD_CORRECAO_IA:
         'Quando a pipeline de uma tarefa quebra por erro no código ou num teste. "fazer" (padrão): a IA lê o log, corrige numa branch nova, abre o pull request para dev e revisa ele, sem você pedir; você só aprova. "propor": mostra o botão "Corrigir com a IA". "desligada": nem o botão.',
       AWS_ENTRADA:
@@ -2488,7 +2488,7 @@ export const t = {
       COPILOT_GITHUB_TOKEN: 'Só se o botão Conectar não conseguir entrar. Um token do GitHub com a permissão "Copilot Requests".',
       COPILOT_MOTOR: 'Só se a rede bloquear o download: o caminho de um motor do Copilot já instalado.',
       COPILOT_MODELO:
-        'Só vale enquanto o app ainda não tem a lista de modelos do Copilot. Com a lista, cada agente usa o modelo dele (o sugerido para o trabalho, ou o que você escolheu na tela Agentes). Com "auto", o Copilot escolhe.',
+        'Só vale enquanto o app ainda não tem a lista de modelos do Copilot. Com a lista, cada agente usa o modelo do nível dele (Econômico, Equilibrado ou Caprichado, na tela Agentes) ou o que você fixou lá. Com "auto", o Copilot escolhe.',
       COPILOT_LIMITE_CREDITOS: 'Máximo de créditos de IA que uma pré-validação pode gastar. 1 crédito vale US$ 0,01.',
       COPILOT_LIMITE_DIA:
         'Máximo de créditos de IA que o app gasta sozinho por dia, com o Automático ligado. O que você pede com um clique não conta. Com um orçamento do mês (IA_ORCAMENTO_MES), o limite do dia sai dele e este vira só um teto.',

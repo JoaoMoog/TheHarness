@@ -24,7 +24,7 @@ export * from './quality/model';
 import type { AutoModes } from './ai/autopilot';
 import type { AlertGroup } from './control/alerts';
 import type { DayLogSettings } from './checkin/model';
-import type { AgentFlow, AgentGuides, AgentModels, AiModelCatalog } from './ai/model';
+import type { AgentFlow, AgentGuides, AgentLevels, AgentModels, AiModelCatalog } from './ai/model';
 import type { DoneLists } from './quality/model';
 
 /* --------------------------------------------------------------- ambientes */
@@ -132,8 +132,10 @@ export interface Settings {
   agentFlows?: AgentFlow[];
   /** "Fazer agora" pergunta se a pessoa quer deixar os agentes fazerem. Ausente: pergunta. */
   askFlowOnFocus?: boolean;
-  /** O modelo de IA que a pessoa escolheu em cada agente (`domain/ai/agent-models`). Ausente: o sugerido para o trabalho dele. */
+  /** O modelo de IA que a pessoa fixou em cada agente (`domain/ai/agent-models`), em Avançado. Ausente: o do nível. */
   agentModels?: AgentModels;
+  /** O nível do modelo de cada agente: Econômico, Equilibrado ou Caprichado. Ausente: o do tamanho do trabalho dele. */
+  agentLevels?: AgentLevels;
   /** O lembrete de registrar o dia (`domain/checkin/day-log`). Ausente: ligado, meia hora antes do fim do dia, de segunda a sexta. */
   dayLog?: DayLogSettings;
   /** Os grupos da caixa de avisos que a pessoa silenciou (`domain/control/alerts`): guardados, sem aviso do Windows nem número no sino. */

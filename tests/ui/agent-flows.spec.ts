@@ -72,26 +72,41 @@ test.describe('fluxos de agentes', () => {
     await expect(page.getByRole('dialog', { name: 'O jeito do Validador' })).toContainText('Responder sempre em português.');
   });
 
-  test('cada agente tem o modelo do tamanho do trabalho dele, e dá para trocar no "Editar"', async ({ page }) => {
+  test('cada agente tem um nível (Econômico, Equilibrado, Caprichado), e dá para fixar um modelo no "Editar"', async ({ page }) => {
     await page.goto('/#agentes');
     await page.getByRole('tab', { name: 'Agentes e modelos' }).click();
     const panel = page.getByRole('region', { name: 'Modelos de IA' });
     await expect(panel).toContainText('na sua conta do GitHub Copilot');
-    // Pesado na Fusion High; leve no mais barato da lista; o especialista em teste a pessoa já trocou.
+    // Pesado no Caprichado (a Fusion High); leve no Econômico (o mais barato da lista); o especialista em teste a pessoa já fixou.
     await expect(page.getByTestId('agent-model-fixer')).toContainText('Copilot Fusion High');
-    await expect(page.getByTestId('agent-model-fixer')).toContainText('Sugerido');
+    await expect(page.getByTestId('agent-model-fixer')).toContainText('Caprichado');
     await expect(page.getByTestId('agent-model-organizer')).toContainText('GPT-5.4 mini · raciocínio baixo');
-    await expect(page.getByTestId('agent-model-tester')).toContainText('Escolhido por você');
+    await expect(page.getByTestId('agent-model-organizer')).toContainText('Econômico');
+    await expect(page.getByTestId('agent-model-tester')).toContainText('Fixado por você');
 
+    // O redator sobe para o Caprichado: o modelo vem da lista, sem escolher nome.
+    await page.getByRole('button', { name: 'Editar Redator' }).click();
+    const writer = page.getByRole('dialog', { name: 'O jeito do Redator' });
+    const levels = writer.getByRole('group', { name: 'Nível do modelo' });
+    await expect(levels.getByRole('radio', { name: 'Econômico (padrão)' })).toBeChecked();
+    await levels.getByText('Caprichado', { exact: true }).click();
+    await expect(writer.getByTestId('agent-level-uses-writer')).toContainText('Copilot Fusion High');
+    await writer.getByRole('button', { name: 'Salvar' }).click();
+    await expect(page.getByTestId('agent-model-writer')).toContainText('Caprichado');
+    await expect(page.getByTestId('agent-model-writer')).toContainText('Copilot Fusion High');
+
+    // Fixar um modelo exato fica recolhido, para quem quiser.
     await page.getByRole('button', { name: 'Editar Corretor' }).click();
     const dialog = page.getByRole('dialog', { name: 'O jeito do Corretor' });
+    await expect(dialog.getByRole('combobox', { name: 'Modelo', exact: true })).toBeHidden();
+    await dialog.getByRole('button', { name: 'Fixar um modelo (avançado)' }).click();
     await expect(dialog.getByRole('combobox', { name: 'Modelo', exact: true })).toHaveValue('');
     await dialog.getByRole('combobox', { name: 'Modelo', exact: true }).selectOption({ label: 'Claude Opus 5.5' });
     await expect(dialog).toContainText('3× o preço base');
     await dialog.getByRole('combobox', { name: 'Raciocínio' }).selectOption({ label: 'máximo' });
     await dialog.getByRole('button', { name: 'Salvar' }).click();
     await expect(page.getByTestId('agent-model-fixer')).toContainText('Claude Opus 5.5 · raciocínio máximo');
-    await expect(page.getByTestId('agent-model-fixer')).toContainText('Escolhido por você');
+    await expect(page.getByTestId('agent-model-fixer')).toContainText('Fixado por você');
 
     await panel.getByRole('button', { name: 'Atualizar lista' }).click();
     await expect(page.getByRole('status')).toContainText('Lista de modelos atualizada.');

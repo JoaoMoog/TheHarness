@@ -1,5 +1,5 @@
 import type { AiProviderId } from '../domain/connections/model';
-import type { WorkWeight } from '../domain/ai/model';
+import type { ModelLevel, WorkWeight } from '../domain/ai/model';
 
 /**
  * As palavras do modelo de IA de cada agente (`t.models`). Mesmas regras da
@@ -20,7 +20,7 @@ const EFFORTS: Readonly<Record<string, string>> = {
 export const modelTexts = {
   panelTitle: 'Modelos de IA',
   panelIntro:
-    'Cada agente usa um modelo do tamanho do trabalho dele: o mais forte para corrigir e revisar código, um equilibrado para ler, e o mais barato para trabalho leve, como ler mensagens do Teams. A lista vem da sua conta do GitHub Copilot.',
+    'Cada agente tem um nível: Econômico, Equilibrado ou Caprichado. O app escolhe o modelo do nível na lista da sua conta do GitHub Copilot, e o nível continua valendo quando a lista muda. Mude o nível em "Editar" de cada agente.',
   provider: { copilot: 'GitHub Copilot' } satisfies Record<AiProviderId, string>,
   listFrom: (provider: string, models: number, ago: string) => `${models === 1 ? '1 modelo' : `${models} modelos`} na sua conta do ${provider}, lista de ${ago}.`,
   noList: (provider: string) => `O app ainda não tem a lista de modelos do ${provider}. Enquanto isso, todos os agentes usam o modelo de Ajustes › Avançado.`,
@@ -34,12 +34,27 @@ export const modelTexts = {
   /** "Claude Opus 5.5 · raciocínio alto". */
   label: (name: string, effort?: string) => (effort ? `${name} · raciocínio ${EFFORTS[effort.toLowerCase()] ?? effort}` : name),
   suggested: 'Sugerido',
-  mine: 'Escolhido por você',
+  mine: 'Fixado por você',
+  /** Os três níveis do modelo (0.36.0). */
+  level: { economy: 'Econômico', balanced: 'Equilibrado', premium: 'Caprichado' } satisfies Record<ModelLevel, string>,
+  levelHint: {
+    economy: 'O mais barato da lista. Bom para ler mensagens e escrever textos curtos.',
+    balanced: 'Um modelo do meio, com raciocínio médio. Bom para ler código e escrever roteiros.',
+    premium: 'O mais forte da lista, com raciocínio alto. Para corrigir e revisar código.',
+  } satisfies Record<ModelLevel, string>,
+  levelLabel: 'Nível do modelo',
+  levelIntro: (weight: string) => `O padrão deste agente é pelo trabalho dele (${weight.toLowerCase()}). O app escolhe o modelo do nível na lista da sua conta.`,
+  levelUses: (label: string) => `Usa agora: ${label}`,
+  levelDefault: 'padrão',
+  pinTitle: 'Fixar um modelo (avançado)',
+  pinIntro: 'Só se você quiser um modelo exato. Fixado, ele passa na frente do nível até você voltar ao nível; se sair da sua conta, o nível volta a valer.',
+  useLevel: (level: string, label: string) => `Pelo nível (${level}): ${label}`,
+  pinned: (label: string) => `Fixado: ${label}. O nível só volta a valer quando você tirar o modelo fixado.`,
   gone: (name: string) => `${name} não está mais na sua conta: voltou ao sugerido.`,
   adminModel: (model: string) => (model === 'auto' ? 'O de Ajustes › Avançado (o Copilot escolhe)' : `O de Ajustes › Avançado (${model})`),
   // O diálogo de editar o agente.
   section: 'Modelo de IA',
-  sectionIntro: (weight: string) => `${weight}. O sugerido sai da lista da sua conta (categoria, preço e raciocínio). Pode trocar.`,
+  sectionIntro: (weight: string) => `${weight}. O sugerido sai da lista da sua conta (categoria, preço e raciocínio).`,
   model: 'Modelo',
   useSuggested: (label: string) => `Sugerido: ${label}`,
   reasoning: 'Raciocínio',

@@ -5,9 +5,9 @@ import type { AgentId } from '@shared/domain/model';
 import { GUIDE_MAX, agentGuideOf, baseGuideOf, isCustomGuide, rulesOf, withGuide, DEFAULT_AGENT_GUIDES, DEFAULT_BASE_GUIDE } from '@shared/domain/ai/agent-guides';
 import { Button, CancelButton, Field, Modal, Pill, TextArea, closeDialogThen } from '@/components/kit';
 import { useApp } from '@/lib/app';
-import type { AgentModelChoice } from '@shared/domain/model';
+import type { AgentModelChoice, ModelLevel } from '@shared/domain/model';
 import { aiTarget } from '@shared/domain/ai/ai-provider';
-import { withAgentModel } from '@shared/domain/ai/agent-models';
+import { agentLevelOf, defaultLevel, withAgentLevel, withAgentModel } from '@shared/domain/ai/agent-models';
 import { AgentModelPicker } from '@/components/agent-model';
 import { t } from '@/textos';
 
@@ -60,6 +60,7 @@ export function AgentGuideDialog({ agent }: { agent: AgentId | 'base' }): ReactN
   const shared = baseGuideOf(settings);
   const provider = aiTarget(snapshot);
   const [model, setModel] = useState<AgentModelChoice | null>(base ? null : (settings.agentModels?.[provider]?.[agent] ?? null));
+  const [level, setLevel] = useState<ModelLevel>(base ? 'balanced' : agentLevelOf(settings, agent));
 
   async function save(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -68,7 +69,7 @@ export function AgentGuideDialog({ agent }: { agent: AgentId | 'base' }): ReactN
     try {
       await api.saveSettings({
         agentGuides: withGuide(settings.agentGuides, agent, { does, avoid }),
-        ...(base ? {} : { agentModels: withAgentModel(settings, provider, agent, model) }),
+        ...(base ? {} : { agentLevels: withAgentLevel(settings.agentLevels, agent, level), agentModels: withAgentModel(settings, provider, agent, model, level) }),
       });
       notify(base ? g.baseSaved : g.saved);
       closeDialogThen(submitter, () => undefined);
@@ -84,7 +85,7 @@ export function AgentGuideDialog({ agent }: { agent: AgentId | 'base' }): ReactN
       width="lg"
       footer={
         <>
-          {isCustomGuide(settings, base ? undefined : agent) || does !== factory.does || avoid !== factory.avoid || model !== null ? (
+          {isCustomGuide(settings, base ? undefined : agent) || does !== factory.does || avoid !== factory.avoid || model !== null || (!base && level !== defaultLevel(agent)) ? (
             <Button
               variant="ghost"
               icon={<RotateCcw aria-hidden className="size-4" />}
@@ -92,6 +93,7 @@ export function AgentGuideDialog({ agent }: { agent: AgentId | 'base' }): ReactN
                 setDoes(factory.does);
                 setAvoid(factory.avoid);
                 setModel(null);
+                if (!base) setLevel(defaultLevel(agent));
               }}
             >
               {g.restore}
@@ -105,7 +107,7 @@ export function AgentGuideDialog({ agent }: { agent: AgentId | 'base' }): ReactN
       }
     >
       <form id={`${id}-form`} onSubmit={(event) => void save(event)} className="flex flex-col gap-5">
-        {base ? null : <AgentModelPicker agent={agent} value={model} onChange={setModel} />}
+        {base ? null : <AgentModelPicker agent={agent} value={model} onChange={setModel} level={level} onLevel={setLevel} />}
         <div className="grid gap-6 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
           <div className="flex min-w-0 flex-col gap-4">
             <p className="text-sm text-muted-foreground">{base ? g.baseIntro : g.agentIntro}</p>

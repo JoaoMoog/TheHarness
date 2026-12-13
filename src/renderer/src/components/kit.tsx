@@ -167,8 +167,8 @@ export function EmptyNote({ children }: { children: ReactNode }): ReactNode {
 }
 
 /** Mais detalhe, mostrado quando pedido: uma linha que abre o que está embaixo dela. */
-export function Disclosure({ summary, children, className }: { summary: ReactNode; children: ReactNode; className?: string }): ReactNode {
-  const [open, setOpen] = useState(false);
+export function Disclosure({ summary, children, className, defaultOpen = false }: { summary: ReactNode; children: ReactNode; className?: string; defaultOpen?: boolean }): ReactNode {
+  const [open, setOpen] = useState(defaultOpen);
   return (
     <Collapsible open={open} onOpenChange={setOpen} className={cx('text-sm', className)}>
       <CollapsibleTrigger className="group inline-flex cursor-pointer items-center gap-1 rounded-sm text-muted-foreground hover:text-foreground">

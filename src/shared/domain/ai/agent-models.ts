@@ -1,5 +1,6 @@
 import type { AiProviderId, Settings } from '../model';
-import type { AgentId, AgentModelChoice, AgentModels, AiModelCatalog, AiModelInfo, ModelPrice, ModelStrength, WorkWeight } from './model';
+import type { AgentId, AgentLevels, AgentModelChoice, AgentModels, AiModelCatalog, AiModelInfo, ModelLevel, ModelPrice, ModelStrength, WorkWeight } from './model';
+import { MODEL_LEVELS } from './model';
 
 /**
  * O modelo de IA de cada agente. O app pede ao GitHub Copilot do usuário a
@@ -33,6 +34,37 @@ export const AGENT_WEIGHT: Readonly<Record<AgentId, WorkWeight>> = {
   fixer: 'heavy',
   helper: 'light',
 };
+
+/* -------------------------------------------------- os três níveis (0.36.0) */
+
+/** O trabalho de cada nível: Econômico é o leve, Equilibrado o médio, Caprichado o pesado. */
+export const LEVEL_WEIGHT: Readonly<Record<ModelLevel, WorkWeight>> = { economy: 'light', balanced: 'medium', premium: 'heavy' };
+const WEIGHT_LEVEL: Readonly<Record<WorkWeight, ModelLevel>> = { light: 'economy', medium: 'balanced', heavy: 'premium' };
+
+/** O nível de fábrica de um agente: o do tamanho do trabalho dele. */
+export const defaultLevel = (agent: AgentId): ModelLevel => WEIGHT_LEVEL[AGENT_WEIGHT[agent]];
+
+/** O nível que vale num agente: o que a pessoa escolheu, senão o de fábrica. */
+export const agentLevelOf = (settings: Pick<Settings, 'agentLevels'> | undefined, agent: AgentId): ModelLevel => settings?.agentLevels?.[agent] ?? defaultLevel(agent);
+
+/** Guarda o nível de um agente; o de fábrica não fica guardado. */
+export function withAgentLevel(levels: AgentLevels | undefined, agent: AgentId, level: ModelLevel): AgentLevels {
+  const next: AgentLevels = { ...levels };
+  if (level === defaultLevel(agent)) delete next[agent];
+  else next[agent] = level;
+  return next;
+}
+
+/** Lê os níveis de um arquivo de dados: só agentes e níveis conhecidos. */
+export function readAgentLevels(value: unknown): AgentLevels | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const out: AgentLevels = {};
+  for (const agent of Object.keys(AGENT_WEIGHT) as AgentId[]) {
+    const level = (value as Record<string, unknown>)[agent];
+    if (typeof level === 'string' && (MODEL_LEVELS as readonly string[]).includes(level)) out[agent] = level as ModelLevel;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
 
 /** O raciocínio que cada peso pede. */
 const WANTED_EFFORT: Readonly<Record<WorkWeight, string>> = { light: 'low', medium: 'medium', heavy: 'high' };
@@ -143,32 +175,41 @@ export function suggestedModel(catalog: AiModelCatalog | undefined, weight: Work
 
 export interface AgentModel {
   choice: AgentModelChoice;
-  /** `mine`: a pessoa escolheu; `suggested`: o app sugeriu pela lista. */
+  /** `mine`: a pessoa fixou um modelo (em Avançado); `suggested`: o app escolheu pela lista, para o nível. */
   source: 'mine' | 'suggested';
+  /** O nível que vale no agente (o modelo fixado passa na frente dele). */
+  level: ModelLevel;
   /** A pessoa tinha escolhido um modelo que a lista não tem mais: o sugerido ficou no lugar. */
   gone?: AgentModelChoice;
 }
 
-type ModelSettings = Pick<Settings, 'agentModels' | 'modelCatalogs'> | undefined;
+type ModelSettings = (Pick<Settings, 'agentModels' | 'modelCatalogs'> & Partial<Pick<Settings, 'agentLevels'>>) | undefined;
 
-/** O modelo de um agente na IA dada: o que a pessoa escolheu (se a lista ainda tem), senão o sugerido. Sem lista nem escolha, nenhum. */
+/** O modelo que um nível escolhe da lista. */
+export const levelModel = (catalog: AiModelCatalog | undefined, level: ModelLevel): AgentModelChoice | undefined => suggestedModel(catalog, LEVEL_WEIGHT[level]);
+
+/**
+ * O modelo de um agente na IA dada: o que a pessoa fixou (se a lista ainda
+ * tem), senão o do nível do agente. Sem lista nem modelo fixado, nenhum.
+ */
 export function agentModelOf(settings: ModelSettings, provider: AiProviderId, agent: AgentId): AgentModel | undefined {
   const catalog = settings?.modelCatalogs?.[provider];
   const mine = settings?.agentModels?.[provider]?.[agent];
-  const suggested = suggestedModel(catalog, AGENT_WEIGHT[agent]);
+  const level = agentLevelOf(settings, agent);
+  const suggested = levelModel(catalog, level);
   if (mine) {
     const listed = catalog?.models.find((model) => modelKey(model) === modelKey(mine));
-    if (!catalog || (listed && !listed.disabled)) return { choice: mine, source: 'mine' };
-    return suggested ? { choice: suggested, source: 'suggested', gone: mine } : undefined;
+    if (!catalog || (listed && !listed.disabled)) return { choice: mine, source: 'mine', level };
+    return suggested ? { choice: suggested, source: 'suggested', level, gone: mine } : undefined;
   }
-  return suggested ? { choice: suggested, source: 'suggested' } : undefined;
+  return suggested ? { choice: suggested, source: 'suggested', level } : undefined;
 }
 
-/** Guarda a escolha da pessoa num agente; `null` (ou igual à sugerida) volta ao sugerido. */
-export function withAgentModel(settings: ModelSettings, provider: AiProviderId, agent: AgentId, choice: AgentModelChoice | null): AgentModels {
+/** Guarda o modelo fixado num agente; `null` (ou igual ao do nível) volta ao do nível. */
+export function withAgentModel(settings: ModelSettings, provider: AiProviderId, agent: AgentId, choice: AgentModelChoice | null, level: ModelLevel = agentLevelOf(settings, agent)): AgentModels {
   const all: AgentModels = { ...settings?.agentModels };
   const mine = { ...all[provider] };
-  const suggested = suggestedModel(settings?.modelCatalogs?.[provider], AGENT_WEIGHT[agent]);
+  const suggested = levelModel(settings?.modelCatalogs?.[provider], level);
   const same = choice && suggested && modelSpec(choice) === modelSpec(suggested);
   if (choice && !same) mine[agent] = clean(choice);
   else delete mine[agent];

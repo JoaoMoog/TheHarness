@@ -94,7 +94,7 @@ import { AI_SPEND_KINDS } from '../domain/tasks/cost';
 import type { TaskSpend } from '../domain/tasks/cost';
 import type { Briefing } from '../domain/tasks/news';
 import { readAutoModes } from '../domain/ai/autopilot';
-import { readAgentModels, readModelCatalogs } from '../domain/ai/agent-models';
+import { readAgentLevels, readAgentModels, readModelCatalogs } from '../domain/ai/agent-models';
 import { readAgentGuides } from '../domain/ai/agent-guides';
 import { readFlowLog } from '../domain/tasks/flow-time';
 import type { FlowMark } from '../domain/tasks/flow-time';
@@ -1122,7 +1122,7 @@ function optionalQualitySettings(value: Record<string, unknown>): Pick<Settings,
 }
 
 /** O jeito de cada agente, os fluxos e o "Fazer agora" que pergunta: só quando a pessoa mudou algo. */
-function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, 'agentGuides' | 'agentFlows' | 'askFlowOnFocus' | 'agentModels' | 'modelCatalogs' | 'dayLog' | 'mutedAlerts' | 'parallelAgents' | 'prEnvironments'> {
+function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, 'agentGuides' | 'agentFlows' | 'askFlowOnFocus' | 'agentModels' | 'agentLevels' | 'modelCatalogs' | 'dayLog' | 'mutedAlerts' | 'parallelAgents' | 'prEnvironments'> {
   const parallel = readParallelAgents(value['parallelAgents']);
   const prEnvironments = readPrEnvSettings(value['prEnvironments']);
   const dayLog = readDayLogSettings(value['dayLog']);
@@ -1130,10 +1130,12 @@ function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, '
   const guides = readAgentGuides(value['agentGuides']);
   const flows = readAgentFlows(value['agentFlows']);
   const models = readAgentModels(value['agentModels']);
+  const levels = readAgentLevels(value['agentLevels']);
   const catalogs = readModelCatalogs(value['modelCatalogs']);
   return {
     ...(guides ? { agentGuides: guides } : {}),
     ...(models ? { agentModels: models } : {}),
+    ...(levels ? { agentLevels: levels } : {}),
     ...(catalogs ? { modelCatalogs: catalogs } : {}),
     ...(flows ? { agentFlows: flows } : {}),
     ...(value['askFlowOnFocus'] === false ? { askFlowOnFocus: false } : {}),

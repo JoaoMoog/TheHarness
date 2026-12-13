@@ -38,7 +38,7 @@ export function aiTarget(_snapshot: AiChoiceInput): AiProviderId {
  * agente, ou sem lista ainda: o de Administração (COPILOT_MODELO), ou "auto",
  * para o próprio Copilot escolher.
  */
-export function modelFor(snapshot: AiChoiceInput & { settings?: Pick<Settings, 'agentModels' | 'modelCatalogs'> }, agent?: AgentId): string {
+export function modelFor(snapshot: AiChoiceInput & { settings?: Pick<Settings, 'agentModels' | 'modelCatalogs'> & Partial<Pick<Settings, 'agentLevels'>> }, agent?: AgentId): string {
   const chosen = agent ? agentModelOf(snapshot.settings, 'copilot', agent) : undefined;
   if (chosen) return modelSpec(chosen.choice);
   return variableValue(snapshot.variables, 'COPILOT_MODELO') ?? 'auto';

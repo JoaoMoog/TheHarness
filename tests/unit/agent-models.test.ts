@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AiModelCatalog, AiModelInfo } from '@shared/domain/model';
-import { AGENT_WEIGHT, agentModelOf, effortFor, modelSpec, readAgentModels, readModelCatalogs, readModelSpec, suggestedModel, withAgentModel } from '@shared/domain/ai/agent-models';
+import { AGENT_WEIGHT, agentModelOf, defaultLevel, effortFor, modelSpec, readAgentLevels, readAgentModels, readModelCatalogs, readModelSpec, suggestedModel, withAgentLevel, withAgentModel } from '@shared/domain/ai/agent-models';
 import { modelFor } from '@shared/domain/ai/ai-provider';
 import { migrate } from '@shared/application/persisted';
 import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
@@ -68,10 +68,37 @@ describe('o modelo de cada agente', () => {
 
   it('a escolha da pessoa vale enquanto a conta tem o modelo; se ele some, volta o sugerido e o app avisa', () => {
     const settings = { modelCatalogs: { copilot: catalog(SAMPLE_COPILOT_MODELS) }, agentModels: { copilot: { fixer: { model: 'claude-opus-5.5', effort: 'max' } } } };
-    expect(agentModelOf(settings, 'copilot', 'fixer')).toEqual({ choice: { model: 'claude-opus-5.5', effort: 'max' }, source: 'mine' });
+    expect(agentModelOf(settings, 'copilot', 'fixer')).toEqual({ choice: { model: 'claude-opus-5.5', effort: 'max' }, source: 'mine', level: 'premium' });
     const gone = { ...settings, modelCatalogs: { copilot: catalog(SAMPLE_COPILOT_MODELS.filter((model) => model.id !== 'claude-opus-5.5')) } };
-    expect(agentModelOf(gone, 'copilot', 'fixer')).toEqual({ choice: { model: 'fusion', tier: 'high' }, source: 'suggested', gone: { model: 'claude-opus-5.5', effort: 'max' } });
-    expect(agentModelOf(settings, 'copilot', 'writer')).toEqual({ choice: { model: 'gpt-5.4-mini', effort: 'low' }, source: 'suggested' });
+    expect(agentModelOf(gone, 'copilot', 'fixer')).toEqual({ choice: { model: 'fusion', tier: 'high' }, source: 'suggested', level: 'premium', gone: { model: 'claude-opus-5.5', effort: 'max' } });
+    expect(agentModelOf(settings, 'copilot', 'writer')).toEqual({ choice: { model: 'gpt-5.4-mini', effort: 'low' }, source: 'suggested', level: 'economy' });
+  });
+
+  it('três níveis (0.36.0): o nível escolhe o modelo da lista, e continua valendo quando a lista muda', () => {
+    const models = { copilot: catalog(SAMPLE_COPILOT_MODELS) };
+    // De fábrica, cada agente tem o nível do tamanho do trabalho dele.
+    expect(defaultLevel('writer')).toBe('economy');
+    expect(defaultLevel('prevalidator')).toBe('balanced');
+    expect(defaultLevel('fixer')).toBe('premium');
+    // O escritor no Caprichado usa o mesmo modelo que o corretor usa de fábrica.
+    const levels = withAgentLevel(undefined, 'writer', 'premium');
+    expect(levels).toEqual({ writer: 'premium' });
+    const premium = agentModelOf({ modelCatalogs: models, agentLevels: levels }, 'copilot', 'writer');
+    expect(premium).toMatchObject({ source: 'suggested', level: 'premium' });
+    expect(premium?.choice.model).toBe(agentModelOf({ modelCatalogs: models }, 'copilot', 'fixer')?.choice.model);
+    // Voltar ao nível de fábrica não guarda nada.
+    expect(withAgentLevel(levels, 'writer', 'economy')).toEqual({});
+    // Um modelo fixado passa na frente do nível; tirar o fixado devolve o nível.
+    const pinned = { modelCatalogs: models, agentLevels: levels, agentModels: { copilot: { writer: { model: 'gpt-5.4' } } } };
+    expect(agentModelOf(pinned, 'copilot', 'writer')).toMatchObject({ source: 'mine', level: 'premium', choice: { model: 'gpt-5.4' } });
+    expect(withAgentModel(pinned, 'copilot', 'writer', null)).toEqual({});
+    // A lista mudou (o mais forte saiu): o nível escolhe outro, sem a pessoa mexer.
+    const smaller = { copilot: catalog(SAMPLE_COPILOT_MODELS.filter((model) => model.id !== premium?.choice.model)) };
+    const after = agentModelOf({ modelCatalogs: smaller, agentLevels: levels }, 'copilot', 'writer');
+    expect(after?.level).toBe('premium');
+    expect(after?.choice.model).not.toBe(premium?.choice.model);
+    // O arquivo guarda só agentes e níveis conhecidos.
+    expect(readAgentLevels({ writer: 'premium', fixer: 'turbo', ninguem: 'economy' })).toEqual({ writer: 'premium' });
   });
 
   it('escolher o mesmo que o sugerido (ou "sugerido") não guarda nada', () => {

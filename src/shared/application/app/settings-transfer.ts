@@ -1,4 +1,5 @@
 import type { Snapshot } from '../../contracts/api';
+import { cleanTestCommand } from '../../domain/quality/test-command';
 import type { Settings } from '../../domain/model';
 import { exportVariables, importVariables } from '../../domain/connections/variables';
 import { findSecretsInLine } from '../../domain/review/secret-scan';
@@ -40,7 +41,7 @@ const GENERAL_KEYS = [
   'mutedAlerts',
   'askFlowOnFocus',
 ] as const satisfies ReadonlyArray<keyof Settings>;
-const AGENT_KEYS = ['agents', 'agentGuides', 'agentModels', 'agentHelper', 'agentMemory'] as const satisfies ReadonlyArray<keyof Settings>;
+const AGENT_KEYS = ['agents', 'agentGuides', 'agentModels', 'agentLevels', 'agentHelper', 'agentMemory'] as const satisfies ReadonlyArray<keyof Settings>;
 const FREEZE_KEYS = ['releaseFreeze', 'releaseScheduler'] as const satisfies ReadonlyArray<keyof Settings>;
 
 /** Um sistema, pelo nome e pelos projetos do Azure: os ids mudam de um computador para outro. */
@@ -52,7 +53,7 @@ export interface TransferSystem {
   pipelinesProject: string;
   aiAllowed: boolean;
   /** Os repositórios escolhidos, pelo nome, com as branches de cada ambiente. */
-  repositories: Array<{ name: string; baseBranch: string; environmentBranches: Record<string, string> }>;
+  repositories: Array<{ name: string; baseBranch: string; environmentBranches: Record<string, string>; testCommand?: string }>;
 }
 
 export interface SettingsBundle {
@@ -104,7 +105,7 @@ function systemsOf(snapshot: Pick<Snapshot, 'systems' | 'repositories'>): Transf
     aiAllowed: system.aiAllowed,
     repositories: system.repositoryIds.flatMap((id) => {
       const repository = snapshot.repositories.find((candidate) => candidate.id === id);
-      return repository ? [{ name: repository.name, baseBranch: repository.baseBranch, environmentBranches: { ...repository.environmentBranches } }] : [];
+      return repository ? [{ name: repository.name, baseBranch: repository.baseBranch, environmentBranches: { ...repository.environmentBranches }, ...(repository.testCommand ? { testCommand: repository.testCommand } : {}) }] : [];
     }),
   }));
 }
@@ -250,8 +251,11 @@ function applySystems(snapshot: Snapshot, systems: readonly unknown[]): { snapsh
       if (!from || !ids.includes(repository.id)) return repository;
       const branches = from.environmentBranches && typeof from.environmentBranches === 'object' ? from.environmentBranches : {};
       const text = (value: unknown, fallback: string): string => (typeof value === 'string' && value.trim() ? value.trim() : fallback);
+      // O comando de testes de cada repositório vem junto, quando o arquivo diz (0.36.0).
+      const testCommand = typeof from.testCommand === 'string' ? cleanTestCommand(from.testCommand) : undefined;
       return {
         ...repository,
+        ...(testCommand ? { testCommand } : {}),
         baseBranch: text(from.baseBranch, repository.baseBranch),
         environmentBranches: {
           dev: text(branches['dev'], repository.environmentBranches.dev),

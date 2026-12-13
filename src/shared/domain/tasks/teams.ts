@@ -132,7 +132,7 @@ export function inboxInputOf(batch: TeamsBatch): Omit<InboxItem, 'id' | 'receive
  * Copilot); sem lista ainda, "auto": o Copilot escolhe sozinho, o que já
  * sai mais barato.
  */
-export function basicModel(snapshot: AiChoiceInput & { variables: readonly Variable[]; settings?: Pick<Settings, 'agentModels' | 'modelCatalogs'> }): string {
+export function basicModel(snapshot: AiChoiceInput & { variables: readonly Variable[]; settings?: Pick<Settings, 'agentModels' | 'modelCatalogs'> & Partial<Pick<Settings, 'agentLevels'>> }): string {
   const chosen = variableValue(snapshot.variables, 'MODELO_BASICO')?.trim();
   if (chosen && chosen !== 'basico') return chosen;
   const organizer = agentModelOf(snapshot.settings, 'copilot', 'organizer');

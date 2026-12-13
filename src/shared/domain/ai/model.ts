@@ -271,7 +271,18 @@ export interface AgentModelChoice {
   effort?: string;
 }
 
-/** O que a pessoa escolheu em cada agente, por provedor (os nomes dos modelos mudam de um para o outro). Ausente: o sugerido. */
+/**
+ * O nível do modelo de um agente (0.36.0): Econômico, Equilibrado ou
+ * Caprichado. O app escolhe o modelo da lista real do Copilot para o nível, e
+ * o nível continua valendo quando a lista muda.
+ */
+export type ModelLevel = 'economy' | 'balanced' | 'premium';
+export const MODEL_LEVELS: readonly ModelLevel[] = ['economy', 'balanced', 'premium'];
+
+/** O nível que a pessoa escolheu em cada agente. Ausente: o do tamanho do trabalho dele. */
+export type AgentLevels = Partial<Record<AgentId, ModelLevel>>;
+
+/** O que a pessoa fixou em cada agente, por provedor (os nomes dos modelos mudam de um para o outro). Ausente: o do nível. */
 export type AgentModels = Partial<Record<'copilot', Partial<Record<AgentId, AgentModelChoice>>>>;
 
 /* ------------------------------------------- o jeito de cada agente e os fluxos */
