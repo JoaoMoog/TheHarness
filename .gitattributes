@@ -8,3 +8,5 @@ tests/fixtures/fake-az/az text eol=lf
 *.gguf binary
 *.bin binary
 *.wav binary
+# O código de mentira da prova dos agentes: igual em todo computador, para a impressão do prompt não mudar com a quebra de linha.
+tests/eval/agentes/repositorio/** text eol=lf

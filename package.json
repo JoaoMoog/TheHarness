@@ -22,6 +22,7 @@
     "test": "vitest run",
     "prova": "vitest run --config vitest.eval.config.ts",
     "prova:voz": "vitest run --config vitest.eval.config.ts tests/eval/voz.test.ts",
+    "prova:agentes": "vitest run --config vitest.eval.config.ts tests/eval/agentes.test.ts",
     "test:ui": "playwright test",
     "test:prototype": "playwright test --config playwright.prototype.config.ts",
     "test:prints": "playwright test --config playwright.prints.config.ts",

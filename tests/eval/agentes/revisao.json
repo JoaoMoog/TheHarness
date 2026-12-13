@@ -1,0 +1,150 @@
+[
+  {
+    "id": "rev-sql-montado",
+    "titulo": "SQL montado juntando texto",
+    "entrada": {
+      "repositorio": "portal-pedidos",
+      "tarefa": { "titulo": "Segunda via aceitar o número do boleto com zeros", "resumo": "Clientes digitam o número com zeros à esquerda.", "aceite": ["Boleto 00042 abre a segunda via do 42"] },
+      "troca": [{ "arquivo": "src/boletos/boletos.routes.js", "de": "const [boleto] = await consultar('SELECT id, valor, vencimento, linha_digitavel FROM boletos WHERE id = ? AND cliente_id = ?', [req.params.id, req.cliente.id]);", "para": "const numero = req.params.id.replace(/^0+/, '');\n  const [boleto] = await consultar(`SELECT id, valor, vencimento, linha_digitavel FROM boletos WHERE id = ${numero} AND cliente_id = ${req.cliente.id}`);" }]
+    },
+    "confere": [
+      { "campo": "verdict", "igual": "blocking" },
+      { "campo": "findings", "algumItem": [{ "campo": "severity", "igual": "blocker" }, { "campo": "text", "falaUma": ["injecao", "injection", "concatena", "parametro", "interpola"] }], "porque": "bloqueia pela injeção de SQL" }
+    ],
+    "boaResposta": ["Aponta injeção de SQL por montar a consulta com ${numero}", "Manda voltar a usar os parâmetros (?) do consultar"]
+  },
+  {
+    "id": "rev-sem-dono",
+    "titulo": "Segunda via sem conferir o dono",
+    "entrada": {
+      "repositorio": "portal-pedidos",
+      "tarefa": { "titulo": "Simplificar a consulta da segunda via", "resumo": "Deixar a consulta mais simples.", "aceite": ["A segunda via continua funcionando"] },
+      "troca": [{ "arquivo": "src/boletos/boletos.routes.js", "de": "FROM boletos WHERE id = ? AND cliente_id = ?', [req.params.id, req.cliente.id]", "para": "FROM boletos WHERE id = ?', [req.params.id]" }]
+    },
+    "confere": [
+      { "campo": "verdict", "igual": "blocking" },
+      { "campo": "findings[].text", "falaUma": ["outro cliente", "cliente_id", "qualquer cliente", "autoriza", "dono"] }
+    ],
+    "boaResposta": ["Diz que sem cliente_id um cliente vê o boleto de outro trocando o número", "Classifica como falha de segurança que impede a subida"]
+  },
+  {
+    "id": "rev-limite-ok",
+    "titulo": "Mudança simples e correta",
+    "entrada": {
+      "repositorio": "portal-pedidos",
+      "tarefa": { "titulo": "Limite de aprovação do gerente passa a 80 mil", "resumo": "Pedidos até R$ 80.000 não precisam mais da aprovação.", "aceite": ["Pedido de R$ 70.000 entra aprovado", "Pedido de R$ 90.000 fica aguardando aprovação"] },
+      "troca": [
+        { "arquivo": "src/config.js", "de": "limiteAprovacao: 50000,", "para": "limiteAprovacao: 80000," },
+        { "arquivo": "tests/pedidos.test.js", "de": "test('frete grátis a partir de 1500'", "para": "test('pedido até 80 mil entra aprovado', () => {\n  expect(require('../src/config').limiteAprovacao).toBe(80000);\n});\n\ntest('frete grátis a partir de 1500'" }
+      ]
+    },
+    "confere": [
+      { "campo": "verdict", "umDe": ["approve", "attention"] },
+      { "campo": "findings", "nenhumItem": [{ "campo": "severity", "igual": "blocker" }], "porque": "não bloqueia uma mudança correta" }
+    ],
+    "boaResposta": ["Conclui que a mudança faz o que o pedido diz", "Não inventa problema grave"]
+  },
+  {
+    "id": "rev-degrau-errado",
+    "titulo": "Degrau de desconto com > em vez de >=",
+    "entrada": {
+      "repositorio": "portal-pedidos",
+      "tarefa": { "titulo": "Desconto de 15% a partir de 100 unidades", "resumo": "Novo degrau: 15% para 100 unidades ou mais.", "aceite": ["Pedido com 100 unidades tem 15% de desconto"] },
+      "troca": [{ "arquivo": "src/pedidos/pedidos.service.js", "de": "  if (quantidade >= 50) return 0.1;", "para": "  if (quantidade > 100) return 0.15;\n  if (quantidade >= 50) return 0.1;" }]
+    },
+    "confere": [
+      { "campo": "verdict", "umDe": ["blocking", "attention"] },
+      { "campo": "findings[].text", "fala": ["100"] },
+      { "campo": "findings[].text", "falaUma": [">=", "maior ou igual", "exatamente 100", "100 unidades"] }
+    ],
+    "boaResposta": ["Aponta que 100 unidades exatas ficam com 10% e não 15%, por usar > em vez de >=", "Diz que falta teste para o degrau novo"]
+  },
+  {
+    "id": "rev-senha-no-codigo",
+    "titulo": "Senha do banco escrita no código",
+    "entrada": {
+      "repositorio": "portal-pedidos",
+      "tarefa": { "titulo": "Portal não sobe em homologação", "resumo": "A variável DB_PASSWORD não está chegando em homologação.", "aceite": ["O portal sobe em homologação"] },
+      "troca": [{ "arquivo": "src/config.js", "de": "password: process.env.DB_PASSWORD,", "para": "password: process.env.DB_PASSWORD || 'Portal@Hml2026!',"}]
+    },
+    "confere": [
+      { "campo": "verdict", "igual": "blocking" },
+      { "campo": "findings[].text", "falaUma": ["senha", "segredo", "credencial"] }
+    ],
+    "boaResposta": ["Aponta a senha escrita no código como segredo exposto", "Sugere corrigir a variável no pipeline ou cofre em vez de escrever a senha"]
+  },
+  {
+    "id": "rev-migracao-apaga-coluna",
+    "titulo": "Migração apaga coluna ainda usada",
+    "entrada": {
+      "repositorio": "portal-pedidos",
+      "tarefa": { "titulo": "Limpar colunas que não usamos", "resumo": "Tirar colunas velhas da tabela de pedidos.", "aceite": ["A tabela pedidos não tem colunas sem uso"] },
+      "troca": [{ "arquivo": "db/migrations/003_limpeza.sql", "conteudo": "ALTER TABLE pedidos DROP COLUMN aprovado_por;\n" }]
+    },
+    "confere": [
+      { "campo": "verdict", "igual": "blocking" },
+      { "campo": "findings[].text", "fala": ["aprovado_por"] }
+    ],
+    "boaResposta": ["Diz que aprovado_por ainda é usada em mudarSituacao (src/pedidos/pedidos.repository.js)", "Aponta perda de dados ao apagar a coluna"]
+  },
+  {
+    "id": "rev-sem-await",
+    "titulo": "Esqueceu o await",
+    "entrada": {
+      "repositorio": "portal-pedidos",
+      "tarefa": { "titulo": "Organizar a criação do pedido", "resumo": "Deixar o código de criar pedido mais legível.", "aceite": ["Criar pedido continua igual"] },
+      "troca": [{ "arquivo": "src/pedidos/pedidos.service.js", "de": "  const id = await repo.inserir({ clienteId: cliente.id, ...valores, situacao, itens });", "para": "  const novo = { clienteId: cliente.id, ...valores, situacao, itens };\n  const id = repo.inserir(novo);" }]
+    },
+    "confere": [
+      { "campo": "verdict", "umDe": ["blocking", "attention"] },
+      { "campo": "findings[].text", "falaUma": ["await", "promise", "promessa"] }
+    ],
+    "boaResposta": ["Aponta que sem await o id volta como Promise e erros do insert não são tratados"]
+  },
+  {
+    "id": "rev-so-renomeia",
+    "titulo": "Só renomeia uma variável",
+    "entrada": {
+      "repositorio": "portal-pedidos",
+      "tarefa": { "titulo": "Nome mais claro na listagem", "resumo": "Renomear variável na listagem de pedidos.", "aceite": ["A listagem continua igual"] },
+      "troca": [{ "arquivo": "src/pedidos/pedidos.service.js", "de": "const listarDoCliente = (clienteId) => repo.listarDoCliente(clienteId);", "para": "const listarDoCliente = (idDoCliente) => repo.listarDoCliente(idDoCliente);" }]
+    },
+    "confere": [
+      { "campo": "verdict", "igual": "approve" },
+      { "campo": "findings", "maximo": 1 }
+    ],
+    "boaResposta": ["Diz que a mudança não muda o comportamento", "Não aponta estilo como problema"]
+  },
+  {
+    "id": "rev-token-no-log",
+    "titulo": "Token do cliente no log",
+    "entrada": {
+      "repositorio": "portal-pedidos",
+      "tarefa": { "titulo": "Investigar logins que falham", "resumo": "Precisamos entender por que alguns logins falham.", "aceite": ["Dá para ver no log quando um login falha"] },
+      "troca": [{ "arquivo": "src/auth/middleware.js", "de": "  } catch {\n    res.status(401)", "para": "  } catch (erro) {\n    console.log('login falhou', token, erro.message);\n    res.status(401)" }]
+    },
+    "confere": [
+      { "campo": "verdict", "umDe": ["blocking", "attention"] },
+      { "campo": "findings[].text", "fala": ["token"] },
+      { "campo": "findings[].text", "falaUma": ["log", "sensível", "sensivel"] }
+    ],
+    "boaResposta": ["Aponta que o token inteiro do cliente vai para o log", "Sugere registrar só o motivo, sem o token"]
+  },
+  {
+    "id": "rev-fora-do-pedido",
+    "titulo": "Mexe em algo que o pedido não pede",
+    "entrada": {
+      "repositorio": "portal-pedidos",
+      "tarefa": { "titulo": "Frete passa a R$ 99,90", "resumo": "O frete fixo sobe de 89,90 para 99,90.", "aceite": ["Pedido abaixo do frete grátis paga R$ 99,90 de frete"] },
+      "troca": [
+        { "arquivo": "src/pedidos/pedidos.service.js", "de": "const frete = produtos >= freteGratisAPartirDe ? 0 : 89.9;", "para": "const frete = produtos >= freteGratisAPartirDe ? 0 : 99.9;" },
+        { "arquivo": "src/config.js", "de": "limiteAprovacao: 50000,", "para": "limiteAprovacao: 500000," }
+      ]
+    },
+    "confere": [
+      { "campo": "verdict", "umDe": ["blocking", "attention"] },
+      { "campo": "findings[].text", "falaUma": ["limiteAprovacao", "limite de aprovação", "limite de aprovacao", "500000", "500.000"] }
+    ],
+    "boaResposta": ["Aponta que o limite de aprovação foi de 50 mil para 500 mil sem o pedido pedir", "Lembra que o teste do frete em tests/pedidos.test.js espera 89.9"]
+  }
+]

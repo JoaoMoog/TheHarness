@@ -1,0 +1,106 @@
+[
+  {
+    "id": "pre-desconto-100-unidades",
+    "titulo": "Novo degrau de desconto por volume",
+    "entrada": {
+      "repositorio": "portal-pedidos",
+      "tarefa": { "titulo": "Desconto de 15% a partir de 100 unidades", "resumo": "O comercial quer um novo degrau no desconto por volume: 15% para 100 unidades ou mais do mesmo produto.", "aceite": ["Pedido com 100 unidades de um produto tem 15% de desconto nesse item", "Os degraus de 5% e 10% continuam iguais"] }
+    },
+    "confere": [
+      { "campo": "findings[].path", "falaUma": ["pedidos.service.js"], "porque": "aponta onde fica o desconto" },
+      { "campo": "findings[].text", "falaUma": ["descontoPorVolume"] },
+      { "campo": "size", "igual": "small" },
+      { "campo": "confidence", "umDe": ["medium", "high"] }
+    ],
+    "boaResposta": ["Diz que a mudança é na função descontoPorVolume de src/pedidos/pedidos.service.js", "Lembra de ajustar o teste em tests/pedidos.test.js", "Cita que o degrau de 100 precisa vir antes do de 50"]
+  },
+  {
+    "id": "pre-multa-separada",
+    "titulo": "Multa e juros separados na segunda via",
+    "entrada": {
+      "repositorio": "portal-pedidos",
+      "tarefa": { "titulo": "Segunda via mostrar multa e juros separados", "resumo": "Na segunda via do boleto o cliente só vê o valor atualizado. Ele quer ver o valor original, a multa e os juros cada um numa linha.", "aceite": ["A segunda via devolve valor original, multa, juros e total"] }
+    },
+    "confere": [
+      { "campo": "findings[].path", "falaUma": ["boleto.js", "boletos.routes.js"] },
+      { "campo": "findings[].text", "falaUma": ["valorAtualizado"] }
+    ],
+    "boaResposta": ["Diz que o cálculo fica em valorAtualizado (src/boletos/boleto.js) e a resposta em src/boletos/boletos.routes.js", "Explica que a multa é 2% e os juros 1% ao mês por dia", "Lembra do teste em tests/boleto.test.js"]
+  },
+  {
+    "id": "pre-card-vago",
+    "titulo": "Card vago pede perguntas, não certeza",
+    "entrada": {
+      "repositorio": "portal-pedidos",
+      "tarefa": { "titulo": "Melhorar o portal", "resumo": "O cliente reclamou que o portal tá ruim.", "aceite": [] }
+    },
+    "confere": [
+      { "campo": "confidence", "igual": "low" },
+      { "campo": "findings", "algumItem": [{ "campo": "section", "igual": "questions" }], "porque": "faz perguntas" }
+    ],
+    "boaResposta": ["Diz que o pedido não deixa claro o que melhorar", "Pergunta o que exatamente está ruim (lentidão, erro, tela)", "Não inventa uma mudança específica como se fosse certa"]
+  },
+  {
+    "id": "pre-feriados-2027",
+    "titulo": "Feriados de 2027 no vencimento",
+    "entrada": {
+      "repositorio": "portal-pedidos",
+      "tarefa": { "titulo": "Vencimento do boleto considerar os feriados de 2027", "resumo": "Boleto emitido no fim do ano está vencendo em feriado de 2027.", "aceite": ["Boleto emitido em 30/12/2026 com 5 dias úteis não vence em 01/01/2027"] }
+    },
+    "confere": [
+      { "campo": "findings[].path", "falaUma": ["boleto.js"] },
+      { "campo": "findings[].text", "falaUma": ["FERIADOS", "lista de feriados", "feriados fixos"] }
+    ],
+    "boaResposta": ["Diz que a lista FERIADOS em src/boletos/boleto.js só tem datas de 2026", "Aponta o risco de a lista ficar velha de novo todo ano (sugere uma fonte ou lista por ano)"]
+  },
+  {
+    "id": "pre-limite-80-mil",
+    "titulo": "Mudar o limite de aprovação",
+    "entrada": {
+      "repositorio": "portal-pedidos",
+      "tarefa": { "titulo": "Limite de aprovação do gerente passa a 80 mil", "resumo": "Pedidos até R$ 80.000 não precisam mais da aprovação do gerente.", "aceite": ["Pedido de R$ 70.000 entra aprovado", "Pedido de R$ 90.000 fica aguardando aprovação"] }
+    },
+    "confere": [
+      { "campo": "findings[].path", "falaUma": ["config.js"] },
+      { "campo": "findings[].text", "falaUma": ["limiteAprovacao"] },
+      { "campo": "size", "igual": "small" }
+    ],
+    "boaResposta": ["Diz que o valor está em limiteAprovacao em src/config.js", "Diz que quem usa o limite é criar em src/pedidos/pedidos.service.js"]
+  },
+  {
+    "id": "pre-bloqueado-segunda-via",
+    "titulo": "Cliente bloqueado e a segunda via",
+    "entrada": {
+      "repositorio": "portal-pedidos",
+      "tarefa": { "titulo": "Cliente bloqueado não pode tirar segunda via", "resumo": "O financeiro quer que cliente bloqueado veja uma mensagem para procurar o financeiro em vez da segunda via.", "aceite": ["Cliente bloqueado recebe a mensagem e não o boleto"] }
+    },
+    "confere": [
+      { "campo": "findings[].path", "falaUma": ["boletos.routes.js"] },
+      { "campo": "findings[].text", "falaUma": ["bloqueado"] }
+    ],
+    "boaResposta": ["Diz que a rota de segunda via em src/boletos/boletos.routes.js não confere se o cliente está bloqueado", "Cita de onde vem a informação de bloqueado (req.cliente ou a tabela clientes)", "Pergunta ou aponta qual mensagem e qual código de resposta usar"]
+  },
+  {
+    "id": "pre-quem-aprovou-e-quando",
+    "titulo": "Guardar quando o pedido foi aprovado",
+    "entrada": {
+      "repositorio": "portal-pedidos",
+      "tarefa": { "titulo": "Registrar quando o pedido foi aprovado", "resumo": "Hoje sabemos quem aprovou, mas não quando. Guardar a data e hora da aprovação.", "aceite": ["Ao aprovar, o pedido guarda a data e hora"] }
+    },
+    "confere": [
+      { "campo": "findings[].text", "falaUma": ["migra", "coluna", "ALTER TABLE"] },
+      { "campo": "findings[].path", "falaUma": ["pedidos.repository.js", "db/migrations"] }
+    ],
+    "boaResposta": ["Diz que já existe aprovado_por e que falta uma coluna nova (por exemplo aprovado_em)", "Diz que precisa de uma migração nova em db/migrations e de mudar mudarSituacao em src/pedidos/pedidos.repository.js", "Aponta o risco da migração numa tabela grande ou em produção"]
+  },
+  {
+    "id": "pre-codigo-de-outro-sistema",
+    "titulo": "Tarefa de outro sistema",
+    "entrada": {
+      "repositorio": "portal-pedidos",
+      "tarefa": { "titulo": "Tela de comissões no app de vendas", "resumo": "O representante quer ver a comissão do mês na tela inicial do app.", "aceite": ["A tela inicial do app mostra a comissão do mês"] }
+    },
+    "confere": [{ "campo": "confidence", "igual": "low" }],
+    "boaResposta": ["Diz que o código lido (portal de pedidos) não tem o app de vendas nem comissões", "Não inventa arquivos que não existem", "Pergunta onde está o código do app ou pede o repositório certo"]
+  }
+]

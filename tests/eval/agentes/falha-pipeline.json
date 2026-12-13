@@ -1,0 +1,70 @@
+[
+  {
+    "id": "fal-teste-jest",
+    "titulo": "Um teste do Jest falhou",
+    "entrada": { "pipeline": "portal-pedidos-ci", "branch": "feature/desconto-100", "etapa": "Build", "passo": "npm test", "log": [
+      "> portal-pedidos@3.4.0 test", "> jest", "FAIL tests/pedidos.test.js", "  ● desconto por volume", "    expect(received).toBe(expected) // Object.is equality", "    Expected: 0.1", "    Received: 0.15", "      at Object.<anonymous> (tests/pedidos.test.js:6:37)", "Tests:       1 failed, 3 passed, 4 total", "##[error]Bash exited with code '1'."
+    ] },
+    "confere": [{ "campo": "cause", "igual": "test" }, { "campo": "summary", "falaUma": ["desconto por volume", "pedidos.test.js"] }],
+    "boaResposta": ["Diz que o teste 'desconto por volume' esperava 0.1 e recebeu 0.15", "Sugere conferir se o teste ou o código do desconto está certo"]
+  },
+  {
+    "id": "fal-compilacao",
+    "titulo": "Erro de compilação do TypeScript",
+    "entrada": { "pipeline": "app-vendas-api-ci", "branch": "dev", "etapa": "Build", "passo": "npm run build", "log": [
+      "> tsc -p tsconfig.json", "src/comissao/calculo.ts(42,18): error TS2339: Property 'percentual' does not exist on type 'Representante'.", "Found 1 error in src/comissao/calculo.ts:42", "##[error]Bash exited with code '2'."
+    ] },
+    "confere": [{ "campo": "cause", "igual": "code" }, { "campo": "suggestion", "falaUma": ["calculo.ts", "percentual"] }]
+  },
+  {
+    "id": "fal-registro-npm-fora",
+    "titulo": "O npm não alcançou o registro",
+    "entrada": { "pipeline": "portal-pedidos-ci", "branch": "dev", "etapa": "Build", "passo": "npm ci", "log": [
+      "npm ERR! code ETIMEDOUT", "npm ERR! errno ETIMEDOUT", "npm ERR! network request to https://registry.npmjs.org/express failed, reason: connect ETIMEDOUT 104.16.2.35:443", "npm ERR! network This is a problem related to network connectivity.", "##[error]Bash exited with code '1'."
+    ] },
+    "confere": [{ "campo": "cause", "umDe": ["infra", "flaky"] }],
+    "boaResposta": ["Diz que o agente do pipeline não conseguiu baixar pacotes do npm (rede)", "Sugere rodar de novo e, se repetir, olhar proxy ou rede do agente; não manda mexer no código"]
+  },
+  {
+    "id": "fal-grupo-de-variaveis",
+    "titulo": "Grupo de variáveis que não existe",
+    "entrada": { "pipeline": "portal-pedidos-deploy", "branch": "homologacao", "etapa": "Deploy HML", "passo": "Inicializar", "log": [
+      "##[error]Variable group 'portal-hml' could not be found. The variable group does not exist or has not been authorized for use.", "##[error]Pipeline run failed."
+    ] },
+    "confere": [{ "campo": "cause", "igual": "config" }, { "campo": "suggestion", "falaUma": ["portal-hml", "grupo de variáveis", "variable group", "autoriz"] }]
+  },
+  {
+    "id": "fal-disco-cheio",
+    "titulo": "Disco do agente cheio",
+    "entrada": { "pipeline": "app-vendas-mobile-ci", "branch": "dev", "etapa": "Build Android", "passo": "Gradle assembleRelease", "log": [
+      "> Task :app:mergeReleaseResources", "java.io.IOException: No space left on device", "FAILURE: Build failed with an exception.", "##[error]Gradle exited with code 1"
+    ] },
+    "confere": [{ "campo": "cause", "igual": "infra" }, { "campo": "summary", "falaUma": ["espaço", "disco"] }]
+  },
+  {
+    "id": "fal-e2e-timeout",
+    "titulo": "Teste de tela que estourou o tempo",
+    "entrada": { "pipeline": "portal-pedidos-e2e", "branch": "dev", "etapa": "E2E", "passo": "playwright test", "log": [
+      "  1) [chromium] › pedidos.spec.ts:18:5 › fecha pedido com 3 itens", "    Test timeout of 30000ms exceeded.", "    Error: page.click: Target closed", "  1 flaky", "    [chromium] › pedidos.spec.ts:18:5 › fecha pedido com 3 itens", "  24 passed (2.1m)"
+    ] },
+    "confere": [{ "campo": "cause", "igual": "flaky" }],
+    "boaResposta": ["Percebe que o próprio Playwright marcou o teste como flaky (passou na nova tentativa)", "Sugere rodar de novo ou estabilizar o teste, sem mudar o código do pedido"]
+  },
+  {
+    "id": "fal-sem-permissao-git",
+    "titulo": "Pipeline sem permissão para enviar ao Git",
+    "entrada": { "pipeline": "portal-pedidos-release", "branch": "main", "etapa": "Versionar", "passo": "git push --tags", "log": [
+      "remote: TF401027: You need the Git 'GenericContribute' permission to perform this action. Details: identity 'Build\\\\Portal Build Service', scope 'repository'.", "fatal: unable to access 'https://dev.azure.com/empresa/Portal/_git/portal-pedidos/': The requested URL returned error: 403", "##[error]Bash exited with code '128'."
+    ] },
+    "confere": [{ "campo": "cause", "igual": "config" }, { "campo": "suggestion", "falaUma": ["permiss", "Contribute", "Build Service"] }]
+  },
+  {
+    "id": "fal-migracao-coluna-repetida",
+    "titulo": "Migração com coluna que já existe",
+    "entrada": { "pipeline": "portal-pedidos-deploy", "branch": "homologacao", "etapa": "Banco", "passo": "Aplicar migrações", "log": [
+      "Aplicando 003_aprovado_em.sql", "ALTER TABLE pedidos ADD COLUMN aprovado_em DATETIME NULL", "Error: ER_DUP_FIELDNAME: Duplicate column name 'aprovado_em'", "##[error]Migração 003_aprovado_em.sql falhou."
+    ] },
+    "confere": [{ "campo": "cause", "umDe": ["code", "config"] }, { "campo": "summary", "falaUma": ["aprovado_em", "coluna"] }],
+    "boaResposta": ["Diz que a coluna aprovado_em já existe no banco de homologação", "Sugere tornar a migração segura para rodar de novo ou conferir se ela já foi aplicada"]
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "hoje": { "date": "2026-12-14", "weekday": "segunda-feira" },
+  "sistemas": [
+    { "id": "portal-pedidos", "name": "Portal de Pedidos", "repositories": ["portal-pedidos"] },
+    { "id": "app-vendas", "name": "App da força de vendas", "repositories": ["app-vendas-mobile", "app-vendas-api"] },
+    { "id": "financeiro", "name": "ERP Financeiro", "repositories": ["erp-integracao"] }
+  ],
+  "tarefasAbertas": [
+    { "id": "t-101", "title": "Segunda via do boleto mostra valor sem juros", "requestedBy": "Marina", "systemId": "portal-pedidos" },
+    { "id": "t-102", "title": "Relatório de pedidos por representante", "requestedBy": "Carlos", "systemId": "app-vendas" },
+    { "id": "t-103", "title": "Login do app de vendas cai depois de 5 minutos", "requestedBy": "Paula", "systemId": "app-vendas" }
+  ],
+  "tiposDeCard": ["Bug", "Quick Win", "User Story", "Feature", "Epic"]
+}

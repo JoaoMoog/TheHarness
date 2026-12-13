@@ -298,6 +298,14 @@ describe('GitHub Copilot', () => {
     model: 'auto',
   };
 
+  it('o juiz da prova dos agentes responde numa sessão quieta e dá a nota entre 0 e 10', async () => {
+    const { copilot, seen } = await service({ signedIn: { login: 'ana', authType: 'user' }, answer: '{"score": 8, "why": "Faltou o teste."}' });
+    const judged = await copilot.judgeProof({ agent: 'code-reviewer', title: 'SQL', given: '{}', expected: ['Aponta injeção'], answer: '{}' }, 'gpt-5.5-mini', new AbortController().signal);
+    expect(judged).toEqual({ score: 8, why: 'Faltou o teste.', credits: 0.12, model: 'gpt-5.5-mini' });
+    expect(seen.sessions.at(-1)).toMatchObject({ tools: { availableTools: [] }, model: 'gpt-5.5-mini' });
+    expect(seen.sent.at(-1)!.prompt).toContain('- Aponta injeção');
+  });
+
   it('organiza um pedido numa sessão que só pode responder, com a mensagem cercada como dado', async () => {
     const answer = '{"kind":"new","title":"Total no PDF"}';
     const { copilot, seen } = await service({ signedIn: { login: 'ana', authType: 'user' }, answer });

@@ -13,7 +13,9 @@ import { readDataAnalysisAnswer } from '@shared/domain/databases/analysis';
 import { readAcceptanceAnswer } from '@shared/domain/quality/acceptance';
 import { readReviewAnswer } from '@shared/domain/review/pr-review';
 import { WRITE_TOOLS, createCodeTools } from './code-tools';
-import { BRIEFING_SCHEMA, CARD_CHANGE_SCHEMA, CONVERSATION_SCHEMA, EXPLAIN_SCHEMA, FAILURE_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, PULL_REQUEST_TEXT_SCHEMA, RELEASE_NOTES_SCHEMA, briefingPrompt, cardChangePrompt, conversationPrompt, explainPrompt, failurePrompt, organizePrompt, prevalidationPrompt, pullRequestTextPrompt, releaseNotesPrompt, assistPrompt, assistSchema } from './prompts';
+import { BRIEFING_SCHEMA, CARD_CHANGE_SCHEMA, CONVERSATION_SCHEMA, EXPLAIN_SCHEMA, FAILURE_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, PULL_REQUEST_TEXT_SCHEMA, RELEASE_NOTES_SCHEMA, PROOF_JUDGE_SCHEMA, briefingPrompt, cardChangePrompt, conversationPrompt, explainPrompt, failurePrompt, organizePrompt, prevalidationPrompt, pullRequestTextPrompt, releaseNotesPrompt, assistPrompt, assistSchema, proofJudgePrompt } from './prompts';
+import type { ProofJudgeInput } from '@shared/application/ai/agent-proof';
+import { readJudgeAnswer } from '@shared/domain/ai/agent-proof';
 import { readGuard } from './read-guard';
 import { clipResult, emptyRoot, externalProgress, externalToolsNote } from './external-tools';
 import type { ExternalTool, ExternalToolsFactory } from './external-tools';
@@ -458,6 +460,8 @@ export interface CopilotOptions {
 export interface CopilotService extends AiService {
   /** Para o motor: o app está fechando. */
   dispose(): Promise<void>;
+  /** O juiz da prova dos agentes: a nota de 0 a 10 de uma resposta. Só a prova (`npm run prova:agentes`) usa. */
+  judgeProof(input: ProofJudgeInput, model: string, signal: AbortSignal): Promise<{ score: number; why: string; credits: number; model: string }>;
 }
 
 export function createCopilotService(options: CopilotOptions): CopilotService {
@@ -631,7 +635,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
    * do diagnóstico; só os créditos e o modelo são anotados.
    */
   async function quietAnswer(
-    ask: { prompt: string; schema: unknown; model: string; what: 'organize' | 'conversation' | 'explain a failed run' | 'explain a change' | 'describe a pull request' | 'write release notes' | 'write the briefing' | 'explain a card change' | `assist (${AssistInput['kind']})` },
+    ask: { prompt: string; schema: unknown; model: string; what: 'organize' | 'conversation' | 'explain a failed run' | 'explain a change' | 'describe a pull request' | 'write release notes' | 'write the briefing' | 'explain a card change' | 'judge a proof answer' | `assist (${AssistInput['kind']})` },
     signal: AbortSignal,
   ): Promise<{ answer: unknown; credits: number; model: string }> {
     if (signal.aborted) throw stopped();
@@ -1082,6 +1086,13 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
         signal,
       );
       return { ...ran.answer, credits: ran.credits, model: ran.model };
+    },
+
+    async judgeProof(input, model, signal) {
+      const asked = await quietAnswer({ prompt: proofJudgePrompt(input), schema: PROOF_JUDGE_SCHEMA, model, what: 'judge a proof answer' }, signal);
+      const judged = readJudgeAnswer(asked.answer);
+      if (!judged) throw new Error('the judge answer could not be read');
+      return { ...judged, credits: asked.credits, model: asked.model };
     },
 
     async signOut() {
