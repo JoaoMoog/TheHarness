@@ -42,7 +42,7 @@
     "@electric-sql/pglite-socket": "^0.3.3",
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.66.0",
     "@tailwindcss/vite": "4.3.5",
     "@types/d3-force": "3.0.10",
     "@types/node": "22.20.8",
