@@ -308,10 +308,69 @@ export function proofActions(host: ProofHost): ProofActions {
     else if (!ai.listModels) probes.push({ id: 'copilot', connection: 'copilot', skip: cc.skip.notOffered });
     else probes.push({ id: 'copilot', connection: 'copilot', permission: perm.copilot, run: async () => ({ status: 'ok', said: cc.readModels((await ai.listModels!()).length) }) });
 
+    // As skills que os agentes recebem: as pastas dos repositórios clonados e do Cérebro, lidas neste computador.
+    const extra = services.probes;
+    if (!extra?.skills) probes.push({ id: 'skills', connection: 'copilot', skip: cc.skip.notOffered });
+    else
+      probes.push({
+        id: 'skills',
+        connection: 'copilot',
+        permission: perm.skills,
+        run: async () => {
+          const found = await extra.skills!();
+          return { status: 'ok', said: found.count > 0 ? cc.readSkills(found.count, found.repositories) : cc.readNoSkills };
+        },
+      });
+
     // A entrada na AWS: só pergunta quem é a conta, o que não custa nada.
     const aws = services.aws;
-    if (!aws || !connected('bedrock')) probes.push({ id: 'bedrock', connection: 'bedrock', skip: cc.skip.notConnected(name.bedrock) });
-    else probes.push({ id: 'bedrock', connection: 'bedrock', permission: perm.bedrock, run: async () => ({ status: 'ok', said: cc.readAwsAccount((await aws.test()).account) }) });
+    const awsOn = Boolean(aws) && connected('bedrock');
+    if (!aws || !awsOn) probes.push({ id: 'aws-account', connection: 'bedrock', skip: cc.skip.notConnected(name.bedrock) });
+    else probes.push({ id: 'aws-account', connection: 'bedrock', permission: perm['aws-account'], run: async () => ({ status: 'ok', said: cc.readAwsAccount((await aws.test()).account) }) });
+
+    // A voz do Polly: a lista de vozes em português, que não cobra nada.
+    if (!extra?.polly) probes.push({ id: 'polly', connection: 'bedrock', skip: cc.skip.notOffered });
+    else if (!awsOn) probes.push({ id: 'polly', connection: 'bedrock', skip: cc.skip.notConnected(name.bedrock) });
+    else
+      probes.push({
+        id: 'polly',
+        connection: 'bedrock',
+        permission: perm.polly,
+        run: async () => {
+          const found = await extra.polly!();
+          if (found.voices === 0) return { status: 'warn', said: cc.pollyNoVoices(found.region) };
+          return { status: 'ok', said: cc.readPolly(found.voices, found.region) };
+        },
+      });
+
+    // O especialista em CloudFormation: a AWS valida um modelo mínimo, sem criar nada. O rascunho (change set) não entra aqui: ele cria algo na conta.
+    if (!extra?.cloudformation) probes.push({ id: 'aws-cloudformation', connection: 'aws', skip: cc.skip.notOffered });
+    else if (!awsOn) probes.push({ id: 'aws-cloudformation', connection: 'aws', skip: cc.skip.noAws });
+    else
+      probes.push({
+        id: 'aws-cloudformation',
+        connection: 'aws',
+        permission: perm['aws-cloudformation'],
+        run: async () => {
+          const found = await extra.cloudformation!();
+          return { status: 'ok', said: cc.readCloudFormation(found.account, found.region) };
+        },
+      });
+
+    // O Maestro no VS Code: o servidor MCP responde como o VS Code pediria, com o token.
+    if (!extra?.mcp) probes.push({ id: 'mcp-server', connection: 'vscode', skip: cc.skip.notOffered });
+    else if (snapshot.settings.mcpServer !== true) probes.push({ id: 'mcp-server', connection: 'vscode', skip: cc.skip.mcpOff });
+    else
+      probes.push({
+        id: 'mcp-server',
+        connection: 'vscode',
+        permission: perm['mcp-server'],
+        run: async () => {
+          const found = await extra.mcp!();
+          if (!found.on) throw Object.assign(new Error(cc.mcpNotRunning), { name: 'GroupMissing' });
+          return { status: 'ok', said: cc.readMcp(found.tools, found.address) };
+        },
+      });
 
     // A atualização do app: procura, sem baixar.
     const updater = services.updater;
@@ -347,6 +406,7 @@ export function proofActions(host: ProofHost): ProofActions {
       const answer = await withTimeout(probe.run(), CHECK_TIMEOUT_S);
       setItem(probe.id, { status: answer.status, said: answer.said, ms: Date.now() - started, ...(answer.detail ? { detail: answer.detail } : {}) });
     } catch (error) {
+      // Um motivo que o próprio app já escreveu em português (o grupo sumiu, o servidor não subiu) vai como está.
       const own = (error as Error)?.name === 'GroupMissing';
       setItem(probe.id, {
         status: 'fail',

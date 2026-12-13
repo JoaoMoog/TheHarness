@@ -267,6 +267,10 @@ export function CloudCheckPanel({ task }: { task: Task }): ReactNode {
               {c.openConnections}
             </Button>
           </div>
+        ) : snapshot.proof?.rehearsal?.aws === true ? (
+          <p className="rounded-md bg-muted/60 px-3.5 py-2.5 text-sm" role="note" data-rehearsing="aws">
+            {c.rehearsing}
+          </p>
         ) : null}
         <form
           className="flex flex-col gap-4"

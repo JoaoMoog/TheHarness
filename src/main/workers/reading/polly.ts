@@ -40,6 +40,10 @@ export interface PollyOptions {
   /** Quem dá as credenciais; os testes passam umas de mentira. */
   credentials?: (settings: PollySettings) => Promise<PollyCredentials>;
   note?: (what: string, detail?: Record<string, unknown>) => void;
+  /** Cada leitura de verdade, para "Pôr à prova": deu certo ou o que a AWS disse (sem chave nem texto). */
+  used?: (outcome: { ok: true } | { ok: false; problem: string }) => void;
+  /** Nos testes, uma AWS de mentira neste computador. */
+  endpoint?: () => string;
 }
 
 export interface Said {
@@ -51,6 +55,8 @@ export interface PollyVoice {
   /** Se dá para tentar: há uma entrada na AWS que assina pedidos. Não pergunta nada à rede. */
   available(): boolean;
   say(text: string): Promise<Said | null>;
+  /** Quantas vozes em português a região tem (DescribeVoices): não cobra nada. Dá erro com o que a AWS disse. */
+  voices(): Promise<{ voices: number; region: string }>;
 }
 
 export const DEFAULT_POLLY_VOICE = 'Camila';
@@ -84,28 +90,54 @@ export function pcmToSamples(bytes: Uint8Array): Float32Array {
   return samples;
 }
 
+/** O endereço do Polly na região, ou o da AWS de mentira dos testes. */
+function pollyUrl(region: string, endpoint?: string): URL {
+  return new URL(endpoint ?? `https://polly.${region}.amazonaws.com/`);
+}
+
+/** Um pedido assinado ao DescribeVoices (só as vozes em português), pela API REST do Polly. */
+export async function signedVoicesRequest(settings: PollySettings, credentials: PollyCredentials, endpoint?: string): Promise<{ url: string; init: RequestInit }> {
+  const at = pollyUrl(settings.region, endpoint);
+  const signer = new SignatureV4({ credentials, region: settings.region, service: 'polly', sha256: Sha256 });
+  const signed = await signer.sign({
+    method: 'GET',
+    protocol: at.protocol,
+    hostname: at.hostname,
+    ...(at.port ? { port: Number(at.port) } : {}),
+    path: '/v1/voices',
+    query: { LanguageCode: 'pt-BR' },
+    headers: { host: at.host },
+  } as never);
+  const headers = { ...(signed as unknown as { headers: Record<string, string> }).headers };
+  delete headers['host'];
+  return { url: `${at.protocol}//${at.host}/v1/voices?LanguageCode=pt-BR`, init: { method: 'GET', headers } };
+}
+
 /** Um pedido assinado ao SynthesizeSpeech, pela API REST do Polly. */
 export async function signedRequest(
   settings: PollySettings,
   credentials: PollyCredentials,
   text: string,
   engine: Engine,
+  endpoint?: string,
 ): Promise<{ url: string; init: RequestInit }> {
-  const hostname = `polly.${settings.region}.amazonaws.com`;
+  const at = pollyUrl(settings.region, endpoint);
+  const hostname = at.hostname;
   const body = JSON.stringify({ Engine: engine, OutputFormat: 'pcm', SampleRate: String(SAMPLE_RATE), Text: text, TextType: 'text', VoiceId: settings.voice || DEFAULT_POLLY_VOICE, LanguageCode: 'pt-BR' });
   const signer = new SignatureV4({ credentials, region: settings.region, service: 'polly', sha256: Sha256 });
   const signed = await signer.sign({
     method: 'POST',
-    protocol: 'https:',
+    protocol: at.protocol,
     hostname,
+    ...(at.port ? { port: Number(at.port) } : {}),
     path: '/v1/speech',
-    headers: { host: hostname, 'content-type': 'application/json' },
+    headers: { host: at.host, 'content-type': 'application/json' },
     body,
   } as never);
   const headers = { ...(signed as unknown as { headers: Record<string, string> }).headers };
   // O fetch põe o "host" sozinho e recusa quem tenta pôr.
   delete headers['host'];
-  return { url: `https://${hostname}/v1/speech`, init: { method: 'POST', headers, body } };
+  return { url: `${at.protocol}//${at.host}/v1/speech`, init: { method: 'POST', headers, body } };
 }
 
 /** Uma resposta que diz que esta voz não existe com este motor (ou nesta região): vale tentar o neural. */
@@ -118,7 +150,7 @@ export function createPollyVoice(options: PollyOptions): PollyVoice {
   let engine: Engine = 'generative';
 
   async function once(text: string, settings: PollySettings, using: Engine): Promise<{ status: number; bytes?: Uint8Array; message?: string }> {
-    const { url, init } = await signedRequest(settings, await credentials(settings), text, using);
+    const { url, init } = await signedRequest(settings, await credentials(settings), text, using, options.endpoint?.());
     const response = await options.fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!response.ok) return { status: response.status, message: (await response.text().catch(() => '')).slice(0, 300) };
     return { status: response.status, bytes: new Uint8Array(await response.arrayBuffer()) };
@@ -139,16 +171,38 @@ export function createPollyVoice(options: PollyOptions): PollyVoice {
         }
         if (!answer.bytes) {
           note('polly', { status: answer.status, engine, voice: settings.voice, region: settings.region });
+          options.used?.({ ok: false, problem: `${answer.status} ${answer.message ?? ''}`.trim().slice(0, 240) });
           return null;
         }
+        options.used?.({ ok: true });
         const samples = pcmToSamples(answer.bytes);
         note('polly', { status: answer.status, engine, voice: settings.voice, region: settings.region, ms: Date.now() - started, seconds: Math.round((samples.length / SAMPLE_RATE) * 10) / 10 });
         return samples.length > 0 ? { samples, sampleRate: SAMPLE_RATE } : null;
       } catch (error) {
         // Nunca a chave nem o texto: só o tipo do problema.
         note('polly', { error: String((error as Error)?.name ?? 'error'), region: settings.region });
+        options.used?.({ ok: false, problem: String((error as Error)?.name ?? 'error') });
         return null;
       }
+    },
+    async voices() {
+      const settings = options.settings();
+      if (!canSign(settings, options.connected())) throw new Error('The AWS is not connected.');
+      const { url, init } = await signedVoicesRequest(settings, await credentials(settings), options.endpoint?.());
+      const response = await options.fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      const text = await response.text().catch(() => '');
+      note('polly voices', { status: response.status, region: settings.region });
+      if (!response.ok) {
+        let said = text.slice(0, 300);
+        try {
+          said = String((JSON.parse(text) as { message?: string }).message ?? said);
+        } catch {
+          // Fica o texto como veio.
+        }
+        throw Object.assign(new Error(`${response.status} ${said}`.trim()), { status: response.status });
+      }
+      const found = (JSON.parse(text) as { Voices?: unknown[] }).Voices ?? [];
+      return { voices: found.length, region: settings.region };
     },
   };
 }

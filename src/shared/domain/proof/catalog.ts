@@ -8,7 +8,7 @@ import type { ProofConnection, RealFeatureId, RehearsalTarget } from './model';
  * Um método que não está aqui passa direto: não conta como uso nem é segurado.
  */
 
-export type ServiceKey = 'azure' | 'repos' | 'teams' | 'calendar' | 'health' | 'datadog' | 'databases' | 'ai' | 'aws' | 'updater' | 'dependencies';
+export type ServiceKey = 'azure' | 'repos' | 'teams' | 'calendar' | 'health' | 'datadog' | 'databases' | 'ai' | 'aws' | 'updater' | 'dependencies' | 'cloudformation' | 'probes';
 
 export interface FeatureInfo {
   id: RealFeatureId;
@@ -48,8 +48,13 @@ export const FEATURES: readonly FeatureInfo[] = [
   { id: 'db-test', connection: 'databases' },
   { id: 'db-query', connection: 'databases' },
   { id: 'db-dbeaver', connection: 'databases' },
+  { id: 'aws-cfn-read', connection: 'aws' },
+  { id: 'aws-cfn-change-set', connection: 'aws', writes: 'aws' },
   { id: 'copilot', connection: 'copilot' },
-  { id: 'bedrock', connection: 'bedrock' },
+  { id: 'skills', connection: 'copilot' },
+  { id: 'aws-sign-in', connection: 'bedrock' },
+  { id: 'polly', connection: 'bedrock' },
+  { id: 'mcp-server', connection: 'vscode' },
   { id: 'updater', connection: 'updater' },
   { id: 'libraries', connection: 'internet' },
 ];
@@ -113,7 +118,10 @@ export const METHOD_FEATURES: Readonly<Record<ServiceKey, Readonly<Record<string
   datadog: { monitors: 'datadog-monitors', errorCounts: 'datadog-logs', errorLogs: 'datadog-logs' },
   databases: { test: 'db-test', query: 'db-query', tables: 'db-query', columns: 'db-query', readDbeaver: 'db-dbeaver' },
   ai: each('copilot', AI_METHODS),
-  aws: { test: 'bedrock', signIn: 'bedrock' },
+  aws: { test: 'aws-sign-in', signIn: 'aws-sign-in' },
+  // O especialista em CloudFormation: ler e validar é leitura; o rascunho (change set) cria algo na conta, mesmo que apagado em seguida.
+  cloudformation: { whoAmI: 'aws-cfn-read', validate: 'aws-cfn-read', describeStack: 'aws-cfn-read', dryRun: 'aws-cfn-change-set' },
+  probes: { cloudformation: 'aws-cfn-read', polly: 'polly', skills: 'skills', mcp: 'mcp-server' },
   updater: { check: 'updater' },
   dependencies: { check: 'libraries' },
 };

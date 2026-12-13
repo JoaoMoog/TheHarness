@@ -30,7 +30,7 @@ import type { RepoFacts } from '../../domain/brain/study';
 import { SAMPLE_DATADOG_ERRORS, SAMPLE_DATADOG_ERRORS_BEFORE, pretendDependencies, pretendUpdate, sampleDatadogMonitors, sampleFinishedCards } from './production';
 import type { AgentPoolState, ConnectionWatchReading } from '../../domain/connections/watch';
 import type { AppUpdateState } from '../../domain/app/update';
-import type { AwsAccountService, UpdaterService } from '../../application/ports';
+import type { AwsAccountService, ExtraProbes, UpdaterService } from '../../application/ports';
 import { pretendAnalysis, pretendDatabaseService } from './databases';
 import { pretendCloudCheck } from './cloudformation';
 import { t } from '../../presentation/textos';
@@ -1670,7 +1670,38 @@ export function createFakeServices(options: FakeServicesOptions): Services {
     },
     databases: pretendDatabaseService(delay),
   };
-  return { ...made, aws: pretendAws(delay, options.fail?.bedrock, options.awsWay), ...(options.newerVersion !== undefined ? { updater: pretendUpdater(options.newerVersion, delay) } : {}) };
+  return {
+    ...made,
+    aws: pretendAws(delay, options.fail?.bedrock, options.awsWay),
+    probes: pretendProbes(delay, options.fail?.bedrock),
+    ...(options.newerVersion !== undefined ? { updater: pretendUpdater(options.newerVersion, delay) } : {}),
+  };
+}
+
+/** As leituras extras de "Pôr à prova", de mentira: o CloudFormation, o Polly, as skills e o servidor MCP. */
+function pretendProbes(delay: number, awsFails?: ConnectError['kind']): ExtraProbes {
+  const aws = async (): Promise<void> => {
+    await abortable(delay * 0.3);
+    if (awsFails) throw new ConnectError(awsFails, 'pretend failure');
+  };
+  return {
+    async cloudformation() {
+      await aws();
+      return { account: '1234••••9012', region: 'sa-east-1' };
+    },
+    async polly() {
+      await aws();
+      return { voices: 3, region: 'us-east-1' };
+    },
+    async skills() {
+      await abortable(delay * 0.1);
+      return { count: 2, repositories: 1 };
+    },
+    async mcp() {
+      await abortable(delay * 0.1);
+      return { on: true, tools: 4, address: '127.0.0.1:47615' };
+    },
+  };
 }
 
 /**

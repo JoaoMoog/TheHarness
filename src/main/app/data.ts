@@ -167,7 +167,13 @@ export function keepMcpServer(): void {
         return;
       }
       const token = await mcpToken();
-      mcp = createMcpServer({ snapshot: () => data().getSnapshot(), token: () => secrets?.get(MCP_TOKEN) ?? tokenHere ?? token, version: app.getVersion(), note });
+      mcp = createMcpServer({
+        snapshot: () => data().getSnapshot(),
+        token: () => secrets?.get(MCP_TOKEN) ?? tokenHere ?? token,
+        version: app.getVersion(),
+        note,
+        onToolCall: (ok) => data().proofHooks().used('mcp-server', ok ? { ok: true } : { ok: false, problem: 'unknown tool' }),
+      });
       await mcp.start().catch((error: unknown) => {
         note('mcp server did not start', { error: String((error as Error)?.message ?? error) });
         mcp = null;
@@ -176,6 +182,32 @@ export function keepMcpServer(): void {
   };
   sync();
   data().subscribe(sync);
+}
+
+/**
+ * "Pôr à prova": pergunta ao servidor MCP o que o VS Code perguntaria
+ * (initialize e tools/list), pela rede deste computador e com o token. Não
+ * chama ferramenta nenhuma.
+ */
+export async function mcpProbe(): Promise<{ on: false } | { on: true; tools: number; address: string }> {
+  const url = mcp?.url();
+  if (!url) return { on: false };
+  const token = await mcpToken();
+  const ask = async (method: string, id: number): Promise<Record<string, unknown>> => {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json', authorization: `Bearer ${token}`, 'mcp-protocol-version': '2025-11-25' },
+      body: JSON.stringify({ jsonrpc: '2.0', id, method, params: method === 'initialize' ? { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'maestro-conferencia', version: '1' } } : {} }),
+      signal: AbortSignal.timeout(5000),
+    });
+    const body = (await response.json().catch(() => ({}))) as { result?: Record<string, unknown>; error?: { message?: string } };
+    if (!response.ok || body.error || !body.result) throw new Error(`${response.status} ${body.error?.message ?? ''}`.trim());
+    return body.result;
+  };
+  await ask('initialize', 1);
+  const listed = await ask('tools/list', 2);
+  const tools = Array.isArray(listed['tools']) ? listed['tools'].length : 0;
+  return { on: true, tools, address: new URL(url).host };
 }
 
 /** Para o servidor MCP: o app está fechando. */

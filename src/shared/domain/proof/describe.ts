@@ -132,6 +132,15 @@ export function describeWrite(service: ServiceKey, method: string, args: readonl
     }
     case 'calendar.endBlock':
       return { title: w.calendarEnd, details: [] };
+    case 'cloudformation.dryRun': {
+      // Os nomes dos parâmetros, nunca os valores: podem ser de produção.
+      const input = record(a[0]);
+      const names = Object.keys(record(input['parameters']));
+      return {
+        title: w.changeSet(str(input['stack']) || '?', str(input['region']) || '?'),
+        details: [w.changeSetKept, ...(input['sam'] ? [w.sam] : []), ...(names.length > 0 ? [w.parameterNames(names.slice(0, 12).join(', '))] : [])],
+      };
+    }
     default: {
       if (service === 'repos') {
         const input = record(a[0]);

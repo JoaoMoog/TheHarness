@@ -12,11 +12,11 @@
  */
 
 /** Onde o ensaio segura o que seria escrito: cada um com a própria chave. */
-export type RehearsalTarget = 'azure' | 'git' | 'teams' | 'calendar';
-export const REHEARSAL_TARGETS: readonly RehearsalTarget[] = ['azure', 'git', 'teams', 'calendar'];
+export type RehearsalTarget = 'azure' | 'git' | 'teams' | 'calendar' | 'aws';
+export const REHEARSAL_TARGETS: readonly RehearsalTarget[] = ['azure', 'git', 'teams', 'calendar', 'aws'];
 
 /** A conexão de que uma função depende, como a tela agrupa. */
-export type ProofConnection = 'azure' | 'git' | 'teams' | 'calendar' | 'aws' | 'datadog' | 'databases' | 'copilot' | 'bedrock' | 'updater' | 'internet';
+export type ProofConnection = 'azure' | 'git' | 'teams' | 'calendar' | 'aws' | 'datadog' | 'databases' | 'copilot' | 'bedrock' | 'vscode' | 'updater' | 'internet';
 
 /** Uma função do app que fala com um serviço de fora, do jeito que a pessoa a reconhece. */
 export type RealFeatureId =
@@ -50,8 +50,13 @@ export type RealFeatureId =
   | 'db-test'
   | 'db-query'
   | 'db-dbeaver'
+  | 'aws-cfn-read'
+  | 'aws-cfn-change-set'
   | 'copilot'
-  | 'bedrock'
+  | 'skills'
+  | 'aws-sign-in'
+  | 'polly'
+  | 'mcp-server'
   | 'updater'
   | 'libraries';
 
@@ -95,8 +100,12 @@ export type CheckId =
   | 'aws-cost'
   | 'datadog-monitors'
   | 'datadog-logs'
+  | 'aws-cloudformation'
   | 'copilot'
-  | 'bedrock'
+  | 'skills'
+  | 'aws-account'
+  | 'polly'
+  | 'mcp-server'
   | 'updater'
   | `database:${string}`;
 

@@ -165,7 +165,10 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 const optional = (value: unknown): string | undefined => (typeof value === 'string' && value ? value : undefined);
 const FEATURE_IDS = new Set<string>(FEATURES.map((feature) => feature.id));
 const CHECK_STATUSES = new Set(['waiting', 'running', 'ok', 'warn', 'fail', 'skipped']);
-const CONNECTIONS = new Set(['azure', 'git', 'teams', 'calendar', 'aws', 'datadog', 'databases', 'copilot', 'bedrock', 'updater', 'internet']);
+const CONNECTIONS = new Set(['azure', 'git', 'teams', 'calendar', 'aws', 'datadog', 'databases', 'copilot', 'bedrock', 'vscode', 'updater', 'internet']);
+/** Nomes antigos (até a 0.35): a entrada na AWS se chamava "bedrock" também na função e na leitura. */
+const OLD_FEATURE: Readonly<Record<string, RealFeatureId>> = { bedrock: 'aws-sign-in' };
+const OLD_CHECK: Readonly<Record<string, string>> = { bedrock: 'aws-account' };
 
 /** Uma leitura que estava andando quando o app fechou fica dita como interrompida. */
 function finishedItem(item: CheckItem): CheckItem {
@@ -178,7 +181,8 @@ export function readProof(raw: unknown): ProofState | undefined {
   if (!isObject(raw)) return undefined;
   const use: ProofState['use'] = {};
   if (isObject(raw['use'])) {
-    for (const [id, value] of Object.entries(raw['use'])) {
+    for (const [given, value] of Object.entries(raw['use'])) {
+      const id = OLD_FEATURE[given] ?? given;
       if (!FEATURE_IDS.has(id) || !isObject(value)) continue;
       const entry: RealUse = {};
       for (const key of ['firstOkAt', 'lastOkAt', 'lastFailAt', 'lastProblem', 'lastRehearsedAt'] as const) {
@@ -192,7 +196,8 @@ export function readProof(raw: unknown): ProofState | undefined {
   if (isObject(raw['rehearsal'])) for (const target of REHEARSAL_TARGETS) if (raw['rehearsal'][target] === true) rehearsal[target] = true;
   const rehearsed = (Array.isArray(raw['rehearsed']) ? raw['rehearsed'] : []).flatMap((value): RehearsedAction[] => {
     if (!isObject(value) || typeof value['id'] !== 'string' || typeof value['at'] !== 'string' || typeof value['title'] !== 'string') return [];
-    if (!FEATURE_IDS.has(String(value['feature'])) || !REHEARSAL_TARGETS.includes(value['target'] as RehearsalTarget)) return [];
+    const feature = OLD_FEATURE[String(value['feature'])] ?? String(value['feature']);
+    if (!FEATURE_IDS.has(feature) || !REHEARSAL_TARGETS.includes(value['target'] as RehearsalTarget)) return [];
     return [
       {
         id: value['id'],
@@ -200,7 +205,7 @@ export function readProof(raw: unknown): ProofState | undefined {
         ...(optional(value['lastAt']) ? { lastAt: optional(value['lastAt'])! } : {}),
         times: typeof value['times'] === 'number' && value['times'] >= 1 ? Math.floor(value['times']) : 1,
         target: value['target'] as RehearsalTarget,
-        feature: value['feature'] as RealFeatureId,
+        feature: feature as RealFeatureId,
         title: value['title'],
         details: (Array.isArray(value['details']) ? value['details'] : []).filter((line): line is string => typeof line === 'string').slice(0, 10),
       },
@@ -210,7 +215,7 @@ export function readProof(raw: unknown): ProofState | undefined {
   if (isObject(raw['check']) && typeof raw['check']['startedAt'] === 'string') {
     const items = (Array.isArray(raw['check']['items']) ? raw['check']['items'] : []).flatMap((value): CheckItem[] => {
       if (!isObject(value) || typeof value['id'] !== 'string' || !CHECK_STATUSES.has(String(value['status'])) || !CONNECTIONS.has(String(value['connection']))) return [];
-      const item: CheckItem = { id: value['id'] as CheckItem['id'], connection: value['connection'] as ProofConnection, status: value['status'] as CheckItem['status'] };
+      const item: CheckItem = { id: (OLD_CHECK[value['id']] ?? value['id']) as CheckItem['id'], connection: value['connection'] as ProofConnection, status: value['status'] as CheckItem['status'] };
       for (const key of ['said', 'reason', 'detail', 'label'] as const) {
         const text = optional(value[key]);
         if (text) item[key] = text;

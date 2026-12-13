@@ -117,6 +117,8 @@ export interface AgentSupportDeps {
   brainSkillsDir: string;
   /** Onde as cópias das skills de cada sessão ficam enquanto ela dura. */
   stagingDir: string;
+  /** "Pôr à prova": as skills foram mesmo passadas a um agente (ou falharam ao ser copiadas). */
+  used?: (outcome: { ok: true } | { ok: false; problem: string }) => void;
 }
 
 /** Um modelo que dá para dar ao ajudante: um modelo de verdade, não o Automático nem a Fusion, que escolhem sozinhos. */
@@ -138,7 +140,16 @@ export function createAgentSupport(deps: AgentSupportDeps): AgentSupportFactory 
     const task = context.taskId ? snapshot.tasks.find((each) => each.id === context.taskId) : undefined;
     const system = task?.systemId ? snapshot.systems.find((each) => each.id === task.systemId) : undefined;
     const found = await collectSkills({ repositories: context.repositories, brainDir: deps.brainSkillsDir, ...(system ? { systemName: system.name } : {}) });
-    const skills = found.length > 0 ? await stageSkills(found, deps.stagingDir) : undefined;
+    let skills: Awaited<ReturnType<typeof stageSkills>> | undefined;
+    if (found.length > 0) {
+      try {
+        skills = await stageSkills(found, deps.stagingDir);
+        deps.used?.({ ok: true });
+      } catch (error) {
+        deps.used?.({ ok: false, problem: String((error as Error)?.message ?? error).slice(0, 240) });
+        throw error;
+      }
+    }
     const helper = helperFor(snapshot, context.model);
     const agent = t.agents.names[context.agent];
     const tools =

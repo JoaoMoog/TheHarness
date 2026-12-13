@@ -42,6 +42,8 @@ export interface McpServerOptions {
   version?: string;
   port?: number;
   note?: (what: string, detail?: Record<string, unknown>) => void;
+  /** "Pôr à prova": o VS Code chamou uma ferramenta e o Maestro respondeu (ou não reconheceu o pedido). */
+  onToolCall?: (ok: boolean) => void;
 }
 
 export interface McpServer {
@@ -192,7 +194,10 @@ export function createMcpServer(options: McpServerOptions): McpServer {
     const one = answer(parsed);
     if (one === null) return send(response, 202);
     const method = (parsed as JsonRpc).method;
-    if (method === 'tools/call') note('mcp answered a tool', { tool: String((parsed as JsonRpc).params?.['name'] ?? '') });
+    if (method === 'tools/call') {
+      note('mcp answered a tool', { tool: String((parsed as JsonRpc).params?.['name'] ?? '') });
+      options.onToolCall?.(!('error' in one));
+    }
     return send(response, 200, one);
   }
 

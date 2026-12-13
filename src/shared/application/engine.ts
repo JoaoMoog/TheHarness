@@ -44,6 +44,7 @@ import { usageActions } from './connections/usage';
 import { proofActions } from './proof/proof';
 import type { ProofActions } from './proof/proof';
 import { watchServices } from './proof/watched-services';
+import type { WatchHooks } from './proof/watched-services';
 import { databaseActions, withDatabasePassword } from './databases/databases';
 import { cloudCheckActions } from './cloudformation/cloud-check';
 import type { CloudEvidence } from '../domain/cloudformation/model';
@@ -152,6 +153,12 @@ export interface Engine extends MaestroApi {
    * Cérebro que espera alguém aprovar (desligado em Ajustes, nada é guardado).
    */
   suggestBrainNote(input: AgentLesson): { kept: boolean; why?: string };
+  /**
+   * Os ganchos de "Pôr à prova", para o que roda fora dos serviços do motor (o
+   * CloudFormation do especialista, a voz do Polly, as skills, o servidor MCP):
+   * contar o uso real e, com o ensaio ligado, segurar o que escreveria lá fora.
+   */
+  proofHooks(): WatchHooks;
 }
 
 /** O que um agente aprendeu trabalhando numa tarefa, nas palavras dele. */
@@ -966,6 +973,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
 
     recordDatabaseQuery: databases.recordDatabaseQuery,
     recordCloudEvidence: cloud.recordCloudEvidence,
+    proofHooks: () => proof.hooks,
 
     recordTokens(tokens) {
       const next = withTokens(snapshot, tokens, context().now);

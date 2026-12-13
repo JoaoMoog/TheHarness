@@ -223,6 +223,12 @@ export function cloudformationTools(options: CloudFormationToolsOptions): Extern
           };
         } catch (error) {
           if (signal?.aborted) throw error;
+          // O modo ensaio da AWS (Pôr à prova) segurou o rascunho: nada foi criado na conta. Não é falha, é escolha da pessoa.
+          if ((error as Error)?.name === 'RehearsalError') {
+            const reason = String((error as Error).message);
+            options.record({ kind: 'dry-run', at: options.now(), repository: file.repository, file: file.file, stack, region, status: 'skipped', reason, changes: [], validations: [], cleaned: true });
+            return { text: asText({ feito: false, ensaio: true, motivo: `${reason} Diga na resposta que o rascunho não foi feito porque o modo ensaio da AWS está ligado (Conexões › Pôr à prova).` }), isError: false };
+          }
           options.record({ kind: 'dry-run', at: options.now(), repository: file.repository, file: file.file, stack, region, status: 'failed', reason: String((error as Error)?.message ?? error).slice(0, 500), changes: [], validations: [], cleaned: true });
           return failed(error);
         }

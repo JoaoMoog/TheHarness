@@ -9,7 +9,7 @@ import type { Services } from '@shared/application/ports';
 import { variableValue } from '@shared/domain/connections/variables';
 import { createFakeServices } from '@shared/adapters/sample/fake-services';
 import { t } from '@shared/presentation/textos';
-import { data } from '../app/data';
+import { data, mcpProbe } from '../app/data';
 import { createLocalAiService } from '../workers/local-ai/service';
 import { modelHere } from '../workers/local-ai/models';
 import type { ModelCatalog } from '../workers/local-ai/models';
@@ -33,6 +33,10 @@ import { canSign, credentialsOf } from './aws/cloudwatch';
 import { createCloudFormation } from './aws/cloudformation';
 import { cloudformationTools } from './aws/cloudformation-tools';
 import type { ExternalContext } from './ai/external-tools';
+import { collectSkills } from './ai/skills';
+import { maskAccount } from '@shared/domain/cloudformation/model';
+import { watchService } from '@shared/application/proof/watched-services';
+import type { WatchHooks } from '@shared/application/proof/watched-services';
 import type { CopilotService, GithubLogin } from './ai/copilot';
 import { createHttp } from './http';
 import { openInEditor } from './git/editor';
@@ -204,6 +208,15 @@ export function createServices(secrets: Secrets | null): Services {
     return signing;
   };
 
+  /** Os ganchos de "Pôr à prova", quando o motor já abriu: o uso real e o modo ensaio do que roda fora dos serviços dele. */
+  const proofHooks = (): WatchHooks | undefined => {
+    try {
+      return data().proofHooks();
+    } catch {
+      return undefined;
+    }
+  };
+
   // A voz do check-in pela AWS: a entrada na AWS do app, na região dela (ou na POLLY_REGIAO).
   polly = createPollyVoice({
     settings: () => ({
@@ -220,6 +233,8 @@ export function createServices(secrets: Secrets | null): Services {
     },
     fetch: fetchHere as typeof fetch,
     note: (what, detail) => note(what, detail),
+    used: (outcome) => proofHooks()?.used('polly', outcome),
+    ...(fakeAws ? { endpoint: () => fakeAws.url } : {}),
   });
   const http = createHttp({
     fetch: fetchHere,
@@ -277,13 +292,18 @@ export function createServices(secrets: Secrets | null): Services {
   // O CloudFormation do especialista: a mesma entrada na AWS do CloudWatch, na região da conexão.
   const awsRegion = (): string => variable('AWS_REGION') ?? 'us-east-1';
   const awsSigningHere = () => ({ region: awsRegion(), ...awsSigning(), ...(fakeAws ? fakeAws.keys : {}) });
-  const cloudformation = createCloudFormation({
-    settings: awsSigningHere,
-    fetch: fetchHere as typeof fetch,
-    credentials: credentialsOf,
-    note: (what, detail) => note(what, detail),
-    ...(fakeAws ? { endpoint: () => fakeAws.url, pollMs: 50 } : {}),
-  });
+  // Vigiado como os serviços do motor: conta o que já rodou de verdade e, com o ensaio da AWS ligado, segura o rascunho (change set).
+  const cloudformation = watchService(
+    'cloudformation',
+    createCloudFormation({
+      settings: awsSigningHere,
+      fetch: fetchHere as typeof fetch,
+      credentials: credentialsOf,
+      note: (what, detail) => note(what, detail),
+      ...(fakeAws ? { endpoint: () => fakeAws.url, pollMs: 50 } : {}),
+    }),
+    proofHooks,
+  );
 
   const externalTools = async (context: ExternalContext = {}) => {
     // O especialista em CloudFormation só usa as ferramentas da AWS, presas aos repositórios da tarefa.
@@ -362,6 +382,7 @@ export function createServices(secrets: Secrets | null): Services {
     // As skills do projeto, o ajudante de leitura e a memória dos agentes: tudo feito pelo app.
     agentSupport: createAgentSupport({
       snapshot: () => data().getSnapshot(),
+      used: (outcome) => proofHooks()?.used('skills', outcome),
       suggest: (lesson) => data().suggestBrainNote(lesson),
       brainSkillsDir: join(dataDir(), 'cerebro', 'skills'),
       stagingDir: join(dataDir(), 'copilot', 'skills'),
@@ -417,7 +438,37 @@ export function createServices(secrets: Secrets | null): Services {
     }),
   });
 
+  /** As skills que os agentes recebem, de todos os repositórios clonados e do Cérebro (a conferência de "Pôr à prova"). */
+  const allSkills = async (): Promise<{ count: number; repositories: number }> => {
+    const repositories = data()
+      .getSnapshot()
+      .repositories.filter((repository) => repository.localPath)
+      .map((repository) => ({ name: repository.name, path: repository.localPath }));
+    const found = await collectSkills({ repositories, brainDir: join(dataDir(), 'cerebro', 'skills') });
+    return { count: found.length, repositories: new Set(found.map((skill) => skill.from).filter((from) => from !== 'cerebro')).size };
+  };
+
+  /** Um modelo mínimo, que a AWS só valida: um recurso que não custa nem cria nada enquanto não sobe. */
+  const PROBE_TEMPLATE = JSON.stringify({ AWSTemplateFormatVersion: '2010-09-09', Description: 'Maestro: conferencia', Resources: { Conferencia: { Type: 'AWS::CloudFormation::WaitConditionHandle' } } });
+
   return {
+    // "Pôr à prova": o que não é um serviço do motor, lido de verdade.
+    probes: {
+      async cloudformation() {
+        if (!canSign(awsSigningHere(), awsConnected())) throw new Error('The AWS is not connected.');
+        const region = awsRegion();
+        const who = await cloudformation.whoAmI(region);
+        const refused = await cloudformation.validate(PROBE_TEMPLATE, region);
+        if (refused) throw new Error(`ValidationError: ${refused}`);
+        return { account: maskAccount(who.account) || '?', region };
+      },
+      async polly() {
+        if (!polly) throw new Error('The Polly voice is not ready.');
+        return polly.voices();
+      },
+      skills: allSkills,
+      mcp: () => mcpProbe(),
+    },
     // A saúde de produção depois da Subida: os alarmes e os logs, com a mesma entrada na AWS (na SAUDE_REGIAO, se for outra).
     health: createCloudWatchService({
       settings: () => ({

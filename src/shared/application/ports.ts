@@ -1365,7 +1365,25 @@ export interface DatabaseService {
   forgetPassword(databaseId: string): Promise<void>;
 }
 
+/**
+ * As leituras de "Pôr à prova" do que não é um serviço do motor: o
+ * CloudFormation do especialista, a voz do Polly, as skills dos agentes e o
+ * servidor MCP do VS Code. Todas só leem; cada uma responde ou dá erro.
+ */
+export interface ExtraProbes {
+  /** Quem é a conta (STS) e um modelo mínimo validado pela AWS (ValidateTemplate). Não cria nada. */
+  cloudformation?(): Promise<{ account: string; region: string }>;
+  /** As vozes em português do Polly (DescribeVoices): não cobra nem lê texto. */
+  polly?(): Promise<{ voices: number; region: string }>;
+  /** As skills que os agentes receberiam, de todos os repositórios clonados e do Cérebro. */
+  skills?(): Promise<{ count: number; repositories: number }>;
+  /** O servidor MCP responde como o VS Code pediria (initialize e tools/list), com o token. Desligado: `on: false`. */
+  mcp?(): Promise<{ on: false } | { on: true; tools: number; address: string }>;
+}
+
 export interface Services {
+  /** Leituras extras de "Pôr à prova" (só o app de computador). */
+  probes?: ExtraProbes;
   /** Os bancos de dados, só lidos, para os agentes analisarem. */
   databases?: DatabaseService;
   /** As bibliotecas de cada clone: as velhas e as com falha conhecida. */

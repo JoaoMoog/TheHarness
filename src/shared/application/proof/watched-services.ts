@@ -48,8 +48,14 @@ function outcomeOf(error: unknown): UseOutcome | null {
   return { ok: false, problem: problemText(error) };
 }
 
-function watch<T extends object>(service: ServiceKey, target: T, hooks: WatchHooks): T {
+/**
+ * Um serviço vigiado. `hooks` pode ser pedido na hora: o especialista em
+ * CloudFormation é montado antes do motor que guarda o ensaio. Sem ganchos
+ * ainda (o app abrindo), o pedido passa direto.
+ */
+export function watchService<T extends object>(service: ServiceKey, target: T, given: WatchHooks | (() => WatchHooks | undefined)): T {
   const features = METHOD_FEATURES[service];
+  const hooksNow = (): WatchHooks | undefined => (typeof given === 'function' ? given() : given);
   return new Proxy(target, {
     get(object, property, receiver) {
       const value = Reflect.get(object, property, receiver) as unknown;
@@ -57,6 +63,8 @@ function watch<T extends object>(service: ServiceKey, target: T, hooks: WatchHoo
       const feature = features[property];
       if (!feature) return (value as (...args: unknown[]) => unknown).bind(object);
       return (...args: unknown[]): unknown => {
+        const hooks = hooksNow();
+        if (!hooks) return (value as (...given: unknown[]) => unknown).apply(object, args);
         const writes = writesOutside(service, property, args);
         if (writes && hooks.rehearsing(writes)) {
           const said = hooks.rehearse({ service, method: property, args, target: writes, feature });
@@ -94,8 +102,8 @@ function watch<T extends object>(service: ServiceKey, target: T, hooks: WatchHoo
 export function watchServices(services: Services, hooks: WatchHooks): Services {
   const watched: Services = { ...services };
   for (const key of Object.keys(METHOD_FEATURES) as ServiceKey[]) {
-    const service = services[key];
-    if (service) (watched as Record<string, unknown>)[key] = watch(key, service as object, hooks);
+    const service = (services as Partial<Record<ServiceKey, unknown>>)[key];
+    if (service) (watched as Record<string, unknown>)[key] = watchService(key, service as object, hooks);
   }
   return watched;
 }

@@ -28,6 +28,7 @@ export const cloudCheckTexts = {
   running: 'Conferindo…',
   noAi: 'Conecte o GitHub Copilot em Conexões para o especialista trabalhar.',
   noAws: 'A conexão da AWS não está pronta: o especialista confere só no computador. Para o rascunho na AWS, conecte em Conexões › AWS.',
+  rehearsing: 'O modo ensaio da AWS está ligado: o especialista confere o modelo e a pilha, mas não faz o rascunho (change set). Desligue em Conexões › Pôr à prova quando quiser o rascunho de verdade.',
   openConnections: 'Abrir Conexões',
   safe: 'Não cria recurso: o rascunho (change set) nunca é executado e é apagado em seguida.',
   verdict: {
