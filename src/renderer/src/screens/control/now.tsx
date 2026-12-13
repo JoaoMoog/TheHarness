@@ -25,6 +25,9 @@ import { useNeedLine, useNeedsMe } from '@/components/needs-me';
 import { useNow } from '@/components/now';
 import { useToggleFocus, useFocusMode } from '@/components/focus-mode';
 import { useApp, useDayLog, useStartTask } from '@/lib/app';
+import { useHiddenFunctions } from '@/lib/functions';
+import { ProductionIncidents } from '@/components/production-incidents';
+import { isBlockHidden } from '@shared/domain/settings/functions';
 import { useRoomLayout } from '@/lib/room-layout';
 import { useDayMoment, useOpenedBlocks, useSkippedNow } from '@/lib/room-day';
 import { commandHow, commandLabel, useObey } from '@/lib/room-command';
@@ -305,6 +308,7 @@ export function NowCard(): ReactNode {
   const next = ahead.slice(1, 1 + NEXT_SHOWN);
   const putAside = queue.length - ahead.length;
   const [said, setSaid] = useState('');
+  const incidentsShown = !isBlockHidden('incidents', useHiddenFunctions());
 
   return (
     <Panel aria-labelledby={id} data-tour="needsMe" className="gap-0 overflow-hidden border-primary/50 py-0 shadow-sm">
@@ -322,6 +326,8 @@ export function NowCard(): ReactNode {
           <ChevronRight aria-hidden className="size-3.5" />
         </Button>
       </header>
+      {/* Os erros em produção moram aqui: são o que há de mais urgente, e assim o mesmo problema não aparece em dois blocos. */}
+      {incidentsShown ? <ProductionIncidents inNow /> : null}
       <div className="border-t border-border bg-primary/[0.04] px-4 py-4">
         {front ? (
           <NowItemView

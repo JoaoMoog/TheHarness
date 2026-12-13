@@ -79,18 +79,20 @@ export function tabLabel(tab: Route): string {
 }
 
 /**
- * As abas de dentro de um lugar (Entregas: Subidas, Ambientes, Pipelines), em
- * cima da tela. Um lugar com uma tela só não tem abas.
+ * As abas de dentro de um lugar (Entregas: Subidas, Ambientes, Pipelines). Na
+ * tela larga elas ficam na mesma faixa dos lugares, depois de um traço (como o
+ * Vercel e o Linear: uma linha só de navegação antes do conteúdo); na estreita,
+ * em cima da tela. Um lugar com uma tela só não tem abas.
  */
-export function PlaceTabs({ route }: { route: Route }): ReactNode {
+export function PlaceTabs({ route, inStrip = false }: { route: Route; inStrip?: boolean }): ReactNode {
   const { features } = useApp();
   const hidden = useHiddenFunctions();
   const id = placeOf(route);
   const tabs = availableTabs(id, features, hidden);
-  if (tabs.length < 2 || route.screen === 'task') return null;
+  if (tabs.length < 2 || route.screen === 'task' || route.screen === 'incident') return null;
   return (
-    <nav aria-label={t.nav.inside(t.nav.place[id])} className="-mt-2 border-b border-border">
-      <ul className="flex flex-wrap items-center gap-1">
+    <nav aria-label={t.nav.inside(t.nav.place[id])} className={inStrip ? 'flex min-w-0 items-center' : '-mt-2 border-b border-border'}>
+      <ul className={cx('flex items-center gap-0.5', !inStrip && 'flex-wrap gap-1')}>
         {tabs.map((tab) => {
           const active = isSameTab(tab, route);
           return (
@@ -99,11 +101,12 @@ export function PlaceTabs({ route }: { route: Route }): ReactNode {
                 href={hrefFor(tab)}
                 aria-current={active ? 'page' : undefined}
                 className={cx(
-                  'relative flex h-9 items-center rounded-md px-3 text-sm whitespace-nowrap',
-                  active ? 'font-semibold text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                  'relative flex items-center rounded-md text-sm whitespace-nowrap',
+                  inStrip ? 'h-10 px-2.5' : 'h-9 px-3',
+                  active ? 'font-medium text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                 )}
               >
-                {active ? <span aria-hidden className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-primary" /> : null}
+                {active ? <span aria-hidden className={cx('absolute inset-x-2 h-0.5 rounded-full bg-foreground', inStrip ? '-bottom-0.5' : '-bottom-px')} /> : null}
                 {tabLabel(tab)}
               </a>
             </li>
@@ -207,7 +210,7 @@ function Places({ route, onNavigate }: { route: Route; onNavigate?: () => void }
   );
 }
 
-/** Uma aba da faixa de lugares: o nome, um traço embaixo na aba aberta e o número da Sala. */
+/** Um lugar na faixa de cima: o nome, com fundo quando é o lugar aberto, e o número da Sala. */
 function TabLink({ place, href, active, badge }: { place: PlaceEntry; href: string; active: boolean; badge?: { count: number; label: string } }): ReactNode {
   return (
     <li>
@@ -215,11 +218,10 @@ function TabLink({ place, href, active, badge }: { place: PlaceEntry; href: stri
         href={href}
         aria-current={active ? 'page' : undefined}
         className={cx(
-          'relative flex h-10 items-center gap-2 rounded-md px-2.5 text-sm whitespace-nowrap',
-          active ? 'font-medium text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+          'relative flex h-8 items-center gap-2 rounded-md px-2.5 text-sm whitespace-nowrap',
+          active ? 'bg-muted font-semibold text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
         )}
       >
-        {active ? <span aria-hidden className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-foreground" /> : null}
         <span>{place.label}</span>
         {badge && badge.count > 0 ? (
           <span className="grid h-5 min-w-5 place-items-center rounded-full bg-foreground px-1.5 text-xs font-medium text-background tabular-nums">
@@ -232,7 +234,11 @@ function TabLink({ place, href, active, badge }: { place: PlaceEntry; href: stri
   );
 }
 
-/** A faixa de abas da tela larga: o trabalho à esquerda, a configuração e as luzes das conexões à direita. */
+/**
+ * A faixa de navegação da tela larga, numa linha só: os lugares (com os Ajustes
+ * no fim), um traço e as abas de dentro do lugar aberto; as luzes das conexões
+ * à direita.
+ */
 function Tabs({ route }: { route: Route }): ReactNode {
   const { snapshot, features, now, systemId } = useApp();
   const hidden = useHiddenFunctions();
@@ -253,12 +259,19 @@ function Tabs({ route }: { route: Route }): ReactNode {
       />
     );
   };
+  const inside = availableTabs(current, features, hidden).length > 1 && route.screen !== 'task' && route.screen !== 'incident';
   return (
-    <div className="gutter flex items-center gap-4 overflow-x-auto border-b border-border bg-card">
-      <nav aria-label={t.nav.label} data-tour="places" className="flex min-w-0 flex-1 items-center gap-4">
-        <ul className="flex items-center gap-0.5">{WORK.map(tab)}</ul>
-        <ul className="ml-auto flex items-center gap-0.5">{SETUP.map(tab)}</ul>
+    <div className="gutter flex h-11 items-center gap-3 overflow-x-auto border-b border-border bg-card [scrollbar-width:none]">
+      <nav aria-label={t.nav.label} data-tour="places" className="flex shrink-0 items-center">
+        <ul className="flex items-center gap-0.5">{[...WORK, ...SETUP].map(tab)}</ul>
       </nav>
+      {inside ? (
+        <>
+          <span aria-hidden className="h-5 w-px shrink-0 bg-border-strong" />
+          <PlaceTabs route={route} inStrip />
+        </>
+      ) : null}
+      <span className="ml-auto" />
       <ConnectionDots />
     </div>
   );
@@ -700,7 +713,8 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         <div className={cx('mx-auto flex flex-col gap-6', route.screen === 'control' ? 'max-w-[120rem]' : 'max-w-[75rem]')}>
           <SampleNotice />
           <Problems />
-          <PlaceTabs route={route} />
+          {/* Na tela larga, as abas do lugar estão na faixa de cima. */}
+          {isWide ? null : <PlaceTabs route={route} />}
           {children}
         </div>
       </main>

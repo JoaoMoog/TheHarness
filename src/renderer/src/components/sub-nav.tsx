@@ -1,4 +1,6 @@
+import { ArrowLeft, BookOpen } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { buttonVariants } from '@/components/ui/button';
 import { isScreenHidden } from '@shared/domain/settings/functions';
 import { isScreenAvailable } from '@shared/domain/connections/features';
 import type { Route } from '@shared/contracts/routes';
@@ -44,16 +46,32 @@ export function SubNav({ label, current, parts }: { label: string; current: Rout
   );
 }
 
-/** As duas partes do Cérebro: o que a IA sabe e o guia do primeiro dia. */
-export function BrainParts({ current }: { current: 'brain' | 'firstDay' }): ReactNode {
+/** O Primeiro dia pode funcionar agora e não foi escondido em Ajustes › Funções. */
+function useFirstDayShown(): boolean {
+  const { features } = useApp();
+  const hidden = useHiddenFunctions();
+  return isScreenAvailable('firstDay', features) && !isScreenHidden('firstDay', hidden);
+}
+
+/**
+ * O Primeiro dia mora dentro do Cérebro: no alto do Cérebro, um botão que leva
+ * a ele (no lugar de um terceiro nível de abas); no Primeiro dia, a volta.
+ */
+export function FirstDayLink(): ReactNode {
+  if (!useFirstDayShown()) return null;
   return (
-    <SubNav
-      label={t.nav.insideBrain}
-      current={current}
-      parts={[
-        { route: { screen: 'brain' }, label: t.nav.brainKnows },
-        { route: { screen: 'firstDay' }, label: t.nav.firstDay },
-      ]}
-    />
+    <a href={hrefFor({ screen: 'firstDay' })} className={buttonVariants({ variant: 'outline' })}>
+      <BookOpen aria-hidden className="size-4" />
+      {t.nav.firstDay}
+    </a>
+  );
+}
+
+export function BackToBrain(): ReactNode {
+  return (
+    <a href={hrefFor({ screen: 'brain' })} className="-mt-2 inline-flex w-fit items-center gap-1.5 rounded-sm text-sm text-muted-foreground hover:text-foreground">
+      <ArrowLeft aria-hidden className="size-4" />
+      {t.nav.backToBrain}
+    </a>
   );
 }

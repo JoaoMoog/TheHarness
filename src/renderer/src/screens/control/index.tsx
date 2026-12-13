@@ -1,6 +1,6 @@
 import { Bot, ChevronDown, ChevronUp, RotateCcw, SlidersHorizontal, Sparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { DEFAULT_LAYOUT, ROOM_COLUMNS, blocksIn, canCollapse, hiddenCount, moveBlock, setMode, toggleBlock, visibleBlocks } from '@shared/domain/control/layout';
+import { DEFAULT_LAYOUT, ROOM_COLUMNS, blocksIn, canCollapse, hiddenCount, moveBlock, ownBlocks, setMode, toggleBlock, visibleBlocks } from '@shared/domain/control/layout';
 import type { RoomBlockId, RoomMode } from '@shared/domain/control/layout';
 import { Button, Modal, Segmented, Switch, cx, useDismiss } from '@/components/kit';
 import { useNow } from '@/components/now';
@@ -10,7 +10,6 @@ import { MyDayPanel } from '@/components/my-day';
 import { NoticeBanner, TeamPanel } from '@/components/team';
 import { FocusRoom, FocusSummary, useFocusMode } from '@/components/focus-mode';
 import { SetupBanner } from '@/components/help';
-import { ProductionIncidents } from '@/components/production-incidents';
 import { DatadogServices } from '@/components/datadog-services';
 import { AwsCostPanel } from '@/components/aws-cost';
 import { shownBlocks } from '@shared/domain/settings/functions';
@@ -45,7 +44,8 @@ const ROOM_BLOCK_VIEW: Record<RoomBlockId, () => ReactNode> = {
   team: TeamPanel,
   checkin: CheckIn,
   myDay: MyDayPanel,
-  incidents: ProductionIncidents,
+  // Mora dentro do "Agora" (NowCard): veja INSIDE_NOW.
+  incidents: () => null,
   timeline: TimelineView,
   feed: LiveFeed,
   health: HealthGrid,
@@ -156,7 +156,7 @@ export function RoomLayoutDialog(): ReactNode {
           </ul>
         </section>
         {ROOM_COLUMNS.map((column) => {
-          const blocks = shownBlocks(blocksIn(layout, column), off);
+          const blocks = ownBlocks(shownBlocks(blocksIn(layout, column), off));
           if (blocks.length === 0) return null;
           const shown = new Set(visibleBlocks(layout, column));
           return (
@@ -287,8 +287,8 @@ export function ControlRoomScreen(): ReactNode {
   const [layout] = useRoomLayout();
   // O que a pessoa escondeu em Ajustes › Funções some da Sala, em qualquer jeito.
   const off = useHiddenFunctions();
-  const top = shownBlocks(visibleBlocks(layout, 'top'), off);
-  const side = shownBlocks(visibleBlocks(layout, 'side'), off);
+  const top = ownBlocks(shownBlocks(visibleBlocks(layout, 'top'), off));
+  const side = ownBlocks(shownBlocks(visibleBlocks(layout, 'side'), off));
   const { snapshot, now, systemId } = useApp();
   const moment = useRoomMoment();
   const quiet = isQuiet(layout);
@@ -296,7 +296,7 @@ export function ControlRoomScreen(): ReactNode {
   // No Simples, o que é do momento do dia (a daily de manhã, registrar o dia no fim) entra também; no "Do meu jeito", só se a pessoa não escondeu.
   const chosen = visibleBlocks(layout, 'main');
   const extra = moment && layout.mode === 'simple' ? MOMENT_BLOCKS[moment].filter((block) => !chosen.includes(block)) : [];
-  const candidates = shownBlocks([...chosen, ...extra], off);
+  const candidates = ownBlocks(shownBlocks([...chosen, ...extra], off));
   const voices = useMemo(
     () => (quiet ? roomVoices(snapshot, { now, systemId, ...(moment ? { moment } : {}) }) : (Object.fromEntries(ROOM_BLOCKS.map((block) => [block, { kind: 'speaks' }])) as Record<RoomBlockId, BlockVoice>)),
     [quiet, snapshot, now, systemId, moment],

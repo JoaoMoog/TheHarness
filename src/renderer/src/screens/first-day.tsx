@@ -6,7 +6,7 @@ import type { FirstDayGuide } from '@shared/domain/brain/first-day';
 import { timeAgo } from '@shared/presentation/format/dates';
 import { Avatar, Button, Code, Panel, PanelHeader, Pill, ScreenHeader, Select, Tag, TextInput } from '@/components/kit';
 import { HelpTip } from '@/components/help';
-import { BrainParts } from '@/components/sub-nav';
+import { BackToBrain } from '@/components/sub-nav';
 import { useApp } from '@/lib/app';
 import { downloadFile } from '@/lib/download';
 import { t } from '@/textos';
@@ -174,7 +174,7 @@ export function FirstDayScreen(): ReactNode {
   };
   return (
     <>
-      <BrainParts current="firstDay" />
+      <BackToBrain />
       <ScreenHeader
         title={f.title}
         help={<HelpTip topic="firstDay" />}

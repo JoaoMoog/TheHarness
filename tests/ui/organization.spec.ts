@@ -17,7 +17,7 @@ test.describe('o menu com quatro lugares', () => {
     // O menu revisto (0.29.0): Aprender virou Qualidade, e o Primeiro dia mora dentro do Cérebro.
     await expect(page.getByRole('navigation', { name: 'Partes de Inteligência' }).getByRole('link')).toHaveText(['Agentes', 'Cérebro', 'Custos', 'Qualidade']);
     await page.getByRole('navigation', { name: 'Partes de Inteligência' }).getByRole('link', { name: 'Cérebro' }).click();
-    await page.getByRole('navigation', { name: 'Partes do Cérebro' }).getByRole('link', { name: 'Primeiro dia' }).click();
+    await page.getByRole('link', { name: 'Primeiro dia' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Primeiro dia' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Partes de Inteligência' }).getByRole('link', { name: 'Cérebro' })).toHaveAttribute('aria-current', 'page');
 
@@ -29,7 +29,7 @@ test.describe('o menu com quatro lugares', () => {
     // A Sala tem o Plano da semana ao lado.
     await nav(page).getByRole('link', { name: /^Sala/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Partes de Sala' }).getByRole('link')).toHaveText(['Sala', 'Plano da semana']);
+    await expect(page.getByRole('navigation', { name: 'Partes de Sala' }).getByRole('link')).toHaveText(['Sala de controle', 'Plano da semana']);
   });
 
   test('os endereços antigos e os novos chegam no lugar certo', async ({ page }) => {

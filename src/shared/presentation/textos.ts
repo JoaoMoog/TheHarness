@@ -209,10 +209,10 @@ export const t = {
       settings: 'Ajustes',
     },
     inside: (place: string) => `Partes de ${place}`,
-    insideBrain: 'Partes do Cérebro',
-    brainKnows: 'O que a IA sabe',
+    backToBrain: 'Cérebro',
     conversation: 'Check-in',
-    control: 'Sala',
+    /** A aba da Sala dentro do lugar Sala: o nome inteiro, para não repetir "Sala" ao lado de "Sala". */
+    control: 'Sala de controle',
     homeCount: (requests: number, urgent: number) =>
       [requests > 0 ? plural(requests, '1 pedido novo', `${requests} pedidos novos`) : null, urgent > 0 ? plural(urgent, '1 coisa urgente', `${urgent} coisas urgentes`) : null]
         .filter(Boolean)

@@ -18,6 +18,16 @@ export const ROOM_ROLES: readonly RoomRole[] = ['dev', 'qa', 'po', 'lead'];
 export const isRoomRole = (value: unknown): value is RoomRole => typeof value === 'string' && (ROOM_ROLES as readonly string[]).includes(value);
 
 /** Os blocos que nunca recolhem: o "Agora", os números e os erros em produção, que precisam ser vistos. */
+/**
+ * Blocos que moram dentro de outro e não aparecem sozinhos na Sala: os erros
+ * em produção ficam dentro do "Agora" (0.32.0), para o mesmo problema não
+ * aparecer em dois lugares. O id continua valendo nos jeitos já guardados.
+ */
+export const INSIDE_NOW: readonly RoomBlockId[] = ['incidents'];
+
+/** Tira da lista os blocos que moram dentro do "Agora". */
+export const ownBlocks = (blocks: readonly RoomBlockId[]): RoomBlockId[] => blocks.filter((block) => !INSIDE_NOW.includes(block));
+
 export const ALWAYS_OPEN: readonly RoomBlockId[] = ['needsMe', 'stats', 'incidents'];
 
 /** Se um bloco pode ser recolhido na Sala: os da coluna da esquerda viram abas, os fixos nunca. */

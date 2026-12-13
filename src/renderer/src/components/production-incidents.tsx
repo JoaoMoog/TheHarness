@@ -5,7 +5,7 @@ import type { ProductionIncident } from '@shared/domain/model';
 import { incidentConfig } from '@shared/domain/delivery/incident';
 import { incidentRoute, taskRoute } from '@shared/contracts/routes';
 import { pageOf } from '@shared/kernel/page';
-import { Button, Code, Disclosure, Panel, Pill } from '@/components/kit';
+import { Button, Code, Disclosure, Panel, Pill, cx } from '@/components/kit';
 import { HelpTip } from '@/components/help';
 import type { Tone } from '@/components/kit';
 import { Pager } from '@/components/pager';
@@ -126,11 +126,11 @@ function IncidentItem({ incident }: { incident: ProductionIncident }): ReactNode
 }
 
 /**
- * "Erros em produção" na Sala: cada alarme de produção que disparou, com os
+ * "Erros em produção" na Sala (dentro do "Agora", desde a 0.32.0): cada alarme de produção que disparou, com os
  * erros dos logs, a provável causa e o botão que cria o card de bug e chama o
  * agente. Some quando nunca disparou nada, para não ocupar a Sala à toa.
  */
-export function ProductionIncidents(): ReactNode {
+export function ProductionIncidents({ inNow = false }: { inNow?: boolean }): ReactNode {
   const { snapshot } = useApp();
   const [page, setPage] = useState(0);
   const id = useId();
@@ -144,8 +144,8 @@ export function ProductionIncidents(): ReactNode {
   const waiting = all.filter((each) => each.status === 'new').length;
   const shown = pageOf(all, page, PAGE);
 
-  return (
-    <Panel aria-labelledby={id} data-tour="incidents" className="gap-0 py-0">
+  const body = (
+    <>
       <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-3.5 pb-2">
         <span className="flex items-center gap-1">
           <h2 id={id} className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
@@ -163,6 +163,20 @@ export function ProductionIncidents(): ReactNode {
         ))}
       </ul>
       <Pager label={i.title} page={shown} onPage={setPage} className="px-4 py-2" />
+    </>
+  );
+
+  // Dentro do "Agora": uma parte do cartão, no alto, e não um cartão a mais na Sala.
+  if (inNow) {
+    return (
+      <section aria-labelledby={id} data-tour="incidents" className={cx('border-t border-border', waiting > 0 && 'bg-destructive-soft/40')}>
+        {body}
+      </section>
+    );
+  }
+  return (
+    <Panel aria-labelledby={id} data-tour="incidents" className="gap-0 py-0">
+      {body}
     </Panel>
   );
 }

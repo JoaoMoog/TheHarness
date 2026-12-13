@@ -18,6 +18,30 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.33.0',
+    items: [
+      {
+        title: 'Uma linha só de navegação',
+        text: 'Os lugares (Sala, Entregas, Inteligência, Ajustes) e as abas de dentro do lugar aberto agora ficam na mesma faixa, no alto. O conteúdo começa mais perto do topo. No celular, as abas continuam em cima da tela.',
+        go: { label: 'Ver na Sala', to: { screen: 'control' } },
+      },
+      {
+        title: 'Erros em produção dentro do "Agora"',
+        text: 'Os alarmes de produção deixaram de ser um bloco à parte: ficam no alto do cartão "Agora", com os mesmos botões (criar card e chamar o agente, não é nada, sala de guerra). O mesmo problema não aparece mais em dois lugares.',
+        go: { label: 'Ver na Sala', to: { screen: 'control' } },
+      },
+      {
+        title: 'Primeiro dia direto do Cérebro',
+        text: 'O Cérebro não tem mais uma terceira fileira de abas: o "Primeiro dia" virou um botão no alto do Cérebro, e de lá um link volta.',
+        go: { label: 'Ver no Cérebro', to: { screen: 'brain' } },
+      },
+      {
+        title: 'Um só botão principal na tarefa',
+        text: 'No Resumo da tarefa, só o botão do próximo passo fica escuro. As outras respostas (de onde veio o bug, tentar de novo depois de um segredo) viraram botões comuns.',
+      },
+    ],
+  },
+  {
     version: '0.32.0',
     items: [
       {

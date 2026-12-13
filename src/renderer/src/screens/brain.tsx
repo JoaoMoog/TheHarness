@@ -9,7 +9,7 @@ import { canUndo } from '@shared/domain/brain/brain-state';
 import { studyNotes } from '@shared/domain/brain/study';
 import { Button, CancelButton, Disclosure, EmptyNote, Field, Modal, Panel, ScreenHeader, Segmented, Select, Tag, TextArea, TextInput, closeDialogThen } from '@/components/kit';
 import { useApp } from '@/lib/app';
-import { BrainParts } from '@/components/sub-nav';
+import { FirstDayLink } from '@/components/sub-nav';
 import { hrefFor } from '@/lib/router';
 import { EmptyState, HelpTip } from '@/components/help';
 import { t } from '@/textos';
@@ -421,7 +421,6 @@ export function BrainScreen(): ReactNode {
 
   return (
     <>
-      <BrainParts current="brain" />
       <ScreenHeader
         title={t.brain.title}
         help={<HelpTip topic="brain" />}
@@ -442,6 +441,7 @@ export function BrainScreen(): ReactNode {
                 {t.brain.openFolder}
               </Button>
             ) : null}
+            <FirstDayLink />
             <Button variant="ghost" icon={<Plus aria-hidden className="size-4" />} onClick={() => open({ kind: 'teach' })}>
               {t.brain.teach}
             </Button>

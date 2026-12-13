@@ -126,8 +126,9 @@ export function SecretScanPanel({ task }: { task: Task }): ReactNode {
         </p>
         <div className="flex flex-wrap gap-2">
           {retry ? (
+            // O botão principal da tarefa é o do próximo passo; aqui, o contorno vermelho já chama a atenção.
             <Button
-              variant="primary"
+              variant="secondary"
               busy={busy === "retry"}
               disabled={busy !== null}
               icon={<RotateCw aria-hidden className="size-4" />}

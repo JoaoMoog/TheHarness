@@ -142,9 +142,10 @@ export function OriginGuessRow({ bug, guess, compact = false }: { bug: Task; gue
       </span>
       <span className="text-caption text-muted-foreground">{r.why(guess.days, guess.words, guess.sameRepository)}</span>
       <div className="flex flex-wrap gap-2">
+        {/* Um só botão principal por tela: o do próximo passo da tarefa. Este é uma resposta, não o caminho. */}
         <Button
           size="sm"
-          variant="primary"
+          variant="secondary"
           icon={<Check aria-hidden className="size-4" />}
           busy={busy === 'confirmed'}
           disabled={busy !== null}
