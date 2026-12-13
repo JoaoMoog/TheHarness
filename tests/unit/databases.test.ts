@@ -201,10 +201,43 @@ describe('o DBeaver', () => {
     const prod = found.find((each) => each.dbeaverId === 'mysql8-1')!;
     expect(prod).toMatchObject({ flavor: 'aurora-mysql', port: 3306, user: 'leitura', password: 's3nh@', hasPassword: true, environment: 'prod', ssl: true });
     expect(found.find((each) => each.dbeaverId === 'postgres-1')).toMatchObject({ flavor: 'postgres', host: 'portal.local', port: 5433, database: 'portal', ssl: true, hasPassword: false });
-    expect(found.find((each) => each.dbeaverId === 'mariadb-1')?.sshTunnel).toBe(true);
+    // Um túnel sem servidor no DBeaver não dá para usar: fica de fora do "Trazer".
+    expect(found.find((each) => each.dbeaverId === 'mariadb-1')?.ssh).toMatchObject({ unsupported: 'incomplete' });
+    expect(draftFromDbeaver(found.find((each) => each.dbeaverId === 'mariadb-1')!)).toBeNull();
     expect(draftFromDbeaver(prod)).toMatchObject({ agents: false, from: 'dbeaver', environment: 'prod', ssl: 'require', auth: 'password' });
     expect(draftFromDbeaver(found.find((each) => each.dbeaverId === 'oracle-1')!)).toBeNull();
     expect(alreadyHere(prod, [database({ host: prod.host.toUpperCase(), port: 3306, database: 'pagamentos', user: 'leitura' })])).toBeDefined();
+  });
+
+  it('lê o túnel SSH do DBeaver (servidor, usuário, senha ou chave) e recusa o que o Maestro não sabe abrir', () => {
+    const tunnels = {
+      connections: {
+        'mysql8-t': {
+          provider: 'mysql',
+          driver: 'mysql8',
+          name: 'Cadastro HML',
+          configuration: { host: '10.0.3.14', port: '3306', database: 'cadastro', handlers: { ssh_tunnel: { type: 'TUNNEL', enabled: true, 'save-password': true, properties: { host: 'bastion.empresa.com.br', port: 2222, authType: 'PASSWORD' } } } },
+        },
+        'postgres-k': {
+          provider: 'postgresql',
+          driver: 'postgres-jdbc',
+          name: 'Relatórios',
+          configuration: { host: '10.0.9.20', handlers: { ssh_tunnel: { enabled: true, properties: { host: 'bastion2', authType: 'PUBLIC_KEY', keyPath: 'C:\\Users\\eu\\.ssh\\id_ed25519', user: 'ops' } } } },
+        },
+        'mysql8-a': { provider: 'mysql', driver: 'mysql8', name: 'Agente', configuration: { host: 'x', handlers: { ssh_tunnel: { enabled: true, properties: { host: 'b', authType: 'AGENT', user: 'eu' } } } } },
+        'mysql8-j': { provider: 'mysql', driver: 'mysql8', name: 'Salto', configuration: { host: 'y', handlers: { ssh_tunnel: { enabled: true, properties: { host: 'b', user: 'eu', authType: 'PASSWORD', jumpServerEnabled: true } } } } },
+      },
+    };
+    const kept = { 'mysql8-t': { '#connection': { user: 'leitura', password: 'db' }, 'network/ssh_tunnel': { user: 'ec2-user', password: 'ssh-pass' } } };
+    const found = readDbeaverSources(tunnels, 'General', kept);
+    const byId = (id: string) => found.find((each) => each.dbeaverId === id)!;
+    expect(byId('mysql8-t')).toMatchObject({ sshSecret: 'ssh-pass', ssh: { host: 'bastion.empresa.com.br', port: 2222, user: 'ec2-user', auth: 'password', hasSecret: true } });
+    expect(byId('mysql8-t').ssh?.unsupported).toBeUndefined();
+    expect(draftFromDbeaver(byId('mysql8-t'))).toMatchObject({ ssh: { host: 'bastion.empresa.com.br', port: 2222, user: 'ec2-user', auth: 'password' } });
+    expect(byId('postgres-k').ssh).toMatchObject({ host: 'bastion2', port: 22, user: 'ops', auth: 'key', keyPath: 'C:\\Users\\eu\\.ssh\\id_ed25519', hasSecret: false });
+    expect(byId('mysql8-a').ssh?.unsupported).toBe('agent');
+    expect(byId('mysql8-j').ssh?.unsupported).toBe('jump');
+    expect(draftFromDbeaver(byId('mysql8-j'))).toBeNull();
   });
 
   it('decifra o credentials-config.json do DBeaver', () => {

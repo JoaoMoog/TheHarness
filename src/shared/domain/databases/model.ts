@@ -43,7 +43,7 @@ export interface DatabaseCheck {
   problem?: DatabaseProblem;
 }
 
-export type DatabaseProblemKind = 'auth' | 'offline' | 'timeout' | 'ssl' | 'no-password' | 'aws' | 'not-found' | 'unexpected';
+export type DatabaseProblemKind = 'auth' | 'offline' | 'timeout' | 'ssl' | 'no-password' | 'aws' | 'not-found' | 'ssh' | 'ssh-host-key' | 'unexpected';
 export interface DatabaseProblem {
   kind: DatabaseProblemKind;
   detail?: string;
@@ -58,6 +58,30 @@ export class DatabaseError extends Error {
     super(detail ? `${kind}: ${detail}` : kind);
     this.name = 'DatabaseError';
   }
+}
+
+/**
+ * O túnel SSH até o banco (o "bastion" ou "jump box"), como no DBeaver. O
+ * Maestro abre o túnel a cada consulta e fecha em seguida; nada fica aberto e
+ * nenhuma porta deste computador é aberta (o banco fala pelo próprio túnel).
+ * O banco continua só de leitura: o túnel só muda o caminho.
+ */
+export interface DatabaseSsh {
+  host: string;
+  port: number;
+  user: string;
+  /** Senha do servidor SSH, ou uma chave privada (o arquivo fica onde está; o Maestro só o lê na hora). */
+  auth: 'password' | 'key';
+  /** O caminho do arquivo da chave privada neste computador. */
+  keyPath?: string;
+  /** Se há no cofre a senha do SSH (ou a frase da chave). O valor nunca chega aqui. */
+  secretKept: boolean;
+  /**
+   * A impressão digital do servidor SSH (SHA256:…), guardada no primeiro
+   * "Testar" que deu certo. Depois, um servidor com outra chave é recusado:
+   * pode ser outra máquina no meio do caminho.
+   */
+  hostKey?: string;
 }
 
 export interface DatabaseConnection {
@@ -88,11 +112,15 @@ export interface DatabaseConnection {
   timeoutSeconds: number;
   /** De onde veio: digitado aqui, ou trazido do DBeaver. */
   from?: 'dbeaver';
+  /** O túnel SSH, quando o banco só é alcançado por um servidor intermediário. */
+  ssh?: DatabaseSsh;
   checked?: DatabaseCheck;
 }
 
 /** O que a tela manda para guardar: tudo menos o que o app mesmo cuida. */
-export type DatabaseDraft = Omit<DatabaseConnection, 'id' | 'checked' | 'passwordKept' | 'productionOkAt'> & {
+export type DatabaseDraft = Omit<DatabaseConnection, 'id' | 'checked' | 'passwordKept' | 'productionOkAt' | 'ssh'> & {
+  /** O túnel como a tela o manda: sem o que o app mesmo cuida (o cofre e a impressão digital). */
+  ssh?: Omit<DatabaseSsh, 'secretKept' | 'hostKey'>;
   id?: string;
   /** Produção: a pessoa marcou "entendo que os dados vão para a IA". */
   productionOk?: boolean;
@@ -166,8 +194,24 @@ export interface DbeaverConnection {
   /** O que o DBeaver chama de "connection type": dev, test, prod. */
   environment?: DatabaseEnvironment;
   ssl: boolean;
-  /** Passa por um túnel SSH no DBeaver: o Maestro ainda não abre túneis, então não conecta direto. */
-  sshTunnel?: boolean;
+  /** O túnel SSH configurado no DBeaver, quando há um. */
+  ssh?: DbeaverSsh;
+}
+
+/** O túnel SSH de uma conexão do DBeaver. */
+export interface DbeaverSsh {
+  host: string;
+  port: number;
+  user: string;
+  auth: 'password' | 'key';
+  keyPath?: string;
+  /** O DBeaver tem a senha do SSH (ou a frase da chave) guardada e o Maestro conseguiu ler. */
+  hasSecret: boolean;
+  /**
+   * Por que o Maestro não consegue usar este túnel: o login pelo agente SSH
+   * (ssh-agent/Pageant) ou um servidor de salto a mais. Sem isso, o túnel serve.
+   */
+  unsupported?: 'agent' | 'jump' | 'incomplete';
 }
 
 /** O que voltou de procurar o DBeaver neste computador. */
@@ -180,12 +224,20 @@ export interface DbeaverScan {
 /** O nome do segredo com a senha de um banco. */
 export const DATABASE_SECRET_PREFIX = 'BANCO_SENHA__';
 export const databasePasswordName = (id: string): string => `${DATABASE_SECRET_PREFIX}${id}`;
-export const isDatabasePasswordName = (name: string): boolean => /^BANCO_SENHA__[a-z0-9][a-z0-9-]{0,62}$/.test(name);
+/** O nome do segredo com a senha do túnel SSH (ou a frase da chave) de um banco. */
+export const DATABASE_SSH_SECRET_PREFIX = 'BANCO_SSH__';
+export const databaseSshSecretName = (id: string): string => `${DATABASE_SSH_SECRET_PREFIX}${id}`;
+export const isDatabaseSshSecretName = (name: string): boolean => /^BANCO_SSH__[a-z0-9][a-z0-9-]{0,62}$/.test(name);
+/** Um segredo de banco: a senha do banco ou a do túnel SSH. */
+export const isDatabasePasswordName = (name: string): boolean => /^BANCO_SENHA__[a-z0-9][a-z0-9-]{0,62}$/.test(name) || isDatabaseSshSecretName(name);
+export const DEFAULT_SSH_PORT = 22;
 
 /** Se um agente pode consultar este banco agora. */
 export function agentsCanRead(database: DatabaseConnection): boolean {
   if (!database.agents) return false;
   if (database.environment === 'prod' && !database.productionOkAt) return false;
+  // Com túnel, só depois de um "Testar" que guardou a impressão digital do servidor SSH.
+  if (database.ssh && !database.ssh.hostKey) return false;
   return database.auth === 'aws-iam' || database.passwordKept;
 }
 

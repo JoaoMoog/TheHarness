@@ -1352,7 +1352,12 @@ export interface UpdaterService {
  */
 export interface DatabaseService {
   /** Entra, diz a versão, quantas tabelas o usuário vê e se ele pode escrever. */
-  test(input: { database: DatabaseConnection; signal?: AbortSignal }): Promise<{ version: string; tables: number; canWrite: boolean }>;
+  /**
+   * Com túnel SSH: sem `ssh.hostKey`, aceita o servidor e devolve a impressão
+   * digital dele em `sshHostKey` para guardar; com ela, recusa outro servidor
+   * (`ssh-host-key`).
+   */
+  test(input: { database: DatabaseConnection; signal?: AbortSignal }): Promise<{ version: string; tables: number; canWrite: boolean; sshHostKey?: string }>;
   /** Roda uma consulta só de leitura. Lança `DatabaseError` (`refused` quando o SQL não é só de leitura). */
   query(input: { database: DatabaseConnection; sql: string; signal?: AbortSignal }): Promise<QueryResult>;
   /** As tabelas que o usuário vê; `filter` procura no nome. */
@@ -1361,7 +1366,7 @@ export interface DatabaseService {
   columns(input: { database: DatabaseConnection; table: string; signal?: AbortSignal }): Promise<DatabaseColumn[]>;
   /** As conexões do DBeaver deste computador (sem as senhas: elas nunca saem do processo principal). */
   readDbeaver(): Promise<DbeaverScan>;
-  /** Traz a senha que o DBeaver guardou para uma conexão direto para o cofre do app, com o nome do banco novo. */
+  /** Traz a senha que o DBeaver guardou para uma conexão (e a do túnel SSH, quando há) direto para o cofre do app, com o nome do banco novo. Diz se trouxe a senha do banco. */
   adoptDbeaverPassword(input: { dbeaverId: string; project: string; databaseId: string }): Promise<boolean>;
   /** Apaga a senha guardada de um banco. */
   forgetPassword(databaseId: string): Promise<void>;

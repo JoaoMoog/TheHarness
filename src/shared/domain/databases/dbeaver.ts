@@ -1,5 +1,5 @@
-import type { DatabaseConnection, DatabaseDraft, DatabaseEnvironment, DatabaseFlavor, DbeaverConnection } from './model';
-import { MAX_ROWS_DEFAULT, TIMEOUT_DEFAULT, defaultPort } from './model';
+import type { DatabaseConnection, DatabaseDraft, DatabaseEnvironment, DatabaseFlavor, DbeaverConnection, DbeaverSsh } from './model';
+import { DEFAULT_SSH_PORT, MAX_ROWS_DEFAULT, TIMEOUT_DEFAULT, defaultPort } from './model';
 
 /**
  * As conexões que a pessoa já tem no DBeaver, para não digitar tudo de novo.
@@ -45,14 +45,41 @@ export function environmentOf(type: string, name: string): DatabaseEnvironment |
   return undefined;
 }
 
+/** Uma conexão do DBeaver com os segredos que ele guardou; só o processo do computador vê os valores. */
+export type DbeaverFound = DbeaverConnection & { password?: string; sshSecret?: string };
+
+/**
+ * O túnel SSH de uma conexão do DBeaver: `handlers.ssh_tunnel` em
+ * data-sources.json, e o usuário e a senha (ou a frase da chave) em
+ * credentials-config.json, na chave "network/ssh_tunnel".
+ */
+function sshOf(handler: unknown, credentials: Json): { ssh: DbeaverSsh; secret?: string } | undefined {
+  if (!isRecord(handler) || handler['enabled'] !== true) return undefined;
+  const props = isRecord(handler['properties']) ? handler['properties'] : {};
+  const kept = isRecord(credentials['network/ssh_tunnel']) ? (credentials['network/ssh_tunnel'] as Json) : {};
+  const secret = typeof kept['password'] === 'string' && kept['password'] ? kept['password'] : typeof props['password'] === 'string' && props['password'] ? props['password'] : undefined;
+  const authType = text(props['authType']).toUpperCase();
+  const host = text(props['host']);
+  const user = text(kept['user']) || text(props['user']) || text(handler['user']);
+  const keyPath = text(props['keyPath']);
+  const port = Number(text(props['port'])) || DEFAULT_SSH_PORT;
+  // Um servidor de salto a mais (DBeaver 23+): o Maestro abre só um túnel.
+  const jump = Object.entries(props).some(([key, value]) => /jump/i.test(key) && value !== false && value !== 'false' && value !== '' && !(Array.isArray(value) && value.length === 0));
+  const unsupported = authType === 'AGENT' ? 'agent' : jump ? 'jump' : !host || !user ? 'incomplete' : undefined;
+  return {
+    ssh: { host, port, user, auth: authType === 'PUBLIC_KEY' ? 'key' : 'password', ...(keyPath ? { keyPath } : {}), hasSecret: Boolean(secret), ...(unsupported ? { unsupported } : {}) },
+    ...(secret ? { secret } : {}),
+  };
+}
+
 /**
  * Lê um data-sources.json do DBeaver. `credentials` é o credentials-config.json
  * já decifrado (o adaptador decifra), quando deu para ler: { id: { "#connection": { user, password } } }.
  */
-export function readDbeaverSources(raw: unknown, project: string, credentials: unknown = {}): Array<DbeaverConnection & { password?: string }> {
+export function readDbeaverSources(raw: unknown, project: string, credentials: unknown = {}): DbeaverFound[] {
   if (!isRecord(raw) || !isRecord(raw['connections'])) return [];
   const secrets = isRecord(credentials) ? credentials : {};
-  const out: Array<DbeaverConnection & { password?: string }> = [];
+  const out: DbeaverFound[] = [];
   for (const [id, value] of Object.entries(raw['connections'])) {
     if (!isRecord(value)) continue;
     const config = isRecord(value['configuration']) ? value['configuration'] : {};
@@ -70,6 +97,7 @@ export function readDbeaverSources(raw: unknown, project: string, credentials: u
     const enabled = (key: string): boolean => isRecord(handlers[key]) && (handlers[key] as Json)['enabled'] === true;
     const name = text(value['name']) || host;
     const environment = environmentOf(text(config['type']), name);
+    const tunnel = sshOf(handlers['ssh_tunnel'], isRecord(secrets[id]) ? (secrets[id] as Json) : {});
     out.push({
       dbeaverId: id,
       name,
@@ -83,8 +111,9 @@ export function readDbeaverSources(raw: unknown, project: string, credentials: u
       project,
       ...(environment ? { environment } : {}),
       ssl: enabled('ssl') || /[?&;](useSSL|ssl|sslmode)=(true|require|verify)/i.test(text(config['url'])),
-      ...(enabled('ssh_tunnel') ? { sshTunnel: true } : {}),
+      ...(tunnel ? { ssh: tunnel.ssh } : {}),
       ...(password ? { password } : {}),
+      ...(tunnel?.secret ? { sshSecret: tunnel.secret } : {}),
     });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
@@ -99,7 +128,8 @@ export function alreadyHere(found: DbeaverConnection, databases: readonly Databa
 
 /** O rascunho de uma conexão do DBeaver, pronto para guardar. Os agentes começam sem acesso: a pessoa liga um por um. */
 export function draftFromDbeaver(found: DbeaverConnection): DatabaseDraft | null {
-  if (!found.flavor) return null;
+  if (!found.flavor || found.ssh?.unsupported) return null;
+  const ssh = found.ssh;
   return {
     name: found.name,
     flavor: found.flavor,
@@ -114,5 +144,9 @@ export function draftFromDbeaver(found: DbeaverConnection): DatabaseDraft | null
     maxRows: MAX_ROWS_DEFAULT,
     timeoutSeconds: TIMEOUT_DEFAULT,
     from: 'dbeaver',
+    ...(ssh ? { ssh: { host: ssh.host, port: ssh.port, user: ssh.user, auth: ssh.auth, ...(ssh.keyPath ? { keyPath: ssh.keyPath } : {}) } } : {}),
   };
 }
+
+/** Se dá para trazer uma conexão do DBeaver: um tipo que o Maestro lê, e um túnel (quando há) que ele sabe abrir. */
+export const canBring = (found: DbeaverConnection): boolean => Boolean(found.flavor) && !found.ssh?.unsupported;

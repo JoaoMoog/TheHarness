@@ -116,7 +116,8 @@ export const SAMPLE_DBEAVER: DbeaverConnection[] = [
   { dbeaverId: 'mysql8-2', name: 'Cobrança HML', flavor: 'aurora-mysql', driver: 'mysql8', host: 'cobranca-hml.cluster-c1a2b3.sa-east-1.rds.amazonaws.com', port: 3306, database: 'cobranca', user: 'leitura', hasPassword: true, project: 'General', environment: 'hml', ssl: true },
   { dbeaverId: 'postgres-jdbc-1', name: 'Relatórios (dev)', flavor: 'postgres', driver: 'postgres-jdbc', host: 'relatorios-dev.interno.empresa.com.br', port: 5432, database: 'relatorios', user: 'dev', hasPassword: false, project: 'General', environment: 'dev', ssl: false },
   { dbeaverId: 'sqlserver-1', name: 'ERP legado', driver: 'microsoft', host: 'erp.interno.empresa.com.br', port: 1433, database: 'ERP', user: 'consulta', hasPassword: true, project: 'Legado', environment: 'prod', ssl: false },
-  { dbeaverId: 'mysql8-3', name: 'Cadastro (túnel)', flavor: 'mysql', driver: 'mysql8', host: '10.0.3.14', port: 3306, database: 'cadastro', user: 'leitura', hasPassword: true, project: 'General', environment: 'prod', ssl: false, sshTunnel: true },
+  { dbeaverId: 'mysql8-3', name: 'Cadastro (túnel)', flavor: 'mysql', driver: 'mysql8', host: '10.0.3.14', port: 3306, database: 'cadastro', user: 'leitura', hasPassword: true, project: 'General', environment: 'prod', ssl: false, ssh: { host: 'bastion.empresa.com.br', port: 22, user: 'ec2-user', auth: 'key', keyPath: 'C:\\Users\\voce\\.ssh\\id_ed25519', hasSecret: false } },
+  { dbeaverId: 'postgres-jdbc-2', name: 'Analytics (salto)', flavor: 'postgres', driver: 'postgres-jdbc', host: '10.0.9.20', port: 5432, database: 'analytics', user: 'leitura', hasPassword: true, project: 'General', environment: 'hml', ssl: false, ssh: { host: 'bastion2.empresa.com.br', port: 22, user: 'ops', auth: 'password', hasSecret: true, unsupported: 'jump' } },
 ];
 
 const TABLES: DatabaseTable[] = [
@@ -168,7 +169,10 @@ export function pretendDatabaseService(delay: number): DatabaseService {
     async test({ database }) {
       await wait(1);
       if (database.auth === 'password' && !database.passwordKept) throw new DatabaseError('no-password');
-      return { version: engineOf(database.flavor) === 'postgres' ? '16.4' : '8.0.mysql_aurora.3.05.2', tables: engineOf(database.flavor) === 'postgres' ? 118 : 42, canWrite: database.environment === 'dev' };
+      // O túnel de mentira: um servidor SSH com sempre a mesma chave.
+      const sshHostKey = database.ssh ? 'SHA256:Qk1hZXN0cm9EZU1lbnRpcmFTU0hTZXJ2aWRvcjEy' : undefined;
+      if (database.ssh?.hostKey && database.ssh.hostKey !== sshHostKey) throw new DatabaseError('ssh-host-key');
+      return { ...(sshHostKey ? { sshHostKey } : {}), version: engineOf(database.flavor) === 'postgres' ? '16.4' : '8.0.mysql_aurora.3.05.2', tables: engineOf(database.flavor) === 'postgres' ? 118 : 42, canWrite: database.environment === 'dev' };
     },
     async query({ database, sql }) {
       await wait(0.5);

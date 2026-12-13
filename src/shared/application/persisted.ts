@@ -102,7 +102,7 @@ import { readReviewLessons } from '../domain/review/lessons';
 import type { ReviewLesson } from '../domain/review/lessons';
 import { readBugOrigins } from '../domain/tasks/bug-origin';
 import { readAgentFlows } from '../domain/ai/flows';
-import { DATABASE_ENVIRONMENTS, DATABASE_FLAVORS, MAX_ROWS_DEFAULT, MAX_ROWS_LIMIT, QUERY_LOG_KEEP, TIMEOUT_DEFAULT, TIMEOUT_LIMIT, databasePasswordName, defaultPort } from '../domain/databases/model';
+import { DATABASE_ENVIRONMENTS, DATABASE_FLAVORS, MAX_ROWS_DEFAULT, MAX_ROWS_LIMIT, QUERY_LOG_KEEP, TIMEOUT_DEFAULT, TIMEOUT_LIMIT, DEFAULT_SSH_PORT, databasePasswordName, databaseSshSecretName, defaultPort } from '../domain/databases/model';
 import type { DatabaseConnection, DatabaseQueryLog } from '../domain/databases/model';
 import type { ProofState } from '../domain/proof/model';
 import { readProof } from '../domain/proof/proof-state';
@@ -1567,7 +1567,7 @@ export function toSnapshot(
     ...present('weekPlan', state.weekPlan),
     ...present('firstDay', state.firstDay),
     // Se a senha de cada banco está no cofre: só o nome é sabido, nunca o valor.
-    ...present('databases', state.databases?.map((each) => ({ ...each, passwordKept: secrets.has(databasePasswordName(each.id)) }))),
+    ...present('databases', state.databases?.map((each) => ({ ...each, passwordKept: secrets.has(databasePasswordName(each.id)), ...(each.ssh ? { ssh: { ...each.ssh, secretKept: secrets.has(databaseSshSecretName(each.id)) } } : {}) }))),
     ...present('databaseLog', state.databaseLog),
     ...present('prEnvironments', state.prEnvironments),
   };
@@ -1670,9 +1670,25 @@ function databaseKept(value: unknown): DatabaseConnection[] {
       maxRows: Math.min(MAX_ROWS_LIMIT, Math.max(1, number(value['maxRows']) ?? MAX_ROWS_DEFAULT)),
       timeoutSeconds: Math.min(TIMEOUT_LIMIT, Math.max(1, number(value['timeoutSeconds']) ?? TIMEOUT_DEFAULT)),
       from: value['from'] === 'dbeaver' ? 'dbeaver' : undefined,
+      ssh: sshKept(value['ssh']),
       checked,
     }),
   ];
+}
+
+/** O túnel SSH de um banco como foi gravado; um sem servidor ou usuário fica de fora. */
+function sshKept(value: unknown): DatabaseConnection['ssh'] {
+  if (!isRecord(value) || typeof value['host'] !== 'string' || !value['host'].trim() || typeof value['user'] !== 'string') return undefined;
+  const port = number(value['port']);
+  return compact<NonNullable<DatabaseConnection['ssh']>>({
+    host: value['host'].trim(),
+    port: port && port > 0 && port < 65536 ? port : DEFAULT_SSH_PORT,
+    user: value['user'],
+    auth: value['auth'] === 'key' ? 'key' : 'password',
+    keyPath: optionalText(value['keyPath']),
+    secretKept: false,
+    hostKey: typeof value['hostKey'] === 'string' && /^SHA256:[A-Za-z0-9+/=]{20,}$/.test(value['hostKey']) ? value['hostKey'] : undefined,
+  });
 }
 
 function databaseLogEntry(value: unknown): DatabaseQueryLog[] {

@@ -2,8 +2,8 @@ import { createDecipheriv } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { DbeaverConnection } from '@shared/domain/databases/model';
 import { readDbeaverSources } from '@shared/domain/databases/dbeaver';
+import type { DbeaverFound } from '@shared/domain/databases/dbeaver';
 
 /**
  * Lê as conexões do DBeaver deste computador, para a pessoa não digitar tudo
@@ -38,7 +38,7 @@ export function decryptDbeaverCredentials(data: Buffer): unknown {
   return start === -1 ? {} : JSON.parse(text.slice(start));
 }
 
-export type FoundWithPassword = DbeaverConnection & { password?: string };
+export type FoundWithPassword = DbeaverFound;
 
 /** Tudo o que dá para ler de uma pasta de projeto do DBeaver (workspace6/<Projeto>). */
 async function readProject(folder: string, project: string): Promise<FoundWithPassword[]> {

@@ -25,9 +25,39 @@ test.describe('Bancos de dados', () => {
     await page.getByRole('button', { name: 'Trazer do DBeaver' }).click();
     const dialog = page.getByRole('dialog', { name: 'Trazer do DBeaver' });
     await expect(dialog.getByText('já trazida', { exact: false })).toBeVisible();
-    await expect(dialog.getByText('túnel SSH', { exact: false })).toBeVisible();
+    // O túnel SSH do DBeaver vem junto; o com servidor de salto ainda não.
+    await expect(dialog.getByText('pelo túnel SSH bastion.empresa.com.br', { exact: false })).toBeVisible();
+    await expect(dialog.getByText('túnel SSH com servidor de salto: ainda não suportado', { exact: false })).toBeVisible();
+    await expect(dialog.getByRole('checkbox', { name: /Analytics \(salto\)/ })).toBeDisabled();
+    await expect(dialog.getByRole('checkbox', { name: /Cadastro \(túnel\)/ })).toBeChecked();
     await dialog.getByRole('button', { name: /^Trazer \d conex/ }).click();
-    await expect(page.getByRole('region', { name: 'Bancos de dados' }).getByRole('heading', { name: 'Cobrança HML' })).toBeVisible();
+    const section = page.getByRole('region', { name: 'Bancos de dados' });
+    await expect(section.getByRole('heading', { name: 'Cobrança HML' })).toBeVisible();
+    const tunnel = section.getByTestId(/^database-cadastro/);
+    await expect(tunnel.getByText('pelo túnel SSH bastion.empresa.com.br')).toBeVisible();
+  });
+
+  test('um banco atrás de um bastion: o túnel SSH no formulário e a impressão digital guardada no teste', async ({ page }) => {
+    await page.goto('/#conexoes');
+    await page.getByRole('button', { name: 'Adicionar banco' }).first().click();
+    const form = page.getByRole('dialog', { name: 'Adicionar banco de dados' });
+    await form.getByLabel('Nome').fill('Cadastro atrás do bastion');
+    await form.getByLabel('Servidor', { exact: true }).fill('10.0.3.14');
+    await form.getByLabel('Usuário', { exact: true }).fill('leitura');
+    await form.getByLabel('Senha', { exact: true }).fill('s3nha');
+    const tunnel = form.locator('[data-ssh-tunnel]');
+    await tunnel.getByRole('switch').click();
+    await form.getByRole('button', { name: 'Guardar e testar' }).click();
+    await expect(tunnel.getByText('Digite o servidor SSH.')).toBeVisible();
+    await tunnel.getByLabel('Servidor SSH').fill('bastion.empresa.com.br');
+    await tunnel.getByLabel('Usuário do SSH').fill('ec2-user');
+    await tunnel.getByLabel('Senha do SSH').fill('ssh');
+    await form.getByRole('button', { name: 'Guardar e testar' }).click();
+    const card = page.getByRole('region', { name: 'Bancos de dados' }).getByTestId('database-cadastro-atras-do-bastion');
+    await expect(card.getByText('pelo túnel SSH bastion.empresa.com.br')).toBeVisible();
+    await expect(card.getByText(/Testado/)).toBeVisible({ timeout: 10_000 });
+    await card.getByRole('button', { name: /Editar/ }).click();
+    await expect(page.getByRole('dialog').getByText(/Servidor SSH conferido: SHA256:/)).toBeVisible();
   });
 
   test('na tarefa, "Analisar com o banco" responde com as consultas usadas', async ({ page }) => {

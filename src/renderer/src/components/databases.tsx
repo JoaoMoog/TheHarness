@@ -8,13 +8,15 @@ import {
   MAX_ROWS_DEFAULT,
   TIMEOUT_DEFAULT,
   agentsCanRead,
+  DEFAULT_SSH_PORT,
   databasePasswordName,
+  databaseSshSecretName,
   defaultPort,
   engineOf,
   isAurora,
 } from '@shared/domain/databases/model';
 import { draftProblems } from '@shared/domain/databases/rules';
-import { alreadyHere } from '@shared/domain/databases/dbeaver';
+import { alreadyHere, canBring } from '@shared/domain/databases/dbeaver';
 import { activeAi } from '@shared/domain/ai/ai-provider';
 import { pageOf } from '@shared/kernel/page';
 import { timeAgo } from '@shared/presentation/format/dates';
@@ -51,6 +53,8 @@ const addressOf = (database: Pick<DatabaseConnection, 'host' | 'port' | 'databas
 function missingFor(database: DatabaseConnection): string | null {
   if (database.auth === 'password' && !database.passwordKept) return d.needsPassword;
   if (database.environment === 'prod' && database.agents && !database.productionOkAt) return d.needsProductionOk;
+  if (database.ssh && database.ssh.auth === 'password' && !database.ssh.secretKept) return d.needsSshSecret;
+  if (database.ssh && !database.ssh.hostKey) return d.needsSshCheck;
   return null;
 }
 
@@ -70,6 +74,7 @@ const draftOf = (database: DatabaseConnection): DatabaseDraft => ({
   maxRows: database.maxRows,
   timeoutSeconds: database.timeoutSeconds,
   ...(database.from ? { from: database.from } : {}),
+  ...(database.ssh ? { ssh: { host: database.ssh.host, port: database.ssh.port, user: database.ssh.user, auth: database.ssh.auth, ...(database.ssh.keyPath ? { keyPath: database.ssh.keyPath } : {}) } } : {}),
 });
 
 const EMPTY_DRAFT: DatabaseDraft = {
@@ -91,10 +96,11 @@ const EMPTY_DRAFT: DatabaseDraft = {
 
 function DatabaseForm({ database, agentsOn = false, onClose }: { database?: DatabaseConnection; agentsOn?: boolean; onClose: () => void }): ReactNode {
   const { api, notify } = useApp();
-  const ids = { name: useId(), flavor: useId(), host: useId(), port: useId(), db: useId(), user: useId(), auth: useId(), pass: useId(), ssl: useId(), env: useId(), agents: useId(), rows: useId(), time: useId(), prod: useId() };
+  const ids = { name: useId(), flavor: useId(), host: useId(), port: useId(), db: useId(), user: useId(), auth: useId(), pass: useId(), ssl: useId(), env: useId(), agents: useId(), rows: useId(), time: useId(), prod: useId(), ssh: useId(), sshHost: useId(), sshPort: useId(), sshUser: useId(), sshAuth: useId(), sshKey: useId(), sshSecret: useId() };
   const formId = useId();
   const [draft, setDraft] = useState<DatabaseDraft>(() => (database ? { ...draftOf(database), ...(agentsOn ? { agents: true } : {}) } : EMPTY_DRAFT));
   const [password, setPassword] = useState('');
+  const [sshSecret, setSshSecret] = useState('');
   const [productionOk, setProductionOk] = useState(Boolean(database?.productionOkAt));
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
@@ -112,6 +118,7 @@ function DatabaseForm({ database, agentsOn = false, onClose }: { database?: Data
       const id = await api.saveDatabase({ ...draft, productionOk });
       // A senha vai cifrada direto para o cofre do app de computador; nunca volta para a tela.
       if (password && api.setSecret) await api.setSecret(databasePasswordName(id), password);
+      if (sshSecret && draft.ssh && api.setSecret) await api.setSecret(databaseSshSecretName(id), sshSecret);
       notify(f.saved(draft.name.trim()));
       if (thenTest) void api.testDatabase(id).catch(() => undefined);
       onClose();
@@ -124,6 +131,10 @@ function DatabaseForm({ database, agentsOn = false, onClose }: { database?: Data
 
   const shown = (problem: (typeof problems)[number]): string | undefined => (tried && problems.includes(problem) ? f.problems[problem] : undefined);
   const iam = draft.auth === 'aws-iam';
+  const ssh = draft.ssh;
+  const changeSsh = (patch: Partial<NonNullable<DatabaseDraft['ssh']>>): void => setDraft((current) => (current.ssh ? { ...current, ssh: { ...current.ssh, ...patch } } : current));
+  const sshKept = Boolean(database?.ssh?.secretKept);
+  const tunnel = f.ssh;
 
   return (
     <Modal
@@ -233,6 +244,60 @@ function DatabaseForm({ database, agentsOn = false, onClose }: { database?: Data
           </Select>
         </Field>
 
+        <fieldset className="flex flex-col gap-3 rounded-md border border-border p-4" data-ssh-tunnel>
+          <legend className="px-1 text-sm font-semibold">{tunnel.title}</legend>
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <p id={ids.ssh} className="text-sm font-medium">
+                {tunnel.on}
+              </p>
+              <p className="text-caption text-muted-foreground">{tunnel.lead}</p>
+            </div>
+            <Switch
+              checked={Boolean(ssh)}
+              labelledBy={ids.ssh}
+              onChange={(on) => change({ ssh: on ? { host: database?.ssh?.host ?? '', port: database?.ssh?.port ?? DEFAULT_SSH_PORT, user: database?.ssh?.user ?? '', auth: database?.ssh?.auth ?? 'password', ...(database?.ssh?.keyPath ? { keyPath: database.ssh.keyPath } : {}) } : undefined })}
+            />
+          </div>
+          {ssh ? (
+            <>
+              <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_7rem]">
+                <Field label={tunnel.host} htmlFor={ids.sshHost} hint={shown('ssh-host')}>
+                  <TextInput id={ids.sshHost} value={ssh.host} placeholder={tunnel.hostPlaceholder} autoComplete="off" spellCheck={false} onChange={(event) => changeSsh({ host: event.target.value })} aria-invalid={Boolean(shown('ssh-host'))} />
+                </Field>
+                <Field label={tunnel.port} htmlFor={ids.sshPort} hint={shown('ssh-port')}>
+                  <TextInput id={ids.sshPort} inputMode="numeric" value={String(ssh.port || '')} onChange={(event) => changeSsh({ port: Number(event.target.value.replace(/\D/g, '')) || 0 })} />
+                </Field>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label={tunnel.user} htmlFor={ids.sshUser} hint={shown('ssh-user')}>
+                  <TextInput id={ids.sshUser} value={ssh.user} autoComplete="off" spellCheck={false} onChange={(event) => changeSsh({ user: event.target.value })} aria-invalid={Boolean(shown('ssh-user'))} />
+                </Field>
+                <Field label={tunnel.auth} htmlFor={ids.sshAuth}>
+                  <Select id={ids.sshAuth} value={ssh.auth} onChange={(event) => changeSsh({ auth: event.target.value === 'key' ? 'key' : 'password' })}>
+                    <option value="password">{tunnel.password}</option>
+                    <option value="key">{tunnel.key}</option>
+                  </Select>
+                </Field>
+              </div>
+              {ssh.auth === 'key' ? (
+                <Field label={tunnel.keyPath} htmlFor={ids.sshKey} hint={shown('ssh-key') ?? tunnel.keyPathHint}>
+                  <TextInput id={ids.sshKey} value={ssh.keyPath ?? ''} placeholder={tunnel.keyPathPlaceholder} autoComplete="off" spellCheck={false} onChange={(event) => changeSsh({ keyPath: event.target.value })} aria-invalid={Boolean(shown('ssh-key'))} />
+                </Field>
+              ) : null}
+              {api.setSecret ? (
+                <Field label={ssh.auth === 'key' ? tunnel.passphrase : tunnel.secret} htmlFor={ids.sshSecret} hint={sshKept ? tunnel.secretKept : tunnel.secretNew} optional={ssh.auth === 'key'}>
+                  <TextInput id={ids.sshSecret} type="password" value={sshSecret} placeholder={sshKept ? '••••••••' : ''} autoComplete="new-password" spellCheck={false} onChange={(event) => setSshSecret(event.target.value)} />
+                </Field>
+              ) : null}
+              <p className="flex gap-2 text-caption text-muted-foreground [overflow-wrap:anywhere]">
+                <ShieldCheck aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                {database?.ssh?.hostKey && database.ssh.host === ssh.host.trim() && database.ssh.port === ssh.port ? tunnel.hostKey(database.ssh.hostKey) : tunnel.hostKeyNone}
+              </p>
+            </>
+          ) : null}
+        </fieldset>
+
         <fieldset className="flex flex-col gap-3 rounded-md border border-border p-4">
           <legend className="px-1 text-sm font-semibold">{f.limits}</legend>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -296,7 +361,7 @@ function DbeaverDialog({ onClose }: { onClose: () => void }): ReactNode {
         if (!alive) return;
         setScan(result);
         // Já marcadas: as que dá para trazer e ainda não estão aqui.
-        setPicked(new Set(result.found.filter((found) => found.flavor && !found.sshTunnel && !alreadyHere(found, snapshot.databases ?? [])).map(keyOf)));
+        setPicked(new Set(result.found.filter((found) => canBring(found) && !alreadyHere(found, snapshot.databases ?? [])).map(keyOf)));
       })
       .catch((error: unknown) => alive && setFailed(error instanceof Error ? error.message : String(error)));
     return () => {
@@ -361,7 +426,7 @@ function DbeaverDialog({ onClose }: { onClose: () => void }): ReactNode {
                 .map((found) => {
                   const key = keyOf(found);
                   const here = alreadyHere(found, snapshot.databases ?? []);
-                  const blocked = !found.flavor ? w.unsupported(found.driver) : found.sshTunnel ? w.tunnel : here ? w.already : null;
+                  const blocked = !found.flavor ? w.unsupported(found.driver) : found.ssh?.unsupported ? w.tunnelUnsupported[found.ssh.unsupported] : here ? w.already : null;
                   const inputId = `dbeaver-${key.replace(/[^a-z0-9-]/gi, '-')}`;
                   return (
                     <li key={key} className={cx('flex items-start gap-3 px-3.5 py-3', blocked && 'bg-muted/40')}>
@@ -389,6 +454,7 @@ function DbeaverDialog({ onClose }: { onClose: () => void }): ReactNode {
                         <span className="text-caption text-muted-foreground">
                           {found.user ? `${found.user} · ` : ''}
                           {blocked ?? (found.hasPassword ? w.withPassword : w.withoutPassword)}
+                          {found.ssh && !found.ssh.unsupported ? ` · ${w.tunnel(found.ssh.host)}` : ''}
                         </span>
                       </label>
                     </li>
@@ -666,6 +732,7 @@ function DatabaseCard({ database, open }: { database: DatabaseConnection; open: 
             <span>{d.flavor[database.flavor]}</span>
             {database.from === 'dbeaver' ? <span>· DBeaver</span> : null}
             {database.auth === 'aws-iam' ? <span>· {d.auth['aws-iam']}</span> : null}
+            {database.ssh ? <span className="[overflow-wrap:anywhere]">· {d.viaTunnel(database.ssh.host)}</span> : null}
           </p>
         </div>
         <EnvironmentPill environment={database.environment} />

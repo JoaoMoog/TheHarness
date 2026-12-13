@@ -4,6 +4,8 @@ import pg from 'pg';
 import type { DatabaseColumn, DatabaseConnection, DatabaseTable, DatabaseProblemKind, QueryResult } from '@shared/domain/databases/model';
 import { DatabaseError, engineOf } from '@shared/domain/databases/model';
 import { isRowQuery } from '@shared/domain/databases/sql-guard';
+import { asSocket, openTunnel } from './ssh-tunnel';
+import type { Tunnel, TunnelLogin } from './ssh-tunnel';
 
 /**
  * Os drivers de verdade (mysql2 e pg), sempre só lendo. Cada pedido abre uma
@@ -26,6 +28,8 @@ export type Password = () => Promise<string | undefined>;
 export interface DriverOptions {
   /** Quanto espera para conectar. */
   connectMs?: number;
+  /** Com túnel SSH: a senha (ou a frase da chave) e a chave privada, lidas na hora. */
+  tunnel?: () => Promise<TunnelLogin>;
 }
 
 const CONNECT_MS = 10_000;
@@ -72,9 +76,11 @@ const sslOf = (database: DatabaseConnection): false | { rejectUnauthorized: bool
 
 /* ------------------------------------------------------------------ MySQL */
 
-function mysqlOptions(database: DatabaseConnection, password: string | undefined, options: DriverOptions): ConnectionOptions {
+function mysqlOptions(database: DatabaseConnection, password: string | undefined, options: DriverOptions, tunnel?: Tunnel): ConnectionOptions {
   const ssl = sslOf(database);
   return {
+    // Pelo túnel: o driver fala pelo canal do SSH (e o certificado continua conferido pelo nome do banco).
+    ...(tunnel ? { stream: tunnel.stream } : {}),
     host: database.host,
     port: database.port,
     user: database.user,
@@ -101,8 +107,8 @@ function mysqlRun(connection: MysqlConnection, sql: string, values: unknown[] = 
   });
 }
 
-async function mysqlOpen(database: DatabaseConnection, password: string | undefined, options: DriverOptions, timeoutMs: number): Promise<MysqlConnection> {
-  const connection = mysql.createConnection(mysqlOptions(database, password, options));
+async function mysqlOpen(database: DatabaseConnection, password: string | undefined, options: DriverOptions, timeoutMs: number, tunnel?: Tunnel): Promise<MysqlConnection> {
+  const connection = mysql.createConnection(mysqlOptions(database, password, options, tunnel));
   await new Promise<void>((resolve, reject) => connection.connect((error) => (error ? reject(error) : resolve())));
   connection.on('error', () => undefined);
   // Textos com contrabarra como o padrão do MySQL (a conferência do SQL conta com isso).
@@ -164,8 +170,10 @@ function mysqlStream(connection: MysqlConnection, sql: string, maxRows: number):
 
 /* ------------------------------------------------------------- PostgreSQL */
 
-async function pgOpen(database: DatabaseConnection, password: string | undefined, options: DriverOptions, timeoutMs: number): Promise<pg.Client> {
+async function pgOpen(database: DatabaseConnection, password: string | undefined, options: DriverOptions, timeoutMs: number, tunnel?: Tunnel): Promise<pg.Client> {
   const client = new pg.Client({
+    // Pelo túnel: o canal do SSH no lugar do soquete; o nome do banco continua sendo o do certificado.
+    ...(tunnel ? { stream: () => asSocket(tunnel.stream) } : {}),
     host: database.host,
     port: database.port,
     user: database.user,
@@ -215,16 +223,18 @@ async function withConnection<T>(
   password: Password,
   options: DriverOptions,
   signal: AbortSignal | undefined,
-  work: (run: { mysql?: MysqlConnection; pg?: pg.Client }) => Promise<T>,
+  work: (run: { mysql?: MysqlConnection; pg?: pg.Client; sshHostKey?: string }) => Promise<T>,
 ): Promise<T> {
   const secret = await password();
   if (database.auth === 'password' && secret === undefined) throw new DatabaseError('no-password');
   const timeoutMs = database.timeoutSeconds * 1000;
-  let opened: { mysql?: MysqlConnection; pg?: pg.Client } = {};
+  let opened: { mysql?: MysqlConnection; pg?: pg.Client; sshHostKey?: string } = {};
+  let tunnel: Tunnel | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const kill = (): void => {
     opened.mysql?.destroy();
     void opened.pg?.end().catch(() => undefined);
+    tunnel?.close();
   };
   const stop = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
@@ -243,7 +253,12 @@ async function withConnection<T>(
   stop.catch(() => undefined);
   try {
     const job = (async () => {
-      opened = engineOf(database.flavor) === 'postgres' ? { pg: await pgOpen(database, secret, options, timeoutMs) } : { mysql: await mysqlOpen(database, secret, options, timeoutMs) };
+      if (database.ssh) {
+        if (!options.tunnel) throw new DatabaseError('ssh', 'O túnel SSH não está disponível aqui.');
+        tunnel = await openTunnel(database, await options.tunnel(), options.connectMs ?? CONNECT_MS, signal);
+      }
+      const sshHostKey = tunnel ? { sshHostKey: tunnel.hostKey } : {};
+      opened = engineOf(database.flavor) === 'postgres' ? { pg: await pgOpen(database, secret, options, timeoutMs, tunnel), ...sshHostKey } : { mysql: await mysqlOpen(database, secret, options, timeoutMs, tunnel), ...sshHostKey };
       return work(opened);
     })();
     return await Promise.race([job, stop]);
@@ -253,6 +268,11 @@ async function withConnection<T>(
     clearTimeout(timer);
     if (opened.mysql) mysqlClose(opened.mysql);
     if (opened.pg) pgClose(opened.pg);
+    // O túnel fecha depois do banco, para o ROLLBACK ainda passar por ele.
+    if (tunnel) {
+      const open = tunnel;
+      setTimeout(() => open.close(), 1_500).unref?.();
+    }
   }
 }
 
@@ -276,28 +296,30 @@ const MYSQL_SYSTEM = "('mysql','information_schema','performance_schema','sys')"
 const PG_SYSTEM = "n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_toast%' AND n.nspname NOT LIKE 'pg_temp%'";
 
 /** Entra e diz a versão, quantas tabelas o usuário vê e se ele poderia escrever. */
-export function testConnection(database: DatabaseConnection, password: Password, options: DriverOptions = {}): Promise<{ version: string; tables: number; canWrite: boolean }> {
-  return withConnection(database, password, options, undefined, async (open) => {
-    if (open.pg) {
-      const version = await open.pg.query<{ v: string }>('SHOW server_version');
-      const tables = await open.pg.query<{ n: string }>(`SELECT count(*) AS n FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind IN ('r','p','v','m') AND ${PG_SYSTEM}`);
-      const write = await open.pg.query<{ w: boolean }>(
-        `SELECT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) OR coalesce(bool_or(has_table_privilege(c.oid, 'INSERT,UPDATE,DELETE')), false) AS w
-           FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind IN ('r','p') AND ${PG_SYSTEM}`,
-      );
-      return { version: String(version.rows[0]?.v ?? ''), tables: Number(tables.rows[0]?.n ?? 0), canWrite: Boolean(write.rows[0]?.w) };
-    }
-    const connection = open.mysql!;
-    const version = await mysqlRun(connection, 'SELECT VERSION()');
-    const tables = await mysqlRun(connection, `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema NOT IN ${MYSQL_SYSTEM}`);
-    const grants = await mysqlRun(connection, 'SHOW GRANTS').catch(() => ({ rows: [] as unknown[][] }));
-    const said = grants.rows.map((row) => String(row[0] ?? '')).join('\n');
-    return {
-      version: String(version.rows[0]?.[0] ?? ''),
-      tables: Number(tables.rows[0]?.[0] ?? 0),
-      canWrite: /\b(ALL PRIVILEGES|INSERT|UPDATE|DELETE|DROP|ALTER|CREATE)\b/i.test(said),
-    };
-  });
+export function testConnection(database: DatabaseConnection, password: Password, options: DriverOptions = {}): Promise<{ version: string; tables: number; canWrite: boolean; sshHostKey?: string }> {
+  return withConnection(database, password, options, undefined, async (open) => ({ ...(open.sshHostKey ? { sshHostKey: open.sshHostKey } : {}), ...(await testWork(open)) }));
+}
+
+async function testWork(open: { mysql?: MysqlConnection; pg?: pg.Client }): Promise<{ version: string; tables: number; canWrite: boolean }> {
+  if (open.pg) {
+    const version = await open.pg.query<{ v: string }>('SHOW server_version');
+    const tables = await open.pg.query<{ n: string }>(`SELECT count(*) AS n FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind IN ('r','p','v','m') AND ${PG_SYSTEM}`);
+    const write = await open.pg.query<{ w: boolean }>(
+      `SELECT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) OR coalesce(bool_or(has_table_privilege(c.oid, 'INSERT,UPDATE,DELETE')), false) AS w
+         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind IN ('r','p') AND ${PG_SYSTEM}`,
+    );
+    return { version: String(version.rows[0]?.v ?? ''), tables: Number(tables.rows[0]?.n ?? 0), canWrite: Boolean(write.rows[0]?.w) };
+  }
+  const connection = open.mysql!;
+  const version = await mysqlRun(connection, 'SELECT VERSION()');
+  const tables = await mysqlRun(connection, `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema NOT IN ${MYSQL_SYSTEM}`);
+  const grants = await mysqlRun(connection, 'SHOW GRANTS').catch(() => ({ rows: [] as unknown[][] }));
+  const said = grants.rows.map((row) => String(row[0] ?? '')).join('\n');
+  return {
+    version: String(version.rows[0]?.[0] ?? ''),
+    tables: Number(tables.rows[0]?.[0] ?? 0),
+    canWrite: /\b(ALL PRIVILEGES|INSERT|UPDATE|DELETE|DROP|ALTER|CREATE)\b/i.test(said),
+  };
 }
 
 /** As tabelas (e visões) que o usuário vê, até 300; `filter` procura no nome. */

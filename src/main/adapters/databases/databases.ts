@@ -1,6 +1,7 @@
 import type { DatabaseService } from '@shared/application/ports';
 import type { DatabaseConnection } from '@shared/domain/databases/model';
-import { DatabaseError, databasePasswordName, engineOf } from '@shared/domain/databases/model';
+import { readFile } from 'node:fs/promises';
+import { DatabaseError, databasePasswordName, databaseSshSecretName, engineOf } from '@shared/domain/databases/model';
 import { checkReadOnlySql } from '@shared/domain/databases/sql-guard';
 import { t } from '@shared/presentation/textos';
 import type { AwsCredentials } from '../aws/cloudwatch';
@@ -43,6 +44,22 @@ export function createDatabaseService(options: DatabaseServiceOptions): Database
     }
   };
 
+  /** O login do túnel SSH: a senha (ou a frase da chave) do cofre e a chave privada, lida do arquivo só agora. */
+  const driverFor = (database: DatabaseConnection): DriverOptions => ({
+    ...options.driver,
+    ...(database.ssh
+      ? {
+          tunnel: async () => {
+            const ssh = database.ssh!;
+            const secret = options.secret(databaseSshSecretName(database.id));
+            if (ssh.auth !== 'key') return secret ? { secret } : {};
+            const privateKey = ssh.keyPath ? await readFile(ssh.keyPath).catch(() => undefined) : undefined;
+            return { ...(secret ? { secret } : {}), ...(privateKey ? { privateKey } : {}) };
+          },
+        }
+      : {}),
+  });
+
   /** A última leitura do DBeaver, com as senhas, só neste processo, para "Trazer" não ler tudo de novo. */
   let lastScan: FoundWithPassword[] = [];
 
@@ -50,8 +67,8 @@ export function createDatabaseService(options: DatabaseServiceOptions): Database
     async test({ database }) {
       const started = Date.now();
       try {
-        const result = await testConnection(database, passwordFor(database), options.driver);
-        options.note?.('database tested', { engine: engineOf(database.flavor), ms: Date.now() - started, canWrite: result.canWrite });
+        const result = await testConnection(database, passwordFor(database), driverFor(database));
+        options.note?.('database tested', { engine: engineOf(database.flavor), ms: Date.now() - started, canWrite: result.canWrite, ssh: Boolean(database.ssh) });
         return result;
       } catch (error) {
         options.note?.('database test failed', { engine: engineOf(database.flavor), kind: (error as DatabaseError).kind });
@@ -62,18 +79,18 @@ export function createDatabaseService(options: DatabaseServiceOptions): Database
     async query({ database, sql, signal }) {
       const checked = checkReadOnlySql(sql, engineOf(database.flavor));
       if (!checked.ok) throw new DatabaseError('refused', t.databases.refusedBy(t.databases.refused[checked.refusal], checked.word));
-      return runQuery(database, checked.sql, passwordFor(database), options.driver, signal);
+      return runQuery(database, checked.sql, passwordFor(database), driverFor(database), signal);
     },
 
-    tables: ({ database, filter, signal }) => listTables(database, passwordFor(database), filter ?? '', options.driver, signal),
-    columns: ({ database, table, signal }) => listColumns(database, passwordFor(database), table, options.driver, signal),
+    tables: ({ database, filter, signal }) => listTables(database, passwordFor(database), filter ?? '', driverFor(database), signal),
+    columns: ({ database, table, signal }) => listColumns(database, passwordFor(database), table, driverFor(database), signal),
 
     async readDbeaver() {
       const scan = await scanDbeaver(options.dbeaverWorkspaces);
       lastScan = scan.found;
       options.note?.('dbeaver read', { found: scan.found.length });
       // Sem as senhas: elas não saem deste processo.
-      return { looked: scan.looked, found: scan.found.map(({ password: _password, ...rest }) => rest) };
+      return { looked: scan.looked, found: scan.found.map(({ password: _password, sshSecret: _sshSecret, ...rest }) => rest) };
     },
 
     async adoptDbeaverPassword({ dbeaverId, project, databaseId }) {
@@ -82,13 +99,17 @@ export function createDatabaseService(options: DatabaseServiceOptions): Database
         lastScan = (await scanDbeaver(options.dbeaverWorkspaces)).found;
         found = lastScan.find((each) => each.dbeaverId === dbeaverId && each.project === project);
       }
-      if (!found?.password) return false;
+      if (!found) return false;
+      // A senha do túnel (ou a frase da chave) vai junto, com o nome do banco novo.
+      if (found.sshSecret) await options.keepSecret(databaseSshSecretName(databaseId), found.sshSecret);
+      if (!found.password) return false;
       await options.keepSecret(databasePasswordName(databaseId), found.password);
       return true;
     },
 
     async forgetPassword(databaseId) {
       await options.keepSecret(databasePasswordName(databaseId), null);
+      await options.keepSecret(databaseSshSecretName(databaseId), null);
     },
   };
 }

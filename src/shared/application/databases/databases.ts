@@ -1,8 +1,8 @@
 import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { DatabaseConnection, DatabaseQueryLog, PrevalidationProblem, Task } from '../../domain/model';
 import type { DataAnalysis } from '../../domain/databases/analysis';
-import { DatabaseError, agentsCanRead, isDatabasePasswordName, DATABASE_SECRET_PREFIX } from '../../domain/databases/model';
-import { alreadyHere, draftFromDbeaver } from '../../domain/databases/dbeaver';
+import { DatabaseError, agentsCanRead, isDatabasePasswordName, isDatabaseSshSecretName, DATABASE_SECRET_PREFIX, DATABASE_SSH_SECRET_PREFIX } from '../../domain/databases/model';
+import { alreadyHere, canBring, draftFromDbeaver } from '../../domain/databases/dbeaver';
 import { applyDraft, draftProblems, logQuery } from '../../domain/databases/rules';
 import { aiTarget, modelFor } from '../../domain/ai/ai-provider';
 import { guideText } from '../../domain/ai/agent-guides';
@@ -132,6 +132,10 @@ export function databaseActions(host: DatabasesHost): DatabaseActions {
     try {
       const result = await need().test({ database });
       keep({ at, ok: true, version: result.version, tables: result.tables, canWrite: result.canWrite });
+      // O primeiro teste que deu certo guarda a impressão digital do servidor SSH: dali em diante, outro servidor é recusado.
+      if (result.sshHostKey && database.ssh && !database.ssh.hostKey) {
+        setDatabases((read().databases ?? []).map((each) => (each.id === id && each.ssh ? { ...each, ssh: { ...each.ssh, hostKey: result.sshHostKey } } : each)));
+      }
     } catch (error) {
       if (error instanceof NotAvailableError) throw error;
       const problem = error instanceof DatabaseError && error.kind !== 'refused' ? { kind: error.kind, ...(error.detail ? { detail: error.detail.slice(0, 300) } : {}) } : { kind: 'unexpected' as const, detail: databaseMessage(error).slice(0, 300) };
@@ -152,14 +156,14 @@ export function databaseActions(host: DatabasesHost): DatabaseActions {
     let withPassword = 0;
     for (const choice of picked) {
       const found = scan.found.find((each) => each.dbeaverId === choice.dbeaverId && each.project === choice.project);
-      if (!found || found.sshTunnel || alreadyHere(found, read().databases ?? [])) continue;
+      if (!found || !canBring(found) || alreadyHere(found, read().databases ?? [])) continue;
       const draft = draftFromDbeaver(found);
       if (!draft || draftProblems(draft).length > 0) continue;
       const saved = applyDraft(read().databases ?? [], draft, host.context().now);
       setDatabases(saved.databases);
       added += 1;
       // A senha vai do DBeaver direto ao cofre, no processo do computador; o cofre avisa o motor que ela está lá.
-      if (found.hasPassword && (await service.adoptDbeaverPassword({ dbeaverId: found.dbeaverId, project: found.project, databaseId: saved.id }).catch(() => false))) withPassword += 1;
+      if ((found.hasPassword || found.ssh?.hasSecret) && (await service.adoptDbeaverPassword({ dbeaverId: found.dbeaverId, project: found.project, databaseId: saved.id }).catch(() => false))) withPassword += 1;
     }
     return { added, withPassword };
   }
@@ -369,6 +373,10 @@ export function databaseActions(host: DatabasesHost): DatabaseActions {
 /** Quando o cofre guarda ou esquece a senha de um banco, o banco fica sabendo (o valor nunca chega aqui). */
 export function withDatabasePassword(snapshot: Snapshot, name: string, kept: boolean): Snapshot {
   if (!isDatabasePasswordName(name) || !snapshot.databases) return snapshot;
+  if (isDatabaseSshSecretName(name)) {
+    const id = name.slice(DATABASE_SSH_SECRET_PREFIX.length);
+    return { ...snapshot, databases: snapshot.databases.map((each) => (each.id === id && each.ssh ? { ...each, ssh: { ...each.ssh, secretKept: kept } } : each)) };
+  }
   const id = name.slice(DATABASE_SECRET_PREFIX.length);
   return { ...snapshot, databases: snapshot.databases.map((each) => (each.id === id ? { ...each, passwordKept: kept } : each)) };
 }
