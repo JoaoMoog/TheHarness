@@ -11,7 +11,7 @@ import type { PrevalidationWait } from '../domain/model';
 /** O que as telas podem pedir ao app para fazer com os dados da pessoa: o contrato, menos a leitura. */
 /** Os segredos não passam por aqui: eles têm um canal só de ida, só deles. */
 /** Nem o que só o protótipo finge fazer. */
-export type DataMethod = Exclude<keyof MaestroApi, 'getSnapshot' | 'subscribe' | 'setSecret' | 'saveDiagnostics' | 'openBrainFolder' | 'pretendLocalAiRound'>;
+export type DataMethod = Exclude<keyof MaestroApi, 'getSnapshot' | 'subscribe' | 'setSecret' | 'saveDiagnostics' | 'openBrainFolder' | 'mcpConfig' | 'pretendLocalAiRound'>;
 
 /** Escrita por extenso, para o app poder recusar tudo o que não estiver na lista. */
 const LISTED_METHODS = [
@@ -240,6 +240,8 @@ export interface DataBridge {
   saveDiagnostics?(): Promise<void>;
   /** Abre a pasta do segundo cérebro. */
   openBrainFolder?(): Promise<void>;
+  /** A configuração do VS Code para consultar o Maestro (com o token), com o servidor ligado; `null` desligado. */
+  mcpConfig?(): Promise<{ url: string; config: string } | null>;
   /** Avisa quando o retrato mudou por outro motivo que não um pedido desta própria janela. */
   onChanged(listener: (picture: Pictured) => void): () => void;
 }
@@ -403,6 +405,7 @@ export const CHANNELS = {
   secretSet: 'secret:set',
   diagnosticsSave: 'diagnostics:save',
   brainFolderOpen: 'brain:open-folder',
+  mcpConfig: 'mcp:config',
   appCommand: 'app:command',
   appCommandDone: 'app:command-done',
   windowMinimize: 'window:minimize',

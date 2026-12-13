@@ -40,6 +40,7 @@ export async function createDesktopApi(bridge: DataBridge): Promise<MaestroApi> 
   const setSecret = bridge.setSecret;
   const saveDiagnostics = bridge.saveDiagnostics;
   const openBrainFolder = bridge.openBrainFolder;
+  const mcpConfig = bridge.mcpConfig;
 
   return {
     ...methods,
@@ -53,6 +54,7 @@ export async function createDesktopApi(bridge: DataBridge): Promise<MaestroApi> 
       : {}),
     ...(saveDiagnostics ? { saveDiagnostics: () => saveDiagnostics() } : {}),
     ...(openBrainFolder ? { openBrainFolder: () => openBrainFolder() } : {}),
+    ...(mcpConfig ? { mcpConfig: () => mcpConfig() } : {}),
     getSnapshot: (): Snapshot => snapshot,
     subscribe(listener) {
       listeners.add(listener);

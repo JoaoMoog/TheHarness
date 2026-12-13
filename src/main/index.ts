@@ -10,7 +10,7 @@ import { followMeetings, keepMeetingsFresh, whenAtTheComputer } from './jobs/cal
 import { keepTeamsFresh } from './jobs/teams';
 import { keepCardsFresh } from './jobs/cards';
 import { closeNotice, followAutomatic, quietNotices, showFocus } from './platform/notice';
-import { data, dataKept, openData, sayProblem, wireData } from './app/data';
+import { data, dataKept, keepMcpServer, openData, sayProblem, stopMcpServer, wireData } from './app/data';
 import { watchDayLog } from './jobs/day-log';
 import { watchFollowUps } from './jobs/follow-up';
 import { focusModeOn } from '@shared/domain/control/focus-mode';
@@ -443,6 +443,8 @@ if (!app.requestSingleInstanceLock()) {
     await openData({ services: createServices });
     serveImages();
     keepImagesTidy();
+    // O Copilot do VS Code pode consultar o Maestro, só lendo, quando a pessoa liga em Ajustes.
+    keepMcpServer();
     if (!isSmokeRun && !isTestRun) {
       const tray = createTray({
         open: () => mainWindow && bringUp(mainWindow),
@@ -588,6 +590,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('will-quit', () => {
     stopWatchingReleases();
+    void stopMcpServer();
     void stopServices();
     reading?.stop();
     releaseShortcuts();

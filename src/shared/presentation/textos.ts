@@ -53,6 +53,7 @@ import { awsCostTexts, dbRevertTexts, hotfixTexts, warRoomTexts } from './textos
 import { costsTexts } from './textos-costs';
 import { databasesTexts } from './textos-databases';
 import { cloudCheckTexts } from './textos-cloudformation';
+import { agentSupportTexts } from './textos-agent-support';
 import { estimateTexts } from './textos-estimate';
 import { dependencyTexts } from './textos-dependencies';
 import { organizeTexts } from './textos-organize';
@@ -124,6 +125,7 @@ export const t = {
   /** Os bancos de dados (`textos-databases.ts`). */
   databases: databasesTexts,
   cloudCheck: cloudCheckTexts,
+  agentSupport: agentSupportTexts,
   organize: organizeTexts,
   /** A Sala mais simples: Agora, blocos calmos, o momento do dia, o caminho da tarefa e os pedidos escritos (`textos-sala.ts`). */
   sala: salaTexts,

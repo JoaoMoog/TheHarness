@@ -442,6 +442,8 @@ export interface MaestroApi {
   saveDiagnostics?(): Promise<void>;
   /** Abre a pasta do segundo cérebro, onde cada nota é um arquivo Markdown. Só no app de computador. */
   openBrainFolder?(): Promise<void>;
+  /** Só no app de computador: o endereço e a configuração do VS Code (com o token) do Maestro como servidor MCP; `null` com ele desligado. */
+  mcpConfig?(): Promise<{ url: string; config: string } | null>;
   /**
    * Uma rodada da IA local agora, sem esperar o computador descansar.
    * Só no protótipo: o app faz isso sozinho enquanto o computador descansa.

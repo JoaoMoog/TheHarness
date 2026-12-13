@@ -1,5 +1,5 @@
-import { CircleHelp, Minus, Monitor, Moon, Plus, Sun } from 'lucide-react';
-import { useId, useState } from 'react';
+import { CircleHelp, Copy, FolderOpen, Minus, Monitor, Moon, Plus, Sun } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { LocalAiChoice, LocalAiModel, LocalAiPurpose, Settings } from '@shared/domain/model';
 import { clock, dayLabel, timeAgo } from '@shared/presentation/format/dates';
@@ -159,6 +159,7 @@ function OnThisPage(): ReactNode {
     { id: 'current-task-title', label: o.current },
     { id: 'done-lists-title', label: t.quality.settings.title },
     ...(features.brain || snapshot.isSampleData ? [{ id: 'brain-settings-title', label: o.brain }] : []),
+    ...(features.ai || snapshot.isSampleData ? [{ id: 'agent-support-title', label: t.agentSupport.title }] : []),
     ...(snapshot.localAi ? [{ id: 'local-ai-title', label: o.localAi }] : []),
     { id: 'conversation-settings-title', label: o.checkin },
     ...(features.release ? [{ id: 'release-rules-title', label: o.release }] : []),
@@ -390,6 +391,76 @@ function DayLogRow(): ReactNode {
         </div>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Como os agentes trabalham: o ajudante de leitura, a memória que vira nota do
+ * Cérebro, as skills do projeto e o Maestro consultado pelo Copilot do VS Code.
+ */
+function AgentSupportPanel(): ReactNode {
+  const { api, snapshot, features, notify } = useApp();
+  const ids = { helper: useId(), memory: useId(), skills: useId(), mcp: useId() };
+  const [url, setUrl] = useState<string | null>(null);
+  const on = snapshot.settings.mcpServer === true;
+  useEffect(() => {
+    let live = true;
+    if (!on || !api.mcpConfig) {
+      setUrl(null);
+      return;
+    }
+    // O servidor leva um instante para ligar depois do clique.
+    const look = (): void => void api.mcpConfig?.().then((found) => live && setUrl(found?.url ?? null)).catch(() => undefined);
+    look();
+    const again = setTimeout(look, 800);
+    return () => {
+      live = false;
+      clearTimeout(again);
+    };
+  }, [api, on]);
+  if (!features.ai && !snapshot.isSampleData) return null;
+  const a = t.agentSupport;
+  const settings = snapshot.settings;
+  const save = (patch: Partial<Settings>): void => void api.saveSettings(patch);
+  async function copy(): Promise<void> {
+    const found = await api.mcpConfig?.();
+    if (!found) return notify(a.mcpStarting);
+    await navigator.clipboard.writeText(found.config);
+    notify(a.mcpCopied);
+  }
+  return (
+    <Panel aria-labelledby="agent-support-title" className="max-w-3xl divide-y divide-border">
+      <header className="px-5 pt-4 pb-3">
+        <h2 id="agent-support-title" className="font-heading text-base font-semibold">
+          {a.title}
+        </h2>
+        <p className="text-sm text-muted-foreground">{a.lead}</p>
+      </header>
+      <Row title={a.helper} hint={a.helperHint} titleId={ids.helper}>
+        <Switch checked={settings.agentHelper !== false} onChange={(agentHelper) => save({ agentHelper })} labelledBy={ids.helper} />
+      </Row>
+      <Row title={a.memory} hint={a.memoryHint} titleId={ids.memory}>
+        <Switch checked={settings.agentMemory !== false} onChange={(agentMemory) => save({ agentMemory })} labelledBy={ids.memory} />
+      </Row>
+      <Row title={a.skills} hint={a.skillsHint} titleId={ids.skills}>
+        {api.openBrainFolder ? (
+          <Button size="sm" icon={<FolderOpen aria-hidden className="size-4" />} onClick={() => void api.openBrainFolder?.()}>
+            {a.openBrainFolder}
+          </Button>
+        ) : null}
+      </Row>
+      <Row title={a.mcp} hint={a.mcpHint} titleId={ids.mcp}>
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {on && api.mcpConfig ? (
+            <Button size="sm" icon={<Copy aria-hidden className="size-4" />} onClick={() => void copy().catch(() => notify(a.mcpStarting))}>
+              {a.mcpCopy}
+            </Button>
+          ) : null}
+          <Switch checked={on} onChange={(mcpServer) => save({ mcpServer })} labelledBy={ids.mcp} />
+        </div>
+        {on && url ? <p className="basis-full text-caption text-muted-foreground">{a.mcpWhere(url)}</p> : null}
+      </Row>
+    </Panel>
   );
 }
 
@@ -627,6 +698,7 @@ function GeneralSettings(): ReactNode {
       <CurrentTaskPanel />
       <DoneListsPanel />
       <BrainPanel />
+      <AgentSupportPanel />
       <LocalAiPanel />
       <ConversationPanel />
       {features.release ? <ReleaseRulesPanel /> : null}

@@ -18,6 +18,35 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.34.0',
+    items: [
+      {
+        title: 'Receitas do time para os agentes (skills)',
+        text: 'Se um repositório tiver arquivos SKILL.md (em .github/skills, .agents/skills ou .claude/skills), ou se você puser um na pasta skills do Cérebro, o agente lê a receita só quando ela serve para o trabalho. Assim ele segue o jeito do time sem gastar com isso em toda conversa.',
+        go: { label: 'Ver nos Ajustes', to: { screen: 'settings', part: 'advanced' } },
+      },
+      {
+        title: 'Ajudante de leitura mais barato',
+        text: 'Quando o agente precisa procurar em muitos arquivos, ele pede a um ajudante que usa o modelo mais barato do seu Copilot. O ajudante devolve só um resumo curto com o lugar (repositório, arquivo, linha). Dá para desligar nos Ajustes.',
+        go: { label: 'Ver nos Ajustes', to: { screen: 'settings', part: 'advanced' } },
+      },
+      {
+        title: 'O que o agente aprende vira nota do Cérebro, com a sua aprovação',
+        text: 'O agente pode anotar até 3 aprendizados por trabalho. Eles passam pelo mesmo filtro do Cérebro (sem segredos, sem dados pessoais) e esperam na revisão do Cérebro com os botões Aprovar e Descartar. Nada entra sem alguém aprovar.',
+        go: { label: 'Ver no Cérebro', to: { screen: 'brain' } },
+      },
+      {
+        title: 'Ferramentas só quando precisa',
+        text: 'Quando o agente tem muitas ferramentas ligadas (Datadog, banco, AWS), ele só carrega a descrição das que vai usar. A conversa fica menor e mais barata, sem mudar o que ele pode fazer.',
+      },
+      {
+        title: 'O Copilot do VS Code pode consultar o Maestro',
+        text: 'Ligue "O Copilot do VS Code consulta o Maestro" em Ajustes › Avançado e copie a configuração. O Copilot do VS Code passa a ver suas tarefas, o que sobe e as notas do Cérebro, só para consulta. Fica desligado até você ligar e só responde no seu próprio computador, com uma chave.',
+        go: { label: 'Ver nos Ajustes', to: { screen: 'settings', part: 'advanced' } },
+      },
+    ],
+  },
+  {
     version: '0.33.0',
     items: [
       {

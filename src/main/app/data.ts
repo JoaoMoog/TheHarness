@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { randomBytes } from 'node:crypto';
 import { app, ipcMain, shell } from 'electron';
 import type { BrowserWindow } from 'electron';
 import { CHANNELS, DATA_METHODS } from '@shared/contracts/desktop';
@@ -14,6 +15,9 @@ import { openSecrets } from '../adapters/secrets';
 import type { Secrets } from '../adapters/secrets';
 import { dataDir } from '../platform/paths';
 import { createJsonStore } from '../persistence/jsonStore';
+import { createMcpServer, vsCodeConfig } from '../adapters/mcp/server';
+import type { McpServer } from '../adapters/mcp/server';
+import { note } from '../adapters/journal';
 
 /**
  * Os dados da pessoa, deste lado da ponte: o motor que os guarda num arquivo,
@@ -108,6 +112,13 @@ export function wireData(window: BrowserWindow, extras: Partial<Record<DataMetho
     if (process.env['HARNESS_TEST'] !== '1') await shell.openPath(brainDir());
   });
 
+  // A configuração para o VS Code: o endereço e o token, só para esta janela, e só com o servidor ligado.
+  ipcMain.handle(CHANNELS.mcpConfig, async (event): Promise<{ url: string; config: string } | null> => {
+    if (!fromMainWindow(event)) throw new Error('Not allowed from this window.');
+    const url = mcp?.url();
+    return url ? { url, config: vsCodeConfig(url, await mcpToken()) } : null;
+  });
+
   ipcMain.handle(CHANNELS.diagnosticsSave, async (event): Promise<void> => {
     if (!fromMainWindow(event)) throw new Error('Not allowed from this window.');
     await saveConnectionDiagnostics(data().getSnapshot());
@@ -119,6 +130,56 @@ export function wireData(window: BrowserWindow, extras: Partial<Record<DataMetho
     if (!window.isDestroyed()) window.webContents.send(CHANNELS.dataChanged, picture());
   });
 }
+
+/* ------------------------------------------------ o Maestro para o VS Code */
+
+/** O nome do segredo que guarda o token do servidor MCP. */
+const MCP_TOKEN = 'MAESTRO_MCP_TOKEN';
+let mcp: McpServer | null = null;
+/** Sem o cofre (um computador sem como guardar segredos), o token vale só enquanto o app está aberto. */
+let tokenHere: string | null = null;
+
+/** O token do servidor MCP: o guardado no cofre, ou um novo, gerado uma vez e guardado. */
+async function mcpToken(): Promise<string> {
+  const kept = secrets?.get(MCP_TOKEN) ?? tokenHere;
+  if (kept) return kept;
+  const fresh = randomBytes(24).toString('base64url');
+  tokenHere = fresh;
+  await secrets?.set(MCP_TOKEN, fresh).catch(() => undefined);
+  return fresh;
+}
+
+/**
+ * Liga e desliga o servidor MCP só de leitura conforme o ajuste "O Copilot do
+ * VS Code pode consultar o Maestro". Chame uma vez, depois de abrir os dados.
+ */
+export function keepMcpServer(): void {
+  let on = false;
+  let working: Promise<void> = Promise.resolve();
+  const sync = (): void => {
+    const wanted = data().getSnapshot().settings.mcpServer === true;
+    if (wanted === on) return;
+    on = wanted;
+    working = working.then(async () => {
+      if (!wanted) {
+        await mcp?.stop();
+        mcp = null;
+        return;
+      }
+      const token = await mcpToken();
+      mcp = createMcpServer({ snapshot: () => data().getSnapshot(), token: () => secrets?.get(MCP_TOKEN) ?? tokenHere ?? token, version: app.getVersion(), note });
+      await mcp.start().catch((error: unknown) => {
+        note('mcp server did not start', { error: String((error as Error)?.message ?? error) });
+        mcp = null;
+      });
+    });
+  };
+  sync();
+  data().subscribe(sync);
+}
+
+/** Para o servidor MCP: o app está fechando. */
+export const stopMcpServer = (): Promise<void> => mcp?.stop() ?? Promise.resolve();
 
 /** Mostra à pessoa um problema do app. Seguro a qualquer hora: antes de os dados abrirem, ainda não há a quem contar. */
 export const sayProblem = (problem: AppProblem): void => engine?.setProblem(problem, true);
