@@ -16,7 +16,10 @@ test('ligado em Ajustes, um pedido escrito vira uma tarefa cujo código a IA lê
   const automatic = panel.getByRole('switch', { name: 'Automático' });
   // Desligado até a pessoa ligar, e nada gasto ainda hoje.
   await expect(automatic).not.toBeChecked();
-  await expect(panel).toContainText('Hoje: 0 de 100 créditos');
+  // O limite do dia sai do orçamento do mês (o que sobra ÷ dias úteis), então
+  // muda com a data: o teste guarda o número que a tela mostrou.
+  await expect(panel).toContainText(/Hoje: 0 de \d+ créditos/);
+  const limit = (await panel.textContent())?.match(/Hoje: 0 de (\d+) créditos/)?.[1] ?? '';
   // O que sai do computador é dito onde ele é ligado.
   await panel.getByRole('button', { name: 'O que vai para o GitHub Copilot' }).click();
   await expect(panel.getByRole('listitem')).toHaveCount(5);
@@ -38,8 +41,8 @@ test('ligado em Ajustes, um pedido escrito vira uma tarefa cujo código a IA lê
 
   // O que ele gastou conta no limite do dia.
   await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Ajustes' }).click();
-  await expect(section(page, 'Automático')).not.toContainText('Hoje: 0 de 100 créditos');
-  await expect(section(page, 'Automático')).toContainText(/Hoje: \d+ de 100 créditos/);
+  await expect(section(page, 'Automático')).not.toContainText(`Hoje: 0 de ${limit} créditos`);
+  await expect(section(page, 'Automático')).toContainText(new RegExp(`Hoje: [1-9]\\d* de ${limit} créditos`));
 });
 
 test('o aviso acompanha um pedido anotado: entendido, virou tarefa, código lido; desfazer e refazer são um clique cada', async ({ page }) => {
