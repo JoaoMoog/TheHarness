@@ -33,6 +33,11 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 - **Túnel SSH nos bancos de dados.** Conexões do DBeaver com túnel SSH agora entram no Maestro, e dá para digitar um túnel à mão (senha ou arquivo de chave). Na primeira vez o Maestro guarda a impressão digital do servidor SSH e recusa se ela mudar. O banco continua só leitura.
 - **Gravação mais leve e tarefas antigas no arquivo.** O Maestro grava os seus dados no máximo uma vez por segundo e não regrava quando nada mudou. Tarefas concluídas há mais de 90 dias vão para um arquivo à parte; a busca ainda as acha, e "Trazer de volta" devolve os detalhes.
 - **Guia e README em dia.** O guia do Maestro (docs/guia.html) e o README agora saem da própria ajuda do app: o "?" de cada bloco, o glossário e estas novidades.
+- **Um orçamento só para a IA.** Diga quanto a IA pode gastar por mês, em dólares. O Automático divide o que sobra pelos dias úteis que faltam e pausa quando o mês acaba; o que você pede com um clique continua. Os limites em créditos foram para o Avançado.
+- **Modelo da IA em três níveis.** Cada agente agora tem um nível: Econômico, Equilibrado ou Caprichado. O Maestro escolhe o modelo do nível na lista do seu Copilot, e o nível continua valendo quando a lista muda. Fixar um modelo exato ficou recolhido no "Editar" do agente.
+- **Cada repositório diz como se testa.** Quando a revisão não acha como testar um repositório, o próprio aviso traz o campo, com sugestões tiradas do repositório (package.json, .csproj, pom.xml). O comando vale só para ele; também dá para mudar em Conexões, na parte Sistemas.
+- **A Sala com uma escolha só.** Na primeira vez, a Sala pergunta o seu papel e se monta. Os modos Simples, Completa e Do meu jeito saíram: o botão "O que eu vejo" junta o papel, os blocos, as telas (as antigas Funções) e como a Sala se comporta.
+- **Passeio curto.** O passeio da primeira vez agora tem 6 paradas que levam à primeira tarefa: conexões, suas tarefas, o Agora, começar uma tarefa, o sino e o "?". O resto está no "?" de cada bloco.
 
 ### 0.36.0
 

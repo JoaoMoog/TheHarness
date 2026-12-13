@@ -41,6 +41,29 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
         title: 'Guia e README em dia',
         text: 'O guia do Maestro (docs/guia.html) e o README agora saem da própria ajuda do app: o "?" de cada bloco, o glossário e estas novidades.',
       },
+      {
+        title: 'Um orçamento só para a IA',
+        text: 'Diga quanto a IA pode gastar por mês, em dólares. O Automático divide o que sobra pelos dias úteis que faltam e pausa quando o mês acaba; o que você pede com um clique continua. Os limites em créditos foram para o Avançado.',
+        go: { label: 'Abrir Ajustes', to: { screen: 'settings' } },
+      },
+      {
+        title: 'Modelo da IA em três níveis',
+        text: 'Cada agente agora tem um nível: Econômico, Equilibrado ou Caprichado. O Maestro escolhe o modelo do nível na lista do seu Copilot, e o nível continua valendo quando a lista muda. Fixar um modelo exato ficou recolhido no "Editar" do agente.',
+        go: { label: 'Abrir Agentes', to: { screen: 'agents' } },
+      },
+      {
+        title: 'Cada repositório diz como se testa',
+        text: 'Quando a revisão não acha como testar um repositório, o próprio aviso traz o campo, com sugestões tiradas do repositório (package.json, .csproj, pom.xml). O comando vale só para ele; também dá para mudar em Conexões, na parte Sistemas.',
+      },
+      {
+        title: 'A Sala com uma escolha só',
+        text: 'Na primeira vez, a Sala pergunta o seu papel e se monta. Os modos Simples, Completa e Do meu jeito saíram: o botão "O que eu vejo" junta o papel, os blocos, as telas (as antigas Funções) e como a Sala se comporta.',
+        go: { label: 'Abrir O que eu vejo', to: { screen: 'settings', part: 'functions' } },
+      },
+      {
+        title: 'Passeio curto',
+        text: 'O passeio da primeira vez agora tem 6 paradas que levam à primeira tarefa: conexões, suas tarefas, o Agora, começar uma tarefa, o sino e o "?". O resto está no "?" de cada bloco.',
+      },
     ],
   },
   {
