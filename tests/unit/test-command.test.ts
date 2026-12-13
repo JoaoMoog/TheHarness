@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cleanTestCommand, testCommandOf, testCommandSuggestions, withTestCommand } from '@shared/domain/quality/test-command';
 import type { RepositoryDef, Variable } from '@shared/domain/model';
 
-const repository: RepositoryDef = { id: 'web', name: 'portal-web', azureProject: 'P', localPath: 'D:/web', baseBranch: 'main', environmentBranches: { dev: 'develop', hml: 'homolog', prd: 'main' } };
+const repository: RepositoryDef = { id: 'web', name: 'portal-web', azureProject: 'P', localPath: 'D:/web', baseBranch: 'main', environmentBranches: { dev: 'develop', hml: 'homolog', prod: 'main' } };
 const global = (value: string): Variable[] => [{ name: 'TESTES_COMANDO', value, set: true, source: 'you' }];
 
 describe('comando de testes por repositório (ideia 9)', () => {

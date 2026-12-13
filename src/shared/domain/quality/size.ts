@@ -86,7 +86,8 @@ const DOUBLE_KINDS: readonly SensitiveKind[] = ['database', 'security'];
 export function reviewPlan(size: ChangeSize, task: Pick<Task, 'review'>, rules: ReviewRules): ReviewPlan {
   if (!rules.on) return { tier: 'normal', reasons: [], requiredPeople: 0 };
   const tests = task.review.tests ?? [];
-  const green = tests.some((each) => each.status === 'passed') && !tests.some((each) => each.status === 'failed');
+  // Um repositório que não diz como se testa (`no-command`) não conta como verde: ninguém sabe se ele passa.
+  const green = tests.some((each) => each.status === 'passed') && !tests.some((each) => each.status === 'failed' || each.reason === 'no-command');
   const touchy = size.sensitive.filter((kind) => DOUBLE_KINDS.includes(kind));
   if (size.score >= rules.highFrom || touchy.length > 0) {
     const reasons: TierReason[] = [];
