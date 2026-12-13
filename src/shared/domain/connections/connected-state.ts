@@ -231,6 +231,8 @@ export function finishPrevalidation(
   context: ChangeContext,
   /** As tarefas terminadas parecidas com esta que foram junto com o pedido. */
   similarTaskIds: readonly string[] = [],
+  /** O resumo do que foi lido, para não pagar de novo pelo mesmo. */
+  key?: string,
 ): Snapshot {
   const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
   if (task?.prevalidation?.runId !== runId || task.prevalidation.status !== 'running') return snapshot;
@@ -258,6 +260,7 @@ export function finishPrevalidation(
         : {}),
       credits: answer.credits,
       model: answer.model,
+      ...(key && !stale ? { key } : {}),
     },
   }));
   const spent = { ...next.aiUsage, used: next.aiUsage.used + Math.ceil(answer.credits) };
@@ -272,6 +275,18 @@ export function finishPrevalidation(
     // O que o Automático gasta também conta no limite do dia dele.
     aiUsage: task.prevalidation.automatic ? withAutomaticCredits(spent, answer.credits, new Date(context.now)) : spent,
   };
+}
+
+/**
+ * Nada mudou desde a última leitura (o card, o código, o modelo, as notas): a
+ * resposta anterior volta inteira e nenhum crédito é gasto (ideia 5).
+ */
+export function keepPrevalidation(snapshot: Snapshot, taskId: string, runId: string, previous: Prevalidation, context: ChangeContext): Snapshot {
+  return changeRun(snapshot, taskId, runId, (run, task) =>
+    run.status === 'running'
+      ? { ...task, history: [{ at: context.now, text: t.prevalidation.history.kept }, ...task.history], prevalidation: { ...previous, keptAt: context.now } }
+      : task,
+  );
 }
 
 /** Uma execução que terminou sem resposta: falhou, foi cancelada, ou o app fechou. */

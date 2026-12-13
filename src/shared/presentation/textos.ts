@@ -2608,7 +2608,11 @@ export const t = {
         .filter(Boolean)
         .join(' '),
     similarTask: (title: string) => `Tarefa parecida: ${title}`,
-    history: { done: 'A IA pré-validou a tarefa.' },
+    history: {
+      done: 'A IA pré-validou a tarefa.',
+      kept: 'Nada mudou no card nem no código desde a última pré-validação: ela continua valendo, sem gastar créditos de novo.',
+    },
+    kept: (when: string) => `Nada mudou desde então; conferido ${when}, sem gastar créditos`,
   },
 
   /** A Subida para produção: o de acordo, a branch de release e o que fica de fora. */

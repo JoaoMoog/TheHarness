@@ -357,6 +357,7 @@ export function createServices(secrets: Secrets | null): Services {
       return kept?.username ? { username: kept.username, password: kept.password ?? '' } : undefined;
     },
     note,
+    onTokens: (tokens) => data().recordTokens(tokens),
     externalTools,
     // As skills do projeto, o ajudante de leitura e a memória dos agentes: tudo feito pelo app.
     agentSupport: createAgentSupport({

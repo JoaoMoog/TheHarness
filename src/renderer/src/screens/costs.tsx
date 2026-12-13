@@ -390,6 +390,7 @@ function How({ board }: { board: CostDashboard }): ReactNode {
     <Disclosure summary={c.how.title}>
       <ul className="flex list-disc flex-col gap-1 pl-5 text-caption text-muted-foreground">
         <li>{c.how.copilot}</li>
+        {board.cacheShare !== undefined ? <li>{c.how.cache(board.cacheShare)}</li> : null}
         {board.byProvider.some((slice) => slice.key === 'bedrock' && slice.dollars > 0) ? <li>{c.how.bedrock}</li> : null}
         <li>{c.how.forecast}</li>
         <li>{c.deliveriesHow}</li>

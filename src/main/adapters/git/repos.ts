@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { basename, isAbsolute, join, resolve, sep } from 'node:path';
@@ -1154,6 +1155,19 @@ export function createReposService(options: ReposOptions = {}): ReposService {
         pipelines: pipelineFiles(pipelinePaths),
         ...(docker ? { docker } : {}),
       };
+    },
+
+    async codeVersion(path) {
+      const git = options.git?.() ?? null;
+      const head = await headOf(path, git);
+      if (!git) return head;
+      // Mudanças ainda sem commit também mudam o que a IA leria.
+      const status = await runGit(git, ['status', '--porcelain=v1', '-uno'], { cwd: path, timeoutMs: 15_000 }).catch(() => null);
+      if (!status || status.code !== 0) throw new Error('git status failed');
+      if (!status.stdout.trim()) return head;
+      const diff = await runGit(git, ['diff', 'HEAD'], { cwd: path, timeoutMs: 15_000 }).catch(() => null);
+      if (!diff || diff.code !== 0) throw new Error('git diff failed');
+      return `${head}+${createHash('sha256').update(diff.stdout).digest('hex').slice(0, 16)}`;
     },
 
     async pathExists(root, path) {

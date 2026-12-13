@@ -277,6 +277,7 @@ function Result({ task, run }: { task: Task; run: Prevalidation }): ReactNode {
 
   const meta = [
     run.finishedAt ? t.prevalidation.ready(timeAgo(run.finishedAt, now)) : null,
+    run.keptAt ? t.prevalidation.kept(timeAgo(run.keptAt, now)) : null,
     run.credits !== undefined ? t.prevalidation.credits(run.credits) : null,
   ].filter(Boolean);
 

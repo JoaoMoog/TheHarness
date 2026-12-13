@@ -103,6 +103,8 @@ export interface CostDashboard {
   /** O livro começou depois do início do período: os números de antes não existem. */
   since?: string;
   aws: AwsSlice;
+  /** Quanto do que a IA leu no período veio do cache (0 a 1), que custa bem menos. Ausente sem tokens anotados. */
+  cacheShare?: number;
 }
 
 /**
@@ -288,6 +290,9 @@ export function costDashboard(snapshot: Snapshot, period: CostPeriod, now: Date)
     ...(delivered.length > 0 ? { perDelivery: dollars(deliveredCredits) / delivered.length } : {}),
   };
 
+  const input = days.reduce((sum, day) => sum + (day.tokens?.input ?? 0), 0);
+  const cacheRead = days.reduce((sum, day) => sum + (day.tokens?.cacheRead ?? 0), 0);
+
   const byTask = merge(days, (day) => day.byTask);
   const tasks: TaskCostRow[] = Object.entries(byTask)
     .filter(([, value]) => (value ?? 0) > 0)
@@ -316,6 +321,7 @@ export function costDashboard(snapshot: Snapshot, period: CostPeriod, now: Date)
     outsideTasks,
     deliveries,
     ...(first && first > from ? { since: first } : !first ? { since: today } : {}),
+    ...(input > 0 ? { cacheShare: Math.min(1, cacheRead / input) } : {}),
   };
 }
 

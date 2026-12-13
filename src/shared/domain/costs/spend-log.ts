@@ -17,7 +17,9 @@ import { aiTarget } from '../ai/ai-provider';
  * card e por tarefa. O sistema e o tipo são anotados na hora do gasto: uma
  * tarefa apagada depois continua contando no sistema dela.
  *
- * Só entra o que a IA informou de verdade em cada resposta; nada é estimado.
+ * Entra o que a IA informou em cada resposta. Só quando o Copilot não diz os
+ * créditos de uma resposta a conta usa o preço por token que ele publica do
+ * modelo: "sem informação" não quer dizer de graça.
  */
 
 /** O trabalho que gastou: o de uma tarefa (`AiSpendKind`) ou um que acontece fora de tarefa. */
@@ -59,6 +61,15 @@ export interface SpendDay {
   byType: Record<string, number>;
   /** Por id da tarefa: para somar o custo do que foi entregue. */
   byTask: Record<string, number>;
+  /** Os tokens do dia, para saber quanto veio do cache (desde a 0.35). */
+  tokens?: TokenTally;
+}
+
+/** Tokens somados. O cache já está dentro da entrada, como o Copilot conta. */
+export interface TokenTally {
+  input: number;
+  output: number;
+  cacheRead: number;
 }
 
 /** Quantos dias o livro guarda: pouco mais de um ano. Um dia ocupa pouco: só somas. */
@@ -91,7 +102,7 @@ export function withSpendLog(snapshot: Snapshot, entry: SpendEntry): Snapshot {
   const log = snapshot.spendLog ?? [];
   const index = log.findIndex((each) => each.day === day);
   const before: SpendDay =
-    index >= 0 ? log[index]! : { day, credits: 0, runs: 0, byProvider: {}, byArea: {}, bySystem: {}, byType: {}, byTask: {} };
+    index >= 0 ? log[index]! : emptyDay(day);
   const tasks = (entry.taskIds ?? []).flatMap((id) => snapshot.tasks.find((task) => task.id === id) ?? []);
   let bySystem = before.bySystem;
   let byType = before.byType;
@@ -108,6 +119,7 @@ export function withSpendLog(snapshot: Snapshot, entry: SpendEntry): Snapshot {
     }
   }
   const after: SpendDay = {
+    ...before,
     day,
     credits: before.credits + credits,
     runs: before.runs + 1,
@@ -118,6 +130,23 @@ export function withSpendLog(snapshot: Snapshot, entry: SpendEntry): Snapshot {
     byTask,
   };
   const next = index >= 0 ? log.map((each, at) => (at === index ? after : each)) : [...log, after];
+  return { ...snapshot, spendLog: next.sort((a, b) => a.day.localeCompare(b.day)).slice(-SPEND_LOG_DAYS) };
+}
+
+const emptyDay = (day: string): SpendDay => ({ day, credits: 0, runs: 0, byProvider: {}, byArea: {}, bySystem: {}, byType: {}, byTask: {} });
+
+/** O livro com os tokens de mais uma sessão da IA: só soma, para o painel dizer quanto veio do cache. */
+export function withTokens(snapshot: Snapshot, tokens: TokenTally, at: string): Snapshot {
+  const add3 = { input: clean(tokens.input), output: clean(tokens.output), cacheRead: clean(tokens.cacheRead) };
+  if (add3.input + add3.output === 0) return snapshot;
+  const day = toLocalDateString(new Date(at));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return snapshot;
+  const log = snapshot.spendLog ?? [];
+  const index = log.findIndex((each) => each.day === day);
+  const before = index >= 0 ? log[index]! : emptyDay(day);
+  const was = before.tokens ?? { input: 0, output: 0, cacheRead: 0 };
+  const after: SpendDay = { ...before, tokens: { input: was.input + add3.input, output: was.output + add3.output, cacheRead: was.cacheRead + Math.min(add3.cacheRead, add3.input) } };
+  const next = index >= 0 ? log.map((each, i) => (i === index ? after : each)) : [...log, after];
   return { ...snapshot, spendLog: next.sort((a, b) => a.day.localeCompare(b.day)).slice(-SPEND_LOG_DAYS) };
 }
 
@@ -139,7 +168,8 @@ function numbers(value: unknown): Record<string, number> {
 export function readSpendDay(value: unknown): SpendDay[] {
   if (!isRecord(value) || typeof value['day'] !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value['day'])) return [];
   const credits = typeof value['credits'] === 'number' && Number.isFinite(value['credits']) ? Math.max(0, value['credits']) : 0;
-  if (credits === 0) return [];
+  const tokens = readTally(value['tokens']);
+  if (credits === 0 && !tokens) return [];
   return [
     {
       day: value['day'],
@@ -150,6 +180,14 @@ export function readSpendDay(value: unknown): SpendDay[] {
       bySystem: numbers(value['bySystem']),
       byType: numbers(value['byType']),
       byTask: numbers(value['byTask']),
+      ...(tokens ? { tokens } : {}),
     },
   ];
+}
+
+function readTally(value: unknown): TokenTally | undefined {
+  if (!isRecord(value)) return undefined;
+  const read = (key: string): number => (typeof value[key] === 'number' && Number.isFinite(value[key]) && (value[key] as number) > 0 ? (value[key] as number) : 0);
+  const tally = { input: read('input'), output: read('output'), cacheRead: read('cacheRead') };
+  return tally.input + tally.output > 0 ? { ...tally, cacheRead: Math.min(tally.cacheRead, tally.input) } : undefined;
 }

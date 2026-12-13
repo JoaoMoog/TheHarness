@@ -69,6 +69,10 @@ export interface Prevalidation {
   automatic?: boolean;
   /** Um card vago: os critérios de aceite e os passos de teste que a IA sugere. Ausente quando o card já estava bem escrito. */
   cardDraft?: CardDraft;
+  /** O resumo do que foi lido (`prevalidationKey`): com o mesmo, ler de novo não muda nada e não é pago de novo. */
+  key?: string;
+  /** Quando a pessoa (ou o Automático) pediu de novo e nada tinha mudado: a leitura anterior foi mantida, sem gastar. */
+  keptAt?: string;
 }
 
 /** "Card bem escrito": o que a IA sugere para um card vago, e o que a pessoa já fez com isso. */

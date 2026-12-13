@@ -18,6 +18,33 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.35.0',
+    items: [
+      {
+        title: 'Toda a IA pelo seu GitHub Copilot',
+        text: 'Os agentes, a Conversa, o Teams e o resto da IA do Maestro usam só o seu GitHub Copilot. A conexão da AWS continua, com o nome AWS: ela cuida da voz do check-in (Amazon Polly), da saúde de produção, dos custos e do especialista em CloudFormation. O botão Testar da AWS só confere de quem é a conta, sem gastar nada.',
+        go: { label: 'Abrir Conexões', to: { screen: 'connections' } },
+      },
+      {
+        title: 'O agente fecha antes de estourar o limite',
+        text: 'Quando um trabalho chega a 80% do limite de créditos, o Maestro avisa o agente para fechar com o que já descobriu e dizer o que ficou sem conferir. Antes, ele era cortado no meio e o gasto se perdia.',
+      },
+      {
+        title: 'Pré-validar de novo sem pagar de novo',
+        text: 'Se nem o card, nem o código, nem o modelo mudaram desde a última pré-validação, a resposta anterior continua valendo e nenhum crédito é gasto. A tarefa mostra quando isso foi conferido.',
+      },
+      {
+        title: 'Trabalhos longos gastam menos',
+        text: 'Nos trabalhos de código, o Copilot resume o que já foi lido mais cedo e, nos planos pagos, pode ler vários arquivos de uma vez, devolvendo só o que importa. O que roda sozinho e pode esperar (resumo da manhã, notas da versão, Cérebro lendo um repositório) usa o processamento flex, mais barato, quando o modelo aceita.',
+      },
+      {
+        title: 'Custos com a conta certa e o cache à vista',
+        text: 'A lista de modelos mostra o preço por token que o Copilot publica. Quando uma resposta vem sem os créditos, a conta usa esse preço em vez de contar zero. Em Custos, "De onde vêm os números" diz quanto do que a IA leu veio do cache, que custa bem menos.',
+        go: { label: 'Ver em Custos', to: { screen: 'costs' } },
+      },
+    ],
+  },
+  {
     version: '0.34.0',
     items: [
       {

@@ -459,6 +459,8 @@ export interface ReposService {
   clone?(input: { remoteUrl: string; name: string; project: string; folder?: string; signal?: AbortSignal }): Promise<FoundRepository>;
   /** Se um arquivo ou pasta existe dentro de um clone: uma nota que cita um deles é conferida antes de ir para a IA. */
   pathExists?(root: string, path: string): Promise<boolean>;
+  /** A versão do código num clone: o commit e, se houver mudanças locais, um resumo delas. Para não pagar duas vezes pela mesma leitura. */
+  codeVersion?(path: string): Promise<string>;
   /**
    * O que dá para saber de um clone olhando só o topo dele, sem rodar nada: o
    * commit em que está, o README, a linguagem, as pastas, os comandos de teste

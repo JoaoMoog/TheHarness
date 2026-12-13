@@ -10,6 +10,7 @@ import type { ConnectionStep } from '@shared/domain/model';
 import type { ConversationInput, OrganizeInput, PrevalidationInput } from '@shared/application/ports';
 import { catalogOf, createCopilotService, engineEnv, copilotProblem, makeSdkClient, methodOf, modelOptions, pickAccount } from '../../src/main/adapters/ai/copilot';
 import type { ClientLike, ClientSettings, GithubLogin, LoginStep, SessionLike } from '../../src/main/adapters/ai/copilot';
+import type { TokenUse } from '../../src/main/adapters/ai/copilot-tokens';
 
 /** Um motor de mentira, que recebe o que deve responder. */
 interface Script {
@@ -28,6 +29,8 @@ interface Script {
   reads?: unknown[];
   tools?: Array<{ toolName: string; arguments?: unknown; mcpServerName?: string }>;
   exhaust?: boolean;
+  /** O que cada resposta custa, em nano-AIU (padrão: 0,12 crédito). */
+  usageNano?: number;
 }
 
 function scripted(script: Script) {
@@ -44,6 +47,8 @@ function scripted(script: Script) {
     deleted: [] as string[],
     decisions: [] as unknown[],
     limitAnswers: [] as unknown[],
+    /** O que o app mandou no meio do trabalho (o aviso antes do teto). */
+    midway: [] as Array<{ prompt: string; source?: string; mode?: string }>,
   };
   let authenticated = Boolean(script.signedIn);
   const make = async (settings: ClientSettings): Promise<ClientLike> => {
@@ -129,8 +134,11 @@ function scripted(script: Script) {
             for (const request of script.reads ?? []) seen.decisions.push(await ask?.(request));
             for (const tool of script.tools ?? []) emit('tool.execution_start', tool);
             if (script.exhaust) emit('session_limits_exhausted.requested', { requestId: 'r-1' });
-            emit('assistant.usage', { model: 'gpt-5.5-mini', copilotUsage: { totalNanoAiu: 120_000_000 } });
+            emit('assistant.usage', { model: 'gpt-5.5-mini', inputTokens: 10_000, cacheReadTokens: 6_000, outputTokens: 500, copilotUsage: { totalNanoAiu: script.usageNano ?? 120_000_000 } });
             return { data: { content: script.answer ?? '{"ok": true}' } };
+          },
+          async send(options) {
+            seen.midway.push(options);
           },
           async abort() {
             seen.aborted++;
@@ -147,7 +155,10 @@ function scripted(script: Script) {
   return { make, seen };
 }
 
-async function service(script: Script, extra: { token?: string; githubLogin?: GithubLogin; githubHost?: string; externalTools?: () => Promise<ExternalTool[]>; agentSupport?: AgentSupportFactory } = {}) {
+async function service(
+  script: Script,
+  extra: { token?: string; githubLogin?: GithubLogin; githubHost?: string; externalTools?: () => Promise<ExternalTool[]>; agentSupport?: AgentSupportFactory; onTokens?: (tokens: TokenUse) => void } = {},
+) {
   const home = await mkdtemp(join(tmpdir(), 'copilot-'));
   const { make, seen } = scripted(script);
   const opened: string[] = [];
@@ -163,6 +174,7 @@ async function service(script: Script, extra: { token?: string; githubLogin?: Gi
     makeClient: make,
     ...(extra.externalTools ? { externalTools: extra.externalTools } : {}),
     ...(extra.agentSupport ? { agentSupport: extra.agentSupport } : {}),
+    ...(extra.onTokens ? { onTokens: extra.onTokens } : {}),
   });
   return { copilot, seen, opened };
 }
@@ -450,7 +462,10 @@ describe('GitHub Copilot', () => {
     expect(seen.sessions.at(-1)).toMatchObject({
       workingDirectory: portal,
       enableConfigDiscovery: false,
-      tools: { availableTools: ['builtin:view', 'builtin:grep', 'builtin:glob'] },
+      // As três de leitura e a leitura em lote (ideia 3), que passa pelo mesmo guarda.
+      tools: { availableTools: ['builtin:view', 'builtin:grep', 'builtin:glob', 'run_program'], programmaticToolCalling: { enabled: true } },
+      // O resumo da conversa começa mais cedo nos trabalhos longos (ideias 1 e 2).
+      state: { infiniteSessions: { enabled: true, backgroundCompactionThreshold: 0.6, bufferExhaustionThreshold: 0.9 } },
       filesystem: { additionalDirectories: [web] },
       agents: { includedBuiltinAgents: [] },
       instructions: { skipCustomInstructions: true },
@@ -581,7 +596,7 @@ describe('GitHub Copilot', () => {
     await copilot.prevalidate(taskInput(portal, web), (text) => progress.push(text), new AbortController().signal);
     const config = seen.sessions.at(-1) as { tools: { availableTools: string[]; search?: unknown; definitions: Array<{ name: string; defer: string; handler: (args: unknown) => Promise<string> }> } };
     // As de fora podem ficar atrás da busca de ferramentas, quando forem muitas.
-    expect(config.tools.availableTools).toEqual(['builtin:view', 'builtin:grep', 'builtin:glob', 'custom:search_datadog_logs', 'tool_search_tool']);
+    expect(config.tools.availableTools).toEqual(['builtin:view', 'builtin:grep', 'builtin:glob', 'custom:search_datadog_logs', 'run_program', 'tool_search_tool']);
     expect(config.tools.search).toEqual({ enabled: true, deferThreshold: 15 });
     expect(config.tools.definitions[0]!.defer).toBe('auto');
     // Uma ferramenta oferecida não para a sessão, nem vira "Lendo o código…".
@@ -626,7 +641,7 @@ describe('GitHub Copilot', () => {
     expect(config['skills']).toEqual({ enabled: true, directories: ['/tmp/skills-sessao'], includedBuiltinSkills: [] });
     expect(config['agents']).toMatchObject({ includedBuiltinAgents: [], definitions: [{ name: 'ajudante-de-leitura', model: 'claude-haiku-5.5', reasoningEffort: 'low', tools: ['view', 'grep', 'glob'], infer: true }] });
     expect(config['agents'].definitions[0].prompt).toContain('Seja breve.');
-    expect(config['tools'].availableTools).toEqual(['builtin:view', 'builtin:grep', 'builtin:glob', 'custom:guardar_aprendizado', 'skill', 'task', 'read_agent']);
+    expect(config['tools'].availableTools).toEqual(['builtin:view', 'builtin:grep', 'builtin:glob', 'custom:guardar_aprendizado', 'run_program', 'skill', 'task', 'read_agent']);
     // Sem ferramentas de fora, nada fica atrás da busca.
     expect(config['tools'].search).toBeUndefined();
     expect(config['tools'].definitions[0].defer).toBe('never');
@@ -644,15 +659,45 @@ describe('GitHub Copilot', () => {
     const { portal, web } = await repositories();
     const { copilot, seen } = await service({ signedIn: { login: 'ana', authType: 'user' }, answer: found }, { agentSupport: async () => Promise.reject(new Error('disco cheio')) });
     await copilot.prevalidate(taskInput(portal, web), () => undefined, new AbortController().signal);
-    expect((seen.sessions.at(-1) as { tools: { availableTools: string[] } }).tools.availableTools).toEqual(['builtin:view', 'builtin:grep', 'builtin:glob']);
+    expect((seen.sessions.at(-1) as { tools: { availableTools: string[] } }).tools.availableTools).toEqual(['builtin:view', 'builtin:grep', 'builtin:glob', 'run_program']);
     expect(seen.sessions.at(-1)).not.toHaveProperty('skills.directories');
+  });
+
+  it('perto do teto, avisa o agente uma vez para fechar com o que tem; e conta os tokens e o cache', async () => {
+    const { portal, web } = await repositories();
+    const tokens: TokenUse[] = [];
+    // 45 créditos de um teto de 50: passou dos 80%.
+    const { copilot, seen } = await service({ signedIn: { login: 'ana', authType: 'user' }, answer: found, usageNano: 45e9 }, { onTokens: (each) => tokens.push(each) });
+    const progress: string[] = [];
+    const answer = await copilot.prevalidate(taskInput(portal, web), (text) => progress.push(text), new AbortController().signal);
+    expect(answer.credits).toBe(45);
+    expect(seen.midway).toEqual([{ prompt: expect.stringContaining('Feche agora com o que já descobriu'), source: 'system', mode: 'immediate' }]);
+    expect(progress).toContain('Perto do limite de créditos: o agente vai fechar com o que já tem…');
+    expect(tokens).toEqual([{ input: 10_000, output: 500, cacheRead: 6_000, cacheWrite: 0 }]);
+  });
+
+  it('longe do teto, não interrompe o agente', async () => {
+    const { portal, web } = await repositories();
+    const { copilot, seen } = await service({ signedIn: { login: 'ana', authType: 'user' }, answer: found });
+    await copilot.prevalidate(taskInput(portal, web), () => undefined, new AbortController().signal);
+    expect(seen.midway).toEqual([]);
+  });
+
+  it('a sessão que corrige não ganha a leitura em lote: só as que leem', async () => {
+    const { portal, web } = await repositories();
+    const { copilot, seen } = await service({ signedIn: { login: 'ana', authType: 'user' }, answer: JSON.stringify({ summary: 'Nada a mudar.', files: [] }) });
+    const { remember: _r, ...input } = taskInput(portal, web);
+    await copilot.fix!(input, () => undefined, new AbortController().signal).catch(() => undefined);
+    const config = seen.sessions.at(-1) as { tools: { availableTools: string[]; programmaticToolCalling?: unknown } };
+    expect(config.tools.programmaticToolCalling).toBeUndefined();
+    expect(config.tools.availableTools).not.toContain('run_program');
   });
 
   it('sem o Datadog, a sessão fica só com as três de leitura', async () => {
     const { portal, web } = await repositories();
     const { copilot, seen } = await service({ signedIn: { login: 'ana', authType: 'user' }, answer: found }, { externalTools: async () => [] });
     await copilot.prevalidate(taskInput(portal, web), () => undefined, new AbortController().signal);
-    expect((seen.sessions.at(-1) as { tools: { availableTools: string[] } }).tools.availableTools).toEqual(['builtin:view', 'builtin:grep', 'builtin:glob']);
+    expect((seen.sessions.at(-1) as { tools: { availableTools: string[] } }).tools.availableTools).toEqual(['builtin:view', 'builtin:grep', 'builtin:glob', 'run_program']);
   });
 
 });

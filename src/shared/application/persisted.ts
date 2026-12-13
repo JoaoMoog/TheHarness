@@ -538,6 +538,8 @@ function prevalidation(value: unknown): Prevalidation | undefined {
     ),
     problem: oneOf(value['problem'], RUN_PROBLEMS),
     automatic: value['automatic'] === true ? true : undefined,
+    key: optionalText(value['key']),
+    keptAt: optionalText(value['keptAt']),
     similarTaskIds: nonEmpty(strings(value['similarTaskIds'])),
     cardDraft: isRecord(value['cardDraft'])
       ? compact({

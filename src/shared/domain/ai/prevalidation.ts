@@ -121,3 +121,39 @@ export interface PrevalidationAnswer {
   credits: number;
   model: string;
 }
+
+/* ------------------------------------------- não pagar duas vezes (ideia 5) */
+
+/** Um resumo curto e estável de um texto (cyrb53): igual para o mesmo texto, diferente para quase qualquer mudança. */
+export function shortHash(text: string): string {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+/**
+ * O que a pré-validação leu, num resumo: o texto da tarefa, o código (o commit
+ * de cada repositório, com as mudanças locais), o modelo, as instruções do
+ * agente e as notas que foram junto. Com o mesmo resumo, a resposta anterior
+ * continua valendo e nada é pago de novo.
+ */
+export function prevalidationKey(input: {
+  text: string;
+  systemId: string;
+  model: string;
+  code: readonly string[];
+  noteIds: readonly string[];
+  similarIds?: readonly string[];
+  instructions?: unknown;
+}): string {
+  return shortHash(
+    JSON.stringify([input.text, input.systemId, input.model, [...input.code], [...input.noteIds].sort(), [...(input.similarIds ?? [])].sort(), input.instructions ?? null]),
+  );
+}

@@ -24,6 +24,8 @@ import { readModelSpec } from '@shared/domain/ai/agent-models';
 import type { AgentId } from '@shared/domain/model';
 import { HELPER_DESCRIPTION, HELPER_NAME, helperPrompt } from './agent-support';
 import type { AgentHelper, AgentSupport, AgentSupportFactory } from './agent-support';
+import { CODE_COMPACTION, RUN_PROGRAM_TOOL, WRAP_UP_PROMPT, createMeter, dollarsPerMillion, flexOption, meterNote, shouldWrapUp } from './copilot-tokens';
+import type { Meter, ModelBilling, SdkTokenPrices, TokenPriceUnit, TokenUse, UsageData } from './copilot-tokens';
 
 /**
  * GitHub Copilot, pelo motor em que o Copilot CLI roda (o Copilot SDK da
@@ -89,10 +91,13 @@ export interface SessionLike {
       handlePendingSessionLimitsExhausted(params: { requestId: string; response: { action: 'cancel' } }): Promise<unknown>;
     };
   };
-  on(type: 'assistant.usage', handler: (event: { data: { model?: string; copilotUsage?: { totalNanoAiu?: number } } }) => void): () => void;
+  on(type: 'assistant.usage', handler: (event: { data: UsageData }) => void): () => void;
+  on(type: 'session.compaction_start', handler: (event: { data: unknown }) => void): () => void;
   on(type: 'tool.execution_start', handler: (event: { data: { toolName: string; arguments?: unknown; mcpServerName?: string } }) => void): () => void;
   on(type: 'session_limits_exhausted.requested', handler: (event: { data: { requestId: string } }) => void): () => void;
   sendAndWait(options: { prompt: string; responseSchema?: Record<string, unknown> }, timeout?: number): Promise<{ data?: { content?: string } } | undefined>;
+  /** Uma mensagem no meio do trabalho (o aviso antes do teto); motores antigos não têm. */
+  send?(options: { prompt: string; source?: 'system'; mode?: 'immediate' | 'enqueue' }): Promise<unknown>;
   /** Para o que a sessão está fazendo, coisa que esperar a resposta não faz. */
   abort(): Promise<void>;
   disconnect(): Promise<void>;
@@ -127,7 +132,11 @@ export interface ClientLike {
   listModels(): Promise<SdkModel[]>;
   /** A lista completa: os modelos e os níveis do Automático e da Fusion. Motores antigos não têm. */
   rpc?: {
-    models?: { list(params: Record<string, unknown>): Promise<{ models: SdkModel[]; auto?: { tiers?: SdkAutoTier[] } }> };
+    models?: {
+      list(params: Record<string, unknown>): Promise<{ models: SdkModel[]; auto?: { tiers?: SdkAutoTier[] } }>;
+      /** Em que unidade vem o preço por token de cada modelo (experimental no SDK). */
+      listTokenPriceUnits?(params?: Record<string, unknown>): Promise<{ units?: Array<{ modelId: string; unit: TokenPriceUnit }> }>;
+    };
     /** A cota da conta (experimental no SDK): as requisições premium, por tipo. Motores antigos não têm. */
     account?: { getQuota(params: Record<string, unknown>): Promise<{ quotaSnapshots: Record<string, QuotaSnapshot | undefined> }> };
   };
@@ -141,7 +150,9 @@ export interface SdkModel {
   name?: string;
   capabilities?: { supports?: { reasoningEffort?: boolean } };
   policy?: { state?: string };
-  billing?: { multiplier?: number };
+  billing?: { multiplier?: number; tokenPrices?: SdkTokenPrices };
+  /** "flex" aqui: o modelo aceita o processamento sem pressa, mais barato. */
+  supportedServiceTiers?: string[];
   supportedReasoningEfforts?: string[];
   defaultReasoningEffort?: string;
   modelPickerCategory?: string;
@@ -172,7 +183,7 @@ export function strengthByName(name: string): ModelStrength {
  * e cada nível da Fusion que a conta tem. Nada de nomes fixos: o que a conta
  * não tem não aparece.
  */
-export function catalogOf(models: readonly SdkModel[], tiers: readonly SdkAutoTier[] = []): AiModelInfo[] {
+export function catalogOf(models: readonly SdkModel[], tiers: readonly SdkAutoTier[] = [], billing: ReadonlyMap<string, ModelBilling> = new Map()): AiModelInfo[] {
   const out: AiModelInfo[] = [];
   for (const model of models) {
     if (!model.id) continue;
@@ -188,6 +199,7 @@ export function catalogOf(models: readonly SdkModel[], tiers: readonly SdkAutoTi
       strength: STRENGTH_OF_CATEGORY[model.modelPickerCategory ?? ''] ?? strengthByName(`${model.id} ${name}`),
       ...(PRICES.includes(model.modelPickerPriceCategory ?? '') ? { price: model.modelPickerPriceCategory as AiModelInfo['price'] } : {}),
       ...(typeof model.billing?.multiplier === 'number' ? { multiplier: model.billing.multiplier } : {}),
+      ...withDollars(dollarsPerMillion(billing.get(model.id))),
       ...(efforts.length > 0 ? { efforts } : {}),
       ...(efforts.length > 0 && model.defaultReasoningEffort ? { defaultEffort: model.defaultReasoningEffort } : {}),
       ...(model.policy?.state === 'disabled' ? { disabled: true } : {}),
@@ -197,6 +209,26 @@ export function catalogOf(models: readonly SdkModel[], tiers: readonly SdkAutoTi
     if (!tier.fusionTier || tier.status?.enabled === false || tier.status?.pickerVisible === false) continue;
     if (out.some((model) => model.id === 'fusion' && model.tier === tier.fusionTier)) continue;
     out.push({ id: 'fusion', tier: tier.fusionTier, name: tier.displayName || `Copilot Fusion ${tier.fusionTier}`, router: true, strength: tier.fusionTier === 'standard' ? 'balanced' : 'strong' });
+  }
+  return out;
+}
+
+const withDollars = (dollars: { input: number; output: number } | undefined): { dollars?: { input: number; output: number } } => (dollars ? { dollars } : {});
+
+/**
+ * O preço por token e o flex de cada modelo, como o Copilot publica: o preço
+ * vem sem unidade e a unidade vem à parte (sem ela, créditos).
+ */
+export function billingOf(models: readonly SdkModel[], units: ReadonlyArray<{ modelId: string; unit: TokenPriceUnit }> = []): Map<string, ModelBilling> {
+  const unitOf = new Map(units.map((each) => [each.modelId, each.unit]));
+  const out = new Map<string, ModelBilling>();
+  for (const model of models) {
+    if (!model.id) continue;
+    out.set(model.id, {
+      ...(model.billing?.tokenPrices ? { prices: model.billing.tokenPrices } : {}),
+      unit: unitOf.get(model.id) ?? 'ai_credits',
+      flex: (model.supportedServiceTiers ?? []).includes('flex'),
+    });
   }
   return out;
 }
@@ -451,6 +483,8 @@ export interface CopilotOptions {
   makeClient?: ClientMaker;
   /** Fica sabendo o que aconteceu, para o diagnóstico. Nunca um token, um endereço com código ou o que a IA leu. */
   note?: (what: string, detail?: Record<string, unknown>) => void;
+  /** Os tokens de cada sessão (quanto veio do cache), para o painel de custos: nunca o texto. */
+  onTokens?: (tokens: TokenUse) => void;
   /** As ferramentas de fora do código (as de leitura do Datadog e dos bancos), para os agentes que investigam. */
   externalTools?: ExternalToolsFactory;
   /** As skills do projeto, o ajudante de leitura e a memória de cada agente que lê código. */
@@ -468,6 +502,31 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
   const make = options.makeClient ?? makeSdkClient;
   const note = options.note ?? (() => undefined);
   let current: { key: string; client: ClientLike } | null = null;
+  /** O preço e o flex de cada modelo, lidos uma vez por motor: a lista não gasta crédito. */
+  let billing: { client: ClientLike; map: Promise<Map<string, ModelBilling>> } | null = null;
+
+  function billingFor(client: ClientLike): Promise<Map<string, ModelBilling>> {
+    if (billing?.client === client) return billing.map;
+    const map = (async () => {
+      const full = await client.rpc?.models?.list({}).catch(() => undefined);
+      if (!full) return new Map<string, ModelBilling>();
+      const units = await client.rpc?.models?.listTokenPriceUnits?.({}).catch(() => undefined);
+      return billingOf(full.models, units?.units ?? []);
+    })().catch(() => new Map<string, ModelBilling>());
+    billing = { client, map };
+    return map;
+  }
+
+  /** A conta de uma sessão: créditos, tokens e o modelo que respondeu. */
+  async function meterFor(client: ClientLike, model: string): Promise<{ meter: Meter; prices: Map<string, ModelBilling> }> {
+    const prices = await billingFor(client);
+    return { meter: createMeter(shownModel(model), (id) => prices.get(id)), prices };
+  }
+
+  /** Os tokens vão para o painel mesmo quando o trabalho falha: eles foram gastos. */
+  function reportTokens(meter: Meter): void {
+    if (meter.tokens.input + meter.tokens.output > 0) options.onTokens?.(meter.tokens);
+  }
 
   /** O motor rodando com o que as variáveis dizem agora; iniciado de novo quando elas mudaram. */
   async function clientFor(path: string): Promise<ClientLike> {
@@ -641,21 +700,19 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
     if (signal.aborted) throw stopped();
     const client = await ready();
     const model = ask.model;
+    const { meter, prices } = await meterFor(client, model);
     let session: SessionLike;
     try {
       session = await quiet(client, {
         ...modelOptions(model),
+        // O que pode esperar vai pelo flex, se o modelo aceitar (ideia 8).
+        ...flexOption(ask.what, prices.get(readModelSpec(model).model ?? '')),
         execution: { limits: { maxAiCredits: MIN_CREDITS } },
       });
     } catch (error) {
       throw copilotProblem(error);
     }
-    let credits = 0;
-    let used = shownModel(model);
-    const stopListening = session.on('assistant.usage', (event) => {
-      credits += (event.data.copilotUsage?.totalNanoAiu ?? 0) / 1e9;
-      if (event.data.model) used = event.data.model;
-    });
+    const stopListening = session.on('assistant.usage', (event) => meter.add(event.data));
     // Deixar de esperar a resposta não para o trabalho: a própria sessão recebe a ordem de parar.
     const onStop = (): void => void session.abort().catch(() => undefined);
     signal.addEventListener('abort', onStop, { once: true });
@@ -668,8 +725,8 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
       const answer = await session.sendAndWait({ prompt: ask.prompt, responseSchema: ask.schema as Record<string, unknown> }, ORGANIZE_TIMEOUT_MS);
       if (signal.aborted) throw stopped();
       // O que foi dito e o que a IA respondeu ficam fora do diagnóstico.
-      note(ask.what === 'organize' ? 'copilot organized a request' : ask.what === 'conversation' ? 'copilot read an answer of the Conversa' : 'copilot explained a failed run', { model: used || 'auto', credits });
-      return { answer: answer?.data?.content ?? '', credits, model: used || 'auto' };
+      note(ask.what === 'organize' ? 'copilot organized a request' : ask.what === 'conversation' ? 'copilot read an answer of the Conversa' : `copilot answered: ${ask.what}`, meterNote(meter));
+      return { answer: answer?.data?.content ?? '', credits: meter.credits, model: meter.model || 'auto' };
     } catch (error) {
       if (signal.aborted || isAbort(error)) throw stopped();
       const problem = copilotProblem(error);
@@ -678,6 +735,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
     } finally {
       signal.removeEventListener('abort', onStop);
       stopListening();
+      reportTokens(meter);
       await session.disconnect().catch(() => undefined);
       await client.deleteSession?.(session.sessionId).catch(() => undefined);
     }
@@ -725,6 +783,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
     if (roots.length === 0) throw new PrevalidationError('no-code');
 
     const client = await ready();
+    const { meter, prices } = await meterFor(client, input.model);
     const guard = await readGuard(roots);
     // As skills, o ajudante e a memória: um problema aqui não impede o trabalho, que segue sem eles.
     const support: AgentSupport | null =
@@ -785,28 +844,45 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
         const tools = options['tools'] as { availableTools: string[] };
         options['tools'] = { availableTools: [...tools.availableTools, ...definitions.map((tool) => `custom:${String(tool['name'])}`)], definitions };
       }
+      // Ler em lote (ideia 3): só nas sessões que leem; cada leitura de dentro passa pelo mesmo guarda.
+      if (!job.writable) {
+        const tools = options['tools'] as { availableTools: string[] };
+        options['tools'] = { ...tools, availableTools: [...tools.availableTools, RUN_PROGRAM_TOOL], programmaticToolCalling: { enabled: true } };
+      }
+      // Trabalho longo (ideias 1 e 2): o resumo da conversa começa mais cedo, antes de as leituras velhas pesarem.
+      options['state'] = { ...(options['state'] as Record<string, unknown>), infiniteSessions: CODE_COMPACTION };
+      // O Cérebro lendo um repositório pode esperar: flex, se o modelo aceitar (ideia 8).
+      Object.assign(options, flexOption(job.what, prices.get(readModelSpec(input.model).model ?? '')));
       session = await client.createSession(withSupport(options, support, external.length > 0));
     } catch (error) {
       await support?.skills?.dispose().catch(() => undefined);
       throw copilotProblem(error);
     }
 
-    let credits = 0;
     const engineTools = [
+      ...(job.writable ? [] : [RUN_PROGRAM_TOOL]),
       ...(external.length > 0 ? [TOOL_SEARCH_TOOL] : []),
       ...(support?.skills && support.skills.names.length > 0 ? [SKILL_TOOL] : []),
       ...(support?.helper ? HELPER_TOOLS : []),
     ];
     const allowedTools = [...READ_TOOLS, ...(job.writable ? WRITE_TOOLS.map((tool) => tool.name) : []), ...external.map((tool) => tool.name), ...own.map((tool) => tool.name), ...engineTools];
     const appTools = allowedTools.slice(READ_TOOLS.length).filter((name) => !engineTools.includes(name));
-    let used = shownModel(input.model);
     let outOfBounds = false;
     let overLimit = false;
+    const limit = Math.max(MIN_CREDITS, input.maxCredits);
+    let warned = false;
     const stopListening = [
       session.on('assistant.usage', (event) => {
-        credits += (event.data.copilotUsage?.totalNanoAiu ?? 0) / 1e9;
-        if (event.data.model) used = event.data.model;
+        meter.add(event.data);
+        // Perto do teto (ideia 4): o agente é avisado uma vez, para fechar com o que tem em vez de ser cortado.
+        if (shouldWrapUp(meter.credits, limit, warned) && session.send) {
+          warned = true;
+          progress('Perto do limite de créditos: o agente vai fechar com o que já tem…');
+          note('copilot asked to wrap up', { credits: meter.credits, limit });
+          void session.send({ prompt: WRAP_UP_PROMPT, source: 'system', mode: 'immediate' }).catch(() => undefined);
+        }
       }),
+      session.on('session.compaction_start', () => progress('Resumindo o que já leu, para gastar menos…')),
       session.on('tool.execution_start', (event) => {
         // Só as ferramentas oferecidas (as de leitura, e as de escrita do app ao corrigir); qualquer outra indica que a sessão não é o que deveria ser.
         if (!allowedTools.includes(event.data.toolName) || event.data.mcpServerName) {
@@ -818,6 +894,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
         if (event.data.toolName === SKILL_TOOL) progress(usingSkill(event.data.arguments));
         else if (HELPER_TOOLS.includes(event.data.toolName)) progress('O ajudante de leitura está procurando no código…');
         else if (event.data.toolName === TOOL_SEARCH_TOOL) progress('Procurando a ferramenta certa…');
+        else if (event.data.toolName === RUN_PROGRAM_TOOL) progress('Lendo vários arquivos de uma vez…');
         else if (!appTools.includes(event.data.toolName)) progress(readingNow(event.data.arguments, roots, names));
       }),
       session.on('session_limits_exhausted.requested', (event) => {
@@ -838,24 +915,25 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
         job.writable ? FIX_TIMEOUT_MS : PREVALIDATION_TIMEOUT_MS,
       );
       if (signal.aborted) throw stopped();
-      if (outOfBounds) throw new PrevalidationError('policy', 'a tool that was not offered', credits);
-      if (overLimit) throw new PrevalidationError('over-limit', undefined, credits);
+      if (outOfBounds) throw new PrevalidationError('policy', 'a tool that was not offered', meter.credits);
+      if (overLimit) throw new PrevalidationError('over-limit', undefined, meter.credits);
       const read = job.read(answer?.data?.content ?? '');
-      if (!read) throw new PrevalidationError('unreadable-answer', undefined, credits);
+      if (!read) throw new PrevalidationError('unreadable-answer', undefined, meter.credits);
       // O que o código diz e o que a IA respondeu ficam fora do diagnóstico.
-      note(`copilot ${job.what}`, { model: used || 'auto', credits });
-      return { answer: read, credits, model: used || 'auto' };
+      note(`copilot ${job.what}`, meterNote(meter));
+      return { answer: read, credits: meter.credits, model: meter.model || 'auto' };
     } catch (error) {
       if (signal.aborted || isAbort(error)) throw stopped();
-      if (error instanceof PrevalidationError) throw error.credits === credits ? error : new PrevalidationError(error.kind, error.detail, credits);
-      if (outOfBounds) throw new PrevalidationError('policy', 'a tool that was not offered', credits);
-      if (overLimit) throw new PrevalidationError('over-limit', undefined, credits);
+      if (error instanceof PrevalidationError) throw error.credits === meter.credits ? error : new PrevalidationError(error.kind, error.detail, meter.credits);
+      if (outOfBounds) throw new PrevalidationError('policy', 'a tool that was not offered', meter.credits);
+      if (overLimit) throw new PrevalidationError('over-limit', undefined, meter.credits);
       const problem = copilotProblem(error);
       note(`copilot failed: ${job.what}`, { kind: problem.kind, message: problem.detail ?? '' });
       throw problem;
     } finally {
       signal.removeEventListener('abort', onStop);
       for (const off of stopListening) off();
+      reportTokens(meter);
       await session.disconnect().catch(() => undefined);
       await client.deleteSession?.(session.sessionId).catch(() => undefined);
       await support?.skills?.dispose().catch(() => undefined);
@@ -892,6 +970,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
     async test() {
       const client = await ready();
       const model = options.model();
+      const { meter } = await meterFor(client, model ?? '');
       let session: SessionLike;
       try {
         session = await quiet(client, {
@@ -901,12 +980,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
       } catch (error) {
         throw copilotProblem(error);
       }
-      let credits = 0;
-      let used = shownModel(model);
-      const stopListening = session.on('assistant.usage', (event) => {
-        credits += (event.data.copilotUsage?.totalNanoAiu ?? 0) / 1e9;
-        if (event.data.model) used = event.data.model;
-      });
+      const stopListening = session.on('assistant.usage', (event) => meter.add(event.data));
       try {
         const answer = await session.sendAndWait(
           { prompt: 'Teste de conexão. Responda apenas com {"ok": true}.', responseSchema: TEST_SCHEMA as unknown as Record<string, unknown> },
@@ -914,14 +988,15 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
         );
         const content = answer?.data?.content ?? '';
         if (!/"ok"\s*:\s*true/.test(content)) throw new ConnectError('unexpected', 'the answer was not the one asked for');
-        note('copilot test answered', { model: used || 'auto', credits });
-        return { model: used || 'auto', credits };
+        note('copilot test answered', meterNote(meter));
+        return { model: meter.model || 'auto', credits: meter.credits };
       } catch (error) {
         const problem = copilotProblem(error);
         note('copilot test failed', { kind: problem.kind, message: problem.detail ?? '' });
         throw problem;
       } finally {
         stopListening();
+        reportTokens(meter);
         await session.disconnect().catch(() => undefined);
         await client.deleteSession?.(session.sessionId).catch(() => undefined);
       }
@@ -945,7 +1020,11 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
         // A lista completa traz os níveis da Fusion; motores sem ela dão só os modelos.
         const full = await client.rpc?.models?.list({}).catch(() => undefined);
         const models = full?.models ?? (await client.listModels());
-        const listed = catalogOf(models, full?.auto?.tiers ?? []);
+        // O preço por token de cada modelo, na unidade que o Copilot diz (ideia 7); guardado para a conta das sessões.
+        const units = full ? await client.rpc?.models?.listTokenPriceUnits?.({}).catch(() => undefined) : undefined;
+        const prices = billingOf(models, units?.units ?? []);
+        billing = { client, map: Promise.resolve(prices) };
+        const listed = catalogOf(models, full?.auto?.tiers ?? [], prices);
         note('copilot models listed', { models: listed.length });
         return listed;
       } catch (error) {

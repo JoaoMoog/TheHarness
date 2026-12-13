@@ -1,3 +1,4 @@
+import { prevalidationKey } from '../../domain/ai/prevalidation';
 import type { ClonedRepositories, ConnectInput, MaestroApi, ImportedConfiguration, Snapshot } from '../../contracts/api';
 import { withOutsideSpend } from '../../domain/costs/spend-log';
 import type { AiProviderId, BrainNote, ConnectableId, ConnectionStep, PrevalidationProblem, RepositoryDef, Task } from '../../domain/model';
@@ -536,6 +537,8 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       : [];
 
     runs.get(taskId)?.controller.abort();
+    // A leitura anterior, antes de esta tomar o lugar dela: se nada mudou, ela volta sem gastar (ideia 5).
+    const before = task.prevalidation?.status === 'done' && task.prevalidation.key ? task.prevalidation : undefined;
     const context = host.context();
     const runId = context.newId('pv');
     write(
@@ -591,10 +594,29 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     }, timeoutMs);
 
     // O trabalho continua depois que isto retorna; a tarefa mostra em que pé ele está.
+    const model = modelFor(snapshot, 'prevalidator');
+    const instructions = instructionsFor(snapshot);
     const done = meaningFor(snapshot, services, text)
       .then((meaning) => stillThere([...summary, ...matching(meaning)], repositories))
-      .then((notes) =>
-        ai.prevalidate(
+      .then(async (notes) => {
+        const code = await codeVersions(repositories);
+        const key = code
+          ? prevalidationKey({
+              text,
+              systemId: system.id,
+              model,
+              code,
+              // O que a própria leitura desta tarefa ensinou ao Cérebro não conta como novidade para ela.
+              noteIds: notes.filter((note) => !(note.source.kind === 'code' && note.source.taskId === taskId)).map((note) => note.id),
+              similarIds: alike.map((each) => each.id),
+              instructions,
+            })
+          : undefined;
+        if (key && before?.key === key && !controller.signal.aborted) {
+          write(connected.keepPrevalidation(read(), taskId, runId, before, host.context()));
+          return null;
+        }
+        const answer = await ai.prevalidate(
           {
             taskId: task.id,
             task: { title: task.title, summary: task.summary, acceptance: task.acceptance, requestedBy: task.requestedBy, followUps },
@@ -603,9 +625,9 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
             notes: notes.map((note) => ({ id: note.id, text: note.text, label: noteLabel(note), ...(inSummary.has(note.id) ? { summary: true } : {}) })),
             ...(similar.length > 0 ? { similar } : {}),
             remember: snapshot.settings.learnAlone,
-            model: modelFor(snapshot, 'prevalidator'),
+            model,
             maxCredits: credits,
-            ...instructionsFor(snapshot),
+            ...instructions,
           },
           (progress) => {
             const at = Date.now();
@@ -614,9 +636,12 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
             write(connected.prevalidationProgress(read(), taskId, runId, progress));
           },
           controller.signal,
-        ),
-      )
-      .then(async (answer) => {
+        );
+        return { answer, key };
+      })
+      .then(async (ran) => {
+        if (!ran) return;
+        const { answer, key } = ran;
         if (controller.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
         const now = read().tasks.find((candidate) => candidate.id === taskId);
         const finished = connected.finishPrevalidation(
@@ -627,6 +652,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
           now ? askedOf(now) !== asked : false,
           host.context(),
           alike.map((each) => each.id),
+          key,
         );
         write(withTaskSpend(finished, taskId, { provider: chosen!.id, kind: 'prevalidation', credits: answer.credits, at: host.context().now }));
         await learnFromCode(taskId, answer.remember);
@@ -654,6 +680,17 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
         if (runs.get(taskId)?.runId === runId) runs.delete(taskId);
       });
     return { done };
+  }
+
+  /** A versão do código de cada repositório; sem como saber de algum, nada (e a leitura é feita, como sempre). */
+  async function codeVersions(repositories: readonly RepositoryDef[]): Promise<string[] | undefined> {
+    const version = services.repos?.codeVersion;
+    if (!version) return undefined;
+    try {
+      return await Promise.all(repositories.map((repository) => version(repository.localPath)));
+    } catch {
+      return undefined;
+    }
   }
 
   /**

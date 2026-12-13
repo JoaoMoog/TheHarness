@@ -396,6 +396,38 @@ describe('a pré-validação e o Cérebro', () => {
     expect(app.get().tasks.find((task) => task.id === 't-4533')?.history[0]?.text).toBe('A IA pré-validou a tarefa.');
   });
 
+  it('não paga duas vezes: com o mesmo card e o mesmo código, a leitura anterior continua valendo', async () => {
+    const base = fakes();
+    let code = 'abc123';
+    let paid = 0;
+    const services: Services = {
+      ...base,
+      repos: { ...base.repos!, codeVersion: async () => code },
+      ai: { ...base.ai!, prevalidate: (...args) => (paid++, base.ai!.prevalidate(...args)) },
+    };
+    const app = host(services, sample());
+    const run = () => app.get().tasks.find((task) => task.id === 't-4533')!.prevalidation!;
+    await app.actions.prevalidateTask('t-4533');
+    await until(() => run().status === 'done');
+    const first = run();
+    const usedBefore = app.get().aiUsage.used;
+    expect(first.key).toBeTruthy();
+
+    // Nada mudou: a mesma resposta volta, sem chamar a IA nem gastar.
+    await app.actions.prevalidateTask('t-4533');
+    await until(() => run().status === 'done');
+    expect(paid).toBe(1);
+    expect(run()).toMatchObject({ runId: first.runId, findings: first.findings, keptAt: expect.any(String) });
+    expect(app.get().aiUsage.used).toBe(usedBefore);
+    expect(app.get().tasks.find((task) => task.id === 't-4533')?.history[0]?.text).toMatch(/Nada mudou no card nem no código/);
+
+    // O código mudou: a IA lê de novo.
+    code = 'def456';
+    await app.actions.prevalidateTask('t-4533');
+    await until(() => run().status === 'done' && run().runId !== first.runId);
+    expect(paid).toBe(2);
+  });
+
   it('transforma uma correção em nota, e a próxima pré-validação a leva junto', async () => {
     const app = host(fakes(), sample());
     await app.actions.prevalidateTask('t-4533');

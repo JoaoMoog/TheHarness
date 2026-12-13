@@ -1,3 +1,5 @@
+import { withTokens } from '../domain/costs/spend-log';
+import type { TokenTally } from '../domain/costs/spend-log';
 import type { MaestroApi, Snapshot } from '../contracts/api';
 import type { AppProblem, BrainNote, ConnectionId, NoteKind } from '../domain/model';
 import { fileOf } from '../domain/brain/brain-file';
@@ -143,6 +145,8 @@ export interface Engine extends MaestroApi {
   recordDatabaseQuery(entry: Omit<DatabaseQueryLog, 'id' | 'at'>): void;
   /** O que uma ferramenta da AWS do especialista em CloudFormation viu: vai para a conferência em andamento da tarefa. */
   recordCloudEvidence(taskId: string, entry: CloudEvidence): void;
+  /** Os tokens de uma sessão da IA (quanto veio do cache): vão para o livro de custos do dia. */
+  recordTokens(tokens: TokenTally): void;
   /**
    * Um agente anotou o que aprendeu enquanto trabalhava: vira uma nota do
    * Cérebro que espera alguém aprovar (desligado em Ajustes, nada é guardado).
@@ -961,6 +965,11 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
 
     recordDatabaseQuery: databases.recordDatabaseQuery,
     recordCloudEvidence: cloud.recordCloudEvidence,
+
+    recordTokens(tokens) {
+      const next = withTokens(snapshot, tokens, context().now);
+      if (next !== snapshot) update(next);
+    },
 
     suggestBrainNote(lesson) {
       if (snapshot.settings.agentMemory === false) return { kept: false, why: 'off' };
