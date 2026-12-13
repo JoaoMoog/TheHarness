@@ -246,6 +246,7 @@ describe('Automático, ligado', () => {
     // Sobram 25: não cabe nem a leitura de um pedido.
     const spent = await open({
       before: (state) => {
+        state.variables = { ...state.variables, COPILOT_LIMITE_DIA: { value: '100', source: 'you' } };
         state.aiUsage = { ...state.aiUsage, automatic: { day: TODAY, used: 75 } };
       },
     });
@@ -511,11 +512,35 @@ describe('as regras do Automático', () => {
   const sample: Snapshot = buildSampleSnapshot(NOW);
 
   it('conta o dia, e segura uma execução inteira antes de ela começar', () => {
+    // Sem orçamento do mês: o limite do dia de Avançado (ou 100).
+    const plain = { ...sample, spendLog: [], variables: sample.variables.filter((variable) => variable.name !== 'IA_ORCAMENTO_MES') };
     const usage = { ...sample.aiUsage, automatic: { day: TODAY, used: 55 } };
-    expect(automaticBudget({ ...sample, aiUsage: usage }, NOW)).toEqual({ limit: 100, used: 55, left: 45 });
-    expect(canAfford({ ...sample, aiUsage: usage }, 30, NOW)).toBe(true);
-    expect(canAfford({ ...sample, aiUsage: usage }, 50, NOW)).toBe(false);
-    expect(automaticBudget({ ...sample, aiUsage: { ...usage, automatic: { day: '2026-11-24', used: 99 } } }, NOW).left).toBe(100);
+    expect(automaticBudget({ ...plain, aiUsage: usage }, NOW)).toEqual({ limit: 100, used: 55, left: 45, from: 'day', monthOver: false });
+    expect(canAfford({ ...plain, aiUsage: usage }, 30, NOW)).toBe(true);
+    expect(canAfford({ ...plain, aiUsage: usage }, 50, NOW)).toBe(false);
+    expect(automaticBudget({ ...plain, aiUsage: { ...usage, automatic: { day: '2026-11-24', used: 99 } } }, NOW).left).toBe(100);
+  });
+
+  it('um orçamento só: o dia sai do que sobra no mês, e o Automático pausa quando o mês acaba', () => {
+    const budget = (dollars: string, extra: Snapshot['variables'] = []): Snapshot['variables'] => [
+      ...sample.variables.filter((variable) => variable.name !== 'IA_ORCAMENTO_MES' && variable.name !== 'COPILOT_LIMITE_DIA'),
+      { name: 'IA_ORCAMENTO_MES', value: dollars, set: true, source: 'you' },
+      ...extra,
+    ];
+    const day = (date: string, credits: number) => ({ day: date, credits, runs: 1, byProvider: { copilot: credits }, byArea: {}, bySystem: {}, byType: {}, byTask: {} });
+    // US$ 50 no mês, US$ 30 gastos até ontem: sobram 2.000 créditos para 4 dias úteis (25, 26, 27 e 30 de novembro).
+    const log = [day('2026-11-03', 3000), day(TODAY, 200)];
+    const usage = { ...sample.aiUsage, automatic: { day: TODAY, used: 120 } };
+    expect(automaticBudget({ ...sample, variables: budget('50'), spendLog: log, aiUsage: usage }, NOW)).toEqual({ limit: 500, used: 120, left: 380, from: 'month', monthOver: false });
+    // O limite do dia de Avançado continua sendo um teto.
+    const capped = budget('50', [{ name: 'COPILOT_LIMITE_DIA', value: '150', set: true, source: 'you' }]);
+    expect(automaticBudget({ ...sample, variables: capped, spendLog: log, aiUsage: usage }, NOW).limit).toBe(150);
+    // Gastou o mês inteiro: nada sobra, nem para a leitura de um pedido; o que a pessoa pede com um clique não passa por aqui.
+    const over = automaticBudget({ ...sample, variables: budget('30'), spendLog: log, aiUsage: usage }, NOW);
+    expect(over).toMatchObject({ limit: 0, left: 0, monthOver: true });
+    expect(canAfford({ ...sample, variables: budget('30'), spendLog: log, aiUsage: usage }, 30, NOW)).toBe(false);
+    // O mês virou: o livro do mês passado não conta.
+    expect(automaticBudget({ ...sample, variables: budget('30'), spendLog: log, aiUsage: usage }, new Date(2026, 11, 1, 9)).monthOver).toBe(false);
   });
 
   it('diz o que impede o código de ser lido, na ordem em que a pessoa resolveria', () => {

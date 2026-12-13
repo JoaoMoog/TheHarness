@@ -68,7 +68,8 @@ export const QUESTION_GROUPS: readonly QuestionGroup[] = [
   },
   {
     id: 'spend',
-    questions: [number('IA_ORCAMENTO_MES', 'dollars', 1_000_000), number('COPILOT_LIMITE_DIA', 'credits', 10_000), number('COPILOT_LIMITE_CREDITOS', 'credits', 10_000)],
+    // Um orçamento só (0.36.0): o limite do dia e o teto por trabalho saem dele, e os dois em créditos ficam em Avançado.
+    questions: [number('IA_ORCAMENTO_MES', 'dollars', 1_000_000)],
   },
   {
     id: 'health',

@@ -2474,7 +2474,7 @@ export const t = {
         'Só vale enquanto o app ainda não tem a lista de modelos do Copilot. Com a lista, cada agente usa o modelo dele (o sugerido para o trabalho, ou o que você escolheu na tela Agentes). Com "auto", o Copilot escolhe.',
       COPILOT_LIMITE_CREDITOS: 'Máximo de créditos de IA que uma pré-validação pode gastar. 1 crédito vale US$ 0,01.',
       COPILOT_LIMITE_DIA:
-        'Máximo de créditos de IA que o app gasta sozinho por dia, com o Automático ligado. O que você pede com um clique não conta.',
+        'Máximo de créditos de IA que o app gasta sozinho por dia, com o Automático ligado. O que você pede com um clique não conta. Com um orçamento do mês (IA_ORCAMENTO_MES), o limite do dia sai dele e este vira só um teto.',
       GITHUB_ENTRADA:
         '"github" (padrão): a conta do github.com, pessoal ou da empresa com SSO. "ghe": o GitHub da empresa com domínio próprio (ghe.com), no endereço abaixo. "entra": a conta gerenciada pela empresa (EMU), com o login da Microsoft.',
       GITHUB_HOST: 'Só com "ghe": o endereço do GitHub da empresa, como https://empresa.ghe.com.',
@@ -3443,6 +3443,11 @@ export const t = {
       'O GitHub Copilot não está conectado: as tarefas são escritas com regras simples e o código não é lido. Conecte em Conexões.',
     automaticPaused: 'O GitHub Copilot precisa de atenção em Conexões. O que chegar espera até ele voltar.',
     automaticToday: (used: number, limit: number) => `Hoje: ${used} de ${limit} créditos`,
+    /** O Automático parou porque o orçamento do mês acabou (`domain/costs/budget`). */
+    automaticMonthOver: (budget: string) =>
+      `Pausado: a IA já gastou o orçamento do mês (${budget}). O Automático volta no mês que vem, ou quando você subir o orçamento. O que você pede com um clique continua funcionando.`,
+    /** De onde vem o limite de hoje quando há orçamento do mês. */
+    automaticFromMonth: (budget: string) => `O limite de hoje sai do orçamento de ${budget} por mês: o que sobra, dividido pelos dias úteis que faltam.`,
     onThisPage: {
       label: 'Nesta página',
       automatic: 'Automático',

@@ -5,10 +5,10 @@ import type { Task } from '../tasks/model';
 import { totalCredits } from '../tasks/cost';
 import { deliveredAt } from '../tasks/flow-time';
 import { costConfig, systemOfTag } from '../delivery/aws-cost';
-import { variableValue } from '../connections/variables';
 import { parseLocalDate, toLocalDateString } from '../../kernel/time';
 import type { SpendArea, SpendDay } from './spend-log';
 import { OUTSIDE_TASK_AREAS } from './spend-log';
+import { monthlyBudget } from './budget';
 
 /**
  * O painel de custos para quem decide: quanto a IA gastou no período, se o mês
@@ -145,11 +145,7 @@ const daysInMonth = (day: string): number => {
 const monthStart = (day: string): string => `${day.slice(0, 7)}-01`;
 const monthEnd = (day: string): string => `${day.slice(0, 7)}-${String(daysInMonth(day)).padStart(2, '0')}`;
 
-/** O orçamento da IA por mês, em dólares (IA_ORCAMENTO_MES). 0 ou vazio: sem orçamento. */
-export function monthlyBudget(snapshot: Pick<Snapshot, 'variables'>): number | undefined {
-  const value = Number(variableValue(snapshot.variables, 'IA_ORCAMENTO_MES'));
-  return Number.isFinite(value) && value > 0 ? value : undefined;
-}
+export { monthlyBudget };
 
 /** O período em dias locais, do primeiro ao último (o último pode estar no futuro, no mês corrente). */
 export function periodRange(period: CostPeriod, today: string): { from: string; to: string } {

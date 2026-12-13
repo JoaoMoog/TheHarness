@@ -3,6 +3,7 @@ import type { InboxItem, PrevalidationWait, Task } from '../model';
 import { automaticUsedToday } from './usage';
 import { variableValue } from '../connections/variables';
 import { aiTarget } from '../ai/ai-provider';
+import { monthAllowance } from '../costs/budget';
 
 /**
  * As regras do Automático, a parte do app que transforma o que chega em
@@ -23,18 +24,45 @@ const numberOf = (snapshot: Pick<Snapshot, 'variables'>, name: string, fallback:
   return Number.isFinite(value) && value > 0 ? value : fallback;
 };
 
-/** O orçamento de hoje: o limite, o que foi gasto e o que sobra. */
-export function automaticBudget(snapshot: Pick<Snapshot, 'variables' | 'aiUsage'>, now: Date): { limit: number; used: number; left: number } {
-  const limit = numberOf(snapshot, 'COPILOT_LIMITE_DIA', DEFAULT_DAILY_CREDITS);
+/** Se a pessoa deu um valor para a variável (em Avançado), em vez de deixar o padrão. */
+const givenByPerson = (snapshot: Pick<Snapshot, 'variables'>, name: string): boolean =>
+  snapshot.variables.some((variable) => variable.name === name && variable.source !== 'default' && variable.value !== undefined && variable.value.trim() !== '');
+
+export interface AutomaticBudget {
+  /** O que o Automático pode gastar hoje, em créditos. */
+  limit: number;
+  used: number;
+  left: number;
+  /** De onde vem o limite: o orçamento do mês (IA_ORCAMENTO_MES) ou o limite do dia de Avançado. */
+  from: 'month' | 'day';
+  /** O orçamento do mês acabou: o Automático está pausado até o mês virar. */
+  monthOver: boolean;
+}
+
+/**
+ * O orçamento de hoje: o limite, o que foi gasto e o que sobra. Com um
+ * orçamento do mês (`domain/costs/budget`), o limite sai dele; o limite do dia
+ * de Avançado, quando a pessoa deu um, continua sendo um teto.
+ */
+export function automaticBudget(snapshot: Pick<Snapshot, 'variables' | 'aiUsage' | 'spendLog'>, now: Date): AutomaticBudget {
   const used = automaticUsedToday(snapshot.aiUsage, now);
-  return { limit, used, left: Math.max(0, limit - used) };
+  const month = monthAllowance(snapshot, now);
+  if (!month) {
+    const limit = numberOf(snapshot, 'COPILOT_LIMITE_DIA', DEFAULT_DAILY_CREDITS);
+    return { limit, used, left: Math.max(0, limit - used), from: 'day', monthOver: false };
+  }
+  const daily = givenByPerson(snapshot, 'COPILOT_LIMITE_DIA') ? Math.min(month.daily, numberOf(snapshot, 'COPILOT_LIMITE_DIA', DEFAULT_DAILY_CREDITS)) : month.daily;
+  const limit = month.over ? 0 : daily;
+  // O que sobra hoje nunca passa do que sobra no mês.
+  const left = month.over ? 0 : Math.max(0, Math.min(limit - used, month.budget - month.spent));
+  return { limit, used, left, from: 'month', monthOver: month.over };
 }
 
 /** O máximo que uma pré-validação pode gastar: o que é reservado do orçamento do dia antes de ela começar. */
 export const runCeiling = (snapshot: Pick<Snapshot, 'variables'>): number => numberOf(snapshot, 'COPILOT_LIMITE_CREDITOS', DEFAULT_RUN_CREDITS);
 
 /** Se o Automático pode bancar este passo agora: o teto inteiro precisa caber no que sobra hoje. */
-export const canAfford = (snapshot: Pick<Snapshot, 'variables' | 'aiUsage'>, ceiling: number, now: Date): boolean =>
+export const canAfford = (snapshot: Pick<Snapshot, 'variables' | 'aiUsage' | 'spendLog'>, ceiling: number, now: Date): boolean =>
   automaticBudget(snapshot, now).left >= ceiling;
 
 /**

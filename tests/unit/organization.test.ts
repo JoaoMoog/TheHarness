@@ -112,11 +112,14 @@ describe('Ajustes em perguntas', () => {
   });
 
   it('confere os números pelo que a pergunta aceita', () => {
-    const daily = QUESTION_GROUPS.flatMap((group) => group.questions).find((each) => each.variable === 'COPILOT_LIMITE_DIA')!;
-    expect(checkAnswer(daily, '150')).toEqual({ value: '150' });
-    expect(checkAnswer(daily, '10')).toEqual({ problem: 'not-a-number' });
-    expect(checkAnswer(daily, '1,5')).toEqual({ problem: 'not-a-number' });
-    expect(checkAnswer(daily, '')).toEqual({ problem: 'empty' });
+    // Um orçamento só (0.36.0): os limites em créditos saíram das perguntas e ficam em Avançado.
+    const all = QUESTION_GROUPS.flatMap((group) => group.questions);
+    expect(all.some((each) => each.variable === 'COPILOT_LIMITE_DIA' || each.variable === 'COPILOT_LIMITE_CREDITOS')).toBe(false);
+    const budget = all.find((each) => each.variable === 'IA_ORCAMENTO_MES')!;
+    expect(checkAnswer(budget, '150')).toEqual({ value: '150' });
+    expect(checkAnswer(budget, '-1')).toEqual({ problem: 'not-a-number' });
+    expect(checkAnswer(budget, '1,5')).toEqual({ problem: 'not-a-number' });
+    expect(checkAnswer(budget, '')).toEqual({ problem: 'empty' });
     const window = QUESTION_GROUPS.flatMap((group) => group.questions).find((each) => each.variable === 'SAUDE_JANELA_MINUTOS')!;
     expect(checkAnswer(window, '0')).toEqual({ value: '0' });
   });

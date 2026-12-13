@@ -6,8 +6,8 @@ test.describe('painel de custos', () => {
     await page.goto('/#custos');
     await expect(page.getByRole('heading', { level: 1, name: 'Custos' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Partes de Inteligência' }).getByRole('link', { name: 'Custos' })).toHaveAttribute('aria-current', 'page');
-    // O exemplo gasta no ritmo de passar do orçamento de US$ 60.
-    await expect(page.getByRole('status').filter({ hasText: 'acima do orçamento de US$ 60,00' })).toBeVisible();
+    // O exemplo gasta no ritmo de passar do orçamento de US$ 75.
+    await expect(page.getByRole('status').filter({ hasText: 'acima do orçamento de US$ 75,00' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Gasto com IA' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Previsão para o mês' })).toBeVisible();
     await expect(page.getByRole('meter', { name: /usado/ })).toBeVisible();
@@ -41,7 +41,7 @@ test.describe('painel de custos', () => {
 
   test('o orçamento é uma pergunta dos Ajustes', async ({ page }) => {
     await page.goto('/#ajustes');
-    await expect(page.getByText('Quanto a IA pode gastar por mês, no total?')).toBeVisible();
+    await expect(page.getByText('Quanto a IA pode gastar por mês?')).toBeVisible();
   });
 
   test('numa tela estreita, nada sai para o lado', async ({ page }) => {

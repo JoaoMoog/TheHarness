@@ -63,19 +63,21 @@ test.describe('Ajustes em perguntas', () => {
     await review.getByRole('radio', { name: 'Sim, mas só comenta' }).check();
     await expect(page.getByText('Resposta salva.').first()).toBeVisible();
 
-    const daily = questions.getByRole('spinbutton', { name: 'Quanto de Copilot o Maestro pode gastar sozinho por dia?' });
-    await daily.fill('10');
-    await daily.press('Enter');
-    await expect(questions.getByText('Escreva um número inteiro de 30 a 10000.')).toBeVisible();
-    await daily.fill('200');
-    await expect(questions.getByText('200 créditos (US$ 2,00)')).toBeVisible();
-    await daily.press('Enter');
+    // Um orçamento só, em dólares; os limites em créditos ficam no Avançado.
+    await expect(questions.getByRole('spinbutton', { name: 'Quanto de Copilot o Maestro pode gastar sozinho por dia?' })).toHaveCount(0);
+    const budget = questions.getByRole('spinbutton', { name: 'Quanto a IA pode gastar por mês?' });
+    await budget.fill('2000000');
+    await budget.press('Enter');
+    await expect(questions.getByText('Escreva um número inteiro de 0 a 1000000.')).toBeVisible();
+    await budget.fill('200');
+    await expect(questions.getByText('US$ 200,00 por mês')).toBeVisible();
+    await budget.press('Enter');
 
     // No Avançado, os mesmos valores, com o nome técnico.
     await page.getByRole('navigation', { name: 'Partes de Ajustes' }).getByRole('link', { name: 'Avançado' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Avançado' })).toBeVisible();
     await expect(page.getByRole('textbox', { name: /Revisão da IA antes de subir/ })).toHaveValue('avisar');
-    await expect(page.getByRole('textbox', { name: /Limite por dia no Automático/ })).toHaveValue('200');
+    await expect(page.getByRole('textbox', { name: /Orçamento da IA por mês/ })).toHaveValue('200');
 
     // A busca do Avançado acha pelo nome técnico ou pelo que faz.
     await page.getByRole('searchbox', { name: 'Procurar pelo nome ou pelo que faz' }).fill('proxy');

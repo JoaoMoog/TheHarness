@@ -186,7 +186,7 @@ export const costsTexts = {
   /** O aviso do sino. */
   alert: (state: Exclude<BudgetState, 'ok'>, budget: Budget, forecast?: number): { title: string; body: string } =>
     state === 'over'
-      ? { title: 'A IA passou do orçamento do mês', body: `${usd(budget.spent)} gastos, de ${usd(budget.limit)}.` }
+      ? { title: 'A IA passou do orçamento do mês', body: `${usd(budget.spent)} gastos, de ${usd(budget.limit)}. O Automático pausou até o mês virar; o que você pede com um clique continua.` }
       : state === 'heading-over'
         ? { title: 'A IA está no ritmo de passar do orçamento', body: `O mês deve fechar em ${usd(forecast ?? budget.spent)}; o orçamento é ${usd(budget.limit)}.` }
         : { title: 'A IA está perto do orçamento do mês', body: `${usd(budget.spent)} gastos, de ${usd(budget.limit)} (${percent(budget.used)}).` },

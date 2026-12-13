@@ -5,6 +5,8 @@ import type { LocalAiChoice, LocalAiModel, LocalAiPurpose, Settings } from '@sha
 import { clock, dayLabel, timeAgo } from '@shared/presentation/format/dates';
 import { dayLogSettingsOf, dayLogStatus, nextReminder } from '@shared/domain/checkin/day-log';
 import { aiPaused, automaticBudget } from '@shared/domain/tasks/auto';
+import { monthlyBudget } from '@shared/domain/costs/budget';
+import { usd } from '@shared/presentation/textos-costs';
 import { LOCAL_AI_FILES_PAGE, memoryToWork, sizeLabel, wordsPerSecond } from '@shared/domain/ai/local-ai';
 import { shortcutFromPress } from '@shared/kernel/shortcut';
 import { VoiceTestCard } from '@/components/voice-test';
@@ -203,13 +205,21 @@ function AutomaticPanel(): ReactNode {
     status = <p className="rounded-md bg-warning-soft px-3.5 py-2.5 text-sm">{t.settings.automaticPaused}</p>;
   } else if (!features.organize) {
     status = <p className="rounded-md bg-muted px-3.5 py-2.5 text-sm">{t.settings.automaticWithoutAi}</p>;
+  } else if (budget.monthOver) {
+    status = (
+      <p className="rounded-md bg-warning-soft px-3.5 py-2.5 text-sm" data-testid="automatic-month-over">
+        {t.settings.automaticMonthOver(usd(monthlyBudget(snapshot) ?? 0))}
+      </p>
+    );
   } else {
     const today = t.settings.automaticToday(budget.used, budget.limit);
     status = (
       <div className="flex flex-col gap-1.5">
         <p className="text-sm tabular-nums">{today}</p>
         <Progress value={Math.min(budget.used, budget.limit)} max={budget.limit} aria-label={today} className="max-w-xs" />
-        <p className="text-caption text-muted-foreground">{t.settings.automaticLimit}</p>
+        <p className="text-caption text-muted-foreground">
+          {budget.from === 'month' ? t.settings.automaticFromMonth(usd(monthlyBudget(snapshot) ?? 0)) : t.settings.automaticLimit}
+        </p>
       </div>
     );
   }
