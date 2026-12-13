@@ -18,6 +18,32 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.37.0',
+    items: [
+      {
+        title: 'Peça ao Maestro entende dias da semana',
+        text: '"Agenda a Subida do #4521 sexta às 22h", "amanhã", "depois de amanhã" e datas como 20/12 agora funcionam. Quando a regra fixa não entende o pedido, o botão "Pedir ao Copilot para entender" usa o modelo barato do seu Copilot e mostra o que entendeu antes de fazer.',
+      },
+      {
+        title: 'Um relógio só para o dia',
+        text: 'O check-in e a Sala de controle agora concordam sobre quando é manhã, meio do dia e fim do dia: o fim do dia começa 30 minutos antes do lembrete de registrar o dia.',
+      },
+      {
+        title: 'Túnel SSH nos bancos de dados',
+        text: 'Conexões do DBeaver com túnel SSH agora entram no Maestro, e dá para digitar um túnel à mão (senha ou arquivo de chave). Na primeira vez o Maestro guarda a impressão digital do servidor SSH e recusa se ela mudar. O banco continua só leitura.',
+        go: { label: 'Abrir Conexões', to: { screen: 'connections' } },
+      },
+      {
+        title: 'Gravação mais leve e tarefas antigas no arquivo',
+        text: 'O Maestro grava os seus dados no máximo uma vez por segundo e não regrava quando nada mudou. Tarefas concluídas há mais de 90 dias vão para um arquivo à parte; a busca ainda as acha, e "Trazer de volta" devolve os detalhes.',
+      },
+      {
+        title: 'Guia e README em dia',
+        text: 'O guia do Maestro (docs/guia.html) e o README agora saem da própria ajuda do app: o "?" de cada bloco, o glossário e estas novidades.',
+      },
+    ],
+  },
+  {
     version: '0.36.0',
     items: [
       {

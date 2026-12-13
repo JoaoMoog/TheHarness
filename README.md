@@ -18,7 +18,250 @@ navegador.
 simples e com os prints das telas, para que o app serve, como funciona, o que
 configurar, como instalar e como testar. Abra o arquivo no navegador.
 
-## Em que pé está
+## O que mudou em cada versão
+
+<!-- gerado:versoes -->
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.37.0**.
+
+O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
+As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.37.0
+
+- **Peça ao Maestro entende dias da semana.** "Agenda a Subida do #4521 sexta às 22h", "amanhã", "depois de amanhã" e datas como 20/12 agora funcionam. Quando a regra fixa não entende o pedido, o botão "Pedir ao Copilot para entender" usa o modelo barato do seu Copilot e mostra o que entendeu antes de fazer.
+- **Um relógio só para o dia.** O check-in e a Sala de controle agora concordam sobre quando é manhã, meio do dia e fim do dia: o fim do dia começa 30 minutos antes do lembrete de registrar o dia.
+- **Túnel SSH nos bancos de dados.** Conexões do DBeaver com túnel SSH agora entram no Maestro, e dá para digitar um túnel à mão (senha ou arquivo de chave). Na primeira vez o Maestro guarda a impressão digital do servidor SSH e recusa se ela mudar. O banco continua só leitura.
+- **Gravação mais leve e tarefas antigas no arquivo.** O Maestro grava os seus dados no máximo uma vez por segundo e não regrava quando nada mudou. Tarefas concluídas há mais de 90 dias vão para um arquivo à parte; a busca ainda as acha, e "Trazer de volta" devolve os detalhes.
+- **Guia e README em dia.** O guia do Maestro (docs/guia.html) e o README agora saem da própria ajuda do app: o "?" de cada bloco, o glossário e estas novidades.
+
+### 0.36.0
+
+- **Pôr à prova confere mais coisas.** "Conferir de verdade" agora também lê o CloudFormation (a AWS valida um modelo mínimo, sem criar nada), lista as vozes do Polly, acha as skills dos agentes e pergunta ao Maestro no VS Code se ele responde. "Já rodou de verdade" conta o uso real de cada um.
+- **Ensaio também na AWS.** Com a chave da AWS no modo ensaio, o especialista em CloudFormation confere o modelo e a pilha, mas não faz o rascunho da subida (change set): ele aparece em "O que o ensaio segurou", com a pilha e a região.
+
+### 0.35.0
+
+- **Toda a IA pelo seu GitHub Copilot.** Os agentes, a Conversa, o Teams e o resto da IA do Maestro usam só o seu GitHub Copilot. A conexão da AWS continua, com o nome AWS: ela cuida da voz do check-in (Amazon Polly), da saúde de produção, dos custos e do especialista em CloudFormation. O botão Testar da AWS só confere de quem é a conta, sem gastar nada.
+- **O agente fecha antes de estourar o limite.** Quando um trabalho chega a 80% do limite de créditos, o Maestro avisa o agente para fechar com o que já descobriu e dizer o que ficou sem conferir. Antes, ele era cortado no meio e o gasto se perdia.
+- **Pré-validar de novo sem pagar de novo.** Se nem o card, nem o código, nem o modelo mudaram desde a última pré-validação, a resposta anterior continua valendo e nenhum crédito é gasto. A tarefa mostra quando isso foi conferido.
+- **Trabalhos longos gastam menos.** Nos trabalhos de código, o Copilot resume o que já foi lido mais cedo e, nos planos pagos, pode ler vários arquivos de uma vez, devolvendo só o que importa. O que roda sozinho e pode esperar (resumo da manhã, notas da versão, Cérebro lendo um repositório) usa o processamento flex, mais barato, quando o modelo aceita.
+- **Custos com a conta certa e o cache à vista.** A lista de modelos mostra o preço por token que o Copilot publica. Quando uma resposta vem sem os créditos, a conta usa esse preço em vez de contar zero. Em Custos, "De onde vêm os números" diz quanto do que a IA leu veio do cache, que custa bem menos.
+
+### 0.34.0
+
+- **Receitas do time para os agentes (skills).** Se um repositório tiver arquivos SKILL.md (em .github/skills, .agents/skills ou .claude/skills), ou se você puser um na pasta skills do Cérebro, o agente lê a receita só quando ela serve para o trabalho. Assim ele segue o jeito do time sem gastar com isso em toda conversa.
+- **Ajudante de leitura mais barato.** Quando o agente precisa procurar em muitos arquivos, ele pede a um ajudante que usa o modelo mais barato do seu Copilot. O ajudante devolve só um resumo curto com o lugar (repositório, arquivo, linha). Dá para desligar nos Ajustes.
+- **O que o agente aprende vira nota do Cérebro, com a sua aprovação.** O agente pode anotar até 3 aprendizados por trabalho. Eles passam pelo mesmo filtro do Cérebro (sem segredos, sem dados pessoais) e esperam na revisão do Cérebro com os botões Aprovar e Descartar. Nada entra sem alguém aprovar.
+- **Ferramentas só quando precisa.** Quando o agente tem muitas ferramentas ligadas (Datadog, banco, AWS), ele só carrega a descrição das que vai usar. A conversa fica menor e mais barata, sem mudar o que ele pode fazer.
+- **O Copilot do VS Code pode consultar o Maestro.** Ligue "O Copilot do VS Code consulta o Maestro" em Ajustes › Avançado e copie a configuração. O Copilot do VS Code passa a ver suas tarefas, o que sobe e as notas do Cérebro, só para consulta. Fica desligado até você ligar e só responde no seu próprio computador, com uma chave.
+
+### 0.33.0
+
+- **Uma linha só de navegação.** Os lugares (Sala, Entregas, Inteligência, Ajustes) e as abas de dentro do lugar aberto agora ficam na mesma faixa, no alto. O conteúdo começa mais perto do topo. No celular, as abas continuam em cima da tela.
+- **Erros em produção dentro do "Agora".** Os alarmes de produção deixaram de ser um bloco à parte: ficam no alto do cartão "Agora", com os mesmos botões (criar card e chamar o agente, não é nada, sala de guerra). O mesmo problema não aparece mais em dois lugares.
+- **Primeiro dia direto do Cérebro.** O Cérebro não tem mais uma terceira fileira de abas: o "Primeiro dia" virou um botão no alto do Cérebro, e de lá um link volta.
+- **Um só botão principal na tarefa.** No Resumo da tarefa, só o botão do próximo passo fica escuro. As outras respostas (de onde veio o bug, tentar de novo depois de um segredo) viraram botões comuns.
+
+### 0.32.0
+
+- **Telas mais calmas e fáceis de ler.** Os títulos dos blocos agora são escritos normalmente, e não em letras maiúsculas pequenas, igual em todas as telas. Os números da Sala ficam na cor do texto: só ficam vermelhos quando pedem ação, e o tipo de cada um aparece num ponto ao lado do nome. "Agendar Subida" virou um botão como os outros.
+- **Cada botão parado diz por quê.** "Montar Subida" explica o que falta para ficar livre, e a tarefa que não é a atual diz o que "Fazer agora" muda. Uma conexão com problema aparece escrita no alto, ao lado das luzes.
+- **Melhor no celular e em janela estreita.** O sistema escolhido não some mais no alto: o botão Menu vira só o ícone, e o passeio e o tema claro/escuro foram para dentro do Menu. Abas que não cabem esmaecem na borda, para mostrar que dá para arrastar.
+- **Menos piscadas.** O "carregando" só aparece se a espera passa de um instante, a barra de rolagem acompanha o tema escuro e abrir um bloco não empurra a tela para o lado.
+
+### 0.31.0
+
+- **Especialista em CloudFormation.** Um agente novo confere, antes de subir, os modelos do CloudFormation e do API Gateway da tarefa: as armadilhas mais comuns (Deployment sem DependsOn, Lambda sem permissão, integração que não é POST, certificado na região errada), em que conta a conexão da AWS entra e um rascunho da subida que é apagado em seguida. Diz se vai funcionar, o que corrigir e se o endereço da API muda. Não cria nada na AWS. Fica na aba Agentes da tarefa e pode entrar num fluxo.
+
+### 0.30.0
+
+- **"Agora" no alto da Sala.** Um cartão grande com a coisa mais importante do momento e o botão que resolve. Resolveu, aparece a próxima; "Depois" tira da frente só por hoje. Embaixo ficam as próximas, e o sino continua com a caixa inteira.
+- **Blocos que só falam quando têm algo a dizer.** O que está bem (a saúde toda verde, nenhum aumento de custo, nenhum serviço em alerta) vira um nome na linha "Tudo certo", no pé da Sala. Um clique abre o bloco. Em Sala do meu jeito dá para mostrar sempre todos.
+- **A Sala acompanha o dia.** De manhã, a daily e por onde começar no alto; durante o dia, sua tarefa e os agentes; no fim do dia, registrar o dia e passar o bastão. A linha do momento diz por que a Sala mudou, deixa espiar os outros momentos e desligar.
+- **Cada tarefa com o seu caminho.** Na Sala, cada tarefa mostra em que ponto está, do código à produção, e só o próximo passo como botão. O resto (editor, onde parei, PR, concluir) fica em "Mais".
+- **Peça ao Maestro.** Escreva no alto da Sala o que quer fazer: "sobe o #4521 para homologação", "foco 30 min", "registrar o dia". O Maestro mostra o que vai fazer antes de fazer, e o que não é pedido vira busca.
+
+### 0.29.0
+
+- **Menu revisto.** Sala tem a Sala e o Plano da semana. Entregas tem Subidas, Ambientes e Pipelines. Inteligência tem Agentes, Cérebro (com o Primeiro dia dentro), Custos e Qualidade, que antes se chamava Aprender. Os links antigos continuam abrindo o lugar certo.
+- **Uma caixa só: "Precisa de mim".** Aprovações, PRs para revisar, prazos, novidades e avisos ficam juntos no sino, com filtros. A Sala mostra os 5 primeiros e "Ver tudo" abre a caixa.
+- **Desligar o que você não usa.** Em Ajustes › Funções, desligue o que não faz parte do seu trabalho (Cérebro, Custos, Ambientes, voz e outras). Some do menu, da Sala e do passeio; liga de novo quando quiser.
+- **Custo num lugar só.** Custos tem tudo: o uso do Copilot, a média por vez de cada trabalho da IA, em quê cada tarefa gastou e a AWS por sistema. Agentes, a tarefa e a Sala mostram só o número, com o link para Custos.
+- **Uma palavra para cada coisa.** O app usa as mesmas palavras do glossário em todo lugar: Subida, Subir para homologação, card, pedido. O glossário mostra também as palavras que o Maestro não usa.
+- **O que mudou desde que você abriu.** Ficou umas versões sem abrir? Esta janela junta tudo num resumo só, separado pelo lugar onde cada coisa fica, e "Mostrar onde ficam" leva você a cada lugar novo, um por vez.
+- **Pôr à prova: conferir de verdade.** Em Conexões, "Conferir de verdade" faz uma leitura inofensiva em cada serviço (Azure, Teams, agenda, AWS, Datadog, bancos, IA) e diz em verde, amarelo ou vermelho o que funciona e o que falta, como "Falta permissão: ce:GetCostAndUsage".
+- **Modo ensaio por conexão.** Ligue o ensaio no Azure, no Git, no Teams ou na agenda e use o app normalmente: o que seria escrito lá fora (post no grupo, estado do card, push) não sai, e aparece em "O que o ensaio segurou" com o que iria junto.
+- **O que já rodou de verdade.** Uma lista, guardada só neste computador, de cada função do app que já rodou com dados reais: nunca usada, funcionou ou falhou da última vez, com o motivo.
+- **Diagnóstico de todas as conexões.** "Gerar diagnóstico" agora cobre também Teams, AWS, Datadog, bancos e o atualizador, sem senhas nem tokens, para mandar a quem ajuda.
+- **Sala pronta por papel.** Escolha Dev, QA, PO ou Líder e a Sala se monta com os blocos de cada papel: o QA vê homologação e saúde, o PO vê projetos e prazos, o líder vê o time e os custos. Dá para ajustar depois, como sempre.
+- **Kit para o time.** Em Ajustes, "Kit para o time" baixa um arquivo com a Sala do papel do colega, os agentes, os fluxos e os sistemas, sem nenhum segredo. Ele importa em Levar para outro computador.
+- **Quanto o Maestro consulta.** Em Conexões, quantos pedidos o app faz a cada serviço por hora e quão perto do limite cada um está. Perto do limite, o Maestro avisa no sino e confere menos vezes; na bateria, confere com metade da frequência.
+- **Mais fácil de usar para todos.** Todas as telas foram conferidas nos dois temas e no celular: contraste melhor, nomes de botão que o leitor de tela lê igual ao que aparece, alvos de clique maiores e "Pular para o conteúdo" no primeiro Tab.
+
+### 0.28.0
+
+- **Aba Qualidade na tarefa.** Cada tarefa ganhou a aba Qualidade: a lista do que é pronto para o tipo do card, os critérios de aceite em testes, quem pode ser afetado pela mudança e o tamanho do PR com a revisão que o risco pede.
+- **Critérios viram testes antes do código.** Quando a tarefa começa, a IA transforma os critérios de aceite em cenários (dado que, quando, então) e em testes automáticos que ainda falham. Um botão cria os arquivos na branch, sem passar por cima de nenhum.
+- **Pronto de verdade antes da homologação.** A subida para homologação confere a lista de pronto do tipo do card. Você muda a lista em Ajustes, em "O que é pronto", e escolhe se ela segura a subida ou só avisa.
+- **Quem é afetado, PR pequeno e revisão pelo risco.** O Maestro procura o que a branch muda nos outros repositórios e no Cérebro, avisa quando o PR passa de 400 linhas e sugere como dividir. Risco baixo pede só a IA e um ok rápido; risco alto pede duas pessoas.
+- **Primeiro os testes do que mudou.** Na revisão antes do PR, os testes ligados aos arquivos mudados rodam primeiro e respondem em minutos. A suíte inteira vem logo depois.
+
+### 0.27.0
+
+- **Vários agentes ao mesmo tempo.** Antes, um agente automático trabalhava por vez. Agora até 3 (você escolhe de 1 a 6) trabalham juntos, cada um na sua cópia do repositório. Em Agentes › Agora dá para ver quem está trabalhando e quem espera vaga.
+- **Ambiente de teste por PR, com o custo à vista.** Em Entregas › Ambientes, ligue um ambiente temporário para testar um PR. Quem cria é a pipeline do seu time; o Maestro mostra quanto está custando no mês e desliga sozinho o que ficou sem uso, passou do tempo, teve o PR fechado ou chegou no fim do dia.
+- **Fatiar o card grande.** Numa tarefa grande, "Propor as partes" divide o card em partes que sobem sozinhas, com a ordem entre elas. Você revisa e cria os cards filhos no Azure com um clique.
+- **Plano da semana.** Em Entregas › Planejar, o Maestro olha os cards abertos do time e sugere quem pega cada um e o que pode andar junto sem esbarrar na mesma pasta. Um card só passa para alguém quando você clica.
+- **Primeiro dia de quem chega.** Em Inteligência › Primeiro dia, monte um roteiro para quem acabou de chegar: como rodar o sistema, onde fica cada coisa, regras, quem sabe o quê e uma primeira tarefa pequena.
+
+### 0.26.0
+
+- **Bancos de dados.** Em Ajustes › Conexões dá para cadastrar bancos MySQL, MariaDB, Aurora e PostgreSQL, ou trazer as conexões do DBeaver com a senha direto para o cofre. Cada banco diz o ambiente, e produção pede um ok antes de chegar aos agentes.
+- **Agentes consultam o banco, só lendo.** Os agentes podem consultar os bancos liberados. O Maestro confere o SQL e abre uma transação só de leitura, com limite de linhas e de tempo. Cada consulta fica em "Consultas feitas" e em "O que o Maestro fez".
+- **Analisar com o banco.** Na aba Agentes da tarefa, o analista de dados responde a pergunta do card consultando os bancos que você escolher, e mostra as consultas que usou.
+
+### 0.25.0
+
+- **O Maestro se atualiza sozinho.** Quando sai uma versão nova, o app baixa sem atrapalhar e mostra "Atualizar" no alto. Instala ao fechar, ou na hora com "Reiniciar e atualizar". Depois, estas Novidades aparecem.
+- **Seus ajustes em outro computador.** Em Ajustes, "Exportar ajustes" guarda num arquivo os agentes, os fluxos, a Sala do meu jeito, os congelamentos e os repositórios escolhidos. No outro computador, "Importar" e escolha o que trazer. Senhas e tokens nunca vão no arquivo.
+- **Aviso antes de a conexão cair.** Em Conexões, "Vencimentos e avisos" mostra quando o login da AWS vence, os tokens perto do fim (você diz a data), a cota do Copilot e os agentes da pipeline desligados. O que pede atenção também vai para o sino.
+- **Segredo barrado antes do PR.** Antes de abrir o pull request, de "Enviar" e de um agente publicar uma correção, o app procura chave da AWS, senha, connection string e tokens no que mudou. Se achar, para o envio e mostra o arquivo e a linha na tarefa.
+
+### 0.24.0
+
+- **Painel de custos.** Em Inteligência › Custos: quanto a IA gastou no mês, a previsão até o fim do mês, o custo de IA por entrega e para onde o dinheiro foi (trabalho, sistema, tipo de card e tarefa), com os gráficos dia a dia.
+- **Orçamento da IA com aviso.** Diga em Ajustes quanto a IA pode gastar por mês. Quando o gasto chega perto, ou está no ritmo de passar, o sino avisa.
+- **Onde o trabalho espera.** Em Inteligência › Aprender: quanto tempo suas tarefas ficaram em cada etapa, quanto disso foi espera (revisão, homologação, a próxima subida, outra pessoa) e o maior gargalo da semana, com uma dica do que ajuda. Conta em horas úteis, sem cronômetro.
+- **O bug que voltou.** Quando aparece um bug num sistema que recebeu uma entrega há pouco, o Maestro mostra de qual entrega ele pode ter vindo. Você confirma, e o retrabalho por sistema mostra onde faltam testes.
+- **A revisão que aprende.** Os comentários que se repetem nas revisões viram regras do time. Aprovada, a regra passa a ser cobrada pelo Revisor de código e fica guardada no Cérebro.
+
+### 0.23.0
+
+- **Sala de guerra do incidente.** Ao aceitar um erro em produção, o Maestro abre a sala de guerra: linha do tempo montada sozinha (alarme, Subida suspeita, o que cada um fez), botões de rollback e hotfix e a mensagem de status pronta para colar no Teams, com lembrete a cada 30 minutos.
+- **Relatório pós-incidente.** Ao encerrar o incidente, a IA escreve o que aconteceu, o impacto, a causa e as ações. Cada ação vira card no Azure com um clique.
+- **Script de banco com volta.** No "O que sobe", cada script de banco precisa do script que desfaz. A IA sugere, você confere e salva. Sem ele, a Subida espera. No rollback, os scripts de volta vêm na ordem certa.
+- **Hotfix guiado.** Num bug urgente, o botão "Começar hotfix" cria a branch a partir da produção, sobe fora da data com o motivo registrado e, no fim, leva a correção de volta para a dev.
+- **Custo da AWS por sistema.** Um bloco novo na Sala mostra quanto cada sistema custou na semana pelo Cost Explorer, e avisa quando o custo sobe muito depois de uma Subida. Precisa da tag de custo dos recursos (AWS_CUSTO_TAG).
+
+### 0.22.0
+
+- **Homologação aprovada pelo grupo do Teams.** Cada funcionalidade em homologação vai para o grupo do Teams que você escolher, com o roteiro de teste em Excel e quem pediu. Quem testa responde ali: "aprovado" (ou 👍, ou a planilha toda "Passou") libera para produção; "falhou" volta a tarefa para você e vai como comentário no card.
+- **Sala equilibrada.** A coluna da esquerda virou abas: Minhas tarefas, Parado e prazos e O time. O Check-in e o Meu dia foram para a direita, e cada bloco da direita recolhe pela setinha do canto. O app lembra.
+- **Três ações no alto e "Mais ações".** À vista ficam Anotar pedido, Check-in e Agendar Subida. Foco, pipeline, homologação e o aviso ao time estão em "Mais ações", e todas aparecem no Ctrl K com a tecla de cada uma.
+- **Tarefa e Agentes em abas.** A tarefa abre no Resumo, com o próximo passo em destaque; Agentes, Detalhes e Custo e histórico ficam nas outras abas. A tela de Agentes tem Agora, Fluxos, Agentes e modelos, O que fazem sozinhos e Gastos.
+- **Atalhos de teclado.** N anota um pedido, C abre o check-in, F liga o foco, J e K andam pelas tarefas e Enter abre. Aperte ? para ver a lista.
+- **Compacto ou confortável, e voltar onde estava.** Em Ajustes você escolhe a densidade e o tamanho da letra. Ao abrir, o app volta para a tela, a aba, o filtro de sistema e a rolagem de quando você fechou.
+
+### 0.21.0
+
+- **A Hoje saiu: tudo fica na Sala.** O menu ficou com quatro lugares: Sala, Entregas, Inteligência e Ajustes. As tarefas, os pedidos e o que precisa de você já estavam na Sala; o que só existia na Hoje veio junto.
+- **Novidades no alto da Sala.** O que mudou desde o seu último "Visto" e por onde começar, com a IA pondo em ordem. Está também no modo Simples.
+- **Avisos na linha de cada tarefa.** Build quebrado com "Ver por que quebrou", branch atrás da develop com "Atualizar", correção da IA pronta, card que mudou e pendências aparecem na própria tarefa em "Minhas tarefas".
+- **"Por onde começo?" e "Atualizar cards".** Sem tarefa atual, a Sala sugere uma com o porquê e o primeiro passo, e mostra seu tempo livre pelo calendário. "Atualizar cards" fica no alto de "Minhas tarefas".
+- **PRs para revisar com a IA.** Clique em "PRs para revisar" na Sala para ver o que a IA achou de cada PR, pedir uma revisão nova, votar e usar o "Explica pra mim".
+- **Avise quem pediu: chegou em produção.** Quando o pedido de alguém chega em produção, o Maestro prepara a mensagem com o texto das notas de versão e o jeito de usar. Você confere, copia e cola no Teams. Aparece na tarefa, em "Para aprovar" e no sino.
+- **Roteiro da demo da sprint.** Em Entregas › Subidas, "Roteiro da demo" junta o que subiu no período, quem pediu cada coisa, a ordem sugerida e o que mostrar. Copie ou baixe para a reunião.
+- **Wiki que se atualiza.** Quando uma feature chega em produção, a IA propõe como a página do sistema na wiki do Azure DevOps fica. Você vê o que muda, ajusta e publica; nada vai sem você.
+- **Pergunte ao histórico no Ctrl K.** Escreva uma pergunta, como "o que subiu na quinta?" ou "quem aprovou o #4521?". A resposta vem das subidas, tarefas, commits e do Cérebro, com o link de cada fonte.
+
+### 0.20.0
+
+- **Datadog conectado.** Conecte o Datadog com um token em Ajustes › Conexões. O Maestro só lê: a saúde de cada serviço e os erros da última hora vão para a Sala.
+- **Monitor em alerta vira card de bug.** Um monitor do Datadog que entra em alerta aparece em "Erros em produção", com os erros dos logs do serviço, e vira card de bug com um clique.
+- **Os agentes consultam o Datadog.** Ao investigar um bug, os agentes leem logs, métricas e traces pelo MCP do Datadog, só com as ferramentas de leitura.
+
+### 0.19.0
+
+- **Menu com 5 lugares.** Sala, Trabalho, Entregas, Inteligência e Ajustes. Lugares com mais de uma parte mostram abas embaixo do título; Ajustes virou perguntas, com o Avançado e uma busca.
+- **A Sala do seu jeito.** Escolha Simples, Completa ou "Do meu jeito", e esconda ou mude a ordem dos blocos em "Personalizar".
+- **Passeio da primeira vez.** Um passeio guiado mostra cada parte da Sala. Dá para pular e rever quando quiser pelo "?" no topo ou em Ajustes.
+- **Sino com a caixa de avisos.** Os avisos ficam guardados para ler depois, com silenciar por tipo. Na outra aba, o que o Maestro fez sozinho, com Desfazer.
+- **Meu dia.** Um painel na Sala com a daily pronta para colar, as horas para lançar no card, a semana em números e a passagem de bastão.
+- **Parado e prazos, e modo foco.** Pedidos ganham prazo e cobrança pronta para copiar; uma tarefa pode esperar o card de outro time, que o Maestro vigia. "Foco por 1h" segura os avisos e marca o calendário.
+- **O que sobe na Subida.** Clique numa Subida agendada para ver tudo o que vai para produção: cards, pacotes, scripts de banco e commits, com "Copiar tudo".
+- **Erro em produção vira card.** Um alarme de produção aparece na Sala com os erros do log e vira card de bug com um clique.
+- **Estimativa e bibliotecas.** Cada tarefa mostra quanto as parecidas levaram, pelo seu histórico. Em Ambientes, as bibliotecas desatualizadas ou com falha, e um agente que atualiza testando.
+- **"O que é isso?" em cada bloco.** O "?" ao lado de cada título explica em uma frase o que o bloco mostra e o que fazer com ele, e leva ao glossário com as palavras do app.
+- **Telas vazias que explicam.** Quando falta uma conexão ou ainda não há nada, o bloco diz por quê e traz o botão para resolver, em vez de ficar em branco.
+- **Novidades desta versão.** Depois de cada atualização, esta janela mostra o que mudou e onde clicar. Dá para rever em Ajustes.
+<!-- /gerado:versoes -->
+
+## O que cada parte faz
+
+<!-- gerado:ajuda -->
+> Gerado da ajuda do app: é o mesmo texto do botão "?" de cada bloco.
+
+#### Na Sala de controle
+
+| Bloco | O que mostra | O que fazer |
+| --- | --- | --- |
+| Novidades | O que mudou desde o seu último "Visto": build quebrado, card que mudou no Azure, PR esperando você, Subida que entrou no ar. Com a IA ligada, ela diz por onde começar. | Siga a ordem do "Comece por" e clique em "Visto" quando terminar de ler. |
+| Minhas tarefas | Em cima, a tarefa em que você está e onde parou. Embaixo, as outras em árvore: iniciativa, épico, feature. | Comente direto no card, anote um pedido que chegou ou abra a árvore inteira em "Ver maior". |
+| O time agora | Em que branch cada colega está mexendo, lido do Azure DevOps. | Antes de testar em homologação, avise o time daqui, para ninguém subir por cima do seu teste. |
+| Check-in com o Maestro | Uma conversa de um minuto: o que você fez e o que vem depois, escrevendo ou falando. | O Maestro anota em cada tarefa. No horário dos Ajustes, ele lembra de registrar o dia. |
+| Parado e prazos | As tarefas que esperam alguém (uma pessoa ou o card de outro time) e os pedidos com prazo perto ou passado. | Copie a cobrança pronta ou avise quem pediu. Nada é enviado sozinho: o texto vai para a área de transferência. |
+| Meu dia | A daily pronta, as horas de hoje em cada tarefa e a sua semana em números, tudo a partir do que você fez no app. | Copie a daily, lance as horas no card do Azure ou passe uma tarefa para um colega com o resumo. |
+| Erros em produção | Os alarmes de produção que acabaram de disparar, com os erros do log e a Subida que pode ter causado. Só aparece quando há um. | Crie o card de bug com um clique, ou deixe o Maestro criar e começar a investigação sozinho (Ajustes). |
+| Linha do tempo | O dia ou a semana em raias coloridas por tipo: pipelines, Subidas, PRs, cards, pedidos e agentes. A linha do "agora" mostra onde você está. | Clique num bloco para ver o detalhe. Use as setas para ir a outro dia ou semana. |
+| Fluxo ao vivo | Tudo o que acaba de acontecer, o mais novo primeiro: pipelines, pedidos, PRs, Subidas. | Quando algo pede uma ação, o botão aparece na própria linha. |
+| Saúde por repositório | Cada repositório em desenvolvimento, homologação e produção: verde, rodando, quebrado ou divergente. | O que tem problema vem primeiro. Clique numa célula para ver o log ou levar um commit de volta para a dev. |
+| Serviços no Datadog | Cada serviço que o Datadog olha, com o pior estado dos monitores dele e os erros nos logs da última hora. Os que pedem atenção vêm primeiro. Só aparece com o Datadog conectado. | Clique em "Ver erros no Datadog" para abrir os logs do serviço. Um monitor em alerta também aparece em "Erros em produção" e pode virar card de bug. |
+| Custo da AWS | Quanto cada sistema custou na AWS na última semana, comparado com a semana anterior, lido do Cost Explorer pela tag de custo dos recursos. Um aumento grande logo depois de uma Subida aparece em destaque e vira aviso. | Defina a tag (AWS_CUSTO_TAG) e o quanto a mais vira aviso (AWS_CUSTO_ALERTA) em Ajustes › Avançado. Cada leitura custa US$ 0,01; o Maestro lê no máximo a cada 6 horas. |
+| Para aprovar | O que os agentes de IA fizeram e espera o seu ok: correções, respostas a revisões, cards, roteiros de teste, a mensagem para quem pediu (quando chega em produção) e a página da wiki do sistema. | Confira e aprove com um clique. Nada sobe nem é enviado sem você. |
+| Projetos | Quanto falta em cada projeto e se ele está no prazo, pelos cards e prazos de cada sistema. | Clique num projeto para ver o card que pode atrasar. |
+
+#### Nas outras telas
+
+| Onde | O que mostra | O que fazer |
+| --- | --- | --- |
+| Wiki do sistema | Quando uma entrega chega em produção, a IA propõe como a página do sistema na wiki do Azure DevOps fica, a partir da página de hoje, do card e do que o Cérebro sabe. | Confira o que muda, ajuste o texto e publique. Nada vai para a wiki sem você aprovar; a página anterior fica no histórico da wiki. |
+| Teste no grupo do Teams | A funcionalidade em homologação foi postada no grupo de homologação do Teams, com o roteiro de teste em Excel e quem pediu. Quem testa responde lá, e a resposta aparece aqui sozinha. | "Aprovado" (ou 👍) libera para produção: o de acordo fica registrado com quem aprovou. "Falhou" volta a tarefa para você e vai como comentário no card. Para subir sem a aprovação, registre o de acordo com o motivo. |
+| Bugs que voltaram | Um bug que aparece num sistema que recebeu uma entrega há pouco (até 30 dias) é ligado à entrega mais parecida. Cards feitos que voltaram a andar contam como reabertos. | Confirme se o bug veio daquela entrega ou diga que não. Confirmado, o Cérebro guarda a armadilha para quem mexer ali de novo. Sistema com muito retrabalho pede mais testes. |
+| Regras que a revisão aprendeu | Comentários que se repetem nas revisões (da IA e dos revisores do time), como "faltou tratar nulo" ou "log sem contexto", viram sugestões de regra. | Ajuste o texto e clique em "Virar regra do time". O Revisor de código passa a cobrar a regra e o Cérebro a guarda. "Deixar de cobrar" desfaz. |
+| Fatiar o card grande | Divide uma feature grande em partes que sobem sozinhas, cada uma com o seu card no Azure, filho deste, e a ordem entre elas. | Proponha as partes, mude o que quiser e crie os cards. Nada vai para o Azure antes do seu clique. |
+| Agentes ao mesmo tempo | Quantos agentes automáticos trabalham juntos, quem está trabalhando e quem espera vaga. Cada um trabalha na sua cópia do repositório. | Escolha o limite. Mais agentes gastam os créditos do dia mais rápido. |
+| Ambientes de teste por PR | Um ambiente temporário para cada pull request, criado pela pipeline do seu time, com quanto ele custa. O Maestro desliga sozinho o que não está em uso. | Configure a pipeline e o custo por hora uma vez. Depois, suba um ambiente pelo PR e desligue quando acabar o teste. |
+| Plano da semana | Os cards abertos do time, quem deve pegar cada um (pelo que cada pessoa mexeu) e quais podem andar juntos sem esbarrar na mesma pasta. | Monte o plano no começo da semana, copie para a reunião e passe cada card para a pessoa com um clique. |
+| Primeiro dia | Um guia para quem chega no time: como roda o sistema, onde fica cada coisa, regras, quem sabe o quê e uma primeira tarefa pequena. | Escolha o sistema, monte o guia e mande para a pessoa nova. Quanto mais o Cérebro sabe, melhor o guia. |
+| Subidas | O caminho até a produção: as Subidas marcadas, o que está pronto para subir e o histórico. | Agende uma Subida para a melhor hora. O Maestro respeita as janelas de congelamento. |
+| Ambientes | O que está em desenvolvimento, homologação e produção, lado a lado, e o que só existe num deles. | Quando aparecer um commit fora do lugar, leve-o de volta para a dev. |
+| Pipelines | As pipelines do Azure DevOps dos seus sistemas e cada vez que elas rodaram. | Rode uma pipeline numa branch ou veja por que uma execução falhou. |
+| Agentes | Os agentes de IA que trabalham com você, o que cada um deve e não deve fazer, e o modelo de cada um. | Edite um agente ou o fluxo de um tipo de card para mudar como a IA trabalha. |
+| Cérebro | O que a IA sabe dos seus projetos: o que ela leu dos repositórios e o que você ensinou. | Ensine algo novo ou corrija uma nota; os agentes leem daqui antes de trabalhar. |
+| Custos | Quanto a IA gastou, se o mês cabe no orçamento e em que trabalho, sistema e tarefa o dinheiro foi. | Defina um orçamento para o sino avisar antes de passar. Se um trabalho gasta demais, troque o modelo do agente em Agentes. |
+| Qualidade | Onde o trabalho fica parado: quanto tempo as suas tarefas passaram em cada etapa (programando, esperando revisão, homologação, a próxima subida, outra pessoa) e qual foi o maior gargalo. Conta em horas úteis, a partir do que o Maestro já registra. | Olhe o maior gargalo e a dica embaixo dele. Clique numa tarefa parada para destravar. Os bugs que voltaram e as regras da revisão ficam logo abaixo. |
+| Conexões | Onde o Maestro se liga ao Azure DevOps, à IA (o seu GitHub Copilot), à AWS, às pastas e ao calendário. | Cada conexão diz o que ela liga no app. Sem nenhuma, o Maestro guarda tudo neste computador. |
+| Bancos de dados | Os bancos (MySQL, Aurora, MariaDB, PostgreSQL) que os agentes podem consultar para analisar pedidos e bugs. Sempre só leitura: o Maestro confere o SQL, abre uma transação só de leitura e corta por linhas e por tempo. A senha fica no cofre do Windows. | Traga as conexões do DBeaver ou adicione à mão, clique em Testar e ligue "Agentes podem consultar" nos bancos que fizerem sentido. Produção pede uma confirmação a mais. Em "Consultas feitas" você vê o SQL de tudo o que foi consultado. |
+| Analisar com o banco | O analista de dados lê a pergunta (o que o card ou o pedido do Teams diz), consulta os bancos liberados só lendo e, quando há, lê o código do sistema para entender as tabelas. | Ajuste a pergunta, escolha os bancos e clique em Analisar. A resposta vem com as consultas usadas: copie e confira no DBeaver antes de responder a quem pediu. |
+| Conferir CloudFormation | O especialista em CloudFormation acha os modelos (CloudFormation e SAM) nos repositórios da tarefa, confere cada um no computador (as armadilhas do API Gateway), confere em que conta a conexão da AWS entra e faz um rascunho da subida (change set) que é apagado em seguida. Ele nunca cria, muda ou apaga recurso. | Clique em Conferir antes de subir. Se souber, diga o nome da pilha e a região. Corrija o que ele apontar e confira de novo. Para o rascunho na AWS, a conexão da AWS precisa de cloudformation:ValidateTemplate, DescribeStacks, CreateChangeSet, DescribeChangeSet, DeleteChangeSet, DescribeEvents e DeleteStack (só para a pilha vazia em revisão que o rascunho cria). |
+| Quanto o Maestro consulta | Quantos pedidos o app faz a cada serviço (Azure DevOps, Microsoft 365, Datadog, AWS, GitHub), hora a hora. A situação vem do próprio serviço: quando ele diz que está perto do limite ou manda esperar, aparece aqui e no sino. | Nada a fazer quando está tudo "Tranquilo". Perto do limite, o Maestro já confere menos vezes sozinho até passar. Na bateria, deixe ligado "Conferir menos vezes na bateria" para economizar. |
+| Funções | A lista do que dá para esconder: telas, blocos da Sala e o microfone. Uma função escondida some do menu, da Sala, da busca e do passeio. | Desligue o que você não usa. Nada é apagado: ao ligar de novo, volta como estava. "Ligar todas" desfaz tudo de uma vez. |
+| Agora e Precisa de mim | No alto da Sala, "Agora" mostra a coisa mais importante do momento, com o botão que resolve: o que espera você na caixa (aprovar, revisar PR, prazos, novidades, avisos), o próximo passo da sua tarefa e, conforme a hora, a daily ou registrar o dia. Embaixo, as próximas. O sino abre a caixa inteira. | Aperte o botão do cartão: resolveu, aparece a próxima. "Depois" tira da frente só por hoje. A meta é chegar a "Nada esperando você agora". |
+| Antes da homologação | As tarefas abertas e o que falta na lista de pronto de cada uma (testes, revisão, roteiro). É a aba Qualidade de cada tarefa, vista de cima. | Comece pela tarefa com mais itens faltando. Clique nela para abrir direto na aba Qualidade. |
+| Pôr à prova | Mostra o que funciona no seu ambiente de verdade. "Conferir de verdade" faz uma leitura inofensiva em cada serviço conectado. O modo ensaio segura o que seria escrito lá fora (post no Teams, card, PR, pipeline, push, o rascunho do CloudFormation na AWS) e mostra o que iria. A conferência também cobre a voz do Polly, as skills dos agentes e o Maestro no VS Code. "Já rodou de verdade" lista cada função e se ela já deu certo neste computador. | Clique em Conferir de verdade e resolva o que ficar vermelho. Ligue o ensaio dos serviços em que ainda não confia, use o app normalmente e veja em "O que o ensaio segurou". Quando estiver certo, desligue a chave daquele serviço. |
+
+#### Glossário
+
+- **Subida**: A ida de um conjunto de tarefas para produção. Pode ser agora ou agendada; o Maestro monta a branch de release só com os commits dessas tarefas.
+- **Subir para homologação**: Levar uma tarefa de um ambiente para o próximo antes da produção: de desenvolvimento para homologação, por pull request e pipeline. Para produção, é uma Subida.
+- **Homologação**: O ambiente de teste antes da produção, onde quem pediu confere a tarefa e dá o de acordo.
+- **Aviso de homologação**: Um card no Azure que avisa o time que você está testando em homologação. Enquanto ele vale, ninguém sobe nada por cima.
+- **Congelamento**: Uma janela em que nada sobe para produção, como o fim do mês ou uma data crítica. Uma exceção fica registrada com o motivo.
+- **Pipeline**: A automação do Azure DevOps que compila, testa e publica o código de um repositório.
+- **Divergência**: Um commit que está num ambiente (homologação ou produção) e não está na dev. O Maestro avisa e oferece "Levar para a dev".
+- **Entrega**: Uma tarefa que chegou em produção (ou foi concluída sem Subida). "Entregas" no menu é onde ficam as Subidas, os ambientes e as pipelines.
+- **Card**: Um item do Azure Boards: iniciativa, épico, feature, história, tarefa ou bug. Cada tarefa do Maestro segue o card dela.
+- **Tarefa**: O seu trabalho no Maestro sobre um card: a branch, o onde parei, os agentes e a subida. Um pedido vira card, e o card vira tarefa quando você começa.
+- **Pedido**: Algo que chegou por mensagem, Teams ou conversa e ainda não é card. A IA organiza e você cria o card com um clique.
+- **Onde parei**: Uma nota curta do ponto em que você deixou a tarefa, para voltar a ela sem precisar lembrar.
+- **Check-in**: Uma conversa curta com o Maestro sobre o que você fez e o que vem depois. O que mudou vai para as tarefas.
+- **Agente**: Uma IA com uma função só: organizar pedidos, revisar código, corrigir um build, escrever um roteiro de teste.
+- **Fluxo de agentes**: A sequência de agentes que trabalha num tipo de card, como bug ou feature, com as paradas em que espera o seu ok.
+- **Automático**: O modo em que os agentes trabalham sozinhos e deixam tudo pronto em "Para aprovar". Nada é enviado sem você.
+- **Cérebro**: O que a IA sabe dos seus projetos: notas que ela monta lendo os repositórios e o que você ensina. Os agentes leem daqui.
+<!-- /gerado:ajuda -->
+
+## Rodadas até a 0.18.0
 
 O app está sendo feito em rodadas pequenas, cada uma para você testar.
 

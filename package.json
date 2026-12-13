@@ -1,7 +1,7 @@
 {
   "name": "maestro",
   "productName": "Maestro",
-  "version": "0.36.0",
+  "version": "0.37.0",
   "private": true,
   "description": "Mesa de controle para organizar tarefas, subidas e pipelines.",
   "author": "Maestro",
@@ -33,7 +33,8 @@
     "dist:win": "electron-vite build && electron-builder --win nsis --x64 --publish never",
     "test:desktop": "node scripts/run-desktop-tests.mjs",
     "voz:leitura": "node scripts/voz-leitura.mjs",
-    "medir:estado": "node scripts/medir-estado.mjs"
+    "medir:estado": "node scripts/medir-estado.mjs",
+    "docs:gerar": "node scripts/gerar-docs.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
