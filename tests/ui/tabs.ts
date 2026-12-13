@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 /**
  * Abre uma aba de dentro da tela (as da tarefa e as da tela de Agentes). O nome
@@ -36,4 +36,18 @@ export async function openMoreActions(page: Page): Promise<void> {
 export async function openNeeds(page: Page, filter: 'Tudo' | 'Aprovar' | 'Revisar PR' | 'Prazos' | 'Novidades' | 'Avisos'): Promise<void> {
   await page.locator('[data-alerts-button]').click();
   await page.getByRole('dialog', { name: 'Caixa do Maestro' }).locator('label').filter({ hasText: new RegExp(`^${filter} \\d+$`) }).click();
+}
+
+/**
+ * Abre a linha de um agente na aba Agentes da tarefa (a lista só) e devolve o
+ * que abriu dentro dela. `agent`: prevalidator, reproducer, fixer, tester,
+ * cloudformation ou analyst.
+ */
+export async function openAgent(page: Page, agent: string): Promise<Locator> {
+  const agents = page.getByRole('tab', { name: /^Agentes/ }).first();
+  if ((await agents.getAttribute('aria-selected')) !== 'true') await agents.click();
+  const row = page.locator(`[data-agent-row="${agent}"]`);
+  const toggle = row.locator('button[aria-expanded]').first();
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  return row.locator(':scope > [role="region"]');
 }

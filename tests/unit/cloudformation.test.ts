@@ -11,7 +11,7 @@ import { t } from '@shared/presentation/textos';
 import { cleanAsk, cloudCheckActions } from '@shared/application/cloudformation/cloud-check';
 import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 import { createFakeServices } from '@shared/adapters/sample/fake-services';
-import { toPersisted } from '@shared/application/persisted';
+import { migrate, toPersisted } from '@shared/application/persisted';
 import { createCloudFormation, parseChanges, parseValidations, readTemplate } from '../../src/main/adapters/aws/cloudformation';
 import { cloudformationTools } from '../../src/main/adapters/aws/cloudformation-tools';
 // @ts-expect-error: substituto em JavaScript puro, compartilhado com os testes do app de verdade.
@@ -378,8 +378,10 @@ describe('"Conferir CloudFormation" numa tarefa', () => {
     const after = read().tasks.find((each) => each.id === task.id)!;
     expect(alreadyDone(after, 'cloudformation')).toBe(true);
     expect(outcomeOf(after, 'cloudformation', t.flows.outcome).kind).toBe('hold');
-    // Só na memória, como a análise do banco.
-    expect(toPersisted(read()).tasks.some((each) => 'cloudCheck' in each)).toBe(false);
+    // Fica guardada inteira: fechar o app não joga fora a conferência (e o que ela custou).
+    const kept = JSON.parse(JSON.stringify(toPersisted(read())));
+    const back = migrate(kept).tasks.find((each) => each.id === task.id)!;
+    expect(back.cloudCheck).toEqual(run);
   });
 
   it('tarefa sem código: não chama a IA e diz por quê', async () => {

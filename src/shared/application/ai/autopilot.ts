@@ -2,6 +2,7 @@ import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { BranchResolution, CardMessage, PrReplies, PrReply, RepositoryDef, Task } from '../../domain/model';
 import type { AutoAgentId, AutoMode } from '../../domain/ai/autopilot';
 import { autoModeOf, autopilotCanSpend, needsTestPlan, needsTestPlanAttached, nextBugStep } from '../../domain/ai/autopilot';
+import { resumedByAutomatic } from '../../domain/ai/resume';
 import { readCardMessagesAnswer, readCommitMessageAnswer, readStoppedNoteAnswer } from '../../domain/ai/assist';
 import { prevalidationBlocker } from '../../domain/tasks/auto';
 import { needsBringBack } from '../../domain/delivery/drift';
@@ -251,10 +252,14 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
         continue;
       }
       const at = host.context().now;
-      history(task.id, step === 'reproduce' ? t.autopilot.bug.history.reproduce : t.autopilot.bug.history.fix, (current) => ({
-        ...current,
-        autopilot: { ...current.autopilot, ...(step === 'reproduce' ? { reproducedAt: at } : { fixedAt: at }) },
-      }));
+      // O app tinha fechado no meio: este é o retorno, e ele acontece uma vez só (`domain/ai/resume`).
+      const kind = step === 'reproduce' ? 'reproduction' : 'fix';
+      const resumed = task[kind]?.status === 'interrupted';
+      const said = resumed ? t.resume.auto[kind] : step === 'reproduce' ? t.autopilot.bug.history.reproduce : t.autopilot.bug.history.fix;
+      history(task.id, said, (current) => {
+        const marked = { ...current, autopilot: { ...current.autopilot, ...(step === 'reproduce' ? { reproducedAt: at } : { fixedAt: at }) } };
+        return resumed ? resumedByAutomatic(marked, kind, at) : marked;
+      });
       occupy('bug', task.id, started.done, launched);
     }
   }
@@ -281,13 +286,17 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
         continue;
       }
       if (!autopilotCanSpend(read(), now())) return;
+      const resumed = task.testPlan?.status === 'interrupted';
       let started: { done: Promise<void> };
       try {
         started = host.agents.beginTestPlan(task.id, { auto: true });
       } catch {
         continue;
       }
-      history(task.id, t.autopilot.testPlan.history.auto, (current) => ({ ...current, autopilot: { ...current.autopilot, testPlanAt: host.context().now } }));
+      history(task.id, resumed ? t.resume.auto.testPlan : t.autopilot.testPlan.history.auto, (current) => {
+        const marked = { ...current, autopilot: { ...current.autopilot, testPlanAt: host.context().now } };
+        return resumed ? resumedByAutomatic(marked, 'testPlan', host.context().now) : marked;
+      });
       const taskId = task.id;
       occupy(
         'testPlan',

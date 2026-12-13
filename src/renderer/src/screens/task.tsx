@@ -17,12 +17,6 @@ import { AutopilotTaskPanels } from '@/components/autopilot-task';
 import { SOURCE_ICON } from '@/components/capture';
 import { RouteLine, routeApplies } from '@/components/journey';
 import { TaskPendingList } from '@/components/pending';
-import { PrevalidationPanel } from '@/components/prevalidation';
-import { TaskAgentsPanel } from '@/components/task-agents';
-import { DataAnalysisPanel } from '@/components/data-analysis';
-import { CloudCheckPanel } from '@/components/cloud-check';
-import { mentionsCloud } from '@shared/domain/cloudformation/model';
-import { TaskFlowPanel } from '@/components/agent-flow';
 import { PrReviewPanel } from '@/components/pr-review';
 import { TaskCostPanel } from '@/components/task-cost';
 import { EstimatePill, TaskEstimatePanel } from '@/components/task-estimate';
@@ -52,6 +46,7 @@ import { CardChangePanel, CardChangedPill } from '@/components/card-change';
 import { DeliveredPanels } from '@/components/people';
 import { HotfixPanel } from '@/components/hotfix-panel';
 import { HomologGroupPanel } from '@/components/homolog-group';
+import { TaskAgentList } from '@/components/task-agent-list';
 import { TaskQualityPanels, useDoneMissing } from '@/components/task-quality';
 import { TestCommandFix } from '@/components/test-command';
 import { t } from '@/textos';
@@ -740,7 +735,6 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
     wasBusy.current = busy;
   }, [busy, setTab]);
   const hasAgents = features.prevalidate;
-  const cloudFirst = Boolean(task.cloudCheck) || mentionsCloud(task);
   const doneMissing = useDoneMissing(task);
   const pipelinesRoute = routeApplies(task, features);
   return (
@@ -797,14 +791,8 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
         <AutopilotTaskPanels task={task} />
       </ScreenTabPanel>
       <ScreenTabPanel value="agents">
-        {features.prevalidate ? <PrevalidationPanel task={task} /> : null}
-        {features.prevalidate ? <TaskFlowPanel task={task} /> : null}
-        {features.prevalidate ? <TaskAgentsPanel task={task} /> : null}
-        {/* "Conferir CloudFormation": mais em cima quando o card fala de AWS (API Gateway, pilha, Lambda). */}
-        {features.prevalidate && cloudFirst ? <CloudCheckPanel task={task} /> : null}
-        {/* "Analisar com o banco": o analista de dados consulta os bancos liberados, só lendo. */}
-        {features.prevalidate ? <DataAnalysisPanel task={task} /> : null}
-        {features.prevalidate && !cloudFirst ? <CloudCheckPanel task={task} /> : null}
+        {/* Um agente por linha, na ordem do fluxo, com o resultado abrindo na própria linha (`task-agent-list.tsx`). */}
+        {features.prevalidate ? <TaskAgentList task={task} /> : null}
         {hasAgents ? null : <p className="rounded-lg border border-dashed border-border-strong px-5 py-4 text-sm text-muted-foreground">{o.noAgents}</p>}
       </ScreenTabPanel>
       <ScreenTabPanel value="quality">

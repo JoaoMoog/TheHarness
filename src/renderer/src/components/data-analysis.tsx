@@ -47,6 +47,8 @@ function Result({ run }: { run: DataAnalysis }): ReactNode {
         <h4 className="text-sm font-semibold">{a.answer}</h4>
         <p className="mt-1">{run.answer}</p>
       </div>
+      {/* Veio do arquivo: o que o banco devolveu não fica guardado no computador. */}
+      {run.trimmed ? <p className="rounded-md bg-muted px-3.5 py-2.5 text-sm text-muted-foreground">{t.agentList.trimmed}</p> : null}
       {run.findings && run.findings.length > 0 ? (
         <div>
           <h4 className="text-sm font-semibold">{a.findings}</h4>
@@ -101,7 +103,8 @@ function Result({ run }: { run: DataAnalysis }): ReactNode {
   );
 }
 
-export function DataAnalysisPanel({ task }: { task: Task }): ReactNode {
+/** `bare`: sem a moldura, para abrir dentro da linha do agente na lista da tarefa. */
+export function DataAnalysisPanel({ task, bare = false }: { task: Task; bare?: boolean }): ReactNode {
   const { api, snapshot, notify } = useApp();
   const titleId = useId();
   const questionId = useId();
@@ -125,14 +128,8 @@ export function DataAnalysisPanel({ task }: { task: Task }): ReactNode {
     }
   }
 
-  return (
-    <Panel aria-labelledby={titleId} data-tour="data-analysis">
-      <PanelHeader
-        id={titleId}
-        title={a.title}
-        action={<HelpTip topic="dataAnalysis" />}
-      />
-      <div className="flex flex-col gap-4 px-5 pb-5">
+  const body = (
+      <div className="flex flex-col gap-4 px-5 pb-5" data-tour={bare ? 'data-analysis' : undefined}>
         <p className="text-sm text-muted-foreground">{a.lead}</p>
         {ready.length === 0 ? (
           <div className="flex flex-col items-start gap-2 rounded-md border border-dashed border-border-strong px-4 py-3 text-sm">
@@ -220,7 +217,9 @@ export function DataAnalysisPanel({ task }: { task: Task }): ReactNode {
         )}
         {run && run.status !== 'running' && run.status !== 'done' ? (
           <p className="rounded-md bg-warning-soft px-3.5 py-2.5 text-sm" role="status">
-            {run.status === 'cancelled' || run.status === 'interrupted'
+            {run.status === 'interrupted'
+              ? t.agentWork.interrupted
+              : run.status === 'cancelled'
               ? a.cancelled
               : run.problem === 'no-database'
                 ? a.noDatabase
@@ -231,6 +230,12 @@ export function DataAnalysisPanel({ task }: { task: Task }): ReactNode {
         ) : null}
         {run?.status === 'done' ? <Result run={run} /> : null}
       </div>
+  );
+  if (bare) return body;
+  return (
+    <Panel aria-labelledby={titleId} data-tour="data-analysis">
+      <PanelHeader id={titleId} title={a.title} action={<HelpTip topic="dataAnalysis" />} />
+      {body}
     </Panel>
   );
 }

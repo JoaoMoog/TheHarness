@@ -8,7 +8,7 @@ import { testPlanXlsx } from '@shared/presentation/test-plan-sheet';
 import { downloadFile } from '@/lib/download';
 import { timeAgo } from '@shared/presentation/format/dates';
 import { fixBranchName } from '@shared/domain/ai/agents';
-import { Button, Panel, PanelHeader, Pill } from '@/components/kit';
+import { Button, Pill } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { readableCode } from '@/components/prevalidation';
 import { VERDICT_TONE as REVIEW_TONE } from '@/components/pr-review';
@@ -253,101 +253,82 @@ function TestPlanResult({ task, run }: { task: Task; run: TestPlan }): ReactNode
   );
 }
 
-export function TaskAgentsPanel({ task }: { task: Task }): ReactNode {
-  const { api, snapshot, notify, now, features } = useApp();
+/**
+ * O que cada agente da tarefa mostra quando a linha dele abre na lista da aba
+ * Agentes (`task-agent-list.tsx`): em que pé está, o resultado e o botão para
+ * pedir de novo. O nome e o estado ficam na própria linha.
+ */
+export function ReproductionWork({ task }: { task: Task }): ReactNode {
+  const { api, snapshot, notify } = useApp();
   const { why } = readableCode(task.systemId, snapshot);
   const seen = task.reproduction;
-  const fix = task.fix;
-  const plan = task.testPlan;
-  const branch = fixBranchName(task, now);
-
   async function validate(): Promise<void> {
     await api.validateWithAi(task.id);
     notify(t.agentWork.validating);
   }
+  if (seen?.status === 'running') return <Running progress={seen.progress} onStop={() => void api.stopAgentWork(task.id, 'reproduction')} />;
+  return (
+    <>
+      {seen?.status === 'done' ? <ReproductionResult run={seen} /> : <p className="text-sm text-muted-foreground">{t.agentWork.validateIntro}</p>}
+      {seen && seen.status !== 'done' ? <Ended status={seen.status} problem={seen.problem ? t.agentWork.problem[seen.problem] : undefined} /> : null}
+      {why ? <p className="text-sm text-muted-foreground">{why}</p> : null}
+      <p>
+        <Button size="sm" disabled={Boolean(why)} icon={<FlaskConical aria-hidden className="size-4" />} onClick={() => void validate()}>
+          {seen ? t.agentWork.validateAgain : t.agentWork.validate}
+        </Button>
+      </p>
+    </>
+  );
+}
+
+export function FixWorkView({ task }: { task: Task }): ReactNode {
+  const { api, snapshot, notify, now } = useApp();
+  const { why } = readableCode(task.systemId, snapshot);
+  const fix = task.fix;
+  const branch = fixBranchName(task, now);
   async function start(): Promise<void> {
     await api.startFix(task.id);
     notify(t.agentWork.started);
   }
+  if (fix?.status === 'running') return <Running progress={fix.progress} onStop={() => void api.stopAgentWork(task.id, 'fix')} />;
+  return (
+    <>
+      {fix && (fix.status === 'done' || fix.summary) ? <FixResult run={fix} /> : <p className="text-sm text-muted-foreground">{t.agentWork.startIntro(branch)}</p>}
+      {fix && fix.status !== 'done' ? <Ended status={fix.status} problem={fix.problem ? t.agentWork.problem[fix.problem] : undefined} /> : null}
+      <p>
+        <Button size="sm" variant={fix ? 'secondary' : 'primary'} disabled={Boolean(why)} icon={<Wrench aria-hidden className="size-4" />} onClick={() => void start()}>
+          {fix ? t.agentWork.startAgain : t.agentWork.start}
+        </Button>
+      </p>
+    </>
+  );
+}
+
+export function TestPlanWork({ task }: { task: Task }): ReactNode {
+  const { api, snapshot, notify } = useApp();
+  const { why } = readableCode(task.systemId, snapshot);
+  const plan = task.testPlan;
   async function writePlan(): Promise<void> {
     await api.writeTestPlan(task.id);
     notify(t.testPlan.writing);
   }
-
+  if (plan?.status === 'running') return <Running progress={plan.progress} onStop={() => void api.stopAgentWork(task.id, 'testPlan')} />;
   return (
-    <Panel aria-labelledby="task-agents-title">
-      <PanelHeader title={t.agentWork.title} id="task-agents-title" />
-      <div className="grid gap-6 px-5 pb-5 lg:grid-cols-2">
-        <section aria-labelledby="task-validate-title" className="flex min-w-0 flex-col gap-3">
-          <h3 id="task-validate-title" className="flex items-center gap-2 font-semibold">
-            <FlaskConical aria-hidden className="size-4 text-primary" />
-            {t.agentWork.validate}
-          </h3>
-          {seen?.status === 'running' ? (
-            <Running progress={seen.progress} onStop={() => void api.stopAgentWork(task.id, 'reproduction')} />
-          ) : (
-            <>
-              {seen?.status === 'done' ? <ReproductionResult run={seen} /> : <p className="text-sm text-muted-foreground">{t.agentWork.validateIntro}</p>}
-              {seen && seen.status !== 'done' ? <Ended status={seen.status} problem={seen.problem ? t.agentWork.problem[seen.problem] : undefined} /> : null}
-              {why ? <p className="text-sm text-muted-foreground">{why}</p> : null}
-              <p>
-                <Button size="sm" disabled={Boolean(why)} icon={<FlaskConical aria-hidden className="size-4" />} onClick={() => void validate()}>
-                  {seen ? t.agentWork.validateAgain : t.agentWork.validate}
-                </Button>
-              </p>
-            </>
-          )}
-        </section>
-
-        {features.fix ? (
-          <section aria-labelledby="task-fix-title" className="flex min-w-0 flex-col gap-3">
-            <h3 id="task-fix-title" className="flex items-center gap-2 font-semibold">
-              <Wrench aria-hidden className="size-4 text-primary" />
-              {t.agentWork.start}
-            </h3>
-            {fix?.status === 'running' ? (
-              <Running progress={fix.progress} onStop={() => void api.stopAgentWork(task.id, 'fix')} />
-            ) : (
-              <>
-                {fix && (fix.status === 'done' || fix.summary) ? <FixResult run={fix} /> : <p className="text-sm text-muted-foreground">{t.agentWork.startIntro(branch)}</p>}
-                {fix && fix.status !== 'done' ? <Ended status={fix.status} problem={fix.problem ? t.agentWork.problem[fix.problem] : undefined} /> : null}
-                <p>
-                  <Button size="sm" variant={fix ? 'secondary' : 'primary'} disabled={Boolean(why)} icon={<Wrench aria-hidden className="size-4" />} onClick={() => void start()}>
-                    {fix ? t.agentWork.startAgain : t.agentWork.start}
-                  </Button>
-                </p>
-              </>
-            )}
-          </section>
-        ) : null}
-
-        <section aria-labelledby="task-test-plan-title" className="flex min-w-0 flex-col gap-3 border-t border-border pt-5 lg:col-span-2">
-          <h3 id="task-test-plan-title" className="flex items-center gap-2 font-semibold">
-            <ClipboardCheck aria-hidden className="size-4 text-primary" />
-            {t.testPlan.title}
-          </h3>
-          {plan?.status === 'running' ? (
-            <Running progress={plan.progress} onStop={() => void api.stopAgentWork(task.id, 'testPlan')} />
-          ) : (
-            <>
-              {plan?.status === 'done' ? <TestPlanResult task={task} run={plan} /> : <p className="text-sm text-muted-foreground">{t.testPlan.intro}</p>}
-              {plan && plan.status !== 'done' ? <Ended status={plan.status} problem={plan.problem ? t.agentWork.problem[plan.problem] : undefined} /> : null}
-              {why ? <p className="text-sm text-muted-foreground">{why}</p> : null}
-              <p>
-                <Button
-                  size="sm"
-                  variant={plan?.status === 'done' ? 'ghost' : 'primary'}
-                  disabled={Boolean(why)}
-                  icon={<ClipboardCheck aria-hidden className="size-4" />}
-                  onClick={() => void writePlan()}
-                >
-                  {plan ? t.testPlan.writeAgain : t.testPlan.write}
-                </Button>
-              </p>
-            </>
-          )}
-        </section>
-      </div>
-    </Panel>
+    <>
+      {plan?.status === 'done' ? <TestPlanResult task={task} run={plan} /> : <p className="text-sm text-muted-foreground">{t.testPlan.intro}</p>}
+      {plan && plan.status !== 'done' ? <Ended status={plan.status} problem={plan.problem ? t.agentWork.problem[plan.problem] : undefined} /> : null}
+      {why ? <p className="text-sm text-muted-foreground">{why}</p> : null}
+      <p>
+        <Button
+          size="sm"
+          variant={plan?.status === 'done' ? 'ghost' : 'primary'}
+          disabled={Boolean(why)}
+          icon={<ClipboardCheck aria-hidden className="size-4" />}
+          onClick={() => void writePlan()}
+        >
+          {plan ? t.testPlan.writeAgain : t.testPlan.write}
+        </Button>
+      </p>
+    </>
   );
 }

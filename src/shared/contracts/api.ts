@@ -707,6 +707,14 @@ export interface MaestroApi {
   checkCloudFormation(taskId: string, ask?: CloudAsk): Promise<void>;
   /** Para a conferência em andamento (o rascunho na AWS é apagado mesmo assim). */
   stopCloudCheck(taskId: string): Promise<void>;
+  /**
+   * "Retomar": o trabalho de agente que parou quando o app fechou começa de
+   * novo, com o que a pessoa tinha pedido. Sem `taskId`, todos os que esperam
+   * no Agora. Devolve quantos voltaram.
+   */
+  resumeInterrupted(taskId?: string): Promise<number>;
+  /** "Deixar assim": o trabalho interrompido sai do Agora; o que já tinha sido feito continua na tarefa. */
+  leaveInterrupted(taskId?: string): Promise<void>;
 
   /* Erro em produção vira card. */
 

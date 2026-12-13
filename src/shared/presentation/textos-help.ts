@@ -197,6 +197,11 @@ export const helpTexts = {
       what: 'O analista de dados lê a pergunta (o que o card ou o pedido do Teams diz), consulta os bancos liberados só lendo e, quando há, lê o código do sistema para entender as tabelas.',
       todo: 'Ajuste a pergunta, escolha os bancos e clique em Analisar. A resposta vem com as consultas usadas: copie e confira no DBeaver antes de responder a quem pediu.',
     },
+    taskAgents: {
+      title: 'Agentes da tarefa',
+      what: 'Todos os agentes que trabalham nesta tarefa, um por linha, na ordem do fluxo: o nome, em que pé está, quanto já gastou e um botão. Abra a linha para ver o resultado ou pedir de novo. O CloudFormation e o analista de dados sobem para o alto quando o card fala de AWS ou de dados. O resultado de cada um fica guardado no computador; da análise no banco fica só a conclusão e o SQL, nunca o que o banco devolveu.',
+      todo: 'Para tudo andar sozinho, use "Deixar os agentes fazerem". Se o app fechou no meio, a linha diz "Parou quando o app fechou": clique em Retomar. O que é do Automático (validar e corrigir um bug, o roteiro em homologação) volta sozinho, uma vez só.',
+    },
     cloudCheck: {
       title: 'Conferir CloudFormation',
       what: 'O especialista em CloudFormation acha os modelos (CloudFormation e SAM) nos repositórios da tarefa, confere cada um no computador (as armadilhas do API Gateway), confere em que conta a conexão da AWS entra e faz um rascunho da subida (change set) que é apagado em seguida. Ele nunca cria, muda ou apaga recurso.',

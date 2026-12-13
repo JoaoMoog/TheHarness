@@ -207,7 +207,7 @@ export function FlowControls({ run, taskId }: { run: FlowRun; taskId: string }):
     <span className="flex flex-wrap gap-2">
       {run.status === 'waiting' || run.status === 'failed' ? (
         <Button size="sm" variant="primary" busy={busy} icon={<Play aria-hidden className="size-4" />} onClick={() => void act(() => api.continueAgentFlow(taskId))}>
-          {run.status === 'failed' ? t.flows.task.retry : t.flows.task.resume}
+          {run.interruptedAt && run.status === 'failed' ? t.agentList.resume : run.status === 'failed' ? t.flows.task.retry : t.flows.task.resume}
         </Button>
       ) : null}
       {flowActive(run) ? (

@@ -4,6 +4,8 @@ import type { NextAction, RouteOptions } from '../tasks/route';
 import { nextAction } from '../tasks/route';
 import type { Suggestion } from '../tasks/next';
 import { dayLogStatus } from '../checkin/day-log';
+import { interruptedWork } from '../ai/resume';
+import type { Interrupted } from '../ai/resume';
 import type { NeedItem, NeedTone } from './needs-me';
 import type { DayMoment } from './moment';
 
@@ -30,11 +32,15 @@ export type NowItem = { id: string; weight: number; tone: NeedTone } & (
   | { kind: 'daily' }
   /** No fim do dia: registrar o que foi feito, enquanto está fresco. */
   | { kind: 'log-day' }
+  /** Trabalho de agente que parou quando o app fechou e o Automático não vai retomar sozinho (`domain/ai/resume`). */
+  | { kind: 'resume'; work: Interrupted[] }
 );
 
 /** O peso de cada coisa que não vem da caixa (que já traz o dela: 100 um erro, 75 prazo vencido, 60 aprovar, 50 revisar). */
 export const NOW_WEIGHT = {
   logDay: 85,
+  /** Trabalho de agente parado: logo depois de aprovar (60), antes do próximo passo da tarefa. */
+  resume: 58,
   daily: 80,
   task: 55,
   taskWaiting: 40,
@@ -70,6 +76,10 @@ export function nowQueue(snapshot: Pick<Snapshot, 'tasks' | 'settings' | 'dayLog
     const task = snapshot.tasks.find((each) => each.id === suggestion.taskId);
     if (task) items.push({ kind: 'suggest', id: `suggest:${task.id}`, weight: NOW_WEIGHT.suggest, tone: 'info', task, suggestion });
   }
+
+  // O que parou quando o app fechou: uma linha só, com todos os trabalhos.
+  const work = interruptedWork(snapshot);
+  if (work.length > 0) items.push({ kind: 'resume', id: `resume:${work.map((each) => each.runId).join(',')}`, weight: NOW_WEIGHT.resume, tone: 'warn', work });
 
   if (moment === 'morning') items.push({ kind: 'daily', id: 'daily', weight: NOW_WEIGHT.daily, tone: 'info' });
   if (moment === 'evening') {

@@ -15,6 +15,7 @@ import { codeReviewActions } from '../../application/review/code-review';
 import { agentActions } from '../../application/ai/agents';
 import { autopilotActions } from '../../application/ai/autopilot';
 import { flowActions } from '../../application/ai/flows';
+import { resumeActions } from '../../application/ai/resume';
 import { promotionActions } from '../../application/delivery/promotion';
 import { releaseActions } from '../../application/delivery/release';
 import { RELEASE_ACTIVE } from '../../domain/delivery/release';
@@ -277,6 +278,21 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
         : agent === 'cloudformation'
           ? cloud.stopCloudCheck(taskId)
           : agents.stopAgentWork(taskId, agent === 'reproducer' ? 'reproduction' : agent === 'tester' ? 'testPlan' : 'fix'),
+  });
+  // O que parou quando o app fechou: "Retomar" e "Deixar assim" no Agora.
+  const resume = resumeActions({
+    read: () => snapshot,
+    write: (next) => update(next),
+    context,
+    begin: {
+      flow: (taskId) => flows.continueAgentFlow(taskId),
+      prevalidation: (taskId) => connected.beginPrevalidation(taskId),
+      reproduction: (taskId) => agents.beginReproduction(taskId),
+      fix: (taskId, options) => agents.beginFix(taskId, options),
+      testPlan: (taskId) => agents.beginTestPlan(taskId),
+      cloudCheck: (taskId, ask) => cloud.beginCloudCheck(taskId, ask),
+      dataAnalysis: (taskId, ask) => databases.beginAnalysis(taskId, ask),
+    },
   });
   const sendToCards = (): void => void board.send();
   const cardWriting = cardWritingActions({ read: () => snapshot, write: (next) => update(next), context, services });
@@ -829,6 +845,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     stopDataAnalysis: databases.stopDataAnalysis,
     checkCloudFormation: cloud.checkCloudFormation,
     stopCloudCheck: cloud.stopCloudCheck,
+    resumeInterrupted: resume.resumeInterrupted,
+    leaveInterrupted: resume.leaveInterrupted,
     validateWithAi: agents.validateWithAi,
     startFix: agents.startFix,
     writeTestPlan: agents.writeTestPlan,

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openTab } from './tabs';
+import { openAgent } from './tabs';
 
 test.describe('Bancos de dados', () => {
   test('em Conexões, mostra os bancos, o que foi consultado e experimenta uma consulta só de leitura', async ({ page }) => {
@@ -62,8 +62,7 @@ test.describe('Bancos de dados', () => {
 
   test('na tarefa, "Analisar com o banco" responde com as consultas usadas', async ({ page }) => {
     await page.goto('/#tarefa-4498');
-    await openTab(page, 'Agentes');
-    const panel = page.getByRole('region', { name: 'Analisar com o banco' });
+    const panel = await openAgent(page, 'analyst');
     await expect(panel.getByText('Bancos que ele pode consultar')).toBeVisible();
     await panel.getByRole('button', { name: 'Analisar', exact: true }).click();
     await expect(panel.getByText('Consultas usadas')).toBeVisible({ timeout: 15_000 });

@@ -113,9 +113,15 @@ export function nextBugStep(task: Task, mode: AutoMode): BugStep | undefined {
   if (task.flowRun?.status === 'running' || task.flowRun?.status === 'waiting') return undefined;
   const read = task.prevalidation;
   if (!read || (read.status !== 'done' && read.status !== 'stale')) return undefined;
+  // O fluxo parou quando o app fechou: retomar o fluxo refaz o passo dele (`domain/ai/resume`).
+  if (task.flowRun?.status === 'failed' && task.flowRun.interruptedAt) return undefined;
   const seen = task.reproduction;
   if (!seen) return task.autopilot?.reproducedAt ? undefined : 'reproduce';
+  // O app fechou no meio da validação: ela volta para a fila uma vez só.
+  if (seen.status === 'interrupted') return task.resume?.auto?.reproduction ? undefined : 'reproduce';
   if (mode !== 'fazer' || seen.status !== 'done' || seen.verdict !== 'reproduced') return undefined;
+  // A correção que o próprio agente de bug começou e o app interrompeu: volta uma vez só.
+  if (task.fix?.status === 'interrupted' && task.fix.auto && task.fix.draft) return task.resume?.auto?.fix ? undefined : 'fix';
   if (task.fix || task.autopilot?.fixedAt) return undefined;
   return 'fix';
 }
@@ -124,9 +130,13 @@ export function nextBugStep(task: Task, mode: AutoMode): BugStep | undefined {
 
 /** Chegou em homologação e ainda não tem roteiro: o especialista em teste escreve. */
 export function needsTestPlan(task: Task, mode: AutoMode): boolean {
-  if (mode === 'desligado' || task.autopilot?.testPlanAt) return false;
+  if (mode === 'desligado') return false;
+  const inHomologation = task.promotions.hml.status === 'live' || task.stage === 'homologation';
+  // O app fechou no meio do roteiro: ele volta para a fila uma vez só (`domain/ai/resume`).
+  if (task.testPlan?.status === 'interrupted') return inHomologation && !task.resume?.auto?.testPlan && !(task.flowRun?.status === 'failed' && task.flowRun.interruptedAt);
+  if (task.autopilot?.testPlanAt) return false;
   if (task.testPlan) return false;
-  return task.promotions.hml.status === 'live' || task.stage === 'homologation';
+  return inHomologation;
 }
 
 /** Com o modo `fazer`, um roteiro pronto que ainda não foi anexado vai para o card, uma vez. */

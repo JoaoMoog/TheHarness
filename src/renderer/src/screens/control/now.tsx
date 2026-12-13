@@ -1,4 +1,4 @@
-import { Bell, ChevronRight, CircleCheck, Clock3, Compass, CornerDownLeft, MessageSquareText, Moon, Search, Sparkles, Sun, Sunrise, Undo2, X } from 'lucide-react';
+import { Bell, ChevronRight, CircleCheck, Clock3, Compass, CornerDownLeft, MessageSquareText, Moon, RotateCcw, Search, Sparkles, Sun, Sunrise, Undo2, X } from 'lucide-react';
 import { useId, useMemo, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 import { nowQueue, withoutSkipped } from '@shared/domain/control/now-queue';
@@ -229,6 +229,84 @@ function LogDayView({ item, big, onLater }: ViewProps<'log-day'>): ReactNode {
   );
 }
 
+/** Quantos trabalhos parados a linha nomeia; o resto vira "e mais N". */
+const RESUME_NAMED = 3;
+
+/**
+ * "N trabalhos pararam quando o app fechou": Retomar começa todos de novo, com
+ * o que tinha sido pedido; Deixar assim tira a linha (o que já foi feito fica
+ * na tarefa).
+ */
+function ResumeView({ item, big, onLater }: ViewProps<'resume'>): ReactNode {
+  const { api, snapshot, notify } = useApp();
+  const [busy, setBusy] = useState<'resume' | 'leave' | null>(null);
+  const r = t.resume.now;
+  const title = r.title(item.work.length);
+  const named = item.work.slice(0, RESUME_NAMED);
+  const more = item.work.length - named.length;
+  async function act(which: 'resume' | 'leave'): Promise<void> {
+    setBusy(which);
+    try {
+      if (which === 'resume') {
+        const count = await api.resumeInterrupted();
+        notify(count > 0 ? r.resumed(count) : r.failed);
+      } else {
+        await api.leaveInterrupted();
+        notify(r.left);
+      }
+    } catch {
+      notify(r.failed);
+    } finally {
+      setBusy(null);
+    }
+  }
+  return (
+    <ItemLayout
+      item={item}
+      big={big}
+      onLater={onLater}
+      view={{
+        kind: r.kind,
+        title,
+        plainTitle: title,
+        detail: (
+          <ul className="flex flex-col gap-0.5" aria-label={title}>
+            {named.map((each) => {
+              const task = snapshot.tasks.find((candidate) => candidate.id === each.taskId);
+              return (
+                <li key={`${each.taskId}:${each.kind}`} className="min-w-0 break-words">
+                  <span className="font-medium text-foreground">{t.resume.kind[each.kind]}</span>
+                  {task ? (
+                    <>
+                      {' · '}
+                      <a href={hrefFor(taskRoute(task))} className="hover:underline">
+                        {taskTitle(task)}
+                      </a>
+                    </>
+                  ) : null}
+                </li>
+              );
+            })}
+            {more > 0 ? <li>{t.resume.now.more(more)}</li> : null}
+          </ul>
+        ),
+        actions: (
+          <>
+            <Button size={big ? undefined : 'sm'} variant={big ? 'primary' : undefined} busy={busy === 'resume'} disabled={busy !== null} icon={<RotateCcw aria-hidden className="size-4" />} onClick={() => void act('resume')}>
+              {r.resumeAll(item.work.length)}
+            </Button>
+            {big ? (
+              <Button variant="ghost" busy={busy === 'leave'} disabled={busy !== null} onClick={() => void act('leave')}>
+                {r.leave}
+              </Button>
+            ) : null}
+          </>
+        ),
+      }}
+    />
+  );
+}
+
 /** Um item da fila: grande na frente, numa linha entre as próximas. */
 function NowItemView({ item, big, onLater }: { item: NowItem; big: boolean; onLater?: () => void }): ReactNode {
   switch (item.kind) {
@@ -242,12 +320,15 @@ function NowItemView({ item, big, onLater }: { item: NowItem; big: boolean; onLa
       return <DailyView item={item} big={big} onLater={onLater} />;
     case 'log-day':
       return <LogDayView item={item} big={big} onLater={onLater} />;
+    case 'resume':
+      return <ResumeView item={item} big={big} onLater={onLater} />;
   }
 }
 
 function ItemIcon({ item }: { item: NowItem }): ReactNode {
   if (item.kind === 'daily') return <Sunrise aria-hidden className="size-5 shrink-0 text-kind-card" />;
   if (item.kind === 'log-day') return <Moon aria-hidden className="size-5 shrink-0 text-kind-request" />;
+  if (item.kind === 'resume') return <RotateCcw aria-hidden className="size-5 shrink-0 text-warning" />;
   if (item.kind === 'task' || item.kind === 'suggest') return <Sparkles aria-hidden className="size-5 shrink-0 text-kind-card" />;
   return <ToneIcon tone={TONE[item.tone]} className="size-5 shrink-0" />;
 }

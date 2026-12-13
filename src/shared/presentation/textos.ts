@@ -69,6 +69,7 @@ import { usageTexts } from './textos-usage';
 import { a11yTexts, rolesTexts } from './textos-roles';
 import { qualityTexts } from './textos-quality';
 import { functionsTexts, needsMeTexts } from './textos-arrumar';
+import { agentListTexts, resumeTexts } from './textos-resume';
 import { proofTexts } from './textos-proof';
 
 /**
@@ -92,6 +93,9 @@ const decimal = (value: number): string => value.toLocaleString('pt-BR', { maxim
 export const t = {
   /** Os agentes automáticos (`textos-autopilot.ts`). */
   autopilot: autopilotTexts,
+  /** O trabalho de agente que parou quando o app fechou, e a aba Agentes numa lista (`textos-resume.ts`). */
+  resume: resumeTexts,
+  agentList: agentListTexts,
   /** A Sala de controle (`textos-control.ts`). */
   control: controlTexts,
   /** As perguntas dos Ajustes (`textos-ajustes.ts`). */

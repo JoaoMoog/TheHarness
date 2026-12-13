@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openTab } from './tabs';
+import { openAgent } from './tabs';
 
 /**
  * "Conferir CloudFormation", na aba Agentes da tarefa: o especialista de
@@ -11,8 +11,7 @@ import { openTab } from './tabs';
 test.describe('Conferir CloudFormation', () => {
   test('na tarefa, diz se vai funcionar, o que corrigir e o que a AWS respondeu', async ({ page }) => {
     await page.goto('/#tarefa-4498');
-    await openTab(page, 'Agentes');
-    const panel = page.getByRole('region', { name: 'Conferir CloudFormation' });
+    const panel = await openAgent(page, 'cloudformation');
     await expect(panel.getByText('Não cria recurso', { exact: false })).toBeVisible();
     // Pilha e região ficam recolhidas; uma pilha com espaço não passa.
     await panel.getByText('Pilha, região e dúvida').click();

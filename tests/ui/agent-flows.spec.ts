@@ -21,12 +21,14 @@ test.describe('fluxos de agentes', () => {
 
     // O fluxo começou: a aba Agentes da tarefa abre sozinha para mostrar o trabalho.
     await expect(page.getByRole('tab', { name: /^Agentes/ })).toHaveAttribute('aria-selected', 'true');
-    const panel = page.getByRole('region', { name: 'Fluxo de agentes' });
+    // Uma lista só: o fluxo no alto e um agente por linha, na ordem do fluxo.
+    const panel = page.getByRole('region', { name: 'Agentes da tarefa' });
     await expect(panel).toContainText('Fluxo de bug');
+    await expect(panel.locator('[data-agent-row]').first()).toHaveAttribute('data-agent-row', 'prevalidator');
     // Um agente de cada vez: o da vez aparece trabalhando, e o fluxo chega ao fim.
-    await expect(panel.locator('[data-status="running"]').first()).toBeVisible();
+    await expect(panel.locator('[data-state="running"]').first()).toBeVisible();
     await expect(panel).toContainText('Terminou', { timeout: 30_000 });
-    await expect(panel.locator('[data-agent="tester"]')).toHaveAttribute('data-status', 'done');
+    await expect(panel.locator('[data-agent-row="tester"]')).toHaveAttribute('data-state', 'done');
   });
 
   test('a tela Agentes mostra quem está trabalhando, ao vivo', async ({ page }) => {

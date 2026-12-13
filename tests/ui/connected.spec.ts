@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openTab } from './tabs';
+import { openAgent, openTab } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -144,7 +144,7 @@ test.describe('conectar com um botão', () => {
     // Uma tarefa desse sistema não pode mais ir para a IA, e diz por quê.
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
     await page.getByRole('list', { name: 'As outras' }).getByRole('link', { name: /Filtro por centro de custo/ }).click();
-    const panel = page.getByRole('region', { name: 'Pré-validação' });
+    const panel = await openAgent(page, 'prevalidator');
     await expect(panel.getByRole('button', { name: 'Pré-validar de novo' })).toHaveCount(0);
   });
 });
@@ -189,8 +189,7 @@ test.describe('Ajustes › Avançado', () => {
 test.describe('a pré-validação e o Cérebro', () => {
   test('mostra o que a IA achou, e uma correção vira nota no Cérebro', async ({ page }) => {
     await page.goto('/#tarefa-5133');
-    await openTab(page, 'Agentes');
-    const panel = page.getByRole('region', { name: 'Pré-validação' });
+    const panel = await openAgent(page, 'prevalidator');
     await expect(panel).toContainText('Na lista de pedidos do Approver, incluir um filtro por centro de custo');
     await expect(panel).toContainText('Tamanho: Média');
     await expect(panel).toContainText('Leu approver-web (master');
@@ -227,8 +226,7 @@ test.describe('a pré-validação e o Cérebro', () => {
     const arrived = page.getByRole('list', { name: 'As outras' }).getByRole('listitem').filter({ hasText: 'Aviso de pagamento recusado' });
     await expect(arrived).toContainText('Card novo');
     await arrived.getByRole('link', { name: /Aviso de pagamento recusado/ }).click();
-    await openTab(page, 'Agentes');
-    const panel = page.getByRole('region', { name: 'Pré-validação' });
+    const panel = await openAgent(page, 'prevalidator');
     await expect(panel).toContainText('A IA lê o código de portal-api, portal-web, portal-conciliacao');
     await panel.getByRole('button', { name: 'Pré-validar com IA' }).click();
     await expect(page.getByRole('status')).toContainText('A IA começou a ler o código. Pode seguir trabalhando.');
@@ -332,8 +330,7 @@ test.describe('a pré-validação e o Cérebro', () => {
     await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
 
     // Um clique lê o código na hora: nada para marcar, nenhuma janela.
-    await openTab(page, 'Agentes');
-    const prevalidation = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Pré-validação' }) });
+    const prevalidation = await openAgent(page, 'prevalidator');
     await expect(prevalidation.getByRole('heading', { level: 3, name: 'O que entendi' })).toBeVisible({ timeout: 20_000 });
     await openTab(page, 'Detalhes');
     await expect(page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Pedido original' }) })).toContainText(
@@ -354,11 +351,11 @@ test.describe('a pré-validação e o Cérebro', () => {
 test.describe('os agentes da tarefa', () => {
   test('"Validar com IA" diz se o cenário acontece; "Pode iniciar" corrige numa branch e abre o pull request', async ({ page }) => {
     await page.goto('/#tarefa-4521');
-    await openTab(page, 'Agentes');
     const panel = page.getByRole('region', { name: 'Agentes da tarefa' });
+    await openAgent(page, 'fixer');
     await expect(panel).toContainText('fix/4521-');
 
-    await panel.getByRole('button', { name: 'Validar com IA' }).click();
+    await (await openAgent(page, 'reproducer')).getByRole('button', { name: 'Validar com IA' }).click();
     await expect(panel.getByText('O cenário acontece no código')).toBeVisible({ timeout: 15_000 });
     await expect(panel.getByRole('heading', { name: 'Como ver acontecer' })).toBeVisible();
     await expect(panel).toContainText('portal-api/src/Pedidos/Validacao.cs:42');

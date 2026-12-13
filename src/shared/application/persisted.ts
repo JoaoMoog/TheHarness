@@ -105,6 +105,10 @@ import { readAgentFlows } from '../domain/ai/flows';
 import { DATABASE_ENVIRONMENTS, DATABASE_FLAVORS, MAX_ROWS_DEFAULT, MAX_ROWS_LIMIT, QUERY_LOG_KEEP, TIMEOUT_DEFAULT, TIMEOUT_LIMIT, DEFAULT_SSH_PORT, databasePasswordName, databaseSshSecretName, defaultPort } from '../domain/databases/model';
 import type { DatabaseConnection, DatabaseQueryLog } from '../domain/databases/model';
 import type { ProofState } from '../domain/proof/model';
+import type { AgentWorkStatus, FixWork, FlowRun, Reproduction, ResumeKind, TaskResume, TestPlan } from '../domain/model';
+import type { DataAnalysis } from '../domain/databases/analysis';
+import type { CloudCheck } from '../domain/cloudformation/model';
+import { RESUME_KINDS } from '../domain/ai/resume';
 import { readProof } from '../domain/proof/proof-state';
 
 /**
@@ -790,6 +794,14 @@ function task(entry: unknown): Task[] {
       quality: taskQuality(entry['quality']),
       archivedAt: optionalText(entry['archivedAt']),
       broughtBackAt: optionalText(entry['broughtBackAt']),
+      // O trabalho dos agentes fica guardado: fechar o app não joga fora o que já foi pago.
+      reproduction: agentWork<Reproduction>(entry['reproduction']),
+      fix: agentWork<FixWork>(entry['fix'], (value) => Array.isArray(value['branches'])),
+      testPlan: agentWork<TestPlan>(entry['testPlan']),
+      cloudCheck: agentWork<CloudCheck>(entry['cloudCheck'], (value) => isRecord(value['ask']) && Array.isArray(value['evidence'])),
+      dataAnalysis: agentWork<DataAnalysis>(entry['dataAnalysis'], (value) => typeof value['question'] === 'string' && Array.isArray(value['databaseIds'])),
+      flowRun: flowRun(entry['flowRun']),
+      resume: taskResume(entry['resume']),
     } satisfies Task),
   ];
 }
@@ -811,6 +823,56 @@ function taskQuality(value: unknown): TaskQuality | undefined {
     doneTicks: ticks.length > 0 ? ticks : undefined,
   });
   return Object.keys(quality).length > 0 ? quality : undefined;
+}
+
+const AGENT_STATUSES: readonly AgentWorkStatus[] = ['running', 'done', 'failed', 'cancelled', 'interrupted'];
+
+/**
+ * O trabalho de um agente na tarefa (reprodução, correção, roteiro,
+ * CloudFormation, análise no banco), como foi gravado. O que estava "rodando"
+ * quando o app fechou é marcado como interrompido quando o app abre
+ * (`interruptAll`), e pode ser retomado (`domain/ai/resume`).
+ */
+function agentWork<T extends { runId: string; status: AgentWorkStatus; startedAt: string }>(value: unknown, shape: (value: Loose) => boolean = () => true): T | undefined {
+  if (!isRecord(value) || typeof value['runId'] !== 'string' || typeof value['startedAt'] !== 'string') return undefined;
+  if (!AGENT_STATUSES.includes(value['status'] as AgentWorkStatus) || !shape(value)) return undefined;
+  return value as unknown as T;
+}
+
+const FLOW_RUN_STATUSES: readonly FlowRun['status'][] = ['running', 'waiting', 'done', 'stopped', 'failed'];
+
+/** O fluxo de agentes da tarefa: em que passo estava. Um fluxo que andava quando o app fechou para ali (`interruptAll`). */
+function flowRun(value: unknown): FlowRun | undefined {
+  if (!isRecord(value) || typeof value['runId'] !== 'string' || typeof value['flowId'] !== 'string' || typeof value['name'] !== 'string') return undefined;
+  if (!FLOW_RUN_STATUSES.includes(value['status'] as FlowRun['status']) || !Array.isArray(value['steps'])) return undefined;
+  const steps = (value['steps'] as unknown[]).filter((step): step is FlowRun['steps'][number] => isRecord(step) && typeof step['agent'] === 'string' && typeof step['status'] === 'string');
+  return { ...(value as unknown as FlowRun), steps };
+}
+
+/** O que já voltou sozinho e o que a pessoa deixou de lado, do trabalho interrompido. */
+function taskResume(value: unknown): TaskResume | undefined {
+  if (!isRecord(value)) return undefined;
+  const auto = isRecord(value['auto'])
+    ? Object.fromEntries(Object.entries(value['auto']).filter(([kind, at]) => RESUME_KINDS.includes(kind as ResumeKind) && typeof at === 'string'))
+    : {};
+  const left = list(value['left']).filter((id): id is string => typeof id === 'string');
+  const resume = compact<TaskResume>({ auto: Object.keys(auto).length > 0 ? auto : undefined, left: left.length > 0 ? left : undefined });
+  return Object.keys(resume).length > 0 ? resume : undefined;
+}
+
+/**
+ * A análise no banco como vai para o arquivo: a pergunta, a conclusão, o SQL
+ * usado e o que pode estar errado. O que o banco devolveu (os números e casos
+ * achados, o que cada consulta mostrou) fica só na memória, como no registro
+ * de consultas.
+ */
+function keptAnalysis(analysis: DataAnalysis): DataAnalysis {
+  const { findings: _rows, progress: _progress, queries, ...rest } = analysis;
+  return {
+    ...rest,
+    ...(queries ? { queries: queries.map(({ database, sql }) => ({ database, sql, showed: '' })) } : {}),
+    ...(analysis.findings?.length || queries?.some((query) => query.showed) ? { trimmed: true as const } : {}),
+  };
 }
 
 /** Quando quem pediu foi avisado de que a tarefa chegou em produção. */
@@ -1588,8 +1650,8 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
   }
   return {
     version: STATE_VERSION,
-    // A análise no banco fica só na memória: o que ela achou pode trazer dados do banco.
-    tasks: snapshot.tasks.some((task) => task.dataAnalysis || task.cloudCheck) ? snapshot.tasks.map(({ dataAnalysis: _memoryOnly, cloudCheck: _alsoMemoryOnly, ...task }) => task) : snapshot.tasks,
+    // Da análise no banco vai só a conclusão e o SQL: o que o banco devolveu fica na memória.
+    tasks: snapshot.tasks.some((task) => task.dataAnalysis) ? snapshot.tasks.map((task) => (task.dataAnalysis ? { ...task, dataAnalysis: keptAnalysis(task.dataAnalysis) } : task)) : snapshot.tasks,
     inbox: snapshot.inbox,
     pending: snapshot.pending,
     systems: snapshot.systems,

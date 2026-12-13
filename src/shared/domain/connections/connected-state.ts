@@ -9,6 +9,7 @@ import type {
   RepositoryDef,
   SystemDef,
   Task,
+  FlowRun,
 } from '../model';
 import type { PrevalidationAnswer } from '../ai/prevalidation';
 import type { AzureDiscovery, FoundRepository } from './discovery';
@@ -320,18 +321,54 @@ export function queuePrevalidation(snapshot: Snapshot, taskId: string, run: Pick
   }));
 }
 
-/** Toda execução ainda marcada como em andamento vira "interrupted": nada está rodando quando o app começa. */
+/**
+ * Toda execução ainda marcada como em andamento vira "interrupted": nada está
+ * rodando quando o app começa. Vale para todo trabalho de agente que fica
+ * guardado (pré-validação, "Validar com IA", "Pode iniciar" e a revisão dele,
+ * o roteiro de teste, o CloudFormation, a análise no banco) e para o fluxo, que
+ * para no passo em que estava e pode ser retomado (`domain/ai/resume`).
+ */
 export function interruptAll(snapshot: Snapshot, context: ChangeContext): Snapshot {
   const running = (task: Task): boolean =>
-    task.prevalidation?.status === 'running' || task.reproduction?.status === 'running' || task.fix?.status === 'running';
+    task.prevalidation?.status === 'running' ||
+    task.reproduction?.status === 'running' ||
+    task.fix?.status === 'running' ||
+    task.fix?.review?.status === 'running' ||
+    task.testPlan?.status === 'running' ||
+    task.cloudCheck?.status === 'running' ||
+    task.dataAnalysis?.status === 'running' ||
+    task.flowRun?.status === 'running';
   if (!snapshot.tasks.some(running)) return snapshot;
   const stop = <T extends { status: string; progress?: string; finishedAt?: string }>(run: T | undefined): T | undefined =>
     run?.status === 'running' ? { ...run, status: 'interrupted', progress: undefined, finishedAt: context.now } : run;
+  const stopFix = (fix: Task['fix']): Task['fix'] => {
+    const stopped = stop(fix);
+    // A revisão do pull request que ficou no meio: a correção em si já terminou, só a revisão falhou.
+    return stopped?.review?.status === 'running' ? { ...stopped, review: { ...stopped.review, status: 'failed' } } : stopped;
+  };
+  const stopFlow = (run: FlowRun | undefined): FlowRun | undefined =>
+    run?.status === 'running'
+      ? {
+          ...run,
+          status: 'failed',
+          interruptedAt: context.now,
+          steps: run.steps.map((step) => (step.status === 'running' ? { ...step, status: 'failed', finishedAt: context.now } : step)),
+        }
+      : run;
   return {
     ...snapshot,
     tasks: snapshot.tasks.map((task) =>
       running(task)
-        ? compactTask({ ...task, prevalidation: stop(task.prevalidation), reproduction: stop(task.reproduction), fix: stop(task.fix) })
+        ? compactTask({
+            ...task,
+            prevalidation: stop(task.prevalidation),
+            reproduction: stop(task.reproduction),
+            fix: stopFix(task.fix),
+            testPlan: stop(task.testPlan),
+            cloudCheck: stop(task.cloudCheck),
+            dataAnalysis: stop(task.dataAnalysis),
+            flowRun: stopFlow(task.flowRun),
+          })
         : task,
     ),
   };
@@ -340,9 +377,9 @@ export function interruptAll(snapshot: Snapshot, context: ChangeContext): Snapsh
 /** Sem chaves vazias: uma tarefa que nunca teve um agente continua sem o campo. */
 function compactTask(task: Task): Task {
   const next = { ...task };
-  if (!next.prevalidation) delete next.prevalidation;
-  if (!next.reproduction) delete next.reproduction;
-  if (!next.fix) delete next.fix;
+  for (const key of ['prevalidation', 'reproduction', 'fix', 'testPlan', 'cloudCheck', 'dataAnalysis', 'flowRun'] as const) {
+    if (!next[key]) delete next[key];
+  }
   return next;
 }
 

@@ -13,6 +13,7 @@ import { applyDraft, databaseId, draftProblems, logQuery } from '@shared/domain/
 import { questionOf, readDataAnalysisAnswer } from '@shared/domain/databases/analysis';
 import { databaseActions, databaseMessage, withDatabasePassword } from '@shared/application/databases/databases';
 import { migrate, toPersisted, toSnapshot } from '@shared/application/persisted';
+import { interruptAll } from '@shared/domain/connections/connected-state';
 import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 import { pretendAnalysis, pretendDatabaseService } from '@shared/adapters/sample/databases';
 import { createDatabaseService } from '../../src/main/adapters/databases/databases';
@@ -447,16 +448,47 @@ describe('os bancos no motor', () => {
 });
 
 describe('os bancos guardados', () => {
-  it('voltam iguais, sem a análise em andamento e com a senha pelo cofre', () => {
+  it('voltam iguais, com a análise sem as linhas do banco e com a senha pelo cofre', () => {
     const sample = buildSampleSnapshot(NOW);
     const snapshot: Snapshot = {
       ...sample,
       databases: [database(), database({ id: 'sem-senha', passwordKept: true })],
       databaseLog: [{ id: 'q1', at: 'x', databaseId: 'pagamentos-hml', databaseName: 'P', environment: 'hml', by: 'agent', sql: 'select 1', rows: 1 }],
-      tasks: sample.tasks.map((task, index) => (index === 0 ? { ...task, dataAnalysis: { runId: 'r', status: 'running' as const, startedAt: 'x', question: 'q', databaseIds: [] } } : task)),
+      tasks: sample.tasks.map((task, index) =>
+        index === 0
+          ? {
+              ...task,
+              dataAnalysis: {
+                runId: 'r',
+                status: 'done' as const,
+                startedAt: 'x',
+                finishedAt: 'y',
+                question: 'Quantos pedidos ficaram presos?',
+                databaseIds: ['pagamentos-hml'],
+                answer: 'São poucos pedidos presos, todos do PIX noturno.',
+                findings: ['Pedido 991 de Maria Souza, CPF 123.456.789-00, preso desde 02/12'],
+                queries: [{ database: 'Pagamentos', sql: 'select id from pedidos where status = 3', showed: '12 linhas: 991, 992, 993' }],
+                caveats: ['Só homologação.'],
+                confidence: 'high' as const,
+                credits: 3,
+              },
+            }
+          : task,
+      ),
     };
     const persisted = JSON.parse(JSON.stringify(toPersisted(snapshot)));
-    expect(JSON.stringify(persisted)).not.toContain('dataAnalysis');
+    // O que o banco devolveu não vai para o disco; a conclusão e o SQL vão.
+    const written = JSON.stringify(persisted);
+    expect(written).not.toContain('Maria Souza');
+    expect(written).not.toContain('991, 992');
+    const kept = migrate(persisted).tasks[0]!.dataAnalysis;
+    expect(kept).toMatchObject({ status: 'done', answer: 'São poucos pedidos presos, todos do PIX noturno.', caveats: ['Só homologação.'], trimmed: true, credits: 3 });
+    expect(kept?.findings).toBeUndefined();
+    expect(kept?.queries).toEqual([{ database: 'Pagamentos', sql: 'select id from pedidos where status = 3', showed: '' }]);
+    // Uma análise que ficou "rodando" quando o app fechou volta como interrompida.
+    const running = toPersisted({ ...snapshot, tasks: snapshot.tasks.map((task, index) => (index === 0 ? { ...task, dataAnalysis: { runId: 'r2', status: 'running' as const, startedAt: 'x', question: 'q', databaseIds: [] } } : task)) });
+    const reopened = interruptAll(toSnapshot(migrate(JSON.parse(JSON.stringify(running))), [], new Set(), NOW, []), { now: 'z', newId: () => 'n' });
+    expect(reopened.tasks[0]!.dataAnalysis).toMatchObject({ status: 'interrupted', question: 'q' });
     const back = toSnapshot(migrate(persisted), [], new Set(), NOW, ['BANCO_SENHA__pagamentos-hml']);
     expect(back.databases?.map((each) => [each.id, each.passwordKept])).toEqual([
       ['pagamentos-hml', true],

@@ -353,6 +353,8 @@ export interface FlowRun {
   steps: FlowRunStep[];
   /** Por que o fluxo parou, quando parou. */
   note?: string;
+  /** O app fechou com o fluxo andando: ele parou aqui e pode ser retomado. */
+  interruptedAt?: string;
 }
 
 export interface AgentActivity {

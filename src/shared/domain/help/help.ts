@@ -46,6 +46,8 @@ export type HelpTopicId =
   | 'databases'
   | 'dataAnalysis'
   | 'cloudCheck'
+  // A aba Agentes da tarefa numa lista só, e o que parou quando o app fechou.
+  | 'taskAgents'
   | 'usage'
   // A arrumação (0.29.0): as funções, a caixa "Precisa de mim" e o custo num lugar só.
   | 'functions'
@@ -130,6 +132,7 @@ export const TOPIC_TERMS: Readonly<Record<HelpTopicId, readonly GlossaryTermId[]
   databases: ['agente'],
   dataAnalysis: ['agente', 'pedido'],
   cloudCheck: ['agente', 'subida'],
+  taskAgents: ['agente', 'fluxo-de-agentes', 'automatico'],
   usage: [],
   functions: [],
   needsMe: ['pedido', 'agente', 'automatico'],

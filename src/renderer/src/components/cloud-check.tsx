@@ -227,7 +227,8 @@ function Result({ run }: { run: CloudCheck }): ReactNode {
   );
 }
 
-export function CloudCheckPanel({ task }: { task: Task }): ReactNode {
+/** `bare`: sem a moldura, para abrir dentro da linha do agente na lista da tarefa. */
+export function CloudCheckPanel({ task, bare = false }: { task: Task; bare?: boolean }): ReactNode {
   const { api, snapshot, notify } = useApp();
   const titleId = useId();
   const stackId = useId();
@@ -255,10 +256,8 @@ export function CloudCheckPanel({ task }: { task: Task }): ReactNode {
     }
   }
 
-  return (
-    <Panel aria-labelledby={titleId} data-tour="cloud-check">
-      <PanelHeader id={titleId} title={c.title} action={<HelpTip topic="cloudCheck" />} />
-      <div className="flex flex-col gap-4 px-5 pb-5">
+  const body = (
+      <div className="flex flex-col gap-4 px-5 pb-5" data-tour={bare ? 'cloud-check' : undefined}>
         <p className="text-sm text-muted-foreground">{c.lead}</p>
         {!awsReady ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-dashed border-border-strong px-4 py-3 text-sm">
@@ -318,11 +317,17 @@ export function CloudCheckPanel({ task }: { task: Task }): ReactNode {
         </form>
         {run && run.status !== 'running' && run.status !== 'done' ? (
           <p className="rounded-md bg-warning-soft px-3.5 py-2.5 text-sm" role="status">
-            {run.status === 'cancelled' || run.status === 'interrupted' ? c.cancelled : run.problem === 'no-code' ? c.noCode : run.problem ? t.agentWork.problem[run.problem] : c.failed}
+            {run.status === 'interrupted' ? t.agentWork.interrupted : run.status === 'cancelled' ? c.cancelled : run.problem === 'no-code' ? c.noCode : run.problem ? t.agentWork.problem[run.problem] : c.failed}
           </p>
         ) : null}
         {run?.status === 'done' ? <Result run={run} /> : null}
       </div>
+  );
+  if (bare) return body;
+  return (
+    <Panel aria-labelledby={titleId} data-tour="cloud-check">
+      <PanelHeader id={titleId} title={c.title} action={<HelpTip topic="cloudCheck" />} />
+      {body}
     </Panel>
   );
 }

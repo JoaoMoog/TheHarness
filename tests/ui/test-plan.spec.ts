@@ -1,12 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { openTab } from './tabs';
+import { openAgent } from './tabs';
 
 test.describe('o especialista em teste', () => {
   test('escreve o roteiro, baixa a planilha do Excel e anexa ao card', async ({ page }) => {
     await page.goto('/#tarefa-4521');
-    await openTab(page, 'Agentes');
-    const panel = page.getByRole('region', { name: 'Agentes da tarefa' });
+    const panel = await openAgent(page, 'tester');
     await panel.getByRole('button', { name: 'Escrever roteiro de teste' }).click();
     await expect(panel.getByText('3 casos de teste')).toBeVisible({ timeout: 15_000 });
     await expect(panel).toContainText('Pagar um pedido com cupom de desconto');

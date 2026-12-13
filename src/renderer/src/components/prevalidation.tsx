@@ -360,7 +360,8 @@ function Result({ task, run }: { task: Task; run: Prevalidation }): ReactNode {
   );
 }
 
-export function PrevalidationPanel({ task }: { task: Task }): ReactNode {
+/** `bare`: sem a moldura, para abrir dentro da linha do agente na lista da tarefa (o botão vem junto do conteúdo). */
+export function PrevalidationPanel({ task, bare = false }: { task: Task; bare?: boolean }): ReactNode {
   const { api, snapshot, notify } = useApp();
   const run = task.prevalidation;
   const { names, why } = readableCode(task.systemId, snapshot);
@@ -426,6 +427,14 @@ export function PrevalidationPanel({ task }: { task: Task }): ReactNode {
     );
   }
 
+  if (bare) {
+    return (
+      <div className="flex flex-col gap-1">
+        {action ? <div className="flex justify-end px-5">{action}</div> : null}
+        {body}
+      </div>
+    );
+  }
   return (
     <Panel aria-labelledby="task-prevalidation-title">
       <PanelHeader title={t.prevalidation.title} id="task-prevalidation-title" action={action} />

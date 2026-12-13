@@ -29,6 +29,7 @@ import type { BrainLoaded, BrainStore } from './brain/brain-store';
 import { agentActions } from './ai/agents';
 import { autopilotActions } from './ai/autopilot';
 import { flowActions } from './ai/flows';
+import { resumeActions } from './ai/resume';
 import { promotionActions } from './delivery/promotion';
 import { homologGroupActions } from './delivery/homolog-group';
 import { releaseActions } from './delivery/release';
@@ -459,6 +460,21 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
           ? cloud.stopCloudCheck(taskId)
           : agents.stopAgentWork(taskId, agent === 'reproducer' ? 'reproduction' : agent === 'tester' ? 'testPlan' : 'fix'),
   });
+  // O que parou quando o app fechou: "Retomar" e "Deixar assim" no Agora.
+  const resume = resumeActions({
+    read: () => snapshot,
+    write: update,
+    context,
+    begin: {
+      flow: (taskId) => flows.continueAgentFlow(taskId),
+      prevalidation: (taskId) => connected.beginPrevalidation(taskId),
+      reproduction: (taskId) => agents.beginReproduction(taskId),
+      fix: (taskId, options) => agents.beginFix(taskId, options),
+      testPlan: (taskId) => agents.beginTestPlan(taskId),
+      cloudCheck: (taskId, ask) => cloud.beginCloudCheck(taskId, ask),
+      dataAnalysis: (taskId, ask) => databases.beginAnalysis(taskId, ask),
+    },
+  });
   // A subida pelos ambientes: os pull requests, as pipelines e o que está agendado.
   // Uma pipeline de tarefa quebrou por código ou teste: o agente corrige sozinho (BUILD_CORRECAO_IA).
   const promotion = promotionActions({ read: () => snapshot, write: update, context, services, failureExplained: (runId) => void agents.fixBrokenBuild(runId) });
@@ -837,6 +853,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     stopDataAnalysis: databases.stopDataAnalysis,
     checkCloudFormation: cloud.checkCloudFormation,
     stopCloudCheck: cloud.stopCloudCheck,
+    resumeInterrupted: resume.resumeInterrupted,
+    leaveInterrupted: resume.leaveInterrupted,
     validateWithAi: agents.validateWithAi,
     startFix: agents.startFix,
     writeTestPlan: agents.writeTestPlan,

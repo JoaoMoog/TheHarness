@@ -116,6 +116,8 @@ const LISTED_METHODS = [
   'stopDataAnalysis',
   'checkCloudFormation',
   'stopCloudCheck',
+  'resumeInterrupted',
+  'leaveInterrupted',
   'runAgentFlow',
   'stopAgentFlow',
   'continueAgentFlow',

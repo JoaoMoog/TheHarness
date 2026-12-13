@@ -45,6 +45,11 @@ export interface DataAnalysis {
   credits?: number;
   model?: string;
   problem?: PrevalidationProblem | 'no-database';
+  /**
+   * Veio do arquivo: só a conclusão e o SQL ficaram guardados. Os números e
+   * casos que o banco devolveu (`findings`, `showed`) não vão para o disco.
+   */
+  trimmed?: true;
 }
 
 export interface DataAnalysisAnswer {

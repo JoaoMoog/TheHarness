@@ -255,12 +255,18 @@ export interface Task {
   fix?: FixWork;
   /** "Roteiro de teste": os testes manuais para quem valida, prontos para virar uma planilha. */
   testPlan?: TestPlan;
-  /** "Analisar com o banco": o que o analista de dados achou consultando os bancos liberados, só lendo. Só na memória. */
+  /**
+   * "Analisar com o banco": o que o analista de dados achou consultando os
+   * bancos liberados, só lendo. No arquivo fica só a conclusão e o SQL usado,
+   * nunca o que o banco devolveu (`trimmed`).
+   */
   dataAnalysis?: DataAnalysis;
-  /** "Conferir CloudFormation": o que o especialista achou nos modelos e no rascunho da subida na AWS. Só na memória. */
+  /** "Conferir CloudFormation": o que o especialista achou nos modelos e no rascunho da subida na AWS. Fica guardado inteiro. */
   cloudCheck?: CloudCheck;
   /** O fluxo de agentes rodando nesta tarefa ("Deixar os agentes fazerem"), passo a passo. */
   flowRun?: FlowRun;
+  /** O trabalho de agente que parou quando o app fechou: o que já voltou sozinho e o que a pessoa deixou de lado (`domain/ai/resume`). */
+  resume?: TaskResume;
   /** O de acordo para produção: do cliente (pelo Teams) ou uma autorização do dev, com a evidência. */
   consent?: ReleaseConsent;
   /** O post no grupo de homologação do Teams, e o que quem testou respondeu (`domain/delivery/homolog-group`). */
@@ -511,6 +517,17 @@ export interface TaskAutopilot {
   /** Quando o roteiro foi anexado sozinho. */
   attachedAt?: string;
 }
+
+/** O trabalho de agente que parou quando o app fechou (`domain/ai/resume`). */
+export interface TaskResume {
+  /** O que o Automático já retomou sozinho, e quando: cada tipo de trabalho volta sozinho uma vez só. */
+  auto?: Partial<Record<ResumeKind, string>>;
+  /** As execuções interrompidas que a pessoa deixou de lado ("Deixar assim"): não aparecem mais no Agora. */
+  left?: string[];
+}
+
+/** Os trabalhos de agente de uma tarefa que podem parar no meio e voltar. */
+export type ResumeKind = 'flow' | 'prevalidation' | 'reproduction' | 'fix' | 'testPlan' | 'cloudCheck' | 'dataAnalysis';
 
 /** Um comentário de revisor num pull request da tarefa, e a resposta do agente. */
 export interface PrReply {
