@@ -18,6 +18,21 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.36.0',
+    items: [
+      {
+        title: 'Pôr à prova confere mais coisas',
+        text: '"Conferir de verdade" agora também lê o CloudFormation (a AWS valida um modelo mínimo, sem criar nada), lista as vozes do Polly, acha as skills dos agentes e pergunta ao Maestro no VS Code se ele responde. "Já rodou de verdade" conta o uso real de cada um.',
+        go: { label: 'Abrir Conexões', to: { screen: 'connections' } },
+      },
+      {
+        title: 'Ensaio também na AWS',
+        text: 'Com a chave da AWS no modo ensaio, o especialista em CloudFormation confere o modelo e a pilha, mas não faz o rascunho da subida (change set): ele aparece em "O que o ensaio segurou", com a pilha e a região.',
+        go: { label: 'Abrir Conexões', to: { screen: 'connections' } },
+      },
+    ],
+  },
+  {
     version: '0.35.0',
     items: [
       {
