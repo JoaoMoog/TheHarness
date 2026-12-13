@@ -220,7 +220,7 @@ export function NeedsMeBlock(): ReactNode {
     <Panel aria-labelledby={id} data-tour="needsMe" className="gap-0 py-0">
       <header className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-4 pt-3 pb-2">
         <span className="flex items-center gap-1">
-          <h2 id={id} className="flex items-center gap-1.5 text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+          <h2 id={id} className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
             <Inbox aria-hidden className="size-3.5" />
             {n.title}
           </h2>

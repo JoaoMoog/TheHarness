@@ -284,7 +284,9 @@ function ConnectionDots(): ReactNode {
       </a>
     );
   }
-  const label = lights.map((connection) => `${t.connections.name[connection.id]}: ${t.connections.status[connection.status].toLowerCase()}`).join(' · ');
+  const problems = lights.filter((connection) => connection.status === 'attention').length;
+  const summary = t.topbar.lights(problems, lights.some((connection) => connection.status === 'connecting'));
+  const label = `${summary}: ${lights.map((connection) => `${t.connections.name[connection.id]}: ${t.connections.status[connection.status].toLowerCase()}`).join(' · ')}`;
   return (
     <Tooltip label={label}>
       <a
@@ -309,6 +311,8 @@ function ConnectionDots(): ReactNode {
             )}
           />
         ))}
+        {/* Só quando algo pede atenção a frase aparece; tudo certo, as luzes bastam e a barra fica calma. */}
+        {problems > 0 ? <span className="ml-0.5 text-caption font-medium whitespace-nowrap text-destructive">{summary}</span> : <span className="sr-only">{summary}</span>}
       </a>
     </Tooltip>
   );
@@ -478,7 +482,10 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
             }}
           >
             <SheetTrigger asChild>
-              <Button icon={<Menu aria-hidden className="size-4" />}>{t.nav.menu}</Button>
+              {/* Num celular, só o ícone: o espaço vai para o sistema escolhido. */}
+              <Button icon={<Menu aria-hidden className="size-4" />} className="max-sm:w-9 max-sm:px-0">
+                <span className="max-sm:sr-only">{t.nav.menu}</span>
+              </Button>
             </SheetTrigger>
             <SheetContent
               aria-describedby={undefined}
@@ -499,7 +506,12 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
                   }}
                 />
               </nav>
-              <div className="px-3 pb-4">
+              <div className="flex flex-col gap-3 px-3 pb-4">
+                {/* Num celular não cabem no alto: o passeio e o tema ficam aqui. */}
+                <div className="flex items-center gap-2 sm:hidden">
+                  <TourButton />
+                  <ThemeToggle />
+                </div>
                 <ConnectionLights />
               </div>
             </SheetContent>
@@ -528,7 +540,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
             id="system-filter"
             value={systemId ?? ''}
             onChange={(event) => setSystemId(event.target.value || null)}
-            wrapperClassName="max-w-[11rem] min-w-0 shrink xl:max-w-[15rem]"
+            wrapperClassName="max-w-[11rem] min-w-[6.5rem] shrink xl:max-w-[15rem]"
             className="font-medium"
           >
             <option value="">{t.topbar.allSystems}</option>
@@ -555,8 +567,10 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
         {/* A caixa de avisos: em toda tela, a Sala inclusive. */}
         <UpdateReadyButton />
         <AlertsButton />
-        <TourButton />
-        <ThemeToggle />
+        <span className="contents max-sm:hidden">
+          <TourButton />
+          <ThemeToggle />
+        </span>
       </div>
       {/* No app de computador, a barra de cima é a da janela: minimizar, maximizar e fechar ficam no canto. */}
       {ownTitleBar ? <WindowControls className="ml-1" /> : null}

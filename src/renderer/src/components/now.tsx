@@ -142,6 +142,7 @@ export function FocusStrip({ task }: { task: Task }): ReactNode {
           {t.now.refused[board.problem.what](board.problem.said)}
         </p>
       ) : null}
+      {task.stage === 'done' || on ? null : <p className="min-w-0 flex-1 basis-64 text-sm text-muted-foreground">{t.now.notOn}</p>}
       {task.stage === 'done' || on ? null : (
         <div className="ml-auto flex flex-wrap gap-2">
           <FocusButton task={task} />

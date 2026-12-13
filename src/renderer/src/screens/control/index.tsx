@@ -232,7 +232,7 @@ function RoomBlock({ block }: { block: RoomBlockId }): ReactNode {
   if (collapsed) {
     return (
       <section aria-label={name} data-collapsed-block={block} className="flex items-center gap-3 rounded-lg border border-dashed border-border-strong bg-card/40 px-4 py-2">
-        <h2 className="min-w-0 flex-1 truncate text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">{name}</h2>
+        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{name}</h2>
         <span className="text-caption text-muted-foreground max-sm:sr-only">{r.collapsed}</span>
         <Button size="sm" variant="ghost" icon={<ChevronDown aria-hidden className="size-4" />} aria-label={r.expand(name)} aria-expanded={false} onClick={() => setCollapsed(false)}>
           {r.show}

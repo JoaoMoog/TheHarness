@@ -18,6 +18,28 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.32.0',
+    items: [
+      {
+        title: 'Telas mais calmas e fáceis de ler',
+        text: 'Os títulos dos blocos agora são escritos normalmente, e não em letras maiúsculas pequenas, igual em todas as telas. Os números da Sala ficam na cor do texto: só ficam vermelhos quando pedem ação, e o tipo de cada um aparece num ponto ao lado do nome. "Agendar Subida" virou um botão como os outros.',
+        go: { label: 'Ver na Sala', to: { screen: 'control' } },
+      },
+      {
+        title: 'Cada botão parado diz por quê',
+        text: '"Montar Subida" explica o que falta para ficar livre, e a tarefa que não é a atual diz o que "Fazer agora" muda. Uma conexão com problema aparece escrita no alto, ao lado das luzes.',
+      },
+      {
+        title: 'Melhor no celular e em janela estreita',
+        text: 'O sistema escolhido não some mais no alto: o botão Menu vira só o ícone, e o passeio e o tema claro/escuro foram para dentro do Menu. Abas que não cabem esmaecem na borda, para mostrar que dá para arrastar.',
+      },
+      {
+        title: 'Menos piscadas',
+        text: 'O "carregando" só aparece se a espera passa de um instante, a barra de rolagem acompanha o tema escuro e abrir um bloco não empurra a tela para o lado.',
+      },
+    ],
+  },
+  {
     version: '0.31.0',
     items: [
       {

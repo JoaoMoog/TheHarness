@@ -310,7 +310,7 @@ export function NowCard(): ReactNode {
     <Panel aria-labelledby={id} data-tour="needsMe" className="gap-0 overflow-hidden border-primary/50 py-0 shadow-sm">
       <header className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-4 pt-3 pb-2">
         <span className="flex items-center gap-1">
-          <h2 id={id} className="flex items-center gap-1.5 text-xs font-semibold tracking-[0.08em] text-primary uppercase">
+          <h2 id={id} className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
             <Sparkles aria-hidden className="size-3.5" />
             {s.now.title}
           </h2>
@@ -472,7 +472,7 @@ export function CalmLines({ calm, later }: { calm: readonly RoomBlockId[]; later
           <ul className="flex flex-wrap gap-1.5">
             {later.map(({ block, back }) => (
               <li key={block}>
-                <button type="button" className={chip} aria-label={s.calm.show(name(block))} onClick={() => openBlock(block)}>
+                <button type="button" className={chip} aria-label={`${s.calm.show(name(block))} · ${s.calm.back[back]}`} onClick={() => openBlock(block)}>
                   {name(block)}
                   <span className="text-muted-foreground">· {s.calm.back[back]}</span>
                 </button>

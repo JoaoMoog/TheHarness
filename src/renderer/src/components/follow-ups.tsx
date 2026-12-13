@@ -142,7 +142,7 @@ export function FollowUpsPanel(): ReactNode {
       <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 pt-3.5 pb-2">
         <span className="min-w-0">
           <span className="flex items-center gap-1">
-            <h2 id={id} className="flex items-center gap-1.5 text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+            <h2 id={id} className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
               <Hourglass aria-hidden className="size-3.5" />
               {f.title}
             </h2>

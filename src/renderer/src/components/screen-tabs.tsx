@@ -36,7 +36,7 @@ export function ScreenTabs<T extends string>({
   return (
     <Tabs value={value} onValueChange={(next) => onChange(next as T)} className={cx('flex flex-col gap-6', className)}>
       <div className="sticky -top-px z-10 -mx-1 bg-background/95 px-1 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-        <TabsList aria-label={label} className="overflow-x-auto [scrollbar-width:none]">
+        <TabsList aria-label={label} className="scroll-fade overflow-x-auto [scrollbar-width:none]">
           {tabs.map((tab) => (
             <TabsTrigger key={tab.value} value={tab.value} className="shrink-0 whitespace-nowrap" data-tab={tab.value}>
               {tab.icon}

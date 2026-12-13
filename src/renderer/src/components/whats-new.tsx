@@ -104,7 +104,7 @@ export function WhatsNewDialog({ all = false }: { all?: boolean }): ReactNode {
         <div className="flex flex-col gap-5">
           {versions.map((version) => (
             <section key={version.version} aria-labelledby={`news-${version.version}`} className="flex flex-col gap-2">
-              <h3 id={`news-${version.version}`} className="flex items-center gap-2 text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+              <h3 id={`news-${version.version}`} className="flex items-center gap-2 text-sm font-semibold text-foreground">
                 <Sparkles aria-hidden className="size-3.5 text-kind-release" />
                 {w.version(version.version)}
               </h3>
@@ -133,7 +133,7 @@ function PlaceGroup({ title, items, onGo }: { title: string; items: NewsItem[]; 
   const shown = more ? items : items.slice(0, PER_GROUP);
   return (
     <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h3 id={id} className="flex items-center gap-2 text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+      <h3 id={id} className="flex items-center gap-2 text-sm font-semibold text-foreground">
         <Sparkles aria-hidden className="size-3.5 text-kind-release" />
         {title}
         <span className="font-normal tabular-nums">· {items.length}</span>

@@ -24,17 +24,6 @@ export const c = t.control;
 
 export type Kind = 'pipeline' | 'release' | 'pr' | 'card' | 'request' | 'agent' | 'danger' | 'ok';
 
-export const KIND_TEXT: Record<Kind, string> = {
-  pipeline: 'text-kind-pipeline',
-  release: 'text-kind-release',
-  pr: 'text-kind-pr',
-  card: 'text-kind-card',
-  request: 'text-kind-request',
-  agent: 'text-kind-agent',
-  danger: 'text-destructive',
-  ok: 'text-success',
-};
-
 export const KIND_DOT: Record<Kind, string> = {
   pipeline: 'bg-kind-pipeline',
   release: 'bg-kind-release',
@@ -44,17 +33,6 @@ export const KIND_DOT: Record<Kind, string> = {
   agent: 'bg-kind-agent',
   danger: 'bg-destructive',
   ok: 'bg-success',
-};
-
-export const KIND_EDGE: Record<Kind, string> = {
-  pipeline: 'border-b-kind-pipeline',
-  release: 'border-b-kind-release',
-  pr: 'border-b-kind-pr',
-  card: 'border-b-kind-card',
-  request: 'border-b-kind-request',
-  agent: 'border-b-kind-agent',
-  danger: 'border-b-destructive',
-  ok: 'border-b-success',
 };
 
 export const LANE_KIND: Record<LaneId, Kind> = { notices: 'danger', pipelines: 'pipeline', releases: 'release', pullRequests: 'pr', cards: 'card', requests: 'request', agents: 'agent' };
@@ -74,7 +52,7 @@ export function RoomHeader({ id, title, hint, action, help }: { id: string; titl
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-3.5 pb-2">
       <span className="flex min-w-0 items-center gap-1">
-        <h2 id={id} className="text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+        <h2 id={id} className="text-sm font-semibold text-foreground">
           {title}
         </h2>
         {help ? <HelpTip topic={help} /> : null}

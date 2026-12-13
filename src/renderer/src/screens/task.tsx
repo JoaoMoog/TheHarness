@@ -167,7 +167,7 @@ function NextStepPanel({ task }: { task: Task }): ReactNode {
   const { features } = useApp();
   return (
     <section aria-labelledby="task-next-step-title" className="flex flex-col gap-2 rounded-lg border-2 border-primary/60 bg-card px-5 py-4 shadow-sm">
-      <h2 id="task-next-step-title" className="text-xs font-semibold tracking-[0.08em] text-primary uppercase">
+      <h2 id="task-next-step-title" className="text-sm font-semibold text-foreground">
         {t.tasks.detail.nextStep}
       </h2>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 text-[1.0625rem] [&_button]:h-10 [&_button]:px-5">

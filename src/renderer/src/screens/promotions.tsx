@@ -249,7 +249,9 @@ function ReleaseCandidates(): ReactNode {
               );
             })}
           </ul>
-          <div className="flex justify-end px-5 py-3">
+          <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 px-5 py-3">
+            {/* O botão parado diz por quê: sem isso, ninguém sabe o que falta. */}
+            {picked.length === 0 ? <p className="text-caption text-muted-foreground">{r.buildHint}</p> : null}
             <Button variant="primary" disabled={picked.length === 0} onClick={() => open({ kind: 'release', taskIds: picked })}>
               {r.build(picked.length)}
             </Button>

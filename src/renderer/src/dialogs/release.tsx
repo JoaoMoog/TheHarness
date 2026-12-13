@@ -416,7 +416,7 @@ export function ScheduleReleaseDialog({ taskIds: preset, scheduledFor: presetAt 
         <div className="flex min-w-0 flex-col gap-5">
           <p className="font-semibold">{s.heading}</p>
           <fieldset className="flex min-w-0 flex-col gap-2">
-            <legend className="mb-2 text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">{s.when}</legend>
+            <legend className="mb-2 text-sm font-semibold text-foreground">{s.when}</legend>
             <div className="flex flex-wrap gap-2">
               {shownSlots.map((each) => {
                 const active = slot === 'pick' && pickedAt === each.at;
@@ -467,7 +467,7 @@ export function ScheduleReleaseDialog({ taskIds: preset, scheduledFor: presetAt 
             />
           </fieldset>
           <fieldset className="flex min-w-0 flex-col">
-            <legend className="mb-2 text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">{s.what}</legend>
+            <legend className="mb-2 text-sm font-semibold text-foreground">{s.what}</legend>
             {candidates.length === 0 ? (
               <p className="text-sm text-muted-foreground">{s.none}</p>
             ) : (
@@ -515,7 +515,7 @@ export function ScheduleReleaseDialog({ taskIds: preset, scheduledFor: presetAt 
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <section className="flex flex-col gap-2">
-            <h3 className="text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">{s.auto}</h3>
+            <h3 className="text-sm font-semibold text-foreground">{s.auto}</h3>
             <ol className="flex flex-col gap-1.5 border-l-2 border-kind-release/50 pl-3">
               {steps.map((step) => (
                 <li key={step.kind} className="flex gap-2 text-sm">

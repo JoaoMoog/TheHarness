@@ -13,7 +13,7 @@ import { navigate } from '@/lib/router';
 import { t } from '@/textos';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { openShortcuts, useOpenCheckIn } from '@/components/shortcuts';
-import { KIND_EDGE, KIND_TEXT, c } from './shared';
+import { KIND_DOT, c } from './shared';
 import { AskBox } from './now';
 import type { Kind } from './shared';
 
@@ -36,9 +36,8 @@ export function ActionBar(): ReactNode {
       </Button>
       {features.pipelines ? (
         <Button
-          icon={<CalendarClock aria-hidden className="size-4" />}
+          icon={<CalendarClock aria-hidden className="size-4 text-kind-release" />}
           onClick={() => open({ kind: 'schedule-release' })}
-          className="border-kind-release bg-kind-release text-background hover:bg-kind-release/85 hover:text-background"
         >
           {c.actions.schedule}
         </Button>
@@ -143,7 +142,8 @@ export function LiveClock(): ReactNode {
 
 /* ----------------------------------------------------------------- os números */
 
-function Stat({ label, value, sub, kind, onOpen }: { label: string; value: ReactNode; sub: string; kind: Kind; onOpen: () => void }): ReactNode {
+function Stat({ label, value, sub, kind, alarm = false, onOpen }: { label: string; value: ReactNode; sub: string; kind: Kind; alarm?: boolean; onOpen: () => void }): ReactNode {
+  // O número fica na cor do texto: a cor só aparece quando ele pede ação (alarm). O tipo de coisa vem num ponto ao lado do nome.
   return (
     <li>
       <button
@@ -151,12 +151,15 @@ function Stat({ label, value, sub, kind, onOpen }: { label: string; value: React
         onClick={onOpen}
         title={c.stats.open(label)}
         className={cx(
-          'flex h-full w-full cursor-pointer flex-col items-start gap-0.5 rounded-lg border border-b-[3px] border-border bg-card px-4 py-3 text-left shadow-xs hover:border-border-strong',
-          KIND_EDGE[kind],
+          'flex h-full w-full cursor-pointer flex-col items-start gap-0.5 rounded-lg border border-border bg-card px-4 py-3 text-left shadow-xs hover:border-border-strong hover:bg-accent/40',
+          alarm && 'border-l-4 border-l-destructive',
         )}
       >
-        <span className="text-[0.6875rem] font-semibold tracking-[0.08em] text-muted-foreground uppercase">{label}</span>
-        <span className={cx('font-mono text-[1.75rem] leading-9 font-semibold tabular-nums', KIND_TEXT[kind])}>{value}</span>
+        <span className="inline-flex items-center gap-1.5 text-caption font-medium text-muted-foreground">
+          <span aria-hidden className={cx('size-2 shrink-0 rounded-full', KIND_DOT[kind])} />
+          {label}
+        </span>
+        <span className={cx('font-heading text-[1.75rem] leading-9 font-semibold tabular-nums', alarm ? 'text-destructive' : 'text-foreground')}>{value}</span>
         <span className="text-caption text-muted-foreground">{sub}</span>
       </button>
     </li>
@@ -173,9 +176,9 @@ export function Stats(): ReactNode {
   const nextValue = next ? (hours < 24 ? s.releaseSoon(hours, Math.floor((left % 3_600_000) / 60_000)) : dayAndTime(next.at, now).split(' ')[0]!) : '—';
   return (
     <ul aria-label={s.label} data-tour="stats" className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
-      <Stat label={s.attention} value={stats.attention.count} sub={s.attentionSub(stats.attention.urgent)} kind="danger" onOpen={() => open({ kind: 'peek-list', list: 'attention' })} />
+      <Stat label={s.attention} value={stats.attention.count} sub={s.attentionSub(stats.attention.urgent)} kind="danger" alarm={stats.attention.urgent > 0} onOpen={() => open({ kind: 'peek-list', list: 'attention' })} />
       <Stat label={s.tasks} value={stats.tasks.count} sub={s.tasksSub(stats.tasks.dueSoon)} kind="card" onOpen={() => open({ kind: 'my-tasks' })} />
-      <Stat label={s.pipelines} value={stats.pipelines.running} sub={s.pipelinesSub(stats.pipelines.failedToday)} kind="pipeline" onOpen={() => navigate({ screen: 'pipelines' })} />
+      <Stat label={s.pipelines} value={stats.pipelines.running} sub={s.pipelinesSub(stats.pipelines.failedToday)} kind="pipeline" alarm={stats.pipelines.failedToday > 0} onOpen={() => navigate({ screen: 'pipelines' })} />
       <Stat
         label={s.release}
         value={nextValue}

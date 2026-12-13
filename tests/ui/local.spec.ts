@@ -75,7 +75,8 @@ test.describe('o app sem nada conectado', () => {
     await expect(row(page, 'data de emissão no rodapé')).toHaveCount(0);
 
     // Começada pela lista: sem nada conectado, nenhuma janela pergunta sobre repositórios.
-    await page.getByRole('button', { name: 'Começar: No extrato em PDF, o total precisa vir em negrito' }).click();
+    // O "Agora" também sugere começar esta tarefa: aqui, o botão é o da lista.
+    await page.getByRole('region', { name: 'Minhas tarefas' }).getByRole('button', { name: 'Começar: No extrato em PDF, o total precisa vir em negrito' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('status').getByText('Tarefa iniciada.')).toBeVisible();
 
@@ -122,7 +123,8 @@ test.describe('o app sem nada conectado', () => {
     await (await openRequest(page, 'Trocar o texto do botão de pagar')).getByRole('button', { name: 'Virar tarefa' }).click();
     await expect(page.getByRole('region', { name: 'Pedido que você acabou de anotar' })).toContainText('Tarefa criada');
 
-    await page.getByRole('button', { name: 'Começar: Trocar o texto do botão de pagar' }).click();
+    // O "Agora" também sugere começar esta tarefa: aqui, o botão é o da lista.
+    await page.getByRole('region', { name: 'Minhas tarefas' }).getByRole('button', { name: 'Começar: Trocar o texto do botão de pagar' }).click();
     await expect(current(page)).toContainText('Trocar o texto do botão de pagar');
 
     await current(page).getByRole('button', { name: 'Concluir: Trocar o texto do botão de pagar' }).click();

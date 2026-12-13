@@ -141,7 +141,7 @@ export function News(): ReactNode {
     <Panel aria-labelledby="news-title" data-tour="news" className="gap-0 py-0">
       <header className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-4 pt-3 pb-2">
         <span className="flex items-center gap-1">
-          <h2 id="news-title" className="text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+          <h2 id="news-title" className="text-sm font-semibold text-foreground">
             {n.title}
           </h2>
           <HelpTip topic="news" />

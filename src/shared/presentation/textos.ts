@@ -220,6 +220,9 @@ export const t = {
   },
 
   topbar: {
+    /** O resumo escrito ao lado das luzes das conexões, para a cor não falar sozinha. */
+    lights: (problems: number, connecting: boolean) =>
+      problems > 0 ? (problems === 1 ? '1 conexão com problema' : `${problems} conexões com problema`) : connecting ? 'Conectando…' : 'Conectado',
     system: 'Sistema',
     allSystems: 'Todos os sistemas',
     search: 'Buscar',
@@ -687,6 +690,7 @@ export const t = {
     focus: 'Fazer agora',
     focusNamed: (title: string) => `Fazer agora: ${title}`,
     isOn: 'Você está nesta tarefa agora.',
+    notOn: 'Não é a sua tarefa atual. "Fazer agora" troca para ela: o tempo passa a contar aqui e a Sala mostra o próximo passo dela.',
     open: 'Abrir tarefa',
     noNote: 'Ainda sem "onde parei".',
     whereStopped: (note: string) => `Onde parei: ${note}`,
@@ -1288,6 +1292,7 @@ export const t = {
     noBranch: 'Sem branch',
     choose: (title: string) => `Incluir “${title}”`,
     build: (count: number) => (count === 0 ? 'Montar Subida' : plural(count, 'Montar Subida com 1 tarefa', `Montar Subida com ${count} tarefas`)),
+    buildHint: 'Marque ao menos uma tarefa com o de acordo para montar a Subida.',
     releases: 'Subidas para produção',
     noReleases: 'Nenhuma Subida montada ainda.',
     status: {

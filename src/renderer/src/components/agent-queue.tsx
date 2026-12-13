@@ -84,11 +84,14 @@ export function AgentQueuePanel(): ReactNode {
         </p>
       </div>
       {/* As vagas, desenhadas: cheia é um agente trabalhando. */}
+      {/* Sem ninguém trabalhando nem esperando, as vagas vazias não dizem nada: fica só a frase. */}
+      {running.length === 0 && waiting.length === 0 ? null : (
       <div className="flex gap-1.5 px-5 pb-4" aria-hidden>
         {Array.from({ length: limit }, (_, index) => (
           <span key={index} className={cx('h-2 flex-1 rounded-full', index < running.length ? 'bg-kind-agent motion-safe:animate-pulse' : 'bg-muted')} />
         ))}
       </div>
+      )}
       {running.length === 0 && waiting.length === 0 ? (
         <p className="mx-5 mb-5 rounded-md border border-dashed border-border px-4 py-5 text-center text-sm text-muted-foreground">{q.empty}</p>
       ) : (

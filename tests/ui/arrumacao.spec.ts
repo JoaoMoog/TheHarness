@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openMoreActions, openSideTab, openTab } from './tabs';
+import { openMoreActions, openSideTab, openTab, showQuietBlocks } from './tabs';
 
 /**
  * A arrumação das telas: a Sala equilibrada (abas na esquerda, blocos que
@@ -18,7 +18,8 @@ test.describe('Sala equilibrada', () => {
 
     await openSideTab(page, 'O time');
     await expect(page.getByRole('region', { name: 'Minhas tarefas' })).toHaveCount(0);
-    // O check-in e o Meu dia continuam na tela, do lado direito.
+    // O check-in e o Meu dia continuam na tela, do lado direito (fora do fim do dia, guardados em "Para depois").
+    await showQuietBlocks(page);
     await expect(page.getByRole('heading', { name: 'Check-in com o Maestro' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Meu dia' })).toBeVisible();
 

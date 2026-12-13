@@ -458,6 +458,23 @@ body {
     color: var(--foreground);
   }
 
+  /* Parágrafos sem uma palavra sozinha na última linha (as "viúvas"). */
+  p,
+  li,
+  dd {
+    text-wrap: pretty;
+  }
+
+  /* A barra de rolagem acompanha o tema: no escuro do Windows ela não fica um risco claro no meio da tela. */
+  :root {
+    scrollbar-color: var(--border-strong) transparent;
+  }
+
+  /* A área que rola por dentro reserva o lugar da barra: abrir um bloco não empurra a tela para o lado. */
+  [data-screen-scroller] {
+    scrollbar-gutter: stable;
+  }
+
   /* Um só contorno de foco em todo lugar, visível nos dois temas e nunca em cliques do mouse. */
   :where(a, button, input, select, textarea, summary, [tabindex], [role='tab'], [role='switch'], [role='checkbox']):focus-visible {
     outline: 2px solid var(--ring);
@@ -804,6 +821,48 @@ body {
   .rail-gutter {
     padding-inline-start: var(--gutter-start);
     padding-inline-end: 0.75rem;
+  }
+}
+
+/*
+ * Abas que não cabem na largura (num celular): a borda que continua some aos
+ * poucos, para ficar claro que dá para arrastar para o lado. A rolagem mexe no
+ * esmaecido: no começo só a direita some; no fim, só a esquerda. Sem rolagem
+ * (tudo cabe), nada some.
+ */
+@property --fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+.scroll-fade {
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent 100%);
+  animation: scroll-fade linear both;
+  animation-timeline: scroll(self inline);
+}
+
+@keyframes scroll-fade {
+  from {
+    --fade-start: 0px;
+    --fade-end: 2rem;
+  }
+  10% {
+    --fade-start: 2rem;
+    --fade-end: 2rem;
+  }
+  90% {
+    --fade-start: 2rem;
+    --fade-end: 2rem;
+  }
+  to {
+    --fade-start: 2rem;
+    --fade-end: 0px;
   }
 }
 
