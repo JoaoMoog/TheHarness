@@ -851,6 +851,20 @@ export type AssistInput =
       model: string;
     }
   | {
+      /**
+       * "Peça ao Maestro", quando a regra fixa não entendeu: o pedido e o que a
+       * IA precisa para traduzi-lo numa ordem da lista fechada (hoje, os cards
+       * abertos com título e os nomes das pipelines). Nenhum código.
+       */
+      kind: 'command';
+      text: string;
+      /** Hoje, com o dia da semana e a hora de Brasília, para "sexta às 22h". */
+      today: string;
+      cards: Array<{ card: number; title: string }>;
+      pipelines: string[];
+      model: string;
+    }
+  | {
       /** "Pergunte ao histórico": a pergunta e os fatos que o app achou, para a IA responder só com eles. */
       kind: 'history';
       question: string;

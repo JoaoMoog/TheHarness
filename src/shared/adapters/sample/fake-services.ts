@@ -1309,6 +1309,18 @@ export function createFakeServices(options: FakeServicesOptions): Services {
             model: input.model,
           };
         }
+        if (input.kind === 'command') {
+          // A IA de mentira: acha um card da lista no texto e entende "homolog", "produção" e "foco".
+          const said = input.text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+          const card = input.cards.find((each) => said.includes(String(each.card)) || said.includes(each.title.toLowerCase().slice(0, 12)));
+          const hour = /(\d{1,2})\s*(?:h|horas)\b/.exec(said);
+          const answer = { kind: 'none', cards: [] as number[], environment: null as string | null, pipeline: null, day: null, time: null as string | null, minutes: null as number | null, text: null };
+          if (/\bconcentr|\bfoco\b/.test(said)) Object.assign(answer, { kind: 'focus', minutes: 45 });
+          else if (card && /homolog/.test(said)) Object.assign(answer, { kind: 'promote', cards: [card.card], environment: 'hml' });
+          else if (card && /producao|prod\b|subir|sobe/.test(said)) Object.assign(answer, { kind: 'release', cards: [card.card], environment: 'prod', time: hour ? `${hour[1]!.padStart(2, '0')}:00` : null });
+          else if (card) Object.assign(answer, { kind: 'open', cards: [card.card] });
+          return { answer: JSON.stringify(answer), credits: 0.05, model: input.model };
+        }
         if (input.kind === 'history') {
           const facts = input.facts.slice(0, 3);
           return {

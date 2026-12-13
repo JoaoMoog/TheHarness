@@ -8,6 +8,7 @@ import type { DayMoment } from '@shared/domain/control/moment';
 import { followsDay, setFollowDay } from '@shared/domain/control/layout';
 import type { RoomBlockId } from '@shared/domain/control/layout';
 import { parseCommand } from '@shared/domain/control/command';
+import type { CommandReading } from '@shared/domain/control/command';
 import { looksLikeQuestion } from '@shared/domain/control/history';
 import { routeOptionsOf } from '@shared/domain/tasks/route';
 import { suggestNext } from '@shared/domain/tasks/next';
@@ -505,33 +506,55 @@ export function CalmLines({ calm, later }: { calm: readonly RoomBlockId[]; later
  * histórico), no Ctrl K, já digitado.
  */
 export function AskBox({ className }: { className?: string }): ReactNode {
-  const { snapshot, now, open } = useApp();
+  const { api, snapshot, now, open } = useApp();
   const obey = useObey();
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
+  // O que o Copilot leu, preso ao texto que ele leu: mudou o texto, vale de novo a regra fixa.
+  const [reading, setReading] = useState<{ text: string; result: CommandReading | null } | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const id = useId();
-  const command = useMemo(() => parseCommand(text, snapshot, now), [text, snapshot, now]);
   const typed = text.trim();
+  const byRule = useMemo(() => parseCommand(text, snapshot, now), [text, snapshot, now]);
+  const read = reading && reading.text === typed ? reading : null;
+  const asking = read !== null && read.result === null;
+  const byAi = !byRule && read?.result?.command ? read.result.command : null;
+  const command = byRule ?? byAi;
   const question = !command && typed.length > 0 && looksLikeQuestion(typed);
+  // O Copilot só entra quando a regra não entendeu, o texto parece um pedido (duas palavras ou mais) e ainda não foi lido.
+  const canAskAi = !byRule && !question && !read && snapshot.features.ai && typed.split(/\s+/).length >= 2;
 
   function clear(): void {
     setText('');
+    setReading(null);
     field.current?.focus();
   }
 
   function search(): void {
     open({ kind: 'search', query: typed });
     setText('');
+    setReading(null);
+  }
+
+  function askAi(): void {
+    const asked = typed;
+    setReading({ text: asked, result: null });
+    void api
+      .understandCommand(asked)
+      .catch((): CommandReading => ({ command: null, why: 'failed' }))
+      .then((result) => setReading((current) => (current && current.text === asked ? { text: asked, result } : current)));
   }
 
   function submit(event: FormEvent): void {
     event.preventDefault();
+    if (asking) return;
     if (command) {
       obey(command);
       setText('');
+      setReading(null);
       return;
     }
+    if (canAskAi) return askAi();
     if (typed) search();
   }
 
@@ -540,11 +563,14 @@ export function AskBox({ className }: { className?: string }): ReactNode {
       event.preventDefault();
       event.stopPropagation();
       setText('');
+      setReading(null);
     }
   }
 
   const showExamples = focused && !typed;
   const open_ = typed.length > 0 || showExamples;
+  const aiProblem = !command && read?.result && read.result.command === null ? read.result.why : null;
+  const shortTyped = typed.length > 40 ? `${typed.slice(0, 39)}…` : typed;
 
   return (
     <div
@@ -554,8 +580,8 @@ export function AskBox({ className }: { className?: string }): ReactNode {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
       }}
     >
-      <form role="search" aria-label={s.ask.label} onSubmit={submit} className="flex h-10 items-center gap-2 rounded-md border border-border bg-background px-3 has-[input:focus-visible]:border-primary has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring/30">
-        <Sparkles aria-hidden className="size-4 shrink-0 text-primary" />
+      <form role="search" aria-label={s.ask.label} aria-busy={asking || undefined} onSubmit={submit} className="flex h-10 items-center gap-2 rounded-md border border-border bg-background px-3 has-[input:focus-visible]:border-primary has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring/30">
+        <Sparkles aria-hidden className={cx('size-4 shrink-0 text-primary', asking && 'motion-safe:animate-pulse')} />
         <label htmlFor={id} className="sr-only">
           {s.ask.label}
         </label>
@@ -582,7 +608,14 @@ export function AskBox({ className }: { className?: string }): ReactNode {
         <div id={`${id}-preview`} data-ask-preview aria-live="polite" className="absolute inset-x-0 top-[calc(100%+0.375rem)] z-30 rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-lg">
           {command ? (
             <div className="flex flex-col gap-2">
-              <span className="text-caption font-semibold tracking-[0.06em] text-primary uppercase">{s.ask.willDo}</span>
+              <span className="flex flex-wrap items-center gap-2 text-caption font-semibold tracking-[0.06em] text-primary uppercase">
+                {s.ask.willDo}
+                {byAi ? (
+                  <span data-ask-by-ai className="rounded-full border border-border px-2 py-0.5 text-caption font-medium tracking-normal text-muted-foreground normal-case">
+                    {s.ask.byAi}
+                  </span>
+                ) : null}
+              </span>
               <p className="text-sm font-semibold">{commandLabel(command, snapshot, now)}</p>
               <p className="text-caption text-muted-foreground">{s.ask.how[commandHow(command)]}</p>
               <div className="flex flex-wrap gap-2">
@@ -594,14 +627,25 @@ export function AskBox({ className }: { className?: string }): ReactNode {
                 </Button>
               </div>
             </div>
+          ) : asking ? (
+            <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Sparkles aria-hidden className="size-3.5 text-primary motion-safe:animate-pulse" />
+              {s.ask.asking}
+            </p>
           ) : typed ? (
             <div className="flex flex-col gap-2">
-              {question ? null : <p className="text-caption text-muted-foreground">{s.ask.notUnderstood}</p>}
+              {question ? null : <p className="text-caption text-muted-foreground">{aiProblem === 'not-understood' ? s.ask.aiNotUnderstood : aiProblem === 'failed' ? s.ask.aiFailed : s.ask.notUnderstood}</p>}
               <div className="flex flex-wrap gap-2">
+                {canAskAi ? (
+                  <Button size="sm" variant="primary" icon={<Sparkles aria-hidden className="size-3.5" />} onClick={askAi} title={s.ask.askAiHint}>
+                    {s.ask.askAi}
+                  </Button>
+                ) : null}
                 <Button size="sm" icon={<Search aria-hidden className="size-3.5" />} onClick={search}>
-                  {question ? s.ask.question(typed.length > 40 ? `${typed.slice(0, 39)}…` : typed) : s.ask.search(typed.length > 40 ? `${typed.slice(0, 39)}…` : typed)}
+                  {question ? s.ask.question(shortTyped) : s.ask.search(shortTyped)}
                 </Button>
               </div>
+              {canAskAi ? <p className="text-caption text-muted-foreground">{s.ask.askAiHint}</p> : null}
               {question ? null : <Examples onPick={(value) => setText(value)} />}
             </div>
           ) : (
@@ -616,6 +660,7 @@ export function AskBox({ className }: { className?: string }): ReactNode {
     if (!command) return;
     obey(command);
     setText('');
+    setReading(null);
   }
 }
 

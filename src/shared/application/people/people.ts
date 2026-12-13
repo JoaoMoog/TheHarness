@@ -11,6 +11,8 @@ import { requesterOf } from '../../domain/delivery/tell-requester';
 import { WIKI_MAX_BEFORE, defaultWikiPath, normalizeWikiPath, plainWikiPage, readWikiAnswer, systemOf } from '../../domain/brain/wiki';
 import { HISTORY_FACTS_FOR_AI, historyFacts, periodDays, rankFacts, readHistoryAnswer } from '../../domain/control/history';
 import type { HistoryAnswer } from '../../domain/control/history';
+import { commandContextOf, commandFromAi } from '../../domain/control/command';
+import { basicModel } from '../../domain/tasks/teams';
 import { redactSecrets } from '../../kernel/redact';
 import type { ChangeContext } from '../../domain/tasks/transitions';
 import { t } from '../../presentation/textos';
@@ -33,7 +35,7 @@ export interface PeopleHost {
   services: Services;
 }
 
-export type PeopleActions = Pick<MaestroApi, 'tellRequester' | 'makeDemoScript' | 'proposeWiki' | 'publishWiki' | 'dismissWiki' | 'askHistory'> & {
+export type PeopleActions = Pick<MaestroApi, 'tellRequester' | 'makeDemoScript' | 'proposeWiki' | 'publishWiki' | 'dismissWiki' | 'askHistory' | 'understandCommand'> & {
   /** Espera as propostas da wiki em andamento terminarem. */
   idle(): Promise<void>;
 };
@@ -271,6 +273,20 @@ export function peopleActions(host: PeopleHost): PeopleActions {
       const byAi = answer ? readHistoryAnswer(answer.answer, ranked.facts) : null;
       if (!byAi || !answer) return base;
       return { question: asked, answer: byAi.answer, by: 'ai', sources: byAi.sources, ...(period ? { period } : {}), credits: answer.credits, model: answer.model };
+    },
+
+    async understandCommand(text) {
+      const said = text.trim().slice(0, 300);
+      const snapshot = read();
+      if (!said) return { command: null, why: 'not-understood' };
+      const ai = snapshot.features.ai ? aiOf(services, snapshot) : null;
+      if (!ai?.service.assist) return { command: null, why: 'no-ai' };
+      const today = new Date(now());
+      // O modelo barato (o mesmo de ler o Teams): é só traduzir uma frase curta.
+      const answer = await ask({ kind: 'command', text: redactSecrets(said), ...commandContextOf(snapshot, today), model: basicModel(snapshot) });
+      if (!answer) return { command: null, why: 'failed' };
+      const command = commandFromAi(answer.answer, read(), today);
+      return command ? { command, credits: answer.credits, ...(answer.model ? { model: answer.model } : {}) } : { command: null, why: 'not-understood', credits: answer.credits };
     },
 
     async idle() {

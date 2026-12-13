@@ -58,6 +58,7 @@ const LISTED_METHODS = [
   'publishWiki',
   'dismissWiki',
   'askHistory',
+  'understandCommand',
   'adoptLesson',
   'dismissLesson',
   'dropLesson',

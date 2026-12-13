@@ -693,6 +693,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     publishWiki: people.publishWiki,
     dismissWiki: people.dismissWiki,
     askHistory: people.askHistory,
+    understandCommand: people.understandCommand,
     adoptLesson: learning.adoptLesson,
     dismissLesson: learning.dismissLesson,
     dropLesson: learning.dropLesson,

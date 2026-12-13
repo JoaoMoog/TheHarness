@@ -36,6 +36,7 @@ import type { CloudAsk } from '../domain/cloudformation/model';
 import type { RehearsalTarget } from '../domain/proof/model';
 import type { DemoRequest, DemoScript } from '../domain/delivery/demo-script';
 import type { HistoryAnswer } from '../domain/control/history';
+import type { CommandReading } from '../domain/control/command';
 import type { CardSlice } from '../domain/tasks/slicing';
 import type { WeekPlan } from '../domain/delivery/week-plan';
 import type { FirstDayGuide } from '../domain/brain/first-day';
@@ -344,6 +345,8 @@ export interface MaestroApi {
   dismissWiki(taskId: string): Promise<void>;
   /** "Pergunte ao histórico": a resposta, só com o que o app guarda, e os registros de onde ela saiu. */
   askHistory(question: string): Promise<HistoryAnswer>;
+  /** "Peça ao Maestro", quando a regra fixa não entende: o Copilot (modelo barato) lê o pedido; o app confere a ordem antes de mostrar. Nada acontece sem a pessoa confirmar. */
+  understandCommand(text: string): Promise<CommandReading>;
   /* Aprender (`application/learning`): as regras que a revisão aprendeu e a origem dos bugs. */
 
   /** "Virar regra do time": a regra (com o texto que a pessoa ajustou) entra no "deve" do revisor de código e no Cérebro. */

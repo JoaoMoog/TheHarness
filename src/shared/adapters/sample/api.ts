@@ -604,6 +604,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     publishWiki: people.publishWiki,
     dismissWiki: people.dismissWiki,
     askHistory: people.askHistory,
+    understandCommand: people.understandCommand,
     adoptLesson: learning.adoptLesson,
     dismissLesson: learning.dismissLesson,
     dropLesson: learning.dropLesson,
