@@ -65,9 +65,10 @@ test.describe('a Sala mais simples', () => {
     await lines.getByRole('button', { name: 'Mostrar Custo da AWS' }).click();
     await expect(page.getByRole('region', { name: 'Custo da AWS' })).toBeVisible();
 
-    // Em "Sala do meu jeito", dá para mostrar sempre todos os blocos.
-    await page.getByRole('button', { name: 'Personalizar' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Sala do meu jeito' });
+    // Em "O que eu vejo" (Como a Sala se comporta), dá para mostrar sempre todos os blocos.
+    await page.getByRole('button', { name: 'O que eu vejo' }).click();
+    const dialog = page.getByRole('dialog', { name: 'O que eu vejo' });
+    await dialog.getByRole('button', { name: 'Como a Sala se comporta' }).click();
     await dialog.getByRole('switch', { name: 'Esconder o que não tem nada a dizer' }).click();
     await dialog.getByRole('button', { name: 'Pronto' }).click();
     await page.reload();

@@ -23,7 +23,7 @@ test.describe('o menu com quatro lugares', () => {
 
     await nav(page).getByRole('link', { name: 'Ajustes' }).click();
     const settings = page.getByRole('navigation', { name: 'Partes de Ajustes' });
-    await expect(settings.getByRole('link')).toHaveText(['Geral', 'Conexões', 'Funções', 'Avançado']);
+    await expect(settings.getByRole('link')).toHaveText(['Geral', 'Conexões', 'O que eu vejo', 'Avançado']);
     await expect(settings.getByRole('link', { name: 'Geral' })).toHaveAttribute('aria-current', 'page');
 
     // A Sala tem o Plano da semana ao lado.
@@ -91,27 +91,27 @@ test.describe('Ajustes em perguntas', () => {
   });
 });
 
-test.describe('Sala do meu jeito', () => {
-  test('o modo Simples mostra só as tarefas e a linha do tempo, e fica guardado', async ({ page }) => {
+test.describe('O que eu vejo (0.36.0)', () => {
+  test('a Sala não tem mais modos: um botão abre "O que eu vejo", e o que se desliga fica guardado', async ({ page }) => {
     await page.goto('/#sala');
-    await expect(page.getByRole('heading', { name: 'Saúde por repositório' })).toBeVisible();
-    await page.getByRole('group', { name: 'Jeito da Sala' }).getByText('Simples').click();
+    await expect(page.getByRole('group', { name: 'Jeito da Sala' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'O que eu vejo' }).click();
+    const dialog = page.getByRole('dialog', { name: 'O que eu vejo' });
+    await dialog.getByRole('switch', { name: 'Saúde por repositório' }).click();
+    await expect(dialog.getByRole('status')).toHaveText('1 bloco desligado.');
+    await dialog.getByRole('button', { name: 'Pronto' }).click();
     await expect(page.getByRole('heading', { name: 'Saúde por repositório' })).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'Minhas tarefas' }).first()).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Linha do tempo' })).toBeVisible();
-    await expect(page.getByText('9 blocos escondidos')).toBeVisible();
+    await expect(page.getByText('1 bloco desligado')).toBeVisible();
 
     await page.reload();
-    await expect(page.getByRole('radio', { name: 'Simples' })).toBeChecked();
     await expect(page.getByRole('heading', { name: 'Saúde por repositório' })).toHaveCount(0);
   });
 
-  test('esconde e reordena blocos pela janela "Sala do meu jeito"', async ({ page }) => {
+  test('esconde e reordena blocos pela janela "O que eu vejo"', async ({ page }) => {
     await page.goto('/#sala');
-    await page.getByRole('button', { name: 'Personalizar' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Sala do meu jeito' });
+    await page.getByRole('button', { name: 'O que eu vejo' }).click();
+    const dialog = page.getByRole('dialog', { name: 'O que eu vejo' });
     await dialog.getByRole('switch', { name: 'Fluxo ao vivo' }).click();
-    await expect(dialog.getByRole('radio', { name: /Do meu jeito/ })).toBeChecked();
     // Até o topo: passa o Fluxo ao vivo (escondido), o Meu dia, o Check-in e a Linha do tempo.
     for (let times = 0; times < 4; times += 1) await dialog.getByRole('button', { name: 'Subir: Saúde por repositório' }).click();
     await expect(dialog.getByRole('button', { name: 'Subir: Saúde por repositório' })).toBeDisabled();
@@ -125,21 +125,22 @@ test.describe('Sala do meu jeito', () => {
     expect(health).toBeGreaterThanOrEqual(0);
     expect(health).toBeLessThan(timeline);
 
-    // "Voltar ao padrão" mostra tudo de novo.
-    await page.getByRole('button', { name: 'Personalizar' }).click();
+    // "Voltar ao padrão" mostra tudo de novo (o Fluxo ao vivo, que era a função inteira, também volta).
+    await page.getByRole('button', { name: 'O que eu vejo' }).click();
     await dialog.getByRole('button', { name: 'Voltar ao padrão' }).click();
+    await dialog.getByRole('button', { name: 'Mostrar tudo' }).click();
     await dialog.getByRole('button', { name: 'Pronto' }).click();
     await expect(page.getByRole('heading', { name: 'Fluxo ao vivo' })).toBeVisible();
   });
-});
 
-test.describe('Funções (0.29.0)', () => {
-  test('esconder uma função tira ela do menu e da Sala; "Ligar todas" devolve', async ({ page }) => {
+  test('em Ajustes, a mesma lista: esconder uma tela tira ela do menu; "Mostrar tudo" devolve', async ({ page }) => {
     await page.goto('/#ajustes-funcoes');
-    await expect(page.getByRole('heading', { level: 1, name: 'Funções' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'O que eu vejo' })).toBeVisible();
     await page.getByRole('switch', { name: 'Custos' }).click();
+    // O custo da AWS vem com Custos: a chave dele espera Custos voltar.
+    await expect(page.getByRole('switch', { name: 'Custo da AWS' })).toBeDisabled();
     await page.getByRole('switch', { name: 'Fluxo ao vivo' }).click();
-    await expect(page.getByText('13 de 15 ligadas')).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'desligad' })).toHaveText('2 blocos desligados e 1 tela ou função desligada.');
 
     await page.goto('/#agentes');
     await expect(page.getByRole('navigation', { name: 'Partes de Inteligência' }).getByRole('link')).toHaveText(['Agentes', 'Cérebro', 'Qualidade']);
@@ -150,8 +151,21 @@ test.describe('Funções (0.29.0)', () => {
     await expect(page.getByRole('heading', { name: 'Fluxo ao vivo', exact: true })).toHaveCount(0);
 
     await page.goto('/#ajustes-funcoes');
-    await page.getByRole('button', { name: 'Ligar todas' }).click();
+    await page.getByRole('button', { name: 'Mostrar tudo' }).click();
     await page.goto('/#sala');
     await expect(page.getByRole('heading', { name: 'Fluxo ao vivo', exact: true })).toBeVisible();
+  });
+
+  test('na primeira vez, "Qual é o seu papel?" monta a Sala; "Agora não" deixa tudo', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('maestro-lembrar:perguntar-papel', '1'));
+    await page.goto('/#sala');
+    const ask = page.getByRole('region', { name: 'Qual é o seu papel?' });
+    await expect(ask).toBeVisible();
+    await ask.getByRole('button', { name: /^PO/ }).click();
+    await expect(page.getByRole('status').first()).toContainText('a Sala agora é a do PO');
+    await expect(ask).toHaveCount(0);
+    await expect(page.getByText('Sala do PO')).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('region', { name: 'Qual é o seu papel?' })).toHaveCount(0);
   });
 });

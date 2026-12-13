@@ -97,7 +97,7 @@ export const questionTexts = {
 export const roomLayoutTexts = {
   open: 'Personalizar',
   title: 'Sala do meu jeito',
-  intro: 'Escolha o que aparece na Sala e em que ordem. Fica guardado neste computador. O que você escondeu em Ajustes › Funções não aparece aqui.',
+  intro: 'Escolha o que aparece na Sala e em que ordem. Fica guardado neste computador.',
   mode: 'Jeito da Sala',
   modes: {
     simple: 'Simples',

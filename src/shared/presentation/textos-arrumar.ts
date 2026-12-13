@@ -16,7 +16,7 @@ export const functionsTexts = {
   toggle: (name: string) => `Mostrar ${name}`,
   hiddenNow: 'Escondida',
   where: { screens: 'Some do menu e da busca.', room: 'Some da Sala e do passeio.' },
-  done: (name: string, shown: boolean) => (shown ? `${name} voltou.` : `${name} foi escondida. Dá para ligar de novo aqui em Funções.`),
+  done: (name: string, shown: boolean) => (shown ? `${name} voltou.` : `${name} foi escondida. Dá para ligar de novo em "O que eu vejo".`),
   names: {
     plan: 'Plano da semana',
     brain: 'Cérebro',

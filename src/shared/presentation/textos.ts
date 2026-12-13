@@ -37,6 +37,7 @@ import type { RiskLevel, SensitiveKind } from '../domain/delivery/risk';
 import { autopilotTexts } from './textos-autopilot';
 import { controlTexts } from './textos-control';
 import { questionTexts, roomLayoutTexts } from './textos-ajustes';
+import { whatISeeTexts } from './textos-o-que-eu-vejo';
 import { helpTexts } from './textos-help';
 import { whatsNewTexts } from './textos-whats-new';
 import { tourTexts } from './textos-tour';
@@ -97,6 +98,8 @@ export const t = {
   questions: questionTexts,
   /** "Sala do meu jeito" (`textos-ajustes.ts`). */
   roomLayout: roomLayoutTexts,
+  /** "O que eu vejo" e a pergunta do papel (`textos-o-que-eu-vejo.ts`, 0.36.0). */
+  whatISee: whatISeeTexts,
   /** O "O que é isso?", o glossário e as telas vazias que ensinam (`textos-help.ts`). */
   help: helpTexts,
   /** "Novidades desta versão" (`textos-whats-new.ts`). */
@@ -204,7 +207,7 @@ export const t = {
     connections: 'Conexões',
     settings: 'Ajustes',
     general: 'Geral',
-    functions: 'Funções',
+    functions: 'O que eu vejo',
     advanced: 'Avançado',
     /** Os quatro lugares do menu. */
     place: {

@@ -111,17 +111,3 @@ export function TeamKitPanel(): ReactNode {
     </Panel>
   );
 }
-
-/** "Sala por papel", em Ajustes: os mesmos cartões da janela "Sala do meu jeito". */
-export function RoomRolePanel(): ReactNode {
-  return (
-    <Panel aria-labelledby="room-role-title" className="max-w-3xl">
-      <div className="flex flex-col gap-3 p-5">
-        <h2 id="room-role-title" className="font-sans text-[0.9375rem] font-semibold">
-          {r.panelTitle}
-        </h2>
-        <RolePicker name="room-role-settings" quietTitle />
-      </div>
-    </Panel>
-  );
-}

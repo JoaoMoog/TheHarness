@@ -48,12 +48,12 @@ for (const theme of ['light', 'dark'] as const) {
       expect(found).toEqual([]);
     });
 
-    test('as janelas por cima: Sala do meu jeito, avisos e a busca', async ({ page }) => {
+    test('as janelas por cima: O que eu vejo, avisos e a busca', async ({ page }) => {
       const found: string[] = [];
       await page.goto('/#sala');
-      await page.getByRole('button', { name: 'Personalizar' }).click();
+      await page.getByRole('button', { name: 'O que eu vejo' }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
-      found.push(...(await problems(page)).map((each) => `Sala do meu jeito ${each}`));
+      found.push(...(await problems(page)).map((each) => `O que eu vejo ${each}`));
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toBeHidden();
 
@@ -80,7 +80,7 @@ test('dá para usar a Sala só pelo teclado: o foco anda, aparece e volta ao fec
   await expect(skip).toBeInViewport();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('main')).toBeFocused();
-  const personalize = page.getByRole('button', { name: 'Personalizar' });
+  const personalize = page.getByRole('button', { name: 'O que eu vejo' });
   await personalize.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();

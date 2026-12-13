@@ -13,10 +13,10 @@ import { VoiceTestCard } from '@/components/voice-test';
 import { Button, Disclosure, Panel, ScreenHeader, Segmented, Switch, TextInput } from '@/components/kit';
 import { AppUpdatePanel } from '@/components/app-update';
 import { SettingsTransferPanel } from '@/components/settings-transfer';
-import { RoomRolePanel, TeamKitPanel } from '@/components/room-role';
+import { TeamKitPanel } from '@/components/room-role';
+import { WhatISee } from '@/components/what-i-see';
 import { Progress } from '@/components/ui/progress';
 import { QuestionsPanel } from '@/components/questions';
-import { FunctionsPanel } from '@/components/functions-panel';
 import { HelpTip } from '@/components/help';
 import type { SettingsPart } from '@shared/contracts/routes';
 import { useApp } from '@/lib/app';
@@ -124,8 +124,10 @@ export function SettingsScreen({ part }: { part?: SettingsPart }): ReactNode {
   if (part === 'functions') {
     return (
       <>
-        <ScreenHeader title={t.functions.title} intro={t.functions.intro} help={<HelpTip topic="functions" />} />
-        <FunctionsPanel />
+        <ScreenHeader title={t.whatISee.title} intro={t.whatISee.intro} help={<HelpTip topic="functions" />} />
+        <Panel className="max-w-3xl p-5">
+          <WhatISee />
+        </Panel>
       </>
     );
   }
@@ -786,7 +788,6 @@ function GeneralSettings(): ReactNode {
 
       </Panel>
 
-      <RoomRolePanel />
       <SettingsTransferPanel />
       <TeamKitPanel />
       <AppUpdatePanel />

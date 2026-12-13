@@ -3,19 +3,19 @@ import { expect, test } from '@playwright/test';
 
 /** Sala por papel e o kit para o time. */
 
-test('escolher o papel de QA em Ajustes monta a Sala do QA, sem custos e com a saúde', async ({ page }) => {
-  await page.goto('/#ajustes');
-  const panel = page.getByRole('region', { name: 'Sala por papel' });
+test('escolher o papel de QA em "O que eu vejo" monta a Sala do QA, sem custos e com a saúde', async ({ page }) => {
+  await page.goto('/#ajustes-funcoes');
+  const panel = page.getByRole('group', { name: 'Sala pronta por papel' });
   await panel.getByRole('radio', { name: 'QA' }).check();
-  await expect(panel.getByText('Sala do QA')).toBeVisible();
+  await expect(page.getByText('Sala do QA').first()).toBeVisible();
 
   await page.goto('/#sala');
   await expect(page.getByRole('region', { name: /Saúde por/ }).first()).toBeVisible();
   await expect(page.getByRole('region', { name: /Custo da AWS/ })).toHaveCount(0);
 
   // Mexer num bloco deixa a Sala "ajustada", sem perder o papel.
-  await page.getByRole('button', { name: 'Personalizar' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Sala do meu jeito' });
+  await page.getByRole('button', { name: 'O que eu vejo' }).click();
+  const dialog = page.getByRole('dialog', { name: 'O que eu vejo' });
   await expect(dialog.getByRole('radio', { name: 'QA' })).toBeChecked();
   await dialog.getByRole('switch', { name: 'Fluxo ao vivo' }).click();
   await expect(dialog.getByText('Sala do QA, ajustada por você')).toBeVisible();

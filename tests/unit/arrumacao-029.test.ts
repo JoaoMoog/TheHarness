@@ -42,7 +42,7 @@ describe('o menu revisto (0.29.0)', () => {
   it('as abas têm os nomes novos', () => {
     expect(t.nav.learning).toBe('Qualidade');
     expect(t.nav.plan).toBe('Plano da semana');
-    expect(t.nav.functions).toBe('Funções');
+    expect(t.nav.functions).toBe('O que eu vejo');
   });
 });
 

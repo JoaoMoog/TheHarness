@@ -1,8 +1,10 @@
 import { Bot, ChevronDown, ChevronUp, RotateCcw, SlidersHorizontal, Sparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { DEFAULT_LAYOUT, ROOM_COLUMNS, blocksIn, canCollapse, hiddenCount, moveBlock, ownBlocks, setMode, toggleBlock, visibleBlocks } from '@shared/domain/control/layout';
-import type { RoomBlockId, RoomMode } from '@shared/domain/control/layout';
-import { Button, Modal, Segmented, Switch, cx, useDismiss } from '@/components/kit';
+import { canCollapse, hiddenCount, ownBlocks, visibleBlocks } from '@shared/domain/control/layout';
+import type { RoomBlockId } from '@shared/domain/control/layout';
+import { ROOM_ROLES, layoutForRole, matchesRole, shouldAskRole } from '@shared/domain/control/roles';
+import { WhatISee, roleLayout } from '@/components/what-i-see';
+import { Button, Modal, cx, useDismiss } from '@/components/kit';
 import { useNow } from '@/components/now';
 import { useApp } from '@/lib/app';
 import { useRoomLayout } from '@/lib/room-layout';
@@ -16,8 +18,7 @@ import { shownBlocks } from '@shared/domain/settings/functions';
 import { useHiddenFunctions } from '@/lib/functions';
 import { t } from '@/textos';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useRemembered, useRememberedFlag } from '@/lib/remembered';
-import { RolePicker } from '@/components/room-role';
+import { readRemembered, useRemembered, useRememberedFlag } from '@/lib/remembered';
 import { c } from './shared';
 import { ActionBar, LiveClock, Stats } from './actions';
 import { CurrentTask, MyTasks } from './my-tasks';
@@ -30,7 +31,7 @@ import { CalmLines, MomentBar, NowCard, useRoomMoment } from './now';
 import { arrangeMain, roomVoices } from '@shared/domain/control/calm';
 import type { BlockVoice } from '@shared/domain/control/calm';
 import { MOMENT_BLOCKS } from '@shared/domain/control/moment';
-import { ROOM_BLOCKS, followsDay, isQuiet, setFollowDay, setQuiet } from '@shared/domain/control/layout';
+import { ROOM_BLOCKS, isQuiet } from '@shared/domain/control/layout';
 import { useOpenedBlocks } from '@/lib/room-day';
 import { useMemo } from 'react';
 export { MyTasksDialog } from './my-tasks';
@@ -57,153 +58,94 @@ const ROOM_BLOCK_VIEW: Record<RoomBlockId, () => ReactNode> = {
 /** Os blocos da área principal que precisam da largura toda. */
 const WIDE_BLOCKS: readonly RoomBlockId[] = ['timeline', 'health', 'services'];
 
-const ROOM_MODES: readonly RoomMode[] = ['simple', 'complete', 'custom'];
-
-/** O jeito da Sala, ao lado das ações: Simples, Completa ou Do meu jeito, e o botão para escolher os blocos. */
-function RoomModeBar(): ReactNode {
+/** O botão "O que eu vejo", ao lado das ações, com o que está valendo: a Sala do papel e quantos blocos estão desligados. */
+function WhatISeeBar(): ReactNode {
   const { open } = useApp();
-  const [layout, change] = useRoomLayout();
-  const l = t.roomLayout;
+  const [layout] = useRoomLayout();
   const hidden = hiddenCount(layout);
+  const role = layout.role ? t.roles.current(layout.role, !matchesRole(layout)) : undefined;
   return (
     <div data-tour="roomMode" className="flex flex-wrap items-center gap-2">
-      <Segmented
-        size="sm"
-        label={l.mode}
-        value={layout.mode}
-        options={ROOM_MODES.map((mode) => ({ value: mode, label: l.modes[mode] }))}
-        onChange={(mode) => change((current) => setMode(current, mode))}
-      />
+      {role ? <span className="text-caption text-muted-foreground">{role}</span> : null}
+      {hidden > 0 ? <span className="text-caption text-muted-foreground">· {t.whatISee.barHidden(hidden)}</span> : null}
       <Button size="sm" variant="ghost" icon={<SlidersHorizontal aria-hidden className="size-3.5" />} onClick={() => open({ kind: 'room-layout' })}>
-        {l.open}
+        {t.whatISee.open}
       </Button>
-      {hidden > 0 ? <span className="text-caption text-muted-foreground">{l.hiddenCount(hidden)}</span> : null}
     </div>
   );
 }
 
 /**
- * "Sala do meu jeito": o jeito da Sala e, embaixo, cada bloco com uma chave
- * para mostrar e setas para mudar a ordem, separados pelo lugar da Sala onde
- * ficam. Tudo muda na hora, atrás da janela.
+ * "Qual é o seu papel?": na primeira vez, no alto da Sala. A resposta monta a
+ * Sala do papel (calma e acompanhando o dia, o padrão); "Agora não" deixa a
+ * Sala com tudo. Some depois de qualquer uma das duas.
+ */
+function RoleQuestion(): ReactNode {
+  const { notify } = useApp();
+  const [layout, change] = useRoomLayout();
+  const [dismissed, dismiss] = useRememberedFlag('papel-perguntado');
+  const ask = t.whatISee.ask;
+  if (!shouldAskRole({ role: layout.role, dismissed, automated: navigator.webdriver === true, forced: readRemembered('perguntar-papel') === '1' })) return null;
+  return (
+    <section aria-labelledby="role-question-title" data-role-question className="flex flex-col gap-3 rounded-lg border border-primary/50 bg-accent/40 p-4 shadow-xs">
+      <div>
+        <h2 id="role-question-title" className="font-semibold">
+          {ask.title}
+        </h2>
+        <p className="mt-0.5 max-w-prose text-sm text-muted-foreground">{ask.body}</p>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        {ROOM_ROLES.map((role) => (
+          <button
+            key={role}
+            type="button"
+            onClick={() => {
+              change((current) => ({ ...layoutForRole(role), ...(current.quiet === false ? { quiet: false as const } : {}), ...(current.followDay === false ? { followDay: false as const } : {}) }));
+              dismiss(true);
+              notify(t.roles.applied(role));
+            }}
+            className="flex cursor-pointer flex-col gap-1 rounded-md border border-border bg-card p-3 text-left text-sm hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <span className="font-medium">{t.roles.name[role]}</span>
+            <span className="text-caption text-muted-foreground">{t.roles.hint[role]}</span>
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Button size="sm" variant="ghost" onClick={() => dismiss(true)}>
+          {ask.later}
+        </Button>
+        <span className="text-caption text-muted-foreground">{ask.laterHint}</span>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * "O que eu vejo", na janela da Sala: o papel, os blocos (com a ordem), as
+ * telas e como a Sala se comporta. Tudo muda na hora, atrás da janela.
  */
 export function RoomLayoutDialog(): ReactNode {
   const { close } = useApp();
   const [layout, change] = useRoomLayout();
-  const off = useHiddenFunctions();
-  const l = t.roomLayout;
+  const w = t.whatISee;
   return (
     <Modal
-      title={l.title}
+      title={w.title}
       onClose={close}
       width="lg"
       footer={
         <>
-          <Button variant="ghost" icon={<RotateCcw aria-hidden className="size-4" />} onClick={() => change(() => DEFAULT_LAYOUT)}>
-            {l.reset}
+          <Button variant="ghost" icon={<RotateCcw aria-hidden className="size-4" />} onClick={() => change((current) => roleLayout(current))}>
+            {layout.role ? w.resetRole : w.reset}
           </Button>
           <DoneButton />
         </>
       }
     >
       <div className="flex flex-col gap-5">
-        <p className="text-sm text-muted-foreground">{l.intro}</p>
-        <RolePicker />
-        <fieldset className="flex min-w-0 flex-col gap-2">
-          <legend className="mb-2 text-sm font-semibold">{l.mode}</legend>
-          <div className="grid gap-2 sm:grid-cols-3">
-            {ROOM_MODES.map((mode) => (
-              <label
-                key={mode}
-                className={cx(
-                  'flex cursor-pointer flex-col gap-1 rounded-md border p-3 text-sm',
-                  'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
-                  layout.mode === mode ? 'border-primary bg-accent' : 'border-border hover:border-border-strong',
-                )}
-              >
-                <span className="flex items-center gap-2 font-medium">
-                  <input type="radio" name="room-mode" value={mode} checked={layout.mode === mode} onChange={() => change((current) => setMode(current, mode))} className="size-4 accent-primary" />
-                  {l.modes[mode]}
-                </span>
-                <span className="text-caption text-muted-foreground">{l.modeHint[mode]}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <section aria-labelledby="room-layout-arrange" className="flex flex-col gap-2">
-          <h3 id="room-layout-arrange" className="text-sm font-semibold">
-            {t.sala.settings.title}
-          </h3>
-          <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
-            <li className="flex items-start gap-3 px-3 py-2.5">
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span id="room-layout-quiet" className="text-sm">
-                  {t.sala.settings.quiet}
-                </span>
-                <span className="text-caption text-muted-foreground">{t.sala.settings.quietHint}</span>
-              </span>
-              <Switch checked={isQuiet(layout)} onChange={(on) => change((current) => setQuiet(current, on))} labelledBy="room-layout-quiet" />
-            </li>
-            <li className="flex items-start gap-3 px-3 py-2.5">
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span id="room-layout-follow" className="text-sm">
-                  {t.sala.settings.followDay}
-                </span>
-                <span className="text-caption text-muted-foreground">{t.sala.settings.followDayHint}</span>
-              </span>
-              <Switch checked={followsDay(layout)} onChange={(on) => change((current) => setFollowDay(current, on))} labelledBy="room-layout-follow" />
-            </li>
-          </ul>
-        </section>
-        {ROOM_COLUMNS.map((column) => {
-          const blocks = ownBlocks(shownBlocks(blocksIn(layout, column), off));
-          if (blocks.length === 0) return null;
-          const shown = new Set(visibleBlocks(layout, column));
-          return (
-            <section key={column} aria-labelledby={`room-layout-${column}`} className="flex flex-col gap-2">
-              <h3 id={`room-layout-${column}`} className="text-sm font-semibold">
-                {l.column[column]}
-              </h3>
-              <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
-                {blocks.map((block, index) => {
-                  const name = l.block[block];
-                  const id = `room-block-${block}`;
-                  return (
-                    <li key={block} className="flex items-center gap-3 px-3 py-2">
-                      <span id={id} className={cx('min-w-0 flex-1 text-sm', !shown.has(block) && 'text-muted-foreground')}>
-                        {name}
-                      </span>
-                      {/* A ordem só vale no "Do meu jeito"; mexer nela passa para ele. */}
-                      <div className="flex items-center gap-1">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="w-8 px-0"
-                          aria-label={l.up(name)}
-                          title={l.up(name)}
-                          disabled={index === 0}
-                          onClick={() => change((current) => moveBlock(current, block, -1))}
-                          icon={<ChevronUp aria-hidden className="size-4" />}
-                        />
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="w-8 px-0"
-                          aria-label={l.down(name)}
-                          title={l.down(name)}
-                          disabled={index === blocks.length - 1}
-                          onClick={() => change((current) => moveBlock(current, block, 1))}
-                          icon={<ChevronDown aria-hidden className="size-4" />}
-                        />
-                      </div>
-                      <Switch checked={shown.has(block)} onChange={(show) => change((current) => toggleBlock(current, block, show))} labelledBy={id} />
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          );
-        })}
+        <p className="text-sm text-muted-foreground">{w.intro}</p>
+        <WhatISee />
       </div>
     </Modal>
   );
@@ -318,7 +260,7 @@ export function ControlRoomScreen(): ReactNode {
               <LiveClock />
             </p>
           </div>
-          <RoomModeBar />
+          <WhatISeeBar />
         </div>
         <ActionBar />
         {focusing ? null : <MomentBar />}
@@ -328,6 +270,7 @@ export function ControlRoomScreen(): ReactNode {
         <FocusRoom>{task ? <CurrentTask task={task} /> : undefined}</FocusRoom>
       ) : (
         <>
+          <RoleQuestion />
           <NoticeBanner />
           <SetupBanner />
           <FocusSummary />

@@ -178,9 +178,9 @@ export const helpTexts = {
       todo: 'Traga as conexões do DBeaver ou adicione à mão, clique em Testar e ligue "Agentes podem consultar" nos bancos que fizerem sentido. Produção pede uma confirmação a mais. Em "Consultas feitas" você vê o SQL de tudo o que foi consultado.',
     },
     functions: {
-      title: 'Funções',
-      what: 'A lista do que dá para esconder: telas, blocos da Sala e o microfone. Uma função escondida some do menu, da Sala, da busca e do passeio.',
-      todo: 'Desligue o que você não usa. Nada é apagado: ao ligar de novo, volta como estava. "Ligar todas" desfaz tudo de uma vez.',
+      title: 'O que eu vejo',
+      what: 'Um lugar só para o que aparece no app: o seu papel (que monta a Sala), cada bloco da Sala com a ordem, as telas e funções que dá para esconder, e como a Sala se comporta. Uma tela desligada some do menu, da busca e do passeio.',
+      todo: 'Escolha o seu papel e desligue o que você não usa. Nada é apagado: ao ligar de novo, volta como estava. "Mostrar tudo" desfaz tudo de uma vez.',
     },
     needsMe: {
       title: 'Agora e Precisa de mim',

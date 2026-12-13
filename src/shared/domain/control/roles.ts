@@ -56,3 +56,14 @@ export function matchesRole(layout: RoomLayout): boolean {
   const visible = (each: RoomLayout): string[] => each.order.filter((block) => !each.hidden.includes(block));
   return same(visible(layout), visible(preset));
 }
+
+/**
+ * A pergunta da primeira vez, "Qual é o seu papel?" (0.36.0): aparece no alto
+ * da Sala até a pessoa escolher um papel ou dizer "Agora não". Um navegador
+ * controlado por robô (os testes de tela) não é uma pessoa abrindo o app, a
+ * não ser que o teste peça a pergunta.
+ */
+export function shouldAskRole({ role, dismissed, automated, forced = false }: { role: RoomRole | undefined; dismissed: boolean; automated: boolean; forced?: boolean }): boolean {
+  if (role || dismissed) return false;
+  return !automated || forced;
+}

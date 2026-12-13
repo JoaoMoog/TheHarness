@@ -84,3 +84,23 @@ export function isBlockHidden(block: RoomBlockId, hidden: readonly AppFunctionId
 export function shownBlocks(blocks: readonly RoomBlockId[], hidden: readonly AppFunctionId[]): RoomBlockId[] {
   return hidden.length === 0 ? [...blocks] : blocks.filter((block) => !isBlockHidden(block, hidden));
 }
+
+/*
+ * "O que eu vejo" (0.36.0): Funções e "Sala do meu jeito" viraram uma lista
+ * só. Um bloco da Sala que é a função inteira (o time, o Meu dia, a saúde...)
+ * tem uma chave só, a do bloco; a lista de funções fica com o que é tela, a
+ * voz e o check-in.
+ */
+
+/** A função que é só um bloco da Sala, sem tela: a chave do bloco liga e desliga a função inteira. */
+export function blockOnlyFunction(block: RoomBlockId): AppFunctionId | undefined {
+  return APP_FUNCTIONS.find((fn) => fn.screens.length === 0 && fn.blocks.includes(block))?.id;
+}
+
+/** A função com tela que leva o bloco junto (Custos leva o custo da AWS; o Check-in leva o bloco dele). */
+export function screenFunctionOfBlock(block: RoomBlockId): AppFunctionId | undefined {
+  return APP_FUNCTIONS.find((fn) => fn.screens.length > 0 && fn.blocks.includes(block))?.id;
+}
+
+/** As funções que aparecem na lista de "O que eu vejo": as que têm tela, e as que não são um bloco só. */
+export const LISTED_FUNCTIONS: readonly AppFunction[] = APP_FUNCTIONS.filter((fn) => fn.screens.length > 0 || fn.blocks.length === 0);
