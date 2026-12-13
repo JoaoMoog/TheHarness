@@ -302,6 +302,8 @@ export interface MaestroApi {
   /** "Desfazer" depois que o card se moveu sozinho: ele volta, e a tarefa deixa de ser aquela em que a pessoa está. */
   undoCardMove(taskId: string): Promise<void>;
   requestReview(taskId: string): Promise<void>;
+  /** Sugestões de como testar um repositório (do package.json, .csproj, pom.xml...), para o aviso "não achei como testar". */
+  suggestTestCommands(repositoryId: string): Promise<string[]>;
   /** "Enviar alterações": os commits da branch da tarefa vão para o servidor. Devolve, por repositório, os arquivos que ficaram sem commit. */
   sendTaskChanges(taskId: string): Promise<Array<{ repository: string; uncommitted: number }>>;
   /** "Reverter a Subida": abre, em cada repositório, um pull request para produção que desfaz o que ela levou, e sobe quando ele entrar. */

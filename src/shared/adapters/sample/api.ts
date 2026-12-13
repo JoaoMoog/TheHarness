@@ -628,6 +628,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     keepPrEnvironment: prEnv.keepPrEnvironment,
 
     requestReview: codeReview.requestReview,
+    suggestTestCommands: codeReview.suggestTestCommands,
     writeAcceptanceTests: quality.writeAcceptanceTests,
     stopAcceptanceTests: quality.stopAcceptanceTests,
     placeAcceptanceTests: quality.placeAcceptanceTests,

@@ -596,6 +596,11 @@ function buildTasks(now: Date): Task[] {
         status: 'approved',
         at: moment(now, -1, 16, 10),
         summary: 'Revisados 10 arquivos. Nada que impeça a subida.',
+        // O portal-web não diz como se testa: o aviso traz o campo para dizer, com sugestões do repositório.
+        tests: [
+          { repository: 'portal-api', status: 'passed', command: 'dotnet test', seconds: 48 },
+          { repository: 'portal-web', status: 'not-run', reason: 'no-command' },
+        ],
       },
       promotions: promotions({
         dev: { status: 'live', pullRequestId: 9871, updatedAt: moment(now, -2, 11, 30) },

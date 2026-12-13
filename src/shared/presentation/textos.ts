@@ -386,6 +386,20 @@ export const t = {
     },
   },
 
+  /** O comando de testes de cada repositório (`domain/quality/test-command`), ajustado no próprio aviso. */
+  testCommand: {
+    title: (repository: string) => `Como testar ${repository}`,
+    placeholder: 'npm test',
+    save: 'Guardar',
+    change: 'Mudar',
+    changeNamed: (repository: string) => `Mudar como testar ${repository}`,
+    suggested: 'Achei no repositório:',
+    hint: 'Vale só para este repositório e roda na pasta dele. Vazio volta ao padrão (TESTES_COMANDO, em Avançado, ou o que o app descobre sozinho).',
+    noSuggestion: 'Não achei package.json, .sln, .csproj, pom.xml nem gradle aqui. Escreva o comando que você roda no terminal, na pasta do repositório.',
+    saved: (repository: string) => `Guardado: ${repository} se testa assim. Peça a revisão de novo para rodar.`,
+    cleared: (repository: string) => `${repository} volta ao comando padrão.`,
+  },
+
   /** A revisão antes do pull request: a IA lê a branch, e os testes rodam neste computador. */
   codeReview: {
     testsPassed: 'Os testes passaram.',
@@ -396,7 +410,7 @@ export const t = {
     failed: 'Falharam',
     notRun: {
       'not-checked-out': 'Não rodaram: abra a branch da tarefa no repositório para rodar.',
-      'no-command': 'Não rodaram: não achei como este repositório se testa. Diga o comando em TESTES_COMANDO, em Ajustes › Avançado.',
+      'no-command': 'Não rodaram: não achei como este repositório se testa. Diga o comando logo abaixo.',
       timeout: 'Pararam: passaram de 10 minutos.',
     },
     findings: 'O que a IA achou',
@@ -1982,6 +1996,9 @@ export const t = {
     baseBranch: 'Branch de origem',
     environmentBranch: (environment: string) => `Branch de ${environment}`,
     baseBranchHint: 'A branch de cada tarefa nasce daqui.',
+    testCommand: 'Como testar',
+    testCommandHint: 'O comando que roda os testes deste repositório, na pasta dele. Vazio: o padrão (TESTES_COMANDO) ou o que o app descobre sozinho.',
+    testCommandAuto: 'o app descobre',
     saved: (name: string) => `${name} salvo.`,
   },
 
@@ -2467,7 +2484,7 @@ export const t = {
       BANCO_VOLTA: 'Quando uma Subida leva script de banco. "exigir" (padrão): o pull request para produção só entra quando cada script tiver o script que o desfaz (no repositório, pela ferramenta ou escrito no "O que sobe"). "avisar": só mostra o que falta.',
       AWS_CUSTO_TAG: 'A tag de custo da AWS que diz o sistema de cada recurso (ex.: sistema). Ela precisa estar ativada como tag de alocação de custo no Billing. Vazia: o custo por sistema fica desligado.',
       AWS_CUSTO_ALERTA: 'Quanto o custo por dia de um sistema precisa subir, depois de uma Subida, para virar aviso. Padrão: 30 (%).',
-      TESTES_COMANDO: 'Só se o app não descobrir sozinho como testar: o comando que roda os testes, como npm test ou dotnet test. Vale para a revisão e para o agente de dependências.',
+      TESTES_COMANDO: 'O padrão de todos os repositórios, só se o app não descobrir sozinho como testar: como npm test ou dotnet test. Cada repositório pode ter o seu, no aviso da revisão ou em Conexões, na parte Sistemas. Vale para a revisão e para o agente de dependências.',
       COPILOT_GITHUB_TOKEN: 'Só se o botão Conectar não conseguir entrar. Um token do GitHub com a permissão "Copilot Requests".',
       COPILOT_MOTOR: 'Só se a rede bloquear o download: o caminho de um motor do Copilot já instalado.',
       COPILOT_MODELO:

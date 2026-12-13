@@ -680,6 +680,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     concludeTask: board.concludeTask,
     undoCardMove: board.undoCardMove,
     requestReview: codeReview.requestReview,
+    suggestTestCommands: codeReview.suggestTestCommands,
     writeAcceptanceTests: quality.writeAcceptanceTests,
     stopAcceptanceTests: quality.stopAcceptanceTests,
     placeAcceptanceTests: quality.placeAcceptanceTests,

@@ -53,6 +53,7 @@ import { DeliveredPanels } from '@/components/people';
 import { HotfixPanel } from '@/components/hotfix-panel';
 import { HomologGroupPanel } from '@/components/homolog-group';
 import { TaskQualityPanels, useDoneMissing } from '@/components/task-quality';
+import { TestCommandFix } from '@/components/test-command';
 import { t } from '@/textos';
 import { ScreenTabPanel, ScreenTabs, TabDot } from '@/components/screen-tabs';
 import { useRemembered } from '@/lib/remembered';
@@ -569,7 +570,13 @@ function Review({ task }: { task: Task }): ReactNode {
                       <span className="text-muted-foreground">
                         {each.status === 'passed' ? c.passed : each.status === 'failed' ? c.failed : each.reason ? c.notRun[each.reason] : ''}
                       </span>
+                      {each.command && each.reason !== 'no-command' ? <TestCommandFix repositoryName={each.repository} open={false} /> : null}
                     </span>
+                    {each.reason === 'no-command' ? (
+                      <div className="ml-6">
+                        <TestCommandFix repositoryName={each.repository} open />
+                      </div>
+                    ) : null}
                     {each.quick ? (
                       <span className="ml-6 flex flex-wrap items-center gap-2 text-caption text-muted-foreground">
                         <ToneIcon tone={each.quick.status === 'passed' ? 'ok' : each.quick.status === 'failed' ? 'danger' : 'neutral'} className="size-3.5 shrink-0" />

@@ -9,6 +9,7 @@ import { t } from '@/textos';
 import { RepositoryPicker } from '@/components/repository-picker';
 import { Table, TableBody, TableHeader, TableRow } from '@/components/ui/table';
 import { NotCloned } from './shared';
+import { TEST_COMMAND_MAX, testCommandOf, withTestCommand } from '@shared/domain/quality/test-command';
 
 /** Uma das perguntas de "onde ele fica?" de um sistema. */
 function Where({
@@ -46,12 +47,12 @@ function Where({
 }
 
 function RepositoryRow({ repository }: { repository: RepositoryDef }): ReactNode {
-  const { api, features, notify } = useApp();
+  const { api, snapshot, features, notify } = useApp();
   const [draft, setDraft] = useState(repository);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(repository);
+  const dirty = JSON.stringify(withTestCommand(draft, draft.testCommand ?? '')) !== JSON.stringify(repository);
 
   async function save(): Promise<void> {
-    await api.saveRepository(draft);
+    await api.saveRepository(withTestCommand(draft, draft.testCommand ?? ''));
     notify(t.connections.saved(draft.name));
   }
 
@@ -93,6 +94,18 @@ function RepositoryRow({ repository }: { repository: RepositoryDef }): ReactNode
           />
         </td>
       ))}
+      <td className="px-2 py-2.5">
+        <TextInput
+          id={`tests-${repository.id}`}
+          aria-label={`${t.connections.testCommand}: ${repository.name}`}
+          className={input}
+          maxLength={TEST_COMMAND_MAX}
+          spellCheck={false}
+          placeholder={testCommandOf(snapshot, { testCommand: '' }) ?? t.connections.testCommandAuto}
+          value={draft.testCommand ?? ''}
+          onChange={(event) => setDraft({ ...draft, testCommand: event.target.value })}
+        />
+      </td>
       <td className="px-5 py-2.5 text-right">
         <Button size="sm" variant={dirty ? 'primary' : 'secondary'} disabled={!dirty} onClick={save}>
           {t.common.save}
@@ -226,7 +239,7 @@ export function SystemCard({ system }: { system: SystemDef }): ReactNode {
 
       {repositories.length > 0 ? (
         <div tabIndex={0} role="region" aria-labelledby={tableId} className="relative overflow-x-auto border-t border-border pb-2">
-          <Table className={features.pipelines || features.promote ? 'min-w-[50rem]' : 'min-w-[32rem]'}>
+          <Table className={features.pipelines || features.promote ? 'min-w-[60rem]' : 'min-w-[42rem]'}>
             <caption id={tableId} className="sr-only">
               {t.connections.repository}: {system.name}
             </caption>
@@ -243,6 +256,9 @@ export function SystemCard({ system }: { system: SystemDef }): ReactNode {
                     {t.connections.environmentBranch(t.environment[environment])}
                   </th>
                 ))}
+                <th scope="col" className="px-2 py-2.5 font-medium" title={t.connections.testCommandHint}>
+                  {t.connections.testCommand}
+                </th>
                 <td className="px-5 py-2.5" />
               </TableRow>
             </TableHeader>

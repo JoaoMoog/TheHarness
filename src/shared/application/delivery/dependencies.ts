@@ -1,4 +1,5 @@
 import type { MaestroApi, Snapshot } from '../../contracts/api';
+import { testCommandOf } from '../../domain/quality/test-command';
 import type { DependencyReport, DependencyUpdate, RepositoryDef } from '../../domain/model';
 import { defaultBumps, sortDependencies, updateBranchName, wantsCheck } from '../../domain/delivery/dependencies';
 import { variableValue } from '../../domain/connections/variables';
@@ -125,7 +126,7 @@ export function dependencyActions(host: DependenciesHost): DependencyActions {
       put(repositoryId, (current) => ({ ...current!, update: { runId, status: 'running', startedAt: context.now, branch, progress: t.dependencies.progress.preparing, applied: [], leftOut: [] } }));
       const progress = (text: string): void => setUpdate(repositoryId, runId, (current) => (current.status === 'running' ? { ...current, progress: text } : current));
       try {
-        const command = variableValue(read().variables, 'TESTES_COMANDO');
+        const command = testCommandOf(read(), repository);
         const result = await update({ path: repository.localPath, base, branch, bumps, ...(command ? { testCommand: command } : {}), progress });
         const applied = result.applied.map((each) => ({ name: each.name, from: each.from, to: each.to }));
         const leftOut = result.leftOut.map((each) => ({ name: each.name, from: each.from, to: each.to, why: each.why }));

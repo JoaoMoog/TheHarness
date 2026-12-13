@@ -982,6 +982,9 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         }
         return hits;
       },
+      async suggestTestCommands({ path }) {
+        return /api$/.test(path) ? ['dotnet test Portal.Api.sln', 'cd tests && dotnet test'] : ['npm test', 'npm run test:unit'];
+      },
       async runTests({ path, signal }) {
         await abortable(delay * 0.8, signal);
         const command = /api$/.test(path) ? 'dotnet test' : 'npm test';

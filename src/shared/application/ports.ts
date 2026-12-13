@@ -510,6 +510,8 @@ export interface ReposService {
    * pessoa (`command`) ou o que o repositório usa (npm test, dotnet test...).
    */
   runTests?(input: { path: string; branch: string; command?: string; signal?: AbortSignal }): Promise<LocalTestRun>;
+  /** Sugestões de comando de teste para um repositório que o app não soube testar sozinho (`domain/quality/test-command`). */
+  suggestTestCommands?(input: { path: string }): Promise<string[]>;
   /**
    * "Primeiro os testes do que mudou": só os testes ligados a `changed`
    * (`domain/quality/quick-tests`), no clone da pessoa com a branch aberta.

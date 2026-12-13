@@ -1,4 +1,5 @@
 import type { MaestroApi, Snapshot } from '../../contracts/api';
+import { testCommandOf } from '../../domain/quality/test-command';
 import type { RepositoryDef, Task, TaskReview, TaskReviewTests } from '../../domain/model';
 import { aiTarget, modelFor } from '../../domain/ai/ai-provider';
 import { withTaskSpend } from '../../domain/tasks/cost';
@@ -38,7 +39,7 @@ export interface CodeReviewHost {
   reviewed?(taskId: string): void;
 }
 
-export type CodeReviewActions = Pick<MaestroApi, 'requestReview'>;
+export type CodeReviewActions = Pick<MaestroApi, 'requestReview' | 'suggestTestCommands'>;
 
 const TIMEOUT_MS = 15 * 60_000;
 const DEFAULT_CREDITS = 50;
@@ -72,6 +73,12 @@ export function codeReviewActions(host: CodeReviewHost): CodeReviewActions {
   }
 
   return {
+    async suggestTestCommands(repositoryId) {
+      const repository = read().repositories.find((candidate) => candidate.id === repositoryId);
+      if (!repository?.localPath || !services.repos?.suggestTestCommands) return [];
+      return services.repos.suggestTestCommands({ path: repository.localPath }).catch(() => []);
+    },
+
     async requestReview(taskId) {
       const repos = services.repos;
       if (!repos?.reviewCheckout) throw new NotAvailableError('requestReview');
@@ -87,7 +94,6 @@ export function codeReviewActions(host: CodeReviewHost): CodeReviewActions {
       const signal = AbortSignal.timeout(host.timeoutMs ?? TIMEOUT_MS);
       try {
         // Os testes primeiro, no clone da pessoa; depois a IA, numa pasta à parte.
-        const command = variableValue(snapshot.variables, 'TESTES_COMANDO');
         const tests: TaskReviewTests[] = [];
         // "Primeiro os testes do que mudou": só os ligados aos arquivos mudados, respondendo em minutos; a suíte inteira vem depois.
         const quickOn = quickTestsOn(variableValue(snapshot.variables, 'TESTES_DO_QUE_MUDOU'));
@@ -116,6 +122,7 @@ export function codeReviewActions(host: CodeReviewHost): CodeReviewActions {
         for (const { repository, branch } of places) {
           if (!repos.runTests) break;
           const startedAt = Date.now();
+          const command = testCommandOf(snapshot, repository);
           const ran = await repos.runTests({ path: repository.localPath, branch, ...(command ? { command } : {}), signal });
           const quickRun = quick.get(repository.name);
           tests.push({ repository: repository.name, ...ran, ...(ran.seconds === undefined && ran.status !== 'not-run' ? { seconds: Math.round((Date.now() - startedAt) / 1000) } : {}), ...(quickRun ? { quick: quickRun } : {}) });

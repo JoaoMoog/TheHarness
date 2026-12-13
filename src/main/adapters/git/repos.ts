@@ -16,6 +16,8 @@ import { branchOf, gitDirOf, originOf } from '@shared/domain/delivery/git-files'
 import { parseNumstatLog } from '@shared/domain/delivery/diagnosis';
 import { bumpManifest } from '@shared/domain/delivery/dependencies';
 import { trimDiff } from '@shared/domain/review/pr-review';
+import { testCommandSuggestions } from '@shared/domain/quality/test-command';
+import type { TestFolder } from '@shared/domain/quality/test-command';
 import { countBugFixes, parseNumstat } from '@shared/domain/delivery/risk';
 import { MANIFESTS_MAX, databaseFiles, isManifest } from '@shared/domain/delivery/release-contents';
 import type { ManifestPair } from '@shared/domain/delivery/release-contents';
@@ -913,6 +915,28 @@ export function createReposService(options: ReposOptions = {}): ReposService {
         for (const file of found.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(0, 30)) hits.push({ term, path: file.replaceAll('\\', '/') });
       }
       return hits;
+    },
+
+    async suggestTestCommands({ path }) {
+      const folders: TestFolder[] = [];
+      const read = async (dir: string): Promise<TestFolder | null> => {
+        const full = dir ? join(path, dir) : path;
+        const names = await readdir(full).catch(() => null);
+        if (!names) return null;
+        const packageJson = names.includes('package.json') ? await readFile(join(full, 'package.json'), 'utf8').catch(() => undefined) : undefined;
+        return { dir, names, ...(packageJson !== undefined ? { packageJson } : {}) };
+      };
+      const root = await read('');
+      if (!root) return [];
+      folders.push(root);
+      // Um nível para dentro: "api/", "web/", "src/MeuProjeto/"... sem as pastas de dependências e de build.
+      const skip = /^(\.|node_modules$|bin$|obj$|dist$|build$|out$|target$|vendor$|coverage$)/;
+      const inner = await readdir(path, { withFileTypes: true }).catch(() => []);
+      for (const entry of inner.filter((each) => each.isDirectory() && !skip.test(each.name)).slice(0, 40)) {
+        const folder = await read(entry.name);
+        if (folder) folders.push(folder);
+      }
+      return testCommandSuggestions(folders, platform);
     },
 
     async runTests({ path, branch, command, signal }) {

@@ -52,6 +52,8 @@ export interface RepositoryDef {
   /** A branch a partir da qual a branch de uma tarefa é criada. */
   baseBranch: string;
   environmentBranches: Record<EnvironmentId, string>;
+  /** Como este repositório se testa (`domain/quality/test-command`). Ausente: TESTES_COMANDO, ou o que o app descobre sozinho. */
+  testCommand?: string;
 }
 
 /**
