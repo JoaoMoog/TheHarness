@@ -17,111 +17,34 @@ export const tourTexts = {
   /** O botão do cabeçalho que abre o passeio de novo. */
   again: 'Passeio pelo app',
   replay: 'Ver o passeio',
-  againHint: 'Mostra de novo, parte por parte, o que cada coisa da Sala de controle faz.',
+  againHint: 'Mostra de novo, em seis paradas, por onde começar.',
   stops: {
-    welcome: {
-      title: 'Boas-vindas ao Maestro',
+    connections: {
+      title: 'Boas-vindas! Comece pelas conexões',
       body: [
-        'O Maestro junta o seu dia de dev numa tela só: os cards do Azure DevOps, as branches, as pipelines, as Subidas e os agentes de IA que trabalham com você.',
-        'Em um minuto mostramos cada parte. Dá para pular agora e rever quando quiser.',
+        'O Maestro junta o seu dia de dev numa tela só. São seis paradas, para você sair daqui já trabalhando.',
+        'Cada ponto aqui é uma conexão: verde ligada, vermelho com problema. Conecte o Azure DevOps primeiro: é de lá que vêm os seus cards, repositórios e pipelines.',
       ],
-    },
-    places: {
-      title: 'Os lugares do app',
-      body: [
-        'São quatro lugares. A Sala é a tela inicial, com as suas tarefas, os pedidos e o Plano da semana; uma tarefa abre a tela dela e volta para cá. Entregas junta Subidas, Ambientes e Pipelines, o caminho até a produção. Inteligência tem os Agentes, o Cérebro, os Custos e a Qualidade.',
-        'Em Ajustes ficam as perguntas de configuração, as Conexões, as Funções (para esconder o que você não usa) e o Avançado. Lugares com mais de uma parte mostram abas logo abaixo do título.',
-      ],
-    },
-    actions: {
-      title: 'Ações rápidas',
-      body: [
-        'Busque qualquer coisa ou mande um pedido em palavras (Ctrl K). Anote um pedido que chegou, faça o check-in, rode uma pipeline, suba para homologação ou agende uma Subida.',
-      ],
-    },
-    roomMode: {
-      title: 'A Sala do seu jeito',
-      body: [
-        'Simples mostra só suas tarefas, os pedidos e as próximas Subidas. Completa mostra tudo. Em "Personalizar" você esconde e muda a ordem do que quiser.',
-      ],
-    },
-    stats: {
-      title: 'Os números de agora',
-      body: ['O que precisa de você, suas tarefas, pipelines rodando, a próxima Subida. Clique num número para ver a lista por trás dele.'],
-    },
-    sideTabs: {
-      title: 'A coluna da esquerda, em abas',
-      body: ['Minhas tarefas e O time ficam um de cada vez, para a Sala caber numa rolagem. O app lembra a aba aberta.', 'À direita, cada bloco recolhe pela setinha do canto.'],
     },
     tasks: {
-      title: 'Minhas tarefas',
-      body: [
-        'Em cima, a tarefa em que você está e onde parou; dá para comentar direto no card. Embaixo, as outras em árvore: iniciativa, épico, feature.',
-        '"Ver maior" abre a árvore inteira numa janela.',
-      ],
-    },
-    team: {
-      title: 'O time agora',
-      body: ['Em que branch cada colega está mexendo, pelo Azure. Daqui também sai o aviso de homologação, para ninguém subir por cima de um teste.'],
-    },
-    checkin: {
-      title: 'Check-in com o Maestro',
-      body: ['Conte o que fez e o que vem depois, escrevendo ou falando. No horário dos Ajustes o Maestro lembra de registrar o dia.'],
+      title: 'Suas tarefas',
+      body: ['Os seus cards do Azure, em árvore (iniciativa, épico, feature), e os pedidos que chegaram. "Ver maior" abre a árvore inteira numa janela.'],
     },
     needsMe: {
       title: 'Agora',
-      body: [
-        'A coisa mais importante do momento, com o botão que resolve. Resolveu, aparece a próxima; "Depois" tira da frente só por hoje.',
-        'Embaixo ficam as próximas, e "Ver tudo na caixa" abre o sino, com um filtro para cada tipo.',
-      ],
+      body: ['A coisa mais importante do momento, com o botão que resolve. Resolveu, aparece a próxima; "Depois" tira da frente só por hoje.'],
     },
-    myDay: {
-      title: 'Meu dia',
-      body: ['A daily pronta para colar, as horas para lançar no card, a sua semana em números e a passagem de bastão para um colega.'],
-    },
-    incidents: {
-      title: 'Erros em produção',
-      body: ['Quando um alarme de produção dispara, ele aparece aqui com os erros do log. Um clique vira card de bug.'],
-    },
-    timeline: {
-      title: 'Linha do tempo',
-      body: ['O dia ou a semana em raias coloridas por tipo: pipelines, Subidas, PRs, cards, pedidos e agentes. A linha do "agora" mostra onde você está.'],
-    },
-    feed: {
-      title: 'Fluxo ao vivo',
-      body: ['Tudo o que acaba de acontecer, na ordem. Quando algo pede uma ação, o botão aparece ali mesmo.'],
-    },
-    health: {
-      title: 'Saúde por repositório',
-      body: ['Cada repositório em desenvolvimento, homologação e produção. O que tem problema aparece primeiro.'],
-    },
-    services: {
-      title: 'Serviços no Datadog',
-      body: ['Com o Datadog conectado, a saúde de cada serviço: os monitores e os erros da última hora. O que pede atenção vem primeiro.'],
-    },
-    awsCost: {
-      title: 'Custo da AWS',
-      body: ['Quanto cada sistema custou na AWS na semana, e o que ficou mais caro logo depois de uma Subida.'],
-    },
-    forecasts: {
-      title: 'Projetos',
-      body: ['Quanto falta em cada projeto e se ele está no prazo.'],
-    },
-    connections: {
-      title: 'As conexões',
-      body: ['Cada ponto é uma conexão: verde ligada, vermelho com problema. Clique para conectar o Azure DevOps, a IA e o calendário.'],
+    startTask: {
+      title: 'Começar uma tarefa',
+      body: ['Aqui fica a tarefa em que você está e o próximo passo dela. "Começar" cria a branch e abre o código; o Maestro acompanha daí até a produção.'],
     },
     alerts: {
-      title: 'A caixa do Maestro',
-      body: ['O sino abre "Precisa de mim", a lista inteira do que espera você. Nas outras abas, o histórico dos avisos (para silenciar por tipo) e o que o Maestro fez sozinho, com Desfazer.'],
+      title: 'O sino',
+      body: ['Tudo o que espera você (aprovar, revisar PR, prazos) e o que o Maestro fez sozinho, com Desfazer.'],
     },
     help: {
-      title: 'Rever quando quiser',
-      body: ['Este botão abre o passeio de novo. Ao lado dele, o tema claro ou escuro.'],
-    },
-    done: {
-      title: 'Pronto',
-      body: ['Comece pela Sala de controle: o que pede você aparece primeiro. Tudo se atualiza sozinho enquanto o app está aberto.'],
+      title: 'Dúvida? O "?" responde',
+      body: ['Cada bloco tem um "?" que diz o que ele é e o que fazer. Este botão aqui abre este passeio de novo.', 'O que aparece na Sala você escolhe em "O que eu vejo".'],
     },
   } satisfies Record<TourStopId, { title: string; body: string[] }>,
   /** Na última parada, quando falta conectar algo. */

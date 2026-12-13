@@ -123,7 +123,8 @@ function TourRun(): ReactNode {
     window.addEventListener('resize', redraw);
     return () => window.removeEventListener('resize', redraw);
   }, []);
-  const missing = stop.id === 'done' ? missingSetup(features) : [];
+  // Na última parada, o que falta conectar para o app trabalhar de verdade.
+  const missing = last ? missingSetup(features) : [];
 
   useLayoutEffect(() => {
     const card = cardRef.current;

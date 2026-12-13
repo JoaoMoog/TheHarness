@@ -176,7 +176,7 @@ export function CurrentTask({ task }: { task: Task }): ReactNode {
   const alerts = useTaskAlerts();
   const pendingNow = openPendingCount(useApp().snapshot, task.id);
   return (
-    <section aria-label={`${c.tasks.youAreIn}: ${task.title}`} className="flex flex-col gap-3 rounded-lg border border-kind-card/50 bg-kind-card/[0.07] p-3.5">
+    <section aria-label={`${c.tasks.youAreIn}: ${task.title}`} data-tour="startTask" className="flex flex-col gap-3 rounded-lg border border-kind-card/50 bg-kind-card/[0.07] p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="rounded-sm bg-kind-card px-1.5 py-0.5 text-[0.6875rem] font-bold tracking-[0.06em] text-background uppercase">{c.tasks.youAreIn}</span>
         {branch ? <Code className="truncate text-muted-foreground">{branch}</Code> : null}
@@ -659,7 +659,7 @@ export function MyTasks(): ReactNode {
         {task ? (
           <CurrentTask task={task} />
         ) : (
-          <div className="flex flex-col gap-2 rounded-lg border border-dashed border-border-strong p-3.5 text-sm">
+          <div data-tour="startTask" className="flex flex-col gap-2 rounded-lg border border-dashed border-border-strong p-3.5 text-sm">
             <p className="font-medium">{c.tasks.noCurrent}</p>
             <NextSuggestion />
           </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TOUR_ORDER, TOUR_VERSION, missingSetup, shouldStartTour, tourStops } from '../../src/shared/domain/tour/tour';
+import { TOUR_MAX_STOPS, TOUR_ORDER, TOUR_VERSION, missingSetup, shouldStartTour, tourStops } from '../../src/shared/domain/tour/tour';
 import { tourTexts } from '../../src/shared/presentation/textos-tour';
 
 describe('o passeio da primeira vez', () => {
@@ -13,14 +13,18 @@ describe('o passeio da primeira vez', () => {
     expect(shouldStartTour({ seenVersion: null, automated: true })).toBe(false);
   });
 
-  it('começa com as boas-vindas e termina no "Pronto", mesmo sem nada na tela', () => {
-    expect(tourStops(() => false).map((stop) => stop.id)).toEqual(['welcome', 'done']);
+  it('é curto (0.36.0): 6 paradas que levam ao primeiro uso, na ordem', () => {
+    expect(TOUR_ORDER).toEqual(['connections', 'tasks', 'needsMe', 'startTask', 'alerts', 'help']);
+    expect(tourStops(() => true)).toHaveLength(TOUR_MAX_STOPS);
+  });
+
+  it('sem nada na tela, a primeira parada aparece no meio, para nunca abrir vazio', () => {
+    expect(tourStops(() => false)).toEqual([{ id: 'connections', centered: true }]);
   });
 
   it('pula a parada cuja parte não está na tela, e mantém a ordem', () => {
-    const onScreen = new Set(['actions', 'tasks', 'connections']);
-    expect(tourStops((id) => onScreen.has(id)).map((stop) => stop.id)).toEqual(['welcome', 'actions', 'tasks', 'connections', 'done']);
-    expect(tourStops(() => true)).toHaveLength(TOUR_ORDER.length);
+    const onScreen = new Set(['alerts', 'tasks', 'connections']);
+    expect(tourStops((id) => onScreen.has(id)).map((stop) => stop.id)).toEqual(['connections', 'tasks', 'alerts']);
   });
 
   it('cada parada tem título e texto', () => {

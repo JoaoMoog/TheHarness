@@ -6,29 +6,12 @@
  * (um recurso que precisa de conexão, a tela estreita) é pulada.
  */
 
-export type TourStopId =
-  | 'welcome'
-  | 'places'
-  | 'actions'
-  | 'roomMode'
-  | 'stats'
-  | 'needsMe'
-  | 'sideTabs'
-  | 'tasks'
-  | 'team'
-  | 'checkin'
-  | 'myDay'
-  | 'incidents'
-  | 'timeline'
-  | 'feed'
-  | 'health'
-  | 'services'
-  | 'awsCost'
-  | 'forecasts'
-  | 'connections'
-  | 'alerts'
-  | 'help'
-  | 'done';
+/**
+ * O passeio curto (0.36.0): 6 paradas que levam ao primeiro uso, em vez de
+ * apresentar cada bloco da Sala (eram até 22). O resto fica para o "?" de cada
+ * bloco, que já explica o que ele é e o que fazer.
+ */
+export type TourStopId = 'connections' | 'tasks' | 'needsMe' | 'startTask' | 'alerts' | 'help';
 
 export interface TourStop {
   id: TourStopId;
@@ -36,41 +19,24 @@ export interface TourStop {
   centered: boolean;
 }
 
-/** A ordem do passeio: de cima para baixo e da esquerda para a direita, como os olhos leem a Sala. */
-export const TOUR_ORDER: readonly TourStopId[] = [
-  'welcome',
-  'places',
-  'actions',
-  'roomMode',
-  'stats',
-  'needsMe',
-  'sideTabs',
-  'tasks',
-  'team',
-  'checkin',
-  'myDay',
-  'incidents',
-  'timeline',
-  'feed',
-  'health',
-  'services',
-  'awsCost',
-  'forecasts',
-  'connections',
-  'alerts',
-  'help',
-  'done',
-];
+/** A ordem do passeio: conectar, ver as tarefas, o Agora, começar uma tarefa, o sino e o "?". */
+export const TOUR_ORDER: readonly TourStopId[] = ['connections', 'tasks', 'needsMe', 'startTask', 'alerts', 'help'];
 
-const CENTERED: ReadonlySet<TourStopId> = new Set(['welcome', 'done']);
+/** O máximo de paradas do passeio: ele é curto de propósito. */
+export const TOUR_MAX_STOPS = 6;
 
-/** As paradas que entram agora: as do meio sempre; as outras só se a parte delas está na tela. */
+/**
+ * As paradas que entram agora: as que têm a parte delas na tela. Sem nenhuma
+ * (a tela estreita, um recurso desligado), a primeira aparece no meio, para o
+ * passeio nunca abrir vazio.
+ */
 export function tourStops(isOnScreen: (id: TourStopId) => boolean): TourStop[] {
-  return TOUR_ORDER.filter((id) => CENTERED.has(id) || isOnScreen(id)).map((id) => ({ id, centered: CENTERED.has(id) }));
+  const found = TOUR_ORDER.filter((id) => isOnScreen(id)).map((id) => ({ id, centered: false }));
+  return found.length > 0 ? found : [{ id: TOUR_ORDER[0]!, centered: true }];
 }
 
 /** A versão do passeio. Quando ele mudar bastante, subir o número faz quem já viu ver de novo. */
-export const TOUR_VERSION = 1;
+export const TOUR_VERSION = 2;
 
 /**
  * Abre sozinho só para uma pessoa que nunca viu esta versão. Um navegador
