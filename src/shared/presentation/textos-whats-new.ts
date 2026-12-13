@@ -64,6 +64,18 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
         title: 'Passeio curto',
         text: 'O passeio da primeira vez agora tem 6 paradas que levam à primeira tarefa: conexões, suas tarefas, o Agora, começar uma tarefa, o sino e o "?". O resto está no "?" de cada bloco.',
       },
+      {
+        title: 'Trabalho de agente não se perde ao fechar o app',
+        text: 'A validação, a correção, o roteiro de teste, o fluxo, o CloudFormation e a análise no banco ficam guardados no computador. Da análise no banco fica só a conclusão e o SQL, nunca o que o banco devolveu.',
+      },
+      {
+        title: 'O que parou volta',
+        text: 'Se o app fechou com um agente no meio, o Automático retoma sozinho o que é dele (validar e corrigir um bug, o roteiro em homologação), uma vez só. O resto aparece no Agora: "2 trabalhos pararam quando o app fechou", com Retomar e Deixar assim.',
+      },
+      {
+        title: 'Aba Agentes numa lista só',
+        text: 'Na tarefa, os agentes viraram uma lista na ordem do fluxo: nome, em que pé está, quanto gastou e um botão (Rodar, Parar, Retomar ou Ver resultado). O resultado abre na própria linha. CloudFormation e analista de dados sobem para o alto quando o card fala de AWS ou de dados.',
+      },
     ],
   },
   {
@@ -78,18 +90,6 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
         title: 'Ensaio também na AWS',
         text: 'Com a chave da AWS no modo ensaio, o especialista em CloudFormation confere o modelo e a pilha, mas não faz o rascunho da subida (change set): ele aparece em "O que o ensaio segurou", com a pilha e a região.',
         go: { label: 'Abrir Conexões', to: { screen: 'connections' } },
-      },
-      {
-        title: 'Trabalho de agente não se perde ao fechar o app',
-        text: 'A validação, a correção, o roteiro de teste, o fluxo, o CloudFormation e a análise no banco ficam guardados no computador. Da análise no banco fica só a conclusão e o SQL, nunca o que o banco devolveu.',
-      },
-      {
-        title: 'O que parou volta',
-        text: 'Se o app fechou com um agente no meio, o Automático retoma sozinho o que é dele (validar e corrigir um bug, o roteiro em homologação), uma vez só. O resto aparece no Agora: "2 trabalhos pararam quando o app fechou", com Retomar e Deixar assim.',
-      },
-      {
-        title: 'Aba Agentes numa lista só',
-        text: 'Na tarefa, os agentes viraram uma lista na ordem do fluxo: nome, em que pé está, quanto gastou e um botão (Rodar, Parar, Retomar ou Ver resultado). O resultado abre na própria linha. CloudFormation e analista de dados sobem para o alto quando o card fala de AWS ou de dados.',
       },
     ],
   },
