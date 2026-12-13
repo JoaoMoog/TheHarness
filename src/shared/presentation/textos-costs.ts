@@ -134,6 +134,7 @@ export const costsTexts = {
     people: 'Histórico, wiki e avisos',
     'connection-test': 'Testar conexão',
     analysis: 'Análise no banco',
+    'cloud-check': 'Conferir CloudFormation',
   } satisfies Record<SpendArea, string>,
 
   tasks: {

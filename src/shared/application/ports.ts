@@ -25,6 +25,7 @@ import type {
   StageRunState,
 } from '../domain/model';
 import type { PrevalidationInput, PrevalidationAnswer } from '../domain/ai/prevalidation';
+import type { CloudCheckAnswer, CloudEvidence } from '../domain/cloudformation/model';
 import type { ReproduceAnswer, FixAnswer } from '../domain/ai/agents';
 import type { TestPlanAnswer } from '../domain/ai/test-plan';
 import type { AcceptanceAnswer } from '../domain/quality/acceptance';
@@ -708,6 +709,16 @@ export interface DataAnalysisInput extends Omit<PrevalidationInput, 'remember' |
   databases: Array<{ id: string; name: string; flavor: string; environment: string; database: string }>;
 }
 
+/** "Conferir CloudFormation": a tarefa, o código (só lendo) e o que a pessoa disse da pilha e da região. */
+export interface CloudCheckInput extends Omit<PrevalidationInput, 'remember' | 'similar'> {
+  prevalidation?: PriorReading;
+  stack?: string;
+  region: string;
+  question?: string;
+  /** Se a conexão da AWS está pronta: sem ela, a conferência fica só no computador. */
+  awsReady: boolean;
+}
+
 /** O que o especialista em teste leva: a tarefa, o que a validação e a correção disseram, e o código para ler os nomes da tela. */
 export interface TestPlanInput extends ReproduceInput {
   reproduction?: { explanation: string; steps: string[] };
@@ -1020,6 +1031,13 @@ export interface AiService {
    * (só lendo, pelas ferramentas de banco) e lendo o código, quando há.
    */
   analyzeData?(input: DataAnalysisInput, progress: (text: string) => void, signal: AbortSignal): Promise<DataAnalysisAnswer & { credits: number; model: string }>;
+  /**
+   * "Conferir CloudFormation": acha os modelos do CloudFormation (e do SAM) nos
+   * repositórios, confere cada um, confere a conexão da AWS e faz o rascunho da
+   * subida (change set apagado em seguida, sem criar recurso). Diz se a subida
+   * vai funcionar, o que vai falhar e como corrigir.
+   */
+  checkCloudFormation?(input: CloudCheckInput, progress: (text: string) => void, signal: AbortSignal): Promise<CloudCheckAnswer & { credits: number; model: string; evidence?: CloudEvidence[] }>;
   /** Lê o código de um repositório (só lendo) e diz o que vale o Cérebro saber dele: onde fica cada coisa, regras, armadilhas. */
   studyRepository?(input: StudyInput, progress: (text: string) => void, signal: AbortSignal): Promise<StudyAnswer>;
   signOut(): Promise<void>;

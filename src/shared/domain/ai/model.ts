@@ -213,7 +213,9 @@ export type AgentId =
   | 'fixer'
   | 'tester'
   /** "Analisar com o banco": responde pedidos de análise consultando os bancos de dados, só lendo. */
-  | 'analyst';
+  | 'analyst'
+  /** "Conferir CloudFormation": confere os modelos, a conexão da AWS e o rascunho da subida (sem criar nada). */
+  | 'cloudformation';
 
 /* ------------------------------------------------ os modelos de cada agente */
 
@@ -286,7 +288,7 @@ export interface AgentGuides {
 }
 
 /** Os agentes que entram num fluxo: os que trabalham numa tarefa, um depois do outro. */
-export type FlowAgentId = 'prevalidator' | 'reproducer' | 'fixer' | 'code-reviewer' | 'tester';
+export type FlowAgentId = 'prevalidator' | 'reproducer' | 'fixer' | 'code-reviewer' | 'cloudformation' | 'tester';
 
 /** De que tipo é o trabalho de um card: cada tipo tem o seu fluxo. */
 export type WorkKind = 'bug' | 'feature' | 'other';

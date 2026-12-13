@@ -25,6 +25,7 @@ const outcome: FlowTexts = {
   approved: 'Revisou e não achou problema.',
   changes: 'A revisão achou o que ajustar. Parei para você olhar.',
   noPlan: 'Não terminou o roteiro de teste.',
+  notCloudChecked: 'Não terminou de conferir o CloudFormation.',
   plan: (cases) => `Escreveu o roteiro com ${plural(cases, '1 caso', `${cases} casos`)}.`,
 };
 
@@ -46,6 +47,7 @@ export const flowTexts = {
     reproducer: 'Confirma que o problema acontece',
     fixer: 'Muda o código e abre o pull request rascunho',
     'code-reviewer': 'Revisa o pull request',
+    cloudformation: 'Confere o CloudFormation e o rascunho da subida na AWS',
     tester: 'Escreve o roteiro de teste',
   } satisfies Record<FlowAgentId, string>,
 

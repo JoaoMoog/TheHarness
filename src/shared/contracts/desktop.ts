@@ -111,6 +111,8 @@ const LISTED_METHODS = [
   'databaseColumns',
   'analyzeWithDatabase',
   'stopDataAnalysis',
+  'checkCloudFormation',
+  'stopCloudCheck',
   'runAgentFlow',
   'stopAgentFlow',
   'continueAgentFlow',

@@ -1,4 +1,4 @@
-import { Check, ClipboardCheck, Database, FileSearch, FlaskConical, Hand, ListChecks, PenLine, Play, ScanSearch, ShieldCheck, Square, Workflow, Wrench, X } from 'lucide-react';
+import { Check, ClipboardCheck, CloudCog, Database, FileSearch, FlaskConical, Hand, ListChecks, PenLine, Play, ScanSearch, ShieldCheck, Square, Workflow, Wrench, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
@@ -26,6 +26,7 @@ export const AGENT_ICON: Record<AgentId, LucideIcon> = {
   fixer: Wrench,
   tester: ClipboardCheck,
   analyst: Database,
+  cloudformation: CloudCog,
   'code-reviewer': ScanSearch,
   'release-reviewer': ShieldCheck,
   'pipeline-explainer': Workflow,

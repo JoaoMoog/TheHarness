@@ -14,7 +14,7 @@ import { looksLikeBug } from './autopilot';
  */
 
 /** Os agentes que um fluxo pode ter, na ordem em que costumam trabalhar. */
-export const FLOW_AGENTS: readonly FlowAgentId[] = ['prevalidator', 'reproducer', 'fixer', 'code-reviewer', 'tester'];
+export const FLOW_AGENTS: readonly FlowAgentId[] = ['prevalidator', 'reproducer', 'fixer', 'code-reviewer', 'cloudformation', 'tester'];
 
 export const WORK_KINDS: readonly WorkKind[] = ['bug', 'feature', 'other'];
 
@@ -93,6 +93,8 @@ export function alreadyDone(task: Task, agent: FlowAgentId): boolean {
       return task.fix?.status === 'done' && task.fix.branches.some((branch) => branch.pullRequest);
     case 'code-reviewer':
       return task.fix?.review?.status === 'done';
+    case 'cloudformation':
+      return task.cloudCheck?.status === 'done';
     case 'tester':
       return task.testPlan?.status === 'done';
   }
@@ -109,6 +111,8 @@ export function workRunning(task: Task, agent: FlowAgentId): boolean {
       return task.fix?.status === 'running';
     case 'code-reviewer':
       return task.fix?.review?.status === 'running';
+    case 'cloudformation':
+      return task.cloudCheck?.status === 'running';
     case 'tester':
       return task.testPlan?.status === 'running';
   }
@@ -125,6 +129,8 @@ export function progressOf(task: Task, agent: FlowAgentId): string | undefined {
       return task.fix?.progress;
     case 'code-reviewer':
       return undefined;
+    case 'cloudformation':
+      return task.cloudCheck?.progress;
     case 'tester':
       return task.testPlan?.progress;
   }
@@ -168,6 +174,12 @@ export function outcomeOf(task: Task, agent: FlowAgentId, says: FlowTexts): Step
       if (review.verdict === 'approve') return { kind: 'ok', note: review.summary ?? says.approved };
       return { kind: 'hold', note: review.summary ?? says.changes };
     }
+    case 'cloudformation': {
+      const answer = task.cloudCheck?.status === 'done' ? task.cloudCheck.answer : undefined;
+      if (!answer) return { kind: 'failed', note: says.notCloudChecked };
+      // Só "vai funcionar" segue sozinho: o resto pede a pessoa olhar antes de testar.
+      return { kind: answer.verdict === 'will-work' ? 'ok' : 'hold', note: answer.summary };
+    }
     case 'tester': {
       const plan = task.testPlan;
       if (plan?.status !== 'done' || !plan.cases?.length) return { kind: 'failed', note: says.noPlan };
@@ -194,6 +206,7 @@ export interface FlowTexts {
   changes: string;
   noPlan: string;
   plan: (cases: number) => string;
+  notCloudChecked: string;
 }
 
 /** Muda um passo do fluxo, se o fluxo ainda for este. */

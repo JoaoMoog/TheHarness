@@ -8,6 +8,7 @@ import type { TaskSpend } from './cost';
 import type { BugOrigin } from './bug-origin';
 import type { SecretFinding } from '../review/secret-scan';
 import type { DataAnalysis } from '../databases/analysis';
+import type { CloudCheck } from '../cloudformation/model';
 import type { TaskQuality } from '../quality/model';
 
 /* ----------------------------------------------------------------- tarefas */
@@ -256,6 +257,8 @@ export interface Task {
   testPlan?: TestPlan;
   /** "Analisar com o banco": o que o analista de dados achou consultando os bancos liberados, só lendo. Só na memória. */
   dataAnalysis?: DataAnalysis;
+  /** "Conferir CloudFormation": o que o especialista achou nos modelos e no rascunho da subida na AWS. Só na memória. */
+  cloudCheck?: CloudCheck;
   /** O fluxo de agentes rodando nesta tarefa ("Deixar os agentes fazerem"), passo a passo. */
   flowRun?: FlowRun;
   /** O de acordo para produção: do cliente (pelo Teams) ou uma autorização do dev, com a evidência. */

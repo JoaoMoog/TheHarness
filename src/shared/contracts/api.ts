@@ -32,6 +32,7 @@ import type {
   QueryResult,
 } from '../domain/model';
 import type { Snapshot } from '../domain/snapshot';
+import type { CloudAsk } from '../domain/cloudformation/model';
 import type { RehearsalTarget } from '../domain/proof/model';
 import type { DemoRequest, DemoScript } from '../domain/delivery/demo-script';
 import type { HistoryAnswer } from '../domain/control/history';
@@ -694,6 +695,10 @@ export interface MaestroApi {
   analyzeWithDatabase(taskId: string, ask: { question: string; databaseIds: string[] }): Promise<void>;
   /** Para a análise em andamento. */
   stopDataAnalysis(taskId: string): Promise<void>;
+  /** "Conferir CloudFormation": o especialista confere os modelos, a conexão da AWS e o rascunho da subida (sem criar nada). */
+  checkCloudFormation(taskId: string, ask?: CloudAsk): Promise<void>;
+  /** Para a conferência em andamento (o rascunho na AWS é apagado mesmo assim). */
+  stopCloudCheck(taskId: string): Promise<void>;
 
   /* Erro em produção vira card. */
 

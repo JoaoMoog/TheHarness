@@ -66,7 +66,7 @@ export async function credentialsOf(settings: CloudWatchSettings): Promise<AwsCr
 
 /** Um pedido assinado (SigV4) a um serviço da AWS. */
 export async function signed(
-  service: 'monitoring' | 'logs' | 'ce',
+  service: 'monitoring' | 'logs' | 'ce' | 'cloudformation' | 'sts',
   region: string,
   credentials: AwsCredentials,
   headers: Record<string, string>,
@@ -84,12 +84,12 @@ export async function signed(
 }
 
 const XML_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-const unescapeXml = (text: string): string =>
+export const unescapeXml = (text: string): string =>
   text.replace(/&(#x?[0-9a-f]+|amp|lt|gt|quot|apos);/gi, (_, entity: string) =>
     entity.startsWith('#') ? String.fromCodePoint(Number.parseInt(entity.slice(entity[1]?.toLowerCase() === 'x' ? 2 : 1), entity[1]?.toLowerCase() === 'x' ? 16 : 10)) : (XML_ENTITIES[entity.toLowerCase()] ?? ''),
   );
 
-const tag = (xml: string, name: string): string | undefined => {
+export const tag = (xml: string, name: string): string | undefined => {
   const match = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(xml);
   return match?.[1] === undefined ? undefined : unescapeXml(match[1]);
 };

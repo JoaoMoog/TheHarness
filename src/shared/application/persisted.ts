@@ -1579,7 +1579,7 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
   return {
     version: STATE_VERSION,
     // A análise no banco fica só na memória: o que ela achou pode trazer dados do banco.
-    tasks: snapshot.tasks.some((task) => task.dataAnalysis) ? snapshot.tasks.map(({ dataAnalysis: _memoryOnly, ...task }) => task) : snapshot.tasks,
+    tasks: snapshot.tasks.some((task) => task.dataAnalysis || task.cloudCheck) ? snapshot.tasks.map(({ dataAnalysis: _memoryOnly, cloudCheck: _alsoMemoryOnly, ...task }) => task) : snapshot.tasks,
     inbox: snapshot.inbox,
     pending: snapshot.pending,
     systems: snapshot.systems,

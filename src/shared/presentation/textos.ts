@@ -52,6 +52,7 @@ import { homologGroupTexts } from './textos-homolog-group';
 import { awsCostTexts, dbRevertTexts, hotfixTexts, warRoomTexts } from './textos-producao';
 import { costsTexts } from './textos-costs';
 import { databasesTexts } from './textos-databases';
+import { cloudCheckTexts } from './textos-cloudformation';
 import { estimateTexts } from './textos-estimate';
 import { dependencyTexts } from './textos-dependencies';
 import { organizeTexts } from './textos-organize';
@@ -122,6 +123,7 @@ export const t = {
   costs: costsTexts,
   /** Os bancos de dados (`textos-databases.ts`). */
   databases: databasesTexts,
+  cloudCheck: cloudCheckTexts,
   organize: organizeTexts,
   /** A Sala mais simples: Agora, blocos calmos, o momento do dia, o caminho da tarefa e os pedidos escritos (`textos-sala.ts`). */
   sala: salaTexts,
@@ -1488,6 +1490,7 @@ export const t = {
       fix: 'Correção',
       'test-plan': 'Roteiro de teste',
       analysis: 'Análise no banco',
+      'cloud-check': 'Conferir CloudFormation',
       review: 'Revisão antes do PR',
       'pull-request': 'Texto do pull request',
       'promotion-review': 'Revisão do pull request da subida',
@@ -1523,6 +1526,7 @@ export const t = {
       releaseConflict: (name: string) => `Parou ${name}: um commit não entra limpo sobre produção.`,
       reviewed: (title: string, verdict: string) => `Revisou o pull request de “${title}”: ${verdict.toLowerCase()}.`,
       tester: (title: string, cases: number) => `Escreveu o roteiro de teste de “${title}” (${plural(cases, '1 caso', `${cases} casos`)}).`,
+      cloudformation: (title: string, verdict: string) => `Conferiu o CloudFormation de “${title}”: ${verdict.toLowerCase()}.`,
     },
     names: {
       organizer: 'Organizador',
@@ -1535,6 +1539,7 @@ export const t = {
       fixer: 'Corretor',
       tester: 'Especialista em teste',
       analyst: 'Analista de dados',
+      cloudformation: 'Especialista em CloudFormation',
     } satisfies Record<AgentId, string>,
     does: {
       organizer: 'Transforma um pedido solto em um card claro: título, descrição e o que precisa para estar pronto.',
@@ -1547,6 +1552,8 @@ export const t = {
       fixer: 'Corrige numa branch nova, só desta tarefa, grava, envia e abre o pull request ligado ao card. Você revisa e aprova.',
       tester: 'Lê a tarefa e o código e escreve o roteiro de teste manual, em linguagem simples, numa planilha do Excel para quem vai validar.',
       analyst: 'Responde pedidos de análise consultando os bancos de dados liberados, só lendo, e mostra as consultas que usou para você conferir.',
+      cloudformation:
+        'Antes de subir, confere os modelos do CloudFormation e do API Gateway, a conexão da AWS e um rascunho da subida que é apagado em seguida. Diz se vai funcionar, o que vai falhar e como corrigir. Não cria nada na AWS.',
     } satisfies Record<AgentId, string>,
     where: {
       organizer: 'Nos Pedidos e ao virar tarefa',
@@ -1559,6 +1566,7 @@ export const t = {
       fixer: 'No botão "Pode iniciar" da tarefa',
       tester: 'No botão "Escrever roteiro de teste" da tarefa',
       analyst: 'Em "Analisar com o banco", na tarefa',
+      cloudformation: 'Em "Conferir CloudFormation", na aba Agentes da tarefa, ou num fluxo',
     } satisfies Record<AgentId, string>,
   },
 

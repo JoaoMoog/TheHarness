@@ -39,6 +39,73 @@ export async function startFakeAws(options = {}) {
   const deny = new Set(options.deny ?? []);
   const requests = [];
 
+  // O CloudFormation de mentira: pilhas, rascunhos (change sets) e o que cada pedido fez.
+  const stacks = new Map(Object.entries(options.stacks ?? {}).map(([name, stack]) => [name, { id: `arn:aws:cloudformation:us-east-1:123456789012:stack/${name}/fake`, parameters: [], outputs: [], ...stack }]));
+  const changeSets = new Map();
+  const cfn = { actions: [], stacks, changeSets };
+  const cfnError = (xml, code, message, status = 400) => xml(status, `<ErrorResponse><Error><Type>Sender</Type><Code>${code}</Code><Message>${escapeXml(message)}</Message></Error></ErrorResponse>`);
+  const stackXml = (name, stack) =>
+    `<member><StackName>${escapeXml(name)}</StackName><StackId>${escapeXml(stack.id)}</StackId><StackStatus>${stack.status}</StackStatus>${stack.reason ? `<StackStatusReason>${escapeXml(stack.reason)}</StackStatusReason>` : ''}<Parameters>${stack.parameters.map((key) => `<member><ParameterKey>${escapeXml(key)}</ParameterKey><ParameterValue>x</ParameterValue></member>`).join('')}</Parameters><Outputs>${stack.outputs.map((each) => `<member><OutputKey>${escapeXml(each.key)}</OutputKey><OutputValue>${escapeXml(each.value)}</OutputValue></member>`).join('')}</Outputs></member>`;
+  const findStack = (asked) => [...stacks.entries()].find(([name, stack]) => name === asked || stack.id === asked);
+
+  function cloudformation(form, xml) {
+    const action = form.get('Action');
+    cfn.actions.push({ action, form: Object.fromEntries(form) });
+    if ((options.denyCfn ?? []).includes(action)) return cfnError(xml, 'AccessDenied', `User: arn:aws:iam::123456789012:user/maestro-dev is not authorized to perform: cloudformation:${action}`, 403);
+    if (action === 'ValidateTemplate') {
+      const body = form.get('TemplateBody') ?? '';
+      if (options.invalidTemplate && body.includes(options.invalidTemplate)) return cfnError(xml, 'ValidationError', 'Template format error: Unresolved resource dependencies [Nada] in the Resources block of the template');
+      return xml(200, '<ValidateTemplateResponse><ValidateTemplateResult><Parameters/></ValidateTemplateResult></ValidateTemplateResponse>');
+    }
+    if (action === 'DescribeStacks') {
+      const found = findStack(form.get('StackName'));
+      if (!found || found[1].status === 'DELETE_COMPLETE') return cfnError(xml, 'ValidationError', `Stack with id ${form.get('StackName')} does not exist`);
+      return xml(200, `<DescribeStacksResponse><DescribeStacksResult><Stacks>${stackXml(found[0], found[1])}</Stacks></DescribeStacksResult></DescribeStacksResponse>`);
+    }
+    if (action === 'CreateChangeSet') {
+      const name = form.get('StackName');
+      const type = form.get('ChangeSetType');
+      if (type === 'UPDATE' && !stacks.has(name)) return cfnError(xml, 'ValidationError', `Stack [${name}] does not exist`);
+      if (type === 'CREATE') stacks.set(name, { id: `arn:aws:cloudformation:us-east-1:123456789012:stack/${name}/review`, status: 'REVIEW_IN_PROGRESS', parameters: [], outputs: [] });
+      const id = `arn:aws:cloudformation:us-east-1:123456789012:changeSet/${form.get('ChangeSetName')}/fake`;
+      const result = options.changeSet ?? { status: 'CREATE_COMPLETE', changes: [{ action: 'Add', logicalId: 'Api', type: 'AWS::ApiGateway::RestApi' }] };
+      changeSets.set(id, { stack: name, polls: 0, ...result });
+      return xml(200, `<CreateChangeSetResponse><CreateChangeSetResult><Id>${id}</Id><StackId>${stacks.get(name).id}</StackId></CreateChangeSetResult></CreateChangeSetResponse>`);
+    }
+    if (action === 'DescribeChangeSet') {
+      const set = changeSets.get(form.get('ChangeSetName'));
+      if (!set) return cfnError(xml, 'ChangeSetNotFound', 'ChangeSet does not exist');
+      set.polls += 1;
+      // Na primeira olhada ainda está sendo criado, como na AWS.
+      const status = set.polls === 1 ? 'CREATE_IN_PROGRESS' : set.status;
+      const changes = status === 'CREATE_COMPLETE' || status === 'FAILED' ? set.changes ?? [] : [];
+      const members = changes
+        .map((each) => `<member><Type>Resource</Type><ResourceChange><Action>${each.action}</Action><LogicalResourceId>${escapeXml(each.logicalId)}</LogicalResourceId><ResourceType>${escapeXml(each.type)}</ResourceType>${each.replacement ? `<Replacement>${each.replacement}</Replacement>` : ''}<Details/></ResourceChange></member>`)
+        .join('');
+      return xml(200, `<DescribeChangeSetResponse><DescribeChangeSetResult><Status>${status}</Status>${set.reason && status === 'FAILED' ? `<StatusReason>${escapeXml(set.reason)}</StatusReason>` : ''}<Changes>${members}</Changes></DescribeChangeSetResult></DescribeChangeSetResponse>`);
+    }
+    if (action === 'DescribeEvents') {
+      const set = changeSets.get(form.get('ChangeSetName'));
+      const events = (set?.validations ?? [])
+        .map((each) => `<member><EventType>VALIDATION_ERROR</EventType><LogicalResourceId>${escapeXml(each.logicalId ?? '')}</LogicalResourceId><ResourceType>${escapeXml(each.type ?? '')}</ResourceType><ValidationFailureMode>${each.mode ?? 'FAIL'}</ValidationFailureMode><ValidationName>${each.name ?? 'PROPERTY_VALIDATION'}</ValidationName><ValidationStatus>FAILED</ValidationStatus><ValidationStatusReason>${escapeXml(each.reason)}</ValidationStatusReason><ValidationPath>${escapeXml(each.path ?? '')}</ValidationPath></member>`)
+        .join('');
+      return xml(200, `<DescribeEventsResponse><DescribeEventsResult><OperationEvents>${events}</OperationEvents></DescribeEventsResult></DescribeEventsResponse>`);
+    }
+    if (action === 'DeleteChangeSet') {
+      changeSets.delete(form.get('ChangeSetName'));
+      return xml(200, '<DeleteChangeSetResponse><DeleteChangeSetResult/></DeleteChangeSetResponse>');
+    }
+    if (action === 'DeleteStack') {
+      const found = findStack(form.get('StackName'));
+      if (found) {
+        found[1].status = 'DELETE_COMPLETE';
+        for (const [id, set] of changeSets) if (set.stack === found[0]) changeSets.delete(id);
+      }
+      return xml(200, '<DeleteStackResponse/>');
+    }
+    return cfnError(xml, 'InvalidAction', `Unknown action ${action}`);
+  }
+
   const server = createServer(async (request, response) => {
     const body = await readBody(request);
     const signature = signedFor(request.headers.authorization);
@@ -93,6 +160,12 @@ export async function startFakeAws(options = {}) {
       });
     }
 
+    if (service === 'sts') {
+      return xml(200, `<GetCallerIdentityResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/"><GetCallerIdentityResult><Arn>arn:aws:iam::123456789012:user/maestro-dev</Arn><UserId>AIDAFAKE</UserId><Account>123456789012</Account></GetCallerIdentityResult></GetCallerIdentityResponse>`);
+    }
+
+    if (service === 'cloudformation') return cloudformation(new URLSearchParams(body), xml);
+
     json(400, { __type: 'UnknownOperationException', message: `Unknown operation ${target}` });
   });
 
@@ -102,6 +175,7 @@ export async function startFakeAws(options = {}) {
   return {
     url,
     requests,
+    cfn,
     setAlarms(list) {
       alarms = list;
     },

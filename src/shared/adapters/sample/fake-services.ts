@@ -33,6 +33,7 @@ import type { AgentPoolState, ConnectionWatchReading } from '../../domain/connec
 import type { AppUpdateState } from '../../domain/app/update';
 import type { UpdaterService } from '../../application/ports';
 import { pretendAnalysis, pretendDatabaseService } from './databases';
+import { pretendCloudCheck } from './cloudformation';
 import { t } from '../../presentation/textos';
 
 /**
@@ -1505,6 +1506,14 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         }
         return { ...pretendAnalysis(first), credits: 2.4, model: input.model === 'auto' ? 'claude-sonnet-5-5' : input.model };
       },
+      async checkCloudFormation(input, progress, signal) {
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        for (const step of [t.cloudCheck.starting, t.cloudCheck.progress['cfn_conferir_modelo']!, t.cloudCheck.progress['aws_conexao']!, t.cloudCheck.progress['cfn_rascunho_subida']!]) {
+          progress(step);
+          await abortable(delay * 0.5, signal);
+        }
+        return { ...pretendCloudCheck(new Date().toISOString(), input.region, input.stack), credits: 3.2, model: input.model === 'auto' ? 'claude-sonnet-5-5' : input.model };
+      },
       async fix(input, progress, signal) {
         if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
         for (const repository of input.repositories) {
@@ -1721,6 +1730,7 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
   const fix = copilot.fix!.bind(copilot);
   const testPlan = copilot.writeTestPlan!.bind(copilot);
   const analyzeData = copilot.analyzeData!.bind(copilot);
+  const cloudCheck = copilot.checkCloudFormation!.bind(copilot);
   const acceptance = copilot.writeAcceptanceTests!.bind(copilot);
   const reviewChanges = copilot.reviewChanges!.bind(copilot);
   const study = copilot.studyRepository!.bind(copilot);
@@ -1805,6 +1815,10 @@ function pretendBedrock(copilot: AiService, delay: number, fail?: ConnectError['
     async analyzeData(input, progress, signal) {
       failing();
       return analyzeData(input, progress, signal);
+    },
+    async checkCloudFormation(input, progress, signal) {
+      failing();
+      return cloudCheck(input, progress, signal);
     },
     async writeAcceptanceTests(input, progress, signal) {
       failing();

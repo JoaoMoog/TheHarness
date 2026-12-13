@@ -10,9 +10,10 @@ import { readPrevalidationAnswer } from '@shared/domain/ai/prevalidation';
 import { CODE_TOOLS, WRITE_TOOLS, createCodeTools } from './code-tools';
 import { clipResult, emptyRoot, externalProgress, externalSystemNote, externalToolsNote } from './external-tools';
 import type { ExternalTool, ExternalToolsFactory } from './external-tools';
-import { ACCEPTANCE_SCHEMA, acceptancePrompt, DATA_ANALYSIS_SCHEMA, dataAnalysisPrompt, fixSchemaFor, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, STUDY_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, studyPrompt, testPlanPrompt } from './agent-prompts';
+import { ACCEPTANCE_SCHEMA, acceptancePrompt, cloudCheckPrompt, DATA_ANALYSIS_SCHEMA, dataAnalysisPrompt, fixSchemaFor, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, STUDY_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, studyPrompt, testPlanPrompt } from './agent-prompts';
 import { readStudyAnswer } from '@shared/domain/brain/study';
 import { readTestPlanAnswer } from '@shared/domain/ai/test-plan';
+import { CLOUD_CHECK_SCHEMA, readCloudCheckAnswer } from '@shared/domain/cloudformation/model';
 import { readDataAnalysisAnswer } from '@shared/domain/databases/analysis';
 import { readAcceptanceAnswer } from '@shared/domain/quality/acceptance';
 import { readReviewAnswer } from '@shared/domain/review/pr-review';
@@ -305,13 +306,15 @@ export function createBedrockService(options: BedrockOptions): AiService {
       databases?: readonly string[];
       /** Pode trabalhar sem código (uma análise sem sistema): sem repositórios, ele recebe uma pasta vazia. */
       codeOptional?: boolean;
+      /** O especialista em CloudFormation: as ferramentas da AWS no lugar do Datadog e dos bancos. */
+      aws?: boolean;
     },
     progress: (text: string) => void,
     signal: AbortSignal,
   ): Promise<{ answer: T; credits: number; model: string }> {
     if (signal.aborted) throw stopped();
     const { input } = job;
-    const external = job.external && options.externalTools ? await options.externalTools({ ...(input.taskId ? { taskId: input.taskId } : {}), ...(job.databases ? { databases: job.databases } : {}) }).catch(() => [] as ExternalTool[]) : [];
+    const external = job.external && options.externalTools ? await options.externalTools({ ...(input.taskId ? { taskId: input.taskId } : {}), ...(job.databases ? { databases: job.databases } : {}), ...(job.aws ? { aws: { repositories: input.repositories } } : {}) }).catch(() => [] as ExternalTool[]) : [];
     const externalByName = new Map(external.map((tool) => [tool.name, tool]));
     const roots: string[] = [];
     for (const repository of input.repositories) {
@@ -626,6 +629,25 @@ export function createBedrockService(options: BedrockOptions): AiService {
           external: true,
           databases: input.databases.map((each) => each.id),
           codeOptional: true,
+        },
+        progress,
+        signal,
+      );
+      return { ...ran.answer, credits: ran.credits, model: ran.model };
+    },
+
+    async checkCloudFormation(input, progress, signal) {
+      const ran = await codeLoop(
+        {
+          input,
+          prompt: cloudCheckPrompt(input),
+          schema: CLOUD_CHECK_SCHEMA,
+          system:
+            'Ferramentas: view, grep e glob para ler o código; aws_conexao, cfn_conferir_modelo, cfn_pilha e cfn_rascunho_subida para conferir na AWS sem criar nada. Quando terminar, responda só com o JSON pedido.',
+          read: (text) => readCloudCheckAnswer(text),
+          what: 'checked cloudformation',
+          external: true,
+          aws: true,
         },
         progress,
         signal,

@@ -61,6 +61,7 @@ import { awsCostActions } from '../../application/delivery/aws-cost';
 import { prEnvironmentsActions } from '../../application/delivery/pr-environments';
 import { datadogActions } from '../../application/delivery/datadog';
 import { databaseActions, withDatabasePassword } from '../../application/databases/databases';
+import { cloudCheckActions } from '../../application/cloudformation/cloud-check';
 import { SAMPLE_DBEAVER, sampleDatabaseLog, sampleDatabases } from './databases';
 import { databasePasswordName } from '../../domain/databases/model';
 import { servicesHealth } from '../../domain/delivery/datadog';
@@ -255,6 +256,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const board = boardActions({ read: () => snapshot, write: (next) => update(next), context, services, kept: async () => undefined });
   // "Validar com IA" e "Pode iniciar", com a IA, o Git e o Azure de mentira.
   const agents = agentActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  // "Conferir CloudFormation": o mesmo código do app, com a IA e a AWS de mentira.
+  const cloud = cloudCheckActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // "Deixar os agentes fazerem": o mesmo fluxo do app, com a IA de mentira.
   const flows = flowActions({
     read: () => snapshot,
@@ -265,11 +268,14 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
       reproducer: (taskId) => agents.beginReproduction(taskId),
       fixer: (taskId, run) => agents.beginFix(taskId, { draft: true, ...(run.kind === 'bug' ? { why: 'bug' as const } : {}) }),
       tester: (taskId) => agents.beginTestPlan(taskId),
+      cloudformation: (taskId) => cloud.beginCloudCheck(taskId),
     },
     stop: (taskId, agent) =>
       agent === 'prevalidator'
         ? connected.cancelPrevalidation(taskId)
-        : agents.stopAgentWork(taskId, agent === 'reproducer' ? 'reproduction' : agent === 'tester' ? 'testPlan' : 'fix'),
+        : agent === 'cloudformation'
+          ? cloud.stopCloudCheck(taskId)
+          : agents.stopAgentWork(taskId, agent === 'reproducer' ? 'reproduction' : agent === 'tester' ? 'testPlan' : 'fix'),
   });
   const sendToCards = (): void => void board.send();
   const cardWriting = cardWritingActions({ read: () => snapshot, write: (next) => update(next), context, services });
@@ -814,6 +820,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     databaseColumns: databases.databaseColumns,
     analyzeWithDatabase: databases.analyzeWithDatabase,
     stopDataAnalysis: databases.stopDataAnalysis,
+    checkCloudFormation: cloud.checkCloudFormation,
+    stopCloudCheck: cloud.stopCloudCheck,
     validateWithAi: agents.validateWithAi,
     startFix: agents.startFix,
     writeTestPlan: agents.writeTestPlan,

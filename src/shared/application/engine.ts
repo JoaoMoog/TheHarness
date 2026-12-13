@@ -43,6 +43,8 @@ import { proofActions } from './proof/proof';
 import type { ProofActions } from './proof/proof';
 import { watchServices } from './proof/watched-services';
 import { databaseActions, withDatabasePassword } from './databases/databases';
+import { cloudCheckActions } from './cloudformation/cloud-check';
+import type { CloudEvidence } from '../domain/cloudformation/model';
 import { dependencyActions } from './delivery/dependencies';
 import { estimateActions } from './tasks/estimates';
 import { boardActions } from './tasks/board';
@@ -139,6 +141,8 @@ export interface Engine extends MaestroApi {
   recordAlert(draft: AlertDraft): boolean;
   /** Uma consulta que um agente fez a um banco (pelas ferramentas de banco): vai para o registro e para "O que o Maestro fez". */
   recordDatabaseQuery(entry: Omit<DatabaseQueryLog, 'id' | 'at'>): void;
+  /** O que uma ferramenta da AWS do especialista em CloudFormation viu: vai para a conferência em andamento da tarefa. */
+  recordCloudEvidence(taskId: string, entry: CloudEvidence): void;
 }
 
 /** Quanto pode levar uma rodada da IA local com o computador parado, se nada a parar antes; o resto espera a próxima. */
@@ -355,6 +359,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const connected = connectedActions({ read: () => snapshot, write: update, context, services });
   // "Validar com IA" e "Pode iniciar".
   const agents = agentActions({ read: () => snapshot, write: update, context, services });
+  // "Conferir CloudFormation": o especialista em CloudFormation e API Gateway.
+  const cloud = cloudCheckActions({ read: () => snapshot, write: update, context, services });
   // "Deixar os agentes fazerem": o fluxo de agentes de uma tarefa, um depois do outro.
   const flows = flowActions({
     read: () => snapshot,
@@ -365,11 +371,14 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       reproducer: (taskId) => agents.beginReproduction(taskId),
       fixer: (taskId, run) => agents.beginFix(taskId, { draft: true, ...(run.kind === 'bug' ? { why: 'bug' as const } : {}) }),
       tester: (taskId) => agents.beginTestPlan(taskId),
+      cloudformation: (taskId) => cloud.beginCloudCheck(taskId),
     },
     stop: (taskId, agent) =>
       agent === 'prevalidator'
         ? connected.cancelPrevalidation(taskId)
-        : agents.stopAgentWork(taskId, agent === 'reproducer' ? 'reproduction' : agent === 'tester' ? 'testPlan' : 'fix'),
+        : agent === 'cloudformation'
+          ? cloud.stopCloudCheck(taskId)
+          : agents.stopAgentWork(taskId, agent === 'reproducer' ? 'reproduction' : agent === 'tester' ? 'testPlan' : 'fix'),
   });
   // A subida pelos ambientes: os pull requests, as pipelines e o que está agendado.
   // Uma pipeline de tarefa quebrou por código ou teste: o agente corrige sozinho (BUILD_CORRECAO_IA).
@@ -747,6 +756,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     databaseColumns: databases.databaseColumns,
     analyzeWithDatabase: databases.analyzeWithDatabase,
     stopDataAnalysis: databases.stopDataAnalysis,
+    checkCloudFormation: cloud.checkCloudFormation,
+    stopCloudCheck: cloud.stopCloudCheck,
     validateWithAi: agents.validateWithAi,
     startFix: agents.startFix,
     writeTestPlan: agents.writeTestPlan,
@@ -827,6 +838,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       autopilot.dispose();
       connected.dispose();
       agents.dispose();
+      cloud.dispose();
       promotion.dispose();
       release.dispose();
       health.dispose();
@@ -932,6 +944,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     },
 
     recordDatabaseQuery: databases.recordDatabaseQuery,
+    recordCloudEvidence: cloud.recordCloudEvidence,
 
     setProblem(problem, present) {
       const without = snapshot.problems.filter((candidate) => !sameProblem(candidate, problem));

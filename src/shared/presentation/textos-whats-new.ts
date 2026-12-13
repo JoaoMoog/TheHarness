@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.31.0',
+    items: [
+      {
+        title: 'Especialista em CloudFormation',
+        text: 'Um agente novo confere, antes de subir, os modelos do CloudFormation e do API Gateway da tarefa: as armadilhas mais comuns (Deployment sem DependsOn, Lambda sem permissão, integração que não é POST, certificado na região errada), em que conta a conexão da AWS entra e um rascunho da subida que é apagado em seguida. Diz se vai funcionar, o que corrigir e se o endereço da API muda. Não cria nada na AWS. Fica na aba Agentes da tarefa e pode entrar num fluxo.',
+        go: { label: 'Ver em Agentes', to: { screen: 'agents' } },
+      },
+    ],
+  },
+  {
     version: '0.30.0',
     items: [
       {

@@ -28,7 +28,9 @@ import { createCopilotService } from './ai/copilot';
 import { createDatadogService } from './datadog/datadog';
 import { createDatabaseService } from './databases/databases';
 import { databaseTools } from './databases/agent-tools';
-import { credentialsOf } from './aws/cloudwatch';
+import { canSign, credentialsOf } from './aws/cloudwatch';
+import { createCloudFormation } from './aws/cloudformation';
+import { cloudformationTools } from './aws/cloudformation-tools';
 import type { ExternalContext } from './ai/external-tools';
 import type { CopilotService, GithubLogin } from './ai/copilot';
 import { createHttp } from './http';
@@ -273,7 +275,32 @@ export function createServices(secrets: Secrets | null): Services {
    * leitura do Datadog (só com ele conectado) e as dos bancos liberados para os
    * agentes. Cada consulta ao banco fica no registro, com a tarefa.
    */
+  // O CloudFormation do especialista: a mesma entrada na AWS do CloudWatch, na região da conexão.
+  const awsRegion = (): string => variable('AWS_REGION') ?? 'us-east-1';
+  const awsSigningHere = () => ({ region: awsRegion(), ...awsSigning(), ...(fakeAws ? fakeAws.keys : {}) });
+  const cloudformation = createCloudFormation({
+    settings: awsSigningHere,
+    fetch: fetchHere as typeof fetch,
+    credentials: credentialsOf,
+    note: (what, detail) => note(what, detail),
+    ...(fakeAws ? { endpoint: () => fakeAws.url, pollMs: 50 } : {}),
+  });
+
   const externalTools = async (context: ExternalContext = {}) => {
+    // O especialista em CloudFormation só usa as ferramentas da AWS, presas aos repositórios da tarefa.
+    if (context.aws) {
+      const taskId = context.taskId;
+      return cloudformationTools({
+        client: cloudformation,
+        canSign: () => canSign(awsSigningHere(), awsConnected()),
+        region: awsRegion,
+        repositories: context.aws.repositories,
+        record: (entry) => {
+          if (taskId) data().recordCloudEvidence(taskId, entry);
+        },
+        now: () => new Date().toISOString(),
+      });
+    }
     const tools = [];
     try {
       const snapshot = data().getSnapshot();

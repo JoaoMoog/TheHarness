@@ -20,6 +20,8 @@ import { TaskPendingList } from '@/components/pending';
 import { PrevalidationPanel } from '@/components/prevalidation';
 import { TaskAgentsPanel } from '@/components/task-agents';
 import { DataAnalysisPanel } from '@/components/data-analysis';
+import { CloudCheckPanel } from '@/components/cloud-check';
+import { mentionsCloud } from '@shared/domain/cloudformation/model';
 import { TaskFlowPanel } from '@/components/agent-flow';
 import { PrReviewPanel } from '@/components/pr-review';
 import { TaskCostPanel } from '@/components/task-cost';
@@ -730,6 +732,7 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
     wasBusy.current = busy;
   }, [busy, setTab]);
   const hasAgents = features.prevalidate;
+  const cloudFirst = Boolean(task.cloudCheck) || mentionsCloud(task);
   const doneMissing = useDoneMissing(task);
   const pipelinesRoute = routeApplies(task, features);
   return (
@@ -788,8 +791,11 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
         {features.prevalidate ? <PrevalidationPanel task={task} /> : null}
         {features.prevalidate ? <TaskFlowPanel task={task} /> : null}
         {features.prevalidate ? <TaskAgentsPanel task={task} /> : null}
+        {/* "Conferir CloudFormation": mais em cima quando o card fala de AWS (API Gateway, pilha, Lambda). */}
+        {features.prevalidate && cloudFirst ? <CloudCheckPanel task={task} /> : null}
         {/* "Analisar com o banco": o analista de dados consulta os bancos liberados, só lendo. */}
         {features.prevalidate ? <DataAnalysisPanel task={task} /> : null}
+        {features.prevalidate && !cloudFirst ? <CloudCheckPanel task={task} /> : null}
         {hasAgents ? null : <p className="rounded-lg border border-dashed border-border-strong px-5 py-4 text-sm text-muted-foreground">{o.noAgents}</p>}
       </ScreenTabPanel>
       <ScreenTabPanel value="quality">

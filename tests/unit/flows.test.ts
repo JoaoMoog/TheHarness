@@ -49,6 +49,7 @@ function app(change: (snapshot: Snapshot) => Snapshot = (snapshot) => snapshot, 
       reproducer: (taskId) => (begun.push('reproducer'), agents.beginReproduction(taskId)),
       fixer: (taskId, run) => (begun.push('fixer'), agents.beginFix(taskId, { draft: true, ...(run.kind === 'bug' ? { why: 'bug' as const } : {}) })),
       tester: (taskId) => (begun.push('tester'), agents.beginTestPlan(taskId)),
+      cloudformation: () => (begun.push('cloudformation'), { done: Promise.resolve() }),
       ...override,
     },
     stop: async (taskId, agent) => {

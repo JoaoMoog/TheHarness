@@ -1,7 +1,7 @@
 {
   "name": "maestro",
   "productName": "Maestro",
-  "version": "0.30.0",
+  "version": "0.31.0",
   "private": true,
   "description": "Mesa de controle para organizar tarefas, subidas e pipelines.",
   "author": "Maestro",
@@ -78,7 +78,8 @@
     "electron-updater": "6.8.11",
     "mysql2": "3.26.6",
     "node-llama-cpp": "3.22.4",
-    "pg": "8.23.1"
+    "pg": "8.23.1",
+    "yaml": "2.9.1"
   },
   "config": {
     "nodeLlamaCppPostinstall": "skip"

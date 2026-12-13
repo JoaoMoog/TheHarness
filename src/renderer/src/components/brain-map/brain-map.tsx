@@ -30,6 +30,7 @@ export const WORKER_ICON: Record<BrainWorker, LucideIcon> = {
   fixer: AGENT_ICON.fixer,
   'code-reviewer': AGENT_ICON['code-reviewer'],
   tester: AGENT_ICON.tester,
+  cloudformation: AGENT_ICON.cloudformation,
   reader: BookOpenText,
   collector: Sparkles,
   judge: Scale,

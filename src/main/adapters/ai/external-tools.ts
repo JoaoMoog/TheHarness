@@ -14,7 +14,7 @@ export interface ExternalTool {
   description: string;
   input_schema: Record<string, unknown>;
   /** De onde vem, para o progresso ("Consultando o Datadog…", "Consultando o banco…"). */
-  source: 'datadog' | 'database';
+  source: 'datadog' | 'database' | 'aws';
   run(args: unknown, signal?: AbortSignal): Promise<{ text: string; isError: boolean }>;
 }
 
@@ -29,19 +29,23 @@ export function clipResult(text: string): string {
 export interface ExternalContext {
   taskId?: string;
   databases?: readonly string[];
+  /** O especialista em CloudFormation: só as ferramentas da AWS, presas aos repositórios da tarefa. */
+  aws?: { repositories: ReadonlyArray<{ name: string; path: string }> };
 }
 
 export type ExternalToolsFactory = (context: ExternalContext) => Promise<ExternalTool[]>;
 
 /** O que dizer enquanto uma ferramenta de fora roda. */
-export const externalProgress = (tool: ExternalTool): string => (tool.source === 'database' ? t.databases.agent.progressAny : 'Consultando o Datadog…');
+export const externalProgress = (tool: ExternalTool): string =>
+  tool.source === 'database' ? t.databases.agent.progressAny : tool.source === 'aws' ? (t.cloudCheck.progress[tool.name] ?? t.cloudCheck.progress.any) : 'Consultando o Datadog…';
 
 /** O pedaço do prompt que conta à IA o que ela pode consultar lá fora, só quando as ferramentas estão lá. */
 export function externalToolsNote(tools: readonly ExternalTool[]): string {
   if (tools.length === 0) return '';
   const datadog = tools.some((tool) => tool.source === 'datadog');
   const database = tools.some((tool) => tool.source === 'database');
-  return [...(datadog ? datadogNote() : []), ...(database ? ['', t.databases.tools.note] : [])].join('\n');
+  const aws = tools.some((tool) => tool.source === 'aws');
+  return [...(datadog ? datadogNote() : []), ...(database ? ['', t.databases.tools.note] : []), ...(aws ? ['', t.cloudCheck.toolsNote] : [])].join('\n');
 }
 
 /** O que muda no "system" quando há ferramentas de fora. */
@@ -49,6 +53,7 @@ export function externalSystemNote(tools: readonly ExternalTool[]): string {
   const parts: string[] = [];
   if (tools.some((tool) => tool.source === 'datadog')) parts.push('Também pode consultar o Datadog de produção, só lendo, com as ferramentas dele.');
   if (tools.some((tool) => tool.source === 'database')) parts.push('Também pode consultar bancos de dados, só lendo, com as ferramentas banco_*.');
+  if (tools.some((tool) => tool.source === 'aws')) parts.push('Também pode conferir a conexão da AWS e os modelos do CloudFormation com as ferramentas aws_conexao e cfn_*; nenhuma cria recurso.');
   return parts.join(' ');
 }
 

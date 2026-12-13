@@ -111,6 +111,17 @@ export function activityOf(snapshot: Pick<Snapshot, 'tasks' | 'agentActivity'> &
     if (plan?.finishedAt && plan.status === 'done' && plan.cases) {
       out.push({ id: `${plan.runId}-act`, agentId: 'tester', at: plan.finishedAt, taskId: task.id, summary: t.agents.did.tester(task.title, plan.cases.length), outcome: 'ok' });
     }
+    const cloud = task.cloudCheck;
+    if (cloud?.finishedAt && cloud.status === 'done' && cloud.answer) {
+      out.push({
+        id: `${cloud.runId}-act`,
+        agentId: 'cloudformation',
+        at: cloud.finishedAt,
+        taskId: task.id,
+        summary: t.agents.did.cloudformation(task.title, t.cloudCheck.verdict[cloud.answer.verdict]),
+        outcome: cloud.answer.verdict === 'will-work' ? 'ok' : 'attention',
+      });
+    }
     // O revisor de código: a revisão da IA do pull request de cada subida.
     for (const promotion of Object.values(task.promotions)) {
       const review = promotion.aiReview;

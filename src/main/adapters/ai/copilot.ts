@@ -5,9 +5,10 @@ import { ConnectError, PrevalidationError, isAbort } from '@shared/application/p
 import type { AiService, AiSignIn, AssistInput, PrevalidationInput, StepReporter } from '@shared/application/ports';
 import { readFixAnswer, readReproduceAnswer } from '@shared/domain/ai/agents';
 import { readPrevalidationAnswer } from '@shared/domain/ai/prevalidation';
-import { ACCEPTANCE_SCHEMA, acceptancePrompt, DATA_ANALYSIS_SCHEMA, dataAnalysisPrompt, fixSchemaFor, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, STUDY_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, studyPrompt, testPlanPrompt } from './agent-prompts';
+import { ACCEPTANCE_SCHEMA, acceptancePrompt, cloudCheckPrompt, DATA_ANALYSIS_SCHEMA, dataAnalysisPrompt, fixSchemaFor, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, STUDY_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, studyPrompt, testPlanPrompt } from './agent-prompts';
 import { readStudyAnswer } from '@shared/domain/brain/study';
 import { readTestPlanAnswer } from '@shared/domain/ai/test-plan';
+import { CLOUD_CHECK_SCHEMA, readCloudCheckAnswer } from '@shared/domain/cloudformation/model';
 import { readDataAnalysisAnswer } from '@shared/domain/databases/analysis';
 import { readAcceptanceAnswer } from '@shared/domain/quality/acceptance';
 import { readReviewAnswer } from '@shared/domain/review/pr-review';
@@ -636,12 +637,14 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
       databases?: readonly string[];
       /** Pode trabalhar sem código (uma análise sem sistema): sem repositórios, ele recebe uma pasta vazia. */
       codeOptional?: boolean;
+      /** O especialista em CloudFormation: as ferramentas da AWS no lugar do Datadog e dos bancos. */
+      aws?: boolean;
     },
     progress: (text: string) => void,
     signal: AbortSignal,
   ): Promise<{ answer: T; credits: number; model: string }> {
     const { input } = job;
-    const external = job.external && options.externalTools ? await options.externalTools({ ...(input.taskId ? { taskId: input.taskId } : {}), ...(job.databases ? { databases: job.databases } : {}) }).catch(() => [] as ExternalTool[]) : [];
+    const external = job.external && options.externalTools ? await options.externalTools({ ...(input.taskId ? { taskId: input.taskId } : {}), ...(job.databases ? { databases: job.databases } : {}), ...(job.aws ? { aws: { repositories: input.repositories } } : {}) }).catch(() => [] as ExternalTool[]) : [];
     const names = input.repositories.map((repository) => repository.name);
     if (signal.aborted) throw stopped();
     // As pastas como de fato estão no disco; uma que sumiu quer dizer que não há código para ler.
@@ -972,6 +975,15 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
           databases: input.databases.map((each) => each.id),
           codeOptional: true,
         },
+        progress,
+        signal,
+      );
+      return { ...ran.answer, credits: ran.credits, model: ran.model };
+    },
+
+    async checkCloudFormation(input, progress, signal) {
+      const ran = await codeSession(
+        { input, prompt: cloudCheckPrompt(input), schema: CLOUD_CHECK_SCHEMA, read: (text) => readCloudCheckAnswer(text), what: 'checked cloudformation', external: true, aws: true },
         progress,
         signal,
       );

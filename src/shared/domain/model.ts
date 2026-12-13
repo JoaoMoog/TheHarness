@@ -19,6 +19,7 @@ export * from './connections/model';
 export * from './calendar/model';
 export * from './databases/model';
 export type { DataAnalysis, AnalysisQuery, AnalysisConfidence, DataAnalysisAnswer } from './databases/analysis';
+export type { CloudCheck, CloudAsk, CloudEvidence, CloudCheckAnswer, CloudVerdict, CfnFinding, CfnChange, CfnValidation } from './cloudformation/model';
 export * from './quality/model';
 import type { AutoModes } from './ai/autopilot';
 import type { AlertGroup } from './control/alerts';

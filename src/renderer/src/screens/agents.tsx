@@ -1,4 +1,4 @@
-import { ClipboardCheck, Database, FileSearch, FlaskConical, History, ListChecks, PenLine, Pencil, ScanSearch, ShieldCheck, SlidersHorizontal, Workflow, Wrench } from 'lucide-react';
+import { ClipboardCheck, CloudCog, Database, FileSearch, FlaskConical, History, ListChecks, PenLine, Pencil, ScanSearch, ShieldCheck, SlidersHorizontal, Workflow, Wrench } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { AgentId } from '@shared/domain/model';
@@ -30,6 +30,7 @@ const AGENTS: ReadonlyArray<{ id: AgentId; icon: LucideIcon; feature: FeatureId 
   { id: 'fixer', icon: Wrench, feature: 'fix' },
   { id: 'tester', icon: ClipboardCheck, feature: 'prevalidate' },
   { id: 'analyst', icon: Database, feature: 'prevalidate' },
+  { id: 'cloudformation', icon: CloudCog, feature: 'prevalidate' },
   { id: 'code-reviewer', icon: ScanSearch, feature: 'review' },
   { id: 'release-reviewer', icon: ShieldCheck, feature: 'release' },
   { id: 'pipeline-explainer', icon: Workflow, feature: 'pipelines' },

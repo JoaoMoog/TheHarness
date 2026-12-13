@@ -45,6 +45,7 @@ export type HelpTopicId =
   | 'connections'
   | 'databases'
   | 'dataAnalysis'
+  | 'cloudCheck'
   | 'usage'
   // A arrumação (0.29.0): as funções, a caixa "Precisa de mim" e o custo num lugar só.
   | 'functions'
@@ -128,6 +129,7 @@ export const TOPIC_TERMS: Readonly<Record<HelpTopicId, readonly GlossaryTermId[]
   connections: [],
   databases: ['agente'],
   dataAnalysis: ['agente', 'pedido'],
+  cloudCheck: ['agente', 'subida'],
   usage: [],
   functions: [],
   needsMe: ['pedido', 'agente', 'automatico'],
