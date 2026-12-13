@@ -1,4 +1,4 @@
-import { Check, ClipboardCheck, CloudCog, Database, FileSearch, FlaskConical, Hand, ListChecks, PenLine, Play, ScanSearch, ShieldCheck, Square, Workflow, Wrench, X } from 'lucide-react';
+import { BookSearch, Check, ClipboardCheck, CloudCog, Database, FileSearch, FlaskConical, Hand, ListChecks, PenLine, Play, ScanSearch, ShieldCheck, Square, Workflow, Wrench, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
@@ -31,6 +31,7 @@ export const AGENT_ICON: Record<AgentId, LucideIcon> = {
   'release-reviewer': ShieldCheck,
   'pipeline-explainer': Workflow,
   writer: PenLine,
+  helper: BookSearch,
 };
 
 export const STEP_TONE: Record<FlowStepStatus, Tone> = {

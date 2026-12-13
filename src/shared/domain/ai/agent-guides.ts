@@ -12,7 +12,7 @@ import type { AgentGuide, AgentGuides, AgentId } from './model';
  */
 
 /** Os agentes que têm um pedido à IA, e por isso um texto para editar. */
-export const GUIDED_AGENTS: readonly AgentId[] = ['organizer', 'prevalidator', 'reproducer', 'fixer', 'code-reviewer', 'tester', 'analyst', 'cloudformation', 'release-reviewer', 'pipeline-explainer', 'writer'];
+export const GUIDED_AGENTS: readonly AgentId[] = ['organizer', 'prevalidator', 'reproducer', 'fixer', 'code-reviewer', 'tester', 'analyst', 'cloudformation', 'release-reviewer', 'pipeline-explainer', 'writer', 'helper'];
 
 /** O tamanho máximo de cada texto: o bastante para uma página de regras. */
 export const GUIDE_MAX = 4000;
@@ -82,6 +82,10 @@ export const DEFAULT_AGENT_GUIDES: Readonly<Record<AgentId, AgentGuide>> = {
   writer: {
     does: 'Escreva como a pessoa escreveria para um colega: educado, direto e curto.',
     avoid: 'Não prometa prazo nem fale em nome de outra pessoa.',
+  },
+  helper: {
+    does: ['Procure só o que o agente pediu e devolva um resumo curto.', 'Diga sempre o repositório, o arquivo e a linha de cada coisa que achou.'].join('\n'),
+    avoid: ['Não copie arquivos inteiros no resumo: cite o trecho que importa.', 'Não opine sobre a correção: só diga o que o código mostra.'].join('\n'),
   },
 };
 

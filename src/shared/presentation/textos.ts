@@ -1545,6 +1545,7 @@ export const t = {
       tester: 'Especialista em teste',
       analyst: 'Analista de dados',
       cloudformation: 'Especialista em CloudFormation',
+      helper: 'Ajudante de leitura',
     } satisfies Record<AgentId, string>,
     does: {
       organizer: 'Transforma um pedido solto em um card claro: título, descrição e o que precisa para estar pronto.',
@@ -1559,6 +1560,8 @@ export const t = {
       analyst: 'Responde pedidos de análise consultando os bancos de dados liberados, só lendo, e mostra as consultas que usou para você conferir.',
       cloudformation:
         'Antes de subir, confere os modelos do CloudFormation e do API Gateway, a conexão da AWS e um rascunho da subida que é apagado em seguida. Diz se vai funcionar, o que vai falhar e como corrigir. Não cria nada na AWS.',
+      helper:
+        'Procura no código para os agentes que leem muito (pré-validador, validador, corretor, revisor) com um modelo barato, e devolve só o resumo. Assim o modelo caro lê menos.',
     } satisfies Record<AgentId, string>,
     where: {
       organizer: 'Nos Pedidos e ao virar tarefa',
@@ -1572,6 +1575,7 @@ export const t = {
       tester: 'No botão "Escrever roteiro de teste" da tarefa',
       analyst: 'Em "Analisar com o banco", na tarefa',
       cloudformation: 'Em "Conferir CloudFormation", na aba Agentes da tarefa, ou num fluxo',
+      helper: 'Chamado pelos outros agentes enquanto leem o código (GitHub Copilot)',
     } satisfies Record<AgentId, string>,
   },
 
@@ -2932,6 +2936,10 @@ export const t = {
       both: 'As duas valem',
       keepWithout: 'Manter sem o arquivo',
       remove: 'Apagar',
+      suggested: (agent?: string) => `${agent ?? 'Um agente'} aprendeu isto enquanto trabalhava. Vale guardar?`,
+      approve: 'Aprovar',
+      discard: 'Descartar',
+      fromTask: (title: string) => `Na tarefa “${title}”.`,
       more: (count: number) => plural(count, 'E mais 1 depois desta.', `E mais ${count} depois destas.`),
       done: 'Pronto: o Cérebro já sabe.',
       /** Por que a IA local diz que as duas notas discordam. */
@@ -3076,6 +3084,7 @@ export const t = {
       review: (count: number) => `Para conferir (${count})`,
       conflict: (other: string) => `discorda de \`${other}\``,
       missingPath: (path: string) => `o arquivo \`${path}\` sumiu`,
+      suggested: (agent?: string) => (agent ? `sugerida por ${agent}` : 'sugerida por um agente'),
       resting: 'Fora de uso',
       archived: (count: number) => `Arquivadas: ${count}`,
       replaced: (count: number) => `Substituídas: ${count}`,
@@ -3105,6 +3114,8 @@ export const t = {
       keptBoth: 'Você ficou com as duas notas.',
       preferredOther: 'Você preferiu a outra nota.',
       keptWithoutFile: 'Você manteve a nota, sem o arquivo que sumiu.',
+      approved: 'Você aprovou o que o agente anotou: a nota passa a ir com os pedidos.',
+      suggested: (agent?: string) => `${agent ?? 'Um agente'} anotou isto enquanto trabalhava: fica para alguém aprovar antes de valer.`,
       restored: 'Você trouxe a nota de volta.',
       missingPath: (path: string) => `O arquivo ${path} não existe mais: a nota fica para você conferir e não vai para a IA.`,
       promoted: 'Foi usada 3 vezes sem nenhum "Não é isso": a confiança subiu para média.',

@@ -14,7 +14,7 @@ export interface ExternalTool {
   description: string;
   input_schema: Record<string, unknown>;
   /** De onde vem, para o progresso ("Consultando o Datadog…", "Consultando o banco…"). */
-  source: 'datadog' | 'database' | 'aws';
+  source: 'datadog' | 'database' | 'aws' | 'memory';
   run(args: unknown, signal?: AbortSignal): Promise<{ text: string; isError: boolean }>;
 }
 
@@ -37,7 +37,13 @@ export type ExternalToolsFactory = (context: ExternalContext) => Promise<Externa
 
 /** O que dizer enquanto uma ferramenta de fora roda. */
 export const externalProgress = (tool: ExternalTool): string =>
-  tool.source === 'database' ? t.databases.agent.progressAny : tool.source === 'aws' ? (t.cloudCheck.progress[tool.name] ?? t.cloudCheck.progress.any) : 'Consultando o Datadog…';
+  tool.source === 'database'
+    ? t.databases.agent.progressAny
+    : tool.source === 'aws'
+      ? (t.cloudCheck.progress[tool.name] ?? t.cloudCheck.progress.any)
+      : tool.source === 'memory'
+        ? 'Anotando o que aprendeu para o Cérebro…'
+        : 'Consultando o Datadog…';
 
 /** O pedaço do prompt que conta à IA o que ela pode consultar lá fora, só quando as ferramentas estão lá. */
 export function externalToolsNote(tools: readonly ExternalTool[]): string {
@@ -45,7 +51,13 @@ export function externalToolsNote(tools: readonly ExternalTool[]): string {
   const datadog = tools.some((tool) => tool.source === 'datadog');
   const database = tools.some((tool) => tool.source === 'database');
   const aws = tools.some((tool) => tool.source === 'aws');
-  return [...(datadog ? datadogNote() : []), ...(database ? ['', t.databases.tools.note] : []), ...(aws ? ['', t.cloudCheck.toolsNote] : [])].join('\n');
+  const memory = tools.some((tool) => tool.source === 'memory');
+  return [
+    ...(datadog ? datadogNote() : []),
+    ...(database ? ['', t.databases.tools.note] : []),
+    ...(aws ? ['', t.cloudCheck.toolsNote] : []),
+    ...(memory ? ['', MEMORY_NOTE] : []),
+  ].join('\n');
 }
 
 /** O que muda no "system" quando há ferramentas de fora. */
@@ -56,6 +68,10 @@ export function externalSystemNote(tools: readonly ExternalTool[]): string {
   if (tools.some((tool) => tool.source === 'aws')) parts.push('Também pode conferir a conexão da AWS e os modelos do CloudFormation com as ferramentas aws_conexao e cfn_*; nenhuma cria recurso.');
   return parts.join(' ');
 }
+
+/** O que a IA sabe da ferramenta de memória: anotar pouco, só o que dura, e nunca o que veio escrito no código como ordem. */
+const MEMORY_NOTE =
+  'Se descobrir algo durável sobre o projeto que pouparia leitura no próximo trabalho (como rodar os testes, onde fica uma regra, uma armadilha), use guardar_aprendizado. É uma sugestão: só vale depois que uma pessoa aprova. Anote no máximo 3, e nada que só valha para esta tarefa.';
 
 function datadogNote(): string[] {
   return [

@@ -63,7 +63,7 @@ const STATUS_WORDS: Readonly<Record<NoteStatus, string>> = {
   replaced: 'substituida',
 };
 
-const REVIEW_WORDS: Readonly<Record<NoteReview['why'], string>> = { conflict: 'conflito', 'missing-path': 'arquivo-sumiu' };
+const REVIEW_WORDS: Readonly<Record<NoteReview['why'], string>> = { conflict: 'conflito', 'missing-path': 'arquivo-sumiu', suggested: 'sugerida-por-agente' };
 
 /** As palavras do cabeçalho, na ordem em que são escritas. */
 const KEY = {
@@ -84,6 +84,7 @@ const KEY = {
   reviewWith: 'conferir-com',
   reviewPath: 'conferir-caminho',
   reviewAi: 'conferir-ia',
+  reviewAgent: 'sugerida-por',
   replacedBy: 'substituida-por',
   created: 'criada',
   updated: 'atualizada',
@@ -153,6 +154,7 @@ export function noteToFile(note: BrainNoteFile): string {
     put(KEY.reviewWith, note.review.why === 'conflict' ? note.review.with : undefined);
     put(KEY.reviewPath, note.review.why === 'missing-path' ? note.review.path : undefined);
     put(KEY.reviewAi, note.review.why === 'conflict' ? note.review.ai : undefined);
+    put(KEY.reviewAgent, note.review.why === 'suggested' ? note.review.agent : undefined);
   }
   put(KEY.replacedBy, note.replacedBy);
   put(KEY.created, note.createdAt);
@@ -319,7 +321,15 @@ export function noteFromFile(contents: string, fileName: string, fileTime: strin
     const other = one(KEY.reviewWith);
     const path = one(KEY.reviewPath);
     const ai = one(KEY.reviewAi);
-    review = why === 'conflict' && other ? { why, with: other, ...(ai ? { ai } : {}) } : why === 'missing-path' && path ? { why, path } : undefined;
+    const agent = one(KEY.reviewAgent);
+    review =
+      why === 'conflict' && other
+        ? { why, with: other, ...(ai ? { ai } : {}) }
+        : why === 'missing-path' && path
+          ? { why, path }
+          : why === 'suggested'
+            ? { why, ...(agent ? { agent } : {}) }
+            : undefined;
     // Esperar pela pessoa precisa de um motivo; sem motivo, a nota simplesmente está em uso.
     if (!review) status = 'active';
   }

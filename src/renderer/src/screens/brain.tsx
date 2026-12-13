@@ -199,9 +199,12 @@ function ReviewPanel(): ReactNode {
         {shown.map((note) => {
           const review = note.review!;
           const other = review.why === 'conflict' ? snapshot.brain.find((candidate) => candidate.id === review.with) : undefined;
+          const fromTask = note.source.taskId ? snapshot.tasks.find((task) => task.id === note.source.taskId) : undefined;
           return (
             <li key={note.id} className="flex flex-col gap-2 px-5 py-4">
-              <p className="text-sm font-medium">{review.why === 'conflict' ? t.brain.review.conflict : t.brain.review.missing(review.path)}</p>
+              <p className="text-sm font-medium">
+                {review.why === 'conflict' ? t.brain.review.conflict : review.why === 'missing-path' ? t.brain.review.missing(review.path) : t.brain.review.suggested(review.agent)}
+              </p>
               <p>
                 {note.text} <span className="text-caption text-muted-foreground">({noteLabel(note)})</span>
               </p>
@@ -211,6 +214,7 @@ function ReviewPanel(): ReactNode {
                 </p>
               ) : null}
               {review.why === 'conflict' && review.ai ? <p className="text-sm text-muted-foreground">{t.brain.review.ai(review.ai)}</p> : null}
+              {review.why === 'suggested' && fromTask ? <p className="text-sm text-muted-foreground">{t.brain.review.fromTask(fromTask.title)}</p> : null}
               <div className="flex flex-wrap gap-2">
                 {review.why === 'conflict' ? (
                   <>
@@ -222,6 +226,15 @@ function ReviewPanel(): ReactNode {
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => void settle(note, 'both')}>
                       {t.brain.review.both}
+                    </Button>
+                  </>
+                ) : review.why === 'suggested' ? (
+                  <>
+                    <Button size="sm" variant="primary" onClick={() => void settle(note, 'keep')}>
+                      {t.brain.review.approve}
+                    </Button>
+                    <Button size="sm" onClick={() => void settle(note, 'drop')}>
+                      {t.brain.review.discard}
                     </Button>
                   </>
                 ) : (

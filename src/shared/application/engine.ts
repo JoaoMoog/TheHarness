@@ -1,5 +1,5 @@
 import type { MaestroApi, Snapshot } from '../contracts/api';
-import type { AppProblem, BrainNote, ConnectionId } from '../domain/model';
+import type { AppProblem, BrainNote, ConnectionId, NoteKind } from '../domain/model';
 import { fileOf } from '../domain/brain/brain-file';
 import { brainPages } from '../domain/brain/brain-pages';
 import { withAudit } from '../domain/delivery/audit';
@@ -9,7 +9,7 @@ import type { DatabaseQueryLog } from '../domain/databases/model';
 import { inboxActions } from './control/inbox';
 import { featuresOf } from '../domain/connections/features';
 import { VARIABLES } from '../domain/connections/variables';
-import { brainFromOutside, checked, logSince, markMissing, tendNotes, withCounts, withUnreadable } from '../domain/brain/brain-state';
+import { brainFromOutside, checked, logSince, markMissing, suggestNote, tendNotes, withCounts, withUnreadable } from '../domain/brain/brain-state';
 import { interruptAll, setSecretPresence } from '../domain/connections/connected-state';
 import { focusTask, recoverFocus } from '../domain/tasks/focus-state';
 import { withWorkLog } from '../domain/tasks/work-log';
@@ -143,6 +143,23 @@ export interface Engine extends MaestroApi {
   recordDatabaseQuery(entry: Omit<DatabaseQueryLog, 'id' | 'at'>): void;
   /** O que uma ferramenta da AWS do especialista em CloudFormation viu: vai para a conferência em andamento da tarefa. */
   recordCloudEvidence(taskId: string, entry: CloudEvidence): void;
+  /**
+   * Um agente anotou o que aprendeu enquanto trabalhava: vira uma nota do
+   * Cérebro que espera alguém aprovar (desligado em Ajustes, nada é guardado).
+   */
+  suggestBrainNote(input: AgentLesson): { kept: boolean; why?: string };
+}
+
+/** O que um agente aprendeu trabalhando numa tarefa, nas palavras dele. */
+export interface AgentLesson {
+  taskId?: string;
+  /** O nome do agente, para dizer quem anotou. */
+  agent?: string;
+  text: string;
+  kind?: NoteKind;
+  /** O repositório (pelo nome) e o arquivo de que trata. */
+  repository?: string;
+  path?: string;
 }
 
 /** Quanto pode levar uma rodada da IA local com o computador parado, se nada a parar antes; o resto espera a próxima. */
@@ -945,6 +962,28 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
 
     recordDatabaseQuery: databases.recordDatabaseQuery,
     recordCloudEvidence: cloud.recordCloudEvidence,
+
+    suggestBrainNote(lesson) {
+      if (snapshot.settings.agentMemory === false) return { kept: false, why: 'off' };
+      const task = lesson.taskId ? snapshot.tasks.find((each) => each.id === lesson.taskId) : undefined;
+      const repository = lesson.repository ? snapshot.repositories.find((each) => each.name.toLowerCase() === lesson.repository!.trim().toLowerCase()) : undefined;
+      const path = repository && lesson.path ? lesson.path.replace(/\\/g, '/').replace(/^\/+/, '').trim() : '';
+      const changed = suggestNote(
+        snapshot,
+        {
+          kind: lesson.kind ?? 'how-to',
+          text: lesson.text,
+          systemId: task?.systemId ?? (repository ? snapshot.systems.find((system) => system.repositoryIds.includes(repository.id))?.id : undefined),
+          repositoryIds: repository ? [repository.id] : [],
+          paths: path && !path.includes('..') ? [path] : [],
+          source: { kind: 'code', ...(task ? { taskId: task.id } : {}) },
+        },
+        lesson.agent,
+        context(),
+      );
+      update(changed.snapshot);
+      return changed.result;
+    },
 
     setProblem(problem, present) {
       const without = snapshot.problems.filter((candidate) => !sameProblem(candidate, problem));

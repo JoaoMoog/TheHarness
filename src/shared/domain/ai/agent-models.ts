@@ -31,6 +31,7 @@ export const AGENT_WEIGHT: Readonly<Record<AgentId, WorkWeight>> = {
   'release-reviewer': 'medium',
   'code-reviewer': 'heavy',
   fixer: 'heavy',
+  helper: 'light',
 };
 
 /** O raciocínio que cada peso pede. */

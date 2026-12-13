@@ -44,7 +44,14 @@ function readme(snapshot: Pick<Snapshot, 'brain' | 'systems'>): string {
   if (review.length > 0) {
     lines.push(`## ${words.review(review.length)}`, '');
     for (const note of review.sort(byKind)) {
-      const why = note.review?.why === 'conflict' ? words.conflict(note.review.with) : note.review?.why === 'missing-path' ? words.missingPath(note.review.path) : '';
+      const why =
+        note.review?.why === 'conflict'
+          ? words.conflict(note.review.with)
+          : note.review?.why === 'missing-path'
+            ? words.missingPath(note.review.path)
+            : note.review?.why === 'suggested'
+              ? words.suggested(note.review.agent)
+              : '';
       lines.push(`- ${line(note)}${why ? ` (${why})` : ''}`);
     }
     lines.push('');

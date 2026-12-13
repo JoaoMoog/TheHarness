@@ -25,6 +25,7 @@ import { createCloudWatchService } from './aws/cloudwatch';
 import { createDependencyService } from './deps/dependencies';
 import { createAwsConsoleLogin } from './aws/console-login';
 import { createCopilotService } from './ai/copilot';
+import { createAgentSupport } from './ai/agent-support';
 import { createDatadogService } from './datadog/datadog';
 import { createDatabaseService } from './databases/databases';
 import { databaseTools } from './databases/agent-tools';
@@ -359,6 +360,13 @@ export function createServices(secrets: Secrets | null): Services {
     },
     note,
     externalTools,
+    // As skills do projeto, o ajudante de leitura e a memória dos agentes: tudo feito pelo app.
+    agentSupport: createAgentSupport({
+      snapshot: () => data().getSnapshot(),
+      suggest: (lesson) => data().suggestBrainNote(lesson),
+      brainSkillsDir: join(dataDir(), 'cerebro', 'skills'),
+      stagingDir: join(dataDir(), 'copilot', 'skills'),
+    }),
   });
 
   /** Se a AWS está conectada no app (pelo Bedrock). */

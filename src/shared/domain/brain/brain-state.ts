@@ -456,6 +456,30 @@ export function ideaFromEdit(snapshot: Snapshot, before: Task, after: Task): Can
   };
 }
 
+/* ------------------------------------------------- o que um agente anotou */
+
+/** Quantas sugestões dos agentes podem esperar ao mesmo tempo: mais que isso, ninguém confere. */
+export const MAX_WAITING_SUGGESTIONS = 20;
+
+/**
+ * Um agente anotou, enquanto trabalhava, algo que vale lembrar ("neste
+ * repositório os testes rodam com npm run test:unit"). Passa pelas mesmas
+ * barreiras do juiz (segredo, dado pessoal, ordem para a IA, o que é vago ou
+ * de hoje); o que o Cérebro já sabe só confirma a nota. O resto vira uma nota
+ * que espera alguém aprovar, e não vai com nenhum pedido até lá.
+ */
+export function suggestNote(snapshot: Snapshot, candidate: Candidate, agent: string | undefined, context: ChangeContext): Changed<{ kept: boolean; why?: DiscardReason | 'known' | 'full' }> {
+  const judgement = judge(candidate, snapshot.brain.filter((note) => note.status === 'active' || (note.status === 'review' && note.review?.why === 'suggested')));
+  if (judgement.action === 'discard') return { snapshot: discarded(snapshot, candidate, judgement.why, context), result: { kept: false, why: judgement.why } };
+  if (judgement.action === 'reinforce') return { snapshot, result: { kept: false, why: 'known' } };
+  const waiting = snapshot.brain.filter((note) => note.status === 'review' && note.review?.why === 'suggested').length;
+  if (waiting >= MAX_WAITING_SUGGESTIONS) return { snapshot, result: { kept: false, why: 'full' } };
+  const kind = 'kind' in judgement ? judgement.kind : candidate.kind;
+  const note = noteFrom(candidate, kind, 'medium', context, { status: 'review', review: compact<NoteReview>({ why: 'suggested', agent }) });
+  const event = brainEvent(context, 'review', 'collector', t.brain.log.suggested(agent), { noteId: note.id, after: fileOf(note) });
+  return { snapshot: logged(putNote(snapshot, note), [event], context.now), result: { kept: true } };
+}
+
 /* -------------------------------------------------- o que espera pela pessoa */
 
 /**
@@ -467,6 +491,13 @@ export function resolveReview(snapshot: Snapshot, noteId: string, choice: Review
   if (!note || note.status !== 'review' || !note.review) return snapshot;
   const settled = (extra: Partial<BrainNote> = {}): BrainNote =>
     compact<BrainNote>({ ...note, status: 'active', review: undefined, trust: 'high', checkedAt: context.now, updatedAt: context.now, ...extra });
+
+  if (note.review.why === 'suggested') {
+    if (choice === 'drop') return forgetNote(snapshot, noteId, context, t.brain.log.dropped);
+    const kept = settled();
+    const event = brainEvent(context, 'resolved', 'person', t.brain.log.approved, { noteId, before: fileOf(note), after: fileOf(kept) });
+    return logged(putNote(snapshot, kept), [event], context.now);
+  }
 
   if (note.review.why === 'missing-path') {
     const gone = note.review.path;

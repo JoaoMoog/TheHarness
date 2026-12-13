@@ -70,7 +70,11 @@ export type NoteStatus = 'active' | 'review' | 'archived' | 'replaced';
  * local olhou as duas, o motivo dela, nas próprias palavras), ou um arquivo que
  * ela cita sumiu.
  */
-export type NoteReview = { why: 'conflict'; with: string; ai?: string } | { why: 'missing-path'; path: string };
+export type NoteReview =
+  | { why: 'conflict'; with: string; ai?: string }
+  | { why: 'missing-path'; path: string }
+  /** Um agente anotou isso enquanto trabalhava (`agent`, o nome dele): só vale depois que alguém aprova. */
+  | { why: 'suggested'; agent?: string };
 
 /**
  * Algo que o segundo cérebro sabe: ensinado pela pessoa, corrigido por ela,

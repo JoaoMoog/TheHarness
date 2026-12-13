@@ -150,6 +150,12 @@ export interface Settings {
   tokenExpiry?: Record<string, string>;
   /** Na bateria, as conferidas ficam mais espaçadas (`domain/connections/usage`). Ausente: espaçar. */
   paceOnBattery?: boolean;
+  /** Os agentes que leem muito chamam o ajudante de leitura, com um modelo barato (`helper`). Ausente: ligado. */
+  agentHelper?: boolean;
+  /** Os agentes sugerem ao Cérebro o que aprenderam; vale só depois que alguém aprova. Ausente: ligado. */
+  agentMemory?: boolean;
+  /** O Copilot do VS Code pode consultar o Maestro (cards, Subidas, Cérebro), só lendo, por um endereço deste computador. Ausente: desligado. */
+  mcpServer?: boolean;
 }
 
 /** O congelamento de produção, nos dias de Brasília. */

@@ -19,6 +19,9 @@ import { clipResult, emptyRoot, externalProgress, externalToolsNote } from './ex
 import type { ExternalTool, ExternalToolsFactory } from './external-tools';
 import type { AiModelInfo, ModelStrength } from '@shared/domain/model';
 import { readModelSpec } from '@shared/domain/ai/agent-models';
+import type { AgentId } from '@shared/domain/model';
+import { HELPER_DESCRIPTION, HELPER_NAME, helperPrompt } from './agent-support';
+import type { AgentHelper, AgentSupport, AgentSupportFactory } from './agent-support';
 
 /**
  * GitHub Copilot, pelo motor em que o Copilot CLI roda (o Copilot SDK da
@@ -333,6 +336,55 @@ export function readOnlySession(
   };
 }
 
+/** As ferramentas do próprio motor que só servem às partes que o app liga: a skill, o ajudante e a busca de ferramentas. */
+export const SKILL_TOOL = 'skill';
+export const HELPER_TOOLS: readonly string[] = ['task', 'read_agent'];
+export const TOOL_SEARCH_TOOL = 'tool_search_tool';
+/**
+ * Com mais ferramentas que isso, as de fora (Datadog, bancos, AWS) ficam
+ * guardadas atrás da busca: o agente só lê a descrição da que for usar. Com
+ * poucas, todas vão no pedido, como sempre.
+ */
+export const TOOL_SEARCH_AT = 15;
+
+/** O ajudante de leitura, do jeito que o motor recebe um agente: só as três de leitura, o modelo barato e as regras dele. */
+export function helperAgent(helper: AgentHelper): Record<string, unknown> {
+  return {
+    name: HELPER_NAME,
+    displayName: 'Ajudante de leitura',
+    description: HELPER_DESCRIPTION,
+    prompt: helperPrompt(helper.guide),
+    tools: [...READ_TOOLS],
+    model: helper.model,
+    modelPolicy: 'preferred',
+    ...(helper.effort ? { reasoningEffort: helper.effort } : {}),
+    infer: true,
+  };
+}
+
+/**
+ * O que a sessão de um agente ganha com o que o app preparou: a pasta das
+ * skills (só ela, e nenhuma das skills que vêm com o motor), o ajudante de
+ * leitura e a busca de ferramentas. As ferramentas do motor que cada parte usa
+ * entram na lista das oferecidas pelo nome.
+ */
+export function withSupport(config: Record<string, unknown>, support: Pick<AgentSupport, 'skills' | 'helper'> | null, deferrable: boolean): Record<string, unknown> {
+  const tools = config['tools'] as { availableTools: string[]; definitions?: unknown[] };
+  const extra: string[] = deferrable ? [TOOL_SEARCH_TOOL] : [];
+  const next: Record<string, unknown> = { ...config };
+  if (support?.skills && support.skills.names.length > 0) {
+    next['skills'] = { enabled: true, directories: [support.skills.directory], includedBuiltinSkills: [] };
+    extra.push(SKILL_TOOL);
+  }
+  if (support?.helper) {
+    next['agents'] = { ...(config['agents'] as Record<string, unknown>), definitions: [helperAgent(support.helper)] };
+    extra.push(...HELPER_TOOLS);
+  }
+  if (extra.length === 0) return next;
+  next['tools'] = { ...tools, availableTools: [...tools.availableTools, ...extra], ...(deferrable ? { search: { enabled: true, deferThreshold: TOOL_SEARCH_AT } } : {}) };
+  return next;
+}
+
 /** "Lendo portal-api/src/Pedidos…": o que está sendo lido, dito com o nome do repositório, nunca um caminho completo. */
 export function readingNow(args: unknown, roots: readonly string[], names: readonly string[]): string {
   const record = typeof args === 'object' && args !== null ? (args as Record<string, unknown>) : {};
@@ -347,6 +399,13 @@ export function readingNow(args: unknown, roots: readonly string[], names: reado
     }
   }
   return 'Lendo o código…';
+}
+
+/** "Lendo a skill como-subir-no-api-gateway…": a skill que o agente abriu. */
+export function usingSkill(args: unknown): string {
+  const record = typeof args === 'object' && args !== null ? (args as Record<string, unknown>) : {};
+  const name = ['skill', 'name', 'skillName'].map((key) => record[key]).find((value): value is string => typeof value === 'string' && value.trim().length > 0);
+  return name ? `Lendo a skill ${name.trim().slice(0, 64)}…` : 'Lendo uma skill do projeto…';
 }
 
 /** A resposta que o "Testar IA" pede: prova que o modelo respondeu e quase não custa nada. */
@@ -392,6 +451,8 @@ export interface CopilotOptions {
   note?: (what: string, detail?: Record<string, unknown>) => void;
   /** As ferramentas de fora do código (as de leitura do Datadog e dos bancos), para os agentes que investigam. */
   externalTools?: ExternalToolsFactory;
+  /** As skills do projeto, o ajudante de leitura e a memória de cada agente que lê código. */
+  agentSupport?: AgentSupportFactory;
 }
 
 export interface CopilotService extends AiService {
@@ -639,6 +700,8 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
       codeOptional?: boolean;
       /** O especialista em CloudFormation: as ferramentas da AWS no lugar do Datadog e dos bancos. */
       aws?: boolean;
+      /** O agente que trabalha: com ele, as skills do projeto, o ajudante de leitura e a memória. */
+      agent?: AgentId;
     },
     progress: (text: string) => void,
     signal: AbortSignal,
@@ -659,6 +722,15 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
 
     const client = await ready();
     const guard = await readGuard(roots);
+    // As skills, o ajudante e a memória: um problema aqui não impede o trabalho, que segue sem eles.
+    const support: AgentSupport | null =
+      job.agent && options.agentSupport
+        ? await options.agentSupport({ agent: job.agent, ...(input.taskId ? { taskId: input.taskId } : {}), repositories: input.repositories, model: input.model }).catch((error: unknown) => {
+            note('copilot agent support failed', { error: String((error as Error)?.message ?? error).slice(0, 200) });
+            return null;
+          })
+        : null;
+    const own = support?.tools ?? [];
     let session: SessionLike;
     try {
       const writer = job.writable ? await createCodeTools(roots, { signal, writable: true }) : null;
@@ -690,13 +762,14 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
         );
       }
       // As do Datadog e as dos bancos só leem; o app as chama, e a sessão nunca fala com o MCP ou com o banco sozinha.
+      // Elas podem ficar atrás da busca de ferramentas; a de memória, que é do app, vai sempre.
       definitions.push(
-        ...external.map((tool) => ({
+        ...[...external, ...own].map((tool) => ({
           name: tool.name,
           description: tool.description,
           parameters: tool.input_schema,
           skipPermission: true,
-          defer: 'never',
+          defer: tool.source === 'memory' ? 'never' : 'auto',
           handler: async (args: unknown) => {
             progress(externalProgress(tool));
             const ran = await tool.run(args, signal);
@@ -708,14 +781,20 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
         const tools = options['tools'] as { availableTools: string[] };
         options['tools'] = { availableTools: [...tools.availableTools, ...definitions.map((tool) => `custom:${String(tool['name'])}`)], definitions };
       }
-      session = await client.createSession(options);
+      session = await client.createSession(withSupport(options, support, external.length > 0));
     } catch (error) {
+      await support?.skills?.dispose().catch(() => undefined);
       throw copilotProblem(error);
     }
 
     let credits = 0;
-    const allowedTools = [...READ_TOOLS, ...(job.writable ? WRITE_TOOLS.map((tool) => tool.name) : []), ...external.map((tool) => tool.name)];
-    const appTools = allowedTools.slice(READ_TOOLS.length);
+    const engineTools = [
+      ...(external.length > 0 ? [TOOL_SEARCH_TOOL] : []),
+      ...(support?.skills && support.skills.names.length > 0 ? [SKILL_TOOL] : []),
+      ...(support?.helper ? HELPER_TOOLS : []),
+    ];
+    const allowedTools = [...READ_TOOLS, ...(job.writable ? WRITE_TOOLS.map((tool) => tool.name) : []), ...external.map((tool) => tool.name), ...own.map((tool) => tool.name), ...engineTools];
+    const appTools = allowedTools.slice(READ_TOOLS.length).filter((name) => !engineTools.includes(name));
     let used = shownModel(input.model);
     let outOfBounds = false;
     let overLimit = false;
@@ -732,7 +811,10 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
           void session.abort().catch(() => undefined);
           return;
         }
-        if (!appTools.includes(event.data.toolName)) progress(readingNow(event.data.arguments, roots, names));
+        if (event.data.toolName === SKILL_TOOL) progress(usingSkill(event.data.arguments));
+        else if (HELPER_TOOLS.includes(event.data.toolName)) progress('O ajudante de leitura está procurando no código…');
+        else if (event.data.toolName === TOOL_SEARCH_TOOL) progress('Procurando a ferramenta certa…');
+        else if (!appTools.includes(event.data.toolName)) progress(readingNow(event.data.arguments, roots, names));
       }),
       session.on('session_limits_exhausted.requested', (event) => {
         // O teto é da pessoa: nunca é aumentado daqui.
@@ -748,7 +830,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
         throw stopped();
       }
       const answer = await session.sendAndWait(
-        { prompt: job.prompt + externalToolsNote(external), responseSchema: job.schema as Record<string, unknown> },
+        { prompt: job.prompt + externalToolsNote([...external, ...own]), responseSchema: job.schema as Record<string, unknown> },
         job.writable ? FIX_TIMEOUT_MS : PREVALIDATION_TIMEOUT_MS,
       );
       if (signal.aborted) throw stopped();
@@ -772,6 +854,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
       for (const off of stopListening) off();
       await session.disconnect().catch(() => undefined);
       await client.deleteSession?.(session.sessionId).catch(() => undefined);
+      await support?.skills?.dispose().catch(() => undefined);
     }
   }
 
@@ -902,7 +985,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
 
     async prevalidate(input: PrevalidationInput, progress, signal) {
       const ran = await codeSession(
-        { input, prompt: prevalidationPrompt(input), schema: PREVALIDATION_SCHEMA, read: (text) => readPrevalidationAnswer(text, input), what: 'pre-validated a task', external: true },
+        { input, prompt: prevalidationPrompt(input), schema: PREVALIDATION_SCHEMA, read: (text) => readPrevalidationAnswer(text, input), what: 'pre-validated a task', external: true, agent: 'prevalidator' },
         progress,
         signal,
       );
@@ -912,7 +995,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
     async reproduce(input, progress, signal) {
       const names = input.repositories.map((repository) => repository.name);
       const ran = await codeSession(
-        { input, prompt: reproducePrompt(input), schema: REPRODUCE_SCHEMA, read: (text) => readReproduceAnswer(text, names), what: 'reproduced a task', external: true },
+        { input, prompt: reproducePrompt(input), schema: REPRODUCE_SCHEMA, read: (text) => readReproduceAnswer(text, names), what: 'reproduced a task', external: true, agent: 'reproducer' },
         progress,
         signal,
       );
@@ -938,7 +1021,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
     async writeAcceptanceTests(input, progress, signal) {
       const names = input.repositories.map((repository) => repository.name);
       const ran = await codeSession(
-        { input, prompt: acceptancePrompt(input), schema: ACCEPTANCE_SCHEMA, read: (text) => readAcceptanceAnswer(text, names), what: 'wrote acceptance tests' },
+        { input, prompt: acceptancePrompt(input), schema: ACCEPTANCE_SCHEMA, read: (text) => readAcceptanceAnswer(text, names), what: 'wrote acceptance tests', agent: 'tester' },
         progress,
         signal,
       );
@@ -947,7 +1030,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
 
     async writeTestPlan(input, progress, signal) {
       const ran = await codeSession(
-        { input, prompt: testPlanPrompt(input), schema: TEST_PLAN_SCHEMA, read: (text) => readTestPlanAnswer(text), what: 'wrote a test plan' },
+        { input, prompt: testPlanPrompt(input), schema: TEST_PLAN_SCHEMA, read: (text) => readTestPlanAnswer(text), what: 'wrote a test plan', agent: 'tester' },
         progress,
         signal,
       );
@@ -956,7 +1039,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
 
     async fix(input, progress, signal) {
       const ran = await codeSession(
-        { input, prompt: fixPrompt(input), schema: fixSchemaFor(input), read: (text) => readFixAnswer(text), what: 'fixed a task', writable: true, external: true },
+        { input, prompt: fixPrompt(input), schema: fixSchemaFor(input), read: (text) => readFixAnswer(text), what: 'fixed a task', writable: true, external: true, agent: 'fixer' },
         progress,
         signal,
       );
@@ -974,6 +1057,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
           external: true,
           databases: input.databases.map((each) => each.id),
           codeOptional: true,
+          agent: 'analyst',
         },
         progress,
         signal,
@@ -983,7 +1067,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
 
     async checkCloudFormation(input, progress, signal) {
       const ran = await codeSession(
-        { input, prompt: cloudCheckPrompt(input), schema: CLOUD_CHECK_SCHEMA, read: (text) => readCloudCheckAnswer(text), what: 'checked cloudformation', external: true, aws: true },
+        { input, prompt: cloudCheckPrompt(input), schema: CLOUD_CHECK_SCHEMA, read: (text) => readCloudCheckAnswer(text), what: 'checked cloudformation', external: true, aws: true, agent: 'cloudformation' },
         progress,
         signal,
       );
@@ -993,7 +1077,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
     async reviewChanges(input, progress, signal) {
       const names = input.repositories.map((repository) => repository.name);
       const ran = await codeSession(
-        { input, prompt: reviewPrompt(input), schema: REVIEW_SCHEMA, read: (text) => readReviewAnswer(text, names), what: 'reviewed a pull request' },
+        { input, prompt: reviewPrompt(input), schema: REVIEW_SCHEMA, read: (text) => readReviewAnswer(text, names), what: 'reviewed a pull request', agent: 'code-reviewer' },
         progress,
         signal,
       );

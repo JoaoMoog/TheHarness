@@ -215,7 +215,9 @@ export type AgentId =
   /** "Analisar com o banco": responde pedidos de análise consultando os bancos de dados, só lendo. */
   | 'analyst'
   /** "Conferir CloudFormation": confere os modelos, a conexão da AWS e o rascunho da subida (sem criar nada). */
-  | 'cloudformation';
+  | 'cloudformation'
+  /** O ajudante de leitura: procura no código, com um modelo barato, para o agente caro que o chama, e devolve só o resumo. */
+  | 'helper';
 
 /* ------------------------------------------------ os modelos de cada agente */
 

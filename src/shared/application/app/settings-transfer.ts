@@ -40,7 +40,7 @@ const GENERAL_KEYS = [
   'mutedAlerts',
   'askFlowOnFocus',
 ] as const satisfies ReadonlyArray<keyof Settings>;
-const AGENT_KEYS = ['agents', 'agentGuides', 'agentModels'] as const satisfies ReadonlyArray<keyof Settings>;
+const AGENT_KEYS = ['agents', 'agentGuides', 'agentModels', 'agentHelper', 'agentMemory'] as const satisfies ReadonlyArray<keyof Settings>;
 const FREEZE_KEYS = ['releaseFreeze', 'releaseScheduler'] as const satisfies ReadonlyArray<keyof Settings>;
 
 /** Um sistema, pelo nome e pelos projetos do Azure: os ids mudam de um computador para outro. */

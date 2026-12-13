@@ -572,6 +572,7 @@ function noteReview(value: unknown): NoteReview | undefined {
   if (!isRecord(value)) return undefined;
   if (value['why'] === 'conflict' && typeof value['with'] === 'string') return { why: 'conflict', with: value['with'] };
   if (value['why'] === 'missing-path' && typeof value['path'] === 'string') return { why: 'missing-path', path: value['path'] };
+  if (value['why'] === 'suggested') return typeof value['agent'] === 'string' ? { why: 'suggested', agent: value['agent'].slice(0, 80) } : { why: 'suggested' };
   return undefined;
 }
 
@@ -1099,12 +1100,15 @@ export function readSettings(value: unknown): Settings {
 }
 
 /** O próprio app: a atualização automática (ligada, a não ser que a pessoa desligue) e quando vence cada token. */
-function appSettings(value: Record<string, unknown>): Pick<Settings, 'autoUpdate' | 'tokenExpiry' | 'paceOnBattery'> {
+function appSettings(value: Record<string, unknown>): Pick<Settings, 'autoUpdate' | 'tokenExpiry' | 'paceOnBattery' | 'agentHelper' | 'agentMemory' | 'mcpServer'> {
   const given = isRecord(value['tokenExpiry']) ? value['tokenExpiry'] : {};
   const tokenExpiry = Object.fromEntries(Object.entries(given).filter(([name, day]) => /^[A-Z][A-Z0-9_]{1,60}$/.test(name) && typeof day === 'string' && DAY.test(day)));
   return {
     ...(value['autoUpdate'] === false ? { autoUpdate: false } : {}),
     ...(value['paceOnBattery'] === false ? { paceOnBattery: false } : {}),
+    ...(value['agentHelper'] === false ? { agentHelper: false } : {}),
+    ...(value['agentMemory'] === false ? { agentMemory: false } : {}),
+    ...(value['mcpServer'] === true ? { mcpServer: true } : {}),
     ...(Object.keys(tokenExpiry).length > 0 ? { tokenExpiry: tokenExpiry as Record<string, string> } : {}),
   };
 }

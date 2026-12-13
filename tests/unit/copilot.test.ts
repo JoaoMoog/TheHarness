@@ -3,6 +3,8 @@ import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ExternalTool } from '../../src/main/adapters/ai/external-tools';
+import type { AgentSupportFactory } from '../../src/main/adapters/ai/agent-support';
+import { memoryTool } from '../../src/main/adapters/ai/agent-support';
 import { describe, expect, it } from 'vitest';
 import type { ConnectionStep } from '@shared/domain/model';
 import type { ConversationInput, OrganizeInput, PrevalidationInput } from '@shared/application/ports';
@@ -145,7 +147,7 @@ function scripted(script: Script) {
   return { make, seen };
 }
 
-async function service(script: Script, extra: { token?: string; githubLogin?: GithubLogin; githubHost?: string; externalTools?: () => Promise<ExternalTool[]> } = {}) {
+async function service(script: Script, extra: { token?: string; githubLogin?: GithubLogin; githubHost?: string; externalTools?: () => Promise<ExternalTool[]>; agentSupport?: AgentSupportFactory } = {}) {
   const home = await mkdtemp(join(tmpdir(), 'copilot-'));
   const { make, seen } = scripted(script);
   const opened: string[] = [];
@@ -160,6 +162,7 @@ async function service(script: Script, extra: { token?: string; githubLogin?: Gi
     env: { PATH: '/usr/bin', GH_TOKEN: 'gho_fromtheshell', HARNESS_TEST: '1' },
     makeClient: make,
     ...(extra.externalTools ? { externalTools: extra.externalTools } : {}),
+    ...(extra.agentSupport ? { agentSupport: extra.agentSupport } : {}),
   });
   return { copilot, seen, opened };
 }
@@ -568,14 +571,73 @@ describe('GitHub Copilot', () => {
     );
     const progress: string[] = [];
     await copilot.prevalidate(taskInput(portal, web), (text) => progress.push(text), new AbortController().signal);
-    const config = seen.sessions.at(-1) as { tools: { availableTools: string[]; definitions: Array<{ name: string; handler: (args: unknown) => Promise<string> }> } };
-    expect(config.tools.availableTools).toEqual(['builtin:view', 'builtin:grep', 'builtin:glob', 'custom:search_datadog_logs']);
+    const config = seen.sessions.at(-1) as { tools: { availableTools: string[]; search?: unknown; definitions: Array<{ name: string; defer: string; handler: (args: unknown) => Promise<string> }> } };
+    // As de fora podem ficar atrás da busca de ferramentas, quando forem muitas.
+    expect(config.tools.availableTools).toEqual(['builtin:view', 'builtin:grep', 'builtin:glob', 'custom:search_datadog_logs', 'tool_search_tool']);
+    expect(config.tools.search).toEqual({ enabled: true, deferThreshold: 15 });
+    expect(config.tools.definitions[0]!.defer).toBe('auto');
     // Uma ferramenta oferecida não para a sessão, nem vira "Lendo o código…".
     expect(seen.aborted).toBe(0);
     expect(progress).toEqual([]);
     expect(await config.tools.definitions[0]!.handler({ query: 'status:error' })).toBe('ERROR NullReference');
     expect(calls).toEqual([{ query: 'status:error' }]);
     expect(seen.sent.at(-1)!.prompt).toContain('Datadog de produção');
+  });
+
+  it('dá ao agente as skills do projeto, o ajudante de leitura e a memória que o app preparou', async () => {
+    const { portal, web } = await repositories();
+    const lessons: unknown[] = [];
+    let disposed = 0;
+    const asked: unknown[] = [];
+    const { copilot, seen } = await service(
+      {
+        signedIn: { login: 'ana', authType: 'user' },
+        answer: found,
+        tools: [
+          { toolName: 'skill', arguments: { skill: 'como-subir' } },
+          { toolName: 'task', arguments: { agent_type: 'ajudante-de-leitura', prompt: 'onde fica o PDF' } },
+          { toolName: 'guardar_aprendizado', arguments: { texto: 'x' } },
+        ],
+      },
+      {
+        externalTools: async () => [],
+        agentSupport: async (context) => {
+          asked.push(context);
+          return {
+            skills: { directory: '/tmp/skills-sessao', names: ['como-subir'], dispose: async () => void disposed++ },
+            helper: { model: 'claude-haiku-5.5', effort: 'low', guide: 'Seja breve.' },
+            tools: [memoryTool((lesson) => (lessons.push(lesson), { kept: true }))],
+          };
+        },
+      },
+    );
+    const progress: string[] = [];
+    await copilot.prevalidate(taskInput(portal, web), (text) => progress.push(text), new AbortController().signal);
+    expect(asked).toEqual([expect.objectContaining({ agent: 'prevalidator', repositories: expect.any(Array) })]);
+    const config = seen.sessions.at(-1) as Record<string, any>;
+    expect(config['skills']).toEqual({ enabled: true, directories: ['/tmp/skills-sessao'], includedBuiltinSkills: [] });
+    expect(config['agents']).toMatchObject({ includedBuiltinAgents: [], definitions: [{ name: 'ajudante-de-leitura', model: 'claude-haiku-5.5', reasoningEffort: 'low', tools: ['view', 'grep', 'glob'], infer: true }] });
+    expect(config['agents'].definitions[0].prompt).toContain('Seja breve.');
+    expect(config['tools'].availableTools).toEqual(['builtin:view', 'builtin:grep', 'builtin:glob', 'custom:guardar_aprendizado', 'skill', 'task', 'read_agent']);
+    // Sem ferramentas de fora, nada fica atrás da busca.
+    expect(config['tools'].search).toBeUndefined();
+    expect(config['tools'].definitions[0].defer).toBe('never');
+    // Nenhuma das três para a sessão; cada uma diz o que está acontecendo.
+    expect(seen.aborted).toBe(0);
+    expect(progress).toEqual(['Lendo a skill como-subir…', 'O ajudante de leitura está procurando no código…']);
+    expect(seen.sent.at(-1)!.prompt).toContain('guardar_aprendizado');
+    expect(await config['tools'].definitions[0].handler({ texto: 'Os testes rodam com npm run test:unit.', tipo: 'how-to', repositorio: 'portal-api' })).toContain('sugestão');
+    expect(lessons).toEqual([{ text: 'Os testes rodam com npm run test:unit.', kind: 'how-to', repository: 'portal-api' }]);
+    // A pasta das skills desta sessão é apagada no fim.
+    expect(disposed).toBe(1);
+  });
+
+  it('segue sem skills, ajudante e memória quando prepará-los falha', async () => {
+    const { portal, web } = await repositories();
+    const { copilot, seen } = await service({ signedIn: { login: 'ana', authType: 'user' }, answer: found }, { agentSupport: async () => Promise.reject(new Error('disco cheio')) });
+    await copilot.prevalidate(taskInput(portal, web), () => undefined, new AbortController().signal);
+    expect((seen.sessions.at(-1) as { tools: { availableTools: string[] } }).tools.availableTools).toEqual(['builtin:view', 'builtin:grep', 'builtin:glob']);
+    expect(seen.sessions.at(-1)).not.toHaveProperty('skills.directories');
   });
 
   it('sem o Datadog, a sessão fica só com as três de leitura', async () => {
