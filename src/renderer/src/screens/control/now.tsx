@@ -3,9 +3,8 @@ import { useId, useMemo, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 import { nowQueue, withoutSkipped } from '@shared/domain/control/now-queue';
 import type { NowItem } from '@shared/domain/control/now-queue';
-import { DAY_MOMENTS } from '@shared/domain/control/moment';
 import type { DayMoment } from '@shared/domain/control/moment';
-import { followsDay, setFollowDay } from '@shared/domain/control/layout';
+import { followsDay } from '@shared/domain/control/layout';
 import type { RoomBlockId } from '@shared/domain/control/layout';
 import { parseCommand } from '@shared/domain/control/command';
 import type { CommandReading } from '@shared/domain/control/command';
@@ -465,59 +464,21 @@ export function NowCard(): ReactNode {
 const MOMENT_ICON: Record<DayMoment, typeof Sun> = { morning: Sunrise, day: Sun, evening: Moon };
 
 /**
- * A linha do momento do dia, logo abaixo das ações: diz em que momento a Sala
- * está e o que subiu por causa dele, deixa espiar os outros momentos e
- * desligar. Assim a Sala nunca muda sem dizer por quê.
+ * O momento do dia num selo pequeno, ao lado do relógio (0.46.0): a faixa inteira saiu da Sala
+ * para sobrar menos coisa à vista. O porquê fica na dica; desligar, em "O que eu vejo".
  */
-export function MomentBar(): ReactNode {
-  const { notify } = useApp();
-  const [layout, change] = useRoomLayout();
+export function MomentChip(): ReactNode {
+  const [layout] = useRoomLayout();
   const moment = useDayMoment();
   if (!followsDay(layout)) return null;
   const Icon = MOMENT_ICON[moment.shown];
+  const why = s.moment.why[moment.shown];
   return (
-    <div data-moment={moment.shown} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-card px-3 py-2 text-sm">
-      <span className="flex min-w-[min(100%,18rem)] flex-1 items-center gap-2">
-        <Icon aria-hidden className="size-4 shrink-0 text-primary" />
-        <span className="min-w-0">
-          <strong className="font-semibold">{s.moment.names[moment.shown]}</strong>
-          <span className="text-muted-foreground"> · {moment.previewing ? s.moment.seeing(s.moment.names[moment.shown]) : s.moment.why[moment.shown]}</span>
-          {moment.previewing ? <span className="text-muted-foreground"> {s.moment.why[moment.shown]}</span> : null}
-        </span>
-      </span>
-      <div role="group" aria-label={s.moment.label} className="flex flex-wrap items-center gap-1">
-        {DAY_MOMENTS.map((each) => (
-          <button
-            key={each}
-            type="button"
-            aria-pressed={moment.shown === each}
-            onClick={() => moment.setPreview(each === moment.real ? null : each)}
-            className={cx(
-              'inline-flex h-7 min-w-6 cursor-pointer items-center gap-1 rounded-md px-2 text-caption font-medium',
-              moment.shown === each ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-            )}
-          >
-            {s.moment.names[each]}
-          </button>
-        ))}
-      </div>
-      {moment.previewing ? (
-        <Button size="sm" variant="ghost" onClick={() => moment.setPreview(null)}>
-          {s.moment.backToNow}
-        </Button>
-      ) : (
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            change((current) => setFollowDay(current, false));
-            notify(s.moment.offDone);
-          }}
-        >
-          {s.moment.off}
-        </Button>
-      )}
-    </div>
+    <span data-moment={moment.shown} title={why} className="inline-flex items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-caption text-muted-foreground">
+      <Icon aria-hidden className="size-3.5 text-primary" />
+      {s.moment.names[moment.shown]}
+      <span className="sr-only"> · {why}</span>
+    </span>
   );
 }
 

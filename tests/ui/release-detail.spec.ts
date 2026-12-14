@@ -1,18 +1,19 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { openSchedule } from './tabs';
 
 /** "O que sobe": clicar na Subida agendada mostra tudo o que vai para produção, anotado. */
 
 async function scheduleRelease(page: Page): Promise<void> {
   await page.goto('/');
-  await page.getByRole('group', { name: 'Ações rápidas' }).getByRole('button', { name: 'Agendar Subida' }).click();
+  await openSchedule(page);
   let dialog = page.getByRole('dialog', { name: 'Agendar Subida' });
   await dialog.getByRole('button', { name: 'Registrar de acordo' }).first().click();
   const consent = page.getByRole('dialog', { name: 'De acordo para produção' });
   await consent.getByLabel('Nome do cliente').fill('Marina Duarte');
   await consent.getByLabel('Cole a conversa do Teams').fill('Marina: "pode subir, validei em homologação"');
   await consent.getByRole('button', { name: 'Registrar' }).click();
-  await page.getByRole('group', { name: 'Ações rápidas' }).getByRole('button', { name: 'Agendar Subida' }).click();
+  await openSchedule(page);
   dialog = page.getByRole('dialog', { name: 'Agendar Subida' });
   await dialog.getByRole('button', { name: /^Agendar para / }).click();
   await expect(page.getByRole('status')).toContainText('Subida agendada para');

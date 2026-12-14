@@ -21,10 +21,15 @@ configurar, como instalar e como testar. Abra o arquivo no navegador.
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.45.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.46.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.46.0
+
+- **Menu na lateral.** Os lugares do app ficam num menu à esquerda, com as partes do lugar aberto logo embaixo. As conexões ficam no pé do menu. "Recolher" deixa só os ícones.
+- **Sala mais leve para começar.** Quem abre o Maestro pela primeira vez vê a Sala no modo Simples e, sem conexão, só os Primeiros passos e as tarefas. "Agendar Subida" foi para "Mais ações". Para ver tudo, use "O que eu vejo".
 
 ### 0.45.0
 

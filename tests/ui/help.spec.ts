@@ -48,12 +48,12 @@ test.describe('telas vazias que ensinam', () => {
   test('sem nada conectado, a Sala diz uma vez o que falta e cada bloco diz o que apareceria ali', async ({ page }) => {
     await page.goto('/?dados=locais');
     const banner = page.getByTestId('setup-banner');
-    await expect(banner).toContainText('Falta conectar o Azure DevOps e uma IA');
-    await expect(page.getByRole('link', { name: 'Conecte o Azure DevOps' })).toHaveCount(5);
-    // "Para aprovar" (o bloco que pedia a IA) agora fica dentro da caixa do sino.
+    // Os primeiros passos, no lugar de cada bloco vazio dizer "conecte" (0.46.0).
+    await expect(banner).toContainText('Primeiros passos');
+    await expect(banner.getByRole('listitem')).toHaveCount(3);
     await expect(page.getByRole('link', { name: 'Conecte uma IA' })).toHaveCount(0);
-    await expect(page.getByText('Com ele, cada repositório aparece aqui em desenvolvimento, homologação e produção.')).toBeVisible();
-    await banner.getByRole('link', { name: 'Ir para Conexões' }).click();
+    await expect(page.getByRole('region', { name: 'Linha do tempo' })).toHaveCount(0);
+    await banner.getByRole('button', { name: /Conectar o Azure DevOps/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Conexões' })).toBeVisible();
   });
 
@@ -83,7 +83,7 @@ test.describe('novidades desta versão', () => {
     await expect(news).toBeVisible({ timeout: 10_000 });
     await expect(news.getByText(/novidades de \d+ versões, num resumo só/)).toBeVisible();
     await expect(news.getByRole('heading', { name: /Em Inteligência/ })).toBeVisible();
-    await expect(news.getByText('Uma linha só de navegação')).toBeVisible();
+    await expect(news.getByText('Menu na lateral')).toBeVisible();
     await news.getByRole('button', { name: 'Entendi' }).click();
     await expect(news).toBeHidden();
 

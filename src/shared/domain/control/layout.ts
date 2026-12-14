@@ -104,7 +104,14 @@ export function setFollowDay(layout: RoomLayout, follow: boolean): RoomLayout {
   return follow ? rest : { ...rest, followDay: false };
 }
 
-export const DEFAULT_LAYOUT: RoomLayout = { mode: 'complete', order: ROOM_BLOCKS, hidden: [] };
+/**
+ * Quem abre o Maestro pela primeira vez começa no Simples (0.46.0): pouca coisa à vista, e o resto
+ * aparece em "O que eu vejo". Quem já tinha guardado um jeito continua com o dele.
+ */
+export const DEFAULT_LAYOUT: RoomLayout = { mode: 'simple', order: ROOM_BLOCKS, hidden: [] };
+
+/** A Sala com tudo: o modo Completo. */
+export const COMPLETE_LAYOUT: RoomLayout = { mode: 'complete', order: ROOM_BLOCKS, hidden: [] };
 
 const isBlock = (value: unknown): value is RoomBlockId => typeof value === 'string' && (ROOM_BLOCKS as readonly string[]).includes(value);
 
@@ -116,7 +123,7 @@ const isBlock = (value: unknown): value is RoomBlockId => typeof value === 'stri
 export function normalizeLayout(stored: unknown): RoomLayout {
   if (typeof stored !== 'object' || stored === null) return DEFAULT_LAYOUT;
   const raw = stored as { mode?: unknown; order?: unknown; hidden?: unknown };
-  const mode: RoomMode = raw.mode === 'simple' || raw.mode === 'custom' || raw.mode === 'complete' ? raw.mode : 'complete';
+  const mode: RoomMode = raw.mode === 'simple' || raw.mode === 'custom' || raw.mode === 'complete' ? raw.mode : DEFAULT_LAYOUT.mode;
   const kept = Array.isArray(raw.order) ? raw.order.filter(isBlock) : [];
   const order = [...new Set(kept)];
   for (const block of ROOM_BLOCKS) if (!order.includes(block)) order.push(block);

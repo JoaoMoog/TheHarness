@@ -17,6 +17,12 @@ export default defineConfig({
     trace: 'off',
     locale: 'pt-BR',
     timezoneId: 'America/Sao_Paulo',
+    // Quem abre pela primeira vez começa na Sala Simples (0.46.0); os testes de cada bloco partem da Sala
+    // Completa, como alguém que já escolheu ver tudo. O começo da primeira vez tem teste próprio (primeiro-dia.spec.ts).
+    storageState: {
+      cookies: [],
+      origins: [{ origin: `http://localhost:${PORT}`, localStorage: [{ name: 'maestro-sala-do-meu-jeito', value: JSON.stringify({ mode: 'complete' }) }] }],
+    },
   },
   projects: [
     {

@@ -51,6 +51,12 @@ export function useWhatsNewOnUpdate(): void {
   const busy = overlay !== null;
   useEffect(() => {
     if (busy) return;
+    // Quem abre pela primeira vez não tem o que comparar: as notas desta versão ficam vistas, sem modal (0.46.0).
+    // As próximas atualizações mostram as novidades normalmente.
+    if (lastSeenVersion() === null && navigator.webdriver !== true) {
+      markNewsSeen();
+      return;
+    }
     if (!shouldShowNews({ unseen: unseen().length, automated: navigator.webdriver === true })) return;
     const timer = window.setInterval(() => {
       // Outra janela por cima (o passeio, por exemplo): espera ela fechar.

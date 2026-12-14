@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openMoreActions, showQuietBlocks } from './tabs';
+import { openMoreActions, openSchedule, showQuietBlocks } from './tabs';
 
 /** A Sala de controle: a tela inicial, com tudo numa tela só. */
 
@@ -12,12 +12,13 @@ test.describe('a Sala de controle', () => {
     await expect(page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ })).toHaveAttribute('aria-current', 'page');
 
     const actions = page.getByRole('group', { name: 'Ações rápidas' });
-    // Três ações à vista; o resto em "Mais ações".
-    for (const name of ['Anotar pedido', 'Check-in', 'Agendar Subida', 'Mais ações']) await expect(actions.getByRole('button', { name })).toBeVisible();
+    // Duas ações à vista e a busca; o resto (Agendar Subida inclusive) em "Mais ações".
+    await expect(actions.getByRole('button', { name: 'Agendar Subida' })).toHaveCount(0);
+    for (const name of ['Anotar pedido', 'Check-in', 'Mais ações']) await expect(actions.getByRole('button', { name })).toBeVisible();
     await expect(actions.getByRole('button', { name: 'Rodar pipeline' })).toHaveCount(0);
     await openMoreActions(page);
     const more = page.getByRole('dialog', { name: 'Mais ações' });
-    for (const name of ['Rodar pipeline', 'Subir para homolog', 'Avisar homologação', 'Ver atalhos de teclado']) await expect(more.getByRole('button', { name })).toBeVisible();
+    for (const name of ['Agendar Subida', 'Rodar pipeline', 'Subir para homolog', 'Avisar homologação', 'Ver atalhos de teclado']) await expect(more.getByRole('button', { name })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(more).toHaveCount(0);
 
@@ -79,7 +80,7 @@ test.describe('a Sala de controle', () => {
 
   test('agendar Subida: registra o de acordo, escolhe a hora e agenda', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('group', { name: 'Ações rápidas' }).getByRole('button', { name: 'Agendar Subida' }).click();
+    await openSchedule(page);
     let dialog = page.getByRole('dialog', { name: 'Agendar Subida' });
     await expect(dialog.getByText('O Maestro faz sozinho')).toBeVisible();
     await expect(dialog.getByText('O que sobe · aprovado em homologação')).toBeVisible();
@@ -91,7 +92,7 @@ test.describe('a Sala de controle', () => {
     await consent.getByLabel('Cole a conversa do Teams').fill('Marina: "pode subir, validei em homologação"');
     await consent.getByRole('button', { name: 'Registrar' }).click();
 
-    await page.getByRole('group', { name: 'Ações rápidas' }).getByRole('button', { name: 'Agendar Subida' }).click();
+    await openSchedule(page);
     dialog = page.getByRole('dialog', { name: 'Agendar Subida' });
     const confirm = dialog.getByRole('button', { name: /^Agendar para / });
     await expect(confirm).toBeEnabled();

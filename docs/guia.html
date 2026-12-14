@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.45.0</title>
+<title>Guia do Maestro 0.46.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -206,6 +206,11 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.46.0</h3>
+<ul class="news">
+<li><b>Menu na lateral.</b> Os lugares do app ficam num menu à esquerda, com as partes do lugar aberto logo embaixo. As conexões ficam no pé do menu. &quot;Recolher&quot; deixa só os ícones.</li>
+<li><b>Sala mais leve para começar.</b> Quem abre o Maestro pela primeira vez vê a Sala no modo Simples e, sem conexão, só os Primeiros passos e as tarefas. &quot;Agendar Subida&quot; foi para &quot;Mais ações&quot;. Para ver tudo, use &quot;O que eu vejo&quot;.</li>
+</ul>
 <h3>0.45.0</h3>
 <ul class="news">
 <li><b>Erros em produção mais curtos.</b> Cada erro do Datadog ou do CloudWatch virou uma linha só, e o mesmo monitor que dispara de novo fica junto (2×, 3×). O &quot;Agora&quot; mostra os três que pedem atenção; o resto fica em &quot;Ver todos&quot;, num modal. Clique no nome para ver a causa e os erros dos logs.</li>
@@ -222,11 +227,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <h3>0.42.0</h3>
 <ul class="news">
 <li><b>Check-in virou um chat por cima da Sala.</b> O botão Check-in, no alto da Sala, abre uma janela por cima da tela, sem levar você para outro lugar. O Maestro pergunta, você responde como numa conversa: digitando, nos botões Sim e Não, ou clicando no microfone e falando. O que você fala vira texto aqui mesmo e vai como mensagem. Fechar a janela não encerra: o check-in espera você voltar.</li>
-</ul>
-<h3>0.41.0</h3>
-<ul class="news">
-<li><b>A branch se escolhe na hora.</b> Ao começar uma tarefa, escolha de onde ela parte: Produção (o padrão), Homologação, Desenvolvimento ou outra. Ao agendar a Subida, escolha para onde ela vai.</li>
-<li><b>Sistemas mais enxuto.</b> O Maestro descobre sozinho projetos, repositórios e branches. O que ele achou aparece em linhas; mudar fica em &quot;Mudar onde fica cada coisa&quot;, e as branches por repositório no avançado. Nada do que você já tinha salvo se perdeu.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -343,7 +343,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.45.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.46.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

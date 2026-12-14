@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PLACES, hashFor, isSameTab, parseHash, placeOf } from '../../src/shared/contracts/routes';
 import type { Route } from '../../src/shared/contracts/routes';
 import {
+  COMPLETE_LAYOUT,
   DEFAULT_LAYOUT,
   ROOM_BLOCKS,
   hiddenCount,
@@ -139,9 +140,9 @@ describe('Ajustes em perguntas', () => {
 
 describe('Sala do meu jeito', () => {
   it('a Completa mostra tudo; a Simples, só o que precisa de mim, as tarefas, os erros em produção e a linha do tempo', () => {
-    const all = ['top', 'side', 'main'].flatMap((column) => visibleBlocks(DEFAULT_LAYOUT, column as 'top'));
+    const all = ['top', 'side', 'main'].flatMap((column) => visibleBlocks(COMPLETE_LAYOUT, column as 'top'));
     expect(new Set(all)).toEqual(new Set(ROOM_BLOCKS));
-    const simple = setMode(DEFAULT_LAYOUT, 'simple');
+    const simple = setMode(COMPLETE_LAYOUT, 'simple');
     expect(visibleBlocks(simple, 'top')).toEqual(['incidents', 'needsMe']);
     expect(visibleBlocks(simple, 'side')).toEqual(['tasks']);
     expect(visibleBlocks(simple, 'main')).toEqual(['timeline']);
@@ -149,7 +150,7 @@ describe('Sala do meu jeito', () => {
   });
 
   it('esconder um bloco passa para "Do meu jeito", partindo do que se via', () => {
-    const fromSimple = toggleBlock(setMode(DEFAULT_LAYOUT, 'simple'), 'timeline', false);
+    const fromSimple = toggleBlock(setMode(COMPLETE_LAYOUT, 'simple'), 'timeline', false);
     expect(fromSimple.mode).toBe('custom');
     expect(visibleBlocks(fromSimple, 'side')).toEqual(['tasks']);
     expect(visibleBlocks(fromSimple, 'main')).toEqual([]);
@@ -158,25 +159,25 @@ describe('Sala do meu jeito', () => {
   });
 
   it('reordena dentro do lugar do bloco, e para nas pontas', () => {
-    const down = moveBlock(DEFAULT_LAYOUT, 'tasks', 1);
+    const down = moveBlock(COMPLETE_LAYOUT, 'tasks', 1);
     expect(down.mode).toBe('custom');
     expect(visibleBlocks(down, 'side')).toEqual(['team', 'tasks']);
-    expect(visibleBlocks(down, 'main')).toEqual(visibleBlocks(DEFAULT_LAYOUT, 'main'));
-    expect(moveBlock(DEFAULT_LAYOUT, 'tasks', -1)).toBe(DEFAULT_LAYOUT);
-    expect(moveBlock(DEFAULT_LAYOUT, 'forecasts', 1)).toBe(DEFAULT_LAYOUT);
-    const upTwice = moveBlock(moveBlock(DEFAULT_LAYOUT, 'health', -1), 'health', -1);
+    expect(visibleBlocks(down, 'main')).toEqual(visibleBlocks(COMPLETE_LAYOUT, 'main'));
+    expect(moveBlock(COMPLETE_LAYOUT, 'tasks', -1)).toBe(COMPLETE_LAYOUT);
+    expect(moveBlock(COMPLETE_LAYOUT, 'forecasts', 1)).toBe(COMPLETE_LAYOUT);
+    const upTwice = moveBlock(moveBlock(COMPLETE_LAYOUT, 'health', -1), 'health', -1);
     expect(visibleBlocks(upTwice, 'main')).toEqual(['timeline', 'checkin', 'health', 'myDay', 'feed', 'services', 'awsCost', 'forecasts']);
   });
 
   it('voltar a "Do meu jeito" recupera o que foi escolhido', () => {
-    const mine = toggleBlock(DEFAULT_LAYOUT, 'team', false);
+    const mine = toggleBlock(COMPLETE_LAYOUT, 'team', false);
     const back = setMode(setMode(mine, 'simple'), 'custom');
     expect(visibleBlocks(back, 'side')).toEqual(['tasks']);
   });
 
   it('Sala equilibrada: à esquerda só as abas das tarefas; o check-in e o Meu dia à direita, e só os fixos não recolhem', () => {
-    expect(visibleBlocks(DEFAULT_LAYOUT, 'side')).toEqual(['tasks', 'team']);
-    expect(visibleBlocks(DEFAULT_LAYOUT, 'main').slice(0, 3)).toEqual(['timeline', 'checkin', 'myDay']);
+    expect(visibleBlocks(COMPLETE_LAYOUT, 'side')).toEqual(['tasks', 'team']);
+    expect(visibleBlocks(COMPLETE_LAYOUT, 'main').slice(0, 3)).toEqual(['timeline', 'checkin', 'myDay']);
     expect(canCollapse('timeline')).toBe(true);
     expect(canCollapse('myDay')).toBe(true);
     expect(canCollapse('tasks')).toBe(false);
@@ -192,7 +193,9 @@ describe('Sala do meu jeito', () => {
     expect(read.order).toHaveLength(ROOM_BLOCKS.length);
     expect(read.hidden).toEqual(['team']);
     expect(normalizeLayout('lixo')).toEqual(DEFAULT_LAYOUT);
-    expect(normalizeLayout({ mode: 'outro' }).mode).toBe('complete');
+    expect(normalizeLayout({ mode: 'outro' }).mode).toBe('simple');
+    // Quem chega agora começa no Simples.
+    expect(DEFAULT_LAYOUT.mode).toBe('simple');
   });
 
   it('todo bloco tem nome na tela', () => {

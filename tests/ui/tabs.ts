@@ -53,3 +53,9 @@ export async function openAgent(page: Page, agent: string): Promise<Locator> {
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
   return row.locator(':scope > [role="region"]');
 }
+
+/** "Agendar Subida": fica em "Mais ações" desde a 0.46.0, para sobrar menos botão à vista na Sala. */
+export async function openSchedule(page: Page): Promise<void> {
+  await openMoreActions(page);
+  await page.getByRole('dialog', { name: 'Mais ações' }).getByRole('button', { name: 'Agendar Subida' }).click();
+}

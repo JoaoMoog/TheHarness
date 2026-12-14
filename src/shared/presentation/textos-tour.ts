@@ -23,7 +23,7 @@ export const tourTexts = {
       title: 'Boas-vindas! Comece pelas conexões',
       body: [
         'O Maestro junta o seu dia de dev numa tela só. São seis paradas, para você sair daqui já trabalhando.',
-        'Cada ponto aqui é uma conexão: verde ligada, vermelho com problema. Conecte o Azure DevOps primeiro: é de lá que vêm os seus cards, repositórios e pipelines.',
+        'Aqui embaixo, no menu da esquerda, ficam as conexões: verde ligada, vermelho com problema. Conecte o Azure DevOps primeiro: é de lá que vêm os seus cards, repositórios e pipelines.',
       ],
     },
     tasks: {

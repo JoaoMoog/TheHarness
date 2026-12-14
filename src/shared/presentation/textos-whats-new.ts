@@ -18,6 +18,21 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.46.0',
+    items: [
+      {
+        title: 'Menu na lateral',
+        text: 'Os lugares do app ficam num menu à esquerda, com as partes do lugar aberto logo embaixo. As conexões ficam no pé do menu. "Recolher" deixa só os ícones.',
+        go: { label: 'Ver na Sala', to: { screen: 'control' } },
+      },
+      {
+        title: 'Sala mais leve para começar',
+        text: 'Quem abre o Maestro pela primeira vez vê a Sala no modo Simples e, sem conexão, só os Primeiros passos e as tarefas. "Agendar Subida" foi para "Mais ações". Para ver tudo, use "O que eu vejo".',
+        go: { label: 'Abrir O que eu vejo', to: { screen: 'settings', part: 'functions' } },
+      },
+    ],
+  },
+  {
     version: '0.45.0',
     items: [
       {
