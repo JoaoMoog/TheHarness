@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { forApproval } from '@shared/domain/control/room';
+import { approvalKeyOf, forApproval } from '@shared/domain/control/room';
+import type { Task } from '@shared/domain/model';
 import type { Approval } from '@shared/domain/control/room';
 import { dayAndTime } from '@shared/presentation/format/dates';
 import { taskRoute } from '@shared/contracts/routes';
@@ -19,7 +20,10 @@ import { When } from './live-feed';
 
 export function approvalKind(item: Approval): Kind {
   if (item.kind === 'tell-requester') return 'ok';
-  if (item.kind === 'wiki') return 'agent';
+  if (item.kind === 'wiki' || item.kind === 'bug-fix' || item.kind === 'build-fix' || item.kind === 'branch-resolution') return 'agent';
+  if (item.kind === 'flaky' || item.kind === 'pr-env-off') return 'release';
+  if (item.kind === 'drift-back' || item.kind === 'hotfix-back') return 'pr';
+  if (item.kind === 'homolog-post' || item.kind === 'card-sync' || item.kind === 'incident') return 'card';
   return item.kind === 'request' ? 'request' : item.kind === 'teams-card' ? 'card' : item.kind === 'release-plan' ? 'release' : item.kind === 'fix' ? 'agent' : item.kind === 'pr-replies' ? 'pr' : 'card';
 }
 
@@ -33,14 +37,38 @@ export interface ApprovalLine {
   run: () => Promise<unknown> | void;
   /** Abre uma janela: não precisa do "Feito", a janela já diz. */
   opensDialog: boolean;
+  /** O que aprovar vai fazer lá fora, numa frase ou mais (a caixa "Para aprovar" mostra). */
+  effect: string[];
 }
 
 /** O que dizer e o que fazer com cada coisa para aprovar: o bloco da Sala e a caixa "Precisa de mim" usam o mesmo. */
 export function useApprovalLine(): (item: Approval) => ApprovalLine {
   const { api, snapshot, now, open, setPicked } = useApp();
   const a = c.approvals;
-  function lines(item: Approval): Omit<ApprovalLine, 'opensDialog'> {
+  const k = t.consent;
+  const taskRef = (task: Task): string => `${cardRef(task)} ${task.title}`.trim();
+  function lines(item: Approval): Omit<ApprovalLine, 'opensDialog' | 'effect'> {
     switch (item.kind) {
+      case 'bug-fix':
+        return { title: k.item.bugFix, detail: taskRef(item.task), action: k.approve, run: () => api.startFix(item.task.id, { draft: true, why: 'bug' }) };
+      case 'build-fix':
+        return { title: k.item.buildFix(item.pipeline), detail: taskRef(item.task), action: k.approve, run: () => api.startFix(item.task.id, { why: 'build' }) };
+      case 'flaky':
+        return { title: k.item.flaky(item.pipeline), detail: taskRef(item.task), action: k.approve, run: () => api.retryFlakyRun(item.runId) };
+      case 'branch-resolution':
+        return { title: k.item.branchResolution(item.repository), detail: taskRef(item.task), action: k.approve, run: () => api.useBranchResolution(item.task.id, item.repositoryId) };
+      case 'drift-back':
+        return { title: k.item.driftBack(item.repository), detail: `${item.sha.slice(0, 7)} · ${item.subject}`, action: k.approve, run: () => api.bringBackDrift({ repositoryId: item.repositoryId, sha: item.sha }) };
+      case 'hotfix-back':
+        return { title: k.item.hotfixBack(item.name), detail: '', action: k.approve, run: () => api.bringBackHotfix(item.releaseId) };
+      case 'homolog-post':
+        return { title: k.item.homologPost(item.chat), detail: taskRef(item.task), action: k.approve, run: () => api.postToHomologGroup(item.task.id) };
+      case 'card-sync':
+        return { title: k.item.cardSync, detail: taskRef(item.task), action: k.approve, run: () => api.sendCardChanges(item.task.id) };
+      case 'pr-env-off':
+        return { title: k.item.prEnvOff(item.name), detail: '', action: k.approve, run: () => api.stopPrEnvironment(item.envId) };
+      case 'incident':
+        return { title: k.item.incident(item.alarm), detail: '', action: k.approve, run: () => api.makeIncidentCard(item.incidentId) };
       case 'fix':
         return { title: a.fix, detail: a.fixDetail(`${cardRef(item.task)} ${item.task.title}`), action: item.url ? a.view : a.approve, run: () => (item.url ? void window.open(item.url, '_blank', 'noreferrer') : navigate(taskRoute(item.task))) };
       case 'pr-replies':
@@ -95,11 +123,54 @@ export function useApprovalLine(): (item: Approval) => ApprovalLine {
     }
   }
   const opensDialog = (item: Approval): boolean => item.kind === 'release-plan' || item.kind === 'fix' || item.kind === 'tell-requester' || (item.kind === 'wiki' && item.ready);
-  return (item) => ({ ...lines(item), opensDialog: opensDialog(item) });
+  function effect(item: Approval): string[] {
+    const e = k.effect;
+    switch (item.kind) {
+      case 'fix':
+        return [e.fix];
+      case 'pr-replies':
+        return [e.prReplies];
+      case 'card-message':
+        return [item.action === 'reply' ? e.cardReply : e.cardApply];
+      case 'test-plan':
+        return [e.testPlan];
+      case 'request':
+        return [e.request];
+      case 'teams-card':
+        return [e.teamsCard];
+      case 'bug-fix':
+        return [e.bugFix];
+      case 'build-fix':
+        return [e.buildFix];
+      case 'flaky':
+        return [e.flaky];
+      case 'branch-resolution':
+        return [e.branchResolution(item.base)];
+      case 'drift-back':
+        return [e.driftBack(item.subject)];
+      case 'hotfix-back':
+        return [e.hotfixBack];
+      case 'homolog-post':
+        return [e.homologPost];
+      case 'card-sync':
+        return [...(item.move ? [e.cardMove(item.move.from, item.move.to)] : []), ...(item.notes > 0 ? [e.cardNotes(item.notes)] : []), ...(item.homolog > 0 ? [e.cardHomolog(item.homolog)] : [])];
+      case 'pr-env-off':
+        return [e.prEnvOff(k.offReason[item.reason])];
+      case 'incident':
+        return [e.incident];
+      case 'wiki':
+        return [item.ready ? e.wikiReady : e.wikiSuggest];
+      case 'tell-requester':
+        return [e.tell];
+      case 'release-plan':
+        return [e.releasePlan];
+    }
+  }
+  return (item) => ({ ...lines(item), opensDialog: opensDialog(item), effect: effect(item) });
 }
 
 /** A chave de uma linha para aprovar, estável entre leituras. */
-export const approvalRowKey = (item: Approval): string => `${item.kind}-${'task' in item ? item.task.id : 'inboxId' in item ? item.inboxId : 'plan'}-${'messageId' in item ? item.messageId : ''}`;
+export const approvalRowKey = (item: Approval): string => approvalKeyOf(item);
 
 export function Approvals(): ReactNode {
   const { snapshot, now, systemId, notify } = useApp();

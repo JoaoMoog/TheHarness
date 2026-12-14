@@ -21,10 +21,15 @@ configurar, como instalar e como testar. Abra o arquivo no navegador.
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.43.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.44.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.44.0
+
+- **Nada sai do Maestro sem o seu ok.** Abrir PR, criar ou mudar card, comentar, postar no Teams, rodar pipeline: o que o Maestro faria sozinho agora espera você na aba "Para aprovar" do sino. Cada linha diz o que vai acontecer; aprove ou recuse uma a uma, ou marque várias e decida de uma vez. O "fazer sozinho" que vinha ligado de antes foi desligado.
+- **Deixar rodar sozinho, só se você quiser.** No fim da aba "Para aprovar", "Deixar rodar sozinho" lista cada tipo de ação com uma chave. Tudo vem desligado; ligue só o que você confia que pode acontecer sem você olhar.
 
 ### 0.43.0
 
@@ -241,7 +246,7 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 | Saúde por repositório | Cada repositório em desenvolvimento, homologação e produção: verde, rodando, quebrado ou divergente. | O que tem problema vem primeiro. Clique numa célula para ver o log ou levar um commit de volta para a dev. |
 | Serviços no Datadog | Cada serviço que o Datadog olha, com o pior estado dos monitores dele e os erros nos logs da última hora. Os que pedem atenção vêm primeiro. Só aparece com o Datadog conectado. | Clique em "Ver erros no Datadog" para abrir os logs do serviço. Um monitor em alerta também aparece em "Erros em produção" e pode virar card de bug. |
 | Custo da AWS | Quanto cada sistema custou na AWS na última semana, comparado com a semana anterior, lido do Cost Explorer pela tag de custo dos recursos. Um aumento grande logo depois de uma Subida aparece em destaque e vira aviso. | Defina a tag (AWS_CUSTO_TAG) e o quanto a mais vira aviso (AWS_CUSTO_ALERTA) em Ajustes › Avançado. Cada leitura custa US$ 0,01; o Maestro lê no máximo a cada 6 horas. |
-| Para aprovar | O que os agentes de IA fizeram e espera o seu ok: correções, respostas a revisões, cards, roteiros de teste, a mensagem para quem pediu (quando chega em produção) e a página da wiki do sistema. | Confira e aprove com um clique. Nada sobe nem é enviado sem você. |
+| Para aprovar | Tudo o que o Maestro faria lá fora e espera o seu ok: PR de correção, respostas a revisões, card novo ou mudado, comentário, post no Teams, pipeline de novo, PR de volta para a dev, a mensagem para quem pediu e a página da wiki. Nada disso acontece sozinho. | No sino, aba "Para aprovar": veja o que cada um vai fazer e aprove ou recuse, um a um ou marcando vários. Em "Deixar rodar sozinho" você libera um tipo, se quiser; tudo vem desligado. |
 | Projetos | Quanto falta em cada projeto e se ele está no prazo, pelos cards e prazos de cada sistema. | Clique num projeto para ver o card que pode atrasar. |
 
 #### Nas outras telas

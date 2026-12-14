@@ -86,7 +86,7 @@ export const homologGroupTexts = {
     noGroups: 'Nenhuma conversa em grupo achada. Crie o grupo no Teams, mande uma mensagem nele e tente de novo.',
     members: (count: number) => plural(count, '1 pessoa', `${count} pessoas`),
     modeLabel: 'Quando postar',
-    mode: { fazer: 'Sozinho, quando a tarefa chega em homologação', propor: 'Só quando eu clicar em "Postar no grupo"' },
+    mode: { fazer: 'Sozinho, quando a tarefa chega em homologação', propor: 'Pede o meu ok em "Para aprovar" (ou eu clico em "Postar no grupo")' },
     saved: 'Pronto. Vale para as próximas tarefas em homologação.',
     cleared: 'Pronto. Nada mais vai para o grupo.',
     permissions: 'Pede duas permissões a mais no aplicativo do Entra ID: ChatMessage.Send e Files.ReadWrite. Depois de adicionar, conecte o Microsoft 365 de novo.',

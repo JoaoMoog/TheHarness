@@ -1,3 +1,4 @@
+import { mayActAlone } from '../../domain/control/consent';
 import type { MaestroApi, Snapshot } from '../../contracts/api';
 import { variableValue } from '../../domain/connections/variables';
 import {
@@ -174,8 +175,8 @@ export function prEnvironmentsActions(host: PrEnvironmentsHost): PrEnvironmentsA
           }
         }
       }
-      if (!settings) return;
-      // O que deve desligar sozinho.
+      // O que deve desligar: sozinho, só com isso liberado; senão, espera o ok em "Para aprovar" (`domain/control/proposals`).
+      if (!settings || !mayActAlone(read().settings, 'prEnvOff')) return;
       const snapshot = read();
       const open = new Set(
         prEnvCandidates({ settings, repositories: snapshot.repositories, tasks: snapshot.tasks, reviewRequests: snapshot.reviewRequests }).map((each) => each.key),

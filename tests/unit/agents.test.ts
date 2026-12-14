@@ -124,7 +124,7 @@ describe('o agente que corrige o build quebrado', () => {
       comments.push({ pullRequestId, text: input.text, status: input.status });
       return thread(org, project, repository, pullRequestId, input);
     };
-    const app = host(services);
+    const app = host(services, setting('fazer'));
     const started = app.actions.fixBrokenBuild('run-4');
     expect(started).toBeDefined();
     expect(app.get().runs.find((run) => run.id === 'run-4')?.autoFixAt).toBe(NOW.toISOString());
@@ -154,37 +154,39 @@ describe('o agente que corrige o build quebrado', () => {
       statuses.push(args[4].status);
       return thread(...args);
     };
-    const app = host(services);
+    const app = host(services, setting('fazer'));
     await app.actions.fixBrokenBuild('run-4')!.done;
     expect(app.task('t-5120').fix?.review?.verdict).toBe('blocking');
     expect(statuses.every((status) => status === 'active')).toBe(true);
   });
 
   it('com "propor" ou "desligada", só o botão; sem revisão com REVISAO_IA=desligada', async () => {
+    // Sem a pessoa escolher "fazer", nada começa sozinho (0.44.0): a correção espera o ok em "Para aprovar".
+    expect(host(fakes()).actions.fixBrokenBuild('run-4')).toBeUndefined();
     expect(host(fakes(), setting('propor')).actions.fixBrokenBuild('run-4')).toBeUndefined();
     expect(host(fakes(), setting('desligada')).actions.fixBrokenBuild('run-4')).toBeUndefined();
 
-    const noReview = host(fakes(), (snapshot) => ({ ...snapshot, variables: [...snapshot.variables.filter((variable) => variable.name !== 'REVISAO_IA'), { name: 'REVISAO_IA', value: 'desligada', set: true, source: 'you' }] }));
+    const noReview = host(fakes(), (snapshot) => ({ ...setting('fazer')(snapshot), variables: [...setting('fazer')(snapshot).variables.filter((variable) => variable.name !== 'REVISAO_IA'), { name: 'REVISAO_IA', value: 'desligada', set: true, source: 'you' }] }));
     await noReview.actions.fixBrokenBuild('run-4')!.done;
     expect(noReview.task('t-5120').fix).toMatchObject({ status: 'done', auto: true });
     expect(noReview.task('t-5120').fix?.review).toBeUndefined();
   });
 
   it('não começa sozinho onde a IA não pode ler, nem depois de tentar duas vezes na tarefa', () => {
-    const closed = host(fakes(), (snapshot) => ({ ...snapshot, systems: snapshot.systems.map((system) => ({ ...system, aiAllowed: false })) }));
+    const closed = host(fakes(), (snapshot) => ({ ...setting('fazer')(snapshot), systems: snapshot.systems.map((system) => ({ ...system, aiAllowed: false })) }));
     expect(closed.actions.fixBrokenBuild('run-4')).toBeUndefined();
     expect(closed.task('t-5120').fix).toBeUndefined();
 
     const tired = host(fakes(), (snapshot) => {
       const failed = snapshot.runs.find((run) => run.id === 'run-4')!;
       const older = (id: string, hours: number) => ({ ...failed, id, startedAt: new Date(new Date(failed.startedAt).getTime() - hours * 3_600_000).toISOString(), autoFixAt: failed.startedAt });
-      return { ...snapshot, runs: [...snapshot.runs, older('run-old-1', 2), older('run-old-2', 3)] };
+      return { ...setting('fazer')(snapshot), runs: [...snapshot.runs, older('run-old-1', 2), older('run-old-2', 3)] };
     });
     expect(tired.actions.fixBrokenBuild('run-4')).toBeUndefined();
   });
 
   it('uma correção pedida à mão para a mesma falha conta: o agente não abre outra', async () => {
-    const app = host(fakes());
+    const app = host(fakes(), setting('fazer'));
     await app.actions.beginFix('t-5120').done;
     expect(app.task('t-5120').fix).toMatchObject({ fromRunId: 'run-4' });
     expect(app.task('t-5120').fix?.auto).toBeUndefined();

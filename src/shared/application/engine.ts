@@ -54,6 +54,7 @@ import type { CloudEvidence } from '../domain/cloudformation/model';
 import { dependencyActions } from './delivery/dependencies';
 import { estimateActions } from './tasks/estimates';
 import { boardActions } from './tasks/board';
+import { withDismissed } from '../domain/control/room';
 import { cardWritingActions } from './tasks/card-writing';
 import { myDayActions } from './tasks/my-day';
 import { cardActions } from './tasks/cards';
@@ -783,6 +784,15 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     startPrEnvironment: prEnv.startPrEnvironment,
     stopPrEnvironment: prEnv.stopPrEnvironment,
     keepPrEnvironment: prEnv.keepPrEnvironment,
+    // A caixa "Para aprovar" (`domain/control/consent`): o que o Maestro faria sozinho só vai com o ok da pessoa.
+    retryFlakyRun: promotion.retryFlakyRun,
+    async sendCardChanges(taskId) {
+      await board.send(taskId);
+      await homolog.sendCardNotes(taskId);
+    },
+    async dismissApprovals(keys) {
+      update(withDismissed(snapshot, keys));
+    },
     async promote(input) {
       await promotion.promote(input);
       void promotion.tick().catch(() => undefined);

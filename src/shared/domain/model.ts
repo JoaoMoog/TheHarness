@@ -22,6 +22,7 @@ export type { DataAnalysis, AnalysisQuery, AnalysisConfidence, DataAnalysisAnswe
 export type { CloudCheck, CloudAsk, CloudEvidence, CloudCheckAnswer, CloudVerdict, CfnFinding, CfnChange, CfnValidation } from './cloudformation/model';
 export * from './quality/model';
 import type { AutoModes } from './ai/autopilot';
+import type { AloneKind } from './control/consent';
 import type { AlertGroup } from './control/alerts';
 import type { DayLogSettings } from './checkin/model';
 import type { AgentFlow, AgentGuides, AgentLevels, AgentModels, AiModelCatalog } from './ai/model';
@@ -126,6 +127,12 @@ export interface Settings {
   releaseScheduler: ReleaseSchedulerSettings;
   /** O que cada agente automático faz sozinho (`domain/ai/autopilot`). Ausente: o padrão de cada um. */
   agents?: AutoModes;
+  /** Os tipos de ação sem escolha própria que a pessoa liberou para rodar sozinhos (`domain/control/consent`). Ausente: nenhum. */
+  alone?: AloneKind[];
+  /** A versão da regra "tudo pede aprovação" já aplicada (`domain/control/consent`). Ausente: ainda não. */
+  consent?: number;
+  /** O que a pessoa recusou na caixa "Para aprovar" (`domain/control/room` dismissKeyOf), os mais novos primeiro. */
+  dismissedApprovals?: string[];
   /** O que cada agente deve e não deve fazer, e o modelo padrão de todos (`domain/ai/agent-guides`). Ausente: os textos de fábrica. */
   agentGuides?: AgentGuides;
   /** Os fluxos de agentes por tipo de trabalho (`domain/ai/flows`). Ausente: os de fábrica. */

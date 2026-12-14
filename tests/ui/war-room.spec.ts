@@ -52,6 +52,13 @@ test.describe('Produção: sala de guerra, hotfix e custo da AWS', () => {
     await expect(hotfix.getByRole('button', { name: 'Subir agora' })).toBeDisabled();
     await hotfix.getByLabel('Por que subir agora (fica registrado)').fill('Segunda via fora do ar');
     await hotfix.getByRole('button', { name: 'Subir agora' }).click();
+    // Em produção, a volta para a dev espera o ok da pessoa (0.44.0): nada de PR sozinho.
+    await expect(async () => {
+      await openTab(page, 'Resumo');
+      await expect(hotfix.getByRole('button', { name: 'Levar para a dev agora' })).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 20_000 });
+    await expect(hotfix.getByRole('link', { name: /→ develop/ })).toHaveCount(0);
+    await hotfix.getByRole('button', { name: 'Levar para a dev agora' }).click();
     await expect(async () => {
       await openTab(page, 'Resumo');
       await expect(hotfix.getByText('Hotfix concluído: em produção e a caminho da dev.')).toBeVisible({ timeout: 1000 });

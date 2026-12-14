@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.43.0</title>
+<title>Guia do Maestro 0.44.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -163,7 +163,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <tr><td>Saúde por repositório</td><td>Cada repositório em desenvolvimento, homologação e produção: verde, rodando, quebrado ou divergente.</td><td>O que tem problema vem primeiro. Clique numa célula para ver o log ou levar um commit de volta para a dev.</td></tr>
 <tr><td>Serviços no Datadog</td><td>Cada serviço que o Datadog olha, com o pior estado dos monitores dele e os erros nos logs da última hora. Os que pedem atenção vêm primeiro. Só aparece com o Datadog conectado.</td><td>Clique em &quot;Ver erros no Datadog&quot; para abrir os logs do serviço. Um monitor em alerta também aparece em &quot;Erros em produção&quot; e pode virar card de bug.</td></tr>
 <tr><td>Custo da AWS</td><td>Quanto cada sistema custou na AWS na última semana, comparado com a semana anterior, lido do Cost Explorer pela tag de custo dos recursos. Um aumento grande logo depois de uma Subida aparece em destaque e vira aviso.</td><td>Defina a tag (AWS_CUSTO_TAG) e o quanto a mais vira aviso (AWS_CUSTO_ALERTA) em Ajustes › Avançado. Cada leitura custa US$ 0,01; o Maestro lê no máximo a cada 6 horas.</td></tr>
-<tr><td>Para aprovar</td><td>O que os agentes de IA fizeram e espera o seu ok: correções, respostas a revisões, cards, roteiros de teste, a mensagem para quem pediu (quando chega em produção) e a página da wiki do sistema.</td><td>Confira e aprove com um clique. Nada sobe nem é enviado sem você.</td></tr>
+<tr><td>Para aprovar</td><td>Tudo o que o Maestro faria lá fora e espera o seu ok: PR de correção, respostas a revisões, card novo ou mudado, comentário, post no Teams, pipeline de novo, PR de volta para a dev, a mensagem para quem pediu e a página da wiki. Nada disso acontece sozinho.</td><td>No sino, aba &quot;Para aprovar&quot;: veja o que cada um vai fazer e aprove ou recuse, um a um ou marcando vários. Em &quot;Deixar rodar sozinho&quot; você libera um tipo, se quiser; tudo vem desligado.</td></tr>
 <tr><td>Projetos</td><td>Quanto falta em cada projeto e se ele está no prazo, pelos cards e prazos de cada sistema.</td><td>Clique num projeto para ver o card que pode atrasar.</td></tr>
 </tbody></table></div>
 <h3 style="margin-top:1.4em">Nas outras telas</h3>
@@ -206,6 +206,11 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.44.0</h3>
+<ul class="news">
+<li><b>Nada sai do Maestro sem o seu ok.</b> Abrir PR, criar ou mudar card, comentar, postar no Teams, rodar pipeline: o que o Maestro faria sozinho agora espera você na aba &quot;Para aprovar&quot; do sino. Cada linha diz o que vai acontecer; aprove ou recuse uma a uma, ou marque várias e decida de uma vez. O &quot;fazer sozinho&quot; que vinha ligado de antes foi desligado.</li>
+<li><b>Deixar rodar sozinho, só se você quiser.</b> No fim da aba &quot;Para aprovar&quot;, &quot;Deixar rodar sozinho&quot; lista cada tipo de ação com uma chave. Tudo vem desligado; ligue só o que você confia que pode acontecer sem você olhar.</li>
+</ul>
 <h3>0.43.0</h3>
 <ul class="news">
 <li><b>Plano da semana, Primeiro dia e sala de guerra em modal.</b> Os três abrem por cima da tela, sem trocar de lugar: o Plano da semana fica em &quot;Mais ações&quot; e no Ctrl K, o Primeiro dia no botão do alto do Cérebro e a sala de guerra no erro em produção, dentro do &quot;Agora&quot;. Fechar o modal volta para onde você estava.</li>
@@ -222,11 +227,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <h3>0.40.0</h3>
 <ul class="news">
 <li><b>Ajustes organizados no monitor grande.</b> Num monitor grande, o &quot;Nesta página&quot; vira uma coluna à esquerda que mostra onde você está, e as perguntas e os cartões dos Ajustes ficam em duas colunas, sem buracos: a página ficou com quase metade do tamanho. Cada pergunta tem menos texto; os nomes técnicos continuam em Avançado. Em Conexões, os cartões ficam três por linha.</li>
-</ul>
-<h3>0.39.0</h3>
-<ul class="news">
-<li><b>Microsoft 365 e Teams num cartão só.</b> O calendário e o Teams usam o mesmo aplicativo do Entra ID, então agora são uma conexão só: você cola o ID do aplicativo, entra uma vez com a sua conta e o Maestro liga o que o aplicativo puder ler (calendário, conversas do Teams, grupo de homologação). O cartão mostra o que ficou ligado e o que falta pedir à TI. Quem já estava conectado no Teams continua conectado.</li>
-<li><b>Datadog pelo endereço, sem token.</b> Cole o endereço que você usa no navegador (como https://suaempresa.datadoghq.com) e clique em Entrar no Datadog: o Datadog abre, você clica em Authorize e volta conectado. O token ficou em &quot;Outras formas de entrar&quot;, para contas de serviço.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -343,7 +343,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.43.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.44.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

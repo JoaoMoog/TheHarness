@@ -105,7 +105,8 @@ async function open(azure: Partial<AzureService>, extra: { settings?: Partial<Pe
     variables: { AZURE_DEVOPS_ORG: { value: ORG, source: 'connect' } },
     connections: [{ id: 'azure', connected: true, account: 'voce@empresa.com.br', method: 'pat', checkedAt: '2026-11-25T08:00:00.000Z' }],
   };
-  state.settings = { ...state.settings, ...extra.settings };
+  // O card anda sozinho só com os cards liberados (0.44.0): estes testes são do envio, então começam liberados.
+  state.settings = { ...state.settings, alone: ['cards'], ...extra.settings };
   const store = createMemoryStore(state);
   const engine = await createEngine({
     store,

@@ -1267,6 +1267,7 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
       releaseFreeze: { weekdays: [], monthEndDays: 0, dates: [], windows: [], periods: [] },
       releaseScheduler: { enabled: true, project: '', pool: '', mergeWaitMinutes: 60 },
       agents: {},
+      consent: 1,
     },
     variables: variablesOf(
       {

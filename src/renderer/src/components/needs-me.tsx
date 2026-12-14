@@ -16,7 +16,8 @@ import { ReviewItem } from '@/components/review-request';
 import { FollowUpsPanel, reasonText } from '@/components/follow-ups';
 import { News, linkOf } from '@/components/news';
 import { useGo } from '@/components/alerts';
-import { Approvals, useApprovalLine } from '@/screens/control/approvals';
+import { useApprovalLine } from '@/screens/control/approvals';
+import { ApprovalInbox } from '@/components/approval-inbox';
 import { useApp } from '@/lib/app';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
@@ -201,7 +202,7 @@ export function NeedsMeTab({ first = 'all', alerts }: { first?: NeedFilter; aler
         />
       </div>
       {filter === 'all' ? <AllNeeds items={items} /> : null}
-      {filter === 'approve' ? <Approvals /> : null}
+      {filter === 'approve' ? <ApprovalInbox /> : null}
       {filter === 'review' ? <Reviews /> : null}
       {filter === 'due' ? <FollowUpsPanel /> : null}
       {filter === 'news' ? <News /> : null}
@@ -229,7 +230,7 @@ export function NeedsMeBlock(): ReactNode {
         {items.length > 0 ? (
           <span className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-muted px-1.5 text-xs font-medium text-muted-foreground tabular-nums">{items.length}</span>
         ) : null}
-        <Button size="sm" variant="ghost" className="ml-auto" icon={<Bell aria-hidden className="size-4" />} onClick={() => open({ kind: 'alerts' })}>
+        <Button size="sm" variant="ghost" className="ml-auto" icon={<Bell aria-hidden className="size-4" />} onClick={() => open({ kind: 'alerts', tab: 'needs' })}>
           {items.length > ROOM_NEEDS ? n.seeAll(items.length) : n.openBox}
           <ChevronRight aria-hidden className="size-3.5" />
         </Button>

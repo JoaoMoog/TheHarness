@@ -68,11 +68,11 @@ describe('o que a IA lê', () => {
 });
 
 describe('o agente que corrige o build', () => {
-  it('corrige sozinho por padrão; "propor" e "desligada" deixam com a pessoa', () => {
+  it('pede aprovação por padrão (0.44.0); só "fazer", escolhido pela pessoa, corrige sozinho', () => {
     const mode = (value?: string) => buildFixModeOf({ variables: value === undefined ? [] : [{ name: 'BUILD_CORRECAO_IA', value, set: true, source: 'you' }] });
-    expect(mode()).toBe('fazer');
-    expect(mode(' Propor ')).toBe('propor');
+    expect(mode()).toBe('propor');
+    expect(mode(' Fazer ')).toBe('fazer');
     expect(mode('desligada')).toBe('desligada');
-    expect(mode('qualquer')).toBe('fazer');
+    expect(mode('qualquer')).toBe('propor');
   });
 });

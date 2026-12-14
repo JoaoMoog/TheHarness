@@ -20,7 +20,8 @@ async function connectTeamsAndChooseGroup(page: Page): Promise<void> {
   await settings.getByRole('button', { name: 'Ver os meus grupos' }).click();
   await settings.getByLabel('Grupo', { exact: true }).selectOption({ label: 'Homologação - Pagamentos (9 pessoas)' });
   await expect(page.getByRole('status')).toContainText('Vale para as próximas tarefas em homologação.');
-  await expect(settings.getByLabel('Quando postar')).toHaveValue('fazer');
+  // Tudo pede o ok da pessoa (0.44.0): postar sozinho é uma escolha dela.
+  await expect(settings.getByLabel('Quando postar')).toHaveValue('propor');
 }
 
 test('posta a tarefa em homologação no grupo do Teams e a aprovação de quem testa chega sozinha', async ({ page }) => {

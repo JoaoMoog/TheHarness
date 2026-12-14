@@ -71,6 +71,7 @@ import { qualityTexts } from './textos-quality';
 import { functionsTexts, needsMeTexts } from './textos-arrumar';
 import { agentListTexts, resumeTexts } from './textos-resume';
 import { proofTexts } from './textos-proof';
+import { consentTexts } from './textos-consent';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -128,6 +129,7 @@ export const t = {
   datadog: datadogTexts,
   /** Pôr à prova: a conferência de verdade, o modo ensaio e o que já rodou (`textos-proof.ts`). */
   proof: proofTexts,
+  consent: consentTexts,
   homologGroup: homologGroupTexts,
   costs: costsTexts,
   /** Os bancos de dados (`textos-databases.ts`). */
@@ -2530,7 +2532,7 @@ export const t = {
       MODELO_BASICO:
         'O modelo do agente que lê as mensagens do Teams e decide se são pedidos. "basico" (padrão): o do nível do organizador na tela Agentes (Econômico, o mais barato da lista do Copilot, se você não trocou); sem a lista ainda, "auto". Só para fixar o ID de um modelo do Copilot.',
       BUILD_CORRECAO_IA:
-        'Quando a pipeline de uma tarefa quebra por erro no código ou num teste. "fazer" (padrão): a IA lê o log, corrige numa branch nova, abre o pull request para dev e revisa ele, sem você pedir; você só aprova. "propor": mostra o botão "Corrigir com a IA". "desligada": nem o botão.',
+        'Quando a pipeline de uma tarefa quebra por erro no código ou num teste. "propor" (padrão): a correção espera o seu ok em "Para aprovar", no sino, e o botão "Corrigir com a IA" fica na pipeline. "fazer": a IA lê o log, corrige numa branch nova, abre o pull request e revisa ele sem perguntar. "desligada": nem o botão.',
       AWS_ENTRADA:
         '"navegador": o botão Entrar na AWS abre o login da AWS no navegador, você escolhe a sessão do console (o seu perfil de dev, por exemplo) e pronto; o app guarda o login no perfil da AWS e renova sozinho. "perfil" (padrão): as chaves de acesso ou o perfil abaixo, como antes.',
       AWS_REGION: 'A região da AWS da empresa, como us-east-1 ou sa-east-1.',

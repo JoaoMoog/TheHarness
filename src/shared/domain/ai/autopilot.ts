@@ -7,7 +7,8 @@ import { canAfford, runCeiling } from '../tasks/auto';
  * que só prepara para a pessoa decidir. Cada um tem um modo, escolhido na tela
  * Agentes:
  *
- * - `fazer`: faz e conta o que fez (na tarefa, no histórico);
+ * - `fazer`: faz e conta o que fez (na tarefa, no histórico). Só quando a
+ *   pessoa escolheu: nada que escreve fora do app vem assim (`domain/control/consent`);
  * - `propor`: prepara tudo e deixa um botão para a pessoa confirmar;
  * - `desligado`: fica como antes, só no clique.
  *
@@ -41,16 +42,17 @@ export type AutoMode = 'fazer' | 'propor' | 'desligado';
 
 /** Os modos que cada agente oferece, e o que vale quando a pessoa não escolheu. */
 export const AUTO_AGENTS: Readonly<Record<AutoAgentId, { modes: readonly AutoMode[]; default: AutoMode }>> = {
-  bug: { modes: ['fazer', 'propor', 'desligado'], default: 'fazer' },
-  flaky: { modes: ['fazer', 'desligado'], default: 'fazer' },
-  prReplies: { modes: ['fazer', 'propor', 'desligado'], default: 'fazer' },
-  cardMessages: { modes: ['fazer', 'propor', 'desligado'], default: 'fazer' },
-  branchSync: { modes: ['fazer', 'propor', 'desligado'], default: 'fazer' },
+  // Desde a 0.44.0, nada que escreve fora do app vem em "fazer": tudo pede aprovação (`domain/control/consent`).
+  bug: { modes: ['fazer', 'propor', 'desligado'], default: 'propor' },
+  flaky: { modes: ['fazer', 'propor', 'desligado'], default: 'propor' },
+  prReplies: { modes: ['fazer', 'propor', 'desligado'], default: 'propor' },
+  cardMessages: { modes: ['fazer', 'propor', 'desligado'], default: 'propor' },
+  branchSync: { modes: ['fazer', 'propor', 'desligado'], default: 'propor' },
   testPlan: { modes: ['fazer', 'propor', 'desligado'], default: 'propor' },
   releasePlan: { modes: ['propor', 'desligado'], default: 'propor' },
   stoppedNote: { modes: ['fazer', 'desligado'], default: 'fazer' },
   commitMessage: { modes: ['fazer', 'desligado'], default: 'fazer' },
-  driftBack: { modes: ['fazer', 'propor'], default: 'fazer' },
+  driftBack: { modes: ['fazer', 'propor'], default: 'propor' },
 };
 
 /** A ordem em que a tela mostra os agentes: a do caminho de uma tarefa. */

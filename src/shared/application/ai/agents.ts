@@ -784,8 +784,8 @@ export function agentActions(host: AgentsHost): AgentActions {
     async validateWithAi(taskId) {
       beginReproduction(taskId);
     },
-    async startFix(taskId) {
-      beginFix(taskId);
+    async startFix(taskId, options) {
+      beginFix(taskId, { ...(options?.draft ? { draft: true } : {}), ...(options?.why ? { why: options.why } : {}) });
     },
     async stopAgentWork(taskId, work) {
       runs.get(key(taskId, work))?.controller.abort();

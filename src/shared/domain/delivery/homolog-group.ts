@@ -107,7 +107,8 @@ export function homologGroupOf(variables: readonly Variable[]): HomologGroupConf
   const chatId = variableValue(variables, 'TEAMS_HOMOLOGACAO_GRUPO')?.trim();
   if (!chatId) return null;
   const chatName = variableValue(variables, 'TEAMS_HOMOLOGACAO_NOME')?.trim() || 'Grupo de homologação';
-  const mode = variableValue(variables, 'TEAMS_HOMOLOGACAO') === 'propor' ? 'propor' : 'fazer';
+  // "propor" é o padrão desde a 0.44.0: o post só sai sozinho quando a pessoa escolheu "fazer".
+  const mode = variableValue(variables, 'TEAMS_HOMOLOGACAO') === 'fazer' ? 'fazer' : 'propor';
   return { chatId, chatName, mode };
 }
 

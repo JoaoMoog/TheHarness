@@ -1,3 +1,4 @@
+import { mayActAlone } from '../../domain/control/consent';
 import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { Release, ReleaseBranch, Task, TaskRepository } from '../../domain/model';
 import { hotfixBranchName, hotfixBranchOf, hotfixRepositories } from '../../domain/delivery/hotfix';
@@ -224,6 +225,8 @@ export function hotfixActions(host: HotfixHost): HotfixActions {
     async tick() {
       if (ticking) return ticking;
       ticking = (async () => {
+        // Sozinho, só com a volta do hotfix liberada; senão, espera o ok em "Para aprovar" (`domain/control/proposals`).
+        if (!mayActAlone(read().settings, 'hotfixBack')) return;
         for (const release of read().releases ?? []) {
           if (release.hotfix && release.status === 'live' && !release.hotfix.bringBack) await bringBack(release, false).catch(() => undefined);
         }

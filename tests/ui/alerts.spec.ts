@@ -140,7 +140,7 @@ test('"Precisa de mim": tudo num lugar só, com um filtro para cada tipo', async
   await expect(box(page).getByText(/^1–8 de \d+$/)).toBeVisible();
   // Cada filtro abre o bloco inteiro daquele tipo, com as ações dele.
   await box(page).locator('label').filter({ hasText: /^Aprovar \d+$/ }).click();
-  await expect(box(page).getByRole('heading', { name: /^Para aprovar/ })).toBeVisible();
+  await expect(box(page).locator('[data-approval-inbox]')).toBeVisible();
   await box(page).locator('label').filter({ hasText: /^Prazos \d+$/ }).click();
   await expect(box(page).getByTestId('follow-up').first()).toBeVisible();
   await box(page).locator('label').filter({ hasText: /^Novidades \d+$/ }).click();

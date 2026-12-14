@@ -1,3 +1,4 @@
+import { forApproval } from '@shared/domain/control/room';
 import { describe, expect, it, vi } from 'vitest';
 import type { Snapshot } from '@shared/contracts/api';
 import type { Pipeline } from '@shared/domain/model';
@@ -267,11 +268,30 @@ describe('a subida para desenvolvimento e homologação', () => {
     expect(explained).toHaveLength(1);
   });
 
-  it('quebrou por instabilidade: roda de novo uma vez sozinha, com as mesmas etapas', async () => {
+  it('quebrou por instabilidade, sem a pessoa liberar: não roda sozinha, pede aprovação, e roda quando ela aprova', async () => {
     const services = fakes({ pipelineFails: true });
     vi.spyOn(services.ai!, 'explainFailure').mockResolvedValue({ answer: JSON.stringify({ summary: 'O agente caiu no meio do build', cause: 'infra', suggestion: 'Rodar de novo.' }), credits: 0.3, model: 'm' });
     const started = vi.spyOn(services.azure!, 'runPipeline');
     const app = host(services, reviewOff(fixed(buildSampleSnapshot(NOW))));
+    await app.actions.findPipelines();
+    await app.actions.promote({ taskId: 't-4521', environment: 'dev' });
+    for (let index = 0; index < 3; index++) await app.actions.tick();
+    await vi.waitFor(() => expect(app.get().runs.find((run) => run.status === 'failed')?.failure?.status).toBe('done'));
+    expect(started).toHaveBeenCalledTimes(1);
+    const proposal = forApproval(app.get(), NOW, null).find((item) => item.kind === 'flaky');
+    expect(proposal).toMatchObject({ kind: 'flaky', task: { id: 't-4521' } });
+    await app.actions.retryFlakyRun(proposal!.kind === 'flaky' ? proposal!.runId : '');
+    expect(started).toHaveBeenCalledTimes(2);
+    expect(app.get().runs.some((run) => run.retryOf)).toBe(true);
+    expect(forApproval(app.get(), NOW, null).some((item) => item.kind === 'flaky')).toBe(false);
+  });
+
+  it('quebrou por instabilidade, com "fazer" escolhido: roda de novo uma vez sozinha, com as mesmas etapas', async () => {
+    const services = fakes({ pipelineFails: true });
+    vi.spyOn(services.ai!, 'explainFailure').mockResolvedValue({ answer: JSON.stringify({ summary: 'O agente caiu no meio do build', cause: 'infra', suggestion: 'Rodar de novo.' }), credits: 0.3, model: 'm' });
+    const started = vi.spyOn(services.azure!, 'runPipeline');
+    const start = reviewOff(fixed(buildSampleSnapshot(NOW)));
+    const app = host(services, { ...start, settings: { ...start.settings, agents: { flaky: 'fazer' } } });
     await app.actions.findPipelines();
     await app.actions.promote({ taskId: 't-4521', environment: 'dev' });
     for (let index = 0; index < 3; index++) await app.actions.tick();

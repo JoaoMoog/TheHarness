@@ -129,9 +129,9 @@ describe('ambiente de teste por PR: ligar e desligar pela pipeline', () => {
     return { actions, runs, get: () => snapshot };
   }
 
-  it('liga, fica no ar com o endereço, e desliga sozinho depois de 2 horas sem uso', async () => {
+  it('liga, fica no ar com o endereço, e desliga sozinho depois de 2 horas sem uso (liberado pela pessoa)', async () => {
     const clock = { now: NOW };
-    const { actions, runs, get } = host(clock);
+    const { actions, runs, get } = host(clock, (snapshot) => ({ ...snapshot, settings: { ...snapshot.settings, alone: ['prEnvOff'] } }));
     const settings = get().settings.prEnvironments!;
     const candidate = prEnvCandidates({ settings, repositories: get().repositories, tasks: get().tasks, reviewRequests: get().reviewRequests })[0]!;
     expect(await actions.startPrEnvironment(candidate.key)).toEqual({ ok: true });

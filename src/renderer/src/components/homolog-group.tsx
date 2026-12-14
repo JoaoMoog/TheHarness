@@ -262,8 +262,8 @@ export function HomologGroupSettings(): ReactNode {
       {chosen ? (
         <Field label={s.modeLabel} htmlFor={modeId}>
           <Select id={modeId} value={chosen.mode} onChange={(event) => void api.setVariable('TEAMS_HOMOLOGACAO', event.target.value).then(() => notify(s.saved))}>
-            <option value="fazer">{s.mode.fazer}</option>
             <option value="propor">{s.mode.propor}</option>
+            <option value="fazer">{s.mode.fazer}</option>
           </Select>
         </Field>
       ) : null}

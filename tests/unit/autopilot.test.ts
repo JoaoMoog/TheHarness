@@ -78,7 +78,9 @@ describe('os modos dos agentes automáticos', () => {
     expect(AUTO_AGENT_ORDER).toHaveLength(10);
     const settings = buildSampleSnapshot(NOW).settings;
     for (const id of AUTO_AGENT_ORDER) expect(autoModeOf(settings, id)).toBe(AUTO_AGENTS[id].default);
-    expect(readAutoModes({ bug: 'propor', flaky: 'propor', nada: 'fazer', testPlan: 'talvez' })).toEqual({ bug: 'propor' });
+    // Nada que escreve fora do app vem em "fazer" (0.44.0): tudo pede aprovação até a pessoa escolher.
+    for (const id of AUTO_AGENT_ORDER) if (id !== 'stoppedNote' && id !== 'commitMessage') expect(AUTO_AGENTS[id].default).not.toBe('fazer');
+    expect(readAutoModes({ bug: 'propor', releasePlan: 'fazer', nada: 'fazer', testPlan: 'talvez' })).toEqual({ bug: 'propor' });
     expect(readAutoModes('lixo')).toEqual({});
   });
 

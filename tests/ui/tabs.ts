@@ -35,6 +35,8 @@ export async function openMoreActions(page: Page): Promise<void> {
  */
 export async function openNeeds(page: Page, filter: 'Tudo' | 'Aprovar' | 'Revisar PR' | 'Prazos' | 'Novidades' | 'Avisos'): Promise<void> {
   await page.locator('[data-alerts-button]').click();
+  // O sino abre em "Para aprovar" quando há o que aprovar (0.44.0): a aba "Precisa de mim" vem com um clique.
+  await page.getByRole('dialog', { name: 'Caixa do Maestro' }).getByRole('tab', { name: /Precisa de mim/ }).click();
   await page.getByRole('dialog', { name: 'Caixa do Maestro' }).locator('label').filter({ hasText: new RegExp(`^${filter} \\d+$`) }).click();
 }
 

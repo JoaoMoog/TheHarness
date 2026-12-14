@@ -1,3 +1,4 @@
+import { mayActAlone } from '../../domain/control/consent';
 import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { CardCategory, CardNote, Task } from '../../domain/model';
 import { endsWork, openChildrenIn } from '../../domain/tasks/cards';
@@ -315,6 +316,8 @@ export function boardActions(host: BoardHost): BoardActions {
 
     send(taskId) {
       if (taskId) return send(taskId);
+      // Sozinho (sem uma tarefa pedida pela pessoa), o card só muda com os cards liberados; senão, espera o ok em "Para aprovar".
+      if (!mayActAlone(read().settings, 'cards')) return Promise.resolve();
       return Promise.all(read().tasks.map((task) => (waiting(task, read().settings) ? send(task.id) : Promise.resolve()))).then(() => undefined);
     },
 

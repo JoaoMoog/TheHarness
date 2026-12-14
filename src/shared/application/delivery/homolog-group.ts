@@ -1,3 +1,4 @@
+import { mayActAlone } from '../../domain/control/consent';
 import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { Task } from '../../domain/model';
 import type { TeamsMessage } from '../../domain/tasks/teams';
@@ -64,6 +65,8 @@ export type HomologGroupActions = Pick<MaestroApi, 'homologGroups' | 'postToHomo
   received(messages: readonly TeamsMessage[]): Promise<void>;
   /** Posta o que chegou em homologação (com "fazer") e lê os 👍 e as planilhas de tempos em tempos. */
   tick(): Promise<void>;
+  /** As reprovações e ponderações do grupo que ainda não foram para o card vão agora (a pessoa aprovou). */
+  sendCardNotes(taskId: string): Promise<void>;
 };
 
 /** As reações e a planilha de um post são lidas no máximo a cada tanto: cada leitura é uma ida ao Graph. */
@@ -218,7 +221,15 @@ export function homologGroupActions(host: HomologGroupHost): HomologGroupActions
       }
     }
 
-    // Reprovações e ponderações vão para o card, uma vez cada.
+    // Reprovações e ponderações vão para o card, uma vez cada: sozinhas só com os cards liberados; senão, esperam o ok em "Para aprovar".
+    if (mayActAlone(read().settings, 'cards')) await sendCardNotes(taskId);
+  }
+
+  /** As reprovações e ponderações do grupo que ainda não foram para o card. */
+  async function sendCardNotes(taskId: string): Promise<void> {
+    const task = read().tasks.find((candidate) => candidate.id === taskId);
+    const after = task?.homologPost;
+    if (!task || !after) return;
     const pending = notesForCard(after);
     const azure = services.azure;
     const org = variableValue(read().variables, 'AZURE_DEVOPS_ORG');
@@ -283,6 +294,7 @@ export function homologGroupActions(host: HomologGroupHost): HomologGroupActions
   }
 
   return {
+    sendCardNotes,
     async homologGroups() {
       const teams = services.teams;
       if (!teams?.groupChats || !teamsReady()) throw new NotAvailableError('homologGroups');

@@ -104,8 +104,8 @@ export const helpTexts = {
     },
     approvals: {
       title: 'Para aprovar',
-      what: 'O que os agentes de IA fizeram e espera o seu ok: correções, respostas a revisões, cards, roteiros de teste, a mensagem para quem pediu (quando chega em produção) e a página da wiki do sistema.',
-      todo: 'Confira e aprove com um clique. Nada sobe nem é enviado sem você.',
+      what: 'Tudo o que o Maestro faria lá fora e espera o seu ok: PR de correção, respostas a revisões, card novo ou mudado, comentário, post no Teams, pipeline de novo, PR de volta para a dev, a mensagem para quem pediu e a página da wiki. Nada disso acontece sozinho.',
+      todo: 'No sino, aba "Para aprovar": veja o que cada um vai fazer e aprove ou recuse, um a um ou marcando vários. Em "Deixar rodar sozinho" você libera um tipo, se quiser; tudo vem desligado.',
     },
     wiki: {
       title: 'Wiki do sistema',

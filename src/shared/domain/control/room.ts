@@ -10,6 +10,8 @@ import { calendarDaysBetween, isSameDay, parseLocalDate, startOfDay } from '../.
 import { matches } from '../../kernel/page';
 import { deliveredToTell, liveAtOf } from '../delivery/tell-requester';
 import { wikiCandidates } from '../brain/wiki';
+import { proposals } from './proposals';
+import type { Proposal } from './proposals';
 
 /**
  * A Sala de controle: tudo o que o app sabe, numa tela só. Daqui saem os
@@ -389,7 +391,42 @@ export type Approval =
   /** Chegou em produção e quem pediu ainda não sabe: a mensagem já está pronta para copiar. */
   | { kind: 'tell-requester'; at: string; task: Task; who: string }
   /** A wiki do sistema pode ganhar esta entrega: `ready` quando a proposta da IA já está escrita. */
-  | { kind: 'wiki'; at: string; task: Task; ready: boolean };
+  | { kind: 'wiki'; at: string; task: Task; ready: boolean }
+  /** O que o Maestro faria sozinho e espera o ok (`domain/control/proposals`). */
+  | Proposal;
+
+/** Uma chave estável para cada coisa para aprovar: a mesma enquanto ela não muda. */
+export function approvalKeyOf(item: Approval): string {
+  switch (item.kind) {
+    case 'request':
+      return `request:${item.inboxId}`;
+    case 'release-plan':
+      return `release-plan:${item.taskIds.join(',')}`;
+    case 'card-message':
+      return `card-message:${item.task.id}:${item.messageId}`;
+    case 'build-fix':
+    case 'flaky':
+      return `${item.kind}:${item.runId}`;
+    case 'branch-resolution':
+      return `branch-resolution:${item.task.id}:${item.repositoryId}`;
+    case 'drift-back':
+      return `drift-back:${item.repositoryId}:${item.sha}`;
+    case 'hotfix-back':
+      return `hotfix-back:${item.releaseId}`;
+    case 'pr-env-off':
+      return `pr-env-off:${item.envId}`;
+    case 'incident':
+      return `incident:${item.incidentId}`;
+    default:
+      return `${item.kind}:${item.task.id}`;
+  }
+}
+
+/** A chave guardada ao recusar: com o momento, para a mesma coisa voltar quando mudar. */
+export const dismissKeyOf = (item: Approval): string => `${approvalKeyOf(item)}@${item.at}`;
+
+/** Quantas recusas ficam guardadas (as mais novas). */
+export const DISMISSED_KEPT = 300;
 
 /** O que os agentes deixaram pronto e só espera o clique da pessoa. */
 export function forApproval(snapshot: Snapshot, now: Date, systemId: string | null): Approval[] {
@@ -429,7 +466,10 @@ export function forApproval(snapshot: Snapshot, now: Date, systemId: string | nu
   }
   const plan = planRelease(snapshot, now, systemId);
   if (plan && plan.taskIds.length > 0) items.push({ kind: 'release-plan', at: now.toISOString(), taskIds: plan.taskIds, ...(plan.scheduledFor ? { scheduledFor: plan.scheduledFor } : {}) });
-  return items.sort((a, b) => b.at.localeCompare(a.at));
+  items.push(...proposals(snapshot, now, systemId));
+  // O que a pessoa recusou não volta, até mudar (`dismissKeyOf`).
+  const dismissed = new Set(snapshot.settings.dismissedApprovals ?? []);
+  return items.filter((item) => !dismissed.has(dismissKeyOf(item))).sort((a, b) => b.at.localeCompare(a.at));
 }
 
 /* ------------------------------------------------------ saúde por ambiente */
@@ -592,3 +632,10 @@ export function forecasts(snapshot: Snapshot, now: Date, systemId: string | null
 }
 
 const ORDER: Record<ForecastStatus, number> = { 'on-track': 0, attention: 1, risk: 2 };
+
+/** Recusa coisas da caixa "Para aprovar": as chaves entram na frente, e as mais velhas saem depois de DISMISSED_KEPT. */
+export function withDismissed(snapshot: Snapshot, keys: readonly string[]): Snapshot {
+  const old = snapshot.settings.dismissedApprovals ?? [];
+  const next = [...new Set([...keys, ...old])].slice(0, DISMISSED_KEPT);
+  return { ...snapshot, settings: { ...snapshot.settings, dismissedApprovals: next } };
+}

@@ -18,6 +18,19 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.44.0',
+    items: [
+      {
+        title: 'Nada sai do Maestro sem o seu ok',
+        text: 'Abrir PR, criar ou mudar card, comentar, postar no Teams, rodar pipeline: o que o Maestro faria sozinho agora espera você na aba "Para aprovar" do sino. Cada linha diz o que vai acontecer; aprove ou recuse uma a uma, ou marque várias e decida de uma vez. O "fazer sozinho" que vinha ligado de antes foi desligado.',
+      },
+      {
+        title: 'Deixar rodar sozinho, só se você quiser',
+        text: 'No fim da aba "Para aprovar", "Deixar rodar sozinho" lista cada tipo de ação com uma chave. Tudo vem desligado; ligue só o que você confia que pode acontecer sem você olhar.',
+      },
+    ],
+  },
+  {
     version: '0.43.0',
     items: [
       {

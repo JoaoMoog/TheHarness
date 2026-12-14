@@ -165,7 +165,8 @@ export function HotfixPanel({ task }: { task: Task }): ReactNode {
               )}
             </p>
           ))}
-          {release && release.status === 'live' && (release.hotfix?.bringBack ?? []).some((each) => each.problem) ? (
+          {/* A volta para a dev só vai com o ok da pessoa (0.44.0): o botão fica aqui e em "Para aprovar", no sino. */}
+          {release && release.status === 'live' && (!release.hotfix?.bringBack || release.hotfix.bringBack.some((each) => each.problem)) ? (
             <div>
               <Button size="sm" variant="secondary" busy={busy === 'back'} onClick={() => void run('back', () => api.bringBackHotfix(release.id), h.broughtBack)}>
                 {h.bringBack}

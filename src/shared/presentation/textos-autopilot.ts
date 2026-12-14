@@ -31,12 +31,12 @@ export const autopilotTexts = {
     does: {
       bug: {
         fazer: 'Um card de bug pré-validado é seguido pelo código e, se o problema acontece, a correção vai num pull request rascunho.',
-        propor: 'Um card de bug pré-validado é seguido pelo código. A correção espera o seu "Pode iniciar".',
+        propor: 'Um card de bug pré-validado é seguido pelo código (só no seu computador). A correção, com o PR rascunho, espera o seu ok em "Para aprovar".',
         desligado: 'Validar e corrigir só pelos botões da tarefa.',
       },
       flaky: {
         fazer: 'Quando a pipeline quebra por instabilidade ou infraestrutura (e não pelo código), ela roda de novo uma vez antes de te chamar.',
-        propor: '',
+        propor: 'Quando a pipeline quebra por instabilidade ou infraestrutura, rodar de novo espera o seu ok em "Para aprovar".',
         desligado: 'A falha só é explicada; rodar de novo é com você.',
       },
       prReplies: {
@@ -76,7 +76,7 @@ export const autopilotTexts = {
       },
       driftBack: {
         fazer: 'Um hotfix que está em produção e falta na dev ganha sozinho o pull request de volta.',
-        propor: 'Fica o botão "Levar para a dev", como antes.',
+        propor: 'O pull request de volta espera o seu ok em "Para aprovar" (ou o botão "Levar para a dev").',
         desligado: '',
       },
     } satisfies Record<AutoAgentId, Record<AutoMode, string>>,

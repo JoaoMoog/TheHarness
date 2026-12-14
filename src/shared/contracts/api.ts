@@ -395,6 +395,12 @@ export interface MaestroApi {
   stopPrEnvironment(id: string): Promise<void>;
   /** "Ainda estou usando": o relógio do desligar por falta de uso recomeça. */
   keepPrEnvironment(id: string): Promise<void>;
+  /** Roda de novo uma pipeline que quebrou por instabilidade (a pessoa aprovou na caixa "Para aprovar"). */
+  retryFlakyRun(runId: string): Promise<void>;
+  /** Manda ao card da tarefa o que espera para ir: a coluna, as notas do dia e o que veio do grupo de homologação (a pessoa aprovou). */
+  sendCardChanges(taskId: string): Promise<void>;
+  /** Recusa coisas da caixa "Para aprovar": elas somem até mudarem (`domain/control/room` dismissKeyOf). */
+  dismissApprovals(keys: string[]): Promise<void>;
   /** Um comentário da pessoa no card da tarefa (no Azure); sem card, fica só no histórico da tarefa. Devolve onde ficou. */
   commentOnCard(taskId: string, text: string): Promise<'card' | 'task'>;
   /**
@@ -491,7 +497,8 @@ export interface MaestroApi {
   /** "Validar com IA": a IA segue o cenário da tarefa pelo código, só lendo, e diz se ele acontece. */
   validateWithAi(taskId: string): Promise<void>;
   /** "Pode iniciar": a IA corrige numa branch fix/ nova, o app grava, envia e abre o pull request ligado ao card. */
-  startFix(taskId: string): Promise<void>;
+  /** A correção pela IA, numa branch própria, com o pull request (rascunho com `draft`). `why`: o que ela corrige, para a tarefa contar. */
+  startFix(taskId: string, options?: { draft?: boolean; why?: 'bug' | 'build' }): Promise<void>;
   /** "Escrever roteiro de teste": o especialista em teste lê a tarefa e o código e escreve os testes manuais. Volta na hora. */
   writeTestPlan(taskId: string): Promise<void>;
   /** Anexa a planilha do roteiro de teste ao card da tarefa no Azure, com um comentário avisando. */

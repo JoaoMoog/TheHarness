@@ -112,6 +112,15 @@ test.describe('a tarefa em que a pessoa está', () => {
     await page.getByRole('button', { name: 'Simular troca de branch' }).click();
     const corner = page.getByRole('region', { name: 'Agora' });
     await expect(corner).toContainText(/^Agora: /);
+    // O card só muda no Azure com o ok da pessoa (0.44.0): a mudança espera em "Para aprovar", no sino.
+    await expect(corner).not.toContainText(/foi para Active/);
+    await page.locator('[data-alerts-button]').click();
+    const box = page.getByRole('dialog', { name: 'Caixa do Maestro' });
+    await expect(box.getByRole('tab', { name: /Para aprovar/ })).toHaveAttribute('aria-selected', 'true');
+    const row = box.locator('[data-approval="card-sync"]').filter({ hasText: 'Muda o card para' }).first();
+    await expect(row).toBeVisible();
+    await row.getByRole('button', { name: /^Aprovar:/ }).click();
+    await page.keyboard.press('Escape');
     await expect(corner).toContainText(/O card \d+ foi para Active\./);
     await expect(corner.getByRole('textbox')).toHaveCount(0);
     await corner.getByRole('button', { name: 'Desfazer' }).click();

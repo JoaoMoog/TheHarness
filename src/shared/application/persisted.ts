@@ -110,6 +110,7 @@ import type { DataAnalysis } from '../domain/databases/analysis';
 import type { CloudCheck } from '../domain/cloudformation/model';
 import { RESUME_KINDS } from '../domain/ai/resume';
 import { readProof } from '../domain/proof/proof-state';
+import { CONSENT_VERSION, readAlone, withConsentMigrated } from '../domain/control/consent';
 
 /**
  * O que o app guarda de um dia para o outro: só o que a pessoa fez. Todo o
@@ -251,6 +252,7 @@ export const DEFAULT_SETTINGS: Settings = {
   releaseFreeze: { weekdays: [], monthEndDays: 0, dates: [], windows: [], periods: [] },
   releaseScheduler: { enabled: true, project: '', pool: '', mergeWaitMinutes: 60 },
   agents: {},
+  consent: CONSENT_VERSION,
 };
 
 export function emptyState(): PersistedState {
@@ -1159,6 +1161,11 @@ export function readSettings(value: unknown): Settings {
     releaseFreeze: releaseFreeze(value['releaseFreeze']),
     releaseScheduler: releaseScheduler(value['releaseScheduler']),
     agents: readAutoModes(value['agents']),
+    ...(readAlone(value['alone']).length > 0 ? { alone: readAlone(value['alone']) } : {}),
+    ...(typeof value['consent'] === 'number' ? { consent: value['consent'] } : {}),
+    ...(Array.isArray(value['dismissedApprovals'])
+      ? { dismissedApprovals: value['dismissedApprovals'].filter((key): key is string => typeof key === 'string').slice(0, 300) }
+      : {}),
     ...optionalAgentSettings(value),
     ...appSettings(value),
     ...optionalQualitySettings(value),
@@ -1387,8 +1394,11 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
       .filter((entry) => taskIds.has(entry.taskId)),
     systems: list(raw['systems']).flatMap(system),
     repositories: list(raw['repositories']).filter((entry): entry is RepositoryDef => isRecord(entry) && typeof entry['id'] === 'string'),
-    settings: readSettings(raw['settings']),
-    variables: keptVariables(raw['variables']),
+    // A primeira abertura da 0.44.0: o "fazer" de antes passa a pedir aprovação (`domain/control/consent`).
+    ...(() => {
+      const migrated = withConsentMigrated(readSettings(raw['settings']), keptVariables(raw['variables']));
+      return { settings: migrated.settings, variables: migrated.variables };
+    })(),
     brainStats: brainStats(raw['brainStats']),
     // Notas guardadas neste arquivo: de antes da 0.9.0, ou as que ainda não deu para tirar daqui.
     ...present('oldBrain', nonEmpty(list(raw['brain']).flatMap((entry) => note(entry, tasks)))),

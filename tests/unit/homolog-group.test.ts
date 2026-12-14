@@ -211,7 +211,9 @@ function setup(options: { fail?: ConnectError['kind'] } = {}) {
   };
   const sample = buildSampleSnapshot(NOW);
   let snapshot: Snapshot = connected.patchConnection(sample, 'teams', { status: 'connected', detail: '', account: 'voce@empresa.com.br' });
-  snapshot = setVariables(snapshot, { TEAMS_HOMOLOGACAO_GRUPO: CHAT, TEAMS_HOMOLOGACAO_NOME: 'Homologação' }, 'you');
+  // Liberado pela pessoa (0.44.0): o post sai sozinho e os retornos vão para o card.
+  snapshot = setVariables(snapshot, { TEAMS_HOMOLOGACAO_GRUPO: CHAT, TEAMS_HOMOLOGACAO_NOME: 'Homologação', TEAMS_HOMOLOGACAO: 'fazer' }, 'you');
+  snapshot = { ...snapshot, settings: { ...snapshot.settings, alone: ['cards'] } };
   const consents: Array<{ taskId: string; by: string; evidence: string }> = [];
   let id = 0;
   const actions = homologGroupActions({
@@ -324,10 +326,11 @@ describe('de ponta a ponta, com o Teams de mentira', () => {
 });
 
 describe('os ajustes', () => {
-  it('sem grupo, nada é postado; com grupo, posta sozinho por padrão', () => {
+  it('sem grupo, nada é postado; com grupo, pede aprovação por padrão e só posta sozinho com "fazer"', () => {
     const sample = buildSampleSnapshot(NOW);
     expect(homologGroupOf(sample.variables)).toBeNull();
-    expect(homologGroupOf(setVariables(sample, { TEAMS_HOMOLOGACAO_GRUPO: CHAT }, 'you').variables)).toEqual({ chatId: CHAT, chatName: 'Grupo de homologação', mode: 'fazer' });
+    expect(homologGroupOf(setVariables(sample, { TEAMS_HOMOLOGACAO_GRUPO: CHAT }, 'you').variables)).toEqual({ chatId: CHAT, chatName: 'Grupo de homologação', mode: 'propor' });
+    expect(homologGroupOf(setVariables(sample, { TEAMS_HOMOLOGACAO_GRUPO: CHAT, TEAMS_HOMOLOGACAO: 'fazer' }, 'you').variables)?.mode).toBe('fazer');
   });
 
   it('decided sem notas volta a esperar', () => {

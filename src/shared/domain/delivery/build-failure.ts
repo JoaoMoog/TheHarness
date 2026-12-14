@@ -52,13 +52,14 @@ export function latestFailureOf(runs: readonly PipelineRun[], taskId: string): P
 /**
  * Quando a pipeline de uma tarefa quebra por código ou teste, o que o agente
  * faz: corrige e abre o pull request sozinho (fazer), só oferece o botão
- * (propor) ou nada. Variável BUILD_CORRECAO_IA; fazer é o padrão.
+ * (propor) ou nada. Variável BUILD_CORRECAO_IA; propor é o padrão desde a
+ * 0.44.0 (nada sai do app sem a pessoa aprovar, `domain/control/consent`).
  */
 export type BuildFixMode = 'fazer' | 'propor' | 'desligada';
 
 export function buildFixModeOf(snapshot: Pick<Snapshot, 'variables'>): BuildFixMode {
   const value = variableValue(snapshot.variables, 'BUILD_CORRECAO_IA')?.trim().toLowerCase();
-  return value === 'propor' || value === 'desligada' ? value : 'fazer';
+  return value === 'fazer' || value === 'desligada' ? value : 'propor';
 }
 
 /** Quantas vezes o agente tenta sozinho numa mesma tarefa: se a correção também quebrar, a pessoa assume. */

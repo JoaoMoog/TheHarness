@@ -65,7 +65,7 @@ export interface PromotionHost {
   failureExplained?(runId: string): void;
 }
 
-export type PromotionActions = Pick<MaestroApi, 'promote' | 'runPipeline' | 'savePipelineStages' | 'recordClientValidation' | 'promoteAnyway' | 'reviewPromotionAgain'> & {
+export type PromotionActions = Pick<MaestroApi, 'promote' | 'runPipeline' | 'savePipelineStages' | 'recordClientValidation' | 'promoteAnyway' | 'reviewPromotionAgain' | 'retryFlakyRun'> & {
   /** Começa a revisão da IA do pull request de uma subida; resolve quando ela termina, de qualquer jeito. */
   beginReview(taskId: string, environment: EnvironmentId): { done: Promise<void> };
   /** Espera as revisões em andamento terminarem. */
@@ -685,10 +685,11 @@ export function promotionActions(host: PromotionHost): PromotionActions {
    * A pipeline de uma subida quebrou por instabilidade ou infraestrutura, não
    * pelo código: com o agente "Pipeline instável" ligado, ela roda de novo uma
    * vez, com as mesmas etapas, antes de alguém precisar olhar. Uma repetição
-   * que falha de novo fica para a pessoa.
+   * que falha de novo fica para a pessoa. Sem "fazer" escolhido pela pessoa,
+   * a repetição espera o ok na caixa "Para aprovar" (`byPerson`).
    */
-  async function retryFlaky(runId: string): Promise<void> {
-    if (autoModeOf(read().settings, 'flaky') !== 'fazer') return;
+  async function retryFlaky(runId: string, byPerson = false): Promise<void> {
+    if (!byPerson && autoModeOf(read().settings, 'flaky') !== 'fazer') return;
     const run = read().runs.find((candidate) => candidate.id === runId);
     const cause = run?.failure?.status === 'done' ? run.failure.cause : undefined;
     if (!run || run.retryOf || run.autoRetryAt || (cause !== 'flaky' && cause !== 'infra')) return;
@@ -810,6 +811,10 @@ export function promotionActions(host: PromotionHost): PromotionActions {
   }
 
   return {
+    async retryFlakyRun(runId) {
+      await retryFlaky(runId, true);
+    },
+
     async promote({ taskId, environment, scheduledFor, noticeOverride }: PromoteInput) {
       // Produção sobe pela Subida, com o de acordo do cliente e só os commits da tarefa.
       if (environment === 'prod') throw new NotAvailableError('promote:prod');

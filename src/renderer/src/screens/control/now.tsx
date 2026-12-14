@@ -403,7 +403,7 @@ export function NowCard(): ReactNode {
           <HelpTip topic="needsMe" />
         </span>
         {front ? <span className="text-caption text-muted-foreground tabular-nums">{s.now.position(1, ahead.length)}</span> : null}
-        <Button size="sm" variant="ghost" className="ml-auto" icon={<Bell aria-hidden className="size-4" />} onClick={() => open({ kind: 'alerts' })}>
+        <Button size="sm" variant="ghost" className="ml-auto" icon={<Bell aria-hidden className="size-4" />} onClick={() => open({ kind: 'alerts', tab: 'needs' })}>
           {needs.length > 0 ? s.now.seeAll(needs.length) : s.now.openBox}
           <ChevronRight aria-hidden className="size-3.5" />
         </Button>

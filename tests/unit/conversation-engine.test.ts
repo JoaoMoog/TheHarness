@@ -90,6 +90,8 @@ async function open(start: Date) {
   const azure = scriptedAzure();
   const state: PersistedState = {
     ...emptyState(),
+    // O card anda sozinho só com os cards liberados (0.44.0).
+    settings: { ...emptyState().settings, alone: ['cards'] },
     tasks: [
       task('t-102', 102, 'New', 'proposed', 'todo', { card: { url: `${ORG}/Pagamentos/_workitems/edit/102`, state: 'New', category: 'proposed', type: 'User Story', rev: 1, arrivedAt: '2026-11-25T11:50:00.000Z' } }),
       task('t-101', 101, 'Active', 'in-progress', 'doing'),

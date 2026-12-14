@@ -10,6 +10,7 @@ import {
   Inbox,
   ListTodo,
   Monitor,
+  ShieldCheck,
   SquareKanban,
   Undo2,
   Workflow,
@@ -33,6 +34,7 @@ import { useApp, useDayLog } from '@/lib/app';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
 import { NeedsMeTab, useNeedsMe } from '@/components/needs-me';
+import { ApprovalInbox, useApprovals } from '@/components/approval-inbox';
 
 /**
  * A caixa do sino: "Precisa de mim" (tudo o que espera a pessoa, num lugar só,
@@ -50,7 +52,7 @@ const GROUP_STEP = 10;
 /** Quantos registros cabem numa página da linha do tempo. */
 const DONE_PAGE = 8;
 
-export type AlertsTab = 'needs' | 'alerts' | 'done';
+export type AlertsTab = 'approve' | 'needs' | 'alerts' | 'done';
 
 /* ------------------------------------------------------------- o sino */
 
@@ -81,15 +83,27 @@ export function AlertsButton(): ReactNode {
 
 /* ------------------------------------------------------------ a janela */
 
-export function AlertsDialog({ tab: first = 'needs' }: { tab?: AlertsTab }): ReactNode {
+export function AlertsDialog({ tab: first }: { tab?: AlertsTab }): ReactNode {
   const { snapshot, close } = useApp();
-  const [tab, setTab] = useState<AlertsTab>(first);
+  const approvals = useApprovals().length;
+  // O sino abre no que espera aprovação, quando há; senão, em "Precisa de mim".
+  const [tab, setTab] = useState<AlertsTab>(first ?? (approvals > 0 ? 'approve' : 'needs'));
   const unread = unreadAlerts(snapshot).length;
   const needs = useNeedsMe().length;
   return (
     <Modal title={t.needsMe.boxTitle} onClose={close} width="lg">
       <Tabs value={tab} onValueChange={(value) => setTab(value as AlertsTab)} className="flex flex-col gap-4">
-        <TabsList className="-mt-1 overflow-x-auto [scrollbar-width:none]">
+        <TabsList className="-mt-1 min-w-0 overflow-x-auto [scrollbar-width:none] [&>button]:relative [&>button]:shrink-0 [&>button]:whitespace-nowrap">
+          <TabsTrigger value="approve">
+            <ShieldCheck aria-hidden />
+            {t.consent.tab}
+            {approvals > 0 ? (
+              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-xs text-primary-foreground tabular-nums">
+                <span aria-hidden>{approvals}</span>
+                <span className="sr-only">{t.consent.tabCount(approvals)}</span>
+              </span>
+            ) : null}
+          </TabsTrigger>
           <TabsTrigger value="needs">
             <Inbox aria-hidden />
             {t.needsMe.title}
@@ -115,6 +129,9 @@ export function AlertsDialog({ tab: first = 'needs' }: { tab?: AlertsTab }): Rea
             {a.tabs.done}
           </TabsTrigger>
         </TabsList>
+        <TabsContent value="approve">
+          <ApprovalInbox />
+        </TabsContent>
         <TabsContent value="needs">
           <NeedsMeTab alerts={<AlertsTabBody />} />
         </TabsContent>

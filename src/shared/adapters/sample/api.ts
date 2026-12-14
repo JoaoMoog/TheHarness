@@ -20,6 +20,7 @@ import { promotionActions } from '../../application/delivery/promotion';
 import { releaseActions } from '../../application/delivery/release';
 import { RELEASE_ACTIVE } from '../../domain/delivery/release';
 import { boardActions } from '../../application/tasks/board';
+import { withDismissed } from '../../domain/control/room';
 import { cardWritingActions } from '../../application/tasks/card-writing';
 import { myDayActions } from '../../application/tasks/my-day';
 import { planningActions } from '../../application/parallel/planning';
@@ -313,7 +314,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   // Aprender: o mesmo código do app.
   const learning = learningActions({ read: () => snapshot, write: (next) => update(next), context });
   // A Subida para produção roda o mesmo código do app: o Git e o Azure é que são de mentira.
-  const { refreshRun } = promotionActions({ read: () => snapshot, write: (next) => update(next), context, services, failureExplained: (runId) => void agents.fixBrokenBuild(runId) });
+  const { refreshRun, retryFlakyRun } = promotionActions({ read: () => snapshot, write: (next) => update(next), context, services, failureExplained: (runId) => void agents.fixBrokenBuild(runId) });
   // Os pull requests para revisar: "Revisar com a IA" roda o mesmo código do app, com o Git e a IA de mentira.
   const reviewRequests = reviewRequestActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const explanations = explainActions({ read: () => snapshot, write: (next) => update(next), context, services });
@@ -648,6 +649,14 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
       void pumpPrEnvironments();
     },
     keepPrEnvironment: prEnv.keepPrEnvironment,
+    retryFlakyRun,
+    async sendCardChanges(taskId) {
+      await board.send(taskId);
+      await homolog.sendCardNotes(taskId);
+    },
+    async dismissApprovals(keys) {
+      update(withDismissed(snapshot, keys));
+    },
 
     requestReview: codeReview.requestReview,
     suggestTestCommands: codeReview.suggestTestCommands,

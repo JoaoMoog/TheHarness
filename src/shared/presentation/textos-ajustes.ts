@@ -60,7 +60,7 @@ export const questionTexts = {
   } as Record<string, string>,
   answer: {
     RESUMO_IA: { ligado: 'Sim, resume', desligado: 'Não, mostra a lista na ordem' },
-    BUILD_CORRECAO_IA: { fazer: 'Sim, sozinha: corrige, abre o PR e você só aprova', propor: 'Só quando eu clicar em "Corrigir com a IA"', desligada: 'Não' },
+    BUILD_CORRECAO_IA: { propor: 'Pede o meu ok em "Para aprovar" (ou eu clico em "Corrigir com a IA")', fazer: 'Sim, sozinha: corrige e abre o PR sem me perguntar', desligada: 'Não' },
     REVISAO_IA: { bloquear: 'Sim, e segura o PR se achar um problema sério', avisar: 'Sim, mas só comenta', desligada: 'Não revisa' },
     TEAMS_CARD: { propor: 'Fica em "Para aprovar" e eu crio com um clique', fazer: 'O Maestro cria o card no board sozinho' },
     POLLY_VOZ: { Camila: 'Camila', Vitoria: 'Vitória', Thiago: 'Thiago' },

@@ -1,7 +1,7 @@
 import type { Snapshot } from '../snapshot';
 import type { ReviewRequest } from '../review/model';
 import { waitingReviews } from '../review/review-requests';
-import { forApproval } from './room';
+import { approvalKeyOf, forApproval } from './room';
 import type { Approval } from './room';
 import { unreadAlerts } from './alerts';
 import type { Alert } from './alerts';
@@ -44,19 +44,6 @@ const NEWS_ELSEWHERE: ReadonlySet<NewsItem['kind']> = new Set(['review-waiting',
 /** Avisos que outro tipo já cobre: as tarefas (prazos e novidades), os PRs (revisar) e "avisar quem pediu" (aprovar). */
 const ALERT_ELSEWHERE = (alert: Alert): boolean => alert.group === 'tasks' || alert.group === 'reviews' || alert.key.startsWith('tell-requester:');
 
-function approvalKey(item: Approval): string {
-  switch (item.kind) {
-    case 'request':
-      return `request:${item.inboxId}`;
-    case 'release-plan':
-      return `release-plan:${item.taskIds.join(',')}`;
-    case 'card-message':
-      return `card-message:${item.task.id}:${item.messageId}`;
-    default:
-      return `${item.kind}:${item.task.id}`;
-  }
-}
-
 function dueTone(item: FollowUp): NeedTone {
   if (item.reasons.some((reason) => reason.kind === 'overdue')) return 'danger';
   if (item.reasons.some((reason) => reason.kind === 'due-soon' || reason.kind === 'card-moved')) return 'warn';
@@ -79,7 +66,7 @@ const ALERT_TONE: Record<Alert['tone'], NeedTone> = { danger: 'danger', warn: 'w
 export function needsMe(snapshot: Snapshot, now: Date, systemId: string | null): NeedItem[] {
   const items: NeedItem[] = [];
   for (const approval of forApproval(snapshot, now, systemId)) {
-    items.push({ kind: 'approve', id: `approve:${approvalKey(approval)}`, at: approval.at, tone: 'info', weight: 60, approval });
+    items.push({ kind: 'approve', id: `approve:${approvalKeyOf(approval)}`, at: approval.at, tone: 'info', weight: 60, approval });
   }
   for (const review of waitingReviews(snapshot, systemId)) {
     items.push({ kind: 'review', id: `review:${review.id}`, at: review.createdAt, tone: 'info', weight: 50, review });
