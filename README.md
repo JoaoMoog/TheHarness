@@ -21,10 +21,14 @@ configurar, como instalar e como testar. Abra o arquivo no navegador.
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.44.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.45.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.45.0
+
+- **Erros em produção mais curtos.** Cada erro do Datadog ou do CloudWatch virou uma linha só, e o mesmo monitor que dispara de novo fica junto (2×, 3×). O "Agora" mostra os três que pedem atenção; o resto fica em "Ver todos", num modal. Clique no nome para ver a causa e os erros dos logs.
 
 ### 0.44.0
 

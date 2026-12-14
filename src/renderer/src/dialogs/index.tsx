@@ -7,6 +7,7 @@ import { CheckInDialog } from './check-in';
 import { WeekPlanDialog } from '@/screens/week-plan';
 import { FirstDayDialog } from '@/screens/first-day';
 import { IncidentDialog } from '@/screens/incident';
+import { IncidentsDialog } from '@/components/production-incidents';
 import { ConsentDialog, ReleaseDialog, RescheduleReleaseDialog, ScheduleReleaseDialog } from './release';
 import { PeekDialog, PeekListDialog, PickPipelineDialog } from './control';
 import { AttachDialog, ImageDialog } from './pending';
@@ -111,6 +112,8 @@ export function Overlays(): ReactNode {
       return <WeekPlanDialog />;
     case 'first-day':
       return <FirstDayDialog />;
+    case 'incidents':
+      return <IncidentsDialog />;
     case 'incident':
       return <IncidentDialog key={overlay.incidentId} incidentId={overlay.incidentId} />;
   }

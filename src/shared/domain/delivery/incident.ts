@@ -200,3 +200,48 @@ export function keepIncidents(incidents: readonly ProductionIncident[]): Product
 
 /** Os que pedem a pessoa agora: esperando o clique, ou que falharam, e o alarme ainda em alarme. */
 export const needsYou = (incident: ProductionIncident): boolean => (incident.status === 'new' || incident.status === 'failed') && !incident.clearedAt;
+
+/* ------------------------------------------------------- a lista na Sala */
+
+/**
+ * Ainda pede o olho de alguém: não foi deixado de lado, a sala de guerra não
+ * fechou, e não é um que voltou ao normal sozinho antes de alguém mexer.
+ */
+export const isIncidentActive = (incident: ProductionIncident): boolean =>
+  incident.status !== 'ignored' && !incident.war?.closedAt && !(incident.status === 'new' && incident.clearedAt);
+
+/** O mesmo alarme (ou monitor) que disparou mais de uma vez vira uma linha só. */
+export interface IncidentGroup {
+  key: string;
+  /** O disparo que a linha mostra: o que mais pede a pessoa, e dentro disso o mais novo. */
+  latest: ProductionIncident;
+  /** Todos os disparos do alarme, na mesma ordem. */
+  items: ProductionIncident[];
+  /** Quantos esperam o clique da pessoa. */
+  waiting: number;
+  active: boolean;
+}
+
+const STATUS_ORDER: Record<ProductionIncident['status'], number> = { new: 0, failed: 1, working: 2, started: 3, ignored: 4 };
+
+const byAttention = (a: ProductionIncident, b: ProductionIncident): number =>
+  Number(isIncidentActive(b)) - Number(isIncidentActive(a)) || STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || b.since.localeCompare(a.since);
+
+/**
+ * Os erros em produção como a Sala mostra: uma linha por alarme, os que pedem
+ * atenção primeiro. Com um Datadog de verdade vêm muitos monitores de uma vez,
+ * e o mesmo monitor dispara de novo: sem juntar, a lista toma a tela.
+ */
+export function incidentGroups(incidents: readonly ProductionIncident[]): IncidentGroup[] {
+  const groups = new Map<string, ProductionIncident[]>();
+  for (const incident of incidents) {
+    const key = `${incident.source ?? 'cloudwatch'}\n${incident.alarm}`;
+    groups.set(key, [...(groups.get(key) ?? []), incident]);
+  }
+  return [...groups.entries()]
+    .map(([key, items]) => {
+      const sorted = [...items].sort(byAttention);
+      return { key, latest: sorted[0]!, items: sorted, waiting: sorted.filter((each) => each.status === 'new' && isIncidentActive(each)).length, active: sorted.some(isIncidentActive) };
+    })
+    .sort((a, b) => byAttention(a.latest, b.latest));
+}

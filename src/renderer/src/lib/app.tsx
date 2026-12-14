@@ -56,6 +56,8 @@ export type Overlay =
   | { kind: 'whats-new'; all?: boolean }
   /** A caixa de avisos, e "O que o Maestro fez por você" na outra aba. */
   | { kind: 'alerts'; tab?: 'approve' | 'needs' | 'alerts' | 'done' }
+  /** Todos os erros em produção, quando o "Agora" só cabe os primeiros. */
+  | { kind: 'incidents' }
   /** "Meu dia": a daily pronta, as horas no card, a semana em números e a passagem de bastão. */
   | { kind: 'daily' }
   | { kind: 'hours' }

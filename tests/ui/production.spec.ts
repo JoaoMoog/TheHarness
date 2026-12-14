@@ -8,16 +8,39 @@ test.describe('Erro em produção, estimativa e bibliotecas', () => {
     await expect(panel).toBeVisible();
     // Um alarme do CloudWatch e um monitor do Datadog esperando a pessoa.
     await expect(panel.getByText('2 erros em produção esperando você')).toBeVisible();
-    await expect(panel.getByText(/Provável causa: release\/2026-12-11-2200/)).toBeVisible();
-
-    await panel.getByRole('button', { name: 'Ver os erros' }).first().click();
-    await expect(panel.getByText(/NullReferenceException/).first()).toBeVisible();
+    // Uma linha por erro: a causa e os erros dos logs ficam no modal do incidente, que abre pelo nome.
+    await expect(panel.getByText(/Provável causa/)).toHaveCount(0);
+    await panel.getByRole('button', { name: 'Abrir a sala de guerra de prod-portal-api-5xx' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Incidente: prod-portal-api-5xx' });
+    await expect(dialog.getByText(/Provável causa: release\/2026-12-11-2200/)).toBeVisible();
+    await dialog.getByRole('button', { name: 'Ver os erros' }).click();
+    await expect(dialog.getByText(/NullReferenceException/).first()).toBeVisible();
+    await dialog.getByRole('button', { name: 'Fechar' }).first().click();
+    await expect(dialog).toHaveCount(0);
 
     await panel.getByRole('button', { name: 'Criar card e chamar o agente: prod-portal-api-5xx' }).click();
     await expect(panel.getByText('1 erro em produção esperando você')).toBeVisible();
     await expect(panel.getByRole('link', { name: 'Ver a tarefa' })).toBeVisible();
     await panel.getByRole('link', { name: 'Ver a tarefa' }).click();
     await expect(page.getByRole('heading', { level: 1, name: /Erro em produção:/ })).toBeVisible();
+  });
+
+  test('muitos erros: o "Agora" mostra poucos, uma linha cada, e o resto fica em "Ver todos"', async ({ page }) => {
+    await page.goto('/#sala');
+    const panel = page.getByRole('region', { name: 'Erros em produção' });
+    // O que foi deixado de lado não ocupa a Sala: só os que pedem atenção.
+    await expect(panel.getByRole('listitem')).toHaveCount(2);
+    await expect(panel.getByText('prod-approver-api-latencia-p95')).toHaveCount(0);
+    await panel.getByRole('button', { name: 'Ver todos (3)' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Erros em produção' });
+    await expect(dialog.getByRole('listitem')).toHaveCount(2);
+    await dialog.getByText('Todos (3)').click();
+    await expect(dialog.getByText('prod-approver-api-latencia-p95')).toBeVisible();
+    // Decidir também pelo modal do incidente.
+    await dialog.getByRole('button', { name: /Abrir a sala de guerra de \[prod\] boletos-worker/ }).click();
+    const one = page.getByRole('dialog', { name: /Incidente: \[prod\] boletos-worker/ });
+    await one.getByRole('button', { name: 'Não é nada' }).click();
+    await expect(one.getByRole('button', { name: 'Não é nada' })).toHaveCount(0);
   });
 
   test('a tarefa mostra quanto as parecidas levaram, e quais foram', async ({ page }) => {

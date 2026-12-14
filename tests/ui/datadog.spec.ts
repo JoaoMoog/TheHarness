@@ -26,7 +26,7 @@ test.describe('Datadog', () => {
     await page.goto('/#sala');
     const panel = page.getByRole('region', { name: 'Erros em produção' });
     const item = panel.getByRole('listitem').filter({ hasText: 'boletos-worker: fila de retorno parada' });
-    await expect(item.getByText('Datadog', { exact: true })).toBeVisible();
+    await expect(item.getByText(/^Datadog · há/)).toBeVisible();
     await expect(item.getByRole('link', { name: 'Abrir no Datadog' })).toHaveAttribute('href', 'https://app.datadoghq.com/monitors/90210');
   });
 

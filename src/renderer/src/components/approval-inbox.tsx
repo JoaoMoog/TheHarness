@@ -130,7 +130,7 @@ export function ApprovalInbox(): ReactNode {
                 )}
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="text-sm font-medium break-words">{line.title}</span>
+                    <span title={line.title} className="line-clamp-2 text-sm font-medium break-words">{line.title}</span>
                     <time dateTime={item.at} className="text-caption text-muted-foreground">
                       {timeAgo(item.at, now)}
                     </time>

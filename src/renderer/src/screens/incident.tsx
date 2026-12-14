@@ -537,6 +537,26 @@ function WarRoom({ incident }: { incident: ProductionIncident }): ReactNode {
   const end = incident.war?.closedAt ?? incident.clearedAt;
   const minutes = Math.max(0, Math.round(((end ? new Date(end).getTime() : now.getTime()) - new Date(incident.since).getTime()) / 60_000));
 
+  // Ainda esperando a pessoa: criar o card (e chamar o agente) ou deixar de lado, também daqui.
+  const waiting = incident.status === 'new' && !incident.clearedAt;
+  const [deciding, setDeciding] = useState<'make' | 'ignore' | null>(null);
+  async function decide(kind: 'make' | 'ignore'): Promise<void> {
+    setDeciding(kind);
+    try {
+      if (kind === 'make') {
+        await api.makeIncidentCard(incidentId);
+        notify(t.incidents.made(incident.alarm));
+      } else {
+        await api.ignoreIncident(incidentId);
+        notify(t.incidents.ignored(incident.alarm));
+      }
+    } catch (error) {
+      notify(error instanceof Error ? error.message : String(error));
+    } finally {
+      setDeciding(null);
+    }
+  }
+
   async function openRoom(): Promise<void> {
     setOpening(true);
     try {
@@ -559,11 +579,23 @@ function WarRoom({ incident }: { incident: ProductionIncident }): ReactNode {
           <span className="text-sm text-muted-foreground">{end ? w.lasted(minutes) : w.inAlarm(minutes)}</span>
           {incident.clearedAt && !closed ? <Pill tone="ok">{t.incidents.cleared(incident.clearedAt)}</Pill> : null}
         </span>
-        {!incident.war ? (
-          <Button variant="primary" busy={opening} onClick={() => void openRoom()}>
-            {w.open}
-          </Button>
-        ) : null}
+        <span className="flex flex-wrap items-center gap-2">
+          {waiting ? (
+            <>
+              <Button variant="ghost" busy={deciding === 'ignore'} disabled={deciding !== null} onClick={() => void decide('ignore')}>
+                {t.incidents.ignore}
+              </Button>
+              <Button variant="primary" busy={deciding === 'make'} disabled={deciding !== null} onClick={() => void decide('make')}>
+                {t.incidents.make}
+              </Button>
+            </>
+          ) : null}
+          {!incident.war ? (
+            <Button variant={waiting ? 'secondary' : 'primary'} busy={opening} onClick={() => void openRoom()}>
+              {w.open}
+            </Button>
+          ) : null}
+        </span>
       </div>
       {!incident.war ? <p className="text-sm text-muted-foreground">{w.hint}</p> : null}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">

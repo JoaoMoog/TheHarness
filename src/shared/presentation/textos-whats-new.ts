@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.45.0',
+    items: [
+      {
+        title: 'Erros em produção mais curtos',
+        text: 'Cada erro do Datadog ou do CloudWatch virou uma linha só, e o mesmo monitor que dispara de novo fica junto (2×, 3×). O "Agora" mostra os três que pedem atenção; o resto fica em "Ver todos", num modal. Clique no nome para ver a causa e os erros dos logs.',
+        go: { label: 'Ver na Sala', to: { screen: 'control' } },
+      },
+    ],
+  },
+  {
     version: '0.44.0',
     items: [
       {

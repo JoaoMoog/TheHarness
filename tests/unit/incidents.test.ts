@@ -3,7 +3,7 @@ import type { Snapshot } from '@shared/contracts/api';
 import type { ProductionIncident, Release, Variable } from '@shared/domain/model';
 import { incidentActions } from '@shared/application/delivery/incidents';
 import type { CloudWatchAlarm, HealthService, Services } from '@shared/application/ports';
-import { causeOf, incidentConfig, incidentDraft, keepIncidents, needsYou, newFirings, suspectRelease, systemOfIncident, withCleared } from '@shared/domain/delivery/incident';
+import { causeOf, incidentConfig, incidentDraft, incidentGroups, isIncidentActive, keepIncidents, needsYou, newFirings, suspectRelease, systemOfIncident, withCleared } from '@shared/domain/delivery/incident';
 import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 import { migrate, toPersisted } from '@shared/application/persisted';
 
@@ -203,5 +203,24 @@ describe('o erro em produção, com a AWS', () => {
     expect(snapshot().incidents![0]!.status).toBe('ignored');
     const again = migrate(JSON.parse(JSON.stringify(toPersisted(snapshot(), NOW))));
     expect(again.incidents?.[0]).toMatchObject({ alarm: 'prod-portal-api-5xx', status: 'ignored' });
+  });
+});
+
+describe('a lista de erros na Sala (incidentGroups)', () => {
+  const base = (extra: Partial<ProductionIncident>): ProductionIncident => ({ id: 'x', alarm: 'a', since: ago(10), detectedAt: ago(10), logs: [], status: 'new', ...extra });
+
+  it('junta o mesmo monitor que disparou de novo numa linha, e os que pedem atenção vêm primeiro', () => {
+    const groups = incidentGroups([
+      base({ id: 'old', alarm: 'quieto', status: 'ignored', since: ago(5) }),
+      base({ id: 'dd-1', alarm: 'checkout 5xx', source: 'datadog', since: ago(60) }),
+      base({ id: 'dd-2', alarm: 'checkout 5xx', source: 'datadog', since: ago(20) }),
+      base({ id: 'cw', alarm: 'checkout 5xx', since: ago(30) }),
+      base({ id: 'cleared', alarm: 'voltou', clearedAt: ago(1) }),
+    ]);
+    expect(groups.map((each) => each.latest.id)).toEqual(['dd-2', 'cw', 'cleared', 'old']);
+    expect(groups[0]!.items.map((each) => each.id)).toEqual(['dd-2', 'dd-1']);
+    expect(groups[0]!.waiting).toBe(2);
+    expect(groups.filter((each) => each.active)).toHaveLength(2);
+    expect(isIncidentActive(base({ status: 'started', war: { openedAt: ago(5), closedAt: ago(1) } as ProductionIncident['war'] }))).toBe(false);
   });
 });
