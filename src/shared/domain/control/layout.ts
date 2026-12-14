@@ -104,7 +104,7 @@ export function setFollowDay(layout: RoomLayout, follow: boolean): RoomLayout {
   return follow ? rest : { ...rest, followDay: false };
 }
 
-export const DEFAULT_LAYOUT: RoomLayout = { mode: 'complete', order: ROOM_BLOCKS, hidden: [] };
+export const DEFAULT_LAYOUT: RoomLayout = { mode: 'simple', order: ROOM_BLOCKS, hidden: [] };
 
 const isBlock = (value: unknown): value is RoomBlockId => typeof value === 'string' && (ROOM_BLOCKS as readonly string[]).includes(value);
 
@@ -116,7 +116,7 @@ const isBlock = (value: unknown): value is RoomBlockId => typeof value === 'stri
 export function normalizeLayout(stored: unknown): RoomLayout {
   if (typeof stored !== 'object' || stored === null) return DEFAULT_LAYOUT;
   const raw = stored as { mode?: unknown; order?: unknown; hidden?: unknown };
-  const mode: RoomMode = raw.mode === 'simple' || raw.mode === 'custom' || raw.mode === 'complete' ? raw.mode : 'complete';
+  const mode: RoomMode = raw.mode === 'simple' || raw.mode === 'custom' || raw.mode === 'complete' ? raw.mode : 'simple';
   const kept = Array.isArray(raw.order) ? raw.order.filter(isBlock) : [];
   const order = [...new Set(kept)];
   for (const block of ROOM_BLOCKS) if (!order.includes(block)) order.push(block);

@@ -20,7 +20,7 @@ const STATUS_TONE: Record<ProductionIncident['status'], Tone> = { new: 'danger',
 /** Os que pedem atenção primeiro; dentro de cada grupo, o mais recente antes. */
 const ORDER: Record<ProductionIncident['status'], number> = { new: 0, failed: 1, working: 2, started: 3, ignored: 4 };
 
-function IncidentItem({ incident }: { incident: ProductionIncident }): ReactNode {
+function IncidentItem({ incident, compact = false }: { incident: ProductionIncident; compact?: boolean }): ReactNode {
   const { api, snapshot, notify, open } = useApp();
   const i = t.incidents;
   const [busy, setBusy] = useState<'make' | 'ignore' | null>(null);
@@ -46,6 +46,29 @@ function IncidentItem({ incident }: { incident: ProductionIncident }): ReactNode
     } finally {
       setBusy(null);
     }
+  }
+
+  if (compact) {
+    // Proposta: dentro do "Agora", uma linha por alarme; os detalhes ficam na sala de guerra (modal).
+    return (
+      <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
+        <span className="min-w-0 font-medium break-words">{incident.alarm}</span>
+        <span className="text-caption text-muted-foreground">
+          {system ? `${system.name} · ` : ''}
+          {errors > 0 ? i.errors(errors, more) : i.noErrors}
+        </span>
+        <span className="ml-auto flex items-center gap-2">
+          {canAct ? (
+            <Button size="sm" variant="primary" busy={busy === 'make'} disabled={busy !== null} aria-label={i.makeNamed(incident.alarm)} onClick={() => void run('make')}>
+              {i.make}
+            </Button>
+          ) : null}
+          <Button size="sm" onClick={() => open({ kind: 'incident', incidentId: incident.id })} aria-label={t.warRoom.openNamed(incident.alarm)}>
+            Ver detalhes
+          </Button>
+        </span>
+      </li>
+    );
   }
 
   return (
@@ -147,7 +170,9 @@ export function ProductionIncidents({ inNow = false }: { inNow?: boolean }): Rea
   if (all.length === 0) return null;
   const mode = incidentConfig(snapshot.variables).mode;
   const waiting = all.filter((each) => each.status === 'new').length;
-  const shown = pageOf(all, page, PAGE);
+  const list = inNow ? all.filter((each) => each.status !== 'ignored') : all;
+  if (list.length === 0) return null;
+  const shown = pageOf(list, page, PAGE);
 
   const body = (
     <>
@@ -161,10 +186,10 @@ export function ProductionIncidents({ inNow = false }: { inNow?: boolean }): Rea
         </span>
         {waiting > 0 ? <span className="text-xs font-medium text-destructive">{i.needsYou(waiting)}</span> : null}
       </header>
-      <p className="px-4 pb-2 text-caption text-muted-foreground">{mode === 'desligado' ? i.off : i.modeHint[mode]}</p>
+      {inNow ? null : <p className="px-4 pb-2 text-caption text-muted-foreground">{mode === 'desligado' ? i.off : i.modeHint[mode]}</p>}
       <ul className="divide-y divide-border border-t border-border">
         {shown.items.map((incident) => (
-          <IncidentItem key={incident.id} incident={incident} />
+          <IncidentItem key={incident.id} incident={incident} compact={inNow} />
         ))}
       </ul>
       <Pager label={i.title} page={shown} onPage={setPage} className="px-4 py-2" />

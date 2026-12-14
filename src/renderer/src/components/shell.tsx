@@ -1,5 +1,7 @@
 import {
   ArrowUpFromLine,
+  PanelLeftClose,
+  PanelLeftOpen,
   ClipboardCheck,
   CircleCheck,
   CircleHelp,
@@ -43,6 +45,7 @@ import { FocusNoticeInPage, NowBar } from '@/components/now';
 import { AlertsButton } from '@/components/alerts';
 import { UpdateReadyButton } from '@/components/app-update';
 import { FocusModeBadge } from '@/components/focus-mode';
+import { useRememberedFlag } from '@/lib/remembered';
 
 interface PlaceEntry {
   id: PlaceId;
@@ -211,70 +214,136 @@ function Places({ route, onNavigate }: { route: Route; onNavigate?: () => void }
   );
 }
 
-/** Um lugar na faixa de cima: o nome, com fundo quando é o lugar aberto, e o número da Sala. */
-function TabLink({ place, href, active, badge }: { place: PlaceEntry; href: string; active: boolean; badge?: { count: number; label: string } }): ReactNode {
-  return (
-    <li>
-      <a
-        href={href}
-        aria-current={active ? 'page' : undefined}
-        className={cx(
-          'relative flex h-8 items-center gap-2 rounded-md px-2.5 text-sm whitespace-nowrap',
-          active ? 'bg-muted font-semibold text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-        )}
-      >
-        <span>{place.label}</span>
-        {badge && badge.count > 0 ? (
-          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-foreground px-1.5 text-xs font-medium text-background tabular-nums">
-            <span aria-hidden>{badge.count}</span>
-            <span className="sr-only">{badge.label}</span>
-          </span>
-        ) : null}
-      </a>
-    </li>
-  );
-}
-
 /**
- * A faixa de navegação da tela larga, numa linha só: os lugares (com os Ajustes
- * no fim), um traço e as abas de dentro do lugar aberto; as luzes das conexões
- * à direita.
+ * O menu lateral da tela larga (proposta 0.45): os lugares em coluna, com as partes do lugar
+ * aberto logo embaixo dele (como Linear, Vercel e o próprio Azure DevOps), os Ajustes no pé
+ * e as conexões por último. Recolhe para só os ícones; o app lembra.
  */
-function Tabs({ route }: { route: Route }): ReactNode {
-  const { snapshot, features, now, systemId } = useApp();
+function SideNav({ route }: { route: Route }): ReactNode {
+  const { snapshot, features, now, systemId, setSystemId } = useApp();
   const hidden = useHiddenFunctions();
   const inSystem = useSystemFilter();
+  const [narrow, setNarrow] = useRememberedFlag('menu-recolhido');
   const current = placeOf(route);
   const requests = snapshot.inbox.filter((item) => item.systemId === undefined || inSystem(item.systemId)).length;
   const urgent = useMemo(() => buildOverview(snapshot, now, systemId).attention.filter((item) => item.severity === 'danger').length, [snapshot, now, systemId]);
-  const tab = (id: PlaceId): ReactNode => {
-    const [first] = availableTabs(id, features, hidden);
+
+  const place = (id: PlaceId): ReactNode => {
+    const tabs = availableTabs(id, features, hidden);
+    const [first] = tabs;
     if (!first) return null;
-    return (
-      <TabLink
-        key={id}
-        place={entry(id)}
+    const p = entry(id);
+    const Icon = p.icon;
+    const active = id === current;
+    const count = id === 'room' ? requests + urgent : 0;
+    const showParts = !narrow && active && tabs.length > 1;
+    const link = (
+      <a
         href={hrefFor(first)}
-        active={id === current}
-        badge={id === 'room' ? { count: requests + urgent, label: t.nav.homeCount(requests, urgent) } : undefined}
-      />
+        aria-current={active && !showParts ? 'page' : undefined}
+        aria-label={narrow ? p.label : undefined}
+        className={cx(
+          'relative flex h-9 items-center gap-3 rounded-md text-sm',
+          narrow ? 'w-9 justify-center' : 'px-2.5',
+          active ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground' : 'font-medium text-sidebar-foreground hover:bg-muted hover:text-foreground',
+        )}
+      >
+        <Icon aria-hidden className={cx('size-[1.125rem] shrink-0', active ? 'text-sidebar-primary' : 'text-muted-foreground')} />
+        {narrow ? null : <span className="min-w-0 flex-1 truncate">{p.label}</span>}
+        {count > 0 ? (
+          <span
+            className={cx(
+              'grid h-5 min-w-5 place-items-center rounded-full bg-foreground px-1.5 text-xs font-medium text-background tabular-nums',
+              narrow && 'absolute -top-1 -right-1 h-4 min-w-4 px-1 text-[0.625rem]',
+            )}
+          >
+            <span aria-hidden>{count}</span>
+            <span className="sr-only">{t.nav.homeCount(requests, urgent)}</span>
+          </span>
+        ) : null}
+      </a>
+    );
+    return (
+      <li key={id}>
+        {narrow ? <Tooltip label={p.label}>{link}</Tooltip> : link}
+        {showParts ? (
+          <ul aria-label={t.nav.inside(p.label)} className="mt-0.5 mb-1 ml-[1.15rem] flex flex-col gap-0.5 border-l border-sidebar-border pl-2.5">
+            {tabs.map((tab) => {
+              const on = isSameTab(tab, route);
+              return (
+                <li key={hrefFor(tab)}>
+                  <a
+                    href={hrefFor(tab)}
+                    aria-current={on ? 'page' : undefined}
+                    className={cx('flex h-8 items-center rounded-md px-2.5 text-sm', on ? 'bg-sidebar-accent/70 font-medium text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}
+                  >
+                    {tabLabel(tab)}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+      </li>
     );
   };
-  const inside = availableTabs(current, features, hidden).length > 1 && route.screen !== 'task';
+
   return (
-    <div className="gutter flex h-11 items-center gap-3 overflow-x-auto border-b border-border bg-card [scrollbar-width:none]">
-      <nav aria-label={t.nav.label} data-tour="places" className="flex shrink-0 items-center">
-        <ul className="flex items-center gap-0.5">{[...WORK, ...SETUP].map(tab)}</ul>
-      </nav>
-      {inside ? (
-        <>
-          <span aria-hidden className="h-5 w-px shrink-0 bg-border-strong" />
-          <PlaceTabs route={route} inStrip />
-        </>
+    <aside className={cx('flex h-full shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-150', narrow ? 'w-[3.75rem]' : 'w-60')}>
+      <div className={cx('flex h-14 shrink-0 items-center', narrow ? 'justify-center' : 'gap-2 pr-2 pl-4')}>
+        <a href={hrefFor({ screen: 'control' })} className={cx('inline-flex min-w-0', !narrow && 'flex-1')} aria-label={t.appName}>
+          {narrow ? <BrandMark /> : <Brand />}
+        </a>
+      </div>
+      {!narrow && snapshot.systems.length > 0 ? (
+        <div className="px-3 pb-2">
+          <label htmlFor="system-filter" className="sr-only">
+            {t.topbar.system}
+          </label>
+          <Select id="system-filter" value={systemId ?? ''} onChange={(event) => setSystemId(event.target.value || null)} wrapperClassName="w-full" className="font-medium">
+            <option value="">{t.topbar.allSystems}</option>
+            {snapshot.systems.map((system) => (
+              <option key={system.id} value={system.id}>
+                {system.name}
+              </option>
+            ))}
+          </Select>
+        </div>
       ) : null}
-      <span className="ml-auto" />
-      <ConnectionDots />
-    </div>
+      <nav aria-label={t.nav.label} data-tour="places" className={cx('flex min-h-0 flex-1 flex-col overflow-y-auto py-2', narrow ? 'items-center px-0' : 'px-3')}>
+        <ul className="flex flex-col gap-0.5">{WORK.map(place)}</ul>
+        <span className="flex-1" />
+        <ul className="flex flex-col gap-0.5">{SETUP.map(place)}</ul>
+      </nav>
+      <div className={cx('flex shrink-0 flex-col gap-2 border-t border-sidebar-border py-3', narrow ? 'items-center' : 'px-3')}>
+        {narrow ? <ConnectionDots /> : <ConnectionLights />}
+        <Tooltip label={narrow ? 'Abrir o menu' : 'Recolher o menu'}>
+          <button
+            type="button"
+            aria-label={narrow ? 'Abrir o menu' : 'Recolher o menu'}
+            aria-expanded={!narrow}
+            onClick={() => setNarrow(!narrow)}
+            className={cx('flex h-8 cursor-pointer items-center gap-2 rounded-md text-caption text-muted-foreground hover:bg-muted hover:text-foreground', narrow ? 'w-9 justify-center' : 'px-2.5')}
+          >
+            {narrow ? <PanelLeftOpen aria-hidden className="size-4" /> : <PanelLeftClose aria-hidden className="size-4" />}
+            {narrow ? null : <span>Recolher</span>}
+          </button>
+        </Tooltip>
+      </div>
+    </aside>
+  );
+}
+
+/** Só o ícone do app, para o menu recolhido. */
+function BrandMark(): ReactNode {
+  return (
+    <svg aria-hidden viewBox="0 0 64 64" className="size-7">
+      <rect width="64" height="64" rx="15" fill="#111113" />
+      <rect x="1.25" y="1.25" width="61.5" height="61.5" rx="13.75" fill="none" stroke="#FFFFFF" strokeOpacity="0.28" strokeWidth="2.5" />
+      <path d="M14 50 V26 L31 42 L48 26 V50" fill="none" stroke="#FFFFFF" strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M42 18 L55 10" stroke="#FFC857" strokeWidth="3.6" strokeLinecap="round" />
+      <circle cx="31" cy="42" r="4.4" fill="#FFC857" stroke="#111113" strokeWidth="2.2" />
+    </svg>
   );
 }
 
@@ -350,7 +419,7 @@ function ConnectionLights(): ReactNode {
     return (
       <a
         href={hrefFor({ screen: 'connections' })}
-        className="flex items-center gap-2 rounded-md border border-sidebar-border bg-background px-3 py-2.5 text-caption text-muted-foreground hover:border-border-strong hover:text-foreground"
+        className="flex items-start gap-2 rounded-md border border-sidebar-border bg-background px-3 py-2.5 text-caption text-muted-foreground hover:border-border-strong hover:text-foreground"
       >
         <HardDrive aria-hidden className="size-4 shrink-0" />
         <span>{t.local.keptHere}</span>
@@ -487,7 +556,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
   );
 
   return (
-    <header className={cx('gutter flex h-14 shrink-0 items-center gap-3 bg-card', !isWide && 'border-b border-border', ownTitleBar && 'window-drag pr-0')}>
+    <header className={cx('gutter flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card', ownTitleBar && 'window-drag pr-0')}>
       {/* O landmark de navegação fica na página, com o botão Menu, para que um
           leitor de tela possa pular para ele; os lugares em si abrem numa gaveta. */}
       {isWide ? null : (
@@ -537,19 +606,8 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
         </nav>
       )}
 
-      {isWide ? (
-        <a href={hrefFor({ screen: 'control' })} className="inline-flex shrink-0" aria-label={t.appName}>
-          <Brand />
-        </a>
-      ) : null}
-      {isWide && snapshot.systems.length > 0 ? (
-        <span aria-hidden className="text-border-strong">
-          /
-        </span>
-      ) : null}
-
-      {/* Sem sistemas cadastrados, não há entre o que escolher. */}
-      {snapshot.systems.length === 0 ? null : (
+      {/* No menu lateral (tela larga) ficam a marca e o sistema; aqui só na estreita. */}
+      {isWide || snapshot.systems.length === 0 ? null : (
         <>
           <label htmlFor="system-filter" className="sr-only">
             {t.topbar.system}
@@ -699,7 +757,9 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   }, [open, talk, captureShortcut, talkShortcut]);
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full">
+      {isWide ? <SideNav route={route} /> : null}
+      <div className="flex min-w-0 flex-1 flex-col">
       {/* Para quem usa só o teclado ou um leitor de tela: o primeiro Tab pula o cabeçalho e o menu. */}
       <a
         href="#conteudo"
@@ -712,7 +772,6 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         {t.a11y.skipToContent}
       </a>
       <TopBar route={route} isWide={isWide} />
-      {isWide ? <Tabs route={route} /> : null}
       <main id="conteudo" tabIndex={-1} data-screen-scroller className={cx('gutter relative outline-none min-h-0 flex-1 overflow-y-auto pb-16', route.screen === 'control' ? 'pt-5' : 'pt-8')}>
         {/*
           A Sala de controle usa a tela toda; as outras ficam numa coluna confortável de ler.
@@ -731,6 +790,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           {children}
         </div>
       </main>
+      </div>
 
       <Corner />
     </div>

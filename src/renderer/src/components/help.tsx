@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, CircleHelp, Plug, X } from 'lucide-react';
+import { ArrowRight, BookOpen, CircleCheck, CircleHelp, Plug, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { GLOSSARY_ORDER, TOPIC_TERMS, searchGlossary } from '@shared/domain/help/help';
@@ -162,35 +162,50 @@ export function EmptyState({
  * para Conexões. Os blocos embaixo só lembram em uma linha.
  */
 export function SetupBanner(): ReactNode {
-  const { snapshot } = useApp();
+  const { snapshot, open } = useApp();
   const missing = (['azure', 'ai'] as const).filter((need) => emptyCause([need], snapshot.connections).kind === 'connect');
   if (missing.length === 0) return null;
+  const noted = snapshot.inbox.length > 0 || snapshot.tasks.length > 0;
+  const steps = [
+    { id: 'azure', title: 'Conectar o Azure DevOps', hint: 'Seus cards, pipelines e Subidas', done: !missing.includes('azure'), go: () => (window.location.hash = hrefFor({ screen: 'connections' })) },
+    { id: 'ai', title: 'Conectar o GitHub Copilot', hint: 'Os agentes trabalham para você aprovar', done: !missing.includes('ai'), go: () => (window.location.hash = hrefFor({ screen: 'connections' })) },
+    { id: 'note', title: 'Anotar o primeiro pedido', hint: 'Cole uma mensagem do Teams ou escreva', done: noted, go: () => open({ kind: 'capture' }) },
+  ];
+  const left = steps.filter((step) => !step.done).length;
   return (
-    <section
-      aria-labelledby="setup-banner"
-      data-testid="setup-banner"
-      className="flex flex-col gap-3 rounded-xl border border-primary/40 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between"
-    >
-      <div className="flex min-w-0 items-start gap-3">
-        <Plug aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />
-        <div className="min-w-0">
-          <h2 id="setup-banner" className="font-medium">
-            {h.setup.title(missing.map((need) => h.setup.names[need]))}
-          </h2>
-          <ul className="mt-1 flex flex-col gap-0.5 text-sm text-muted-foreground">
-            {missing.map((need) => (
-              <li key={need}>{h.setup.why[need]}</li>
-            ))}
-          </ul>
-        </div>
+    <section aria-labelledby="setup-banner" data-testid="setup-banner" className="flex flex-col gap-3 rounded-xl border border-primary/40 bg-primary/5 p-4">
+      <div className="flex items-center gap-3">
+        <Plug aria-hidden className="size-5 shrink-0 text-primary" />
+        <h2 id="setup-banner" className="font-semibold">
+          Primeiros passos
+        </h2>
+        <span className="text-caption text-muted-foreground">faltam {left} de 3</span>
       </div>
-      <a
-        href={hrefFor({ screen: 'connections' })}
-        className="inline-flex h-9 shrink-0 items-center justify-center gap-2 self-start rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 sm:self-center"
-      >
-        {h.empty.connectButton}
-        <ArrowRight aria-hidden className="size-4" />
-      </a>
+      <ol className="grid gap-2 md:grid-cols-3">
+        {steps.map((step, index) => (
+          <li key={step.id}>
+            <button
+              type="button"
+              disabled={step.done}
+              onClick={step.go}
+              className="flex h-full w-full cursor-pointer items-start gap-3 rounded-lg border border-border bg-card p-3 text-left hover:border-primary disabled:cursor-default disabled:opacity-60"
+            >
+              {step.done ? (
+                <CircleCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-success" />
+              ) : (
+                <span aria-hidden className="grid size-5 shrink-0 place-items-center rounded-full border border-border-strong text-caption font-semibold">
+                  {index + 1}
+                </span>
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium">{step.title}</span>
+                <span className="block text-caption text-muted-foreground">{step.hint}</span>
+              </span>
+              {step.done ? null : <ArrowRight aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
+            </button>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }

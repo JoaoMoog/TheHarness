@@ -24,7 +24,7 @@ import type { Kind } from './shared';
  * Ctrl K, com a tecla de cada uma.
  */
 export function ActionBar(): ReactNode {
-  const { open, features, snapshot } = useApp();
+  const { open, snapshot } = useApp();
   const checkIn = useOpenCheckIn();
   const checkInOff = useHiddenFunctions().includes('checkin');
   // Um check-in que ficou no meio: o botão mostra um ponto e diz que continua de onde parou.
@@ -52,14 +52,6 @@ export function ActionBar(): ReactNode {
           ) : null}
         </Button>
       )}
-      {features.pipelines ? (
-        <Button
-          icon={<CalendarClock aria-hidden className="size-4 text-kind-release" />}
-          onClick={() => open({ kind: 'schedule-release' })}
-        >
-          {c.actions.schedule}
-        </Button>
-      ) : null}
       <MoreActions />
     </div>
   );
@@ -95,6 +87,14 @@ function MoreActions(): ReactNode {
           </div>
         )}
         <ul className="flex flex-col">
+          {features.pipelines ? (
+            <li>
+              <button type="button" className={item} onClick={pick(() => open({ kind: 'schedule-release' }))}>
+                <CalendarClock aria-hidden className="size-4 text-kind-release" />
+                {c.actions.schedule}
+              </button>
+            </li>
+          ) : null}
           {features.pipelines ? (
             <li>
               <button type="button" className={item} onClick={pick(() => open({ kind: 'pick-pipeline' }))}>

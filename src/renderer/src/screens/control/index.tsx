@@ -1,4 +1,4 @@
-import { Bot, ChevronDown, ChevronUp, RotateCcw, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { ChevronDown, ChevronUp, RotateCcw, SlidersHorizontal, Sparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { canCollapse, hiddenCount, ownBlocks, visibleBlocks } from '@shared/domain/control/layout';
 import type { RoomBlockId } from '@shared/domain/control/layout';
@@ -27,13 +27,14 @@ import { TimelineView } from './timeline';
 import { LiveFeed } from './live-feed';
 import { HealthGrid } from './health';
 import { Forecasts } from './forecasts';
-import { CalmLines, MomentBar, NowCard, useRoomMoment } from './now';
+import { CalmLines, NowCard, useRoomMoment } from './now';
 import { arrangeMain, roomVoices } from '@shared/domain/control/calm';
 import type { BlockVoice } from '@shared/domain/control/calm';
 import { MOMENT_BLOCKS } from '@shared/domain/control/moment';
 import { ROOM_BLOCKS, isQuiet } from '@shared/domain/control/layout';
 import { useOpenedBlocks } from '@/lib/room-day';
 import { useMemo } from 'react';
+import { emptyCause } from '@shared/domain/help/empty';
 export { MyTasksDialog } from './my-tasks';
 
 /* --------------------------------------------------------------------- a tela */
@@ -67,7 +68,7 @@ function WhatISeeBar(): ReactNode {
   return (
     <div data-tour="roomMode" className="flex flex-wrap items-center gap-2">
       {role ? <span className="text-caption text-muted-foreground">{role}</span> : null}
-      {hidden > 0 ? <span className="text-caption text-muted-foreground">· {t.whatISee.barHidden(hidden)}</span> : null}
+      {hidden > 0 && layout.mode === 'custom' ? <span className="text-caption text-muted-foreground">· {t.whatISee.barHidden(hidden)}</span> : null}
       <Button size="sm" variant="ghost" icon={<SlidersHorizontal aria-hidden className="size-3.5" />} onClick={() => open({ kind: 'room-layout' })}>
         {t.whatISee.open}
       </Button>
@@ -244,26 +245,28 @@ export function ControlRoomScreen(): ReactNode {
     [quiet, snapshot, now, systemId, moment],
   );
   const arranged = arrangeMain(candidates, voices, { ...(moment ? { moment } : {}), opened });
-  const main = arranged.shown;
+  const mainAll = arranged.shown;
   const { on: focusing } = useFocusMode();
   const { task } = useNow();
+  // Sem o Azure DevOps, os blocos só diriam "conecte": ficam os Primeiros passos e as tarefas.
+  const starting = emptyCause(['azure'], snapshot.connections).kind === 'connect';
+  const main = starting ? [] : mainAll;
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-          <div className="min-w-0">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
             <h1 data-screen-title tabIndex={-1} className="flex items-center gap-2 font-heading text-title outline-none">
               <Sparkles aria-hidden className="size-5 text-kind-release" />
               {c.title}
             </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <span className="text-sm text-muted-foreground">
               <LiveClock />
-            </p>
+            </span>
           </div>
           <WhatISeeBar />
         </div>
         <ActionBar />
-        {focusing ? null : <MomentBar />}
       </header>
       {focusing ? (
         // No modo foco, só o bloco e a tarefa atual: o resto espera o fim.
@@ -274,7 +277,7 @@ export function ControlRoomScreen(): ReactNode {
           <NoticeBanner />
           <SetupBanner />
           <FocusSummary />
-          {top.map((block) => (
+          {(starting ? [] : top).map((block) => (
             <RoomBlock key={block} block={block} />
           ))}
           {side.length > 0 || main.length > 0 ? (
@@ -297,13 +300,9 @@ export function ControlRoomScreen(): ReactNode {
               ) : null}
             </div>
           ) : null}
-          <CalmLines calm={arranged.calm} later={arranged.later} />
+          {starting ? null : <CalmLines calm={arranged.calm} later={arranged.later} />}
         </>
       )}
-      <p className="flex items-center gap-2 text-caption text-muted-foreground">
-        <Bot aria-hidden className="size-3.5" />
-        {c.liveHint}
-      </p>
     </div>
   );
 }
